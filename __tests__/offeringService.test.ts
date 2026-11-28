@@ -633,10 +633,48 @@ describe('offeringService', () => {
           });
         });
 
-        it('si la oferta viene vacía, la regla vieja: la ofrenda es notActivated', async () => {
+        // Con un id fuera de la lista fija: uno de la lista se contesta antes
+        // de pedir la oferta y no pasaría por la vuelta a la regla vieja.
+        it('si la oferta viene vacía, la regla vieja: un producto que no es donación es notActivated', async () => {
           mockPurchases.__setOfferings({all: {}});
-          await expect(restoreWith([tx('ofrenda_1')])).resolves.toEqual({
+          await expect(restoreWith([tx('nivel_nuevo')])).resolves.toEqual({
             status: 'notActivated',
+          });
+        });
+
+        // Revisor D (S192c), mutación que sobrevivía: base() sin el corte en
+        // ':'. Un id de la tienda puede traer un sufijo tras ':' (el plan
+        // base de una suscripción) de un lado y no del otro: se compara el
+        // producto, hasta el primer ':', en la oferta, en la transacción y
+        // contra la lista fija. Y se compara entero: un prefijo no alcanza.
+        describe('el id se compara hasta su primer «:»', () => {
+          it('la oferta trae «nivel_nuevo:plan» y la transacción «nivel_nuevo»: notActivated', async () => {
+            mockPurchases.__setOfferings(offeringWith('nivel_nuevo:plan'));
+            await expect(restoreWith([tx('nivel_nuevo')])).resolves.toEqual({
+              status: 'notActivated',
+            });
+          });
+
+          it('la transacción trae «nivel_nuevo:plan» y la oferta «nivel_nuevo»: notActivated', async () => {
+            mockPurchases.__setOfferings(offeringWith('nivel_nuevo'));
+            await expect(
+              restoreWith([tx('nivel_nuevo:plan')]),
+            ).resolves.toEqual({status: 'notActivated'});
+          });
+
+          it('la transacción trae «ofrenda_3:plan» y la oferta llega sin ese nivel: cuenta por la lista fija', async () => {
+            mockPurchases.__setOfferings(
+              offeringWith('ofrenda_1', 'ofrenda_2'),
+            );
+            await expect(restoreWith([tx('ofrenda_3:plan')])).resolves.toEqual({
+              status: 'notActivated',
+            });
+          });
+
+          it('CONTROL — un prefijo no es el producto: «ofrenda_10» y «ofrenda» son notFound', async () => {
+            await expect(
+              restoreWith([tx('ofrenda_10'), tx('ofrenda')]),
+            ).resolves.toEqual({status: 'notFound'});
           });
         });
 
