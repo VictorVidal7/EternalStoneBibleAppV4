@@ -100,6 +100,11 @@ import {PropheticReminderRouter} from '@/components/PropheticReminderRouter';
 import {ErrorBoundary} from '@/components/ErrorBoundary';
 import {initialize as initializeOffering} from '@lib/offering/offeringService';
 
+// R9-412 — expo-router wraps a route in its `Try` only when the module exports
+// `ErrorBoundary`. The boundary below sits inside 19 providers; a throw in one
+// of them had nothing above it and closed the app.
+export {RootErrorFallback as ErrorBoundary} from '@/components/ErrorBoundary';
+
 // The root native-stack — (tabs) plus every `app/features/*` route pushed on
 // top of it (Expo Router auto-registers those from the file system; this is
 // the ONLY explicit `<Stack.Screen>` because the rest inherit `screenOptions`

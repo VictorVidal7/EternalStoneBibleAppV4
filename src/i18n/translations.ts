@@ -68,6 +68,7 @@ export const translations = {
       webSectionUnavailableMessage:
         'La versión web es solo para leer la Biblia. Esta sección necesita tu cuenta y tus datos guardados, así que vive únicamente en la aplicación para Android.',
       goToBible: 'Ir a la Biblia',
+      goHome: 'Volver al inicio',
     },
 
     // Tabs Navigation
@@ -6694,6 +6695,7 @@ export const translations = {
       webSectionUnavailableMessage:
         'The web version is for reading the Bible only. This section needs your account and your saved data, so it lives in the Android app alone.',
       goToBible: 'Go to the Bible',
+      goHome: 'Back to home',
     },
 
     // Tabs Navigation

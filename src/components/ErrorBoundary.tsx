@@ -1,4 +1,5 @@
 import {Component, ErrorInfo, ReactNode} from 'react';
+import {router} from 'expo-router';
 import {View, Text, StyleSheet, TouchableOpacity} from 'react-native';
 import {staticColors} from '@/styles/designTokens';
 import {useLanguage} from '@hooks/useLanguage';
@@ -47,6 +48,38 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 }
 
+/**
+ * R9-412 — the fallback `app/_layout.tsx` exports as its route
+ * `ErrorBoundary`: expo-router wraps the root layout in its own `Try` and
+ * renders this with `{error, retry}` when something ABOVE the boundary above
+ * throws (a provider of the root layout). Without it, that throw closed the
+ * app. It renders above every provider, so it only uses `useLanguage`, which
+ * falls back to a default context without one.
+ */
+export function RootErrorFallback({
+  retry,
+}: {
+  error: Error;
+  retry: () => Promise<void>;
+}) {
+  return <ErrorFallbackScreen onRetry={() => void retry()} />;
+}
+
+/**
+ * R9-412 — «Reintentar» re-renders the same route, so a screen that throws
+ * every time is a loop with no way out. Leave the route first, then reset.
+ * The root layout's own fallback may have no navigator mounted to replace in;
+ * the reset still runs.
+ */
+function goHomeThen(reset: () => void) {
+  try {
+    router.replace('/');
+  } catch {
+    // No navigator to leave from (the root layout itself threw).
+  }
+  reset();
+}
+
 function ErrorFallbackScreen({onRetry}: {onRetry: () => void}) {
   const {t} = useLanguage();
   return (
@@ -59,6 +92,13 @@ function ErrorFallbackScreen({onRetry}: {onRetry: () => void}) {
         accessibilityRole="button"
         accessibilityLabel={t.app.retry}>
         <Text style={styles.retryButtonText}>{t.app.retry}</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={[styles.retryButton, styles.homeButton]}
+        onPress={() => goHomeThen(onRetry)}
+        accessibilityRole="button"
+        accessibilityLabel={t.app.goHome}>
+        <Text style={styles.retryButtonText}>{t.app.goHome}</Text>
       </TouchableOpacity>
       <Text style={styles.hint}>{t.app.errorHint}</Text>
     </View>
@@ -92,6 +132,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
     borderRadius: 8,
     alignItems: 'center',
+  },
+  homeButton: {
+    marginTop: 12,
   },
   retryButtonText: {
     color: staticColors.white,
