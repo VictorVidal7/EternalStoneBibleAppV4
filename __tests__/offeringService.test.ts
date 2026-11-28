@@ -2777,4 +2777,81 @@ describe('R9-587 — la lectura del arranque no pisa a un logIn que contesto mie
     expect(seen).toEqual([true, false]);
     await expect(getCachedEntitlement()).resolves.toBe(false);
   });
+
+  // Revisor H (S192d), fila 3 — la misma foto vieja, sin pendiente ni cambio
+  // de cuenta (anterior a esta ola): ana compra, o restaura, con la lectura
+  // del arranque en vuelo, y la lectura contesta despues con la foto de ANTES
+  // de pagar: «Gracias», y los extras apagados. La compra y el restore que
+  // contestaron tambien son una respuesta mas nueva que esa lectura.
+  describe('una compra o un restore que contestaron tambien son mas nuevos que la lectura del arranque', () => {
+    it('ana COMPRA con la lectura en vuelo; la lectura contesta con la foto de antes de pagar: lo comprado sigue a la vista', async () => {
+      const {w, init, seen, answer} = await coldStart('ana', null, {});
+
+      await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+      expect(w.charges).toEqual(['ana']);
+      expect(logIns()).toEqual([]);
+
+      answer();
+      await init;
+      expect(getLastKnownEntitlement()).toBe(true);
+      await expect(getCachedEntitlement()).resolves.toBe(true);
+      expect(seen).toEqual([true]);
+    });
+
+    it('ana RESTAURA con la lectura en vuelo (la tienda ya tiene su ofrenda); la foto de antes no apaga lo restaurado', async () => {
+      const {w, init, seen, answer} = await coldStart('ana', null, {});
+      // La foto de la lectura ya se tomo (sin extras); la tienda la tiene.
+      w.customers.ana = active;
+
+      await expect(restore()).resolves.toEqual({status: 'restored'});
+
+      answer();
+      await init;
+      expect(getLastKnownEntitlement()).toBe(true);
+      await expect(getCachedEntitlement()).resolves.toBe(true);
+      expect(seen).toEqual([true]);
+    });
+
+    it('CONTROL — sin compra ni restore en el medio, la lectura del arranque se aplica como hoy', async () => {
+      const {init, seen, answer} = await coldStart('ana', null, {ana: active});
+
+      answer();
+      await init;
+      expect(getLastKnownEntitlement()).toBe(true);
+      await expect(getCachedEntitlement()).resolves.toBe(true);
+      expect(seen).toEqual([true]);
+    });
+
+    it('CONTROL — una compra CANCELADA en la ventana no cuenta: la lectura del arranque se aplica', async () => {
+      const {init, seen, answer} = await coldStart('ana', null, {ana: active});
+      sdk.purchasePackage.mockImplementationOnce(async () => {
+        throw {code: '1', message: 'cancelled'};
+      });
+
+      await expect(purchaseUnlock(pkg)).resolves.toEqual({
+        status: 'cancelled',
+      });
+
+      answer();
+      await init;
+      expect(getLastKnownEntitlement()).toBe(true);
+      expect(seen).toEqual([true]);
+    });
+
+    it('CONTROL (R9-9) — un restore que FALLA en la ventana no cuenta: la lectura se aplica y corrige la cache vieja', async () => {
+      await SecureStore.setItemAsync(ENTITLEMENT_CACHE_KEY, 'true');
+      const {init, seen, answer} = await coldStart('ana', null, {});
+      sdk.restorePurchases.mockImplementationOnce(async () => {
+        throw {code: '10', message: 'network'};
+      });
+
+      await expect(restore()).resolves.toEqual({status: 'error'});
+
+      answer();
+      await init;
+      expect(getLastKnownEntitlement()).toBe(false);
+      await expect(getCachedEntitlement()).resolves.toBe(false);
+      expect(seen).toEqual([false]);
+    });
+  });
 });

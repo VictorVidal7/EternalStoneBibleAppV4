@@ -157,7 +157,7 @@ export function __resetForTests(): void {
   sessionUid = null;
   pendingUid = null;
   pendingLinkRead = null;
-  logInAnswers = 0;
+  newerAnswers = 0;
   requestedUid = null;
   linkInFlight = null;
   liveRestores.clear();
@@ -189,11 +189,13 @@ let pendingUid: string | null = null;
  */
 let pendingLinkRead: Promise<string | null> | null = null;
 /**
- * R9-587 — how many logIn calls RevenueCat has ANSWERED in this process (one
- * that failed does not count). initialize() uses it to tell whether its first
- * read was overtaken by a newer answer.
+ * R9-587 — how many logIn, purchase and restore calls RevenueCat has ANSWERED
+ * in this process (one that failed, or a purchase that was cancelled, does
+ * not count). Each of them hands back a CustomerInfo that is applied.
+ * initialize() uses it to tell whether its first read was overtaken by a
+ * newer answer.
  */
-let logInAnswers = 0;
+let newerAnswers = 0;
 function readPendingLinkOnce(): Promise<string | null> {
   pendingLinkRead ??= getPendingLinkUid().then(stored => {
     if (stored !== null && pendingUid === null) pendingUid = stored;
@@ -379,12 +381,14 @@ export async function initialize(): Promise<void> {
       // when it was asked. A logIn that ANSWERED while it was out is newer,
       // and can be another customer's: applied after it, the read switched
       // off extras just restored or bought, or lent the previous account's.
-      // Only one that answered: a logIn that was asked and failed applied
-      // nothing, and skipping the read then left a stale cache as it was
-      // (R9-9).
-      const answersBefore = logInAnswers;
+      // So is a purchase or a restore that answered meanwhile, on the same
+      // customer: the read is the picture from before it («Gracias», and
+      // the extras off). Only one that answered: a call that was asked and
+      // failed applied nothing, and skipping the read then left a stale
+      // cache as it was (R9-9).
+      const answersBefore = newerAnswers;
       const info = await Purchases.getCustomerInfo();
-      if (logInAnswers === answersBefore) await handleCustomerInfo(info);
+      if (newerAnswers === answersBefore) await handleCustomerInfo(info);
     } catch (err) {
       logger.error('offeringService: initialize failed', err as Error, {
         component: 'offeringService',
@@ -587,7 +591,7 @@ async function requestLogIn(
   let customerInfo: CustomerInfo;
   try {
     ({customerInfo} = await Purchases.logIn(uid));
-    logInAnswers += 1;
+    newerAnswers += 1;
   } catch (err) {
     logger.warn('offeringService: linkUser failed', {
       component: 'offeringService',
@@ -808,6 +812,7 @@ export async function purchaseUnlock(
   let customerInfo: CustomerInfo;
   try {
     ({customerInfo} = await Purchases.purchasePackage(pkg));
+    newerAnswers += 1;
   } catch (err) {
     return outcomeFromError(err);
   }
@@ -931,6 +936,7 @@ export async function restore(): Promise<RestoreOutcome> {
       const info = await keepAsLiveRestore(
         (async () => {
           const answered = await Purchases.restorePurchases();
+          newerAnswers += 1;
           await handleCustomerInfo(answered);
           return answered;
         })(),
