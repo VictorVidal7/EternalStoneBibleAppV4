@@ -438,11 +438,25 @@ export default function SearchScreen() {
   // mixes two versions (or two queries).
   const searchRunRef = useRef(0);
 
+  // R9-428 — the 3-character minimum keeps the first letters of a word from
+  // searching while it is typed. A suggestion chip is a whole word («fe» in
+  // the Spanish list), so the query a chip put in the box searches under the
+  // minimum: the search itself, «Cargar más», the per-book fetch and the
+  // redo on a version change. Typing in the box clears it.
+  const chipQueryRef = useRef<string | null>(null);
+  const isSearchable = useCallback((query: string) => {
+    const trimmed = query.trim();
+    return (
+      trimmed.length >= 3 ||
+      (trimmed.length > 0 && trimmed === chipQueryRef.current)
+    );
+  }, []);
+
   const performSearch = useCallback(
     async (query: string, options?: {silent?: boolean}) => {
       const runId = ++searchRunRef.current;
       const isStale = () => searchRunRef.current !== runId;
-      if (query.trim().length < 3) {
+      if (!isSearchable(query)) {
         setAllResults([]);
         setHasSearched(false);
         setSearchError(false);
@@ -498,7 +512,13 @@ export default function SearchScreen() {
         if (!isStale()) setLoading(false);
       }
     },
-    [selectedVersion.id, recordSearch, achievementService, notifyAchievements],
+    [
+      selectedVersion.id,
+      recordSearch,
+      achievementService,
+      notifyAchievements,
+      isSearchable,
+    ],
   );
 
   // R9-430 — nothing searched again when the reading version changed (in the
@@ -509,14 +529,14 @@ export default function SearchScreen() {
   useEffect(() => {
     if (searchedVersionRef.current === selectedVersion.id) return;
     searchedVersionRef.current = selectedVersion.id;
-    if (searchQuery.trim().length < 3) return;
+    if (!isSearchable(searchQuery)) return;
     performSearch(searchQuery, {silent: true});
     // Only the version triggers this; the query is read as it is now.
   }, [selectedVersion.id]);
 
   const loadMoreResults = useCallback(async () => {
     if (loadingMore || !hasMore) return;
-    if (!searchQuery.trim() || searchQuery.trim().length < 3) return;
+    if (!isSearchable(searchQuery)) return;
     setLoadingMore(true);
     // R9-430 — a page that arrives after another search took over is not
     // this list's page.
@@ -545,7 +565,14 @@ export default function SearchScreen() {
     } finally {
       if (!isStale()) setLoadingMore(false);
     }
-  }, [loadingMore, hasMore, searchQuery, selectedVersion.id, allResults]);
+  }, [
+    loadingMore,
+    hasMore,
+    searchQuery,
+    selectedVersion.id,
+    allResults,
+    isSearchable,
+  ]);
 
   // When a book is selected and the paginated search may have more rows behind
   // the cursor, fetch that book's COMPLETE match set from the DB so the filter
@@ -559,7 +586,7 @@ export default function SearchScreen() {
     }
     const bucket = bookBuckets.find(b => b.book === bookFilter);
     const query = searchQuery.trim();
-    if (!bucket || query.length < 3) return;
+    if (!bucket || !isSearchable(query)) return;
 
     let cancelled = false;
     (async () => {
@@ -584,8 +611,16 @@ export default function SearchScreen() {
   const debouncedSearch = useDebouncedCallback(performSearch, 500);
 
   function handleSearchChange(text: string) {
+    chipQueryRef.current = null;
     setSearchQuery(text);
     debouncedSearch(text);
+  }
+
+  // R9-428 — a suggestion chip searches its word even under the minimum.
+  function handleSuggestionPress(suggestion: string) {
+    chipQueryRef.current = suggestion;
+    setSearchQuery(suggestion);
+    debouncedSearch(suggestion);
   }
 
   function handleFilterChange(filter: TestamentFilter) {
@@ -908,7 +943,9 @@ export default function SearchScreen() {
                     colors={colors}
                     isDark={isDark}
                     message={`${t.search.noResults} "${searchQuery}"`}
-                    onAction={() => setSearchQuery('')}
+                    // R9-429 — the same path as the ✕ of the box: emptying
+                    // only the box left «sin resultados ""» on screen.
+                    onAction={() => handleSearchChange('')}
                     actionLabel={t.search.tryDifferent}
                   />
                 )
@@ -997,7 +1034,7 @@ export default function SearchScreen() {
                 <TouchableOpacity
                   key={suggestion}
                   style={themedStyles.suggestionChip}
-                  onPress={() => handleSearchChange(suggestion)}>
+                  onPress={() => handleSuggestionPress(suggestion)}>
                   <Text style={themedStyles.suggestionText}>{suggestion}</Text>
                 </TouchableOpacity>
               ))}
