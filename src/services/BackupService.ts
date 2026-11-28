@@ -1155,15 +1155,73 @@ function allRowsFailedValidation(
 }
 
 /**
+ * R9-126 (option B) — restoring a backup takes what it restores to the
+ * ACCOUNT (decided: `CONTINUAR.md` §7). Each restored row gets the clock of
+ * the restore, the same one in the local store and in the sync queue. With
+ * the file's clock the push put the old version in the cloud over a newer one
+ * (the `set` is unconditional) and below the floor of every other device's
+ * listener: they never heard of it, a new phone downloaded it, and this phone
+ * and the others stayed apart for good.
+ *
+ * The rows keep their ORDER: the newest of a section takes `top`, and each
+ * older clock one millisecond less (equal clocks stay equal): the notes list
+ * and the collections sort by this clock, and the notes' fold picks a verse's
+ * newest row by it. Never further back than `spread` (the oldest rows share
+ * that floor), well inside the engine's 30 s conflict window: an edit another
+ * device made in that stretch meets the restored copy as a conflict, not as
+ * a silent loss.
+ */
+const RESTORE_CLOCK_SPREAD_MS = 10_000;
+
+/** The newest clock the last restore of this process gave. */
+let lastRestoreTop = 0;
+
+/**
+ * The clocks of a restore whose largest section holds `distinct` different
+ * clocks: the newest is now, and the rest reach back `spread` ms at most.
+ * Never as far back as the previous restore of this process: every clock of
+ * this one is past every clock of that one, so the second restore wins doc by
+ * doc. And never ahead of the phone's clock, but for the one millisecond past
+ * the previous restore when that clock stood still or went back.
+ */
+function nextRestoreClocks(distinct: number): {top: number; spread: number} {
+  const top = Math.max(Date.now(), lastRestoreTop + 1);
+  const spread = Math.min(
+    Math.max(distinct - 1, 0),
+    RESTORE_CLOCK_SPREAD_MS,
+    top - lastRestoreTop - 1,
+  );
+  lastRestoreTop = top;
+  return {top, spread};
+}
+
+/** The restore's clock for each of `clocks`, in the same order (see above). */
+function restoreClocks(
+  clocks: readonly number[],
+  top: number,
+  spread: number,
+): number[] {
+  const distinct = [...new Set(clocks)].sort((a, b) => a - b);
+  const rank = new Map(distinct.map((c, i) => [c, i]));
+  const last = distinct.length - 1;
+  return clocks.map(c => top - Math.min(last - (rank.get(c) ?? last), spread));
+}
+
+/**
  * Hand off the Firestore-synced collections' just-restored entities to the
  * EXISTING sync engine via its own public `queueWrites` — the batch form of
  * the `queueWrite` every Context already makes on a normal add/edit (see e.g.
  * `FavoritesContext.addFavorite`). This is deliberately NOT a new sync
- * mechanism, and it is safe to call unconditionally: with nobody signed in,
- * the writes are queued for the account the local store belongs to, which
- * takes them up when it signs in again, as with any edit made signed out
- * (R9-38); with no owner nothing is queued, and the first sign-in's bulk push
- * takes the rows.
+ * mechanism. With nobody signed in, the writes are queued for the account the
+ * local store belongs to, which takes them up when it signs in again, as with
+ * any edit made signed out (R9-38).
+ *
+ * R9-126 (option B) — called only with rows this restore WROTE, under the
+ * clocks it wrote them with (`restoreClocks`), and for the `account` those
+ * clocks were given for: if the queue is another account's by now (it changed
+ * while the restore was writing), nothing is queued. With no account at all
+ * `importBackup` does not call this: the rows keep the file's clocks, and the
+ * first sign-in's bulk push takes them.
  *
  * Why not rely SOLELY on the engine's one-time "initial bulk push" (which
  * reads local storage via `pullAllLocal` on first sign-in)? That mechanism
@@ -1185,15 +1243,19 @@ function allRowsFailedValidation(
  * on every device that attaches from scratch. The events are restored to
  * local SQLite above all the same.
  */
-function pushImportedEntitiesToSync(data: {
-  favorites: Favorite[];
-  notes: Note[];
-  highlights: RawHighlightRow[];
-  memoryDeck: MemoryCard[];
-  notesFold?: NotesFold | null;
-}): void {
+async function pushImportedEntitiesToSync(
+  account: string,
+  data: {
+    favorites: Favorite[];
+    notes: Note[];
+    highlights: RawHighlightRow[];
+    memoryDeck: MemoryCard[];
+    notesFold?: NotesFold | null;
+  },
+): Promise<void> {
   const engine = getSyncEngine();
   if (!engine) return;
+  if ((await engine.queueAccount()) !== account) return;
   const writes: Array<{
     collection: string;
     id: string;
@@ -1471,6 +1533,43 @@ export async function importBackup(
       reviewEventsIn.length,
     ) || wasDegraded('reviewEvents');
 
+  // ---- R9-126 (option B) — see `restoreClocks`. Only when the restore goes
+  // to an account: the engine says which one its queue would take the rows
+  // for. With none (never signed in here, or that account was deleted)
+  // nothing is queued, and the rows keep the file's clocks: the first
+  // sign-in's bulk push compares them with the cloud's as they are (option
+  // E), and the notes keep their dates. Before any section is written or
+  // serialized: the local copy and the queued one carry the same clock. ----
+  const syncAccount = (await getSyncEngine()?.queueAccount()) ?? null;
+  let restoredAt: number | null = null;
+  if (syncAccount) {
+    const cardsIn = Object.values(memoryDeckIn);
+    const fileClocks = [
+      favoritesIn.map(f => f.updatedAt),
+      notesIn.map(n => Date.parse(n.updatedAt) || 0),
+      highlightsIn.map(h => h.updated_at),
+      cardsIn.map(c => c.updatedAt),
+    ];
+    const {top, spread} = nextRestoreClocks(
+      Math.max(...fileClocks.map(clocks => new Set(clocks).size)),
+    );
+    const [favoriteClocks, noteClocks, highlightClocks, cardClocks] =
+      fileClocks.map(clocks => restoreClocks(clocks, top, spread));
+    favoritesIn.forEach((f, i) => {
+      f.updatedAt = favoriteClocks[i];
+    });
+    notesIn.forEach((n, i) => {
+      n.updatedAt = new Date(noteClocks[i]).toISOString();
+    });
+    highlightsIn.forEach((h, i) => {
+      h.updated_at = highlightClocks[i];
+    });
+    cardsIn.forEach((c, i) => {
+      c.updatedAt = cardClocks[i];
+    });
+    restoredAt = top;
+  }
+
   const prepSection: Record<string, unknown> = isPlainObject(payload.prep)
     ? payload.prep
     : {};
@@ -1709,9 +1808,10 @@ export async function importBackup(
         }
         // R9-51 — the file's notes carry the ids of the device that wrote it
         // (old ids, or two notes for one verse): the same fold as the start's,
-        // in this transaction, and pushed with the rest below.
+        // in this transaction, and pushed with the rest below. R9-126 — a
+        // fold that joins texts takes the newest clock of this restore.
         notesFold = await bibleDB.foldVerseNotesInTransaction(
-          new Date().toISOString(),
+          new Date(restoredAt ?? Date.now()).toISOString(),
         );
         restoredSections.push('notes');
       }
@@ -1911,14 +2011,20 @@ export async function importBackup(
     // memoryDeck is AsyncStorage-backed: pushing it to the cloud when the
     // LOCAL write just failed would leave this device's cloud data ahead of
     // what actually landed locally, so it's skipped in that one failure
-    // case. ----
-    pushImportedEntitiesToSync({
-      favorites: favoritesIn,
-      notes: notesIn,
-      notesFold,
-      highlights: highlightsIn,
-      memoryDeck: asyncStorageWriteFailed ? [] : Object.values(memoryDeckIn),
-    });
+    // case. R9-126 (option B) — and so is every section this restore did not
+    // write (the export could not read it, R9-27): pushed under the restore's
+    // clock, its rows came back by LWW over the ones the device kept. ----
+    if (syncAccount) {
+      const written = (section: string): boolean =>
+        restoredSections.includes(section);
+      await pushImportedEntitiesToSync(syncAccount, {
+        favorites: written('favorites') ? favoritesIn : [],
+        notes: written('notes') ? notesIn : [],
+        notesFold,
+        highlights: written('highlights') ? highlightsIn : [],
+        memoryDeck: written('memoryDeck') ? Object.values(memoryDeckIn) : [],
+      });
+    }
   } finally {
     // ---- R9-28 — tell the providers that hydrated from these same stores at
     // mount that what they hold is now stale. Emitted LAST, once both storage

@@ -56,7 +56,10 @@ jest.mock('../src/lib/achievements/AchievementService', () => {
   };
 });
 
-let mockEngine: {queueWrites: () => void} | null = null;
+let mockEngine: {
+  queueAccount: () => Promise<string | null>;
+  queueWrites: () => void;
+} | null = null;
 jest.mock('../src/lib/sync', () => ({
   ...jest.requireActual('../src/lib/sync'),
   getSyncEngine: () => mockEngine,
@@ -195,6 +198,8 @@ it('R9-278: avisa antes de escribir el mazo, y despues', async () => {
 
 it('R9-278: si algo lanza despues de escribir, el aviso de fin llega igual', async () => {
   mockEngine = {
+    // R9-126 — el respaldo sube solo si hay una cuenta para la que encolar.
+    queueAccount: async () => 'ana',
     queueWrites: () => {
       throw new Error('motor');
     },
