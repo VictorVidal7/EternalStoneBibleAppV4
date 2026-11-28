@@ -908,7 +908,9 @@ export default function SearchScreen() {
                     colors={colors}
                     isDark={isDark}
                     message={`${t.search.noResults} "${searchQuery}"`}
-                    onAction={() => setSearchQuery('')}
+                    // R9-429 — the same path as the ✕ of the box: emptying
+                    // only the box left «sin resultados ""» on screen.
+                    onAction={() => handleSearchChange('')}
                     actionLabel={t.search.tryDifferent}
                   />
                 )
