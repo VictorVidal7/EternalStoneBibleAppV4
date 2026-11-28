@@ -557,6 +557,88 @@ describe('offeringService', () => {
         mockPurchases.restorePurchases.mockResolvedValueOnce(noEntitlementInfo);
         await expect(restore()).resolves.toEqual({status: 'notFound'});
       });
+
+      // R9-585 — filas 8, 10 y 10b de la matriz de la 147: el filtro iba por
+      // la negativa (todo lo que no es donación), y una compra ajena o una
+      // transacción sin id decían «Tu ofrenda ya está registrada». Ahora
+      // cuenta solo un producto de los paquetes de la oferta; si la oferta no
+      // se puede leer, vuelve a la regla vieja (R9-574 primero).
+      describe('R9-585 — solo cuenta un producto de la oferta', () => {
+        const offeringWith = (...productIds: string[]) => ({
+          all: {
+            default: {
+              availablePackages: productIds.map((id, i) => ({
+                identifier: `$rc_tier_${i + 1}`,
+                product: {identifier: id},
+              })),
+            },
+          },
+        });
+        const restoreWith = async (txs: unknown[]) => {
+          __setApiKeyForTests('test-key');
+          await initialize();
+          mockPurchases.restorePurchases.mockResolvedValueOnce({
+            ...noEntitlementInfo,
+            nonSubscriptionTransactions: txs,
+          });
+          return restore();
+        };
+
+        beforeEach(() => {
+          mockPurchases.__setOfferings(
+            offeringWith('ofrenda_1', 'ofrenda_2', 'ofrenda_3'),
+          );
+        });
+
+        it('fila 8: solo un producto que no es ofrenda ni donación es notFound', async () => {
+          await expect(restoreWith([tx('otro_producto')])).resolves.toEqual({
+            status: 'notFound',
+          });
+        });
+
+        it('fila 10: una transacción sin productIdentifier es notFound', async () => {
+          await expect(
+            restoreWith([{transactionIdentifier: 'tx-x', purchaseDate: 'x'}]),
+          ).resolves.toEqual({status: 'notFound'});
+        });
+
+        it('fila 10b (control): solo allPurchasedProductIdentifiers no cuenta', async () => {
+          __setApiKeyForTests('test-key');
+          await initialize();
+          mockPurchases.restorePurchases.mockResolvedValueOnce({
+            ...noEntitlementInfo,
+            allPurchasedProductIdentifiers: ['ofrenda_1'],
+            nonSubscriptionTransactions: [],
+          });
+          await expect(restore()).resolves.toEqual({status: 'notFound'});
+        });
+
+        it('una ofrenda de la oferta entre donaciones y un producto ajeno: notActivated', async () => {
+          await expect(
+            restoreWith([
+              tx('donacion_1'),
+              tx('otro_producto'),
+              tx('ofrenda_2'),
+            ]),
+          ).resolves.toEqual({status: 'notActivated'});
+        });
+
+        it('si la oferta no se puede leer, la regla vieja: un producto ajeno es notActivated', async () => {
+          mockPurchases.getOfferings.mockRejectedValueOnce(
+            new Error('offline'),
+          );
+          await expect(restoreWith([tx('otro_producto')])).resolves.toEqual({
+            status: 'notActivated',
+          });
+        });
+
+        it('si la oferta viene vacía, la regla vieja: la ofrenda es notActivated', async () => {
+          mockPurchases.__setOfferings({all: {}});
+          await expect(restoreWith([tx('ofrenda_1')])).resolves.toEqual({
+            status: 'notActivated',
+          });
+        });
+      });
     });
 
     it.each([

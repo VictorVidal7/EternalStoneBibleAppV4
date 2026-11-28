@@ -174,10 +174,43 @@ function isEntitlementActive(info: CustomerInfo): boolean {
  * not an offering, so those ids are left out. Whether a payment that is
  * still pending shows up in the CustomerInfo has not been measured on a
  * device.
+ *
+ * R9-585 — by the positive side: a transaction counts when its product is
+ * one of the offering's own packages (`product.identifier`, the store id the
+ * transaction carries). Any other product, or a transaction without an id,
+ * is not an offering. If the offering's packages cannot be read (no answer,
+ * an empty list), it falls back to the old rule (anything that is not a
+ * donation): a reader the store charged is never told «no offering»
+ * (R9-574).
  */
-function hasOfferingPurchase(info: CustomerInfo): boolean {
-  const donationIds: readonly string[] = DONATION_PRODUCT_IDS;
+async function hasOfferingPurchase(
+  Purchases: PurchasesStatic,
+  info: CustomerInfo,
+): Promise<boolean> {
   const transactions = info.nonSubscriptionTransactions ?? [];
+  if (transactions.length === 0) return false;
+  // A product id up to its first ':' (a subscription's base plan suffix), so
+  // the same store product reads the same on both sides.
+  const base = (id: string | undefined | null) => (id ?? '').split(':')[0];
+  let offeringIds: string[] = [];
+  try {
+    const offerings = await Purchases.getOfferings();
+    offeringIds = (offerings.all[OFFERING_ID]?.availablePackages ?? [])
+      .map(pkg => base(pkg.product?.identifier))
+      .filter(id => id !== '');
+  } catch (err) {
+    logger.warn('offeringService: reading the offering ids failed', {
+      component: 'offeringService',
+      action: 'restore',
+      error: err,
+    });
+  }
+  if (offeringIds.length > 0) {
+    return transactions.some(tx =>
+      offeringIds.includes(base(tx.productIdentifier)),
+    );
+  }
+  const donationIds: readonly string[] = DONATION_PRODUCT_IDS;
   return transactions.some(tx => !donationIds.includes(tx.productIdentifier));
 }
 
@@ -610,7 +643,11 @@ export async function restore(): Promise<RestoreOutcome> {
     const info = await Purchases.restorePurchases();
     await handleCustomerInfo(info);
     if (isEntitlementActive(info)) return {status: 'restored'};
-    return {status: hasOfferingPurchase(info) ? 'notActivated' : 'notFound'};
+    return {
+      status: (await hasOfferingPurchase(Purchases, info))
+        ? 'notActivated'
+        : 'notFound',
+    };
   } catch (err) {
     logger.warn('offeringService: restore failed', {
       component: 'offeringService',
