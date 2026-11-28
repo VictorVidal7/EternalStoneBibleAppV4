@@ -306,3 +306,106 @@ it('R9-299: la cuenta se borra con el respaldo ya encolado detras de un store: l
     ms.mockImplementation(real);
   }
 });
+
+// R9-301 (sonda `devuelta2` de la 73) — el caso de R9-275 (la cuenta se borra
+// con el respaldo en SQLite) con la escritura de un store B pedida mientras el
+// respaldo espera su turno detras de un store A. La devolucion del respaldo se
+// lee y se escribe en el mismo turno: si leyera en el suyo y escribiera en uno
+// nuevo, B correria en medio y la escritura diferida le borraria su pasaje.
+// `retB` solo cuenta la PRIMERA escritura de B (la devolucion que la lleva
+// despues no cuenta): asi la sonda `devuelta` de la 72 daba rojos falsos.
+it('R9-301: la devolucion del respaldo con un store pedido mientras espera su turno no pierde lo del store', async () => {
+  const Q = 'Rom/8/28';
+  const ms = AsyncStorage.multiSet as unknown as jest.Mock;
+  const real = ms.getMockImplementation()!;
+  managePrepAccount();
+  await setPrepAccount('ana');
+  await savePrepNote(P, 'observation', 'de Ana', T);
+  let abrir0!: () => void;
+  mockSqlite.retenida = 0;
+  mockSqlite.puerta = new Promise<void>(r => (abrir0 = r));
+  let abrir1!: () => void;
+  const puerta1 = new Promise<void>(r => (abrir1 = r));
+  let abrir2!: () => void;
+  const puerta2 = new Promise<void>(r => (abrir2 = r));
+  let retA = 0;
+  let retB = 0;
+  const turno = jest.spyOn(prepAccount, 'prepMultiSet');
+  let restaurado: boolean | null = null;
+  try {
+    const respaldo = importBackup(
+      respaldoConMesa({
+        [R]: {sections: {observation: 'del respaldo'}, updatedAt: T},
+      }),
+    ).then(r => {
+      restaurado = r.restoredSections.includes('prepNotes');
+    });
+    for (let i = 0; i < 20; i++) await vuelta();
+    // Se borra la cuenta con el respaldo en SQLite (como `durante` en R9-275).
+    await releasePrepAccount('ana');
+    await setPrepAccount(null);
+    ms.mockImplementation(async (pairs: Array<[string, string]>) => {
+      const sinCuenta = (txt: string) =>
+        pairs.some(([k, v]) => k === '@prep_notes' && v.includes(txt));
+      if (retB === 0 && sinCuenta('despues')) {
+        retB += 1;
+        await puerta2;
+      } else if (retA === 0 && sinCuenta('durante')) {
+        retA += 1;
+        await puerta1;
+      }
+      return real(pairs);
+    });
+    // Un store A tiene el turno (su escritura espera en puerta1); se suelta SQLite.
+    const storeA = savePrepNote(P, 'application', 'durante', T + 1000);
+    await vuelta();
+    mockSqlite.puerta = null;
+    abrir0();
+    for (let i = 0; i < 20 && turno.mock.calls.length === 0; i++) {
+      await vuelta();
+    }
+    const pedido = turno.mock.calls.length;
+    const claveAna = escribioAna(turno);
+    turno.mockRestore();
+    // Con el respaldo esperando: otro pasaje en el mismo store.
+    const storeB = savePrepNote(Q, 'observation', 'despues', T + 2000);
+    await vuelta();
+    const antesDeAbrir = restaurado;
+    abrir1();
+    for (let i = 0; i < 40; i++) await vuelta();
+    abrir2();
+    await storeA;
+    await storeB;
+    await respaldo;
+    expect({
+      retenidaSqlite: mockSqlite.retenida, // CONTROL: el respaldo espero en SQLite
+      pedido, // CONTROL: y pidio su turno con el store A en el suyo
+      claveAna, // CONTROL: con la clave de Ana (la cuenta ya borrada)
+      retA, // CONTROL: el store A tuvo el turno (su escritura espero)
+      retB, // CONTROL: la escritura de B llego (pedida con el respaldo esperando)
+      antesDeAbrir,
+      restaurado,
+      sinCuenta: await pasajes('@prep_notes'),
+      ana: await pasajes('@prep_notes:ana'),
+      nota: await AsyncStorage.getItem('@prep_release_pending'),
+    }).toEqual({
+      retenidaSqlite: 1,
+      pedido: 1,
+      claveAna: true,
+      retA: 1,
+      retB: 1,
+      antesDeAbrir: null,
+      restaurado: true,
+      sinCuenta: [P, R, Q],
+      ana: null,
+      nota: null,
+    });
+  } finally {
+    turno.mockRestore();
+    mockSqlite.puerta = null;
+    abrir0?.();
+    abrir1();
+    abrir2();
+    ms.mockImplementation(real);
+  }
+});
