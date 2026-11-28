@@ -64,6 +64,7 @@ import type {Note} from '../types/bible';
 import {BIBLE_VERSIONS} from '../constants/bible';
 import type {Favorite} from '../context/FavoritesContext';
 import type {ReaderPreferences} from '../context/ReaderPreferencesContext';
+import {isColorTheme} from '../hooks/useTheme';
 import {
   AchievementService,
   type AchievementBackupData,
@@ -1141,6 +1142,26 @@ function sourceObjectLength(raw: unknown): number {
 }
 
 /**
+ * R9-411 — a reading-plan progress map as every build has written it: each
+ * entry a plain object whose `completedDays` is an array of whole numbers.
+ * One level down from «is it a map»: an entry with `completedDays: "1,2"`
+ * was restored «correctly», and `planPace` threw on it in Home on every
+ * launch. A file with ONE entry of another shape is not this app's map: the
+ * whole section fails, and the device keeps its own.
+ */
+function isPlanProgressMap(raw: unknown): raw is Record<string, unknown> {
+  return (
+    isPlainObject(raw) &&
+    Object.values(raw).every(
+      entry =>
+        isPlainObject(entry) &&
+        Array.isArray(entry.completedDays) &&
+        entry.completedDays.every(day => Number.isInteger(day)),
+    )
+  );
+}
+
+/**
  * Distinguishes "corrupted-but-structurally-valid backup where every row
  * failed per-row coercion" from "the backup legitimately has zero entries
  * for this section" (restore=replace's normal empty case). Only the former
@@ -1628,9 +1649,10 @@ export async function importBackup(
   // R9-411 — present is not valid: a `null`, a number or an array was
   // written as the map and restored «correctly», and a `null` then threw in
   // every reader of it (Home first, on every launch). Only a plain object is
-  // a map; anything else fails its section and leaves the device's own.
+  // a map; anything else fails its section and leaves the device's own. And
+  // of the progress, only a map of entries (`isPlanProgressMap`).
   if (readingPlanProgressPresent) {
-    if (isPlainObject(user.readingPlanProgress)) {
+    if (isPlanProgressMap(user.readingPlanProgress)) {
       queuePair(
         KEYS.readingPlanProgress,
         JSON.stringify(user.readingPlanProgress),
@@ -1661,6 +1683,18 @@ export async function importBackup(
       'searchHistory',
     );
   }
+  // R9-650 — the reader preferences and the theme. What a degraded export
+  // leaves of them is «absent» (`{}`, `null`), so none of the keys below
+  // reached `queuePair` and nothing reported them: the import called
+  // restored a file whose preferences the export could not read. Reported
+  // here, once each, under the names a restore gives them (the two keys of
+  // the reader preferences are one section; the theme's share one label).
+  const readerPreferencesUnread =
+    wasDegraded('readerPreferences') || wasDegraded('readerPreferencesFull');
+  if (readerPreferencesUnread) failedSections.push('readerPreferences');
+  const appThemeUnread = wasDegraded('appTheme');
+  if (appThemeUnread) failedSections.push('appThemeMode', 'appColorTheme');
+
   if (sideBySideIn !== null) {
     // `buildBackup` labels the sideBySide key 'readerPreferences'.
     queuePair(
@@ -1675,14 +1709,29 @@ export async function importBackup(
       KEYS.readerPreferences,
       JSON.stringify(user.readerPreferencesFull),
       'readerPreferencesFull',
-      'readerPreferences',
+      // A section with a key unread is not «restored», whatever this writes.
+      readerPreferencesUnread ? null : 'readerPreferences',
     );
   }
-  if (appThemeModeIn) {
+  if (appThemeModeIn && !appThemeUnread) {
     queuePair(KEYS.appThemeMode, appThemeModeIn, 'appTheme', 'appThemeMode');
   }
-  if (appColorThemeIn) {
-    queuePair(KEYS.appColorTheme, appColorThemeIn, 'appTheme', 'appColorTheme');
+  // R9-410 — a string is not a color theme: `constructor` (a hand-edited or
+  // foreign file) was written as it came, and `ThemeProvider` threw in its
+  // render, above the ErrorBoundary, at the restore and on every launch
+  // after it. A name this build does not have (also a newer build's theme)
+  // fails its section and leaves the device's own.
+  if (appColorThemeIn && !appThemeUnread) {
+    if (isColorTheme(appColorThemeIn)) {
+      queuePair(
+        KEYS.appColorTheme,
+        appColorThemeIn,
+        'appTheme',
+        'appColorTheme',
+      );
+    } else {
+      failedSections.push('appColorTheme');
+    }
   }
   if (chapterProgressMapPresent) {
     queuePair(

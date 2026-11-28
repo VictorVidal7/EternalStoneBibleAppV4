@@ -132,17 +132,21 @@ type Row =
   | {
       /** A statement of the import that rewrites this section's table. */
       sql: RegExp;
-      /** The name `failedSections` reports it under, or null: not reported. */
-      reported: string | null;
+      /** The name, or names, `failedSections` reports it under. */
+      reported: string | string[];
       /** True when the file's filler is already «absent»: nothing writes it. */
       inert?: true;
     }
   | {
       /** The AsyncStorage keys this section is restored into. */
       keys: string[];
-      reported: string | null;
+      reported: string | string[];
       inert?: true;
     };
+
+/** The names a row is reported under, as a list. */
+const reportedNames = (row: Row): string[] =>
+  ([] as string[]).concat(row.reported);
 
 /**
  * One row per label `buildBackup` can put in `degradedSections` (the
@@ -171,21 +175,24 @@ const TABLE: Record<string, Row> = {
     reported: 'readingPlanReadChapters',
   },
   searchHistory: {keys: ['@bible_search_history'], reported: 'searchHistory'},
-  // The three below: the filler is `null`, so the import finds nothing to
-  // write and never reaches the guard; it does not REPORT them either.
+  // R9-650 — the three below: the filler is «absent» (`{}`, `null`), so the
+  // import finds nothing to write and never reaches `queuePair`'s guard. It
+  // did not REPORT them either: the import called the file restored. The two
+  // keys of the reader preferences are one section; the theme's two keys
+  // share one label, and are two.
   readerPreferences: {
     keys: ['@reader_side_by_side'],
-    reported: null,
+    reported: 'readerPreferences',
     inert: true,
   },
   readerPreferencesFull: {
     keys: ['@reader_preferences'],
-    reported: null,
+    reported: 'readerPreferences',
     inert: true,
   },
   appTheme: {
     keys: ['@app_theme_mode', '@app_color_theme'],
-    reported: null,
+    reported: ['appThemeMode', 'appColorTheme'],
     inert: true,
   },
   memoryDeck: {keys: ['@memory_deck'], reported: 'memoryDeck'},
@@ -305,6 +312,10 @@ describe('R9-139 — the table is the list the real export produces', () => {
       expect([label, await rewritten(TABLE[label])]).toEqual([label, false]);
     }
     expect(result.restoredSections).toEqual([]);
+    // R9-650 — and every section is named as not restored, once.
+    expect([...result.failedSections].sort()).toEqual(
+      [...new Set(LABELS.flatMap(l => reportedNames(TABLE[l])))].sort(),
+    );
   });
 });
 
@@ -317,21 +328,14 @@ describe.each(LABELS.map(label => [label, TABLE[label]] as const))(
       expect(await rewritten(row)).toBe(false);
     });
 
-    it(
-      row.reported === null
-        ? 'does not report it (pinned: its filler is absent, the guard is never reached)'
-        : 'reports it as not restored',
-      async () => {
-        const result = await importWithMarks([label]);
+    it('reports it as not restored', async () => {
+      const result = await importWithMarks([label]);
 
-        if (row.reported === null) {
-          expect(result.failedSections).toEqual([]);
-        } else {
-          expect(result.failedSections).toEqual([row.reported]);
-          expect(result.restoredSections).not.toContain(row.reported);
-        }
-      },
-    );
+      expect(result.failedSections).toEqual(reportedNames(row));
+      for (const name of reportedNames(row)) {
+        expect(result.restoredSections).not.toContain(name);
+      }
+    });
 
     it(
       row.inert
@@ -346,3 +350,97 @@ describe.each(LABELS.map(label => [label, TABLE[label]] as const))(
     );
   },
 );
+
+// R9-650 — the same three sections when the marked file still carries a
+// value for them: one of the section's two keys was read and the other was
+// not (the theme's keys share a label), or the file was put together by hand.
+describe('R9-650 — reader preferences and theme, marked and with a value in the file', () => {
+  const withValues = (
+    marks: string[],
+    appTheme: {mode: string | null; colorTheme: string | null} = {
+      mode: 'dark',
+      colorTheme: 'ocean',
+    },
+  ) =>
+    importBackup({
+      ...degradedFile,
+      user: {
+        ...degradedFile.user,
+        readerPreferences: {sideBySide: true},
+        readerPreferencesFull: {fontSize: 20},
+        appTheme,
+      },
+      meta: {degradedSections: marks},
+    } as unknown as BackupPayload);
+
+  const SIDE = '@reader_side_by_side';
+  const FULL = '@reader_preferences';
+  const MODE = '@app_theme_mode';
+  const COLOR = '@app_color_theme';
+  const disk = (key: string) => AsyncStorage.getItem(key);
+
+  it('CONTROL: unmarked, the four keys are written and nothing fails', async () => {
+    const result = await withValues([]);
+
+    expect(await disk(SIDE)).toBe('1');
+    expect(await disk(FULL)).toBe(JSON.stringify({fontSize: 20}));
+    expect(await disk(MODE)).toBe('dark');
+    expect(await disk(COLOR)).toBe('ocean');
+    expect(result.failedSections).toEqual([]);
+    expect(result.restoredSections).toEqual(
+      expect.arrayContaining([
+        'readerPreferences',
+        'appThemeMode',
+        'appColorTheme',
+      ]),
+    );
+  });
+
+  it('only the side-by-side key unread: it is left alone, and the section is not called restored', async () => {
+    const result = await withValues(['readerPreferences']);
+
+    expect(await disk(SIDE)).toBe(onDevice(SIDE));
+    // The key that was read is still written.
+    expect(await disk(FULL)).toBe(JSON.stringify({fontSize: 20}));
+    expect(result.failedSections).toEqual(['readerPreferences']);
+    expect(result.restoredSections).not.toContain('readerPreferences');
+  });
+
+  it('only the preferences object unread: the same, the other way round', async () => {
+    const result = await withValues(['readerPreferencesFull']);
+
+    expect(await disk(FULL)).toBe(onDevice(FULL));
+    expect(await disk(SIDE)).toBe('1');
+    expect(result.failedSections).toEqual(['readerPreferences']);
+    expect(result.restoredSections).not.toContain('readerPreferences');
+  });
+
+  it('both keys of the reader preferences unread: named once', async () => {
+    const result = await withValues([
+      'readerPreferences',
+      'readerPreferencesFull',
+    ]);
+
+    expect(await disk(SIDE)).toBe(onDevice(SIDE));
+    expect(await disk(FULL)).toBe(onDevice(FULL));
+    expect(result.failedSections).toEqual(['readerPreferences']);
+  });
+
+  it.each([
+    ['both values in the file', {mode: 'dark', colorTheme: 'ocean'}],
+    ['only the mode was read', {mode: 'dark', colorTheme: null}],
+    ['only the color theme was read', {mode: null, colorTheme: 'ocean'}],
+    ['a color theme this build lacks', {mode: 'dark', colorTheme: 'nope'}],
+  ])(
+    'the theme unread, %s: neither key is written, both are named once',
+    async (_label, appTheme) => {
+      const result = await withValues(['appTheme'], appTheme);
+
+      expect(await disk(MODE)).toBe(onDevice(MODE));
+      expect(await disk(COLOR)).toBe(onDevice(COLOR));
+      expect(result.failedSections).toEqual(['appThemeMode', 'appColorTheme']);
+      expect(result.restoredSections).not.toContain('appThemeMode');
+      expect(result.restoredSections).not.toContain('appColorTheme');
+    },
+  );
+});

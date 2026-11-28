@@ -17,6 +17,9 @@ import {
   ReadingPlanProgressProvider,
   useReadingPlanProgress,
 } from '../src/context/ReadingPlanProgressContext';
+import {READING_PLANS} from '../src/constants/reading-plans';
+import {planCatchUp, planPace} from '../src/lib/reading/planPace';
+import {effectivePlanDays, isReflowable} from '../src/lib/reading/planReflow';
 
 // "Los 'Yo soy' de Jesús" (iam-7) — a small curated plan, day 1 is a single
 // chapter (Juan 6), which keeps the fixture simple and stable.
@@ -363,4 +366,137 @@ describe('R9-411 — a stored value that is not a map', () => {
       expect(result.current.getSilentDayCount('bible-in-a-year')).toBe(0);
     });
   }
+});
+
+// R9-411, reopened — the guard above looked one level down only: a MAP whose
+// entry is not progress passed. `completedDays: "1,2"` reached `planPace`,
+// which threw in Home's read of every plan (below the boundary, «Reintentar»
+// included); `42`, a missing list or an entry that is not an object threw in
+// the writers. Lo REAL: the provider, `effectivePlanDays`, `planPace` and
+// `planCatchUp`; Home's loop is copied (`app/(tabs)/index.tsx`, the plans
+// carousel), the screen itself is not mounted.
+describe('R9-411 — a stored entry that is not progress', () => {
+  const KEY = '@reading_plan_progress';
+  const ISO = '2026-11-01T00:00:00.000Z';
+  // A reflowable plan (its days follow `customDuration`), and another one.
+  const BAD = READING_PLANS.find(isReflowable)!;
+  const GOOD = 'iam-7';
+  const good = {startedAt: ISO, completedDays: [1, 2]};
+
+  type Api = ReturnType<typeof useReadingPlanProgress>;
+
+  /** What Home does for every plan of the catalog, and the plan screen. */
+  function homeRead(api: Api) {
+    for (const plan of READING_PLANS) {
+      const planDays = api.getCompletedDays(plan.id);
+      const days = effectivePlanDays(plan, api.getPlanDuration(plan.id));
+      const pace = planPace({
+        startedAt: api.getStartedAt(plan.id),
+        completedDays: planDays,
+        duration: days.length,
+        now: new Date(),
+      });
+      planCatchUp(pace, days.length, planDays, new Date());
+    }
+  }
+
+  async function mountOver(entry: unknown) {
+    const raw = JSON.stringify({[BAD.id]: entry, [GOOD]: good});
+    await AsyncStorage.setItem(KEY, raw);
+    const {result} = renderHook(() => useReadingPlanProgress(), {wrapper});
+    await act(async () => {
+      await new Promise(r => setTimeout(r, 20));
+    });
+    return {result, raw};
+  }
+
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+  });
+
+  it('the fixture: the plan under test is in the catalog and reflows', () => {
+    expect(BAD).toBeDefined();
+    expect(BAD.id).not.toBe(GOOD);
+  });
+
+  for (const [label, entry] of [
+    ['completedDays "1,2"', {startedAt: ISO, completedDays: '1,2'}],
+    ['completedDays 42', {startedAt: ISO, completedDays: 42}],
+    ['completedDays {a: 1}', {startedAt: ISO, completedDays: {a: 1}}],
+    ['completedDays true', {startedAt: ISO, completedDays: true}],
+    ['completedDays null', {startedAt: ISO, completedDays: null}],
+    ['no completedDays', {startedAt: ISO}],
+    ['an entry that is a string', 'abc'],
+    ['an entry that is a number', 42],
+    ['an entry that is an array', [1, 2]],
+    ['an entry that is `true`', true],
+  ] as Array<[string, unknown]>) {
+    it(`${label}: it reads as a plan never started, and nothing throws`, async () => {
+      const {result, raw} = await mountOver(entry);
+
+      // Home's read, and the reader's timer (a chapter of that plan is read).
+      expect(() => homeRead(result.current)).not.toThrow();
+      const first = BAD.days[0].readings[0];
+      await act(async () => {
+        await result.current.markChapterRead(first.book, first.chapter);
+      });
+      expect(result.current.getCompletedDays(BAD.id)).toEqual([]);
+      expect(result.current.getStartedAt(BAD.id)).toBeNull();
+      expect(result.current.isDayComplete(BAD.id, 1)).toBe(false);
+      // The plan beside it is untouched.
+      expect(result.current.getCompletedDays(GOOD)).toEqual([1, 2]);
+      expect(result.current.getStartedAt(GOOD)).toBe(ISO);
+      // Reading it wrote nothing: the entry is still on the disk.
+      expect(await AsyncStorage.getItem(KEY)).toBe(raw);
+
+      // The writers, in the order a reader could reach them.
+      await act(async () => {
+        await result.current.setPlanDuration(BAD.id, 5);
+      });
+      expect(result.current.getPlanDuration(BAD.id)).toBe(5);
+      await act(async () => {
+        await result.current.toggleDay(BAD.id, 3);
+      });
+      expect(result.current.getCompletedDays(BAD.id)).toEqual([3]);
+      await act(async () => {
+        await result.current.migratePlanProgress(BAD.id, 'moved', 5);
+      });
+      expect(result.current.getCompletedDays('moved')).toEqual([3]);
+      expect(() => homeRead(result.current)).not.toThrow();
+
+      // And the disk after them: the entry that was not progress is gone
+      // with the first write (every writer persists the whole map).
+      expect(JSON.parse((await AsyncStorage.getItem(KEY))!)).toEqual({
+        [GOOD]: good,
+        moved: {
+          completedDays: [3],
+          startedAt: expect.any(String),
+          customDuration: 5,
+        },
+      });
+    });
+  }
+
+  // The guard is narrow on purpose: what it drops is gone for good at the
+  // first write, and `planPace` / `migratePlanProgress` already skip a day
+  // that is not a whole number.
+  it('CONTROL: an entry whose list holds something else than whole numbers is kept', async () => {
+    const entry = {startedAt: ISO, completedDays: [1, '2', 1.5, null]};
+    const {result} = await mountOver(entry);
+
+    expect(() => homeRead(result.current)).not.toThrow();
+    expect(result.current.getStartedAt(BAD.id)).toBe(ISO);
+    expect(result.current.getCompletedDays(BAD.id)).toEqual([
+      1,
+      '2',
+      1.5,
+      null,
+    ]);
+    await act(async () => {
+      await result.current.toggleDay(GOOD, 3);
+    });
+    expect(JSON.parse((await AsyncStorage.getItem(KEY))!)[BAD.id]).toEqual(
+      entry,
+    );
+  });
 });
