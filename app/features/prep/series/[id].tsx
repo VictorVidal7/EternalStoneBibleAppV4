@@ -155,7 +155,7 @@ export default function PrepSeriesDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const {colors, gradient, highContrast} = useTheme();
-  const {t} = useLanguage();
+  const {t, language} = useLanguage();
   const {selectedVersion} = useBibleVersion();
   const {isPremium} = usePremium();
   const {open: openOfferingSheet} = useOfferingSheet();
@@ -385,7 +385,8 @@ export default function PrepSeriesDetailScreen() {
         onProgress: (done, total) => setExportProgress({done, total}),
       });
       if (!input) return;
-      const html = buildSeriesHtml(input);
+      // R9-450 — the INTERFACE language, not `bookLang` (the Bible version's).
+      const html = buildSeriesHtml(input, undefined, language);
       // exportPreparedPdf shares under the series name on native (instead
       // of expo-print's UUID filename); on web it prints the built HTML
       // directly through the browser's print dialog, since expo-print's web
@@ -407,7 +408,17 @@ export default function PrepSeriesDetailScreen() {
       setExporting(false);
       setExportProgress(null);
     }
-  }, [series, viewByDate, exporting, selectedVersion, t, h, bookLang, toast]);
+  }, [
+    series,
+    viewByDate,
+    exporting,
+    selectedVersion,
+    t,
+    h,
+    bookLang,
+    toast,
+    language,
+  ]);
 
   const orderedKeys = useMemo(() => {
     if (!series) return [];

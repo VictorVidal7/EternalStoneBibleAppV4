@@ -141,10 +141,11 @@ jest.mock('@hooks/useTheme', () => ({
   useTheme: () => ({colors: mockColors, isDark: false}),
 }));
 
+let mockLanguage: 'es' | 'en' = 'es';
 jest.mock('@hooks/useLanguage', () => ({
   useLanguage: () => ({
-    language: 'es',
-    t: require('../src/i18n/translations').translations.es,
+    language: mockLanguage,
+    t: require('../src/i18n/translations').translations[mockLanguage],
   }),
 }));
 
@@ -584,5 +585,43 @@ describe('PrepSeriesDetailScreen — T8.4.4', () => {
       expect((await getPrepSeries(SERIES_ID))?.sermonType).toBeUndefined();
       expect((await getPrepSeries(SERIES_ID))?.schedule).toBeUndefined();
     });
+  });
+});
+
+// R9-450 — the series PDF follows the INTERFACE language. The Bible version
+// stays Spanish (RVR1960) in both cases: `bookLang` (the version's language)
+// in place of `language` leaves the English case at "es".
+describe('R9-450 — the series PDF follows the interface language', () => {
+  beforeEach(async () => {
+    mockPrintToFile.mockClear();
+    await AsyncStorage.removeItem(PREP_SERIES_KEY);
+    await AsyncStorage.removeItem(PREP_NOTES_KEY);
+    await SecureStore.deleteItemAsync(ENTITLEMENT_CACHE_KEY);
+  });
+  afterEach(() => {
+    mockLanguage = 'es';
+  });
+
+  async function exportedLang(lang: 'es' | 'en') {
+    mockLanguage = lang;
+    await unlockPremium();
+    await seedSeries({
+      [SERIES_ID]: series({passageKeys: ['John/3/16', 'Romans/8/28']}),
+    });
+    const {findByLabelText} = renderScreen();
+    fireEvent.press(
+      await findByLabelText(translations[lang].prepSeries.exportSeries),
+    );
+    await waitFor(() => expect(mockPrintToFile).toHaveBeenCalledTimes(1));
+    const html = mockPrintToFile.mock.calls[0][0].html as string;
+    return html.split('<html lang="')[1]?.split('"')[0];
+  }
+
+  it('interface in English (Bible version in Spanish): the document says lang="en"', async () => {
+    expect(await exportedLang('en')).toBe('en');
+  });
+
+  it('control — interface in Spanish: the document says lang="es"', async () => {
+    expect(await exportedLang('es')).toBe('es');
   });
 });

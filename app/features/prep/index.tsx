@@ -1565,7 +1565,9 @@ export default function PrepTableScreen() {
       if (!input) return;
       try {
         setIsExportingPdf(true);
-        const html = buildPrepHtml(input, format);
+        // R9-450 — the PDF follows the INTERFACE language (not the Bible
+        // version's): the builder's own headings and the <html lang>.
+        const html = buildPrepHtml(input, format, language);
         const ok = await exportPreparedPdf(
           html,
           passageLabel,
@@ -1581,7 +1583,7 @@ export default function PrepTableScreen() {
         setIsExportingPdf(false);
       }
     },
-    [buildPrepInput, passageLabel, p, toast],
+    [buildPrepInput, passageLabel, p, toast, language],
   );
 
   // Share the outline as a read-only study LINK (Sprint 109): the passage + the
