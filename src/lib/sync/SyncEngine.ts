@@ -1301,6 +1301,17 @@ export class SyncEngine {
   }
 
   /**
+   * R9-126 (option B) — the account a write made now would be queued for, by
+   * the rule of `enqueue`: the session's, or with none the owner of the local
+   * store; null when nothing would be queued. The backup import asks before it
+   * writes: what it restores for an account takes the clock of the restore,
+   * in the local store and in the queue alike.
+   */
+  async queueAccount(): Promise<string | null> {
+    return this.uid ?? (await this.loadStoreOwner());
+  }
+
+  /**
    * Wrap an adapter mutation of ONE doc so the engine knows to ignore any
    * `queueWrite`/`queueDelete` for that same doc the adapter triggers as a
    * side effect. Used internally by applyRemoteChange so a remote pull
