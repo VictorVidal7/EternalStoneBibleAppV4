@@ -289,8 +289,19 @@ export async function initialize(): Promise<void> {
         }),
       );
     });
-    const info = await Purchases.getCustomerInfo();
-    await handleCustomerInfo(info);
+    // R9-594 — its own try: a first read that rejects (no cached answer for
+    // the SDK's user, or any other failure) used to skip the pending link
+    // below, so the pending account in session bought and restored without
+    // its logIn for the whole process.
+    try {
+      const info = await Purchases.getCustomerInfo();
+      await handleCustomerInfo(info);
+    } catch (err) {
+      logger.error('offeringService: initialize failed', err as Error, {
+        component: 'offeringService',
+        action: 'initialize',
+      });
+    }
     // R9-135 — an account change that could not be completed in an earlier
     // process is retried here. R9-589 — only if that account is in session
     // when the retry is made, not when the SDK was configured: the session

@@ -1062,6 +1062,118 @@ describe('R9-135 — un logIn que falla al cambiar de cuenta se reintenta', () =
     });
   });
 
+  // R9-594 — el bloque que lee el pendiente del disco iba despues de
+  // `await getCustomerInfo()`, en el mismo try: si esa llamada rechazaba, el
+  // pendiente no se leia en todo el proceso (fila S3 de la 152: la compra y
+  // «Restaurar» sin el logIn de la cuenta en sesion). El mock afirma LLAMADAS.
+  describe('R9-594 — el getCustomerInfo del arranque rechaza', () => {
+    /** El arranque siguiente, con el getCustomerInfo de initialize() rechazando. */
+    async function nextProcessWithoutAnAnswer(
+      earlyUid: string | null,
+    ): Promise<void> {
+      sdk.getCustomerInfo.mockRejectedValueOnce(offline);
+      await nextProcess(earlyUid);
+      // CONTROL: el rechazo fue el del getCustomerInfo de ESTE arranque.
+      await expect(
+        sdk.getCustomerInfo.mock.results.at(-1)?.value,
+      ).rejects.toEqual(offline);
+    }
+
+    it('fila S3: el pendiente se lee igual, y la compra lo reintenta antes de cobrar', async () => {
+      await betoFailsAfterAna();
+      // Sin red: el reintento del arranque tambien falla.
+      sdk.logIn.mockRejectedValueOnce(offline);
+
+      await nextProcessWithoutAnAnswer('beto');
+
+      expect(sdk.logIn.mock.calls).toEqual([['beto']]);
+      await expect(getPendingLinkUid()).resolves.toBe('beto');
+
+      sdk.purchasePackage.mockResolvedValueOnce({customerInfo: active});
+      await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+
+      expect(sdk.logIn.mock.calls).toEqual([['beto'], ['beto']]);
+      expect(sdk.logIn.mock.invocationCallOrder[1]).toBeLessThan(
+        sdk.purchasePackage.mock.invocationCallOrder[0],
+      );
+      await expect(getPendingLinkUid()).resolves.toBeNull();
+    });
+
+    it('fila S3: «Restaurar» tambien lo reintenta antes de ir a la tienda', async () => {
+      await betoFailsAfterAna();
+      sdk.logIn.mockRejectedValueOnce(offline);
+      await nextProcessWithoutAnAnswer('beto');
+
+      await restore();
+
+      expect(sdk.logIn.mock.calls).toEqual([['beto'], ['beto']]);
+      expect(sdk.logIn.mock.invocationCallOrder[1]).toBeLessThan(
+        sdk.restorePurchases.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('si el reintento del arranque sale bien, lo que se ve pasa a ser lo de la cuenta en sesion', async () => {
+      await betoFailsAfterAna();
+      await expect(getCachedEntitlement()).resolves.toBe(true);
+
+      await nextProcessWithoutAnAnswer('beto');
+
+      expect(sdk.logIn.mock.calls).toEqual([['beto']]);
+      await expect(getPendingLinkUid()).resolves.toBeNull();
+      // La primera respuesta del proceso es la del logIn de beto (sin ofrenda).
+      expect(getLastKnownEntitlement()).toBe(false);
+      await expect(getCachedEntitlement()).resolves.toBe(false);
+    });
+
+    it('R9-589 — la sesion se mira al reintentar: si cambio mientras getCustomerInfo estaba en vuelo, no reintenta a la que salio', async () => {
+      await betoFailsAfterAna();
+      __resetForTests();
+      sdk.logIn.mockClear();
+      __setApiKeyForTests('test-key');
+      await linkUser('beto');
+      let fail: (err: unknown) => void = () => {};
+      sdk.getCustomerInfo.mockImplementationOnce(
+        () => new Promise((_resolve, reject) => (fail = reject)),
+      );
+      const started = initialize();
+      await new Promise(r => setImmediate(r));
+      // Beto sale y entra carla mientras tanto.
+      setSessionAccount('carla');
+      fail(offline);
+      await started;
+
+      expect(sdk.logIn).not.toHaveBeenCalled();
+      await expect(getPendingLinkUid()).resolves.toBe('beto');
+    });
+
+    it.each([
+      ['nadie (cerro sesion)', null],
+      ['otra cuenta', 'carla'],
+    ])('con %s en sesion NO se reintenta', async (_label, early) => {
+      await betoFailsAfterAna();
+
+      await nextProcessWithoutAnAnswer(early);
+
+      expect(sdk.logIn).not.toHaveBeenCalled();
+      await expect(getPendingLinkUid()).resolves.toBe('beto');
+      sdk.purchasePackage.mockResolvedValueOnce({customerInfo: active});
+      await purchaseUnlock(pkg);
+      expect(sdk.logIn).not.toHaveBeenCalled();
+    });
+
+    // El limite de R9-135 (abierto): sin nada anotado, no se enlaza a nadie.
+    it('sin nada pendiente, la cuenta que llego antes de initialize() NO se enlaza', async () => {
+      await nextProcessWithoutAnAnswer('ana');
+
+      sdk.purchasePackage.mockResolvedValueOnce({customerInfo: active});
+      await purchaseUnlock(pkg);
+      await restore();
+
+      expect(sdk.logIn).not.toHaveBeenCalled();
+      expect(sdk.isAnonymous).not.toHaveBeenCalled();
+    });
+  });
+
   describe('lo que NO se reintenta (espera la medicion en vivo)', () => {
     it('un logIn que falla con RevenueCat en su id ANONIMO no queda pendiente', async () => {
       sdk.logIn.mockRejectedValueOnce(offline);
