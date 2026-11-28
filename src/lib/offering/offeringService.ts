@@ -139,6 +139,7 @@ export function __resetForTests(): void {
   sessionUid = null;
   pendingUid = null;
   requestedUid = null;
+  linkInFlight = null;
   listeners.clear();
   apiKey = '';
 }
@@ -158,6 +159,15 @@ let sessionUid: string | null = null;
 let pendingUid: string | null = null;
 /** The uid of the last logIn this process asked RevenueCat for. */
 let requestedUid: string | null = null;
+/**
+ * R9-593 — the last logIn asked for, while it is still out: whose it is, and
+ * a promise that settles (it never rejects) when logInAs is done with it:
+ * `true` if RevenueCat answered for that uid, `false` if it failed (and was
+ * noted, or not: notePendingLink). Only the last one: the installed SDK sends
+ * logIn requests one at a time and in order, so the earlier ones are back by
+ * then. A purchase and a restore wait for it (settleSessionLink).
+ */
+let linkInFlight: {uid: string; done: Promise<boolean>} | null = null;
 /**
  * R9-9 — `null` means "RevenueCat has not answered yet in this process", and
  * that is NOT the same as "not unlocked". This used to be a plain `boolean`
@@ -422,7 +432,76 @@ export async function linkUpgradedUser(uid: string | null): Promise<void> {
   await logInAs(Purchases, uid);
 }
 
-async function logInAs(Purchases: PurchasesStatic, uid: string): Promise<void> {
+/**
+ * Asks RevenueCat for `uid` (requestLogIn) and, R9-593, keeps that request
+ * as the one in flight until it is done. `true` if RevenueCat answered for
+ * `uid`.
+ */
+async function logInAs(
+  Purchases: PurchasesStatic,
+  uid: string,
+): Promise<boolean> {
+  const link = {uid, done: requestLogIn(Purchases, uid)};
+  linkInFlight = link;
+  try {
+    return await link.done;
+  } finally {
+    if (linkInFlight === link) linkInFlight = null;
+  }
+}
+
+/**
+ * R9-593 — whether the store may be called for whoever is in session: a
+ * purchase or a restore goes to the store only once the logIn of the account
+ * in session has come back, and came back well. In the installed SDK
+ * (`purchases` 10.16.1, read, not measured on a device) a receipt carries the
+ * user the SDK is on when the store reports the purchase, and logIn changes
+ * that user only when its answer comes back: a purchase made meanwhile was
+ * written to the customer the SDK was on before, even when that logIn then
+ * succeeded (the reader paid, saw «success» and ended without the extras).
+ *
+ * One rule for both ways a link can be unsettled:
+ * - a logIn of the account in session that is still out is waited for. Only
+ *   for that account, read again after every wait (the session can change
+ *   meanwhile, R9-589): a logIn of an account that left is not waited for;
+ * - a link noted as pending for the account in session (R9-135) gets its one
+ *   more try, as before.
+ * `false` if, after that, the last logIn of the account in session failed:
+ * the caller then neither charges nor restores (`'error'`, and the reader
+ * tries again), instead of writing to the customer RevenueCat is still on.
+ * Before R9-593 a pending link whose retry failed went on to the store.
+ *
+ * It asks for no logIn of its own (R9-135, open): it waits for one that
+ * linkUser, linkUpgradedUser or a retry already asked for, and retries only
+ * what notePendingLink noted. So a logIn that failed on a `$RCAnonymousID`
+ * (never noted, never retried) stops only the call that waited for it; with
+ * nothing in flight and nothing pending this is `true` without asking
+ * anything, as for every account that arrived before initialize().
+ *
+ * The callers put a deadline on it (R9-655); once `signal` aborts it asks for
+ * nothing more.
+ */
+async function settleSessionLink(
+  Purchases: PurchasesStatic,
+  signal: AbortSignal,
+): Promise<boolean> {
+  let failedUid: string | null = null;
+  while (linkInFlight !== null && linkInFlight.uid === sessionUid) {
+    const {uid, done} = linkInFlight;
+    failedUid = (await done) ? null : uid;
+    if (signal.aborted) return false;
+  }
+  if (pendingUid !== null && pendingUid === sessionUid) {
+    return logInAs(Purchases, pendingUid);
+  }
+  return failedUid === null || failedUid !== sessionUid;
+}
+
+/** `true` if RevenueCat answered for `uid`; never rejects. */
+async function requestLogIn(
+  Purchases: PurchasesStatic,
+  uid: string,
+): Promise<boolean> {
   requestedUid = uid;
   let customerInfo: CustomerInfo;
   try {
@@ -434,7 +513,7 @@ async function logInAs(Purchases: PurchasesStatic, uid: string): Promise<void> {
       error: err,
     });
     await notePendingLink(Purchases, uid);
-    return;
+    return false;
   }
   try {
     // RevenueCat answers for `uid` now: nothing is left to retry.
@@ -448,6 +527,7 @@ async function logInAs(Purchases: PurchasesStatic, uid: string): Promise<void> {
       error: err,
     });
   }
+  return true;
 }
 
 /**
@@ -597,9 +677,16 @@ export async function purchaseUnlock(
   // change that is still pending gets one more try.
   // R9-655 — nothing is charged yet: a retry that never returns ends the
   // attempt as an error (not a purchase sent to the wrong customer).
+  // R9-593 — and before that retry, the logIn of the account in session that
+  // is still out comes back first, inside the same deadline. One rule for
+  // both (settleSessionLink): while the link of the account in session has
+  // not come back well, the store is not called, because the purchase would
+  // be written to the customer RevenueCat is still on. Nothing is charged,
+  // and the reader can try again.
+  let linked: boolean;
   try {
-    await withTimeout(
-      () => retryPendingLink(Purchases),
+    linked = await withTimeout(
+      signal => settleSessionLink(Purchases, signal),
       STORE_CALL_TIMEOUT_MS,
       'pending link retry',
     );
@@ -610,6 +697,13 @@ export async function purchaseUnlock(
       error: err,
     });
     return {status: 'error', message: 'Timed out'};
+  }
+  if (!linked) {
+    logger.warn('offeringService: the account in session is not linked', {
+      component: 'offeringService',
+      action: 'purchaseUnlock',
+    });
+    return {status: 'error', message: 'Account link failed'};
   }
   let customerInfo: CustomerInfo;
   try {
@@ -686,15 +780,33 @@ export async function restore(): Promise<RestoreOutcome> {
   const Purchases = getPurchases();
   if (!configured || !Purchases) return {status: 'error'};
   try {
+    // R9-135 — a restore hands the purchases to the current customer: the
+    // account change that is still pending gets one more try first.
+    // R9-593 — and the logIn of the account in session that is still out
+    // comes back before that. The same rule as a purchase
+    // (settleSessionLink): while that link has not come back well, the
+    // store is not asked (`'error'`, which the reader can retry). It has its
+    // OWN deadline, before the restore's: inside it, a link that took the
+    // whole deadline left the store call to start afterwards, with nobody
+    // waiting for it.
+    const linked = await withTimeout(
+      signal => settleSessionLink(Purchases, signal),
+      STORE_CALL_TIMEOUT_MS,
+      'pending link retry',
+    );
+    if (!linked) {
+      logger.warn('offeringService: the account in session is not linked', {
+        component: 'offeringService',
+        action: 'restore',
+      });
+      return {status: 'error'};
+    }
     // R9-655 — a restore shows no store screen and charges nothing: the
-    // whole call has a deadline, and one that never returns is `'error'`
+    // store call has a deadline, and one that never returns is `'error'`
     // («No pudimos comprobar…»), which the reader can retry. A late answer
     // still goes through handleCustomerInfo.
     return await withTimeout(
       async (): Promise<RestoreOutcome> => {
-        // R9-135 — a restore hands the purchases to the current customer:
-        // the account change that is still pending gets one more try first.
-        await retryPendingLink(Purchases);
         const info = await Purchases.restorePurchases();
         await handleCustomerInfo(info);
         if (isEntitlementActive(info)) return {status: 'restored'};

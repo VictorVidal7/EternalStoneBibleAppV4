@@ -1515,3 +1515,482 @@ describe('R9-655 — store calls without a store screen have a deadline', () => 
     expect(outcome.value).toEqual({status: 'success'});
   });
 });
+
+// ---------------------------------------------------------------------------
+// R9-593 — una compra con el logIn de la cuenta en sesion todavia en vuelo
+// quedaba en la cuenta anterior, aunque ese logIn saliera bien: en el SDK real
+// el recibo lleva el usuario en que el SDK esta cuando la tienda informa la
+// compra, y logIn cambia de usuario solo cuando vuelve su respuesta de exito.
+// Comprar y restaurar ESPERAN ese logIn. El mock no modela clientes: aqui el
+// logIn retenido cambia el id del SDK solo al resolver (como el real), y la
+// tienda anota en que id estaba el SDK AL COBRAR. Ninguna prueba pide un logIn
+// que el codigo no hubiera pedido ya (R9-135 sigue abierto).
+// ---------------------------------------------------------------------------
+describe('R9-593 — comprar y restaurar esperan el logIn en vuelo de la cuenta en sesion', () => {
+  const sdk = Purchases as unknown as {
+    logIn: jest.Mock;
+    isAnonymous: jest.Mock;
+    purchasePackage: jest.Mock;
+    restorePurchases: jest.Mock;
+    __setAppUserID: (id: string) => void;
+    __reset: () => void;
+  };
+  const active = {
+    entitlements: {
+      active: {[ENTITLEMENT_ID]: {identifier: ENTITLEMENT_ID}},
+      all: {},
+    },
+  };
+  const inactive = {entitlements: {active: {}, all: {}}};
+  const pkg = {identifier: 'o1'} as never;
+  const offline = {code: '10', message: 'network'};
+  const ANONYMOUS_ID = '$RCAnonymousID:mock';
+  const flush = () => new Promise(r => setImmediate(r));
+
+  /**
+   * El proximo logIn queda EN VUELO hasta `ok()` o `fail()`. El SDK cambia de
+   * usuario solo cuando vuelve la respuesta de exito.
+   */
+  function holdNextLogIn(): {ok: () => void; fail: () => void} {
+    let release: (ok: boolean) => void = () => {};
+    sdk.logIn.mockImplementationOnce(
+      (uid: string) =>
+        new Promise((resolve, reject) => {
+          release = ok => {
+            if (!ok) return reject(offline);
+            sdk.__setAppUserID(uid);
+            resolve({customerInfo: inactive});
+          };
+        }),
+    );
+    return {ok: () => release(true), fail: () => release(false)};
+  }
+
+  /** En que id estaba el SDK cada vez que la tienda cobro. */
+  let chargedTo: string[] = [];
+  function storeCharges(): void {
+    sdk.purchasePackage.mockImplementation(async () => {
+      chargedTo.push(await Purchases.getAppUserID());
+      return {customerInfo: active};
+    });
+  }
+
+  /** CONTROL de la carrera: el logIn se pidio y sigue en vuelo. */
+  async function expectInFlight(
+    calls: string[][],
+    sdkStillOn: string,
+  ): Promise<void> {
+    expect(sdk.logIn.mock.calls).toEqual(calls);
+    await expect(Purchases.getAppUserID()).resolves.toBe(sdkStillOn);
+  }
+
+  beforeEach(async () => {
+    __resetForTests();
+    sdk.__reset();
+    chargedTo = [];
+    await SecureStore.deleteItemAsync(ENTITLEMENT_CACHE_KEY);
+    await setPendingLinkUid(null);
+    __setApiKeyForTests('test-key');
+    await initialize();
+  });
+  afterEach(async () => {
+    __resetForTests();
+    sdk.__reset();
+    await setPendingLinkUid(null);
+  });
+
+  it('fila P0: carla entra con su logIn en vuelo y compra; el cobro espera y va a carla', async () => {
+    await linkUser('ana');
+    const carla = holdNextLogIn();
+    // El listener de AuthContext no espera a linkUser.
+    const linking = linkUser('carla');
+    storeCharges();
+
+    const buying = purchaseUnlock(pkg);
+    await flush();
+    await expectInFlight([['ana'], ['carla']], 'ana');
+    carla.ok();
+
+    await expect(buying).resolves.toEqual({status: 'success'});
+    await linking;
+    expect(chargedTo).toEqual(['carla']);
+    // Ningun logIn de mas, ni nada anotado.
+    expect(sdk.logIn.mock.calls).toEqual([['ana'], ['carla']]);
+    await expect(getPendingLinkUid()).resolves.toBeNull();
+    // Y con el logIn ya de vuelta, la compra siguiente no espera nada.
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+    expect(chargedTo).toEqual(['carla', 'carla']);
+    expect(sdk.logIn.mock.calls).toEqual([['ana'], ['carla']]);
+  });
+
+  it('fila P0f: el logIn en vuelo falla con RevenueCat en ana: queda anotada, se reintenta, y el cobro va a carla', async () => {
+    await linkUser('ana');
+    const carla = holdNextLogIn();
+    const linking = linkUser('carla');
+    storeCharges();
+
+    const buying = purchaseUnlock(pkg);
+    await flush();
+    await expectInFlight([['ana'], ['carla']], 'ana');
+    carla.fail();
+
+    await expect(buying).resolves.toEqual({status: 'success'});
+    await linking;
+    expect(chargedTo).toEqual(['carla']);
+    // El camino de hoy del logIn fallido: anotada, y UN reintento antes de cobrar.
+    expect(sdk.logIn.mock.calls).toEqual([['ana'], ['carla'], ['carla']]);
+    expect(sdk.logIn.mock.invocationCallOrder[2]).toBeLessThan(
+      sdk.purchasePackage.mock.invocationCallOrder[0],
+    );
+    await expect(getPendingLinkUid()).resolves.toBeNull();
+  });
+
+  // UNA sola regla (decidido en la 192c): mientras el logIn de la cuenta en
+  // sesion no haya salido bien, no se cobra ni se restaura; `error`, y el
+  // usuario reintenta. Antes, un reintento que fallaba seguia a la tienda, y
+  // la compra quedaba en la cuenta en que RevenueCat seguia (ana).
+  it('fila P0f sin red: el reintento tambien falla: error SIN cobrar, carla sigue anotada, y el intento siguiente cobra a carla', async () => {
+    await linkUser('ana');
+    const carla = holdNextLogIn();
+    sdk.logIn.mockRejectedValueOnce(offline);
+    const linking = linkUser('carla');
+    storeCharges();
+
+    const buying = purchaseUnlock(pkg);
+    await flush();
+    await expectInFlight([['ana'], ['carla']], 'ana');
+    carla.fail();
+
+    await expect(buying).resolves.toEqual({
+      status: 'error',
+      message: 'Account link failed',
+    });
+    await linking;
+    expect(sdk.logIn.mock.calls).toEqual([['ana'], ['carla'], ['carla']]);
+    expect(chargedTo).toEqual([]);
+    await expect(getPendingLinkUid()).resolves.toBe('carla');
+
+    // Vuelve la red: el usuario reintenta, y el pendiente se resuelve antes.
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+    expect(chargedTo).toEqual(['carla']);
+    await expect(getPendingLinkUid()).resolves.toBeNull();
+  });
+
+  describe('la misma regla para el pendiente anotado (R9-135), sin ningun logIn en vuelo', () => {
+    /** Ana enlazada; el logIn de carla fallo y quedo anotado; nada en vuelo. */
+    async function carlaPending(): Promise<void> {
+      await linkUser('ana');
+      sdk.logIn.mockRejectedValueOnce(offline);
+      await linkUser('carla');
+      await expect(getPendingLinkUid()).resolves.toBe('carla');
+    }
+
+    it('comprar: el reintento falla: error SIN cobrar; no se compra a nombre de ana', async () => {
+      await carlaPending();
+      sdk.logIn.mockRejectedValueOnce(offline);
+      storeCharges();
+
+      await expect(purchaseUnlock(pkg)).resolves.toEqual({
+        status: 'error',
+        message: 'Account link failed',
+      });
+
+      expect(sdk.logIn.mock.calls).toEqual([['ana'], ['carla'], ['carla']]);
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+      await expect(getPendingLinkUid()).resolves.toBe('carla');
+    });
+
+    it('restaurar: el reintento falla: error SIN ir a la tienda; no se restaura sobre ana', async () => {
+      await carlaPending();
+      sdk.logIn.mockRejectedValueOnce(offline);
+
+      await expect(restore()).resolves.toEqual({status: 'error'});
+
+      expect(sdk.logIn.mock.calls).toEqual([['ana'], ['carla'], ['carla']]);
+      expect(sdk.restorePurchases).not.toHaveBeenCalled();
+      await expect(getPendingLinkUid()).resolves.toBe('carla');
+    });
+
+    it('CONTROL: con el pendiente de OTRA cuenta (no la de la sesion) no hay nada que resolver: se cobra', async () => {
+      await carlaPending();
+      // Carla sale; el anonimo no reintenta nada (R9-582) y compra como hoy.
+      setSessionAccount(null);
+      storeCharges();
+
+      await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+
+      expect(sdk.logIn.mock.calls).toEqual([['ana'], ['carla']]);
+      expect(chargedTo).toEqual(['ana']);
+    });
+  });
+
+  it('restaurar tambien espera: la tienda responde por la cuenta en sesion', async () => {
+    await linkUser('ana');
+    const carla = holdNextLogIn();
+    const linking = linkUser('carla');
+    const restoredFor: string[] = [];
+    sdk.restorePurchases.mockImplementationOnce(async () => {
+      restoredFor.push(await Purchases.getAppUserID());
+      return inactive;
+    });
+
+    const restoring = restore();
+    await flush();
+    await expectInFlight([['ana'], ['carla']], 'ana');
+    carla.ok();
+
+    await expect(restoring).resolves.toEqual({status: 'notFound'});
+    await linking;
+    expect(restoredFor).toEqual(['carla']);
+    expect(sdk.logIn.mock.calls).toEqual([['ana'], ['carla']]);
+  });
+
+  it('con RevenueCat en su id anonimo y el logIn en vuelo saliendo bien, el cobro va a la cuenta en sesion, sin un logIn de mas', async () => {
+    const ana = holdNextLogIn();
+    const linking = linkUser('ana');
+    storeCharges();
+
+    const buying = purchaseUnlock(pkg);
+    await flush();
+    await expectInFlight([['ana']], ANONYMOUS_ID);
+    ana.ok();
+
+    await expect(buying).resolves.toEqual({status: 'success'});
+    await linking;
+    expect(chargedTo).toEqual(['ana']);
+    expect(sdk.logIn.mock.calls).toEqual([['ana']]);
+  });
+
+  it('si la sesion cambia durante la espera, espera tambien el logIn de la cuenta que entro', async () => {
+    await linkUser('ana');
+    const beto = holdNextLogIn();
+    const linkingBeto = linkUser('beto');
+    storeCharges();
+    const buying = purchaseUnlock(pkg);
+    await flush();
+    await expectInFlight([['ana'], ['beto']], 'ana');
+    // Beto sale y entra carla, con su logIn en vuelo, antes de que vuelva el de beto.
+    const carla = holdNextLogIn();
+    const linkingCarla = linkUser('carla');
+    beto.ok();
+    await flush();
+    await expectInFlight([['ana'], ['beto'], ['carla']], 'beto');
+    carla.ok();
+
+    await expect(buying).resolves.toEqual({status: 'success'});
+    await Promise.all([linkingBeto, linkingCarla]);
+    expect(chargedTo).toEqual(['carla']);
+    expect(sdk.logIn.mock.calls).toEqual([['ana'], ['beto'], ['carla']]);
+  });
+
+  it('el reintento del arranque (R9-135) en vuelo tambien se espera, y no se pide dos veces', async () => {
+    await linkUser('ana');
+    sdk.logIn.mockRejectedValueOnce(offline);
+    await linkUser('beto');
+    await expect(getPendingLinkUid()).resolves.toBe('beto');
+    // El proceso siguiente: beto llega antes de initialize(), y el reintento
+    // del arranque queda en vuelo.
+    __resetForTests();
+    sdk.logIn.mockClear();
+    __setApiKeyForTests('test-key');
+    await linkUser('beto');
+    const beto = holdNextLogIn();
+    const starting = initialize();
+    await flush();
+    storeCharges();
+
+    const buying = purchaseUnlock(pkg);
+    await flush();
+    await expectInFlight([['beto']], 'ana');
+    beto.ok();
+
+    await expect(buying).resolves.toEqual({status: 'success'});
+    await starting;
+    expect(chargedTo).toEqual(['beto']);
+    expect(sdk.logIn.mock.calls).toEqual([['beto']]);
+  });
+
+  describe('lo que NO cambia (el limite de R9-135, abierto)', () => {
+    it('con RevenueCat en su id anonimo, el logIn en vuelo que falla NO se anota ni se reintenta: ese intento no cobra, y el siguiente compra como hoy', async () => {
+      const ana = holdNextLogIn();
+      const linking = linkUser('ana');
+      storeCharges();
+
+      const buying = purchaseUnlock(pkg);
+      await flush();
+      await expectInFlight([['ana']], ANONYMOUS_ID);
+      ana.fail();
+
+      // La compra que espero ese logIn no cobra (la regla unica)...
+      await expect(buying).resolves.toEqual({
+        status: 'error',
+        message: 'Account link failed',
+      });
+      await linking;
+      expect(chargedTo).toEqual([]);
+      // ...y nada se anota ni se reintenta: el limite de R9-135.
+      expect(sdk.logIn.mock.calls).toEqual([['ana']]);
+      await expect(getPendingLinkUid()).resolves.toBeNull();
+
+      // El intento siguiente no tiene nada en vuelo ni anotado: compra, como
+      // hoy, en el id anonimo de RevenueCat, y sin pedir ningun logIn.
+      await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+      await restore();
+      expect(chargedTo).toEqual([ANONYMOUS_ID]);
+      expect(sdk.logIn.mock.calls).toEqual([['ana']]);
+    });
+
+    it('el logIn en vuelo de una cuenta que ya NO esta en sesion no se espera', async () => {
+      await linkUser('ana');
+      const beto = holdNextLogIn();
+      const linking = linkUser('beto');
+      await flush();
+      // Beto cierra sesion con su logIn en vuelo; compra el anonimo.
+      await forgetSessionAccount();
+      storeCharges();
+
+      await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+
+      await expectInFlight([['ana'], ['beto']], 'ana');
+      expect(chargedTo).toEqual(['ana']);
+      beto.ok();
+      await linking;
+    });
+
+    it('sin ningun logIn en vuelo, comprar y restaurar no piden ninguno: la cuenta que llego antes de initialize() sigue sin enlazar', async () => {
+      __resetForTests();
+      __setApiKeyForTests('test-key');
+      await linkUser('ana');
+      await initialize();
+      storeCharges();
+
+      await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+      await restore();
+
+      expect(chargedTo).toEqual([ANONYMOUS_ID]);
+      expect(sdk.logIn).not.toHaveBeenCalled();
+      expect(sdk.isAnonymous).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('el plazo (el de R9-655)', () => {
+    function track<T>(p: Promise<T>): {value?: T} {
+      const box: {value?: T} = {};
+      void p.then(v => (box.value = v));
+      return box;
+    }
+
+    /** Ana enlazada; el logIn de carla queda en vuelo (se suelta a mano). */
+    let carla: {ok: () => void; fail: () => void};
+    beforeEach(async () => {
+      await linkUser('ana');
+      carla = holdNextLogIn();
+      void linkUser('carla');
+      await flush();
+      jest.useFakeTimers();
+    });
+    afterEach(() => {
+      jest.clearAllTimers();
+      jest.useRealTimers();
+    });
+
+    it('el logIn en vuelo no vuelve: la compra termina en error al plazo, sin cobrar; si vuelve tarde, tampoco cobra', async () => {
+      storeCharges();
+      const outcome = track(purchaseUnlock(pkg));
+      await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS - 1);
+      expect(outcome.value).toBeUndefined();
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+      await jest.advanceTimersByTimeAsync(1);
+      expect(outcome.value).toEqual({status: 'error', message: 'Timed out'});
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+      // El logIn vuelve despues del plazo: el intento vencido no cobra ni
+      // pide nada mas.
+      carla.ok();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+      expect(sdk.logIn.mock.calls).toEqual([['ana'], ['carla']]);
+      // Y el intento siguiente del usuario cobra a carla.
+      const again = track(purchaseUnlock(pkg));
+      await jest.advanceTimersByTimeAsync(0);
+      expect(again.value).toEqual({status: 'success'});
+      expect(chargedTo).toEqual(['carla']);
+    });
+
+    it('el logIn en vuelo no vuelve: restaurar termina en error al plazo; si vuelve tarde, la tienda NO se llama a destiempo', async () => {
+      const outcome = track(restore());
+      await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS - 1);
+      expect(outcome.value).toBeUndefined();
+      await jest.advanceTimersByTimeAsync(1);
+      expect(outcome.value).toEqual({status: 'error'});
+      expect(sdk.restorePurchases).not.toHaveBeenCalled();
+
+      carla.ok();
+      await jest.advanceTimersByTimeAsync(0);
+      // Nadie espera ya ese restore: no arranca solo (su respuesta se
+      // aplicaria a quien este en sesion entonces).
+      expect(sdk.restorePurchases).not.toHaveBeenCalled();
+      expect(sdk.logIn.mock.calls).toEqual([['ana'], ['carla']]);
+    });
+
+    it('el logIn en vuelo FALLA despues del plazo: queda anotado, y el intento vencido no pide el reintento por su cuenta', async () => {
+      const outcome = track(purchaseUnlock(pkg));
+      await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS);
+      expect(outcome.value).toEqual({status: 'error', message: 'Timed out'});
+
+      carla.fail();
+      await jest.advanceTimersByTimeAsync(0);
+      await expect(getPendingLinkUid()).resolves.toBe('carla');
+      expect(sdk.logIn.mock.calls).toEqual([['ana'], ['carla']]);
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    });
+
+    it('el reintento del pendiente no vuelve (sonda P3 del revisor): restaurar da error al plazo, y restorePurchases NO arranca cuando el logIn vuelve tarde', async () => {
+      // El logIn en vuelo de carla falla: queda anotada. Su reintento cuelga.
+      let lateLogIn: (v: unknown) => void = () => undefined;
+      sdk.logIn.mockImplementationOnce(
+        () => new Promise(resolve => (lateLogIn = resolve)),
+      );
+      const outcome = track(restore());
+      carla.fail();
+      await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS - 1);
+      // CONTROL: el reintento se pidio y sigue en vuelo.
+      expect(sdk.logIn.mock.calls).toEqual([['ana'], ['carla'], ['carla']]);
+      expect(outcome.value).toBeUndefined();
+      await jest.advanceTimersByTimeAsync(1);
+      expect(outcome.value).toEqual({status: 'error'});
+
+      lateLogIn({customerInfo: inactive});
+      await jest.advanceTimersByTimeAsync(0);
+      expect(sdk.restorePurchases).not.toHaveBeenCalled();
+    });
+
+    it('la espera NO gasta el plazo del restore: el logIn vuelve a los 20 s, la tienda responde 15 s despues, y la ofrenda restaurada se aplica', async () => {
+      const restoredFor: string[] = [];
+      sdk.restorePurchases.mockImplementationOnce(async () => {
+        restoredFor.push(await Purchases.getAppUserID());
+        await new Promise(resolve => setTimeout(resolve, 15_000));
+        return active;
+      });
+      const seen: boolean[] = [];
+      onEntitlementChange(v => seen.push(v));
+
+      const outcome = track(restore());
+      await jest.advanceTimersByTimeAsync(20_000);
+      // CONTROL: 20 s esperando el logIn, y la tienda sin llamar.
+      expect(outcome.value).toBeUndefined();
+      expect(sdk.restorePurchases).not.toHaveBeenCalled();
+      carla.ok();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(restoredFor).toEqual(['carla']);
+      // A los 30 s del toque (el plazo viejo, compartido) sigue viva...
+      await jest.advanceTimersByTimeAsync(10_000);
+      expect(outcome.value).toBeUndefined();
+      // ...y a los 35 s la tienda responde: restaurada, y aplicada.
+      await jest.advanceTimersByTimeAsync(5_000);
+      expect(outcome.value).toEqual({status: 'restored'});
+      expect(getLastKnownEntitlement()).toBe(true);
+      expect(seen.at(-1)).toBe(true);
+    });
+  });
+});
