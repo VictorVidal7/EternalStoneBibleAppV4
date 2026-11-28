@@ -91,6 +91,8 @@ export const AudioChapterAdvancer: React.FC = () => {
   isPausedRef.current = state.isPaused;
   const isPlayingRef = useRef(state.isPlaying);
   isPlayingRef.current = state.isPlaying;
+  const contentVersionRef = useRef(state.contentVersionId);
+  contentVersionRef.current = state.contentVersionId;
 
   // Dedup: each chapter-end bump is handled exactly once (back-to-back chapter
   // ends increment the counter, so a value-equality guard fires per chapter).
@@ -162,9 +164,15 @@ export const AudioChapterAdvancer: React.FC = () => {
     // chapter reloaded: the reader's version re-sync reloads the finished
     // chapter in the new version (a new array, maybe another book name), and
     // that must not swallow the advance. Identity is the book id + chapter.
+    // A reload of the same chapter in the SAME version is the user's own
+    // "Listen from here", and wins like any other replacement.
+    const finishedVerses = versesRef.current;
+    const finishedVersionId = contentVersionRef.current;
     const stillOnFinishedChapter = () => {
+      if (versesRef.current === finishedVerses) return true;
       const tail = versesRef.current[versesRef.current.length - 1];
       return (
+        contentVersionRef.current !== finishedVersionId &&
         queueModeRef.current === 'chapter' &&
         !!tail &&
         tail.chapter === last.chapter &&

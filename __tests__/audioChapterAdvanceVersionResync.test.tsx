@@ -10,6 +10,9 @@
  * Fix: the advancer compares the finished chapter's identity (book id +
  * chapter, chapter queue), and reads the next chapter again when the version
  * changed during the read, so it narrates the version now selected.
+ * Correction (S192d): the same chapter reloaded in the SAME version is the
+ * user's "Listen from here" and still wins; only a reload whose
+ * `contentVersionId` changed (the re-sync) lets the advance through.
  *
  * The REAL provider and the REAL advancer; only the DB, the version hook and
  * expo-speech are mocked (Speech.speak is the spy of what sounds).
@@ -168,6 +171,39 @@ describe('R9-656 — a version re-sync during the chapter-end DB read', () => {
     for (let i = 0; i < 4; i++) await tick(100);
     expect(spokenTexts()).toEqual(['Juan 3:1']);
     expect(result.current.verses[0]?.text).toBe('Juan 7:1');
+  });
+
+  it('"Listen from here" on the SAME chapter (same version) during the read wins: verse 2 sounds, once', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await finishChapter3(result);
+    speak.mockClear();
+    // The reader's handleListenFromSelected: load -> goToVerse -> play at 100 ms.
+    await act(async () => {
+      result.current.loadChapter(chapterOf(3, 'RVR1960', 3));
+      result.current.goToVerse(1);
+      setTimeout(() => result.current.play(), 100);
+    });
+    await act(async () => pendingReads[0].release());
+    for (let i = 0; i < 5; i++) await tick(60);
+    expect(spokenTexts()).toEqual(['Juan 3:2']);
+    expect(result.current.verses[0]?.text).toBe('Juan 3:1');
+  });
+
+  it("the reader's real re-sync (load + goToVerse(last)) still lets the advance through, in the new version", async () => {
+    const {result, rerender} = renderHook(() => useAudioPlayer(), {wrapper});
+    await finishChapter3(result);
+    mockVersion.current = WEB;
+    rerender({});
+    await act(async () => {
+      result.current.loadChapter(chapterOf(3, 'WEB', 3));
+      result.current.goToVerse(2);
+    });
+    await act(async () => pendingReads[0].release());
+    await tick(10);
+    if (pendingReads[1]) await act(async () => pendingReads[1].release());
+    for (let i = 0; i < 5; i++) await tick(60);
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'John 4:1']);
+    expect(result.current.state.currentVerseIndex).toBe(0);
   });
 
   it('control: a list ending on the same chapter loaded during the read still wins', async () => {
