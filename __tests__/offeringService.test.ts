@@ -2609,3 +2609,172 @@ describe('R9-594 — la ventana del arranque: comprar y restaurar leen el pendie
     }
   });
 });
+
+// Revisor H (S192d), fila 1 — la lectura del arranque es la foto del cliente
+// en el que el SDK estaba AL PEDIRLA. Si un logIn contesta mientras esa
+// lectura sigue en vuelo, la foto es mas vieja y puede ser de otro cliente:
+// aplicarla despues pisaba lo de la cuenta que entro. Con la ventana del
+// arranque cerrada (el logIn pendiente sale antes, desde la compra o el
+// «Restaurar»), eso le apagaba los extras a quien acababa de restaurarlos.
+// El mock no modela clientes: `world` los pone encima.
+describe('R9-587 — la lectura del arranque no pisa a un logIn que contesto mientras estaba en vuelo', () => {
+  type Info = {entitlements: {active: Record<string, unknown>; all: object}};
+  const sdk = Purchases as unknown as {
+    logIn: jest.Mock;
+    getCustomerInfo: jest.Mock;
+    getAppUserID: jest.Mock;
+    isAnonymous: jest.Mock;
+    purchasePackage: jest.Mock;
+    restorePurchases: jest.Mock;
+    __reset: () => void;
+  };
+  const active: Info = {
+    entitlements: {
+      active: {[ENTITLEMENT_ID]: {identifier: ENTITLEMENT_ID}},
+      all: {},
+    },
+  };
+  const inactive: Info = {entitlements: {active: {}, all: {}}};
+  const pkg = {identifier: 'o1'} as never;
+  const logIns = () => sdk.logIn.mock.calls.map(call => call[0]);
+
+  beforeEach(async () => {
+    __resetForTests();
+    sdk.__reset();
+    await SecureStore.deleteItemAsync(ENTITLEMENT_CACHE_KEY);
+    await setPendingLinkUid(null);
+    __setApiKeyForTests('test-key');
+  });
+
+  /**
+   * Arranque en frio con clientes: el SDK sigue en `ana`, `session` esta en
+   * sesion y `pending` anotado en disco. La primera lectura de initialize()
+   * queda en vuelo con la foto de `ana` al pedirla, hasta `answer()`.
+   */
+  async function coldStart(
+    session: string,
+    pending: string | null,
+    customers: Record<string, Info>,
+  ) {
+    const w = {
+      user: 'ana',
+      customers: {...customers},
+      charges: [] as string[],
+      restoredAs: [] as string[],
+    };
+    const info = (id: string) => w.customers[id] ?? inactive;
+    sdk.getAppUserID.mockImplementation(async () => w.user);
+    sdk.isAnonymous.mockImplementation(async () => false);
+    sdk.logIn.mockImplementation(async (uid: string) => {
+      w.user = uid;
+      return {customerInfo: info(uid)};
+    });
+    sdk.getCustomerInfo.mockImplementation(async () => info(w.user));
+    sdk.purchasePackage.mockImplementation(async () => {
+      w.charges.push(w.user);
+      w.customers[w.user] = active;
+      return {customerInfo: active};
+    });
+    sdk.restorePurchases.mockImplementation(async () => {
+      w.restoredAs.push(w.user);
+      return info(w.user);
+    });
+    await setPendingLinkUid(pending);
+    let answer: () => void = () => undefined;
+    sdk.getCustomerInfo.mockImplementationOnce(() => {
+      const photo = info(w.user);
+      return new Promise(res => (answer = () => res(photo)));
+    });
+    // El listener de AuthContext, antes de que el SDK este configurado.
+    setSessionAccount(session);
+    await linkUser(session);
+    const seen: boolean[] = [];
+    onEntitlementChange(v => seen.push(v));
+    const init = initialize();
+    expect(sdk.getCustomerInfo).toHaveBeenCalledTimes(1);
+    expect(sdk.logIn).not.toHaveBeenCalled();
+    return {w, init, seen, answer: () => answer()};
+  }
+
+  it('beto (pendiente en disco, ya habia pagado) RESTAURA en la ventana; despues contesta la lectura con la foto de ana: sus extras siguen', async () => {
+    const {w, init, answer} = await coldStart('beto', 'beto', {beto: active});
+
+    await expect(restore()).resolves.toEqual({status: 'restored'});
+    expect(w.restoredAs).toEqual(['beto']);
+    expect(getLastKnownEntitlement()).toBe(true);
+
+    answer();
+    await init;
+    expect(getLastKnownEntitlement()).toBe(true);
+    await expect(getCachedEntitlement()).resolves.toBe(true);
+    expect(logIns()).toEqual(['beto']);
+  });
+
+  it('beto COMPRA en la ventana; despues contesta la lectura con la foto de ana (sin extras): lo comprado sigue a la vista', async () => {
+    const {w, init, seen, answer} = await coldStart('beto', 'beto', {});
+
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+    expect(w.charges).toEqual(['beto']);
+
+    answer();
+    await init;
+    expect(getLastKnownEntitlement()).toBe(true);
+    await expect(getCachedEntitlement()).resolves.toBe(true);
+    expect(seen).toEqual([false, true]);
+  });
+
+  it('ana tenia extras y beto no: el logIn de beto contesta en la ventana (por su «Restaurar»); la foto de ana no le presta los extras', async () => {
+    const {init, seen, answer} = await coldStart('beto', 'beto', {
+      ana: active,
+    });
+
+    await expect(restore()).resolves.toEqual({status: 'notFound'});
+
+    answer();
+    await init;
+    expect(getLastKnownEntitlement()).toBe(false);
+    await expect(getCachedEntitlement()).resolves.toBe(false);
+    expect(seen).toEqual([false]);
+  });
+
+  it('la fila E1 de la sonda 148: beto ENTRA con la lectura en vuelo y su logIn contesta; la foto de ana (con extras) ya no gana', async () => {
+    const {init, seen, answer} = await coldStart('carla', null, {ana: active});
+    setSessionAccount('beto');
+    await linkUser('beto');
+    expect(logIns()).toEqual(['beto']);
+
+    answer();
+    await init;
+    expect(getLastKnownEntitlement()).toBe(false);
+    expect(seen).toEqual([false]);
+  });
+
+  it('CONTROL (R9-9) — un logIn PEDIDO en la ventana que FALLA no cuenta: la lectura del arranque se aplica y corrige la cache vieja', async () => {
+    await SecureStore.setItemAsync(ENTITLEMENT_CACHE_KEY, 'true');
+    // ana, con su ofrenda revocada y la cache todavia en `true`.
+    const {init, seen, answer} = await coldStart('ana', null, {});
+    sdk.logIn.mockImplementation(async () => {
+      throw {code: '10', message: 'network'};
+    });
+    await linkUser('ana');
+    expect(logIns().length).toBeGreaterThan(0);
+
+    answer();
+    await init;
+    expect(getLastKnownEntitlement()).toBe(false);
+    await expect(getCachedEntitlement()).resolves.toBe(false);
+    expect(seen).toEqual([false]);
+  });
+
+  it('CONTROL — si la lectura contesta ANTES de que ningun logIn conteste, se aplica como siempre, y el logIn del final la corrige', async () => {
+    const {init, seen, answer} = await coldStart('beto', 'beto', {
+      ana: active,
+    });
+
+    answer();
+    await init;
+    expect(logIns()).toEqual(['beto']);
+    expect(seen).toEqual([true, false]);
+    await expect(getCachedEntitlement()).resolves.toBe(false);
+  });
+});

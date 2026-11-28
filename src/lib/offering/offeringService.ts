@@ -69,8 +69,11 @@ const OFFERING_PRODUCT_IDS_EVER_SOLD: readonly string[] = [
 
 /**
  * R9-655 — how long a store call that shows no store screen may take: the
- * retry of a pending account link, the re-read that confirms a purchase, and
- * the whole restore. The sheets hold their one-call guard until the call
+ * wait before a purchase (a restore still alive, the logIn of the account in
+ * session, the retry of a pending link: one deadline for all of it), the
+ * re-read that confirms a purchase, and a restore, which has two in a row
+ * since R9-593: the wait for the account link, then the store call (up to
+ * twice this in all). The sheets hold their one-call guard until the call
  * returns (R9-576), so a call that never returned left them on «Procesando…»
  * until the app restarted. NOT the purchase itself (`purchasePackage`): it
  * is the store's own payment screen, alive for as long as the reader takes,
@@ -154,6 +157,7 @@ export function __resetForTests(): void {
   sessionUid = null;
   pendingUid = null;
   pendingLinkRead = null;
+  logInAnswers = 0;
   requestedUid = null;
   linkInFlight = null;
   liveRestores.clear();
@@ -184,6 +188,12 @@ let pendingUid: string | null = null;
  * rejects. A link noted in memory while the read was out is kept: it is newer.
  */
 let pendingLinkRead: Promise<string | null> | null = null;
+/**
+ * R9-587 — how many logIn calls RevenueCat has ANSWERED in this process (one
+ * that failed does not count). initialize() uses it to tell whether its first
+ * read was overtaken by a newer answer.
+ */
+let logInAnswers = 0;
 function readPendingLinkOnce(): Promise<string | null> {
   pendingLinkRead ??= getPendingLinkUid().then(stored => {
     if (stored !== null && pendingUid === null) pendingUid = stored;
@@ -365,8 +375,16 @@ export async function initialize(): Promise<void> {
     // below, so the pending account in session bought and restored without
     // its logIn for the whole process.
     try {
+      // R9-587 — this read is the picture of the customer the SDK was on
+      // when it was asked. A logIn that ANSWERED while it was out is newer,
+      // and can be another customer's: applied after it, the read switched
+      // off extras just restored or bought, or lent the previous account's.
+      // Only one that answered: a logIn that was asked and failed applied
+      // nothing, and skipping the read then left a stale cache as it was
+      // (R9-9).
+      const answersBefore = logInAnswers;
       const info = await Purchases.getCustomerInfo();
-      await handleCustomerInfo(info);
+      if (logInAnswers === answersBefore) await handleCustomerInfo(info);
     } catch (err) {
       logger.error('offeringService: initialize failed', err as Error, {
         component: 'offeringService',
@@ -569,6 +587,7 @@ async function requestLogIn(
   let customerInfo: CustomerInfo;
   try {
     ({customerInfo} = await Purchases.logIn(uid));
+    logInAnswers += 1;
   } catch (err) {
     logger.warn('offeringService: linkUser failed', {
       component: 'offeringService',
