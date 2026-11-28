@@ -639,6 +639,109 @@ describe('offeringService', () => {
             status: 'notActivated',
           });
         });
+
+        // Revisor D (S192c), filas 2 y 5 — la oferta dice lo que se vende
+        // HOY, no lo que se vendió: puede llegar sin un nivel (una respuesta
+        // parcial, o un nivel quitado en RevenueCat), y quien pagó ESE nivel
+        // volvía a oír «No encontramos una ofrenda confirmada» (R9-574 otra
+        // vez; antes del filtro positivo oía `notActivated`). Los productos
+        // de ofrenda vendidos alguna vez cuentan siempre.
+        describe('un producto de ofrenda que hoy no está en la oferta', () => {
+          const never = () => new Promise<never>(() => {});
+
+          it('pagó ofrenda_3 y la oferta llega con ofrenda_1 y ofrenda_2: notActivated, nunca notFound', async () => {
+            mockPurchases.__setOfferings(
+              offeringWith('ofrenda_1', 'ofrenda_2'),
+            );
+            await expect(restoreWith([tx('ofrenda_3')])).resolves.toEqual({
+              status: 'notActivated',
+            });
+          });
+
+          it.each(['ofrenda_1', 'ofrenda_2', 'ofrenda_3'])(
+            '%s cuenta aunque la oferta traiga solo otro producto',
+            async paid => {
+              mockPurchases.__setOfferings(offeringWith('nivel_nuevo'));
+              await expect(restoreWith([tx(paid)])).resolves.toEqual({
+                status: 'notActivated',
+              });
+            },
+          );
+
+          it('la lista se SUMA a la oferta: un nivel nuevo de la oferta sigue contando', async () => {
+            mockPurchases.__setOfferings(offeringWith('nivel_nuevo'));
+            await expect(restoreWith([tx('nivel_nuevo')])).resolves.toEqual({
+              status: 'notActivated',
+            });
+          });
+
+          it('las cuatro donaciones no son ofrenda: con la oferta legible, notFound', async () => {
+            await expect(
+              restoreWith([
+                tx('donacion_1'),
+                tx('donacion_2'),
+                tx('donacion_3'),
+                tx('donacion_4'),
+              ]),
+            ).resolves.toEqual({status: 'notFound'});
+          });
+
+          it('la fila 8 no cambia: un producto ajeno, con la oferta sin un nivel, es notFound', async () => {
+            mockPurchases.__setOfferings(
+              offeringWith('ofrenda_1', 'ofrenda_2'),
+            );
+            await expect(restoreWith([tx('otro_producto')])).resolves.toEqual({
+              status: 'notFound',
+            });
+          });
+
+          it('no espera a la oferta: con getOfferings colgado, quien pagó ofrenda_1 oye notActivated enseguida', async () => {
+            __setApiKeyForTests('test-key');
+            await initialize();
+            mockPurchases.getOfferings.mockImplementation(never);
+            mockPurchases.restorePurchases.mockResolvedValueOnce({
+              ...noEntitlementInfo,
+              nonSubscriptionTransactions: [tx('ofrenda_1')],
+            });
+            jest.useFakeTimers();
+            try {
+              let outcome: unknown;
+              void restore().then(o => (outcome = o));
+              await jest.advanceTimersByTimeAsync(0);
+              expect(outcome).toEqual({status: 'notActivated'});
+              expect(mockPurchases.getOfferings).not.toHaveBeenCalled();
+            } finally {
+              jest.clearAllTimers();
+              jest.useRealTimers();
+              mockPurchases.__reset();
+            }
+          });
+
+          // Lo que el comentario de hasOfferingPurchase decía de más («no
+          // answer» vuelve a la regla vieja): un getOfferings que no vuelve
+          // corre dentro del plazo de restore(), y no hay respuesta que dar.
+          it('CONTROL — un getOfferings colgado NO es la regla vieja: un producto fuera de la lista da error al vencer el plazo', async () => {
+            __setApiKeyForTests('test-key');
+            await initialize();
+            mockPurchases.getOfferings.mockImplementationOnce(never);
+            mockPurchases.restorePurchases.mockResolvedValueOnce({
+              ...noEntitlementInfo,
+              nonSubscriptionTransactions: [tx('otro_producto')],
+            });
+            jest.useFakeTimers();
+            try {
+              let outcome: unknown;
+              void restore().then(o => (outcome = o));
+              await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS - 1);
+              expect(outcome).toBeUndefined();
+              await jest.advanceTimersByTimeAsync(1);
+              expect(outcome).toEqual({status: 'error'});
+            } finally {
+              jest.clearAllTimers();
+              jest.useRealTimers();
+            }
+          });
+        });
       });
     });
 

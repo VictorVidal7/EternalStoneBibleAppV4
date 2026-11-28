@@ -51,6 +51,21 @@ export const DONATION_PRODUCT_IDS = [
   'donacion_3',
   'donacion_4',
 ] as const;
+/**
+ * R9-585 — every offering ("ofrenda") product the store has sold at any time,
+ * by its store id: the three tiers of OFFERING_ID. The offering only says
+ * what is on sale today; a purchase is kept by the store account for good, so
+ * «does this account hold an offering» (hasOfferingPurchase) cannot depend on
+ * today's packages alone. The ids are the ones this repo's device logs show
+ * (the Play Console was not opened to confirm that no other was ever sold).
+ * A tier added later counts while it is in the offering; it has to be added
+ * here before it is ever taken off it. Never a donation id.
+ */
+const OFFERING_PRODUCT_IDS_EVER_SOLD: readonly string[] = [
+  'ofrenda_1',
+  'ofrenda_2',
+  'ofrenda_3',
+];
 
 /**
  * R9-655 — how long a store call that shows no store screen may take: the
@@ -207,13 +222,25 @@ function isEntitlementActive(info: CustomerInfo): boolean {
  * still pending shows up in the CustomerInfo has not been measured on a
  * device.
  *
- * R9-585 — by the positive side: a transaction counts when its product is
- * one of the offering's own packages (`product.identifier`, the store id the
- * transaction carries). Any other product, or a transaction without an id,
- * is not an offering. If the offering's packages cannot be read (no answer,
- * an empty list), it falls back to the old rule (anything that is not a
- * donation): a reader the store charged is never told «no offering»
- * (R9-574).
+ * R9-585 — by the positive side: a transaction counts when its product is an
+ * offering product. Two sources, added together:
+ * - OFFERING_PRODUCT_IDS_EVER_SOLD, asked first and without the offering;
+ * - the offering's own packages (`product.identifier`, the store id the
+ *   transaction carries), which say what is on sale today.
+ * The packages alone were not enough: the offering can arrive without a tier
+ * (a partial answer, a tier taken off in RevenueCat), and whoever had paid
+ * that tier was told «no offering» again (R9-574). Any other product, or a
+ * transaction without an id, is not an offering.
+ *
+ * If the offering's packages cannot be read (getOfferings rejects, or the
+ * list is empty), it falls back to the old rule (anything that is not a
+ * donation). What this does NOT promise:
+ * - a getOfferings that never returns is not that fallback: it runs inside
+ *   restore()'s deadline, so restore() answers `'error'` after
+ *   STORE_CALL_TIMEOUT_MS. Only for a product outside the fixed list: one of
+ *   the list is answered before the offering is asked for;
+ * - with a readable offering, a reader who paid a product that is neither in
+ *   the fixed list nor in the offering that arrived IS told «no offering».
  */
 async function hasOfferingPurchase(
   Purchases: PurchasesStatic,
@@ -224,6 +251,13 @@ async function hasOfferingPurchase(
   // A product id up to its first ':' (a subscription's base plan suffix), so
   // the same store product reads the same on both sides.
   const base = (id: string | undefined | null) => (id ?? '').split(':')[0];
+  if (
+    transactions.some(tx =>
+      OFFERING_PRODUCT_IDS_EVER_SOLD.includes(base(tx.productIdentifier)),
+    )
+  ) {
+    return true;
+  }
   let offeringIds: string[] = [];
   try {
     const offerings = await Purchases.getOfferings();
