@@ -204,6 +204,10 @@ function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
   });
 }
 
+/** R9-158 — who the latest claim of the local store was for: `AuthContext`
+ *  writes it before the marker (see `STORE_CLAIM_KEY` there; the same key). */
+const STORE_CLAIM_KEY = `${LOCAL_STORE_OWNER_KEY}:claiming`;
+
 const CURSOR_STORAGE_PREFIX = '@sync_cursor_';
 
 /**
@@ -1267,15 +1271,22 @@ export class SyncEngine {
    * failed read used to drop it at once), and a `start()` that told the owner
    * meanwhile answers for it. Not more: the writes behind wait for this one
    * (see `enqueue`), the session's too.
+   *
+   * R9-158 — none either when the latest claim never reached the marker
+   * (`STORE_CLAIM_KEY`): the marker then names an older account, and what was
+   * edited with no session waited for it and went up to its cloud.
    */
   private async loadStoreOwner(): Promise<string | null> {
     if (this.storeOwner !== undefined) return this.storeOwner;
     let owner: string | null = null;
     for (let attempt = 1; ; attempt++) {
       try {
-        owner = storeOwnerAccount(
-          await AsyncStorage.getItem(LOCAL_STORE_OWNER_KEY),
-        );
+        const claimed = await AsyncStorage.getItem(STORE_CLAIM_KEY);
+        const marker = await AsyncStorage.getItem(LOCAL_STORE_OWNER_KEY);
+        owner =
+          claimed !== null && claimed !== marker
+            ? null
+            : storeOwnerAccount(marker);
         break;
       } catch (err) {
         if (this.storeOwner !== undefined) return this.storeOwner;

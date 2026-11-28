@@ -692,4 +692,130 @@ describe('R9-158 — con el dueño del almacén sin poder saberse, se pregunta',
       cuenta: 'google',
     });
   });
+
+  // R9-158, lo residual — el reclamo fallido vivia solo en memoria. Con la
+  // escritura del dueño fallando, cerrar sesion y cerrar la app bastaban: el
+  // proceso siguiente leia la marca vieja (o ninguna) como la verdad.
+  it('el reclamo no llego al disco y el proceso termina sin sesion: el proceso SIGUIENTE pregunta', async () => {
+    // Ana's first session on this phone: the store was never claimed, and no
+    // claim of hers reaches the marker (the session restored, her sign-out).
+    await AsyncStorage.removeItem(OWNER);
+    claimsFail();
+    mockCurrentUser = {uid: ANA, isAnonymous: false};
+    let screen = launch();
+    await rehydrate();
+    await settle();
+    const deAna = pushesInto(ANA);
+    await act(async () => {
+      await app.auth!.signOut();
+    });
+    const trasAna = await realGet(OWNER);
+    kill(screen);
+
+    // Another process, with the disk healthy again: the anonymous session
+    // that follows, and Beto signs in.
+    setItem.mockImplementation(realSet);
+    mockCurrentUser = {uid: BETO, isAnonymous: true};
+    screen = launch();
+    await rehydrate();
+    await settle();
+    const signIn = tapSignIn();
+    const asked = await answerIfAsked(screen, JUST_SIGN_IN);
+    await act(async () => {
+      await signIn;
+    });
+    await settle();
+    // Sin la marca del reclamo: asked false, y las 12 notas de Ana suben a
+    // la cuenta de Beto.
+    expect({
+      deAna, // CONTROL: Ana tuvo su sesion, con sus notas
+      reclamosFallidos: failedClaims >= 2, // CONTROL: el restaurado y el cierre
+      trasAna, // CONTROL: en la marca del dueño no quedo nadie
+      asked,
+      subidas: pushesInto(BETO),
+      cuenta: account(screen),
+      dueno: await storeOwner(),
+    }).toEqual({
+      deAna: 12,
+      reclamosFallidos: true,
+      trasAna: null,
+      asked: true,
+      subidas: 0,
+      cuenta: 'google',
+      dueno: BETO,
+    });
+  });
+
+  it('con el reclamo sin llegar al disco, lo editado sin sesion en el proceso siguiente no espera a la cuenta anterior', async () => {
+    // The store is Ana's on disk. Beto links his account on top of it (he
+    // declines her notes), and his claim never reaches the marker.
+    claimsFail();
+    let screen = launch();
+    await rehydrate();
+    const signIn = tapSignIn();
+    await answer(screen, JUST_SIGN_IN);
+    await act(async () => {
+      await signIn;
+    });
+    await settle();
+    await act(async () => {
+      await app.auth!.signOut();
+    });
+    const enLaMarca = await realGet(OWNER);
+    kill(screen);
+
+    // The next process starts signed out, and a note is edited there. The
+    // engine (the real one) queues what is edited with no session for the
+    // owner of the store (R9-38).
+    setItem.mockImplementation(realSet);
+    mockCurrentUser = {uid: 'anon-siguiente', isAnonymous: true};
+    screen = launch();
+    await rehydrate();
+    await settle();
+    const nota = {text: 'editada sin sesion', updatedAt: Date.now()};
+    mockLocalNotes.set('note-1', nota);
+    app.engine!.queueWrite('notes', 'note-1', nota);
+    await settle();
+    // Sin la marca del reclamo: en cola para Ana, cuya nube la recibe en su
+    // proximo inicio de sesion.
+    expect({
+      enLaMarca, // CONTROL: el disco sigue diciendo Ana
+      reclamosFallidos: failedClaims >= 2, // CONTROL: el del link y el cierre
+      cuenta: account(screen), // CONTROL: sin sesion de cuenta
+      enColaPara: app.engine!.__getQueueForTests().map(q => q.uid),
+    }).toEqual({
+      enLaMarca: ANA,
+      reclamosFallidos: true,
+      cuenta: 'anonymous',
+      enColaPara: [],
+    });
+  });
+
+  it('control — con el disco sano, lo editado sin sesion en el proceso siguiente espera a la cuenta que cerro sesion', async () => {
+    let screen = launch();
+    await rehydrate();
+    const signIn = tapSignIn();
+    await answer(screen, JUST_SIGN_IN);
+    await act(async () => {
+      await signIn;
+    });
+    await settle();
+    await act(async () => {
+      await app.auth!.signOut();
+    });
+    kill(screen);
+
+    mockCurrentUser = {uid: 'anon-siguiente', isAnonymous: true};
+    screen = launch();
+    await rehydrate();
+    await settle();
+    const nota = {text: 'editada sin sesion', updatedAt: Date.now()};
+    mockLocalNotes.set('note-1', nota);
+    app.engine!.queueWrite('notes', 'note-1', nota);
+    await settle();
+    expect({
+      enLaMarca: await storeOwner(),
+      enColaPara: app.engine!.__getQueueForTests().map(q => q.uid),
+    }).toEqual({enLaMarca: BETO, enColaPara: [BETO]});
+  });
 });

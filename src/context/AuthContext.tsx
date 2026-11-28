@@ -118,15 +118,32 @@ type StoreOwner = string | null | typeof UNKNOWN_STORE_OWNER;
  * owner on disk, or none, and the next sign-in read it as the truth. While the
  * latest failure is newer than the latest write, the owner is unknown. Memory
  * only: it holds for this process. In the next one a session that is restored
- * claims again (R9-270); a claim that never reached disk and a process that
- * ended signed out leave the older marker, and nothing here can tell.
+ * claims again (R9-270); for a process that ended signed out there is
+ * `STORE_CLAIM_KEY`.
  */
 type StoreClaims = {asked: number; written: number; failed: number};
+
+/**
+ * R9-158 — who the latest claim was for, written BEFORE the owner and never
+ * removed. The failed claim lived in memory only: with the owner's write
+ * failing, signing out and closing the app were enough for the next process
+ * to read the older marker (or none) as the truth, ask nothing, and upload
+ * the store into the next account. A claim whose owner never reached disk
+ * leaves the two apart, and apart is an unknown owner in any process. A phone
+ * from before this key has none: its marker is read as it always was.
+ * What it does not cover: a disk that takes NO write leaves nothing behind.
+ * The same key as in `SyncEngine.loadStoreOwner` (its home is
+ * `localStoreOwner`).
+ */
+const STORE_CLAIM_KEY = `${LOCAL_STORE_OWNER_KEY}:claiming`;
 
 async function getLocalStoreOwner(claims: StoreClaims): Promise<StoreOwner> {
   if (claims.failed > claims.written) return UNKNOWN_STORE_OWNER;
   try {
-    return await AsyncStorage.getItem(LOCAL_STORE_OWNER_KEY);
+    // One key at a time: either read that fails is an unknown owner.
+    const claimed = await AsyncStorage.getItem(STORE_CLAIM_KEY);
+    const owner = await AsyncStorage.getItem(LOCAL_STORE_OWNER_KEY);
+    return claimed !== null && claimed !== owner ? UNKNOWN_STORE_OWNER : owner;
   } catch {
     return UNKNOWN_STORE_OWNER;
   }
@@ -137,6 +154,11 @@ async function claimLocalStore(
   claims: StoreClaims,
 ): Promise<void> {
   const turn = ++claims.asked;
+  try {
+    await AsyncStorage.setItem(STORE_CLAIM_KEY, uid);
+  } catch {
+    // The owner's write below still says how this claim went.
+  }
   try {
     await AsyncStorage.setItem(LOCAL_STORE_OWNER_KEY, uid);
     claims.written = Math.max(claims.written, turn);
