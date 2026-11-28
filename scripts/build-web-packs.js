@@ -507,7 +507,7 @@ function shrinkComplaints(previous, packs, redLetter) {
  * replaced the whole abort message with `TypeError: ... is not iterable`: the
  * exact defect R9-95 removed from main(), two hundred lines up.
  */
-function filesNotPinnedBy(out, previous) {
+function filesNotPinnedBy(out, previous, manifestFile) {
   if (!previous) return null;
   const pinned = new Map();
   for (const entry of [
@@ -522,6 +522,24 @@ function filesNotPinnedBy(out, previous) {
   const present = new Set();
   for (const name of fs.readdirSync(out)) {
     if (!/\.(sqlite|json)$/.test(name)) continue;
+    // R9-111: the directory that gets uploaded carries the manifest too, under
+    // the name the reader fetches - and the manifest cannot pin its own
+    // sha256, so this loop reported it as "the manifest does not mention it"
+    // on EVERY real `out`, and "IS coherent" was reachable only in fixtures.
+    // Measured on a copy of the real directory after a clean run: "NOT
+    // coherent ... web-bootstrap.json (the manifest does not mention it)". It
+    // is checked against the manifest it is a copy of instead: identical is
+    // coherent, and a copy that differs is a real problem (uploaded, it pins
+    // other bytes than the packs beside it).
+    if (name === PUBLISHED_MANIFEST_NAME) {
+      const copy = fs.readFileSync(path.join(out, name));
+      if (!manifestFile || !copy.equals(fs.readFileSync(manifestFile))) {
+        problems.push(
+          `${name} (a copy of the manifest that differs from ${manifestFile})`,
+        );
+      }
+      continue;
+    }
     present.add(name);
     const expected = pinned.get(name);
     if (!expected) {
@@ -957,7 +975,7 @@ function emit({
         let unpinned;
         let checkFailure = null;
         try {
-          unpinned = filesNotPinnedBy(out, previous);
+          unpinned = filesNotPinnedBy(out, previous, manifestFile);
         } catch (checkError) {
           unpinned = null;
           checkFailure = checkError;

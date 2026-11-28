@@ -1520,6 +1520,41 @@ describe('main() emits nothing at all when it aborts', () => {
     expect(message).toContain('rvr1960-red-letter.json');
   });
 
+  describe('the published copy of the manifest sitting in out (R9-111)', () => {
+    // main() never writes the manifest into `out` (the R9-108 case pins that),
+    // but the directory a human uploads carries it: it is what goes to
+    // /packs/web-bootstrap.json. Before R9-111 the coherence walk reported it
+    // as "the manifest does not mention it" on EVERY such directory, so the
+    // "IS coherent" branch R9-97's tests protect was reachable only in
+    // fixtures without it - this one has it, the way the real one does.
+    function copyManifestIntoOut(body) {
+      fs.writeFileSync(
+        path.join(world.out, 'web-bootstrap.json'),
+        body ?? fs.readFileSync(world.manifestFile),
+      );
+    }
+
+    it('calls a clean run WITH its manifest copy coherent', () => {
+      main(world);
+      copyManifestIntoOut();
+      const message = messageWhenTheFirstRenameFails();
+      expect(message).toMatch(/FAILED ON THE FIRST FILE/);
+      expect(message).toMatch(/IS coherent - one run, whole/);
+      expect(message).not.toMatch(/NOT coherent/);
+    });
+
+    it('still flags a copy that DIFFERS from the manifest (the control)', () => {
+      // Excluding it by name alone would call this coherent, and uploading
+      // it publishes sha256 that do not describe the packs beside it.
+      main(world);
+      copyManifestIntoOut('{"schema":1,"packs":[]}\n');
+      const message = messageWhenTheFirstRenameFails();
+      expect(message).toMatch(/NOT coherent/);
+      expect(message).toMatch(/web-bootstrap\.json \(a copy of the manifest/);
+      expect(message).not.toMatch(/IS coherent/);
+    });
+  });
+
   it('keeps the FIRST FILE message when the coherence check itself cannot read', () => {
     // R9-110. The check reads `out` INSIDE the rename's catch, so a read that
     // throws there replaced the whole abort message - the shape of R9-95 and
