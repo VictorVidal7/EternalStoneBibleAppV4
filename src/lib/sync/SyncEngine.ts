@@ -2040,6 +2040,9 @@ export class SyncEngine {
     /** R9-164 — the held docs the server's first snapshot said nothing of
      *  (see `heldAtAttach`): `removed` made up by the attach, not a delete. */
     unheard = false,
+    /** R9-657 — the held docs a batch did not read behind a read that ran
+     *  out of time, now that it is back (see `lateLookups`). */
+    secondRound = false,
   ): Promise<void> {
     if (changes.length === 0) return;
     // R9-153 — the session this batch belongs to, like `flush()`'s. Every
@@ -2125,12 +2128,25 @@ export class SyncEngine {
     // deadline, one after another (the docs an attach reads, R9-164 and
     // R9-186: N x 60 s with the batches behind waiting), and behind a read
     // that does not come back the next ones do not either (one executor on
-    // RNFirebase, R9-177). They count as a failed read at once, which for a
-    // held doc changes nothing: it stays held and the next attach reads it
-    // (R9-186, R9-646). Only held ones: any other doc's failed read settles
-    // it for good, so its read is still tried. Only on the deadline: a read
-    // that was rejected had an answer, and says nothing of the next.
+    // RNFirebase, R9-177). They count as a failed read at once: each stays
+    // held (R9-186, R9-646). Only held ones: any other doc's failed read
+    // settles it for good, so its read is still tried. Only on the deadline:
+    // a read that was rejected had an answer, and says nothing of the next.
     let lookupTimedOut = false;
+    // R9-657 — the reads of this batch that ran out of time, and the held
+    // docs not read behind them. Left to the next attach, a read that came
+    // back late (the first of a start, while the connection comes up) kept
+    // the ones behind it from coming down at all: only `start()` attaches,
+    // and there the same first doc was slow again. Once those reads are back
+    // the ones behind are read, in one more batch of this collection's chain:
+    // the same changes, and whether each is still held is asked when it runs.
+    // The read that ran out is not tried again (its answer is dropped, as
+    // before R9-645; the next attach reads it), and that batch starts no
+    // other (`secondRound`): two deadlines per batch at most, and what it
+    // skips waits for the next attach. A read that never comes back starts
+    // nothing, as in R9-645.
+    const lateLookups: Array<Promise<unknown>> = [];
+    const notRead: DocumentChange[] = [];
     try {
       for (const change of changes) {
         // Decode the Firestore doc id back to the logical id (see toDocId):
@@ -2166,22 +2182,24 @@ export class SyncEngine {
           // meanwhile is still queued.
           let current: DocumentSnapshot | null = null;
           // R9-645 — see `lookupTimedOut`.
-          const notRead =
+          const skipped =
             lookupTimedOut && this.unsettledOf(adapter.collection).has(id);
+          if (skipped) notRead.push(change);
+          let reading: Promise<DocumentSnapshot> | null = null;
           try {
             // R9-175 — with the batches in a chain, a read that never came
             // back would hold every later batch of this collection until
             // `stop()`. Past the deadline it counts as a failed read; its
             // answer, if it ever comes, is dropped.
-            if (!notRead) {
-              current = await withDeadline(
-                lookup(change.doc.id),
-                this.lookupTimeoutMs,
-              );
+            if (!skipped) {
+              reading = lookup(change.doc.id);
+              current = await withDeadline(reading, this.lookupTimeoutMs);
             }
           } catch (err) {
             if (err instanceof Error && err.name === DEADLINE_ERROR_NAME) {
               lookupTimedOut = true;
+              // R9-657 — see `lateLookups`.
+              if (reading) lateLookups.push(reading);
             }
             logger.warn(
               'SyncEngine: could not tell a removed doc from a deleted one — ' +
@@ -2469,6 +2487,29 @@ export class SyncEngine {
       if (isCurrent()) {
         this.updateState({
           lastError: err instanceof Error ? err.message : String(err),
+        });
+      }
+    } finally {
+      // R9-657 — see `lateLookups`. With this batch's session and uid: one
+      // that comes back in another session reads nothing there (R9-153).
+      if (!secondRound && notRead.length > 0 && lateLookups.length > 0) {
+        void Promise.allSettled(lateLookups).then(() => {
+          this.enqueueSnapshot(adapter.collection, () =>
+            this.handleSnapshot(
+              adapter,
+              notRead.filter(
+                change =>
+                  this.unsettled
+                    .get(adapter.collection)
+                    ?.has(fromDocId(change.doc.id)) === true,
+              ),
+              lookup,
+              session,
+              uid,
+              unheard,
+              true,
+            ),
+          );
         });
       }
     }
