@@ -261,3 +261,38 @@ describe('R9-504 — orar la Escritura: la sección «Salmos que la Escritura ti
     }
   });
 });
+
+describe('R9-490 — Niños, el buen samaritano, escena 1: el maestro de la ley pregunta lo que pregunta Lucas 10:25', () => {
+  const scene = (lang: 'es' | 'en'): string =>
+    translations[lang].kids.stories['good-samaritan'].scenes['good-samaritan-1']
+      .text;
+
+  it('español: pregunta por la vida eterna, como Lucas 10:25 (RVR1960)', () => {
+    expect(norm(verse('RVR1960', 42, 10, 25))).toContain(
+      'heredare la vida eterna',
+    );
+    expect(norm(scene('es'))).toContain(
+      'que debia hacer para heredar la vida eterna',
+    );
+    // El amor al prójimo no es lo que preguntó: es lo que manda la ley (10:27).
+    expect(norm(scene('es'))).not.toContain('para amar a su projimo');
+    expect(norm(verse('RVR1960', 42, 10, 27))).toContain('a tu projimo');
+  });
+
+  it('inglés: pregunta por la vida eterna, como Luke 10:25 (WEB)', () => {
+    expect(norm(verse('WEB', 42, 10, 25))).toContain('inherit eternal life');
+    expect(norm(scene('en'))).toContain(
+      'what he needed to do to inherit eternal life',
+    );
+    expect(norm(scene('en'))).not.toContain('to love his neighbor');
+    expect(norm(verse('WEB', 42, 10, 27))).toContain('your neighbor');
+  });
+
+  it('control: la pregunta que la escena sí cita es la de Lucas 10:29', () => {
+    const [esQuote] = quotedFragments(scene('es'));
+    expect(norm(verse('RVR1960', 42, 10, 29))).toContain(norm(esQuote));
+    // WEB dice «Who is my neighbor?», sin el «And» (BSB sí lo trae).
+    expect(norm(verse('WEB', 42, 10, 29))).toContain('who is my neighbor');
+    expect(norm(scene('en'))).toContain('who is my neighbor');
+  });
+});

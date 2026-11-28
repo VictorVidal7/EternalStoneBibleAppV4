@@ -6307,7 +6307,7 @@ export const translations = {
           ],
           scenes: {
             'good-samaritan-1': {
-              text: 'Un maestro de la ley le preguntó a Jesús qué debía hacer para amar a su prójimo, y luego le preguntó: «¿Y quién es mi prójimo?». Jesús respondió contando una historia.',
+              text: 'Un maestro de la ley le preguntó a Jesús qué debía hacer para heredar la vida eterna. Hablaron de lo que manda la ley: amar a Dios y amar al prójimo. Entonces él le preguntó a Jesús: «¿Y quién es mi prójimo?». Jesús respondió contando una historia.',
             },
             'good-samaritan-2': {
               text: 'Un hombre bajaba por el camino de Jerusalén a Jericó cuando cayó en manos de ladrones. Le quitaron todo lo que tenía, lo hirieron y lo dejaron medio muerto junto al camino.',
@@ -12884,7 +12884,7 @@ export const translations = {
           ],
           scenes: {
             'good-samaritan-1': {
-              text: 'An expert in the law asked Jesus what he needed to do to love his neighbor, and then asked him, "And who is my neighbor?" Jesus answered by telling a story.',
+              text: 'An expert in the law asked Jesus what he needed to do to inherit eternal life. They talked about what the law commands: to love God and to love your neighbor. Then he asked Jesus, "And who is my neighbor?" Jesus answered by telling a story.',
             },
             'good-samaritan-2': {
               text: 'A man was going down the road from Jerusalem to Jericho when he fell into the hands of robbers. They stripped him of everything he had, beat him, and left him half dead beside the road.',
