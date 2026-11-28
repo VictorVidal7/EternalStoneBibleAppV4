@@ -153,6 +153,7 @@ export function __resetForTests(): void {
   lastKnownUnlocked = null;
   sessionUid = null;
   pendingUid = null;
+  pendingLinkRead = null;
   requestedUid = null;
   linkInFlight = null;
   liveRestores.clear();
@@ -173,6 +174,23 @@ let configured = false;
 let sessionUid: string | null = null;
 /** An account change whose logIn has not gone through yet (R9-135). */
 let pendingUid: string | null = null;
+/**
+ * R9-594 — the pending link on disk, read once per process and shared by
+ * initialize() and by a purchase or a restore (settleSessionLink), whichever
+ * comes first. initialize() reads it only after its first getCustomerInfo(),
+ * and the service is `configured` before that: a purchase or a restore made
+ * meanwhile did not know of the pending link and went to the store on the
+ * customer RevenueCat was still on. Resolves to what the disk held; never
+ * rejects. A link noted in memory while the read was out is kept: it is newer.
+ */
+let pendingLinkRead: Promise<string | null> | null = null;
+function readPendingLinkOnce(): Promise<string | null> {
+  pendingLinkRead ??= getPendingLinkUid().then(stored => {
+    if (stored !== null && pendingUid === null) pendingUid = stored;
+    return stored;
+  });
+  return pendingLinkRead;
+}
 /** The uid of the last logIn this process asked RevenueCat for. */
 let requestedUid: string | null = null;
 /**
@@ -359,9 +377,7 @@ export async function initialize(): Promise<void> {
     // process is retried here. R9-589 — only if that account is in session
     // when the retry is made, not when the SDK was configured: the session
     // can change during the awaits above (retryPendingLink decides).
-    const stored = await getPendingLinkUid();
-    if (stored !== null) {
-      pendingUid = stored;
+    if ((await readPendingLinkOnce()) !== null) {
       await retryPendingLink(Purchases);
     }
   } catch (err) {
@@ -528,6 +544,10 @@ async function settleSessionLink(
   Purchases: PurchasesStatic,
   signal: AbortSignal,
 ): Promise<boolean> {
+  // R9-594 — the pending link is known before anything is decided, without
+  // waiting for initialize() (its getCustomerInfo() can still be out).
+  await readPendingLinkOnce();
+  if (signal.aborted) return false;
   let failedUid: string | null = null;
   while (linkInFlight !== null && linkInFlight.uid === sessionUid) {
     const {uid, done} = linkInFlight;

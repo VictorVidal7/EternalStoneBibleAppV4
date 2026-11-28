@@ -32,6 +32,7 @@ import {
   getCachedEntitlement,
 } from '../src/lib/offering/entitlementCache';
 import {
+  PENDING_LINK_KEY,
   getPendingLinkUid,
   setPendingLinkUid,
 } from '../src/lib/offering/pendingLink';
@@ -2387,5 +2388,224 @@ describe('R9-655 — con un restore vencido y todavia vivo, la compra no cobra a
       expect(outcome.value).toEqual({status: 'alreadyOwned'});
       expect(sdk.purchasePackage).not.toHaveBeenCalled();
     });
+  });
+});
+
+// Carril 26b, N1 — la ventana del arranque. initialize() pone `configured`
+// antes de esperar su primer getCustomerInfo(), y el pendiente del disco se
+// leia recien despues: en ese hueco una compra o un «Restaurar» de la cuenta
+// en sesion (con su enlace pendiente en disco) iban a la tienda con
+// RevenueCat todavia en la cuenta anterior. La politica es la de R9-593 (sin
+// el enlace de la cuenta en sesion resuelto no se cobra ni se restaura); lo
+// que faltaba era SABER del pendiente sin esperar a esa llamada.
+describe('R9-594 — la ventana del arranque: comprar y restaurar leen el pendiente del disco sin esperar a getCustomerInfo', () => {
+  const sdk = Purchases as unknown as {
+    logIn: jest.Mock;
+    getCustomerInfo: jest.Mock;
+    getAppUserID: jest.Mock;
+    purchasePackage: jest.Mock;
+    restorePurchases: jest.Mock;
+    __setAppUserID: (id: string) => void;
+    __reset: () => void;
+  };
+  const diskRead = SecureStore.getItemAsync as jest.Mock;
+  const active = {
+    entitlements: {
+      active: {[ENTITLEMENT_ID]: {identifier: ENTITLEMENT_ID}},
+      all: {},
+    },
+  };
+  const inactive = {entitlements: {active: {}, all: {}}};
+  const pkg = {identifier: 'o1'} as never;
+  const pendingReads = () =>
+    diskRead.mock.calls.filter(call => call[0] === PENDING_LINK_KEY).length;
+
+  beforeEach(async () => {
+    __resetForTests();
+    sdk.__reset();
+    await SecureStore.deleteItemAsync(ENTITLEMENT_CACHE_KEY);
+    await setPendingLinkUid(null);
+    __setApiKeyForTests('test-key');
+  });
+
+  /**
+   * Arranque en frio: `stored` anotado en disco, `session` en sesion y el SDK
+   * todavia en `ana`. initialize() queda en su getCustomerInfo(), que no
+   * vuelve hasta `answer` (o nunca). CONTROL: nadie pidio un logIn todavia.
+   */
+  async function coldStartWithFirstReadOut(
+    stored: string | null,
+    session: string,
+  ): Promise<{answer: (info: unknown) => void; init: Promise<void>}> {
+    await setPendingLinkUid(stored);
+    sdk.__setAppUserID('ana');
+    let answer: (info: unknown) => void = () => undefined;
+    sdk.getCustomerInfo.mockImplementationOnce(
+      () => new Promise(res => (answer = res)),
+    );
+    // El listener de AuthContext, antes de que el SDK este configurado.
+    setSessionAccount(session);
+    await linkUser(session);
+    const init = initialize();
+    expect(sdk.getCustomerInfo).toHaveBeenCalledTimes(1);
+    expect(sdk.logIn).not.toHaveBeenCalled();
+    return {answer, init};
+  }
+  /** En que id estaba el SDK cuando se llamo a la tienda. */
+  function storeCalledAs(call: jest.Mock, result: unknown): () => string {
+    let as = '(no se llamo a la tienda)';
+    call.mockImplementationOnce(async () => {
+      as = await sdk.getAppUserID();
+      return result;
+    });
+    return () => as;
+  }
+
+  it('beto (pendiente en disco, en sesion) COMPRA con getCustomerInfo en vuelo: primero su logIn, y se cobra con el SDK en beto', async () => {
+    const {answer, init} = await coldStartWithFirstReadOut('beto', 'beto');
+    const chargedAs = storeCalledAs(sdk.purchasePackage, {
+      customerInfo: active,
+    });
+
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+
+    expect(sdk.logIn.mock.calls).toEqual([['beto']]);
+    expect(chargedAs()).toBe('beto');
+    await expect(getPendingLinkUid()).resolves.toBeNull();
+    // initialize() termina despues: el pendiente ya no esta, no pide otro logIn.
+    answer(active);
+    await init;
+    expect(sdk.logIn.mock.calls).toEqual([['beto']]);
+  });
+
+  it('beto RESTAURA con getCustomerInfo en vuelo: primero su logIn, y la tienda se pregunta con el SDK en beto', async () => {
+    const {answer, init} = await coldStartWithFirstReadOut('beto', 'beto');
+    const restoredAs = storeCalledAs(sdk.restorePurchases, active);
+
+    await expect(restore()).resolves.toEqual({status: 'restored'});
+
+    expect(sdk.logIn.mock.calls).toEqual([['beto']]);
+    expect(restoredAs()).toBe('beto');
+    answer(active);
+    await init;
+    expect(sdk.logIn.mock.calls).toEqual([['beto']]);
+  });
+
+  it('si ese reintento FALLA en la ventana: error, sin cobrar ni restaurar, y el pendiente sigue anotado', async () => {
+    await coldStartWithFirstReadOut('beto', 'beto');
+    sdk.logIn.mockRejectedValue({code: '10', message: 'network'});
+
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({
+      status: 'error',
+      message: 'Account link failed',
+    });
+    await expect(restore()).resolves.toEqual({status: 'error'});
+
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    expect(sdk.restorePurchases).not.toHaveBeenCalled();
+    await expect(getPendingLinkUid()).resolves.toBe('beto');
+  });
+
+  it('CONTROL — getCustomerInfo no vuelve NUNCA y no hay pendiente: la compra cobra normal, sin pedir ningun logIn', async () => {
+    await coldStartWithFirstReadOut(null, 'beto');
+    const chargedAs = storeCalledAs(sdk.purchasePackage, {
+      customerInfo: active,
+    });
+
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+
+    expect(chargedAs()).toBe('ana');
+    expect(sdk.logIn).not.toHaveBeenCalled();
+  });
+
+  it('CONTROL — el pendiente del disco es de OTRA cuenta que la de la sesion: comprar y restaurar como hoy, sin logIn', async () => {
+    await coldStartWithFirstReadOut('carla', 'beto');
+    const chargedAs = storeCalledAs(sdk.purchasePackage, {
+      customerInfo: active,
+    });
+    const restoredAs = storeCalledAs(sdk.restorePurchases, active);
+
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+    await expect(restore()).resolves.toEqual({status: 'restored'});
+
+    expect(chargedAs()).toBe('ana');
+    expect(restoredAs()).toBe('ana');
+    expect(sdk.logIn).not.toHaveBeenCalled();
+    await expect(getPendingLinkUid()).resolves.toBe('carla');
+  });
+
+  it('el disco se lee UNA vez por proceso, compartida: la compra, el restore y el final de initialize() no lo releen', async () => {
+    const {answer, init} = await coldStartWithFirstReadOut('beto', 'beto');
+    const before = pendingReads();
+
+    await purchaseUnlock(pkg);
+    await restore();
+    answer(inactive);
+    await init;
+    await purchaseUnlock(pkg);
+
+    expect(pendingReads() - before).toBe(1);
+  });
+
+  it('initialize() conserva su regla: al final reintenta solo si el DISCO tenia un pendiente (uno anotado solo en memoria no se pide dos veces)', async () => {
+    const {answer, init} = await coldStartWithFirstReadOut(null, 'beto');
+    // En la ventana, el logIn de beto falla y se anota; el disco falla al guardar.
+    (SecureStore.setItemAsync as jest.Mock).mockRejectedValueOnce(
+      new Error('disk'),
+    );
+    sdk.logIn.mockRejectedValueOnce({code: '10', message: 'network'});
+    await linkUser('beto');
+    await expect(getPendingLinkUid()).resolves.toBeNull();
+
+    answer(inactive);
+    await init;
+    expect(sdk.logIn.mock.calls).toEqual([['beto']]);
+
+    // El anotado en memoria sigue valiendo: la compra lo reintenta.
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({
+      status: 'notActivated',
+    });
+    expect(sdk.logIn.mock.calls).toEqual([['beto'], ['beto']]);
+  });
+
+  it('un enlace anotado MIENTRAS la lectura del disco esta en vuelo no se pisa con lo viejo del disco', async () => {
+    // En disco, un pendiente viejo de beto; en sesion, carla.
+    await coldStartWithFirstReadOut('beto', 'carla');
+    let release: (value: string | null) => void = () => undefined;
+    diskRead.mockImplementationOnce(() => new Promise(res => (release = res)));
+    const chargedAs = storeCalledAs(sdk.purchasePackage, {
+      customerInfo: active,
+    });
+    const buying = purchaseUnlock(pkg);
+    // Con esa lectura en vuelo, el logIn de carla falla y queda anotada.
+    sdk.logIn.mockRejectedValueOnce({code: '10', message: 'network'});
+    await linkUser('carla');
+    await expect(getPendingLinkUid()).resolves.toBe('carla');
+    release('beto');
+
+    await expect(buying).resolves.toEqual({status: 'success'});
+    // Se reintento a carla (la anotada despues), y se cobro con el SDK en ella.
+    expect(sdk.logIn.mock.calls).toEqual([['carla'], ['carla']]);
+    expect(chargedAs()).toBe('carla');
+  });
+
+  it('si el plazo vence con la lectura del disco todavia en vuelo, el intento vencido no pide nada mas', async () => {
+    await coldStartWithFirstReadOut('beto', 'beto');
+    let release: (value: string | null) => void = () => undefined;
+    diskRead.mockImplementationOnce(() => new Promise(res => (release = res)));
+    jest.useFakeTimers();
+    try {
+      let outcome: unknown;
+      void purchaseUnlock(pkg).then(o => (outcome = o));
+      await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS);
+      expect(outcome).toEqual({status: 'error', message: 'Timed out'});
+      release('beto');
+      await jest.advanceTimersByTimeAsync(0);
+      expect(sdk.logIn).not.toHaveBeenCalled();
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    } finally {
+      jest.clearAllTimers();
+      jest.useRealTimers();
+    }
   });
 });
