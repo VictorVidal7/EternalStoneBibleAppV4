@@ -117,3 +117,109 @@ describe('R9-527 — Teología, «Sin principio ni fin»: la cita del Salmo 90:2
     expect(norm(verse('WEB', 19, 90, 2))).toContain(norm(quote));
   });
 });
+
+describe('R9-523 — Datos bíblicos: las citas entre comillas son literales y el conteo es el medido', () => {
+  const es = translations.es.bibleFacts.items;
+  const en = translations.en.bibleFacts.items;
+
+  /** Every fragment `detail` puts between quotes is in that verse. */
+  function expectQuotesInVerse(
+    detail: string,
+    howMany: number,
+    version: SeedVersion,
+    bookId: number,
+    chapter: number,
+    verseNumber: number,
+  ) {
+    const fragments = quotedFragments(detail);
+    expect(fragments).toHaveLength(howMany);
+    const text = norm(verse(version, bookId, chapter, verseNumber));
+    for (const fragment of fragments) {
+      expect(text).toContain(norm(fragment));
+    }
+  }
+
+  it('passover-lamb-unbroken (es): la regla del cordero es Éxodo 12:46 literal (RVR1960)', () => {
+    expectQuotesInVerse(
+      es['passover-lamb-unbroken'].detail,
+      1,
+      'RVR1960',
+      2,
+      12,
+      46,
+    );
+  });
+
+  it('passover-lamb-unbroken (en): la regla del cordero es Exodus 12:46 literal (WEB)', () => {
+    expectQuotesInVerse(
+      en['passover-lamb-unbroken'].detail,
+      1,
+      'WEB',
+      2,
+      12,
+      46,
+    );
+  });
+
+  it('contentment-secret (es): la cita es Filipenses 4:11 literal (RVR1960)', () => {
+    expectQuotesInVerse(
+      es['contentment-secret'].detail,
+      1,
+      'RVR1960',
+      50,
+      4,
+      11,
+    );
+  });
+
+  it('first-last-adam: las dos citas son 1 Corintios 15:45 literal (RVR1960 / WEB)', () => {
+    expectQuotesInVerse(es['first-last-adam'].detail, 2, 'RVR1960', 46, 15, 45);
+    // Control: el inglés ya era WEB literal.
+    expectQuotesInVerse(en['first-last-adam'].detail, 2, 'WEB', 46, 15, 45);
+  });
+
+  /**
+   * How many verses carry the phrase «desde Dan hasta Beerseba» / «from Dan
+   * even to Beersheba», and how many carry it reversed. Up to 12 characters
+   * and no punctuation between the two names: Amos 8:14 names both and is
+   * not the phrase.
+   */
+  function danToBeersheba(version: SeedVersion, beersheba: string) {
+    const rows = seed
+      .prepare(
+        "SELECT text FROM verses WHERE version = ? AND text LIKE '%Dan%' AND text LIKE ?",
+      )
+      .all(version, `%${beersheba}%`) as {text: string}[];
+    const gap = "[^.,;:!?'’‘“”]{1,12}?";
+    const forward = new RegExp(`\\bDan\\b${gap}${beersheba}`);
+    const reversed = new RegExp(`${beersheba}${gap}\\bDan\\b`);
+    return {
+      namesBoth: rows.length,
+      forward: rows.filter(r => forward.test(r.text)).length,
+      reversed: rows.filter(r => reversed.test(r.text)).length,
+    };
+  }
+
+  it('dan-to-beersheba: el número que afirma es el que da la base, igual en RVR1960 y en WEB', () => {
+    const rvr = danToBeersheba('RVR1960', 'Beerseba');
+    const web = danToBeersheba('WEB', 'Beersheba');
+    expect(rvr).toEqual(web);
+    // Control: la sonda distingue la frase de un versículo que solo nombra a los dos.
+    expect(rvr.namesBoth).toBeGreaterThan(rvr.forward + rvr.reversed);
+
+    const esStated = /\((?:unas )?(\d+) veces/.exec(
+      es['dan-to-beersheba'].detail,
+    );
+    const enStated = /\((?:about )?(\d+) times/.exec(
+      en['dan-to-beersheba'].detail,
+    );
+    expect(Number(esStated?.[1])).toBe(rvr.forward + rvr.reversed);
+    expect(Number(enStated?.[1])).toBe(web.forward + web.reversed);
+    expect(es['dan-to-beersheba'].detail).toContain(
+      `${rvr.reversed} de ellas al revés`,
+    );
+    expect(en['dan-to-beersheba'].detail).toContain(
+      `${web.reversed} of them in reverse`,
+    );
+  });
+});
