@@ -693,6 +693,64 @@ describe('R9-158 — con el dueño del almacén sin poder saberse, se pregunta',
     });
   });
 
+  // R9-158 — con las DOS claves sin poder escribirse (la marca y el reclamo)
+  // no queda senal en disco: las dos se leen `null`, iguales. Lo unico que
+  // hace preguntar es la cuenta en memoria de reclamos fallidos
+  // (`claims.failed > claims.written`). `claimsFail()` solo falla la marca, y
+  // ahi pregunta la clave del reclamo: esa cuenta quedaba sin prueba.
+  it('el gemelo con las dos claves fallando: sin senal en disco, la cuenta en memoria de reclamos fallidos hace preguntar', async () => {
+    await AsyncStorage.removeItem(OWNER);
+    setItem.mockImplementation(
+      async (k: string, v: string, ...rest: unknown[]) => {
+        if (k === OWNER || k === `${OWNER}:claiming`) {
+          failedClaims += 1;
+          throw new Error('disco');
+        }
+        return realSet(k, v, ...rest);
+      },
+    );
+    mockCurrentUser = {uid: ANA, isAnonymous: false};
+    const screen = launch();
+    await rehydrate();
+    await settle();
+    const deAna = pushesInto(ANA);
+    await act(async () => {
+      await app.auth!.signOut();
+    });
+    const trasAna = {
+      marca: await realGet(OWNER),
+      reclamo: await realGet(`${OWNER}:claiming`),
+    };
+
+    // Same process: the anonymous session that follows, and Beto signs in.
+    mockCurrentUser = {uid: BETO, isAnonymous: true};
+    await rehydrate();
+    expect(account(screen)).toBe('anonymous');
+    const signIn = tapSignIn();
+    const asked = await answerIfAsked(screen, JUST_SIGN_IN);
+    await act(async () => {
+      await signIn;
+    });
+    await settle();
+    // Sin la cuenta en memoria (`return owner`): asked false, y las 12 notas
+    // de Ana suben a Beto.
+    expect({
+      deAna, // CONTROL: Ana tuvo su sesion, con sus notas
+      reclamosFallidos: failedClaims >= 4, // CONTROL: dos claves, dos reclamos
+      trasAna, // CONTROL: en disco no quedo NINGUNA de las dos claves
+      asked,
+      subidas: pushesInto(BETO),
+      cuenta: account(screen),
+    }).toEqual({
+      deAna: 12,
+      reclamosFallidos: true,
+      trasAna: {marca: null, reclamo: null},
+      asked: true,
+      subidas: 0,
+      cuenta: 'google',
+    });
+  });
+
   // R9-158, lo residual — el reclamo fallido vivia solo en memoria. Con la
   // escritura del dueño fallando, cerrar sesion y cerrar la app bastaban: el
   // proceso siguiente leia la marca vieja (o ninguna) como la verdad.
