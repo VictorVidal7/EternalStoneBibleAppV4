@@ -1520,6 +1520,52 @@ describe('main() emits nothing at all when it aborts', () => {
     expect(message).toContain('rvr1960-red-letter.json');
   });
 
+  it('keeps the FIRST FILE message when the coherence check itself cannot read', () => {
+    // R9-110. The check reads `out` INSIDE the rename's catch, so a read that
+    // throws there replaced the whole abort message - the shape of R9-95 and
+    // R9-98, a third time. Real, not mocked: a DIRECTORY sits at a name the
+    // manifest pins and this run no longer emits (--allow-shrink drops WEB's
+    // red-letter), so the preflight never looks at it and the hash read gets
+    // EISDIR. Before the fix the operator read only `EISDIR: illegal operation
+    // on a directory, read`, with no word about the state of the directory.
+    main(world);
+    fs.rmSync(path.join(world.out, 'web-red-letter.json'));
+    fs.mkdirSync(path.join(world.out, 'web-red-letter.json'));
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const spy = jest.spyOn(fs, 'renameSync');
+    spy.mockImplementation(() => {
+      throw new Error('EPERM: operation not permitted');
+    });
+    let message = '';
+    try {
+      const changed = buildWorld('Jesus said something else entirely here.');
+      try {
+        main({
+          ...changed,
+          out: world.out,
+          allowShrink: true,
+          redLetterSpecs: changed.redLetterSpecs.filter(
+            rl => rl.versionId !== 'WEB',
+          ),
+        });
+      } catch (error) {
+        message = error.message;
+      }
+    } finally {
+      spy.mockRestore();
+      warnSpy.mockRestore();
+    }
+    expect(message).toMatch(/FAILED ON THE FIRST FILE/);
+    expect(message).toMatch(/NOTHING was written by THIS run/);
+    // "Could not check", with the reason - not "no usable manifest", which
+    // would be a false cause of its own, and never "IS coherent".
+    expect(message).toMatch(
+      /Checking it against the manifest FAILED \(EISDIR[\s\S]*CANNOT be established/,
+    );
+    expect(message).not.toMatch(/no usable manifest/);
+    expect(message).not.toMatch(/IS coherent/);
+  });
+
   it('still moves every file when nothing is in the way (the control)', () => {
     // Without this, a preflight that refused unconditionally would satisfy both
     // cases above and never publish anything again.

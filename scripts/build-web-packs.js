@@ -945,24 +945,45 @@ function emit({
         // that states the world has to be proven against the world.
         //
         // The manifest is already in hand, so checking costs four hashes.
-        const unpinned = filesNotPinnedBy(out, previous);
+        //
+        // R9-110: and the check READS that directory, inside this catch, so
+        // a read that fails here replaced the whole message - R9-95 and R9-98
+        // again, a third way. Measured: a directory sitting at a pinned name
+        // the run no longer emits (--allow-shrink) left only `EISDIR: illegal
+        // operation on a directory, read`; a byte-range lock, a bare `EBUSY`.
+        // A check that could not run is "could not check", with its reason -
+        // never the "no usable manifest" sentence, which would be a new false
+        // cause.
+        let unpinned;
+        let checkFailure = null;
+        try {
+          unpinned = filesNotPinnedBy(out, previous);
+        } catch (checkError) {
+          unpinned = null;
+          checkFailure = checkError;
+        }
         throw new Error(
           `Moving the built packs into ${out} FAILED ON THE FIRST FILE ` +
             `(${stranded[0]}): ${error.message}\n\n` +
             'NOTHING was written by THIS run: not one file moved, so that ' +
             'directory is exactly as an EARLIER run left it and the manifest ' +
             'was not touched.\n' +
-            (unpinned === null
-              ? 'There is no usable manifest to check it against, so whether ' +
-                'it is coherent CANNOT be established from here. Check before ' +
-                'publishing anything.\n'
-              : unpinned.length === 0
-                ? 'Checked, not assumed: every file in it matches the sha256 ' +
-                  'the manifest pins, so it IS coherent - one run, whole.\n'
-                : 'CAREFUL: it is NOT coherent. An EARLIER run left this ' +
-                  'directory MIXED - these do not match the sha256 the ' +
-                  `manifest pins: ${unpinned.join(', ')}.\n` +
-                  'Do NOT upload anything from it.\n') +
+            (checkFailure
+              ? 'Checking it against the manifest FAILED ' +
+                `(${checkFailure.message}), so whether it is coherent ` +
+                'CANNOT be established from here. Check before publishing ' +
+                'anything.\n'
+              : unpinned === null
+                ? 'There is no usable manifest to check it against, so whether ' +
+                  'it is coherent CANNOT be established from here. Check before ' +
+                  'publishing anything.\n'
+                : unpinned.length === 0
+                  ? 'Checked, not assumed: every file in it matches the sha256 ' +
+                    'the manifest pins, so it IS coherent - one run, whole.\n'
+                  : 'CAREFUL: it is NOT coherent. An EARLIER run left this ' +
+                    'directory MIXED - these do not match the sha256 the ' +
+                    `manifest pins: ${unpinned.join(', ')}.\n` +
+                    'Do NOT upload anything from it.\n') +
             'Either way those files are an EARLIER run, NOT this one. Fix the ' +
             'cause and re-run.',
         );
