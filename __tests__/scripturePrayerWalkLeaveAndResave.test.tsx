@@ -174,6 +174,39 @@ describe('R9-500 — the header arrow asks before dropping what is written', () 
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(ts.leaveConfirmTitle)).toBeNull();
   });
+
+  it('B3: the system back on the intro, with a prayer unsaved, asks too', async () => {
+    render(<ScripturePrayerWalkScreen />);
+    await begin('Salmos 142:1');
+    fireEvent.changeText(
+      await screen.findByPlaceholderText(ts.yourPrayerPlaceholder),
+      'algo escrito',
+    );
+    // On a verse the system back steps back to the intro...
+    let handled: boolean | undefined;
+    act(() => {
+      handled = mockBack.current?.();
+    });
+    expect(handled).toBe(true);
+    await screen.findByText(ts.begin);
+    // ...and on the intro it asks instead of letting the route close.
+    act(() => {
+      handled = mockBack.current?.();
+    });
+    expect(handled).toBe(true);
+    expect(await screen.findByText(ts.leaveConfirmTitle)).toBeTruthy();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+
+  it('B3 control: the system back on the intro with nothing written lets go', async () => {
+    render(<ScripturePrayerWalkScreen />);
+    let handled: boolean | undefined;
+    act(() => {
+      handled = mockBack.current?.();
+    });
+    expect(handled).toBe(false);
+    expect(screen.queryByText(ts.leaveConfirmTitle)).toBeNull();
+  });
 });
 
 describe('R9-501 — a prayer written after saving can be saved', () => {
