@@ -68,19 +68,37 @@ const HANDOUT_SECTION_IDS: readonly PrepSection[] = [
 ];
 
 /**
+ * R9-450 — the language a document is rendered in: the one of the interface
+ * that assembled its labels (the caller's `useLanguage().language`), not the
+ * one of the Bible version. It sets `<html lang>` and the headings this
+ * module supplies itself (see `DISCUSSION_GUIDE_STAGES`); every other string
+ * arrives already localized in the input.
+ */
+export type PrepPdfLanguage = 'es' | 'en';
+
+/**
  * The fixed "O-I-A" discussion scaffold rendered by the 'discussion' format —
  * 3 neutral, general-purpose Spanish prompts per stage, reusable across ANY
  * passage. These are pure METHOD, reviewed as a fixed list (not generated per
  * passage): no answers, no passage-specific content, no doctrinal claims —
  * only the kind of question any solid inductive-study guide asks. Exported so
  * tests can assert against the exact, reviewable list.
+ *
+ * R9-450 — `labelEn` is the stage's heading in an English document: the same
+ * three words the Mesa uses for its own sections in English
+ * (`prepTable.sections.*.label`). The nine prompts have NO English text yet:
+ * they are study questions, reviewed in Spanish only, and an English list has
+ * to be written and reviewed the same way, not translated here. Until it
+ * exists, an English guide carries the Spanish prompts under English headings.
  */
 export const DISCUSSION_GUIDE_STAGES: ReadonlyArray<{
   label: string;
+  labelEn: string;
   prompts: readonly string[];
 }> = [
   {
     label: 'Observación',
+    labelEn: 'Observation',
     prompts: [
       '¿Qué dice el texto literalmente? Anota palabras, frases o ideas que se repiten.',
       '¿Quién habla, a quién, y en qué situación o contexto ocurre esto?',
@@ -89,6 +107,7 @@ export const DISCUSSION_GUIDE_STAGES: ReadonlyArray<{
   },
   {
     label: 'Interpretación',
+    labelEn: 'Interpretation',
     prompts: [
       '¿Qué significaba este pasaje para sus primeros oyentes o lectores?',
       '¿Cómo ayuda el resto de la Escritura a entender este pasaje?',
@@ -97,6 +116,7 @@ export const DISCUSSION_GUIDE_STAGES: ReadonlyArray<{
   },
   {
     label: 'Aplicación',
+    labelEn: 'Application',
     prompts: [
       '¿Qué verdad de este pasaje necesito creer o recordar hoy?',
       '¿Cómo aplica esto a mi vida esta semana, en algo concreto?',
@@ -220,14 +240,15 @@ function renderHandoutSections(sections: PrepMarkdownSection[]): string {
  * the preparer's private prose — only the reusable method questions). Reuses
  * the same `outline-section`/`h2`/`helps` markup so no new CSS is needed.
  */
-function renderDiscussionSections(): string {
+function renderDiscussionSections(language: PrepPdfLanguage): string {
   return DISCUSSION_GUIDE_STAGES.map(stage => {
     const helpsHtml = `<ul class="helps">\n${stage.prompts
       .map(p => `  <li>${escapeHtml(p)}</li>`)
       .join('\n')}\n</ul>`;
+    const label = language === 'en' ? stage.labelEn : stage.label;
     return [
       '<section class="outline-section">',
-      `  <h2>${escapeHtml(stage.label)}</h2>`,
+      `  <h2>${escapeHtml(label)}</h2>`,
       `  ${helpsHtml}`,
       '</section>',
     ].join('\n');
@@ -243,6 +264,7 @@ function renderDiscussionSections(): string {
 function renderSectionsForFormat(
   sections: PrepMarkdownSection[],
   format: PrepExportFormat,
+  language: PrepPdfLanguage,
 ): string {
   switch (format) {
     case 'outline':
@@ -250,7 +272,7 @@ function renderSectionsForFormat(
     case 'handout':
       return renderHandoutSections(sections);
     case 'discussion':
-      return renderDiscussionSections();
+      return renderDiscussionSections(language);
     case 'manuscript':
     default:
       return sections.map(renderSection).join('\n');
@@ -414,9 +436,13 @@ const DOC_STYLE = `<style>
 </style>`;
 
 /** Wrap a document body in the shared, self-contained HTML shell. */
-function renderDocShell(title: string, bodyHtml: string): string {
+function renderDocShell(
+  title: string,
+  bodyHtml: string,
+  language: PrepPdfLanguage,
+): string {
   return `<!DOCTYPE html>
-<html lang="es">
+<html lang="${language === 'en' ? 'en' : 'es'}">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -441,10 +467,15 @@ ${bodyHtml}
  * `DOC_STYLE`/`renderDocShell`/`renderDocFooter`/`renderPassageBlock`
  * primitives, just picking a different subset/shape of the SAME assembled
  * input — nothing here generates new content.
+ *
+ * R9-450 — `language` is the interface's (see `PrepPdfLanguage`). It defaults
+ * to `'es'`, which is the document this always produced: a caller that does
+ * not pass it still gets a Spanish `<html lang>` and Spanish stage headings.
  */
 export function buildPrepHtml(
   input: PrepMarkdownInput,
   format: PrepExportFormat = 'manuscript',
+  language: PrepPdfLanguage = 'es',
 ): string {
   const titleHtml = input.versionLabel
     ? `${escapeHtml(input.passageLabel)} <span class="version">(${escapeHtml(
@@ -455,7 +486,11 @@ export function buildPrepHtml(
   const passageHtml = includesPassageText(format)
     ? renderPassageBlock(input.passageText)
     : '';
-  const sectionsHtml = renderSectionsForFormat(input.sections, format);
+  const sectionsHtml = renderSectionsForFormat(
+    input.sections,
+    format,
+    language,
+  );
   const footerHtml = renderDocFooter(input.guardrail, input.generatedWith);
 
   const bodyHtml = `<header class="doc-header">
@@ -467,13 +502,14 @@ ${sectionsHtml}
 </div>
 ${footerHtml}`;
 
-  return renderDocShell(input.passageLabel, bodyHtml);
+  return renderDocShell(input.passageLabel, bodyHtml, language);
 }
 
 /** One series entry: its scheduling meta + passage block + outline sections. */
 function renderSeriesEntry(
   entry: PrepSeriesMarkdownInput['entries'][number],
   format: PrepExportFormat,
+  language: PrepPdfLanguage,
 ): string {
   const p = entry.passage;
   const titleHtml = p.versionLabel
@@ -497,7 +533,7 @@ function renderSeriesEntry(
   const passageHtml = includesPassageText(format)
     ? renderPassageBlock(p.passageText)
     : '';
-  const sectionsHtml = renderSectionsForFormat(p.sections, format);
+  const sectionsHtml = renderSectionsForFormat(p.sections, format, language);
 
   return [
     '<section class="series-entry">',
@@ -521,14 +557,15 @@ function renderSeriesEntry(
  * same 3 additional formats, applied per entry. Reuses the SAME
  * `renderPassageBlock`/`renderSectionsForFormat` a single passage uses, so
  * nothing here generates content; it only re-frames what the preparer
- * already wrote.
+ * already wrote. `language`: as in `buildPrepHtml` (R9-450).
  */
 export function buildSeriesHtml(
   input: PrepSeriesMarkdownInput,
   format: PrepExportFormat = 'manuscript',
+  language: PrepPdfLanguage = 'es',
 ): string {
   const entriesHtml = input.entries
-    .map(entry => renderSeriesEntry(entry, format))
+    .map(entry => renderSeriesEntry(entry, format, language))
     .join('\n');
   const footerHtml = renderDocFooter(input.guardrail, input.generatedWith);
   const typeLabel = input.sermonTypeLabel?.trim();
@@ -543,5 +580,5 @@ ${seriesMetaHtml}
 ${entriesHtml}
 ${footerHtml}`;
 
-  return renderDocShell(input.seriesName, bodyHtml);
+  return renderDocShell(input.seriesName, bodyHtml, language);
 }

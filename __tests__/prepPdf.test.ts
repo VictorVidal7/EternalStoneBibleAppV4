@@ -321,3 +321,70 @@ describe('buildSeriesHtml — format-aware (Tanda 3)', () => {
     expect(html).not.toContain('Note-bigIdea');
   });
 });
+
+// R9-450 — el documento sigue el idioma de la interfaz que lo arma. Antes,
+// `<html lang="es">` y las etapas de la guía de discusión eran fijos: con la
+// interfaz en inglés, el pasaje y el pie salían en inglés y las etapas en
+// español. (Las nueve preguntas siguen solo en español: falta su texto en
+// inglés, revisado; aquí no se afirma nada de ellas.)
+describe('R9-450 — el idioma del documento', () => {
+  const lang = (html: string) => html.split('<html lang="')[1]?.split('"')[0];
+  const etapas = (html: string) =>
+    html
+      .split('<h2>')
+      .slice(1)
+      .map(s => s.split('</h2>')[0]);
+
+  it('guía de discusión en inglés: `lang="en"` y las tres etapas en inglés', () => {
+    const html = buildPrepHtml(sectionedInput(), 'discussion', 'en');
+    expect({lang: lang(html), etapas: etapas(html)}).toEqual({
+      lang: 'en',
+      etapas: ['Observation', 'Interpretation', 'Application'],
+    });
+  });
+
+  it('serie en inglés: lo mismo, una vez por pasaje', () => {
+    const html = buildSeriesHtml(seriesInputWithSections(), 'discussion', 'en');
+    expect({
+      lang: lang(html),
+      etapas: html
+        .split('<section class="outline-section">')
+        .slice(1)
+        .map(s => etapas(s)[0]),
+    }).toEqual({
+      lang: 'en',
+      etapas: [
+        'Observation',
+        'Interpretation',
+        'Application',
+        'Observation',
+        'Interpretation',
+        'Application',
+      ],
+    });
+  });
+
+  it('los otros formatos en inglés llevan `lang="en"` y nada más cambia', () => {
+    const input = sectionedInput();
+    for (const format of ['manuscript', 'outline', 'handout'] as const) {
+      const es = buildPrepHtml(input, format, 'es');
+      const en = buildPrepHtml(input, format, 'en');
+      expect(lang(en)).toBe('en');
+      expect(en.replace('<html lang="en">', '<html lang="es">')).toBe(es);
+    }
+  });
+
+  it('CONTROL: sin idioma, el documento de siempre (español)', () => {
+    const input = sectionedInput();
+    const html = buildPrepHtml(input, 'discussion');
+    expect(html).toBe(buildPrepHtml(input, 'discussion', 'es'));
+    expect({lang: lang(html), etapas: etapas(html)}).toEqual({
+      lang: 'es',
+      etapas: ['Observación', 'Interpretación', 'Aplicación'],
+    });
+    const serie = seriesInputWithSections();
+    expect(buildSeriesHtml(serie, 'discussion')).toBe(
+      buildSeriesHtml(serie, 'discussion', 'es'),
+    );
+  });
+});
