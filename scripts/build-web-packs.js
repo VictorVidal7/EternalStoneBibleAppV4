@@ -561,6 +561,22 @@ function filesNotPinnedBy(out, previous, manifestFile) {
   return problems;
 }
 
+/**
+ * `filesNotPinnedBy`, for the two rename-failure messages, which run INSIDE a
+ * catch: a read that throws here must not replace the message it feeds
+ * (R9-110). `failure` set means "could not check", with its reason.
+ */
+function checkAgainstManifest(out, previous, manifestFile) {
+  try {
+    return {
+      unpinned: filesNotPinnedBy(out, previous, manifestFile),
+      failure: null,
+    };
+  } catch (error) {
+    return {unpinned: null, failure: error};
+  }
+}
+
 function assertNoShrink(previous, packs, redLetter, allowShrink, manifestFile) {
   const complaints = shrinkComplaints(previous, packs, redLetter);
   // R9-74: say which of the two happened. Silence used to be the success
@@ -972,19 +988,22 @@ function emit({
         // A check that could not run is "could not check", with its reason -
         // never the "no usable manifest" sentence, which would be a new false
         // cause.
-        let unpinned;
-        let checkFailure = null;
-        try {
-          unpinned = filesNotPinnedBy(out, previous, manifestFile);
-        } catch (checkError) {
-          unpinned = null;
-          checkFailure = checkError;
-        }
+        //
+        // R9-112: and the NOT-coherent branch states only what it checked. It
+        // used to say "An EARLIER run left this directory MIXED ... those files
+        // are an EARLIER run" - measured, of an EMPTY `out`, of a whole run
+        // that was never pinned, and of a single run under a legacy manifest.
+        // The advice was safe; the cause was invented.
+        const {unpinned, failure: checkFailure} = checkAgainstManifest(
+          out,
+          previous,
+          manifestFile,
+        );
         throw new Error(
           `Moving the built packs into ${out} FAILED ON THE FIRST FILE ` +
             `(${stranded[0]}): ${error.message}\n\n` +
             'NOTHING was written by THIS run: not one file moved, so that ' +
-            'directory is exactly as an EARLIER run left it and the manifest ' +
+            'directory is exactly as it was before this run and the manifest ' +
             'was not touched.\n' +
             (checkFailure
               ? 'Checking it against the manifest FAILED ' +
@@ -998,21 +1017,56 @@ function emit({
                 : unpinned.length === 0
                   ? 'Checked, not assumed: every file in it matches the sha256 ' +
                     'the manifest pins, so it IS coherent - one run, whole.\n'
-                  : 'CAREFUL: it is NOT coherent. An EARLIER run left this ' +
-                    'directory MIXED - these do not match the sha256 the ' +
-                    `manifest pins: ${unpinned.join(', ')}.\n` +
+                  : 'CAREFUL: it is NOT coherent - checked against the ' +
+                    'manifest, these do not match the sha256 it pins: ' +
+                    `${unpinned.join(', ')}.\n` +
                     'Do NOT upload anything from it.\n') +
-            'Either way those files are an EARLIER run, NOT this one. Fix the ' +
-            'cause and re-run.',
+            'Either way, nothing in it is from THIS run. Fix the cause and ' +
+            're-run.',
         );
       }
+      // R9-112: FAILED HALFWAY used to call every unmoved file "an EARLIER
+      // run's" and the directory MIXED without looking, 20 lines below the
+      // check that could tell. Measured: in a fresh `out` it named three files
+      // "from an earlier run" that did not exist, and with unchanged sources it
+      // called MIXED four files identical to the manifest. So: which unmoved
+      // names really have a file there, and the same check FIRST FILE runs.
+      const strandedThere = stranded.filter(n =>
+        fs.existsSync(path.join(out, n)),
+      );
+      const strandedAbsent = stranded.filter(n => !strandedThere.includes(n));
+      const {unpinned, failure: checkFailure} = checkAgainstManifest(
+        out,
+        previous,
+        manifestFile,
+      );
       throw new Error(
         `Moving the built packs into ${out} FAILED HALFWAY: ${error.message}\n\n` +
-          `  moved (THIS run's bytes):        ${moved.join(', ')}\n` +
-          `  not moved (an EARLIER run's):    ${stranded.join(', ')}\n\n` +
-          'That directory is MIXED and the manifest was not written, so it ' +
-          'describes neither state. Do NOT upload anything from it. Fix the ' +
-          'cause and re-run - a clean run replaces all of them together.',
+          `  moved (THIS run's bytes):              ${moved.join(', ')}\n` +
+          '  not moved, the old file is still there: ' +
+          `${strandedThere.join(', ') || 'none'}\n` +
+          '  not moved, and NOTHING is there:       ' +
+          `${strandedAbsent.join(', ') || 'none'}\n\n` +
+          'The manifest was not written. ' +
+          (checkFailure
+            ? 'Checking that directory against it FAILED ' +
+              `(${checkFailure.message}), so whether it is coherent CANNOT ` +
+              'be established. Do NOT upload anything from it until it is ' +
+              'checked. Fix the cause and re-run.'
+            : unpinned === null
+              ? 'There is no usable manifest to check that directory ' +
+                'against. Do NOT upload anything from it. Fix the cause and ' +
+                're-run.'
+              : unpinned.length === 0
+                ? 'Checked, not assumed: every file in that directory matches ' +
+                  'the sha256 the manifest pins (the bytes this run moved are ' +
+                  'identical to the ones it pins), so it IS coherent - one ' +
+                  'run, whole. Fix the cause and re-run to finish cleanly.'
+                : 'That directory is NOT coherent - checked against the ' +
+                  'manifest, these do not match the sha256 it pins: ' +
+                  `${unpinned.join(', ')}.\n` +
+                  'Do NOT upload anything from it. Fix the cause and re-run - ' +
+                  'a clean run replaces all of them together.'),
       );
     }
     moved.push(name);

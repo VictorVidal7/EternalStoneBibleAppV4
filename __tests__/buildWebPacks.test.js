@@ -1170,9 +1170,17 @@ describe('main() emits nothing at all when it aborts', () => {
     expect(message).toMatch(
       /moved \(THIS run's bytes\):\s+rvr1960-red-letter\.json$/m,
     );
+    // R9-112: the label states what is THERE, not whose run it was. The
+    // earlier run left all four, so all three unmoved names have a file.
     expect(message).toMatch(
-      /not moved \(an EARLIER run's\):\s+rvr1960\.sqlite, web-red-letter\.json, web\.sqlite$/m,
+      /not moved, the old file is still there:\s+rvr1960\.sqlite, web-red-letter\.json, web\.sqlite$/m,
     );
+    expect(message).toMatch(/not moved, and NOTHING is there:\s+none$/m);
+    // And the old "That directory is MIXED" was false HERE too: the one file
+    // that moved is a red-letter pack whose spans did not change, so its bytes
+    // are the ones the manifest already pins.
+    expect(message).toMatch(/IS coherent/);
+    expect(message).not.toMatch(/MIXED/);
   });
 
   it('does NOT call the directory MIXED when the FIRST rename fails', () => {
@@ -1213,7 +1221,10 @@ describe('main() emits nothing at all when it aborts', () => {
 
     expect(message).toMatch(/FAILED ON THE FIRST FILE/);
     expect(message).not.toMatch(/MIXED/);
-    expect(message).toMatch(/NOTHING was written[\s\S]*EARLIER run/);
+    expect(message).toMatch(
+      /NOTHING was written by THIS run[\s\S]*exactly as it was before this run/,
+    );
+    expect(message).toMatch(/IS coherent/);
 
     // And the claim checked against the WORLD, not the string: every byte in
     // that directory is still the earlier run's, so it really is publishable.
@@ -1384,8 +1395,9 @@ describe('main() emits nothing at all when it aborts', () => {
       return message;
     };
 
-    // Run 2: mixed, and the message is right about it.
-    expect(failOn(3)).toMatch(/FAILED HALFWAY[\s\S]*MIXED/);
+    // Run 2: mixed, and the message is right about it. (R9-112: it says what
+    // it CHECKED - "NOT coherent" - instead of a cause it cannot see.)
+    expect(failOn(3)).toMatch(/FAILED HALFWAY[\s\S]*NOT coherent/);
 
     // The world, before believing any message about it: the manifest still
     // pins run 1, and `out` no longer matches it everywhere.
@@ -1408,7 +1420,6 @@ describe('main() emits nothing at all when it aborts', () => {
     const message = failOn(1);
     expect(message).toMatch(/FAILED ON THE FIRST FILE/);
     expect(message).toMatch(/NOT coherent/);
-    expect(message).toMatch(/MIXED/);
     expect(message).toMatch(/Do NOT upload anything from it/);
     // Named, not merely alleged: the file it reports is the one that really
     // drifted, checked against the manifest above.
@@ -1483,6 +1494,86 @@ describe('main() emits nothing at all when it aborts', () => {
     expect(message).toMatch(/FAILED ON THE FIRST FILE/);
     expect(message).not.toMatch(/IS coherent/);
     expect(message).not.toMatch(/one run, whole/);
+  });
+
+  describe('the rename-failure messages state only what they checked (R9-112)', () => {
+    // FIRST FILE's NOT-coherent branch used to say "An EARLIER run left this
+    // directory MIXED ... those files are an EARLIER run", and FAILED HALFWAY
+    // called every unmoved file "an EARLIER run's" and the directory MIXED -
+    // neither had looked. The advice was safe; the CAUSE was invented, and each
+    // case below is one where it was measured false.
+    const realRename = fs.renameSync;
+    function messageWhenRenameFails(attempt, johnText) {
+      const spy = jest.spyOn(fs, 'renameSync');
+      let calls = 0;
+      spy.mockImplementation((from, to) => {
+        calls += 1;
+        if (calls === attempt)
+          throw new Error('EPERM: operation not permitted');
+        return realRename(from, to);
+      });
+      let message = '';
+      try {
+        const next = buildWorld(johnText);
+        try {
+          main({...next, out: world.out});
+        } catch (error) {
+          message = error.message;
+        }
+      } finally {
+        spy.mockRestore();
+      }
+      return message;
+    }
+
+    function emptyTheOutputDirectory() {
+      for (const name of publishable(world.out))
+        fs.rmSync(path.join(world.out, name));
+      expect(publishable(world.out)).toEqual([]);
+    }
+
+    it('does not blame an EARLIER run for an EMPTY output directory', () => {
+      main(world);
+      emptyTheOutputDirectory();
+      const message = messageWhenTheFirstRenameFails();
+      expect(message).toMatch(/FAILED ON THE FIRST FILE/);
+      expect(message).toMatch(/NOT coherent/);
+      expect(message).not.toMatch(/EARLIER run left/);
+      expect(message).not.toMatch(/MIXED/);
+      expect(message).not.toMatch(/those files are an EARLIER run/);
+    });
+
+    it('does not call files that are NOT there "an EARLIER run’s" (FAILED HALFWAY)', () => {
+      main(world);
+      emptyTheOutputDirectory();
+      const message = messageWhenRenameFails(
+        2,
+        'Jesus said something else entirely here.',
+      );
+      expect(message).toMatch(/FAILED HALFWAY/);
+      expect(message).toMatch(
+        /not moved, the old file is still there:\s+none$/m,
+      );
+      expect(message).toMatch(
+        /not moved, and NOTHING is there:\s+rvr1960\.sqlite, web-red-letter\.json, web\.sqlite$/m,
+      );
+      expect(message).not.toMatch(/EARLIER run's/);
+      expect(message).toMatch(/NOT coherent[\s\S]*Do NOT upload/);
+    });
+
+    it('does not call MIXED a halfway move whose bytes match the manifest', () => {
+      // Unchanged sources: every byte this run moved is the byte the manifest
+      // already pins, so the directory is one run, whole, whatever stopped.
+      main(world);
+      const message = messageWhenRenameFails(2, JOHN_FIXTURE);
+      expect(message).toMatch(/FAILED HALFWAY/);
+      expect(message).not.toMatch(/MIXED/);
+      expect(message).toMatch(/IS coherent/);
+      // Against the world, not the sentence.
+      const onDisk = manifestAgainstDisk(world.out, world.manifestFile);
+      expect(onDisk.compared).toBe(4);
+      expect(onDisk.problems).toEqual([]);
+    });
   });
 
   it('still reads a LEGACY object-shaped manifest on that same path', () => {
