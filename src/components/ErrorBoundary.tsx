@@ -1,4 +1,4 @@
-import {Component, ErrorInfo, ReactNode} from 'react';
+import {Component, ErrorInfo, ReactNode, useEffect} from 'react';
 import {router} from 'expo-router';
 import {View, Text, StyleSheet, TouchableOpacity} from 'react-native';
 import {staticColors} from '@/styles/designTokens';
@@ -55,13 +55,24 @@ export class ErrorBoundary extends Component<Props, State> {
  * throws (a provider of the root layout). Without it, that throw closed the
  * app. It renders above every provider, so it only uses `useLanguage`, which
  * falls back to a default context without one.
+ *
+ * expo-router's `Try` has no `componentDidCatch`, so this is the only place
+ * that can record the error (logger.error is what reaches Crashlytics). In an
+ * effect keyed on `error`: once per error, not once per render.
  */
 export function RootErrorFallback({
+  error,
   retry,
 }: {
   error: Error;
   retry: () => Promise<void>;
 }) {
+  useEffect(() => {
+    logger.error('Unhandled render error caught by RootErrorFallback', error, {
+      component: 'RootErrorFallback',
+      action: 'render',
+    });
+  }, [error]);
   return <ErrorFallbackScreen onRetry={() => void retry()} />;
 }
 

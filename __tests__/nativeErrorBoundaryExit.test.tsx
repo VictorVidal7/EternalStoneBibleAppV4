@@ -107,4 +107,49 @@ describe('R9-412 — the native boundary has a way out', () => {
     act(() => pressLabel(es.goHome, en.goHome));
     expect(fallbackVisible()).toBe(true);
   }, 120000);
+
+  // expo-router's `Try` has no componentDidCatch: if the root fallback does
+  // not log, a throw in a root provider reaches no one (not Crashlytics).
+  it('the root fallback (export of app/_layout) records the error once, and again for a new throw', () => {
+    const root = require('../app/_layout');
+    renderRouter(
+      {
+        _layout: {
+          default: ThrowingRootLayout,
+          ErrorBoundary: root.ErrorBoundary,
+        },
+        index: Index,
+      } as never,
+      {initialUrl: '/'},
+    );
+    expect(fallbackVisible()).toBe(true);
+    expect(logSpy).toHaveBeenCalledTimes(1);
+    const first = logSpy.mock.calls[0][1] as Error;
+    expect(first).toBeInstanceOf(Error);
+    expect(first.message).toBe('un provider de la raíz lanza');
+    // «Reintentar» re-renders the root layout, which throws a NEW error.
+    act(() => pressLabel(es.retry, en.retry));
+    expect(fallbackVisible()).toBe(true);
+    expect(logSpy).toHaveBeenCalledTimes(2);
+    expect(logSpy.mock.calls[1][1]).not.toBe(first);
+  }, 120000);
+
+  it('CONTROL: with the root export present, a screen throw is recorded once, by the inner boundary', () => {
+    const root = require('../app/_layout');
+    renderRouter(
+      {
+        _layout: {default: Layout, ErrorBoundary: root.ErrorBoundary},
+        index: Index,
+        rota: Rota,
+      } as never,
+      {initialUrl: '/rota'},
+    );
+    expect(fallbackVisible()).toBe(true);
+    expect(logSpy).toHaveBeenCalledTimes(1);
+    expect(logSpy.mock.calls[0][2]).toMatchObject({
+      component: 'ErrorBoundary',
+      action: 'componentDidCatch',
+    });
+    expect((logSpy.mock.calls[0][1] as Error).message).toBe('pantalla rota');
+  }, 120000);
 });
