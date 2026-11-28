@@ -177,7 +177,7 @@ describe('R9-500 — the header arrow asks before dropping what is written', () 
 });
 
 describe('R9-501 — a prayer written after saving can be saved', () => {
-  it('shows the save button again and saves only the new verse', async () => {
+  it('shows the save button again and adds the new verse to the same entry', async () => {
     render(<ScripturePrayerWalkScreen />);
     await begin('Salmos 142:1');
     await writeAndNext('Primera oración', 'Salmos 142:2');
@@ -197,12 +197,120 @@ describe('R9-501 — a prayer written after saving can be saved', () => {
     fireEvent.press(await screen.findByText(ts.saveJournalButton));
     await waitFor(() => expect(mockToast.success).toHaveBeenCalledTimes(2));
     const list: Array<{detail: string}> = await stored();
-    expect(list.length).toBe(2);
-    const details = list.map(r => r.detail).sort();
-    expect(details).toEqual([
-      'Salmos 142:1: Primera oración',
-      'Salmos 142:7: Segunda oración',
+    expect(list.map(r => r.detail)).toEqual([
+      'Salmos 142:1: Primera oración\n\nSalmos 142:7: Segunda oración',
     ]);
     expect(screen.queryByText(ts.saveJournalButton)).toBeNull();
+  });
+});
+
+/** System back to verse `from` (through verse 7), writes `text`, finishes. */
+async function rewriteVerse(from: number, text: string) {
+  act(() => {
+    mockBack.current?.();
+  });
+  await screen.findByText('Salmos 142:7');
+  for (let v = 6; v >= from; v--) {
+    fireEvent.press(screen.getByText(ts.prev));
+    await screen.findByText('Salmos 142:' + v);
+  }
+  for (let v = from; v <= 7; v++)
+    await writeAndNext(
+      v === from ? text : null,
+      v < 7 ? `Salmos 142:${v + 1}` : null,
+    );
+}
+
+async function saveAndWait(times: number) {
+  fireEvent.press(await screen.findByText(ts.saveJournalButton));
+  await waitFor(() => expect(mockToast.success).toHaveBeenCalledTimes(times));
+}
+
+type Row = {id: string; title: string; detail: string};
+
+describe('B2 (R9-501) — saving again updates the entry instead of duplicating it', () => {
+  it('a corrected verse replaces the old text in the same entry', async () => {
+    render(<ScripturePrayerWalkScreen />);
+    await begin('Salmos 142:1');
+    for (let v = 1; v <= 7; v++)
+      await writeAndNext(
+        v === 1 ? 'Señor ayúdame' : null,
+        v < 7 ? `Salmos 142:${v + 1}` : null,
+      );
+    await saveAndWait(1);
+    const [first]: Row[] = await stored();
+
+    await rewriteVerse(1, 'Señor, ayúdame hoy');
+    await saveAndWait(2);
+    const list: Row[] = await stored();
+    expect(list.map(r => [r.id, r.title, r.detail])).toEqual([
+      [
+        first.id,
+        ts.passages['psalm-142'].title,
+        'Salmos 142:1: Señor, ayúdame hoy',
+      ],
+    ]);
+  });
+
+  it('two verses saved, one corrected: one entry keeps both, the corrected one new', async () => {
+    render(<ScripturePrayerWalkScreen />);
+    await begin('Salmos 142:1');
+    await writeAndNext('uno', 'Salmos 142:2');
+    for (let v = 2; v <= 7; v++)
+      await writeAndNext(
+        v === 2 ? 'dos' : null,
+        v < 7 ? `Salmos 142:${v + 1}` : null,
+      );
+    await saveAndWait(1);
+
+    await rewriteVerse(2, 'dos corregido');
+    await saveAndWait(2);
+    const list: Row[] = await stored();
+    expect(list.map(r => r.detail)).toEqual([
+      'Salmos 142:1: uno\n\nSalmos 142:2: dos corregido',
+    ]);
+  });
+
+  it('the entry deleted from the journal between the two saves is written anew', async () => {
+    render(<ScripturePrayerWalkScreen />);
+    await begin('Salmos 142:1');
+    for (let v = 1; v <= 7; v++)
+      await writeAndNext(
+        v === 1 ? 'uno' : null,
+        v < 7 ? `Salmos 142:${v + 1}` : null,
+      );
+    await saveAndWait(1);
+    await AsyncStorage.setItem(KEY, JSON.stringify([]));
+
+    await rewriteVerse(3, 'tres');
+    await saveAndWait(2);
+    const list: Row[] = await stored();
+    expect(list.map(r => r.detail)).toEqual([
+      'Salmos 142:1: uno\n\nSalmos 142:3: tres',
+    ]);
+  });
+
+  it('a walk that shrinks from two parts to one leaves a single entry', async () => {
+    const long = (c: string) => c.repeat(600);
+    render(<ScripturePrayerWalkScreen />);
+    await begin('Salmos 142:1');
+    await writeAndNext(long('a'), 'Salmos 142:2');
+    for (let v = 2; v <= 7; v++)
+      await writeAndNext(
+        v === 2 ? long('b') : null,
+        v < 7 ? `Salmos 142:${v + 1}` : null,
+      );
+    await saveAndWait(1);
+    expect(((await stored()) as Row[]).length).toBe(2);
+
+    await rewriteVerse(2, 'corta');
+    await saveAndWait(2);
+    const list: Row[] = await stored();
+    expect(list.map(r => [r.title, r.detail])).toEqual([
+      [
+        ts.passages['psalm-142'].title,
+        `Salmos 142:1: ${long('a')}\n\nSalmos 142:2: corta`,
+      ],
+    ]);
   });
 });

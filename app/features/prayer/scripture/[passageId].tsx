@@ -38,6 +38,7 @@ import {useBackHandlerStep} from '@hooks/useBackHandlerStep';
 import {useToast} from '@context/ToastContext';
 import {usePrayerJournal} from '@hooks/usePrayerJournal';
 import {recordTodayPrayer} from '@/features/prayer/prayerLogStore';
+import {getPrayerRequests} from '@/features/prayer/prayerStore';
 import {haptics} from '@lib/haptics';
 import {AppText} from '@components/ui/AppText';
 import {ConfirmDialog} from '@components/ui/ConfirmDialog';
@@ -66,7 +67,11 @@ export default function ScripturePrayerWalkScreen() {
   const {t} = useLanguage();
   const {selectedVersion} = useBibleVersion();
   const toast = useToast();
-  const {add: addToJournal} = usePrayerJournal();
+  const {
+    add: addToJournal,
+    edit: editJournal,
+    remove: removeFromJournal,
+  } = usePrayerJournal();
   const ts = t.scripturePrayer;
   const params = useLocalSearchParams<{passageId?: string}>();
   const passage = getScripturePrayerById(params.passageId ?? '');
@@ -86,6 +91,9 @@ export default function ScripturePrayerWalkScreen() {
   // button depends on what is NOT in there yet, so a prayer written after
   // saving can still be saved.
   const [savedNotes, setSavedNotes] = useState<Record<number, string>>({});
+  // The journal entries this visit wrote (one per part): saving again updates
+  // them instead of adding a duplicate.
+  const [savedIds, setSavedIds] = useState<string[]>([]);
   // R9-500 — asks before the header arrow drops what is not yet saved.
   const [confirmLeave, setConfirmLeave] = useState(false);
 
@@ -212,28 +220,47 @@ export default function ScripturePrayerWalkScreen() {
     // verses, so a cap on the boxes would leave ~19 characters a verse.
     // Instead the walk is saved as as many entries as it needs, split between
     // whole verses («Salmo 51 (1/2)», «(2/2)»).
+    // B2 (R9-501) — saving again rewrites this visit's entries with every
+    // verse saved so far (a verse cleared afterwards keeps its saved text), so
+    // a corrected verse replaces the old one instead of adding a duplicate.
+    const toSave = {...savedNotes};
+    for (const n of writtenNotes) toSave[n.index] = n.text;
     const parts = splitPrayerDetail(
-      unsavedNotes.map(n => {
-        const info = localizedRef(n.ref);
-        return `${info?.reference ?? n.ref}: ${n.text}`;
-      }),
+      Object.keys(toSave)
+        .map(Number)
+        .sort((a, b) => a - b)
+        .map(index => {
+          const ref = passage.refs[index];
+          return `${localizedRef(ref)?.reference ?? ref}: ${toSave[index]}`;
+        }),
     );
+    // An entry deleted from the journal meanwhile is written anew.
+    const alive = new Set((await getPrayerRequests()).map(r => r.id));
+    const ids: string[] = [];
     for (let i = 0; i < parts.length; i++) {
-      await addToJournal({
+      const fields = {
         title:
           parts.length > 1
             ? `${passageMeta.title} (${i + 1}/${parts.length})`
             : passageMeta.title,
         detail: parts[i],
-        category: 'supplication',
-      });
+        category: 'supplication' as const,
+      };
+      const id = savedIds[i];
+      if (id && alive.has(id)) {
+        await editJournal(id, fields);
+        ids.push(id);
+      } else {
+        ids.push(await addToJournal(fields));
+      }
+    }
+    // Fewer parts than before: the leftover entries repeat verses now kept above.
+    for (const id of savedIds.slice(parts.length)) {
+      if (alive.has(id)) await removeFromJournal(id);
     }
     setSaving(false);
-    setSavedNotes(prev => {
-      const next = {...prev};
-      for (const n of unsavedNotes) next[n.index] = n.text;
-      return next;
-    });
+    setSavedIds(ids);
+    setSavedNotes(toSave);
     toast.success(ts.savedToast);
   };
 
