@@ -116,17 +116,43 @@ type StoreOwner = string | null | typeof UNKNOWN_STORE_OWNER;
  * R9-158 — the claims of this process, counted: the last one that reached
  * disk and the last one that did not. A claim that failed leaves an older
  * owner on disk, or none, and the next sign-in read it as the truth. While the
- * latest failure is newer than the latest write, the owner is unknown. Memory
- * only: it holds for this process. In the next one a session that is restored
- * claims again (R9-270); a claim that never reached disk and a process that
- * ended signed out leave the older marker, and nothing here can tell.
+ * latest failure is newer than the latest write, the owner is unknown, unless
+ * the marker already names the account that claim was for (`failedFor`: the
+ * session restored for the owner, its claim failing once, changed nothing).
+ * Memory only: it holds for this process. In the next one a session that is
+ * restored claims again (R9-270); for a process that ended signed out there
+ * is `STORE_CLAIM_KEY`.
  */
-type StoreClaims = {asked: number; written: number; failed: number};
+type StoreClaims = {
+  asked: number;
+  written: number;
+  failed: number;
+  failedFor: string | null;
+};
+
+/**
+ * R9-158 — who the latest claim was for, written BEFORE the owner and never
+ * removed. The failed claim lived in memory only: with the owner's write
+ * failing, signing out and closing the app were enough for the next process
+ * to read the older marker (or none) as the truth, ask nothing, and upload
+ * the store into the next account. A claim whose owner never reached disk
+ * leaves the two apart, and apart is an unknown owner in any process. A phone
+ * from before this key has none: its marker is read as it always was.
+ * What it does not cover: a disk that takes NO write leaves nothing behind.
+ * The same key as in `SyncEngine.loadStoreOwner` (its home is
+ * `localStoreOwner`).
+ */
+const STORE_CLAIM_KEY = `${LOCAL_STORE_OWNER_KEY}:claiming`;
 
 async function getLocalStoreOwner(claims: StoreClaims): Promise<StoreOwner> {
-  if (claims.failed > claims.written) return UNKNOWN_STORE_OWNER;
   try {
-    return await AsyncStorage.getItem(LOCAL_STORE_OWNER_KEY);
+    // One key at a time: either read that fails is an unknown owner.
+    const claimed = await AsyncStorage.getItem(STORE_CLAIM_KEY);
+    const owner = await AsyncStorage.getItem(LOCAL_STORE_OWNER_KEY);
+    if (claimed !== null && claimed !== owner) return UNKNOWN_STORE_OWNER;
+    return claims.failed > claims.written && claims.failedFor !== owner
+      ? UNKNOWN_STORE_OWNER
+      : owner;
   } catch {
     return UNKNOWN_STORE_OWNER;
   }
@@ -137,15 +163,41 @@ async function claimLocalStore(
   claims: StoreClaims,
 ): Promise<void> {
   const turn = ++claims.asked;
+  let claimWritten = false;
+  try {
+    await AsyncStorage.setItem(STORE_CLAIM_KEY, uid);
+    claimWritten = true;
+  } catch {
+    // Not counted as a failed claim: it is written once more below, and only
+    // if the owner's write goes through.
+  }
   try {
     await AsyncStorage.setItem(LOCAL_STORE_OWNER_KEY, uid);
     claims.written = Math.max(claims.written, turn);
   } catch (err) {
-    claims.failed = Math.max(claims.failed, turn);
+    if (turn > claims.failed) {
+      claims.failed = turn;
+      claims.failedFor = uid;
+    }
     logger.warn('AuthProvider: could not record local-store owner', {
       component: 'AuthProvider',
       error: err instanceof Error ? err.message : String(err),
     });
+    // No second try for a claim key that was refused as well: nothing of this
+    // claim is on disk then, and the count above is what asks in this process.
+    return;
+  }
+  // With the claim key refused, the marker now names `uid` and the claim key
+  // whoever came before: apart, which reads as an unknown owner although the
+  // marker is right, so what the owner edits signed out is not queued. The
+  // disk has just taken a write: the claim is tried once more, unless a later
+  // claim began meanwhile (it writes its own, and this one would land on top).
+  if (claimWritten || turn !== claims.asked) return;
+  try {
+    await AsyncStorage.setItem(STORE_CLAIM_KEY, uid);
+  } catch {
+    // Refused twice with the owner written: the keys stay apart and the owner
+    // unknown (the sign-in asks, nothing is queued) until a later claim lands.
   }
 }
 
@@ -322,7 +374,12 @@ export function AuthProvider({children}: AuthProviderProps) {
   // user (which it will on a fresh install). Re-armed on signOut.
   const triggeredAnonymousRef = useRef(false);
   // R9-158 — see `StoreClaims`.
-  const storeClaims = useRef<StoreClaims>({asked: 0, written: 0, failed: 0});
+  const storeClaims = useRef<StoreClaims>({
+    asked: 0,
+    written: 0,
+    failed: 0,
+    failedFor: null,
+  });
   // R9-59 — the Mesa is kept per account (see `prepAccount`): its keys wait
   // for the first auth state's work (see `prepKey`), said here before any
   // screen below can ask.
@@ -349,18 +406,25 @@ export function AuthProvider({children}: AuthProviderProps) {
   // needs to `await` a yes/no answer, so a pending resolver bridges the two.
   // R9-265 — `count` is null when a collection could not be read: the
   // dialog asks without a number.
+  // R9-158 — `unknownOwner`: asked because the store's owner could not be
+  // known, which the rightful owner gets too. The dialog then says so, and
+  // what declining does, instead of naming an account «already registered».
   const [migrationPrompt, setMigrationPrompt] = useState<{
     count: number | null;
+    unknownOwner: boolean;
   } | null>(null);
   const migrationResolveRef = useRef<((wantMigrate: boolean) => void) | null>(
     null,
   );
-  const askMigration = useCallback((count: number | null): Promise<boolean> => {
-    return new Promise(resolve => {
-      migrationResolveRef.current = resolve;
-      setMigrationPrompt({count});
-    });
-  }, []);
+  const askMigration = useCallback(
+    (count: number | null, unknownOwner = false): Promise<boolean> => {
+      return new Promise(resolve => {
+        migrationResolveRef.current = resolve;
+        setMigrationPrompt({count, unknownOwner});
+      });
+    },
+    [],
+  );
   const resolveMigrationPrompt = useCallback((wantMigrate: boolean) => {
     setMigrationPrompt(null);
     migrationResolveRef.current?.(wantMigrate);
@@ -495,7 +559,12 @@ export function AuthProvider({children}: AuthProviderProps) {
         // of 0 does not say there is nothing to ask about.
         const unread = localData.some(d => d.unread);
         if (total === 0 && !unread) return false;
-        if (await askMigration(unread ? null : total)) {
+        if (
+          await askMigration(
+            unread ? null : total,
+            previousOwner === UNKNOWN_STORE_OWNER,
+          )
+        ) {
           migrates();
           return false;
         }
@@ -876,12 +945,14 @@ export function AuthProvider({children}: AuthProviderProps) {
         message={
           !migrationPrompt
             ? ''
-            : migrationPrompt.count === null
-              ? t.conflicts.migrationBodyUnread
-              : t.conflicts.migrationBody.replace(
-                  '{{count}}',
-                  String(migrationPrompt.count),
-                )
+            : migrationPrompt.unknownOwner
+              ? t.conflicts.migrationBodyUnknownOwner
+              : migrationPrompt.count === null
+                ? t.conflicts.migrationBodyUnread
+                : t.conflicts.migrationBody.replace(
+                    '{{count}}',
+                    String(migrationPrompt.count),
+                  )
         }
         confirmLabel={t.conflicts.migrationYes}
         cancelLabel={t.conflicts.migrationNo}

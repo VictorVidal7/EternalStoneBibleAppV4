@@ -6908,6 +6908,401 @@ describe('R9-124 — un `removed` de la query filtrada no es un borrado', () => 
       engine.stop();
     });
 
+    // R9-657 — el salto de R9-645 castigaba a los de detras por la lentitud
+    // del primero. Con una lectura que pasa del plazo y VUELVE (la primera de
+    // un arranque, mientras la conexion se arma), los de detras no se leian, y
+    // como solo `start()` engancha, esperaban al proximo arranque, donde el
+    // primero (orden fijo) volvia a tardar. Antes de R9-645 bajaban.
+    describe('R9-657 — la lectura vencida vuelve tarde', () => {
+      /** Tres docs del otro telefono que este salto (R9-46), retenidos en
+       *  disco; en la nube quedaron bajo el piso: el servidor no los nombra y
+       *  el enganche los lee, en ese orden. */
+      async function tresRetenidos(uid: string, T: number) {
+        const ids = ['doc-1', 'doc-2', 'doc-3'];
+        const marcas = Object.fromEntries(
+          ids.map((id, i) => [id, T + 60_000 + i * 1000]),
+        );
+        await AsyncStorage.setItem(
+          unsettledStorageKey('test', uid),
+          JSON.stringify(marcas),
+        );
+        (
+          mockMakeCollection(`users/${uid}/test`) as MockCollRef & {
+            __fire: (c: unknown[]) => void;
+          }
+        ).__fire(
+          ids.map(id => ({
+            type: 'added',
+            doc: {
+              id,
+              exists: true,
+              data: () => ({value: `nube ${id}`, updatedAt: T - DAY}),
+            },
+          })),
+        );
+        await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+        await AsyncStorage.setItem(cursorStorageKey('test', uid), String(T));
+        return {ids, marcas};
+      }
+
+      const orden: Array<{path: string; id: string}> = [];
+      /** Las lecturas de cada doc, en el orden en que salieron. */
+      function leidos(uid: string): string[] {
+        return orden.filter(g => g.path === `users/${uid}/test`).map(g => g.id);
+      }
+      /** `puerta(id)`: lo que espera la lectura de ese doc antes de contestar
+       *  (undefined: contesta en el acto). Cada lectura queda anotada. */
+      function lecturas(puerta: (id: string) => Promise<void> | undefined) {
+        orden.length = 0;
+        mockGetGate = (path, id) => {
+          orden.push({path, id});
+          return puerta(id);
+        };
+      }
+      /** Una lectura que vuelve cuando la prueba lo dice: sin carrera con el
+       *  plazo, que si corre con reloj. */
+      function lenta() {
+        let abrir!: () => void;
+        const vuelve = new Promise<void>(r => (abrir = r));
+        return {vuelve, abrir};
+      }
+      const espera = (ms: number) => new Promise(r => setTimeout(r, ms));
+      /** El plazo de la lectura en curso ya vencio: su reloj se armo antes
+       *  que este, y vence antes. */
+      async function venceElPlazo(PLAZO: number) {
+        await espera(1.5 * PLAZO);
+        await settle();
+      }
+      async function hasta(cond: () => boolean, ms: number) {
+        const t0 = Date.now();
+        while (!cond() && Date.now() - t0 < ms) await espera(5);
+        await settle();
+      }
+
+      it('la primera lectura pasa del plazo y vuelve: los retenidos de detras bajan en ESE enganche', async () => {
+        const uid = 'uid-657-lenta';
+        const T = Date.now() - HOUR;
+        const PLAZO = 80;
+        const {ids} = await tresRetenidos(uid, T);
+        const {adapter, localStore} = makeAdapter();
+        const engine = new SyncEngine();
+        engine.register(adapter);
+        engine.__setLookupTimeoutForTests(PLAZO);
+        // Solo la primera lectura tarda mas que el plazo, y despues vuelve.
+        const primera = lenta();
+        lecturas(id => (id === 'doc-1' ? primera.vuelve : undefined));
+        await engine.start(uid);
+        await settle();
+        await venceElPlazo(PLAZO);
+        const alVencer = {
+          leidos: leidos(uid),
+          local: ids.map(id => localStore.get(id)?.value ?? null),
+        };
+        primera.abrir();
+        await hasta(() => localStore.has('doc-3'), 20 * PLAZO);
+
+        // Sin R9-657: leidos ['doc-1'], nada baja y los tres siguen retenidos
+        // (medido por el revisor E de la 191: asi en tres enganches seguidos).
+        expect({
+          alVencer, // CONTROL: la primera salio y no habia vuelto
+          leidos: leidos(uid),
+          local: ids.map(id => localStore.get(id)?.value ?? null),
+          retenidos: Object.keys((await persisted(uid)).unsettled),
+        }).toEqual({
+          alVencer: {leidos: ['doc-1'], local: [null, null, null]},
+          // doc-1 no se relee: su respuesta tardia se descarta, como antes de
+          // R9-645, y lo lee el proximo arranque.
+          leidos: ['doc-1', 'doc-2', 'doc-3'],
+          local: [null, 'nube doc-2', 'nube doc-3'],
+          retenidos: ['doc-1'],
+        });
+        engine.stop();
+      });
+
+      it('una sola ronda: si la relectura tambien pasa del plazo, los de detras esperan al proximo arranque (tope de dos plazos por enganche)', async () => {
+        const uid = 'uid-657-una-ronda';
+        const T = Date.now() - HOUR;
+        const PLAZO = 80;
+        const {ids, marcas} = await tresRetenidos(uid, T);
+        const {adapter, localStore} = makeAdapter();
+        const engine = new SyncEngine();
+        engine.register(adapter);
+        engine.__setLookupTimeoutForTests(PLAZO);
+        // Las dos primeras pasan del plazo y vuelven; doc-3 contestaria.
+        const primera = lenta();
+        const segunda = lenta();
+        lecturas(id =>
+          id === 'doc-1'
+            ? primera.vuelve
+            : id === 'doc-2'
+              ? segunda.vuelve
+              : undefined,
+        );
+        await engine.start(uid);
+        await settle();
+        await venceElPlazo(PLAZO);
+        primera.abrir();
+        await hasta(() => leidos(uid).includes('doc-2'), 20 * PLAZO);
+        const segundaRonda = leidos(uid);
+        await venceElPlazo(PLAZO);
+        segunda.abrir();
+        await espera(2 * PLAZO);
+        await settle();
+        const conLentas = {
+          leidos: leidos(uid),
+          retenidos: (await persisted(uid)).unsettled,
+        };
+        engine.stop();
+        // Otro proceso, con la red sana.
+        mockGetGate = null;
+        mockExecutorTail = Promise.resolve();
+        const otro = new SyncEngine();
+        otro.register(adapter);
+        await otro.start(uid);
+        await settle();
+
+        // Con rondas encadenadas (una por cada lectura vencida que vuelve):
+        // leidos ['doc-1', 'doc-2', 'doc-3'], y N plazos de cadena ocupada.
+        expect({
+          segundaRonda, // CONTROL: la relectura empezo, por doc-2
+          conLentas,
+          sana: {
+            local: ids.map(id => localStore.get(id)?.value),
+            retenidos: (await persisted(uid)).unsettled,
+          },
+        }).toEqual({
+          segundaRonda: ['doc-1', 'doc-2'],
+          conLentas: {leidos: ['doc-1', 'doc-2'], retenidos: marcas},
+          sana: {local: ids.map(id => `nube ${id}`), retenidos: {}},
+        });
+        otro.stop();
+      });
+
+      it('la lectura vuelve en OTRA sesion (cerrar y volver a entrar): el lote de la sesion anterior no relee ni aplica nada en ella', async () => {
+        const uid = 'uid-657-sesion';
+        const T = Date.now() - HOUR;
+        const PLAZO = 80;
+        const {ids, marcas} = await tresRetenidos(uid, T);
+        const {adapter, localStore} = makeAdapter();
+        const engine = new SyncEngine();
+        engine.register(adapter);
+        engine.__setLookupTimeoutForTests(PLAZO);
+        const primera = lenta();
+        lecturas(id => (id === 'doc-1' ? primera.vuelve : undefined));
+        await engine.start(uid);
+        await settle();
+        // El plazo vence, y antes de que la lectura vuelva la sesion se cierra
+        // y empieza otra, sin red: su enganche solo tiene la cache, todavia
+        // no oyo al servidor y no lee ningun retenido (R9-164). Los tres
+        // siguen en su conjunto.
+        await venceElPlazo(PLAZO);
+        const alVencer = leidos(uid);
+        engine.stop();
+        mockAttachFromCache = true;
+        await engine.start(uid);
+        await settle();
+        primera.abrir();
+        await espera(2 * PLAZO);
+        await settle();
+
+        // Sin la sesion del lote (encolado con la sesion que haya al volver
+        // la lectura): leidos los tres, y doc-2 y doc-3 aplicados por un lote
+        // de la sesion anterior.
+        expect({
+          alVencer, // CONTROL: vencio antes del cierre
+          leidos: leidos(uid),
+          local: ids.map(id => localStore.get(id)?.value ?? null),
+          retenidos: (await persisted(uid)).unsettled,
+        }).toEqual({
+          alVencer: ['doc-1'],
+          leidos: ['doc-1'],
+          local: [null, null, null],
+          retenidos: marcas,
+        });
+        engine.stop();
+      });
+
+      it('un saltado que se asento mientras tanto no se relee', async () => {
+        const uid = 'uid-657-asentado';
+        const T = Date.now() - HOUR;
+        const PLAZO = 80;
+        const {ids} = await tresRetenidos(uid, T);
+        const {adapter, localStore} = makeAdapter();
+        const engine = new SyncEngine();
+        engine.register(adapter);
+        engine.__setLookupTimeoutForTests(PLAZO);
+        const primera = lenta();
+        lecturas(id => (id === 'doc-1' ? primera.vuelve : undefined));
+        await engine.start(uid);
+        await settle();
+        await venceElPlazo(PLAZO);
+        // Vencido el plazo y con la lectura todavia afuera, el otro telefono
+        // reescribe doc-2 sobre el piso: llega por el listener y se asienta.
+        const nuevo = {value: 'doc-2 de hoy', updatedAt: Date.now() - 1000};
+        write(uid, 'doc-2', nuevo);
+        await settle();
+        const trasElVivo = Object.keys((await persisted(uid)).unsettled);
+        primera.abrir();
+        await hasta(() => localStore.has('doc-3'), 20 * PLAZO);
+
+        // Sin el filtro al correr el lote: leidos ['doc-1', 'doc-2', 'doc-3'].
+        expect({
+          trasElVivo, // CONTROL: doc-2 ya no estaba retenido
+          leidos: leidos(uid),
+          local: ids.map(id => localStore.get(id)?.value ?? null),
+          retenidos: Object.keys((await persisted(uid)).unsettled),
+        }).toEqual({
+          trasElVivo: ['doc-1', 'doc-3'],
+          leidos: ['doc-1', 'doc-3'],
+          local: [null, 'doc-2 de hoy', 'nube doc-3'],
+          retenidos: ['doc-1'],
+        });
+        engine.stop();
+      });
+
+      // Fila 5a del revisor G (S192d) — la segunda ronda lleva el `unheard`
+      // del lote. Los del enganche son retenidos de los que el servidor no
+      // dijo nada (R9-164): uno que la nube ya no tiene se suelta y su copia
+      // local se queda. Leido como un `removed` de verdad, se borraba.
+      it('un saltado que la nube ya no tiene se suelta en la segunda ronda y su copia local se queda', async () => {
+        const uid = 'uid-657-sin-nube';
+        const T = Date.now() - HOUR;
+        const PLAZO = 80;
+        const {ids} = await tresRetenidos(uid, T);
+        // Con la app cerrada, doc-2 se borro de la nube (un `deleteAccount`
+        // que borra la nube y falla); este telefono tiene su copia.
+        fireRemote(uid, [
+          {
+            type: 'removed',
+            doc: {id: 'doc-2', exists: true, data: () => ({value: 'x'})},
+          },
+        ]);
+        const {adapter, localStore, remoteDeleteCalls} = makeAdapter();
+        localStore.set('doc-2', {value: 'lo mio', updatedAt: T + 61_000});
+        const engine = new SyncEngine();
+        engine.register(adapter);
+        engine.__setLookupTimeoutForTests(PLAZO);
+        const primera = lenta();
+        lecturas(id => (id === 'doc-1' ? primera.vuelve : undefined));
+        await engine.start(uid);
+        await settle();
+        await venceElPlazo(PLAZO);
+        const alVencer = leidos(uid);
+        primera.abrir();
+        await hasta(() => localStore.has('doc-3'), 20 * PLAZO);
+
+        // Con `unheard` en false en la segunda ronda: borrados ['doc-2'] y
+        // local [null, null, 'nube doc-3'].
+        expect({
+          alVencer, // CONTROL: doc-2 se salto detras de la lectura vencida
+          removed: removedDelivered(uid), // CONTROL: nada por el listener
+          leidos: leidos(uid),
+          borrados: remoteDeleteCalls,
+          local: ids.map(id => localStore.get(id)?.value ?? null),
+          retenidos: Object.keys((await persisted(uid)).unsettled),
+        }).toEqual({
+          alVencer: ['doc-1'],
+          removed: [],
+          leidos: ['doc-1', 'doc-2', 'doc-3'],
+          borrados: [],
+          local: [null, 'lo mio', 'nube doc-3'],
+          retenidos: ['doc-1'],
+        });
+        engine.stop();
+      });
+
+      // Fila 5b del revisor G (S192d) — con DOS lecturas vencidas en el lote
+      // se espera a las dos. Una lectura ocupa el hilo hasta que contesta
+      // (R9-177): con la segunda todavia afuera, la relectura esperaba detras
+      // de ella, vencia su plazo, y como hay una sola ronda el saltado
+      // quedaba para el proximo arranque.
+      it('con dos lecturas vencidas en el lote, la segunda ronda espera a que vuelvan las DOS', async () => {
+        const uid = 'uid-657-dos-vencidas';
+        const T = Date.now() - HOUR;
+        const PLAZO = 80;
+        const fixture = makeAdapter();
+        const {adapter, localStore} = fixture;
+        let failOnce = true;
+        adapter.getLocal = async (id: string) => {
+          if (id === 'doc-h' && failOnce) {
+            failOnce = false;
+            throw new Error('SQLITE_BUSY');
+          }
+          return localStore.get(id) ?? null;
+        };
+        await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+        await AsyncStorage.setItem(cursorStorageKey('test', uid), String(T));
+        const engine = new SyncEngine();
+        engine.register(adapter);
+        await engine.start(uid);
+        await settle();
+        // X y Z bajan y se asientan. doc-h, del otro telefono, no se pudo
+        // comparar con lo local (R9-46): retenido y sin aplicar.
+        write(uid, 'X', {value: 'x', updatedAt: T + 60_000});
+        write(uid, 'Z', {value: 'z', updatedAt: T + 61_000});
+        write(uid, 'doc-h', {value: 'del otro', updatedAt: T + 62_000});
+        await settle();
+        const antes = {
+          retenidos: Object.keys((await persisted(uid)).unsettled),
+          local: ['X', 'Z', 'doc-h'].map(id => localStore.has(id)),
+        };
+        engine.__setLookupTimeoutForTests(PLAZO);
+        const primera = lenta();
+        const segunda = lenta();
+        lecturas(id =>
+          id === 'X' ? primera.vuelve : id === 'Z' ? segunda.vuelve : undefined,
+        );
+        const r0 = docReads(uid);
+        // El otro restaura un respaldo: los tres salen de la query en UN
+        // lote. Las lecturas de X y de Z (sin retener: se intentan las dos,
+        // R9-645) pasan del plazo; doc-h, retenido, se salta.
+        fireRemote(
+          uid,
+          ['X', 'Z', 'doc-h'].map(id => ({
+            type: 'modified',
+            doc: {
+              id,
+              exists: true,
+              data: () => ({value: `respaldo ${id}`, updatedAt: T - DAY}),
+            },
+          })),
+        );
+        await settle();
+        await venceElPlazo(PLAZO);
+        await venceElPlazo(PLAZO);
+        const alVencer = {pedidas: docReads(uid) - r0, leidos: leidos(uid)};
+        // La primera vuelve; la segunda sigue afuera mas de un plazo.
+        primera.abrir();
+        await venceElPlazo(PLAZO);
+        const conUnaAfuera = {
+          pedidas: docReads(uid) - r0,
+          local: localStore.get('doc-h')?.value ?? null,
+        };
+        segunda.abrir();
+        await hasta(() => localStore.has('doc-h'), 20 * PLAZO);
+
+        // Con `Promise.race`: conUnaAfuera.pedidas 3 (la relectura de doc-h
+        // salio detras de la lectura de Z y vencio), y doc-h no baja: local
+        // null y retenido.
+        expect({
+          antes, // CONTROL: X y Z asentados, doc-h retenido y sin aplicar
+          removed: removedDelivered(uid), // CONTROL: los tres, por el listener
+          alVencer, // CONTROL: dos lecturas pedidas y vencidas; doc-h, saltado
+          conUnaAfuera,
+          local: localStore.get('doc-h')?.value ?? null,
+          retenidos: Object.keys((await persisted(uid)).unsettled),
+        }).toEqual({
+          antes: {retenidos: ['doc-h'], local: [true, true, false]},
+          removed: ['X', 'Z', 'doc-h'],
+          alVencer: {pedidas: 2, leidos: ['X']},
+          conUnaAfuera: {pedidas: 2, local: null},
+          local: 'respaldo doc-h',
+          retenidos: [],
+        });
+        engine.stop();
+      });
+    });
+
     it('R9-646: con una escritura mia del doc en cola tambien sigue retenido, y el eco de esa escritura lo asienta', async () => {
       // Donde va la regla: antes de la rama de la escritura en cola, como la
       // de los no nombrados. Despues de ella, este caso se soltaba en el acto.
