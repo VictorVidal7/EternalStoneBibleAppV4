@@ -1,0 +1,72 @@
+// BORRADOR de reglas más estrictas para R9-136 (el de DOCS/REVIEW_2026-09/detail/S169-tanda-v4.md §4).
+// NO publicado, NO probado en el emulador. firebase.json NO apunta acá: apunta a firestore.rules, que son
+// las reglas VIVAS (R9-4). Publicar esto es el paso 5 de aquel §4: va después de App Check (pasos 2 a 4),
+// con el emulador de reglas y con el OK de Victor. Al publicarlo, este texto pasa a firestore.rules.
+// __tests__/firestoreRules.test.ts ata la lista de colecciones a USER_DATA_COLLECTIONS
+// (src/lib/sync/deleteAccountData.ts): una colección nueva que falte acá perdería sus subidas.
+// Base: las reglas vivas de detail/B4 (ruleset 4c122e10, 2026-05-28) + lista de colecciones + topes.
+// Cada tope es generoso a propósito: una escritura rechazada da permission-denied, la cola reintenta y
+// DESCARTA tras 8 intentos (R9-33): un tope corto pierde datos del usuario en silencio.
+// NO se usa keys().hasOnly(): pushOne escribe con {merge: true} para no borrar campos de una versión
+// MÁS NUEVA de la app (SyncEngine.ts pushOne); una lista cerrada de campos rompería esa promesa.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedInOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Hoy ningún acceso ocurre como anónimo (S133, por lectura). Va en una función aparte y SIN usar
+    // todavía: se activa DESPUÉS de medir el token tras linkWithCredential (riesgo (d) del informe).
+    function notAnonymous() {
+      return request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    // Un campo de texto opcional: ausente, null, o string de hasta n caracteres.
+    function optStr(d, k, n) {
+      return !(k in d) || d[k] == null || (d[k] is string && d[k].size() <= n);
+    }
+
+    function syncedCollection(c) {
+      return c in ['favorites', 'notes', 'highlights', 'memoryCards', 'reviewEvents'];
+    }
+
+    function knownCollection(c) {
+      return syncedCollection(c) || c in ['memoryStats', 'conflicts', 'bookmarks'];
+    }
+
+    // Tope común de toda entidad sincronizada. Los tombstones (deleted: true) llevan la última copia
+    // conocida (queueDelete), así que pasan por el mismo tope.
+    function entityOk(d) {
+      return d.size() <= 64
+        && optStr(d, 'text', 100000)     // texto del versículo (favoritos, notas, tarjetas)
+        && optStr(d, 'note', 200000)     // nota del usuario: sin maxLength en la UI
+        && optStr(d, 'verseId', 500)
+        && optStr(d, 'verseKey', 500)
+        && optStr(d, 'bookName', 500)
+        && optStr(d, 'book', 500)
+        && optStr(d, 'category', 500)
+        && (!('tags' in d) || d.tags == null || (d.tags is list && d.tags.size() <= 200));
+    }
+
+    // Un solo nivel bajo users/{uid}: la app no usa subcolecciones anidadas (hoy {collection=**}).
+    match /users/{uid}/{collection}/{docId} {
+      allow read, delete: if signedInOwner(uid) && knownCollection(collection);
+
+      // set(..., {merge: true}) es create o update según exista: los dos con el mismo tope.
+      allow create, update: if signedInOwner(uid) && (
+           (syncedCollection(collection) && entityOk(request.resource.data))
+        || (collection == 'memoryStats' && docId == 'summary'
+              && request.resource.data.size() <= 32)
+        // conflicts anida entidades enteras (localVersion/remoteVersion/resolvedValue): solo se acota
+        // el primer nivel; lo anidado lo acota el 1 MiB de Firestore.
+        || (collection == 'conflicts' && request.resource.data.size() <= 32)
+      );
+      // 'bookmarks' NO admite create/update: la app actual solo lo lee y lo borra
+      // (retiredBookmarksMigration.ts; deleteAccountData.ts).
+    }
+
+    // Todo lo demás (incluida la raíz `giftCodes`, solo Admin SDK) cae en default-deny.
+  }
+}

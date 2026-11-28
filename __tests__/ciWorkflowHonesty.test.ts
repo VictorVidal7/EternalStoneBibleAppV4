@@ -18,6 +18,12 @@
  * `@v4`. Now the workflow asks for read-only contents, and every action not
  * published by GitHub itself is pinned to a full commit sha.
  *
+ * R9-118: that Codecov step never delivered anything (no token on a protected
+ * `main`, `count: 0` on Codecov's public API), and it was green on every push
+ * because `fail_ci_if_error: false` told the action to swallow its own
+ * failure. It was removed (Victor's decision). The R9-5 rule now counts a step
+ * like that as one that cannot fail, so it has to say it only reports.
+ *
  * The checks are functions over SOURCE TEXT (R9-86's shape), so the probes
  * exercise the same code the repo-wide assertions run.
  *
@@ -65,7 +71,17 @@ function stepsOf(job: Map): Map[] {
 const REPORTS = /\breport\b/i;
 /** `continue-on-error: true` — anything else (an expression, false) can fail. */
 const cannotFail = (owner: Map): boolean =>
-  String(owner['continue-on-error'] ?? '').trim() === 'true';
+  String(owner['continue-on-error'] ?? '').trim() === 'true' ||
+  swallowsOwnFailure(owner);
+
+/**
+ * R9-118: an action told to report success when it fails. Only a literal
+ * `false` counts; an expression or `true` can fail.
+ */
+function swallowsOwnFailure(step: Map): boolean {
+  if (!isMap(step.with)) return false;
+  return String(step.with.fail_ci_if_error ?? '').trim() === 'false';
+}
 
 /**
  * R9-5: every job or step that cannot fail, and whose name does not say it
@@ -187,6 +203,29 @@ describe('the checks themselves (probes, not the real workflow)', () => {
     expect(nonBlockingMisnamed(source)).toEqual(['job audit']);
   });
 
+  it('R9-118: flags an upload that swallows its own failure, and its job', () => {
+    // The removed Codecov step, as it was written.
+    const source = wf(
+      '  test:\n    name: Run Tests\n    steps:\n' +
+        '      - run: npm run test:ci\n' +
+        '      - name: Upload coverage to Codecov\n' +
+        '        uses: codecov/codecov-action@b9fd7d16f6d7d1b5d2bec1a2887e65ceed900238 # v4.6.0\n' +
+        '        with:\n          files: ./coverage/lcov.info\n          fail_ci_if_error: false\n',
+    );
+    expect(nonBlockingMisnamed(source)).toEqual(['job test', 'test step 2']);
+  });
+
+  it('R9-118: the same upload with fail_ci_if_error true can fail (the control)', () => {
+    const source = wf(
+      '  test:\n    name: Run Tests\n    steps:\n' +
+        '      - name: Upload coverage\n        uses: some/upload@v1\n' +
+        '        with:\n          fail_ci_if_error: true\n' +
+        '      - name: Upload again\n        uses: some/upload@v1\n' +
+        "        with:\n          fail_ci_if_error: ${{ github.ref == 'refs/heads/main' }}\n",
+    );
+    expect(nonBlockingMisnamed(source)).toEqual([]);
+  });
+
   it('R9-6: flags a missing top-level block, a write scope and write-all', () => {
     expect(permissionProblems(wf('  a:\n    steps: []\n', ''))).toEqual([
       'no top-level permissions',
@@ -256,7 +295,10 @@ describe('the real workflows', () => {
       unpinned.push(...result.unpinned.map(entry => file + ' ' + entry));
     }
     expect(unpinned).toEqual([]);
-    // The loop has to have reached the comparison.
+    // The loop has to have read at least one `uses:`. Since R9-118 removed the
+    // Codecov step, every action in ci.yml is GitHub's own, so today this
+    // floor proves the loop ran, not that a third-party pin was compared; the
+    // probe above covers the comparison itself.
     expect(checked).toBeGreaterThanOrEqual(1);
   });
 });
