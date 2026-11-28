@@ -33,6 +33,8 @@ import {
 } from '../lib/sync';
 import {useSyncEngineOptional} from './SyncEngineContext';
 import {subscribeBackupRestored} from '../lib/backup/restoreSignal';
+import {normalizeCollectionName} from '../features/collections/collections';
+import {truncateVerse} from '../features/collections/collectionCard';
 
 type FavoriteSourceVerse = Pick<
   BibleVerse,
@@ -109,6 +111,36 @@ function favoriteToRemote(
     createdAt: f.createdAt,
     updatedAt: f.updatedAt,
   });
+}
+
+/**
+ * R9-658 — what removing this favorite takes with it that the user wrote:
+ * its note (a migrated bookmark's label, which no screen shows) and its
+ * collections (its tags). The two lines a remove confirm adds, or `null`
+ * when there is neither: then the heart removes in one tap. The category is
+ * not counted: every favorite has one (`other`, `worship`).
+ */
+export function favoriteRemovalLosses(
+  fav: Pick<Favorite, 'note' | 'tags'>,
+  tf: {deleteLosesNote: string; deleteLosesCollections: string},
+): string | null {
+  const parts: string[] = [];
+  const note = fav.note?.trim();
+  if (note) {
+    parts.push(tf.deleteLosesNote.replace('{{note}}', truncateVerse(note, 80)));
+  }
+  const collections = (fav.tags ?? [])
+    .map(normalizeCollectionName)
+    .filter(Boolean);
+  if (collections.length > 0) {
+    parts.push(
+      tf.deleteLosesCollections.replace(
+        '{{collections}}',
+        collections.join(', '),
+      ),
+    );
+  }
+  return parts.length > 0 ? parts.join(' ') : null;
 }
 
 export const FavoritesProvider: FC<{children: ReactNode}> = ({children}) => {

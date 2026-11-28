@@ -61,7 +61,8 @@ import {useReadingProgress} from '@context/ReadingProgressContext';
 import {useReadingPlanProgress} from '@context/ReadingPlanProgressContext';
 import {useTogether} from '@context/TogetherContext';
 import {useCustomPlans} from '@context/CustomPlansContext';
-import {useFavorites} from '@context/FavoritesContext';
+import {useFavorites, favoriteRemovalLosses} from '@context/FavoritesContext';
+import {ConfirmDialog} from '@components/ui/ConfirmDialog';
 import {useMemoryDeck} from '@context/MemoryDeckContext';
 import {usePremium} from '@context/PremiumContext';
 import {useToast} from '@context/ToastContext';
@@ -217,6 +218,12 @@ export default function HomeScreen() {
   // R9-437 — one heart tap at a time: the add/remove reads `favorites`, which
   // only updates once the database write lands.
   const favoriteBusyRef = useRef(false);
+  // R9-658 — the favorite the heart would remove with a note or collections,
+  // waiting on its confirm, or null.
+  const [favoriteRemoval, setFavoriteRemoval] = useState<{
+    id: string;
+    message: string;
+  } | null>(null);
   const {stats: memoryStats} = useMemoryDeck();
   const {isPremium} = usePremium();
   const toast = useToast();
@@ -1030,8 +1037,23 @@ export default function HomeScreen() {
                             f.verse === dailyVerse.verse,
                         );
                         if (existing) {
+                          // R9-658 — with a note (a migrated bookmark's
+                          // label) or collections, ask first and name them;
+                          // the guard is not held while the dialog is open.
+                          const losses = favoriteRemovalLosses(
+                            existing,
+                            t.favorites,
+                          );
+                          if (losses) {
+                            setFavoriteRemoval({
+                              id: existing.id,
+                              message: `${t.favorites.deleteMessage} ${losses}`,
+                            });
+                            return;
+                          }
                           await removeFavorite(existing.id);
                           haptics.tap();
+                          toast.info(t.verse.removedFromFavorites);
                         } else {
                           await addFavorite(dailyVerse, 'worship', 5);
                           haptics.success();
@@ -2343,6 +2365,33 @@ export default function HomeScreen() {
         ]}
         style={[styles.topScrim, {height: insets.top + 12}]}
         pointerEvents="none"
+      />
+
+      {/* R9-658 — the verse-of-the-day heart asks before a note or
+          collections go with the favorite (the reader's heart does too). */}
+      <ConfirmDialog
+        visible={favoriteRemoval !== null}
+        title={t.favorites.deleteTitle}
+        message={favoriteRemoval?.message ?? ''}
+        confirmLabel={t.delete}
+        cancelLabel={t.cancel}
+        onConfirm={() => {
+          const pending = favoriteRemoval;
+          setFavoriteRemoval(null);
+          if (!pending || favoriteBusyRef.current) return;
+          favoriteBusyRef.current = true;
+          removeFavorite(pending.id)
+            .then(() => {
+              haptics.tap();
+              toast.info(t.verse.removedFromFavorites);
+            })
+            .catch(() => undefined)
+            .finally(() => {
+              favoriteBusyRef.current = false;
+            });
+        }}
+        onCancel={() => setFavoriteRemoval(null)}
+        destructive
       />
     </View>
   );

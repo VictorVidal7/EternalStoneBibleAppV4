@@ -246,6 +246,10 @@ export const translations = {
         'Toca el icono de estrella al leer versiculos para guardarlos aqui',
       deleteTitle: 'Eliminar Favorito',
       deleteMessage: 'Estas seguro de que quieres eliminar este favorito?',
+      deleteLosesNote:
+        'También se borrará la nota guardada con él: «{{note}}».',
+      deleteLosesCollections:
+        'También saldrá de tus colecciones: {{collections}}.',
       deleteLabel: 'Eliminar favorito',
       deleteHint: 'Toca para eliminar este favorito',
       itemLabel: 'Favorito para {{book}} {{chapter}}:{{verse}}',
@@ -6875,6 +6879,10 @@ export const translations = {
       emptyHint: 'Tap the star icon while reading verses to save them here',
       deleteTitle: 'Delete Favorite',
       deleteMessage: 'Are you sure you want to delete this favorite?',
+      deleteLosesNote:
+        'The note saved with it will be deleted too: “{{note}}”.',
+      deleteLosesCollections:
+        'It will also leave your collections: {{collections}}.',
       deleteLabel: 'Delete favorite',
       deleteHint: 'Tap to delete this favorite',
       itemLabel: 'Favorite for {{book}} {{chapter}}:{{verse}}',

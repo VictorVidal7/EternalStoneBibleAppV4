@@ -48,7 +48,7 @@ import {useReducedMotion} from '@hooks/useReducedMotion';
 import {useServices} from '@context/ServicesContext';
 import {useToast} from '@context/ToastContext';
 import {ToastHost} from '@context/ToastLayer';
-import {useFavorites} from '@context/FavoritesContext';
+import {useFavorites, favoriteRemovalLosses} from '@context/FavoritesContext';
 import {useReadingPlanProgress} from '@context/ReadingPlanProgressContext';
 import {useReadingProgress} from '@context/ReadingProgressContext';
 import {getReadingPlanById, getLocalizedPlan} from '@/constants/reading-plans';
@@ -352,6 +352,12 @@ export default function VerseReadingScreen() {
   const [highlightRemovalConfirm, setHighlightRemovalConfirm] = useState<
     string | null
   >(null);
+  // R9-658 — the favorite the heart would remove with a note or collections,
+  // waiting on its confirm, or null.
+  const [favoriteRemoval, setFavoriteRemoval] = useState<{
+    id: string;
+    message: string;
+  } | null>(null);
   // Side-by-side mode: pairs each verse with its counterpart from a SECOND
   // translation so users can study two at once without leaving the reader.
   // The user's chosen companion translation (persisted). With three versions
@@ -1822,6 +1828,17 @@ export default function VerseReadingScreen() {
     );
 
     if (existingFav) {
+      // R9-658 — the favorite goes with its note (a migrated bookmark's
+      // label, shown nowhere else) and its collections; the toast did not
+      // bring them back. With either, ask first and name them.
+      const losses = favoriteRemovalLosses(existingFav, t.favorites);
+      if (losses) {
+        setFavoriteRemoval({
+          id: existingFav.id,
+          message: `${t.favorites.deleteMessage} ${losses}`,
+        });
+        return;
+      }
       await removeFavorite(existingFav.id);
       toast.info(t.verse.removedFromFavorites || 'Eliminado de favoritos');
     } else {
@@ -3735,6 +3752,26 @@ export default function VerseReadingScreen() {
             void handleApplyHighlight(null);
           }}
           onCancel={() => setHighlightRemovalConfirm(null)}
+          destructive
+        />
+
+        {/* R9-658 — the heart asks before a note or collections go with
+            the favorite. */}
+        <ConfirmDialog
+          visible={favoriteRemoval !== null}
+          title={t.favorites.deleteTitle}
+          message={favoriteRemoval?.message ?? ''}
+          confirmLabel={t.delete}
+          cancelLabel={t.cancel}
+          onConfirm={() => {
+            const pending = favoriteRemoval;
+            setFavoriteRemoval(null);
+            if (!pending) return;
+            void removeFavorite(pending.id)
+              .then(() => toast.info(t.verse.removedFromFavorites))
+              .catch(() => undefined);
+          }}
+          onCancel={() => setFavoriteRemoval(null)}
           destructive
         />
 
