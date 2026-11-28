@@ -98,7 +98,6 @@ export const SCRIPTURE_PRAYERS: readonly ScripturePrayerPassage[] = [
   },
 
   // ── Salmos que la Escritura misma titula "oración" ──
-  {id: 'psalm-51', category: 'psalms', refs: range('Psalms', 51, 1, 19)},
   {id: 'psalm-86', category: 'psalms', refs: range('Psalms', 86, 1, 17)},
   {id: 'psalm-90', category: 'psalms', refs: range('Psalms', 90, 1, 17)},
   {id: 'psalm-102', category: 'psalms', refs: range('Psalms', 102, 1, 28)},
@@ -110,6 +109,7 @@ export const SCRIPTURE_PRAYERS: readonly ScripturePrayerPassage[] = [
     category: 'ot',
     refs: range('Nehemiah', 1, 5, 11),
   },
+  {id: 'psalm-51', category: 'ot', refs: range('Psalms', 51, 1, 19)},
   {id: 'daniel-prayer', category: 'ot', refs: range('Daniel', 9, 4, 19)},
   {id: 'jonah-prayer', category: 'ot', refs: range('Jonah', 2, 1, 9)},
 ];

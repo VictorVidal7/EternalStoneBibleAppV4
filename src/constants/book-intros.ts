@@ -48,7 +48,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'Génesis narra desde la creación hasta el final del periodo patriarcal (Abraham, Isaac, Jacob, José), preparando el escenario para el éxodo. Es el libro fundacional sobre el origen del cosmos y del pueblo escogido.',
       keyVerses: ['1:1', '3:15', '12:3', '50:20'],
       christ:
-        'El protoevangelio (3:15) promete la simiente que aplastará a la serpiente; las promesas a Abraham hallan su «sí» en Cristo (Gá 3:16).',
+        'El protoevangelio (3:15) promete la simiente que aplastará a la serpiente; las promesas a Abraham hallan su sí en Cristo (Gá 3:16).',
     },
     en: {
       author: 'Moses (traditional)',
@@ -287,7 +287,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
       theme:
         'La gloria del reino de Salomón seguida por la división en dos reinos y el descenso hacia el exilio.',
       context:
-        'Empieza con la sucesión de Salomón y la construcción del templo, y termina con la caída de Israel (722 a.C.) y el cautiverio de Judá en Babilonia (586 a.C.).',
+        'Empieza con la sucesión de Salomón y la construcción del templo.',
       keyVerses: ['3:9', '8:27', '18:21'],
       christ:
         'El templo de Salomón y su sabiduría señalan a Cristo, «mayor que Salomón» y el verdadero templo donde mora Dios (Mt 12:42; Jn 2:19-21).',
@@ -297,8 +297,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
       date: 'c. 561-538 BC',
       theme:
         "Solomon's glorious reign followed by the kingdom's division in two and the descent into exile.",
-      context:
-        "Opens with Solomon's accession and the temple's construction; closes with Israel's fall (722 BC) and Judah's Babylonian captivity (586 BC).",
+      context: "Opens with Solomon's accession and the temple's construction.",
       keyVerses: ['3:9', '8:27', '18:21'],
       christ:
         "Solomon's temple and wisdom point to Christ, «greater than Solomon» and the true temple where God dwells (Matt 12:42; John 2:19-21).",
@@ -519,7 +518,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'A collection of short proverbs on work, speech, money, friendship, family and character. It personifies Wisdom as a woman calling from the streets.',
       keyVerses: ['1:7', '3:5-6', '16:9', '22:6'],
       christ:
-        'The Wisdom that calls and gives life finds its fullness in Christ, «made unto us wisdom from God» (1 Cor 1:30).',
+        'The Wisdom that calls and gives life finds its fullness in Christ, «made to us wisdom from God» (1 Cor 1:30).',
     },
   },
   21: {
@@ -532,7 +531,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'Filosófico y existencial. Un rey sabio explora el placer, la riqueza, el trabajo y la sabiduría como respuestas al sentido de la vida, y los encuentra a todos insuficientes.',
       keyVerses: ['1:2', '3:1', '12:13'],
       christ:
-        'El vacío de todo «bajo el sol» señala la necesidad de Aquel que da sentido eterno: la vida hallada en Cristo.',
+        'El vacío de todo «debajo del sol» señala la necesidad de Aquel que da sentido eterno: la vida hallada en Cristo.',
     },
     en: {
       author: 'Solomon (traditional)',
@@ -763,7 +762,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'A shepherd from Tekoa sent to the prosperous northern kingdom. He attacked the complacency of the rich and the corruption of worship.',
       keyVerses: ['5:24', '8:11'],
       christ:
-        "The cry for justice and the promise to raise «David's fallen tent» (9:11) point to Christ's kingdom (Acts 15:16).",
+        "The cry for justice and the promise to raise «the tent of David who is fallen» (9:11) point to Christ's kingdom (Acts 15:16).",
     },
   },
   31: {
@@ -883,7 +882,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'The only prophetic book that is entirely a dialogue with God about the problem of evil. It closes with a song of trust.',
       keyVerses: ['2:4', '3:17-18'],
       christ:
-        '«The righteous shall live by his faith» (2:4) is the heart of the gospel Paul quotes (Rom 1:17): life by faith in Christ.',
+        '«The righteous will live by his faith» (2:4) is the heart of the gospel Paul quotes (Rom 1:17): life by faith in Christ.',
     },
   },
   36: {
@@ -896,7 +895,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'Profetizó bajo Josías. Su esperanza final culmina en una declaración asombrosa: Dios se regocijará sobre su pueblo con cánticos (3:17).',
       keyVerses: ['2:3', '3:17'],
       christ:
-        'El Dios que «se gozará sobre ti con cánticos» (3:17) muestra el corazón de Cristo, el Salvador que se regocija en rescatar a los suyos.',
+        'El Dios que «se regocijará sobre ti con cánticos» (3:17) muestra el corazón de Cristo, el Salvador que se regocija en rescatar a los suyos.',
     },
     en: {
       author: 'Zephaniah',
@@ -944,7 +943,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'Contemporáneo de Hageo. Contiene profecías muy específicas del Mesías: el Rey en burrito (9:9), vendido por 30 piezas (11:12), traspasado (12:10).',
       keyVerses: ['4:6', '9:9', '12:10'],
       christ:
-        'El Rey humilde que entra «montado sobre asno» (9:9) y el traspasado a quien mirarán (12:10) son Cristo (Mt 21:5; Jn 19:37).',
+        'El Rey humilde que entra «cabalgando sobre un asno» (9:9) y el traspasado a quien mirarán (12:10) son Cristo (Mt 21:5; Jn 19:37).',
     },
     en: {
       author: 'Zechariah',
@@ -1018,7 +1017,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'Probablemente refleja los recuerdos de Pedro. Escrito para creyentes romanos. Enfatiza lo que Jesús hizo más que lo que enseñó.',
       keyVerses: ['1:15', '8:34-35', '10:45'],
       christ:
-        'Muestra a Jesús como el Siervo que obra con poder y «vino para dar su vida en rescate por muchos» (10:45).',
+        'Muestra a Jesús como el Siervo que obra con poder y vino para «dar su vida en rescate por muchos» (10:45).',
     },
     en: {
       author: 'John Mark (assistant to Peter and Paul)',
@@ -1029,7 +1028,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         "Likely reflects Peter's memories. Written for Roman believers. It emphasizes what Jesus did more than what he taught.",
       keyVerses: ['1:15', '8:34-35', '10:45'],
       christ:
-        'It shows Jesus as the Servant who works in power and «came to give his life as a ransom for many» (10:45).',
+        'It shows Jesus as the Servant who works in power and came «to give his life as a ransom for many» (10:45).',
     },
   },
   42: {
@@ -1118,7 +1117,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'La carta más extensa y teológica de Pablo, escrita a una iglesia que no había visitado. Se considera el manifiesto del Evangelio.',
       keyVerses: ['1:16-17', '3:23-24', '8:28', '12:1-2'],
       christ:
-        'Expone el evangelio: todos pecaron, pero somos justificados gratuitamente por la fe en Cristo y su sangre (3:23-24).',
+        'Expone el evangelio: todos pecaron, pero somos justificados gratuitamente por la fe en Cristo y su sangre (3:23-25).',
     },
     en: {
       author: 'Paul',
@@ -1129,7 +1128,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         "Paul's longest and most theological letter, written to a church he had never visited. Widely regarded as the gospel's manifesto.",
       keyVerses: ['1:16-17', '3:23-24', '8:28', '12:1-2'],
       christ:
-        'It expounds the gospel: all have sinned, yet we are justified freely by faith in Christ and his blood (3:23-24).',
+        'It expounds the gospel: all have sinned, yet we are justified freely by faith in Christ and his blood (3:23-25).',
     },
   },
   46: {
@@ -1142,7 +1141,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'Corinto era una ciudad portuaria cosmopolita y moralmente laxa. Pablo aborda problemas concretos uno por uno. El capítulo 13 (el amor) es famoso.',
       keyVerses: ['13:13', '15:3-4', '15:58'],
       christ:
-        'Centra la vida de la iglesia en «Cristo crucificado» (2:2) y proclama su resurrección como primicias (cap. 15).',
+        'Centra la vida de la iglesia en «Cristo crucificado» (1:23) y proclama su resurrección como primicias (cap. 15).',
     },
     en: {
       author: 'Paul',
@@ -1153,7 +1152,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'Corinth was a cosmopolitan, morally lax port city. Paul addresses concrete problems one by one. Chapter 13 (love) is famous.',
       keyVerses: ['13:13', '15:3-4', '15:58'],
       christ:
-        "It centers the church's life on «Christ crucified» (2:2) and proclaims his resurrection as the firstfruits (ch. 15).",
+        "It centers the church's life on «Christ crucified» (1:23) and proclaims his resurrection as the firstfruits (ch. 15).",
     },
   },
   47: {
@@ -1163,7 +1162,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
       theme:
         'Defensa apostólica de Pablo y revelación íntima de su ministerio: el poder de Dios se perfecciona en la debilidad.',
       context:
-        'La carta más personal de Pablo. Defiende su apostolado frente a falsos maestros. Habla de su "aguijón en la carne" y de Cristo como su suficiencia.',
+        'La carta más personal de Pablo. Defiende su apostolado frente a falsos maestros. Habla de su aguijón en la carne y de Cristo como su suficiencia.',
       keyVerses: ['4:7', '5:17', '12:9'],
       christ:
         'El poder de Cristo se perfecciona en la debilidad (12:9); por Él, siendo rico, se hizo pobre para enriquecernos (8:9).',
@@ -1235,7 +1234,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
       theme:
         'El gozo en cualquier circunstancia: una carta de gratitud y aliento desde una celda romana.',
       context:
-        'Pablo escribe a una iglesia que le envió ayuda. La palabra "gozo" aparece 16 veces. Contiene el himno de la humillación de Cristo (2:5-11).',
+        'Pablo escribe a una iglesia que le envió ayuda. La palabra "gozo" aparece una y otra vez. Contiene el himno de la humillación de Cristo (2:5-11).',
       keyVerses: ['1:21', '2:5-11', '4:6-7', '4:13'],
       christ:
         'Exalta el camino de Cristo, que se humilló hasta la cruz y fue exaltado sobre todo nombre (2:5-11): nuestro gozo es Él.',
@@ -1246,7 +1245,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
       theme:
         'Joy in every circumstance: a letter of gratitude and encouragement from a Roman cell.',
       context:
-        "Paul writes to a church that sent him help. The word 'joy' appears 16 times. It contains the hymn of Christ's humiliation (2:5-11).",
+        "Paul writes to a church that sent him help. The word 'joy' appears again and again. It contains the hymn of Christ's humiliation (2:5-11).",
       keyVerses: ['1:21', '2:5-11', '4:6-7', '4:13'],
       christ:
         'It exalts the way of Christ, who humbled himself to the cross and was exalted above every name (2:5-11): our joy is him.',
@@ -1262,7 +1261,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'Combate el sincretismo religioso que minimizaba a Cristo. Presenta el retrato más alto de Cristo en el NT.',
       keyVerses: ['1:15-20', '2:9-10', '3:1-3'],
       christ:
-        'Proclama la supremacía de Cristo: en Él habita toda la plenitud, todo fue creado por Él y en Él tenemos redención (1:15-20).',
+        'Proclama la supremacía de Cristo: en Él habita toda la plenitud, todo fue creado por Él y en Él tenemos redención (1:14-20).',
     },
     en: {
       author: 'Paul',
@@ -1273,7 +1272,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         "He combats religious syncretism that minimized Christ. Presents the NT's loftiest portrait of Christ.",
       keyVerses: ['1:15-20', '2:9-10', '3:1-3'],
       christ:
-        'It proclaims the supremacy of Christ: in him all fullness dwells, all was created through him, and in him we have redemption (1:15-20).',
+        'It proclaims the supremacy of Christ: in him all fullness dwells, all was created through him, and in him we have redemption (1:14-20).',
     },
   },
   52: {
@@ -1369,7 +1368,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         "Paul's final letter, written from a Roman prison while awaiting execution. He knows the end is near.",
       keyVerses: ['3:16-17', '4:7-8'],
       christ:
-        'Christ «abolished death and brought life to light» (1:10); his gospel is worth all faithfulness to the end.',
+        'Christ «abolished death, and brought life and immortality to light» (1:10); his gospel is worth all faithfulness to the end.',
     },
   },
   56: {
@@ -1393,7 +1392,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'Titus was ministering in Crete. The letter is short but dense with practical application.',
       keyVerses: ['2:11-14', '3:5'],
       christ:
-        'The grace of God «has appeared for salvation» in Christ, who gave himself for us to purify a people of his own (2:11-14).',
+        'The grace of God «has appeared, bringing salvation» in Christ, who gave himself for us to purify a people of his own (2:11-14).',
     },
   },
   57: {

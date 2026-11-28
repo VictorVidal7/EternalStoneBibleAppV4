@@ -3056,7 +3056,7 @@ export const translations = {
         'dan-to-beersheba': {
           label: '"De Dan a Beerseba"',
           detail:
-            'Esta frase recorre la Biblia (unas 12 veces) para decir "de un extremo al otro del país" — y en línea recta son apenas unos 240 km: lo pequeña que era realmente la Tierra Prometida.',
+            'Esta frase recorre la Biblia (9 veces, 2 de ellas al revés) para decir "de un extremo al otro del país" — y en línea recta son apenas unos 240 km: lo pequeña que era realmente la Tierra Prometida.',
         },
         'eleven-days': {
           label: 'Once días… que se hicieron cuarenta años',
@@ -3236,12 +3236,12 @@ export const translations = {
         'first-last-adam': {
           label: 'El primer Adán, el último Adán',
           detail:
-            '1 Corintios 15:45 pone lado a lado a los dos Adanes: "el primer hombre Adán fue hecho alma viviente" (citando Génesis 2:7); "el postrer Adán, espíritu vivificante" — es el propio Pablo quien traza esta línea entre la creación y Cristo.',
+            '1 Corintios 15:45 pone lado a lado a los dos Adanes: "Fue hecho el primer hombre Adán alma viviente" (citando Génesis 2:7); "el postrer Adán, espíritu vivificante" — es el propio Pablo quien traza esta línea entre la creación y Cristo.',
         },
         'passover-lamb-unbroken': {
           label: 'Ni un hueso quebrado',
           detail:
-            'Juan 19:36 conecta la muerte de Jesús con una regla precisa dada siglos antes para el cordero de la Pascua: "no quebraréis hueso de él" (Éxodo 12:46; Números 9:12; cf. Salmos 34:20) — el evangelio señala el cumplimiento literal de ese detalle en la cruz.',
+            'Juan 19:36 conecta la muerte de Jesús con una regla precisa dada siglos antes para el cordero de la Pascua: "ni quebraréis hueso suyo" (Éxodo 12:46; Números 9:12; cf. Salmos 34:20) — el evangelio señala el cumplimiento literal de ese detalle en la cruz.',
         },
         'bronze-serpent': {
           label: 'La serpiente de bronce, según el propio Jesús',
@@ -3251,7 +3251,7 @@ export const translations = {
         'contentment-secret': {
           label: '"Todo lo puedo": el contexto que casi nadie cita',
           detail:
-            'El contexto inmediato (Filipenses 4:11-12) muestra que Filipenses 4:13 no es una promesa de éxito ilimitado, sino la conclusión de Pablo tras describir cómo aprendió a estar contento "en cualquier estado": puede soportar tanto la escasez como la abundancia porque Cristo lo fortalece — el versículo habla de contentamiento, no de logros, una lectura que también recoge el comentario de Matthew Henry.',
+            'El contexto inmediato (Filipenses 4:11-12) muestra que Filipenses 4:13 no es una promesa de éxito ilimitado, sino la conclusión de Pablo tras describir cómo aprendió a estar contento "cualquiera que sea mi situación": puede soportar tanto la escasez como la abundancia porque Cristo lo fortalece — el versículo habla de contentamiento, no de logros, una lectura que también recoge el comentario de Matthew Henry.',
         },
       },
     },
@@ -6325,7 +6325,7 @@ export const translations = {
           ],
           scenes: {
             'good-samaritan-1': {
-              text: 'Un maestro de la ley le preguntó a Jesús qué debía hacer para amar a su prójimo, y luego le preguntó: «¿Y quién es mi prójimo?». Jesús respondió contando una historia.',
+              text: 'Un maestro de la ley le preguntó a Jesús qué debía hacer para heredar la vida eterna. Hablaron de lo que manda la ley: amar a Dios y amar al prójimo. Entonces él le preguntó a Jesús: «¿Y quién es mi prójimo?». Jesús respondió contando una historia.',
             },
             'good-samaritan-2': {
               text: 'Un hombre bajaba por el camino de Jerusalén a Jericó cuando cayó en manos de ladrones. Le quitaron todo lo que tenía, lo hirieron y lo dejaron medio muerto junto al camino.',
@@ -9675,7 +9675,7 @@ export const translations = {
         'dan-to-beersheba': {
           label: '"From Dan to Beersheba"',
           detail:
-            'This phrase runs through Scripture (about 12 times) meaning "from one end of the land to the other" — and in a straight line it\'s barely 240 km: how small the Promised Land really was.',
+            'This phrase runs through Scripture (9 times, 2 of them in reverse) meaning "from one end of the land to the other" — and in a straight line it\'s barely 240 km: how small the Promised Land really was.',
         },
         'eleven-days': {
           label: 'Eleven days… that became forty years',
@@ -9860,7 +9860,7 @@ export const translations = {
         'passover-lamb-unbroken': {
           label: 'Not one bone broken',
           detail:
-            'John 19:36 ties Jesus\' death to a precise rule given centuries earlier for the Passover lamb: "not a bone of it shall be broken" (Exodus 12:46; Numbers 9:12; cf. Psalm 34:20) — the Gospel points to the literal fulfillment of that detail at the cross.',
+            'John 19:36 ties Jesus\' death to a precise rule given centuries earlier for the Passover lamb: "Do not break any of its bones" (Exodus 12:46; Numbers 9:12; cf. Psalm 34:20) — the Gospel points to the literal fulfillment of that detail at the cross.',
         },
         'bronze-serpent': {
           label: 'The bronze serpent, according to Jesus himself',
@@ -9912,7 +9912,7 @@ export const translations = {
         eternity: {
           title: 'No beginning, no end',
           topic: "God's eternity",
-          body: 'God had no beginning and will have no end: before the world existed, He already was, and when everything created comes to an end, He will still be. The psalmist puts it this way: "Before the mountains were brought forth, or ever you had formed the earth and the world, even from everlasting to everlasting, you are God." God is not trapped inside time the way we are; He sees and sustains all of history at once, which is why we can trust His promises without the passing of time ever standing in the way.',
+          body: 'God had no beginning and will have no end: before the world existed, He already was, and when everything created comes to an end, He will still be. The psalmist puts it this way: "Before the mountains were born, before you had formed the earth and the world, even from everlasting to everlasting, you are God." God is not trapped inside time the way we are; He sees and sustains all of history at once, which is why we can trust His promises without the passing of time ever standing in the way.',
           passage: 'Psalm 90:2',
         },
         immutability: {
@@ -12920,7 +12920,7 @@ export const translations = {
           ],
           scenes: {
             'good-samaritan-1': {
-              text: 'An expert in the law asked Jesus what he needed to do to love his neighbor, and then asked him, "And who is my neighbor?" Jesus answered by telling a story.',
+              text: 'An expert in the law asked Jesus what he needed to do to inherit eternal life. They talked about what the law commands: to love God and to love your neighbor. Then he asked Jesus, "And who is my neighbor?" Jesus answered by telling a story.',
             },
             'good-samaritan-2': {
               text: 'A man was going down the road from Jerusalem to Jericho when he fell into the hands of robbers. They stripped him of everything he had, beat him, and left him half dead beside the road.',
