@@ -272,4 +272,58 @@ describe('R9-620 — the redemption has a deadline', () => {
     expect(outcome.value).toEqual({status: 'success'});
     expect(mockLinkUser).toHaveBeenCalledWith('uid-123');
   });
+
+  // R9-655 — getIdToken() refreshes the token over the network when it is
+  // old, and it ran BEFORE the deadline: a refresh that never returned left
+  // the redemption spinning with no way out.
+  it('R9-655 — a token refresh that never returns: Timed out at the deadline, and nothing is sent', async () => {
+    mockGetIdToken.mockReset().mockReturnValue(new Promise(() => {}));
+    global.fetch = jest.fn();
+    const outcome = track(redeemGiftCode('ABCD-1234'));
+    await jest.advanceTimersByTimeAsync(REDEEM_TIMEOUT_MS - 1);
+    expect(outcome.value).toBeUndefined();
+    await jest.advanceTimersByTimeAsync(1);
+    expect(outcome.value).toEqual({status: 'error', message: 'Timed out'});
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('R9-655 — a token that lands after the deadline sends no redemption', async () => {
+    let releaseToken: (token: string) => void = () => undefined;
+    mockGetIdToken.mockReset().mockReturnValue(
+      new Promise<string>(res => {
+        releaseToken = res;
+      }),
+    );
+    global.fetch = jest.fn();
+    const outcome = track(redeemGiftCode('ABCD-1234'));
+    await jest.advanceTimersByTimeAsync(REDEEM_TIMEOUT_MS);
+    expect(outcome.value).toEqual({status: 'error', message: 'Timed out'});
+    releaseToken('late-token');
+    await jest.advanceTimersByTimeAsync(0);
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('R9-655 CONTROL: a token and an answer inside the deadline together: success', async () => {
+    mockGetIdToken
+      .mockReset()
+      .mockReturnValue(
+        new Promise(res => setTimeout(() => res('slow-token'), 10_000)),
+      );
+    global.fetch = jest.fn(
+      () =>
+        new Promise(resolve =>
+          setTimeout(
+            () =>
+              resolve({status: 200, json: async () => ({status: 'success'})}),
+            REDEEM_TIMEOUT_MS - 10_001,
+          ),
+        ),
+    ) as never;
+    const outcome = track(redeemGiftCode('ABCD-1234'));
+    await jest.advanceTimersByTimeAsync(REDEEM_TIMEOUT_MS - 1);
+    expect(outcome.value).toEqual({status: 'success'});
+    expect((global.fetch as jest.Mock).mock.calls[0][1].headers).toMatchObject({
+      Authorization: 'Bearer slow-token',
+    });
+  });
 });
