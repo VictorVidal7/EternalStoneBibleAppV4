@@ -14,6 +14,7 @@
 import {DatabaseSync} from 'node:sqlite';
 import * as path from 'path';
 
+import {translations} from '../src/i18n/translations';
 import {PRAYER_REMINDER_COPY} from '../src/lib/notifications/prayerReminderCopy';
 
 const seed = new DatabaseSync(
@@ -55,6 +56,11 @@ function norm(text: string): string {
     .trim();
 }
 
+/** Every fragment the text puts between quotation marks ("…", “…” or «…»). */
+function quotedFragments(text: string): string[] {
+  return [...text.matchAll(/["“«]([^"”»]+)["”»]/g)].map(m => m[1]);
+}
+
 describe('la sonda lee la base real (control)', () => {
   it('Juan 3:16 está en RVR1960 y en WEB', () => {
     expect(norm(verse('RVR1960', 43, 3, 16))).toContain(
@@ -91,5 +97,23 @@ describe('R9-505 — recordatorios de oración: la línea de 1 Pedro 5:7 es la c
     expect(norm(verse('WEB', 19, 46, 10))).toContain(
       norm(quoted('en', 'Psalm 46:10')),
     );
+  });
+});
+
+describe('R9-527 — Teología, «Sin principio ni fin»: la cita del Salmo 90:2 es la literal', () => {
+  it('español: la cita entre comillas es RVR1960, Salmos 90:2', () => {
+    const [quote, ...rest] = quotedFragments(
+      translations.es.theology.items.eternity.body,
+    );
+    expect(rest).toEqual([]);
+    expect(norm(verse('RVR1960', 19, 90, 2))).toContain(norm(quote));
+  });
+
+  it('inglés: la cita entre comillas es WEB, Psalm 90:2', () => {
+    const [quote, ...rest] = quotedFragments(
+      translations.en.theology.items.eternity.body,
+    );
+    expect(rest).toEqual([]);
+    expect(norm(verse('WEB', 19, 90, 2))).toContain(norm(quote));
   });
 });

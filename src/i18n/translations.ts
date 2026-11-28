@@ -9889,7 +9889,7 @@ export const translations = {
         eternity: {
           title: 'No beginning, no end',
           topic: "God's eternity",
-          body: 'God had no beginning and will have no end: before the world existed, He already was, and when everything created comes to an end, He will still be. The psalmist puts it this way: "Before the mountains were brought forth, or ever you had formed the earth and the world, even from everlasting to everlasting, you are God." God is not trapped inside time the way we are; He sees and sustains all of history at once, which is why we can trust His promises without the passing of time ever standing in the way.',
+          body: 'God had no beginning and will have no end: before the world existed, He already was, and when everything created comes to an end, He will still be. The psalmist puts it this way: "Before the mountains were born, before you had formed the earth and the world, even from everlasting to everlasting, you are God." God is not trapped inside time the way we are; He sees and sustains all of history at once, which is why we can trust His promises without the passing of time ever standing in the way.',
           passage: 'Psalm 90:2',
         },
         immutability: {
