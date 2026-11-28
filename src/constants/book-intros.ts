@@ -287,7 +287,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
       theme:
         'La gloria del reino de Salomón seguida por la división en dos reinos y el descenso hacia el exilio.',
       context:
-        'Empieza con la sucesión de Salomón y la construcción del templo, y termina con la caída de Israel (722 a.C.) y el cautiverio de Judá en Babilonia (586 a.C.).',
+        'Empieza con la sucesión de Salomón y la construcción del templo.',
       keyVerses: ['3:9', '8:27', '18:21'],
       christ:
         'El templo de Salomón y su sabiduría señalan a Cristo, «mayor que Salomón» y el verdadero templo donde mora Dios (Mt 12:42; Jn 2:19-21).',
@@ -297,8 +297,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
       date: 'c. 561-538 BC',
       theme:
         "Solomon's glorious reign followed by the kingdom's division in two and the descent into exile.",
-      context:
-        "Opens with Solomon's accession and the temple's construction; closes with Israel's fall (722 BC) and Judah's Babylonian captivity (586 BC).",
+      context: "Opens with Solomon's accession and the temple's construction.",
       keyVerses: ['3:9', '8:27', '18:21'],
       christ:
         "Solomon's temple and wisdom point to Christ, «greater than Solomon» and the true temple where God dwells (Matt 12:42; John 2:19-21).",
@@ -1118,7 +1117,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'La carta más extensa y teológica de Pablo, escrita a una iglesia que no había visitado. Se considera el manifiesto del Evangelio.',
       keyVerses: ['1:16-17', '3:23-24', '8:28', '12:1-2'],
       christ:
-        'Expone el evangelio: todos pecaron, pero somos justificados gratuitamente por la fe en Cristo y su sangre (3:23-24).',
+        'Expone el evangelio: todos pecaron, pero somos justificados gratuitamente por la fe en Cristo y su sangre (3:23-25).',
     },
     en: {
       author: 'Paul',
@@ -1129,7 +1128,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         "Paul's longest and most theological letter, written to a church he had never visited. Widely regarded as the gospel's manifesto.",
       keyVerses: ['1:16-17', '3:23-24', '8:28', '12:1-2'],
       christ:
-        'It expounds the gospel: all have sinned, yet we are justified freely by faith in Christ and his blood (3:23-24).',
+        'It expounds the gospel: all have sinned, yet we are justified freely by faith in Christ and his blood (3:23-25).',
     },
   },
   46: {
@@ -1235,7 +1234,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
       theme:
         'El gozo en cualquier circunstancia: una carta de gratitud y aliento desde una celda romana.',
       context:
-        'Pablo escribe a una iglesia que le envió ayuda. La palabra "gozo" aparece 16 veces. Contiene el himno de la humillación de Cristo (2:5-11).',
+        'Pablo escribe a una iglesia que le envió ayuda. La palabra "gozo" aparece una y otra vez. Contiene el himno de la humillación de Cristo (2:5-11).',
       keyVerses: ['1:21', '2:5-11', '4:6-7', '4:13'],
       christ:
         'Exalta el camino de Cristo, que se humilló hasta la cruz y fue exaltado sobre todo nombre (2:5-11): nuestro gozo es Él.',
@@ -1246,7 +1245,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
       theme:
         'Joy in every circumstance: a letter of gratitude and encouragement from a Roman cell.',
       context:
-        "Paul writes to a church that sent him help. The word 'joy' appears 16 times. It contains the hymn of Christ's humiliation (2:5-11).",
+        "Paul writes to a church that sent him help. The word 'joy' appears again and again. It contains the hymn of Christ's humiliation (2:5-11).",
       keyVerses: ['1:21', '2:5-11', '4:6-7', '4:13'],
       christ:
         'It exalts the way of Christ, who humbled himself to the cross and was exalted above every name (2:5-11): our joy is him.',
@@ -1262,7 +1261,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'Combate el sincretismo religioso que minimizaba a Cristo. Presenta el retrato más alto de Cristo en el NT.',
       keyVerses: ['1:15-20', '2:9-10', '3:1-3'],
       christ:
-        'Proclama la supremacía de Cristo: en Él habita toda la plenitud, todo fue creado por Él y en Él tenemos redención (1:15-20).',
+        'Proclama la supremacía de Cristo: en Él habita toda la plenitud, todo fue creado por Él y en Él tenemos redención (1:14-20).',
     },
     en: {
       author: 'Paul',
@@ -1273,7 +1272,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         "He combats religious syncretism that minimized Christ. Presents the NT's loftiest portrait of Christ.",
       keyVerses: ['1:15-20', '2:9-10', '3:1-3'],
       christ:
-        'It proclaims the supremacy of Christ: in him all fullness dwells, all was created through him, and in him we have redemption (1:15-20).',
+        'It proclaims the supremacy of Christ: in him all fullness dwells, all was created through him, and in him we have redemption (1:14-20).',
     },
   },
   52: {

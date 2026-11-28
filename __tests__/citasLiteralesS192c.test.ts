@@ -382,3 +382,105 @@ describe('R9-539 — «Sobre este libro»: lo que la tarjeta pone entre comillas
     expect(getBookIntro(bookId, lang)?.[field]).toMatch(/«[^»]+»/);
   });
 });
+
+describe('R9-540 — «Sobre este libro»: lo que la ficha afirma del libro es lo que el libro trae', () => {
+  const VERSION = {es: 'RVR1960', en: 'WEB'} as const;
+
+  /** The verses of a book (or of one chapter of it), from the real seed. */
+  function verses(
+    version: SeedVersion,
+    bookId: number,
+    chapter?: number,
+  ): {chapter: number; verse: number; text: string}[] {
+    const rows = seed
+      .prepare(
+        'SELECT chapter, verse, text FROM verses WHERE version = ? AND book_id = ? ORDER BY chapter, verse',
+      )
+      .all(version, bookId) as {chapter: number; verse: number; text: string}[];
+    return chapter === undefined
+      ? rows
+      : rows.filter(r => r.chapter === chapter);
+  }
+
+  /** How many times a whole word appears in a book. */
+  function wordCount(
+    version: SeedVersion,
+    bookId: number,
+    word: string,
+  ): number {
+    return verses(version, bookId)
+      .flatMap(r => norm(r.text).split(' '))
+      .filter(w => w === word).length;
+  }
+
+  describe.each([
+    ['es', /Babilonia|Asiria|722|586/, ['babilonia', 'asiria']],
+    ['en', /Babylon|Assyria|722|586/, ['babylon', 'assyria']],
+  ] as const)('1 Reyes (%s)', (lang, exile, names) => {
+    it('el contexto no le atribuye la caída de Israel ni el cautiverio en Babilonia: 1 Reyes no los nombra', () => {
+      // 1 Reyes (libro 11) no nombra ni una vez a Asiria ni a Babilonia…
+      for (const name of names) {
+        expect(wordCount(VERSION[lang], 11, name)).toBe(0);
+      }
+      // …y su ficha ya no dice que termina ahí.
+      expect(getBookIntro(11, lang)?.context).not.toMatch(exile);
+    });
+
+    it('control: 2 Reyes sí los nombra, y su ficha puede decirlo', () => {
+      expect(wordCount(VERSION[lang], 12, names[0])).toBeGreaterThan(0);
+      expect(getBookIntro(12, lang)?.context).toMatch(exile);
+    });
+  });
+
+  it('Filipenses: «gozo» / «joy» no lleva un número que el texto no da igual en los dos idiomas', () => {
+    const gozo = wordCount('RVR1960', 50, 'gozo');
+    const joy = wordCount('WEB', 50, 'joy');
+    // Control: la palabra está en la carta (la ficha puede nombrarla)…
+    expect(gozo).toBeGreaterThan(0);
+    expect(joy).toBeGreaterThan(0);
+    // …pero no las mismas veces en RVR1960 y en WEB: no hay un número limpio.
+    expect(gozo).not.toBe(joy);
+    // Si la ficha afirma un número, tiene que ser el de la base de su idioma.
+    const stated = (text: string | undefined, measured: number): number => {
+      const match = /(\d+) (?:veces|times)/.exec(text ?? '');
+      return match ? Number(match[1]) : measured;
+    };
+    expect(stated(getBookIntro(50, 'es')?.context, gozo)).toBe(gozo);
+    expect(stated(getBookIntro(50, 'en')?.context, joy)).toBe(joy);
+  });
+
+  /** The «(chapter:from-to)» range that closes a `christ` note. */
+  function closingRange(text: string | undefined): {
+    chapter: number;
+    from: number;
+    to: number;
+  } {
+    const match = /\((\d+):(\d+)-(\d+)\)\.$/.exec(text ?? '');
+    if (!match) throw new Error(`no closing range in: ${text}`);
+    return {
+      chapter: Number(match[1]),
+      from: Number(match[2]),
+      to: Number(match[3]),
+    };
+  }
+
+  it.each([
+    ['Romanos', 'fe en su sangre', 45, 'es'],
+    ['Romans', 'faith in his blood', 45, 'en'],
+    ['Colosenses', 'tenemos redención', 51, 'es'],
+    ['Colossians', 'we have our redemption', 51, 'en'],
+  ] as const)(
+    '%s: el rango citado incluye el versículo que dice «%s»',
+    (_label, phrase, bookId, lang) => {
+      const range = closingRange(getBookIntro(bookId, lang)?.christ);
+      const saysIt = verses(VERSION[lang], bookId, range.chapter)
+        .filter(r => ` ${norm(r.text)} `.includes(` ${phrase} `))
+        .map(r => r.verse);
+      // The phrase is in exactly one verse of that chapter…
+      expect(saysIt).toHaveLength(1);
+      // …and the range the card cites reaches it.
+      expect(range.from).toBeLessThanOrEqual(saysIt[0]);
+      expect(range.to).toBeGreaterThanOrEqual(saysIt[0]);
+    },
+  );
+});
