@@ -12,8 +12,10 @@ import {
   cleanup,
   screen,
   act,
+  renderHook,
 } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {usePrayerJournal} from '../src/hooks/usePrayerJournal';
 
 const path = require('path');
 const {DatabaseSync} = require('node:sqlite');
@@ -322,6 +324,43 @@ describe('B2 (R9-501) — saving again updates the entry instead of duplicating 
       'Salmos 142:1: uno\n\nSalmos 142:3: tres',
     ]);
   });
+
+  // The screen only rewrites what it wrote itself and nobody changed since.
+  it.each([
+    ['text', {detail: 'Mi oración, corregida a mano'}],
+    ['title', {title: 'Mi título'}],
+    ['category', {category: 'thanksgiving' as const}],
+  ])(
+    'an entry whose %s was edited in the journal is left intact; the walk goes to a new one',
+    async (_what, change) => {
+      const journal = renderHook(() => usePrayerJournal());
+      render(<ScripturePrayerWalkScreen />);
+      await begin('Salmos 142:1');
+      for (let v = 1; v <= 7; v++)
+        await writeAndNext(
+          v === 1 ? 'uno' : null,
+          v < 7 ? `Salmos 142:${v + 1}` : null,
+        );
+      await saveAndWait(1);
+      const [mine]: Array<Row & {category: 'supplication'}> = await stored();
+      const handEdited = {
+        title: mine.title,
+        detail: mine.detail,
+        category: mine.category,
+        ...change,
+      };
+      await act(() => journal.result.current.edit(mine.id, handEdited));
+
+      await rewriteVerse(3, 'tres');
+      await saveAndWait(2);
+      const list: Array<Row & {category: string}> = await stored();
+      expect(list.length).toBe(2);
+      expect(list.find(r => r.id === mine.id)).toMatchObject(handEdited);
+      expect(list.find(r => r.id !== mine.id)?.detail).toBe(
+        'Salmos 142:1: uno\n\nSalmos 142:3: tres',
+      );
+    },
+  );
 
   it('a walk that shrinks from two parts to one leaves a single entry', async () => {
     const long = (c: string) => c.repeat(600);

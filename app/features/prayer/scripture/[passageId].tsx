@@ -46,7 +46,11 @@ import bibleDB from '@lib/database';
 import {getBookByName} from '@/constants/bible';
 import {parseChristRef} from '@/features/study/christConnections';
 import {getScripturePrayerById} from '@/features/prayer/scripturePrayers';
-import {PRAYER_DETAIL_MAX, splitPrayerDetail} from '@/features/prayer/prayer';
+import {
+  PRAYER_DETAIL_MAX,
+  splitPrayerDetail,
+  type PrayerRequest,
+} from '@/features/prayer/prayer';
 import {
   borderRadius,
   fontSize as fontSizes,
@@ -93,7 +97,7 @@ export default function ScripturePrayerWalkScreen() {
   const [savedNotes, setSavedNotes] = useState<Record<number, string>>({});
   // The journal entries this visit wrote (one per part): saving again updates
   // them instead of adding a duplicate.
-  const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [savedEntries, setSavedEntries] = useState<PrayerRequest[]>([]);
   // R9-500 — asks before the header arrow drops what is not yet saved.
   const [confirmLeave, setConfirmLeave] = useState(false);
 
@@ -234,8 +238,19 @@ export default function ScripturePrayerWalkScreen() {
           return `${localizedRef(ref)?.reference ?? ref}: ${toSave[index]}`;
         }),
     );
-    // An entry deleted from the journal meanwhile is written anew.
-    const alive = new Set((await getPrayerRequests()).map(r => r.id));
+    // Only an entry this screen wrote and nobody changed since is rewritten:
+    // one deleted or edited in the journal meanwhile is left alone and the
+    // walk is written anew.
+    const inJournal = new Map((await getPrayerRequests()).map(r => [r.id, r]));
+    const untouched = (mine?: PrayerRequest) => {
+      const now = mine && inJournal.get(mine.id);
+      return (
+        !!now &&
+        now.title === mine.title &&
+        now.detail === mine.detail &&
+        now.category === mine.category
+      );
+    };
     const ids: string[] = [];
     for (let i = 0; i < parts.length; i++) {
       const fields = {
@@ -246,20 +261,22 @@ export default function ScripturePrayerWalkScreen() {
         detail: parts[i],
         category: 'supplication' as const,
       };
-      const id = savedIds[i];
-      if (id && alive.has(id)) {
-        await editJournal(id, fields);
-        ids.push(id);
+      const mine = savedEntries[i];
+      if (untouched(mine)) {
+        await editJournal(mine.id, fields);
+        ids.push(mine.id);
       } else {
         ids.push(await addToJournal(fields));
       }
     }
     // Fewer parts than before: the leftover entries repeat verses now kept above.
-    for (const id of savedIds.slice(parts.length)) {
-      if (alive.has(id)) await removeFromJournal(id);
+    for (const mine of savedEntries.slice(parts.length)) {
+      if (untouched(mine)) await removeFromJournal(mine.id);
     }
+    // What this screen wrote, as the journal stored it (trimmed and capped).
+    const written = new Map((await getPrayerRequests()).map(r => [r.id, r]));
     setSaving(false);
-    setSavedIds(ids);
+    setSavedEntries(ids.flatMap(id => written.get(id) ?? []));
     setSavedNotes(toSave);
     toast.success(ts.savedToast);
   };
