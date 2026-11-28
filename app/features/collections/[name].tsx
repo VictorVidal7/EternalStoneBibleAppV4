@@ -60,11 +60,10 @@ export default function CollectionDetailScreen() {
   const {selectedVersion} = useBibleVersion();
   const {loadChapter, play} = useAudioPlayer();
 
+  // expo-router already hands the param over DECODED (the list encodes it);
+  // decoding it again threw URIError on a «%» in the name (R9-467).
   const params = useLocalSearchParams<{name?: string}>();
-  const name = useMemo(
-    () => decodeURIComponent(params.name ?? ''),
-    [params.name],
-  );
+  const name = params.name ?? '';
 
   // Book names follow the READING version's language (RVR1960 → "Juan").
   const localizeBook = useCallback(
