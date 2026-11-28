@@ -926,22 +926,37 @@ function emit({
   // abort here carries. And `out` defaults to the Desktop, which is exactly
   // where a file gets held open by a sync client or a SQLite browser.
   //
-  // So: prove every destination is replaceable BEFORE moving the first one -
-  // that covers the whole realistic cause while `out` is still untouched - and
-  // if a rename fails anyway, say precisely what moved and what did not.
+  // So: prove every destination is replaceable BEFORE moving the first one,
+  // while `out` is still untouched, and if a rename fails anyway, say
+  // precisely what moved and what did not.
+  //
+  // R9-113: "replaceable" has to be asked with the operation the move uses.
+  // This used to be `openSync(destination, 'r+')`, and a file held open by
+  // another process does NOT reliably throw there: measured with real
+  // processes on Windows, a SQLite browser (node:sqlite, read-write or
+  // read-only) and .NET holders sharing ReadWrite or ReadWrite+Delete all
+  // passed it, and every one of them then failed the real rename with EPERM -
+  // FAILED HALFWAY, three files moved. A rename round trip
+  // (destination -> temp -> back) misses the ReadWrite+Delete holder too.
+  // What fails exactly when the move fails is the move itself: copy the
+  // destination into staging and rename that copy OVER the destination. The
+  // bytes are the ones already there, so success changes nothing anyone can
+  // read; failure is the refusal the move would have hit, before anything
+  // moved. The probe lives in staging under a name that is never publishable,
+  // and main()'s sweep removes it on every path.
   const names = fs.readdirSync(staging);
   for (const name of names) {
     const destination = path.join(out, name);
     if (!fs.existsSync(destination)) continue;
+    const probe = path.join(staging, name + '.replace-probe');
     try {
-      // Two different ways a destination refuses to be replaced, and Windows
-      // only reports one of them from open(): a file held open by another
-      // process throws here, while a DIRECTORY sitting where a pack belongs
-      // opens perfectly happily and then fails the rename. Check both.
-      fs.closeSync(fs.openSync(destination, 'r+'));
+      // A DIRECTORY sitting where a pack belongs fails the rename too, but
+      // say what it is rather than whatever error the copy produces.
       if (!fs.statSync(destination).isFile()) {
         throw new Error('destination is not a file');
       }
+      fs.copyFileSync(destination, probe);
+      fs.renameSync(probe, destination);
     } catch (error) {
       throw new Error(
         `Cannot replace ${destination}: ${error.message}\n\n` +

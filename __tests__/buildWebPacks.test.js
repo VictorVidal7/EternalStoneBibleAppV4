@@ -38,6 +38,30 @@ const JOHN_316 =
   'Porque de tal manera amo Dios al mundo, que ha dado a su Hijo unigenito, ' +
   'para que todo aquel que en el cree, no se pierda, mas tenga vida eterna.';
 
+/**
+ * A `renameSync` spy for the MOVE into `out`, never the preflight.
+ *
+ * R9-113: the preflight renames too - a copy of each destination over itself,
+ * named `*.replace-probe` - because that is the only check that fails exactly
+ * when the move does. A spy meant to fail the move has to let those through,
+ * or it fails the preflight instead and measures the wrong path. Captured at
+ * load, before any spy exists (R9-85).
+ */
+const REAL_RENAME = fs.renameSync;
+function spyOnMoves() {
+  const spy = jest.spyOn(fs, 'renameSync');
+  return {
+    mockImplementation(impl) {
+      spy.mockImplementation((from, to) =>
+        String(from).endsWith('.replace-probe')
+          ? REAL_RENAME(from, to)
+          : impl(from, to),
+      );
+    },
+    mockRestore: () => spy.mockRestore(),
+  };
+}
+
 let tmpDir;
 let dbFile;
 let logSpy;
@@ -1129,9 +1153,95 @@ describe('main() emits nothing at all when it aborts', () => {
     }
   });
 
+  describe('the preflight asks with the operation the move uses (R9-113)', () => {
+    /** sha256 of every publishable file in `out`, by name. */
+    function hashes() {
+      return Object.fromEntries(
+        publishable(world.out).map(name => [
+          name,
+          crypto
+            .createHash('sha256')
+            .update(fs.readFileSync(path.join(world.out, name)))
+            .digest('hex'),
+        ]),
+      );
+    }
+
+    it('refuses BEFORE moving anything when a destination refuses to be REPLACED', () => {
+      // Any platform: the destination opens fine (so `openSync('r+')` passed)
+      // but cannot be replaced - what a Windows SQLite browser does. Before
+      // R9-113 the preflight never asked, and the move stopped HALFWAY with
+      // three files already moved.
+      main(world);
+      const before = hashes();
+      const held = path.join(world.out, 'web.sqlite');
+      // Every rename ONTO the held file fails, probe or move alike - that is
+      // what "cannot be replaced" means.
+      const spy = jest.spyOn(fs, 'renameSync');
+      spy.mockImplementation((from, to) => {
+        if (to === held) throw new Error('EPERM: operation not permitted');
+        return REAL_RENAME(from, to);
+      });
+      let message = '';
+      try {
+        const changed = buildWorld('Jesus said something else entirely here.');
+        try {
+          main({...changed, out: world.out});
+        } catch (error) {
+          message = error.message;
+        }
+      } finally {
+        spy.mockRestore();
+      }
+      expect(message).toMatch(/Cannot replace[\s\S]*web\.sqlite/);
+      expect(message).toMatch(/NOTHING was written/);
+      expect(message).not.toMatch(/FAILED HALFWAY/);
+      // Against the world: every byte is still the earlier run's.
+      expect(hashes()).toEqual(before);
+      expect(fs.readdirSync(world.out).filter(n => n.startsWith('.'))).toEqual(
+        [],
+      );
+    });
+
+    // Windows only: there, a file another handle holds open cannot be replaced.
+    // On Linux a rename over an open file SUCCEEDS, so there is nothing to
+    // refuse and this would fail for the wrong reason.
+    (process.platform === 'win32' ? it : it.skip)(
+      'refuses BEFORE moving anything when a REAL SQLite handle holds a pack (Windows)',
+      () => {
+        // The cause the abort message itself names - "a SQLite browser" - with
+        // a real one, no spy. Measured before R9-113: `openSync('r+')` passed,
+        // and the run ended FAILED HALFWAY: EPERM with three files moved.
+        main(world);
+        const before = hashes();
+        const {DatabaseSync} = require('node:sqlite');
+        const holder = new DatabaseSync(path.join(world.out, 'web.sqlite'));
+        holder.prepare('select count(*) from verses').get();
+        let message = '';
+        try {
+          const changed = buildWorld(
+            'Jesus said something else entirely here.',
+          );
+          try {
+            main({...changed, out: world.out});
+          } catch (error) {
+            message = error.message;
+          }
+        } finally {
+          holder.close();
+        }
+        expect(message).toMatch(/Cannot replace[\s\S]*web\.sqlite/);
+        expect(message).not.toMatch(/FAILED HALFWAY/);
+        expect(hashes()).toEqual(before);
+      },
+    );
+  });
+
   it('names exactly what moved and what did not if a rename fails anyway', () => {
     // The residual race the preflight cannot close: the destination was
     // replaceable a moment ago and is not any more. It must not be silent.
+    // (R9-113: before the preflight asked with a real rename, this was not a
+    // race at all - every held SQLite file reached it, every time.)
     main(world);
     // R9-85: the real renameSync has to be captured BEFORE the spy replaces it.
     // `jest.requireActual('fs')` returns the SAME module object for a core
@@ -1142,7 +1252,7 @@ describe('main() emits nothing at all when it aborts', () => {
     // case - only ever exercised the nothing-moved one. The old regex only
     // checked that the two LABELS were present, which they are either way.
     const realRename = fs.renameSync;
-    const renameSpy = jest.spyOn(fs, 'renameSync');
+    const renameSpy = spyOnMoves();
     let calls = 0;
     renameSpy.mockImplementation((from, to) => {
       calls += 1;
@@ -1203,7 +1313,7 @@ describe('main() emits nothing at all when it aborts', () => {
       ]),
     );
 
-    const renameSpy = jest.spyOn(fs, 'renameSync');
+    const renameSpy = spyOnMoves();
     renameSpy.mockImplementation(() => {
       throw new Error('EPERM: operation not permitted');
     });
@@ -1373,7 +1483,7 @@ describe('main() emits nothing at all when it aborts', () => {
 
     const realRename = fs.renameSync;
     const failOn = attempt => {
-      const spy = jest.spyOn(fs, 'renameSync');
+      const spy = spyOnMoves();
       let calls = 0;
       spy.mockImplementation((from, to) => {
         calls += 1;
@@ -1432,7 +1542,7 @@ describe('main() emits nothing at all when it aborts', () => {
    * what it said. Shared by the two cases below.
    */
   function messageWhenTheFirstRenameFails() {
-    const spy = jest.spyOn(fs, 'renameSync');
+    const spy = spyOnMoves();
     spy.mockImplementation(() => {
       throw new Error('EPERM: operation not permitted');
     });
@@ -1504,7 +1614,7 @@ describe('main() emits nothing at all when it aborts', () => {
     // case below is one where it was measured false.
     const realRename = fs.renameSync;
     function messageWhenRenameFails(attempt, johnText) {
-      const spy = jest.spyOn(fs, 'renameSync');
+      const spy = spyOnMoves();
       let calls = 0;
       spy.mockImplementation((from, to) => {
         calls += 1;
@@ -1658,7 +1768,7 @@ describe('main() emits nothing at all when it aborts', () => {
     fs.rmSync(path.join(world.out, 'web-red-letter.json'));
     fs.mkdirSync(path.join(world.out, 'web-red-letter.json'));
     const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
-    const spy = jest.spyOn(fs, 'renameSync');
+    const spy = spyOnMoves();
     spy.mockImplementation(() => {
       throw new Error('EPERM: operation not permitted');
     });
