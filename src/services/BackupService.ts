@@ -1188,9 +1188,10 @@ function allRowsFailedValidation(
  * older clock one millisecond less (equal clocks stay equal): the notes list
  * and the collections sort by this clock, and the notes' fold picks a verse's
  * newest row by it. Never further back than `spread` (the oldest rows share
- * that floor), well inside the engine's 30 s conflict window: an edit another
- * device made in that stretch meets the restored copy as a conflict, not as
- * a silent loss.
+ * that floor), well inside the engine's 30 s conflict window: where the
+ * collection has material fields, an edit another device made in that stretch
+ * meets the restored copy as a conflict, not as a silent loss. The memory
+ * deck has none: there the later clock wins, with no conflict.
  */
 const RESTORE_CLOCK_SPREAD_MS = 10_000;
 

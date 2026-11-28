@@ -82,7 +82,9 @@ jobs:
       # the step was green anyway because of `fail_ci_if_error: false`. A green
       # that measures nothing misleads, so it was removed (Victor's decision,
       # session 189). The coverage table still prints in this job's log.
-      # __tests__/ciWorkflowHonesty.test.ts flags a step like that one again.
+      # __tests__/ciWorkflowHonesty.test.ts flags a step that carries a literal
+      # `fail_ci_if_error: false` again. It does NOT see the same step without
+      # that line (the action's default is false): that one is on the reviewer.
       - name: Run tests with coverage
         run: npm run test:ci
 

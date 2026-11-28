@@ -177,8 +177,8 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
     const targetBook = getBookByName(rv.bookNameEn);
     if (!targetBook) return;
     // Save first — `onSave` (the parent's `saveNote`) already taps haptics
-    // and early-returns on a blank draft, so calling it unconditionally is
-    // safe. Without this, navigating away would drop the in-progress note:
+    // and early-returns on a blank draft. Without this, navigating away
+    // would drop the in-progress note:
     // unlike sermon-notes' autosaving editor, this modal's draft lives only
     // in the parent's state until explicitly saved.
     // R9-564 — only a draft that differs from what the sheet opened with:

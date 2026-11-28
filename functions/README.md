@@ -54,7 +54,9 @@ colección `giftCodes` con el Admin SDK y **no depende de este directorio**.
    así que no hay nada en disco que copiar.
 4. **Re-agregar la sección `functions` a `firebase.json`.** Se quitó a propósito
    (2026-09-03) para que un `firebase deploy` a secas no intentara desplegar esto. Sin
-   esa sección, `firebase deploy` solo publica hosting. La sección que se quitó era:
+   esa sección, `firebase deploy` a secas publica hosting y, desde `R9-4` (sesión 192),
+   también las reglas de Firestore (`firebase.json` tiene la sección `firestore`): para
+   publicar una sola cosa, `--only`. La sección que se quitó era:
 
    ```json
    "functions": [
