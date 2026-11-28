@@ -8,12 +8,13 @@
  * y lo compara con lo que el productor real muestra. No hay cadenas bíblicas
  * copiadas a mano en este archivo: si la base cambia, la prueba lo ve.
  *
- * La comparación ignora mayúsculas, acentos y puntuación (una cita puede
- * empezar con mayúscula al abrir la frase), no las palabras ni su orden.
+ * La comparación ignora mayúsculas y puntuación (una cita puede empezar con
+ * mayúscula al abrir la frase), no las palabras, sus acentos ni su orden.
  */
 import {DatabaseSync} from 'node:sqlite';
 import * as path from 'path';
 
+import {getBookIntro} from '../src/constants/book-intros';
 import {
   SCRIPTURE_PRAYERS,
   getScripturePrayersByCategory,
@@ -49,14 +50,16 @@ function verse(
   return row.text;
 }
 
-/** Lowercase, no accents, no punctuation: words and their order only. */
+/**
+ * Lowercase and no punctuation: the words, WITH their accents, and their
+ * order. Accents stay because they tell words apart («sí» is not «si»:
+ * Gálatas 3:16 says «como si hablase», not «Sí»).
+ */
 function norm(text: string): string {
   return text
     .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9 ]+/g, ' ')
-    .replace(/\s+/g, ' ')
+    .normalize('NFC')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 }
 
@@ -68,7 +71,7 @@ function quotedFragments(text: string): string[] {
 describe('la sonda lee la base real (control)', () => {
   it('Juan 3:16 está en RVR1960 y en WEB', () => {
     expect(norm(verse('RVR1960', 43, 3, 16))).toContain(
-      'de tal manera amo dios al mundo',
+      'de tal manera amó dios al mundo',
     );
     expect(norm(verse('WEB', 43, 3, 16))).toContain('god so loved the world');
   });
@@ -269,14 +272,14 @@ describe('R9-490 — Niños, el buen samaritano, escena 1: el maestro de la ley 
 
   it('español: pregunta por la vida eterna, como Lucas 10:25 (RVR1960)', () => {
     expect(norm(verse('RVR1960', 42, 10, 25))).toContain(
-      'heredare la vida eterna',
+      'heredaré la vida eterna',
     );
     expect(norm(scene('es'))).toContain(
-      'que debia hacer para heredar la vida eterna',
+      'qué debía hacer para heredar la vida eterna',
     );
     // El amor al prójimo no es lo que preguntó: es lo que manda la ley (10:27).
-    expect(norm(scene('es'))).not.toContain('para amar a su projimo');
-    expect(norm(verse('RVR1960', 42, 10, 27))).toContain('a tu projimo');
+    expect(norm(scene('es'))).not.toContain('para amar a su prójimo');
+    expect(norm(verse('RVR1960', 42, 10, 27))).toContain('a tu prójimo');
   });
 
   it('inglés: pregunta por la vida eterna, como Luke 10:25 (WEB)', () => {
@@ -294,5 +297,88 @@ describe('R9-490 — Niños, el buen samaritano, escena 1: el maestro de la ley 
     // WEB dice «Who is my neighbor?», sin el «And» (BSB sí lo trae).
     expect(norm(verse('WEB', 42, 10, 29))).toContain('who is my neighbor');
     expect(norm(scene('en'))).toContain('who is my neighbor');
+  });
+});
+
+describe('R9-539 — «Sobre este libro»: lo que la tarjeta pone entre comillas es lo que dice el versículo', () => {
+  type Field = 'christ' | 'context';
+  type Ref = readonly [bookId: number, chapter: number, verse: number];
+
+  /**
+   * What the card shows, and where its quotes must be found. `where` is
+   * 'own' when the quote carries its own «(chapter:verse)» of the same book
+   * right after it — then THAT reference is the one checked, so a quote
+   * moved under the wrong reference fails — or the verse the text names
+   * some other way (another book, a range, the book's refrain).
+   */
+  type Case = readonly [
+    label: string,
+    bookId: number,
+    lang: 'es' | 'en',
+    field: Field,
+    where: 'own' | Ref,
+  ];
+
+  const VERSION = {es: 'RVR1960', en: 'WEB'} as const;
+
+  function check([, bookId, lang, field, where]: Case): void {
+    const text = getBookIntro(bookId, lang)?.[field] ?? '';
+    expect(text).not.toBe('');
+    // «…» or "…", each with the «(c:v)» that follows it, if one does.
+    const quotes = [
+      ...text.matchAll(/["«]([^"»]+)["»](?:\s*\((\d+):(\d+)\))?/g),
+    ];
+    for (const [, fragment, chapter, verseNumber] of quotes) {
+      let ref: Ref;
+      if (where === 'own') {
+        expect([fragment, chapter, verseNumber]).not.toContain(undefined);
+        ref = [bookId, Number(chapter), Number(verseNumber)];
+      } else {
+        ref = where;
+      }
+      expect(` ${norm(verse(VERSION[lang], ...ref))} `).toContain(
+        ` ${norm(fragment)} `,
+      );
+    }
+  }
+
+  const FIXED: readonly Case[] = [
+    ['Génesis, «sí» (Gá 3:16)', 1, 'es', 'christ', [48, 3, 16]],
+    ['Proverbs (1 Cor 1:30)', 20, 'en', 'christ', [46, 1, 30]],
+    ['Eclesiastés, el estribillo (1:3)', 21, 'es', 'christ', [21, 1, 3]],
+    ['Amos (9:11)', 30, 'en', 'christ', 'own'],
+    ['Habakkuk (2:4)', 35, 'en', 'christ', 'own'],
+    ['Sofonías (3:17)', 36, 'es', 'christ', 'own'],
+    ['Zacarías (9:9)', 38, 'es', 'christ', 'own'],
+    ['Marcos (10:45)', 41, 'es', 'christ', 'own'],
+    ['Mark (10:45)', 41, 'en', 'christ', 'own'],
+    ['1 Corintios, «Cristo crucificado»', 46, 'es', 'christ', 'own'],
+    ['1 Corinthians, «Christ crucified»', 46, 'en', 'christ', 'own'],
+    ['2 Corintios, el aguijón (12:7)', 47, 'es', 'context', [47, 12, 7]],
+    ['2 Timothy (1:10)', 55, 'en', 'christ', 'own'],
+    ['Titus (2:11)', 56, 'en', 'christ', [56, 2, 11]],
+  ];
+
+  it.each(FIXED)('%s', (...testCase) => {
+    check(testCase);
+  });
+
+  // Control: the other language of the same cards was already literal.
+  const ALREADY_LITERAL: readonly Case[] = [
+    ['Proverbios (1 Co 1:30)', 20, 'es', 'christ', [46, 1, 30]],
+    ['Ecclesiastes, the refrain (1:3)', 21, 'en', 'christ', [21, 1, 3]],
+    ['Amós (9:11)', 30, 'es', 'christ', 'own'],
+    ['Habacuc (2:4)', 35, 'es', 'christ', 'own'],
+    ['Zephaniah (3:17)', 36, 'en', 'christ', 'own'],
+    ['Zechariah (9:9)', 38, 'en', 'christ', 'own'],
+    ['2 Timoteo (1:10)', 55, 'es', 'christ', 'own'],
+    ['Tito (2:11)', 56, 'es', 'christ', [56, 2, 11]],
+  ];
+
+  it.each(ALREADY_LITERAL)('control: %s ya era literal', (...testCase) => {
+    check(testCase);
+    // …and the control does carry a quote: the check is not vacuous.
+    const [, bookId, lang, field] = testCase;
+    expect(getBookIntro(bookId, lang)?.[field]).toMatch(/«[^»]+»/);
   });
 });
