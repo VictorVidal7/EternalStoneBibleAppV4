@@ -4304,8 +4304,10 @@ export const translations = {
       exclusiveLabel: 'Exclusivo',
       imageSavePreset: 'Guardar estilo',
       imageStyleSaved: 'Estilo guardado',
+      imageStyleSaveError: 'No se pudo guardar el estilo',
       imageMyStyles: 'Mis estilos',
       imageDeletePreset: 'Eliminar estilo',
+      imageStyleDeleteError: 'No se pudo eliminar el estilo',
       imageOwnPhoto: 'Tu propia foto',
       imageOwnPhotoPermissionDenied:
         'No se pudo acceder a tus fotos. Puedes habilitar el permiso desde los Ajustes del sistema.',
@@ -10907,8 +10909,10 @@ export const translations = {
       exclusiveLabel: 'Exclusive',
       imageSavePreset: 'Save style',
       imageStyleSaved: 'Style saved',
+      imageStyleSaveError: "Couldn't save the style",
       imageMyStyles: 'My styles',
       imageDeletePreset: 'Delete style',
+      imageStyleDeleteError: "Couldn't delete the style",
       imageOwnPhoto: 'Your own photo',
       imageOwnPhotoPermissionDenied:
         "We couldn't access your photos. You can enable the permission from your system Settings.",

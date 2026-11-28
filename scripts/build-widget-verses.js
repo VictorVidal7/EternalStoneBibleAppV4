@@ -151,8 +151,9 @@ function main() {
       textEn: textEn || '',
       // English canonical book name + numeric chapter/verse — kept separate
       // (not just parsed back out of referenceEn) so updateWidget() can build
-      // a real `eternalbible://verse/{book}/{chapter}?highlight={verse}` deep
-      // link, matching the in-app route (app/(tabs)/verse/[book]/[chapter].tsx).
+      // a real `eternalbible://verse/{book}/{chapter}?verse={verse}` deep
+      // link, matching the in-app route (app/(tabs)/verse/[book]/[chapter].tsx
+      // reads `verse`; R9-471: it never read `highlight`).
       bookEn: book ? book.nameEn : '',
       chapter: ref.chapter,
       verse: ref.verse,
@@ -315,7 +316,7 @@ ${verseLines}
             // a chooser even though the scheme's intent-filter has no host.
             val verseUri = Uri.parse(
                 "eternalbible://verse/" + Uri.encode(verse.bookEn) + "/" + verse.chapter +
-                    "?highlight=" + verse.verse
+                    "?verse=" + verse.verse
             )
             val launchIntent = Intent(Intent.ACTION_VIEW, verseUri).apply {
                 setPackage(context.packageName)

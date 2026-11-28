@@ -35,7 +35,8 @@ export const WidgetsDemoScreen: React.FC = () => {
   const [guideVisible, setGuideVisible] = useState(false);
 
   const handleVersePress = (book: string, chapter: number, verse: number) => {
-    router.push(`/verse/${book}/${chapter}?highlight=${verse}`);
+    // R9-471: the reader reads `verse`; nobody reads `highlight`.
+    router.push(`/verse/${book}/${chapter}?verse=${verse}`);
   };
 
   const steps = [

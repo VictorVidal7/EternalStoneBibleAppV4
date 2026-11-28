@@ -102,6 +102,10 @@ export default function ChapterReaderWeb() {
     : book;
 
   const [verses, setVerses] = useState<BibleVerse[]>([]);
+  // R9-150: which version the `verses` in state came from. Back from B to A
+  // with B's pack still in flight, `redLetterLoadedFor` is still A, and the
+  // first render (before the effect reloads A's verses) holds B's text.
+  const [versesFor, setVersesFor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -130,7 +134,9 @@ export default function ChapterReaderWeb() {
     null,
   );
   const redLetterReady =
-    redLetterActive && redLetterLoadedFor === selectedVersion.id;
+    redLetterActive &&
+    redLetterLoadedFor === selectedVersion.id &&
+    versesFor === selectedVersion.id;
 
   useEffect(() => {
     if (!redLetterActive) return;
@@ -155,12 +161,16 @@ export default function ChapterReaderWeb() {
       setLoadError(null);
       try {
         await bibleDB.initialize();
+        const versionId = selectedVersion.id;
         const result = await bibleDB.getChapter(
           bookInfo.id,
           chapter,
-          selectedVersion.id,
+          versionId,
         );
-        if (!cancelled) setVerses(result);
+        if (!cancelled) {
+          setVerses(result);
+          setVersesFor(versionId);
+        }
       } catch (err) {
         if (!cancelled) {
           setLoadError(err instanceof Error ? err.message : String(err));

@@ -127,10 +127,13 @@ export const PremiumShareExtras: React.FC<PremiumShareExtrasProps> = ({
     saveCompactStylePreset({
       templateId: activeTemplate?.id ?? '',
       texture,
-    }).then(next => {
-      setSavedPresets(next);
-      toast.success(t.verse.imageStyleSaved);
-    });
+    })
+      .then(next => {
+        setSavedPresets(next);
+        toast.success(t.verse.imageStyleSaved);
+      })
+      // R9-416: a failed write keeps the list as it was and says so.
+      .catch(() => toast.error(t.verse.imageStyleSaveError));
   }
 
   function handleApplyPreset(preset: CompactStylePreset) {
@@ -144,7 +147,10 @@ export const PremiumShareExtras: React.FC<PremiumShareExtrasProps> = ({
 
   function handleDeletePreset(id: string) {
     haptics.tap();
-    deleteCompactStylePreset(id).then(setSavedPresets);
+    // R9-416: a failed write leaves the preset on disk — and in the list.
+    deleteCompactStylePreset(id)
+      .then(setSavedPresets)
+      .catch(() => toast.error(t.verse.imageStyleDeleteError));
   }
 
   return (
