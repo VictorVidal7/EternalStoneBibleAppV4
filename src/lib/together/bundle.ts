@@ -778,8 +778,13 @@ function validateCustomPlan(o: Record<string, unknown>): DecodeResult {
   };
 }
 
-/** Decode the `d=` query value from a together deep link. */
-export function decodeTogetherParam(param: string): DecodeResult {
+/**
+ * Decode the `d=` query value from a together deep link. R9-461 — a repeated
+ * key (`?d=a&d=b`) reaches the screens as an array, whatever the param type
+ * says: anything that is not a string is a malformed link, not a crash.
+ */
+export function decodeTogetherParam(param: unknown): DecodeResult {
+  if (typeof param !== 'string') return fail('format');
   const json = base64urlDecode(param.trim());
   if (json === null) return fail('format');
   let raw: unknown;

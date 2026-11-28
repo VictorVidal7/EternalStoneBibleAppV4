@@ -80,11 +80,17 @@ export default function LectioScreen() {
   const {width: windowWidth} = useWindowDimensions();
   const tl = t.lectio;
 
-  const params = useLocalSearchParams<{
+  // R9-461 — a repeated key (`?k=a&k=b`) arrives as an array, not the string
+  // the type says: drop it (as if absent) instead of crashing the render.
+  const params = Object.fromEntries(
+    Object.entries(useLocalSearchParams()).filter(
+      ([, v]) => typeof v === 'string',
+    ),
+  ) as {
     book?: string;
     chapter?: string;
     verse?: string;
-  }>();
+  };
   const bookInfo = useMemo(
     () => getBookByName(params.book ?? ''),
     [params.book],

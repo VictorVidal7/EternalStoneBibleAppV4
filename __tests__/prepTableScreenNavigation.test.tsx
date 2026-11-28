@@ -626,3 +626,22 @@ describe('R9-648 — after the bank, a blur or the pending debounce does not era
     );
   });
 });
+
+// R9-461 — a repeated key (`?book=John&book=John`) arrives as an array.
+describe('R9-461 — a repeated book does not take the Mesa down', () => {
+  it('the Mesa route mounts with the book repeated', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    let thrown: string | null = null;
+    try {
+      routed = renderRouter(routes(), {
+        initialUrl:
+          '/features/prep?book=John&book=John&chapter=3&startVerse=16',
+      });
+      await drain();
+    } catch (e) {
+      thrown = String((e as Error).message).split('\n')[0];
+    }
+    expect(thrown).toBeNull();
+    expect(routed.getPathname()).toBe('/features/prep');
+  });
+});

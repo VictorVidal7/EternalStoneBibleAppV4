@@ -104,11 +104,17 @@ export default function ConstellationScreen() {
   const cn = t.constellation;
   // Book names follow the READING version's language so they match the text.
   const bookLang: 'es' | 'en' = selectedVersion.language === 'es' ? 'es' : 'en';
-  const params = useLocalSearchParams<{
+  // R9-461 — a repeated key (`?k=a&k=b`) arrives as an array, not the string
+  // the type says: drop it (as if absent) instead of crashing the render.
+  const params = Object.fromEntries(
+    Object.entries(useLocalSearchParams()).filter(
+      ([, v]) => typeof v === 'string',
+    ),
+  ) as {
     book?: string;
     chapter?: string;
     verse?: string;
-  }>();
+  };
 
   const headerGradient = (
     gradient?.headerColors

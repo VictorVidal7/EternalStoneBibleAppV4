@@ -281,3 +281,15 @@ describe('PrepHistoryScreen — T8.4.1', () => {
     });
   });
 });
+
+// R9-461 — a repeated key (`?relevantToPassageKey=a&relevantToPassageKey=b`)
+// arrives as an array: `parsePassageKey` threw in the render.
+describe('R9-461 — a repeated relevantToPassageKey does not take the screen down', () => {
+  it('mounts with the key repeated (the free teaser shows)', async () => {
+    mockParams = {
+      relevantToPassageKey: ['Ephesians/4/32', 'Ephesians/4/32'],
+    } as never;
+    const {findByText} = renderScreen();
+    expect(await findByText(h.lockedTitle)).toBeTruthy();
+  });
+});

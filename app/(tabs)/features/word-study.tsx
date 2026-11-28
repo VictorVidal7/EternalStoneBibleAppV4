@@ -83,11 +83,17 @@ export default function WordStudyScreen() {
   const {open: openOfferingSheet} = useOfferingSheet();
   const w = t.wordStudy;
   const o = t.originals;
-  const params = useLocalSearchParams<{
+  // R9-461 — a repeated key (`?k=a&k=b`) arrives as an array, not the string
+  // the type says: drop it (as if absent) instead of crashing the render.
+  const params = Object.fromEntries(
+    Object.entries(useLocalSearchParams()).filter(
+      ([, v]) => typeof v === 'string',
+    ),
+  ) as {
     strongs?: string;
     version?: string;
     gloss?: string;
-  }>();
+  };
   const {selectedVersion} = useBibleVersion();
   const strongs = (params.strongs ?? '').trim();
   // R9-436 — without a `version` param (Datos bíblicos opens this screen with
