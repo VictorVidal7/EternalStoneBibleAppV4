@@ -4053,6 +4053,10 @@ export const translations = {
       galleryShareCountOne: '1 versículo resaltado',
       deleteTitle: 'Eliminar resaltado',
       deleteMessage: '¿Quieres quitar este resaltado?',
+      deleteLosesNote: 'También se borrará su nota: «{{note}}».',
+      deleteLosesCategory: 'También se borrará su categoría: {{category}}.',
+      deleteLosesMany:
+        '{{count}} de los versículos seleccionados tienen nota o categoría: se borrarán con el resaltado.',
       removed: 'Resaltado eliminado',
       saved: 'Resaltado actualizado',
       saveError:
@@ -10651,6 +10655,10 @@ export const translations = {
       galleryShareCountOne: '1 highlighted verse',
       deleteTitle: 'Remove highlight',
       deleteMessage: 'Remove this highlight?',
+      deleteLosesNote: 'Its note will be deleted too: “{{note}}”.',
+      deleteLosesCategory: 'Its category will be deleted too: {{category}}.',
+      deleteLosesMany:
+        '{{count}} of the selected verses have a note or a category: they will be deleted with the highlight.',
       removed: 'Highlight removed',
       saved: 'Highlight updated',
       saveError:

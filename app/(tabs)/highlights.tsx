@@ -42,6 +42,7 @@ import {
 } from '@lib/highlights/highlightGallery';
 import {HighlightsImageModal} from '@components/insights/HighlightsImageModal';
 import {ConfirmDialog} from '@components/ui/ConfirmDialog';
+import {truncateVerse} from '@/features/collections/collectionCard';
 import {logger} from '@lib/utils/logger';
 import {getSyncEngine} from '@lib/sync';
 import {buildHighlightRemotePayload} from '@lib/sync/adapters/highlights';
@@ -179,6 +180,30 @@ export default function HighlightsScreen() {
 
   function handleDelete(item: HighlightItem) {
     setDeleteTarget(item);
+  }
+
+  // R9-562 — the confirm names what goes with the highlight: its note and its
+  // category live in the same row ("Remove this highlight?" did not say so).
+  function deleteMessageFor(item: HighlightItem | null): string {
+    const parts = [t.highlights.deleteMessage];
+    const note = item?.note?.trim();
+    if (note) {
+      parts.push(
+        t.highlights.deleteLosesNote.replace(
+          '{{note}}',
+          truncateVerse(note, 80),
+        ),
+      );
+    }
+    if (item?.category) {
+      parts.push(
+        t.highlights.deleteLosesCategory.replace(
+          '{{category}}',
+          t.highlights.categories[item.category] ?? item.category,
+        ),
+      );
+    }
+    return parts.join(' ');
   }
 
   async function confirmDelete() {
@@ -716,7 +741,7 @@ export default function HighlightsScreen() {
       <ConfirmDialog
         visible={!!deleteTarget}
         title={t.highlights.deleteTitle}
-        message={t.highlights.deleteMessage}
+        message={deleteMessageFor(deleteTarget)}
         confirmLabel={t.delete}
         cancelLabel={t.cancel}
         onConfirm={() => void confirmDelete()}
