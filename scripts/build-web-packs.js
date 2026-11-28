@@ -507,7 +507,7 @@ function shrinkComplaints(previous, packs, redLetter) {
  * replaced the whole abort message with `TypeError: ... is not iterable`: the
  * exact defect R9-95 removed from main(), two hundred lines up.
  */
-function filesNotPinnedBy(out, previous) {
+function filesNotPinnedBy(out, previous, manifestFile) {
   if (!previous) return null;
   const pinned = new Map();
   for (const entry of [
@@ -522,6 +522,24 @@ function filesNotPinnedBy(out, previous) {
   const present = new Set();
   for (const name of fs.readdirSync(out)) {
     if (!/\.(sqlite|json)$/.test(name)) continue;
+    // R9-111: the directory that gets uploaded carries the manifest too, under
+    // the name the reader fetches - and the manifest cannot pin its own
+    // sha256, so this loop reported it as "the manifest does not mention it"
+    // on EVERY real `out`, and "IS coherent" was reachable only in fixtures.
+    // Measured on a copy of the real directory after a clean run: "NOT
+    // coherent ... web-bootstrap.json (the manifest does not mention it)". It
+    // is checked against the manifest it is a copy of instead: identical is
+    // coherent, and a copy that differs is a real problem (uploaded, it pins
+    // other bytes than the packs beside it).
+    if (name === PUBLISHED_MANIFEST_NAME) {
+      const copy = fs.readFileSync(path.join(out, name));
+      if (!manifestFile || !copy.equals(fs.readFileSync(manifestFile))) {
+        problems.push(
+          `${name} (a copy of the manifest that differs from ${manifestFile})`,
+        );
+      }
+      continue;
+    }
     present.add(name);
     const expected = pinned.get(name);
     if (!expected) {
@@ -541,6 +559,22 @@ function filesNotPinnedBy(out, previous) {
     }
   }
   return problems;
+}
+
+/**
+ * `filesNotPinnedBy`, for the two rename-failure messages, which run INSIDE a
+ * catch: a read that throws here must not replace the message it feeds
+ * (R9-110). `failure` set means "could not check", with its reason.
+ */
+function checkAgainstManifest(out, previous, manifestFile) {
+  try {
+    return {
+      unpinned: filesNotPinnedBy(out, previous, manifestFile),
+      failure: null,
+    };
+  } catch (error) {
+    return {unpinned: null, failure: error};
+  }
 }
 
 function assertNoShrink(previous, packs, redLetter, allowShrink, manifestFile) {
@@ -892,22 +926,37 @@ function emit({
   // abort here carries. And `out` defaults to the Desktop, which is exactly
   // where a file gets held open by a sync client or a SQLite browser.
   //
-  // So: prove every destination is replaceable BEFORE moving the first one -
-  // that covers the whole realistic cause while `out` is still untouched - and
-  // if a rename fails anyway, say precisely what moved and what did not.
+  // So: prove every destination is replaceable BEFORE moving the first one,
+  // while `out` is still untouched, and if a rename fails anyway, say
+  // precisely what moved and what did not.
+  //
+  // R9-113: "replaceable" has to be asked with the operation the move uses.
+  // This used to be `openSync(destination, 'r+')`, and a file held open by
+  // another process does NOT reliably throw there: measured with real
+  // processes on Windows, a SQLite browser (node:sqlite, read-write or
+  // read-only) and .NET holders sharing ReadWrite or ReadWrite+Delete all
+  // passed it, and every one of them then failed the real rename with EPERM -
+  // FAILED HALFWAY, three files moved. A rename round trip
+  // (destination -> temp -> back) misses the ReadWrite+Delete holder too.
+  // What fails exactly when the move fails is the move itself: copy the
+  // destination into staging and rename that copy OVER the destination. The
+  // bytes are the ones already there, so success changes nothing anyone can
+  // read; failure is the refusal the move would have hit, before anything
+  // moved. The probe lives in staging under a name that is never publishable,
+  // and main()'s sweep removes it on every path.
   const names = fs.readdirSync(staging);
   for (const name of names) {
     const destination = path.join(out, name);
     if (!fs.existsSync(destination)) continue;
+    const probe = path.join(staging, name + '.replace-probe');
     try {
-      // Two different ways a destination refuses to be replaced, and Windows
-      // only reports one of them from open(): a file held open by another
-      // process throws here, while a DIRECTORY sitting where a pack belongs
-      // opens perfectly happily and then fails the rename. Check both.
-      fs.closeSync(fs.openSync(destination, 'r+'));
+      // A DIRECTORY sitting where a pack belongs fails the rename too, but
+      // say what it is rather than whatever error the copy produces.
       if (!fs.statSync(destination).isFile()) {
         throw new Error('destination is not a file');
       }
+      fs.copyFileSync(destination, probe);
+      fs.renameSync(probe, destination);
     } catch (error) {
       throw new Error(
         `Cannot replace ${destination}: ${error.message}\n\n` +
@@ -945,35 +994,94 @@ function emit({
         // that states the world has to be proven against the world.
         //
         // The manifest is already in hand, so checking costs four hashes.
-        const unpinned = filesNotPinnedBy(out, previous);
+        //
+        // R9-110: and the check READS that directory, inside this catch, so
+        // a read that fails here replaced the whole message - R9-95 and R9-98
+        // again, a third way. Measured: a directory sitting at a pinned name
+        // the run no longer emits (--allow-shrink) left only `EISDIR: illegal
+        // operation on a directory, read`; a byte-range lock, a bare `EBUSY`.
+        // A check that could not run is "could not check", with its reason -
+        // never the "no usable manifest" sentence, which would be a new false
+        // cause.
+        //
+        // R9-112: and the NOT-coherent branch states only what it checked. It
+        // used to say "An EARLIER run left this directory MIXED ... those files
+        // are an EARLIER run" - measured, of an EMPTY `out`, of a whole run
+        // that was never pinned, and of a single run under a legacy manifest.
+        // The advice was safe; the cause was invented.
+        const {unpinned, failure: checkFailure} = checkAgainstManifest(
+          out,
+          previous,
+          manifestFile,
+        );
         throw new Error(
           `Moving the built packs into ${out} FAILED ON THE FIRST FILE ` +
             `(${stranded[0]}): ${error.message}\n\n` +
             'NOTHING was written by THIS run: not one file moved, so that ' +
-            'directory is exactly as an EARLIER run left it and the manifest ' +
+            'directory is exactly as it was before this run and the manifest ' +
             'was not touched.\n' +
-            (unpinned === null
-              ? 'There is no usable manifest to check it against, so whether ' +
-                'it is coherent CANNOT be established from here. Check before ' +
-                'publishing anything.\n'
-              : unpinned.length === 0
-                ? 'Checked, not assumed: every file in it matches the sha256 ' +
-                  'the manifest pins, so it IS coherent - one run, whole.\n'
-                : 'CAREFUL: it is NOT coherent. An EARLIER run left this ' +
-                  'directory MIXED - these do not match the sha256 the ' +
-                  `manifest pins: ${unpinned.join(', ')}.\n` +
-                  'Do NOT upload anything from it.\n') +
-            'Either way those files are an EARLIER run, NOT this one. Fix the ' +
-            'cause and re-run.',
+            (checkFailure
+              ? 'Checking it against the manifest FAILED ' +
+                `(${checkFailure.message}), so whether it is coherent ` +
+                'CANNOT be established from here. Check before publishing ' +
+                'anything.\n'
+              : unpinned === null
+                ? 'There is no usable manifest to check it against, so whether ' +
+                  'it is coherent CANNOT be established from here. Check before ' +
+                  'publishing anything.\n'
+                : unpinned.length === 0
+                  ? 'Checked, not assumed: every file in it matches the sha256 ' +
+                    'the manifest pins, so it IS coherent - one run, whole.\n'
+                  : 'CAREFUL: it is NOT coherent - checked against the ' +
+                    'manifest, these do not match the sha256 it pins: ' +
+                    `${unpinned.join(', ')}.\n` +
+                    'Do NOT upload anything from it.\n') +
+            'Either way, nothing in it is from THIS run. Fix the cause and ' +
+            're-run.',
         );
       }
+      // R9-112: FAILED HALFWAY used to call every unmoved file "an EARLIER
+      // run's" and the directory MIXED without looking, 20 lines below the
+      // check that could tell. Measured: in a fresh `out` it named three files
+      // "from an earlier run" that did not exist, and with unchanged sources it
+      // called MIXED four files identical to the manifest. So: which unmoved
+      // names really have a file there, and the same check FIRST FILE runs.
+      const strandedThere = stranded.filter(n =>
+        fs.existsSync(path.join(out, n)),
+      );
+      const strandedAbsent = stranded.filter(n => !strandedThere.includes(n));
+      const {unpinned, failure: checkFailure} = checkAgainstManifest(
+        out,
+        previous,
+        manifestFile,
+      );
       throw new Error(
         `Moving the built packs into ${out} FAILED HALFWAY: ${error.message}\n\n` +
-          `  moved (THIS run's bytes):        ${moved.join(', ')}\n` +
-          `  not moved (an EARLIER run's):    ${stranded.join(', ')}\n\n` +
-          'That directory is MIXED and the manifest was not written, so it ' +
-          'describes neither state. Do NOT upload anything from it. Fix the ' +
-          'cause and re-run - a clean run replaces all of them together.',
+          `  moved (THIS run's bytes):              ${moved.join(', ')}\n` +
+          '  not moved, the old file is still there: ' +
+          `${strandedThere.join(', ') || 'none'}\n` +
+          '  not moved, and NOTHING is there:       ' +
+          `${strandedAbsent.join(', ') || 'none'}\n\n` +
+          'The manifest was not written. ' +
+          (checkFailure
+            ? 'Checking that directory against it FAILED ' +
+              `(${checkFailure.message}), so whether it is coherent CANNOT ` +
+              'be established. Do NOT upload anything from it until it is ' +
+              'checked. Fix the cause and re-run.'
+            : unpinned === null
+              ? 'There is no usable manifest to check that directory ' +
+                'against. Do NOT upload anything from it. Fix the cause and ' +
+                're-run.'
+              : unpinned.length === 0
+                ? 'Checked, not assumed: every file in that directory matches ' +
+                  'the sha256 the manifest pins (the bytes this run moved are ' +
+                  'identical to the ones it pins), so it IS coherent - one ' +
+                  'run, whole. Fix the cause and re-run to finish cleanly.'
+                : 'That directory is NOT coherent - checked against the ' +
+                  'manifest, these do not match the sha256 it pins: ' +
+                  `${unpinned.join(', ')}.\n` +
+                  'Do NOT upload anything from it. Fix the cause and re-run - ' +
+                  'a clean run replaces all of them together.'),
       );
     }
     moved.push(name);

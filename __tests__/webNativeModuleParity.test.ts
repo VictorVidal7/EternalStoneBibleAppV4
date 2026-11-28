@@ -421,6 +421,82 @@ describe('web/native module surface parity', () => {
     });
   });
 
+  describe('the export-name reader itself, against synthetic sources (R9-144)', () => {
+    // R9-67 taught the reader four forms, and no case in the repo pinned any
+    // of them: measured, reverting each one alone (the `export {x}` list,
+    // `export *` -> unresolvable, destructuring, the final catch-all) left
+    // this suite 77/77 green. Every real pair happens to avoid them, so these
+    // are the only cases where each form is actually exercised.
+    const surface = (source: string): ExportSurface =>
+      exportSurface('probe.ts', source);
+    const missingFromWeb = (native: string, web: string): string[] => {
+      const webRuntime = surface(web).runtime;
+      return [...surface(native).runtime].filter(n => !webRuntime.has(n));
+    };
+
+    it('reads an `export {x}` LIST, renames included', () => {
+      const s = surface(
+        'function hasRedLetterData() { return true; }\n' +
+          'const inner = 1;\n' +
+          'export {hasRedLetterData, inner as outer};\n',
+      );
+      expect([...s.runtime].sort()).toEqual(['hasRedLetterData', 'outer']);
+      expect(s.unresolvable).toEqual([]);
+    });
+
+    it('catches R9-13 written in LIST form: native exports it, web does not', () => {
+      // R9-67 verbatim: with the list unread, the native side reported ZERO
+      // exports and the pair compared equal.
+      expect(
+        missingFromWeb(
+          'function hasRedLetterData() { return true; }\n' +
+            'function other() {}\n' +
+            'export {hasRedLetterData, other};\n',
+          'export function other() {}\n',
+        ),
+      ).toEqual(['hasRedLetterData']);
+    });
+
+    it('reports `export * from` as UNRESOLVABLE instead of reading it as nothing', () => {
+      const s = surface("export * from './elsewhere';\n");
+      expect(s.unresolvable).toEqual(["export * from './elsewhere';"]);
+      expect([...s.runtime]).toEqual([]);
+    });
+
+    it('reads `export * as ns from` as the one binding it names', () => {
+      const s = surface("export * as ns from './elsewhere';\n");
+      expect([...s.runtime]).toEqual(['ns']);
+      expect(s.unresolvable).toEqual([]);
+    });
+
+    it('reads every binding of a DESTRUCTURING export, nested ones included', () => {
+      const s = surface(
+        'const source = {a: 1, b: [2]};\n' +
+          'export const {a, b: [c]} = source, d = 4;\n',
+      );
+      expect([...s.runtime].sort()).toEqual(['a', 'c', 'd']);
+    });
+
+    it('reports an exported form it does not know (the catch-all) as UNRESOLVABLE', () => {
+      const s = surface(
+        'namespace Bar { export const Baz = 1; }\nexport import Foo = Bar.Baz;\n',
+      );
+      expect(s.unresolvable).toEqual(['export import Foo = Bar.Baz;']);
+      expect(s.runtime.has('Foo')).toBe(false);
+    });
+
+    it('does NOT count type-only exports as runtime bindings (the control)', () => {
+      const s = surface(
+        'interface T { a: number }\n' +
+          'type U = string;\n' +
+          'export type {T};\n' +
+          'export {type U};\n',
+      );
+      expect([...s.runtime]).toEqual([]);
+      expect(s.unresolvable).toEqual([]);
+    });
+  });
+
   it('has no stale entries in the native-only allowlist', () => {
     // An allowlist that outlives its reason stops being documentation and
     // starts being a hole.

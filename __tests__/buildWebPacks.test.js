@@ -38,30 +38,33 @@ const JOHN_316 =
   'Porque de tal manera amo Dios al mundo, que ha dado a su Hijo unigenito, ' +
   'para que todo aquel que en el cree, no se pierda, mas tenga vida eterna.';
 
+/**
+ * A `renameSync` spy for the MOVE into `out`, never the preflight.
+ *
+ * R9-113: the preflight renames too - a copy of each destination over itself,
+ * named `*.replace-probe` - because that is the only check that fails exactly
+ * when the move does. A spy meant to fail the move has to let those through,
+ * or it fails the preflight instead and measures the wrong path. Captured at
+ * load, before any spy exists (R9-85).
+ */
+const REAL_RENAME = fs.renameSync;
+function spyOnMoves() {
+  const spy = jest.spyOn(fs, 'renameSync');
+  return {
+    mockImplementation(impl) {
+      spy.mockImplementation((from, to) =>
+        String(from).endsWith('.replace-probe')
+          ? REAL_RENAME(from, to)
+          : impl(from, to),
+      );
+    },
+    mockRestore: () => spy.mockRestore(),
+  };
+}
+
 let tmpDir;
 let dbFile;
 let logSpy;
-
-beforeAll(() => {
-  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'essb-packs-'));
-  dbFile = path.join(tmpDir, 'rvr1960.sqlite');
-  buildPack(
-    [
-      {
-        book_id: 43,
-        book_name: 'Juan',
-        chapter: 3,
-        verse: 16,
-        text: JOHN_316,
-      },
-    ],
-    dbFile,
-  );
-});
-
-afterAll(() => {
-  fs.rmSync(tmpDir, {recursive: true, force: true});
-});
 
 beforeEach(() => {
   // The function narrates to stdout on the happy path; silence just that so
@@ -71,6 +74,34 @@ beforeEach(() => {
 afterEach(() => logSpy.mockRestore());
 
 describe('verifyRedLetterAlignment cannot pass in a vacuum', () => {
+  // R9-152: this database is built HERE, for the only describe that reads
+  // it, and not in a file-level beforeAll. Under a Node without node:sqlite a
+  // failing file-level hook fails EVERY test in the file - measured: 74/74 red
+  // with `node --no-experimental-sqlite`, all "No such built-in module" - so
+  // the shrink, vanish and pin gates, which are pure logic and need no
+  // database, reported nothing either. That is the opposite of what R9-82
+  // made build-web-packs.js require node:sqlite lazily for.
+  beforeAll(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'essb-packs-'));
+    dbFile = path.join(tmpDir, 'rvr1960.sqlite');
+    buildPack(
+      [
+        {
+          book_id: 43,
+          book_name: 'Juan',
+          chapter: 3,
+          verse: 16,
+          text: JOHN_316,
+        },
+      ],
+      dbFile,
+    );
+  });
+
+  afterAll(() => {
+    fs.rmSync(tmpDir, {recursive: true, force: true});
+  });
+
   it('refuses an EMPTY entry list instead of reporting it as aligned', () => {
     // The whole finding. A regenerated-empty source file used to sail
     // through here and get published.
@@ -1129,9 +1160,95 @@ describe('main() emits nothing at all when it aborts', () => {
     }
   });
 
+  describe('the preflight asks with the operation the move uses (R9-113)', () => {
+    /** sha256 of every publishable file in `out`, by name. */
+    function hashes() {
+      return Object.fromEntries(
+        publishable(world.out).map(name => [
+          name,
+          crypto
+            .createHash('sha256')
+            .update(fs.readFileSync(path.join(world.out, name)))
+            .digest('hex'),
+        ]),
+      );
+    }
+
+    it('refuses BEFORE moving anything when a destination refuses to be REPLACED', () => {
+      // Any platform: the destination opens fine (so `openSync('r+')` passed)
+      // but cannot be replaced - what a Windows SQLite browser does. Before
+      // R9-113 the preflight never asked, and the move stopped HALFWAY with
+      // three files already moved.
+      main(world);
+      const before = hashes();
+      const held = path.join(world.out, 'web.sqlite');
+      // Every rename ONTO the held file fails, probe or move alike - that is
+      // what "cannot be replaced" means.
+      const spy = jest.spyOn(fs, 'renameSync');
+      spy.mockImplementation((from, to) => {
+        if (to === held) throw new Error('EPERM: operation not permitted');
+        return REAL_RENAME(from, to);
+      });
+      let message = '';
+      try {
+        const changed = buildWorld('Jesus said something else entirely here.');
+        try {
+          main({...changed, out: world.out});
+        } catch (error) {
+          message = error.message;
+        }
+      } finally {
+        spy.mockRestore();
+      }
+      expect(message).toMatch(/Cannot replace[\s\S]*web\.sqlite/);
+      expect(message).toMatch(/NOTHING was written/);
+      expect(message).not.toMatch(/FAILED HALFWAY/);
+      // Against the world: every byte is still the earlier run's.
+      expect(hashes()).toEqual(before);
+      expect(fs.readdirSync(world.out).filter(n => n.startsWith('.'))).toEqual(
+        [],
+      );
+    });
+
+    // Windows only: there, a file another handle holds open cannot be replaced.
+    // On Linux a rename over an open file SUCCEEDS, so there is nothing to
+    // refuse and this would fail for the wrong reason.
+    (process.platform === 'win32' ? it : it.skip)(
+      'refuses BEFORE moving anything when a REAL SQLite handle holds a pack (Windows)',
+      () => {
+        // The cause the abort message itself names - "a SQLite browser" - with
+        // a real one, no spy. Measured before R9-113: `openSync('r+')` passed,
+        // and the run ended FAILED HALFWAY: EPERM with three files moved.
+        main(world);
+        const before = hashes();
+        const {DatabaseSync} = require('node:sqlite');
+        const holder = new DatabaseSync(path.join(world.out, 'web.sqlite'));
+        holder.prepare('select count(*) from verses').get();
+        let message = '';
+        try {
+          const changed = buildWorld(
+            'Jesus said something else entirely here.',
+          );
+          try {
+            main({...changed, out: world.out});
+          } catch (error) {
+            message = error.message;
+          }
+        } finally {
+          holder.close();
+        }
+        expect(message).toMatch(/Cannot replace[\s\S]*web\.sqlite/);
+        expect(message).not.toMatch(/FAILED HALFWAY/);
+        expect(hashes()).toEqual(before);
+      },
+    );
+  });
+
   it('names exactly what moved and what did not if a rename fails anyway', () => {
     // The residual race the preflight cannot close: the destination was
     // replaceable a moment ago and is not any more. It must not be silent.
+    // (R9-113: before the preflight asked with a real rename, this was not a
+    // race at all - every held SQLite file reached it, every time.)
     main(world);
     // R9-85: the real renameSync has to be captured BEFORE the spy replaces it.
     // `jest.requireActual('fs')` returns the SAME module object for a core
@@ -1142,7 +1259,7 @@ describe('main() emits nothing at all when it aborts', () => {
     // case - only ever exercised the nothing-moved one. The old regex only
     // checked that the two LABELS were present, which they are either way.
     const realRename = fs.renameSync;
-    const renameSpy = jest.spyOn(fs, 'renameSync');
+    const renameSpy = spyOnMoves();
     let calls = 0;
     renameSpy.mockImplementation((from, to) => {
       calls += 1;
@@ -1170,9 +1287,17 @@ describe('main() emits nothing at all when it aborts', () => {
     expect(message).toMatch(
       /moved \(THIS run's bytes\):\s+rvr1960-red-letter\.json$/m,
     );
+    // R9-112: the label states what is THERE, not whose run it was. The
+    // earlier run left all four, so all three unmoved names have a file.
     expect(message).toMatch(
-      /not moved \(an EARLIER run's\):\s+rvr1960\.sqlite, web-red-letter\.json, web\.sqlite$/m,
+      /not moved, the old file is still there:\s+rvr1960\.sqlite, web-red-letter\.json, web\.sqlite$/m,
     );
+    expect(message).toMatch(/not moved, and NOTHING is there:\s+none$/m);
+    // And the old "That directory is MIXED" was false HERE too: the one file
+    // that moved is a red-letter pack whose spans did not change, so its bytes
+    // are the ones the manifest already pins.
+    expect(message).toMatch(/IS coherent/);
+    expect(message).not.toMatch(/MIXED/);
   });
 
   it('does NOT call the directory MIXED when the FIRST rename fails', () => {
@@ -1195,7 +1320,7 @@ describe('main() emits nothing at all when it aborts', () => {
       ]),
     );
 
-    const renameSpy = jest.spyOn(fs, 'renameSync');
+    const renameSpy = spyOnMoves();
     renameSpy.mockImplementation(() => {
       throw new Error('EPERM: operation not permitted');
     });
@@ -1213,7 +1338,10 @@ describe('main() emits nothing at all when it aborts', () => {
 
     expect(message).toMatch(/FAILED ON THE FIRST FILE/);
     expect(message).not.toMatch(/MIXED/);
-    expect(message).toMatch(/NOTHING was written[\s\S]*EARLIER run/);
+    expect(message).toMatch(
+      /NOTHING was written by THIS run[\s\S]*exactly as it was before this run/,
+    );
+    expect(message).toMatch(/IS coherent/);
 
     // And the claim checked against the WORLD, not the string: every byte in
     // that directory is still the earlier run's, so it really is publishable.
@@ -1362,7 +1490,7 @@ describe('main() emits nothing at all when it aborts', () => {
 
     const realRename = fs.renameSync;
     const failOn = attempt => {
-      const spy = jest.spyOn(fs, 'renameSync');
+      const spy = spyOnMoves();
       let calls = 0;
       spy.mockImplementation((from, to) => {
         calls += 1;
@@ -1384,8 +1512,9 @@ describe('main() emits nothing at all when it aborts', () => {
       return message;
     };
 
-    // Run 2: mixed, and the message is right about it.
-    expect(failOn(3)).toMatch(/FAILED HALFWAY[\s\S]*MIXED/);
+    // Run 2: mixed, and the message is right about it. (R9-112: it says what
+    // it CHECKED - "NOT coherent" - instead of a cause it cannot see.)
+    expect(failOn(3)).toMatch(/FAILED HALFWAY[\s\S]*NOT coherent/);
 
     // The world, before believing any message about it: the manifest still
     // pins run 1, and `out` no longer matches it everywhere.
@@ -1408,7 +1537,6 @@ describe('main() emits nothing at all when it aborts', () => {
     const message = failOn(1);
     expect(message).toMatch(/FAILED ON THE FIRST FILE/);
     expect(message).toMatch(/NOT coherent/);
-    expect(message).toMatch(/MIXED/);
     expect(message).toMatch(/Do NOT upload anything from it/);
     // Named, not merely alleged: the file it reports is the one that really
     // drifted, checked against the manifest above.
@@ -1421,7 +1549,7 @@ describe('main() emits nothing at all when it aborts', () => {
    * what it said. Shared by the two cases below.
    */
   function messageWhenTheFirstRenameFails() {
-    const spy = jest.spyOn(fs, 'renameSync');
+    const spy = spyOnMoves();
     spy.mockImplementation(() => {
       throw new Error('EPERM: operation not permitted');
     });
@@ -1485,6 +1613,86 @@ describe('main() emits nothing at all when it aborts', () => {
     expect(message).not.toMatch(/one run, whole/);
   });
 
+  describe('the rename-failure messages state only what they checked (R9-112)', () => {
+    // FIRST FILE's NOT-coherent branch used to say "An EARLIER run left this
+    // directory MIXED ... those files are an EARLIER run", and FAILED HALFWAY
+    // called every unmoved file "an EARLIER run's" and the directory MIXED -
+    // neither had looked. The advice was safe; the CAUSE was invented, and each
+    // case below is one where it was measured false.
+    const realRename = fs.renameSync;
+    function messageWhenRenameFails(attempt, johnText) {
+      const spy = spyOnMoves();
+      let calls = 0;
+      spy.mockImplementation((from, to) => {
+        calls += 1;
+        if (calls === attempt)
+          throw new Error('EPERM: operation not permitted');
+        return realRename(from, to);
+      });
+      let message = '';
+      try {
+        const next = buildWorld(johnText);
+        try {
+          main({...next, out: world.out});
+        } catch (error) {
+          message = error.message;
+        }
+      } finally {
+        spy.mockRestore();
+      }
+      return message;
+    }
+
+    function emptyTheOutputDirectory() {
+      for (const name of publishable(world.out))
+        fs.rmSync(path.join(world.out, name));
+      expect(publishable(world.out)).toEqual([]);
+    }
+
+    it('does not blame an EARLIER run for an EMPTY output directory', () => {
+      main(world);
+      emptyTheOutputDirectory();
+      const message = messageWhenTheFirstRenameFails();
+      expect(message).toMatch(/FAILED ON THE FIRST FILE/);
+      expect(message).toMatch(/NOT coherent/);
+      expect(message).not.toMatch(/EARLIER run left/);
+      expect(message).not.toMatch(/MIXED/);
+      expect(message).not.toMatch(/those files are an EARLIER run/);
+    });
+
+    it('does not call files that are NOT there "an EARLIER run’s" (FAILED HALFWAY)', () => {
+      main(world);
+      emptyTheOutputDirectory();
+      const message = messageWhenRenameFails(
+        2,
+        'Jesus said something else entirely here.',
+      );
+      expect(message).toMatch(/FAILED HALFWAY/);
+      expect(message).toMatch(
+        /not moved, the old file is still there:\s+none$/m,
+      );
+      expect(message).toMatch(
+        /not moved, and NOTHING is there:\s+rvr1960\.sqlite, web-red-letter\.json, web\.sqlite$/m,
+      );
+      expect(message).not.toMatch(/EARLIER run's/);
+      expect(message).toMatch(/NOT coherent[\s\S]*Do NOT upload/);
+    });
+
+    it('does not call MIXED a halfway move whose bytes match the manifest', () => {
+      // Unchanged sources: every byte this run moved is the byte the manifest
+      // already pins, so the directory is one run, whole, whatever stopped.
+      main(world);
+      const message = messageWhenRenameFails(2, JOHN_FIXTURE);
+      expect(message).toMatch(/FAILED HALFWAY/);
+      expect(message).not.toMatch(/MIXED/);
+      expect(message).toMatch(/IS coherent/);
+      // Against the world, not the sentence.
+      const onDisk = manifestAgainstDisk(world.out, world.manifestFile);
+      expect(onDisk.compared).toBe(4);
+      expect(onDisk.problems).toEqual([]);
+    });
+  });
+
   it('still reads a LEGACY object-shaped manifest on that same path', () => {
     // R9-98. `readPreviousManifest` accepts a `redLetter` that is a single
     // OBJECT on purpose - web/packs/web-bootstrap.json carried that shape until
@@ -1518,6 +1726,87 @@ describe('main() emits nothing at all when it aborts', () => {
     // has no entry for. Naming it is the proof the normalizer ran.
     expect(message).toMatch(/NOT coherent/);
     expect(message).toContain('rvr1960-red-letter.json');
+  });
+
+  describe('the published copy of the manifest sitting in out (R9-111)', () => {
+    // main() never writes the manifest into `out` (the R9-108 case pins that),
+    // but the directory a human uploads carries it: it is what goes to
+    // /packs/web-bootstrap.json. Before R9-111 the coherence walk reported it
+    // as "the manifest does not mention it" on EVERY such directory, so the
+    // "IS coherent" branch R9-97's tests protect was reachable only in
+    // fixtures without it - this one has it, the way the real one does.
+    function copyManifestIntoOut(body) {
+      fs.writeFileSync(
+        path.join(world.out, 'web-bootstrap.json'),
+        body ?? fs.readFileSync(world.manifestFile),
+      );
+    }
+
+    it('calls a clean run WITH its manifest copy coherent', () => {
+      main(world);
+      copyManifestIntoOut();
+      const message = messageWhenTheFirstRenameFails();
+      expect(message).toMatch(/FAILED ON THE FIRST FILE/);
+      expect(message).toMatch(/IS coherent - one run, whole/);
+      expect(message).not.toMatch(/NOT coherent/);
+    });
+
+    it('still flags a copy that DIFFERS from the manifest (the control)', () => {
+      // Excluding it by name alone would call this coherent, and uploading
+      // it publishes sha256 that do not describe the packs beside it.
+      main(world);
+      copyManifestIntoOut('{"schema":1,"packs":[]}\n');
+      const message = messageWhenTheFirstRenameFails();
+      expect(message).toMatch(/NOT coherent/);
+      expect(message).toMatch(/web-bootstrap\.json \(a copy of the manifest/);
+      expect(message).not.toMatch(/IS coherent/);
+    });
+  });
+
+  it('keeps the FIRST FILE message when the coherence check itself cannot read', () => {
+    // R9-110. The check reads `out` INSIDE the rename's catch, so a read that
+    // throws there replaced the whole abort message - the shape of R9-95 and
+    // R9-98, a third time. Real, not mocked: a DIRECTORY sits at a name the
+    // manifest pins and this run no longer emits (--allow-shrink drops WEB's
+    // red-letter), so the preflight never looks at it and the hash read gets
+    // EISDIR. Before the fix the operator read only `EISDIR: illegal operation
+    // on a directory, read`, with no word about the state of the directory.
+    main(world);
+    fs.rmSync(path.join(world.out, 'web-red-letter.json'));
+    fs.mkdirSync(path.join(world.out, 'web-red-letter.json'));
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const spy = spyOnMoves();
+    spy.mockImplementation(() => {
+      throw new Error('EPERM: operation not permitted');
+    });
+    let message = '';
+    try {
+      const changed = buildWorld('Jesus said something else entirely here.');
+      try {
+        main({
+          ...changed,
+          out: world.out,
+          allowShrink: true,
+          redLetterSpecs: changed.redLetterSpecs.filter(
+            rl => rl.versionId !== 'WEB',
+          ),
+        });
+      } catch (error) {
+        message = error.message;
+      }
+    } finally {
+      spy.mockRestore();
+      warnSpy.mockRestore();
+    }
+    expect(message).toMatch(/FAILED ON THE FIRST FILE/);
+    expect(message).toMatch(/NOTHING was written by THIS run/);
+    // "Could not check", with the reason - not "no usable manifest", which
+    // would be a false cause of its own, and never "IS coherent".
+    expect(message).toMatch(
+      /Checking it against the manifest FAILED \(EISDIR[\s\S]*CANNOT be established/,
+    );
+    expect(message).not.toMatch(/no usable manifest/);
+    expect(message).not.toMatch(/IS coherent/);
   });
 
   it('still moves every file when nothing is in the way (the control)', () => {

@@ -6,10 +6,16 @@ import {
 import {localDayKey} from '../src/lib/utils/dateKey';
 
 const MS_PER_DAY = 86_400_000;
-// Fixed "now": 2026-06-02 12:00 UTC (matches the project's current date).
-const NOW = Date.UTC(2026, 5, 2, 12, 0, 0);
+// Fixed "now": 2026-06-02 at 12:00 LOCAL time, so that "today" is 2026-06-02 in
+// every time zone - the fixtures below write that date by hand.
+// R9-171: this used to be 12:00 UTC, which is already 2026-06-03 from UTC+12
+// on, and two cases failed there (measured with TZ=Pacific/Kiritimati: the
+// "13 days ago" day left last week, and today's cell read 0). The comment then
+// claimed the TODAY_NUM mirror below kept it correct at >= UTC+12; it kept the
+// heatmap's last cell right, not the hand-written dates.
+const NOW = new Date(2026, 5, 2, 12, 0, 0).getTime();
 // Mirror buildReadingInsights' own local-day anchoring (dayNumberFromDateStr(localDayKey(now)))
-// instead of raw UTC math, so this stays correct at positive TZ offsets >= UTC+12 too.
+// instead of raw UTC math.
 const [TODAY_Y, TODAY_M, TODAY_D] = localDayKey(NOW).split('-').map(Number);
 const TODAY_NUM = Math.floor(
   Date.UTC(TODAY_Y, TODAY_M - 1, TODAY_D) / MS_PER_DAY,
