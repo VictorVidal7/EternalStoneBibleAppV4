@@ -64,6 +64,7 @@ import type {Note} from '../types/bible';
 import {BIBLE_VERSIONS} from '../constants/bible';
 import type {Favorite} from '../context/FavoritesContext';
 import type {ReaderPreferences} from '../context/ReaderPreferencesContext';
+import {isColorTheme} from '../hooks/useTheme';
 import {
   AchievementService,
   type AchievementBackupData,
@@ -1681,8 +1682,22 @@ export async function importBackup(
   if (appThemeModeIn) {
     queuePair(KEYS.appThemeMode, appThemeModeIn, 'appTheme', 'appThemeMode');
   }
+  // R9-410 — a string is not a color theme: `constructor` (a hand-edited or
+  // foreign file) was written as it came, and `ThemeProvider` threw in its
+  // render, above the ErrorBoundary, at the restore and on every launch
+  // after it. A name this build does not have (also a newer build's theme)
+  // fails its section and leaves the device's own.
   if (appColorThemeIn) {
-    queuePair(KEYS.appColorTheme, appColorThemeIn, 'appTheme', 'appColorTheme');
+    if (isColorTheme(appColorThemeIn)) {
+      queuePair(
+        KEYS.appColorTheme,
+        appColorThemeIn,
+        'appTheme',
+        'appColorTheme',
+      );
+    } else {
+      failedSections.push('appColorTheme');
+    }
   }
   if (chapterProgressMapPresent) {
     queuePair(

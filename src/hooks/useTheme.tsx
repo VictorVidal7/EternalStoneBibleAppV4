@@ -491,6 +491,21 @@ export const colorThemes = {
   },
 };
 
+/**
+ * R9-410 — is `value` the name of a color theme? An OWN key of `colorThemes`:
+ * `in` also says yes to what every object inherits (`constructor`,
+ * `toString`, `__proto__`, `hasOwnProperty`), and `colorThemes[name]` is then
+ * not a theme: `ThemeProvider` threw in its render, above the app's
+ * ErrorBoundary, on every launch. The same test for the reader of
+ * `@app_color_theme` and for the backup import that writes it.
+ */
+export function isColorTheme(value: unknown): value is ColorTheme {
+  return (
+    typeof value === 'string' &&
+    Object.prototype.hasOwnProperty.call(colorThemes, value)
+  );
+}
+
 // Gradientes por defecto (usa el tema midnight - serio y profesional)
 export const timeBasedGradients = colorThemes.midnight.gradients;
 
@@ -1183,8 +1198,8 @@ export function ThemeProvider({children}: {children: ReactNode}) {
         COLOR_THEME_STORAGE_KEY,
       );
       if (seq !== colorSeq.current) return;
-      if (savedColorTheme && savedColorTheme in colorThemes) {
-        setColorThemeState(savedColorTheme as ColorTheme);
+      if (isColorTheme(savedColorTheme)) {
+        setColorThemeState(savedColorTheme);
       }
     } catch (error) {
       console.error('Error loading color theme preference:', error);

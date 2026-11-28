@@ -258,7 +258,7 @@ describe('importBackup — round trip through coercion + persistence', () => {
         searchHistory: undefined,
         readerPreferences: {sideBySide: true},
         readerPreferencesFull: null,
-        appTheme: {mode: 'dark', colorTheme: 'default'},
+        appTheme: {mode: 'dark', colorTheme: 'ocean'},
       },
     });
 
@@ -269,7 +269,8 @@ describe('importBackup — round trip through coercion + persistence', () => {
     );
 
     expect(await AsyncStorage.getItem('@app_theme_mode')).toBe('dark');
-    expect(await AsyncStorage.getItem('@app_color_theme')).toBe('default');
+    // R9-410 — a theme of the build: `default` was never one.
+    expect(await AsyncStorage.getItem('@app_color_theme')).toBe('ocean');
   });
 
   it('delegates the achievements section to AchievementService.restoreBackup', async () => {
@@ -521,7 +522,7 @@ describe('importBackup — legacy `user.bookmarks` field (removed Bookmarks feat
         searchHistory: ['grace'],
         readerPreferences: {sideBySide: true},
         readerPreferencesFull: null,
-        appTheme: {mode: 'dark', colorTheme: 'default'},
+        appTheme: {mode: 'dark', colorTheme: 'ocean'},
       } as unknown as BackupPayload['user'],
     });
 
@@ -741,7 +742,7 @@ describe('R9-28 — la senal de restauracion', () => {
             searchHistory: undefined,
             readerPreferences: {sideBySide: true},
             readerPreferencesFull: null,
-            appTheme: {mode: 'dark', colorTheme: 'default'},
+            appTheme: {mode: 'dark', colorTheme: 'ocean'},
           },
         }),
       );
