@@ -55,7 +55,6 @@ export const EMPTY_LISTENING_STATS: ListeningStats = {days: {}};
 export const LISTENING_RETENTION_DAYS = 400;
 
 const DAY_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * The LOCAL calendar day a ms-epoch falls on, as "YYYY-MM-DD". Local on
@@ -154,7 +153,12 @@ export function summarizeListening(
   const todayKey = listeningDateKey(now);
   const weekKeys = new Set<string>();
   for (let i = 0; i < 7; i++) {
-    weekKeys.add(listeningDateKey(now - i * DAY_MS));
+    // R9-63 — local calendar days, not 24-hour blocks: across a
+    // daylight-saving change two blocks fell on one date and the window
+    // lost its oldest day (or reached an eighth and skipped one).
+    const d = new Date(now);
+    d.setDate(d.getDate() - i);
+    weekKeys.add(listeningDateKey(d.getTime()));
   }
 
   let todayMs = 0;

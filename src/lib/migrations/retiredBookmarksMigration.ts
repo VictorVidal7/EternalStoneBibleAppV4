@@ -250,16 +250,32 @@ export async function migrateRetiredBookmarksToFavorites(
           const snapshot = await fn()
             .collection(`users/${deps.uid}/bookmarks`)
             .get();
-          for (const doc of snapshot.docs) {
-            firestoreDocIds.push(doc.id);
-            const data = doc.data();
-            if (!data || data.deleted === true) continue;
-            const candidate = {...data, id: doc.id};
-            if (isLegacyBookmark(candidate)) {
-              collected.set(candidate.id, candidate);
+          // R9-639 — offline, a one-shot `get()` falls back to the local
+          // cache without throwing, and on a fresh install that cache is
+          // empty: "no bookmarks" was taken as the account's answer, the
+          // flag went to `done:<uid>` and the account's bookmarks were
+          // never read again. A snapshot from the cache counts as a failed
+          // read (same guard as R9-518): nothing is collected or deleted
+          // from it, and the flag stays short of `done` for a retry.
+          if (snapshot.metadata?.fromCache) {
+            logger.warn(
+              'retiredBookmarksMigration: bookmarks read from cache',
+              {
+                component: 'retiredBookmarksMigration',
+              },
+            );
+          } else {
+            for (const doc of snapshot.docs) {
+              firestoreDocIds.push(doc.id);
+              const data = doc.data();
+              if (!data || data.deleted === true) continue;
+              const candidate = {...data, id: doc.id};
+              if (isLegacyBookmark(candidate)) {
+                collected.set(candidate.id, candidate);
+              }
             }
+            firestoreSucceeded = true;
           }
-          firestoreSucceeded = true;
         } catch (error) {
           logger.warn('retiredBookmarksMigration: firestore read failed', {
             component: 'retiredBookmarksMigration',

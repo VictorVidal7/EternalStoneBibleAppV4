@@ -18,8 +18,10 @@ import {logger} from '../utils/logger';
 
 const GOAL_KEY = '@memory_daily_goal';
 const CELEBRATED_KEY = '@memory_celebrated_milestones';
-/** Cap the celebrated-keys list so per-day goal keys can't grow unbounded. */
+/** Cap on the per-day goal keys kept, so they can't grow unbounded. */
 const MAX_CELEBRATED = 60;
+/** Prefix of a per-day goal key (`goal:YYYY-MM-DD`, see `pendingMilestone`). */
+const GOAL_KEY_PREFIX = 'goal:';
 
 /** The user's daily review goal, defaulted + clamped. */
 export async function getDailyGoal(): Promise<number> {
@@ -59,9 +61,15 @@ export async function getCelebratedMilestones(): Promise<string[]> {
 }
 
 /**
- * Merge `keys` into the celebrated set and persist. FIFO-pruned to the most
- * recent MAX_CELEBRATED entries — safe because per-day goal keys never recur
- * and a streak key re-firing only happens after the streak actually rebuilds.
+ * Merge `keys` into the celebrated set and persist. Only the per-day goal
+ * keys are pruned (oldest first, down to MAX_CELEBRATED): they never recur.
+ *
+ * R9-62 — the prune used to cut the whole list to its newest 60 entries.
+ * The oldest entries are always the `streak:*` keys (one goal key is
+ * appended per day after them), so after ~2 months of meeting the goal the
+ * streak keys fell out and «3 days!» was celebrated again on a 59-day
+ * streak, then every ~55 days. Nothing else ever removes a streak key, and
+ * there are at most `STREAK_MILESTONES.length` of them: they stay.
  */
 export async function addCelebratedMilestones(keys: string[]): Promise<void> {
   if (keys.length === 0) return;
@@ -69,7 +77,11 @@ export async function addCelebratedMilestones(keys: string[]): Promise<void> {
     const existing = await getCelebratedMilestones();
     const merged = [...existing];
     for (const k of keys) if (!merged.includes(k)) merged.push(k);
-    const pruned = merged.slice(-MAX_CELEBRATED);
+    const goalKeys = merged.filter(k => k.startsWith(GOAL_KEY_PREFIX));
+    const stale = new Set(
+      goalKeys.slice(0, Math.max(0, goalKeys.length - MAX_CELEBRATED)),
+    );
+    const pruned = merged.filter(k => !stale.has(k));
     await AsyncStorage.setItem(CELEBRATED_KEY, JSON.stringify(pruned));
   } catch (err) {
     logger.warn('Could not persist celebrated milestones', {

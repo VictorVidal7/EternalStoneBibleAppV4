@@ -22,7 +22,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 let mockDocs: Array<{id: string; data: Record<string, unknown> | undefined}> =
   [];
 const mockDelete = jest.fn(async () => {});
+// R9-639 — where the bookmarks snapshot came from: offline, a one-shot
+// `get()` answers from the local cache instead of throwing.
+let mockBookmarksFromCache = false;
 const mockGet = jest.fn(async () => ({
+  metadata: {fromCache: mockBookmarksFromCache},
   docs: mockDocs.map(d => ({id: d.id, data: () => d.data})),
 }));
 const mockDoc = jest.fn(() => ({delete: mockDelete}));
@@ -135,6 +139,7 @@ describe('migrateRetiredBookmarksToFavorites', () => {
     mockCollection.mockClear();
     mockFavoriteDocs = [];
     mockFavoritesFromCache = false;
+    mockBookmarksFromCache = false;
     mockFavoritesWhere.mockClear();
   });
 
@@ -352,6 +357,7 @@ describe('migrateRetiredBookmarksToFavorites — Firestore safety-net (signed-in
     mockCollection.mockClear();
     mockFavoriteDocs = [];
     mockFavoritesFromCache = false;
+    mockBookmarksFromCache = false;
     mockFavoritesWhere.mockClear();
   });
 
@@ -463,6 +469,86 @@ describe('migrateRetiredBookmarksToFavorites — Firestore safety-net (signed-in
     expect(await AsyncStorage.getItem(BOOKMARKS_MIGRATION_FLAG_KEY)).toBe(
       'local-only',
     );
+  });
+
+  // R9-639 — first launch with a session and no network, on a fresh
+  // install: the one-shot `get()` does not throw, it answers from the local
+  // cache, which is empty. That used to be taken as the account's answer.
+  describe('R9-639 — the bookmarks snapshot comes from the cache', () => {
+    const remote = {
+      id: 'bm-remote',
+      data: {book: 'John', chapter: 3, verse: 16, text: 'For God so loved'},
+    };
+
+    it('an empty cache is not "the account has no bookmarks": no "done", and the next launch reads and migrates them', async () => {
+      const addFavorite = jest.fn().mockResolvedValue(undefined);
+
+      // Launch 1, offline: the cache has nothing.
+      mockBookmarksFromCache = true;
+      mockDocs = [];
+      await migrateRetiredBookmarksToFavorites({
+        existingFavoriteVerseKeys: [],
+        addFavorite,
+        uid: 'user-1',
+      });
+      expect(await AsyncStorage.getItem(BOOKMARKS_MIGRATION_FLAG_KEY)).toBe(
+        'local-only',
+      );
+      expect(addFavorite).not.toHaveBeenCalled();
+      expect(mockDelete).not.toHaveBeenCalled();
+
+      // Launch 2, online: the server has the bookmark the account kept.
+      mockBookmarksFromCache = false;
+      mockDocs = [remote];
+      await migrateRetiredBookmarksToFavorites({
+        existingFavoriteVerseKeys: [],
+        addFavorite,
+        uid: 'user-1',
+      });
+      expect(mockGet).toHaveBeenCalledTimes(2);
+      expect(addFavorite).toHaveBeenCalledTimes(1);
+      expect(addFavorite).toHaveBeenCalledWith(
+        {book: 'John', chapter: 3, verse: 16, text: 'For God so loved'},
+        'other',
+        5,
+        [],
+        undefined,
+      );
+      expect(await AsyncStorage.getItem(BOOKMARKS_MIGRATION_FLAG_KEY)).toBe(
+        'done:user-1',
+      );
+    });
+
+    it('nothing is migrated or deleted in the cloud from a cached copy, even one the device already favorited', async () => {
+      // The cached doc duplicates a favorite of this device, so the favorites
+      // check (R9-518) is never asked: nothing else stops the cloud delete.
+      mockBookmarksFromCache = true;
+      mockDocs = [remote];
+      const addFavorite = jest.fn().mockResolvedValue(undefined);
+      await migrateRetiredBookmarksToFavorites({
+        existingFavoriteVerseKeys: [bookmarkVerseKey('John', 3, 16)],
+        addFavorite,
+        uid: 'user-1',
+      });
+      expect(addFavorite).not.toHaveBeenCalled();
+      expect(mockDoc).not.toHaveBeenCalled();
+      expect(mockDelete).not.toHaveBeenCalled();
+      expect(await AsyncStorage.getItem(BOOKMARKS_MIGRATION_FLAG_KEY)).toBe(
+        'local-only',
+      );
+    });
+
+    it('control: the same empty answer FROM THE SERVER does reach "done"', async () => {
+      mockDocs = [];
+      await migrateRetiredBookmarksToFavorites({
+        existingFavoriteVerseKeys: [],
+        addFavorite: jest.fn().mockResolvedValue(undefined),
+        uid: 'user-1',
+      });
+      expect(await AsyncStorage.getItem(BOOKMARKS_MIGRATION_FLAG_KEY)).toBe(
+        'done:user-1',
+      );
+    });
   });
 
   it('does not touch Firestore at all for an anonymous/signed-out caller (uid omitted)', async () => {
