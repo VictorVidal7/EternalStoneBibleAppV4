@@ -73,8 +73,19 @@ interface VersionComparisonScreenProps {
 
 export const VersionComparisonScreen: React.FC<
   VersionComparisonScreenProps
-> = ({book, chapter, initialVerse = 1, userId}) => {
+> = ({
+  book: initialBook,
+  chapter: initialChapter,
+  initialVerse = 1,
+  userId,
+}) => {
   const router = useRouter();
+  // The compared passage starts at the route's target but is STATE: opening a
+  // saved comparison of another passage moves it there (R9-533). Before, only
+  // its versions and verse were restored, so «Rom 8:28» opened from John 3
+  // showed John 3:28 under the saved name.
+  const [book, setBook] = useState(initialBook);
+  const [chapter, setChapter] = useState(initialChapter);
   const {colors} = useTheme();
   const {t, language} = useLanguage();
   const toast = useToast();
@@ -380,9 +391,8 @@ export const VersionComparisonScreen: React.FC<
     ]);
   };
 
-  // book/chapter are in the deps defensively: the route wrapper re-keys this
-  // screen per target, but a reload on prop change keeps the comparison
-  // coherent even if that key is ever removed.
+  // book/chapter are in the deps: the route wrapper re-keys this screen per
+  // target, and opening a saved comparison of another passage moves them.
   useEffect(() => {
     if (selectedVersions.length > 0) {
       loadComparison();
@@ -560,6 +570,10 @@ export const VersionComparisonScreen: React.FC<
       }
 
       setSelectedVersions(finalVersionIds);
+      if (comp.book && Number(comp.chapter) > 0) {
+        setBook(comp.book);
+        setChapter(Number(comp.chapter));
+      }
 
       const rangeStr = String(versesRangeRaw);
       if (rangeStr.includes(',')) {
