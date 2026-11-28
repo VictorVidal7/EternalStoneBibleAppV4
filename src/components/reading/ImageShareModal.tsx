@@ -159,10 +159,13 @@ export const ImageShareModal: React.FC<ImageShareModalProps> = ({
       textAlign,
       fontFamilyId,
       aspect,
-    }).then(next => {
-      setSavedPresets(next);
-      toast.success(t.verse.imageStyleSaved);
-    });
+    })
+      .then(next => {
+        setSavedPresets(next);
+        toast.success(t.verse.imageStyleSaved);
+      })
+      // R9-416: a failed write keeps the list as it was and says so.
+      .catch(() => toast.error(t.verse.imageStyleSaveError));
   }
 
   function handleApplyPreset(preset: SharedStylePreset) {
@@ -187,7 +190,10 @@ export const ImageShareModal: React.FC<ImageShareModalProps> = ({
 
   function handleDeletePreset(id: string) {
     haptics.tap();
-    deleteStylePreset(id).then(setSavedPresets);
+    // R9-416: a failed write leaves the preset on disk — and in the list.
+    deleteStylePreset(id)
+      .then(setSavedPresets)
+      .catch(() => toast.error(t.verse.imageStyleDeleteError));
   }
 
   // Seed the card's typography from how the user actually reads (their
