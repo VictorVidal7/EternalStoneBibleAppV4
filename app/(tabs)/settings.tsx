@@ -876,6 +876,26 @@ export default function SettingsScreen() {
                 than a Firestore-backed inbox. */}
             <FeedbackRow />
 
+            {/* R9-554 — the way into «Licencias de terceros»: the screen and
+                its generated list had no entry point. */}
+            <TouchableOpacity
+              style={themedStyles.linkButton}
+              onPress={() => {
+                haptics.tap();
+                router.push('/features/third-party-licenses');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t.thirdPartyLicenses.title}>
+              <Ionicons
+                name="document-text-outline"
+                size={20}
+                color={colors.primary}
+              />
+              <Text style={themedStyles.linkText}>
+                {t.thirdPartyLicenses.title}
+              </Text>
+            </TouchableOpacity>
+
             {/* Dev-only Crashlytics smoke test. __DEV__ keeps it out of
                 production builds; the long-press requirement keeps it
                 out of accidental taps during dev. */}
