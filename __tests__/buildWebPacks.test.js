@@ -66,27 +66,6 @@ let tmpDir;
 let dbFile;
 let logSpy;
 
-beforeAll(() => {
-  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'essb-packs-'));
-  dbFile = path.join(tmpDir, 'rvr1960.sqlite');
-  buildPack(
-    [
-      {
-        book_id: 43,
-        book_name: 'Juan',
-        chapter: 3,
-        verse: 16,
-        text: JOHN_316,
-      },
-    ],
-    dbFile,
-  );
-});
-
-afterAll(() => {
-  fs.rmSync(tmpDir, {recursive: true, force: true});
-});
-
 beforeEach(() => {
   // The function narrates to stdout on the happy path; silence just that so
   // a PASSING run stays readable.
@@ -95,6 +74,34 @@ beforeEach(() => {
 afterEach(() => logSpy.mockRestore());
 
 describe('verifyRedLetterAlignment cannot pass in a vacuum', () => {
+  // R9-152: this database is built HERE, for the only describe that reads
+  // it, and not in a file-level beforeAll. Under a Node without node:sqlite a
+  // failing file-level hook fails EVERY test in the file - measured: 74/74 red
+  // with `node --no-experimental-sqlite`, all "No such built-in module" - so
+  // the shrink, vanish and pin gates, which are pure logic and need no
+  // database, reported nothing either. That is the opposite of what R9-82
+  // made build-web-packs.js require node:sqlite lazily for.
+  beforeAll(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'essb-packs-'));
+    dbFile = path.join(tmpDir, 'rvr1960.sqlite');
+    buildPack(
+      [
+        {
+          book_id: 43,
+          book_name: 'Juan',
+          chapter: 3,
+          verse: 16,
+          text: JOHN_316,
+        },
+      ],
+      dbFile,
+    );
+  });
+
+  afterAll(() => {
+    fs.rmSync(tmpDir, {recursive: true, force: true});
+  });
+
   it('refuses an EMPTY entry list instead of reporting it as aligned', () => {
     // The whole finding. A regenerated-empty source file used to sail
     // through here and get published.
