@@ -1272,9 +1272,14 @@ export class SyncEngine {
    * meanwhile answers for it. Not more: the writes behind wait for this one
    * (see `enqueue`), the session's too.
    *
-   * R9-158 — none either when the latest claim never reached the marker
-   * (`STORE_CLAIM_KEY`): the marker then names an older account, and what was
-   * edited with no session waited for it and went up to its cloud.
+   * R9-158 — none either when the claim key (`STORE_CLAIM_KEY`) and the marker
+   * name different accounts. One way there is a claim that never reached the
+   * marker: the marker then names an older account, and what was edited with
+   * no session waited for it and went up to its cloud. The other is a claim
+   * key the disk refused while it took the marker, twice in every claim of
+   * the process (`AuthContext.claimLocalStore` writes it again after the
+   * marker): the marker is right then and is not believed either, so what its
+   * owner edits with no session is not queued until a later claim lands.
    */
   private async loadStoreOwner(): Promise<string | null> {
     if (this.storeOwner !== undefined) return this.storeOwner;

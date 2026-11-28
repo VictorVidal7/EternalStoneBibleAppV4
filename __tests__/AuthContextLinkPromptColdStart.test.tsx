@@ -877,6 +877,213 @@ describe('R9-158 — con el dueño del almacén sin poder saberse, se pregunta',
     }).toEqual({enLaMarca: BETO, enColaPara: [BETO]});
   });
 
+  // R9-158, fila 1 del revisor G (S192d) — la escritura del reclamo falla y
+  // la de la marca NO. Las dos claves quedan distintas con la marca diciendo
+  // al dueño de verdad: en el proceso siguiente el motor no nombra dueño, y lo
+  // que edita sin sesion no se encola ni sube cuando vuelve. El reclamo se
+  // reintenta una vez, despues de la marca y solo si la marca se escribio.
+  describe('falla la escritura del reclamo y no la de la marca', () => {
+    const CLAIM = `${OWNER}:claiming`;
+    /** What the disk did with each write of the two keys. */
+    let disco = {marcas: 0, rechazadas: 0, aceptadas: 0};
+
+    /**
+     * A disk that takes the marker and refuses the first `veces` writes of
+     * the claim key.
+     */
+    function elDiscoRechazaElReclamo(veces: number) {
+      setItem.mockImplementation(
+        async (k: string, v: string, ...rest: unknown[]) => {
+          if (k === CLAIM) {
+            if (disco.rechazadas < veces) {
+              disco.rechazadas += 1;
+              throw new Error('disco');
+            }
+            disco.aceptadas += 1;
+          }
+          const written = await realSet(k, v, ...rest);
+          if (k === OWNER) disco.marcas += 1;
+          return written;
+        },
+      );
+    }
+
+    beforeEach(async () => {
+      disco = {marcas: 0, rechazadas: 0, aceptadas: 0};
+      // A phone that already ran this version with Ana: both keys say Ana.
+      await AsyncStorage.setItem(CLAIM, ANA);
+    });
+
+    // Tres reclamos en el proceso: el del link, el de la sesion con cuenta
+    // (R9-270) y el del cierre. Un reclamo bueno cualquiera deja las claves
+    // iguales: sin el reintento hacian falta tres rechazos, uno por reclamo.
+    it.each([
+      [
+        'tantas veces como reclamos hace el proceso: un reintento entra, las dos claves quedan iguales y el dueño se sabe',
+        3,
+        {
+          disco: {marcas: 3, rechazadas: 3, aceptadas: 2},
+          enDisco: {marca: BETO, reclamo: BETO},
+          cuentaDeLaCola: BETO,
+          enColaPara: [BETO],
+          subeAlVolver: ['note-1'],
+        },
+      ],
+      [
+        'siempre, el reintento tambien: queda el residual, dueño desconocido, falla cerrado',
+        Infinity,
+        {
+          disco: {marcas: 3, rechazadas: 6, aceptadas: 0},
+          enDisco: {marca: BETO, reclamo: ANA},
+          cuentaDeLaCola: null,
+          enColaPara: [],
+          subeAlVolver: [],
+        },
+      ],
+    ])(
+      'el reclamo rechazado %s',
+      async (_caso, veces, esperado) => {
+        elDiscoRechazaElReclamo(veces);
+        // Beto links his account on Ana's store (he declines her notes), and
+        // signs out: the store is his, and the marker says so.
+        let screen = launch();
+        await rehydrate();
+        await settle();
+        const primero = tapSignIn();
+        await answer(screen, JUST_SIGN_IN);
+        await act(async () => {
+          await primero;
+        });
+        await settle();
+        await act(async () => {
+          await app.auth!.signOut();
+        });
+        await settle();
+        const enDisco = {
+          marca: await realGet(OWNER),
+          reclamo: await realGet(CLAIM),
+        };
+        const enElProceso = {...disco};
+        kill(screen);
+
+        // The next process starts signed out, with the disk healthy, and a
+        // note is edited there.
+        setItem.mockImplementation(realSet);
+        mockPushes.length = 0;
+        mockCurrentUser = {uid: 'anon-siguiente', isAnonymous: true};
+        screen = launch();
+        await rehydrate();
+        await settle();
+        const cuentaDeLaCola = await app.engine!.queueAccount();
+        const nota = {text: 'editada sin sesion', updatedAt: Date.now()};
+        mockLocalNotes.set('note-1', nota);
+        app.engine!.queueWrite('notes', 'note-1', nota);
+        await settle();
+        const enColaPara = app.engine!.__getQueueForTests().map(q => q.uid);
+
+        // Beto comes back: his account exists by now, so the link collides.
+        mockLinkWithCredential.mockImplementationOnce(async () => {
+          throw Object.assign(new Error('in use'), {
+            code: 'auth/credential-already-in-use',
+          });
+        });
+        mockSignInWithCredential.mockImplementationOnce(async () => {
+          mockCurrentUser = {uid: BETO, isAnonymous: false};
+          mockAuthListeners.forEach(l => l(mockCurrentUser));
+          return {user: mockCurrentUser};
+        });
+        const vuelve = tapSignIn();
+        await answer(screen, MIGRATE);
+        await act(async () => {
+          await vuelve;
+        });
+        await settle();
+        // Sin el reintento, el primer caso da lo del segundo: reclamo ANA,
+        // cuentaDeLaCola null, nada en cola y nada sube cuando Beto vuelve (y
+        // el disco ve tres escrituras del reclamo, no seis).
+        expect({
+          disco: enElProceso, // CONTROL: tres reclamos, y lo que el disco hizo
+          enDisco,
+          cuentaDeLaCola,
+          enColaPara,
+          subeAlVolver: mockPushes
+            .filter(p => p.path === `users/${BETO}/notes`)
+            .map(p => p.id),
+        }).toEqual(esperado);
+      },
+      30000,
+    );
+
+    it('un reintento que llega tarde no pisa el reclamo de la cuenta que entro despues', async () => {
+      // Ana's session is restored. Her claim: the claim key is refused, and
+      // the marker's write is taken by the disk but does not answer yet.
+      let rechazadas = 0;
+      let suelta!: () => void;
+      const retenida = new Promise<void>(resolve => {
+        suelta = resolve;
+      });
+      let retuvo = false;
+      setItem.mockImplementation(
+        async (k: string, v: string, ...rest: unknown[]) => {
+          if (k === CLAIM && rechazadas === 0) {
+            rechazadas += 1;
+            throw new Error('disco');
+          }
+          const written = await realSet(k, v, ...rest);
+          if (k === OWNER && !retuvo) {
+            retuvo = true;
+            await retenida;
+          }
+          return written;
+        },
+      );
+      mockCurrentUser = {uid: ANA, isAnonymous: false};
+      const screen = launch();
+      await rehydrate();
+      await settle();
+
+      // Meanwhile she signs out, and Beto links his account (two claims of
+      // their own, both on disk).
+      await act(async () => {
+        await app.auth!.signOut();
+      });
+      mockCurrentUser = {uid: BETO, isAnonymous: true};
+      await rehydrate();
+      const signIn = tapSignIn();
+      await answer(screen, JUST_SIGN_IN);
+      await act(async () => {
+        await signIn;
+      });
+      await settle();
+      const antes = {
+        marca: await realGet(OWNER),
+        reclamo: await realGet(CLAIM),
+      };
+
+      // Ana's write answers now: her claim is not the latest any more.
+      await act(async () => {
+        suelta();
+      });
+      await settle();
+      // Con el reintento sin mirar si el reclamo sigue siendo el ultimo:
+      // reclamo ANA, y las dos claves quedan distintas.
+      expect({
+        rechazadas, // CONTROL: el reclamo de Ana no entro
+        retuvo, // CONTROL: su marca quedo sin contestar
+        antes, // CONTROL: los reclamos de Beto llegaron al disco
+        despues: {
+          marca: await realGet(OWNER),
+          reclamo: await realGet(CLAIM),
+        },
+      }).toEqual({
+        rechazadas: 1,
+        retuvo: true,
+        antes: {marca: BETO, reclamo: BETO},
+        despues: {marca: BETO, reclamo: BETO},
+      });
+    }, 30000);
+  });
+
   // R9-158, lo residual — con el dueño sin poder saberse se le pregunta
   // tambien al dueño legitimo, y el texto hablaba de «una cuenta de Google ya
   // registrada» sin decir que «Solo iniciar sesion» deja sus datos sin subir.

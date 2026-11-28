@@ -163,10 +163,13 @@ async function claimLocalStore(
   claims: StoreClaims,
 ): Promise<void> {
   const turn = ++claims.asked;
+  let claimWritten = false;
   try {
     await AsyncStorage.setItem(STORE_CLAIM_KEY, uid);
+    claimWritten = true;
   } catch {
-    // The owner's write below still says how this claim went.
+    // Not counted as a failed claim: it is written once more below, and only
+    // if the owner's write goes through.
   }
   try {
     await AsyncStorage.setItem(LOCAL_STORE_OWNER_KEY, uid);
@@ -180,6 +183,21 @@ async function claimLocalStore(
       component: 'AuthProvider',
       error: err instanceof Error ? err.message : String(err),
     });
+    // No second try for a claim key that was refused as well: nothing of this
+    // claim is on disk then, and the count above is what asks in this process.
+    return;
+  }
+  // With the claim key refused, the marker now names `uid` and the claim key
+  // whoever came before: apart, which reads as an unknown owner although the
+  // marker is right, so what the owner edits signed out is not queued. The
+  // disk has just taken a write: the claim is tried once more, unless a later
+  // claim began meanwhile (it writes its own, and this one would land on top).
+  if (claimWritten || turn !== claims.asked) return;
+  try {
+    await AsyncStorage.setItem(STORE_CLAIM_KEY, uid);
+  } catch {
+    // Refused twice with the owner written: the keys stay apart and the owner
+    // unknown (the sign-in asks, nothing is queued) until a later claim lands.
   }
 }
 
