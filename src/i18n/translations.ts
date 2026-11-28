@@ -3763,6 +3763,11 @@ export const translations = {
       saveJournalButton: 'Guardar en el diario',
       discardButton: 'Cerrar sin guardar',
       savedToast: 'Guardado en tu diario de oración',
+      leaveConfirmTitle: '¿Salir sin guardar?',
+      leaveConfirmBody:
+        'Lo que escribiste en esta oración todavía no está en tu diario y se perderá si sales.',
+      leaveConfirmStay: 'Seguir aquí',
+      leaveConfirmLeave: 'Salir',
       done: 'Terminar',
       categories: {
         jesus: 'Oraciones de Jesús',
@@ -10361,6 +10366,11 @@ export const translations = {
       saveJournalButton: 'Save to journal',
       discardButton: 'Close without saving',
       savedToast: 'Saved to your prayer journal',
+      leaveConfirmTitle: 'Leave without saving?',
+      leaveConfirmBody:
+        'What you wrote in this prayer is not in your journal yet and will be lost if you leave.',
+      leaveConfirmStay: 'Stay here',
+      leaveConfirmLeave: 'Leave',
       done: 'Done',
       categories: {
         jesus: 'Prayers of Jesus',

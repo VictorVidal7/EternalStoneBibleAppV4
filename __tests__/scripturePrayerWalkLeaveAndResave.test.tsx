@@ -1,0 +1,208 @@
+/**
+ * R9-500 — the header arrow of «Orar la Escritura» left the walk with no
+ * question and dropped what was written (the system back steps a verse).
+ * R9-501 — after saving, `saved` never went back to false: a prayer written
+ * afterwards had no save button. The real screen, the real usePrayerJournal and
+ * prayerStore over the AsyncStorage mock, verses from the real seed database.
+ */
+import {
+  render,
+  fireEvent,
+  waitFor,
+  cleanup,
+  screen,
+  act,
+} from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const path = require('path');
+const {DatabaseSync} = require('node:sqlite');
+const mockSeed = new DatabaseSync(
+  path.join(__dirname, '..', 'assets', 'bible-seed.db'),
+  {readOnly: true},
+);
+
+const mockRouter = {
+  back: jest.fn(),
+  push: jest.fn(),
+  replace: jest.fn(),
+  canGoBack: () => true,
+};
+const mockParams: {passageId?: string} = {passageId: 'psalm-142'};
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  useLocalSearchParams: () => mockParams,
+  useFocusEffect: (cb: () => void | (() => void)) => {
+    const React = require('react');
+    React.useEffect(() => cb(), []);
+  },
+  Stack: {Screen: () => null},
+}));
+jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));
+jest.mock('expo-linear-gradient', () => {
+  const {View: RNView} = require('react-native');
+  return {LinearGradient: RNView};
+});
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({top: 0, bottom: 0, left: 0, right: 0}),
+}));
+jest.mock('@lib/haptics', () => ({
+  haptics: {tap: jest.fn(), success: jest.fn(), error: jest.fn()},
+}));
+jest.mock('@context/ToastLayer', () => ({ToastHost: () => null}));
+const mockTheme = {
+  colors: {
+    background: '#000000',
+    card: '#111111',
+    cardSolid: '#111111',
+    overlay: '#00000099',
+    error: '#ff5555',
+    border: '#222222',
+    primary: '#6366f1',
+    primaryDark: '#4338ca',
+    text: '#ffffff',
+    textSecondary: '#cccccc',
+    textTertiary: '#999999',
+    onPrimary: '#ffffff',
+  },
+  gradient: {headerColors: ['#000', '#000', '#000']},
+  highContrast: false,
+  isDark: true,
+};
+jest.mock('@hooks/useTheme', () => ({useTheme: () => mockTheme}));
+const mockLang = {
+  language: 'es',
+  t: require('../src/i18n/translations').translations.es,
+};
+jest.mock('@hooks/useLanguage', () => ({useLanguage: () => mockLang}));
+jest.mock('@hooks/useBibleVersion', () => ({
+  useBibleVersion: () => ({
+    selectedVersion: {id: 'RVR1960', language: 'es', abbreviation: 'RVR1960'},
+  }),
+}));
+const mockBack: {current: null | (() => boolean)} = {current: null};
+jest.mock('@hooks/useBackHandlerStep', () => ({
+  useBackHandlerStep: (h: () => boolean) => {
+    mockBack.current = h;
+  },
+}));
+const mockToast = {success: jest.fn(), error: jest.fn(), info: jest.fn()};
+jest.mock('@context/ToastContext', () => ({useToast: () => mockToast}));
+jest.mock('@lib/database', () => ({
+  __esModule: true,
+  default: {
+    initialize: jest.fn(async () => undefined),
+    getVerse: jest.fn(
+      async (
+        bookId: number,
+        chapter: number,
+        verse: number,
+        version: string,
+      ) => {
+        const row = mockSeed
+          .prepare(
+            'SELECT text FROM verses WHERE version=? AND book_id=? AND chapter=? AND verse=?',
+          )
+          .get(version, bookId, chapter, verse);
+        return row ? {text: row.text} : null;
+      },
+    ),
+  },
+}));
+
+import ScripturePrayerWalkScreen from '../app/features/prayer/scripture/[passageId]';
+
+const es = require('../src/i18n/translations').translations.es;
+const ts = es.scripturePrayer;
+const KEY = '@prayer_requests_v1';
+
+async function stored() {
+  const raw = await AsyncStorage.getItem(KEY);
+  return raw ? JSON.parse(raw) : null;
+}
+
+async function begin(firstRef: string) {
+  fireEvent.press(screen.getByText(ts.begin));
+  await screen.findByText(firstRef);
+}
+
+async function writeAndNext(text: string | null, nextRef: string | null) {
+  const input = await screen.findByPlaceholderText(ts.yourPrayerPlaceholder);
+  if (text !== null) fireEvent.changeText(input, text);
+  const btn = screen.queryByText(ts.next) ?? screen.getByText(ts.finish);
+  fireEvent.press(btn);
+  if (nextRef) await screen.findByText(nextRef);
+}
+
+beforeEach(async () => {
+  await AsyncStorage.clear();
+  mockToast.success.mockClear();
+  mockRouter.back.mockClear();
+  mockRouter.replace.mockClear();
+  mockBack.current = null;
+  mockParams.passageId = 'psalm-142';
+});
+afterEach(() => cleanup());
+
+describe('R9-500 — the header arrow asks before dropping what is written', () => {
+  it('with an unsaved prayer: asks; Stay keeps the walk, Leave goes back', async () => {
+    render(<ScripturePrayerWalkScreen />);
+    await begin('Salmos 142:1');
+    fireEvent.changeText(
+      await screen.findByPlaceholderText(ts.yourPrayerPlaceholder),
+      'Señor, escucha mi voz',
+    );
+    fireEvent.press(screen.getByLabelText(es.bible.back));
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(await screen.findByText(ts.leaveConfirmTitle)).toBeTruthy();
+
+    fireEvent.press(screen.getByLabelText(ts.leaveConfirmStay));
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(
+      screen.getByPlaceholderText(ts.yourPrayerPlaceholder).props.value,
+    ).toBe('Señor, escucha mi voz');
+
+    fireEvent.press(screen.getByLabelText(es.bible.back));
+    fireEvent.press(screen.getByLabelText(ts.leaveConfirmLeave));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('control: nothing written, the arrow leaves at once', async () => {
+    render(<ScripturePrayerWalkScreen />);
+    await begin('Salmos 142:1');
+    fireEvent.press(screen.getByLabelText(es.bible.back));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(ts.leaveConfirmTitle)).toBeNull();
+  });
+});
+
+describe('R9-501 — a prayer written after saving can be saved', () => {
+  it('shows the save button again and saves only the new verse', async () => {
+    render(<ScripturePrayerWalkScreen />);
+    await begin('Salmos 142:1');
+    await writeAndNext('Primera oración', 'Salmos 142:2');
+    for (let i = 2; i <= 7; i++)
+      await writeAndNext(null, i < 7 ? 'Salmos 142:' + (i + 1) : null);
+    fireEvent.press(await screen.findByText(ts.saveJournalButton));
+    await waitFor(() => expect(mockToast.success).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(ts.saveJournalButton)).toBeNull();
+
+    // Back to verse 7 (system back), write, finish again.
+    act(() => {
+      mockBack.current?.();
+    });
+    await screen.findByText('Salmos 142:7');
+    await writeAndNext('Segunda oración', null);
+
+    fireEvent.press(await screen.findByText(ts.saveJournalButton));
+    await waitFor(() => expect(mockToast.success).toHaveBeenCalledTimes(2));
+    const list: Array<{detail: string}> = await stored();
+    expect(list.length).toBe(2);
+    const details = list.map(r => r.detail).sort();
+    expect(details).toEqual([
+      'Salmos 142:1: Primera oración',
+      'Salmos 142:7: Segunda oración',
+    ]);
+    expect(screen.queryByText(ts.saveJournalButton)).toBeNull();
+  });
+});
