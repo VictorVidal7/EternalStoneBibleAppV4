@@ -140,6 +140,7 @@ export function __resetForTests(): void {
   pendingUid = null;
   requestedUid = null;
   linkInFlight = null;
+  liveRestores.clear();
   listeners.clear();
   apiKey = '';
 }
@@ -168,6 +169,14 @@ let requestedUid: string | null = null;
  * then. A purchase and a restore wait for it (settleSessionLink).
  */
 let linkInFlight: {uid: string; done: Promise<boolean>} | null = null;
+/**
+ * R9-655 — the store calls of restore() that have not come back, each as a
+ * promise that settles (never rejects) when its call is done with, answer
+ * applied. restore()'s deadline answers the sheet and releases its one-call
+ * guard (R9-576) while `restorePurchases` can still be alive in the store: a
+ * purchase waits for these before it charges (purchaseUnlock).
+ */
+const liveRestores = new Set<Promise<void>>();
 /**
  * R9-9 — `null` means "RevenueCat has not answered yet in this process", and
  * that is NOT the same as "not unlocked". This used to be a plain `boolean`
@@ -683,22 +692,40 @@ export async function purchaseUnlock(
   // not come back well, the store is not called, because the purchase would
   // be written to the customer RevenueCat is still on. Nothing is charged,
   // and the reader can try again.
-  let linked: boolean;
+  // R9-655 — and before all of it, a restore that is still alive in the
+  // store comes back first, inside the same deadline: its own deadline
+  // released the sheet's guard, the tiers are back on screen, and a purchase
+  // beside a live restore is two store calls at once. If that restore
+  // unlocked the extras meanwhile, nothing is charged either: the store
+  // already holds the offering (`'alreadyOwned'`, which the sheet answers
+  // with a restore).
+  let ready: 'charge' | 'unlocked' | 'notLinked';
   try {
-    linked = await withTimeout(
-      signal => settleSessionLink(Purchases, signal),
+    ready = await withTimeout(
+      async signal => {
+        const live = [...liveRestores];
+        if (live.length > 0) {
+          await Promise.all(live);
+          if (signal.aborted) return 'notLinked';
+          if (lastKnownUnlocked === true) return 'unlocked';
+        }
+        return (await settleSessionLink(Purchases, signal))
+          ? 'charge'
+          : 'notLinked';
+      },
       STORE_CALL_TIMEOUT_MS,
-      'pending link retry',
+      'wait before the purchase',
     );
   } catch (err) {
-    logger.warn('offeringService: the pending link retry did not return', {
+    logger.warn('offeringService: the wait before the purchase timed out', {
       component: 'offeringService',
       action: 'purchaseUnlock',
       error: err,
     });
     return {status: 'error', message: 'Timed out'};
   }
-  if (!linked) {
+  if (ready === 'unlocked') return {status: 'alreadyOwned'};
+  if (ready === 'notLinked') {
     logger.warn('offeringService: the account in session is not linked', {
       component: 'offeringService',
       action: 'purchaseUnlock',
@@ -759,6 +786,23 @@ export async function purchaseDonation(
 }
 
 /**
+ * R9-655 — keeps a restore's store call in liveRestores until it is done,
+ * whatever it answers and whether or not its deadline has passed.
+ */
+function keepAsLiveRestore<T>(work: Promise<T>): Promise<T> {
+  const live: Promise<void> = work
+    .then(
+      () => undefined,
+      () => undefined,
+    )
+    .then(() => {
+      liveRestores.delete(live);
+    });
+  liveRestores.add(live);
+  return work;
+}
+
+/**
  * Restores a previous offering on a new install / device, via the store account.
  *
  * R9-16 — three answers, not two. This used to return `{unlocked: false}`
@@ -804,18 +848,20 @@ export async function restore(): Promise<RestoreOutcome> {
     // R9-655 — a restore shows no store screen and charges nothing: the
     // store call has a deadline, and one that never returns is `'error'`
     // («No pudimos comprobar…»), which the reader can retry. A late answer
-    // still goes through handleCustomerInfo.
+    // still goes through handleCustomerInfo. Until then the call stays in
+    // liveRestores: a purchase waits for it before it charges.
+    const fromStore = async (): Promise<RestoreOutcome> => {
+      const info = await Purchases.restorePurchases();
+      await handleCustomerInfo(info);
+      if (isEntitlementActive(info)) return {status: 'restored'};
+      return {
+        status: (await hasOfferingPurchase(Purchases, info))
+          ? 'notActivated'
+          : 'notFound',
+      };
+    };
     return await withTimeout(
-      async (): Promise<RestoreOutcome> => {
-        const info = await Purchases.restorePurchases();
-        await handleCustomerInfo(info);
-        if (isEntitlementActive(info)) return {status: 'restored'};
-        return {
-          status: (await hasOfferingPurchase(Purchases, info))
-            ? 'notActivated'
-            : 'notFound',
-        };
-      },
+      () => keepAsLiveRestore(fromStore()),
       STORE_CALL_TIMEOUT_MS,
       'restore',
     );

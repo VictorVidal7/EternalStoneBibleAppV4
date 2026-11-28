@@ -1994,3 +1994,180 @@ describe('R9-593 — comprar y restaurar esperan el logIn en vuelo de la cuenta 
     });
   });
 });
+
+// ---------------------------------------------------------------------------
+// R9-655 (revisor D de la 192c, MEDIDO) — el plazo de «Restaurar» suelta la
+// guarda de la hoja (R9-576) con restorePurchases todavia viva en la tienda:
+// la hoja vuelve a mostrar los niveles, y un toque llamaba a purchasePackage al
+// lado de ese restore. Antes de R9-655 la guarda no se soltaba. La compra
+// espera, con plazo, el restore vivo antes de cobrar.
+// ---------------------------------------------------------------------------
+describe('R9-655 — con un restore vencido y todavia vivo, la compra no cobra a su lado', () => {
+  const sdk = Purchases as unknown as {
+    logIn: jest.Mock;
+    purchasePackage: jest.Mock;
+    restorePurchases: jest.Mock;
+    __reset: () => void;
+  };
+  const active = {
+    entitlements: {
+      active: {[ENTITLEMENT_ID]: {identifier: ENTITLEMENT_ID}},
+      all: {},
+    },
+  };
+  const inactive = {entitlements: {active: {}, all: {}}};
+  const pkg = {identifier: 'o1'} as never;
+  function track<T>(p: Promise<T>): {value?: T} {
+    const box: {value?: T} = {};
+    void p.then(v => (box.value = v));
+    return box;
+  }
+
+  beforeEach(async () => {
+    __resetForTests();
+    sdk.__reset();
+    await SecureStore.deleteItemAsync(ENTITLEMENT_CACHE_KEY);
+    await setPendingLinkUid(null);
+    __setApiKeyForTests('test-key');
+    await initialize();
+    sdk.purchasePackage.mockResolvedValue({customerInfo: active});
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.clearAllTimers();
+    jest.useRealTimers();
+  });
+
+  /**
+   * «Restaurar» no vuelve: a los 30 s la hoja recibe `error` y suelta su
+   * guarda. CONTROL: restorePurchases se pidio y sigue viva (`alive()`).
+   */
+  async function restoreTimedOutAndAlive(): Promise<{
+    answer: (info: unknown) => void;
+    reject: (err: unknown) => void;
+    alive: () => boolean;
+  }> {
+    let answer: (info: unknown) => void = () => undefined;
+    let reject: (err: unknown) => void = () => undefined;
+    let alive = true;
+    sdk.restorePurchases.mockImplementationOnce(() =>
+      new Promise((res, rej) => {
+        answer = res;
+        reject = rej;
+      }).finally(() => (alive = false)),
+    );
+    const restoring = track(restore());
+    await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS);
+    expect(restoring.value).toEqual({status: 'error'});
+    expect(sdk.restorePurchases).toHaveBeenCalledTimes(1);
+    expect(alive).toBe(true);
+    return {answer, reject, alive: () => alive};
+  }
+
+  it('un toque en un nivel con el restore vivo: no cobra mientras siga vivo, y al plazo da error sin cobrar', async () => {
+    const live = await restoreTimedOutAndAlive();
+
+    const outcome = track(purchaseUnlock(pkg));
+    await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS - 1);
+    expect(outcome.value).toBeUndefined();
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(1);
+    expect(outcome.value).toEqual({status: 'error', message: 'Timed out'});
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    // CONTROL: el restore seguia vivo todo ese tiempo.
+    expect(live.alive()).toBe(true);
+
+    // Si el restore responde despues, el intento vencido tampoco cobra.
+    live.answer(inactive);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+  });
+
+  it('el intento vencido no pide nada mas cuando el restore responde tarde (ni el reintento de un pendiente)', async () => {
+    await linkUser('ana');
+    const live = await restoreTimedOutAndAlive();
+    // Con el restore vivo entra carla y su logIn falla: queda anotada.
+    sdk.logIn.mockRejectedValueOnce({code: '10', message: 'network'});
+    await linkUser('carla');
+    await expect(getPendingLinkUid()).resolves.toBe('carla');
+
+    const outcome = track(purchaseUnlock(pkg));
+    await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS);
+    expect(outcome.value).toEqual({status: 'error', message: 'Timed out'});
+    sdk.logIn.mockClear();
+    live.answer(inactive);
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(sdk.logIn).not.toHaveBeenCalled();
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+  });
+
+  it('el restore vivo responde SIN ofrenda mientras la compra espera: recien entonces cobra, una vez', async () => {
+    const live = await restoreTimedOutAndAlive();
+
+    const outcome = track(purchaseUnlock(pkg));
+    await jest.advanceTimersByTimeAsync(5_000);
+    expect(live.alive()).toBe(true);
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    live.answer(inactive);
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(outcome.value).toEqual({status: 'success'});
+    expect(sdk.purchasePackage).toHaveBeenCalledTimes(1);
+  });
+
+  it('el restore vivo RECHAZA mientras la compra espera: la compra sigue y cobra', async () => {
+    const live = await restoreTimedOutAndAlive();
+
+    const outcome = track(purchaseUnlock(pkg));
+    await jest.advanceTimersByTimeAsync(5_000);
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    live.reject({code: '10', message: 'network'});
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(outcome.value).toEqual({status: 'success'});
+    expect(sdk.purchasePackage).toHaveBeenCalledTimes(1);
+  });
+
+  it('el restore vivo responde CON la ofrenda mientras la compra espera: no se cobra otra vez (alreadyOwned)', async () => {
+    const live = await restoreTimedOutAndAlive();
+
+    const outcome = track(purchaseUnlock(pkg));
+    await jest.advanceTimersByTimeAsync(5_000);
+    expect(live.alive()).toBe(true);
+    live.answer(active);
+    await jest.advanceTimersByTimeAsync(0);
+
+    // La respuesta tardia desbloqueo los extras: cobrar ahora seria pagar dos
+    // veces. `alreadyOwned` es lo que la hoja ya sabe tratar (restaura y lo dice).
+    expect(getLastKnownEntitlement()).toBe(true);
+    expect(outcome.value).toEqual({status: 'alreadyOwned'});
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+  });
+
+  it('CONTROL: un restore que ya respondio no frena nada, aunque no haya ofrenda', async () => {
+    sdk.restorePurchases.mockResolvedValueOnce(inactive);
+    const restoring = track(restore());
+    await jest.advanceTimersByTimeAsync(0);
+    expect(restoring.value).toEqual({status: 'notFound'});
+
+    const outcome = track(purchaseUnlock(pkg));
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(outcome.value).toEqual({status: 'success'});
+    expect(sdk.purchasePackage).toHaveBeenCalledTimes(1);
+  });
+
+  it('CONTROL: con los extras ya activos y ningun restore vivo, comprar sigue yendo a la tienda (como hoy)', async () => {
+    sdk.restorePurchases.mockResolvedValueOnce(active);
+    const restoring = track(restore());
+    await jest.advanceTimersByTimeAsync(0);
+    expect(restoring.value).toEqual({status: 'restored'});
+
+    const outcome = track(purchaseUnlock(pkg));
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(outcome.value).toEqual({status: 'success'});
+    expect(sdk.purchasePackage).toHaveBeenCalledTimes(1);
+  });
+});
