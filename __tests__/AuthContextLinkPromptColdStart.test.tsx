@@ -818,4 +818,109 @@ describe('R9-158 — con el dueño del almacén sin poder saberse, se pregunta',
       enColaPara: app.engine!.__getQueueForTests().map(q => q.uid),
     }).toEqual({enLaMarca: BETO, enColaPara: [BETO]});
   });
+
+  // R9-158, lo residual — con el dueño sin poder saberse se le pregunta
+  // tambien al dueño legitimo, y el texto hablaba de «una cuenta de Google ya
+  // registrada» sin decir que «Solo iniciar sesion» deja sus datos sin subir.
+  describe('el texto de la pregunta', () => {
+    const PROPIO = /No pudimos comprobar de qué cuenta son los datos/;
+    const AVISA = /se quedan en este dispositivo y no se suben a esa cuenta/;
+    const DE_SIEMPRE = /Encontramos una cuenta de Google ya registrada/;
+
+    /** The question's text, read while it is open; then «Solo iniciar sesión». */
+    async function textoDeLaPregunta(screen: Screen) {
+      const signIn = tapSignIn();
+      const asked = await waitFor(() => screen.getByText(JUST_SIGN_IN)).then(
+        () => true,
+        () => false,
+      );
+      const texto = {
+        asked,
+        propio: screen.queryByText(PROPIO) !== null,
+        avisa: screen.queryByText(AVISA) !== null,
+        deSiempre: screen.queryByText(DE_SIEMPRE) !== null,
+      };
+      if (asked) await answer(screen, JUST_SIGN_IN);
+      await act(async () => {
+        await signIn;
+      });
+      await settle();
+      return texto;
+    }
+
+    it.each([
+      ['la marca ilegible', () => markerUnreadable()],
+      [
+        'un reclamo de otro proceso que no llego a la marca',
+        () => AsyncStorage.setItem(`${OWNER}:claiming`, 'otra-cuenta'),
+      ],
+    ])(
+      '%s: el texto propio, que no nombra una cuenta ya registrada y dice que hace «Solo iniciar sesion»',
+      async (_caso, arm) => {
+        // The rightful owner's first sign-in: the store was never claimed.
+        await AsyncStorage.removeItem(OWNER);
+        await arm();
+        const screen = launch();
+        await rehydrate();
+
+        // Sin el texto propio: propio y avisa false, deSiempre true.
+        expect(await textoDeLaPregunta(screen)).toEqual({
+          asked: true,
+          propio: true,
+          avisa: true,
+          deSiempre: false,
+        });
+        expect(account(screen)).toBe('google');
+      },
+    );
+
+    it('control — una marca de antes (sin la clave del reclamo) que nombra a otra cuenta: el texto de siempre', async () => {
+      // The harness's own start: Ana's marker, written by a version with no
+      // claim key.
+      const screen = launch();
+      await rehydrate();
+
+      expect({
+        reclamo: await AsyncStorage.getItem(`${OWNER}:claiming`), // CONTROL
+        ...(await textoDeLaPregunta(screen)),
+      }).toEqual({
+        reclamo: null,
+        asked: true,
+        propio: false,
+        avisa: false,
+        deSiempre: true,
+      });
+    });
+
+    it('control — el reclamo que falla es el de la cuenta que la marca ya nombra: su dueño sigue sabido, el texto de siempre', async () => {
+      // Ana's session is restored and her claim fails; the marker already
+      // says Ana. She signs out, and signs in again in the same process.
+      claimsFail();
+      mockCurrentUser = {uid: ANA, isAnonymous: false};
+      const screen = launch();
+      await rehydrate();
+      await settle();
+      await act(async () => {
+        await app.auth!.signOut();
+      });
+      mockCurrentUser = {uid: 'anon-de-ana', isAnonymous: true};
+      await rehydrate();
+      expect(account(screen)).toBe('anonymous');
+
+      // Sin `failedFor`: propio true (dueño desconocido por un reclamo que no
+      // cambiaba nada).
+      expect({
+        reclamosFallidos: failedClaims >= 2, // CONTROL
+        enLaMarca: await realGet(OWNER), // CONTROL
+        ...(await textoDeLaPregunta(screen)),
+      }).toEqual({
+        reclamosFallidos: true,
+        enLaMarca: ANA,
+        asked: true,
+        propio: false,
+        avisa: false,
+        deSiempre: true,
+      });
+    });
+  });
 });

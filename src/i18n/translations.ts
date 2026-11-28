@@ -3978,6 +3978,8 @@ export const translations = {
         'Encontramos una cuenta de Google ya registrada. Tienes {{count}} cambios locales en este dispositivo. ¿Quieres migrarlos a esa cuenta?',
       migrationBodyUnread:
         'Encontramos una cuenta de Google ya registrada. No pudimos contar los cambios locales de este dispositivo. ¿Quieres migrarlos a esa cuenta?',
+      migrationBodyUnknownOwner:
+        'No pudimos comprobar de qué cuenta son los datos guardados en este dispositivo. ¿Quieres migrarlos a la cuenta con la que inicias sesión? Si eliges «Solo iniciar sesión», se quedan en este dispositivo y no se suben a esa cuenta.',
       migrationYes: 'Migrar',
       migrationNo: 'Solo iniciar sesión',
       migrationDoneToast: 'Datos locales migrados a tu cuenta',
@@ -10576,6 +10578,8 @@ export const translations = {
         'We found an existing Google account. You have {{count}} local changes on this device. Do you want to migrate them to that account?',
       migrationBodyUnread:
         'We found an existing Google account. We could not count the local changes on this device. Do you want to migrate them to that account?',
+      migrationBodyUnknownOwner:
+        'We could not check which account the data saved on this device belongs to. Do you want to migrate it to the account you are signing in with? If you choose “Just sign in”, it stays on this device and is not uploaded to that account.',
       migrationYes: 'Migrate',
       migrationNo: 'Just sign in',
       migrationDoneToast: 'Local data migrated to your account',
