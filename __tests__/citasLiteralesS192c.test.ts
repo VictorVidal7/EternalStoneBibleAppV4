@@ -14,6 +14,10 @@
 import {DatabaseSync} from 'node:sqlite';
 import * as path from 'path';
 
+import {
+  SCRIPTURE_PRAYERS,
+  getScripturePrayersByCategory,
+} from '../src/features/prayer/scripturePrayers';
 import {translations} from '../src/i18n/translations';
 import {PRAYER_REMINDER_COPY} from '../src/lib/notifications/prayerReminderCopy';
 
@@ -221,5 +225,39 @@ describe('R9-523 — Datos bíblicos: las citas entre comillas son literales y e
     expect(en['dan-to-beersheba'].detail).toContain(
       `${web.reversed} of them in reverse`,
     );
+  });
+});
+
+describe('R9-504 — orar la Escritura: la sección «Salmos que la Escritura titula "oración"» solo trae los que su título llama así', () => {
+  // Los títulos no están en la base (RVR1960 y WEB no los traen como
+  // versículo): los midió la sonda `c21-conteos.cjs.txt` sobre el pack BSB,
+  // que pone el título en el versículo 1. 86: «A prayer of David»; 90: «A
+  // prayer of Moses the man of God»; 102: «A prayer of one who is afflicted…»;
+  // 142: «A Maskil of David, when he was in the cave. A prayer». El 51 dice
+  // «For the choirmaster. A Psalm of David. When Nathan the prophet came to
+  // him…»: un salmo, no «oración».
+  const TITLED_A_PRAYER = ['psalm-86', 'psalm-90', 'psalm-102', 'psalm-142'];
+
+  it('la sección de los titulados «oración» son esos cuatro, sin el 51', () => {
+    expect(getScripturePrayersByCategory('psalms').map(p => p.id)).toEqual(
+      TITLED_A_PRAYER,
+    );
+  });
+
+  it('el Salmo 51 no se pierde: sigue en el catálogo, entero, en «Otras oraciones del Antiguo Testamento»', () => {
+    const psalm51 = SCRIPTURE_PRAYERS.find(p => p.id === 'psalm-51');
+    expect(psalm51?.category).toBe('ot');
+    expect(psalm51?.refs).toHaveLength(19);
+    expect(psalm51?.refs[0]).toBe('Psalms/51/1');
+    expect(getScripturePrayersByCategory('ot').map(p => p.id)).toContain(
+      'psalm-51',
+    );
+  });
+
+  it('los textos propios del Salmo 51 no dicen que la Escritura lo titule «oración»', () => {
+    for (const lang of ['es', 'en'] as const) {
+      const own = translations[lang].scripturePrayer.passages['psalm-51'];
+      expect(`${own.title} ${own.context}`).not.toMatch(/oraci[oó]n|prayer/i);
+    }
   });
 });
