@@ -1683,6 +1683,18 @@ export async function importBackup(
       'searchHistory',
     );
   }
+  // R9-650 — the reader preferences and the theme. What a degraded export
+  // leaves of them is «absent» (`{}`, `null`), so none of the keys below
+  // reached `queuePair` and nothing reported them: the import called
+  // restored a file whose preferences the export could not read. Reported
+  // here, once each, under the names a restore gives them (the two keys of
+  // the reader preferences are one section; the theme's share one label).
+  const readerPreferencesUnread =
+    wasDegraded('readerPreferences') || wasDegraded('readerPreferencesFull');
+  if (readerPreferencesUnread) failedSections.push('readerPreferences');
+  const appThemeUnread = wasDegraded('appTheme');
+  if (appThemeUnread) failedSections.push('appThemeMode', 'appColorTheme');
+
   if (sideBySideIn !== null) {
     // `buildBackup` labels the sideBySide key 'readerPreferences'.
     queuePair(
@@ -1697,10 +1709,11 @@ export async function importBackup(
       KEYS.readerPreferences,
       JSON.stringify(user.readerPreferencesFull),
       'readerPreferencesFull',
-      'readerPreferences',
+      // A section with a key unread is not «restored», whatever this writes.
+      readerPreferencesUnread ? null : 'readerPreferences',
     );
   }
-  if (appThemeModeIn) {
+  if (appThemeModeIn && !appThemeUnread) {
     queuePair(KEYS.appThemeMode, appThemeModeIn, 'appTheme', 'appThemeMode');
   }
   // R9-410 — a string is not a color theme: `constructor` (a hand-edited or
@@ -1708,7 +1721,7 @@ export async function importBackup(
   // render, above the ErrorBoundary, at the restore and on every launch
   // after it. A name this build does not have (also a newer build's theme)
   // fails its section and leaves the device's own.
-  if (appColorThemeIn) {
+  if (appColorThemeIn && !appThemeUnread) {
     if (isColorTheme(appColorThemeIn)) {
       queuePair(
         KEYS.appColorTheme,
