@@ -288,14 +288,20 @@ export default function PrepTableScreen() {
   // label, right next to the back button; easy to overlook entirely.
   const headerActionsHint = useContextualHint('prepHeaderActions');
 
-  const params = useLocalSearchParams<{
+  // R9-461 — a repeated key (`?k=a&k=b`) arrives as an array, not the string
+  // the type says: drop it (as if absent) instead of crashing the render.
+  const params = Object.fromEntries(
+    Object.entries(useLocalSearchParams()).filter(
+      ([, v]) => typeof v === 'string',
+    ),
+  ) as {
     book?: string;
     chapter?: string;
     startVerse?: string;
     endVerse?: string;
     verse?: string;
     version?: string;
-  }>();
+  };
   const book = params.book ?? '';
   const chapter = Number(params.chapter ?? 0);
   const paramStart = Number(params.startVerse ?? params.verse ?? 0);

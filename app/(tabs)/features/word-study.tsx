@@ -33,6 +33,7 @@ import {haptics} from '@lib/haptics';
 import {useTheme} from '@hooks/useTheme';
 import {centeredMaxWidth} from '@/styles/responsive';
 import {useLanguage} from '@hooks/useLanguage';
+import {useBibleVersion} from '@hooks/useBibleVersion';
 import {getBookById} from '@/constants/bible';
 import {MiniBarChart} from '@components/charts/MiniBarChart';
 import {ContextualHintBanner} from '@components/hints/ContextualHintBanner';
@@ -82,13 +83,23 @@ export default function WordStudyScreen() {
   const {open: openOfferingSheet} = useOfferingSheet();
   const w = t.wordStudy;
   const o = t.originals;
-  const params = useLocalSearchParams<{
+  // R9-461 — a repeated key (`?k=a&k=b`) arrives as an array, not the string
+  // the type says: drop it (as if absent) instead of crashing the render.
+  const params = Object.fromEntries(
+    Object.entries(useLocalSearchParams()).filter(
+      ([, v]) => typeof v === 'string',
+    ),
+  ) as {
     strongs?: string;
     version?: string;
     gloss?: string;
-  }>();
+  };
+  const {selectedVersion} = useBibleVersion();
   const strongs = (params.strongs ?? '').trim();
-  const version = params.version;
+  // R9-436 — without a `version` param (Datos bíblicos opens this screen with
+  // only `strongs`), the reader's version, not a fixed RVR1960: the snippets
+  // and the book names (below) follow it.
+  const version = params.version ?? selectedVersion.id;
   const seedGloss = params.gloss?.trim() || null;
   // Verse references follow the reading version's language (RVR1960 → "Juan"),
   // matching Home's book-name pattern. Falls back to the UI language (not a
@@ -139,6 +150,11 @@ export default function WordStudyScreen() {
   const [snippetCache, setSnippetCache] = useState<
     Record<string, string | null>
   >({});
+  // R9-436 — the version is part of the key: this screen stays mounted (a
+  // tab) and the reader's version can change under it; a snippet fetched in
+  // the old one must not answer for the new one.
+  const snippetKey = (occ: StrongsOccurrence) =>
+    `${version}|${occurrenceSnippetKey(occ)}`;
 
   useEffect(() => {
     let cancelled = false;
@@ -231,19 +247,16 @@ export default function WordStudyScreen() {
   // (see the reset effect above) rather than mixing snippets across lists.
   useEffect(() => {
     const windowed = filteredOccurrences.slice(0, snippetWindow);
-    const toFetch = windowed.filter(
-      occ => !(occurrenceSnippetKey(occ) in snippetCache),
-    );
+    const toFetch = windowed.filter(occ => !(snippetKey(occ) in snippetCache));
     if (toFetch.length === 0) return;
     let cancelled = false;
     (async () => {
-      const resolvedVersion = version ?? 'RVR1960';
       const entries = await Promise.all(
         toFetch.map(
           async occ =>
             [
-              occurrenceSnippetKey(occ),
-              await getOccurrenceSnippet(occ, resolvedVersion),
+              snippetKey(occ),
+              await getOccurrenceSnippet(occ, version),
             ] as const,
         ),
       );
@@ -351,7 +364,7 @@ export default function WordStudyScreen() {
   );
 
   const renderOccurrence = (occ: StrongsOccurrence, key: string) => {
-    const snippet = snippetCache[occurrenceSnippetKey(occ)];
+    const snippet = snippetCache[snippetKey(occ)];
     return (
       <TouchableOpacity
         key={key}

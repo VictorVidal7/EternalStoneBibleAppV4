@@ -83,7 +83,13 @@ export default function PrepHistoryScreen() {
   // passage's key (mirrors series/index.tsx's own `passageKey` param) —
   // when present, re-ranks the preacher's OWN past preps by relevance to
   // that passage; reorder only, never a filter (see prepRelevance.ts).
-  const params = useLocalSearchParams<{relevantToPassageKey?: string}>();
+  // R9-461 — a repeated key (`?k=a&k=b`) arrives as an array, not the string
+  // the type says: drop it (as if absent) instead of crashing the render.
+  const params = Object.fromEntries(
+    Object.entries(useLocalSearchParams()).filter(
+      ([, v]) => typeof v === 'string',
+    ),
+  ) as {relevantToPassageKey?: string};
   const relevantThemeIds = useMemo(() => {
     const parsed = params.relevantToPassageKey
       ? parsePassageKey(params.relevantToPassageKey)

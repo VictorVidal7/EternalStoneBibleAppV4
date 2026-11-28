@@ -103,11 +103,7 @@ export default function SettingsScreen() {
   const syncIndicator = useMemo(() => {
     if (!syncCtx || !user || user.isAnonymous) return null;
     const {state} = syncCtx;
-    if (state.pendingWrites > 0) {
-      return state.pendingWrites === 1
-        ? t.sync.syncingSingular
-        : t.sync.syncing.replace('{{count}}', String(state.pendingWrites));
-    }
+    // R9-440 — offline first: a queue with no connection is not «syncing».
     if (!state.isOnline) {
       if (state.pendingWrites === 1) return t.sync.offlineWithQueueSingular;
       if (state.pendingWrites > 1)
@@ -116,6 +112,11 @@ export default function SettingsScreen() {
           String(state.pendingWrites),
         );
       return t.sync.offline;
+    }
+    if (state.pendingWrites > 0) {
+      return state.pendingWrites === 1
+        ? t.sync.syncingSingular
+        : t.sync.syncing.replace('{{count}}', String(state.pendingWrites));
     }
     if (state.lastSyncedAt == null) return t.sync.waiting;
     const secsAgo = Math.max(
@@ -591,10 +592,10 @@ export default function SettingsScreen() {
                   <View style={styles.syncRow}>
                     <Ionicons
                       name={
-                        syncCtx?.state.pendingWrites
-                          ? 'cloud-upload-outline'
-                          : !syncCtx?.state.isOnline
-                            ? 'cloud-offline-outline'
+                        !syncCtx?.state.isOnline
+                          ? 'cloud-offline-outline'
+                          : syncCtx?.state.pendingWrites
+                            ? 'cloud-upload-outline'
                             : 'cloud-done-outline'
                       }
                       size={14}

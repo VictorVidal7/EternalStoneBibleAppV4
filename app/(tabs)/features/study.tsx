@@ -16,7 +16,7 @@
  * Para la gloria de Dios Todopoderoso ✨
  */
 
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {
   View,
   Text,
@@ -29,10 +29,10 @@ import {Stack, useLocalSearchParams, useRouter} from 'expo-router';
 import {Ionicons} from '@expo/vector-icons';
 import {LinearGradient} from 'expo-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import {useTheme} from '@hooks/useTheme';
 import {centeredMaxWidth} from '@/styles/responsive';
 import {useLanguage} from '@hooks/useLanguage';
+import {useBibleVersion} from '@hooks/useBibleVersion';
 import {haptics} from '@lib/haptics';
 import {AppText} from '@components/ui/AppText';
 import {ExpandableVerseText} from '@components/ui/ExpandableVerseText';
@@ -68,8 +68,6 @@ interface StudyRow {
   verse: number;
   text: string | null;
 }
-
-const VERSION_KEY = '@bible_version';
 
 /** Resolve a canonical "EnglishBook/Chapter/Verse" key to a display row. */
 async function resolveRow(
@@ -149,13 +147,20 @@ export default function StudyScreen() {
     nav?: {book: string; chapter: number; verse: number};
   } | null>(null);
 
+  // R9-558 — without a `version` param, the reader's version. It used to
+  // read `@bible_version` from disk, which can name a version this device
+  // lacks (a reset by an older build, a restored backup): «text not
+  // available» on every row while the reader had fallen back. The version is
+  // a dependency of the load, and only the newest run may land (the pattern
+  // of R9-525).
+  const {selectedVersion} = useBibleVersion();
+  const loadRunRef = useRef(0);
   const load = useCallback(async () => {
+    const runId = ++loadRunRef.current;
+    const isStale = () => loadRunRef.current !== runId;
     try {
       setStatus('loading');
-      const version =
-        params.version ??
-        (await AsyncStorage.getItem(VERSION_KEY)) ??
-        'RVR1960';
+      const version = params.version ?? selectedVersion.id;
       // Book names follow the READING version's language, not the app interface
       // language: a verse shown in RVR1960 reads "2 Corintios 4:14", not
       // "2 Corinthians 4:14", even when the UI is English (and vice-versa) —
@@ -164,6 +169,7 @@ export default function StudyScreen() {
       const bookLang = christLangForVersion(version);
       // Curated two-way web + the broad bundled cross-reference web (RUMBO #3).
       const conns = await getMergedStudyConnections(book, chapter, verse);
+      if (isStale()) return;
       setConnections(conns);
       const focusKey = conns.focus ?? `${book}/${chapter}/${verse}`;
       const [focus, refs, refBy] = await Promise.all([
@@ -175,6 +181,7 @@ export default function StudyScreen() {
           conns.referencedBy.map(k => resolveRow(k, version, bookLang)),
         ),
       ]);
+      if (isStale()) return;
       setFocusRow(focus);
       setReferences(refs);
       setReferencedBy(refBy);
@@ -214,6 +221,7 @@ export default function StudyScreen() {
             fulfillmentText = frow?.text ?? undefined;
           }
         }
+        if (isStale()) return;
         setChrist({
           note,
           cardTitle: cc.cardTitle,
@@ -228,13 +236,14 @@ export default function StudyScreen() {
       }
       setStatus('ready');
     } catch (err) {
+      if (isStale()) return;
       logger.error('Study load failed', err as Error, {
         component: 'StudyScreen',
         action: 'load',
       });
       setStatus('error');
     }
-  }, [params.version, book, chapter, verse]);
+  }, [params.version, selectedVersion.id, book, chapter, verse]);
 
   useEffect(() => {
     load();

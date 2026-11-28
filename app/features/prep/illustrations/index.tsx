@@ -124,7 +124,13 @@ export default function PrepIllustrationsListScreen() {
   const saveError = t.prepTable.saveError;
   const bookLang = selectedVersion.language === 'es' ? 'es' : 'en';
 
-  const params = useLocalSearchParams<{insertPassageKey?: string}>();
+  // R9-461 — a repeated key (`?k=a&k=b`) arrives as an array, not the string
+  // the type says: drop it (as if absent) instead of crashing the render.
+  const params = Object.fromEntries(
+    Object.entries(useLocalSearchParams()).filter(
+      ([, v]) => typeof v === 'string',
+    ),
+  ) as {insertPassageKey?: string};
 
   const [status, setStatus] = useState<Status>('loading');
   const [illustrationsMap, setIllustrationsMap] =

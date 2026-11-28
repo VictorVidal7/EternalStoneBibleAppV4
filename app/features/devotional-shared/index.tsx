@@ -177,6 +177,13 @@ export default function SharedDevotionalScreen() {
     });
   };
 
+  // R9-457 — a shared link opened cold leaves nothing below this screen:
+  // router.back() alone did nothing (the recipe of dbd9a2f).
+  const goBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/' as never);
+  };
+
   // ── Invalid / unsupported payload ──
   if (!bundle) {
     return (
@@ -184,7 +191,7 @@ export default function SharedDevotionalScreen() {
         <Stack.Screen options={{headerShown: false}} />
         <View style={[styles.header, {paddingTop: insets.top + 12}]}>
           <TouchableOpacity
-            onPress={() => router.back()}
+            onPress={goBack}
             style={[styles.backBtn, {borderColor: colors.border}]}
             accessibilityRole="button"
             accessibilityLabel={t.bible.back}
@@ -237,7 +244,7 @@ export default function SharedDevotionalScreen() {
         style={[styles.gradientHeader, {paddingTop: insets.top + 12}]}>
         <View style={styles.headerTopRow}>
           <TouchableOpacity
-            onPress={() => router.back()}
+            onPress={goBack}
             style={styles.headerCircle}
             accessibilityRole="button"
             accessibilityLabel={t.bible.back}>
@@ -270,7 +277,18 @@ export default function SharedDevotionalScreen() {
               {backgroundColor: colors.card, borderColor: colors.primary},
             ]}
             accessibilityRole="button"
-            accessibilityLabel={`${focus.bookDisplay} ${focus.chapter}:${focus.verse}`}>
+            // R9-542 — the label is what the card shows (the note included:
+            // a fixed label replaced it); what a tap does goes in the hint.
+            accessibilityLabel={[
+              statusLine,
+              `${dv.dayN.replace('{{n}}', String(focusIdx + 1))} · ${formatDate(focus.dateISO, language)}`,
+              `${focus.bookDisplay} ${focus.chapter}:${focus.verse}`,
+              focus.text,
+              focus.note,
+            ]
+              .filter(Boolean)
+              .join('. ')}
+            accessibilityHint={dv.openVerseHint}>
             <View style={styles.todayTopRow}>
               <View
                 style={[styles.todayBadge, {backgroundColor: colors.primary}]}>
@@ -321,10 +339,17 @@ export default function SharedDevotionalScreen() {
                     isFocus && {borderColor: colors.primary},
                   ]}
                   accessibilityRole="button"
-                  accessibilityLabel={`${dv.dayN.replace(
-                    '{{n}}',
-                    String(row.index + 1),
-                  )}: ${row.bookDisplay} ${row.chapter}:${row.verse}`}>
+                  // R9-542 — the label is what the row shows (the note
+                  // included); what a tap does goes in the hint.
+                  accessibilityLabel={[
+                    dv.dayN.replace('{{n}}', String(row.index + 1)),
+                    `${row.bookDisplay} ${row.chapter}:${row.verse}`,
+                    row.text,
+                    row.note,
+                  ]
+                    .filter(Boolean)
+                    .join('. ')}
+                  accessibilityHint={dv.openVerseHint}>
                   <View style={styles.dayRowHead}>
                     <Text style={[styles.dayRowDay, {color: colors.primary}]}>
                       {dv.dayN.replace('{{n}}', String(row.index + 1))}

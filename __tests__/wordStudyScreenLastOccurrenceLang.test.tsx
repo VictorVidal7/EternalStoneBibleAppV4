@@ -38,6 +38,11 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({strongs: 'H3665'}),
 }));
 
+// R9-436 — the screen reads the reading version (the fallback without a`n// `version` param).
+jest.mock('../src/hooks/useBibleVersion', () => ({
+  useBibleVersion: () => ({selectedVersion: {id: 'RVR1960', language: 'es'}}),
+}));
+
 jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));
 
 jest.mock('expo-linear-gradient', () => {

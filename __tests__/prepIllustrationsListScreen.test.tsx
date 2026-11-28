@@ -633,3 +633,13 @@ describe('PrepIllustrationsListScreen — Tanda 4', () => {
     });
   });
 });
+
+// R9-461 — a repeated key (`?insertPassageKey=a&insertPassageKey=b`) arrives
+// as an array: `parsePassageKey` threw in the render.
+describe('R9-461 — a repeated insertPassageKey does not take the screen down', () => {
+  it('mounts with the key repeated (the free teaser shows)', async () => {
+    mockParams = {insertPassageKey: ['John/3/16', 'John/3/16']} as never;
+    const {findByText} = renderScreen();
+    expect(await findByText(h.lockedTitle)).toBeTruthy();
+  });
+});
