@@ -137,22 +137,45 @@ export const AudioChapterAdvancer: React.FC = () => {
     // R9-426 — only positive signs of the user stepping in abort: the refs
     // can lag a render, but a lagging value is the chapter-end state, which
     // never reads as hidden, paused or playing.
-    const finishedVerses = versesRef.current;
     const userSteppedIn = () =>
       !isVisibleRef.current || isPausedRef.current || isPlayingRef.current;
+    // R9-656 — "replaced" means another chapter or a list, not the same
+    // chapter reloaded: the reader's version re-sync reloads the finished
+    // chapter in the new version (a new array, maybe another book name), and
+    // that must not swallow the advance. Identity is the book id + chapter.
+    const stillOnFinishedChapter = () => {
+      const tail = versesRef.current[versesRef.current.length - 1];
+      return (
+        queueModeRef.current === 'chapter' &&
+        !!tail &&
+        tail.chapter === last.chapter &&
+        getBookByName(tail.book)?.id === bookInfo.id
+      );
+    };
     let cancelled = false;
     void (async () => {
       try {
         await bibleDB.initialize();
-        const raw = await bibleDB.getChapter(
+        let versionId = versionRef.current.id;
+        let raw = await bibleDB.getChapter(
           target.bookId,
           target.chapter,
-          versionRef.current.id,
+          versionId,
         );
+        // R9-656 — the version changed while the DB read ran (the re-sync
+        // above): read the next chapter again in the version now selected.
+        while (!cancelled && versionRef.current.id !== versionId) {
+          versionId = versionRef.current.id;
+          raw = await bibleDB.getChapter(
+            target.bookId,
+            target.chapter,
+            versionId,
+          );
+        }
         if (cancelled || raw.length === 0) return;
         // Closed, paused or replaced while the DB read ran: loadChapter would
         // reopen the player (and the play below would start it).
-        if (userSteppedIn() || versesRef.current !== finishedVerses) {
+        if (userSteppedIn() || !stillOnFinishedChapter()) {
           logger.info('Auto-advance dropped: the user stepped in');
           return;
         }
