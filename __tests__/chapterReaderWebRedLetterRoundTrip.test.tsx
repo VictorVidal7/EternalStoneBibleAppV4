@@ -268,10 +268,21 @@ describe('R9-150 — back from B to A never pairs A offsets with B text', () => 
   });
 
   it('B’s pack still IN FLIGHT', async () => {
-    const pairs = await roundTrip(() => new Promise(() => {}));
+    let settle: (v: unknown) => void = () => {};
+    const pairs = await roundTrip(
+      () =>
+        new Promise(resolve => {
+          settle = resolve;
+        }),
+    );
     expect(pairs.filter(p => p.offsetsFor !== p.textFrom)).toEqual([]);
     expect(
       pairs.some(p => p.offsetsFor === 'RVR1960' && p.textFrom === 'RVR1960'),
     ).toBe(true);
+    // Let WEB's fetch land (as a failure) so the module's 30 s pack timeout
+    // does not outlive the test.
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    settle({ok: false, status: 503, json: async () => []});
+    await waitFor(() => expect(console.warn).toHaveBeenCalled());
   });
 });
