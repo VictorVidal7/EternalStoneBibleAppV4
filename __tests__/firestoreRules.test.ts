@@ -12,11 +12,19 @@
  * rules from this file AND reading the live ones back: the point of R9-4 is
  * that the repo says what the console enforces.
  *
+ * R9-136 (only the draft): `firestore.rules.draft` holds the stricter rules
+ * proposed in session 169 (a list of collections, generous size caps). It is
+ * NOT published and `firebase.json` must not point at it until App Check is
+ * in and Victor approves each live step. Its collection list is tied here to
+ * the one the app wipes on account deletion, so a new collection cannot be
+ * forgotten in it.
+ *
  * @jest-environment node
  */
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
+import {USER_DATA_COLLECTIONS} from '@lib/sync/deleteAccountData';
 
 const ROOT = path.join(__dirname, '..');
 const LIVE_RULES_SHA256 =
@@ -52,5 +60,50 @@ describe('R9-4: the Firestore rules are versioned', () => {
     expect(text).toContain('request.auth.uid == uid');
     // The only `allow` is the owner's.
     expect(text.match(/\ballow\b/g)).toHaveLength(1);
+  });
+});
+
+/** The quoted names inside `function <name>(c) { ... c in [ ... ] ... }`. */
+function listedIn(source: string, fn: string): string[] {
+  const body = new RegExp('function ' + fn + '\\(c\\)\\s*\\{([^}]*)\\}').exec(
+    source,
+  );
+  if (!body) throw new Error('no function ' + fn + ' in the draft');
+  const list = /c in \[([^\]]*)\]/.exec(body[1]);
+  if (!list) throw new Error('no `c in [...]` in ' + fn);
+  return Array.from(list[1].matchAll(/'([^']+)'/g), m => m[1]);
+}
+
+describe('R9-136: the stricter rules are a draft, not what deploys', () => {
+  const DRAFT = 'firestore.rules.draft';
+  const draft = (): string => fs.readFileSync(path.join(ROOT, DRAFT), 'utf8');
+
+  it('the draft exists and firebase.json does not point at it', () => {
+    expect(fs.existsSync(path.join(ROOT, DRAFT))).toBe(true);
+    expect(pointedRulesFile()).not.toBe(DRAFT);
+    // And the file that does deploy is not the draft under another name.
+    const pointed = fs.readFileSync(path.join(ROOT, 'firestore.rules'), 'utf8');
+    expect(pointed).not.toBe(draft());
+  });
+
+  it('the draft knows exactly the collections the app keeps per user', () => {
+    // A collection the draft forgot would be default-deny once published:
+    // every write to it rejected, retried and discarded (R9-33).
+    const source = draft();
+    const known = [
+      ...listedIn(source, 'syncedCollection'),
+      ...listedIn(source, 'knownCollection'),
+    ];
+    expect([...known].sort()).toEqual([...USER_DATA_COLLECTIONS].sort());
+  });
+
+  it('the draft still keeps every document under its owner', () => {
+    const source = draft();
+    expect(source).toContain("rules_version = '2';");
+    expect(source).toContain('request.auth != null && request.auth.uid == uid');
+    // Every `allow` goes through the owner check.
+    const allows = source.match(/^\s*allow [^:]+: if (.*)$/gm) ?? [];
+    expect(allows.length).toBeGreaterThanOrEqual(2);
+    for (const line of allows) expect(line).toContain('signedInOwner(uid)');
   });
 });
