@@ -27,6 +27,7 @@ import {haptics} from '@lib/haptics';
 
 import {BIBLE_BOOKS} from '@/constants/bible';
 import {parseReference} from '@/lib/references/parseReference';
+import {foldDiacritics} from '@/lib/search/highlightMatches';
 import {useTheme} from '@hooks/useTheme';
 import {centeredMaxWidth} from '@/styles/responsive';
 import {useLanguage} from '@hooks/useLanguage';
@@ -91,11 +92,13 @@ export default function BibleScreen() {
     if (searchQuery.trim() === '') {
       setFilteredBooks(BIBLE_BOOKS);
     } else {
-      const query = searchQuery.toLowerCase();
+      // R9-568 — fold accents (and case) on both sides, like the other
+      // searches: «exodo» finds «Éxodo».
+      const query = foldDiacritics(searchQuery);
       const filtered = BIBLE_BOOKS.filter(
         book =>
-          book.name.toLowerCase().includes(query) ||
-          book.nameEn.toLowerCase().includes(query),
+          foldDiacritics(book.name).includes(query) ||
+          foldDiacritics(book.nameEn).includes(query),
       );
       setFilteredBooks(filtered);
     }

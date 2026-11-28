@@ -39,6 +39,7 @@ import {AppText} from '@components/ui/AppText';
 import {focusTrapProps, a11yHiddenProps} from '@lib/a11y/focusTrap';
 import bibleDB from '@lib/database';
 import {BIBLE_BOOKS} from '@/constants/bible';
+import {foldDiacritics} from '@/lib/search/highlightMatches';
 import type {BibleBook, BibleVerse} from '@/types/bible';
 import {
   borderRadius,
@@ -98,15 +99,16 @@ export const MemoryVersePickerSheet: React.FC<Props> = ({
   }, [visible, reset]);
 
   const filteredBooks = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    // R9-568 — fold accents (and case) on both sides: «exodo» finds «Éxodo».
+    const q = foldDiacritics(search.trim());
     return BIBLE_BOOKS.filter(book => {
       if (testamentFilter !== 'all' && book.testament !== testamentFilter) {
         return false;
       }
       if (!q) return true;
       return (
-        book.name.toLowerCase().includes(q) ||
-        book.nameEn.toLowerCase().includes(q)
+        foldDiacritics(book.name).includes(q) ||
+        foldDiacritics(book.nameEn).includes(q)
       );
     });
   }, [search, testamentFilter]);
