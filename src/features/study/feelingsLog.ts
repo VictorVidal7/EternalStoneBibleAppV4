@@ -25,8 +25,13 @@ export interface FeelingsLog {
   days: Record<string, string>;
 }
 
-/** 12 weeks of history — enough for a quarter's mood line, small forever. */
-export const FEELINGS_RETENTION_DAYS = 84;
+/**
+ * 17 weeks of history — the "Mi lectura" heatmap's week columns
+ * (`HEATMAP_WEEKS`), so the mood strip under it never shows a week the log
+ * already dropped as "no check-in" (R9-532; it was 84 days, 12 weeks). Still
+ * small forever.
+ */
+export const FEELINGS_RETENTION_DAYS = 119;
 
 /** Local-day key for a timestamp (the listeningStats key format). */
 export const feelingsDateKey = localDayKey;
@@ -121,8 +126,8 @@ export function hasAnyMood(days: MoodDay[]): boolean {
  *
  * Powers the mood strip under the activity heatmap: the screen passes each
  * heatmap week-column's day keys, so the strip aligns with the grid BY
- * CONSTRUCTION (same cells, same chunking — retention 84d = the heatmap's
- * 12-week window).
+ * CONSTRUCTION (same cells, same chunking — retention 119d = the heatmap's
+ * 17-week window).
  */
 export function moodForDateKeys(
   log: FeelingsLog,
