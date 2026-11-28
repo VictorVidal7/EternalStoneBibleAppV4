@@ -25,6 +25,7 @@ import {
   forgetSessionAccount,
   __resetForTests,
   __setApiKeyForTests,
+  STORE_CALL_TIMEOUT_MS,
 } from '../src/lib/offering/offeringService';
 import {
   ENTITLEMENT_CACHE_KEY,
@@ -556,6 +557,88 @@ describe('offeringService', () => {
         // `noEntitlementInfo` no trae `nonSubscriptionTransactions`.
         mockPurchases.restorePurchases.mockResolvedValueOnce(noEntitlementInfo);
         await expect(restore()).resolves.toEqual({status: 'notFound'});
+      });
+
+      // R9-585 — filas 8, 10 y 10b de la matriz de la 147: el filtro iba por
+      // la negativa (todo lo que no es donación), y una compra ajena o una
+      // transacción sin id decían «Tu ofrenda ya está registrada». Ahora
+      // cuenta solo un producto de los paquetes de la oferta; si la oferta no
+      // se puede leer, vuelve a la regla vieja (R9-574 primero).
+      describe('R9-585 — solo cuenta un producto de la oferta', () => {
+        const offeringWith = (...productIds: string[]) => ({
+          all: {
+            default: {
+              availablePackages: productIds.map((id, i) => ({
+                identifier: `$rc_tier_${i + 1}`,
+                product: {identifier: id},
+              })),
+            },
+          },
+        });
+        const restoreWith = async (txs: unknown[]) => {
+          __setApiKeyForTests('test-key');
+          await initialize();
+          mockPurchases.restorePurchases.mockResolvedValueOnce({
+            ...noEntitlementInfo,
+            nonSubscriptionTransactions: txs,
+          });
+          return restore();
+        };
+
+        beforeEach(() => {
+          mockPurchases.__setOfferings(
+            offeringWith('ofrenda_1', 'ofrenda_2', 'ofrenda_3'),
+          );
+        });
+
+        it('fila 8: solo un producto que no es ofrenda ni donación es notFound', async () => {
+          await expect(restoreWith([tx('otro_producto')])).resolves.toEqual({
+            status: 'notFound',
+          });
+        });
+
+        it('fila 10: una transacción sin productIdentifier es notFound', async () => {
+          await expect(
+            restoreWith([{transactionIdentifier: 'tx-x', purchaseDate: 'x'}]),
+          ).resolves.toEqual({status: 'notFound'});
+        });
+
+        it('fila 10b (control): solo allPurchasedProductIdentifiers no cuenta', async () => {
+          __setApiKeyForTests('test-key');
+          await initialize();
+          mockPurchases.restorePurchases.mockResolvedValueOnce({
+            ...noEntitlementInfo,
+            allPurchasedProductIdentifiers: ['ofrenda_1'],
+            nonSubscriptionTransactions: [],
+          });
+          await expect(restore()).resolves.toEqual({status: 'notFound'});
+        });
+
+        it('una ofrenda de la oferta entre donaciones y un producto ajeno: notActivated', async () => {
+          await expect(
+            restoreWith([
+              tx('donacion_1'),
+              tx('otro_producto'),
+              tx('ofrenda_2'),
+            ]),
+          ).resolves.toEqual({status: 'notActivated'});
+        });
+
+        it('si la oferta no se puede leer, la regla vieja: un producto ajeno es notActivated', async () => {
+          mockPurchases.getOfferings.mockRejectedValueOnce(
+            new Error('offline'),
+          );
+          await expect(restoreWith([tx('otro_producto')])).resolves.toEqual({
+            status: 'notActivated',
+          });
+        });
+
+        it('si la oferta viene vacía, la regla vieja: la ofrenda es notActivated', async () => {
+          mockPurchases.__setOfferings({all: {}});
+          await expect(restoreWith([tx('ofrenda_1')])).resolves.toEqual({
+            status: 'notActivated',
+          });
+        });
       });
     });
 
@@ -1203,5 +1286,120 @@ describe('R9-581 — un rechazo tardio no anota a una cuenta que ya no es la ult
     sdk.logIn.mockRejectedValueOnce({code: '10', message: 'network'});
     await linkUser('beto');
     await expect(getPendingLinkUid()).resolves.toBe('beto');
+  });
+});
+
+// R9-655 — the sheets hold their one-call guard until the call returns
+// (R9-576): a store call that never returned left them on «Procesando…» until
+// the app restarted. Every call that shows no store screen has a deadline; the
+// purchase itself (the store's payment screen) does not.
+describe('R9-655 — store calls without a store screen have a deadline', () => {
+  const sdk = Purchases as unknown as {
+    logIn: jest.Mock;
+    getCustomerInfo: jest.Mock;
+    purchasePackage: jest.Mock;
+    restorePurchases: jest.Mock;
+    __setAppUserID: (id: string) => void;
+    __reset: () => void;
+  };
+  const active = {
+    entitlements: {
+      active: {[ENTITLEMENT_ID]: {identifier: ENTITLEMENT_ID}},
+      all: {},
+    },
+  };
+  const inactive = {entitlements: {active: {}, all: {}}};
+  const pkg = {identifier: 'o1'} as never;
+  const never = () => new Promise<never>(() => {});
+
+  /** Settles `p` into a box, so a hang reads as `undefined`. */
+  function track<T>(p: Promise<T>): {value?: T} {
+    const box: {value?: T} = {};
+    void p.then(v => (box.value = v));
+    return box;
+  }
+
+  beforeEach(async () => {
+    __resetForTests();
+    sdk.__reset();
+    await SecureStore.deleteItemAsync(ENTITLEMENT_CACHE_KEY);
+    await setPendingLinkUid(null);
+    __setApiKeyForTests('test-key');
+    await initialize();
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.clearAllTimers();
+    jest.useRealTimers();
+  });
+
+  it('a restore that never returns: error at the deadline, not «Procesando…» forever', async () => {
+    sdk.restorePurchases.mockImplementationOnce(never);
+    const outcome = track(restore());
+    await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS - 1);
+    expect(outcome.value).toBeUndefined();
+    await jest.advanceTimersByTimeAsync(1);
+    expect(outcome.value).toEqual({status: 'error'});
+  });
+
+  it('a restore answered after the deadline still unlocks (the late answer is applied)', async () => {
+    let answer: (info: unknown) => void = () => undefined;
+    sdk.restorePurchases.mockImplementationOnce(
+      () => new Promise(res => (answer = res)),
+    );
+    const seen: boolean[] = [];
+    onEntitlementChange(v => seen.push(v));
+    const outcome = track(restore());
+    await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS);
+    expect(outcome.value).toEqual({status: 'error'});
+    answer(active);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(getLastKnownEntitlement()).toBe(true);
+    expect(seen.at(-1)).toBe(true);
+  });
+
+  it('charged, and the confirming re-read never returns: notActivated at the deadline', async () => {
+    sdk.purchasePackage.mockResolvedValueOnce({customerInfo: inactive});
+    sdk.getCustomerInfo.mockImplementationOnce(never);
+    const outcome = track(purchaseUnlock(pkg));
+    await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS - 1);
+    expect(outcome.value).toBeUndefined();
+    await jest.advanceTimersByTimeAsync(1);
+    expect(outcome.value).toEqual({status: 'notActivated'});
+  });
+
+  it('a pending link retry that never returns: error before any charge', async () => {
+    // Ana is linked; Beto signs in and his logIn fails: Beto is pending.
+    sdk.logIn.mockResolvedValueOnce({customerInfo: active});
+    await linkUser('ana');
+    sdk.__setAppUserID('ana');
+    sdk.logIn.mockRejectedValueOnce({code: '10', message: 'network'});
+    await linkUser('beto');
+    await expect(getPendingLinkUid()).resolves.toBe('beto');
+    // The retry before the purchase hangs.
+    sdk.logIn.mockImplementationOnce(never);
+    const outcome = track(purchaseUnlock(pkg));
+    await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS - 1);
+    expect(outcome.value).toBeUndefined();
+    await jest.advanceTimersByTimeAsync(1);
+    expect(outcome.value).toEqual({status: 'error', message: 'Timed out'});
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+  });
+
+  it('CONTROL: the purchase itself (the store screen) has no deadline', async () => {
+    sdk.purchasePackage.mockImplementationOnce(
+      () =>
+        new Promise(res =>
+          setTimeout(
+            () => res({customerInfo: active}),
+            STORE_CALL_TIMEOUT_MS * 10,
+          ),
+        ),
+    );
+    const outcome = track(purchaseUnlock(pkg));
+    await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS * 10 - 1);
+    expect(outcome.value).toBeUndefined();
+    await jest.advanceTimersByTimeAsync(1);
+    expect(outcome.value).toEqual({status: 'success'});
   });
 });

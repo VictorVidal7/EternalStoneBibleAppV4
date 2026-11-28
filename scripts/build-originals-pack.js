@@ -231,11 +231,13 @@ function cleanHebrew(w) {
  *  word is dropped, even though it belongs to a real, addressable verse.
  *  TAHOT carries an analogous but differently-bracketed annotation — a
  *  `(ch.v)` parenthetical, not `{...}` — in two distinct situations. As with
- *  the Greek case, OUR versification (this app's bible-seed.db) is always
- *  the number BEFORE the annotation, so both forms are parsed identically
- *  here — only the pre-annotation chapter/verse groups are ever used, and
- *  the two bracket styles never co-occur on the same row, so accepting
- *  either in one optional group is safe:
+ *  the Greek `{…}` case, OUR versification (this app's bible-seed.db) is the
+ *  number BEFORE a `{…}` or `(…)` annotation, so both forms are parsed
+ *  identically here — the annotation's own numbers are never used — and
+ *  those two styles never co-occur on the same row, so one optional group
+ *  accepts either. (A `[ch.v]` is the opposite: the number IN it is ours. It
+ *  is Greek-only, may come before a `{…}`/`(…)`, and then wins; see the end
+ *  of this comment.)
  *    1. Every superscribed Psalm (any heading like "A psalm of David..."):
  *       the heading is its own verse 0 (dropped later — bible-seed.db has
  *       no verse-0 slot to DB-verify it against), and the annotation just
@@ -271,7 +273,9 @@ function cleanHebrew(w) {
  *  numbering, like RVR1960/KJV/WEB), so the row is filed under it; a fragment
  *  that lands on a verse that already has rows is renumbered onto its end by
  *  main(), as in case 2 above. These rows used to fail the regex and vanish
- *  (235 Greek words, 38 groups). So that no other unknown annotation can be
+ *  (235 Greek words, 38 groups). The rule is the Greek file's only: TAHOT
+ *  has no bracketed rows, and one would abort (below), not be filed by a
+ *  guess. So that no other unknown annotation can be
  *  dropped silently again, a line shaped like a word row (a reference and a
  *  `#NN=` in its first field) that the row regex does not match is counted,
  *  and the file aborts the build once read. */
@@ -287,9 +291,16 @@ function* parseStep(text, lang) {
       if (wordRowShape.test(line)) unparsed.push(line.split('\t')[0]);
       continue;
     }
+    const [, code, mainCh, mainV, engCh, engV, posStr] = m;
+    // R9-477 — the `[ch.v]` rule is TAGNT's (Greek) only; TAHOT has no such
+    // rows today, and what a bracket would mean there is unknown: it aborts
+    // like any other unknown format instead of being filed by a guess.
+    if (lang !== 'G' && engCh !== undefined) {
+      unparsed.push(line.split('\t')[0]);
+      continue;
+    }
     if (lang === 'H' && m[7] === 'X') continue;
     const c = line.split('\t');
-    const [, code, mainCh, mainV, engCh, engV, posStr] = m;
     // R9-477 — the English reference, when given, is our verse.
     const chStr = engCh ?? mainCh;
     const vStr = engV ?? mainV;

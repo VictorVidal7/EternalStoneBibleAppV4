@@ -150,28 +150,28 @@ export async function redeemGiftCode(code: string): Promise<RedeemOutcome> {
     return {status: 'invalid'};
   }
 
-  let idToken: string;
-  try {
-    idToken = await currentUser.getIdToken();
-  } catch (err) {
-    logger.warn('giftCodeService: getIdToken failed', {
-      component: 'giftCodeService',
-      action: 'redeemGiftCode',
-      error: err,
-    });
-    return {status: 'error', message: 'Could not get an auth token'};
-  }
-
   // R9-620 — a deadline over the request AND its body: on a network that
   // accepts the connection and never answers, the redemption used to spin
   // with no way out. Safe for money because the endpoint answers the SAME
   // account's retry of a code it already claimed with a success (R9-21), so a
   // deadline that fires after the server redeemed is fixed by trying again.
+  // R9-655 — the token goes inside the deadline too (refreshing it is a
+  // network call of its own), and a token that lands after the deadline
+  // sends nothing: nobody is waiting for that redemption any more.
   let httpStatus: number;
   let body: RedeemResponseBody = {};
+  let tokenFailed = false;
   try {
     ({httpStatus, body} = await withTimeout(
       async signal => {
+        let idToken: string;
+        try {
+          idToken = await currentUser.getIdToken();
+        } catch (err) {
+          tokenFailed = true;
+          throw err;
+        }
+        if (signal.aborted) throw new Error('aborted before the request');
         const res = await fetch(REDEEM_GIFT_CODE_URL, {
           method: 'POST',
           headers: {
@@ -195,6 +195,14 @@ export async function redeemGiftCode(code: string): Promise<RedeemOutcome> {
       'gift-code redemption',
     ));
   } catch (err) {
+    if (tokenFailed) {
+      logger.warn('giftCodeService: getIdToken failed', {
+        component: 'giftCodeService',
+        action: 'redeemGiftCode',
+        error: err,
+      });
+      return {status: 'error', message: 'Could not get an auth token'};
+    }
     logger.warn('giftCodeService: network request failed', {
       component: 'giftCodeService',
       action: 'redeemGiftCode',

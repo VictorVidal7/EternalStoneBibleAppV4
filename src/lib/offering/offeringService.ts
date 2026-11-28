@@ -21,6 +21,7 @@
  */
 
 import {logger} from '@lib/utils/logger';
+import {withTimeout} from '@lib/utils/withTimeout';
 import {setCachedEntitlement} from './entitlementCache';
 import {getPendingLinkUid, setPendingLinkUid} from './pendingLink';
 import type {
@@ -50,6 +51,18 @@ export const DONATION_PRODUCT_IDS = [
   'donacion_3',
   'donacion_4',
 ] as const;
+
+/**
+ * R9-655 — how long a store call that shows no store screen may take: the
+ * retry of a pending account link, the re-read that confirms a purchase, and
+ * the whole restore. The sheets hold their one-call guard until the call
+ * returns (R9-576), so a call that never returned left them on «Procesando…»
+ * until the app restarted. NOT the purchase itself (`purchasePackage`): it
+ * is the store's own payment screen, alive for as long as the reader takes,
+ * and returning early would release the guard beside a live purchase (two
+ * tiers are two products: two charges).
+ */
+export const STORE_CALL_TIMEOUT_MS = 30_000;
 
 export type EntitlementListener = (isUnlocked: boolean) => void;
 
@@ -174,10 +187,43 @@ function isEntitlementActive(info: CustomerInfo): boolean {
  * not an offering, so those ids are left out. Whether a payment that is
  * still pending shows up in the CustomerInfo has not been measured on a
  * device.
+ *
+ * R9-585 — by the positive side: a transaction counts when its product is
+ * one of the offering's own packages (`product.identifier`, the store id the
+ * transaction carries). Any other product, or a transaction without an id,
+ * is not an offering. If the offering's packages cannot be read (no answer,
+ * an empty list), it falls back to the old rule (anything that is not a
+ * donation): a reader the store charged is never told «no offering»
+ * (R9-574).
  */
-function hasOfferingPurchase(info: CustomerInfo): boolean {
-  const donationIds: readonly string[] = DONATION_PRODUCT_IDS;
+async function hasOfferingPurchase(
+  Purchases: PurchasesStatic,
+  info: CustomerInfo,
+): Promise<boolean> {
   const transactions = info.nonSubscriptionTransactions ?? [];
+  if (transactions.length === 0) return false;
+  // A product id up to its first ':' (a subscription's base plan suffix), so
+  // the same store product reads the same on both sides.
+  const base = (id: string | undefined | null) => (id ?? '').split(':')[0];
+  let offeringIds: string[] = [];
+  try {
+    const offerings = await Purchases.getOfferings();
+    offeringIds = (offerings.all[OFFERING_ID]?.availablePackages ?? [])
+      .map(pkg => base(pkg.product?.identifier))
+      .filter(id => id !== '');
+  } catch (err) {
+    logger.warn('offeringService: reading the offering ids failed', {
+      component: 'offeringService',
+      action: 'restore',
+      error: err,
+    });
+  }
+  if (offeringIds.length > 0) {
+    return transactions.some(tx =>
+      offeringIds.includes(base(tx.productIdentifier)),
+    );
+  }
+  const donationIds: readonly string[] = DONATION_PRODUCT_IDS;
   return transactions.some(tx => !donationIds.includes(tx.productIdentifier));
 }
 
@@ -538,7 +584,22 @@ export async function purchaseUnlock(
   }
   // R9-135 — before a purchase is written to a customer, the account
   // change that is still pending gets one more try.
-  await retryPendingLink(Purchases);
+  // R9-655 — nothing is charged yet: a retry that never returns ends the
+  // attempt as an error (not a purchase sent to the wrong customer).
+  try {
+    await withTimeout(
+      () => retryPendingLink(Purchases),
+      STORE_CALL_TIMEOUT_MS,
+      'pending link retry',
+    );
+  } catch (err) {
+    logger.warn('offeringService: the pending link retry did not return', {
+      component: 'offeringService',
+      action: 'purchaseUnlock',
+      error: err,
+    });
+    return {status: 'error', message: 'Timed out'};
+  }
   let customerInfo: CustomerInfo;
   try {
     ({customerInfo} = await Purchases.purchasePackage(pkg));
@@ -546,12 +607,22 @@ export async function purchaseUnlock(
     return outcomeFromError(err);
   }
   try {
-    await handleCustomerInfo(customerInfo);
-    if (isEntitlementActive(customerInfo)) return {status: 'success'};
-    await Purchases.invalidateCustomerInfoCache();
-    const fresh = await Purchases.getCustomerInfo();
-    await handleCustomerInfo(fresh);
-    if (isEntitlementActive(fresh)) return {status: 'success'};
+    // R9-655 — the reader IS charged here: a re-read that never returns is
+    // the same `'notActivated'` as one that fails. A late answer still goes
+    // through handleCustomerInfo (the sheet reacts to it, R9-577).
+    const confirmed = await withTimeout(
+      async () => {
+        await handleCustomerInfo(customerInfo);
+        if (isEntitlementActive(customerInfo)) return true;
+        await Purchases.invalidateCustomerInfoCache();
+        const fresh = await Purchases.getCustomerInfo();
+        await handleCustomerInfo(fresh);
+        return isEntitlementActive(fresh);
+      },
+      STORE_CALL_TIMEOUT_MS,
+      'purchase confirmation',
+    );
+    if (confirmed) return {status: 'success'};
   } catch (err) {
     logger.warn('offeringService: confirming the entitlement failed', {
       component: 'offeringService',
@@ -603,14 +674,28 @@ export async function purchaseDonation(
 export async function restore(): Promise<RestoreOutcome> {
   const Purchases = getPurchases();
   if (!configured || !Purchases) return {status: 'error'};
-  // R9-135 — a restore hands the purchases to the current customer: the
-  // account change that is still pending gets one more try first.
-  await retryPendingLink(Purchases);
   try {
-    const info = await Purchases.restorePurchases();
-    await handleCustomerInfo(info);
-    if (isEntitlementActive(info)) return {status: 'restored'};
-    return {status: hasOfferingPurchase(info) ? 'notActivated' : 'notFound'};
+    // R9-655 — a restore shows no store screen and charges nothing: the
+    // whole call has a deadline, and one that never returns is `'error'`
+    // («No pudimos comprobar…»), which the reader can retry. A late answer
+    // still goes through handleCustomerInfo.
+    return await withTimeout(
+      async (): Promise<RestoreOutcome> => {
+        // R9-135 — a restore hands the purchases to the current customer:
+        // the account change that is still pending gets one more try first.
+        await retryPendingLink(Purchases);
+        const info = await Purchases.restorePurchases();
+        await handleCustomerInfo(info);
+        if (isEntitlementActive(info)) return {status: 'restored'};
+        return {
+          status: (await hasOfferingPurchase(Purchases, info))
+            ? 'notActivated'
+            : 'notFound',
+        };
+      },
+      STORE_CALL_TIMEOUT_MS,
+      'restore',
+    );
   } catch (err) {
     logger.warn('offeringService: restore failed', {
       component: 'offeringService',
