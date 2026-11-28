@@ -2311,4 +2311,81 @@ describe('R9-655 — con un restore vencido y todavia vivo, la compra no cobra a
     expect(outcome.value).toEqual({status: 'success'});
     expect(sdk.purchasePackage).toHaveBeenCalledTimes(1);
   });
+
+  // Carril 26b, N2 — «vivo» es la llamada a la tienda y su respuesta
+  // aplicada, no la lectura de la oferta que viene después (R9-585). Con un
+  // getOfferings que no vuelve, un restore YA contestado seguía contando
+  // como vivo: cada compra esperaba sus 30 s y daba `error`, hasta reiniciar.
+  // Le pasaba a quien tiene en la tienda solo donaciones o un producto ajeno
+  // (los de la lista fija se contestan sin pedir la oferta).
+  describe('un restore que ya contestó no sigue «vivo» por la lectura de la oferta', () => {
+    const never = () => new Promise<never>(() => {});
+    const getOfferings = (Purchases as unknown as {getOfferings: jest.Mock})
+      .getOfferings;
+
+    it.each([
+      ['solo donaciones', 'donacion_1'],
+      ['un producto ajeno', 'otro_producto'],
+    ])(
+      'la tienda contestó (%s) y getOfferings no vuelve: la compra no espera ni da error; cobra una vez',
+      async (_label, product) => {
+        getOfferings.mockImplementationOnce(never);
+        sdk.restorePurchases.mockResolvedValueOnce({
+          ...inactive,
+          nonSubscriptionTransactions: [
+            {
+              transactionIdentifier: 'tx-1',
+              productIdentifier: product,
+              purchaseDate: '2026-11-28T00:00:00Z',
+            },
+          ],
+        });
+        const restoring = track(restore());
+        await jest.advanceTimersByTimeAsync(0);
+        // CONTROL: la tienda ya contestó y restore() sigue en la oferta.
+        expect(sdk.restorePurchases).toHaveBeenCalledTimes(1);
+        expect(getOfferings).toHaveBeenCalledTimes(1);
+        expect(restoring.value).toBeUndefined();
+
+        const outcome = track(purchaseUnlock(pkg));
+        await jest.advanceTimersByTimeAsync(0);
+        expect(outcome.value).toEqual({status: 'success'});
+        expect(sdk.purchasePackage).toHaveBeenCalledTimes(1);
+
+        // El plazo de restore() no cambia: sin la oferta no hay respuesta.
+        await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS);
+        expect(restoring.value).toEqual({status: 'error'});
+        const again = track(purchaseUnlock(pkg));
+        await jest.advanceTimersByTimeAsync(0);
+        expect(again.value).toEqual({status: 'success'});
+      },
+    );
+
+    it('CONTROL: sigue vivo hasta que su respuesta queda APLICADA (la caché escrita y el aviso dado), no solo recibida', async () => {
+      const live = await restoreTimedOutAndAlive();
+      const seen: boolean[] = [];
+      onEntitlementChange(v => seen.push(v));
+      // La escritura de la caché, retenida: la respuesta a medio aplicar.
+      let written: () => void = () => undefined;
+      (SecureStore.setItemAsync as jest.Mock).mockImplementationOnce(
+        () => new Promise<void>(res => (written = res)),
+      );
+      const outcome = track(purchaseUnlock(pkg));
+      await jest.advanceTimersByTimeAsync(5_000);
+      live.answer(active);
+      await jest.advanceTimersByTimeAsync(0);
+
+      // La tienda ya contestó, y la compra todavía espera.
+      expect(live.alive()).toBe(false);
+      expect(seen).toEqual([]);
+      expect(outcome.value).toBeUndefined();
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+      written();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(seen).toEqual([true]);
+      expect(outcome.value).toEqual({status: 'alreadyOwned'});
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    });
+  });
 });

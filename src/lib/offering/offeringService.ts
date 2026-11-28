@@ -883,10 +883,19 @@ export async function restore(): Promise<RestoreOutcome> {
     // store call has a deadline, and one that never returns is `'error'`
     // («No pudimos comprobar…»), which the reader can retry. A late answer
     // still goes through handleCustomerInfo. Until then the call stays in
-    // liveRestores: a purchase waits for it before it charges.
+    // liveRestores: a purchase waits for it before it charges. Only the
+    // store call and its answer being applied: what comes after is a read
+    // of the offering (hasOfferingPurchase), and one that never returned
+    // kept an answered restore «alive», so every later purchase waited its
+    // whole deadline and ended as an error.
     const fromStore = async (): Promise<RestoreOutcome> => {
-      const info = await Purchases.restorePurchases();
-      await handleCustomerInfo(info);
+      const info = await keepAsLiveRestore(
+        (async () => {
+          const answered = await Purchases.restorePurchases();
+          await handleCustomerInfo(answered);
+          return answered;
+        })(),
+      );
       if (isEntitlementActive(info)) return {status: 'restored'};
       return {
         status: (await hasOfferingPurchase(Purchases, info))
@@ -894,11 +903,7 @@ export async function restore(): Promise<RestoreOutcome> {
           : 'notFound',
       };
     };
-    return await withTimeout(
-      () => keepAsLiveRestore(fromStore()),
-      STORE_CALL_TIMEOUT_MS,
-      'restore',
-    );
+    return await withTimeout(fromStore, STORE_CALL_TIMEOUT_MS, 'restore');
   } catch (err) {
     logger.warn('offeringService: restore failed', {
       component: 'offeringService',
