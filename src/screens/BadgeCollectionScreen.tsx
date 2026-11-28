@@ -35,6 +35,15 @@ import {
   BadgeRarity,
   BadgeCategory,
 } from '../lib/badges/BadgeSystem';
+// Static (was a dynamic import): jest cannot run `import()` without a Node flag,
+// and the helper is two small pure functions already in the bundle.
+import {
+  translateBadge,
+  translateBadgeProgress,
+  translateTitles,
+  translateTitle,
+} from '../lib/badges/BadgeTranslationHelper';
+import {getBadgeRarityChip} from '../lib/achievements/rarityColors';
 import {ScreenHeaderBack} from '../components/ScreenHeaderBack';
 import {router} from 'expo-router';
 import {
@@ -101,13 +110,6 @@ export const BadgeCollectionScreen: React.FC<BadgeCollectionScreenProps> = ({
       ]);
 
       // Translate badges and titles
-      const {
-        translateBadge,
-        translateBadgeProgress,
-        translateTitles,
-        translateTitle,
-      } = await import('../lib/badges/BadgeTranslationHelper');
-
       const translatedBadges = await translateBadgeProgress(badges);
       const translatedTitles = await translateTitles(titles);
       const translatedEquipped = equipped
@@ -158,16 +160,11 @@ export const BadgeCollectionScreen: React.FC<BadgeCollectionScreenProps> = ({
     }
   };
 
-  const getRarityColor = (rarity: BadgeRarity): string => {
-    const colors = {
-      common: '#9CA3AF',
-      rare: '#3B82F6',
-      epic: '#8B5CF6',
-      legendary: '#F59E0B',
-      mythic: '#EC4899',
-    };
-    return colors[rarity];
-  };
+  const getRarityColor = (rarity: BadgeRarity): string =>
+    getBadgeRarityChip(rarity).color;
+  // R9-455: the label ink that reads on the chip (white failed 4.5:1).
+  const getRarityInk = (rarity: BadgeRarity): string =>
+    getBadgeRarityChip(rarity).ink;
 
   const getRarityName = (rarity: BadgeRarity): string => {
     const names = {
@@ -572,7 +569,11 @@ export const BadgeCollectionScreen: React.FC<BadgeCollectionScreenProps> = ({
                         ),
                       },
                     ]}>
-                    <Text style={styles.rarityTextSmall}>
+                    <Text
+                      style={[
+                        styles.rarityTextSmall,
+                        {color: getRarityInk(badgeProgress.badge.rarity)},
+                      ]}>
                       {getRarityName(badgeProgress.badge.rarity)}
                     </Text>
                   </View>
@@ -650,7 +651,11 @@ export const BadgeCollectionScreen: React.FC<BadgeCollectionScreenProps> = ({
                       styles.rarityBadge,
                       {backgroundColor: getRarityColor(title.rarity)},
                     ]}>
-                    <Text style={styles.rarityText}>
+                    <Text
+                      style={[
+                        styles.rarityText,
+                        {color: getRarityInk(title.rarity)},
+                      ]}>
                       {getRarityName(title.rarity)}
                     </Text>
                   </View>
@@ -711,7 +716,11 @@ export const BadgeCollectionScreen: React.FC<BadgeCollectionScreenProps> = ({
                   styles.rarityBadgeLarge,
                   {backgroundColor: getRarityColor(selectedBadge.badge.rarity)},
                 ]}>
-                <Text style={styles.rarityTextLarge}>
+                <Text
+                  style={[
+                    styles.rarityTextLarge,
+                    {color: getRarityInk(selectedBadge.badge.rarity)},
+                  ]}>
                   {getRarityName(selectedBadge.badge.rarity)}
                 </Text>
               </View>
@@ -802,7 +811,11 @@ export const BadgeCollectionScreen: React.FC<BadgeCollectionScreenProps> = ({
                   styles.rarityBadgeLarge,
                   {backgroundColor: getRarityColor(selectedTitle.rarity)},
                 ]}>
-                <Text style={styles.rarityTextLarge}>
+                <Text
+                  style={[
+                    styles.rarityTextLarge,
+                    {color: getRarityInk(selectedTitle.rarity)},
+                  ]}>
                   {getRarityName(selectedTitle.rarity)}
                 </Text>
               </View>

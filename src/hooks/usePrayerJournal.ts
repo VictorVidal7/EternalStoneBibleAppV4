@@ -46,7 +46,7 @@ export interface PrayerJournalState {
     title: string;
     detail?: string;
     category: PrayerCategory;
-  }) => Promise<void>;
+  }) => Promise<string>;
   edit: (
     id: string,
     fields: {title: string; detail?: string; category: PrayerCategory},
@@ -83,6 +83,7 @@ export function usePrayerJournal(): PrayerJournalState {
     }) => {
       const req = newPrayerRequest(fields, prayerId(), Date.now());
       setRequests(await mutatePrayerRequests(list => addRequest(list, req)));
+      return req.id;
     },
     [],
   );

@@ -38,13 +38,19 @@ import {useBackHandlerStep} from '@hooks/useBackHandlerStep';
 import {useToast} from '@context/ToastContext';
 import {usePrayerJournal} from '@hooks/usePrayerJournal';
 import {recordTodayPrayer} from '@/features/prayer/prayerLogStore';
+import {getPrayerRequests} from '@/features/prayer/prayerStore';
 import {haptics} from '@lib/haptics';
 import {AppText} from '@components/ui/AppText';
+import {ConfirmDialog} from '@components/ui/ConfirmDialog';
 import bibleDB from '@lib/database';
 import {getBookByName} from '@/constants/bible';
 import {parseChristRef} from '@/features/study/christConnections';
 import {getScripturePrayerById} from '@/features/prayer/scripturePrayers';
-import {PRAYER_DETAIL_MAX, splitPrayerDetail} from '@/features/prayer/prayer';
+import {
+  PRAYER_DETAIL_MAX,
+  splitPrayerDetail,
+  type PrayerRequest,
+} from '@/features/prayer/prayer';
 import {
   borderRadius,
   fontSize as fontSizes,
@@ -65,7 +71,11 @@ export default function ScripturePrayerWalkScreen() {
   const {t} = useLanguage();
   const {selectedVersion} = useBibleVersion();
   const toast = useToast();
-  const {add: addToJournal} = usePrayerJournal();
+  const {
+    add: addToJournal,
+    edit: editJournal,
+    remove: removeFromJournal,
+  } = usePrayerJournal();
   const ts = t.scripturePrayer;
   const params = useLocalSearchParams<{passageId?: string}>();
   const passage = getScripturePrayerById(params.passageId ?? '');
@@ -81,7 +91,15 @@ export default function ScripturePrayerWalkScreen() {
   const [reference, setReference] = useState('');
   const [notes, setNotes] = useState<Record<number, string>>({});
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  // R9-501 — what is already in the journal, per verse (trimmed). The save
+  // button depends on what is NOT in there yet, so a prayer written after
+  // saving can still be saved.
+  const [savedNotes, setSavedNotes] = useState<Record<number, string>>({});
+  // The journal entries this visit wrote (one per part): saving again updates
+  // them instead of adding a duplicate.
+  const [savedEntries, setSavedEntries] = useState<PrayerRequest[]>([]);
+  // R9-500 — asks before the header arrow drops what is not yet saved.
+  const [confirmLeave, setConfirmLeave] = useState(false);
 
   const localizedRef = useMemo(
     () => (ref: string) => {
@@ -155,6 +173,15 @@ export default function ScripturePrayerWalkScreen() {
     ? (gradient.headerColors as readonly [string, string, ...string[]])
     : [colors.primary, colors.primaryDark];
 
+  const writtenNotes = Object.entries(notes)
+    .filter(([, text]) => text.trim().length > 0)
+    .map(([index, text]) => ({
+      index: Number(index),
+      ref: passage.refs[Number(index)],
+      text: text.trim(),
+    }));
+  const unsavedNotes = writtenNotes.filter(n => savedNotes[n.index] !== n.text);
+
   const goBack = () => {
     if (router.canGoBack()) router.back();
     else router.replace('/features/prayer/scripture' as never);
@@ -173,18 +200,22 @@ export default function ScripturePrayerWalkScreen() {
       setPhase(p => p - 1);
       return true;
     }
+    if (unsavedNotes.length > 0) {
+      setConfirmLeave(true);
+      return true;
+    }
     return false;
   });
 
-  const writtenNotes = Object.entries(notes)
-    .filter(([, text]) => text.trim().length > 0)
-    .map(([index, text]) => ({
-      ref: passage.refs[Number(index)],
-      text: text.trim(),
-    }));
+  // R9-500 — the header arrow leaves the walk; with prayers not yet in the
+  // journal it asks first (the system back retreats a verse instead).
+  const requestExit = () => {
+    if (unsavedNotes.length > 0) setConfirmLeave(true);
+    else goBack();
+  };
 
   const handleSave = async () => {
-    if (saving || writtenNotes.length === 0) return;
+    if (saving || unsavedNotes.length === 0) return;
     setSaving(true);
     haptics.tap();
     // R9-498 — the journal keeps a request's detail to PRAYER_DETAIL_MAX
@@ -193,24 +224,60 @@ export default function ScripturePrayerWalkScreen() {
     // verses, so a cap on the boxes would leave ~19 characters a verse.
     // Instead the walk is saved as as many entries as it needs, split between
     // whole verses («Salmo 51 (1/2)», «(2/2)»).
+    // B2 (R9-501) — saving again rewrites this visit's entries with every
+    // verse saved so far (a verse cleared afterwards keeps its saved text), so
+    // a corrected verse replaces the old one instead of adding a duplicate.
+    const toSave = {...savedNotes};
+    for (const n of writtenNotes) toSave[n.index] = n.text;
     const parts = splitPrayerDetail(
-      writtenNotes.map(n => {
-        const info = localizedRef(n.ref);
-        return `${info?.reference ?? n.ref}: ${n.text}`;
-      }),
+      Object.keys(toSave)
+        .map(Number)
+        .sort((a, b) => a - b)
+        .map(index => {
+          const ref = passage.refs[index];
+          return `${localizedRef(ref)?.reference ?? ref}: ${toSave[index]}`;
+        }),
     );
+    // Only an entry this screen wrote and nobody changed since is rewritten:
+    // one deleted or edited in the journal meanwhile is left alone and the
+    // walk is written anew.
+    const inJournal = new Map((await getPrayerRequests()).map(r => [r.id, r]));
+    const untouched = (mine?: PrayerRequest) => {
+      const now = mine && inJournal.get(mine.id);
+      return (
+        !!now &&
+        now.title === mine.title &&
+        now.detail === mine.detail &&
+        now.category === mine.category
+      );
+    };
+    const ids: string[] = [];
     for (let i = 0; i < parts.length; i++) {
-      await addToJournal({
+      const fields = {
         title:
           parts.length > 1
             ? `${passageMeta.title} (${i + 1}/${parts.length})`
             : passageMeta.title,
         detail: parts[i],
-        category: 'supplication',
-      });
+        category: 'supplication' as const,
+      };
+      const mine = savedEntries[i];
+      if (untouched(mine)) {
+        await editJournal(mine.id, fields);
+        ids.push(mine.id);
+      } else {
+        ids.push(await addToJournal(fields));
+      }
     }
+    // Fewer parts than before: the leftover entries repeat verses now kept above.
+    for (const mine of savedEntries.slice(parts.length)) {
+      if (untouched(mine)) await removeFromJournal(mine.id);
+    }
+    // What this screen wrote, as the journal stored it (trimmed and capped).
+    const written = new Map((await getPrayerRequests()).map(r => [r.id, r]));
     setSaving(false);
-    setSaved(true);
+    setSavedEntries(ids.flatMap(id => written.get(id) ?? []));
+    setSavedNotes(toSave);
     toast.success(ts.savedToast);
   };
 
@@ -225,7 +292,7 @@ export default function ScripturePrayerWalkScreen() {
           style={[styles.header, {paddingTop: insets.top + spacing.md}]}>
           <TouchableOpacity
             style={styles.backButton}
-            onPress={goBack}
+            onPress={requestExit}
             accessibilityRole="button"
             accessibilityLabel={t.bible.back}>
             <Ionicons name="arrow-back" size={24} color={staticColors.white} />
@@ -395,7 +462,7 @@ export default function ScripturePrayerWalkScreen() {
                 {ts.finishedBody}
               </AppText>
 
-              {writtenNotes.length > 0 && !saved && (
+              {unsavedNotes.length > 0 && (
                 <>
                   <AppText
                     style={[styles.introText, {color: colors.textSecondary}]}>
@@ -437,7 +504,7 @@ export default function ScripturePrayerWalkScreen() {
                 </>
               )}
 
-              {(writtenNotes.length === 0 || saved) && (
+              {unsavedNotes.length === 0 && (
                 <TouchableOpacity
                   style={[styles.primaryBtn, {backgroundColor: colors.primary}]}
                   onPress={goBack}
@@ -452,6 +519,20 @@ export default function ScripturePrayerWalkScreen() {
             </View>
           )}
         </ScrollView>
+
+        <ConfirmDialog
+          visible={confirmLeave}
+          title={ts.leaveConfirmTitle}
+          message={ts.leaveConfirmBody}
+          confirmLabel={ts.leaveConfirmLeave}
+          cancelLabel={ts.leaveConfirmStay}
+          onConfirm={() => {
+            setConfirmLeave(false);
+            goBack();
+          }}
+          onCancel={() => setConfirmLeave(false)}
+          destructive
+        />
       </View>
     </>
   );

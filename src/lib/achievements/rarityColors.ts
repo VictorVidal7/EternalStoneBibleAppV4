@@ -13,6 +13,9 @@
  * Para la gloria de Dios y del Rey Jesús
  */
 
+import {contrastRatio} from '../a11y/contrast';
+import {staticColors} from '../../styles/designTokens';
+
 export type AchievementRarity =
   'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
 
@@ -53,6 +56,35 @@ export const RARITY_COLORS = {
     glow: 'rgba(245, 158, 11, 0.4)',
   },
 } as const;
+
+/**
+ * Chip colours for the BADGE rarity scale (`BadgeSystem`: common → mythic).
+ * `ink` is the label colour that reads on `color`: the better of white and
+ * black by WCAG contrast (R9-455 — fixed white measured 2.15–4.23:1 on
+ * these backgrounds, under 4.5:1 for small text).
+ */
+const BADGE_RARITY_BACKGROUNDS = {
+  common: '#9CA3AF',
+  rare: '#3B82F6',
+  epic: '#8B5CF6',
+  legendary: '#F59E0B',
+  mythic: '#EC4899',
+} as const;
+
+export type BadgeRarityKey = keyof typeof BADGE_RARITY_BACKGROUNDS;
+
+export function getBadgeRarityChip(rarity: BadgeRarityKey): {
+  color: string;
+  ink: string;
+} {
+  const color = BADGE_RARITY_BACKGROUNDS[rarity];
+  const ink =
+    contrastRatio(color, staticColors.black) >=
+    contrastRatio(color, staticColors.white)
+      ? staticColors.black
+      : staticColors.white;
+  return {color, ink};
+}
 
 /**
  * Display info for a rarity at the current colour scheme.
