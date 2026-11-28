@@ -19,6 +19,7 @@
  */
 
 import React, {useEffect, useRef} from 'react';
+import {AppState} from 'react-native';
 import bibleDB from '@lib/database';
 import {getBookByName} from '@/constants/bible';
 import {logger} from '@lib/utils/logger';
@@ -137,8 +138,26 @@ export const AudioChapterAdvancer: React.FC = () => {
     // R9-426 — only positive signs of the user stepping in abort: the refs
     // can lag a render, but a lagging value is the chapter-end state, which
     // never reads as hidden, paused or playing.
+    // R9-654 — the app going to the background in this gap counts too. The
+    // engine's own background pause only acts while a verse is sounding, and
+    // at a chapter end nothing is: the advance used to load and play the
+    // next chapter unseen. Mid-verse, backgrounding pauses and stays paused
+    // on return; here the advance is dropped, the same way.
+    let backgrounded = AppState.currentState === 'background';
+    let listening = true;
+    const appStateSub = AppState.addEventListener('change', next => {
+      if (next === 'background') backgrounded = true;
+    });
+    const stopListening = () => {
+      if (!listening) return;
+      listening = false;
+      appStateSub?.remove();
+    };
     const userSteppedIn = () =>
-      !isVisibleRef.current || isPausedRef.current || isPlayingRef.current;
+      backgrounded ||
+      !isVisibleRef.current ||
+      isPausedRef.current ||
+      isPlayingRef.current;
     // R9-656 — "replaced" means another chapter or a list, not the same
     // chapter reloaded: the reader's version re-sync reloads the finished
     // chapter in the new version (a new array, maybe another book name), and
@@ -153,6 +172,7 @@ export const AudioChapterAdvancer: React.FC = () => {
       );
     };
     let cancelled = false;
+    let playScheduled = false;
     void (async () => {
       try {
         await bibleDB.initialize();
@@ -191,7 +211,9 @@ export const AudioChapterAdvancer: React.FC = () => {
         // startAudioPlayback delay). `cancelled` is only ever flipped by THIS
         // invocation's own cleanup (unmount), never by loadChapter's state
         // update, since the effect no longer depends on the values it mutates.
+        playScheduled = true;
         setTimeout(() => {
+          stopListening();
           if (cancelled) return;
           // R9-426 — closed or paused in these 150 ms: stay quiet.
           if (userSteppedIn()) {
@@ -204,11 +226,14 @@ export const AudioChapterAdvancer: React.FC = () => {
         logger.warn('Auto-advance to next chapter failed', {
           error: String(error),
         });
+      } finally {
+        if (!playScheduled) stopListening();
       }
     })();
 
     return () => {
       cancelled = true;
+      stopListening();
     };
     // Intentionally depends ONLY on the chapter-end signal — every other value
     // is read through the refs above so this effect's own side effects

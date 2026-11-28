@@ -381,4 +381,50 @@ describe('R9-426 — the gap between two chapters', () => {
     expect(spokenTexts()).toEqual(['Juan 3:1']);
     expect(result.current.state.isPaused).toBe(true);
   });
+
+  // R9-654 — at a chapter end nothing is sounding, so the engine's own
+  // background pause (only while playing) does nothing, and the advance used
+  // to load and play the next chapter unseen («Juan 4:1»).
+  it('R9-654 — backgrounding while the next chapter is read from the DB keeps it silent', async () => {
+    let releaseChapter: () => void = () => undefined;
+    mockGetChapter.mockImplementation(
+      (_bookId: number, chapter: number) =>
+        new Promise(res => {
+          releaseChapter = () => res(chapterOf(chapter));
+        }),
+    );
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startChapter(result, 3, 1);
+    await endCurrentVerse('Juan 3:1');
+    await tick(10);
+    expect(mockGetChapter).toHaveBeenCalledTimes(1);
+    await act(async () => sendAppState('background'));
+    await act(async () => releaseChapter());
+    for (let i = 0; i < 4; i++) await tick(100);
+    expect(spokenTexts()).toEqual(['Juan 3:1']);
+    expect(result.current.verses[0]?.text).toBe('Juan 3:1');
+  });
+
+  it('R9-654 — backgrounding in the 150 ms before the next chapter plays keeps it silent', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startChapter(result, 3, 1);
+    await endCurrentVerse('Juan 3:1');
+    expect(result.current.verses[0]?.text).toBe('Juan 4:1');
+    await act(async () => sendAppState('background'));
+    for (let i = 0; i < 4; i++) await tick(100);
+    expect(spokenTexts()).toEqual(['Juan 3:1']);
+  });
+
+  it('R9-654 control: a background that came and went mid-chapter does not stop a later advance', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startChapter(result, 3, 1);
+    act(() => speak.mock.calls.at(-1)?.[1].onStart());
+    await act(async () => sendAppState('background'));
+    await act(async () => sendAppState('active'));
+    expect(result.current.state.isPaused).toBe(true);
+    await act(async () => result.current.play());
+    await endCurrentVerse('Juan 3:1');
+    for (let i = 0; i < 4; i++) await tick(100);
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:1', 'Juan 4:1']);
+  });
 });
