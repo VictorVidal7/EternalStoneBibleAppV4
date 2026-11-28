@@ -47,3 +47,7 @@ La receta larga: la memoria `reference_essb-device-testing-and-automation`.
 
 Desde la 191: nada con los plazos de `R9-620` sin desplegar antes `vercel/gift-code-redeem` (§7, autorización durable) y mirar la hoja
 de ofrenda en el emulador.
+
+Desde la 192 (`R9-4`): `firebase.json` tiene la sección `firestore`, así que un `firebase deploy` sin `--only` publica
+también las reglas. Desplegar siempre con `--only` (hosting o functions). Nada del dinero de la ola 3 se publica sin
+mirar la hoja de ofrenda en el emulador con la cuenta de prueba (`R9-135`).

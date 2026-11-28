@@ -139,9 +139,14 @@ búsqueda, más Sonnet en `R9-601`. 6 P2 cerrados (P1 + P2 = 43); `R9-430` y `R9
 ola 2 ampliada** (`detail/S191-ola2.md`, ocho carriles: 3b, 4, 5, 6, 8, 9, 10 y 11; cierre en la 191b): hallazgos
 cerrados (41), entre ellos `R9-430` y `R9-474` con sus familias; EN PARTE `R9-158`, `R9-558`, `R9-477`, `R9-542` y `R9-642`;
 no entró `R9-585`. `R9-562` sube a P1 (§7). Once nuevos (`R9-650` a `R9-660`): seis P2 (`R9-650` a `R9-654`, todavía sin carril, y
-`R9-658`, en el carril 17) y cinco P3. **P1 + P2 = 23.** **Lo siguiente: la 192** (`_scratch/S192-PROMPT.md`), arreglos; la sesión de
-emulador (`_scratch/S192e-PROMPT.md`) toca ya (van dos olas sin emulador), en otra ventana de 5 h que la ola. El orden
-entre las dos lo elige Victor. Lo de abajo es el registro de antes.
+`R9-658`, en el carril 17) y cinco P3. **La 192 hizo la ola 3** (`detail/S192-ola3.md`, 18 carriles y 5 correcciones,
+once revisores Fable; cierre en la 192b): de los 23 P1 + P2 cierran 14; EN PARTE `R9-126` (P1, opción B), `R9-412`,
+`R9-558`, `R9-136`, `R9-63`, `R9-416`, `R9-450`, `R9-554` y `R9-550`; aceptados por delegación `R9-296`, `R9-308`,
+`R9-347`, `R9-61` y `R9-297`. Trece nuevos (`R9-661` a `R9-673`): nueve P2 (`R9-661` a `R9-669`) y cuatro P3.
+**P1 + P2 = 18.** **Lo siguiente:** la sesión de emulador (`_scratch/S192e-PROMPT.md`, con Victor presente: el SMS
+de `R9-135`, Play Console, la huella de `R9-550`; van tres olas sin emulador) y la ola 4 (`_scratch/S193-PROMPT.md`,
+Fable 5.2 principal, `high`), en ventanas de 5 h distintas. El orden lo elige Victor; se recomienda el emulador
+primero: nada del dinero de la ola 3 se publica sin mirarlo. Lo de abajo es el registro de antes.
 
 **Qué queda:** `node DOCS/REVIEW_2026-09/tools/validar-estado.cjs.txt`. Al cierre de la 142: 274 abiertos de 573
 (ningún P0, 20 P1, 92 P2, 161 P3 y el aviso `R9-1`), 2 sin verificar que piden emulador (`R9-177`, `R9-240`), 285
@@ -1162,8 +1167,188 @@ b54ac0fa:src/lib/offering/giftCodeService.ts`) contra el handler NUEVO da lo mis
   terminar de verificar.** Es lo que se decidió en la sesión 6 y por eso existe la deuda de
   re-verificación del `⛔` de arriba: fue un intercambio consciente, no un olvido.
 
+- **Las dos delegaciones de Victor del 2026-11-28 (la sesión 192c; Victor puede cambiar cualquiera).** Entera en
+  `_scratch/S192c-decisiones-E.md`. Primera: «Lo dejo todo a tu mejor recomendación con máximo nivel de pensamiento»,
+  sobre las 23 E del triaje 185 y `R9-504`. Segunda: «Todos esos puntos los dejo a tu mejor consideración», sobre el
+  resumen de la 192c. NO cubren el merge ni el push (siguen con su OK) ni `R9-135`. El criterio: la regla 1 del
+  triaje; con contenido bíblico, solo texto LITERAL de una versión que la app trae, medido en los dos idiomas.
+  - **Contenido (carril 21):** `R9-505` (1 Pe 5:7 literal: RVR1960 y WEB; la redacción vieja era BSB, no NIV, y no se
+    atribuye), `R9-527` (Sal 90:2 en WEB), `R9-523` (cada cita entre comillas, literal; Dan–Beerseba con el número
+    medido; `ararat-mountains` no se toca), `R9-490` (la escena 1 pregunta lo de Lc 10:25, versión larga), `R9-504`
+    (el Salmo 51 se MUEVE a «Otras oraciones del AT»), `R9-539` y `R9-540` (lo citado es literal o pierde las
+    comillas; las tres afirmaciones desmentidas se quitan). Los dos dudosos de `book-intros` (Judas 24-25, Mal 4:5):
+    la propuesta del 21 usa solo palabras de los versículos, así que entra en la ola 4.
+  - **La Mesa:** `R9-299`, `R9-300`, `R9-301` se arreglan solo con pruebas (tope: lo nuevo sobre esas pruebas no abre
+    número); `R9-296`, `R9-308`, `R9-347` ACEPTADOS (B, costo conocido); `R9-297` ACEPTADO (cae con su revert);
+    `R9-305` sigue abierta (no tiene revert que medir); `R9-330` sigue abierta sin arreglo (toca A(1); ventana de
+    milisegundos) y deja de contar como espera a Victor.
+  - **Premium sin esperar `R9-135`:** `R9-593` y `R9-594` se arreglan (A(2)). UNA sola política para la espera del
+    `logIn`: sin el `logIn` de la cuenta en sesión resuelto (vence o falla) NO se cobra ni se restaura: `error`, y el
+    usuario reintenta. Porqué: cobrar o restaurar bajo la cuenta anterior es el daño de `R9-593`; un error que se
+    reintenta no le quita nada a nadie.
+  - **El criterio de dinero:** un cambio de dinero entra SOLO si su revisor no encuentra un camino donde quien pagó
+    queda sin extras, se cobra sin dar, o un plazo suelta una guarda con una operación viva. Si lo encuentra, se
+    corrige antes del merge o ese commit no entra. (Así entraron `R9-585` y `R9-655` del 17, corregidos por el 26.)
+  - **Diseño:** `R9-547` se arregla ya (A(5)); `R9-522` la línea de tiempo recuerda el récord; `R9-532` GUARDA las 17
+    semanas que la tira muestra (84 → 119 días); `R9-146` borrar un plan propio borra su progreso (ola 4, con
+    `R9-653`); `R9-268` no se le pregunta «¿Migrar?» a una cuenta que ya subió lo suyo en este teléfono (ola 4);
+    `R9-259` FUSIONADO en `R9-126`; `R9-61` ACEPTADO (si alguien cablea `resetDeck`, pide diálogo y el OK de Victor).
+  - **Fuera del repo:** `R9-550` el archivo ya; desplegar solo tras la huella confirmada por Victor; `R9-551` con
+    Victor (keystore de debug propio antes de borrar el `5e8f…`); `R9-419` los productos pasan a «Donación»;
+    `R9-530` sigue abierta y viaja con `R9-136`; `R9-554` lista generada y pantalla antes de salir de la Prueba
+    interna (la pantalla no afirma estar completa).
+  - **El resto de `R9-655`:** el «Cerrar» de la hoja cuando `purchasePackage` no vuelve es un hallazgo P3 (A(3)) para la
+    ola 4: cierra la hoja SIN soltar la guarda; una respuesta tardía se sigue aplicando y avisa. El diseño lo revisa
+    el revisor de dinero.
+  - **`R9-158`, pieza (3):** no se arregla (no alcanzable en producción, medido; arreglarla dejaba sin puerta las
+    pruebas de `R9-127`).
+- **Decididas por el orquestador en la 192d con esas delegaciones (Victor puede cambiarlas).**
+  - **`R9-501`:** volver a guardar ACTUALIZA la entrada del diario de esta visita, y nunca pisa una que el usuario
+    editó a mano entre dos guardados (crea otra con todo lo guardado). Porqué: el revisor B midió dos entradas
+    iguales; y lo que el usuario cambió no se pierde.
+  - **La política única de dinero aplicada a la ventana del arranque (N1, FIX-B, FIX-C):** comprar y restaurar leen el
+    pendiente del disco sin esperar al `getCustomerInfo` del arranque, dentro de los 30 s (si SecureStore no contesta:
+    `error`, sin cobrar); la lectura del arranque no pisa a un `logIn` que CONTESTÓ BIEN (la versión del revisor H, no
+    «se pidió», que reabría `R9-9`), ni a una compra o un restore que aplicaron algo (una compra cancelada o un restore
+    fallido no cuentan). Cambia a sabiendas la fila `E1` de la sonda 148.
+  - **`R9-585`:** la lista fija `ofrenda_1..3` se mira ANTES de pedir la oferta, y un nivel nuevo hay que sumarlo a la
+    lista antes de quitarlo de la oferta. Porqué: con `getOfferings` colgado, quien pagó oye `notActivated` enseguida,
+    no `error` a los 30 s. Victor confirma en Play Console que nunca se vendió otro id (S192e).
+  - **`R9-450`:** el cable entró aunque la guía en inglés quede con preguntas en español (las nueve preguntas: §8).
+    Porqué: el pie y las etiquetas ya salen en el idioma de la interfaz; esperar al texto dejaba todo en español.
+- **Método (aprendido en la 192).** Los agentes de un chat NO responden por id en el chat siguiente (`SendMessage`: «No
+  transcript found»): una corrección va con un agente NUEVO, `isolation: "worktree"`, que hace `git reset --hard <HEAD
+del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro del mismo chat, un agente se puede
+  pausar con `TaskStop` y reanudar con `SendMessage`.
+- **Decisiones por defecto de la ola 3 (la 192; Victor puede cambiarlas).** Las de dinero, contenido bíblico y lo legal
+  van marcadas ⚠️: quedan en el código, pero Victor las ve antes de publicar. La línea entre corchetes es la de
+  `_scratch/S192-informes.md`.
+  - **`R9-562` y `R9-658` (16): confirmar en vez de deshacer.** Deshacer con cuenta escribiría sobre una lápida ya
+    encolada, y `addFavorite` crearía un id nuevo. [23]
+  - **`R9-658`: la categoría del favorito no cuenta como pérdida.** Todo favorito tiene una y nadie la edita. [25]
+  - **Los diálogos citan la nota recortada a 80 caracteres; con varios versículos, un solo diálogo dice cuántos.** La
+    etiqueta no se ve en otra pantalla. [26]
+  - **La papelera de Favoritos también nombra nota y colecciones.** Tenía el mismo hueco que la galería. [28]
+  - **`R9-564`: el chip guarda solo si el borrador cambió.** Sin tocar, cada toque subía una escritura (medido). [29]
+  - **`R9-533` (12a): libro y capítulo como estado del componente, no `router.replace`.** La ruta no lleva las
+    versiones ni los versículos. [89]
+  - **`R9-416`: los stores siguen rechazando y el aviso va en los llamadores.** Devolver `[]` vaciaría la lista. [90]
+  - **`R9-451`: la vista previa del widget sigue el idioma del TELÉFONO; el respaldo es Juan 3:16 en esa versión.**
+    Así se parece al widget real. [91]
+  - **`R9-412` (7): sin botón «borrar datos» en el fallback.** En nativo no hay borrado local, y sin cuenta lo local es
+    la única copia. [142]
+  - **`R9-412` (7b): el fallback de la raíz registra «Unhandled render error caught by RootErrorFallback», con
+    `component` y `action`.** Misma forma que el de adentro, distinguible en Crashlytics. [1912]
+  - **`R9-436`: los nombres de libro siguen a la misma versión que los fragmentos.** Una versión por pantalla. [143]
+  - **`R9-558` (b): la red de seguridad no escribe `@bible_version`.** Dos pruebas fijan que la elección se conserva
+    en disco (S167). [144]
+  - **`R9-461`: un param repetido se rechaza (queda ausente).** Lo que no es string se rechaza. [145]
+  - **`R9-440`: el ícono pasa a la nube tachada sin conexión. `R9-542`: el label une lo visible con «. ».** Lo que se
+    ve y lo que se oye coinciden. [146]
+  - **`R9-126` B (14): se reestampa solo con cuenta; se conserva el orden del archivo; suben solo las secciones que el
+    import escribió; no se encola si la cuenta de la cola cambió (`queueAccount()`).** Sin cuenta, el primer inicio
+    subía el respaldo viejo sobre lo nuevo de la nube; una sección degradada volvía por LWW; el respaldo de Ana subía
+    a Beto. [208-212]
+  - **`R9-455` (12b): cambia solo la tinta de los chips; `BadgeTranslationHelper` pasa a import estático.** No hace
+    falta oscurecer los degradados; jest no corre `import()` y el helper ya estaba en el bundle. [266] [270]
+  - **`R9-500`: «Cerrar sin guardar» y «Terminar» salen sin preguntar; el atrás a mitad del paseo retrocede un
+    versículo.** El botón ya lo dice. [267]
+  - **`R9-501` (12c): si las partes bajan, se quitan solo las sobrantes de esta visita que nadie tocó; un versículo
+    vaciado conserva su texto guardado; marcar «respondida» no cuenta como edición.** Lo mínimo sin tocar lo
+    ajeno. [1985]
+  - **`R9-118` (13): una regla general (un step que se traga su fallo tiene que decir «report»), no prohibir
+    Codecov.** Si Codecov vuelve con token y `fail_ci_if_error: true`, pasa. Límite medido por el revisor C: sin la
+    línea o con `False` queda verde. [304] [1381]
+  - **`R9-4`: la prueba fija el sha de las reglas vivas; solo cambia tras publicar y volver a leerlas.** Es copia byte
+    a byte de lo publicado. [307]
+  - **`R9-136`: el borrador queda atado por prueba a `USER_DATA_COLLECTIONS`.** Una colección nueva no puede quedar
+    fuera sin que caiga. [308]
+  - **`R9-428` (18): un chip busca con menos de 3 letras; lo escrito sigue pidiendo 3.** Cambiar «fe» es
+    contenido. [348]
+  - **`R9-431`: «God's» o «self-control» se resaltan como un solo tramo.** Es la frase que buscó el FTS. [351]
+  - **`R9-568`: cada buscador de libros usa `foldDiacritics`, sin helper nuevo.** Como notas y subrayados. [352]
+  - **`R9-639` (20): de una copia en caché no se junta ni se borra nada.** Un borrado en la nube no se decide con una
+    lectura que no vino del servidor. [427]
+  - **`R9-62`: las claves de racha viven para siempre; una racha rehecha no vuelve a celebrar «3 días».** Re-celebrar
+    pide tocar `useMemoryGoal.ts`. [429]
+  - **`R9-63`: la prueba fija `Europe/Madrid` en el proceso real; el `afterAll` devuelve la zona o hace caer el
+    archivo.** Ni México ni el CI (UTC) tienen cambio de hora. [432]
+  - **`R9-638`: sin tope explícito para «Copia lista».** La cuenta da 5 o 6 líneas, dentro del tope de 6. [435]
+  - **`R9-656` (17 y 17b): si la versión cambia durante la lectura, el avanzador relee en la versión nueva; la recarga
+    del mismo capítulo gana al avance solo si cambió `contentVersionId`.** Si no, narra la vieja con la etiqueta de la
+    nueva; es el dato con el que el lector dispara el re-sync. [508] [1939]
+  - **`R9-477`: una fila hebrea con corchete aborta el build.** Su sentido en TAHOT no se sabe. [512]
+  - **`R9-654`: el segundo plano en el hueco entre capítulos descarta el avance.** Igual que la pausa. [513]
+  - **`R9-410` (15): un `colorTheme` desconocido va a `failedSections`; `BackupService` importa `isColorTheme`.** El
+    criterio de `R9-411` y `R9-650`; una sola regla. [574] [577]
+  - **`R9-411`: con UNA entrada mala falla toda la sección de progreso; la hidratación es más angosta que el import.**
+    Escribir el resto pisaba el progreso del aparato y decía «restaurado». [578] [580]
+  - **`R9-650`: el fallo de «lado a lado» se reporta como `readerPreferences`; `appTheme` reporta los dos nombres.** El
+    export no sabe cuál de las dos claves falló. [584]
+  - **Mesa (22): las tres pruebas en un archivo nuevo, con el control `claveAna`.** Prueba que el respaldo
+    escribió. [643]
+  - **`R9-111` (19): la copia del manifiesto en `out` se COMPARA, no se excluye por nombre; `R9-113`: el preflight no
+    es el rename de ida y vuelta; `R9-112`: HALFWAY con los bytes iguales al manifiesto dice «IS coherent».** Una
+    copia vieja fijaría otros bytes; el rename dejaba pasar a un holder (medido); antes decía «Do NOT upload» con
+    bytes idénticos. [703-705]
+  - **`R9-171`: `dailyVerseHistory.test.ts` no se tocó.** Su rojo en Madrid es el bug real de `R9-172`. [706]
+  - **`R9-158` (14b y 14c): la marca del reclamo se escribe antes y no se borra; con las dos claves distintas el motor
+    no nombra dueño; un solo texto para el dueño desconocido; el reintento no sale si empezó un reclamo posterior.**
+    Borrar es otra escritura que puede fallar; no se sabe cuál es la vieja; el viejo caería encima. [768-772] [2486]
+  - **`R9-657`: una sola ronda; el doc que venció no se relee, y se espera a TODAS las vencidas del lote.** Encadenadas
+    vuelven N plazos de cadena ocupada. [773]
+  - **`R9-547` (23): un efecto limpia el borrador de «Combinar».** Cubre `dropConflict`, `stop()` y resolver desde
+    otra pantalla. [936]
+  - **`R9-522`: `best` es la primera racha en llegar al largo máximo, dentro de `@devotion_log`; la tarjeta de racha
+    NO usa `best`.** Un empate no mueve el récord; la tarjeta sigue «dentro de lo retenido». [937] [938]
+  - **`R9-615` (25): el listener se cierra dejando de registrar el adapter.** Nadie lee esa colección; volver es una
+    línea. [1219]
+  - **`R9-450`: el idioma del PDF es el de la INTERFAZ (`language` de `useLanguage`, no `bookLang`).** El pie y las
+    etiquetas ya salen de `t`. [1220]
+  - ⚠️ **Contenido (21; revisor K: nada bloquea):** `R9-505` conserva la mayúscula inicial de la cita; `R9-523` en
+    inglés WEB, lo ya literal de KJV o BSB no se tocó, Dan–Beerseba = 9 en las seis versiones; `R9-504` el 51 va entre
+    Nehemías y Daniel; `R9-490` «heredar» y la frase puente de Lc 10:26-27; `R9-539` en inglés WEB; `R9-540` «una y
+    otra vez» en lugar del número (7 en RVR1960, 5 en WEB). [1766-1779]
+  - ⚠️ **Legal (24, licencias):** producción = el lockfile sin `dev` ni `devOptional` (805 entradas), fuera los 11
+    `lightningcss-<plataforma>`; la licencia es el campo del lockfile y el script no escribe si `node_modules` no
+    coincide; la compuerta compara nombre, versión y licencia, y los textos por hash; el JSON se carga al abrir la
+    pantalla. La nota de alcance (`scopeNote`) es texto legal por defecto: §8. [852-865]
+  - ⚠️ **Dinero (17, 26 y 26b):** `R9-655` plazo de 30 s (restore vencido = `error`; reintento de cuenta vencido =
+    `error` sin cobrar; relectura vencida tras cobrar = `notActivated`), y `purchasePackage` y `purchaseDonation` SIN
+    plazo (volver antes suelta la guarda con una compra viva); `R9-594` el orden de `initialize()` no cambia; `R9-593`
+    un pendiente cuyo reintento falla ya no sigue a la tienda (antes cobraba en la cuenta anterior), comprar espera
+    30 s en total y restaurar 30 + 30 (peor caso 60 s), `purchaseDonation` no espera; si el restore esperado
+    desbloqueó los extras, `alreadyOwned` sin cobrar; N2: un restore sigue «vivo» hasta que su respuesta queda
+    APLICADA; N1: un enlace anotado en memoria no se pisa con lo viejo del disco; el punto 4 del revisor D no se
+    agranda (la espera de `restore()` va antes de `restorePurchases`). [510-511] [1864-1880] [2582-2590] [2731-2737]
+
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
+- **De la ola 3 (sesión 192), lo que espera a Victor:**
+  - **`R9-412`, la salida de datos:** cuando lanza el inicio (un dato que tumba Home), el fallback no tiene salida útil.
+    ¿Se agrega «borrar datos locales» al fallback? Por defecto no (en nativo no hay borrado local y sin cuenta lo local
+    es la única copia).
+  - **«Licencias de terceros», la nota de alcance:** `scopeNote` es texto legal redactado por defecto; nombra solo el
+    faltante de Android y calla las fuentes de iconos (`R9-555`). ¿Se aprueba o se cambia la frase?
+  - **2 Timoteo en `book-intros` (K1, `R9-673`):** el español no cita «y la inmortalidad»; la propuesta es la RVR1960
+    literal «quitó la muerte y sacó a luz la vida y la inmortalidad». Va junto con la propuesta del carril 21 para
+    Judas y Malaquías (solo palabras de los versículos: entra en la ola 4 salvo que Victor diga otra cosa).
+  - **Las nueve preguntas de la guía de discusión en inglés (`R9-450`):** hoy existen solo en español; con la interfaz
+    en inglés la guía sale con títulos en inglés y preguntas en español. Pide el texto (contenido).
+  - **¿Sigue P1 `R9-126`?** Tras la opción B queda abierto: la entrada en cola que sube antes del primer snapshot
+    (también sin respaldo), el reloj del otro adelantado más de 30 s, un push en vuelo, las reglas, y restaurar sin
+    sesión si el otro edita en el medio. **Recomendado: bajarlo a P2.** Lo que queda pide fallas de orden o de reloj
+    y no es el camino común de restaurar; sus piezas nuevas ya tienen entradas P2 (`R9-663`, `R9-668`, `R9-669`).
+    Con eso, P1 = 0.
+  - **¿Sube `R9-198` a P2?** El carril 14 midió su divergencia (una edición en cola sube al arrancar antes del primer
+    snapshot: la nube y este aparato con la vieja, el otro con la nueva). Por la regla 1 toca A(1); es la pieza (1) de
+    lo que sigue abierto de `R9-126`. Subirlo también pediría revisar otros P3 que tocan A(1) y que el
+    triaje 185 dejó en P3. **Recomendado: que viaje con `R9-126`** (si `R9-126` baja a P2, el arreglo de esa pieza va
+    con él).
+  - **Con él presente, en la sesión de emulador (S192e):** el SMS de la cuenta de prueba (`R9-135`); `R9-419` (los
+    productos a «Donación», 5 min); `R9-551` (keystore de debug propio antes de borrar el `5e8f…`); la huella de
+    `R9-550` (Play Console, Integridad); y confirmar en Play Console que nunca se vendió otro id de ofrenda que
+    `ofrenda_1..3` (`R9-585`).
 - **Lo que pide a Victor en persona (sesión 191):** estar presente cuando la sesión de emulador cree la cuenta de
   Google de prueba (`R9-135`: dicta nombre y fecha, da el número y el SMS, teclea la contraseña), y un
   `! npx vercel login` si la CLI no tiene sesión. El resto de lo de afuera va por la autorización durable (§7).
@@ -1185,25 +1370,25 @@ b54ac0fa:src/lib/offering/giftCodeService.ts`) contra el handler NUEVO da lo mis
 - **El diario de oración, ¿por cuenta o por aparato? (sesión 128, nota en `R9-59`):** hoy es del aparato
   («DEVICE-LOCAL»), y en un teléfono compartido la cuenta siguiente ve las peticiones de la anterior; la decisión
   de la Mesa no lo alcanza. Ninguna copy promete privacidad por cuenta. Y **la cita en inglés del recordatorio de
-  oración (`R9-505`)** es la redacción de la NIV sin atribución: ¿se cambia por WEB/KJV o se atribuye?
+  oración (`R9-505`)**: ~~¿se cambia por WEB/KJV o se atribuye?~~ **Decidido en la 192 (delegación, §7): WEB literal; la redacción vieja era BSB.**
 - **La severidad de `R9-511` (sesión 129):** el devocional largo se comparte recortado y «Compartir» borra el
   borrador: se pierde texto escrito. Va como P2 (como `R9-498` y `R9-473`); ¿se sube? Y **`R9-522`**: ¿la línea de
-  tiempo debe recordar el récord de racha de devoción más allá de los 400 días de retención del registro?
+  tiempo debe recordar el récord de racha de devoción más allá de los 400 días de retención del registro? **Decidido en la 192 (delegación, §7): sí, arreglado (`d51345cf`).**
 - **Tres de la sesión 135:** la severidad de **`R9-547`** (va P3 porque la cadena entre cuentas es muy improbable;
   el daño, si ocurre, es de privacidad: la nota de una cuenta en la nube de otra); la **retención de
   `users/{uid}/conflicts`** (sin TTL ni limpieza, con tres copias del texto del usuario por registro: `R9-544`, sin
   síntoma en la app); y los **dos dudosos de `book-intros`** (Judas v.24 «Aquel poderoso para guardaros…: Cristo»,
   cuando el v.25 dice «al único y sabio Dios»; Malaquías 4:5 «Juan el Bautista», cuando el versículo dice «Elías»:
-  anotados en `R9-539`, sin severizar).
+  anotados en `R9-539`, sin severizar). **Decididos en la 192 (delegación, §7):** `R9-547` arreglado; los dos dudosos entran en la ola 4 con la propuesta del carril 21 (solo palabras de los versículos).
 - **Una de la sesión 136:** la severidad de **`R9-551`** (va P3 porque la cadena es muy improbable: una app falsa
   con el paquete de la app, firmada con el keystore de debug PÚBLICO de la plantilla e instalada por fuera de Play,
   que no convive con la real; el daño, si ocurre, es de privacidad: la sesión de Firebase del usuario, con sus notas
   y su diario de oración). Y, ligado: si el desarrollo sigue usando ese keystore para el inicio de sesión en el
-  emulador, o se crea uno propio (la propuesta de `R9-551`).
+  emulador, o se crea uno propio (la propuesta de `R9-551`). **Decidido en la 192 (delegación, §7): uno propio, en la sesión de emulador con Victor.**
 - **`R9-268` (sesión 53):** a una cuenta que ya hizo su bulk push en este teléfono se le pregunta
   «¿Migrar?», y «Migrar» no sube nada. ¿No se le pregunta (y se le dice que los datos locales no se
   migran), o se migra solo lo que falta en su nube? Repetir el push entero no es una opción
-  (`R9-126`).
+  (`R9-126`). **Decidido en la 192 (delegación, §7): no se le pregunta; se le dice que los datos locales no se suman (ola 4).**
 - ~~**La severidad de `R9-269` (sesión 54):** ¿P1, o P0 por ser pérdida de datos?~~ **Decidido
   P1** por el orquestador con la delegación de Victor («como mejor convenga», 2026-10-03): hace
   falta el mismo pasaje en las dos Mesas. Se arregla primero en la 55.

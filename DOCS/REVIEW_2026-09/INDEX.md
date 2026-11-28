@@ -602,3 +602,8 @@ además su detalle en `detail/`. Desde la 142, una línea por sesión:
   arreglo; validate verde (490 suites, 5728 pruebas). 41 cerrados, entre ellos `R9-430` y `R9-474`; EN PARTE `R9-158`,
   `R9-558`, `R9-477`, `R9-542`, `R9-642`. `R9-21`: «no liberar nunca» (Victor). `R9-562` sube a P1. Nuevos:
   `R9-650` a `R9-654` y `R9-658` (P2), y `R9-655` a `R9-660` (P3). P1 + P2 = 23. Detalle: `detail/S191-ola2.md`.
+- **Sesión 192 a 192d y 192b — 2026-11-28.** La ola 3 del método rápido (rama `fix/s192-ola3`, 111 commits): 18
+  carriles y 5 correcciones (Opus 5.5; Fable 5.2 en datos, cuentas, dinero y contenido; un Sonnet), once revisores
+  Fable. 71 commits con pieza, todos rojos sin su arreglo; validate verde (530 suites, 6170 pruebas). De los 23 P1 + P2
+  cierran 14; EN PARTE `R9-126` (opción B), `R9-412`, `R9-558`, `R9-136` y cinco P3; aceptados por delegación cinco.
+  Nuevos: `R9-661` a `R9-669` (P2) y `R9-670` a `R9-673` (P3). P1 + P2 = 18. Detalle: `detail/S192-ola3.md`.

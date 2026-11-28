@@ -68,3 +68,95 @@ Lo que la revisión NO cubrió va primero: es condición de publicar. Detalle: `
 - **Audio y originales (carril 11):** los huecos reales de 50 ms y ~150 ms (`R9-426`); que el avance continuo entre
   capítulos siga funcionando (el mock de voz nunca dispara `onStopped`); la pronunciación; la descarga real del pack
   con la hoja cerrada y reabierta (`R9-435`).
+
+## De la ola 3 (sesión 192)
+
+Lo que la revisión NO cubrió va primero: es condición de publicar. **[Victor]** = con Victor presente (S192e).
+Detalle: `detail/S192-ola3.md`; las líneas, en `_scratch/S192-informes.md`.
+
+- **Sin segundo revisor (condición de publicar):** las correcciones 7b (`cd1e3802`, `R9-412`), 12c (`61c0c1bb`,
+  `60a2b308`, `193cc919`, `R9-501`, `R9-500`) y 14c (`7222873e`, `b081ab96`, `05171b4e`, `R9-158`, `R9-657`), y las
+  pruebas de FIX-B (`52d56289`) y FIX-C (`58ad8415`) del 26b: solo «verla fallar» y la lectura del orquestador.
+  Mutarlas en la sesión que lo toque. La corrección de audio 17b sí tuvo revisor (H).
+- **Dinero (carriles 17, 26 y 26b), antes de publicar nada de esto:**
+  - nada del dinero se publica sin mirar la hoja de ofrenda en el emulador con la cuenta de prueba (`R9-135`); todas
+    las sondas simulan el SDK de RevenueCat;
+  - el orden real entre la respuesta de `getCustomerInfo` del arranque y un `logIn`, una compra o un restore pedidos
+    después, y cuánto dura esa ventana en un aparato (`R9-594`/N1, FIX-B, FIX-C);
+  - `R9-593`: el orden entre el `logIn` y el aviso de compra de Play, cuánto tarda un `logIn` real, y que el SDK
+    atienda los `logIn` de a uno;
+  - `R9-594`: qué devuelve `getCustomerInfo()` sin red, con caché y sin ella;
+  - `R9-655`: el SDK real con `restorePurchases` y `purchasePackage` a la vez; la hoja con una respuesta tardía y tras
+    el `alreadyOwned` nuevo; N2: que el `getOfferings` real pueda no volver;
+  - `R9-585`: que Play entregue una oferta parcial (de memoria, sin medir); que el `productIdentifier` de la
+    transacción sea el `product.identifier` del paquete (logcat C15: `ofrenda_1`); qué conserva RevenueCat tras un
+    reembolso; si la tienda entrega un id con «:» para un pago único;
+  - la hoja de DONACIÓN (`DonationSheet.tsx:150`) llama a `restore()`: ahora puede tardar 60 s o dar `error` (revisor H).
+- **Play Console y Firebase:**
+  - **[Victor]** `R9-135`: la cuenta de Google de prueba (Victor dicta nombre y fecha; el número y el SMS en el momento);
+  - **[Victor]** confirmar en Play Console que nunca se vendió otro id de ofrenda que `ofrenda_1..3` (la lista de
+    `R9-585` sale de logs del repo);
+  - **[Victor]** `R9-419`: los cuatro productos pasan a «Donación» / «Donation», sin monto (5 min);
+  - **[Victor]** `R9-550`: confirmar en Play Console (Integridad → Firma de apps) que `3A:C2:24:03…` es la huella de
+    Play App Signing; recién entonces desplegar a Pages y `adb shell pm get-app-links` en una instalación de Play;
+  - **[Victor]** `R9-551`: keystore de debug propio fuera de git, registrar su SHA-1, iniciar sesión en el emulador, y
+    recién entonces borrar `5e8f…` de Firebase;
+  - **[Victor]** `R9-136`: los pasos 2 a 5 del §4 de su borrador, cada uno con su OK; antes, el borrador en el emulador
+    de reglas, y qué `sign_in_provider` trae el token justo después de `linkWithCredential`;
+  - `R9-4`: que la consola siga sirviendo el mismo ruleset. OJO: un `firebase deploy` sin `--only` ahora publica
+    también las reglas.
+- **CI (Linux), tras el push; si cae una de éstas, parar y avisar a Victor, sin tocar código:**
+  - `R9-63`: la prueba que cambia la zona del proceso (`weeklyRecapDst.test.ts`) corrió solo en Windows;
+  - `R9-657`: las dos pruebas de reloj real (80 ms), 5 corridas verdes en Windows;
+  - `R9-118`: el CI real sin el step de Codecov;
+  - la prueba de citas literales del 21 lee la base con `node:sqlite` dentro de jest;
+  - `R9-113`: la prueba de manijas reales se salta fuera de win32; `R9-152` pide correr sin `node:sqlite`.
+- **Web:**
+  - la web publicada: que el `web.sqlite` servido sea el del manifiesto (revisor K);
+  - `R9-412` y `R9-457`: `_layout.web.tsx` no exporta `ErrorBoundary` ni `unstable_settings` (sin fallback de raíz ni
+    ruta inicial bajo un enlace en frío; por lectura);
+  - `R9-554`: el JSON de licencias (684 KB) entra entero al bundle, nativo y web: cuánto suma a Hermes, al AAB y a la
+    web, y el tiempo de abrir la pantalla;
+  - `R9-150`: la letra roja en un navegador real, y el cambio de capítulo si el `Slot` reusa la instancia;
+  - `R9-533`: tras abrir una comparación guardada, recargar vuelve al pasaje de entrada.
+- **Hermes:** `R9-431`: el resaltador usa `matchAll` y `\p{M}`; `hermesc` lo compila, pero nadie lo EJECUTÓ: que la
+  búsqueda pinte las filas.
+- **Lector, favoritos y subrayados (carril 16):** `R9-562`, el diálogo sobre la barra de selección; `R9-658`, sobre la
+  tarjeta de Home y el lector; `R9-563`, el atrás con el teclado abierto y el diálogo sobre la hoja; `R9-564`, que el
+  orden de «Recientes» no cambie.
+- **Widgets, compartir y comparación (carril 12a):** `R9-471`, el toque en el widget (Kotlin); `R9-451`, el widget real
+  junto a la vista previa en español y en inglés; `R9-416`, un disco lleno de verdad (y el aviso detrás de los modales).
+- **Robustez y enlaces (carriles 7 y 7b):** `R9-412`, el fallback con el dato de `R9-411` y un provider de la raíz que
+  lanza en release; que el reporte llegue a Crashlytics como NO fatal; reintentar desde la raíz remonta los 19
+  providers, y en qué idioma sale el fallback; `R9-457`, el arranque en frío real desde WhatsApp, el costo de montar
+  Home debajo y la raíz con el onboarding sin completar; `R9-436` con KJV o WEB; `R9-558` con la clave de un pack
+  borrado; `R9-440` en modo avión con un cambio en cola; `R9-542` con TalkBack.
+- **Búsqueda (carril 18):** `R9-429`, el panel vuelve tras el debounce real; `R9-428`, «fe» con RVR1960; `R9-431`, el
+  resaltado mientras se edita; `R9-568`, «exodo» con el teclado del teléfono en las tres pantallas.
+- **Orar la Escritura e insignias (carriles 12b y 12c):** `R9-501`, el enlace profundo `eternalbible://features/prayer`
+  con «Orar la Escritura» abierta (el único camino a una edición a mano entre dos guardados); `R9-500`, el atrás del
+  sistema en la intro con texto escrito y el diálogo sobre el Modal; `R9-455`, los chips de rareza en los 5 temas.
+- **Contenido bíblico (carril 21):** `R9-505`, la notificación (el cuerpo en español pasó de 76 a 90 caracteres);
+  `R9-504`, el Salmo 51 en su sección nueva; `R9-490`, la escena 1 en pantalla y en voz alta; `R9-527`, `R9-523`,
+  `R9-539` y `R9-540`, las tarjetas, y el `context` más corto de 1 Reyes en el estudio compartido y en la Mesa.
+- **Audio (carriles 17 y 17b):** `R9-656`, la lectura real de SQLite con un cambio de versión y con «Escuchar desde
+  aquí» del mismo capítulo; `R9-654`, el segundo plano real en el hueco; el reproductor flotante y
+  `AudioQueueSheet.tsx:266` en esa ventana.
+- **Respaldo a la cuenta (carril 14, `R9-126` B):** dos teléfonos reales (restaurar en A, verlo en B); tras restaurar
+  con cuenta, las notas muestran la fecha de hoy; costo: cada otro aparato lee todas las filas restauradas.
+- **Identidad y sync (carriles 14b y 14c):** `R9-158`, un AsyncStorage que rechace de verdad, y uno que rechace una
+  clave y acepte la otra; el texto nuevo del diálogo en los dos idiomas; `R9-657`, el ejecutor único de RNFirebase con
+  red lenta y el plazo de 60 s.
+- **Datos locales (carril 20):** `R9-639`, si RNFirebase sin red y en instalación nueva da `fromCache: true` o lanza;
+  `R9-63`, «Mi semana» a las 23:30 del día del cambio de hora; `R9-638` sigue como en la ola 1.
+- **Tema, respaldo y planes (carril 15):** `R9-410`, el arranque con un `@app_color_theme` malo en disco; `R9-411`,
+  Home y `plan/[id]` con la entrada mala en disco.
+- **Conflictos, línea de tiempo y ánimo (carril 23):** `R9-547`, el cambio de cuenta real; `R9-522`, con un blob viejo
+  el récord sale tras la próxima devoción; `R9-532`, quien tiene el registro podado a 84 días ve semanas vacías.
+- **Licencias (carril 24):** claro, oscuro y alto contraste; desplazar 713 filas; el teclado sobre la búsqueda; el
+  atrás físico.
+- **Sync y PDF (carril 25):** `R9-615`, la factura real de lecturas en un aparato nuevo con historial viejo; `R9-450`,
+  el PDF de `expo-print` en el aparato, con la interfaz en inglés.
+- **Packs (carril 19):** `R9-110`, el bloqueo por rango de bytes (EBUSY); `R9-113`, manijas de otro proceso. En el
+  `Desktop/web-packs` real falta `rvr1960.sqlite`: una corrida limpia lo repone.
+- `R9-477`: el pack de originales reconstruido NO se republicó (va aparte, con la autorización durable).
