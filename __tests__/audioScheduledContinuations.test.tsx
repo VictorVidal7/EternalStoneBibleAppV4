@@ -252,7 +252,88 @@ describe('R9-426 — the gap between two verses', () => {
   });
 });
 
+// R9-660 — the run bumps of loadChapter and stop had no test of their own
+// (mutations M3 and M6 of the S191 review stayed green). Each case catches
+// its mutation: without `playbackRunRef.current++` in loadChapter, the 50 ms
+// continuation of the old queue speaks verse 2 of the NEW queue; without it
+// in stop, closing the player in the 50 ms gap still speaks «Juan 3:2».
+describe('R9-660 — loading or stopping in the 50 ms gap between two verses', () => {
+  it('another queue loaded in the gap (and played 150 ms later): no verse of the old continuation slips in', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startChapter(result, 3, 5);
+    await endCurrentVerse('Juan 3:1');
+    await act(async () => {
+      result.current.loadChapter(
+        chapterOf(9, 5).map(v => ({...v, text: `Tema ${v.text}`})),
+        {mode: 'playlist', label: 'Tema'},
+      );
+      setTimeout(() => result.current.play(), 150);
+    });
+    for (let i = 0; i < 4; i++) await tick(60);
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Tema Juan 9:1']);
+    expect(result.current.state.currentVerseIndex).toBe(0);
+  });
+
+  it('closing the player (stop) in the gap: silence', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startChapter(result, 3, 5);
+    await endCurrentVerse('Juan 3:1');
+    await act(async () => {
+      await result.current.hidePlayer();
+    });
+    for (let i = 0; i < 4; i++) await tick(60);
+    expect(spokenTexts()).toEqual(['Juan 3:1']);
+    expect(result.current.state.isPlaying).toBe(false);
+  });
+
+  // Mutation M11: without the run guard at the top of onDone, the late end
+  // of the replaced last verse raises a chapter end, and the advancer rolls
+  // into «Juan 4:1» over the verse the user went back to.
+  it('a late onDone of the last verse after «previous» raises no chapter end', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startChapter(result, 3, 2);
+    await endCurrentVerse('Juan 3:1');
+    await tick(60);
+    const lastVerse = speak.mock.calls.at(-1);
+    expect(lastVerse?.[0]).toBe('Juan 3:2');
+    act(() => lastVerse?.[1].onStart());
+    await act(async () => result.current.previousVerse());
+    expect(spokenTexts().at(-1)).toBe('Juan 3:1');
+    await act(async () => {
+      lastVerse?.[1].onDone();
+    });
+    for (let i = 0; i < 4; i++) await tick(100);
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:2', 'Juan 3:1']);
+    expect(result.current.state.chapterEndCount).toBe(0);
+  });
+});
+
 describe('R9-426 — the gap between two chapters', () => {
+  // R9-660, mutation M10: without `isPlaying` in the advancer's
+  // userSteppedIn, a play the user starts while the next chapter is read
+  // from the DB is cut off by the advance (loadChapter + play «Juan 4:1»).
+  it('a play started while the next chapter is read from the DB keeps sounding', async () => {
+    let releaseChapter: () => void = () => undefined;
+    mockGetChapter.mockImplementation(
+      (_bookId: number, chapter: number) =>
+        new Promise(res => {
+          releaseChapter = () => res(chapterOf(chapter));
+        }),
+    );
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startChapter(result, 3, 1);
+    await endCurrentVerse('Juan 3:1');
+    await tick(10);
+    expect(mockGetChapter).toHaveBeenCalledTimes(1);
+    await act(async () => result.current.play());
+    act(() => speak.mock.calls.at(-1)?.[1].onStart());
+    await act(async () => releaseChapter());
+    for (let i = 0; i < 4; i++) await tick(100);
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:1']);
+    expect(result.current.verses[0]?.text).toBe('Juan 3:1');
+    expect(result.current.state.isPlaying).toBe(true);
+  });
+
   it('closing the player while the next chapter is read from the DB keeps it closed and silent', async () => {
     let releaseChapter: () => void = () => undefined;
     mockGetChapter.mockImplementation(

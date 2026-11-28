@@ -375,6 +375,39 @@ describe('R9-475 — las cartas viejas con el nombre en español, en el provider
     expect(mockCola).toEqual([]);
   });
 
+  // R9-660 — the negative control: the identity is book + chapter + verse.
+  // Mutation that it catches: the identity ignoring the book (`verseIdentity`
+  // keeping only `/3/15`); then reviewing Éxodo 3:15 updated Génesis 3:15.
+  it('control: el mismo versículo de otro libro y otro versículo del mismo libro no se confunden', async () => {
+    await seed([saved('Génesis/3/15', 3, 15)]);
+    await mountDeck();
+    expect(deck!.hasCard('Genesis/3/1')).toBe(false);
+    expect(deck!.hasCard('Genesis/31/5')).toBe(false);
+    expect(deck!.hasCard('Exodus/3/15')).toBe(false);
+    expect(deck!.hasCard('Éxodo/3/15')).toBe(false);
+    act(() => deck!.removeCard('Genesis/3/1'));
+    act(() => deck!.reviewCard('Éxodo/3/15', 'good'));
+    act(() => deck!.removeCard('Exodus/3/15'));
+    expect(deck!.cards.map(c => [c.verseKey, c.reviewCount])).toEqual([
+      ['Génesis/3/15', 5],
+    ]);
+    // Agregar Éxodo 3:15 crea su propia carta.
+    act(() =>
+      deck!.addCard({
+        bookName: 'Éxodo',
+        chapter: 3,
+        verse: 15,
+        text: 't',
+        version: 'RVR1960',
+      }),
+    );
+    expect(deck!.cards.map(c => c.verseKey).sort()).toEqual([
+      'Exodus/3/15',
+      'Génesis/3/15',
+    ]);
+    expect(mockCola).toEqual(['W Exodus/3/15 r0']);
+  });
+
   it('medición: un par ya duplicado en el disco se conserva entero (no se pierde ninguna carta)', async () => {
     await seed([saved('Génesis/3/15', 3, 15), saved('Genesis/3/15', 3, 15)]);
     await mountDeck();
