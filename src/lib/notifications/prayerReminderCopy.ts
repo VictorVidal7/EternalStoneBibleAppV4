@@ -35,7 +35,7 @@ export const PRAYER_REMINDER_COPY: Record<
     },
     {
       title: '🙏 Él te escucha',
-      body: 'Echa sobre Él toda tu ansiedad, porque él tiene cuidado de ti (1 Pedro 5:7).',
+      body: 'Echando toda vuestra ansiedad sobre él, porque él tiene cuidado de vosotros (1 Pedro 5:7).',
     },
     {
       title: '🙏 Habla con Dios',
@@ -61,7 +61,7 @@ export const PRAYER_REMINDER_COPY: Record<
     },
     {
       title: '🙏 He hears you',
-      body: 'Cast all your anxiety on Him, because He cares for you (1 Peter 5:7).',
+      body: 'Casting all your worries on him, because he cares for you (1 Peter 5:7).',
     },
     {
       title: '🙏 Talk with God',
