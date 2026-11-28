@@ -10,7 +10,8 @@
  * the real `ConfirmDialog`. Lo sustituido: the bible text lookup, the sync
  * engine (a spy), the share modal.
  */
-import {render, fireEvent, waitFor} from '@testing-library/react-native';
+import {render, fireEvent, waitFor, act} from '@testing-library/react-native';
+import {Modal} from 'react-native';
 import HighlightsScreen from '../app/(tabs)/highlights';
 import {HighlightService} from '../src/lib/highlights/HighlightService';
 import {translations} from '../src/i18n/translations';
@@ -135,5 +136,73 @@ describe('R9-562 — the gallery trash names what goes with the highlight', () =
     await waitFor(() =>
       expect(r.getByText(t.highlights.deleteMessage)).toBeTruthy(),
     );
+  });
+});
+
+/** The edit sheet's own Modal (the one holding the note input), or undefined. */
+function editModal(r: ReturnType<typeof render>) {
+  return r
+    .UNSAFE_getAllByType(Modal)
+    .filter(m => m.props.visible)
+    .find(
+      m =>
+        m.findAll(n => n.props.placeholder === t.highlights.notePlaceholder)
+          .length > 0,
+    );
+}
+
+async function openEditor() {
+  const r = render(<HighlightsScreen />);
+  const edit = await r.findAllByLabelText(t.edit);
+  fireEvent.press(edit[0]);
+  await r.findByPlaceholderText(t.highlights.notePlaceholder);
+  return r;
+}
+
+/** The Android back on the edit sheet: its Modal's onRequestClose. */
+async function androidBack(r: ReturnType<typeof render>) {
+  const modal = editModal(r);
+  expect(modal).toBeDefined();
+  await act(async () => {
+    modal?.props.onRequestClose();
+  });
+}
+
+describe('R9-563 — the back and Cancel do not drop an edited draft', () => {
+  it('back with an edited note asks; «Seguir editando» keeps it, «Descartar» closes', async () => {
+    seed({note: 'nota guardada'});
+    const r = await openEditor();
+    fireEvent.changeText(
+      r.getByDisplayValue('nota guardada'),
+      'nota guardada y más',
+    );
+
+    await androidBack(r);
+    expect(r.getByText(t.notes.discardTitle)).toBeTruthy();
+    expect(editModal(r)).toBeDefined();
+
+    fireEvent.press(r.getByText(t.notes.keepEditing));
+    expect(r.queryByText(t.notes.discardTitle)).toBeNull();
+    expect(r.getByDisplayValue('nota guardada y más')).toBeTruthy();
+
+    await androidBack(r);
+    fireEvent.press(r.getByText(t.notes.discardConfirm));
+    expect(editModal(r)).toBeUndefined();
+  });
+
+  it('Cancel with a changed category asks too', async () => {
+    const r = await openEditor();
+    fireEvent.press(r.getByText(t.highlights.categories.promise));
+    fireEvent.press(r.getByText(t.cancel));
+    expect(r.getByText(t.notes.discardTitle)).toBeTruthy();
+    expect(editModal(r)).toBeDefined();
+  });
+
+  it('back with nothing changed closes at once', async () => {
+    seed({note: 'nota guardada', category: 'promise'});
+    const r = await openEditor();
+    await androidBack(r);
+    expect(r.queryByText(t.notes.discardTitle)).toBeNull();
+    expect(editModal(r)).toBeUndefined();
   });
 });
