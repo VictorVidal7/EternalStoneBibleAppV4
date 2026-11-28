@@ -484,3 +484,121 @@ describe('R9-160 — con el conflicto abierto, el otro teléfono sigue escribien
     });
   });
 });
+
+describe('R9-547 — el borrador de «Combinar» no sobrevive a que el conflicto salga de la lista', () => {
+  const ANA = 'uid-ana';
+  const BETO = 'uid-beto';
+  // En Resaltados el docId es `Libro:cap:vers`: el MISMO en cualquier cuenta.
+  const DOC = 'Romans:8:28';
+  const BORRADOR = 'NOTA PRIVADA DE ANA escrita en Combinar';
+
+  function fire(uid: string, data: Record<string, unknown>): void {
+    mockSnapshotCbs.get(`users/${uid}/highlights`)!({
+      docChanges: () => [
+        {type: 'modified', doc: {id: DOC, exists: true, data: () => data}},
+      ],
+    });
+  }
+
+  it('cambio de cuenta con «Combinar» abierto: el conflicto de Beto no reabre el modal con la nota de Ana ni la sube a su nube', async () => {
+    await AsyncStorage.setItem(`@sync_first_push_done:${ANA}`, '2');
+    await AsyncStorage.setItem(`@sync_first_push_done:${BETO}`, '2');
+    const localStore = new Map<string, SyncEntity<Highlight>>();
+    const engine = new SyncEngine();
+    mockEngine = engine;
+    engine.register({
+      collection: 'highlights',
+      async getLocal(id: string) {
+        return localStore.get(id) ?? null;
+      },
+      async applyRemoteUpsert(id: string, data: SyncEntity<Highlight>) {
+        localStore.set(id, data);
+      },
+      async applyRemoteDelete(id: string) {
+        localStore.delete(id);
+      },
+      async pullAllLocal() {
+        return [];
+      },
+      getMaterialFields: () => ['color', 'note'],
+    } as SyncAdapter<unknown>);
+    const T = Date.now() - 120_000;
+    localStore.set(DOC, {
+      color: COLOR_ORIGINAL,
+      note: 'nota local',
+      updatedAt: T,
+    });
+
+    await engine.start(ANA);
+    fire(ANA, {
+      color: COLOR_ORIGINAL,
+      note: 'nota remota de Ana',
+      updatedAt: T + 5_000,
+    });
+    await settle();
+    // Control: un conflicto real bajo Ana.
+    expect(engine.getConflicts().map(c => c.id)).toEqual([
+      `highlights__${DOC}`,
+    ]);
+
+    const screen = render(<ConflictsScreen />);
+    await settle();
+    fireEvent.press(screen.getByLabelText(t.conflicts.merge));
+    await settle();
+    fireEvent.changeText(
+      screen.getByPlaceholderText(t.conflicts.mergePlaceholder),
+      BORRADOR,
+    );
+    await settle();
+    // Control: el borrador está escrito.
+    expect(screen.queryByDisplayValue(BORRADOR)).toBeTruthy();
+
+    // La sesión de Ana termina bajo el modal, sin pasar por `closeMerge`.
+    await act(async () => {
+      engine.stop();
+    });
+    await settle();
+    // Control: la lista se vació y el modal se ocultó.
+    expect(
+      screen.queryAllByPlaceholderText(t.conflicts.mergePlaceholder),
+    ).toEqual([]);
+
+    // Beto entra en el mismo teléfono; su nube trae el mismo resaltado dentro
+    // de la ventana de 30 s: un conflicto con el MISMO id.
+    await act(async () => {
+      await engine.start(BETO);
+    });
+    await settle();
+    fire(BETO, {
+      color: COLOR_NUEVO,
+      note: 'nota de Beto',
+      updatedAt: T + 10_000,
+    });
+    await settle();
+    // Control: Beto tiene su conflicto, y la tarjeta está.
+    expect(engine.getConflicts().map(c => c.id)).toEqual([
+      `highlights__${DOC}`,
+    ]);
+    expect(screen.queryByLabelText(t.conflicts.merge)).toBeTruthy();
+
+    // El hallazgo: el modal se reabría solo, con la nota de Ana.
+    expect({
+      modalAbierto:
+        screen.queryAllByPlaceholderText(t.conflicts.mergePlaceholder).length >
+        0,
+      borradorDeAna: screen.queryByDisplayValue(BORRADOR) !== null,
+    }).toEqual({modalAbierto: false, borradorDeAna: false});
+
+    // Y si Beto abre «Combinar» él mismo, el borrador sale de SU copia local.
+    fireEvent.press(screen.getByLabelText(t.conflicts.merge));
+    await settle();
+    const inputs = screen.getAllByPlaceholderText(t.conflicts.mergePlaceholder);
+    expect(inputs.map(i => i.props.value)).not.toContain(BORRADOR);
+    await act(async () => {
+      await engine.__flushForTests();
+    });
+    expect(
+      mockSets.filter(s => (s.data as {note?: unknown}).note === BORRADOR),
+    ).toEqual([]);
+  });
+});

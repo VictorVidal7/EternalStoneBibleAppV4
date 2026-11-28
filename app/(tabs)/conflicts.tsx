@@ -31,7 +31,7 @@ import {
   Modal,
   TextInput,
 } from 'react-native';
-import {useCallback, useMemo, useState} from 'react';
+import {useCallback, useEffect, useMemo, useState} from 'react';
 import {useFocusEffect, useRouter} from 'expo-router';
 import {Ionicons} from '@expo/vector-icons';
 import {LinearGradient} from 'expo-linear-gradient';
@@ -141,6 +141,18 @@ export default function ConflictsScreen() {
     () => conflicts.find(c => c.id === mergingId) ?? null,
     [conflicts, mergingId],
   );
+
+  // R9-547 — the conflict left the list (resolved elsewhere, dropped, or the
+  // session stopped under the modal): forget the merge. Kept, the id and the
+  // draft reopened the modal by themselves the next time a conflict with the
+  // same id came back, even in ANOTHER account, and saving it wrote the old
+  // draft there.
+  useEffect(() => {
+    if (mergingId !== null && mergingConflict === null) {
+      setMergingId(null);
+      setMergeDraft({});
+    }
+  }, [mergingId, mergingConflict]);
 
   /** R9-36 — the current local copy for a merge, or `null` after telling
    *  the user it could not be used. A doc that no longer exists here has

@@ -22,9 +22,23 @@
 import {computeStreaks} from '@lib/achievements/streak';
 import {feelingsDateKey} from './feelingsLog';
 
+/** A run of consecutive devotion days: its length and its last day. */
+export interface DevotionRecord {
+  length: number;
+  /** Local-day key (`YYYY-MM-DD`) of the run's last day. */
+  endDate: string;
+}
+
 export interface DevotionLog {
   /** Local-day key (`YYYY-MM-DD`) → devotions completed that day (≥ 1). */
   days: Record<string, number>;
+  /**
+   * R9-522 — the longest run EVER (the first to reach that length), kept in
+   * the same blob so the retention prune below cannot take it: «Tu línea de
+   * tiempo» shows it as the record after its days are gone. Absent in blobs
+   * written before it existed; the next devotion fills it.
+   */
+  best?: DevotionRecord;
 }
 
 /**
@@ -64,10 +78,66 @@ export function parseDevotionLog(raw: string | null): DevotionLog {
         clean[key] = Math.floor(value);
       }
     }
-    return {days: clean};
+    const best = parseRecord((parsed as {best?: unknown}).best);
+    return best ? {days: clean, best} : {days: clean};
   } catch {
     return emptyDevotionLog();
   }
+}
+
+function parseRecord(raw: unknown): DevotionRecord | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const {length, endDate} = raw as {length?: unknown; endDate?: unknown};
+  if (
+    typeof length !== 'number' ||
+    !Number.isInteger(length) ||
+    length < 1 ||
+    typeof endDate !== 'string' ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(endDate)
+  ) {
+    return undefined;
+  }
+  return {length, endDate};
+}
+
+/** Whole day number of a `YYYY-MM-DD` key (calendar arithmetic only). */
+function dayNumber(key: string): number {
+  const [y, m, d] = key.split('-').map(Number);
+  return Math.round(Date.UTC(y, m - 1, d) / 86_400_000);
+}
+
+/**
+ * R9-522 — the longest run in `keys`, or `prior` when no run beats it (a tie
+ * keeps the earlier one: a record is only beaten by a longer run). A run that
+ * reaches `prior.endDate` is the same run `prior` measured, maybe with its
+ * first days already pruned: it counts from `prior`, not from the days left.
+ */
+function bestRun(
+  keys: string[],
+  prior: DevotionRecord | undefined,
+): DevotionRecord | undefined {
+  let best = prior;
+  const priorEnd = prior ? dayNumber(prior.endDate) : null;
+  const sorted = [...keys].sort();
+  let i = 0;
+  while (i < sorted.length) {
+    const start = dayNumber(sorted[i]);
+    let end = start;
+    let j = i + 1;
+    while (j < sorted.length && dayNumber(sorted[j]) === end + 1) {
+      end += 1;
+      j += 1;
+    }
+    let length = end - start + 1;
+    if (prior && priorEnd !== null && start <= priorEnd && priorEnd <= end) {
+      length = Math.max(length, prior.length + (end - priorEnd));
+    }
+    if (!best || length > best.length) {
+      best = {length, endDate: sorted[j - 1]};
+    }
+    i = j;
+  }
+  return best;
 }
 
 export function serializeDevotionLog(log: DevotionLog): string {
@@ -83,13 +153,15 @@ export function recordDevotion(log: DevotionLog, now: number): DevotionLog {
   const cutoff = new Date(now);
   cutoff.setDate(cutoff.getDate() - (DEVOTION_RETENTION_DAYS - 1));
   const cutoffKey = devotionDateKey(cutoff.getTime());
+  const todayKey = devotionDateKey(now);
+  const all = {...log.days, [todayKey]: (log.days[todayKey] ?? 0) + 1};
+  // R9-522 — measured BEFORE the prune, so the record outlives its days.
+  const best = bestRun(Object.keys(all), log.best);
   const days: Record<string, number> = {};
-  for (const [key, value] of Object.entries(log.days)) {
+  for (const [key, value] of Object.entries(all)) {
     if (key >= cutoffKey) days[key] = value;
   }
-  const todayKey = devotionDateKey(now);
-  days[todayKey] = (days[todayKey] ?? 0) + 1;
-  return {days};
+  return best ? {days, best} : {days};
 }
 
 /** The constancy of the walk — current/longest streak + lifetime-in-window. */

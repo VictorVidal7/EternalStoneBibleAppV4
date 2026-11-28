@@ -93,6 +93,12 @@ export interface TimelineInputs {
   readingLog: {date: string}[];
   /** Devotion-completed dates (any order), local 'YYYY-MM-DD' (Sprint 84). */
   devotionLog: {date: string}[];
+  /**
+   * R9-522 — the longest devotion run ever (the log's `best`), which the
+   * log's 400-day prune does not take: it stays the record after its days are
+   * gone, and a later shorter run is not shown as a new one.
+   */
+  devotionRecord?: {length: number; endDate: string};
 }
 
 function isValidStamp(value: unknown): value is number {
@@ -152,26 +158,52 @@ function streakRecordEvents(
   type: TimelineEventType,
   prefix: string,
   min: number,
+  prior?: {length: number; endDate: string},
 ): TimelineEvent[] {
   const events: TimelineEvent[] = [];
   let best = 0;
   let runLength = 0;
   let prev: Date | null = null;
+  let runStart: Date | null = null;
   let runEndKey = '';
+  // R9-522 — a stored record whose days may be gone: it takes its place
+  // among the runs by its end date.
+  const priorEnd = prior ? localNoon(prior.endDate) : null;
+  let priorPending = prior !== undefined && priorEnd !== null;
 
-  const closeRun = () => {
-    if (runLength >= min && runLength > best) {
-      const stamp = localNoon(runEndKey);
+  const emit = (length: number, endKey: string) => {
+    if (length >= min && length > best) {
+      const stamp = localNoon(endKey);
       if (stamp !== null) {
         events.push({
-          id: `${prefix}:${runEndKey}`,
+          id: `${prefix}:${endKey}`,
           type,
           timestamp: stamp,
-          subject: String(runLength),
+          subject: String(length),
         });
       }
     }
-    best = Math.max(best, runLength);
+    best = Math.max(best, length);
+  };
+
+  const closeRun = () => {
+    if (runLength === 0 || !prev || !runStart) return;
+    let length = runLength;
+    if (priorPending && prior && priorEnd !== null) {
+      if (priorEnd < runStart.getTime()) {
+        // The record ended before this run began.
+        emit(prior.length, prior.endDate);
+        priorPending = false;
+      } else if (priorEnd <= prev.getTime()) {
+        // The same run, maybe with its first days pruned.
+        length = Math.max(
+          length,
+          prior.length + localDaysBetween(new Date(priorEnd), prev),
+        );
+        priorPending = false;
+      }
+    }
+    emit(length, runEndKey);
   };
 
   const sorted = [...log].sort((a, b) =>
@@ -190,11 +222,13 @@ function streakRecordEvents(
     } else {
       closeRun();
       runLength = 1;
+      runStart = day;
     }
     prev = day;
     runEndKey = entry.date;
   }
   closeRun();
+  if (priorPending && prior) emit(prior.length, prior.endDate);
   return events;
 }
 
@@ -285,6 +319,7 @@ export function buildTimeline(inputs: TimelineInputs): TimelineEvent[] {
       'devotion-streak',
       'devotion',
       DEVOTION_STREAK_RECORD_MIN,
+      inputs.devotionRecord,
     ),
   );
 
