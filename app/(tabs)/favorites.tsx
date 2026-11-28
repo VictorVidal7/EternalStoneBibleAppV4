@@ -15,7 +15,7 @@ import {useContextualHint} from '@hooks/useContextualHint';
 import {useToast} from '@context/ToastContext';
 import {logger} from '@lib/utils/logger';
 import {haptics} from '@lib/haptics';
-import {useFavorites} from '@context/FavoritesContext';
+import {useFavorites, favoriteRemovalLosses} from '@context/FavoritesContext';
 import {useMemoryDeck} from '@context/MemoryDeckContext';
 import {AddToCollectionSheet} from '@/features/collections/AddToCollectionSheet';
 import {getBookByName} from '@/constants/bible';
@@ -64,6 +64,18 @@ export default function FavoritesScreen() {
   function handleDelete(id: string) {
     setDeleteTargetId(id);
   }
+
+  // R9-658 — the confirm names what goes with the favorite: its note (a
+  // migrated bookmark's label, shown nowhere) and its collections.
+  const deleteTarget = deleteTargetId
+    ? favorites.find(f => f.id === deleteTargetId)
+    : undefined;
+  const deleteLosses = deleteTarget
+    ? favoriteRemovalLosses(deleteTarget, t.favorites)
+    : null;
+  const deleteMessage = deleteLosses
+    ? `${t.favorites.deleteMessage} ${deleteLosses}`
+    : t.favorites.deleteMessage;
 
   async function confirmDelete() {
     if (!deleteTargetId) return;
@@ -344,7 +356,7 @@ export default function FavoritesScreen() {
       <ConfirmDialog
         visible={!!deleteTargetId}
         title={t.favorites.deleteTitle}
-        message={t.favorites.deleteMessage}
+        message={deleteMessage}
         confirmLabel={t.delete}
         cancelLabel={t.cancel}
         onConfirm={() => void confirmDelete()}

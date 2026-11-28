@@ -42,6 +42,7 @@ import {
 } from '@lib/highlights/highlightGallery';
 import {HighlightsImageModal} from '@components/insights/HighlightsImageModal';
 import {ConfirmDialog} from '@components/ui/ConfirmDialog';
+import {truncateVerse} from '@/features/collections/collectionCard';
 import {logger} from '@lib/utils/logger';
 import {getSyncEngine} from '@lib/sync';
 import {buildHighlightRemotePayload} from '@lib/sync/adapters/highlights';
@@ -73,6 +74,7 @@ export default function HighlightsScreen() {
     useState<HighlightCategory | null>(null);
   const [editing, setEditing] = useState<HighlightItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<HighlightItem | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
   const [categoryDraft, setCategoryDraft] = useState<
     HighlightCategory | undefined
@@ -181,6 +183,30 @@ export default function HighlightsScreen() {
     setDeleteTarget(item);
   }
 
+  // R9-562 — the confirm names what goes with the highlight: its note and its
+  // category live in the same row ("Remove this highlight?" did not say so).
+  function deleteMessageFor(item: HighlightItem | null): string {
+    const parts = [t.highlights.deleteMessage];
+    const note = item?.note?.trim();
+    if (note) {
+      parts.push(
+        t.highlights.deleteLosesNote.replace(
+          '{{note}}',
+          truncateVerse(note, 80),
+        ),
+      );
+    }
+    if (item?.category) {
+      parts.push(
+        t.highlights.deleteLosesCategory.replace(
+          '{{category}}',
+          t.highlights.categories[item.category] ?? item.category,
+        ),
+      );
+    }
+    return parts.join(' ');
+  }
+
   async function confirmDelete() {
     const item = deleteTarget;
     if (!item || !highlightService) return;
@@ -199,6 +225,22 @@ export default function HighlightsScreen() {
     setEditing(item);
     setNoteDraft(item.note ?? '');
     setCategoryDraft(item.category);
+  }
+
+  // R9-563 — Cancel and the Android back (the Modal's onRequestClose; the
+  // gallery does not navigate) dropped the draft without asking: it lives
+  // only in noteDraft/categoryDraft. "Dirty" is the trimmed note or the
+  // category differing from what the sheet opened with (as in R9-57).
+  function requestCloseEditor() {
+    if (!editing) return;
+    const dirty =
+      noteDraft.trim() !== (editing.note ?? '').trim() ||
+      (categoryDraft ?? null) !== (editing.category ?? null);
+    if (dirty) {
+      setConfirmDiscard(true);
+      return;
+    }
+    setEditing(null);
   }
 
   async function saveEditor() {
@@ -593,7 +635,7 @@ export default function HighlightsScreen() {
         visible={!!editing}
         transparent
         animationType="slide"
-        onRequestClose={() => setEditing(null)}>
+        onRequestClose={requestCloseEditor}>
         {/* The keyboard would cover the note field and Cancel/Save (R9-561). */}
         <KeyboardAvoidingView
           style={styles.modalOverlay}
@@ -673,7 +715,7 @@ export default function HighlightsScreen() {
             <View style={styles.modalActions}>
               <TouchableOpacity
                 style={[styles.modalButton, {borderColor: colors.border}]}
-                onPress={() => setEditing(null)}>
+                onPress={requestCloseEditor}>
                 <Text
                   style={[
                     styles.modalButtonText,
@@ -702,6 +744,22 @@ export default function HighlightsScreen() {
             </View>
           </View>
         </KeyboardAvoidingView>
+        {/* Inside the edit Modal so it presents over it, and outside the
+            focus-trapped card (R9-563, the shape of R9-57). */}
+        <ConfirmDialog
+          visible={confirmDiscard}
+          title={t.notes.discardTitle}
+          message={t.notes.discardMessage}
+          confirmLabel={t.notes.discardConfirm}
+          cancelLabel={t.notes.keepEditing}
+          onConfirm={() => {
+            setConfirmDiscard(false);
+            setEditing(null);
+          }}
+          onCancel={() => setConfirmDiscard(false)}
+          destructive
+          icon="alert-circle-outline"
+        />
         <ToastHost />
       </Modal>
 
@@ -716,7 +774,7 @@ export default function HighlightsScreen() {
       <ConfirmDialog
         visible={!!deleteTarget}
         title={t.highlights.deleteTitle}
-        message={t.highlights.deleteMessage}
+        message={deleteMessageFor(deleteTarget)}
         confirmLabel={t.delete}
         cancelLabel={t.cancel}
         onConfirm={() => void confirmDelete()}

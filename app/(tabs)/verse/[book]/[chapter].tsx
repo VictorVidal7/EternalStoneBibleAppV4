@@ -36,7 +36,7 @@ import {
   hasRedLetterData,
   mergeRedLetterSpans,
 } from '@lib/reading/redLetterText';
-import {HighlightColor} from '@lib/highlights';
+import {Highlight, HighlightColor} from '@lib/highlights';
 import {getSyncEngine} from '@lib/sync';
 import {buildNoteRemotePayload} from '@lib/sync/adapters/notes';
 import {buildHighlightRemotePayload} from '@lib/sync/adapters/highlights';
@@ -48,7 +48,7 @@ import {useReducedMotion} from '@hooks/useReducedMotion';
 import {useServices} from '@context/ServicesContext';
 import {useToast} from '@context/ToastContext';
 import {ToastHost} from '@context/ToastLayer';
-import {useFavorites} from '@context/FavoritesContext';
+import {useFavorites, favoriteRemovalLosses} from '@context/FavoritesContext';
 import {useReadingPlanProgress} from '@context/ReadingPlanProgressContext';
 import {useReadingProgress} from '@context/ReadingProgressContext';
 import {getReadingPlanById, getLocalizedPlan} from '@/constants/reading-plans';
@@ -68,6 +68,8 @@ import {AlsoInVersionsPanel} from '@components/reading/AlsoInVersionsPanel';
 import {orderAlsoVersions} from '@/lib/home/alsoInVersions';
 import {AddToCollectionSheet} from '@/features/collections/AddToCollectionSheet';
 import {favoriteVerseId} from '@/features/collections/collections';
+import {truncateVerse} from '@/features/collections/collectionCard';
+import {ConfirmDialog} from '@components/ui/ConfirmDialog';
 import {
   spotlightOpacity,
   focusVerseOpacity,
@@ -345,6 +347,17 @@ export default function VerseReadingScreen() {
     new Map(),
   );
   const [showHighlightPicker, setShowHighlightPicker] = useState(false);
+  // R9-562 — the confirm the picker's ✕ opens when a selected highlight
+  // carries a note or a category (its message), or null.
+  const [highlightRemovalConfirm, setHighlightRemovalConfirm] = useState<
+    string | null
+  >(null);
+  // R9-658 — the favorite the heart would remove with a note or collections,
+  // waiting on its confirm, or null.
+  const [favoriteRemoval, setFavoriteRemoval] = useState<{
+    id: string;
+    message: string;
+  } | null>(null);
   // Side-by-side mode: pairs each verse with its counterpart from a SECOND
   // translation so users can study two at once without leaving the reader.
   // The user's chosen companion translation (persisted). With three versions
@@ -1515,6 +1528,62 @@ export default function VerseReadingScreen() {
     toast,
   ]);
 
+  // R9-562 — the picker's ✕ removes the whole row, and a highlight's note and
+  // category live in that row: they went with it at the first tap, with no
+  // confirm and no undo, from a control whose visible purpose is the colour.
+  // When a selected highlight carries a note or a category, ask first and
+  // name what goes with it; a bare colour still goes in one tap.
+  async function requestRemoveHighlight() {
+    if (!highlightService || selectedVerses.size === 0) return;
+    const lossy: Highlight[] = [];
+    try {
+      for (const num of selectedVerses) {
+        const row = await highlightService.getHighlightByVerse(
+          `${canonicalBook}:${chapterNum}:${num}`,
+        );
+        if (row && (row.note?.trim() || row.category)) lossy.push(row);
+      }
+    } catch (err) {
+      logger.error('Error reading highlights before removal', err as Error, {
+        component: 'VerseReadingScreen',
+      });
+      return;
+    }
+    if (lossy.length === 0) {
+      await handleApplyHighlight(null);
+      return;
+    }
+    let message: string;
+    if (lossy.length > 1) {
+      message = t.highlights.deleteLosesMany.replace(
+        '{{count}}',
+        String(lossy.length),
+      );
+    } else {
+      const row = lossy[0];
+      const parts = [t.highlights.deleteMessage];
+      const note = row.note?.trim();
+      if (note) {
+        parts.push(
+          t.highlights.deleteLosesNote.replace(
+            '{{note}}',
+            truncateVerse(note, 80),
+          ),
+        );
+      }
+      if (row.category) {
+        parts.push(
+          t.highlights.deleteLosesCategory.replace(
+            '{{category}}',
+            t.highlights.categories[row.category] ?? row.category,
+          ),
+        );
+      }
+      message = parts.join(' ');
+    }
+    setHighlightRemovalConfirm(message);
+  }
+
   // Apply or remove a highlight color on the selected verses
   async function handleApplyHighlight(color: HighlightColor | null) {
     if (!highlightService || selectedVerses.size === 0) return;
@@ -1759,6 +1828,17 @@ export default function VerseReadingScreen() {
     );
 
     if (existingFav) {
+      // R9-658 — the favorite goes with its note (a migrated bookmark's
+      // label, shown nowhere else) and its collections; the toast did not
+      // bring them back. With either, ask first and name them.
+      const losses = favoriteRemovalLosses(existingFav, t.favorites);
+      if (losses) {
+        setFavoriteRemoval({
+          id: existingFav.id,
+          message: `${t.favorites.deleteMessage} ${losses}`,
+        });
+        return;
+      }
       await removeFavorite(existingFav.id);
       toast.info(t.verse.removedFromFavorites || 'Eliminado de favoritos');
     } else {
@@ -3213,7 +3293,7 @@ export default function VerseReadingScreen() {
                     styles.highlightRemoveSwatch,
                     {borderColor: effectiveColors.border},
                   ]}
-                  onPress={() => handleApplyHighlight(null)}
+                  onPress={() => void requestRemoveHighlight()}
                   accessibilityRole="button"
                   accessibilityLabel={t.verse.removeHighlight}>
                   <Ionicons
@@ -3656,6 +3736,43 @@ export default function VerseReadingScreen() {
               verse: highlightVerse,
             })
           }
+        />
+
+        {/* R9-562 — the ✕ of the colour picker asks before a note or a
+            category goes with the highlight. Cancel leaves the selection and
+            the picker as they were. */}
+        <ConfirmDialog
+          visible={highlightRemovalConfirm !== null}
+          title={t.highlights.deleteTitle}
+          message={highlightRemovalConfirm ?? ''}
+          confirmLabel={t.delete}
+          cancelLabel={t.cancel}
+          onConfirm={() => {
+            setHighlightRemovalConfirm(null);
+            void handleApplyHighlight(null);
+          }}
+          onCancel={() => setHighlightRemovalConfirm(null)}
+          destructive
+        />
+
+        {/* R9-658 — the heart asks before a note or collections go with
+            the favorite. */}
+        <ConfirmDialog
+          visible={favoriteRemoval !== null}
+          title={t.favorites.deleteTitle}
+          message={favoriteRemoval?.message ?? ''}
+          confirmLabel={t.delete}
+          cancelLabel={t.cancel}
+          onConfirm={() => {
+            const pending = favoriteRemoval;
+            setFavoriteRemoval(null);
+            if (!pending) return;
+            void removeFavorite(pending.id)
+              .then(() => toast.info(t.verse.removedFromFavorites))
+              .catch(() => undefined);
+          }}
+          onCancel={() => setFavoriteRemoval(null)}
+          destructive
         />
 
         {/* Immersive Reading Mode Modal */}

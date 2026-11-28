@@ -246,6 +246,10 @@ export const translations = {
         'Toca el icono de estrella al leer versiculos para guardarlos aqui',
       deleteTitle: 'Eliminar Favorito',
       deleteMessage: 'Estas seguro de que quieres eliminar este favorito?',
+      deleteLosesNote:
+        'También se borrará la nota guardada con él: «{{note}}».',
+      deleteLosesCollections:
+        'También saldrá de tus colecciones: {{collections}}.',
       deleteLabel: 'Eliminar favorito',
       deleteHint: 'Toca para eliminar este favorito',
       itemLabel: 'Favorito para {{book}} {{chapter}}:{{verse}}',
@@ -4053,6 +4057,10 @@ export const translations = {
       galleryShareCountOne: '1 versículo resaltado',
       deleteTitle: 'Eliminar resaltado',
       deleteMessage: '¿Quieres quitar este resaltado?',
+      deleteLosesNote: 'También se borrará su nota: «{{note}}».',
+      deleteLosesCategory: 'También se borrará su categoría: {{category}}.',
+      deleteLosesMany:
+        '{{count}} de los versículos seleccionados tienen nota o categoría: se borrarán con el resaltado.',
       removed: 'Resaltado eliminado',
       saved: 'Resaltado actualizado',
       saveError:
@@ -6871,6 +6879,10 @@ export const translations = {
       emptyHint: 'Tap the star icon while reading verses to save them here',
       deleteTitle: 'Delete Favorite',
       deleteMessage: 'Are you sure you want to delete this favorite?',
+      deleteLosesNote:
+        'The note saved with it will be deleted too: “{{note}}”.',
+      deleteLosesCollections:
+        'It will also leave your collections: {{collections}}.',
       deleteLabel: 'Delete favorite',
       deleteHint: 'Tap to delete this favorite',
       itemLabel: 'Favorite for {{book}} {{chapter}}:{{verse}}',
@@ -10651,6 +10663,10 @@ export const translations = {
       galleryShareCountOne: '1 highlighted verse',
       deleteTitle: 'Remove highlight',
       deleteMessage: 'Remove this highlight?',
+      deleteLosesNote: 'Its note will be deleted too: “{{note}}”.',
+      deleteLosesCategory: 'Its category will be deleted too: {{category}}.',
+      deleteLosesMany:
+        '{{count}} of the selected verses have a note or a category: they will be deleted with the highlight.',
       removed: 'Highlight removed',
       saved: 'Highlight updated',
       saveError:

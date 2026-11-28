@@ -33,6 +33,12 @@ var mockRemoveNote: jest.Mock;
 // eslint-disable-next-line no-var
 var mockQueueDelete: jest.Mock;
 // eslint-disable-next-line no-var
+var mockQueueWrite: jest.Mock;
+// eslint-disable-next-line no-var
+var mockUpdateNote: jest.Mock;
+// eslint-disable-next-line no-var
+var mockRouterPush: jest.Mock;
+// eslint-disable-next-line no-var
 var mockParams: {book: string; chapter: string; verse?: string} = {
   book: 'Juan',
   chapter: '3',
@@ -40,6 +46,7 @@ var mockParams: {book: string; chapter: string; verse?: string} = {
 
 jest.mock('../src/lib/database', () => {
   mockRemoveNote = jest.fn(async () => undefined);
+  mockUpdateNote = jest.fn(async () => undefined);
   const db = {
     initialize: jest.fn(async () => undefined),
     getChapter: jest.fn(async (_b: number, ch: number) =>
@@ -55,7 +62,7 @@ jest.mock('../src/lib/database', () => {
     getFavorites: jest.fn(async () => []),
     getNotes: jest.fn(async () => []),
     getNoteForVerse: jest.fn(async () => mockStored),
-    updateNote: jest.fn(async () => undefined),
+    updateNote: (...a: unknown[]) => mockUpdateNote(...a),
     addNote: jest.fn(async () => 'new-id'),
     removeNote: (id: string) => mockRemoveNote(id),
   };
@@ -63,15 +70,21 @@ jest.mock('../src/lib/database', () => {
 });
 jest.mock('../src/lib/sync', () => {
   mockQueueDelete = jest.fn();
+  mockQueueWrite = jest.fn();
   const engine = {
-    queueWrite: jest.fn(),
+    queueWrite: (...a: unknown[]) => mockQueueWrite(...a),
     queueDelete: (...a: unknown[]) => mockQueueDelete(...a),
   };
   return {getSyncEngine: () => engine};
 });
 
 jest.mock('expo-router', () => {
-  const router = {push: jest.fn(), replace: jest.fn(), back: jest.fn()};
+  mockRouterPush = jest.fn();
+  const router = {
+    push: (...a: unknown[]) => mockRouterPush(...a),
+    replace: jest.fn(),
+    back: jest.fn(),
+  };
   return {
     useRouter: () => router,
     useLocalSearchParams: () => mockParams,
@@ -284,6 +297,9 @@ beforeEach(() => {
   mockStored = null;
   mockRemoveNote.mockClear();
   mockQueueDelete.mockClear();
+  mockQueueWrite.mockClear();
+  mockUpdateNote.mockClear();
+  mockRouterPush.mockClear();
   mockParams = {book: 'Juan', chapter: '3'};
   setAchievementServiceInstance({
     initialize: jest.fn().mockResolvedValue(undefined),
@@ -376,6 +392,47 @@ describe('R9-57 — the back and the X do not drop an edited draft', () => {
     await androidBack(r);
     expect(r.queryByText(t.notes.discardTitle)).toBeNull();
     expect(noteModal(r)).toBeUndefined();
+    r.unmount();
+  });
+});
+
+describe('R9-564 — the reference chip saves only a changed draft', () => {
+  const WITH_REF = {...STORED, note: 'ver Romanos 8:1'};
+
+  it('an unchanged note: the chip jumps and closes without writing (no update, no sync write)', async () => {
+    mockStored = WITH_REF;
+    const r = await openNoteSheet();
+    const chips = r.UNSAFE_getAllByProps({
+      accessibilityHint: t.notes.goToVerse,
+    });
+    fireEvent.press(chips[0]);
+    await settle();
+
+    expect(mockUpdateNote).not.toHaveBeenCalled();
+    expect(mockQueueWrite).not.toHaveBeenCalled();
+    expect(noteModal(r)).toBeUndefined();
+    expect(mockRouterPush).toHaveBeenCalledWith('/verse/Romans/8?verse=1');
+    r.unmount();
+  });
+
+  it('an edited note: the chip still saves it and jumps without asking (decision of the 191)', async () => {
+    mockStored = WITH_REF;
+    const r = await openNoteSheet();
+    fireEvent.changeText(
+      r.getByDisplayValue('ver Romanos 8:1'),
+      'ver Romanos 8:1 y más',
+    );
+    await settle(5);
+    const chips = r.UNSAFE_getAllByProps({
+      accessibilityHint: t.notes.goToVerse,
+    });
+    fireEvent.press(chips[0]);
+    await settle();
+
+    expect(mockUpdateNote).toHaveBeenCalledWith('n1', 'ver Romanos 8:1 y más');
+    expect(mockQueueWrite).toHaveBeenCalledTimes(1);
+    expect(r.queryByText(t.notes.discardTitle)).toBeNull();
+    expect(mockRouterPush).toHaveBeenCalledWith('/verse/Romans/8?verse=1');
     r.unmount();
   });
 });
