@@ -258,3 +258,56 @@ describe('devotion-streak (Sprint 84)', () => {
     expect(buildTimeline({...empty, devotionLog: days})).toEqual([]);
   });
 });
+
+describe('R9-522 — the stored devotion record (`devotionRecord`)', () => {
+  const daysFrom = (start: string, n: number) =>
+    Array.from({length: n}, (_, i) => {
+      const d = new Date(`${start}T12:00:00`);
+      d.setDate(d.getDate() + i);
+      const p = (x: number) => String(x).padStart(2, '0');
+      return {
+        date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`,
+      };
+    });
+  const devotionFeed = (inputs: Partial<TimelineInputs>) =>
+    buildTimeline({...empty, ...inputs}).map(e => `${e.id}=${e.subject}`);
+
+  it('a record whose days are gone is still the record; a later shorter run is not', () => {
+    expect(
+      devotionFeed({
+        devotionLog: daysFrom('2026-02-25', 10),
+        devotionRecord: {length: 30, endDate: '2025-01-30'},
+      }),
+    ).toEqual(['devotion:2025-01-30=30']);
+  });
+
+  it('a later LONGER run is still a new record, after the stored one', () => {
+    expect(
+      devotionFeed({
+        devotionLog: daysFrom('2026-02-01', 40),
+        devotionRecord: {length: 30, endDate: '2025-01-30'},
+      }),
+    ).toEqual(['devotion:2026-03-12=40', 'devotion:2025-01-30=30']);
+  });
+
+  it('the same run with its first days pruned counts from the record', () => {
+    expect(
+      devotionFeed({
+        devotionLog: daysFrom('2026-01-01', 12),
+        devotionRecord: {length: 25, endDate: '2026-01-10'},
+      }),
+    ).toEqual(['devotion:2026-01-12=27']);
+  });
+
+  it('runs before the record still read as their own records', () => {
+    expect(
+      devotionFeed({
+        devotionLog: [
+          ...daysFrom('2026-01-01', 5),
+          ...daysFrom('2026-02-01', 9),
+        ],
+        devotionRecord: {length: 9, endDate: '2026-02-09'},
+      }),
+    ).toEqual(['devotion:2026-02-09=9', 'devotion:2026-01-05=5']);
+  });
+});

@@ -137,6 +137,8 @@ export default function TimelineScreen() {
           })),
           readingLog,
           devotionLog: Object.keys(devotionLog.days).map(date => ({date})),
+          // R9-522 — the record survives the log's 400-day prune.
+          devotionRecord: devotionLog.best,
         }),
       );
       setStatus('ready');

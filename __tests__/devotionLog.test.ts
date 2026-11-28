@@ -114,3 +114,64 @@ describe('parseDevotionLog (Sprint 84)', () => {
     expect(mixed.days).toEqual({'2026-06-14': 2});
   });
 });
+
+describe('R9-522 — the record (`best`) lives in the same blob and outlives the prune', () => {
+  /** Record one devotion at noon of each of `n` days from y-m-d on. */
+  function run(log: DevotionLog, y: number, m: number, d: number, n: number) {
+    let next = log;
+    for (let i = 0; i < n; i++) next = recordDevotion(next, at(y, m, d + i));
+    return next;
+  }
+
+  it('keeps the 30-day run as `best` after its days are pruned', () => {
+    let log = run(emptyDevotionLog(), 2025, 1, 1, 30);
+    log = run(log, 2026, 2, 25, 10);
+    // Control: the first run's days are gone.
+    expect(Object.keys(log.days).filter(k => k < '2026')).toEqual([]);
+    expect(log.best).toEqual({length: 30, endDate: '2025-01-30'});
+    // And it survives the storage round-trip.
+    expect(parseDevotionLog(serializeDevotionLog(log)).best).toEqual(log.best);
+  });
+
+  it('a tie does not move the record; a longer run does', () => {
+    let log = run(emptyDevotionLog(), 2026, 1, 1, 5);
+    log = run(log, 2026, 2, 1, 5);
+    expect(log.best).toEqual({length: 5, endDate: '2026-01-05'});
+    log = recordDevotion(log, at(2026, 2, 6));
+    expect(log.best).toEqual({length: 6, endDate: '2026-02-06'});
+  });
+
+  it('a run longer than the retention keeps counting from the record', () => {
+    const log = run(
+      emptyDevotionLog(),
+      2025,
+      1,
+      1,
+      DEVOTION_RETENTION_DAYS + 5,
+    );
+    expect(Object.keys(log.days)).toHaveLength(DEVOTION_RETENTION_DAYS);
+    expect(log.best?.length).toBe(DEVOTION_RETENTION_DAYS + 5);
+  });
+
+  it('a blob from before `best` existed still parses, and the next devotion fills it', () => {
+    const old = parseDevotionLog('{"days":{"2026-06-12":1,"2026-06-13":1}}');
+    expect(old).toEqual({days: {'2026-06-12': 1, '2026-06-13': 1}});
+    expect(recordDevotion(old, TODAY).best).toEqual({
+      length: 3,
+      endDate: '2026-06-14',
+    });
+  });
+
+  it('a malformed `best` is dropped, the days survive', () => {
+    for (const best of [
+      '{"length":0,"endDate":"2026-06-01"}',
+      '{"length":2.5,"endDate":"2026-06-01"}',
+      '{"length":3,"endDate":"junio"}',
+      '"x"',
+    ]) {
+      expect(
+        parseDevotionLog(`{"days":{"2026-06-14":1},"best":${best}}`),
+      ).toEqual({days: {'2026-06-14': 1}});
+    }
+  });
+});
