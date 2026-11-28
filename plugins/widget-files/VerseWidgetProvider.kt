@@ -329,7 +329,7 @@ class VerseWidgetProvider : AppWidgetProvider() {
             // a chooser even though the scheme's intent-filter has no host.
             val verseUri = Uri.parse(
                 "eternalbible://verse/" + Uri.encode(verse.bookEn) + "/" + verse.chapter +
-                    "?highlight=" + verse.verse
+                    "?verse=" + verse.verse
             )
             val launchIntent = Intent(Intent.ACTION_VIEW, verseUri).apply {
                 setPackage(context.packageName)
