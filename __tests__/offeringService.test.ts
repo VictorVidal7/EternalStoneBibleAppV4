@@ -32,6 +32,7 @@ import {
   getCachedEntitlement,
 } from '../src/lib/offering/entitlementCache';
 import {
+  PENDING_LINK_KEY,
   getPendingLinkUid,
   setPendingLinkUid,
 } from '../src/lib/offering/pendingLink';
@@ -633,10 +634,151 @@ describe('offeringService', () => {
           });
         });
 
-        it('si la oferta viene vacía, la regla vieja: la ofrenda es notActivated', async () => {
+        // Con un id fuera de la lista fija: uno de la lista se contesta antes
+        // de pedir la oferta y no pasaría por la vuelta a la regla vieja.
+        it('si la oferta viene vacía, la regla vieja: un producto que no es donación es notActivated', async () => {
           mockPurchases.__setOfferings({all: {}});
-          await expect(restoreWith([tx('ofrenda_1')])).resolves.toEqual({
+          await expect(restoreWith([tx('nivel_nuevo')])).resolves.toEqual({
             status: 'notActivated',
+          });
+        });
+
+        // Revisor D (S192c), mutación que sobrevivía: base() sin el corte en
+        // ':'. Un id de la tienda puede traer un sufijo tras ':' (el plan
+        // base de una suscripción) de un lado y no del otro: se compara el
+        // producto, hasta el primer ':', en la oferta, en la transacción y
+        // contra la lista fija. Y se compara entero: un prefijo no alcanza.
+        describe('el id se compara hasta su primer «:»', () => {
+          it('la oferta trae «nivel_nuevo:plan» y la transacción «nivel_nuevo»: notActivated', async () => {
+            mockPurchases.__setOfferings(offeringWith('nivel_nuevo:plan'));
+            await expect(restoreWith([tx('nivel_nuevo')])).resolves.toEqual({
+              status: 'notActivated',
+            });
+          });
+
+          it('la transacción trae «nivel_nuevo:plan» y la oferta «nivel_nuevo»: notActivated', async () => {
+            mockPurchases.__setOfferings(offeringWith('nivel_nuevo'));
+            await expect(
+              restoreWith([tx('nivel_nuevo:plan')]),
+            ).resolves.toEqual({status: 'notActivated'});
+          });
+
+          it('la transacción trae «ofrenda_3:plan» y la oferta llega sin ese nivel: cuenta por la lista fija', async () => {
+            mockPurchases.__setOfferings(
+              offeringWith('ofrenda_1', 'ofrenda_2'),
+            );
+            await expect(restoreWith([tx('ofrenda_3:plan')])).resolves.toEqual({
+              status: 'notActivated',
+            });
+          });
+
+          it('CONTROL — un prefijo no es el producto: «ofrenda_10» y «ofrenda» son notFound', async () => {
+            await expect(
+              restoreWith([tx('ofrenda_10'), tx('ofrenda')]),
+            ).resolves.toEqual({status: 'notFound'});
+          });
+        });
+
+        // Revisor D (S192c), filas 2 y 5 — la oferta dice lo que se vende
+        // HOY, no lo que se vendió: puede llegar sin un nivel (una respuesta
+        // parcial, o un nivel quitado en RevenueCat), y quien pagó ESE nivel
+        // volvía a oír «No encontramos una ofrenda confirmada» (R9-574 otra
+        // vez; antes del filtro positivo oía `notActivated`). Los productos
+        // de ofrenda vendidos alguna vez cuentan siempre.
+        describe('un producto de ofrenda que hoy no está en la oferta', () => {
+          const never = () => new Promise<never>(() => {});
+
+          it('pagó ofrenda_3 y la oferta llega con ofrenda_1 y ofrenda_2: notActivated, nunca notFound', async () => {
+            mockPurchases.__setOfferings(
+              offeringWith('ofrenda_1', 'ofrenda_2'),
+            );
+            await expect(restoreWith([tx('ofrenda_3')])).resolves.toEqual({
+              status: 'notActivated',
+            });
+          });
+
+          it.each(['ofrenda_1', 'ofrenda_2', 'ofrenda_3'])(
+            '%s cuenta aunque la oferta traiga solo otro producto',
+            async paid => {
+              mockPurchases.__setOfferings(offeringWith('nivel_nuevo'));
+              await expect(restoreWith([tx(paid)])).resolves.toEqual({
+                status: 'notActivated',
+              });
+            },
+          );
+
+          it('la lista se SUMA a la oferta: un nivel nuevo de la oferta sigue contando', async () => {
+            mockPurchases.__setOfferings(offeringWith('nivel_nuevo'));
+            await expect(restoreWith([tx('nivel_nuevo')])).resolves.toEqual({
+              status: 'notActivated',
+            });
+          });
+
+          it('las cuatro donaciones no son ofrenda: con la oferta legible, notFound', async () => {
+            await expect(
+              restoreWith([
+                tx('donacion_1'),
+                tx('donacion_2'),
+                tx('donacion_3'),
+                tx('donacion_4'),
+              ]),
+            ).resolves.toEqual({status: 'notFound'});
+          });
+
+          it('la fila 8 no cambia: un producto ajeno, con la oferta sin un nivel, es notFound', async () => {
+            mockPurchases.__setOfferings(
+              offeringWith('ofrenda_1', 'ofrenda_2'),
+            );
+            await expect(restoreWith([tx('otro_producto')])).resolves.toEqual({
+              status: 'notFound',
+            });
+          });
+
+          it('no espera a la oferta: con getOfferings colgado, quien pagó ofrenda_1 oye notActivated enseguida', async () => {
+            __setApiKeyForTests('test-key');
+            await initialize();
+            mockPurchases.getOfferings.mockImplementation(never);
+            mockPurchases.restorePurchases.mockResolvedValueOnce({
+              ...noEntitlementInfo,
+              nonSubscriptionTransactions: [tx('ofrenda_1')],
+            });
+            jest.useFakeTimers();
+            try {
+              let outcome: unknown;
+              void restore().then(o => (outcome = o));
+              await jest.advanceTimersByTimeAsync(0);
+              expect(outcome).toEqual({status: 'notActivated'});
+              expect(mockPurchases.getOfferings).not.toHaveBeenCalled();
+            } finally {
+              jest.clearAllTimers();
+              jest.useRealTimers();
+              mockPurchases.__reset();
+            }
+          });
+
+          // Lo que el comentario de hasOfferingPurchase decía de más («no
+          // answer» vuelve a la regla vieja): un getOfferings que no vuelve
+          // corre dentro del plazo de restore(), y no hay respuesta que dar.
+          it('CONTROL — un getOfferings colgado NO es la regla vieja: un producto fuera de la lista da error al vencer el plazo', async () => {
+            __setApiKeyForTests('test-key');
+            await initialize();
+            mockPurchases.getOfferings.mockImplementationOnce(never);
+            mockPurchases.restorePurchases.mockResolvedValueOnce({
+              ...noEntitlementInfo,
+              nonSubscriptionTransactions: [tx('otro_producto')],
+            });
+            jest.useFakeTimers();
+            try {
+              let outcome: unknown;
+              void restore().then(o => (outcome = o));
+              await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS - 1);
+              expect(outcome).toBeUndefined();
+              await jest.advanceTimersByTimeAsync(1);
+              expect(outcome).toEqual({status: 'error'});
+            } finally {
+              jest.clearAllTimers();
+              jest.useRealTimers();
+            }
           });
         });
       });
@@ -1062,6 +1204,118 @@ describe('R9-135 — un logIn que falla al cambiar de cuenta se reintenta', () =
     });
   });
 
+  // R9-594 — el bloque que lee el pendiente del disco iba despues de
+  // `await getCustomerInfo()`, en el mismo try: si esa llamada rechazaba, el
+  // pendiente no se leia en todo el proceso (fila S3 de la 152: la compra y
+  // «Restaurar» sin el logIn de la cuenta en sesion). El mock afirma LLAMADAS.
+  describe('R9-594 — el getCustomerInfo del arranque rechaza', () => {
+    /** El arranque siguiente, con el getCustomerInfo de initialize() rechazando. */
+    async function nextProcessWithoutAnAnswer(
+      earlyUid: string | null,
+    ): Promise<void> {
+      sdk.getCustomerInfo.mockRejectedValueOnce(offline);
+      await nextProcess(earlyUid);
+      // CONTROL: el rechazo fue el del getCustomerInfo de ESTE arranque.
+      await expect(
+        sdk.getCustomerInfo.mock.results.at(-1)?.value,
+      ).rejects.toEqual(offline);
+    }
+
+    it('fila S3: el pendiente se lee igual, y la compra lo reintenta antes de cobrar', async () => {
+      await betoFailsAfterAna();
+      // Sin red: el reintento del arranque tambien falla.
+      sdk.logIn.mockRejectedValueOnce(offline);
+
+      await nextProcessWithoutAnAnswer('beto');
+
+      expect(sdk.logIn.mock.calls).toEqual([['beto']]);
+      await expect(getPendingLinkUid()).resolves.toBe('beto');
+
+      sdk.purchasePackage.mockResolvedValueOnce({customerInfo: active});
+      await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+
+      expect(sdk.logIn.mock.calls).toEqual([['beto'], ['beto']]);
+      expect(sdk.logIn.mock.invocationCallOrder[1]).toBeLessThan(
+        sdk.purchasePackage.mock.invocationCallOrder[0],
+      );
+      await expect(getPendingLinkUid()).resolves.toBeNull();
+    });
+
+    it('fila S3: «Restaurar» tambien lo reintenta antes de ir a la tienda', async () => {
+      await betoFailsAfterAna();
+      sdk.logIn.mockRejectedValueOnce(offline);
+      await nextProcessWithoutAnAnswer('beto');
+
+      await restore();
+
+      expect(sdk.logIn.mock.calls).toEqual([['beto'], ['beto']]);
+      expect(sdk.logIn.mock.invocationCallOrder[1]).toBeLessThan(
+        sdk.restorePurchases.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('si el reintento del arranque sale bien, lo que se ve pasa a ser lo de la cuenta en sesion', async () => {
+      await betoFailsAfterAna();
+      await expect(getCachedEntitlement()).resolves.toBe(true);
+
+      await nextProcessWithoutAnAnswer('beto');
+
+      expect(sdk.logIn.mock.calls).toEqual([['beto']]);
+      await expect(getPendingLinkUid()).resolves.toBeNull();
+      // La primera respuesta del proceso es la del logIn de beto (sin ofrenda).
+      expect(getLastKnownEntitlement()).toBe(false);
+      await expect(getCachedEntitlement()).resolves.toBe(false);
+    });
+
+    it('R9-589 — la sesion se mira al reintentar: si cambio mientras getCustomerInfo estaba en vuelo, no reintenta a la que salio', async () => {
+      await betoFailsAfterAna();
+      __resetForTests();
+      sdk.logIn.mockClear();
+      __setApiKeyForTests('test-key');
+      await linkUser('beto');
+      let fail: (err: unknown) => void = () => {};
+      sdk.getCustomerInfo.mockImplementationOnce(
+        () => new Promise((_resolve, reject) => (fail = reject)),
+      );
+      const started = initialize();
+      await new Promise(r => setImmediate(r));
+      // Beto sale y entra carla mientras tanto.
+      setSessionAccount('carla');
+      fail(offline);
+      await started;
+
+      expect(sdk.logIn).not.toHaveBeenCalled();
+      await expect(getPendingLinkUid()).resolves.toBe('beto');
+    });
+
+    it.each([
+      ['nadie (cerro sesion)', null],
+      ['otra cuenta', 'carla'],
+    ])('con %s en sesion NO se reintenta', async (_label, early) => {
+      await betoFailsAfterAna();
+
+      await nextProcessWithoutAnAnswer(early);
+
+      expect(sdk.logIn).not.toHaveBeenCalled();
+      await expect(getPendingLinkUid()).resolves.toBe('beto');
+      sdk.purchasePackage.mockResolvedValueOnce({customerInfo: active});
+      await purchaseUnlock(pkg);
+      expect(sdk.logIn).not.toHaveBeenCalled();
+    });
+
+    // El limite de R9-135 (abierto): sin nada anotado, no se enlaza a nadie.
+    it('sin nada pendiente, la cuenta que llego antes de initialize() NO se enlaza', async () => {
+      await nextProcessWithoutAnAnswer('ana');
+
+      sdk.purchasePackage.mockResolvedValueOnce({customerInfo: active});
+      await purchaseUnlock(pkg);
+      await restore();
+
+      expect(sdk.logIn).not.toHaveBeenCalled();
+      expect(sdk.isAnonymous).not.toHaveBeenCalled();
+    });
+  });
+
   describe('lo que NO se reintenta (espera la medicion en vivo)', () => {
     it('un logIn que falla con RevenueCat en su id ANONIMO no queda pendiente', async () => {
       sdk.logIn.mockRejectedValueOnce(offline);
@@ -1401,5 +1655,1203 @@ describe('R9-655 — store calls without a store screen have a deadline', () => 
     expect(outcome.value).toBeUndefined();
     await jest.advanceTimersByTimeAsync(1);
     expect(outcome.value).toEqual({status: 'success'});
+  });
+});
+
+// ---------------------------------------------------------------------------
+// R9-593 — una compra con el logIn de la cuenta en sesion todavia en vuelo
+// quedaba en la cuenta anterior, aunque ese logIn saliera bien: en el SDK real
+// el recibo lleva el usuario en que el SDK esta cuando la tienda informa la
+// compra, y logIn cambia de usuario solo cuando vuelve su respuesta de exito.
+// Comprar y restaurar ESPERAN ese logIn. El mock no modela clientes: aqui el
+// logIn retenido cambia el id del SDK solo al resolver (como el real), y la
+// tienda anota en que id estaba el SDK AL COBRAR. Ninguna prueba pide un logIn
+// que el codigo no hubiera pedido ya (R9-135 sigue abierto).
+// ---------------------------------------------------------------------------
+describe('R9-593 — comprar y restaurar esperan el logIn en vuelo de la cuenta en sesion', () => {
+  const sdk = Purchases as unknown as {
+    logIn: jest.Mock;
+    isAnonymous: jest.Mock;
+    purchasePackage: jest.Mock;
+    restorePurchases: jest.Mock;
+    __setAppUserID: (id: string) => void;
+    __reset: () => void;
+  };
+  const active = {
+    entitlements: {
+      active: {[ENTITLEMENT_ID]: {identifier: ENTITLEMENT_ID}},
+      all: {},
+    },
+  };
+  const inactive = {entitlements: {active: {}, all: {}}};
+  const pkg = {identifier: 'o1'} as never;
+  const offline = {code: '10', message: 'network'};
+  const ANONYMOUS_ID = '$RCAnonymousID:mock';
+  const flush = () => new Promise(r => setImmediate(r));
+
+  /**
+   * El proximo logIn queda EN VUELO hasta `ok()` o `fail()`. El SDK cambia de
+   * usuario solo cuando vuelve la respuesta de exito.
+   */
+  function holdNextLogIn(): {ok: () => void; fail: () => void} {
+    let release: (ok: boolean) => void = () => {};
+    sdk.logIn.mockImplementationOnce(
+      (uid: string) =>
+        new Promise((resolve, reject) => {
+          release = ok => {
+            if (!ok) return reject(offline);
+            sdk.__setAppUserID(uid);
+            resolve({customerInfo: inactive});
+          };
+        }),
+    );
+    return {ok: () => release(true), fail: () => release(false)};
+  }
+
+  /** En que id estaba el SDK cada vez que la tienda cobro. */
+  let chargedTo: string[] = [];
+  function storeCharges(): void {
+    sdk.purchasePackage.mockImplementation(async () => {
+      chargedTo.push(await Purchases.getAppUserID());
+      return {customerInfo: active};
+    });
+  }
+
+  /** CONTROL de la carrera: el logIn se pidio y sigue en vuelo. */
+  async function expectInFlight(
+    calls: string[][],
+    sdkStillOn: string,
+  ): Promise<void> {
+    expect(sdk.logIn.mock.calls).toEqual(calls);
+    await expect(Purchases.getAppUserID()).resolves.toBe(sdkStillOn);
+  }
+
+  beforeEach(async () => {
+    __resetForTests();
+    sdk.__reset();
+    chargedTo = [];
+    await SecureStore.deleteItemAsync(ENTITLEMENT_CACHE_KEY);
+    await setPendingLinkUid(null);
+    __setApiKeyForTests('test-key');
+    await initialize();
+  });
+  afterEach(async () => {
+    __resetForTests();
+    sdk.__reset();
+    await setPendingLinkUid(null);
+  });
+
+  it('fila P0: carla entra con su logIn en vuelo y compra; el cobro espera y va a carla', async () => {
+    await linkUser('ana');
+    const carla = holdNextLogIn();
+    // El listener de AuthContext no espera a linkUser.
+    const linking = linkUser('carla');
+    storeCharges();
+
+    const buying = purchaseUnlock(pkg);
+    await flush();
+    await expectInFlight([['ana'], ['carla']], 'ana');
+    carla.ok();
+
+    await expect(buying).resolves.toEqual({status: 'success'});
+    await linking;
+    expect(chargedTo).toEqual(['carla']);
+    // Ningun logIn de mas, ni nada anotado.
+    expect(sdk.logIn.mock.calls).toEqual([['ana'], ['carla']]);
+    await expect(getPendingLinkUid()).resolves.toBeNull();
+    // Y con el logIn ya de vuelta, la compra siguiente no espera nada.
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+    expect(chargedTo).toEqual(['carla', 'carla']);
+    expect(sdk.logIn.mock.calls).toEqual([['ana'], ['carla']]);
+  });
+
+  it('fila P0f: el logIn en vuelo falla con RevenueCat en ana: queda anotada, se reintenta, y el cobro va a carla', async () => {
+    await linkUser('ana');
+    const carla = holdNextLogIn();
+    const linking = linkUser('carla');
+    storeCharges();
+
+    const buying = purchaseUnlock(pkg);
+    await flush();
+    await expectInFlight([['ana'], ['carla']], 'ana');
+    carla.fail();
+
+    await expect(buying).resolves.toEqual({status: 'success'});
+    await linking;
+    expect(chargedTo).toEqual(['carla']);
+    // El camino de hoy del logIn fallido: anotada, y UN reintento antes de cobrar.
+    expect(sdk.logIn.mock.calls).toEqual([['ana'], ['carla'], ['carla']]);
+    expect(sdk.logIn.mock.invocationCallOrder[2]).toBeLessThan(
+      sdk.purchasePackage.mock.invocationCallOrder[0],
+    );
+    await expect(getPendingLinkUid()).resolves.toBeNull();
+  });
+
+  // UNA sola regla (decidido en la 192c): mientras el logIn de la cuenta en
+  // sesion no haya salido bien, no se cobra ni se restaura; `error`, y el
+  // usuario reintenta. Antes, un reintento que fallaba seguia a la tienda, y
+  // la compra quedaba en la cuenta en que RevenueCat seguia (ana).
+  it('fila P0f sin red: el reintento tambien falla: error SIN cobrar, carla sigue anotada, y el intento siguiente cobra a carla', async () => {
+    await linkUser('ana');
+    const carla = holdNextLogIn();
+    sdk.logIn.mockRejectedValueOnce(offline);
+    const linking = linkUser('carla');
+    storeCharges();
+
+    const buying = purchaseUnlock(pkg);
+    await flush();
+    await expectInFlight([['ana'], ['carla']], 'ana');
+    carla.fail();
+
+    await expect(buying).resolves.toEqual({
+      status: 'error',
+      message: 'Account link failed',
+    });
+    await linking;
+    expect(sdk.logIn.mock.calls).toEqual([['ana'], ['carla'], ['carla']]);
+    expect(chargedTo).toEqual([]);
+    await expect(getPendingLinkUid()).resolves.toBe('carla');
+
+    // Vuelve la red: el usuario reintenta, y el pendiente se resuelve antes.
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+    expect(chargedTo).toEqual(['carla']);
+    await expect(getPendingLinkUid()).resolves.toBeNull();
+  });
+
+  describe('la misma regla para el pendiente anotado (R9-135), sin ningun logIn en vuelo', () => {
+    /** Ana enlazada; el logIn de carla fallo y quedo anotado; nada en vuelo. */
+    async function carlaPending(): Promise<void> {
+      await linkUser('ana');
+      sdk.logIn.mockRejectedValueOnce(offline);
+      await linkUser('carla');
+      await expect(getPendingLinkUid()).resolves.toBe('carla');
+    }
+
+    it('comprar: el reintento falla: error SIN cobrar; no se compra a nombre de ana', async () => {
+      await carlaPending();
+      sdk.logIn.mockRejectedValueOnce(offline);
+      storeCharges();
+
+      await expect(purchaseUnlock(pkg)).resolves.toEqual({
+        status: 'error',
+        message: 'Account link failed',
+      });
+
+      expect(sdk.logIn.mock.calls).toEqual([['ana'], ['carla'], ['carla']]);
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+      await expect(getPendingLinkUid()).resolves.toBe('carla');
+    });
+
+    it('restaurar: el reintento falla: error SIN ir a la tienda; no se restaura sobre ana', async () => {
+      await carlaPending();
+      sdk.logIn.mockRejectedValueOnce(offline);
+
+      await expect(restore()).resolves.toEqual({status: 'error'});
+
+      expect(sdk.logIn.mock.calls).toEqual([['ana'], ['carla'], ['carla']]);
+      expect(sdk.restorePurchases).not.toHaveBeenCalled();
+      await expect(getPendingLinkUid()).resolves.toBe('carla');
+    });
+
+    it('CONTROL: con el pendiente de OTRA cuenta (no la de la sesion) no hay nada que resolver: se cobra', async () => {
+      await carlaPending();
+      // Carla sale; el anonimo no reintenta nada (R9-582) y compra como hoy.
+      setSessionAccount(null);
+      storeCharges();
+
+      await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+
+      expect(sdk.logIn.mock.calls).toEqual([['ana'], ['carla']]);
+      expect(chargedTo).toEqual(['ana']);
+    });
+  });
+
+  it('restaurar tambien espera: la tienda responde por la cuenta en sesion', async () => {
+    await linkUser('ana');
+    const carla = holdNextLogIn();
+    const linking = linkUser('carla');
+    const restoredFor: string[] = [];
+    sdk.restorePurchases.mockImplementationOnce(async () => {
+      restoredFor.push(await Purchases.getAppUserID());
+      return inactive;
+    });
+
+    const restoring = restore();
+    await flush();
+    await expectInFlight([['ana'], ['carla']], 'ana');
+    carla.ok();
+
+    await expect(restoring).resolves.toEqual({status: 'notFound'});
+    await linking;
+    expect(restoredFor).toEqual(['carla']);
+    expect(sdk.logIn.mock.calls).toEqual([['ana'], ['carla']]);
+  });
+
+  it('con RevenueCat en su id anonimo y el logIn en vuelo saliendo bien, el cobro va a la cuenta en sesion, sin un logIn de mas', async () => {
+    const ana = holdNextLogIn();
+    const linking = linkUser('ana');
+    storeCharges();
+
+    const buying = purchaseUnlock(pkg);
+    await flush();
+    await expectInFlight([['ana']], ANONYMOUS_ID);
+    ana.ok();
+
+    await expect(buying).resolves.toEqual({status: 'success'});
+    await linking;
+    expect(chargedTo).toEqual(['ana']);
+    expect(sdk.logIn.mock.calls).toEqual([['ana']]);
+  });
+
+  it('si la sesion cambia durante la espera, espera tambien el logIn de la cuenta que entro', async () => {
+    await linkUser('ana');
+    const beto = holdNextLogIn();
+    const linkingBeto = linkUser('beto');
+    storeCharges();
+    const buying = purchaseUnlock(pkg);
+    await flush();
+    await expectInFlight([['ana'], ['beto']], 'ana');
+    // Beto sale y entra carla, con su logIn en vuelo, antes de que vuelva el de beto.
+    const carla = holdNextLogIn();
+    const linkingCarla = linkUser('carla');
+    beto.ok();
+    await flush();
+    await expectInFlight([['ana'], ['beto'], ['carla']], 'beto');
+    carla.ok();
+
+    await expect(buying).resolves.toEqual({status: 'success'});
+    await Promise.all([linkingBeto, linkingCarla]);
+    expect(chargedTo).toEqual(['carla']);
+    expect(sdk.logIn.mock.calls).toEqual([['ana'], ['beto'], ['carla']]);
+  });
+
+  it('el reintento del arranque (R9-135) en vuelo tambien se espera, y no se pide dos veces', async () => {
+    await linkUser('ana');
+    sdk.logIn.mockRejectedValueOnce(offline);
+    await linkUser('beto');
+    await expect(getPendingLinkUid()).resolves.toBe('beto');
+    // El proceso siguiente: beto llega antes de initialize(), y el reintento
+    // del arranque queda en vuelo.
+    __resetForTests();
+    sdk.logIn.mockClear();
+    __setApiKeyForTests('test-key');
+    await linkUser('beto');
+    const beto = holdNextLogIn();
+    const starting = initialize();
+    await flush();
+    storeCharges();
+
+    const buying = purchaseUnlock(pkg);
+    await flush();
+    await expectInFlight([['beto']], 'ana');
+    beto.ok();
+
+    await expect(buying).resolves.toEqual({status: 'success'});
+    await starting;
+    expect(chargedTo).toEqual(['beto']);
+    expect(sdk.logIn.mock.calls).toEqual([['beto']]);
+  });
+
+  describe('lo que NO cambia (el limite de R9-135, abierto)', () => {
+    it('con RevenueCat en su id anonimo, el logIn en vuelo que falla NO se anota ni se reintenta: ese intento no cobra, y el siguiente compra como hoy', async () => {
+      const ana = holdNextLogIn();
+      const linking = linkUser('ana');
+      storeCharges();
+
+      const buying = purchaseUnlock(pkg);
+      await flush();
+      await expectInFlight([['ana']], ANONYMOUS_ID);
+      ana.fail();
+
+      // La compra que espero ese logIn no cobra (la regla unica)...
+      await expect(buying).resolves.toEqual({
+        status: 'error',
+        message: 'Account link failed',
+      });
+      await linking;
+      expect(chargedTo).toEqual([]);
+      // ...y nada se anota ni se reintenta: el limite de R9-135.
+      expect(sdk.logIn.mock.calls).toEqual([['ana']]);
+      await expect(getPendingLinkUid()).resolves.toBeNull();
+
+      // El intento siguiente no tiene nada en vuelo ni anotado: compra, como
+      // hoy, en el id anonimo de RevenueCat, y sin pedir ningun logIn.
+      await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+      await restore();
+      expect(chargedTo).toEqual([ANONYMOUS_ID]);
+      expect(sdk.logIn.mock.calls).toEqual([['ana']]);
+    });
+
+    it('el logIn en vuelo de una cuenta que ya NO esta en sesion no se espera', async () => {
+      await linkUser('ana');
+      const beto = holdNextLogIn();
+      const linking = linkUser('beto');
+      await flush();
+      // Beto cierra sesion con su logIn en vuelo; compra el anonimo.
+      await forgetSessionAccount();
+      storeCharges();
+
+      await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+
+      await expectInFlight([['ana'], ['beto']], 'ana');
+      expect(chargedTo).toEqual(['ana']);
+      beto.ok();
+      await linking;
+    });
+
+    it('sin ningun logIn en vuelo, comprar y restaurar no piden ninguno: la cuenta que llego antes de initialize() sigue sin enlazar', async () => {
+      __resetForTests();
+      __setApiKeyForTests('test-key');
+      await linkUser('ana');
+      await initialize();
+      storeCharges();
+
+      await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+      await restore();
+
+      expect(chargedTo).toEqual([ANONYMOUS_ID]);
+      expect(sdk.logIn).not.toHaveBeenCalled();
+      expect(sdk.isAnonymous).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('el plazo (el de R9-655)', () => {
+    function track<T>(p: Promise<T>): {value?: T} {
+      const box: {value?: T} = {};
+      void p.then(v => (box.value = v));
+      return box;
+    }
+
+    /** Ana enlazada; el logIn de carla queda en vuelo (se suelta a mano). */
+    let carla: {ok: () => void; fail: () => void};
+    beforeEach(async () => {
+      await linkUser('ana');
+      carla = holdNextLogIn();
+      void linkUser('carla');
+      await flush();
+      jest.useFakeTimers();
+    });
+    afterEach(() => {
+      jest.clearAllTimers();
+      jest.useRealTimers();
+    });
+
+    it('el logIn en vuelo no vuelve: la compra termina en error al plazo, sin cobrar; si vuelve tarde, tampoco cobra', async () => {
+      storeCharges();
+      const outcome = track(purchaseUnlock(pkg));
+      await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS - 1);
+      expect(outcome.value).toBeUndefined();
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+      await jest.advanceTimersByTimeAsync(1);
+      expect(outcome.value).toEqual({status: 'error', message: 'Timed out'});
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+      // El logIn vuelve despues del plazo: el intento vencido no cobra ni
+      // pide nada mas.
+      carla.ok();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+      expect(sdk.logIn.mock.calls).toEqual([['ana'], ['carla']]);
+      // Y el intento siguiente del usuario cobra a carla.
+      const again = track(purchaseUnlock(pkg));
+      await jest.advanceTimersByTimeAsync(0);
+      expect(again.value).toEqual({status: 'success'});
+      expect(chargedTo).toEqual(['carla']);
+    });
+
+    it('el logIn en vuelo no vuelve: restaurar termina en error al plazo; si vuelve tarde, la tienda NO se llama a destiempo', async () => {
+      const outcome = track(restore());
+      await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS - 1);
+      expect(outcome.value).toBeUndefined();
+      await jest.advanceTimersByTimeAsync(1);
+      expect(outcome.value).toEqual({status: 'error'});
+      expect(sdk.restorePurchases).not.toHaveBeenCalled();
+
+      carla.ok();
+      await jest.advanceTimersByTimeAsync(0);
+      // Nadie espera ya ese restore: no arranca solo (su respuesta se
+      // aplicaria a quien este en sesion entonces).
+      expect(sdk.restorePurchases).not.toHaveBeenCalled();
+      expect(sdk.logIn.mock.calls).toEqual([['ana'], ['carla']]);
+    });
+
+    it('el logIn en vuelo FALLA despues del plazo: queda anotado, y el intento vencido no pide el reintento por su cuenta', async () => {
+      const outcome = track(purchaseUnlock(pkg));
+      await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS);
+      expect(outcome.value).toEqual({status: 'error', message: 'Timed out'});
+
+      carla.fail();
+      await jest.advanceTimersByTimeAsync(0);
+      await expect(getPendingLinkUid()).resolves.toBe('carla');
+      expect(sdk.logIn.mock.calls).toEqual([['ana'], ['carla']]);
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    });
+
+    it('el reintento del pendiente no vuelve (sonda P3 del revisor): restaurar da error al plazo, y restorePurchases NO arranca cuando el logIn vuelve tarde', async () => {
+      // El logIn en vuelo de carla falla: queda anotada. Su reintento cuelga.
+      let lateLogIn: (v: unknown) => void = () => undefined;
+      sdk.logIn.mockImplementationOnce(
+        () => new Promise(resolve => (lateLogIn = resolve)),
+      );
+      const outcome = track(restore());
+      carla.fail();
+      await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS - 1);
+      // CONTROL: el reintento se pidio y sigue en vuelo.
+      expect(sdk.logIn.mock.calls).toEqual([['ana'], ['carla'], ['carla']]);
+      expect(outcome.value).toBeUndefined();
+      await jest.advanceTimersByTimeAsync(1);
+      expect(outcome.value).toEqual({status: 'error'});
+
+      lateLogIn({customerInfo: inactive});
+      await jest.advanceTimersByTimeAsync(0);
+      expect(sdk.restorePurchases).not.toHaveBeenCalled();
+    });
+
+    it('la espera NO gasta el plazo del restore: el logIn vuelve a los 20 s, la tienda responde 15 s despues, y la ofrenda restaurada se aplica', async () => {
+      const restoredFor: string[] = [];
+      sdk.restorePurchases.mockImplementationOnce(async () => {
+        restoredFor.push(await Purchases.getAppUserID());
+        await new Promise(resolve => setTimeout(resolve, 15_000));
+        return active;
+      });
+      const seen: boolean[] = [];
+      onEntitlementChange(v => seen.push(v));
+
+      const outcome = track(restore());
+      await jest.advanceTimersByTimeAsync(20_000);
+      // CONTROL: 20 s esperando el logIn, y la tienda sin llamar.
+      expect(outcome.value).toBeUndefined();
+      expect(sdk.restorePurchases).not.toHaveBeenCalled();
+      carla.ok();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(restoredFor).toEqual(['carla']);
+      // A los 30 s del toque (el plazo viejo, compartido) sigue viva...
+      await jest.advanceTimersByTimeAsync(10_000);
+      expect(outcome.value).toBeUndefined();
+      // ...y a los 35 s la tienda responde: restaurada, y aplicada.
+      await jest.advanceTimersByTimeAsync(5_000);
+      expect(outcome.value).toEqual({status: 'restored'});
+      expect(getLastKnownEntitlement()).toBe(true);
+      expect(seen.at(-1)).toBe(true);
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// R9-655 (revisor D de la 192c, MEDIDO) — el plazo de «Restaurar» suelta la
+// guarda de la hoja (R9-576) con restorePurchases todavia viva en la tienda:
+// la hoja vuelve a mostrar los niveles, y un toque llamaba a purchasePackage al
+// lado de ese restore. Antes de R9-655 la guarda no se soltaba. La compra
+// espera, con plazo, el restore vivo antes de cobrar.
+// ---------------------------------------------------------------------------
+describe('R9-655 — con un restore vencido y todavia vivo, la compra no cobra a su lado', () => {
+  const sdk = Purchases as unknown as {
+    logIn: jest.Mock;
+    purchasePackage: jest.Mock;
+    restorePurchases: jest.Mock;
+    __reset: () => void;
+  };
+  const active = {
+    entitlements: {
+      active: {[ENTITLEMENT_ID]: {identifier: ENTITLEMENT_ID}},
+      all: {},
+    },
+  };
+  const inactive = {entitlements: {active: {}, all: {}}};
+  const pkg = {identifier: 'o1'} as never;
+  function track<T>(p: Promise<T>): {value?: T} {
+    const box: {value?: T} = {};
+    void p.then(v => (box.value = v));
+    return box;
+  }
+
+  beforeEach(async () => {
+    __resetForTests();
+    sdk.__reset();
+    await SecureStore.deleteItemAsync(ENTITLEMENT_CACHE_KEY);
+    await setPendingLinkUid(null);
+    __setApiKeyForTests('test-key');
+    await initialize();
+    sdk.purchasePackage.mockResolvedValue({customerInfo: active});
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.clearAllTimers();
+    jest.useRealTimers();
+  });
+
+  /**
+   * «Restaurar» no vuelve: a los 30 s la hoja recibe `error` y suelta su
+   * guarda. CONTROL: restorePurchases se pidio y sigue viva (`alive()`).
+   */
+  async function restoreTimedOutAndAlive(): Promise<{
+    answer: (info: unknown) => void;
+    reject: (err: unknown) => void;
+    alive: () => boolean;
+  }> {
+    let answer: (info: unknown) => void = () => undefined;
+    let reject: (err: unknown) => void = () => undefined;
+    let alive = true;
+    sdk.restorePurchases.mockImplementationOnce(() =>
+      new Promise((res, rej) => {
+        answer = res;
+        reject = rej;
+      }).finally(() => (alive = false)),
+    );
+    const restoring = track(restore());
+    await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS);
+    expect(restoring.value).toEqual({status: 'error'});
+    expect(sdk.restorePurchases).toHaveBeenCalledTimes(1);
+    expect(alive).toBe(true);
+    return {answer, reject, alive: () => alive};
+  }
+
+  it('un toque en un nivel con el restore vivo: no cobra mientras siga vivo, y al plazo da error sin cobrar', async () => {
+    const live = await restoreTimedOutAndAlive();
+
+    const outcome = track(purchaseUnlock(pkg));
+    await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS - 1);
+    expect(outcome.value).toBeUndefined();
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(1);
+    expect(outcome.value).toEqual({status: 'error', message: 'Timed out'});
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    // CONTROL: el restore seguia vivo todo ese tiempo.
+    expect(live.alive()).toBe(true);
+
+    // Si el restore responde despues, el intento vencido tampoco cobra.
+    live.answer(inactive);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+  });
+
+  it('el intento vencido no pide nada mas cuando el restore responde tarde (ni el reintento de un pendiente)', async () => {
+    await linkUser('ana');
+    const live = await restoreTimedOutAndAlive();
+    // Con el restore vivo entra carla y su logIn falla: queda anotada.
+    sdk.logIn.mockRejectedValueOnce({code: '10', message: 'network'});
+    await linkUser('carla');
+    await expect(getPendingLinkUid()).resolves.toBe('carla');
+
+    const outcome = track(purchaseUnlock(pkg));
+    await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS);
+    expect(outcome.value).toEqual({status: 'error', message: 'Timed out'});
+    sdk.logIn.mockClear();
+    live.answer(inactive);
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(sdk.logIn).not.toHaveBeenCalled();
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+  });
+
+  it('el restore vivo responde SIN ofrenda mientras la compra espera: recien entonces cobra, una vez', async () => {
+    const live = await restoreTimedOutAndAlive();
+
+    const outcome = track(purchaseUnlock(pkg));
+    await jest.advanceTimersByTimeAsync(5_000);
+    expect(live.alive()).toBe(true);
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    live.answer(inactive);
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(outcome.value).toEqual({status: 'success'});
+    expect(sdk.purchasePackage).toHaveBeenCalledTimes(1);
+  });
+
+  it('el restore vivo RECHAZA mientras la compra espera: la compra sigue y cobra', async () => {
+    const live = await restoreTimedOutAndAlive();
+
+    const outcome = track(purchaseUnlock(pkg));
+    await jest.advanceTimersByTimeAsync(5_000);
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    live.reject({code: '10', message: 'network'});
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(outcome.value).toEqual({status: 'success'});
+    expect(sdk.purchasePackage).toHaveBeenCalledTimes(1);
+  });
+
+  it('el restore vivo responde CON la ofrenda mientras la compra espera: no se cobra otra vez (alreadyOwned)', async () => {
+    const live = await restoreTimedOutAndAlive();
+
+    const outcome = track(purchaseUnlock(pkg));
+    await jest.advanceTimersByTimeAsync(5_000);
+    expect(live.alive()).toBe(true);
+    live.answer(active);
+    await jest.advanceTimersByTimeAsync(0);
+
+    // La respuesta tardia desbloqueo los extras: cobrar ahora seria pagar dos
+    // veces. `alreadyOwned` es lo que la hoja ya sabe tratar (restaura y lo dice).
+    expect(getLastKnownEntitlement()).toBe(true);
+    expect(outcome.value).toEqual({status: 'alreadyOwned'});
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+  });
+
+  it('CONTROL: un restore que ya respondio no frena nada, aunque no haya ofrenda', async () => {
+    sdk.restorePurchases.mockResolvedValueOnce(inactive);
+    const restoring = track(restore());
+    await jest.advanceTimersByTimeAsync(0);
+    expect(restoring.value).toEqual({status: 'notFound'});
+
+    const outcome = track(purchaseUnlock(pkg));
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(outcome.value).toEqual({status: 'success'});
+    expect(sdk.purchasePackage).toHaveBeenCalledTimes(1);
+  });
+
+  it('CONTROL: con los extras ya activos y ningun restore vivo, comprar sigue yendo a la tienda (como hoy)', async () => {
+    sdk.restorePurchases.mockResolvedValueOnce(active);
+    const restoring = track(restore());
+    await jest.advanceTimersByTimeAsync(0);
+    expect(restoring.value).toEqual({status: 'restored'});
+
+    const outcome = track(purchaseUnlock(pkg));
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(outcome.value).toEqual({status: 'success'});
+    expect(sdk.purchasePackage).toHaveBeenCalledTimes(1);
+  });
+
+  // Carril 26b, N2 — «vivo» es la llamada a la tienda y su respuesta
+  // aplicada, no la lectura de la oferta que viene después (R9-585). Con un
+  // getOfferings que no vuelve, un restore YA contestado seguía contando
+  // como vivo: cada compra esperaba sus 30 s y daba `error`, hasta reiniciar.
+  // Le pasaba a quien tiene en la tienda solo donaciones o un producto ajeno
+  // (los de la lista fija se contestan sin pedir la oferta).
+  describe('un restore que ya contestó no sigue «vivo» por la lectura de la oferta', () => {
+    const never = () => new Promise<never>(() => {});
+    const getOfferings = (Purchases as unknown as {getOfferings: jest.Mock})
+      .getOfferings;
+
+    it.each([
+      ['solo donaciones', 'donacion_1'],
+      ['un producto ajeno', 'otro_producto'],
+    ])(
+      'la tienda contestó (%s) y getOfferings no vuelve: la compra no espera ni da error; cobra una vez',
+      async (_label, product) => {
+        getOfferings.mockImplementationOnce(never);
+        sdk.restorePurchases.mockResolvedValueOnce({
+          ...inactive,
+          nonSubscriptionTransactions: [
+            {
+              transactionIdentifier: 'tx-1',
+              productIdentifier: product,
+              purchaseDate: '2026-11-28T00:00:00Z',
+            },
+          ],
+        });
+        const restoring = track(restore());
+        await jest.advanceTimersByTimeAsync(0);
+        // CONTROL: la tienda ya contestó y restore() sigue en la oferta.
+        expect(sdk.restorePurchases).toHaveBeenCalledTimes(1);
+        expect(getOfferings).toHaveBeenCalledTimes(1);
+        expect(restoring.value).toBeUndefined();
+
+        const outcome = track(purchaseUnlock(pkg));
+        await jest.advanceTimersByTimeAsync(0);
+        expect(outcome.value).toEqual({status: 'success'});
+        expect(sdk.purchasePackage).toHaveBeenCalledTimes(1);
+
+        // El plazo de restore() no cambia: sin la oferta no hay respuesta.
+        await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS);
+        expect(restoring.value).toEqual({status: 'error'});
+        const again = track(purchaseUnlock(pkg));
+        await jest.advanceTimersByTimeAsync(0);
+        expect(again.value).toEqual({status: 'success'});
+      },
+    );
+
+    it('CONTROL: sigue vivo hasta que su respuesta queda APLICADA (la caché escrita y el aviso dado), no solo recibida', async () => {
+      const live = await restoreTimedOutAndAlive();
+      const seen: boolean[] = [];
+      onEntitlementChange(v => seen.push(v));
+      // La escritura de la caché, retenida: la respuesta a medio aplicar.
+      let written: () => void = () => undefined;
+      (SecureStore.setItemAsync as jest.Mock).mockImplementationOnce(
+        () => new Promise<void>(res => (written = res)),
+      );
+      const outcome = track(purchaseUnlock(pkg));
+      await jest.advanceTimersByTimeAsync(5_000);
+      live.answer(active);
+      await jest.advanceTimersByTimeAsync(0);
+
+      // La tienda ya contestó, y la compra todavía espera.
+      expect(live.alive()).toBe(false);
+      expect(seen).toEqual([]);
+      expect(outcome.value).toBeUndefined();
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+      written();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(seen).toEqual([true]);
+      expect(outcome.value).toEqual({status: 'alreadyOwned'});
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    });
+  });
+});
+
+// Carril 26b, N1 — la ventana del arranque. initialize() pone `configured`
+// antes de esperar su primer getCustomerInfo(), y el pendiente del disco se
+// leia recien despues: en ese hueco una compra o un «Restaurar» de la cuenta
+// en sesion (con su enlace pendiente en disco) iban a la tienda con
+// RevenueCat todavia en la cuenta anterior. La politica es la de R9-593 (sin
+// el enlace de la cuenta en sesion resuelto no se cobra ni se restaura); lo
+// que faltaba era SABER del pendiente sin esperar a esa llamada.
+describe('R9-594 — la ventana del arranque: comprar y restaurar leen el pendiente del disco sin esperar a getCustomerInfo', () => {
+  const sdk = Purchases as unknown as {
+    logIn: jest.Mock;
+    getCustomerInfo: jest.Mock;
+    getAppUserID: jest.Mock;
+    purchasePackage: jest.Mock;
+    restorePurchases: jest.Mock;
+    __setAppUserID: (id: string) => void;
+    __reset: () => void;
+  };
+  const diskRead = SecureStore.getItemAsync as jest.Mock;
+  const active = {
+    entitlements: {
+      active: {[ENTITLEMENT_ID]: {identifier: ENTITLEMENT_ID}},
+      all: {},
+    },
+  };
+  const inactive = {entitlements: {active: {}, all: {}}};
+  const pkg = {identifier: 'o1'} as never;
+  const pendingReads = () =>
+    diskRead.mock.calls.filter(call => call[0] === PENDING_LINK_KEY).length;
+
+  beforeEach(async () => {
+    __resetForTests();
+    sdk.__reset();
+    await SecureStore.deleteItemAsync(ENTITLEMENT_CACHE_KEY);
+    await setPendingLinkUid(null);
+    __setApiKeyForTests('test-key');
+  });
+
+  /**
+   * Arranque en frio: `stored` anotado en disco, `session` en sesion y el SDK
+   * todavia en `ana`. initialize() queda en su getCustomerInfo(), que no
+   * vuelve hasta `answer` (o nunca). CONTROL: nadie pidio un logIn todavia.
+   */
+  async function coldStartWithFirstReadOut(
+    stored: string | null,
+    session: string,
+  ): Promise<{answer: (info: unknown) => void; init: Promise<void>}> {
+    await setPendingLinkUid(stored);
+    sdk.__setAppUserID('ana');
+    let answer: (info: unknown) => void = () => undefined;
+    sdk.getCustomerInfo.mockImplementationOnce(
+      () => new Promise(res => (answer = res)),
+    );
+    // El listener de AuthContext, antes de que el SDK este configurado.
+    setSessionAccount(session);
+    await linkUser(session);
+    const init = initialize();
+    expect(sdk.getCustomerInfo).toHaveBeenCalledTimes(1);
+    expect(sdk.logIn).not.toHaveBeenCalled();
+    return {answer, init};
+  }
+  /** En que id estaba el SDK cuando se llamo a la tienda. */
+  function storeCalledAs(call: jest.Mock, result: unknown): () => string {
+    let as = '(no se llamo a la tienda)';
+    call.mockImplementationOnce(async () => {
+      as = await sdk.getAppUserID();
+      return result;
+    });
+    return () => as;
+  }
+
+  it('beto (pendiente en disco, en sesion) COMPRA con getCustomerInfo en vuelo: primero su logIn, y se cobra con el SDK en beto', async () => {
+    const {answer, init} = await coldStartWithFirstReadOut('beto', 'beto');
+    const chargedAs = storeCalledAs(sdk.purchasePackage, {
+      customerInfo: active,
+    });
+
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+
+    expect(sdk.logIn.mock.calls).toEqual([['beto']]);
+    expect(chargedAs()).toBe('beto');
+    await expect(getPendingLinkUid()).resolves.toBeNull();
+    // initialize() termina despues: el pendiente ya no esta, no pide otro logIn.
+    answer(active);
+    await init;
+    expect(sdk.logIn.mock.calls).toEqual([['beto']]);
+  });
+
+  it('beto RESTAURA con getCustomerInfo en vuelo: primero su logIn, y la tienda se pregunta con el SDK en beto', async () => {
+    const {answer, init} = await coldStartWithFirstReadOut('beto', 'beto');
+    const restoredAs = storeCalledAs(sdk.restorePurchases, active);
+
+    await expect(restore()).resolves.toEqual({status: 'restored'});
+
+    expect(sdk.logIn.mock.calls).toEqual([['beto']]);
+    expect(restoredAs()).toBe('beto');
+    answer(active);
+    await init;
+    expect(sdk.logIn.mock.calls).toEqual([['beto']]);
+  });
+
+  it('si ese reintento FALLA en la ventana: error, sin cobrar ni restaurar, y el pendiente sigue anotado', async () => {
+    await coldStartWithFirstReadOut('beto', 'beto');
+    sdk.logIn.mockRejectedValue({code: '10', message: 'network'});
+
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({
+      status: 'error',
+      message: 'Account link failed',
+    });
+    await expect(restore()).resolves.toEqual({status: 'error'});
+
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    expect(sdk.restorePurchases).not.toHaveBeenCalled();
+    await expect(getPendingLinkUid()).resolves.toBe('beto');
+  });
+
+  it('CONTROL — getCustomerInfo no vuelve NUNCA y no hay pendiente: la compra cobra normal, sin pedir ningun logIn', async () => {
+    await coldStartWithFirstReadOut(null, 'beto');
+    const chargedAs = storeCalledAs(sdk.purchasePackage, {
+      customerInfo: active,
+    });
+
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+
+    expect(chargedAs()).toBe('ana');
+    expect(sdk.logIn).not.toHaveBeenCalled();
+  });
+
+  it('CONTROL — el pendiente del disco es de OTRA cuenta que la de la sesion: comprar y restaurar como hoy, sin logIn', async () => {
+    await coldStartWithFirstReadOut('carla', 'beto');
+    const chargedAs = storeCalledAs(sdk.purchasePackage, {
+      customerInfo: active,
+    });
+    const restoredAs = storeCalledAs(sdk.restorePurchases, active);
+
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+    await expect(restore()).resolves.toEqual({status: 'restored'});
+
+    expect(chargedAs()).toBe('ana');
+    expect(restoredAs()).toBe('ana');
+    expect(sdk.logIn).not.toHaveBeenCalled();
+    await expect(getPendingLinkUid()).resolves.toBe('carla');
+  });
+
+  it('el disco se lee UNA vez por proceso, compartida: la compra, el restore y el final de initialize() no lo releen', async () => {
+    const {answer, init} = await coldStartWithFirstReadOut('beto', 'beto');
+    const before = pendingReads();
+
+    await purchaseUnlock(pkg);
+    await restore();
+    answer(inactive);
+    await init;
+    await purchaseUnlock(pkg);
+
+    expect(pendingReads() - before).toBe(1);
+  });
+
+  it('initialize() conserva su regla: al final reintenta solo si el DISCO tenia un pendiente (uno anotado solo en memoria no se pide dos veces)', async () => {
+    const {answer, init} = await coldStartWithFirstReadOut(null, 'beto');
+    // En la ventana, el logIn de beto falla y se anota; el disco falla al guardar.
+    (SecureStore.setItemAsync as jest.Mock).mockRejectedValueOnce(
+      new Error('disk'),
+    );
+    sdk.logIn.mockRejectedValueOnce({code: '10', message: 'network'});
+    await linkUser('beto');
+    await expect(getPendingLinkUid()).resolves.toBeNull();
+
+    answer(inactive);
+    await init;
+    expect(sdk.logIn.mock.calls).toEqual([['beto']]);
+
+    // El anotado en memoria sigue valiendo: la compra lo reintenta.
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({
+      status: 'notActivated',
+    });
+    expect(sdk.logIn.mock.calls).toEqual([['beto'], ['beto']]);
+  });
+
+  it('un enlace anotado MIENTRAS la lectura del disco esta en vuelo no se pisa con lo viejo del disco', async () => {
+    // En disco, un pendiente viejo de beto; en sesion, carla.
+    await coldStartWithFirstReadOut('beto', 'carla');
+    let release: (value: string | null) => void = () => undefined;
+    diskRead.mockImplementationOnce(() => new Promise(res => (release = res)));
+    const chargedAs = storeCalledAs(sdk.purchasePackage, {
+      customerInfo: active,
+    });
+    const buying = purchaseUnlock(pkg);
+    // Con esa lectura en vuelo, el logIn de carla falla y queda anotada.
+    sdk.logIn.mockRejectedValueOnce({code: '10', message: 'network'});
+    await linkUser('carla');
+    await expect(getPendingLinkUid()).resolves.toBe('carla');
+    release('beto');
+
+    await expect(buying).resolves.toEqual({status: 'success'});
+    // Se reintento a carla (la anotada despues), y se cobro con el SDK en ella.
+    expect(sdk.logIn.mock.calls).toEqual([['carla'], ['carla']]);
+    expect(chargedAs()).toBe('carla');
+  });
+
+  it('si el plazo vence con la lectura del disco todavia en vuelo, el intento vencido no pide nada mas', async () => {
+    await coldStartWithFirstReadOut('beto', 'beto');
+    let release: (value: string | null) => void = () => undefined;
+    diskRead.mockImplementationOnce(() => new Promise(res => (release = res)));
+    jest.useFakeTimers();
+    try {
+      let outcome: unknown;
+      void purchaseUnlock(pkg).then(o => (outcome = o));
+      await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS);
+      expect(outcome).toEqual({status: 'error', message: 'Timed out'});
+      release('beto');
+      await jest.advanceTimersByTimeAsync(0);
+      expect(sdk.logIn).not.toHaveBeenCalled();
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    } finally {
+      jest.clearAllTimers();
+      jest.useRealTimers();
+    }
+  });
+});
+
+// Revisor H (S192d), fila 1 — la lectura del arranque es la foto del cliente
+// en el que el SDK estaba AL PEDIRLA. Si un logIn contesta mientras esa
+// lectura sigue en vuelo, la foto es mas vieja y puede ser de otro cliente:
+// aplicarla despues pisaba lo de la cuenta que entro. Con la ventana del
+// arranque cerrada (el logIn pendiente sale antes, desde la compra o el
+// «Restaurar»), eso le apagaba los extras a quien acababa de restaurarlos.
+// El mock no modela clientes: `world` los pone encima.
+describe('R9-587 — la lectura del arranque no pisa a un logIn que contesto mientras estaba en vuelo', () => {
+  type Info = {entitlements: {active: Record<string, unknown>; all: object}};
+  const sdk = Purchases as unknown as {
+    logIn: jest.Mock;
+    getCustomerInfo: jest.Mock;
+    getAppUserID: jest.Mock;
+    isAnonymous: jest.Mock;
+    purchasePackage: jest.Mock;
+    restorePurchases: jest.Mock;
+    __reset: () => void;
+  };
+  const active: Info = {
+    entitlements: {
+      active: {[ENTITLEMENT_ID]: {identifier: ENTITLEMENT_ID}},
+      all: {},
+    },
+  };
+  const inactive: Info = {entitlements: {active: {}, all: {}}};
+  const pkg = {identifier: 'o1'} as never;
+  const logIns = () => sdk.logIn.mock.calls.map(call => call[0]);
+
+  beforeEach(async () => {
+    __resetForTests();
+    sdk.__reset();
+    await SecureStore.deleteItemAsync(ENTITLEMENT_CACHE_KEY);
+    await setPendingLinkUid(null);
+    __setApiKeyForTests('test-key');
+  });
+
+  /**
+   * Arranque en frio con clientes: el SDK sigue en `ana`, `session` esta en
+   * sesion y `pending` anotado en disco. La primera lectura de initialize()
+   * queda en vuelo con la foto de `ana` al pedirla, hasta `answer()`.
+   */
+  async function coldStart(
+    session: string,
+    pending: string | null,
+    customers: Record<string, Info>,
+  ) {
+    const w = {
+      user: 'ana',
+      customers: {...customers},
+      charges: [] as string[],
+      restoredAs: [] as string[],
+    };
+    const info = (id: string) => w.customers[id] ?? inactive;
+    sdk.getAppUserID.mockImplementation(async () => w.user);
+    sdk.isAnonymous.mockImplementation(async () => false);
+    sdk.logIn.mockImplementation(async (uid: string) => {
+      w.user = uid;
+      return {customerInfo: info(uid)};
+    });
+    sdk.getCustomerInfo.mockImplementation(async () => info(w.user));
+    sdk.purchasePackage.mockImplementation(async () => {
+      w.charges.push(w.user);
+      w.customers[w.user] = active;
+      return {customerInfo: active};
+    });
+    sdk.restorePurchases.mockImplementation(async () => {
+      w.restoredAs.push(w.user);
+      return info(w.user);
+    });
+    await setPendingLinkUid(pending);
+    let answer: () => void = () => undefined;
+    sdk.getCustomerInfo.mockImplementationOnce(() => {
+      const photo = info(w.user);
+      return new Promise(res => (answer = () => res(photo)));
+    });
+    // El listener de AuthContext, antes de que el SDK este configurado.
+    setSessionAccount(session);
+    await linkUser(session);
+    const seen: boolean[] = [];
+    onEntitlementChange(v => seen.push(v));
+    const init = initialize();
+    expect(sdk.getCustomerInfo).toHaveBeenCalledTimes(1);
+    expect(sdk.logIn).not.toHaveBeenCalled();
+    return {w, init, seen, answer: () => answer()};
+  }
+
+  it('beto (pendiente en disco, ya habia pagado) RESTAURA en la ventana; despues contesta la lectura con la foto de ana: sus extras siguen', async () => {
+    const {w, init, answer} = await coldStart('beto', 'beto', {beto: active});
+
+    await expect(restore()).resolves.toEqual({status: 'restored'});
+    expect(w.restoredAs).toEqual(['beto']);
+    expect(getLastKnownEntitlement()).toBe(true);
+
+    answer();
+    await init;
+    expect(getLastKnownEntitlement()).toBe(true);
+    await expect(getCachedEntitlement()).resolves.toBe(true);
+    expect(logIns()).toEqual(['beto']);
+  });
+
+  it('beto COMPRA en la ventana; despues contesta la lectura con la foto de ana (sin extras): lo comprado sigue a la vista', async () => {
+    const {w, init, seen, answer} = await coldStart('beto', 'beto', {});
+
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+    expect(w.charges).toEqual(['beto']);
+
+    answer();
+    await init;
+    expect(getLastKnownEntitlement()).toBe(true);
+    await expect(getCachedEntitlement()).resolves.toBe(true);
+    expect(seen).toEqual([false, true]);
+  });
+
+  it('ana tenia extras y beto no: el logIn de beto contesta en la ventana (por su «Restaurar»); la foto de ana no le presta los extras', async () => {
+    const {init, seen, answer} = await coldStart('beto', 'beto', {
+      ana: active,
+    });
+
+    await expect(restore()).resolves.toEqual({status: 'notFound'});
+
+    answer();
+    await init;
+    expect(getLastKnownEntitlement()).toBe(false);
+    await expect(getCachedEntitlement()).resolves.toBe(false);
+    expect(seen).toEqual([false]);
+  });
+
+  it('la fila E1 de la sonda 148: beto ENTRA con la lectura en vuelo y su logIn contesta; la foto de ana (con extras) ya no gana', async () => {
+    const {init, seen, answer} = await coldStart('carla', null, {ana: active});
+    setSessionAccount('beto');
+    await linkUser('beto');
+    expect(logIns()).toEqual(['beto']);
+
+    answer();
+    await init;
+    expect(getLastKnownEntitlement()).toBe(false);
+    expect(seen).toEqual([false]);
+  });
+
+  it('CONTROL (R9-9) — un logIn PEDIDO en la ventana que FALLA no cuenta: la lectura del arranque se aplica y corrige la cache vieja', async () => {
+    await SecureStore.setItemAsync(ENTITLEMENT_CACHE_KEY, 'true');
+    // ana, con su ofrenda revocada y la cache todavia en `true`.
+    const {init, seen, answer} = await coldStart('ana', null, {});
+    sdk.logIn.mockImplementation(async () => {
+      throw {code: '10', message: 'network'};
+    });
+    await linkUser('ana');
+    expect(logIns().length).toBeGreaterThan(0);
+
+    answer();
+    await init;
+    expect(getLastKnownEntitlement()).toBe(false);
+    await expect(getCachedEntitlement()).resolves.toBe(false);
+    expect(seen).toEqual([false]);
+  });
+
+  it('CONTROL — si la lectura contesta ANTES de que ningun logIn conteste, se aplica como siempre, y el logIn del final la corrige', async () => {
+    const {init, seen, answer} = await coldStart('beto', 'beto', {
+      ana: active,
+    });
+
+    answer();
+    await init;
+    expect(logIns()).toEqual(['beto']);
+    expect(seen).toEqual([true, false]);
+    await expect(getCachedEntitlement()).resolves.toBe(false);
+  });
+
+  // Revisor H (S192d), fila 3 — la misma foto vieja, sin pendiente ni cambio
+  // de cuenta (anterior a esta ola): ana compra, o restaura, con la lectura
+  // del arranque en vuelo, y la lectura contesta despues con la foto de ANTES
+  // de pagar: «Gracias», y los extras apagados. La compra y el restore que
+  // contestaron tambien son una respuesta mas nueva que esa lectura.
+  describe('una compra o un restore que contestaron tambien son mas nuevos que la lectura del arranque', () => {
+    it('ana COMPRA con la lectura en vuelo; la lectura contesta con la foto de antes de pagar: lo comprado sigue a la vista', async () => {
+      const {w, init, seen, answer} = await coldStart('ana', null, {});
+
+      await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+      expect(w.charges).toEqual(['ana']);
+      expect(logIns()).toEqual([]);
+
+      answer();
+      await init;
+      expect(getLastKnownEntitlement()).toBe(true);
+      await expect(getCachedEntitlement()).resolves.toBe(true);
+      expect(seen).toEqual([true]);
+    });
+
+    it('ana RESTAURA con la lectura en vuelo (la tienda ya tiene su ofrenda); la foto de antes no apaga lo restaurado', async () => {
+      const {w, init, seen, answer} = await coldStart('ana', null, {});
+      // La foto de la lectura ya se tomo (sin extras); la tienda la tiene.
+      w.customers.ana = active;
+
+      await expect(restore()).resolves.toEqual({status: 'restored'});
+
+      answer();
+      await init;
+      expect(getLastKnownEntitlement()).toBe(true);
+      await expect(getCachedEntitlement()).resolves.toBe(true);
+      expect(seen).toEqual([true]);
+    });
+
+    it('CONTROL — sin compra ni restore en el medio, la lectura del arranque se aplica como hoy', async () => {
+      const {init, seen, answer} = await coldStart('ana', null, {ana: active});
+
+      answer();
+      await init;
+      expect(getLastKnownEntitlement()).toBe(true);
+      await expect(getCachedEntitlement()).resolves.toBe(true);
+      expect(seen).toEqual([true]);
+    });
+
+    it('CONTROL — una compra CANCELADA en la ventana no cuenta: la lectura del arranque se aplica', async () => {
+      const {init, seen, answer} = await coldStart('ana', null, {ana: active});
+      sdk.purchasePackage.mockImplementationOnce(async () => {
+        throw {code: '1', message: 'cancelled'};
+      });
+
+      await expect(purchaseUnlock(pkg)).resolves.toEqual({
+        status: 'cancelled',
+      });
+
+      answer();
+      await init;
+      expect(getLastKnownEntitlement()).toBe(true);
+      expect(seen).toEqual([true]);
+    });
+
+    it('CONTROL (R9-9) — un restore que FALLA en la ventana no cuenta: la lectura se aplica y corrige la cache vieja', async () => {
+      await SecureStore.setItemAsync(ENTITLEMENT_CACHE_KEY, 'true');
+      const {init, seen, answer} = await coldStart('ana', null, {});
+      sdk.restorePurchases.mockImplementationOnce(async () => {
+        throw {code: '10', message: 'network'};
+      });
+
+      await expect(restore()).resolves.toEqual({status: 'error'});
+
+      answer();
+      await init;
+      expect(getLastKnownEntitlement()).toBe(false);
+      await expect(getCachedEntitlement()).resolves.toBe(false);
+      expect(seen).toEqual([false]);
+    });
   });
 });

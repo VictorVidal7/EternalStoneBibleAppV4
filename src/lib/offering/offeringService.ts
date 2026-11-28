@@ -51,11 +51,29 @@ export const DONATION_PRODUCT_IDS = [
   'donacion_3',
   'donacion_4',
 ] as const;
+/**
+ * R9-585 — every offering ("ofrenda") product the store has sold at any time,
+ * by its store id: the three tiers of OFFERING_ID. The offering only says
+ * what is on sale today; a purchase is kept by the store account for good, so
+ * «does this account hold an offering» (hasOfferingPurchase) cannot depend on
+ * today's packages alone. The ids are the ones this repo's device logs show
+ * (the Play Console was not opened to confirm that no other was ever sold).
+ * A tier added later counts while it is in the offering; it has to be added
+ * here before it is ever taken off it. Never a donation id.
+ */
+const OFFERING_PRODUCT_IDS_EVER_SOLD: readonly string[] = [
+  'ofrenda_1',
+  'ofrenda_2',
+  'ofrenda_3',
+];
 
 /**
  * R9-655 — how long a store call that shows no store screen may take: the
- * retry of a pending account link, the re-read that confirms a purchase, and
- * the whole restore. The sheets hold their one-call guard until the call
+ * wait before a purchase (a restore still alive, the logIn of the account in
+ * session, the retry of a pending link: one deadline for all of it), the
+ * re-read that confirms a purchase, and a restore, which has two in a row
+ * since R9-593: the wait for the account link, then the store call (up to
+ * twice this in all). The sheets hold their one-call guard until the call
  * returns (R9-576), so a call that never returned left them on «Procesando…»
  * until the app restarted. NOT the purchase itself (`purchasePackage`): it
  * is the store's own payment screen, alive for as long as the reader takes,
@@ -138,7 +156,11 @@ export function __resetForTests(): void {
   lastKnownUnlocked = null;
   sessionUid = null;
   pendingUid = null;
+  pendingLinkRead = null;
+  newerAnswers = 0;
   requestedUid = null;
+  linkInFlight = null;
+  liveRestores.clear();
   listeners.clear();
   apiKey = '';
 }
@@ -156,8 +178,50 @@ let configured = false;
 let sessionUid: string | null = null;
 /** An account change whose logIn has not gone through yet (R9-135). */
 let pendingUid: string | null = null;
+/**
+ * R9-594 — the pending link on disk, read once per process and shared by
+ * initialize() and by a purchase or a restore (settleSessionLink), whichever
+ * comes first. initialize() reads it only after its first getCustomerInfo(),
+ * and the service is `configured` before that: a purchase or a restore made
+ * meanwhile did not know of the pending link and went to the store on the
+ * customer RevenueCat was still on. Resolves to what the disk held; never
+ * rejects. A link noted in memory while the read was out is kept: it is newer.
+ */
+let pendingLinkRead: Promise<string | null> | null = null;
+/**
+ * R9-587 — how many logIn, purchase and restore calls RevenueCat has ANSWERED
+ * in this process (one that failed, or a purchase that was cancelled, does
+ * not count). Each of them hands back a CustomerInfo that is applied.
+ * initialize() uses it to tell whether its first read was overtaken by a
+ * newer answer.
+ */
+let newerAnswers = 0;
+function readPendingLinkOnce(): Promise<string | null> {
+  pendingLinkRead ??= getPendingLinkUid().then(stored => {
+    if (stored !== null && pendingUid === null) pendingUid = stored;
+    return stored;
+  });
+  return pendingLinkRead;
+}
 /** The uid of the last logIn this process asked RevenueCat for. */
 let requestedUid: string | null = null;
+/**
+ * R9-593 — the last logIn asked for, while it is still out: whose it is, and
+ * a promise that settles (it never rejects) when logInAs is done with it:
+ * `true` if RevenueCat answered for that uid, `false` if it failed (and was
+ * noted, or not: notePendingLink). Only the last one: the installed SDK sends
+ * logIn requests one at a time and in order, so the earlier ones are back by
+ * then. A purchase and a restore wait for it (settleSessionLink).
+ */
+let linkInFlight: {uid: string; done: Promise<boolean>} | null = null;
+/**
+ * R9-655 — the store calls of restore() that have not come back, each as a
+ * promise that settles (never rejects) when its call is done with, answer
+ * applied. restore()'s deadline answers the sheet and releases its one-call
+ * guard (R9-576) while `restorePurchases` can still be alive in the store: a
+ * purchase waits for these before it charges (purchaseUnlock).
+ */
+const liveRestores = new Set<Promise<void>>();
 /**
  * R9-9 — `null` means "RevenueCat has not answered yet in this process", and
  * that is NOT the same as "not unlocked". This used to be a plain `boolean`
@@ -188,13 +252,25 @@ function isEntitlementActive(info: CustomerInfo): boolean {
  * still pending shows up in the CustomerInfo has not been measured on a
  * device.
  *
- * R9-585 — by the positive side: a transaction counts when its product is
- * one of the offering's own packages (`product.identifier`, the store id the
- * transaction carries). Any other product, or a transaction without an id,
- * is not an offering. If the offering's packages cannot be read (no answer,
- * an empty list), it falls back to the old rule (anything that is not a
- * donation): a reader the store charged is never told «no offering»
- * (R9-574).
+ * R9-585 — by the positive side: a transaction counts when its product is an
+ * offering product. Two sources, added together:
+ * - OFFERING_PRODUCT_IDS_EVER_SOLD, asked first and without the offering;
+ * - the offering's own packages (`product.identifier`, the store id the
+ *   transaction carries), which say what is on sale today.
+ * The packages alone were not enough: the offering can arrive without a tier
+ * (a partial answer, a tier taken off in RevenueCat), and whoever had paid
+ * that tier was told «no offering» again (R9-574). Any other product, or a
+ * transaction without an id, is not an offering.
+ *
+ * If the offering's packages cannot be read (getOfferings rejects, or the
+ * list is empty), it falls back to the old rule (anything that is not a
+ * donation). What this does NOT promise:
+ * - a getOfferings that never returns is not that fallback: it runs inside
+ *   restore()'s deadline, so restore() answers `'error'` after
+ *   STORE_CALL_TIMEOUT_MS. Only for a product outside the fixed list: one of
+ *   the list is answered before the offering is asked for;
+ * - with a readable offering, a reader who paid a product that is neither in
+ *   the fixed list nor in the offering that arrived IS told «no offering».
  */
 async function hasOfferingPurchase(
   Purchases: PurchasesStatic,
@@ -205,6 +281,13 @@ async function hasOfferingPurchase(
   // A product id up to its first ':' (a subscription's base plan suffix), so
   // the same store product reads the same on both sides.
   const base = (id: string | undefined | null) => (id ?? '').split(':')[0];
+  if (
+    transactions.some(tx =>
+      OFFERING_PRODUCT_IDS_EVER_SOLD.includes(base(tx.productIdentifier)),
+    )
+  ) {
+    return true;
+  }
   let offeringIds: string[] = [];
   try {
     const offerings = await Purchases.getOfferings();
@@ -289,15 +372,34 @@ export async function initialize(): Promise<void> {
         }),
       );
     });
-    const info = await Purchases.getCustomerInfo();
-    await handleCustomerInfo(info);
+    // R9-594 — its own try: a first read that rejects (no cached answer for
+    // the SDK's user, or any other failure) used to skip the pending link
+    // below, so the pending account in session bought and restored without
+    // its logIn for the whole process.
+    try {
+      // R9-587 — this read is the picture of the customer the SDK was on
+      // when it was asked. A logIn that ANSWERED while it was out is newer,
+      // and can be another customer's: applied after it, the read switched
+      // off extras just restored or bought, or lent the previous account's.
+      // So is a purchase or a restore that answered meanwhile, on the same
+      // customer: the read is the picture from before it («Gracias», and
+      // the extras off). Only one that answered: a call that was asked and
+      // failed applied nothing, and skipping the read then left a stale
+      // cache as it was (R9-9).
+      const answersBefore = newerAnswers;
+      const info = await Purchases.getCustomerInfo();
+      if (newerAnswers === answersBefore) await handleCustomerInfo(info);
+    } catch (err) {
+      logger.error('offeringService: initialize failed', err as Error, {
+        component: 'offeringService',
+        action: 'initialize',
+      });
+    }
     // R9-135 — an account change that could not be completed in an earlier
     // process is retried here. R9-589 — only if that account is in session
     // when the retry is made, not when the SDK was configured: the session
     // can change during the awaits above (retryPendingLink decides).
-    const stored = await getPendingLinkUid();
-    if (stored !== null) {
-      pendingUid = stored;
+    if ((await readPendingLinkOnce()) !== null) {
       await retryPendingLink(Purchases);
     }
   } catch (err) {
@@ -411,11 +513,85 @@ export async function linkUpgradedUser(uid: string | null): Promise<void> {
   await logInAs(Purchases, uid);
 }
 
-async function logInAs(Purchases: PurchasesStatic, uid: string): Promise<void> {
+/**
+ * Asks RevenueCat for `uid` (requestLogIn) and, R9-593, keeps that request
+ * as the one in flight until it is done. `true` if RevenueCat answered for
+ * `uid`.
+ */
+async function logInAs(
+  Purchases: PurchasesStatic,
+  uid: string,
+): Promise<boolean> {
+  const link = {uid, done: requestLogIn(Purchases, uid)};
+  linkInFlight = link;
+  try {
+    return await link.done;
+  } finally {
+    if (linkInFlight === link) linkInFlight = null;
+  }
+}
+
+/**
+ * R9-593 — whether the store may be called for whoever is in session: a
+ * purchase or a restore goes to the store only once the logIn of the account
+ * in session has come back, and came back well. In the installed SDK
+ * (`purchases` 10.16.1, read, not measured on a device) a receipt carries the
+ * user the SDK is on when the store reports the purchase, and logIn changes
+ * that user only when its answer comes back: a purchase made meanwhile was
+ * written to the customer the SDK was on before, even when that logIn then
+ * succeeded (the reader paid, saw «success» and ended without the extras).
+ *
+ * One rule for both ways a link can be unsettled:
+ * - a logIn of the account in session that is still out is waited for. Only
+ *   for that account, read again after every wait (the session can change
+ *   meanwhile, R9-589): a logIn of an account that left is not waited for;
+ * - a link noted as pending for the account in session (R9-135) gets its one
+ *   more try, as before.
+ * `false` if, after that, the last logIn of the account in session failed:
+ * the caller then neither charges nor restores (`'error'`, and the reader
+ * tries again), instead of writing to the customer RevenueCat is still on.
+ * Before R9-593 a pending link whose retry failed went on to the store.
+ *
+ * It asks for no logIn of its own (R9-135, open): it waits for one that
+ * linkUser, linkUpgradedUser or a retry already asked for, and retries only
+ * what notePendingLink noted. So a logIn that failed on a `$RCAnonymousID`
+ * (never noted, never retried) stops only the call that waited for it; with
+ * nothing in flight and nothing pending this is `true` without asking
+ * anything, as for every account that arrived before initialize().
+ *
+ * The callers put a deadline on it (R9-655); once `signal` aborts it asks for
+ * nothing more.
+ */
+async function settleSessionLink(
+  Purchases: PurchasesStatic,
+  signal: AbortSignal,
+): Promise<boolean> {
+  // R9-594 — the pending link is known before anything is decided, without
+  // waiting for initialize() (its getCustomerInfo() can still be out).
+  await readPendingLinkOnce();
+  if (signal.aborted) return false;
+  let failedUid: string | null = null;
+  while (linkInFlight !== null && linkInFlight.uid === sessionUid) {
+    const {uid, done} = linkInFlight;
+    failedUid = (await done) ? null : uid;
+    if (signal.aborted) return false;
+  }
+  if (pendingUid !== null && pendingUid === sessionUid) {
+    return logInAs(Purchases, pendingUid);
+  }
+  return failedUid === null || failedUid !== sessionUid;
+}
+
+/** `true` if RevenueCat answered for `uid`; never rejects. */
+async function requestLogIn(
+  Purchases: PurchasesStatic,
+  uid: string,
+): Promise<boolean> {
   requestedUid = uid;
   let customerInfo: CustomerInfo;
   try {
     ({customerInfo} = await Purchases.logIn(uid));
+    newerAnswers += 1;
   } catch (err) {
     logger.warn('offeringService: linkUser failed', {
       component: 'offeringService',
@@ -423,7 +599,7 @@ async function logInAs(Purchases: PurchasesStatic, uid: string): Promise<void> {
       error: err,
     });
     await notePendingLink(Purchases, uid);
-    return;
+    return false;
   }
   try {
     // RevenueCat answers for `uid` now: nothing is left to retry.
@@ -437,6 +613,7 @@ async function logInAs(Purchases: PurchasesStatic, uid: string): Promise<void> {
       error: err,
     });
   }
+  return true;
 }
 
 /**
@@ -586,23 +763,56 @@ export async function purchaseUnlock(
   // change that is still pending gets one more try.
   // R9-655 — nothing is charged yet: a retry that never returns ends the
   // attempt as an error (not a purchase sent to the wrong customer).
+  // R9-593 — and before that retry, the logIn of the account in session that
+  // is still out comes back first, inside the same deadline. One rule for
+  // both (settleSessionLink): while the link of the account in session has
+  // not come back well, the store is not called, because the purchase would
+  // be written to the customer RevenueCat is still on. Nothing is charged,
+  // and the reader can try again.
+  // R9-655 — and before all of it, a restore that is still alive in the
+  // store comes back first, inside the same deadline: its own deadline
+  // released the sheet's guard, the tiers are back on screen, and a purchase
+  // beside a live restore is two store calls at once. If that restore
+  // unlocked the extras meanwhile, nothing is charged either: the store
+  // already holds the offering (`'alreadyOwned'`, which the sheet answers
+  // with a restore).
+  let ready: 'charge' | 'unlocked' | 'notLinked';
   try {
-    await withTimeout(
-      () => retryPendingLink(Purchases),
+    ready = await withTimeout(
+      async signal => {
+        const live = [...liveRestores];
+        if (live.length > 0) {
+          await Promise.all(live);
+          if (signal.aborted) return 'notLinked';
+          if (lastKnownUnlocked === true) return 'unlocked';
+        }
+        return (await settleSessionLink(Purchases, signal))
+          ? 'charge'
+          : 'notLinked';
+      },
       STORE_CALL_TIMEOUT_MS,
-      'pending link retry',
+      'wait before the purchase',
     );
   } catch (err) {
-    logger.warn('offeringService: the pending link retry did not return', {
+    logger.warn('offeringService: the wait before the purchase timed out', {
       component: 'offeringService',
       action: 'purchaseUnlock',
       error: err,
     });
     return {status: 'error', message: 'Timed out'};
   }
+  if (ready === 'unlocked') return {status: 'alreadyOwned'};
+  if (ready === 'notLinked') {
+    logger.warn('offeringService: the account in session is not linked', {
+      component: 'offeringService',
+      action: 'purchaseUnlock',
+    });
+    return {status: 'error', message: 'Account link failed'};
+  }
   let customerInfo: CustomerInfo;
   try {
     ({customerInfo} = await Purchases.purchasePackage(pkg));
+    newerAnswers += 1;
   } catch (err) {
     return outcomeFromError(err);
   }
@@ -654,6 +864,23 @@ export async function purchaseDonation(
 }
 
 /**
+ * R9-655 — keeps a restore's store call in liveRestores until it is done,
+ * whatever it answers and whether or not its deadline has passed.
+ */
+function keepAsLiveRestore<T>(work: Promise<T>): Promise<T> {
+  const live: Promise<void> = work
+    .then(
+      () => undefined,
+      () => undefined,
+    )
+    .then(() => {
+      liveRestores.delete(live);
+    });
+  liveRestores.add(live);
+  return work;
+}
+
+/**
  * Restores a previous offering on a new install / device, via the store account.
  *
  * R9-16 — three answers, not two. This used to return `{unlocked: false}`
@@ -675,27 +902,53 @@ export async function restore(): Promise<RestoreOutcome> {
   const Purchases = getPurchases();
   if (!configured || !Purchases) return {status: 'error'};
   try {
-    // R9-655 — a restore shows no store screen and charges nothing: the
-    // whole call has a deadline, and one that never returns is `'error'`
-    // («No pudimos comprobar…»), which the reader can retry. A late answer
-    // still goes through handleCustomerInfo.
-    return await withTimeout(
-      async (): Promise<RestoreOutcome> => {
-        // R9-135 — a restore hands the purchases to the current customer:
-        // the account change that is still pending gets one more try first.
-        await retryPendingLink(Purchases);
-        const info = await Purchases.restorePurchases();
-        await handleCustomerInfo(info);
-        if (isEntitlementActive(info)) return {status: 'restored'};
-        return {
-          status: (await hasOfferingPurchase(Purchases, info))
-            ? 'notActivated'
-            : 'notFound',
-        };
-      },
+    // R9-135 — a restore hands the purchases to the current customer: the
+    // account change that is still pending gets one more try first.
+    // R9-593 — and the logIn of the account in session that is still out
+    // comes back before that. The same rule as a purchase
+    // (settleSessionLink): while that link has not come back well, the
+    // store is not asked (`'error'`, which the reader can retry). It has its
+    // OWN deadline, before the restore's: inside it, a link that took the
+    // whole deadline left the store call to start afterwards, with nobody
+    // waiting for it.
+    const linked = await withTimeout(
+      signal => settleSessionLink(Purchases, signal),
       STORE_CALL_TIMEOUT_MS,
-      'restore',
+      'pending link retry',
     );
+    if (!linked) {
+      logger.warn('offeringService: the account in session is not linked', {
+        component: 'offeringService',
+        action: 'restore',
+      });
+      return {status: 'error'};
+    }
+    // R9-655 — a restore shows no store screen and charges nothing: the
+    // store call has a deadline, and one that never returns is `'error'`
+    // («No pudimos comprobar…»), which the reader can retry. A late answer
+    // still goes through handleCustomerInfo. Until then the call stays in
+    // liveRestores: a purchase waits for it before it charges. Only the
+    // store call and its answer being applied: what comes after is a read
+    // of the offering (hasOfferingPurchase), and one that never returned
+    // kept an answered restore «alive», so every later purchase waited its
+    // whole deadline and ended as an error.
+    const fromStore = async (): Promise<RestoreOutcome> => {
+      const info = await keepAsLiveRestore(
+        (async () => {
+          const answered = await Purchases.restorePurchases();
+          newerAnswers += 1;
+          await handleCustomerInfo(answered);
+          return answered;
+        })(),
+      );
+      if (isEntitlementActive(info)) return {status: 'restored'};
+      return {
+        status: (await hasOfferingPurchase(Purchases, info))
+          ? 'notActivated'
+          : 'notFound',
+      };
+    };
+    return await withTimeout(fromStore, STORE_CALL_TIMEOUT_MS, 'restore');
   } catch (err) {
     logger.warn('offeringService: restore failed', {
       component: 'offeringService',
