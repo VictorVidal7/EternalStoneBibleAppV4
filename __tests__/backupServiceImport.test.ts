@@ -517,7 +517,10 @@ describe('importBackup — legacy `user.bookmarks` field (removed Bookmarks feat
             updatedAt: 1,
           },
         ],
-        readingPlanProgress: {plan: 'gospel-of-john'},
+        // R9-411 — an entry as the app writes it (it was a bare string).
+        readingPlanProgress: {
+          'gospel-of-john': {startedAt: 'x', completedDays: [1]},
+        },
         readingPlanReadChapters: undefined,
         searchHistory: ['grace'],
         readerPreferences: {sideBySide: true},
@@ -616,6 +619,100 @@ describe('R9-411 — reading-plan sections that are not a map', () => {
     expect(
       JSON.parse((await AsyncStorage.getItem('@reading_plan_progress'))!),
     ).toEqual({planB: {startedAt: 'y', completedDays: [2]}});
+  });
+});
+
+// R9-411, reopened — the guard above looked at the top level only: a MAP
+// with an entry like `completedDays: "1,2"` was written and reported
+// restored, and `planPace` threw on it in Home on every launch. An entry is
+// a plain object whose `completedDays` is an array of whole numbers; a file
+// with one that is not fails the section, and the device keeps its own.
+describe('R9-411 — a reading-plan map with an entry that is not progress', () => {
+  const ISO = '2026-11-01T00:00:00.000Z';
+  const own = {planA: {startedAt: 'x', completedDays: [1]}};
+  const sound = {startedAt: ISO, completedDays: [1, 2]};
+
+  for (const [label, entry] of [
+    ['completedDays "1,2"', {startedAt: ISO, completedDays: '1,2'}],
+    ['completedDays 42', {startedAt: ISO, completedDays: 42}],
+    ['completedDays {a: 1}', {startedAt: ISO, completedDays: {a: 1}}],
+    ['completedDays null', {startedAt: ISO, completedDays: null}],
+    ['no completedDays', {startedAt: ISO}],
+    ['a day that is text', {startedAt: ISO, completedDays: [1, '2']}],
+    ['a day that is not whole', {startedAt: ISO, completedDays: [1.5]}],
+    ['an entry that is a string', 'abc'],
+    ['an entry that is a number', 42],
+    ['an entry that is an array', [1, 2]],
+    ['an entry that is null', null],
+  ] as Array<[string, unknown]>) {
+    it(`${label}: the section fails and is not written; the one beside it is restored`, async () => {
+      await AsyncStorage.setItem('@reading_plan_progress', JSON.stringify(own));
+      const base = basePayload();
+      const result = await importBackup({
+        ...base,
+        user: {
+          ...base.user,
+          // One bad entry next to a sound one: the map is not this app's.
+          readingPlanProgress: {planGood: sound, planBad: entry},
+          readingPlanReadChapters: {'1:1': true},
+        } as unknown as BackupPayload['user'],
+      });
+
+      expect(result.failedSections).toEqual(['readingPlanProgress']);
+      expect(result.restoredSections).not.toContain('readingPlanProgress');
+      expect(
+        JSON.parse((await AsyncStorage.getItem('@reading_plan_progress'))!),
+      ).toEqual(own);
+      expect(result.restoredSections).toContain('readingPlanReadChapters');
+      expect(
+        JSON.parse(
+          (await AsyncStorage.getItem('@reading_plan_read_chapters'))!,
+        ),
+      ).toEqual({'1:1': true});
+    });
+  }
+
+  it('CONTROL: every shape the app writes is restored as it is', async () => {
+    const written = {
+      started: sound,
+      // `setPlanDuration` before the first day: no start yet.
+      durationOnly: {startedAt: '', completedDays: [], customDuration: 45},
+      finished: {
+        startedAt: ISO,
+        completedDays: [1, 2, 3],
+        completedAt: '2026-11-03T00:00:00.000Z',
+        customDuration: 3,
+      },
+    };
+    const base = basePayload();
+    const result = await importBackup({
+      ...base,
+      user: {
+        ...base.user,
+        readingPlanProgress: written,
+      } as unknown as BackupPayload['user'],
+    });
+
+    expect(result.failedSections).toEqual([]);
+    expect(result.restoredSections).toContain('readingPlanProgress');
+    expect(
+      JSON.parse((await AsyncStorage.getItem('@reading_plan_progress'))!),
+    ).toEqual(written);
+  });
+
+  it('CONTROL: an empty map (what an export without plans carries) is restored', async () => {
+    await AsyncStorage.setItem('@reading_plan_progress', JSON.stringify(own));
+    const base = basePayload();
+    const result = await importBackup({
+      ...base,
+      user: {
+        ...base.user,
+        readingPlanProgress: {},
+      } as unknown as BackupPayload['user'],
+    });
+
+    expect(result.restoredSections).toContain('readingPlanProgress');
+    expect(await AsyncStorage.getItem('@reading_plan_progress')).toBe('{}');
   });
 });
 

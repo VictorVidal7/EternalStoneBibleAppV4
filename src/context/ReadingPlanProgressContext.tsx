@@ -160,6 +160,27 @@ function parseMap<T>(raw: string): T {
   return {} as T;
 }
 
+/**
+ * R9-411 — the entries of a stored map that ARE progress: a plain object
+ * whose `completedDays` is an array, as every writer here has always written
+ * it. An entry with `completedDays: "1,2"` (a hand-edited or foreign backup)
+ * was handed out as it came: `planPace` threw on it in Home, and the writers
+ * here on the rest (`42`, a missing list, an entry that is not an object).
+ * Such an entry is not read; the first write drops it from the disk too.
+ * No stricter than that: what the list holds is not looked at (`planPace`
+ * and `migratePlanProgress` skip a day that is not a whole number).
+ */
+function progressEntries(map: ProgressMap): ProgressMap {
+  return Object.fromEntries(
+    Object.entries(map).filter(([, entry]: [string, unknown]) => {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+        return false;
+      }
+      return Array.isArray((entry as {completedDays?: unknown}).completedDays);
+    }),
+  );
+}
+
 /** Canonical read-chapter key. Returns null if the book can't be resolved. */
 function chapterKey(book: string | number, chapter: number): string | null {
   const bookId =
@@ -211,9 +232,10 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
     unreadRef.current = false;
     // R9-411 — only a plain object is a map: a `null` (a hand-edited or
     // foreign backup) made every reader of the map throw, Home first, on
-    // every launch. What doesn't parse, or isn't a map, reads as empty.
+    // every launch. What doesn't parse, or isn't a map, reads as empty; and
+    // of a map, only the entries that are progress (`progressEntries`).
     if (rawProgress) {
-      const parsed = parseMap<ProgressMap>(rawProgress);
+      const parsed = progressEntries(parseMap<ProgressMap>(rawProgress));
       setProgress(parsed);
       progressRef.current = parsed;
     }
