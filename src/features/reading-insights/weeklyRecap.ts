@@ -19,10 +19,21 @@
 import {listeningDateKey, type ListeningStats} from '@/features/audio';
 import type {ReadingLogEntry} from './readingInsights';
 
-const MS_PER_DAY = 86_400_000;
-
 /** Days the recap window spans (today inclusive). */
 export const RECAP_WINDOW_DAYS = 7;
+
+/**
+ * `now` moved `days` LOCAL calendar days back (R9-63). Not `now - days *
+ * 24h`: across a daylight-saving change a local day is 23 or 25 hours long,
+ * and fixed 24-hour steps landed twice on one date and skipped another (in
+ * the last hour of the day after the clocks go back, in the first after they
+ * go forward). Same form as [[weekComparison]]'s previousWeekAnchor.
+ */
+function localDaysAgo(now: number, days: number): number {
+  const d = new Date(now);
+  d.setDate(d.getDate() - days);
+  return d.getTime();
+}
 
 export interface WeeklyRecapInput {
   readingLog: ReadingLogEntry[];
@@ -83,7 +94,7 @@ export function buildWeeklyRecap(input: WeeklyRecapInput): WeeklyRecap {
   let versesHeard = 0;
 
   for (let i = RECAP_WINDOW_DAYS - 1; i >= 0; i--) {
-    const key = listeningDateKey(now - i * MS_PER_DAY);
+    const key = listeningDateKey(localDaysAgo(now, i));
     const read = readByDay.get(key);
     const listened = listening.days[key];
 
