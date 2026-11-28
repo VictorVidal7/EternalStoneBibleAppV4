@@ -105,6 +105,11 @@ import {initialize as initializeOffering} from '@lib/offering/offeringService';
 // of them had nothing above it and closed the app.
 export {RootErrorFallback as ErrorBoundary} from '@/components/ErrorBoundary';
 
+// R9-457 — a link opened cold (a shared study, a devotional calendar, an
+// invitation) put its screen alone on the root stack: the system back closed
+// the app. With (tabs) as the initial route, Home sits below it.
+export const unstable_settings = {initialRouteName: '(tabs)'};
+
 // The root native-stack — (tabs) plus every `app/features/*` route pushed on
 // top of it (Expo Router auto-registers those from the file system; this is
 // the ONLY explicit `<Stack.Screen>` because the rest inherit `screenOptions`

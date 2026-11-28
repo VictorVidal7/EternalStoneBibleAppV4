@@ -171,6 +171,13 @@ export default function TogetherJoinScreen() {
     router.replace(`/${route}?d=${d}` as never);
   };
 
+  // R9-457 — an invitation opened cold leaves nothing below this screen:
+  // router.back() alone did nothing (the recipe of dbd9a2f).
+  const goBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/' as never);
+  };
+
   /** Accept a decoded bundle into the right confirmation state. */
   const applyResult = (res: DecodeResult, fromLink: boolean) => {
     if (!res.ok) {
@@ -299,7 +306,7 @@ export default function TogetherJoinScreen() {
       {/* Header */}
       <View style={[styles.header, {paddingTop: insets.top + 12}]}>
         <TouchableOpacity
-          onPress={() => router.back()}
+          onPress={goBack}
           style={[styles.backBtn, {borderColor: colors.border}]}
           accessibilityRole="button"
           accessibilityLabel={t.bible.back}

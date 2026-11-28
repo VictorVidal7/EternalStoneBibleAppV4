@@ -281,6 +281,13 @@ export default function SharedStudyScreen() {
     } as never);
   };
 
+  // R9-457 — a shared link opened cold leaves nothing below this screen:
+  // router.back() alone did nothing (the recipe of dbd9a2f).
+  const goBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/' as never);
+  };
+
   // ── Invalid / unsupported payload ──
   if (!bundle || !table || !book) {
     return (
@@ -288,7 +295,7 @@ export default function SharedStudyScreen() {
         <Stack.Screen options={{headerShown: false}} />
         <View style={[styles.header, {paddingTop: insets.top + 12}]}>
           <TouchableOpacity
-            onPress={() => router.back()}
+            onPress={goBack}
             style={[styles.backBtn, {borderColor: colors.border}]}
             accessibilityRole="button"
             accessibilityLabel={t.bible.back}
@@ -423,7 +430,7 @@ export default function SharedStudyScreen() {
         style={[styles.gradientHeader, {paddingTop: insets.top + 12}]}>
         <View style={styles.headerTopRow}>
           <TouchableOpacity
-            onPress={() => router.back()}
+            onPress={goBack}
             style={styles.headerCircle}
             accessibilityRole="button"
             accessibilityLabel={t.bible.back}>
