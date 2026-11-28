@@ -141,6 +141,33 @@ describe('R9-477 — TAGNT rows with an English `[ch.v]` reference', () => {
     expect(parse(header)).toEqual([]);
   });
 
+  // S192 (revisor D, hallazgo 3) — the bracket rule is the Greek file's only.
+  // A Hebrew row with `[ch.v]` used to be filed under the bracket too (25:19
+  // below); TAHOT has none today, and what one would mean there is unknown,
+  // so it aborts like any other unknown format.
+  it('a Hebrew row with a `[ch.v]` is not filed by the Greek rule: it aborts', () => {
+    const hebrewRow = (ref, word) =>
+      [ref, word, 'translit', 'gloss', 'H0001', 'HNcmsc'].join('\t');
+    expect(() =>
+      parse(
+        [
+          hebrewRow('Num.26.1#01=L', 'וַֽ/יְהִ֖י'),
+          hebrewRow('Num.26.1[25.19]#01=L', 'אַחֲרֵ֣י'),
+        ].join('\n'),
+        'H',
+      ),
+    ).toThrow(/1 word rows .*Num\.26\.1\[25\.19\]#01=L/);
+  });
+
+  it('control: the Hebrew `(ch.v)` annotation is still filed under the number before it', () => {
+    const hebrewRow = (ref, word) =>
+      [ref, word, 'translit', 'gloss', 'H0001', 'HNcmsc'].join('\t');
+    const rows = parse(hebrewRow('Num.26.1(25.19)#01=L', 'אַחֲרֵ֣י'), 'H');
+    expect(rows.map(r => [r.bookId, r.chapter, r.verse, r.position])).toEqual([
+      [4, 26, 1, 1],
+    ]);
+  });
+
   it('control: the Hebrew `=X` LXX-retroversion rows are still skipped, not counted', () => {
     const hebrewRow = (ref, word) =>
       [ref, word, 'translit', 'gloss', 'H0001', 'HNcmsc'].join('\t');
