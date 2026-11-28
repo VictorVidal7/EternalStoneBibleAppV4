@@ -415,6 +415,24 @@ describe('R9-426 — the gap between two chapters', () => {
     expect(spokenTexts()).toEqual(['Juan 3:1']);
   });
 
+  // R9-654 — the app may already be in the background when the advancer's
+  // listener starts (the 'change' event came before it): the initial state
+  // counts too. Mutation: `let backgrounded = false` → «Juan 4:1» sounds.
+  it('R9-654 — the app already in the background at the chapter end keeps it silent', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startChapter(result, 3, 1);
+    const prev = AppState.currentState;
+    (AppState as {currentState: string}).currentState = 'background';
+    try {
+      await endCurrentVerse('Juan 3:1');
+      for (let i = 0; i < 4; i++) await tick(100);
+      expect(spokenTexts()).toEqual(['Juan 3:1']);
+      expect(result.current.verses[0]?.text).toBe('Juan 3:1');
+    } finally {
+      (AppState as {currentState: string}).currentState = prev;
+    }
+  });
+
   it('R9-654 control: a background that came and went mid-chapter does not stop a later advance', async () => {
     const {result} = renderHook(() => useAudioPlayer(), {wrapper});
     await startChapter(result, 3, 1);

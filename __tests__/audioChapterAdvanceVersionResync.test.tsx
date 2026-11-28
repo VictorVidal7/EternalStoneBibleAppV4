@@ -206,6 +206,26 @@ describe('R9-656 — a version re-sync during the chapter-end DB read', () => {
     expect(result.current.state.currentVerseIndex).toBe(0);
   });
 
+  // Mutation: drop the book comparison in stillOnFinishedChapter → the
+  // advance plays «John 4:1» over the user's Romans 3.
+  it('control: another BOOK at the same chapter number, in the new version, still wins', async () => {
+    const {result, rerender} = renderHook(() => useAudioPlayer(), {wrapper});
+    await finishChapter3(result);
+    mockVersion.current = WEB;
+    rerender({});
+    await act(async () =>
+      result.current.loadChapter([
+        {book: 'Romans', chapter: 3, verse: 1, text: 'Romans 3:1'},
+      ] as AudioVerse[]),
+    );
+    await act(async () => pendingReads[0].release());
+    await tick(10);
+    if (pendingReads[1]) await act(async () => pendingReads[1].release());
+    for (let i = 0; i < 4; i++) await tick(100);
+    expect(spokenTexts()).toEqual(['Juan 3:1']);
+    expect(result.current.verses[0]?.text).toBe('Romans 3:1');
+  });
+
   it('control: a list ending on the same chapter loaded during the read still wins', async () => {
     const {result} = renderHook(() => useAudioPlayer(), {wrapper});
     await finishChapter3(result);
