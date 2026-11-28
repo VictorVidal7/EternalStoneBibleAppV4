@@ -35,8 +35,9 @@ import {
   BadgeRarity,
   BadgeCategory,
 } from '../lib/badges/BadgeSystem';
-// Static (was a dynamic import): jest cannot run `import()` without a Node flag,
-// and the helper is two small pure functions already in the bundle.
+// Static (was a dynamic import): jest cannot run `import()` without a Node flag.
+// The helper is small: async functions that read the language through
+// `getTranslations`, and only this screen imports it.
 import {
   translateBadge,
   translateBadgeProgress,
