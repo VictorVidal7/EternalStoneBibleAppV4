@@ -5,8 +5,10 @@
  * seguido de su referencia) es el texto LITERAL de una versión que la app ya
  * trae. Cada prueba lee el versículo de la base real (`assets/bible-seed.db`,
  * RVR1960 y WEB, con `node:sqlite`, como `scripturePrayerWalkSplit.test.tsx`)
- * y lo compara con lo que el productor real muestra. No hay cadenas bíblicas
- * copiadas a mano en este archivo: si la base cambia, la prueba lo ve.
+ * y lo compara con lo que el productor real muestra. Los trozos de versículo
+ * que este archivo trae pegados se afirman contra la base: si la base cambia,
+ * la prueba lo ve. Lo que NO se fija contra la base: la prosa (la escena de
+ * Niños), la lista de los cuatro salmos titulados «oración» y los controles.
  *
  * La comparación ignora mayúsculas y puntuación (una cita puede empezar con
  * mayúscula al abrir la frase), no las palabras, sus acentos ni su orden.
