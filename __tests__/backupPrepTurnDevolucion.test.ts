@@ -227,3 +227,82 @@ it('R9-300: la devolucion del respaldo con un pasaje que la Mesa devuelta ya tie
     abrir?.();
   }
 });
+
+// R9-299 (sonda `cola2` de la 73) — un store de Ana tiene el turno; el respaldo
+// (clave de Ana) pide el suyo detras; DESPUES se borra la cuenta, y su
+// devolucion queda encolada detras del respaldo. El respaldo reemplaza la Mesa
+// de Ana en su turno, y su devolucion la lleva entera a la «sin cuenta». Si el
+// turno del respaldo se partiera en dos con la nota en medio, el segundo turno
+// usaria un `gone` viejo y dejaria lo restaurado bajo el uid borrado.
+it('R9-299: la cuenta se borra con el respaldo ya encolado detras de un store: lo restaurado va a la «sin cuenta»', async () => {
+  const ms = AsyncStorage.multiSet as unknown as jest.Mock;
+  const real = ms.getMockImplementation()!;
+  managePrepAccount();
+  await setPrepAccount('ana');
+  await savePrepNote(P, 'observation', 'de Ana', T);
+  let abrir!: () => void;
+  const puerta = new Promise<void>(r => (abrir = r));
+  let retA = 0;
+  ms.mockImplementation(async (pairs: Array<[string, string]>) => {
+    if (
+      retA === 0 &&
+      pairs.some(([k, v]) => k === '@prep_notes:ana' && v.includes('durante'))
+    ) {
+      retA += 1;
+      await puerta;
+    }
+    return real(pairs);
+  });
+  const turno = jest.spyOn(prepAccount, 'prepMultiSet');
+  let restaurado: boolean | null = null;
+  try {
+    // Un store A de Ana toma el turno (su escritura espera en la puerta).
+    const storeA = savePrepNote(P, 'application', 'durante', T + 1000);
+    for (let i = 0; i < 20 && retA === 0; i++) await vuelta();
+    const respaldo = importBackup(
+      respaldoConMesa({
+        [R]: {sections: {observation: 'del respaldo'}, updatedAt: T},
+      }),
+    ).then(r => {
+      restaurado = r.restoredSections.includes('prepNotes');
+    });
+    for (let i = 0; i < 40 && turno.mock.calls.length === 0; i++) {
+      await vuelta();
+    }
+    const pedido = turno.mock.calls.length;
+    const claveAna = escribioAna(turno);
+    turno.mockRestore();
+    // Con el respaldo encolado detras de A: se borra la cuenta.
+    const borrado = releasePrepAccount('ana');
+    for (let i = 0; i < 20; i++) await vuelta();
+    const antesDeAbrir = restaurado;
+    abrir();
+    await storeA;
+    await borrado;
+    await setPrepAccount(null);
+    await respaldo;
+    expect({
+      retA, // CONTROL: el store A tuvo el turno (su escritura espero)
+      pedido, // CONTROL: el respaldo pidio su turno antes de borrar la cuenta
+      claveAna, // CONTROL: con la clave de Ana
+      antesDeAbrir, // CONTROL: y no termino antes de soltar al store
+      restaurado,
+      sinCuenta: await pasajes('@prep_notes'),
+      ana: await pasajes('@prep_notes:ana'),
+      nota: await AsyncStorage.getItem('@prep_release_pending'),
+    }).toEqual({
+      retA: 1,
+      pedido: 1,
+      claveAna: true,
+      antesDeAbrir: null,
+      restaurado: true,
+      sinCuenta: [R],
+      ana: null,
+      nota: null,
+    });
+  } finally {
+    turno.mockRestore();
+    abrir();
+    ms.mockImplementation(real);
+  }
+});
