@@ -5713,6 +5713,7 @@ export const translations = {
         'Este estudio no trae notas. Abre el pasaje en tu Mesa para estudiarlo.',
       openInPrep: 'Abrir en mi Mesa',
       teacherNote: 'Nota del autor',
+      openVerseHint: 'Abre el versículo en el lector',
     },
     devotionalShared: {
       title: 'Devocional compartido',
@@ -5724,6 +5725,7 @@ export const translations = {
       startsOn: 'Comienza el {{date}}',
       finished: 'Este devocional terminó',
       allDays: 'Todos los días',
+      openVerseHint: 'Abre el versículo en el lector',
     },
     devotionalBuilder: {
       entryTitle: 'Crear un devocional',
@@ -12303,6 +12305,7 @@ export const translations = {
         'This study has no notes. Open the passage in your Prep Table to study it.',
       openInPrep: 'Open in my Prep Table',
       teacherNote: "Author's note",
+      openVerseHint: 'Opens the verse in the reader',
     },
     devotionalShared: {
       title: 'Shared devotional',
@@ -12314,6 +12317,7 @@ export const translations = {
       startsOn: 'Starts {{date}}',
       finished: 'This devotional has ended',
       allDays: 'All days',
+      openVerseHint: 'Opens the verse in the reader',
     },
     devotionalBuilder: {
       entryTitle: 'Create a devotional',

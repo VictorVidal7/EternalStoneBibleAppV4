@@ -358,7 +358,15 @@ export default function SharedStudyScreen() {
                 row.bookNav && openVerse(row.bookNav, row.chapter, row.verse)
               }
               accessibilityRole="button"
-              accessibilityLabel={`${row.bookDisplay} ${row.chapter}:${row.verse}`}>
+              // R9-542 — the label is what the row shows (its verse text
+              // included); what a tap does goes in the hint.
+              accessibilityLabel={[
+                `${row.bookDisplay} ${row.chapter}:${row.verse}`,
+                row.text,
+              ]
+                .filter(Boolean)
+                .join('. ')}
+              accessibilityHint={ss.openVerseHint}>
               <Text style={[styles.refLabel, {color: colors.primary}]}>
                 {row.bookDisplay} {row.chapter}:{row.verse}
               </Text>
