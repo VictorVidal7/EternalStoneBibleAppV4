@@ -181,7 +181,12 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
     // safe. Without this, navigating away would drop the in-progress note:
     // unlike sermon-notes' autosaving editor, this modal's draft lives only
     // in the parent's state until explicitly saved.
-    onSave();
+    // R9-564 — only a draft that differs from what the sheet opened with:
+    // an unchanged note was rewritten (new updated_at, first in «Recientes»,
+    // and with an account a sync write that could beat a real edit made on
+    // another device). The parent's `saveNote` is what closed the sheet, so
+    // `onClose` below still closes it when nothing is saved.
+    if (trimmed !== initialValue.trim()) onSave();
     onJump?.();
     onClose();
     const base = `/verse/${rv.bookNameEn}/${rv.chapter}`;
