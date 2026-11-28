@@ -1,0 +1,176 @@
+/**
+ * R9-554 — the «Licencias de terceros» screen, the real route over
+ * `renderRouter` (root Stack with a home and the feature route, as the app's
+ * root layout has it), reading the real generated list
+ * (`src/data/thirdPartyLicenses.json`).
+ *
+ * What it must do: say honestly what the list is (the JavaScript components;
+ * the native Android ones come later), list every package with its declared
+ * license, find one by name, open its license text on tap, mark the ones with
+ * no text in the package as such, and close the text with Android back
+ * before leaving the screen.
+ */
+import {Text, BackHandler} from 'react-native';
+import {Stack, router} from 'expo-router';
+import {
+  renderRouter,
+  act,
+  fireEvent,
+  screen,
+} from 'expo-router/testing-library';
+import {translations} from '@/i18n/translations';
+
+jest.mock('react-native-safe-area-context', () => {
+  const actual = jest.requireActual('react-native-safe-area-context');
+  return {
+    ...actual,
+    useSafeAreaInsets: () => ({top: 0, bottom: 0, left: 0, right: 0}),
+  };
+});
+jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));
+jest.mock('expo-linear-gradient', () => {
+  const {View} = require('react-native');
+  return {LinearGradient: View};
+});
+const mockColors = new Proxy({}, {get: () => '#123456'});
+const mockTheme = {
+  isDark: false,
+  colors: mockColors,
+  gradient: {headerColors: ['#000', '#111']},
+  highContrast: false,
+};
+jest.mock('@hooks/useTheme', () => ({useTheme: () => mockTheme}));
+const mockLang = {
+  language: 'es',
+  t: require('@/i18n/translations').translations.es,
+  setLanguage: jest.fn(),
+};
+jest.mock('@hooks/useLanguage', () => ({useLanguage: () => mockLang}));
+
+const LicensesScreen = require('../app/features/third-party-licenses').default;
+const list = require('../src/data/thirdPartyLicenses.json') as {
+  packages: {
+    name: string;
+    version: string;
+    license: string | null;
+    licenseTexts: {file: string; hash: string}[];
+    noticeTexts: {file: string; hash: string}[];
+  }[];
+  texts: Record<string, string>;
+};
+
+const tl = translations.es.thirdPartyLicenses;
+const Home = () => <Text>HOME</Text>;
+
+function renderApp() {
+  renderRouter(
+    {
+      _layout: () => <Stack screenOptions={{headerShown: false}} />,
+      index: Home,
+      'features/third-party-licenses': LicensesScreen,
+    },
+    {initialUrl: '/'},
+  );
+  act(() => router.push('/features/third-party-licenses'));
+}
+
+function search(q: string) {
+  fireEvent.changeText(screen.getByLabelText(tl.searchPlaceholder), q);
+}
+
+/** The latest hardware-back listener the screen registered. */
+function pressAndroidBack(spy: jest.SpyInstance): boolean {
+  const calls = spy.mock.calls;
+  return (calls[calls.length - 1][1] as () => boolean)();
+}
+
+describe('Third-party licenses screen', () => {
+  let backSpy: jest.SpyInstance;
+  beforeEach(() => {
+    backSpy = jest.spyOn(BackHandler, 'addEventListener');
+  });
+  afterEach(() => backSpy.mockRestore());
+
+  it('says what the list is and counts every package', () => {
+    renderApp();
+    expect(screen.getByText(tl.title)).toBeTruthy();
+    expect(screen.getByText(tl.scopeNote)).toBeTruthy();
+    expect(tl.scopeNote).toMatch(/JavaScript/);
+    expect(tl.scopeNote).toMatch(/Android/);
+    expect(
+      screen.getByText(
+        tl.countLabel.replace('{{count}}', String(list.packages.length)),
+      ),
+    ).toBeTruthy();
+  });
+
+  it('finds a package by name and shows its license text on tap', () => {
+    const pkg = list.packages.find(p => p.name === 'react');
+    expect(pkg?.licenseTexts.length).toBeGreaterThan(0);
+    const text = list.texts[pkg!.licenseTexts[0].hash];
+    renderApp();
+    search('react');
+    fireEvent.press(
+      screen.getByLabelText(`react ${pkg!.version}, ${pkg!.license}`),
+    );
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(screen.getByText(`react ${pkg!.version}`)).toBeTruthy();
+
+    // Android back closes the text first (handled: true) and keeps the
+    // screen, then a second back is left to the navigator.
+    let handled = false;
+    act(() => {
+      handled = pressAndroidBack(backSpy);
+    });
+    expect(handled).toBe(true);
+    expect(screen.queryByText(text)).toBeNull();
+    expect(screen.getByText(tl.scopeNote)).toBeTruthy();
+    act(() => {
+      handled = pressAndroidBack(backSpy);
+    });
+    expect(handled).toBe(false);
+  });
+
+  it('marks a package with no license file as «sin texto en el paquete»', () => {
+    const pkg = list.packages.find(p => p.licenseTexts.length === 0);
+    expect(pkg).toBeDefined();
+    renderApp();
+    search(pkg!.name);
+    const label = `${pkg!.name} ${pkg!.version}, ${pkg!.license ?? tl.licenseUndeclared}, ${tl.noText}`;
+    fireEvent.press(screen.getByLabelText(label));
+    expect(screen.getByText(tl.noTextDetail)).toBeTruthy();
+  });
+
+  it('says so when nothing matches', () => {
+    renderApp();
+    search('zzz-no-such-package-zzz');
+    expect(screen.getByText(tl.noResults)).toBeTruthy();
+    expect(
+      screen.getByText(tl.countLabel.replace('{{count}}', '0')),
+    ).toBeTruthy();
+  });
+
+  it('counts a single match in the singular', () => {
+    // A name no other package name or license contains: exactly one match.
+    const lower = (s: string | null) => (s ?? '').toLowerCase();
+    const unique = list.packages.find(
+      p =>
+        list.packages.filter(
+          o =>
+            lower(o.name).includes(lower(p.name)) ||
+            lower(o.license).includes(lower(p.name)),
+        ).length === 1,
+    );
+    expect(unique).toBeDefined();
+    renderApp();
+    search(unique!.name);
+    expect(screen.getByText(tl.countLabelOne)).toBeTruthy();
+    expect(tl.countLabelOne).not.toMatch(/\{\{/);
+  });
+
+  it('has the same keys in English', () => {
+    expect(Object.keys(translations.en.thirdPartyLicenses).sort()).toEqual(
+      Object.keys(tl).sort(),
+    );
+  });
+});

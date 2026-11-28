@@ -4072,6 +4072,25 @@ export const translations = {
       },
     },
 
+    // Third-party licenses (R9-554) — app/features/third-party-licenses.tsx,
+    // to be linked from Settings → About. Says only what the generated list measured.
+    thirdPartyLicenses: {
+      title: 'Licencias de terceros',
+      subtitle: 'Software de código abierto',
+      scopeNote:
+        'Esta es la lista de los componentes de JavaScript que usa la app, generada a partir de sus dependencias, con la licencia que declara cada uno y el texto que trae. Los componentes nativos de Android se suman después.',
+      searchPlaceholder: 'Buscar por nombre o licencia',
+      countLabel: '{{count}} componentes',
+      countLabelOne: '1 componente',
+      noResults: 'Ningún componente coincide con la búsqueda.',
+      licenseUndeclared: 'Licencia no declarada',
+      noText: 'sin texto en el paquete',
+      noTextDetail:
+        'Sin texto en el paquete: el paquete instalado no trae un archivo con el texto de su licencia.',
+      noticeHeading: 'Aviso',
+      openHint: 'Muestra el texto de la licencia',
+    },
+
     // Settings Screen
     settings: {
       title: 'Configuración',
@@ -10668,6 +10687,25 @@ export const translations = {
         memorize: 'Memorize',
         study: 'Study',
       },
+    },
+
+    // Third-party licenses (R9-554) — app/features/third-party-licenses.tsx,
+    // to be linked from Settings → About. Says only what the generated list measured.
+    thirdPartyLicenses: {
+      title: 'Third-party licenses',
+      subtitle: 'Open-source software',
+      scopeNote:
+        'This is the list of the JavaScript components the app uses, generated from its dependencies, with the license each one declares and the text it includes. The native Android components will be added later.',
+      searchPlaceholder: 'Search by name or license',
+      countLabel: '{{count}} components',
+      countLabelOne: '1 component',
+      noResults: 'No component matches the search.',
+      licenseUndeclared: 'License not declared',
+      noText: 'no text in the package',
+      noTextDetail:
+        'No text in the package: the installed package does not include a file with its license text.',
+      noticeHeading: 'Notice',
+      openHint: 'Shows the license text',
     },
 
     // Settings Screen
