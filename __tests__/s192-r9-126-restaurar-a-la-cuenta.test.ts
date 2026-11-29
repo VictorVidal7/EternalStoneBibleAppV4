@@ -1585,9 +1585,18 @@ describe('R9-126 opción B — restaurar un respaldo lleva lo restaurado a la cu
       await importBackup(respaldo(ayer));
       await settle();
       await vaciar(A);
+      relojes.sello = selloDe();
 
       // Antes: «cambia» subía el respaldo de Ana a la nube de Beto, y «entra»
       // encolaba para Ana las filas con el reloj del archivo (sobre N).
+      // R9-668 — la puerta está DESPUÉS de encolar (el import encola antes
+      // del commit): en «cambia» las filas ya llevan el reloj de la
+      // restauración y su entrada es de Ana, que espera a que Ana vuelva. Sin
+      // entrada (como antes de R9-668) esas filas no subían nunca. En «entra»
+      // no había cuenta al sellar: reloj del archivo, y nada en cola.
+      const deAna =
+        caso === 'cambia' ? COLECCIONES.map(c => `${ana}/${c}=W@sello`) : [];
+      const local = await estadoA();
       expect({
         enLaPuerta,
         cola: estadoCola(A),
@@ -1596,12 +1605,29 @@ describe('R9-126 opción B — restaurar un respaldo lleva lo restaurado a la cu
         nubeBeto: await estadoNube(beto),
       }).toEqual({
         enLaPuerta: true, // CONTROL
-        cola: [],
+        cola: deAna,
         subidas: 0,
         nubeAna: todas('N@haceUnaHora'),
         nubeBeto: todas(null),
       });
       A.stop();
+      if (caso === 'cambia') {
+        expect(local).toEqual(todas('W@sello'));
+        await settle();
+        await A.start(ana);
+        await settle();
+        await vaciar(A);
+        expect({
+          cola: estadoCola(A),
+          nubeAna: await estadoNube(ana),
+          nubeBeto: await estadoNube(beto),
+        }).toEqual({
+          cola: [],
+          nubeAna: todas('W@sello'),
+          nubeBeto: todas(null),
+        });
+        A.stop();
+      }
     },
   );
 
@@ -1785,6 +1811,292 @@ describe('R9-126 opción B — restaurar un respaldo lleva lo restaurado a la cu
         memoryCards: 'W@sello',
         conflictos: ['favorites', 'notes', 'highlights'],
       },
+    });
+  });
+
+  // R9-668 — el import encolaba DESPUÉS del commit (y del `multiSet`): una
+  // fila sellada con el reloj de ahora cuya entrada no llegaba a la cola (el
+  // proceso moría en el medio, el motor lanzaba, la cuenta cambiaba) quedaba
+  // local para siempre: no subía, y por LWW el teléfono ignoraba toda edición
+  // anterior del otro (la sonda S1 del revisor C). Ahora la entrada está en la
+  // cola EN DISCO antes del commit, o no se escribe nada.
+  describe('R9-668 — una fila con el reloj de la restauración no se escribe sin su entrada en la cola', () => {
+    type MultiSet = (
+      pairs: Array<[string, string]>,
+      ...resto: unknown[]
+    ) => Promise<void>;
+    const almacen = AsyncStorage as unknown as {multiSet: MultiSet};
+    /** Una puerta en el primer `multiSet` que lleva la clave `clave`: corre
+     *  `antes`, y si no lanza, escribe. Devuelve cómo quitarla. Por asignación
+     *  (REGLAS, S57): aquí nadie espía el mock. */
+    function puertaEnMultiSet(
+      clave: string,
+      antes: () => Promise<void>,
+    ): () => void {
+      const real = almacen.multiSet;
+      let usada = false;
+      almacen.multiSet = async (pairs, ...resto) => {
+        if (!usada && pairs.some(([k]) => k === clave)) {
+          usada = true;
+          await antes();
+        }
+        return real(pairs, ...resto);
+      };
+      return () => {
+        almacen.multiSet = real;
+      };
+    }
+    /** La cola como está EN DISCO (lo que un proceso nuevo leería). */
+    const colaEnDisco = async (): Promise<string[]> =>
+      (JSON.parse((await AsyncStorage.getItem(QUEUE_KEY)) ?? '[]') as Cola).map(
+        q => `${q.uid}/${q.collection}=${resumen(q.collection, q.data)}`,
+      );
+    const rechazoDe = (p: Promise<unknown>) =>
+      p.then(
+        () => null,
+        (e: Error) => e.message,
+      );
+
+    it('el proceso muere tras el commit: la cola ya estaba en disco, y al volver lo restaurado sube a la cuenta', async () => {
+      const uid = 'u-668-muere';
+      const A = await aSincronizado(uid);
+      // El `multiSet` del respaldo (el que lleva el mazo) no vuelve: el disco
+      // queda como si el proceso muriera ahí, con el commit de SQLite hecho.
+      let abrir!: () => void;
+      const puerta = new Promise<void>(r => (abrir = r));
+      let enLaPuerta = false;
+      const quitar = puertaEnMultiSet(MAZO, async () => {
+        enLaPuerta = true;
+        await puerta;
+      });
+      const importando = importBackup(respaldo(ayer));
+      try {
+        for (let k = 0; k < 20 && !enLaPuerta; k++) await settle();
+        relojes.sello = selloDe();
+        const alMorir = {
+          enLaPuerta,
+          local: await estadoA(),
+          enDisco: await colaEnDisco(),
+          // El motor está en línea: lo encolado espera a que el import
+          // termine de escribir (el mazo todavía no está en disco).
+          subidas: mockDocSets.length,
+        };
+        // Reinicio: otro motor, sobre el mismo disco.
+        A.stop();
+        await settle();
+        const A2 = motorA();
+        await A2.start(uid);
+        await settle();
+        await vaciar(A2);
+        const alVolver = {
+          local: await estadoA(),
+          cola: estadoCola(A2),
+          nube: await estadoNube(uid),
+        };
+        A2.stop();
+        await settle();
+        const B = estadoOtro(
+          await otroTelefono(uid, haceUnaHora, copias('N', haceUnaHora)),
+        );
+
+        // Antes: la cola en disco vacía, y tras el reinicio A con W@sello y
+        // la nube y el otro con N para siempre.
+        expect({alMorir, alVolver, B}).toEqual({
+          alMorir: {
+            enLaPuerta: true, // CONTROL: el import esperaba tras el commit
+            local: {...todas('W@sello'), memoryCards: 'N@haceUnaHora'},
+            enDisco: COLECCIONES.map(c => `${uid}/${c}=W@sello`),
+            subidas: 0,
+          },
+          alVolver: {
+            local: todas('W@sello'),
+            cola: [],
+            nube: todas('W@sello'),
+          },
+          B: {...todas('W@sello'), conflictos: []},
+        });
+      } finally {
+        abrir();
+        await importando.catch(() => undefined);
+        quitar();
+      }
+    });
+
+    it('el motor no puede tomar el lote: el import se rechaza y no deja ninguna fila sellada', async () => {
+      const uid = 'u-668-lanza';
+      const A = await aSincronizado(uid);
+      const motor = A as unknown as Record<string, unknown>;
+      const lanza = () => {
+        throw new Error('el motor no encola');
+      };
+      // Los dos caminos: el de antes (`queueWrites`, tras el commit) y el de
+      // ahora.
+      motor.queueWrites = lanza;
+      motor.queueRestored = lanza;
+      const rechazo = await rechazoDe(importBackup(respaldo(ayer)));
+      delete motor.queueWrites;
+      delete motor.queueRestored;
+      await settle();
+      await vaciar(A);
+
+      // Antes: A con W@sello, nada en cola y la nube con N (la sonda S1).
+      expect({
+        rechazo,
+        local: await estadoA(),
+        cola: estadoCola(A),
+        nube: await estadoNube(uid),
+      }).toEqual({
+        rechazo: 'el motor no encola',
+        local: todas('N@haceUnaHora'),
+        cola: [],
+        nube: todas('N@haceUnaHora'),
+      });
+      A.stop();
+    });
+
+    it('la cuenta cambia mientras el import escribe, antes de encolar: se rechaza, y no queda nada sellado sin cola', async () => {
+      const ana = 'u-668-ana';
+      const beto = 'u-668-beto';
+      await yaSincronizado(beto, haceUnaHora);
+      const A = await aSincronizado(ana);
+      // La puerta: dentro de la transacción, antes de encolar (como la S5).
+      let enLaPuerta = false;
+      const run = sqlite.runAsync.bind(sqlite);
+      sqlite.runAsync = async (sql: string, params?: unknown[]) => {
+        const r = await run(sql, params);
+        if (!enLaPuerta && sql.includes('DELETE FROM favorites')) {
+          enLaPuerta = true;
+          A.stop();
+          await A.start(beto);
+          await settle();
+        }
+        return r;
+      };
+      const rechazo = await rechazoDe(importBackup(respaldo(ayer)));
+      sqlite.runAsync = run;
+      await settle();
+      await vaciar(A);
+
+      // Antes: el import terminaba, A con W@sello y nada en cola: las filas
+      // de Ana no subían nunca.
+      expect({
+        enLaPuerta,
+        rechazo,
+        local: await estadoA(),
+        cola: estadoCola(A),
+        subidas: mockDocSets.length,
+        nubeAna: await estadoNube(ana),
+        nubeBeto: await estadoNube(beto),
+      }).toEqual({
+        enLaPuerta: true, // CONTROL
+        rechazo:
+          'SyncEngine: the account of the queue changed during the restore',
+        local: todas('N@haceUnaHora'),
+        cola: [],
+        subidas: 0,
+        nubeAna: todas('N@haceUnaHora'),
+        nubeBeto: todas(null),
+      });
+      A.stop();
+    });
+
+    it('la cola no llega al disco: el import se rechaza, sin escribir nada y sin dejar nada en cola', async () => {
+      const uid = 'u-668-disco';
+      const A = await aSincronizado(uid);
+      let rechazadas = 0;
+      const quitar = puertaEnMultiSet(QUEUE_KEY, async () => {
+        rechazadas += 1;
+        throw new Error('disco lleno');
+      });
+      const rechazo = await rechazoDe(importBackup(respaldo(ayer)));
+      quitar();
+      await settle();
+      await vaciar(A);
+
+      expect({
+        rechazadas,
+        rechazo,
+        local: await estadoA(),
+        cola: estadoCola(A),
+        enDisco: await colaEnDisco(),
+        subidas: mockDocSets.length,
+      }).toEqual({
+        rechazadas: 1, // CONTROL: fue la escritura de la cola la que falló
+        rechazo: 'SyncEngine: the restore did not reach the queue on disk',
+        local: todas('N@haceUnaHora'),
+        cola: [],
+        enDisco: [],
+        subidas: 0,
+      });
+      A.stop();
+    });
+
+    it('el commit falla después de encolar: lo encolado se retira, y vuelve a la cola lo que cada doc tenía esperando', async () => {
+      const uid = 'u-668-commit';
+      const A = await aSincronizado(uid);
+      A.__setOnlineForTests(false);
+      // Sin red, el usuario borra el favorito y el subrayado: dos lápidas.
+      await bibleDB.removeFavorite(FAV_ID);
+      A.queueDelete('favorites', FAV_ID, remotos('N', haceUnaHora).favorites);
+      await highlightsSyncAdapter.applyRemoteDelete(SUB_ID);
+      A.queueDelete('highlights', SUB_ID, remotos('N', haceUnaHora).highlights);
+      await settle();
+      const lapidas = cola(A).map(q => [q.collection, q.data.deleted]);
+      let enLaPuerta: string[] = [];
+      sqlite.antesDelCommit = async () => {
+        sqlite.antesDelCommit = null;
+        enLaPuerta = cola(A).map(q => `${q.collection}=${q.data.deleted}`);
+        throw new Error('el commit falla');
+      };
+      const rechazo = await rechazoDe(importBackup(respaldo(ayer)));
+      await settle();
+      const trasElRechazo = cola(A).map(q => [q.collection, q.data.deleted]);
+      const enDisco = (
+        JSON.parse((await AsyncStorage.getItem(QUEUE_KEY)) ?? '[]') as Cola
+      ).map(q => [q.collection, q.data.deleted]);
+      A.__setOnlineForTests(true);
+      await vaciar(A);
+      const nubeFav = await nube(uid, 'favorites', FAV_ID);
+      const nubeSub = await nube(uid, 'highlights', SUB_ID);
+
+      expect({
+        enLaPuerta,
+        rechazo,
+        trasElRechazo,
+        enDisco,
+        local: await estadoA(),
+        nube: [
+          nubeFav?.deleted,
+          nubeSub?.deleted,
+          (await estadoNube(uid)).notes,
+          (await estadoNube(uid)).memoryCards,
+        ],
+      }).toEqual({
+        // CONTROL: en la puerta las cuatro entradas del import ocupaban la
+        // cola, y las dos lápidas estaban reemplazadas.
+        enLaPuerta: [
+          'favorites=false',
+          'highlights=false',
+          'notes=false',
+          'memoryCards=false',
+        ],
+        rechazo: 'el commit falla',
+        trasElRechazo: lapidas,
+        enDisco: lapidas,
+        local: {
+          favorites: null,
+          notes: 'N@haceUnaHora',
+          highlights: null,
+          memoryCards: 'N@haceUnaHora',
+        },
+        // Los borrados del usuario suben; nada del respaldo.
+        nube: [true, true, 'N@haceUnaHora', 'N@haceUnaHora'],
+      });
+      expect(lapidas).toEqual([
+        ['favorites', true],
+        ['highlights', true],
+      ]);
+      A.stop();
     });
   });
 });

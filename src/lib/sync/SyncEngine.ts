@@ -503,6 +503,16 @@ function newServerSync(withClocks: boolean): ServerSync {
   };
 }
 
+/** R9-668 — what `SyncEngine.queueRestored` queued for a backup restore. */
+export interface QueuedRestore {
+  /** Take the entries back (the ones of `collection`, or all of them): each
+   *  slot returns to the entry it replaced, or leaves the queue. One a later
+   *  write replaced meanwhile stays. */
+  withdraw(collection?: string): Promise<void>;
+  /** The restore is over: what is queued may go up. */
+  release(): void;
+}
+
 export class SyncEngine {
   private adapters = new Map<string, AnyAdapter>();
   private listeners = new Set<SyncEngineListener>();
@@ -531,6 +541,9 @@ export class SyncEngine {
   /** R9-29 — inside `queueWrites`: each entry joins the queue, and the queue
    *  goes to disk and the flush is asked once, at the end (see there). */
   private batching = 0;
+  /** R9-668 — how many restores hold the pushes (see `queueRestored`). Not
+   *  the session's: `stop()` leaves it, and each restore releases its own. */
+  private pushesHeld = 0;
   /**
    * R9-212 — the queue on disk could not be read (`getItem` failed): the one
    * in memory lacks its entries, every account's (the parked ones too).
@@ -1167,7 +1180,7 @@ export class SyncEngine {
     const uid = this.uid;
     const queuedAt = Date.now();
     if (uid && this.ownerWaiting === 0) {
-      this.queueAllFor(uid, entries, queuedAt);
+      void this.queueAllFor(uid, entries, queuedAt);
       return;
     }
     // R9-38 — as `enqueue`: one turn of the owner chain for the whole batch,
@@ -1176,7 +1189,7 @@ export class SyncEngine {
     this.ownerChain = this.ownerChain
       .then(async () => {
         const owner = uid ?? (await this.loadStoreOwner());
-        if (owner) this.queueAllFor(owner, entries, queuedAt);
+        if (owner) void this.queueAllFor(owner, entries, queuedAt);
       })
       .catch(err => {
         logger.warn('SyncEngine: writes with no session were not queued', {
@@ -1189,12 +1202,14 @@ export class SyncEngine {
       });
   }
 
+  /** Resolves to whether that write of the queue reached the disk (R9-668). */
   private queueAllFor(
     uid: string,
     entries: ReadonlyArray<[string, string, SyncEntity<object>]>,
     queuedAt: number,
-  ): void {
+  ): Promise<boolean> {
     this.batching += 1;
+    let persisted: Promise<boolean>;
     try {
       for (const [collection, id, data] of entries) {
         this.queueFor(uid, collection, id, data, queuedAt);
@@ -1203,9 +1218,132 @@ export class SyncEngine {
       // Whatever got in goes to disk, even if one entry threw.
       this.batching -= 1;
       this.updateState({pendingWrites: this.pendingForActiveUid()});
-      void this.persistQueue();
+      persisted = this.persistQueue();
       if (uid === this.uid) void this.flush();
     }
+    return persisted;
+  }
+
+  /**
+   * R9-668 — `queueWrites` for the backup import, which stamps what it
+   * restores with the clock of the restore (R9-126, option B) and so has to
+   * know, BEFORE it commits those rows, that each one has its entry in the
+   * queue on disk. Queued after the commit, a row whose entry never got there
+   * (the process ended in between, the queue threw, the account changed
+   * meanwhile) stayed local with the clock of now: it never went up, and LWW
+   * ignored every earlier edit of the other device for good.
+   *
+   * Resolves once the batch is in the queue ON DISK, for `account` (what
+   * `queueAccount()` answered when the clocks were given: the session's, the
+   * owner's with no session, or `HELD_WRITES_ACCOUNT`). Rejects, with the
+   * queue as it was, when the queue is not that account's any more or the
+   * write did not reach the disk: the import then writes nothing. One turn of
+   * the owner chain (see `enqueue`), so the account is asked in the same turn
+   * the batch joins, behind every write already waiting.
+   *
+   * Nothing is pushed until `release()`: the import still has to commit, and
+   * to write the memory deck (AsyncStorage, after the commit). If either
+   * fails, `withdraw()` takes the entries back before any went up, and each
+   * slot returns to the write it had replaced (an edit or a delete made
+   * offline, still waiting). A process that ends before the commit leaves the
+   * entries on disk with the rows not written: they go up on the next start,
+   * and come down to this device like any newer copy.
+   */
+  async queueRestored(
+    account: string,
+    writes: ReadonlyArray<{
+      collection: string;
+      id: string;
+      data: object;
+      deleted?: boolean;
+    }>,
+  ): Promise<QueuedRestore> {
+    const entries: Array<[string, string, SyncEntity<object>]> = [];
+    for (const w of writes) {
+      if (this.isSuppressed(w.collection, w.id)) continue;
+      entries.push([
+        w.collection,
+        w.id,
+        w.deleted ? tombstoneEntity(w.data) : writeEntity(w.data),
+      ]);
+    }
+    const queuedAt = Date.now();
+    const taken: Array<{mine: PendingWrite; replaced?: PendingWrite}> = [];
+    let holding = false;
+    const release = (): void => {
+      if (!holding) return;
+      holding = false;
+      this.pushesHeld -= 1;
+      if (this.pushesHeld === 0) void this.flush();
+    };
+    const withdraw = async (collection?: string): Promise<void> => {
+      let changed = false;
+      for (const {mine, replaced} of taken) {
+        if (collection !== undefined && mine.collection !== collection) {
+          continue;
+        }
+        const i = this.queue.indexOf(mine);
+        if (i < 0) continue;
+        if (replaced) this.queue[i] = replaced;
+        else this.queue.splice(i, 1);
+        changed = true;
+      }
+      if (!changed) return;
+      this.updateState({pendingWrites: this.pendingForActiveUid()});
+      await this.persistQueue();
+    };
+    const slot = (collection: string, id: string) =>
+      this.queue.find(
+        q => q.uid === account && q.collection === collection && q.id === id,
+      );
+    let persisted: Promise<boolean> = Promise.resolve(true);
+    this.ownerWaiting += 1;
+    const turn = this.ownerChain.then(async () => {
+      // The queue on disk first, as `start()` reads it (with no session
+      // started in this process nobody did yet; R9-212): until it is read
+      // `persistQueue` writes nothing, and the entry of a doc that waits
+      // there could not be put back.
+      await this.hydrateQueue();
+      if (this.queueUnread) await this.rereadQueue();
+      const owner = this.uid ?? (await this.loadStoreOwner());
+      if (owner !== account) {
+        throw new Error(
+          'SyncEngine: the account of the queue changed during the restore',
+        );
+      }
+      if (entries.length === 0) return;
+      const before = entries.map(([collection, id]) => slot(collection, id));
+      this.pushesHeld += 1;
+      holding = true;
+      try {
+        persisted = this.queueAllFor(account, entries, queuedAt);
+      } finally {
+        entries.forEach(([collection, id], i) => {
+          const mine = slot(collection, id);
+          if (mine && mine !== before[i]) {
+            taken.push({mine, replaced: before[i]});
+          }
+        });
+      }
+    });
+    this.ownerChain = turn
+      .catch(() => undefined)
+      .finally(() => {
+        this.ownerWaiting -= 1;
+      });
+    try {
+      await turn;
+      if (!(await persisted)) {
+        throw new Error(
+          'SyncEngine: the restore did not reach the queue on disk',
+        );
+      }
+    } catch (err) {
+      await withdraw();
+      release();
+      throw err;
+    }
+    return {withdraw, release};
   }
 
   /**
@@ -1626,7 +1764,9 @@ export class SyncEngine {
     }
   }
 
-  private async persistQueue(force = false): Promise<void> {
+  /** Resolves to whether the queue itself reached the disk in this call
+   *  (R9-668: `queueRestored` has to know; nobody else asks). */
+  private async persistQueue(force = false): Promise<boolean> {
     const uid = this.uid;
     // R9-208 — a table this session could not read is read again before
     // anything is written (see `ownUnread`): this write may drop from the
@@ -1648,7 +1788,7 @@ export class SyncEngine {
     // Closing it means a second
     // key for what is written before that read, with cases of its own
     // (unreadable, another account, the join of the two), as R9-255 says.
-    if (!force && !this.queueHydrated) return;
+    if (!force && !this.queueHydrated) return false;
     // R9-212 — and the queue itself, if it could not be read (see
     // `queueUnread`). `force` writes the own stamps without it.
     if (!force && (this.queueUnread || (uid && waiting.length > 0))) {
@@ -1659,7 +1799,7 @@ export class SyncEngine {
       if (uid) {
         for (const collection of waiting) void this.rereadOwn(collection, uid);
       }
-      return;
+      return false;
     }
     this.ownGaveUp.clear();
     // R9-193 — the own stamps that changed go in the SAME write as the queue
@@ -1701,6 +1841,7 @@ export class SyncEngine {
           ? AsyncStorage.multiRemove(emptied)
           : Promise.resolve(),
       ]);
+      return pairs.some(([key]) => key === QUEUE_STORAGE_KEY);
     } catch (err) {
       if (uid && session === this.flushSession) {
         for (const collection of written) this.ownDirty.add(collection);
@@ -1709,6 +1850,7 @@ export class SyncEngine {
         component: 'SyncEngine',
         error: err instanceof Error ? err.message : String(err),
       });
+      return false;
     }
   }
 
@@ -4370,6 +4512,9 @@ export class SyncEngine {
    */
   private async flush(): Promise<void> {
     if (this.flushInFlight) return;
+    // R9-668 — a restore is still writing what it queued (`queueRestored`):
+    // its `release()` asks again.
+    if (this.pushesHeld > 0) return;
     if (!this.uid) return;
     if (!this.state.isOnline) return;
     // R9-33 — nothing DUE, not merely nothing queued. Testing the raw queue
