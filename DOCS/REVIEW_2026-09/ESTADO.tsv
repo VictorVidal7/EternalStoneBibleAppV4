@@ -54,14 +54,14 @@ R9-52	P1	Mesa	arreglado	dcbd9ced	marca de su entrada: «✅ ARREGLADO en la sesi
 R9-53	P3	respaldo	abierto		sin arreglo en git ni mención en el código (`git grep -w R9-53`: 0); no re-medido
 R9-54	P1	planes	arreglado	23a9793b	marca de su entrada: «✅ ARREGLADO en la sesión 171 (`23a9793b`, rama `fix/s171-v5`): una lectura completa solo los días que contienen el capítulo leído; la historia no se b»
 R9-55	P2	planes	arreglado	2fdd61e6	marca de su entrada: «✅ ARREGLADO en la sesión 171 (`2fdd61e6`, rama `fix/s171-v5`): `migratePlanProgress` recibe la duración nueva (obligatoria) y suelta los días que ya n»
-R9-56	P2	notas	abierto		`app/(tabs)/notes.tsx:276` (`localizeBook(item.book)` junto al texto congelado)
+R9-56	P2	notas	arreglado	99045225	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`99045225`, `6e5e86ea`, `80908d21`, `10a8966f`, `ece9cc3b`, `d98d172c` y `0fa86792`, rama `fix/s193-ola4`): `notes` guar»
 R9-57	P2	lector	arreglado	fe0ac107	marca de su entrada: «✅ ARREGLADO en la sesión 191 (`fe0ac107`, rama `fix/s191-ola2`): la hoja de nota del lector tiene papelera con confirmación (lápida a la nube con `que»
 R9-58	P2	Mesa	arreglado	b442a231	marca de su entrada: «✅ ARREGLADO en la sesión 190 (`b442a231`, rama `fix/s190-ola1`): un listener de `AppState` llama a `debouncedSaveNote.flush()` al pasar a `background`»
 R9-59	P2	privacidad local	aceptado	sesión 51	marca de su entrada: «✅ DECIDIDO por Victor el 2026-10-03 (tras la sesión 51): la opción (b). La Mesa se guarda por cuenta, y cerrar sesión no borra nada. Progreso y logros»
 R9-60	P2	respaldo	arreglado	90f67a46	marca de su entrada: «✅ ARREGLADO en la sesión 160 (`90f67a46`, rama `fix/s160-v3`): las tres claves viajan en `payload.local` (`LOCAL_BACKUP_KEYS`), con degradado por clav»
 R9-61	P3	recuperación	aceptado	sesión 192	marca de su entrada: «✅ ACEPTADO en la sesión 192 (por delegación de Victor, `_scratch/S192c-decisiones-E.md`, segunda delegación): B. `resetDeck` no tiene llamadores (`gre»
 R9-62	P3	hitos	arreglado	838149ea	marca de su entrada: «✅ ARREGLADO en la sesión 192 (`838149ea`, rama `fix/s192-ola3`): el recorte de hitos celebrados ya no expulsa las claves de racha. Pruebas: `goalStore»
-R9-63	P3	recap	abierto		`src/features/reading-insights/weeklyRecap.ts:86` (`listeningDateKey(now - i * MS_PER_DAY)`)
+R9-63	P3	recap	arreglado	915cdaed	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`915cdaed`, rama `fix/s193-ola4`): el versículo, el dato y la profecía «del día» cuentan la fecha de calendario local (`»
 R9-64	P2	planes	arreglado	2fdd61e6	marca de su entrada: «✅ ARREGLADO en la sesión 171 (`2fdd61e6`, rama `fix/s171-v5`): con progreso en el destino, se fusiona: la unión de los días (recortada), el inicio del»
 R9-65	P1	sync	arreglado	261c053	marca de su entrada: «✅ ARREGLADO en la sesión 11 (`261c053`): exactamente esa línea, con la rama de conflicto reordenada para que se lea como lo que es (o frena el cursor,»
 R9-66	P1	build de packs	arreglado	sesión 13	marca de su entrada: «✅ ARREGLADO en la sesión 13: dos pisos, uno antes de abrir la base y otro después del bucle (`spanCount === 0`), y el script pasa a ser requerible par»
@@ -144,7 +144,7 @@ R9-142	P3	prueba de sync	aceptado	sesión 185	marca de su entrada: «✅ ACEPTAD
 R9-143	P1	Mesa	arreglado	03ad214	marca de su entrada: «✅ ARREGLADO en la sesión 24 (`03ad214`, `92cfc16`): los dos botones pasan por `flushDrafts`, con las dos guardas de `handleNoteBlur`. - Revert por pie»
 R9-144	P3	compuerta de paridad web/nativo	arreglado	db3d4263	marca de su entrada: «✅ ARREGLADO en la sesión 192 (`db3d4263`, rama `fix/s192-ola3`): el lector de nombres de export de la paridad web/nativo tiene casos sintéticos. Solo»
 R9-145	P3	notas	abierto		`src/lib/sync/adapters/notes.ts`: `grep canonical` da 0 (el `book_name` remoto se escribe tal cual)
-R9-146	P3	planes	abierto		`git grep -w R9-146` en el código: 0; que el progreso sobreviva al borrado es decisión documentada (`CustomPlansContext.tsx:46`), su efecto al re-crear no se decidió
+R9-146	P3	planes	arreglado	e5f1525b	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`e5f1525b` y `8ad5bff7`; la corrección 6b: `877cb736`, `e3e9801c`, `4f1ece13` y `8ecd734b`, rama `fix/s193-ola4`): borra»
 R9-147	P3	memoria	aceptado	sesión 185	marca de su entrada: «✅ ACEPTADO en la sesión 185 (triaje): no-A: cosmético. «Es cosmético.».»
 R9-148	P3	prueba de sync	arreglado	72f11604	marca de su entrada: «✅ ARREGLADO en la sesión 190 (`72f11604`, rama `fix/s190-ola1`): prueba en `__tests__/SyncEngine.test.ts` (describe R9-148), con el `setInterval` real»
 R9-149	P3	build de packs	aceptado	sesión 185	marca de su entrada: «✅ ACEPTADO en la sesión 185 (triaje): no-A: compuerta de build, revert visto. «CONFIRMADO por revert.».»
@@ -170,7 +170,7 @@ R9-168	P3	Mesa	abierto		`app/features/prep/index.tsx:628` y `:675` (el ref se as
 R9-169	P3	prueba de la Mesa	arreglado	946eddc6	marca de su entrada: «✅ ARREGLADO en la sesión 190 (`946eddc6`, rama `fix/s190-ola1`): bloque R9-169 de `__tests__/prepTableScreenNavigation.test.tsx` (`renderRouter`, la e»
 R9-170	P3	build de packs	aceptado	sesión 185	marca de su entrada: «✅ ACEPTADO en la sesión 185 (triaje): no-A: build no reproducible. «Reconstruir con otro Node cambia los pines sin cambiar una letra.».»
 R9-171	P3	compuerta local	arreglado	ec5253f8	marca de su entrada: «✅ ARREGLADO en la sesión 192 (`ec5253f8`, rama `fix/s192-ola3`): readingInsights ya no depende de la zona horaria (UTC+12 a +14). Solo prueba, sin pie»
-R9-172	P3	contenido diario	aceptado	sesión 185	marca de su entrada: «✅ ACEPTADO en la sesión 185 (triaje): fusionado en `R9-63` (familia de): «Es la familia de `R9-63` y `R9-147`.». Su arreglo tiene que cubrirlo.»
+R9-172	P3	contenido diario	aceptado	915cdaed	marca de su entrada: «✅ ACEPTADO en la sesión 185 (triaje): fusionado en `R9-63` (familia de): «Es la familia de `R9-63` y `R9-147`.». Su arreglo tiene que cubrirlo. - S193»
 R9-173	P3	lector web	abierto		decidido y sin hacer: la decisión delegada en la sesión 25 (su entrada) fue extender la opción (b); ningún commit ni el código nombran `R9-173`
 R9-174	P3	SyncEngine / conflictos	arreglado	36cf5be	marca de su entrada: «✅ ARREGLADO en la sesión 32 (`36cf5be`, rama `fix/s32-r192-r193-y-s31`): `+Npend` (en la rama `pending`, una copia es «suya» solo si su reloj difiere»
 R9-175	P2	SyncEngine / cursor	arreglado	c163659	marca de su entrada: «✅ ARREGLADO en la sesión 28 (`c163659`, rama `fix/s28-sync-r9175-r9181`). Una cadena de promesas por colección en el MOTOR (`enqueueSnapshot`). Medido»
@@ -266,7 +266,7 @@ R9-264	P3	memoria / sync	arreglado	420c49c	marca de su entrada: «✅ ARREGLADO 
 R9-265	P3	sync / migración	arreglado	849141b	marca de su entrada: «✅ ARREGLADO en la sesión 53 (`849141b`): `exportLocalData` lista la colección que no pudo leer como `unread` (cuenta 0), y las dos preguntas (la del d»
 R9-266	P3	SyncEngine / comentarios de la 51	arreglado	f3bb0e5	marca de su entrada: «✅ ARREGLADO en la sesión 53 (`f3bb0e5`): la guarda de `R9-256` dice que compara por reloj, como LWW, y que su propia prueba es el otro con el reloj at»
 R9-267	P2	memoria	arreglado	d69c529	marca de su entrada: «✅ ARREGLADO en la sesión 61 (`d69c529`, sobre `R9-277`). Antes, MEDIDO con el provider real (`_scratch/S61-sonda.test.tsx.txt`, `S61-sonda-hoy.out.txt»
-R9-268	P3	identidad / migración	abierto		es decisión de producto (lo dice la entrada); sin commit ni mención en el código
+R9-268	P3	identidad / migración	arreglado	103c8f23	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`103c8f23` y `a53dbac4`, rama `fix/s193-ola4`): a una cuenta que ya subió lo suyo en este teléfono no se le pregunta «¿M»
 R9-269	P1	Mesa / R9-59	arreglado	4d0cae7	marca de su entrada: «✅ ARREGLADO en la sesión 55 (`4d0cae7`, rama `fix/s55-arreglos-s54`), con el cómo en `prepAccount.ts`. La unión no pierde ninguna entrada: lo que el d»
 R9-270	P2	identidad / R9-38	arreglado	1152965	marca de su entrada: «✅ ARREGLADO en la sesión 55 (`1152965`): `AuthContext` reclama el almacén en cada estado de auth con una cuenta de Google (la sesión restaurada ya pas»
 R9-271	P3	SyncEngine / R9-38	arreglado	96f78c4	marca de su entrada: «✅ ARREGLADO en la sesión 55 (`96f78c4`): sin sesión, la hidratación fallida pide la relectura, como `start()` (esa relectura no rinde nada: la rendici»
@@ -410,7 +410,7 @@ R9-408	P3	pruebas / Mesa / R9-269, R9-292, R9-403	arreglado	9011b19	marca de su 
 R9-409	P3	pruebas / respaldo y Mesa / R9-404, R9-393, R9-364	aceptado	decisión 2026-10-27	de la 112, sin daño medido: «lo que encuentre queda como costo conocido» (`CONTINUAR.md` (decisión de Victor del 2026-10-27: «El ciclo de las pruebas de la Mesa se CIERRA con la sesión 112»))
 R9-410	P2	A12 hilo 1 / tema y respaldo	arreglado	f1f8796f	marca de su entrada: «✅ ARREGLADO en la sesión 192 (`f1f8796f`, rama `fix/s192-ola3`): un nombre que no es un tema no llega a ThemeProvider ni lo escribe el import. Pruebas»
 R9-411	P2	A12 hilo 1 / respaldo y planes / R9-30	arreglado	5048947e	marca de su entrada: «✅ ARREGLADO en la sesión 192 (`5048947e`, rama `fix/s192-ola3`): una entrada de plan que no es progreso no se restaura ni se lee. Pruebas: `backupServ»
-R9-412	P2	A12 hilo 3 / ErrorBoundary nativo / R9-14	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-412	P2	A12 hilo 3 / ErrorBoundary nativo / R9-14	arreglado	bfce8fb5	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`bfce8fb5` y `6e87078c`, rama `fix/s193-ola4`): la web exporta su `ErrorBoundary` de raíz (un provider de la raíz que la»
 R9-413	P2	A12 hilo 2 / preferencias del lector / R9-267, R9-28	arreglado	621793fd	marca de su entrada: «✅ ARREGLADO en la sesión 182 (`621793fd`, rama `fix/s182`, con `R9-414`: la misma raíz). Tras un `getItem` que rechaza, el efecto no escribe sin cambi»
 R9-414	P2	A12 hilo 2 / progreso de lectura y de planes / R9-267, R9-284	arreglado	621793fd	marca de su entrada: «✅ ARREGLADO en la sesión 182 (`621793fd`, rama `fix/s182`, con `R9-413`). En los dos contextos, la escritura siguiente a una lectura que rechazó relee»
 R9-415	P2	A12 hilo 2 / resaltados / R9-50	arreglado	62d3cd94	marca de su entrada: «✅ ARREGLADO en la sesión 187 (`62d3cd94`, rama `fix/s187`): `saveEditor` con `try`/`catch` y `toast.error` (texto nuevo); el editor y lo escrito sigue»
@@ -448,7 +448,7 @@ R9-446	P3	A23 / logros	aceptado	sesión 185	marca de su entrada: «✅ ACEPTADO 
 R9-447	P3	A23 / logros	aceptado	sesión 185	marca de su entrada: «✅ ACEPTADO en la sesión 185 (triaje): no-A: estadística derivada. «la «racha actual» de logros no baja».»
 R9-448	P3	A23 / insignias	aceptado	sesión 185	marca de su entrada: «✅ ACEPTADO en la sesión 185 (triaje): no-A: insignias derivadas. «otra cuenta en el mismo teléfono re-celebra todas las insignias y pierde el título e»
 R9-449	P3	A24 / i18n, planes	aceptado	sesión 185	marca de su entrada: «✅ ACEPTADO en la sesión 185 (triaje): no-A: cosmético. «el diálogo «Reiniciar plan» de un plan curado muestra el nombre crudo».»
-R9-450	P3	A24 / i18n, Mesa	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-450	P3	A24 / i18n, Mesa	arreglado	2cd76bff	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`2cd76bff`, rama `fix/s193-ola4`): la guía de discusión en inglés lleva sus nueve preguntas en inglés (`promptsEn`; el t»
 R9-451	P3	A24 / i18n, widget	arreglado	b8547cca	marca de su entrada: «✅ ARREGLADO en la sesión 192 (`b8547cca`, rama `fix/s192-ola3`): la vista previa del widget sigue el idioma del teléfono, como el widget real. Pruebas»
 R9-452	P3	A24 / i18n, fechas	aceptado	sesión 185	marca de su entrada: «✅ ACEPTADO en la sesión 185 (triaje): no-A: cosmético. ««Lunes, 2 De Noviembre» sigue en dos sitios».»
 R9-453	P3	A24 / i18n, Comparación de versiones	aceptado	sesión 185	marca de su entrada: «✅ ACEPTADO en la sesión 185 (triaje): no-A: idioma de rótulos. «la Comparación de versiones mezcla idiomas en tres sitios».»
@@ -487,7 +487,7 @@ R9-485	P3	A32 / originales, el pack	aceptado	sesión 185	marca de su entrada: «
 R9-486	P3	A34 / Journeys	aceptado	d77dc6b9	marca de su entrada: «✅ ACEPTADO en la sesión 185 (triaje): fusionado en `R9-430` (familia de): «Familia de `R9-430` (otra pantalla, otra clave: `previewText`).». Su arregl»
 R9-487	P3	A34 / «Tu camino»	aceptado	sesión 185	marca de su entrada: «✅ ACEPTADO en la sesión 185 (triaje): no-A: estadística derivada. «en América (al oeste de UTC), «Tu camino» dice que empezaste un día antes».»
 R9-488	P3	A34 / «Tu camino» y recap por período	aceptado	sesión 185	marca de su entrada: «✅ ACEPTADO en la sesión 185 (triaje): no-A: cosmético. «rótulos sin singular («1 favoritos», «1 reading days») y, en la tarjeta del recap que se compa»
-R9-489	P3	A35 / Niños, la historia	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-489	P3	A35 / Niños, la historia	arreglado	1acba6e9	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`1acba6e9` y `be45599d`; la corrección 8b: `7550b4e7`, rama `fix/s193-ola4`): «Ver el versículo» muestra todos los versí»
 R9-490	P3	A35 / Niños, datos	arreglado	566272c8	marca de su entrada: «✅ ARREGLADO en la sesión 192 (`566272c8`, rama `fix/s192-ola3`): el buen samaritano, escena 1: el maestro de la ley pregunta por la vida eterna (Lucas»
 R9-491	P3	A35 / Niños, quiz	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-492	P3	A35 / Niños, quiz	aceptado	sesión 185	marca de su entrada: «✅ ACEPTADO en la sesión 185 (triaje): fusionado en `R9-446` (raíz de): «Disparador nuevo de la raíz de `R9-446`.». Aceptado con su destino (B).»
@@ -556,7 +556,7 @@ R9-554	P3	B10 / licencias de terceros	abierto		sin marca de cierre en su entrada
 R9-555	P3	de paso desde B10 para B9 / fuentes de íconos	aceptado	sesión 185	marca de su entrada: «✅ ACEPTADO en la sesión 185 (triaje): no-A: peso del AAB. «2,4 MB de fuentes que nunca se dibujan.».»
 R9-556	P3	C20a / Memoria: el mazo y el registro de repasos	aceptado	sesión 185	marca de su entrada: «✅ ACEPTADO en la sesión 185 (triaje): no-A: estadística derivada. «el daño es un repaso no contado (o una racha cortada), no tarjetas perdidas.».»
 R9-557	P3	C26b / respaldo: el aviso tras importar	arreglado	02e7affa	marca de su entrada: «✅ ARREGLADO en la sesión 191 (`02e7affa`, rama `fix/s191-ola2`): un import parcial da un aviso con texto propio; si no se restauró nada, un toast de e»
-R9-558	P2	C27a / «Resetear datos de la Biblia»	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-558	P2	C27a / «Resetear datos de la Biblia»	arreglado	8ed6affc	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`8ed6affc` y `6afb36c2`; la corrección 7b: `5b68e420` y `ebd81bc0`, rama `fix/s193-ola4`): la Mesa sigue la versión del»
 R9-559	P3	C27a / lector nativo con 0 versículos	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-560	P2	C26b / los toasts del modal «Datos»	arreglado	d991b711	marca de su entrada: «✅ ARREGLADO en la sesión 183 (`d991b711`, rama `fix/s183`): un `<ToastHost />` dentro del `Modal` dibuja el toast en esa ventana (`ToastLayer.tsx`), e»
 R9-561	P2	C42a / la hoja de nota y el teclado	arreglado	20480a39	marca de su entrada: «✅ ARREGLADO en la sesión 191 (`20480a39`, rama `fix/s191-ola2`): las dos hojas (la nota del lector y el editor de la galería) van en un `KeyboardAvoid»
@@ -650,8 +650,8 @@ R9-648	P2	la ola 1, la Mesa / vecino de R9-167	arreglado	3a2fe4e6	marca de su en
 R9-649	P3	revisión de la ola 1, la Mesa / R9-478	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-650	P2	la ola 2, carril 6 / respaldo, el aviso tras importar	arreglado	72b325b2	marca de su entrada: «✅ ARREGLADO en la sesión 192 (`72b325b2`, rama `fix/s192-ola3`): las preferencias del lector y el tema degradados se reportan como no restaurados. Pru»
 R9-651	P2	la ola 2, carril 8 / canje de códigos, lo que queda tras R9-21	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-652	P2	la ola 2, carril 4 / Juntos, unirse con días marcados, resto de R9-512	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-653	P2	la ola 2, carril 4 / planes propios, el progreso al rearmar, familia de R9-509	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-652	P2	la ola 2, carril 4 / Juntos, unirse con días marcados, resto de R9-512	arreglado	f7d66fd7	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`f7d66fd7` y `f73164bf`, rama `fix/s193-ola4`): con días marcados y otra duración, la tarjeta de Juntos dice las dos (el»
+R9-653	P2	la ola 2, carril 4 / planes propios, el progreso al rearmar, familia de R9-509	arreglado	8bf0453c	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`8bf0453c`; la corrección 6b: `e36c2c9d` y `d37adf74`, rama `fix/s193-ola4`): el progreso de un plan propio rearmado via»
 R9-654	P2	la ola 2, carril 11 / audio, resto de R9-426	arreglado	77e7435b	marca de su entrada: «✅ ARREGLADO en la sesión 192 (`77e7435b`, rama `fix/s192-ola3`): el segundo plano en el hueco entre capítulos ya no deja sonar el capítulo siguiente.»
 R9-655	P3	la ola 2, carril 8 / dinero, plazos que faltan	arreglado	65cc1fc0	marca de su entrada: «✅ ARREGLADO en la sesión 192 (`65cc1fc0`, `6d94a3a0` y `6089bba7`, rama `fix/s192-ola3`): un plazo para lo que no es la pantalla de pago: el reintento»
 R9-656	P3	revisor D, carril 11 / audio, regresión de 54add44f	arreglado	acfe9fe1	marca de su entrada: «✅ ARREGLADO en la sesión 192 (`acfe9fe1` y `9671e257`, rama `fix/s192-ola3`): el re-sync de versión en el hueco entre capítulos ya no se traga el avan»
@@ -659,19 +659,19 @@ R9-657	P3	revisor E, carril 9 / SyncEngine, regresión de 70aab0ff	arreglado	12d
 R9-658	P2	revisor D, carril 10 / Home y lector, el corazón y la etiqueta de un marcador migrado	arreglado	e0b6cbd4	marca de su entrada: «✅ ARREGLADO en la sesión 192 (`e0b6cbd4`, rama `fix/s192-ola3`): el corazón pregunta antes de llevarse la nota o las colecciones del favorito. Pruebas»
 R9-659	P3	la ola 2, carril 10 / el mazo, un par ya duplicado	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-660	P3	revisor D, carriles 10 y 11 / pruebas que faltan	arreglado	2fad99e4	marca de su entrada: «✅ ARREGLADO en la sesión 192 (`2fad99e4`, rama `fix/s192-ola3`): cuatro piezas del arreglo del audio y la identidad del mazo, vigiladas. Solo prueba,»
-R9-661	P2	carril 16 y revisor A / el corazón fuera del lector y de Home, gemelos de R9-658	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-662	P2	carril 12a / colecciones, resto de R9-467	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-661	P2	carril 16 y revisor A / el corazón fuera del lector y de Home, gemelos de R9-658	arreglado	d9e64ff2	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`d9e64ff2`, rama `fix/s193-ola4`): el corazón del reproductor, del mazo y de la práctica pregunta con el diálogo de `R9-»
+R9-662	P2	carril 12a / colecciones, resto de R9-467	arreglado	1b1f3cb2	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`1b1f3cb2`, rama `fix/s193-ola4`): la lista codifica el nombre dos veces (expo-router decodifica dos veces): «Promesas %»
 R9-663	P2	carril 14 / SyncEngine, la ventana de 30 s	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-664	P2	carriles 14b y 14c, revisores G y C / identidad, lo que queda de R9-158	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-665	P2	revisor G fila 3 / la Mesa, migrateLegacyPrep	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-664	P2	carriles 14b y 14c, revisores G y C / identidad, lo que queda de R9-158	arreglado	00401f7a	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`00401f7a` y `4846980b`, rama `fix/s193-ola4`): (b) el reclamo rechazado se reintenta aunque falle la marca, y falla cer»
+R9-665	P2	revisor G fila 3 / la Mesa, migrateLegacyPrep	arreglado	1804ad67	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`1804ad67`, rama `fix/s193-ola4`): `migrateLegacyPrep` lee marca y reclamo en un solo `multiGet`, y la constante del rec»
 R9-666	P2	revisores D fila 6 y H fila 4 / dinero, la respuesta tardía de un restore	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-667	P2	carriles 26 y 26b / dinero, la ventana de isAnonymous()	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-668	P2	revisor C fila 1 / respaldo, regresión de 42eef879	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-669	P2	revisor C fila 2 y carril 14 / respaldo, el import y el motor a la vez	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-668	P2	revisor C fila 1 / respaldo, regresión de 42eef879	arreglado	f4260c31	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`f4260c31`, rama `fix/s193-ola4`): el import encola lo reestampado dentro de la transacción, antes del commit, y espera»
+R9-669	P2	revisor C fila 2 y carril 14 / respaldo, el import y el motor a la vez	arreglado	4570aa0e	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`4570aa0e`, rama `fix/s193-ola4`): mientras el import reemplaza el almacén, el motor no aplica nada de la nube (`holdRem»
 R9-670	P3	carril 17 y revisor D / dinero, esperas sin salida, resto de R9-655	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-671	P3	revisores A, C y F / tres pruebas que no atrapan un A(1)	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-672	P3	carril 16 / la hoja de nota, el botón, resto de R9-564	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-673	P3	carril 21 y revisor K / contenido, lo que queda del 21	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-672	P3	carril 16 / la hoja de nota, el botón, resto de R9-564	arreglado	74f5f22a	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`74f5f22a`, rama `fix/s193-ola4`): GUARDAR en la hoja de nota guarda solo si el borrador cambió, con el mismo «cambió» d»
+R9-673	P3	carril 21 y revisor K / contenido, lo que queda del 21	arreglado	1b99160f	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`1b99160f`, `5a5af4ec` y `c7c65821`, rama `fix/s193-ola4`): la etiqueta «De Dan a Beerseba» pierde las comillas en los d»
 R9-674	P3	S192e, agente 4 / el modo púlpito, la cabecera	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-675	P3	S192e, agente 2 / ConfirmDialog, «Orar la Escritura»	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-676	P3	S192e, orquestador / la hoja de ofrenda con letra al máximo, resto de R9-418	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
