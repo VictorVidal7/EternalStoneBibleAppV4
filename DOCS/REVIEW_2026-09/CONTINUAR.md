@@ -1382,6 +1382,17 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     plazo). Revisor I2: nada bloquea. `R9-705` y `R9-706` (regresiones angostas del 2b, por la letra P2) NO llevan
     carril: esperan al emulador (orquestador, diseño técnico de sync; Victor puede cambiarlo).
   - **`5e8f…` ya no está en Firebase** (medido con `apps:android:sha:list`: 4 huellas). No se borró nada en la 193d.
+  - **Merge y push de la ola 4: OK de Victor (2026-11-29).** `main` = `85f038f6`; CI verde (run `46323147648`).
+  - ⚠️ **El dato de RevenueCat para el handler, DELEGADO por Victor («te lo encargo… de acuerdo a tu mejor
+    consideración»). Decidido: se desplegó SIN tocar ningún `giftCodes/<código>`.** Porqué: un código viejo sin el
+    campo `granted` se comporta con el handler nuevo igual que antes (su dueño que reintenta lo vuelve a recibir), así
+    que el despliegue no empeora nada aunque Victor haya revocado alguno a mano; marcar códigos a ciegas sería escribir
+    en Firestore fuera de las cuatro acciones y podría dejar sin extras a quien canjeó bien. **Si Victor recuerda
+    haber revocado alguno:** primero `granted: true` (tipo boolean) en ese `giftCodes/<código>` y después la
+    revocación; la receta entera está en `_scratch/S193-informes.md`, carril 10, §5.
+  - **`vercel/gift-code-redeem` DESPLEGADO el 2026-11-29:** `dpl_9S5ECqacMVq296fqR4bFbfDxEVc5`; el anterior, para el
+    rollback, `dpl_7YGrEdTDNyVRSz6c4oAKqNwLVkF8`. Comprobación 7 de 7; humo 400. Ya se pueden crear códigos con el
+    script nuevo (`R9-682` pedía desplegar antes).
 - **Cómo se baja de acá a cero (delegación de Victor del 2026-11-29, la 193d: «lo dejo a tu mejor consideración»;
   Victor puede cambiarlo).** Porqué: en sync y dinero cada arreglo revisado abre casi tantos hallazgos como cierra (la
   ola 4 cerró lo grave y dejó el total plano).
