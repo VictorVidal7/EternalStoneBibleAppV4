@@ -137,6 +137,18 @@ describe('carryCompletedDays', () => {
     });
   });
 
+  it('keeping a day that stayed never unmarks more than the plain order', () => {
+    // Old [1], [2] both marked; new [1, 2], [2]: keeping day 2 first would
+    // leave chapter 1 alone (one reading unmarked); day 1 carries both.
+    expect(
+      carryCompletedDays(
+        [day(1, 1), day(2, 2)],
+        [1, 2],
+        [day(1, 1, 2), day(2, 2)],
+      ),
+    ).toEqual({completedDays: [1], droppedReadings: 0});
+  });
+
   it('every curated plan, laid out the same, keeps each marked day', () => {
     const {READING_PLANS} = require('../src/constants/reading-plans');
     for (const p of READING_PLANS as {id: string; days: CarryDay[]}[]) {
