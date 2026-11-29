@@ -218,4 +218,40 @@ describe('R9-558 — the Mesa follows the reader version, not the disk key', () 
       'Recién escrito',
     );
   });
+
+  it('a reader version change keeps a template just picked (not saved yet)', async () => {
+    mount();
+    await settle();
+    const tpl = p.templates.narrative;
+    const option = () =>
+      screen.getByLabelText(`${tpl.label} — ${tpl.description}`);
+    await act(async () => {
+      fireEvent.press(option());
+    });
+    expect(option().props.accessibilityState).toMatchObject({selected: true});
+    await act(async () => {
+      await pick!('WEB');
+    });
+    await settle();
+    expect(screen.getByText(/Texto WEB 16/)).toBeTruthy();
+    expect(option().props.accessibilityState).toMatchObject({selected: true});
+  });
+
+  // Behaviour change, on purpose: with no saved pick the Mesa used to fall
+  // back to a hard 'RVR1960'; it now shows what the reader shows (the UI
+  // language's installed version), like the pulpit already did.
+  it('English UI, nothing saved: the passage is in the reader version (WEB), not a hard RVR1960', async () => {
+    const before = {language: mockLang.language, t: mockLang.t};
+    mockLang.language = 'en';
+    mockLang.t = require('../src/i18n/translations').translations.en;
+    try {
+      mount();
+      await settle();
+      expect(screen.getByText(/Texto WEB 16/)).toBeTruthy();
+      expect(screen.queryByText(/Texto RVR1960 16/)).toBeNull();
+    } finally {
+      mockLang.language = before.language;
+      mockLang.t = before.t;
+    }
+  });
 });

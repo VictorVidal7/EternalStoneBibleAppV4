@@ -543,7 +543,8 @@ describe('R9-647 — «Modo púlpito» opens in the version the Mesa loaded', ()
   it('control: an explicit version is forwarded as it is', async () => {
     routed = renderRouter(routes(), {initialUrl: `${MESA_URL}&version=KJV`});
     await screen.findByText('John 3:16');
-    await AsyncStorage.setItem('@bible_version', 'RVR1960');
+    // The reader version (mockVersion) is RVR1960: the param wins over it.
+    expect(mockVersion.selectedVersion.id).toBe('RVR1960');
     await pressLast(PULPIT_LABEL);
     await screen.findByText('pulpito');
     expect(screen.getByText('version:KJV')).toBeTruthy();

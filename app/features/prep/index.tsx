@@ -1228,13 +1228,10 @@ export default function PrepTableScreen() {
       return;
     }
     // Resolve the version the SAME way this screen resolves it (explicit
-    // param, else the device's last-picked reading version) and ALWAYS
-    // forward it. The pulpit screen falls back independently to the
-    // UI-language-based selectedVersion when no version param arrives,
-    // which can silently disagree with the version the Mesa is showing
-    // (e.g. deep link with no version param + English UI: Mesa shows
-    // RVR1960 via its own fallback, pulpit would show WEB via its own).
-    // Forwarding the resolved version unconditionally closes that gap.
+    // param, else the reader's version — R9-558; it used to be the disk key,
+    // then a hard RVR1960) and ALWAYS forward it. The pulpit screen falls
+    // back independently to selectedVersion when no version param arrives;
+    // forwarding the version the Mesa shows keeps the two from disagreeing.
     //
     // R9-647 — the version `load()` resolved, not a new read at the tap:
     // with the Mesa opened without `version` and the reading version
