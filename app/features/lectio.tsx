@@ -305,6 +305,9 @@ export default function LectioScreen() {
             note: block,
             createdAt: now,
             updatedAt: now,
+            // R9-56 — the version `verseText` was loaded in (the load
+            // effect reads it with this same id).
+            version: selectedVersion.id,
           };
           savedId = await bibleDB.addNote(noteToAdd);
           savedNote = {id: savedId, ...noteToAdd};
@@ -344,6 +347,7 @@ export default function LectioScreen() {
     bookDisplay,
     chapterNum,
     verseNum,
+    selectedVersion.id,
     language,
     reference,
     toast,
