@@ -560,6 +560,24 @@ describe('R9-56 — the start (`initialize`) of an install from before', () => {
     ]);
   });
 
+  it('the start says how many it filled and how many it left unknown (the count only a device can give)', async () => {
+    const sqlite = await installedBefore();
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+
+    await start(sqlite);
+    const said = () => log.mock.calls.map(c => String(c[0]));
+    expect(said()).toContain(
+      '📝 Notes: version filled for 1 (0 shared by several versions), 1 left unknown',
+    );
+
+    // With nothing left to fill and nothing unknown, it says nothing.
+    sqlite.raw.prepare('DELETE FROM notes WHERE version IS NULL').run();
+    log.mockClear();
+    await start(sqlite);
+    expect(said().filter(l => l.includes('Notes: version'))).toEqual([]);
+    log.mockRestore();
+  });
+
   it('the second start alters nothing and writes nothing', async () => {
     const sqlite = await installedBefore();
     await start(sqlite);

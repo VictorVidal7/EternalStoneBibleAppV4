@@ -500,7 +500,14 @@ class BibleDatabase {
       // R9-56 — after the verses are in place. Never fatal: a note without
       // its version reads as it always did.
       try {
-        await this.fillNoteVersions();
+        const fill = await this.fillNoteVersions();
+        // The count of the notes left «not known» is only knowable on the
+        // device that holds them: this line is how it is read there.
+        if (fill.filled > 0 || fill.unmatched > 0) {
+          console.log(
+            `📝 Notes: version filled for ${fill.filled} (${fill.tied} shared by several versions), ${fill.unmatched} left unknown`,
+          );
+        }
       } catch (error) {
         console.warn('⚠️ fillNoteVersions failed (non-fatal)', error);
       }
