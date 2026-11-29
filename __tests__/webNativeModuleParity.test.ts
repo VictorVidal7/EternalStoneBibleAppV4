@@ -62,18 +62,16 @@ const ALLOWED_NATIVE_ONLY: Readonly<Record<string, readonly string[]>> = {
   // screen (index.web.tsx) is a different screen that does not use it. No
   // bare specifier resolves to it at runtime, so there is nothing to crash.
   'app/(tabs)/index.tsx': ['heroNudgeRoute'],
-  // R9-412, R9-457 (session 192) — two expo-router conventions that the
-  // router reads off the ROUTE module; no shared code imports them through a
-  // bare specifier, so nothing can resolve to a missing symbol. On web the
-  // route module is `_layout.web.tsx`, which keeps its own behaviour: it has
-  // no root fallback (a throw in a web root provider is still a blank page,
-  // as before R9-412) and no initial route under a cold link (the browser's
-  // own back works there; R9-457 is the Android system back). Bringing
-  // either to the web is a change to measure on the web, not a parity fix.
-  'app/_layout.tsx': ['ErrorBoundary', 'unstable_settings'],
-  // The component behind the `ErrorBoundary` export above. Its only importer
-  // is `app/_layout.tsx` (native), so no bare specifier reaches the web file.
-  'src/components/ErrorBoundary.tsx': ['RootErrorFallback'],
+  // R9-457 (session 192) — an expo-router convention the router reads off
+  // the ROUTE module; no shared code imports it through a bare specifier, so
+  // nothing can resolve to a missing symbol. On web the route module is
+  // `_layout.web.tsx`, which keeps no initial route under a cold link (the
+  // browser's own back works there; R9-457 is the Android system back).
+  // Bringing it to the web is a change to measure on the web, not a parity
+  // fix. (`ErrorBoundary` left this list in S193: the web exports its own
+  // root fallback since R9-412, and `RootErrorFallback` with it, so the gate
+  // now holds both.)
+  'app/_layout.tsx': ['unstable_settings'],
 };
 
 function walk(dir: string, out: string[] = []): string[] {

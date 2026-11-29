@@ -1,4 +1,4 @@
-import {Component, ErrorInfo, ReactNode, useState} from 'react';
+import {Component, ErrorInfo, ReactNode, useEffect, useState} from 'react';
 import {router} from 'expo-router';
 import {View, Text, StyleSheet, TouchableOpacity} from 'react-native';
 import {staticColors} from '@/styles/designTokens';
@@ -70,6 +70,32 @@ export class ErrorBoundary extends Component<Props, State> {
     }
     return this.props.children;
   }
+}
+
+/**
+ * R9-412 (web) — the twin of the native `RootErrorFallback`: the fallback
+ * `app/_layout.web.tsx` exports as its route `ErrorBoundary`. expo-router
+ * wraps the root layout in its `Try` and renders this with `{error, retry}`
+ * when one of the web root providers (above the boundary around
+ * `<AppContent />`) throws; without it the page went blank. It renders above
+ * every provider, so it only uses `useLanguage` (default context without
+ * one). `Try` has no `componentDidCatch`: this records the error, once per
+ * error.
+ */
+export function RootErrorFallback({
+  error,
+  retry,
+}: {
+  error: Error;
+  retry: () => Promise<void>;
+}) {
+  useEffect(() => {
+    logger.error('Unhandled render error caught by RootErrorFallback', error, {
+      component: 'RootErrorFallback',
+      action: 'render',
+    });
+  }, [error]);
+  return <ErrorFallbackScreen error={error} onRetry={() => void retry()} />;
 }
 
 function ErrorFallbackScreen({
