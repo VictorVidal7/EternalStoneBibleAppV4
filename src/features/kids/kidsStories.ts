@@ -130,7 +130,11 @@ export interface KidsSceneArt {
 export interface KidsScene {
   /** Stable slug `${storyId}-N` — also the i18n key `t.kids.stories[id].scenes[sceneId]`. */
   id: string;
-  /** 1-3 verses anchoring this scene, in reading order. Verified against bible-seed.db. */
+  /**
+   * 1-3 verses anchoring this scene, in reading order (five in
+   * `good-samaritan-1`, which tells a whole exchange). Verified against
+   * bible-seed.db. «Ver el versículo» shows them all.
+   */
   refs: readonly KidsRefKey[];
   art: KidsSceneArt;
 }
@@ -830,7 +834,17 @@ export const KIDS_STORIES: readonly KidsStory[] = [
     scenes: [
       {
         id: 'good-samaritan-1',
-        refs: ['Luke/10/29'],
+        // The scene tells the whole exchange that leads to the parable
+        // (R9-490): the question about eternal life (25), what the law
+        // commands (26-28) and «¿Y quién es mi prójimo?» (29). All five, in
+        // a row: with 26 left out, the answer of 27 reads as Jesus's.
+        refs: [
+          'Luke/10/25',
+          'Luke/10/26',
+          'Luke/10/27',
+          'Luke/10/28',
+          'Luke/10/29',
+        ],
         art: {
           sky: SKY_SAND,
           ground: 'sand',

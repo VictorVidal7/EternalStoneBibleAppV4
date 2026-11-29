@@ -261,6 +261,47 @@ describe('R9-489 — «Ver el versículo» muestra todos los versículos de la e
   });
 });
 
+describe('R9-489 / R9-490 — el buen samaritano, escena 1: la caja muestra lo que la escena cuenta (Lucas 10:25-29)', () => {
+  const REFS = [25, 26, 27, 28, 29].map(v => `Luke/10/${v}`);
+
+  it('la escena ancla los cinco versículos, seguidos', () => {
+    expect(getKidsStory('good-samaritan')?.scenes[0].refs).toEqual(REFS);
+  });
+
+  it.each([
+    [
+      'es',
+      'RVR1960',
+      'Lucas 10:25-29',
+      /heredar la vida eterna/,
+      /vida eterna/,
+    ],
+    ['en', 'WEB', 'Luke 10:25-29', /inherit eternal life/, /eternal life/],
+  ] as const)(
+    '%s (%s): «%s», con la pregunta por la vida eterna (10:25) y la del prójimo (10:29)',
+    async (lang, version, label, sceneSays, verseSays) => {
+      setReader(lang, version);
+      // What the scene tells (R9-490) is in verse 25, not in 29.
+      const sceneText =
+        mockTranslations[lang].kids.stories['good-samaritan'].scenes[
+          'good-samaritan-1'
+        ].text;
+      expect(sceneText).toMatch(sceneSays);
+      expect(seedRef('Luke/10/25', version)).toMatch(verseSays);
+      expect(seedRef('Luke/10/29', version)).not.toMatch(verseSays);
+
+      await showVerseOf('good-samaritan', 0);
+      expect(screen.getByText(label)).toBeTruthy();
+      for (const ref of REFS) {
+        expect(screen.getByText(seedRef(ref, version))).toBeTruthy();
+      }
+      for (const number of ['25', '26', '27', '28', '29']) {
+        expect(screen.getByText(number)).toBeTruthy();
+      }
+    },
+  );
+});
+
 describe('R9-489 — los datos: la caja de ninguna escena termina a media frase (base real)', () => {
   it.each(['RVR1960', 'WEB'])(
     '%s: todos los versículos de las 55 escenas existen, y el último que se muestra cierra la frase',
