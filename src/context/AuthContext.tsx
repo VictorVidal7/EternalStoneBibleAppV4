@@ -203,6 +203,98 @@ async function claimLocalStore(
   }
 }
 
+/**
+ * R9-268 — which Firebase account each Google account signed in as on this
+ * phone (`{[google id]: uid}`), written after every Google sign-in. The
+ * question is asked BEFORE the sign-in (R9-166), when the uid it will produce
+ * is not known; the Google account is. With it, a sign-in can tell an account
+ * that already made its first push here (`SyncEngine.initialBulkPushOver`),
+ * for which «Migrar» uploads nothing, and not ask it. Not read, not written,
+ * or a Google account never seen here: no uid, and the sign-in asks as it
+ * always did. It stays on the device (not in the backup).
+ */
+const GOOGLE_ACCOUNT_UIDS_KEY = '@auth_google_account_uids';
+
+/** The Google account's own id, from the shapes `extractGoogleProfile` reads. */
+export function extractGoogleId(signInResult: any): string | null {
+  const u = signInResult?.user ?? signInResult?.data?.user ?? null;
+  return typeof u?.id === 'string' && u.id !== '' ? u.id : null;
+}
+
+async function readGoogleAccountUids(): Promise<Map<string, string>> {
+  const known = new Map<string, string>();
+  const parsed: unknown = JSON.parse(
+    (await AsyncStorage.getItem(GOOGLE_ACCOUNT_UIDS_KEY)) ?? '{}',
+  );
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+    for (const [googleId, uid] of Object.entries(parsed)) {
+      if (typeof uid === 'string' && uid !== '') known.set(googleId, uid);
+    }
+  }
+  return known;
+}
+
+async function knownAccountUid(
+  googleId: string | null,
+): Promise<string | null> {
+  if (googleId === null) return null;
+  try {
+    return (await readGoogleAccountUids()).get(googleId) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** After a Google sign-in: `googleId` signed in as `uid` here. */
+function rememberGoogleAccount(
+  googleId: string | null,
+  uid: string,
+): Promise<void> {
+  if (googleId === null) return Promise.resolve();
+  return updateGoogleAccountUids(known => {
+    if (known.get(googleId) === uid) return false;
+    known.set(googleId, uid);
+    return true;
+  });
+}
+
+/** `uid` was deleted: no Google account signs in as it again. */
+function forgetGoogleAccount(uid: string): Promise<void> {
+  return updateGoogleAccountUids(known => {
+    let changed = false;
+    known.forEach((knownUid, googleId) => {
+      if (knownUid === uid) changed = known.delete(googleId) || changed;
+    });
+    return changed;
+  });
+}
+
+/** Best-effort: `change` says whether it changed anything worth writing. */
+async function updateGoogleAccountUids(
+  change: (known: Map<string, string>) => boolean,
+): Promise<void> {
+  try {
+    let known: Map<string, string>;
+    try {
+      known = await readGoogleAccountUids();
+    } catch {
+      // Unreadable or not a map: started again, with what this sign-in knows.
+      known = new Map();
+    }
+    if (!change(known)) return;
+    const record: Record<string, string> = {};
+    known.forEach((uid, googleId) => {
+      record[googleId] = uid;
+    });
+    await AsyncStorage.setItem(GOOGLE_ACCOUNT_UIDS_KEY, JSON.stringify(record));
+  } catch (err) {
+    logger.warn('AuthProvider: could not record the Google account', {
+      component: 'AuthProvider',
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 // Modular API (v26) — the require() returns named functions taking the
@@ -432,6 +524,22 @@ export function AuthProvider({children}: AuthProviderProps) {
     migrationResolveRef.current?.(wantMigrate);
     migrationResolveRef.current = null;
   }, []);
+  // R9-268 — the notice an account gets INSTEAD of the question when «Migrar»
+  // would upload nothing for it (see `signInWithGoogle`): one button, and the
+  // sign-in goes on once it is read.
+  const [notAddedNotice, setNotAddedNotice] = useState(false);
+  const notAddedResolveRef = useRef<(() => void) | null>(null);
+  const tellNotAdded = useCallback((): Promise<void> => {
+    return new Promise(resolve => {
+      notAddedResolveRef.current = resolve;
+      setNotAddedNotice(true);
+    });
+  }, []);
+  const resolveNotAddedNotice = useCallback(() => {
+    setNotAddedNotice(false);
+    notAddedResolveRef.current?.();
+    notAddedResolveRef.current = null;
+  }, []);
 
   useEffect(() => {
     const gs = getGoogleSignin();
@@ -547,6 +655,42 @@ export function AuthProvider({children}: AuthProviderProps) {
     // R9-158 — unknown (unreadable, or its last claim never reached disk) is
     // another owner's on every branch below: it is neither `null` nor a uid.
     const previousOwner = await getLocalStoreOwner(storeClaims.current);
+    // R9-268 — an account that already made its first push on this phone (or
+    // declined it) is not asked «¿Migrar?»: the bulk push runs once per
+    // account, so its «Migrar» uploaded nothing, and the text promised it
+    // would. Which account this is going to be is not known yet (the uid
+    // comes with the sign-in); the Google account is, and what it signed in
+    // as here before (`returning`). Not with the owner unknown: there the
+    // question decides what happens to the edits the engine holds (R9-664).
+    const googleId = extractGoogleId(result);
+    const returning = await knownAccountUid(googleId);
+    const pushOver =
+      returning !== null &&
+      previousOwner !== UNKNOWN_STORE_OWNER &&
+      (await getSyncEngine()?.initialBulkPushOver(returning)) === true;
+    // What that account gets instead of the question; resolves as the
+    // question would (`true`: nothing of the store goes into it).
+    // - The store is its own (or nobody's): nothing to say. What it edited
+    //   signed out is in the queue under its uid and goes up as always.
+    //   `returning` is a guess until the sign-in is over: should it produce
+    //   ANOTHER account (this one was deleted elsewhere and made again), that
+    //   one was never asked, and its bulk push is skipped.
+    // - The store is another account's: it is told that the data here is not
+    //   added to its own, and the skip is queued as for «Solo iniciar sesión»
+    //   (it also drops a retry list that would push the other owner's rows).
+    let expectsReturning = false;
+    const insteadOfAsking = async (): Promise<boolean> => {
+      if (previousOwner === null || previousOwner === returning) {
+        expectsReturning = true;
+        pendingSkip = getSyncEngine()?.queueSkipNextBulkPush(
+          null,
+          returning ?? undefined,
+        );
+        return false;
+      }
+      await tellNotAdded();
+      return true;
+    };
     // The store belongs to a DIFFERENT account than the one signing in: the
     // person in front of the phone is not the one whose notes are on it, and
     // the engine is about to bulk-push all of them into the incoming account.
@@ -567,6 +711,7 @@ export function AuthProvider({children}: AuthProviderProps) {
         // of 0 does not say there is nothing to ask about.
         const unread = localData.some(d => d.unread);
         if (total === 0 && !unread) return false;
+        if (pushOver) return await insteadOfAsking();
         if (
           await askMigration(
             unread ? null : total,
@@ -621,10 +766,13 @@ export function AuthProvider({children}: AuthProviderProps) {
         // the person said so above. The skip is queued only now — armed
         // before a link that then fails, it would outlive this attempt and
         // swallow the bulk push of whichever account starts the engine next.
-        if (declined) skipBulkPush(String(current.uid));
+        // R9-268 — or nobody was asked because another account was expected
+        // (`insteadOfAsking`): this one is new, and it is not that one.
+        if (declined || expectsReturning) skipBulkPush(String(current.uid));
         pendingAdoption?.settle(String(current.uid));
         await claimLocalStore(current.uid, storeClaims.current);
         if (keepsLocal) await adoptNoAccountPrep(current.uid);
+        await rememberGoogleAccount(googleId, String(current.uid));
 
         // linkWithCredential doesn't copy the Google profile onto the
         // Firebase user the way a fresh signInWithCredential does, so
@@ -663,6 +811,8 @@ export function AuthProvider({children}: AuthProviderProps) {
         if (err?.code !== 'auth/credential-already-in-use') {
           resumeDeletionSkip?.();
           pendingAdoption?.settle(null);
+          // R9-268 — the skip `insteadOfAsking` left for this attempt.
+          pendingSkip?.settle(null);
           throw err;
         }
         logger.warn('Google credential already linked, signing in directly', {
@@ -690,7 +840,10 @@ export function AuthProvider({children}: AuthProviderProps) {
             const total = localData.reduce((acc, d) => acc + d.count, 0);
             // R9-265 — as in `declinesPreviousOwnersData`.
             const unread = localData.some(d => d.unread);
-            if (total > 0 || unread) {
+            if (pushOver && (total > 0 || unread)) {
+              // R9-268 — the store is nobody's here: nothing is said.
+              await insteadOfAsking();
+            } else if (total > 0 || unread) {
               const wantMigrate = await askMigration(unread ? null : total);
               if (!wantMigrate) {
                 skipBulkPush();
@@ -742,6 +895,13 @@ export function AuthProvider({children}: AuthProviderProps) {
       throw err;
     }
     const signedIn = authMod().currentUser;
+    if (signedIn?.uid && expectsReturning) {
+      // R9-268 — the account expected came, and the skip left for any other
+      // goes; another one keeps it (it was never asked), and the Mesa «sin
+      // cuenta» stays where it is, as with a sign-in that declined.
+      if (String(signedIn.uid) === returning) pendingSkip?.settle(null);
+      else keepsLocal = false;
+    }
     if (signedIn?.uid) pendingSkip?.settle(String(signedIn.uid));
     if (signedIn?.uid) pendingAdoption?.settle(String(signedIn.uid));
     // R9-130 — the ONLY place an existing account (the collision branch) or a
@@ -752,12 +912,15 @@ export function AuthProvider({children}: AuthProviderProps) {
       await claimLocalStore(signedIn.uid, storeClaims.current);
     }
     if (signedIn?.uid && keepsLocal) await adoptNoAccountPrep(signedIn.uid);
+    if (signedIn?.uid) {
+      await rememberGoogleAccount(googleId, String(signedIn.uid));
+    }
     // Same reasoning as the linked-anonymous-account return above: return
     // the fresh user directly instead of making the caller read `user`
     // from context, which won't reflect this sign-in until the
     // onAuthStateChanged listener fires and this provider re-renders.
     return mapFirebaseUser(authMod().currentUser);
-  }, [askMigration]);
+  }, [askMigration, tellNotAdded]);
 
   const signOut = useCallback(async () => {
     const authMod = getAuth();
@@ -922,6 +1085,9 @@ export function AuthProvider({children}: AuthProviderProps) {
     // gets nothing (nobody signs in as it) and is still asked about.
     await releasePrepAccount(uid);
     await claimLocalStore(DELETED_STORE_OWNER, storeClaims.current);
+    // R9-268 — its Google account is no longer known here as this uid: signed
+    // in again it is a new account, and it is asked like one.
+    await forgetGoogleAccount(uid);
 
     if (gs) {
       try {
@@ -971,6 +1137,16 @@ export function AuthProvider({children}: AuthProviderProps) {
         onConfirm={() => resolveMigrationPrompt(true)}
         onCancel={() => resolveMigrationPrompt(false)}
         icon="cloud-upload-outline"
+      />
+      {/* R9-268 — said instead of asking; no `cancelLabel`: one button. */}
+      <ConfirmDialog
+        visible={notAddedNotice}
+        title={t.conflicts.migrationNotAddedTitle}
+        message={t.conflicts.migrationNotAddedBody}
+        confirmLabel={t.ok}
+        onConfirm={resolveNotAddedNotice}
+        onCancel={resolveNotAddedNotice}
+        icon="information-circle-outline"
       />
     </AuthContext.Provider>
   );

@@ -856,8 +856,10 @@ export class SyncEngine {
    *  R9-127 — it carries the account it was asked for: only that uid's
    *  `start()` takes it. `uid: null` is a sign-in still in flight (its uid
    *  unknown yet); see `queueSkipNextBulkPush`. A bare boolean was taken by
-   *  the next `start()` of ANY uid, and its 'skip' is honoured for good. */
-  private skipNextBulkPush: {uid: string | null} | null = null;
+   *  the next `start()` of ANY uid, and its 'skip' is honoured for good.
+   *
+   *  R9-268 — `except`: the one account whose `start()` does not take it. */
+  private skipNextBulkPush: {uid: string | null; except?: string} | null = null;
   /** R9-127 — the skip an account deletion leaves for whichever account
    *  starts next (see `queueSkipAfterAccountDeletion`). Apart from the one
    *  above, so an answer given in a sign-in never drops it. */
@@ -3465,11 +3467,21 @@ export class SyncEngine {
    * `settle(null)` drops it when the sign-in failed, so it does not outlive
    * the attempt it was answered in. A handle whose skip was already taken,
    * or replaced by a later one, does nothing.
+   *
+   * R9-268 — `except`: a sign-in that asked nothing because the account is
+   * expected to be `except` (it already made its first push here, so nothing
+   * of the store goes up with it). The skip is for any OTHER account that
+   * sign-in turns out to produce: that one was never asked, and its bulk push
+   * would upload the store. `except`'s own `start()` leaves it, and the caller
+   * drops it (`settle(null)`) once the sign-in produced that account.
    */
-  queueSkipNextBulkPush(uid: string | null = null): {
+  queueSkipNextBulkPush(
+    uid: string | null = null,
+    except?: string,
+  ): {
     settle: (uid: string | null) => void;
   } {
-    const skip = {uid};
+    const skip = {uid, except};
     this.skipNextBulkPush = skip;
     return {
       settle: settledUid => {
@@ -3478,6 +3490,22 @@ export class SyncEngine {
         else if (skip.uid === null) skip.uid = settledUid;
       },
     };
+  }
+
+  /**
+   * R9-268 — whether `uid`'s first push on this device is over: made (`'2'`)
+   * or declined (`'skip'`). From then on a «Migrar» uploads nothing of the
+   * store for it (see `runInitialBulkPush`: the retry list at most), so
+   * `AuthContext` does not ask it the question. Not read, or the legacy `'1'`
+   * (pushed once more, see `BULK_PUSH_DONE_VALUE`): false, and it is asked.
+   */
+  async initialBulkPushOver(uid: string): Promise<boolean> {
+    try {
+      const flag = await AsyncStorage.getItem(`${BULK_PUSH_FLAG_PREFIX}${uid}`);
+      return flag === BULK_PUSH_DONE_VALUE || flag === BULK_PUSH_SKIP_VALUE;
+    } catch {
+      return false;
+    }
   }
 
   /**
@@ -4194,7 +4222,10 @@ export class SyncEngine {
     // R9-127 — only the account it was asked for (or the sign-in still in
     // flight it was armed for) takes it; another uid's start leaves it. The
     // deletion skip is for whichever account starts next.
-    const own = skip !== null && (skip.uid === null || skip.uid === uid);
+    const own =
+      skip !== null &&
+      (skip.uid === null || skip.uid === uid) &&
+      skip.except !== uid;
     if (own || this.deletionSkip) {
       // User opted out of migrating their local-only data into this
       // (existing) Google account. Persist the flag so subsequent

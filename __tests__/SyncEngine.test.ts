@@ -2475,6 +2475,75 @@ describe('queueSkipNextBulkPush', () => {
     const flag = await AsyncStorage.getItem('@sync_first_push_done:uid-skip');
     expect(flag).toBe('skip');
   });
+
+  // R9-268 — el skip que deja un inicio de sesion que no pregunto porque
+  // esperaba a una cuenta: es para cualquier OTRA que ese inicio produzca.
+  it('R9-268 — con `except`, la cuenta esperada no lo toma (su retry list sigue) y cualquier otra si', async () => {
+    const caso = async (uid: string) => {
+      const esperada = `uid-268-esperada-${uid}`;
+      const entra = uid === 'esperada' ? esperada : `uid-268-${uid}`;
+      // La esperada ya hizo su primer push, y le quedo una coleccion por subir.
+      await AsyncStorage.setItem(`@sync_first_push_done:${esperada}`, '2');
+      await AsyncStorage.setItem(
+        `@sync_first_push_retry:${esperada}`,
+        JSON.stringify(['test']),
+      );
+      const engine = new SyncEngine();
+      const {adapter, localStore} = makeAdapter();
+      localStore.set('only-local', {value: 'x', updatedAt: 1});
+      engine.register(adapter);
+      const skip = engine.queueSkipNextBulkPush(null, esperada);
+      await engine.start(entra);
+      await drain();
+      await engine.__flushForTests();
+      await drain();
+      const r = {
+        subio: mockDocSets.filter(d => d.path === `users/${entra}/test`).length,
+        flag: await AsyncStorage.getItem(`@sync_first_push_done:${entra}`),
+      };
+      // El que lo pidio lo suelta cuando la cuenta esperada entro.
+      skip.settle(null);
+      engine.stop();
+      await flush();
+      return r;
+    };
+    // Sin `except`: la esperada lo toma (`subio: 0`, `flag: 'skip'`).
+    expect({
+      esperada: await caso('esperada'),
+      otra: await caso('otra'),
+    }).toEqual({
+      esperada: {subio: 1, flag: '2'},
+      otra: {subio: 0, flag: 'skip'},
+    });
+  });
+
+  it('R9-268 — initialBulkPushOver: hecho o declinado si; sin flag, con el `1` de antes o ilegible, no', async () => {
+    const engine = new SyncEngine();
+    const flag = (uid: string) => `@sync_first_push_done:${uid}`;
+    await AsyncStorage.setItem(flag('u268-hecho'), '2');
+    await AsyncStorage.setItem(flag('u268-declinado'), 'skip');
+    await AsyncStorage.setItem(flag('u268-viejo'), '1');
+    const leido = {
+      hecho: await engine.initialBulkPushOver('u268-hecho'),
+      declinado: await engine.initialBulkPushOver('u268-declinado'),
+      viejo: await engine.initialBulkPushOver('u268-viejo'),
+      sinFlag: await engine.initialBulkPushOver('u268-sin-flag'),
+    };
+    const getItemMock = AsyncStorage.getItem as unknown as jest.Mock;
+    const realGet = getItemMock.getMockImplementation()!;
+    getItemMock.mockImplementation(async () => {
+      throw new Error('disco');
+    });
+    const ilegible = await engine.initialBulkPushOver('u268-hecho');
+    getItemMock.mockImplementation(realGet);
+    expect({...leido, ilegible}).toEqual({
+      hecho: true,
+      declinado: true,
+      viejo: false,
+      sinFlag: false,
+      ilegible: false,
+    });
+  });
 });
 
 describe('fetchResolvedConflicts (Sprint 49)', () => {
