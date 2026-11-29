@@ -214,5 +214,13 @@ const styles = StyleSheet.create({
     // which is what actually made "Importar y" / "reemplazar" look
     // lopsided next to a centered "Cancelar" — not the box height.
     textAlign: 'center',
+    // R9-675 — the label takes the button's whole width instead of hugging
+    // its text (the button centers its child). Content-sized, with
+    // `adjustsFontSizeToFit` on, Android laid «Seguir aquí» out one line tall
+    // (245×60 px in a 468-px button, font scale 1.0) and then drew it wrapped:
+    // only «Seguir» showed. At the button's width a short label has room to
+    // spare, and a long one is measured at the width it is drawn, so both of
+    // its lines show.
+    alignSelf: 'stretch',
   },
 });

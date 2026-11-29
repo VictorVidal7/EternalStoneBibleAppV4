@@ -122,6 +122,30 @@ describe('ConfirmDialog', () => {
     }
   });
 
+  // R9-675 — «Seguir aquí» showed as «Seguir»: the label hugged its text
+  // inside a centering button, was laid out one line tall and drawn wrapped
+  // (Android, font scale 1.0). Jest has no layout engine: this pins the
+  // property that gives each label the button's full width, not the drawing.
+  it('each label spans its button (alignSelf stretch), so a wrapped label shows both lines', () => {
+    const {getByText} = render(
+      <ConfirmDialog
+        visible
+        title="¿Salir sin guardar?"
+        message="m"
+        confirmLabel="Salir"
+        cancelLabel="Seguir aquí"
+        onConfirm={() => {}}
+        onCancel={() => {}}
+        destructive
+      />,
+    );
+    for (const label of ['Seguir aquí', 'Salir']) {
+      const node = getByText(label);
+      expect(flattenStyle(node.props.style).alignSelf).toBe('stretch');
+      expect(node.props.numberOfLines).toBe(2);
+    }
+  });
+
   it('gives the confirm and cancel buttons the same minHeight so a short label never renders squat next to a wrapped one', () => {
     const {getAllByRole} = render(
       <ConfirmDialog
