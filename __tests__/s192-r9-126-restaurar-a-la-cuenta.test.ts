@@ -2098,5 +2098,97 @@ describe('R9-126 opción B — restaurar un respaldo lleva lo restaurado a la cu
       ]);
       A.stop();
     });
+
+    // R9-671 (rC9) — la guarda «el mazo no sube si AsyncStorage falló» no
+    // tenía prueba (374 de 374 verdes sin ella). El mazo vive en AsyncStorage:
+    // subido con su escritura local fallida, la nube quedaba adelante de lo
+    // que el teléfono tiene. Desde R9-668 la guarda es retirar sus entradas.
+    describe('R9-671 rC9 — el `multiSet` del respaldo falla', () => {
+      const subidasDelMazo = () =>
+        mockDocSets
+          .filter(s => s.path.endsWith('/memoryCards'))
+          .map(s => resumen('memoryCards', s.data as Data));
+
+      it('el mazo no sube (el teléfono no lo tiene), y lo de SQLite sí', async () => {
+        const uid = 'u-671-rc9';
+        const A = await aSincronizado(uid);
+        let fallos = 0;
+        let subidasAntesDelFallo = -1;
+        const quitar = puertaEnMultiSet(MAZO, async () => {
+          fallos += 1;
+          // El `multiSet` tarda en fallar, y el motor (en línea) tiene tiempo
+          // de sobra para vaciar la cola: lo encolado espera al import.
+          await vaciar(A);
+          subidasAntesDelFallo = mockDocSets.length;
+          throw new Error('disco lleno');
+        });
+        const res = await importBackup(respaldo(ayer));
+        quitar();
+        await vaciar(A);
+        relojes.sello = selloDe();
+
+        expect({
+          fallos,
+          subidasAntesDelFallo,
+          fallo: res.asyncStorageWriteFailed,
+          local: await estadoA(),
+          cola: estadoCola(A),
+          nube: await estadoNube(uid),
+          subidasDelMazo: subidasDelMazo(),
+        }).toEqual({
+          fallos: 1, // CONTROL: falló el `multiSet` del respaldo, no la cola
+          subidasAntesDelFallo: 0,
+          fallo: true,
+          local: {...todas('W@sello'), memoryCards: 'N@haceUnaHora'},
+          cola: [],
+          // CONTROL: lo de SQLite subió, con el motor en línea todo el rato.
+          nube: {...todas('W@sello'), memoryCards: 'N@haceUnaHora'},
+          subidasDelMazo: [],
+        });
+        A.stop();
+      });
+
+      it('y la edición de la tarjeta que esperaba en la cola sigue ahí, y sube ella', async () => {
+        const uid = 'u-671-rc9-edicion';
+        const A = await aSincronizado(uid);
+        A.__setOnlineForTests(false);
+        // Sin red, el usuario repasó la tarjeta hace cinco minutos.
+        relojes.hace5min = T0 - 5 * 60_000;
+        const repasada = remotos('L', relojes.hace5min).memoryCards;
+        await mazoEspejo.applyRemoteUpsert(CARTA_ID, repasada as never);
+        A.queueWrite('memoryCards', CARTA_ID, repasada);
+        await settle();
+        const quitar = puertaEnMultiSet(MAZO, async () => {
+          throw new Error('disco lleno');
+        });
+        const res = await importBackup(respaldo(ayer));
+        quitar();
+        await settle();
+        relojes.sello = selloDe();
+        const sinRed = estadoCola(A);
+        A.__setOnlineForTests(true);
+        await vaciar(A);
+
+        expect({
+          fallo: res.asyncStorageWriteFailed,
+          sinRed,
+          local: await estadoA(),
+          nube: await estadoNube(uid),
+          subidasDelMazo: subidasDelMazo(),
+        }).toEqual({
+          fallo: true,
+          sinRed: [
+            `${uid}/memoryCards=L@hace5min`,
+            `${uid}/favorites=W@sello`,
+            `${uid}/notes=W@sello`,
+            `${uid}/highlights=W@sello`,
+          ],
+          local: {...todas('W@sello'), memoryCards: 'L@hace5min'},
+          nube: {...todas('W@sello'), memoryCards: 'L@hace5min'},
+          subidasDelMazo: ['L@hace5min'],
+        });
+        A.stop();
+      });
+    });
   });
 });
