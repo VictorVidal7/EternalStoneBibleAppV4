@@ -437,6 +437,82 @@ describe('R9-564 — the reference chip saves only a changed draft', () => {
   });
 });
 
+describe('R9-672 — GUARDAR saves only a changed draft (the same «changed» as the chip)', () => {
+  const addNote = () =>
+    jest.requireMock('../src/lib/database').bibleDB.addNote as jest.Mock;
+  const pressSave = async (r: ReturnType<typeof render>) => {
+    fireEvent.press(r.getByText(t.notes.saveNote));
+    await settle();
+  };
+
+  beforeEach(() => addNote().mockClear());
+
+  it('an unchanged note: GUARDAR closes without writing (no update, no sync write)', async () => {
+    mockStored = STORED;
+    const r = await openNoteSheet();
+    await pressSave(r);
+
+    expect(mockUpdateNote).not.toHaveBeenCalled();
+    expect(mockQueueWrite).not.toHaveBeenCalled();
+    expect(noteModal(r)).toBeUndefined();
+    r.unmount();
+  });
+
+  it('only spaces added at the end: unchanged, it closes without writing', async () => {
+    mockStored = STORED;
+    const r = await openNoteSheet();
+    fireEvent.changeText(
+      r.getByDisplayValue('nota guardada'),
+      'nota guardada  ',
+    );
+    await settle(5);
+    await pressSave(r);
+
+    expect(mockUpdateNote).not.toHaveBeenCalled();
+    expect(mockQueueWrite).not.toHaveBeenCalled();
+    expect(noteModal(r)).toBeUndefined();
+    r.unmount();
+  });
+
+  it('control — an edited note: GUARDAR saves it (one update, one sync write) and closes', async () => {
+    mockStored = STORED;
+    const r = await openNoteSheet();
+    fireEvent.changeText(
+      r.getByDisplayValue('nota guardada'),
+      'nota guardada y más',
+    );
+    await settle(5);
+    await pressSave(r);
+
+    expect(mockUpdateNote).toHaveBeenCalledWith('n1', 'nota guardada y más');
+    expect(mockQueueWrite).toHaveBeenCalledTimes(1);
+    expect(noteModal(r)).toBeUndefined();
+    r.unmount();
+  });
+
+  it('control — a new note: empty, GUARDAR is disabled and writes nothing; typed, it adds one', async () => {
+    const r = await openNoteSheet();
+    await pressSave(r);
+    expect(addNote()).not.toHaveBeenCalled();
+    expect(mockQueueWrite).not.toHaveBeenCalled();
+    expect(noteModal(r)).toBeDefined();
+
+    fireEvent.changeText(
+      r.getByPlaceholderText(t.notes.placeholder),
+      'una nota nueva',
+    );
+    await settle(5);
+    await pressSave(r);
+    expect(addNote()).toHaveBeenCalledTimes(1);
+    expect(addNote()).toHaveBeenCalledWith(
+      expect.objectContaining({note: 'una nota nueva'}),
+    );
+    expect(mockQueueWrite).toHaveBeenCalledTimes(1);
+    expect(noteModal(r)).toBeUndefined();
+    r.unmount();
+  });
+});
+
 describe('R9-565 — a link to another book with the sheet open', () => {
   it('the header keeps the book of the note, not the book of the new route', async () => {
     mockStored = STORED;
