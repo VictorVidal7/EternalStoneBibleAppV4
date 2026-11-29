@@ -21,6 +21,8 @@ import {
   BibleVersionProvider,
   useBibleVersion,
 } from '../src/hooks/useBibleVersion';
+import {getPrepNotes, savePrepNote} from '../src/features/study/prepNotesStore';
+import {buildPrepTable} from '../src/features/study/prepTable';
 
 let mockRouteParams: Record<string, string> = {};
 jest.mock('expo-router', () => {
@@ -89,8 +91,13 @@ jest.mock('@lib/database/originals-download-service', () => ({
   isOriginalsUpdateAvailable: jest.fn(async () => false),
 }));
 const MOCK_INSTALLED = ['RVR1960', 'WEB'];
-// A verse read for this version waits here until the test releases it.
-let mockHeld: {version: string; waiting: (() => void)[]} | null = null;
+// A verse read for this version (or this verse number) waits here until the
+// test releases it.
+let mockHeld: {
+  version?: string;
+  verse?: number;
+  waiting: (() => void)[];
+} | null = null;
 jest.mock('../src/lib/database', () => {
   const db = {
     initialize: jest.fn(async () => {}),
@@ -100,7 +107,10 @@ jest.mock('../src/lib/database', () => {
     })),
     getVerse: jest.fn(
       async (_b: number, _c: number, v: number, version: string) => {
-        if (mockHeld && mockHeld.version === version) {
+        if (
+          mockHeld &&
+          (mockHeld.version === version || mockHeld.verse === v)
+        ) {
           await new Promise<void>(resolve => {
             mockHeld!.waiting.push(resolve);
           });
@@ -235,6 +245,73 @@ describe('R9-558 — the Mesa follows the reader version, not the disk key', () 
     await settle();
     expect(screen.getByText(/Texto WEB 16/)).toBeTruthy();
     expect(option().props.accessibilityState).toMatchObject({selected: true});
+  });
+
+  // The guard above keeps the notes of a reload of the SAME passage. The
+  // focus re-read also runs when the range moves, and puts the OTHER
+  // passage's notes (and its stored template) on screen before that
+  // passage's load lands. Back on the first passage, its load then took the
+  // screen for its own and kept the other passage's template: typing there
+  // stamped it on an entry that had none.
+  it('range A → B → A before B loads: A keeps its own template (B has a stored one)', async () => {
+    const keyA = buildPrepTable('John', 3, 16, 16, {
+      maxCrossRefs: 12,
+    })!.passageKey;
+    const keyB = buildPrepTable('John', 3, 16, 17, {
+      maxCrossRefs: 12,
+    })!.passageKey;
+    await savePrepNote(keyB, 'bigIdea', 'Idea de B', undefined, 'narrative');
+    mount();
+    await settle();
+    const selected = (id: 'narrative' | 'expository') => {
+      const tpl = p.templates[id];
+      return screen.getByLabelText(`${tpl.label} — ${tpl.description}`).props
+        .accessibilityState?.selected;
+    };
+    expect(selected('expository')).toBe(true);
+
+    // B's load waits on verse 17; the focus re-read of B lands meanwhile.
+    mockHeld = {verse: 17, waiting: []};
+    await act(async () => {
+      fireEvent.press(
+        screen.getByLabelText(`${p.increase} ${p.rangeEndLabel}`),
+      );
+    });
+    await settle();
+    const held = mockHeld as {waiting: (() => void)[]};
+    expect(held.waiting.length).toBeGreaterThan(0);
+    // B's stored template is on screen (its notes hide the picker).
+    expect(screen.queryByLabelText(p.sections.tension.label)).not.toBeNull();
+
+    await act(async () => {
+      fireEvent.press(
+        screen.getByLabelText(`${p.decrease} ${p.rangeEndLabel}`),
+      );
+    });
+    await settle();
+    mockHeld = null;
+    await act(async () => {
+      held.waiting.forEach(release => release());
+    });
+    await settle();
+    expect(selected('expository')).toBe(true);
+    expect(screen.queryByLabelText(p.sections.tension.label)).toBeNull();
+
+    await act(async () => {
+      fireEvent.changeText(
+        screen.getByLabelText(p.sections.bigIdea.label),
+        'Escrito en A',
+      );
+    });
+    await act(async () => {
+      await new Promise(r => setTimeout(r, 900));
+    });
+    await settle();
+    const storedA = await getPrepNotes(keyA);
+    expect(storedA.sections.bigIdea).toBe('Escrito en A');
+    expect(storedA.template).toBe('expository');
+    // B is untouched.
+    expect((await getPrepNotes(keyB)).template).toBe('narrative');
   });
 
   // Behaviour change, on purpose: with no saved pick the Mesa used to fall

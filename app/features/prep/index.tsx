@@ -384,8 +384,11 @@ export default function PrepTableScreen() {
   const draftsPassageKeyRef = useRef<string | null>(null);
   /**
    * R9-558 — the passage whose notes, template and self-review a `load()`
-   * last applied. A later load of the SAME passage (only the version moved)
-   * leaves them as they are on screen.
+   * last applied. A later load of the SAME passage key leaves them as they
+   * are on screen: the version moved, or `isPremium` did (it rebuilds
+   * `table` with the same key). The focus re-read clears it when it puts
+   * ANOTHER passage's notes on screen (the range moved before that load
+   * landed), so the next load applies its own passage's in full.
    */
   const notesLoadedForRef = useRef<string | null>(null);
   /** R9-648 — pushes the debounced save still pending (see `flushDrafts`). */
@@ -472,8 +475,9 @@ export default function PrepTableScreen() {
     [noteInputRefs],
   );
   // Tanda "plantillas de sermón" — the CURRENT entry's homiletic structure.
-  // Resolved from storage in `load()` (unconditionally, so switching passages
-  // never leaks a stale choice); the narrow refocus effect below only adopts
+  // Resolved from storage in `load()` (whenever it applies the notes, so
+  // switching passages never leaks a stale choice — R9-558: not on a reload
+  // of the same passage); the narrow refocus effect below only adopts
   // a NEWLY-persisted template, never resetting an as-yet-unsaved pick made
   // via the picker. See its own comment for why the two are asymmetric.
   const [template, setTemplate] = useState<PrepTemplateId>(
@@ -571,7 +575,7 @@ export default function PrepTableScreen() {
     // the user's sermon, hand-written, with no cloud copy.
     //
     // A monotonic run id is what this needs rather than a passageKey
-    // comparison: `load` also depends on `params.version`, so two runs can
+    // comparison: `load` also depends on `mesaVersion`, so two runs can
     // legitimately share a passage and still need the later one to win.
     const runId = ++loadRunRef.current;
     const isStale = () => loadRunRef.current !== runId;
@@ -725,11 +729,11 @@ export default function PrepTableScreen() {
         notesLoadedForRef.current = table.passageKey;
         adoptSyncedNotes(table.passageKey, saved);
         setSelfReview(notes.selfReview);
-        // Unconditional (unlike the narrow refocus effect below): this is a
-        // whole-passage (re)load, possibly for a DIFFERENT passageKey than
-        // before (the range stepper just moved), so it must always resolve
-        // to THAT entry's own stored template — never carry over a stale
-        // pick.
+        // Whenever this load applies the notes (see `notesLoadedForRef`), and
+        // unlike the narrow refocus effect below: it may be for a DIFFERENT
+        // passageKey than before (the range stepper just moved), so it
+        // resolves to THAT entry's own stored template — never carries over
+        // a stale pick.
         setTemplate(saved.template ?? DEFAULT_PREP_TEMPLATE);
       }
       setVersionLabel(versionAbbrev(version));
@@ -794,6 +798,13 @@ export default function PrepTableScreen() {
           setDrafts(saved.sections);
           draftsPassageKeyRef.current = key;
           adoptSyncedNotes(key, saved);
+          // R9-558 — the screen now holds THIS passage's notes, which may not
+          // be the passage a load last applied (the range moved and its load
+          // has not landed). That load's claim no longer holds: without this,
+          // going back to that passage kept this one's template on screen,
+          // and the next keystroke stamped it on an entry that had none.
+          if (notesLoadedForRef.current !== key)
+            notesLoadedForRef.current = null;
           // CONDITIONAL, unlike `load()` above: a focus round-trip (e.g. to
           // the illustrations bank and back) must adopt a template another
           // screen just PERSISTED for this SAME entry, but must never reset
