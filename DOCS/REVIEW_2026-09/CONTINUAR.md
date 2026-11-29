@@ -1373,6 +1373,19 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     una vez como el cliente de ahora; carril 13). La 2 no: decide de quién es la foto del anónimo (`R9-135`). Si no
     cierra: salen `ad187157` y `eaa2a03a`, y `R9-666` sigue abierto. Aceptar el residuo es de Victor.
   - **I-3 e I-4: hallazgos nuevos, ola 5** (`R9-687`, `R9-688`), para Victor (§8).
+- **Cómo se baja de acá a cero (delegación de Victor del 2026-11-29, la 193d: «lo dejo a tu mejor consideración»;
+  Victor puede cambiarlo).** Porqué: en sync y dinero cada arreglo revisado abre casi tantos hallazgos como cierra (la
+  ola 4 cerró lo grave y dejó el total plano).
+  1. **La meta no es 0 abiertos: es 0 en P1 + P2 y todo P3 con destino decidido** (arreglar, aceptar o esperar algo
+     externo).
+  2. **Triaje de los P3 ANTES de la ola 5**, hecho por el orquestador con su porqué escrito: aceptar lo angosto donde
+     nadie pierde nada y se cura solo; fusionar por familia. Lo que nunca va por defecto (dinero, contenido bíblico o
+     teológico, lo legal, borrar datos) se le lleva a Victor en UNA lista, no de a uno.
+  3. **La ola 5 es de áreas tranquilas** (pantallas, contenido, pruebas, textos): P3 que no abren vecinos.
+  4. **Sync y dinero no se tocan más salvo por un P2** o por lo que mida el emulador. Sus hallazgos nuevos quedan
+     numerados y esperan esa medida.
+  5. **Una sesión de emulador después de la ola 4:** la compuerta de `fromCache: false` (antes de publicar), `R9-135`,
+     `R9-136`, `R9-679`, `R9-680`, `R9-686`, `R9-690` y lo de `detail/PENDIENTES-EN-VIVO.md`.
 - **Decisiones por defecto de la ola 4 (la 193; Victor puede cambiarlas).** Las de dinero y contenido bíblico van
   marcadas ⚠️. Fuente: `_scratch/S193-informes.md`, la sección de cada carril.
   - **Carril 1:** `R9-664` (a): lo retenido lo decide la respuesta al «Migrar», no la marca (DESVÍO; ninguna clave
@@ -1511,9 +1524,11 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   - ⚠️ **El borrador de las 11 citas de Niños (`R9-677`, delegada 5):** antes y después, cada una RESTANDO; lo ve
     Victor antes del merge de su arreglo (ola 5).
 
-- **De la 192e (emulador), lo que espera a Victor:** tocar «Borrar» en el diálogo de Firebase que quedó abierto con
-  `5e8f…` (`R9-551`; la llave propia vive solo en `android/app/debug.keystore`, copia en `keystores/essb-debug.jks`: un
-  `expo prebuild --clean` la pisa); cambiar la contraseña de la cuenta de prueba (se pegó en el chat); `adb shell pm
+- **De la 192e (emulador), lo que espera a Victor:** ~~tocar «Borrar» en el diálogo de Firebase que quedó abierto con
+  `5e8f…`~~ **HECHO, medido en la 193d (2026-11-29):** `firebase apps:android:sha:list` da 4 huellas y `5e8f…` ya no
+  está (quedan `399e8f7e…`, `422e9b37…`, la propia `76c3d16f…` y una SHA-256); en la 193d no se borró nada, solo se
+  listó. (`R9-551`; la llave propia vive solo en `android/app/debug.keystore`, copia en `keystores/essb-debug.jks`: un
+  `expo prebuild --clean` la pisa.) Sigue esperando: cambiar la contraseña de la cuenta de prueba (se pegó en el chat); `adb shell pm
 get-app-links` en una instalación de Play (`R9-550`) y `R9-136`. El pedido de prueba de `ofrenda_2` (29/11 02:56 UTC)
   ya se reembolsó, con el derecho quitado (2026-11-28, con el OK de Victor): la cuenta de prueba puede volver a comprar.
 - **De la ola 3 (sesión 192), lo que espera a Victor:**

@@ -22,7 +22,7 @@ contarlas.
 | `R9-585` los ids de ofrenda vendidos          | Play Console → Pedidos (2008 a hoy) y la lista de productos únicos                                                                           | 2 pedidos (`ofrenda_1`, `donacion_1`, 20/8/2026); productos: solo `ofrenda_1..3` y `donacion_1..4`                       | `orq/R9-585-play-pedidos.png`                               |
 | `R9-419` los títulos de donación              | Play Console, `donacion_1..4`                                                                                                                | «Donación» (es-419) y «Donation» (en-US, con descripción) sin monto; en el aparato el diálogo dice «Donation — MX$34.00» | `orq/R9-419-productos-*`, `orq/S192e-din-play-donacion.png` |
 | Las ofrendas, sus títulos (fuera de `R9-419`) | Play Console, `ofrenda_1..3`, tras el mensaje final de la 192e con el OK de Victor                                                           | «Ofrenda» (es-419) y «Offering» (en-US); sin re-medir en el aparato                                                      | `orq/R9-419-ofrendas-renombradas.png`                       |
-| `R9-551` la llave propia                      | SHA-1 `76:C3…8C` registrado en Firebase (5 huellas); inicio de sesión con Google en `Pixel_9_Pro_Prueba`                                     | Funciona («Victor» en Ajustes → Cuenta). Borrar `5e8f…`: el diálogo quedó abierto en Chrome, falta el toque de Victor    | `orq/S192e-din-google-2.png`                                |
+| `R9-551` la llave propia                      | SHA-1 `76:C3…8C` registrado en Firebase (5 huellas); inicio de sesión con Google en `Pixel_9_Pro_Prueba`                                     | Funciona («Victor» en Ajustes → Cuenta). `5e8f…` ya no está registrada (medido en la 193d: 4 huellas, ver §8)            | `orq/S192e-din-google-2.png`                                |
 | La cuenta de prueba                           | Una cuenta de Gmail de Victor, ya existente                                                                                                  | Tester de licencias (la misma lista sirve a la pista interna); invitación aceptada en el Chrome del AVD                  | `orq/S192e-din-optin-{1,2}.png`                             |
 
 ## 2. Dinero
@@ -123,8 +123,9 @@ entrada de las tablas.
 
 ## 8. Lo que espera a Victor
 
-- Tocar «Borrar» en el diálogo de Firebase que quedó abierto con `5e8f…` (`R9-551`; el clasificador de permisos frenó el
-  clic). La llave propia vive solo en `android/app/debug.keystore` (ignorado; copia en `keystores/essb-debug.jks`; la de la
+- ~~Tocar «Borrar» en el diálogo de Firebase que quedó abierto con `5e8f…` (`R9-551`; el clasificador de permisos frenó
+  el clic).~~ **HECHO, medido en la 193d (2026-11-29):** `firebase apps:android:sha:list` da 4 huellas y `5e8f…` ya no
+  está; en la 193d solo se listó. La llave propia vive solo en `android/app/debug.keystore` (ignorado; copia en `keystores/essb-debug.jks`; la de la
   plantilla en `android/app/debug.keystore.plantilla`): un `expo prebuild --clean` vuelve a la de la plantilla. El paso
   de copiarla va en la receta; en la ola 4, hacerlo durable con un plugin y volver a bajar `google-services.json`.
 - Cambiar la contraseña de la cuenta de prueba (se pegó en el chat de la 192e; no se usó ni se guardó).
