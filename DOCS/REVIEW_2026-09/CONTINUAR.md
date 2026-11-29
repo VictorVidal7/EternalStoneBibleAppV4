@@ -143,7 +143,7 @@ no entró `R9-585`. `R9-562` sube a P1 (§7). Once nuevos (`R9-650` a `R9-660`):
 once revisores Fable; cierre en la 192b): de los 23 P1 + P2 cierran 14; EN PARTE `R9-126` (P1, opción B), `R9-412`,
 `R9-558`, `R9-136`, `R9-63`, `R9-416`, `R9-450`, `R9-554` y `R9-550`; aceptados por delegación `R9-296`, `R9-308`,
 `R9-347`, `R9-61` y `R9-297`. Trece nuevos (`R9-661` a `R9-673`): nueve P2 (`R9-661` a `R9-669`) y cuatro P3.
-**P1 + P2 = 18.** **Lo siguiente:** la sesión de emulador (`_scratch/S192e-PROMPT.md`, con Victor presente: el SMS
+**P1 + P2 = 18, y P1 = 0** (Victor aceptó bajar `R9-126` a P2 el mismo día; `R9-198` viaja con él). **Lo siguiente:** la sesión de emulador (`_scratch/S192e-PROMPT.md`, con Victor presente: el SMS
 de `R9-135`, Play Console, la huella de `R9-550`; van tres olas sin emulador) y la ola 4 (`_scratch/S193-PROMPT.md`,
 Fable 5.2 principal, `high`), en ventanas de 5 h distintas. El orden lo elige Victor; se recomienda el emulador
 primero: nada del dinero de la ola 3 se publica sin mirarlo. Lo de abajo es el registro de antes.
@@ -1335,16 +1335,16 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     Judas y Malaquías (solo palabras de los versículos: entra en la ola 4 salvo que Victor diga otra cosa).
   - **Las nueve preguntas de la guía de discusión en inglés (`R9-450`):** hoy existen solo en español; con la interfaz
     en inglés la guía sale con títulos en inglés y preguntas en español. Pide el texto (contenido).
-  - **¿Sigue P1 `R9-126`?** Tras la opción B queda abierto: la entrada en cola que sube antes del primer snapshot
+  - ~~**¿Sigue P1 `R9-126`?** Tras la opción B queda abierto: la entrada en cola que sube antes del primer snapshot
     (también sin respaldo), el reloj del otro adelantado más de 30 s, un push en vuelo, las reglas, y restaurar sin
     sesión si el otro edita en el medio. **Recomendado: bajarlo a P2.** Lo que queda pide fallas de orden o de reloj
     y no es el camino común de restaurar; sus piezas nuevas ya tienen entradas P2 (`R9-663`, `R9-668`, `R9-669`).
-    Con eso, P1 = 0.
-  - **¿Sube `R9-198` a P2?** El carril 14 midió su divergencia (una edición en cola sube al arrancar antes del primer
+    Con eso, P1 = 0.~~ **Aceptado por Victor el 2026-11-28: baja a P2.**
+  - ~~**¿Sube `R9-198` a P2?** El carril 14 midió su divergencia (una edición en cola sube al arrancar antes del primer
     snapshot: la nube y este aparato con la vieja, el otro con la nueva). Por la regla 1 toca A(1); es la pieza (1) de
     lo que sigue abierto de `R9-126`. Subirlo también pediría revisar otros P3 que tocan A(1) y que el
     triaje 185 dejó en P3. **Recomendado: que viaje con `R9-126`** (si `R9-126` baja a P2, el arreglo de esa pieza va
-    con él).
+    con él).~~ **Aceptado por Victor el 2026-11-28: viaja con `R9-126`.**
   - **Con él presente, en la sesión de emulador (S192e):** el SMS de la cuenta de prueba (`R9-135`); `R9-419` (los
     productos a «Donación», 5 min); `R9-551` (keystore de debug propio antes de borrar el `5e8f…`); la huella de
     `R9-550` (Play Console, Integridad); y confirmar en Play Console que nunca se vendió otro id de ofrenda que
