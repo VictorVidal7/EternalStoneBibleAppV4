@@ -1,6 +1,19 @@
 /**
  * redeemGiftCode — Cloud Functions for Firebase (2nd gen) HTTPS function.
  *
+ * OLD COPY — NOT DEPLOYED AND BEHIND. DO NOT DEPLOY IT AS IT IS. The endpoint
+ * that runs is vercel/gift-code-redeem/api/redeem.ts, and the redemption
+ * logic is maintained THERE only. This file is missing, at least:
+ *   - R9-20: the code's shape is checked before Auth and Firestore;
+ *   - R9-21: the code is claimed (bound to the uid) BEFORE the grant and is
+ *     never released; here it is still granted first and marked after, so a
+ *     failed mark leaves a granted code available to a second account;
+ *   - R9-651: `granted` / `grantedAt` on giftCodes/{code} (a DELIVERED code
+ *     does not grant again), and the deadline on the call to RevenueCat.
+ * Before this copy ever ships, port redeem.ts over it (and its tests,
+ * __tests__/giftCodeRedeemEndpoint.test.ts); what follows describes the old
+ * behaviour.
+ *
  * Lets a signed-in, NON-anonymous Firebase user redeem a one-time gift code
  * for a REAL RevenueCat entitlement grant on `extras` — the same
  * entitlement id a real "ofrenda" purchase grants client-side (see
