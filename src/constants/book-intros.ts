@@ -115,7 +115,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
       author: 'Moisés',
       date: 'c. 1446-1406 a.C.',
       theme:
-        'Las cuarenta años de peregrinación de Israel en el desierto, marcadas por la incredulidad y la fidelidad de Dios.',
+        'Los cuarenta años de peregrinación de Israel en el desierto, marcados por la incredulidad y la fidelidad de Dios.',
       context:
         'Sigue dos censos del pueblo (de ahí su nombre) y la transición de la generación incrédula a la nueva generación que entrará a la tierra prometida.',
       keyVerses: ['6:24-26', '14:18', '21:9', '23:19'],
