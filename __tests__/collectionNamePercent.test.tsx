@@ -4,8 +4,8 @@
  * `app/features/collections/[name].tsx` decoded the `name` param a second
  * time (`decodeURIComponent`, no `try`), but expo-router already hands it over
  * decoded. «Promesas 100%» threw `URIError: URI malformed` in render (the
- * ErrorBoundary took the whole app). The list navigates exactly like `collections/index.tsx`:
- * `encodeURIComponent(name)`.
+ * ErrorBoundary took the whole app). The list navigates exactly like `collections/index.tsx`
+ * (encoded twice since R9-662).
  */
 import {Text} from 'react-native';
 import {Stack, router} from 'expo-router';
@@ -118,9 +118,11 @@ function routes() {
   };
 }
 
-// Same as collections/index.tsx: encodeURIComponent(name).
+// Same as collections/index.tsx: encoded twice since R9-662.
 const open = (name: string) =>
-  router.push(`/features/collections/${encodeURIComponent(name)}` as never);
+  router.push(
+    `/features/collections/${encodeURIComponent(encodeURIComponent(name))}` as never,
+  );
 
 describe('R9-467 — collection names with «%»', () => {
   let errSpy: jest.SpyInstance;
@@ -147,9 +149,7 @@ describe('R9-467 — collection names with «%»', () => {
     expect(screen.getByText('Porque no envió Dios')).toBeTruthy();
   });
 
-  // Not covered here: a name with a VALID %XX («Promesas %41») still opens as
-  // «Promesas A». That second decode lives inside expo-router itself
-  // (getStateFromPath decodes, then useLocalSearchParams decodes again with a
-  // try), so the screen never sees the original; the fix belongs to the
-  // navigating side (collections/index.tsx).
+  // A name with a VALID %XX («Promesas %41» opened «Promesas A»): R9-662,
+  // fixed on the navigating side (collections/index.tsx encodes twice, since
+  // expo-router decodes twice); covered by collectionNameDoubleDecode.test.tsx.
 });
