@@ -3026,28 +3026,193 @@ describe('R9-666 — la respuesta de un restore o de refreshEntitlement no se ap
       expect(r.value).toEqual({status: 'error'});
     });
 
-    it('EL COSTO, medido — arranque en frio y un logIn del MISMO uid contesta con el restore en vuelo: «error», nada se apaga, y el reintento restaura', async () => {
-      // El proceso no sabe en quien estaba el SDK antes de su primer logIn
-      // contestado: no puede distinguir este caso del de arriba.
-      const w = world('ana');
-      setSessionAccount('ana');
-      await linkUser('ana');
-      await initialize();
-      const answer = hold(sdk.restorePurchases);
-      const r = track(restore());
-      await settle();
+    // Revisor D de la ola 4, D2. Esta prueba era «EL COSTO, medido» y fijaba
+    // «error» con los extras apagados: el restore de quien ya pago se
+    // descartaba, la hoja volvia a los montos, y un toque iba a la tienda.
+    describe('arranque en frio: el PRIMER logIn del proceso contesta con el restore en vuelo (D2)', () => {
+      /** El listener de AuthContext llega antes de que el SDK este configurado: ana en sesion, ningun logIn. */
+      async function coldStartWithAnaInSession() {
+        setSessionAccount('ana');
+        await linkUser('ana');
+        await initialize();
+        expect(sdk.logIn).not.toHaveBeenCalled();
+      }
+      /** El proximo restore queda en vuelo; anota como quien se pregunto. */
+      function holdRestoreOf(w: ReturnType<typeof world>) {
+        let answer: (info: Info) => void = () => undefined;
+        sdk.restorePurchases.mockImplementationOnce(() => {
+          w.restoredAs.push(w.user);
+          return new Promise(res => (answer = res));
+        });
+        return (info: Info) => answer(info);
+      }
 
-      await linkUser('ana'); // contesta con lo que hay antes de restaurar
-      expect(getLastKnownEntitlement()).toBe(false);
-      w.customers.ana = active; // la tienda le reconoce su ofrenda
-      answer(active);
-      await settle();
+      it('el SDK ya estaba en ana (la recuerda de otro proceso) y el logIn es de ana: no es un cambio de cuenta; «restored», con los extras', async () => {
+        const w = world('ana');
+        await coldStartWithAnaInSession();
+        const answer = holdRestoreOf(w);
+        const r = track(restore());
+        await settle();
+        expect(w.restoredAs).toEqual(['ana']);
 
-      expect(r.value).toEqual({status: 'error'});
-      expect(getLastKnownEntitlement()).toBe(false);
-      // «No pudimos comprobar… inténtalo de nuevo»: el reintento la trae.
-      await expect(restore()).resolves.toEqual({status: 'restored'});
-      expect(getLastKnownEntitlement()).toBe(true);
+        await linkUser('ana'); // contesta con lo que hay antes de restaurar
+        expect(sdk.logIn).toHaveBeenCalledTimes(1);
+        expect(getLastKnownEntitlement()).toBe(false);
+        expect(r.value).toBeUndefined();
+        w.customers.ana = active; // la tienda le reconoce su ofrenda
+        answer(active);
+        await settle();
+
+        expect(r.value).toEqual({status: 'restored'});
+        expect(getLastKnownEntitlement()).toBe(true);
+        await expect(getCachedEntitlement()).resolves.toBe(true);
+      });
+
+      it('lo mismo con el restore vencido y vivo, y ana toca un monto: «alreadyOwned», y la tienda no se llama', async () => {
+        const w = world('ana');
+        await coldStartWithAnaInSession();
+        jest.useFakeTimers();
+        const answer = holdRestoreOf(w);
+        const r = track(restore());
+        await jest.advanceTimersByTimeAsync(T);
+        expect(r.value).toEqual({status: 'error'});
+
+        await linkUser('ana');
+        expect(sdk.logIn).toHaveBeenCalledTimes(1);
+        const b = track(purchaseUnlock(pkg));
+        await jest.advanceTimersByTimeAsync(5_000);
+        // La compra espera al restore vivo (R9-655).
+        expect(b.value).toBeUndefined();
+        expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+        w.customers.ana = active;
+        answer(active);
+        await jest.advanceTimersByTimeAsync(0);
+        // Antes: el restore se descartaba y la compra seguia a la tienda.
+        expect(b.value).toEqual({status: 'alreadyOwned'});
+        expect(sdk.purchasePackage).not.toHaveBeenCalled();
+        expect(w.charges).toEqual([]);
+        expect(getLastKnownEntitlement()).toBe(true);
+      });
+
+      it('el SDK estaba en OTRA cuenta (carla, con extras): el restore, preguntado como carla, se descarta; ana no ve los extras de carla', async () => {
+        const w = world('carla', {carla: active});
+        await coldStartWithAnaInSession();
+        const answer = holdRestoreOf(w);
+        const r = track(restore());
+        await settle();
+        expect(w.restoredAs).toEqual(['carla']);
+
+        await linkUser('ana');
+        expect(sdk.logIn).toHaveBeenCalledTimes(1);
+        expect(getLastKnownEntitlement()).toBe(false);
+        answer(active); // la foto de carla
+        await settle();
+
+        expect(r.value).toEqual({status: 'error'});
+        expect(getLastKnownEntitlement()).toBe(false);
+        await expect(getCachedEntitlement()).resolves.toBe(false);
+      });
+
+      it('y con ese restore vencido y vivo, ana (nunca pago) toca un monto: se le cobra lo que pidio, una vez, y no «alreadyOwned»', async () => {
+        const w = world('carla', {carla: active});
+        await coldStartWithAnaInSession();
+        jest.useFakeTimers();
+        const answer = holdRestoreOf(w);
+        const r = track(restore());
+        await jest.advanceTimersByTimeAsync(T);
+        expect(r.value).toEqual({status: 'error'});
+
+        await linkUser('ana');
+        const b = track(purchaseUnlock(pkg));
+        await jest.advanceTimersByTimeAsync(5_000);
+        expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+        answer(active); // la foto de carla
+        await jest.advanceTimersByTimeAsync(0);
+        expect(b.value).toEqual({status: 'success'});
+        expect(w.charges).toEqual(['ana']);
+      });
+
+      it('LO QUE NO CUBRE (R9-135, sin medir en aparato) — el SDK estaba en un $RCAnonymousID: se descarta como antes («error»), y el reintento restaura', async () => {
+        const w = world('$RCAnonymousID:x');
+        await coldStartWithAnaInSession();
+        const answer = holdRestoreOf(w);
+        const r = track(restore());
+        await settle();
+        expect(w.restoredAs).toEqual(['$RCAnonymousID:x']);
+
+        await linkUser('ana');
+        answer(active);
+        await settle();
+        expect(r.value).toEqual({status: 'error'});
+        expect(getLastKnownEntitlement()).toBe(false);
+
+        w.customers.ana = active;
+        await expect(restore()).resolves.toEqual({status: 'restored'});
+        expect(w.restoredAs).toEqual(['$RCAnonymousID:x', 'ana']);
+        expect(getLastKnownEntitlement()).toBe(true);
+      });
+
+      describe.each([
+        [
+          'getAppUserID() rechaza',
+          () => sdk.getAppUserID.mockRejectedValue(new Error('native')),
+        ],
+        [
+          'getAppUserID() lanza',
+          () =>
+            sdk.getAppUserID.mockImplementation(() => {
+              throw new Error('native');
+            }),
+        ],
+        [
+          'getAppUserID() no contesta nunca',
+          () =>
+            sdk.getAppUserID.mockImplementation(() => new Promise(() => {})),
+        ],
+        [
+          'getAppUserID() no contesta un uid',
+          () => sdk.getAppUserID.mockImplementation(async () => undefined),
+        ],
+      ])('si el SDK no dice en quien esta — %s', (_label, breakTheSdk) => {
+        it('se descarta como antes («error»), nada queda esperando, y el reintento restaura', async () => {
+          const w = world('ana');
+          await coldStartWithAnaInSession();
+          breakTheSdk();
+          const answer = holdRestoreOf(w);
+          const r = track(restore());
+          await settle();
+          // Nada se espera antes de la tienda: ya se le pregunto.
+          expect(w.restoredAs).toEqual(['ana']);
+
+          await linkUser('ana');
+          w.customers.ana = active;
+          answer(active);
+          await settle();
+          expect(r.value).toEqual({status: 'error'});
+          expect(getLastKnownEntitlement()).toBe(false);
+
+          // El restore ya no esta «vivo»: el reintento no espera a nadie.
+          await expect(restore()).resolves.toEqual({status: 'restored'});
+          expect(getLastKnownEntitlement()).toBe(true);
+        });
+      });
+
+      it('CONTROL — sin ningun logIn en el medio, el restore se aplica como siempre, diga lo que diga el SDK', async () => {
+        const w = world('$RCAnonymousID:x');
+        await coldStartWithAnaInSession();
+        const answer = holdRestoreOf(w);
+        const r = track(restore());
+        await settle();
+
+        answer(active);
+        await settle();
+        expect(sdk.logIn).not.toHaveBeenCalled();
+        expect(w.restoredAs).toEqual(['$RCAnonymousID:x']);
+        expect(r.value).toEqual({status: 'restored'});
+        expect(getLastKnownEntitlement()).toBe(true);
+      });
     });
 
     it('CONTROL — un logIn del MISMO uid ya enlazado en este proceso no descarta nada: el restore se aplica', async () => {
@@ -3186,6 +3351,79 @@ describe('R9-666 — la respuesta de un restore o de refreshEntitlement no se ap
 
       expect(getLastKnownEntitlement()).toBe(true);
       await expect(getCachedEntitlement()).resolves.toBe(true);
+    });
+
+    // Revisor D de la ola 4, D3: el control de arriba no valia en un arranque
+    // en frio (ningun logIn contestado todavia en el proceso).
+    describe('arranque en frio: el PRIMER logIn del proceso contesta con la lectura en vuelo (D3)', () => {
+      async function coldStartWithAnaInSession() {
+        setSessionAccount('ana');
+        await linkUser('ana');
+        await initialize();
+        expect(sdk.logIn).not.toHaveBeenCalled();
+      }
+
+      it('el SDK ya estaba en ana y el logIn es de ana (el re-enlace del canje): la lectura fresca, con lo que el canje concedio, se aplica', async () => {
+        world('ana');
+        await coldStartWithAnaInSession();
+        const answer = hold(sdk.getCustomerInfo);
+        const refresh = refreshEntitlement();
+        await settle();
+
+        await linkUser('ana'); // sin extras todavia
+        expect(sdk.logIn).toHaveBeenCalledTimes(1);
+        expect(getLastKnownEntitlement()).toBe(false);
+        answer(active);
+        await refresh;
+
+        expect(getLastKnownEntitlement()).toBe(true);
+        await expect(getCachedEntitlement()).resolves.toBe(true);
+      });
+
+      it('el SDK estaba en OTRA cuenta (carla, con extras): su foto no le presta los extras a ana', async () => {
+        world('carla', {carla: active});
+        await coldStartWithAnaInSession();
+        const answer = hold(sdk.getCustomerInfo);
+        const refresh = refreshEntitlement();
+        await settle();
+
+        await linkUser('ana');
+        expect(getLastKnownEntitlement()).toBe(false);
+        answer(active); // la foto de carla
+        await refresh;
+
+        expect(getLastKnownEntitlement()).toBe(false);
+        await expect(getCachedEntitlement()).resolves.toBe(false);
+      });
+
+      it('LO QUE NO CUBRE (R9-135, sin medir en aparato) — el SDK estaba en un $RCAnonymousID: la lectura se descarta, como antes', async () => {
+        world('$RCAnonymousID:x');
+        await coldStartWithAnaInSession();
+        const answer = hold(sdk.getCustomerInfo);
+        const refresh = refreshEntitlement();
+        await settle();
+
+        await linkUser('ana');
+        answer(active);
+        await refresh;
+
+        expect(getLastKnownEntitlement()).toBe(false);
+      });
+
+      it('si el SDK no dice en quien esta (getAppUserID() rechaza), la lectura se descarta, como antes', async () => {
+        world('ana');
+        await coldStartWithAnaInSession();
+        sdk.getAppUserID.mockRejectedValue(new Error('native'));
+        const answer = hold(sdk.getCustomerInfo);
+        const refresh = refreshEntitlement();
+        await settle();
+
+        await linkUser('ana');
+        answer(active);
+        await refresh;
+
+        expect(getLastKnownEntitlement()).toBe(false);
+      });
     });
   });
 });

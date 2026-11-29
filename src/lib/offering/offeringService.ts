@@ -127,6 +127,7 @@ type PurchasesStatic = {
   restorePurchases: () => Promise<CustomerInfo>;
   logIn: (uid: string) => Promise<{customerInfo: CustomerInfo}>;
   isAnonymous?: () => Promise<boolean>;
+  getAppUserID?: () => Promise<string>;
   invalidateCustomerInfoCache: () => Promise<void>;
   canMakePayments: () => Promise<boolean>;
   setLogHandler: (handler: (level: string, message: string) => void) => void;
@@ -210,15 +211,59 @@ let requestedUid: string | null = null;
  * R9-666 — the customer RevenueCat answers for, as far as this process
  * knows: the uid of the last logIn that ANSWERED (one that failed moved
  * nothing, the same rule as newerAnswers). `null` until one does: the SDK is
- * then on whoever it remembered from an earlier process, and this process
- * cannot name them (R9-135). A restore and refreshEntitlement() read it
- * before their store call and again when it answers: if it changed, the
- * answer is the picture of the customer that left, and it is not applied to
- * whoever came in. Not the account in session (`sessionUid`): after a
- * sign-out RevenueCat keeps answering for the last uid linked (R9-119), so
- * an answer for it is still the right one.
+ * then on whoever it remembered from an earlier process, and only the SDK
+ * can name them (R9-135; customerAskedOn asks it). A restore and
+ * refreshEntitlement() read it before their store call and again when it
+ * answers: if it changed, the answer is the picture of the customer that
+ * left, and it is not applied to whoever came in. Not the account in session
+ * (`sessionUid`): after a sign-out RevenueCat keeps answering for the last
+ * uid linked (R9-119), so an answer for it is still the right one.
  */
 let answeredUid: string | null = null;
+/**
+ * R9-666 — the customer RevenueCat was on when a store call was asked, for
+ * that call to compare with `answeredUid` when its answer is back. Call it in
+ * the same turn as the store call, right before it; read the function it
+ * returns only once the answer is here.
+ *
+ * With a logIn already answered in this process, that is `answeredUid` as it
+ * was. On a cold start (`answeredUid` still `null`) the first logIn that
+ * answers meanwhile takes it from `null` to a uid, and that alone does not
+ * say whether the customer changed: the SDK may have been on that same uid
+ * all along (it remembered the account from an earlier process), on another
+ * account, or on a `$RCAnonymousID`. Taking every such step for a change
+ * dropped the restore of someone who had paid (`'error'`, the tiers back on
+ * screen, and a tap on one went to the store); taking none for a change
+ * lends the extras of the account the SDK remembered. So the SDK is asked
+ * who it is on (getAppUserID), and only its own word counts:
+ * - the same uid as the logIn that answered: no change, the answer applies;
+ * - any other id, a `$RCAnonymousID` included (what a logIn does with what
+ *   was restored under one has not been measured on a device, R9-135): a
+ *   change, the answer is dropped, as before;
+ * - no word from the SDK (an older SDK without the call, a rejection, or an
+ *   answer that is not here yet when the store call is): unknown, and the
+ *   answer is dropped, as before.
+ * The SDK is asked and never waited for: nothing is added between the wait
+ * for the session's link (settleSessionLink) and the store call, and a
+ * getAppUserID() that never returns holds nothing.
+ */
+function customerAskedOn(Purchases: PurchasesStatic): () => string | null {
+  const known = answeredUid;
+  if (known !== null) return () => known;
+  let sdkUid: string | null = null;
+  try {
+    void Promise.resolve(Purchases.getAppUserID?.()).then(
+      id => {
+        if (typeof id === 'string' && id !== '') sdkUid = id;
+      },
+      () => undefined,
+    );
+  } catch {
+    // The SDK could not be asked: unknown.
+  }
+  // Still no logIn answered: nobody moved the SDK, whoever it is on.
+  return () => (answeredUid === null ? null : sdkUid);
+}
 /**
  * R9-593 — the last logIn asked for, while it is still out: whose it is, and
  * a promise that settles (it never rejects) when logInAs is done with it:
@@ -980,11 +1025,16 @@ export async function restore(): Promise<RestoreOutcome> {
     // `'error'`, which the reader can retry. It counts as no answer at all
     // (newerAnswers), and it is decided inside the live restore, so a
     // purchase that waited for it goes on with what is really known.
+    // On a cold start the first logIn of the process is a change only if
+    // the SDK was on another customer when the store was asked
+    // (customerAskedOn): the restore of an account the SDK was already on
+    // is applied, and a purchase that waited for it is not charged.
     const fromStore = async (): Promise<RestoreOutcome> => {
       const info = await keepAsLiveRestore(
         (async () => {
-          const askedOn = answeredUid;
+          const whoWasAsked = customerAskedOn(Purchases);
           const answered = await Purchases.restorePurchases();
+          const askedOn = whoWasAsked();
           if (answeredUid !== askedOn) return null;
           newerAnswers += 1;
           await handleCustomerInfo(answered);
@@ -1040,7 +1090,10 @@ export async function restore(): Promise<RestoreOutcome> {
  * account changed during the redemption), the read is not applied: that
  * logIn's own answer already was, and it is the newer one. A logIn of the
  * SAME uid does not drop it: this read is the fresh one, asked for after
- * the cache was invalidated (see answeredUid).
+ * the cache was invalidated (see answeredUid). On a cold start that holds
+ * when the SDK itself says it was on that uid when the read was asked; a
+ * first logIn of the process that answers meanwhile with the SDK on another
+ * id, on a `$RCAnonymousID`, or not saying, does drop it (customerAskedOn).
  *
  * R9-670 — it has the deadline of every store call that shows no store
  * screen: a read that never returned left the redemption sheet spinning
@@ -1055,8 +1108,9 @@ export async function refreshEntitlement(): Promise<void> {
     await withTimeout(
       async () => {
         await Purchases.invalidateCustomerInfoCache();
-        const askedOn = answeredUid;
+        const whoWasAsked = customerAskedOn(Purchases);
         const info = await Purchases.getCustomerInfo();
+        const askedOn = whoWasAsked();
         if (answeredUid !== askedOn) return;
         await handleCustomerInfo(info);
       },

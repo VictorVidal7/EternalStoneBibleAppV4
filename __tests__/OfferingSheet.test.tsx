@@ -21,6 +21,7 @@ import {
   ENTITLEMENT_ID,
   initialize,
   linkUser,
+  setSessionAccount,
   forgetSessionAccount,
   __resetForTests,
   __setApiKeyForTests,
@@ -1108,6 +1109,59 @@ describe('R9-666 — el restore tardío de la cuenta que salió no le dice «ya 
     expect(sdk.purchasePackage).toHaveBeenCalledTimes(1);
     expect(sdk.restorePurchases).toHaveBeenCalledTimes(1);
     expect(view.getByText(es.offering.thankYouTitle)).toBeTruthy();
+  });
+
+  it('arranque en frío con el SDK ya en ana (quien SÍ pagó); su restore vencido y vivo; contesta el PRIMER logIn de ana y ana toca un monto; contesta el restore con su ofrenda: no se llama a la tienda y la hoja le restaura (revisor D de la ola 4, D2)', async () => {
+    // El SDK recuerda a ana de otro proceso; el listener de auth llega antes
+    // de initialize() y ese logIn no se pide (R9-135).
+    __resetForTests();
+    (
+      Purchases as unknown as {__setAppUserID: (id: string) => void}
+    ).__setAppUserID('ana');
+    __setApiKeyForTests('test-key');
+    setSessionAccount('ana');
+    await linkUser('ana');
+    await initialize();
+    expect(sdk.logIn).not.toHaveBeenCalled();
+
+    const view = renderSheet();
+    await flush();
+    jest.useFakeTimers({
+      doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'],
+    });
+    let answer: (info: unknown) => void = () => undefined;
+    sdk.restorePurchases
+      .mockImplementationOnce(() => new Promise(res => (answer = res)))
+      // El restore con que la hoja contesta «alreadyOwned».
+      .mockResolvedValueOnce(activeEntitlementInfo);
+    fireEvent.press(view.getByText(es.offering.restoreLink));
+    await flush();
+    await advance(30_000);
+    expect(mockToast.error).toHaveBeenCalledWith(es.offering.restoreError);
+
+    // Un evento de auth repetido de la misma cuenta, o el re-enlace del canje.
+    sdk.logIn.mockResolvedValueOnce({customerInfo: noEntitlementInfo});
+    await act(async () => {
+      await linkUser('ana');
+    });
+    await flush();
+    expect(sdk.logIn).toHaveBeenCalledTimes(1);
+    fireEvent.press(view.getByText('$2.99'));
+    await flush();
+    // La compra espera al restore vivo (R9-655).
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    expect(sdk.restorePurchases).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      answer(activeEntitlementInfo); // la respuesta de la cuenta de ana
+    });
+    await flush();
+
+    // Antes: el restore se descartaba y la tienda se llamaba una vez.
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    expect(mockToast.success).toHaveBeenCalledWith(es.offering.restoreSuccess);
+    expect(view.queryByText('$2.99')).toBeNull();
+    expect(view.queryByText(es.offering.notActivatedTitle)).toBeNull();
   });
 });
 
