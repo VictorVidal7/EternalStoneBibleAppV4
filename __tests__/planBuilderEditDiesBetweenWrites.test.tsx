@@ -261,6 +261,24 @@ describe('R9-146 — la edición que muere entre sus escrituras no pierde días 
     expect(progress[A.id]).toBeUndefined();
   });
 
+  test('muere en la escritura de la lista; el lector desmarca un día y rehace la edición: lo de la pantalla manda', async () => {
+    const first = await launch(1);
+    await renameAndDie(key => key === PLANS_KEY);
+    first.unmount();
+
+    const second = await launch(1);
+    act(() => router.push(`/plan/${A.id}` as never));
+    await screen.findByText(shows(3));
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(`${es.readingPlan.dayLabel} 3`));
+    });
+    await screen.findByText(shows(2));
+    await renameAtoB();
+    await waitFor(() => expect(second.getPathname()).toBe(`/plan/${B.id}`));
+    // The stale copy on B's id (from the death) is not merged back.
+    expect((await storedProgress())[B.id].completedDays).toEqual([1, 2]);
+  });
+
   test('muere después de la lista: el plan nuevo tiene sus días; la huella del viejo no vuelve al traerlo otra vez', async () => {
     const first = await launch(1);
     // The progress map's 2nd write in the save (dropping A's entry) never
