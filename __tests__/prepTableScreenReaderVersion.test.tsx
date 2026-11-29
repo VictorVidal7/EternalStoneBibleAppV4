@@ -16,12 +16,13 @@
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import PrepTableScreen from '../app/features/prep/index';
-import {PremiumProvider} from '../src/context/PremiumContext';
+import {PremiumProvider, usePremium} from '../src/context/PremiumContext';
 import {
   BibleVersionProvider,
   useBibleVersion,
 } from '../src/hooks/useBibleVersion';
 import {getPrepNotes, savePrepNote} from '../src/features/study/prepNotesStore';
+import {setPrepSelfReviewQuestion} from '../src/features/study/prepSelfReviewStore';
 import {buildPrepTable} from '../src/features/study/prepTable';
 
 let mockRouteParams: Record<string, string> = {};
@@ -329,6 +330,55 @@ describe('R9-558 — the Mesa follows the reader version, not the disk key', () 
     } finally {
       mockLang.language = before.language;
       mockLang.t = before.t;
+    }
+  });
+});
+
+// 7-3 — a premium change rebuilds `table` with the same passage key, and the
+// guard above skipped the self-review too: after an account change, the
+// checks on screen were the previous account's (the notes were re-read).
+describe('R9-558 (7-3) — a reload of the same passage re-reads the self-review', () => {
+  let premium: {isPremium: boolean; setPremium: (v: boolean) => Promise<void>};
+  function Premium() {
+    premium = usePremium();
+    return null;
+  }
+  const sr = mockLang.t.prepSelfReview;
+  const progress = (n: number) =>
+    sr.progressLabel
+      .replace('{{checked}}', String(n))
+      .replace('{{total}}', '14');
+
+  it('an isPremium change on the same passage shows the self-review on disk', async () => {
+    const key = 'John/3/16';
+    await savePrepNote(key, 'bigIdea', 'Cuenta 1', undefined, 'expository');
+    await setPrepSelfReviewQuestion(key, 'tensionBeforeResolution', true);
+    render(
+      <PremiumProvider>
+        <BibleVersionProvider>
+          <Premium />
+          <PrepTableScreen />
+        </BibleVersionProvider>
+      </PremiumProvider>,
+    );
+    await settle();
+    try {
+      expect(premium.isPremium).toBe(false);
+      expect(screen.getByText(progress(1))).toBeTruthy();
+      // The account change, simulated: the same key now holds no checks.
+      await setPrepSelfReviewQuestion(key, 'tensionBeforeResolution', false);
+      await act(async () => {
+        await premium.setPremium(true);
+      });
+      await settle();
+      expect(screen.getByText(progress(0))).toBeTruthy();
+      expect(screen.queryByText(progress(1))).toBeNull();
+    } finally {
+      // The premium flag outlives AsyncStorage.clear(): put it back.
+      await act(async () => {
+        await premium.setPremium(false);
+      });
+      await settle();
     }
   });
 });

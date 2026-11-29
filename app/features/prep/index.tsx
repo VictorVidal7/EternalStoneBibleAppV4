@@ -383,10 +383,10 @@ export default function PrepTableScreen() {
    */
   const draftsPassageKeyRef = useRef<string | null>(null);
   /**
-   * R9-558 — the passage whose notes, template and self-review a `load()`
-   * last applied. A later load of the SAME passage key leaves them as they
-   * are on screen: the version moved, or `isPremium` did (it rebuilds
-   * `table` with the same key). The focus re-read clears it when it puts
+   * R9-558 — the passage whose notes and template a `load()` last applied.
+   * A later load of the SAME passage key leaves them as they are on screen:
+   * the version moved, or `isPremium` did (it rebuilds `table` with the same
+   * key). The self-review is re-read on every load (7-3: nothing unsaved). The focus re-read clears it when it puts
    * ANOTHER passage's notes on screen (the range moved before that load
    * landed), so the next load applies its own passage's in full.
    */
@@ -518,9 +518,8 @@ export default function PrepTableScreen() {
   // Autorrevisión antes de predicar — a free, checkbox-only structural
   // self-check (see prepSelfReview.ts's own guardrail docstring: no free
   // text, ever). Collapsed by default, same drill-down pattern as the
-  // pulpit breakdown above. Reset to empty on load; `load()`/the focus
-  // effect below don't need to touch this — it's re-fetched per passage the
-  // same way `drafts` is.
+  // pulpit breakdown above. `load()` re-reads it on every run (R9-558, 7-3);
+  // the focus re-read below does not touch it.
   const [selfReview, setSelfReview] = useState<PrepSelfReview>(
     emptyPrepSelfReview(),
   );
@@ -700,7 +699,8 @@ export default function PrepTableScreen() {
       // reader) the passage reloads in it. The notes on screen are the
       // user's and may not be saved yet (the 700 ms debounce, a template
       // just picked): a reload of the passage whose notes a load already
-      // applied refreshes only what depends on the version.
+      // applied refreshes only what depends on the version (and the
+      // self-review, below).
       const notesAlreadyHere = notesLoadedForRef.current === table.passageKey;
 
       // R9-600 — strict: the fields start from this text, and a save writes
@@ -708,10 +708,12 @@ export default function PrepTableScreen() {
       // typed there replaced the prose. Now it ends in the `catch` below.
       const notes = notesAlreadyHere
         ? null
-        : {
-            saved: await getPrepNotes(table.passageKey, {strict: true}),
-            selfReview: await getPrepSelfReview(table.passageKey),
-          };
+        : {saved: await getPrepNotes(table.passageKey, {strict: true})};
+      // R9-558 (7-3) — the self-review, on EVERY load: each toggle is
+      // written at once, so the screen holds nothing unsaved to protect, and
+      // a reload of the same passage (`isPremium` moved, as after an account
+      // change) must not keep the previous account's checks.
+      const savedSelfReview = await getPrepSelfReview(table.passageKey);
 
       // Everything above is read-only; this is the first line that mutates
       // shared state, so it's the only place the guard has to hold.
@@ -721,6 +723,7 @@ export default function PrepTableScreen() {
       setCrossRows(crossResolved);
       setChristRows(christResolved.filter(r => Boolean(r.note)));
       setIntro(bookIntro);
+      setSelfReview(savedSelfReview);
       if (notes) {
         const {saved} = notes;
         setDrafts(saved.sections);
@@ -728,7 +731,6 @@ export default function PrepTableScreen() {
         draftsPassageKeyRef.current = table.passageKey;
         notesLoadedForRef.current = table.passageKey;
         adoptSyncedNotes(table.passageKey, saved);
-        setSelfReview(notes.selfReview);
         // Whenever this load applies the notes (see `notesLoadedForRef`), and
         // unlike the narrow refocus effect below: it may be for a DIFFERENT
         // passageKey than before (the range stepper just moved), so it
