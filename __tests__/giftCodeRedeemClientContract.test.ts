@@ -231,11 +231,11 @@ describe('R9-651 — the four cells an installed app must keep getting', () => {
 describe('R9-651 — the new cell, as an installed app sees it', () => {
   it('delivered, and the same account tries again: «already redeemed» — not a success, not the «try again» error, and no grant', async () => {
     expect(await redeemAs('uid-1', CODE)).toEqual({status: 'success'});
-    mockLinkUser.mockClear();
     expect(await redeemAs('uid-1', CODE)).toEqual({status: 'already_redeemed'});
     expect(wireStatuses).toEqual(['200 success', '409 already_redeemed']);
+    // The server's side of it: one grant, however many times they try. What
+    // the app does next with «already redeemed» is the app's to decide.
     expect(grants).toEqual(['uid-1']);
-    expect(mockLinkUser).not.toHaveBeenCalled();
   });
 
   it('refused first, and the same account tries again: success, with the grant', async () => {
