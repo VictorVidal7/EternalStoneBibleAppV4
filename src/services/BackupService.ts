@@ -1816,6 +1816,13 @@ export async function importBackup(
 
   // ---- SQLite portion: ONE transaction, all-or-nothing ----
   const db = await bibleDB.getDatabase();
+  // R9-669 — from here until both stores are written the engine applies no
+  // change from the cloud to them (`holdRemoteChanges`): one that landed
+  // inside the transaction, between the `DELETE` and the `INSERT` of a doc
+  // the file brings, failed the whole import on its `UNIQUE` constraint, and
+  // was itself rolled back with the engine's cursor already past it. With an
+  // engine and no session too: one can start while this writes.
+  const releaseRemoteChanges = (await syncEngine?.holdRemoteChanges()) ?? null;
   let queued = null as QueuedRestore | null;
   const sqliteWritten = db.withTransactionAsync(async () => {
     if (favoritesPresent) {
@@ -2065,6 +2072,7 @@ export async function importBackup(
     // none went up, and each doc's write that waited there is back.
     await queued?.withdraw();
     queued?.release();
+    releaseRemoteChanges?.();
     throw error;
   }
 
@@ -2127,7 +2135,9 @@ export async function importBackup(
     // `emitBackupRestoring` waits for this, whatever throws on the way. ----
     emitBackupRestored();
     // R9-668 — both stores are written (or the deck's entries taken back):
-    // what the restore queued goes up from here.
+    // what the cloud sent meanwhile is applied to them (R9-669), and what
+    // the restore queued goes up from here.
+    releaseRemoteChanges?.();
     queued?.release();
   }
 

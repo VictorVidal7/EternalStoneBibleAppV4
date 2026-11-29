@@ -544,6 +544,16 @@ export class SyncEngine {
   /** R9-668 — how many restores hold the pushes (see `queueRestored`). Not
    *  the session's: `stop()` leaves it, and each restore releases its own. */
   private pushesHeld = 0;
+  /** R9-669 — while a restore replaces the local store, the promise the
+   *  remote changes wait on, how to settle it, and how many restores hold it
+   *  (see `holdRemoteChanges`). Not the session's either. */
+  private restoreGate: Promise<void> | null = null;
+  private openRestoreGate: (() => void) | null = null;
+  private restoresHolding = 0;
+  /** R9-669 — the remote changes being applied to the local store right now
+   *  (from the read of the local copy to the write): a restore waits for
+   *  them before it starts. */
+  private applyingRemote = new Set<Promise<unknown>>();
   /**
    * R9-212 — the queue on disk could not be read (`getItem` failed): the one
    * in memory lacks its entries, every account's (the parked ones too).
@@ -1542,6 +1552,68 @@ export class SyncEngine {
   }
 
   /**
+   * R9-669 — the backup import replaces the local store (one SQLite
+   * transaction, then the AsyncStorage keys): until it calls back what this
+   * returns, no change from the cloud is applied to that store. A snapshot
+   * applied inside the transaction, between the `DELETE` and the `INSERT` of
+   * a doc the backup brings, made the import fail whole (`UNIQUE constraint
+   * failed`), and whatever had been applied inside went with the rollback
+   * while the cursor had already moved past it. The transaction stays
+   * non-exclusive (R9-31): this is the engine keeping out of it.
+   *
+   * Resolves once the changes being applied right now are done (a read of the
+   * local copy and the write that follows it; never a read of the cloud,
+   * which may take its whole deadline). The ones that arrive meanwhile wait,
+   * each batch where it was, and go on against the restored store when the
+   * import is over: nothing is skipped, and no cursor moves past a change
+   * that was not applied. The engine's own, not the session's: a `stop()` or
+   * a `start()` meanwhile leaves it held, and a batch that waited across a
+   * `stop()` ends there (R9-153).
+   */
+  async holdRemoteChanges(): Promise<() => void> {
+    if (this.restoresHolding === 0) {
+      this.restoreGate = new Promise<void>(resolve => {
+        this.openRestoreGate = resolve;
+      });
+    }
+    this.restoresHolding += 1;
+    let holding = true;
+    const release = (): void => {
+      if (!holding) return;
+      holding = false;
+      this.restoresHolding -= 1;
+      if (this.restoresHolding > 0) return;
+      const open = this.openRestoreGate;
+      this.restoreGate = null;
+      this.openRestoreGate = null;
+      open?.();
+    };
+    await Promise.allSettled([...this.applyingRemote]);
+    return release;
+  }
+
+  /**
+   * R9-669 — apply one remote change to the local store (`apply`: the read of
+   * the local copy and the write that follows), once no restore holds the
+   * store (see `holdRemoteChanges`). `undefined`, with nothing run, when the
+   * batch's session ended during the wait (R9-153).
+   */
+  private async outsideRestore<T>(
+    isCurrent: () => boolean,
+    apply: () => Promise<T>,
+  ): Promise<T | undefined> {
+    while (this.restoreGate) await this.restoreGate;
+    if (!isCurrent()) return undefined;
+    const applying = apply();
+    this.applyingRemote.add(applying);
+    try {
+      return await applying;
+    } finally {
+      this.applyingRemote.delete(applying);
+    }
+  }
+
+  /**
    * R9-126 (option B) — the account a write made now would be queued for, by
    * the rule of `enqueue`: the session's, or with none the owner of the local
    * store; null when nothing would be queued. The backup import asks before it
@@ -2450,6 +2522,13 @@ export class SyncEngine {
           }
           // R9-153 — the read is an `await` like any other.
           if (!isCurrent()) return;
+          // R9-669 — what follows decides on this device's store and queue
+          // (a write still queued, the delete of the local copy): not while a
+          // restore replaces them. Its rows are queued by the time it is over.
+          if (this.restoreGate) {
+            while (this.restoreGate) await this.restoreGate;
+            if (!isCurrent()) return;
+          }
           // R9-186 — the read failed or timed out, and the doc is a held
           // conflict. Settled, its mark left disk: the doc is out of the query,
           // nothing delivers it again, and after a restart the conflict was
@@ -2585,11 +2664,12 @@ export class SyncEngine {
               // it is gone from the cloud, so no query delivers it again, and
               // a mark held for it would cost a read on every attach (before
               // R9-164 it pinned the floor; R9-195).
+              // R9-669 — not while a restore replaces the local store.
               try {
-                await this.withLocalWriteSuppressed(
-                  adapter.collection,
-                  id,
-                  () => adapter.applyRemoteDelete(id),
+                await this.outsideRestore(isCurrent, () =>
+                  this.withLocalWriteSuppressed(adapter.collection, id, () =>
+                    adapter.applyRemoteDelete(id),
+                  ),
                 );
               } catch (err) {
                 logger.warn(
@@ -2765,12 +2845,28 @@ export class SyncEngine {
    *
    * Also `false`, touching nothing, when the batch's session ended during the
    * read (R9-153); `handleSnapshot` then ends the batch without looking at it.
+   *
+   * R9-669 — and not while a restore replaces the local store: the change
+   * waits for it, before the read of the local copy (LWW decides on what it
+   * read), and is applied against the restored store.
    */
   private async applyRemoteChange(
     adapter: AnyAdapter,
     change: RemoteChange<Record<string, unknown>>,
     isCurrent: () => boolean,
     ownQueued = false,
+  ): Promise<boolean> {
+    const known = await this.outsideRestore(isCurrent, () =>
+      this.applyRemoteChangeNow(adapter, change, isCurrent, ownQueued),
+    );
+    return known ?? false;
+  }
+
+  private async applyRemoteChangeNow(
+    adapter: AnyAdapter,
+    change: RemoteChange<Record<string, unknown>>,
+    isCurrent: () => boolean,
+    ownQueued: boolean,
   ): Promise<boolean> {
     const {id, data, deleted} = change;
     let local: SyncEntity<Record<string, unknown>> | null;

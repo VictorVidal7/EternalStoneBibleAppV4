@@ -14,6 +14,8 @@ const mockEncolado: Escritura[] = [];
 jest.mock('../src/lib/sync/instance', () => ({
   getSyncEngine: () => ({
     queueAccount: async () => mockCuenta,
+    // R9-669 — el import le pide al motor que no aplique nada mientras escribe.
+    holdRemoteChanges: async () => () => {},
     // R9-668 — el import encola antes del commit, y espera a la cola.
     queueRestored: async (_cuenta: string, w: Escritura[]) => {
       mockEncolado.push(...w);

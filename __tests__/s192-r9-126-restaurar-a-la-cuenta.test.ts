@@ -2191,4 +2191,264 @@ describe('R9-126 opción B — restaurar un respaldo lleva lo restaurado a la cu
       });
     });
   });
+
+  // R9-669 — la transacción del import no es exclusiva (R9-31, aceptado): un
+  // snapshot que el motor aplicaba ADENTRO, entre el `DELETE` y el `INSERT`
+  // de un doc que el respaldo trae, hacía fallar el import entero (`UNIQUE
+  // constraint failed`), y lo aplicado adentro se iba con el rollback con el
+  // cursor ya avanzado (la sonda S5 del revisor C). Ahora el motor no aplica
+  // nada de la nube al almacén mientras el import lo reemplaza: espera.
+  describe('R9-669 — el motor no aplica nada de la nube mientras el import reemplaza el almacén', () => {
+    const rechazoDe = (p: Promise<unknown>) =>
+      p.then(
+        () => null,
+        (e: Error) => e.message,
+      );
+    /** Una puerta dentro de la transacción: tras la primera sentencia que
+     *  contiene `sql`, con ella ya corrida. */
+    function puertaTras(sql: string, hacer: () => Promise<void>): () => void {
+      const run = sqlite.runAsync.bind(sqlite);
+      let usada = false;
+      sqlite.runAsync = async (texto: string, params?: unknown[]) => {
+        const r = await run(texto, params);
+        if (!usada && texto.includes(sql)) {
+          usada = true;
+          await hacer();
+        }
+        return r;
+      };
+      return () => {
+        sqlite.runAsync = run;
+      };
+    }
+
+    it.each([
+      ['dentro de la ventana de 30 s', 20_000],
+      ['fuera de la ventana', 4 * 60_000],
+    ])(
+      'un `start()` entre el DELETE y el INSERT de favoritos, con una edición del otro por llegar (%s): el import no falla',
+      async (_titulo, hace) => {
+        const uid = `u-669-s5-${hace}`;
+        await localA('N', haceUnaHora);
+        enNube(uid, 'N', haceUnaHora);
+        await yaSincronizado(uid, haceUnaHora);
+        await AsyncStorage.setItem(LOCAL_STORE_OWNER_KEY, uid);
+        relojes.reciente = T0 - hace;
+        enNube(uid, 'N2', relojes.reciente);
+        const A = motorA();
+        let enLaPuerta: unknown = null;
+        const quitar = puertaTras('DELETE FROM favorites', async () => {
+          await A.start(uid);
+          await settle();
+          enLaPuerta = {
+            entregas: mockDelivered.filter(d => d.via === 'attach').length,
+            local: await estadoA(),
+          };
+        });
+        const rechazo = await rechazoDe(importBackup(respaldo(ayer)));
+        quitar();
+        await settle();
+        await vaciar(A);
+        const f = filaFavorito(sqlite, FAV_ID);
+        if (f?.note?.startsWith('W')) relojes.sello = f.updatedAt;
+        const a = {
+          local: await estadoA(),
+          cola: estadoCola(A),
+          nube: await estadoNube(uid),
+          conflictos: A.__getConflictsForTests().map(c => c.collection),
+        };
+        A.stop();
+        await settle();
+        const B = estadoOtro(
+          await otroTelefono(
+            uid,
+            relojes.reciente,
+            copias('N2', relojes.reciente),
+          ),
+        );
+
+        // Antes: `UNIQUE constraint failed: favorites.id`, las tres filas de
+        // SQLite de vuelta en N (N2 deshecha con el rollback, el cursor ya en
+        // `reciente`) y el mazo con N2.
+        const dentro = hace < 30_000;
+        expect({enLaPuerta, rechazo, a, B}).toEqual({
+          enLaPuerta: {
+            // CONTROL: los cuatro docs del otro llegaron con la transacción
+            // abierta, y ninguno tocó el almacén (el favorito, ya borrado).
+            entregas: 4,
+            local: {...todas('N@haceUnaHora'), favorites: null},
+          },
+          rechazo: null,
+          a: {
+            local: todas('W@sello'),
+            cola: [],
+            nube: todas('W@sello'),
+            // Una edición del otro 20 s antes de restaurar: conflicto (como
+            // con el `start()` antes del commit); de hace 4 min, LWW.
+            conflictos: dentro ? ['favorites', 'notes', 'highlights'] : [],
+          },
+          B: dentro
+            ? {
+                ...todas('N2@reciente'),
+                memoryCards: 'W@sello',
+                conflictos: ['favorites', 'notes', 'highlights'],
+              }
+            : {...todas('W@sello'), conflictos: []},
+        });
+      },
+    );
+
+    it('el import espera al cambio de la nube que se estaba aplicando cuando empezó', async () => {
+      const uid = 'u-669-en-vuelo';
+      const A = await aSincronizado(uid);
+      relojes.hace4min = T0 - 4 * 60_000;
+      // La escritura local del favorito que llega tarda: el motor ya leyó la
+      // copia local (N) y decidió por LWW.
+      let abrir!: () => void;
+      const puerta = new Promise<void>(r => (abrir = r));
+      const real = favoritosEspejo.applyRemoteUpsert;
+      let enVuelo = false;
+      favoritosEspejo.applyRemoteUpsert = async (id, data) => {
+        enVuelo = true;
+        await puerta;
+        return real(id, data);
+      };
+      const sentencias: string[] = [];
+      const run = sqlite.runAsync.bind(sqlite);
+      sqlite.runAsync = async (sql: string, params?: unknown[]) => {
+        sentencias.push(sql);
+        return run(sql, params);
+      };
+      let antesDeAbrir: unknown = null;
+      try {
+        escribeOtro(
+          uid,
+          'favorites',
+          FAV_ID,
+          remotos('N2', relojes.hace4min).favorites,
+        );
+        await settle();
+        // Sin esperar al import (REGLAS, S57): tiene que quedar detrás.
+        const importando = importBackup(respaldo(ayer));
+        await settle();
+        antesDeAbrir = {
+          enVuelo,
+          borrados: sentencias.filter(s => s.includes('DELETE FROM')).length,
+        };
+        abrir();
+        await importando;
+      } finally {
+        abrir();
+        favoritosEspejo.applyRemoteUpsert = real;
+        sqlite.runAsync = run;
+      }
+      await vaciar(A);
+      relojes.sello = selloDe();
+
+      // Sin la espera, la escritura de N2 (decidida contra N) caía después
+      // sobre la fila restaurada: A con N2 y la nube con W.
+      expect({
+        antesDeAbrir,
+        local: await estadoA(),
+        nube: await estadoNube(uid),
+      }).toEqual({
+        // CONTROL: el cambio estaba a medio aplicar, y el import no había
+        // borrado nada todavía.
+        antesDeAbrir: {enVuelo: true, borrados: 0},
+        local: todas('W@sello'),
+        nube: todas('W@sello'),
+      });
+      A.stop();
+    });
+
+    it('lo que llega durante la transacción no se pierde si el import falla: se aplica después del rollback', async () => {
+      const uid = 'u-669-rollback';
+      const A = await aSincronizado(uid);
+      // El otro teléfono escribe una nota de OTRO versículo con la transacción
+      // abierta; después, el commit falla.
+      const OTRA = 'vnote:John:3:17';
+      relojes.haceUnMinuto = T0 - 60_000;
+      let enLaPuerta: unknown = null;
+      sqlite.antesDelCommit = async () => {
+        sqlite.antesDelCommit = null;
+        escribeOtro(uid, 'notes', OTRA, {
+          ...notaRemota('N2: otra nota', relojes.haceUnMinuto, ayer),
+          verse: 17,
+        });
+        await settle();
+        enLaPuerta = {
+          entregas: mockDelivered.filter(d => d.via === 'fire').length,
+          otra: filaNota(sqlite, OTRA),
+        };
+        throw new Error('el commit falla');
+      };
+      // Las entregas de antes de la puerta no cuentan.
+      mockDelivered.length = 0;
+      const rechazo = await rechazoDe(importBackup(respaldo(ayer)));
+      await settle();
+      const otra = filaNota(sqlite, OTRA);
+
+      // Antes: la nota se aplicaba adentro, se iba con el rollback, y el
+      // cursor de notas ya estaba en su reloj.
+      expect({
+        enLaPuerta,
+        rechazo,
+        otra: otra && `${otra.note}@${reloj(otra.updatedAt)}`,
+        local: await estadoA(),
+      }).toEqual({
+        // CONTROL: llegó con la transacción abierta, y no tocó el almacén.
+        enLaPuerta: {entregas: 1, otra: null},
+        rechazo: 'el commit falla',
+        otra: 'N2: otra nota@haceUnMinuto',
+        local: todas('N@haceUnaHora'),
+      });
+      A.stop();
+    });
+
+    it('un borrado real en la nube que llega durante la transacción no se lleva la fila recién restaurada', async () => {
+      const uid = 'u-669-borrado';
+      const A = await aSincronizado(uid);
+      let entregas = 0;
+      const quitar = puertaTras('INSERT INTO favorites', async () => {
+        mockDelivered.length = 0;
+        // Un borrado de verdad (no una lápida): el doc deja la nube.
+        coleccion(uid, 'favorites').__fire([
+          {
+            type: 'removed',
+            doc: {
+              id: docIdDe(FAV_ID),
+              exists: true,
+              data: () => remotos('N', haceUnaHora).favorites,
+            },
+          },
+        ]);
+        await settle();
+        entregas = mockDelivered.filter(d => d.type === 'removed').length;
+      });
+      const rechazo = await rechazoDe(importBackup(respaldo(ayer)));
+      quitar();
+      await settle();
+      await vaciar(A);
+      const f = filaFavorito(sqlite, FAV_ID);
+      if (f?.note?.startsWith('W')) relojes.sello = f.updatedAt;
+
+      // Antes: el borrado se aplicaba adentro, sobre la fila recién insertada
+      // (su escritura todavía no estaba en cola): A sin el favorito, y la nube
+      // con el restaurado.
+      expect({
+        entregas,
+        rechazo,
+        local: await estadoA(),
+        cola: estadoCola(A),
+        nube: await estadoNube(uid),
+      }).toEqual({
+        entregas: 1, // CONTROL
+        rechazo: null,
+        local: todas('W@sello'),
+        cola: [],
+        nube: todas('W@sello'),
+      });
+      A.stop();
+    });
+  });
 });
