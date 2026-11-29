@@ -168,6 +168,7 @@ import {
   useSyncEngine,
 } from '../src/context/SyncEngineContext';
 import type {SyncEngine} from '../src/lib/sync';
+import * as prepAccount from '../src/features/study/prepAccount';
 
 jest.spyOn(logger, 'error').mockImplementation(() => {});
 jest.spyOn(logger, 'warn').mockImplementation(() => {});
@@ -979,6 +980,98 @@ describe('R9-158 — con el dueño del almacén sin poder saberse, se pregunta',
       subeALaNubeDeAna: [],
     });
   }, 30000);
+
+  // R9-665 — de punta a punta (el caso M1 del revisor G): `migrateLegacyPrep`
+  // leia la marca sin la clave del reclamo. Con el reclamo de Beto sin llegar
+  // a la marca, y la marca de la mudanza de la Mesa sin escribir (la misma
+  // falla de disco), el sermon que Beto escribio sin sesion se mudaba, en el
+  // proceso siguiente, a la Mesa de Ana.
+  it.each([
+    [
+      'fallan la marca del dueño y la de la mudanza: el sermon no se muda a la cuenta anterior',
+      ['@local_store_owner_uid', '@prep_by_account'],
+      {marca: ANA, reclamo: BETO, migrada: null},
+    ],
+    [
+      'control — solo falla la marca del dueño: la mudanza ya estaba marcada, no se mueve',
+      ['@local_store_owner_uid'],
+      {marca: ANA, reclamo: BETO, migrada: '1'},
+    ],
+  ])(
+    'R9-665 — la Mesa escrita sin sesion con el reclamo sin llegar a la marca; %s',
+    async (_caso, fallan, enDisco) => {
+      const SERMON = JSON.stringify({
+        'juan-3': {text: 'sermon escrito sin sesion', updatedAt: 5},
+      });
+      const mesaEn = async () =>
+        (await AsyncStorage.getAllKeys())
+          .filter(k => k.startsWith('@prep_notes'))
+          .sort();
+      prepAccount.__resetPrepAccountForTests();
+      setItem.mockImplementation(
+        async (k: string, v: string, ...rest: unknown[]) => {
+          if (fallan.includes(k)) throw new Error('disco');
+          return realSet(k, v, ...rest);
+        },
+      );
+      // Beto links his account on Ana's store (he declines her notes), signs
+      // out, and writes a sermon with no session, the way the stores do.
+      let screen = launch();
+      await rehydrate();
+      await settle();
+      const signIn = tapSignIn();
+      await answer(screen, JUST_SIGN_IN);
+      await act(async () => {
+        await signIn;
+      });
+      await settle();
+      await act(async () => {
+        await app.auth!.signOut();
+      });
+      mockCurrentUser = {uid: 'anon-tras-beto', isAnonymous: true};
+      await rehydrate();
+      await settle();
+      let escritaEn = '';
+      await prepAccount.prepWrite(
+        prepAccount.prepKey('@prep_notes'),
+        async (key: string) => {
+          escritaEn = key;
+          await AsyncStorage.setItem(key, SERMON);
+        },
+      );
+      const antes = {
+        marca: await realGet(OWNER),
+        reclamo: await realGet(`${OWNER}:claiming`),
+        migrada: await realGet('@prep_by_account'),
+      };
+      // The process ends: the Mesa's module starts from scratch too.
+      kill(screen);
+      prepAccount.__resetPrepAccountForTests();
+
+      setItem.mockImplementation(realSet);
+      mockCurrentUser = {uid: 'anon-siguiente', isAnonymous: true};
+      screen = launch();
+      await rehydrate();
+      await settle();
+      // Sin R9-665, en el primer caso: `mesaEn: ['@prep_notes:ana-uid']`, y la
+      // pantalla (que lee `@prep_notes`) la muestra vacia.
+      expect({
+        escritaEn, // CONTROL: sin sesion, a la Mesa «sin cuenta»
+        antes, // CONTROL: lo que el disco dejo
+        cuenta: account(screen), // CONTROL: sin sesion de cuenta
+        mesaEn: await mesaEn(),
+        laPantallaLee: await prepAccount.prepKey('@prep_notes'),
+      }).toEqual({
+        escritaEn: '@prep_notes',
+        antes: enDisco,
+        cuenta: 'anonymous',
+        mesaEn: ['@prep_notes'],
+        laPantallaLee: '@prep_notes',
+      });
+      prepAccount.__resetPrepAccountForTests();
+    },
+    30000,
+  );
 
   // R9-158, fila 1 del revisor G (S192d) — la escritura del reclamo falla y
   // la de la marca NO. Las dos claves quedan distintas con la marca diciendo

@@ -43,6 +43,7 @@ import {getSyncEngine, deleteAllCloudData} from '@lib/sync';
 import {
   DELETED_STORE_OWNER,
   LOCAL_STORE_OWNER_KEY,
+  STORE_CLAIM_KEY,
 } from '@lib/sync/localStoreOwner';
 import {useLanguage} from '@hooks/useLanguage';
 import {ConfirmDialog} from '@components/ui/ConfirmDialog';
@@ -131,19 +132,15 @@ type StoreClaims = {
 };
 
 /**
- * R9-158 — who the latest claim was for, written BEFORE the owner and never
- * removed. The failed claim lived in memory only: with the owner's write
- * failing, signing out and closing the app were enough for the next process
- * to read the older marker (or none) as the truth, ask nothing, and upload
- * the store into the next account. A claim whose owner never reached disk
- * leaves the two apart, and apart is an unknown owner in any process. A phone
- * from before this key has none: its marker is read as it always was.
+ * R9-158 — `STORE_CLAIM_KEY` (in `localStoreOwner`) says who the latest claim
+ * was for, written BEFORE the owner and never removed. The failed claim lived
+ * in memory only: with the owner's write failing, signing out and closing the
+ * app were enough for the next process to read the older marker (or none) as
+ * the truth, ask nothing, and upload the store into the next account. A claim
+ * whose owner never reached disk leaves the two apart, and apart is an
+ * unknown owner in any process.
  * What it does not cover: a disk that takes NO write leaves nothing behind.
- * The same key as in `SyncEngine.loadStoreOwner` (its home is
- * `localStoreOwner`).
  */
-const STORE_CLAIM_KEY = `${LOCAL_STORE_OWNER_KEY}:claiming`;
-
 async function getLocalStoreOwner(claims: StoreClaims): Promise<StoreOwner> {
   try {
     // One key at a time: either read that fails is an unknown owner.

@@ -43,6 +43,7 @@ import {deepNullifyUndefined} from './sanitize';
 import {
   HELD_WRITES_ACCOUNT,
   LOCAL_STORE_OWNER_KEY,
+  STORE_CLAIM_KEY,
   storeOwnerAccount,
 } from './localStoreOwner';
 import type {
@@ -207,10 +208,6 @@ function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
     );
   });
 }
-
-/** R9-158 — who the latest claim of the local store was for: `AuthContext`
- *  writes it before the marker (see `STORE_CLAIM_KEY` there; the same key). */
-const STORE_CLAIM_KEY = `${LOCAL_STORE_OWNER_KEY}:claiming`;
 
 const CURSOR_STORAGE_PREFIX = '@sync_cursor_';
 

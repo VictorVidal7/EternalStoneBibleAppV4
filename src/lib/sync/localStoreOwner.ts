@@ -10,6 +10,19 @@
 export const LOCAL_STORE_OWNER_KEY = '@local_store_owner_uid';
 
 /**
+ * R9-158 — who the latest claim of the store was for: `AuthContext` writes it
+ * BEFORE the marker and never removes it (see `claimLocalStore` there). A
+ * claim whose marker never reached disk leaves the two apart, and apart is an
+ * unknown owner for every reader of the marker, in any process: the sign-in
+ * asks, the engine holds what is edited with no session (R9-664), and the
+ * Mesa written before R9-59 is not moved to the account the marker names
+ * (R9-665, `prepAccount`). A phone from before this key has none: its marker
+ * is read as it always was. R9-665 — here, so that every reader of the marker
+ * has it at hand: it was declared twice, and the third reader did not read it.
+ */
+export const STORE_CLAIM_KEY = `${LOCAL_STORE_OWNER_KEY}:claiming`;
+
+/**
  * R9-38 — written when the owner deletes its account: no account's uid (a
  * Firebase uid has no parentheses), so the next sign-in still asks before
  * taking the store, and the engine queues for no one. Not '': an empty value
