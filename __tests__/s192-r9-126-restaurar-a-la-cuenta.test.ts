@@ -2451,4 +2451,61 @@ describe('R9-126 opción B — restaurar un respaldo lleva lo restaurado a la cu
       A.stop();
     });
   });
+
+  // R9-663 — la regla está en `SyncEngine.test.ts`, con un adapter de mapa
+  // que devuelve el reloj tal cual lo recibió. Aquí, sobre el almacén real:
+  // la marca solo sirve si cada adapter devuelve el reloj que trajo la copia
+  // (las notas lo guardan como texto ISO en SQLite).
+  describe('R9-663 — con los adapters reales, dos escrituras del otro a menos de 30 s', () => {
+    it('la segunda entra por LWW en las cuatro colecciones, sin conflicto; editada aquí la fila, sí es conflicto', async () => {
+      const uid = 'u-663-reales';
+      const A = await aSincronizado(uid);
+      relojes.hace10min = T0 - 10 * 60_000;
+      relojes.cincoSegDespues = relojes.hace10min + 5_000;
+      relojes.diezSegDespues = relojes.hace10min + 10_000;
+      enNube(uid, 'N2', relojes.hace10min);
+      await settle();
+      const trasLaPrimera = {
+        local: await estadoA(),
+        conflictos: A.__getConflictsForTests().map(c => c.collection),
+      };
+      enNube(uid, 'L', relojes.cincoSegDespues);
+      await settle();
+      const trasLaSegunda = {
+        local: await estadoA(),
+        conflictos: A.__getConflictsForTests().map(c => c.collection),
+      };
+      // CONTROL — la ventana sigue viva sobre este almacén: la nota se edita
+      // aquí (su reloj ya no es el de la copia que bajó), y el otro escribe
+      // otra vez a 5 s.
+      await notesSyncAdapter.applyRemoteUpsert(
+        NOTA_ID,
+        notaRemota(
+          'W: la edité yo',
+          relojes.cincoSegDespues + 1,
+          ayer,
+        ) as never,
+      );
+      enNube(uid, 'W2', relojes.diezSegDespues);
+      await settle();
+
+      // Antes: tres conflictos tras la segunda, con «lo mío» = N2.
+      expect({
+        trasLaPrimera,
+        trasLaSegunda,
+        alFinal: A.__getConflictsForTests().map(c => [
+          c.collection,
+          c.localVersion.note,
+        ]),
+        subidas: mockDocSets.length,
+      }).toEqual({
+        // CONTROL: la primera se aplicó en las cuatro.
+        trasLaPrimera: {local: todas('N2@hace10min'), conflictos: []},
+        trasLaSegunda: {local: todas('L@cincoSegDespues'), conflictos: []},
+        alFinal: [['notes', 'W: la edité yo']],
+        subidas: 0,
+      });
+      A.stop();
+    });
+  });
 });
