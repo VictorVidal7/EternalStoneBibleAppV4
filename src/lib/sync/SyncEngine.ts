@@ -789,6 +789,17 @@ export class SyncEngine {
    */
   private ownArrived = new WeakSet<object>();
   /**
+   * R9-663 — per `suppressKey`, the `updatedAt` of the copy of the OTHER
+   * device this session put in the local store: one LWW applied, or one the
+   * user kept (`keepTheirs`, when nothing is pushed). While the local copy
+   * still carries that clock it is not an edit made here, and the 30 s window
+   * does not apply to it (see `applyRemoteChange`). Gone as soon as this
+   * device writes the doc, and with the session (`stop()`). In memory only: a
+   * process that starts with such a copy in the store takes it for its own,
+   * as before, and asks.
+   */
+  private theirsApplied = new Map<string, number>();
+  /**
    * R9-182 — the writes the flush just dropped after MAX_RETRY_ATTEMPTS
    * rejections, as `uid` + `suppressKey` → the dropped payload's `updatedAt`,
    * until their doc's next delivery that is not that payload's own echo.
@@ -1092,6 +1103,8 @@ export class SyncEngine {
     // window while it waited (R9-160).
     this.conflicts = [];
     this.conflictsWrittenHere.clear();
+    // R9-663 — and what this session applied of the other device's.
+    this.theirsApplied.clear();
     // Quota hardening — drop the in-memory cursor cache so a later
     // start() (same uid signing back in, or a DIFFERENT uid on the same
     // device) always re-derives cursors from AsyncStorage (uid-scoped
@@ -1406,6 +1419,8 @@ export class SyncEngine {
     queuedAt: number,
   ): void {
     if (uid === this.uid) this.noteOwnWrite(collection, id);
+    // R9-663 — the local copy is this device's from here on.
+    this.theirsApplied.delete(suppressKey(collection, id));
     this.upsertQueueEntry({uid, collection, id, data, queuedAt, attempts: 0});
     // R9-38 — written once the queue on disk is read (R9-254): with no
     // session yet, nothing else asks for that read.
@@ -3028,11 +3043,18 @@ export class SyncEngine {
       // the echo of an edit read back with the adapter's ref behind (R9-174),
       // and (R9-207) the echo of a write that came back after the server had
       // taken the newer one too, with nothing queued (see `ownArrived`).
+      //
+      // R9-663 — nor when the LOCAL copy is the other device's (see
+      // `theirsApplied`): the window is for an edit made here. Two writes of
+      // the other device less than 30 s apart, with this one in session for
+      // both, showed the first as «mine», a text this device never wrote, and
+      // keepMine pushed it over the second. LWW below takes the newer one.
       if (
         withinWindow &&
         materialFields.length > 0 &&
         !deleted &&
-        !this.isOwnCopy(this.uid, adapter.collection, id, data)
+        !this.isOwnCopy(this.uid, adapter.collection, id, data) &&
+        this.theirsApplied.get(suppressKey(adapter.collection, id)) !== localTs
       ) {
         const localRec = local as unknown as Record<string, unknown>;
         const differing = materialFields.filter(
@@ -3158,6 +3180,21 @@ export class SyncEngine {
         },
       );
       return false;
+    }
+    // R9-663 — see `theirsApplied`. A copy of this device's own that comes
+    // down (a restart with the store behind its own write) stays its own; and
+    // after a `stop()` the map is the next session's.
+    if (isCurrent()) {
+      const key = suppressKey(adapter.collection, id);
+      if (
+        data &&
+        !deleted &&
+        !this.isOwnCopy(this.uid, adapter.collection, id, data)
+      ) {
+        this.theirsApplied.set(key, updatedAtOf(data));
+      } else {
+        this.theirsApplied.delete(key);
+      }
     }
     if (data) {
       this.dropQueuedOlderThan(adapter.collection, id, data);
@@ -4304,6 +4341,17 @@ export class SyncEngine {
     }
     if (choice === 'merge') {
       this.queueWrite(conflict.collection, conflict.docId, resolvedValue);
+    }
+    // R9-663 — «theirs» as the cloud has it is in the local store now.
+    if (
+      choice === 'keepTheirs' &&
+      !pushTheirs &&
+      resolvedValue.deleted !== true
+    ) {
+      this.theirsApplied.set(
+        suppressKey(conflict.collection, conflict.docId),
+        updatedAtOf(resolvedValue),
+      );
     }
     if (pushTheirs) {
       if (resolvedValue.deleted === true) {
