@@ -502,16 +502,42 @@ describe('R9-474 — two taps open ONE destination, and back returns to the Mesa
 });
 
 describe('R9-647 — «Modo púlpito» opens in the version the Mesa loaded', () => {
-  it("the reader changed the version after a Mesa opened without one: the pulpit keeps the Mesa's", async () => {
-    // Opened without `version`: the Mesa resolves the stored one (none
-    // stored: RVR1960) and shows its text under «Juan 3:16».
+  it("the reader changed the version after a Mesa opened without one: until the Mesa's reload lands, the pulpit keeps the version on screen", async () => {
+    // Opened without `version`: the Mesa resolves the reader's version
+    // (RVR1960) and shows its text under «Juan 3:16».
     await mountMesa();
-    // The reader changed the reading version since (it writes the disk).
-    await AsyncStorage.setItem('@bible_version', 'KJV');
-    await pressLast(PULPIT_LABEL);
-    await screen.findByText('pulpito');
-    // Pre-fix: version:KJV (read again at the tap).
-    expect(screen.getByText('version:RVR1960')).toBeTruthy();
+    // R9-558 — the Mesa now follows the reader version: a change reloads
+    // it. Hold that reload (its verse reads never answer) so the text on
+    // screen is still RVR1960 when the tap comes.
+    const db = require('@lib/database').default;
+    const realGetVerse = db.getVerse.getMockImplementation();
+    db.getVerse.mockImplementation(() => new Promise(() => {}));
+    const before = mockVersion.selectedVersion;
+    mockVersion.selectedVersion = {
+      id: 'KJV',
+      language: 'en',
+      abbreviation: 'KJV',
+    };
+    try {
+      // Any re-render picks the new version up (typing is one).
+      await act(async () => {
+        fireEvent.changeText(
+          screen.getByLabelText(p.sections.bigIdea.label),
+          'x',
+        );
+      });
+      // The premise: the reload in KJV started and is held.
+      expect(
+        db.getVerse.mock.calls.some((c: unknown[]) => c[3] === 'KJV'),
+      ).toBe(true);
+      await pressLast(PULPIT_LABEL);
+      await screen.findByText('pulpito');
+      // Pre-fix (R9-647): version:KJV, over a Mesa still in RVR1960.
+      expect(screen.getByText('version:RVR1960')).toBeTruthy();
+    } finally {
+      mockVersion.selectedVersion = before;
+      db.getVerse.mockImplementation(realGetVerse);
+    }
   });
 
   it('control: an explicit version is forwarded as it is', async () => {

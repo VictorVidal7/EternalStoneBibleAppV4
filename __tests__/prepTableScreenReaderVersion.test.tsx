@@ -1,0 +1,221 @@
+/**
+ * R9-558 (the rest: the Mesa) — `prep/index.tsx` read `@bible_version`
+ * straight from disk. When the key names a version this device lacks (a pack
+ * never downloaded, through a restored backup or a reset by an older build),
+ * the Mesa painted the verse numbers with no text and no notice (confirmed on
+ * the emulator in 192e), while the reader had fallen back to an installed
+ * version. The model is the study-mode fix (`51e862f7`): the version the
+ * reader really uses, not the disk key. The safety net still does NOT write
+ * the key (decided, §7): the choice is kept on disk.
+ *
+ * Lo REAL: the Mesa and `BibleVersionProvider` (the cold start: the saved id,
+ * then the DB's answer, then the safety net), `PremiumProvider`, the notes
+ * store. Lo sustituido: the DB (it holds RVR1960 and WEB; `getVerse` answers
+ * only for those), the UI language, the router, icons, theme.
+ */
+import {act, fireEvent, render, screen} from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import PrepTableScreen from '../app/features/prep/index';
+import {PremiumProvider} from '../src/context/PremiumContext';
+import {
+  BibleVersionProvider,
+  useBibleVersion,
+} from '../src/hooks/useBibleVersion';
+
+let mockRouteParams: Record<string, string> = {};
+jest.mock('expo-router', () => {
+  const ReactActual = require('react');
+  return {
+    useRouter: () => ({push: jest.fn(), back: jest.fn()}),
+    useLocalSearchParams: () => mockRouteParams,
+    useFocusEffect: (cb: () => void) => ReactActual.useEffect(cb, [cb]),
+    Stack: {Screen: () => null},
+  };
+});
+jest.mock('@expo/vector-icons', () => ({
+  Ionicons: () => null,
+  MaterialCommunityIcons: () => null,
+}));
+jest.mock('expo-linear-gradient', () => {
+  const {View} = require('react-native');
+  return {LinearGradient: View};
+});
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({top: 0, bottom: 0, left: 0, right: 0}),
+}));
+jest.mock('@components/hints/ContextualHintBanner', () => ({
+  ContextualHintBanner: () => null,
+}));
+jest.mock('@lib/haptics', () => ({
+  haptics: {tap: jest.fn(), success: jest.fn()},
+}));
+const mockToast = {
+  success: jest.fn(),
+  error: jest.fn(),
+  warning: jest.fn(),
+  info: jest.fn(),
+  show: jest.fn(),
+};
+jest.mock('@context/ToastContext', () => ({useToast: () => mockToast}));
+jest.mock('expo-clipboard', () => ({
+  setStringAsync: jest.fn(async () => true),
+}));
+const mockTheme = {
+  colors: {
+    background: '#000000',
+    card: '#111111',
+    border: '#222222',
+    primary: '#6366f1',
+    primaryDark: '#4338ca',
+    text: '#ffffff',
+    textSecondary: '#cccccc',
+    textTertiary: '#999999',
+  },
+};
+jest.mock('@hooks/useTheme', () => ({useTheme: () => mockTheme}));
+const mockLang = {
+  language: 'es',
+  t: require('../src/i18n/translations').translations.es,
+};
+jest.mock('@hooks/useLanguage', () => ({useLanguage: () => mockLang}));
+jest.mock('../src/hooks/useLanguage', () => ({useLanguage: () => mockLang}));
+const mockSheet = {open: jest.fn()};
+jest.mock('@context/OfferingSheetContext', () => ({
+  useOfferingSheet: () => mockSheet,
+}));
+jest.mock('@lib/database/originals-download-service', () => ({
+  downloadAndImportOriginals: jest.fn(),
+  importLocalOriginalsIfPresent: jest.fn(async () => false),
+  isOriginalsUpdateAvailable: jest.fn(async () => false),
+}));
+const MOCK_INSTALLED = ['RVR1960', 'WEB'];
+// A verse read for this version waits here until the test releases it.
+let mockHeld: {version: string; waiting: (() => void)[]} | null = null;
+jest.mock('../src/lib/database', () => {
+  const db = {
+    initialize: jest.fn(async () => {}),
+    getDatabaseStats: jest.fn(async () => ({
+      totalVerses: 62000,
+      versions: MOCK_INSTALLED,
+    })),
+    getVerse: jest.fn(
+      async (_b: number, _c: number, v: number, version: string) => {
+        if (mockHeld && mockHeld.version === version) {
+          await new Promise<void>(resolve => {
+            mockHeld!.waiting.push(resolve);
+          });
+        }
+        return MOCK_INSTALLED.includes(version)
+          ? {text: `Texto ${version} ${v}`}
+          : null;
+      },
+    ),
+    getChapterVerseCount: jest.fn(async (_b: number, _c: number, version) =>
+      MOCK_INSTALLED.includes(version as string) ? 36 : 0,
+    ),
+    originalsInstalled: jest.fn(async () => false),
+  };
+  return {__esModule: true, default: db, bibleDB: db};
+});
+jest.mock('@lib/comparison/VersionComparison', () => ({
+  versionComparisonService: {
+    getAvailableVersions: jest.fn(async () => []),
+    compareVerseRange: jest.fn(async () => []),
+  },
+}));
+
+const p = mockLang.t.prepTable;
+let pick: ((id: string) => Promise<void>) | null = null;
+function Picker() {
+  const {setVersion} = useBibleVersion();
+  pick = setVersion;
+  return null;
+}
+
+async function settle(turns = 20) {
+  for (let i = 0; i < turns; i++) {
+    await act(async () => {
+      await new Promise(r => setTimeout(r, 0));
+    });
+  }
+}
+function mount() {
+  return render(
+    <PremiumProvider>
+      <BibleVersionProvider>
+        <Picker />
+        <PrepTableScreen />
+      </BibleVersionProvider>
+    </PremiumProvider>,
+  );
+}
+
+beforeEach(async () => {
+  mockHeld = null;
+  pick = null;
+  mockRouteParams = {book: 'John', chapter: '3', startVerse: '16'};
+  await AsyncStorage.clear();
+});
+
+describe('R9-558 — the Mesa follows the reader version, not the disk key', () => {
+  it('the key names a pack this device lacks (RV1909): the passage shows the fallback text (RVR1960)', async () => {
+    await AsyncStorage.setItem('@bible_version', 'RV1909');
+    mount();
+    await settle();
+    expect(screen.getByText(/Texto RVR1960 16/)).toBeTruthy();
+    // The choice is kept on disk (the safety net does not write it).
+    expect(await AsyncStorage.getItem('@bible_version')).toBe('RV1909');
+  });
+
+  it('a slow run in the saved id (before the DB answered) does not land over the fallback', async () => {
+    await AsyncStorage.setItem('@bible_version', 'RV1909');
+    mockHeld = {version: 'RV1909', waiting: []};
+    mount();
+    await settle();
+    expect(screen.getByText(/Texto RVR1960 16/)).toBeTruthy();
+    const held = mockHeld as {waiting: (() => void)[]};
+    mockHeld = null;
+    await act(async () => {
+      held.waiting.forEach(release => release());
+    });
+    await settle();
+    expect(screen.getByText(/Texto RVR1960 16/)).toBeTruthy();
+  });
+
+  it('CONTROL: an installed saved version (WEB) is the one the passage uses', async () => {
+    await AsyncStorage.setItem('@bible_version', 'WEB');
+    mount();
+    await settle();
+    expect(screen.getByText(/Texto WEB 16/)).toBeTruthy();
+    expect(screen.queryByText(/Texto RVR1960 16/)).toBeNull();
+  });
+
+  it('CONTROL: an explicit `version` param wins over the reader version', async () => {
+    mockRouteParams = {...mockRouteParams, version: 'WEB'};
+    mount();
+    await settle();
+    expect(screen.getByText(/Texto WEB 16/)).toBeTruthy();
+  });
+
+  // The version is now a dependency of `load()`, which re-applies the saved
+  // drafts: a reader version change must not erase what was just typed.
+  it('a reader version change reloads the passage and keeps the text just typed', async () => {
+    mount();
+    await settle();
+    expect(screen.getByText(/Texto RVR1960 16/)).toBeTruthy();
+    await act(async () => {
+      fireEvent.changeText(
+        screen.getByLabelText(p.sections.bigIdea.label),
+        'Recién escrito',
+      );
+    });
+    await act(async () => {
+      await pick!('WEB');
+    });
+    await settle();
+    expect(screen.getByText(/Texto WEB 16/)).toBeTruthy();
+    expect(screen.getByLabelText(p.sections.bigIdea.label).props.value).toBe(
+      'Recién escrito',
+    );
+  });
+});
