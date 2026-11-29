@@ -15878,4 +15878,155 @@ describe('R9-126 (1) / R9-198 — lo que espera en la cola no sube antes de que 
       engine.stop();
     });
   });
+
+  describe('el arranque no espera a la limpieza de `reviewEvents` (revisor I, 2b-1)', () => {
+    // `start()` esperaba a `cleanupOldReviewEvents` antes de enganchar. Su
+    // consulta y sus borrados no tienen plazo, y lo encolado espera ahora al
+    // listener de su colección: con la consulta sin volver nada se enganchaba,
+    // y entonces nada subía, de ninguna colección, en toda la sesión.
+    const VIEJO = 1000; // 1970: fuera de la ventana de 12 meses
+    const rev = (uid: string) => coll(uid, 'reviewEvents');
+    /** La consulta de la limpieza de `uid` espera a `soltar()`. */
+    function consultaRetenida(uid: string): () => void {
+      const real = rev(uid).get.getMockImplementation()!;
+      let soltar!: () => void;
+      const puerta = new Promise<void>(resolve => {
+        soltar = resolve;
+      });
+      rev(uid).get.mockImplementation(async () => {
+        await puerta;
+        return real();
+      });
+      return soltar;
+    }
+    const borradas = () => mockDocDeletes.map(d => `${d.path}/${d.id}`);
+    const escuchas = (uid: string) => coll(uid).onSnapshot.mock.calls.length;
+
+    it('la consulta de la limpieza no vuelve nunca: se engancha igual, y lo encolado y lo editado después suben en la sesión', async () => {
+      const uid = 'uid-198-limpieza-colgada';
+      const T = Date.now() - HOUR;
+      await yaSincronizado(uid, T);
+      const W = {value: 'W: mío', updatedAt: T + 60_000};
+      await colaEnDisco(uid, W);
+      rev(uid).get.mockImplementation(() => new Promise(() => {}));
+      const {engine, localStore} = proceso(new Map([['doc-c', W]]));
+      let arrancado = false;
+      void engine.start(uid).then(() => {
+        arrancado = true;
+      });
+      await settle();
+      const trasArrancar = subidas();
+      const W2 = {value: 'W2: editada en la sesión', updatedAt: Date.now()};
+      localStore.set('doc-d', W2);
+      engine.queueWrite('test', 'doc-d', W2);
+      await settle();
+
+      expect({
+        consultas: rev(uid).get.mock.calls.length, // CONTROL: se pidió, y no volvió
+        arrancado,
+        escuchas: escuchas(uid),
+        trasArrancar,
+        subidas: subidas(),
+        cola: engine.__getQueueForTests().length,
+      }).toEqual({
+        consultas: 1,
+        arrancado: true,
+        escuchas: 1,
+        trasArrancar: [W.value],
+        subidas: [W.value, W2.value],
+        cola: 0,
+      });
+      engine.stop();
+    });
+
+    it('la consulta tarda y vuelve con la sesión ya enganchada: lo encolado no la esperó, y la limpieza borra igual lo viejo', async () => {
+      const uid = 'uid-198-limpieza-lenta';
+      const T = Date.now() - HOUR;
+      await yaSincronizado(uid, T);
+      const W = {value: 'W: mío', updatedAt: T + 60_000};
+      await colaEnDisco(uid, W);
+      mockCollDocs.set(`users/${uid}/reviewEvents`, [
+        {id: 'viejo', data: {updatedAt: VIEJO}},
+        {id: 'del-mes', data: {updatedAt: T}},
+      ]);
+      const soltar = consultaRetenida(uid);
+      const {engine} = proceso(new Map([['doc-c', W]]));
+      void engine.start(uid);
+      await settle();
+      const sinVolver = {
+        consultas: rev(uid).get.mock.calls.length,
+        subidas: subidas(),
+        borradas: borradas(),
+      };
+      soltar();
+      await settle();
+
+      expect({
+        sinVolver,
+        borradas: borradas(),
+        escuchas: escuchas(uid),
+      }).toEqual({
+        // CONTROL: subió con la consulta pedida y sin volver.
+        sinVolver: {consultas: 1, subidas: [W.value], borradas: []},
+        borradas: [`users/${uid}/reviewEvents/viejo`],
+        escuchas: 1,
+      });
+      engine.stop();
+    });
+
+    it('la consulta de Ana vuelve TARDE, tras su `stop()` y con Beto en sesión: borra solo lo de Ana y la sesión de Beto queda como estaba', async () => {
+      const ana = 'uid-198-limpieza-ana';
+      const beto = 'uid-198-limpieza-beto';
+      const T = Date.now() - HOUR;
+      for (const uid of [ana, beto]) {
+        await yaSincronizado(uid, T);
+        mockCollDocs.set(`users/${uid}/reviewEvents`, [
+          {id: 'viejo', data: {updatedAt: VIEJO}},
+        ]);
+      }
+      const W = {value: 'W: de Beto', updatedAt: T + 60_000};
+      await colaEnDisco(beto, W);
+      const soltarAna = consultaRetenida(ana);
+      // La de Beto no vuelve: un borrado en su ruta solo puede ser de la de Ana.
+      rev(beto).get.mockImplementation(() => new Promise(() => {}));
+      const {engine} = proceso(new Map([['doc-c', W]]));
+      void engine.start(ana);
+      await settle();
+      engine.stop();
+      void engine.start(beto);
+      await settle();
+      const conBeto = {
+        consultasDeAna: rev(ana).get.mock.calls.length,
+        escuchas: escuchas(beto),
+        subidas: mockDocSets.map(s => [s.path, (s.data as Data).value]),
+        borradas: borradas(),
+      };
+      soltarAna();
+      await settle();
+
+      expect({
+        conBeto,
+        borradas: borradas(), // CONTROL: la respuesta tardía se procesó
+        escuchasDeBeto: escuchas(beto),
+        escuchasDeAna: escuchas(ana),
+        subidas: mockDocSets.length,
+        uid: engine.getActiveUid(),
+        estado: engine.getState().lastError,
+      }).toEqual({
+        conBeto: {
+          consultasDeAna: 1,
+          escuchas: 1,
+          subidas: [[`users/${beto}/test`, W.value]],
+          borradas: [],
+        },
+        borradas: [`users/${ana}/reviewEvents/viejo`],
+        escuchasDeBeto: 1,
+        escuchasDeAna: 1,
+        subidas: 1,
+        uid: beto,
+        estado: null,
+      });
+      engine.stop();
+    });
+  });
 });

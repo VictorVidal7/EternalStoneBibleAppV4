@@ -1021,16 +1021,18 @@ export class SyncEngine {
     this.startPeriodicFlush();
 
     // Quota hardening — purge cloud-only reviewEvents older than the
-    // 12-month sync window BEFORE any listener attaches. Awaited so the
-    // deletes complete first: a freshly-attached (cursor-less) listener
-    // on a brand-new device would otherwise be able to observe these
-    // docs disappear as a live 'removed' change mid-session, and while
-    // the reviewEvents adapter treats that as a no-op (see
-    // adapters/reviewEvents.ts), attaching AFTER cleanup means the
-    // listener's very first snapshot never includes them at all — one
-    // less edge case to reason about. Best-effort: a failure here must
-    // never block sync from starting for the other 5 collections.
-    await this.cleanupOldReviewEvents(uid).catch(err => {
+    // 12-month sync window. Best-effort: a failure here must never block
+    // sync from starting for the other collections.
+    //
+    // R9-198 — started here, and no longer waited for. It was awaited so its
+    // deletes landed before any listener attached (a cursor-less listener of
+    // reviewEvents would see them leave as `removed`, a no-op for its
+    // adapter). Its query and its deletes have no deadline, and what is
+    // queued now waits for its collection's listener (`awaitsServer`): while
+    // the query did not come back nothing attached, so nothing went up
+    // either, of any collection, for the whole session. And no listener of
+    // reviewEvents is left to see those deletes (R9-615).
+    void this.cleanupOldReviewEvents(uid).catch(err => {
       logger.warn('SyncEngine: cleanupOldReviewEvents failed', {
         component: 'SyncEngine',
         uid,
