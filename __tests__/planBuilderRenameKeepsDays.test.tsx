@@ -210,6 +210,11 @@ describe('R9-509 — cambiar solo el nombre conserva los días', () => {
     await act(async () => {
       fireEvent.press(screen.getByLabelText(tb.save));
     });
+    // R9-653 — the rebuild unmarks chapters (days 1-5 no longer fill whole
+    // days): it asks first.
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(tb.rearmConfirm));
+    });
     await flush();
     const [saved]: ReadingPlan[] = JSON.parse(
       (await AsyncStorage.getItem('@custom_plans')) ?? '[]',

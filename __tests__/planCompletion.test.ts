@@ -4,7 +4,9 @@
  */
 
 import {
+  carryCompletedDays,
   withCompletionStamp,
+  type CarryDay,
   type CompletablePlanProgress,
 } from '../src/lib/reading/planCompletion';
 
@@ -58,5 +60,56 @@ describe('withCompletionStamp', () => {
   it('returns the same reference when nothing changes', () => {
     const entry = make({completedDays: [1]});
     expect(withCompletionStamp(entry, 3, NOW)).toBe(entry);
+  });
+});
+
+// R9-653 — the completed days travel by chapter onto a new layout.
+describe('carryCompletedDays', () => {
+  const day = (n: number, ...chapters: number[]): CarryDay => ({
+    day: n,
+    readings: chapters.map(chapter => ({book: 'Juan', chapter})),
+  });
+  const OLD = [day(1, 1, 2), day(2, 3, 4), day(3, 5, 6)];
+
+  it('identical days keep their numbers (a rename)', () => {
+    expect(carryCompletedDays(OLD, [1, 3], OLD)).toEqual({
+      completedDays: [1, 3],
+      droppedReadings: 0,
+    });
+  });
+
+  it('a finer layout keeps every marked chapter', () => {
+    const fine = [1, 2, 3, 4, 5, 6].map(c => day(c, c));
+    expect(carryCompletedDays(OLD, [1, 2], fine)).toEqual({
+      completedDays: [1, 2, 3, 4],
+      droppedReadings: 0,
+    });
+  });
+
+  it('a coarser layout never marks an unmarked chapter, and counts what it drops', () => {
+    const coarse = [day(1, 1, 2, 3), day(2, 4, 5, 6)];
+    expect(carryCompletedDays(OLD, [1], coarse)).toEqual({
+      completedDays: [],
+      droppedReadings: 2,
+    });
+    expect(carryCompletedDays(OLD, [1, 2], coarse)).toEqual({
+      completedDays: [1],
+      droppedReadings: 1,
+    });
+  });
+
+  it('a removed passage drops its marked chapters', () => {
+    expect(carryCompletedDays(OLD, [1, 2], [day(1, 3, 4)])).toEqual({
+      completedDays: [1],
+      droppedReadings: 2,
+    });
+  });
+
+  it('a chapter listed twice needs two marks', () => {
+    const twice = [day(1, 1), day(2, 1)];
+    expect(carryCompletedDays([day(1, 1), day(2, 2)], [1], twice)).toEqual({
+      completedDays: [1],
+      droppedReadings: 0,
+    });
   });
 });

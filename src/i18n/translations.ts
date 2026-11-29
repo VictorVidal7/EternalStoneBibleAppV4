@@ -5839,6 +5839,13 @@ export const translations = {
       editTitle: 'Editar plan',
       save: 'Guardar cambios',
       updated: '¡Plan actualizado!',
+      // R9-653 — rebuilding a plan with progress: what gets unmarked, before saving.
+      rearmTitle: '¿Rearmar el plan?',
+      rearmDropMessage:
+        'Con estos cambios, {{n}} de los capítulos que marcaste como leídos ya no completan un día del plan y se desmarcarán. Los días que siguen completos se conservan.',
+      rearmDropMessageOne:
+        'Con estos cambios, 1 de los capítulos que marcaste como leídos ya no completa un día del plan y se desmarcará. Los días que siguen completos se conservan.',
+      rearmConfirm: 'Guardar igual',
       needNameAndPassage: 'Ponle un nombre y añade al menos un pasaje.',
       created: '¡Plan creado!',
       removePassage: 'Quitar pasaje',
@@ -12467,6 +12474,13 @@ export const translations = {
       editTitle: 'Edit plan',
       save: 'Save changes',
       updated: 'Plan updated!',
+      // R9-653 — rebuilding a plan with progress: what gets unmarked, before saving.
+      rearmTitle: 'Rebuild the plan?',
+      rearmDropMessage:
+        'With these changes, {{n}} of the chapters you marked as read no longer complete a day of the plan and will be unmarked. Days that are still complete are kept.',
+      rearmDropMessageOne:
+        'With these changes, 1 of the chapters you marked as read no longer completes a day of the plan and will be unmarked. Days that are still complete are kept.',
+      rearmConfirm: 'Save anyway',
       needNameAndPassage: 'Give it a name and add at least one passage.',
       created: 'Plan created!',
       removePassage: 'Remove passage',

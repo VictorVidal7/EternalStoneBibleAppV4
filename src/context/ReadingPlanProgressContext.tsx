@@ -25,7 +25,11 @@ import {subscribeBackupRestored} from '../lib/backup/restoreSignal';
 import {READING_PLANS} from '../constants/reading-plans';
 import {getBookByName} from '../constants/bible';
 import {getRegisteredCustomPlans} from '../lib/reading/customPlans';
-import {withCompletionStamp} from '../lib/reading/planCompletion';
+import {
+  carryCompletedDays,
+  withCompletionStamp,
+  type CarryDay,
+} from '../lib/reading/planCompletion';
 import {effectivePlanDays} from '../lib/reading/planReflow';
 
 /** Curated + user-created plans, so progress treats custom plans alike (S108). */
@@ -83,14 +87,17 @@ interface ReadingPlanProgressContextType {
    * (R9-55); a `toId` that already has progress is merged with it, not
    * overwritten nor discarded (R9-64) — only while that plan is in the list:
    * what a deleted plan left is not inherited (R9-146). No-op when the ids
-   * match or `fromId` has no progress — so a rename keeps your streak while
-   * a structural edit keeps whatever days you'd already ticked that still
-   * exist.
+   * match or `fromId` has no progress — so a rename keeps your streak.
+   * R9-653 — with `toDays` (the edited plan's days) and the source plan in
+   * the list, the days travel by CHAPTER (`carryCompletedDays`): a new day is
+   * done only if every chapter of it sat in a completed old day. Without
+   * them, by day number as before.
    */
   migratePlanProgress: (
     fromId: string,
     toId: string,
     toDuration: number,
+    toDays?: readonly CarryDay[],
   ) => Promise<void>;
   /**
    * Records that a chapter was read and auto-completes any plan day whose
@@ -356,7 +363,12 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
   );
 
   const migratePlanProgress = useCallback(
-    async (fromId: string, toId: string, toDuration: number) => {
+    async (
+      fromId: string,
+      toId: string,
+      toDuration: number,
+      toDays?: readonly CarryDay[],
+    ) => {
       if (unreadRef.current) await ensureRead();
       const base = progressRef.current;
       if (fromId === toId) return;
@@ -367,17 +379,25 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
       // on its id must not bring it back. Only when the list is known — the
       // plan being edited is in it; otherwise merge, as before.
       const registered = allPlans();
-      const listKnown = registered.some(p => p.id === fromId);
+      const sourcePlan = registered.find(p => p.id === fromId);
+      const listKnown = sourcePlan !== undefined;
       const targetGone = listKnown && !registered.some(p => p.id === toId);
       const target = targetGone ? undefined : base[toId];
+      // R9-653 — by day number, a rebuilt plan's day 3 is other chapters:
+      // carried by chapter, only the new days whose every chapter was marked.
+      const carried =
+        toDays && sourcePlan
+          ? carryCompletedDays(
+              effectivePlanDays(sourcePlan, source.customDuration),
+              source.completedDays,
+              toDays,
+            ).completedDays
+          : source.completedDays;
       // R9-55 — day numbers past the new length no longer exist: carried
       // verbatim they showed «5/2 · 250%». R9-64 — a target that already has
       // progress (an edit landing on the id of another plan in the list with
       // the same content) is MERGED: the source used to be dropped outright.
-      const days = new Set([
-        ...(target?.completedDays ?? []),
-        ...source.completedDays,
-      ]);
+      const days = new Set([...(target?.completedDays ?? []), ...carried]);
       const completedDays = [...days]
         .filter(d => Number.isInteger(d) && d >= 1 && d <= toDuration)
         .sort((a, b) => a - b);

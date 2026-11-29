@@ -12,7 +12,8 @@
  * sprint carry no stamp and stay honestly omitted from the timeline.
  *
  * Pure and storage-free (mirrors [[planPace]]) so the transition logic is
- * unit-testable in isolation.
+ * unit-testable in isolation. `carryCompletedDays` (R9-653) is its sibling:
+ * which completed days survive when the same chapters are laid out anew.
  *
  * Para la gloria de Dios Todopoderoso ✨
  */
@@ -40,4 +41,55 @@ export function withCompletionStamp<T extends CompletablePlanProgress>(
   const distinct = new Set(entry.completedDays).size;
   if (distinct < planDuration) return entry;
   return {...entry, completedAt: nowIso};
+}
+
+/** A plan day as far as carrying progress goes: its number and readings. */
+export interface CarryDay {
+  day: number;
+  readings: readonly {book: string; chapter: number; verses?: string}[];
+}
+
+/**
+ * R9-653 — carries the completed days of a plan onto the same chapters laid
+ * out over OTHER days (an edited custom plan, a curated plan read over
+ * another duration). Carried by day number, day 3 became other chapters and
+ * showed as read chapters the reader never marked. Here a new day counts as
+ * done only if every one of its readings sat in a completed old day (each
+ * marked reading serves once: a chapter listed twice needs two marks). Never
+ * marks a reading that was not marked; what does not fill a whole new day
+ * is counted in `droppedReadings`, so the caller can say so BEFORE saving.
+ */
+export function carryCompletedDays(
+  fromDays: readonly CarryDay[],
+  completedDays: readonly number[],
+  toDays: readonly CarryDay[],
+): {completedDays: number[]; droppedReadings: number} {
+  const key = (r: CarryDay['readings'][number]) =>
+    `${r.book}:${r.chapter}:${r.verses ?? ''}`;
+  const done = new Set(completedDays);
+  const marked = new Map<string, number>();
+  let total = 0;
+  for (const day of fromDays) {
+    if (!done.has(day.day)) continue;
+    for (const r of day.readings) {
+      marked.set(key(r), (marked.get(key(r)) ?? 0) + 1);
+      total++;
+    }
+  }
+  const carried: number[] = [];
+  let used = 0;
+  for (const day of toDays) {
+    if (day.readings.length === 0) continue;
+    const need = new Map<string, number>();
+    for (const r of day.readings) need.set(key(r), (need.get(key(r)) ?? 0) + 1);
+    const fits = [...need].every(([k, n]) => (marked.get(k) ?? 0) >= n);
+    if (!fits) continue;
+    for (const [k, n] of need) marked.set(k, (marked.get(k) ?? 0) - n);
+    used += day.readings.length;
+    carried.push(day.day);
+  }
+  return {
+    completedDays: carried.sort((a, b) => a - b),
+    droppedReadings: total - used,
+  };
 }
