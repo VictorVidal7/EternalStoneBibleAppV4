@@ -249,3 +249,78 @@ describe('R9-146 — una lectura de la lista que falla no cuenta como lista leí
     expect(await storedDays(PLAN.id)).toEqual([]);
   });
 });
+
+/** In the open builder: «Génesis corto», Génesis 1-3, one chapter a day. */
+async function buildSamePlan() {
+  await screen.findByText(es.planBuilder.title);
+  fireEvent.changeText(
+    screen.getByPlaceholderText(es.planBuilder.namePlaceholder),
+    'Génesis corto',
+  );
+  await act(async () => {
+    fireEvent.press(screen.getAllByLabelText(es.planBuilder.addPassage)[0]);
+  });
+  await act(async () => {
+    fireEvent.press(screen.getByText('Génesis'));
+  });
+  const to = screen.getByLabelText(es.planBuilder.toChapter);
+  fireEvent.changeText(to, '3');
+  await act(async () => {
+    fireEvent(to, 'blur');
+  });
+  const confirm = screen.getAllByLabelText(es.planBuilder.addThisPassage);
+  await act(async () => {
+    fireEvent.press(confirm[confirm.length - 1]);
+  });
+  const perDay = screen.getByDisplayValue('3');
+  fireEvent.changeText(perDay, '1');
+  await act(async () => {
+    fireEvent(perDay, 'blur');
+  });
+}
+
+describe('R9-146 — el constructor abierto en frío, con la lista sin leer (6-3)', () => {
+  test('crear un plan que ya está, antes de que la lista responda, conserva sus días', async () => {
+    await seedPlanWithTwoDays();
+    // The plan list's read has not answered when «Crear» is tapped.
+    let release: () => void = () => {};
+    const gate = new Promise<void>(res => (release = res));
+    (AsyncStorage.getItem as jest.Mock).mockImplementation(
+      async (key: string) => {
+        if (key === PLANS_KEY) await gate;
+        return realGetItem(key);
+      },
+    );
+    try {
+      const r = renderRouter(routes(), {
+        initialUrl: '/features/plan-builder',
+      });
+      await buildSamePlan();
+      expect(ctxRef!.loaded).toBe(false);
+      await act(async () => {
+        fireEvent.press(screen.getByLabelText(es.planBuilder.create));
+      });
+      await waitFor(() => expect(r.getPathname()).toBe(`/plan/${PLAN.id}`));
+    } finally {
+      release();
+    }
+    expect(await storedDays(PLAN.id)).toEqual([1, 2]);
+  });
+
+  test('control: con la lista leída, la huella de un plan que no está no vuelve', async () => {
+    await AsyncStorage.setItem(
+      PROGRESS_KEY,
+      JSON.stringify({[PLAN.id]: {completedDays: [1, 2], startedAt: STARTED}}),
+    );
+    const r = renderRouter(routes(), {initialUrl: '/'});
+    await screen.findByText('HOME');
+    await waitFor(() => expect(ctxRef?.loaded).toBe(true));
+    act(() => router.push('/features/plan-builder' as never));
+    await buildSamePlan();
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(es.planBuilder.create));
+    });
+    await waitFor(() => expect(r.getPathname()).toBe(`/plan/${PLAN.id}`));
+    expect(await storedDays(PLAN.id)).toEqual([]);
+  });
+});
