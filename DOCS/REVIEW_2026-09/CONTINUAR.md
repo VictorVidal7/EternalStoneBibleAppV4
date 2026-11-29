@@ -1332,8 +1332,8 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 - **De la 192e (emulador), lo que espera a Victor:** tocar «Borrar» en el diálogo de Firebase que quedó abierto con
   `5e8f…` (`R9-551`; la llave propia vive solo en `android/app/debug.keystore`, copia en `keystores/essb-debug.jks`: un
   `expo prebuild --clean` la pisa); cambiar la contraseña de la cuenta de prueba (se pegó en el chat); `adb shell pm
-get-app-links` en una instalación de Play (`R9-550`) y `R9-136`; para volver a medir una compra, reembolsar el pedido
-  de prueba de `ofrenda_2` (29/11 02:56 UTC) en Play Console → Pedidos.
+get-app-links` en una instalación de Play (`R9-550`) y `R9-136`. El pedido de prueba de `ofrenda_2` (29/11 02:56 UTC)
+  ya se reembolsó, con el derecho quitado (2026-11-28, con el OK de Victor): la cuenta de prueba puede volver a comprar.
 - **De la ola 3 (sesión 192), lo que espera a Victor:**
   - **`R9-412`, la salida de datos:** cuando lanza el inicio (un dato que tumba Home), el fallback no tiene salida útil.
     ¿Se agrega «borrar datos locales» al fallback? Por defecto no (en nativo no hay borrado local y sin cuenta lo local

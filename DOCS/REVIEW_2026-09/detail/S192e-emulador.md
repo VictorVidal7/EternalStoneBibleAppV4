@@ -129,5 +129,6 @@ entrada de las tablas.
   de copiarla va en la receta; en la ola 4, hacerlo durable con un plugin y volver a bajar `google-services.json`.
 - Cambiar la contraseña de la cuenta de prueba (se pegó en el chat de la 192e; no se usó ni se guardó).
 - `adb shell pm get-app-links` en una instalación de Play (`R9-550`), y `R9-136`.
-- Para volver a medir una compra: reembolsar el pedido de prueba de `ofrenda_2` (29/11 02:56 UTC) en Play Console →
-  Pedidos (la cuenta de prueba ya es dueña de la ofrenda).
+- Hecho tras el cierre (2026-11-28, con el OK de Victor): el pedido de prueba de `ofrenda_2` (29/11 02:56 UTC) se
+  reembolsó en Play Console → Pedidos, con «Quitar el derecho de acceso» marcado. La cuenta de prueba ya no es dueña de
+  la ofrenda y puede volver a comprar; sin medir en el aparato cuánto tarda RevenueCat en retirar el premium.
