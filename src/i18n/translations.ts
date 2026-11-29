@@ -5713,7 +5713,7 @@ export const translations = {
       pasteDetected: 'Pegar invitación copiada',
       deletePlan: 'Eliminar plan',
       deletePlanConfirm:
-        'Se quitará de tus planes. Podrás volver a importarlo o crearlo de nuevo.',
+        'Se quitará de tus planes, junto con tu progreso en él. Si vuelves a importarlo o crearlo, empezará desde el día 1.',
       planDeleted: 'Plan eliminado',
       shareStudyTitle: 'Compartir este estudio',
       shareStudyIntro:
@@ -12341,7 +12341,7 @@ export const translations = {
       pasteDetected: 'Paste copied invitation',
       deletePlan: 'Delete plan',
       deletePlanConfirm:
-        'It will be removed from your plans. You can import or create it again.',
+        'It will be removed from your plans, along with your progress in it. If you import or create it again, it will start from day 1.',
       planDeleted: 'Plan deleted',
       shareStudyTitle: 'Share this study',
       shareStudyIntro:

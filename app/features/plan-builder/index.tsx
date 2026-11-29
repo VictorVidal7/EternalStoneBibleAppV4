@@ -136,9 +136,14 @@ export default function PlanBuilderScreen() {
     selectedVersion.language === 'es' ? 'es' : 'en';
   const tb = t.planBuilder;
   const toast = useToast();
-  const {getCustomPlanById, saveCustomPlan, replaceCustomPlan} =
-    useCustomPlans();
-  const {setPlanStart, migratePlanProgress} = useReadingPlanProgress();
+  const {
+    getCustomPlanById,
+    saveCustomPlan,
+    replaceCustomPlan,
+    loaded: customPlansLoaded,
+  } = useCustomPlans();
+  const {setPlanStart, migratePlanProgress, clearPlanProgress} =
+    useReadingPlanProgress();
 
   // When opened with `?editId=<planId>` the screen edits that custom plan in
   // place instead of creating a new one (Sprint 110, completing S108).
@@ -283,6 +288,13 @@ export default function PlanBuilderScreen() {
       // back showed it at 0 %.
       router.dismissTo(`/plan/${plan.id}` as never);
       return;
+    }
+    // R9-146 — a plan new on this device starts without progress: what a
+    // deleted twin left (same name and days, so the same id) does not come
+    // back, finished. Only when the list is known; re-saving a plan that is
+    // already here keeps its days.
+    if (customPlansLoaded && !getCustomPlanById(plan.id)) {
+      await clearPlanProgress(plan.id);
     }
     await saveCustomPlan(plan);
     // Seed today's start so the plan opens already guiding "Day 1".

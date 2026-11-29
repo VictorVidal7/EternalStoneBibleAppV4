@@ -123,8 +123,12 @@ export default function TogetherJoinScreen() {
   const tt = t.together;
   const toast = useToast();
   const {joinPlan} = useTogether();
-  const {saveCustomPlan} = useCustomPlans();
-  const {setPlanStart, setPlanDuration, getPlanDuration} =
+  const {
+    saveCustomPlan,
+    getCustomPlanById,
+    loaded: customPlansLoaded,
+  } = useCustomPlans();
+  const {setPlanStart, setPlanDuration, getPlanDuration, clearPlanProgress} =
     useReadingPlanProgress();
 
   const params = useLocalSearchParams<{d?: string}>();
@@ -293,6 +297,13 @@ export default function TogetherJoinScreen() {
   const onImport = async () => {
     if (!custom) return;
     haptics.success();
+    // R9-146 — a plan new on this device arrives without progress: what a
+    // deleted twin left (an older app, a restored file, a delete that died
+    // halfway) does not come back, finished. Only when the list is known;
+    // a plan already here keeps its days (R9-513).
+    if (customPlansLoaded && !getCustomPlanById(custom.id)) {
+      await clearPlanProgress(custom.id);
+    }
     await saveCustomPlan(custom);
     await setPlanStart(custom.id, new Date().toISOString());
     toast.success(tt.importedToast);

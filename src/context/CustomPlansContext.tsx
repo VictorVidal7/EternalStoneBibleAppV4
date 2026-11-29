@@ -44,8 +44,18 @@ export interface CustomPlansContextValue {
    * front. Atomic so the two ids can't clobber each other across renders.
    */
   replaceCustomPlan: (oldId: string, plan: ReadingPlan) => Promise<void>;
-  /** Remove a custom plan. Does not touch its reading progress. */
+  /**
+   * Remove a custom plan. Its reading progress lives in the progress context
+   * (mounted outside this one): the caller clears it FIRST (R9-146, decided:
+   * deleting a plan deletes its progress), so a process that dies between the
+   * two writes leaves the plan at 0 %, never its progress orphaned.
+   */
   deleteCustomPlan: (id: string) => Promise<void>;
+  /**
+   * The stored list has been read (R9-146). Until then «not in the list»
+   * proves nothing, and a plan that arrives must not lose progress for it.
+   */
+  loaded: boolean;
 }
 
 const CustomPlansContext = createContext<CustomPlansContextValue | undefined>(
@@ -54,6 +64,7 @@ const CustomPlansContext = createContext<CustomPlansContextValue | undefined>(
 
 export function CustomPlansProvider({children}: {children: ReactNode}) {
   const [customPlans, setCustomPlans] = useState<ReadingPlan[]>([]);
+  const [loaded, setLoaded] = useState(false);
 
   // Keep the module-level registry (read by pure resolvers + the progress
   // context) in sync with state, on load and on every edit.
@@ -68,6 +79,7 @@ export function CustomPlansProvider({children}: {children: ReactNode}) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) setCustomPlans(parsed as ReadingPlan[]);
       }
+      setLoaded(true);
     } catch {
       logger.warn('Could not load custom plans', {
         component: 'CustomPlansContext',
@@ -136,6 +148,7 @@ export function CustomPlansProvider({children}: {children: ReactNode}) {
       saveCustomPlan,
       replaceCustomPlan,
       deleteCustomPlan,
+      loaded,
     }),
     [
       customPlans,
@@ -143,6 +156,7 @@ export function CustomPlansProvider({children}: {children: ReactNode}) {
       saveCustomPlan,
       replaceCustomPlan,
       deleteCustomPlan,
+      loaded,
     ],
   );
 

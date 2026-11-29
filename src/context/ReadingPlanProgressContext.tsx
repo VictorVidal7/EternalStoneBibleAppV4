@@ -81,9 +81,11 @@ interface ReadingPlanProgressContextType {
    * startedAt / completedAt are carried over to `toId` and `fromId` is
    * dropped. Days past `toDuration` (the edited plan's length) are dropped
    * (R9-55); a `toId` that already has progress is merged with it, not
-   * overwritten nor discarded (R9-64). No-op when the ids match or `fromId`
-   * has no progress — so a rename keeps your streak while a structural edit
-   * keeps whatever days you'd already ticked that still exist.
+   * overwritten nor discarded (R9-64) — only while that plan is in the list:
+   * what a deleted plan left is not inherited (R9-146). No-op when the ids
+   * match or `fromId` has no progress — so a rename keeps your streak while
+   * a structural edit keeps whatever days you'd already ticked that still
+   * exist.
    */
   migratePlanProgress: (
     fromId: string,
@@ -114,7 +116,16 @@ interface ReadingPlanProgressContextType {
    */
   setPlanDuration: (planId: string, totalDays: number) => Promise<void>;
   /**
-   * Restarts a FINISHED plan so it can be walked through again: clears
+   * R9-146 — drops a plan's progress entry (its days, start, stamp and
+   * chosen duration). Deleting a custom plan deletes its progress: kept, it
+   * came back — finished — when the same plan was created or imported again.
+   * The global read-chapter flags stay: they are the reader's history, shared
+   * with every plan (R9-54), not this plan's progress.
+   */
+  clearPlanProgress: (planId: string) => Promise<void>;
+  /**
+   * Restarts a plan — finished, or in progress (the screen confirms either
+   * way) — so it can be walked through again: clears
    * `completedDays` and re-stamps `startedAt` to now, but preserves the
    * once-earned `completedAt` (conserve-once-earned, same as `withCompletionStamp`)
    * and any chosen `customDuration`. Also clears the global read-chapter flags
@@ -351,12 +362,18 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
       if (fromId === toId) return;
       const source = base[fromId];
       if (!source) return;
-      const target = base[toId];
+      // R9-146 — a target whose plan is not in the list was deleted (or its
+      // delete died halfway): its progress went with it, and an edit landing
+      // on its id must not bring it back. Only when the list is known — the
+      // plan being edited is in it; otherwise merge, as before.
+      const registered = allPlans();
+      const listKnown = registered.some(p => p.id === fromId);
+      const targetGone = listKnown && !registered.some(p => p.id === toId);
+      const target = targetGone ? undefined : base[toId];
       // R9-55 — day numbers past the new length no longer exist: carried
       // verbatim they showed «5/2 · 250%». R9-64 — a target that already has
-      // progress (an edit landing on the id of a plan with the same content,
-      // or of a deleted one whose progress survives) is MERGED: the source
-      // used to be dropped outright.
+      // progress (an edit landing on the id of another plan in the list with
+      // the same content) is MERGED: the source used to be dropped outright.
       const days = new Set([
         ...(target?.completedDays ?? []),
         ...source.completedDays,
@@ -378,7 +395,8 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
       // when it predates the start kept above (R9-622, decided): a custom
       // plan's id is the hash of its name and days, so a target with this id
       // is the same plan, finished before — like restartPlan, which also
-      // keeps the stamp under a newer start.
+      // keeps the stamp under a newer start. Since R9-146 that target is a
+      // plan still in the list: a deleted one's stamp went with it.
       if (stamps.length > 0) merged.completedAt = stamps[0];
       else delete merged.completedAt;
       const next = {...base, [toId]: merged};
@@ -556,6 +574,18 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
     [ensureRead, persist],
   );
 
+  const clearPlanProgress = useCallback(
+    async (planId: string) => {
+      if (unreadRef.current) await ensureRead();
+      const base = progressRef.current;
+      if (!(planId in base)) return;
+      const next = {...base};
+      delete next[planId];
+      await persist(next);
+    },
+    [ensureRead, persist],
+  );
+
   const restartPlan = useCallback(
     async (planId: string) => {
       if (unreadRef.current) await ensureRead();
@@ -644,6 +674,7 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
         getCompletedAt,
         getPlanDuration,
         setPlanDuration,
+        clearPlanProgress,
         restartPlan,
         getSilentDayCount,
         startPlanFromSilentProgress,
