@@ -92,7 +92,10 @@ process.env.FIREBASE_SERVICE_ACCOUNT = '{}';
 process.env.REVENUECAT_SECRET_KEY = 'sk_test';
 
 // The app side: the signed-in account, and offeringService's linkUser (the
-// client calls it after a success; RevenueCat's SDK is not under test here).
+// client calls it after a success and, since the app's half of R9-651, after
+// an «already redeemed» too; RevenueCat's SDK is not under test here: the
+// sheet, the SDK and this handler together are in
+// RedeemCodeSheetEndToEnd.test.tsx).
 let mockCurrentUser: {uid: string; getIdToken: () => Promise<string>} | null =
   null;
 jest.mock('@react-native-firebase/auth', () => ({
@@ -106,6 +109,8 @@ jest.mock('@react-native-firebase/auth', () => ({
 const mockLinkUser = jest.fn().mockResolvedValue(undefined);
 jest.mock('../src/lib/offering/offeringService', () => ({
   linkUser: (...args: unknown[]) => mockLinkUser(...args),
+  // The deadline the client puts on that re-link (R9-670), the real value.
+  STORE_CALL_TIMEOUT_MS: 30_000,
 }));
 
 const handler = require('../vercel/gift-code-redeem/api/redeem').default as (
@@ -219,6 +224,10 @@ describe('R9-651 — the four cells an installed app must keep getting', () => {
     expect(await redeemAs('uid-2', CODE)).toEqual({status: 'already_redeemed'});
     expect(wireStatuses).toEqual(['200 success', '409 already_redeemed']);
     expect(grants).toEqual(['uid-1']);
+    // The app's half of R9-651: the 409 links the account in session, the
+    // one that asked. Never the account that redeemed the code, which the
+    // answer does not even name.
+    expect(mockLinkUser.mock.calls).toEqual([['uid-1'], ['uid-2']]);
   });
 
   it('a malformed code: invalid', async () => {
@@ -234,8 +243,12 @@ describe('R9-651 — the new cell, as an installed app sees it', () => {
     expect(await redeemAs('uid-1', CODE)).toEqual({status: 'already_redeemed'});
     expect(wireStatuses).toEqual(['200 success', '409 already_redeemed']);
     // The server's side of it: one grant, however many times they try. What
-    // the app does next with «already redeemed» is the app's to decide.
+    // the app does next with «already redeemed» is the app's to decide: an
+    // app from before R9-651's client half shows the notice and nothing
+    // more; today's links the account again, so its refresh can find the
+    // entitlement this account already holds.
     expect(grants).toEqual(['uid-1']);
+    expect(mockLinkUser.mock.calls).toEqual([['uid-1'], ['uid-1']]);
   });
 
   it('refused first, and the same account tries again: success, with the grant', async () => {

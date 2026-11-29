@@ -21,6 +21,8 @@
  * header comment). After a 'success' outcome, call
  * offeringService.refreshEntitlement() so the UI updates immediately
  * instead of waiting on RevenueCat's async CustomerInfo listener push.
+ * After an 'already_redeemed' too (R9-651): it is also what the account
+ * that redeemed the code gets when it tries again.
  *
  * Para la gloria de Dios Todopoderoso.
  */
@@ -152,9 +154,13 @@ export async function redeemGiftCode(code: string): Promise<RedeemOutcome> {
 
   // R9-620 — a deadline over the request AND its body: on a network that
   // accepts the connection and never answers, the redemption used to spin
-  // with no way out. Safe for money because the endpoint answers the SAME
-  // account's retry of a code it already claimed with a success (R9-21), so a
-  // deadline that fires after the server redeemed is fixed by trying again.
+  // with no way out. Safe for money because a deadline that fires after the
+  // server claimed the code is fixed by trying again, and the SAME account's
+  // retry gets one of two answers (R9-21, R9-651):
+  // - claimed and not known to be delivered: a success, with the grant;
+  // - delivered: a 409 «already redeemed», the same one another account
+  //   gets, and no second grant. That account HAS the entitlement, so what
+  //   fixes it is on this side: the re-link below, and the caller's refresh.
   // R9-655 — the token goes inside the deadline too (refreshing it is a
   // network call of its own), and a token that lands after the deadline
   // sends nothing: nobody is waiting for that redemption any more.
@@ -215,7 +221,16 @@ export async function redeemGiftCode(code: string): Promise<RedeemOutcome> {
   }
 
   const outcome = outcomeFromResponse(httpStatus, body);
-  if (outcome.status === 'success') {
+  // R9-651 — «already redeemed» gets the same re-link as a success. The
+  // endpoint answers it to the account that DID redeem the code too, once
+  // the grant is recorded: a retry after an answer that was lost, or with
+  // this SDK never linked to the account, used to get a success and heal
+  // here; it now gets the 409, with the entitlement already in RevenueCat.
+  // A 409 does not say WHO redeemed the code, and nothing below assumes it:
+  // what is linked is the account in session, the customer RevenueCat should
+  // be on anyway, never anybody else. Whether the extras are there is read
+  // by the caller after its refresh.
+  if (outcome.status === 'success' || outcome.status === 'already_redeemed') {
     // Defensive re-link — closes a real gap, not a hypothetical one: on
     // cold start, AuthContext's onAuthStateChanged can call
     // offeringService.linkUser(uid) BEFORE offeringService.initialize()
@@ -225,8 +240,10 @@ export async function redeemGiftCode(code: string): Promise<RedeemOutcome> {
     // so the local RevenueCat SDK session can
     // end up bound to its own anonymous id instead of this Firebase uid.
     // The Cloud Function just granted the entitlement to `uid` specifically
-    // (see functions/src/index.ts) — if the local SDK session isn't ALSO
-    // bound to `uid`, refreshEntitlement() below would read back a
+    // (see functions/src/index.ts; on an «already redeemed» it granted it
+    // earlier, if this account is the one that redeemed, R9-651) — if the
+    // local SDK session isn't ALSO
+    // bound to `uid`, the caller's refreshEntitlement() would read back a
     // different RevenueCat customer that never received the grant. By now
     // (user navigated to Settings and redeemed a code), offeringService has
     // almost certainly finished initializing, so this is a near-guaranteed
@@ -235,7 +252,7 @@ export async function redeemGiftCode(code: string): Promise<RedeemOutcome> {
     // init-ordering) — that's out of this feature's scope; see the
     // gift-code-redemption report.
     //
-    // R9-592 — only while the account that redeemed is still the one in
+    // R9-592 — only while the account that asked is still the one in
     // session, read again now: the session can change while the server
     // answers (the sheet closes with "Back" mid-redemption, and "Sign out" is
     // on the same screen). Linking the account that left would move
@@ -247,9 +264,9 @@ export async function redeemGiftCode(code: string): Promise<RedeemOutcome> {
     // R9-670 — the re-link is a RevenueCat logIn, and one that never
     // returned left the redemption spinning with no way out. It gets the
     // deadline of every store call that shows no store screen. The code IS
-    // redeemed by now, so the answer stays `'success'` either way, exactly
-    // as when the re-link fails; whether the extras are on is for the caller
-    // to read after its refresh (RedeemCodeSheet). The logIn is not
+    // redeemed by now, so the answer stays what the server said either way,
+    // exactly as when the re-link fails; whether the extras are on is for
+    // the caller to read after its refresh (RedeemCodeSheet). The logIn is not
     // cancelled: a late answer is still applied by offeringService, and a
     // purchase or a restore made meanwhile waits for it (R9-593).
     const inSessionNow = authMod ? authMod().currentUser : null;

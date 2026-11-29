@@ -187,6 +187,25 @@ export const RedeemCodeSheet: React.FC<Props> = ({visible, onClose}) => {
           onClose();
           return;
         case 'already_redeemed':
+          // R9-651 — the server answers this to the account that redeemed
+          // the code too, once its grant is recorded: a retry after an
+          // answer that was lost, or on a device whose RevenueCat was never
+          // linked to the account. That account HAS the extras and this
+          // device did not show them. redeemGiftCode() re-linked the account
+          // in session, as after a success; the read below is what tells.
+          // A 409 does not say WHO redeemed the code (it can be somebody
+          // else's, typed by a reader whose extras this device had not seen
+          // either), so with the entitlement the sheet says only that the
+          // extras are on, the words of the `isPremium` branch above, and
+          // nothing about the code. Without it: the same notice as before,
+          // and the sheet stays open.
+          await refreshEntitlement();
+          if (getLastKnownEntitlement()) {
+            toast.info(tr.alreadyPremiumToast);
+            setCode('');
+            onClose();
+            return;
+          }
           toast.warning(tr.alreadyRedeemedToast);
           return;
         case 'not_found':
