@@ -1326,8 +1326,190 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     desbloqueó los extras, `alreadyOwned` sin cobrar; N2: un restore sigue «vivo» hasta que su respuesta queda
     APLICADA; N1: un enlace anotado en memoria no se pisa con lo viejo del disco; el punto 4 del revisor D no se
     agranda (la espera de `restore()` va antes de `restorePurchases`). [510-511] [1864-1880] [2582-2590] [2731-2737]
+- **Las cuatro delegaciones de Victor del 2026-11-28 (la sesión 193; «Lo dejo a tu mejor consideración»; Victor puede
+  cambiar cualquiera).** Fuente: `_scratch/S193-estado.md`.
+  - ⚠️ **`R9-651`, celda 15:** un código ENTREGADO no vuelve a dar el grant (campo `granted`, escrito tras el grant).
+    Los códigos viejos sin el campo, como hoy (a favor del usuario). El handler se despliega tras el merge, por la
+    autorización durable (punto 1), con su comprobación.
+  - ⚠️ **K1 (2 Timoteo, `R9-673`):** RVR1960 literal, «quitó la muerte y sacó a luz la vida y la inmortalidad»
+    (`c7c65821`).
+  - **`R9-412`, la salida cuando lanza el inicio:** NO «borrar datos locales»; una salida que no destruye nada («Ir a
+    Ajustes», `6e87078c`).
+  - ⚠️ **Las nueve preguntas en inglés (`R9-450`):** APROBADAS por Victor el 2026-11-28; el texto exacto, en
+    `_scratch/S193-nueve-preguntas-borrador.md` (`2cd76bff`).
+  - Aparte, el mismo día («Lo dejo a tu mejor criterio»): **`R9-146`, un respaldo anterior a `R9-30` con progreso y sin
+    el plan** se descarta al reimportar (día 1, sin aviso). Porqué: la guarda no distingue «borrado» de «restaurado
+    sin plan» sin una lista de lápidas.
+- **Las ocho delegaciones del 2026-11-29 (la 193b; Victor: «las decisiones que se esperan de mí las dejo en tus
+  manos»; Victor puede cambiar cualquiera).** Fuente: `_scratch/S193-estado.md`, «Decisiones delegadas el 2026-11-29».
+  1. ⚠️ **La corrección de dinero del carril 3 lleva D2, D3, D7 y D10; D4 y D5 no** (quedan como `R9-679` y `R9-680`).
+     Porqué: en jest no se sabe a qué cliente va el recibo, y descartar una compra cobrada es peor que el defecto.
+  2. ⚠️ **`ad187157` (`R9-666`) NO entra sin la corrección de D2 revisada.** Si no cierra el camino, sale del merge y
+     `R9-666` sigue abierto.
+  3. ⚠️ **Desplegar `vercel/gift-code-redeem`: SÍ**, por la autorización durable, tras el merge con CI verde y con el
+     carril 11 en el mismo merge. La celda 04 («No encontramos ese código» → «Código inválido») se ACEPTA. Antes:
+     anotar el despliegue de hoy (rollback), preguntarle a Victor el dato de las revocaciones a mano (§8), y no crear
+     códigos con el script nuevo hasta desplegar (`R9-682`).
+  4. ⚠️ **Jonás en el pack RV1909 (`jonah-3`, `jonah-4`): P3, ola 5.** El texto y la referencia son los verdaderos de
+     RV1909; falla el ancla. Las 4 cajas de packs que terminan en «:» o «;»: ACEPTADO, sin número. (Fue viñeta en
+     `R9-503`, que ya lo decía.)
+  5. ⚠️ **Las citas de Niños que no son subcadena exacta: UN hallazgo P3, familia `R9-523`, ola 5 (`R9-677`).** Las 3
+     que difieren solo en la puntuación final: ACEPTADAS. Las 11 se arreglan RESTANDO, nunca redactando; el borrador
+     lo ve Victor antes del merge (§8).
+  6. **`@auth_google_account_uids` se queda como la dejó el carril 1** (no se borra al cerrar sesión). El texto de
+     privacidad publicado se lee en el cierre; si afirma que cerrar sesión borra esos datos, se propone UNA línea
+     (borrador).
+  7. **Las correcciones opcionales entran:** 6b (6-1 solo si respeta `R9-146`: lo respetó) y la prueba de la caja de
+     Niños (8b). 9-1: P3, ola 5 (fue viñeta en `R9-649`, que ya lo decía).
+  8. **`R9-146`, el respaldo viejo sin el plan:** sigue como el 2026-11-28 (se descarta al reimportar).
+- **Decididas por el orquestador en la 193c (Victor puede cambiarlas).**
+  - **El carril 2c entra** (I-1 + I-2, I-5 + I-6), por analogía con la delegada 7. Se desvió del revisor I:
+    `withdraw` no espera al push en vuelo; decide por cómo terminó (por lectura: la espera caería dentro de la
+    transacción del import, y un `set()` puede no volver, `R9-104`). Lo mira el revisor I2.
+  - **El 2b ENTRA al merge (diseño técnico de sync, delegado), con la medida de `fromCache: false` en el emulador como
+    COMPUERTA antes de publicar cualquier build** (`detail/PENDIENTES-EN-VIVO.md`, primer punto de la ola 4). Porqué:
+    el revisor no encontró pérdida, falla a la vista («Sincronizando…») y la palanca es una línea de `isDue`.
+  - ⚠️ **Dinero (delegada 2): UNA ronda más con la dirección 3 del revisor D2** (tras descartar, reintentar el restore
+    una vez como el cliente de ahora; carril 13). La 2 no: decide de quién es la foto del anónimo (`R9-135`). Si no
+    cierra: salen `ad187157` y `eaa2a03a`, y `R9-666` sigue abierto. Aceptar el residuo es de Victor.
+  - **I-3 e I-4: hallazgos nuevos, ola 5** (`R9-687`, `R9-688`), para Victor (§8).
+- **Decisiones por defecto de la ola 4 (la 193; Victor puede cambiarlas).** Las de dinero y contenido bíblico van
+  marcadas ⚠️. Fuente: `_scratch/S193-informes.md`, la sección de cada carril.
+  - **Carril 1:** `R9-664` (a): lo retenido lo decide la respuesta al «Migrar», no la marca (DESVÍO; ninguna clave
+    dice cuál es la vieja).
+  - **Carril 1:** `R9-664`: sin «Migrar», lo retenido se suelta en el `start()` siguiente; las filas siguen en el
+    teléfono (`R9-693`).
+  - **Carril 1:** `R9-664`: la marca ilegible dos veces también retiene (la fila 6 del revisor C).
+  - **Carril 1:** `R9-665`: dueño desconocido = ninguno registrado; la Mesa va a la cuenta en sesión o queda «sin
+    cuenta» (cambia el caso C del revisor G).
+  - **Carril 1:** `R9-665`: una sola lectura (`multiGet`), para no mover el turno contado de `R9-383`.
+  - **Carril 1:** `R9-268`: la cuenta se reconoce por su id de Google (`@auth_google_account_uids`); sin él se pregunta
+    como siempre.
+  - **Carril 1:** `R9-268`: vale también el flag `'skip'` (ahí «Migrar» tampoco sube nada).
+  - **Carril 1:** `R9-268`: al dueño que vuelve no se le dice nada; el aviso de un botón es solo para otra cuenta.
+  - **Carril 1:** `R9-268`: a la otra cuenta se le encola el skip de «Solo iniciar sesión» (`'2'` → `'skip'`).
+  - **Carril 1:** `R9-268`: con el dueño desconocido se sigue preguntando (ahí «Migrar» decide lo retenido).
+  - **Carril 1:** `R9-268`: el skip vale «para cualquiera menos la esperada» (`queueSkipNextBulkPush(null, except)`).
+  - **Carril 1:** textos nuevos: una frase más en `migrationBodyUnknownOwner`, y `migrationNotAddedTitle` /
+    `migrationNotAddedBody`.
+  - **Carril 2:** `R9-668`: encolar antes del commit, no «sellar al encolar» (un solo reloj y una sola escritura).
+  - **Carril 2:** `R9-668`: si la cuenta de la cola cambió, o la cola no llega al disco, el import se rechaza.
+  - **Carril 2:** `R9-668`: el motor no sube nada mientras un import escribe (`flush()` espera a `release()`).
+  - **Carril 2:** `R9-668`: si la sesión cambia a Beto mientras el import escribe, lo restaurado queda para Ana.
+  - **Carril 2:** `R9-669`: pausar el motor, no `INSERT OR REPLACE` (un `OR REPLACE` taparía a otro escritor).
+  - **Carril 2:** `R9-669`: el import espera a los cambios que se estaban aplicando (solo operaciones locales).
+  - **Carril 2:** `R9-663`: la regla es «no para la copia del otro», no «solo pendientes» (DESVÍO; falla hacia
+    preguntar).
+  - **Carril 2:** `R9-663`: la marca vive en memoria, no en disco (deja el residual del reinicio).
+  - **Carril 2:** `R9-663`: «quedarme con lo suyo» también marca.
+  - **Carril 4:** `R9-661`: el reproductor sigue sin toast al quitar; mazo y práctica, el de siempre; el atrás lo maneja
+    el Modal.
+  - **Carril 4:** `R9-662`: codificar dos veces, no pasar un id (las colecciones son etiquetas, sin id).
+  - **Carril 4:** `R9-672`: el arreglo va en el botón de `NoteEditorModal`, con el mismo «cambió» del chip.
+  - **Carril 5:** `R9-56`: `verse_end` solo para una corrida de dos o más versículos seguidos; con huecos, sin rango.
+  - **Carril 5:** `R9-56`: una cita igual en dos versiones del mismo idioma toma la primera del catálogo (pregunta 2,
+    §8).
+  - **Carril 5:** `R9-56`: el relleno corre en cada arranque, sin bandera, no sube nada ni toca `updated_at`
+    (`R9-690`).
+  - **Carril 5:** `R9-56`: `quoteSig` (firma FNV-1a del texto) en el doc, contra el `{merge: true}` de un aparato
+    viejo.
+  - **Carril 5:** `R9-56`: una nota sin versión no manda el trío (excepción deliberada al contrato de `sanitize.ts`).
+  - **Carril 5:** `R9-56`: la búsqueda mira la referencia mostrada y el libro en el idioma de lectura.
+  - **Carril 5:** `R9-56`: lectio usa `selectedVersion.id`; una versión que el catálogo no conoce se guarda igual.
+  - **Carril 5:** `R9-56`: `BACKUP_FORMAT_VERSION` no se movió, y el import no llama al relleno.
+  - **Carril 6:** `R9-146`: las banderas de capítulo leído no se borran con el plan (historia del lector, `R9-54`).
+  - **Carril 6:** `R9-146`: la lápida es «un plan que no está en la lista llega sin progreso», al llegar; sin barrido.
+  - **Carril 6:** `R9-146`: con la lista sin leer no se borra nada al llegar; un respaldo con plan y progreso los trae
+    juntos.
+  - **Carril 6:** `R9-146`: `R9-622` queda para un gemelo que sigue en la lista; uno borrado no se hereda.
+  - **Carril 6:** `R9-653`: progreso por capítulo; si algo se desmarca, un diálogo con la cuenta antes de guardar.
+  - **Carril 6:** `R9-652`: dos botones en la tarjeta, no un diálogo; el título nombra los días propios.
+  - **Carril 6b:** 6-2 (`R9-653`): un día marcado idéntico conserva su marca, salvo que el orden simple desmarque
+    menos.
+  - **Carril 6b:** 6-1 (`R9-146`): tres escrituras (copia, lista, borrar el viejo); `keepSource` es opcional.
+  - **Carril 7:** `R9-412`: `unstable_settings` no va a la web (es `R9-457`); «Ir a Ajustes» y no «Ir a la Biblia».
+  - **Carril 7:** `R9-412`: en la web, «Ir a la Biblia» no se envolvió en `try` (sin provider faltante alcanzable,
+    `R9-68`).
+  - **Carril 7:** `R9-558`: la Mesa sin param sigue un cambio de versión del lector (cambia la premisa de `R9-647`).
+  - **Carril 7:** `R9-558`: recargar el mismo pasaje conserva notas, plantilla y autoevaluación en pantalla.
+  - **Carril 7:** `R9-558`: sin elección guardada, la versión del lector (interfaz en inglés → WEB), no RVR1960 fijo.
+  - **Carril 7:** `R9-558`: se quitó el `catch` de `R9-474` en el púlpito (ya no hay lectura del disco).
+  - **Carril 7b:** 7-1: el re-read de foco con otra clave invalida «ya apliqué estas notas».
+  - **Carril 7b:** 7-3: la autoevaluación se relee en `load()`; la plantilla no se repone tras el cambio de premium.
+  - ⚠️ **Carril 8:** Números: son dos palabras («Los», «marcados»), no una.
+  - ⚠️ **Carril 8:** Dan–Beerseba: se quitan las comillas, no se pasa a la literal; en inglés también, por simetría.
+  - ⚠️ **Carril 8:** Malaquías: solo cambia `context`; su `christ` (Juan el Bautista con Mt 11:10) no se toca.
+  - ⚠️ **Carril 8:** `R9-489`: «el rango entero» = los versículos que la escena ancla, sin rellenar los saltos.
+  - **Carril 8:** `R9-489`: la referencia, en el idioma del texto; un versículo, sin número; cruce de capítulo, «2:1».
+  - **Carril 8:** `R9-489`: si falta un versículo en la versión, la referencia nombra solo los que se muestran.
+  - ⚠️ **Carril 8:** `R9-489`: el samaritano 1 ancla cinco versículos (25 a 29); el tope de 3 sigue para las otras 54.
+  - **Carril 8:** `R9-450`: el campo se llama `promptsEn`; las pruebas de citas son de subcadena exacta.
+  - **Carril 8b:** la etiqueta se ancla con `formatKidsSceneRefLabel`; el barrido cubre las 55 escenas.
+  - **Sin mergear todavía, carril 2b:** esperar al primer snapshot del SERVIDOR, no solo al enganche, y sin plazo.
+  - **Sin mergear todavía, carril 2b:** con el listener en error, lo encolado sube como antes; sin adapter no espera.
+  - **Sin mergear todavía, carril 2b:** lo del otro a menos de 30 s de una edición en cola es ahora un conflicto.
+  - **Sin mergear todavía, carril 2b:** la guarda de `R9-245` va en el mismo commit.
+  - **Sin mergear todavía, carril 2c:** el intento fallido viaja con la entrada repuesta; `landed` también tras
+    `stop()`.
+  - **Sin mergear todavía, carril 2c:** la entrada del respaldo se reconoce por su payload, no por su objeto.
+  - ⚠️ **Sin mergear todavía, carril 3:** `R9-666`: la señal es «un `logIn` CONTESTÓ para otro uid»; el descarte da
+    `error`.
+  - ⚠️ **Sin mergear todavía, carril 3:** `R9-667`: sin `logIn` (`$RCAnonymousID`), la tienda se llama como antes;
+    sin plazo propio.
+  - ⚠️ **Sin mergear todavía, carril 3:** `R9-670`: el «Cerrar» a los 30 s; el toast tardío, solo el título; el aviso,
+    una apertura.
+  - ⚠️ **Sin mergear todavía, carril 3:** `R9-670`: tras un plazo vencido el canje sigue `success`; el plazo, en el
+    servicio.
+  - **Sin mergear todavía, carril 9:** M7: la prueba cubre el lector y la función pura.
+  - **Sin mergear todavía, carril 9:** `R9-674`: `christLangForVersion`, como la Mesa (fuera del catálogo da inglés:
+    `R9-649`).
+  - **Sin mergear todavía, carril 9:** `R9-675`: se mantienen `adjustsFontSizeToFit`, dos líneas y 0,8; solo se suma
+    el ancho.
+  - ⚠️ **Sin mergear todavía, carril 9:** `R9-676`: el monto a 18 dp fijos; sin `minHeight` en el scroll (`R9-418`).
+  - ⚠️ **Sin mergear todavía, carril 10:** la celda nueva contesta 409 `already_redeemed`; solo `true` booleano es
+    entregado.
+  - ⚠️ **Sin mergear todavía, carril 10:** el reclamo reescribe `granted: false`; la marca exige la cuenta dueña.
+  - ⚠️ **Sin mergear todavía, carril 10:** plazo del grant, 8 s; `revoke` sigue sin borrar un reservado (sin
+    `--force`).
+  - **Sin mergear todavía, carril 10:** `functions/src/index.ts`, solo el cartel; el script se abre con
+    `require.main`.
+  - ⚠️ **Sin mergear todavía, carril 11:** ante un 409 con entitlement, `redeemCode.alreadyPremiumToast`, sin clave
+    nueva, y cierra.
+  - ⚠️ **Sin mergear todavía, carril 11:** sin entitlement tras un plazo vencido, el aviso de hoy, no
+    `notConfirmedToast`.
+  - ⚠️ **Sin mergear todavía, carril 11:** la relectura va siempre tras un 409; un solo bloque de enlace para los dos.
+  - ⚠️ **Sin mergear todavía, carril 12:** D2: el cambio de cuenta en frío lo dice el SDK (`getAppUserID()`), sin
+    esperarlo.
+  - ⚠️ **Sin mergear todavía, carril 12:** D2: sin palabra del SDK, o con `$RCAnonymousID`, se descarta como antes.
+  - ⚠️ **Sin mergear todavía, carril 12:** D2: el descarte se suelta para toda respuesta del mismo cliente
+    (`R9-684`).
+  - ⚠️ **Sin mergear todavía, carril 12:** D7: `alreadyOwned` solo si los extras llegaron, o un `logIn` se aplicó, en
+    la espera.
+  - **Sin mergear todavía, carril 12:** D10: cambió la prueba nombrada y sumó una hermana con el camino viejo.
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **De la ola 4 (sesión 193), lo que espera a Victor:**
+  - **Las notas viejas sin versión (`R9-56`, carril 5, `_scratch/S193-sondas/c5-parcial.md` §7).** Quedan sin
+    versión, y se pintan como hoy, cuando la cita no es letra por letra el texto de una versión instalada (un pack que
+    el aparato no tiene, o un texto que cambió). **Pregunta 1:** ¿las dejamos así (se arreglan solas si se instala esa
+    versión), o la app pregunta «¿en qué versión escribiste esta nota?»? **Pregunta 2:** una cita igual en dos
+    versiones del mismo idioma («Jesus wept.», KJV y WEB) se guarda como la primera del catálogo: ¿vale, o preferís
+    que quede sin versión?
+  - **La cuenta borrada en otro teléfono y vuelta a crear con el mismo Google (`R9-268`, carril 1; revisor I):**
+    entra sin pregunta ni aviso, el bulk push se salta, el flag queda en `skip` y no se le vuelve a preguntar. Falla
+    cerrado, pero en silencio. ¿Se queda así?
+  - **`R9-687` (I-3) y `R9-688` (I-4):** lo retenido puede subir a la cuenta de otro «Migrar»; y sube sin comparar
+    relojes, lápidas incluidas (con el 2b, solo lo retenido más nuevo que la nube). P3 por probabilidad; por la
+    letra, P2.
+  - ⚠️ **Un dato del handler (no una decisión):** ¿revocaste a mano en RevenueCat el entitlement de algún código de
+    regalo viejo? Sí o no, y cuál. Si sí, antes de desplegar va `granted: true` (boolean) en ese `giftCodes/<código>`.
+  - ⚠️ **Los textos nuevos de dinero, antes de publicar (carril 3 §5, `_scratch/S193-informes.md`):**
+    `offering.purchaseSlowMessage`, `offering.purchaseLateSuccess` y `redeemCode.notConfirmedToast`, en es y en. Y la
+    propuesta para «Pago pendiente… no hace falta volver a pagar», que no se tocó. El carril 11 suma: `notConfirmedToast`
+    no dice que reintentar sirva, y ahora sirve.
+  - ⚠️ **El borrador de las 11 citas de Niños (`R9-677`, delegada 5):** antes y después, cada una RESTANDO; lo ve
+    Victor antes del merge de su arreglo (ola 5).
 
 - **De la 192e (emulador), lo que espera a Victor:** tocar «Borrar» en el diálogo de Firebase que quedó abierto con
   `5e8f…` (`R9-551`; la llave propia vive solo en `android/app/debug.keystore`, copia en `keystores/essb-debug.jks`: un
@@ -1337,14 +1519,18 @@ get-app-links` en una instalación de Play (`R9-550`) y `R9-136`. El pedido de p
 - **De la ola 3 (sesión 192), lo que espera a Victor:**
   - **`R9-412`, la salida de datos:** cuando lanza el inicio (un dato que tumba Home), el fallback no tiene salida útil.
     ¿Se agrega «borrar datos locales» al fallback? Por defecto no (en nativo no hay borrado local y sin cuenta lo local
-    es la única copia).
+    es la única copia). **Decidido el 2026-11-28 (delegación, §7): no; «Ir a Ajustes», arreglado en la 193
+    (`6e87078c`).**
   - **«Licencias de terceros», la nota de alcance:** `scopeNote` es texto legal redactado por defecto; nombra solo el
     faltante de Android y calla las fuentes de iconos (`R9-555`). ¿Se aprueba o se cambia la frase?
   - **2 Timoteo en `book-intros` (K1, `R9-673`):** el español no cita «y la inmortalidad»; la propuesta es la RVR1960
     literal «quitó la muerte y sacó a luz la vida y la inmortalidad». Va junto con la propuesta del carril 21 para
     Judas y Malaquías (solo palabras de los versículos: entra en la ola 4 salvo que Victor diga otra cosa).
+    **Decidido el 2026-11-28 (delegación, §7): la RVR1960 literal; arreglado en la 193 (`c7c65821`, y Judas y
+    Malaquías en `547446d0`).**
   - **Las nueve preguntas de la guía de discusión en inglés (`R9-450`):** hoy existen solo en español; con la interfaz
-    en inglés la guía sale con títulos en inglés y preguntas en español. Pide el texto (contenido).
+    en inglés la guía sale con títulos en inglés y preguntas en español. Pide el texto (contenido). **Aprobadas por
+    Victor el 2026-11-28; arreglado en la 193 (`2cd76bff`).**
   - ~~**¿Sigue P1 `R9-126`?** Tras la opción B queda abierto: la entrada en cola que sube antes del primer snapshot
     (también sin respaldo), el reloj del otro adelantado más de 30 s, un push en vuelo, las reglas, y restaurar sin
     sesión si el otro edita en el medio. **Recomendado: bajarlo a P2.** Lo que queda pide fallas de orden o de reloj
@@ -1365,7 +1551,8 @@ get-app-links` en una instalación de Play (`R9-550`) y `R9-136`. El pedido de p
 - **`R9-651`, celda 15 (dinero, sesión 191):** un código canjeado cuyo entitlement Victor revocó a mano en RevenueCat,
   ¿vuelve a dar premium a su cuenta si reintenta? Hoy sí (el «re-grant permanente» de `84c79ab9`); antes daba 409.
   **Recomendado: no.** Revocar es una decisión de Victor y el reintento la deshace. El arreglo: un campo «entregado»
-  tras el grant, que además deja al script distinguir reservado de entregado.
+  tras el grant, que además deja al script distinguir reservado de entregado. **Decidido el 2026-11-28 (delegación,
+  §7): no vuelve a dar el grant; el arreglo, en los carriles 10 y 11 de la 193 (sin mergear todavía).**
 
 - **El tope de cuota del piso de no asentados (`R9-39`, sesión 24):** mientras un conflicto siga
   sin resolver, cada enganche de esa colección vuelve a leer desde su piso. ¿Se le pone un tope,
