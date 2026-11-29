@@ -258,11 +258,17 @@ export const DAILY_VERSE_REFS: DailyVerseRef[] = [
   {book: 66, chapter: 1, verse: 8, theme: 'faith'}, // Revelation 1:8 — Alpha and Omega
 ];
 
-/** Day of the year (1-366) for the given date, in local time. */
+/**
+ * Day of the year (1-366) for the given date, in local time.
+ *
+ * R9-172 — counted on the local calendar date, not on elapsed milliseconds:
+ * `date - new Date(year, 0, 0)` crossed the spring-forward hour, so with
+ * daylight saving the index changed at 01:00 (or 23:00), not at midnight.
+ * Same as `dayOfYear` in dailyLight.ts, but 1-based (the rotation's base).
+ */
 function getDayOfYear(date: Date): number {
-  const startOfYear = new Date(date.getFullYear(), 0, 0);
-  const diff = date.getTime() - startOfYear.getTime();
-  return Math.floor(diff / 86_400_000);
+  const today = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  return Math.round((today - Date.UTC(date.getFullYear(), 0, 0)) / 86_400_000);
 }
 
 /**

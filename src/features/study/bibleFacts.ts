@@ -265,9 +265,11 @@ export function getRotatableFacts(): readonly BibleFact[] {
  * index in `[0, BIBLE_FACTS.length)` pointing at a non-draft fact.
  */
 export function getDailyFactIndex(date: Date = new Date()): number {
-  const startOfYear = new Date(date.getFullYear(), 0, 0);
-  const dayOfYear = Math.floor(
-    (date.getTime() - startOfYear.getTime()) / 86_400_000,
+  // R9-172 — the local calendar date, not elapsed ms (DST moved the change
+  // to 01:00 or 23:00). 1-based, as before.
+  const today = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const dayOfYear = Math.round(
+    (today - Date.UTC(date.getFullYear(), 0, 0)) / 86_400_000,
   );
   const rotatable = getRotatableFacts();
   const n = rotatable.length;
