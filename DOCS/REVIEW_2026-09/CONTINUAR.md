@@ -788,6 +788,10 @@ b54ac0fa:src/lib/offering/giftCodeService.ts`) contra el handler NUEVO da lo mis
     en el costo (la salida es el 13 %, medido en la 141): el ahorro grande es el contexto y los agentes.
     En TODA parada, también un corte por ~100 llamadas con un CIERRE-PROMPT, `esfuerzo.cjs.txt` es el último
     comando antes del mensaje final, y ese mensaje dice el nivel que quedó (se pasó en la 168 al cortar).
+    **Y el MODELO también (Victor, 2026-11-28: «el modelo y el effort deberían quedar configurados en automático»):**
+    `esfuerzo.cjs.txt <nivel> <opus|fable>` escribe además `model` en `~/.claude/settings.json`. Se pasa SIEMPRE el
+    2.º argumento, con el modelo de la sesión siguiente (olas y arreglos: `fable`; cierres, emulador y docs: `opus`,
+    o lo que diga su prompt), y el mensaje final dice los dos.
   - **El mensaje de la sesión, corto.** Lleva el objetivo, el alcance, el estado esperado de git y lo que NO va. Las
     reglas fijas viven en `CONTINUAR.md` §5, `RECETAS.md` y `REGLAS.md`, y no se copian al mensaje. El modelo:
     `_scratch/S153-PROMPT.md`.
