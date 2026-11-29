@@ -123,6 +123,15 @@ interface ReadingPlanProgressContextType {
    */
   setPlanDuration: (planId: string, totalDays: number) => Promise<void>;
   /**
+   * R9-652 — the reader chose to read a plan that already has marked days
+   * over another duration (joining a group that reads it so): sets
+   * `customDuration` AND carries the marked days onto the new layout by
+   * chapter (`carryCompletedDays`), in one write. The caller tells the reader
+   * first what gets unmarked. `setPlanDuration` keeps its guard: the picker
+   * relies on it.
+   */
+  changePlanDuration: (planId: string, totalDays: number) => Promise<void>;
+  /**
    * R9-146 — drops a plan's progress entry (its days, start, stamp and
    * chosen duration). Deleting a custom plan deletes its progress: kept, it
    * came back — finished — when the same plan was created or imported again.
@@ -594,6 +603,30 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
     [ensureRead, persist],
   );
 
+  const changePlanDuration = useCallback(
+    async (planId: string, totalDays: number) => {
+      if (unreadRef.current) await ensureRead();
+      const base = progressRef.current;
+      const current = base[planId];
+      const plan = allPlans().find(p => p.id === planId);
+      if (!plan) return;
+      if (!current || current.completedDays.length === 0) {
+        await setPlanDuration(planId, totalDays);
+        return;
+      }
+      const {completedDays} = carryCompletedDays(
+        effectivePlanDays(plan, current.customDuration),
+        current.completedDays,
+        effectivePlanDays(plan, totalDays),
+      );
+      await persist({
+        ...base,
+        [planId]: {...current, completedDays, customDuration: totalDays},
+      });
+    },
+    [ensureRead, persist, setPlanDuration],
+  );
+
   const clearPlanProgress = useCallback(
     async (planId: string) => {
       if (unreadRef.current) await ensureRead();
@@ -694,6 +727,7 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
         getCompletedAt,
         getPlanDuration,
         setPlanDuration,
+        changePlanDuration,
         clearPlanProgress,
         restartPlan,
         getSilentDayCount,

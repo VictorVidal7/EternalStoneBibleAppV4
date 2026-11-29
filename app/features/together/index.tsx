@@ -54,7 +54,13 @@ import {
   type SharedPlanBundle,
 } from '@lib/together';
 import {customPlanFromBundle} from '@lib/reading/customPlans';
-import {isReflowable, maxReflowDays} from '@lib/reading/planReflow';
+import {
+  effectivePlanDays,
+  isReflowable,
+  maxReflowDays,
+} from '@lib/reading/planReflow';
+import {carryCompletedDays} from '@lib/reading/planCompletion';
+import {ConfirmDialog} from '@components/ui/ConfirmDialog';
 import {FeatureGuideModal} from '@components/FeatureGuideModal';
 import {getFeatureGuideContent} from '@lib/onboarding/featureGuides';
 
@@ -128,8 +134,17 @@ export default function TogetherJoinScreen() {
     getCustomPlanById,
     loaded: customPlansLoaded,
   } = useCustomPlans();
-  const {setPlanStart, setPlanDuration, getPlanDuration, clearPlanProgress} =
-    useReadingPlanProgress();
+  const {
+    setPlanStart,
+    setPlanDuration,
+    getPlanDuration,
+    clearPlanProgress,
+    getCompletedDays,
+    changePlanDuration,
+  } = useReadingPlanProgress();
+  // R9-652 — the marked chapters a switch to the group's days would unmark,
+  // while its confirm is up (null = no confirm).
+  const [switchDrop, setSwitchDrop] = useState<number | null>(null);
 
   const params = useLocalSearchParams<{d?: string}>();
 
@@ -268,19 +283,38 @@ export default function TogetherJoinScreen() {
     () => (plan ? getLocalizedPlan(plan, t, groupDays).name : ''),
     [plan, t, groupDays],
   );
+  // R9-652 — with days already marked, `setPlanDuration` does nothing: the
+  // joiner kept their own days while the card named the group's. When the
+  // two differ, the card says so and the joiner picks (`changePlanDuration`
+  // carries the marked days by chapter).
+  const myDays = plan
+    ? effectivePlanDays(plan, getPlanDuration(plan.id)).length
+    : undefined;
+  const durationClash =
+    !!plan &&
+    groupDays !== undefined &&
+    getCompletedDays(plan.id).length > 0 &&
+    myDays !== groupDays;
 
   const submitCode = () => {
     haptics.tap();
     applyResult(decodeJoinInput(codeInput), false);
   };
 
-  const onJoin = async () => {
+  /**
+   * `choice` only matters on a duration clash (R9-652): `group` moves the
+   * marked days onto the group's layout (by chapter), `keep` joins with the
+   * joiner's own days and says so.
+   */
+  const onJoin = async (choice: 'group' | 'keep' = 'group') => {
     if (!shared || !plan) return;
     haptics.success();
     // R9-512 — read the plan over the group's days. Before the start write
     // (both rewrite the same progress entry), and only when it changes
     // something: a chosen duration, or one of our own to reset.
-    if (
+    if (durationClash && groupDays !== undefined) {
+      if (choice === 'group') await changePlanDuration(shared.p, groupDays);
+    } else if (
       groupDays !== undefined &&
       (groupDays !== plan.duration || getPlanDuration(shared.p) !== null)
     ) {
@@ -290,8 +324,31 @@ export default function TogetherJoinScreen() {
       joinPlan(shared.p, {name: shared.g, startDate: shared.s}),
       setPlanStart(shared.p, dateToISO(shared.s)),
     ]);
-    toast.success(tt.joinedToast);
+    toast.success(
+      durationClash && choice === 'keep'
+        ? tt.joinedKeepToast
+            .replace('{{mine}}', String(myDays))
+            .replace('{{group}}', String(groupDays))
+        : tt.joinedToast,
+    );
     router.replace(`/plan/${shared.p}` as never);
+  };
+
+  // R9-652 — switching to the group's days unmarks what no longer fills a
+  // whole day: say how much first; nothing lost, join straight away.
+  const onJoinGroupDays = () => {
+    if (!plan || groupDays === undefined) return;
+    const dropped = carryCompletedDays(
+      effectivePlanDays(plan, getPlanDuration(plan.id)),
+      getCompletedDays(plan.id),
+      effectivePlanDays(plan, groupDays),
+    ).droppedReadings;
+    if (dropped > 0) {
+      haptics.tap();
+      setSwitchDrop(dropped);
+      return;
+    }
+    void onJoin('group');
   };
 
   const onImport = async () => {
@@ -383,23 +440,69 @@ export default function TogetherJoinScreen() {
                 )}
               </Text>
             </View>
+            {durationClash ? (
+              <View style={styles.metaRow}>
+                <Ionicons
+                  name="information-circle-outline"
+                  size={16}
+                  color={colors.primary}
+                />
+                <Text style={[styles.clashText, {color: colors.text}]}>
+                  {tt.durationClash
+                    .replace('{{mine}}', String(myDays))
+                    .replace('{{group}}', String(groupDays))}
+                </Text>
+              </View>
+            ) : null}
             <Text style={[styles.privacyNote, {color: colors.textSecondary}]}>
               {tt.privateProgress}
             </Text>
-            <TouchableOpacity
-              style={[styles.primaryBtn, {backgroundColor: colors.primary}]}
-              onPress={onJoin}
-              accessibilityRole="button"
-              accessibilityLabel={tt.join}>
-              <Ionicons
-                name="checkmark-circle-outline"
-                size={20}
-                color={colors.onPrimary}
-              />
-              <Text style={[styles.primaryBtnText, {color: colors.onPrimary}]}>
-                {tt.join}
-              </Text>
-            </TouchableOpacity>
+            {durationClash ? (
+              <>
+                <TouchableOpacity
+                  style={[styles.primaryBtn, {backgroundColor: colors.primary}]}
+                  onPress={onJoinGroupDays}
+                  accessibilityRole="button"
+                  accessibilityLabel={tt.joinGroupDuration.replace(
+                    '{{n}}',
+                    String(groupDays),
+                  )}>
+                  <Text
+                    style={[styles.primaryBtnText, {color: colors.onPrimary}]}>
+                    {tt.joinGroupDuration.replace('{{n}}', String(groupDays))}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.secondaryBtn, {borderColor: colors.primary}]}
+                  onPress={() => void onJoin('keep')}
+                  accessibilityRole="button"
+                  accessibilityLabel={tt.joinKeepDuration.replace(
+                    '{{n}}',
+                    String(myDays),
+                  )}>
+                  <Text
+                    style={[styles.primaryBtnText, {color: colors.primary}]}>
+                    {tt.joinKeepDuration.replace('{{n}}', String(myDays))}
+                  </Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <TouchableOpacity
+                style={[styles.primaryBtn, {backgroundColor: colors.primary}]}
+                onPress={() => void onJoin()}
+                accessibilityRole="button"
+                accessibilityLabel={tt.join}>
+                <Ionicons
+                  name="checkmark-circle-outline"
+                  size={20}
+                  color={colors.onPrimary}
+                />
+                <Text
+                  style={[styles.primaryBtnText, {color: colors.onPrimary}]}>
+                  {tt.join}
+                </Text>
+              </TouchableOpacity>
+            )}
           </View>
         ) : custom ? (
           // ── Custom plan confirmation (its own content) ──
@@ -539,6 +642,32 @@ export default function TogetherJoinScreen() {
         onClose={() => setGuideVisible(false)}
         {...getFeatureGuideContent('together', t)}
       />
+
+      {/* R9-652 — switching to the group's days unmarks chapters: ask first. */}
+      <ConfirmDialog
+        visible={switchDrop !== null}
+        title={tt.switchDurationTitle.replace('{{n}}', String(groupDays))}
+        message={
+          switchDrop === 1
+            ? tt.switchDurationDropOne
+            : tt.switchDurationDrop.replace(
+                '{{dropped}}',
+                String(switchDrop ?? 0),
+              )
+        }
+        confirmLabel={tt.switchDurationConfirm.replace(
+          '{{n}}',
+          String(groupDays),
+        )}
+        cancelLabel={t.cancel}
+        onConfirm={() => {
+          setSwitchDrop(null);
+          void onJoin('group');
+        }}
+        onCancel={() => setSwitchDrop(null)}
+        destructive
+        icon="warning-outline"
+      />
     </View>
   );
 }
@@ -579,6 +708,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   metaText: {fontSize: 15, fontWeight: '600'},
+  clashText: {fontSize: 14, lineHeight: 20, flexShrink: 1},
   privacyNote: {
     fontSize: 13,
     lineHeight: 19,
@@ -621,8 +751,18 @@ const styles = StyleSheet.create({
     marginTop: 20,
     alignSelf: 'stretch',
   },
+  secondaryBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 14,
+    borderWidth: 1.5,
+    paddingVertical: 13,
+    paddingHorizontal: 24,
+    marginTop: 12,
+    alignSelf: 'stretch',
+  },
   btnDisabled: {opacity: 0.45},
-  primaryBtnText: {fontSize: 16, fontWeight: '700'},
+  primaryBtnText: {fontSize: 16, fontWeight: '700', textAlign: 'center'},
   errorRow: {
     flexDirection: 'row',
     alignItems: 'center',

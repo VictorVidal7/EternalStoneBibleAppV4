@@ -5681,6 +5681,19 @@ export const translations = {
         'Tu progreso es privado y queda en tu dispositivo. Puedes salir cuando quieras.',
       join: 'Unirme y empezar',
       joinedToast: '¡Listo! Encontrarás el plan en tu inicio.',
+      // R9-652 — joining a plan with marked days read over another duration.
+      durationClash:
+        'Ya marcaste días de este plan, que lees en {{mine}} días. El grupo lo lee en {{group}} días.',
+      joinGroupDuration: 'Unirme en {{n}} días, como el grupo',
+      joinKeepDuration: 'Unirme con mis {{n}} días',
+      switchDurationTitle: '¿Pasar a {{n}} días?',
+      switchDurationDrop:
+        'Con el nuevo reparto, {{dropped}} de los capítulos que marcaste como leídos ya no completan un día y se desmarcarán. Los días que siguen completos se conservan.',
+      switchDurationDropOne:
+        'Con el nuevo reparto, 1 de los capítulos que marcaste como leídos ya no completa un día y se desmarcará. Los días que siguen completos se conservan.',
+      switchDurationConfirm: 'Cambiar a {{n}} días',
+      joinedKeepToast:
+        '¡Listo! Sigues con tus {{mine}} días; el grupo lee en {{group}}.',
       enterCode: 'Unirme a un grupo',
       enterCodeIntro:
         'Ingresa el código que te compartieron para leer un plan en grupo.',
@@ -12317,6 +12330,19 @@ export const translations = {
         'Your progress is private and stays on your device. You can leave anytime.',
       join: 'Join and start',
       joinedToast: "Done! You'll find the plan on your home screen.",
+      // R9-652 — joining a plan with marked days read over another duration.
+      durationClash:
+        'You already marked days of this plan, which you read over {{mine}} days. The group reads it over {{group}} days.',
+      joinGroupDuration: 'Join over {{n}} days, like the group',
+      joinKeepDuration: 'Join with my {{n}} days',
+      switchDurationTitle: 'Switch to {{n}} days?',
+      switchDurationDrop:
+        'With the new layout, {{dropped}} of the chapters you marked as read no longer complete a day and will be unmarked. Days that are still complete are kept.',
+      switchDurationDropOne:
+        'With the new layout, 1 of the chapters you marked as read no longer completes a day and will be unmarked. Days that are still complete are kept.',
+      switchDurationConfirm: 'Switch to {{n}} days',
+      joinedKeepToast:
+        'Done! You keep your {{mine}} days; the group reads over {{group}}.',
       enterCode: 'Join a group',
       enterCodeIntro:
         'Enter the code someone shared with you to read a plan together.',
