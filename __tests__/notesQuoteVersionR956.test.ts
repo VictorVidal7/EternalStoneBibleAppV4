@@ -18,7 +18,11 @@
 
 import {DatabaseSync} from 'node:sqlite';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SQLite from 'expo-sqlite';
 import {BibleDatabase} from '../src/lib/database';
+
+// Only «the start» block opens a database (`initialize`); it hands this one.
+jest.mock('expo-sqlite', () => ({openDatabaseAsync: jest.fn()}));
 
 /** expo-sqlite's async surface over a synchronous node:sqlite database. */
 class NodeSqlite {
@@ -490,6 +494,107 @@ describe('R9-56 — the notes from before: `fillNoteVersions`', () => {
       unmatched: 0,
     });
     expect(quoteOf(sqlite, 'vnote:John:3:16')).toEqual(['KJV', null]);
+  });
+});
+
+describe('R9-56 — the start (`initialize`) of an install from before', () => {
+  /**
+   * The store of a phone that already had the app: every table as the schema
+   * makes it, the verses in place, and `notes` as the release before made it,
+   * with the user's notes in it.
+   */
+  async function installedBefore(): Promise<NodeSqlite> {
+    const {db, sqlite} = await device();
+    await seedVerses(db);
+    sqlite.raw.exec('DROP TABLE notes');
+    sqlite.raw.exec(OLD_NOTES_TABLE);
+    oldNote(sqlite, 'vnote:John:3:16', JOHN, RVR_316, 'Mi nota.');
+    oldNote(
+      sqlite,
+      'vnote:John:3:17',
+      {...JOHN, verse: 17},
+      'Un texto que no es de ninguna versión instalada.',
+      'Otra nota.',
+    );
+    sqlite.seen.length = 0;
+    return sqlite;
+  }
+
+  /** The app starting on that store. The seeds of the Bible's own data (the
+   *  cross-references, the lexicon, the dictionary, the WEB text) are not
+   *  this path's: they load assets jest does not have. */
+  async function start(sqlite: NodeSqlite): Promise<BibleDatabase> {
+    (SQLite.openDatabaseAsync as jest.Mock).mockResolvedValue(sqlite);
+    const db = new BibleDatabase();
+    for (const seed of [
+      'seedCrossReferencesIfMissing',
+      'seedStrongsDefsIfNeeded',
+      'seedHebrewGlossEsIfNeeded',
+      'seedHebrewLemmaGlossEsIfNeeded',
+      'seedDictionaryV1IfNeeded',
+      'seedDictionaryV2IfNeeded',
+      'seedWebTextIfNeeded',
+    ]) {
+      jest
+        .spyOn(db as never, seed as never)
+        .mockResolvedValue(undefined as never);
+    }
+    await db.initialize();
+    return db;
+  }
+
+  it('the first start adds the columns and fills what it can; no note changes', async () => {
+    const sqlite = await installedBefore();
+    const before = userData(sqlite);
+
+    const db = await start(sqlite);
+
+    expect(userData(sqlite)).toEqual(before);
+    expect(rawNotes(sqlite).map(r => [r.id, r.version, r.verse_end])).toEqual([
+      ['vnote:John:3:16', 'RVR1960', null],
+      ['vnote:John:3:17', null, null],
+    ]);
+    expect((await db.getNotes()).map(n => n.version).sort()).toEqual([
+      'RVR1960',
+      null,
+    ]);
+  });
+
+  it('the second start alters nothing and writes nothing', async () => {
+    const sqlite = await installedBefore();
+    await start(sqlite);
+    const after = rawNotes(sqlite);
+    sqlite.seen.length = 0;
+
+    await start(sqlite);
+
+    expect(
+      sqlite.seen.filter(s => /ALTER TABLE|^\s*UPDATE notes/i.test(s)),
+    ).toEqual([]);
+    expect(rawNotes(sqlite)).toEqual(after);
+  });
+
+  it('a fill that fails does not stop the start: the notes read as they always did', async () => {
+    const sqlite = await installedBefore();
+    const before = userData(sqlite);
+    sqlite.failWhen = sql => /FROM notes WHERE version IS NULL/.test(sql);
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const db = await start(sqlite);
+
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('fillNoteVersions failed'),
+      expect.any(Error),
+    );
+    warn.mockRestore();
+    sqlite.failWhen = null;
+    expect(userData(sqlite)).toEqual(before);
+    expect((await db.getNotes()).map(n => [n.note, n.version])).toEqual(
+      expect.arrayContaining([
+        ['Mi nota.', null],
+        ['Otra nota.', null],
+      ]),
+    );
   });
 });
 
