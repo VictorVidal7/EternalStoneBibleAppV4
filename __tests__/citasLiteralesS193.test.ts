@@ -77,6 +77,67 @@ describe('R9-673 (K1) — «Sobre este libro», 2 Timoteo: el español y el ingl
   });
 });
 
+describe('R9-539 (los dos dudosos) — «Sobre este libro», Judas y Malaquías: solo lo que dicen sus versículos', () => {
+  const VERSION = {es: 'RVR1960', en: 'WEB'} as const;
+
+  describe.each(['es', 'en'] as const)('Judas, `christ` (%s)', lang => {
+    const note = () => getBookIntro(65, lang)?.christ ?? '';
+    /** «cita» (v.N) → [cita, N], every one the note carries. */
+    const quotes = () =>
+      [...note().matchAll(/«([^»]+)»(?: \(v\.(\d+)\))?/g)].map(
+        m => [m[1], m[2]] as const,
+      );
+
+    it('cada cita lleva su versículo y es literal de ese versículo de Judas', () => {
+      expect(quotes().map(([, v]) => v)).toEqual(['24', '25', '1']);
+      for (const [fragment, v] of quotes()) {
+        expect(verse(VERSION[lang], 65, 1, Number(v))).toContain(fragment);
+      }
+    });
+
+    it('no identifica a «Aquel» del v.24: a Cristo solo lo nombra una cita del versículo', () => {
+      const prose = note().replace(/«[^»]+»/g, '«»');
+      expect(prose).not.toMatch(/crist|christ|jes[uú]s/i);
+      // …and the card still names him, in the words of verse 1.
+      expect(note()).toMatch(/crist|christ/i);
+      expect(quotes().some(([q]) => /Jesucristo|Jesus Christ/.test(q))).toBe(
+        true,
+      );
+    });
+  });
+
+  it('control: Judas 25 nombra a Dios Salvador, no a Cristo, en RVR1960 y en WEB', () => {
+    expect(verse('RVR1960', 65, 1, 25)).toContain('Dios, nuestro Salvador');
+    expect(verse('RVR1960', 65, 1, 25)).not.toMatch(/Cristo/);
+    expect(verse('WEB', 65, 1, 25)).toContain('God our Savior');
+    expect(verse('WEB', 65, 1, 25)).not.toMatch(/Christ/);
+  });
+
+  it('Malaquías, `context` (es): de 4:5 dice lo que 4:5 dice — el profeta Elías, no Juan el Bautista', () => {
+    const context = getBookIntro(39, 'es')?.context ?? '';
+    const v = verse('RVR1960', 39, 4, 5);
+    expect(v).not.toMatch(/Juan/);
+    expect(context).not.toMatch(/Juan|Bautista|precursor/);
+    expect(context).toContain('(4:5)');
+    for (const words of ['el profeta Elías', 'día de Jehová']) {
+      expect(context).toContain(words);
+      expect(v).toContain(words);
+    }
+  });
+
+  it('Malachi, `context` (en): of 4:5 it says what 4:5 says — Elijah the prophet, not John the Baptist', () => {
+    const context = getBookIntro(39, 'en')?.context ?? '';
+    const v = verse('WEB', 39, 4, 5);
+    expect(v).not.toMatch(/John/);
+    expect(context).not.toMatch(/John|Baptist|forerunner/);
+    expect(context).toContain('(4:5)');
+    for (const words of ['Elijah the prophet', 'day of the LORD']) {
+      expect(context).toContain(words);
+      expect(v).toContain(words);
+    }
+  });
+});
+
 describe('R9-673 — «Sobre este libro», Números: la concordancia de «los cuarenta años»', () => {
   it('español: «años» es masculino, en el artículo y en el participio', () => {
     const theme = getBookIntro(4, 'es')?.theme ?? '';
