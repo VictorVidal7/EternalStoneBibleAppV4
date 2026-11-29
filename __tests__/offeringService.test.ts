@@ -3578,7 +3578,36 @@ describe('R9-667 — comprar y restaurar esperan tambien a linkUpgradedUser mien
     expect(getLastKnownEntitlement()).toBe(false);
   });
 
+  // Revisor D de la ola 4, D10: tal como estaba, esta prueba pasaba tambien
+  // con la marca en `true` (su mutacion L4): el logIn fallido quedaba anotado
+  // como pendiente (R9-135) y lo que frenaba la compra era el REINTENTO, que
+  // fallaba tambien. Aqui el fallo no queda anotado, asi que nada se
+  // reintenta y lo unico que frena la compra es el valor de la marca.
   it('y si ese logIn FALLA: la compra que esperaba no cobra (la politica unica de R9-593)', async () => {
+    const w = world('ana');
+    await initialize();
+    sdk.logIn.mockRejectedValue({code: '10', message: 'network'});
+    const anon = holdIsAnonymous();
+    // La segunda pregunta al SDK, la de notePendingLink, no contesta bien.
+    sdk.isAnonymous.mockRejectedValueOnce(new Error('native'));
+    const link = linkUpgradedUser('beto');
+    const b = track(purchaseUnlock(pkg));
+    await settle();
+
+    anon.answer(false);
+    await link;
+    await settle();
+
+    expect(b.value).toEqual({status: 'error', message: 'Account link failed'});
+    expect(w.charges).toEqual([]);
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    // CONTROL: no hubo reintento que frenara la compra en lugar de la marca.
+    expect(sdk.isAnonymous).toHaveBeenCalledTimes(2);
+    expect(sdk.logIn).toHaveBeenCalledTimes(1);
+    await expect(getPendingLinkUid()).resolves.toBeNull();
+  });
+
+  it('y si ese logIn FALLA y queda anotado como pendiente (R9-135): la compra lo reintenta, falla tambien, y no cobra', async () => {
     const w = world('ana');
     await initialize();
     sdk.logIn.mockRejectedValue({code: '10', message: 'network'});
@@ -3594,6 +3623,8 @@ describe('R9-667 — comprar y restaurar esperan tambien a linkUpgradedUser mien
     expect(b.value).toEqual({status: 'error', message: 'Account link failed'});
     expect(w.charges).toEqual([]);
     expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    expect(sdk.logIn).toHaveBeenCalledTimes(2);
+    await expect(getPendingLinkUid()).resolves.toBe('beto');
   });
 
   it('isAnonymous() NO vuelve nunca: la compra da «error» a los 30 s sin cobrar, y una respuesta tardia no cobra nada', async () => {
