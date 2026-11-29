@@ -2,8 +2,9 @@
  * redeemGiftCode — Vercel serverless port of functions/src/index.ts.
  *
  * Same request/response shape; the logic is AHEAD of that undeployed copy
- * since R9-20 (the code's shape is checked first) and R9-21 (the code is
- * claimed before the grant), which were fixed here only (the client, giftCodeService.ts,
+ * since R9-20 (the code's shape is checked first), R9-21 (the code is
+ * claimed before the grant) and R9-651 (a delivered code does not grant
+ * again), which were fixed here only (the client, giftCodeService.ts,
  * only needed its REDEEM_GIFT_CODE_URL constant updated — outcomeFromResponse()
  * there already parses a generic `{status: ...}` body). Ported off Firebase
  * Cloud Functions because Cloud Functions requires the Blaze billing plan
@@ -64,12 +65,31 @@ const GRANT_DURATION = 'lifetime';
  */
 const CODE_SHAPE = /^[A-Z0-9]{4}-[A-Z0-9]{4}$/;
 
+/**
+ * R9-651 — how long the grant may wait for RevenueCat. Shorter than the 20 s
+ * the app waits (REDEEM_TIMEOUT_MS, giftCodeService.ts), so the app hears a
+ * "safe to retry" instead of running out its own deadline. A deadline that
+ * fires is handled as a refused grant: nothing is marked, nothing is released.
+ */
+const GRANT_TIMEOUT_MS = 8_000;
+
 interface GiftCodeDoc {
+  /** RESERVED for redeemedByUid. Never set back to false by this endpoint. */
   redeemed: boolean;
   createdAt: FirebaseFirestore.Timestamp;
   redeemedByUid: string | null;
   redeemedAt: FirebaseFirestore.Timestamp | null;
   note: string | null;
+  /**
+   * R9-651 — DELIVERED: RevenueCat accepted the grant for redeemedByUid.
+   * Written `false` with the claim and `true` only after the grant answered
+   * OK. Only the boolean `true` means delivered. A code redeemed before this
+   * field existed has no `granted` at all: nobody knows if it was delivered,
+   * and it is treated as not delivered (in the reader's favour). To revoke one
+   * of those by hand, Victor sets `granted: true` on it in the console.
+   */
+  granted?: boolean;
+  grantedAt?: FirebaseFirestore.Timestamp | null;
 }
 
 type RedeemResult =
@@ -99,6 +119,7 @@ async function grantPromotionalEntitlement(
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({duration: GRANT_DURATION}),
+    signal: AbortSignal.timeout(GRANT_TIMEOUT_MS),
   });
 
   if (!res.ok) {
@@ -188,25 +209,43 @@ async function handleRedeem(
   //  - no second account after a grant: once claimed, any other uid gets 409
   //    (a concurrent second request loses the same transaction, so the old
   //    double-grant race is gone too);
-  //  - never burned without the grant: a code claimed by this uid answers
-  //    THIS uid's retry with the grant (again) and a 200. That is also what
-  //    makes a client-side timeout safe (R9-620): a retry after a redemption
-  //    the app never heard back from is a success, not "already redeemed".
+  //  - never burned without the grant: a code claimed by this uid and not
+  //    known to be delivered answers THIS uid's retry with the grant (again)
+  //    and a 200. That is what makes a client-side timeout safe for money
+  //    (R9-620): a retry while the first request is still out, or after it
+  //    failed, gets the grant. (Since R9-651, below, a retry after the grant
+  //    was recorded reads "already redeemed": the account has it by then.)
   // A claimed code is never released, not even when RevenueCat refuses (Victor's
   // decision): a parallel retry of this uid may already hold the grant.
-  let claim: 'claimed' | 'ownRetry' | 'not_found' | 'already_redeemed';
+  //
+  // R9-651 — `redeemed` alone could not tell "reserved" from "delivered", so
+  // THIS uid's retry was granted again for ever: a code whose entitlement
+  // Victor had revoked by hand in RevenueCat gave premium back on the next
+  // try. Now the grant is recorded (`granted`, see GiftCodeDoc), and a
+  // DELIVERED code grants nothing more (Victor, 2026-11-28): its own account
+  // gets the same 409 as anybody else. What still retries into a grant is
+  // everything that is not known to be delivered: a refused or timed-out
+  // grant, a grant whose mark failed, and a code from before the field.
+  let claim:
+    'claimed' | 'ownRetry' | 'delivered' | 'not_found' | 'already_redeemed';
   try {
     claim = await db.runTransaction(async tx => {
       const snap = await tx.get(codeRef);
       if (!snap.exists) return 'not_found';
       const data = snap.data() as GiftCodeDoc;
       if (data.redeemed) {
-        return data.redeemedByUid === uid ? 'ownRetry' : 'already_redeemed';
+        if (data.redeemedByUid !== uid) return 'already_redeemed';
+        return data.granted === true ? 'delivered' : 'ownRetry';
       }
+      // `granted: false` is written here on purpose, not left as it was: a
+      // code released by hand that kept an old `granted: true` would
+      // otherwise read as delivered to an account that never got the grant.
       tx.update(codeRef, {
         redeemed: true,
         redeemedByUid: uid,
         redeemedAt: FieldValue.serverTimestamp(),
+        granted: false,
+        grantedAt: null,
       });
       return 'claimed';
     });
@@ -230,6 +269,16 @@ async function handleRedeem(
   if (claim === 'already_redeemed') {
     return {httpStatus: 409, body: {status: 'already_redeemed'}};
   }
+  if (claim === 'delivered') {
+    // The status every shipped app already shows as "this code was already
+    // redeemed": true whether the account still holds the entitlement or
+    // Victor revoked it. (A new status string would read as "try again".)
+    console.warn('redeemGiftCode: delivered code, no second grant', {
+      code,
+      uid,
+    });
+    return {httpStatus: 409, body: {status: 'already_redeemed'}};
+  }
 
   try {
     await grantPromotionalEntitlement(uid, revenueCatSecretKey);
@@ -248,6 +297,30 @@ async function handleRedeem(
         message: 'Could not grant the entitlement — safe to retry',
       },
     };
+  }
+
+  // R9-651 — DELIVERED, written only here: after RevenueCat answered OK. It
+  // lands only while the code is still bound to this uid (released by hand
+  // mid-grant and claimed by another account, it must not read as delivered
+  // to them). If this write fails the reader still has what they redeemed
+  // for, so the answer stays 200; the code stays "reserved" and this uid's
+  // next try grants again: a repeated grant, never a lost one.
+  try {
+    await db.runTransaction(async tx => {
+      const snap = await tx.get(codeRef);
+      if (!snap.exists) return;
+      const data = snap.data() as GiftCodeDoc;
+      if (!data.redeemed || data.redeemedByUid !== uid) return;
+      tx.update(codeRef, {
+        granted: true,
+        grantedAt: FieldValue.serverTimestamp(),
+      });
+    });
+  } catch (err) {
+    console.error(
+      'redeemGiftCode: granted, but the delivered mark failed — this uid can be granted again',
+      {code, uid, error: String(err)},
+    );
   }
 
   return {httpStatus: 200, body: {status: 'success'}};

@@ -18,11 +18,18 @@ type CodeDoc = {
   redeemedAt: unknown;
   createdAt?: unknown;
   note?: string | null;
+  // R9-651 — absent on a code written before the field existed.
+  granted?: boolean;
+  grantedAt?: unknown;
 };
 
 const mockDocs = new Map<string, CodeDoc>();
 // How many of the next runTransaction() calls reject before running.
 let mockTxFailures = 0;
+// R9-651 — which runTransaction() calls of the test reject, counted from 1
+// (in one request the 1st is the claim and the 2nd the «delivered» mark).
+let mockTxFailAt: number[] = [];
+let mockTxCalls = 0;
 const mockCollection = jest.fn();
 const mockVerifyIdToken = jest.fn();
 
@@ -50,8 +57,12 @@ const mockDb = {
       update: (ref: ReturnType<typeof mockRef>, data: object) => void;
     }) => Promise<T>,
   ): Promise<T> => {
+    mockTxCalls++;
     if (mockTxFailures > 0) {
       mockTxFailures--;
+      throw new Error('DEADLINE_EXCEEDED: transaction failed');
+    }
+    if (mockTxFailAt.includes(mockTxCalls)) {
       throw new Error('DEADLINE_EXCEEDED: transaction failed');
     }
     const writes: Array<() => void> = [];
@@ -150,6 +161,8 @@ beforeEach(() => {
     note: null,
   });
   mockTxFailures = 0;
+  mockTxFailAt = [];
+  mockTxCalls = 0;
   mockCollection.mockClear();
   mockVerifyIdToken.mockReset().mockImplementation(async (token: string) => ({
     uid: token.replace('token-', ''),
@@ -304,14 +317,272 @@ describe('R9-21 — a grant never leaves the code available to a second account'
       true,
     );
   });
+});
 
-  it('a retry by the account that already redeemed it answers 200 (the app may never have heard the first answer)', async () => {
-    expect((await post(CODE, 'uid-1')).status).toBe(200);
-    // Before: 409 «already redeemed» to the very person who has it.
-    expect(await post(CODE, 'uid-1')).toEqual({
-      status: 200,
-      body: {status: 'success'},
+const tick = () => new Promise(r => setImmediate(r));
+async function untilGrantCalls(n: number) {
+  for (let i = 0; i < 20 && grantCalls().length < n; i++) await tick();
+  expect(grantCalls()).toHaveLength(n);
+}
+/** The next call to RevenueCat stays in flight until the returned function is called. */
+function holdNextGrant() {
+  let settle!: (ok: boolean) => void;
+  fetchMock.mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        settle = ok =>
+          resolve(
+            ok
+              ? {ok: true, text: async () => ''}
+              : {ok: false, status: 503, text: async () => ''},
+          );
+      }),
+  );
+  return (ok: boolean) => settle(ok);
+}
+const refusal = {ok: false, status: 503, text: async () => 'x'};
+const ALREADY = {status: 409, body: {status: 'already_redeemed'}};
+const SUCCESS = {status: 200, body: {status: 'success'}};
+
+describe('R9-651 — a DELIVERED code does not grant again (Victor, 2026-11-28)', () => {
+  it('the grant is recorded after it lands: reserved (granted: false) while it is out, delivered (granted: true) after', async () => {
+    const landFirst = holdNextGrant();
+    const first = post(CODE, 'uid-1');
+    await untilGrantCalls(1);
+    expect(mockDocs.get(CODE)).toMatchObject({
+      redeemed: true,
+      redeemedByUid: 'uid-1',
+      granted: false,
     });
-    expect(mockDocs.get(CODE)?.redeemedByUid).toBe('uid-1');
+    landFirst(true);
+    expect(await first).toEqual(SUCCESS);
+    expect(mockDocs.get(CODE)).toMatchObject({
+      redeemed: true,
+      redeemedByUid: 'uid-1',
+      granted: true,
+      grantedAt: 'SERVER_TS',
+    });
+  });
+
+  it('cell 15 — redeemed, then revoked by hand in RevenueCat: the same account retries and gets NO second grant (409, the «already redeemed» the app knows)', async () => {
+    expect(await post(CODE, 'uid-1')).toEqual(SUCCESS);
+    expect(grantCalls()).toHaveLength(1);
+    // Victor revokes the entitlement in RevenueCat; nothing changes here.
+    // Before the fix: 200 and a second grant, every time they retried.
+    expect(await post(CODE, 'uid-1')).toEqual(ALREADY);
+    expect(await post(CODE, 'uid-1')).toEqual(ALREADY);
+    expect(grantCalls()).toHaveLength(1);
+    expect(await post(CODE, 'uid-2')).toEqual(ALREADY);
+    expect(mockDocs.get(CODE)).toMatchObject({
+      redeemedByUid: 'uid-1',
+      granted: true,
+    });
+  });
+
+  it('money — the grant landed and the «delivered» mark failed: 200, and the retry still grants (a repeated grant, never a lost one)', async () => {
+    mockTxFailAt = [2];
+    expect(await post(CODE, 'uid-1')).toEqual(SUCCESS);
+    expect(mockDocs.get(CODE)).toMatchObject({
+      redeemedByUid: 'uid-1',
+      granted: false,
+    });
+    expect(await post(CODE, 'uid-1')).toEqual(SUCCESS);
+    expect(grantCalls()).toHaveLength(2);
+    expect(mockDocs.get(CODE)?.granted).toBe(true);
+    // Delivered now: the third try grants nothing.
+    expect(await post(CODE, 'uid-1')).toEqual(ALREADY);
+    expect(grantCalls()).toHaveLength(2);
+  });
+
+  it('money — the function died between the claim and the mark (reserved, not delivered): the retry grants', async () => {
+    mockDocs.set(CODE, {
+      redeemed: true,
+      redeemedByUid: 'uid-1',
+      redeemedAt: 'T',
+      granted: false,
+      grantedAt: null,
+    });
+    expect(await post(CODE, 'uid-1')).toEqual(SUCCESS);
+    expect(grantCalls()).toHaveLength(1);
+    expect(mockDocs.get(CODE)?.granted).toBe(true);
+  });
+
+  it('money — a refused grant is not «delivered»: the code stays reserved, the retry gets the grant, and only then it is delivered', async () => {
+    fetchMock.mockResolvedValueOnce(refusal);
+    expect((await post(CODE, 'uid-1')).status).toBe(500);
+    expect(mockDocs.get(CODE)).toMatchObject({
+      redeemed: true,
+      redeemedByUid: 'uid-1',
+      granted: false,
+    });
+    expect(await post(CODE, 'uid-2')).toEqual(ALREADY);
+    expect(await post(CODE, 'uid-1')).toEqual(SUCCESS);
+    expect(mockDocs.get(CODE)?.granted).toBe(true);
+    expect(
+      grantCalls().map(([url]) => String(url).includes('/uid-1/')),
+    ).toEqual([true, true]);
+  });
+
+  it('money — an OLD code (redeemed: true, no field): nobody knows if it was delivered, so its account still gets the grant, once', async () => {
+    mockDocs.set(CODE, {
+      redeemed: true,
+      redeemedByUid: 'uid-1',
+      redeemedAt: 'T',
+      createdAt: 'CREATED',
+      note: null,
+    });
+    expect(await post(CODE, 'uid-2')).toEqual(ALREADY);
+    expect(await post(CODE, 'uid-1')).toEqual(SUCCESS);
+    expect(grantCalls()).toHaveLength(1);
+    expect(mockDocs.get(CODE)?.granted).toBe(true);
+    expect(await post(CODE, 'uid-1')).toEqual(ALREADY);
+    expect(grantCalls()).toHaveLength(1);
+  });
+
+  it('an OLD code Victor revoked by hand (he typed granted: true): its account retries and gets nothing', async () => {
+    mockDocs.set(CODE, {
+      redeemed: true,
+      redeemedByUid: 'uid-1',
+      redeemedAt: 'T',
+      granted: true,
+    });
+    expect(await post(CODE, 'uid-1')).toEqual(ALREADY);
+    expect(grantCalls()).toHaveLength(0);
+  });
+
+  it('only the boolean true is «delivered»: any other value still grants', async () => {
+    for (const odd of ['true', 1, null, 'yes']) {
+      mockDocs.set(CODE, {
+        redeemed: true,
+        redeemedByUid: 'uid-1',
+        redeemedAt: 'T',
+        granted: odd as unknown as boolean,
+      });
+      expect(await post(CODE, 'uid-1')).toEqual(SUCCESS);
+    }
+    expect(grantCalls()).toHaveLength(4);
+  });
+
+  it('money — two retries of the same account at once, on a reserved code: both get 200 (two grants), and it ends delivered', async () => {
+    mockDocs.set(CODE, {
+      redeemed: true,
+      redeemedByUid: 'uid-1',
+      redeemedAt: 'T',
+      granted: false,
+    });
+    const landA = holdNextGrant();
+    const a = post(CODE, 'uid-1');
+    await untilGrantCalls(1);
+    const landB = holdNextGrant();
+    const b = post(CODE, 'uid-1');
+    await untilGrantCalls(2);
+    landB(true);
+    expect(await b).toEqual(SUCCESS);
+    landA(true);
+    expect(await a).toEqual(SUCCESS);
+    expect(mockDocs.get(CODE)).toMatchObject({
+      redeemedByUid: 'uid-1',
+      granted: true,
+    });
+    expect(await post(CODE, 'uid-2')).toEqual(ALREADY);
+  });
+
+  it('money — two at once, one refused and one landed: delivered, and the refused one never un-delivers it', async () => {
+    const landA = holdNextGrant();
+    const a = post(CODE, 'uid-1');
+    await untilGrantCalls(1);
+    const landB = holdNextGrant();
+    const b = post(CODE, 'uid-1');
+    await untilGrantCalls(2);
+    landB(true);
+    expect(await b).toEqual(SUCCESS);
+    landA(false);
+    expect((await a).status).toBe(500);
+    expect(mockDocs.get(CODE)?.granted).toBe(true);
+    // The account holds the grant (b): its next try is «already redeemed».
+    expect(await post(CODE, 'uid-1')).toEqual(ALREADY);
+    expect(grantCalls()).toHaveLength(2);
+  });
+
+  it('money — a code released by hand (§7) that kept granted: true is claimed as NOT delivered: a refused grant is still retried', async () => {
+    mockDocs.set(CODE, {
+      redeemed: false,
+      redeemedByUid: null,
+      redeemedAt: null,
+      granted: true,
+      grantedAt: 'OLD_TS',
+    });
+    fetchMock.mockResolvedValueOnce(refusal);
+    expect((await post(CODE, 'uid-2')).status).toBe(500);
+    expect(mockDocs.get(CODE)).toMatchObject({
+      redeemedByUid: 'uid-2',
+      granted: false,
+      grantedAt: null,
+    });
+    // Without the reset in the claim: 409, and uid-2 never gets the grant.
+    expect(await post(CODE, 'uid-2')).toEqual(SUCCESS);
+    expect(grantCalls()).toHaveLength(2);
+  });
+
+  it('money — the mark only lands on a code still bound to that account: released by hand mid-grant and claimed by another, it is not «delivered» for them', async () => {
+    const landFirst = holdNextGrant();
+    const first = post(CODE, 'uid-1');
+    await untilGrantCalls(1);
+    // Victor releases it by hand while uid-1's grant is out; uid-2 claims it
+    // and RevenueCat refuses uid-2.
+    mockDocs.set(CODE, {
+      redeemed: false,
+      redeemedByUid: null,
+      redeemedAt: null,
+      granted: false,
+    });
+    fetchMock.mockResolvedValueOnce(refusal);
+    expect((await post(CODE, 'uid-2')).status).toBe(500);
+    landFirst(true);
+    expect(await first).toEqual(SUCCESS);
+    expect(mockDocs.get(CODE)).toMatchObject({
+      redeemedByUid: 'uid-2',
+      granted: false,
+    });
+    expect(await post(CODE, 'uid-2')).toEqual(SUCCESS);
+    expect(
+      grantCalls().filter(([url]) => String(url).includes('/uid-2/')),
+    ).toHaveLength(2);
+  });
+
+  it('the grant carries a deadline shorter than the app’s 20 s; when it fires: 500, not delivered, still bound, and the retry grants', async () => {
+    const deadline = new AbortController();
+    const timeoutSpy = jest
+      .spyOn(AbortSignal, 'timeout')
+      .mockReturnValue(deadline.signal);
+    fetchMock.mockImplementationOnce(
+      (_url: unknown, init?: {signal?: AbortSignal}) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(new Error('The operation was aborted due to timeout')),
+          );
+        }),
+    );
+    const first = post(CODE, 'uid-1');
+    await untilGrantCalls(1);
+    // Before: no signal at all, and the function waited for as long as
+    // RevenueCat kept the socket open.
+    expect(grantCalls()[0][1].signal).toBe(deadline.signal);
+    expect(timeoutSpy).toHaveBeenCalledTimes(1);
+    expect(timeoutSpy.mock.calls[0][0]).toBeGreaterThan(0);
+    expect(timeoutSpy.mock.calls[0][0]).toBeLessThan(20_000);
+    deadline.abort();
+    const r = await first;
+    expect(r.status).toBe(500);
+    expect(r.body.status).toBe('server_error');
+    // A deadline is not a delivery and not a release.
+    expect(mockDocs.get(CODE)).toMatchObject({
+      redeemed: true,
+      redeemedByUid: 'uid-1',
+      granted: false,
+    });
+    expect(await post(CODE, 'uid-2')).toEqual(ALREADY);
+    expect(await post(CODE, 'uid-1')).toEqual(SUCCESS);
+    expect(mockDocs.get(CODE)?.granted).toBe(true);
   });
 });
