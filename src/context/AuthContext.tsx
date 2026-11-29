@@ -183,21 +183,26 @@ async function claimLocalStore(
       component: 'AuthProvider',
       error: err instanceof Error ? err.message : String(err),
     });
-    // No second try for a claim key that was refused as well: nothing of this
-    // claim is on disk then, and the count above is what asks in this process.
-    return;
+    // R9-664 — no `return` here: a claim key that was refused as well is tried
+    // once more below. Left alone, nothing of this claim was on disk: the two
+    // keys stayed together on the previous account, the next process believed
+    // them, and what was edited there with no session waited for that account
+    // and went up to its cloud. With the retry taken, the keys are apart.
   }
-  // With the claim key refused, the marker now names `uid` and the claim key
-  // whoever came before: apart, which reads as an unknown owner although the
-  // marker is right, so what the owner edits signed out is not queued. The
-  // disk has just taken a write: the claim is tried once more, unless a later
-  // claim began meanwhile (it writes its own, and this one would land on top).
+  // With the claim key refused and the marker written, the marker now names
+  // `uid` and the claim key whoever came before: apart, which reads as an
+  // unknown owner although the marker is right. With neither written, the two
+  // still agree on whoever came before, which is worse (see the `catch`
+  // above). Either way the claim is tried once more, unless a later claim
+  // began meanwhile (it writes its own, and this one would land on top).
   if (claimWritten || turn !== claims.asked) return;
   try {
     await AsyncStorage.setItem(STORE_CLAIM_KEY, uid);
   } catch {
-    // Refused twice with the owner written: the keys stay apart and the owner
-    // unknown (the sign-in asks, nothing is queued) until a later claim lands.
+    // Refused twice: with the owner written the keys stay apart and the owner
+    // unknown (the sign-in asks) until a later claim lands; with the owner
+    // refused too, nothing of this claim is on disk, and the count above is
+    // what asks in this process.
   }
 }
 

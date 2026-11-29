@@ -877,6 +877,108 @@ describe('R9-158 — con el dueño del almacén sin poder saberse, se pregunta',
     }).toEqual({enLaMarca: BETO, enColaPara: [BETO]});
   });
 
+  // R9-664 (b) — el disco rechaza la marca SIEMPRE y la clave del reclamo las
+  // primeras veces. El reclamo se reintentaba solo si la marca se habia
+  // escrito: con la marca fallando, las dos claves quedaban iguales y viejas
+  // (Ana, Ana), el proceso siguiente las creia, y lo que Beto editaba sin
+  // sesion esperaba a Ana y subia a su nube aunque ella dijera que no.
+  it('R9-664 (b) — la marca rechazada siempre y el reclamo las primeras veces: el reclamo se reintenta igual, las claves quedan distintas y nada espera a la cuenta anterior', async () => {
+    const CLAIM = `${OWNER}:claiming`;
+    // A phone that already ran this version with Ana: both keys say Ana.
+    await AsyncStorage.setItem(CLAIM, ANA);
+    const disco = {marcasRechazadas: 0, rechazadas: 0, aceptadas: 0};
+    setItem.mockImplementation(
+      async (k: string, v: string, ...rest: unknown[]) => {
+        if (k === OWNER) {
+          disco.marcasRechazadas += 1;
+          throw new Error('disco');
+        }
+        if (k === CLAIM) {
+          if (disco.rechazadas < 3) {
+            disco.rechazadas += 1;
+            throw new Error('disco');
+          }
+          disco.aceptadas += 1;
+        }
+        return realSet(k, v, ...rest);
+      },
+    );
+    // Beto links his account on Ana's store (he declines her notes), and signs
+    // out: three claims, none of them reaches the marker.
+    let screen = launch();
+    await rehydrate();
+    await settle();
+    const primero = tapSignIn();
+    await answer(screen, JUST_SIGN_IN);
+    await act(async () => {
+      await primero;
+    });
+    await settle();
+    await act(async () => {
+      await app.auth!.signOut();
+    });
+    await settle();
+    const enDisco = {
+      marca: await realGet(OWNER),
+      reclamo: await realGet(CLAIM),
+    };
+    const enElProceso = {...disco};
+    kill(screen);
+
+    // The next process starts signed out, with the disk healthy, and Beto
+    // edits a note there.
+    setItem.mockImplementation(realSet);
+    mockPushes.length = 0;
+    mockCurrentUser = {uid: 'anon-siguiente', isAnonymous: true};
+    screen = launch();
+    await rehydrate();
+    await settle();
+    const cuentaDeLaCola = await app.engine!.queueAccount();
+    const nota = {text: 'editada sin sesion', updatedAt: Date.now()};
+    mockLocalNotes.set('note-1', nota);
+    app.engine!.queueWrite('notes', 'note-1', nota);
+    await settle();
+    const enColaPara = app.engine!.__getQueueForTests().map(q => q.uid);
+
+    // Ana comes back (her account exists: the link collides) and declines.
+    mockLinkWithCredential.mockImplementationOnce(async () => {
+      throw Object.assign(new Error('in use'), {
+        code: 'auth/credential-already-in-use',
+      });
+    });
+    mockSignInWithCredential.mockImplementationOnce(async () => {
+      mockCurrentUser = {uid: ANA, isAnonymous: false};
+      mockAuthListeners.forEach(l => l(mockCurrentUser));
+      return {user: mockCurrentUser};
+    });
+    const vuelveAna = tapSignIn();
+    const asked = await answerIfAsked(screen, JUST_SIGN_IN);
+    await act(async () => {
+      await vuelveAna;
+    });
+    await settle();
+    // Sin el reintento con la marca fallida: reclamo ANA (ninguna escritura
+    // aceptada), la cola es de Ana, la edicion de Beto queda en cola para ella
+    // y sube a su nube.
+    expect({
+      disco: enElProceso, // CONTROL: tres reclamos, y lo que el disco hizo
+      enDisco,
+      laColaEsDeAna: cuentaDeLaCola === ANA,
+      enColaParaAna: enColaPara.includes(ANA),
+      asked,
+      subeALaNubeDeAna: mockPushes
+        .filter(p => p.path === `users/${ANA}/notes`)
+        .map(p => p.id),
+    }).toEqual({
+      disco: {marcasRechazadas: 3, rechazadas: 3, aceptadas: 2},
+      enDisco: {marca: ANA, reclamo: BETO},
+      laColaEsDeAna: false,
+      enColaParaAna: false,
+      asked: true,
+      subeALaNubeDeAna: [],
+    });
+  }, 30000);
+
   // R9-158, fila 1 del revisor G (S192d) — la escritura del reclamo falla y
   // la de la marca NO. Las dos claves quedan distintas con la marca diciendo
   // al dueño de verdad: en el proceso siguiente el motor no nombra dueño, y lo
