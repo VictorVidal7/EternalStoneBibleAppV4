@@ -175,6 +175,7 @@ import {
 } from '../src/context/SyncEngineContext';
 import type {SyncEngine} from '../src/lib/sync';
 import * as prepAccount from '../src/features/study/prepAccount';
+import {translations} from '../src/i18n/translations';
 
 jest.spyOn(logger, 'error').mockImplementation(() => {});
 jest.spyOn(logger, 'warn').mockImplementation(() => {});
@@ -1082,9 +1083,10 @@ describe('R9-158 — con el dueño del almacén sin poder saberse, se pregunta',
 
   // R9-158, fila 1 del revisor G (S192d) — la escritura del reclamo falla y
   // la de la marca NO. Las dos claves quedan distintas con la marca diciendo
-  // al dueño de verdad: en el proceso siguiente el motor no nombra dueño, y lo
-  // que edita sin sesion no se encola ni sube cuando vuelve. El reclamo se
-  // reintenta una vez, despues de la marca y solo si la marca se escribio.
+  // al dueño de verdad: en el proceso siguiente el motor no nombra dueño. El
+  // reclamo se reintenta una vez, despues de la marca (desde R9-664, tambien
+  // si la marca fallo). Lo que se edita ahi sin sesion no se encolaba ni
+  // subia; desde R9-664 queda retenido, y lo decide el «Migrar» de quien entre.
   describe('falla la escritura del reclamo y no la de la marca', () => {
     const CLAIM = `${OWNER}:claiming`;
     /** What the disk did with each write of the two keys. */
@@ -1811,6 +1813,36 @@ describe('R9-268 — a una cuenta que ya subio lo suyo en este telefono no se le
       cuentas: {'g-beto': BETO, 'g-de-otro': BETO_EXISTING},
     });
   }, 30000);
+
+  // Los dos idiomas dicen lo mismo: lo que el dialogo muestra arriba es el
+  // español (el idioma del arnes); el ingles se lee de la misma tabla.
+  it('los textos, en español y en ingles: el dueño desconocido ya no promete migrar todo, y el aviso dice que no se suman', () => {
+    const frases = (lang: 'es' | 'en') => {
+      const c = translations[lang].conflicts;
+      return {
+        soloLoEditadoSinSesion: (lang === 'es'
+          ? /Si esa cuenta ya se usó en este dispositivo, solo se suben los cambios hechos sin sesión\./
+          : /If that account was already used on this device, only the changes made while signed out are uploaded\./
+        ).test(c.migrationBodyUnknownOwner),
+        yaSeUso: (lang === 'es'
+          ? /^Esta cuenta ya se usó en este dispositivo\./
+          : /^This account was already used on this device\./
+        ).test(c.migrationNotAddedBody),
+        noSeSuman: (lang === 'es'
+          ? /no se suman a la tuya: se quedan en este dispositivo\.$/
+          : /is not added to yours: it stays on this device\.$/
+        ).test(c.migrationNotAddedBody),
+        titulo: c.migrationNotAddedTitle.length > 0,
+      };
+    };
+    const todo = {
+      soloLoEditadoSinSesion: true,
+      yaSeUso: true,
+      noSeSuman: true,
+      titulo: true,
+    };
+    expect({es: frases('es'), en: frases('en')}).toEqual({es: todo, en: todo});
+  });
 
   it('borrar la cuenta olvida con que uid entro su cuenta de Google', async () => {
     mockGoogleId = 'g-beto';

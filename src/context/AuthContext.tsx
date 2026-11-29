@@ -165,8 +165,8 @@ async function claimLocalStore(
     await AsyncStorage.setItem(STORE_CLAIM_KEY, uid);
     claimWritten = true;
   } catch {
-    // Not counted as a failed claim: it is written once more below, and only
-    // if the owner's write goes through.
+    // Not counted as a failed claim: it is written once more below, whether
+    // the owner's write goes through or not (R9-664).
   }
   try {
     await AsyncStorage.setItem(LOCAL_STORE_OWNER_KEY, uid);
@@ -877,7 +877,9 @@ export function AuthProvider({children}: AuthProviderProps) {
       // `signInWithCredential` resolves, and that sign-in is what fires
       // onAuthStateChanged and starts the engine's bulk push, so ask NOW —
       // the collision branch above has the same blind spot and does the
-      // same (a returning owner is asked there too; harmless, the data is
+      // same. A returning owner was asked there too; since R9-268 it is not,
+      // when its Google account is known here and its first push is over (a
+      // Google account never seen here still is: harmless, the data is
       // theirs). An unclaimed store is still the signer's own: no question.
       if (await declinesPreviousOwnersData()) {
         skipBulkPush();
@@ -994,7 +996,9 @@ export function AuthProvider({children}: AuthProviderProps) {
    *     recorded in this process, too: R9-158), but one whose check could
    *     not run (the local data could not be counted) would upload the exact
    *     data just deleted. An answer overrules it: «Migrar» suspends it,
-   *     declining queues its own.
+   *     declining queues its own. (R9-268 — an account that already made its
+   *     first push here is told instead of asked, and its skip is queued as
+   *     if it had declined.)
    *     Not before step 3: a wipe that fails restarts the engine for this
    *     account, and that start took the skip and wrote 'skip' over it.
    *  3. Delete every users/{uid}/* doc (see deleteAllCloudData — verified
