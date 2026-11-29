@@ -40,6 +40,7 @@ import {
   getUnlockPackages,
   purchaseUnlock,
   restore as restoreOffering,
+  STORE_CALL_TIMEOUT_MS,
 } from '@lib/offering/offeringService';
 import {
   borderRadius,
@@ -114,6 +115,15 @@ export const OfferingSheet: React.FC<Props> = ({visible, onClose}) => {
   const isPremiumRef = useRef(isPremium);
   isPremiumRef.current = isPremium;
 
+  // R9-670 — the store call outlives the sheet being closed (R9-576), so its
+  // result can land with nobody looking. `visibleRef` tells that moment, and
+  // `unseenNoticeRef` remembers a notice set then: the next opening shows it
+  // instead of loading the tiers over it (an invitation to pay again, right
+  // after «cobrado y sin activar» or «pago pendiente»). One opening only.
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
+  const unseenNoticeRef = useRef(false);
+
   useEffect(() => {
     // Also wait out PremiumContext's own initial cache read — otherwise an
     // already-unlocked reader briefly sees the tier picker before `isPremium`
@@ -134,9 +144,37 @@ export const OfferingSheet: React.FC<Props> = ({visible, onClose}) => {
       !premiumLoading &&
       (!busyRef.current || isPremiumRef.current)
     ) {
+      // R9-670 — unless a notice arrived while the sheet was closed and has
+      // not been read yet (and the entitlement did not arrive after it:
+      // then `load` shows 'alreadyUnlocked', as above).
+      const keepNotice = unseenNoticeRef.current && !isPremiumRef.current;
+      unseenNoticeRef.current = false;
+      if (keepNotice) return;
       loadRef.current().catch(() => setState({kind: 'unavailable'}));
     }
   }, [visible, premiumLoading]);
+
+  // R9-670 — `purchasePackage` has no deadline on purpose (it is the store's
+  // own payment screen; returning early would release the guard beside a
+  // live purchase), so one that never returned left «Procesando…» with no
+  // way out until the app restarted. After the deadline of every other
+  // store call, the wait gains one line and a «Cerrar». It only closes the
+  // sheet, like the back button: nothing is cancelled and the guard is NOT
+  // released, so reopening still shows the wait, never the tiers. It can
+  // also show under the store's payment screen while that is legitimately
+  // open, which is why it says nothing about the payment itself.
+  const [purchaseIsSlow, setPurchaseIsSlow] = useState(false);
+  useEffect(() => {
+    if (state.kind !== 'purchasing') {
+      setPurchaseIsSlow(false);
+      return;
+    }
+    const timer = setTimeout(
+      () => setPurchaseIsSlow(true),
+      STORE_CALL_TIMEOUT_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [state.kind]);
 
   // R9-577 — the entitlement can arrive while the sheet is open (a pending
   // payment that settles, a restore that lands late). The load effect above is
@@ -147,6 +185,11 @@ export const OfferingSheet: React.FC<Props> = ({visible, onClose}) => {
   // listener flips `isPremium` before a purchase sets 'success').
   useEffect(() => {
     if (isPremium && (state.kind === 'notice' || state.kind === 'available')) {
+      // R9-670 — the notice is gone, so there is nothing unread to keep. Left
+      // set, and with the entitlement revoked while the sheet stayed closed,
+      // the next opening skipped the load and showed this «unlocked» state
+      // to someone without the extras.
+      unseenNoticeRef.current = false;
       setState({kind: 'alreadyUnlocked'});
     }
   }, [isPremium, state.kind]);
@@ -166,6 +209,20 @@ export const OfferingSheet: React.FC<Props> = ({visible, onClose}) => {
     }
   }, []);
 
+  // R9-670 — a notice is read in the sheet. If the sheet is closed when it
+  // lands (a store call that answered late), a toast says so with the
+  // notice's own title, and the notice is kept for the next opening.
+  const showNotice = useCallback(
+    (title: string, message: string) => {
+      setState({kind: 'notice', title, message});
+      if (!visibleRef.current) {
+        unseenNoticeRef.current = true;
+        toast.info(title);
+      }
+    },
+    [toast],
+  );
+
   const handlePurchase = useCallback(
     async (pkg: PurchasesPackage) => {
       haptics.tap();
@@ -174,25 +231,25 @@ export const OfferingSheet: React.FC<Props> = ({visible, onClose}) => {
       if (outcome.status === 'success') {
         haptics.success();
         setState({kind: 'success'});
+        // R9-670 — «Gracias» is in the sheet; closed, a toast says it. The
+        // entitlement IS active here (R9-17), which is all the toast claims.
+        if (!visibleRef.current) {
+          toast.success(t.offering.purchaseLateSuccess);
+        }
       } else if (outcome.status === 'cancelled') {
         // Silence, no guilt — just return to the tier picker.
         await load();
       } else if (outcome.status === 'notActivated') {
         // R9-17 — charged, but the entitlement is not active: neither
         // «Gracias» (everything is still locked) nor «Inténtalo de nuevo».
-        setState({
-          kind: 'notice',
-          title: t.offering.notActivatedTitle,
-          message: t.offering.notActivatedMessage,
-        });
+        showNotice(
+          t.offering.notActivatedTitle,
+          t.offering.notActivatedMessage,
+        );
       } else if (outcome.status === 'pending') {
         // R9-18 — the payment is under way (cash/transfer): not a failure,
         // and above all not something to ask the reader to repeat.
-        setState({
-          kind: 'notice',
-          title: t.offering.pendingTitle,
-          message: t.offering.pendingMessage,
-        });
+        showNotice(t.offering.pendingTitle, t.offering.pendingMessage);
       } else if (outcome.status === 'alreadyOwned') {
         // The store already has a record of this entitlement (e.g. a
         // reinstall or a previous purchase that hasn't synced locally
@@ -214,18 +271,17 @@ export const OfferingSheet: React.FC<Props> = ({visible, onClose}) => {
           // purchase is on the account without its entitlement).
           // This used to say «Inténtalo de nuevo» about something the
           // store already holds.
-          setState({
-            kind: 'notice',
-            title: t.offering.notActivatedTitle,
-            message: t.offering.notActivatedMessage,
-          });
+          showNotice(
+            t.offering.notActivatedTitle,
+            t.offering.notActivatedMessage,
+          );
         }
       } else {
         toast.error(t.offering.purchaseError);
         await load();
       }
     },
-    [load, t, toast],
+    [load, showNotice, t, toast],
   );
 
   const handleRestore = useCallback(async () => {
@@ -239,11 +295,7 @@ export const OfferingSheet: React.FC<Props> = ({visible, onClose}) => {
       // R9-574 — the store answered and the offering IS on the account, but
       // the entitlement is not active: the same notice that sent the reader
       // here, never «No encontramos una ofrenda».
-      setState({
-        kind: 'notice',
-        title: t.offering.notActivatedTitle,
-        message: t.offering.notActivatedMessage,
-      });
+      showNotice(t.offering.notActivatedTitle, t.offering.notActivatedMessage);
     } else if (restored.status === 'notFound') {
       // Only the store itself may say "no offering on this account" (R9-16),
       // and even then a payment still pending is not denied (R9-574).
@@ -253,7 +305,7 @@ export const OfferingSheet: React.FC<Props> = ({visible, onClose}) => {
       toast.error(t.offering.restoreError);
       await load();
     }
-  }, [load, t, toast]);
+  }, [load, showNotice, t, toast]);
 
   const handleClose = useCallback(() => {
     haptics.tap();
@@ -505,6 +557,31 @@ export const OfferingSheet: React.FC<Props> = ({visible, onClose}) => {
                       ? t.offering.purchasing
                       : t.offering.restoring}
                   </AppText>
+                  {/* R9-670 — the way out of a purchase the store never
+                      answered. It closes the sheet and nothing else. */}
+                  {state.kind === 'purchasing' && purchaseIsSlow && (
+                    <>
+                      <AppText
+                        scaleRole="compact"
+                        style={[styles.message, {color: colors.textSecondary}]}>
+                        {t.offering.purchaseSlowMessage}
+                      </AppText>
+                      <TouchableOpacity
+                        style={[
+                          styles.doneButton,
+                          {backgroundColor: colors.primary},
+                        ]}
+                        onPress={handleClose}
+                        accessibilityRole="button"
+                        accessibilityLabel={t.offering.close}>
+                        <AppText
+                          scaleRole="compact"
+                          style={[styles.doneText, {color: colors.onPrimary}]}>
+                          {t.offering.close}
+                        </AppText>
+                      </TouchableOpacity>
+                    </>
+                  )}
                 </View>
               )}
 

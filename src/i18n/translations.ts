@@ -3936,6 +3936,10 @@ export const translations = {
       pasteDetected: 'Código detectado en el portapapeles. Toca para usarlo.',
       submitLabel: 'Canjear',
       successToast: '¡Código canjeado! Ya tienes todo el contenido premium.',
+      // R9-670 — texto nuevo de dinero (Victor lo ve antes de publicar): el
+      // servidor canjeó el código y este dispositivo no vio los extras.
+      notConfirmedToast:
+        'Tu código quedó canjeado, pero todavía no pudimos confirmar los extras en este dispositivo.',
       alreadyPremiumToast:
         'Ya tienes premium activo — no necesitas canjear un código.',
       alreadyRedeemedToast: 'Este código ya fue canjeado antes.',
@@ -4594,6 +4598,13 @@ export const translations = {
         'No pudimos comprobar si hay una ofrenda anterior. Revisa tu conexión e inténtalo de nuevo.',
       restoreSuccess: 'Extras restaurados. ¡Gracias por tu ofrenda!',
       purchasing: 'Procesando…',
+      // R9-670 — textos nuevos de dinero (Victor los ve antes de publicar):
+      // lo que se lee si la tienda no contesta, y el aviso de una ofrenda
+      // que se completó con la hoja ya cerrada.
+      purchaseSlowMessage:
+        'La tienda todavía no ha respondido. Puedes cerrar esta ventana mientras tanto.',
+      purchaseLateSuccess:
+        'Tu ofrenda se completó: los extras ya están desbloqueados. ¡Gracias!',
       purchaseError: 'No se pudo completar la ofrenda. Inténtalo de nuevo.',
       pendingTitle: 'Pago pendiente',
       pendingMessage:
@@ -10596,6 +10607,10 @@ export const translations = {
       pasteDetected: 'Code detected on your clipboard. Tap to use it.',
       submitLabel: 'Redeem',
       successToast: 'Code redeemed! You now have all premium content.',
+      // R9-670 — new money copy (Victor reads it before it ships): the
+      // server redeemed the code and this device did not see the extras.
+      notConfirmedToast:
+        "Your code was redeemed, but we couldn't confirm the extras on this device yet.",
       alreadyPremiumToast:
         'You already have premium — no need to redeem a code.',
       alreadyRedeemedToast: 'This code was already redeemed.',
@@ -11251,6 +11266,13 @@ export const translations = {
         "We couldn't check for a previous offering. Check your connection and try again.",
       restoreSuccess: 'Extras restored. Thank you for your offering!',
       purchasing: 'Processing…',
+      // R9-670 — new money copy (Victor reads it before it ships): what is
+      // shown if the store does not answer, and the notice of an offering
+      // that went through after the sheet was closed.
+      purchaseSlowMessage:
+        "The store hasn't answered yet. You can close this window in the meantime.",
+      purchaseLateSuccess:
+        'Your offering went through: the extras are now unlocked. Thank you!',
       purchaseError: "The offering couldn't be completed. Please try again.",
       pendingTitle: 'Payment pending',
       pendingMessage:

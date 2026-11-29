@@ -28,8 +28,11 @@ jest.mock('@react-native-firebase/auth', () => ({
 // call it, RedeemCodeSheet does) — see redeemGiftCode's defensive re-link
 // comment for why a successful redemption also calls this.
 const mockLinkUser = jest.fn().mockResolvedValue(undefined);
+// R9-670 — the re-link has the service's own deadline (30 s, the real value).
+const LINK_TIMEOUT_MS = 30_000;
 jest.mock('../src/lib/offering/offeringService', () => ({
   linkUser: (...args: unknown[]) => mockLinkUser(...args),
+  STORE_CALL_TIMEOUT_MS: 30_000,
 }));
 
 import {
@@ -139,10 +142,84 @@ describe('giftCodeService.redeemGiftCode', () => {
     });
   });
 
-  it('does not call linkUser again for a non-success outcome', async () => {
-    mockFetchOnce(409, {status: 'already_redeemed'});
-    await redeemGiftCode('ABCD-1234');
-    expect(mockLinkUser).not.toHaveBeenCalled();
+  // R9-651 — this case used a 409 «already redeemed»: that one links now
+  // (the block below). Every answer that says nothing was redeemed still
+  // does not.
+  it.each([
+    [404, {status: 'not_found'}],
+    [400, {status: 'invalid_request'}],
+    [401, {status: 'invalid_token'}],
+    [500, {status: 'server_error', message: 'x'}],
+    [502, {}],
+  ])(
+    'does not call linkUser for an answer that redeemed nothing (%i)',
+    async (status, body) => {
+      mockFetchOnce(status, body);
+      await redeemGiftCode('ABCD-1234');
+      expect(mockLinkUser).not.toHaveBeenCalled();
+    },
+  );
+
+  describe('R9-651 — «ya canjeado» enlaza a la cuenta en sesion, como un exito', () => {
+    // El servidor contesta 409 tambien a la cuenta que SI canjeo el codigo,
+    // una vez entregado: ya tiene el entitlement en RevenueCat, y si el SDK
+    // de este aparato no esta en esa cuenta la app no lo ve.
+    it('409 `already_redeemed`: enlaza a la cuenta en sesion y devuelve `already_redeemed`', async () => {
+      mockFetchOnce(409, {status: 'already_redeemed'});
+      await expect(redeemGiftCode('ABCD-1234')).resolves.toEqual({
+        status: 'already_redeemed',
+      });
+      expect(mockLinkUser).toHaveBeenCalledTimes(1);
+      expect(mockLinkUser).toHaveBeenCalledWith('uid-123');
+    });
+
+    it('el enlace FALLA: sigue siendo `already_redeemed`, no un error', async () => {
+      mockLinkUser.mockRejectedValue(new Error('offline'));
+      mockFetchOnce(409, {status: 'already_redeemed'});
+      await expect(redeemGiftCode('ABCD-1234')).resolves.toEqual({
+        status: 'already_redeemed',
+      });
+    });
+
+    // La guarda de R9-592, la misma: un 409 que llega cuando la cuenta ya
+    // cambio no enlaza a la que se fue.
+    function conflictOnceChangingSessionTo(
+      next: {uid: string; getIdToken: jest.Mock} | null,
+    ) {
+      (global.fetch as jest.Mock).mockImplementationOnce(async () => {
+        mockCurrentUser = next;
+        return {
+          status: 409,
+          json: jest.fn().mockResolvedValue({status: 'already_redeemed'}),
+        };
+      });
+    }
+
+    it('cerro sesion mientras el servidor contestaba el 409: no enlaza a la cuenta que salio', async () => {
+      conflictOnceChangingSessionTo(null);
+      await expect(redeemGiftCode('ABCD-1234')).resolves.toEqual({
+        status: 'already_redeemed',
+      });
+      expect(mockLinkUser).not.toHaveBeenCalled();
+    });
+
+    it('entro otra cuenta mientras el servidor contestaba el 409: no enlaza a la que pregunto, ni a la que entro', async () => {
+      conflictOnceChangingSessionTo({
+        uid: 'uid-carla',
+        getIdToken: mockGetIdToken,
+      });
+      await redeemGiftCode('ABCD-1234');
+      expect(mockLinkUser).not.toHaveBeenCalled();
+    });
+
+    it('la misma cuenta, releida (otro objeto, mismo uid): enlaza', async () => {
+      conflictOnceChangingSessionTo({
+        uid: 'uid-123',
+        getIdToken: mockGetIdToken,
+      });
+      await redeemGiftCode('ABCD-1234');
+      expect(mockLinkUser).toHaveBeenCalledWith('uid-123');
+    });
   });
 
   it('still reports success even if the defensive re-link itself fails', async () => {
@@ -325,5 +402,62 @@ describe('R9-620 — the redemption has a deadline', () => {
     expect((global.fetch as jest.Mock).mock.calls[0][1].headers).toMatchObject({
       Authorization: 'Bearer slow-token',
     });
+  });
+
+  // R9-670 — the server already redeemed the code; the re-link that follows
+  // is a RevenueCat logIn, and one that never returned left the redemption
+  // spinning with no way out. (What the sheet then says: see
+  // RedeemCodeSheetRealServices.test.tsx.)
+  it('R9-670 — a re-link that never returns: success at the link deadline, not a spinner forever', async () => {
+    mockLinkUser.mockReturnValue(new Promise(() => {}));
+    global.fetch = jest.fn(async () => ({
+      status: 200,
+      json: async () => ({status: 'success'}),
+    })) as never;
+    const outcome = track(redeemGiftCode('ABCD-1234'));
+    await jest.advanceTimersByTimeAsync(LINK_TIMEOUT_MS - 1);
+    expect(mockLinkUser).toHaveBeenCalledWith('uid-123');
+    expect(outcome.value).toBeUndefined();
+    await jest.advanceTimersByTimeAsync(1);
+    expect(outcome.value).toEqual({status: 'success'});
+  });
+
+  it('R9-670 CONTROL: a re-link that answers just under its deadline is waited for', async () => {
+    let linked = false;
+    mockLinkUser.mockImplementation(
+      () =>
+        new Promise<void>(res =>
+          setTimeout(() => {
+            linked = true;
+            res();
+          }, LINK_TIMEOUT_MS - 1),
+        ),
+    );
+    global.fetch = jest.fn(async () => ({
+      status: 200,
+      json: async () => ({status: 'success'}),
+    })) as never;
+    const outcome = track(redeemGiftCode('ABCD-1234'));
+    await jest.advanceTimersByTimeAsync(LINK_TIMEOUT_MS - 2);
+    expect(outcome.value).toBeUndefined();
+    await jest.advanceTimersByTimeAsync(1);
+    expect(linked).toBe(true);
+    expect(outcome.value).toEqual({status: 'success'});
+  });
+
+  // R9-651 — the re-link after a 409 is the same logIn, with the same
+  // deadline: `already_redeemed` at the link deadline, not a spinner.
+  it('R9-651 — the re-link after «already redeemed» never returns: `already_redeemed` at the link deadline', async () => {
+    mockLinkUser.mockReturnValue(new Promise(() => {}));
+    global.fetch = jest.fn(async () => ({
+      status: 409,
+      json: async () => ({status: 'already_redeemed'}),
+    })) as never;
+    const outcome = track(redeemGiftCode('ABCD-1234'));
+    await jest.advanceTimersByTimeAsync(LINK_TIMEOUT_MS - 1);
+    expect(mockLinkUser).toHaveBeenCalledWith('uid-123');
+    expect(outcome.value).toBeUndefined();
+    await jest.advanceTimersByTimeAsync(1);
+    expect(outcome.value).toEqual({status: 'already_redeemed'});
   });
 });

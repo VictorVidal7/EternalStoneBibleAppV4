@@ -56,8 +56,13 @@ jest.mock('../src/lib/offering/giftCodeService', () => ({
 }));
 
 const mockRefreshEntitlement = jest.fn().mockResolvedValue(undefined);
+// R9-670 — what the entitlement reads after the refresh: the sheet says «Ya
+// tienes todo» only if it is there. (The real services, end to end, are in
+// RedeemCodeSheetRealServices.test.tsx.)
+let mockUnlockedAfterRefresh = true;
 jest.mock('../src/lib/offering/offeringService', () => ({
   refreshEntitlement: (...args: unknown[]) => mockRefreshEntitlement(...args),
+  getLastKnownEntitlement: () => mockUnlockedAfterRefresh,
 }));
 
 const mockGetStringAsync = jest.fn().mockResolvedValue('');
@@ -75,6 +80,7 @@ describe('RedeemCodeSheet', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockIsPremium = false;
+    mockUnlockedAfterRefresh = true;
     mockGetStringAsync.mockResolvedValue('');
     mockRefreshEntitlement.mockResolvedValue(undefined);
   });
@@ -122,6 +128,27 @@ describe('RedeemCodeSheet', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('R9-670 — on success WITHOUT the entitlement after the refresh: says what it knows, not «Ya tienes todo», and stays open with the code', async () => {
+    mockRedeemGiftCode.mockResolvedValue({status: 'success'});
+    mockUnlockedAfterRefresh = false;
+    const onClose = jest.fn();
+    const {findByLabelText, findByPlaceholderText} = renderSheet(onClose);
+
+    const input = await findByPlaceholderText('XXXX-XXXX');
+    fireEvent.changeText(input, 'ABCD1234');
+    fireEvent.press(await findByLabelText('Canjear'));
+
+    await waitFor(() =>
+      expect(mockToast.info).toHaveBeenCalledWith(
+        'Tu código quedó canjeado, pero todavía no pudimos confirmar los extras en este dispositivo.',
+      ),
+    );
+    expect(mockRefreshEntitlement).toHaveBeenCalledTimes(1);
+    expect(mockToast.success).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(input.props.value).toBe('ABCD-1234');
+  });
+
   it('when already premium: never calls the server, informs, and closes', async () => {
     mockIsPremium = true;
     const onClose = jest.fn();
@@ -136,17 +163,50 @@ describe('RedeemCodeSheet', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('on already_redeemed: warns and keeps the sheet open', async () => {
+  // R9-651 — «already redeemed» is also what the account that redeemed the
+  // code gets when it tries again: the sheet reads the entitlement again
+  // before it says anything. (This case used to assert that it did NOT.)
+  it('on already_redeemed WITHOUT the entitlement after the refresh: warns and keeps the sheet open with the code', async () => {
     mockRedeemGiftCode.mockResolvedValue({status: 'already_redeemed'});
+    mockUnlockedAfterRefresh = false;
+    const onClose = jest.fn();
+    const {findByLabelText, findByPlaceholderText} = renderSheet(onClose);
+
+    const input = await findByPlaceholderText('XXXX-XXXX');
+    fireEvent.changeText(input, 'ABCD1234');
+    fireEvent.press(await findByLabelText('Canjear'));
+
+    await waitFor(() =>
+      expect(mockToast.warning).toHaveBeenCalledWith(
+        'Este código ya fue canjeado antes.',
+      ),
+    );
+    expect(mockRefreshEntitlement).toHaveBeenCalledTimes(1);
+    expect(mockToast.info).not.toHaveBeenCalled();
+    expect(mockToast.success).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(input.props.value).toBe('ABCD-1234');
+  });
+
+  it('R9-651 — on already_redeemed WITH the entitlement after the refresh: says the extras are on (nothing about the code) and closes', async () => {
+    mockRedeemGiftCode.mockResolvedValue({status: 'already_redeemed'});
+    mockUnlockedAfterRefresh = true;
     const onClose = jest.fn();
     const {findByLabelText, findByPlaceholderText} = renderSheet(onClose);
 
     fireEvent.changeText(await findByPlaceholderText('XXXX-XXXX'), 'ABCD1234');
     fireEvent.press(await findByLabelText('Canjear'));
 
-    await waitFor(() => expect(mockToast.warning).toHaveBeenCalledTimes(1));
-    expect(onClose).not.toHaveBeenCalled();
-    expect(mockRefreshEntitlement).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(mockToast.info).toHaveBeenCalledWith(
+        'Ya tienes premium activo — no necesitas canjear un código.',
+      ),
+    );
+    expect(mockRefreshEntitlement).toHaveBeenCalledTimes(1);
+    // A 409 does not say who redeemed the code: never «¡Código canjeado!».
+    expect(mockToast.success).not.toHaveBeenCalled();
+    expect(mockToast.warning).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('on not_found: shows an error toast', async () => {

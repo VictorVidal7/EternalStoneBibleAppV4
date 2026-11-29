@@ -46,7 +46,10 @@ import {usePremium} from '@context/PremiumContext';
 import {haptics} from '@lib/haptics';
 import {focusTrapProps, a11yHiddenProps} from '@lib/a11y/focusTrap';
 import {redeemGiftCode} from '@lib/offering/giftCodeService';
-import {refreshEntitlement} from '@lib/offering/offeringService';
+import {
+  getLastKnownEntitlement,
+  refreshEntitlement,
+} from '@lib/offering/offeringService';
 import {
   borderRadius,
   fontSize as fontSizes,
@@ -166,13 +169,43 @@ export const RedeemCodeSheet: React.FC<Props> = ({visible, onClose}) => {
       const outcome = await redeemGiftCode(trimmed);
       switch (outcome.status) {
         case 'success':
-          haptics.success();
+          // R9-670 — the server redeemed the code; whether the extras are on
+          // HERE is read after the refresh, never assumed. The re-link and
+          // the refresh both have a deadline now, and either can end without
+          // the entitlement (a logIn that failed or never returned, a read
+          // that never returned, an account that changed meanwhile): «Ya
+          // tienes todo» would then be false. That case says only what is
+          // known, and leaves the sheet as every other non-success does.
           await refreshEntitlement();
+          if (!getLastKnownEntitlement()) {
+            toast.info(tr.notConfirmedToast);
+            return;
+          }
+          haptics.success();
           toast.success(tr.successToast);
           setCode('');
           onClose();
           return;
         case 'already_redeemed':
+          // R9-651 — the server answers this to the account that redeemed
+          // the code too, once its grant is recorded: a retry after an
+          // answer that was lost, or on a device whose RevenueCat was never
+          // linked to the account. That account HAS the extras and this
+          // device did not show them. redeemGiftCode() re-linked the account
+          // in session, as after a success; the read below is what tells.
+          // A 409 does not say WHO redeemed the code (it can be somebody
+          // else's, typed by a reader whose extras this device had not seen
+          // either), so with the entitlement the sheet says only that the
+          // extras are on, the words of the `isPremium` branch above, and
+          // nothing about the code. Without it: the same notice as before,
+          // and the sheet stays open.
+          await refreshEntitlement();
+          if (getLastKnownEntitlement()) {
+            toast.info(tr.alreadyPremiumToast);
+            setCode('');
+            onClose();
+            return;
+          }
           toast.warning(tr.alreadyRedeemedToast);
           return;
         case 'not_found':
