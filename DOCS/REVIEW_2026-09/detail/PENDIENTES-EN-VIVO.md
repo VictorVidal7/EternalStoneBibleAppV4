@@ -192,7 +192,7 @@ Detalle: `detail/S192-ola3.md`; las líneas, en `_scratch/S192-informes.md`.
 Lo primero es compuerta. Detalle: `detail/S193-ola4.md`; las líneas, en `_scratch/S193-informes.md`. «Sin mergear»
 = todavía no estaba en `fix/s193-ola4` al escribir esto (`2693080d`).
 
-- **COMPUERTA antes de publicar cualquier build (carril 2b, `R9-126` pieza 1 y `R9-198`; sin mergear):** toda subida
+- **COMPUERTA antes de publicar cualquier build (carril 2b, `R9-126` pieza 1 y `R9-198`; mergeado en la 193d):** toda subida
   de una colección con adapter depende ahora del evento `fromCache: false` del listener (`includeMetadataChanges`).
   Ese evento nunca se midió en el SDK nativo. Si no llega, nada de esa colección sube en toda la sesión.
   - Paso: en línea, con la cuenta ya sincronizada y sin cambios en el otro aparato, editar una nota y verla en la nube
@@ -208,17 +208,17 @@ Lo primero es compuerta. Detalle: `detail/S193-ola4.md`; las líneas, en `_scrat
   arranque (medido solo en `node:sqlite`).
 - **CI (Linux), tras el push:** `R9-63` y `R9-172`, `dailyIndexDst.test.ts` cambia la zona del proceso por `vm` (solo
   Windows); las suites del canje que simulan `firebase-admin` (`RedeemCodeSheetEndToEnd.test.tsx`,
-  `giftCodeRedeemClientContract.test.ts`; sin mergear).
+  `giftCodeRedeemClientContract.test.ts`).
 - **Identidad (carril 1):** `R9-664`, un AsyncStorage real que rechace una clave y acepte otra; `R9-268`, que
   `GoogleSignin.signIn()` traiga `user.id` en el teléfono; el dueño cierra sesión y vuelve a entrar: ningún diálogo;
   el aviso nuevo y el texto largo del dueño desconocido, en español y en inglés.
 - **Respaldo y sync (carril 2):** `R9-668`, un proceso que muere entre el commit de SQLite y AsyncStorage, y una
   restauración grande en un teléfono; `R9-669`, la transacción real con el listener nativo en otro hilo; `R9-663`,
   dos teléfonos escribiendo el mismo doc a segundos, con un tercero en sesión.
-- **Sync (carril 2b; sin mergear):** el orden real entre la primera entrega del servidor y un `set`; arrancar sin red y
+- **Sync (carril 2b):** el orden real entre la primera entrega del servidor y un `set`; arrancar sin red y
   volver; cuánto tarda la primera subida con una colección grande; dos teléfonos: editar sin red en A, después en B,
   abrir A (debe quedar lo de B en los dos).
-- **Sync (carril 2c; sin mergear):** `R9-668`, un push tomado cuya promesa no vuelve (`R9-104`): la entrada repuesta
+- **Sync (carril 2c):** `R9-668`, un push tomado cuya promesa no vuelve (`R9-104`): la entrada repuesta
   sube otra vez en la sesión siguiente.
 - **Pantallas (carril 4):** `R9-661`, el diálogo sobre el reproductor flotante y el atrás de Android; `R9-662`, la
   navegación en el teléfono; `R9-672`, que el orden de «Recientes» no cambie.
@@ -237,11 +237,11 @@ Lo primero es compuerta. Detalle: `detail/S193-ola4.md`; las líneas, en `_scrat
   `christ` pasa de 104 a 196 caracteres); la etiqueta de Dan–Beerseba sin comillas en Datos y en el dato del día;
   `R9-489`, la caja en pantalla (la columna del número, cinco versículos, letra grande, tema oscuro) y «Abrir en la
   Biblia» del samaritano, que abre en Lucas 10:25; `R9-450`, el PDF real con la interfaz en inglés.
-- **Carril 9 (sin mergear):** `R9-674`, la repro de la 192e tras el merge con el carril 7; `R9-675`, primero «Seguir
+- **Carril 9:** `R9-674`, la repro de la 192e tras el merge con el carril 7; `R9-675`, primero «Seguir
   aquí» a 1,0, después «Importar y reemplazar», «Cambiar a 365 días», «Seguir editando», «Eliminar cuenta» (y en
   inglés), a 1,0 y al máximo; `R9-676`, a 2,0 «MX$119.00» en una línea y cuánto asoma la lista, «Procesando…» con el
   «Cerrar», y pantallas más cortas que 952 dp.
-- **Dinero (carriles 3, 10, 11 y 12; sin mergear):**
+- **Dinero (carriles 3, 10, 11, 12 y 13):**
   - `R9-666`, el orden real entre la respuesta de un restore o de `getCustomerInfo` y un `logIn` pedido después; si
     el listener del SDK real repone lo que se descarta;
   - `R9-667`, cuánto tarda `isAnonymous()` en un aparato, y si Firebase manda un evento de auth por el enlace;
@@ -256,3 +256,10 @@ Lo primero es compuerta. Detalle: `detail/S193-ola4.md`; las líneas, en `_scrat
   - D2 y D7: si Play vuelve a cobrar algo ya comprado; qué hace `logIn` con lo restaurado bajo un `$RCAnonymousID`
     (`R9-135`); en qué orden llegan dos respuestas del mismo cliente (`R9-684`); qué contesta el restore real para un
     entitlement que viene de un código.
+  - **X1 y su residuo (carril 13, `R9-707`; aceptado por Victor el 2026-11-29):** el caso entero en aparato (arranque en
+    frío, SDK en `$RCAnonymousID`, restore lento y el primer `logIn`); qué contesta el `restorePurchases` real pedido
+    como la cuenta para una compra hecha como anónimo (`R9-135`); si el SDK contesta por separado dos
+    `restorePurchases` seguidos; y, con la segunda consulta fallando, si Play cobra de nuevo o rechaza.
+- **Sync (carril 2d, `R9-705` y `R9-706`):** con la compuerta de arriba, mirar que una nota editada sube aunque la
+  limpieza de `reviewEvents` tarde; salir y entrar con otra cuenta en el mismo proceso: Ajustes no muestra un error de
+  la anterior; si RNFirebase entrega un error DENTRO de `onSnapshot` o lo lanza; un AsyncStorage lento al arrancar.

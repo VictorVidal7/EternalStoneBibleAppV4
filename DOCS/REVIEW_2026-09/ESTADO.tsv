@@ -649,7 +649,7 @@ R9-647	P3	la ola 1, la Mesa / versión	arreglado	66224d68	marca de su entrada: �
 R9-648	P2	la ola 1, la Mesa / vecino de R9-167	arreglado	3a2fe4e6	marca de su entrada: «✅ ARREGLADO en la sesión 191 (`3a2fe4e6`, y `99f9c87f`, rama `fix/s191-ola2`): sube a P2, porque la sonda previa (`_scratch/S191-sondas/c3b-648-sonda.»
 R9-649	P3	revisión de la ola 1, la Mesa / R9-478	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-650	P2	la ola 2, carril 6 / respaldo, el aviso tras importar	arreglado	72b325b2	marca de su entrada: «✅ ARREGLADO en la sesión 192 (`72b325b2`, rama `fix/s192-ola3`): las preferencias del lector y el tema degradados se reportan como no restaurados. Pru»
-R9-651	P2	la ola 2, carril 8 / canje de códigos, lo que queda tras R9-21	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-651	P2	la ola 2, carril 8 / canje de códigos, lo que queda tras R9-21	arreglado	7b581ece	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`7b581ece`, `c17a009a` y `031c5524`; el cliente: `b0afbb68`, rama `fix/s193-ola4`): un código ENTREGADO (campo `granted`»
 R9-652	P2	la ola 2, carril 4 / Juntos, unirse con días marcados, resto de R9-512	arreglado	f7d66fd7	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`f7d66fd7` y `f73164bf`, rama `fix/s193-ola4`): con días marcados y otra duración, la tarjeta de Juntos dice las dos (el»
 R9-653	P2	la ola 2, carril 4 / planes propios, el progreso al rearmar, familia de R9-509	arreglado	8bf0453c	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`8bf0453c`; la corrección 6b: `e36c2c9d` y `d37adf74`, rama `fix/s193-ola4`): el progreso de un plan propio rearmado via»
 R9-654	P2	la ola 2, carril 11 / audio, resto de R9-426	arreglado	77e7435b	marca de su entrada: «✅ ARREGLADO en la sesión 192 (`77e7435b`, rama `fix/s192-ola3`): el segundo plano en el hueco entre capítulos ya no deja sonar el capítulo siguiente.»
@@ -664,15 +664,15 @@ R9-662	P2	carril 12a / colecciones, resto de R9-467	arreglado	1b1f3cb2	marca de 
 R9-663	P2	carril 14 / SyncEngine, la ventana de 30 s	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-664	P2	carriles 14b y 14c, revisores G y C / identidad, lo que queda de R9-158	arreglado	00401f7a	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`00401f7a` y `4846980b`, rama `fix/s193-ola4`): (b) el reclamo rechazado se reintenta aunque falle la marca, y falla cer»
 R9-665	P2	revisor G fila 3 / la Mesa, migrateLegacyPrep	arreglado	1804ad67	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`1804ad67`, rama `fix/s193-ola4`): `migrateLegacyPrep` lee marca y reclamo en un solo `multiGet`, y la constante del rec»
-R9-666	P2	revisores D fila 6 y H fila 4 / dinero, la respuesta tardía de un restore	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-667	P2	carriles 26 y 26b / dinero, la ventana de isAnonymous()	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-666	P2	revisores D fila 6 y H fila 4 / dinero, la respuesta tardía de un restore	arreglado	ad187157	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`ad187157`; las correcciones 12 y 13: `eaa2a03a` y `6580d191`, rama `fix/s193-ola4`): `restore()` y `refreshEntitlement(»
+R9-667	P2	carriles 26 y 26b / dinero, la ventana de isAnonymous()	arreglado	30af2606	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`30af2606`; la corrección 12: `5f7d163d`, `3cb94f20` y `766b318e`, rama `fix/s193-ola4`): el enlace de `linkUpgradedUser»
 R9-668	P2	revisor C fila 1 / respaldo, regresión de 42eef879	arreglado	f4260c31	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`f4260c31`, rama `fix/s193-ola4`): el import encola lo reestampado dentro de la transacción, antes del commit, y espera»
 R9-669	P2	revisor C fila 2 y carril 14 / respaldo, el import y el motor a la vez	arreglado	4570aa0e	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`4570aa0e`, rama `fix/s193-ola4`): mientras el import reemplaza el almacén, el motor no aplica nada de la nube (`holdRem»
-R9-670	P3	carril 17 y revisor D / dinero, esperas sin salida, resto de R9-655	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-671	P3	revisores A, C y F / tres pruebas que no atrapan un A(1)	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-670	P3	carril 17 y revisor D / dinero, esperas sin salida, resto de R9-655	arreglado	f3be27f7	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`f3be27f7`, rama `fix/s193-ola4`): a los 30 s de «Procesando…», una línea y un «Cerrar» que solo cierra (la guarda sigue»
+R9-671	P3	revisores A, C y F / tres pruebas que no atrapan un A(1)	arreglado	2b180e7c	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`2b180e7c`, `c4fad357` y `249fb649`, rama `fix/s193-ola4`): las tres puertas tienen prueba: M7 (favorito con colecciones»
 R9-672	P3	carril 16 / la hoja de nota, el botón, resto de R9-564	arreglado	74f5f22a	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`74f5f22a`, rama `fix/s193-ola4`): GUARDAR en la hoja de nota guarda solo si el borrador cambió, con el mismo «cambió» d»
 R9-673	P3	carril 21 y revisor K / contenido, lo que queda del 21	arreglado	1b99160f	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`1b99160f`, `5a5af4ec` y `c7c65821`, rama `fix/s193-ola4`): la etiqueta «De Dan a Beerseba» pierde las comillas en los d»
-R9-674	P3	S192e, agente 4 / el modo púlpito, la cabecera	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-674	P3	S192e, agente 4 / el modo púlpito, la cabecera	arreglado	1d5d5915	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`1d5d5915`, rama `fix/s193-ola4`): la cabecera del modo púlpito nombra el libro en el idioma de su texto (`params.versio»
 R9-675	P3	S192e, agente 2 / ConfirmDialog, «Orar la Escritura»	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-676	P3	S192e, orquestador / la hoja de ofrenda con letra al máximo, resto de R9-418	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-677	P3	carril 8 y revisor K / Niños, las citas entre comillas de las escenas, familia de R9-523	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
@@ -705,3 +705,7 @@ R9-703	P3	carril 2c y revisor I2 / el respaldo y la cola, hueco de prueba de R9-
 R9-704	P3	carril 2c y revisor I2 / la colisión de cuentas, hueco de prueba de R9-268	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-705	P3	carril 2d y revisor I2 / sync, el arranque, regresión de la pieza 1 de R9-126	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-706	P3	carril 2d y revisor I2 / sync, el enganche, regresión de la pieza 1 de R9-126	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-707	P3	carril 13 y revisor D3 / dinero, el residuo de X1 de R9-666	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-708	P3	carril 13 y revisor D3 / dinero, hueco de prueba de R9-666	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-709	P3	carril 13 y revisor D3 / dinero, la segunda consulta del restore	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-710	P3	carril 13 / dinero, lo que la dirección 3 no cubre de R9-666	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)

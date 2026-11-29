@@ -1373,6 +1373,15 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     una vez como el cliente de ahora; carril 13). La 2 no: decide de quién es la foto del anónimo (`R9-135`). Si no
     cierra: salen `ad187157` y `eaa2a03a`, y `R9-666` sigue abierto. Aceptar el residuo es de Victor.
   - **I-3 e I-4: hallazgos nuevos, ola 5** (`R9-687`, `R9-688`), para Victor (§8).
+- **Decidido en la 193d (2026-11-29).**
+  - ⚠️ **Dinero, de Victor (preguntado una vez, con la medida): ACEPTA el residuo R1 (`R9-707`) y el dinero de la ola
+    entra.** El revisor D3 no bloqueó el carril 13. R1: en el caso X1, si la segunda consulta a la tienda falla, la
+    compra sigue y cobra a quien ya pagó (regla de `R9-655`; una vez por instalación como máximo). No se abre otra
+    ronda. Se mide en el emulador con la cuenta de prueba.
+  - **El carril 2d entra** (2b-1 y 2b-2), con su desvío: `start()` ya no espera la limpieza de `reviewEvents` (sin
+    plazo). Revisor I2: nada bloquea. `R9-705` y `R9-706` (regresiones angostas del 2b, por la letra P2) NO llevan
+    carril: esperan al emulador (orquestador, diseño técnico de sync; Victor puede cambiarlo).
+  - **`5e8f…` ya no está en Firebase** (medido con `apps:android:sha:list`: 4 huellas). No se borró nada en la 193d.
 - **Cómo se baja de acá a cero (delegación de Victor del 2026-11-29, la 193d: «lo dejo a tu mejor consideración»;
   Victor puede cambiarlo).** Porqué: en sync y dinero cada arreglo revisado abre casi tantos hallazgos como cierra (la
   ola 4 cerró lo grave y dejó el total plano).

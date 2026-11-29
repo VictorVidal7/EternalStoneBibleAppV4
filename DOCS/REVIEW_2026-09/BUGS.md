@@ -15885,6 +15885,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
   - **Arreglo propuesto (sin escribir; decide dinero: se pregunta a Victor al tocarlo):** un campo «entregado» escrito
     tras el grant; el script los distingue, y un código entregado no vuelve a dar grant. Pide `redeem.ts`, el script y
     la copia de `functions/`. Detalle: `detail/S191-ola2.md` §10.
+  - **✅ ARREGLADO en la sesión 193** (`7b581ece`, `c17a009a` y `031c5524`; el cliente: `b0afbb68`, rama `fix/s193-ola4`): un código ENTREGADO (campo `granted`, escrito tras el grant) no vuelve a dar el grant: su cuenta recibe 409; el grant lleva plazo de 8 s; el script distingue reservado, entregado y viejo; ante «ya canjeado» la app enlaza la cuenta en sesión, relee y muestra los extras si están. Pruebas: `giftCodeRedeemEndpoint.test.ts`, `giftCodeRedeemClientContract.test.ts`, `RedeemCodeSheetEndToEnd.test.tsx`, `RedeemCodeSheetRealServices.test.tsx`, `giftCodeService.test.ts`, `RedeemCodeSheet.test.tsx`: vistas rojas sin su arreglo (`_scratch/S193-verla-fallar.tsv`). `c17a009a` no se mide por revert (el script viejo hace `process.exit` al requerirlo): caen las mutaciones del revisor D (`list`: 3; `revoke`: 1). `031c5524` (solo prueba) cae con la base del handler. Revisor D: `7b581ece` entra solo con `b0afbb68` (D1, medido); nada bloquea. Desplegar el handler va por la autorización durable (§7, punto 1). **Sin desplegar todavía:** va tras el merge a `main` con CI verde, con su comprobación, anotando antes la URL y el id del despliegue anterior, y con el dato de Victor sobre revocaciones a mano (§8). Nuevos: `R9-681`, `R9-682` y `R9-683`. Detalle: `detail/S193-ola4.md`, carriles 10 y 11.
 
 - **`R9-652` (S191, la ola 2, carril 4 / Juntos, unirse con días marcados, resto de `R9-512` — P2) — 🐛 quien se une a
   un plan con días ya marcados conserva su duración, y la tarjeta nombra la del grupo.** MEDIDO (revisor B, Q1: con
@@ -16075,6 +16076,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
     185 aceptó `R9-587` (la misma forma en el arranque) como transitorio; la 192 lo cerró en el arranque, no aquí.
   - **Arreglo propuesto (sin escribir):** descartar la respuesta de un restore (y de `refreshEntitlement`) si la cuenta
     cambió mientras estaba en vuelo, con la guarda de FIX-B. Revisor de dinero. Ola 4. Detalle: `detail/S192-ola3.md` §3.
+  - **✅ ARREGLADO en la sesión 193** (`ad187157`; las correcciones 12 y 13: `eaa2a03a` y `6580d191`, rama `fix/s193-ola4`): `restore()` y `refreshEntitlement()` descartan su respuesta si un `logIn` contestó para OTRO cliente mientras estaban en vuelo; en un arranque en frío, el primer `logIn` cuenta como cambio solo si el SDK estaba en otro cliente (`getAppUserID()`, sin esperarlo; D2 y D3); y el restore pedido con el SDK en un `$RCAnonymousID` se descarta y se pregunta UNA vez más, como la cuenta que lo pidió, sin plazo nuevo (X1). Pruebas: `offeringService.test.ts`, `OfferingSheet.test.tsx`: vistas rojas sin su arreglo (`_scratch/S193-verla-fallar.tsv`). Revisores D (bloqueó D2), D2 (bloqueó X1: el SDK en `$RCAnonymousID`) y D3 (el 13: nada bloquea, con el residuo `R9-707`: si esa segunda consulta falla, la compra sigue y cobra; ACEPTADO por Victor el 2026-11-29). Cambia a sabiendas «EL COSTO» de `ad187157` (fijaba D2). El 13 quitó una prueba del 12 («LO QUE NO CUBRE… $RCAnonymousID»: fijaba el `error` que X1 corrige; el revisor D3: sin pérdida de cobertura). Nuevos: `R9-684` (la respuesta vieja del mismo cliente, anterior a la ola), `R9-686` (el orden nativo de `getAppUserID()`), `R9-707` a `R9-710`. Nada de esto se publica sin mirar la hoja de ofrenda en el emulador (`R9-135`). Detalle: `detail/S193-ola4.md`, carriles 3, 12 y 13.
 
 - **`R9-667` (S192, carriles 26 y 26b / dinero, la ventana de `isAnonymous()` — P2) — 🐛 una compra que empieza mientras
   `linkUpgradedUser` espera `isAnonymous()` no espera el `logIn`: si Play informa la compra antes de que el `logIn`
@@ -16085,6 +16087,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
     tarde más que todo el flujo de compra de Play).
   - **Arreglo propuesto (sin escribir):** anotar el `logIn` como «en vuelo» antes del `await isAnonymous()`. Medir antes
     (sonda); revisor de dinero. Ola 4. Detalle: `detail/S192-ola3.md` §3.
+  - **✅ ARREGLADO en la sesión 193** (`30af2606`; la corrección 12: `5f7d163d`, `3cb94f20` y `766b318e`, rama `fix/s193-ola4`): el enlace de `linkUpgradedUser` queda «en vuelo» desde antes de preguntar `isAnonymous()`; una compra que esperó a un `logIn` que volvió CON los extras ya no llama a la tienda (D7), tampoco con los extras de la cuenta anterior a la vista. Pruebas: `offeringService.test.ts`, `OfferingSheet.test.tsx`: vistas rojas sin su arreglo (`_scratch/S193-verla-fallar.tsv`); `766b318e` (solo prueba, D10) cae con la mutación L4 del revisor D. Revisores D y D2: nada bloquea en estos commits. El borde de D7 con un `logIn` ilegible: `R9-685`. En vivo: cuánto tarda `isAnonymous()` en un aparato. Detalle: `detail/S193-ola4.md`, carriles 3 y 12.
 
 - **`R9-668` (S192, revisor C fila 1 / respaldo, regresión de `42eef879` — P2) — 🐛 si las filas reestampadas por la
   restauración no llegan a la cola, quedan locales con el reloj de ahora: el aparato ignora toda edición anterior del
@@ -16121,6 +16124,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     una respuesta tardía se sigue aplicando y avisa. El diseño lo revisa el revisor de dinero. Detalle:
     `detail/S192-ola3.md` §3.
   - **Nota de la 192e** (vecino, sin número): con una compra de tester que Play anuló por no reconocida a tiempo, la hoja dijo «Pago pendiente… no hace falta volver a pagar»; la app no dio los extras ni colgó «Procesando…», pero el texto promete una confirmación que no llega. Artefacto de la espera de media hora; lo decide la ola 4. Detalle: `detail/S192e-emulador.md` §2.
+  - **✅ ARREGLADO en la sesión 193** (`f3be27f7`, rama `fix/s193-ola4`): a los 30 s de «Procesando…», una línea y un «Cerrar» que solo cierra (la guarda sigue); la respuesta tardía avisa; el canje lleva plazo de 30 s al re-enlace y a la relectura, y dice «Ya tienes todo» solo con el entitlement. Pruebas: `OfferingSheet.test.tsx`, `RedeemCodeSheetRealServices.test.tsx`, `giftCodeService.test.ts`, `RedeemCodeSheet.test.tsx`: vistas rojas sin su arreglo (`_scratch/S193-verla-fallar.tsv`). Revisor D: nada bloquea. El canje puede tardar hasta 80 s. Tres textos nuevos, que Victor ve antes de publicar (§8). `DonationSheet.tsx` tiene el mismo cuelgue: `R9-695`. La compra tardía tras un cambio de cuenta y el aviso guardado: `R9-679` y `R9-680`. Detalle: `detail/S193-ola4.md`, carril 3.
 
 - **`R9-671` (S192, revisores A, C y F / tres pruebas que no atrapan un A(1) — P3) — 🐛 tres piezas de la ola 3 quedan
   sin una prueba que las vigile.** MEDIDO por mutación.
@@ -16132,6 +16136,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     de caché juntara.
   - **Severidad:** P3; lote D: cada puerta protege un A(1) (colecciones, nube distinta de lo local, marcadores
     resucitados). Producción está bien. Detalle: `detail/S192-ola3.md` §3.
+  - **✅ ARREGLADO en la sesión 193** (`2b180e7c`, `c4fad357` y `249fb649`, rama `fix/s193-ola4`): las tres puertas tienen prueba: M7 (favorito con colecciones y sin nota: el corazón del lector pregunta), rC9 (el mazo no sube si el `multiSet` del respaldo falló) y 639-C (de una copia en caché no se junta nada). Solo pruebas: caen con su mutación (M7: 2 de 2, y 639-C: 1, el revisor P; rC9: 2 de 2, el revisor I). Detalle: `detail/S193-ola4.md`, carriles 2 y 9.
 
 - **`R9-672` (S192, carril 16 / la hoja de nota, el botón, resto de `R9-564` — P3) — 🐛 GUARDAR con la nota sin tocar
   reescribe y sube una escritura con `updatedAt` nuevo.** Por lectura (el carril 16).
@@ -16169,6 +16174,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     ni A(2). Lote D con `R9-478` como modelo.
   - **Arreglo propuesto (sin escribir):** el idioma del libro desde la versión de `params.version`, como `loadedLang` en la
     Mesa. Detalle: `detail/S192e-emulador.md` §4 y §6.
+  - **✅ ARREGLADO en la sesión 193** (`1d5d5915`, rama `fix/s193-ola4`): la cabecera del modo púlpito nombra el libro en el idioma de su texto (`params.version ?? selectedVersion.id`, con `christLangForVersion`). Pruebas: `prepPulpitHeaderLanguage.test.tsx`: vista roja sin su arreglo (`_scratch/S193-verla-fallar.tsv`). Revisor P: nada bloquea; el cruce con `R9-558` (carril 7), medido con las dos ramas juntas: bien. Un `version` fuera del catálogo da inglés, como la Mesa: va en `R9-649`. En vivo: la repro de la 192e tras el merge. Detalle: `detail/S193-ola4.md`, carril 9.
 
 - **`R9-675` (S192e, agente 2 / `ConfirmDialog`, «Orar la Escritura» — P3) — 🐛 el botón «Seguir aquí» del diálogo de
   salir sin guardar se ve «Seguir».** MEDIDO (la 192e, agente 2; confirmado por el orquestador en la captura).
@@ -16180,6 +16186,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Severidad:** P3; visible: el botón seguro sigue funcionando y el sentido se entiende. No toca A(1) ni A(2).
   - **Arreglo propuesto (sin escribir):** que la etiqueta pueda ocupar sus dos líneas (o un botón más ancho); medir a 1,0 y
     2,0 los demás diálogos que usan `ConfirmDialog`. Detalle: `detail/S192e-emulador.md` §4 y §6.
+  - **✅ ARREGLADO EN PARTE en la sesión 193** (`dd2be798`, rama `fix/s193-ola4`); **la entrada sigue abierta hasta verla en el emulador.** La etiqueta de los botones de `ConfirmDialog` ocupa todo el ancho del botón (`alignSelf: 'stretch'`). Pruebas: `ConfirmDialog.test.tsx`: vista roja sin su arreglo (`_scratch/S193-verla-fallar.tsv`); fija la propiedad, no el dibujo. Revisor P: nada bloquea, pero «no se cierra hasta verlo en el emulador» (el diagnóstico sale de un volcado). En vivo: «Seguir aquí» a 1,0, y las etiquetas largas a 1,0 y al máximo (`detail/PENDIENTES-EN-VIVO.md`). Detalle: `detail/S193-ola4.md`, carril 9.
 
 - **`R9-676` (S192e, orquestador / la hoja de ofrenda con letra al máximo, resto de `R9-418` — P3) — 🐛 con la letra del
   sistema al máximo, la lista «Esto es lo que se desbloquea» queda aplastada a ~40 px y «MX$119.00» se parte en dos
@@ -16191,6 +16198,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     no esconde lo de pagar, no cobra ni dice «pagado». Entrada propia porque `R9-418` está cerrado.
   - **Arreglo propuesto (sin escribir):** un mínimo de alto para la lista, o dejar que la parte fija también desplace
     cuando no cabe; el monto con `maxFontSizeMultiplier` o en una línea. Detalle: `detail/S192e-emulador.md` §2 y §6.
+  - **✅ ARREGLADO EN PARTE en la sesión 193** (`b9ae13bf`, rama `fix/s193-ola4`); **la entrada sigue abierta.** El monto de la hoja de ofrenda va a 18 dp fijos (`maxFontSizeMultiplier={1}`): «MX$119.00» en una línea, y la lista asoma unos 49 dp (antes ~12; estimado con el volcado). Pruebas: `OfferingSheet.test.tsx` (bloque `R9-418`): vista roja sin su arreglo (`_scratch/S193-verla-fallar.tsv`). Revisor D: nada bloquea. **Sigue abierto:** a 2,0 el interlineado sube ~1,7× (la letra, 1,2×): título e intro llenan el scroll y los extras siguen pidiendo desplazar; la palanca siguiente es el interlineado (solo tamaños). Mover la leyenda al scroll rompe `R9-418` y es dinero: decide Victor. Detalle: `detail/S193-ola4.md`, carril 9.
 
 - **`R9-677` (S193, carril 8 y revisor K / Niños, las citas entre comillas de las escenas, familia de `R9-523` — P3) —
   🐛 11 citas entre comillas de las escenas de Niños no son el texto de su versículo: recortes sin marca, incisos del
@@ -16284,6 +16292,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     entrada (revisor D2). La opción del carril 12 (soltar el descarte solo si la respuesta trae extras) el revisor D2
     no la tomaría: arregla solo el frío, le da `error` a quien la tienda cobró sin activar, y es la clase de `R9-9`.
     Detalle: `detail/S193-ola4.md` §4.
+  - **S193, revisor D3** (sobre `6580d191`, el carril 13): la segunda consulta del restore suma un camino al mismo mecanismo: sale antes de un canje y contesta sin extras después, y los apaga (fila V6: HEAD `false`, `3cb94f20` `true`; V6b igual en los tres árboles). No bloquea: se cura en la lectura siguiente. `_scratch/S193-sondas/revD3-parcial.md`. Detalle: `detail/S193-ola4.md`, carril 13.
 
 - **`R9-685` (S193, carril 12 y revisor D2, X3 / dinero, el borde de D7 — P3) — 🐛 si durante la espera el SDK avisa
   la foto del cliente anterior (con extras) y el `logIn` contesta ilegible, a quien no tiene nada se le contesta
@@ -16498,6 +16507,55 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     decide Victor. Nada se pierde. Espera al emulador, como `R9-705`.
   - **Arreglo propuesto (sin escribir):** un `try` en `attachListener` que suelte la espera y registre el error, como
     la rama de `collection()` que lanza (G8). Detalle: `detail/S193-ola4.md`, carril 2d.
+
+- **`R9-707` (S193, carril 13 y revisor D3 / dinero, el residuo de X1 de `R9-666` — P3) — 🐛 arranque en frío con el SDK
+  en un `$RCAnonymousID`, restore vencido y vivo, contesta el primer `logIn`, y la SEGUNDA consulta a la tienda falla o
+  llega ilegible: si la persona toca un monto, se llama a la tienda y se le cobra a quien ya pagó.** MEDIDO (el revisor
+  D3: fila V1 con los supuestos A y B de `R9-135`, en los tres árboles; HC con la hoja real; V0 de control;
+  `_scratch/S193-sondas/revD3-parcial.md` y `revD3-*`).
+  - `src/lib/offering/offeringService.ts:1015-1022` y `:897-902` (líneas de `6580d191`). En `4a6dbd3b`: `alreadyOwned`,
+    tienda 0, pero solo porque aplicaba la foto pedida como anónimo, que es lo que `R9-666` descarta. Sin esa falla, el
+    caso ya no cobra (`6580d191`: E-P `alreadyOwned`, tienda 0).
+  - Es la regla de `R9-655`, fijada por prueba desde la base: «el restore vivo RECHAZA mientras la compra espera: la
+    compra sigue y cobra». Una vez por instalación como máximo (el estado termina con el primer `logIn` contestado).
+  - **Severidad:** P3; es dinero. **ACEPTADO por Victor el 2026-11-29 (la 193d, preguntado una vez, con la medida):** el
+    dinero de la ola entra con este residuo. La entrada sigue abierta para medirlo en el emulador.
+  - **Arreglo propuesto (sin escribir):** sería una regla nueva (esa compra da `error`), que deja sin poder dar a quien
+    no había pagado y tuvo la misma falla: decide Victor. En vivo: si Play vuelve a cobrar algo ya comprado o lo
+    rechaza. Detalle: `detail/S193-ola4.md`, carril 13.
+
+- **`R9-708` (S193, carril 13 y revisor D3 / dinero, hueco de prueba de `R9-666` — P3) — 🐛 ninguna prueba fija que
+  las dos consultas del restore sean UNA sola entrada de `liveRestores`.** MEDIDO (el revisor D3: la mutación D3-M1,
+  «la segunda pregunta en otra entrada», sobrevive con 0 de 344; bajo ella la fila V8 da tienda 1).
+  - `src/lib/offering/offeringService.ts:1121-1122` (líneas de `6580d191`). En producción V8 espera y da tienda 0: el
+    código está bien. Lo que falta atar es justo el camino (3) del criterio de dinero: que una compra hecha mientras
+    corre la segunda consulta espere.
+  - **Severidad:** P3; hueco de prueba en dinero, sin defecto medido.
+  - **Arreglo propuesto (sin escribir):** el caso E-P con la segunda consulta en vuelo y una compra a su lado, que
+    caiga con D3-M1. Detalle: `detail/S193-ola4.md`, carril 13.
+
+- **`R9-709` (S193, carril 13 y revisor D3 / dinero, la segunda consulta del restore — P3) — 🐛 la segunda consulta del
+  restore sale sin esperar el enlace: con ana, beto, ana dentro de un mismo restore, sale con dos `logIn` en vuelo.**
+  El hecho, MEDIDO (el revisor D3, fila V4); el daño, por lectura (`R9-593`).
+  - `src/lib/offering/offeringService.ts:1117-1122` (líneas de `6580d191`). El comentario de `:1097` («nobody left and
+    nobody came in») es impreciso: el código mira el estado final, no el camino. Vecino: el carril 13 dejó por lectura
+    que una ida y vuelta de cuenta durante la segunda consulta se aplica, como el control «ana va y vuelve» de la
+    primera.
+  - **Severidad:** P3; es dinero. Muy angosto: tres cambios de cuenta dentro de un restore de 30 s.
+  - **Arreglo propuesto (sin escribir):** esperar `settleSessionLink` antes de la segunda consulta (suma una espera:
+    hay que medirle el camino (3)), o no hacerla si hubo más de un cambio. Detalle: `detail/S193-ola4.md`, carril 13.
+
+- **`R9-710` (S193, carril 13 / dinero, lo que la dirección 3 no cubre de `R9-666` — P3) — 🐛 en un arranque en frío,
+  con el SDK en OTRA cuenta o sin que el SDK diga en quién está, el restore de quien pagó sigue terminando en
+  `error`: hay que tocar «Restaurar» otra vez.** MEDIDO (el carril 13, filas G10 y G11;
+  `_scratch/S193-sondas/c13-parcial.md` §8).
+  - `src/lib/offering/offeringService.ts`, `restore()`: la segunda consulta solo sale si el SDK dijo `$RCAnonymousID`
+    (decisión por defecto 1 del carril 13). El reintento a mano restaura (medido por el carril 12). No cobra: no es X1.
+    Vecino: una lectura (`refreshEntitlement()`) descartada queda en `false` hasta la lectura siguiente (fila E-F).
+  - **Severidad:** P3; es dinero. Nadie paga de más ni pierde los extras; pide un toque más.
+  - **Arreglo propuesto (sin escribir):** ampliar la segunda consulta a esos dos casos es otra decisión de dinero
+    (con el SDK en otra cuenta, restaurar «como la cuenta que lo pidió» roza `R9-135`): decide Victor.
+    Detalle: `detail/S193-ola4.md`, carril 13.
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,
