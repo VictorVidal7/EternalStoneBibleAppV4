@@ -226,6 +226,8 @@ let answeredUid: string | null = null;
  * noted, or not: notePendingLink). Only the last one: the installed SDK sends
  * logIn requests one at a time and in order, so the earlier ones are back by
  * then. A purchase and a restore wait for it (settleSessionLink).
+ * R9-667 — linkUpgradedUser's is in flight from before it asks
+ * isAnonymous(), and settles `true` when it ends up asking for no logIn.
  */
 let linkInFlight: {uid: string; done: Promise<boolean>} | null = null;
 /**
@@ -514,17 +516,32 @@ export async function linkUpgradedUser(uid: string | null): Promise<void> {
   if (!configured || requestedUid === uid) return;
   const Purchases = getPurchases();
   if (!Purchases?.isAnonymous) return;
-  try {
-    if (await Purchases.isAnonymous()) return;
-  } catch (err) {
-    logger.warn('offeringService: isAnonymous failed before linking', {
-      component: 'offeringService',
-      action: 'linkUpgradedUser',
-      error: err,
-    });
-    return;
-  }
-  await logInAs(Purchases, uid);
+  const isAnonymous = Purchases.isAnonymous.bind(Purchases);
+  // R9-667 — the link is «in flight» from here, before isAnonymous() is
+  // asked, and stays so until its logIn is done (one mark for both: no gap
+  // between them). The account is in session already; while this waited for
+  // isAnonymous() no logIn was out yet, so a purchase or a restore started
+  // then had nothing to wait for (settleSessionLink) and went to the store
+  // on the customer RevenueCat was still on: charged to the account that
+  // left, and the logIn that followed switched the extras off. When no
+  // logIn is made (a `$RCAnonymousID`, or no answer from isAnonymous()) the
+  // mark settles `true`: the store is called as before (R9-135, open).
+  await keepAsLinkInFlight(
+    uid,
+    (async () => {
+      try {
+        if (await isAnonymous()) return true;
+      } catch (err) {
+        logger.warn('offeringService: isAnonymous failed before linking', {
+          component: 'offeringService',
+          action: 'linkUpgradedUser',
+          error: err,
+        });
+        return true;
+      }
+      return requestLogIn(Purchases, uid);
+    })(),
+  );
 }
 
 /**
@@ -532,11 +549,16 @@ export async function linkUpgradedUser(uid: string | null): Promise<void> {
  * as the one in flight until it is done. `true` if RevenueCat answered for
  * `uid`.
  */
-async function logInAs(
-  Purchases: PurchasesStatic,
+function logInAs(Purchases: PurchasesStatic, uid: string): Promise<boolean> {
+  return keepAsLinkInFlight(uid, requestLogIn(Purchases, uid));
+}
+
+/** Keeps `done` as the link in flight (linkInFlight) until it settles. */
+async function keepAsLinkInFlight(
   uid: string,
+  done: Promise<boolean>,
 ): Promise<boolean> {
-  const link = {uid, done: requestLogIn(Purchases, uid)};
+  const link = {uid, done};
   linkInFlight = link;
   try {
     return await link.done;

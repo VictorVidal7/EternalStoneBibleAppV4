@@ -3189,3 +3189,252 @@ describe('R9-666 — la respuesta de un restore o de refreshEntitlement no se ap
     });
   });
 });
+
+describe('R9-667 — comprar y restaurar esperan tambien a linkUpgradedUser mientras pregunta isAnonymous()', () => {
+  type Info = {entitlements: {active: Record<string, unknown>; all: object}};
+  const sdk = Purchases as unknown as {
+    logIn: jest.Mock;
+    getCustomerInfo: jest.Mock;
+    isAnonymous: jest.Mock;
+    purchasePackage: jest.Mock;
+    restorePurchases: jest.Mock;
+    __reset: () => void;
+  };
+  const active: Info = {
+    entitlements: {
+      active: {[ENTITLEMENT_ID]: {identifier: ENTITLEMENT_ID}},
+      all: {},
+    },
+  };
+  const inactive: Info = {entitlements: {active: {}, all: {}}};
+  const pkg = {identifier: 'o1'} as never;
+  const T = STORE_CALL_TIMEOUT_MS;
+
+  /** Clientes modelados: en quien esta el SDK, a quien se cobro, como quien se pregunto. */
+  function world(startAs: string, customers: Record<string, Info> = {}) {
+    const w = {
+      user: startAs,
+      customers: {...customers},
+      charges: [] as string[],
+      restoredAs: [] as string[],
+    };
+    const info = (id: string) => w.customers[id] ?? inactive;
+    sdk.isAnonymous.mockImplementation(async () =>
+      w.user.startsWith('$RCAnonymousID'),
+    );
+    sdk.logIn.mockImplementation(async (uid: string) => {
+      w.user = uid;
+      return {customerInfo: info(uid)};
+    });
+    sdk.getCustomerInfo.mockImplementation(async () => info(w.user));
+    sdk.purchasePackage.mockImplementation(async () => {
+      w.charges.push(w.user);
+      w.customers[w.user] = active;
+      return {customerInfo: active};
+    });
+    sdk.restorePurchases.mockImplementation(async () => {
+      w.restoredAs.push(w.user);
+      return info(w.user);
+    });
+    return w;
+  }
+  /** El proximo isAnonymous() queda en vuelo hasta `answer(valor)` o `fail()`. */
+  function holdIsAnonymous() {
+    let answer: (value: boolean) => void = () => undefined;
+    let fail: () => void = () => undefined;
+    sdk.isAnonymous.mockImplementationOnce(
+      () =>
+        new Promise<boolean>((res, rej) => {
+          answer = res;
+          fail = () => rej(new Error('native'));
+        }),
+    );
+    return {answer: (v: boolean) => answer(v), fail: () => fail()};
+  }
+  function track<R>(p: Promise<R>): {value?: R} {
+    const box: {value?: R} = {};
+    void p.then(v => (box.value = v));
+    return box;
+  }
+  const settle = () => new Promise(res => setImmediate(res));
+
+  beforeEach(async () => {
+    __resetForTests();
+    sdk.__reset();
+    await SecureStore.deleteItemAsync(ENTITLEMENT_CACHE_KEY);
+    await setPendingLinkUid(null);
+    __setApiKeyForTests('test-key');
+  });
+  afterEach(() => {
+    jest.clearAllTimers();
+    jest.useRealTimers();
+  });
+
+  it('el SDK sigue en ana (la que salio); el anonimo se vuelve la cuenta beto y toca un monto con isAnonymous() en vuelo: la compra espera y se le cobra a BETO', async () => {
+    const w = world('ana');
+    await initialize();
+    const anon = holdIsAnonymous();
+    const link = linkUpgradedUser('beto');
+    const b = track(purchaseUnlock(pkg));
+    await settle();
+    const callsWhileAsking = sdk.purchasePackage.mock.calls.length;
+
+    anon.answer(false);
+    await link;
+    await settle();
+
+    // Antes: sin logIn en vuelo que esperar, la tienda cobraba ya, en ana, y
+    // el logIn de beto apagaba despues los extras: pagado y sin extras.
+    expect(w.charges).toEqual(['beto']);
+    expect(b.value).toEqual({status: 'success'});
+    expect(getLastKnownEntitlement()).toBe(true);
+    await expect(getCachedEntitlement()).resolves.toBe(true);
+    expect(callsWhileAsking).toBe(0);
+  });
+
+  it('una sola marca para las dos esperas: isAnonymous() ya contesto y el logIn de beto sigue en vuelo: la compra sigue esperando, y cobra a beto cuando vuelve', async () => {
+    const w = world('ana');
+    await initialize();
+    const anon = holdIsAnonymous();
+    let release: () => void = () => undefined;
+    sdk.logIn.mockImplementationOnce(
+      (uid: string) =>
+        new Promise(res => {
+          release = () => {
+            w.user = uid;
+            res({customerInfo: inactive});
+          };
+        }),
+    );
+    const link = linkUpgradedUser('beto');
+    const b = track(purchaseUnlock(pkg));
+    await settle();
+
+    anon.answer(false);
+    await settle();
+    expect(sdk.logIn).toHaveBeenCalledWith('beto');
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+    release();
+    await link;
+    await settle();
+    expect(w.charges).toEqual(['beto']);
+    expect(b.value).toEqual({status: 'success'});
+  });
+
+  it('lo mismo con «Restaurar»: se pregunta a la tienda como beto, no como ana', async () => {
+    const w = world('ana', {ana: active});
+    await initialize();
+    const anon = holdIsAnonymous();
+    const link = linkUpgradedUser('beto');
+    const r = track(restore());
+    await settle();
+    expect(sdk.restorePurchases).not.toHaveBeenCalled();
+
+    anon.answer(false);
+    await link;
+    await settle();
+
+    expect(w.restoredAs).toEqual(['beto']);
+    expect(r.value).toEqual({status: 'notFound'});
+    expect(getLastKnownEntitlement()).toBe(false);
+  });
+
+  it('y si ese logIn FALLA: la compra que esperaba no cobra (la politica unica de R9-593)', async () => {
+    const w = world('ana');
+    await initialize();
+    sdk.logIn.mockRejectedValue({code: '10', message: 'network'});
+    const anon = holdIsAnonymous();
+    const link = linkUpgradedUser('beto');
+    const b = track(purchaseUnlock(pkg));
+    await settle();
+
+    anon.answer(false);
+    await link;
+    await settle();
+
+    expect(b.value).toEqual({status: 'error', message: 'Account link failed'});
+    expect(w.charges).toEqual([]);
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+  });
+
+  it('isAnonymous() NO vuelve nunca: la compra da «error» a los 30 s sin cobrar, y una respuesta tardia no cobra nada', async () => {
+    const w = world('ana');
+    await initialize();
+    jest.useFakeTimers();
+    const anon = holdIsAnonymous();
+    void linkUpgradedUser('beto');
+    const b = track(purchaseUnlock(pkg));
+    await jest.advanceTimersByTimeAsync(T - 1);
+    expect(b.value).toBeUndefined();
+    await jest.advanceTimersByTimeAsync(1);
+    expect(b.value).toEqual({status: 'error', message: 'Timed out'});
+    expect(w.charges).toEqual([]);
+
+    anon.answer(false);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(sdk.logIn).toHaveBeenCalledWith('beto');
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    // Con el logIn ya contestado, el intento siguiente cobra, y a beto.
+    const again = track(purchaseUnlock(pkg));
+    await jest.advanceTimersByTimeAsync(0);
+    expect(again.value).toEqual({status: 'success'});
+    expect(w.charges).toEqual(['beto']);
+  });
+
+  it('CONTROL — el SDK esta en un $RCAnonymousID: no se pide logIn (R9-135, abierto) y la compra sigue en cuanto isAnonymous() contesta', async () => {
+    const w = world('$RCAnonymousID:x');
+    await initialize();
+    const anon = holdIsAnonymous();
+    const link = linkUpgradedUser('beto');
+    const b = track(purchaseUnlock(pkg));
+    await settle();
+
+    anon.answer(true);
+    await link;
+    await settle();
+
+    expect(sdk.logIn).not.toHaveBeenCalled();
+    expect(b.value).toEqual({status: 'success'});
+    expect(w.charges).toEqual(['$RCAnonymousID:x']);
+  });
+
+  it('CONTROL — isAnonymous() rechaza: no se pide logIn y la compra sigue, como antes', async () => {
+    const w = world('ana');
+    await initialize();
+    const anon = holdIsAnonymous();
+    const link = linkUpgradedUser('beto');
+    const b = track(purchaseUnlock(pkg));
+    await settle();
+
+    anon.fail();
+    await link;
+    await settle();
+
+    expect(sdk.logIn).not.toHaveBeenCalled();
+    expect(b.value).toEqual({status: 'success'});
+    expect(w.charges).toEqual(['ana']);
+  });
+
+  it('CONTROL — la marca se va al terminar: con linkUpgradedUser ya resuelto, comprar no espera nada', async () => {
+    const w = world('ana');
+    await initialize();
+    await linkUpgradedUser('beto');
+
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+    expect(w.charges).toEqual(['beto']);
+  });
+
+  it('CONTROL — si la cuenta que subia ya no esta en sesion, la compra de quien esta no espera a su isAnonymous()', async () => {
+    const w = world('$RCAnonymousID:x');
+    await initialize();
+    holdIsAnonymous();
+    void linkUpgradedUser('beto');
+    await forgetSessionAccount();
+
+    const b = track(purchaseUnlock(pkg));
+    await settle();
+    expect(b.value).toEqual({status: 'success'});
+    expect(w.charges).toEqual(['$RCAnonymousID:x']);
+  });
+});
