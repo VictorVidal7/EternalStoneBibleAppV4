@@ -50,6 +50,7 @@ import {KidsQuizPanel} from '@components/kids/KidsQuizPanel';
 import {
   KIDS_STORIES,
   KIDS_STORY_PALETTE,
+  formatKidsSceneRefLabel,
   getKidsStory,
 } from '@/features/kids/kidsStories';
 import {
@@ -77,6 +78,14 @@ interface KidsStoryText {
   scenes: Record<string, {text: string}>;
 }
 
+/** The verses of a scene as read from the Bible DB, and their reference. */
+interface SceneVerses {
+  /** e.g. "Mateo 27:59-60" — names only the verses in `verses`. */
+  label: string;
+  /** `number` is '' for a single verse (the label already says which). */
+  verses: {key: string; number: string; text: string}[];
+}
+
 export default function KidsStoryScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -97,9 +106,12 @@ export default function KidsStoryScreen() {
   const [stage, setStage] = useState<Stage>('scenes');
   const [sceneIndex, setSceneIndex] = useState(0);
   const [showVerse, setShowVerse] = useState(false);
-  const [verseText, setVerseText] = useState<string | null | undefined>(
-    undefined,
-  );
+  // R9-489 — what «Ver el versículo» shows: every verse the scene anchors
+  // (not just the first), with its reference. `undefined` = not looked up
+  // yet, `null` = nothing found.
+  const [sceneVerses, setSceneVerses] = useState<
+    SceneVerses | null | undefined
+  >(undefined);
   const [quizScore, setQuizScore] = useState(0);
   const [teachOpen, setTeachOpen] = useState(false);
 
@@ -117,7 +129,7 @@ export default function KidsStoryScreen() {
   useEffect(() => {
     verseRunRef.current++;
     setShowVerse(false);
-    setVerseText(undefined);
+    setSceneVerses(undefined);
   }, [sceneIndex, storyId]);
 
   // One-time, discreet hint explaining "Escuchar todo" — shown once ever
@@ -197,26 +209,65 @@ export default function KidsStoryScreen() {
       return;
     }
     setShowVerse(true);
-    if (verseText !== undefined) return;
-    const parsed = parseChristRef(scene.refs[0]);
-    const book = parsed ? getBookByName(parsed.book) : null;
-    if (!parsed || !book) {
-      setVerseText(null);
+    if (sceneVerses !== undefined) return;
+    // R9-489 — the whole scene, not `refs[0]`: a first verse alone often
+    // stops mid-sentence, and what the scene tells may be in the next one.
+    const wanted = scene.refs.flatMap(ref => {
+      const parsed = parseChristRef(ref);
+      const book = parsed ? getBookByName(parsed.book) : null;
+      return parsed && book ? [{ref, parsed, book}] : [];
+    });
+    if (wanted.length === 0) {
+      setSceneVerses(null);
       return;
     }
+    const versionId = selectedVersion.id;
+    // The reference is written in the language of the text it labels.
+    const textLang = selectedVersion.language === 'es' ? 'es' : 'en';
     const runId = ++verseRunRef.current;
     const isStale = () => verseRunRef.current !== runId;
     void (async () => {
       try {
         await bibleDB.initialize();
-        const row = await bibleDB
-          .getVerse(book.id, parsed.chapter, parsed.verse, selectedVersion.id)
-          .catch(() => null);
+        const rows = await Promise.all(
+          wanted.map(({parsed, book}) =>
+            bibleDB
+              .getVerse(book.id, parsed.chapter, parsed.verse, versionId)
+              .catch(() => null),
+          ),
+        );
         if (isStale()) return;
-        setVerseText(row?.text ?? null);
+        // Only what the version has: the label names these and no other.
+        const found = wanted.flatMap((w, i) => {
+          const text = rows[i]?.text;
+          return text ? [{...w, text}] : [];
+        });
+        if (found.length === 0) {
+          setSceneVerses(null);
+          return;
+        }
+        const oneChapter = found.every(
+          f => f.parsed.chapter === found[0].parsed.chapter,
+        );
+        setSceneVerses({
+          label: formatKidsSceneRefLabel(
+            found.map(f => f.ref),
+            textLang,
+          ),
+          verses: found.map(f => ({
+            key: f.ref,
+            number:
+              found.length === 1
+                ? ''
+                : oneChapter
+                  ? `${f.parsed.verse}`
+                  : `${f.parsed.chapter}:${f.parsed.verse}`,
+            text: f.text,
+          })),
+        });
       } catch {
         if (isStale()) return;
-        setVerseText(null);
+        setSceneVerses(null);
       }
     })();
   };
@@ -419,12 +470,45 @@ export default function KidsStoryScreen() {
 
               {showVerse && (
                 <View style={[styles.verseBox, {borderColor: colors.border}]}>
-                  {verseText === undefined ? (
+                  {sceneVerses === undefined ? (
                     <ActivityIndicator color={accent} />
-                  ) : (
+                  ) : sceneVerses === null ? (
                     <AppText style={[styles.verseText, {color: colors.text}]}>
-                      {verseText ?? tk.missingVerse}
+                      {tk.missingVerse}
                     </AppText>
+                  ) : (
+                    <>
+                      <AppText
+                        scaleRole="compact"
+                        style={[
+                          styles.verseRef,
+                          {color: colors.textSecondary},
+                        ]}>
+                        {sceneVerses.label}
+                      </AppText>
+                      {sceneVerses.verses.map(v => (
+                        <View key={v.key} style={styles.verseRow}>
+                          {v.number !== '' && (
+                            <AppText
+                              scaleRole="compact"
+                              style={[
+                                styles.verseNumber,
+                                {color: colors.textSecondary},
+                              ]}>
+                              {v.number}
+                            </AppText>
+                          )}
+                          <AppText
+                            style={[
+                              styles.verseText,
+                              styles.verseRowText,
+                              {color: colors.text},
+                            ]}>
+                            {v.text}
+                          </AppText>
+                        </View>
+                      ))}
+                    </>
                   )}
                 </View>
               )}
@@ -634,7 +718,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: borderRadius.lg,
     padding: spacing.base,
+    gap: spacing.xs,
   },
+  verseRef: {fontSize: fontSizes.sm, fontWeight: '700'},
+  verseRow: {flexDirection: 'row', gap: spacing.sm},
+  verseNumber: {
+    fontSize: fontSizes.sm,
+    fontWeight: '700',
+    lineHeight: fontSizes.md * 1.5,
+  },
+  verseRowText: {flex: 1},
   verseText: {fontSize: fontSizes.md, lineHeight: fontSizes.md * 1.5},
   navRow: {
     flexDirection: 'row',

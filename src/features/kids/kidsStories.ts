@@ -20,6 +20,9 @@
  * Para la gloria de Dios Todopoderoso ✨
  */
 
+import {getBookByName} from '@/constants/bible';
+import {parseChristRef} from '@/features/study/christConnections';
+
 /** A canonical "EnglishBook/Chapter/Verse" reference key (same form as [[journeyMaps]]). */
 export type KidsRefKey = string;
 
@@ -964,4 +967,53 @@ const BY_ID: ReadonlyMap<string, KidsStory> = new Map(
 
 export function getKidsStory(id: string): KidsStory | undefined {
   return BY_ID.get(id);
+}
+
+/**
+ * R9-489 — the reference shown with a scene's verses («Ver el versículo»):
+ * the book once, then exactly the verses given, e.g. "Mateo 27:59-60",
+ * "1 Samuel 17:4, 10" (not adjacent: no range is implied) or
+ * "Jonás 2:1; 3:1-2" (two chapters). Pass the refs that are actually shown,
+ * so the label never claims a verse the box doesn't carry. Refs that don't
+ * parse are skipped; '' when none does. A scene's refs share one book
+ * (enforced by `__tests__/kidsStories.test.ts`), so the first one names it.
+ */
+export function formatKidsSceneRefLabel(
+  refs: readonly KidsRefKey[],
+  language: 'es' | 'en',
+): string {
+  const verses = refs.flatMap(ref => {
+    const parsed = parseChristRef(ref);
+    return parsed ? [parsed] : [];
+  });
+  if (verses.length === 0) return '';
+  const book = getBookByName(verses[0].book);
+  const name = book
+    ? language === 'es'
+      ? book.name
+      : book.nameEn
+    : verses[0].book;
+  // Per chapter, runs of consecutive verses: [first, last].
+  const chapters: {chapter: number; runs: [number, number][]}[] = [];
+  for (const {chapter, verse} of verses) {
+    const current = chapters[chapters.length - 1];
+    if (!current || current.chapter !== chapter) {
+      chapters.push({chapter, runs: [[verse, verse]]});
+      continue;
+    }
+    const run = current.runs[current.runs.length - 1];
+    if (verse === run[1] + 1) run[1] = verse;
+    else current.runs.push([verse, verse]);
+  }
+  const numbers = chapters
+    .map(
+      ({chapter, runs}) =>
+        `${chapter}:${runs
+          .map(([first, last]) =>
+            first === last ? `${first}` : `${first}-${last}`,
+          )
+          .join(', ')}`,
+    )
+    .join('; ');
+  return `${name} ${numbers}`;
 }

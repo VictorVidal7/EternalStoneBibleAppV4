@@ -1,0 +1,341 @@
+/**
+ * R9-489 — in a kids story, «Ver el versículo» showed only the FIRST verse a
+ * scene anchors (`scene.refs[0]`), with no reference: in 8 of the 23 scenes
+ * with 2-3 verses the box stopped mid-sentence (Mateo 27:59: «…lo envolvió en
+ * una sábana limpia,»), and what the scene tells could be in the verse not
+ * shown (Daniel 6:22, the angel). Now the box carries every verse of the
+ * scene, numbered, under its reference.
+ *
+ * The real story screen. The Bible DB's `getVerse` answers from the REAL seed
+ * database (`assets/bible-seed.db`, RVR1960 and WEB, with node:sqlite): what
+ * the box shows is compared with the verse the app ships, never with a
+ * string pasted here. From the S128 probe (`S128-a3-versoEscena`).
+ */
+import {render, fireEvent, act, screen} from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import {getBookByName} from '../src/constants/bible';
+import {
+  KIDS_STORIES,
+  formatKidsSceneRefLabel,
+  getKidsStory,
+} from '../src/features/kids/kidsStories';
+import {parseChristRef} from '../src/features/study/christConnections';
+
+const path = require('path');
+const {DatabaseSync} = require('node:sqlite');
+const mockSeed = new DatabaseSync(
+  path.join(__dirname, '..', 'assets', 'bible-seed.db'),
+  {readOnly: true},
+);
+afterAll(() => mockSeed.close());
+
+/** The verse the app ships, or null. */
+function seedVerse(
+  bookId: number,
+  chapter: number,
+  verse: number,
+  version: string,
+): string | null {
+  const row = mockSeed
+    .prepare(
+      'SELECT text FROM verses WHERE book_id = ? AND chapter = ? AND verse = ? AND version = ?',
+    )
+    .get(bookId, chapter, verse, version) as {text: string} | undefined;
+  return row ? row.text : null;
+}
+function seedRef(ref: string, version: string): string {
+  const parsed = parseChristRef(ref);
+  const book = parsed ? getBookByName(parsed.book) : undefined;
+  const text =
+    parsed && book
+      ? seedVerse(book.id, parsed.chapter, parsed.verse, version)
+      : null;
+  if (text === null) throw new Error(`no ${version} verse for ${ref}`);
+  return text;
+}
+
+/** Verses the DB «does not have», as "bookId:chapter:verse" (per test). */
+const mockMissing = new Set<string>();
+const mockGetVerse = jest.fn(
+  async (bookId: number, chapter: number, verse: number, version: string) => {
+    if (mockMissing.has(`${bookId}:${chapter}:${verse}`)) return null;
+    const text = seedVerse(bookId, chapter, verse, version);
+    return text === null ? null : {text};
+  },
+);
+jest.mock('@lib/database', () => ({
+  __esModule: true,
+  default: {
+    initialize: async () => undefined,
+    getVerse: (...a: [number, number, number, string]) => mockGetVerse(...a),
+  },
+}));
+const mockRouter = {
+  push: jest.fn(),
+  back: jest.fn(),
+  replace: jest.fn(),
+  canGoBack: () => true,
+};
+const mockParams = {storyId: 'resurrection'};
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  useLocalSearchParams: () => mockParams,
+  Stack: {Screen: () => null},
+}));
+jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));
+jest.mock('expo-linear-gradient', () => {
+  const {View} = require('react-native');
+  return {LinearGradient: View};
+});
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({top: 0, bottom: 0, left: 0, right: 0}),
+}));
+jest.mock('@lib/haptics', () => ({
+  haptics: {
+    tap: jest.fn(),
+    press: jest.fn(),
+    success: jest.fn(),
+    error: jest.fn(),
+    light: jest.fn(),
+  },
+}));
+const mockColors = new Proxy({}, {get: () => '#000000'});
+const mockTheme = {
+  colors: mockColors,
+  gradient: {headerColors: ['#000000', '#111111']},
+  highContrast: false,
+};
+jest.mock('@hooks/useTheme', () => ({useTheme: () => mockTheme}));
+const mockTranslations = require('../src/i18n/translations').translations;
+const mockLang = {language: 'es', t: mockTranslations.es};
+jest.mock('@hooks/useLanguage', () => ({useLanguage: () => mockLang}));
+const mockVersion = {selectedVersion: {id: 'RVR1960', language: 'es'}};
+jest.mock('@hooks/useBibleVersion', () => ({
+  useBibleVersion: () => mockVersion,
+}));
+const mockServices = {achievementService: null, notifyAchievements: jest.fn()};
+jest.mock('@context/ServicesContext', () => ({
+  useServices: () => mockServices,
+}));
+const mockToast = {info: jest.fn(), success: jest.fn(), error: jest.fn()};
+jest.mock('@context/ToastContext', () => ({useToast: () => mockToast}));
+const mockNarr = {
+  speaking: false,
+  walkthroughActive: false,
+  toggle: jest.fn(),
+  speakOnce: jest.fn(),
+  stop: jest.fn(),
+};
+jest.mock('@hooks/useNarratedWalkthrough', () => ({
+  useNarratedWalkthrough: () => mockNarr,
+}));
+jest.mock('@/lib/speech/narration', () => ({
+  resolveSpeechLanguage: () => 'es-ES',
+}));
+jest.mock('@components/kids/KidsSceneCanvas', () => ({
+  KidsSceneCanvas: () => null,
+}));
+
+const KidsStoryScreen = require('../app/features/kids/[storyId]').default;
+
+const flush = (ms = 30) =>
+  act(async () => {
+    await new Promise(r => setTimeout(r, ms));
+  });
+
+/** A verse that stops mid-sentence (the S128 probe's rule). */
+const open = (text: string) =>
+  /[,;:—-]\s*$/.test(text.trim()) || !/[.!?»”"'’)]\s*$/.test(text.trim());
+
+function setReader(interfaceLang: 'es' | 'en', versionId: 'RVR1960' | 'WEB') {
+  mockLang.language = interfaceLang;
+  mockLang.t = mockTranslations[interfaceLang];
+  mockVersion.selectedVersion = {
+    id: versionId,
+    language: versionId === 'WEB' ? 'en' : 'es',
+  };
+}
+
+/** Open the story at a scene (0-based) and tap «Ver el versículo». */
+async function showVerseOf(storyId: string, sceneIndex: number) {
+  mockParams.storyId = storyId;
+  render(<KidsStoryScreen />);
+  await flush();
+  for (let i = 0; i < sceneIndex; i++) {
+    fireEvent.press(screen.getByLabelText(mockLang.t.kids.next));
+    await flush(5);
+  }
+  fireEvent.press(screen.getByLabelText(mockLang.t.kids.showVerse));
+  await flush();
+}
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  mockMissing.clear();
+  setReader('es', 'RVR1960');
+  await AsyncStorage.clear();
+  // the one-time «Escuchar todo» hint stays out of the way
+  await AsyncStorage.setItem('@kids_listen_all_hint_v1', '1');
+});
+
+describe('R9-489 — «Ver el versículo» muestra todos los versículos de la escena, con su referencia', () => {
+  it('resurrection-1 (Mateo 27:59-60, RVR1960): los dos versículos, numerados, y la referencia', async () => {
+    const v59 = seedRef('Matthew/27/59', 'RVR1960');
+    const v60 = seedRef('Matthew/27/60', 'RVR1960');
+    // The bug's own example: the first verse alone stops at a comma.
+    expect(open(v59)).toBe(true);
+    expect(open(v60)).toBe(false);
+
+    await showVerseOf('resurrection', 0);
+    expect(screen.getByText(v59)).toBeTruthy();
+    expect(screen.getByText(v60)).toBeTruthy();
+    expect(screen.getByText('Mateo 27:59-60')).toBeTruthy();
+    expect(screen.getByText('59')).toBeTruthy();
+    expect(screen.getByText('60')).toBeTruthy();
+    expect(mockGetVerse.mock.calls).toEqual([
+      [40, 27, 59, 'RVR1960'],
+      [40, 27, 60, 'RVR1960'],
+    ]);
+  });
+
+  it('daniel-lions-5 (Daniel 6:21-22): el ángel de la escena está en el 22, y ahora se ve', async () => {
+    const v22 = seedRef('Daniel/6/22', 'RVR1960');
+    expect(v22).toMatch(/ángel/);
+    expect(seedRef('Daniel/6/21', 'RVR1960')).not.toMatch(/ángel/);
+
+    await showVerseOf('daniel-lions', 4);
+    expect(screen.getByText(v22)).toBeTruthy();
+    expect(screen.getByText('Daniel 6:21-22')).toBeTruthy();
+  });
+
+  it('versículos no contiguos (david-goliath-1: 17:4 y 17:10): cada uno con su número, sin rango', async () => {
+    await showVerseOf('david-goliath', 0);
+    expect(screen.getByText('1 Samuel 17:4, 10')).toBeTruthy();
+    expect(screen.getByText(seedRef('1 Samuel/17/4', 'RVR1960'))).toBeTruthy();
+    expect(screen.getByText(seedRef('1 Samuel/17/10', 'RVR1960'))).toBeTruthy();
+    // Nothing in between is fetched or shown.
+    expect(mockGetVerse.mock.calls.map(c => c[2])).toEqual([4, 10]);
+  });
+
+  it('dos capítulos (jonah-4: 2:1; 3:1-2): el número lleva el capítulo', async () => {
+    await showVerseOf('jonah', 3);
+    expect(screen.getByText('Jonás 2:1; 3:1-2')).toBeTruthy();
+    for (const number of ['2:1', '3:1', '3:2']) {
+      expect(screen.getByText(number)).toBeTruthy();
+    }
+    expect(screen.getByText(seedRef('Jonah/3/2', 'RVR1960'))).toBeTruthy();
+  });
+
+  it('la referencia va en el idioma del texto: versión WEB con la interfaz en español → «Matthew 27:59-60»', async () => {
+    setReader('es', 'WEB');
+    await showVerseOf('resurrection', 0);
+    expect(screen.getByText('Matthew 27:59-60')).toBeTruthy();
+    expect(screen.getByText(seedRef('Matthew/27/59', 'WEB'))).toBeTruthy();
+    expect(screen.getByText(seedRef('Matthew/27/60', 'WEB'))).toBeTruthy();
+    expect(screen.queryByText('Mateo 27:59-60')).toBeNull();
+  });
+
+  it('una escena de un versículo (creation-1): el versículo entero y su referencia, sin número suelto', async () => {
+    await showVerseOf('creation', 0);
+    expect(screen.getByText('Génesis 1:3')).toBeTruthy();
+    expect(screen.getByText(seedRef('Genesis/1/3', 'RVR1960'))).toBeTruthy();
+    expect(screen.queryByText('3')).toBeNull();
+  });
+
+  it('si la versión no trae uno de los versículos, la referencia nombra solo los que muestra', async () => {
+    mockMissing.add('40:27:60');
+    await showVerseOf('resurrection', 0);
+    expect(screen.getByText('Mateo 27:59')).toBeTruthy();
+    expect(screen.getByText(seedRef('Matthew/27/59', 'RVR1960'))).toBeTruthy();
+    expect(screen.queryByText('Mateo 27:59-60')).toBeNull();
+    expect(screen.queryByText('59')).toBeNull();
+  });
+
+  it('si no trae ninguno: «Versículo no disponible», sin referencia', async () => {
+    mockMissing.add('40:27:59');
+    mockMissing.add('40:27:60');
+    await showVerseOf('resurrection', 0);
+    expect(screen.getByText(mockLang.t.kids.missingVerse)).toBeTruthy();
+    expect(screen.queryByText(/Mateo 27/)).toBeNull();
+  });
+});
+
+describe('R9-489 — los datos: la caja de ninguna escena termina a media frase (base real)', () => {
+  it.each(['RVR1960', 'WEB'])(
+    '%s: todos los versículos de las 55 escenas existen, y el último que se muestra cierra la frase',
+    version => {
+      const cut: string[] = [];
+      let scenes = 0;
+      for (const story of KIDS_STORIES) {
+        for (const scene of story.scenes) {
+          scenes++;
+          const texts = scene.refs.map(ref => seedRef(ref, version));
+          if (open(texts[texts.length - 1])) cut.push(scene.id);
+        }
+      }
+      expect(scenes).toBe(55);
+      expect(cut).toEqual([]);
+    },
+  );
+
+  it('control (el bug medido): con solo el primer versículo, 13 cajas quedaban cortadas en 8 escenas', () => {
+    const cut: string[] = [];
+    for (const story of KIDS_STORIES) {
+      for (const scene of story.scenes) {
+        if (scene.refs.length < 2) continue;
+        for (const version of ['RVR1960', 'WEB']) {
+          if (open(seedRef(scene.refs[0], version))) {
+            cut.push(`${scene.id} ${version}`);
+          }
+        }
+      }
+    }
+    expect(cut).toHaveLength(13);
+    expect(new Set(cut.map(c => c.split(' ')[0])).size).toBe(8);
+  });
+});
+
+describe('R9-489 — formatKidsSceneRefLabel', () => {
+  it('un versículo, un rango, un salto y dos capítulos', () => {
+    expect(formatKidsSceneRefLabel(['Genesis/1/3'], 'es')).toBe('Génesis 1:3');
+    expect(
+      formatKidsSceneRefLabel(['Matthew/27/59', 'Matthew/27/60'], 'en'),
+    ).toBe('Matthew 27:59-60');
+    expect(
+      formatKidsSceneRefLabel(
+        ['Exodus/14/29', 'Exodus/14/30', 'Exodus/14/31'],
+        'es',
+      ),
+    ).toBe('Éxodo 14:29-31');
+    expect(
+      formatKidsSceneRefLabel(['1 Samuel/17/4', '1 Samuel/17/10'], 'en'),
+    ).toBe('1 Samuel 17:4, 10');
+    expect(
+      formatKidsSceneRefLabel(['Jonah/2/1', 'Jonah/3/1', 'Jonah/3/2'], 'en'),
+    ).toBe('Jonah 2:1; 3:1-2');
+  });
+
+  it('lo que no se puede leer no entra, y sin nada no hay etiqueta', () => {
+    expect(formatKidsSceneRefLabel(['nada', 'Luke/2/7'], 'es')).toBe(
+      'Lucas 2:7',
+    );
+    expect(formatKidsSceneRefLabel([], 'es')).toBe('');
+    expect(formatKidsSceneRefLabel(['nada'], 'en')).toBe('');
+  });
+
+  it('cada escena real tiene una etiqueta que nombra su libro en los dos idiomas', () => {
+    for (const story of KIDS_STORIES) {
+      const book = getBookByName(story.passage.book);
+      for (const scene of story.scenes) {
+        expect(formatKidsSceneRefLabel(scene.refs, 'es')).toMatch(
+          new RegExp(`^${book?.name} \\d+:\\d`),
+        );
+        expect(formatKidsSceneRefLabel(scene.refs, 'en')).toMatch(
+          new RegExp(`^${book?.nameEn} \\d+:\\d`),
+        );
+      }
+    }
+    expect(getKidsStory('resurrection')?.scenes[0].refs).toHaveLength(2);
+  });
+});
