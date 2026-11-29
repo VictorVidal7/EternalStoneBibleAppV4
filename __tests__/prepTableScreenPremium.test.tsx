@@ -104,10 +104,10 @@ jest.mock('@hooks/useLanguage', () => ({
   }),
 }));
 
+const RVR1960 = {id: 'RVR1960', language: 'es', abbreviation: 'RVR1960'};
+let mockSelectedVersion = RVR1960;
 jest.mock('@hooks/useBibleVersion', () => ({
-  useBibleVersion: () => ({
-    selectedVersion: {id: 'RVR1960', language: 'es', abbreviation: 'RVR1960'},
-  }),
+  useBibleVersion: () => ({selectedVersion: mockSelectedVersion}),
 }));
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -215,6 +215,7 @@ describe('Mesa de preparación — T8.4.2 premium additions', () => {
     // key-specific mockImplementation — every other test needs the plain
     // "nothing stored" default back.
     (AsyncStorage.getItem as jest.Mock).mockReset().mockResolvedValue(null);
+    mockSelectedVersion = RVR1960;
     mockRouteParams = {
       book: 'John',
       chapter: '3',
@@ -316,15 +317,17 @@ describe('Mesa de preparación — T8.4.2 premium additions', () => {
     // (AsyncStorage, then 'RVR1960'), so the two screens could disagree.
     // The Mesa must now always forward the exact version IT resolved.
     //
-    // AsyncStorage is stubbed to return a version ('KJV') distinct from
-    // both the route param (absent here) and the mocked selectedVersion
-    // ('RVR1960', see @hooks/useBibleVersion above) — asserting on 'KJV'
-    // proves the pushed param came from the Mesa's OWN resolveVersion()
-    // fallback, not a coincidental match with the pulpit's independent one.
+    // R9-558 — without a param, the Mesa resolves the version the reader
+    // uses (selectedVersion), no longer the `@bible_version` key, which can
+    // name a pack this device lacks. The reader version here ('KJV') differs
+    // from the disk key ('RV1909', a pack never downloaded): asserting on
+    // 'KJV' proves the pushed param is the reader version the Mesa loaded,
+    // not a read of the disk.
     it("premium reader with no version param: forwards the Mesa's own resolved version to the pulpit screen", async () => {
       mockRouteParams = {book: 'John', chapter: '3', startVerse: '16'};
+      mockSelectedVersion = {id: 'KJV', language: 'en', abbreviation: 'KJV'};
       (AsyncStorage.getItem as jest.Mock).mockImplementation(
-        async (key: string) => (key === '@bible_version' ? 'KJV' : null),
+        async (key: string) => (key === '@bible_version' ? 'RV1909' : null),
       );
       await SecureStore.setItemAsync(ENTITLEMENT_CACHE_KEY, 'true');
       const {findByText} = renderScreen();

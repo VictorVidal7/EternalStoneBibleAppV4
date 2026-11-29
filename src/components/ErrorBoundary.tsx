@@ -81,10 +81,16 @@ export function RootErrorFallback({
  * every time is a loop with no way out. Leave the route first, then reset.
  * The root layout's own fallback may have no navigator mounted to replace in;
  * the reset still runs.
+ *
+ * When the screen that throws IS Home (a saved datum that breaks it, S115),
+ * «Volver al inicio» lands on the same throw. Settings is the way out that
+ * destroys nothing: it opens without Home (the tabs are lazy; a deep link to
+ * it got out on the device in S115) and holds the backup export. No «borrar
+ * datos» here: without an account the local data is the only copy.
  */
-function goHomeThen(reset: () => void) {
+function leaveThen(href: '/' | '/settings', reset: () => void) {
   try {
-    router.replace('/');
+    router.replace(href);
   } catch {
     // No navigator to leave from (the root layout itself threw).
   }
@@ -106,10 +112,17 @@ function ErrorFallbackScreen({onRetry}: {onRetry: () => void}) {
       </TouchableOpacity>
       <TouchableOpacity
         style={[styles.retryButton, styles.homeButton]}
-        onPress={() => goHomeThen(onRetry)}
+        onPress={() => leaveThen('/', onRetry)}
         accessibilityRole="button"
         accessibilityLabel={t.app.goHome}>
         <Text style={styles.retryButtonText}>{t.app.goHome}</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={[styles.retryButton, styles.homeButton]}
+        onPress={() => leaveThen('/settings', onRetry)}
+        accessibilityRole="button"
+        accessibilityLabel={t.app.goToSettings}>
+        <Text style={styles.retryButtonText}>{t.app.goToSettings}</Text>
       </TouchableOpacity>
       <Text style={styles.hint}>{t.app.errorHint}</Text>
     </View>

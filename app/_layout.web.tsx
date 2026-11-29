@@ -30,6 +30,13 @@ import {AudioPlayerProvider} from '@/features/audio/context/AudioPlayerContext';
 import {logger} from '@lib/utils/logger';
 import {ErrorBoundary} from '@/components/ErrorBoundary';
 
+// R9-412 (web) — expo-router wraps a route in its `Try` only when the module
+// exports `ErrorBoundary`. The boundary around `<AppContent />` sits inside
+// the root providers; a throw in one of them had nothing above it and the
+// page went blank. (Metro resolves this bare specifier to
+// ErrorBoundary.web.tsx; webNativeModuleParity keeps the export there.)
+export {RootErrorFallback as ErrorBoundary} from '@/components/ErrorBoundary';
+
 /**
  * Web root layout (T21) — deliberately NOT app/_layout.tsx's provider tree.
  *

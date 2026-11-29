@@ -45,7 +45,6 @@ import {
 import {Ionicons} from '@expo/vector-icons';
 import {LinearGradient} from 'expo-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
 import {useDebouncedCallback} from 'use-debounce';
 import {useTheme} from '@hooks/useTheme';
@@ -170,8 +169,6 @@ import {
   verseTextRightSlack,
 } from '@/styles/designTokens';
 
-const VERSION_KEY = '@bible_version';
-
 type LoadStatus = 'loading' | 'ready' | 'error' | 'empty';
 
 /** T8.4.2 — the "Palabras clave en el idioma original" section's own status. */
@@ -218,9 +215,20 @@ interface OriginalWordRow {
   count: number;
 }
 
-/** Resolve the reading version the same way for verse text and gloss language. */
-async function resolveVersion(paramVersion?: string): Promise<string> {
-  return paramVersion ?? (await AsyncStorage.getItem(VERSION_KEY)) ?? 'RVR1960';
+/**
+ * Resolve the reading version the same way for verse text and gloss language.
+ *
+ * R9-558 — without a `version` param, the version the reader uses. It used to
+ * read `@bible_version` from disk, which can name a version this device lacks
+ * (a reset by an older build, a restored backup naming a pack never
+ * downloaded): verse numbers with no text and no notice, while the reader had
+ * fallen back to an installed one.
+ */
+function resolveVersion(
+  paramVersion: string | undefined,
+  readerVersionId: string,
+): string {
+  return paramVersion ?? readerVersionId;
 }
 
 /** Per-section icon for the outline cards — every id from every template. */
@@ -306,6 +314,9 @@ export default function PrepTableScreen() {
   const chapter = Number(params.chapter ?? 0);
   const paramStart = Number(params.startVerse ?? params.verse ?? 0);
   const paramEnd = params.endVerse ? Number(params.endVerse) : paramStart;
+  // R9-558 — a dependency of the loads below: the reader's fallback (once
+  // the DB answers) reloads the Mesa in the version that has text.
+  const mesaVersion = resolveVersion(params.version, selectedVersion.id);
 
   // The verse range is editable in-screen (the range picker), seeded from the
   // incoming params and reset whenever a new passage arrives via navigation.
@@ -371,6 +382,15 @@ export default function PrepTableScreen() {
    * it. `null` until the first load has adopted a passage.
    */
   const draftsPassageKeyRef = useRef<string | null>(null);
+  /**
+   * R9-558 — the passage whose notes and template a `load()` last applied.
+   * A later load of the SAME passage key leaves them as they are on screen:
+   * the version moved, or `isPremium` did (it rebuilds `table` with the same
+   * key). The self-review is re-read on every load (7-3: nothing unsaved). The focus re-read clears it when it puts
+   * ANOTHER passage's notes on screen (the range moved before that load
+   * landed), so the next load applies its own passage's in full.
+   */
+  const notesLoadedForRef = useRef<string | null>(null);
   /** R9-648 — pushes the debounced save still pending (see `flushDrafts`). */
   const flushPendingSaveRef = useRef<() => Promise<void> | undefined>(
     () => undefined,
@@ -455,8 +475,9 @@ export default function PrepTableScreen() {
     [noteInputRefs],
   );
   // Tanda "plantillas de sermón" — the CURRENT entry's homiletic structure.
-  // Resolved from storage in `load()` (unconditionally, so switching passages
-  // never leaks a stale choice); the narrow refocus effect below only adopts
+  // Resolved from storage in `load()` (whenever it applies the notes, so
+  // switching passages never leaks a stale choice — R9-558: not on a reload
+  // of the same passage); the narrow refocus effect below only adopts
   // a NEWLY-persisted template, never resetting an as-yet-unsaved pick made
   // via the picker. See its own comment for why the two are asymmetric.
   const [template, setTemplate] = useState<PrepTemplateId>(
@@ -497,9 +518,8 @@ export default function PrepTableScreen() {
   // Autorrevisión antes de predicar — a free, checkbox-only structural
   // self-check (see prepSelfReview.ts's own guardrail docstring: no free
   // text, ever). Collapsed by default, same drill-down pattern as the
-  // pulpit breakdown above. Reset to empty on load; `load()`/the focus
-  // effect below don't need to touch this — it's re-fetched per passage the
-  // same way `drafts` is.
+  // pulpit breakdown above. `load()` re-reads it on every run (R9-558, 7-3);
+  // the focus re-read below does not touch it.
   const [selfReview, setSelfReview] = useState<PrepSelfReview>(
     emptyPrepSelfReview(),
   );
@@ -554,7 +574,7 @@ export default function PrepTableScreen() {
     // the user's sermon, hand-written, with no cloud copy.
     //
     // A monotonic run id is what this needs rather than a passageKey
-    // comparison: `load` also depends on `params.version`, so two runs can
+    // comparison: `load` also depends on `mesaVersion`, so two runs can
     // legitimately share a passage and still need the later one to win.
     const runId = ++loadRunRef.current;
     const isStale = () => loadRunRef.current !== runId;
@@ -566,7 +586,7 @@ export default function PrepTableScreen() {
       setStatus('loading');
     }
     try {
-      const version = await resolveVersion(params.version);
+      const version = mesaVersion;
       const lang = christLangForVersion(version);
 
       // The chapter's verse count bounds the range picker.
@@ -674,10 +694,25 @@ export default function PrepTableScreen() {
 
       const bookIntro = getBookIntro(table.bookId, lang);
 
+      // R9-558 — the version is a dependency of this load now: when it
+      // changes (the reader's fallback once the DB answers, a pick in the
+      // reader) the passage reloads in it. The notes on screen are the
+      // user's and may not be saved yet (the 700 ms debounce, a template
+      // just picked): a reload of the passage whose notes a load already
+      // applied refreshes only what depends on the version (and the
+      // self-review, below).
+      const notesAlreadyHere = notesLoadedForRef.current === table.passageKey;
+
       // R9-600 — strict: the fields start from this text, and a save writes
       // a whole section. A failed read used to open them empty, and what was
       // typed there replaced the prose. Now it ends in the `catch` below.
-      const saved = await getPrepNotes(table.passageKey, {strict: true});
+      const notes = notesAlreadyHere
+        ? null
+        : {saved: await getPrepNotes(table.passageKey, {strict: true})};
+      // R9-558 (7-3) — the self-review, on EVERY load: each toggle is
+      // written at once, so the screen holds nothing unsaved to protect, and
+      // a reload of the same passage (`isPremium` moved, as after an account
+      // change) must not keep the previous account's checks.
       const savedSelfReview = await getPrepSelfReview(table.passageKey);
 
       // Everything above is read-only; this is the first line that mutates
@@ -688,16 +723,21 @@ export default function PrepTableScreen() {
       setCrossRows(crossResolved);
       setChristRows(christResolved.filter(r => Boolean(r.note)));
       setIntro(bookIntro);
-      setDrafts(saved.sections);
-      // The drafts now belong to THIS passage — see `handleNoteBlur`.
-      draftsPassageKeyRef.current = table.passageKey;
-      adoptSyncedNotes(table.passageKey, saved);
       setSelfReview(savedSelfReview);
-      // Unconditional (unlike the narrow refocus effect below): this is a
-      // whole-passage (re)load, possibly for a DIFFERENT passageKey than
-      // before (the range stepper just moved), so it must always resolve to
-      // THAT entry's own stored template — never carry over a stale pick.
-      setTemplate(saved.template ?? DEFAULT_PREP_TEMPLATE);
+      if (notes) {
+        const {saved} = notes;
+        setDrafts(saved.sections);
+        // The drafts now belong to THIS passage — see `handleNoteBlur`.
+        draftsPassageKeyRef.current = table.passageKey;
+        notesLoadedForRef.current = table.passageKey;
+        adoptSyncedNotes(table.passageKey, saved);
+        // Whenever this load applies the notes (see `notesLoadedForRef`), and
+        // unlike the narrow refocus effect below: it may be for a DIFFERENT
+        // passageKey than before (the range stepper just moved), so it
+        // resolves to THAT entry's own stored template — never carries over
+        // a stale pick.
+        setTemplate(saved.template ?? DEFAULT_PREP_TEMPLATE);
+      }
       setVersionLabel(versionAbbrev(version));
       setLoadedLang(lang);
       loadedVersionRef.current = version;
@@ -713,7 +753,7 @@ export default function PrepTableScreen() {
     } finally {
       if (!isStale()) setReloading(false);
     }
-  }, [table, params.version, adoptSyncedNotes]);
+  }, [table, mesaVersion, adoptSyncedNotes]);
 
   useEffect(() => {
     load();
@@ -739,7 +779,7 @@ export default function PrepTableScreen() {
   // versions, etc.). A plain `useEffect(() => load(), [load])` doesn't
   // re-run just because the reader navigated away (e.g. to the
   // illustrations bank to insert a saved illustration into these notes) and
-  // came back — `load`'s deps (`table`, `params.version`) don't change on
+  // came back — `load`'s deps (`table`, `mesaVersion`) don't change on
   // that round trip, so the inserted text would otherwise sit unseen in
   // storage until an unrelated reload. This is narrowly scoped to the notes
   // read alone so it stays cheap enough to run on every focus.
@@ -760,6 +800,13 @@ export default function PrepTableScreen() {
           setDrafts(saved.sections);
           draftsPassageKeyRef.current = key;
           adoptSyncedNotes(key, saved);
+          // R9-558 — the screen now holds THIS passage's notes, which may not
+          // be the passage a load last applied (the range moved and its load
+          // has not landed). That load's claim no longer holds: without this,
+          // going back to that passage kept this one's template on screen,
+          // and the next keystroke stamped it on an entry that had none.
+          if (notesLoadedForRef.current !== key)
+            notesLoadedForRef.current = null;
           // CONDITIONAL, unlike `load()` above: a focus round-trip (e.g. to
           // the illustrations bank and back) must adopt a template another
           // screen just PERSISTED for this SAME entry, but must never reset
@@ -801,7 +848,7 @@ export default function PrepTableScreen() {
         return;
       }
 
-      const version = await resolveVersion(params.version);
+      const version = mesaVersion;
       const glossLang = glossLanguage(language, version);
 
       const verseNums: number[] = [];
@@ -836,7 +883,7 @@ export default function PrepTableScreen() {
       logger.warn('Prep original words load failed', {error: String(err)});
       setOriginalsStatus('error');
     }
-  }, [table, isPremium, language, params.version]);
+  }, [table, isPremium, language, mesaVersion]);
   // R9-476 — the download's reload has to read the passage on screen when it
   // ENDS, not the one of the render that started it.
   const loadOriginalWordsRef = useRef(loadOriginalWords);
@@ -1194,32 +1241,19 @@ export default function PrepTableScreen() {
       return;
     }
     // Resolve the version the SAME way this screen resolves it (explicit
-    // param, else the device's last-picked reading version) and ALWAYS
-    // forward it. The pulpit screen falls back independently to the
-    // UI-language-based selectedVersion when no version param arrives,
-    // which can silently disagree with the version the Mesa is showing
-    // (e.g. deep link with no version param + English UI: Mesa shows
-    // RVR1960 via its own fallback, pulpit would show WEB via its own).
-    // Forwarding the resolved version unconditionally closes that gap.
+    // param, else the reader's version — R9-558; it used to be the disk key,
+    // then a hard RVR1960) and ALWAYS forward it. The pulpit screen falls
+    // back independently to selectedVersion when no version param arrives;
+    // forwarding the version the Mesa shows keeps the two from disagreeing.
     //
     // R9-647 — the version `load()` resolved, not a new read at the tap:
     // with the Mesa opened without `version` and the reading version
     // changed in the reader since, the read gave the new one, and the
-    // pulpit opened in it under a Mesa still in the old one. (The read is
-    // left for a tap before any load landed; the button shows only after.)
-    let version: string;
-    try {
-      version =
-        loadedVersionRef.current ?? (await resolveVersion(params.version));
-    } catch (error) {
-      // R9-474 — a failed read is no navigation: the Mesa stays and the next
-      // tap retries. (It used to be an unhandled rejection of the onPress.)
-      navigatingRef.current = false;
-      logger.warn('Prep pulpit: failed to resolve the version', {
-        error: String(error),
-      });
-      return;
-    }
+    // pulpit opened in it under a Mesa still in the old one. (The current
+    // one is left for a tap before any load landed; the button shows only
+    // after.) R9-558 — no disk read any more, so nothing here can fail (the
+    // R9-474 catch of a failed read went with it).
+    const version = loadedVersionRef.current ?? mesaVersion;
     router.push({
       pathname: '/features/prep/pulpit' as never,
       params: {
@@ -1230,7 +1264,7 @@ export default function PrepTableScreen() {
         version,
       },
     });
-  }, [router, table, params.version, flushDrafts]);
+  }, [router, table, mesaVersion, flushDrafts]);
 
   const handleUnlockPulpit = useCallback(() => {
     haptics.tap();
