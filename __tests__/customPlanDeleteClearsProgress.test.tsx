@@ -362,4 +362,39 @@ describe('R9-146 — borrar un plan propio borra su progreso', () => {
     const entry = (await storedProgress())[PLAN.id] as typeof FINISHED;
     expect(entry.completedDays).toEqual([1, 2]);
   });
+
+  test('control: con la lista aún sin leer (un enlace en frío), un plan que ya está conserva sus días', async () => {
+    await AsyncStorage.setItem(PLANS_KEY, JSON.stringify([PLAN]));
+    await AsyncStorage.setItem(
+      PROGRESS_KEY,
+      JSON.stringify({
+        [PLAN.id]: {completedDays: [1, 2], startedAt: FINISHED.startedAt},
+      }),
+    );
+    // The plan list's read has not answered yet when «Importar» is tapped.
+    const getItem = AsyncStorage.getItem as jest.Mock;
+    const realGetItem = getItem.getMockImplementation()!;
+    let release: () => void = () => {};
+    const gate = new Promise<void>(res => (release = res));
+    getItem.mockImplementation(async (key: string) => {
+      if (key === PLANS_KEY) await gate;
+      return realGetItem(key);
+    });
+    try {
+      const r = renderRouter(routes(), {
+        initialUrl: `/features/together?d=${encodeBundleParam(BUNDLE)}`,
+      });
+      const btn = await screen.findByLabelText(es.together.importPlan);
+      expect(ctxRef!.loaded).toBe(false);
+      await act(async () => {
+        fireEvent.press(btn);
+      });
+      await waitFor(() => expect(r.getPathname()).toBe(`/plan/${PLAN.id}`));
+    } finally {
+      getItem.mockImplementation(realGetItem);
+      release();
+    }
+    const entry = (await storedProgress())[PLAN.id] as typeof FINISHED;
+    expect(entry.completedDays).toEqual([1, 2]);
+  });
 });
