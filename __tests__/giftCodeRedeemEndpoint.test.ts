@@ -586,3 +586,126 @@ describe('R9-651 — a DELIVERED code does not grant again (Victor, 2026-11-28)'
     expect(mockDocs.get(CODE)?.granted).toBe(true);
   });
 });
+
+/**
+ * scripts/generate-gift-codes.js — Victor's admin script, reading the rows
+ * the REAL endpoint above just wrote (the same Map). Requiring the script
+ * does nothing by itself: it looks for the key and opens Firebase only when
+ * run as a command. `list` and `revoke` take the database they work on.
+ */
+describe('R9-651 — the admin script tells RESERVED from DELIVERED', () => {
+  const script = require('../scripts/generate-gift-codes.js') as {
+    listCodes: (db: unknown) => Promise<string[]>;
+    revokeCode: (
+      db: unknown,
+      code: string,
+    ) => Promise<{ok: boolean; message: string}>;
+  };
+  // What the script uses of the Admin SDK, over the endpoint's documents.
+  const scriptDb = {
+    collection: () => ({
+      orderBy: () => ({
+        get: async () => ({
+          size: mockDocs.size,
+          forEach: (fn: (d: {id: string; data: () => CodeDoc}) => void) =>
+            [...mockDocs].forEach(([id, data]) =>
+              fn({id, data: () => ({...data})}),
+            ),
+        }),
+      }),
+      doc: (id: string) => ({
+        get: async () => ({
+          exists: mockDocs.has(id),
+          data: () => ({...(mockDocs.get(id) as CodeDoc)}),
+        }),
+        delete: async () => {
+          mockDocs.delete(id);
+        },
+      }),
+    }),
+  };
+  const lineOf = async (code: string) =>
+    (await script.listCodes(scriptDb)).find(l => l.includes(code));
+
+  it('a code whose grant RevenueCat refused: `list` says RESERVED, not REDEEMED, and `revoke` does not call it fulfilled', async () => {
+    fetchMock.mockResolvedValueOnce(refusal);
+    expect((await post(CODE, 'uid-1')).status).toBe(500);
+    // Before: «[REDEEMED] by=uid-1», for a code nobody received.
+    expect(await lineOf(CODE)).toBe(
+      `  ${CODE}  [RESERVED, not delivered] by=uid-1`,
+    );
+    const r = await script.revokeCode(scriptDb, CODE);
+    // Before: «refusing to delete a fulfilled code».
+    expect(r.ok).toBe(false);
+    expect(r.message).toContain('RESERVED by uid-1');
+    expect(r.message).toContain('not recorded as delivered');
+    expect(r.message).not.toContain('fulfilled');
+    // Still not deleted: that account's next try has to find it.
+    expect(mockDocs.has(CODE)).toBe(true);
+    expect(await post(CODE, 'uid-1')).toEqual(SUCCESS);
+  });
+
+  it('a delivered code: `list` says DELIVERED, and `revoke` refuses the fulfilled code', async () => {
+    expect(await post(CODE, 'uid-1')).toEqual(SUCCESS);
+    expect(await lineOf(CODE)).toBe(`  ${CODE}  [DELIVERED] by=uid-1`);
+    const r = await script.revokeCode(scriptDb, CODE);
+    expect(r.ok).toBe(false);
+    expect(r.message).toContain('was delivered (to uid-1)');
+    expect(r.message).toContain('fulfilled');
+    expect(mockDocs.has(CODE)).toBe(true);
+  });
+
+  it('a code redeemed before the field existed: `list` says the delivery is unknown, and `revoke` says how to stop it', async () => {
+    mockDocs.set(CODE, {
+      redeemed: true,
+      redeemedByUid: 'uid-1',
+      redeemedAt: 'T',
+      note: 'para Ana',
+    });
+    expect(await lineOf(CODE)).toBe(
+      `  ${CODE}  [REDEEMED, delivery unknown (old code)] by=uid-1 note="para Ana"`,
+    );
+    const r = await script.revokeCode(scriptDb, CODE);
+    expect(r.ok).toBe(false);
+    expect(r.message).toContain('nobody knows');
+    expect(r.message).toContain('granted to the boolean true');
+    expect(mockDocs.has(CODE)).toBe(true);
+  });
+
+  it('an old code Victor stopped by hand (granted: true) reads DELIVERED, as the endpoint treats it; a string "true" is flagged', async () => {
+    mockDocs.set(CODE, {
+      redeemed: true,
+      redeemedByUid: 'uid-1',
+      redeemedAt: 'T',
+      granted: true,
+    });
+    expect(await lineOf(CODE)).toBe(`  ${CODE}  [DELIVERED] by=uid-1`);
+    expect(await post(CODE, 'uid-1')).toEqual(ALREADY);
+    mockDocs.set(CODE, {
+      redeemed: true,
+      redeemedByUid: 'uid-1',
+      redeemedAt: 'T',
+      granted: 'true' as unknown as boolean,
+    });
+    // The endpoint still grants on that row (only the boolean counts), and
+    // the script does not call it delivered either.
+    expect(await lineOf(CODE)).toBe(
+      `  ${CODE}  [RESERVED, not delivered] by=uid-1 (!) granted="true" is not a boolean`,
+    );
+  });
+
+  it('an available code: `list` says available, `revoke` deletes it, and a code that does not exist is an error', async () => {
+    const lines = await script.listCodes(scriptDb);
+    expect(lines[0]).toBe('1 code(s) in giftCodes:');
+    expect(lines[1]).toBe(`  ${CODE}  [available]`);
+    expect(await script.revokeCode(scriptDb, CODE)).toEqual({
+      ok: true,
+      message: `revoked (deleted) ${CODE}`,
+    });
+    expect(mockDocs.has(CODE)).toBe(false);
+    expect(await script.revokeCode(scriptDb, CODE)).toEqual({
+      ok: false,
+      message: `no such code ${CODE}`,
+    });
+  });
+});
