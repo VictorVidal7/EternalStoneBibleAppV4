@@ -920,6 +920,19 @@ function coerceNote(raw: unknown): Note | null {
     return null;
   }
   const nowIso = new Date().toISOString();
+  // R9-56 — the version of the quote and where it ends. A file from before
+  // them has neither: NULL, «not known» (the start's `fillNoteVersions` looks
+  // at those rows). The range is only read beside a version, and only when
+  // it is one (a whole number past the note's verse).
+  const version =
+    typeof raw.version === 'string' && raw.version !== '' ? raw.version : null;
+  const verseEnd =
+    version !== null &&
+    typeof raw.verseEnd === 'number' &&
+    Number.isInteger(raw.verseEnd) &&
+    raw.verseEnd > raw.verse
+      ? raw.verseEnd
+      : null;
   return {
     id: raw.id,
     book: raw.book,
@@ -929,6 +942,8 @@ function coerceNote(raw: unknown): Note | null {
     note: typeof raw.note === 'string' ? raw.note : '',
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : nowIso,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : nowIso,
+    version,
+    verseEnd,
   };
 }
 
@@ -1861,8 +1876,8 @@ export async function importBackup(
         await bibleDB.executeSql('DELETE FROM notes');
         for (const n of notesIn) {
           await bibleDB.executeSql(
-            `INSERT INTO notes (id, book_name, chapter, verse, verse_text, note, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO notes (id, book_name, chapter, verse, verse_text, note, created_at, updated_at, version, verse_end)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
               n.id,
               n.book,
@@ -1872,6 +1887,9 @@ export async function importBackup(
               n.note,
               n.createdAt,
               n.updatedAt,
+              // R9-56 — after the eight a file from before had, in its order.
+              n.version ?? null,
+              n.verseEnd ?? null,
             ],
           );
         }

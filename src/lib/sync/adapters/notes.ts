@@ -32,11 +32,60 @@ interface RemoteNote {
   note: string;
   createdAt: number; // millis
   // updatedAt + deleted live on SyncMetadata
+  /**
+   * R9-56 — the version `text` was quoted from, the last verse of a quote of
+   * several, and the signature of the `text` they describe. The three go
+   * together or not at all (see `noteToRemote` and `remoteQuote`).
+   */
+  version?: string | null;
+  verseEnd?: number | null;
+  quoteSig?: number | null;
+}
+
+/**
+ * R9-56 — FNV-1a (32 bits) of a quote. It ties `version` and `verseEnd` to
+ * the `text` they were written for: `pushOne` writes with `{merge: true}`, so
+ * a device from before these fields that rewrites the doc with ANOTHER quote
+ * (it deletes the note and writes a new one for the verse: same doc id)
+ * leaves the old `version` and `verseEnd` in the cloud beside the new `text`.
+ * The signature no longer matches, and the reader of the doc ignores them.
+ */
+export function quoteSignature(text: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+/**
+ * R9-56 — what a doc says about its quote, or nothing: the three fields are
+ * taken only together, well formed, and signed for THIS `text`. Anything else
+ * (a doc from before the fields, their `null`s, a stale trio beside another
+ * quote) is «not stated»: `bibleDB.applyRemoteNote` then keeps what the local
+ * row has for the same quote.
+ */
+function remoteQuote(
+  data: RemoteNote,
+): {version: string; verseEnd: number | null} | Record<string, never> {
+  if (typeof data.version !== 'string' || data.version === '') return {};
+  if (data.quoteSig !== quoteSignature(data.text)) return {};
+  const end = data.verseEnd ?? null;
+  if (end !== null && !(Number.isInteger(end) && end > data.verse)) return {};
+  return {version: data.version, verseEnd: end};
 }
 
 // Sprint 78 — every Note field is required today, but the S77 lesson stands:
 // one optional field emitting `undefined` silently blocks the entity from
 // ever syncing, so every *ToRemote builder sanitizes by construction.
+//
+// R9-56 — a note that knows its version sends the trio whole (`verseEnd` as
+// an explicit `null`: under `{merge: true}` an omitted key keeps the range of
+// the quote that was there before). One that does not sends NONE of the
+// three, on purpose: omitted, the cloud keeps what a device that does know
+// wrote, and its signature says whether it is still about this quote. A
+// `null` here would erase it for every device that attaches later.
 function noteToRemote(n: Note): SyncEntity<RemoteNote> {
   return nullifyUndefined({
     book: n.book,
@@ -46,6 +95,13 @@ function noteToRemote(n: Note): SyncEntity<RemoteNote> {
     note: n.note,
     createdAt: toMillis(n.createdAt) || Date.now(),
     updatedAt: toMillis(n.updatedAt) || Date.now(),
+    ...(typeof n.version === 'string' && n.version !== ''
+      ? {
+          version: n.version,
+          verseEnd: n.verseEnd ?? null,
+          quoteSig: quoteSignature(n.text),
+        }
+      : {}),
   });
 }
 
@@ -107,6 +163,7 @@ export const notesSyncAdapter: SyncAdapter<RemoteNote> = {
           note: data.note,
           createdAt: millisToIso(data.createdAt || Date.now()),
           updatedAt: millisToIso(data.updatedAt || Date.now()),
+          ...remoteQuote(data),
         },
         await notesFolded(),
       );
