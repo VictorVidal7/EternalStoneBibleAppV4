@@ -858,6 +858,13 @@ export async function purchaseUnlock(
   // unlocked the extras meanwhile, nothing is charged either: the store
   // already holds the offering (`'alreadyOwned'`, which the sheet answers
   // with a restore).
+  // R9-667 — the same after the wait for the link: the extras were not
+  // active when that wait began and are when it ends (the logIn it waited
+  // for, or the retry of the pending one, came back with the entitlement:
+  // an offering bought on another device, a gift code). The store used to be
+  // called all the same, for something the account already has. Only when
+  // they arrived during the wait: with the extras active from before,
+  // the store is called as it always was.
   let ready: 'charge' | 'unlocked' | 'notLinked';
   try {
     ready = await withTimeout(
@@ -868,9 +875,10 @@ export async function purchaseUnlock(
           if (signal.aborted) return 'notLinked';
           if (lastKnownUnlocked === true) return 'unlocked';
         }
-        return (await settleSessionLink(Purchases, signal))
-          ? 'charge'
-          : 'notLinked';
+        const wasUnlocked = lastKnownUnlocked === true;
+        if (!(await settleSessionLink(Purchases, signal))) return 'notLinked';
+        if (!wasUnlocked && lastKnownUnlocked === true) return 'unlocked';
+        return 'charge';
       },
       STORE_CALL_TIMEOUT_MS,
       'wait before the purchase',

@@ -3675,4 +3675,151 @@ describe('R9-667 — comprar y restaurar esperan tambien a linkUpgradedUser mien
     expect(b.value).toEqual({status: 'success'});
     expect(w.charges).toEqual(['$RCAnonymousID:x']);
   });
+
+  // Revisor D de la ola 4, D7 (y el §6 del carril 11): la espera terminaba y
+  // la tienda se llamaba sin mirar con que habia vuelto el logIn.
+  describe('una compra que espero a un logIn que volvio CON los extras no llama a la tienda (D7)', () => {
+    /** El proximo logIn queda en vuelo; al soltarlo el SDK pasa a ese uid y contesta lo que ese cliente tiene. */
+    function holdLogIn(w: ReturnType<typeof world>) {
+      let release: () => void = () => undefined;
+      sdk.logIn.mockImplementationOnce(
+        (uid: string) =>
+          new Promise(res => {
+            release = () => {
+              w.user = uid;
+              res({customerInfo: w.customers[uid] ?? inactive});
+            };
+          }),
+      );
+      return () => release();
+    }
+
+    it('ana ya tiene los extras (otra compra, un codigo); entra y toca un monto con su logIn en vuelo: «alreadyOwned», y la tienda no se llama', async () => {
+      const w = world('$RCAnonymousID:x', {ana: active});
+      await initialize();
+      const release = holdLogIn(w);
+      const link = linkUser('ana');
+      const b = track(purchaseUnlock(pkg));
+      await settle();
+      // CONTROL de la carrera: el logIn se pidio, la compra lo espera.
+      expect(sdk.logIn).toHaveBeenCalledWith('ana');
+      expect(b.value).toBeUndefined();
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+      expect(getLastKnownEntitlement()).toBe(false);
+
+      release();
+      await link;
+      await settle();
+
+      expect(getLastKnownEntitlement()).toBe(true);
+      // Antes: «success», con la tienda llamada una vez.
+      expect(b.value).toEqual({status: 'alreadyOwned'});
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+      expect(w.charges).toEqual([]);
+    });
+
+    it('lo mismo por linkUpgradedUser: el anonimo se vuelve la cuenta beto, que ya tiene los extras', async () => {
+      const w = world('ana', {beto: active});
+      await initialize();
+      const anon = holdIsAnonymous();
+      const link = linkUpgradedUser('beto');
+      const b = track(purchaseUnlock(pkg));
+      await settle();
+      expect(b.value).toBeUndefined();
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+      anon.answer(false);
+      await link;
+      await settle();
+
+      expect(sdk.logIn).toHaveBeenCalledWith('beto');
+      expect(b.value).toEqual({status: 'alreadyOwned'});
+      expect(w.charges).toEqual([]);
+      expect(getLastKnownEntitlement()).toBe(true);
+    });
+
+    it('y por el reintento del enlace pendiente (R9-135): vuelve con los extras de beto y no se cobra', async () => {
+      const w = world('ana', {beto: active});
+      await initialize();
+      sdk.logIn.mockRejectedValueOnce({code: '10', message: 'network'});
+      await linkUser('beto');
+      await expect(getPendingLinkUid()).resolves.toBe('beto');
+      expect(getLastKnownEntitlement()).toBe(false);
+
+      await expect(purchaseUnlock(pkg)).resolves.toEqual({
+        status: 'alreadyOwned',
+      });
+      expect(sdk.logIn).toHaveBeenCalledTimes(2);
+      expect(w.user).toBe('beto');
+      expect(w.charges).toEqual([]);
+      expect(getLastKnownEntitlement()).toBe(true);
+    });
+
+    it('si el logIn que esperaba FALLA manda la politica de R9-593 («error»), aunque en la espera hayan llegado extras del cliente en el que el SDK sigue', async () => {
+      world('$RCAnonymousID:x');
+      await initialize();
+      let fail: () => void = () => undefined;
+      sdk.logIn.mockImplementationOnce(
+        () =>
+          new Promise((_, rej) => {
+            fail = () => rej({code: '10', message: 'network'});
+          }),
+      );
+      const link = linkUser('ana');
+      const b = track(purchaseUnlock(pkg));
+      await settle();
+      // El SDK avisa de extras para el cliente en el que todavia esta.
+      (
+        Purchases as unknown as {__setCustomerInfo: (info: Info) => void}
+      ).__setCustomerInfo(active);
+      await settle();
+      expect(getLastKnownEntitlement()).toBe(true);
+      expect(b.value).toBeUndefined();
+
+      fail();
+      await link;
+      await settle();
+
+      expect(b.value).toEqual({
+        status: 'error',
+        message: 'Account link failed',
+      });
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    });
+
+    it('CONTROL — el logIn vuelve SIN los extras: la compra que esperaba cobra, una vez, a esa cuenta', async () => {
+      const w = world('$RCAnonymousID:x');
+      await initialize();
+      const release = holdLogIn(w);
+      const link = linkUser('ana');
+      const b = track(purchaseUnlock(pkg));
+      await settle();
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+      release();
+      await link;
+      await settle();
+
+      expect(b.value).toEqual({status: 'success'});
+      expect(w.charges).toEqual(['ana']);
+    });
+
+    it('CONTROL — con los extras YA activos antes de la espera, la tienda se llama como siempre (el control de R9-655)', async () => {
+      const w = world('ana', {ana: active, beto: active});
+      await initialize();
+      expect(getLastKnownEntitlement()).toBe(true);
+      const release = holdLogIn(w);
+      const link = linkUser('beto');
+      const b = track(purchaseUnlock(pkg));
+      await settle();
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+      release();
+      await link;
+      await settle();
+
+      expect(b.value).toEqual({status: 'success'});
+      expect(w.charges).toEqual(['beto']);
+    });
+  });
 });

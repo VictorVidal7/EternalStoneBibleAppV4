@@ -1165,6 +1165,68 @@ describe('R9-666 — el restore tardío de la cuenta que salió no le dice «ya 
   });
 });
 
+describe('R9-667 — quien toca un monto con su logIn en vuelo, y el logIn vuelve CON los extras, no pasa por la tienda', () => {
+  const es = require('../src/i18n/translations').translations.es;
+  const sdk = Purchases as unknown as {
+    logIn: jest.Mock;
+    purchasePackage: jest.Mock;
+    restorePurchases: jest.Mock;
+  };
+
+  beforeEach(async () => {
+    __resetForTests();
+    mockPurchases.__reset();
+    mockToast.success.mockClear();
+    mockToast.error.mockClear();
+    mockToast.info.mockClear();
+    await SecureStore.deleteItemAsync(ENTITLEMENT_CACHE_KEY);
+    __setApiKeyForTests('test-key');
+    await initialize();
+    mockPurchases.__setOfferings({
+      all: {default: {availablePackages: fakePackages}},
+    });
+  });
+
+  async function flush() {
+    for (let i = 0; i < 12; i++) {
+      await act(async () => {
+        await new Promise(r => setImmediate(r));
+      });
+    }
+  }
+
+  it('ana (ya tiene los extras) entra y toca un monto antes de que su logIn conteste: la hoja no llama a la tienda y le restaura (revisor D de la ola 4, D7)', async () => {
+    const view = renderSheet();
+    await flush();
+    let answer: (value: unknown) => void = () => undefined;
+    sdk.logIn.mockImplementationOnce(() => new Promise(res => (answer = res)));
+    // El restore con que la hoja contesta «alreadyOwned»: la foto de ana.
+    sdk.restorePurchases.mockResolvedValueOnce(activeEntitlementInfo);
+    let link: Promise<void> = Promise.resolve();
+    await act(async () => {
+      link = linkUser('ana');
+    });
+    fireEvent.press(view.getByText('$2.99'));
+    await flush();
+    // CONTROL de la carrera: la compra espera al logIn de ana (R9-593).
+    expect(sdk.logIn).toHaveBeenCalledWith('ana');
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    expect(sdk.restorePurchases).not.toHaveBeenCalled();
+
+    await act(async () => {
+      answer({customerInfo: activeEntitlementInfo});
+      await link;
+    });
+    await flush();
+
+    // Antes: la tienda se llamaba una vez.
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    expect(sdk.restorePurchases).toHaveBeenCalledTimes(1);
+    expect(mockToast.success).toHaveBeenCalledWith(es.offering.restoreSuccess);
+    expect(view.queryByText('$2.99')).toBeNull();
+  });
+});
+
 describe('R9-670 — purchasePackage no vuelve: un «Cerrar» que no suelta la guarda, y la respuesta tardía avisa', () => {
   const es = require('../src/i18n/translations').translations.es;
   const T = STORE_CALL_TIMEOUT_MS;
