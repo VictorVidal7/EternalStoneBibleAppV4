@@ -337,7 +337,11 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
                 backgroundColor: trimmed ? colors.success : colors.textTertiary,
               },
             ]}
-            onPress={onSave}
+            // R9-672 — like the chip (R9-564): an unchanged draft (trimmed,
+            // the same «changed» as the X and the back) closes without
+            // writing; saving it rewrote the note with a new updatedAt and,
+            // with an account, a sync write that could beat a real edit.
+            onPress={trimmed !== initialValue.trim() ? onSave : onClose}
             disabled={!trimmed}>
             <Text style={[styles.saveButtonText, {color: colors.onPrimary}]}>
               {t.notes.saveNote}

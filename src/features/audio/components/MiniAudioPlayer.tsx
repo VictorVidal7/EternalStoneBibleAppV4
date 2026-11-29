@@ -46,7 +46,11 @@ import {useTheme} from '../../../hooks/useTheme';
 import {useLanguage} from '../../../hooks/useLanguage';
 import {useReducedMotion} from '../../../hooks/useReducedMotion';
 import {getBookByName} from '../../../constants/bible';
-import {useFavorites} from '../../../context/FavoritesContext';
+import {
+  useFavorites,
+  favoriteRemovalLosses,
+} from '../../../context/FavoritesContext';
+import {ConfirmDialog} from '@components/ui/ConfirmDialog';
 import {matchingFavorite} from '../lib/playingFavorite';
 import {staticColors} from '../../../styles/designTokens';
 import {nextChapterTitle} from '../lib/chapterNavigation';
@@ -152,6 +156,13 @@ export const MiniAudioPlayer: React.FC<MiniAudioPlayerProps> = ({
   } = useAudioPlayer();
   const {isPremium} = usePremium();
   const {favorites, addFavorite, removeFavorite, isFavorite} = useFavorites();
+  // R9-661 — the favorite the heart would remove with a note or collections,
+  // waiting on its confirm, or null. Captured at the tap: the narration keeps
+  // advancing under the dialog, and confirm removes the one it named.
+  const [favoriteRemoval, setFavoriteRemoval] = useState<{
+    id: string;
+    message: string;
+  } | null>(null);
 
   // Localized reference for a verse index — fuels the scrubber's drag preview.
   const labelForIndex = useCallback(
@@ -381,6 +392,16 @@ export const MiniAudioPlayer: React.FC<MiniAudioPlayerProps> = ({
     if (!verse) return;
     const existing = matchingFavorite(favorites, verse);
     if (existing) {
+      // R9-661 — with a note (a migrated bookmark's label) or collections,
+      // ask first and name them, like the reader's heart (R9-658).
+      const losses = favoriteRemovalLosses(existing, t.favorites);
+      if (losses) {
+        setFavoriteRemoval({
+          id: existing.id,
+          message: `${t.favorites.deleteMessage} ${losses}`,
+        });
+        return;
+      }
       haptics.tap();
       await removeFavorite(existing.id);
     } else {
@@ -396,7 +417,7 @@ export const MiniAudioPlayer: React.FC<MiniAudioPlayerProps> = ({
         5,
       );
     }
-  }, [currentVerse, favorites, addFavorite, removeFavorite]);
+  }, [currentVerse, favorites, addFavorite, removeFavorite, t]);
 
   // Resolve a finished collapsed-bar drag (Sprint 75): swipe left = next
   // verse, right = previous. nextVerse/previousVerse haptic on their own; the
@@ -1107,6 +1128,25 @@ export const MiniAudioPlayer: React.FC<MiniAudioPlayerProps> = ({
           visible={guideVisible}
           onClose={() => setGuideVisible(false)}
           {...getFeatureGuideContent('audio', t)}
+        />
+
+        {/* R9-661 — the heart asks before a note or collections go with
+            the favorite (a Modal: over the player; back cancels). */}
+        <ConfirmDialog
+          visible={favoriteRemoval !== null}
+          title={t.favorites.deleteTitle}
+          message={favoriteRemoval?.message ?? ''}
+          confirmLabel={t.delete}
+          cancelLabel={t.cancel}
+          onConfirm={() => {
+            const pending = favoriteRemoval;
+            setFavoriteRemoval(null);
+            if (!pending) return;
+            haptics.tap();
+            void removeFavorite(pending.id).catch(() => undefined);
+          }}
+          onCancel={() => setFavoriteRemoval(null)}
+          destructive
         />
       </Animated.View>
     </GestureDetector>

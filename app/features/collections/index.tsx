@@ -59,7 +59,14 @@ export default function CollectionsBrowseScreen() {
   const handleOpen = useCallback(
     (name: string) => {
       haptics.tap();
-      router.push(`/features/collections/${encodeURIComponent(name)}` as never);
+      // R9-662 — encoded TWICE: expo-router decodes the segment twice (the
+      // path parser, then useLocalSearchParams), so a single encoding opened
+      // «Promesas %41» as «Promesas A». Every name comes back exact (measured
+      // with «%», «%25», «/», «?», «#», tildes, emoji); [name].tsx must not
+      // decode again (R9-467).
+      router.push(
+        `/features/collections/${encodeURIComponent(encodeURIComponent(name))}` as never,
+      );
     },
     [router],
   );
