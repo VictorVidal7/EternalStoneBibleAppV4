@@ -1163,6 +1163,64 @@ describe('R9-666 — el restore tardío de la cuenta que salió no le dice «ya 
     expect(view.queryByText('$2.99')).toBeNull();
     expect(view.queryByText(es.offering.notActivatedTitle)).toBeNull();
   });
+
+  it('lo mismo con el SDK en un $RCAnonymousID (quien SÍ pagó, instalación sin enlazar): la foto pedida como anónimo se descarta, la tienda se pregunta otra vez como ana, y el toque en un monto NO llama a la tienda (revisor D2 de la ola 4, X1)', async () => {
+    // Arranque en frío: el SDK sigue en su id anónimo; el listener de auth
+    // llega antes de initialize() y el logIn de ana no se pide (R9-135).
+    __resetForTests();
+    __setApiKeyForTests('test-key');
+    setSessionAccount('ana');
+    await linkUser('ana');
+    await initialize();
+    expect(sdk.logIn).not.toHaveBeenCalled();
+    const sdkId = Purchases as unknown as {getAppUserID: () => Promise<string>};
+    expect(await sdkId.getAppUserID()).toMatch(/^\$RCAnonymousID:/);
+
+    const view = renderSheet();
+    await flush();
+    jest.useFakeTimers({
+      doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'],
+    });
+    let answer: (info: unknown) => void = () => undefined;
+    sdk.restorePurchases.mockImplementationOnce(
+      () => new Promise(res => (answer = res)),
+    );
+    fireEvent.press(view.getByText(es.offering.restoreLink));
+    await flush();
+    await advance(30_000);
+    expect(mockToast.error).toHaveBeenCalledWith(es.offering.restoreError);
+
+    // El PRIMER logIn de la instalación: un evento de auth repetido, o el
+    // re-enlace de un canje.
+    sdk.logIn.mockResolvedValueOnce({customerInfo: noEntitlementInfo});
+    await act(async () => {
+      await linkUser('ana');
+    });
+    await flush();
+    expect(sdk.logIn).toHaveBeenCalledTimes(1);
+    fireEvent.press(view.getByText('$2.99'));
+    await flush();
+    // La compra espera al restore vivo (R9-655).
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    expect(sdk.restorePurchases).toHaveBeenCalledTimes(1);
+
+    // La tienda tiene la ofrenda de ana: se la reconoce a quien restaure.
+    sdk.restorePurchases.mockResolvedValue(activeEntitlementInfo);
+    await act(async () => {
+      answer(activeEntitlementInfo); // la foto pedida como anónimo
+    });
+    await flush();
+
+    // Antes: la foto se descartaba y nada más; la tienda se llamaba una vez
+    // («Gracias»), para quien ya había pagado.
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    // El restore vencido, su segunda pregunta como ana, y el restore con que
+    // la hoja contesta «alreadyOwned».
+    expect(sdk.restorePurchases).toHaveBeenCalledTimes(3);
+    expect(mockToast.success).toHaveBeenCalledWith(es.offering.restoreSuccess);
+    expect(view.queryByText('$2.99')).toBeNull();
+    expect(view.queryByText(es.offering.notActivatedTitle)).toBeNull();
+  });
 });
 
 describe('R9-667 — quien toca un monto con su logIn en vuelo, y el logIn vuelve CON los extras, no pasa por la tienda', () => {

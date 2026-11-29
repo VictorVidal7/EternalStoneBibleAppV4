@@ -73,8 +73,9 @@ const OFFERING_PRODUCT_IDS_EVER_SOLD: readonly string[] = [
  * session, the retry of a pending link: one deadline for all of it), the
  * re-read that confirms a purchase, and a restore, which has two in a row
  * since R9-593: the wait for the account link, then the store call (up to
- * twice this in all). The sheets hold their one-call guard until the call
- * returns (R9-576), so a call that never returned left them on «Procesando…»
+ * twice this in all; the store call asked a second time, R9-666, runs inside
+ * the deadline of the first). The sheets hold their one-call guard until the
+ * call returns (R9-576), so one that never returned left them on «Procesando…»
  * until the app restarted. NOT the purchase itself (`purchasePackage`): it
  * is the store's own payment screen, alive for as long as the reader takes,
  * and returning early would release the guard beside a live purchase (two
@@ -240,13 +241,22 @@ let answeredUid: string | null = null;
  * - the same uid as the logIn that answered: no change, the answer applies;
  * - any other id, a `$RCAnonymousID` included (what a logIn does with what
  *   was restored under one has not been measured on a device, R9-135): a
- *   change, the answer is dropped, as before;
+ *   change, the answer is dropped, as before (a restore then asks the store
+ *   once more for an answer asked on a `$RCAnonymousID`: askAgainOnceIf);
  * - no word from the SDK (an older SDK without the call, a rejection, or an
  *   answer that is not here yet when the store call is): unknown, and the
  *   answer is dropped, as before.
  * The SDK is asked and never waited for: nothing is added between the wait
  * for the session's link (settleSessionLink) and the store call, and a
  * getAppUserID() that never returns holds nothing.
+ *
+ * What this rests on: the SDK reads its id when it is ASKED. In the
+ * installed SDK getAppUserID() and the store call asked right after it go
+ * out in that order (read in its code, not measured on a device, and no
+ * test here can hold it). An SDK that read the id when it DELIVERS would
+ * name the customer the logIn moved it to: every first logIn would look
+ * like no change, and nothing would be dropped on a cold start (as before
+ * R9-666). To be read again when react-native-purchases is upgraded.
  */
 function customerAskedOn(Purchases: PurchasesStatic): () => string | null {
   const known = answeredUid;
@@ -287,9 +297,10 @@ let linkAnswersApplied = 0;
 /**
  * R9-655 — the store calls of restore() that have not come back, each as a
  * promise that settles (never rejects) when its call is done with, answer
- * applied. restore()'s deadline answers the sheet and releases its one-call
- * guard (R9-576) while `restorePurchases` can still be alive in the store: a
- * purchase waits for these before it charges (purchaseUnlock).
+ * applied (and the one more call of R9-666, when it is made: both are one
+ * entry here). restore()'s deadline answers the sheet and releases its
+ * one-call guard (R9-576) while `restorePurchases` can still be alive in the
+ * store: a purchase waits for these before it charges (purchaseUnlock).
  */
 const liveRestores = new Set<Promise<void>>();
 /**
@@ -989,6 +1000,28 @@ function keepAsLiveRestore<T>(work: Promise<T>): Promise<T> {
 }
 
 /**
+ * RevenueCat's own id for a customer nobody has named starts with this. (The
+ * SDK's isAnonymous() also takes for one the id an older SDK version cached;
+ * that one is not told apart here, and counts as any other id.)
+ */
+const ANONYMOUS_ID_PREFIX = '$RCAnonymousID';
+
+/**
+ * R9-666 — asks the store through `ask` and, if `ask` dropped its answer
+ * (`null`) and `mayAskAgain()` says so right then, asks once more, telling
+ * `ask` that it is the second time. Never a third: a second answer that is
+ * dropped stays dropped. A call that rejects is not asked again.
+ */
+async function askAgainOnceIf<T>(
+  mayAskAgain: () => boolean,
+  ask: (again: boolean) => Promise<T | null>,
+): Promise<T | null> {
+  const first = await ask(false);
+  if (first !== null || !mayAskAgain()) return first;
+  return ask(true);
+}
+
+/**
  * Restores a previous offering on a new install / device, via the store account.
  *
  * R9-16 — three answers, not two. This used to return `{unlocked: false}`
@@ -1009,6 +1042,9 @@ function keepAsLiveRestore<T>(work: Promise<T>): Promise<T> {
 export async function restore(): Promise<RestoreOutcome> {
   const Purchases = getPurchases();
   if (!configured || !Purchases) return {status: 'error'};
+  // R9-666 — the account in session when this restore is asked for: the only
+  // one the store is ever asked a second time for (fromStore, below).
+  const askedBy = sessionUid;
   try {
     // R9-135 — a restore hands the purchases to the current customer: the
     // account change that is still pending gets one more try first.
@@ -1055,17 +1091,45 @@ export async function restore(): Promise<RestoreOutcome> {
     // the SDK was on another customer when the store was asked
     // (customerAskedOn): the restore of an account the SDK was already on
     // is applied, and a purchase that waited for it is not charged.
+    // One dropped answer is asked for again: the one the store was asked
+    // while the SDK itself said it was on a `$RCAnonymousID`, when the logIn
+    // that answered meanwhile is the one of the account that asked for this
+    // restore. Nobody left and nobody came in: the reader who asked was
+    // named to RevenueCat for the first time. Left at the drop, the restore
+    // of someone who had paid ended as `'error'`, and a tap on a tier while
+    // it was still alive went to the store. The picture asked as the
+    // anonymous id is still NOT applied (whose it is has not been measured
+    // on a device, R9-135): the store is asked once more, now as the
+    // customer RevenueCat is on. Only while the account in session is still
+    // the one that asked and RevenueCat answers for it (a logIn answered, so
+    // it is an account, never nobody): otherwise it would restore for
+    // someone who did not ask. That second answer is dropped by the same
+    // rule as the first, and also if the account that asked is no longer the
+    // one in session when it is back, whether or not the logIn of whoever
+    // came in has answered: it was asked for that reader and nobody else. An
+    // answer asked on another account, or with no word from the SDK, is
+    // dropped and that is all, as before. Once: there is no third call. And
+    // no new deadline: the second call runs inside the deadline of the first
+    // and is the same live restore, so a purchase waits for both; one that
+    // never returns holds what a first call that never returns already held.
     const fromStore = async (): Promise<RestoreOutcome> => {
+      let sdkWasOn: string | null = null;
+      const sameReaderJustNamed = () =>
+        sdkWasOn?.startsWith(ANONYMOUS_ID_PREFIX) === true &&
+        sessionUid === askedBy &&
+        answeredUid === askedBy;
       const info = await keepAsLiveRestore(
-        (async () => {
+        askAgainOnceIf(sameReaderJustNamed, async again => {
           const whoWasAsked = customerAskedOn(Purchases);
           const answered = await Purchases.restorePurchases();
           const askedOn = whoWasAsked();
+          sdkWasOn = askedOn;
           if (answeredUid !== askedOn) return null;
+          if (again && sessionUid !== askedBy) return null;
           newerAnswers += 1;
           await handleCustomerInfo(answered);
           return answered;
-        })(),
+        }),
       );
       if (info === null) {
         logger.warn(

@@ -3134,24 +3134,427 @@ describe('R9-666 — la respuesta de un restore o de refreshEntitlement no se ap
         expect(w.charges).toEqual(['ana']);
       });
 
-      it('LO QUE NO CUBRE (R9-135, sin medir en aparato) — el SDK estaba en un $RCAnonymousID: se descarta como antes («error»), y el reintento restaura', async () => {
-        const w = world('$RCAnonymousID:x');
-        await coldStartWithAnaInSession();
-        const answer = holdRestoreOf(w);
-        const r = track(restore());
-        await settle();
-        expect(w.restoredAs).toEqual(['$RCAnonymousID:x']);
+      // Revisor D2 de la ola 4, X1. Aqui estaba «LO QUE NO CUBRE (R9-135, sin
+      // medir en aparato) — el SDK estaba en un $RCAnonymousID: se descarta
+      // como antes («error»), y el reintento restaura». Fijaba el descarte y
+      // nada mas: el restore de quien ya pago terminaba en «error», y con ese
+      // restore vencido y vivo un toque en un monto iba a la tienda. La foto
+      // pedida como anonimo se sigue descartando; lo nuevo es que la tienda
+      // se pregunta UNA vez mas, como la cuenta que pidio el restore.
+      describe('el SDK estaba en un $RCAnonymousID y el logIn que contesta es el de la cuenta que pidio el restore (X1)', () => {
+        const ANON = '$RCAnonymousID:x';
+        /**
+         * La tienda tiene la ofrenda: un restore se la deja al cliente en que
+         * esta el SDK, sea quien sea (el modelo de la sonda del revisor D2).
+         */
+        function storeHoldsTheOffering(w: ReturnType<typeof world>) {
+          sdk.restorePurchases.mockImplementation(async () => {
+            w.restoredAs.push(w.user);
+            w.customers[w.user] = active;
+            return active;
+          });
+        }
+        /** Frio, SDK anonimo, ana en sesion; su restore queda en vuelo. */
+        async function anaRestoresOnAnAnonymousSdk(
+          w: ReturnType<typeof world>,
+        ) {
+          await coldStartWithAnaInSession();
+          const answer = holdRestoreOf(w);
+          const r = track(restore());
+          await settle();
+          // El control de la carrera: se pregunto como el anonimo, y nada mas.
+          expect(w.restoredAs).toEqual([ANON]);
+          expect(sdk.logIn).not.toHaveBeenCalled();
+          return {answer, r};
+        }
+        const twoAssumptions: [string, boolean][] = [
+          ['supuesto A de R9-135 (el logIn UNE lo del anonimo a ana)', true],
+          ['supuesto B de R9-135 (el logIn NO lo une)', false],
+        ];
 
-        await linkUser('ana');
-        answer(active);
-        await settle();
-        expect(r.value).toEqual({status: 'error'});
-        expect(getLastKnownEntitlement()).toBe(false);
+        describe.each(twoAssumptions)('%s', (_label, merges) => {
+          it('con el restore en vuelo: «restored», con los extras, y la lectura siguiente no los apaga', async () => {
+            const w = world(ANON);
+            storeHoldsTheOffering(w);
+            const {answer, r} = await anaRestoresOnAnAnonymousSdk(w);
 
-        w.customers.ana = active;
-        await expect(restore()).resolves.toEqual({status: 'restored'});
-        expect(w.restoredAs).toEqual(['$RCAnonymousID:x', 'ana']);
-        expect(getLastKnownEntitlement()).toBe(true);
+            await linkUser('ana'); // el PRIMER logIn de la instalacion
+            expect(sdk.logIn).toHaveBeenCalledTimes(1);
+            expect(getLastKnownEntitlement()).toBe(false);
+            expect(r.value).toBeUndefined();
+            expect(sdk.restorePurchases).toHaveBeenCalledTimes(1);
+            w.customers[ANON] = active;
+            if (merges) w.customers.ana = active;
+            answer(active); // la foto pedida como anonimo
+            await settle();
+
+            // Antes: «error», extras apagados, y habia que restaurar a mano.
+            expect(r.value).toEqual({status: 'restored'});
+            expect(w.restoredAs).toEqual([ANON, 'ana']);
+            expect(getLastKnownEntitlement()).toBe(true);
+            await expect(getCachedEntitlement()).resolves.toBe(true);
+
+            await refreshEntitlement();
+            expect(getLastKnownEntitlement()).toBe(true);
+          });
+
+          it('con el restore vencido y vivo, y ana toca un monto: «alreadyOwned», y la tienda no se llama', async () => {
+            const w = world(ANON);
+            storeHoldsTheOffering(w);
+            await coldStartWithAnaInSession();
+            jest.useFakeTimers();
+            const answer = holdRestoreOf(w);
+            const r = track(restore());
+            await jest.advanceTimersByTimeAsync(T);
+            expect(r.value).toEqual({status: 'error'});
+            expect(w.restoredAs).toEqual([ANON]);
+
+            await linkUser('ana');
+            expect(sdk.logIn).toHaveBeenCalledTimes(1);
+            const b = track(purchaseUnlock(pkg));
+            await jest.advanceTimersByTimeAsync(5_000);
+            // La compra espera al restore vivo (R9-655).
+            expect(b.value).toBeUndefined();
+            expect(sdk.purchasePackage).not.toHaveBeenCalled();
+            expect(sdk.restorePurchases).toHaveBeenCalledTimes(1);
+
+            w.customers[ANON] = active;
+            if (merges) w.customers.ana = active;
+            answer(active);
+            await jest.advanceTimersByTimeAsync(0);
+            // Antes: «success», la tienda llamada una vez y cobrado a ana, que
+            // ya habia pagado.
+            expect(b.value).toEqual({status: 'alreadyOwned'});
+            expect(sdk.purchasePackage).not.toHaveBeenCalled();
+            expect(w.charges).toEqual([]);
+            expect(w.restoredAs).toEqual([ANON, 'ana']);
+            expect(getLastKnownEntitlement()).toBe(true);
+
+            // Lo que hace la hoja ante «alreadyOwned»: restaura, ya como ana.
+            jest.useRealTimers();
+            await expect(restore()).resolves.toEqual({status: 'restored'});
+            expect(sdk.purchasePackage).not.toHaveBeenCalled();
+          });
+        });
+
+        it('la foto pedida como anonimo NO se aplica: trae extras, la tienda no tiene nada para ana, y ana no los ve ni un momento («notFound»)', async () => {
+          const w = world(ANON);
+          const {answer, r} = await anaRestoresOnAnAnonymousSdk(w);
+          const seen: boolean[] = [];
+          onEntitlementChange(unlocked => seen.push(unlocked));
+
+          await linkUser('ana');
+          w.customers[ANON] = active;
+          answer(active); // la foto del anonimo, CON extras
+          await settle();
+
+          expect(w.restoredAs).toEqual([ANON, 'ana']);
+          expect(r.value).toEqual({status: 'notFound'});
+          expect(getLastKnownEntitlement()).toBe(false);
+          await expect(getCachedEntitlement()).resolves.toBe(false);
+          expect(seen).toEqual([]);
+        });
+
+        it('quien canjeo un codigo conserva los extras: la foto del anonimo llega SIN ellos, no los apaga, y la tienda preguntada como ana dice «restored»', async () => {
+          const w = world(ANON, {ana: active}); // el grant del canje esta en ana
+          const {answer, r} = await anaRestoresOnAnAnonymousSdk(w);
+
+          await linkUser('ana');
+          expect(getLastKnownEntitlement()).toBe(true);
+          const seen: boolean[] = [];
+          onEntitlementChange(unlocked => seen.push(unlocked));
+          answer(inactive); // la foto del anonimo: nada
+          await settle();
+
+          expect(w.restoredAs).toEqual([ANON, 'ana']);
+          expect(r.value).toEqual({status: 'restored'});
+          expect(getLastKnownEntitlement()).toBe(true);
+          await expect(getCachedEntitlement()).resolves.toBe(true);
+          expect(seen).toEqual([]);
+        });
+
+        it('CONTROL — quien nunca pago: la tienda, preguntada otra vez como ana, no tiene nada («notFound»), y una compra despues se cobra una vez', async () => {
+          const w = world(ANON);
+          const {answer, r} = await anaRestoresOnAnAnonymousSdk(w);
+
+          await linkUser('ana');
+          answer(inactive);
+          await settle();
+          expect(w.restoredAs).toEqual([ANON, 'ana']);
+          expect(r.value).toEqual({status: 'notFound'});
+          expect(getLastKnownEntitlement()).toBe(false);
+
+          await expect(purchaseUnlock(pkg)).resolves.toEqual({
+            status: 'success',
+          });
+          expect(w.charges).toEqual(['ana']);
+        });
+
+        describe('la segunda pregunta es el mismo restore «vivo» (el camino 3)', () => {
+          it.each([
+            ['CON la ofrenda: «alreadyOwned», sin llamar a la tienda', true],
+            ['SIN nada (nunca pago): se cobra una vez', false],
+          ])(
+            'una compra hecha MIENTRAS corre la espera, y no se cobra a su lado — la segunda respuesta llega %s',
+            async (_label, paid) => {
+              const w = world(ANON);
+              const {answer, r} = await anaRestoresOnAnAnonymousSdk(w);
+              await linkUser('ana');
+              const answerAgain = holdRestoreOf(w);
+              answer(paid ? active : inactive);
+              await settle();
+              // La segunda pregunta ya salio, como ana, y sigue en vuelo.
+              expect(w.restoredAs).toEqual([ANON, 'ana']);
+              expect(r.value).toBeUndefined();
+
+              const b = track(purchaseUnlock(pkg));
+              await settle();
+              await settle();
+              expect(b.value).toBeUndefined();
+              expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+              if (paid) w.customers.ana = active;
+              answerAgain(paid ? active : inactive);
+              await settle();
+              await settle();
+              expect(r.value).toEqual({status: paid ? 'restored' : 'notFound'});
+              expect(b.value).toEqual({
+                status: paid ? 'alreadyOwned' : 'success',
+              });
+              expect(w.charges).toEqual(paid ? [] : ['ana']);
+              expect(sdk.restorePurchases).toHaveBeenCalledTimes(2);
+            },
+          );
+
+          it('si la segunda pregunta NO vuelve: restore() contesta «error» en el plazo que ya tenia (no corre uno nuevo), y las compras esperan su plazo sin llamar a la tienda', async () => {
+            const w = world(ANON);
+            await coldStartWithAnaInSession();
+            jest.useFakeTimers();
+            const answer = holdRestoreOf(w);
+            const r = track(restore());
+            await jest.advanceTimersByTimeAsync(0);
+            await linkUser('ana');
+            await jest.advanceTimersByTimeAsync(10_000);
+            const answerAgain = holdRestoreOf(w);
+            answer(active); // a los 10 s; la segunda pregunta sale ahora
+            await jest.advanceTimersByTimeAsync(0);
+            expect(w.restoredAs).toEqual([ANON, 'ana']);
+            expect(r.value).toBeUndefined();
+
+            // El plazo es el del restore, contado desde la PRIMERA pregunta.
+            await jest.advanceTimersByTimeAsync(T - 10_000 - 1);
+            expect(r.value).toBeUndefined();
+            await jest.advanceTimersByTimeAsync(1);
+            expect(r.value).toEqual({status: 'error'});
+
+            // Sigue vivo: una compra lo espera, y a su plazo es un error que
+            // no cobro nada.
+            const b1 = track(purchaseUnlock(pkg));
+            await jest.advanceTimersByTimeAsync(T - 1);
+            expect(b1.value).toBeUndefined();
+            await jest.advanceTimersByTimeAsync(1);
+            expect(b1.value).toEqual({status: 'error', message: 'Timed out'});
+            expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+            // Y cuando por fin vuelve, con la ofrenda, la compra que esperaba
+            // no se cobra.
+            const b2 = track(purchaseUnlock(pkg));
+            await jest.advanceTimersByTimeAsync(5_000);
+            expect(b2.value).toBeUndefined();
+            w.customers.ana = active;
+            answerAgain(active);
+            await jest.advanceTimersByTimeAsync(0);
+            expect(b2.value).toEqual({status: 'alreadyOwned'});
+            expect(sdk.purchasePackage).not.toHaveBeenCalled();
+            expect(sdk.restorePurchases).toHaveBeenCalledTimes(2);
+          });
+
+          it.each([
+            ['y su logIn contesta antes que la tienda', true],
+            ['y su logIn todavia NO contesto (RevenueCat sigue en ana)', false],
+          ])(
+            'la cuenta cambia DURANTE la segunda pregunta: ana sale, entra beto %s: esa respuesta se descarta, no hay tercera, y beto no ve los extras de ana ni un momento',
+            async (_label, logInAnswersFirst) => {
+              const w = world(ANON);
+              const {answer, r} = await anaRestoresOnAnAnonymousSdk(w);
+              await linkUser('ana');
+              const answerAgain = holdRestoreOf(w);
+              answer(active);
+              await settle();
+              expect(w.restoredAs).toEqual([ANON, 'ana']);
+              const seen: boolean[] = [];
+              onEntitlementChange(unlocked => seen.push(unlocked));
+
+              await forgetSessionAccount();
+              // El logIn de beto: el SDK cambia de cliente recien al contestar.
+              let logInAnswers: () => void = () => undefined;
+              sdk.logIn.mockImplementationOnce(
+                (uid: string) =>
+                  new Promise(res => {
+                    logInAnswers = () => {
+                      w.user = uid;
+                      res({customerInfo: inactive});
+                    };
+                  }),
+              );
+              const link = linkUser('beto');
+              await settle();
+              if (logInAnswersFirst) {
+                logInAnswers();
+                await link;
+              }
+              expect(w.user).toBe(logInAnswersFirst ? 'beto' : 'ana');
+              w.customers.ana = active;
+              answerAgain(active); // la ofrenda de ana
+              await settle();
+              await settle();
+
+              expect(r.value).toEqual({status: 'error'});
+              expect(sdk.restorePurchases).toHaveBeenCalledTimes(2);
+              expect(w.restoredAs).toEqual([ANON, 'ana']);
+              expect(getLastKnownEntitlement()).toBe(false);
+              logInAnswers();
+              await link;
+              expect(seen).toEqual([]);
+              await expect(getCachedEntitlement()).resolves.toBe(false);
+              // Y a beto, que nunca pago, se le cobra lo que pide, una vez.
+              await expect(purchaseUnlock(pkg)).resolves.toEqual({
+                status: 'success',
+              });
+              expect(w.charges).toEqual(['beto']);
+            },
+          );
+
+          it('ana sale DURANTE la segunda pregunta y no entra nadie: tambien se descarta («error»); se pregunto para ana en sesion, y ya no lo esta', async () => {
+            const w = world(ANON);
+            const {answer, r} = await anaRestoresOnAnAnonymousSdk(w);
+            await linkUser('ana');
+            const answerAgain = holdRestoreOf(w);
+            answer(active);
+            await settle();
+            expect(w.restoredAs).toEqual([ANON, 'ana']);
+
+            await forgetSessionAccount();
+            w.customers.ana = active;
+            answerAgain(active);
+            await settle();
+            await settle();
+
+            expect(r.value).toEqual({status: 'error'});
+            expect(sdk.restorePurchases).toHaveBeenCalledTimes(2);
+            expect(getLastKnownEntitlement()).toBe(false);
+          });
+
+          it.each([
+            [
+              'FALLA',
+              () =>
+                sdk.restorePurchases.mockRejectedValueOnce({
+                  code: '10',
+                  message: 'network',
+                }),
+            ],
+            [
+              'contesta ILEGIBLE',
+              () => sdk.restorePurchases.mockResolvedValueOnce({}),
+            ],
+          ])(
+            'si la segunda pregunta %s: «error», como un restore que falla, y los extras que estaban no se apagan',
+            async (_label, breakTheSecondCall) => {
+              // Los extras ya estaban: la foto del anonimo al arrancar, y el
+              // logIn de ana los trae (supuesto A).
+              const w = world(ANON, {[ANON]: active, ana: active});
+              const {answer, r} = await anaRestoresOnAnAnonymousSdk(w);
+              expect(getLastKnownEntitlement()).toBe(true);
+              await linkUser('ana');
+              breakTheSecondCall();
+              answer(active);
+              await settle();
+              await settle();
+
+              expect(sdk.restorePurchases).toHaveBeenCalledTimes(2);
+              expect(r.value).toEqual({status: 'error'});
+              expect(getLastKnownEntitlement()).toBe(true);
+              await expect(getCachedEntitlement()).resolves.toBe(true);
+            },
+          );
+        });
+
+        describe('NO se pregunta otra vez si quien esta en sesion ya no es quien pidio el restore, o RevenueCat no contesta por esa cuenta: «error», como antes', () => {
+          it('ana salio antes de que contestara y no entro nadie (RevenueCat queda en ana)', async () => {
+            const w = world(ANON);
+            storeHoldsTheOffering(w);
+            const {answer, r} = await anaRestoresOnAnAnonymousSdk(w);
+            await linkUser('ana');
+            await forgetSessionAccount();
+            answer(active);
+            await settle();
+            await settle();
+
+            expect(r.value).toEqual({status: 'error'});
+            expect(w.restoredAs).toEqual([ANON]);
+            expect(getLastKnownEntitlement()).toBe(false);
+          });
+
+          it('ana salio y entro beto, cuyo logIn FALLA (RevenueCat sigue en ana): beto no recibe la ofrenda de la tienda a nombre de ana', async () => {
+            const w = world(ANON);
+            storeHoldsTheOffering(w);
+            const {answer, r} = await anaRestoresOnAnAnonymousSdk(w);
+            await linkUser('ana');
+            await forgetSessionAccount();
+            sdk.logIn.mockRejectedValueOnce({code: '10', message: 'network'});
+            await linkUser('beto');
+            expect(w.user).toBe('ana');
+            answer(active);
+            await settle();
+            await settle();
+
+            expect(r.value).toEqual({status: 'error'});
+            expect(w.restoredAs).toEqual([ANON]);
+            expect(getLastKnownEntitlement()).toBe(false);
+          });
+
+          it('ana esta otra vez en sesion pero RevenueCat quedo en beto (ana, beto, y el segundo logIn de ana FALLA): no se restaura a nombre de beto', async () => {
+            const w = world(ANON);
+            storeHoldsTheOffering(w);
+            const {answer, r} = await anaRestoresOnAnAnonymousSdk(w);
+            await linkUser('ana');
+            await forgetSessionAccount();
+            await linkUser('beto');
+            await forgetSessionAccount();
+            sdk.logIn.mockRejectedValueOnce({code: '10', message: 'network'});
+            await linkUser('ana');
+            expect(w.user).toBe('beto');
+            answer(active);
+            await settle();
+            await settle();
+
+            expect(r.value).toEqual({status: 'error'});
+            expect(w.restoredAs).toEqual([ANON]);
+            expect(w.customers.beto).toBeUndefined();
+            expect(getLastKnownEntitlement()).toBe(false);
+          });
+
+          it('nadie en sesion al pedirlo (instalacion nueva) y entra beto: lo restaurado como anonimo no se le pregunta a nombre de beto', async () => {
+            const w = world(ANON);
+            storeHoldsTheOffering(w);
+            await initialize();
+            const answer = holdRestoreOf(w);
+            const r = track(restore());
+            await settle();
+            expect(w.restoredAs).toEqual([ANON]);
+
+            await linkUser('beto');
+            expect(sdk.logIn).toHaveBeenCalledTimes(1);
+            answer(active);
+            await settle();
+            await settle();
+
+            expect(r.value).toEqual({status: 'error'});
+            expect(w.restoredAs).toEqual([ANON]);
+            expect(getLastKnownEntitlement()).toBe(false);
+          });
+        });
       });
 
       describe.each([
