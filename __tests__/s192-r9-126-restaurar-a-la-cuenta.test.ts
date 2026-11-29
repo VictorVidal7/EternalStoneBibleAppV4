@@ -2427,9 +2427,11 @@ describe('R9-126 opción B — restaurar un respaldo lleva lo restaurado a la cu
         it('el push falla y el usuario repasa la tarjeta otra vez antes de que el `multiSet` falle: esa edición no es del import, se queda y sube', async () => {
           const uid = 'u-668-vuelo-edita';
           const {A, push} = await conElPushEnVuelo(uid);
+          let trasElPush: string[] = [];
           const r = await importaYElMultiSetFalla(A, async () => {
             push.mal();
             await settle();
+            trasElPush = delMazo(A);
             relojes.despues = selloDe() + 1;
             const otraVez = remotos('N2', relojes.despues).memoryCards;
             await mazoEspejo.applyRemoteUpsert(CARTA_ID, otraVez as never);
@@ -2442,13 +2444,20 @@ describe('R9-126 opción B — restaurar un respaldo lleva lo restaurado a la cu
           // import encoló, `withdraw` se llevaba esta edición: `alVolver` con
           // `L@hace5min`, y `N2@despues` no subía nunca.
           expect({
+            retenidos: push.retenidos,
             ...r,
+            trasElPush,
             subidasDelMazo: subidasDelMazo(),
             local: await estadoA(),
             nube: await estadoNube(uid),
             cola: estadoCola(A),
           }).toEqual({
+            // CONTROL: el push salió, el import ocupó su hueco, y el intento
+            // fallido se contó sobre la entrada del respaldo antes de que el
+            // usuario editara.
+            retenidos: 1,
             enLaPuerta: {cola: [`${uid}/W@sello intentos=0`], subidas: []},
+            trasElPush: [`${uid}/W@sello intentos=1`],
             fallo: true,
             alVolver: [`${uid}/N2@despues intentos=0`],
             subidasDelMazo: ['N2@despues'],
@@ -2476,13 +2485,16 @@ describe('R9-126 opción B — restaurar un respaldo lleva lo restaurado a la cu
           // Con la marca puesta después de mirar la sesión: `alVolver` con
           // `L@hace5min`, que sube otra vez cuando la cuenta vuelve.
           expect({
+            retenidos: push.retenidos,
             ...r,
             sinSesion,
             subidasDelMazo: subidasDelMazo(),
             nube: await estadoNube(uid),
             cola: estadoCola(A),
           }).toEqual({
-            // CONTROL: sin sesión, el import encoló para la dueña del almacén.
+            // CONTROL: el push salió antes del `stop()`, y sin sesión el
+            // import encoló para la dueña del almacén.
+            retenidos: 1,
             enLaPuerta: {cola: [`${uid}/W@sello intentos=0`], subidas: []},
             fallo: true,
             alVolver: [],
