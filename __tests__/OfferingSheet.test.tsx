@@ -705,6 +705,27 @@ describe('R9-418 — la hoja no se sale de la pantalla por arriba', () => {
     expect(insideScroll(view.getByText('Cerrar'))).toBe(false);
     expect(sheetMaxHeight(view.UNSAFE_getByType(ScrollView))).toBeDefined();
   });
+
+  // R9-676 — with the system font at its maximum, «MX$119.00» split in two
+  // lines (display cap 1.3) and the taller row took its height from the
+  // extras above. Jest has no layout engine: this pins the PROPERTY (each
+  // amount at the plain size, never cut short), not the drawing.
+  it('R9-676 — los montos no crecen con la letra del sistema ni se cortan, y siguen fuera del scroll', async () => {
+    __setApiKeyForTests('test-key');
+    await initialize();
+    mockPurchases.__setOfferings({
+      all: {default: {availablePackages: fakePackages}},
+    });
+    const view = renderSheet();
+    await view.findByText('$0.99');
+
+    for (const pkg of fakePackages) {
+      const amount = view.getByText(pkg.product.priceString);
+      expect(amount.props.maxFontSizeMultiplier).toBe(1);
+      expect(amount.props.numberOfLines).toBeUndefined();
+      expect(insideScroll(amount)).toBe(false);
+    }
+  });
 });
 
 describe('R9-576 — dos toques en el mismo cuadro, una sola llamada a la tienda', () => {
