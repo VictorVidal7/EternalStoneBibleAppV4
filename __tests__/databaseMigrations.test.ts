@@ -94,6 +94,19 @@ class FakeBibleDb {
   /** `null` means "table does not exist yet" (mirrors a real missing table). */
   favorites: FavoriteRow[] | null = [];
   notes: NoteRow[] | null = [];
+  /** The columns of that `notes` table: it exists from the start (`notes`
+   *  above is `[]`, not `null`), made by a release before R9-56, so
+   *  `CREATE TABLE IF NOT EXISTS` leaves it as it was. */
+  noteColumns = new Set([
+    'id',
+    'book_name',
+    'chapter',
+    'verse',
+    'verse_text',
+    'note',
+    'created_at',
+    'updated_at',
+  ]);
   highlights: HighlightRow[] | null = null;
   bookmarks: BookmarkRow[] | null = null;
   readingProgress: {
@@ -127,6 +140,16 @@ class FakeBibleDb {
         /^CREATE\s+(?:TABLE|VIRTUAL TABLE)\s+IF NOT EXISTS\s+(\w+)/i,
       );
       if (tableMatch) this.createdTableNames.add(tableMatch[1]);
+      return {changes: 0, lastInsertRowId: 0};
+    }
+
+    // ── createSchema's R9-56 columns: real SQLite refuses a column twice ──
+    const added = s.match(/^ALTER TABLE notes ADD COLUMN (\w+)/i);
+    if (added) {
+      if (this.noteColumns.has(added[1])) {
+        throw new Error(`duplicate column name: ${added[1]}`);
+      }
+      this.noteColumns.add(added[1]);
       return {changes: 0, lastInsertRowId: 0};
     }
 
@@ -257,6 +280,9 @@ class FakeBibleDb {
 
   async getAllAsync<T>(sql: string): Promise<T[]> {
     const s = sql.trim();
+    if (/^PRAGMA table_info\(notes\)/i.test(s)) {
+      return [...this.noteColumns].map(name => ({name})) as unknown as T[];
+    }
     if (
       /^SELECT book_name,\s*chapter,\s*verse,\s*text,\s*created_at\s+FROM\s+bookmarks/i.test(
         s,
@@ -629,6 +655,14 @@ describe('createSchema (idempotent bootstrap)', () => {
   it('running it twice in a row does not throw (every CREATE uses IF NOT EXISTS)', async () => {
     const {db} = makeDb();
     await privateApi(db).createSchema();
+    await expect(privateApi(db).createSchema()).resolves.not.toThrow();
+  });
+
+  it('R9-56: a `notes` table from before gets `version` and `verse_end` once (a second ALTER would throw)', async () => {
+    const {db, fake} = makeDb();
+    await privateApi(db).createSchema();
+    expect(fake.noteColumns.has('version')).toBe(true);
+    expect(fake.noteColumns.has('verse_end')).toBe(true);
     await expect(privateApi(db).createSchema()).resolves.not.toThrow();
   });
 

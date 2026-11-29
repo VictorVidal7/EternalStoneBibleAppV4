@@ -172,6 +172,15 @@ class FakeVersesDb {
     await fn();
   }
 
+  /** createSchema() asks which columns `notes` has (R9-56) — here, the table
+   *  it has just created, with both of the new ones: nothing to alter. */
+  async getAllAsync<T>(sql: string): Promise<T[]> {
+    if (/^PRAGMA table_info\(notes\)/i.test(sql.trim())) {
+      return [{name: 'version'}, {name: 'verse_end'}] as unknown as T[];
+    }
+    throw new Error(`FakeVersesDb.getAllAsync: unhandled query: ${sql}`);
+  }
+
   /** createSchema() calls migrateBookmarksToFavorites(), which checks for a
    *  legacy `bookmarks` table via sqlite_master — always absent here. */
   async getFirstAsync<T>(sql: string): Promise<T | null> {

@@ -33,6 +33,14 @@ export interface Note {
   note: string;
   createdAt: string;
   updatedAt: string;
+  /**
+   * R9-56 — the version `text` was quoted from (a `BIBLE_VERSIONS` id), and
+   * the last verse of the quote when it is a run of two or more. `null` (or
+   * absent) is «not known»: a note written before these existed whose text
+   * matches no installed version. Nothing guesses it.
+   */
+  version?: string | null;
+  verseEnd?: number | null;
 }
 
 export interface ReadingProgress {

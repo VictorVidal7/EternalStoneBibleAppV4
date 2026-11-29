@@ -5,12 +5,15 @@ import {Platform} from 'react-native';
 import {Directory, File, Paths} from 'expo-file-system';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {BibleVerse, Note, ReadingProgress} from '../../types/bible';
-import {BIBLE_VERSIONS, canonicalBookName} from '../../constants/bible';
+import {
+  BIBLE_VERSIONS,
+  canonicalBookName,
+  getBookByName,
+} from '../../constants/bible';
 import {
   isVerseNoteId,
   mergeVerseNotes,
   verseNoteId,
-  type VerseNoteRow,
 } from '../notes/verseNoteKey';
 import {
   normalizePackPath,
@@ -351,7 +354,60 @@ export interface NotesFold {
 }
 
 const NOTE_COLUMNS = `id, book_name as book, chapter, verse, verse_text as text, note,
-              created_at as createdAt, updated_at as updatedAt`;
+              created_at as createdAt, updated_at as updatedAt,
+              version, verse_end as verseEnd`;
+
+/** R9-56 — the two columns a `notes` table made before them lacks. */
+const NOTE_QUOTE_COLUMNS: ReadonlyArray<readonly [string, string]> = [
+  ['version', 'TEXT'],
+  ['verse_end', 'INTEGER'],
+];
+
+/** R9-56 — what `fillNoteVersions` did (the caller may log or report it). */
+export interface NoteVersionFill {
+  /** Rows whose `version` it wrote. */
+  filled: number;
+  /** Of those, the ones whose text is the same in several versions of one
+   *  language: the first of the catalog was taken. */
+  tied: number;
+  /** Rows left in NULL: the text is no installed version's, word for word. */
+  unmatched: number;
+}
+
+/**
+ * R9-56 — whether `quote` is, word for word, `verse` as `byVerse` has it (one
+ * version's verses of the chapter): the verse's text alone (lectio, and the
+ * reader of old), or the lines the reader joins for a selection (`16. …`, one
+ * per verse, the first being `verse`). `null`: it is not. `verseEnd` is the
+ * last verse when the quote is a run of two or more, with no gap.
+ */
+function matchQuote(
+  quote: string,
+  verse: number,
+  byVerse: ReadonlyMap<number, string>,
+): {verseEnd: number | null} | null {
+  const first = byVerse.get(verse);
+  if (first === undefined) return null;
+  if (quote === first) return {verseEnd: null};
+  const head = `${verse}. ${first}`;
+  if (!quote.startsWith(head)) return null;
+  let rest = quote.slice(head.length);
+  let last = verse;
+  let run = true;
+  while (rest.length > 0) {
+    const next = /^\n(\d+)\. /.exec(rest);
+    if (!next) return null;
+    const num = Number(next[1]);
+    const text = byVerse.get(num);
+    if (num <= last || text === undefined) return null;
+    const line = `\n${num}. ${text}`;
+    if (!rest.startsWith(line)) return null;
+    if (num !== last + 1) run = false;
+    last = num;
+    rest = rest.slice(line.length);
+  }
+  return {verseEnd: run && last > verse ? last : null};
+}
 
 class BibleDatabase {
   private db: SQLite.SQLiteDatabase | null = null;
@@ -441,6 +497,13 @@ class BibleDatabase {
       await this.seedDictionaryV1IfNeeded();
       await this.seedDictionaryV2IfNeeded();
       await this.seedWebTextIfNeeded();
+      // R9-56 — after the verses are in place. Never fatal: a note without
+      // its version reads as it always did.
+      try {
+        await this.fillNoteVersions();
+      } catch (error) {
+        console.warn('⚠️ fillNoteVersions failed (non-fatal)', error);
+      }
 
       this.initialized = true;
       console.log('✅ Database initialized successfully');
@@ -576,9 +639,12 @@ class BibleDatabase {
         verse_text TEXT NOT NULL,
         note TEXT NOT NULL,
         created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL
+        updated_at TEXT NOT NULL,
+        version TEXT,
+        verse_end INTEGER
       )
     `);
+    await this.ensureNoteQuoteColumns();
 
     // Tabla reading_progress
     await db.runAsync(`
@@ -2135,6 +2201,122 @@ class BibleDatabase {
   }
 
   /**
+   * R9-56 — a `notes` table made before `version` and `verse_end` (every
+   * install up to here, and the seeded `bible.db`) gets them: one `ALTER
+   * TABLE … ADD COLUMN` per missing column, each atomic. Both are nullable
+   * with no default, so no row is rewritten and none changes: the old notes
+   * read NULL, «not known». A start that dies between the two finds one
+   * missing on the next and adds it.
+   */
+  private async ensureNoteQuoteColumns(): Promise<void> {
+    const db = this.getDb();
+    const columns = await db.getAllAsync<{name: string}>(
+      'PRAGMA table_info(notes)',
+    );
+    const present = new Set((columns ?? []).map(c => c.name));
+    for (const [name, type] of NOTE_QUOTE_COLUMNS) {
+      if (present.has(name)) continue;
+      await db.runAsync(`ALTER TABLE notes ADD COLUMN ${name} ${type}`);
+    }
+  }
+
+  /**
+   * R9-56 — the notes written before `version` existed: fill it where the
+   * stored quote is, word for word, the text of an installed version at that
+   * verse (`matchQuote`), and `verse_end` with it. Nothing is guessed: a
+   * quote that matches none stays NULL and the Notes tab paints it as it
+   * always did. A quote that several versions share takes the first of the
+   * catalog only when they are all of ONE language (the language is what the
+   * tab uses); across languages it stays NULL.
+   *
+   * It writes those two columns and nothing else: `updated_at` keeps its
+   * value (moved, this device's copy would win by last-write-wins over a real
+   * edit made on another), and nothing is pushed (the fields travel with the
+   * note's next write). Each row is one UPDATE that only lands while the row
+   * still has that quote and no version: run twice, or cut short and run
+   * again, it ends the same. No flag: a note that arrives later without a
+   * version (an old device, an old backup) is tried on the next start.
+   */
+  async fillNoteVersions(): Promise<NoteVersionFill> {
+    return this.withNotesLock(async () => {
+      const db = this.getDb();
+      const result: NoteVersionFill = {filled: 0, tied: 0, unmatched: 0};
+      const pending = await db.getAllAsync<Note>(
+        `SELECT ${NOTE_COLUMNS} FROM notes WHERE version IS NULL ORDER BY rowid`,
+      );
+      for (const note of pending ?? []) {
+        const bookId = getBookByName(note.book)?.id;
+        const rows =
+          bookId === undefined
+            ? []
+            : await db.getAllAsync<{
+                version: string;
+                verse: number;
+                text: string;
+              }>(
+                `SELECT version, verse, text FROM verses
+                 WHERE book_id = ? AND chapter = ? AND verse >= ?`,
+                [bookId, note.chapter, note.verse],
+              );
+        const byVersion = new Map<string, Map<number, string>>();
+        for (const r of rows ?? []) {
+          const key = String(r.version).toLowerCase();
+          let verses = byVersion.get(key);
+          if (!verses) byVersion.set(key, (verses = new Map()));
+          verses.set(r.verse, r.text);
+        }
+        // Catalog order, and the catalog's id (the reader writes that one).
+        const matches = BIBLE_VERSIONS.flatMap(v => {
+          const verses = byVersion.get(v.id.toLowerCase());
+          const match = verses && matchQuote(note.text, note.verse, verses);
+          return match ? [{version: v, verseEnd: match.verseEnd}] : [];
+        });
+        const sure =
+          matches.length > 0 &&
+          matches.every(
+            m =>
+              m.version.language === matches[0].version.language &&
+              m.verseEnd === matches[0].verseEnd,
+          );
+        if (!sure) {
+          result.unmatched += 1;
+          continue;
+        }
+        const res = await db.runAsync(
+          `UPDATE notes SET version = ?, verse_end = ?
+           WHERE id = ? AND version IS NULL AND verse_text = ?`,
+          [matches[0].version.id, matches[0].verseEnd, note.id, note.text],
+        );
+        if (res?.changes === 0) continue;
+        result.filled += 1;
+        if (matches.length > 1) result.tied += 1;
+      }
+      return result;
+    });
+  }
+
+  /**
+   * R9-56 — `row` with the version of its quote. A row that states one keeps
+   * it. One that does not (a doc written by a device from before the fields,
+   * or the row `mergeVerseNotes` builds) takes the one `known` has for that
+   * very text: the version is a fact about the quote, so the same quote keeps
+   * it and another quote does not inherit it (NULL, «not known»).
+   */
+  private withQuoteOf(row: Note, known: ReadonlyArray<Note>): Note {
+    if (typeof row.version === 'string') {
+      return {...row, verseEnd: row.verseEnd ?? null};
+    }
+    const source = known.find(
+      k => k.text === row.text && typeof k.version === 'string',
+    );
+    return {
+      ...row,
+      version: source?.version ?? null,
+      verseEnd: source?.verseEnd ?? null,
+    };
+  }
+
+  /**
    * R9-51 — the id is the verse (`verseNoteId`), as the highlights' is: a note
    * written for the same verse on two devices is ONE doc, so the engine sees
    * the second as an edit (last write wins, or a conflict) instead of syncing
@@ -2147,8 +2329,8 @@ class BibleDatabase {
       const id = verseNoteId(note.book, note.chapter, note.verse);
 
       await db.runAsync(
-        `INSERT INTO notes (id, book_name, chapter, verse, verse_text, note, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO notes (id, book_name, chapter, verse, verse_text, note, created_at, updated_at, version, verse_end)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id,
           // Canonical book identity so a note is found regardless of the
@@ -2160,6 +2342,9 @@ class BibleDatabase {
           note.note,
           note.createdAt,
           note.updatedAt,
+          // R9-56 — the version the quote was read in, and its last verse.
+          note.version ?? null,
+          note.verseEnd ?? null,
         ],
       );
 
@@ -2238,11 +2423,15 @@ class BibleDatabase {
     return result || null;
   }
 
-  private async writeNoteRow(row: VerseNoteRow): Promise<void> {
+  /**
+   * R9-56 — the row replaces the stored one whole, `version` and `verse_end`
+   * too: every caller passes it through `withQuoteOf` first.
+   */
+  private async writeNoteRow(row: Note): Promise<void> {
     await this.getDb().runAsync(
       `INSERT OR REPLACE INTO notes
-       (id, book_name, chapter, verse, verse_text, note, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, book_name, chapter, verse, verse_text, note, created_at, updated_at, version, verse_end)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.id,
         row.book,
@@ -2252,6 +2441,8 @@ class BibleDatabase {
         row.note,
         row.createdAt,
         row.updatedAt,
+        row.version ?? null,
+        row.verseEnd ?? null,
       ],
     );
   }
@@ -2265,10 +2456,10 @@ class BibleDatabase {
    */
   async foldVerseNotesInTransaction(bumpTo: string | null): Promise<NotesFold> {
     const db = this.getDb();
-    const rows = await db.getAllAsync<VerseNoteRow>(
+    const rows = await db.getAllAsync<Note>(
       `SELECT ${NOTE_COLUMNS} FROM notes ORDER BY rowid`,
     );
-    const groups = new Map<string, VerseNoteRow[]>();
+    const groups = new Map<string, Note[]>();
     for (const r of rows) {
       const key = verseNoteId(r.book, r.chapter, r.verse);
       const group = groups.get(key);
@@ -2288,8 +2479,10 @@ class BibleDatabase {
       // Written before the old rows go: a fold cut short leaves a row twice,
       // which the next fold takes, never a text in no row at all.
       if (!same) {
-        await this.writeNoteRow(merged.row);
-        fold.written.push(merged.row);
+        // R9-56 — the quote the fold kept brings its version with it.
+        const row = this.withQuoteOf(merged.row, group);
+        await this.writeNoteRow(row);
+        fold.written.push(row);
       }
       for (const old of merged.removedIds) {
         await db.runAsync('DELETE FROM notes WHERE id = ?', [old]);
@@ -2326,22 +2519,30 @@ class BibleDatabase {
    * that ran in this process while it waited for the lock counts too
    * (R9-624, `notesFoldedHere`).
    */
-  async applyRemoteNote(row: VerseNoteRow, foldOldIds: boolean): Promise<void> {
+  async applyRemoteNote(row: Note, foldOldIds: boolean): Promise<void> {
     return this.withNotesLock(async () => {
       const incoming = {...row, book: canonicalBookName(row.book)};
       const folded = foldOldIds || this.notesFoldedHere;
       if (!folded || isVerseNoteId(row.id)) {
-        await this.writeNoteRow(incoming);
+        // R9-56 — a doc that states no version (a device from before the
+        // fields wrote it) keeps the one this row has for the same quote.
+        const stored = await this.getDb().getAllAsync<Note>(
+          `SELECT ${NOTE_COLUMNS} FROM notes WHERE id = ?`,
+          [row.id],
+        );
+        await this.writeNoteRow(this.withQuoteOf(incoming, stored ?? []));
         return;
       }
-      const local = await this.getDb().getAllAsync<VerseNoteRow>(
+      const local = await this.getDb().getAllAsync<Note>(
         `SELECT ${NOTE_COLUMNS} FROM notes
          WHERE book_name = ? AND chapter = ? AND verse = ? ORDER BY rowid`,
         [incoming.book, incoming.chapter, incoming.verse],
       );
       const merged = mergeVerseNotes([...local, incoming], null);
       if (!merged) return;
-      await this.writeNoteRow(merged.row);
+      await this.writeNoteRow(
+        this.withQuoteOf(merged.row, [...local, incoming]),
+      );
       for (const old of merged.removedIds) {
         if (old === row.id) continue; // never stored
         await this.getDb().runAsync('DELETE FROM notes WHERE id = ?', [old]);
