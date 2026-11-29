@@ -13487,6 +13487,7 @@ consumido /verse/John/3 Juan 3:16 visible: false`. Control: del lector a la Mesa
     `cross-references.ts:88`.
   - Triaje 185: recibe `R9-535` (familia de esta): la comparación alinea las versiones por número: con RV1909 en Jonás 2:1 pone el pez al lado de la oración, y donde a una versión le falta el número dice «omitido en el texto crítico». Su arreglo tiene que cubrirlo (si el destino se acepta o espera, esto también).
   - Triaje 185: recibe `R9-538` (familia de esta): el landing pone, bajo la referencia que eligió quien comparte, el versículo con ese número en la versión de quien recibe: con RV1909, un Jonás 2:1 compartido desde RVR1960 muestra el pez. Su arreglo tiene que cubrirlo (si el destino se acepta o espera, esto también).
+  - **S193: re-medido (revisor K, carril 8).** En el pack RV1909, Jonás numera distinto también en las cajas de Niños: `jonah-3` dice «Versículo no disponible», y `jonah-4` muestra «Jonás 2:1; 3:1-2» con el versículo del pez, no la oración (su 2:2). MEDIDO: `_scratch/S193-sondas/revK-caja.out.txt:159-160`, `revK-doce.out.txt` y `revK-corrimiento.out.txt` (340 comparaciones: es el único corrimiento). `src/features/kids/kidsStories.ts:711` y `:721`. El texto y la referencia que se muestran son los verdaderos de RV1909. Delegación del 2026-11-29, punto 4: P3, ola 5; arreglo propuesto: anclas por versión para Jonás 1:17-2:10 en RV1909. No abre número: lo dice esta entrada. Detalle: `detail/S193-ola4.md` §4.
 
 - **`R9-504` (S128, `A36` / orar la Escritura — P3) — 🐛 el Salmo 51 está en la sección «Salmos que la Escritura
   titula "oración"», y su título no lo dice.** MEDIDO en la 128 (agente 7, re-medido igual en el principal).
@@ -15855,6 +15856,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
     `selectedVersion`, siempre conocida. En ese caso el texto del pasaje probablemente también falla.
   - **Severidad:** P3; triaje B salvo que se mida un camino real con un id desconocido.
   - **Arreglo propuesto (sin escribir):** `bookLangForVersion`. Detalle: `detail/S190-ola1.md` §5.
+  - **S193: re-medido (revisor P, 9-1).** El púlpito hace lo mismo con `1d5d5915` (`R9-674`, carril 9, sin mergear todavía): un `version` fuera del catálogo pone la cabecera en inglés para un lector en español (antes seguía al lector). MEDIDO con la Mesa y el púlpito juntos (`_scratch/S193-sondas/revP-l9-cross.out.txt`, caso 3b); en ese caso no hay texto. `app/features/prep/pulpit.tsx:112`. Si se cambia, se cambian las dos, con `bookLangForVersion(id, uiLanguage)`. Delegación del 2026-11-29, punto 7: P3, ola 5. No abre número: lo dice esta entrada. Detalle: `detail/S193-ola4.md` §4.
 
 - **`R9-650` (S191, la ola 2, carril 6 / respaldo, el aviso tras importar — P2) — 🐛 tres secciones degradadas del
   respaldo no se reportan en `failedSections`: el import dice que restauró sin restaurarlas.** MEDIDO (el agente del
@@ -16185,6 +16187,265 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     no esconde lo de pagar, no cobra ni dice «pagado». Entrada propia porque `R9-418` está cerrado.
   - **Arreglo propuesto (sin escribir):** un mínimo de alto para la lista, o dejar que la parte fija también desplace
     cuando no cabe; el monto con `maxFontSizeMultiplier` o en una línea. Detalle: `detail/S192e-emulador.md` §2 y §6.
+
+- **`R9-677` (S193, carril 8 y revisor K / Niños, las citas entre comillas de las escenas, familia de `R9-523` — P3) —
+  🐛 11 citas entre comillas de las escenas de Niños no son el texto de su versículo: recortes sin marca, incisos del
+  narrador y palabras que el versículo no tiene.** MEDIDO (el carril 8, `_scratch/S193-sondas/c8-ninos-citas.out.txt`;
+  el revisor K con subcadena exacta, `revK-doce.out.txt` y `revK-ninos.out.txt` §C: 14 de 21).
+  - Español (RVR1960): `moses-3` («Así ha dicho»; Éx 5:1 dice «dice así»), `david-goliath-4` (recorte interno sin
+    marca), `jesus-birth-3` (el inciso «—les dijo—» y un recorte), `good-samaritan-5` primera («Cuál» por «Quién,
+    pues»). Inglés: `moses-3`, `david-goliath-4`, `jonah-4`, `jesus-birth-3` segunda mitad, `good-samaritan-5`
+    primera, `resurrection-3` y `resurrection-5` («the news» no está en ninguna versión). El texto vive en
+    `src/i18n/translations.ts` (por ejemplo `:6108`, `:6385`, `:13025`).
+  - Las 3 que difieren solo en la puntuación final (`good-samaritan-5` segunda en, `creation-1` en, `jesus-birth-3`
+    primera mitad en): ACEPTADAS (delegación del 2026-11-29, punto 5, §7).
+  - **Severidad:** P3; A(2) y A(6) (muestra como cita bíblica lo que el versículo no dice), en la familia de `R9-523`,
+    que era P3. Un solo hallazgo, ola 5 (delegación del 2026-11-29, punto 5).
+  - **Arreglo decidido (sin escribir):** RESTANDO, nunca redactando: la cita pasa a ser el texto literal de RVR1960
+    (es) o WEB (en), con «…» en cada recorte y el inciso del narrador fuera de las comillas; donde lo literal no cabe
+    en una escena para niños, se quitan las comillas y queda como narración. El borrador de las 11, antes y después,
+    lo ve Victor antes del merge (§8). Detalle: `detail/S193-ola4.md` §4.
+
+- **`R9-678` (S193, carril 8 / Niños, la caja de `jonah-4` en RVR1960 — P3) — 🐛 la caja «Ver el versículo» de
+  `jonah-4` muestra Jonás 2:1, que termina en coma («…desde el vientre del pez,»), y sigue con 3:1.** MEDIDO (el
+  carril 8, informe §4).
+  - `src/features/kids/kidsStories.ts:721` (los `refs` de `jonah-4`): la frase sigue en 2:2, que la escena no ancla.
+    El revisor K: no queda peor que antes de `R9-489` (la misma coma, ahora numerada y seguida de «3:1»).
+  - **Severidad:** P3; quien lo vio no la propuso. La clase de `R9-489` (media frase en la caja), que era P3.
+  - **Arreglo propuesto (del carril 8, sin escribir):** tocar los `refs` de esa escena. Va con `R9-503` (la misma
+    escena en RV1909). Detalle: `detail/S193-ola4.md` §4.
+
+- **`R9-679` (S193, carril 3 y revisor D, D4 / dinero, la compra que contesta tras un cambio de cuenta — P3) — 🐛 Ana
+  toca un monto, la tienda no contesta, sale y entra Beto; cuando la compra contesta, Beto ve los extras y oye «Tu
+  ofrenda se completó… ¡Gracias!».** MEDIDO (el carril 3, `c3-compra-tardia-base.out.txt` y
+  `c3-compra-tardia-HEAD.out.txt`; el revisor D en `ea88d0db`, `revD-tardia.out.txt`, L1 y L2).
+  - `src/components/offering/OfferingSheet.tsx:231-238` y `src/lib/offering/offeringService.ts:849-872` (en
+    `ea88d0db`). Es ANTERIOR (igual con el atrás en la base); `R9-670` (`f3be27f7`, sin mergear todavía) le suma el
+    toast. En el modelo de la sonda el recibo queda en el cliente de Beto; a qué cliente va de verdad, solo en aparato.
+  - **Severidad:** P3 por la escala (revisor D); es dinero: decide Victor. Sin arreglar en esta ola (delegación del
+    2026-11-29, punto 1).
+  - **Arreglo propuesto (sin escribir):** se decide con la cuenta de prueba de `R9-135`, en el emulador. Callar el
+    toast si la cuenta cambió es seguro y no alcanza (Beto sigue con los extras; Ana, sin ellos hasta restaurar);
+    descartar la respuesta de una compra cobrada es peor que el defecto. Detalle: `detail/S193-ola4.md` §4.
+
+- **`R9-680` (S193, revisor D, D5 / dinero, el aviso guardado de la hoja de ofrenda — P3) — 🐛 el aviso guardado saluda
+  a la cuenta siguiente: con Beto ya en sesión, la compra de Ana contesta «pago pendiente» y Beto recibe el toast y,
+  al abrir la hoja, lee «Tu pago quedó pendiente… no hace falta volver a pagar», sin montos.** MEDIDO
+  (`revD-tardia.out.txt`, revD-L3).
+  - `src/components/offering/OfferingSheet.tsx:150-152` y `:215-224` (en `ea88d0db`: la pieza de `f3be27f7`, sin
+    mergear todavía). La hoja es una sola instancia montada en la raíz (`OfferingSheetContext.tsx:45`): no se desmonta
+    al cambiar de cuenta. Dura una apertura; a la segunda ve los montos.
+  - **Severidad:** P3 (revisor D); no hay cobro. Es un texto de pago dicho a otra cuenta: decide Victor. Sin arreglar
+    en esta ola (delegación del 2026-11-29, punto 1).
+  - **Arreglo propuesto:** ninguno escrito; se decide con `R9-679`, en el emulador. Detalle: `detail/S193-ola4.md` §4.
+
+- **`R9-681` (S193, carril 11 y revisor D, D6 / canje, el 409 que llega antes del `logIn` de la cuenta que entra — P3)
+  — 🐛 Ana toca «Canjear», sale y entra Beto, y el 409 llega antes que el `logIn` de Beto: la hoja relee, el SDK
+  contesta por Ana, y Beto oye «Ya tienes premium activo…» y ve los extras hasta que contesta su `logIn`.** MEDIDO
+  (el carril 11, `c11-camino3-logIn-en-vuelo.out.txt`; el revisor D, `revD-canje-c11.out.txt`, caso d).
+  - `src/components/settings/RedeemCodeSheet.tsx:202-208` (en `b0afbb68`, sin mergear todavía). Nadie cobra, nadie
+    pierde un grant; los extras se apagan solos. Con `success` pasa lo mismo desde antes, con «¡Código canjeado!».
+  - **Severidad:** P3 (revisor D: no bloquea).
+  - **Arreglo propuesto (sin escribir):** de fondo, que `refreshEntitlement` espere al `logIn` en vuelo de la cuenta
+    en sesión (revisor D). Barato (el carril 11, unas 10 líneas): el servicio avisa que la cuenta cambió y la hoja da
+    el aviso de siempre sin releer; deja igual al gemelo de `success`. Detalle: `detail/S193-ola4.md` §4.
+
+- **`R9-682` (S193, carril 10 y revisor D, D8 / códigos de regalo, el script nuevo con el handler viejo — P3) — 🐛 un
+  código creado con el script nuevo (`granted: false`) y canjeado contra el handler de `b54ac0fa` queda
+  `redeemed: true, granted: false`: `list` dice «RESERVED, not delivered» de uno ENTREGADO, y tras desplegar, su
+  cuenta recibe otro grant si reintenta.** MEDIDO (`revD-deploy.out.txt`, fila `PROD_b54ac0fa` 08, y `listLine` a
+  mano).
+  - `scripts/generate-gift-codes.js:125-126` y `:147-152` (en `c17a009a`, sin mergear todavía).
+  - **Severidad:** P3 (revisor D).
+  - **Arreglo propuesto (sin escribir):** desplegar el handler ANTES de crear códigos con el script nuevo (delegación
+    del 2026-11-29, punto 3). Detalle: `detail/S193-ola4.md` §4.
+
+- **`R9-683` (S193, carril 10 y revisor D, D9 / códigos de regalo, una línea del script sin prueba — P3) — 🐛 el
+  renglón `granted: false` de `create` no tiene prueba: sin él quedan 35 de 35 verdes.** MEDIDO (mutación del revisor
+  D, su informe §7).
+  - `scripts/generate-gift-codes.js:113-129` (en `c17a009a`, sin mergear todavía): `createOneCode` no se exporta y
+    ninguna prueba llega a él. El reclamo del handler reescribe `false` igual.
+  - **Severidad:** P3 (revisor D; es una prueba).
+  - **Arreglo propuesto (sin escribir):** una prueba que llegue a `createOneCode`. Detalle: `detail/S193-ola4.md` §4.
+
+- **`R9-684` (S193, carril 12 y revisor D2, X2 / dinero, la respuesta vieja del mismo cliente — P3) — 🐛 un `logIn`
+  del mismo cliente contesta CON extras y después contesta un restore o una lectura pedidos antes, SIN extras: los
+  apaga (`notFound`, caché `false`) y la hoja muestra los montos.** MEDIDO en `4a6dbd3b`, `b0afbb68` y `3cb94f20`
+  (`revD2-vieja.out.txt`; el carril 12, `c12-vieja.out.txt`).
+  - `src/lib/offering/offeringService.ts:1064-1066` y `:1140-1141` (en `3cb94f20`). Anterior a la ola: `4a6dbd3b`
+    hace lo mismo, y `b0afbb68` lo descartaba en frío por accidente. Se cura en la lectura siguiente. Una compra llega
+    a la tienda (Play muestra su pantalla de pago).
+  - **Severidad:** P3 por la escala (revisor D2); es dinero: decide Victor.
+  - **Arreglo propuesto (sin escribir):** si se quiere cerrar, una regla nueva y pareja para frío y tibio, con su
+    entrada (revisor D2). La opción del carril 12 (soltar el descarte solo si la respuesta trae extras) el revisor D2
+    no la tomaría: arregla solo el frío, le da `error` a quien la tienda cobró sin activar, y es la clase de `R9-9`.
+    Detalle: `detail/S193-ola4.md` §4.
+
+- **`R9-685` (S193, carril 12 y revisor D2, X3 / dinero, el borde de D7 — P3) — 🐛 si durante la espera el SDK avisa
+  la foto del cliente anterior (con extras) y el `logIn` contesta ilegible, a quien no tiene nada se le contesta
+  `alreadyOwned` y lee «Tu ofrenda ya está registrada… No hace falta volver a pagar».** MEDIDO (`revD2-carrera.out.txt`,
+  fila F1; `revD2-hoja.out.txt`, fila H1).
+  - `src/lib/offering/offeringService.ts:892-898` y `src/components/offering/OfferingSheet.tsx:253-277` (en
+    `3cb94f20`, sin mergear todavía). Sin cobro; la hoja restaura como Beto (`notFound`). No es estable: al reabrir ve
+    los montos, y el segundo toque cobra. Necesita un `CustomerInfo` mal formado.
+  - **Severidad:** P3 (revisor D2: no bloquea).
+  - **Arreglo propuesto:** ninguno escrito (el carril 12 lo dejó «por lectura»; el revisor D2 lo midió). Detalle:
+    `detail/S193-ola4.md` §4.
+
+- **`R9-686` (S193, carril 12 y revisor D2, X4 / dinero, el orden nativo de `getAppUserID()` — P3) — 🐛 el arreglo de
+  D2 depende de que el SDK lea el id al PREGUNTAR: si lo leyera al entregar, el descarte de `R9-666` no actúa en frío
+  (queda como `4a6dbd3b`, nunca peor).** MEDIDO bajo ese modelo (`revD2-carrera.out.txt`, filas P4 «tarde, con el id
+  de cuando entrega»); que el SDK instalado no es ese modelo, por lectura (`RNPurchasesModule.java:268-270`,
+  `dist/purchases.js:612-640`).
+  - `src/lib/offering/offeringService.ts:256-266` (en `3cb94f20`, sin mergear todavía). El comentario de
+    `customerAskedOn` no lo dice. Ninguna prueba puede fijarlo.
+  - **Severidad:** P3 (revisor D2).
+  - **Arreglo propuesto (sin escribir):** anotarlo en `PENDIENTES-EN-VIVO.md` y revisarlo en cada subida de
+    `react-native-purchases`; decirlo en el comentario de `customerAskedOn`. Detalle: `detail/S193-ola4.md` §4.
+
+- **`R9-687` (S193, carril 1 y revisor I, I-3 / identidad, lo retenido con la cola ilegible — P3) — 🐛 con la cola
+  ilegible en el `start()` de X y leída después, lo retenido entra y no se suelta en toda la sesión de X; si X sale y
+  entra Y con «Migrar», lo editado antes de la sesión de X sube a Y.** MEDIDO (`revI-sonda-motor.out.json.txt`, caso
+  B: `subioY: n1`; en B2, otro `start()` de X sí lo suelta).
+  - `src/lib/sync/SyncEngine.ts:996` (se asienta una vez por `start()`) y `:1536-1542` (de `4846980b`). El carril 1 lo
+    declaró por lectura (su residual 2). Sale igual sobre `e4f4cdb7` (el 2b).
+  - **Severidad:** P3 por probabilidad; por la letra, P2 (revisor I). Para Victor (§8); ola 5.
+  - **Arreglo propuesto:** ninguno escrito. Detalle: `detail/S193-ola4.md` §4.
+
+- **`R9-688` (S193, carril 1 y revisor I, I-4 / identidad, lo retenido que adopta el «Migrar» — P3) — 🐛 lo retenido
+  que adopta la cuenta del «Migrar» sube sin la comparación de relojes del bulk push (opción E), lápidas incluidas,
+  y ahora llega a OTRA cuenta: una lápida y una edición de `T+1000` pisan `T+5000` de su nube.** MEDIDO
+  (`revI-sonda-motor.out.json.txt`, `A_retenido` y `A_propio`, iguales).
+  - `src/lib/sync/SyncEngine.ts:1543-1563` (de `4846980b`). Es propiedad del motor (lo aparcado a nombre propio,
+    `R9-38`, da lo mismo); lo nuevo es la otra cuenta. Con el 2b (`e4f4cdb7`, sin mergear todavía) queda cerrado solo
+    para lo retenido MÁS VIEJO que la nube; lo más nuevo sigue subiendo, lápida incluida
+    (`revI-2b-sonda3.out.json.txt`, `A2`).
+  - **Severidad:** P3 por probabilidad; por la letra, P2 (revisor I). Para Victor (§8); ola 5.
+  - **Arreglo propuesto:** ninguno escrito. Detalle: `detail/S193-ola4.md` §4.
+
+- **`R9-689` (S193, carril 2b y revisor I, 2b-3 / `SyncEngine`, conflicto falso con mi propia escritura — P3) — 🐛 W0
+  subió; el proceso se reinicia; reedito a menos de 30 s (W1) y queda en cola; otro reinicio, en línea: el primer
+  snapshot trae W0 y se muestra «lo mío W1» contra «lo suyo W0».** MEDIDO (`revI-2b-sonda2-HEAD.out.json.txt`, F2;
+  en la base, ninguno; sin el reinicio intermedio, F, no pasa).
+  - `src/lib/sync/SyncEngine.ts:3940-3954` (en `e4f4cdb7`, sin mergear todavía): `recentAcked` vive en memoria y la
+    entrada de W1 no lleva el reloj de W0. W1 sube igual; nada se pierde: el usuario elige entre dos textos suyos.
+  - **Severidad:** P3 (revisor I: dos reinicios y 30 s).
+  - **Arreglo propuesto:** ninguno escrito. Detalle: `detail/S193-ola4.md` §4.
+
+- **`R9-690` (S193, carril 5 y revisor N, N-1 / notas, el relleno de versiones en cada arranque — P3) — 🐛 con 2000
+  notas sin versión y sin coincidencia, cada arranque hace 2000 consultas y lee 608 008 filas antes de
+  `initialized = true`.** MEDIDO en `node:sqlite`, no en teléfono (`revN-arranque.out.json.txt`).
+  - `src/lib/database/index.ts:2251-2298`, llamado en `:503` (de `99045225`). Cada consulta trae el resto del capítulo
+    en todas las versiones (304 filas de media, 6 versiones). Si coinciden, 2000 `UPDATE` sueltos, uno por commit. En
+    disco de escritorio, 5,7 s contra 0,57 s en memoria. Con decenas de notas no pesa. El carril dijo «una consulta
+    indexada por nota»: cierto, sin contar las filas ni el commit.
+  - **Severidad:** P3 (revisor N).
+  - **Arreglo propuesto:** ninguno escrito; medir antes en un teléfono (`PENDIENTES-EN-VIVO.md`). Detalle:
+    `detail/S193-ola4.md` §4.
+
+- **`R9-691` (S193, carril 5 y revisor N, N-2 / la hoja de nota del lector, el rango — P3) — 🐛 con una selección
+  16-18, la hoja de nota del lector y su imagen para compartir dicen «Juan 3:16» sobre tres versículos; la pestaña
+  Notas ya dice «16-18» para esa misma nota.** Por lectura (el revisor N).
+  - `app/(tabs)/verse/[book]/[chapter].tsx:3729-3738` y `src/components/reading/NoteEditorModal.tsx:352-355`. El
+    carril 5 calcula `verseEnd` ahí mismo, y la hoja no lo usa.
+  - Vecino (el carril 5, por lectura; ya era así): al editar una nota que ya existe, la hoja muestra el texto de la
+    selección ACTUAL, pero guardar solo cambia `note`: la cita guardada sigue siendo la vieja.
+  - **Severidad:** P3 (revisor N).
+  - **Arreglo propuesto (sin escribir):** que la hoja use el `verseEnd` que el lector ya calcula. Detalle:
+    `detail/S193-ola4.md` §4.
+
+- **`R9-692` (S193, carril 1 / identidad, «Solo iniciar sesión» y la lista de reintento — P3) — 🐛 el skip de «Solo
+  iniciar sesión» pisa `'2'` con `'skip'` y pierde la lista de reintento del bulk push, también para el dueño que
+  declina.** Por lectura (el carril 1; de antes).
+  - `src/lib/sync/SyncEngine.ts` (`queueSkipNextBulkPush` y el flag del primer push). Las filas que no subieron en el
+    bulk push ya no se reintentan. A la OTRA cuenta, `103c8f23` le encola ese skip a propósito (§7).
+  - **Severidad:** P3; quien lo vio no la propuso. Por lectura y sin daño medido; toca A(1) en la duda (filas que no
+    suben).
+  - **Arreglo propuesto:** ninguno escrito; medir antes con una sonda. Detalle: `detail/S193-ola4.md` §4.
+
+- **`R9-693` (S193, carriles 1 y 2 y revisor I / respaldo con el dueño desconocido, soltado sin «Migrar» — P3) — 🐛 un
+  respaldo restaurado con el dueño del almacén desconocido y soltado sin «Migrar» deja filas selladas que no suben
+  hasta editarse: el teléfono queda adelante de la nube.** MEDIDO (el carril 1, `s192-r9-126-restaurar-a-la-cuenta.test.ts`,
+  caso «sin Migrar»: local `W@sello`, nube `N@haceUnaHora`; el revisor I, `revI-sonda-respaldo.out.json.txt`,
+  `X1_sinMigrar`).
+  - Es el estado final de `R9-668` (`f4260c31`) con la regla de soltar de `R9-664` (`4846980b`): lo restaurado se
+    encola a nombre de `'(unknown)'`, y sin «Migrar» se suelta. Antes del arreglo la nube deshacía la restauración.
+  - **Severidad:** P3; quien lo vio no la propuso. A(1) (lo local distinto de la nube), tras una respuesta del usuario.
+  - **Arreglo propuesto:** ninguno escrito; es consecuencia de una decisión por defecto del carril 1 (§7), que Victor
+    puede cambiar. Detalle: `detail/S193-ola4.md` §4.
+
+- **`R9-694` (S193, carril 2 / pruebas de `SyncEngine`, la de `R9-193` — P3) — 🐛 la prueba «R9-193: tras "quedarme
+  con lo suyo", los sellos del conflicto se van con él» no cae con su mutación (no olvidar los sellos en
+  `resolveConflict`).** MEDIDO antes y después del carril 2 (`c2-mut-663-vecino.out.json.txt`).
+  - `__tests__/SyncEngine.test.ts` (la prueba de `R9-193`); la pieza vive en `resolveConflict` de `SyncEngine.ts`. El
+    carril 2 la propuso para `R9-671`, que se cierra con sus tres puertas.
+  - **Severidad:** P3; quien lo vio no la propuso. Lote D: la puerta protege un A(1) (los sellos de «¿es mía?»), como
+    las de `R9-671`.
+  - **Arreglo propuesto (sin escribir):** una prueba que caiga con esa mutación. Detalle: `detail/S193-ola4.md` §4.
+
+- **`R9-695` (S193, carril 3 / dinero, la hoja de donación sin salida, gemelo de `R9-670` — P3) — 🐛 si
+  `purchaseDonation` no vuelve, la hoja de donación queda esperando sin plazo y sin «Cerrar», como estaba la hoja de
+  ofrenda.** Por lectura (el carril 3; fuera de su lista).
+  - `src/components/offering/DonationSheet.tsx`; `purchaseDonation` va sin plazo a propósito (§7). `R9-670`
+    (`f3be27f7`, sin mergear todavía) lo arregla solo para la ofrenda. El revisor D no la miró.
+  - **Severidad:** P3; quien lo vio no la propuso. A(3) (sin salida hasta reiniciar), como `R9-670`.
+  - **Arreglo propuesto (sin escribir):** el gemelo de `R9-670` en la hoja de donación (un «Cerrar» que no suelta la
+    guarda); lo mira el revisor de dinero. Detalle: `detail/S193-ola4.md` §4.
+
+- **`R9-696` (S193, carril 4 / colecciones, resto de `R9-662` — P3) — 🐛 una colección llamada «.» o «..» no abre su
+  pantalla, con una o con dos codificaciones.** MEDIDO (`c4-662-probe2-out.txt`).
+  - `app/features/collections/index.tsx`. Es anterior a `R9-662`, no una regresión.
+  - **Severidad:** P3; quien lo vio no la propuso. A(4) (los versículos de esa colección no se alcanzan desde la
+    lista), como `R9-662`.
+  - **Arreglo propuesto (del carril 4, sin escribir):** además, codificar «.» como `%2E` en `index.tsx`. Detalle:
+    `detail/S193-ola4.md` §4.
+
+- **`R9-697` (S193, carriles 6 y 6b / planes propios, la lista sin leer — P3) — 🐛 en un enlace en frío, si «Importar»
+  (o «Crear» en el constructor) llega antes de que cargue la lista de planes, `saveCustomPlan` escribe la lista en
+  memoria (vacía) y pisa los demás planes.** Por lectura (el carril 6; el 6b lo repite).
+  - `src/context/CustomPlansContext.tsx` (`saveCustomPlan`). Anterior a la ola. La guarda de `R9-146` no borra
+    progreso en ese caso (prueba de `8ad5bff7`), pero la lista se pisa igual.
+  - **Severidad:** P3 (el carril 6). Toca A(1): planes que el usuario creó.
+  - **Arreglo propuesto:** ninguno escrito; medir antes con una sonda. Detalle: `detail/S193-ola4.md` §4.
+
+- **`R9-698` (S193, carril 6b / planes propios, la escritura de la lista que falla — P3) — 🐛 si la escritura de la
+  lista RECHAZA, `persist` se traga el error y la edición sigue y borra el plan viejo: en disco quedan la lista con A
+  y los días solo en B; al relanzar, A en 0.** MEDIDO (`c6b-sonda-reject.out.txt`); igual en la base.
+  - `src/context/CustomPlansContext.tsx` (`persist`), fuera de la lista del 6b.
+  - **Severidad:** P3 (el carril 6b). A(1): días marcados que se pierden.
+  - **Arreglo propuesto (sin escribir):** que la edición se entere de que la lista no se escribió (hoy `persist` se
+    traga el error). Pide `CustomPlansContext.tsx`. Detalle: `detail/S193-ola4.md` §4.
+
+- **`R9-699` (S193, carril 7 / la Mesa desde el estudio, resto de `R9-558` — P3) — 🐛 el modo estudio reenvía su
+  parámetro `version` a la Mesa tal cual: un enlace con un pack ausente repetiría el síntoma de `R9-558` (la Mesa sin
+  texto).** Por lectura (el carril 7); la Mesa con un `version` sin instalar, MEDIDA por el revisor P
+  (`revP-l9-cross.out.txt`, casos 3a a 3c: «sin texto»).
+  - `app/(tabs)/features/study.tsx:413` reenvía el parámetro «aunque nombre un pack ausente» (el revisor P).
+  - **Severidad:** P3; quien lo vio no la propuso.
+  - **Arreglo propuesto:** ninguno escrito. Detalle: `detail/S193-ola4.md` §4.
+
+- **`R9-700` (S193, carril 7b / la Mesa, un cambio de premium — P3) — 🐛 un cambio de premium con el debounce pendiente
+  borra de la PANTALLA lo tecleado (el re-read de foco: `table` cambia); el disco lo guarda, y pantalla y disco
+  divergen.** MEDIDO (el carril 7b; igual en la base, en el carril 7 y en el 7b).
+  - `app/features/prep/index.tsx` (el re-read de foco). El «a favor» que el revisor P le vio a 7-3 no se sostiene.
+  - **Severidad:** P3 (el carril 7b).
+  - **Arreglo propuesto:** ninguno escrito. Detalle: `detail/S193-ola4.md` §4.
+
+- **`R9-701` (S193, carril 7b / la Mesa tras un cambio de cuenta, la plantilla — P3) — 🐛 tras un cambio de cuenta
+  cuya entrada no tiene plantilla, la Mesa queda con la plantilla de la cuenta anterior (en la base volvía a
+  `expository`).** MEDIDO (el carril 7b, su informe, «Visto y no arreglado»).
+  - `app/features/prep/index.tsx`. La plantilla no se repone tras el cambio, a propósito: reponerla tira una elección
+    sin guardar, que es lo que protege el carril 7.
+  - **Severidad:** P3 (el carril 7b).
+  - **Arreglo propuesto:** ninguno escrito. Detalle: `detail/S193-ola4.md` §4.
+
+- **`R9-702` (S193, carril 7b / la Mesa tras un cambio de cuenta sin foco, familia de `R9-59` — P3) — 🐛 un cambio de
+  cuenta sin cambio de foco ni de premium no relee nada (`prepAccount` no avisa): la próxima tecla escribe esa sección
+  en la Mesa de la cuenta nueva.** Por lectura (el carril 7b; anterior).
+  - `app/features/prep/index.tsx` y `src/features/study/prepAccount.ts`. La Mesa es por cuenta (`R9-59`, decidido el
+    2026-10-03).
+  - **Severidad:** P3; quien lo vio no la propuso. Toca A(1) en la duda (lo de una cuenta, escrito en la Mesa de otra).
+  - **Arreglo propuesto:** ninguno escrito; medir antes con una sonda. Detalle: `detail/S193-ola4.md` §4.
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,
