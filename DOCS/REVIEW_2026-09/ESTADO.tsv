@@ -196,7 +196,7 @@ R9-194	P3	SyncEngine / conflictos	arreglado	e7d7fb8	marca de su entrada: «✅ A
 R9-195	P3	SyncEngine / conflictos	arreglado	49f3ca5	marca de su entrada: «✅ ARREGLADO en la sesión 32 (`49f3ca5`, rama `fix/s32-r192-r193-y-s31`): H1c (con la lista de conflictos ilegible, un doc de la de releer se carga com»
 R9-196	P3	SyncEngine / conflictos	arreglado	6b630e3	marca de su entrada: «✅ ARREGLADO en la sesión 32 (`6b630e3`, rama `fix/s32-r192-r193-y-s31`). Con los sellos de `R9-193`, la sonda B2 ya no da fantasma: la guarda de `hand»
 R9-197	P3	SyncEngine / conflictos	arreglado	b15e899	marca de su entrada: «✅ ARREGLADO en la sesión 32 (`b15e899`, rama `fix/s32-r192-r193-y-s31`): H3 adaptado, sin `fromRead` (la rama retenida registra la copia por `remoteTs»
-R9-198	P3	SyncEngine / arranque	abierto		sin arreglo en git ni en `src` (solo lo cita `__tests__/SyncEngine.test.ts:6756`); no re-medido
+R9-198	P3	SyncEngine / arranque	arreglado	e4f4cdb7	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`e4f4cdb7`; la corrección 2d: `057b3ce6` y `175ef257`, rama `fix/s193-ola4`): viaja con la pieza (1) de `R9-126`: la edi»
 R9-199	P2	SyncEngine / conflictos	arreglado	b036eff	marca de su entrada: «✅ ARREGLADO en la sesión 32 (`b036eff`, rama `fix/s32-r192-r193-y-s31`): H5 (`noteOwnWrite` en la rama de éxito del `flush`, junto a `noteOwnAcked`).»
 R9-200	P3	pruebas de SyncEngine	arreglado	2f2f9f6	marca de su entrada: «✅ ARREGLADO en la sesión 32 (`2f2f9f6`, rama `fix/s32-r192-r193-y-s31`): la prueba deja W2 en espera (un rechazo), afirma lo publicado desde el reinic»
 R9-201	P3	SyncEngine / cola	abierto		sin arreglo en git ni en el código (`git grep -w R9-201`: 0); no re-medido; depende del orden sin medir en RNFB (`R9-177`)
@@ -701,3 +701,7 @@ R9-699	P3	carril 7 / la Mesa desde el estudio, resto de R9-558	abierto		sin marc
 R9-700	P3	carril 7b / la Mesa, un cambio de premium	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-701	P3	carril 7b / la Mesa tras un cambio de cuenta, la plantilla	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-702	P3	carril 7b / la Mesa tras un cambio de cuenta sin foco, familia de R9-59	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-703	P3	carril 2c y revisor I2 / el respaldo y la cola, hueco de prueba de R9-668	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-704	P3	carril 2c y revisor I2 / la colisión de cuentas, hueco de prueba de R9-268	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-705	P3	carril 2d y revisor I2 / sync, el arranque, regresión de la pieza 1 de R9-126	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-706	P3	carril 2d y revisor I2 / sync, el enganche, regresión de la pieza 1 de R9-126	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)

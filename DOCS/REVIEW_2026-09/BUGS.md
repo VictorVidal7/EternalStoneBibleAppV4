@@ -2949,6 +2949,7 @@ cursor - 5 min)`. Con el cursor avanzado (reintento de `R9-257`, marca `'1'`, un
       `unsubs.set`, sin `settle`). Medido con un mock; RNFB 26.2.0 entrega los errores como evento asíncrono.
     - Nuevos: `R9-598` (la espera por colección sin uid) y `R9-599` (el costo de `includeMetadataChanges`).
   - **✅ ARREGLADO EN PARTE en la sesión 192** (`42eef879`, rama `fix/s192-ola3`); **la entrada sigue abierta.** Entró la opción B (§8, decidida en la 191): restaurar un respaldo CON cuenta reestampa lo restaurado con el reloj de ahora y lo lleva a la cuenta, en el orden del archivo, solo las secciones que el import escribió, y no encola si la cuenta de la cola cambió durante el import (`queueAccount()`). Sin cuenta no se reestampa. Prueba: vista roja sin el arreglo; 48 suites de respaldo (760 pruebas) verdes. Revisor C: nada bloquea. **Sigue abierto (medido):** (1) una entrada en cola que sube al arrancar antes del primer snapshot, también sin respaldo (el mecanismo de `R9-198`, que el carril 14 midió con divergencia; ¿sube `R9-198`?: §8); (2) el reloj del otro aparato adelantado más de 30 s; (3) un push en vuelo (sin medir); (4) las reglas; (5) del revisor C (S3): sin sesión con dueño, si el otro edita entre la restauración y la vuelta, la nube queda con lo restaurado sobre la edición más nueva (igual en la base): B cierra «restaurar sin sesión» solo si nadie editó en el medio. **Los dos disparadores del conflicto falso** (revisor C, S2 y S2b, medidos): con el otro aparato EN LÍNEA, dos restauraciones a 12 ms, o una restauración y una edición a los 5 s, le dejan 3 conflictos falsos («lo mío» = lo que nunca escribió); en la base no llegaba nada. La prueba «dos imports seguidos» engancha al otro después de los dos y no lo ve. Recibe `R9-259` (fusionado en esta sesión: la guarda se decide con lo que queda). Nuevos de esta zona: `R9-663`, `R9-668`, `R9-669`. **⬇️ Baja a P2 (Victor, 2026-11-28: «adelante con las propuestas que me diste, aceptadas»):** lo que queda pide fallas de orden o de reloj, y sus piezas nuevas tienen entrada propia en P2. `R9-198` viaja con ésta: su arreglo es la pieza (1). Detalle: `detail/S192-ola3.md`, carril 14.
+  - **✅ ARREGLADO EN PARTE en la sesión 193** (`e4f4cdb7`; la corrección 2d: `057b3ce6` y `175ef257`, rama `fix/s193-ola4`); **la entrada sigue abierta.** Pieza (1), con `R9-198`: lo que espera en la cola no sube antes de que el listener de su colección aplique el primer snapshot del SERVIDOR de la sesión (`awaitsServer` en `isDue`, sin plazo); la guarda de `R9-245` deja pasar el eco de la escritura en cola misma. Cierra también la pieza (5) (la S3 del revisor C, medida). Pruebas: `SyncEngine.test.ts`: vistas rojas sin su arreglo (`_scratch/S193-verla-fallar.tsv`). Revisor I: nada bloquea por código. **Compuerta antes de publicar cualquier build:** medir en el emulador el evento `fromCache: false` (`detail/PENDIENTES-EN-VIVO.md`, primer punto); si no llega, nada de esa colección sube en la sesión, y la palanca es quitar la línea de `isDue`. La cola trabada que encontró el revisor I (2b-1: la limpieza de `reviewEvents` sin volver; 2b-2: un `onError` sincrónico) la corrige el 2d: `start()` ya no espera esa limpieza (sin plazo: con plazo seguía trabada hasta vencer), y el error de un listener es de ESE listener; revisor I2: nada bloquea. Quedan dos regresiones de esta pieza, P3 por probabilidad: `R9-705` (una lectura local del arranque que no vuelve) y `R9-706` (un `onSnapshot` que lanza). **Sigue abierto:** las piezas (2), (3) y (4); una reconexión DENTRO de la sesión (el flush de NetInfo corre contra la entrega; por lectura); un `getLocal` que no vuelve en el primer lote traba la cola de esa colección toda la sesión (medido; antes subía); el final de la S1 del revisor C (la sonda no modela el motor del otro teléfono). Conflicto falso con mi propia escritura: `R9-689`. Detalle: `detail/S193-ola4.md`, carriles 2b y 2d.
 
 - **`R9-127` (S21, `SyncEngine` / auth) — 🐛 el `skipNextBulkPush` que arma `deleteAccount` anula
   un «Sí, migrar» de la cuenta SIGUIENTE, para siempre.** CONFIRMADO con sonda.
@@ -5119,6 +5120,7 @@ respaldo viejo`, sin nada que mostrar.
   - **Arreglo (sin medir):** no subir la escritura de un doc cuyo conflicto retenido todavía no se
     re-detectó, o enganchar los listeners antes del primer `flush`.
   - Sesión 192b: el carril 14 midió la divergencia (una edición en cola sube al arrancar antes del primer snapshot: la nube y este aparato con la vieja, el otro con la nueva). Por decisión de Victor (2026-11-28) no sube sola: **viaja con `R9-126`** (P2), cuya pieza (1) es ésta; se arregla con ella.
+  - **✅ ARREGLADO en la sesión 193** (`e4f4cdb7`; la corrección 2d: `057b3ce6` y `175ef257`, rama `fix/s193-ola4`): viaja con la pieza (1) de `R9-126`: la edición vencida en cola espera el primer snapshot del servidor; tras un reinicio el conflicto retenido vuelve y su marca sigue (también el de `R9-185` y el retenido de `R9-164`). Pruebas: `SyncEngine.test.ts`, describe «R9-126 (1) / R9-198» y los dos del 2d: vistas rojas sin su arreglo (`_scratch/S193-verla-fallar.tsv`). Revisores I e I2: nada bloquea por código. Compuerta: la medida de `fromCache: false` antes de publicar (ver `R9-126`). Regresiones angostas que quedan numeradas: `R9-705` y `R9-706`. Detalle: `detail/S193-ola4.md`, carriles 2b y 2d.
 
 - **`R9-199` (S31, `SyncEngine` / conflictos — P2) — 🐛 keepTheirs tras un reinicio no sube «lo
   suyo» si mi escritura ya subió: la elección del usuario se deshace.** MEDIDO (S31-A1, sonda C5;
@@ -7167,6 +7169,7 @@ pending.remoteVersion.updatedAt`.
     los datos locales no se migran), o migrar solo lo que falta en su nube, leyéndola. Es decisión
     de producto.
   - **✅ ARREGLADO en la sesión 193** (`103c8f23` y `a53dbac4`, rama `fix/s193-ola4`): a una cuenta que ya subió lo suyo en este teléfono no se le pregunta «¿Migrar?»; la cuenta se reconoce por su id de Google (clave nueva `@auth_google_account_uids`, solo en el teléfono); otra cuenta recibe un aviso de un botón y el skip. Pruebas: `AuthContextLinkPromptColdStart.test.tsx`, `SyncEngine.test.ts`: `103c8f23` vista roja sin su arreglo (`_scratch/S193-verla-fallar.tsv`); `a53dbac4` (los textos y cuatro comentarios) no se ve rojo por revert: caen las mutaciones t1 y t2 de producción (el carril 1 y el revisor I). Revisor I: nada bloquea. La rama de la colisión descarta el `true` de `insteadOfAsking()` (latente, I-5): la corrige el carril 2c (`e5e7d935`), sin mergear todavía. La cuenta borrada en otro teléfono y vuelta a crear con el mismo Google entra sin pregunta ni aviso: decisión declarada, a Victor (§8). Detalle: `detail/S193-ola4.md`, carril 1.
+  - **S193, carril 2c** (`e5e7d935`, rama `fix/s193-ola4`): la rama de la colisión usa lo que `insteadOfAsking()` responde (I-5, latente), y su comentario dice los dos casos (I-6). Pruebas: `AuthContextLinkPromptColdStart.test.tsx`: vista roja sin su arreglo (`_scratch/S193-verla-fallar.tsv`). Revisor I2: nada bloquea; `skipBulkPush()` solo corre si el almacén es de otra cuenta. Hueco de prueba: `R9-704`. Detalle: `detail/S193-ola4.md`, carril 2c.
 
 - **`R9-270` (S54, identidad / `R9-38` — P2) — 🐛 si el marcador del dueño no llegó a disco, lo
   editado sin sesión en el proceso siguiente sube a la nube de la cuenta ANTERIOR.** MEDIDO en el
@@ -16092,6 +16095,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
   - **Arreglo propuesto (del revisor C, sin escribir):** encolar antes del `multiSet`, o sellar al encolar. Detalle:
     `detail/S192-ola3.md` §3.
   - **✅ ARREGLADO en la sesión 193** (`f4260c31`, rama `fix/s193-ola4`): el import encola lo reestampado dentro de la transacción, antes del commit, y espera a la cola en disco; si no llega, o la cuenta de la cola cambió, el import se rechaza; nada sube mientras el import escribe. Pruebas: `s192-r9-126-restaurar-a-la-cuenta.test.ts`: vista roja sin su arreglo (`_scratch/S193-verla-fallar.tsv`). Revisor I: nada bloquea. El push EN VUELO cuando el import reemplaza la entrada (I-1 e I-2: sube dos veces, o el mazo sube con el `multiSet` fallido) lo corrige el carril 2c (`99a55ef9`), sin mergear todavía. Cambia a sabiendas «la sesión cambia a otra cuenta mientras el import escribe». En vivo: una restauración grande en un teléfono. Detalle: `detail/S193-ola4.md`, carril 2.
+  - **S193, carril 2c** (`99a55ef9` y `bb0856a5`, rama `fix/s193-ola4`): `withdraw` va por cómo terminó el push que estaba en vuelo (I-1 e I-2 del revisor I): tomado por el servidor, el hueco queda vacío; fallido, la entrada vuelve con su intento contado; sin volver, vuelve el mismo objeto. Pruebas: `s192-r9-126-restaurar-a-la-cuenta.test.ts`: `99a55ef9` vista roja sin su arreglo (`_scratch/S193-verla-fallar.tsv`); `bb0856a5` (solo prueba) cae con k1, k2, k4 y k7. Desvío de lo propuesto: no espera al push en vuelo (por lectura: la espera caería dentro de la transacción del import, y un `set()` puede no volver, `R9-104`). Revisor I2: nada bloquea; midió el desvío en todos los casos (el push termina bien, falla, no vuelve; el commit fallido; Ana sale y entra Beto dentro del import; el tope de reintentos) y no encontró ninguno que la espera cerrara y el desvío no. Hueco de prueba: `R9-703`. Detalle: `detail/S193-ola4.md`, carril 2c.
 
 - **`R9-669` (S192, revisor C fila 2 y carril 14 / respaldo, el import y el motor a la vez — P2) — 🐛 un snapshot
   aplicado dentro de la transacción del import lo hace fallar ENTERO, y lo remoto aplicado adentro se deshace con el
@@ -16446,6 +16450,54 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     2026-10-03).
   - **Severidad:** P3; quien lo vio no la propuso. Toca A(1) en la duda (lo de una cuenta, escrito en la Mesa de otra).
   - **Arreglo propuesto:** ninguno escrito; medir antes con una sonda. Detalle: `detail/S193-ola4.md` §4.
+
+- **`R9-703` (S193, carril 2c y revisor I2 / el respaldo y la cola, hueco de prueba de `R9-668` — P3) — 🐛 la rama del
+  commit fallido del import (`withdraw()` entero) con un push en vuelo no tiene prueba.** MEDIDO (el revisor I2: la
+  mutación i8, «`landed` no vale en el `withdraw()` entero», sobrevive con 37 verdes;
+  `_scratch/S193-sondas/revI2-parcial.md`).
+  - `src/lib/sync/SyncEngine.ts:1341`; `src/services/BackupService.ts:2073`. El código responde bien: las sondas `C_*`
+    (favorito) y `N_*` (nota) del revisor dan la cola y el disco iguales al control sin import. Las seis pruebas del
+    carril 2c pasan todas por `withdraw('memoryCards')`.
+  - **Severidad:** P3; hueco de prueba, sin defecto medido.
+  - **Arreglo propuesto (sin escribir):** una prueba con `antesDelCommit` y el push del favorito en vuelo, que caiga
+    con i8. Detalle: `detail/S193-ola4.md`, carril 2c.
+
+- **`R9-704` (S193, carril 2c y revisor I2 / la colisión de cuentas, hueco de prueba de `R9-268` — P3) — 🐛 la rama
+  `false` del `if (await insteadOfAsking())` de la colisión no está atada: saltar SIEMPRE el bulk push deja 104
+  verdes.** MEDIDO (el revisor I2: la mutación a2 sobrevive; `_scratch/S193-sondas/revI2-parcial.md`).
+  - `src/context/AuthContext.tsx:850` (línea de `bb0856a5`). La rama `true` sí está atada (a1 cae). Vecino del hueco
+    n7 que el carril 1 ya había declarado.
+  - **Severidad:** P3; hueco de prueba. Si alguien rompiera esa rama, a una cuenta se le saltaría la subida de lo
+    local sin que ninguna prueba lo diga.
+  - **Arreglo propuesto (sin escribir):** una prueba donde `insteadOfAsking()` da `false` y el bulk push corre.
+    Detalle: `detail/S193-ola4.md`, carril 2c.
+
+- **`R9-705` (S193, carril 2d y revisor I2 / sync, el arranque, regresión de la pieza 1 de `R9-126` — P3) — 🐛 si una
+  lectura local del arranque no vuelve, `start()` no engancha ningún listener y nada de lo encolado sube en la
+  sesión; antes de `e4f4cdb7` subía.** MEDIDO (el carril 2d, caso `S6`, con la lectura de `droppedWrites`; repetido por
+  el revisor I2; `_scratch/S193-sondas/c2d-parcial.md` §5 y `revI2-parcial.md`, «Carril 2d»).
+  - `src/lib/sync/SyncEngine.ts:1003-1018` (línea de `175ef257`). Por lectura, la misma consecuencia con
+    `hydrateQueue`, `rereadQueue`, `loadCursor` y `loadUnsettled`: son lecturas de AsyncStorage sin plazo en el tramo
+    de `start()` anterior al enganche, y desde `R9-198` nada sube sin el primer snapshot del servidor.
+  - Nada se pierde: queda en la cola, y Ajustes dice «Sincronizando N cambios…». Un AsyncStorage que no contesta traba
+    toda la app, no solo el sync.
+  - **Severidad:** P3 por probabilidad; por la letra sería P2 (lo escrito no sube en la sesión): decide Victor. El
+    revisor I2 no lo cuenta como bloqueante. Espera al emulador (delegación del 2026-11-29, §7: sync no se toca más
+    salvo por un P2 o por lo que mida el emulador).
+  - **Arreglo propuesto (sin escribir):** pide una decisión (un plazo a una lectura local, y qué se hace al vencer).
+    Detalle: `detail/S193-ola4.md`, carril 2d.
+
+- **`R9-706` (S193, carril 2d y revisor I2 / sync, el enganche, regresión de la pieza 1 de `R9-126` — P3) — 🐛 un
+  `onSnapshot` que LANZA deja la espera de esa colección sin soltar: lo encolado ahí no sube en la sesión y `start()`
+  rechaza; antes de `e4f4cdb7` subía.** MEDIDO (el carril 2d, caso `S7`; el revisor I2, sonda `M1`: la otra colección
+  sube, solo se traba la que lanza; `_scratch/S193-sondas/revI2-2d-*`).
+  - `src/lib/sync/SyncEngine.ts:2284` (línea de `175ef257`; la llamada va sin `try`, dentro de `attachListener`). No es
+    2b-2 (el `onError` sincrónico), que el carril 2d sí corrigió. La llamada es fija (`src/lib/sync/firestore.ts:171`):
+    cuándo lanza RNFirebase no se midió.
+  - **Severidad:** P3 por probabilidad; por la letra sería P2 (lo escrito en esa colección no sube en la sesión):
+    decide Victor. Nada se pierde. Espera al emulador, como `R9-705`.
+  - **Arreglo propuesto (sin escribir):** un `try` en `attachListener` que suelte la espera y registre el error, como
+    la rama de `collection()` que lanza (G8). Detalle: `detail/S193-ola4.md`, carril 2d.
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,
