@@ -16029,4 +16029,131 @@ describe('R9-126 (1) / R9-198 — lo que espera en la cola no sube antes de que 
       engine.stop();
     });
   });
+
+  describe('el error de un listener es de ESE listener (revisor I, 2b-2)', () => {
+    // El `onError` decidía «llegó tras el `stop()`» mirando si `unsubs` tenía
+    // la colección. Un error lanzado DENTRO de `onSnapshot` llega antes de que
+    // el enganche la anote: se ignoraba, la espera no se soltaba y la cola
+    // quedaba trabada toda la sesión, sin error a la vista. Y con la sesión
+    // siguiente ya enganchada `unsubs` vuelve a tenerla: el error tardío de la
+    // anterior se tomaba por uno del listener nuevo.
+    type OnError = (err: Error) => void;
+    const onErrorDe = (args: unknown[]) =>
+      (typeof args[0] === 'function' ? args[1] : args[2]) as OnError;
+    const ignorados = () =>
+      loggerWarnSpy.mock.calls.filter(c =>
+        String(c[0]).includes('after teardown'),
+      ).length;
+
+    it.each([
+      ['DENTRO de `onSnapshot`, antes de que el enganche lo anote', true],
+      ['un turno después (CONTROL: como siempre)', false],
+    ])(
+      'el listener falla %s: el error se ve, y lo encolado y lo editado después suben',
+      async (_cuando, dentro) => {
+        const uid = `uid-198-error-${dentro ? 'dentro' : 'despues'}`;
+        const T = Date.now() - HOUR;
+        await yaSincronizado(uid, T);
+        const W = {value: 'W: mío', updatedAt: T + 60_000};
+        await colaEnDisco(uid, W);
+        const orden: string[] = [];
+        coll(uid).onSnapshot.mockImplementation((...args: unknown[]) => {
+          const fallar = () => {
+            orden.push('onError');
+            onErrorDe(args)(new Error('permission-denied'));
+          };
+          if (dentro) fallar();
+          else setImmediate(fallar);
+          orden.push('onSnapshot vuelve');
+          return () => {};
+        });
+        const {engine, localStore} = proceso(new Map([['doc-c', W]]));
+        const vistos = new Set<string | null>();
+        engine.subscribe(s => vistos.add(s.lastError));
+        await engine.start(uid);
+        await settle();
+        const trasArrancar = subidas();
+        const W2 = {value: 'W2: editada en la sesión', updatedAt: Date.now()};
+        localStore.set('doc-d', W2);
+        engine.queueWrite('test', 'doc-d', W2);
+        await settle();
+
+        expect({
+          orden, // CONTROL: cuándo llegó el error
+          errores: loggerErrorSpy.mock.calls.map(c => c[0]),
+          ignorados: ignorados(),
+          visto: vistos.has('permission-denied'),
+          trasArrancar,
+          subidas: subidas(),
+          cola: engine.__getQueueForTests().length,
+        }).toEqual({
+          orden: dentro
+            ? ['onError', 'onSnapshot vuelve']
+            : ['onSnapshot vuelve', 'onError'],
+          errores: ['SyncEngine: snapshot error'],
+          ignorados: 0,
+          visto: true,
+          trasArrancar: [W.value],
+          subidas: [W.value, W2.value],
+          cola: 0,
+        });
+        engine.stop();
+      },
+    );
+
+    it.each([
+      ['de la misma cuenta', false],
+      ['de otra cuenta', true],
+    ])(
+      'el error del listener de la sesión ANTERIOR llega con la nueva ya enganchada (%s): no toca nada de la nueva',
+      async (_cual, otraCuenta) => {
+        const ana = `uid-198-error-viejo-${otraCuenta ? 'ana' : 'sola'}`;
+        const beto = otraCuenta ? 'uid-198-error-viejo-beto' : ana;
+        const T = Date.now() - HOUR;
+        await yaSincronizado(ana, T);
+        await yaSincronizado(beto, T);
+        const {engine, localStore} = proceso();
+        await engine.start(ana);
+        await settle();
+        const errorViejo = onErrorDe(
+          coll(ana).onSnapshot.mock.calls[0] as unknown[],
+        );
+        engine.stop();
+        await settle();
+        // La sesión nueva queda esperando al servidor, con una edición en cola.
+        mockAttachFromCache = true;
+        await engine.start(beto);
+        await settle();
+        const W = {value: 'W: mío', updatedAt: T + 60_000};
+        localStore.set('doc-c', W);
+        engine.queueWrite('test', 'doc-c', W);
+        await settle();
+        const escuchas =
+          coll(ana).onSnapshot.mock.calls.length +
+          (otraCuenta ? coll(beto).onSnapshot.mock.calls.length : 0);
+        errorViejo(new Error('permission-denied'));
+        await settle();
+        const trasElErrorViejo = {
+          lastError: engine.getState().lastError,
+          errores: loggerErrorSpy.mock.calls.length,
+          ignorados: ignorados(),
+          subidas: subidas(),
+        };
+        coll(beto).__fireMetadataSync();
+        await settle();
+
+        expect({escuchas, trasElErrorViejo, subidas: subidas()}).toEqual({
+          escuchas: 2, // CONTROL: el error es del primer listener, no del vivo
+          trasElErrorViejo: {
+            lastError: null,
+            errores: 0,
+            ignorados: 1,
+            subidas: [], // la espera de la sesión nueva sigue
+          },
+          subidas: [W.value], // CONTROL: su listener vive y la suelta
+        });
+        engine.stop();
+      },
+    );
+  });
 });

@@ -2375,11 +2375,20 @@ export class SyncEngine {
         // native unsubscribe isn't guaranteed to land before an in-flight
         // listen stream observes the now-invalid token — a stray
         // permission-denied can still reach this callback a beat after
-        // teardown. `unsubs` no longer holding this collection is how we
-        // tell that apart from a genuine permission problem on a listener
-        // we still consider active: only THIS specific case is downgraded,
-        // not permission-denied errors in general.
-        if (!this.unsubs.has(adapter.collection)) {
+        // teardown. This listener no longer being the one the engine waits
+        // on for its collection is how we tell that apart from a genuine
+        // permission problem on a listener we still consider active: only
+        // THIS specific case is downgraded, not permission-denied errors in
+        // general.
+        //
+        // R9-198 — told by the listener's own `sync`, not by `unsubs` holding
+        // the collection. An error raised INSIDE `onSnapshot` came before
+        // `unsubs.set` below: it was taken for one after teardown, the wait
+        // never ended, and what the collection had queued stayed there for the
+        // whole session with no error shown. And `unsubs` holds the collection
+        // again once the next session attaches: the last session's late error
+        // was taken for one of the new listener.
+        if (this.serverSync.get(adapter.collection) !== sync) {
           logger.warn('SyncEngine: snapshot error after teardown (ignored)', {
             component: 'SyncEngine',
             collection: adapter.collection,
