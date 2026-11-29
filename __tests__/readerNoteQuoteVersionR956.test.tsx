@@ -192,6 +192,7 @@ jest.mock('@components/hints/ContextualHintBanner', () => ({
 import type {AchievementService} from '../src/lib/achievements/AchievementService';
 import {setAchievementServiceInstance} from '../src/lib/achievements/instance';
 import bibleDB from '../src/lib/database';
+import {quoteSignature} from '../src/lib/sync/adapters/notes';
 import {translations} from '../src/i18n/translations';
 import ChapterReader from '../app/(tabs)/verse/[book]/[chapter]';
 
@@ -390,10 +391,20 @@ describe('R9-56 — a new note from the reader says the version of its quote', (
     const r = await writeNote([1, 2], 'Dos seguidos.');
 
     expect(mockQueueWrite).toHaveBeenCalledTimes(1);
-    const [collection, id] = mockQueueWrite.mock.calls[0];
+    const [collection, id, payload] = mockQueueWrite.mock.calls[0];
     expect([collection, id]).toEqual(['notes', 'vnote:John:3:1']);
     expect(notes()[0]).toEqual(
       expect.objectContaining({version: 'RVR1960', verse_end: 2}),
+    );
+    // The payload (the real `buildNoteRemotePayload`) carries the version,
+    // the range, and the signature of the quote they describe.
+    expect(payload).toEqual(
+      expect.objectContaining({
+        text: notes()[0].verse_text,
+        version: 'RVR1960',
+        verseEnd: 2,
+        quoteSig: quoteSignature(notes()[0].verse_text),
+      }),
     );
     r.unmount();
   });

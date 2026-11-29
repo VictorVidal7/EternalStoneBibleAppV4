@@ -86,6 +86,11 @@ function remoteQuote(
 // three, on purpose: omitted, the cloud keeps what a device that does know
 // wrote, and its signature says whether it is still about this quote. A
 // `null` here would erase it for every device that attaches later.
+// This is a deliberate exception to the contract in `../sanitize.ts` («every
+// synced entity is pushed COMPLETE», a missing field as `null`): that rule
+// exists so a field can be UNSET by sync, and here the stale value it guards
+// against is already harmless, because `remoteQuote` ignores a trio whose
+// signature is not of the doc's `text`.
 function noteToRemote(n: Note): SyncEntity<RemoteNote> {
   return nullifyUndefined({
     book: n.book,

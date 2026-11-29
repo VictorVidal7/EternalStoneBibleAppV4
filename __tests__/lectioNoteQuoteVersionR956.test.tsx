@@ -115,6 +115,7 @@ jest.mock('@lib/database', () => {
 });
 
 import bibleDB from '@lib/database';
+import {quoteSignature} from '../src/lib/sync/adapters/notes';
 import LectioScreen from '../app/features/lectio';
 import {translations} from '../src/i18n/translations';
 
@@ -225,6 +226,18 @@ describe('R9-56 — the note a lectio prayer creates says its version', () => {
     ]);
     expect(notes()[0].note).toContain(PRAYER);
     expect(mockQueueWrite).toHaveBeenCalledTimes(1);
+    // What it queues (the real `buildNoteRemotePayload`) carries the version
+    // and the signature of the quote; one verse, so the range is null.
+    expect(mockQueueWrite.mock.calls[0]).toEqual([
+      'notes',
+      'vnote:John:3:16',
+      expect.objectContaining({
+        text: RVR_316,
+        version: 'RVR1960',
+        verseEnd: null,
+        quoteSig: quoteSignature(RVR_316),
+      }),
+    ]);
     screen.unmount();
   });
 
