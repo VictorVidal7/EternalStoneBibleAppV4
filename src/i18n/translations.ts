@@ -3054,7 +3054,7 @@ export const translations = {
             'El monte Hermón, en la frontera norte de Israel, se eleva a 2814 metros y tiene nieve casi todo el año; los amorreos lo llamaban Senir.',
         },
         'dan-to-beersheba': {
-          label: '"De Dan a Beerseba"',
+          label: 'De Dan a Beerseba',
           detail:
             'Esta frase recorre la Biblia (9 veces, 2 de ellas al revés) para decir "de un extremo al otro del país" — y en línea recta son apenas unos 240 km: lo pequeña que era realmente la Tierra Prometida.',
         },
@@ -9694,7 +9694,7 @@ export const translations = {
             "Mount Hermon, on Israel's northern border, rises to 2,814 meters and carries snow nearly year-round; the Amorites called it Senir.",
         },
         'dan-to-beersheba': {
-          label: '"From Dan to Beersheba"',
+          label: 'From Dan to Beersheba',
           detail:
             'This phrase runs through Scripture (9 times, 2 of them in reverse) meaning "from one end of the land to the other" — and in a straight line it\'s barely 240 km: how small the Promised Land really was.',
         },

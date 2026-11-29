@@ -12,7 +12,10 @@
 import {DatabaseSync} from 'node:sqlite';
 import * as path from 'path';
 
+import {getBookByName} from '../src/constants/bible';
 import {getBookIntro} from '../src/constants/book-intros';
+import {BIBLE_FACTS} from '../src/features/study/bibleFacts';
+import {translations} from '../src/i18n/translations';
 
 const seed = new DatabaseSync(
   path.join(__dirname, '..', 'assets', 'bible-seed.db'),
@@ -135,6 +138,42 @@ describe('R9-539 (los dos dudosos) — «Sobre este libro», Judas y Malaquías:
       expect(context).toContain(words);
       expect(v).toContain(words);
     }
+  });
+});
+
+describe('R9-673 — Datos bíblicos, `dan-to-beersheba`: la etiqueta no pone entre comillas lo que su versículo no dice', () => {
+  const fact = BIBLE_FACTS.find(f => f.id === 'dan-to-beersheba');
+  const [bookName, chapter, verseNumber] = (fact?.ref ?? '').split('/');
+  const bookId = getBookByName(bookName)?.id ?? 0;
+  const label = (lang: 'es' | 'en') =>
+    translations[lang].bibleFacts.items['dan-to-beersheba'].label;
+  /** A title may open with a capital the verse does not have. */
+  const lower = (text: string) => text.toLowerCase();
+  const quoted = (text: string) =>
+    [...text.matchAll(/["“«]([^"”»]+)["”»]/g)].map(m => m[1]);
+
+  it.each([
+    ['es', 'RVR1960'],
+    ['en', 'WEB'],
+  ] as const)(
+    '%s: lo que la etiqueta lleva entre comillas está en el versículo de la ficha (%s)',
+    (lang, version) => {
+      const text = lower(
+        verse(version, bookId, Number(chapter), Number(verseNumber)),
+      );
+      for (const fragment of quoted(label(lang))) {
+        expect(text).toContain(lower(fragment));
+      }
+      expect(label(lang)).toMatch(/Dan .*Beers/);
+    },
+  );
+
+  it('control: el versículo de la ficha dice la frase con otras palabras que la etiqueta vieja', () => {
+    expect(fact?.ref).toBe('Judges/20/1');
+    expect(verse('RVR1960', 7, 20, 1)).toContain('desde Dan hasta Beerseba');
+    expect(verse('RVR1960', 7, 20, 1)).not.toMatch(/de Dan a Beerseba/i);
+    expect(verse('WEB', 7, 20, 1)).toContain('from Dan even to Beersheba');
+    expect(verse('WEB', 7, 20, 1)).not.toMatch(/from Dan to Beersheba/i);
   });
 });
 
