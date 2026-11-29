@@ -51,6 +51,32 @@ describe('la sonda lee la base real (control)', () => {
   });
 });
 
+/** The one fragment the text puts between «…», or a failure if not one. */
+function onlyQuote(text: string): string {
+  const fragments = [...text.matchAll(/«([^»]+)»/g)].map(m => m[1]);
+  expect(fragments).toHaveLength(1);
+  return fragments[0];
+}
+
+describe('R9-673 (K1) — «Sobre este libro», 2 Timoteo: el español y el inglés citan lo mismo de 1:10', () => {
+  const es = () => getBookIntro(55, 'es')?.christ ?? '';
+  const en = () => getBookIntro(55, 'en')?.christ ?? '';
+
+  it('español: la cita es RVR1960 literal y llega hasta «la inmortalidad»', () => {
+    const quote = onlyQuote(es());
+    expect(verse('RVR1960', 55, 1, 10)).toContain(quote);
+    expect(quote).toMatch(/^quitó la muerte .* la inmortalidad$/);
+    expect(es()).toContain(`«${quote}» (1:10)`);
+  });
+
+  it('inglés: la cita es WEB literal, de la muerte a «immortality to light»', () => {
+    const quote = onlyQuote(en());
+    expect(verse('WEB', 55, 1, 10)).toContain(quote);
+    expect(quote).toMatch(/^abolished death, .* immortality to light$/);
+    expect(en()).toContain(`«${quote}» (1:10)`);
+  });
+});
+
 describe('R9-673 — «Sobre este libro», Números: la concordancia de «los cuarenta años»', () => {
   it('español: «años» es masculino, en el artículo y en el participio', () => {
     const theme = getBookIntro(4, 'es')?.theme ?? '';

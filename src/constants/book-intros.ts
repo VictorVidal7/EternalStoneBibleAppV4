@@ -1357,7 +1357,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'Carta final, escrita desde una prisión romana esperando ejecución. Pablo sabe que el fin está cerca.',
       keyVerses: ['3:16-17', '4:7-8'],
       christ:
-        'Cristo «quitó la muerte y sacó a luz la vida» (1:10); su evangelio merece toda fidelidad hasta el fin.',
+        'Cristo «quitó la muerte y sacó a luz la vida y la inmortalidad» (1:10); su evangelio merece toda fidelidad hasta el fin.',
     },
     en: {
       author: 'Paul',
