@@ -26,7 +26,11 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {translations} from '@/i18n/translations';
 import {encodeBundleParam, makePlanBundle} from '@lib/together';
-import {READING_PLANS, type ReadingPlan} from '@/constants/reading-plans';
+import {
+  READING_PLANS,
+  getLocalizedPlan,
+  type ReadingPlan,
+} from '@/constants/reading-plans';
 import {
   effectivePlanDays,
   isReflowable,
@@ -131,8 +135,13 @@ const PROGRESS_KEY = '@reading_plan_progress';
 const GROUPS_KEY = '@together_groups';
 const START = '2026-10-01T12:00:00.000Z';
 
+// A plan that reflows to twice its days and whose name carries them («Los 4
+// Evangelios en {{n}} Días»), so the card's heading tells which days it names.
 const PLAN: ReadingPlan = READING_PLANS.find(
-  p => isReflowable(p) && maxReflowDays(p) >= p.duration * 2,
+  p =>
+    isReflowable(p) &&
+    maxReflowDays(p) >= p.duration * 2 &&
+    getLocalizedPlan(p, es, 1).name !== getLocalizedPlan(p, es, 2).name,
 )!;
 const DEFAULT = PLAN.duration;
 const DOUBLE = PLAN.duration * 2;
@@ -210,6 +219,12 @@ describe('R9-652 — unirse con días marcados a un plan con otra duración', ()
       ),
     ).toBeTruthy();
     expect(screen.queryByLabelText(tt.join)).toBeNull();
+    // The heading names the days the plan reads over now (the joiner's),
+    // never the group's while the joiner keeps their own.
+    expect(screen.getByText(getLocalizedPlan(PLAN, es, DEFAULT).name));
+    expect(screen.queryByText(getLocalizedPlan(PLAN, es, DOUBLE).name)).toBe(
+      null,
+    );
     const marked = chaptersOf(undefined, [1, 2, 3, 4, 5]);
 
     await act(async () => {
@@ -255,9 +270,10 @@ describe('R9-652 — unirse con días marcados a un plan con otra duración', ()
   });
 
   test('pasar a menos días desmarca: pregunta antes; «Cancelar» no une ni toca nada', async () => {
-    // Mine: DOUBLE days with 1-3 marked; the group reads the default.
-    const marked = chaptersOf(DOUBLE, [1, 2, 3]);
-    const r = await openInvite(undefined, [1, 2, 3], DOUBLE);
+    // Mine: DOUBLE days with day 1 marked; the group reads the default, whose
+    // day 1 holds more chapters: what was marked no longer fills a day.
+    const marked = chaptersOf(DOUBLE, [1]);
+    const r = await openInvite(undefined, [1], DOUBLE);
     await act(async () => {
       fireEvent.press(
         screen.getByLabelText(
@@ -277,7 +293,7 @@ describe('R9-652 — unirse con días marcados a un plan con otra duración', ()
     let s = await stored();
     expect(s.member).toBe(false);
     expect(s.entry.customDuration).toBe(DOUBLE);
-    expect(s.entry.completedDays).toEqual([1, 2, 3]);
+    expect(s.entry.completedDays).toEqual([1]);
 
     // Confirm: the group's days, and nothing unmarked shows as read.
     await act(async () => {
@@ -306,6 +322,7 @@ describe('R9-652 — unirse con días marcados a un plan con otra duración', ()
   test('control: sin días marcados, un solo botón y la duración del grupo', async () => {
     const r = await openInvite(DOUBLE, []);
     expect(screen.queryByText(/El grupo lo lee/)).toBeNull();
+    expect(screen.getByText(getLocalizedPlan(PLAN, es, DOUBLE).name));
     await act(async () => {
       fireEvent.press(screen.getByLabelText(tt.join));
     });

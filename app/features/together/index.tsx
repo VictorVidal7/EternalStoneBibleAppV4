@@ -279,10 +279,6 @@ export default function TogetherJoinScreen() {
     plan && shared?.n && isReflowable(plan)
       ? Math.min(shared.n, maxReflowDays(plan))
       : plan?.duration;
-  const planName = useMemo(
-    () => (plan ? getLocalizedPlan(plan, t, groupDays).name : ''),
-    [plan, t, groupDays],
-  );
   // R9-652 — with days already marked, `setPlanDuration` does nothing: the
   // joiner kept their own days while the card named the group's. When the
   // two differ, the card says so and the joiner picks (`changePlanDuration`
@@ -295,6 +291,13 @@ export default function TogetherJoinScreen() {
     groupDays !== undefined &&
     getCompletedDays(plan.id).length > 0 &&
     myDays !== groupDays;
+  // The heading names the days the plan reads over: on a clash, the
+  // joiner's own until they pick (the group's are in the line below).
+  const headingDays = durationClash ? myDays : groupDays;
+  const planName = useMemo(
+    () => (plan ? getLocalizedPlan(plan, t, headingDays).name : ''),
+    [plan, t, headingDays],
+  );
 
   const submitCode = () => {
     haptics.tap();
