@@ -509,8 +509,9 @@ function newServerSync(withClocks: boolean): ServerSync {
 /** R9-668 — what `SyncEngine.queueRestored` queued for a backup restore. */
 export interface QueuedRestore {
   /** Take the entries back (the ones of `collection`, or all of them): each
-   *  slot returns to the entry it replaced, or leaves the queue. One a later
-   *  write replaced meanwhile stays. */
+   *  slot returns to the entry it replaced, or leaves the queue (also when
+   *  the server took the replaced one meanwhile: its push was in flight). One
+   *  a later write replaced meanwhile stays. */
   withdraw(collection?: string): Promise<void>;
   /** The restore is over: what is queued may go up. */
   release(): void;
@@ -757,6 +758,13 @@ export class SyncEngine {
   private ownRereading = new Map<string, number>();
   /** R9-193 — the entry `flush()` is pushing right now, if any (see `stop()`). */
   private pushing: PendingWrite | null = null;
+  /** R9-668 — the entries whose push the server took (`flush()` notes each
+   *  one as its push comes back, after a `stop()` too). For the `withdraw` of
+   *  `queueRestored`: an entry a restore replaced while its push was in
+   *  flight is in no slot when that push lands, and put back it went up a
+   *  second time, over whatever the other device wrote in between. Weak: an
+   *  entry is forgotten with its object. */
+  private landed = new WeakSet<PendingWrite>();
   /**
    * R9-194 / R9-207 / R9-237 — per `uid` + `suppressKey`, the `updatedAt` of
    * the LAST write of a doc WITHOUT a conflict that the server took in this
@@ -1271,7 +1279,13 @@ export class SyncEngine {
    * to write the memory deck (AsyncStorage, after the commit). If either
    * fails, `withdraw()` takes the entries back before any went up, and each
    * slot returns to the write it had replaced (an edit or a delete made
-   * offline, still waiting). A process that ends before the commit leaves the
+   * offline, still waiting). A push already in flight when the batch joins is
+   * not held, and nothing here waits for it (it may never come back, R9-104,
+   * and the import's transaction is open): when it was the push of an entry
+   * the batch replaced, `withdraw()` goes by how it ended. Taken by the
+   * server, the slot is left empty; rejected, the entry goes back with that
+   * attempt counted; not back yet, the entry goes back as it was, and its
+   * push finds it there. A process that ends before the commit leaves the
    * entries on disk with the rows not written: they go up on the next start,
    * and come down to this device like any newer copy.
    */
@@ -1308,10 +1322,38 @@ export class SyncEngine {
         if (collection !== undefined && mine.collection !== collection) {
           continue;
         }
-        const i = this.queue.indexOf(mine);
+        // The restore's entry by its payload, not by its object: a push of
+        // the replaced entry that was in flight and failed counted its
+        // attempt on whatever held the slot, in a new object (R9-34). Looked
+        // up by object, the restore's entry was not found after that: it
+        // stayed queued and went up, with the restore failed, and the edit
+        // it had replaced was gone. A later write of the doc brings its own
+        // payload, and stays.
+        const i = this.queue.findIndex(
+          q =>
+            q.uid === mine.uid &&
+            q.collection === mine.collection &&
+            q.id === mine.id &&
+            q.data === mine.data,
+        );
         if (i < 0) continue;
-        if (replaced) this.queue[i] = replaced;
-        else this.queue.splice(i, 1);
+        const live = this.queue[i];
+        if (!replaced || this.landed.has(replaced)) {
+          // Nothing waited there; or what did went up meanwhile (its push
+          // was in flight): put back, it went up again (see `landed`).
+          this.queue.splice(i, 1);
+        } else if (live.attempts === 0) {
+          // The same object: a push of it still in flight finds it.
+          this.queue[i] = replaced;
+        } else {
+          // That failed push was this entry's: its attempt and its backoff
+          // go back with it (the restore's entry joined with none).
+          this.queue[i] = {
+            ...replaced,
+            attempts: replaced.attempts + live.attempts,
+            lastAttemptAt: live.lastAttemptAt,
+          };
+        }
         changed = true;
       }
       if (!changed) return;
@@ -4791,6 +4833,9 @@ export class SyncEngine {
           } finally {
             if (this.pushing === item) this.pushing = null;
           }
+          // R9-668 — see `landed`. Here, whoever holds the slot by now and
+          // whichever session this is: the cloud has this write either way.
+          this.landed.add(item);
           // Success — drop this entry, but only if it is STILL the entry we
           // just pushed.
           //

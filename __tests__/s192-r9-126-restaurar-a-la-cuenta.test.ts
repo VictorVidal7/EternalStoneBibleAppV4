@@ -563,7 +563,11 @@ jest.mock('../src/lib/achievements/AchievementService', () => {
 
 import {DatabaseSync} from 'node:sqlite';
 import bibleDB, {BibleDatabase} from '@lib/database';
-import {SyncEngine, cursorStorageKey} from '../src/lib/sync/SyncEngine';
+import {
+  SyncEngine,
+  cursorStorageKey,
+  retryDelayMs,
+} from '../src/lib/sync/SyncEngine';
 import {setSyncEngine} from '../src/lib/sync/instance';
 import {__resetFirestoreCacheForTests} from '../src/lib/sync/firestore';
 import {__resetNetInfoCacheForTests} from '../src/lib/sync/netinfo';
@@ -2188,6 +2192,307 @@ describe('R9-126 opción B — restaurar un respaldo lleva lo restaurado a la cu
           subidasDelMazo: ['L@hace5min'],
         });
         A.stop();
+      });
+
+      // S193 (revisor I, hallazgos 1 y 2) — la entrada que el import
+      // reemplaza puede tener su push EN VUELO (el flush la tomó antes de
+      // que el import retuviera las subidas). `withdraw` la reponía sin
+      // saber cómo terminó ese push: si terminó bien, volvía a subir (y
+      // pisaba lo que el otro teléfono hubiera escrito en medio); si falló,
+      // la rama de error del flush cambiaba el objeto de la entrada del
+      // respaldo, `withdraw` no la encontraba, y el mazo del respaldo subía
+      // con su escritura local fallida (la guarda de rC9), sin la edición.
+      describe('con el push de la tarjeta EN VUELO cuando el import la reemplaza', () => {
+        /** Lo que la cola tiene de la tarjeta, con los intentos contados. */
+        const delMazo = (A: SyncEngine): string[] =>
+          A.__getQueueForTests()
+            .filter(q => q.collection === 'memoryCards')
+            .map(
+              q =>
+                `${q.uid}/${resumen('memoryCards', q.data as unknown as Data)} intentos=${q.attempts}`,
+            );
+        const entradaDelMazo = (A: SyncEngine) =>
+          A.__getQueueForTests().find(q => q.collection === 'memoryCards');
+
+        /** A en sesión; el usuario repasa la tarjeta (L, hace cinco minutos)
+         *  y su push queda en vuelo: termina cuando la prueba diga, y como
+         *  diga. */
+        async function conElPushEnVuelo(uid: string) {
+          const A = await aSincronizado(uid);
+          relojes.hace5min = T0 - 5 * 60_000;
+          const push = {retenidos: 0, bien: () => {}, mal: () => {}};
+          mockSetGate = (path: string) => {
+            if (!path.endsWith('/memoryCards') || push.retenidos > 0) {
+              return undefined;
+            }
+            push.retenidos += 1;
+            return new Promise<void>((resolve, reject) => {
+              push.bien = resolve;
+              push.mal = () => reject(new Error('permission-denied'));
+            });
+          };
+          const repasada = remotos('L', relojes.hace5min).memoryCards;
+          await mazoEspejo.applyRemoteUpsert(CARTA_ID, repasada as never);
+          A.queueWrite('memoryCards', CARTA_ID, repasada);
+          await settle();
+          return {A, push};
+        }
+
+        /** El import, con el `multiSet` del respaldo que falla: en su puerta
+         *  (el import ya encoló y ya hizo commit) corre `mientras`. */
+        async function importaYElMultiSetFalla(
+          A: SyncEngine,
+          mientras: () => Promise<void>,
+        ) {
+          let enLaPuerta: unknown = null;
+          const quitar = puertaEnMultiSet(MAZO, async () => {
+            relojes.sello = selloDe();
+            enLaPuerta = {cola: delMazo(A), subidas: subidasDelMazo()};
+            await mientras();
+            throw new Error('disco lleno');
+          });
+          try {
+            const res = await importBackup(respaldo(ayer));
+            return {
+              enLaPuerta,
+              fallo: res.asyncStorageWriteFailed,
+              alVolver: delMazo(A),
+            };
+          } finally {
+            quitar();
+          }
+        }
+
+        it.each([
+          ['y nadie más la toca', false],
+          ['y el otro teléfono la repasa después', true],
+        ])(
+          'el push termina bien, %s: la entrada ya subida no vuelve a la cola, y la tarjeta sube una sola vez',
+          async (_caso, conOtro) => {
+            const uid = `u-668-vuelo-bien-${conOtro}`;
+            const {A, push} = await conElPushEnVuelo(uid);
+            const enVuelo = {retenidos: push.retenidos, cola: delMazo(A)};
+            let trasElPush: unknown = null;
+            const r = await importaYElMultiSetFalla(A, async () => {
+              push.bien();
+              await settle();
+              trasElPush = {cola: delMazo(A), subidas: subidasDelMazo()};
+              if (!conOtro) return;
+              relojes.hace1min = T0 - 60_000;
+              escribeOtro(
+                uid,
+                'memoryCards',
+                CARTA_ID,
+                remotos('N2', relojes.hace1min).memoryCards,
+              );
+              await settle();
+            });
+            await vaciar(A);
+
+            // Antes: `alVolver` con `L@hace5min` repuesta, dos subidas de L,
+            // y con el otro teléfono la nube en `L@hace5min` (pisada) y este
+            // teléfono en `N2@hace1min`.
+            const final = conOtro ? 'N2@hace1min' : 'L@hace5min';
+            expect({
+              enVuelo,
+              ...r,
+              trasElPush,
+              subidasDelMazo: subidasDelMazo(),
+              local: await estadoA(),
+              nube: await estadoNube(uid),
+              cola: estadoCola(A),
+            }).toEqual({
+              // CONTROL: el push salió y no había vuelto…
+              enVuelo: {retenidos: 1, cola: [`${uid}/L@hace5min intentos=0`]},
+              // …cuando el import ya ocupaba su hueco (la carrera ocurrió).
+              enLaPuerta: {cola: [`${uid}/W@sello intentos=0`], subidas: []},
+              trasElPush: {
+                cola: [`${uid}/W@sello intentos=0`],
+                subidas: ['L@hace5min'],
+              },
+              fallo: true,
+              alVolver: [],
+              subidasDelMazo: ['L@hace5min'],
+              local: {...todas('W@sello'), memoryCards: final},
+              nube: {...todas('W@sello'), memoryCards: final},
+              cola: [],
+            });
+            A.stop();
+          },
+        );
+
+        it('el push falla: el mazo del respaldo sale de la cola igual, y la edición vuelve con ese intento contado y sube ella', async () => {
+          const uid = 'u-668-vuelo-falla';
+          const {A, push} = await conElPushEnVuelo(uid);
+          const enVuelo = {retenidos: push.retenidos, cola: delMazo(A)};
+          let trasElPush: unknown = null;
+          const r = await importaYElMultiSetFalla(A, async () => {
+            push.mal();
+            await settle();
+            trasElPush = {cola: delMazo(A), subidas: subidasDelMazo()};
+          });
+          await vaciar(A);
+          const enElBackoff = {
+            cola: delMazo(A),
+            subidas: subidasDelMazo(),
+            nube: (await estadoNube(uid)).memoryCards,
+          };
+          // Pasado el backoff de ese intento, la edición sube.
+          const despues = Date.now() + retryDelayMs(1) + 1000;
+          const ahora = jest.spyOn(Date, 'now').mockReturnValue(despues);
+          try {
+            await vaciar(A);
+          } finally {
+            ahora.mockRestore();
+          }
+
+          // Antes: `alVolver` y `enElBackoff.cola` con `W@sello intentos=1`
+          // (el mazo del respaldo seguía en cola, sin la edición), y al final
+          // la nube sin `L`.
+          expect({
+            enVuelo,
+            ...r,
+            trasElPush,
+            enElBackoff,
+            subidasDelMazo: subidasDelMazo(),
+            local: await estadoA(),
+            nube: await estadoNube(uid),
+            cola: estadoCola(A),
+          }).toEqual({
+            enVuelo: {retenidos: 1, cola: [`${uid}/L@hace5min intentos=0`]},
+            enLaPuerta: {cola: [`${uid}/W@sello intentos=0`], subidas: []},
+            // CONTROL: el intento fallido se contó sobre la entrada del
+            // respaldo (otro objeto en el hueco: R9-34).
+            trasElPush: {cola: [`${uid}/W@sello intentos=1`], subidas: []},
+            fallo: true,
+            alVolver: [`${uid}/L@hace5min intentos=1`],
+            enElBackoff: {
+              cola: [`${uid}/L@hace5min intentos=1`],
+              subidas: [],
+              nube: 'N@haceUnaHora',
+            },
+            subidasDelMazo: ['L@hace5min'],
+            local: {...todas('W@sello'), memoryCards: 'L@hace5min'},
+            nube: {...todas('W@sello'), memoryCards: 'L@hace5min'},
+            cola: [],
+          });
+          A.stop();
+        });
+
+        it('el push no vuelve: el import no lo espera, y la edición vuelve a su hueco tal cual (cuando su push llega, la encuentra y sale una vez)', async () => {
+          const uid = 'u-668-vuelo-nunca';
+          const {A, push} = await conElPushEnVuelo(uid);
+          const entrada = entradaDelMazo(A);
+          const r = await importaYElMultiSetFalla(A, () => vaciar(A));
+          const laMisma = entradaDelMazo(A) === entrada;
+          await vaciar(A);
+          const sinVolver = {
+            retenidos: push.retenidos,
+            cola: delMazo(A),
+            subidas: mockDocSets.length,
+          };
+          // Y vuelve, mucho después.
+          push.bien();
+          await settle();
+          await vaciar(A);
+
+          expect({
+            ...r,
+            laMisma,
+            sinVolver,
+            subidasDelMazo: subidasDelMazo(),
+            local: await estadoA(),
+            nube: await estadoNube(uid),
+            cola: estadoCola(A),
+          }).toEqual({
+            enLaPuerta: {cola: [`${uid}/W@sello intentos=0`], subidas: []},
+            fallo: true,
+            alVolver: [`${uid}/L@hace5min intentos=0`],
+            laMisma: true,
+            // CONTROL: el import volvió con el push todavía en vuelo (y con
+            // él, el flush de la sesión: nada sube mientras tanto).
+            sinVolver: {
+              retenidos: 1,
+              cola: [`${uid}/L@hace5min intentos=0`],
+              subidas: 0,
+            },
+            subidasDelMazo: ['L@hace5min'],
+            local: {...todas('W@sello'), memoryCards: 'L@hace5min'},
+            nube: {...todas('W@sello'), memoryCards: 'L@hace5min'},
+            cola: [],
+          });
+          A.stop();
+        });
+
+        it('el push falla y el usuario repasa la tarjeta otra vez antes de que el `multiSet` falle: esa edición no es del import, se queda y sube', async () => {
+          const uid = 'u-668-vuelo-edita';
+          const {A, push} = await conElPushEnVuelo(uid);
+          const r = await importaYElMultiSetFalla(A, async () => {
+            push.mal();
+            await settle();
+            relojes.despues = selloDe() + 1;
+            const otraVez = remotos('N2', relojes.despues).memoryCards;
+            await mazoEspejo.applyRemoteUpsert(CARTA_ID, otraVez as never);
+            A.queueWrite('memoryCards', CARTA_ID, otraVez);
+            await settle();
+          });
+          await vaciar(A);
+
+          // Buscada por su hueco (cuenta, colección e id) y no por lo que el
+          // import encoló, `withdraw` se llevaba esta edición: `alVolver` con
+          // `L@hace5min`, y `N2@despues` no subía nunca.
+          expect({
+            ...r,
+            subidasDelMazo: subidasDelMazo(),
+            local: await estadoA(),
+            nube: await estadoNube(uid),
+            cola: estadoCola(A),
+          }).toEqual({
+            enLaPuerta: {cola: [`${uid}/W@sello intentos=0`], subidas: []},
+            fallo: true,
+            alVolver: [`${uid}/N2@despues intentos=0`],
+            subidasDelMazo: ['N2@despues'],
+            local: {...todas('W@sello'), memoryCards: 'N2@despues'},
+            nube: {...todas('W@sello'), memoryCards: 'N2@despues'},
+            cola: [],
+          });
+          A.stop();
+        });
+
+        it('la sesión se cierra con el push en vuelo, se restaura sin sesión y el push llega entonces: tampoco vuelve a la cola de esa cuenta', async () => {
+          const uid = 'u-668-vuelo-stop';
+          const {A, push} = await conElPushEnVuelo(uid);
+          A.stop();
+          await settle();
+          const r = await importaYElMultiSetFalla(A, async () => {
+            push.bien();
+            await settle();
+          });
+          const sinSesion = {cola: delMazo(A), subidas: subidasDelMazo()};
+          await A.start(uid);
+          await settle();
+          await vaciar(A);
+
+          // Con la marca puesta después de mirar la sesión: `alVolver` con
+          // `L@hace5min`, que sube otra vez cuando la cuenta vuelve.
+          expect({
+            ...r,
+            sinSesion,
+            subidasDelMazo: subidasDelMazo(),
+            nube: await estadoNube(uid),
+            cola: estadoCola(A),
+          }).toEqual({
+            // CONTROL: sin sesión, el import encoló para la dueña del almacén.
+            enLaPuerta: {cola: [`${uid}/W@sello intentos=0`], subidas: []},
+            fallo: true,
+            alVolver: [],
+            sinSesion: {cola: [], subidas: ['L@hace5min']},
+            subidasDelMazo: ['L@hace5min'],
+            nube: {...todas('W@sello'), memoryCards: 'L@hace5min'},
+            cola: [],
+          });
+          A.stop();
+        });
       });
     });
   });
