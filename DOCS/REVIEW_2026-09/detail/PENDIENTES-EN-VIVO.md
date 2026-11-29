@@ -186,3 +186,73 @@ Detalle: `detail/S192-ola3.md`; las líneas, en `_scratch/S192-informes.md`.
 - **Packs (carril 19):** `R9-110`, el bloqueo por rango de bytes (EBUSY); `R9-113`, manijas de otro proceso. En el
   `Desktop/web-packs` real falta `rvr1960.sqlite`: una corrida limpia lo repone.
 - `R9-477`: el pack de originales reconstruido NO se republicó (va aparte, con la autorización durable).
+
+## De la ola 4 (sesión 193)
+
+Lo primero es compuerta. Detalle: `detail/S193-ola4.md`; las líneas, en `_scratch/S193-informes.md`. «Sin mergear»
+= todavía no estaba en `fix/s193-ola4` al escribir esto (`2693080d`).
+
+- **COMPUERTA antes de publicar cualquier build (carril 2b, `R9-126` pieza 1 y `R9-198`; sin mergear):** toda subida
+  de una colección con adapter depende ahora del evento `fromCache: false` del listener (`includeMetadataChanges`).
+  Ese evento nunca se midió en el SDK nativo. Si no llega, nada de esa colección sube en toda la sesión.
+  - Paso: en línea, con la cuenta ya sincronizada y sin cambios en el otro aparato, editar una nota y verla en la nube
+    en segundos (Ajustes dice «Sincronizado»). Repetir arrancando sin red y volviendo.
+  - Palanca si no llega: quitar la línea de `awaitsServer` en `isDue` de `src/lib/sync/SyncEngine.ts` (`:1988` en
+    `e4f4cdb7`). Vuelve al comportamiento anterior.
+- **Sin segundo revisor (condición de publicar):** las correcciones 6b (`877cb736`, `e36c2c9d`, `d37adf74` y sus tres
+  pruebas), 7b (`5b68e420`, `ebd81bc0`) y 8b (`7550b4e7`): solo «verla fallar» y la mutación de su autor.
+- **`R9-686` (X4):** el orden nativo de `getAppUserID()` frente a `restorePurchases()`. El arreglo de D2 supone que el
+  SDK lee el id al preguntar (por lectura, `RNPurchasesModule.java:268-270`). Revisarlo en cada subida de
+  `react-native-purchases`.
+- **`R9-690` (N-1):** el relleno de versiones de notas en un teléfono con muchas notas sin versión: cuánto suma al
+  arranque (medido solo en `node:sqlite`).
+- **CI (Linux), tras el push:** `R9-63` y `R9-172`, `dailyIndexDst.test.ts` cambia la zona del proceso por `vm` (solo
+  Windows); las suites del canje que simulan `firebase-admin` (`RedeemCodeSheetEndToEnd.test.tsx`,
+  `giftCodeRedeemClientContract.test.ts`; sin mergear).
+- **Identidad (carril 1):** `R9-664`, un AsyncStorage real que rechace una clave y acepte otra; `R9-268`, que
+  `GoogleSignin.signIn()` traiga `user.id` en el teléfono; el dueño cierra sesión y vuelve a entrar: ningún diálogo;
+  el aviso nuevo y el texto largo del dueño desconocido, en español y en inglés.
+- **Respaldo y sync (carril 2):** `R9-668`, un proceso que muere entre el commit de SQLite y AsyncStorage, y una
+  restauración grande en un teléfono; `R9-669`, la transacción real con el listener nativo en otro hilo; `R9-663`,
+  dos teléfonos escribiendo el mismo doc a segundos, con un tercero en sesión.
+- **Sync (carril 2b; sin mergear):** el orden real entre la primera entrega del servidor y un `set`; arrancar sin red y
+  volver; cuánto tarda la primera subida con una colección grande; dos teléfonos: editar sin red en A, después en B,
+  abrir A (debe quedar lo de B en los dos).
+- **Sync (carril 2c; sin mergear):** `R9-668`, un push tomado cuya promesa no vuelve (`R9-104`): la entrada repuesta
+  sube otra vez en la sesión siguiente.
+- **Pantallas (carril 4):** `R9-661`, el diálogo sobre el reproductor flotante y el atrás de Android; `R9-662`, la
+  navegación en el teléfono; `R9-672`, que el orden de «Recientes» no cambie.
+- **Notas (carril 5):** `R9-56`, el `ALTER TABLE` sobre un `bible.db` con notas reales y sobre la web (wa-sqlite); la
+  línea «📝 Notes: version filled for N…» en logcat; el merge real de Firestore con el trío, con un aparato viejo; la
+  imagen para compartir de verdad; «Juan 3:16-18» junto a los dos botones en un teléfono angosto; restaurar un
+  respaldo viejo de verdad; lectio entre un cambio de versión y la recarga del versículo.
+- **Planes y Juntos (carriles 6 y 6b):** `R9-146`, la muerte real del proceso entre dos `setItem`; `R9-653` y
+  `R9-652`, los diálogos y la tarjeta de dos botones a letra máxima y con TalkBack, y el atrás como «Cancelar»;
+  `R9-652`, abrir una invitación real con días marcados.
+- **Robustez y la Mesa (carriles 7 y 7b):** `R9-412`, el bundle web real con un provider de la raíz que lanza, e «Ir a
+  Ajustes» con un dato que tumba Home (y el atrás desde Ajustes); `R9-558`, la Mesa con la clave de un pack ausente,
+  en frío y en caliente; 7-1, el paso del rango con una base lenta; 7-3, un cambio de cuenta real con la Mesa montada,
+  y una compra o revocación con la Mesa abierta; `R9-63`, el widget y la notificación diaria con cambio de hora.
+- **Contenido (carriles 8 y 8b):** las tarjetas «Sobre este libro» de Números, Malaquías, 2 Timoteo y Judas (Judas
+  `christ` pasa de 104 a 196 caracteres); la etiqueta de Dan–Beerseba sin comillas en Datos y en el dato del día;
+  `R9-489`, la caja en pantalla (la columna del número, cinco versículos, letra grande, tema oscuro) y «Abrir en la
+  Biblia» del samaritano, que abre en Lucas 10:25; `R9-450`, el PDF real con la interfaz en inglés.
+- **Carril 9 (sin mergear):** `R9-674`, la repro de la 192e tras el merge con el carril 7; `R9-675`, primero «Seguir
+  aquí» a 1,0, después «Importar y reemplazar», «Cambiar a 365 días», «Seguir editando», «Eliminar cuenta» (y en
+  inglés), a 1,0 y al máximo; `R9-676`, a 2,0 «MX$119.00» en una línea y cuánto asoma la lista, «Procesando…» con el
+  «Cerrar», y pantallas más cortas que 952 dp.
+- **Dinero (carriles 3, 10, 11 y 12; sin mergear):**
+  - `R9-666`, el orden real entre la respuesta de un restore o de `getCustomerInfo` y un `logIn` pedido después; si
+    el listener del SDK real repone lo que se descarta;
+  - `R9-667`, cuánto tarda `isAnonymous()` en un aparato, y si Firebase manda un evento de auth por el enlace;
+  - `R9-670`, el «Cerrar» con la pantalla de pago de Play encima; el toast con la hoja cerrada y otro modal abierto;
+    que un `purchasePackage` real llegue a colgarse; a qué cliente va el recibo de una compra tardía (`R9-679`);
+  - `R9-651`, el endpoint desplegado; qué handler corre hoy en producción; la transacción real de Firestore y
+    RevenueCat; el plazo de 8 s contra el límite real de la función; en vivo: canjear, `list` dice `DELIVERED`,
+    revocar, reintentar («ya fue canjeado» y sin premium); cuántos códigos viejos quedan «delivery unknown»; el script
+    contra Firestore real;
+  - `R9-651` (cliente): qué contesta el `logIn` real para un entitlement promocional; dónde se dibuja «Ya tienes
+    premium activo…» con la hoja cerrándose; canjear en modo avión, volver y tocar «Canjear» otra vez;
+  - D2 y D7: si Play vuelve a cobrar algo ya comprado; qué hace `logIn` con lo restaurado bajo un `$RCAnonymousID`
+    (`R9-135`); en qué orden llegan dos respuestas del mismo cliente (`R9-684`); qué contesta el restore real para un
+    entitlement que viene de un código.
