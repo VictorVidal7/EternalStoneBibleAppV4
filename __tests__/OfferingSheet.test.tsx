@@ -20,6 +20,8 @@ import {ENTITLEMENT_CACHE_KEY} from '../src/lib/offering/entitlementCache';
 import {
   ENTITLEMENT_ID,
   initialize,
+  linkUser,
+  forgetSessionAccount,
   __resetForTests,
   __setApiKeyForTests,
 } from '../src/lib/offering/offeringService';
@@ -1023,5 +1025,87 @@ describe('R9-576 — cerrar y reabrir la hoja con la tienda sin responder', () =
     await waitFor(() =>
       expect(mockPurchases.purchasePackage).toHaveBeenCalledTimes(2),
     );
+  });
+});
+
+describe('R9-666 — el restore tardío de la cuenta que salió no le dice «ya registrada» a la que entró', () => {
+  const es = require('../src/i18n/translations').translations.es;
+  const sdk = Purchases as unknown as {
+    logIn: jest.Mock;
+    purchasePackage: jest.Mock;
+    restorePurchases: jest.Mock;
+  };
+
+  beforeEach(async () => {
+    __resetForTests();
+    mockPurchases.__reset();
+    mockToast.success.mockClear();
+    mockToast.error.mockClear();
+    mockToast.info.mockClear();
+    await SecureStore.deleteItemAsync(ENTITLEMENT_CACHE_KEY);
+    __setApiKeyForTests('test-key');
+    await initialize();
+    mockPurchases.__setOfferings({
+      all: {default: {availablePackages: fakePackages}},
+    });
+  });
+  afterEach(() => {
+    jest.clearAllTimers();
+    jest.useRealTimers();
+  });
+
+  async function flush() {
+    for (let i = 0; i < 12; i++) {
+      await act(async () => {
+        await new Promise(r => setImmediate(r));
+      });
+    }
+  }
+  async function advance(ms: number) {
+    await act(async () => {
+      jest.advanceTimersByTime(ms);
+    });
+    await flush();
+  }
+
+  it('el restore de ana vencido y vivo; entra beto (nunca pagó) y toca un monto; contesta el restore de ana con extras: a beto se le cobra una vez y ve «Gracias», no el aviso (revisor H, HS4)', async () => {
+    sdk.logIn.mockResolvedValue({customerInfo: noEntitlementInfo});
+    await linkUser('ana');
+    const view = renderSheet();
+    await flush();
+    jest.useFakeTimers({
+      doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'],
+    });
+    let answer: (info: unknown) => void = () => undefined;
+    sdk.restorePurchases.mockImplementationOnce(
+      () => new Promise(res => (answer = res)),
+    );
+    fireEvent.press(view.getByText(es.offering.restoreLink));
+    await flush();
+    await advance(30_000);
+    expect(mockToast.error).toHaveBeenCalledWith(es.offering.restoreError);
+
+    await act(async () => {
+      await forgetSessionAccount();
+      await linkUser('beto');
+    });
+    await flush();
+    sdk.purchasePackage.mockResolvedValueOnce({
+      customerInfo: activeEntitlementInfo,
+    });
+    fireEvent.press(view.getByText('$2.99'));
+    await flush();
+    // La compra de beto espera al restore vivo (R9-655).
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+    await act(async () => {
+      answer(activeEntitlementInfo); // la respuesta de la cuenta de ana
+    });
+    await flush();
+
+    expect(view.queryByText(es.offering.notActivatedTitle)).toBeNull();
+    expect(sdk.purchasePackage).toHaveBeenCalledTimes(1);
+    expect(sdk.restorePurchases).toHaveBeenCalledTimes(1);
+    expect(view.getByText(es.offering.thankYouTitle)).toBeTruthy();
   });
 });

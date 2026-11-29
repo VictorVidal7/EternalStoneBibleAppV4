@@ -159,6 +159,7 @@ export function __resetForTests(): void {
   pendingLinkRead = null;
   newerAnswers = 0;
   requestedUid = null;
+  answeredUid = null;
   linkInFlight = null;
   liveRestores.clear();
   listeners.clear();
@@ -205,6 +206,19 @@ function readPendingLinkOnce(): Promise<string | null> {
 }
 /** The uid of the last logIn this process asked RevenueCat for. */
 let requestedUid: string | null = null;
+/**
+ * R9-666 — the customer RevenueCat answers for, as far as this process
+ * knows: the uid of the last logIn that ANSWERED (one that failed moved
+ * nothing, the same rule as newerAnswers). `null` until one does: the SDK is
+ * then on whoever it remembered from an earlier process, and this process
+ * cannot name them (R9-135). A restore and refreshEntitlement() read it
+ * before their store call and again when it answers: if it changed, the
+ * answer is the picture of the customer that left, and it is not applied to
+ * whoever came in. Not the account in session (`sessionUid`): after a
+ * sign-out RevenueCat keeps answering for the last uid linked (R9-119), so
+ * an answer for it is still the right one.
+ */
+let answeredUid: string | null = null;
 /**
  * R9-593 — the last logIn asked for, while it is still out: whose it is, and
  * a promise that settles (it never rejects) when logInAs is done with it:
@@ -592,6 +606,7 @@ async function requestLogIn(
   try {
     ({customerInfo} = await Purchases.logIn(uid));
     newerAnswers += 1;
+    answeredUid = uid;
   } catch (err) {
     logger.warn('offeringService: linkUser failed', {
       component: 'offeringService',
@@ -932,15 +947,35 @@ export async function restore(): Promise<RestoreOutcome> {
     // of the offering (hasOfferingPurchase), and one that never returned
     // kept an answered restore «alive», so every later purchase waited its
     // whole deadline and ended as an error.
+    // R9-666 — the answer is the picture of the customer RevenueCat was on
+    // when the store was asked. If a logIn moved it to another one meanwhile
+    // (the account changed with the restore still out, or expired and still
+    // alive), the answer is dropped: applied, it switched off the extras of
+    // the account that came in, or lent it the ones of the account that left
+    // (a purchase waiting for this restore then answered `'alreadyOwned'`
+    // without charging, and the sheet said «Tu ofrenda ya está registrada»
+    // to someone who never paid). Nothing was asked for whoever is here now:
+    // `'error'`, which the reader can retry. It counts as no answer at all
+    // (newerAnswers), and it is decided inside the live restore, so a
+    // purchase that waited for it goes on with what is really known.
     const fromStore = async (): Promise<RestoreOutcome> => {
       const info = await keepAsLiveRestore(
         (async () => {
+          const askedOn = answeredUid;
           const answered = await Purchases.restorePurchases();
+          if (answeredUid !== askedOn) return null;
           newerAnswers += 1;
           await handleCustomerInfo(answered);
           return answered;
         })(),
       );
+      if (info === null) {
+        logger.warn(
+          'offeringService: the account changed during the restore; its answer was dropped',
+          {component: 'offeringService', action: 'restore'},
+        );
+        return {status: 'error'};
+      }
       if (isEntitlementActive(info)) return {status: 'restored'};
       return {
         status: (await hasOfferingPurchase(Purchases, info))
@@ -977,13 +1012,22 @@ export async function restore(): Promise<RestoreOutcome> {
  * which is precisely what a gift-code redemption is. Without this,
  * getCustomerInfo() can keep serving a pre-grant cached snapshot for its
  * normal TTL, silently defeating the whole point of this function.
+ *
+ * R9-666 — the read is the picture of the customer RevenueCat was on when it
+ * was asked. If a logIn moved it to another one while the read was out (the
+ * account changed during the redemption), the read is not applied: that
+ * logIn's own answer already was, and it is the newer one. A logIn of the
+ * SAME uid does not drop it: this read is the fresh one, asked for after
+ * the cache was invalidated (see answeredUid).
  */
 export async function refreshEntitlement(): Promise<void> {
   const Purchases = getPurchases();
   if (!configured || !Purchases) return;
   try {
     await Purchases.invalidateCustomerInfoCache();
+    const askedOn = answeredUid;
     const info = await Purchases.getCustomerInfo();
+    if (answeredUid !== askedOn) return;
     await handleCustomerInfo(info);
   } catch (err) {
     logger.warn('offeringService: refreshEntitlement failed', {
