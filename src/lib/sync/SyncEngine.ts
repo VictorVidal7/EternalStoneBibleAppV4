@@ -483,6 +483,8 @@ type ServerSync = {
   /** Each doc's clock as this listener's view holds it, for the bulk push;
    *  `null` once no bulk push of this session can still need it. */
   clocks: Map<string, number> | null;
+  /** R9-198 — what this collection has queued may go up (see `awaitsServer`). */
+  caughtUp: boolean;
 };
 
 function newServerSync(withClocks: boolean): ServerSync {
@@ -500,6 +502,7 @@ function newServerSync(withClocks: boolean): ServerSync {
     settle,
     serverSeen: false,
     clocks: withClocks ? new Map() : null,
+    caughtUp: false,
   };
 }
 
@@ -1980,7 +1983,34 @@ export class SyncEngine {
 
   private isDue(entry: PendingWrite, activeUid: string, now: number): boolean {
     if (entry.uid !== activeUid) return false;
+    // R9-198 — see `awaitsServer`. Here, so the flush and its loop control
+    // (`flushableCount`) agree: an entry that waits is pending, not due.
+    if (this.awaitsServer(entry.collection)) return false;
     return now >= (entry.lastAttemptAt ?? 0) + retryDelayMs(entry.attempts);
+  }
+
+  /**
+   * R9-126 (1) / R9-198 — a queued write of `collection` waits until the
+   * collection's listener has applied the server's first snapshot of this
+   * session, and read the held docs that snapshot said nothing of (R9-164).
+   * Pushed before (the flush of NetInfo ran before `onSnapshot`, and the one
+   * of `start()` before the first delivery), the SDK showed that write on top
+   * of the cloud's copy and never delivered the copy: a newer one of the other
+   * device was lost under it (the cloud and this phone kept the old edit, the
+   * other phone the new one, for good), and a held conflict settled without
+   * the user choosing. Applied first, LWW takes the newer copy and the write
+   * leaves the queue (`dropQueuedOlderThan`), or the conflict shows again.
+   * The same wait as the initial bulk push (`serverSync`), with no deadline
+   * either: offline the queue waited already, and the server's snapshot and
+   * the ack of a write need the same connection.
+   * Nothing waits where there is nothing to wait for: a collection with no
+   * adapter (an entry goes up by its path, R9-615), or a listener that failed
+   * or could not be attached. Each session waits anew (`stop()` drops the
+   * map).
+   */
+  private awaitsServer(collection: string): boolean {
+    if (!this.adapters.has(collection)) return false;
+    return this.serverSync.get(collection)?.caughtUp !== true;
   }
 
   private upsertQueueEntry(entry: PendingWrite): void {
@@ -2113,6 +2143,12 @@ export class SyncEngine {
         err instanceof Error ? err : new Error(String(err)),
         {component: 'SyncEngine', collection: adapter.collection},
       );
+      // R9-198 — no listener this session: what the collection has queued
+      // waits for none (see `awaitsServer`), and goes up as before.
+      const none = newServerSync(false);
+      none.caughtUp = true;
+      none.settle('error');
+      this.serverSync.set(adapter.collection, none);
       return;
     }
 
@@ -2190,6 +2226,17 @@ export class SyncEngine {
     const sync = newServerSync(this.bulkClocksWanted);
     this.serverSync.get(adapter.collection)?.settle('error');
     this.serverSync.set(adapter.collection, sync);
+    // R9-198 — what this collection has queued may go up (see `awaitsServer`).
+    const caughtUp = () => {
+      if (sync.caughtUp) return;
+      sync.caughtUp = true;
+      void this.flush();
+    };
+    // A listener that failed, or was replaced, delivers nothing more: there is
+    // nothing left to wait for.
+    void sync.done.then(result => {
+      if (result === 'error') caughtUp();
+    });
     const off = query.onSnapshot(
       // R9-126 option E — with metadata changes the step from the cache to
       // the server raises an event even when no doc changed (an account with
@@ -2273,6 +2320,9 @@ export class SyncEngine {
               );
             });
           }
+          // R9-198 — and only now what this collection has queued goes up:
+          // after that batch and after those reads, in the same chain.
+          this.enqueueSnapshot(adapter.collection, async () => caughtUp());
         }
       },
       err => {
@@ -2990,12 +3040,36 @@ export class SyncEngine {
     // cloud apart for good; with the doc a held conflict, after a restart it
     // showed «mine» against «mine». Like a backup of its own a read finds
     // (R9-190), a held conflict settles: the write lands over both copies.
+    //
+    // R9-198 — unless the copy is that queued write itself (its echo, by its
+    // clock) and the local store is behind it: no row, or an older one. The
+    // queue reaches disk before a restore commits (R9-668), so a process that
+    // died in between starts with the write queued and the store without it.
+    // While the queue went up before the listener attached, the server had
+    // taken the write by the time the first snapshot brought it, and it came
+    // in by the branches below. Now the write waits for that snapshot
+    // (`awaitsServer`) and its echo finds it still queued: skipped here, this
+    // phone kept the old row and the cloud the restored one. It goes on to
+    // those same branches, at any time in the session and not only at its
+    // start.
+    const queuedHere = data
+      ? this.queue.find(
+          q =>
+            q.uid === this.uid &&
+            q.collection === adapter.collection &&
+            q.id === id,
+        )
+      : undefined;
     if (
       data &&
-      this.hasQueuedWrite(this.uid, adapter.collection, id) &&
+      queuedHere &&
       this.isOwnCopy(this.uid, adapter.collection, id, data)
     ) {
-      return true;
+      const storeBehind =
+        !deleted &&
+        updatedAtOf(queuedHere.data) === updatedAtOf(data) &&
+        (!local || updatedAtOf(local) < updatedAtOf(data));
+      if (!storeBehind) return true;
     }
 
     // R9-256 — no local copy to run LWW against, because the user deleted the
@@ -3083,7 +3157,10 @@ export class SyncEngine {
       // anyway, or LWW would settle it without the user choosing.
       // - Newer than the local copy: the other device kept writing, or deleted
       //   it, meanwhile (R9-160). A copy of this device's own with its write
-      //   queued (a restored backup) does not get here (R9-245).
+      //   queued (a restored backup) does not get here (R9-245), but for the
+      //   echo of that write over a store that is behind it (R9-198): like a
+      //   copy of its own the server had already taken, which always got
+      //   here, it shows against the older row.
       // - R9-193 — older, and not a copy of this device (`isOwnCopy`): the
       //   other device, with its clock behind this one's. Before, any older
       //   copy was taken for this device's own earlier write (R9-188), and
