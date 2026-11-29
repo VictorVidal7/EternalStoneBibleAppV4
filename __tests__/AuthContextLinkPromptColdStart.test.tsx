@@ -1728,6 +1728,67 @@ describe('R9-268 — a una cuenta que ya subio lo suyo en este telefono no se le
     });
   }, 30000);
 
+  // S193 (revisor I, hallazgo 5) — la rama de la colision vuelve a contar lo
+  // local cuando la cuenta de antes del link no pudo correr, y tiraba el
+  // `true` de `insteadOfAsking()`: a Beto se le decia «no se suman» y las
+  // notas de Ana subian igual. Latente: `exportLocalData` no lanza hoy
+  // (atrapa por coleccion), asi que el rechazo se fuerza aqui.
+  it.each([
+    ['la primera cuenta de lo local falla y la de la colision no', true, 2],
+    ['CONTROL: no falla ninguna', false, 1],
+  ])(
+    'otra cuenta que ya subio lo suyo aqui, sobre el almacen de Ana; %s: se le dice que no se suman, y no sube nada',
+    async (_caso, falla, cuentas) => {
+      let screen = await betoYaSubioLoSuyo();
+      await AsyncStorage.setItem(OWNER, ANA);
+      await AsyncStorage.setItem(`${OWNER}:claiming`, ANA);
+      // Beto dejo una lista de reintento de su primer push (R9-257): sin el
+      // skip, por ella suben las filas del almacen (las de Ana).
+      const REINTENTO = `@sync_first_push_retry:${BETO}`;
+      await AsyncStorage.setItem(REINTENTO, JSON.stringify(['notes']));
+      kill(screen);
+      mockCurrentUser = {uid: 'anon-de-ana', isAnonymous: true};
+      screen = launch();
+      await rehydrate();
+      await settle();
+      mockPushes.length = 0;
+      await editaSinSesion('note-1');
+      const engine = app.engine! as unknown as {
+        exportLocalData: () => Promise<unknown>;
+      };
+      const real = engine.exportLocalData.bind(engine);
+      let llamadas = 0;
+      engine.exportLocalData = async () => {
+        llamadas += 1;
+        if (falla && llamadas === 1) throw new Error('no se pudo contar');
+        return real();
+      };
+      const visto = await entra(screen, BETO);
+      engine.exportLocalData = real;
+      // Sin usar lo que `insteadOfAsking()` devuelve: el mismo aviso, y
+      // `suben` las 12 notas, `flag: '2'`, `reintento: null` y la Mesa en
+      // `@prep_notes:<Beto>`.
+      expect({
+        llamadas,
+        visto,
+        suben: subidasA(BETO),
+        flag: await bulkPushFlag(BETO),
+        reintento: await AsyncStorage.getItem(REINTENTO),
+        enCola: enCola(),
+        mesaEn: await mesaEn(),
+      }).toEqual({
+        llamadas: cuentas, // CONTROL: la que fallo, y la de la colision
+        visto: {pregunta: false, aviso: true, unSoloBoton: true, texto: []},
+        suben: [],
+        flag: 'skip',
+        reintento: '["notes"]',
+        enCola: [ANA],
+        mesaEn: ['@prep_notes'],
+      });
+    },
+    30000,
+  );
+
   it.each([
     [
       'el link choca y entra OTRA cuenta (la borraron en otro telefono y la hicieron de nuevo)',

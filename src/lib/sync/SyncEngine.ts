@@ -483,6 +483,8 @@ type ServerSync = {
   /** Each doc's clock as this listener's view holds it, for the bulk push;
    *  `null` once no bulk push of this session can still need it. */
   clocks: Map<string, number> | null;
+  /** R9-198 — what this collection has queued may go up (see `awaitsServer`). */
+  caughtUp: boolean;
 };
 
 function newServerSync(withClocks: boolean): ServerSync {
@@ -500,14 +502,16 @@ function newServerSync(withClocks: boolean): ServerSync {
     settle,
     serverSeen: false,
     clocks: withClocks ? new Map() : null,
+    caughtUp: false,
   };
 }
 
 /** R9-668 — what `SyncEngine.queueRestored` queued for a backup restore. */
 export interface QueuedRestore {
   /** Take the entries back (the ones of `collection`, or all of them): each
-   *  slot returns to the entry it replaced, or leaves the queue. One a later
-   *  write replaced meanwhile stays. */
+   *  slot returns to the entry it replaced, or leaves the queue (also when
+   *  the server took the replaced one meanwhile: its push was in flight). One
+   *  a later write replaced meanwhile stays. */
   withdraw(collection?: string): Promise<void>;
   /** The restore is over: what is queued may go up. */
   release(): void;
@@ -754,6 +758,13 @@ export class SyncEngine {
   private ownRereading = new Map<string, number>();
   /** R9-193 — the entry `flush()` is pushing right now, if any (see `stop()`). */
   private pushing: PendingWrite | null = null;
+  /** R9-668 — the entries whose push the server took (`flush()` notes each
+   *  one as its push comes back, after a `stop()` too). For the `withdraw` of
+   *  `queueRestored`: an entry a restore replaced while its push was in
+   *  flight is in no slot when that push lands, and put back it went up a
+   *  second time, over whatever the other device wrote in between. Weak: an
+   *  entry is forgotten with its object. */
+  private landed = new WeakSet<PendingWrite>();
   /**
    * R9-194 / R9-207 / R9-237 — per `uid` + `suppressKey`, the `updatedAt` of
    * the LAST write of a doc WITHOUT a conflict that the server took in this
@@ -1010,16 +1021,18 @@ export class SyncEngine {
     this.startPeriodicFlush();
 
     // Quota hardening — purge cloud-only reviewEvents older than the
-    // 12-month sync window BEFORE any listener attaches. Awaited so the
-    // deletes complete first: a freshly-attached (cursor-less) listener
-    // on a brand-new device would otherwise be able to observe these
-    // docs disappear as a live 'removed' change mid-session, and while
-    // the reviewEvents adapter treats that as a no-op (see
-    // adapters/reviewEvents.ts), attaching AFTER cleanup means the
-    // listener's very first snapshot never includes them at all — one
-    // less edge case to reason about. Best-effort: a failure here must
-    // never block sync from starting for the other 5 collections.
-    await this.cleanupOldReviewEvents(uid).catch(err => {
+    // 12-month sync window. Best-effort: a failure here must never block
+    // sync from starting for the other collections.
+    //
+    // R9-198 — started here, and no longer waited for. It was awaited so its
+    // deletes landed before any listener attached (a cursor-less listener of
+    // reviewEvents would see them leave as `removed`, a no-op for its
+    // adapter). Its query and its deletes have no deadline, and what is
+    // queued now waits for its collection's listener (`awaitsServer`): while
+    // the query did not come back nothing attached, so nothing went up
+    // either, of any collection, for the whole session. And no listener of
+    // reviewEvents is left to see those deletes (R9-615).
+    void this.cleanupOldReviewEvents(uid).catch(err => {
       logger.warn('SyncEngine: cleanupOldReviewEvents failed', {
         component: 'SyncEngine',
         uid,
@@ -1268,7 +1281,13 @@ export class SyncEngine {
    * to write the memory deck (AsyncStorage, after the commit). If either
    * fails, `withdraw()` takes the entries back before any went up, and each
    * slot returns to the write it had replaced (an edit or a delete made
-   * offline, still waiting). A process that ends before the commit leaves the
+   * offline, still waiting). A push already in flight when the batch joins is
+   * not held, and nothing here waits for it (it may never come back, R9-104,
+   * and the import's transaction is open): when it was the push of an entry
+   * the batch replaced, `withdraw()` goes by how it ended. Taken by the
+   * server, the slot is left empty; rejected, the entry goes back with that
+   * attempt counted; not back yet, the entry goes back as it was, and its
+   * push finds it there. A process that ends before the commit leaves the
    * entries on disk with the rows not written: they go up on the next start,
    * and come down to this device like any newer copy.
    */
@@ -1305,10 +1324,38 @@ export class SyncEngine {
         if (collection !== undefined && mine.collection !== collection) {
           continue;
         }
-        const i = this.queue.indexOf(mine);
+        // The restore's entry by its payload, not by its object: a push of
+        // the replaced entry that was in flight and failed counted its
+        // attempt on whatever held the slot, in a new object (R9-34). Looked
+        // up by object, the restore's entry was not found after that: it
+        // stayed queued and went up, with the restore failed, and the edit
+        // it had replaced was gone. A later write of the doc brings its own
+        // payload, and stays.
+        const i = this.queue.findIndex(
+          q =>
+            q.uid === mine.uid &&
+            q.collection === mine.collection &&
+            q.id === mine.id &&
+            q.data === mine.data,
+        );
         if (i < 0) continue;
-        if (replaced) this.queue[i] = replaced;
-        else this.queue.splice(i, 1);
+        const live = this.queue[i];
+        if (!replaced || this.landed.has(replaced)) {
+          // Nothing waited there; or what did went up meanwhile (its push
+          // was in flight): put back, it went up again (see `landed`).
+          this.queue.splice(i, 1);
+        } else if (live.attempts === 0) {
+          // The same object: a push of it still in flight finds it.
+          this.queue[i] = replaced;
+        } else {
+          // That failed push was this entry's: its attempt and its backoff
+          // go back with it (the restore's entry joined with none).
+          this.queue[i] = {
+            ...replaced,
+            attempts: replaced.attempts + live.attempts,
+            lastAttemptAt: live.lastAttemptAt,
+          };
+        }
         changed = true;
       }
       if (!changed) return;
@@ -1980,7 +2027,34 @@ export class SyncEngine {
 
   private isDue(entry: PendingWrite, activeUid: string, now: number): boolean {
     if (entry.uid !== activeUid) return false;
+    // R9-198 — see `awaitsServer`. Here, so the flush and its loop control
+    // (`flushableCount`) agree: an entry that waits is pending, not due.
+    if (this.awaitsServer(entry.collection)) return false;
     return now >= (entry.lastAttemptAt ?? 0) + retryDelayMs(entry.attempts);
+  }
+
+  /**
+   * R9-126 (1) / R9-198 — a queued write of `collection` waits until the
+   * collection's listener has applied the server's first snapshot of this
+   * session, and read the held docs that snapshot said nothing of (R9-164).
+   * Pushed before (the flush of NetInfo ran before `onSnapshot`, and the one
+   * of `start()` before the first delivery), the SDK showed that write on top
+   * of the cloud's copy and never delivered the copy: a newer one of the other
+   * device was lost under it (the cloud and this phone kept the old edit, the
+   * other phone the new one, for good), and a held conflict settled without
+   * the user choosing. Applied first, LWW takes the newer copy and the write
+   * leaves the queue (`dropQueuedOlderThan`), or the conflict shows again.
+   * The same wait as the initial bulk push (`serverSync`), with no deadline
+   * either: offline the queue waited already, and the server's snapshot and
+   * the ack of a write need the same connection.
+   * Nothing waits where there is nothing to wait for: a collection with no
+   * adapter (an entry goes up by its path, R9-615), or a listener that failed
+   * or could not be attached. Each session waits anew (`stop()` drops the
+   * map).
+   */
+  private awaitsServer(collection: string): boolean {
+    if (!this.adapters.has(collection)) return false;
+    return this.serverSync.get(collection)?.caughtUp !== true;
   }
 
   private upsertQueueEntry(entry: PendingWrite): void {
@@ -2113,6 +2187,12 @@ export class SyncEngine {
         err instanceof Error ? err : new Error(String(err)),
         {component: 'SyncEngine', collection: adapter.collection},
       );
+      // R9-198 — no listener this session: what the collection has queued
+      // waits for none (see `awaitsServer`), and goes up as before.
+      const none = newServerSync(false);
+      none.caughtUp = true;
+      none.settle('error');
+      this.serverSync.set(adapter.collection, none);
       return;
     }
 
@@ -2190,6 +2270,17 @@ export class SyncEngine {
     const sync = newServerSync(this.bulkClocksWanted);
     this.serverSync.get(adapter.collection)?.settle('error');
     this.serverSync.set(adapter.collection, sync);
+    // R9-198 — what this collection has queued may go up (see `awaitsServer`).
+    const caughtUp = () => {
+      if (sync.caughtUp) return;
+      sync.caughtUp = true;
+      void this.flush();
+    };
+    // A listener that failed, or was replaced, delivers nothing more: there is
+    // nothing left to wait for.
+    void sync.done.then(result => {
+      if (result === 'error') caughtUp();
+    });
     const off = query.onSnapshot(
       // R9-126 option E — with metadata changes the step from the cache to
       // the server raises an event even when no doc changed (an account with
@@ -2273,6 +2364,9 @@ export class SyncEngine {
               );
             });
           }
+          // R9-198 — and only now what this collection has queued goes up:
+          // after that batch and after those reads, in the same chain.
+          this.enqueueSnapshot(adapter.collection, async () => caughtUp());
         }
       },
       err => {
@@ -2281,11 +2375,20 @@ export class SyncEngine {
         // native unsubscribe isn't guaranteed to land before an in-flight
         // listen stream observes the now-invalid token — a stray
         // permission-denied can still reach this callback a beat after
-        // teardown. `unsubs` no longer holding this collection is how we
-        // tell that apart from a genuine permission problem on a listener
-        // we still consider active: only THIS specific case is downgraded,
-        // not permission-denied errors in general.
-        if (!this.unsubs.has(adapter.collection)) {
+        // teardown. This listener no longer being the one the engine waits
+        // on for its collection is how we tell that apart from a genuine
+        // permission problem on a listener we still consider active: only
+        // THIS specific case is downgraded, not permission-denied errors in
+        // general.
+        //
+        // R9-198 — told by the listener's own `sync`, not by `unsubs` holding
+        // the collection. An error raised INSIDE `onSnapshot` came before
+        // `unsubs.set` below: it was taken for one after teardown, the wait
+        // never ended, and what the collection had queued stayed there for the
+        // whole session with no error shown. And `unsubs` holds the collection
+        // again once the next session attaches: the last session's late error
+        // was taken for one of the new listener.
+        if (this.serverSync.get(adapter.collection) !== sync) {
           logger.warn('SyncEngine: snapshot error after teardown (ignored)', {
             component: 'SyncEngine',
             collection: adapter.collection,
@@ -2990,12 +3093,36 @@ export class SyncEngine {
     // cloud apart for good; with the doc a held conflict, after a restart it
     // showed «mine» against «mine». Like a backup of its own a read finds
     // (R9-190), a held conflict settles: the write lands over both copies.
+    //
+    // R9-198 — unless the copy is that queued write itself (its echo, by its
+    // clock) and the local store is behind it: no row, or an older one. The
+    // queue reaches disk before a restore commits (R9-668), so a process that
+    // died in between starts with the write queued and the store without it.
+    // While the queue went up before the listener attached, the server had
+    // taken the write by the time the first snapshot brought it, and it came
+    // in by the branches below. Now the write waits for that snapshot
+    // (`awaitsServer`) and its echo finds it still queued: skipped here, this
+    // phone kept the old row and the cloud the restored one. It goes on to
+    // those same branches, at any time in the session and not only at its
+    // start.
+    const queuedHere = data
+      ? this.queue.find(
+          q =>
+            q.uid === this.uid &&
+            q.collection === adapter.collection &&
+            q.id === id,
+        )
+      : undefined;
     if (
       data &&
-      this.hasQueuedWrite(this.uid, adapter.collection, id) &&
+      queuedHere &&
       this.isOwnCopy(this.uid, adapter.collection, id, data)
     ) {
-      return true;
+      const storeBehind =
+        !deleted &&
+        updatedAtOf(queuedHere.data) === updatedAtOf(data) &&
+        (!local || updatedAtOf(local) < updatedAtOf(data));
+      if (!storeBehind) return true;
     }
 
     // R9-256 — no local copy to run LWW against, because the user deleted the
@@ -3083,7 +3210,10 @@ export class SyncEngine {
       // anyway, or LWW would settle it without the user choosing.
       // - Newer than the local copy: the other device kept writing, or deleted
       //   it, meanwhile (R9-160). A copy of this device's own with its write
-      //   queued (a restored backup) does not get here (R9-245).
+      //   queued (a restored backup) does not get here (R9-245), but for the
+      //   echo of that write over a store that is behind it (R9-198): like a
+      //   copy of its own the server had already taken, which always got
+      //   here, it shows against the older row.
       // - R9-193 — older, and not a copy of this device (`isOwnCopy`): the
       //   other device, with its clock behind this one's. Before, any older
       //   copy was taken for this device's own earlier write (R9-188), and
@@ -4714,6 +4844,9 @@ export class SyncEngine {
           } finally {
             if (this.pushing === item) this.pushing = null;
           }
+          // R9-668 — see `landed`. Here, whoever holds the slot by now and
+          // whichever session this is: the cloud has this write either way.
+          this.landed.add(item);
           // Success — drop this entry, but only if it is STILL the entry we
           // just pushed.
           //

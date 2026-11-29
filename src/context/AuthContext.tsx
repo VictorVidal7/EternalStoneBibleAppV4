@@ -841,8 +841,13 @@ export function AuthProvider({children}: AuthProviderProps) {
             // R9-265 — as in `declinesPreviousOwnersData`.
             const unread = localData.some(d => d.unread);
             if (pushOver && (total > 0 || unread)) {
-              // R9-268 — the store is nobody's here: nothing is said.
-              await insteadOfAsking();
+              // R9-268 — with the store nobody's, nothing is said. It can
+              // be another account's here too: the count before the link
+              // failed (`declined` is undefined) and this one did not. The
+              // person is told then, and the skip is queued as the question
+              // would have: with the answer dropped, that owner's rows went
+              // up to this account right after it was told they would not.
+              if (await insteadOfAsking()) skipBulkPush();
             } else if (total > 0 || unread) {
               const wantMigrate = await askMigration(unread ? null : total);
               if (!wantMigrate) {
