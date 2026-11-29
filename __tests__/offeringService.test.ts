@@ -3835,8 +3835,55 @@ describe('R9-667 — comprar y restaurar esperan tambien a linkUpgradedUser mien
       expect(w.charges).toEqual(['ana']);
     });
 
-    it('CONTROL — con los extras YA activos antes de la espera, la tienda se llama como siempre (el control de R9-655)', async () => {
+    // La segunda pieza de D7: en la primera (5f7d163d) este caso era un
+    // CONTROL que fijaba «success» y un cobro a beto.
+    it('y con los extras de la cuenta ANTERIOR todavia a la vista: el logIn de beto vuelve CON los suyos: «alreadyOwned», y la tienda no se llama', async () => {
       const w = world('ana', {ana: active, beto: active});
+      await initialize();
+      expect(getLastKnownEntitlement()).toBe(true);
+      const release = holdLogIn(w);
+      const link = linkUser('beto');
+      const b = track(purchaseUnlock(pkg));
+      await settle();
+      expect(sdk.logIn).toHaveBeenCalledWith('beto');
+      expect(b.value).toBeUndefined();
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+      release();
+      await link;
+      await settle();
+
+      expect(b.value).toEqual({status: 'alreadyOwned'});
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+      expect(w.charges).toEqual([]);
+      expect(getLastKnownEntitlement()).toBe(true);
+    });
+
+    it('los extras llegan por el aviso del SDK mientras la compra espera a isAnonymous(), y al final no se pide ningun logIn: tampoco se llama a la tienda', async () => {
+      const w = world('$RCAnonymousID:x');
+      await initialize();
+      const anon = holdIsAnonymous();
+      const link = linkUpgradedUser('beto');
+      const b = track(purchaseUnlock(pkg));
+      await settle();
+      expect(getLastKnownEntitlement()).toBe(false);
+      (
+        Purchases as unknown as {__setCustomerInfo: (info: Info) => void}
+      ).__setCustomerInfo(active);
+      await settle();
+      expect(b.value).toBeUndefined();
+
+      anon.answer(true);
+      await link;
+      await settle();
+
+      expect(sdk.logIn).not.toHaveBeenCalled();
+      expect(b.value).toEqual({status: 'alreadyOwned'});
+      expect(w.charges).toEqual([]);
+    });
+
+    it('CONTROL — con los extras de la cuenta anterior a la vista y el logIn de beto de vuelta SIN extras: se apagan y la compra cobra, una vez, a beto', async () => {
+      const w = world('ana', {ana: active});
       await initialize();
       expect(getLastKnownEntitlement()).toBe(true);
       const release = holdLogIn(w);

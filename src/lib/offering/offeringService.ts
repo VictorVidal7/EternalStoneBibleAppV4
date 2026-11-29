@@ -162,6 +162,7 @@ export function __resetForTests(): void {
   requestedUid = null;
   answeredUid = null;
   linkInFlight = null;
+  linkAnswersApplied = 0;
   liveRestores.clear();
   listeners.clear();
   apiKey = '';
@@ -275,6 +276,14 @@ function customerAskedOn(Purchases: PurchasesStatic): () => string | null {
  * isAnonymous(), and settles `true` when it ends up asking for no logIn.
  */
 let linkInFlight: {uid: string; done: Promise<boolean>} | null = null;
+/**
+ * R9-667 — how many logIn answers of this process were APPLIED (answered,
+ * and their CustomerInfo read: one that could not be read said nothing about
+ * the extras). A purchase reads it before and after its wait for the
+ * session's link: if it moved, what the app knows about the extras is what a
+ * logIn said during that wait (purchaseUnlock).
+ */
+let linkAnswersApplied = 0;
 /**
  * R9-655 — the store calls of restore() that have not come back, each as a
  * promise that settles (never rejects) when its call is done with, answer
@@ -688,6 +697,7 @@ async function requestLogIn(
     pendingUid = null;
     await setPendingLinkUid(null);
     await handleCustomerInfo(customerInfo);
+    linkAnswersApplied += 1;
   } catch (err) {
     logger.warn('offeringService: syncing after linkUser failed', {
       component: 'offeringService',
@@ -858,13 +868,17 @@ export async function purchaseUnlock(
   // unlocked the extras meanwhile, nothing is charged either: the store
   // already holds the offering (`'alreadyOwned'`, which the sheet answers
   // with a restore).
-  // R9-667 — the same after the wait for the link: the extras were not
-  // active when that wait began and are when it ends (the logIn it waited
-  // for, or the retry of the pending one, came back with the entitlement:
-  // an offering bought on another device, a gift code). The store used to be
-  // called all the same, for something the account already has. Only when
-  // they arrived during the wait: with the extras active from before,
-  // the store is called as it always was.
+  // R9-667 — the same after the wait for the link: the logIn it waited for,
+  // or the retry of the pending one, came back with the entitlement (an
+  // offering bought on another device, a gift code). The store used to be
+  // called all the same, for something the account already has. Two ways to
+  // know it, and the extras must be active when the wait ends in both: they
+  // were not active when it began, or a logIn's answer was applied during
+  // it (then the extras that were on before, the previous account's
+  // perhaps, are now the word of the customer RevenueCat is on). With
+  // neither (the extras on from before and no logIn applied: nothing was
+  // waited for, or its answer could not be read), the store is called as it
+  // always was.
   let ready: 'charge' | 'unlocked' | 'notLinked';
   try {
     ready = await withTimeout(
@@ -876,8 +890,12 @@ export async function purchaseUnlock(
           if (lastKnownUnlocked === true) return 'unlocked';
         }
         const wasUnlocked = lastKnownUnlocked === true;
+        const appliedBefore = linkAnswersApplied;
         if (!(await settleSessionLink(Purchases, signal))) return 'notLinked';
-        if (!wasUnlocked && lastKnownUnlocked === true) return 'unlocked';
+        const linkSaidSo = linkAnswersApplied !== appliedBefore;
+        if (lastKnownUnlocked === true && (!wasUnlocked || linkSaidSo)) {
+          return 'unlocked';
+        }
         return 'charge';
       },
       STORE_CALL_TIMEOUT_MS,
