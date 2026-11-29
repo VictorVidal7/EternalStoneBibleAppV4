@@ -29,7 +29,8 @@ import {centeredMaxWidth} from '@/styles/responsive';
 import {useLanguage} from '@hooks/useLanguage';
 import {useBibleVersion} from '@hooks/useBibleVersion';
 import {useMemoryDeck} from '@context/MemoryDeckContext';
-import {useFavorites} from '@context/FavoritesContext';
+import {useFavorites, favoriteRemovalLosses} from '@context/FavoritesContext';
+import {ConfirmDialog} from '@components/ui/ConfirmDialog';
 import {useToast} from '@context/ToastContext';
 import {getBookByName, canonicalBookName} from '@/constants/bible';
 import {applyMask, MASK_LEVEL_PERCENT, maskLevelForBox} from '@lib/memory/srs';
@@ -79,6 +80,12 @@ export default function MemoryPracticeScreen() {
   const {dueCards, cards, reviewCard} = useMemoryDeck();
   const {favorites, addFavorite, removeFavorite} = useFavorites();
   const toast = useToast();
+  // R9-661 — the favorite the card's heart would remove with a note or
+  // collections, waiting on its confirm, or null.
+  const [favoriteRemoval, setFavoriteRemoval] = useState<{
+    id: string;
+    message: string;
+  } | null>(null);
 
   // "Practicar sin calificar" (free practice) — `?free=1` opens this same
   // screen ungraded, seeded from the WHOLE deck (or a single card via
@@ -162,6 +169,16 @@ export default function MemoryPracticeScreen() {
     if (!card) return;
     haptics.press();
     if (currentFavorite) {
+      // R9-661 — with a note (a migrated bookmark's label) or collections,
+      // ask first and name them, like the reader's heart (R9-658).
+      const losses = favoriteRemovalLosses(currentFavorite, t.favorites);
+      if (losses) {
+        setFavoriteRemoval({
+          id: currentFavorite.id,
+          message: `${t.favorites.deleteMessage} ${losses}`,
+        });
+        return;
+      }
       void removeFavorite(currentFavorite.id).then(() => {
         toast.info(t.verse.removedFromFavorites);
       });
@@ -748,6 +765,26 @@ export default function MemoryPracticeScreen() {
         <MemoryGuideModal
           visible={guideVisible}
           onClose={() => setGuideVisible(false)}
+        />
+
+        {/* R9-661 — the card's heart asks before a note or collections go
+            with the favorite. */}
+        <ConfirmDialog
+          visible={favoriteRemoval !== null}
+          title={t.favorites.deleteTitle}
+          message={favoriteRemoval?.message ?? ''}
+          confirmLabel={t.delete}
+          cancelLabel={t.cancel}
+          onConfirm={() => {
+            const pending = favoriteRemoval;
+            setFavoriteRemoval(null);
+            if (!pending) return;
+            void removeFavorite(pending.id)
+              .then(() => toast.info(t.verse.removedFromFavorites))
+              .catch(() => undefined);
+          }}
+          onCancel={() => setFavoriteRemoval(null)}
+          destructive
         />
       </View>
     </>

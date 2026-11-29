@@ -90,6 +90,10 @@ jest.mock('@context/MemoryDeckContext', () => ({
 }));
 
 jest.mock('@context/FavoritesContext', () => ({
+  // R9-661 — the heart asks through the real helper (a favorite with a note
+  // or collections); this file's favorites have neither.
+  favoriteRemovalLosses: jest.requireActual('../src/context/FavoritesContext')
+    .favoriteRemovalLosses,
   useFavorites: () => ({
     favorites: mockFavorites,
     addFavorite: mockAddFavorite,

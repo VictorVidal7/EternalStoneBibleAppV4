@@ -36,7 +36,11 @@ import {focusTrapProps} from '@lib/a11y/focusTrap';
 import {useToast} from '@context/ToastContext';
 import {ToastHost} from '@context/ToastLayer';
 import {useMemoryDeck} from '@context/MemoryDeckContext';
-import {useFavorites, type Favorite} from '@context/FavoritesContext';
+import {
+  useFavorites,
+  favoriteRemovalLosses,
+  type Favorite,
+} from '@context/FavoritesContext';
 import {useMemoryGoal} from '@hooks/useMemoryGoal';
 import type {GoalProgress, MemoryMilestone} from '@lib/memory/goals';
 import {getBookByName, canonicalBookName} from '@/constants/bible';
@@ -95,6 +99,12 @@ export default function MemoryDeckScreen() {
   const boxProgressHint = useContextualHint('memoryBoxProgress');
   const [guideVisible, setGuideVisible] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<MemoryCard | null>(null);
+  // R9-661 — the favorite a row's heart would remove with a note or
+  // collections, waiting on its confirm, or null.
+  const [favoriteRemoval, setFavoriteRemoval] = useState<{
+    id: string;
+    message: string;
+  } | null>(null);
   // "Agregar tarjeta nueva sin salir de Memorizar" — a visual book → chapter
   // → verse picker so adding a card no longer requires the Bible reader or
   // Favoritos' school-icon toggle.
@@ -114,6 +124,16 @@ export default function MemoryDeckScreen() {
     haptics.tap();
     const existing = findFavorite(card);
     if (existing) {
+      // R9-661 — with a note (a migrated bookmark's label) or collections,
+      // ask first and name them, like the reader's heart (R9-658).
+      const losses = favoriteRemovalLosses(existing, t.favorites);
+      if (losses) {
+        setFavoriteRemoval({
+          id: existing.id,
+          message: `${t.favorites.deleteMessage} ${losses}`,
+        });
+        return;
+      }
       void removeFavorite(existing.id).then(() => {
         toast.info(t.verse.removedFromFavorites);
       });
@@ -480,6 +500,26 @@ export default function MemoryDeckScreen() {
         cancelLabel={t.memory.remove.cancel}
         onConfirm={handleConfirmRemove}
         onCancel={() => setRemoveTarget(null)}
+        destructive
+      />
+
+      {/* R9-661 — a row's heart asks before a note or collections go with
+          the favorite. */}
+      <ConfirmDialog
+        visible={favoriteRemoval !== null}
+        title={t.favorites.deleteTitle}
+        message={favoriteRemoval?.message ?? ''}
+        confirmLabel={t.delete}
+        cancelLabel={t.cancel}
+        onConfirm={() => {
+          const pending = favoriteRemoval;
+          setFavoriteRemoval(null);
+          if (!pending) return;
+          void removeFavorite(pending.id)
+            .then(() => toast.info(t.verse.removedFromFavorites))
+            .catch(() => undefined);
+        }}
+        onCancel={() => setFavoriteRemoval(null)}
         destructive
       />
     </>
