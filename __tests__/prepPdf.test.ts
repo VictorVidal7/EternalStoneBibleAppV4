@@ -325,8 +325,8 @@ describe('buildSeriesHtml — format-aware (Tanda 3)', () => {
 // R9-450 — el documento sigue el idioma de la interfaz que lo arma. Antes,
 // `<html lang="es">` y las etapas de la guía de discusión eran fijos: con la
 // interfaz en inglés, el pasaje y el pie salían en inglés y las etapas en
-// español. (Las nueve preguntas siguen solo en español: falta su texto en
-// inglés, revisado; aquí no se afirma nada de ellas.)
+// español. Las nueve preguntas tienen su texto en inglés desde la 193: el que
+// Victor aprobó el 2026-11-28, pegado aquí abajo letra por letra.
 describe('R9-450 — el idioma del documento', () => {
   const lang = (html: string) => html.split('<html lang="')[1]?.split('"')[0];
   const etapas = (html: string) =>
@@ -334,6 +334,66 @@ describe('R9-450 — el idioma del documento', () => {
       .split('<h2>')
       .slice(1)
       .map(s => s.split('</h2>')[0]);
+  const preguntas = (html: string) =>
+    html
+      .split('<li>')
+      .slice(1)
+      .map(s => s.split('</li>')[0]);
+
+  // The approved English list, on its own here (NOT read from the module):
+  // a reworded question in `promptsEn` has to fail this file.
+  const NUEVE_APROBADAS = [
+    'What does the text literally say? Note the words, phrases, or ideas that are repeated.',
+    'Who is speaking, to whom, and in what situation or context does this take place?',
+    'What questions does the passage raise for you as you read it carefully?',
+    'What did this passage mean to its first hearers or readers?',
+    'How does the rest of Scripture help us understand this passage?',
+    'What is the main idea the passage wants to communicate?',
+    'What truth from this passage do I need to believe or remember today?',
+    'How does this apply to my life this week, in something concrete?',
+    'With whom can I share this or live it out in community?',
+  ];
+  // The Spanish list as it was before the English one existed: it must not move.
+  const NUEVE_EN_ESPANOL = [
+    '¿Qué dice el texto literalmente? Anota palabras, frases o ideas que se repiten.',
+    '¿Quién habla, a quién, y en qué situación o contexto ocurre esto?',
+    '¿Qué preguntas te genera el pasaje al leerlo con cuidado?',
+    '¿Qué significaba este pasaje para sus primeros oyentes o lectores?',
+    '¿Cómo ayuda el resto de la Escritura a entender este pasaje?',
+    '¿Cuál es la idea central que el pasaje quiere comunicar?',
+    '¿Qué verdad de este pasaje necesito creer o recordar hoy?',
+    '¿Cómo aplica esto a mi vida esta semana, en algo concreto?',
+    '¿Con quién puedo compartir o vivir esto en comunidad?',
+  ];
+
+  it('guía de discusión en inglés: las nueve preguntas aprobadas, en su orden, y ninguna en español', () => {
+    const html = buildPrepHtml(sectionedInput(), 'discussion', 'en');
+    expect(preguntas(html)).toEqual(NUEVE_APROBADAS);
+    for (const pregunta of NUEVE_EN_ESPANOL) {
+      expect(html).not.toContain(pregunta);
+    }
+    // Nothing in the guide's own body opens a Spanish question.
+    expect(preguntas(html).join(' ')).not.toMatch(/[¿¡áéíóúñ]/);
+  });
+
+  it('serie en inglés: las nueve aprobadas una vez por pasaje, y ninguna en español', () => {
+    const html = buildSeriesHtml(seriesInputWithSections(), 'discussion', 'en');
+    expect(preguntas(html)).toEqual([...NUEVE_APROBADAS, ...NUEVE_APROBADAS]);
+    for (const pregunta of NUEVE_EN_ESPANOL) {
+      expect(html).not.toContain(pregunta);
+    }
+  });
+
+  it('CONTROL: en español, las nueve de siempre, sin tocar, y ninguna en inglés', () => {
+    const html = buildPrepHtml(sectionedInput(), 'discussion', 'es');
+    expect(preguntas(html)).toEqual(NUEVE_EN_ESPANOL);
+    for (const pregunta of NUEVE_APROBADAS) {
+      expect(html).not.toContain(pregunta);
+    }
+    expect(DISCUSSION_GUIDE_STAGES.flatMap(s => s.prompts)).toEqual(
+      NUEVE_EN_ESPANOL,
+    );
+  });
 
   it('guía de discusión en inglés: `lang="en"` y las tres etapas en inglés', () => {
     const html = buildPrepHtml(sectionedInput(), 'discussion', 'en');

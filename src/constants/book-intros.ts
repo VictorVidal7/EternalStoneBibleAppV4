@@ -115,7 +115,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
       author: 'Moisés',
       date: 'c. 1446-1406 a.C.',
       theme:
-        'Las cuarenta años de peregrinación de Israel en el desierto, marcadas por la incredulidad y la fidelidad de Dios.',
+        'Los cuarenta años de peregrinación de Israel en el desierto, marcados por la incredulidad y la fidelidad de Dios.',
       context:
         'Sigue dos censos del pueblo (de ahí su nombre) y la transición de la generación incrédula a la nueva generación que entrará a la tierra prometida.',
       keyVerses: ['6:24-26', '14:18', '21:9', '23:19'],
@@ -964,7 +964,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
       theme:
         'La última palabra profética del AT: el pueblo da a Dios sobras y se aleja; Dios promete enviar al mensajero antes del día grande.',
       context:
-        'Cierra el AT con un diálogo entre Dios y su pueblo apático. Anuncia a Juan el Bautista como precursor (4:5) — luego siguen 400 años de silencio.',
+        'Cierra el AT con un diálogo entre Dios y su pueblo apático. Anuncia el envío del profeta Elías antes del día de Jehová (4:5) — luego siguen 400 años de silencio.',
       keyVerses: ['3:6', '3:10', '4:2'],
       christ:
         'Promete al mensajero que prepara el camino y al «Sol de justicia» (4:2): Juan el Bautista y Cristo (Mt 11:10).',
@@ -975,7 +975,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
       theme:
         "The OT's last prophetic word: the people give God leftovers and drift; God promises to send a messenger before the great day.",
       context:
-        'Closes the OT with a dialogue between God and his apathetic people. It announces John the Baptist as forerunner (4:5) — then 400 years of silence.',
+        'Closes the OT with a dialogue between God and his apathetic people. It announces the sending of Elijah the prophet before the day of the LORD (4:5) — then 400 years of silence.',
       keyVerses: ['3:6', '3:10', '4:2'],
       christ:
         'It promises the messenger who prepares the way and the «Sun of righteousness» (4:2): John the Baptist and Christ (Matt 11:10).',
@@ -1357,7 +1357,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'Carta final, escrita desde una prisión romana esperando ejecución. Pablo sabe que el fin está cerca.',
       keyVerses: ['3:16-17', '4:7-8'],
       christ:
-        'Cristo «quitó la muerte y sacó a luz la vida» (1:10); su evangelio merece toda fidelidad hasta el fin.',
+        'Cristo «quitó la muerte y sacó a luz la vida y la inmortalidad» (1:10); su evangelio merece toda fidelidad hasta el fin.',
     },
     en: {
       author: 'Paul',
@@ -1599,7 +1599,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'Una carta urgente. Cita tradiciones extrabíblicas (Enoc, Asunción de Moisés) para ilustrar el juicio.',
       keyVerses: ['1:3', '1:24-25'],
       christ:
-        'Exhorta a contender por la fe y a descansar en Aquel «poderoso para guardaros sin caída» (v.24): Cristo.',
+        'Exhorta a contender por la fe y a descansar en Aquel «poderoso para guardaros sin caída» (v.24), el «único y sabio Dios, nuestro Salvador» (v.25); los llamados son «guardados en Jesucristo» (v.1).',
     },
     en: {
       author: 'Jude, brother of James (and Jesus)',
@@ -1610,7 +1610,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'An urgent letter. It cites extra-biblical traditions (Enoch, the Assumption of Moses) to illustrate judgment.',
       keyVerses: ['1:3', '1:24-25'],
       christ:
-        'It urges contending for the faith and resting in the One «able to keep you from stumbling» (v.24): Christ.',
+        'It urges contending for the faith and resting in him «who is able to keep them from stumbling» (v.24), «God our Savior, who alone is wise» (v.25); the called are «kept for Jesus Christ» (v.1).',
     },
   },
 

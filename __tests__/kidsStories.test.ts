@@ -62,11 +62,13 @@ describe('kidsStories — catalog shape', () => {
     }
   });
 
-  it('every scene has 1-3 refs', () => {
+  it('every scene has 1-3 refs (five in the one scene that tells a whole exchange)', () => {
     for (const s of KIDS_STORIES) {
       for (const scene of s.scenes) {
         expect(scene.refs.length).toBeGreaterThan(0);
-        expect(scene.refs.length).toBeLessThanOrEqual(3);
+        // good-samaritan-1 tells Luke 10:25-29, verse by verse (R9-490).
+        const cap = scene.id === 'good-samaritan-1' ? 5 : 3;
+        expect(scene.refs.length).toBeLessThanOrEqual(cap);
       }
     }
   });

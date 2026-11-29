@@ -70,31 +70,34 @@ const HANDOUT_SECTION_IDS: readonly PrepSection[] = [
 /**
  * R9-450 — the language a document is rendered in: the one of the interface
  * that assembled its labels (the caller's `useLanguage().language`), not the
- * one of the Bible version. It sets `<html lang>` and the headings this
- * module supplies itself (see `DISCUSSION_GUIDE_STAGES`); every other string
- * arrives already localized in the input.
+ * one of the Bible version. It sets `<html lang>` and the headings and
+ * questions this module supplies itself (see `DISCUSSION_GUIDE_STAGES`);
+ * every other string arrives already localized in the input.
  */
 export type PrepPdfLanguage = 'es' | 'en';
 
 /**
  * The fixed "O-I-A" discussion scaffold rendered by the 'discussion' format —
- * 3 neutral, general-purpose Spanish prompts per stage, reusable across ANY
- * passage. These are pure METHOD, reviewed as a fixed list (not generated per
- * passage): no answers, no passage-specific content, no doctrinal claims —
- * only the kind of question any solid inductive-study guide asks. Exported so
- * tests can assert against the exact, reviewable list.
+ * 3 neutral, general-purpose prompts per stage (Spanish, each with its
+ * English twin), reusable across ANY passage. These are pure METHOD, reviewed
+ * as a fixed list (not generated per passage): no answers, no
+ * passage-specific content, no doctrinal claims — only the kind of question
+ * any solid inductive-study guide asks. Exported so tests can assert against
+ * the exact, reviewable list.
  *
  * R9-450 — `labelEn` is the stage's heading in an English document: the same
  * three words the Mesa uses for its own sections in English
- * (`prepTable.sections.*.label`). The nine prompts have NO English text yet:
- * they are study questions, reviewed in Spanish only, and an English list has
- * to be written and reviewed the same way, not translated here. Until it
- * exists, an English guide carries the Spanish prompts under English headings.
+ * (`prepTable.sections.*.label`). `promptsEn` is the English twin of
+ * `prompts`, question for question: a faithful translation of the reviewed
+ * Spanish list, itself reviewed and approved as a fixed list (Victor,
+ * 2026-11-28). An English guide carries these; it is not to be reworded here
+ * without the same review.
  */
 export const DISCUSSION_GUIDE_STAGES: ReadonlyArray<{
   label: string;
   labelEn: string;
   prompts: readonly string[];
+  promptsEn: readonly string[];
 }> = [
   {
     label: 'Observación',
@@ -103,6 +106,11 @@ export const DISCUSSION_GUIDE_STAGES: ReadonlyArray<{
       '¿Qué dice el texto literalmente? Anota palabras, frases o ideas que se repiten.',
       '¿Quién habla, a quién, y en qué situación o contexto ocurre esto?',
       '¿Qué preguntas te genera el pasaje al leerlo con cuidado?',
+    ],
+    promptsEn: [
+      'What does the text literally say? Note the words, phrases, or ideas that are repeated.',
+      'Who is speaking, to whom, and in what situation or context does this take place?',
+      'What questions does the passage raise for you as you read it carefully?',
     ],
   },
   {
@@ -113,6 +121,11 @@ export const DISCUSSION_GUIDE_STAGES: ReadonlyArray<{
       '¿Cómo ayuda el resto de la Escritura a entender este pasaje?',
       '¿Cuál es la idea central que el pasaje quiere comunicar?',
     ],
+    promptsEn: [
+      'What did this passage mean to its first hearers or readers?',
+      'How does the rest of Scripture help us understand this passage?',
+      'What is the main idea the passage wants to communicate?',
+    ],
   },
   {
     label: 'Aplicación',
@@ -121,6 +134,11 @@ export const DISCUSSION_GUIDE_STAGES: ReadonlyArray<{
       '¿Qué verdad de este pasaje necesito creer o recordar hoy?',
       '¿Cómo aplica esto a mi vida esta semana, en algo concreto?',
       '¿Con quién puedo compartir o vivir esto en comunidad?',
+    ],
+    promptsEn: [
+      'What truth from this passage do I need to believe or remember today?',
+      'How does this apply to my life this week, in something concrete?',
+      'With whom can I share this or live it out in community?',
     ],
   },
 ];
@@ -242,7 +260,8 @@ function renderHandoutSections(sections: PrepMarkdownSection[]): string {
  */
 function renderDiscussionSections(language: PrepPdfLanguage): string {
   return DISCUSSION_GUIDE_STAGES.map(stage => {
-    const helpsHtml = `<ul class="helps">\n${stage.prompts
+    const prompts = language === 'en' ? stage.promptsEn : stage.prompts;
+    const helpsHtml = `<ul class="helps">\n${prompts
       .map(p => `  <li>${escapeHtml(p)}</li>`)
       .join('\n')}\n</ul>`;
     const label = language === 'en' ? stage.labelEn : stage.label;
@@ -470,7 +489,8 @@ ${bodyHtml}
  *
  * R9-450 — `language` is the interface's (see `PrepPdfLanguage`). It defaults
  * to `'es'`, which is the document this always produced: a caller that does
- * not pass it still gets a Spanish `<html lang>` and Spanish stage headings.
+ * not pass it still gets a Spanish `<html lang>` and the Spanish stage
+ * headings and questions.
  */
 export function buildPrepHtml(
   input: PrepMarkdownInput,

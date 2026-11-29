@@ -7,7 +7,8 @@
  * case, and a fixed `'en'` would fail the Spanish control.
  *
  * Not covered here, on purpose: the nine questions of the discussion guide
- * exist only in Spanish (content, not interface text).
+ * (content, not interface text). Their English list is pinned, word for
+ * word, in prepPdf.test.ts.
  */
 import {render, waitFor, fireEvent} from '@testing-library/react-native';
 import * as SecureStore from 'expo-secure-store';
