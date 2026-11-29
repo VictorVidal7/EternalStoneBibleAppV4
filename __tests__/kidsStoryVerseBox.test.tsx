@@ -302,6 +302,104 @@ describe('R9-489 / R9-490 — el buen samaritano, escena 1: la caja muestra lo q
   );
 });
 
+/** Every string on screen, in render order (nested Text included). */
+function screenStrings(): string[] {
+  const out: string[] = [];
+  const walk = (node: unknown): void => {
+    if (node === null || node === undefined) return;
+    if (typeof node === 'string') {
+      out.push(node);
+      return;
+    }
+    if (Array.isArray(node)) {
+      node.forEach(walk);
+      return;
+    }
+    const children = (node as {children?: unknown[]}).children;
+    if (children) children.forEach(walk);
+  };
+  walk(screen.toJSON());
+  return out;
+}
+
+/**
+ * What the box must show under its reference, in order, computed apart from
+ * the screen: each verse number (only when the scene has more than one; with
+ * the chapter when the scene spans two) right before ITS text from the seed.
+ */
+function expectedSequence(refs: readonly string[], version: string): string[] {
+  const parsed = refs.map(ref => {
+    const p = parseChristRef(ref);
+    if (!p) throw new Error(`unreadable ref ${ref}`);
+    return p;
+  });
+  const oneChapter = new Set(parsed.map(p => p.chapter)).size === 1;
+  const seq: string[] = [];
+  parsed.forEach((p, i) => {
+    if (parsed.length > 1) {
+      seq.push(oneChapter ? `${p.verse}` : `${p.chapter}:${p.verse}`);
+    }
+    seq.push(seedRef(refs[i], version));
+  });
+  return seq;
+}
+
+describe('R9-489 — la caja de las 55 escenas: los versículos en orden y cada número junto a su texto (base real)', () => {
+  it.each([
+    ['RVR1960', 'en'],
+    ['WEB', 'es'],
+  ] as const)(
+    '%s (interfaz %s): bajo la referencia, número y texto de cada versículo, en el orden de la escena',
+    async (version, ui) => {
+      setReader(ui, version);
+      const textLang = version === 'WEB' ? 'en' : 'es';
+      const bad: string[] = [];
+      let scenes = 0;
+      const multi: string[] = [];
+      for (const story of KIDS_STORIES) {
+        for (let i = 0; i < story.scenes.length; i++) {
+          const scene = story.scenes[i];
+          scenes++;
+          if (scene.refs.length > 1) multi.push(scene.id);
+          mockParams.storyId = story.id;
+          const view = render(<KidsStoryScreen />);
+          await flush(20);
+          for (let k = 0; k < i; k++) {
+            fireEvent.press(screen.getByLabelText(mockLang.t.kids.next));
+            await flush(2);
+          }
+          fireEvent.press(screen.getByLabelText(mockLang.t.kids.showVerse));
+          await flush(20);
+
+          const label = formatKidsSceneRefLabel(scene.refs, textLang);
+          const want = expectedSequence(scene.refs, version);
+          const all = screenStrings();
+          const at = all.indexOf(label);
+          const got = at < 0 ? [] : all.slice(at + 1, at + 1 + want.length);
+          if (JSON.stringify(got) !== JSON.stringify(want)) {
+            bad.push(
+              `${scene.id}: under «${label}» ${JSON.stringify(got).slice(0, 160)}`,
+            );
+          }
+          view.unmount();
+        }
+      }
+      expect(scenes).toBe(55);
+      expect(multi).toHaveLength(24);
+      // contiguous, with a jump, and across two chapters
+      expect(multi).toEqual(
+        expect.arrayContaining([
+          'resurrection-1',
+          'david-goliath-1',
+          'jonah-4',
+        ]),
+      );
+      expect(bad).toEqual([]);
+    },
+    120000,
+  );
+});
+
 describe('R9-489 — los datos: la caja de ninguna escena termina a media frase (base real)', () => {
   it.each(['RVR1960', 'WEB'])(
     '%s: todos los versículos de las 55 escenas existen, y el último que se muestra cierra la frase',
