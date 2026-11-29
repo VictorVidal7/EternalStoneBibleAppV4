@@ -537,8 +537,15 @@ export const OfferingSheet: React.FC<Props> = ({visible, onClose}) => {
                       accessibilityRole="button"
                       accessibilityLabel={pkg.product.priceString}
                       style={[styles.tierCard, {borderColor: colors.border}]}>
+                      {/* R9-676 — the amount does not grow with the system
+                          font: at the display cap (1.3) «MX$119.00» split
+                          into «MX$119.0» / «0» in a third of the row, and the
+                          taller row took its height from the scroll above
+                          (the extras). At 18 it is still the largest text
+                          outside the scroll, and it can wrap rather than
+                          ever truncate (no `numberOfLines`). */}
                       <AppText
-                        scaleRole="display"
+                        maxFontSizeMultiplier={1}
                         style={[styles.tierPrice, {color: colors.text}]}>
                         {pkg.product.priceString}
                       </AppText>

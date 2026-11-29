@@ -538,6 +538,30 @@ describe('migrateRetiredBookmarksToFavorites — Firestore safety-net (signed-in
       );
     });
 
+    // R9-671 (639-C) — the case above never reaches the collection: the
+    // device already favorited the verse, so it is filtered out either way.
+    // Here the cached doc is NEW to the device and the account's favorites
+    // answer from the server: only "nothing is collected from a cached copy"
+    // stops it from becoming a favorite (a stale cache can hold a bookmark
+    // the account already migrated and the user then removed).
+    it('a cached bookmark the device does not have is not collected: no favorite, no check, no cloud delete', async () => {
+      mockBookmarksFromCache = true;
+      mockDocs = [remote];
+      const addFavorite = jest.fn().mockResolvedValue(undefined);
+      await migrateRetiredBookmarksToFavorites({
+        existingFavoriteVerseKeys: [],
+        addFavorite,
+        uid: 'user-1',
+      });
+      expect(addFavorite).not.toHaveBeenCalled();
+      expect(mockFavoritesWhere).not.toHaveBeenCalled();
+      expect(mockDoc).not.toHaveBeenCalled();
+      expect(mockDelete).not.toHaveBeenCalled();
+      expect(await AsyncStorage.getItem(BOOKMARKS_MIGRATION_FLAG_KEY)).toBe(
+        'local-only',
+      );
+    });
+
     it('control: the same empty answer FROM THE SERVER does reach "done"', async () => {
       mockDocs = [];
       await migrateRetiredBookmarksToFavorites({
