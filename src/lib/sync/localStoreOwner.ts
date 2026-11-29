@@ -17,6 +17,18 @@ export const LOCAL_STORE_OWNER_KEY = '@local_store_owner_uid';
  */
 export const DELETED_STORE_OWNER = '(deleted)';
 
+/**
+ * R9-664 — the queue's name for «the owner of the local store, whoever it
+ * is»: what is edited with no session while the owner cannot be known (the
+ * marker and its claim key name different accounts, or cannot be read) is
+ * queued under it, and waits for the answer of the next sign-in (see
+ * `SyncEngine.adoptHeldWrites`). No account's uid, as `DELETED_STORE_OWNER`:
+ * the flush never takes it for a session's. Unknown is not none: with no
+ * owner at all (never signed in here, or the account was deleted) nothing is
+ * queued, as before.
+ */
+export const HELD_WRITES_ACCOUNT = '(unknown)';
+
 /** R9-38 — the account a stored marker names, if any. */
 export function storeOwnerAccount(marker: string | null): string | null {
   return marker && marker !== DELETED_STORE_OWNER ? marker : null;

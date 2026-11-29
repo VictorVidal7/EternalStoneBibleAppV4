@@ -39,6 +39,7 @@ let mockEngineStub: {
   queueSkipNextBulkPush: jest.Mock;
   queueSkipAfterAccountDeletion: jest.Mock;
   suspendSkipAfterAccountDeletion: jest.Mock;
+  adoptHeldWrites?: jest.Mock;
   stop?: jest.Mock;
   forgetStoreOwner?: jest.Mock;
 } | null = null;
@@ -443,6 +444,7 @@ describe('AuthProvider', () => {
       queueSkipNextBulkPush: mockQueueSkipNextBulkPush,
       queueSkipAfterAccountDeletion: jest.fn(),
       suspendSkipAfterAccountDeletion: jest.fn(),
+      adoptHeldWrites: jest.fn(),
     };
     mockExportLocalData.mockResolvedValueOnce([
       {collection: 'favorites', count: 3},
@@ -500,6 +502,7 @@ describe('AuthProvider', () => {
       queueSkipNextBulkPush: mockQueueSkipNextBulkPush,
       queueSkipAfterAccountDeletion: jest.fn(),
       suspendSkipAfterAccountDeletion: jest.fn(),
+      adoptHeldWrites: jest.fn(),
     };
     mockExportLocalData.mockResolvedValueOnce([
       {collection: 'notes', count: 12},
@@ -557,6 +560,7 @@ describe('AuthProvider', () => {
       queueSkipNextBulkPush: mockQueueSkipNextBulkPush,
       queueSkipAfterAccountDeletion: jest.fn(),
       suspendSkipAfterAccountDeletion: jest.fn(),
+      adoptHeldWrites: jest.fn(),
     };
     mockExportLocalData.mockResolvedValueOnce([
       {collection: 'notes', count: 12},
@@ -598,6 +602,7 @@ describe('AuthProvider', () => {
       queueSkipNextBulkPush: mockQueueSkipNextBulkPush,
       queueSkipAfterAccountDeletion: jest.fn(),
       suspendSkipAfterAccountDeletion: jest.fn(),
+      adoptHeldWrites: jest.fn(),
     };
 
     render(
@@ -707,6 +712,7 @@ describe('AuthProvider', () => {
         queueSkipNextBulkPush: jest.fn(),
         queueSkipAfterAccountDeletion: jest.fn(),
         suspendSkipAfterAccountDeletion: jest.fn(),
+        adoptHeldWrites: jest.fn(),
         stop: jest.fn(),
       };
       mockEngineStub = engine;
@@ -1060,6 +1066,7 @@ describe('AuthProvider', () => {
       queueSkipNextBulkPush: mockQueueSkipNextBulkPush,
       queueSkipAfterAccountDeletion: jest.fn(),
       suspendSkipAfterAccountDeletion: jest.fn(),
+      adoptHeldWrites: jest.fn(),
     };
     mockExportLocalData.mockResolvedValueOnce([
       {collection: 'favorites', count: 2},
@@ -1101,6 +1108,85 @@ describe('AuthProvider', () => {
     mockQueueSkipNextBulkPush.mockClear();
   });
 
+  // R9-664 — «Migrar» le dice al motor que lo retenido con el dueño
+  // desconocido es de la cuenta que ESTE inicio de sesion produce. Como el
+  // skip de R9-127: se pide en la respuesta (antes de saber el uid) y se
+  // asienta despues; si el inicio de sesion falla, es para nadie.
+  it.each([
+    ['la colision entra', 'entra', ['anon-664']],
+    ['el signInWithCredential de la colision falla', 'falla', [null]],
+    ['el link falla por otra razon', 'link', [null]],
+  ])(
+    'R9-664 — «Migrar» toma lo retenido para la cuenta que el inicio de sesion produce, y para nadie si falla: %s',
+    async (_caso, modo, asentado) => {
+      const {ref, onReady} = captureAuthApi();
+      const settle = jest.fn();
+      const adoptHeldWrites = jest.fn(() => ({settle}));
+      mockEngineStub = {
+        exportLocalData: mockExportLocalData,
+        queueSkipNextBulkPush: mockQueueSkipNextBulkPush,
+        queueSkipAfterAccountDeletion: jest.fn(),
+        suspendSkipAfterAccountDeletion: jest.fn(),
+        adoptHeldWrites,
+      };
+      mockExportLocalData.mockResolvedValueOnce([
+        {collection: 'favorites', count: 2},
+      ]);
+      // The store is another account's: asked before the link.
+      await AsyncStorage.setItem('@local_store_owner_uid', 'otra-664');
+      const {getByText} = render(
+        <AuthProvider>
+          <Probe onReady={onReady} />
+        </AuthProvider>,
+      );
+      mockLinkWithCredential.mockRejectedValueOnce(
+        Object.assign(new Error('link'), {
+          code:
+            modo === 'link'
+              ? 'auth/network-request-failed'
+              : 'auth/credential-already-in-use',
+        }),
+      );
+      if (modo === 'falla') {
+        mockSignInWithCredential.mockRejectedValueOnce(new Error('red'));
+      }
+      mockCurrentUser = {
+        uid: 'anon-664',
+        isAnonymous: true,
+        linkWithCredential: mockLinkWithCredential,
+      };
+      flushListenerWith(mockCurrentUser);
+      await waitFor(() => expect(ref.current?.user?.uid).toBe('anon-664'));
+
+      let signInPromise!: Promise<unknown>;
+      act(() => {
+        signInPromise = ref.current!.signInWithGoogle().catch(() => 'fallo');
+      });
+      const migrateBtn = await waitFor(() => getByText('Migrar'));
+      const pedidoAntesDeContestar = adoptHeldWrites.mock.calls.length;
+      let resultado: unknown;
+      await act(async () => {
+        fireEvent.press(migrateBtn);
+        resultado = await signInPromise;
+      });
+
+      expect({
+        pedidoAntesDeContestar,
+        pedido: adoptHeldWrites.mock.calls.length,
+        asentado: settle.mock.calls.map(c => c[0]),
+        fallo: resultado === 'fallo',
+      }).toEqual({
+        pedidoAntesDeContestar: 0,
+        pedido: 1,
+        asentado,
+        fallo: modo !== 'entra',
+      });
+
+      mockEngineStub = null;
+      await AsyncStorage.removeItem('@local_store_owner_uid');
+    },
+  );
+
   it('signOut tears down Google and Firebase sessions', async () => {
     const {ref, onReady} = captureAuthApi();
     render(
@@ -1132,6 +1218,7 @@ describe('AuthProvider', () => {
       queueSkipNextBulkPush: mockQueueSkipNextBulkPush,
       queueSkipAfterAccountDeletion: jest.fn(),
       suspendSkipAfterAccountDeletion: jest.fn(),
+      adoptHeldWrites: jest.fn(),
       stop: mockEngineStop,
     };
 
@@ -1193,6 +1280,7 @@ describe('R9-38 — deleteAccount', () => {
       queueSkipNextBulkPush: jest.fn(),
       queueSkipAfterAccountDeletion: jest.fn(),
       suspendSkipAfterAccountDeletion: jest.fn(),
+      adoptHeldWrites: jest.fn(),
       stop: jest.fn(),
       forgetStoreOwner: jest.fn(),
     };
@@ -1226,6 +1314,7 @@ describe('R9-38 — deleteAccount', () => {
       queueSkipNextBulkPush: jest.fn(),
       queueSkipAfterAccountDeletion: jest.fn(),
       suspendSkipAfterAccountDeletion: jest.fn(),
+      adoptHeldWrites: jest.fn(),
       stop: jest.fn(),
       forgetStoreOwner: jest.fn(),
     };
@@ -1288,6 +1377,7 @@ describe('R9-59 — la Mesa por cuenta, desde AuthProvider', () => {
       queueSkipNextBulkPush: jest.fn(),
       queueSkipAfterAccountDeletion: jest.fn(),
       suspendSkipAfterAccountDeletion: jest.fn(),
+      adoptHeldWrites: jest.fn(),
       stop: jest.fn(),
       forgetStoreOwner: jest.fn(),
     };

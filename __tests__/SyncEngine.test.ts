@@ -1148,6 +1148,195 @@ describe('initial bulk push', () => {
   });
 });
 
+// R9-664 (a) y (c) — con el dueño del almacén sin poder saberse (la marca y
+// la clave del reclamo nombran cuentas distintas, o no se pueden leer) lo
+// editado sin sesion no se encolaba, y nada lo subia cuando su dueño volvia.
+// Desconocido no es ninguno: queda retenido, y lo decide el «Migrar» del
+// inicio de sesion que sigue (`adoptHeldWrites`), no lo que diga la marca.
+describe('R9-664 — lo editado sin sesion con el dueño sin poder saberse', () => {
+  const OWNER = '@local_store_owner_uid';
+  const CLAIM = `${OWNER}:claiming`;
+  const T = Date.now() - 60 * 60 * 1000;
+  const subidas = (uid: string) =>
+    mockDocSets
+      .filter(d => d.path === `users/${uid}/test`)
+      .map(d => d.id)
+      .sort();
+  const enDisco = async () =>
+    (
+      JSON.parse(
+        (await AsyncStorage.getItem('@sync_queue_v1')) ?? '[]',
+      ) as Array<{
+        uid: string;
+        id: string;
+      }>
+    )
+      .map(q => `${q.uid}:${q.id}`)
+      .sort();
+  const getItemMock = AsyncStorage.getItem as unknown as jest.Mock;
+  const realGet = getItemMock.getMockImplementation()!;
+  afterEach(() => {
+    getItemMock.mockImplementation(realGet);
+  });
+
+  it('las dos claves distintas: se retiene a nombre de ninguna cuenta; la toma la cuenta del «Migrar», sea la de la marca o la del reclamo, y sin «Migrar» se suelta', async () => {
+    const caso = async (
+      modo:
+        'migraLaDeLaMarca' | 'migraLaDelReclamo' | 'sinMigrar' | 'migraOtra',
+    ) => {
+      const marca = `uid-664-${modo}-marca`;
+      const reclamo = `uid-664-${modo}-reclamo`;
+      const entra = modo === 'migraLaDelReclamo' ? reclamo : marca;
+      // Las dos ya hicieron su primer push: lo que suba es de la cola.
+      await AsyncStorage.setItem(`@sync_first_push_done:${marca}`, '2');
+      await AsyncStorage.setItem(`@sync_first_push_done:${reclamo}`, '2');
+      await AsyncStorage.setItem(OWNER, marca);
+      await AsyncStorage.setItem(CLAIM, reclamo);
+      await AsyncStorage.removeItem('@sync_queue_v1');
+      const {adapter, localStore} = makeAdapter();
+      let e = new SyncEngine();
+      e.register(adapter);
+      const cuentaDeLaCola = await e.queueAccount();
+      for (const id of ['n1', 'n2']) {
+        const d = {value: id, updatedAt: T + 1000};
+        localStore.set(id, d);
+        e.queueWrite('test', id, d);
+      }
+      await drain();
+      const retenido = await enDisco();
+      // El proceso termina; el siguiente lee el disco.
+      e = new SyncEngine();
+      e.register(adapter);
+      if (modo === 'migraOtra') e.adoptHeldWrites().settle('uid-664-otra');
+      else if (modo !== 'sinMigrar') e.adoptHeldWrites().settle(entra);
+      await e.start(entra);
+      await drain();
+      await e.__flushForTests();
+      await drain();
+      const r = {
+        cuentaDeLaCola,
+        retenido,
+        marca: subidas(marca),
+        reclamo: subidas(reclamo),
+        queda: await enDisco(),
+      };
+      e.stop();
+      await drain();
+      return r;
+    };
+    const res = {
+      migraLaDeLaMarca: await caso('migraLaDeLaMarca'),
+      migraLaDelReclamo: await caso('migraLaDelReclamo'),
+      sinMigrar: await caso('sinMigrar'),
+      migraOtra: await caso('migraOtra'),
+    };
+
+    // Sin R9-664: cuentaDeLaCola null, nada retenido y nada sube en ningun
+    // caso. Con «la marca nombra a la cuenta»: `sinMigrar` sube a la de la
+    // marca, y `migraLaDelReclamo` no sube.
+    const dos = ['n1', 'n2'];
+    const retenido = ['(unknown):n1', '(unknown):n2'];
+    const base = {cuentaDeLaCola: '(unknown)', retenido, queda: []};
+    expect(res).toEqual({
+      migraLaDeLaMarca: {...base, marca: dos, reclamo: []},
+      migraLaDelReclamo: {...base, marca: [], reclamo: dos},
+      sinMigrar: {...base, marca: [], reclamo: []},
+      migraOtra: {...base, marca: [], reclamo: []},
+    });
+  });
+
+  it('la marca ilegible dos veces: se retiene igual, y no queda fijado (leida despues, la escritura siguiente va a su dueño)', async () => {
+    const ana = 'uid-664-ilegible';
+    await AsyncStorage.setItem(`@sync_first_push_done:${ana}`, '2');
+    await AsyncStorage.setItem(OWNER, ana);
+    await AsyncStorage.removeItem(CLAIM);
+    await AsyncStorage.removeItem('@sync_queue_v1');
+    let lecturasFallidas = 0;
+    getItemMock.mockImplementation(async (k: string, ...rest: unknown[]) => {
+      if (k === OWNER) {
+        lecturasFallidas += 1;
+        throw new Error('marca ilegible');
+      }
+      return realGet(k, ...rest);
+    });
+    const {adapter, localStore} = makeAdapter();
+    const e = new SyncEngine();
+    e.register(adapter);
+    const d1 = {value: 'n1', updatedAt: T + 1000};
+    localStore.set('n1', d1);
+    e.queueWrite('test', 'n1', d1);
+    await drain();
+    const conLaMarcaIlegible = {
+      lecturasFallidas,
+      cuentaDeLaCola: await e.queueAccount(),
+      enDisco: await enDisco(),
+    };
+    getItemMock.mockImplementation(realGet);
+    const d2 = {value: 'n2', updatedAt: T + 2000};
+    localStore.set('n2', d2);
+    e.queueWrite('test', 'n2', d2);
+    await drain();
+
+    // Sin R9-664: tras las dos lecturas fallidas la escritura se descartaba
+    // (`enDisco: []`, cuentaDeLaCola null).
+    expect({conLaMarcaIlegible, despues: await enDisco()}).toEqual({
+      conLaMarcaIlegible: {
+        lecturasFallidas: 2,
+        cuentaDeLaCola: '(unknown)',
+        enDisco: ['(unknown):n1'],
+      },
+      despues: ['(unknown):n1', `${ana}:n2`],
+    });
+  });
+
+  it('lo retenido no pisa una escritura posterior del mismo doc que la cuenta ya tenia en cola, y reemplaza a una anterior', async () => {
+    const ana = 'uid-664-orden';
+    await AsyncStorage.setItem(`@sync_first_push_done:${ana}`, '2');
+    const entrada = (
+      uid: string,
+      id: string,
+      value: string,
+      queuedAt: number,
+    ) => ({
+      uid,
+      collection: 'test',
+      id,
+      data: {value, updatedAt: queuedAt, deleted: false, deletedAt: null},
+      queuedAt,
+      attempts: 0,
+    });
+    await AsyncStorage.setItem(
+      '@sync_queue_v1',
+      JSON.stringify([
+        entrada(ana, 'n1', 'de la cuenta, posterior', T + 2000),
+        entrada('(unknown)', 'n1', 'retenida, anterior', T + 1000),
+        entrada(ana, 'n2', 'de la cuenta, anterior', T + 1000),
+        entrada('(unknown)', 'n2', 'retenida, posterior', T + 2000),
+      ]),
+    );
+    const {adapter} = makeAdapter();
+    const e = new SyncEngine();
+    e.register(adapter);
+    e.adoptHeldWrites().settle(ana);
+    await e.start(ana);
+    await drain();
+    await e.__flushForTests();
+    await drain();
+    const subio = (id: string) =>
+      mockDocSets
+        .filter(d => d.path === `users/${ana}/test` && d.id === id)
+        .map(d => (d.data as {value: string}).value);
+    // Sin la guarda: «retenida, anterior» sube sobre la posterior de la cuenta.
+    expect({n1: subio('n1'), n2: subio('n2'), queda: await enDisco()}).toEqual({
+      n1: ['de la cuenta, posterior'],
+      n2: ['retenida, posterior'],
+      queda: [],
+    });
+    e.stop();
+    await drain();
+  });
+});
+
 describe('R9-38 — lo editado sin sesion', () => {
   it('sube cuando vuelve la misma cuenta, en el mismo proceso o tras reiniciar; otra cuenta no se lo lleva; sin dueno no se encola', async () => {
     const T = Date.now() - 60 * 60 * 1000;

@@ -518,8 +518,14 @@ export function AuthProvider({children}: AuthProviderProps) {
     // R9-127 — an explicit «Migrar» overrules the skip an account deletion
     // left: suspended at the answer, and put back if this sign-in fails.
     let resumeDeletionSkip: (() => void) | undefined;
+    // R9-664 — and it takes what was edited with no session while the owner
+    // of the store could not be known (the engine holds it for this answer):
+    // for the account this sign-in produces, or for no one if it fails.
+    let pendingAdoption: {settle: (uid: string | null) => void} | undefined;
     const migrates = () => {
-      resumeDeletionSkip = getSyncEngine()?.suspendSkipAfterAccountDeletion();
+      const engine = getSyncEngine();
+      resumeDeletionSkip = engine?.suspendSkipAfterAccountDeletion();
+      pendingAdoption = engine?.adoptHeldWrites();
     };
     const authMod = getAuth();
     const gs = getGoogleSignin();
@@ -619,6 +625,7 @@ export function AuthProvider({children}: AuthProviderProps) {
         // before a link that then fails, it would outlive this attempt and
         // swallow the bulk push of whichever account starts the engine next.
         if (declined) skipBulkPush(String(current.uid));
+        pendingAdoption?.settle(String(current.uid));
         await claimLocalStore(current.uid, storeClaims.current);
         if (keepsLocal) await adoptNoAccountPrep(current.uid);
 
@@ -658,6 +665,7 @@ export function AuthProvider({children}: AuthProviderProps) {
       } catch (err: any) {
         if (err?.code !== 'auth/credential-already-in-use') {
           resumeDeletionSkip?.();
+          pendingAdoption?.settle(null);
           throw err;
         }
         logger.warn('Google credential already linked, signing in directly', {
@@ -733,10 +741,12 @@ export function AuthProvider({children}: AuthProviderProps) {
       // `start()` took it, and a «Migrar» in the retry was overruled for good.
       pendingSkip?.settle(null);
       resumeDeletionSkip?.();
+      pendingAdoption?.settle(null);
       throw err;
     }
     const signedIn = authMod().currentUser;
     if (signedIn?.uid) pendingSkip?.settle(String(signedIn.uid));
+    if (signedIn?.uid) pendingAdoption?.settle(String(signedIn.uid));
     // R9-130 — the ONLY place an existing account (the collision branch) or a
     // sign-in with no anonymous user claims the store. Without it the marker
     // stays `null`, which every guard above reads as "first sign-in, don't

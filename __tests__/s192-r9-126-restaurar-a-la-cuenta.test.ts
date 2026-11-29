@@ -1462,6 +1462,62 @@ describe('R9-126 opción B — restaurar un respaldo lleva lo restaurado a la cu
     });
   });
 
+  // R9-664 (c) — con el dueño sin poder saberse (la marca y la clave del
+  // reclamo nombran cuentas distintas) `queueAccount()` daba `null`, y el
+  // import lo tomaba por «sin cuenta»: los relojes del archivo, nada en cola.
+  // Cuando el dueño volvía, su nube (más nueva que el archivo) deshacía la
+  // restauración. Ahora se reestampa y se retiene, y lo decide la respuesta.
+  it.each([
+    [
+      '«Migrar»: sube a la cuenta que entra',
+      true,
+      {cola: [] as string[], local: 'W@sello', nube: 'W@sello'},
+    ],
+    [
+      'sin «Migrar»: lo retenido se suelta, la restauración queda en el teléfono y la nube no la deshace',
+      false,
+      {cola: [] as string[], local: 'W@sello', nube: 'N@haceUnaHora'},
+    ],
+  ])(
+    'sin sesión, con el dueño sin poder saberse: se retiene con el reloj de la restauración; %s',
+    async (_caso, migrar, final) => {
+      const uid = 'u-b-desconocido';
+      await localA('N', haceUnaHora);
+      enNube(uid, 'N', haceUnaHora);
+      await yaSincronizado(uid, haceUnaHora);
+      await AsyncStorage.setItem(LOCAL_STORE_OWNER_KEY, uid);
+      await AsyncStorage.setItem(`${LOCAL_STORE_OWNER_KEY}:claiming`, 'otra');
+      const A = motorA();
+
+      await importBackup(respaldo(ayer));
+      await settle();
+      relojes.sello = selloDe();
+      const trasImport = {local: await estadoA(), cola: estadoCola(A)};
+      // The sign-in that follows asks (the owner is unknown), and this is
+      // what `AuthContext` does with a «Migrar».
+      if (migrar) A.adoptHeldWrites().settle(uid);
+      await A.start(uid);
+      await settle();
+      await vaciar(A);
+
+      expect({
+        trasImport,
+        cola: estadoCola(A),
+        local: await estadoA(),
+        nube: await estadoNube(uid),
+      }).toEqual({
+        trasImport: {
+          local: todas('W@sello'),
+          cola: COLECCIONES.map(c => `(unknown)/${c}=W@sello`),
+        },
+        cola: final.cola,
+        local: todas(final.local),
+        nube: todas(final.nube),
+      });
+      A.stop();
+    },
+  );
+
   it('con la cuenta cambiada después del import: lo encolado es de Ana, no sube a Beto, y sube cuando Ana vuelve', async () => {
     const ana = 'u-b-ana';
     const beto = 'u-b-beto';

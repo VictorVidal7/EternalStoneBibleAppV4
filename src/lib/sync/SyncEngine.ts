@@ -40,7 +40,11 @@ import {
 } from './firestore';
 import {getNetInfo, isStateOnline} from './netinfo';
 import {deepNullifyUndefined} from './sanitize';
-import {LOCAL_STORE_OWNER_KEY, storeOwnerAccount} from './localStoreOwner';
+import {
+  HELD_WRITES_ACCOUNT,
+  LOCAL_STORE_OWNER_KEY,
+  storeOwnerAccount,
+} from './localStoreOwner';
 import type {
   ConflictChoice,
   ConflictRecord,
@@ -523,6 +527,10 @@ export class SyncEngine {
    *  `enqueue`), and how many. */
   private ownerChain: Promise<void> = Promise.resolve();
   private ownerWaiting = 0;
+  /** R9-664 — set by `adoptHeldWrites`: the account whose `start()` takes
+   *  what waits under `HELD_WRITES_ACCOUNT` (`uid: null` is a sign-in still
+   *  in flight, as in `skipNextBulkPush`). */
+  private heldAdoption: {uid: string | null} | null = null;
   /** R9-29 — inside `queueWrites`: each entry joins the queue, and the queue
    *  goes to disk and the flush is asked once, at the end (see there). */
   private batching = 0;
@@ -951,6 +959,8 @@ export class SyncEngine {
     await this.hydrateQueue();
     // R9-212 — see `queueUnread`: before any listener can change a doc.
     if (this.queueUnread) await this.rereadQueue();
+    // R9-664 — see `settleHeldWrites`: once the queue on disk has joined.
+    if (this.uid === uid) this.settleHeldWrites(uid);
     // R9-22 follow-up — `hydrateQueue()` returns early once the queue has
     // been read from disk, so on a SECOND `start()` in the same app session
     // (one account signs out, another signs in) nothing recomputed this for
@@ -1104,7 +1114,8 @@ export class SyncEngine {
    * copies (R9-126). No other account gets it: a new one takes the local
    * store through the bulk push, after the question (R9-23, R9-166). With no
    * owner (never signed in here) nothing is queued: the first sign-in pushes
-   * every row.
+   * every row. R9-664 — with an owner that cannot be known it is held, for
+   * the answer of the next sign-in (see `loadStoreOwner`).
    *
    * R9-45 — the write CLEARS the tombstone explicitly (`deleted: false`).
    * Adapters whose doc id is a reusable natural key (highlights use the
@@ -1265,21 +1276,29 @@ export class SyncEngine {
   }
 
   /**
-   * R9-38 — the owner of the local store; null when there is none, or it
-   * could not be read (read again on the next write). R9-271 — a failed read
-   * is tried once more before the write is given up (it is not queued, and a
-   * failed read used to drop it at once), and a `start()` that told the owner
+   * R9-38 — the owner of the local store; null when there is none. R9-271 — a
+   * failed read is tried once more, and a `start()` that told the owner
    * meanwhile answers for it. Not more: the writes behind wait for this one
    * (see `enqueue`), the session's too.
    *
-   * R9-158 — none either when the claim key (`STORE_CLAIM_KEY`) and the marker
-   * name different accounts. One way there is a claim that never reached the
-   * marker: the marker then names an older account, and what was edited with
-   * no session waited for it and went up to its cloud. The other is a claim
-   * key the disk refused while it took the marker, twice in every claim of
-   * the process (`AuthContext.claimLocalStore` writes it again after the
-   * marker): the marker is right then and is not believed either, so what its
-   * owner edits with no session is not queued until a later claim lands.
+   * R9-158 — no account either when the claim key (`STORE_CLAIM_KEY`) and the
+   * marker name different accounts. One way there is a claim that never
+   * reached the marker: the marker then names an older account, and what was
+   * edited with no session waited for it and went up to its cloud. The other
+   * is a claim key the disk refused while it took the marker, twice in every
+   * claim of the process (`AuthContext.claimLocalStore` writes it again after
+   * the marker): the marker is right then and is not believed either.
+   *
+   * R9-664 — unknown is not none. With the two keys apart, or unreadable
+   * twice (that one is read again on the next write), the answer is
+   * `HELD_WRITES_ACCOUNT`: the write is queued under it and waits. It was
+   * `null`, the write was not queued, and nothing took it up when its owner
+   * came back (an account that already made its first push here gets no bulk
+   * push); a backup restored there kept the file's clocks, and the cloud's
+   * older copy came back over it. Neither key says which one is stale, so no
+   * account's `start()` takes what is held on its own: the next sign-in asks
+   * (`AuthContext`, the unknown owner), and the answer decides (see
+   * `adoptHeldWrites`).
    */
   private async loadStoreOwner(): Promise<string | null> {
     if (this.storeOwner !== undefined) return this.storeOwner;
@@ -1290,7 +1309,7 @@ export class SyncEngine {
         const marker = await AsyncStorage.getItem(LOCAL_STORE_OWNER_KEY);
         owner =
           claimed !== null && claimed !== marker
-            ? null
+            ? HELD_WRITES_ACCOUNT
             : storeOwnerAccount(marker);
         break;
       } catch (err) {
@@ -1300,7 +1319,7 @@ export class SyncEngine {
           component: 'SyncEngine',
           error: err instanceof Error ? err.message : String(err),
         });
-        return null;
+        return HELD_WRITES_ACCOUNT;
       }
     }
     // A `start()` while it was read told the owner already.
@@ -1317,11 +1336,82 @@ export class SyncEngine {
   }
 
   /**
+   * R9-664 — «Migrar», answered in a sign-in: the account that sign-in
+   * produces takes what waits under `HELD_WRITES_ACCOUNT` (see
+   * `loadStoreOwner`). Asked before the sign-in, as the bulk push skip is
+   * (`queueSkipNextBulkPush`, the same shape): `uid: null` is a sign-in still
+   * in flight, `settle(uid)` binds it to the account it produced, and
+   * `settle(null)` drops it when the sign-in failed. In memory: a process
+   * that ends between the answer and that account's `start()` leaves the
+   * writes held, and the next `start()` drops them (as before R9-664, they go
+   * up when edited again).
+   */
+  adoptHeldWrites(uid: string | null = null): {
+    settle: (uid: string | null) => void;
+  } {
+    const adoption = {uid};
+    this.heldAdoption = adoption;
+    return {
+      settle: settledUid => {
+        if (this.heldAdoption !== adoption) return;
+        if (settledUid === null) this.heldAdoption = null;
+        else if (adoption.uid === null) adoption.uid = settledUid;
+      },
+    };
+  }
+
+  /**
+   * R9-664 — `uid` starts: what was held while the owner of the store could
+   * not be known leaves the queue. With the «Migrar» of this account's
+   * sign-in (`adoptHeldWrites`) it becomes this account's, with the time it
+   * was queued at, unless the account already has a later write of that doc
+   * waiting. With any other start (the person declined, nothing was asked, or
+   * a session restored) it is dropped: the rows stay in the local store, and
+   * the account that starts is the owner from now on (what it edits goes up).
+   * Kept, it would be taken by the «Migrar» of some later sign-in, over
+   * whatever that doc became in between. Entries only: `start()` flushes.
+   */
+  private settleHeldWrites(uid: string): void {
+    const adoption = this.heldAdoption;
+    const adopts =
+      adoption !== null && (adoption.uid === null || adoption.uid === uid);
+    if (adopts) this.heldAdoption = null;
+    const held = this.queue.filter(q => q.uid === HELD_WRITES_ACCOUNT);
+    if (held.length === 0) return;
+    this.queue = this.queue.filter(q => q.uid !== HELD_WRITES_ACCOUNT);
+    if (adopts) {
+      for (const {collection, id, data, queuedAt} of held) {
+        const later = this.queue.some(
+          q =>
+            q.uid === uid &&
+            q.collection === collection &&
+            q.id === id &&
+            q.queuedAt >= queuedAt,
+        );
+        if (later) continue;
+        this.noteOwnWrite(collection, id);
+        this.upsertQueueEntry({
+          uid,
+          collection,
+          id,
+          data,
+          queuedAt,
+          attempts: 0,
+        });
+      }
+    }
+    this.updateState({pendingWrites: this.pendingForActiveUid()});
+    void this.persistQueue();
+  }
+
+  /**
    * R9-126 (option B) — the account a write made now would be queued for, by
    * the rule of `enqueue`: the session's, or with none the owner of the local
    * store; null when nothing would be queued. The backup import asks before it
    * writes: what it restores for an account takes the clock of the restore,
-   * in the local store and in the queue alike.
+   * in the local store and in the queue alike. R9-664 — with the owner
+   * unknown it is `HELD_WRITES_ACCOUNT`, no account's uid: what is restored
+   * there is stamped and held like any other write.
    */
   async queueAccount(): Promise<string | null> {
     return this.uid ?? (await this.loadStoreOwner());

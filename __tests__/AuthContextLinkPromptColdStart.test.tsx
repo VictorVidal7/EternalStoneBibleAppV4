@@ -835,7 +835,8 @@ describe('R9-158 — con el dueño del almacén sin poder saberse, se pregunta',
     app.engine!.queueWrite('notes', 'note-1', nota);
     await settle();
     // Sin la marca del reclamo: en cola para Ana, cuya nube la recibe en su
-    // proximo inicio de sesion.
+    // proximo inicio de sesion. R9-664 — desde entonces no se descarta: queda
+    // retenida, a nombre de ninguna cuenta (antes `enColaPara: []`).
     expect({
       enLaMarca, // CONTROL: el disco sigue diciendo Ana
       reclamosFallidos: failedClaims >= 2, // CONTROL: el del link y el cierre
@@ -845,7 +846,7 @@ describe('R9-158 — con el dueño del almacén sin poder saberse, se pregunta',
       enLaMarca: ANA,
       reclamosFallidos: true,
       cuenta: 'anonymous',
-      enColaPara: [],
+      enColaPara: ['(unknown)'],
     });
   });
 
@@ -1032,89 +1033,188 @@ describe('R9-158 — con el dueño del almacén sin poder saberse, se pregunta',
         },
       ],
       [
-        'siempre, el reintento tambien: queda el residual, dueño desconocido, falla cerrado',
+        // R9-664 (a) — era «queda el residual, falla cerrado»: cuentaDeLaCola
+        // null, nada en cola y nada subia cuando Beto volvia, ni con «Migrar».
+        'siempre, el reintento tambien: dueño desconocido, lo editado sin sesion se retiene y sube cuando el dueño vuelve y dice «Migrar»',
         Infinity,
         {
           disco: {marcas: 3, rechazadas: 6, aceptadas: 0},
           enDisco: {marca: BETO, reclamo: ANA},
-          cuentaDeLaCola: null,
-          enColaPara: [],
-          subeAlVolver: [],
+          cuentaDeLaCola: '(unknown)',
+          enColaPara: ['(unknown)'],
+          subeAlVolver: ['note-1'],
         },
       ],
     ])(
       'el reclamo rechazado %s',
       async (_caso, veces, esperado) => {
-        elDiscoRechazaElReclamo(veces);
-        // Beto links his account on Ana's store (he declines her notes), and
-        // signs out: the store is his, and the marker says so.
-        let screen = launch();
-        await rehydrate();
-        await settle();
-        const primero = tapSignIn();
-        await answer(screen, JUST_SIGN_IN);
-        await act(async () => {
-          await primero;
-        });
-        await settle();
-        await act(async () => {
-          await app.auth!.signOut();
-        });
-        await settle();
-        const enDisco = {
-          marca: await realGet(OWNER),
-          reclamo: await realGet(CLAIM),
-        };
-        const enElProceso = {...disco};
-        kill(screen);
-
-        // The next process starts signed out, with the disk healthy, and a
-        // note is edited there.
-        setItem.mockImplementation(realSet);
-        mockPushes.length = 0;
-        mockCurrentUser = {uid: 'anon-siguiente', isAnonymous: true};
-        screen = launch();
-        await rehydrate();
-        await settle();
-        const cuentaDeLaCola = await app.engine!.queueAccount();
-        const nota = {text: 'editada sin sesion', updatedAt: Date.now()};
-        mockLocalNotes.set('note-1', nota);
-        app.engine!.queueWrite('notes', 'note-1', nota);
-        await settle();
-        const enColaPara = app.engine!.__getQueueForTests().map(q => q.uid);
+        const {enDisco, enElProceso, cuentaDeLaCola, enColaPara} =
+          await editaSinSesionEnElProcesoSiguiente(veces);
 
         // Beto comes back: his account exists by now, so the link collides.
-        mockLinkWithCredential.mockImplementationOnce(async () => {
-          throw Object.assign(new Error('in use'), {
-            code: 'auth/credential-already-in-use',
-          });
-        });
-        mockSignInWithCredential.mockImplementationOnce(async () => {
-          mockCurrentUser = {uid: BETO, isAnonymous: false};
-          mockAuthListeners.forEach(l => l(mockCurrentUser));
-          return {user: mockCurrentUser};
-        });
-        const vuelve = tapSignIn();
-        await answer(screen, MIGRATE);
-        await act(async () => {
-          await vuelve;
-        });
-        await settle();
-        // Sin el reintento, el primer caso da lo del segundo: reclamo ANA,
-        // cuentaDeLaCola null, nada en cola y nada sube cuando Beto vuelve (y
-        // el disco ve tres escrituras del reclamo, no seis).
+        await vuelve(pantalla, BETO, MIGRATE);
+        // Sin el reintento, el primer caso da lo del segundo: reclamo ANA (y
+        // el disco ve tres escrituras del reclamo, no seis). Sin R9-664, el
+        // segundo: cuentaDeLaCola null, nada en cola y nada sube.
         expect({
           disco: enElProceso, // CONTROL: tres reclamos, y lo que el disco hizo
           enDisco,
           cuentaDeLaCola,
           enColaPara,
-          subeAlVolver: mockPushes
-            .filter(p => p.path === `users/${BETO}/notes`)
-            .map(p => p.id),
+          subeAlVolver: subidasA(BETO),
         }).toEqual(esperado);
       },
       30000,
     );
+
+    /** The screen of the process `editaSinSesionEnElProcesoSiguiente` left. */
+    let pantalla: Screen;
+    const subidasA = (uid: string) =>
+      mockPushes.filter(p => p.path === `users/${uid}/notes`).map(p => p.id);
+
+    /** `uid`'s account exists (the link collides): it signs in, and answers
+     *  `label` if it is asked. */
+    async function vuelve(screen: Screen, uid: string, label: string) {
+      mockLinkWithCredential.mockImplementationOnce(async () => {
+        throw Object.assign(new Error('in use'), {
+          code: 'auth/credential-already-in-use',
+        });
+      });
+      mockSignInWithCredential.mockImplementationOnce(async () => {
+        mockCurrentUser = {uid, isAnonymous: false};
+        mockAuthListeners.forEach(l => l(mockCurrentUser));
+        return {user: mockCurrentUser};
+      });
+      const signIn = tapSignIn();
+      const asked = await answerIfAsked(screen, label);
+      await act(async () => {
+        await signIn;
+      });
+      await settle();
+      return asked;
+    }
+
+    /**
+     * Beto links his account on Ana's store with the disk refusing the claim
+     * key `veces` times, signs out, and the process ends. In the next one,
+     * signed out and with the disk healthy, `note-1` is edited.
+     */
+    async function editaSinSesionEnElProcesoSiguiente(veces: number) {
+      elDiscoRechazaElReclamo(veces);
+      // Beto links his account on Ana's store (he declines her notes), and
+      // signs out: the store is his, and the marker says so.
+      let screen = launch();
+      await rehydrate();
+      await settle();
+      const primero = tapSignIn();
+      await answer(screen, JUST_SIGN_IN);
+      await act(async () => {
+        await primero;
+      });
+      await settle();
+      await act(async () => {
+        await app.auth!.signOut();
+      });
+      await settle();
+      const enDisco = {
+        marca: await realGet(OWNER),
+        reclamo: await realGet(CLAIM),
+      };
+      const enElProceso = {...disco};
+      kill(screen);
+
+      // The next process starts signed out, with the disk healthy, and a
+      // note is edited there.
+      setItem.mockImplementation(realSet);
+      mockPushes.length = 0;
+      mockCurrentUser = {uid: 'anon-siguiente', isAnonymous: true};
+      screen = launch();
+      await rehydrate();
+      await settle();
+      const cuentaDeLaCola = await app.engine!.queueAccount();
+      const nota = {text: 'editada sin sesion', updatedAt: Date.now()};
+      mockLocalNotes.set('note-1', nota);
+      app.engine!.queueWrite('notes', 'note-1', nota);
+      await settle();
+      const enColaPara = app.engine!.__getQueueForTests().map(q => q.uid);
+      pantalla = screen;
+      return {enDisco, enElProceso, cuentaDeLaCola, enColaPara};
+    }
+
+    // R9-664 (a) — ninguna de las dos claves dice cual es la vieja: lo
+    // retenido no es de la cuenta que la marca nombra ni de la del reclamo.
+    // Lo decide la respuesta del inicio de sesion que sigue, que con el dueño
+    // desconocido siempre pregunta.
+    it.each([
+      [
+        'el dueño vuelve y dice «Solo iniciar sesion»: no sube, y deja de estar retenida',
+        BETO,
+        JUST_SIGN_IN,
+        {beto: [], ana: []},
+      ],
+      [
+        'otra cuenta, con su primer push ya hecho aqui, dice «Migrar»: la recibe porque lo eligio',
+        ANA,
+        MIGRATE,
+        {beto: [], ana: ['note-1']},
+      ],
+      [
+        'otra cuenta dice «Solo iniciar sesion»: no la recibe',
+        ANA,
+        JUST_SIGN_IN,
+        {beto: [], ana: []},
+      ],
+    ])(
+      'R9-664 (a) — lo retenido con el dueño desconocido: %s',
+      async (_caso, uid, label, suben) => {
+        // Ana's first push was made on this phone long ago: only what is
+        // queued for her goes up, never the whole store again.
+        await AsyncStorage.setItem(`@sync_first_push_done:${ANA}`, '2');
+        const {enColaPara} = await editaSinSesionEnElProcesoSiguiente(Infinity);
+        const asked = await vuelve(pantalla, uid, label);
+        // Con «la marca nombra a la cuenta» en vez de la respuesta, Beto la
+        // recibe aunque diga «Solo iniciar sesion». Sin soltar lo retenido al
+        // arrancar, sigue en la cola a nombre de nadie.
+        expect({
+          retenida: enColaPara, // CONTROL: quedo retenida
+          asked, // CONTROL: con el dueño desconocido se pregunta
+          suben: {beto: subidasA(BETO), ana: subidasA(ANA)},
+          enCola: app.engine!.__getQueueForTests().map(q => q.uid),
+        }).toEqual({
+          retenida: ['(unknown)'],
+          asked: true,
+          suben,
+          enCola: [],
+        });
+      },
+      30000,
+    );
+
+    it('R9-664 (a) — la sesion del dueño restaurada en el proceso siguiente (nadie contesto nada): lo retenido se suelta y no sube', async () => {
+      const {enColaPara} = await editaSinSesionEnElProcesoSiguiente(Infinity);
+      kill(pantalla);
+
+      // The process ended with the note held. In the next one Firebase
+      // restores Beto's session: no sign-in, so no question and no answer.
+      mockPushes.length = 0;
+      mockCurrentUser = {uid: BETO, isAnonymous: false};
+      const screen = launch();
+      await rehydrate();
+      await settle();
+      expect({
+        retenida: enColaPara, // CONTROL
+        cuenta: account(screen), // CONTROL: la sesion de Beto
+        preguntando: screen.queryByText(JUST_SIGN_IN) !== null,
+        suben: subidasA(BETO),
+        enCola: app.engine!.__getQueueForTests().map(q => q.uid),
+      }).toEqual({
+        retenida: ['(unknown)'],
+        cuenta: 'google',
+        preguntando: false,
+        suben: [],
+        enCola: [],
+      });
+    }, 30000);
 
     it('un reintento que llega tarde no pisa el reclamo de la cuenta que entro despues', async () => {
       // Ana's session is restored. Her claim: the claim key is refused, and
