@@ -27,7 +27,7 @@
 
 import {logger} from '@lib/utils/logger';
 import {TimeoutError, withTimeout} from '@lib/utils/withTimeout';
-import {linkUser} from './offeringService';
+import {linkUser, STORE_CALL_TIMEOUT_MS} from './offeringService';
 
 /**
  * Deployed endpoint URL. Points at the Vercel serverless port of this
@@ -243,9 +243,22 @@ export async function redeemGiftCode(code: string): Promise<RedeemOutcome> {
     // that left as the one in session (R9-582). There is no await between
     // this read and linkUser, which notes the account before its own first
     // await.
+    //
+    // R9-670 — the re-link is a RevenueCat logIn, and one that never
+    // returned left the redemption spinning with no way out. It gets the
+    // deadline of every store call that shows no store screen. The code IS
+    // redeemed by now, so the answer stays `'success'` either way, exactly
+    // as when the re-link fails; whether the extras are on is for the caller
+    // to read after its refresh (RedeemCodeSheet). The logIn is not
+    // cancelled: a late answer is still applied by offeringService, and a
+    // purchase or a restore made meanwhile waits for it (R9-593).
     const inSessionNow = authMod ? authMod().currentUser : null;
     if (inSessionNow?.uid === currentUser.uid) {
-      await linkUser(currentUser.uid).catch(() => {});
+      await withTimeout(
+        () => linkUser(currentUser.uid),
+        STORE_CALL_TIMEOUT_MS,
+        're-link after the redemption',
+      ).catch(() => {});
     }
   }
   return outcome;

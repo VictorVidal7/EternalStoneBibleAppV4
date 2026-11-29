@@ -56,8 +56,13 @@ jest.mock('../src/lib/offering/giftCodeService', () => ({
 }));
 
 const mockRefreshEntitlement = jest.fn().mockResolvedValue(undefined);
+// R9-670 — what the entitlement reads after the refresh: the sheet says «Ya
+// tienes todo» only if it is there. (The real services, end to end, are in
+// RedeemCodeSheetRealServices.test.tsx.)
+let mockUnlockedAfterRefresh = true;
 jest.mock('../src/lib/offering/offeringService', () => ({
   refreshEntitlement: (...args: unknown[]) => mockRefreshEntitlement(...args),
+  getLastKnownEntitlement: () => mockUnlockedAfterRefresh,
 }));
 
 const mockGetStringAsync = jest.fn().mockResolvedValue('');
@@ -75,6 +80,7 @@ describe('RedeemCodeSheet', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockIsPremium = false;
+    mockUnlockedAfterRefresh = true;
     mockGetStringAsync.mockResolvedValue('');
     mockRefreshEntitlement.mockResolvedValue(undefined);
   });
@@ -120,6 +126,27 @@ describe('RedeemCodeSheet', () => {
     );
     expect(mockToast.success).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('R9-670 — on success WITHOUT the entitlement after the refresh: says what it knows, not «Ya tienes todo», and stays open with the code', async () => {
+    mockRedeemGiftCode.mockResolvedValue({status: 'success'});
+    mockUnlockedAfterRefresh = false;
+    const onClose = jest.fn();
+    const {findByLabelText, findByPlaceholderText} = renderSheet(onClose);
+
+    const input = await findByPlaceholderText('XXXX-XXXX');
+    fireEvent.changeText(input, 'ABCD1234');
+    fireEvent.press(await findByLabelText('Canjear'));
+
+    await waitFor(() =>
+      expect(mockToast.info).toHaveBeenCalledWith(
+        'Tu código quedó canjeado, pero todavía no pudimos confirmar los extras en este dispositivo.',
+      ),
+    );
+    expect(mockRefreshEntitlement).toHaveBeenCalledTimes(1);
+    expect(mockToast.success).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(input.props.value).toBe('ABCD-1234');
   });
 
   it('when already premium: never calls the server, informs, and closes', async () => {

@@ -46,7 +46,10 @@ import {usePremium} from '@context/PremiumContext';
 import {haptics} from '@lib/haptics';
 import {focusTrapProps, a11yHiddenProps} from '@lib/a11y/focusTrap';
 import {redeemGiftCode} from '@lib/offering/giftCodeService';
-import {refreshEntitlement} from '@lib/offering/offeringService';
+import {
+  getLastKnownEntitlement,
+  refreshEntitlement,
+} from '@lib/offering/offeringService';
 import {
   borderRadius,
   fontSize as fontSizes,
@@ -166,8 +169,19 @@ export const RedeemCodeSheet: React.FC<Props> = ({visible, onClose}) => {
       const outcome = await redeemGiftCode(trimmed);
       switch (outcome.status) {
         case 'success':
-          haptics.success();
+          // R9-670 — the server redeemed the code; whether the extras are on
+          // HERE is read after the refresh, never assumed. The re-link and
+          // the refresh both have a deadline now, and either can end without
+          // the entitlement (a logIn that failed or never returned, a read
+          // that never returned, an account that changed meanwhile): «Ya
+          // tienes todo» would then be false. That case says only what is
+          // known, and leaves the sheet as every other non-success does.
           await refreshEntitlement();
+          if (!getLastKnownEntitlement()) {
+            toast.info(tr.notConfirmedToast);
+            return;
+          }
+          haptics.success();
           toast.success(tr.successToast);
           setCode('');
           onClose();

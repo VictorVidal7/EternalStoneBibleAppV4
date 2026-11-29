@@ -28,8 +28,11 @@ jest.mock('@react-native-firebase/auth', () => ({
 // call it, RedeemCodeSheet does) — see redeemGiftCode's defensive re-link
 // comment for why a successful redemption also calls this.
 const mockLinkUser = jest.fn().mockResolvedValue(undefined);
+// R9-670 — the re-link has the service's own deadline (30 s, the real value).
+const LINK_TIMEOUT_MS = 30_000;
 jest.mock('../src/lib/offering/offeringService', () => ({
   linkUser: (...args: unknown[]) => mockLinkUser(...args),
+  STORE_CALL_TIMEOUT_MS: 30_000,
 }));
 
 import {
@@ -325,5 +328,46 @@ describe('R9-620 — the redemption has a deadline', () => {
     expect((global.fetch as jest.Mock).mock.calls[0][1].headers).toMatchObject({
       Authorization: 'Bearer slow-token',
     });
+  });
+
+  // R9-670 — the server already redeemed the code; the re-link that follows
+  // is a RevenueCat logIn, and one that never returned left the redemption
+  // spinning with no way out. (What the sheet then says: see
+  // RedeemCodeSheetRealServices.test.tsx.)
+  it('R9-670 — a re-link that never returns: success at the link deadline, not a spinner forever', async () => {
+    mockLinkUser.mockReturnValue(new Promise(() => {}));
+    global.fetch = jest.fn(async () => ({
+      status: 200,
+      json: async () => ({status: 'success'}),
+    })) as never;
+    const outcome = track(redeemGiftCode('ABCD-1234'));
+    await jest.advanceTimersByTimeAsync(LINK_TIMEOUT_MS - 1);
+    expect(mockLinkUser).toHaveBeenCalledWith('uid-123');
+    expect(outcome.value).toBeUndefined();
+    await jest.advanceTimersByTimeAsync(1);
+    expect(outcome.value).toEqual({status: 'success'});
+  });
+
+  it('R9-670 CONTROL: a re-link that answers just under its deadline is waited for', async () => {
+    let linked = false;
+    mockLinkUser.mockImplementation(
+      () =>
+        new Promise<void>(res =>
+          setTimeout(() => {
+            linked = true;
+            res();
+          }, LINK_TIMEOUT_MS - 1),
+        ),
+    );
+    global.fetch = jest.fn(async () => ({
+      status: 200,
+      json: async () => ({status: 'success'}),
+    })) as never;
+    const outcome = track(redeemGiftCode('ABCD-1234'));
+    await jest.advanceTimersByTimeAsync(LINK_TIMEOUT_MS - 2);
+    expect(outcome.value).toBeUndefined();
+    await jest.advanceTimersByTimeAsync(1);
+    expect(linked).toBe(true);
+    expect(outcome.value).toEqual({status: 'success'});
   });
 });

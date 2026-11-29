@@ -24,6 +24,7 @@ import {
   forgetSessionAccount,
   __resetForTests,
   __setApiKeyForTests,
+  STORE_CALL_TIMEOUT_MS,
 } from '../src/lib/offering/offeringService';
 
 // `onPrimary` deliberately differs from staticColors.white (#FFFFFF) so a
@@ -1107,5 +1108,371 @@ describe('R9-666 — el restore tardío de la cuenta que salió no le dice «ya 
     expect(sdk.purchasePackage).toHaveBeenCalledTimes(1);
     expect(sdk.restorePurchases).toHaveBeenCalledTimes(1);
     expect(view.getByText(es.offering.thankYouTitle)).toBeTruthy();
+  });
+});
+
+describe('R9-670 — purchasePackage no vuelve: un «Cerrar» que no suelta la guarda, y la respuesta tardía avisa', () => {
+  const es = require('../src/i18n/translations').translations.es;
+  const T = STORE_CALL_TIMEOUT_MS;
+
+  beforeEach(async () => {
+    __resetForTests();
+    mockPurchases.__reset();
+    mockToast.success.mockClear();
+    mockToast.error.mockClear();
+    mockToast.info.mockClear();
+    await SecureStore.deleteItemAsync(ENTITLEMENT_CACHE_KEY);
+    __setApiKeyForTests('test-key');
+    await initialize();
+    mockPurchases.__setOfferings({
+      all: {default: {availablePackages: fakePackages}},
+    });
+  });
+  afterEach(() => {
+    jest.clearAllTimers();
+    jest.useRealTimers();
+  });
+
+  async function flush() {
+    for (let i = 0; i < 12; i++) {
+      await act(async () => {
+        await new Promise(r => setImmediate(r));
+      });
+    }
+  }
+  async function advance(ms: number) {
+    await act(async () => {
+      jest.advanceTimersByTime(ms);
+    });
+    await flush();
+  }
+  const fake = () =>
+    jest.useFakeTimers({
+      doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'],
+    });
+
+  function OpenButton() {
+    const {open} = useOfferingSheet();
+    return (
+      <Pressable onPress={open}>
+        <Text>abrir la hoja</Text>
+      </Pressable>
+    );
+  }
+  // La hoja real, montada por su provider real (que la deja montada cerrada).
+  function renderWithProvider() {
+    return render(
+      <PremiumProvider>
+        <OfferingSheetProvider>
+          <OpenButton />
+        </OfferingSheetProvider>
+      </PremiumProvider>,
+    );
+  }
+  type View = ReturnType<typeof renderWithProvider>;
+  const isOpen = (view: View) => view.UNSAFE_getByType(Modal).props.visible;
+  async function reopen(view: View) {
+    fireEvent.press(view.getByText('abrir la hoja'));
+    await flush();
+  }
+  async function closeWithBack(view: View) {
+    act(() => {
+      view.UNSAFE_getByType(Modal).props.onRequestClose();
+    });
+    await flush();
+    expect(isOpen(view)).toBe(false);
+  }
+  /** Abre la hoja y toca $0.99; desde aqui el reloj es falso. */
+  async function tapTier(view: View) {
+    fireEvent.press(view.getByText('abrir la hoja'));
+    await view.findByLabelText('$0.99');
+    fake();
+    fireEvent.press(view.getByLabelText('$0.99'));
+    await flush();
+    expect(view.getByText(es.offering.purchasing)).toBeTruthy();
+  }
+  /** La compra queda en vuelo; devuelve como contestarla o rechazarla. */
+  function holdPurchase() {
+    let resolve!: (v: unknown) => void;
+    let reject!: (e: unknown) => void;
+    mockPurchases.purchasePackage.mockImplementationOnce(
+      () =>
+        new Promise((res, rej) => {
+          resolve = res;
+          reject = rej;
+        }),
+    );
+    return {
+      answer: async (v: unknown) => {
+        await act(async () => resolve(v));
+        await flush();
+      },
+      fail: async (e: unknown) => {
+        await act(async () => reject(e));
+        await flush();
+      },
+    };
+  }
+
+  it('a los 30 s de «Procesando…» aparecen el texto y «Cerrar»; cierra la hoja y la guarda sigue puesta: al reabrir no hay montos ni una segunda compra', async () => {
+    holdPurchase();
+    const view = renderWithProvider();
+    await tapTier(view);
+
+    await advance(T - 1);
+    expect(view.queryByText(es.offering.purchaseSlowMessage)).toBeNull();
+    expect(view.queryByLabelText(es.offering.close)).toBeNull();
+    await advance(1);
+    expect(view.getByText(es.offering.purchaseSlowMessage)).toBeTruthy();
+    expect(view.getByText(es.offering.purchasing)).toBeTruthy();
+
+    fireEvent.press(view.getByLabelText(es.offering.close));
+    await flush();
+    expect(isOpen(view)).toBe(false);
+
+    await reopen(view);
+    expect(view.queryByLabelText('$0.99')).toBeNull();
+    expect(view.queryByLabelText('$2.99')).toBeNull();
+    expect(view.getByText(es.offering.purchasing)).toBeTruthy();
+    // La salida sigue a la vista: no hay que esperar otros 30 s.
+    expect(view.getByLabelText(es.offering.close)).toBeTruthy();
+    expect(mockPurchases.purchasePackage).toHaveBeenCalledTimes(1);
+  });
+
+  it('tras «Cerrar», la tienda contesta que la ofrenda se completó: se aplica, avisa con un toast, y al reabrir «Extras desbloqueados»', async () => {
+    const purchase = holdPurchase();
+    const view = renderWithProvider();
+    await tapTier(view);
+    await advance(T);
+    fireEvent.press(view.getByLabelText(es.offering.close));
+    await flush();
+    expect(mockToast.success).not.toHaveBeenCalled();
+
+    await purchase.answer({customerInfo: activeEntitlementInfo});
+
+    expect(mockToast.success).toHaveBeenCalledWith(
+      es.offering.purchaseLateSuccess,
+    );
+    expect(mockToast.success).toHaveBeenCalledTimes(1);
+    await reopen(view);
+    expect(view.getByText('Extras desbloqueados')).toBeTruthy();
+    expect(view.queryByLabelText('$0.99')).toBeNull();
+    expect(mockPurchases.purchasePackage).toHaveBeenCalledTimes(1);
+  });
+
+  it('con la hoja cerrada, la tienda contesta «cobrado y sin activar»: avisa, y al reabrir se lee el aviso, NO los montos para pagar otra vez', async () => {
+    const purchase = holdPurchase();
+    const view = renderWithProvider();
+    await tapTier(view);
+    await closeWithBack(view);
+
+    // Cobrado; la relectura tampoco trae el entitlement (R9-17).
+    await purchase.answer({customerInfo: noEntitlementInfo});
+
+    expect(mockToast.info).toHaveBeenCalledWith(es.offering.notActivatedTitle);
+    await reopen(view);
+    expect(view.getByText(es.offering.notActivatedTitle)).toBeTruthy();
+    expect(view.getByText(es.offering.notActivatedMessage)).toBeTruthy();
+    expect(view.queryByLabelText('$0.99')).toBeNull();
+
+    // Vale para UNA apertura: leido el aviso, la hoja vuelve a cargar.
+    await closeWithBack(view);
+    await reopen(view);
+    expect(view.getByLabelText('$0.99')).toBeTruthy();
+    expect(view.queryByText(es.offering.notActivatedTitle)).toBeNull();
+  });
+
+  it('con la hoja cerrada, la tienda contesta «pago pendiente»: avisa, y al reabrir se lee el aviso, no los montos', async () => {
+    const purchase = holdPurchase();
+    const view = renderWithProvider();
+    await tapTier(view);
+    await closeWithBack(view);
+
+    await purchase.fail({code: '20', message: 'pending'});
+
+    expect(mockToast.info).toHaveBeenCalledWith(es.offering.pendingTitle);
+    await reopen(view);
+    expect(view.getByText(es.offering.pendingTitle)).toBeTruthy();
+    expect(view.getByText(es.offering.pendingMessage)).toBeTruthy();
+    expect(view.queryByLabelText('$0.99')).toBeNull();
+  });
+
+  it('el aviso guardado no le gana a la entitlement: si llega con la hoja cerrada, al reabrir «Extras desbloqueados» (R9-577)', async () => {
+    const purchase = holdPurchase();
+    const view = renderWithProvider();
+    await tapTier(view);
+    await closeWithBack(view);
+    await purchase.fail({code: '20', message: 'pending'});
+
+    await act(async () => {
+      mockPurchases.__setCustomerInfo(activeEntitlementInfo);
+    });
+    await flush();
+
+    await reopen(view);
+    expect(view.getByText('Extras desbloqueados')).toBeTruthy();
+    expect(view.queryByText(es.offering.pendingTitle)).toBeNull();
+  });
+
+  it('y la marca del aviso no queda vieja: la entitlement llega y despues SE VA con la hoja cerrada; al reabrir, los montos, no «Extras desbloqueados»', async () => {
+    const purchase = holdPurchase();
+    const view = renderWithProvider();
+    await tapTier(view);
+    await closeWithBack(view);
+    await purchase.fail({code: '20', message: 'pending'});
+
+    // Llega (el aviso ya no esta en la hoja) y despues se revoca.
+    await act(async () => {
+      mockPurchases.__setCustomerInfo(activeEntitlementInfo);
+    });
+    await flush();
+    await act(async () => {
+      mockPurchases.__setCustomerInfo(noEntitlementInfo);
+    });
+    await flush();
+
+    await reopen(view);
+    expect(view.queryByText('Extras desbloqueados')).toBeNull();
+    expect(view.getByLabelText('$0.99')).toBeTruthy();
+  });
+
+  it('«Restaurar» tambien: contesta «la ofrenda esta en la cuenta, sin activar» con la hoja cerrada: avisa, y al reabrir se lee el aviso, no los montos', async () => {
+    let answer!: (info: unknown) => void;
+    mockPurchases.restorePurchases.mockImplementationOnce(
+      () => new Promise(res => (answer = res)),
+    );
+    const view = renderWithProvider();
+    fireEvent.press(view.getByText('abrir la hoja'));
+    await view.findByLabelText('$0.99');
+    fake();
+    fireEvent.press(view.getByLabelText(es.offering.restoreLink));
+    await flush();
+    await closeWithBack(view);
+
+    // La tienda contesta: la compra esta en la cuenta, el entitlement no (R9-574).
+    await act(async () =>
+      answer({
+        ...noEntitlementInfo,
+        nonSubscriptionTransactions: [
+          {
+            transactionIdentifier: 'tx-1',
+            productIdentifier: 'ofrenda_1',
+            purchaseDate: '2026-01-01',
+          },
+        ],
+      }),
+    );
+    await flush();
+
+    expect(mockToast.info).toHaveBeenCalledWith(es.offering.notActivatedTitle);
+    await reopen(view);
+    expect(view.getByText(es.offering.notActivatedTitle)).toBeTruthy();
+    expect(view.queryByLabelText('$0.99')).toBeNull();
+  });
+
+  it('con la hoja ABIERTA la respuesta tardía se ve en la hoja («Gracias»), sin toast, y el «Cerrar» de la espera se va', async () => {
+    const purchase = holdPurchase();
+    const view = renderWithProvider();
+    await tapTier(view);
+    await advance(T);
+    expect(view.getByText(es.offering.purchaseSlowMessage)).toBeTruthy();
+
+    await purchase.answer({customerInfo: activeEntitlementInfo});
+
+    expect(view.getByText(es.offering.thankYouTitle)).toBeTruthy();
+    expect(view.queryByText(es.offering.purchaseSlowMessage)).toBeNull();
+    expect(mockToast.success).not.toHaveBeenCalled();
+    expect(mockToast.info).not.toHaveBeenCalled();
+  });
+
+  it('CONTROL — una compra cancelada tras «Cerrar»: silencio, la guarda se suelta y al reabrir se puede comprar', async () => {
+    const purchase = holdPurchase();
+    const view = renderWithProvider();
+    await tapTier(view);
+    await advance(T);
+    fireEvent.press(view.getByLabelText(es.offering.close));
+    await flush();
+
+    await purchase.fail({userCancelled: true});
+
+    expect(mockToast.success).not.toHaveBeenCalled();
+    expect(mockToast.info).not.toHaveBeenCalled();
+    expect(mockToast.error).not.toHaveBeenCalled();
+    await reopen(view);
+    expect(view.queryByText(es.offering.purchaseSlowMessage)).toBeNull();
+    // La compra siguiente empieza su propia espera, sin el «Cerrar» de la otra.
+    holdPurchase();
+    fireEvent.press(view.getByLabelText('$2.99'));
+    await flush();
+    expect(mockPurchases.purchasePackage).toHaveBeenCalledTimes(2);
+    expect(view.getByText(es.offering.purchasing)).toBeTruthy();
+    expect(view.queryByText(es.offering.purchaseSlowMessage)).toBeNull();
+    expect(view.queryByLabelText(es.offering.close)).toBeNull();
+  });
+
+  it('CONTROL — con la hoja abierta, «cobrado y sin activar» se lee en la hoja, sin toast, y cerrar y reabrir vuelve a cargar como siempre', async () => {
+    const purchase = holdPurchase();
+    const view = renderWithProvider();
+    await tapTier(view);
+
+    await purchase.answer({customerInfo: noEntitlementInfo});
+
+    expect(view.getByText(es.offering.notActivatedTitle)).toBeTruthy();
+    expect(mockToast.info).not.toHaveBeenCalled();
+    await closeWithBack(view);
+    await reopen(view);
+    expect(view.getByLabelText('$0.99')).toBeTruthy();
+  });
+
+  it('CONTROL — una compra que contesta antes de los 30 s nunca muestra el texto ni el «Cerrar», tampoco en la compra siguiente', async () => {
+    const purchase = holdPurchase();
+    const view = renderWithProvider();
+    await tapTier(view);
+    await advance(T - 1);
+    await purchase.fail({userCancelled: true});
+    expect(view.getByLabelText('$0.99')).toBeTruthy();
+
+    // El reloj de la primera no sigue corriendo para la segunda.
+    holdPurchase();
+    fireEvent.press(view.getByLabelText('$0.99'));
+    await flush();
+    await advance(T - 1);
+    expect(view.getByText(es.offering.purchasing)).toBeTruthy();
+    expect(view.queryByText(es.offering.purchaseSlowMessage)).toBeNull();
+    expect(view.queryByLabelText(es.offering.close)).toBeNull();
+    await advance(1);
+    expect(view.getByText(es.offering.purchaseSlowMessage)).toBeTruthy();
+  });
+
+  it('CONTROL — «Restaurando…» no gana un «Cerrar» aunque pase de 30 s: restaurar tiene sus propios plazos', async () => {
+    // El logIn de la cuenta en sesion contesta al filo de su plazo, y despues
+    // la tienda no vuelve: «Restaurando…» dura casi 60 s (R9-593).
+    const logIn = (Purchases as unknown as {logIn: jest.Mock}).logIn;
+    let release: () => void = () => undefined;
+    logIn.mockImplementationOnce(
+      () =>
+        new Promise(res => {
+          release = () => res({customerInfo: noEntitlementInfo});
+        }),
+    );
+    void linkUser('ana');
+    mockPurchases.restorePurchases.mockImplementationOnce(
+      () => new Promise(() => {}),
+    );
+    const view = renderWithProvider();
+    fireEvent.press(view.getByText('abrir la hoja'));
+    await view.findByLabelText('$0.99');
+    fake();
+    fireEvent.press(view.getByLabelText(es.offering.restoreLink));
+    await flush();
+    await advance(T - 1);
+    await act(async () => release());
+    await flush();
+    expect(mockPurchases.restorePurchases).toHaveBeenCalledTimes(1);
+
+    await advance(T - 1);
+    expect(view.getByText(es.offering.restoring)).toBeTruthy();
+    expect(view.queryByText(es.offering.purchaseSlowMessage)).toBeNull();
+    expect(view.queryByLabelText(es.offering.close)).toBeNull();
   });
 });

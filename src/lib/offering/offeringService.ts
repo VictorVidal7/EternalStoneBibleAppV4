@@ -1041,16 +1041,28 @@ export async function restore(): Promise<RestoreOutcome> {
  * logIn's own answer already was, and it is the newer one. A logIn of the
  * SAME uid does not drop it: this read is the fresh one, asked for after
  * the cache was invalidated (see answeredUid).
+ *
+ * R9-670 — it has the deadline of every store call that shows no store
+ * screen: a read that never returned left the redemption sheet spinning
+ * until the app restarted. Never throws, deadline included; a late answer is
+ * still applied (with the check above). The caller reads the result with
+ * getLastKnownEntitlement(), not from this having returned.
  */
 export async function refreshEntitlement(): Promise<void> {
   const Purchases = getPurchases();
   if (!configured || !Purchases) return;
   try {
-    await Purchases.invalidateCustomerInfoCache();
-    const askedOn = answeredUid;
-    const info = await Purchases.getCustomerInfo();
-    if (answeredUid !== askedOn) return;
-    await handleCustomerInfo(info);
+    await withTimeout(
+      async () => {
+        await Purchases.invalidateCustomerInfoCache();
+        const askedOn = answeredUid;
+        const info = await Purchases.getCustomerInfo();
+        if (answeredUid !== askedOn) return;
+        await handleCustomerInfo(info);
+      },
+      STORE_CALL_TIMEOUT_MS,
+      'entitlement refresh',
+    );
   } catch (err) {
     logger.warn('offeringService: refreshEntitlement failed', {
       component: 'offeringService',
