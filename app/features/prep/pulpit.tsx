@@ -50,6 +50,7 @@ import {
   type PrepSection,
 } from '@/features/study/prepTable';
 import {getPrepNotes} from '@/features/study/prepNotesStore';
+import {christLangForVersion} from '@/features/study/christConnections';
 import {
   countPrepNotesWords,
   estimateMinutes,
@@ -93,7 +94,6 @@ export default function PulpitModeScreen() {
   const {isPremium} = usePremium();
   const {open: openOfferingSheet} = useOfferingSheet();
   const h = t.prepPulpit;
-  const bookLang = selectedVersion.language === 'es' ? 'es' : 'en';
 
   const params = useLocalSearchParams<{
     book?: string;
@@ -102,6 +102,14 @@ export default function PulpitModeScreen() {
     endVerse?: string;
     version?: string;
   }>();
+  // The version whose text this screen shows: the one the Mesa forwards,
+  // else (a direct deep link) the reading version.
+  const pulpitVersion = params.version ?? selectedVersion.id;
+  // R9-674 — the book name follows that version, as the Mesa's header does
+  // (`loadedLang`, R9-478; the same `christLangForVersion`). It used to read
+  // the reading version's language: with the Mesa in RVR1960 under a global
+  // WEB, «John 3:16-21» sat over the Spanish text.
+  const bookLang = christLangForVersion(pulpitVersion);
 
   const passage: PrepPassage | null = useMemo(() => {
     const book = params.book;
@@ -137,7 +145,7 @@ export default function PulpitModeScreen() {
     }
     setStatus('loading');
     try {
-      const version = params.version ?? selectedVersion.id;
+      const version = pulpitVersion;
       const verseNums: number[] = [];
       for (let v = passage.startVerse; v <= passage.endVerse; v++) {
         verseNums.push(v);
@@ -185,10 +193,10 @@ export default function PulpitModeScreen() {
       });
       setStatus('error');
     }
-    // Depend on selectedVersion.id (a stable string), NOT the selectedVersion
+    // Depend on the version id (a stable string), NOT the selectedVersion
     // object — some providers hand back a fresh object each render, which would
     // otherwise re-fire this load every render.
-  }, [isPremium, passage, passageKey, params.version, selectedVersion.id, t]);
+  }, [isPremium, passage, passageKey, pulpitVersion, t]);
 
   useEffect(() => {
     load();
