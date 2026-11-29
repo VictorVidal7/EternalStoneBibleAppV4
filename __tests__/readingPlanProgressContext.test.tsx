@@ -20,6 +20,7 @@ import {
 import {READING_PLANS} from '../src/constants/reading-plans';
 import {planCatchUp, planPace} from '../src/lib/reading/planPace';
 import {effectivePlanDays, isReflowable} from '../src/lib/reading/planReflow';
+import {setRegisteredCustomPlans} from '../src/lib/reading/customPlans';
 
 // "Los 'Yo soy' de Jesús" (iam-7) — a small curated plan, day 1 is a single
 // chapter (Juan 6), which keeps the fixture simple and stable.
@@ -304,7 +305,35 @@ describe('R9-55 / R9-64 — migratePlanProgress', () => {
   // start (the CONTROL below). Dropping it would erase a real «plan
   // completed» event from the timeline and the «you finished it» restart
   // text.
-  it('R9-622: an edit onto a deleted, finished twin keeps its older stamp', async () => {
+  // R9-146 (decided in session 192) narrows R9-622 to a twin still in the
+  // list: a deleted plan's progress went with it, so what it left (an older
+  // app, a restored file, a delete that died halfway) is not inherited by an
+  // edit landing on its id. With the list unknown (no plan registered, as in
+  // the tests above) the merge stays as it was.
+  const asPlans = (...ids: string[]) =>
+    ids.map(id => ({id, days: [], duration: 3, custom: true})) as never;
+  afterEach(() => setRegisteredCustomPlans([]));
+
+  it('R9-146: an edit onto a DELETED, finished twin inherits neither its days nor its stamp', async () => {
+    setRegisteredCustomPlans(asPlans('y'));
+    const {result} = await withProgress({
+      y: {completedDays: [1], startedAt: '2026-11-01T00:00:00.000Z'},
+      x: {
+        completedDays: [1, 2, 3],
+        startedAt: '2026-09-01T00:00:00.000Z',
+        completedAt: '2026-09-20T00:00:00.000Z',
+      },
+    });
+    await act(async () => {
+      await result.current.migratePlanProgress('y', 'x', 3);
+    });
+    expect(result.current.getCompletedDays('x')).toEqual([1]);
+    expect(result.current.getStartedAt('x')).toBe('2026-11-01T00:00:00.000Z');
+    expect(result.current.getCompletedAt('x')).toBeNull();
+  });
+
+  it('R9-622: an edit onto a finished twin still IN THE LIST keeps its older stamp', async () => {
+    setRegisteredCustomPlans(asPlans('y', 'x'));
     const {result} = await withProgress({
       y: {completedDays: [1], startedAt: '2026-11-01T00:00:00.000Z'},
       x: {
@@ -498,5 +527,40 @@ describe('R9-411 — a stored entry that is not progress', () => {
     expect(JSON.parse((await AsyncStorage.getItem(KEY))!)[BAD.id]).toEqual(
       entry,
     );
+  });
+});
+
+// R9-146 (decided in session 192) — deleting a custom plan deletes its
+// progress: `clearPlanProgress` drops that one entry. The read-chapter flags
+// stay: they are the reader's history, shared with every plan (R9-54).
+describe('R9-146 — clearPlanProgress', () => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+  });
+
+  it('drops only that entry, on disk too, and keeps the read chapters', async () => {
+    const {result} = renderHook(() => useReadingPlanProgress(), {wrapper});
+    await act(async () => {
+      await result.current.setPlanStart(PLAN_ID, new Date().toISOString());
+    });
+    await act(async () => {
+      await result.current.setPlanStart('custom-x', new Date().toISOString());
+    });
+    await act(async () => {
+      await result.current.markChapterRead('Juan', 6);
+    });
+    expect(result.current.isDayComplete(PLAN_ID, 1)).toBe(true);
+    await act(async () => {
+      await result.current.clearPlanProgress(PLAN_ID);
+    });
+    expect(result.current.getCompletedDays(PLAN_ID)).toEqual([]);
+    expect(result.current.getStartedAt(PLAN_ID)).toBeNull();
+    expect(result.current.getStartedAt('custom-x')).not.toBeNull();
+    expect(result.current.isChapterRead('Juan', 6)).toBe(true);
+    const stored = JSON.parse(
+      (await AsyncStorage.getItem('@reading_plan_progress')) as string,
+    );
+    expect(stored[PLAN_ID]).toBeUndefined();
+    expect(stored['custom-x']).toBeDefined();
   });
 });

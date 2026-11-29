@@ -82,6 +82,7 @@ export default function ReadingPlanDetailScreen() {
     getCompletedAt,
     getPlanDuration,
     setPlanDuration,
+    clearPlanProgress,
     restartPlan,
     getSilentDayCount,
     startPlanFromSilentProgress,
@@ -310,8 +311,8 @@ export default function ReadingPlanDetailScreen() {
   };
 
   // Custom plans can be removed (curated ones cannot). Confirm first, since it
-  // drops the plan from the device; the reading progress stays keyed by id, so
-  // re-importing the same plan restores it.
+  // drops the plan AND its progress from the device (R9-146, decided):
+  // re-importing or re-creating the same plan starts it again from day 1.
   const onDeletePlan = () => {
     if (!plan?.custom) return;
     haptics.tap();
@@ -329,6 +330,10 @@ export default function ReadingPlanDetailScreen() {
   const onConfirmDelete = async () => {
     if (!plan?.custom) return;
     setConfirmDelete(false);
+    // R9-146 — the progress first: a process that dies between the two
+    // writes leaves the plan at 0 %, never its progress orphaned (to come
+    // back, finished, with the same plan created or imported again).
+    await clearPlanProgress(plan.id);
     await deleteCustomPlan(plan.id);
     toast.success(t.together.planDeleted);
     router.back();

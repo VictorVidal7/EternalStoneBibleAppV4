@@ -5681,6 +5681,19 @@ export const translations = {
         'Tu progreso es privado y queda en tu dispositivo. Puedes salir cuando quieras.',
       join: 'Unirme y empezar',
       joinedToast: '¡Listo! Encontrarás el plan en tu inicio.',
+      // R9-652 — joining a plan with marked days read over another duration.
+      durationClash:
+        'Ya marcaste días de este plan, que lees en {{mine}} días. El grupo lo lee en {{group}} días.',
+      joinGroupDuration: 'Unirme en {{n}} días, como el grupo',
+      joinKeepDuration: 'Unirme con mis {{n}} días',
+      switchDurationTitle: '¿Pasar a {{n}} días?',
+      switchDurationDrop:
+        'Con el nuevo reparto, {{dropped}} de los capítulos que marcaste como leídos ya no completan un día y se desmarcarán. Los días que siguen completos se conservan.',
+      switchDurationDropOne:
+        'Con el nuevo reparto, 1 de los capítulos que marcaste como leídos ya no completa un día y se desmarcará. Los días que siguen completos se conservan.',
+      switchDurationConfirm: 'Cambiar a {{n}} días',
+      joinedKeepToast:
+        '¡Listo! Sigues con tus {{mine}} días; el grupo lee en {{group}}.',
       enterCode: 'Unirme a un grupo',
       enterCodeIntro:
         'Ingresa el código que te compartieron para leer un plan en grupo.',
@@ -5713,7 +5726,7 @@ export const translations = {
       pasteDetected: 'Pegar invitación copiada',
       deletePlan: 'Eliminar plan',
       deletePlanConfirm:
-        'Se quitará de tus planes. Podrás volver a importarlo o crearlo de nuevo.',
+        'Se quitará de tus planes, junto con tu progreso en él. Si vuelves a importarlo o crearlo, empezará desde el día 1.',
       planDeleted: 'Plan eliminado',
       shareStudyTitle: 'Compartir este estudio',
       shareStudyIntro:
@@ -5839,6 +5852,13 @@ export const translations = {
       editTitle: 'Editar plan',
       save: 'Guardar cambios',
       updated: '¡Plan actualizado!',
+      // R9-653 — rebuilding a plan with progress: what gets unmarked, before saving.
+      rearmTitle: '¿Rearmar el plan?',
+      rearmDropMessage:
+        'Con estos cambios, {{n}} de los capítulos que marcaste como leídos ya no completan un día del plan y se desmarcarán. Los días que siguen completos se conservan.',
+      rearmDropMessageOne:
+        'Con estos cambios, 1 de los capítulos que marcaste como leídos ya no completa un día del plan y se desmarcará. Los días que siguen completos se conservan.',
+      rearmConfirm: 'Guardar igual',
       needNameAndPassage: 'Ponle un nombre y añade al menos un pasaje.',
       created: '¡Plan creado!',
       removePassage: 'Quitar pasaje',
@@ -12310,6 +12330,19 @@ export const translations = {
         'Your progress is private and stays on your device. You can leave anytime.',
       join: 'Join and start',
       joinedToast: "Done! You'll find the plan on your home screen.",
+      // R9-652 — joining a plan with marked days read over another duration.
+      durationClash:
+        'You already marked days of this plan, which you read over {{mine}} days. The group reads it over {{group}} days.',
+      joinGroupDuration: 'Join over {{n}} days, like the group',
+      joinKeepDuration: 'Join with my {{n}} days',
+      switchDurationTitle: 'Switch to {{n}} days?',
+      switchDurationDrop:
+        'With the new layout, {{dropped}} of the chapters you marked as read no longer complete a day and will be unmarked. Days that are still complete are kept.',
+      switchDurationDropOne:
+        'With the new layout, 1 of the chapters you marked as read no longer completes a day and will be unmarked. Days that are still complete are kept.',
+      switchDurationConfirm: 'Switch to {{n}} days',
+      joinedKeepToast:
+        'Done! You keep your {{mine}} days; the group reads over {{group}}.',
       enterCode: 'Join a group',
       enterCodeIntro:
         'Enter the code someone shared with you to read a plan together.',
@@ -12341,7 +12374,7 @@ export const translations = {
       pasteDetected: 'Paste copied invitation',
       deletePlan: 'Delete plan',
       deletePlanConfirm:
-        'It will be removed from your plans. You can import or create it again.',
+        'It will be removed from your plans, along with your progress in it. If you import or create it again, it will start from day 1.',
       planDeleted: 'Plan deleted',
       shareStudyTitle: 'Share this study',
       shareStudyIntro:
@@ -12467,6 +12500,13 @@ export const translations = {
       editTitle: 'Edit plan',
       save: 'Save changes',
       updated: 'Plan updated!',
+      // R9-653 — rebuilding a plan with progress: what gets unmarked, before saving.
+      rearmTitle: 'Rebuild the plan?',
+      rearmDropMessage:
+        'With these changes, {{n}} of the chapters you marked as read no longer complete a day of the plan and will be unmarked. Days that are still complete are kept.',
+      rearmDropMessageOne:
+        'With these changes, 1 of the chapters you marked as read no longer completes a day of the plan and will be unmarked. Days that are still complete are kept.',
+      rearmConfirm: 'Save anyway',
       needNameAndPassage: 'Give it a name and add at least one passage.',
       created: 'Plan created!',
       removePassage: 'Remove passage',

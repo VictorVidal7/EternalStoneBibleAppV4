@@ -25,6 +25,7 @@ import {Ionicons} from '@expo/vector-icons';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {AppText as Text} from '@components/ui/AppText';
+import {ConfirmDialog} from '@components/ui/ConfirmDialog';
 import {useTheme} from '@hooks/useTheme';
 import {useLanguage} from '@hooks/useLanguage';
 import {useBibleVersion} from '@hooks/useBibleVersion';
@@ -58,6 +59,7 @@ import {
   bundleFromCustomPlan,
   customPlanFromBundle,
 } from '@/lib/reading/customPlans';
+import {carryCompletedDays} from '@/lib/reading/planCompletion';
 
 /**
  * The central value of a − [n] + stepper, made directly editable so a big jump
@@ -136,9 +138,21 @@ export default function PlanBuilderScreen() {
     selectedVersion.language === 'es' ? 'es' : 'en';
   const tb = t.planBuilder;
   const toast = useToast();
-  const {getCustomPlanById, saveCustomPlan, replaceCustomPlan} =
-    useCustomPlans();
-  const {setPlanStart, migratePlanProgress} = useReadingPlanProgress();
+  const {
+    getCustomPlanById,
+    saveCustomPlan,
+    replaceCustomPlan,
+    loaded: customPlansLoaded,
+  } = useCustomPlans();
+  const {
+    setPlanStart,
+    migratePlanProgress,
+    clearPlanProgress,
+    getCompletedDays,
+  } = useReadingPlanProgress();
+  // R9-653 — how many marked chapters a rebuild would unmark, while the
+  // confirm is up (null = no confirm).
+  const [rearmDrop, setRearmDrop] = useState<number | null>(null);
 
   // When opened with `?editId=<planId>` the screen edits that custom plan in
   // place instead of creating a new one (Sprint 110, completing S108).
@@ -256,7 +270,7 @@ export default function PlanBuilderScreen() {
     setPassages(prev => prev.filter((_, i) => i !== index));
   };
 
-  const onCreate = async () => {
+  const onCreate = async (rearmConfirmed = false) => {
     if (!canCreate) {
       toast.info(overCap ? tooLongText : tb.needNameAndPassage);
       return;
@@ -267,15 +281,39 @@ export default function PlanBuilderScreen() {
       toast.info(tb.needNameAndPassage);
       return;
     }
+    if (isEdit && editId && plan.id !== editId && !rearmConfirmed) {
+      // R9-653 — the progress travels by chapter: a new day is done only if
+      // every chapter of it was marked. What does not fill a whole day gets
+      // unmarked — say so before saving (renaming alone drops nothing).
+      const before = getCustomPlanById(editId);
+      const dropped = before
+        ? carryCompletedDays(before.days, getCompletedDays(editId), plan.days)
+            .droppedReadings
+        : 0;
+      if (dropped > 0) {
+        haptics.tap();
+        setRearmDrop(dropped);
+        return;
+      }
+    }
     haptics.success();
     if (isEdit && editId) {
       // Editing rebuilds the plan under a fresh content-derived id. Carry the
-      // progress (and its original start date) to the new id, then replace the
-      // old entry in one atomic write so the two ids can't clobber each other.
-      if (plan.id !== editId) {
-        await migratePlanProgress(editId, plan.id, plan.duration);
+      // progress (and its original start date) to the new id — by chapter,
+      // R9-653 — then replace the old entry in one atomic write so the two
+      // ids can't clobber each other. R9-146 (6-1) — the old progress goes
+      // only AFTER the list: a process that dies after the copy leaves the
+      // old plan with its days (its new id's copy is a «plan not in the
+      // list», which a later edit or arrival discards); one that dies after
+      // the list leaves the new plan with its days.
+      const rebuilt = plan.id !== editId;
+      if (rebuilt) {
+        await migratePlanProgress(editId, plan.id, plan.duration, plan.days, {
+          keepSource: true,
+        });
       }
       await replaceCustomPlan(editId, plan);
+      if (rebuilt) await clearPlanProgress(editId);
       toast.success(tb.updated);
       // R9-507 — the builder was pushed from the plan screen: go BACK to it
       // with the new id. A `replace` from the root Stack stacked a second
@@ -283,6 +321,13 @@ export default function PlanBuilderScreen() {
       // back showed it at 0 %.
       router.dismissTo(`/plan/${plan.id}` as never);
       return;
+    }
+    // R9-146 — a plan new on this device starts without progress: what a
+    // deleted twin left (same name and days, so the same id) does not come
+    // back, finished. Only when the list is known; re-saving a plan that is
+    // already here keeps its days.
+    if (customPlansLoaded && !getCustomPlanById(plan.id)) {
+      await clearPlanProgress(plan.id);
     }
     await saveCustomPlan(plan);
     // Seed today's start so the plan opens already guiding "Day 1".
@@ -498,7 +543,7 @@ export default function PlanBuilderScreen() {
             !canCreate && styles.disabled,
           ]}
           disabled={!canCreate}
-          onPress={onCreate}
+          onPress={() => void onCreate()}
           accessibilityRole="button"
           accessibilityLabel={isEdit ? tb.save : tb.create}>
           <Ionicons
@@ -654,6 +699,26 @@ export default function PlanBuilderScreen() {
         </View>
         <ToastHost />
       </Modal>
+
+      {/* R9-653 — a rebuild that would unmark chapters asks first. */}
+      <ConfirmDialog
+        visible={rearmDrop !== null}
+        title={tb.rearmTitle}
+        message={
+          rearmDrop === 1
+            ? tb.rearmDropMessageOne
+            : tb.rearmDropMessage.replace('{{n}}', String(rearmDrop ?? 0))
+        }
+        confirmLabel={tb.rearmConfirm}
+        cancelLabel={t.cancel}
+        onConfirm={() => {
+          setRearmDrop(null);
+          void onCreate(true);
+        }}
+        onCancel={() => setRearmDrop(null)}
+        destructive
+        icon="warning-outline"
+      />
     </View>
   );
 }
