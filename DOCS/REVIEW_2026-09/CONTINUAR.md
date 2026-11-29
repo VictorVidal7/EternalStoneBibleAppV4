@@ -143,10 +143,11 @@ no entró `R9-585`. `R9-562` sube a P1 (§7). Once nuevos (`R9-650` a `R9-660`):
 once revisores Fable; cierre en la 192b): de los 23 P1 + P2 cierran 14; EN PARTE `R9-126` (P1, opción B), `R9-412`,
 `R9-558`, `R9-136`, `R9-63`, `R9-416`, `R9-450`, `R9-554` y `R9-550`; aceptados por delegación `R9-296`, `R9-308`,
 `R9-347`, `R9-61` y `R9-297`. Trece nuevos (`R9-661` a `R9-673`): nueve P2 (`R9-661` a `R9-669`) y cuatro P3.
-**P1 + P2 = 18, y P1 = 0** (Victor aceptó bajar `R9-126` a P2 el mismo día; `R9-198` viaja con él). **Lo siguiente:** la sesión de emulador (`_scratch/S192e-PROMPT.md`, con Victor presente: el SMS
-de `R9-135`, Play Console, la huella de `R9-550`; van tres olas sin emulador) y la ola 4 (`_scratch/S193-PROMPT.md`,
-Fable 5.2 principal, `high`), en ventanas de 5 h distintas. El orden lo elige Victor; se recomienda el emulador
-primero: nada del dinero de la ola 3 se publica sin mirarlo. Lo de abajo es el registro de antes.
+**P1 + P2 = 18, y P1 = 0** (Victor aceptó bajar `R9-126` a P2 el mismo día; `R9-198` viaja con él). **La 192e midió en el emulador** (`detail/S192e-emulador.md`; cierre en la 192f): las olas 1 a 3 se
+sostienen donde se midieron; `R9-419` hecho en Play Console; `R9-550` desplegado (falta `pm get-app-links`); el dinero,
+cumplido EN PARTE (lo sin medir, en `detail/PENDIENTES-EN-VIVO.md`); tres P3 nuevos (`R9-674` a `R9-676`). 95 abiertos
+de 676. **Lo siguiente:** la ola 4 (`_scratch/S193-PROMPT.md`, Fable 5.2 principal, `high`), en otra ventana de 5 h.
+Lo de abajo es el registro de antes.
 
 **Qué queda:** `node DOCS/REVIEW_2026-09/tools/validar-estado.cjs.txt`. Al cierre de la 142: 274 abiertos de 573
 (ningún P0, 20 P1, 92 P2, 161 P3 y el aviso `R9-1`), 2 sin verificar que piden emulador (`R9-177`, `R9-240`), 285
@@ -1328,6 +1329,11 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
+- **De la 192e (emulador), lo que espera a Victor:** tocar «Borrar» en el diálogo de Firebase que quedó abierto con
+  `5e8f…` (`R9-551`; la llave propia vive solo en `android/app/debug.keystore`, copia en `keystores/essb-debug.jks`: un
+  `expo prebuild --clean` la pisa); cambiar la contraseña de la cuenta de prueba (se pegó en el chat); `adb shell pm
+get-app-links` en una instalación de Play (`R9-550`) y `R9-136`; para volver a medir una compra, reembolsar el pedido
+  de prueba de `ofrenda_2` (29/11 02:56 UTC) en Play Console → Pedidos.
 - **De la ola 3 (sesión 192), lo que espera a Victor:**
   - **`R9-412`, la salida de datos:** cuando lanza el inicio (un dato que tumba Home), el fallback no tiene salida útil.
     ¿Se agrega «borrar datos locales» al fallback? Por defecto no (en nativo no hay borrado local y sin cuenta lo local

@@ -417,7 +417,7 @@ R9-415	P2	A12 hilo 2 / resaltados / R9-50	arreglado	62d3cd94	marca de su entrada
 R9-416	P3	A12 hilo 2 / compartir	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-417	P3	A12 hilo 2 / runtime, observabilidad	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-418	P2	C15 / hoja de ofrenda	arreglado	45fa88c2	marca de su entrada: «✅ ARREGLADO en la sesión 191 (`45fa88c2`, rama `fix/s191-ola2`): la hoja tiene `maxHeight` 90 % y un `ScrollView`; montos, leyendas y «Restaurar» qued»
-R9-419	P3	C39 / Play Console, fuera del repo	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-419	P3	C39 / Play Console, fuera del repo	arreglado	sesión 192	marca de su entrada: «✅ ARREGLADO en la sesión 192e (Play Console, sin código): `donacion_1..4` se llaman «Donación» (es-419) y «Donation» (en-US, con descripción traducida»
 R9-420	P3	C39 / donación	aceptado	sesión 185	marca de su entrada: «✅ ACEPTADO en la sesión 185 (triaje): no-A: sin daño. «Sin pérdida ni cobro.».»
 R9-421	P2	C56 / preferencias del lector / R9-413	arreglado	457a6494	marca de su entrada: «✅ ARREGLADO en la sesión 182 (`457a6494`, rama `fix/s182`), la propuesta del agente 5: se deriva solo si el blob no trae la clave; si la trae, se obed»
 R9-422	P3	C6 / Mesa / R9-143	aceptado	sesión 185	marca de su entrada: «✅ ACEPTADO en la sesión 185 (triaje): no-A: transitorio. «Sin pérdida: el dato se guarda.». - Triaje 185: recibe `R9-528` (familia de esta): al volver»
@@ -672,3 +672,6 @@ R9-670	P3	carril 17 y revisor D / dinero, esperas sin salida, resto de R9-655	ab
 R9-671	P3	revisores A, C y F / tres pruebas que no atrapan un A(1)	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-672	P3	carril 16 / la hoja de nota, el botón, resto de R9-564	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-673	P3	carril 21 y revisor K / contenido, lo que queda del 21	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-674	P3	S192e, agente 4 / el modo púlpito, la cabecera	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-675	P3	S192e, agente 2 / ConfirmDialog, «Orar la Escritura»	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-676	P3	S192e, orquestador / la hoja de ofrenda con letra al máximo, resto de R9-418	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)

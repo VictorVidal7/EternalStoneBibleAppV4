@@ -4332,6 +4332,7 @@ AbortSignal.timeout` sobre `src/` da **cero resultados** en los **6** call sites
   - P2: la prosa escrita a mano sobrevive, y la ilustración sigue en el banco para volver a
     insertarla.
   - **✅ ARREGLADO en la sesión 190** (`799e3187`, rama `fix/s190-ola1`): `syncedNotesRef` guarda lo que la Mesa sabe guardado, y `flushDrafts` escribe solo lo que difiere (todo, si falta estampar la plantilla). Un toque sin ediciones ya no sube la entrada en el historial (§7). Prueba: bloque R9-167 de `__tests__/prepTableScreenNavigation.test.tsx` (`renderRouter`): revert por pieza, rojo. Queda `handleNoteBlur` en la misma ventana, por lectura: `R9-648`. Detalle: `detail/S190-ola1.md` §3.
+  - **Medido en la 192e** (emulador, APK debug vc74): se sostiene con las mismas tres variantes de `R9-648`; el blur justo entre la vuelta y la relectura no se pudo provocar a mano. Detalle: `detail/S192e-emulador.md` §3.
 
 - **`R9-168` (S25, Mesa — P3) — 🐛 el ref de la clave y los borradores se mueven en momentos
   distintos: un handler del render anterior puede escribir un sermón sobre otro.** MEDIDO por
@@ -12046,6 +12047,7 @@ leido: null, pedidas: ['@prep_notes: pendiente']}` y `pedidasAlFinal: ['@prep_no
 undefined (reading 'morning')","disk":"constructor"}`; control `forest` monta. Con el alto contraste en
     ON no lanza (la paleta fija lo tapa). Sigue P2. `detail/S166-revision-v3.md` §3.
   - **✅ ARREGLADO en la sesión 192** (`f1f8796f`, rama `fix/s192-ola3`): un nombre que no es un tema no llega a ThemeProvider ni lo escribe el import. Pruebas: `backupServiceImport.test.ts`, `s192-r9-410-color-theme-not-a-theme.test.tsx`: vistas rojas sin su arreglo (`_scratch/S192-verla-fallar.tsv`). Revisor E. Detalle: `detail/S192-ola3.md`, carril 15.
+  - **Medido en la 192e** (emulador, APK debug vc74): con `@app_color_theme` = `constructor`, el arranque en frío llega a Home sin `ErrorBoundary`; el disco sigue diciendo `constructor`; logcat limpio. Detalle: `detail/S192e-emulador.md` §3.
 
 - **`R9-411` (S114, `A12` hilo 1 / respaldo y planes / `R9-30` — P2) — 🐛 `importBackup` escribe
   `readingPlanProgress` y `readingPlanReadChapters` sin validar la forma, contra su propio comentario, y con
@@ -12087,6 +12089,7 @@ undefined (reading 'morning')","disk":"constructor"}`; control `forest` monta. C
     Revert por pieza en cada guarda. `isDayComplete` y `toggleDay` también leen `completedDays` sin mirar. Detalle:
     `detail/S186-revision-del-diff-y-r9-31.md` §3.1.
   - **✅ ARREGLADO en la sesión 192** (`5048947e`, rama `fix/s192-ola3`): una entrada de plan que no es progreso no se restaura ni se lee. Pruebas: `backupServiceImport.test.ts`, `readingPlanProgressContext.test.tsx`: vistas rojas sin su arreglo (`_scratch/S192-verla-fallar.tsv`). Revisor E. El revisor E midió que no borra datos válidos. El revisor E: un disco ya contaminado (de un import fabricado antes del arreglo) exporta la entrada mala y el import de ESE archivo falla la sección de planes entera; el aviso es honesto y cualquier guardado lo cura: B. Detalle: `detail/S192-ola3.md`, carril 15.
+  - **Medido en la 192e** (emulador, APK debug vc74): con `bible-year.completedDays = "1,2"` y `nt-30` bueno, Home pinta los planes y `plan/[id]` da 0/365 y 2/30. Falta el dump de esa semilla antes de medir (aparece en uno posterior). Detalle: `detail/S192e-emulador.md` §3.
 
 - **`R9-412` (S114, `A12` hilo 3 / `ErrorBoundary` nativo / `R9-14` — P2) — 🐛 el boundary nativo es uno
   solo, el más interno de 19 providers, sin nada por encima, y «Reintentar» es un bucle sin salida ante un
@@ -12235,6 +12238,7 @@ convert null value to object` (`ReadingPlanProgressContext.tsx:212`) y sale «Al
   - **Propuesta (sin escribir):** el contenido dentro de un `ScrollView` con `maxHeight` (los niveles y el
     enlace al alcance), y medir también con letra grande.
   - **✅ ARREGLADO en la sesión 191** (`45fa88c2`, rama `fix/s191-ola2`): la hoja tiene `maxHeight` 90 % y un `ScrollView`; montos, leyendas y «Restaurar» quedan fuera del scroll. Prueba: bloque R9-418 de `__tests__/OfferingSheet.test.tsx`: revert por pieza, rojo. **Sin medir con letra grande:** la parte fija sola puede pasar el 90 %. No se publica sin mirar la hoja en el emulador (`detail/PENDIENTES-EN-VIVO.md`). Detalle: `detail/S191-ola2.md` §5.
+  - **Medido en la 192e** (emulador, APK debug vc74): con letra normal, la hoja entera sin desplazar en los estados montos, aviso («Pago pendiente») y éxito («Gracias por sembrar…»). Con la letra al máximo, SOLO el estado de montos: lo de pagar y «Restaurar» alcanzables (el arreglo se sostiene), pero la lista de extras queda aplastada: `R9-676`. Sin medir: aviso y éxito al máximo. Detalle: `detail/S192e-emulador.md` §2.
 
 - **`R9-419` (S115, `C39` / Play Console, fuera del repo — P3) — 🐛 los productos de donación llevan un precio
   en DÓLARES en el título: el diálogo de Play muestra «Donación $1.99» junto a «MX$34.00», y en México «$» es
@@ -12242,6 +12246,7 @@ convert null value to object` (`ReadingPlanProgressContext.tsx:212`) y sale «Al
   - Los productos `donacion_1..4` de Play Console (`S115-a2-*` con el diálogo de los 4 niveles, por ejemplo
     «Donación $19.99 — MX$339.00»). No es código: el título lo pone la consola.
   - **Propuesta:** renombrar los productos sin monto («Donación», o «Donación 1..4»).
+  - **✅ ARREGLADO en la sesión 192e** (Play Console, sin código): `donacion_1..4` se llaman «Donación» (es-419) y «Donation» (en-US, con descripción traducida), sin monto. Visto en el aparato: el diálogo de Play dice «Donation — MX$34.00». De paso, tras el mensaje final y con el OK de Victor, `ofrenda_1..3` pasaron de «Ofrenda $0.99…» a «Ofrenda» / «Offering» (sin re-medir en el aparato). Detalle: `detail/S192e-emulador.md` §1.
 
 - **`R9-420` (S115, `C39` / donación — P3) — 🐛 sin red, «Apoyar con una donación» no hace nada visible.**
   MEDIDO en la sesión 115 (agente 2, emulador, modo avión).
@@ -12344,6 +12349,7 @@ speakVerseByIndex(index + 1), 50)` no mira al ejecutarse si se pausó; `speakVer
     busque sin el mínimo. Detalle: `detail/A16-busqueda.md`.
   - **⬇️ Sesión 189 (re-triaje de los P2, OK de Victor del 2026-11-26): baja a P3.** no-A: un chip de sugerencia muerto; la caja y las demás sugerencias funcionan.
   - **✅ ARREGLADO en la sesión 192** (`a75fff08`, rama `fix/s192-ola3`): la sugerencia «fe» busca (un chip no pasa por el mínimo). Pruebas: `searchEmptyStateAndChips.test.tsx`: vistas rojas sin su arreglo (`_scratch/S192-verla-fallar.tsv`). Revisor F. Detalle: `detail/S192-ola3.md`, carril 18.
+  - **Medido en la 192e** (emulador, APK debug vc74): el chip «fe» con RVR1960 da 200+ resultados. Detalle: `detail/S192e-emulador.md` §4.
 
 - **`R9-429` (S117, `A16` / búsqueda — P3) — 🐛 «Probar otra búsqueda» vacía la caja pero deja «No se
   encontraron resultados ""».** MEDIDO con sonda en la sesión 117.
@@ -12358,6 +12364,7 @@ speakVerseByIndex(index + 1), 50)` no mira al ejecutarse si se pausó; `speakVer
     `detail/A16-busqueda.md`.
   - **⬇️ Sesión 189 (re-triaje de los P2, OK de Victor del 2026-11-26): baja a P3.** no-A: el vacío con comillas tiene salida (la ✕, escribir).
   - **✅ ARREGLADO en la sesión 192** (`fabbd28d`, rama `fix/s192-ola3`): «Probar otra búsqueda» vuelve al panel inicial. Pruebas: `searchEmptyStateAndChips.test.tsx`: vistas rojas sin su arreglo (`_scratch/S192-verla-fallar.tsv`). Revisor F. Detalle: `detail/S192-ola3.md`, carril 18.
+  - **Medido en la 192e** (emulador, APK debug vc74): tras «Intenta con otras palabras clave», a los 2,3 s la caja está vacía y vuelve el panel inicial. Detalle: `detail/S192e-emulador.md` §4.
 
 - **`R9-430` (S117, `A16` / búsqueda — P2) — 🐛 al cambiar de versión, la búsqueda sigue mostrando los
   resultados de la anterior con la etiqueta de la nueva, y «Cargar más» les pega la página 2 de la nueva.**
@@ -12381,6 +12388,7 @@ speakVerseByIndex(index + 1), 50)` no mira al ejecutarse si se pausó; `speakVer
   - Triaje 185: recibe `R9-525` (familia de esta): con la versión cambiada con la pantalla abierta, el detalle de un tema o de un sentimiento sigue en la versión vieja, y «Escuchar» lee ese texto con la voz de la versión nueva. Su arreglo tiene que cubrirlo (si el destino se acepta o espera, esto también).
   - **✅ ARREGLADO EN PARTE en la sesión 190** (`7a39e815`, rama `fix/s190-ola1`): la búsqueda se rehace en la versión nueva, en modo silencioso (sin logros ni historial), y descarta respuestas viejas de buscar y de «Cargar más». Prueba: `__tests__/searchVersionChange.test.tsx`: revert por pieza, 5 rojas. De la familia, `R9-478` queda cubierto (`0a8fbfd9`). Sigue ABIERTO por la familia: `R9-486` (`journeys/[routeId].tsx`), `R9-521` (`facts/index.tsx`) y `R9-525` (`themes/[theme].tsx`, `feelings/[feeling].tsx`, `daily-light/index.tsx`). Recomendado: terminarla en la ola 2 (carril 3b); la pregunta, en la §8. Detalle: `detail/S190-ola1.md` §3.
   - **✅ ARREGLADO en la sesión 191** (`d77dc6b9`, `5f4608a3` y `5151058f`, rama `fix/s191-ola2`): la familia que faltaba (`R9-486`, `R9-521`, `R9-525`). Con la búsqueda (`7a39e815`) y la cabecera (`0a8fbfd9`) de la 190, cierra. Detalle: `detail/S191-ola2.md` §1.
+  - **Medido en la 192e** (emulador, APK debug vc74): buscar «amor» → lector → intercambiar a WEB → atrás: la consulta sigue y se rehace en WEB, sin filas viejas. Detalle: `detail/S192e-emulador.md` §4.
 
 - **`R9-431` (S117, `A16` / búsqueda — P3) — 🐛 el resaltado de los resultados no sigue lo que encontró la
   búsqueda: con un apóstrofo en inglés no resalta nada, y con `OR` resalta «or» dentro de otras palabras.**
@@ -12402,6 +12410,7 @@ speakVerseByIndex(index + 1), 50)` no mira al ejecutarse si se pausó; `speakVer
     `detail/A16-busqueda.md`.
   - **⬇️ Sesión 189 (re-triaje de los P2, OK de Victor del 2026-11-26): baja a P3.** no-A: el resaltado no sigue al FTS; los resultados son los correctos.
   - **✅ ARREGLADO en la sesión 192** (`72788c55`, rama `fix/s192-ola3`): el resaltado sigue lo que encontró la búsqueda (FTS). Pruebas: `highlightMatches.test.ts`: vistas rojas sin su arreglo (`_scratch/S192-verla-fallar.tsv`). Revisor F. En vivo: `matchAll` y la clase Unicode de marcas en Hermes (S192e). Detalle: `detail/S192-ola3.md`, carril 18.
+  - **Medido en la 192e** (emulador, APK debug vc74): Hermes ejecuta el resaltador: «fe», «corazon» (pinta «corazón») y «fe OR esperanza» (ya no pinta «or» dentro de otras palabras), 0 errores de regex. Sin medir: una consulta con tilde (adb no la escribe). Detalle: `detail/S192e-emulador.md` §4.
 
 - **`R9-432` (S118, `A17` / quiz — P3) — 🐛 al cambiar de categoría con la pregunta ya respondida, si la ronda
   nueva empieza con la misma pregunta, el panel queda respondido sobre el orden nuevo de opciones.** MEDIDO
@@ -12768,6 +12777,7 @@ achievementService, servicesInitialized]))`. En cada foco corre el `loadHomeData
     pruebas 3-5: el atrás del sistema en frío llega a `exitApp`; con `initialRouteName: '(tabs)'`, a Home.
   - **Propuesta (sin escribir):** `initialRouteName` y la guarda de `dbd9a2f`. Detalle: `detail/A26-navegacion.md`.
   - **✅ ARREGLADO en la sesión 192** (`3e8cdf10`, rama `fix/s192-ola3`): un enlace compartido abierto en frío tiene el inicio debajo: la flecha y el atrás vuelven a Home. Pruebas: `sharedLinkColdBack.test.tsx`: vistas rojas sin su arreglo (`_scratch/S192-verla-fallar.tsv`). Revisor B. En la web, `_layout.web.tsx` no exporta `unstable_settings`: sin ruta inicial bajo un enlace en frío (por lectura; ola 4). Cuatro flechas que iban a su lista vuelven a Home en frío (B4 del revisor B): B. Detalle: `detail/S192-ola3.md`, carril 7.
+  - **Medido en la 192e** (emulador, APK debug vc74): enlace en frío a `features/prayer` y `features/prep` con el onboarding completo: abre su pantalla a los ~20 s (debug) y el atrás vuelve a Home sin cerrar la app; con el onboarding sin completar, muestra el onboarding. Sin medir: las pantallas COMPARTIDAS de la entrada y su flecha. Detalle: `detail/S192e-emulador.md` §4.
 
 - **`R9-458` (S123, `A26` / navegación, lector — P3) — 🐛 una ida y vuelta lector → Estudio → lector pierde la
   lectura de partida: el atrás salta de Estudio a Home.** MEDIDO con sonda en la 123 (el segundo camino, por
@@ -13065,6 +13075,7 @@ web`). `detail/A6`:313-318 lo vio y lo dejó «no es un hallazgo» sin medir el 
   - Triaje 185: recibe `R9-482` (familia de esta): dos toques en una ilustración en modo insertar cierran también la Mesa, y si el segundo cae tras la escritura del primero, la ilustración entra dos veces. Su arreglo tiene que cubrirlo (si el destino se acepta o espera, esto también).
   - **✅ ARREGLADO EN PARTE en la sesión 190** (`5bb1698e`, y `08117d6c`, rama `fix/s190-ola1`): un `navigatingRef` deja una sola navegación a la vez en «Modo púlpito» y en el banco; se libera si falla el flush o la lectura de la versión, y al volver el foco. Prueba: bloque R9-474 de `__tests__/prepTableScreenNavigation.test.tsx`: revert por pieza, rojo. Sigue ABIERTO por `R9-482` (familia): pide la misma guarda en `app/features/prep/illustrations/index.tsx` (`handleInsert`). Detalle: `detail/S190-ola1.md` §3.
   - **✅ ARREGLADO en la sesión 191** (`8f96cf80`, rama `fix/s191-ola2`): la familia que faltaba (`R9-482`, la inserción en el banco). Con `5bb1698e` y `08117d6c` de la 190, cierra. Detalle: `detail/S191-ola2.md` §1.
+  - **Medido en la 192e** (emulador, APK debug vc74): dos toques seguidos y a 250 ms en «Entrar en modo púlpito», y el banco a 300 ms: un solo púlpito o banco; un atrás vuelve a la Mesa. Detalle: `detail/S192e-emulador.md` §3.
 
 - **`R9-475` (S126, `A33` / Profecías, mazo — P2) — 🐛 con una versión en español, «Memorizar» en el Hilo
   profético crea una segunda carta del mismo versículo, y no reconoce la que ya estaba.** MEDIDO con sonda en la
@@ -13154,6 +13165,7 @@ web`). `detail/A6`:313-318 lo vio y lo dejó «no es un hallazgo» sin medir el 
     `selectedVersion.id` cuando no hay `params.version`.
   - ✅ ACEPTADO en la sesión 185 (triaje): fusionado en `R9-430` (familia de): «Familia de `R9-430` (búsqueda) y `R9-438` (Home), otra pantalla.». Su arreglo tiene que cubrirlo.
   - Sesión 190: cubierto por `0a8fbfd9` (rama `fix/s190-ola1`): la cabecera de la Mesa usa la lengua de la versión que cargó `load()`. Prueba: `__tests__/prepTableScreenVersionHeader.test.tsx`: revert por pieza, 2 rojas. Sospecha del revisor sobre un id desconocido: `R9-649`.
+  - **Nota de la 192e:** la misma raíz en la pantalla del púlpito: `R9-674`.
 
 - **`R9-479` (S127, `A32` / Mesa, buscar por tema — P3) — 🐛 en inglés, «Search by topic» no encuentra el
   ejemplo de su propio placeholder («fear»), ni 12 de 16 palabras de todos los días.** MEDIDO con sonda en la 127
@@ -13210,6 +13222,7 @@ consumido /verse/John/3 Juan 3:16 visible: false`. Control: del lector a la Mesa
     `/features/prep` con la ilustración una vez.
   - ✅ ACEPTADO en la sesión 185 (triaje): fusionado en `R9-474` (familia de): «Familia de `R9-474` (el tercero, tras el púlpito y el botón del banco de `A26`)». Su arreglo tiene que cubrirlo.
   - Sesión 191: cubierto por `8f96cf80` (rama `fix/s191-ola2`): `insertingRef` deja una inserción a la vez. Prueba: `__tests__/prepIllustrationsInsertDoubleTap.test.tsx`.
+  - **Medido en la 192e** (emulador, APK debug vc74): dos toques a 124 ms dan una sola inserción (3 → 4 copias en disco) y la Mesa sigue abierta (re-verificado). Detalle: `detail/S192e-emulador.md` §3.
 
 - **`R9-483` (S127, `A32` / Mesa, originales — P3) — 🐛 con el pack de originales de julio, los Salmos con título
   salen vacíos en la Mesa, y la Mesa no ofrece actualizar.** MEDIDO con sonda en la 127 (agente 3, re-medido
@@ -13423,6 +13436,7 @@ consumido /verse/John/3 Juan 3:16 visible: false`. Control: del lector a la Mesa
     retrocede y conserva el texto.
   - Triaje 185: lote D, A(1) (preguntar antes de salir). Sigue abierto; el commit, con su revert por pieza.
   - **✅ ARREGLADO en la sesión 192** (`d4e6732b` y `60a2b308`, rama `fix/s192-ola3`): orar la Escritura pregunta antes de salir y deja guardar lo escrito después. Pruebas: `scripturePrayerWalkLeaveAndResave.test.tsx`: vistas rojas sin su arreglo (`_scratch/S192-verla-fallar.tsv`). Revisor B. Detalle: `detail/S192-ola3.md`, carril 12b.
+  - **Medido en la 192e** (emulador, APK debug vc74): el atrás del sistema en la intro con texto abre el diálogo, y el atrás sobre el diálogo lo cierra sin salir. El botón «Seguir aquí» se ve «Seguir»: `R9-675`. Detalle: `detail/S192e-emulador.md` §4.
 
 - **`R9-501` (S128, `A36` / orar la Escritura — P3) — 🐛 lo que se escribe después de guardar no se puede
   guardar.** MEDIDO con sonda en la 128 (agente 7, re-medido igual en el principal).
@@ -13430,6 +13444,7 @@ consumido /verse/John/3 Juan 3:16 visible: false`. Control: del lector a la Mesa
     `R9-498`, prueba 4: `botonGuardar=false entradas=1 detail="Mateo 6:9: Primera oración"`.
   - Triaje 185: lote D, A(1) (acuerdo de los dos). Sigue abierto; el commit, con su revert por pieza.
   - **✅ ARREGLADO en la sesión 192** (`d4e6732b`, `61c0c1bb` y `193cc919`, rama `fix/s192-ola3`): orar la Escritura pregunta antes de salir y deja guardar lo escrito después. Pruebas: `scripturePrayerWalkLeaveAndResave.test.tsx`: vistas rojas sin su arreglo (`_scratch/S192-verla-fallar.tsv`). Revisor B. Volver a guardar ACTUALIZA la entrada del diario y nunca pisa una que el usuario editó a mano (crea otra) (§7). Detalle: `detail/S192-ola3.md`, carril 12b.
+  - **Medido en la 192e** (emulador, APK debug vc74): el enlace a `features/prayer` con la oración abierta apila el diario; el atrás vuelve con el texto intacto y el segundo guardado actualiza la misma entrada (1 en disco). Sin medir: la edición a mano en el diario entre dos guardados. Detalle: `detail/S192e-emulador.md` §4.
 
 - **`R9-502` (S128, `A36` / ACTS y diario — P3) — 🐛 «Añadir al diario» desde ACTS, llegado desde el diario, deja
   dos diarios en la pila.** MEDIDO con sonda en la 128 (agentes 5 y 6 por separado, re-medido igual en el
@@ -13530,6 +13545,7 @@ tiene el viejo: false`; control (volver sin guardar), bien. `_scratch/S129-sonda
     contexto. El mismo `replace` en `together/index.tsx:232`, `:241` (sin medir). Familia de `R9-502`.
   - Triaje 185: recibe `R9-541` (familia de esta): el mismo enlace tocado dos veces deja dos landings idénticos en la pila, y sobra un atrás. Su arreglo tiene que cubrirlo (si el destino se acepta o espera, esto también).
   - **✅ ARREGLADO en la sesión 191** (`4b86416d`, y `ffae7e73`, rama `fix/s191-ola2`): al guardar una edición, `router.dismissTo` reemplaza al `replace` y el atrás ya no muestra el plan viejo. Con él, `R9-541` (`42a171d8`): si debajo está el mismo landing con el mismo paquete, vuelve atrás. Pruebas: `planBuilderEditBack.test.tsx` y `togetherSameLinkTwice.test.tsx` (`renderRouter`): revert por pieza, rojo; el revisor B midió el enlace profundo y el constructor empujado desde el Home. La parte R2 no se tocó: sin la pantalla vieja debajo no queda camino vivo al plan borrado. En vivo: `dismissTo` en el aparato. Detalle: `detail/S191-ola2.md` §3.
+  - **Medido en la 192e** (emulador, APK debug vc74): plan al 50 % → editar → «Guardar cambios» → un atrás vuelve a lo de debajo, sin el plan viejo ni duplicados. Detalle: `detail/S192e-emulador.md` §4.
 
 - **`R9-508` (S129, `A37` / constructor y paquete — P2) — 🐛 la vista previa promete un plan y se guarda otro,
   recortado sin aviso a 400 días y 50 capítulos por día.** MEDIDO con sonda en la 129 (agentes 2 y 3 por separado,
@@ -13574,6 +13590,7 @@ tiene el viejo: false`; control (volver sin guardar), bien. `_scratch/S129-sonda
     blur): 25 días y Génesis 1-3. **Sonda:** la de `R9-508`, casos `[3a]`, `[3b]`.
   - Triaje 185: lote D, A(1) (arreglo corto en el stepper). Sigue abierto; el commit, con su revert por pieza.
   - **✅ ARREGLADO en la sesión 191** (`72bfea40`, rama `fix/s191-ola2`): el stepper aplica lo escrito sin esperar al blur, y un «+1» descarta el borrador viejo. Un valor bajo el mínimo espera al blur; uno sobre el máximo se acota. Prueba: `__tests__/planBuilderStepperTyped.test.tsx`: revert por pieza, rojo. En vivo: un toque real que no desenfoque. Detalle: `detail/S191-ola2.md` §3.
+  - **Medido en la 192e** (emulador, APK debug vc74): «Hasta» 3 con el campo enfocado y un toque en «Añadir pasaje» da Génesis 1–3. Sin medir: «Crear y empezar» sin blur (el teclado tapa el botón). Detalle: `detail/S192e-emulador.md` §4.
 
 - **`R9-511` (S129, `A37` / Juntos, devocional y estudio — P2) — 🐛 un devocional con más de 12 000 caracteres de
   notas se comparte recortado sin aviso, y «Compartir» borra el borrador: lo que no entró ya no está en el
@@ -13762,6 +13779,7 @@ el widget dice Romanos 8:38; el inicio, Romanos 10:9`; control (prueba 3): el í
     `objections/[id].tsx:199-225`): con la versión cambiada en el lector, siguen en la vieja hasta reabrirlos.
   - ✅ ACEPTADO en la sesión 185 (triaje): fusionado en `R9-430` (familia de): «Familia de `R9-430`, `R9-486` y `R9-521`». Su arreglo tiene que cubrirlo.
   - Sesión 191: cubierto por `5151058f` y `30ba5604` (rama `fix/s191-ola2`): las cinco pantallas toman la versión de `useBibleVersion` y solo aterriza la corrida nueva (§7). Pruebas: `versionChangeOpenDetailScreens.test.tsx` y `shareFaithDetailVersionChange.test.tsx`; el revisor A lo midió con el proveedor real.
+  - **Medido en la 192e** (emulador, APK debug vc74): solo sentimientos: el detalle de «Ansioso» sigue a la versión tras intercambiar en el lector, con el scroll igual. Sin medir: temas, luz diaria y la voz. Detalle: `detail/S192e-emulador.md` §4.
 
 - **`R9-526` (S130, `A40` / devocional compartido — P3) — 🐛 el devocional que se recibe nombra el libro en el
   idioma de la interfaz y muestra el texto de la versión.** MEDIDO con sonda en la 130.
@@ -14260,6 +14278,7 @@ false, textoDelVersiculo: false, categoriaCruda: true`) y `_scratch/S135-sondas-
     reemplazar la huella de debug por la de Play App Signing y la de subida (despliegue de Pages, con el OK de
     Victor). Detalle: `detail/B6-permisos-android.md`.
   - **✅ ARREGLADO EN PARTE en la sesión 192** (`2ceacb13`, rama `fix/s192-ola3`); **la entrada sigue abierta.** `assetlinks.json` declara la huella de Play App Signing y la de subida, y quita la de debug pública (huellas comprobadas contra S136). **Sigue abierto:** Victor confirma en Play Console (Integridad de la app) que `3ac22403…` es el SHA-256 de Play App Signing, y recién entonces se despliega a Pages (sesión de emulador, S192e). Revisor J. Detalle: `detail/S192-ola3.md`, carril 23.
+  - **Medido en la 192e** (emulador, APK debug vc74): Victor confirmó en Play Console (Firma de apps) que `3A:C2:24:03…` es la huella de Play App Signing, y `assetlinks.json` quedó DESPLEGADO a Pages (`96ea24b`; el vivo tenía solo la huella de debug pública `FA:C6…`). **Sigue abierta:** falta `adb shell pm get-app-links` en una instalación de Play. Detalle: `detail/S192e-emulador.md` §1.
 
 - **`R9-551` (S136, `B6` / Firebase, cliente OAuth de Android — P3) — 🐛 el proyecto de Firebase de producción acepta
   como cliente OAuth de Android el certificado de debug público de la plantilla.** El registro, MEDIDO en la 136 (GET a
@@ -14276,6 +14295,7 @@ false, textoDelVersiculo: false, categoriaCruda: true`) y `_scratch/S135-sondas-
     44 lo llamaba «debug keystore» sin decir que es el público (corregida en la 136). **Propuesta (sin escribir):** un keystore de debug propio fuera de
     git, registrar su SHA-1 en lugar de `5e8f…` (la consola de Firebase, con el OK de Victor) y volver a bajar
     `google-services.json` (lista 1 de los 4 hashes). Detalle: `detail/B6-permisos-android.md`.
+  - **Medido en la 192e** (emulador, APK debug vc74): SHA-1 de la llave propia (`76:C3…8C`) registrado en Firebase; el inicio de sesión con Google funciona con el APK firmado con ella. Falta borrar `5e8f…`: el diálogo quedó abierto en Chrome, espera el toque de Victor (§8). La llave vive solo en `android/app/debug.keystore` (ignorado; copia en `keystores/essb-debug.jks`): un `expo prebuild --clean` vuelve a la de la plantilla. Detalle: `detail/S192e-emulador.md` §1.
 
 - **`R9-552` (S136, `B8` / el splash — P3) — 🐛 el `splash` de `app.json` ya no lo lee el SDK 57 y vc74 se publicó
   con el splash de la plantilla de Expo (una rejilla gris con círculos sobre blanco).** MEDIDO por archivos en la
@@ -14373,6 +14393,7 @@ false, textoDelVersiculo: false, categoriaCruda: true`) y `_scratch/S135-sondas-
     único visible tras un import parcial es este diálogo de éxito.
   - Triaje 185: lote D, A(2) (arreglo acotado a DataSettings y translations). Sigue abierto; el commit, con su revert por pieza.
   - **✅ ARREGLADO en la sesión 191** (`02e7affa`, rama `fix/s191-ola2`): un import parcial da un aviso con texto propio; si no se restauró nada, un toast de error y ningún aviso. Prueba: `__tests__/dataSettingsImportNotice.test.tsx`: revert por pieza, rojo. El revisor A midió 48 archivos de una sola sección: 47 coherentes (el que solo trae `sideBySide` dice «No se restauró nada»; línea del detalle). Detalle: `detail/S191-ola2.md` §4.
+  - **Medido en la 192e** (emulador, APK debug vc74): import vacío y parcial: el toast va dentro del modal, el aviso «Restauración parcial» encima, y RKStorage queda idéntico (re-verificado). Sin logcat de `failedSections` en la carpeta del parcial. Detalle: `detail/S192e-emulador.md` §3.
 
 - **`R9-558` (S138, `C27a` / «Resetear datos de la Biblia» — P2) — 🐛 el reset borra en silencio las versiones
   descargadas y deja la app apuntando a una versión sin texto.** MEDIDO en el emulador (tres veces, dos en el mismo
@@ -14412,6 +14433,7 @@ false, textoDelVersiculo: false, categoriaCruda: true`) y `_scratch/S135-sondas-
     teléfono nuevo restaura el respaldo de otro que tenía RV1909 descargada.
   - **✅ ARREGLADO EN PARTE en la sesión 191** (`7f6f4c6a`, rama `fix/s191-ola2`): el reset borra solo RVR1960 y WEB; los packs conservan filas, índice y bandera, y el diálogo lo dice. Prueba: `__tests__/resetBibleDataKeepsPacks.test.tsx` (`node:sqlite` con FTS5, Node 24): revert por pieza, rojo. Sigue ABIERTO: el respaldo que restaura `@bible_version` de un pack sin descargar (medido en la 168) y los aparatos ya rotos por el reset viejo; piden `app/(tabs)/features/study.tsx` (carril 7 de la 192). En vivo: el reset con KJV descargada y elegida, y buscar en KJV. Detalle: `detail/S191-ola2.md` §4.
   - **✅ ARREGLADO EN PARTE en la sesión 192** (`51e862f7`, rama `fix/s192-ola3`); **la entrada sigue abierta.** (a): el modo estudio sigue la versión del lector, no la clave del disco. Revisor B. **Sigue abierto:** (b) la red no escribe la clave, y la Mesa (`prep/index.tsx:223`) lee la clave directo. Detalle: `detail/S192-ola3.md`, carril 7.
+  - **Medido en la 192e** (emulador, APK debug vc74): (1) reset con KJV descargada y elegida: `@bible_version` sigue `KJV` y buscar `begotten` da 24 en KJV; EN PARTE: sin conteo de filas, y el dump del final aún decía «Recargando versículos…». (2) `@bible_version` = `RV1909` sin pack: (a) el modo estudio cae a RVR1960, se sostiene; (b) la Mesa pinta los números 16–21 sin texto ni aviso: confirmado en vivo, sigue abierto. Detalle: `detail/S192e-emulador.md` §3.
 
 - **`R9-559` (S138, `C27a` / lector nativo con 0 versículos — P3) — 🐛 el lector pinta una página en blanco, sin
   mensaje ni reintento, cuando el capítulo no tiene filas.** MEDIDO en el emulador por el camino de `R9-558` (John 4 y
@@ -14452,6 +14474,7 @@ JSON`). Al cerrar el modal 1,15 s después de confirmar, el toast rojo aparece e
     toast en esa ventana (`ToastLayer.tsx`), en `DataSettings`, `ConfirmDialog`, `OfferingSheet` e `ImageShareModal`;
     jest con revert por pieza y medido en vivo. Los otros modales sin host: `R9-637`. Detalle:
     `detail/S183-arreglos-tanda-2-parte-2.md` §1.
+  - **Medido en la 192e** (emulador, APK debug vc74): con `R9-557`: el toast «No se restauró nada…» entero dentro del modal «Datos», sin aviso de «restaurados»; datos intactos. El toast se monta bajo la barra de estado (`R9-638`). Detalle: `detail/S192e-emulador.md` §3.
 
 - **`R9-561` (S138, `C42a` / la hoja de nota y el teclado — P2) — 🐛 con el teclado abierto, la hoja de nota no sube:
   el campo y «GUARDAR NOTA» quedan debajo del teclado desde que se abre.** MEDIDO en el emulador (Android 16) y
@@ -14491,6 +14514,7 @@ JSON`). Al cerrar el modal 1,15 s después de confirmar, el toast rojo aparece e
     `detail/C43a-subrayados.md`.
   - **⬆️ Sesión 191: sube a P1** (decidido por el orquestador con la delegación de Victor del 2026-11-27, «del cuello de botella lo dejo a tu mejor criterio»; Victor puede cambiarlo). Por qué: pierde texto que el usuario escribió (la nota), sin confirmar ni deshacer. No es P0 porque media un gesto de quitar; `R9-44`, el mismo dato, fue P0 en la 6. Entra en la 192.
   - **✅ ARREGLADO en la sesión 192** (`16644a18`, rama `fix/s192-ola3`): la ✕ del selector de colores pregunta antes de llevarse la nota o la categoría. Pruebas: `highlightsGalleryLosses.test.tsx`, `readerHighlightRemoveConfirm.test.tsx`: vistas rojas sin su arreglo (`_scratch/S192-verla-fallar.tsv`). Revisor A. La otra mitad del título (el lector no muestra que el versículo tiene nota) no se tocó: no cae en A (la nota se alcanza desde la galería), una línea en el detalle. Detalle: `detail/S192-ola3.md`, carril 16.
+  - **Medido en la 192e** (emulador, APK debug vc74): la ✕ con nota y categoría abre el diálogo que las nombra, encima de la barra de selección; «Cancelar» conserva la fila. Detalle: `detail/S192e-emulador.md` §4.
 
 - **`R9-563` (S138, `C43a` / la hoja de edición del subrayado — P3) — 🐛 el atrás de Android descarta sin avisar el
   borrador de la nota y la categoría.** MEDIDO en el emulador; la forma de `R9-57` (lector) y `R9-499` (oración) en otra
@@ -14502,6 +14526,7 @@ JSON`). Al cerrar el modal 1,15 s después de confirmar, el toast rojo aparece e
     no navega); al reabrir, la nota guardada sin lo tecleado. Detalle: `detail/C43a-subrayados.md`.
   - Triaje 185: A, A(1) (la forma de R9-57 (P2): va con su camino).
   - **✅ ARREGLADO en la sesión 192** (`179d3e8e`, rama `fix/s192-ola3`): el atrás y Cancelar de la hoja de edición del subrayado preguntan antes de descartar. Pruebas: `highlightsGalleryLosses.test.tsx`: vistas rojas sin su arreglo (`_scratch/S192-verla-fallar.tsv`). Revisor A. Detalle: `detail/S192-ola3.md`, carril 16.
+  - **Medido en la 192e** (emulador, APK debug vc74): el primer atrás cierra el teclado; el segundo pregunta, encima de la hoja; «Cancelar» también pregunta. Detalle: `detail/S192e-emulador.md` §4.
 
 - **`R9-564` (S139, `C42b` / el chip de referencia de la hoja de nota — P3) — 🐛 tocar un chip vuelve a guardar la
   nota aunque no cambió: `updated_at` nuevo, la nota salta al primer lugar de «Recientes».** MEDIDO en el emulador
@@ -14518,6 +14543,7 @@ JSON`). Al cerrar el modal 1,15 s después de confirmar, el toast rojo aparece e
     abrió la hoja).
   - Triaje 185: A(1) en la duda (el orquestador, tras el triaje): el `updated_at` nuevo, con cuenta, sube una escritura (sin medir) que podría ganarle a una edición real de otro aparato. Sigue abierto; medirlo antes de arreglar.
   - **✅ ARREGLADO en la sesión 192** (`da8e17bb`, rama `fix/s192-ola3`): el chip de referencia de la hoja de nota guarda solo si el borrador cambió. Pruebas: `readerNoteSheet.test.tsx`: vistas rojas sin su arreglo (`_scratch/S192-verla-fallar.tsv`). Revisor A. GUARDAR con la nota sin tocar también reescribe y sube (por lectura): `R9-672`. Detalle: `detail/S192-ola3.md`, carril 16.
+  - **Medido en la 192e** (emulador, APK debug vc74): por el disco: el chip no cambia `updated_at` ni el orden (re-verificado); «Recientes» no se abrió en pantalla. Detalle: `detail/S192e-emulador.md` §3.
 
 - **`R9-565` (S139, `C42b` / la cabecera de la hoja de nota — P3) — 🐛 con la hoja de nota abierta, un enlace a otro
   libro deja la hoja abierta con una referencia mezclada: el libro nuevo con el capítulo y versículo viejos.** MEDIDO
@@ -14584,6 +14610,7 @@ JSON`). Al cerrar el modal 1,15 s después de confirmar, el toast rojo aparece e
   - **Arreglo propuesto (sin escribir):** el `foldDiacritics` de las otras búsquedas, en los tres filtros.
   - **⬇️ Sesión 189 (re-triaje de los P2, OK de Victor del 2026-11-26): baja a P3.** no-A: el libro sigue alcanzable en la lista desplazable (no A(4)).
   - **✅ ARREGLADO en la sesión 192** (`4e51649c`, rama `fix/s192-ola3`): los buscadores de libros pliegan tildes («exodo» → Éxodo). Pruebas: `bookSearchFoldsAccents.test.tsx`: vistas rojas sin su arreglo (`_scratch/S192-verla-fallar.tsv`). Revisor F. Detalle: `detail/S192-ola3.md`, carril 18.
+  - **Medido en la 192e** (emulador, APK debug vc74): «exodo» e «isaias» en Biblia y «exodo» en Memoria encuentran el libro. Sin medir: `SermonVersePickerSheet` (pide una nota de sermón existente). Detalle: `detail/S192e-emulador.md` §4.
 
 - **`R9-569` (S140, arreglo de `R9-424` / registro de versiones — P3) — 🐛 el registro de versiones se lee una sola
   vez, al montar, a la par de la recarga de arranque: si esa lectura cae a mitad de una recarga, la lista queda
@@ -14773,6 +14800,7 @@ cuenta.` y los montos. (2) Pendiente → reabrir → el mismo monto, «ya compra
     `handleRestore`. Detalle: `detail/S145-revision-del-diff-s144.md`.
   - Triaje 185: lote D, A(2) (frontera con sonda y propuesta: dos cobros en el mock, guarda useRef). Sigue abierto; el commit, con su revert por pieza.
   - **✅ ARREGLADO en la sesión 191** (`95a7f0f5`, y la corrección `e9a62b68`, rama `fix/s191-ola2`): una `useRef` por hoja, soltada en `finally`; en la ofrenda la comparten compra y «Restaurar». La guarda NO se suelta al cerrar (soltarla puede cobrar dos veces): al reabrir con una llamada en vuelo se ve «Procesando…» o «Restaurando…»; con el premium ya llegado, «Extras desbloqueados». Pruebas: `OfferingSheet.test.tsx` y `DonationSheet.test.tsx`: revert por pieza, rojo. Si la promesa no vuelve nunca, comprar sigue bloqueado hasta reiniciar: `R9-655`. Detalle: `detail/S191-ola2.md` §5.
+  - **Medido en la 192e** (emulador, APK debug vc74): dos toques reales a ~90 ms en un cuadro dan UN diálogo de Play, visto en la ruta de ERROR (`ofrenda_1`, «item could not be found»). Sin medir: reabrir la hoja con la tienda sin responder («Procesando…»). Detalle: `detail/S192e-emulador.md` §2.
 
 - **`R9-577` (S145, revisión del diff de la 144 / hoja de ofrenda / vecino de `R9-17` y `R9-18` — P3) — 🐛 la hoja
   no reacciona a la entitlement que llega con ella abierta: el aviso sigue diciendo «los extras todavía no se
@@ -14958,6 +14986,7 @@ cuenta.` y los montos. (2) Pendiente → reabrir → el mismo monto, «ya compra
   - Triaje 185: lote D, A(2) (frontera con sonda y propuesta: filtro positivo). Sigue abierto; el commit, con su revert por pieza.
   - Sesión 191: no entró en el carril 8 (`hasOfferingPurchase` vive en `src/lib/offering/offeringService.ts`, fuera de su lista). Va con `R9-655`, el mismo archivo.
   - **✅ ARREGLADO en la sesión 192** (`1028e4e8` y `22566f4f`, rama `fix/s192-ola3`): «Restaurar» solo toma por ofrenda un producto de la oferta. Pruebas: `offeringService.test.ts`: vistas rojas sin su arreglo (`_scratch/S192-verla-fallar.tsv`). Revisor D y H. La lista fija `ofrenda_1..3` se mira ANTES de pedir la oferta; un nivel nuevo se suma a la lista antes de quitarlo de la oferta (§7). La respuesta tardía de un restore aplicada a la cuenta que entró después: `R9-666`. Detalle: `detail/S192-ola3.md`, carril 17 y 26.
+  - **Medido en la 192e** (emulador, APK debug vc74): Play Console → Pedidos (2008 a hoy) tiene solo `ofrenda_1` y `donacion_1`, y los productos únicos son solo `ofrenda_1..3` y `donacion_1..4`: la lista del arreglo es la completa. Sin medir: la oferta parcial. Detalle: `detail/S192e-emulador.md` §1.
 
 - **`R9-586` (S147, revisión del diff de la 146 / donación / vecino de `R9-579` — P3) — 🐛 el toast «Extras
   restaurados» sale aunque los extras ya se veían.** MEDIDO con sonda (fila 13 de
@@ -15703,6 +15732,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
     §1.1.
   - **✅ ARREGLADO EN PARTE en la sesión 190** (`84cc9135`, rama `fix/s190-ola1`): el tope por defecto de `Toast.tsx` sube de 2 a 6 líneas; los topes explícitos mandan. Prueba: `__tests__/toastMessageLines.test.tsx` (rojo con 2). Modelo de ajuste del agente sobre 138 textos: cortados a 1,0/1,3/2,0, de 15/26/65 a 0/0/8. Sigue abierto hasta medir en vivo «Copia lista» a 2,0 en español (77 caracteres, cerca del tope) y el solape con la barra de estado. Detalle: `detail/S190-ola1.md` §1.
   - **✅ CERRADO en la sesión 192** (`84cc9135`, de la sesión 190, rama `fix/s190-ola1`): el carril 20 lo encontró ya arreglado. Cuenta con la captura de la 186b a 2,0 (unos 18 caracteres por línea): «Copia lista» en español (77 caracteres) ocupa 5 líneas, 6 con 15 o 16 por línea: entra en el tope; por eso no lleva un tope explícito en `DataSettings.tsx`. El solape con la barra de estado no se tocó (sería un margen nuevo para todos los avisos y los 26 hosts de modal, invisible para jest): va a `detail/PENDIENTES-EN-VIVO.md` con la medición a 2,0. Detalle: `detail/S192-ola3.md`, carril 20.
+  - **Medido en la 192e** (emulador, APK debug vc74): el solape con la barra de estado SIGUE dentro de los modales: en la hoja de ofrenda y en el modal «Datos» el toast se pinta desde y≈60 px, bajo la hora, y tapa la cabecera del modal mientras dura (~3,5 s con 4 líneas). Visible, sin pérdida de datos (B por la regla 1; sigue en `detail/PENDIENTES-EN-VIVO.md`). Detalle: `detail/S192e-emulador.md` §5.
 
 - **`R9-639` (S187, la migración de marcadores retirados / vecino de `R9-518` — P3) — 🐛 sin red en una instalación
   nueva, la lectura de los marcadores de la cuenta cae a la caché vacía, la migración se da por hecha y esos
@@ -15795,6 +15825,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
   - **Severidad:** P3; triaje A(2) («muestra mal un texto bíblico»: el púlpito en otra versión que la preparada): lote D, carril 3.
   - **Arreglo propuesto:** reenviar la versión cargada. Detalle: `detail/S190-ola1.md` §5.
   - **✅ ARREGLADO en la sesión 191** (`66224d68`, rama `fix/s191-ola2`): «Modo púlpito» reenvía la versión que resolvió `load()` (`loadedVersionRef`). Prueba: bloque R9-647 de `__tests__/prepTableScreenNavigation.test.tsx`: revert por pieza, rojo. La rama vieja de `handleOpenPulpit` (`prep/index.tsx:1205-1217`) quedó inalcanzable (revisor A; línea del detalle). Detalle: `detail/S191-ola2.md` §1.
+  - **Medido en la 192e** (emulador, APK debug vc74): Mesa → fila de referencia → lector → «Intercambiar versiones» → atrás: la Mesa conserva versión, prosa y scroll, y el púlpito abre en la versión que cargó la Mesa. Su cabecera sale en el idioma de la otra: `R9-674`. Detalle: `detail/S192e-emulador.md` §4.
 
 - **`R9-648` (S190, la ola 1, la Mesa / vecino de `R9-167` — P2, ⬆️ en la sesión 191) — 🐛 `handleNoteBlur` todavía escribe un borrador sin
   cambios en la ventana de `R9-167`; y el flush de los botones no cancela el guardado pendiente del debounce.** POR LECTURA
@@ -15807,6 +15838,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
   - **Arreglo propuesto (sin escribir):** el blur salta lo que `syncedNotesRef` ya tiene; el flush de los botones cancela el
     debounce. Detalle: `detail/S190-ola1.md` §5.
   - **✅ ARREGLADO en la sesión 191** (`3a2fe4e6`, y `99f9c87f`, rama `fix/s191-ola2`): **sube a P2**, porque la sonda previa (`_scratch/S191-sondas/c3b-648-sonda.out.txt`) pierde la ilustración por el blur y por el debounce (A(1)), y queda arreglado. El blur salta un borrador sin cambios; `flushDrafts` empuja y espera el debounce (no lo cancela). Prueba: bloque R9-648 de `__tests__/prepTableScreenNavigation.test.tsx`: revert por pieza, rojo. En vivo: un blur real y la ventana de 700 ms. Detalle: `detail/S191-ola2.md` §1.
+  - **Medido en la 192e** (emulador, APK debug vc74): se sostiene en tres variantes (ida y vuelta normal, banco a 208 ms dentro de la ventana de 700 ms, toques a 180 y 450 ms de la vuelta): la ilustración y lo tecleado llegan al disco. No se pudo provocar a mano un blur justo entre la vuelta del banco y la relectura. Detalle: `detail/S192e-emulador.md` §3.
 
 - **`R9-649` (S190, revisión de la ola 1, la Mesa / `R9-478` — P3) — 🐛 con un `params.version` desconocido, la cabecera de
   la Mesa sale en inglés.** SOSPECHA del revisor, por lectura.
@@ -15920,6 +15952,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
     colecciones, confirmar o deshacer; o mostrar la etiqueta en Favoritos. Carril 17 de la 192. Detalle:
     `detail/S191-ola2.md` §10.
   - **✅ ARREGLADO en la sesión 192** (`e0b6cbd4`, rama `fix/s192-ola3`): el corazón pregunta antes de llevarse la nota o las colecciones del favorito. Pruebas: `favoritesDeleteNamesLosses.test.tsx`, `homeVerseOfDayFavoriteToggle.test.tsx`, `readerFavoriteHeartConfirm.test.tsx`: vistas rojas sin su arreglo (`_scratch/S192-verla-fallar.tsv`). Revisor A. Los tres corazones gemelos que no tocó el carril (`MiniAudioPlayer.tsx:385`, `memory/index.tsx:117`, `memory/practice.tsx:165`) siguen quitando el favorito sin preguntar: `R9-661`. Detalle: `detail/S192-ola3.md`, carril 16.
+  - **Medido en la 192e** (emulador, APK debug vc74): el corazón de Home y el del lector concuerdan en los dos sentidos (sin nota). Sin medir: la rama con nota (el diálogo). Detalle: `detail/S192e-emulador.md` §4.
 
 - **`R9-659` (S191, la ola 2, carril 10 / el mazo, un par ya duplicado — P3) — 🐛 un par de cartas ya duplicado
   («Génesis/3/15» y «Genesis/3/15») no se fusiona.** MEDIDO (el agente del carril 10 y el revisor D: no se pierde
@@ -16064,6 +16097,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Arreglo decidido (sin escribir):** pasado el plazo, un «Cerrar» que cierra la hoja SIN soltar la guarda de compra;
     una respuesta tardía se sigue aplicando y avisa. El diseño lo revisa el revisor de dinero. Detalle:
     `detail/S192-ola3.md` §3.
+  - **Nota de la 192e** (vecino, sin número): con una compra de tester que Play anuló por no reconocida a tiempo, la hoja dijo «Pago pendiente… no hace falta volver a pagar»; la app no dio los extras ni colgó «Procesando…», pero el texto promete una confirmación que no llega. Artefacto de la espera de media hora; lo decide la ola 4. Detalle: `detail/S192e-emulador.md` §2.
 
 - **`R9-671` (S192, revisores A, C y F / tres pruebas que no atrapan un A(1) — P3) — 🐛 tres piezas de la ola 3 quedan
   sin una prueba que las vigile.** MEDIDO por mutación.
@@ -16097,6 +16131,41 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - De paso (B): «Las cuarenta años» en `book-intros.ts:118` (errata, no cita): una palabra, en la ola 4.
   - **Severidad:** P3; A(6) (fidelidad bíblica) en la familia de `R9-523` y `R9-527`, que eran P3. K1 espera a Victor
     (§8). Detalle: `detail/S192-ola3.md` §3.
+
+- **`R9-674` (S192e, agente 4 / el modo púlpito, la cabecera — P3) — 🐛 la cabecera del modo púlpito sale en el idioma
+  de la versión global y el texto en el de la versión que cargó la Mesa: «Juan 3:16-21» sobre texto WEB.** MEDIDO (la
+  192e, agente 4; causa confirmada por lectura del orquestador).
+  - `app/features/prep/pulpit.tsx:96`: `bookLang = selectedVersion.language` (la versión global); `:118`:
+    `formatPassageLabel(passage, bookLang)`; el texto sale de `params.version` (`:140`). Misma raíz que `R9-478`, que la
+    Mesa arregló con `loadedLang`; aquí, otra pantalla.
+  - **Repro:** `@bible_version` = WEB → Mesa por enlace sin `version` → fila de referencia → lector → «Intercambiar
+    versiones» (RVR1960) → atrás → «Entrar en modo púlpito». `_scratch/S192e-sondas-agente-4/S192e-a4-22-pulpito.png`.
+  - **Severidad:** P3; visible (la referencia es correcta, solo el nombre del libro va en el otro idioma); no toca A(1)
+    ni A(2). Lote D con `R9-478` como modelo.
+  - **Arreglo propuesto (sin escribir):** el idioma del libro desde la versión de `params.version`, como `loadedLang` en la
+    Mesa. Detalle: `detail/S192e-emulador.md` §4 y §6.
+
+- **`R9-675` (S192e, agente 2 / `ConfirmDialog`, «Orar la Escritura» — P3) — 🐛 el botón «Seguir aquí» del diálogo de
+  salir sin guardar se ve «Seguir».** MEDIDO (la 192e, agente 2; confirmado por el orquestador en la captura).
+  - `src/components/ui/ConfirmDialog.tsx:106-111` (`numberOfLines={2}` + `adjustsFontSizeToFit`), etiqueta
+    `leaveConfirmStay`: el texto mide 245×60 px y la segunda línea no se ve, sin elipsis. El árbol de accesibilidad dice
+    «Seguir aquí».
+  - **Repro:** Orar la Escritura → El Padre Nuestro → Comenzar → escribir en v1 → atrás ×2 → atrás.
+    `_scratch/S192e-sondas/seguir-aqui-recorte.png`.
+  - **Severidad:** P3; visible: el botón seguro sigue funcionando y el sentido se entiende. No toca A(1) ni A(2).
+  - **Arreglo propuesto (sin escribir):** que la etiqueta pueda ocupar sus dos líneas (o un botón más ancho); medir a 1,0 y
+    2,0 los demás diálogos que usan `ConfirmDialog`. Detalle: `detail/S192e-emulador.md` §4 y §6.
+
+- **`R9-676` (S192e, orquestador / la hoja de ofrenda con letra al máximo, resto de `R9-418` — P3) — 🐛 con la letra del
+  sistema al máximo, la lista «Esto es lo que se desbloquea» queda aplastada a ~40 px y «MX$119.00» se parte en dos
+  líneas.** MEDIDO (la 192e, `font_scale 2.0`, estado de montos).
+  - El encabezado de la lista sale cortado por la mitad y ningún extra se lee sin desplazar dentro de esa franja. Título,
+    intro, los tres montos, leyenda, transparencia y «Restaurar» (y=2666 de 2856) siguen visibles y alcanzables: el
+    arreglo de `R9-418` (montos y «Restaurar» fuera del scroll) se sostiene. `_scratch/S192e-sondas/S192e-din-hoja-grande.{png,xml.txt}`.
+  - **Severidad:** P3; A(4) en la duda (con texto grande, el contenido que explica la ofrenda se alcanza a duras penas);
+    no esconde lo de pagar, no cobra ni dice «pagado». Entrada propia porque `R9-418` está cerrado.
+  - **Arreglo propuesto (sin escribir):** un mínimo de alto para la lista, o dejar que la parte fija también desplace
+    cuando no cabe; el monto con `maxFontSizeMultiplier` o en una línea. Detalle: `detail/S192e-emulador.md` §2 y §6.
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,
@@ -16218,6 +16287,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   recibe `success` y, al llegar el evento, queda con `premium=false` y la compra en ana; igual antes de la 150, y
   angosto (el evento llega antes de `initialize()` en el orden medido en la 115). `detail/S151-revision-del-diff-s150.md` §4 y §5.
   - **Sesión 189 (decidido por delegación de Victor, 2026-11-26: «De acuerdo a las 6 … qué advisor decida»; Victor puede cambiarlo): nada que decidir.** Sigue abierto, esperando la medición con la cuenta de Google de prueba (§7); va a los pendientes en vivo (punto 6 del método rápido).
+  - **Medido en la 192e** (emulador, APK debug vc74), `Pixel_9_Pro_Prueba` con la cuenta de Google de prueba: el appUserID de RevenueCat en disco (`shared_prefs/com_revenuecat_purchases_preferences.xml`, clave `.new`) sigue en `$RCAnonymousID:80d4be85…` tras pasar de anónimo a Google sin reiniciar, y tras un arranque en frío completo con la cuenta en sesión; la compra de prueba quedó bajo ese id anónimo. Es la OBSERVACIÓN; por qué no corrió un `logIn` sigue siendo por lectura. **Sigue abierta.** Detalle: `detail/S192e-emulador.md` §2.
 
 - **`R9-136` (S21, reglas Firestore) — 🐛 cualquiera puede agotar la cuota diaria COMPARTIDA de
   Firestore con una cuenta anónima, y eso le corta el sync a todos.** PLAUSIBLE: medirlo exige
@@ -17312,6 +17382,7 @@ memory` a los ~63 s y 8,1 GB. Bajo el mock de AsyncStorage es un bucle de MICROT
   **❌ Corrección de la sesión 22: el remedio que sugiere la entrada NO cierra el bug en el teléfono** (medido). `flushOnExit` de `use-debounce` 10.1.1 hace dos cosas: un `flush()` al desmontar, que la Mesa ya hace a mano, y un listener de `document.visibilitychange`. **En React Native no hay `document`**, así que ese listener nunca se engancha; la sonda da `{"hadDocument":false,"appStateListenersRegisteredByHook":0}`. Solo arregla la mitad web. En nativo hace falta un listener de `AppState` → `'background'` que llame a `flush()`. Además, «púlpito, ilustraciones… todos persisten» es cierto, pero esos dos caminos conservan las trampas de `R9-47`: ver `R9-143`.
   **Sesión 137 (`C1a`, medido en el emulador): la ventana no es de 700 ms.** Con la app en segundo plano el debounce no corre: a los 5 s y a los 30 s el texto no estaba en RKStorage, y se guardó al volver al primer plano (`_scratch/S137-sondas-agente-1/S137-a1-f3c-*`, `S137-a1-f3d-*`). Si el proceso muere en segundo plano se pierde lo tecleado desde la última pausa de 700 ms antes de salir, por mucho tiempo que haya pasado. La severidad se sostiene; el remedio es el de la sesión 22. Detalle: `detail/C1a-mesa-persistencia.md`.
   - **✅ ARREGLADO en la sesión 190** (`b442a231`, rama `fix/s190-ola1`): un listener de `AppState` llama a `debouncedSaveNote.flush()` al pasar a `background` o `inactive` (en web, la pestaña oculta). Prueba: `__tests__/prepTableScreenBackgroundFlush.test.tsx`: revert por pieza, 3 rojas. Que el proceso muera de verdad: pendientes en vivo. Detalle: `detail/S190-ola1.md` §3.
+  - **Medido en la 192e** (emulador, APK debug vc74): lo tecleado y HOME, después `am kill` (1,5 s) o `force-stop` (0,8 s): está en disco con el proceso muerto y en la Mesa al reabrir (re-verificado contra los `.db.txt`). Detalle: `detail/S192e-emulador.md` §3.
 - **`R9-59` (A9, privacidad local) — 🐛 `@prep_notes` no se limpia al cerrar sesión ni al
   cambiar de cuenta: en un teléfono compartido, el sermón sin terminar del predicador anterior
   queda a la vista del siguiente.** Severidad **baja**. No existe ningún
