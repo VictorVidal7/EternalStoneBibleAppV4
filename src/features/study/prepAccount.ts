@@ -64,6 +64,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {logger} from '@lib/utils/logger';
 import {
   LOCAL_STORE_OWNER_KEY,
+  STORE_CLAIM_KEY,
   storeOwnerAccount,
 } from '@lib/sync/localStoreOwner';
 
@@ -297,9 +298,22 @@ export async function setPrepAccount(uid: string | null): Promise<void> {
 async function migrateLegacyPrep(): Promise<boolean> {
   try {
     if ((await AsyncStorage.getItem(MIGRATED_KEY)) === '1') return false;
-    const owner = storeOwnerAccount(
-      await AsyncStorage.getItem(LOCAL_STORE_OWNER_KEY),
+    // R9-665 — the marker alone is not the owner (R9-158): with the claim key
+    // naming another account, a claim never reached one of the two, and
+    // neither says which. The marker was believed, and a Mesa written signed
+    // out (this mark's own write failed too) moved to the account before:
+    // empty for whoever wrote it, and there for the other at its sign-in.
+    // An unknown owner is none recorded: the account signed in takes it or,
+    // with none, it stays the Mesa «sin cuenta» (below, and the header).
+    // The two in ONE read: this work's turns are counted on (R9-370, R9-385),
+    // and a second read would be one more for a state to come in between.
+    const read = new Map(
+      await AsyncStorage.multiGet([STORE_CLAIM_KEY, LOCAL_STORE_OWNER_KEY]),
     );
+    const claimed = read.get(STORE_CLAIM_KEY) ?? null;
+    const marker = read.get(LOCAL_STORE_OWNER_KEY) ?? null;
+    const owner =
+      claimed !== null && claimed !== marker ? null : storeOwnerAccount(marker);
     if (!owner) return true;
     await oneAtATime(() => joinPrep(null, owner));
     await AsyncStorage.setItem(MIGRATED_KEY, '1');

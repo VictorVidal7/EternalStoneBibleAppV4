@@ -257,8 +257,9 @@ export default function VerseReadingScreen() {
   );
   const readerPaddingHorizontal = READER_MARGIN_PADDING[readerPrefs.margin];
   const [readerPrefsVisible, setReaderPrefsVisible] = useState(false);
-  const [selectedVerseForNote, setSelectedVerseForNote] =
-    useState<BibleVerse | null>(null);
+  const [selectedVerseForNote, setSelectedVerseForNote] = useState<
+    (BibleVerse & {verseEnd?: number | null}) | null
+  >(null);
   const [selectedVerses, setSelectedVerses] = useState<Set<number>>(new Set());
   // Ref mirror of `selectedVerses`, kept fresh during render (same idiom as
   // `updateChapterProgressRef` below) so the deferred auto-scroll retry can
@@ -1097,6 +1098,10 @@ export default function VerseReadingScreen() {
           note: noteText.trim(),
           createdAt: now,
           updatedAt: now,
+          // R9-56 — the version the quote was read in (the verse row's own)
+          // and where it ends: the Notes tab names the book in that language.
+          version: selectedVerseForNote.version ?? null,
+          verseEnd: selectedVerseForNote.verseEnd ?? null,
         };
         savedNoteId = await bibleDB.addNote(noteToAdd);
         savedNote = {id: savedNoteId, ...noteToAdd};
@@ -1870,9 +1875,17 @@ export default function VerseReadingScreen() {
       firstVerse.verse,
     );
 
+    // R9-56 — the quote's last verse, when it is a run of two or more with no
+    // gap (a selection of 16 and 18 is no «16-18»).
+    const lastVerse = selectedVersesData[selectedVersesData.length - 1];
+    const isRun =
+      selectedVersesData.length > 1 &&
+      lastVerse.verse - firstVerse.verse === selectedVersesData.length - 1;
+
     setSelectedVerseForNote({
       ...firstVerse,
       text: joinedText, // Temporary override for display in modal
+      verseEnd: isRun ? lastVerse.verse : null,
     });
 
     if (existingNote) {

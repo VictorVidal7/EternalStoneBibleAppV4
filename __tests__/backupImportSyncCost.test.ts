@@ -271,7 +271,8 @@ it('R9-51: el import sube las notas como las dejó el plegado, en el mismo lote'
   });
   const p = respaldo(3);
   p.bible.notes[1] = {...p.bible.notes[1], verse: 1, note: 'otra'};
-  const lotes = jest.spyOn(engine, 'queueWrites');
+  // R9-668 — el import encola con `queueRestored` (antes del commit).
+  const lotes = jest.spyOn(engine, 'queueRestored');
   await importBackup(p);
   await vaciar();
 

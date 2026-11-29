@@ -115,11 +115,17 @@ jest.mock('@react-native-firebase/auth', () => ({
   },
 }));
 
+/** R9-268 — the Google account's own id, when the test says which one signs
+ *  in. Null: a result with the token only, as before. */
+let mockGoogleId: string | null = null;
 jest.mock('@react-native-google-signin/google-signin', () => ({
   GoogleSignin: {
     configure: () => {},
     hasPlayServices: async () => true,
-    signIn: async () => ({idToken: 'beto-id-token'}),
+    signIn: async () => ({
+      idToken: 'beto-id-token',
+      ...(mockGoogleId ? {user: {id: mockGoogleId}} : {}),
+    }),
     signOut: async () => {},
     revokeAccess: async () => {},
   },
@@ -168,6 +174,8 @@ import {
   useSyncEngine,
 } from '../src/context/SyncEngineContext';
 import type {SyncEngine} from '../src/lib/sync';
+import * as prepAccount from '../src/features/study/prepAccount';
+import {translations} from '../src/i18n/translations';
 
 jest.spyOn(logger, 'error').mockImplementation(() => {});
 jest.spyOn(logger, 'warn').mockImplementation(() => {});
@@ -265,6 +273,7 @@ const storeOwner = () => AsyncStorage.getItem('@local_store_owner_uid');
 
 beforeEach(async () => {
   await AsyncStorage.clear();
+  mockGoogleId = null;
   mockPushes.length = 0;
   mockAuthListeners.length = 0;
   mockLocalNotes.clear();
@@ -835,7 +844,8 @@ describe('R9-158 — con el dueño del almacén sin poder saberse, se pregunta',
     app.engine!.queueWrite('notes', 'note-1', nota);
     await settle();
     // Sin la marca del reclamo: en cola para Ana, cuya nube la recibe en su
-    // proximo inicio de sesion.
+    // proximo inicio de sesion. R9-664 — desde entonces no se descarta: queda
+    // retenida, a nombre de ninguna cuenta (antes `enColaPara: []`).
     expect({
       enLaMarca, // CONTROL: el disco sigue diciendo Ana
       reclamosFallidos: failedClaims >= 2, // CONTROL: el del link y el cierre
@@ -845,7 +855,7 @@ describe('R9-158 — con el dueño del almacén sin poder saberse, se pregunta',
       enLaMarca: ANA,
       reclamosFallidos: true,
       cuenta: 'anonymous',
-      enColaPara: [],
+      enColaPara: ['(unknown)'],
     });
   });
 
@@ -877,11 +887,206 @@ describe('R9-158 — con el dueño del almacén sin poder saberse, se pregunta',
     }).toEqual({enLaMarca: BETO, enColaPara: [BETO]});
   });
 
+  // R9-664 (b) — el disco rechaza la marca SIEMPRE y la clave del reclamo las
+  // primeras veces. El reclamo se reintentaba solo si la marca se habia
+  // escrito: con la marca fallando, las dos claves quedaban iguales y viejas
+  // (Ana, Ana), el proceso siguiente las creia, y lo que Beto editaba sin
+  // sesion esperaba a Ana y subia a su nube aunque ella dijera que no.
+  it('R9-664 (b) — la marca rechazada siempre y el reclamo las primeras veces: el reclamo se reintenta igual, las claves quedan distintas y nada espera a la cuenta anterior', async () => {
+    const CLAIM = `${OWNER}:claiming`;
+    // A phone that already ran this version with Ana: both keys say Ana.
+    await AsyncStorage.setItem(CLAIM, ANA);
+    const disco = {marcasRechazadas: 0, rechazadas: 0, aceptadas: 0};
+    setItem.mockImplementation(
+      async (k: string, v: string, ...rest: unknown[]) => {
+        if (k === OWNER) {
+          disco.marcasRechazadas += 1;
+          throw new Error('disco');
+        }
+        if (k === CLAIM) {
+          if (disco.rechazadas < 3) {
+            disco.rechazadas += 1;
+            throw new Error('disco');
+          }
+          disco.aceptadas += 1;
+        }
+        return realSet(k, v, ...rest);
+      },
+    );
+    // Beto links his account on Ana's store (he declines her notes), and signs
+    // out: three claims, none of them reaches the marker.
+    let screen = launch();
+    await rehydrate();
+    await settle();
+    const primero = tapSignIn();
+    await answer(screen, JUST_SIGN_IN);
+    await act(async () => {
+      await primero;
+    });
+    await settle();
+    await act(async () => {
+      await app.auth!.signOut();
+    });
+    await settle();
+    const enDisco = {
+      marca: await realGet(OWNER),
+      reclamo: await realGet(CLAIM),
+    };
+    const enElProceso = {...disco};
+    kill(screen);
+
+    // The next process starts signed out, with the disk healthy, and Beto
+    // edits a note there.
+    setItem.mockImplementation(realSet);
+    mockPushes.length = 0;
+    mockCurrentUser = {uid: 'anon-siguiente', isAnonymous: true};
+    screen = launch();
+    await rehydrate();
+    await settle();
+    const cuentaDeLaCola = await app.engine!.queueAccount();
+    const nota = {text: 'editada sin sesion', updatedAt: Date.now()};
+    mockLocalNotes.set('note-1', nota);
+    app.engine!.queueWrite('notes', 'note-1', nota);
+    await settle();
+    const enColaPara = app.engine!.__getQueueForTests().map(q => q.uid);
+
+    // Ana comes back (her account exists: the link collides) and declines.
+    mockLinkWithCredential.mockImplementationOnce(async () => {
+      throw Object.assign(new Error('in use'), {
+        code: 'auth/credential-already-in-use',
+      });
+    });
+    mockSignInWithCredential.mockImplementationOnce(async () => {
+      mockCurrentUser = {uid: ANA, isAnonymous: false};
+      mockAuthListeners.forEach(l => l(mockCurrentUser));
+      return {user: mockCurrentUser};
+    });
+    const vuelveAna = tapSignIn();
+    const asked = await answerIfAsked(screen, JUST_SIGN_IN);
+    await act(async () => {
+      await vuelveAna;
+    });
+    await settle();
+    // Sin el reintento con la marca fallida: reclamo ANA (ninguna escritura
+    // aceptada), la cola es de Ana, la edicion de Beto queda en cola para ella
+    // y sube a su nube.
+    expect({
+      disco: enElProceso, // CONTROL: tres reclamos, y lo que el disco hizo
+      enDisco,
+      laColaEsDeAna: cuentaDeLaCola === ANA,
+      enColaParaAna: enColaPara.includes(ANA),
+      asked,
+      subeALaNubeDeAna: mockPushes
+        .filter(p => p.path === `users/${ANA}/notes`)
+        .map(p => p.id),
+    }).toEqual({
+      disco: {marcasRechazadas: 3, rechazadas: 3, aceptadas: 2},
+      enDisco: {marca: ANA, reclamo: BETO},
+      laColaEsDeAna: false,
+      enColaParaAna: false,
+      asked: true,
+      subeALaNubeDeAna: [],
+    });
+  }, 30000);
+
+  // R9-665 — de punta a punta (el caso M1 del revisor G): `migrateLegacyPrep`
+  // leia la marca sin la clave del reclamo. Con el reclamo de Beto sin llegar
+  // a la marca, y la marca de la mudanza de la Mesa sin escribir (la misma
+  // falla de disco), el sermon que Beto escribio sin sesion se mudaba, en el
+  // proceso siguiente, a la Mesa de Ana.
+  it.each([
+    [
+      'fallan la marca del dueño y la de la mudanza: el sermon no se muda a la cuenta anterior',
+      ['@local_store_owner_uid', '@prep_by_account'],
+      {marca: ANA, reclamo: BETO, migrada: null},
+    ],
+    [
+      'control — solo falla la marca del dueño: la mudanza ya estaba marcada, no se mueve',
+      ['@local_store_owner_uid'],
+      {marca: ANA, reclamo: BETO, migrada: '1'},
+    ],
+  ])(
+    'R9-665 — la Mesa escrita sin sesion con el reclamo sin llegar a la marca; %s',
+    async (_caso, fallan, enDisco) => {
+      const SERMON = JSON.stringify({
+        'juan-3': {text: 'sermon escrito sin sesion', updatedAt: 5},
+      });
+      const mesaEn = async () =>
+        (await AsyncStorage.getAllKeys())
+          .filter(k => k.startsWith('@prep_notes'))
+          .sort();
+      prepAccount.__resetPrepAccountForTests();
+      setItem.mockImplementation(
+        async (k: string, v: string, ...rest: unknown[]) => {
+          if (fallan.includes(k)) throw new Error('disco');
+          return realSet(k, v, ...rest);
+        },
+      );
+      // Beto links his account on Ana's store (he declines her notes), signs
+      // out, and writes a sermon with no session, the way the stores do.
+      let screen = launch();
+      await rehydrate();
+      await settle();
+      const signIn = tapSignIn();
+      await answer(screen, JUST_SIGN_IN);
+      await act(async () => {
+        await signIn;
+      });
+      await settle();
+      await act(async () => {
+        await app.auth!.signOut();
+      });
+      mockCurrentUser = {uid: 'anon-tras-beto', isAnonymous: true};
+      await rehydrate();
+      await settle();
+      let escritaEn = '';
+      await prepAccount.prepWrite(
+        prepAccount.prepKey('@prep_notes'),
+        async (key: string) => {
+          escritaEn = key;
+          await AsyncStorage.setItem(key, SERMON);
+        },
+      );
+      const antes = {
+        marca: await realGet(OWNER),
+        reclamo: await realGet(`${OWNER}:claiming`),
+        migrada: await realGet('@prep_by_account'),
+      };
+      // The process ends: the Mesa's module starts from scratch too.
+      kill(screen);
+      prepAccount.__resetPrepAccountForTests();
+
+      setItem.mockImplementation(realSet);
+      mockCurrentUser = {uid: 'anon-siguiente', isAnonymous: true};
+      screen = launch();
+      await rehydrate();
+      await settle();
+      // Sin R9-665, en el primer caso: `mesaEn: ['@prep_notes:ana-uid']`, y la
+      // pantalla (que lee `@prep_notes`) la muestra vacia.
+      expect({
+        escritaEn, // CONTROL: sin sesion, a la Mesa «sin cuenta»
+        antes, // CONTROL: lo que el disco dejo
+        cuenta: account(screen), // CONTROL: sin sesion de cuenta
+        mesaEn: await mesaEn(),
+        laPantallaLee: await prepAccount.prepKey('@prep_notes'),
+      }).toEqual({
+        escritaEn: '@prep_notes',
+        antes: enDisco,
+        cuenta: 'anonymous',
+        mesaEn: ['@prep_notes'],
+        laPantallaLee: '@prep_notes',
+      });
+      prepAccount.__resetPrepAccountForTests();
+    },
+    30000,
+  );
+
   // R9-158, fila 1 del revisor G (S192d) — la escritura del reclamo falla y
   // la de la marca NO. Las dos claves quedan distintas con la marca diciendo
-  // al dueño de verdad: en el proceso siguiente el motor no nombra dueño, y lo
-  // que edita sin sesion no se encola ni sube cuando vuelve. El reclamo se
-  // reintenta una vez, despues de la marca y solo si la marca se escribio.
+  // al dueño de verdad: en el proceso siguiente el motor no nombra dueño. El
+  // reclamo se reintenta una vez, despues de la marca (desde R9-664, tambien
+  // si la marca fallo). Lo que se edita ahi sin sesion no se encolaba ni
+  // subia; desde R9-664 queda retenido, y lo decide el «Migrar» de quien entre.
   describe('falla la escritura del reclamo y no la de la marca', () => {
     const CLAIM = `${OWNER}:claiming`;
     /** What the disk did with each write of the two keys. */
@@ -930,89 +1135,188 @@ describe('R9-158 — con el dueño del almacén sin poder saberse, se pregunta',
         },
       ],
       [
-        'siempre, el reintento tambien: queda el residual, dueño desconocido, falla cerrado',
+        // R9-664 (a) — era «queda el residual, falla cerrado»: cuentaDeLaCola
+        // null, nada en cola y nada subia cuando Beto volvia, ni con «Migrar».
+        'siempre, el reintento tambien: dueño desconocido, lo editado sin sesion se retiene y sube cuando el dueño vuelve y dice «Migrar»',
         Infinity,
         {
           disco: {marcas: 3, rechazadas: 6, aceptadas: 0},
           enDisco: {marca: BETO, reclamo: ANA},
-          cuentaDeLaCola: null,
-          enColaPara: [],
-          subeAlVolver: [],
+          cuentaDeLaCola: '(unknown)',
+          enColaPara: ['(unknown)'],
+          subeAlVolver: ['note-1'],
         },
       ],
     ])(
       'el reclamo rechazado %s',
       async (_caso, veces, esperado) => {
-        elDiscoRechazaElReclamo(veces);
-        // Beto links his account on Ana's store (he declines her notes), and
-        // signs out: the store is his, and the marker says so.
-        let screen = launch();
-        await rehydrate();
-        await settle();
-        const primero = tapSignIn();
-        await answer(screen, JUST_SIGN_IN);
-        await act(async () => {
-          await primero;
-        });
-        await settle();
-        await act(async () => {
-          await app.auth!.signOut();
-        });
-        await settle();
-        const enDisco = {
-          marca: await realGet(OWNER),
-          reclamo: await realGet(CLAIM),
-        };
-        const enElProceso = {...disco};
-        kill(screen);
-
-        // The next process starts signed out, with the disk healthy, and a
-        // note is edited there.
-        setItem.mockImplementation(realSet);
-        mockPushes.length = 0;
-        mockCurrentUser = {uid: 'anon-siguiente', isAnonymous: true};
-        screen = launch();
-        await rehydrate();
-        await settle();
-        const cuentaDeLaCola = await app.engine!.queueAccount();
-        const nota = {text: 'editada sin sesion', updatedAt: Date.now()};
-        mockLocalNotes.set('note-1', nota);
-        app.engine!.queueWrite('notes', 'note-1', nota);
-        await settle();
-        const enColaPara = app.engine!.__getQueueForTests().map(q => q.uid);
+        const {enDisco, enElProceso, cuentaDeLaCola, enColaPara} =
+          await editaSinSesionEnElProcesoSiguiente(veces);
 
         // Beto comes back: his account exists by now, so the link collides.
-        mockLinkWithCredential.mockImplementationOnce(async () => {
-          throw Object.assign(new Error('in use'), {
-            code: 'auth/credential-already-in-use',
-          });
-        });
-        mockSignInWithCredential.mockImplementationOnce(async () => {
-          mockCurrentUser = {uid: BETO, isAnonymous: false};
-          mockAuthListeners.forEach(l => l(mockCurrentUser));
-          return {user: mockCurrentUser};
-        });
-        const vuelve = tapSignIn();
-        await answer(screen, MIGRATE);
-        await act(async () => {
-          await vuelve;
-        });
-        await settle();
-        // Sin el reintento, el primer caso da lo del segundo: reclamo ANA,
-        // cuentaDeLaCola null, nada en cola y nada sube cuando Beto vuelve (y
-        // el disco ve tres escrituras del reclamo, no seis).
+        await vuelve(pantalla, BETO, MIGRATE);
+        // Sin el reintento, el primer caso da lo del segundo: reclamo ANA (y
+        // el disco ve tres escrituras del reclamo, no seis). Sin R9-664, el
+        // segundo: cuentaDeLaCola null, nada en cola y nada sube.
         expect({
           disco: enElProceso, // CONTROL: tres reclamos, y lo que el disco hizo
           enDisco,
           cuentaDeLaCola,
           enColaPara,
-          subeAlVolver: mockPushes
-            .filter(p => p.path === `users/${BETO}/notes`)
-            .map(p => p.id),
+          subeAlVolver: subidasA(BETO),
         }).toEqual(esperado);
       },
       30000,
     );
+
+    /** The screen of the process `editaSinSesionEnElProcesoSiguiente` left. */
+    let pantalla: Screen;
+    const subidasA = (uid: string) =>
+      mockPushes.filter(p => p.path === `users/${uid}/notes`).map(p => p.id);
+
+    /** `uid`'s account exists (the link collides): it signs in, and answers
+     *  `label` if it is asked. */
+    async function vuelve(screen: Screen, uid: string, label: string) {
+      mockLinkWithCredential.mockImplementationOnce(async () => {
+        throw Object.assign(new Error('in use'), {
+          code: 'auth/credential-already-in-use',
+        });
+      });
+      mockSignInWithCredential.mockImplementationOnce(async () => {
+        mockCurrentUser = {uid, isAnonymous: false};
+        mockAuthListeners.forEach(l => l(mockCurrentUser));
+        return {user: mockCurrentUser};
+      });
+      const signIn = tapSignIn();
+      const asked = await answerIfAsked(screen, label);
+      await act(async () => {
+        await signIn;
+      });
+      await settle();
+      return asked;
+    }
+
+    /**
+     * Beto links his account on Ana's store with the disk refusing the claim
+     * key `veces` times, signs out, and the process ends. In the next one,
+     * signed out and with the disk healthy, `note-1` is edited.
+     */
+    async function editaSinSesionEnElProcesoSiguiente(veces: number) {
+      elDiscoRechazaElReclamo(veces);
+      // Beto links his account on Ana's store (he declines her notes), and
+      // signs out: the store is his, and the marker says so.
+      let screen = launch();
+      await rehydrate();
+      await settle();
+      const primero = tapSignIn();
+      await answer(screen, JUST_SIGN_IN);
+      await act(async () => {
+        await primero;
+      });
+      await settle();
+      await act(async () => {
+        await app.auth!.signOut();
+      });
+      await settle();
+      const enDisco = {
+        marca: await realGet(OWNER),
+        reclamo: await realGet(CLAIM),
+      };
+      const enElProceso = {...disco};
+      kill(screen);
+
+      // The next process starts signed out, with the disk healthy, and a
+      // note is edited there.
+      setItem.mockImplementation(realSet);
+      mockPushes.length = 0;
+      mockCurrentUser = {uid: 'anon-siguiente', isAnonymous: true};
+      screen = launch();
+      await rehydrate();
+      await settle();
+      const cuentaDeLaCola = await app.engine!.queueAccount();
+      const nota = {text: 'editada sin sesion', updatedAt: Date.now()};
+      mockLocalNotes.set('note-1', nota);
+      app.engine!.queueWrite('notes', 'note-1', nota);
+      await settle();
+      const enColaPara = app.engine!.__getQueueForTests().map(q => q.uid);
+      pantalla = screen;
+      return {enDisco, enElProceso, cuentaDeLaCola, enColaPara};
+    }
+
+    // R9-664 (a) — ninguna de las dos claves dice cual es la vieja: lo
+    // retenido no es de la cuenta que la marca nombra ni de la del reclamo.
+    // Lo decide la respuesta del inicio de sesion que sigue, que con el dueño
+    // desconocido siempre pregunta.
+    it.each([
+      [
+        'el dueño vuelve y dice «Solo iniciar sesion»: no sube, y deja de estar retenida',
+        BETO,
+        JUST_SIGN_IN,
+        {beto: [], ana: []},
+      ],
+      [
+        'otra cuenta, con su primer push ya hecho aqui, dice «Migrar»: la recibe porque lo eligio',
+        ANA,
+        MIGRATE,
+        {beto: [], ana: ['note-1']},
+      ],
+      [
+        'otra cuenta dice «Solo iniciar sesion»: no la recibe',
+        ANA,
+        JUST_SIGN_IN,
+        {beto: [], ana: []},
+      ],
+    ])(
+      'R9-664 (a) — lo retenido con el dueño desconocido: %s',
+      async (_caso, uid, label, suben) => {
+        // Ana's first push was made on this phone long ago: only what is
+        // queued for her goes up, never the whole store again.
+        await AsyncStorage.setItem(`@sync_first_push_done:${ANA}`, '2');
+        const {enColaPara} = await editaSinSesionEnElProcesoSiguiente(Infinity);
+        const asked = await vuelve(pantalla, uid, label);
+        // Con «la marca nombra a la cuenta» en vez de la respuesta, Beto la
+        // recibe aunque diga «Solo iniciar sesion». Sin soltar lo retenido al
+        // arrancar, sigue en la cola a nombre de nadie.
+        expect({
+          retenida: enColaPara, // CONTROL: quedo retenida
+          asked, // CONTROL: con el dueño desconocido se pregunta
+          suben: {beto: subidasA(BETO), ana: subidasA(ANA)},
+          enCola: app.engine!.__getQueueForTests().map(q => q.uid),
+        }).toEqual({
+          retenida: ['(unknown)'],
+          asked: true,
+          suben,
+          enCola: [],
+        });
+      },
+      30000,
+    );
+
+    it('R9-664 (a) — la sesion del dueño restaurada en el proceso siguiente (nadie contesto nada): lo retenido se suelta y no sube', async () => {
+      const {enColaPara} = await editaSinSesionEnElProcesoSiguiente(Infinity);
+      kill(pantalla);
+
+      // The process ended with the note held. In the next one Firebase
+      // restores Beto's session: no sign-in, so no question and no answer.
+      mockPushes.length = 0;
+      mockCurrentUser = {uid: BETO, isAnonymous: false};
+      const screen = launch();
+      await rehydrate();
+      await settle();
+      expect({
+        retenida: enColaPara, // CONTROL
+        cuenta: account(screen), // CONTROL: la sesion de Beto
+        preguntando: screen.queryByText(JUST_SIGN_IN) !== null,
+        suben: subidasA(BETO),
+        enCola: app.engine!.__getQueueForTests().map(q => q.uid),
+      }).toEqual({
+        retenida: ['(unknown)'],
+        cuenta: 'google',
+        preguntando: false,
+        suben: [],
+        enCola: [],
+      });
+    }, 30000);
 
     it('un reintento que llega tarde no pisa el reclamo de la cuenta que entro despues', async () => {
       // Ana's session is restored. Her claim: the claim key is refused, and
@@ -1188,4 +1492,380 @@ describe('R9-158 — con el dueño del almacén sin poder saberse, se pregunta',
       });
     });
   });
+});
+
+// R9-268 — a una cuenta que ya hizo su primer push en este telefono se le
+// preguntaba «¿Migrar?» cada vez que volvia, y «Migrar» no subia nada (el
+// bulk push corre una vez por cuenta). Decidido en la 192: no se le pregunta;
+// se le dice que los datos locales no se suman. Cual cuenta va a entrar no se
+// sabe antes del inicio de sesion (el uid llega despues): se sabe la cuenta
+// de Google, y con que uid entro aqui antes.
+describe('R9-268 — a una cuenta que ya subio lo suyo en este telefono no se le pregunta', () => {
+  const OWNER = '@local_store_owner_uid';
+  const CUENTAS = '@auth_google_account_uids';
+  const NO_SE_SUMAN = /no se suman a la tuya/;
+  const subidasA = (uid: string) =>
+    mockPushes.filter(p => p.path === `users/${uid}/notes`).map(p => p.id);
+  const enCola = () => app.engine!.__getQueueForTests().map(q => q.uid);
+
+  beforeEach(() => {
+    mockLinkWithCredential.mockReset();
+    mockLinkWithCredential.mockImplementation(async user => {
+      user.isAnonymous = false;
+      return {user};
+    });
+    mockSignInWithCredential.mockReset();
+    mockSignInWithCredential.mockImplementation(async () => ({
+      user: mockCurrentUser,
+    }));
+  });
+
+  /**
+   * Beto's first sign-in on this phone, with nobody's store: nothing is asked,
+   * his 12 notes go up (the flag says `'2'`), and he signs out. The process
+   * ends, and the next one starts signed out.
+   */
+  async function betoYaSubioLoSuyo(): Promise<Screen> {
+    mockGoogleId = 'g-beto';
+    await AsyncStorage.removeItem(OWNER);
+    const screen = launch();
+    await rehydrate();
+    await settle();
+    await act(async () => {
+      await app.auth!.signInWithGoogle();
+    });
+    await settle();
+    await act(async () => {
+      await app.auth!.signOut();
+    });
+    await settle();
+    kill(screen);
+    mockCurrentUser = {uid: 'anon-siguiente', isAnonymous: true};
+    const siguiente = launch();
+    await rehydrate();
+    await settle();
+    return siguiente;
+  }
+
+  /** A note edited with no session, the way a screen does it; and a sermon
+   *  in the Mesa «sin cuenta», which follows a sign-in that keeps the data. */
+  async function editaSinSesion(id: string) {
+    const nota = {text: 'editada sin sesion', updatedAt: Date.now()};
+    mockLocalNotes.set(id, nota);
+    app.engine!.queueWrite('notes', id, nota);
+    await AsyncStorage.setItem(
+      '@prep_notes',
+      JSON.stringify({'juan-3': {text: 'sermon sin sesion', updatedAt: 5}}),
+    );
+    await settle();
+  }
+  const mesaEn = async () =>
+    (await AsyncStorage.getAllKeys())
+      .filter(k => k.startsWith('@prep_notes'))
+      .sort();
+
+  /**
+   * The Google account signs in and ends up as `uid`: by a link that collides
+   * (the account exists) or, with `nueva`, by a link that goes through (it
+   * does not exist any more: `uid` is the anonymous one). Says what came up
+   * on the way, answering the question with `label` and the notice with OK.
+   */
+  async function entra(
+    screen: Screen,
+    uid: string,
+    {label = JUST_SIGN_IN, nueva = false} = {},
+  ) {
+    if (!nueva) {
+      mockLinkWithCredential.mockImplementationOnce(async () => {
+        throw Object.assign(new Error('in use'), {
+          code: 'auth/credential-already-in-use',
+        });
+      });
+      mockSignInWithCredential.mockImplementationOnce(async () => {
+        mockCurrentUser = {uid, isAnonymous: false};
+        mockAuthListeners.forEach(l => l(mockCurrentUser));
+        return {user: mockCurrentUser};
+      });
+    }
+    const signIn = tapSignIn();
+    signIn.catch(() => {});
+    // To its dialog, or to the end if it shows none.
+    await settle();
+    const pregunta = screen.queryByText(JUST_SIGN_IN) !== null;
+    const aviso = screen.queryByText(NO_SE_SUMAN) !== null;
+    const unSoloBoton = aviso && screen.queryByText(MIGRATE) === null;
+    const texto = pregunta
+      ? [
+          /No pudimos comprobar de qué cuenta son los datos/,
+          /Si esa cuenta ya se usó en este dispositivo, solo se suben los cambios hechos sin sesión/,
+        ].map(t => screen.queryByText(t) !== null)
+      : [];
+    if (pregunta) await answer(screen, label);
+    if (aviso) await answer(screen, 'OK');
+    await act(async () => {
+      await signIn;
+    });
+    await settle();
+    return {pregunta, aviso, unSoloBoton, texto};
+  }
+
+  it('el dueño que vuelve: ni pregunta ni aviso, y lo que edito sin sesion sigue subiendo (solo eso)', async () => {
+    const screen = await betoYaSubioLoSuyo();
+    const antes = {
+      subidas: subidasA(BETO).length,
+      flag: await bulkPushFlag(BETO),
+      dueno: await storeOwner(),
+      cuentas: JSON.parse((await AsyncStorage.getItem(CUENTAS)) ?? 'null'),
+    };
+    mockPushes.length = 0;
+    await editaSinSesion('note-1');
+    const visto = await entra(screen, BETO);
+    // Sin R9-268: `pregunta: true` (se le pregunta a quien vuelve a lo suyo).
+    expect({
+      antes, // CONTROL: su primer push, y lo que quedo en disco
+      visto,
+      cuenta: account(screen),
+      suben: subidasA(BETO),
+      flag: await bulkPushFlag(BETO),
+      mesaEn: await mesaEn(), // lo suyo escrito sin sesion va con el
+    }).toEqual({
+      antes: {
+        subidas: 12,
+        flag: '2',
+        dueno: BETO,
+        cuentas: {'g-beto': BETO},
+      },
+      visto: {pregunta: false, aviso: false, unSoloBoton: false, texto: []},
+      cuenta: 'google',
+      suben: ['note-1'],
+      flag: '2',
+      mesaEn: [`@prep_notes:${BETO}`],
+    });
+  }, 30000);
+
+  it('el almacen de nadie (la marca nunca se escribio): tampoco se le pregunta, y nada vuelve a subir', async () => {
+    let screen = await betoYaSubioLoSuyo();
+    await AsyncStorage.removeItem(OWNER);
+    await AsyncStorage.removeItem(`${OWNER}:claiming`);
+    kill(screen);
+    mockCurrentUser = {uid: 'anon-siguiente', isAnonymous: true};
+    screen = launch();
+    await rehydrate();
+    await settle();
+    mockPushes.length = 0;
+    const visto = await entra(screen, BETO);
+    // Sin R9-268 en la pregunta propia de la colision: `pregunta: true`.
+    expect({
+      visto,
+      cuenta: account(screen),
+      suben: subidasA(BETO),
+      flag: await bulkPushFlag(BETO),
+    }).toEqual({
+      visto: {pregunta: false, aviso: false, unSoloBoton: false, texto: []},
+      cuenta: 'google',
+      suben: [],
+      flag: '2',
+    });
+  }, 30000);
+
+  it('un intento que falla (el link, por la red) no deja armado el skip de la cuenta esperada: el «Migrar» de la que entra despues sube', async () => {
+    const screen = await betoYaSubioLoSuyo();
+    mockPushes.length = 0;
+    mockLinkWithCredential.mockRejectedValueOnce(
+      Object.assign(new Error('network'), {
+        code: 'auth/network-request-failed',
+      }),
+    );
+    const fallido = tapSignIn();
+    await expect(fallido).rejects.toMatchObject({
+      code: 'auth/network-request-failed',
+    });
+    await settle();
+    // Another person, with a Google account never seen here: asked (the store
+    // is Beto's), says «Migrar», and the link goes through.
+    mockGoogleId = 'g-de-otro';
+    const visto = await entra(screen, 'anon-siguiente', {
+      label: MIGRATE,
+      nueva: true,
+    });
+    // Con el skip del intento fallido armado: lo toma esta cuenta, `suben: 0`.
+    expect({
+      pregunta: visto.pregunta,
+      suben: subidasA('anon-siguiente').length,
+      flag: await bulkPushFlag('anon-siguiente'),
+    }).toEqual({pregunta: true, suben: 12, flag: '2'});
+  }, 30000);
+
+  it('otra cuenta que ya subio lo suyo aqui, sobre el almacen de Ana: no se le pregunta, se le dice que no se suman, y no sube nada', async () => {
+    let screen = await betoYaSubioLoSuyo();
+    // Since then the phone was Ana's: the store is hers, and she edits a note
+    // signed out (it waits for her).
+    await AsyncStorage.setItem(OWNER, ANA);
+    await AsyncStorage.setItem(`${OWNER}:claiming`, ANA);
+    kill(screen);
+    mockCurrentUser = {uid: 'anon-de-ana', isAnonymous: true};
+    screen = launch();
+    await rehydrate();
+    await settle();
+    mockPushes.length = 0;
+    await editaSinSesion('note-1');
+    const visto = await entra(screen, BETO);
+    // Sin R9-268: `pregunta: true, aviso: false`.
+    expect({
+      visto,
+      cuenta: account(screen),
+      suben: subidasA(BETO),
+      flag: await bulkPushFlag(BETO),
+      enCola: enCola(), // lo de Ana sigue esperandola
+      mesaEn: await mesaEn(), // y la Mesa «sin cuenta» no se va con Beto
+    }).toEqual({
+      visto: {pregunta: false, aviso: true, unSoloBoton: true, texto: []},
+      cuenta: 'google',
+      suben: [],
+      flag: 'skip',
+      enCola: [ANA],
+      mesaEn: ['@prep_notes'],
+    });
+  }, 30000);
+
+  it.each([
+    [
+      'el link choca y entra OTRA cuenta (la borraron en otro telefono y la hicieron de nuevo)',
+      'beto-rehecho',
+      false,
+    ],
+    [
+      'el link pasa: la cuenta ya no existia, y la nueva es la anonima',
+      'anon-siguiente',
+      true,
+    ],
+  ])(
+    'no se pregunto porque se esperaba a la cuenta de antes, y %s: su bulk push se salta',
+    async (_caso, uid, nueva) => {
+      const screen = await betoYaSubioLoSuyo();
+      mockPushes.length = 0;
+      await editaSinSesion('note-1');
+      const visto = await entra(screen, uid, {nueva});
+      // Sin la guarda (`except`): las 12 notas suben a una cuenta a la que
+      // nadie le pregunto.
+      expect({
+        visto,
+        cuenta: account(screen),
+        suben: subidasA(uid),
+        flag: await bulkPushFlag(uid),
+        flagDeAntes: await bulkPushFlag(BETO),
+        mesaEn: await mesaEn(), // tampoco se lleva la Mesa «sin cuenta»
+      }).toEqual({
+        visto: {pregunta: false, aviso: false, unSoloBoton: false, texto: []},
+        cuenta: 'google',
+        suben: [],
+        flag: 'skip',
+        flagDeAntes: '2',
+        mesaEn: ['@prep_notes'],
+      });
+    },
+    30000,
+  );
+
+  it('con el dueño sin poder saberse se le pregunta igual, el texto dice que solo sube lo editado sin sesion, y «Migrar» sube eso', async () => {
+    let screen = await betoYaSubioLoSuyo();
+    // A claim of another account never reached the marker: the keys are apart.
+    await AsyncStorage.setItem(`${OWNER}:claiming`, 'otra-cuenta');
+    kill(screen);
+    mockCurrentUser = {uid: 'anon-siguiente', isAnonymous: true};
+    screen = launch();
+    await rehydrate();
+    await settle();
+    mockPushes.length = 0;
+    await editaSinSesion('note-1');
+    const retenida = enCola();
+    const visto = await entra(screen, BETO, {label: MIGRATE});
+    // Sin preguntar tambien ahi: lo retenido se suelta y `note-1` no sube.
+    expect({retenida, visto, suben: subidasA(BETO)}).toEqual({
+      retenida: ['(unknown)'],
+      visto: {
+        pregunta: true,
+        aviso: false,
+        unSoloBoton: false,
+        texto: [true, true],
+      },
+      suben: ['note-1'],
+    });
+  }, 30000);
+
+  it('una cuenta de Google que nunca entro aqui, o un resultado sin su id: se pregunta como siempre', async () => {
+    const screen = await betoYaSubioLoSuyo();
+    mockGoogleId = 'g-de-otro';
+    const otra = await entra(screen, BETO_EXISTING);
+    await act(async () => {
+      await app.auth!.signOut();
+    });
+    mockCurrentUser = {uid: 'anon-otra-vez', isAnonymous: true};
+    await rehydrate();
+    await settle();
+    const cuentas = JSON.parse((await AsyncStorage.getItem(CUENTAS)) ?? 'null');
+    mockGoogleId = null;
+    const sinId = await entra(screen, BETO);
+    expect({otra: otra.pregunta, sinId: sinId.pregunta, cuentas}).toEqual({
+      otra: true,
+      sinId: true,
+      // La que entro por la colision queda anotada tambien.
+      cuentas: {'g-beto': BETO, 'g-de-otro': BETO_EXISTING},
+    });
+  }, 30000);
+
+  // Los dos idiomas dicen lo mismo: lo que el dialogo muestra arriba es el
+  // español (el idioma del arnes); el ingles se lee de la misma tabla.
+  it('los textos, en español y en ingles: el dueño desconocido ya no promete migrar todo, y el aviso dice que no se suman', () => {
+    const frases = (lang: 'es' | 'en') => {
+      const c = translations[lang].conflicts;
+      return {
+        soloLoEditadoSinSesion: (lang === 'es'
+          ? /Si esa cuenta ya se usó en este dispositivo, solo se suben los cambios hechos sin sesión\./
+          : /If that account was already used on this device, only the changes made while signed out are uploaded\./
+        ).test(c.migrationBodyUnknownOwner),
+        yaSeUso: (lang === 'es'
+          ? /^Esta cuenta ya se usó en este dispositivo\./
+          : /^This account was already used on this device\./
+        ).test(c.migrationNotAddedBody),
+        noSeSuman: (lang === 'es'
+          ? /no se suman a la tuya: se quedan en este dispositivo\.$/
+          : /is not added to yours: it stays on this device\.$/
+        ).test(c.migrationNotAddedBody),
+        titulo: c.migrationNotAddedTitle.length > 0,
+      };
+    };
+    const todo = {
+      soloLoEditadoSinSesion: true,
+      yaSeUso: true,
+      noSeSuman: true,
+      titulo: true,
+    };
+    expect({es: frases('es'), en: frases('en')}).toEqual({es: todo, en: todo});
+  });
+
+  it('borrar la cuenta olvida con que uid entro su cuenta de Google', async () => {
+    mockGoogleId = 'g-beto';
+    await AsyncStorage.removeItem(OWNER);
+    const screen = launch();
+    await rehydrate();
+    await settle();
+    await act(async () => {
+      await app.auth!.signInWithGoogle();
+    });
+    await settle();
+    const antes = JSON.parse((await AsyncStorage.getItem(CUENTAS)) ?? 'null');
+    await act(async () => {
+      await app.auth!.deleteAccount();
+    });
+    await settle();
+    // Sin olvidarla: al volver a entrar (una cuenta nueva) se la tomaba por la
+    // borrada, y no se le preguntaba.
+    expect({
+      antes,
+      despues: JSON.parse((await AsyncStorage.getItem(CUENTAS)) ?? 'null'),
+      dueno: await storeOwner(),
+    }).toEqual({antes: {'g-beto': BETO}, despues: {}, dueno: '(deleted)'});
+    screen.unmount();
+  }, 30000);
 });

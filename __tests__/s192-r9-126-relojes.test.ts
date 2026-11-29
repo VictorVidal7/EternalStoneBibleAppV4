@@ -3,7 +3,7 @@
  *
  * `importBackup` real, con el reloj del teléfono (`Date.now`) en la mano. Se
  * mira lo que el import ESCRIBE (los parámetros de cada INSERT y el par del
- * mazo en AsyncStorage) contra lo que ENCOLA (`queueWrites`): tienen que ser
+ * mazo en AsyncStorage) contra lo que ENCOLA (`queueRestored`): tienen que ser
  * el mismo reloj. El motor, SQLite y los logros están simulados; el recorrido
  * entero, con el motor real y SQLite real, está en
  * `s192-r9-126-restaurar-a-la-cuenta.test.ts`.
@@ -14,8 +14,12 @@ const mockEncolado: Escritura[] = [];
 jest.mock('../src/lib/sync/instance', () => ({
   getSyncEngine: () => ({
     queueAccount: async () => mockCuenta,
-    queueWrites: (w: Escritura[]) => {
+    // R9-669 — el import le pide al motor que no aplique nada mientras escribe.
+    holdRemoteChanges: async () => () => {},
+    // R9-668 — el import encola antes del commit, y espera a la cola.
+    queueRestored: async (_cuenta: string, w: Escritura[]) => {
       mockEncolado.push(...w);
+      return {withdraw: async () => {}, release: () => {}};
     },
   }),
   setSyncEngine: jest.fn(),

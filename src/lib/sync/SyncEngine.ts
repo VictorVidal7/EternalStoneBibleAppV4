@@ -40,7 +40,12 @@ import {
 } from './firestore';
 import {getNetInfo, isStateOnline} from './netinfo';
 import {deepNullifyUndefined} from './sanitize';
-import {LOCAL_STORE_OWNER_KEY, storeOwnerAccount} from './localStoreOwner';
+import {
+  HELD_WRITES_ACCOUNT,
+  LOCAL_STORE_OWNER_KEY,
+  STORE_CLAIM_KEY,
+  storeOwnerAccount,
+} from './localStoreOwner';
 import type {
   ConflictChoice,
   ConflictRecord,
@@ -203,10 +208,6 @@ function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
     );
   });
 }
-
-/** R9-158 — who the latest claim of the local store was for: `AuthContext`
- *  writes it before the marker (see `STORE_CLAIM_KEY` there; the same key). */
-const STORE_CLAIM_KEY = `${LOCAL_STORE_OWNER_KEY}:claiming`;
 
 const CURSOR_STORAGE_PREFIX = '@sync_cursor_';
 
@@ -502,6 +503,16 @@ function newServerSync(withClocks: boolean): ServerSync {
   };
 }
 
+/** R9-668 — what `SyncEngine.queueRestored` queued for a backup restore. */
+export interface QueuedRestore {
+  /** Take the entries back (the ones of `collection`, or all of them): each
+   *  slot returns to the entry it replaced, or leaves the queue. One a later
+   *  write replaced meanwhile stays. */
+  withdraw(collection?: string): Promise<void>;
+  /** The restore is over: what is queued may go up. */
+  release(): void;
+}
+
 export class SyncEngine {
   private adapters = new Map<string, AnyAdapter>();
   private listeners = new Set<SyncEngineListener>();
@@ -523,9 +534,26 @@ export class SyncEngine {
    *  `enqueue`), and how many. */
   private ownerChain: Promise<void> = Promise.resolve();
   private ownerWaiting = 0;
+  /** R9-664 — set by `adoptHeldWrites`: the account whose `start()` takes
+   *  what waits under `HELD_WRITES_ACCOUNT` (`uid: null` is a sign-in still
+   *  in flight, as in `skipNextBulkPush`). */
+  private heldAdoption: {uid: string | null} | null = null;
   /** R9-29 — inside `queueWrites`: each entry joins the queue, and the queue
    *  goes to disk and the flush is asked once, at the end (see there). */
   private batching = 0;
+  /** R9-668 — how many restores hold the pushes (see `queueRestored`). Not
+   *  the session's: `stop()` leaves it, and each restore releases its own. */
+  private pushesHeld = 0;
+  /** R9-669 — while a restore replaces the local store, the promise the
+   *  remote changes wait on, how to settle it, and how many restores hold it
+   *  (see `holdRemoteChanges`). Not the session's either. */
+  private restoreGate: Promise<void> | null = null;
+  private openRestoreGate: (() => void) | null = null;
+  private restoresHolding = 0;
+  /** R9-669 — the remote changes being applied to the local store right now
+   *  (from the read of the local copy to the write): a restore waits for
+   *  them before it starts. */
+  private applyingRemote = new Set<Promise<unknown>>();
   /**
    * R9-212 — the queue on disk could not be read (`getItem` failed): the one
    * in memory lacks its entries, every account's (the parked ones too).
@@ -761,6 +789,17 @@ export class SyncEngine {
    */
   private ownArrived = new WeakSet<object>();
   /**
+   * R9-663 — per `suppressKey`, the `updatedAt` of the copy of the OTHER
+   * device this session put in the local store: one LWW applied, or one the
+   * user kept (`keepTheirs`, when nothing is pushed). While the local copy
+   * still carries that clock it is not an edit made here, and the 30 s window
+   * does not apply to it (see `applyRemoteChange`). Gone as soon as this
+   * device writes the doc, and with the session (`stop()`). In memory only: a
+   * process that starts with such a copy in the store takes it for its own,
+   * as before, and asks.
+   */
+  private theirsApplied = new Map<string, number>();
+  /**
    * R9-182 — the writes the flush just dropped after MAX_RETRY_ATTEMPTS
    * rejections, as `uid` + `suppressKey` → the dropped payload's `updatedAt`,
    * until their doc's next delivery that is not that payload's own echo.
@@ -851,8 +890,10 @@ export class SyncEngine {
    *  R9-127 — it carries the account it was asked for: only that uid's
    *  `start()` takes it. `uid: null` is a sign-in still in flight (its uid
    *  unknown yet); see `queueSkipNextBulkPush`. A bare boolean was taken by
-   *  the next `start()` of ANY uid, and its 'skip' is honoured for good. */
-  private skipNextBulkPush: {uid: string | null} | null = null;
+   *  the next `start()` of ANY uid, and its 'skip' is honoured for good.
+   *
+   *  R9-268 — `except`: the one account whose `start()` does not take it. */
+  private skipNextBulkPush: {uid: string | null; except?: string} | null = null;
   /** R9-127 — the skip an account deletion leaves for whichever account
    *  starts next (see `queueSkipAfterAccountDeletion`). Apart from the one
    *  above, so an answer given in a sign-in never drops it. */
@@ -951,6 +992,8 @@ export class SyncEngine {
     await this.hydrateQueue();
     // R9-212 — see `queueUnread`: before any listener can change a doc.
     if (this.queueUnread) await this.rereadQueue();
+    // R9-664 — see `settleHeldWrites`: once the queue on disk has joined.
+    if (this.uid === uid) this.settleHeldWrites(uid);
     // R9-22 follow-up — `hydrateQueue()` returns early once the queue has
     // been read from disk, so on a SECOND `start()` in the same app session
     // (one account signs out, another signs in) nothing recomputed this for
@@ -1060,6 +1103,8 @@ export class SyncEngine {
     // window while it waited (R9-160).
     this.conflicts = [];
     this.conflictsWrittenHere.clear();
+    // R9-663 — and what this session applied of the other device's.
+    this.theirsApplied.clear();
     // Quota hardening — drop the in-memory cursor cache so a later
     // start() (same uid signing back in, or a DIFFERENT uid on the same
     // device) always re-derives cursors from AsyncStorage (uid-scoped
@@ -1104,7 +1149,8 @@ export class SyncEngine {
    * copies (R9-126). No other account gets it: a new one takes the local
    * store through the bulk push, after the question (R9-23, R9-166). With no
    * owner (never signed in here) nothing is queued: the first sign-in pushes
-   * every row.
+   * every row. R9-664 — with an owner that cannot be known it is held, for
+   * the answer of the next sign-in (see `loadStoreOwner`).
    *
    * R9-45 — the write CLEARS the tombstone explicitly (`deleted: false`).
    * Adapters whose doc id is a reusable natural key (highlights use the
@@ -1157,7 +1203,7 @@ export class SyncEngine {
     const uid = this.uid;
     const queuedAt = Date.now();
     if (uid && this.ownerWaiting === 0) {
-      this.queueAllFor(uid, entries, queuedAt);
+      void this.queueAllFor(uid, entries, queuedAt);
       return;
     }
     // R9-38 — as `enqueue`: one turn of the owner chain for the whole batch,
@@ -1166,7 +1212,7 @@ export class SyncEngine {
     this.ownerChain = this.ownerChain
       .then(async () => {
         const owner = uid ?? (await this.loadStoreOwner());
-        if (owner) this.queueAllFor(owner, entries, queuedAt);
+        if (owner) void this.queueAllFor(owner, entries, queuedAt);
       })
       .catch(err => {
         logger.warn('SyncEngine: writes with no session were not queued', {
@@ -1179,12 +1225,14 @@ export class SyncEngine {
       });
   }
 
+  /** Resolves to whether that write of the queue reached the disk (R9-668). */
   private queueAllFor(
     uid: string,
     entries: ReadonlyArray<[string, string, SyncEntity<object>]>,
     queuedAt: number,
-  ): void {
+  ): Promise<boolean> {
     this.batching += 1;
+    let persisted: Promise<boolean>;
     try {
       for (const [collection, id, data] of entries) {
         this.queueFor(uid, collection, id, data, queuedAt);
@@ -1193,9 +1241,132 @@ export class SyncEngine {
       // Whatever got in goes to disk, even if one entry threw.
       this.batching -= 1;
       this.updateState({pendingWrites: this.pendingForActiveUid()});
-      void this.persistQueue();
+      persisted = this.persistQueue();
       if (uid === this.uid) void this.flush();
     }
+    return persisted;
+  }
+
+  /**
+   * R9-668 — `queueWrites` for the backup import, which stamps what it
+   * restores with the clock of the restore (R9-126, option B) and so has to
+   * know, BEFORE it commits those rows, that each one has its entry in the
+   * queue on disk. Queued after the commit, a row whose entry never got there
+   * (the process ended in between, the queue threw, the account changed
+   * meanwhile) stayed local with the clock of now: it never went up, and LWW
+   * ignored every earlier edit of the other device for good.
+   *
+   * Resolves once the batch is in the queue ON DISK, for `account` (what
+   * `queueAccount()` answered when the clocks were given: the session's, the
+   * owner's with no session, or `HELD_WRITES_ACCOUNT`). Rejects, with the
+   * queue as it was, when the queue is not that account's any more or the
+   * write did not reach the disk: the import then writes nothing. One turn of
+   * the owner chain (see `enqueue`), so the account is asked in the same turn
+   * the batch joins, behind every write already waiting.
+   *
+   * Nothing is pushed until `release()`: the import still has to commit, and
+   * to write the memory deck (AsyncStorage, after the commit). If either
+   * fails, `withdraw()` takes the entries back before any went up, and each
+   * slot returns to the write it had replaced (an edit or a delete made
+   * offline, still waiting). A process that ends before the commit leaves the
+   * entries on disk with the rows not written: they go up on the next start,
+   * and come down to this device like any newer copy.
+   */
+  async queueRestored(
+    account: string,
+    writes: ReadonlyArray<{
+      collection: string;
+      id: string;
+      data: object;
+      deleted?: boolean;
+    }>,
+  ): Promise<QueuedRestore> {
+    const entries: Array<[string, string, SyncEntity<object>]> = [];
+    for (const w of writes) {
+      if (this.isSuppressed(w.collection, w.id)) continue;
+      entries.push([
+        w.collection,
+        w.id,
+        w.deleted ? tombstoneEntity(w.data) : writeEntity(w.data),
+      ]);
+    }
+    const queuedAt = Date.now();
+    const taken: Array<{mine: PendingWrite; replaced?: PendingWrite}> = [];
+    let holding = false;
+    const release = (): void => {
+      if (!holding) return;
+      holding = false;
+      this.pushesHeld -= 1;
+      if (this.pushesHeld === 0) void this.flush();
+    };
+    const withdraw = async (collection?: string): Promise<void> => {
+      let changed = false;
+      for (const {mine, replaced} of taken) {
+        if (collection !== undefined && mine.collection !== collection) {
+          continue;
+        }
+        const i = this.queue.indexOf(mine);
+        if (i < 0) continue;
+        if (replaced) this.queue[i] = replaced;
+        else this.queue.splice(i, 1);
+        changed = true;
+      }
+      if (!changed) return;
+      this.updateState({pendingWrites: this.pendingForActiveUid()});
+      await this.persistQueue();
+    };
+    const slot = (collection: string, id: string) =>
+      this.queue.find(
+        q => q.uid === account && q.collection === collection && q.id === id,
+      );
+    let persisted: Promise<boolean> = Promise.resolve(true);
+    this.ownerWaiting += 1;
+    const turn = this.ownerChain.then(async () => {
+      // The queue on disk first, as `start()` reads it (with no session
+      // started in this process nobody did yet; R9-212): until it is read
+      // `persistQueue` writes nothing, and the entry of a doc that waits
+      // there could not be put back.
+      await this.hydrateQueue();
+      if (this.queueUnread) await this.rereadQueue();
+      const owner = this.uid ?? (await this.loadStoreOwner());
+      if (owner !== account) {
+        throw new Error(
+          'SyncEngine: the account of the queue changed during the restore',
+        );
+      }
+      if (entries.length === 0) return;
+      const before = entries.map(([collection, id]) => slot(collection, id));
+      this.pushesHeld += 1;
+      holding = true;
+      try {
+        persisted = this.queueAllFor(account, entries, queuedAt);
+      } finally {
+        entries.forEach(([collection, id], i) => {
+          const mine = slot(collection, id);
+          if (mine && mine !== before[i]) {
+            taken.push({mine, replaced: before[i]});
+          }
+        });
+      }
+    });
+    this.ownerChain = turn
+      .catch(() => undefined)
+      .finally(() => {
+        this.ownerWaiting -= 1;
+      });
+    try {
+      await turn;
+      if (!(await persisted)) {
+        throw new Error(
+          'SyncEngine: the restore did not reach the queue on disk',
+        );
+      }
+    } catch (err) {
+      await withdraw();
+      release();
+      throw err;
+    }
+    return {withdraw, release};
   }
 
   /**
@@ -1248,6 +1419,8 @@ export class SyncEngine {
     queuedAt: number,
   ): void {
     if (uid === this.uid) this.noteOwnWrite(collection, id);
+    // R9-663 — the local copy is this device's from here on.
+    this.theirsApplied.delete(suppressKey(collection, id));
     this.upsertQueueEntry({uid, collection, id, data, queuedAt, attempts: 0});
     // R9-38 — written once the queue on disk is read (R9-254): with no
     // session yet, nothing else asks for that read.
@@ -1265,21 +1438,29 @@ export class SyncEngine {
   }
 
   /**
-   * R9-38 — the owner of the local store; null when there is none, or it
-   * could not be read (read again on the next write). R9-271 — a failed read
-   * is tried once more before the write is given up (it is not queued, and a
-   * failed read used to drop it at once), and a `start()` that told the owner
+   * R9-38 — the owner of the local store; null when there is none. R9-271 — a
+   * failed read is tried once more, and a `start()` that told the owner
    * meanwhile answers for it. Not more: the writes behind wait for this one
    * (see `enqueue`), the session's too.
    *
-   * R9-158 — none either when the claim key (`STORE_CLAIM_KEY`) and the marker
-   * name different accounts. One way there is a claim that never reached the
-   * marker: the marker then names an older account, and what was edited with
-   * no session waited for it and went up to its cloud. The other is a claim
-   * key the disk refused while it took the marker, twice in every claim of
-   * the process (`AuthContext.claimLocalStore` writes it again after the
-   * marker): the marker is right then and is not believed either, so what its
-   * owner edits with no session is not queued until a later claim lands.
+   * R9-158 — no account either when the claim key (`STORE_CLAIM_KEY`) and the
+   * marker name different accounts. One way there is a claim that never
+   * reached the marker: the marker then names an older account, and what was
+   * edited with no session waited for it and went up to its cloud. The other
+   * is a claim key the disk refused while it took the marker, twice in every
+   * claim of the process (`AuthContext.claimLocalStore` writes it again after
+   * the marker): the marker is right then and is not believed either.
+   *
+   * R9-664 — unknown is not none. With the two keys apart, or unreadable
+   * twice (that one is read again on the next write), the answer is
+   * `HELD_WRITES_ACCOUNT`: the write is queued under it and waits. It was
+   * `null`, the write was not queued, and nothing took it up when its owner
+   * came back (an account that already made its first push here gets no bulk
+   * push); a backup restored there kept the file's clocks, and the cloud's
+   * older copy came back over it. Neither key says which one is stale, so no
+   * account's `start()` takes what is held on its own: the next sign-in asks
+   * (`AuthContext`, the unknown owner), and the answer decides (see
+   * `adoptHeldWrites`).
    */
   private async loadStoreOwner(): Promise<string | null> {
     if (this.storeOwner !== undefined) return this.storeOwner;
@@ -1290,7 +1471,7 @@ export class SyncEngine {
         const marker = await AsyncStorage.getItem(LOCAL_STORE_OWNER_KEY);
         owner =
           claimed !== null && claimed !== marker
-            ? null
+            ? HELD_WRITES_ACCOUNT
             : storeOwnerAccount(marker);
         break;
       } catch (err) {
@@ -1300,7 +1481,7 @@ export class SyncEngine {
           component: 'SyncEngine',
           error: err instanceof Error ? err.message : String(err),
         });
-        return null;
+        return HELD_WRITES_ACCOUNT;
       }
     }
     // A `start()` while it was read told the owner already.
@@ -1317,11 +1498,144 @@ export class SyncEngine {
   }
 
   /**
+   * R9-664 — «Migrar», answered in a sign-in: the account that sign-in
+   * produces takes what waits under `HELD_WRITES_ACCOUNT` (see
+   * `loadStoreOwner`). Asked before the sign-in, as the bulk push skip is
+   * (`queueSkipNextBulkPush`, the same shape): `uid: null` is a sign-in still
+   * in flight, `settle(uid)` binds it to the account it produced, and
+   * `settle(null)` drops it when the sign-in failed. In memory: a process
+   * that ends between the answer and that account's `start()` leaves the
+   * writes held, and the next `start()` drops them (as before R9-664, they go
+   * up when edited again).
+   */
+  adoptHeldWrites(uid: string | null = null): {
+    settle: (uid: string | null) => void;
+  } {
+    const adoption = {uid};
+    this.heldAdoption = adoption;
+    return {
+      settle: settledUid => {
+        if (this.heldAdoption !== adoption) return;
+        if (settledUid === null) this.heldAdoption = null;
+        else if (adoption.uid === null) adoption.uid = settledUid;
+      },
+    };
+  }
+
+  /**
+   * R9-664 — `uid` starts: what was held while the owner of the store could
+   * not be known leaves the queue. With the «Migrar» of this account's
+   * sign-in (`adoptHeldWrites`) it becomes this account's, with the time it
+   * was queued at, unless the account already has a later write of that doc
+   * waiting. With any other start (the person declined, nothing was asked, or
+   * a session restored) it is dropped: the rows stay in the local store, and
+   * the account that starts is the owner from now on (what it edits goes up).
+   * Kept, it would be taken by the «Migrar» of some later sign-in, over
+   * whatever that doc became in between. Entries only: `start()` flushes.
+   */
+  private settleHeldWrites(uid: string): void {
+    const adoption = this.heldAdoption;
+    const adopts =
+      adoption !== null && (adoption.uid === null || adoption.uid === uid);
+    if (adopts) this.heldAdoption = null;
+    const held = this.queue.filter(q => q.uid === HELD_WRITES_ACCOUNT);
+    if (held.length === 0) return;
+    this.queue = this.queue.filter(q => q.uid !== HELD_WRITES_ACCOUNT);
+    if (adopts) {
+      for (const {collection, id, data, queuedAt} of held) {
+        const later = this.queue.some(
+          q =>
+            q.uid === uid &&
+            q.collection === collection &&
+            q.id === id &&
+            q.queuedAt >= queuedAt,
+        );
+        if (later) continue;
+        this.noteOwnWrite(collection, id);
+        this.upsertQueueEntry({
+          uid,
+          collection,
+          id,
+          data,
+          queuedAt,
+          attempts: 0,
+        });
+      }
+    }
+    this.updateState({pendingWrites: this.pendingForActiveUid()});
+    void this.persistQueue();
+  }
+
+  /**
+   * R9-669 — the backup import replaces the local store (one SQLite
+   * transaction, then the AsyncStorage keys): until it calls back what this
+   * returns, no change from the cloud is applied to that store. A snapshot
+   * applied inside the transaction, between the `DELETE` and the `INSERT` of
+   * a doc the backup brings, made the import fail whole (`UNIQUE constraint
+   * failed`), and whatever had been applied inside went with the rollback
+   * while the cursor had already moved past it. The transaction stays
+   * non-exclusive (R9-31): this is the engine keeping out of it.
+   *
+   * Resolves once the changes being applied right now are done (a read of the
+   * local copy and the write that follows it; never a read of the cloud,
+   * which may take its whole deadline). The ones that arrive meanwhile wait,
+   * each batch where it was, and go on against the restored store when the
+   * import is over: nothing is skipped, and no cursor moves past a change
+   * that was not applied. The engine's own, not the session's: a `stop()` or
+   * a `start()` meanwhile leaves it held, and a batch that waited across a
+   * `stop()` ends there (R9-153).
+   */
+  async holdRemoteChanges(): Promise<() => void> {
+    if (this.restoresHolding === 0) {
+      this.restoreGate = new Promise<void>(resolve => {
+        this.openRestoreGate = resolve;
+      });
+    }
+    this.restoresHolding += 1;
+    let holding = true;
+    const release = (): void => {
+      if (!holding) return;
+      holding = false;
+      this.restoresHolding -= 1;
+      if (this.restoresHolding > 0) return;
+      const open = this.openRestoreGate;
+      this.restoreGate = null;
+      this.openRestoreGate = null;
+      open?.();
+    };
+    await Promise.allSettled([...this.applyingRemote]);
+    return release;
+  }
+
+  /**
+   * R9-669 — apply one remote change to the local store (`apply`: the read of
+   * the local copy and the write that follows), once no restore holds the
+   * store (see `holdRemoteChanges`). `undefined`, with nothing run, when the
+   * batch's session ended during the wait (R9-153).
+   */
+  private async outsideRestore<T>(
+    isCurrent: () => boolean,
+    apply: () => Promise<T>,
+  ): Promise<T | undefined> {
+    while (this.restoreGate) await this.restoreGate;
+    if (!isCurrent()) return undefined;
+    const applying = apply();
+    this.applyingRemote.add(applying);
+    try {
+      return await applying;
+    } finally {
+      this.applyingRemote.delete(applying);
+    }
+  }
+
+  /**
    * R9-126 (option B) — the account a write made now would be queued for, by
    * the rule of `enqueue`: the session's, or with none the owner of the local
    * store; null when nothing would be queued. The backup import asks before it
    * writes: what it restores for an account takes the clock of the restore,
-   * in the local store and in the queue alike.
+   * in the local store and in the queue alike. R9-664 — with the owner
+   * unknown it is `HELD_WRITES_ACCOUNT`, no account's uid: what is restored
+   * there is stamped and held like any other write.
    */
   async queueAccount(): Promise<string | null> {
     return this.uid ?? (await this.loadStoreOwner());
@@ -1537,7 +1851,9 @@ export class SyncEngine {
     }
   }
 
-  private async persistQueue(force = false): Promise<void> {
+  /** Resolves to whether the queue itself reached the disk in this call
+   *  (R9-668: `queueRestored` has to know; nobody else asks). */
+  private async persistQueue(force = false): Promise<boolean> {
     const uid = this.uid;
     // R9-208 — a table this session could not read is read again before
     // anything is written (see `ownUnread`): this write may drop from the
@@ -1559,7 +1875,7 @@ export class SyncEngine {
     // Closing it means a second
     // key for what is written before that read, with cases of its own
     // (unreadable, another account, the join of the two), as R9-255 says.
-    if (!force && !this.queueHydrated) return;
+    if (!force && !this.queueHydrated) return false;
     // R9-212 — and the queue itself, if it could not be read (see
     // `queueUnread`). `force` writes the own stamps without it.
     if (!force && (this.queueUnread || (uid && waiting.length > 0))) {
@@ -1570,7 +1886,7 @@ export class SyncEngine {
       if (uid) {
         for (const collection of waiting) void this.rereadOwn(collection, uid);
       }
-      return;
+      return false;
     }
     this.ownGaveUp.clear();
     // R9-193 — the own stamps that changed go in the SAME write as the queue
@@ -1612,6 +1928,7 @@ export class SyncEngine {
           ? AsyncStorage.multiRemove(emptied)
           : Promise.resolve(),
       ]);
+      return pairs.some(([key]) => key === QUEUE_STORAGE_KEY);
     } catch (err) {
       if (uid && session === this.flushSession) {
         for (const collection of written) this.ownDirty.add(collection);
@@ -1620,6 +1937,7 @@ export class SyncEngine {
         component: 'SyncEngine',
         error: err instanceof Error ? err.message : String(err),
       });
+      return false;
     }
   }
 
@@ -2219,6 +2537,13 @@ export class SyncEngine {
           }
           // R9-153 — the read is an `await` like any other.
           if (!isCurrent()) return;
+          // R9-669 — what follows decides on this device's store and queue
+          // (a write still queued, the delete of the local copy): not while a
+          // restore replaces them. Its rows are queued by the time it is over.
+          if (this.restoreGate) {
+            while (this.restoreGate) await this.restoreGate;
+            if (!isCurrent()) return;
+          }
           // R9-186 — the read failed or timed out, and the doc is a held
           // conflict. Settled, its mark left disk: the doc is out of the query,
           // nothing delivers it again, and after a restart the conflict was
@@ -2354,11 +2679,12 @@ export class SyncEngine {
               // it is gone from the cloud, so no query delivers it again, and
               // a mark held for it would cost a read on every attach (before
               // R9-164 it pinned the floor; R9-195).
+              // R9-669 — not while a restore replaces the local store.
               try {
-                await this.withLocalWriteSuppressed(
-                  adapter.collection,
-                  id,
-                  () => adapter.applyRemoteDelete(id),
+                await this.outsideRestore(isCurrent, () =>
+                  this.withLocalWriteSuppressed(adapter.collection, id, () =>
+                    adapter.applyRemoteDelete(id),
+                  ),
                 );
               } catch (err) {
                 logger.warn(
@@ -2534,12 +2860,28 @@ export class SyncEngine {
    *
    * Also `false`, touching nothing, when the batch's session ended during the
    * read (R9-153); `handleSnapshot` then ends the batch without looking at it.
+   *
+   * R9-669 — and not while a restore replaces the local store: the change
+   * waits for it, before the read of the local copy (LWW decides on what it
+   * read), and is applied against the restored store.
    */
   private async applyRemoteChange(
     adapter: AnyAdapter,
     change: RemoteChange<Record<string, unknown>>,
     isCurrent: () => boolean,
     ownQueued = false,
+  ): Promise<boolean> {
+    const known = await this.outsideRestore(isCurrent, () =>
+      this.applyRemoteChangeNow(adapter, change, isCurrent, ownQueued),
+    );
+    return known ?? false;
+  }
+
+  private async applyRemoteChangeNow(
+    adapter: AnyAdapter,
+    change: RemoteChange<Record<string, unknown>>,
+    isCurrent: () => boolean,
+    ownQueued: boolean,
   ): Promise<boolean> {
     const {id, data, deleted} = change;
     let local: SyncEntity<Record<string, unknown>> | null;
@@ -2701,11 +3043,18 @@ export class SyncEngine {
       // the echo of an edit read back with the adapter's ref behind (R9-174),
       // and (R9-207) the echo of a write that came back after the server had
       // taken the newer one too, with nothing queued (see `ownArrived`).
+      //
+      // R9-663 — nor when the LOCAL copy is the other device's (see
+      // `theirsApplied`): the window is for an edit made here. Two writes of
+      // the other device less than 30 s apart, with this one in session for
+      // both, showed the first as «mine», a text this device never wrote, and
+      // keepMine pushed it over the second. LWW below takes the newer one.
       if (
         withinWindow &&
         materialFields.length > 0 &&
         !deleted &&
-        !this.isOwnCopy(this.uid, adapter.collection, id, data)
+        !this.isOwnCopy(this.uid, adapter.collection, id, data) &&
+        this.theirsApplied.get(suppressKey(adapter.collection, id)) !== localTs
       ) {
         const localRec = local as unknown as Record<string, unknown>;
         const differing = materialFields.filter(
@@ -2831,6 +3180,21 @@ export class SyncEngine {
         },
       );
       return false;
+    }
+    // R9-663 — see `theirsApplied`. A copy of this device's own that comes
+    // down (a restart with the store behind its own write) stays its own; and
+    // after a `stop()` the map is the next session's.
+    if (isCurrent()) {
+      const key = suppressKey(adapter.collection, id);
+      if (
+        data &&
+        !deleted &&
+        !this.isOwnCopy(this.uid, adapter.collection, id, data)
+      ) {
+        this.theirsApplied.set(key, updatedAtOf(data));
+      } else {
+        this.theirsApplied.delete(key);
+      }
     }
     if (data) {
       this.dropQueuedOlderThan(adapter.collection, id, data);
@@ -3378,11 +3742,21 @@ export class SyncEngine {
    * `settle(null)` drops it when the sign-in failed, so it does not outlive
    * the attempt it was answered in. A handle whose skip was already taken,
    * or replaced by a later one, does nothing.
+   *
+   * R9-268 — `except`: a sign-in that asked nothing because the account is
+   * expected to be `except` (it already made its first push here, so nothing
+   * of the store goes up with it). The skip is for any OTHER account that
+   * sign-in turns out to produce: that one was never asked, and its bulk push
+   * would upload the store. `except`'s own `start()` leaves it, and the caller
+   * drops it (`settle(null)`) once the sign-in produced that account.
    */
-  queueSkipNextBulkPush(uid: string | null = null): {
+  queueSkipNextBulkPush(
+    uid: string | null = null,
+    except?: string,
+  ): {
     settle: (uid: string | null) => void;
   } {
-    const skip = {uid};
+    const skip = {uid, except};
     this.skipNextBulkPush = skip;
     return {
       settle: settledUid => {
@@ -3391,6 +3765,22 @@ export class SyncEngine {
         else if (skip.uid === null) skip.uid = settledUid;
       },
     };
+  }
+
+  /**
+   * R9-268 — whether `uid`'s first push on this device is over: made (`'2'`)
+   * or declined (`'skip'`). From then on a «Migrar» uploads nothing of the
+   * store for it (see `runInitialBulkPush`: the retry list at most), so
+   * `AuthContext` does not ask it the question. Not read, or the legacy `'1'`
+   * (pushed once more, see `BULK_PUSH_DONE_VALUE`): false, and it is asked.
+   */
+  async initialBulkPushOver(uid: string): Promise<boolean> {
+    try {
+      const flag = await AsyncStorage.getItem(`${BULK_PUSH_FLAG_PREFIX}${uid}`);
+      return flag === BULK_PUSH_DONE_VALUE || flag === BULK_PUSH_SKIP_VALUE;
+    } catch {
+      return false;
+    }
   }
 
   /**
@@ -3952,6 +4342,17 @@ export class SyncEngine {
     if (choice === 'merge') {
       this.queueWrite(conflict.collection, conflict.docId, resolvedValue);
     }
+    // R9-663 — «theirs» as the cloud has it is in the local store now.
+    if (
+      choice === 'keepTheirs' &&
+      !pushTheirs &&
+      resolvedValue.deleted !== true
+    ) {
+      this.theirsApplied.set(
+        suppressKey(conflict.collection, conflict.docId),
+        updatedAtOf(resolvedValue),
+      );
+    }
     if (pushTheirs) {
       if (resolvedValue.deleted === true) {
         this.queueDelete(conflict.collection, conflict.docId, resolvedValue);
@@ -4107,7 +4508,10 @@ export class SyncEngine {
     // R9-127 — only the account it was asked for (or the sign-in still in
     // flight it was armed for) takes it; another uid's start leaves it. The
     // deletion skip is for whichever account starts next.
-    const own = skip !== null && (skip.uid === null || skip.uid === uid);
+    const own =
+      skip !== null &&
+      (skip.uid === null || skip.uid === uid) &&
+      skip.except !== uid;
     if (own || this.deletionSkip) {
       // User opted out of migrating their local-only data into this
       // (existing) Google account. Persist the flag so subsequent
@@ -4252,6 +4656,9 @@ export class SyncEngine {
    */
   private async flush(): Promise<void> {
     if (this.flushInFlight) return;
+    // R9-668 — a restore is still writing what it queued (`queueRestored`):
+    // its `release()` asks again.
+    if (this.pushesHeld > 0) return;
     if (!this.uid) return;
     if (!this.state.isOnline) return;
     // R9-33 — nothing DUE, not merely nothing queued. Testing the raw queue

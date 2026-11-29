@@ -74,6 +74,8 @@ const EXCLUDED: Record<string, string> = {
   '@sync_reread_': 'motor de sync',
   '@sync_unsettled_': 'motor de sync',
   '@local_store_owner_uid': 'dueno del almacen (R9-23)',
+  '@auth_google_account_uids':
+    'que uid tuvo cada cuenta de Google en este telefono (R9-268)',
   '@review_log_owner_uid': 'dueno del log de repasos (R9-48)',
   '@prep_by_account': 'Mesa por cuenta (R9-59)',
   '@prep_release_pending': 'Mesa por cuenta (R9-275)',

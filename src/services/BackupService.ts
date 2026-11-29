@@ -105,6 +105,7 @@ import {
   serializePrepSelfReviewMap,
 } from '../features/study/prepSelfReview';
 import {getSyncEngine, nullifyUndefined} from '../lib/sync';
+import type {QueuedRestore} from '../lib/sync/SyncEngine';
 import {
   emitBackupRestored,
   emitBackupRestoring,
@@ -919,6 +920,19 @@ function coerceNote(raw: unknown): Note | null {
     return null;
   }
   const nowIso = new Date().toISOString();
+  // R9-56 — the version of the quote and where it ends. A file from before
+  // them has neither: NULL, «not known» (the start's `fillNoteVersions` looks
+  // at those rows). The range is only read beside a version, and only when
+  // it is one (a whole number past the note's verse).
+  const version =
+    typeof raw.version === 'string' && raw.version !== '' ? raw.version : null;
+  const verseEnd =
+    version !== null &&
+    typeof raw.verseEnd === 'number' &&
+    Number.isInteger(raw.verseEnd) &&
+    raw.verseEnd > raw.verse
+      ? raw.verseEnd
+      : null;
   return {
     id: raw.id,
     book: raw.book,
@@ -928,6 +942,8 @@ function coerceNote(raw: unknown): Note | null {
     note: typeof raw.note === 'string' ? raw.note : '',
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : nowIso,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : nowIso,
+    version,
+    verseEnd,
   };
 }
 
@@ -1230,20 +1246,19 @@ function restoreClocks(
 }
 
 /**
- * Hand off the Firestore-synced collections' just-restored entities to the
- * EXISTING sync engine via its own public `queueWrites` — the batch form of
- * the `queueWrite` every Context already makes on a normal add/edit (see e.g.
+ * The Firestore-synced collections' restored entities, as the writes the
+ * EXISTING sync engine queues: the batch form of the `queueWrite` every
+ * Context already makes on a normal add/edit (see e.g.
  * `FavoritesContext.addFavorite`). This is deliberately NOT a new sync
  * mechanism. With nobody signed in, the writes are queued for the account the
  * local store belongs to, which takes them up when it signs in again, as with
  * any edit made signed out (R9-38).
  *
- * R9-126 (option B) — called only with rows this restore WROTE, under the
- * clocks it wrote them with (`restoreClocks`), and for the `account` those
- * clocks were given for: if the queue is another account's by now (it changed
- * while the restore was writing), nothing is queued. With no account at all
- * `importBackup` does not call this: the rows keep the file's clocks, and the
- * first sign-in's bulk push takes them.
+ * R9-126 (option B) — built only from rows this restore WRITES, under the
+ * clocks it writes them with (`restoreClocks`), and queued for the account
+ * those clocks were given for (`SyncEngine.queueRestored`). With no account
+ * at all `importBackup` does not call this: the rows keep the file's clocks,
+ * and the first sign-in's bulk push takes them.
  *
  * Why not rely SOLELY on the engine's one-time "initial bulk push" (which
  * reads local storage via `pullAllLocal` on first sign-in)? That mechanism
@@ -1265,19 +1280,18 @@ function restoreClocks(
  * on every device that attaches from scratch. The events are restored to
  * local SQLite above all the same.
  */
-async function pushImportedEntitiesToSync(
-  account: string,
-  data: {
-    favorites: Favorite[];
-    notes: Note[];
-    highlights: RawHighlightRow[];
-    memoryDeck: MemoryCard[];
-    notesFold?: NotesFold | null;
-  },
-): Promise<void> {
-  const engine = getSyncEngine();
-  if (!engine) return;
-  if ((await engine.queueAccount()) !== account) return;
+function restoredSyncWrites(data: {
+  favorites: Favorite[];
+  notes: Note[];
+  highlights: RawHighlightRow[];
+  memoryDeck: MemoryCard[];
+  notesFold?: NotesFold | null;
+}): Array<{
+  collection: string;
+  id: string;
+  data: object;
+  deleted?: boolean;
+}> {
   const writes: Array<{
     collection: string;
     id: string;
@@ -1354,7 +1368,7 @@ async function pushImportedEntitiesToSync(
     });
   }
 
-  engine.queueWrites(writes);
+  return writes;
 }
 
 /**
@@ -1398,6 +1412,14 @@ async function pushImportedEntitiesToSync(
  *     if `multiSet` fails is not attempted (it would mean re-deriving and
  *     re-writing the PREVIOUS state, which importBackup never captured, and
  *     is out of scope for this fix).
+ *   - R9-668 — the sync queue is a third store. What the restore stamps for
+ *     an account (R9-126) joins the queue ON DISK inside the SQLite
+ *     transaction, before the commit (`SyncEngine.queueRestored`): a row
+ *     with the restore's clock is never committed without its entry. The
+ *     other order of that window is the harmless one: a process that ends
+ *     between the two leaves the entries queued and the rows not written;
+ *     they go up on the next start and come down to this device like any
+ *     newer copy.
  *
  * Does NOT reload ALL in-memory app state, and there is no programmatic app
  * reload available in this project. Two things cover the gap, and the split
@@ -1560,9 +1582,13 @@ export async function importBackup(
   // for. With none (never signed in here, or that account was deleted)
   // nothing is queued, and the rows keep the file's clocks: the first
   // sign-in's bulk push compares them with the cloud's as they are (option
-  // E), and the notes keep their dates. Before any section is written or
-  // serialized: the local copy and the queued one carry the same clock. ----
-  const syncAccount = (await getSyncEngine()?.queueAccount()) ?? null;
+  // E), and the notes keep their dates. R9-664 — with an owner that cannot be
+  // known the engine answers `'(unknown)'`, no account's uid: the rows are
+  // stamped all the same, and their entries are held for the answer of the
+  // next sign-in. Before any section is written or serialized: the local
+  // copy and the queued one carry the same clock. ----
+  const syncEngine = getSyncEngine();
+  const syncAccount = (await syncEngine?.queueAccount()) ?? null;
   let restoredAt: number | null = null;
   if (syncAccount) {
     const cardsIn = Object.values(memoryDeckIn);
@@ -1805,7 +1831,15 @@ export async function importBackup(
 
   // ---- SQLite portion: ONE transaction, all-or-nothing ----
   const db = await bibleDB.getDatabase();
-  await db.withTransactionAsync(async () => {
+  // R9-669 — from here until both stores are written the engine applies no
+  // change from the cloud to them (`holdRemoteChanges`): one that landed
+  // inside the transaction, between the `DELETE` and the `INSERT` of a doc
+  // the file brings, failed the whole import on its `UNIQUE` constraint, and
+  // was itself rolled back with the engine's cursor already past it. With an
+  // engine and no session too: one can start while this writes.
+  const releaseRemoteChanges = (await syncEngine?.holdRemoteChanges()) ?? null;
+  let queued = null as QueuedRestore | null;
+  const sqliteWritten = db.withTransactionAsync(async () => {
     if (favoritesPresent) {
       if (favoritesAllFailed) {
         failedSections.push('favorites');
@@ -1842,8 +1876,8 @@ export async function importBackup(
         await bibleDB.executeSql('DELETE FROM notes');
         for (const n of notesIn) {
           await bibleDB.executeSql(
-            `INSERT INTO notes (id, book_name, chapter, verse, verse_text, note, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO notes (id, book_name, chapter, verse, verse_text, note, created_at, updated_at, version, verse_end)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
               n.id,
               n.book,
@@ -1853,6 +1887,9 @@ export async function importBackup(
               n.note,
               n.createdAt,
               n.updatedAt,
+              // R9-56 — after the eight a file from before had, in its order.
+              n.version ?? null,
+              n.verseEnd ?? null,
             ],
           );
         }
@@ -2013,7 +2050,49 @@ export async function importBackup(
         restoredSections.push('achievements');
       }
     }
+
+    // ---- Hand off the Firestore-synced collections to the normal sync path
+    // (reviewEvents stay local: R9-29, see `restoredSyncWrites`). R9-668 —
+    // here, the last thing BEFORE the commit, and awaited until the entries
+    // are in the queue on disk: a row that carries the clock of the restore
+    // is never committed without them. Queued after the commit, a restore
+    // whose entries did not get there (the process ended in between, the
+    // engine threw, the session changed meanwhile) left its rows local with
+    // the clock of now: they never went up, and every earlier edit of the
+    // other device lost to them by LWW. If the engine cannot take them, or
+    // its queue is another account's by now, this throws: the transaction
+    // rolls back and nothing was restored. R9-126 (option B) — only the
+    // sections this restore writes (the others, which the export could not
+    // read, R9-27, came back by LWW over the rows the device kept); the
+    // memory deck among them, which the `multiSet` below still has to write.
+    // The engine pushes none of it until `release()`. ----
+    if (syncEngine && syncAccount) {
+      const written = (section: string): boolean =>
+        restoredSections.includes(section);
+      queued = await syncEngine.queueRestored(
+        syncAccount,
+        restoredSyncWrites({
+          favorites: written('favorites') ? favoritesIn : [],
+          notes: written('notes') ? notesIn : [],
+          notesFold,
+          highlights: written('highlights') ? highlightsIn : [],
+          memoryDeck: pendingAsyncStorageSections.includes('memoryDeck')
+            ? Object.values(memoryDeckIn)
+            : [],
+        }),
+      );
+    }
   });
+  try {
+    await sqliteWritten;
+  } catch (error) {
+    // R9-668 — the commit failed after the queue took the rows: taken back,
+    // none went up, and each doc's write that waited there is back.
+    await queued?.withdraw();
+    queued?.release();
+    releaseRemoteChanges?.();
+    throw error;
+  }
 
   // ---- AsyncStorage portion: one multiSet call. Wrapped in try/catch so a
   // real write failure here (device storage full, a native-module error) —
@@ -2044,6 +2123,13 @@ export async function importBackup(
       } catch (error) {
         asyncStorageWriteFailed = true;
         failedSections.push(...pendingAsyncStorageSections);
+        // The memory deck is AsyncStorage-backed: pushed to the cloud when
+        // the LOCAL write just failed, it would leave this device's cloud
+        // data ahead of what actually landed locally. R9-668 — its entries
+        // were queued before the commit, like the rest: taken back here,
+        // before any went up. favorites/notes/highlights are committed
+        // whatever happens to AsyncStorage, and theirs stay.
+        await queued?.withdraw('memoryCards');
         logger.error(
           'Backup: AsyncStorage write failed AFTER the SQLite portion of the ' +
             'restore already committed — device is left with the imported ' +
@@ -2052,28 +2138,6 @@ export async function importBackup(
           {component: 'BackupService', action: 'importBackup'},
         );
       }
-    }
-
-    // ---- Hand off the Firestore-synced collections to the normal sync path.
-    // favorites/notes/highlights are SQLite-backed and already committed
-    // above regardless of the AsyncStorage outcome, so pushing them is always
-    // safe (reviewEvents stay local: R9-29, see `pushImportedEntitiesToSync`).
-    // memoryDeck is AsyncStorage-backed: pushing it to the cloud when the
-    // LOCAL write just failed would leave this device's cloud data ahead of
-    // what actually landed locally, so it's skipped in that one failure
-    // case. R9-126 (option B) — and so is every section this restore did not
-    // write (the export could not read it, R9-27): pushed under the restore's
-    // clock, its rows came back by LWW over the ones the device kept. ----
-    if (syncAccount) {
-      const written = (section: string): boolean =>
-        restoredSections.includes(section);
-      await pushImportedEntitiesToSync(syncAccount, {
-        favorites: written('favorites') ? favoritesIn : [],
-        notes: written('notes') ? notesIn : [],
-        notesFold,
-        highlights: written('highlights') ? highlightsIn : [],
-        memoryDeck: written('memoryDeck') ? Object.values(memoryDeckIn) : [],
-      });
     }
   } finally {
     // ---- R9-28 — tell the providers that hydrated from these same stores at
@@ -2088,6 +2152,11 @@ export async function importBackup(
     // R9-278 — in a `finally`: one that holds its writes since
     // `emitBackupRestoring` waits for this, whatever throws on the way. ----
     emitBackupRestored();
+    // R9-668 — both stores are written (or the deck's entries taken back):
+    // what the cloud sent meanwhile is applied to them (R9-669), and what
+    // the restore queued goes up from here.
+    releaseRemoteChanges?.();
+    queued?.release();
   }
 
   return {

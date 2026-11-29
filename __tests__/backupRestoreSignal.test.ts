@@ -5,8 +5,8 @@
  * espera para siempre si algo lanza entre medias.
  *
  * `importBackup` real; `bibleDB` y `AchievementService` mockeados como en
- * `backupPrepTurn.test.ts`, y el motor de sync (`getSyncEngine`), para que su
- * `queueWrites` pueda lanzar.
+ * `backupPrepTurn.test.ts`, y el motor de sync (`getSyncEngine`), para que
+ * pueda lanzar al soltar lo que encolo (`queueRestored`, R9-668).
  *
  * R9-303 — la parte de SQLite del respaldo puede esperar en una puerta
  * (`mockSqlite`): el respaldo ya empezo, y todavia no pidio el turno. La
@@ -58,7 +58,11 @@ jest.mock('../src/lib/achievements/AchievementService', () => {
 
 let mockEngine: {
   queueAccount: () => Promise<string | null>;
-  queueWrites: () => void;
+  holdRemoteChanges: () => Promise<() => void>;
+  queueRestored: () => Promise<{
+    withdraw: () => Promise<void>;
+    release: () => void;
+  }>;
 } | null = null;
 jest.mock('../src/lib/sync', () => ({
   ...jest.requireActual('../src/lib/sync'),
@@ -200,9 +204,16 @@ it('R9-278: si algo lanza despues de escribir, el aviso de fin llega igual', asy
   mockEngine = {
     // R9-126 — el respaldo sube solo si hay una cuenta para la que encolar.
     queueAccount: async () => 'ana',
-    queueWrites: () => {
-      throw new Error('motor');
-    },
+    // R9-669 — el motor no aplica nada de la nube mientras el import escribe.
+    holdRemoteChanges: async () => () => {},
+    // R9-668 — el motor encola antes del commit; lo que puede lanzar después
+    // de escribir es soltar lo encolado.
+    queueRestored: async () => ({
+      withdraw: async () => {},
+      release: () => {
+        throw new Error('motor');
+      },
+    }),
   };
   const error = await importBackup(respaldoConMazo()).then(
     () => null,
@@ -212,7 +223,7 @@ it('R9-278: si algo lanza despues de escribir, el aviso de fin llega igual', asy
   // Sin el `finally`, el provider que retiene desde el inicio esperaba una
   // recarga que no llegaba: lo editado no llegaba nunca al disco.
   expect({error, vistos}).toEqual({
-    error: 'motor', // CONTROL: el push a sync lanzo tras el multiSet
+    error: 'motor', // CONTROL: el motor lanzo tras el multiSet
     vistos: ['inicio: Luke/2/1', 'fin: John/3/16'],
   });
 });

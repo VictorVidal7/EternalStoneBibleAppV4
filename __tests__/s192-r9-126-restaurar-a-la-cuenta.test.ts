@@ -1462,6 +1462,62 @@ describe('R9-126 opción B — restaurar un respaldo lleva lo restaurado a la cu
     });
   });
 
+  // R9-664 (c) — con el dueño sin poder saberse (la marca y la clave del
+  // reclamo nombran cuentas distintas) `queueAccount()` daba `null`, y el
+  // import lo tomaba por «sin cuenta»: los relojes del archivo, nada en cola.
+  // Cuando el dueño volvía, su nube (más nueva que el archivo) deshacía la
+  // restauración. Ahora se reestampa y se retiene, y lo decide la respuesta.
+  it.each([
+    [
+      '«Migrar»: sube a la cuenta que entra',
+      true,
+      {cola: [] as string[], local: 'W@sello', nube: 'W@sello'},
+    ],
+    [
+      'sin «Migrar»: lo retenido se suelta, la restauración queda en el teléfono y la nube no la deshace',
+      false,
+      {cola: [] as string[], local: 'W@sello', nube: 'N@haceUnaHora'},
+    ],
+  ])(
+    'sin sesión, con el dueño sin poder saberse: se retiene con el reloj de la restauración; %s',
+    async (_caso, migrar, final) => {
+      const uid = 'u-b-desconocido';
+      await localA('N', haceUnaHora);
+      enNube(uid, 'N', haceUnaHora);
+      await yaSincronizado(uid, haceUnaHora);
+      await AsyncStorage.setItem(LOCAL_STORE_OWNER_KEY, uid);
+      await AsyncStorage.setItem(`${LOCAL_STORE_OWNER_KEY}:claiming`, 'otra');
+      const A = motorA();
+
+      await importBackup(respaldo(ayer));
+      await settle();
+      relojes.sello = selloDe();
+      const trasImport = {local: await estadoA(), cola: estadoCola(A)};
+      // The sign-in that follows asks (the owner is unknown), and this is
+      // what `AuthContext` does with a «Migrar».
+      if (migrar) A.adoptHeldWrites().settle(uid);
+      await A.start(uid);
+      await settle();
+      await vaciar(A);
+
+      expect({
+        trasImport,
+        cola: estadoCola(A),
+        local: await estadoA(),
+        nube: await estadoNube(uid),
+      }).toEqual({
+        trasImport: {
+          local: todas('W@sello'),
+          cola: COLECCIONES.map(c => `(unknown)/${c}=W@sello`),
+        },
+        cola: final.cola,
+        local: todas(final.local),
+        nube: todas(final.nube),
+      });
+      A.stop();
+    },
+  );
+
   it('con la cuenta cambiada después del import: lo encolado es de Ana, no sube a Beto, y sube cuando Ana vuelve', async () => {
     const ana = 'u-b-ana';
     const beto = 'u-b-beto';
@@ -1529,9 +1585,18 @@ describe('R9-126 opción B — restaurar un respaldo lleva lo restaurado a la cu
       await importBackup(respaldo(ayer));
       await settle();
       await vaciar(A);
+      relojes.sello = selloDe();
 
       // Antes: «cambia» subía el respaldo de Ana a la nube de Beto, y «entra»
       // encolaba para Ana las filas con el reloj del archivo (sobre N).
+      // R9-668 — la puerta está DESPUÉS de encolar (el import encola antes
+      // del commit): en «cambia» las filas ya llevan el reloj de la
+      // restauración y su entrada es de Ana, que espera a que Ana vuelva. Sin
+      // entrada (como antes de R9-668) esas filas no subían nunca. En «entra»
+      // no había cuenta al sellar: reloj del archivo, y nada en cola.
+      const deAna =
+        caso === 'cambia' ? COLECCIONES.map(c => `${ana}/${c}=W@sello`) : [];
+      const local = await estadoA();
       expect({
         enLaPuerta,
         cola: estadoCola(A),
@@ -1540,12 +1605,29 @@ describe('R9-126 opción B — restaurar un respaldo lleva lo restaurado a la cu
         nubeBeto: await estadoNube(beto),
       }).toEqual({
         enLaPuerta: true, // CONTROL
-        cola: [],
+        cola: deAna,
         subidas: 0,
         nubeAna: todas('N@haceUnaHora'),
         nubeBeto: todas(null),
       });
       A.stop();
+      if (caso === 'cambia') {
+        expect(local).toEqual(todas('W@sello'));
+        await settle();
+        await A.start(ana);
+        await settle();
+        await vaciar(A);
+        expect({
+          cola: estadoCola(A),
+          nubeAna: await estadoNube(ana),
+          nubeBeto: await estadoNube(beto),
+        }).toEqual({
+          cola: [],
+          nubeAna: todas('W@sello'),
+          nubeBeto: todas(null),
+        });
+        A.stop();
+      }
     },
   );
 
@@ -1729,6 +1811,701 @@ describe('R9-126 opción B — restaurar un respaldo lleva lo restaurado a la cu
         memoryCards: 'W@sello',
         conflictos: ['favorites', 'notes', 'highlights'],
       },
+    });
+  });
+
+  // R9-668 — el import encolaba DESPUÉS del commit (y del `multiSet`): una
+  // fila sellada con el reloj de ahora cuya entrada no llegaba a la cola (el
+  // proceso moría en el medio, el motor lanzaba, la cuenta cambiaba) quedaba
+  // local para siempre: no subía, y por LWW el teléfono ignoraba toda edición
+  // anterior del otro (la sonda S1 del revisor C). Ahora la entrada está en la
+  // cola EN DISCO antes del commit, o no se escribe nada.
+  describe('R9-668 — una fila con el reloj de la restauración no se escribe sin su entrada en la cola', () => {
+    type MultiSet = (
+      pairs: Array<[string, string]>,
+      ...resto: unknown[]
+    ) => Promise<void>;
+    const almacen = AsyncStorage as unknown as {multiSet: MultiSet};
+    /** Una puerta en el primer `multiSet` que lleva la clave `clave`: corre
+     *  `antes`, y si no lanza, escribe. Devuelve cómo quitarla. Por asignación
+     *  (REGLAS, S57): aquí nadie espía el mock. */
+    function puertaEnMultiSet(
+      clave: string,
+      antes: () => Promise<void>,
+    ): () => void {
+      const real = almacen.multiSet;
+      let usada = false;
+      almacen.multiSet = async (pairs, ...resto) => {
+        if (!usada && pairs.some(([k]) => k === clave)) {
+          usada = true;
+          await antes();
+        }
+        return real(pairs, ...resto);
+      };
+      return () => {
+        almacen.multiSet = real;
+      };
+    }
+    /** La cola como está EN DISCO (lo que un proceso nuevo leería). */
+    const colaEnDisco = async (): Promise<string[]> =>
+      (JSON.parse((await AsyncStorage.getItem(QUEUE_KEY)) ?? '[]') as Cola).map(
+        q => `${q.uid}/${q.collection}=${resumen(q.collection, q.data)}`,
+      );
+    const rechazoDe = (p: Promise<unknown>) =>
+      p.then(
+        () => null,
+        (e: Error) => e.message,
+      );
+
+    it('el proceso muere tras el commit: la cola ya estaba en disco, y al volver lo restaurado sube a la cuenta', async () => {
+      const uid = 'u-668-muere';
+      const A = await aSincronizado(uid);
+      // El `multiSet` del respaldo (el que lleva el mazo) no vuelve: el disco
+      // queda como si el proceso muriera ahí, con el commit de SQLite hecho.
+      let abrir!: () => void;
+      const puerta = new Promise<void>(r => (abrir = r));
+      let enLaPuerta = false;
+      const quitar = puertaEnMultiSet(MAZO, async () => {
+        enLaPuerta = true;
+        await puerta;
+      });
+      const importando = importBackup(respaldo(ayer));
+      try {
+        for (let k = 0; k < 20 && !enLaPuerta; k++) await settle();
+        relojes.sello = selloDe();
+        const alMorir = {
+          enLaPuerta,
+          local: await estadoA(),
+          enDisco: await colaEnDisco(),
+          // El motor está en línea: lo encolado espera a que el import
+          // termine de escribir (el mazo todavía no está en disco).
+          subidas: mockDocSets.length,
+        };
+        // Reinicio: otro motor, sobre el mismo disco.
+        A.stop();
+        await settle();
+        const A2 = motorA();
+        await A2.start(uid);
+        await settle();
+        await vaciar(A2);
+        const alVolver = {
+          local: await estadoA(),
+          cola: estadoCola(A2),
+          nube: await estadoNube(uid),
+        };
+        A2.stop();
+        await settle();
+        const B = estadoOtro(
+          await otroTelefono(uid, haceUnaHora, copias('N', haceUnaHora)),
+        );
+
+        // Antes: la cola en disco vacía, y tras el reinicio A con W@sello y
+        // la nube y el otro con N para siempre.
+        expect({alMorir, alVolver, B}).toEqual({
+          alMorir: {
+            enLaPuerta: true, // CONTROL: el import esperaba tras el commit
+            local: {...todas('W@sello'), memoryCards: 'N@haceUnaHora'},
+            enDisco: COLECCIONES.map(c => `${uid}/${c}=W@sello`),
+            subidas: 0,
+          },
+          alVolver: {
+            local: todas('W@sello'),
+            cola: [],
+            nube: todas('W@sello'),
+          },
+          B: {...todas('W@sello'), conflictos: []},
+        });
+      } finally {
+        abrir();
+        await importando.catch(() => undefined);
+        quitar();
+      }
+    });
+
+    it('el motor no puede tomar el lote: el import se rechaza y no deja ninguna fila sellada', async () => {
+      const uid = 'u-668-lanza';
+      const A = await aSincronizado(uid);
+      const motor = A as unknown as Record<string, unknown>;
+      const lanza = () => {
+        throw new Error('el motor no encola');
+      };
+      // Los dos caminos: el de antes (`queueWrites`, tras el commit) y el de
+      // ahora.
+      motor.queueWrites = lanza;
+      motor.queueRestored = lanza;
+      const rechazo = await rechazoDe(importBackup(respaldo(ayer)));
+      delete motor.queueWrites;
+      delete motor.queueRestored;
+      await settle();
+      await vaciar(A);
+
+      // Antes: A con W@sello, nada en cola y la nube con N (la sonda S1).
+      expect({
+        rechazo,
+        local: await estadoA(),
+        cola: estadoCola(A),
+        nube: await estadoNube(uid),
+      }).toEqual({
+        rechazo: 'el motor no encola',
+        local: todas('N@haceUnaHora'),
+        cola: [],
+        nube: todas('N@haceUnaHora'),
+      });
+      A.stop();
+    });
+
+    it('la cuenta cambia mientras el import escribe, antes de encolar: se rechaza, y no queda nada sellado sin cola', async () => {
+      const ana = 'u-668-ana';
+      const beto = 'u-668-beto';
+      await yaSincronizado(beto, haceUnaHora);
+      const A = await aSincronizado(ana);
+      // La puerta: dentro de la transacción, antes de encolar (como la S5).
+      let enLaPuerta = false;
+      const run = sqlite.runAsync.bind(sqlite);
+      sqlite.runAsync = async (sql: string, params?: unknown[]) => {
+        const r = await run(sql, params);
+        if (!enLaPuerta && sql.includes('DELETE FROM favorites')) {
+          enLaPuerta = true;
+          A.stop();
+          await A.start(beto);
+          await settle();
+        }
+        return r;
+      };
+      const rechazo = await rechazoDe(importBackup(respaldo(ayer)));
+      sqlite.runAsync = run;
+      await settle();
+      await vaciar(A);
+
+      // Antes: el import terminaba, A con W@sello y nada en cola: las filas
+      // de Ana no subían nunca.
+      expect({
+        enLaPuerta,
+        rechazo,
+        local: await estadoA(),
+        cola: estadoCola(A),
+        subidas: mockDocSets.length,
+        nubeAna: await estadoNube(ana),
+        nubeBeto: await estadoNube(beto),
+      }).toEqual({
+        enLaPuerta: true, // CONTROL
+        rechazo:
+          'SyncEngine: the account of the queue changed during the restore',
+        local: todas('N@haceUnaHora'),
+        cola: [],
+        subidas: 0,
+        nubeAna: todas('N@haceUnaHora'),
+        nubeBeto: todas(null),
+      });
+      A.stop();
+    });
+
+    it('la cola no llega al disco: el import se rechaza, sin escribir nada y sin dejar nada en cola', async () => {
+      const uid = 'u-668-disco';
+      const A = await aSincronizado(uid);
+      let rechazadas = 0;
+      const quitar = puertaEnMultiSet(QUEUE_KEY, async () => {
+        rechazadas += 1;
+        throw new Error('disco lleno');
+      });
+      const rechazo = await rechazoDe(importBackup(respaldo(ayer)));
+      quitar();
+      await settle();
+      await vaciar(A);
+
+      expect({
+        rechazadas,
+        rechazo,
+        local: await estadoA(),
+        cola: estadoCola(A),
+        enDisco: await colaEnDisco(),
+        subidas: mockDocSets.length,
+      }).toEqual({
+        rechazadas: 1, // CONTROL: fue la escritura de la cola la que falló
+        rechazo: 'SyncEngine: the restore did not reach the queue on disk',
+        local: todas('N@haceUnaHora'),
+        cola: [],
+        enDisco: [],
+        subidas: 0,
+      });
+      A.stop();
+    });
+
+    it('el commit falla después de encolar: lo encolado se retira, y vuelve a la cola lo que cada doc tenía esperando', async () => {
+      const uid = 'u-668-commit';
+      const A = await aSincronizado(uid);
+      A.__setOnlineForTests(false);
+      // Sin red, el usuario borra el favorito y el subrayado: dos lápidas.
+      await bibleDB.removeFavorite(FAV_ID);
+      A.queueDelete('favorites', FAV_ID, remotos('N', haceUnaHora).favorites);
+      await highlightsSyncAdapter.applyRemoteDelete(SUB_ID);
+      A.queueDelete('highlights', SUB_ID, remotos('N', haceUnaHora).highlights);
+      await settle();
+      const lapidas = cola(A).map(q => [q.collection, q.data.deleted]);
+      let enLaPuerta: string[] = [];
+      sqlite.antesDelCommit = async () => {
+        sqlite.antesDelCommit = null;
+        enLaPuerta = cola(A).map(q => `${q.collection}=${q.data.deleted}`);
+        throw new Error('el commit falla');
+      };
+      const rechazo = await rechazoDe(importBackup(respaldo(ayer)));
+      await settle();
+      const trasElRechazo = cola(A).map(q => [q.collection, q.data.deleted]);
+      const enDisco = (
+        JSON.parse((await AsyncStorage.getItem(QUEUE_KEY)) ?? '[]') as Cola
+      ).map(q => [q.collection, q.data.deleted]);
+      A.__setOnlineForTests(true);
+      await vaciar(A);
+      const nubeFav = await nube(uid, 'favorites', FAV_ID);
+      const nubeSub = await nube(uid, 'highlights', SUB_ID);
+
+      expect({
+        enLaPuerta,
+        rechazo,
+        trasElRechazo,
+        enDisco,
+        local: await estadoA(),
+        nube: [
+          nubeFav?.deleted,
+          nubeSub?.deleted,
+          (await estadoNube(uid)).notes,
+          (await estadoNube(uid)).memoryCards,
+        ],
+      }).toEqual({
+        // CONTROL: en la puerta las cuatro entradas del import ocupaban la
+        // cola, y las dos lápidas estaban reemplazadas.
+        enLaPuerta: [
+          'favorites=false',
+          'highlights=false',
+          'notes=false',
+          'memoryCards=false',
+        ],
+        rechazo: 'el commit falla',
+        trasElRechazo: lapidas,
+        enDisco: lapidas,
+        local: {
+          favorites: null,
+          notes: 'N@haceUnaHora',
+          highlights: null,
+          memoryCards: 'N@haceUnaHora',
+        },
+        // Los borrados del usuario suben; nada del respaldo.
+        nube: [true, true, 'N@haceUnaHora', 'N@haceUnaHora'],
+      });
+      expect(lapidas).toEqual([
+        ['favorites', true],
+        ['highlights', true],
+      ]);
+      A.stop();
+    });
+
+    // R9-671 (rC9) — la guarda «el mazo no sube si AsyncStorage falló» no
+    // tenía prueba (374 de 374 verdes sin ella). El mazo vive en AsyncStorage:
+    // subido con su escritura local fallida, la nube quedaba adelante de lo
+    // que el teléfono tiene. Desde R9-668 la guarda es retirar sus entradas.
+    describe('R9-671 rC9 — el `multiSet` del respaldo falla', () => {
+      const subidasDelMazo = () =>
+        mockDocSets
+          .filter(s => s.path.endsWith('/memoryCards'))
+          .map(s => resumen('memoryCards', s.data as Data));
+
+      it('el mazo no sube (el teléfono no lo tiene), y lo de SQLite sí', async () => {
+        const uid = 'u-671-rc9';
+        const A = await aSincronizado(uid);
+        let fallos = 0;
+        let subidasAntesDelFallo = -1;
+        const quitar = puertaEnMultiSet(MAZO, async () => {
+          fallos += 1;
+          // El `multiSet` tarda en fallar, y el motor (en línea) tiene tiempo
+          // de sobra para vaciar la cola: lo encolado espera al import.
+          await vaciar(A);
+          subidasAntesDelFallo = mockDocSets.length;
+          throw new Error('disco lleno');
+        });
+        const res = await importBackup(respaldo(ayer));
+        quitar();
+        await vaciar(A);
+        relojes.sello = selloDe();
+
+        expect({
+          fallos,
+          subidasAntesDelFallo,
+          fallo: res.asyncStorageWriteFailed,
+          local: await estadoA(),
+          cola: estadoCola(A),
+          nube: await estadoNube(uid),
+          subidasDelMazo: subidasDelMazo(),
+        }).toEqual({
+          fallos: 1, // CONTROL: falló el `multiSet` del respaldo, no la cola
+          subidasAntesDelFallo: 0,
+          fallo: true,
+          local: {...todas('W@sello'), memoryCards: 'N@haceUnaHora'},
+          cola: [],
+          // CONTROL: lo de SQLite subió, con el motor en línea todo el rato.
+          nube: {...todas('W@sello'), memoryCards: 'N@haceUnaHora'},
+          subidasDelMazo: [],
+        });
+        A.stop();
+      });
+
+      it('y la edición de la tarjeta que esperaba en la cola sigue ahí, y sube ella', async () => {
+        const uid = 'u-671-rc9-edicion';
+        const A = await aSincronizado(uid);
+        A.__setOnlineForTests(false);
+        // Sin red, el usuario repasó la tarjeta hace cinco minutos.
+        relojes.hace5min = T0 - 5 * 60_000;
+        const repasada = remotos('L', relojes.hace5min).memoryCards;
+        await mazoEspejo.applyRemoteUpsert(CARTA_ID, repasada as never);
+        A.queueWrite('memoryCards', CARTA_ID, repasada);
+        await settle();
+        const quitar = puertaEnMultiSet(MAZO, async () => {
+          throw new Error('disco lleno');
+        });
+        const res = await importBackup(respaldo(ayer));
+        quitar();
+        await settle();
+        relojes.sello = selloDe();
+        const sinRed = estadoCola(A);
+        A.__setOnlineForTests(true);
+        await vaciar(A);
+
+        expect({
+          fallo: res.asyncStorageWriteFailed,
+          sinRed,
+          local: await estadoA(),
+          nube: await estadoNube(uid),
+          subidasDelMazo: subidasDelMazo(),
+        }).toEqual({
+          fallo: true,
+          sinRed: [
+            `${uid}/memoryCards=L@hace5min`,
+            `${uid}/favorites=W@sello`,
+            `${uid}/notes=W@sello`,
+            `${uid}/highlights=W@sello`,
+          ],
+          local: {...todas('W@sello'), memoryCards: 'L@hace5min'},
+          nube: {...todas('W@sello'), memoryCards: 'L@hace5min'},
+          subidasDelMazo: ['L@hace5min'],
+        });
+        A.stop();
+      });
+    });
+  });
+
+  // R9-669 — la transacción del import no es exclusiva (R9-31, aceptado): un
+  // snapshot que el motor aplicaba ADENTRO, entre el `DELETE` y el `INSERT`
+  // de un doc que el respaldo trae, hacía fallar el import entero (`UNIQUE
+  // constraint failed`), y lo aplicado adentro se iba con el rollback con el
+  // cursor ya avanzado (la sonda S5 del revisor C). Ahora el motor no aplica
+  // nada de la nube al almacén mientras el import lo reemplaza: espera.
+  describe('R9-669 — el motor no aplica nada de la nube mientras el import reemplaza el almacén', () => {
+    const rechazoDe = (p: Promise<unknown>) =>
+      p.then(
+        () => null,
+        (e: Error) => e.message,
+      );
+    /** Una puerta dentro de la transacción: tras la primera sentencia que
+     *  contiene `sql`, con ella ya corrida. */
+    function puertaTras(sql: string, hacer: () => Promise<void>): () => void {
+      const run = sqlite.runAsync.bind(sqlite);
+      let usada = false;
+      sqlite.runAsync = async (texto: string, params?: unknown[]) => {
+        const r = await run(texto, params);
+        if (!usada && texto.includes(sql)) {
+          usada = true;
+          await hacer();
+        }
+        return r;
+      };
+      return () => {
+        sqlite.runAsync = run;
+      };
+    }
+
+    it.each([
+      ['dentro de la ventana de 30 s', 20_000],
+      ['fuera de la ventana', 4 * 60_000],
+    ])(
+      'un `start()` entre el DELETE y el INSERT de favoritos, con una edición del otro por llegar (%s): el import no falla',
+      async (_titulo, hace) => {
+        const uid = `u-669-s5-${hace}`;
+        await localA('N', haceUnaHora);
+        enNube(uid, 'N', haceUnaHora);
+        await yaSincronizado(uid, haceUnaHora);
+        await AsyncStorage.setItem(LOCAL_STORE_OWNER_KEY, uid);
+        relojes.reciente = T0 - hace;
+        enNube(uid, 'N2', relojes.reciente);
+        const A = motorA();
+        let enLaPuerta: unknown = null;
+        const quitar = puertaTras('DELETE FROM favorites', async () => {
+          await A.start(uid);
+          await settle();
+          enLaPuerta = {
+            entregas: mockDelivered.filter(d => d.via === 'attach').length,
+            local: await estadoA(),
+          };
+        });
+        const rechazo = await rechazoDe(importBackup(respaldo(ayer)));
+        quitar();
+        await settle();
+        await vaciar(A);
+        const f = filaFavorito(sqlite, FAV_ID);
+        if (f?.note?.startsWith('W')) relojes.sello = f.updatedAt;
+        const a = {
+          local: await estadoA(),
+          cola: estadoCola(A),
+          nube: await estadoNube(uid),
+          conflictos: A.__getConflictsForTests().map(c => c.collection),
+        };
+        A.stop();
+        await settle();
+        const B = estadoOtro(
+          await otroTelefono(
+            uid,
+            relojes.reciente,
+            copias('N2', relojes.reciente),
+          ),
+        );
+
+        // Antes: `UNIQUE constraint failed: favorites.id`, las tres filas de
+        // SQLite de vuelta en N (N2 deshecha con el rollback, el cursor ya en
+        // `reciente`) y el mazo con N2.
+        const dentro = hace < 30_000;
+        expect({enLaPuerta, rechazo, a, B}).toEqual({
+          enLaPuerta: {
+            // CONTROL: los cuatro docs del otro llegaron con la transacción
+            // abierta, y ninguno tocó el almacén (el favorito, ya borrado).
+            entregas: 4,
+            local: {...todas('N@haceUnaHora'), favorites: null},
+          },
+          rechazo: null,
+          a: {
+            local: todas('W@sello'),
+            cola: [],
+            nube: todas('W@sello'),
+            // Una edición del otro 20 s antes de restaurar: conflicto (como
+            // con el `start()` antes del commit); de hace 4 min, LWW.
+            conflictos: dentro ? ['favorites', 'notes', 'highlights'] : [],
+          },
+          B: dentro
+            ? {
+                ...todas('N2@reciente'),
+                memoryCards: 'W@sello',
+                conflictos: ['favorites', 'notes', 'highlights'],
+              }
+            : {...todas('W@sello'), conflictos: []},
+        });
+      },
+    );
+
+    it('el import espera al cambio de la nube que se estaba aplicando cuando empezó', async () => {
+      const uid = 'u-669-en-vuelo';
+      const A = await aSincronizado(uid);
+      relojes.hace4min = T0 - 4 * 60_000;
+      // La escritura local del favorito que llega tarda: el motor ya leyó la
+      // copia local (N) y decidió por LWW.
+      let abrir!: () => void;
+      const puerta = new Promise<void>(r => (abrir = r));
+      const real = favoritosEspejo.applyRemoteUpsert;
+      let enVuelo = false;
+      favoritosEspejo.applyRemoteUpsert = async (id, data) => {
+        enVuelo = true;
+        await puerta;
+        return real(id, data);
+      };
+      const sentencias: string[] = [];
+      const run = sqlite.runAsync.bind(sqlite);
+      sqlite.runAsync = async (sql: string, params?: unknown[]) => {
+        sentencias.push(sql);
+        return run(sql, params);
+      };
+      let antesDeAbrir: unknown = null;
+      try {
+        escribeOtro(
+          uid,
+          'favorites',
+          FAV_ID,
+          remotos('N2', relojes.hace4min).favorites,
+        );
+        await settle();
+        // Sin esperar al import (REGLAS, S57): tiene que quedar detrás.
+        const importando = importBackup(respaldo(ayer));
+        await settle();
+        antesDeAbrir = {
+          enVuelo,
+          borrados: sentencias.filter(s => s.includes('DELETE FROM')).length,
+        };
+        abrir();
+        await importando;
+      } finally {
+        abrir();
+        favoritosEspejo.applyRemoteUpsert = real;
+        sqlite.runAsync = run;
+      }
+      await vaciar(A);
+      relojes.sello = selloDe();
+
+      // Sin la espera, la escritura de N2 (decidida contra N) caía después
+      // sobre la fila restaurada: A con N2 y la nube con W.
+      expect({
+        antesDeAbrir,
+        local: await estadoA(),
+        nube: await estadoNube(uid),
+      }).toEqual({
+        // CONTROL: el cambio estaba a medio aplicar, y el import no había
+        // borrado nada todavía.
+        antesDeAbrir: {enVuelo: true, borrados: 0},
+        local: todas('W@sello'),
+        nube: todas('W@sello'),
+      });
+      A.stop();
+    });
+
+    it('lo que llega durante la transacción no se pierde si el import falla: se aplica después del rollback', async () => {
+      const uid = 'u-669-rollback';
+      const A = await aSincronizado(uid);
+      // El otro teléfono escribe una nota de OTRO versículo con la transacción
+      // abierta; después, el commit falla.
+      const OTRA = 'vnote:John:3:17';
+      relojes.haceUnMinuto = T0 - 60_000;
+      let enLaPuerta: unknown = null;
+      sqlite.antesDelCommit = async () => {
+        sqlite.antesDelCommit = null;
+        escribeOtro(uid, 'notes', OTRA, {
+          ...notaRemota('N2: otra nota', relojes.haceUnMinuto, ayer),
+          verse: 17,
+        });
+        await settle();
+        enLaPuerta = {
+          entregas: mockDelivered.filter(d => d.via === 'fire').length,
+          otra: filaNota(sqlite, OTRA),
+        };
+        throw new Error('el commit falla');
+      };
+      // Las entregas de antes de la puerta no cuentan.
+      mockDelivered.length = 0;
+      const rechazo = await rechazoDe(importBackup(respaldo(ayer)));
+      await settle();
+      const otra = filaNota(sqlite, OTRA);
+
+      // Antes: la nota se aplicaba adentro, se iba con el rollback, y el
+      // cursor de notas ya estaba en su reloj.
+      expect({
+        enLaPuerta,
+        rechazo,
+        otra: otra && `${otra.note}@${reloj(otra.updatedAt)}`,
+        local: await estadoA(),
+      }).toEqual({
+        // CONTROL: llegó con la transacción abierta, y no tocó el almacén.
+        enLaPuerta: {entregas: 1, otra: null},
+        rechazo: 'el commit falla',
+        otra: 'N2: otra nota@haceUnMinuto',
+        local: todas('N@haceUnaHora'),
+      });
+      A.stop();
+    });
+
+    it('un borrado real en la nube que llega durante la transacción no se lleva la fila recién restaurada', async () => {
+      const uid = 'u-669-borrado';
+      const A = await aSincronizado(uid);
+      let entregas = 0;
+      const quitar = puertaTras('INSERT INTO favorites', async () => {
+        mockDelivered.length = 0;
+        // Un borrado de verdad (no una lápida): el doc deja la nube.
+        coleccion(uid, 'favorites').__fire([
+          {
+            type: 'removed',
+            doc: {
+              id: docIdDe(FAV_ID),
+              exists: true,
+              data: () => remotos('N', haceUnaHora).favorites,
+            },
+          },
+        ]);
+        await settle();
+        entregas = mockDelivered.filter(d => d.type === 'removed').length;
+      });
+      const rechazo = await rechazoDe(importBackup(respaldo(ayer)));
+      quitar();
+      await settle();
+      await vaciar(A);
+      const f = filaFavorito(sqlite, FAV_ID);
+      if (f?.note?.startsWith('W')) relojes.sello = f.updatedAt;
+
+      // Antes: el borrado se aplicaba adentro, sobre la fila recién insertada
+      // (su escritura todavía no estaba en cola): A sin el favorito, y la nube
+      // con el restaurado.
+      expect({
+        entregas,
+        rechazo,
+        local: await estadoA(),
+        cola: estadoCola(A),
+        nube: await estadoNube(uid),
+      }).toEqual({
+        entregas: 1, // CONTROL
+        rechazo: null,
+        local: todas('W@sello'),
+        cola: [],
+        nube: todas('W@sello'),
+      });
+      A.stop();
+    });
+  });
+
+  // R9-663 — la regla está en `SyncEngine.test.ts`, con un adapter de mapa
+  // que devuelve el reloj tal cual lo recibió. Aquí, sobre el almacén real:
+  // la marca solo sirve si cada adapter devuelve el reloj que trajo la copia
+  // (las notas lo guardan como texto ISO en SQLite).
+  describe('R9-663 — con los adapters reales, dos escrituras del otro a menos de 30 s', () => {
+    it('la segunda entra por LWW en las cuatro colecciones, sin conflicto; editada aquí la fila, sí es conflicto', async () => {
+      const uid = 'u-663-reales';
+      const A = await aSincronizado(uid);
+      relojes.hace10min = T0 - 10 * 60_000;
+      relojes.cincoSegDespues = relojes.hace10min + 5_000;
+      relojes.diezSegDespues = relojes.hace10min + 10_000;
+      enNube(uid, 'N2', relojes.hace10min);
+      await settle();
+      const trasLaPrimera = {
+        local: await estadoA(),
+        conflictos: A.__getConflictsForTests().map(c => c.collection),
+      };
+      enNube(uid, 'L', relojes.cincoSegDespues);
+      await settle();
+      const trasLaSegunda = {
+        local: await estadoA(),
+        conflictos: A.__getConflictsForTests().map(c => c.collection),
+      };
+      // CONTROL — la ventana sigue viva sobre este almacén: la nota se edita
+      // aquí (su reloj ya no es el de la copia que bajó), y el otro escribe
+      // otra vez a 5 s.
+      await notesSyncAdapter.applyRemoteUpsert(
+        NOTA_ID,
+        notaRemota(
+          'W: la edité yo',
+          relojes.cincoSegDespues + 1,
+          ayer,
+        ) as never,
+      );
+      enNube(uid, 'W2', relojes.diezSegDespues);
+      await settle();
+
+      // Antes: tres conflictos tras la segunda, con «lo mío» = N2.
+      expect({
+        trasLaPrimera,
+        trasLaSegunda,
+        alFinal: A.__getConflictsForTests().map(c => [
+          c.collection,
+          c.localVersion.note,
+        ]),
+        subidas: mockDocSets.length,
+      }).toEqual({
+        // CONTROL: la primera se aplicó en las cuatro.
+        trasLaPrimera: {local: todas('N2@hace10min'), conflictos: []},
+        trasLaSegunda: {local: todas('L@cincoSegDespues'), conflictos: []},
+        alFinal: [['notes', 'W: la edité yo']],
+        subidas: 0,
+      });
+      A.stop();
     });
   });
 });

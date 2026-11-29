@@ -30,7 +30,7 @@ import {
   type NoteSortOrder,
 } from '@lib/notes/noteFilter';
 import {logger} from '@lib/utils/logger';
-import {getBookByName} from '@/constants/bible';
+import {BIBLE_VERSIONS, getBookByName} from '@/constants/bible';
 import {getSyncEngine} from '@lib/sync';
 import {buildNoteRemotePayload} from '@lib/sync/adapters/notes';
 
@@ -103,26 +103,44 @@ export default function NotesScreen() {
     );
   }
 
-  // The book name follows the READING version's language (RVR1960 → "Juan"), so
-  // saved notes read the same as the rest of the app, regardless of which
-  // version was active when the note was created.
-  function localizeBook(book: string): string {
+  // R9-56 — the book is named in the language of the note's QUOTE: the verse
+  // under the reference is frozen in the version the note was written in, and
+  // «John 3:16» over «Porque de tal manera amó Dios…» read as a mistake (it
+  // is also what the share image publishes). The note says its version
+  // (`Note.version`, looked up in the whole catalog: the version need not be
+  // installed here). A note that does not say it (written before the field,
+  // with a quote no installed version has word for word), or names a version
+  // the catalog does not know, follows the READING version's language, as
+  // every note did before.
+  function localizeBook(book: string, quotedIn?: string | null): string {
     const info = getBookByName(book);
     if (!info) return book;
-    return selectedVersion.language === 'es' ? info.name : info.nameEn;
+    const quoteVersion = quotedIn
+      ? BIBLE_VERSIONS.find(v => v.id.toLowerCase() === quotedIn.toLowerCase())
+      : undefined;
+    const bookLanguage = quoteVersion?.language ?? selectedVersion.language;
+    return bookLanguage === 'es' ? info.name : info.nameEn;
   }
 
+  // R9-56 — and a quote of several verses says where it ends («Juan 3:16-18»).
   function referenceOf(note: Note): string {
-    return `${localizeBook(note.book)} ${note.chapter}:${note.verse}`;
+    const range =
+      typeof note.verseEnd === 'number' && note.verseEnd > note.verse
+        ? `-${note.verseEnd}`
+        : '';
+    return `${localizeBook(note.book, note.version)} ${note.chapter}:${note.verse}${range}`;
   }
 
   // Lista mostrada: búsqueda (acento-insensible, sobre referencia + versículo +
   // nota) y orden, derivadas vía useMemo — sin estado que pueda desincronizarse.
+  // R9-56 — the haystack holds the reference as shown AND the book in the
+  // reading version's language: «John» still finds, reading in English, the
+  // note that now shows «Juan 3:16».
   const displayedNotes = useMemo(() => {
     const filtered = searchNotes(
       notes,
       query,
-      n => `${referenceOf(n)} ${n.text} ${n.note}`,
+      n => `${referenceOf(n)} ${localizeBook(n.book)} ${n.text} ${n.note}`,
     );
     return sortNotes(
       filtered,
@@ -273,7 +291,7 @@ export default function NotesScreen() {
 
               <View style={styles.noteHeaderText}>
                 <Text style={[styles.noteReference, {color: colors.success}]}>
-                  {localizeBook(item.book)} {item.chapter}:{item.verse}
+                  {referenceOf(item)}
                 </Text>
                 <Text style={[styles.noteDate, {color: colors.textSecondary}]}>
                   {new Date(item.updatedAt).toLocaleDateString(
