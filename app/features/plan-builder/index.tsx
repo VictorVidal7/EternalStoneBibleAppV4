@@ -301,11 +301,19 @@ export default function PlanBuilderScreen() {
       // Editing rebuilds the plan under a fresh content-derived id. Carry the
       // progress (and its original start date) to the new id — by chapter,
       // R9-653 — then replace the old entry in one atomic write so the two
-      // ids can't clobber each other.
-      if (plan.id !== editId) {
-        await migratePlanProgress(editId, plan.id, plan.duration, plan.days);
+      // ids can't clobber each other. R9-146 (6-1) — the old progress goes
+      // only AFTER the list: a process that dies after the copy leaves the
+      // old plan with its days (its new id's copy is a «plan not in the
+      // list», which a later edit or arrival discards); one that dies after
+      // the list leaves the new plan with its days.
+      const rebuilt = plan.id !== editId;
+      if (rebuilt) {
+        await migratePlanProgress(editId, plan.id, plan.duration, plan.days, {
+          keepSource: true,
+        });
       }
       await replaceCustomPlan(editId, plan);
+      if (rebuilt) await clearPlanProgress(editId);
       toast.success(tb.updated);
       // R9-507 — the builder was pushed from the plan screen: go BACK to it
       // with the new id. A `replace` from the root Stack stacked a second

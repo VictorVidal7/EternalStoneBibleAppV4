@@ -92,12 +92,16 @@ interface ReadingPlanProgressContextType {
    * the list, the days travel by CHAPTER (`carryCompletedDays`): a new day is
    * done only if every chapter of it sat in a completed old day. Without
    * them, by day number as before.
+   * With `keepSource` the `fromId` entry stays (R9-146, 6-1): an edit copies
+   * the progress, writes the plan list, and only then drops the old entry
+   * (`clearPlanProgress`), so dying between the writes loses no day.
    */
   migratePlanProgress: (
     fromId: string,
     toId: string,
     toDuration: number,
     toDays?: readonly CarryDay[],
+    opts?: {keepSource?: boolean},
   ) => Promise<void>;
   /**
    * Records that a chapter was read and auto-completes any plan day whose
@@ -377,6 +381,7 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
       toId: string,
       toDuration: number,
       toDays?: readonly CarryDay[],
+      opts?: {keepSource?: boolean},
     ) => {
       if (unreadRef.current) await ensureRead();
       const base = progressRef.current;
@@ -429,7 +434,7 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
       if (stamps.length > 0) merged.completedAt = stamps[0];
       else delete merged.completedAt;
       const next = {...base, [toId]: merged};
-      delete next[fromId];
+      if (!opts?.keepSource) delete next[fromId];
       await persist(next);
     },
     [ensureRead, persist],
