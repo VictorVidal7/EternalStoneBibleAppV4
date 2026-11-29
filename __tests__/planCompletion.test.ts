@@ -112,4 +112,40 @@ describe('carryCompletedDays', () => {
       droppedReadings: 0,
     });
   });
+
+  // Revisor P, 6-2 — the same chapter on two days, only day 2 marked: a
+  // rename (the same days) moved the mark to day 1, without a word.
+  it('a rename keeps the mark on the day that has it, with a chapter on two days', () => {
+    const dup = [day(1, 1), day(2, 1), day(3, 2)];
+    expect(carryCompletedDays(dup, [2], dup)).toEqual({
+      completedDays: [2],
+      droppedReadings: 0,
+    });
+    expect(carryCompletedDays(dup, [2, 3], dup)).toEqual({
+      completedDays: [2, 3],
+      droppedReadings: 0,
+    });
+  });
+
+  it('a rebuild still carries by chapter after the days that stayed', () => {
+    // Day 2 stays as it was; day 1's chapter moves to a new day 3.
+    const from = [day(1, 1), day(2, 1), day(3, 2)];
+    const to = [day(1, 3), day(2, 1), day(3, 1)];
+    expect(carryCompletedDays(from, [1, 2], to)).toEqual({
+      completedDays: [2, 3],
+      droppedReadings: 0,
+    });
+  });
+
+  it('every curated plan, laid out the same, keeps each marked day', () => {
+    const {READING_PLANS} = require('../src/constants/reading-plans');
+    for (const p of READING_PLANS as {id: string; days: CarryDay[]}[]) {
+      for (const d of p.days) {
+        expect([p.id, carryCompletedDays(p.days, [d.day], p.days)]).toEqual([
+          p.id,
+          {completedDays: [d.day], droppedReadings: 0},
+        ]);
+      }
+    }
+  });
 });

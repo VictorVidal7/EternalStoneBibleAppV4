@@ -68,9 +68,13 @@ export function carryCompletedDays(
     `${r.book}:${r.chapter}:${r.verses ?? ''}`;
   const done = new Set(completedDays);
   const marked = new Map<string, number>();
+  // The same readings, in any order: a day's identity for the first pass.
+  const signature = (d: CarryDay) => d.readings.map(key).sort().join('|');
+  const doneSignature = new Map<number, string>();
   let total = 0;
   for (const day of fromDays) {
     if (!done.has(day.day)) continue;
+    doneSignature.set(day.day, signature(day));
     for (const r of day.readings) {
       marked.set(key(r), (marked.get(key(r)) ?? 0) + 1);
       total++;
@@ -78,16 +82,26 @@ export function carryCompletedDays(
   }
   const carried: number[] = [];
   let used = 0;
-  for (const day of toDays) {
-    if (day.readings.length === 0) continue;
+  const take = (day: CarryDay): boolean => {
     const need = new Map<string, number>();
     for (const r of day.readings) need.set(key(r), (need.get(key(r)) ?? 0) + 1);
     const fits = [...need].every(([k, n]) => (marked.get(k) ?? 0) >= n);
-    if (!fits) continue;
+    if (!fits) return false;
     for (const [k, n] of need) marked.set(k, (marked.get(k) ?? 0) - n);
     used += day.readings.length;
     carried.push(day.day);
+    return true;
+  };
+  // First, a marked day that is still there — same number, same readings —
+  // keeps its own marks. Greedy in order alone, a chapter listed on days 1
+  // and 2 with only day 2 marked moved the mark to day 1 on a rename.
+  const pending: CarryDay[] = [];
+  for (const day of toDays) {
+    if (day.readings.length === 0) continue;
+    const same = doneSignature.get(day.day) === signature(day);
+    if (!(same && take(day))) pending.push(day);
   }
+  for (const day of pending) take(day);
   return {
     completedDays: carried.sort((a, b) => a - b),
     droppedReadings: total - used,
