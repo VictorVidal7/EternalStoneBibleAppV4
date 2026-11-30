@@ -161,8 +161,22 @@ export const FavoritesProvider: FC<{children: ReactNode}> = ({children}) => {
   // render, so it lags SQLite until then; `getLocal` and `pullAllLocal` read
   // the rows instead (R9-210, R9-214).
   const favoritesRef = useRef<Favorite[]>([]);
+  // R9-466 — the verses (`verseId`) being saved right now. A double tap on a
+  // heart calls `addFavorite` twice from the same render, and its duplicate
+  // check reads the `favorites` of that render: both passed and the verse was
+  // saved twice. A verse leaves the set when its save fails, or once the new
+  // favorite has rendered (`savedAwaitingRender`): until then a tap from an
+  // older render still has a `favorites` without it. Not a UNIQUE index on
+  // the table (decided in session 194): that migration would silently drop a
+  // remote favorite with the same verse.
+  const savingVerseIds = useRef(new Set<string>());
+  const savedAwaitingRender = useRef<string[]>([]);
   useEffect(() => {
     favoritesRef.current = favorites;
+    for (const verseId of savedAwaitingRender.current) {
+      savingVerseIds.current.delete(verseId);
+    }
+    savedAwaitingRender.current = [];
   }, [favorites]);
 
   useEffect(() => {
@@ -333,6 +347,7 @@ export const FavoritesProvider: FC<{children: ReactNode}> = ({children}) => {
     tags: string[] = [],
     note?: string,
   ): Promise<void> {
+    let savingVerseId: string | null = null;
     try {
       // Canonicalize the book identity so a verse is keyed the same way no
       // matter how the user got here (RVR1960 "Génesis" vs KJV "Genesis" vs a
@@ -341,15 +356,17 @@ export const FavoritesProvider: FC<{children: ReactNode}> = ({children}) => {
       const book = canonicalBookName(verse.book);
       const verseId = `${book}_${verse.chapter}_${verse.verse}`;
 
-      // Verificar si ya existe
+      // Verificar si ya existe (o si se está guardando: R9-466)
       const existing = favorites.find(f => f.verseId === verseId);
-      if (existing) {
+      if (existing || savingVerseIds.current.has(verseId)) {
         logger.warn('Favorite already exists', {
           component: 'FavoritesContext',
           verseId,
         });
         return;
       }
+      savingVerseIds.current.add(verseId);
+      savingVerseId = verseId;
 
       const favorite: Favorite = {
         id: `fav_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
@@ -378,6 +395,8 @@ export const FavoritesProvider: FC<{children: ReactNode}> = ({children}) => {
         }
       }
       setFavorites(prev => [favorite, ...prev]);
+      savedAwaitingRender.current.push(verseId);
+      savingVerseId = null;
       getSyncEngine()?.queueWrite(
         'favorites',
         favorite.id,
@@ -391,6 +410,7 @@ export const FavoritesProvider: FC<{children: ReactNode}> = ({children}) => {
         rating,
       });
     } catch (error) {
+      if (savingVerseId) savingVerseIds.current.delete(savingVerseId);
       logger.error('Error adding favorite', error as Error, {
         component: 'FavoritesContext',
       });

@@ -10,7 +10,7 @@
  * Para la gloria de Dios Todopoderoso ✨
  */
 
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {
   Modal,
   View,
@@ -28,6 +28,8 @@ import {useLanguage} from '@hooks/useLanguage';
 import {haptics} from '@lib/haptics';
 import {AppText} from '@components/ui/AppText';
 import {useFavorites} from '@context/FavoritesContext';
+import {useToast} from '@context/ToastContext';
+import {ToastHost} from '@context/ToastLayer';
 import {focusTrapProps, a11yHiddenProps} from '@lib/a11y/focusTrap';
 import {
   collectionNames,
@@ -57,6 +59,7 @@ export const AddToCollectionSheet: React.FC<Props> = ({
   const {t} = useLanguage();
   const tc = t.collections;
   const {favorites, updateFavorite} = useFavorites();
+  const toast = useToast();
   const [draft, setDraft] = useState('');
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
@@ -84,18 +87,66 @@ export const AddToCollectionSheet: React.FC<Props> = ({
   const fav = favorites.find(f => f.id === favoriteId);
   const names = collectionNames(favorites);
 
-  const commit = (tags: string[]) => {
+  // R9-519 — the last tag list sent, until its write is back and the screen
+  // rendered it. `updateFavorite` updates the state only after SQLite
+  // answers, so a second quick tap built its list from the `fav.tags` of
+  // before the first and overwrote it (the first collection was lost). Each
+  // tap now builds on top of what was sent; a failed write is dropped. The
+  // list is a head start, not the truth: once the LAST write is back and a
+  // render followed, `fav.tags` rules again, with whatever another device
+  // changed in the same batch (waiting for the screen to EQUAL the list kept
+  // it forever then, and the next tap lost or brought back a collection).
+  const lastSent = useRef<{id: string; tags: string[]; back: boolean} | null>(
+    null,
+  );
+  const [, setWriteBack] = useState(0);
+  useEffect(() => {
+    const sent = lastSent.current;
+    if (sent && (sent.id !== favoriteId || sent.back)) {
+      lastSent.current = null;
+    }
+  });
+  // The favorite the sheet shows now (null when closed). The sheet stays
+  // mounted while the screen changes the favorite it receives, so a write
+  // that fails late may belong to a verse no longer on screen.
+  const shownId = useRef(favoriteId);
+  useEffect(() => {
+    shownId.current = favoriteId;
+  }, [favoriteId]);
+  const currentTags = (): string[] =>
+    lastSent.current && lastSent.current.id === fav?.id
+      ? lastSent.current.tags
+      : (fav?.tags ?? []);
+
+  const commit = (tags: string[], onFail?: () => void) => {
     if (!fav) return;
-    updateFavorite(fav.id, {tags}).catch(() => undefined);
+    const sent = {id: fav.id, tags, back: false};
+    lastSent.current = sent;
+    updateFavorite(fav.id, {tags}).then(
+      () => {
+        // The provider set its state before resolving: the next render shows
+        // this write (and anything batched with it). Ask for that render.
+        if (lastSent.current !== sent) return;
+        sent.back = true;
+        setWriteBack(n => n + 1);
+      },
+      () => {
+        if (lastSent.current === sent) lastSent.current = null;
+        // The chip stays as it was: say why, instead of doing nothing.
+        toast.error(tc.saveError);
+        onFail?.();
+      },
+    );
   };
 
   const toggle = (name: string) => {
     if (!fav) return;
     haptics.tap();
+    const tags = currentTags();
     commit(
-      isInCollection(fav.tags, name)
-        ? removeFromCollection(fav.tags, name)
-        : addToCollection(fav.tags, name),
+      isInCollection(tags, name)
+        ? removeFromCollection(tags, name)
+        : addToCollection(tags, name),
     );
   };
 
@@ -104,7 +155,15 @@ export const AddToCollectionSheet: React.FC<Props> = ({
     const name = normalizeCollectionName(draft);
     if (!name) return;
     haptics.tap();
-    commit(addToCollection(fav.tags, name));
+    const typed = draft;
+    const typedFor = fav.id;
+    commit(addToCollection(currentTags(), name), () => {
+      // Give the name back to retry, unless the user typed something else,
+      // or the sheet was closed or now shows another verse (the name would
+      // land on a verse it was never typed for). The notice still shows.
+      if (shownId.current !== typedFor) return;
+      setDraft(current => (current === '' ? typed : current));
+    });
     setDraft('');
   };
 
@@ -220,6 +279,9 @@ export const AddToCollectionSheet: React.FC<Props> = ({
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
+      {/* The save error fires with the sheet open: drawn here, not behind
+          it in the main window (R9-560). */}
+      <ToastHost />
     </Modal>
   );
 };

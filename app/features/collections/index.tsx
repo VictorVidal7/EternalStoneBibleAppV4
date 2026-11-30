@@ -63,10 +63,11 @@ export default function CollectionsBrowseScreen() {
       // path parser, then useLocalSearchParams), so a single encoding opened
       // «Promesas %41» as «Promesas A». Every name comes back exact (measured
       // with «%», «%25», «/», «?», «#», tildes, emoji); [name].tsx must not
-      // decode again (R9-467).
-      router.push(
-        `/features/collections/${encodeURIComponent(encodeURIComponent(name))}` as never,
-      );
+      // decode again (R9-467). R9-696 — the dot too: encodeURIComponent
+      // leaves it alone, and a segment «.» or «..» is «here» or «up» to the
+      // router, so those collections never opened. «%2E» comes back as «.».
+      const once = encodeURIComponent(name).replace(/\./g, '%2E');
+      router.push(`/features/collections/${encodeURIComponent(once)}` as never);
     },
     [router],
   );
