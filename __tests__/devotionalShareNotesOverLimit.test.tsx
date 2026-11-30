@@ -78,14 +78,17 @@ const mockToast = {
   warning: jest.fn(),
 };
 jest.mock('@context/ToastContext', () => ({useToast: () => mockToast}));
+// R9-159 — ONE object, like the real `useRouter()`: a fresh one per render
+// rebuilds every callback that lists `router` and hides a missing dependency.
+const mockRouter = {
+  push: jest.fn(),
+  replace: jest.fn(),
+  back: jest.fn(),
+  canGoBack: () => true,
+};
 jest.mock('expo-router', () => ({
   Stack: {Screen: () => null},
-  useRouter: () => ({
-    push: jest.fn(),
-    replace: jest.fn(),
-    back: jest.fn(),
-    canGoBack: () => true,
-  }),
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => ({}),
 }));
 jest.mock('@components/FeatureGuideModal', () => ({
@@ -117,6 +120,9 @@ beforeEach(async () => {
   mockToast.error.mockClear();
   mockToast.show.mockClear();
   mockToast.info.mockClear();
+  mockRouter.push.mockClear();
+  mockRouter.replace.mockClear();
+  mockRouter.back.mockClear();
   shareSpy = jest
     .spyOn(Share, 'share')
     .mockResolvedValue({action: 'sharedAction'} as any);

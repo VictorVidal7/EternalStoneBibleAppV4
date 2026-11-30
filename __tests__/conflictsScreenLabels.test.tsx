@@ -7,10 +7,13 @@ import {render} from '@testing-library/react-native';
 import ConflictsScreen from '../app/(tabs)/conflicts';
 import type {ConflictRecord} from '../src/lib/sync/types';
 
+// R9-159 — ONE object, like the real `useRouter()`: a fresh one per render
+// rebuilds every callback that lists `router` and hides a missing dependency.
+const mockRouter = {back: jest.fn(), push: jest.fn()};
 jest.mock('expo-router', () => {
   const ReactActual = require('react');
   return {
-    useRouter: () => ({back: jest.fn(), push: jest.fn()}),
+    useRouter: () => mockRouter,
     // R9-36 — the screen re-reads the local copies on every focus.
     useFocusEffect: (cb: () => void) => ReactActual.useEffect(cb, [cb]),
   };
@@ -69,6 +72,11 @@ jest.mock('@context/SyncEngineContext', () => ({
   useSyncEngineOptional: () => undefined,
   useConflicts: () => [fixtureConflict],
 }));
+
+beforeEach(() => {
+  mockRouter.back.mockClear();
+  mockRouter.push.mockClear();
+});
 
 describe('ConflictsScreen — friendly labels (T16 #4)', () => {
   it('shows the localized collection label, not the raw key', () => {

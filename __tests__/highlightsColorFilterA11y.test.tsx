@@ -33,10 +33,13 @@ const fakeDb = {
 };
 const mockService = new HighlightService(fakeDb as never);
 
+// R9-159 — ONE object, like the real `useRouter()`: a fresh one per render
+// rebuilds every callback that lists `router` and hides a missing dependency.
+const mockRouter = {push: jest.fn(), back: jest.fn()};
 jest.mock('expo-router', () => {
   const React = require('react');
   return {
-    useRouter: () => ({push: jest.fn(), back: jest.fn()}),
+    useRouter: () => mockRouter,
     useFocusEffect: (cb: () => void) => React.useEffect(cb, [cb]),
   };
 });
@@ -104,6 +107,8 @@ function row(id: string, verse: number, color: string): Row {
 }
 
 beforeEach(() => {
+  mockRouter.push.mockClear();
+  mockRouter.back.mockClear();
   table.length = 0;
   table.push(row('h1', 1, '#FFF59D'), row('h2', 2, '#90CAF9'));
 });

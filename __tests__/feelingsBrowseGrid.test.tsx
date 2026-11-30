@@ -20,8 +20,11 @@ import {translations} from '../src/i18n/translations';
 
 jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));
 
+// R9-159 — ONE object, like the real `useRouter()`: a fresh one per render
+// rebuilds every callback that lists `router` and hides a missing dependency.
+const mockRouter = {push: jest.fn(), back: jest.fn()};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({push: jest.fn(), back: jest.fn()}),
+  useRouter: () => mockRouter,
   Stack: {Screen: () => null},
 }));
 
@@ -61,6 +64,11 @@ jest.mock('../src/hooks/useTheme', () => ({
     },
   }),
 }));
+
+beforeEach(() => {
+  mockRouter.push.mockClear();
+  mockRouter.back.mockClear();
+});
 
 describe('FeelingsBrowseScreen — equal card space', () => {
   it('renders all 18 curated feelings as cards', () => {
