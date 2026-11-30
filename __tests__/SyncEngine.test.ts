@@ -2596,6 +2596,126 @@ describe('queueSkipNextBulkPush', () => {
     });
   });
 
+  // R9-692 — el skip no anula la lista de reintento (R9-257) de un push que la
+  // cuenta ya hizo, si el almacen era suyo cuando se pidio el skip. La prueba
+  // de punta a punta: `s197-r9-692-skip-lista-reintento.test.tsx`.
+  it('R9-692 — con el almacen de la cuenta al pedir el skip y su flag en 2, su lista sube; sin el 2, o con otro dueño, no', async () => {
+    const caso = async (
+      nombre: string,
+      o: {
+        flag: string | null;
+        duenoAlPedir: string | null;
+        reclamo?: string;
+        duenoAlArrancar?: string;
+      },
+    ) => {
+      const uid = `uid-692-${nombre}`;
+      const dueno = (v: string | null) => (v === 'la cuenta' ? uid : v);
+      if (o.flag) {
+        await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, o.flag);
+      }
+      await AsyncStorage.setItem(
+        `@sync_first_push_retry:${uid}`,
+        JSON.stringify(['test']),
+      );
+      const alPedir = dueno(o.duenoAlPedir);
+      if (alPedir)
+        await AsyncStorage.setItem('@local_store_owner_uid', alPedir);
+      if (o.reclamo) {
+        await AsyncStorage.setItem(
+          '@local_store_owner_uid:claiming',
+          o.reclamo,
+        );
+      }
+      const engine = new SyncEngine();
+      const {adapter, localStore} = makeAdapter();
+      localStore.set('only-local', {value: 'x', updatedAt: 1});
+      engine.register(adapter);
+      engine.queueSkipNextBulkPush(uid);
+      // El inicio de sesion reclama el almacen para la cuenta antes de su
+      // `start()`: cuenta el dueño de cuando se pidio el skip.
+      if (o.duenoAlArrancar) {
+        const d = dueno(o.duenoAlArrancar)!;
+        await AsyncStorage.setItem('@local_store_owner_uid:claiming', d);
+        await AsyncStorage.setItem('@local_store_owner_uid', d);
+      }
+      await engine.start(uid);
+      await drain();
+      await engine.__flushForTests();
+      await drain();
+      const r = {
+        subio: mockDocSets.filter(d => d.path === `users/${uid}/test`).length,
+        flag: await AsyncStorage.getItem(`@sync_first_push_done:${uid}`),
+        lista: await AsyncStorage.getItem(`@sync_first_push_retry:${uid}`),
+      };
+      engine.stop();
+      await flush();
+      await AsyncStorage.clear();
+      return r;
+    };
+    expect({
+      suyo: await caso('suyo', {flag: '2', duenoAlPedir: 'la cuenta'}),
+      suyoYaReclamado: await caso('suyoYaReclamado', {
+        flag: '2',
+        duenoAlPedir: 'la cuenta',
+        duenoAlArrancar: 'la cuenta',
+      }),
+      deOtraQueLaCuentaReclama: await caso('deOtra', {
+        flag: '2',
+        duenoAlPedir: 'otra-cuenta',
+        duenoAlArrancar: 'la cuenta',
+      }),
+      desconocido: await caso('desconocido', {
+        flag: '2',
+        duenoAlPedir: 'la cuenta',
+        reclamo: 'otra-cuenta',
+      }),
+      deNadie: await caso('deNadie', {flag: '2', duenoAlPedir: null}),
+      sinPushHecho: await caso('sinPush', {
+        flag: null,
+        duenoAlPedir: 'la cuenta',
+      }),
+      conElUnoDeAntes: await caso('uno', {
+        flag: '1',
+        duenoAlPedir: 'la cuenta',
+      }),
+    }).toEqual({
+      suyo: {subio: 1, flag: '2', lista: null},
+      suyoYaReclamado: {subio: 1, flag: '2', lista: null},
+      deOtraQueLaCuentaReclama: {subio: 0, flag: 'skip', lista: '["test"]'},
+      desconocido: {subio: 0, flag: 'skip', lista: '["test"]'},
+      deNadie: {subio: 0, flag: 'skip', lista: '["test"]'},
+      sinPushHecho: {subio: 0, flag: 'skip', lista: '["test"]'},
+      conElUnoDeAntes: {subio: 0, flag: 'skip', lista: '["test"]'},
+    });
+  });
+
+  it('R9-692 — el skip de un borrado de cuenta no sube la lista, aunque el almacen fuera de la cuenta que entra', async () => {
+    const uid = 'uid-692-borrado';
+    await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+    await AsyncStorage.setItem(
+      `@sync_first_push_retry:${uid}`,
+      JSON.stringify(['test']),
+    );
+    await AsyncStorage.setItem('@local_store_owner_uid', uid);
+    const engine = new SyncEngine();
+    const {adapter, localStore} = makeAdapter();
+    localStore.set('only-local', {value: 'x', updatedAt: 1});
+    engine.register(adapter);
+    engine.queueSkipAfterAccountDeletion();
+    engine.queueSkipNextBulkPush(uid);
+    await engine.start(uid);
+    await drain();
+    await engine.__flushForTests();
+    await drain();
+    expect({
+      subio: mockDocSets.filter(d => d.path === `users/${uid}/test`).length,
+      flag: await AsyncStorage.getItem(`@sync_first_push_done:${uid}`),
+      lista: await AsyncStorage.getItem(`@sync_first_push_retry:${uid}`),
+    }).toEqual({subio: 0, flag: 'skip', lista: '["test"]'});
+    engine.stop();
+  });
+
   it('R9-268 — initialBulkPushOver: hecho o declinado si; sin flag, con el `1` de antes o ilegible, no', async () => {
     const engine = new SyncEngine();
     const flag = (uid: string) => `@sync_first_push_done:${uid}`;
