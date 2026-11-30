@@ -6,8 +6,8 @@
  * started from the old tags and overwrote the first (`{"db":["Promesas"]}`).
  * Same for «Crear» followed by a chip.
  *
- * The sheet now builds each list on top of the last one it sent, until the
- * favorite on screen catches up with it (or the write fails). What
+ * The sheet now builds each list on top of the last one it sent, until that
+ * write is back and the screen rendered it (or the write fails). What
  * `updateFavorite` receives keeps its shape: the whole tag list.
  *
  * Lo REAL: the `FavoritesProvider` and the sheet. Lo sustituido: SQLite (an
@@ -138,8 +138,12 @@ async function settle(turns = 10) {
 }
 
 let captured: FavoritesContextType | null = null;
+/** The tags of f0 in each render of the provider's consumers. */
+const screenTrace: string[] = [];
 function Capture() {
   captured = useFavorites();
+  const f0 = captured.favorites.find(f => f.id === 'f0');
+  if (f0) screenTrace.push(JSON.stringify(f0.tags));
   return null;
 }
 
@@ -171,6 +175,7 @@ beforeEach(() => {
   mockRows.clear();
   mockHeld.length = 0;
   mockHold.current = false;
+  screenTrace.length = 0;
   for (const row of [
     fav('f0', 16, []),
     fav('f1', 17, ['Consuelo']),
@@ -245,5 +250,110 @@ describe('R9-519 — two quick taps on «Agregar a colección» keep both', () =
     fireEvent.press(r.getByLabelText('Consuelo'));
     await settle();
     expect(tagsOf('f0')).toEqual(['Promesas']);
+  });
+});
+
+/**
+ * Revisor B (S195) — the last-sent list used to be dropped only when the
+ * screen showed exactly that list. When the write came back in the same React
+ * batch as a change from elsewhere (another device through the cloud, another
+ * screen), the two lists never matched: the sheet kept building on the old
+ * list, and the next tap lost a collection the screen showed (or brought back
+ * one removed elsewhere). Now the list is dropped once its own write came
+ * back and the screen rendered after that; from then on `fav.tags` rules.
+ */
+describe('R9-519 (revisor B) — the last-sent list lets go once its write is back', () => {
+  /** Runs the held write and, in the same act (one React batch), reloads the
+   * table with `remote` as f0's tags. */
+  async function writeBackWithRemoteChange(remote: string[]) {
+    await act(async () => {
+      mockHeld.shift()!.run();
+      mockRows.get('f0')!.tags = [...remote];
+      await captured!.refreshFavorites();
+    });
+    await settle();
+  }
+
+  it('a change from elsewhere in the same batch as the write is kept', async () => {
+    const r = await openSheet();
+    mockHold.current = true;
+    fireEvent.press(r.getByLabelText('Consuelo'));
+    screenTrace.length = 0;
+    // Another device added «Promesas» to f0; it lands with the write.
+    await writeBackWithRemoteChange(['Consuelo', 'Promesas']);
+    mockHold.current = false;
+    // Control: one batch — no render ever showed «Consuelo» alone (the old
+    // equality would have let go there), and the screen shows both.
+    expect(screenTrace).not.toContain(JSON.stringify(['Consuelo']));
+    expect(screenTrace[screenTrace.length - 1]).toBe(
+      JSON.stringify(['Consuelo', 'Promesas']),
+    );
+    expect(r.getByLabelText('Promesas').props.accessibilityState).toEqual({
+      selected: true,
+    });
+    // The user creates «Fe».
+    fireEvent.changeText(r.getByPlaceholderText(tc.newPlaceholder), 'Fe');
+    fireEvent.press(r.getByLabelText(tc.create));
+    await settle();
+    // Pre-fix: ["Consuelo","Fe"], «Promesas» lost.
+    expect(tagsOf('f0')).toEqual(['Consuelo', 'Promesas', 'Fe']);
+  });
+
+  it('a collection removed elsewhere in the same batch does not come back', async () => {
+    mockRows.get('f0')!.tags = ['Promesas'];
+    const r = await openSheet();
+    mockHold.current = true;
+    fireEvent.press(r.getByLabelText('Consuelo'));
+    screenTrace.length = 0;
+    // Another device removed «Promesas» from f0; it lands with the write.
+    await writeBackWithRemoteChange(['Consuelo']);
+    mockHold.current = false;
+    expect(screenTrace).not.toContain(JSON.stringify(['Promesas', 'Consuelo']));
+    expect(r.getByLabelText('Promesas').props.accessibilityState).toEqual({
+      selected: false,
+    });
+    fireEvent.changeText(r.getByPlaceholderText(tc.newPlaceholder), 'Fe');
+    fireEvent.press(r.getByLabelText(tc.create));
+    await settle();
+    // Pre-fix: ["Promesas","Consuelo","Fe"], «Promesas» back.
+    expect(tagsOf('f0')).toEqual(['Consuelo', 'Fe']);
+  });
+
+  it('three quick taps: it builds on the last sent until the LAST write is back', async () => {
+    const r = await openSheet();
+    mockHold.current = true;
+    fireEvent.press(r.getByLabelText('Consuelo'));
+    fireEvent.press(r.getByLabelText('Promesas'));
+    // Only the first write comes back; the screen renders ["Consuelo"].
+    await act(async () => {
+      mockHeld.shift()!.run();
+    });
+    await settle();
+    expect(screenTrace[screenTrace.length - 1]).toBe(
+      JSON.stringify(['Consuelo']),
+    );
+    fireEvent.changeText(r.getByPlaceholderText(tc.newPlaceholder), 'Fe');
+    fireEvent.press(r.getByLabelText(tc.create));
+    await releaseAll();
+    expect(tagsOf('f0')).toEqual(['Consuelo', 'Promesas', 'Fe']);
+  });
+
+  it('a tap after the write is back but before the screen rendered it builds on the sent list', async () => {
+    const r = await openSheet();
+    mockHold.current = true;
+    fireEvent.press(r.getByLabelText('Consuelo'));
+    const promesas = r.getByLabelText('Promesas');
+    mockHold.current = false;
+    // Inside one act nothing renders: the write comes back (the provider's
+    // promise resolves) and the user taps on the screen of before.
+    await act(async () => {
+      mockHeld.shift()!.run();
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      expect(screenTrace[screenTrace.length - 1]).toBe(JSON.stringify([]));
+      fireEvent.press(promesas);
+      expect(screenTrace[screenTrace.length - 1]).toBe(JSON.stringify([]));
+    });
+    await settle();
+    expect(tagsOf('f0')).toEqual(['Consuelo', 'Promesas']);
   });
 });

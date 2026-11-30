@@ -84,24 +84,25 @@ export const AddToCollectionSheet: React.FC<Props> = ({
   const fav = favorites.find(f => f.id === favoriteId);
   const names = collectionNames(favorites);
 
-  // R9-519 — the last tag list sent, until the favorite on screen catches up
-  // with it. `updateFavorite` updates the state only after SQLite answers, so
-  // a second quick tap built its list from the `fav.tags` of before the
-  // first and overwrote it (the first collection was lost). Each tap now
-  // builds on top of what was sent; a failed write is dropped, and so is a
-  // list the screen already shows (from then on, `fav.tags` is the truth,
-  // with whatever another device changed).
-  const lastSent = useRef<{id: string; tags: string[]} | null>(null);
+  // R9-519 — the last tag list sent, until its write is back and the screen
+  // rendered it. `updateFavorite` updates the state only after SQLite
+  // answers, so a second quick tap built its list from the `fav.tags` of
+  // before the first and overwrote it (the first collection was lost). Each
+  // tap now builds on top of what was sent; a failed write is dropped. The
+  // list is a head start, not the truth: once the LAST write is back and a
+  // render followed, `fav.tags` rules again, with whatever another device
+  // changed in the same batch (waiting for the screen to EQUAL the list kept
+  // it forever then, and the next tap lost or brought back a collection).
+  const lastSent = useRef<{id: string; tags: string[]; back: boolean} | null>(
+    null,
+  );
+  const [, setWriteBack] = useState(0);
   useEffect(() => {
     const sent = lastSent.current;
-    if (
-      sent &&
-      (sent.id !== favoriteId ||
-        (fav?.tags ?? []).join('\n') === sent.tags.join('\n'))
-    ) {
+    if (sent && (sent.id !== favoriteId || sent.back)) {
       lastSent.current = null;
     }
-  }, [favoriteId, fav?.tags]);
+  });
   const currentTags = (): string[] =>
     lastSent.current && lastSent.current.id === fav?.id
       ? lastSent.current.tags
@@ -109,11 +110,20 @@ export const AddToCollectionSheet: React.FC<Props> = ({
 
   const commit = (tags: string[]) => {
     if (!fav) return;
-    const sent = {id: fav.id, tags};
+    const sent = {id: fav.id, tags, back: false};
     lastSent.current = sent;
-    updateFavorite(fav.id, {tags}).catch(() => {
-      if (lastSent.current === sent) lastSent.current = null;
-    });
+    updateFavorite(fav.id, {tags}).then(
+      () => {
+        // The provider set its state before resolving: the next render shows
+        // this write (and anything batched with it). Ask for that render.
+        if (lastSent.current !== sent) return;
+        sent.back = true;
+        setWriteBack(n => n + 1);
+      },
+      () => {
+        if (lastSent.current === sent) lastSent.current = null;
+      },
+    );
   };
 
   const toggle = (name: string) => {
