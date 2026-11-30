@@ -382,3 +382,38 @@ describe('R9-417 — the handler never throws (revisor A)', () => {
     expect(errorSpy).toHaveBeenCalledTimes(3);
   });
 });
+
+// Revisor J (S195): two holes the 13 cases above leave open.
+describe('R9-417 — the same Error, and the cap with a logger that throws (revisor J)', () => {
+  // `toHaveBeenCalledWith(boom)` compares by equality: a copy with the same
+  // message (and a new stack) passes it. The original stack is what makes the
+  // non-fatal useful in Crashlytics.
+  it('a rejected Error reaches logger.error as the same object, with its own stack', () => {
+    const h = fakeHermes();
+    trackUnhandledRejections(h.hermes);
+    const boom = new Error('boom');
+    const stack = boom.stack;
+
+    h.options().onUnhandled(1, boom);
+
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    const [, error] = errorSpy.mock.calls[0];
+    expect(error).toBe(boom);
+    expect((error as Error).stack).toBe(stack);
+  });
+
+  // Counting AFTER the logger would never count a call that throws: the
+  // handler would try to log every rejection for the whole session.
+  it('if logger.error always throws, the cap still stops it at 20', () => {
+    errorSpy.mockImplementation(() => {
+      throw new Error('logger broke');
+    });
+    const h = fakeHermes();
+    trackUnhandledRejections(h.hermes);
+
+    for (let i = 0; i < 25; i++)
+      expect(() => h.options().onUnhandled(i, new Error('x'))).not.toThrow();
+
+    expect(errorSpy).toHaveBeenCalledTimes(20);
+  });
+});
