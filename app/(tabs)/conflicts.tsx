@@ -45,6 +45,9 @@ import {useSyncEngineOptional, useConflicts} from '@context/SyncEngineContext';
 import type {ConflictChoice, ConflictRecord} from '@lib/sync';
 import {logger} from '@lib/utils/logger';
 import {staticColors} from '@/styles/designTokens';
+import {getBookByName} from '@/constants/bible';
+import {HighlightColor} from '@lib/highlights';
+import type {TranslationKeys} from '@/i18n/translations';
 
 function formatValue(value: unknown): string {
   if (value == null) return '—';
@@ -137,6 +140,68 @@ function parseDraft(
   }
 }
 
+/**
+ * R9-545 — which verse a conflict is about, from the record itself (book,
+ * chapter and verse travel in favorites, highlights and notes): the book in
+ * the interface language, «Romanos 8:28». `null` when the record carries no
+ * verse; the card then falls back to the doc id.
+ */
+function verseReference(rec: Fields, language: string): string | null {
+  const book = rec.book ?? rec.bookId;
+  const {chapter, verse, verseEnd} = rec;
+  if (
+    typeof book !== 'string' ||
+    book === '' ||
+    typeof chapter !== 'number' ||
+    typeof verse !== 'number'
+  ) {
+    return null;
+  }
+  const found = getBookByName(book);
+  const name = found ? (language === 'en' ? found.nameEn : found.name) : book;
+  const end =
+    typeof verseEnd === 'number' && verseEnd > verse ? `-${verseEnd}` : '';
+  return `${name} ${chapter}:${verse}${end}`;
+}
+
+/**
+ * R9-545 — a value as the user knows it: a highlight color by its name (one
+ * outside the palette by its hex, as the gallery does, R9-566), a category
+ * by its label, nothing as «—». Only for showing; the merge box keeps the
+ * stored value.
+ */
+function displayValue(
+  t: TranslationKeys,
+  collection: string,
+  field: string,
+  value: unknown,
+): string {
+  if (value === '' || (Array.isArray(value) && value.length === 0)) {
+    return formatValue(null);
+  }
+  if (typeof value === 'string') {
+    if (collection === 'highlights' && field === 'color') {
+      const key = (
+        Object.keys(HighlightColor) as (keyof typeof HighlightColor)[]
+      ).find(k => HighlightColor[k].toLowerCase() === value.toLowerCase());
+      const names = t.verse.highlightColorNames as Record<string, string>;
+      return (key && names[key.toLowerCase()]) || value;
+    }
+    if (
+      field === 'category' &&
+      (collection === 'highlights' || collection === 'favorites')
+    ) {
+      const own =
+        collection === 'favorites'
+          ? (t.conflicts.favoriteCategoryLabels as Record<string, string>)
+          : {};
+      const shared = t.highlights.categories as Record<string, string>;
+      return own[value] ?? shared[value] ?? value;
+    }
+  }
+  return formatValue(value);
+}
+
 /** R9-160 — the other device deleted the doc while the conflict waited. */
 function theirsDeleted(c: ConflictRecord): boolean {
   return c.remoteVersion.deleted === true;
@@ -156,7 +221,7 @@ export default function ConflictsScreen() {
         : ['#dc2626', '#ea580c', '#f59e0b']) as [string, string, string],
     [gradient?.headerColors],
   );
-  const {t} = useLanguage();
+  const {t, language} = useLanguage();
   const toast = useToast();
   const syncCtx = useSyncEngineOptional();
   const conflicts = useConflicts();
@@ -212,6 +277,22 @@ export default function ConflictsScreen() {
   >;
   const collectionLabel = (c: string) => collectionLabels[c] ?? c;
   const fieldLabel = (f: string) => fieldLabels[f] ?? f;
+  // R9-545 — the verse the conflict is about, instead of the doc id.
+  const referenceOf = (c: ConflictRecord): string =>
+    verseReference(mineOf(c), language) ??
+    verseReference(c.remoteVersion, language) ??
+    verseReference(c.localVersion, language) ??
+    c.docId;
+  const shown = (c: ConflictRecord, f: string, value: unknown): string =>
+    displayValue(t, c.collection, f, value);
+  // In the merge hints the stored value goes beside its name: it is what the
+  // box above takes («amarillo (#FFF59D)»).
+  const hinted = (c: ConflictRecord, f: string, value: unknown): string => {
+    const label = shown(c, f, value);
+    return typeof value === 'string' && value !== '' && label !== value
+      ? `${label} (${value})`
+      : label;
+  };
 
   const mergingConflict = useMemo(
     () => conflicts.find(c => c.id === mergingId) ?? null,
@@ -381,7 +462,7 @@ export default function ConflictsScreen() {
               <Text
                 style={[styles.docId, {color: colors.textTertiary}]}
                 numberOfLines={1}>
-                {item.docId}
+                {referenceOf(item)}
               </Text>
             </View>
 
@@ -403,7 +484,7 @@ export default function ConflictsScreen() {
                     <Text
                       style={[styles.fieldValue, {color: colors.text}]}
                       numberOfLines={3}>
-                      {formatValue(mineOf(item)[f])}
+                      {shown(item, f, mineOf(item)[f])}
                     </Text>
                   </View>
                 ))}
@@ -437,7 +518,7 @@ export default function ConflictsScreen() {
                       <Text
                         style={[styles.fieldValue, {color: colors.text}]}
                         numberOfLines={3}>
-                        {formatValue(item.remoteVersion[f])}
+                        {shown(item, f, item.remoteVersion[f])}
                       </Text>
                     </View>
                   ))
@@ -521,6 +602,14 @@ export default function ConflictsScreen() {
             <Text style={[styles.modalTitle, {color: colors.text}]}>
               {t.conflicts.mergeTitle}
             </Text>
+            {mergingConflict ? (
+              <Text
+                style={[styles.modalReference, {color: colors.primary}]}
+                numberOfLines={1}>
+                {collectionLabel(mergingConflict.collection)} ·{' '}
+                {referenceOf(mergingConflict)}
+              </Text>
+            ) : null}
             <Text
               style={[styles.modalBody, {color: colors.textSecondary}]}
               numberOfLines={2}>
@@ -563,12 +652,16 @@ export default function ConflictsScreen() {
                   <Text
                     style={[styles.fieldHint, {color: colors.textTertiary}]}>
                     {t.conflicts.mineHint}:{' '}
-                    {formatValue(mineOf(mergingConflict)[f])}
+                    {hinted(mergingConflict, f, mineOf(mergingConflict)[f])}
                     {'\n'}
                     {t.conflicts.theirsHint}:{' '}
                     {theirsDeleted(mergingConflict)
                       ? t.conflicts.theirsDeleted
-                      : formatValue(mergingConflict.remoteVersion[f])}
+                      : hinted(
+                          mergingConflict,
+                          f,
+                          mergingConflict.remoteVersion[f],
+                        )}
                   </Text>
                 </View>
               ))}
@@ -725,6 +818,7 @@ const styles = StyleSheet.create({
     padding: 18,
   },
   modalTitle: {fontSize: 18, fontWeight: '700'},
+  modalReference: {fontSize: 13, fontWeight: '600', marginTop: 4},
   modalBody: {fontSize: 13, marginTop: 6, lineHeight: 18},
   modalScroll: {marginTop: 12, maxHeight: 380},
   mergeField: {marginBottom: 14},

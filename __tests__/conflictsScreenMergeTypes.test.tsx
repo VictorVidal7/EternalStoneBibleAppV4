@@ -367,3 +367,28 @@ describe('R9-469 — «Combinar» guarda cada campo con el tipo del campo', () =
     });
   });
 });
+
+describe('R9-545 — el modal de «Combinar» dice de qué versículo es', () => {
+  it('la cita bajo el título, y la categoría por su nombre junto a lo que toma el cuadro', async () => {
+    const {conflict} = await conflicto(
+      {note: 'nota mía', category: 'promise', rating: 3, tags: []},
+      {note: 'nota del otro', category: 'prayer', rating: 5, tags: ['Paz']},
+    );
+    const {screen} = await abrirCombinar(conflict.differingFields);
+
+    expect({
+      cita:
+        screen.queryByText(
+          `${t.conflicts.insights.collectionLabels.favorites} · Romanos 8:28`,
+        ) !== null,
+      tuya:
+        screen.queryByText(
+          new RegExp(`${t.conflicts.mineHint}: Promesa \\(promise\\)`),
+        ) !== null,
+      remota:
+        screen.queryByText(
+          new RegExp(`${t.conflicts.theirsHint}: Oración \\(prayer\\)`),
+        ) !== null,
+    }).toEqual({cita: true, tuya: true, remota: true});
+  });
+});
