@@ -985,6 +985,33 @@ export function getKidsStory(id: string): KidsStory | undefined {
 }
 
 /**
+ * R9-503 — scene refs as numbered by a version with its own versification.
+ * The catalog keeps the canonical numbers (KJV/RVR1960). The RV1909 pack
+ * numbers Jonah differently: its Jonah 1 has 16 verses, its 2:1 is the fish
+ * (1:17 elsewhere) and the prayer starts at its 2:2. Measured against the
+ * published pack (S128 agent 7, `S128-a7-jonas.out.txt`; S193 reviewer K,
+ * `revK-corrimiento.out.txt`). Only the refs a scene uses; the pack is NOT
+ * renumbered (Victor, 2026-11-29).
+ */
+const KIDS_REF_BY_VERSION: Readonly<
+  Record<string, Readonly<Record<KidsRefKey, KidsRefKey>>>
+> = {
+  RV1909: {
+    'Jonah/1/17': 'Jonah/2/1',
+    'Jonah/2/1': 'Jonah/2/2',
+    'Jonah/2/2': 'Jonah/2/3',
+  },
+};
+
+/** The ref to ask `versionId` for, so its box shows the verse the scene tells. */
+export function kidsRefForVersion(
+  ref: KidsRefKey,
+  versionId: string,
+): KidsRefKey {
+  return KIDS_REF_BY_VERSION[versionId]?.[ref] ?? ref;
+}
+
+/**
  * R9-489 — the reference shown with a scene's verses («Ver el versículo»):
  * the book once, then exactly the verses given, e.g. "Mateo 27:59-60",
  * "1 Samuel 17:4, 10" (not adjacent: no range is implied) or
