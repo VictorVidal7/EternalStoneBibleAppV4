@@ -21,7 +21,8 @@ Cierran: `R9-724` (la parte b; la a se aceptó), `R9-726`, `R9-715`; se suman a 
 - **«Verla fallar»** (`_scratch/S196-verla-fallar.tsv`): todo commit con producción sale en 0 (su prueba cae sin él);
   los de solo prueba caen con las mutaciones que dice su mensaje.
 - **El merge**: `--no-ff`, de a una, sin conflictos: D2 `42c7ef7c`, D3 `3eabc6f0`, D4 `a9b439a7`, D5 `7eb6ee10`; D1 con D1x y D1y
-  `d14a470d` (el HEAD del código).
+  `d14a470d` (el HEAD del código). A `main` con el OK de Victor: merge `a52558fa` (`--no-ff`), push el 2026-11-30, CI
+  verde (run 46531694672). Cierre en la 196b: las 12 `worktree-agent-*`, sus worktrees y `fix/s196-ola5b`, borrados.
 
 ## 1. D1, `R9-724` (b): el cargador web — `95c1e80a`, `12eaeb16`, `13b76fd1`
 
@@ -95,3 +96,6 @@ Cierran: `R9-724` (la parte b; la a se aceptó), `R9-726`, `R9-715`; se suman a 
 Una vez, sobre `d14a470d`: **VERDE.** tsc 0 errores; eslint 0 errores y 93 avisos (los de siempre); prettier limpio;
 jest 585 suites, 6910 pruebas, todas pasan (`_scratch/S196-validate.out.txt`). Ningún script suelto en `_scratch`
 tumbó el lint esta vez (las sondas, con `.txt`).
+
+**CI en `main`** (merge `a52558fa`): run 46531694672, verde en Linux (node 24.22.3): Lint & Type Check, Run Tests
+(585 suites; 6909 pasan y 1 saltada, de 6910) y Dependency Report.

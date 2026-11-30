@@ -178,9 +178,12 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
    revisores, los 14 agentes Opus `high` (Victor: «Fable por lo pronto no»). Cierran `R9-724` (b; la a, aceptada),
    `R9-726` y `R9-715`; `R9-644` y `R9-499` suman lo que quedaba. Nuevos, P3: `R9-728` (el enlace sobre un resaltado),
    `R9-729` (tres cargas sin barra) y `R9-730` (web: la versión apartada y el cambio de idioma). **P1 + P2 = 4**; 50
-   abiertos de 730. En `fix/s196-ola5b` (HEAD del código `d14a470d`); el merge a `main` y el push, con el OK de Victor.
-   Lo vivo: `detail/PENDIENTES-EN-VIVO.md`, «De la ola 5b». **Sigue:** el cierre (`_scratch/S196b-CIERRE-PROMPT.md`,
-   Opus `medium`) y la 194f (emulador, `_scratch/S194f-PROMPT.md`, ya con el estado de hoy).
+   abiertos de 730. En `main` (merge `a52558fa`, HEAD del código `d14a470d`; push con el OK de Victor, CI verde en
+   Linux: run 46531694672, 585 suites, 6909 pruebas y 1 saltada). Cierre en la 196b (ramas y worktrees borrados).
+   Lo vivo: `detail/PENDIENTES-EN-VIVO.md`, «De la ola 5b».
+5. **Sigue la 194f** (emulador, con Victor; `_scratch/S194f-PROMPT.md`). Con P1 + P2 = 4 y los cuatro esperando
+   aparato o cuenta (§7, «Cómo se baja de acá a cero»), lo que queda es la 194f y **una ola de los P3 abiertos** (45
+   más 2 sin verificar), triados por área (`detail/S194-triaje-p3.md` como base).
 
 Lo de abajo es el registro de antes.
 
