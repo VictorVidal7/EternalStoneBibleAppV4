@@ -19,6 +19,7 @@ import {
   KIDS_STORIES,
   formatKidsSceneRefLabel,
   getKidsStory,
+  kidsRefForVersion,
 } from '../src/features/kids/kidsStories';
 import {parseChristRef} from '../src/features/study/christConnections';
 
@@ -55,12 +56,34 @@ function seedRef(ref: string, version: string): string {
   return text;
 }
 
+/**
+ * R9-503 — a SIMULATED RV1909 (the real pack is not in the repo): the RVR1960
+ * text of Jonah renumbered the way the published pack numbers it (S128 agent
+ * 7, `S128-a7-jonas.out.txt`): chapter 1 ends at 16, the fish is 2:1 and the
+ * prayer goes one verse later. Other books and chapters, as RVR1960.
+ */
+function mockRv1909(bookId: number, chapter: number, verse: number) {
+  if (bookId !== 32) return seedVerse(bookId, chapter, verse, 'RVR1960');
+  if (chapter === 1) {
+    return verse <= 16 ? seedVerse(32, 1, verse, 'RVR1960') : null;
+  }
+  if (chapter === 2) {
+    return verse === 1
+      ? seedVerse(32, 1, 17, 'RVR1960')
+      : seedVerse(32, 2, verse - 1, 'RVR1960');
+  }
+  return seedVerse(32, chapter, verse, 'RVR1960');
+}
+
 /** Verses the DB «does not have», as "bookId:chapter:verse" (per test). */
 const mockMissing = new Set<string>();
 const mockGetVerse = jest.fn(
   async (bookId: number, chapter: number, verse: number, version: string) => {
     if (mockMissing.has(`${bookId}:${chapter}:${verse}`)) return null;
-    const text = seedVerse(bookId, chapter, verse, version);
+    const text =
+      version === 'RV1909'
+        ? mockRv1909(bookId, chapter, verse)
+        : seedVerse(bookId, chapter, verse, version);
     return text === null ? null : {text};
   },
 );
@@ -218,13 +241,39 @@ describe('R9-489 — «Ver el versículo» muestra todos los versículos de la e
     expect(mockGetVerse.mock.calls.map(c => c[2])).toEqual([4, 10]);
   });
 
-  it('dos capítulos (jonah-4: 2:1; 3:1-2): el número lleva el capítulo', async () => {
+  it('dos capítulos (jonah-4: 2:1-2; 3:1-2): el número lleva el capítulo', async () => {
     await showVerseOf('jonah', 3);
-    expect(screen.getByText('Jonás 2:1; 3:1-2')).toBeTruthy();
-    for (const number of ['2:1', '3:1', '3:2']) {
+    expect(screen.getByText('Jonás 2:1-2; 3:1-2')).toBeTruthy();
+    for (const number of ['2:1', '2:2', '3:1', '3:2']) {
       expect(screen.getByText(number)).toBeTruthy();
     }
     expect(screen.getByText(seedRef('Jonah/3/2', 'RVR1960'))).toBeTruthy();
+  });
+
+  // R9-678: Jonás 2:1 (RVR1960) ends in a comma — the prayer goes on in 2:2,
+  // which also anchors the scene's «y Dios lo escuchó» («y él me oyó»).
+  it('R9-678 — jonah-4: la oración de 2:1 sigue en 2:2, y la caja la muestra entera', async () => {
+    const v1 = seedRef('Jonah/2/1', 'RVR1960');
+    const v2 = seedRef('Jonah/2/2', 'RVR1960');
+    expect(open(v1)).toBe(true);
+    expect(open(v2)).toBe(false);
+    expect(v2).toMatch(/él me oyó/);
+    expect(getKidsStory('jonah')?.scenes[3].refs).toEqual([
+      'Jonah/2/1',
+      'Jonah/2/2',
+      'Jonah/3/1',
+      'Jonah/3/2',
+    ]);
+
+    await showVerseOf('jonah', 3);
+    expect(screen.getByText(v1)).toBeTruthy();
+    expect(screen.getByText(v2)).toBeTruthy();
+    expect(mockGetVerse.mock.calls).toEqual([
+      [32, 2, 1, 'RVR1960'],
+      [32, 2, 2, 'RVR1960'],
+      [32, 3, 1, 'RVR1960'],
+      [32, 3, 2, 'RVR1960'],
+    ]);
   });
 
   it('la referencia va en el idioma del texto: versión WEB con la interfaz en español → «Matthew 27:59-60»', async () => {
@@ -300,6 +349,73 @@ describe('R9-489 / R9-490 — el buen samaritano, escena 1: la caja muestra lo q
       }
     },
   );
+});
+
+describe('R9-503 (Niños) — RV1909 numera Jonás a su manera: las cajas de jonah-3 y jonah-4 piden su número (versión simulada)', () => {
+  const useRv1909 = () => {
+    mockLang.language = 'es';
+    mockLang.t = mockTranslations.es;
+    mockVersion.selectedVersion = {id: 'RV1909', language: 'es'};
+  };
+  const fish = () => seedRef('Jonah/1/17', 'RVR1960');
+  const prayer = () => seedRef('Jonah/2/1', 'RVR1960');
+  const heard = () => seedRef('Jonah/2/2', 'RVR1960');
+
+  it('control: en la versión simulada no hay 1:17, y su 2:1 es el pez', () => {
+    expect(mockRv1909(32, 1, 17)).toBeNull();
+    expect(mockRv1909(32, 2, 1)).toBe(fish());
+    expect(mockRv1909(32, 2, 2)).toBe(prayer());
+  });
+
+  it('jonah-3: el pez, con el número de RV1909 («Jonás 2:1»), no «Versículo no disponible»', async () => {
+    useRv1909();
+    await showVerseOf('jonah', 2);
+    expect(screen.queryByText(mockLang.t.kids.missingVerse)).toBeNull();
+    expect(screen.getByText(fish())).toBeTruthy();
+    expect(screen.getByText('Jonás 2:1')).toBeTruthy();
+    expect(mockGetVerse.mock.calls).toEqual([[32, 2, 1, 'RV1909']]);
+  });
+
+  it('jonah-4: la oración y «él me oyó» (su 2:2-3), no el pez; el capítulo 3 sin cambio', async () => {
+    useRv1909();
+    await showVerseOf('jonah', 3);
+    expect(screen.queryByText(fish())).toBeNull();
+    expect(screen.getByText(prayer())).toBeTruthy();
+    expect(screen.getByText(heard())).toBeTruthy();
+    expect(screen.getByText('Jonás 2:2-3; 3:1-2')).toBeTruthy();
+    expect(mockGetVerse.mock.calls).toEqual([
+      [32, 2, 2, 'RV1909'],
+      [32, 2, 3, 'RV1909'],
+      [32, 3, 1, 'RV1909'],
+      [32, 3, 2, 'RV1909'],
+    ]);
+  });
+
+  it('las otras versiones piden el número del catálogo (RVR1960 en jonah-3: 1:17)', async () => {
+    await showVerseOf('jonah', 2);
+    expect(mockGetVerse.mock.calls).toEqual([[32, 1, 17, 'RVR1960']]);
+    expect(screen.getByText('Jonás 1:17')).toBeTruthy();
+  });
+
+  it('kidsRefForVersion: solo RV1909 cambia, solo en Jonás 1:17, 2:1 y 2:2', () => {
+    const changed: string[] = [];
+    for (const story of KIDS_STORIES) {
+      for (const scene of story.scenes) {
+        for (const ref of scene.refs) {
+          for (const version of ['RVR1960', 'WEB', 'KJV', 'BSB', 'SSE1569']) {
+            expect(kidsRefForVersion(ref, version)).toBe(ref);
+          }
+          const rv = kidsRefForVersion(ref, 'RV1909');
+          if (rv !== ref) changed.push(`${ref}→${rv}`);
+        }
+      }
+    }
+    expect(changed).toEqual([
+      'Jonah/1/17→Jonah/2/1',
+      'Jonah/2/1→Jonah/2/2',
+      'Jonah/2/2→Jonah/2/3',
+    ]);
+  });
 });
 
 /** Every string on screen, in render order (nested Text included). */
@@ -453,6 +569,12 @@ describe('R9-489 — formatKidsSceneRefLabel', () => {
     expect(
       formatKidsSceneRefLabel(['Jonah/2/1', 'Jonah/3/1', 'Jonah/3/2'], 'en'),
     ).toBe('Jonah 2:1; 3:1-2');
+    expect(
+      formatKidsSceneRefLabel(
+        ['Jonah/2/1', 'Jonah/2/2', 'Jonah/3/1', 'Jonah/3/2'],
+        'es',
+      ),
+    ).toBe('Jonás 2:1-2; 3:1-2');
   });
 
   it('lo que no se puede leer no entra, y sin nada no hay etiqueta', () => {

@@ -132,7 +132,8 @@ export interface KidsScene {
   id: string;
   /**
    * 1-3 verses anchoring this scene, in reading order (five in
-   * `good-samaritan-1`, which tells a whole exchange). Verified against
+   * `good-samaritan-1`, which tells a whole exchange; four in `jonah-4`,
+   * whose prayer of 2:1 closes in 2:2). Verified against
    * bible-seed.db. «Ver el versículo» shows them all.
    */
   refs: readonly KidsRefKey[];
@@ -719,7 +720,7 @@ export const KIDS_STORIES: readonly KidsStory[] = [
       },
       {
         id: 'jonah-4',
-        refs: ['Jonah/2/1', 'Jonah/3/1', 'Jonah/3/2'],
+        refs: ['Jonah/2/1', 'Jonah/2/2', 'Jonah/3/1', 'Jonah/3/2'],
         art: {
           sky: SKY_SAND,
           ground: 'sand',
@@ -981,6 +982,33 @@ const BY_ID: ReadonlyMap<string, KidsStory> = new Map(
 
 export function getKidsStory(id: string): KidsStory | undefined {
   return BY_ID.get(id);
+}
+
+/**
+ * R9-503 — scene refs as numbered by a version with its own versification.
+ * The catalog keeps the canonical numbers (KJV/RVR1960). The RV1909 pack
+ * numbers Jonah differently: its Jonah 1 has 16 verses, its 2:1 is the fish
+ * (1:17 elsewhere) and the prayer starts at its 2:2. Measured against the
+ * published pack (S128 agent 7, `S128-a7-jonas.out.txt`; S193 reviewer K,
+ * `revK-corrimiento.out.txt`). Only the refs a scene uses; the pack is NOT
+ * renumbered (Victor, 2026-11-29).
+ */
+const KIDS_REF_BY_VERSION: Readonly<
+  Record<string, Readonly<Record<KidsRefKey, KidsRefKey>>>
+> = {
+  RV1909: {
+    'Jonah/1/17': 'Jonah/2/1',
+    'Jonah/2/1': 'Jonah/2/2',
+    'Jonah/2/2': 'Jonah/2/3',
+  },
+};
+
+/** The ref to ask `versionId` for, so its box shows the verse the scene tells. */
+export function kidsRefForVersion(
+  ref: KidsRefKey,
+  versionId: string,
+): KidsRefKey {
+  return KIDS_REF_BY_VERSION[versionId]?.[ref] ?? ref;
 }
 
 /**

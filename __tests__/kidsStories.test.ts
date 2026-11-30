@@ -62,12 +62,14 @@ describe('kidsStories — catalog shape', () => {
     }
   });
 
-  it('every scene has 1-3 refs (five in the one scene that tells a whole exchange)', () => {
+  it('every scene has 1-3 refs (five in the one scene that tells a whole exchange, four in jonah-4)', () => {
     for (const s of KIDS_STORIES) {
       for (const scene of s.scenes) {
         expect(scene.refs.length).toBeGreaterThan(0);
-        // good-samaritan-1 tells Luke 10:25-29, verse by verse (R9-490).
-        const cap = scene.id === 'good-samaritan-1' ? 5 : 3;
+        // good-samaritan-1 tells Luke 10:25-29, verse by verse (R9-490);
+        // jonah-4 closes the prayer of 2:1 with 2:2 (R9-678).
+        const cap =
+          scene.id === 'good-samaritan-1' ? 5 : scene.id === 'jonah-4' ? 4 : 3;
         expect(scene.refs.length).toBeLessThanOrEqual(cap);
       }
     }
@@ -302,6 +304,24 @@ describe('kidsStories — i18n parity', () => {
     for (const key of Object.keys(esStories ?? {})) {
       expect(ids.has(key)).toBe(true);
     }
+  });
+
+  // R9-491: the distractor of daniel-lions-q1 said in Spanish what Dn 6:10
+  // supports («Nunca dejaba de orar en voz alta») and in English the opposite
+  // («He never prayed out loud»). Approved fix (2026-11-29): «Nunca» /
+  // «Never», the same option in both languages, which Dn 6:10 contradicts.
+  it('daniel-lions-q1: the same three options in es and en, the distractor «Nunca» / «Never»', () => {
+    const options = (stories: Record<string, AnyRecord>) =>
+      (
+        (stories?.['daniel-lions']?.quiz as AnyRecord)?.['daniel-lions-q1'] as
+          {options?: string[]} | undefined
+      )?.options;
+    expect(options(esStories)).toEqual(['Una vez', 'Tres veces', 'Nunca']);
+    expect(options(enStories)).toEqual(['Once', 'Three times', 'Never']);
+    const spec = getKidsStory('daniel-lions')?.quiz.find(
+      q => q.id === 'daniel-lions-q1',
+    );
+    expect(spec?.correctIndex).toBe(1);
   });
 });
 

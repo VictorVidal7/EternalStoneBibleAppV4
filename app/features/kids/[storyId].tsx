@@ -52,6 +52,7 @@ import {
   KIDS_STORY_PALETTE,
   formatKidsSceneRefLabel,
   getKidsStory,
+  kidsRefForVersion,
 } from '@/features/kids/kidsStories';
 import {
   markKidsSceneSeen,
@@ -210,9 +211,12 @@ export default function KidsStoryScreen() {
     }
     setShowVerse(true);
     if (sceneVerses !== undefined) return;
+    const versionId = selectedVersion.id;
     // R9-489 — the whole scene, not `refs[0]`: a first verse alone often
     // stops mid-sentence, and what the scene tells may be in the next one.
-    const wanted = scene.refs.flatMap(ref => {
+    const wanted = scene.refs.flatMap(sceneRef => {
+      // R9-503 — the number this version gives that verse (RV1909, Jonah).
+      const ref = kidsRefForVersion(sceneRef, versionId);
       const parsed = parseChristRef(ref);
       const book = parsed ? getBookByName(parsed.book) : null;
       return parsed && book ? [{ref, parsed, book}] : [];
@@ -221,7 +225,6 @@ export default function KidsStoryScreen() {
       setSceneVerses(null);
       return;
     }
-    const versionId = selectedVersion.id;
     // The reference is written in the language of the text it labels.
     const textLang = selectedVersion.language === 'es' ? 'es' : 'en';
     const runId = ++verseRunRef.current;
