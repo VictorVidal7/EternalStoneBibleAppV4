@@ -713,7 +713,7 @@ R9-711	P3	S194e, emulador / sync, el cierre de sesión	abierto		sin marca de cie
 R9-712	P2	sondeador punto 1 / la pestaña Notas, la cita de una nota con hueco	arreglado	c75d186e	marca de su entrada: «✅ ARREGLADO en la sesión 195 (`c75d186e`; prueba `1f9214d2`; rama `fix/s195-ola5`): la fila, la búsqueda y la imagen de la pestaña nombran todos los v»
 R9-713	P2	revisor H, H1 / la Mesa, la carga tras mover el pasaje	arreglado	02f2f95c	marca de su entrada: «✅ ARREGLADO en la sesión 195 (`02f2f95c`; las pruebas de sus guardas, en `67918154`; rama `fix/s195-ola5`): un campo `edited` en `draftsState`; `load(»
 R9-714	P3	carril C9 / notas, el residuo de R9-145	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-715	P3	sondeador punto 3 / barra de estado, lo que queda de R9-621	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-715	P3	sondeador punto 3 / barra de estado, lo que queda de R9-621	arreglado	4b644e79	marca de su entrada: «✅ ARREGLADO en la sesión 196 (`4b644e79`; pruebas `8f43a51e`; rama `fix/s196-ola5b`): por lo decidido por delegación (`CONTINUAR.md` §8, punto 7), UN»
 R9-716	P3	sondeador punto 5 / la Mesa, compartir un estudio, vecino de R9-640	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-717	P3	revisor L, hallazgo 2 / colecciones, la hoja tras una relectura fallida	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-718	P3	carril C5w / colecciones, el nombre sin enviar de «Crear»	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
@@ -722,7 +722,10 @@ R9-720	P3	revisor H, H2 / la Mesa, una tecla en la ventana de una restauración	
 R9-721	P3	revisor M, hallazgo 1 / la Mesa, la plantilla de un rango sin plantilla guardada	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-722	P3	revisor I, hallazgo 10 / la Mesa, la casilla de autoevaluación	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-723	P3	revisor I, hallazgo 8 / la Mesa, la lectura de la cuenta nueva que falla	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-724	P3	revisor K, hallazgos 2 y 3 / lector web, el cargador sin red tras un corte	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-724	P3	revisor K, hallazgos 2 y 3 / lector web, el cargador sin red tras un corte	arreglado	95c1e80a	marca de su entrada: «✅ ARREGLADO en la sesión 196, la parte (b) (`95c1e80a`; la corrección `12eaeb16`; pruebas `13b76fd1`; rama `fix/s196-ola5b`). La parte (a) se ACEPTA y»
 R9-725	P3	revisor K, hallazgos 5 y 6 / planes propios, el rescate de una lista ilegible	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-726	P3	revisor G / Niños, el quiz de David y Goliat tras R9-677	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-726	P3	revisor G / Niños, el quiz de David y Goliat tras R9-677	arreglado	cbaf79e9	marca de su entrada: «✅ ARREGLADO en la sesión 196 (`cbaf79e9`, rama `fix/s196-ola5b`): por la regla aprobada para `R9-677` (decidido por delegación, `CONTINUAR.md` §8, pun»
 R9-727	P3	CN1 y carril C4 / Conflictos, la cita con hueco y «Combinar» con texto libre	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-728	P3	carril D2 / lector, el enlace dentro de un versículo resaltado	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-729	P3	carril D5 / barra de estado, tres cargas claras sin StatusBar	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-730	P3	revisor D / lector web, la versión apartada y el cambio de idioma	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)

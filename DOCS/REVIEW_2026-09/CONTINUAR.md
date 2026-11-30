@@ -174,6 +174,13 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
    pruebas). **P1 + P2 = 4** (`R9-126`, `R9-135`, `R9-136`, `R9-663`; cerraron `R9-499` y `R9-691`); 50 abiertos de
    727 (16 nuevos: `R9-712` y `R9-713`, P2, arreglados en la ola; `R9-714` a `R9-727`, P3). Nada medido en aparato
    (`detail/PENDIENTES-EN-VIVO.md`, «De la ola 5»). **Sigue:** la ola chica de lo decidido por delegación (§8; `_scratch/S196-PROMPT.md`) y la 194f (emulador), en el orden que Victor prefiera.
+4. ~~**La ola 5b**~~ Hecha en la 196 (`detail/S196-ola5b.md`; 2026-11-30): cinco carriles, cuatro correcciones y cuatro
+   revisores, los 14 agentes Opus `high` (Victor: «Fable por lo pronto no»). Cierran `R9-724` (b; la a, aceptada),
+   `R9-726` y `R9-715`; `R9-644` y `R9-499` suman lo que quedaba. Nuevos, P3: `R9-728` (el enlace sobre un resaltado),
+   `R9-729` (tres cargas sin barra) y `R9-730` (web: la versión apartada y el cambio de idioma). **P1 + P2 = 4**; 50
+   abiertos de 730. En `fix/s196-ola5b` (HEAD del código `d14a470d`); el merge a `main` y el push, con el OK de Victor.
+   Lo vivo: `detail/PENDIENTES-EN-VIVO.md`, «De la ola 5b». **Sigue:** el cierre (`_scratch/S196b-CIERRE-PROMPT.md`,
+   Opus `medium`) y la 194f (emulador, `_scratch/S194f-PROMPT.md`, ya con el estado de hoy).
 
 Lo de abajo es el registro de antes.
 
@@ -1674,6 +1681,22 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     la espera.
   - **Carril 12:** D10: cambió la prueba nombrada y sumó una hermana con el camino viejo.
 
+- **Decidido en la 196 (2026-11-30, la ola 5b; Victor puede cambiar cualquiera).** Detalle: `detail/S196-ola5b.md`.
+  - **De Victor, sobre cómo correrla:** «Hay que mandar agentes pero sólo los que vayan con Opus, Fable por lo pronto
+    no»; tras los cinco carriles, «por lo pronto sólo hay que dejar esos agentes» (pausa), y luego el OK para los
+    revisores y las correcciones.
+  - **D2 (`R9-644`): se acepta el commit aunque cuatro parejas quedan bajo 4,5.** Son el enlace dentro de un versículo
+    resaltado (color fijo del usuario, no fondo del tema), ya fallaban y todas mejoran; van a `R9-728`. La regla «todo
+    en 4,5 o no se commitea» era para no meter regresiones.
+  - **D1 (`R9-724` b): el pack salteado se BORRA de la base web y se aparta por la carga de página.** Es caché de texto
+    bíblico (el revisor D midió: sin triggers ni claves foráneas; los datos del usuario, intactos) y es la única forma
+    de que ninguna vista sirva texto a medias; el arranque siguiente con red lo reimporta.
+  - **D3 (`R9-726`): la prueba pide subcadena del versículo, no la cadena entera.** No se endurece: la cadena está
+    medida byte a byte y cualquier cambio a esa línea pasa por revisor de contenido.
+  - **D4 (`R9-499`): al agregar, el tipo no cuenta**; se reusa «¿Descartar lo escrito?» sin claves nuevas.
+  - **D5 (`R9-715`): `darkBackground` para el escenario del púlpito; el render principal de Logros entra** (su
+    `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
+
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
 - **CONTESTADO POR DELEGACIÓN (Victor, 2026-11-30, al cerrar la 195: «Todo lo que espera de mí lo dejo a tu mejor
@@ -1706,7 +1729,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   - **8, `R9-719`: queda P3**, como `R9-168` cuando solo salía por construcción. Se mide en el emulador (194f) si la
     relectura de foco puede llegar después de la carga; si puede, sube a P2.
   - Los arreglos de 2 (b), 3, 4, 5 y 7 son código: van en una ola chica (`_scratch/S196-PROMPT.md`), con jest y
-    revisor; el 3, con revisor de contenido.
+    revisor; el 3, con revisor de contenido. **Hechos en la 196** (`detail/S196-ola5b.md`, rama `fix/s196-ola5b`).
 
 - **De la ola 5 (sesión 195), lo que esperaba a Victor** (detalle: `detail/S195-ola5.md`):
   1. **`R9-692`, la lista de reintento del dueño tras un `'skip'`.** Medido (C9, 11 casos): con «Migrar», suben las
