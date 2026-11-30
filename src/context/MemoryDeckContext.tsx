@@ -85,6 +85,18 @@ function storedKey(
   return Object.keys(deck).find(k => verseIdentity(k) === id);
 }
 
+// R9-659 — of a pair already saved under both names, the card shown: the one
+// reviewed last (a card never reviewed loses to one that was), then the one
+// written last. A review writes to the key it is asked for, as before, so the
+// card it lands on is the one shown next: no review goes unseen.
+const reviewedAt = (c: MemoryCard) =>
+  c.lastReviewedAt ? Date.parse(c.lastReviewedAt) || 0 : 0;
+function shownOver(a: MemoryCard, b: MemoryCard): boolean {
+  const ra = reviewedAt(a);
+  const rb = reviewedAt(b);
+  return ra !== rb ? ra > rb : a.updatedAt > b.updatedAt;
+}
+
 interface AddCardInput {
   bookName: string;
   chapter: number;
@@ -100,7 +112,7 @@ export interface MemoryDeckStats {
 }
 
 export interface MemoryDeckContextValue {
-  /** All cards in the deck. Stable insertion order isn't guaranteed. */
+  /** One card per verse (R9-659). Stable insertion order isn't guaranteed. */
   cards: MemoryCard[];
   /** True until AsyncStorage hydration completes once. */
   hydrated: boolean;
@@ -529,23 +541,36 @@ export const MemoryDeckProvider: React.FC<MemoryDeckProviderProps> = ({
   const removeCard = useCallback(
     (key: string) => {
       // R9-475 — the card the verse is saved under, whatever its book name.
-      const verseKey = storedKey(deckRef.current, key);
-      if (!verseKey) return;
-      const existing = deckRef.current[verseKey];
-      // R9-279 — removing a card added if absent takes the add back: nothing
-      // went to the cloud, and the read that lets the edits go decides what
-      // the disk had. Only while a backup writes can an earlier read have
-      // shown the disk's card; the backup's reload decides then.
-      if (ifAbsent.current.has(verseKey)) {
-        edit({[verseKey]: null}, true);
-        return;
+      const first = storedKey(deckRef.current, key);
+      if (!first) return;
+      // R9-659 — and every other card the verse is saved under: a pair
+      // already saved under both names is one card on screen, and one tap
+      // removes both (a delete for each key, asked for by the user).
+      const id = verseIdentity(first);
+      const keys = [
+        first,
+        ...Object.keys(deckRef.current).filter(
+          k => k !== first && verseIdentity(k) === id,
+        ),
+      ];
+      for (const verseKey of keys) {
+        const existing = deckRef.current[verseKey];
+        // R9-279 — removing a card added if absent takes the add back:
+        // nothing went to the cloud, and the read that lets the edits go
+        // decides what the disk had. Only while a backup writes can an
+        // earlier read have shown the disk's card; the backup's reload
+        // decides then.
+        if (ifAbsent.current.has(verseKey)) {
+          edit({[verseKey]: null}, true);
+          continue;
+        }
+        edit({[verseKey]: null});
+        getSyncEngine()?.queueDelete(
+          'memoryCards',
+          verseKey,
+          cardToRemote(existing),
+        );
       }
-      edit({[verseKey]: null});
-      getSyncEngine()?.queueDelete(
-        'memoryCards',
-        verseKey,
-        cardToRemote(existing),
-      );
     },
     [edit],
   );
@@ -602,7 +627,17 @@ export const MemoryDeckProvider: React.FC<MemoryDeckProviderProps> = ({
     }
   }, [edit]);
 
-  const cards = useMemo(() => Object.values(deck), [deck]);
+  // R9-659 — one card per verse: a pair already saved under both names reads
+  // as the card `shownOver` picks. Both stay on disk and in the cloud.
+  const cards = useMemo(() => {
+    const shown = new Map<string, MemoryCard>();
+    for (const [k, c] of Object.entries(deck)) {
+      const id = verseIdentity(k);
+      const other = shown.get(id);
+      if (!other || shownOver(c, other)) shown.set(id, c);
+    }
+    return [...shown.values()];
+  }, [deck]);
 
   const dueCards = useMemo(() => selectDueCards(cards, new Date()), [cards]);
 
