@@ -212,6 +212,53 @@ describe('R9-499 — the request form asks before dropping what was written', ()
     await screen.findByText(tp.discardTitle);
   });
 
+  // §8 punto 4 (S196): changing ONLY the type of an edited request counts
+  // as written, as the category does in its twin R9-563.
+  it('editing: changing only the type asks on back', async () => {
+    await AsyncStorage.setItem(KEY, JSON.stringify([active]));
+    renderRouter(routes(), {initialUrl: '/features/prayer'});
+    await screen.findByText('Por mi madre');
+
+    await press(tp.editTitle);
+    await screen.findByDisplayValue('Por mi madre');
+    await press(tp.categories.thanksgiving);
+    await androidBack(tp.titlePlaceholder);
+    await screen.findByText(tp.discardTitle);
+    expect(sheet(tp.titlePlaceholder)).toBeDefined();
+
+    await press(t.notes.discardConfirm);
+    await waitFor(() => expect(sheet(tp.titlePlaceholder)).toBeUndefined());
+    await flush();
+    expect((await storedList())[0].category).toBe('intercession');
+  });
+
+  it('editing: changing only the type asks on «Cancelar» too', async () => {
+    await AsyncStorage.setItem(KEY, JSON.stringify([active]));
+    renderRouter(routes(), {initialUrl: '/features/prayer'});
+    await screen.findByText('Por mi madre');
+
+    await press(tp.editTitle);
+    await screen.findByDisplayValue('Por mi madre');
+    await press(tp.categories.thanksgiving);
+    await cancelIn(tp.titlePlaceholder);
+    await screen.findByText(tp.discardTitle);
+    expect(sheet(tp.titlePlaceholder)).toBeDefined();
+  });
+
+  it('editing: the type changed and put back closes at once', async () => {
+    await AsyncStorage.setItem(KEY, JSON.stringify([active]));
+    renderRouter(routes(), {initialUrl: '/features/prayer'});
+    await screen.findByText('Por mi madre');
+
+    await press(tp.editTitle);
+    await screen.findByDisplayValue('Por mi madre');
+    await press(tp.categories.thanksgiving);
+    await press(tp.categories.intercession);
+    await androidBack(tp.titlePlaceholder);
+    expect(screen.queryByText(tp.discardTitle)).toBeNull();
+    expect(sheet(tp.titlePlaceholder)).toBeUndefined();
+  });
+
   it('control: «Guardar» saves without asking', async () => {
     renderRouter(routes(), {initialUrl: '/features/prayer'});
     await screen.findByText(tp.empty);
