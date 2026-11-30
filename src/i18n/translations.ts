@@ -3655,6 +3655,9 @@ export const translations = {
       categoryLabel: 'Tipo',
       save: 'Guardar',
       cancel: 'Cancelar',
+      // R9-499 — the back or «Cancelar» on a written request or testimony.
+      discardTitle: '¿Descartar lo escrito?',
+      discardMessage: 'Lo que escribiste no se guardará.',
       categories: {
         praise: 'Alabanza',
         confession: 'Confesión',
@@ -4412,6 +4415,11 @@ export const translations = {
         endOfBookTitle: 'Fin del libro',
         endOfBookSubtitle: 'Seguir hasta terminar el libro actual',
         endOfBookStatus: 'Se detendrá al terminar el libro',
+        // R9-635 — over a loaded list (a plan's day, favorites) the same
+        // option stops at the end of the list, not of the first chapter.
+        endOfListTitle: 'Fin de la lista',
+        endOfListSubtitle: 'Detener al terminar la lista actual',
+        endOfListStatus: 'Se detendrá al terminar la lista',
         lessThanOne: 'Menos de 1 minuto',
         oneRemaining: '1 minuto restante',
         minutesRemaining: '{{n}} minutos restantes',
@@ -10340,6 +10348,9 @@ export const translations = {
       categoryLabel: 'Type',
       save: 'Save',
       cancel: 'Cancel',
+      // R9-499 — the back or «Cancel» on a written request or testimony.
+      discardTitle: 'Discard what you wrote?',
+      discardMessage: 'What you wrote will not be saved.',
       categories: {
         praise: 'Praise',
         confession: 'Confession',
@@ -11089,6 +11100,11 @@ export const translations = {
         endOfBookTitle: 'End of book',
         endOfBookSubtitle: 'Keep going until the current book ends',
         endOfBookStatus: 'Will stop at the end of the book',
+        // R9-635 — over a loaded list (a plan's day, favorites) the same
+        // option stops at the end of the list, not of the first chapter.
+        endOfListTitle: 'End of the list',
+        endOfListSubtitle: 'Stop when the current list ends',
+        endOfListStatus: 'Will stop at the end of the list',
         lessThanOne: 'Less than 1 minute',
         oneRemaining: '1 minute remaining',
         minutesRemaining: '{{n}} minutes remaining',
