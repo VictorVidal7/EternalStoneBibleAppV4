@@ -47,6 +47,7 @@ import {logger} from '@lib/utils/logger';
 import {staticColors} from '@/styles/designTokens';
 import {getBookByName} from '@/constants/bible';
 import {HighlightColor} from '@lib/highlights';
+import {quoteSignature} from '@lib/sync/adapters/notes';
 import type {TranslationKeys} from '@/i18n/translations';
 
 function formatValue(value: unknown): string {
@@ -160,8 +161,31 @@ function verseReference(rec: Fields, language: string): string | null {
   const found = getBookByName(book);
   const name = found ? (language === 'en' ? found.nameEn : found.name) : book;
   const end =
-    typeof verseEnd === 'number' && verseEnd > verse ? `-${verseEnd}` : '';
+    typeof verseEnd === 'number' &&
+    Number.isInteger(verseEnd) &&
+    verseEnd > verse &&
+    quoteVouched(rec)
+      ? `-${verseEnd}`
+      : '';
   return `${name} ${chapter}:${verse}${end}`;
+}
+
+/**
+ * R9-545 — whether a record vouches for its `verseEnd`, by the notes
+ * adapter's own rule (`remoteQuote`): a version, and a `quoteSig` that is the
+ * signature of THIS `text`. A client from before S193 that rewrote the note
+ * with another quote (`merge: true`) leaves the old range beside the new
+ * text, and a doc from before the signature carries none: either way the
+ * range is not stated, and the card says the verse alone, as the note will.
+ */
+function quoteVouched(rec: Fields): boolean {
+  const {version, quoteSig, text} = rec;
+  return (
+    typeof version === 'string' &&
+    version !== '' &&
+    typeof text === 'string' &&
+    quoteSig === quoteSignature(text)
+  );
 }
 
 /**

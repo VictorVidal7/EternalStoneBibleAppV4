@@ -12,11 +12,14 @@
  * `getLocal` returns and what is pushed); the favorite record has the shape
  * of `favoriteToRemote` (not exported).
  */
-import {render} from '@testing-library/react-native';
+import {act, render} from '@testing-library/react-native';
 import ConflictsScreen from '../app/(tabs)/conflicts';
 import type {ConflictRecord} from '../src/lib/sync/types';
 import {buildHighlightRemotePayload} from '../src/lib/sync/adapters/highlights';
-import {buildNoteRemotePayload} from '../src/lib/sync/adapters/notes';
+import {
+  buildNoteRemotePayload,
+  quoteSignature,
+} from '../src/lib/sync/adapters/notes';
 import {HighlightCategory, HighlightColor} from '../src/lib/highlights';
 
 jest.mock('expo-router', () => {
@@ -70,8 +73,9 @@ jest.mock('@hooks/useLanguage', () => ({
 }));
 
 let mockConflicts: ConflictRecord[] = [];
+let mockSyncCtx: unknown;
 jest.mock('@context/SyncEngineContext', () => ({
-  useSyncEngineOptional: () => undefined,
+  useSyncEngineOptional: () => mockSyncCtx,
   useConflicts: () => mockConflicts,
 }));
 
@@ -174,6 +178,7 @@ const OFF_PALETTE: ConflictRecord = {
 
 beforeEach(() => {
   mockConflicts = [HIGHLIGHT, NOTE, FAVORITE, OFF_PALETTE];
+  mockSyncCtx = undefined;
 });
 
 function present(screen: ReturnType<typeof render>, texts: string[]) {
@@ -269,5 +274,121 @@ describe('R9-545 — la tarjeta del conflicto dice de qué versículo es', () =>
     });
   });
 });
+
+/**
+ * The local copy was deleted while the conflict waited (the Notes trash), so
+ * the card takes the reference from the remote copy as it arrived. A client
+ * from before S193 that rewrote the verse's note with ANOTHER quote, under
+ * `{merge: true}`, leaves the old `version`, `verseEnd` and `quoteSig` beside
+ * the new `text` (`notes.ts`, `quoteSignature`). The adapter ignores such a
+ * `verseEnd` (`remoteQuote`: only a version and a signature of THIS text vouch
+ * for it); the card must too, or it says «Juan 3:16-18» over a one-verse quote.
+ */
+describe('R9-545 — la cita de la tarjeta no confía en un verseEnd que no es de su texto', () => {
+  const V16 =
+    'Porque de tal manera amó Dios al mundo, que ha dado a su Hijo unigénito, para que todo aquel que en él cree, no se pierda, mas tenga vida eterna.';
+  const ONE = `16. ${V16}`;
+  const THREE = `${ONE}\n17. Porque no envió Dios a su Hijo al mundo…\n18. El que en él cree, no es condenado…`;
+
+  function noteRec(text: string, verseEnd: number | null, note: string): Rec {
+    return {
+      ...buildNoteRemotePayload({
+        id: 'vnote:John:3:16',
+        book: 'John',
+        chapter: 3,
+        verse: 16,
+        text,
+        note,
+        createdAt: new Date(T).toISOString(),
+        updatedAt: new Date(T).toISOString(),
+        version: 'rvr1960',
+        verseEnd,
+      }),
+    };
+  }
+
+  // The note of three verses, signed: the detection snapshot.
+  const LOCAL3 = noteRec(THREE, 18, 'mía');
+  // A client from before the trio rewrote the doc with a quote of ONE verse:
+  // the merge left the three-verse trio beside it.
+  const REMOTE_STALE: Rec = {
+    ...LOCAL3,
+    text: ONE,
+    note: 'suya',
+    updatedAt: T + 1000,
+  };
+
+  function conflict(remote: Rec): ConflictRecord {
+    return {
+      id: 'notes__vnote:John:3:16',
+      collection: 'notes',
+      docId: 'vnote:John:3:16',
+      localVersion: LOCAL3,
+      remoteVersion: remote,
+      differingFields: ['note', 'text'],
+      detectedAt: T,
+    };
+  }
+
+  async function refsOnCard(remote: Rec, localNow: Rec | null) {
+    mockLanguage = 'es';
+    mockSyncCtx = {engine: {readCurrentLocal: jest.fn(async () => localNow)}};
+    mockConflicts = [conflict(remote)];
+    const screen = render(<ConflictsScreen />);
+    for (let i = 0; i < 5; i++) {
+      await act(async () => {
+        await Promise.resolve();
+      });
+    }
+    return present(screen, ['Juan 3:16', 'Juan 3:16-18', 'vnote:John:3:16']);
+  }
+
+  it('el caso de la sonda: local borrada, remota con un verseEnd cuya firma no es de su texto → «Juan 3:16»', async () => {
+    expect((REMOTE_STALE as Record<string, unknown>).quoteSig).toBe(
+      quoteSignature(THREE),
+    );
+    expect(await refsOnCard(REMOTE_STALE, null)).toEqual({
+      'Juan 3:16': true,
+      'Juan 3:16-18': false,
+      'vnote:John:3:16': false,
+    });
+  });
+
+  it('control: local borrada, remota con verseEnd y la firma de SU texto → «Juan 3:16-18»', async () => {
+    const signed = {...noteRec(THREE, 18, 'suya'), updatedAt: T + 1000};
+    expect(await refsOnCard(signed, null)).toEqual({
+      'Juan 3:16': false,
+      'Juan 3:16-18': true,
+      'vnote:John:3:16': false,
+    });
+  });
+
+  it('remota sin firma (datos de antes de la firma): el verseEnd no consta → «Juan 3:16», como remoteQuote', async () => {
+    const unsigned: Record<string, unknown> = {
+      ...noteRec(THREE, 18, 'suya'),
+      updatedAt: T + 1000,
+    };
+    delete unsigned.quoteSig;
+    expect(unsigned).toMatchObject({version: 'rvr1960', verseEnd: 18});
+    expect(await refsOnCard(unsigned as Rec, null)).toEqual({
+      'Juan 3:16': true,
+      'Juan 3:16-18': false,
+      'vnote:John:3:16': false,
+    });
+  });
+
+  it('la copia local pasa por el mismo criterio: un verseEnd ajeno a su texto tampoco cuenta', async () => {
+    // Unreachable through `getLocal` (it signs the row's own text, and a row
+    // keeps a range only for the quote it was written with): pinned so the
+    // two columns can never disagree on what vouches for a range.
+    const localStale: Rec = {...LOCAL3, text: ONE};
+    expect(await refsOnCard(noteRec(ONE, null, 'suya'), localStale)).toEqual({
+      'Juan 3:16': true,
+      'Juan 3:16-18': false,
+      'vnote:John:3:16': false,
+    });
+  });
+});
+
 // The merge modal's reference and hints need the real engine (the modal
 // opens on a read of the local copy): `conflictsScreenMergeTypes`.
