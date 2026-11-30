@@ -83,6 +83,12 @@ export default function PrayerJournalScreen() {
   const [draftDetail, setDraftDetail] = useState('');
   const [draftCategory, setDraftCategory] =
     useState<PrayerCategory>('supplication');
+  // R9-499 — what the form opened with, to tell a written draft from a clean
+  // one; and which sheet's discard confirm is up.
+  const [formBase, setFormBase] = useState({title: '', detail: ''});
+  const [confirmDiscard, setConfirmDiscard] = useState<
+    'form' | 'answer' | null
+  >(null);
   // Answer modal.
   const [answerId, setAnswerId] = useState<string | null>(null);
   const [answerNote, setAnswerNote] = useState('');
@@ -117,6 +123,7 @@ export default function PrayerJournalScreen() {
     setEditingId(null);
     setDraftTitle('');
     setDraftDetail('');
+    setFormBase({title: '', detail: ''});
     setDraftCategory(filter === 'all' ? 'supplication' : filter);
     setFormOpen(true);
   };
@@ -136,9 +143,48 @@ export default function PrayerJournalScreen() {
     setEditingId(r.id);
     setDraftTitle(r.title);
     setDraftDetail(r.detail ?? '');
+    setFormBase({title: r.title, detail: r.detail ?? ''});
     setDraftCategory(r.category);
     setFormOpen(true);
   };
+
+  // R9-499 — the Android back (the Modal's onRequestClose: the journal does
+  // not navigate while a sheet is up) and «Cancelar» dropped a written
+  // request or testimony without asking. «Dirty» is the trimmed text
+  // differing from what the sheet opened with (as in R9-57 / R9-563).
+  const requestCloseForm = () => {
+    const dirty =
+      draftTitle.trim() !== formBase.title.trim() ||
+      draftDetail.trim() !== formBase.detail.trim();
+    if (dirty) setConfirmDiscard('form');
+    else setFormOpen(false);
+  };
+
+  const requestCloseAnswer = () => {
+    if (answerNote.trim() !== '') setConfirmDiscard('answer');
+    else setAnswerId(null);
+  };
+
+  const handleConfirmDiscard = () => {
+    if (confirmDiscard === 'form') setFormOpen(false);
+    else if (confirmDiscard === 'answer') setAnswerId(null);
+    setConfirmDiscard(null);
+  };
+
+  /** Rendered inside each sheet's Modal so it presents over it. */
+  const renderDiscardConfirm = (sheet: 'form' | 'answer') => (
+    <ConfirmDialog
+      visible={confirmDiscard === sheet}
+      title={tp.discardTitle}
+      message={tp.discardMessage}
+      confirmLabel={t.notes.discardConfirm}
+      cancelLabel={t.notes.keepEditing}
+      onConfirm={handleConfirmDiscard}
+      onCancel={() => setConfirmDiscard(null)}
+      destructive
+      icon="alert-circle-outline"
+    />
+  );
 
   const saveForm = async () => {
     if (isBlankTitle(draftTitle)) return;
@@ -576,7 +622,7 @@ export default function PrayerJournalScreen() {
           visible={formOpen}
           transparent
           animationType="fade"
-          onRequestClose={() => setFormOpen(false)}>
+          onRequestClose={requestCloseForm}>
           <View style={styles.modalOverlay}>
             <View
               style={[
@@ -670,7 +716,7 @@ export default function PrayerJournalScreen() {
               <View style={styles.modalActions}>
                 <TouchableOpacity
                   style={styles.modalCancel}
-                  onPress={() => setFormOpen(false)}
+                  onPress={requestCloseForm}
                   accessibilityRole="button"
                   accessibilityLabel={tp.cancel}>
                   <AppText style={{color: colors.textSecondary}}>
@@ -699,6 +745,7 @@ export default function PrayerJournalScreen() {
               </View>
             </View>
           </View>
+          {renderDiscardConfirm('form')}
           <ToastHost />
         </Modal>
 
@@ -707,7 +754,7 @@ export default function PrayerJournalScreen() {
           visible={answerId !== null}
           transparent
           animationType="fade"
-          onRequestClose={() => setAnswerId(null)}>
+          onRequestClose={requestCloseAnswer}>
           <View style={styles.modalOverlay}>
             <View
               style={[
@@ -743,7 +790,7 @@ export default function PrayerJournalScreen() {
               <View style={styles.modalActions}>
                 <TouchableOpacity
                   style={styles.modalCancel}
-                  onPress={() => setAnswerId(null)}
+                  onPress={requestCloseAnswer}
                   accessibilityRole="button"
                   accessibilityLabel={tp.cancel}>
                   <AppText style={{color: colors.textSecondary}}>
@@ -768,6 +815,7 @@ export default function PrayerJournalScreen() {
               </View>
             </View>
           </View>
+          {renderDiscardConfirm('answer')}
           <ToastHost />
         </Modal>
 

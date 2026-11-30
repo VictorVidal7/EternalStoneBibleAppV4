@@ -3654,6 +3654,9 @@ export const translations = {
       categoryLabel: 'Tipo',
       save: 'Guardar',
       cancel: 'Cancelar',
+      // R9-499 — the back or «Cancelar» on a written request or testimony.
+      discardTitle: '¿Descartar lo escrito?',
+      discardMessage: 'Lo que escribiste no se guardará.',
       categories: {
         praise: 'Alabanza',
         confession: 'Confesión',
@@ -10329,6 +10332,9 @@ export const translations = {
       categoryLabel: 'Type',
       save: 'Save',
       cancel: 'Cancel',
+      // R9-499 — the back or «Cancel» on a written request or testimony.
+      discardTitle: 'Discard what you wrote?',
+      discardMessage: 'What you wrote will not be saved.',
       categories: {
         praise: 'Praise',
         confession: 'Confession',
