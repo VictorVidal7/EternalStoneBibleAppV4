@@ -615,3 +615,8 @@ además su detalle en `detail/`. Desde la 142, una línea por sesión:
   `85f038f6` con el OK de Victor; CI verde (555 suites, 6603 pruebas). Handler del canje desplegado. Residuo de dinero
   `R9-707` aceptado por Victor. P1 + P2 de 18 a 4 (`R9-126`, `R9-135`, `R9-136`, `R9-663`). Nuevos: `R9-677` a
   `R9-710` (P3). 104 abiertos de 710. Nada medido en vivo. Detalle: `detail/S193-ola4.md`.
+- **Sesión 194 — 2026-11-29.** El triaje de los 101 P3 abiertos (rama `docs/review-s194`, sin código): seis agentes de
+  solo lectura (Opus 5.5 y Fable 5.2), un destino por hallazgo. 37 a la ola 5 en 12 carriles, 14 aceptados y 6
+  fusionados (aplicados), 26 esperan al emulador, 4 algo externo y 14 en la lista para Victor (15 puntos, con el
+  borrador de las 11 citas de Niños). P1 + P2 = 4, sin cambios; 84 abiertos de 710. Detalle:
+  `detail/S194-triaje-p3.md`.

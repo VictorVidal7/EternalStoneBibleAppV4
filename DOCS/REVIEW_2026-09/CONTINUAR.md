@@ -151,18 +151,23 @@ correcciones, ocho revisores Fable; en `main` desde el 2026-11-29 (`85f038f6`, C
 handler del canje desplegado (`dpl_9S5ECqacMVq296fqR4bFbfDxEVc5`; rollback `dpl_7YGrEdTDNyVRSz6c4oAKqNwLVkF8`).
 **P1 + P2 = 4** (`R9-126`, `R9-135`, `R9-136`, `R9-663`); 104 abiertos de 710 (34 nuevos, todos P3: `R9-677` a
 `R9-710`). Nada se midió en vivo: solo jest; «arreglado» es «en el código, con su prueba vista fallar».
+**La 194 hizo el TRIAJE de los 101 P3** (`detail/S194-triaje-p3.md`; seis agentes de solo lectura, sin código): 37 a
+la ola 5 en 12 carriles, 14 aceptados y 6 fusionados (aplicados), 26 esperan al emulador, 4 algo externo y 14 van en
+la lista para Victor (§8). **P1 + P2 = 4** (sin cambios); 84 abiertos de 710. Ninguna severidad cambió: `R9-702`
+queda P3 por lectura (el camino entre cuentas no existe con la Mesa enfocada) y va a la ola 5; se propone subir
+`R9-499` y `R9-691` a P2 (lo decide Victor).
 
 **Lo siguiente (§7, «Cómo se baja de acá a cero»), en este orden:**
 
-1. **La 194: TRIAJE de los P3 abiertos** (`_scratch/S194-PROMPT.md`, Fable 5.2, `high`, sin código). Cada P3 con
-   destino (ola 5, aceptado con su porqué, fusionado por familia, o esperando al emulador o a algo externo); lo que
-   nunca va por defecto (dinero, contenido bíblico o teológico, lo legal, borrar datos), en UNA lista para Victor.
-   Primero `R9-702` y los «por la letra P2» (`R9-687`, `R9-688`, `R9-705`, `R9-706`). Sale la lista de la ola 5.
+1. ~~**La 194: TRIAJE de los P3 abiertos.**~~ Hecha (`detail/S194-triaje-p3.md`).
 2. **La 194e: EMULADOR, con Victor** (`_scratch/S194e-PROMPT.md`). PRIMERO la compuerta de `fromCache: false` (antes de
-   publicar cualquier build); después `R9-135`, `R9-136`, la hoja de ofrenda, un canje real contra el handler nuevo y
-   lo de `detail/PENDIENTES-EN-VIVO.md`, «De la ola 4».
-3. **La ola 5**, de áreas tranquilas (pantallas, contenido, pruebas, textos). Sync y dinero solo por un P2 o por lo
-   que mida el emulador.
+   publicar cualquier build); después `R9-135`, `R9-136`, la hoja de ofrenda, un canje real contra el handler nuevo,
+   lo de `detail/PENDIENTES-EN-VIVO.md`, «De la ola 4», y lo que el triaje mandó al emulador
+   (`detail/S194-triaje-p3.md` §6: 26 hallazgos, cada uno con lo que se mide).
+3. **La ola 5** (`_scratch/S195-PROMPT.md`; `detail/S194-triaje-p3.md` §5): 37 P3 de áreas tranquilas en 12 carriles
+   (la Mesa, el lector, planes propios, Conflictos, favoritos, toasts, audio y oración, el mazo, y dos de solo
+   pruebas), más el carril de contenido de Niños con lo que Victor apruebe. Sync y dinero solo por un P2 o por lo que
+   mida el emulador. No depende de la 194e (no toca sync ni dinero), pero ningún build se publica sin la compuerta.
 
 Lo de abajo es el registro de antes.
 
@@ -1431,6 +1436,19 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
      numerados y esperan esa medida.
   5. **Una sesión de emulador después de la ola 4:** la compuerta de `fromCache: false` (antes de publicar), `R9-135`,
      `R9-136`, `R9-679`, `R9-680`, `R9-686`, `R9-690` y lo de `detail/PENDIENTES-EN-VIVO.md`.
+- **Decidido en la 194 (2026-11-29, el triaje de los P3; orquestador, por la delegación de «Cómo se baja de acá a
+  cero»; Victor puede cambiarlo).** Detalle y porqués: `detail/S194-triaje-p3.md`.
+  - **Aceptados (14) y fusionados (6), con la marca en su entrada.** Ninguno toca dinero, contenido bíblico, lo
+    legal ni borrar datos de un usuario.
+  - **Un «ya arreglado» no se cierra por lectura ni con un `grep`:** `R9-145`, `R9-616` y `R9-439` van a la ola 5
+    como prueba que lo fije, vista fallar, y ahí se cierran.
+  - **En sync no se acepta lo que se apoya en algo sin medir:** `R9-203` (con `R9-202`) espera a las reglas de
+    `R9-136`; `R9-595`, `R9-284` y `R9-520` esperan al emulador; `R9-692` pide antes una sonda de jest.
+  - **La ola 5 no depende de la 194e** (no toca el motor de sync, la identidad, el respaldo ni el dinero; sus
+    carriles C9 y C10 son de solo prueba o comentario). La compuerta de `fromCache: false` sigue bloqueando publicar.
+  - **`R9-466`** se arregla con un `Set` de «guardando», no con el índice UNIQUE de su entrada (una migración que
+    tiraría en silencio un favorito remoto con el mismo versículo). **`R9-635`**, por el nombre («Fin de la lista»),
+    no en el motor.
 - **Decisiones por defecto de la ola 4 (la 193; Victor puede cambiarlas).** Las de dinero y contenido bíblico van
   marcadas ⚠️. Fuente: `_scratch/S193-informes.md`, la sección de cada carril.
   - **Carril 1:** `R9-664` (a): lo retenido lo decide la respuesta al «Migrar», no la marca (DESVÍO; ninguna clave
@@ -1547,6 +1565,12 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
+- **Del triaje de los P3 (sesión 194): UNA lista de 15 puntos, cada uno con su recomendación, en
+  `detail/S194-triaje-p3.md` §8** (y el borrador de contenido en su §9). Severidades (`R9-499` y `R9-691`, ¿suben a
+  P2?; `R9-702`, ¿sigue P3?), identidad y datos (`R9-688` con `R9-687`, `R9-693`, `R9-53`), ⚠️ dinero (`R9-681`,
+  `R9-685`, `R9-710`, `R9-683`, `R9-682`), ⚠️ contenido (`R9-677`, `R9-678`, `R9-491`, `R9-503`) y lo legal
+  (`R9-554`). Reemplaza, de la lista de la ola 4 de abajo, las viñetas de `R9-687` y `R9-688` y la del borrador de
+  `R9-677`. Hasta su respuesta, todas siguen abiertas.
 - **De la ola 4 (sesión 193), lo que espera a Victor:**
   - **Las notas viejas sin versión (`R9-56`, carril 5, `_scratch/S193-sondas/c5-parcial.md` §7).** Quedan sin
     versión, y se pintan como hoy, cuando la cita no es letra por letra el texto de una versión instalada (un pack que

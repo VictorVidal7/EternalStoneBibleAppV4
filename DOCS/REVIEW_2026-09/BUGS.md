@@ -4075,6 +4075,7 @@ AbortSignal.timeout` sobre `src/` da **cero resultados** en los **6** call sites
     mismo versículo en dos notas canónicas.
   - **El gemelo en favoritos, en la 129:** `R9-520`.
   - Triaje 185: A, A(1) (duda A/B que toca A(1); gemelo de R9-520 (A)).
+  - **Triaje 194 (agente 1; las sondas, corridas por el orquestador en `10c20fb7`):** `applyRemoteNote` ya canonicaliza (`book: canonicalBookName(row.book)`, `src/lib/database/index.ts`) y el import pasa por el plegado de `R9-51` (`29c956ac`). No se cierra por lectura: va a la ola 5 como prueba que lo fije (una nota «Juan» que llega de la nube y de un respaldo, vista fallar sin la pieza). Residuo: una fila con id `vnote:` canónico y `book` sin canonicalizar, solo con un archivo editado a mano. `R9-520` (favoritos) NO queda cubierto. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-146` (S22, planes — P3) — 🐛 borrar un plan propio deja su progreso, y re-crearlo o
   re-importarlo desde Juntos lo resucita ya terminado.** CONFIRMADO con sonda:
@@ -4252,6 +4253,7 @@ AbortSignal.timeout` sobre `src/` da **cero resultados** en los **6** call sites
   - **⚠️ Sesión 25: MEDIDO por la nube.** Con el router estable, quitar `flushDrafts` de las deps
     de `handleOpenIllustrations` hace caer una prueba; con un router nuevo por render, la misma
     regresión pasa en verde. Por `grep`, son 42 suites.
+  - **Triaje 194:** hoy son 81 suites (`git grep -l -F 'useRouter: () => ({' -- __tests__`), 20 de ellas `prep*`; ESLint no trae `react-hooks/exhaustive-deps`. Ola 5, sola y al final (cruza archivos de los demás carriles). Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-162` (S25, prueba de sync — P2) — 🐛 la guarda de `handleSnapshot` tras `applyRemoteChange`
   (`SyncEngine.ts:1026`) ya no la vigila ninguna prueba.** CONFIRMADO: la nube lo midió con la
@@ -5167,6 +5169,7 @@ respaldo viejo`, sin nada que mostrar.
     llave queda armada sin `stop()`; ahí es inocuo).
   - **Arreglo (sin medir):** que la llave caduque, o armarla solo si la última entrega del doc fue el
     eco de ese payload.
+  - **✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador):** fusionado en `R9-240` (familia de: depende del mismo orden nativo sin medir, el rechazo de un `set` frente a su reversión, que `R9-240` ya lista). Hereda su espera al emulador. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-202` (S31, `SyncEngine` / cola — P3) — 🐛 un borrado descartado termina distinto según dónde
   esté el piso.** MEDIDO (S31-A2, sondas D1/D2; re-medido).
@@ -5176,6 +5179,7 @@ respaldo viejo`, sin nada que mostrar.
   - Sin pérdida de datos: el mismo evento termina de dos maneras. **Propuesta para la 32:** el
     criterio de `R9-182` (el cambio local que no subió se conserva aquí) en los dos casos, junto con
     `R9-203`.
+  - **✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador):** fusionado en `R9-203` (su rama D1 es `R9-203`, y esta entrada propone arreglarlas juntas). Hereda su espera. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-203` (S31, `SyncEngine` / cola — P3) — 🐛 una lápida rechazada re-inserta el doc en cada
   intento.** MEDIDO (S31-A2, sonda D1; re-medido). Ya existía.
@@ -5184,6 +5188,7 @@ respaldo viejo`, sin nada que mostrar.
   - La guarda de `R9-176` cubre solo la rama del `removed`.
   - **Arreglo (sin medir):** extender esa guarda a una entrega que no sea `removed` cuando hay
     escritura propia en cola y lo local está ausente.
+  - **Triaje 194: absorbe `R9-202`** (con la copia de la nube bajo el piso, `justDropped` deja el doc borrado aquí y vivo en la nube; criterio único: el de `R9-182` en los dos casos). **Destino: espera a las reglas de `R9-136`.** Con las reglas de hoy (solo el uid, sin validación de campos) un rechazo permanente de una lápida no tiene camino, por lectura; cuando se publiquen reglas con validación pasa a tenerlo, y ahí se vuelve a mirar. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-204` (S31, `SyncEngine` / conflictos — P3) — 🐛 tras reiniciar, un conflicto resuelto con
   keepMine vuelve como fantasma mientras su subida no llegó; `R9-183` lo extiende a cualquier
@@ -6195,6 +6200,7 @@ pending.remoteVersion.updatedAt`.
     `R9-182`); si llegara antes, ese `removed` no retira, como antes de la 42. Y que el ack de una
     subida reemplazada llegue antes que una copia ajena (`R9-242`); si no, el ack vuelve a dejar
     [W1] en el `own`, como en `recentAcked`.
+  - **Triaje 194: absorbe `R9-201`.** Si la reversión llega ANTES que el rechazo, la llave de `R9-182` queda armada y se traga un borrado de verdad posterior; el comentario de `droppedAwaitingRevert` («only a take-back cut short by `stop()` leaves a key armed») es falso. Se mide con el orden rechazo/reversión de esta entrada. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-241` (S40, pruebas / contrato de `firestore.ts` — P3) — 🐛 el veredicto de la llegada
   (`ownArrived`, `R9-220`/`R9-222`) depende de que `change.doc.data()` devuelva el MISMO objeto en el
@@ -12201,6 +12207,7 @@ convert null value to object` (`ReadingPlanProgressContext.tsx:212`) y sale «Al
     una vez, `{"setItem":6,"success":0,"error":0,"chips":0}` y el rechazo sin manejar. Mismo arreglo, en los dos.
   - Triaje 185: lote D, A(1) (duda A/B que toca A(1): el preset borrado que quizá sigue en disco; catch y aviso). Sigue abierto; el commit, con su revert por pieza.
   - **✅ ARREGLADO EN PARTE en la sesión 192** (`15a29142`, rama `fix/s192-ola3`); **la entrada sigue abierta.** Guardar o borrar un estilo con el almacenamiento fallando avisa. Pero el revisor A midió que el aviso sale DETRÁS de 11 modales (el toast tapado): suma a `R9-642`, y esta sigue hasta que el aviso se vea. Detalle: `detail/S192-ola3.md`, carril 12a.
+  - **✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador):** fusionado en `R9-642` (lo que falta es que el aviso salga DELANTE de los 11 modales sin host). Su arreglo tiene que cubrirlo. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-417` (S114, `A12` hilo 2 / runtime, observabilidad — P3) — 🐛 en release, ninguna promesa rechazada
   sin catch llega a Crashlytics ni a un log: el rastreo de Crashlytics engancha el `Promise` de la librería
@@ -12438,6 +12445,7 @@ speakVerseByIndex(index + 1), 50)` no mira al ejecutarse si se pausó; `speakVer
   - **Propuesta (sin escribir):** que la clave del panel cambie con cada ronda (un contador que suba en
     `restartWithSettings` y `startNextRound`, junto al id). Detalle: `detail/A17-quiz.md`.
   - **⬇️ Sesión 189 (re-triaje de los P2, OK de Victor del 2026-11-26): baja a P3.** no-A: el puntaje del quiz.
+  - **✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador; `CONTINUAR.md` §7, «Cómo se baja de acá a cero»):** B, el puntaje de una pregunta de una ronda (no-A, re-triaje 189). Nada guardado se pierde y la ronda siguiente sale bien. Victor puede cambiarlo. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-433` (S118, `A17` / quiz — P3) — 🐛 en el modo cronometrado, el reloj sigue corriendo detrás del
   diálogo «¿Salir del quiz?».** MEDIDO con sonda en la sesión 118.
@@ -12531,6 +12539,7 @@ achievementService, servicesInitialized]))`. En cada foco corre el `loadHomeData
   - **Propuesta (sin escribir):** leer el progreso con un `ref` al `getChapterProgress` actual, o calcular el %
     en el render. Detalle: `detail/A19-home.md`.
   - **⬇️ Sesión 189 (re-triaje de los P2, OK de Victor del 2026-11-26): baja a P3.** no-A: un porcentaje derivado congelado; la referencia sí se refresca.
+  - **✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador; `CONTINUAR.md` §7, «Cómo se baja de acá a cero»):** B, un porcentaje derivado congelado (no-A, re-triaje 189). La referencia sí se refresca, el progreso real está guardado, y se cura al cambiar de versión o en el arranque siguiente. Victor puede cambiarlo. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-439` (S120, `A20` / Ajustes — P3) — 🐛 dos cambios seguidos de idioma o de versión dejan el aviso del
   versículo del día agendado dos veces.** MEDIDO con sonda en la sesión 120.
@@ -12556,6 +12565,7 @@ achievementService, servicesInitialized]))`. En cada foco corre el `loadHomeData
     Sondas con los proveedores reales: `"runs":["en/RVR1960","en/WEB"]`, avisos 14 → 28, uno con texto RVR1960
     bajo «Verse of the day». Control: idioma con versión explícita en el mismo commit, una corrida, 14. S165 §7
     («una vez») no se cumple. `detail/S166-revision-v3.md` §3.
+  - **Triaje 194 (agente 5; la prueba, corrida por el orquestador en `10c20fb7`):** `serializeByType` (`ec99241a`, `R9-570`) encola por tipo; `__tests__/notificationRescheduleSerialized.test.tsx` da 11 verdes, entre ellas «two version changes back to back in Settings». El caso de dos idiomas no tiene prueba propia: va a la ola 5 como prueba que lo fije, y ahí se cierra. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-440` (S120, `A20` / Ajustes — P3) — 🐛 sin conexión y con cambios en cola, Ajustes dice
   «Sincronizando N cambios…».** MEDIDO con sonda en la sesión 120.
@@ -14307,6 +14317,7 @@ false, textoDelVersiculo: false, categoriaCruda: true`) y `_scratch/S135-sondas-
     git, registrar su SHA-1 en lugar de `5e8f…` (la consola de Firebase, con el OK de Victor) y volver a bajar
     `google-services.json` (lista 1 de los 4 hashes). Detalle: `detail/B6-permisos-android.md`.
   - **Medido en la 192e** (emulador, APK debug vc74): SHA-1 de la llave propia (`76:C3…8C`) registrado en Firebase; el inicio de sesión con Google funciona con el APK firmado con ella. Falta borrar `5e8f…`: el diálogo quedó abierto en Chrome, espera el toque de Victor (§8). La llave vive solo en `android/app/debug.keystore` (ignorado; copia en `keystores/essb-debug.jks`): un `expo prebuild --clean` vuelve a la de la plantilla. Detalle: `detail/S192e-emulador.md` §1.
+  - **Triaje 194:** `5e8f…` ya no está en Firebase (193d), pero `google-services.json:21` (trackeado) la sigue declarando, y nadie miró el cliente OAuth de Android en Google Cloud. Espera a la consola, con Victor, en la S194e. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-552` (S136, `B8` / el splash — P3) — 🐛 el `splash` de `app.json` ya no lo lee el SDK 57 y vc74 se publicó
   con el splash de la plantilla de Expo (una rejilla gris con círculos sobre blanco).** MEDIDO por archivos en la
@@ -14463,6 +14474,7 @@ false, textoDelVersiculo: false, categoriaCruda: true`) y `_scratch/S135-sondas-
     solo; no cambia la severidad.
   - **Sesión 182: queda con `R9-558`.** Un estado vacío pintado en los ~0,8 s de cada frío con el pack ausente sería
     peor que la página en blanco, y qué ofrece depende de qué promete el reset. Detalle: `detail/S182-arreglos-tanda-2-parte-1.md` §6.
+  - **✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador; `CONTINUAR.md` §7, «Cómo se baja de acá a cero»):** B. Quedó atado a `R9-558`, ya arreglado (191 a 193): el reset ya no borra los packs. Queda la ventana de ~0,8 s del frío con el pack ausente, que pasa sola, y ahí un estado vacío sería peor que la página en blanco (sesión 182). Nada se pierde, y la cabecera y la navegación siguen. Victor puede cambiarlo. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-560` (S138, `C26b` / los toasts del modal «Datos» — P2) — 🐛 cada toast del respaldo (exportar, importar,
   resetear) se dibuja DETRÁS del modal «Datos» y no se ve: un import roto no muestra nada, y el aviso honesto de un
@@ -14649,6 +14661,7 @@ JSON`). Al cerrar el modal 1,15 s después de confirmar, el toast rojo aparece e
     como nota de `R9-558`. Detalle: `detail/S141-revision-del-diff-s140.md`.
   - **Sesión 182: queda con `R9-558`.** Lo que queda es el arreglo (releer al terminar `initializeApp`), y solo sirve
     para que la red escriba la clave de versión: parte de lo que decide `R9-558`. Detalle: `detail/S182-arreglos-tanda-2-parte-1.md` §6.
+  - **✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador; `CONTINUAR.md` §7, «Cómo se baja de acá a cero»):** B. Su consecuencia quedó refutada en el emulador (sesión 141: sin daño) y el arreglo solo servía a `R9-558` (b), cerrado por otro camino. No persiste nada. Victor puede cambiarlo. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-570` (S141, revisión del diff de la 140 / arreglo de `R9-424` / recordatorios — P3) — 🐛 REGRESIÓN: con el
   pack elegido ausente, cada arranque en frío duplica los recordatorios del versículo del día.** MEDIDO en el
@@ -15231,6 +15244,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
   - **Severidad:** P3: pide cambiar de cuenta durante un `start()`, y un doc solo local de la primera.
     **Propuesta (sin escribir):** volver si `this.uid !== uid` antes del bulk push y tras cada espera.
     `detail/S159-revision-del-diff-s158.md` §4.
+  - **Triaje 194:** el punto 3 de `R9-122` (su raíz) vive acá; `R9-122` se cierra con sus puntos 1 y 2 en la ola 5. Espera al emulador (S194e: salir y entrar con otra cuenta durante el arranque). Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-599` (S159, revisión del diff de la 158 / sync / rendimiento, vecino de `R9-126` E — P3) — 🐛 con
   `includeMetadataChanges`, cada ack de una escritura propia serializa otra vez todo el resultado de la query.** Por
@@ -15383,6 +15397,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
     `Génesis 1:5`.
   - Se dejó así: contar una carga vacía cambiaría el paso a mano de una versión vacía a una con texto.
   - **Severidad:** P3: pide una versión sin el capítulo abierto más una restauración; es un puntero.
+  - **✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador; `CONTINUAR.md` §7, «Cómo se baja de acá a cero»):** B, un puntero derivado. «Continuar leyendo» no es algo que el usuario escribió; pide una versión sin ese capítulo más una restauración con el lector ahí, y se corrige al abrir el siguiente capítulo con texto. Absorbe `R9-613` (la misma raíz, al revés): arreglar uno empuja al otro, sobre la guarda de `R9-605`. Victor puede cambiarlo. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-613` (S168, lector / respaldo, revisión de la 167, vecino de `R9-605` — P3) — 🐛 tras restaurar, ir a
   un capítulo vacío y volver no escribe el capítulo de partida en «Continuar leyendo».** MEDIDO (agente R2 de la
@@ -15394,6 +15409,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
     Juan 4 con texto: `WRITE Juan 4:1`, `WRITE Juan 3:1` en los dos.
   - Lo trae `b0c9342d`. La misma raíz que `R9-612`, al revés: allí sobra una escritura, aquí falta una.
   - **Severidad:** P3: pide una versión sin ese capítulo y una restauración; es un puntero.
+  - **✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador):** fusionado en `R9-612` (la misma raíz, al revés: allí sobra una escritura, aquí falta una); hereda su aceptación. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-614` (S168, tema / respaldo, revisión de la 167 — P3) — 🐛 un modo o un tema de color desconocido en el
   archivo queda en disco, y en el arranque siguiente se pierde la elección de aquí.** MEDIDO (agente R3 de la 168
@@ -15406,6 +15422,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
   - Previo (igual en `de2d0f56`). Es el patrón de `R9-608` en `user.appTheme`. `R9-410` cubre el `constructor`
     que tumba la app; su guarda cubriría el color, no el modo.
   - **Severidad:** P3: pide un archivo de una app más nueva o editado.
+  - **✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador; `CONTINUAR.md` §7, «Cómo se baja de acá a cero»):** B, una preferencia. El color ya lo cubre la guarda de `R9-410` (`f1f8796f`: `isColorTheme(appColorThemeIn)` en `BackupService.ts`); queda el modo: ningún build escribe otro que `light`, `dark` o `auto`, pide un archivo de una app más nueva o editado a mano, y se corrige con un toque en Ajustes. Victor puede cambiarlo. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-615` (S169, sync / cuota, vecino de `R9-29` — P3) — 🐛 el listener de `reviewEvents` sigue abierto y
   cobra una lectura por cada doc que entrega, y el adapter lo descarta.** POR LECTURA (agente A2 de la 169 y
@@ -15427,6 +15444,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
   - Consecuencia: lo que importa un respaldo sin sesión no entra en la cola; el bulk push ya hecho no lo sube.
   - El comentario de `queueWrites` («the same entries… as that many calls») es falso en este camino.
   - **Severidad:** P3: dos fallos seguidos de AsyncStorage, sin sesión y en el import; lo local queda intacto.
+  - **Triaje 194 (agente 1; la sonda, corrida por el orquestador en `10c20fb7`):** desde `4846980b` (`R9-664`) `loadStoreOwner` ya no da `null` tras dos lecturas fallidas (`return HELD_WRITES_ACCOUNT;`) y el import va por `queueRestored` (`f4260c31`). No se cierra por lectura: el camino del lote (`queueWrites`) no tiene prueba propia; va a la ola 5 como prueba que lo fije. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-617` (S170, sync, lo trae `R9-29` — P3) — 🐛 sin sesión, una entrada del lote que lanza deja
   sin encolar las que siguen.** MEDIDO con el fallo forzado (agente A2 de la 170, sonda M8).
@@ -15435,6 +15453,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
   - Con sesión el lote hace lo mismo que el import viejo (su bucle tampoco tenía `try`).
   - `batching` vuelve a 0 y lo que entró va a disco. El log dice «were not queued», aunque las previas entraron.
   - **Severidad:** P3, teórico: no se encontró qué puede lanzar en `upsertQueueEntry` con objetos planos.
+  - **✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador; `CONTINUAR.md` §7, «Cómo se baja de acá a cero»):** B, teórico. No se encontró qué puede lanzar en `upsertQueueEntry` con objetos planos; hoy el único llamador de `queueWrites` es el plegado de notas (el import va por `queueRestored`), y lo local queda intacto. Victor puede cambiarlo. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-618` (S170, sync, previo — P3) — 🐛 `start()` puede dejar un `pendingWrites` viejo: el conteo se calcula
   antes del `await` de `loadDroppedWrites` y se aplica después.** MEDIDO (agente A2 de la 170, sonda M11).
@@ -15444,6 +15463,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
   - Queda así hasta el próximo cambio de la cola: el flush periódico no actualiza con 0 debidos.
   - Con `queueWrites` y un cambio de cuenta a mitad sale más seguido (M7t); el defecto es previo a la 169.
   - **Severidad:** P3: solo un número en Ajustes; sin daño a datos.
+  - **✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador; `CONTINUAR.md` §7, «Cómo se baja de acá a cero»):** B, solo un número. Ajustes dice «1 pendiente» de más (nunca «sincronizado» de más), no toca datos y se corrige con el próximo cambio de la cola. Victor puede cambiarlo. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-619` (S170, cuenta, previo — P3) — 🐛 un borrado de la cuenta que falla después de que otra cuenta entró
   vuelve a arrancar el motor para la cuenta borrada.** MEDIDO (agente A1 de la 170, sondas P5a, P5b y P5c con
@@ -15782,6 +15802,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
   - **Severidad:** P3; triaje B salvo que se mida peor (no pierde lo escrito: el disco manda al volver).
   - **Arreglo propuesto (sin escribir):** devolver `null` y que el llamador no toque el estado, o relanzar con un `.catch` en
     los cuatro llamadores (archivos de los carriles 7 y 12). Detalle: `detail/S190-ola1.md` §5.
+  - **✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador; `CONTINUAR.md` §7, «Cómo se baja de acá a cero»):** B (ya lo decía su triaje). Desde `4f90454a` el escritor no escribe si la lectura falla (`__tests__/studyStoresReadFailureKeepsData.test.ts`): el disco queda intacto y la pantalla se repone al volver a montar. Victor puede cambiarlo. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-642` (S190, la ola 1, la guarda de `R9-637` — P3) — 🐛 la guarda no ve los modales cuyo toast llega por un hook o
   desde la pantalla padre: esos avisos siguen detrás.** POR LECTURA (el agente del carril 1 y el revisor).
@@ -15795,6 +15816,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
   - **Arreglo propuesto:** ampliar la guarda a los modales que reciben un toast de un hook propio o de su padre, y un host en
     cada uno. `NoteEditorModal` va con el carril 5. Detalle: `detail/S190-ola1.md` §5.
   - **✅ ARREGLADO EN PARTE en la sesión 191** (`324348cf`, rama `fix/s191-ola2`): `NoteEditorModal` tiene su `<ToastHost />`. Prueba: `__tests__/noteEditorToastHost.test.tsx`: revert por pieza, rojo. Sigue ABIERTO por los once modales con toast desde un hook (`useShareImage`, `PremiumShareExtras`) y por la guarda que no los ve. Detalle: `detail/S191-ola2.md` §2.
+  - **Triaje 194: absorbe `R9-416`** (guardar o borrar un estilo de compartir avisa, desde `15a29142`, pero DETRÁS del modal). Siguen sin host los 9 modales de `src/components/insights/`, `NoteImageModal` y `CollectionImageModal`. Ola 5, carril de toasts. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-643` (S190, la ola 1, los hosts de toast — P3) — 🐛 un toast vivo se remonta al abrir o cerrar un modal con host: se
   anuncia otra vez y su temporizador vuelve a empezar.** MEDIDO con sonda (el agente del carril 1, fuera del repo).
@@ -15804,6 +15826,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
   - **Severidad:** P3; triaje B (no pierde ni dice nada falso; un anuncio repetido).
   - **Arreglo propuesto (sin escribir):** que el host conserve el instante de inicio y la clave del toast al moverlo.
     Detalle: `detail/S190-ola1.md` §5.
+  - **✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador; `CONTINUAR.md` §7, «Cómo se baja de acá a cero»):** B (ya lo decía su triaje): un anuncio repetido y unos 1,5 s más de aviso; no pierde ni dice nada falso, y arreglarlo toca el temporizador de todos los toasts. Victor puede cambiarlo. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-644` (S190, la ola 1, theming — P3) — 🐛 en `ocean.light`, el azul `primary` (#0284c7) no llega a 4.5:1 con
   blanco ni con ningún color del tema.** MEDIDO (la prueba de `ff35c71b` lo nombra).
@@ -16023,6 +16046,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
   - **Arreglo propuesto (sin escribir):** la ventana solo para escrituras propias pendientes, no para lo que vino del
     otro aparato. Detalle: `detail/S192-ola3.md` §3.
   - **✅ ARREGLADO EN PARTE en la sesión 193** (`78f0be93` y `8f6ac48b`, rama `fix/s193-ola4`); **la entrada sigue abierta.** La ventana de 30 s ya no toma por «lo mío» la copia que vino del otro teléfono (`theirsApplied`, en memoria). Pruebas: `SyncEngine.test.ts`: vista roja sin su arreglo (`_scratch/S193-verla-fallar.tsv`); `8f6ac48b` (solo prueba, adapters reales) cae con las mutaciones w1 y w6 (el carril 2 y el revisor I). Revisor I: nada bloquea. Desvío declarado: «no para la copia del otro», no «solo pendientes». **Sigue abierto:** con un reinicio o un `stop()` entre las dos entregas vuelve el conflicto falso (la marca vive en memoria; las sondas S2 y S2b del revisor C salen igual). Detalle: `detail/S193-ola4.md`, carril 2.
+  - **Triaje 194: absorbe `R9-689`.** También con mi PROPIA escritura: W0 subió, reinicio, W1 a menos de 30 s queda en cola, otro reinicio en línea: el primer snapshot trae W0 y se muestra «lo mío W1» contra «lo suyo W0» (`recentAcked` vive en memoria; medido, `revI-2b-sonda2-HEAD.out.json.txt`, F2). W1 sube igual. Quien cierre lo que queda de esta entrada mira las dos marcas de memoria (`recentAcked` y `theirsApplied`). Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-664` (S192, carriles 14b y 14c, revisores G y C / identidad, lo que queda de `R9-158` — P2) — 🐛 con el dueño
   del almacén sin poder saberse, lo que el dueño edita sin sesión no se encola ni sube, y un respaldo restaurado ahí se
@@ -16336,6 +16360,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     (`revI-2b-sonda3.out.json.txt`, `A2`).
   - **Severidad:** P3 por probabilidad; por la letra, P2 (revisor I). Para Victor (§8); ola 5.
   - **Arreglo propuesto:** ninguno escrito. Detalle: `detail/S193-ola4.md` §4.
+  - **Triaje 194 (agente 2, sobre lo medido por el revisor I):** el titular ya no reproduce desde el 2b (`e4f4cdb7`, en `main`): lo retenido MÁS VIEJO que la nube de la cuenta del «Migrar» no sube (`revI-2b-sonda-motor.out.json.txt`, `A_retenido`: `subioY: []`). Queda lo más nuevo, lápida incluida (`A2`): entre dos personas, un borrado ajeno más nuevo borra el subrayado, la tarjeta o la nota del mismo versículo en la nube de quien eligió «Migrar». Para Victor (§8), con `R9-687`. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-689` (S193, carril 2b y revisor I, 2b-3 / `SyncEngine`, conflicto falso con mi propia escritura — P3) — 🐛 W0
   subió; el proceso se reinicia; reedito a menos de 30 s (W1) y queda en cola; otro reinicio, en línea: el primer
@@ -16345,6 +16370,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     entrada de W1 no lleva el reloj de W0. W1 sube igual; nada se pierde: el usuario elige entre dos textos suyos.
   - **Severidad:** P3 (revisor I: dos reinicios y 30 s).
   - **Arreglo propuesto:** ninguno escrito. Detalle: `detail/S193-ola4.md` §4.
+  - **✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador):** fusionado en `R9-663` (familia de: el conflicto falso de la ventana de 30 s tras un reinicio, porque la procedencia de la copia vive en memoria). Sola no pierde nada: W1 sube igual. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-690` (S193, carril 5 y revisor N, N-1 / notas, el relleno de versiones en cada arranque — P3) — 🐛 con 2000
   notas sin versión y sin coincidencia, cada arranque hace 2000 consultas y lee 608 008 filas antes de
@@ -16437,6 +16463,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - `app/(tabs)/features/study.tsx:413` reenvía el parámetro «aunque nombre un pack ausente» (el revisor P).
   - **Severidad:** P3; quien lo vio no la propuso.
   - **Arreglo propuesto:** ninguno escrito. Detalle: `detail/S193-ola4.md` §4.
+  - **✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador; `CONTINUAR.md` §7, «Cómo se baja de acá a cero»):** B, sin camino dentro de la app. Los tres que abren el estudio (`CrossReferencesSheet.tsx`, `app/(tabs)/index.tsx`, `prophecies/index.tsx`) pasan la versión del lector o la elegida; solo un enlace armado a mano nombra un pack ausente, no se escribe nada y reabrir desde el lector lo cura. Victor puede cambiarlo. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-700` (S193, carril 7b / la Mesa, un cambio de premium — P3) — 🐛 un cambio de premium con el debounce pendiente
   borra de la PANTALLA lo tecleado (el re-read de foco: `table` cambia); el disco lo guarda, y pantalla y disco
@@ -16452,6 +16479,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     sin guardar, que es lo que protege el carril 7.
   - **Severidad:** P3 (el carril 7b).
   - **Arreglo propuesto:** ninguno escrito. Detalle: `detail/S193-ola4.md` §4.
+  - **✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador):** fusionado en `R9-702` (la misma raíz: la pantalla de la Mesa no trata el cambio de cuenta como tal). Su arreglo tiene que cubrirlo. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-702` (S193, carril 7b / la Mesa tras un cambio de cuenta sin foco, familia de `R9-59` — P3) — 🐛 un cambio de
   cuenta sin cambio de foco ni de premium no relee nada (`prepAccount` no avisa): la próxima tecla escribe esa sección
@@ -16460,6 +16488,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     2026-10-03).
   - **Severidad:** P3; quien lo vio no la propuso. Toca A(1) en la duda (lo de una cuenta, escrito en la Mesa de otra).
   - **Arreglo propuesto:** ninguno escrito; medir antes con una sonda. Detalle: `detail/S193-ola4.md` §4.
+  - **Triaje 194: absorbe `R9-701`** (tras un cambio de cuenta cuya entrada no tiene plantilla queda la de la cuenta anterior; pasa también por el camino común, Ajustes y vuelta: el arreglo cuelga del cambio de CUENTA, no solo del foco). **Leído contra el código (agente 4; los `grep` repetidos por el orquestador), sin medir:** iniciar sesión, cerrarla y borrar la cuenta solo se llaman desde `app/(tabs)/settings.tsx`, y la Mesa no conoce la cuenta (ni `useAuth` ni `prepAccount`); al volver de Ajustes, la relectura de foco trae la Mesa de la cuenta nueva. Con la Mesa enfocada queda una sesión que muere sola (cuenta borrada o deshabilitada desde otro aparato) sin cambio de premium: la tecla siguiente escribe la sección de Ana en la Mesa «sin cuenta» de ese teléfono (no en la de Beto), que se une a la próxima cuenta que entre conservando lo local. No sube a la nube. Ninguna prueba lo cubre. Sin medir: que «Ir a Ajustes» deje la Mesa sin foco. Va a la ola 5, carril de la Mesa; la severidad la decide Victor (`CONTINUAR.md` §8). Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-703` (S193, carril 2c y revisor I2 / el respaldo y la cola, hueco de prueba de `R9-668` — P3) — 🐛 la rama del
   commit fallido del import (`withdraw()` entero) con un push en vuelo no tiene prueba.** MEDIDO (el revisor I2: la
@@ -16496,6 +16525,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     salvo por un P2 o por lo que mida el emulador).
   - **Arreglo propuesto (sin escribir):** pide una decisión (un plazo a una lectura local, y qué se hace al vencer).
     Detalle: `detail/S193-ola4.md`, carril 2d.
+  - **Triaje 194 (agente 2, por lectura, sin medir):** si la lectura que no vuelve es la primera de la cola (`readQueueFirst`), `queueHydrated` no pasa a `true` y `persistQueue` no escribe: lo editado en esa sesión espera solo en memoria, y si el proceso muere queda en SQLite sin entrada en la cola (la ventana de `R9-261`, estirada a toda la sesión). Lo contesta una sonda de jest como `S6`, no el emulador. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-706` (S193, carril 2d y revisor I2 / sync, el enganche, regresión de la pieza 1 de `R9-126` — P3) — 🐛 un
   `onSnapshot` que LANZA deja la espera de esa colección sin soltar: lo encolado ahí no sube en la sesión y `start()`
@@ -17441,6 +17471,7 @@ memory` a los ~63 s y 8,1 GB. Bajo el mock de AsyncStorage es un bucle de MICROT
   (Firestore cuenta documentos, y son N documentos igual): es latencia y exposición a fallo
   parcial. La cola se persiste, así que no se pierden. Cruza con `R9-29`.
   - **⬇️ Sesión 189 (re-triaje de los P2, OK de Victor del 2026-11-26): baja a P3.** no-A: latencia sin `writeBatch`; la cola se persiste y no se pierde nada.
+  - **✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador; `CONTINUAR.md` §7, «Cómo se baja de acá a cero»):** B, mejora sin daño. Sin `writeBatch` cada documento sube solo y cada entrada de la cola se reintenta desde disco: es latencia, no se pierde nada. Victor puede cambiarlo. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-20` (A2, backend) — 💡 el endpoint de canje no valida la forma del código antes de
   gastar Auth+Firestore.** `redeem.ts:114-121`, `:159`. Un `{"code":"AB/CD"}` produce una
@@ -17558,6 +17589,7 @@ memory` a los ~63 s y 8,1 GB. Bajo el mock de AsyncStorage es un bucle de MICROT
   ruido además del peso. Encaja en la fila `B9`; se registró en `B3` porque ahí se
   encontró.
   - **⬇️ Sesión 189 (re-triaje de los P2, OK de Victor del 2026-11-26): baja a P3.** no-A (limpieza): artefactos de Yarn, sin daño al usuario.
+  - **✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador; `CONTINUAR.md` §7, «Cómo se baja de acá a cero»):** B, limpieza sin daño al usuario (no-A, re-triaje 189). Costo conocido: 3,3 MB en el repo y un falso positivo de `AKIA` en un escáner de secretos. Hoy son tres archivos (`.yarnrc.yml` apunta a los otros dos); borrarlos no se puede comprobar contra el build nativo desde jest. Victor puede cambiarlo. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-4` (B4, proceso) — 💡 las reglas de seguridad de Firestore no están versionadas
   en el repo.** Severidad **baja-media**: no es un hueco explotable hoy, es riesgo
@@ -17664,6 +17696,7 @@ memory` a los ~63 s y 8,1 GB. Bajo el mock de AsyncStorage es un bucle de MICROT
   y la **raíz ya lo corre con ese mismo override** con `npm run validate` en verde.
   Verificar con un canje real contra el endpoint desplegado antes de darlo por cerrado.
   - **⬇️ Sesión 189 (re-triaje de los P2, OK de Victor del 2026-11-26): baja a P3.** no-A: la vuln de `uuid` del backend no es alcanzable (`uuid.v4()` sin `buf`).
+  - **✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador; `CONTINUAR.md` §7, «Cómo se baja de acá a cero»):** B, no alcanzable (no-A, re-triaje 189 con el OK de Victor): esas libs llaman `uuid.v4()` sin `buf` (de la entrada, sin re-medir). Cerrarlo pide tocar dependencias del handler del canje, redesplegarlo y un canje real; se cura cuando `firebase-admin` suba su `uuid`. Nunca `npm audit fix --force`. Victor puede cambiarlo. Detalle: `detail/S194-triaje-p3.md`.
 
 - **`R9-42` (campo, lector — P3) — 💡 el ícono de bocina del versículo que se está narrando
   queda a **0 px** del borde de la tarjeta.** `app/(tabs)/verse/[book]/[chapter].tsx:2583-2591`.

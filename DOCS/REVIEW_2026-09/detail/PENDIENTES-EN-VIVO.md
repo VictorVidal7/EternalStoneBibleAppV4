@@ -265,3 +265,11 @@ midió en aparato. La sesión que lo mide: `_scratch/S194e-PROMPT.md`.
 - **Sync (carril 2d, `R9-705` y `R9-706`):** con la compuerta de arriba, mirar que una nota editada sube aunque la
   limpieza de `reviewEvents` tarde; salir y entrar con otra cuenta en el mismo proceso: Ajustes no muestra un error de
   la anterior; si RNFirebase entrega un error DENTRO de `onSnapshot` o lo lanza; un AsyncStorage lento al arrancar.
+
+## Del triaje de los P3 (sesión 194)
+
+El triaje mandó 26 P3 al emulador; qué se mide de cada uno está en `detail/S194-triaje-p3.md` §6 (sync e identidad,
+14; dinero, 7; pantallas y lo demás, 5). Los que ya estaban arriba (`R9-705`, `R9-706`, `R9-707`, `R9-686`, `R9-679`,
+`R9-680`, `R9-684`, `R9-690`, `R9-675`, `R9-676`, `R9-550`) no se repiten. Nuevos en esta lista: `R9-177`, `R9-205`,
+`R9-211`, `R9-213`, `R9-240` (con `R9-201`), `R9-284`, `R9-520`, `R9-595`, `R9-596`, `R9-597`, `R9-598`, `R9-619`,
+`R9-633`, `R9-695` y `R9-709`. Varios dicen «si no aparece, aceptar»: la marca la pone la sesión que lo mida.
