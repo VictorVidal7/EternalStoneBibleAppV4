@@ -6237,11 +6237,7 @@ export const translations = {
           quiz: {
             'daniel-lions-q1': {
               question: '¿Cuántas veces al día oraba Daniel?',
-              options: [
-                'Una vez',
-                'Tres veces',
-                'Nunca dejaba de orar en voz alta',
-              ],
+              options: ['Una vez', 'Tres veces', 'Nunca'],
             },
             'daniel-lions-q2': {
               question: '¿A dónde llevaron a Daniel por seguir orando?',
@@ -12899,7 +12895,7 @@ export const translations = {
           quiz: {
             'daniel-lions-q1': {
               question: 'How many times a day did Daniel pray?',
-              options: ['Once', 'Three times', 'He never prayed out loud'],
+              options: ['Once', 'Three times', 'Never'],
             },
             'daniel-lions-q2': {
               question: 'Where was Daniel taken for continuing to pray?',

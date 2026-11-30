@@ -303,6 +303,24 @@ describe('kidsStories — i18n parity', () => {
       expect(ids.has(key)).toBe(true);
     }
   });
+
+  // R9-491: the distractor of daniel-lions-q1 said in Spanish what Dn 6:10
+  // supports («Nunca dejaba de orar en voz alta») and in English the opposite
+  // («He never prayed out loud»). Approved fix (2026-11-29): «Nunca» /
+  // «Never», the same option in both languages, which Dn 6:10 contradicts.
+  it('daniel-lions-q1: the same three options in es and en, the distractor «Nunca» / «Never»', () => {
+    const options = (stories: Record<string, AnyRecord>) =>
+      (
+        (stories?.['daniel-lions']?.quiz as AnyRecord)?.['daniel-lions-q1'] as
+          {options?: string[]} | undefined
+      )?.options;
+    expect(options(esStories)).toEqual(['Una vez', 'Tres veces', 'Nunca']);
+    expect(options(enStories)).toEqual(['Once', 'Three times', 'Never']);
+    const spec = getKidsStory('daniel-lions')?.quiz.find(
+      q => q.id === 'daniel-lions-q1',
+    );
+    expect(spec?.correctIndex).toBe(1);
+  });
 });
 
 describe('kidsStories — achievements wiring', () => {
