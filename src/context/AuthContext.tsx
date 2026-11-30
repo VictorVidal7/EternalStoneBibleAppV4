@@ -1092,6 +1092,10 @@ export function AuthProvider({children}: AuthProviderProps) {
     // it). The marker keeps a value that is no account's, so the next sign-in
     // still asks before taking the store, as with the deleted uid there.
     engine?.forgetStoreOwner();
+    // S197 (carril SM) — its sync state on this phone goes with it (the keys
+    // under its uid, its entries in the queue). After `forgetStoreOwner`: no
+    // edit from now on is queued for it. Never throws.
+    await engine?.forgetAccount(uid);
     // R9-59 — its Mesa was never in the cloud: it goes back to the Mesa
     // «sin cuenta» instead of staying under a uid nobody signs in as again.
     // R9-274 — before the claim below: it notes the give-back on disk first,

@@ -1630,6 +1630,57 @@ export class SyncEngine {
   }
 
   /**
+   * S197 (carril SM) — an account deleted here (`AuthContext.deleteAccount`,
+   * once the cloud copy and the Auth user are gone): nobody signs in as that
+   * uid again, so its sync state in AsyncStorage would only sit there. Its
+   * per-account keys go (the bulk push flag and retry list, the cursors, the
+   * unsettled / conflicted / reread sets, the own stamps, the R9-663 marks,
+   * the give-up counter), and its entries leave the queue (their rows stay
+   * in the local store). Another account's keys and entries stay; the store's
+   * owner has its own flow (R9-38). Never for the account in session. A queue
+   * not read (or unreadable) keeps its entries: written now, it would drop
+   * the other accounts' too. Never throws.
+   */
+  async forgetAccount(uid: string): Promise<void> {
+    if (!uid || uid === this.uid) return;
+    const before = this.queue.length;
+    if (this.queueHydrated && !this.queueUnread) {
+      this.queue = this.queue.filter(q => q.uid !== uid);
+    }
+    try {
+      if (this.queue.length !== before) {
+        this.updateState({pendingWrites: this.pendingForActiveUid()});
+        await this.persistQueue();
+      }
+      const exact = new Set([
+        `${BULK_PUSH_FLAG_PREFIX}${uid}`,
+        `${BULK_PUSH_RETRY_PREFIX}${uid}`,
+        marksStorageKey(uid),
+        droppedStorageKey(uid),
+      ]);
+      const perCollection = [
+        CURSOR_STORAGE_PREFIX,
+        UNSETTLED_STORAGE_PREFIX,
+        CONFLICTED_STORAGE_PREFIX,
+        REREAD_STORAGE_PREFIX,
+        OWN_STORAGE_PREFIX,
+      ];
+      const keys = (await AsyncStorage.getAllKeys()).filter(
+        key =>
+          exact.has(key) ||
+          (key.endsWith(`:${uid}`) &&
+            perCollection.some(prefix => key.startsWith(prefix))),
+      );
+      if (keys.length > 0) await AsyncStorage.multiRemove(keys);
+    } catch (err) {
+      logger.warn('SyncEngine: could not forget a deleted account', {
+        component: 'SyncEngine',
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  /**
    * R9-664 — «Migrar», answered in a sign-in: the account that sign-in
    * produces takes what waits under `HELD_WRITES_ACCOUNT` (see
    * `loadStoreOwner`). Asked before the sign-in, as the bulk push skip is
