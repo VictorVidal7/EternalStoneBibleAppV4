@@ -873,3 +873,57 @@ describe('R9-721 — a range with no stored template is painted in the default o
     expect((await getPrepNotes(KEY)).template).toBe('expository');
   }, 60000);
 });
+
+describe('R9-719 — the passage-move re-read keeps only the drafts of its own passage', () => {
+  // Revisor 9, M1: the guard `prev.key === key` had no test.
+  it('typed on 3:16, the range moves with its load held: the re-read puts the range’s notes under its header, and the next keystroke goes to the range', async () => {
+    await savePrepNote(KEY2, 'bigIdea', RANGE_SAVED, undefined, 'expository');
+    renderRouter(routes(), {initialUrl: MESA_URL});
+    await screen.findByText('Juan 3:16');
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(SAVED));
+    const typed316 = `${SAVED} X`;
+    // 3:16's drafts are `edited` (the debounce still holds the keystroke).
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(BIG_IDEA), typed316);
+    });
+    const db = require('@lib/database').default;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    let loadResumed = false;
+    db.getChapterVerseCount.mockImplementationOnce(async () => {
+      await held;
+      loadResumed = true;
+      return 36;
+    });
+    await act(async () => {
+      router.setParams({endVerse: '17'} as never);
+    });
+    await drain();
+    // The window: the range's header, its load held. Without the guard:
+    // «Lo guardado X», 3:16's text, under «Juan 3:16-17».
+    expect(screen.getByText('Juan 3:16-17')).toBeTruthy();
+    expect(loadResumed).toBe(false);
+    expect(bigIdeaOnScreen()).toBe(RANGE_SAVED);
+
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(BIG_IDEA), `${RANGE_SAVED} +`);
+    });
+    await pastTheDebounce();
+    // Without the guard the keystroke went to 3:16.
+    expect((await getPrepNotes(KEY2)).sections.bigIdea).toBe(
+      `${RANGE_SAVED} +`,
+    );
+    expect((await getPrepNotes(KEY)).sections.bigIdea).toBe(typed316);
+
+    await act(async () => {
+      release();
+    });
+    await drain();
+    await screen.findByText('17 Texto del versiculo 17');
+    await drain();
+    expect(loadResumed).toBe(true);
+    expect(bigIdeaOnScreen()).toBe(`${RANGE_SAVED} +`);
+  }, 60000);
+});
