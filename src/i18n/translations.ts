@@ -6116,7 +6116,7 @@ export const translations = {
               text: 'Ya de adulto, Moisés cuidaba ovejas en el desierto cuando vio algo extraño: una zarza que ardía en llamas, pero no se consumía. Cuando se acercó a mirar, Dios lo llamó desde el fuego y le habló.',
             },
             'moses-3': {
-              text: 'Dios envió a Moisés a hablar con el faraón de Egipto. Moisés y su hermano Aarón le dijeron: «Así ha dicho Jehová Dios de Israel: Deja ir a mi pueblo». Pero el faraón se negó una y otra vez.',
+              text: 'Dios envió a Moisés a hablar con el faraón de Egipto. Moisés y su hermano Aarón le dijeron: «Jehová el Dios de Israel dice así: Deja ir a mi pueblo». Pero el faraón se negó una y otra vez.',
             },
             'moses-4': {
               text: 'Antes de la última plaga, Dios le dio instrucciones a Israel para poner sangre en las puertas de sus casas: esa sangre sería la señal para que la muerte pasara de largo esa noche. Así comenzó la fiesta de la Pascua.',
@@ -6177,7 +6177,7 @@ export const translations = {
               text: 'David no quiso usar la armadura pesada del rey Saúl. En su lugar, tomó su cayado, su honda, y escogió cinco piedras lisas de un arroyo, guardándolas en su bolsa de pastor. Así se acercó al filisteo.',
             },
             'david-goliath-4': {
-              text: 'Goliat se burló de David por ser tan joven. Pero David le respondió: «Tú vienes a mí con espada y lanza, mas yo vengo a ti en el nombre de Jehová de los ejércitos». David sabía que la batalla era de Dios.',
+              text: 'Goliat se burló de David por ser tan joven. Pero David le respondió: «Tú vienes a mí con espada y lanza y jabalina; mas yo vengo a ti en el nombre de Jehová de los ejércitos». David sabía que la batalla era de Dios.',
             },
             'david-goliath-5': {
               text: 'David corrió hacia Goliat, tomó una piedra de su bolsa, la lanzó con su honda y golpeó al gigante en la frente. Goliat cayó, y todo el ejército filisteo huyó al ver lo que Dios había hecho a través de David.',
@@ -6336,7 +6336,7 @@ export const translations = {
               text: 'En Belén, María dio a luz a su hijo primogénito. Lo envolvió en pañales y lo acostó en un pesebre, porque no había lugar para ellos en el mesón. Así nació Jesús, en el lugar más sencillo.',
             },
             'jesus-birth-3': {
-              text: 'Esa misma noche, unos pastores cuidaban sus rebaños en el campo cuando un ángel se les apareció. «No temáis —les dijo—, os ha nacido hoy, en la ciudad de David, un Salvador, que es Cristo el Señor».',
+              text: 'Esa misma noche, unos pastores cuidaban sus rebaños en el campo cuando un ángel se les apareció y les dijo: «No temáis… os ha nacido hoy, en la ciudad de David, un Salvador, que es CRISTO el Señor».',
             },
             'jesus-birth-4': {
               text: 'Los pastores fueron enseguida a Belén y encontraron todo tal como el ángel les había dicho: a María, a José, y al niño acostado en el pesebre. Vieron con sus propios ojos lo que Dios había anunciado.',
@@ -6393,7 +6393,7 @@ export const translations = {
               text: 'Después pasó un samaritano — alguien de un pueblo que no se llevaba bien con los judíos. Al ver al hombre herido, sintió compasión: se acercó, vendó sus heridas y lo cuidó, aunque no lo conocía de nada.',
             },
             'good-samaritan-5': {
-              text: 'El samaritano incluso pagó para que cuidaran al hombre herido en una posada hasta que se recuperara. Jesús preguntó: «¿Cuál de estos tres fue el prójimo?». Y dijo: «Ve, y haz tú lo mismo».',
+              text: 'El samaritano incluso pagó para que cuidaran al hombre herido en una posada hasta que se recuperara. Jesús preguntó cuál de estos tres fue el prójimo. Y dijo: «Ve, y haz tú lo mismo».',
             },
           },
           quiz: {
@@ -12780,7 +12780,7 @@ export const translations = {
               text: 'As an adult, Moses was tending sheep in the desert when he saw something strange: a bush that was on fire but was not burning up. When he went closer to look, God called to him out of the fire and spoke to him.',
             },
             'moses-3': {
-              text: 'God sent Moses to speak with Pharaoh of Egypt. Moses and his brother Aaron told him: "Thus says the LORD God of Israel: Let my people go." But Pharaoh refused, again and again.',
+              text: 'God sent Moses to speak with Pharaoh of Egypt. Moses and his brother Aaron told him: "This is what the LORD, the God of Israel, says, \'Let my people go…\'" But Pharaoh refused, again and again.',
             },
             'moses-4': {
               text: 'Before the final plague, God gave Israel instructions to put blood on the doorposts of their houses: that blood would be the sign for death to pass over that night. That is how the Passover began.',
@@ -12842,7 +12842,7 @@ export const translations = {
               text: "David chose not to wear King Saul's heavy armor. Instead, he took his staff, his sling, and chose five smooth stones from a stream, placing them in his shepherd's bag. That is how he approached the Philistine.",
             },
             'david-goliath-4': {
-              text: 'Goliath mocked David for being so young. But David answered him: "You come to me with sword and spear, but I come to you in the name of the LORD of hosts." David knew the battle belonged to God.',
+              text: 'Goliath mocked David for being so young. But David answered him: "You come to me with a sword, with a spear, and with a javelin; but I come to you in the name of the LORD of Armies…" David knew the battle belonged to God.',
             },
             'david-goliath-5': {
               text: 'David ran toward Goliath, took a stone from his bag, slung it, and struck the giant on the forehead. Goliath fell, and the whole Philistine army fled when they saw what God had done through David.',
@@ -12937,7 +12937,7 @@ export const translations = {
               text: 'When they threw Jonah into the sea, the LORD had a great fish ready that swallowed him. Jonah was inside the fish for three days and three nights, and from there he cried out to God in prayer.',
             },
             'jonah-4': {
-              text: 'Jonah prayed to the LORD his God from inside the fish, and God heard him. The fish vomited him out onto dry land, and God spoke to him again: "Get up and go to Nineveh, that great city, and proclaim to it the message I give you."',
+              text: 'Jonah prayed to the LORD his God from inside the fish, and God heard him. The fish vomited him out onto dry land, and God spoke to him again: "Arise, go to Nineveh, that great city, and preach to it the message that I give you."',
             },
             'jonah-5': {
               text: 'This time Jonah obeyed and preached in Nineveh. Surprisingly, the people of the city believed God, turned away from their wickedness, and God, seeing their change, decided not to destroy the city.',
@@ -12987,7 +12987,7 @@ export const translations = {
               text: 'In Bethlehem, Mary gave birth to her firstborn son. She wrapped him in cloths and laid him in a manger, because there was no room for them at the inn. That is how Jesus was born, in the simplest of places.',
             },
             'jesus-birth-3': {
-              text: 'That same night, some shepherds were watching their flocks in the fields when an angel appeared to them. "Do not be afraid," he said, "for unto you is born this day, in the city of David, a Savior, who is Christ the Lord."',
+              text: 'That same night, some shepherds were watching their flocks in the fields when an angel appeared to them. "Do not be afraid," he said. "For there is born to you today, in David\'s city, a Savior, who is Christ the Lord."',
             },
             'jesus-birth-4': {
               text: 'The shepherds hurried to Bethlehem and found everything just as the angel had told them: Mary, Joseph, and the baby lying in the manger. They saw with their own eyes what God had announced.',
@@ -13044,7 +13044,7 @@ export const translations = {
               text: 'Then a Samaritan came by — someone from a people who did not get along with the Jews. When he saw the injured man, he felt compassion: he came near, bandaged his wounds, and took care of him, even though he did not know him at all.',
             },
             'good-samaritan-5': {
-              text: 'The Samaritan even paid to have the injured man cared for at an inn until he recovered. Jesus asked, "Which of these three was a neighbor?" And he said, "Go, and do likewise."',
+              text: 'The Samaritan even paid to have the injured man cared for at an inn until he recovered. Jesus asked which of these three was a neighbor. And he said, "Go, and do likewise."',
             },
           },
           quiz: {
@@ -13091,13 +13091,13 @@ export const translations = {
               text: 'At dawn on the first day of the week, two women who followed Jesus went to visit the tomb. They did not know what they would find, but they wanted to be near the place where they had left their Lord.',
             },
             'resurrection-3': {
-              text: 'When they arrived, an angel appeared and said to them, "Do not be afraid, for I know that you seek Jesus, who was crucified. He is not here, for he has risen, just as he said." The tomb was empty.',
+              text: 'When they arrived, an angel appeared and said to them, "Don\'t be afraid, for I know that you seek Jesus, who has been crucified. He is not here, for he has risen, just like he said." The tomb was empty.',
             },
             'resurrection-4': {
               text: 'The women left the tomb with fear and great joy at the same time, and ran to tell the disciples. On the way, Jesus himself met them and greeted them — he was truly alive!',
             },
             'resurrection-5': {
-              text: 'Jesus told them, "Do not be afraid; go, tell my brothers the news." The women were the first to announce the most important news in history: Jesus had risen, just as he had promised.',
+              text: 'Jesus told them, "Don\'t be afraid. Go tell my brothers that they should go into Galilee, and there they will see me." The women were the first to announce the most important news in history: Jesus had risen, just as he had promised.',
             },
           },
           quiz: {
