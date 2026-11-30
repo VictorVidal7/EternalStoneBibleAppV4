@@ -34,7 +34,13 @@ import {
 import PrepTableScreen from '../app/features/prep/index';
 import {PremiumProvider} from '../src/context/PremiumContext';
 import * as christConnections from '../src/features/study/christConnections';
-import {__resetPrepAccountForTests} from '../src/features/study/prepAccount';
+import {
+  __resetPrepAccountForTests,
+  prepKeyFor,
+  setPrepAccount,
+} from '../src/features/study/prepAccount';
+import {parsePrepNotesMap} from '../src/features/study/prepNotes';
+import {emitBackupRestored} from '../src/lib/backup/restoreSignal';
 import * as prepNotesStore from '../src/features/study/prepNotesStore';
 import {savePrepNote} from '../src/features/study/prepNotesStore';
 import * as prepSelfReviewStore from '../src/features/study/prepSelfReviewStore';
@@ -342,5 +348,251 @@ describe('R9-168 — an event between a notes read landing and its render', () =
     // Pre-fix: the range's field showed 3:16's text and the keystroke (the
     // change was merged into the drafts that had just arrived).
     expect(shownOnTheRange).toBe(OF_RANGE);
+  }, 60000);
+});
+
+/**
+ * R9-702 (revisor I, hallazgo 4; revisor H, H2) — what the Mesa knows the
+ * disk holds was a ref too, moved with the read: in the window, the render
+ * before compared ITS drafts with what the disk held for the passage just
+ * read, found them all «changed», and wrote them back over what another
+ * screen had written for its own passage since.
+ */
+describe('R9-702 — in the window, the render before compares with what the disk holds for ITS drafts', () => {
+  const NEWER = 'Sermón de 3:16, y una ilustración insertada por otro camino';
+
+  it('a blur does not write the old text over the newer one', async () => {
+    const {inTheWindow, realGetPrepNotes} = await mountAndHoldTheRange();
+    // Another way in (the bank, inserting) writes 3:16; the Mesa has not
+    // re-read it.
+    await savePrepNote(KEY_SINGLE, 'bigIdea', NEWER);
+    await inTheWindow(() => {
+      fireEvent(screen.getByLabelText(BIG_IDEA), 'blur');
+    });
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(OF_RANGE));
+    // Pre-fix: «Sermón de 3:16» (the drafts of the render before, all
+    // written: what the disk held was the range's).
+    expect((await realGetPrepNotes(KEY_SINGLE)).sections.bigIdea).toBe(NEWER);
+    expect((await realGetPrepNotes(KEY_RANGE)).sections.bigIdea).toBe(OF_RANGE);
+  }, 60000);
+
+  it('«Banco de ilustraciones»: its flush does not either', async () => {
+    const {inTheWindow, realGetPrepNotes} = await mountAndHoldTheRange();
+    await savePrepNote(KEY_SINGLE, 'bigIdea', NEWER);
+    await inTheWindow(() => {
+      fireEvent.press(screen.getByLabelText(BANK_LABEL));
+    });
+    await waitFor(() => expect(mockRouterPush).toHaveBeenCalledTimes(1));
+    // Pre-fix: «Sermón de 3:16».
+    expect((await realGetPrepNotes(KEY_SINGLE)).sections.bigIdea).toBe(NEWER);
+    expect((await realGetPrepNotes(KEY_RANGE)).sections.bigIdea).toBe(OF_RANGE);
+  }, 60000);
+
+  it('a restore of the same passage: a blur of the render before does not write the text from before over the restored one', async () => {
+    const RESTORED = 'Sermón de 3:16, el restaurado';
+    await savePrepNote(
+      KEY_SINGLE,
+      'bigIdea',
+      OF_SINGLE,
+      undefined,
+      'expository',
+    );
+    const realGetPrepNotes = prepNotesStore.getPrepNotes;
+    render(
+      <PremiumProvider>
+        <PrepTableScreen />
+      </PremiumProvider>,
+    );
+    await screen.findByText('Juan 3:16');
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(OF_SINGLE));
+    // From here on, the next notes read (the restore's re-read) is held.
+    let release!: () => void;
+    const held = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    let landed = false;
+    jest
+      .spyOn(prepNotesStore, 'getPrepNotes')
+      .mockImplementationOnce(async (key, options) => {
+        const result = await realGetPrepNotes(key, options);
+        await held;
+        landed = true;
+        return result;
+      });
+    // The restore wrote the disk, and tells.
+    await savePrepNote(
+      KEY_SINGLE,
+      'bigIdea',
+      RESTORED,
+      undefined,
+      'expository',
+    );
+    await act(async () => {
+      emitBackupRestored();
+    });
+    expect(bigIdeaOnScreen()).toBe(OF_SINGLE);
+    await act(async () => {
+      release();
+      for (let i = 0; i < 200 && !landed; i++) await Promise.resolve();
+      for (let i = 0; i < 50; i++) await Promise.resolve();
+      // Control: the window. The re-read answered; React has not rendered.
+      expect(landed).toBe(true);
+      expect(bigIdeaOnScreen()).toBe(OF_SINGLE);
+      fireEvent(screen.getByLabelText(BIG_IDEA), 'blur');
+    });
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(RESTORED));
+    await act(async () => {
+      await new Promise(r => setTimeout(r, 50));
+    });
+    // Pre-fix: «Sermón de 3:16» over the restored text.
+    expect((await realGetPrepNotes(KEY_SINGLE)).sections.bigIdea).toBe(
+      RESTORED,
+    );
+  }, 60000);
+});
+
+/**
+ * R9-702 — the same window, for the account. The account moves, its reload
+ * lands (the drafts of the new account set), and before React renders them
+ * an event reaches the handlers of the render before: Ana's drafts, on
+ * screen, with Beto signed in.
+ */
+describe('R9-702 — an event between the account reload landing and its render', () => {
+  const OF_BETO_SINGLE = 'Sermón de 3:16 de Beto';
+
+  async function storedAt(account: string | null) {
+    const raw = await AsyncStorage.getItem(prepKeyFor('@prep_notes', account));
+    return parsePrepNotesMap(raw)[KEY_SINGLE]?.sections.bigIdea;
+  }
+
+  /** Beto and Ana each have 3:16; Ana is signed in, her Mesa on screen. */
+  async function mountAna() {
+    await setPrepAccount('beto');
+    await savePrepNote(KEY_SINGLE, 'bigIdea', OF_BETO_SINGLE);
+    await setPrepAccount('ana');
+    await savePrepNote(
+      KEY_SINGLE,
+      'bigIdea',
+      OF_SINGLE,
+      undefined,
+      'expository',
+    );
+    render(
+      <PremiumProvider>
+        <PrepTableScreen />
+      </PremiumProvider>,
+    );
+    await screen.findByText('Juan 3:16');
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(OF_SINGLE));
+  }
+
+  /**
+   * Inside ONE `act`: Beto signs in, the reload it asks lands, and `during`
+   * runs before React renders it. The control does not look at the fix: the
+   * reload's self-review read answered after the change, and the load got
+   * past the line where it applies the notes (its `versionAbbrev` call),
+   * while the field still shows Ana's.
+   */
+  async function inTheAccountWindow(
+    expectedOnScreen: string,
+    during: () => void,
+  ) {
+    let changed = false;
+    let answered = false;
+    let applied = false;
+    const realGetSelfReview = prepSelfReviewStore.getPrepSelfReview;
+    jest
+      .spyOn(prepSelfReviewStore, 'getPrepSelfReview')
+      .mockImplementation(async key => {
+        const result = await realGetSelfReview(key);
+        if (changed) answered = true;
+        return result;
+      });
+    const realVersionAbbrev = christConnections.versionAbbrev;
+    jest.spyOn(christConnections, 'versionAbbrev').mockImplementation(id => {
+      if (answered) applied = true;
+      return realVersionAbbrev(id);
+    });
+    await act(async () => {
+      changed = true;
+      void setPrepAccount('beto');
+      for (let i = 0; i < 30 && !applied; i++)
+        await new Promise(r => setTimeout(r, 0));
+      // Control: the window.
+      expect(applied).toBe(true);
+      expect(bigIdeaOnScreen()).toBe(expectedOnScreen);
+      during();
+    });
+    await act(async () => {
+      await letJsAnimationsFinish();
+    });
+  }
+
+  it('a keystroke of the render before: Ana’s text is neither painted on Beto’s Mesa nor saved in it', async () => {
+    await mountAna();
+    await inTheAccountWindow(OF_SINGLE, () => {
+      fireEvent.changeText(
+        screen.getByLabelText(BIG_IDEA),
+        `${OF_SINGLE}, tecla de Ana`,
+      );
+    });
+    // Pre-fix: «Sermón de 3:16, tecla de Ana» (merged into Beto's drafts).
+    const shown = bigIdeaOnScreen();
+    // The pending save, if any, goes out as the screen closes.
+    await act(async () => {
+      screen.unmount();
+    });
+    await act(async () => {
+      await new Promise(r => setTimeout(r, 50));
+    });
+    // Pre-fix: Ana's text and the keystroke, in Beto's Mesa.
+    expect(await storedAt('beto')).toBe(OF_BETO_SINGLE);
+    expect(await storedAt('ana')).toBe(OF_SINGLE);
+    expect(shown).toBe(OF_BETO_SINGLE);
+  }, 60000);
+
+  it('a blur of the render before: Beto’s sermon is not replaced by Ana’s', async () => {
+    await mountAna();
+    const typed = `${OF_SINGLE}, tecleado por Ana antes`;
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(BIG_IDEA), typed);
+    });
+    await inTheAccountWindow(typed, () => {
+      fireEvent(screen.getByLabelText(BIG_IDEA), 'blur');
+    });
+    await act(async () => {
+      await new Promise(r => setTimeout(r, 50));
+    });
+    // Pre-fix: Ana's text in Beto's Mesa.
+    expect(await storedAt('beto')).toBe(OF_BETO_SINGLE);
+    // What Ana typed is in her Mesa (the pending save, pushed as she left).
+    expect(await storedAt('ana')).toBe(typed);
+    expect(bigIdeaOnScreen()).toBe(OF_BETO_SINGLE);
+  }, 60000);
+
+  it('a check of the self-review, of the render before: not written in Beto’s', async () => {
+    const sr = translations.es.prepSelfReview;
+    await mountAna();
+    await act(async () => {
+      fireEvent.press(
+        screen.getByLabelText(
+          `${sr.showToggle} · ${sr.progressLabel
+            .replace('{{checked}}', '0')
+            .replace('{{total}}', '14')}`,
+        ),
+      );
+    });
+    const question = sr.questions.tensionBeforeResolution.label;
+    await screen.findByLabelText(question);
+    await inTheAccountWindow(OF_SINGLE, () => {
+      fireEvent.press(screen.getByLabelText(question));
+    });
+    await act(async () => {
+      await new Promise(r => setTimeout(r, 50));
+    });
+    // Pre-fix: checked in Beto's self-review.
+    expect(
+      (await prepSelfReviewStore.getPrepSelfReview(KEY_SINGLE)).checkedIds,
+    ).toEqual({});
   }, 60000);
 });
