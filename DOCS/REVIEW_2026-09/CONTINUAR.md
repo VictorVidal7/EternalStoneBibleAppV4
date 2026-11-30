@@ -165,7 +165,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
    `fromCache: false` PASA** (en línea, sin red y volviendo, las cuatro colecciones; Firestore leído), `R9-268`
    medido, el canje real en parte (`R9-651`: `DELIVERED`), la observación de `R9-135` (el `logIn` ya fusiona el
    anónimo), `R9-706` aceptado y un P3 nuevo (`R9-711`, el cierre de sesión). P1 + P2 = 6; 75 abiertos de 711.
-   **Sigue la 194f** (`_scratch/S194f-PROMPT.md`, con Victor): la revocación del código y el reintento, el canje en
+   **Sigue la 194f** (`_scratch/S194f-PROMPT.md`, con Victor): el reintento tras revocar (el código ya se revocó), el canje en
    modo avión, las compras de prueba (`R9-135`, `R9-707`/`R9-686`, la hoja colgada), `R9-136`, `R9-690`, `R9-675` y lo
    que queda sin tachar en `detail/PENDIENTES-EN-VIVO.md`. Puede ir antes o después de la ola 5.
 3. **La ola 5** (`_scratch/S195-PROMPT.md`; `detail/S194-triaje-p3.md` §5): 41 hallazgos de áreas tranquilas en 13
@@ -1599,8 +1599,8 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     relojes, lápidas incluidas (con el 2b, solo lo retenido más nuevo que la nube). P3 por probabilidad; por la
     letra, P2.
   - ~~**Cambiar la contraseña de la cuenta de prueba**~~ (hecho por Victor antes de la 194e).
-  - **El código canjeado en la 194e deja premium en la cuenta de prueba** (`R9-651`, `detail/S194e-emulador.md` §4):
-    revocarlo en RevenueCat es de Victor (autorizado en la 194e, sin hacer todavía); en la 194f, con el reintento.
+  - ~~**El código canjeado en la 194e deja premium en la cuenta de prueba**~~ (`R9-651`): revocado el 2026-11-30 en el
+    panel de RevenueCat, a pedido de Victor. La cuenta de prueba queda sin extras; el reintento tras revocar, en la 194f.
   - ⚠️ **Los textos nuevos de dinero, antes de publicar (carril 3 §5, `_scratch/S193-informes.md`):**
     `offering.purchaseSlowMessage`, `offering.purchaseLateSuccess` y `redeemCode.notConfirmedToast`, en es y en. Y la
     propuesta para «Pago pendiente… no hace falta volver a pagar», que no se tocó. El carril 11 suma: `notConfirmedToast`

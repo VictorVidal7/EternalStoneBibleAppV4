@@ -71,9 +71,9 @@ Victor autorizó en el momento las compras de prueba, crear un código y revocar
 | `R9-651`: reintento, misma cuenta             | otra vez el mismo código                                                                      | sin segundo otorgamiento (sigue `DELIVERED`); la hoja se cierra, el premium sigue; el texto no se capturó                                                                                                                                                                                             | `canje-4-*.png`                                            |
 | `R9-135`: el enlace                           | `shared_prefs/com_revenuecat_purchases_preferences.xml`                                       | `.new` = el uid (en la 192e: `$RCAnonymousID:80d4…`); el customerInfo de la cuenta tiene `original_app_user_id` = ese anónimo: un `logIn` de este build corrió y fusionó. Cuándo, no se ve (sin log). Entitlements vacíos: la compra de la 192e está reembolsada                                      | `rc-prefs.xml`                                             |
 
-**Quedan para la 194f:** la revocación (en RevenueCat: la hace Victor) y el reintento tras revocar; el canje en modo
+**Revocado después del cierre** (2026-11-30, en el panel de RevenueCat, a pedido de Victor): en producción había UN solo otorgamiento (`extras`, 05:20 UTC), lo que confirma que el reintento no otorgó de nuevo; quedó «Inactive». El mismo panel fecha el enlace de `R9-135`: «Created a new alias QdLy…» a las 04:38 UTC, con la cuenta en sesión y antes del cierre de sesión. **Quedan para la 194f:** el reintento tras revocar; el canje en modo
 avión; otra cuenta; las compras de prueba (`R9-135` como anónimo y el paso a Google, `R9-707`/`R9-686`, `R9-695`,
-`R9-670`, `R9-666`, `R9-679`/`R9-680`). **El código canjeado deja premium en la cuenta de prueba** hasta que se revoque.
+`R9-670`, `R9-666`, `R9-679`/`R9-680`). La cuenta de prueba queda SIN extras.
 
 ## 5. Lo que no se midió
 
