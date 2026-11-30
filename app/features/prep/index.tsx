@@ -802,20 +802,35 @@ export default function PrepTableScreen() {
   // that round trip, so the inserted text would otherwise sit unseen in
   // storage until an unrelated reload. This is narrowly scoped to the notes
   // read alone so it stays cheap enough to run on every focus.
+  //
+  // R9-700 — it put what the disk holds on screen without looking at what
+  // the debounce still held: the text typed since the last pause left the
+  // screen, the debounce wrote it afterwards, and screen and disk disagreed
+  // (the next keystroke there wrote the section without those characters).
+  //  - Keyed on the passage, not on `table`: a premium change rebuilds
+  //    `table` with the same key, and ran this again with nothing new to
+  //    read (the same reason `load()` leaves the notes alone then, R9-558).
+  //  - On a real refocus, the pending save goes out first (pushed, not
+  //    cancelled: R9-648) and the read waits for it: «Historial», «Series»
+  //    and a parallel do not flush on their way out, and the Mesa can be
+  //    back inside the 700 ms.
+  const focusPassageKey = table?.passageKey ?? null;
   useFocusEffect(
     useCallback(() => {
-      if (!table) return;
+      if (!focusPassageKey) return;
       // Same staleness hazard as `load()` (R9-47), narrower: this read only
       // ever produces drafts for ONE passage, so the effect's own cleanup —
-      // which React runs when `table` changes or the screen blurs — is
+      // which React runs when the passage changes or the screen blurs — is
       // enough to disown an answer that arrives after the passage moved.
-      const key = table.passageKey;
+      const key = focusPassageKey;
       let cancelled = false;
       // R9-702 — the account this read is asked for (see `accountRunRef`).
       const accountRun = accountRunRef.current;
+      const pending = flushPendingSaveRef.current();
       // R9-600 — strict, for the same reason as the load: a failed re-read
       // keeps the fields as they are instead of emptying them.
-      getPrepNotes(key, {strict: true})
+      const read = () => getPrepNotes(key, {strict: true});
+      (pending ? pending.then(read) : read())
         .then(saved => {
           if (cancelled || accountRunRef.current !== accountRun) return;
           setDrafts(saved.sections);
@@ -842,7 +857,7 @@ export default function PrepTableScreen() {
       return () => {
         cancelled = true;
       };
-    }, [table, adoptSyncedNotes]),
+    }, [focusPassageKey, adoptSyncedNotes]),
   );
 
   // T8.4.2 — "Palabras clave en el idioma original". Entirely premium: a free
