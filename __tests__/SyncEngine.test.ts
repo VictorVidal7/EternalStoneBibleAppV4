@@ -1337,6 +1337,83 @@ describe('R9-664 — lo editado sin sesion con el dueño sin poder saberse', () 
     e.stop();
     await drain();
   });
+
+  // R9-616 — el camino del LOTE. `queueWrites` gasta UN turno de la cadena del
+  // dueño y UNA lectura (con su reintento) para todo el lote: cuando esa
+  // lectura daba `null` no se encolaba NINGUNA entrada, y N `queueWrite`
+  // sueltos perdían solo la primera. Lo de arriba fija la escritura suelta.
+  it('R9-616: un LOTE (`queueWrites`) con la marca ilegible dos veces se retiene ENTERO, en su orden y con su lápida, y lo sube la cuenta del «Migrar»', async () => {
+    const ana = 'uid-616-lote';
+    await AsyncStorage.setItem(`@sync_first_push_done:${ana}`, '2');
+    await AsyncStorage.setItem(OWNER, ana);
+    await AsyncStorage.removeItem(CLAIM);
+    await AsyncStorage.removeItem('@sync_queue_v1');
+    const colaEnDisco = async () =>
+      (
+        JSON.parse(
+          (await AsyncStorage.getItem('@sync_queue_v1')) ?? '[]',
+        ) as Array<{uid: string; id: string; data: {deleted?: boolean}}>
+      ).map(q => `${q.uid}:${q.id}${q.data.deleted === true ? ':lápida' : ''}`);
+    let lecturasFallidas = 0;
+    getItemMock.mockImplementation(async (k: string, ...rest: unknown[]) => {
+      if (k === OWNER) {
+        lecturasFallidas += 1;
+        throw new Error('marca ilegible');
+      }
+      return realGet(k, ...rest);
+    });
+    const {adapter, localStore} = makeAdapter();
+    let e = new SyncEngine();
+    e.register(adapter);
+    // Sin sesión y sin `start()`: el lote del plegado de notas (una fila que
+    // queda, otra, y el borrado de un id viejo).
+    const lote = ['l1', 'l2', 'l3'].map(id => ({
+      collection: 'test',
+      id,
+      data: {value: id, updatedAt: T + 1000},
+      ...(id === 'l3' ? {deleted: true} : {}),
+    }));
+    for (const w of lote) {
+      if (!w.deleted) localStore.set(w.id, w.data);
+    }
+    e.queueWrites(lote);
+    await drain();
+    const conLaMarcaIlegible = {
+      lecturasFallidas,
+      enDisco: await colaEnDisco(),
+    };
+    getItemMock.mockImplementation(realGet);
+
+    // El proceso termina; el siguiente lee el disco, y «Migrar» nombra a Ana.
+    e = new SyncEngine();
+    e.register(adapter);
+    e.adoptHeldWrites().settle(ana);
+    await e.start(ana);
+    await drain();
+    await e.__flushForTests();
+    await drain();
+    const subio = mockDocSets
+      .filter(d => d.path === `users/${ana}/test`)
+      .map(
+        d =>
+          `${d.id}${(d.data as {deleted?: boolean}).deleted === true ? ':lápida' : ''}`,
+      )
+      .sort();
+
+    // Sin la pieza de R9-664 (`loadStoreOwner` da `null` tras las dos lecturas
+    // fallidas): `enDisco: []` y `subio: []`, el lote entero perdido.
+    expect({conLaMarcaIlegible, subio, queda: await colaEnDisco()}).toEqual({
+      conLaMarcaIlegible: {
+        // UNA lectura con su reintento para las tres entradas.
+        lecturasFallidas: 2,
+        enDisco: ['(unknown):l1', '(unknown):l2', '(unknown):l3:lápida'],
+      },
+      subio: ['l1', 'l2', 'l3:lápida'],
+      queda: [],
+    });
+    e.stop();
+    await drain();
+  });
 });
 
 describe('R9-38 — lo editado sin sesion', () => {
