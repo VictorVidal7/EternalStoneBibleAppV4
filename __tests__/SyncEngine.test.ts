@@ -16883,3 +16883,127 @@ describe('R9-126 (1) / R9-198 — lo que espera en la cola no sube antes de que 
     );
   });
 });
+
+describe('R9-597 / R9-598 — el bulk push: su salto no se gasta sin escribirse, y no corre en la sesión de otra cuenta', () => {
+  async function settle(): Promise<void> {
+    for (let i = 0; i < 8; i++) await flush();
+  }
+  const flag = (uid: string) =>
+    AsyncStorage.getItem(`@sync_first_push_done:${uid}`);
+  const subioA = (uid: string) =>
+    mockDocSets.filter(d => d.path === `users/${uid}/test`).map(d => d.id);
+  const setItemMock = AsyncStorage.setItem as unknown as jest.Mock;
+  let realSet: (...a: unknown[]) => Promise<void>;
+  beforeEach(() => {
+    realSet = setItemMock.getMockImplementation()!;
+  });
+  afterEach(() => {
+    setItemMock.mockImplementation(realSet);
+  });
+  /** El `setItem` del flag de `uid` falla mientras `falla()` diga que sí. */
+  function flagFalla(uid: string, falla: () => boolean): void {
+    setItemMock.mockImplementation(async (k: string, ...rest: unknown[]) => {
+      if (k === `@sync_first_push_done:${uid}` && falla()) {
+        throw new Error('disco');
+      }
+      return realSet(k, ...rest);
+    });
+  }
+
+  // R9-597 — el salto (del borrado de cuenta, o del «Solo iniciar sesión»)
+  // se soltaba en memoria ANTES de su `setItem('skip')`: si la escritura
+  // fallaba, el start siguiente de esa cuenta subía lo recién borrado o lo
+  // que la persona no quiso migrar (la sonda c2 de la S157).
+  it('R9-597 — con el `setItem` del flag fallido, el start siguiente de la misma cuenta salta igual', async () => {
+    const caso = async (
+      uid: string,
+      armar: (e: SyncEngine) => void,
+    ): Promise<unknown> => {
+      const engine = new SyncEngine();
+      const {adapter, localStore} = makeAdapter();
+      localStore.set('only-local', {value: 'x', updatedAt: 1});
+      engine.register(adapter);
+      armar(engine);
+      let falla = true;
+      flagFalla(uid, () => falla);
+      await engine.start(uid);
+      await drain();
+      await engine.__flushForTests();
+      await drain();
+      const primera = {flag: await flag(uid), subio: subioA(uid).length};
+      falla = false;
+      engine.stop();
+      await settle();
+      await engine.start(uid);
+      await drain();
+      await engine.__flushForTests();
+      await drain();
+      const segunda = {flag: await flag(uid), subio: subioA(uid).length};
+      engine.stop();
+      await settle();
+      return {primera, segunda};
+    };
+    expect({
+      borrado: await caso('uid-597-borrado', e =>
+        e.queueSkipAfterAccountDeletion(),
+      ),
+      soloIniciar: await caso('uid-597-solo', e =>
+        e.queueSkipNextBulkPush('uid-597-solo'),
+      ),
+      // Sin uid (el inicio de sesión aún en vuelo): repuesto para la cuenta
+      // que lo tomó, no para cualquiera.
+      soloIniciarSinUid: await caso('uid-597-sinuid', e =>
+        e.queueSkipNextBulkPush(),
+      ),
+    }).toEqual({
+      borrado: {
+        primera: {flag: null, subio: 0}, // CONTROL: la escritura falló
+        segunda: {flag: 'skip', subio: 0},
+      },
+      soloIniciar: {
+        primera: {flag: null, subio: 0},
+        segunda: {flag: 'skip', subio: 0},
+      },
+      soloIniciarSinUid: {
+        primera: {flag: null, subio: 0},
+        segunda: {flag: 'skip', subio: 0},
+      },
+    });
+  });
+
+  it('R9-597 — el salto repuesto tras la escritura fallida sigue siendo de esa cuenta: otra no lo toma', async () => {
+    const engine = new SyncEngine();
+    const {adapter, localStore} = makeAdapter();
+    localStore.set('only-local', {value: 'x', updatedAt: 1});
+    engine.register(adapter);
+    engine.queueSkipNextBulkPush();
+    let falla = true;
+    flagFalla('uid-597-a', () => falla);
+    await engine.start('uid-597-a');
+    await drain();
+    await engine.__flushForTests();
+    await drain();
+    falla = false;
+    engine.stop();
+    await settle();
+    await engine.start('uid-597-b');
+    await drain();
+    await engine.__flushForTests();
+    await drain();
+    const otra = {flag: await flag('uid-597-b'), subio: subioA('uid-597-b')};
+    engine.stop();
+    await settle();
+    await engine.start('uid-597-a');
+    await drain();
+    await engine.__flushForTests();
+    await drain();
+    expect({
+      otra,
+      laQueLoTomo: {flag: await flag('uid-597-a'), subio: subioA('uid-597-a')},
+    }).toEqual({
+      otra: {flag: '2', subio: ['only-local']},
+      laQueLoTomo: {flag: 'skip', subio: []},
+    });
+    engine.stop();
+  });
+});

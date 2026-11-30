@@ -4874,7 +4874,17 @@ export class SyncEngine {
         try {
           await AsyncStorage.setItem(flagKey, BULK_PUSH_SKIP_VALUE);
         } catch {
-          // best-effort
+          // R9-597 — not written: the skip is not spent. Put back, the next
+          // `start()` of this account skips (and writes) again; released, it
+          // ran the whole bulk push: up went what was just deleted from the
+          // cloud, or what the person declined to migrate. Bound to this
+          // account (a sign-in in flight produced it), unless a later skip
+          // took its place meanwhile.
+          if (own && skip !== null && this.skipNextBulkPush === null) {
+            if (skip.uid === null) skip.uid = uid;
+            this.skipNextBulkPush = skip;
+          }
+          if (deletion) this.deletionSkip = true;
         }
         logger.info('SyncEngine: bulk push skipped by user', {
           component: 'SyncEngine',
