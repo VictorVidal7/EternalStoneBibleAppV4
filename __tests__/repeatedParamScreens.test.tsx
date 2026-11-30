@@ -11,9 +11,12 @@
 import {render, act} from '@testing-library/react-native';
 
 let mockParams: Record<string, string | string[]> = {};
+// ONE object, like the real `useRouter()` (R9-159): a fresh one per render
+// rebuilds every callback that lists `router` and hides a stale handler.
+const mockRouter = {push: jest.fn(), back: jest.fn(), replace: jest.fn()};
 jest.mock('expo-router', () => ({
   Stack: {Screen: () => null},
-  useRouter: () => ({push: jest.fn(), back: jest.fn(), replace: jest.fn()}),
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
   useFocusEffect: jest.fn(),
 }));

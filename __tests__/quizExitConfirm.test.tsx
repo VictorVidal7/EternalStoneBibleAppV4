@@ -24,8 +24,11 @@ import QuizScreen from '../app/features/quiz/index';
 
 const mockBack = jest.fn();
 const mockPush = jest.fn();
+// ONE object, like the real `useRouter()` (R9-159): a fresh one per render
+// rebuilds every callback that lists `router` and hides a stale handler.
+const mockRouter = {back: mockBack, push: mockPush};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({back: mockBack, push: mockPush}),
+  useRouter: () => mockRouter,
   useFocusEffect: (cb: () => void | (() => void)) => {
     const React = require('react');
     React.useEffect(() => cb(), []);

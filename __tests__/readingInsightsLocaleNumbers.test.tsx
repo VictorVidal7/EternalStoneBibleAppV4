@@ -27,8 +27,11 @@ import {ScrollView, StyleSheet} from 'react-native';
 import ReadingInsightsScreen from '../app/features/reading-insights/index';
 import {translations} from '../src/i18n/translations';
 
+// ONE object, like the real `useRouter()` (R9-159): a fresh one per render
+// rebuilds every callback that lists `router` and hides a stale handler.
+const mockRouter = {back: jest.fn(), push: jest.fn()};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({back: jest.fn(), push: jest.fn()}),
+  useRouter: () => mockRouter,
   Stack: {Screen: () => null},
 }));
 

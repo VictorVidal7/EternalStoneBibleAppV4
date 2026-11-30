@@ -51,8 +51,11 @@ import PropheticThreadScreen from '../app/features/prophecies/index';
 
 const mockBack = jest.fn();
 const mockPush = jest.fn();
+// ONE object, like the real `useRouter()` (R9-159): a fresh one per render
+// rebuilds every callback that lists `router` and hides a stale handler.
+const mockRouter = {back: mockBack, push: mockPush};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({back: mockBack, push: mockPush}),
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => ({}),
   useFocusEffect: (cb: () => void | (() => void)) => {
     const React = require('react');
