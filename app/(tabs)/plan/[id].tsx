@@ -334,7 +334,14 @@ export default function ReadingPlanDetailScreen() {
     // writes leaves the plan at 0 %, never its progress orphaned (to come
     // back, finished, with the same plan created or imported again).
     await clearPlanProgress(plan.id);
-    await deleteCustomPlan(plan.id);
+    try {
+      await deleteCustomPlan(plan.id);
+    } catch {
+      // R9-698 — the list was not written: the plan stays, at 0 % (the
+      // state R9-146 accepts for a delete that dies between its writes).
+      toast.error(t.together.planListSaveError);
+      return;
+    }
     toast.success(t.together.planDeleted);
     router.back();
   };

@@ -9,6 +9,11 @@
  * - 6-3: the BUILDER's guard (`customPlansLoaded &&`), opened cold, before the
  *   list read answers.
  *
+ * R9-697 (S195) — and the save itself never writes over the list it has not
+ * read: it waits for the read (6-3: «Crear» lands once the list answers, with
+ * the other plan still there), and with a read that keeps failing it is
+ * refused, with a toast (6-4: the import stays on screen, nothing lost).
+ *
  * The real Together screen and the real builder over `renderRouter`, the real
  * custom-plans and plan-progress providers over the AsyncStorage mock of
  * jest.setup.
@@ -168,6 +173,12 @@ const BUNDLE = makeCustomPlanBundle('Génesis corto', [
   [[1, 3]],
 ]);
 const PLAN = customPlanFromBundle(BUNDLE)!;
+// Another plan of the user's, already in the list: no save may drop it.
+const OTHER_BUNDLE = makeCustomPlanBundle('Salmos breves', [
+  [[19, 1]],
+  [[19, 2]],
+]);
+const OTHER = customPlanFromBundle(OTHER_BUNDLE)!;
 const STARTED = '2026-09-01T12:00:00.000Z';
 
 async function storedDays(id: string): Promise<number[] | undefined> {
@@ -175,8 +186,15 @@ async function storedDays(id: string): Promise<number[] | undefined> {
   return map[id]?.completedDays;
 }
 
+/** The list on disk, past the delayed or failing read the provider sees. */
+async function storedPlanIds(): Promise<string[]> {
+  return JSON.parse((await realGetItem(PLANS_KEY)) ?? '[]').map(
+    (p: {id: string}) => p.id,
+  );
+}
+
 async function seedPlanWithTwoDays() {
-  await AsyncStorage.setItem(PLANS_KEY, JSON.stringify([PLAN]));
+  await AsyncStorage.setItem(PLANS_KEY, JSON.stringify([PLAN, OTHER]));
   await AsyncStorage.setItem(
     PROGRESS_KEY,
     JSON.stringify({[PLAN.id]: {completedDays: [1, 2], startedAt: STARTED}}),
@@ -195,7 +213,7 @@ afterEach(() => {
 });
 
 describe('R9-146 — una lectura de la lista que falla no cuenta como lista leída (6-4)', () => {
-  test('la lectura rechazada deja `loaded` en falso, y un plan que llega por Juntos conserva sus días', async () => {
+  test('la lectura rechazada deja `loaded` en falso, y un plan que llega por Juntos conserva sus días (y la lista, R9-697)', async () => {
     await seedPlanWithTwoDays();
     const warn = jest.spyOn(logger, 'warn');
     (AsyncStorage.getItem as jest.Mock).mockImplementation(
@@ -224,7 +242,16 @@ describe('R9-146 — una lectura de la lista que falla no cuenta como lista leí
     await act(async () => {
       fireEvent.press(btn);
     });
-    await waitFor(() => expect(r.getPathname()).toBe(`/plan/${PLAN.id}`));
+    // R9-697 — the list could not be read (twice): the import is refused,
+    // with a toast, rather than written over a list nobody has seen.
+    await waitFor(() =>
+      expect(mockToast.error).toHaveBeenCalledWith(
+        es.together.planListSaveError,
+      ),
+    );
+    expect(mockToast.success).not.toHaveBeenCalled();
+    expect(r.getPathname()).toBe('/features/together');
+    expect(await storedPlanIds()).toEqual([PLAN.id, OTHER.id]);
     expect(await storedDays(PLAN.id)).toEqual([1, 2]);
     warn.mockRestore();
   });
@@ -280,7 +307,7 @@ async function buildSamePlan() {
 }
 
 describe('R9-146 — el constructor abierto en frío, con la lista sin leer (6-3)', () => {
-  test('crear un plan que ya está, antes de que la lista responda, conserva sus días', async () => {
+  test('crear un plan que ya está, antes de que la lista responda, conserva sus días (y el otro plan, R9-697)', async () => {
     await seedPlanWithTwoDays();
     // The plan list's read has not answered when «Crear» is tapped.
     let release: () => void = () => {};
@@ -300,11 +327,16 @@ describe('R9-146 — el constructor abierto en frío, con la lista sin leer (6-3
       await act(async () => {
         fireEvent.press(screen.getByLabelText(es.planBuilder.create));
       });
+      // R9-697 — the save waits for the list: nothing written over it yet.
+      expect(await storedPlanIds()).toEqual([PLAN.id, OTHER.id]);
+      expect(r.getPathname()).toBe('/features/plan-builder');
+      release();
       await waitFor(() => expect(r.getPathname()).toBe(`/plan/${PLAN.id}`));
     } finally {
       release();
     }
     expect(await storedDays(PLAN.id)).toEqual([1, 2]);
+    expect(await storedPlanIds()).toEqual([PLAN.id, OTHER.id]);
   });
 
   test('control: con la lista leída, la huella de un plan que no está no vuelve', async () => {
@@ -322,5 +354,56 @@ describe('R9-146 — el constructor abierto en frío, con la lista sin leer (6-3
     });
     await waitFor(() => expect(r.getPathname()).toBe(`/plan/${PLAN.id}`));
     expect(await storedDays(PLAN.id)).toEqual([]);
+  });
+});
+
+// Revisor E (S195) — a list that answers but cannot be read is set aside by
+// the first save (`@custom_plans_unreadable`) and the new list is written.
+// R9-146 still holds: the plans in the rescue are «not in the list» without
+// being deleted, so neither that save nor a later one — after a relaunch —
+// may clear their days: they stay on disk, recoverable with the rescue.
+describe('R9-146 — una lista ilegible apartada no borra los días de sus planes', () => {
+  test('importar con la lista ilegible conserva los días; al relanzar, el otro plan apartado también', async () => {
+    const broken = JSON.stringify([PLAN, OTHER]).slice(0, -3);
+    await AsyncStorage.setItem(PLANS_KEY, broken);
+    await AsyncStorage.setItem(
+      PROGRESS_KEY,
+      JSON.stringify({
+        [PLAN.id]: {completedDays: [1, 2], startedAt: STARTED},
+        [OTHER.id]: {completedDays: [1], startedAt: STARTED},
+      }),
+    );
+    const first = renderRouter(routes(), {
+      initialUrl: `/features/together?d=${encodeBundleParam(BUNDLE)}`,
+    });
+    const btn = await screen.findByLabelText(es.together.importPlan);
+    expect(ctxRef!.loaded).toBe(false);
+    await act(async () => {
+      fireEvent.press(btn);
+    });
+    await waitFor(() => expect(first.getPathname()).toBe(`/plan/${PLAN.id}`));
+    expect(mockToast.error).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getItem('@custom_plans_unreadable')).toBe(broken);
+    expect(await storedPlanIds()).toEqual([PLAN.id]);
+    expect(await storedDays(PLAN.id)).toEqual([1, 2]);
+    expect(await storedDays(OTHER.id)).toEqual([1]);
+    first.unmount();
+
+    // Relaunch: the list reads fine ([PLAN]); OTHER is only in the rescue.
+    const again = renderRouter(routes(), {
+      initialUrl: `/features/together?d=${encodeBundleParam(OTHER_BUNDLE)}`,
+    });
+    const btn2 = await screen.findByLabelText(es.together.importPlan);
+    await waitFor(() =>
+      expect(ctxRef!.customPlans.map(p => p.id)).toEqual([PLAN.id]),
+    );
+    expect(ctxRef!.loaded).toBe(false);
+    await act(async () => {
+      fireEvent.press(btn2);
+    });
+    await waitFor(() => expect(again.getPathname()).toBe(`/plan/${OTHER.id}`));
+    expect(await storedPlanIds()).toEqual([OTHER.id, PLAN.id]);
+    expect(await storedDays(OTHER.id)).toEqual([1]);
+    expect(await storedDays(PLAN.id)).toEqual([1, 2]);
   });
 });

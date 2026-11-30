@@ -389,6 +389,9 @@ describe('R9-146 — borrar un plan propio borra su progreso', () => {
       await act(async () => {
         fireEvent.press(btn);
       });
+      // R9-697 (S195) — the save waits for the list before writing it: the
+      // import lands once the read answers.
+      release();
       await waitFor(() => expect(r.getPathname()).toBe(`/plan/${PLAN.id}`));
     } finally {
       getItem.mockImplementation(realGetItem);

@@ -18,6 +18,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -29,13 +30,22 @@ import {setRegisteredCustomPlans} from '@lib/reading/customPlans';
 import {subscribeBackupRestored} from '@lib/backup/restoreSignal';
 
 const STORAGE_KEY = '@custom_plans';
+// R9-697 (revisor E) — a stored list that answers but cannot be read (broken
+// JSON, or JSON that is not a list) is set aside here, byte for byte, by the
+// first write the user asks for: then `_2`, `_3`… so a rescue is never
+// overwritten. Nothing reads them back yet (manual recovery); not in backups.
+const UNREADABLE_KEY = '@custom_plans_unreadable';
 
 export interface CustomPlansContextValue {
   /** The user's custom plans, most-recently-saved first. */
   customPlans: ReadingPlan[];
   /** Resolve a custom plan by id (reactive — re-renders when the list loads). */
   getCustomPlanById: (id: string) => ReadingPlan | undefined;
-  /** Add or replace a custom plan (dedup by its content-derived id). */
+  /**
+   * Add or replace a custom plan (dedup by its content-derived id). Like the
+   * other two writes, it REJECTS when the list could not be written (R9-698):
+   * the caller must not report it saved nor act as if it were.
+   */
   saveCustomPlan: (plan: ReadingPlan) => Promise<void>;
   /**
    * Replace the plan `oldId` with `plan` in ONE write (Sprint 110 — editing a
@@ -54,6 +64,8 @@ export interface CustomPlansContextValue {
   /**
    * The stored list has been read (R9-146). Until then «not in the list»
    * proves nothing, and a plan that arrives must not lose progress for it.
+   * Stays false while the list is unreadable, and while an unreadable list
+   * set aside (`@custom_plans_unreadable`) may hold plans the list lacks.
    */
   loaded: boolean;
 }
@@ -72,68 +84,154 @@ export function CustomPlansProvider({children}: {children: ReactNode}) {
     setRegisteredCustomPlans(customPlans);
   }, [customPlans]);
 
-  const loadCustomPlans = useCallback(async () => {
+  // R9-697 — the list every write builds on: the one read from disk, then the
+  // one each write landed. Not `customPlans`: before the read lands that is
+  // `[]` (and stays so if the read fails), and a save wrote a list of one
+  // over every other plan the user had.
+  const listRef = useRef<ReadingPlan[]>([]);
+  // The read in flight (or done): true once it answered, false if it failed.
+  const readRef = useRef<Promise<boolean> | null>(null);
+  // Writes run one after another, each on the list the previous one wrote.
+  const writesRef = useRef<Promise<unknown>>(Promise.resolve());
+  // The raw value of a list that answered but could not be read: the next
+  // write sets it aside before writing over it (null: nothing to set aside).
+  const unreadableRef = useRef<string | null>(null);
+
+  const loadCustomPlans = useCallback(async (): Promise<boolean> => {
     try {
       const raw = await AsyncStorage.getItem(STORAGE_KEY);
+      // Absent, empty or a stored `null`: no plans, nothing to rescue.
+      let list: ReadingPlan[] = [];
+      let unreadable: string | null = null;
       if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) setCustomPlans(parsed as ReadingPlan[]);
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(raw);
+        } catch {
+          unreadable = raw;
+        }
+        if (Array.isArray(parsed)) list = parsed as ReadingPlan[];
+        else if (parsed !== null) unreadable = raw;
       }
-      setLoaded(true);
+      // R9-146 — «not in the list» proves nothing while the list is
+      // unreadable, nor once a rescue holds plans the list no longer has:
+      // their days stay on disk, recoverable with the rescue.
+      let known = unreadable === null;
+      if (known) {
+        try {
+          known = (await AsyncStorage.getItem(UNREADABLE_KEY)) === null;
+        } catch {
+          // Unknown: keep the tombstone off (it only ever clears days).
+          known = false;
+        }
+      } else {
+        logger.warn('Custom plans list unreadable: set aside on next write', {
+          component: 'CustomPlansContext',
+        });
+      }
+      unreadableRef.current = unreadable;
+      listRef.current = list;
+      setCustomPlans(list);
+      setLoaded(known);
+      return true;
     } catch {
       logger.warn('Could not load custom plans', {
         component: 'CustomPlansContext',
       });
+      return false;
     }
   }, []);
 
   useEffect(() => {
-    void loadCustomPlans();
+    readRef.current = loadCustomPlans();
   }, [loadCustomPlans]);
 
   // R9-30 — every edit writes a list built from this copy, and the provider
   // outlives a restore from Settings: without the re-read, the next save
   // wrote the pre-import list back over the restored plans.
   useEffect(
-    () => subscribeBackupRestored(() => void loadCustomPlans()),
+    () =>
+      subscribeBackupRestored(() => {
+        readRef.current = loadCustomPlans();
+      }),
     [loadCustomPlans],
   );
 
+  // R9-698 — a write that fails REJECTS to its caller (it was swallowed: the
+  // builder then dropped the old plan's progress and said «updated»), and the
+  // list in memory changes only once the disk has it.
   const persist = useCallback(async (next: ReadingPlan[]) => {
-    setCustomPlans(next);
     try {
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     } catch (err) {
       logger.error('Could not save custom plans', err as Error, {
         component: 'CustomPlansContext',
       });
+      throw err;
     }
+    listRef.current = next;
+    setCustomPlans(next);
   }, []);
 
-  const saveCustomPlan = useCallback(
-    async (plan: ReadingPlan) => {
-      // Content-derived id dedupes: re-saving the same plan replaces it in
-      // place, a new plan goes to the front (most-recent first).
-      await persist([plan, ...customPlans.filter(p => p.id !== plan.id)]);
+  // R9-697 — wait for the read before writing. A read that failed is tried
+  // once more; if it fails again the write REJECTS (the caller says so,
+  // R9-698) rather than write over a list nobody has seen.
+  const write = useCallback(
+    (change: (list: ReadingPlan[]) => ReadingPlan[]): Promise<void> => {
+      const run = async () => {
+        readRef.current ??= loadCustomPlans();
+        if (!(await readRef.current)) {
+          readRef.current = loadCustomPlans();
+          if (!(await readRef.current)) {
+            throw new Error('Custom plans list unreadable: not overwritten');
+          }
+        }
+        // Revisor E — a list that answered but cannot be read never heals on
+        // a retry: set it aside FIRST, then write the new list over it, built
+        // on an empty one. If the rescue fails, the list is not written.
+        const unreadable = unreadableRef.current;
+        if (unreadable !== null) {
+          let key = UNREADABLE_KEY;
+          for (let n = 2; (await AsyncStorage.getItem(key)) !== null; n++) {
+            key = `${UNREADABLE_KEY}_${n}`;
+          }
+          await AsyncStorage.setItem(key, unreadable);
+          logger.warn('Unreadable custom plans set aside', {
+            component: 'CustomPlansContext',
+            key,
+          });
+          unreadableRef.current = null;
+          listRef.current = [];
+        }
+        await persist(change(listRef.current));
+      };
+      const next = writesRef.current.then(run, run);
+      writesRef.current = next.catch(() => undefined);
+      return next;
     },
-    [customPlans, persist],
+    [loadCustomPlans, persist],
+  );
+
+  const saveCustomPlan = useCallback(
+    // Content-derived id dedupes: re-saving the same plan replaces it in
+    // place, a new plan goes to the front (most-recent first).
+    (plan: ReadingPlan) =>
+      write(list => [plan, ...list.filter(p => p.id !== plan.id)]),
+    [write],
   );
 
   const replaceCustomPlan = useCallback(
-    async (oldId: string, plan: ReadingPlan) => {
-      await persist([
+    (oldId: string, plan: ReadingPlan) =>
+      write(list => [
         plan,
-        ...customPlans.filter(p => p.id !== oldId && p.id !== plan.id),
-      ]);
-    },
-    [customPlans, persist],
+        ...list.filter(p => p.id !== oldId && p.id !== plan.id),
+      ]),
+    [write],
   );
 
   const deleteCustomPlan = useCallback(
-    async (id: string) => {
-      await persist(customPlans.filter(p => p.id !== id));
-    },
-    [customPlans, persist],
+    (id: string) => write(list => list.filter(p => p.id !== id)),
+    [write],
   );
 
   const getCustomPlanById = useCallback(

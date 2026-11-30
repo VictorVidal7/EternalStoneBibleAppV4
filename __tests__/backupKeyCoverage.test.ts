@@ -113,6 +113,14 @@ const EXCLUDED: Record<string, string> = {
   // R9-30, S165: declared in AUDIO_STORAGE_KEYS, never read nor written;
   // the chosen voice lives in `@audio_preferences.selectedVoiceId`.
   '@audio_selected_voice': 'clave muerta: la voz va en @audio_preferences',
+  // R9-697 (revisor K): the raw value of an unreadable plans list, set aside
+  // (and its `_2`, `_3`… built at run time). (1) Unreadable: restored on
+  // another device it gives the user nothing back. (2) While it exists,
+  // `loaded` stays false and the R9-146 tombstone is off: carried over, it
+  // would turn the tombstone off on a healthy phone. (3) BackupService is
+  // a quiet area in wave 5.
+  '@custom_plans_unreadable':
+    'rescate ilegible: no devuelve nada y apagaria la lapida (R9-146)',
 };
 
 function sourceFiles(dir: string): string[] {

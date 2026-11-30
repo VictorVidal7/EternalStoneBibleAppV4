@@ -312,7 +312,14 @@ export default function PlanBuilderScreen() {
           keepSource: true,
         });
       }
-      await replaceCustomPlan(editId, plan);
+      try {
+        await replaceCustomPlan(editId, plan);
+      } catch {
+        // R9-698 — the list was not written: the old plan stays, with its
+        // days (the copy on the new id is a «plan not in the list»).
+        toast.error(tb.saveError);
+        return;
+      }
       if (rebuilt) await clearPlanProgress(editId);
       toast.success(tb.updated);
       // R9-507 — the builder was pushed from the plan screen: go BACK to it
@@ -329,7 +336,13 @@ export default function PlanBuilderScreen() {
     if (customPlansLoaded && !getCustomPlanById(plan.id)) {
       await clearPlanProgress(plan.id);
     }
-    await saveCustomPlan(plan);
+    try {
+      await saveCustomPlan(plan);
+    } catch {
+      // R9-698 — not in the list: no start seeded, no «created».
+      toast.error(tb.saveError);
+      return;
+    }
     // Seed today's start so the plan opens already guiding "Day 1".
     await setPlanStart(plan.id, new Date().toISOString());
     toast.success(tb.created);
