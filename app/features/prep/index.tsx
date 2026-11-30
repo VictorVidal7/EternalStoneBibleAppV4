@@ -395,6 +395,9 @@ export default function PrepTableScreen() {
   }, [isPremium, table, book, chapter, range.start, range.end]);
 
   const [status, setStatus] = useState<LoadStatus>('loading');
+  // R9-723 — the focus re-read retries a failed load (see it below).
+  const statusRef = useRef<LoadStatus>(status);
+  statusRef.current = status;
   const [reloading, setReloading] = useState(false);
   const hasLoadedRef = useRef(false);
   /**
@@ -890,6 +893,15 @@ export default function PrepTableScreen() {
   useFocusEffect(
     useCallback(() => {
       if (!focusPassageKey) return;
+      // R9-723 — the Mesa shows the error state (its load failed: on the
+      // first open, or the reload of an account change while the Mesa waited
+      // under Settings). Re-reading the notes alone would put nothing on
+      // screen: the whole load is asked again, with the spinner, and if it
+      // fails again the error stays (never the other account's notes, R9-702).
+      if (statusRef.current === 'error') {
+        void loadRef.current();
+        return;
+      }
       // Same staleness hazard as `load()` (R9-47), narrower: this read only
       // ever produces drafts for ONE passage, so the effect's own cleanup —
       // which React runs when the passage changes or the screen blurs — is
@@ -2362,6 +2374,25 @@ export default function PrepTableScreen() {
             <Text style={[styles.stateText, {color: colors.textSecondary}]}>
               {p.error}
             </Text>
+            {/* R9-723 — the error had no way out but another passage, or
+                leaving and coming back. */}
+            <TouchableOpacity
+              style={[
+                styles.downloadButtonSmall,
+                {backgroundColor: colors.primary},
+              ]}
+              onPress={() => {
+                void load();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t.app.retry}>
+              <Ionicons name="refresh" size={16} color={colors.onPrimary} />
+              <AppText
+                scaleRole="compact"
+                style={[styles.exportText, {color: colors.onPrimary}]}>
+                {t.app.retry}
+              </AppText>
+            </TouchableOpacity>
           </View>
         )}
 
