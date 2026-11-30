@@ -298,6 +298,33 @@ function pinnedSha256(
   return typeof sha256 === 'string' ? sha256.toLowerCase() : null;
 }
 
+/**
+ * R9-724 (b) — the keys the reader's version is decided by: the explicit pick
+ * (useBibleVersion.tsx's VERSION_STORAGE_KEY) and, without one, the UI
+ * language it follows (useLanguage.tsx's LANGUAGE_STORAGE_KEY). Read by key:
+ * this file cannot import those React providers. A test pins both literals.
+ */
+const BIBLE_VERSION_KEY = '@bible_version';
+const APP_LANGUAGE_KEY = '@app_language';
+
+/**
+ * The bootstrap version the reader will open with, or `null` when that cannot
+ * be told from here: the pick when it is RVR1960 or WEB; with no pick, the one
+ * the UI language selects (English → WEB, Spanish → RVR1960). Any other pick
+ * (a downloaded version the provider may fall back from) or nothing stored is
+ * `null`, which the caller treats as "it may be any of them".
+ */
+async function versionBeingRead(): Promise<string | null> {
+  const picked = await AsyncStorage.getItem(BIBLE_VERSION_KEY);
+  if (picked) {
+    return BOOTSTRAP_PACKS.some(p => p.versionId === picked) ? picked : null;
+  }
+  const language = await AsyncStorage.getItem(APP_LANGUAGE_KEY);
+  if (language === 'en') return 'WEB';
+  if (language === 'es') return 'RVR1960';
+  return null;
+}
+
 export async function initializeBibleData(
   onProgress?: (loaded: number, total: number) => void,
 ): Promise<void> {
@@ -306,6 +333,32 @@ export async function initializeBibleData(
     await bibleDB.initialize();
 
     const manifest = await fetchWebBootstrapManifest();
+
+    // R9-724 (b) — a pack whose loaded flag is down (half-written, or never
+    // imported) and that did not arrive this boot (nothing written, as
+    // above) no longer takes the whole boot down with it: the versions that
+    // are whole still open. It is skipped with its flag left down, so its
+    // text is never passed off as whole and the next start imports it again.
+    // Only when it is the version the reader opens with (or that cannot be
+    // told) is there nothing to read: that still fails the boot. Asked once,
+    // only when a pack fails.
+    let beingRead: Promise<string | null> | undefined;
+    const skipUnread = async (versionId: string, error: unknown) => {
+      const notWritten =
+        error instanceof WebPackMismatchError ||
+        error instanceof WebPackFetchError;
+      if (!notWritten) return false;
+      beingRead ??= versionBeingRead();
+      const reading = await beingRead;
+      if (reading === null || reading === versionId) return false;
+      console.warn(
+        `⚠️ [web] Skipping the ${versionId} pack: it is not whole in this ` +
+          `browser and did not arrive; opening with ${reading}. The next ` +
+          'start tries it again.',
+        error,
+      );
+      return true;
+    };
 
     for (const pack of BOOTSTRAP_PACKS) {
       const expectedSha256 = pinnedSha256(manifest, pack.versionId);
@@ -319,7 +372,12 @@ export async function initializeBibleData(
           continue;
         }
         console.log(`📖 [web] Downloading ${pack.versionId} bootstrap pack...`);
-        await importWebPack(pack.versionId, pack.file, null, onProgress);
+        try {
+          await importWebPack(pack.versionId, pack.file, null, onProgress);
+        } catch (error) {
+          if (await skipUnread(pack.versionId, error)) continue;
+          throw error;
+        }
         console.log(`✅ [web] ${pack.versionId} bootstrap pack imported`);
         continue;
       }
@@ -377,6 +435,7 @@ export async function initializeBibleData(
           );
           continue;
         }
+        if (await skipUnread(pack.versionId, error)) continue;
         throw error;
       }
       // importWebPack refused any bytes whose sha256 is not this one, so this
