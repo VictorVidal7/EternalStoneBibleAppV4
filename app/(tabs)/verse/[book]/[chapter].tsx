@@ -3003,8 +3003,9 @@ export default function VerseReadingScreen() {
                           // takes `onHighlight` (the verse text's own ink
                           // there, legible on every swatch) and keeps its
                           // underline (`crossRefLink`) as what tells it apart.
-                          // `primaryDark` fell under 4.5:1 on several swatches
-                          // in every theme.
+                          // `primaryDark` fell under 4.5:1 on one or more
+                          // swatches in most themes (Océano light: 4 of 8),
+                          // not in all (midnight light: none).
                           const linkColor = userHighlight
                             ? effectiveColors.onHighlight
                             : effectiveColors.primary;
@@ -3023,6 +3024,7 @@ export default function VerseReadingScreen() {
                               <Text
                                 key={i}
                                 onPress={() => jumpToReference(run.ref!)}
+                                accessibilityRole="link"
                                 style={[
                                   styles.crossRefLink,
                                   {color: linkColor},

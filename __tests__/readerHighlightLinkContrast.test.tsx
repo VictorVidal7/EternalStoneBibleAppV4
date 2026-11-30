@@ -464,3 +464,24 @@ describe('R9-728 vecino — the verse being read aloud over a highlight', () => 
     r.unmount();
   });
 });
+
+describe('a reference link is announced as a link', () => {
+  it('with and without a highlight underneath', async () => {
+    const roles = async () => {
+      const r = render(<Screen />);
+      await settle();
+      const out = SWATCHES.map(
+        (_s, i) => r.getByText(`Juan 1:${i + 1}`).props.accessibilityRole,
+      );
+      r.unmount();
+      return out;
+    };
+    const highlighted = await roles();
+    mockRows = [];
+    const plain = await roles();
+    expect({highlighted, plain}).toEqual({
+      highlighted: SWATCHES.map(() => 'link'),
+      plain: SWATCHES.map(() => 'link'),
+    });
+  });
+});
