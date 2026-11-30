@@ -20,7 +20,10 @@ import React, {
   ReactNode,
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import {subscribeBackupRestored} from '../lib/backup/restoreSignal';
+import {
+  subscribeBackupRestored,
+  subscribeBackupRestoring,
+} from '../lib/backup/restoreSignal';
 import {ReaderTheme, isReaderTheme} from '../styles/readerThemes';
 import {ReaderFontFamily, isReaderFontFamily} from '../lib/reader/typefaces';
 
@@ -126,6 +129,9 @@ export const READER_MARGIN_PADDING: Record<ReaderMargin, number> = {
 
 const STORAGE_KEY = '@reader_preferences';
 
+/** `release`: the backup's reload, which ends the hold (R9-284). */
+type Hydrate = (release?: boolean) => Promise<boolean>;
+
 const ReaderPreferencesContext = createContext<
   ReaderPreferencesContextValue | undefined
 >(undefined);
@@ -154,19 +160,31 @@ export const ReaderPreferencesProvider: React.FC<
   const pendingRef = useRef<Partial<ReaderPreferences>>({});
   const preferencesRef = useRef(preferences);
   preferencesRef.current = preferences;
+  // R9-284 — from the moment a backup is about to write until its reload
+  // (`release`) reads the disk, nothing is written (as the memory deck does,
+  // R9-278): a write could run after the backup's `multiSet` and its reload
+  // read the object from before over what was restored, or (the Mesa has
+  // the turn) run before it and be erased. Each change meanwhile is kept in
+  // the patch (`pendingRef`), and the reload lays it over what it reads.
+  const holdingRef = useRef(false);
 
-  const hydrateFromStorage = useCallback(async (): Promise<boolean> => {
+  const hydrateFromStorage = useCallback<Hydrate>(async (release = false) => {
     let raw: string | null;
     try {
       raw = await AsyncStorage.getItem(STORAGE_KEY);
     } catch {
       unreadRef.current = true;
+      // The disk stays unread with the patch kept: the next change re-reads
+      // and lays it over (R9-413). What was restored is not written over.
+      if (release) holdingRef.current = false;
       setHydrated(true);
       return false;
     }
     unreadRef.current = false;
+    if (release) holdingRef.current = false;
     const pending = pendingRef.current;
-    pendingRef.current = {};
+    // A read during the backup is not the reload: the patch waits for it.
+    if (!holdingRef.current) pendingRef.current = {};
     if (raw) {
       try {
         const parsed = JSON.parse(raw) as Partial<ReaderPreferences>;
@@ -200,6 +218,9 @@ export const ReaderPreferencesProvider: React.FC<
       } catch {
         // Corrupt blob — fall through to defaults.
       }
+    } else if (release && Object.keys(pending).length > 0) {
+      // No blob: a fresh object makes the effect write what was changed.
+      setPreferences(prev => ({...prev}));
     }
     setHydrated(true);
     return true;
@@ -213,15 +234,22 @@ export const ReaderPreferencesProvider: React.FC<
   // below would otherwise persist the pre-import object back over it on the
   // next preference the reader touches.
   useEffect(
-    () => subscribeBackupRestored(() => void hydrateFromStorage()),
+    () => subscribeBackupRestored(() => void hydrateFromStorage(true)),
     [hydrateFromStorage],
+  );
+  useEffect(
+    () =>
+      subscribeBackupRestoring(() => {
+        holdingRef.current = true;
+      }),
+    [],
   );
 
   // Whenever preferences change post-hydration, persist them. Don't write
   // during the initial render or we'd overwrite the user's stored value
   // with defaults before hydration finishes.
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || holdingRef.current) return;
     if (unreadRef.current) {
       if (rereadingRef.current || Object.keys(pendingRef.current).length === 0)
         return;
@@ -234,6 +262,8 @@ export const ReaderPreferencesProvider: React.FC<
           setPreferences(prev => ({...prev}));
           return;
         }
+        // R9-284 — a backup began meanwhile: its reload decides.
+        if (holdingRef.current) return;
         pendingRef.current = {};
         AsyncStorage.setItem(
           STORAGE_KEY,
@@ -250,7 +280,7 @@ export const ReaderPreferencesProvider: React.FC<
   // Every change goes through here, so a change made while the disk is
   // unread (R9-413) is kept to lay over what the re-read finds.
   const update = useCallback((patch: Partial<ReaderPreferences>) => {
-    if (unreadRef.current) {
+    if (unreadRef.current || holdingRef.current) {
       pendingRef.current = {...pendingRef.current, ...patch};
     }
     setPreferences(prev => ({...prev, ...patch}));

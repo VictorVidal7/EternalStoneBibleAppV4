@@ -72,6 +72,11 @@ import {
   ReadingPlanProgressProvider,
   useReadingPlanProgress,
 } from '../src/context/ReadingPlanProgressContext';
+import {
+  DEFAULT_READER_PREFERENCES,
+  ReaderPreferencesProvider,
+  useReaderPreferences,
+} from '../src/context/ReaderPreferencesContext';
 
 type Mk = jest.Mock;
 const AS = AsyncStorage as unknown as {
@@ -365,6 +370,72 @@ describe('R9-284: ReadingPlanProgressContext', () => {
         },
         progreso,
         leidos,
+      });
+    },
+  );
+});
+
+describe('R9-284: ReaderPreferencesContext', () => {
+  let prefs: ReturnType<typeof useReaderPreferences> | null = null;
+  function Capture() {
+    prefs = useReaderPreferences();
+    return <Text>f</Text>;
+  }
+
+  it.each(['multiSet en vuelo', 'turno'] as const)(
+    'lo restaurado y lo cambiado durante el respaldo (%s)',
+    async caso => {
+      // En disco, letra 20; el respaldo trae letra 24 y margen grande.
+      // Durante el respaldo se justifica el texto; despues, pantalla
+      // encendida.
+      AS.__INTERNAL_MOCK_STORAGE__['@reader_preferences'] = JSON.stringify({
+        ...DEFAULT_READER_PREFERENCES,
+        fontSize: 20,
+      });
+      render(
+        <ReaderPreferencesProvider>
+          <Capture />
+        </ReaderPreferencesProvider>,
+      );
+      await vueltas();
+      const {pedidoAlEditar} = await respaldoConEdicion(
+        caso,
+        respaldo(
+          {
+            readerPreferencesFull: {
+              ...DEFAULT_READER_PREFERENCES,
+              fontSize: 24,
+              margin: 'large',
+            },
+          },
+          {},
+        ),
+        () => prefs!.setTextAlign('justify'),
+      );
+      await act(async () => {
+        prefs!.setKeepScreenAwake(true);
+      });
+      await vueltas();
+
+      // Sin retener, con el `multiSet` en vuelo, el efecto escribia la letra
+      // 20 detras de el: la recarga la leia, y la letra 24 y el margen se
+      // perdian. Con el turno tomado, escribia antes y el respaldo lo
+      // borraba: el texto justificado se perdia.
+      const esperado = {
+        ...DEFAULT_READER_PREFERENCES,
+        fontSize: 24,
+        margin: 'large',
+        textAlign: 'justify',
+        keepScreenAwake: true,
+      };
+      expect({
+        pedidoAlEditar,
+        pantalla: prefs!.preferences,
+        disco: JSON.parse(disco('@reader_preferences')!),
+      }).toEqual({
+        pedidoAlEditar: caso === 'multiSet en vuelo', // CONTROL: la ventana del caso
+        pantalla: esperado,
+        disco: esperado,
       });
     },
   );
