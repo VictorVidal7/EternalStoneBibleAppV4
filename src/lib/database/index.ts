@@ -2476,7 +2476,19 @@ class BibleDatabase {
     const fold: NotesFold = {written: [], removedIds: []};
     for (const [id, group] of groups) {
       const merged = mergeVerseNotes(group, bumpTo);
-      if (!merged) continue;
+      if (!merged) {
+        // R9-714 — the verse-keyed row alone, its book not canonical (a
+        // backup edited by hand: `vnote:John:3:16` with «Juan»). Nothing to
+        // fold, but the reader looks it up by the canonical name, and a new
+        // note of that verse would INSERT the same id. Only the book changes.
+        const only = group.length === 1 ? group[0] : null;
+        if (only && canonicalBookName(only.book) !== only.book) {
+          const row = {...only, book: canonicalBookName(only.book)};
+          await this.writeNoteRow(row);
+          fold.written.push(row);
+        }
+        continue;
+      }
       const before = group.find(r => r.id === id);
       const same =
         before !== undefined &&

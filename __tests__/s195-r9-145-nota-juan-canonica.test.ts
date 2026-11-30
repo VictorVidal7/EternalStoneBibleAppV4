@@ -333,43 +333,63 @@ describe('R9-145 — una nota «Juan» que llega de un RESPALDO queda con el lib
     });
   });
 
-  // RESIDUO de R9-145, MEDIDO y sin arreglar (S195, carril C9): lo que esta
-  // prueba afirma es lo que pasa HOY, no lo que debería pasar. Una fila del
-  // archivo con el id del versículo YA canónico y el libro sin canonicalizar
-  // no se reescribe: `mergeVerseNotes` da `null` con una sola fila de ese id.
-  // Solo la produce un archivo editado a mano (ningún escritor de la app deja
-  // esa pareja). Quien lo arregle cambia estas expectativas.
-  it('(residuo, medido y sin arreglar) el id del versículo ya canónico con el libro «Juan»: la fila queda con «Juan», el lector no la ve, y una nota nueva de ese versículo no se puede guardar', async () => {
+  // R9-714 (era el RESIDUO de R9-145, medido en la S195, carril C9): una fila
+  // del archivo con el id del versículo YA canónico y el libro sin
+  // canonicalizar. `mergeVerseNotes` da `null` con una sola fila de ese id, y
+  // el plegado no la reescribía: quedaba «Juan», el lector no la veía, y
+  // guardar desde el lector hacía `addNote` (INSERT) sobre ese mismo id:
+  // `UNIQUE constraint failed: notes.id`. Solo la produce un archivo editado
+  // a mano (ningún escritor de la app deja esa pareja).
+  it('R9-714 — el id del versículo ya canónico con el libro «Juan»: la fila queda canónica, el lector la ve, y guardar desde el lector no truena', async () => {
     await importBackup(respaldo([nota(ID_VERSICULO, 'Juan', NOTA_JUAN, T1)]));
 
-    const guardarOtra = await bibleDB
-      .addNote({
-        book: 'Juan',
-        chapter: 3,
-        verse: 16,
-        text: RVR_316,
-        note: 'Otra nota, escrita desde el lector.',
-        createdAt: T2,
-        updatedAt: T2,
-      })
-      .then(
-        () => 'guardada',
-        (e: Error) => e.message,
-      );
-
-    expect({
+    const antes = {
       filas: filas(sqlite),
       lectorVe: await lectorVe(),
-      // La pestaña de Notas sí la lista (lee la tabla entera).
+      // La pestaña de Notas la lista (lee la tabla entera).
       enLaLista: (await bibleDB.getNotes()).map(n => n.note),
       encolado: encolado(),
-      guardarOtra,
+    };
+
+    // Lo que hace el lector al guardar (`[chapter].tsx`, `saveNote`):
+    // busca la nota del versículo; si está, la edita; si no, la agrega.
+    const OTRA = 'Otra nota, escrita desde el lector.';
+    const guardar = await (async () => {
+      const existente = await bibleDB.getNoteForVerse('Juan', 3, 16);
+      if (existente) {
+        await bibleDB.updateNote(existente.id, OTRA);
+      } else {
+        await bibleDB.addNote({
+          book: 'John',
+          chapter: 3,
+          verse: 16,
+          text: RVR_316,
+          note: OTRA,
+          createdAt: T2,
+          updatedAt: T2,
+        });
+      }
+    })().then(
+      () => 'guardada',
+      (e: Error) => e.message,
+    );
+
+    expect({
+      antes,
+      guardar,
+      despues: {filas: filas(sqlite), lectorVe: await lectorVe()},
     }).toEqual({
-      filas: [{id: ID_VERSICULO, book_name: 'Juan', note: NOTA_JUAN}],
-      lectorVe: {es: null, en: null},
-      enLaLista: [NOTA_JUAN],
-      encolado: [`${ID_VERSICULO}=Juan`],
-      guardarOtra: expect.stringMatching(/UNIQUE constraint failed/),
+      antes: {
+        filas: [{id: ID_VERSICULO, book_name: 'John', note: NOTA_JUAN}],
+        lectorVe: {es: NOTA_JUAN, en: NOTA_JUAN},
+        enLaLista: [NOTA_JUAN],
+        encolado: [`${ID_VERSICULO}=John`],
+      },
+      guardar: 'guardada',
+      despues: {
+        filas: [{id: ID_VERSICULO, book_name: 'John', note: OTRA}],
+        lectorVe: {es: OTRA, en: OTRA},
+      },
     });
   });
 });
