@@ -29,6 +29,8 @@ import {
   sortNotes,
   type NoteSortOrder,
 } from '@lib/notes/noteFilter';
+import {quotedVerseNumbers} from '@lib/notes/noteCard';
+import {buildPassageReference} from '@lib/reading/passageReference';
 import {logger} from '@lib/utils/logger';
 import {BIBLE_VERSIONS, getBookByName} from '@/constants/bible';
 import {getSyncEngine} from '@lib/sync';
@@ -123,12 +125,18 @@ export default function NotesScreen() {
   }
 
   // R9-56 — and a quote of several verses says where it ends («Juan 3:16-18»).
+  // R9-712 — every verse of the quote, with a gap too («Juan 3:16,18»): the
+  // numbers come from the quote's own prefixes, only when they agree with the
+  // row; otherwise the row's fields, as before. (Shown only: nothing stored.)
   function referenceOf(note: Note): string {
+    const book = localizeBook(note.book, note.version);
+    const quoted = quotedVerseNumbers(note.text, note.verse, note.verseEnd);
+    if (quoted) return buildPassageReference(book, note.chapter, quoted);
     const range =
       typeof note.verseEnd === 'number' && note.verseEnd > note.verse
         ? `-${note.verseEnd}`
         : '';
-    return `${localizeBook(note.book, note.version)} ${note.chapter}:${note.verse}${range}`;
+    return `${book} ${note.chapter}:${note.verse}${range}`;
   }
 
   // Lista mostrada: búsqueda (acento-insensible, sobre referencia + versículo +

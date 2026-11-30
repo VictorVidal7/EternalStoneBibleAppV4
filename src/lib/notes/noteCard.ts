@@ -46,3 +46,43 @@ export function buildNoteCard(
     hasNote: cleanNote.length > 0,
   };
 }
+
+/**
+ * R9-712 — the verses a note's quote holds, read from the quote itself.
+ *
+ * A note on a selection stores, as its quote, one line per verse with the
+ * verse's number before it (`16. …\n18. …`: the reader's `handleNoteSelected`,
+ * the same since 2025), keyed on the first verse. Where the quote ends is
+ * stored apart (`verseEnd`) only for a run with no gap (R9-56): a selection of
+ * 16 and 18 keeps `verseEnd` null, and its «18» lives only in the quote.
+ *
+ * Returns the numbers only when they are certain and agree with what the row
+ * says: every line carries a `N. ` prefix, the numbers go up, the first is
+ * `verse`; with a `verseEnd`, they are exactly `verse..verseEnd`; without
+ * one, either `verse` alone or a list with a gap (a run with no `verseEnd` is
+ * a note written before R9-56: shown as before). Anything else — a quote with
+ * no prefixes (lectio, the reader of old), an empty or null quote, a stray
+ * line — gives `null`, and the caller shows what the row's fields say.
+ */
+export function quotedVerseNumbers(
+  quote: string | null | undefined,
+  verse: number,
+  verseEnd?: number | null,
+): number[] | null {
+  if (!quote) return null;
+  const nums: number[] = [];
+  for (const line of quote.split('\n')) {
+    const prefix = /^(\d+)\. /.exec(line);
+    if (!prefix) return null;
+    const num = Number(prefix[1]);
+    if (nums.length > 0 && num <= nums[nums.length - 1]) return null;
+    nums.push(num);
+  }
+  if (nums[0] !== verse) return null;
+  const last = nums[nums.length - 1];
+  const isRun = last - verse === nums.length - 1;
+  if (typeof verseEnd === 'number' && verseEnd > verse) {
+    return isRun && last === verseEnd ? nums : null;
+  }
+  return nums.length === 1 || !isRun ? nums : null;
+}
