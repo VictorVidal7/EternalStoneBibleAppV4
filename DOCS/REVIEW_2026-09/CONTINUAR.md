@@ -1677,7 +1677,39 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
-- **De la ola 5 (sesión 195), lo que espera a Victor** (detalle: `detail/S195-ola5.md`):
+- **CONTESTADO POR DELEGACIÓN (Victor, 2026-11-30, al cerrar la 195: «Todo lo que espera de mí lo dejo a tu mejor
+  consideración»).** Lo decidió el orquestador; cada punto lleva su porqué y Victor puede cambiarlo. Las siete
+  preguntas de abajo quedan como registro de lo que se preguntaba; ninguna espera ya.
+  - **El merge de `fix/s195-ola5` a `main` y el push: SÍ.** Mismo criterio con que Victor aprobó las olas 3 y 4:
+    `npm run validate` verde, cada commit visto fallar, 14 revisores sin nada bloqueando, y lo que no se midió en
+    aparato anotado en `PENDIENTES-EN-VIVO.md`. El push solo dispara el CI (`.github/workflows/ci.yml`): no publica
+    nada.
+  - **1, `R9-692`: no se toca ahora.** Es sync e identidad (regla 4 de la §7) y nada se pierde del teléfono. Queda
+    abierta para una ola de sync con emulador, con este rumbo: B3 tiene que PREGUNTAR como los demás casos (nunca un
+    `'skip'` mudo), y «Solo iniciar sesión» conserva su sentido (lo local queda local), diciéndolo en el diálogo.
+  - **2, `R9-724`:** (a) se ACEPTA (un corte de milisegundos; se cura en el arranque siguiente con red; es el precio
+    de no dar por bueno texto a medias). (b) se ARREGLA: un pack opcional a medias no puede tumbar la versión que está
+    entera; se saltea ese pack y el lector abre con las demás; solo va a la pantalla de error si la versión a medias
+    es la que se está leyendo.
+  - **3, `R9-726` (contenido bíblico): se aplica la regla que Victor ya aprobó para `R9-677`, literal de la versión
+    que la app trae.** La opción del quiz en inglés pasa a decir «In the name of the LORD of Armies», como la escena
+    y como WEB (1 Samuel 17:45), medido contra `assets/bible-seed.db` antes de escribir. No se redacta nada: es la
+    misma cadena de WEB. El español («En el nombre de Jehová de los ejércitos») ya es RVR1960 y no cambia.
+  - **4, `R9-499`: cambiar SOLO el tipo de una petición cuenta como escrito** y pregunta antes de descartar, igual
+    que su gemelo `R9-563` con la categoría.
+  - **5, `R9-644`: `primaryDark` de Océano claro pasa a `#075985` (sky-800)**, midiendo el contraste de lo que lleve
+    encima, para que los degradados `[primary, primaryDark]` vuelvan a tener dos tonos.
+  - **6, `R9-503`: la etiqueta de Jonás con RV1909 se queda** con los números de esa edición. Es la referencia
+    verdadera de ese texto; mostrar «Jonás 1:17» sobre un versículo que RV1909 numera 2:1 sería citar mal esa Biblia.
+  - **7, `R9-715`: un `StatusBar` por pantalla, con UN componente compartido** (enfocado y según el tema de la app,
+    como el de Inicio), en las 8 pantallas y sus estados de paso. No uno global: las cabeceras de degradado son
+    oscuras y piden lo contrario (decisión de C2 que se mantiene).
+  - **8, `R9-719`: queda P3**, como `R9-168` cuando solo salía por construcción. Se mide en el emulador (194f) si la
+    relectura de foco puede llegar después de la carga; si puede, sube a P2.
+  - Los arreglos de 2 (b), 3, 4, 5 y 7 son código: van en una ola chica (`_scratch/S196-PROMPT.md`), con jest y
+    revisor; el 3, con revisor de contenido.
+
+- **De la ola 5 (sesión 195), lo que esperaba a Victor** (detalle: `detail/S195-ola5.md`):
   1. **`R9-692`, la lista de reintento del dueño tras un `'skip'`.** Medido (C9, 11 casos): con «Migrar», suben las
      12 filas; con «Solo iniciar sesión» (o el aviso de otra cuenta), 10 de 12 no suben nunca si no se editan, y la
      lista queda en disco sin leerse. Al dueño reconocido con su almacén no se le pisa nada; al dueño reconocido con el
@@ -1701,9 +1733,10 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
      del dueño). ¿Se queda así?
   7. **`R9-715`, las pantallas claras sin `StatusBar`** (8 pantallas y unos 10 estados de paso, medido por el
      sondeador). ¿Un `StatusBar` por pantalla, o uno global?
-  - **Lo que sigue:** el merge de `fix/s195-ola5` a `main` y el push esperan el OK de Victor (`R9-159` ya cerró con
-    C12f y `npm run validate` pasó sobre `119e8924`); después, la 194f (el resto del emulador,
-    `_scratch/S194f-PROMPT.md`).
+  - **Lo que sigue:** el merge de `fix/s195-ola5` a `main` y el push, hechos en la misma 195 por la delegación de
+    arriba (`R9-159` ya cerró con C12f y `npm run validate` pasó sobre `119e8924`); después, la ola chica de lo
+    decidido (`_scratch/S196-PROMPT.md`) y la 194f (el resto del emulador, `_scratch/S194f-PROMPT.md`), en el orden
+    que Victor prefiera.
 
 - ~~**Del triaje de los P3 (sesión 194): UNA lista de 15 puntos** (`detail/S194-triaje-p3.md` §8, y el borrador de
   contenido en su §9).~~ **Contestada por Victor el 2026-11-29 y aplicada (§7, «Decidido en la 194»).** Con eso quedan
