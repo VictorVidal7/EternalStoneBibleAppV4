@@ -45,6 +45,7 @@ import {
 import * as prepAccountModule from '../src/features/study/prepAccount';
 import {parsePrepNotesMap} from '../src/features/study/prepNotes';
 import * as prepNotesStore from '../src/features/study/prepNotesStore';
+import * as selfReviewStore from '../src/features/study/prepSelfReviewStore';
 import {savePrepNote} from '../src/features/study/prepNotesStore';
 import {
   getPrepSelfReview,
@@ -407,6 +408,159 @@ describe('R9-701 — Settings and back: the common path', () => {
       template: 'narrative',
     });
     expect((await stored(null)).sections.bigIdea).toBe(OF_NOBODY);
+  }, 60000);
+});
+
+describe('R9-702 — signing in keeping the local Mesa, with the Mesa beneath Settings', () => {
+  it('back on it, the self-review is re-read too, not only the notes', async () => {
+    const progress = (n: number) =>
+      sr.progressLabel
+        .replace('{{checked}}', String(n))
+        .replace('{{total}}', '14');
+    // Ana left: the Mesa «sin cuenta» on screen, with a check.
+    await setPrepAccount(null);
+    await setPrepSelfReviewQuestion(KEY, 'tensionBeforeResolution', true);
+    routed = renderRouter(routes(), {initialUrl: '/'});
+    await screen.findByText('inicio');
+    await act(async () => {
+      router.push(MESA_URL as never);
+    });
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(OF_NOBODY));
+    await screen.findByText(progress(1));
+    await act(async () => {
+      const go = screen.getAllByLabelText(GO_SETTINGS);
+      fireEvent.press(go[go.length - 1]);
+    });
+    await screen.findByText('ajustes');
+
+    // Carla signs in (the Mesa reloads hers: nothing yet), and THEN the
+    // local Mesa joins hers, the way `AuthProvider` does it.
+    await act(async () => {
+      await setPrepAccount('carla');
+    });
+    await drain();
+    await act(async () => {
+      await prepAccountModule.adoptNoAccountPrep('carla');
+    });
+    await drain();
+    // Control: the join brought the notes and the check into Carla's Mesa.
+    expect((await stored('carla')).sections.bigIdea).toBe(OF_NOBODY);
+    expect((await getPrepSelfReview(KEY)).checkedIds).toEqual({
+      tensionBeforeResolution: true,
+    });
+
+    await act(async () => {
+      router.back();
+    });
+    await screen.findByText('Juan 3:16');
+    await drain();
+    await pastTheDebounce();
+    // The notes came back with the focus re-read.
+    expect(bigIdeaOnScreen()).toBe(OF_NOBODY);
+    // Pre-fix: «0 de 14», with the check on disk.
+    expect(screen.queryByText(progress(0)) !== null).toBe(false);
+    expect(screen.queryByText(progress(1)) !== null).toBe(true);
+  }, 60000);
+
+  it('a check tapped while that re-read is out is not undone by it', async () => {
+    const progress = (n: number) =>
+      sr.progressLabel
+        .replace('{{checked}}', String(n))
+        .replace('{{total}}', '14');
+    await mountMesa();
+    await act(async () => {
+      fireEvent.press(
+        screen.getByLabelText(`${sr.showToggle} · ${progress(0)}`),
+      );
+    });
+    const question = sr.questions.tensionBeforeResolution.label;
+    await screen.findByLabelText(question);
+    await act(async () => {
+      const go = screen.getAllByLabelText(GO_SETTINGS);
+      fireEvent.press(go[go.length - 1]);
+    });
+    await screen.findByText('ajustes');
+    // The next self-review read answers what it read only when released.
+    const realGet = selfReviewStore.getPrepSelfReview;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    const getSpy = jest
+      .spyOn(selfReviewStore, 'getPrepSelfReview')
+      .mockImplementationOnce(async key => {
+        const result = await realGet(key);
+        await held;
+        return result;
+      });
+    await act(async () => {
+      router.back();
+    });
+    await screen.findByText('Juan 3:16');
+    await drain();
+    // Control: back on the Mesa, the focus re-read asked the self-review.
+    expect(getSpy).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(question));
+    });
+    expect(screen.queryByText(progress(1)) !== null).toBe(true);
+    await act(async () => {
+      release();
+    });
+    await drain();
+    // Without the guard: «0 de 14» (the read from before the tap).
+    expect(screen.queryByText(progress(1)) !== null).toBe(true);
+    expect((await getPrepSelfReview(KEY)).checkedIds).toEqual({
+      tensionBeforeResolution: true,
+    });
+  }, 60000);
+
+  it('its self-review read, asked before an account change, does not bring the other account’s checks back', async () => {
+    const progress = (n: number) =>
+      sr.progressLabel
+        .replace('{{checked}}', String(n))
+        .replace('{{total}}', '14');
+    await setPrepSelfReviewQuestion(KEY, 'tensionBeforeResolution', true);
+    await mountMesa();
+    await screen.findByText(progress(1));
+    await act(async () => {
+      const go = screen.getAllByLabelText(GO_SETTINGS);
+      fireEvent.press(go[go.length - 1]);
+    });
+    await screen.findByText('ajustes');
+    const realGet = selfReviewStore.getPrepSelfReview;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    const getSpy = jest
+      .spyOn(selfReviewStore, 'getPrepSelfReview')
+      .mockImplementationOnce(async key => {
+        const result = await realGet(key);
+        await held;
+        return result;
+      });
+    await act(async () => {
+      router.back();
+    });
+    await screen.findByText('Juan 3:16');
+    await drain();
+    // Control: the focus re-read asked Ana's self-review, and it is held.
+    expect(getSpy).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      await setPrepAccount(null);
+    });
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(OF_NOBODY));
+    expect(screen.queryByText(progress(0)) !== null).toBe(true);
+    await act(async () => {
+      release();
+    });
+    await drain();
+    // Without the account guard: Ana's «1 de 14» over the Mesa «sin cuenta».
+    expect(screen.queryByText(progress(0)) !== null).toBe(true);
+    expect(screen.queryByText(progress(1)) !== null).toBe(false);
   }, 60000);
 });
 

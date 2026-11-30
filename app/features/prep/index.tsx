@@ -575,10 +575,15 @@ export default function PrepTableScreen() {
   // self-check (see prepSelfReview.ts's own guardrail docstring: no free
   // text, ever). Collapsed by default, same drill-down pattern as the
   // pulpit breakdown above. `load()` re-reads it on every run (R9-558, 7-3);
-  // the focus re-read below does not touch it.
+  // R9-702 (revisor I) — the focus re-read below too, after the notes.
   const [selfReview, setSelfReview] = useState<PrepSelfReview>(
     emptyPrepSelfReview(),
   );
+  /**
+   * R9-702 (revisor I) — how many checks the user has tapped: a re-read asked
+   * before a tap does not put the checks from before it back on screen.
+   */
+  const selfReviewTogglesRef = useRef(0);
   const [selfReviewVisible, setSelfReviewVisible] = useState(false);
 
   // Topic suggester — "I have a topic, not a passage yet" (premium). Only
@@ -887,6 +892,8 @@ export default function PrepTableScreen() {
       let cancelled = false;
       // R9-702 — the account this read is asked for (see `accountRunRef`).
       const accountRun = accountRunRef.current;
+      // R9-702 (revisor I) — the self-review checks tapped so far.
+      const toggles = selfReviewTogglesRef.current;
       const pending = flushPendingSaveRef.current();
       // R9-600 — strict, for the same reason as the load: a failed re-read
       // keeps the fields as they are instead of emptying them.
@@ -916,6 +923,17 @@ export default function PrepTableScreen() {
           // illustration before typing a word, must not silently revert the
           // pick to 'expository' on return).
           if (saved.template) setTemplate(saved.template);
+          // R9-702 (revisor I) — and the self-review: signing in keeping the
+          // local Mesa joins it into the account's AFTER the account change
+          // reloaded the screen, while it waits under Settings. Back on it,
+          // the notes came with this re-read and the checks did not (0 of 14
+          // with one on disk). Same guards, and a check the user taps while
+          // this read is out is not undone by it.
+          return getPrepSelfReview(key).then(review => {
+            if (cancelled || accountRunRef.current !== accountRun) return;
+            if (selfReviewTogglesRef.current !== toggles) return;
+            setSelfReview(review);
+          });
         })
         // The store logged it; the fields keep what they show.
         .catch(() => undefined);
@@ -1628,6 +1646,7 @@ export default function PrepTableScreen() {
       // same step as the drafts: the drafts' account of THIS render is theirs.
       if (draftsAccount !== accountRunRef.current) return;
       haptics.tap();
+      selfReviewTogglesRef.current += 1;
       setSelfReview(prev => setQuestionChecked(prev, id, checked));
       setPrepSelfReviewQuestion(table.passageKey, id, checked).catch(
         reportSaveError,
