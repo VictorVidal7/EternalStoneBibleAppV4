@@ -16,8 +16,11 @@ import SearchScreen from '../app/(tabs)/search';
 import type {BibleVerse} from '../src/types/bible';
 import {translations} from '../src/i18n/translations';
 
+// ONE object, like the real `useRouter()` (R9-159): a fresh one per render
+// would hide a `useCallback` that is missing a dependency.
+const mockRouter = {push: jest.fn()};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({push: jest.fn()}),
+  useRouter: () => mockRouter,
 }));
 jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));
 jest.mock('expo-linear-gradient', () => {

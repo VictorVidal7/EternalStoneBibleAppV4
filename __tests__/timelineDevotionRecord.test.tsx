@@ -16,8 +16,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import TimelineScreen from '../app/features/timeline';
 import {recordTodayDevotion} from '../src/features/study/devotionLogStore';
 
+// ONE object, like the real `useRouter()` (R9-159): a fresh one per render
+// would hide a `useCallback` that is missing a dependency.
+const mockRouter = {back: jest.fn(), push: jest.fn()};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({back: jest.fn(), push: jest.fn()}),
+  useRouter: () => mockRouter,
   Stack: {Screen: () => null},
 }));
 jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));

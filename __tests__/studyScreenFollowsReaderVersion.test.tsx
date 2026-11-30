@@ -48,9 +48,12 @@ jest.mock('../src/features/study/crossReferences', () => ({
     totalConnections: 1,
   })),
 }));
+// ONE object, like the real `useRouter()` (R9-159): a fresh one per render
+// would hide a `useCallback` that is missing a dependency.
+const mockRouter = {push: jest.fn(), back: jest.fn()};
 jest.mock('expo-router', () => ({
   Stack: {Screen: () => null},
-  useRouter: () => ({push: jest.fn(), back: jest.fn()}),
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => ({book: 'John', chapter: '3', verse: '16'}),
 }));
 jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));
