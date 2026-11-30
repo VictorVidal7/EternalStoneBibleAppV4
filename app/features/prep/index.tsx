@@ -1860,7 +1860,8 @@ export default function PrepTableScreen() {
     );
     // R9-640 (the guard of R9-511): the bundle caps the notes (4 000 each,
     // 20 000 in all). If it left any text out, don't share a cut study —
-    // say how much is over (four lines: two would cut "still here").
+    // say how much is over. The same toast as the devotional's (an error,
+    // 5 s, at most four lines; the toast's own cap is six, R9-638).
     const dropped = studyNotesDropped(drafts, bundle);
     if (dropped > 0) {
       toast.show({
