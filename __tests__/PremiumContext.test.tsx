@@ -153,7 +153,15 @@ describe('PremiumContext', () => {
       await act(async () => {
         await initialize(); // revocada: el listener dice `false`
       });
-      expect(captured!.isPremium).toBe(false);
+      // R9-122: aqui `isPremium` no dice nada (`false` es el estado inicial
+      // de `useState` y la cache todavia no llego), asi que se mira lo que
+      // deja la respuesta de RevenueCat: la cache en disco ya corregida, que
+      // se escribe justo antes de avisar a los listeners. Con R9-9 revertido
+      // (la primera respuesta `false` tomada por un estado ya conocido) se
+      // queda en 'true', y la prueba cae aqui y no recien al final.
+      await expect(
+        SecureStore.getItemAsync(ENTITLEMENT_CACHE_KEY),
+      ).resolves.toBe('false');
 
       await act(async () => {
         releaseCache('true'); // ...y AHORA llega la cache vieja

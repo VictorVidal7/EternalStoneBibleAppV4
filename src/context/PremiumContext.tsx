@@ -69,8 +69,12 @@ export const PremiumProvider: React.FC<PremiumProviderProps> = ({children}) => {
   useEffect(() => {
     let mounted = true;
 
-    // Subscribe BEFORE kicking off the cache read: an entitlement change that
-    // lands in between would otherwise reach no listener at all.
+    // Subscribe, then start the cache read. The order is not load-bearing
+    // (R9-122, measured with the two swapped): the async block below runs
+    // synchronously up to its first `await`, so nothing can land between the
+    // two, and the listener is in place before the read can resolve either
+    // way. What keeps a late cache read from overwriting RevenueCat's answer
+    // is revenueCatSpokeRef, checked after that `await` (R9-10).
     const unsubscribe = onEntitlementChange(unlocked => {
       revenueCatSpokeRef.current = true;
       if (mounted) setIsPremium(unlocked);

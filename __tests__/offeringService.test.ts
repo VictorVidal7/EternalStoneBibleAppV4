@@ -915,8 +915,11 @@ describe('R9-105 — la linea exacta de R9-9 con el modulo RECIEN CARGADO', () =
   // Por eso esta prueba carga el modulo de cero con `isolateModulesAsync` y no
   // llama ni a `__resetForTests()` ni a `__setApiKeyForTests()`: lo que corre es
   // exactamente lo que corre al arrancar el proceso. Todo se pide DENTRO del
-  // registro aislado —tambien el mock de SecureStore y el de RevenueCat—, porque
-  // los de fuera son otras instancias con otro estado.
+  // registro aislado. El mock de RevenueCat de fuera es otra instancia, con
+  // otro estado. El de SecureStore NO (R9-156, medido en la sesion 23 y otra
+  // vez en la 195): es la MISMA instancia, con la misma `getItemAsync`, y lo
+  // que se escribe fuera se lee dentro. No cambia lo que discrimina: la
+  // prueba escribe ella misma el 'true' de la cache antes de arrancar.
   it('un arranque en frio con la entitlement revocada corrige la cache Y avisa', async () => {
     await jest.isolateModulesAsync(async () => {
       const isolatedSecureStore =
@@ -3325,6 +3328,47 @@ describe('R9-666 — la respuesta de un restore o de refreshEntitlement no se ap
               expect(sdk.restorePurchases).toHaveBeenCalledTimes(2);
             },
           );
+
+          // R9-708 (fila V8 del revisor D3 de la ola 4): la compra de arriba
+          // empieza con la segunda pregunta ya en vuelo, asi que tambien la
+          // esperaria si fuera otra entrada de liveRestores. Esta empieza
+          // ANTES, mientras corre la primera (vencida y viva): solo sigue
+          // esperando si las dos preguntas son UNA entrada.
+          it('una compra que ya esperaba a la PRIMERA pregunta (el restore vencido y vivo) sigue esperando mientras corre la segunda: «alreadyOwned», sin llamar a la tienda', async () => {
+            const w = world(ANON);
+            await coldStartWithAnaInSession();
+            jest.useFakeTimers();
+            const answer = holdRestoreOf(w);
+            const r = track(restore());
+            await jest.advanceTimersByTimeAsync(T);
+            expect(r.value).toEqual({status: 'error'});
+            expect(w.restoredAs).toEqual([ANON]);
+
+            await linkUser('ana');
+            const b = track(purchaseUnlock(pkg));
+            await jest.advanceTimersByTimeAsync(5_000);
+            // La compra espera a la primera pregunta, viva (R9-655).
+            expect(b.value).toBeUndefined();
+            expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+            const answerAgain = holdRestoreOf(w);
+            w.customers[ANON] = active;
+            answer(active);
+            await jest.advanceTimersByTimeAsync(0);
+            // La segunda pregunta salio, como ana, y sigue en vuelo: la compra
+            // que esperaba a la primera la espera tambien.
+            expect(w.restoredAs).toEqual([ANON, 'ana']);
+            expect(b.value).toBeUndefined();
+            expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+            w.customers.ana = active;
+            answerAgain(active);
+            await jest.advanceTimersByTimeAsync(0);
+            expect(b.value).toEqual({status: 'alreadyOwned'});
+            expect(sdk.purchasePackage).not.toHaveBeenCalled();
+            expect(w.charges).toEqual([]);
+            expect(sdk.restorePurchases).toHaveBeenCalledTimes(2);
+          });
 
           it('si la segunda pregunta NO vuelve: restore() contesta «error» en el plazo que ya tenia (no corre uno nuevo), y las compras esperan su plazo sin llamar a la tienda', async () => {
             const w = world(ANON);
