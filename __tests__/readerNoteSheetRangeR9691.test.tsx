@@ -361,6 +361,22 @@ describe('R9-691 — the note sheet names the verses its text shows', () => {
     r.unmount();
   });
 
+  // Revisor A (S195): with the header «Juan 3:1,3» the sheet stopped leaving
+  // out its own verses from the typed-reference chips.
+  it('with a gap (1 and 3), typing 3:1 and 3:3 makes no chip; 3:2 does', async () => {
+    const r = await openNoteSheet([1, 3]);
+    fireEvent.changeText(
+      r.getByPlaceholderText(t.notes.placeholder),
+      'Juan 3:1 y Juan 3:3, con Juan 3:2 en medio.',
+    );
+    await settle(5);
+
+    expect(r.queryByText('Juan 3:1')).toBeNull();
+    expect(r.queryByText('Juan 3:3')).toBeNull();
+    expect(r.getByText('Juan 3:2')).toBeTruthy();
+    r.unmount();
+  });
+
   it('what is stored keeps R9-56: the gap has no range', async () => {
     const r = await openNoteSheet([1, 3]);
     fireEvent.changeText(

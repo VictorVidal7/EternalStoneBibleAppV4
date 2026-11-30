@@ -173,6 +173,50 @@ describe('NoteEditorModal — reference auto-detection', () => {
     expect(mockRouterPush).toHaveBeenCalledWith('/verse/Romans/8?verse=28');
   });
 
+  // R9-691 (revisor A, S195) — the reader's header now names every verse
+  // («Juan 3:16,18», «Juan 3:16-18»): the sheet still leaves out the chips
+  // that point only inside the note's own verses.
+  it('a note on 16 and 18 (a gap): no chip for 3:16 or 3:18; 3:17 and 4:1 stay', () => {
+    const {queryByText, getByText} = render(
+      <NoteEditorModal
+        {...baseProps}
+        verseReference="Juan 3:16,18"
+        value="Juan 3:16 y Juan 3:18, pero también Juan 3:17 y Juan 4:1."
+      />,
+    );
+    expect(getByText('Juan 3:16,18')).toBeTruthy(); // the header
+    expect(queryByText('Juan 3:16')).toBeNull();
+    expect(queryByText('Juan 3:18')).toBeNull();
+    expect(getByText('Juan 3:17')).toBeTruthy();
+    expect(getByText('Juan 4:1')).toBeTruthy();
+  });
+
+  it('a note on 16-18 (a run): no chip for 3:16, 3:17 or 3:16-18; 3:15-16 stays', () => {
+    const {queryByText, getAllByText, getByText} = render(
+      <NoteEditorModal
+        {...baseProps}
+        verseReference="Juan 3:16-18"
+        value="Juan 3:16, Juan 3:17, Juan 3:16-18 y Juan 3:15-16."
+      />,
+    );
+    expect(queryByText('Juan 3:16')).toBeNull();
+    expect(queryByText('Juan 3:17')).toBeNull();
+    expect(getAllByText('Juan 3:16-18')).toHaveLength(1); // only the header
+    expect(getByText('Juan 3:15-16')).toBeTruthy();
+  });
+
+  it('another book or chapter with the same verse numbers is still a chip', () => {
+    const {getByText} = render(
+      <NoteEditorModal
+        {...baseProps}
+        verseReference="Juan 3:16,18"
+        value="Compará 1 Juan 3:16 y Juan 2:16."
+      />,
+    );
+    expect(getByText('1 Juan 3:16')).toBeTruthy();
+    expect(getByText('Juan 2:16')).toBeTruthy();
+  });
+
   it('jumps to a chapter-only reference without a ?verse= query param', () => {
     const {getByText} = render(
       <NoteEditorModal
