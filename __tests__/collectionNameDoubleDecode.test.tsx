@@ -8,6 +8,11 @@
  * The list now encodes twice; [name].tsx keeps using the param as it comes
  * (R9-467: decoding there again threw on «100%»).
  *
+ * R9-696 — a collection called «.» or «..» still did not open: the dot
+ * survives encodeURIComponent, and those segments are «here» and «up» to the
+ * router («.» stayed on the list, «..» fell on +not-found). The list encodes
+ * the dot as «%2E» too.
+ *
  * Lo REAL: both screens (collections/index.tsx and collections/[name].tsx)
  * on expo-router's `renderRouter`, the real `FavoritesProvider` over an
  * in-memory `favorites` table, and the user's tap on the list's card. Lo
@@ -149,6 +154,12 @@ const NAMES = [
   'Fé y Ánimo',
   '🙏 Oración',
   '%E2%9C%A8',
+  // R9-696 — a path segment «.» or «..» is not a name to the router (it is
+  // «here» and «up»), and encodeURIComponent leaves the dot alone.
+  '.',
+  '..',
+  '...',
+  'Juan 3.16',
 ];
 const textOf = (name: string) => `texto de [${name}]`;
 
