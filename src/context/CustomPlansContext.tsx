@@ -30,6 +30,11 @@ import {setRegisteredCustomPlans} from '@lib/reading/customPlans';
 import {subscribeBackupRestored} from '@lib/backup/restoreSignal';
 
 const STORAGE_KEY = '@custom_plans';
+// R9-697 (revisor E) — a stored list that answers but cannot be read (broken
+// JSON, or JSON that is not a list) is set aside here, byte for byte, by the
+// first write the user asks for: then `_2`, `_3`… so a rescue is never
+// overwritten. Nothing reads them back yet (manual recovery); not in backups.
+const UNREADABLE_KEY = '@custom_plans_unreadable';
 
 export interface CustomPlansContextValue {
   /** The user's custom plans, most-recently-saved first. */
@@ -59,6 +64,8 @@ export interface CustomPlansContextValue {
   /**
    * The stored list has been read (R9-146). Until then «not in the list»
    * proves nothing, and a plan that arrives must not lose progress for it.
+   * Stays false while the list is unreadable, and while an unreadable list
+   * set aside (`@custom_plans_unreadable`) may hold plans the list lacks.
    */
   loaded: boolean;
 }
@@ -86,18 +93,46 @@ export function CustomPlansProvider({children}: {children: ReactNode}) {
   const readRef = useRef<Promise<boolean> | null>(null);
   // Writes run one after another, each on the list the previous one wrote.
   const writesRef = useRef<Promise<unknown>>(Promise.resolve());
+  // The raw value of a list that answered but could not be read: the next
+  // write sets it aside before writing over it (null: nothing to set aside).
+  const unreadableRef = useRef<string | null>(null);
 
   const loadCustomPlans = useCallback(async (): Promise<boolean> => {
     try {
       const raw = await AsyncStorage.getItem(STORAGE_KEY);
+      // Absent, empty or a stored `null`: no plans, nothing to rescue.
+      let list: ReadingPlan[] = [];
+      let unreadable: string | null = null;
       if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          listRef.current = parsed as ReadingPlan[];
-          setCustomPlans(parsed as ReadingPlan[]);
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(raw);
+        } catch {
+          unreadable = raw;
         }
+        if (Array.isArray(parsed)) list = parsed as ReadingPlan[];
+        else if (parsed !== null) unreadable = raw;
       }
-      setLoaded(true);
+      // R9-146 — «not in the list» proves nothing while the list is
+      // unreadable, nor once a rescue holds plans the list no longer has:
+      // their days stay on disk, recoverable with the rescue.
+      let known = unreadable === null;
+      if (known) {
+        try {
+          known = (await AsyncStorage.getItem(UNREADABLE_KEY)) === null;
+        } catch {
+          // Unknown: keep the tombstone off (it only ever clears days).
+          known = false;
+        }
+      } else {
+        logger.warn('Custom plans list unreadable: set aside on next write', {
+          component: 'CustomPlansContext',
+        });
+      }
+      unreadableRef.current = unreadable;
+      listRef.current = list;
+      setCustomPlans(list);
+      setLoaded(known);
       return true;
     } catch {
       logger.warn('Could not load custom plans', {
@@ -150,6 +185,23 @@ export function CustomPlansProvider({children}: {children: ReactNode}) {
           if (!(await readRef.current)) {
             throw new Error('Custom plans list unreadable: not overwritten');
           }
+        }
+        // Revisor E — a list that answered but cannot be read never heals on
+        // a retry: set it aside FIRST, then write the new list over it, built
+        // on an empty one. If the rescue fails, the list is not written.
+        const unreadable = unreadableRef.current;
+        if (unreadable !== null) {
+          let key = UNREADABLE_KEY;
+          for (let n = 2; (await AsyncStorage.getItem(key)) !== null; n++) {
+            key = `${UNREADABLE_KEY}_${n}`;
+          }
+          await AsyncStorage.setItem(key, unreadable);
+          logger.warn('Unreadable custom plans set aside', {
+            component: 'CustomPlansContext',
+            key,
+          });
+          unreadableRef.current = null;
+          listRef.current = [];
         }
         await persist(change(listRef.current));
       };

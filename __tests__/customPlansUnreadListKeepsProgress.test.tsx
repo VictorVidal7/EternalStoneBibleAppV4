@@ -174,9 +174,11 @@ const BUNDLE = makeCustomPlanBundle('Génesis corto', [
 ]);
 const PLAN = customPlanFromBundle(BUNDLE)!;
 // Another plan of the user's, already in the list: no save may drop it.
-const OTHER = customPlanFromBundle(
-  makeCustomPlanBundle('Salmos breves', [[[19, 1]], [[19, 2]]]),
-)!;
+const OTHER_BUNDLE = makeCustomPlanBundle('Salmos breves', [
+  [[19, 1]],
+  [[19, 2]],
+]);
+const OTHER = customPlanFromBundle(OTHER_BUNDLE)!;
 const STARTED = '2026-09-01T12:00:00.000Z';
 
 async function storedDays(id: string): Promise<number[] | undefined> {
@@ -352,5 +354,56 @@ describe('R9-146 — el constructor abierto en frío, con la lista sin leer (6-3
     });
     await waitFor(() => expect(r.getPathname()).toBe(`/plan/${PLAN.id}`));
     expect(await storedDays(PLAN.id)).toEqual([]);
+  });
+});
+
+// Revisor E (S195) — a list that answers but cannot be read is set aside by
+// the first save (`@custom_plans_unreadable`) and the new list is written.
+// R9-146 still holds: the plans in the rescue are «not in the list» without
+// being deleted, so neither that save nor a later one — after a relaunch —
+// may clear their days: they stay on disk, recoverable with the rescue.
+describe('R9-146 — una lista ilegible apartada no borra los días de sus planes', () => {
+  test('importar con la lista ilegible conserva los días; al relanzar, el otro plan apartado también', async () => {
+    const broken = JSON.stringify([PLAN, OTHER]).slice(0, -3);
+    await AsyncStorage.setItem(PLANS_KEY, broken);
+    await AsyncStorage.setItem(
+      PROGRESS_KEY,
+      JSON.stringify({
+        [PLAN.id]: {completedDays: [1, 2], startedAt: STARTED},
+        [OTHER.id]: {completedDays: [1], startedAt: STARTED},
+      }),
+    );
+    const first = renderRouter(routes(), {
+      initialUrl: `/features/together?d=${encodeBundleParam(BUNDLE)}`,
+    });
+    const btn = await screen.findByLabelText(es.together.importPlan);
+    expect(ctxRef!.loaded).toBe(false);
+    await act(async () => {
+      fireEvent.press(btn);
+    });
+    await waitFor(() => expect(first.getPathname()).toBe(`/plan/${PLAN.id}`));
+    expect(mockToast.error).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getItem('@custom_plans_unreadable')).toBe(broken);
+    expect(await storedPlanIds()).toEqual([PLAN.id]);
+    expect(await storedDays(PLAN.id)).toEqual([1, 2]);
+    expect(await storedDays(OTHER.id)).toEqual([1]);
+    first.unmount();
+
+    // Relaunch: the list reads fine ([PLAN]); OTHER is only in the rescue.
+    const again = renderRouter(routes(), {
+      initialUrl: `/features/together?d=${encodeBundleParam(OTHER_BUNDLE)}`,
+    });
+    const btn2 = await screen.findByLabelText(es.together.importPlan);
+    await waitFor(() =>
+      expect(ctxRef!.customPlans.map(p => p.id)).toEqual([PLAN.id]),
+    );
+    expect(ctxRef!.loaded).toBe(false);
+    await act(async () => {
+      fireEvent.press(btn2);
+    });
+    await waitFor(() => expect(again.getPathname()).toBe(`/plan/${OTHER.id}`));
+    expect(await storedPlanIds()).toEqual([OTHER.id, PLAN.id]);
+    expect(await storedDays(OTHER.id)).toEqual([1]);
+    expect(await storedDays(PLAN.id)).toEqual([1, 2]);
   });
 });

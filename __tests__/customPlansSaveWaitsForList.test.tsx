@@ -281,3 +281,145 @@ describe('R9-697 — guardar con la lista sin leer no pisa los demás planes', (
     expect(ctx!.customPlans.map(p => p.id)).toEqual(['N', 'R1', 'R2']);
   });
 });
+
+// Revisor E (S195) — a stored list that ANSWERS but cannot be read (broken
+// JSON, or JSON that is not a list) never heals on a retry: with R9-697 alone
+// every save, import and delete rejected for good («Inténtalo de nuevo»).
+// Decided: nothing is deleted. The first write the user asks for sets the raw
+// value aside, byte for byte, in `@custom_plans_unreadable` (then `_2`, `_3`…
+// never overwriting a rescue), and only then writes the new list, built on an
+// empty one. A rescue that fails to land leaves the list untouched.
+describe('revisor E — una lista ilegible se aparta y guardar vuelve a andar', () => {
+  const RESCUE_KEY = '@custom_plans_unreadable';
+  const BROKEN = '[{"id":"MIO-1","title":"x"';
+
+  async function failOf(p: Promise<unknown>): Promise<unknown> {
+    let error: unknown = null;
+    await act(async () => {
+      await p.catch(e => (error = e));
+    });
+    return error;
+  }
+
+  for (const [name, raw] of [
+    ['JSON roto', BROKEN],
+    ['JSON que no es una lista', '{"MIO-1":{"id":"MIO-1"}}'],
+  ] as const) {
+    test(`${name}: guardar entra, el crudo queda en el rescate, borrar e importar andan`, async () => {
+      await realSetItem(PLANS_KEY, raw);
+      mount();
+      await settle();
+      expect(ctx!.loaded).toBe(false);
+      expect(ctx!.customPlans).toEqual([]);
+      // Loading alone sets nothing aside.
+      expect(await realGetItem(RESCUE_KEY)).toBeNull();
+
+      expect(await failOf(ctx!.saveCustomPlan(plan('UNO')))).toBeNull();
+      expect(await realGetItem(RESCUE_KEY)).toBe(raw);
+      expect(await storedIds()).toEqual(['UNO']);
+      expect(ctx!.customPlans.map(p => p.id)).toEqual(['UNO']);
+
+      expect(await failOf(ctx!.saveCustomPlan(plan('DOS')))).toBeNull();
+      expect(await failOf(ctx!.deleteCustomPlan('UNO'))).toBeNull();
+      expect(await storedIds()).toEqual(['DOS']);
+      // One rescue, untouched by the later writes.
+      expect(await realGetItem(RESCUE_KEY)).toBe(raw);
+      expect(await realGetItem(RESCUE_KEY + '_2')).toBeNull();
+      // R9-146 — a rescue may hold plans the list lacks: still not «known».
+      expect(ctx!.loaded).toBe(false);
+    });
+  }
+
+  test('el rescate que falla al escribirse: la lista queda intacta y el guardado rechaza', async () => {
+    await realSetItem(PLANS_KEY, BROKEN);
+    mount();
+    await settle();
+    let down = true;
+    (AsyncStorage.setItem as jest.Mock).mockImplementation(
+      (key: string, value: string) =>
+        key.startsWith(RESCUE_KEY) && down
+          ? Promise.reject(new Error('disk full'))
+          : realSetItem(key, value),
+    );
+    expect(await failOf(ctx!.saveCustomPlan(plan('UNO')))).toBeInstanceOf(
+      Error,
+    );
+    expect(await realGetItem(PLANS_KEY)).toBe(BROKEN);
+    expect(await realGetItem(RESCUE_KEY)).toBeNull();
+    // Once the disk takes it, the next save sets it aside and lands.
+    down = false;
+    expect(await failOf(ctx!.saveCustomPlan(plan('DOS')))).toBeNull();
+    expect(await realGetItem(RESCUE_KEY)).toBe(BROKEN);
+    expect(await storedIds()).toEqual(['DOS']);
+  });
+
+  test('un segundo rescate no pisa el primero', async () => {
+    await realSetItem(PLANS_KEY, BROKEN);
+    mount();
+    await settle();
+    expect(await failOf(ctx!.saveCustomPlan(plan('UNO')))).toBeNull();
+    // A backup restores another unreadable value over the list.
+    const BROKEN_2 = '{"otro":';
+    await realSetItem(PLANS_KEY, BROKEN_2);
+    act(() => emitBackupRestored());
+    await settle();
+    expect(await failOf(ctx!.saveCustomPlan(plan('DOS')))).toBeNull();
+    expect(await realGetItem(RESCUE_KEY)).toBe(BROKEN);
+    expect(await realGetItem(RESCUE_KEY + '_2')).toBe(BROKEN_2);
+    expect(await storedIds()).toEqual(['DOS']);
+  });
+
+  test('la lectura que RECHAZA sigue rechazando, sin rescate', async () => {
+    failingListRead(Infinity);
+    mount();
+    await settle();
+    expect(await failOf(ctx!.saveCustomPlan(plan('UNO')))).toBeInstanceOf(
+      Error,
+    );
+    expect(await storedIds()).toEqual(['MIO-1', 'MIO-2']);
+    expect(await realGetItem(RESCUE_KEY)).toBeNull();
+  });
+
+  for (const [name, raw] of [
+    ['clave ausente', null],
+    ['null guardado', 'null'],
+  ] as const) {
+    test(`${name}: sin planes, sin rescate, y la lista cuenta como leída`, async () => {
+      if (raw === null) await AsyncStorage.removeItem(PLANS_KEY);
+      else await realSetItem(PLANS_KEY, raw);
+      mount();
+      await waitFor(() => expect(ctx!.loaded).toBe(true));
+      expect(await failOf(ctx!.saveCustomPlan(plan('UNO')))).toBeNull();
+      expect(await storedIds()).toEqual(['UNO']);
+      expect(await realGetItem(RESCUE_KEY)).toBeNull();
+      expect(ctx!.loaded).toBe(true);
+    });
+  }
+
+  test('un respaldo SANO restaurado sobre la lista ilegible: queda lo restaurado, sin rescate', async () => {
+    await realSetItem(PLANS_KEY, BROKEN);
+    mount();
+    await settle();
+    await realSetItem(PLANS_KEY, JSON.stringify([plan('RESP-1')]));
+    act(() => emitBackupRestored());
+    await waitFor(() => expect(ctx!.loaded).toBe(true));
+    expect(await failOf(ctx!.saveCustomPlan(plan('TRAS')))).toBeNull();
+    expect(await storedIds()).toEqual(['TRAS', 'RESP-1']);
+    expect(await realGetItem(RESCUE_KEY)).toBeNull();
+  });
+
+  test('al relanzar con un rescate guardado, la lista se lee pero no cuenta como completa', async () => {
+    await realSetItem(PLANS_KEY, BROKEN);
+    const first = mount();
+    await settle();
+    expect(await failOf(ctx!.saveCustomPlan(plan('UNO')))).toBeNull();
+    first.unmount();
+    mount();
+    await waitFor(() =>
+      expect(ctx!.customPlans.map(p => p.id)).toEqual(['UNO']),
+    );
+    await settle();
+    expect(ctx!.loaded).toBe(false);
+    expect(await realGetItem(RESCUE_KEY)).toBe(BROKEN);
+  });
+});
