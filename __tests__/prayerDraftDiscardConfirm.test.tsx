@@ -259,6 +259,35 @@ describe('R9-499 — the request form asks before dropping what was written', ()
     expect(sheet(tp.titlePlaceholder)).toBeUndefined();
   });
 
+  // The type counts only when editing: a new request with no title cannot
+  // be saved, so changing only its type leaves nothing to keep.
+  it('adding: changing only the type closes at once (back and «Cancelar»)', async () => {
+    renderRouter(routes(), {initialUrl: '/features/prayer'});
+    await screen.findByText(tp.empty);
+    const typeChosen = () =>
+      sheet(tp.titlePlaceholder)!.findAll(
+        n =>
+          n.props.accessibilityLabel === tp.categories.thanksgiving &&
+          n.props.accessibilityState?.selected === true,
+      ).length > 0;
+
+    await press(tp.add);
+    await screen.findByPlaceholderText(tp.titlePlaceholder);
+    await press(tp.categories.thanksgiving);
+    expect(typeChosen()).toBe(true);
+    await androidBack(tp.titlePlaceholder);
+    expect(screen.queryByText(tp.discardTitle)).toBeNull();
+    expect(sheet(tp.titlePlaceholder)).toBeUndefined();
+
+    await press(tp.add);
+    await screen.findByPlaceholderText(tp.titlePlaceholder);
+    await press(tp.categories.thanksgiving);
+    expect(typeChosen()).toBe(true);
+    await cancelIn(tp.titlePlaceholder);
+    expect(screen.queryByText(tp.discardTitle)).toBeNull();
+    expect(sheet(tp.titlePlaceholder)).toBeUndefined();
+  });
+
   it('control: «Guardar» saves without asking', async () => {
     renderRouter(routes(), {initialUrl: '/features/prayer'});
     await screen.findByText(tp.empty);
