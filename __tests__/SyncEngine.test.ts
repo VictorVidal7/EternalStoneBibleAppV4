@@ -2599,7 +2599,7 @@ describe('queueSkipNextBulkPush', () => {
   // R9-692 — el skip no anula la lista de reintento (R9-257) de un push que la
   // cuenta ya hizo, si el almacen era suyo cuando se pidio el skip. La prueba
   // de punta a punta: `s197-r9-692-skip-lista-reintento.test.tsx`.
-  it('R9-692 — con el almacen de la cuenta al pedir el skip y su flag en 2, su lista sube; sin el 2, o con otro dueño, no', async () => {
+  it('R9-692 — con el almacen de la cuenta al pedir el skip (en disco y para quien lo pide) y su flag en 2, su lista sube; sin el 2, o con otro dueño, no', async () => {
     const caso = async (
       nombre: string,
       o: {
@@ -2607,6 +2607,8 @@ describe('queueSkipNextBulkPush', () => {
         duenoAlPedir: string | null;
         reclamo?: string;
         duenoAlArrancar?: string;
+        // El dueño que sabe quien pide el skip (AuthContext); sin dar, el del disco.
+        conocido?: string | null;
       },
     ) => {
       const uid = `uid-692-${nombre}`;
@@ -2631,7 +2633,11 @@ describe('queueSkipNextBulkPush', () => {
       const {adapter, localStore} = makeAdapter();
       localStore.set('only-local', {value: 'x', updatedAt: 1});
       engine.register(adapter);
-      engine.queueSkipNextBulkPush(uid);
+      engine.queueSkipNextBulkPush(
+        uid,
+        undefined,
+        o.conocido === undefined ? alPedir : dueno(o.conocido),
+      );
       // El inicio de sesion reclama el almacen para la cuenta antes de su
       // `start()`: cuenta el dueño de cuando se pidio el skip.
       if (o.duenoAlArrancar) {
@@ -2671,6 +2677,16 @@ describe('queueSkipNextBulkPush', () => {
         reclamo: 'otra-cuenta',
       }),
       deNadie: await caso('deNadie', {flag: '2', duenoAlPedir: null}),
+      discoSiMemoriaDesconocido: await caso('memDesconocido', {
+        flag: '2',
+        duenoAlPedir: 'la cuenta',
+        conocido: null,
+      }),
+      discoSiMemoriaOtra: await caso('memOtra', {
+        flag: '2',
+        duenoAlPedir: 'la cuenta',
+        conocido: 'otra-cuenta',
+      }),
       sinPushHecho: await caso('sinPush', {
         flag: null,
         duenoAlPedir: 'la cuenta',
@@ -2685,6 +2701,8 @@ describe('queueSkipNextBulkPush', () => {
       deOtraQueLaCuentaReclama: {subio: 0, flag: 'skip', lista: '["test"]'},
       desconocido: {subio: 0, flag: 'skip', lista: '["test"]'},
       deNadie: {subio: 0, flag: 'skip', lista: '["test"]'},
+      discoSiMemoriaDesconocido: {subio: 0, flag: 'skip', lista: '["test"]'},
+      discoSiMemoriaOtra: {subio: 0, flag: 'skip', lista: '["test"]'},
       sinPushHecho: {subio: 0, flag: 'skip', lista: '["test"]'},
       conElUnoDeAntes: {subio: 0, flag: 'skip', lista: '["test"]'},
     });

@@ -3910,10 +3910,16 @@ export class SyncEngine {
    * marker is an unknown owner). Read on disk, not the cached owner: another
    * account may have claimed the store since this process read it. Unread:
    * unknown, and the list does not go up.
+   *
+   * `knownOwner` — the owner the caller knows (`AuthContext`: its
+   * `previousOwner`, unknown as `null`). A claim whose writes the disk
+   * refused leaves the disk naming the older owner while the caller knows
+   * the owner is unknown: only both agreeing is an owner. Not given: unknown.
    */
   queueSkipNextBulkPush(
     uid: string | null = null,
     except?: string,
+    knownOwner: string | null = null,
   ): {
     settle: (uid: string | null) => void;
   } {
@@ -3924,9 +3930,13 @@ export class SyncEngine {
           AsyncStorage.getItem(STORE_CLAIM_KEY),
           AsyncStorage.getItem(LOCAL_STORE_OWNER_KEY),
         ]);
-        return claimed !== null && claimed !== marker
-          ? null
-          : storeOwnerAccount(marker);
+        const onDisk =
+          claimed !== null && claimed !== marker
+            ? null
+            : storeOwnerAccount(marker);
+        return onDisk !== null && onDisk === storeOwnerAccount(knownOwner)
+          ? onDisk
+          : null;
       } catch {
         return null;
       }

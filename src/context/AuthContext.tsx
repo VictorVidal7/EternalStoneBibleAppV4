@@ -618,7 +618,13 @@ export function AuthProvider({children}: AuthProviderProps) {
     let pendingSkip: {settle: (uid: string | null) => void} | undefined;
     const skipBulkPush = (uid: string | null = null) => {
       keepsLocal = false;
-      pendingSkip = getSyncEngine()?.queueSkipNextBulkPush(uid);
+      // R9-692 — with the owner this provider knows (its claims in memory):
+      // the disk alone may still name an owner whose claim was refused.
+      pendingSkip = getSyncEngine()?.queueSkipNextBulkPush(
+        uid,
+        undefined,
+        previousOwner === UNKNOWN_STORE_OWNER ? null : previousOwner,
+      );
     };
     // R9-127 — an explicit «Migrar» overrules the skip an account deletion
     // left: suspended at the answer, and put back if this sign-in fails.

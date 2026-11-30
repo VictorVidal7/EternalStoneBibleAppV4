@@ -555,4 +555,69 @@ describe('R9-692 — el skip y la lista de reintento del primer push', () => {
     },
     60000,
   );
+
+  // Revisor 6 (S197): el disco rechaza los reclamos de Carla, así que sigue
+  // diciendo «Beto»; AuthContext sabe por sus reclamos en memoria que el dueño
+  // no se sabe, y pregunta. Solo el dueño del disco no basta: tienen que
+  // coincidir los dos, o la lista sube la nota privada de Carla a Beto.
+  it('D5: los reclamos de Carla no llegan al disco y Beto declina con el dueño desconocido: no sube nada, la lista se queda', async () => {
+    mockGoogleId = 'g-beto';
+    await AsyncStorage.removeItem(OWNER);
+    const screen = launch();
+    await rehydrate();
+    await settle();
+    mockPullFalla = true;
+    await act(async () => {
+      await app.auth!.signInWithGoogle();
+    });
+    await settle();
+    mockPullFalla = false;
+    expect(await disco()).toEqual({flag: '2', reintento: '["notes"]'});
+    await act(async () => {
+      await app.auth!.signOut();
+    });
+    await settle();
+    mockCurrentUser = {uid: 'anon-2', isAnonymous: true};
+    await rehydrate();
+    await settle();
+    const mSet = AsyncStorage.setItem as unknown as jest.Mock;
+    const impl = mSet.getMockImplementation()!;
+    mSet.mockImplementation(async (k: string, v: string) => {
+      if (k === OWNER || k === OWNER + ':claiming') throw new Error('disco');
+      return impl(k, v);
+    });
+    mockGoogleId = 'g-carla';
+    const vistoCarla = await entra(screen, CARLA, JUST_SIGN_IN);
+    const nc = {text: 'privada de Carla', updatedAt: Date.now()};
+    mockLocalNotes.set('note-carla', nc);
+    app.engine!.queueWrite('notes', 'note-carla', nc);
+    await settle();
+    await act(async () => {
+      await app.auth!.signOut();
+    });
+    await settle();
+    mockCurrentUser = {uid: 'anon-3', isAnonymous: true};
+    await rehydrate();
+    await settle();
+    mSet.mockImplementation(impl);
+    mockGoogleId = 'g-beto';
+    const marca = mockPushes.length;
+    const visto = await entra(screen, BETO, JUST_SIGN_IN);
+    const res = {
+      vistoCarla,
+      visto,
+      owner: await AsyncStorage.getItem(OWNER),
+      ...(await disco()),
+      suben: subidasA(BETO, marca),
+    };
+    screen.unmount();
+    expect(res).toEqual({
+      vistoCarla: JUST_SIGN_IN,
+      visto: JUST_SIGN_IN,
+      owner: BETO,
+      flag: 'skip',
+      reintento: '["notes"]',
+      suben: [],
+    });
+  }, 60000);
 });
