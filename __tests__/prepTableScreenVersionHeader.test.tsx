@@ -15,10 +15,14 @@ import PrepTableScreen from '../app/features/prep/index';
 import {PremiumProvider} from '../src/context/PremiumContext';
 
 let mockRouteParams: Record<string, string> = {};
+// ONE object, like the real `useRouter()` (R9-159): a fresh object per
+// render would rebuild every `useCallback` that lists `router`, and a
+// handler missing a dependency could never go stale here.
+const mockRouter = {push: jest.fn(), back: jest.fn()};
 jest.mock('expo-router', () => {
   const ReactActual = require('react');
   return {
-    useRouter: () => ({push: jest.fn(), back: jest.fn()}),
+    useRouter: () => mockRouter,
     useLocalSearchParams: () => mockRouteParams,
     useFocusEffect: (cb: () => void) => ReactActual.useEffect(cb, [cb]),
     Stack: {Screen: () => null},
