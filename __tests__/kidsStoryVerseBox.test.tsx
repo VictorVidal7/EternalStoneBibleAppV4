@@ -218,13 +218,39 @@ describe('R9-489 — «Ver el versículo» muestra todos los versículos de la e
     expect(mockGetVerse.mock.calls.map(c => c[2])).toEqual([4, 10]);
   });
 
-  it('dos capítulos (jonah-4: 2:1; 3:1-2): el número lleva el capítulo', async () => {
+  it('dos capítulos (jonah-4: 2:1-2; 3:1-2): el número lleva el capítulo', async () => {
     await showVerseOf('jonah', 3);
-    expect(screen.getByText('Jonás 2:1; 3:1-2')).toBeTruthy();
-    for (const number of ['2:1', '3:1', '3:2']) {
+    expect(screen.getByText('Jonás 2:1-2; 3:1-2')).toBeTruthy();
+    for (const number of ['2:1', '2:2', '3:1', '3:2']) {
       expect(screen.getByText(number)).toBeTruthy();
     }
     expect(screen.getByText(seedRef('Jonah/3/2', 'RVR1960'))).toBeTruthy();
+  });
+
+  // R9-678: Jonás 2:1 (RVR1960) ends in a comma — the prayer goes on in 2:2,
+  // which also anchors the scene's «y Dios lo escuchó» («y él me oyó»).
+  it('R9-678 — jonah-4: la oración de 2:1 sigue en 2:2, y la caja la muestra entera', async () => {
+    const v1 = seedRef('Jonah/2/1', 'RVR1960');
+    const v2 = seedRef('Jonah/2/2', 'RVR1960');
+    expect(open(v1)).toBe(true);
+    expect(open(v2)).toBe(false);
+    expect(v2).toMatch(/él me oyó/);
+    expect(getKidsStory('jonah')?.scenes[3].refs).toEqual([
+      'Jonah/2/1',
+      'Jonah/2/2',
+      'Jonah/3/1',
+      'Jonah/3/2',
+    ]);
+
+    await showVerseOf('jonah', 3);
+    expect(screen.getByText(v1)).toBeTruthy();
+    expect(screen.getByText(v2)).toBeTruthy();
+    expect(mockGetVerse.mock.calls).toEqual([
+      [32, 2, 1, 'RVR1960'],
+      [32, 2, 2, 'RVR1960'],
+      [32, 3, 1, 'RVR1960'],
+      [32, 3, 2, 'RVR1960'],
+    ]);
   });
 
   it('la referencia va en el idioma del texto: versión WEB con la interfaz en español → «Matthew 27:59-60»', async () => {
@@ -453,6 +479,12 @@ describe('R9-489 — formatKidsSceneRefLabel', () => {
     expect(
       formatKidsSceneRefLabel(['Jonah/2/1', 'Jonah/3/1', 'Jonah/3/2'], 'en'),
     ).toBe('Jonah 2:1; 3:1-2');
+    expect(
+      formatKidsSceneRefLabel(
+        ['Jonah/2/1', 'Jonah/2/2', 'Jonah/3/1', 'Jonah/3/2'],
+        'es',
+      ),
+    ).toBe('Jonás 2:1-2; 3:1-2');
   });
 
   it('lo que no se puede leer no entra, y sin nada no hay etiqueta', () => {

@@ -132,7 +132,8 @@ export interface KidsScene {
   id: string;
   /**
    * 1-3 verses anchoring this scene, in reading order (five in
-   * `good-samaritan-1`, which tells a whole exchange). Verified against
+   * `good-samaritan-1`, which tells a whole exchange; four in `jonah-4`,
+   * whose prayer of 2:1 closes in 2:2). Verified against
    * bible-seed.db. «Ver el versículo» shows them all.
    */
   refs: readonly KidsRefKey[];
@@ -719,7 +720,7 @@ export const KIDS_STORIES: readonly KidsStory[] = [
       },
       {
         id: 'jonah-4',
-        refs: ['Jonah/2/1', 'Jonah/3/1', 'Jonah/3/2'],
+        refs: ['Jonah/2/1', 'Jonah/2/2', 'Jonah/3/1', 'Jonah/3/2'],
         art: {
           sky: SKY_SAND,
           ground: 'sand',

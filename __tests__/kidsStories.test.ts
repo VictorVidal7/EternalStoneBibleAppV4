@@ -62,12 +62,14 @@ describe('kidsStories — catalog shape', () => {
     }
   });
 
-  it('every scene has 1-3 refs (five in the one scene that tells a whole exchange)', () => {
+  it('every scene has 1-3 refs (five in the one scene that tells a whole exchange, four in jonah-4)', () => {
     for (const s of KIDS_STORIES) {
       for (const scene of s.scenes) {
         expect(scene.refs.length).toBeGreaterThan(0);
-        // good-samaritan-1 tells Luke 10:25-29, verse by verse (R9-490).
-        const cap = scene.id === 'good-samaritan-1' ? 5 : 3;
+        // good-samaritan-1 tells Luke 10:25-29, verse by verse (R9-490);
+        // jonah-4 closes the prayer of 2:1 with 2:2 (R9-678).
+        const cap =
+          scene.id === 'good-samaritan-1' ? 5 : scene.id === 'jonah-4' ? 4 : 3;
         expect(scene.refs.length).toBeLessThanOrEqual(cap);
       }
     }
