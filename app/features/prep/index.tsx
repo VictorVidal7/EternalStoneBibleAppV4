@@ -1647,9 +1647,13 @@ export default function PrepTableScreen() {
   const handleToggleSelfReviewQuestion = useCallback(
     (id: PrepSelfReviewQuestionId, checked: boolean) => {
       if (!table) return;
-      // R9-702 — the checks on screen are of the account that left. A new
-      // account reaches the screen only by a `load()` that sets them in the
-      // same step as the drafts: the drafts' account of THIS render is theirs.
+      // R9-702 — the checks on screen are of the account that left. Three
+      // reads put a new account in the drafts: `load()`, which sets the checks
+      // in the same step; the focus re-read, which reads them after the notes;
+      // and the restore re-read, which leaves them alone. The change always
+      // asks a `load()`, with the spinner in place of the Mesa: the checks are
+      // back on screen when it lands, the new account's. So the drafts'
+      // account of THIS render stands for theirs.
       if (draftsAccount !== accountRunRef.current) return;
       haptics.tap();
       selfReviewTogglesRef.current += 1;
