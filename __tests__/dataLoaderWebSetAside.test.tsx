@@ -490,6 +490,23 @@ describe('R9-724 (b) — a skipped bootstrap version is neither offered nor serv
     expect(unsubscribes[0]).toHaveBeenCalledTimes(1);
   });
 
+  // R9-730 — the notice is for the UI language's version being set aside,
+  // not for any language switch: with nothing set aside the reader moves to
+  // the English version and nothing is said.
+  it('R9-730: an ordinary language switch with nothing set aside moves the reader and shows no notice', async () => {
+    const renderer = await mount();
+    expect(ctx!.selectedVersion.id).toBe('RVR1960');
+    mockLanguage = 'en';
+    await act(async () => {
+      renderer.update(tree());
+    });
+    await settle();
+    expect(ctx!.selectedVersion.id).toBe('WEB');
+    expect(ctx!.languageVersionMissing).toBe(false);
+    expect(infoToasts).toEqual([]);
+    act(() => renderer.unmount());
+  });
+
   // The re-run in the same page load (what «Reintentar» does) with no
   // manifest: the pack arrives unpinned, is imported whole, and must be
   // offered again at once, not stay hidden until the page reloads.
