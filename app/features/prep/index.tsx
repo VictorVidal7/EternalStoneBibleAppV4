@@ -2633,7 +2633,7 @@ export default function PrepTableScreen() {
                       style={[styles.helpMeta, {color: colors.textTertiary}]}>
                       {p.versionCompareSelectHint}
                     </Text>
-                    <View style={styles.chipWrap}>
+                    <View style={[styles.chipWrap, styles.compareChipWrap]}>
                       {compareVersions.map(v => {
                         const isSelected = selectedCompareIds.some(
                           id => id.toLowerCase() === v.id.toLowerCase(),
@@ -3833,6 +3833,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: spacing.xs,
   },
+  // R9-43 — the chips sat glued to the hint above and to the first verse
+  // number below (`sectionCard` has no `gap`). Margins on this card only.
+  compareChipWrap: {marginTop: spacing.sm, marginBottom: spacing.md},
   compareVerseBlock: {marginBottom: spacing.md, gap: spacing.xs},
   compareVerseLabel: {fontWeight: '700', fontSize: fontSizes.sm},
   compareVersionsRow: {
