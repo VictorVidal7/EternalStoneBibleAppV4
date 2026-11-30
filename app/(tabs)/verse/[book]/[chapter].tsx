@@ -258,7 +258,7 @@ export default function VerseReadingScreen() {
   const readerPaddingHorizontal = READER_MARGIN_PADDING[readerPrefs.margin];
   const [readerPrefsVisible, setReaderPrefsVisible] = useState(false);
   const [selectedVerseForNote, setSelectedVerseForNote] = useState<
-    (BibleVerse & {verseEnd?: number | null}) | null
+    (BibleVerse & {verseEnd?: number | null; verseNums?: number[]}) | null
   >(null);
   const [selectedVerses, setSelectedVerses] = useState<Set<number>>(new Set());
   // Ref mirror of `selectedVerses`, kept fresh during render (same idiom as
@@ -1886,6 +1886,9 @@ export default function VerseReadingScreen() {
       ...firstVerse,
       text: joinedText, // Temporary override for display in modal
       verseEnd: isRun ? lastVerse.verse : null,
+      // R9-691 — the verses whose text the sheet shows: its header and the
+      // shared image name all of them («16-18», or «16,18» with a gap).
+      verseNums: selectedVersesData.map(v => v.verse),
     });
 
     if (existingNote) {
@@ -3729,10 +3732,15 @@ export default function VerseReadingScreen() {
           verseReference={
             selectedVerseForNote
               ? // The NOTE's book, not the route's: a link to another book can
-                // swap the chapter under the open sheet (R9-565).
-                `${
-                  noteBookName || selectedVerseForNote.book
-                } ${selectedVerseForNote.chapter}:${selectedVerseForNote.verse}`
+                // swap the chapter under the open sheet (R9-565). Every verse
+                // the text carries, not just the first (R9-691).
+                buildPassageReference(
+                  noteBookName || selectedVerseForNote.book,
+                  selectedVerseForNote.chapter,
+                  selectedVerseForNote.verseNums ?? [
+                    selectedVerseForNote.verse,
+                  ],
+                )
               : ''
           }
           verseText={selectedVerseForNote?.text ?? ''}
