@@ -516,7 +516,7 @@ export const themePrimaryColors = {
     light: {
       primary: '#0369a1', // sky-700 (R9-644: sky-600 gave 4.10:1 with white)
       primaryLight: '#e0f2fe', // sky-100
-      primaryDark: '#0369a1', // sky-700
+      primaryDark: '#075985', // sky-800 (R9-644: one step below primary, so the [primary, primaryDark] gradients keep two tones)
       secondary: '#0ea5e9',
       accent: '#06b6d4',
       info: '#0369a1', // sky-700 (R9-644)
