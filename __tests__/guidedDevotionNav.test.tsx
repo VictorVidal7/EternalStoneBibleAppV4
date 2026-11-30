@@ -61,8 +61,11 @@ jest.mock(
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
+// R9-159 — ONE object, like the real `useRouter()`: a fresh one per render
+// rebuilds every callback that lists `router` and hides a missing dependency.
+const mockRouter = {push: mockPush, replace: mockReplace, back: jest.fn()};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({push: mockPush, replace: mockReplace, back: jest.fn()}),
+  useRouter: () => mockRouter,
   // Runs the focus callback synchronously, like on a real screen mount —
   // needed for useBackHandlerStep's useFocusEffect subscription.
   useFocusEffect: (cb: () => void) => cb(),
@@ -143,6 +146,7 @@ describe('GuidedDevotionScreen.beginMoment — navigation (Tanda H)', () => {
   beforeEach(() => {
     mockPush.mockClear();
     mockReplace.mockClear();
+    mockRouter.back.mockClear();
     mockHighContrast = false;
   });
 

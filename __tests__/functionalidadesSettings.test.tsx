@@ -42,8 +42,11 @@ jest.mock('../src/lib/haptics', () => ({
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({top: 0, bottom: 0, left: 0, right: 0}),
 }));
+// R9-159 — ONE object, like the real `useRouter()`: a fresh one per render
+// rebuilds every callback that lists `router` and hides a missing dependency.
+const mockRouter = {push: mockPush};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({push: mockPush}),
+  useRouter: () => mockRouter,
 }));
 
 const ts = translations.es.settingsV51;

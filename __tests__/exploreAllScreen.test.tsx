@@ -27,15 +27,18 @@ const mockBack = jest.fn();
 const mockPush = jest.fn();
 const mockCanGoBack = jest.fn(() => true);
 const mockReplace = jest.fn();
+// R9-159 — ONE object, like the real `useRouter()`: a fresh one per render
+// rebuilds every callback that lists `router` and hides a missing dependency.
+const mockRouter = {
+  back: mockBack,
+  push: mockPush,
+  replace: mockReplace,
+  canGoBack: mockCanGoBack,
+};
 jest.mock('expo-router', () => {
   const ReactActual = require('react');
   return {
-    useRouter: () => ({
-      back: mockBack,
-      push: mockPush,
-      replace: mockReplace,
-      canGoBack: mockCanGoBack,
-    }),
+    useRouter: () => mockRouter,
     // A dependency-aware stand-in for the real useFocusEffect (matches the
     // pattern used in prepSeriesListScreen.test.tsx etc.): reruns only when
     // the callback identity changes, mirroring real focus behavior closely

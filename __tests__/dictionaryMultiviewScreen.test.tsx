@@ -28,8 +28,11 @@ let mockSlug = 'bautismo';
 // asserted against by the test.
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+// R9-159 — ONE object, like the real `useRouter()`: a fresh one per render
+// rebuilds every callback that lists `router` and hides a missing dependency.
+const mockRouter = {push: mockPush, back: mockBack};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({push: mockPush, back: mockBack}),
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => ({slug: mockSlug}),
   Stack: {Screen: () => null},
 }));

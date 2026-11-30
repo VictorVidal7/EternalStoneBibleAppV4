@@ -29,8 +29,11 @@ jest.mock('@lib/sync', () => ({
   ...jest.requireActual('@lib/sync'),
   getSyncEngine: () => null,
 }));
+// R9-159 — ONE object, like the real `useRouter()`: a fresh one per render
+// rebuilds every callback that lists `router` and hides a missing dependency.
+const mockRouter = {push: jest.fn(), back: jest.fn()};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({push: jest.fn(), back: jest.fn()}),
+  useRouter: () => mockRouter,
   useFocusEffect: () => undefined,
 }));
 jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));
@@ -131,6 +134,11 @@ async function openTrash() {
   await flush();
   return r;
 }
+
+beforeEach(() => {
+  mockRouter.push.mockClear();
+  mockRouter.back.mockClear();
+});
 
 describe('R9-658 — the Favorites trash names what goes with the favorite', () => {
   it('with a note and a collection, the confirm quotes the note and names the collection', async () => {

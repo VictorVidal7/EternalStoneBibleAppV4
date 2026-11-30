@@ -60,8 +60,11 @@ jest.mock('@hooks/useLanguage', () => ({
   }),
 }));
 
+// R9-159 — ONE object, like the real `useRouter()`: a fresh one per render
+// rebuilds every callback that lists `router` and hides a missing dependency.
+const mockRouter = {push: jest.fn(), back: jest.fn(), canGoBack: () => true};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({push: jest.fn(), back: jest.fn(), canGoBack: () => true}),
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => ({theme: 'peace'}),
   Stack: {Screen: () => null},
 }));
@@ -136,6 +139,8 @@ function findHeaderGradient(
 describe('header gradient — high contrast override (Tanda L)', () => {
   beforeEach(() => {
     mockHighContrast = false;
+    mockRouter.push.mockClear();
+    mockRouter.back.mockClear();
   });
 
   describe('ScripturePrayerHubScreen (plain colors.primary case)', () => {
