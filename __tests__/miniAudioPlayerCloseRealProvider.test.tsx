@@ -362,3 +362,59 @@ describe('R9-573 — "End of book" is not offered over a verse playlist', () => 
     screen.unmount();
   });
 });
+
+describe('R9-634 — a sleep-timer MODE does not read «0m»', () => {
+  beforeEach(async () => {
+    jest.useFakeTimers();
+    await AsyncStorage.clear();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  /**
+   * The text inside the moon button (the expanded panel's timer pill), less
+   * the moon glyph itself (Ionicons draws it as a private-use character).
+   */
+  function moonText(screen: Screen) {
+    const moon = screen.getByLabelText(t.audio.sleepTimer.openTimer);
+    return moon
+      .findAll(n => String(n.type) === 'Text')
+      .flatMap(n => [n.props.children].flat())
+      .filter(c => typeof c === 'string' || typeof c === 'number')
+      .join('')
+      .replace(/[-]/g, '');
+  }
+
+  it('end of chapter and end of book: the moon alone, no minutes', async () => {
+    const screen = mount();
+    await loadChapter(3);
+    pressExpand(screen);
+
+    await act(async () => {
+      player.current!.setSleepTimerEndOfChapter();
+    });
+    expect(player.current!.sleepTimer.isActive).toBe(true);
+    expect(moonText(screen)).toBe('');
+
+    await act(async () => {
+      player.current!.setSleepTimerEndOfBook();
+    });
+    expect(player.current!.sleepTimer.mode).toBe('end-of-book');
+    expect(moonText(screen)).toBe('');
+    screen.unmount();
+  });
+
+  it('control — a timed timer still shows its minutes', async () => {
+    const screen = mount();
+    await loadChapter(3);
+    pressExpand(screen);
+
+    await act(async () => {
+      player.current!.setSleepTimer(15);
+    });
+    expect(moonText(screen)).toBe('15m');
+    screen.unmount();
+  });
+});

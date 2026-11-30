@@ -1079,7 +1079,10 @@ export const MiniAudioPlayer: React.FC<MiniAudioPlayerProps> = ({
                       size={16}
                       color={sleepTimer.isActive ? colors.primary : colors.text}
                     />
-                    {sleepTimer.isActive && (
+                    {/* R9-634 — only a timed timer has minutes; the modes
+                        (end of chapter / book) arm it with 0 and read «0m»,
+                        as if about to fire: they keep the moon lit, no text. */}
+                    {sleepTimer.isActive && sleepTimer.mode === 'time' && (
                       <AppText
                         scaleRole="compact"
                         style={[styles.timerBadge, {color: colors.primary}]}>
