@@ -2941,5 +2941,73 @@ describe('R9-126 opción B — restaurar un respaldo lleva lo restaurado a la cu
       });
       A.stop();
     });
+
+    // R9-663 (lo que quedaba) — la marca vivía en memoria: con un `stop()` o
+    // un reinicio entre las dos entregas volvían los tres conflictos falsos.
+    it.each([
+      ['un `stop()` y un `start()`', false],
+      ['un reinicio (otro proceso)', true],
+    ])(
+      'con %s entre las dos, la segunda entra por LWW en las cuatro; con mi edición de la nota en cola y otro corte, sí es conflicto',
+      async (_titulo, otroProceso) => {
+        const uid = `u-663-reales-corte-${otroProceso}`;
+        let A = await aSincronizado(uid);
+        const cortar = async (sinRed = false) => {
+          A.stop();
+          await settle();
+          if (otroProceso) A = motorA();
+          await A.start(uid);
+          if (sinRed) A.__setOnlineForTests(false);
+          await settle();
+        };
+        relojes.hace10min = T0 - 10 * 60_000;
+        relojes.cincoSegDespues = relojes.hace10min + 5_000;
+        relojes.diezSegDespues = relojes.hace10min + 10_000;
+        enNube(uid, 'N2', relojes.hace10min);
+        await settle();
+        const trasLaPrimera = await estadoA();
+        await cortar();
+        enNube(uid, 'L', relojes.cincoSegDespues);
+        await settle();
+        const trasLaSegunda = {
+          local: await estadoA(),
+          conflictos: A.__getConflictsForTests().map(c => c.collection),
+        };
+        // CONTROL — un conflicto verdadero no se pierde con el corte: edito la
+        // nota aquí sin red (queda en cola), otro corte, y el otro escribe
+        // otra vez a 5 s.
+        A.__setOnlineForTests(false);
+        const W = notaRemota(
+          'W: la edité yo',
+          relojes.cincoSegDespues + 1,
+          ayer,
+        );
+        await notesSyncAdapter.applyRemoteUpsert(NOTA_ID, W as never);
+        A.queueWrite('notes', NOTA_ID, W as never);
+        await settle();
+        await cortar(true);
+        enNube(uid, 'W2', relojes.diezSegDespues);
+        await settle();
+
+        // Antes: tres conflictos tras la segunda, con «lo mío» = N2.
+        expect({
+          trasLaPrimera,
+          trasLaSegunda,
+          alFinal: A.__getConflictsForTests().map(c => [
+            c.collection,
+            c.localVersion.note,
+          ]),
+          cola: estadoCola(A),
+          subidas: mockDocSets.length,
+        }).toEqual({
+          trasLaPrimera: todas('N2@hace10min'), // CONTROL
+          trasLaSegunda: {local: todas('L@cincoSegDespues'), conflictos: []},
+          alFinal: [['notes', 'W: la edité yo']],
+          cola: [`${uid}/notes=W@${relojes.cincoSegDespues + 1}`],
+          subidas: 0,
+        });
+        A.stop();
+      },
+    );
   });
 });

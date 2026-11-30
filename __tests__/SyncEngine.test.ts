@@ -15580,30 +15580,376 @@ describe('R9-663 — la ventana de 30 s es para lo que se editó AQUÍ, no para 
     engine.stop();
   });
 
-  it('(residual, a propósito) con un `stop()` y un `start()` entre las dos entregas vuelve a preguntar: la marca es de la sesión', async () => {
-    const uid = 'uid-663-reinicio';
+  // R9-663 (lo que quedaba) — la marca vivía en memoria: con un `stop()` o un
+  // reinicio entre las dos entregas, la segunda volvía a dar el conflicto
+  // falso. Ahora va a disco con la cola, por cuenta.
+  it.each([
+    ['un `stop()` y un `start()`', 'stop'],
+    ['un reinicio (otro proceso)', 'reinicio'],
+    ['el proceso que muere (sin `stop()`) y otro que arranca', 'muere'],
+  ])(
+    'con %s entre las dos entregas del otro, la segunda entra por LWW, sin conflicto',
+    async (_titulo, corte) => {
+      const uid = `uid-663-reinicio-${corte}`;
+      const T = Date.now() - HOUR;
+      const primero = await engineFor(uid, T, {
+        value: 'lo que había',
+        updatedAt: T - DAY,
+      });
+      const {adapter, localStore} = primero;
+      let engine = primero.engine;
+      write(uid, {value: 'N: del otro', updatedAt: T + 60_000});
+      await settle();
+      // Muerto, no escribe nada más: lo que no llegó a disco se perdió.
+      if (corte !== 'muere') engine.stop();
+      await settle();
+      if (corte !== 'stop') {
+        engine = new SyncEngine();
+        engine.register(adapter);
+      }
+      await engine.start(uid);
+      await settle();
+      write(uid, {value: 'N2: del otro', updatedAt: T + 65_000});
+      await settle();
+
+      // Antes: un conflicto con «lo mío» = N, y lo local se quedaba en N.
+      expect({
+        conflictos: conflictos(engine),
+        local: localStore.get('doc-c')?.value,
+        subidas: mockDocSets.length,
+      }).toEqual({conflictos: [], local: 'N2: del otro', subidas: 0});
+      engine.stop();
+      if (corte === 'muere') primero.engine.stop();
+    },
+  );
+
+  it('CONTROL — tras aplicar N, reinicio; edito AQUÍ sin red (queda en cola); otro reinicio y el otro escribe a menos de 30 s: es conflicto, con lo mío', async () => {
+    const uid = 'uid-663-reinicio-pendiente';
+    const T = Date.now() - HOUR;
+    const primero = await engineFor(uid, T);
+    const {adapter, localStore} = primero;
+    write(uid, {value: 'N: del otro', updatedAt: T + 60_000});
+    await settle();
+    primero.engine.stop();
+    await settle();
+    let engine = new SyncEngine();
+    engine.register(adapter);
+    await engine.start(uid);
+    await settle();
+    engine.__setOnlineForTests(false);
+    const L = {value: 'L: lo edité yo', updatedAt: T + 62_000};
+    localStore.set('doc-c', L as SyncEntity<TestEntity>);
+    engine.queueWrite('test', 'doc-c', L);
+    await settle();
+    engine.stop();
+    await settle();
+    engine = new SyncEngine();
+    engine.register(adapter);
+    await engine.start(uid);
+    engine.__setOnlineForTests(false);
+    await settle();
+    write(uid, {value: 'N2: del otro', updatedAt: T + 65_000});
+    await settle();
+
+    expect({
+      conflictos: conflictos(engine),
+      local: localStore.get('doc-c')?.value,
+      cola: engine
+        .__getQueueForTests()
+        .map(q => (q.data as {value?: string}).value),
+    }).toEqual({
+      conflictos: [[L.value, 'N2: del otro']],
+      local: L.value,
+      cola: [L.value],
+    });
+    engine.stop();
+  });
+
+  it.each([
+    ['un `stop()` y un `start()`', false],
+    ['un reinicio (otro proceso)', true],
+  ])(
+    'CONTROL — tras aplicar N edito AQUÍ sin mover el reloj y sube; con %s, el otro escribe a menos de 30 s: es conflicto, con lo mío',
+    async (_titulo, otroProceso) => {
+      const uid = `uid-663-mismo-reloj-${otroProceso}`;
+      const T = Date.now() - HOUR;
+      const primero = await engineFor(uid, T);
+      const {adapter, localStore} = primero;
+      let engine = primero.engine;
+      write(uid, {value: 'N: del otro', updatedAt: T + 60_000});
+      await settle();
+      const L = {value: 'L: lo edité yo', updatedAt: T + 60_000};
+      localStore.set('doc-c', L as SyncEntity<TestEntity>);
+      engine.queueWrite('test', 'doc-c', L);
+      await settle();
+      await engine.__flushForTests();
+      await settle();
+      const subio = await nube(uid);
+      engine.stop();
+      await settle();
+      if (otroProceso) {
+        engine = new SyncEngine();
+        engine.register(adapter);
+      }
+      await engine.start(uid);
+      await settle();
+      write(uid, {value: 'N2: del otro', updatedAt: T + 65_000});
+      await settle();
+
+      expect({
+        subio,
+        conflictos: conflictos(engine),
+        local: localStore.get('doc-c')?.value,
+      }).toEqual({
+        subio: L.value, // CONTROL
+        conflictos: [[L.value, 'N2: del otro']],
+        local: L.value,
+      });
+      engine.stop();
+    },
+  );
+
+  it('la marca es de la cuenta: tras aplicar N con Ana, Beto en el mismo teléfono no la hereda (pregunta, como antes)', async () => {
+    const ana = 'uid-663-ana';
+    const beto = 'uid-663-beto';
+    const T = Date.now() - HOUR;
+    const primero = await engineFor(ana, T);
+    const {adapter, localStore} = primero;
+    write(ana, {value: 'N: del otro', updatedAt: T + 60_000});
+    await settle();
+    primero.engine.stop();
+    await settle();
+    await AsyncStorage.setItem(`@sync_first_push_done:${beto}`, '2');
+    await AsyncStorage.setItem(cursorStorageKey('test', beto), String(T));
+    const engine = new SyncEngine();
+    engine.register(adapter);
+    await engine.start(beto);
+    await settle();
+    write(beto, {value: 'N2: de Beto', updatedAt: T + 65_000});
+    await settle();
+
+    expect({
+      conflictos: conflictos(engine),
+      local: localStore.get('doc-c')?.value,
+    }).toEqual({
+      conflictos: [['N: del otro', 'N2: de Beto']],
+      local: 'N: del otro',
+    });
+    engine.stop();
+  });
+
+  it('con las marcas ilegibles al arrancar, lo que el motor no sabe lo pregunta (como antes): no lo decide en silencio', async () => {
+    const uid = 'uid-663-ilegible';
+    const T = Date.now() - HOUR;
+    const primero = await engineFor(uid, T);
+    const {adapter, localStore} = primero;
+    write(uid, {value: 'N: del otro', updatedAt: T + 60_000});
+    await settle();
+    primero.engine.stop();
+    await settle();
+    const getItemMock = AsyncStorage.getItem as unknown as jest.Mock;
+    const realGet = getItemMock.getMockImplementation()!;
+    let fallidas = 0;
+    getItemMock.mockImplementation(async (k: string, ...rest: unknown[]) => {
+      if (k.startsWith('@sync_marks:')) {
+        fallidas += 1;
+        throw new Error('ilegible');
+      }
+      return realGet(k, ...rest);
+    });
+    let engine: SyncEngine;
+    try {
+      engine = new SyncEngine();
+      engine.register(adapter);
+      await engine.start(uid);
+      await settle();
+    } finally {
+      getItemMock.mockImplementation(realGet);
+    }
+    write(uid, {value: 'N2: del otro', updatedAt: T + 65_000});
+    await settle();
+
+    expect({
+      fallidas,
+      conflictos: conflictos(engine),
+      local: localStore.get('doc-c')?.value,
+    }).toEqual({
+      fallidas: 1,
+      conflictos: [['N: del otro', 'N2: del otro']],
+      local: 'N: del otro',
+    });
+    engine.stop();
+  });
+
+  it('CONTROL — tras aplicar N, otro proceso: edito AQUÍ sin mover el reloj mientras arranca (antes de leer las marcas), y el otro escribe a menos de 30 s: es conflicto, con lo mío', async () => {
+    const uid = 'uid-663-edito-al-arrancar';
+    const T = Date.now() - HOUR;
+    const primero = await engineFor(uid, T);
+    const {adapter, localStore} = primero;
+    write(uid, {value: 'N: del otro', updatedAt: T + 60_000});
+    await settle();
+    primero.engine.stop();
+    await settle();
+    const engine = new SyncEngine();
+    engine.register(adapter);
+    const arrancando = engine.start(uid);
+    const L = {value: 'L: lo edité yo', updatedAt: T + 60_000};
+    localStore.set('doc-c', L as SyncEntity<TestEntity>);
+    engine.queueWrite('test', 'doc-c', L);
+    await arrancando;
+    await settle();
+    await engine.__flushForTests();
+    await settle();
+    const subio = await nube(uid);
+    write(uid, {value: 'N2: del otro', updatedAt: T + 65_000});
+    await settle();
+
+    // Con la marca de N tomada de vuelta, N2 pisaba L en silencio.
+    expect({
+      subio,
+      conflictos: conflictos(engine),
+      local: localStore.get('doc-c')?.value,
+    }).toEqual({
+      subio: L.value, // CONTROL
+      conflictos: [[L.value, 'N2: del otro']],
+      local: L.value,
+    });
+    engine.stop();
+  });
+
+  it('«quedarme con lo suyo», un `stop()` y un `start()`, y el otro vuelve a escribir a menos de 30 s: entra por LWW, sin conflicto nuevo', async () => {
+    const uid = 'uid-663-suyo-corte';
     const T = Date.now() - HOUR;
     const {engine, localStore} = await engineFor(uid, T, {
-      value: 'lo que había',
-      updatedAt: T - DAY,
+      value: 'L: lo mío',
+      updatedAt: T + 60_000,
     });
-    write(uid, {value: 'N: del otro', updatedAt: T + 60_000});
+    write(uid, {value: 'R: lo suyo', updatedAt: T + 65_000});
+    await settle();
+    const primero = conflictos(engine);
+    await engine.resolveConflict('test__doc-c', 'keepTheirs');
     await settle();
     engine.stop();
     await settle();
     await engine.start(uid);
     await settle();
-    write(uid, {value: 'N2: del otro', updatedAt: T + 65_000});
+    write(uid, {value: 'R2: lo suyo, otra vez', updatedAt: T + 70_000});
     await settle();
 
-    // Lo que el motor ya no sabe, lo pregunta (como antes de R9-663): no lo
-    // decide en silencio.
     expect({
+      primero,
       conflictos: conflictos(engine),
       local: localStore.get('doc-c')?.value,
     }).toEqual({
-      conflictos: [['N: del otro', 'N2: del otro']],
-      local: 'N: del otro',
+      primero: [['L: lo mío', 'R: lo suyo']], // CONTROL: un conflicto real
+      conflictos: [],
+      local: 'R2: lo suyo, otra vez',
+    });
+    engine.stop();
+  });
+
+  // R9-689 (fusionado aquí) — lo mismo con mi PROPIA escritura: `recentAcked`
+  // vivía en memoria, y la entrada de W1 escrita en el proceso siguiente no
+  // llevaba el reloj de W0.
+  /** `enVuelo`: la subida de W0 sigue en vuelo cuando la sesión termina
+   *  (`stop()` la da por tomada), y el servidor la toma después. */
+  async function w0SubeYW1EnCola(uid: string, enVuelo = false) {
+    await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+    const fixture = makeAdapter({getMaterialFields: () => ['value']});
+    const ahora = Date.now();
+    let engine = new SyncEngine();
+    engine.register(fixture.adapter);
+    await engine.start(uid);
+    await settle();
+    let abrir: () => void = () => {};
+    if (enVuelo) {
+      const puerta = new Promise<void>(r => (abrir = r));
+      mockSetGate = (_p, id) => (id === 'doc-c' ? puerta : undefined);
+    }
+    const W0 = {value: 'W0: mía', updatedAt: ahora - 20_000};
+    fixture.localStore.set('doc-c', W0 as SyncEntity<TestEntity>);
+    engine.queueWrite('test', 'doc-c', W0);
+    await settle();
+    if (!enVuelo) await engine.__flushForTests();
+    await settle();
+    engine.stop();
+    mockSetGate = null;
+    abrir();
+    await settle();
+    const subio = await nube(uid);
+    // Proceso 2: arranca, se queda sin red, reedita a los 10 s, se cierra.
+    engine = new SyncEngine();
+    engine.register(fixture.adapter);
+    await engine.start(uid);
+    await settle();
+    engine.__setOnlineForTests(false);
+    const W1 = {value: 'W1: mía', updatedAt: ahora - 10_000};
+    fixture.localStore.set('doc-c', W1 as SyncEntity<TestEntity>);
+    engine.queueWrite('test', 'doc-c', W1);
+    await settle();
+    engine.stop();
+    await settle();
+    return {...fixture, subio, ahora, W1};
+  }
+
+  it.each([
+    ['', false],
+    [' (su subida en vuelo al cerrar la sesión)', true],
+  ])(
+    'R9-689: W0 subió%s; reinicio; sin red W1 a los 10 s queda en cola; reinicio en línea: el primer snapshot trae W0 y no hay conflicto, W1 sube',
+    async (_titulo, enVuelo) => {
+      const uid = `uid-689-f2-${enVuelo}`;
+      const {adapter, localStore, subio, W1} = await w0SubeYW1EnCola(
+        uid,
+        enVuelo,
+      );
+      mockDocSets.length = 0;
+      const engine = new SyncEngine();
+      engine.register(adapter);
+      await engine.start(uid);
+      await settle();
+      await engine.__flushForTests();
+      await settle();
+
+      // Antes: «lo mío W1» contra «lo suyo W0».
+      expect({
+        subio,
+        conflictos: conflictos(engine),
+        local: localStore.get('doc-c')?.value,
+        nube: await nube(uid),
+        cola: engine.__getQueueForTests().length,
+      }).toEqual({
+        subio: 'W0: mía', // CONTROL
+        conflictos: [],
+        local: W1.value,
+        nube: W1.value,
+        cola: 0,
+      });
+      engine.stop();
+    },
+  );
+
+  it('CONTROL R9-689: igual, pero con la app cerrada el otro escribe O a menos de 30 s de W1: es conflicto, con W1 como lo mío', async () => {
+    const uid = 'uid-689-otro';
+    const {adapter, localStore, ahora, W1} = await w0SubeYW1EnCola(uid);
+    const engine = new SyncEngine();
+    engine.register(adapter);
+    await engine.start(uid);
+    engine.__setOnlineForTests(false);
+    await settle();
+    write(uid, {value: 'O: del otro', updatedAt: ahora - 5_000});
+    await settle();
+
+    expect({
+      conflictos: conflictos(engine),
+      local: localStore.get('doc-c')?.value,
+      cola: engine
+        .__getQueueForTests()
+        .map(q => (q.data as {value?: string}).value),
+    }).toEqual({
+      conflictos: [[W1.value, 'O: del otro']],
+      local: W1.value,
+      cola: [W1.value],
     });
     engine.stop();
   });
