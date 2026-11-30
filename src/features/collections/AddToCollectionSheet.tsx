@@ -28,6 +28,8 @@ import {useLanguage} from '@hooks/useLanguage';
 import {haptics} from '@lib/haptics';
 import {AppText} from '@components/ui/AppText';
 import {useFavorites} from '@context/FavoritesContext';
+import {useToast} from '@context/ToastContext';
+import {ToastHost} from '@context/ToastLayer';
 import {focusTrapProps, a11yHiddenProps} from '@lib/a11y/focusTrap';
 import {
   collectionNames,
@@ -57,6 +59,7 @@ export const AddToCollectionSheet: React.FC<Props> = ({
   const {t} = useLanguage();
   const tc = t.collections;
   const {favorites, updateFavorite} = useFavorites();
+  const toast = useToast();
   const [draft, setDraft] = useState('');
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
@@ -108,7 +111,7 @@ export const AddToCollectionSheet: React.FC<Props> = ({
       ? lastSent.current.tags
       : (fav?.tags ?? []);
 
-  const commit = (tags: string[]) => {
+  const commit = (tags: string[], onFail?: () => void) => {
     if (!fav) return;
     const sent = {id: fav.id, tags, back: false};
     lastSent.current = sent;
@@ -122,6 +125,9 @@ export const AddToCollectionSheet: React.FC<Props> = ({
       },
       () => {
         if (lastSent.current === sent) lastSent.current = null;
+        // The chip stays as it was: say why, instead of doing nothing.
+        toast.error(tc.saveError);
+        onFail?.();
       },
     );
   };
@@ -142,7 +148,11 @@ export const AddToCollectionSheet: React.FC<Props> = ({
     const name = normalizeCollectionName(draft);
     if (!name) return;
     haptics.tap();
-    commit(addToCollection(currentTags(), name));
+    const typed = draft;
+    commit(addToCollection(currentTags(), name), () =>
+      // Give the name back to retry, unless the user typed something else.
+      setDraft(current => (current === '' ? typed : current)),
+    );
     setDraft('');
   };
 
@@ -258,6 +268,9 @@ export const AddToCollectionSheet: React.FC<Props> = ({
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
+      {/* The save error fires with the sheet open: drawn here, not behind
+          it in the main window (R9-560). */}
+      <ToastHost />
     </Modal>
   );
 };

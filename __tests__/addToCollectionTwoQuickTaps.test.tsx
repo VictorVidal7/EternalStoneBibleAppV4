@@ -10,12 +10,20 @@
  * write is back and the screen rendered it (or the write fails). What
  * `updateFavorite` receives keeps its shape: the whole tag list.
  *
- * Lo REAL: the `FavoritesProvider` and the sheet. Lo sustituido: SQLite (an
+ * Lo REAL: the `FavoritesProvider`, the `ToastProvider` and the sheet. Lo
+ * sustituido: SQLite (an
  * in-memory table with the partial-UPDATE semantics, whose `updateFavorite`
  * can be held to «tap twice before the first comes back»), theme, language,
  * haptics, the sync engine.
  */
-import {act, cleanup, fireEvent, render} from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  within,
+} from '@testing-library/react-native';
+import {Modal} from 'react-native';
 
 type Row = {
   id: string;
@@ -114,6 +122,7 @@ import {
   useFavorites,
   type FavoritesContextType,
 } from '../src/context/FavoritesContext';
+import {ToastProvider} from '../src/context/ToastContext';
 import {AddToCollectionSheet} from '../src/features/collections/AddToCollectionSheet';
 import {translations} from '../src/i18n/translations';
 
@@ -153,13 +162,17 @@ function Capture() {
   return null;
 }
 
+const onClose = jest.fn();
+
 /** f0 has no collection; «Consuelo» and «Promesas» exist on other verses. */
 async function openSheet() {
   const r = render(
-    <FavoritesProvider>
-      <Capture />
-      <AddToCollectionSheet favoriteId="f0" onClose={() => undefined} />
-    </FavoritesProvider>,
+    <ToastProvider>
+      <FavoritesProvider>
+        <Capture />
+        <AddToCollectionSheet favoriteId="f0" onClose={onClose} />
+      </FavoritesProvider>
+    </ToastProvider>,
   );
   await settle();
   return r;
@@ -183,6 +196,7 @@ beforeEach(() => {
   mockHold.current = false;
   mockHoldGet.current = false;
   mockGetHeld.length = 0;
+  onClose.mockClear();
   screenTrace.length = 0;
   for (const row of [
     fav('f0', 16, []),
@@ -442,5 +456,75 @@ describe('R9-519 (revisor J) — the forced render and a failed write in the mid
         state: r.getByLabelText(name).props.accessibilityState,
       }).toEqual({name, state: {selected: true}});
     }
+  });
+});
+
+/**
+ * Sondeador (S195) — a write that fails (the disk, the database) was
+ * swallowed: the chip did not light up, no notice, the sheet stayed open,
+ * and with «Crear» the field was emptied and the typed name lost. The sheet
+ * now says it could not save (a toast drawn inside its own Modal) and gives
+ * the typed name back.
+ */
+describe('R9-519 (sondeador) — a failed save is said, and «Crear» keeps the name', () => {
+  const saveError = tc.saveError;
+  /** The sheet's Modal: the toast must be drawn there, not behind it. */
+  const sheetModal = (r: ReturnType<typeof render>) =>
+    r.UNSAFE_getAllByType(Modal).find(m => m.props.visible)!;
+  const selected = (r: ReturnType<typeof render>, name: string) =>
+    r.getByLabelText(name).props.accessibilityState.selected;
+
+  it('a chip whose write fails: the notice shows once, the chip stays off, a retry saves', async () => {
+    const r = await openSheet();
+    mockHold.current = true;
+    fireEvent.press(r.getByLabelText('Consuelo'));
+    await releaseAll('fail');
+    expect(r.getAllByText(saveError)).toHaveLength(1);
+    expect(within(sheetModal(r)).getByText(saveError)).toBeTruthy();
+    expect(selected(r, 'Consuelo')).toBe(false);
+    expect(tagsOf('f0')).toEqual([]);
+    // The sheet stays open.
+    expect(onClose).not.toHaveBeenCalled();
+    expect(r.getByText(tc.addTitle)).toBeTruthy();
+    // A second try that saves works.
+    mockHold.current = false;
+    fireEvent.press(r.getByLabelText('Consuelo'));
+    await settle();
+    expect(tagsOf('f0')).toEqual(['Consuelo']);
+    expect(selected(r, 'Consuelo')).toBe(true);
+  });
+
+  it('«Crear» whose write fails: the name stays in the field, and a retry saves it', async () => {
+    const r = await openSheet();
+    mockHold.current = true;
+    const input = () => r.getByPlaceholderText(tc.newPlaceholder);
+    fireEvent.changeText(input(), 'Fe');
+    fireEvent.press(r.getByLabelText(tc.create));
+    await releaseAll('fail');
+    expect(r.getAllByText(saveError)).toHaveLength(1);
+    expect(within(sheetModal(r)).getByText(saveError)).toBeTruthy();
+    // Pre-fix: "", the typed name lost.
+    expect(input().props.value).toBe('Fe');
+    expect(r.queryByLabelText('Fe')).toBeNull();
+    expect(tagsOf('f0')).toEqual([]);
+    expect(onClose).not.toHaveBeenCalled();
+    // A second try that saves works.
+    mockHold.current = false;
+    fireEvent.press(r.getByLabelText(tc.create));
+    await settle();
+    expect(tagsOf('f0')).toEqual(['Fe']);
+    expect(selected(r, 'Fe')).toBe(true);
+    expect(input().props.value).toBe('');
+  });
+
+  it('«Crear» fails after the user started typing another name: that one is kept', async () => {
+    const r = await openSheet();
+    mockHold.current = true;
+    const input = () => r.getByPlaceholderText(tc.newPlaceholder);
+    fireEvent.changeText(input(), 'Fe');
+    fireEvent.press(r.getByLabelText(tc.create));
+    fireEvent.changeText(input(), 'Gozo');
+    await releaseAll('fail');
+    expect(input().props.value).toBe('Gozo');
   });
 });
