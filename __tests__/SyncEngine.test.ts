@@ -16888,6 +16888,18 @@ describe('R9-597 / R9-598 — el bulk push: su salto no se gasta sin escribirse,
   async function settle(): Promise<void> {
     for (let i = 0; i < 8; i++) await flush();
   }
+  const HOUR = 60 * 60 * 1000;
+  type Data = {value: string; updatedAt: number};
+  const coll = (uid: string) => {
+    mockFirestoreFn().collection(`users/${uid}/test`);
+    return mockCollections.get(`users/${uid}/test`) as MockCollRef & {
+      __fire: (c: unknown[]) => void;
+    };
+  };
+  const nube = async (uid: string, id: string) => {
+    const snap = await coll(uid).doc(id).get();
+    return snap.exists ? (snap.data() as Data).value : null;
+  };
   const flag = (uid: string) =>
     AsyncStorage.getItem(`@sync_first_push_done:${uid}`);
   const subioA = (uid: string) =>
@@ -17004,6 +17016,134 @@ describe('R9-597 / R9-598 — el bulk push: su salto no se gasta sin escribirse,
       otra: {flag: '2', subio: ['only-local']},
       laQueLoTomo: {flag: 'skip', subio: []},
     });
+    engine.stop();
+  });
+
+  // R9-598 — `start(u1)` en vuelo, `stop()`, `start(u2)`: la continuación de
+  // `start(u1)` lanzaba el bulk push de u1 en la sesión de u2 (esperaba a su
+  // listener y filtraba con sus relojes): doc-1 de u1 no subía nunca, con la
+  // marca de u1 en '2' (la sonda a2-2e de la S159).
+  it('R9-598 — el bulk push de un `start()` viejo no corre en la sesión de otra cuenta, y queda para el próximo `start()` de la suya', async () => {
+    const u1 = 'uid-598-1';
+    const u2 = 'uid-598-2';
+    const T = Date.now() - HOUR;
+    coll(u2).__fire([
+      {
+        type: 'modified',
+        doc: {
+          id: 'doc-1',
+          exists: true,
+          data: () => ({value: 'N2', updatedAt: T + 120_000}),
+        },
+      },
+    ]);
+    mockDocSets.length = 0;
+    const {adapter, localStore} = makeAdapter();
+    localStore.set('doc-1', {value: 'V', updatedAt: T + 60_000});
+    localStore.set('doc-2', {value: 'L', updatedAt: T});
+    const engine = new SyncEngine();
+    engine.register(adapter);
+    const p1 = engine.start(u1);
+    engine.stop();
+    const p2 = engine.start(u2);
+    await Promise.all([p1, p2]);
+    await settle();
+    await engine.__flushForTests();
+    await settle();
+    const enLaSesionDeU2 = {
+      flagU1: await flag(u1),
+      subioU1: subioA(u1),
+      flagU2: await flag(u2),
+    };
+    engine.stop();
+    await settle();
+    await engine.start(u1);
+    await settle();
+    await engine.__flushForTests();
+    await settle();
+    expect({
+      enLaSesionDeU2,
+      u1Vuelve: {
+        flag: await flag(u1),
+        doc1: await nube(u1, 'doc-1'),
+        doc2: await nube(u1, 'doc-2'),
+        local1: localStore.get('doc-1')?.value,
+      },
+    }).toEqual({
+      enLaSesionDeU2: {
+        flagU1: null, // pendiente: nada de u1 corrió en la sesión de u2
+        subioU1: [],
+        flagU2: '2', // CONTROL: el de u2 corrió
+      },
+      // doc-1 sube a u1 (sin el arreglo: `null` para siempre). Con lo que el
+      // almacén tiene al volver u1: el listener de u2 le aplicó N2 en su
+      // sesión. De quién es el almacén lo guardan AuthContext y su reclamo,
+      // no esta prueba del motor solo.
+      u1Vuelve: {flag: '2', doc1: 'N2', doc2: 'L', local1: 'N2'},
+    });
+    engine.stop();
+  });
+
+  it('R9-598 — el salto de u1 no lo gasta su `start()` viejo: lo toma el próximo `start(u1)`', async () => {
+    const u1 = 'uid-598-skip-1';
+    const u2 = 'uid-598-skip-2';
+    const {adapter, localStore} = makeAdapter();
+    localStore.set('only-local', {value: 'x', updatedAt: 1});
+    const engine = new SyncEngine();
+    engine.register(adapter);
+    engine.queueSkipNextBulkPush(u1);
+    const p1 = engine.start(u1);
+    engine.stop();
+    const p2 = engine.start(u2);
+    await Promise.all([p1, p2]);
+    await settle();
+    await engine.__flushForTests();
+    await settle();
+    const enLaSesionDeU2 = await flag(u1);
+    engine.stop();
+    await settle();
+    await engine.start(u1);
+    await settle();
+    await engine.__flushForTests();
+    await settle();
+    expect({
+      enLaSesionDeU2,
+      u1Vuelve: {flag: await flag(u1), subio: subioA(u1)},
+    }).toEqual({
+      enLaSesionDeU2: null,
+      u1Vuelve: {flag: 'skip', subio: []},
+    });
+    engine.stop();
+  });
+
+  // R9-122 punto 3 (la raíz de R9-598), con la misma cuenta: el `start()`
+  // viejo no lanza un segundo bulk push en la sesión del nuevo.
+  it('R9-598 / R9-122.3 — `start(u)` en vuelo, `stop()`, `start(u)`: un solo bulk push, el de la sesión viva', async () => {
+    const uid = 'uid-598-misma';
+    const {adapter, localStore} = makeAdapter();
+    let pulls = 0;
+    const contado = {
+      ...adapter,
+      async pullAllLocal() {
+        pulls += 1;
+        return adapter.pullAllLocal();
+      },
+    };
+    localStore.set('a', {value: 'a', updatedAt: 1});
+    const engine = new SyncEngine();
+    engine.register(contado);
+    const p1 = engine.start(uid);
+    engine.stop();
+    const p2 = engine.start(uid);
+    await Promise.all([p1, p2]);
+    await settle();
+    await engine.__flushForTests();
+    await settle();
+    expect({
+      pulls,
+      flag: await flag(uid),
+      subio: subioA(uid),
+    }).toEqual({pulls: 1, flag: '2', subio: ['a']});
     engine.stop();
   });
 });
