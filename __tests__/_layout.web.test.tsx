@@ -48,6 +48,14 @@ jest.mock('../src/hooks/useLanguage', () => ({
   LanguageProvider: ({children}: {children: React.ReactNode}) => children,
 }));
 
+// R9-730 — the notice AppContent mounts once the boot is done (its own
+// behaviour: dataLoaderWebSetAside.test.tsx). Here only whether it mounts.
+const mockLanguageNotice = jest.fn(() => null);
+jest.mock('../src/hooks/useBibleVersion', () => ({
+  BibleVersionLanguageNotice: () => mockLanguageNotice(),
+  BibleVersionProvider: ({children}: {children: React.ReactNode}) => children,
+}));
+
 jest.mock('../src/hooks/useReducedMotion', () => ({
   useReducedMotion: () => false,
 }));
@@ -87,10 +95,12 @@ describe('web AppContent — reader-font startup (Sprint 84)', () => {
     const {queryByText} = render(<AppContent />);
 
     expect(queryByText('Preparando...')).toBeTruthy();
+    expect(mockLanguageNotice).not.toHaveBeenCalled();
 
     await waitFor(() => {
       expect(queryByText('Preparando...')).toBeNull();
     });
+    expect(mockLanguageNotice).toHaveBeenCalled();
 
     // The hung font load must actually have been invoked — otherwise a
     // green test could be a false pass from it never firing.
