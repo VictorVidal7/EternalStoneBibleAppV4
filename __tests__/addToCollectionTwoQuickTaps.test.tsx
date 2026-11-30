@@ -40,6 +40,8 @@ type Row = {
 };
 
 const mockRows = new Map<string, Row>();
+/** The sync engine: only what was queued is looked at (R9-717). */
+const mockEngine = {queueWrite: jest.fn(), queueDelete: jest.fn()};
 const mockCopy = (r: Row): Row => ({...r, tags: [...r.tags]});
 const mockHeld: Array<{run: () => void; fail: () => void}> = [];
 const mockHold = {current: false};
@@ -89,7 +91,7 @@ jest.mock('../src/lib/database', () => ({
 }));
 jest.mock('../src/lib/sync', () => ({
   ...jest.requireActual('../src/lib/sync'),
-  getSyncEngine: () => null,
+  getSyncEngine: () => mockEngine,
 }));
 jest.mock('../src/lib/utils/logger', () => ({
   logger: {
@@ -200,6 +202,7 @@ beforeEach(() => {
   mockHoldGet.current = false;
   mockGetHeld.length = 0;
   mockGetFail.current = false;
+  mockEngine.queueWrite.mockClear();
   onClose.mockClear();
   screenTrace.length = 0;
   for (const row of [
@@ -696,6 +699,33 @@ describe('R9-717 — a saved change is not reported as failed', () => {
       'Consuelo',
       'Gozo',
     ]);
+  });
+
+  // Revisor 3 (S197): resolving left the edit out of the sync queue for good.
+  // Before, the notice made the user retry, and the retry queued it.
+  const queuedTags = () =>
+    mockEngine.queueWrite.mock.calls
+      .filter(c => c[0] === 'favorites' && c[1] === 'f0')
+      .map(c => c[2].tags);
+
+  it('a chip whose read for sync fails once: the edit reaches the sync queue', async () => {
+    const r = await openSheet();
+    mockGetFail.current = true;
+    fireEvent.press(r.getByLabelText('Consuelo'));
+    await settle();
+    mockGetFail.current = false;
+    // Pre-fix: `[]`, and nothing on screen says to retry.
+    expect(queuedTags()).toEqual([['Consuelo']]);
+  });
+
+  it('«Crear» whose read for sync fails once: the new collection is queued', async () => {
+    const r = await openSheet();
+    mockGetFail.current = true;
+    fireEvent.changeText(r.getByPlaceholderText(tc.newPlaceholder), 'Fe');
+    fireEvent.press(r.getByLabelText(tc.create));
+    await settle();
+    mockGetFail.current = false;
+    expect(queuedTags()).toEqual([['Fe']]);
   });
 
   it('control: a write that fails still rejects', async () => {

@@ -19,6 +19,7 @@ import {
   useRef,
   ReactNode,
   FC,
+  type SetStateAction,
 } from 'react';
 import bibleDB from '../lib/database';
 import {logger} from '../lib/utils/logger';
@@ -144,7 +145,19 @@ export function favoriteRemovalLosses(
 }
 
 export const FavoritesProvider: FC<{children: ReactNode}> = ({children}) => {
-  const [favorites, setFavorites] = useState<Favorite[]>([]);
+  const [favorites, setFavoritesState] = useState<Favorite[]>([]);
+  // R9-717 — the list as the NEXT render will have it: every `setFavorites`
+  // below applies its update here at once, and passes the same update on to
+  // React. Unlike `favoritesRef`, it does not wait for a render, so it has a
+  // favorite added a moment ago, the previous edit of one, a remote change,
+  // and no favorite removed since. Only `updateFavorite` reads it, when the
+  // read of SQLite for sync fails.
+  const latestFavorites = useRef<Favorite[]>([]);
+  const setFavorites = useRef((next: SetStateAction<Favorite[]>) => {
+    latestFavorites.current =
+      typeof next === 'function' ? next(latestFavorites.current) : next;
+    setFavoritesState(next);
+  }).current;
   const [loading, setLoading] = useState(true);
   const {achievementService} = useServices();
   const syncCtx = useSyncEngineOptional();
@@ -478,8 +491,27 @@ export const FavoritesProvider: FC<{children: ReactNode}> = ({children}) => {
       // R9-717 — the UPDATE above already landed and the state shows it: a
       // failure from here on is logged, not thrown. Rejecting made callers
       // say «No se pudo guardar el cambio» about a change that was saved.
+      let written: Favorite | null;
+      let readFailed = false;
       try {
-        const written = await bibleDB.getFavoriteById(id);
+        written = await bibleDB.getFavoriteById(id);
+      } catch (error) {
+        readFailed = true;
+        logger.error(
+          'Favorite saved, but the read for sync failed',
+          error as Error,
+          {component: 'FavoritesContext', id},
+        );
+        // The edit is in SQLite, so it is queued all the same: nothing else
+        // would ever send it (the user sees it saved and does not retry).
+        // From `latestFavorites`, not `favoritesRef`: the ref lags until the
+        // next render (see R9-102 above), and a stale field sent with this
+        // `updatedAt` would undo the previous edit everywhere, or bring back
+        // a favorite removed a moment ago. Gone from the list: nothing queued.
+        const known = latestFavorites.current.find(f => f.id === id);
+        written = known ? {...known, ...updatedData} : null;
+      }
+      try {
         if (written) {
           getSyncEngine()?.queueWrite(
             'favorites',
@@ -488,13 +520,13 @@ export const FavoritesProvider: FC<{children: ReactNode}> = ({children}) => {
           );
         }
       } catch (error) {
-        logger.error(
-          'Favorite saved, but the read for sync failed',
-          error as Error,
-          {component: 'FavoritesContext', id},
-        );
+        logger.error('Favorite saved, but not queued', error as Error, {
+          component: 'FavoritesContext',
+          id,
+        });
         return;
       }
+      if (readFailed) return;
 
       logger.info('Favorite updated successfully', {
         component: 'FavoritesContext',
