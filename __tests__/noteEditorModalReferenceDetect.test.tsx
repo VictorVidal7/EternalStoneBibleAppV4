@@ -46,8 +46,11 @@ jest.mock('@hooks/useBibleVersion', () => ({
 jest.mock('@lib/haptics', () => ({haptics: {tap: jest.fn()}}));
 
 const mockRouterPush = jest.fn();
+// ONE object, like the real `useRouter()` (R9-159): a fresh one per render
+// would hide a `useCallback` that is missing a dependency.
+const mockRouter = {push: mockRouterPush};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({push: mockRouterPush}),
+  useRouter: () => mockRouter,
 }));
 
 // NoteImageModal drags in view-shot/expo-sharing/Premium/OfferingSheet — none
