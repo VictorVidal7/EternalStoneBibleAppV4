@@ -121,6 +121,11 @@ export default function QuizScreen() {
   const [round, setRound] = useState<PreparedQuizQuestion[]>(() =>
     prepareQuizRound(pickQuizRound(QUIZ_ROUND_SIZE, seenRef.current)),
   );
+  // R9-432 — bumped by every new round and keyed into the panel with the
+  // question id: a new round that starts with the SAME question (after a
+  // category change) must remount the panel, or its old answer stays shown
+  // over the re-shuffled options. `roundNum` resets to 1, so it can't serve.
+  const [roundKey, setRoundKey] = useState(0);
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState(0);
   const [mistakes, setMistakes] = useState(0);
@@ -202,6 +207,7 @@ export default function QuizScreen() {
     haptics.tap();
     round.forEach(q => seenRef.current.add(q.id));
     setRoundNum(n => n + 1);
+    setRoundKey(k => k + 1);
     setScore(0);
     setMistakes(0);
     setIndex(0);
@@ -219,6 +225,7 @@ export default function QuizScreen() {
     setTimedMode(nextTimedMode);
     seenRef.current = new Set();
     setRoundNum(1);
+    setRoundKey(k => k + 1);
     setScore(0);
     setMistakes(0);
     setIndex(0);
@@ -490,7 +497,7 @@ export default function QuizScreen() {
         showsVerticalScrollIndicator={false}>
         {current ? (
           <QuizPanel
-            key={current.id}
+            key={`${roundKey}:${current.id}`}
             prepared={current}
             text={bank[current.id]}
             questionNumber={index + 1}
