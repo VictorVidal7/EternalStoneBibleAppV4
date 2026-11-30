@@ -618,5 +618,5 @@ además su detalle en `detail/`. Desde la 142, una línea por sesión:
 - **Sesión 194 — 2026-11-29.** El triaje de los 101 P3 abiertos (rama `docs/review-s194`, sin código): seis agentes de
   solo lectura (Opus 5.5 y Fable 5.2), un destino por hallazgo. 37 a la ola 5 en 12 carriles, 14 aceptados y 6
   fusionados (aplicados), 26 esperan al emulador, 4 algo externo y 14 en la lista para Victor (15 puntos, con el
-  borrador de las 11 citas de Niños). P1 + P2 = 4, sin cambios; 84 abiertos de 710. Detalle:
-  `detail/S194-triaje-p3.md`.
+  borrador de las 11 citas de Niños), que contestó el mismo día: acepta 8, cierra `R9-682`, aprueba el contenido (va
+  a la ola 5) y sube `R9-499` y `R9-691` a P2. P1 + P2 = 6; 75 abiertos de 710. Detalle: `detail/S194-triaje-p3.md`.

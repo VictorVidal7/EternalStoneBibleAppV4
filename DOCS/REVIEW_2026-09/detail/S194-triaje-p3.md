@@ -36,6 +36,12 @@ triaje (los grupos A a E).
 
 P1 + P2 = 4 (`R9-126`, `R9-135`, `R9-136`, `R9-663`). Validador: 0 avisos y 0 errores.
 
+**Después de las respuestas de Victor (el mismo 2026-11-29, §8): P1 + P2 = 6** (suben `R9-499` y `R9-691`), **75
+abiertos de 710** (68 P3 abiertos, 2 sin verificar, 6 P2 y el aviso `R9-1`) y 140 aceptados. Los 101 P3 quedan así:
+41 a la ola 5 (los 37 y el carril de contenido: `R9-677`, `R9-678`, `R9-491` y la pieza de Niños de `R9-503`), 22
+aceptados, 7 fusionados, 26 esperan al emulador y 5 algo externo (se suma `R9-554`). La tabla de §3 ya lo trae; la
+de abajo es la foto de antes de preguntarle.
+
 Los 101 P3 (99 abiertos y 2 sin verificar), por destino:
 
 | destino              | cuántos | qué pasa                          |
@@ -49,7 +55,8 @@ Los 101 P3 (99 abiertos y 2 sin verificar), por destino:
 
 ## 2. Los «P2 por la letra»
 
-Ninguna severidad cambió en esta sesión. Lo que sube o baja lo decide Victor (§8).
+El triaje no cambió ninguna severidad: lo que sube o baja lo decide Victor (§8). Decidió el mismo día: `R9-499` y
+`R9-691` suben a P2; `R9-702` sigue P3.
 
 ### Los cinco del mensaje
 
@@ -97,109 +104,109 @@ Ninguna severidad cambió en esta sesión. Lo que sube o baja lo decide Victor (
 Destinos: **ola 5** (con su carril, §5), **aceptado** y **fusionado** (aplicados), **emulador** (§6), **externo**
 (§7), **Victor** (§8).
 
-| id       | área                          | destino          | porqué                                                                                       |
-| -------- | ----------------------------- | ---------------- | -------------------------------------------------------------------------------------------- |
-| `R9-3`   | repo, restos de Yarn          | aceptado         | limpieza sin daño al usuario; borrar no se puede comprobar contra el build nativo desde jest |
-| `R9-8`   | subproyectos, `uuid`          | aceptado         | no alcanzable (189); cerrarlo pide redesplegar el handler del canje                          |
-| `R9-12`  | sync, `writeBatch`            | aceptado         | mejora: latencia, la cola se persiste                                                        |
-| `R9-42`  | lector, la bocina             | ola 5 (C2)       | el arreglo ya lo decidió Victor (−16 → −15)                                                  |
-| `R9-43`  | la Mesa, «Comparar»           | ola 5 (C1b)      | estilos de una tarjeta; se mira en el emulador con el diff                                   |
-| `R9-53`  | respaldo, el floor de memoria | Victor           | lleva un «decide Victor» desde la 184; recomendado: aceptar sin código                       |
-| `R9-122` | dinero y sync, agrupado       | ola 5 (C10)      | puntos 1 y 2: un comentario y una aserción vacua; el 3 vive en `R9-598`                      |
-| `R9-145` | notas, `book_name`            | ola 5 (C9)       | parece arreglado por `29c956ac`; no se cierra por lectura: una prueba que lo fije            |
-| `R9-156` | comentarios y una prueba      | ola 5 (C9 y C10) | siguen vivos los ítems 1, 7 y 8; los demás son historia                                      |
-| `R9-159` | arnés, `useRouter`            | ola 5 (C12)      | 81 suites; solo pruebas; sola y al final                                                     |
-| `R9-168` | la Mesa, el ref de la clave   | ola 5 (C1)       | A(1) en una ventana de una tarea; arreglo de pantalla                                        |
-| `R9-173` | lector web, packs             | ola 5 (C8)       | decidido en la 25 y sin hacer                                                                |
-| `R9-177` | sync, RNFirebase              | emulador         | sin verificar: una lectura que retiene las escrituras                                        |
-| `R9-201` | sync, cola                    | fusionado        | en `R9-240`: el mismo orden nativo sin medir                                                 |
-| `R9-202` | sync, cola                    | fusionado        | en `R9-203`: su rama D1 es `R9-203`                                                          |
-| `R9-203` | sync, lápida rechazada        | externo          | con las reglas de hoy no tiene camino; se vuelve a mirar con las reglas de `R9-136`          |
-| `R9-205` | sync, la cola sin esperar     | emulador         | el hueco entre SQLite y el `setItem` de la cola                                              |
-| `R9-211` | sync, conflictos              | emulador         | dos aparatos: la lápida del otro nunca es «lo suyo»                                          |
-| `R9-213` | sync, conflictos              | emulador         | dos aparatos: si la ventana existe                                                           |
-| `R9-240` | sync, `noteArrived`           | emulador         | sin verificar: los órdenes nativos (absorbe `R9-201`)                                        |
-| `R9-284` | providers y el respaldo       | emulador         | es respaldo (regla 4); el patrón del mazo abrió vecinos                                      |
-| `R9-305` | prueba de la Mesa             | ola 5 (C10)      | un `waitFor`; el cierre del ciclo de pruebas no la nombra                                    |
-| `R9-330` | la Mesa                       | externo          | «queda PENDIENTE» (2026-10-13): espera la palabra de Victor                                  |
-| `R9-416` | compartir, estilos            | fusionado        | en `R9-642`: falta que el aviso salga delante del modal                                      |
-| `R9-417` | promesas rechazadas           | ola 5 (C2)       | un manejador local, sin dependencia nueva                                                    |
-| `R9-432` | quiz                          | aceptado         | el puntaje de una pregunta de una ronda                                                      |
-| `R9-438` | Home                          | aceptado         | un porcentaje derivado; se cura solo                                                         |
-| `R9-439` | Ajustes, notificaciones       | ola 5 (C10)      | parece arreglado por `ec99241a` (11 verdes, corrido); falta la prueba de dos idiomas         |
-| `R9-464` | Favoritos, el foco            | ola 5 (C5)       | bucle sin fin con la pestaña abierta; una línea en la pantalla                               |
-| `R9-466` | favoritos, doble toque        | ola 5 (C5)       | un `Set` de «guardando»; sin el índice UNIQUE                                                |
-| `R9-469` | Conflictos, «Combinar»        | ola 5 (C4)       | A(1) por la letra, angosto; vive en la pantalla                                              |
-| `R9-491` | Niños, quiz                   | Victor           | contenido; recomendado: «Nunca» / «Never»                                                    |
-| `R9-499` | diario de oración             | ola 5 (C7)       | A(1) con camino común; el patrón de `R9-57` y `R9-563`                                       |
-| `R9-503` | packs, RV1909                 | Victor           | editorial; recomendado: no renumerar el pack                                                 |
-| `R9-519` | colecciones, dos toques       | ola 5 (C5)       | A(1) angosto; arreglo local en la hoja                                                       |
-| `R9-520` | favoritos, clave vieja        | emulador         | vive en respaldo y sync; solo datos de antes del 2026-06-01                                  |
-| `R9-530` | «Eliminar cuenta», reglas     | externo          | viaja con `R9-136` (192)                                                                     |
-| `R9-545` | Conflictos, la tarjeta        | ola 5 (C4)       | solo pantalla; el mismo archivo que `R9-469`                                                 |
-| `R9-550` | App Link                      | emulador         | desplegado; falta `pm get-app-links` en una instalación de Play                              |
-| `R9-551` | Firebase, cliente OAuth       | externo          | la consola, con Victor; el repo aún declara `5e8f…`                                          |
-| `R9-554` | licencias de terceros         | Victor           | lo legal: `scopeNote`, Maven y las fuentes de iconos                                         |
-| `R9-559` | lector con 0 versículos       | aceptado         | atado a `R9-558`, ya arreglado; la ventana de 0,8 s pasa sola                                |
-| `R9-569` | registro de versiones         | aceptado         | consecuencia refutada en el emulador (141)                                                   |
-| `R9-595` | sync, el piso clavado         | emulador         | con una entrada en cola cuesta datos (156); no se acepta por lectura                         |
-| `R9-596` | mazo, el adapter              | emulador         | qué hace AsyncStorage con el disco lleno                                                     |
-| `R9-597` | sync, bulk push               | emulador         | lo mismo: si un `setItem` chico llega a rechazar                                             |
-| `R9-598` | sync, `start()` viejo         | emulador         | cambiar de cuenta durante el arranque (lleva el punto 3 de `R9-122`)                         |
-| `R9-612` | lector y respaldo             | aceptado         | un puntero derivado; se corrige solo (absorbe `R9-613`)                                      |
-| `R9-613` | lector y respaldo             | fusionado        | en `R9-612`: la misma raíz, al revés                                                         |
-| `R9-614` | tema y respaldo               | aceptado         | una preferencia; pide un archivo de una app más nueva                                        |
-| `R9-616` | sync, la cola sin sesión      | ola 5 (C9)       | parece arreglado por `4846980b`; el camino del lote no tiene prueba                          |
-| `R9-617` | sync, la cola sin sesión      | aceptado         | teórico: nada lanza con objetos planos                                                       |
-| `R9-618` | sync, el conteo               | aceptado         | un número de más en Ajustes                                                                  |
-| `R9-619` | cuenta, el borrado            | emulador         | si se alcanza a cerrar sesión mientras borra                                                 |
-| `R9-621` | barra de estado               | ola 5 (C2)       | medido (172); nadie fija el estilo                                                           |
-| `R9-633` | reproductor flotante          | emulador         | visto una vez; si no aparece, aceptar                                                        |
-| `R9-634` | temporizador de sueño         | ola 5 (C7)       | dice «0m» mientras dure; no se cura solo                                                     |
-| `R9-635` | temporizador y plan           | ola 5 (C7)       | arreglo por el nombre («Fin de la lista»), no por el motor                                   |
-| `R9-640` | Juntos, compartir un estudio  | ola 5 (C1b)      | el gemelo de `R9-511` ya existe: copiar la guarda                                            |
-| `R9-641` | estudio, lectura fallida      | aceptado         | el disco queda intacto; se repone al montar                                                  |
-| `R9-642` | toasts tapados                | ola 5 (C6)       | 11 modales sin host (absorbe `R9-416`)                                                       |
-| `R9-643` | toasts, el remonte            | aceptado         | un anuncio repetido                                                                          |
-| `R9-644` | tema `ocean.light`            | ola 5 (C6)       | contraste 4,1 y 4,4 contra 4,5                                                               |
-| `R9-649` | la Mesa y el púlpito          | ola 5 (C1b)      | delegada 7 del 2026-11-29                                                                    |
-| `R9-659` | mazo, par duplicado           | ola 5 (C8)       | decidido en la §7: las dos cartas se leen como una                                           |
-| `R9-675` | `ConfirmDialog`               | emulador         | falta solo verlo                                                                             |
-| `R9-676` | hoja de ofrenda, letra 2,0    | emulador         | falta solo layout; es hoja de dinero                                                         |
-| `R9-677` | Niños, las citas              | Victor           | contenido: el borrador de las 11 (§9)                                                        |
-| `R9-678` | Niños, la caja de `jonah-4`   | Victor           | contenido; recomendado: sumar Jonás 2:2                                                      |
-| `R9-679` | dinero, compra tardía         | emulador         | regla 5 de la §7; después decide Victor                                                      |
-| `R9-680` | dinero, el aviso guardado     | emulador         | regla 5                                                                                      |
-| `R9-681` | canje, el 409 temprano        | Victor           | dinero; recomendado: aceptar                                                                 |
-| `R9-682` | códigos, el script nuevo      | Victor           | sin objeto desde el despliegue; lo confirma un dato de Victor                                |
-| `R9-683` | códigos, una línea sin prueba | Victor           | dinero; recomendado: aceptar                                                                 |
-| `R9-684` | dinero, la respuesta vieja    | emulador         | un restore lento con un canje en vuelo                                                       |
-| `R9-685` | dinero, el borde de D7        | Victor           | dinero; recomendado: aceptar                                                                 |
-| `R9-686` | dinero, `getAppUserID()`      | emulador         | regla 5                                                                                      |
-| `R9-687` | identidad, I-3                | Victor           | con `R9-688`                                                                                 |
-| `R9-688` | identidad, I-4                | Victor           | recomendado: aceptar como está                                                               |
-| `R9-689` | sync, conflicto falso         | fusionado        | en `R9-663`: la misma ventana de 30 s                                                        |
-| `R9-690` | notas, el relleno             | emulador         | regla 5: el arranque con 2000 notas                                                          |
-| `R9-691` | la hoja de nota, el rango     | ola 5 (C2)       | A(2) con camino común; una línea                                                             |
-| `R9-692` | identidad, el `'skip'`        | ola 5 (C9)       | por lectura y con A(1) en la duda: una sonda de jest que lo mida, sin producción             |
-| `R9-693` | respaldo, dueño desconocido   | Victor           | consecuencia de una decisión por defecto; recomendado: aceptar                               |
-| `R9-694` | prueba de `R9-193`            | ola 5 (C9)       | hueco de prueba medido; protege un A(1)                                                      |
-| `R9-695` | hoja de donación sin salida   | emulador         | hoja de dinero; se cierra con atrás y el fondo                                               |
-| `R9-696` | colecciones, «.» y «..»       | ola 5 (C5)       | codificar el punto                                                                           |
-| `R9-697` | planes propios, la lista      | ola 5 (C3)       | A(1) angosto; el contexto local de planes                                                    |
-| `R9-698` | planes propios, la escritura  | ola 5 (C3)       | A(1) y A(2) angostos; abre tres pantallas                                                    |
-| `R9-699` | la Mesa desde el estudio      | aceptado         | ningún llamador pasa un pack ausente                                                         |
-| `R9-700` | la Mesa, cambio de premium    | ola 5 (C1)       | el mismo bloque que `R9-702`                                                                 |
-| `R9-701` | la Mesa, la plantilla         | fusionado        | en `R9-702`: la misma raíz                                                                   |
-| `R9-702` | la Mesa, cambio de cuenta     | ola 5 (C1)       | arreglo de pantalla; la severidad, a Victor (§2)                                             |
-| `R9-703` | prueba de `R9-668`            | ola 5 (C9)       | hueco de prueba medido; protege un A(1)                                                      |
-| `R9-704` | prueba de `R9-268`            | ola 5 (C9)       | hueco de prueba medido                                                                       |
-| `R9-705` | sync, el arranque             | emulador         | decidido en la 193d                                                                          |
-| `R9-706` | sync, el enganche             | emulador         | decidido en la 193d; lo contesta la compuerta                                                |
-| `R9-707` | dinero, el residuo de X1      | emulador         | aceptado por Victor; abierta solo para medir                                                 |
-| `R9-708` | dinero, hueco de prueba       | ola 5 (C10)      | medido; solo una prueba                                                                      |
-| `R9-709` | dinero, el restore            | emulador         | el hecho está medido; el daño, por lectura                                                   |
-| `R9-710` | dinero, la dirección 3        | Victor           | dinero; recomendado: no ampliar                                                              |
+| id       | área                          | destino          | porqué                                                                                                              |
+| -------- | ----------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `R9-3`   | repo, restos de Yarn          | aceptado         | limpieza sin daño al usuario; borrar no se puede comprobar contra el build nativo desde jest                        |
+| `R9-8`   | subproyectos, `uuid`          | aceptado         | no alcanzable (189); cerrarlo pide redesplegar el handler del canje                                                 |
+| `R9-12`  | sync, `writeBatch`            | aceptado         | mejora: latencia, la cola se persiste                                                                               |
+| `R9-42`  | lector, la bocina             | ola 5 (C2)       | el arreglo ya lo decidió Victor (−16 → −15)                                                                         |
+| `R9-43`  | la Mesa, «Comparar»           | ola 5 (C1b)      | estilos de una tarjeta; se mira en el emulador con el diff                                                          |
+| `R9-53`  | respaldo, el floor de memoria | aceptado         | por Victor (2026-11-29): sin código; una estadística derivada                                                       |
+| `R9-122` | dinero y sync, agrupado       | ola 5 (C10)      | puntos 1 y 2: un comentario y una aserción vacua; el 3 vive en `R9-598`                                             |
+| `R9-145` | notas, `book_name`            | ola 5 (C9)       | parece arreglado por `29c956ac`; no se cierra por lectura: una prueba que lo fije                                   |
+| `R9-156` | comentarios y una prueba      | ola 5 (C9 y C10) | siguen vivos los ítems 1, 7 y 8; los demás son historia                                                             |
+| `R9-159` | arnés, `useRouter`            | ola 5 (C12)      | 81 suites; solo pruebas; sola y al final                                                                            |
+| `R9-168` | la Mesa, el ref de la clave   | ola 5 (C1)       | A(1) en una ventana de una tarea; arreglo de pantalla                                                               |
+| `R9-173` | lector web, packs             | ola 5 (C8)       | decidido en la 25 y sin hacer                                                                                       |
+| `R9-177` | sync, RNFirebase              | emulador         | sin verificar: una lectura que retiene las escrituras                                                               |
+| `R9-201` | sync, cola                    | fusionado        | en `R9-240`: el mismo orden nativo sin medir                                                                        |
+| `R9-202` | sync, cola                    | fusionado        | en `R9-203`: su rama D1 es `R9-203`                                                                                 |
+| `R9-203` | sync, lápida rechazada        | externo          | con las reglas de hoy no tiene camino; se vuelve a mirar con las reglas de `R9-136`                                 |
+| `R9-205` | sync, la cola sin esperar     | emulador         | el hueco entre SQLite y el `setItem` de la cola                                                                     |
+| `R9-211` | sync, conflictos              | emulador         | dos aparatos: la lápida del otro nunca es «lo suyo»                                                                 |
+| `R9-213` | sync, conflictos              | emulador         | dos aparatos: si la ventana existe                                                                                  |
+| `R9-240` | sync, `noteArrived`           | emulador         | sin verificar: los órdenes nativos (absorbe `R9-201`)                                                               |
+| `R9-284` | providers y el respaldo       | emulador         | es respaldo (regla 4); el patrón del mazo abrió vecinos                                                             |
+| `R9-305` | prueba de la Mesa             | ola 5 (C10)      | un `waitFor`; el cierre del ciclo de pruebas no la nombra                                                           |
+| `R9-330` | la Mesa                       | externo          | «queda PENDIENTE» (2026-10-13): espera la palabra de Victor                                                         |
+| `R9-416` | compartir, estilos            | fusionado        | en `R9-642`: falta que el aviso salga delante del modal                                                             |
+| `R9-417` | promesas rechazadas           | ola 5 (C2)       | un manejador local, sin dependencia nueva                                                                           |
+| `R9-432` | quiz                          | aceptado         | el puntaje de una pregunta de una ronda                                                                             |
+| `R9-438` | Home                          | aceptado         | un porcentaje derivado; se cura solo                                                                                |
+| `R9-439` | Ajustes, notificaciones       | ola 5 (C10)      | parece arreglado por `ec99241a` (11 verdes, corrido); falta la prueba de dos idiomas                                |
+| `R9-464` | Favoritos, el foco            | ola 5 (C5)       | bucle sin fin con la pestaña abierta; una línea en la pantalla                                                      |
+| `R9-466` | favoritos, doble toque        | ola 5 (C5)       | un `Set` de «guardando»; sin el índice UNIQUE                                                                       |
+| `R9-469` | Conflictos, «Combinar»        | ola 5 (C4)       | A(1) por la letra, angosto; vive en la pantalla                                                                     |
+| `R9-491` | Niños, quiz                   | ola 5 (C11)      | aprobado por Victor (2026-11-29): «Nunca» / «Never»                                                                 |
+| `R9-499` | diario de oración             | ola 5 (C7)       | P2 desde la 194 (Victor); el patrón de `R9-57` y `R9-563`                                                           |
+| `R9-503` | packs, RV1909                 | ola 5 (C11)      | la pieza de Niños; el pack NO se renumera (Victor, 2026-11-29); el resto, abierto sin ola                           |
+| `R9-519` | colecciones, dos toques       | ola 5 (C5)       | A(1) angosto; arreglo local en la hoja                                                                              |
+| `R9-520` | favoritos, clave vieja        | emulador         | vive en respaldo y sync; solo datos de antes del 2026-06-01                                                         |
+| `R9-530` | «Eliminar cuenta», reglas     | externo          | viaja con `R9-136` (192)                                                                                            |
+| `R9-545` | Conflictos, la tarjeta        | ola 5 (C4)       | solo pantalla; el mismo archivo que `R9-469`                                                                        |
+| `R9-550` | App Link                      | emulador         | desplegado; falta `pm get-app-links` en una instalación de Play                                                     |
+| `R9-551` | Firebase, cliente OAuth       | externo          | la consola, con Victor; el repo aún declara `5e8f…`                                                                 |
+| `R9-554` | licencias de terceros         | externo          | `scopeNote` aprobada (Victor, 2026-11-29); faltan Maven y las fuentes de iconos antes de salir de la Prueba interna |
+| `R9-559` | lector con 0 versículos       | aceptado         | atado a `R9-558`, ya arreglado; la ventana de 0,8 s pasa sola                                                       |
+| `R9-569` | registro de versiones         | aceptado         | consecuencia refutada en el emulador (141)                                                                          |
+| `R9-595` | sync, el piso clavado         | emulador         | con una entrada en cola cuesta datos (156); no se acepta por lectura                                                |
+| `R9-596` | mazo, el adapter              | emulador         | qué hace AsyncStorage con el disco lleno                                                                            |
+| `R9-597` | sync, bulk push               | emulador         | lo mismo: si un `setItem` chico llega a rechazar                                                                    |
+| `R9-598` | sync, `start()` viejo         | emulador         | cambiar de cuenta durante el arranque (lleva el punto 3 de `R9-122`)                                                |
+| `R9-612` | lector y respaldo             | aceptado         | un puntero derivado; se corrige solo (absorbe `R9-613`)                                                             |
+| `R9-613` | lector y respaldo             | fusionado        | en `R9-612`: la misma raíz, al revés                                                                                |
+| `R9-614` | tema y respaldo               | aceptado         | una preferencia; pide un archivo de una app más nueva                                                               |
+| `R9-616` | sync, la cola sin sesión      | ola 5 (C9)       | parece arreglado por `4846980b`; el camino del lote no tiene prueba                                                 |
+| `R9-617` | sync, la cola sin sesión      | aceptado         | teórico: nada lanza con objetos planos                                                                              |
+| `R9-618` | sync, el conteo               | aceptado         | un número de más en Ajustes                                                                                         |
+| `R9-619` | cuenta, el borrado            | emulador         | si se alcanza a cerrar sesión mientras borra                                                                        |
+| `R9-621` | barra de estado               | ola 5 (C2)       | medido (172); nadie fija el estilo                                                                                  |
+| `R9-633` | reproductor flotante          | emulador         | visto una vez; si no aparece, aceptar                                                                               |
+| `R9-634` | temporizador de sueño         | ola 5 (C7)       | dice «0m» mientras dure; no se cura solo                                                                            |
+| `R9-635` | temporizador y plan           | ola 5 (C7)       | arreglo por el nombre («Fin de la lista»), no por el motor                                                          |
+| `R9-640` | Juntos, compartir un estudio  | ola 5 (C1b)      | el gemelo de `R9-511` ya existe: copiar la guarda                                                                   |
+| `R9-641` | estudio, lectura fallida      | aceptado         | el disco queda intacto; se repone al montar                                                                         |
+| `R9-642` | toasts tapados                | ola 5 (C6)       | 11 modales sin host (absorbe `R9-416`)                                                                              |
+| `R9-643` | toasts, el remonte            | aceptado         | un anuncio repetido                                                                                                 |
+| `R9-644` | tema `ocean.light`            | ola 5 (C6)       | contraste 4,1 y 4,4 contra 4,5                                                                                      |
+| `R9-649` | la Mesa y el púlpito          | ola 5 (C1b)      | delegada 7 del 2026-11-29                                                                                           |
+| `R9-659` | mazo, par duplicado           | ola 5 (C8)       | decidido en la §7: las dos cartas se leen como una                                                                  |
+| `R9-675` | `ConfirmDialog`               | emulador         | falta solo verlo                                                                                                    |
+| `R9-676` | hoja de ofrenda, letra 2,0    | emulador         | falta solo layout; es hoja de dinero                                                                                |
+| `R9-677` | Niños, las citas              | ola 5 (C11)      | borrador aprobado por Victor (2026-11-29): la opción A de las 11                                                    |
+| `R9-678` | Niños, la caja de `jonah-4`   | ola 5 (C11)      | aprobado por Victor (2026-11-29): sumar Jonás 2:2                                                                   |
+| `R9-679` | dinero, compra tardía         | emulador         | regla 5 de la §7; después decide Victor                                                                             |
+| `R9-680` | dinero, el aviso guardado     | emulador         | regla 5                                                                                                             |
+| `R9-681` | canje, el 409 temprano        | aceptado         | por Victor (2026-11-29): dinero; nadie cobra y se apaga solo                                                        |
+| `R9-682` | códigos, el script nuevo      | aceptado         | por Victor (2026-11-29): sin objeto desde el despliegue del handler                                                 |
+| `R9-683` | códigos, una línea sin prueba | aceptado         | por Victor (2026-11-29): dinero; el hueco no protege un A                                                           |
+| `R9-684` | dinero, la respuesta vieja    | emulador         | un restore lento con un canje en vuelo                                                                              |
+| `R9-685` | dinero, el borde de D7        | aceptado         | por Victor (2026-11-29): dinero; sin cobro                                                                          |
+| `R9-686` | dinero, `getAppUserID()`      | emulador         | regla 5                                                                                                             |
+| `R9-687` | identidad, I-3                | fusionado        | por Victor (2026-11-29): en `R9-688`                                                                                |
+| `R9-688` | identidad, I-4                | aceptado         | por Victor (2026-11-29): lo retenido que adopta el «Migrar» queda como está (absorbe `R9-687`)                      |
+| `R9-689` | sync, conflicto falso         | fusionado        | en `R9-663`: la misma ventana de 30 s                                                                               |
+| `R9-690` | notas, el relleno             | emulador         | regla 5: el arranque con 2000 notas                                                                                 |
+| `R9-691` | la hoja de nota, el rango     | ola 5 (C2)       | P2 desde la 194 (Victor); una línea                                                                                 |
+| `R9-692` | identidad, el `'skip'`        | ola 5 (C9)       | por lectura y con A(1) en la duda: una sonda de jest que lo mida, sin producción                                    |
+| `R9-693` | respaldo, dueño desconocido   | aceptado         | por Victor (2026-11-29): es lo que dice el diálogo                                                                  |
+| `R9-694` | prueba de `R9-193`            | ola 5 (C9)       | hueco de prueba medido; protege un A(1)                                                                             |
+| `R9-695` | hoja de donación sin salida   | emulador         | hoja de dinero; se cierra con atrás y el fondo                                                                      |
+| `R9-696` | colecciones, «.» y «..»       | ola 5 (C5)       | codificar el punto                                                                                                  |
+| `R9-697` | planes propios, la lista      | ola 5 (C3)       | A(1) angosto; el contexto local de planes                                                                           |
+| `R9-698` | planes propios, la escritura  | ola 5 (C3)       | A(1) y A(2) angostos; abre tres pantallas                                                                           |
+| `R9-699` | la Mesa desde el estudio      | aceptado         | ningún llamador pasa un pack ausente                                                                                |
+| `R9-700` | la Mesa, cambio de premium    | ola 5 (C1)       | el mismo bloque que `R9-702`                                                                                        |
+| `R9-701` | la Mesa, la plantilla         | fusionado        | en `R9-702`: la misma raíz                                                                                          |
+| `R9-702` | la Mesa, cambio de cuenta     | ola 5 (C1)       | arreglo de pantalla; sigue P3 (Victor, 2026-11-29)                                                                  |
+| `R9-703` | prueba de `R9-668`            | ola 5 (C9)       | hueco de prueba medido; protege un A(1)                                                                             |
+| `R9-704` | prueba de `R9-268`            | ola 5 (C9)       | hueco de prueba medido                                                                                              |
+| `R9-705` | sync, el arranque             | emulador         | decidido en la 193d                                                                                                 |
+| `R9-706` | sync, el enganche             | emulador         | decidido en la 193d; lo contesta la compuerta                                                                       |
+| `R9-707` | dinero, el residuo de X1      | emulador         | aceptado por Victor; abierta solo para medir                                                                        |
+| `R9-708` | dinero, hueco de prueba       | ola 5 (C10)      | medido; solo una prueba                                                                                             |
+| `R9-709` | dinero, el restore            | emulador         | el hecho está medido; el daño, por lectura                                                                          |
+| `R9-710` | dinero, la dirección 3        | aceptado         | por Victor (2026-11-29): dinero; no se amplía la segunda consulta                                                   |
 
 ### Aplicado en esta sesión (20)
 
@@ -252,7 +259,8 @@ Fable 5.2 en contenido, datos y cuentas; Opus 5.5 en el resto. Antes de lanzar, 
 | C10    | Fable  | `R9-708`, `R9-122` (1, 2), `R9-156` (8), `R9-439`, `R9-305`                 | solo pruebas, y UN comentario en `src/context/PremiumContext.tsx`                                                                           |
 | C12    | Opus   | `R9-159` — sola y AL FINAL, con todo lo demás mergeado                      | 81 suites de `__tests__`                                                                                                                    |
 
-**C11, contenido de Niños (Fable, con revisor de contenido): SOLO con lo que Victor apruebe de §8 y §9.** `R9-677` y
+**C11, contenido de Niños (Fable, con revisor de contenido): lo que Victor aprobó el 2026-11-29 (§8 y §9; la opción
+A de cada cita, «CRISTO» literal; la cita 12 no).** `R9-677` y
 `R9-491` (`src/i18n/translations.ts`, bloque `kids`), `R9-678` y la pieza de Niños de `R9-503`
 (`src/features/kids/kidsStories.ts`, `app/features/kids/[storyId].tsx`, `__tests__/kidsStoryVerseBox.test.tsx`).
 
@@ -339,7 +347,21 @@ Cuidados:
 
 ## 8. La lista para Victor
 
-Cada una con la recomendación. Lo que diga se aplica en la sesión siguiente; hasta entonces siguen abiertas.
+Cada una con la recomendación.
+
+**Victor contestó el 2026-11-29 (una pregunta, cuatro partes), y quedó aplicado en esta misma sesión:**
+
+- **Severidades (puntos 1 y 2):** `R9-499` y `R9-691` SUBEN a P2; `R9-702` sigue P3.
+- **Identidad, datos y dinero (puntos 3 a 10):** «Aceptar todos». Aceptados `R9-688` (absorbe `R9-687`), `R9-693`,
+  `R9-53`, `R9-681`, `R9-685`, `R9-710` y `R9-683`; `R9-682`, cerrada como sin objeto (la pregunta decía «salvo que
+  hayas creado códigos con el script nuevo antes del despliegue del 29/11»).
+- **Contenido y lo legal (puntos 11 a 15):** «Apruebo las recomendaciones». La opción A de las 11 citas de `R9-677`,
+  con «CRISTO» literal de RVR1960; Jonás 2:2 en `R9-678`; «Nunca» / «Never» en `R9-491`; el pack RV1909 no se
+  renumera (`R9-503`); `scopeNote` aprobada como está (`R9-554`, que sigue abierta por Maven y las fuentes de iconos).
+  La posible cita 12 no se preguntó: no se toca. Nada de contenido se escribió todavía: entra en la ola 5 (C11).
+- **Merge y push de esta rama:** OK.
+
+La lista, como se le presentó:
 
 **Severidades**
 

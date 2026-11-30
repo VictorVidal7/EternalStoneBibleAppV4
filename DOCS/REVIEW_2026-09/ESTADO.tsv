@@ -51,7 +51,7 @@ R9-49	P0	respaldo	arreglado	7f8e666	marca de su entrada: «✅ ARREGLADO en la s
 R9-50	P1	subrayados	arreglado	7f8e666	marca de su entrada: «✅ ARREGLADO en la sesión 7 (`7f8e666`): `updateHighlight` pasa a ser tri-estado (`undefined` = no tocar, `null` = borrar) y devuelve la entidad escrit»
 R9-51	P1	notas	arreglado	29c956ac	marca de su entrada: «✅ ARREGLADO en la sesión 174 (`29c956ac`, rama `fix/s174`): el id de una nota es el versículo (`vnote:<libro canónico>:<cap>:<vers>`, `src/lib/notes/v»
 R9-52	P1	Mesa	arreglado	dcbd9ced	marca de su entrada: «✅ ARREGLADO en la sesión 162 (`dcbd9ced`, rama `fix/s162-v3`): los 17 escritores de los tres bancos rechazan con la escritura fallida (los `create*` y»
-R9-53	P3	respaldo	abierto		sin arreglo en git ni mención en el código (`git grep -w R9-53`: 0); no re-medido
+R9-53	P3	respaldo	aceptado	sesión 194	marca de su entrada: «✅ ACEPTADO en la sesión 194 (decisión de Victor del 2026-11-29; triaje de los P3): sin código. Es una estadística derivada (la pantalla muestra porcen»
 R9-54	P1	planes	arreglado	23a9793b	marca de su entrada: «✅ ARREGLADO en la sesión 171 (`23a9793b`, rama `fix/s171-v5`): una lectura completa solo los días que contienen el capítulo leído; la historia no se b»
 R9-55	P2	planes	arreglado	2fdd61e6	marca de su entrada: «✅ ARREGLADO en la sesión 171 (`2fdd61e6`, rama `fix/s171-v5`): `migratePlanProgress` recibe la duración nueva (obligatoria) y suelta los días que ya n»
 R9-56	P2	notas	arreglado	99045225	marca de su entrada: «✅ ARREGLADO en la sesión 193 (`99045225`, `6e5e86ea`, `80908d21`, `10a8966f`, `ece9cc3b`, `d98d172c` y `0fa86792`, rama `fix/s193-ola4`): `notes` guar»
@@ -497,7 +497,7 @@ R9-495	P3	A35 / Niños, el plan	aceptado	sesión 185	marca de su entrada: «✅ 
 R9-496	P2	A36 / lectio	arreglado	8cc87383	marca de su entrada: «✅ ARREGLADO en la sesión 191 (`8cc87383`, rama `fix/s191-ola2`, con `R9-475`): el mismo arreglo, en el contexto; lectio no se tocó. Prueba: `__tests__»
 R9-497	P2	A36 / diario de oración	arreglado	0f0b7340	marca de su entrada: «✅ ARREGLADO en la sesión 187 (`0f0b7340`, y `f26b5929` quita un import sobrante, rama `fix/s187`): con un testimonio escrito, «Reabrir» pide confirmac»
 R9-498	P2	A36 / orar la Escritura	arreglado	0883587a	marca de su entrada: «✅ ARREGLADO en la sesión 187 (`0883587a`, y `a55f7722` quita un import sobrante, rama `fix/s187`): el paseo se guarda en varias entradas partidas por»
-R9-499	P3	A36 / diario de oración	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-499	P2	A36 / diario de oración	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-500	P3	A36 / orar la Escritura	arreglado	d4e6732b	marca de su entrada: «✅ ARREGLADO en la sesión 192 (`d4e6732b` y `60a2b308`, rama `fix/s192-ola3`): orar la Escritura pregunta antes de salir y deja guardar lo escrito desp»
 R9-501	P3	A36 / orar la Escritura	arreglado	d4e6732b	marca de su entrada: «✅ ARREGLADO en la sesión 192 (`d4e6732b`, `61c0c1bb` y `193cc919`, rama `fix/s192-ola3`): orar la Escritura pregunta antes de salir y deja guardar lo»
 R9-502	P3	A36 / ACTS y diario	aceptado	sesión 185	marca de su entrada: «✅ ACEPTADO en la sesión 185 (triaje): no-A: navegación. «Sin daño en los datos (el diario de abajo recarga en el foco, `usePrayerJournal.ts:63-76`); s»
@@ -679,19 +679,19 @@ R9-677	P3	carril 8 y revisor K / Niños, las citas entre comillas de las escenas
 R9-678	P3	carril 8 / Niños, la caja de jonah-4 en RVR1960	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-679	P3	carril 3 y revisor D, D4 / dinero, la compra que contesta tras un cambio de cuenta	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-680	P3	revisor D, D5 / dinero, el aviso guardado de la hoja de ofrenda	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-681	P3	carril 11 y revisor D, D6 / canje, el 409 que llega antes del logIn de la cuenta que entra	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-682	P3	carril 10 y revisor D, D8 / códigos de regalo, el script nuevo con el handler viejo	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-683	P3	carril 10 y revisor D, D9 / códigos de regalo, una línea del script sin prueba	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-681	P3	carril 11 y revisor D, D6 / canje, el 409 que llega antes del logIn de la cuenta que entra	aceptado	sesión 194	marca de su entrada: «✅ ACEPTADO en la sesión 194 (⚠️ dinero: decisión de Victor del 2026-11-29; triaje de los P3): nadie cobra ni pierde un grant, y el premium mostrado de»
+R9-682	P3	carril 10 y revisor D, D8 / códigos de regalo, el script nuevo con el handler viejo	aceptado	sesión 194	marca de su entrada: «✅ ACEPTADO en la sesión 194 (⚠️ dinero: decisión de Victor del 2026-11-29; triaje de los P3): sin objeto. El arreglo era desplegar el handler antes de»
+R9-683	P3	carril 10 y revisor D, D9 / códigos de regalo, una línea del script sin prueba	aceptado	sesión 194	marca de su entrada: «✅ ACEPTADO en la sesión 194 (⚠️ dinero: decisión de Victor del 2026-11-29; triaje de los P3): el hueco de prueba no protege un A(1) ni un A(2) (el rec»
 R9-684	P3	carril 12 y revisor D2, X2 / dinero, la respuesta vieja del mismo cliente	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-685	P3	carril 12 y revisor D2, X3 / dinero, el borde de D7	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-685	P3	carril 12 y revisor D2, X3 / dinero, el borde de D7	aceptado	sesión 194	marca de su entrada: «✅ ACEPTADO en la sesión 194 (⚠️ dinero: decisión de Victor del 2026-11-29; triaje de los P3): sin cobro; pide un `CustomerInfo` mal formado y no es es»
 R9-686	P3	carril 12 y revisor D2, X4 / dinero, el orden nativo de getAppUserID()	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-687	P3	carril 1 y revisor I, I-3 / identidad, lo retenido con la cola ilegible	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-688	P3	carril 1 y revisor I, I-4 / identidad, lo retenido que adopta el «Migrar»	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-687	P3	carril 1 y revisor I, I-3 / identidad, lo retenido con la cola ilegible	aceptado	sesión 194	marca de su entrada: «✅ ACEPTADO en la sesión 194 (decisión de Victor del 2026-11-29; triaje de los P3): fusionado en `R9-688` (su único daño pasa por la adopción de `settl»
+R9-688	P3	carril 1 y revisor I, I-4 / identidad, lo retenido que adopta el «Migrar»	aceptado	sesión 194	marca de su entrada: «✅ ACEPTADO en la sesión 194 (decisión de Victor del 2026-11-29, preguntado una vez con el costo; triaje de los P3): lo retenido que adopta el «Migrar»»
 R9-689	P3	carril 2b y revisor I, 2b-3 / SyncEngine, conflicto falso con mi propia escritura	aceptado	sesión 194	marca de su entrada: «✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador): fusionado en `R9-663` (familia de: el conflicto falso de la ventana de 30 s tras un reini»
 R9-690	P3	carril 5 y revisor N, N-1 / notas, el relleno de versiones en cada arranque	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-691	P3	carril 5 y revisor N, N-2 / la hoja de nota del lector, el rango	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-691	P2	carril 5 y revisor N, N-2 / la hoja de nota del lector, el rango	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-692	P3	carril 1 / identidad, «Solo iniciar sesión» y la lista de reintento	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-693	P3	carriles 1 y 2 y revisor I / respaldo con el dueño desconocido, soltado sin «Migrar»	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-693	P3	carriles 1 y 2 y revisor I / respaldo con el dueño desconocido, soltado sin «Migrar»	aceptado	sesión 194	marca de su entrada: «✅ ACEPTADO en la sesión 194 (decisión de Victor del 2026-11-29; triaje de los P3): es lo que dice el diálogo del dueño desconocido: con «Solo iniciar»
 R9-694	P3	carril 2 / pruebas de SyncEngine, la de R9-193	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-695	P3	carril 3 / dinero, la hoja de donación sin salida, gemelo de R9-670	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-696	P3	carril 4 / colecciones, resto de R9-662	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
@@ -708,4 +708,4 @@ R9-706	P3	carril 2d y revisor I2 / sync, el enganche, regresión de la pieza 1 d
 R9-707	P3	carril 13 y revisor D3 / dinero, el residuo de X1 de R9-666	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-708	P3	carril 13 y revisor D3 / dinero, hueco de prueba de R9-666	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-709	P3	carril 13 y revisor D3 / dinero, la segunda consulta del restore	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-710	P3	carril 13 / dinero, lo que la dirección 3 no cubre de R9-666	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-710	P3	carril 13 / dinero, lo que la dirección 3 no cubre de R9-666	aceptado	sesión 194	marca de su entrada: «✅ ACEPTADO en la sesión 194 (⚠️ dinero: decisión de Victor del 2026-11-29; triaje de los P3): no se amplía la segunda consulta (roza `R9-135`). Nadie»

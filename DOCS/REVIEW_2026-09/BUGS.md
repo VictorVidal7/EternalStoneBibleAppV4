@@ -13349,6 +13349,7 @@ consumido /verse/John/3 Juan 3:16 visible: false`. Control: del lector a la Mesa
     («continuamente»): el niño que la elige recibe «incorrecto». En inglés: «He never prayed out loud». La
     correcta («Tres veces») está bien en los dos. **Sonda:** la de `R9-489`, prueba del distractor.
   - Triaje 185: A, A(6) (el niño recibe «incorrecto» por una respuesta que Dn 6 respalda; reescribir es contenido).
+  - **Sesión 194: APROBADO por Victor (2026-11-29):** el distractor pasa a «Nunca» / «Never» (resta pura; la prueba exige tres opciones). Ola 5 (C11).
 
 - **`R9-492` (S128, `A35` / Niños, quiz — P3) — 🐛 dos toques en «Terminar» celebran dos veces la insignia de la
   primera historia.** MEDIDO con sonda en la 128 (agente 1, re-medido igual en el principal). Disparador nuevo de
@@ -13437,7 +13438,7 @@ consumido /verse/John/3 Juan 3:16 visible: false`. Control: del lector a la Mesa
     una oración corta, entera. Sin medir si lectio o ACTS cortan igual.
   - **✅ ARREGLADO en la sesión 187** (`0883587a`, y `a55f7722` quita un import sobrante, rama `fix/s187`): el paseo se guarda en varias entradas partidas por versículo entero (`splitPrayerDetail`, «Título (1/2)»); la caja de un versículo, 960 en JS. Decisión visible, sin aprobar todavía por Victor: N entradas en el diario (las cuentan el contador, el vacío del diario y `PrayerCard`); su orden, a mirar en la 188. Prueba: `__tests__/scripturePrayerWalkSplit.test.tsx` (la pantalla y el diario reales), roja sin el arreglo. Detalle: `detail/S187-arreglos-tanda-3.md` §1.
 
-- **`R9-499` (S128, `A36` / diario de oración — P3) — 🐛 el atrás de Android o «Cancelar» descartan sin avisar el
+- **`R9-499` (S128, `A36` / diario de oración — P2, ⬆️ en la sesión 194) — 🐛 el atrás de Android o «Cancelar» descartan sin avisar el
   borrador de una petición (y el del testimonio).** MEDIDO con sonda en la 128 (agente 5, re-medido igual en el
   principal). La forma de `R9-57` en otra pantalla.
   - `prayer/index.tsx`: `onRequestClose` (`:566`) y «Cancelar» (`:660`) cierran; el «+» vacía (`openAdd`,
@@ -13445,6 +13446,7 @@ consumido /verse/John/3 Juan 3:16 visible: false`. Control: del lector a la Mesa
     `ATRAS y «+» -> titulo: "" | en disco: 0`; control: «Guardar» deja la petición en disco. Si el `BackHandler`
     del `Modal` gana siempre (como en `R9-57`), Modo C.
   - Triaje 185: A, A(1) (la forma de R9-57 (P2): va con su camino).
+  - **⬆️ Sesión 194: sube a P2** (decisión de Victor del 2026-11-29, en el triaje de los P3). Por qué: A(1) con un camino de todos los días (el atrás de Android cierra el teclado y uno de más descarta lo escrito); su gemelo del lector, `R9-57`, era P2. Va primero en su carril de la ola 5 (C7). Detalle: `detail/S194-triaje-p3.md` §2.
 
 - **`R9-500` (S128, `A36` / orar la Escritura — P3) — 🐛 la flecha del encabezado sale del paseo sin preguntar y
   pierde lo escrito, mientras el atrás del sistema retrocede un versículo.** MEDIDO con sonda en la 128 (agente 7,
@@ -13501,6 +13503,7 @@ consumido /verse/John/3 Juan 3:16 visible: false`. Control: del lector a la Mesa
   - Triaje 185: recibe `R9-535` (familia de esta): la comparación alinea las versiones por número: con RV1909 en Jonás 2:1 pone el pez al lado de la oración, y donde a una versión le falta el número dice «omitido en el texto crítico». Su arreglo tiene que cubrirlo (si el destino se acepta o espera, esto también).
   - Triaje 185: recibe `R9-538` (familia de esta): el landing pone, bajo la referencia que eligió quien comparte, el versículo con ese número en la versión de quien recibe: con RV1909, un Jonás 2:1 compartido desde RVR1960 muestra el pez. Su arreglo tiene que cubrirlo (si el destino se acepta o espera, esto también).
   - **S193: re-medido (revisor K, carril 8).** En el pack RV1909, Jonás numera distinto también en las cajas de Niños: `jonah-3` dice «Versículo no disponible», y `jonah-4` muestra «Jonás 2:1; 3:1-2» con el versículo del pez, no la oración (su 2:2). MEDIDO: `_scratch/S193-sondas/revK-caja.out.txt:159-160`, `revK-doce.out.txt` y `revK-corrimiento.out.txt` (340 comparaciones: es el único corrimiento). `src/features/kids/kidsStories.ts:711` y `:721`. El texto y la referencia que se muestran son los verdaderos de RV1909. Delegación del 2026-11-29, punto 4: P3, ola 5; arreglo propuesto: anclas por versión para Jonás 1:17-2:10 en RV1909. No abre número: lo dice esta entrada. Detalle: `detail/S193-ola4.md` §4.
+  - **Sesión 194: decidido por Victor (2026-11-29): NO se renumera el pack RV1909.** La pieza de Niños (anclas por versión para Jonás 1:17 a 2:10) va en la ola 5 (C11), con `R9-678`. El resto (`scripturePrayers.ts`, `theology.ts`, `R9-535`, `R9-538` y los cuatro «sin medir») sigue abierto sin ola: solo lo ve quien bajó y eligió RV1909. Detalle: `detail/S194-triaje-p3.md` §9.
 
 - **`R9-504` (S128, `A36` / orar la Escritura — P3) — 🐛 el Salmo 51 está en la sección «Salmos que la Escritura
   titula "oración"», y su título no lo dice.** MEDIDO en la 128 (agente 7, re-medido igual en el principal).
@@ -14367,6 +14370,7 @@ false, textoDelVersiculo: false, categoriaCruda: true`) y `_scratch/S135-sondas-
     **Propuesta (sin escribir):** generar en el build la lista de licencias de lo publicado (JS de producción y
     Maven) y mostrarla en Ajustes → Acerca de. Detalle: `detail/B10-licencias.md`.
   - **✅ ARREGLADO EN PARTE en la sesión 192** (`fde84e69`, `39d76448` y `f04777e0`, rama `fix/s192-ola3`); **la entrada sigue abierta.** La lista GENERADA de licencias de los paquetes JS de producción (713 paquetes, 684 KB, entra al bundle), la pantalla «Licencias de terceros» (`/features/third-party-licenses`) y el enlace desde Ajustes. La pantalla no afirma estar completa. **Sigue abierto:** Maven/Android (99, pide Gradle), las fuentes de iconos de `R9-555` (Entypo y Font Awesome, sin texto en el paquete), los 103 paquetes sin texto, y la nota de alcance (`scopeNote`, texto legal redactado por defecto; calla las fuentes de iconos): la ve Victor (§8). Revisor J. Detalle: `detail/S192-ola3.md`, carril 24.
+  - **Sesión 194: `scopeNote` APROBADA por Victor como está (2026-11-29).** Sigue abierta por lo que falta antes de salir de la Prueba interna: Maven/Android (pide Gradle) y la atribución de Entypo (CC BY-SA 4.0) y Font Awesome (OFL 1.1), copiada de la fuente oficial. Detalle: `detail/S194-triaje-p3.md` §9.
 
 - **`R9-555` (S136, de paso desde `B10` para `B9` / fuentes de íconos — P3) — 🐛 el AAB lleva las 19 familias de
   `@expo/vector-icons` y la app usa dos: 2,4 MB de fuentes que nunca se dibujan.** MEDIDO en el AAB de vc74.
@@ -16242,6 +16246,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     (es) o WEB (en), con «…» en cada recorte y el inciso del narrador fuera de las comillas; donde lo literal no cabe
     en una escena para niños, se quitan las comillas y queda como narración. El borrador de las 11, antes y después,
     lo ve Victor antes del merge (§8). Detalle: `detail/S193-ola4.md` §4.
+  - **Sesión 194: borrador APROBADO por Victor (2026-11-29):** la opción A de cada una de las 11 citas (`detail/S194-triaje-p3.md` §9), con «CRISTO» literal de RVR1960. Entra en la ola 5 (C11) con un revisor de contenido que mide cada cadena contra la Biblia de la app. La posible cita 12 (`good-samaritan-1` en inglés, literal de BSB) NO está aprobada: no se toca.
 
 - **`R9-678` (S193, carril 8 / Niños, la caja de `jonah-4` en RVR1960 — P3) — 🐛 la caja «Ver el versículo» de
   `jonah-4` muestra Jonás 2:1, que termina en coma («…desde el vientre del pez,»), y sigue con 3:1.** MEDIDO (el
@@ -16251,6 +16256,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Severidad:** P3; quien lo vio no la propuso. La clase de `R9-489` (media frase en la caja), que era P3.
   - **Arreglo propuesto (del carril 8, sin escribir):** tocar los `refs` de esa escena. Va con `R9-503` (la misma
     escena en RV1909). Detalle: `detail/S193-ola4.md` §4.
+  - **Sesión 194: APROBADO por Victor (2026-11-29):** sumar `Jonah/2/2` a los `refs` de `jonah-4`. Ola 5 (C11).
 
 - **`R9-679` (S193, carril 3 y revisor D, D4 / dinero, la compra que contesta tras un cambio de cuenta — P3) — 🐛 Ana
   toca un monto, la tienda no contesta, sale y entra Beto; cuando la compra contesta, Beto ve los extras y oye «Tu
@@ -16286,6 +16292,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Arreglo propuesto (sin escribir):** de fondo, que `refreshEntitlement` espere al `logIn` en vuelo de la cuenta
     en sesión (revisor D). Barato (el carril 11, unas 10 líneas): el servicio avisa que la cuenta cambió y la hoja da
     el aviso de siempre sin releer; deja igual al gemelo de `success`. Detalle: `detail/S193-ola4.md` §4.
+  - **✅ ACEPTADO en la sesión 194 (⚠️ dinero: decisión de Victor del 2026-11-29; triaje de los P3):** nadie cobra ni pierde un grant, y el premium mostrado de más se apaga solo (medido en jest); el arreglo de fondo toca el servicio. Detalle: `detail/S194-triaje-p3.md` §8.
 
 - **`R9-682` (S193, carril 10 y revisor D, D8 / códigos de regalo, el script nuevo con el handler viejo — P3) — 🐛 un
   código creado con el script nuevo (`granted: false`) y canjeado contra el handler de `b54ac0fa` queda
@@ -16296,6 +16303,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Severidad:** P3 (revisor D).
   - **Arreglo propuesto (sin escribir):** desplegar el handler ANTES de crear códigos con el script nuevo (delegación
     del 2026-11-29, punto 3). Detalle: `detail/S193-ola4.md` §4.
+  - **✅ ACEPTADO en la sesión 194 (⚠️ dinero: decisión de Victor del 2026-11-29; triaje de los P3):** sin objeto. El arreglo era desplegar el handler antes de crear códigos con el script nuevo, y se desplegó el 2026-11-29 (`dpl_9S5ECqacMVq296fqR4bFbfDxEVc5`); Victor aceptó cerrarla con la salvedad puesta en la pregunta (ningún código creado con el script nuevo antes de ese despliegue). Evidencia documental, no medida en producción; un rollback al despliegue anterior devuelve el defecto. Detalle: `detail/S194-triaje-p3.md` §8.
 
 - **`R9-683` (S193, carril 10 y revisor D, D9 / códigos de regalo, una línea del script sin prueba — P3) — 🐛 el
   renglón `granted: false` de `create` no tiene prueba: sin él quedan 35 de 35 verdes.** MEDIDO (mutación del revisor
@@ -16304,6 +16312,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     ninguna prueba llega a él. El reclamo del handler reescribe `false` igual.
   - **Severidad:** P3 (revisor D; es una prueba).
   - **Arreglo propuesto (sin escribir):** una prueba que llegue a `createOneCode`. Detalle: `detail/S193-ola4.md` §4.
+  - **✅ ACEPTADO en la sesión 194 (⚠️ dinero: decisión de Victor del 2026-11-29; triaje de los P3):** el hueco de prueba no protege un A(1) ni un A(2) (el reclamo del handler escribe `granted: false` igual), y la prueba no se escribe sin tocar producción. Detalle: `detail/S194-triaje-p3.md` §8.
 
 - **`R9-684` (S193, carril 12 y revisor D2, X2 / dinero, la respuesta vieja del mismo cliente — P3) — 🐛 un `logIn`
   del mismo cliente contesta CON extras y después contesta un restore o una lectura pedidos antes, SIN extras: los
@@ -16329,6 +16338,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Severidad:** P3 (revisor D2: no bloquea).
   - **Arreglo propuesto:** ninguno escrito (el carril 12 lo dejó «por lectura»; el revisor D2 lo midió). Detalle:
     `detail/S193-ola4.md` §4.
+  - **✅ ACEPTADO en la sesión 194 (⚠️ dinero: decisión de Victor del 2026-11-29; triaje de los P3):** sin cobro; pide un `CustomerInfo` mal formado y no es estable (medido en jest). Detalle: `detail/S194-triaje-p3.md` §8.
 
 - **`R9-686` (S193, carril 12 y revisor D2, X4 / dinero, el orden nativo de `getAppUserID()` — P3) — 🐛 el arreglo de
   D2 depende de que el SDK lea el id al PREGUNTAR: si lo leyera al entregar, el descarte de `R9-666` no actúa en frío
@@ -16349,6 +16359,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     declaró por lectura (su residual 2). Sale igual sobre `e4f4cdb7` (el 2b).
   - **Severidad:** P3 por probabilidad; por la letra, P2 (revisor I). Para Victor (§8); ola 5.
   - **Arreglo propuesto:** ninguno escrito. Detalle: `detail/S193-ola4.md` §4.
+  - **✅ ACEPTADO en la sesión 194 (decisión de Victor del 2026-11-29; triaje de los P3):** fusionado en `R9-688` (su único daño pasa por la adopción de `settleHeldWrites`); sola no pierde nada y la cura cualquier `start()` siguiente. Hereda su aceptación. Detalle: `detail/S194-triaje-p3.md` §8.
 
 - **`R9-688` (S193, carril 1 y revisor I, I-4 / identidad, lo retenido que adopta el «Migrar» — P3) — 🐛 lo retenido
   que adopta la cuenta del «Migrar» sube sin la comparación de relojes del bulk push (opción E), lápidas incluidas,
@@ -16361,6 +16372,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Severidad:** P3 por probabilidad; por la letra, P2 (revisor I). Para Victor (§8); ola 5.
   - **Arreglo propuesto:** ninguno escrito. Detalle: `detail/S193-ola4.md` §4.
   - **Triaje 194 (agente 2, sobre lo medido por el revisor I):** el titular ya no reproduce desde el 2b (`e4f4cdb7`, en `main`): lo retenido MÁS VIEJO que la nube de la cuenta del «Migrar» no sube (`revI-2b-sonda-motor.out.json.txt`, `A_retenido`: `subioY: []`). Queda lo más nuevo, lápida incluida (`A2`): entre dos personas, un borrado ajeno más nuevo borra el subrayado, la tarjeta o la nota del mismo versículo en la nube de quien eligió «Migrar». Para Victor (§8), con `R9-687`. Detalle: `detail/S194-triaje-p3.md`.
+  - **✅ ACEPTADO en la sesión 194 (decisión de Victor del 2026-11-29, preguntado una vez con el costo; triaje de los P3):** lo retenido que adopta el «Migrar» se queda como está. Costo aceptado: con el dueño del almacén desconocido (un fallo del disco), si entra OTRA persona y elige «Migrar», un borrado ajeno más nuevo le borra el subrayado, la tarjeta o la nota de ese versículo. Absorbe `R9-687`. Detalle: `detail/S194-triaje-p3.md` §8.
 
 - **`R9-689` (S193, carril 2b y revisor I, 2b-3 / `SyncEngine`, conflicto falso con mi propia escritura — P3) — 🐛 W0
   subió; el proceso se reinicia; reedito a menos de 30 s (W1) y queda en cola; otro reinicio, en línea: el primer
@@ -16383,7 +16395,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Arreglo propuesto:** ninguno escrito; medir antes en un teléfono (`PENDIENTES-EN-VIVO.md`). Detalle:
     `detail/S193-ola4.md` §4.
 
-- **`R9-691` (S193, carril 5 y revisor N, N-2 / la hoja de nota del lector, el rango — P3) — 🐛 con una selección
+- **`R9-691` (S193, carril 5 y revisor N, N-2 / la hoja de nota del lector, el rango — P2, ⬆️ en la sesión 194) — 🐛 con una selección
   16-18, la hoja de nota del lector y su imagen para compartir dicen «Juan 3:16» sobre tres versículos; la pestaña
   Notas ya dice «16-18» para esa misma nota.** Por lectura (el revisor N).
   - `app/(tabs)/verse/[book]/[chapter].tsx:3729-3738` y `src/components/reading/NoteEditorModal.tsx:352-355`. El
@@ -16393,6 +16405,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Severidad:** P3 (revisor N).
   - **Arreglo propuesto (sin escribir):** que la hoja use el `verseEnd` que el lector ya calcula. Detalle:
     `detail/S193-ola4.md` §4.
+  - **⬆️ Sesión 194: sube a P2** (decisión de Victor del 2026-11-29, en el triaje de los P3). Por qué: A(2) con un camino común (una nota de varios versículos): la hoja y la imagen para compartir rotulan mal una cita bíblica. Lo guardado está bien. Va primero en su carril de la ola 5 (C2). Detalle: `detail/S194-triaje-p3.md` §2.
 
 - **`R9-692` (S193, carril 1 / identidad, «Solo iniciar sesión» y la lista de reintento — P3) — 🐛 el skip de «Solo
   iniciar sesión» pisa `'2'` con `'skip'` y pierde la lista de reintento del bulk push, también para el dueño que
@@ -16413,6 +16426,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Severidad:** P3; quien lo vio no la propuso. A(1) (lo local distinto de la nube), tras una respuesta del usuario.
   - **Arreglo propuesto:** ninguno escrito; es consecuencia de una decisión por defecto del carril 1 (§7), que Victor
     puede cambiar. Detalle: `detail/S193-ola4.md` §4.
+  - **✅ ACEPTADO en la sesión 194 (decisión de Victor del 2026-11-29; triaje de los P3):** es lo que dice el diálogo del dueño desconocido: con «Solo iniciar sesión» las filas restauradas quedan en el teléfono y suben al editarse; nada se borra. Detalle: `detail/S194-triaje-p3.md` §8.
 
 - **`R9-694` (S193, carril 2 / pruebas de `SyncEngine`, la de `R9-193` — P3) — 🐛 la prueba «R9-193: tras "quedarme
   con lo suyo", los sellos del conflicto se van con él» no cae con su mutación (no olvidar los sellos en
@@ -16489,6 +16503,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Severidad:** P3; quien lo vio no la propuso. Toca A(1) en la duda (lo de una cuenta, escrito en la Mesa de otra).
   - **Arreglo propuesto:** ninguno escrito; medir antes con una sonda. Detalle: `detail/S193-ola4.md` §4.
   - **Triaje 194: absorbe `R9-701`** (tras un cambio de cuenta cuya entrada no tiene plantilla queda la de la cuenta anterior; pasa también por el camino común, Ajustes y vuelta: el arreglo cuelga del cambio de CUENTA, no solo del foco). **Leído contra el código (agente 4; los `grep` repetidos por el orquestador), sin medir:** iniciar sesión, cerrarla y borrar la cuenta solo se llaman desde `app/(tabs)/settings.tsx`, y la Mesa no conoce la cuenta (ni `useAuth` ni `prepAccount`); al volver de Ajustes, la relectura de foco trae la Mesa de la cuenta nueva. Con la Mesa enfocada queda una sesión que muere sola (cuenta borrada o deshabilitada desde otro aparato) sin cambio de premium: la tecla siguiente escribe la sección de Ana en la Mesa «sin cuenta» de ese teléfono (no en la de Beto), que se une a la próxima cuenta que entre conservando lo local. No sube a la nube. Ninguna prueba lo cubre. Sin medir: que «Ir a Ajustes» deje la Mesa sin foco. Va a la ola 5, carril de la Mesa; la severidad la decide Victor (`CONTINUAR.md` §8). Detalle: `detail/S194-triaje-p3.md`.
+  - **Sesión 194: sigue P3** (decisión de Victor del 2026-11-29, con la lectura de arriba). Se arregla en la ola 5, carril C1.
 
 - **`R9-703` (S193, carril 2c y revisor I2 / el respaldo y la cola, hueco de prueba de `R9-668` — P3) — 🐛 la rama del
   commit fallido del import (`withdraw()` entero) con un push en vuelo no tiene prueba.** MEDIDO (el revisor I2: la
@@ -16587,6 +16602,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Arreglo propuesto (sin escribir):** ampliar la segunda consulta a esos dos casos es otra decisión de dinero
     (con el SDK en otra cuenta, restaurar «como la cuenta que lo pidió» roza `R9-135`): decide Victor.
     Detalle: `detail/S193-ola4.md`, carril 13.
+  - **✅ ACEPTADO en la sesión 194 (⚠️ dinero: decisión de Victor del 2026-11-29; triaje de los P3):** no se amplía la segunda consulta (roza `R9-135`). Nadie paga de más ni pierde extras; pide un toque más. Detalle: `detail/S194-triaje-p3.md` §8.
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,
@@ -17756,6 +17772,7 @@ memory` a los ~63 s y 8,1 GB. Bajo el mock de AsyncStorage es un bucle de MICROT
     Decide Victor: aceptar la subcuenta, restar solo lo anterior al `updatedAt` del floor (no cubre todo), o ids en
     el resumen / una vía de reset. Detalle: `detail/S184-arreglos-tanda-2-parte-3.md` §3.
   - **⬇️ Sesión 189 (re-triaje de los P2, OK de Victor del 2026-11-26): baja a P3.** no-A: estadística derivada (A(1) no la cuenta); el porcentaje se tuerce si el respaldo y la nube difieren, sin pérdida. Recomendado, con la bajada: aceptar la subcuenta (el «Decide Victor» de la 184).
+  - **✅ ACEPTADO en la sesión 194 (decisión de Victor del 2026-11-29; triaje de los P3):** sin código. Es una estadística derivada (la pantalla muestra porcentajes) y la opción (a) toca `importBackup` y rompe un caso que hoy cuenta bien. Costo aceptado: el porcentaje de retención se tuerce cuando el respaldo y la nube difieren. Detalle: `detail/S194-triaje-p3.md` §8.
 
 - **`R9-55` (⬇️ de P1 en la sesión 22; A11, planes) — 🐛 editar un plan propio a menos días arrastra números de día que
   ya no existen: la pantalla muestra 250%.** Severidad **media**. `migratePlanProgress`

@@ -152,10 +152,11 @@ handler del canje desplegado (`dpl_9S5ECqacMVq296fqR4bFbfDxEVc5`; rollback `dpl_
 **P1 + P2 = 4** (`R9-126`, `R9-135`, `R9-136`, `R9-663`); 104 abiertos de 710 (34 nuevos, todos P3: `R9-677` a
 `R9-710`). Nada se midió en vivo: solo jest; «arreglado» es «en el código, con su prueba vista fallar».
 **La 194 hizo el TRIAJE de los 101 P3** (`detail/S194-triaje-p3.md`; seis agentes de solo lectura, sin código): 37 a
-la ola 5 en 12 carriles, 14 aceptados y 6 fusionados (aplicados), 26 esperan al emulador, 4 algo externo y 14 van en
-la lista para Victor (§8). **P1 + P2 = 4** (sin cambios); 84 abiertos de 710. Ninguna severidad cambió: `R9-702`
-queda P3 por lectura (el camino entre cuentas no existe con la Mesa enfocada) y va a la ola 5; se propone subir
-`R9-499` y `R9-691` a P2 (lo decide Victor).
+la ola 5 en 12 carriles, 14 aceptados y 6 fusionados (aplicados), 26 esperan al emulador, 4 algo externo y 14 en una
+lista para Victor, que contestó el mismo día (§7): acepta 8 y cierra `R9-682`, aprueba el borrador de contenido (4 más
+a la ola 5, carril C11) y sube `R9-499` y `R9-691` a P2; `R9-702` sigue P3 (por lectura, el camino entre cuentas no
+existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135`, `R9-136`, `R9-663`, `R9-499`,
+`R9-691`); 75 abiertos de 710.
 
 **Lo siguiente (§7, «Cómo se baja de acá a cero»), en este orden:**
 
@@ -164,9 +165,9 @@ queda P3 por lectura (el camino entre cuentas no existe con la Mesa enfocada) y 
    publicar cualquier build); después `R9-135`, `R9-136`, la hoja de ofrenda, un canje real contra el handler nuevo,
    lo de `detail/PENDIENTES-EN-VIVO.md`, «De la ola 4», y lo que el triaje mandó al emulador
    (`detail/S194-triaje-p3.md` §6: 26 hallazgos, cada uno con lo que se mide).
-3. **La ola 5** (`_scratch/S195-PROMPT.md`; `detail/S194-triaje-p3.md` §5): 37 P3 de áreas tranquilas en 12 carriles
-   (la Mesa, el lector, planes propios, Conflictos, favoritos, toasts, audio y oración, el mazo, y dos de solo
-   pruebas), más el carril de contenido de Niños con lo que Victor apruebe. Sync y dinero solo por un P2 o por lo que
+3. **La ola 5** (`_scratch/S195-PROMPT.md`; `detail/S194-triaje-p3.md` §5): 41 hallazgos de áreas tranquilas en 13
+   carriles (la Mesa, el lector, planes propios, Conflictos, favoritos, toasts, audio y oración, el mazo, dos de solo
+   pruebas y el de contenido de Niños, ya aprobado por Victor). Primero los dos P2: `R9-499` y `R9-691`. Sync y dinero solo por un P2 o por lo que
    mida el emulador. No depende de la 194e (no toca sync ni dinero), pero ningún build se publica sin la compuerta.
 
 Lo de abajo es el registro de antes.
@@ -1438,8 +1439,20 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
      `R9-136`, `R9-679`, `R9-680`, `R9-686`, `R9-690` y lo de `detail/PENDIENTES-EN-VIVO.md`.
 - **Decidido en la 194 (2026-11-29, el triaje de los P3; orquestador, por la delegación de «Cómo se baja de acá a
   cero»; Victor puede cambiarlo).** Detalle y porqués: `detail/S194-triaje-p3.md`.
-  - **Aceptados (14) y fusionados (6), con la marca en su entrada.** Ninguno toca dinero, contenido bíblico, lo
-    legal ni borrar datos de un usuario.
+  - ⚠️ **De Victor (preguntado una vez, con el costo de cada una; cuatro respuestas):**
+    - **Severidades:** `R9-499` y `R9-691` suben a P2 (A(1) y A(2) con un camino de todos los días); `R9-702` sigue
+      P3.
+    - **«Aceptar todos»:** `R9-688` (absorbe `R9-687`; costo aceptado: con el dueño desconocido, si entra otra
+      persona y elige «Migrar», un borrado ajeno más nuevo le borra el subrayado, la tarjeta o la nota de ese
+      versículo), `R9-693`, `R9-53`, y de dinero `R9-681`, `R9-685`, `R9-710` y `R9-683`. `R9-682` se cierra como sin
+      objeto (el handler ya está desplegado).
+    - **Contenido, «Apruebo las recomendaciones»:** la opción A de las 11 citas de Niños (`R9-677`), con «CRISTO»
+      literal de RVR1960; Jonás 2:2 en la caja de `jonah-4` (`R9-678`); «Nunca» / «Never» (`R9-491`); el pack RV1909
+      NO se renumera (`R9-503`); `scopeNote` de «Licencias de terceros» aprobada como está (`R9-554`, que sigue abierta
+      por Maven y las fuentes de iconos, antes de salir de la Prueba interna). Se escribe en la ola 5, carril C11.
+    - **Merge y push de `docs/review-s194`:** OK.
+  - **Del orquestador: aceptados (14) y fusionados (6), con la marca en su entrada.** Ninguno toca dinero, contenido
+    bíblico, lo legal ni borrar datos de un usuario.
   - **Un «ya arreglado» no se cierra por lectura ni con un `grep`:** `R9-145`, `R9-616` y `R9-439` van a la ola 5
     como prueba que lo fije, vista fallar, y ahí se cierran.
   - **En sync no se acepta lo que se apoya en algo sin medir:** `R9-203` (con `R9-202`) espera a las reglas de
@@ -1565,12 +1578,10 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
-- **Del triaje de los P3 (sesión 194): UNA lista de 15 puntos, cada uno con su recomendación, en
-  `detail/S194-triaje-p3.md` §8** (y el borrador de contenido en su §9). Severidades (`R9-499` y `R9-691`, ¿suben a
-  P2?; `R9-702`, ¿sigue P3?), identidad y datos (`R9-688` con `R9-687`, `R9-693`, `R9-53`), ⚠️ dinero (`R9-681`,
-  `R9-685`, `R9-710`, `R9-683`, `R9-682`), ⚠️ contenido (`R9-677`, `R9-678`, `R9-491`, `R9-503`) y lo legal
-  (`R9-554`). Reemplaza, de la lista de la ola 4 de abajo, las viñetas de `R9-687` y `R9-688` y la del borrador de
-  `R9-677`. Hasta su respuesta, todas siguen abiertas.
+- ~~**Del triaje de los P3 (sesión 194): UNA lista de 15 puntos** (`detail/S194-triaje-p3.md` §8, y el borrador de
+  contenido en su §9).~~ **Contestada por Victor el 2026-11-29 y aplicada (§7, «Decidido en la 194»).** Con eso quedan
+  contestadas, de la lista de la ola 4 de abajo, las viñetas de `R9-687` y `R9-688` y la del borrador de `R9-677`.
+  Queda sin preguntar: la posible cita 12 de Niños (`good-samaritan-1` en inglés, literal de BSB y no de WEB).
 - **De la ola 4 (sesión 193), lo que espera a Victor:**
   - **Las notas viejas sin versión (`R9-56`, carril 5, `_scratch/S193-sondas/c5-parcial.md` §7).** Quedan sin
     versión, y se pintan como hoy, cuando la cita no es letra por letra el texto de una versión instalada (un pack que
