@@ -1,0 +1,623 @@
+/**
+ * R9-692 — the skip of «Solo iniciar sesión» and the bulk push retry list.
+ *
+ * The skip lives in the hand-off between the auth provider and the engine, so
+ * both are REAL here, as in the S195 probe that measured it (carril C9):
+ * AuthProvider, SyncEngineProvider and SyncEngine. Only the native edges are
+ * stubbed: Firebase Auth, Google Sign-In, Firestore (every `doc().set()` is
+ * recorded as a push), NetInfo, and the adapter registry (one in-memory
+ * "notes" adapter whose `pullAllLocal` can be made to fail, R9-257).
+ * AsyncStorage stands in for the disk, so it survives a kill. The harness is
+ * the one of `AuthContextLinkPromptColdStart.test.tsx`.
+ */
+
+import React from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {Text} from 'react-native';
+import {act, fireEvent, render, waitFor} from '@testing-library/react-native';
+
+// ---- Firestore: every doc().set() is a push to the cloud ----
+const mockPushes: Array<{path: string; id: string}> = [];
+jest.mock('../src/lib/sync/firestore', () => {
+  const query = (path: string): Record<string, unknown> => {
+    const q: Record<string, unknown> = {
+      where: () => q,
+      orderBy: () => q,
+      limit: () => q,
+      onSnapshot: (...args: unknown[]) => {
+        // R9-126 option E — like the SDK, a listener gets its first snapshot (empty
+        // here): the initial bulk push waits for it.
+        const next = args.find(a => typeof a === 'function');
+        setImmediate(() => {
+          if (typeof next === 'function') next({docChanges: () => [], size: 0});
+        });
+        return () => {};
+      },
+      get: async () => ({docs: [], docChanges: () => [], size: 0}),
+      doc: (id: string) => ({
+        set: async () => {
+          mockPushes.push({path, id});
+        },
+        get: async () => ({exists: false, id, data: () => undefined}),
+        delete: async () => {},
+      }),
+    };
+    return q;
+  };
+  return {
+    __esModule: true,
+    getFirestore: () => () => ({collection: query}),
+    serverTimestamp: () => 'SERVER_TS',
+    __resetFirestoreCacheForTests: () => {},
+  };
+});
+
+jest.mock('@react-native-community/netinfo', () => ({
+  __esModule: true,
+  default: {
+    addEventListener: () => () => {},
+    fetch: () =>
+      Promise.resolve({isConnected: true, isInternetReachable: true}),
+  },
+}));
+
+// ---- Firebase Auth ----
+type MockFbUser = {uid: string; isAnonymous: boolean};
+/** Firebase's persisted session: what a cold start rehydrates. */
+let mockCurrentUser: MockFbUser | null = null;
+const mockAuthListeners: Array<(user: unknown) => void> = [];
+// A successful link upgrades the anonymous user in place (same uid) and, like
+// the real SDK, does not fire onAuthStateChanged.
+const mockLinkWithCredential = jest.fn(
+  async (user: MockFbUser, _credential: unknown) => {
+    user.isAnonymous = false;
+    return {user};
+  },
+);
+const mockSignInWithCredential = jest.fn(async (_credential: unknown) => ({
+  user: mockCurrentUser,
+}));
+const mockSignInAnonymously = jest.fn(async () => ({user: mockCurrentUser}));
+jest.mock('@react-native-firebase/auth', () => ({
+  __esModule: true,
+  getAuth: () => ({
+    get currentUser() {
+      return mockCurrentUser;
+    },
+  }),
+  onAuthStateChanged: (_auth: unknown, cb: (user: unknown) => void) => {
+    mockAuthListeners.push(cb);
+    return () => {
+      const i = mockAuthListeners.indexOf(cb);
+      if (i >= 0) mockAuthListeners.splice(i, 1);
+    };
+  },
+  signInAnonymously: () => mockSignInAnonymously(),
+  signInWithCredential: (_auth: unknown, credential: unknown) =>
+    mockSignInWithCredential(credential),
+  signOut: async () => {},
+  linkWithCredential: (user: MockFbUser, credential: unknown) =>
+    mockLinkWithCredential(user, credential),
+  updateProfile: async () => {},
+  deleteUser: async () => {},
+  reauthenticateWithCredential: async () => ({user: null}),
+  GoogleAuthProvider: {
+    credential: (idToken: string) => ({providerId: 'google.com', idToken}),
+  },
+}));
+
+/** R9-268 — the Google account's own id, when the test says which one signs
+ *  in. Null: a result with the token only, as before. */
+let mockGoogleId: string | null = null;
+jest.mock('@react-native-google-signin/google-signin', () => ({
+  GoogleSignin: {
+    configure: () => {},
+    hasPlayServices: async () => true,
+    signIn: async () => ({
+      idToken: 'beto-id-token',
+      ...(mockGoogleId ? {user: {id: mockGoogleId}} : {}),
+    }),
+    signOut: async () => {},
+    revokeAccess: async () => {},
+  },
+}));
+
+// Side effects of an auth event that this file does not look at. These are
+// the only named imports the provider tree takes from each module.
+jest.mock('@lib/memory/memoryStatsSync', () => ({
+  __esModule: true,
+  seedMemoryStatsFloorIfFresh: async () => {},
+  clearMemoryStatsFloor: async () => {},
+}));
+jest.mock('@lib/offering/offeringService', () => ({
+  __esModule: true,
+  linkUser: async () => {},
+  linkUpgradedUser: async () => {},
+  setSessionAccount: () => {},
+  forgetSessionAccount: async () => {},
+}));
+
+// ---- Ana's private notes, left on the shared phone after she signed out ----
+type MockNote = {text: string; updatedAt: number};
+const mockLocalNotes = new Map<string, MockNote>();
+/** SONDA R9-692: la lectura de la coleccion falla (R9-257). */
+let mockPullFalla = false;
+jest.mock('@lib/sync/registerOfflineAdapters', () => ({
+  __esModule: true,
+  registerOfflineAdapters: (engine: {register: (adapter: unknown) => void}) => {
+    engine.register({
+      collection: 'notes',
+      getLocal: async (id: string) => mockLocalNotes.get(id) ?? null,
+      applyRemoteUpsert: async (id: string, data: MockNote) => {
+        mockLocalNotes.set(id, data);
+      },
+      applyRemoteDelete: async (id: string) => {
+        mockLocalNotes.delete(id);
+      },
+      pullAllLocal: async () => {
+        if (mockPullFalla) throw new Error('no se pudo leer');
+        return Array.from(mockLocalNotes, ([id, data]) => ({id, data}));
+      },
+    });
+  },
+}));
+
+import {logger} from '../src/lib/utils/logger';
+import {AuthProvider, useAuth} from '../src/context/AuthContext';
+import {
+  SyncEngineProvider,
+  useSyncEngine,
+} from '../src/context/SyncEngineContext';
+import type {SyncEngine} from '../src/lib/sync';
+
+jest.spyOn(logger, 'error').mockImplementation(() => {});
+jest.spyOn(logger, 'warn').mockImplementation(() => {});
+jest.spyOn(logger, 'info').mockImplementation(() => {});
+
+const ANA = 'ana-uid';
+/** Beto's account: his first sign-in links the anonymous uid, and he comes
+ *  back to it through the collision. */
+const BETO = 'anon-beto';
+const JUST_SIGN_IN = 'Solo iniciar sesión';
+const MIGRATE = 'Migrar';
+
+const app: {
+  auth: ReturnType<typeof useAuth> | null;
+  engine: SyncEngine | null;
+} = {auth: null, engine: null};
+
+function Probe() {
+  const auth = useAuth();
+  const {engine} = useSyncEngine();
+  React.useEffect(() => {
+    app.auth = auth;
+    app.engine = engine;
+  }, [auth, engine]);
+  const account = !auth.user
+    ? 'none'
+    : auth.user.isAnonymous
+      ? 'anonymous'
+      : 'google';
+  return <Text testID="account">{account}</Text>;
+}
+
+type Screen = ReturnType<typeof render>;
+
+function launch(): Screen {
+  return render(
+    <AuthProvider>
+      <SyncEngineProvider>
+        <Probe />
+      </SyncEngineProvider>
+    </AuthProvider>,
+  );
+}
+
+/** Firebase hands the provider whatever session it persisted. */
+async function rehydrate() {
+  await act(async () => {
+    mockAuthListeners.forEach(l => l(mockCurrentUser));
+  });
+}
+
+/** The process dies: only AsyncStorage and Firebase's session survive. */
+function kill(screen: Screen) {
+  const engine = app.engine;
+  screen.unmount();
+  engine?.stop();
+  mockAuthListeners.length = 0;
+  app.auth = null;
+  app.engine = null;
+}
+
+/** Give a started engine every tick it needs: hydrate, attach, bulk push and
+ *  flush. Long enough to see all 12 pushes land when the bug is present. */
+async function settle() {
+  for (let i = 0; i < 25; i++) {
+    await act(async () => {
+      await new Promise(resolve => setImmediate(resolve));
+    });
+  }
+}
+
+function tapSignIn(): Promise<unknown> {
+  let pending!: Promise<unknown>;
+  act(() => {
+    pending = app.auth!.signInWithGoogle();
+  });
+  return pending;
+}
+
+async function answer(screen: Screen, label: string) {
+  const button = await waitFor(() => screen.getByText(label));
+  await act(async () => {
+    fireEvent.press(button);
+  });
+}
+
+const bulkPushFlag = (uid: string) =>
+  AsyncStorage.getItem(`@sync_first_push_done:${uid}`);
+
+beforeEach(async () => {
+  await AsyncStorage.clear();
+  mockGoogleId = null;
+  mockPushes.length = 0;
+  mockAuthListeners.length = 0;
+  mockLocalNotes.clear();
+  for (let i = 1; i <= 12; i++) {
+    mockLocalNotes.set(`note-${i}`, {
+      text: `Nota privada ${i} de Ana`,
+      updatedAt: 1_000 + i,
+    });
+  }
+  // Ana signed out (local data survives by design): the store is still hers,
+  // and the anonymous session that started on top of it is Beto's.
+  await AsyncStorage.setItem('@local_store_owner_uid', ANA);
+  mockCurrentUser = {uid: BETO, isAnonymous: true};
+  mockLinkWithCredential.mockClear();
+  mockSignInWithCredential.mockClear();
+  mockSignInAnonymously.mockClear();
+});
+
+afterEach(() => {
+  app.engine?.stop();
+});
+
+// R9-692 — «Solo iniciar sesión» (o el aviso «no se suman») deja un skip, y el
+// skip escrito sobre el `'2'` del dueño dejaba su lista de reintento (R9-257)
+// en disco sin leerse nunca: 10 de 12 notas suyas no subían si no se editaban
+// (medido en la S195, carril C9). Decidido (delegación de Victor): el skip es
+// «no subir lo local de antes»; no anula lo que esa misma cuenta ya aceptó
+// subir. La lista sube si el almacén era de esa cuenta cuando se pidió el
+// skip; si era de otra o no se sabe, no sube nada y la lista se queda.
+
+describe('R9-692 — el skip y la lista de reintento del primer push', () => {
+  const OWNER = '@local_store_owner_uid';
+  const CUENTAS = '@auth_google_account_uids';
+  const REINTENTO = `@sync_first_push_retry:${BETO}`;
+  const CARLA = 'carla-google-uid';
+  const NO_SE_SUMAN = /no se suman a la tuya/;
+  const TODAS = Array.from({length: 12}, (_, i) => `note-${i + 1}`);
+  const num = (id: string) => Number(id.split('-')[1]);
+  const unicas = (ids: string[]) =>
+    [...new Set(ids)].sort((a, b) => num(a) - num(b));
+  const subidasA = (uid: string, desde = 0) =>
+    unicas(
+      mockPushes
+        .slice(desde)
+        .filter(p => p.path === `users/${uid}/notes`)
+        .map(p => p.id),
+    );
+  const disco = async () => ({
+    flag: await bulkPushFlag(BETO),
+    reintento: await AsyncStorage.getItem(REINTENTO),
+  });
+
+  beforeEach(() => {
+    mockPullFalla = false;
+    mockLinkWithCredential.mockReset();
+    mockLinkWithCredential.mockImplementation(async user => {
+      user.isAnonymous = false;
+      return {user};
+    });
+    mockSignInWithCredential.mockReset();
+    mockSignInWithCredential.mockImplementation(async () => ({
+      user: mockCurrentUser,
+    }));
+  });
+
+  /** La cuenta de Google entra por la colisión y termina siendo `uid`. */
+  async function entra(screen: Screen, uid: string, label: string) {
+    mockLinkWithCredential.mockImplementationOnce(async () => {
+      throw Object.assign(new Error('in use'), {
+        code: 'auth/credential-already-in-use',
+      });
+    });
+    mockSignInWithCredential.mockImplementationOnce(async () => {
+      mockCurrentUser = {uid, isAnonymous: false};
+      mockAuthListeners.forEach(l => l(mockCurrentUser));
+      return {user: mockCurrentUser};
+    });
+    const signIn = tapSignIn();
+    signIn.catch(() => {});
+    await settle();
+    const pregunta = screen.queryByText(JUST_SIGN_IN) !== null;
+    const aviso = screen.queryByText(NO_SE_SUMAN) !== null;
+    if (pregunta) await answer(screen, label);
+    if (aviso) await answer(screen, 'OK');
+    await act(async () => {
+      await signIn;
+    });
+    await settle();
+    return pregunta ? label : aviso ? 'aviso' : 'nada';
+  }
+
+  type Caso = {
+    almacen: 'propio' | 'desconocido' | 'deAna' | 'borrado';
+    reconocido: boolean;
+    respuesta: string;
+    cuentaFalla?: boolean;
+    /** La colección tampoco se puede leer en el start que toma el skip. */
+    vuelveAFallar?: boolean;
+  };
+
+  /** El escenario de la sonda de la S195: el primer push de Beto deja
+   *  `["notes"]`; sin sesión edita note-1; vuelve por la colisión; y un
+   *  arranque en frío con su sesión. */
+  async function corre(caso: Caso) {
+    // 1. El primer push de Beto (almacén de nadie): `notes` no se puede leer.
+    mockGoogleId = 'g-beto';
+    await AsyncStorage.removeItem(OWNER);
+    let screen = launch();
+    await rehydrate();
+    await settle();
+    mockPullFalla = true;
+    await act(async () => {
+      await app.auth!.signInWithGoogle();
+    });
+    await settle();
+    mockPullFalla = false;
+    // CONTROL: el escenario es el que se dice.
+    expect({...(await disco()), subidas: subidasA(BETO).length}).toEqual({
+      flag: '2',
+      reintento: '["notes"]',
+      subidas: 0,
+    });
+    await act(async () => {
+      await app.auth!.signOut();
+    });
+    await settle();
+    kill(screen);
+    mockCurrentUser = {uid: 'anon-siguiente', isAnonymous: true};
+    screen = launch();
+    await rehydrate();
+    await settle();
+
+    // 2. Sin sesión, Beto edita note-1: espera en la cola a su nombre.
+    const n1 = {text: 'note-1 editada sin sesion', updatedAt: Date.now()};
+    mockLocalNotes.set('note-1', n1);
+    app.engine!.queueWrite('notes', 'note-1', n1);
+    await settle();
+
+    // 3. De quién es el almacén cuando Beto vuelve.
+    if (caso.almacen === 'desconocido') {
+      await AsyncStorage.setItem(`${OWNER}:claiming`, 'otra-cuenta');
+    }
+    if (caso.almacen === 'deAna') {
+      await AsyncStorage.setItem(OWNER, ANA);
+      await AsyncStorage.setItem(`${OWNER}:claiming`, ANA);
+    }
+    if (caso.almacen === 'borrado') {
+      // En el MISMO proceso: entra Carla (no migra), borra su cuenta.
+      mockGoogleId = 'g-carla';
+      await entra(screen, CARLA, JUST_SIGN_IN);
+      await act(async () => {
+        await app.auth!.deleteAccount();
+      });
+      await settle();
+      mockCurrentUser = {uid: 'anon-tras-borrar', isAnonymous: true};
+      await rehydrate();
+      await settle();
+      mockGoogleId = 'g-beto';
+    } else {
+      kill(screen);
+      mockCurrentUser = {uid: 'anon-siguiente', isAnonymous: true};
+      screen = launch();
+      await rehydrate();
+      await settle();
+    }
+    if (!caso.reconocido) await AsyncStorage.removeItem(CUENTAS);
+
+    // 4. Beto vuelve (la colisión: su cuenta existe).
+    const marca = mockPushes.length;
+    const engine = app.engine! as unknown as {
+      exportLocalData: () => Promise<unknown>;
+    };
+    const real = engine.exportLocalData.bind(engine);
+    if (caso.cuentaFalla) {
+      engine.exportLocalData = async () => {
+        throw new Error('no se pudo contar');
+      };
+    }
+    if (caso.vuelveAFallar) mockPullFalla = true;
+    const visto = await entra(screen, BETO, caso.respuesta);
+    mockPullFalla = false;
+    engine.exportLocalData = real;
+    const alEntrar = {visto, ...(await disco()), suben: subidasA(BETO, marca)};
+
+    // 5. El `start()` siguiente: un arranque en frío con la sesión de Beto.
+    kill(screen);
+    mockCurrentUser = {uid: BETO, isAnonymous: false};
+    const marca2 = mockPushes.length;
+    screen = launch();
+    await rehydrate();
+    await settle();
+    const startSiguiente = {...(await disco()), suben: subidasA(BETO, marca2)};
+    screen.unmount();
+    return {alEntrar, startSiguiente};
+  }
+
+  // Lo del dueño: la lista sube al entrar, y el flag sigue en '2'.
+  it.each([
+    [
+      'D2: el dueño no reconocido, con el almacén propio, responde «Solo iniciar sesión»',
+      {almacen: 'propio', reconocido: false, respuesta: JUST_SIGN_IN},
+      JUST_SIGN_IN,
+    ],
+    [
+      'D1 (control, R9-268): el dueño reconocido, con el almacén propio; no se le pregunta',
+      {almacen: 'propio', reconocido: true, respuesta: JUST_SIGN_IN},
+      'nada',
+    ],
+    [
+      'D3 (control): el dueño no reconocido, con el almacén propio, responde «Migrar»',
+      {almacen: 'propio', reconocido: false, respuesta: MIGRATE},
+      MIGRATE,
+    ],
+  ] as const)(
+    '%s: su lista de reintento sube al entrar (las 12), el flag sigue en 2 y no queda lista',
+    async (_caso, caso, visto) => {
+      // Con el bug, en D2: `flag: 'skip'`, `reintento: '["notes"]'` y solo
+      // sube note-1 (la de la cola); note-2..12 no suben nunca.
+      expect(await corre(caso)).toEqual({
+        alEntrar: {visto, flag: '2', reintento: null, suben: TODAS},
+        startSiguiente: {flag: '2', reintento: null, suben: []},
+      });
+    },
+    60000,
+  );
+
+  it('D2, y la colección tampoco se puede leer en ese start: la lista se queda con el flag en 2 y sube en el start siguiente', async () => {
+    // Con el skip escrito (`'skip'`), el start siguiente tampoco la leería.
+    expect(
+      await corre({
+        almacen: 'propio',
+        reconocido: false,
+        respuesta: JUST_SIGN_IN,
+        vuelveAFallar: true,
+      }),
+    ).toEqual({
+      alEntrar: {
+        visto: JUST_SIGN_IN,
+        flag: '2',
+        reintento: '["notes"]',
+        suben: ['note-1'],
+      },
+      startSiguiente: {flag: '2', reintento: null, suben: TODAS},
+    });
+  }, 60000);
+
+  // Lo de otra cuenta, o de un dueño que no se sabe: no sube nada más que lo
+  // que Beto editó sin sesión (en la cola a su nombre), y la lista se queda.
+  it.each([
+    [
+      'D4: el dueño del almacén no se sabe (otro reclamo en curso); «Solo iniciar sesión»',
+      {almacen: 'desconocido', reconocido: true, respuesta: JUST_SIGN_IN},
+      JUST_SIGN_IN,
+    ],
+    [
+      'O1: el almacén es de Ana; la cuenta reconocida recibe el aviso «no se suman»',
+      {almacen: 'deAna', reconocido: true, respuesta: JUST_SIGN_IN},
+      'aviso',
+    ],
+    [
+      'O2: el almacén es de Ana; la cuenta no reconocida responde «Solo iniciar sesión»',
+      {almacen: 'deAna', reconocido: false, respuesta: JUST_SIGN_IN},
+      JUST_SIGN_IN,
+    ],
+    [
+      'B1: tras borrar la cuenta de Carla en el mismo proceso; aviso «no se suman»',
+      {almacen: 'borrado', reconocido: true, respuesta: JUST_SIGN_IN},
+      'aviso',
+    ],
+    [
+      'B3: tras borrar la cuenta de Carla; la cuenta de lo local no corre (sin pregunta ni aviso)',
+      {
+        almacen: 'borrado',
+        reconocido: true,
+        respuesta: JUST_SIGN_IN,
+        cuentaFalla: true,
+      },
+      'nada',
+    ],
+  ] as const)(
+    '%s: la lista no sube ni se borra, y el flag queda en skip',
+    async (_caso, caso, visto) => {
+      expect(await corre(caso)).toEqual({
+        alEntrar: {
+          visto,
+          flag: 'skip',
+          reintento: '["notes"]',
+          suben: ['note-1'],
+        },
+        startSiguiente: {flag: 'skip', reintento: '["notes"]', suben: []},
+      });
+    },
+    60000,
+  );
+
+  // Revisor 6 (S197): el disco rechaza los reclamos de Carla, así que sigue
+  // diciendo «Beto»; AuthContext sabe por sus reclamos en memoria que el dueño
+  // no se sabe, y pregunta. Solo el dueño del disco no basta: tienen que
+  // coincidir los dos, o la lista sube la nota privada de Carla a Beto.
+  it('D5: los reclamos de Carla no llegan al disco y Beto declina con el dueño desconocido: no sube nada, la lista se queda', async () => {
+    mockGoogleId = 'g-beto';
+    await AsyncStorage.removeItem(OWNER);
+    const screen = launch();
+    await rehydrate();
+    await settle();
+    mockPullFalla = true;
+    await act(async () => {
+      await app.auth!.signInWithGoogle();
+    });
+    await settle();
+    mockPullFalla = false;
+    expect(await disco()).toEqual({flag: '2', reintento: '["notes"]'});
+    await act(async () => {
+      await app.auth!.signOut();
+    });
+    await settle();
+    mockCurrentUser = {uid: 'anon-2', isAnonymous: true};
+    await rehydrate();
+    await settle();
+    const mSet = AsyncStorage.setItem as unknown as jest.Mock;
+    const impl = mSet.getMockImplementation()!;
+    mSet.mockImplementation(async (k: string, v: string) => {
+      if (k === OWNER || k === OWNER + ':claiming') throw new Error('disco');
+      return impl(k, v);
+    });
+    mockGoogleId = 'g-carla';
+    const vistoCarla = await entra(screen, CARLA, JUST_SIGN_IN);
+    const nc = {text: 'privada de Carla', updatedAt: Date.now()};
+    mockLocalNotes.set('note-carla', nc);
+    app.engine!.queueWrite('notes', 'note-carla', nc);
+    await settle();
+    await act(async () => {
+      await app.auth!.signOut();
+    });
+    await settle();
+    mockCurrentUser = {uid: 'anon-3', isAnonymous: true};
+    await rehydrate();
+    await settle();
+    mSet.mockImplementation(impl);
+    mockGoogleId = 'g-beto';
+    const marca = mockPushes.length;
+    const visto = await entra(screen, BETO, JUST_SIGN_IN);
+    const res = {
+      vistoCarla,
+      visto,
+      owner: await AsyncStorage.getItem(OWNER),
+      ...(await disco()),
+      suben: subidasA(BETO, marca),
+    };
+    screen.unmount();
+    expect(res).toEqual({
+      vistoCarla: JUST_SIGN_IN,
+      visto: JUST_SIGN_IN,
+      owner: BETO,
+      flag: 'skip',
+      reintento: '["notes"]',
+      suben: [],
+    });
+  }, 60000);
+});

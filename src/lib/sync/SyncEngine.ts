@@ -917,8 +917,15 @@ export class SyncEngine {
    *  unknown yet); see `queueSkipNextBulkPush`. A bare boolean was taken by
    *  the next `start()` of ANY uid, and its 'skip' is honoured for good.
    *
-   *  R9-268 — `except`: the one account whose `start()` does not take it. */
-  private skipNextBulkPush: {uid: string | null; except?: string} | null = null;
+   *  R9-268 — `except`: the one account whose `start()` does not take it.
+   *
+   *  R9-692 — `owner`: whose the local store was when the skip was asked
+   *  (see `queueSkipNextBulkPush`). */
+  private skipNextBulkPush: {
+    uid: string | null;
+    except?: string;
+    owner: Promise<string | null>;
+  } | null = null;
   /** R9-127 — the skip an account deletion leaves for whichever account
    *  starts next (see `queueSkipAfterAccountDeletion`). Apart from the one
    *  above, so an answer given in a sign-in never drops it. */
@@ -3893,14 +3900,48 @@ export class SyncEngine {
    * sign-in turns out to produce: that one was never asked, and its bulk push
    * would upload the store. `except`'s own `start()` leaves it, and the caller
    * drops it (`settle(null)`) once the sign-in produced that account.
+   *
+   * R9-692 — the skip is «do not upload what is local from before»: it does
+   * not undo the retry list (R9-257) of a push the account already made, when
+   * the rows that list pushes are that account's. The list names collections
+   * of the local STORE, so whose it is is whose the store was when the skip
+   * was asked: read here, before the sign-in claims the store for the account
+   * it produces, with the rule of `loadStoreOwner` (a claim apart from the
+   * marker is an unknown owner). Read on disk, not the cached owner: another
+   * account may have claimed the store since this process read it. Unread:
+   * unknown, and the list does not go up.
+   *
+   * `knownOwner` — the owner the caller knows (`AuthContext`: its
+   * `previousOwner`, unknown as `null`). A claim whose writes the disk
+   * refused leaves the disk naming the older owner while the caller knows
+   * the owner is unknown: only both agreeing is an owner. Not given: unknown.
    */
   queueSkipNextBulkPush(
     uid: string | null = null,
     except?: string,
+    knownOwner: string | null = null,
   ): {
     settle: (uid: string | null) => void;
   } {
-    const skip = {uid, except};
+    const owner = (async () => {
+      try {
+        // Both asked now, in this call: ahead of the claim's writes.
+        const [claimed, marker] = await Promise.all([
+          AsyncStorage.getItem(STORE_CLAIM_KEY),
+          AsyncStorage.getItem(LOCAL_STORE_OWNER_KEY),
+        ]);
+        const onDisk =
+          claimed !== null && claimed !== marker
+            ? null
+            : storeOwnerAccount(marker);
+        return onDisk !== null && onDisk === storeOwnerAccount(knownOwner)
+          ? onDisk
+          : null;
+      } catch {
+        return null;
+      }
+    })();
+    const skip = {uid, except, owner};
     this.skipNextBulkPush = skip;
     return {
       settle: settledUid => {
@@ -4661,17 +4702,36 @@ export class SyncEngine {
       // (existing) Google account. Persist the flag so subsequent
       // sessions also skip, then clear the in-memory marker.
       if (own) this.skipNextBulkPush = null;
+      const deletion = this.deletionSkip;
       this.deletionSkip = false;
-      try {
-        await AsyncStorage.setItem(flagKey, BULK_PUSH_SKIP_VALUE);
-      } catch {
-        // best-effort
+      // R9-692 — with the push already made (`'2'`) and the store this
+      // account's when the skip was asked, there is nothing «from before» to
+      // skip: its retry list goes on below, and the flag stays `'2'` so that a
+      // list that fails again is retried by the next `start()`. Another
+      // account's store, an unknown owner or a deletion skip: as before, and
+      // the list stays on disk.
+      let ownRetry = false;
+      if (own && !deletion && skip !== null) {
+        try {
+          ownRetry =
+            (await skip.owner) === uid &&
+            (await AsyncStorage.getItem(flagKey)) === BULK_PUSH_DONE_VALUE;
+        } catch {
+          ownRetry = false;
+        }
       }
-      logger.info('SyncEngine: bulk push skipped by user', {
-        component: 'SyncEngine',
-        uid,
-      });
-      return;
+      if (!ownRetry) {
+        try {
+          await AsyncStorage.setItem(flagKey, BULK_PUSH_SKIP_VALUE);
+        } catch {
+          // best-effort
+        }
+        logger.info('SyncEngine: bulk push skipped by user', {
+          component: 'SyncEngine',
+          uid,
+        });
+        return;
+      }
     }
     const retryKey = `${BULK_PUSH_RETRY_PREFIX}${uid}`;
     // R9-257 — with the push done, the collections still to push, if any.
