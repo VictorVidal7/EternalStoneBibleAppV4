@@ -52,10 +52,13 @@ jest.mock('../src/lib/database', () => {
   return {__esModule: true, default: db, bibleDB: db};
 });
 
+// ONE object, like the real `useRouter()` (R9-159): a fresh one per render
+// rebuilds every callback that lists `router` and hides a stale handler.
+const mockRouter = {push: jest.fn(), replace: jest.fn(), back: jest.fn()};
 jest.mock('expo-router', () => {
   const params = {book: 'Juan', chapter: '3'};
   return {
-    useRouter: () => ({push: jest.fn(), replace: jest.fn(), back: jest.fn()}),
+    useRouter: () => mockRouter,
     useLocalSearchParams: () => params,
     useFocusEffect: () => undefined,
     Stack: {Screen: () => null},

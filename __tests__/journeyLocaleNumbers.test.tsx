@@ -20,8 +20,11 @@ import {render, fireEvent, act} from '@testing-library/react-native';
 import JourneyScreen from '../app/features/journey/index';
 import {translations} from '../src/i18n/translations';
 
+// ONE object, like the real `useRouter()` (R9-159): a fresh one per render
+// rebuilds every callback that lists `router` and hides a stale handler.
+const mockRouter = {back: jest.fn(), replace: jest.fn(), push: jest.fn()};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({back: jest.fn(), replace: jest.fn(), push: jest.fn()}),
+  useRouter: () => mockRouter,
   Stack: {Screen: () => null},
 }));
 

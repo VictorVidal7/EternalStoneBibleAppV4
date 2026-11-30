@@ -43,10 +43,13 @@ const mockToast = {
 };
 const mockQueueWrite = jest.fn();
 
+// ONE object, like the real `useRouter()` (R9-159): a fresh one per render
+// rebuilds every callback that lists `router` and hides a stale handler.
+const mockRouter = {push: jest.fn(), back: jest.fn()};
 jest.mock('expo-router', () => {
   const React = require('react');
   return {
-    useRouter: () => ({push: jest.fn(), back: jest.fn()}),
+    useRouter: () => mockRouter,
     useFocusEffect: (cb: () => void) => React.useEffect(cb, [cb]),
   };
 });

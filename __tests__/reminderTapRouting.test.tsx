@@ -20,8 +20,11 @@ import {
 } from '../src/lib/notifications/NotificationService';
 
 const mockPush = jest.fn();
+// ONE object, like the real `useRouter()` (R9-159): a fresh one per render
+// rebuilds every callback that lists `router` and hides a stale handler.
+const mockRouter = {push: mockPush};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({push: mockPush}),
+  useRouter: () => mockRouter,
 }));
 
 const mockUseLastNotificationResponse = jest.fn();
