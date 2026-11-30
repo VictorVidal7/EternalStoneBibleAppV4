@@ -2993,8 +2993,15 @@ export default function VerseReadingScreen() {
                           ) {
                             return verse.text;
                           }
+                          // R9-728 — over a user highlight the swatch is a
+                          // FIXED colour, not the theme's ground: the link
+                          // takes `onHighlight` (the verse text's own ink
+                          // there, legible on every swatch) and keeps its
+                          // underline (`crossRefLink`) as what tells it apart.
+                          // `primaryDark` fell under 4.5:1 on several swatches
+                          // in every theme.
                           const linkColor = userHighlight
-                            ? effectiveColors.primaryDark
+                            ? effectiveColors.onHighlight
                             : effectiveColors.primary;
                           const runs = redLetterSpans?.length
                             ? mergeRedLetterSpans(
