@@ -26,10 +26,13 @@ import {
 import {translations} from '../src/i18n/translations';
 
 const mockRouteParams = {book: 'John', chapter: '3', startVerse: '16'};
+// ONE router object, like the real useRouter() (R9-159): a fresh one per
+// render would hide a useCallback that is missing a dependency.
+const mockRouter = {push: jest.fn(), back: jest.fn()};
 jest.mock('expo-router', () => {
   const ReactActual = require('react');
   return {
-    useRouter: () => ({push: jest.fn(), back: jest.fn()}),
+    useRouter: () => mockRouter,
     useLocalSearchParams: () => mockRouteParams,
     useFocusEffect: (cb: () => void) => ReactActual.useEffect(cb, [cb]),
     Stack: {Screen: () => null},

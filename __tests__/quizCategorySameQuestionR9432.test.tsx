@@ -14,8 +14,11 @@ import {render, fireEvent, screen} from '@testing-library/react-native';
 import QuizScreen from '../app/features/quiz/index';
 import {QUIZ_BANK, QUIZ_CATEGORIES} from '../src/features/quiz/quizBank';
 
+// ONE router object, like the real useRouter() (R9-159): a fresh one per
+// render would hide a useCallback that is missing a dependency.
+const mockRouter = {back: jest.fn(), push: jest.fn()};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({back: jest.fn(), push: jest.fn()}),
+  useRouter: () => mockRouter,
   useFocusEffect: (cb: () => void | (() => void)) => {
     const React = require('react');
     React.useEffect(() => cb(), []);
