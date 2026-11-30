@@ -11,6 +11,20 @@ import {BIBLE_VERSIONS} from '../../constants/bible';
 const DATA_LOADED_KEY_RVR1960 = packLoadedKey('RVR1960');
 const DATA_LOADED_KEY_WEB = packLoadedKey('WEB');
 
+/**
+ * R9-724 (b) — the twin of data-loader.web.ts's list of bundled versions set
+ * aside this page load (a pack not whole that did not arrive). Native seeds
+ * both from bible-seed.db and never skips one, so: none, and nothing to
+ * subscribe to. BibleVersionProvider reads it through the bare specifier.
+ */
+export function setAsideBootstrapVersions(): string[] {
+  return [];
+}
+
+export function subscribeSetAsideVersions(_listener: () => void): () => void {
+  return () => {};
+}
+
 export async function initializeBibleData(
   onProgress?: (loaded: number, total: number) => void,
 ): Promise<void> {

@@ -985,3 +985,284 @@ describe('R9-620 — the web loaders have a deadline that does not cut a slow, l
     expect(mockDeserializeDatabaseAsync).not.toHaveBeenCalled();
   });
 });
+
+// R9-724 (b), decided at the close of the 195 (CONTINUAR §8): an optional pack
+// left half-imported that cannot be fetched again must not take down the
+// version that is whole. The revisor K's MULTI row: WEB cut half-way, RVR1960
+// whole, then offline — the whole boot went to the error screen and RVR1960
+// did not open. Now that pack is skipped (its flag stays down: never text
+// half-written passed off as loaded) and only the version being read fails.
+describe('R9-724 (b) — a half-imported pack that does not arrive is skipped unless it is the one being read', () => {
+  let errorSpy: jest.SpyInstance;
+  let warnSpy: jest.SpyInstance;
+  // D1x: a skipped pack's rows are deleted (real SQL in
+  // dataLoaderWebSetAside.test.tsx); here only the statement is checked.
+  let mockRunAsync: jest.Mock;
+  beforeEach(() => {
+    errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    mockRunAsync = jest.fn(async () => ({changes: 0, lastInsertRowId: 0}));
+    jest
+      .spyOn(bibleDB, 'getDatabase')
+      .mockResolvedValue({runAsync: mockRunAsync} as never);
+  });
+  afterEach(() => {
+    errorSpy.mockRestore();
+    warnSpy.mockRestore();
+  });
+
+  /** 1500 rows: two chunks for importWebPack (1000 + 500). */
+  function fifteenHundredRows() {
+    return Array.from({length: 1500}, (_, i) => ({
+      book_id: 1,
+      book_name: 'Genesis',
+      chapter: 1 + Math.floor(i / 50),
+      verse: 1 + (i % 50),
+      text: `verse ${i}`,
+    }));
+  }
+
+  /**
+   * A browser that reads both packs whole; Pages publishes a new WEB and the
+   * boot that re-imports it dies on the second chunk. RVR1960 stays whole,
+   * WEB is part old, part new, with its flag down.
+   */
+  async function webCutHalfWayRvrWhole() {
+    await AsyncStorage.setItem(packLoadedKey('RVR1960'), 'true');
+    await AsyncStorage.setItem(packVersionKey('RVR1960'), RVR_SHA);
+    await AsyncStorage.setItem(packLoadedKey('WEB'), 'true');
+    await AsyncStorage.setItem(packVersionKey('WEB'), WEB_SHA);
+    installFetchMock(
+      {kind: 'ok', manifest: buildManifest(RVR_SHA, WEB_SHA_NEW)},
+      {'web.sqlite': WEB_BYTES_NEW},
+    );
+    mockGetAllAsync.mockResolvedValueOnce(fifteenHundredRows());
+    mockInsertVerses
+      .mockImplementationOnce(async () => undefined)
+      .mockImplementationOnce(async () => {
+        throw new Error('disk I/O error');
+      });
+    await expect(initializeBibleData()).rejects.toThrow('disk I/O error');
+    expect(
+      mockInsertVerses.mock.calls.map(([rows]) => rows[0].version),
+    ).toEqual(['WEB', 'WEB']);
+    expect(await AsyncStorage.getItem(packLoadedKey('WEB'))).toBeNull();
+    expect(await AsyncStorage.getItem(packLoadedKey('RVR1960'))).toBe('true');
+    mockInsertVerses.mockClear();
+    errorSpy.mockClear();
+    warnSpy.mockClear();
+  }
+
+  /** The next boot's network: none at all, or Pages with web.sqlite gone. */
+  function installNextNetwork(net: 'offline' | '404'): jest.Mock {
+    if (net === '404') {
+      return installFetchMock(
+        {kind: 'ok', manifest: buildManifest(RVR_SHA, WEB_SHA_NEW)},
+        {'web.sqlite': null},
+      );
+    }
+    const mock = jest.fn(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    global.fetch = mock as unknown as typeof fetch;
+    return mock;
+  }
+
+  const FETCH_ERROR = {
+    offline: 'Failed to fetch',
+    '404': 'Web pack fetch failed (web.sqlite): HTTP 404',
+  };
+
+  it.each([
+    ['offline', 'RVR1960 picked', {'@bible_version': 'RVR1960'}],
+    ['404', 'RVR1960 picked', {'@bible_version': 'RVR1960'}],
+    ['offline', 'no pick, Spanish UI', {'@app_language': 'es'}],
+    [
+      'offline',
+      'RVR1960 picked over an English UI',
+      {'@bible_version': 'RVR1960', '@app_language': 'en'},
+    ],
+  ] as const)(
+    'next boot %s, %s: the reader opens with RVR1960 and WEB is NOT marked loaded',
+    async (net, _who, stored) => {
+      await webCutHalfWayRvrWhole();
+      for (const [key, value] of Object.entries(stored)) {
+        await AsyncStorage.setItem(key, value);
+      }
+      installNextNetwork(net);
+
+      await expect(initializeBibleData()).resolves.toBeUndefined();
+
+      expect(mockInsertVerses).not.toHaveBeenCalled();
+      expect(errorSpy).not.toHaveBeenCalled();
+      // RVR1960 untouched; WEB keeps its flag down and its OLD version, so
+      // nothing claims the half-written text is whole or current.
+      expect(await AsyncStorage.getItem(packLoadedKey('RVR1960'))).toBe('true');
+      expect(await AsyncStorage.getItem(packVersionKey('RVR1960'))).toBe(
+        RVR_SHA,
+      );
+      expect(await AsyncStorage.getItem(packLoadedKey('WEB'))).toBeNull();
+      expect(await AsyncStorage.getItem(packVersionKey('WEB'))).toBe(WEB_SHA);
+      const warned = warnSpy.mock.calls.map(args => args.map(String).join(' '));
+      const skipped = warned.filter(w => w.includes('Skipping the WEB pack'));
+      expect(skipped).toHaveLength(1);
+      expect(skipped[0]).toContain(FETCH_ERROR[net]);
+      expect(mockRunAsync.mock.calls).toEqual([
+        ['DELETE FROM verses WHERE version = ?', ['WEB']],
+      ]);
+
+      // The next start with the pack re-imports WEB whole and records it.
+      mockGetAllAsync.mockResolvedValueOnce(fifteenHundredRows());
+      const fetchMock = installFetchMock(
+        {kind: 'ok', manifest: buildManifest(RVR_SHA, WEB_SHA_NEW)},
+        {'web.sqlite': WEB_BYTES_NEW},
+      );
+      await expect(initializeBibleData()).resolves.toBeUndefined();
+      expect(packFilesFetched(fetchMock)).toEqual(['web.sqlite']);
+      expect(mockInsertVerses.mock.calls.map(([rows]) => rows.length)).toEqual([
+        1000, 500,
+      ]);
+      expect(await AsyncStorage.getItem(packLoadedKey('WEB'))).toBe('true');
+      expect(await AsyncStorage.getItem(packVersionKey('WEB'))).toBe(
+        WEB_SHA_NEW,
+      );
+    },
+  );
+
+  it.each([
+    ['offline', 'WEB picked', {'@bible_version': 'WEB'}],
+    ['404', 'WEB picked', {'@bible_version': 'WEB'}],
+    [
+      'offline',
+      'no pick, English UI (WEB is the default)',
+      {'@app_language': 'en'},
+    ],
+    [
+      '404',
+      'no pick, English UI (WEB is the default)',
+      {'@app_language': 'en'},
+    ],
+    ['offline', 'nothing stored to tell which one is read', {}],
+  ] as const)(
+    'next boot %s, %s: WEB half-written is the one being read, so the error screen',
+    async (net, _who, stored) => {
+      await webCutHalfWayRvrWhole();
+      for (const [key, value] of Object.entries(stored)) {
+        await AsyncStorage.setItem(key, value);
+      }
+      installNextNetwork(net);
+
+      const boot = initializeBibleData();
+      await expect(boot).rejects.toThrow(FETCH_ERROR[net]);
+      // The error as it came, as before (R9-173), not the wrapper.
+      expect((await boot.catch(e => e)).constructor).toBe(
+        net === 'offline' ? TypeError : Error,
+      );
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(mockRunAsync).not.toHaveBeenCalled();
+      expect(await AsyncStorage.getItem(packLoadedKey('WEB'))).toBeNull();
+      expect(await AsyncStorage.getItem(packVersionKey('WEB'))).toBe(WEB_SHA);
+    },
+  );
+
+  // Revisor A (S196) on 95c1e80a: only a pack that did not ARRIVE is
+  // skipped. One that arrives and fails to open or to insert is part written
+  // (or unreadable): the error screen, even when it is not the one read.
+  it.each([
+    ['opening it (deserialize) throws', 'file is not a database'],
+    ['inserting it throws', 'QuotaExceededError'],
+  ] as const)(
+    'WEB flag down, Spanish reader, WEB arrives but %s: the error screen, nothing deleted',
+    async (_what, message) => {
+      await AsyncStorage.setItem(packLoadedKey('RVR1960'), 'true');
+      await AsyncStorage.setItem(packVersionKey('RVR1960'), RVR_SHA);
+      await AsyncStorage.setItem('@app_language', 'es');
+      installFetchMock({kind: 'ok', manifest: buildManifest()});
+      if (message === 'file is not a database') {
+        mockDeserializeDatabaseAsync.mockImplementationOnce(async () => {
+          throw new Error(message);
+        });
+      } else {
+        mockInsertVerses.mockImplementationOnce(async () => {
+          throw new Error(message);
+        });
+      }
+      await expect(initializeBibleData()).rejects.toThrow(message);
+      expect(mockRunAsync).not.toHaveBeenCalled();
+      expect(await AsyncStorage.getItem(packLoadedKey('WEB'))).toBeNull();
+    },
+  );
+
+  // Revisor A: a pick that is not a bootstrap pack (KJV) cannot tell which
+  // one is read: without KJV rows the provider falls back to a bundled one,
+  // which may be the skipped WEB. So the error screen.
+  it('KJV picked, WEB flag down, next boot 404: the error screen, nothing deleted', async () => {
+    await AsyncStorage.setItem(packLoadedKey('RVR1960'), 'true');
+    await AsyncStorage.setItem(packVersionKey('RVR1960'), RVR_SHA);
+    await AsyncStorage.setItem('@bible_version', 'KJV');
+    await AsyncStorage.setItem('@app_language', 'es');
+    installFetchMock(
+      {kind: 'ok', manifest: buildManifest()},
+      {'web.sqlite': null},
+    );
+    await expect(initializeBibleData()).rejects.toThrow('HTTP 404');
+    expect(mockRunAsync).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getItem(packLoadedKey('WEB'))).toBeNull();
+  });
+
+  // The other way round: RVR1960 is the optional one for an English reader.
+  it('RVR1960 flag down, English reader, 404 on RVR1960: skipped (its rows deleted), WEB opens', async () => {
+    await AsyncStorage.setItem(packLoadedKey('WEB'), 'true');
+    await AsyncStorage.setItem(packVersionKey('WEB'), WEB_SHA);
+    await AsyncStorage.setItem('@app_language', 'en');
+    installFetchMock(
+      {kind: 'ok', manifest: buildManifest()},
+      {'rvr1960.sqlite': null},
+    );
+    await expect(initializeBibleData()).resolves.toBeUndefined();
+    expect(mockRunAsync.mock.calls).toEqual([
+      ['DELETE FROM verses WHERE version = ?', ['RVR1960']],
+    ]);
+    expect(await AsyncStorage.getItem(packLoadedKey('RVR1960'))).toBeNull();
+    expect(await AsyncStorage.getItem(packLoadedKey('WEB'))).toBe('true');
+  });
+
+  // R9-724 (a), accepted as it is: a cut before the first row leaves the flag
+  // down over text that happens to be whole. Without the pack, the version
+  // being read still goes to the error screen.
+  it('case (a) is unchanged: RVR1960 cut before its first row, RVR1960 picked, offline: the error screen', async () => {
+    await AsyncStorage.setItem(packLoadedKey('RVR1960'), 'true');
+    await AsyncStorage.setItem(packVersionKey('RVR1960'), 'old-rvr-hash');
+    await AsyncStorage.setItem(packLoadedKey('WEB'), 'true');
+    await AsyncStorage.setItem(packVersionKey('WEB'), WEB_SHA);
+    await AsyncStorage.setItem('@bible_version', 'RVR1960');
+    installFetchMock({kind: 'ok', manifest: buildManifest()});
+    mockInsertVerses.mockImplementationOnce(async () => {
+      throw new Error('disk I/O error');
+    });
+    await expect(initializeBibleData()).rejects.toThrow('disk I/O error');
+    expect(await AsyncStorage.getItem(packLoadedKey('RVR1960'))).toBeNull();
+
+    installNextNetwork('offline');
+    await expect(initializeBibleData()).rejects.toThrow('Failed to fetch');
+    expect(await AsyncStorage.getItem(packLoadedKey('RVR1960'))).toBeNull();
+    expect(await AsyncStorage.getItem(packVersionKey('RVR1960'))).toBe(
+      'old-rvr-hash',
+    );
+  });
+
+  // The loader reads the reader's choice by key (it cannot import the React
+  // providers that own it). If either key is renamed there, this falls.
+  it('the keys it reads are the ones the version and language providers write', () => {
+    const fs = jest.requireActual<typeof import('fs')>('fs');
+    const path = jest.requireActual<typeof import('path')>('path');
+    const read = (file: string) =>
+      fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    expect(read('src/hooks/useBibleVersion.tsx')).toContain(
+      "const VERSION_STORAGE_KEY = '@bible_version';",
+    );
+    expect(read('src/hooks/useLanguage.tsx')).toContain(
+      "const LANGUAGE_STORAGE_KEY = '@app_language';",
+    );
+  });
+});
