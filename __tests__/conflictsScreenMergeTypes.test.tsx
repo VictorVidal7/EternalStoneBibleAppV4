@@ -21,6 +21,7 @@ import ConflictsScreen from '../app/(tabs)/conflicts';
 import {SyncEngine} from '../src/lib/sync/SyncEngine';
 import type {SyncAdapter, SyncEntity} from '../src/lib/sync/types';
 import {logger} from '../src/lib/utils/logger';
+import {FAVORITE_CATEGORIES} from '../src/context/FavoritesContext';
 
 jest.spyOn(logger, 'info').mockImplementation(() => {});
 jest.spyOn(logger, 'error').mockImplementation(() => {});
@@ -238,15 +239,8 @@ async function abrirCombinar(fields: readonly string[]) {
   return {screen, box, opcion, tocar};
 }
 
-/** The favorite categories (`FavoriteCategory`). */
-const FAV_KEYS = [
-  'promise',
-  'prayer',
-  'wisdom',
-  'encouragement',
-  'worship',
-  'other',
-];
+/** The favorite categories: the app's one list (R9-727). */
+const FAV_KEYS = FAVORITE_CATEGORIES;
 
 function categoryLabel(key: string): string {
   return (
@@ -298,6 +292,23 @@ afterEach(() => {
 });
 
 describe('R9-469 — «Combinar» guarda cada campo con el tipo del campo', () => {
+  it('R9-727 — las opciones de categoría son FAVORITE_CATEGORIES, en su orden', async () => {
+    // La lista del tipo `FavoriteCategory` y la de Conflictos son la misma:
+    // una categoría que se agregue, quite o mueva ahí, se ve aquí igual.
+    const {conflict} = await conflicto(
+      {note: null, category: 'promise', rating: 3, tags: []},
+      {note: 'nota del otro', category: 'prayer', rating: 5, tags: ['Paz']},
+    );
+    const {screen, opcion} = await abrirCombinar(conflict.differingFields);
+    const radios = screen.getAllByRole('radio');
+    const posiciones = FAVORITE_CATEGORIES.map(k => radios.indexOf(opcion(k)));
+
+    expect({total: radios.length, posiciones}).toEqual({
+      total: FAVORITE_CATEGORIES.length,
+      posiciones: FAVORITE_CATEGORIES.map((_, i) => i),
+    });
+  });
+
   it('«Guardar» sin tocar: la nota vacía sigue `null`, las colecciones `[]`, el puntaje el número', async () => {
     const {localStore, conflict, resolveSpy} = await conflicto(
       {note: null, category: 'promise', rating: 3, tags: []},

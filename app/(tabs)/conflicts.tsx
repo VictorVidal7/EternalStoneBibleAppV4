@@ -47,7 +47,7 @@ import {logger} from '@lib/utils/logger';
 import {staticColors} from '@/styles/designTokens';
 import {getBookByName} from '@/constants/bible';
 import {HighlightCategory, HighlightColor} from '@lib/highlights';
-import type {FavoriteCategory} from '@context/FavoritesContext';
+import {FAVORITE_CATEGORIES} from '@context/FavoritesContext';
 import {quoteSignature} from '@lib/sync/adapters/notes';
 import {quotedVerseNumbers} from '@lib/notes/noteCard';
 import {buildPassageReference} from '@lib/reading/passageReference';
@@ -108,17 +108,10 @@ function fieldKind(
  * R9-727 — the fields that hold one of a closed set of keys, and the set:
  * the colors the reader's picker offers (`HighlightColor`), the categories of
  * the highlights editor (`HighlightCategory`) and the favorite categories
- * (`FavoriteCategory`). «Combinar» offers them to pick from, not as free
- * text: a key the app does not know could be saved before.
+ * (`FAVORITE_CATEGORIES`, the list `FavoriteCategory` comes from).
+ * «Combinar» offers them to pick from, not as free text: a key the app does
+ * not know could be saved before.
  */
-const FAVORITE_CATEGORIES: readonly FavoriteCategory[] = [
-  'promise',
-  'prayer',
-  'wisdom',
-  'encouragement',
-  'worship',
-  'other',
-];
 const FIELD_CHOICES: Record<string, Record<string, readonly string[]>> = {
   favorites: {category: FAVORITE_CATEGORIES},
   highlights: {
