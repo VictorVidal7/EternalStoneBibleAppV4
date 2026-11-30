@@ -1035,13 +1035,23 @@ export function AuthProvider({children}: AuthProviderProps) {
 
     engine?.stop();
 
+    // R9-619 — sync resumes for this account only while it is still the one
+    // signed in. «Cerrar sesión» stays usable during the deletion: once
+    // another account signed in, starting this one stopped that account's
+    // engine and sent its edits to this account's queue (`users/<uid>/...`).
+    // Signed out or replaced, the engine is left to SyncEngineProvider.
+    const restoreSync = () => {
+      if (authMod().currentUser?.uid !== uid) return;
+      void engine?.start(uid);
+    };
+
     try {
       await deleteAllCloudData(uid);
     } catch (err) {
       // Cloud wipe failed — resume normal sync for the still-valid
       // account instead of leaving it stuck with sync off, then
       // propagate so the caller can surface a retry to the user.
-      void engine?.start(uid);
+      restoreSync();
       throw err;
     }
 
@@ -1059,7 +1069,6 @@ export function AuthProvider({children}: AuthProviderProps) {
       // exists (Auth delete failed/was cancelled), so resume normal sync
       // for it rather than leaving the engine silently stopped until the
       // next cold start.
-      const restoreSync = () => void engine?.start(uid);
       if (err?.code !== 'auth/requires-recent-login') {
         restoreSync();
         throw err;
