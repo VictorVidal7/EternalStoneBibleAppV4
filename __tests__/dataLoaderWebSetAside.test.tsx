@@ -34,6 +34,7 @@ import {
   resetBibleData,
   setAsideBootstrapVersions,
 } from '../src/lib/database/data-loader';
+import * as webLoader from '../src/lib/database/data-loader';
 import {packLoadedKey, packVersionKey} from '../src/lib/database/pack-import';
 
 // createSchema() takes its web branch (no fts5, like expo-sqlite's web build).
@@ -133,6 +134,24 @@ function serve(webBytes: Uint8Array | null) {
     }
     const bytes = files[url.slice(url.lastIndexOf('/') + 1)];
     if (bytes === null) return {ok: false, status: 404};
+    return {
+      ok: true,
+      status: 200,
+      arrayBuffer: async () => new Uint8Array(bytes).buffer,
+    };
+  }) as unknown as typeof fetch;
+}
+
+/** The fake Pages with web-bootstrap.json at 404: every pack is unpinned. */
+function serveWithoutManifest(webBytes: Uint8Array) {
+  const files: Record<string, Uint8Array> = {
+    'rvr1960.sqlite': RVR_BYTES,
+    'web.sqlite': webBytes,
+  };
+  global.fetch = jest.fn(async (input: unknown) => {
+    const url = String(input);
+    const bytes = files[url.slice(url.lastIndexOf('/') + 1)];
+    if (bytes === undefined) return {ok: false, status: 404};
     return {
       ok: true,
       status: 200,
@@ -335,11 +354,16 @@ describe('R9-724 (b) — a skipped bootstrap version is neither offered nor serv
     act(() => renderer.unmount());
   });
 
-  // Revisor A, H3: Ajustes > «Restablecer datos» on web (DataSettings) runs
-  // resetBibleData() then initializeBibleData() in the SAME page load. With
-  // web.sqlite at 404 and a Spanish reader, WEB is skipped there too: before
-  // this fix it stayed offered with no rows.
-  it('«Restablecer datos» in the same session, web.sqlite 404, Spanish reader: WEB is not offered, RVR1960 is re-imported whole', async () => {
+  // A second initializeBibleData() in the SAME page load, with the provider
+  // already mounted. On web that only happens through _layout.web's in-place
+  // «Reintentar» (the boot runs once per page load otherwise). Ajustes >
+  // «Restablecer datos» does NOT run on web: settings.web.tsx replaces
+  // settings.tsx and does not mount DataSettings, and nothing else on web
+  // calls resetBibleData(). It is used here only as test setup, to leave
+  // both packs to import again. With web.sqlite at 404 and a Spanish reader,
+  // WEB is skipped on that re-run: before this fix it stayed offered with
+  // no rows.
+  it('a re-initialization in the same page load (what «Reintentar» does), both packs to import, web.sqlite 404, Spanish reader: WEB is not offered, RVR1960 is re-imported whole', async () => {
     serve(WEB_BYTES);
     mockGetAllAsync
       .mockResolvedValueOnce(rows('rvr'))
@@ -374,6 +398,77 @@ describe('R9-724 (b) — a skipped bootstrap version is neither offered nor serv
     offline();
     await expect(initializeBibleData()).rejects.toThrow('Failed to fetch');
     expect(setAsideBootstrapVersions()).toEqual([]);
+    expect(countRows('WEB')).toBe(1500);
+    expect(await AsyncStorage.getItem(packLoadedKey('WEB'))).toBeNull();
+  });
+
+  it('the provider drops its set-aside subscription when it unmounts', async () => {
+    const realSubscribe = webLoader.subscribeSetAsideVersions;
+    const unsubscribes: jest.Mock[] = [];
+    const subscribe = jest
+      .spyOn(webLoader, 'subscribeSetAsideVersions')
+      .mockImplementation(listener => {
+        const unsubscribe = jest.fn(realSubscribe(listener));
+        unsubscribes.push(unsubscribe);
+        return unsubscribe;
+      });
+    const renderer = await mount();
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    expect(unsubscribes[0]).not.toHaveBeenCalled();
+    act(() => renderer.unmount());
+    expect(unsubscribes).toHaveLength(1);
+    expect(unsubscribes[0]).toHaveBeenCalledTimes(1);
+  });
+
+  // The re-run in the same page load (what «Reintentar» does) with no
+  // manifest: the pack arrives unpinned, is imported whole, and must be
+  // offered again at once, not stay hidden until the page reloads.
+  it('a re-initialization without a manifest that imports the skipped pack whole offers it again in the same page load', async () => {
+    await webCutHalfWayRvrWhole();
+    await AsyncStorage.setItem('@app_language', 'es');
+    const renderer = await mount();
+    offline();
+    await act(async () => {
+      await expect(initializeBibleData()).resolves.toBeUndefined();
+    });
+    await settle();
+    expect(setAsideBootstrapVersions()).toEqual(['WEB']);
+    expect(offered()).toEqual(['RVR1960']);
+
+    serveWithoutManifest(WEB_BYTES_NEW);
+    mockGetAllAsync.mockResolvedValueOnce(rows('web-new'));
+    await act(async () => {
+      await expect(initializeBibleData()).resolves.toBeUndefined();
+    });
+    await settle();
+
+    expect(setAsideBootstrapVersions()).toEqual([]);
+    expect(offered()).toEqual(['RVR1960', 'WEB']);
+    expect(countRows('WEB')).toBe(1500);
+    expect((await bibleDB.getChapter(1, 25, 'WEB'))[0].text).toBe(
+      'web-new 1200',
+    );
+    expect(await AsyncStorage.getItem(packLoadedKey('WEB'))).toBe('true');
+    act(() => renderer.unmount());
+  });
+
+  it('a DELETE of the skipped pack that fails takes the boot down, sets nothing aside, and leaves the rows where they were', async () => {
+    await webCutHalfWayRvrWhole();
+    await AsyncStorage.setItem('@app_language', 'es');
+    const adapter = (bibleDB as unknown as {db: SqlJsAdapter}).db;
+    const realRun = adapter.runAsync.bind(adapter);
+    jest
+      .spyOn(adapter, 'runAsync')
+      .mockImplementation(
+        async (sql: string, params?: (string | number | null)[]) => {
+          if (sql.startsWith('DELETE')) throw new Error('database is locked');
+          return realRun(sql, params);
+        },
+      );
+    offline();
+    await expect(initializeBibleData()).rejects.toThrow('database is locked');
+    expect(setAsideBootstrapVersions()).toEqual([]);
+    // Nothing was deleted: the boot is the error screen, as before the skip.
     expect(countRows('WEB')).toBe(1500);
     expect(await AsyncStorage.getItem(packLoadedKey('WEB'))).toBeNull();
   });
