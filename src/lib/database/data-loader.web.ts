@@ -191,6 +191,14 @@ async function importWebPack(
     );
     const total = rows.length;
     const CHUNK_SIZE = 1000;
+    // R9-173 (revisor F) — the loaded flag comes down BEFORE the first row is
+    // written and goes back up only after the last one (below), so 'true'
+    // means "the last import of this version finished", not "one did, some
+    // time". A boot that dies in between (an insert that throws, a closed
+    // tab) leaves it down: the next boot does not forgive a pack that fails
+    // to arrive over part old, part new text, and with the pack it re-imports
+    // the whole version. Everything before this line wrote nothing.
+    await AsyncStorage.removeItem(packLoadedKey(versionId));
     for (let i = 0; i < total; i += CHUNK_SIZE) {
       const chunk = rows.slice(i, i + CHUNK_SIZE).map(r => ({
         book: r.book_name,
@@ -354,7 +362,9 @@ export async function initializeBibleData(
         // R9-173 — a pack that did not arrive (a 404 while a publish is half
         // up, the network gone) is kept the same way: nothing was written
         // either. Not a failure while inserting it: the text would be part
-        // old, part new, and that still goes to the error screen.
+        // old, part new, and that still goes to the error screen. Nor on the
+        // boot AFTER one: importWebPack takes the loaded flag down while it
+        // writes, so isLoaded is 'true' only when the text is whole.
         const notWritten =
           error instanceof WebPackMismatchError ||
           error instanceof WebPackFetchError;

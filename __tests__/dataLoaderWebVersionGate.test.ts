@@ -513,6 +513,102 @@ describe('the bytes are checked against the manifest before they are imported (R
     );
   });
 
+  /** 1500 rows: two chunks for importWebPack (1000 + 500). */
+  function fifteenHundredRows() {
+    return Array.from({length: 1500}, (_, i) => ({
+      book_id: 1,
+      book_name: 'Genesis',
+      chapter: 1 + Math.floor(i / 50),
+      verse: 1 + (i % 50),
+      text: `verse ${i}`,
+    }));
+  }
+
+  // R9-173, revisor F — `isLoaded === 'true'` said an import finished SOME
+  // time, not that the last one did. A boot that died half-way through
+  // insertVerses left it 'true', and the next boot without the pack forgave
+  // itself onto part old, part new text.
+  it.each([
+    ['a 404', null, 'Web pack fetch failed (rvr1960.sqlite): HTTP 404'],
+    [
+      'a mismatching pack',
+      new Uint8Array([9, 9, 9]),
+      'rvr1960.sqlite does NOT match',
+    ],
+  ])(
+    'a boot that died half-way through inserting: the next boot with %s is NOT forgiven, and the one after with the pack repairs it',
+    async (_case, servedNext, message) => {
+      await seedBootedOnOldRvr();
+      // Boot 1: the pack arrives, the second chunk fails. 1000 new rows are
+      // already in, over the old text.
+      installFetchMock({kind: 'ok', manifest: buildManifest()});
+      mockGetAllAsync.mockResolvedValueOnce(fifteenHundredRows());
+      mockInsertVerses
+        .mockImplementationOnce(async () => undefined)
+        .mockImplementationOnce(async () => {
+          throw new Error('disk I/O error');
+        });
+      await expect(initializeBibleData()).rejects.toThrow('disk I/O error');
+      expect(mockInsertVerses.mock.calls[0][0]).toHaveLength(1000);
+
+      // Boot 2: the pack does not arrive (or other bytes do). The text is
+      // mixed, so there is nothing whole to keep: the error screen.
+      errorSpy.mockClear();
+      installFetchMock(
+        {kind: 'ok', manifest: buildManifest()},
+        {'rvr1960.sqlite': servedNext},
+      );
+      await expect(initializeBibleData()).rejects.toThrow(message);
+      expect(warnSpy).not.toHaveBeenCalled();
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(await AsyncStorage.getItem(packVersionKey('RVR1960'))).toBe(
+        RVR_SHA_OLD,
+      );
+
+      // Boot 3: Pages serves the pack. Imported whole, recorded, and the
+      // reader opens.
+      mockInsertVerses.mockClear();
+      mockGetAllAsync.mockResolvedValueOnce(fifteenHundredRows());
+      const fetchMock = installFetchMock({
+        kind: 'ok',
+        manifest: buildManifest(),
+      });
+      await expect(initializeBibleData()).resolves.toBeUndefined();
+      expect(packFilesFetched(fetchMock)).toEqual(['rvr1960.sqlite']);
+      expect(mockInsertVerses.mock.calls.map(([rows]) => rows.length)).toEqual([
+        1000, 500,
+      ]);
+      expect(await AsyncStorage.getItem(packLoadedKey('RVR1960'))).toBe('true');
+      expect(await AsyncStorage.getItem(packVersionKey('RVR1960'))).toBe(
+        RVR_SHA,
+      );
+      expect(warnSpy).not.toHaveBeenCalled();
+    },
+  );
+
+  it('a re-import that fails before writing a single row leaves the text whole: the next 404 is still forgiven', async () => {
+    // Reading the pack's rows fails: nothing reached insertVerses, so the
+    // old text is intact and still worth keeping.
+    await seedBootedOnOldRvr();
+    installFetchMock({kind: 'ok', manifest: buildManifest()});
+    mockGetAllAsync.mockRejectedValueOnce(new Error('no such table: verses'));
+    await expect(initializeBibleData()).rejects.toThrow(
+      'no such table: verses',
+    );
+    expect(mockInsertVerses).not.toHaveBeenCalled();
+
+    installFetchMock(
+      {kind: 'ok', manifest: buildManifest()},
+      {'rvr1960.sqlite': null},
+    );
+    await expect(initializeBibleData()).resolves.toBeUndefined();
+    expect(warnSpy.mock.calls.map(args => args.map(String).join(' '))).toEqual([
+      expect.stringContaining(
+        `Keeping the RVR1960 text this browser already has (stored version ${RVR_SHA_OLD})`,
+      ),
+    ]);
+  });
+
   it('a browser without the pack still fails the boot on a 404, with the same error as before', async () => {
     installFetchMock(
       {kind: 'ok', manifest: buildManifest()},
