@@ -286,7 +286,9 @@ export function useBibleVersion() {
 
 /**
  * R9-730 — tells the user, once each time it starts, that the UI language's
- * version is not available offline and the reader stays where it was. A
+ * version is not available in this page load (set aside offline, or with
+ * bytes that do not verify, or a 404; only a reload brings it back) and the
+ * reader stays where it was. A
  * component and not the provider: the toast provider sits BELOW this one in
  * both root layouts. Mounted by app/_layout.web.tsx (on native every bundled
  * version is always offered, so the condition never holds).
