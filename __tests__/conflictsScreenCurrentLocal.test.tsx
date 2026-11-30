@@ -96,10 +96,13 @@ jest.mock('@context/SyncEngineContext', () => {
 // Every focus callback the screen registers, so a test can re-invoke the
 // latest one: "the user came back to this (hidden, still mounted) tab".
 const focusCallbacks: Array<() => void> = [];
+// R9-159 — ONE object, like the real `useRouter()`: a fresh one per render
+// rebuilds every callback that lists `router` and hides a missing dependency.
+const mockRouter = {back: jest.fn(), push: jest.fn()};
 jest.mock('expo-router', () => {
   const ReactActual = require('react');
   return {
-    useRouter: () => ({back: jest.fn(), push: jest.fn()}),
+    useRouter: () => mockRouter,
     useFocusEffect: (cb: () => void) => {
       focusCallbacks.push(cb);
       ReactActual.useEffect(cb, [cb]);
@@ -262,6 +265,8 @@ beforeEach(async () => {
   focusCallbacks.length = 0;
   mockToast.success.mockClear();
   mockToast.error.mockClear();
+  mockRouter.back.mockClear();
+  mockRouter.push.mockClear();
 });
 
 afterEach(() => {

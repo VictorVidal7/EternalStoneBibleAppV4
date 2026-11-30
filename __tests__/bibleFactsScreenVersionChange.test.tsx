@@ -13,8 +13,11 @@ import BibleFactsScreen from '../app/features/facts/index';
 import {getDailyFact} from '@/features/study/bibleFacts';
 
 const mockPush = jest.fn();
+// R9-159 — ONE object, like the real `useRouter()`: a fresh one per render
+// rebuilds every callback that lists `router` and hides a missing dependency.
+const mockRouter = {push: mockPush, back: jest.fn()};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({push: mockPush, back: jest.fn()}),
+  useRouter: () => mockRouter,
   Stack: {Screen: () => null},
 }));
 jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));
@@ -97,6 +100,7 @@ beforeEach(() => {
   mockVer = mockRVR;
   mockGetVerse.mockClear();
   mockPush.mockClear();
+  mockRouter.back.mockClear();
   mockHold.version = null;
   mockHold.release = null;
 });

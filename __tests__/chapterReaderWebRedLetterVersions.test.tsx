@@ -30,8 +30,11 @@ var mockVersesFrom: string | null = null;
 // eslint-disable-next-line no-var
 var mockSpanPairs: Array<{offsetsFor: string; textFrom: string | null}> = [];
 
+// R9-159 — ONE object, like the real `useRouter()`: a fresh one per render
+// rebuilds every callback that lists `router` and hides a missing dependency.
+const mockRouter = {push: jest.fn(), replace: jest.fn()};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({push: jest.fn(), replace: jest.fn()}),
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => ({book: 'Juan', chapter: '3'}),
   Stack: {Screen: () => null},
 }));
@@ -204,6 +207,8 @@ beforeEach(() => {
   mockVersion = {id: 'RVR1960', language: 'es', abbreviation: 'RVR1960'};
   mockVersesFrom = null;
   mockSpanPairs = [];
+  mockRouter.push.mockClear();
+  mockRouter.replace.mockClear();
   global.fetch = jest.fn();
 });
 

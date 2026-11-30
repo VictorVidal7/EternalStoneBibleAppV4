@@ -26,8 +26,11 @@ jest.mock('@context/OfferingSheetContext', () =>
   require('../src/context/OfferingSheetContext.web'),
 );
 
+// R9-159 — ONE object, like the real `useRouter()`: a fresh one per render
+// rebuilds every callback that lists `router` and hides a missing dependency.
+const mockRouter = {push: jest.fn(), replace: jest.fn()};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({push: jest.fn(), replace: jest.fn()}),
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => ({book: 'Juan', chapter: '3'}),
   Stack: {Screen: () => null},
 }));
@@ -141,6 +144,8 @@ describe('Web reader — reader preferences sheet wiring', () => {
   // test's setFontFamily() call left behind.
   beforeEach(async () => {
     await AsyncStorage.clear();
+    mockRouter.push.mockClear();
+    mockRouter.replace.mockClear();
   });
 
   it('opens ReaderPreferencesSheet from the new header button', async () => {

@@ -17,8 +17,11 @@ import {Share} from 'react-native';
 import {act, fireEvent, render, waitFor} from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+// R9-159 — ONE object, like the real `useRouter()`: a fresh one per render
+// rebuilds every callback that lists `router` and hides a missing dependency.
+const mockRouter = {back: jest.fn(), replace: jest.fn(), push: jest.fn()};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({back: jest.fn(), replace: jest.fn(), push: jest.fn()}),
+  useRouter: () => mockRouter,
   Stack: {Screen: () => null},
 }));
 jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));
@@ -92,6 +95,9 @@ async function restore(raw: string) {
 }
 
 beforeEach(async () => {
+  mockRouter.back.mockClear();
+  mockRouter.replace.mockClear();
+  mockRouter.push.mockClear();
   await AsyncStorage.clear();
   __resetBackupRestoredListenersForTests();
   jest.spyOn(Share, 'share').mockResolvedValue({action: 'sharedAction'});

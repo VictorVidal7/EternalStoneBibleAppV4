@@ -14,9 +14,13 @@ import {MemoryVersePickerSheet} from '../src/features/memory/MemoryVersePickerSh
 import {SermonVersePickerSheet} from '../src/features/study/SermonVersePickerSheet';
 import {translations} from '../src/i18n/translations';
 
+// R9-159 — ONE object, like the real `useRouter()`: a fresh one per render
+// rebuilds every callback that lists `router` and hides a missing dependency.
+const mockRouter = {push: jest.fn()};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({push: jest.fn()}),
+  useRouter: () => mockRouter,
 }));
+beforeEach(() => mockRouter.push.mockClear());
 jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));
 jest.mock('expo-linear-gradient', () => {
   const {View} = require('react-native');
