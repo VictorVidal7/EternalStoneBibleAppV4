@@ -25,9 +25,11 @@ import {
   Pressable,
   Platform,
   AccessibilityInfo,
+  useWindowDimensions,
 } from 'react-native';
 import {usePathname} from 'expo-router';
 import {AppText} from '@components/ui/AppText';
+import {scaledFontSize} from '@lib/a11y/fontScale';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -116,6 +118,17 @@ export const MiniAudioPlayer: React.FC<MiniAudioPlayerProps> = ({
   bottomOffset = 0,
 }) => {
   const {colors, isDark} = useTheme();
+  // S197 F1 — on Android a fixed `lineHeight` does not obey
+  // `maxFontSizeMultiplier` (measured in S193 on the offering sheet): at the
+  // system font's maximum (2.0) the speed and timer labels stop at the
+  // compact cap (1.2×) but their 13-dp line doubles to 26, taller than the
+  // 24-dp timer pill. Both are drawn at sizes computed here, letter AND line
+  // with the same compact cap; at 1.0 they are the sizes of the stylesheet.
+  const {fontScale} = useWindowDimensions();
+  const compactText = (base: {fontSize: number; lineHeight: number}) => ({
+    fontSize: scaledFontSize(base.fontSize, fontScale, 'compact'),
+    lineHeight: scaledFontSize(base.lineHeight, fontScale, 'compact'),
+  });
   const {language, t} = useLanguage();
   const toast = useToast();
   const insets = useSafeAreaInsets();
@@ -754,7 +767,12 @@ export const MiniAudioPlayer: React.FC<MiniAudioPlayerProps> = ({
                   accessibilityValue={{text: `${state.playbackSpeed}x`}}>
                   <AppText
                     scaleRole="compact"
-                    style={[styles.speedText, {color: colors.primary}]}>
+                    allowFontScaling={false}
+                    style={[
+                      styles.speedText,
+                      compactText(styles.speedText),
+                      {color: colors.primary},
+                    ]}>
                     {state.playbackSpeed}x
                   </AppText>
                 </TouchableOpacity>
@@ -1085,7 +1103,12 @@ export const MiniAudioPlayer: React.FC<MiniAudioPlayerProps> = ({
                     {sleepTimer.isActive && sleepTimer.mode === 'time' && (
                       <AppText
                         scaleRole="compact"
-                        style={[styles.timerBadge, {color: colors.primary}]}>
+                        allowFontScaling={false}
+                        style={[
+                          styles.timerBadge,
+                          compactText(styles.timerBadge),
+                          {color: colors.primary},
+                        ]}>
                         {sleepTimer.remainingMinutes}m
                       </AppText>
                     )}
