@@ -704,8 +704,9 @@ R9-702	P3	carril 7b / la Mesa tras un cambio de cuenta sin foco, familia de R9-5
 R9-703	P3	carril 2c y revisor I2 / el respaldo y la cola, hueco de prueba de R9-668	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-704	P3	carril 2c y revisor I2 / la colisión de cuentas, hueco de prueba de R9-268	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-705	P3	carril 2d y revisor I2 / sync, el arranque, regresión de la pieza 1 de R9-126	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-706	P3	carril 2d y revisor I2 / sync, el enganche, regresión de la pieza 1 de R9-126	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-706	P3	carril 2d y revisor I2 / sync, el enganche, regresión de la pieza 1 de R9-126	aceptado	sesión 194	marca de su entrada: «✅ ACEPTADO en la sesión 194e (el criterio escrito del triaje, `detail/S194-triaje-p3.md` §6: «si pasa [la compuerta], `R9-706` se acepta»): la compuer»
 R9-707	P3	carril 13 y revisor D3 / dinero, el residuo de X1 de R9-666	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-708	P3	carril 13 y revisor D3 / dinero, hueco de prueba de R9-666	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-709	P3	carril 13 y revisor D3 / dinero, la segunda consulta del restore	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-710	P3	carril 13 / dinero, lo que la dirección 3 no cubre de R9-666	aceptado	sesión 194	marca de su entrada: «✅ ACEPTADO en la sesión 194 (⚠️ dinero: decisión de Victor del 2026-11-29; triaje de los P3): no se amplía la segunda consulta (roza `R9-135`). Nadie»
+R9-711	P3	S194e, emulador / sync, el cierre de sesión	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)

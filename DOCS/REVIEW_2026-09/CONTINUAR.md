@@ -161,10 +161,13 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
 **Lo siguiente (§7, «Cómo se baja de acá a cero»), en este orden:**
 
 1. ~~**La 194: TRIAJE de los P3 abiertos.**~~ Hecha (`detail/S194-triaje-p3.md`).
-2. **La 194e: EMULADOR, con Victor** (`_scratch/S194e-PROMPT.md`). PRIMERO la compuerta de `fromCache: false` (antes de
-   publicar cualquier build); después `R9-135`, `R9-136`, la hoja de ofrenda, un canje real contra el handler nuevo,
-   lo de `detail/PENDIENTES-EN-VIVO.md`, «De la ola 4», y lo que el triaje mandó al emulador
-   (`detail/S194-triaje-p3.md` §6: 26 hallazgos, cada uno con lo que se mide).
+2. ~~**La 194e: EMULADOR, con Victor**~~ Hecha EN PARTE el 2026-11-30 (`detail/S194e-emulador.md`): **la compuerta de
+   `fromCache: false` PASA** (en línea, sin red y volviendo, las cuatro colecciones; Firestore leído), `R9-268`
+   medido, el canje real en parte (`R9-651`: `DELIVERED`), la observación de `R9-135` (el `logIn` ya fusiona el
+   anónimo), `R9-706` aceptado y un P3 nuevo (`R9-711`, el cierre de sesión). P1 + P2 = 6; 75 abiertos de 711.
+   **Sigue la 194f** (`_scratch/S194f-PROMPT.md`, con Victor): la revocación del código y el reintento, el canje en
+   modo avión, las compras de prueba (`R9-135`, `R9-707`/`R9-686`, la hoja colgada), `R9-136`, `R9-690`, `R9-675` y lo
+   que queda sin tachar en `detail/PENDIENTES-EN-VIVO.md`. Puede ir antes o después de la ola 5.
 3. **La ola 5** (`_scratch/S195-PROMPT.md`; `detail/S194-triaje-p3.md` §5): 41 hallazgos de áreas tranquilas en 13
    carriles (la Mesa, el lector, planes propios, Conflictos, favoritos, toasts, audio y oración, el mazo, dos de solo
    pruebas y el de contenido de Niños, ya aprobado por Victor). Primero los dos P2: `R9-499` y `R9-691`. Sync y dinero solo por un P2 o por lo que
@@ -1595,7 +1598,9 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   - **`R9-687` (I-3) y `R9-688` (I-4):** lo retenido puede subir a la cuenta de otro «Migrar»; y sube sin comparar
     relojes, lápidas incluidas (con el 2b, solo lo retenido más nuevo que la nube). P3 por probabilidad; por la
     letra, P2.
-  - **Cambiar la contraseña de la cuenta de prueba** (se pegó en el chat en la 192e). Antes de la 194e.
+  - ~~**Cambiar la contraseña de la cuenta de prueba**~~ (hecho por Victor antes de la 194e).
+  - **El código canjeado en la 194e deja premium en la cuenta de prueba** (`R9-651`, `detail/S194e-emulador.md` §4):
+    revocarlo en RevenueCat es de Victor (autorizado en la 194e, sin hacer todavía); en la 194f, con el reintento.
   - ⚠️ **Los textos nuevos de dinero, antes de publicar (carril 3 §5, `_scratch/S193-informes.md`):**
     `offering.purchaseSlowMessage`, `offering.purchaseLateSuccess` y `redeemCode.notConfirmedToast`, en es y en. Y la
     propuesta para «Pago pendiente… no hace falta volver a pagar», que no se tocó. El carril 11 suma: `notConfirmedToast`

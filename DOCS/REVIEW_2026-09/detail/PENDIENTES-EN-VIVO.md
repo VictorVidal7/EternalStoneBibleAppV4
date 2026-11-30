@@ -197,8 +197,9 @@ midió en aparato. La sesión que lo mide: `_scratch/S194e-PROMPT.md`.
 - **COMPUERTA antes de publicar cualquier build (carril 2b, `R9-126` pieza 1 y `R9-198`; mergeado en la 193d):** toda subida
   de una colección con adapter depende ahora del evento `fromCache: false` del listener (`includeMetadataChanges`).
   Ese evento nunca se midió en el SDK nativo. Si no llega, nada de esa colección sube en toda la sesión.
-  - Paso: en línea, con la cuenta ya sincronizada y sin cambios en el otro aparato, editar una nota y verla en la nube
-    en segundos (Ajustes dice «Sincronizado»). Repetir arrancando sin red y volviendo.
+  - ~~Paso: en línea, con la cuenta ya sincronizada y sin cambios en el otro aparato, editar una nota y verla en la nube
+    en segundos (Ajustes dice «Sincronizado»). Repetir arrancando sin red y volviendo.~~ (medido en la 194e: PASA;
+    `detail/S194e-emulador.md` §1, `_scratch/S194e/compuerta-*.png` y `sinred-*.png`, Firestore leído)
   - Palanca si no llega: quitar la línea de `awaitsServer` en `isDue` de `src/lib/sync/SyncEngine.ts` (`:1988` en
     `e4f4cdb7`). Vuelve al comportamiento anterior.
 - **Sin segundo revisor (condición de publicar):** las correcciones 6b (`877cb736`, `e36c2c9d`, `d37adf74` y sus tres
@@ -211,14 +212,15 @@ midió en aparato. La sesión que lo mide: `_scratch/S194e-PROMPT.md`.
 - **CI (Linux), tras el push:** `R9-63` y `R9-172`, `dailyIndexDst.test.ts` cambia la zona del proceso por `vm` (solo
   Windows); las suites del canje que simulan `firebase-admin` (`RedeemCodeSheetEndToEnd.test.tsx`,
   `giftCodeRedeemClientContract.test.ts`).
-- **Identidad (carril 1):** `R9-664`, un AsyncStorage real que rechace una clave y acepte otra; `R9-268`, que
-  `GoogleSignin.signIn()` traiga `user.id` en el teléfono; el dueño cierra sesión y vuelve a entrar: ningún diálogo;
+- **Identidad (carril 1):** `R9-664`, un AsyncStorage real que rechace una clave y acepte otra; ~~`R9-268`, que
+  `GoogleSignin.signIn()` traiga `user.id` en el teléfono; el dueño cierra sesión y vuelve a entrar: ningún diálogo~~
+  (medido en la 194e: `_scratch/S194e/cuenta-9-reentrada.png`, RKStorage);
   el aviso nuevo y el texto largo del dueño desconocido, en español y en inglés.
 - **Respaldo y sync (carril 2):** `R9-668`, un proceso que muere entre el commit de SQLite y AsyncStorage, y una
   restauración grande en un teléfono; `R9-669`, la transacción real con el listener nativo en otro hilo; `R9-663`,
   dos teléfonos escribiendo el mismo doc a segundos, con un tercero en sesión.
-- **Sync (carril 2b):** el orden real entre la primera entrega del servidor y un `set`; arrancar sin red y
-  volver; cuánto tarda la primera subida con una colección grande; dos teléfonos: editar sin red en A, después en B,
+- **Sync (carril 2b):** el orden real entre la primera entrega del servidor y un `set`; ~~arrancar sin red y
+  volver~~ (medido en la 194e); cuánto tarda la primera subida con una colección grande; dos teléfonos: editar sin red en A, después en B,
   abrir A (debe quedar lo de B en los dos).
 - **Sync (carril 2c):** `R9-668`, un push tomado cuya promesa no vuelve (`R9-104`): la entrada repuesta
   sube otra vez en la sesión siguiente.
@@ -250,9 +252,9 @@ midió en aparato. La sesión que lo mide: `_scratch/S194e-PROMPT.md`.
   - `R9-670`, el «Cerrar» con la pantalla de pago de Play encima; el toast con la hoja cerrada y otro modal abierto;
     que un `purchasePackage` real llegue a colgarse; a qué cliente va el recibo de una compra tardía (`R9-679`);
   - `R9-651`, el endpoint desplegado; qué handler corre hoy en producción; la transacción real de Firestore y
-    RevenueCat; el plazo de 8 s contra el límite real de la función; en vivo: canjear, `list` dice `DELIVERED`,
-    revocar, reintentar («ya fue canjeado» y sin premium); cuántos códigos viejos quedan «delivery unknown»; el script
-    contra Firestore real;
+    RevenueCat; el plazo de 8 s contra el límite real de la función; en vivo: ~~canjear, `list` dice `DELIVERED`~~ (medido en la 194e),
+    revocar, reintentar («ya fue canjeado» y sin premium); ~~cuántos códigos viejos quedan «delivery unknown»~~ (2; medido en la 194e); ~~el script
+    contra Firestore real~~ (medido en la 194e);
   - `R9-651` (cliente): qué contesta el `logIn` real para un entitlement promocional; dónde se dibuja «Ya tienes
     premium activo…» con la hoja cerrándose; canjear en modo avión, volver y tocar «Canjear» otra vez;
   - D2 y D7: si Play vuelve a cobrar algo ya comprado; qué hace `logIn` con lo restaurado bajo un `$RCAnonymousID`
@@ -265,6 +267,10 @@ midió en aparato. La sesión que lo mide: `_scratch/S194e-PROMPT.md`.
 - **Sync (carril 2d, `R9-705` y `R9-706`):** con la compuerta de arriba, mirar que una nota editada sube aunque la
   limpieza de `reviewEvents` tarde; salir y entrar con otra cuenta en el mismo proceso: Ajustes no muestra un error de
   la anterior; si RNFirebase entrega un error DENTRO de `onSnapshot` o lo lanza; un AsyncStorage lento al arrancar.
+
+- **Medido en la 194e** (2026-11-30, `detail/S194e-emulador.md`): la compuerta (PASA), las cuatro colecciones, `R9-268`,
+  el canje real en parte (`R9-651`) y la observación de `R9-135`; nuevo: `R9-711`. Lo demás de esta lista sigue sin
+  medir (la 194f).
 
 ## Del triaje de los P3 (sesión 194)
 
