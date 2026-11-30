@@ -49,6 +49,10 @@ const COVERED: Record<string, number> = {
   'app/features/journey/index.tsx': 3, // loading, error, empty
   'app/features/badges.tsx': 1, // loading (no user yet)
   'app/features/version-comparison.tsx': 1, // loading (no user yet)
+  // R9-729: the three found by this guard in S196 (KNOWN_UNCOVERED then).
+  'app/(tabs)/favorites.tsx': 1, // loading
+  'app/(tabs)/notes.tsx': 1, // loading
+  'app/features/prayer/scripture/[passageId].tsx': 1, // unknown passage
 };
 
 /**
@@ -57,20 +61,10 @@ const COVERED: Record<string, number> = {
  * An entry that stops matching fails (remove it once it is fixed).
  */
 const KNOWN_UNCOVERED: Record<string, string> = {
-  'app/(tabs)/favorites.tsx#loading':
-    'blank loading View (colors.background), no StatusBar; outside R9-715',
-  'app/(tabs)/notes.tsx#loading':
-    'blank loading View (colors.background), no StatusBar; outside R9-715',
-  'app/features/prayer/scripture/[passageId].tsx#invalid':
-    'blank View for an unknown passage, no StatusBar; outside R9-715',
+  // Empty since R9-729 (S197) fixed the three S196 found.
 };
 /** Which block of the file each known entry names (its first line's text). */
-const KNOWN_BLOCK_HINT: Record<string, RegExp> = {
-  'app/(tabs)/favorites.tsx#loading': /^\s*<View [^\n]*\/>\s*$/,
-  'app/(tabs)/notes.tsx#loading': /^\s*<View [^\n]*\/>\s*$/,
-  'app/features/prayer/scripture/[passageId].tsx#invalid':
-    /<Stack\.Screen[^\n]*\/>\s*<\/View>\s*$/,
-};
+const KNOWN_BLOCK_HINT: Record<string, RegExp> = {};
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {

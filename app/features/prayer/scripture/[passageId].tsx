@@ -31,6 +31,7 @@ import {Ionicons} from '@expo/vector-icons';
 import {LinearGradient} from 'expo-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useTheme} from '@hooks/useTheme';
+import {ThemedStatusBar} from '@components/ThemedStatusBar';
 import {centeredMaxWidth} from '@/styles/responsive';
 import {useLanguage} from '@hooks/useLanguage';
 import {useBibleVersion} from '@hooks/useBibleVersion';
@@ -164,6 +165,7 @@ export default function ScripturePrayerWalkScreen() {
   if (!passage || !passageMeta) {
     return (
       <View style={[styles.container, {backgroundColor: colors.background}]}>
+        <ThemedStatusBar />
         <Stack.Screen options={{headerShown: false}} />
       </View>
     );

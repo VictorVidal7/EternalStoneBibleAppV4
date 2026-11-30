@@ -6,6 +6,7 @@ import {useRouter, useFocusEffect} from 'expo-router';
 import {Ionicons} from '@expo/vector-icons';
 import {LinearGradient} from 'expo-linear-gradient';
 import {useTheme} from '@hooks/useTheme';
+import {ThemedStatusBar} from '@components/ThemedStatusBar';
 import {centeredMaxWidth} from '@/styles/responsive';
 import {useLanguage} from '@hooks/useLanguage';
 import {IllustratedEmptyState} from '@components/IllustratedEmptyState';
@@ -174,7 +175,9 @@ export default function FavoritesScreen() {
 
   if (loading) {
     return (
-      <View style={[styles.container, {backgroundColor: colors.background}]} />
+      <View style={[styles.container, {backgroundColor: colors.background}]}>
+        <ThemedStatusBar />
+      </View>
     );
   }
 

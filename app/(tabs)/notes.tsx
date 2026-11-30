@@ -16,6 +16,7 @@ import {LinearGradient} from 'expo-linear-gradient';
 import bibleDB from '@lib/database';
 import {Note} from '@/types/bible';
 import {useTheme} from '@hooks/useTheme';
+import {ThemedStatusBar} from '@components/ThemedStatusBar';
 import {centeredMaxWidth} from '@/styles/responsive';
 import {useLanguage} from '@hooks/useLanguage';
 import {useBibleVersion} from '@hooks/useBibleVersion';
@@ -168,7 +169,9 @@ export default function NotesScreen() {
 
   if (loading) {
     return (
-      <View style={[styles.container, {backgroundColor: colors.background}]} />
+      <View style={[styles.container, {backgroundColor: colors.background}]}>
+        <ThemedStatusBar />
+      </View>
     );
   }
 
