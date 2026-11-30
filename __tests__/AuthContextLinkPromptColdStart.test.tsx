@@ -1789,6 +1789,113 @@ describe('R9-268 — a una cuenta que ya subio lo suyo en este telefono no se le
     30000,
   );
 
+  // R9-704 (S193, revisor I2) — la otra rama de ese mismo `if`: en la colision
+  // `insteadOfAsking()` da `false` cuando el almacen es de la cuenta esperada
+  // o de nadie, y entonces NO se salta nada. Saltar siempre (la mutacion a2)
+  // dejaba todo verde: al dueño que vuelve se le iba su Mesa «sin cuenta», y
+  // si su `start()` corre antes de que el inicio de sesion vuelva (el evento
+  // de auth llega primero), `'skip'` sobre su `'2'` y su lista de reintento
+  // (R9-257) sin subir.
+  const DE_NADIE = 'el almacen de nadie';
+  const PROPIO = 'el almacen propio, y la primera cuenta de lo local falla';
+  const DESPUES = 'la sesion arranca cuando el inicio de sesion ya volvio';
+  const ANTES = 'la sesion arranca ANTES de que el inicio de sesion vuelva';
+  it.each([
+    [DE_NADIE, DESPUES, 'deNadie' as const, false, 1],
+    [DE_NADIE, ANTES, 'deNadie' as const, true, 1],
+    [PROPIO, DESPUES, 'propio' as const, false, 2],
+    [PROPIO, ANTES, 'propio' as const, true, 2],
+  ])(
+    'R9-704: el dueño que vuelve por la colision, con %s, y %s: no se le salta nada (el flag sigue en 2, su lista de reintento sube y la Mesa «sin cuenta» va con el)',
+    async (_caso, _orden, almacen, arrancaAntes, cuentas) => {
+      let screen = await betoYaSubioLoSuyo();
+      if (almacen === 'deNadie') {
+        await AsyncStorage.removeItem(OWNER);
+        await AsyncStorage.removeItem(`${OWNER}:claiming`);
+      }
+      // Beto dejo una lista de reintento de su primer push (R9-257): la
+      // coleccion sube en su `start()` siguiente, si el bulk push no se salta.
+      const REINTENTO = `@sync_first_push_retry:${BETO}`;
+      await AsyncStorage.setItem(REINTENTO, JSON.stringify(['notes']));
+      kill(screen);
+      mockCurrentUser = {uid: 'anon-siguiente', isAnonymous: true};
+      screen = launch();
+      await rehydrate();
+      await settle();
+      const antes = {
+        flag: await bulkPushFlag(BETO),
+        dueno: await storeOwner(),
+      };
+      mockPushes.length = 0;
+      await editaSinSesion('note-1');
+      // Con el almacen propio la pregunta de antes del link ya contesta (y la
+      // colision no vuelve a contar): solo si esa cuenta no pudo correr llega
+      // la colision a su propio `insteadOfAsking()`.
+      const engine = app.engine! as unknown as {
+        exportLocalData: () => Promise<unknown>;
+      };
+      const real = engine.exportLocalData.bind(engine);
+      let llamadas = 0;
+      engine.exportLocalData = async () => {
+        llamadas += 1;
+        if (almacen === 'propio' && llamadas === 1) {
+          throw new Error('no se pudo contar');
+        }
+        return real();
+      };
+      // El evento de auth de `signInWithCredential` es el que arranca el
+      // motor. En el segundo orden la promesa del inicio de sesion vuelve
+      // recien cuando ese `start()` ya paso por su bulk push (consumio la
+      // lista, o escribio el skip): va primero que el de `entra`.
+      let elPushCorrioAntes: boolean | null = null;
+      if (arrancaAntes) {
+        const corrio = async () =>
+          (await AsyncStorage.getItem(REINTENTO)) === null ||
+          (await bulkPushFlag(BETO)) === 'skip';
+        mockSignInWithCredential.mockImplementationOnce(async () => {
+          mockCurrentUser = {uid: BETO, isAnonymous: false};
+          mockAuthListeners.forEach(l => l(mockCurrentUser));
+          for (let i = 0; i < 200 && !(await corrio()); i++) {
+            await new Promise(resolve => setImmediate(resolve));
+          }
+          elPushCorrioAntes = await corrio();
+          return {user: mockCurrentUser};
+        });
+      }
+      const visto = await entra(screen, BETO);
+      engine.exportLocalData = real;
+      const todas = Array.from({length: 12}, (_, i) => `note-${i + 1}`).sort();
+      // Con «saltar siempre» (a2): `mesaEn: ['@prep_notes']` en los cuatro, y
+      // con la sesion arrancada antes, ademas `flag: 'skip'`, `reintento:
+      // '["notes"]'` y `suben` sin las filas de la lista.
+      expect({
+        antes,
+        llamadas,
+        elPushCorrioAntes,
+        visto,
+        cuenta: account(screen),
+        suben: [...new Set(subidasA(BETO))].sort(),
+        flag: await bulkPushFlag(BETO),
+        reintento: await AsyncStorage.getItem(REINTENTO),
+        mesaEn: await mesaEn(),
+      }).toEqual({
+        // CONTROL: su primer push ya estaba hecho, y de quien es el almacen.
+        antes: {flag: '2', dueno: almacen === 'propio' ? BETO : null},
+        // CONTROL: la colision conto lo local ella misma (llego a su `if`).
+        llamadas: cuentas,
+        // CONTROL: el orden que el caso dice.
+        elPushCorrioAntes: arrancaAntes ? true : null,
+        visto: {pregunta: false, aviso: false, unSoloBoton: false, texto: []},
+        cuenta: 'google',
+        suben: todas,
+        flag: '2',
+        reintento: null,
+        mesaEn: [`@prep_notes:${BETO}`],
+      });
+    },
+    30000,
+  );
+
   it.each([
     [
       'el link choca y entra OTRA cuenta (la borraron en otro telefono y la hicieron de nuevo)',
