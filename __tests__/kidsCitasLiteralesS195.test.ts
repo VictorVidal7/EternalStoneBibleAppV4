@@ -138,3 +138,48 @@ describe('R9-677 — Niños: lo que la escena pone entre comillas es el texto li
     expect(quotes('es', text)[0]).not.toContain('les dijo');
   });
 });
+
+/**
+ * S196, carril D3 — `R9-726`: the correct answer of `david-goliath-q2` is the
+ * literal of the verse the app ships (WEB in en, RVR1960 in es), the same
+ * words the scene `david-goliath-4` quotes. Only the option's first letter is
+ * lowered: it is capitalised because it opens the option.
+ */
+describe('R9-726 — Niños: la respuesta correcta de david-goliath-q2 dice lo mismo que el versículo y la escena', () => {
+  type QuizTexts = Record<
+    string,
+    {quiz: Record<string, {options: string[]}>} | undefined
+  >;
+  const quizSpec = KIDS_STORIES.find(
+    story => story.id === 'david-goliath',
+  )?.quiz.find(q => q.id === 'david-goliath-q2');
+  const options = (lang: Lang) =>
+    (translations[lang].kids.stories as unknown as QuizTexts)['david-goliath']
+      ?.quiz['david-goliath-q2']?.options ?? [];
+  const lowerFirst = (text: string) =>
+    text.charAt(0).toLowerCase() + text.slice(1);
+
+  it('el quiz conserva 3 opciones en cada idioma y la correcta en la posición 1', () => {
+    expect(quizSpec?.ref).toBe('1 Samuel/17/45');
+    expect(quizSpec?.correctIndex).toBe(1);
+    expect(options('en')).toHaveLength(3);
+    expect(options('es')).toHaveLength(3);
+  });
+
+  it.each(['en', 'es'] as const)(
+    '%s: la opción correcta es subcadena del versículo y de la cita de la escena',
+    lang => {
+      const answer = lowerFirst(options(lang)[quizSpec?.correctIndex ?? -1]);
+      const verseText = straight(verse(lang, quizSpec?.ref ?? ''));
+      expect({answer, inVerse: verseText.includes(answer)}).toEqual({
+        answer,
+        inVerse: true,
+      });
+      const sceneQuote = quotes(lang, sceneText(lang, 'david-goliath-4'))[0];
+      expect({answer, inScene: sceneQuote.includes(answer)}).toEqual({
+        answer,
+        inScene: true,
+      });
+    },
+  );
+});
