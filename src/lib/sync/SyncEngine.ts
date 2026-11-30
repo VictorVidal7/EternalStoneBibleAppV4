@@ -3116,9 +3116,15 @@ export class SyncEngine {
         }
       }
       // R9-663 — the marks of the copies of the other device this batch
-      // applied (`theirsApplied`) reach disk before the cursor moves past
-      // them: their redelivery does not note them again. One write per batch.
-      // Not with the queue unread (see `dropQueuedOlderThan`).
+      // applied (`theirsApplied`) are written before the cursor moves past
+      // them. One write per batch. Not with the queue unread (see
+      // `dropQueuedOlderThan`). The cursor does not wait for it: if the
+      // write fails, or is skipped with the queue unread, the cursor moves
+      // anyway and the marks stay dirty in memory for the next write. A
+      // process that ends before then loses them: a copy still above the
+      // query floor comes again and goes out by LWW (same clock) without
+      // being noted, and the next write of the other device within 30 s is
+      // asked about (a false conflict, not a lost one; R9-738, open).
       if (this.marksDirty && !this.queueUnread) {
         await this.persistQueue();
         if (!isCurrent()) return;
@@ -4422,7 +4428,8 @@ export class SyncEngine {
    * R9-193 — the server took `item`: while its doc is a conflict, its clock
    * becomes the doc's own stamp (see `ownStamps`). Written with the next
    * write of the queue, which is the one that drops the entry. Otherwise it
-   * goes to `recentAcked`, in memory.
+   * goes to `recentAcked`: in memory, and (R9-663) on disk with the marks, in
+   * that same write of the queue.
    */
   private noteOwnAcked(item: PendingWrite): void {
     if (!this.isConflictDoc(item.collection, item.id)) {
