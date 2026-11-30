@@ -1,0 +1,369 @@
+/**
+ * R9-469 (con R9-546) — «Combinar» guarda cada campo con el tipo del CAMPO, y
+ * un cuadro que no se tocó guarda lo que había, tal cual.
+ *
+ * Antes, el borrador se sembraba con `formatValue`: un `null` era «—» y una
+ * lista vacía «[]», y al guardar el tipo se adivinaba por el valor de este
+ * teléfono. «Guardar» sin tocar escribía la nota «—» y creaba la colección
+ * «[]» en los dos teléfonos y en la nube; una colección «Fe, esperanza» volvía
+ * partida en «Fe» y «esperanza» (las listas se unían y partían por comas); un
+ * puntaje que aquí era `null` volvía como el texto "4"; vaciar el puntaje
+ * mandaba `0`, que la tabla de favoritos rechaza (`CHECK rating 1..5`).
+ *
+ * El motor es un `SyncEngine` REAL con un adaptador en memoria (molde de
+ * `conflictsScreenCurrentLocal`), y la prueba fija lo que le llega a
+ * `resolveConflict` en cada tipo de campo: texto, lista, número y vacío. El
+ * motor no cambia: recibe la misma forma de entidad que antes.
+ */
+import {act, fireEvent, render} from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import ConflictsScreen from '../app/(tabs)/conflicts';
+import {SyncEngine} from '../src/lib/sync/SyncEngine';
+import type {SyncAdapter, SyncEntity} from '../src/lib/sync/types';
+import {logger} from '../src/lib/utils/logger';
+
+jest.spyOn(logger, 'info').mockImplementation(() => {});
+jest.spyOn(logger, 'error').mockImplementation(() => {});
+
+const mockSnapshotCbs = new Map<string, (snapshot: unknown) => void>();
+const mockSets: Array<{path: string; id: string; data: unknown}> = [];
+jest.mock('../src/lib/sync/firestore', () => {
+  const collection = (path: string) => {
+    const query = {
+      where: () => query,
+      orderBy: () => query,
+      limit: () => query,
+      get: async () => ({docs: [], docChanges: () => [], size: 0}),
+      onSnapshot: (...args: unknown[]) => {
+        const cb = args.find(a => typeof a === 'function') as Parameters<
+          typeof mockSnapshotCbs.set
+        >[1];
+        mockSnapshotCbs.set(path, cb);
+        return () => mockSnapshotCbs.delete(path);
+      },
+      doc: (id: string) => ({
+        set: async (data: unknown) => {
+          mockSets.push({path, id, data});
+        },
+      }),
+    };
+    return query;
+  };
+  const firestoreFn = () => ({collection});
+  return {
+    __esModule: true,
+    getFirestore: () => firestoreFn,
+    serverTimestamp: () => 'SERVER_TS',
+    __resetFirestoreCacheForTests: () => {},
+  };
+});
+
+jest.mock('@react-native-community/netinfo', () => ({
+  __esModule: true,
+  default: {
+    addEventListener: () => () => {},
+    fetch: () =>
+      Promise.resolve({isConnected: true, isInternetReachable: true}),
+  },
+}));
+
+let mockEngine: SyncEngine | null = null;
+jest.mock('@context/SyncEngineContext', () => {
+  const ReactActual = require('react');
+  return {
+    useSyncEngineOptional: () =>
+      mockEngine
+        ? {engine: mockEngine, state: mockEngine.getState()}
+        : undefined,
+    useConflicts: () => {
+      const [conflicts, setConflicts] = ReactActual.useState(
+        mockEngine!.getState().conflicts,
+      );
+      ReactActual.useEffect(
+        () =>
+          mockEngine!.subscribe((s: {conflicts: unknown}) =>
+            setConflicts(s.conflicts),
+          ),
+        [],
+      );
+      return conflicts;
+    },
+  };
+});
+
+jest.mock('expo-router', () => {
+  const ReactActual = require('react');
+  return {
+    useRouter: () => ({back: jest.fn(), push: jest.fn()}),
+    useFocusEffect: (cb: () => void) => ReactActual.useEffect(cb, [cb]),
+  };
+});
+
+jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));
+
+jest.mock('expo-linear-gradient', () => {
+  const {View} = require('react-native');
+  return {LinearGradient: View};
+});
+
+jest.mock('@lib/a11y/focusTrap', () => ({
+  focusTrapProps: () => ({}),
+}));
+
+const mockToast = {success: jest.fn(), error: jest.fn()};
+jest.mock('@context/ToastContext', () => ({
+  useToast: () => mockToast,
+}));
+
+jest.mock('@hooks/useTheme', () => ({
+  useTheme: () => ({
+    colors: {
+      background: '#000000',
+      surface: '#111111',
+      border: '#222222',
+      primary: '#6366f1',
+      text: '#ffffff',
+      textSecondary: '#cccccc',
+      textTertiary: '#999999',
+      warning: '#f59e0b',
+      error: '#ef4444',
+      overlay: '#00000080',
+    },
+    gradient: undefined,
+  }),
+}));
+
+jest.mock('@hooks/useLanguage', () => ({
+  useLanguage: () => ({
+    language: 'es',
+    t: require('../src/i18n/translations').translations.es,
+  }),
+}));
+
+const t = require('../src/i18n/translations').translations.es;
+
+type Fav = Record<string, unknown>;
+
+const UID = 'uid-combinar-tipos';
+const PATH = `users/${UID}/favorites`;
+
+async function settle(): Promise<void> {
+  for (let i = 0; i < 5; i++) {
+    await act(async () => {
+      await new Promise(r => setImmediate(r));
+    });
+  }
+}
+
+/** A real conflict on favorite `f1`: `local` here, `remote` from the other
+ *  phone 5 s later (inside the 30 s window). */
+async function conflicto(local: Fav, remote: Fav) {
+  await AsyncStorage.setItem(`@sync_first_push_done:${UID}`, '2');
+  const detectedAt = Date.now() - 120_000;
+  const base = {
+    verseId: 'Romans:8:28',
+    book: 'Romans',
+    chapter: 8,
+    verse: 28,
+    text: 'Y sabemos que a los que aman a Dios…',
+    createdAt: detectedAt - 1000,
+  };
+  const localStore = new Map<string, SyncEntity<Fav>>();
+  const adapter: SyncAdapter<Fav> = {
+    collection: 'favorites',
+    async getLocal(id) {
+      return localStore.get(id) ?? null;
+    },
+    async applyRemoteUpsert(id, data) {
+      localStore.set(id, data);
+    },
+    async applyRemoteDelete(id) {
+      localStore.delete(id);
+    },
+    async pullAllLocal() {
+      return [];
+    },
+    getMaterialFields: () => ['note', 'category', 'rating', 'tags'],
+  };
+  localStore.set('f1', {...base, ...local, updatedAt: detectedAt});
+  const engine = new SyncEngine();
+  mockEngine = engine;
+  engine.register(adapter as SyncAdapter<unknown>);
+  await engine.start(UID);
+  mockSnapshotCbs.get(PATH)!({
+    docChanges: () => [
+      {
+        type: 'modified',
+        doc: {
+          id: 'f1',
+          exists: true,
+          data: () => ({...base, ...remote, updatedAt: detectedAt + 5_000}),
+        },
+      },
+    ],
+  });
+  await settle();
+  const [conflict] = engine.getConflicts();
+  // Control: a real conflict on the four editable fields.
+  expect(conflict.differingFields).toEqual([
+    'note',
+    'category',
+    'rating',
+    'tags',
+  ]);
+  const resolveSpy = jest.spyOn(engine, 'resolveConflict');
+  return {engine, localStore, conflict, resolveSpy};
+}
+
+/** Open «Combinar»; the merge boxes by field. */
+async function abrirCombinar(fields: readonly string[]) {
+  const screen = render(<ConflictsScreen />);
+  await settle();
+  fireEvent.press(screen.getByLabelText(t.conflicts.merge));
+  await settle();
+  const inputs = screen.getAllByPlaceholderText(t.conflicts.mergePlaceholder);
+  const box = (f: string) => inputs[fields.indexOf(f)];
+  return {screen, box};
+}
+
+async function guardar(screen: ReturnType<typeof render>) {
+  fireEvent.press(screen.getByText(t.conflicts.saveMerge));
+  await settle();
+  await act(async () => {
+    await mockEngine!.__flushForTests();
+  });
+  await settle();
+}
+
+function editables(d: Fav | undefined) {
+  if (!d) return null;
+  return {note: d.note, category: d.category, rating: d.rating, tags: d.tags};
+}
+
+function lastPushed() {
+  const p = mockSets.filter(s => s.path === PATH && s.id === 'f1');
+  return p.length ? editables(p[p.length - 1].data as Fav) : null;
+}
+
+beforeEach(async () => {
+  await AsyncStorage.clear();
+  mockSnapshotCbs.clear();
+  mockSets.length = 0;
+  mockToast.success.mockClear();
+  mockToast.error.mockClear();
+});
+
+afterEach(() => {
+  mockEngine?.stop();
+  mockEngine = null;
+});
+
+describe('R9-469 — «Combinar» guarda cada campo con el tipo del campo', () => {
+  it('«Guardar» sin tocar: la nota vacía sigue `null`, las colecciones `[]`, el puntaje el número', async () => {
+    const {localStore, conflict, resolveSpy} = await conflicto(
+      {note: null, category: 'promise', rating: 3, tags: []},
+      {note: 'nota del otro', category: 'prayer', rating: 5, tags: ['Paz']},
+    );
+    const {screen, box} = await abrirCombinar(conflict.differingFields);
+    // El borrador arranca con el valor REAL: vacío si es vacío.
+    const borrador = ['note', 'category', 'rating', 'tags'].map(
+      f => box(f).props.value,
+    );
+
+    await guardar(screen);
+
+    const esperado = {note: null, category: 'promise', rating: 3, tags: []};
+    expect({
+      borrador,
+      motor: editables(resolveSpy.mock.calls[0]?.[2] as Fav),
+      local: editables(localStore.get('f1')),
+      subido: lastPushed(),
+    }).toEqual({
+      borrador: ['', 'promise', '3', ''],
+      motor: esperado,
+      local: esperado,
+      subido: esperado,
+    });
+    expect(resolveSpy.mock.calls[0]?.slice(0, 2)).toEqual([
+      'favorites__f1',
+      'merge',
+    ]);
+  });
+
+  it('R9-546 — una colección con coma sigue siendo UNA al guardar, sin tocar su cuadro', async () => {
+    const {localStore, conflict, resolveSpy} = await conflicto(
+      {
+        note: 'nota mía',
+        category: 'promise',
+        rating: 3,
+        tags: ['Fe, esperanza'],
+      },
+      {note: 'nota del otro', category: 'prayer', rating: 5, tags: []},
+    );
+    const {screen, box} = await abrirCombinar(conflict.differingFields);
+    fireEvent.changeText(box('note'), 'nota combinada');
+
+    await guardar(screen);
+
+    expect({
+      motor: (resolveSpy.mock.calls[0]?.[2] as Fav | undefined)?.tags,
+      local: localStore.get('f1')?.tags,
+      subido: lastPushed()?.tags,
+    }).toEqual({
+      motor: ['Fe, esperanza'],
+      local: ['Fe, esperanza'],
+      subido: ['Fe, esperanza'],
+    });
+  });
+
+  it('lo escrito sale con el tipo del campo: texto, texto vaciado, lista por líneas, número aunque aquí fuera `null`', async () => {
+    const {conflict, resolveSpy} = await conflicto(
+      // Un puntaje `null` (un registro viejo): el tipo no puede salir de aquí.
+      {
+        note: 'nota mía',
+        category: 'promise',
+        rating: null,
+        tags: ['Fe, esperanza'],
+      },
+      {note: 'nota del otro', category: 'prayer', rating: 5, tags: ['Paz']},
+    );
+    const {screen, box} = await abrirCombinar(conflict.differingFields);
+    fireEvent.changeText(box('note'), '   ');
+    fireEvent.changeText(box('category'), 'prayer');
+    fireEvent.changeText(box('rating'), '4');
+    fireEvent.changeText(box('tags'), 'Fe, esperanza\n Paz \n\n');
+
+    await guardar(screen);
+
+    expect(editables(resolveSpy.mock.calls[0]?.[2] as Fav)).toEqual({
+      note: null,
+      category: 'prayer',
+      rating: 4,
+      tags: ['Fe, esperanza', 'Paz'],
+    });
+    expect(mockToast.success).toHaveBeenCalledWith(t.conflicts.resolvedToast);
+  });
+
+  it('vaciar el puntaje no manda `0`: avisa, no resuelve y no sube nada', async () => {
+    const {engine, conflict, resolveSpy} = await conflicto(
+      {note: 'nota mía', category: 'promise', rating: 3, tags: []},
+      {note: 'nota del otro', category: 'prayer', rating: 5, tags: ['Paz']},
+    );
+    const {screen, box} = await abrirCombinar(conflict.differingFields);
+    fireEvent.changeText(box('rating'), '');
+
+    await guardar(screen);
+
+    expect({
+      motor: resolveSpy.mock.calls.map(c => (c[2] as Fav | undefined)?.rating),
+      aviso: mockToast.error.mock.calls.map(c => c[0]),
+      subido: lastPushed(),
+      sigue: engine.getConflicts().map(c => c.id),
+    }).toEqual({
+      motor: [],
+      aviso: [t.conflicts.mergeInvalidRating],
+      subido: null,
+      sigue: ['favorites__f1'],
+    });
+  });
+});

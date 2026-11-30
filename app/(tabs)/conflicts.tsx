@@ -61,6 +61,82 @@ function formatValue(value: unknown): string {
 
 type Fields = Record<string, unknown>;
 
+/**
+ * R9-469 — what each editable field of the merge box holds, by collection
+ * and field (the shapes `favoriteToRemote`, `highlightToRemote` and
+ * `noteToRemote` push). The draft is parsed back by the FIELD's kind, not by
+ * the value this phone happens to have: a `null` note used to come back as
+ * the text «—», a `null` rating as a string.
+ *  - `optionalText`: an emptied box is `null` (no note, no category).
+ *  - `list`: one item per line, so a collection named «Fe, esperanza» stays
+ *    one collection (R9-546).
+ *  - `rating`: an integer 1–5; anything else is refused (the favorites table
+ *    has `CHECK (rating >= 1 AND rating <= 5)`).
+ */
+type FieldKind = 'text' | 'optionalText' | 'list' | 'rating' | 'number';
+const FIELD_KINDS: Record<string, Record<string, FieldKind>> = {
+  favorites: {
+    note: 'optionalText',
+    category: 'text',
+    rating: 'rating',
+    tags: 'list',
+  },
+  highlights: {color: 'text', category: 'optionalText', note: 'optionalText'},
+  notes: {note: 'text', text: 'text'},
+};
+
+function fieldKind(
+  collection: string,
+  field: string,
+  hint: unknown,
+): FieldKind {
+  const known = FIELD_KINDS[collection]?.[field];
+  if (known) return known;
+  if (Array.isArray(hint)) return 'list';
+  if (typeof hint === 'number') return 'number';
+  return 'optionalText';
+}
+
+/** R9-469 — the REAL value as editable text: empty when there is none. */
+function draftText(value: unknown): string {
+  if (value == null) return '';
+  if (Array.isArray(value)) return value.join('\n');
+  if (typeof value === 'object') return formatValue(value);
+  return String(value);
+}
+
+/** R9-469 — the draft back to a value of the field's kind; `invalid` when
+ *  the screen must not send it. */
+function parseDraft(
+  kind: FieldKind,
+  draft: string,
+  current: unknown,
+): {ok: true; value: unknown} | {ok: false} {
+  const trimmed = draft.trim();
+  switch (kind) {
+    case 'list':
+      return {
+        ok: true,
+        value: draft
+          .split('\n')
+          .map(s => s.trim())
+          .filter(Boolean),
+      };
+    case 'rating':
+      return /^[1-5]$/.test(trimmed)
+        ? {ok: true, value: Number(trimmed)}
+        : {ok: false};
+    case 'number': {
+      const n = Number(trimmed);
+      return {ok: true, value: trimmed === '' || Number.isNaN(n) ? current : n};
+    }
+    case 'optionalText':
+      return {ok: true, value: trimmed === '' ? null : draft};
+    default:
+      return {ok: true, value: draft};
+  }
+}
+
 /** R9-160 — the other device deleted the doc while the conflict waited. */
 function theirsDeleted(c: ConflictRecord): boolean {
   return c.remoteVersion.deleted === true;
@@ -179,7 +255,7 @@ export default function ConflictsScreen() {
     if (!current) return;
     const draft: Record<string, string> = {};
     for (const f of c.differingFields) {
-      draft[f] = formatValue(current[f]);
+      draft[f] = draftText(current[f]);
     }
     setMergeDraft(draft);
     setMergingId(c.id);
@@ -217,20 +293,21 @@ export default function ConflictsScreen() {
     if (!current) return;
     const merged: Record<string, unknown> = {...current};
     for (const [k, v] of Object.entries(mergeDraft)) {
-      // Only a type hint for parsing the text back; the value is the draft.
-      const original = current[k] ?? mergingConflict.localVersion[k];
-      if (Array.isArray(original)) {
-        // Comma-separated string back to array (trims empties).
-        merged[k] = v
-          .split(',')
-          .map(s => s.trim())
-          .filter(Boolean);
-      } else if (typeof original === 'number') {
-        const n = Number(v);
-        merged[k] = Number.isNaN(n) ? original : n;
-      } else {
-        merged[k] = v;
+      // R9-469 — a box that still says what the field holds now keeps the
+      // value itself, with its type (a `null`, an empty list, a collection
+      // name with a comma).
+      if (v === draftText(current[k])) continue;
+      const kind = fieldKind(
+        mergingConflict.collection,
+        k,
+        current[k] ?? mergingConflict.localVersion[k],
+      );
+      const parsed = parseDraft(kind, v, current[k]);
+      if (!parsed.ok) {
+        toast.error(t.conflicts.mergeInvalidRating);
+        return;
       }
+      merged[k] = parsed.value;
     }
     try {
       await syncCtx.engine.resolveConflict(
@@ -473,6 +550,16 @@ export default function ConflictsScreen() {
                       },
                     ]}
                   />
+                  {fieldKind(
+                    mergingConflict.collection,
+                    f,
+                    mineOf(mergingConflict)[f],
+                  ) === 'list' ? (
+                    <Text
+                      style={[styles.fieldHint, {color: colors.textTertiary}]}>
+                      {t.conflicts.mergeListHint}
+                    </Text>
+                  ) : null}
                   <Text
                     style={[styles.fieldHint, {color: colors.textTertiary}]}>
                     {t.conflicts.mineHint}:{' '}
