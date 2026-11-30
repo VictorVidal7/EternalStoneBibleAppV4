@@ -1922,6 +1922,15 @@ export default function PrepTableScreen() {
   const handleShareStudy = useCallback(async () => {
     if (!table) return;
     haptics.tap();
+    // R9-716 — only the sections of the template on screen. The entry can
+    // hold sections of another template (a restore of sections with no
+    // template, read under the one picked): they stay on disk, untouched,
+    // but they are not shown, so they do not travel, and the cap below is
+    // not measured on text the user can neither see nor shorten.
+    const shown: Partial<Record<PrepSection, string>> = {};
+    for (const section of templateSections) {
+      if (drafts[section] !== undefined) shown[section] = drafts[section];
+    }
     const bundle = makeStudyBundle(
       {
         bookId: table.bookId,
@@ -1930,13 +1939,13 @@ export default function PrepTableScreen() {
         endVerse: table.endVerse,
       },
       undefined,
-      drafts,
+      shown,
     );
     // R9-640 (the guard of R9-511): the bundle caps the notes (4 000 each,
     // 20 000 in all). If it left any text out, don't share a cut study —
     // say how much is over. The same toast as the devotional's (an error,
     // 5 s, at most four lines; the toast's own cap is six, R9-638).
-    const dropped = studyNotesDropped(drafts, bundle);
+    const dropped = studyNotesDropped(shown, bundle);
     if (dropped > 0) {
       toast.show({
         message: t.together.shareStudyNotesOverLimit.replace(
@@ -1954,7 +1963,7 @@ export default function PrepTableScreen() {
       .replace('{{passage}}', passageLabel)
       .replace('{{link}}', link);
     Share.share({message}).catch(() => undefined);
-  }, [table, drafts, passageLabel, t, toast]);
+  }, [table, drafts, templateSections, passageLabel, t, toast]);
 
   const renderHelpsForSection = (section: PrepSection) => {
     if (section === 'context' && intro) {

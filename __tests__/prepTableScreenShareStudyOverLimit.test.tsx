@@ -192,3 +192,51 @@ describe('R9-640 — the Mesa does not share a study the link would cut', () => 
     screen.unmount();
   }, 30000);
 });
+
+describe('R9-716 — only the sections of the template on screen travel', () => {
+  const p = translations.es.prepTable;
+  const TENSION = p.sections.tension.label;
+  const INTERPRETATION = p.sections.interpretation.label;
+
+  it('a hidden section of another template: not shared, not measured for the cap, kept on disk', async () => {
+    // The entry is narrative, and holds `interpretation` (expository only)
+    // too: what a restore of sections with no template, read under the
+    // template picked, leaves behind.
+    const hidden = 'Oculto. '.repeat(562) + 'Fin'; // 4 499
+    expect(hidden.length).toBeGreaterThan(4000);
+    await savePrepNote(KEY, 'tension', 'La tensión', undefined, 'narrative');
+    await savePrepNote(KEY, 'interpretation', hidden);
+    expect(await getPrepNotes(KEY)).toMatchObject({
+      template: 'narrative',
+      sections: {tension: 'La tensión', interpretation: hidden},
+    });
+    const screen = render(
+      <PremiumProvider>
+        <PrepTableScreen />
+      </PremiumProvider>,
+    );
+    await screen.findByText('Juan 3:16');
+    // Control: the narrative template is on screen; `interpretation` is not.
+    expect(screen.getByLabelText(TENSION).props.value).toBe('La tensión');
+    expect(screen.queryByLabelText(INTERPRETATION)).toBeNull();
+
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(tg.shareStudy));
+    });
+    // Pre-fix: the toast «sobran 499 caracteres», for text not on screen.
+    expect(mockToast.show).not.toHaveBeenCalled();
+    expect(shareSpy).toHaveBeenCalledTimes(1);
+    const message: string = shareSpy.mock.calls[0][0].message;
+    const link = message.match(/https:\/\/\S+/)?.[0] ?? '';
+    const decoded = decodeTogetherParam(extractSharedLinkPayload(link));
+    expect(decoded.ok).toBe(true);
+    if (decoded.ok && decoded.bundle.t === 'study') {
+      expect(decoded.bundle.n).toEqual({tension: 'La tensión'});
+    } else {
+      throw new Error('not a study bundle');
+    }
+    // The hidden section stays on disk, untouched.
+    expect((await getPrepNotes(KEY)).sections.interpretation).toBe(hidden);
+    screen.unmount();
+  }, 30000);
+});
