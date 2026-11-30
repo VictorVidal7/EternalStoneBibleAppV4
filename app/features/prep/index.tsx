@@ -538,6 +538,15 @@ export default function PrepTableScreen() {
   const [template, setTemplate] = useState<PrepTemplateId>(
     DEFAULT_PREP_TEMPLATE,
   );
+  /**
+   * R9-721 — the passage whose template is on screen (the one a read set it
+   * for). A re-read that puts ANOTHER passage's notes on screen sets that
+   * passage's template, the stored one or the default: keeping the one on
+   * screen painted a range with no stored template in the template of the
+   * passage before, and its `load()` then swapped it to the default under
+   * what was typed, which stayed on disk in a section no longer shown.
+   */
+  const templatePassageRef = useRef<string | null>(null);
   // This entry's own ordered section-id list + which of its ids plays
   // "interpretation"'s role — every call site below resolves through these
   // two instead of importing `PREP_SECTIONS` directly, so a template choice
@@ -828,6 +837,7 @@ export default function PrepTableScreen() {
         // resolves to THAT entry's own stored template — never carries over
         // a stale pick.
         setTemplate(saved.template ?? DEFAULT_PREP_TEMPLATE);
+        templatePassageRef.current = table.passageKey;
       }
       setVersionLabel(versionAbbrev(version));
       setLoadedLangVersion(version);
@@ -940,7 +950,14 @@ export default function PrepTableScreen() {
           // yet (picking narrativo, then navigating to insert an
           // illustration before typing a word, must not silently revert the
           // pick to 'expository' on return).
-          if (saved.template) setTemplate(saved.template);
+          // R9-721 — that holds for the passage whose template is on screen.
+          // Another passage's notes (the range moved, its load not landed)
+          // come with THEIR template, the stored one or the default, as the
+          // load will set it: not the template of the passage before.
+          if (templatePassageRef.current !== key) {
+            setTemplate(saved.template ?? DEFAULT_PREP_TEMPLATE);
+            templatePassageRef.current = key;
+          } else if (saved.template) setTemplate(saved.template);
           // R9-702 (revisor I) — and the self-review: signing in keeping the
           // local Mesa joins it into the account's AFTER the account change
           // reloaded the screen, while it waits under Settings. Back on it,
@@ -1499,7 +1516,11 @@ export default function PrepTableScreen() {
               account: accountRun,
               synced: syncedFrom(key, saved),
             });
-            if (saved.template) setTemplate(saved.template);
+            // R9-721 — the same rule as the focus re-read.
+            if (templatePassageRef.current !== key) {
+              setTemplate(saved.template ?? DEFAULT_PREP_TEMPLATE);
+              templatePassageRef.current = key;
+            } else if (saved.template) setTemplate(saved.template);
           })
           // The store logged it; the fields keep what they show (R9-600).
           .catch(() => undefined);
