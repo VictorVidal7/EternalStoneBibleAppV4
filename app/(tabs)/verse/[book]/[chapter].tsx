@@ -2086,6 +2086,15 @@ export default function VerseReadingScreen() {
     void startAudioPlayback({announceResume: false});
   }, [audioResume, isPremium, loading, verses, displayedLocation]);
 
+  // R9-621 — the status bar sits on the reading surface: it follows the
+  // reading theme, not the app's (nobody set it: always white icons). Only
+  // while focused: a screen pushed on top gets its own back. Shared by the
+  // loading view (painted with the reading background too), so entering the
+  // reader or changing chapter doesn't flash the white default.
+  const readerStatusBar = screenFocused ? (
+    <StatusBar barStyle={readerIsDark ? 'light-content' : 'dark-content'} />
+  ) : null;
+
   if (!bookInfo || loading) {
     return (
       <View
@@ -2093,6 +2102,7 @@ export default function VerseReadingScreen() {
           styles.loadingContainer,
           {backgroundColor: effectiveColors.background},
         ]}>
+        {readerStatusBar}
         <ActivityIndicator size="large" color={effectiveColors.primary} />
       </View>
     );
@@ -2100,12 +2110,7 @@ export default function VerseReadingScreen() {
 
   return (
     <>
-      {/* R9-621 — the status bar sits on the reading surface: it follows the
-          reading theme, not the app's (nobody set it: always white icons).
-          Only while focused: a screen pushed on top gets its own back. */}
-      {screenFocused && (
-        <StatusBar barStyle={readerIsDark ? 'light-content' : 'dark-content'} />
-      )}
+      {readerStatusBar}
       <Stack.Screen
         options={{
           title: `${localizedBookName} ${chapterNum}`,

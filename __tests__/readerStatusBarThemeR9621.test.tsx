@@ -19,7 +19,7 @@
  * that Android paints the icons dark (emulator).
  */
 import {act, render} from '@testing-library/react-native';
-import {StatusBar} from 'react-native';
+import {ActivityIndicator, StatusBar} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {DatabaseSync} from 'node:sqlite';
 
@@ -325,6 +325,50 @@ describe('R9-621 — the reader’s status bar follows the reading theme', () =>
       mockBlurs.splice(0).forEach(blur => blur());
     });
     await settle(5);
+    expect(barStyles(r)).toEqual([]);
+    r.unmount();
+  });
+});
+
+// Revisor D (S195): the LOADING view (entering the reader, and every chapter
+// change) mounted no StatusBar, so the icons fell back to the white default
+// over the reading background (dark → white → dark on Papel). The chapter
+// query never answers here: the reader stays in its loading view.
+describe('R9-621 — the reader’s loading view also sets the status bar', () => {
+  beforeEach(() => {
+    jest
+      .spyOn(bibleDB, 'getChapter')
+      .mockReturnValue(new Promise<never>(() => {}));
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  const isLoading = (r: ReturnType<typeof render>) =>
+    r.UNSAFE_queryAllByType(ActivityIndicator).length > 0;
+
+  it('loading, Papel on a dark app (cream background): dark icons', async () => {
+    const r = await mountReader('dark', 'paper');
+    expect(isLoading(r)).toBe(true);
+    expect(barStyles(r)).toEqual(['dark-content']);
+    r.unmount();
+  });
+
+  it('loading, Noche on a light app (near-black background): light icons', async () => {
+    const r = await mountReader('light', 'night');
+    expect(isLoading(r)).toBe(true);
+    expect(barStyles(r)).toEqual(['light-content']);
+    r.unmount();
+  });
+
+  it('loading and blurred: the reader’s own style steps aside', async () => {
+    const r = await mountReader('dark', 'paper');
+    expect(isLoading(r)).toBe(true);
+    expect(barStyles(r)).toEqual(['dark-content']);
+    expect(mockBlurs.length).toBeGreaterThan(0);
+    await act(async () => {
+      mockBlurs.splice(0).forEach(blur => blur());
+    });
+    await settle(5);
+    expect(isLoading(r)).toBe(true);
     expect(barStyles(r)).toEqual([]);
     r.unmount();
   });
