@@ -430,23 +430,103 @@ describe('the bytes are checked against the manifest before they are imported (R
     expect(await AsyncStorage.getItem(packVersionKey('WEB'))).toBe(WEB_SHA_NEW);
   });
 
-  it('forgives only a mismatch: any other failure updating a booted browser still fails the boot', async () => {
-    // Decided for bytes that do not verify, and only for those. A pack that
-    // does not arrive at all fails exactly as it did before R9-109.
+  // R9-173 — decided in the 25: a pack that does not arrive (a 404 while a
+  // publish is half up, the network gone) is forgiven like a mismatch on a
+  // browser that already reads it. It used to fail the boot.
+  it.each([
+    ['a 404', 'Web pack fetch failed (rvr1960.sqlite): HTTP 404'],
+    ['the network down', 'Failed to fetch'],
+  ])(
+    'forgives a pack that does not arrive (%s) on a booted browser: keeps its text, warns, retries next start',
+    async (_case, message) => {
+      await seedBootedOnOldRvr();
+      const fetchMock = installFetchMock(
+        {kind: 'ok', manifest: buildManifest()},
+        {'rvr1960.sqlite': null},
+      );
+      if (message === 'Failed to fetch') {
+        const served = fetchMock.getMockImplementation()!;
+        fetchMock.mockImplementation(async (input: unknown) => {
+          if (String(input).endsWith('rvr1960.sqlite')) {
+            throw new TypeError('Failed to fetch');
+          }
+          return served(input);
+        });
+      }
+
+      await expect(initializeBibleData()).resolves.toBeUndefined();
+
+      expect(packFilesFetched(fetchMock)).toEqual(['rvr1960.sqlite']);
+      expect(mockDeserializeDatabaseAsync).not.toHaveBeenCalled();
+      expect(mockInsertVerses).not.toHaveBeenCalled();
+      expect(await AsyncStorage.getItem(packLoadedKey('RVR1960'))).toBe('true');
+      expect(await AsyncStorage.getItem(packVersionKey('RVR1960'))).toBe(
+        RVR_SHA_OLD,
+      );
+      // Not the error screen: one warning naming the version kept and why.
+      expect(errorSpy).not.toHaveBeenCalled();
+      const warned = warnSpy.mock.calls.map(args => args.map(String).join(' '));
+      expect(warned).toEqual([
+        expect.stringContaining(
+          `Keeping the RVR1960 text this browser already has (stored version ${RVR_SHA_OLD})`,
+        ),
+      ]);
+      expect(warned[0]).toContain(message);
+
+      // The next start downloads it again, and imports it.
+      const next = installFetchMock({kind: 'ok', manifest: buildManifest()});
+      await initializeBibleData();
+      expect(packFilesFetched(next)).toEqual(['rvr1960.sqlite']);
+      expect(await AsyncStorage.getItem(packVersionKey('RVR1960'))).toBe(
+        RVR_SHA,
+      );
+    },
+  );
+
+  it('does NOT forgive a failure half-way through inserting the pack: mixed text still fails the boot', async () => {
+    // Two chunks of rows: the first goes in, the second fails. The browser now
+    // holds part of the old text and part of the new.
     await seedBootedOnOldRvr();
+    installFetchMock({kind: 'ok', manifest: buildManifest()});
+    mockGetAllAsync.mockResolvedValueOnce(
+      Array.from({length: 1500}, (_, i) => ({
+        book_id: 1,
+        book_name: 'Genesis',
+        chapter: 1 + Math.floor(i / 50),
+        verse: 1 + (i % 50),
+        text: `verse ${i}`,
+      })),
+    );
+    mockInsertVerses
+      .mockImplementationOnce(async () => undefined)
+      .mockImplementationOnce(async () => {
+        throw new Error('disk I/O error');
+      });
+
+    await expect(initializeBibleData()).rejects.toThrow('disk I/O error');
+
+    expect(mockInsertVerses).toHaveBeenCalledTimes(2);
+    expect(warnSpy).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(await AsyncStorage.getItem(packVersionKey('RVR1960'))).toBe(
+      RVR_SHA_OLD,
+    );
+  });
+
+  it('a browser without the pack still fails the boot on a 404, with the same error as before', async () => {
     installFetchMock(
       {kind: 'ok', manifest: buildManifest()},
       {'rvr1960.sqlite': null},
     );
 
-    await expect(initializeBibleData()).rejects.toThrow(
+    const boot = initializeBibleData();
+    await expect(boot).rejects.toThrow(
       'Web pack fetch failed (rvr1960.sqlite): HTTP 404',
     );
-
+    await expect(boot).rejects.toBeInstanceOf(Error);
+    expect((await boot.catch(e => e)).constructor).toBe(Error);
     expect(warnSpy).not.toHaveBeenCalled();
-    expect(await AsyncStorage.getItem(packVersionKey('RVR1960'))).toBe(
-      RVR_SHA_OLD,
-    );
+    expect(await AsyncStorage.getItem(packLoadedKey('RVR1960'))).toBeNull();
   });
 
   it('imports a matching pack exactly as before (the control)', async () => {
@@ -662,6 +742,33 @@ describe('R9-620 — the web loaders have a deadline that does not cut a slow, l
     expect(boot.state).toBe('rejected');
     expect(String(boot.error)).toContain('timed out');
     expect(mockDeserializeDatabaseAsync).not.toHaveBeenCalled();
+  });
+
+  it('R9-173 — the same silent pack on a browser that already reads it: kept after the window, not the error screen', async () => {
+    await AsyncStorage.setItem(packLoadedKey('RVR1960'), 'true');
+    await AsyncStorage.setItem(packVersionKey('RVR1960'), 'old-rvr-hash');
+    await AsyncStorage.setItem(packLoadedKey('WEB'), 'true');
+    await AsyncStorage.setItem(packVersionKey('WEB'), WEB_SHA);
+    global.fetch = jest.fn(async (input: unknown) =>
+      String(input).endsWith('web-bootstrap.json')
+        ? manifestResponse()
+        : new Promise(() => {}),
+    ) as unknown as typeof fetch;
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const boot = track(initializeBibleData());
+    await jest.advanceTimersByTimeAsync(WEB_PACK_STALL_MS);
+    expect(boot.state).toBe('resolved');
+    expect(errorSpy).not.toHaveBeenCalled();
+    expect(warnSpy.mock.calls.map(a => a.map(String).join(' '))).toEqual([
+      expect.stringContaining('timed out'),
+    ]);
+    expect(await AsyncStorage.getItem(packVersionKey('RVR1960'))).toBe(
+      'old-rvr-hash',
+    );
+    errorSpy.mockRestore();
+    warnSpy.mockRestore();
   });
 
   it('a pack that keeps arriving slowly is NOT cut, even when the whole download outlasts the window', async () => {

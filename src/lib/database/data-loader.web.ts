@@ -65,6 +65,19 @@ interface PackRow {
 class WebPackMismatchError extends Error {}
 
 /**
+ * R9-173 — the pack did not arrive: the network, an HTTP error (a 404 while a
+ * publish is half up) or WEB_PACK_STALL_MS without a byte. Thrown before
+ * anything is written, so initializeBibleData forgives it like a mismatch
+ * when the browser already holds the pack. `cause` is the error as it came,
+ * and is what a browser without the pack still fails the boot with.
+ */
+class WebPackFetchError extends Error {
+  constructor(readonly cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause));
+  }
+}
+
+/**
  * R9-620 — the plazos of the two fetches here. The manifest is ~1 KB, so a
  * fixed 15 s (the version catalog's, R9-40). A pack is ~4.7 MB: 30 s without
  * a single byte, however long the whole download takes.
@@ -138,20 +151,26 @@ async function importWebPack(
   // connection that is still delivering. Only WEB_PACK_STALL_MS without a
   // byte (or without the headers) aborts it; the error is an ordinary one,
   // the same path as a dropped connection.
-  const bytes = await withStallTimeout(
-    async (signal, progress) => {
-      const res = await fetch(`${WEB_PACKS_BASE_URL}${fileName}`, {signal});
-      progress();
-      if (!res.ok) {
-        throw new Error(
-          `Web pack fetch failed (${fileName}): HTTP ${res.status}`,
-        );
-      }
-      return readBodyBytes(res, progress);
-    },
-    WEB_PACK_STALL_MS,
-    `web pack ${fileName}`,
-  );
+  let bytes: Uint8Array;
+  try {
+    bytes = await withStallTimeout(
+      async (signal, progress) => {
+        const res = await fetch(`${WEB_PACKS_BASE_URL}${fileName}`, {signal});
+        progress();
+        if (!res.ok) {
+          throw new Error(
+            `Web pack fetch failed (${fileName}): HTTP ${res.status}`,
+          );
+        }
+        return readBodyBytes(res, progress);
+      },
+      WEB_PACK_STALL_MS,
+      `web pack ${fileName}`,
+    );
+  } catch (error) {
+    // R9-173 — only the download: a failure from here on is not this one.
+    throw new WebPackFetchError(error);
+  }
 
   if (expectedSha256 !== null) {
     const actualSha256 = sha256Hex(bytes);
@@ -332,7 +351,14 @@ export async function initializeBibleData(
         // and skipping the setItem below leaves the old version stored, so
         // the next start tries again. A browser with no text for it has
         // nothing to keep: that still throws, as does any other failure.
-        if (isLoaded === 'true' && error instanceof WebPackMismatchError) {
+        // R9-173 — a pack that did not arrive (a 404 while a publish is half
+        // up, the network gone) is kept the same way: nothing was written
+        // either. Not a failure while inserting it: the text would be part
+        // old, part new, and that still goes to the error screen.
+        const notWritten =
+          error instanceof WebPackMismatchError ||
+          error instanceof WebPackFetchError;
+        if (isLoaded === 'true' && notWritten) {
           console.warn(
             `⚠️ [web] Keeping the ${pack.versionId} text this browser already ` +
               `has (stored version ${storedVersion ?? 'none'}); the next start ` +
@@ -352,7 +378,10 @@ export async function initializeBibleData(
       );
       console.log(`✅ [web] ${pack.versionId} bootstrap pack imported`);
     }
-  } catch (error) {
+  } catch (caught) {
+    // R9-173 — a pack that did not arrive fails the boot with its own error,
+    // as before.
+    const error = caught instanceof WebPackFetchError ? caught.cause : caught;
     console.error('❌ [web] Bible data initialization error:', error);
     throw error;
   }
