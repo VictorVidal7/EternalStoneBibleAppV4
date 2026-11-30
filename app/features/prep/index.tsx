@@ -71,6 +71,7 @@ import {
   type TopicPassageSuggestion,
 } from '@/features/study/prepTopicSuggest';
 import {
+  bookLangForVersion,
   christLangForVersion,
   formatChristRefLabel,
   parseChristRef,
@@ -506,9 +507,13 @@ export default function PrepTableScreen() {
   );
   const interpSlot = useMemo(() => interpretationSlotFor(template), [template]);
   const [versionLabel, setVersionLabel] = useState('');
-  // R9-478 — the language of the version `load()` resolved: the passage label
-  // follows the text on screen, not the reading version of the moment.
-  const [loadedLang, setLoadedLang] = useState<'es' | 'en' | null>(null);
+  // R9-478 — the version `load()` resolved: the passage label follows the
+  // language of the text on screen, not the reading version of the moment.
+  // R9-649 — the version, not its language: outside the catalog the label
+  // falls back to the interface language (`bookLangForVersion`, at render).
+  const [loadedLangVersion, setLoadedLangVersion] = useState<string | null>(
+    null,
+  );
   // R9-647 — the version `load()` resolved, the one whose text is on
   // screen: «Modo púlpito» forwards it.
   const loadedVersionRef = useRef<string | null>(null);
@@ -755,7 +760,7 @@ export default function PrepTableScreen() {
         setTemplate(saved.template ?? DEFAULT_PREP_TEMPLATE);
       }
       setVersionLabel(versionAbbrev(version));
-      setLoadedLang(lang);
+      setLoadedLangVersion(version);
       loadedVersionRef.current = version;
       hasLoadedRef.current = true;
       setStatus('ready');
@@ -1534,7 +1539,11 @@ export default function PrepTableScreen() {
   const passageLabel = table
     ? formatPassageLabel(
         table,
-        loadedLang ?? (selectedVersion.language === 'es' ? 'es' : 'en'),
+        loadedLangVersion !== null
+          ? bookLangForVersion(loadedLangVersion, language)
+          : selectedVersion.language === 'es'
+            ? 'es'
+            : 'en',
       )
     : '';
   const bookLang = selectedVersion.language === 'es' ? 'es' : 'en';

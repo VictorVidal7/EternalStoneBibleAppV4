@@ -109,6 +109,20 @@ describe('R9-674 — the pulpit header names the book in the language of its tex
     r.unmount();
   });
 
+  // R9-649 — a version the catalog does not know: `christLangForVersion`
+  // fell back to 'en' («John» for a Spanish reader). `bookLangForVersion`
+  // falls back to the interface language (mocked 'es' here).
+  it('R9-649: a forwarded version outside the catalog under a Spanish interface: «Juan 3:16-21»', async () => {
+    mockSelectedVersion = WEB;
+    mockParams = {...PASSAGE, version: 'NOPE'};
+    const r = renderScreen();
+
+    expect((await r.findAllByText(/Texto NOPE 3:16/)).length).toBe(1);
+    expect(r.getByText('Juan 3:16-21')).toBeTruthy();
+    expect(r.queryByText('John 3:16-21')).toBeNull();
+    r.unmount();
+  });
+
   it('control: no version param (a direct deep link) — text and label follow the reading version', async () => {
     mockSelectedVersion = WEB;
     mockParams = {...PASSAGE};

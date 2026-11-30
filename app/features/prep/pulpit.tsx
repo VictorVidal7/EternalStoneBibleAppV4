@@ -50,7 +50,7 @@ import {
   type PrepSection,
 } from '@/features/study/prepTable';
 import {getPrepNotes} from '@/features/study/prepNotesStore';
-import {christLangForVersion} from '@/features/study/christConnections';
+import {bookLangForVersion} from '@/features/study/christConnections';
 import {
   countPrepNotesWords,
   estimateMinutes,
@@ -89,7 +89,7 @@ export default function PulpitModeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const {colors} = useTheme();
-  const {t} = useLanguage();
+  const {t, language} = useLanguage();
   const {selectedVersion} = useBibleVersion();
   const {isPremium} = usePremium();
   const {open: openOfferingSheet} = useOfferingSheet();
@@ -106,10 +106,12 @@ export default function PulpitModeScreen() {
   // else (a direct deep link) the reading version.
   const pulpitVersion = params.version ?? selectedVersion.id;
   // R9-674 — the book name follows that version, as the Mesa's header does
-  // (`loadedLang`, R9-478; the same `christLangForVersion`). It used to read
+  // (`loadedLangVersion`, R9-478; the same `bookLangForVersion`). It used to read
   // the reading version's language: with the Mesa in RVR1960 under a global
   // WEB, «John 3:16-21» sat over the Spanish text.
-  const bookLang = christLangForVersion(pulpitVersion);
+  // R9-649 — outside the catalog it fell back to English for a Spanish
+  // reader: `bookLangForVersion` falls back to the interface language.
+  const bookLang = bookLangForVersion(pulpitVersion, language);
 
   const passage: PrepPassage | null = useMemo(() => {
     const book = params.book;
