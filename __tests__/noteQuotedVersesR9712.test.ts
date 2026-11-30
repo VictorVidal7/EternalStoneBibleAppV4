@@ -82,3 +82,53 @@ describe('quotedVerseNumbers — not certain: null', () => {
     ).toBeNull();
   });
 });
+
+/**
+ * Reviewer L: a verse number counts only at the very start of a line. A
+ * `N. ` inside a verse's text — in the middle of its line, or on a line the
+ * verse's own text broke onto — is not another verse; counting it would put
+ * on the Notes tab a reference the note does not have.
+ */
+describe('quotedVerseNumbers — only a number at the start of a line', () => {
+  it('a «N. » in the middle of a verse’s text is not another verse', () => {
+    const inner = 'Y dijo: en el año 18. de su reinado…';
+    expect(quotedVerseNumbers(`16. ${inner}`, 16, null)).toEqual([16]);
+    // The same text broken onto a second line: that line has no prefix of
+    // its own, so nothing is certain — never [16, 18].
+    expect(
+      quotedVerseNumbers('16. Y dijo:\nen el año 18. de su reinado…', 16, null),
+    ).toBeNull();
+  });
+
+  it('two lines of their own and a «N. » inside: only the two at the start', () => {
+    expect(
+      quotedVerseNumbers(`16. ${V16}\n18. en el año 20. de su reinado`, 16),
+    ).toEqual([16, 18]);
+    // The second verse's text breaks, and the break holds a «20. »: null,
+    // never [16, 18, 20].
+    expect(
+      quotedVerseNumbers(
+        `16. ${V16}\n18. Y dijo:\nen el año 20. de su reinado`,
+        16,
+        null,
+      ),
+    ).toBeNull();
+    // Under a verseEnd the inner number would even fill the run 16-18.
+    expect(
+      quotedVerseNumbers(
+        `16. ${V16}\n17. Y dijo:\nen el año 18. ${V18}`,
+        16,
+        18,
+      ),
+    ).toBeNull();
+  });
+
+  it('a number after spaces or a quote mark is not a prefix: null (as today)', () => {
+    expect(quotedVerseNumbers(` 16. ${V16}`, 16, null)).toBeNull();
+    expect(quotedVerseNumbers(`  16. ${V16}`, 16, null)).toBeNull();
+    expect(quotedVerseNumbers(`«16. ${V16}»`, 16, null)).toBeNull();
+    expect(quotedVerseNumbers(`"16. ${V16}"`, 16, null)).toBeNull();
+    expect(quotedVerseNumbers(`16. ${V16}\n 18. ${V18}`, 16, null)).toBeNull();
+    expect(quotedVerseNumbers(`16. ${V16}\n«18. ${V18}`, 16, null)).toBeNull();
+  });
+});
