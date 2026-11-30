@@ -202,3 +202,84 @@ describe('ConfirmDialog', () => {
     expect(overlayStyle).toBeTruthy();
   });
 });
+
+// S197 F1 — on Android a fixed `lineHeight` does not obey
+// `maxFontSizeMultiplier` (measured in S193 on the offering sheet: a capped
+// letter, but lines from 20 to ~34 dp at font scale 2.0). This card has no
+// scroll: the extra air can push the buttons off the screen. Jest has no
+// layout engine and measures no height: this pins the sizes the native side
+// will draw, modelling the measured behaviour (a scaled Text multiplies its
+// `lineHeight` by the full font scale; a Text with `allowFontScaling={false}`
+// draws what it is given).
+describe('S197 F1 — a 2,0 el interlineado crece con la letra, no más', () => {
+  const {Dimensions, StyleSheet} = require('react-native');
+  const {act} = require('@testing-library/react-native');
+  const original = Dimensions.get('window');
+  const setFontScale = (fontScale: number) =>
+    act(() => {
+      Dimensions.set({
+        window: {...original, fontScale},
+        screen: {...original, fontScale},
+      });
+    });
+  afterEach(() => setFontScale(original.fontScale));
+
+  const drawn = (node: {props: Record<string, unknown>}, os: number) => {
+    const flat = StyleSheet.flatten(node.props.style) as {
+      fontSize: number;
+      lineHeight: number;
+    };
+    if (node.props.allowFontScaling === false) {
+      return {fontSize: flat.fontSize, lineHeight: flat.lineHeight};
+    }
+    const cap = (node.props.maxFontSizeMultiplier as number) ?? Infinity;
+    return {
+      fontSize: flat.fontSize * Math.min(os, cap),
+      lineHeight: flat.lineHeight * os,
+    };
+  };
+
+  const renderDialog = () =>
+    render(
+      <ConfirmDialog
+        visible
+        title="Borrar plan"
+        message="Esto no se puede deshacer."
+        confirmLabel="Borrar"
+        cancelLabel="Cancelar"
+        onConfirm={() => {}}
+        onCancel={() => {}}
+        destructive
+      />,
+    );
+
+  it('a 2,0: mensaje y botones con letra e interlineado topados a 1,6x', () => {
+    setFontScale(2);
+    const view = renderDialog();
+    expect(drawn(view.getByText('Esto no se puede deshacer.'), 2)).toEqual({
+      fontSize: 24,
+      lineHeight: 33.6,
+    });
+    for (const label of ['Borrar', 'Cancelar']) {
+      expect(drawn(view.getByText(label), 2)).toEqual({
+        fontSize: 25.6,
+        lineHeight: 32,
+      });
+    }
+  });
+
+  it('CONTROL a 1,0: los tamaños de siempre', () => {
+    setFontScale(1);
+    const view = renderDialog();
+    expect(drawn(view.getByText('Esto no se puede deshacer.'), 1)).toEqual({
+      fontSize: 15,
+      lineHeight: 21,
+    });
+    for (const label of ['Borrar', 'Cancelar']) {
+      expect(drawn(view.getByText(label), 1)).toEqual({
+        fontSize: 16,
+        lineHeight: 20,
+      });
+    }
+  });
+});
