@@ -607,3 +607,11 @@ además su detalle en `detail/`. Desde la 142, una línea por sesión:
   Fable. 71 commits con pieza, todos rojos sin su arreglo; validate verde (530 suites, 6170 pruebas). De los 23 P1 + P2
   cierran 14; EN PARTE `R9-126` (opción B), `R9-412`, `R9-558`, `R9-136` y cinco P3; aceptados por delegación cinco.
   Nuevos: `R9-661` a `R9-669` (P2) y `R9-670` a `R9-673` (P3). P1 + P2 = 18. Detalle: `detail/S192-ola3.md`.
+- **Sesión 192e y 192f — 2026-11-28.** El emulador tras las olas 1 a 3: se sostienen donde se midieron; `R9-419` hecho
+  en Play Console; `R9-550` desplegado; el dinero, EN PARTE. Nuevos: `R9-674` a `R9-676` (P3). 95 abiertos de 676.
+  Detalle: `detail/S192e-emulador.md`.
+- **Sesión 193 a 193e — 2026-11-28 y 29.** La ola 4 del método rápido (rama `fix/s193-ola4`): 13 carriles y 6
+  correcciones (Fable 5.2 en datos, cuentas, dinero y contenido; Opus 5.5 en el resto), ocho revisores Fable. En `main`
+  `85f038f6` con el OK de Victor; CI verde (555 suites, 6603 pruebas). Handler del canje desplegado. Residuo de dinero
+  `R9-707` aceptado por Victor. P1 + P2 de 18 a 4 (`R9-126`, `R9-135`, `R9-136`, `R9-663`). Nuevos: `R9-677` a
+  `R9-710` (P3). 104 abiertos de 710. Nada medido en vivo. Detalle: `detail/S193-ola4.md`.

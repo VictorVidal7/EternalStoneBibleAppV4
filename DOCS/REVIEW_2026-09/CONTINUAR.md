@@ -146,7 +146,24 @@ once revisores Fable; cierre en la 192b): de los 23 P1 + P2 cierran 14; EN PARTE
 **P1 + P2 = 18, y P1 = 0** (Victor aceptó bajar `R9-126` a P2 el mismo día; `R9-198` viaja con él). **La 192e midió en el emulador** (`detail/S192e-emulador.md`; cierre en la 192f): las olas 1 a 3 se
 sostienen donde se midieron; `R9-419` hecho en Play Console; `R9-550` desplegado (falta `pm get-app-links`); el dinero,
 cumplido EN PARTE (lo sin medir, en `detail/PENDIENTES-EN-VIVO.md`); tres P3 nuevos (`R9-674` a `R9-676`). 95 abiertos
-de 676. **Lo siguiente:** la ola 4 (`_scratch/S193-PROMPT.md`, Fable 5.2 principal, `high`), en otra ventana de 5 h.
+de 676. **La 193 hizo la ola 4** (`detail/S193-ola4.md`; cuatro chats, 193 a 193d; cierre en la 193e): 13 carriles y 6
+correcciones, ocho revisores Fable; en `main` desde el 2026-11-29 (`85f038f6`, CI verde, run `46323147648`) y el
+handler del canje desplegado (`dpl_9S5ECqacMVq296fqR4bFbfDxEVc5`; rollback `dpl_7YGrEdTDNyVRSz6c4oAKqNwLVkF8`).
+**P1 + P2 = 4** (`R9-126`, `R9-135`, `R9-136`, `R9-663`); 104 abiertos de 710 (34 nuevos, todos P3: `R9-677` a
+`R9-710`). Nada se midió en vivo: solo jest; «arreglado» es «en el código, con su prueba vista fallar».
+
+**Lo siguiente (§7, «Cómo se baja de acá a cero»), en este orden:**
+
+1. **La 194: TRIAJE de los P3 abiertos** (`_scratch/S194-PROMPT.md`, Fable 5.2, `high`, sin código). Cada P3 con
+   destino (ola 5, aceptado con su porqué, fusionado por familia, o esperando al emulador o a algo externo); lo que
+   nunca va por defecto (dinero, contenido bíblico o teológico, lo legal, borrar datos), en UNA lista para Victor.
+   Primero `R9-702` y los «por la letra P2» (`R9-687`, `R9-688`, `R9-705`, `R9-706`). Sale la lista de la ola 5.
+2. **La 194e: EMULADOR, con Victor** (`_scratch/S194e-PROMPT.md`). PRIMERO la compuerta de `fromCache: false` (antes de
+   publicar cualquier build); después `R9-135`, `R9-136`, la hoja de ofrenda, un canje real contra el handler nuevo y
+   lo de `detail/PENDIENTES-EN-VIVO.md`, «De la ola 4».
+3. **La ola 5**, de áreas tranquilas (pantallas, contenido, pruebas, textos). Sync y dinero solo por un P2 o por lo
+   que mida el emulador.
+
 Lo de abajo es el registro de antes.
 
 **Qué queda:** `node DOCS/REVIEW_2026-09/tools/validar-estado.cjs.txt`. Al cierre de la 142: 274 abiertos de 573
@@ -1393,6 +1410,14 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   - **`vercel/gift-code-redeem` DESPLEGADO el 2026-11-29:** `dpl_9S5ECqacMVq296fqR4bFbfDxEVc5`; el anterior, para el
     rollback, `dpl_7YGrEdTDNyVRSz6c4oAKqNwLVkF8`. Comprobación 7 de 7; humo 400. Ya se pueden crear códigos con el
     script nuevo (`R9-682` pedía desplegar antes).
+- **Hecho en la 193e (2026-11-29, cierre de la ola 4).**
+  - **Delegada 6, el texto de privacidad publicado (`https://eternalstonebible.github.io/privacidad/`, leído el
+    2026-11-29; igual a `_pages_pub` `70463fb` salvo los fines de línea): NO se toca.** No afirma que cerrar sesión
+    borre del teléfono los datos de la cuenta; dice lo contrario: «El contenido que quede guardado localmente en ese
+    dispositivo no se borra automáticamente (igual que al cerrar sesión)», y en inglés igual. La clave
+    `@auth_google_account_uids` queda dentro de eso.
+  - **Ramas borradas** (`git cherry` vacío y `git branch -d`): las 29 `worktree-agent-*`, `s193-base-c5`,
+    `s193-base-c11` y `fix/s193-ola4`.
 - **Cómo se baja de acá a cero (delegación de Victor del 2026-11-29, la 193d: «lo dejo a tu mejor consideración»;
   Victor puede cambiarlo).** Porqué: en sync y dinero cada arreglo revisado abre casi tantos hallazgos como cierra (la
   ola 4 cerró lo grave y dejó el total plano).
@@ -1478,47 +1503,47 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   - ⚠️ **Carril 8:** `R9-489`: el samaritano 1 ancla cinco versículos (25 a 29); el tope de 3 sigue para las otras 54.
   - **Carril 8:** `R9-450`: el campo se llama `promptsEn`; las pruebas de citas son de subcadena exacta.
   - **Carril 8b:** la etiqueta se ancla con `formatKidsSceneRefLabel`; el barrido cubre las 55 escenas.
-  - **Sin mergear todavía, carril 2b:** esperar al primer snapshot del SERVIDOR, no solo al enganche, y sin plazo.
-  - **Sin mergear todavía, carril 2b:** con el listener en error, lo encolado sube como antes; sin adapter no espera.
-  - **Sin mergear todavía, carril 2b:** lo del otro a menos de 30 s de una edición en cola es ahora un conflicto.
-  - **Sin mergear todavía, carril 2b:** la guarda de `R9-245` va en el mismo commit.
-  - **Sin mergear todavía, carril 2c:** el intento fallido viaja con la entrada repuesta; `landed` también tras
+  - **Carril 2b:** esperar al primer snapshot del SERVIDOR, no solo al enganche, y sin plazo.
+  - **Carril 2b:** con el listener en error, lo encolado sube como antes; sin adapter no espera.
+  - **Carril 2b:** lo del otro a menos de 30 s de una edición en cola es ahora un conflicto.
+  - **Carril 2b:** la guarda de `R9-245` va en el mismo commit.
+  - **Carril 2c:** el intento fallido viaja con la entrada repuesta; `landed` también tras
     `stop()`.
-  - **Sin mergear todavía, carril 2c:** la entrada del respaldo se reconoce por su payload, no por su objeto.
-  - ⚠️ **Sin mergear todavía, carril 3:** `R9-666`: la señal es «un `logIn` CONTESTÓ para otro uid»; el descarte da
+  - **Carril 2c:** la entrada del respaldo se reconoce por su payload, no por su objeto.
+  - ⚠️ **Carril 3:** `R9-666`: la señal es «un `logIn` CONTESTÓ para otro uid»; el descarte da
     `error`.
-  - ⚠️ **Sin mergear todavía, carril 3:** `R9-667`: sin `logIn` (`$RCAnonymousID`), la tienda se llama como antes;
+  - ⚠️ **Carril 3:** `R9-667`: sin `logIn` (`$RCAnonymousID`), la tienda se llama como antes;
     sin plazo propio.
-  - ⚠️ **Sin mergear todavía, carril 3:** `R9-670`: el «Cerrar» a los 30 s; el toast tardío, solo el título; el aviso,
+  - ⚠️ **Carril 3:** `R9-670`: el «Cerrar» a los 30 s; el toast tardío, solo el título; el aviso,
     una apertura.
-  - ⚠️ **Sin mergear todavía, carril 3:** `R9-670`: tras un plazo vencido el canje sigue `success`; el plazo, en el
+  - ⚠️ **Carril 3:** `R9-670`: tras un plazo vencido el canje sigue `success`; el plazo, en el
     servicio.
-  - **Sin mergear todavía, carril 9:** M7: la prueba cubre el lector y la función pura.
-  - **Sin mergear todavía, carril 9:** `R9-674`: `christLangForVersion`, como la Mesa (fuera del catálogo da inglés:
+  - **Carril 9:** M7: la prueba cubre el lector y la función pura.
+  - **Carril 9:** `R9-674`: `christLangForVersion`, como la Mesa (fuera del catálogo da inglés:
     `R9-649`).
-  - **Sin mergear todavía, carril 9:** `R9-675`: se mantienen `adjustsFontSizeToFit`, dos líneas y 0,8; solo se suma
+  - **Carril 9:** `R9-675`: se mantienen `adjustsFontSizeToFit`, dos líneas y 0,8; solo se suma
     el ancho.
-  - ⚠️ **Sin mergear todavía, carril 9:** `R9-676`: el monto a 18 dp fijos; sin `minHeight` en el scroll (`R9-418`).
-  - ⚠️ **Sin mergear todavía, carril 10:** la celda nueva contesta 409 `already_redeemed`; solo `true` booleano es
+  - ⚠️ **Carril 9:** `R9-676`: el monto a 18 dp fijos; sin `minHeight` en el scroll (`R9-418`).
+  - ⚠️ **Carril 10:** la celda nueva contesta 409 `already_redeemed`; solo `true` booleano es
     entregado.
-  - ⚠️ **Sin mergear todavía, carril 10:** el reclamo reescribe `granted: false`; la marca exige la cuenta dueña.
-  - ⚠️ **Sin mergear todavía, carril 10:** plazo del grant, 8 s; `revoke` sigue sin borrar un reservado (sin
+  - ⚠️ **Carril 10:** el reclamo reescribe `granted: false`; la marca exige la cuenta dueña.
+  - ⚠️ **Carril 10:** plazo del grant, 8 s; `revoke` sigue sin borrar un reservado (sin
     `--force`).
-  - **Sin mergear todavía, carril 10:** `functions/src/index.ts`, solo el cartel; el script se abre con
+  - **Carril 10:** `functions/src/index.ts`, solo el cartel; el script se abre con
     `require.main`.
-  - ⚠️ **Sin mergear todavía, carril 11:** ante un 409 con entitlement, `redeemCode.alreadyPremiumToast`, sin clave
+  - ⚠️ **Carril 11:** ante un 409 con entitlement, `redeemCode.alreadyPremiumToast`, sin clave
     nueva, y cierra.
-  - ⚠️ **Sin mergear todavía, carril 11:** sin entitlement tras un plazo vencido, el aviso de hoy, no
+  - ⚠️ **Carril 11:** sin entitlement tras un plazo vencido, el aviso de hoy, no
     `notConfirmedToast`.
-  - ⚠️ **Sin mergear todavía, carril 11:** la relectura va siempre tras un 409; un solo bloque de enlace para los dos.
-  - ⚠️ **Sin mergear todavía, carril 12:** D2: el cambio de cuenta en frío lo dice el SDK (`getAppUserID()`), sin
+  - ⚠️ **Carril 11:** la relectura va siempre tras un 409; un solo bloque de enlace para los dos.
+  - ⚠️ **Carril 12:** D2: el cambio de cuenta en frío lo dice el SDK (`getAppUserID()`), sin
     esperarlo.
-  - ⚠️ **Sin mergear todavía, carril 12:** D2: sin palabra del SDK, o con `$RCAnonymousID`, se descarta como antes.
-  - ⚠️ **Sin mergear todavía, carril 12:** D2: el descarte se suelta para toda respuesta del mismo cliente
+  - ⚠️ **Carril 12:** D2: sin palabra del SDK, o con `$RCAnonymousID`, se descarta como antes.
+  - ⚠️ **Carril 12:** D2: el descarte se suelta para toda respuesta del mismo cliente
     (`R9-684`).
-  - ⚠️ **Sin mergear todavía, carril 12:** D7: `alreadyOwned` solo si los extras llegaron, o un `logIn` se aplicó, en
+  - ⚠️ **Carril 12:** D7: `alreadyOwned` solo si los extras llegaron, o un `logIn` se aplicó, en
     la espera.
-  - **Sin mergear todavía, carril 12:** D10: cambió la prueba nombrada y sumó una hermana con el camino viejo.
+  - **Carril 12:** D10: cambió la prueba nombrada y sumó una hermana con el camino viejo.
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
@@ -1535,8 +1560,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   - **`R9-687` (I-3) y `R9-688` (I-4):** lo retenido puede subir a la cuenta de otro «Migrar»; y sube sin comparar
     relojes, lápidas incluidas (con el 2b, solo lo retenido más nuevo que la nube). P3 por probabilidad; por la
     letra, P2.
-  - ⚠️ **Un dato del handler (no una decisión):** ¿revocaste a mano en RevenueCat el entitlement de algún código de
-    regalo viejo? Sí o no, y cuál. Si sí, antes de desplegar va `granted: true` (boolean) en ese `giftCodes/<código>`.
+  - **Cambiar la contraseña de la cuenta de prueba** (se pegó en el chat en la 192e). Antes de la 194e.
   - ⚠️ **Los textos nuevos de dinero, antes de publicar (carril 3 §5, `_scratch/S193-informes.md`):**
     `offering.purchaseSlowMessage`, `offering.purchaseLateSuccess` y `redeemCode.notConfirmedToast`, en es y en. Y la
     propuesta para «Pago pendiente… no hace falta volver a pagar», que no se tocó. El carril 11 suma: `notConfirmedToast`
@@ -1548,7 +1572,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   `5e8f…`~~ **HECHO, medido en la 193d (2026-11-29):** `firebase apps:android:sha:list` da 4 huellas y `5e8f…` ya no
   está (quedan `399e8f7e…`, `422e9b37…`, la propia `76c3d16f…` y una SHA-256); en la 193d no se borró nada, solo se
   listó. (`R9-551`; la llave propia vive solo en `android/app/debug.keystore`, copia en `keystores/essb-debug.jks`: un
-  `expo prebuild --clean` la pisa.) Sigue esperando: cambiar la contraseña de la cuenta de prueba (se pegó en el chat); `adb shell pm
+  `expo prebuild --clean` la pisa.) Sigue esperando (la contraseña de la cuenta de prueba, arriba en la ola 4): `adb shell pm
 get-app-links` en una instalación de Play (`R9-550`) y `R9-136`. El pedido de prueba de `ofrenda_2` (29/11 02:56 UTC)
   ya se reembolsó, con el derecho quitado (2026-11-28, con el OK de Victor): la cuenta de prueba puede volver a comprar.
 - **De la ola 3 (sesión 192), lo que espera a Victor:**
@@ -1587,7 +1611,7 @@ get-app-links` en una instalación de Play (`R9-550`) y `R9-136`. El pedido de p
   ¿vuelve a dar premium a su cuenta si reintenta? Hoy sí (el «re-grant permanente» de `84c79ab9`); antes daba 409.
   **Recomendado: no.** Revocar es una decisión de Victor y el reintento la deshace. El arreglo: un campo «entregado»
   tras el grant, que además deja al script distinguir reservado de entregado. **Decidido el 2026-11-28 (delegación,
-  §7): no vuelve a dar el grant; el arreglo, en los carriles 10 y 11 de la 193 (sin mergear todavía).**
+  §7): no vuelve a dar el grant; el arreglo, en los carriles 10 y 11 de la 193: en `main` y desplegado el 2026-11-29.**
 
 - **El tope de cuota del piso de no asentados (`R9-39`, sesión 24):** mientras un conflicto siga
   sin resolver, cada enganche de esa colección vuelve a leer desde su piso. ¿Se le pone un tope,

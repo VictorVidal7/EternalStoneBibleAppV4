@@ -189,8 +189,10 @@ Detalle: `detail/S192-ola3.md`; las líneas, en `_scratch/S192-informes.md`.
 
 ## De la ola 4 (sesión 193)
 
-Lo primero es compuerta. Detalle: `detail/S193-ola4.md`; las líneas, en `_scratch/S193-informes.md`. «Sin mergear»
-= todavía no estaba en `fix/s193-ola4` al escribir esto (`2693080d`).
+Lo primero es compuerta. Detalle: `detail/S193-ola4.md`; las líneas, en `_scratch/S193-informes.md`. Todo lo de abajo
+está en `main` desde el 2026-11-29 (`85f038f6`, CI verde) y el handler del canje, desplegado
+(`dpl_9S5ECqacMVq296fqR4bFbfDxEVc5`; comprobado con la sonda, 7 de 7, y un humo 400, NO con un canje real). Nada se
+midió en aparato. La sesión que lo mide: `_scratch/S194e-PROMPT.md`.
 
 - **COMPUERTA antes de publicar cualquier build (carril 2b, `R9-126` pieza 1 y `R9-198`; mergeado en la 193d):** toda subida
   de una colección con adapter depende ahora del evento `fromCache: false` del listener (`includeMetadataChanges`).
