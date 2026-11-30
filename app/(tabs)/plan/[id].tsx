@@ -30,6 +30,7 @@ import {
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {AppText as Text} from '@components/ui/AppText';
 import {ConfirmDialog} from '@components/ui/ConfirmDialog';
+import {ThemedStatusBar} from '@components/ThemedStatusBar';
 import {ShareTogetherModal} from '@components/together/ShareTogetherModal';
 import {ShareCustomPlanModal} from '@components/together/ShareCustomPlanModal';
 import {useTogether} from '@context/TogetherContext';
@@ -271,6 +272,7 @@ export default function ReadingPlanDetailScreen() {
           styles.centerBox,
           {backgroundColor: colors.background},
         ]}>
+        <ThemedStatusBar />
         <Text style={{color: colors.textSecondary}}>
           {t.bible.bookNotFound}
         </Text>

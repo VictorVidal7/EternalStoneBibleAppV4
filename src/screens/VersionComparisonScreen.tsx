@@ -25,6 +25,7 @@ import {Ionicons} from '@expo/vector-icons';
 import {SaveComparisonDialog} from '../components/comparison/SaveComparisonDialog';
 import {CompareImageModal} from '../components/comparison/CompareImageModal';
 import {ConfirmDialog} from '../components/ui/ConfirmDialog';
+import {ThemedStatusBar} from '../components/ThemedStatusBar';
 import {FeatureGuideModal} from '../components/FeatureGuideModal';
 import {getFeatureGuideContent} from '../lib/onboarding/featureGuides';
 import {
@@ -656,6 +657,7 @@ export const VersionComparisonScreen: React.FC<
 
   return (
     <View style={[styles.container, {backgroundColor: colors.background}]}>
+      <ThemedStatusBar />
       {/* Header */}
       <View style={[styles.header, {borderBottomColor: colors.border}]}>
         <View style={styles.headerTop}>

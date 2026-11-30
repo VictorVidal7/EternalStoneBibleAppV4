@@ -22,7 +22,6 @@ import {
   Animated,
   Platform,
   RefreshControl,
-  StatusBar,
 } from 'react-native';
 // ♿ Dynamic-type: cap OS font-scale on this screen's chrome (reading content
 // lives in the reader, which stays uncapped). See src/lib/a11y/fontScale.ts.
@@ -64,6 +63,7 @@ import {useTogether} from '@context/TogetherContext';
 import {useCustomPlans} from '@context/CustomPlansContext';
 import {useFavorites, favoriteRemovalLosses} from '@context/FavoritesContext';
 import {ConfirmDialog} from '@components/ui/ConfirmDialog';
+import {ThemedStatusBar} from '@components/ThemedStatusBar';
 import {useMemoryDeck} from '@context/MemoryDeckContext';
 import {usePremium} from '@context/PremiumContext';
 import {useToast} from '@context/ToastContext';
@@ -397,17 +397,9 @@ export default function HomeScreen() {
   // reading theme); any other screen on top (another tab, a root Stack
   // screen) mounts none and falls back to the default white icons, which is
   // right: their gradient headers are dark in both themes. No global style
-  // in app/_layout.tsx for the same reason.
-  const [screenFocused, setScreenFocused] = useState(false);
-  useFocusEffect(
-    useCallback(() => {
-      setScreenFocused(true);
-      return () => setScreenFocused(false);
-    }, []),
-  );
-  const statusBar = screenFocused ? (
-    <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
-  ) : null;
+  // in app/_layout.tsx for the same reason. R9-715 — the shared component
+  // (the same focus and theme rule, for every light screen).
+  const statusBar = <ThemedStatusBar />;
 
   useEffect(() => {
     setSavedCounts(prev => ({

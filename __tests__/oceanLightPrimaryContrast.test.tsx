@@ -16,6 +16,7 @@
 import {act, render} from '@testing-library/react-native';
 import {ThemeProvider, useTheme, colorThemes} from '../src/hooks/useTheme';
 import {contrastRatio, parseHexColor} from '../src/lib/a11y/contrast';
+import {staticColors} from '../src/styles/designTokens';
 
 let theme: ReturnType<typeof useTheme> | null = null;
 function Grab() {
@@ -91,6 +92,82 @@ describe('R9-644 — «Océano» light, primary and info', () => {
     };
     for (const g of darkest) {
       pairs[`primary on card (over ${g})`] = [c.primary, over(c.card, g)];
+    }
+    const under: string[] = [];
+    for (const [name, [fg, bg]] of Object.entries(pairs)) {
+      const ratio = contrastRatio(fg, bg);
+      if (ratio < 4.5) under.push(`${name}=${ratio.toFixed(2)}`);
+    }
+    expect(under).toEqual([]);
+  });
+});
+
+/** A solid `#rrggbb` at `alpha` laid over a solid `#rrggbb` (the `+ '40'` suffixes). */
+function tint(color: string, alpha: number, ground: string): string {
+  const f = parseHexColor(color);
+  const g = parseHexColor(ground);
+  const mix = (a: number, b: number) => a * alpha + b * (1 - alpha);
+  return `#${hex(mix(f.r, g.r))}${hex(mix(f.g, g.g))}${hex(mix(f.b, g.b))}`;
+}
+
+/**
+ * R9-644, second half — `primaryDark` was `#0369a1`, the same as the new
+ * `primary`, so every `[primary, primaryDark]` gradient of «Océano» light
+ * (the feature headers, the empty-state button) was one flat tone. Now
+ * sky-800 (#075985). The pairs are the ones `git grep primaryDark -- src app`
+ * draws in light mode: ink on the gradients (checked against BOTH ends), and
+ * `primaryDark` as ink on the theme's light grounds.
+ */
+describe('R9-644 — «Océano» light, primaryDark', () => {
+  it('is a second tone, not primary again', async () => {
+    const c = await oceanLight();
+    expect(c.primaryDark.toLowerCase()).not.toBe(c.primary.toLowerCase());
+  });
+
+  it('every pair on it or in it is ≥ 4.5:1', async () => {
+    const c = await oceanLight();
+    const pairs: Record<string, [string, string]> = {};
+    // Feature headers: `[colors.primary, colors.primaryDark]` (and the
+    // reversed one of guided/lectio) under white titles and glass-white
+    // subtitles; the empty-state button under `onPrimary`.
+    const inks = {
+      white: staticColors.white,
+      glassWhite85: staticColors.glassWhite85,
+      glassWhite90: staticColors.glassWhite90,
+      glassWhite95: staticColors.glassWhite95,
+      onPrimary: c.onPrimary,
+    };
+    for (const [inkName, ink] of Object.entries(inks)) {
+      for (const [endName, end] of Object.entries({
+        primary: c.primary,
+        primaryDark: c.primaryDark,
+      })) {
+        pairs[`${inkName} on gradient end ${endName}`] = [over(ink, end), end];
+      }
+    }
+    // Quiz: the selected filter chip, `primaryDark` ink on a white fill.
+    pairs['quiz chip: primaryDark on white'] = [
+      c.primaryDark,
+      staticColors.white,
+    ];
+    pairs['primaryDark on primaryLight'] = [c.primaryDark, c.primaryLight];
+    for (const [groundName, ground] of Object.entries({
+      background: c.background,
+      cardSolid: c.cardSolid,
+      surfaceVariant: c.surfaceVariant,
+    })) {
+      pairs[`primaryDark on ${groundName}`] = [c.primaryDark, ground];
+      // Settings: the active light/dark/auto option, `primary + '40'`.
+      pairs[
+        `settings active option: primaryDark on primary+40 over ${groundName}`
+      ] = [c.primaryDark, tint(c.primary, 0x40 / 255, ground)];
+      // Reader («Sistema» reading theme): a selected verse, `primary + '26'`.
+      pairs[
+        `reader selected verse: primaryDark on primary+26 over ${groundName}`
+      ] = [c.primaryDark, tint(c.primary, 0x26 / 255, ground)];
+      // IllustratedEmptyState: icons on the `primary + '14'` circles.
+      pairs[`empty state icon: primaryDark on primary+14 over ${groundName}`] =
+        [c.primaryDark, tint(c.primary, 0x14 / 255, ground)];
     }
     const under: string[] = [];
     for (const [name, [fg, bg]] of Object.entries(pairs)) {

@@ -13466,6 +13466,7 @@ consumido /verse/John/3 Juan 3:16 visible: false`. Control: del lector a la Mesa
   - Triaje 185: A, A(1) (la forma de R9-57 (P2): va con su camino).
   - **⬆️ Sesión 194: sube a P2** (decisión de Victor del 2026-11-29, en el triaje de los P3). Por qué: A(1) con un camino de todos los días (el atrás de Android cierra el teclado y uno de más descarta lo escrito); su gemelo del lector, `R9-57`, era P2. Va primero en su carril de la ola 5 (C7). Detalle: `detail/S194-triaje-p3.md` §2.
   - **✅ ARREGLADO en la sesión 195** (`439e238d`, rama `fix/s195-ola5`): el atrás de Android y «Cancelar» de la petición y del testimonio preguntan «¿Descartar lo escrito?» si hay texto; sin texto cierran; «Guardar» guarda. Claves nuevas `prayer.discardTitle` y `prayer.discardMessage`. Prueba: `prayerDraftDiscardConfirm.test.tsx`: sin la pieza caen 4 de 7; vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisor C: nada bloquea. Decisión por defecto del carril, para Victor (§8): cambiar SOLO el tipo de una petición editada no cuenta como escrito (el gemelo `R9-563` sí cuenta la categoría). En vivo: el atrás nativo con el teclado abierto. Detalle: `detail/S195-ola5.md`, carril C7.
+  - **✅ ARREGLADO en la sesión 196, lo que quedaba** (`e8d8556a`; prueba `bfaaf777`; rama `fix/s196-ola5b`): por lo decidido por delegación (`CONTINUAR.md` §8, punto 4), al EDITAR una petición, cambiar solo el tipo cuenta como escrito: el atrás y «Cancelar» preguntan; si el tipo vuelve al de origen, cierra sin preguntar (como el gemelo `R9-563`); al agregar, el tipo no cuenta. Reusa «¿Descartar lo escrito?» (sin claves nuevas). Prueba: `prayerDraftDiscardConfirm.test.tsx`: sin la pieza caen los 2 casos «changing only the type asks…»; `bfaaf777` (el revisor C vio que nada fijaba el caso de agregar) cae con dos mutaciones. Revisor C: nada bloquea. Detalle: `detail/S196-ola5b.md`, carril D4.
 
 - **`R9-500` (S128, `A36` / orar la Escritura — P3) — 🐛 la flecha del encabezado sale del paseo sin preguntar y
   pierde lo escrito, mientras el atrás del sistema retrocede un versículo.** MEDIDO con sonda en la 128 (agente 7,
@@ -15867,6 +15868,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
   - **Severidad:** P3; triaje A(4) (contraste), frontera: el tema es opcional y queda por encima de 3:1.
   - **Arreglo propuesto (sin escribir):** oscurecer `primary` de `ocean.light` (decisión de diseño). Detalle: `detail/S190-ola1.md` §5.
   - **✅ ARREGLADO en la sesión 195** (`62c30b93`, rama `fix/s195-ola5`): en Océano claro, `primary` e `info` pasan de `#0284c7` a `#0369a1` (sky-700): blanco sobre `primary`, de 4,10 a 5,93; la tinta del aviso info, de 4,36 a 5,93. Pruebas: `oceanLightPrimaryContrast.test.tsx` (nueva; sin el color, 11 parejas bajo 4,5) y `toastInkContrast.test.tsx` sin la excepción; vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisor B: nada bloquea. El sondeador buscó tinta oscura sobre `primary`: no se reproduce (138 fondos). Queda para Victor (§8): `primaryDark` ya era `#0369a1`, y los degradados `[primary, primaryDark]` de Océano claro quedan de un tono. Detalle: `detail/S195-ola5.md`, carril C6.
+  - **✅ ARREGLADO en la sesión 196, lo que quedaba** (`1b0e082d`, rama `fix/s196-ola5b`): por lo decidido por delegación (`CONTINUAR.md` §8, punto 5), `primaryDark` de Océano claro pasa a `#075985` (sky-800): los degradados vuelven a tener dos tonos. Medido con el tema real: 24 parejas en 4,5 o más (blanco sobre el extremo oscuro, 7,56; la opción activa de Ajustes sube de 3,89–4,05 a 4,96–5,16). Prueba: `oceanLightPrimaryContrast.test.tsx`, bloque «primaryDark» (con el valor viejo, 2 de 3 rojas). Fuera de la prueba, el enlace dentro de un versículo resaltado sigue bajo 4,5 aunque mejora: es del lector y de todos los temas, `R9-728`. Revisor A: nada bloquea. Detalle: `detail/S196-ola5b.md`, carril D2.
 
 - **`R9-645` (S190, la ola 1, `SyncEngine` / vecino de `R9-164` — P3) — 🐛 con lecturas que no vuelven, el enganche de una
   colección espera N veces 60 s.** MEDIDO con sonda (el agente del carril 2, plazo bajado a 100 ms: 3 docs, 338 ms, 3 lecturas
@@ -16716,6 +16718,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Severidad:** P3 (cosmético, como `R9-621`).
   - **Arreglo propuesto (sin escribir):** pide decidir entre un `StatusBar` por pantalla o uno global (`CONTINUAR.md`
     §8). Detalle: `detail/S195-ola5.md`, el sondeador.
+  - **✅ ARREGLADO en la sesión 196** (`4b644e79`; pruebas `8f43a51e`; rama `fix/s196-ola5b`): por lo decidido por delegación (`CONTINUAR.md` §8, punto 7), UN componente compartido, `src/components/ThemedStatusBar.tsx` (solo con foco, según `isDark` del tema; `darkBackground` para el escenario oscuro del púlpito), montado en las 8 pantallas y sus estados de paso (16 archivos, 22 renders, más el render principal de Logros); Inicio pasa a usarlo. No uno global. Pruebas: `themedStatusBarR9715.test.tsx`, la guarda estática `themedStatusBarEveryLightScreen.test.ts` (sin las pantallas, 3 de 4 rojas; atrapa una pantalla nueva) y, de `8f43a51e` (el revisor C), el púlpito real con escenario oscuro y el esqueleto de Inicio. Revisor C: nada bloquea; ninguna cabecera oscura queda con íconos oscuros. Quedan tres cargas: `R9-729`. Detalle: `detail/S196-ola5b.md`, carril D5.
 
 - **`R9-716` (S195, sondeador punto 5 / la Mesa, compartir un estudio, vecino de `R9-640` — P3) — 🐛 «Compartir estudio»
   manda el texto de secciones que no se ven en la Mesa, y el aviso de tope de `R9-640` puede salir por ese texto
@@ -16831,6 +16834,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     C8x eligió lo conservador («preferí lo conservador a otra escritura»).
   - **Severidad:** P3. **DECIDE VICTOR** (`CONTINUAR.md` §8).
   - **Arreglo propuesto:** ninguno escrito. Detalle: `detail/S195-ola5.md`, carril C8.
+  - **✅ ARREGLADO en la sesión 196, la parte (b)** (`95c1e80a`; la corrección `12eaeb16`; pruebas `13b76fd1`; rama `fix/s196-ola5b`). La parte (a) se ACEPTA y no se toca (decidido por delegación, `CONTINUAR.md` §8, punto 2: un corte de milisegundos que se cura en el arranque siguiente con red; el precio de no dar por bueno texto a medias). (b): en `data-loader.web.ts`, un pack con la bandera abajo que no llega (sin red, 404 o bytes que no verifican) se saltea si no es la versión que se lee (`@bible_version`; sin elección, `@app_language`); si es la que se lee o no se sabe, error como antes. `12eaeb16` cierra el hueco que el propio D1 vio y D1x midió (WEB seguía ofrecida y `getChapter` servía texto mezclado): el cargador borra las filas del pack salteado (caché; el arranque siguiente con red lo reimporta) y lo aparta por esta carga de página; `useBibleVersion.tsx` lo saca de `availableVersions`; si el borrado falla, error. `packLoadedKey` intacta. Pruebas: `dataLoaderWebVersionGate.test.ts` (sin la pieza caen las 4 filas que abren con RVR1960; filas de KJV elegida y de fallo al insertar, del revisor A) y `dataLoaderWebSetAside.test.tsx` (sin `12eaeb16` caen 9; `13b76fd1`, del revisor D: el borrado que falla, la vuelta sin manifiesto, la baja de la suscripción). Revisores A y D: nada bloquea; el D midió que el borrado no toca datos del usuario (0 triggers, 0 claves foráneas). Nuevo: `R9-730`. En vivo: Chromium sin red tras un corte. Detalle: `detail/S196-ola5b.md`, carril D1.
 
 - **`R9-725` (S195, revisor K, hallazgos 5 y 6 / planes propios, el rescate de una lista ilegible — P3) — 🐛 con el disco
   lleno, el rescate de una lista de planes ilegible falla siempre y guardar queda bloqueado; y si queda solo la clave
@@ -16851,6 +16855,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     elige otra. La respuesta no va entre comillas. La §9 de la 194 ya avisaba el cambio de «hosts» a «Armies».
   - **Severidad:** P3. **Contenido bíblico: DECIDE VICTOR** (`CONTINUAR.md` §8); aquí no se propone texto.
   - Detalle: `detail/S195-ola5.md`, carril C11.
+  - **✅ ARREGLADO en la sesión 196** (`cbaf79e9`, rama `fix/s196-ola5b`): por la regla aprobada para `R9-677` (decidido por delegación, `CONTINUAR.md` §8, punto 3), la respuesta correcta en inglés de `david-goliath-q2` pasa a «In the name of the LORD of Armies», la cadena literal de WEB. Medido antes de escribir contra `assets/bible-seed.db` (WEB, 1 Samuel 17:45, fila 38766): subcadena exacta byte a byte. El español, las opciones y `correctIndex` no cambian. Prueba: `kidsCitasLiteralesS195.test.ts`, bloque «R9-726» (con «hosts», roja). Revisor B, de contenido: nada bloquea, midió la fila por su cuenta; nota: la prueba pide subcadena, así que una respuesta recortada pasaría (no se corrige: la cadena está medida entera). Detalle: `detail/S196-ola5b.md`, carril D3.
 
 - **`R9-727` (S195, CN1 y carril C4 / Conflictos, la cita con hueco y «Combinar» con texto libre — P3) — 🐛 la tarjeta de
   Conflictos diría «Juan 3:16» para una nota con hueco, y en «Combinar» la categoría y el color se editan como texto
@@ -16861,6 +16866,35 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - En «Combinar», la categoría y el color son cuadros de texto: se puede guardar una clave que no existe (C4).
   - **Severidad:** P3.
   - **Arreglo propuesto:** ninguno escrito. Detalle: `detail/S195-ola5.md`, carril C4.
+
+- **`R9-728` (S196, carril D2 / lector, el enlace dentro de un versículo resaltado — P3) — 🐛 el enlace de referencia
+  dentro de un versículo resaltado usa `primaryDark` sobre el color fijo del resaltado y no llega a 4,5:1.** MEDIDO
+  (D2 y el revisor A, con el tema real y `contrastRatio`).
+  - `app/(tabs)/verse/[book]/[chapter].tsx` (`linkColor`). En Océano claro, tras `R9-644`: azul 4,32, morado 3,17, rosa
+    3,39, rojo 3,51 (antes 3,39, 2,48, 2,66, 2,76: `R9-644` lo mejora). Pasa en todos los temas: los colores de
+    resaltado son fijos.
+  - **Severidad:** P3 (contraste; el resaltado lo elige el usuario).
+  - **Arreglo propuesto (sin escribir):** en el lector, el enlace sobre un resaltado con la tinta del resaltado
+    (`onHighlight` o equivalente), no con `primaryDark`. Detalle: `detail/S196-ola5b.md`, carril D2.
+
+- **`R9-729` (S196, carril D5 / barra de estado, tres cargas claras sin `StatusBar` — P3) — 🐛 tres vistas de paso de
+  fondo claro siguen sin fijar el `StatusBar`.** MEDIDO (la guarda de D5, `themedStatusBarEveryLightScreen.test.ts`,
+  las lista en `KNOWN_UNCOVERED`).
+  - `app/(tabs)/favorites.tsx` y `app/(tabs)/notes.tsx` (la carga, una View vacía `colors.background`) y
+    `app/features/prayer/scripture/[passageId].tsx:165` (pasaje desconocido).
+  - **Severidad:** P3 (cosmético, como `R9-715`).
+  - **Arreglo propuesto (sin escribir):** montar `ThemedStatusBar` y sacarlas de `KNOWN_UNCOVERED` (la guarda cae si
+    dejan de coincidir). Detalle: `detail/S196-ola5b.md`, carril D5.
+
+- **`R9-730` (S196, revisor D / lector web, la versión apartada y el cambio de idioma — P3) — 🐛 en web, con WEB
+  apartada por `R9-724` (b) y el lector en español, pasar la interfaz a inglés deja el lector en RVR1960 sin aviso.**
+  MEDIDO (lo fija la propia prueba de D1x, `dataLoaderWebSetAside.test.tsx`).
+  - `src/hooks/useBibleVersion.tsx:186-193` (líneas de `12eaeb16`): sin versión elegida, el idioma elegiría WEB, pero
+    está fuera de `availableVersions`; queda RVR1960. El texto está entero (no rompe «nunca texto a medias»); es otro
+    idioma, en silencio, hasta el arranque siguiente con red.
+  - **Severidad:** P3 (solo un navegador cuya reimportación ya falló, sin red).
+  - **Arreglo propuesto (sin escribir):** un aviso de que la versión de ese idioma no está disponible sin conexión.
+    Detalle: `detail/S196-ola5b.md`, carril D1.
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,

@@ -39,6 +39,7 @@ import {
 import {haptics} from '@lib/haptics';
 import {UserStatsPanel} from '../components/achievements/UserStatsPanel';
 import {AchievementUnlockedModal} from '../components/achievements/AchievementUnlockedModal';
+import {ThemedStatusBar} from '../components/ThemedStatusBar';
 import {FeatureGuideModal} from '@components/FeatureGuideModal';
 import {getFeatureGuideContent} from '@lib/onboarding/featureGuides';
 import {useAchievements} from '../hooks/useAchievements';
@@ -330,6 +331,7 @@ export const AchievementsScreen: React.FC = () => {
     return (
       <SafeAreaView
         style={[styles.container, {backgroundColor: colors.background}]}>
+        <ThemedStatusBar />
         <View style={styles.loadingContainer}>
           <Text style={[styles.loadingText, {color: colors.textSecondary}]}>
             {t.achievements.loading}
@@ -342,6 +344,9 @@ export const AchievementsScreen: React.FC = () => {
   return (
     <SafeAreaView
       style={[styles.container, {backgroundColor: colors.background}]}>
+      {/* R9-715 — the SafeAreaView pads the top edge with colors.background:
+          under the bar is that light strip, the gradient starts below it. */}
+      <ThemedStatusBar />
       {/* Header with toggle - Modern and elegant design */}
       <LinearGradient
         colors={headerGradient}

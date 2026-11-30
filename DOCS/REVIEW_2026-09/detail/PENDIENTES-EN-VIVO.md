@@ -344,3 +344,26 @@ mirar → qué se espera.
     (mayúsculas) y «…».
   - `R9-503` y `R9-678`: con el pack RV1909 real → `jonah-3` → el pez bajo «Jonás 2:1»; `jonah-4` → la oración bajo
     «Jonás 2:2-3; 3:1-2». Con RVR1960 y WEB → `jonah-4` → «2:1-2; 3:1-2».
+
+## De la ola 5b (sesión 196)
+
+Detalle: `detail/S196-ola5b.md`; las líneas, en «No medible en jest» de cada carril (`_scratch/S196-sondas/d*-parcial.md`).
+Nada se midió en aparato. Cada línea: qué hacer → qué mirar → qué se espera.
+
+- **Océano claro (D2, `R9-644`):** tema Océano en claro → las cabeceras de estudio, Inicio y colecciones → un degradado
+  de dos tonos (sky-700 a sky-800), sin bandas, con el texto blanco legible en los dos extremos.
+- **La barra de estado (D5, `R9-715`):** con el sistema claro y con el oscuro, entrar a Insignias (desde Logros),
+  Comparar versiones (desde Inicio y el lector), Widgets (Ajustes → Funcionalidades), Logros, el devocional, el
+  constructor de planes, «Juntos», el púlpito (con y sin «Fondo oscuro», y el teaser sin premium), y las cargas y
+  enlaces inválidos de plan, devocional compartido, estudio compartido y el viaje → la hora y los íconos → oscuros
+  sobre fondo claro, claros sobre fondo oscuro y sobre el escenario del púlpito; al volver a una cabecera de degradado,
+  claros. Mirar si parpadea al pasar de la carga del envoltorio a Insignias o Comparar.
+- **El lector web sin red (D1, `R9-724` b):** en Chromium, cerrar la pestaña a mitad de la importación de WEB; volver
+  sin red con la interfaz en español → el lector abre con RVR1960; el selector y Comparar versiones NO muestran WEB;
+  con red, el arranque siguiente la reimporta y vuelve a aparecer. Con WEB elegida (o la interfaz en inglés), mismo
+  corte → la pantalla de error. «Reintentar» en la pantalla de error con
+  WEB en 404 y la interfaz en español → abre con RVR1960 y WEB no se ofrece.
+- **Niños (D3, `R9-726`):** el quiz de David y Goliat en inglés → la respuesta correcta → «In the name of the LORD of
+  Armies», y el TTS la lee bien.
+- **Oración (D4, `R9-499`):** editar una petición, cambiar solo el tipo, atrás de Android con el teclado abierto → la
+  pregunta «¿Descartar lo escrito?».

@@ -87,6 +87,8 @@ const mockRouter = {
   canGoBack: () => true,
 };
 jest.mock('expo-router', () => ({
+  // R9-715 — ThemedStatusBar's focus hook; the bar is not under test here.
+  useFocusEffect: () => undefined,
   Stack: {Screen: () => null},
   useRouter: () => mockRouter,
   useLocalSearchParams: () => ({}),

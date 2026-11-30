@@ -84,8 +84,13 @@ export default function PrayerJournalScreen() {
   const [draftCategory, setDraftCategory] =
     useState<PrayerCategory>('supplication');
   // R9-499 — what the form opened with, to tell a written draft from a clean
-  // one; and which sheet's discard confirm is up.
-  const [formBase, setFormBase] = useState({title: '', detail: ''});
+  // one; and which sheet's discard confirm is up. `category` is set only
+  // when editing (S196, §8 punto 4): a new request has nothing to keep.
+  const [formBase, setFormBase] = useState<{
+    title: string;
+    detail: string;
+    category: PrayerCategory | null;
+  }>({title: '', detail: '', category: null});
   const [confirmDiscard, setConfirmDiscard] = useState<
     'form' | 'answer' | null
   >(null);
@@ -123,7 +128,7 @@ export default function PrayerJournalScreen() {
     setEditingId(null);
     setDraftTitle('');
     setDraftDetail('');
-    setFormBase({title: '', detail: ''});
+    setFormBase({title: '', detail: '', category: null});
     setDraftCategory(filter === 'all' ? 'supplication' : filter);
     setFormOpen(true);
   };
@@ -143,7 +148,7 @@ export default function PrayerJournalScreen() {
     setEditingId(r.id);
     setDraftTitle(r.title);
     setDraftDetail(r.detail ?? '');
-    setFormBase({title: r.title, detail: r.detail ?? ''});
+    setFormBase({title: r.title, detail: r.detail ?? '', category: r.category});
     setDraftCategory(r.category);
     setFormOpen(true);
   };
@@ -151,11 +156,13 @@ export default function PrayerJournalScreen() {
   // R9-499 — the Android back (the Modal's onRequestClose: the journal does
   // not navigate while a sheet is up) and «Cancelar» dropped a written
   // request or testimony without asking. «Dirty» is the trimmed text
-  // differing from what the sheet opened with (as in R9-57 / R9-563).
+  // differing from what the sheet opened with (as in R9-57 / R9-563), or,
+  // when editing, the type differing (as R9-563 counts the category).
   const requestCloseForm = () => {
     const dirty =
       draftTitle.trim() !== formBase.title.trim() ||
-      draftDetail.trim() !== formBase.detail.trim();
+      draftDetail.trim() !== formBase.detail.trim() ||
+      (formBase.category !== null && draftCategory !== formBase.category);
     if (dirty) setConfirmDiscard('form');
     else setFormOpen(false);
   };

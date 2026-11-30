@@ -26,6 +26,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {AppText as Text} from '@components/ui/AppText';
 import {ConfirmDialog} from '@components/ui/ConfirmDialog';
+import {ThemedStatusBar} from '@components/ThemedStatusBar';
 import {useTheme} from '@hooks/useTheme';
 import {useLanguage} from '@hooks/useLanguage';
 import {useBibleVersion} from '@hooks/useBibleVersion';
@@ -375,6 +376,7 @@ export default function PlanBuilderScreen() {
   return (
     <View style={[styles.container, {backgroundColor: colors.background}]}>
       <Stack.Screen options={{headerShown: false}} />
+      <ThemedStatusBar />
 
       <View style={[styles.header, {paddingTop: insets.top + 12}]}>
         <TouchableOpacity

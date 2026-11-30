@@ -12902,7 +12902,7 @@ export const translations = {
               question: 'In whose name did David say he came to fight?',
               options: [
                 'In his own strength',
-                'In the name of the LORD of hosts',
+                'In the name of the LORD of Armies',
                 'In the name of King Saul',
               ],
             },

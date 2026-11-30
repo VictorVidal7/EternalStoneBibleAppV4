@@ -38,6 +38,8 @@ const mockBack = jest.fn();
 // handler missing a dependency could never go stale here.
 const mockRouter = {back: mockBack, push: jest.fn()};
 jest.mock('expo-router', () => ({
+  // R9-715 — ThemedStatusBar's focus hook; the bar is not under test here.
+  useFocusEffect: () => undefined,
   useRouter: () => mockRouter,
   useLocalSearchParams: () => ({
     book: 'John',
