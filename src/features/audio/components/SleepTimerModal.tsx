@@ -131,7 +131,11 @@ export const SleepTimerModal: React.FC<SleepTimerModalProps> = ({
               <View style={styles.timerInfo}>
                 <Ionicons name="time" size={20} color={colors.primary} />
                 <Text style={[styles.timerText, {color: colors.primary}]}>
-                  {currentTimer.mode === 'end-of-chapter'
+                  {/* Over a list, an "end of book" armed earlier on a
+                      chapter also stops at the end of the list (the engine,
+                      R9-573): both modes read "end of the list" there. */}
+                  {currentTimer.mode === 'end-of-chapter' ||
+                  (overList && currentTimer.mode === 'end-of-book')
                     ? overList
                       ? tSleep.endOfListStatus
                       : tSleep.endOfChapterStatus

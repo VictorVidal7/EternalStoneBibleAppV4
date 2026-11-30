@@ -89,4 +89,15 @@ describe.each(['es', 'en'] as const)('SleepTimerModal (%s)', language => {
     expect(overChapter.queryByText(tSleep.endOfChapterStatus)).toBeTruthy();
     expect(overChapter.queryByText(tSleep.endOfListStatus)).toBeNull();
   });
+
+  it('R9-635 — an "end of book" armed on a chapter reads "end of the list" once a list is loaded (where the engine stops it)', () => {
+    const endOfBook: SleepTimerState = {...endOfChapter, mode: 'end-of-book'};
+    const overList = renderModal(false, endOfBook);
+    expect(overList.queryByText(tSleep.endOfListStatus)).toBeTruthy();
+    expect(overList.queryByText(tSleep.endOfBookStatus)).toBeNull();
+    overList.unmount();
+
+    const overChapter = renderModal(true, endOfBook);
+    expect(overChapter.queryByText(tSleep.endOfBookStatus)).toBeTruthy();
+  });
 });
