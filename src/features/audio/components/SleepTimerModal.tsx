@@ -54,6 +54,10 @@ export const SleepTimerModal: React.FC<SleepTimerModalProps> = ({
   const {colors} = useTheme();
   const {t} = useLanguage();
   const tSleep = t.audio.sleepTimer;
+  // R9-635 — showEndOfBook is false exactly while a list is loaded (R9-573).
+  // There the engine stops "end of chapter" at the last item of the queue, so
+  // over a plan's day of several chapters it is the end of the LIST: name it so.
+  const overList = !showEndOfBook;
 
   const handleSetTimer = (minutes: number) => {
     haptics.press();
@@ -128,7 +132,9 @@ export const SleepTimerModal: React.FC<SleepTimerModalProps> = ({
                 <Ionicons name="time" size={20} color={colors.primary} />
                 <Text style={[styles.timerText, {color: colors.primary}]}>
                   {currentTimer.mode === 'end-of-chapter'
-                    ? tSleep.endOfChapterStatus
+                    ? overList
+                      ? tSleep.endOfListStatus
+                      : tSleep.endOfChapterStatus
                     : currentTimer.mode === 'end-of-book'
                       ? tSleep.endOfBookStatus
                       : formatRemainingTime(currentTimer.remainingMinutes)}
@@ -187,14 +193,18 @@ export const SleepTimerModal: React.FC<SleepTimerModalProps> = ({
                 <View style={styles.endOfChapterText}>
                   <Text
                     style={[styles.endOfChapterTitle, {color: colors.text}]}>
-                    {tSleep.endOfChapterTitle}
+                    {overList
+                      ? tSleep.endOfListTitle
+                      : tSleep.endOfChapterTitle}
                   </Text>
                   <Text
                     style={[
                       styles.endOfChapterSubtitle,
                       {color: colors.textSecondary},
                     ]}>
-                    {tSleep.endOfChapterSubtitle}
+                    {overList
+                      ? tSleep.endOfListSubtitle
+                      : tSleep.endOfChapterSubtitle}
                   </Text>
                 </View>
               </View>

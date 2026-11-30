@@ -4405,6 +4405,11 @@ export const translations = {
         endOfBookTitle: 'Fin del libro',
         endOfBookSubtitle: 'Seguir hasta terminar el libro actual',
         endOfBookStatus: 'Se detendrá al terminar el libro',
+        // R9-635 — over a loaded list (a plan's day, favorites) the same
+        // option stops at the end of the list, not of the first chapter.
+        endOfListTitle: 'Fin de la lista',
+        endOfListSubtitle: 'Detener al terminar la lista actual',
+        endOfListStatus: 'Se detendrá al terminar la lista',
         lessThanOne: 'Menos de 1 minuto',
         oneRemaining: '1 minuto restante',
         minutesRemaining: '{{n}} minutos restantes',
@@ -11077,6 +11082,11 @@ export const translations = {
         endOfBookTitle: 'End of book',
         endOfBookSubtitle: 'Keep going until the current book ends',
         endOfBookStatus: 'Will stop at the end of the book',
+        // R9-635 — over a loaded list (a plan's day, favorites) the same
+        // option stops at the end of the list, not of the first chapter.
+        endOfListTitle: 'End of the list',
+        endOfListSubtitle: 'Stop when the current list ends',
+        endOfListStatus: 'Will stop at the end of the list',
         lessThanOne: 'Less than 1 minute',
         oneRemaining: '1 minute remaining',
         minutesRemaining: '{{n}} minutes remaining',
