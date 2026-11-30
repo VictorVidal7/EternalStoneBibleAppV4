@@ -2662,11 +2662,16 @@ export default function VerseReadingScreen() {
               // cosmetic.
               const leftSlack = Math.round(rightSlack / 2);
 
+              // Over a user highlight the ink is ALWAYS `onHighlight`, also
+              // while the verse is read aloud: `audioHighlight` on a fixed
+              // swatch measured 1.00:1 (night on green) to 7.32:1. The verse
+              // being read stays marked by its speaker icon (shape, not
+              // text colour) in the left gutter.
               const textStyle = {
-                color: isBeingRead
-                  ? effectiveColors.audioHighlight
-                  : userHighlight
-                    ? effectiveColors.onHighlight
+                color: userHighlight
+                  ? effectiveColors.onHighlight
+                  : isBeingRead
+                    ? effectiveColors.audioHighlight
                     : isSelected
                       ? effectiveColors.primaryDark
                       : effectiveColors.text,
@@ -2713,10 +2718,10 @@ export default function VerseReadingScreen() {
               } as const;
 
               const numberStyle = {
-                color: isBeingRead
-                  ? effectiveColors.audioHighlight
-                  : userHighlight
-                    ? effectiveColors.onHighlight
+                color: userHighlight
+                  ? effectiveColors.onHighlight
+                  : isBeingRead
+                    ? effectiveColors.audioHighlight
                     : effectiveColors.primary,
                 fontFamily: readerFontFamilyBold,
               };

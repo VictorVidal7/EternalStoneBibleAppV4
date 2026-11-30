@@ -36,6 +36,8 @@ type Row = {
 var mockRows: Row[] = [];
 // eslint-disable-next-line no-var
 var mockReaderTheme = 'system';
+// eslint-disable-next-line no-var
+var mockAudioIdx = -1;
 
 jest.mock('../src/lib/database', () => {
   const db = {
@@ -73,7 +75,14 @@ jest.mock('expo-router', () => {
   };
 });
 
-jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));
+// The icon renders as a findable node (testID `icon-<name>`): the speaker
+// icon is what still marks the verse being read over a highlight.
+jest.mock('@expo/vector-icons', () => ({
+  Ionicons: ({name}: {name: string}) =>
+    require('react').createElement(require('react-native').View, {
+      testID: `icon-${name}`,
+    }),
+}));
 jest.mock('react-native-safe-area-context', () => {
   const insets = {top: 0, bottom: 0, left: 0, right: 0};
   return {useSafeAreaInsets: () => insets};
@@ -186,9 +195,17 @@ jest.mock('@/features/audio', () => {
     play: jest.fn(),
     pause: jest.fn(),
     goToVerse: jest.fn(),
-    state: {isPlaying: false, currentVerseIndex: 0, contentVersionId: null},
+    // mockAudioIdx >= 0: the engine voices verse mockAudioIdx + 1 of THIS
+    // chapter (its queue is bound to Juan 3, so the reader lights it).
+    get state() {
+      return {
+        isPlaying: mockAudioIdx >= 0,
+        currentVerseIndex: Math.max(mockAudioIdx, 0),
+        contentVersionId: null,
+      };
+    },
     isVisible: false,
-    verses: [],
+    verses: [{book: 'Juan', chapter: 3, verse: 1, text: 'x'}],
     readerFollowsAudio: false,
     setBottomOffset: jest.fn(),
   };
@@ -362,6 +379,88 @@ describe('R9-728 — a reference link over a highlight reaches 4.5:1', () => {
       under.push(...measure(r, `reader:${rt}`));
     }
     expect(under).toEqual([]);
+    r.unmount();
+  });
+});
+
+/**
+ * The verse text and number around a link: the verse text is the nearest host
+ * Text above the link with a `fontSize`; the number is its bold child.
+ */
+const isHostText = (n: {type: unknown}) => n.type === 'Text';
+
+function verseParts(r: ReturnType<typeof render>, v: number) {
+  const link = r.getByText(`Juan 1:${v}`);
+  let n = link.parent;
+  while (n && !(isHostText(n) && StyleSheet.flatten(n.props.style)?.fontSize)) {
+    n = n.parent;
+  }
+  const verseText = n!;
+  const number = verseText.findAll(
+    c =>
+      isHostText(c) && StyleSheet.flatten(c.props.style)?.fontWeight === '700',
+  )[0];
+  return {
+    link,
+    textColor: StyleSheet.flatten(verseText.props.style).color as string,
+    numberColor: StyleSheet.flatten(number.props.style).color as string,
+  };
+}
+
+describe('R9-728 vecino — the verse being read aloud over a highlight', () => {
+  afterEach(() => {
+    mockAudioIdx = -1;
+  });
+
+  it('text and number reach 4.5:1 on every swatch x every reading theme, and the speaker icon still marks it', async () => {
+    const r = render(<Screen />);
+    await settle();
+    await act(async () => {
+      await theme!.setHighContrast(false);
+      await theme!.setColorTheme('ocean');
+      await theme!.setThemeMode('light');
+    });
+    await settle(3);
+    const under: string[] = [];
+    const unmarked: string[] = [];
+    for (const rt of ['system', ...READER_THEME_ORDER]) {
+      mockReaderTheme = rt;
+      for (let i = 0; i < SWATCHES.length; i++) {
+        mockAudioIdx = i;
+        r.rerender(<Screen />);
+        await settle(3);
+        const {link, textColor, numberColor} = verseParts(r, i + 1);
+        for (const [what, c] of [
+          ['text', textColor],
+          ['number', numberColor],
+        ]) {
+          const ratio = contrastRatio(c, SWATCHES[i]);
+          if (ratio < 4.5) {
+            under.push(
+              `${rt} ${what} ${c} on ${SWATCHES[i]}=${ratio.toFixed(2)}`,
+            );
+          }
+        }
+        // The read marker: exactly one speaker icon on screen, and the
+        // smallest subtree holding it also holds THIS verse's link and no
+        // other verse's.
+        const icons = r.queryAllByTestId('icon-volume-high');
+        let row = icons[0]?.parent ?? null;
+        while (row && !row.findAll(c => c === link).length) {
+          row = row.parent;
+        }
+        const other = `Juan 1:${i === 0 ? 2 : 1}`;
+        if (
+          icons.length !== 1 ||
+          !row ||
+          row.findAll(c => isHostText(c) && c.props.children === other).length
+        ) {
+          unmarked.push(`${rt} verse ${i + 1}: icons=${icons.length}`);
+        }
+      }
+    }
+    expect(under).toEqual([]);
+    expect(unmarked).toEqual([]);
     r.unmount();
   });
 });
