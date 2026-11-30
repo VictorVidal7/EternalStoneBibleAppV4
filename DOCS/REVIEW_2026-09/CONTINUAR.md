@@ -170,11 +170,10 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
    que queda sin tachar en `detail/PENDIENTES-EN-VIVO.md`. Puede ir antes o después de la ola 5.
 3. ~~**La ola 5**~~ Hecha en la 195 (`detail/S195-ola5.md`; dos chats, el primero cortado por el límite de uso): 15
    carriles, el arnés en seis y 18 correcciones, 14 revisores y un sondeador; 18 ramas de código mergeadas en
-   `fix/s195-ola5` (HEAD del código `119e8924`), sin push; `npm run validate` sobre ese HEAD, verde (581 suites, 6867
+   `fix/s195-ola5` (HEAD del código `119e8924`) y de ahí en `main` (`7ca1873f`, push el 2026-11-30 por la delegación de Victor, CI verde en Linux); `npm run validate` sobre ese HEAD, verde (581 suites, 6867
    pruebas). **P1 + P2 = 4** (`R9-126`, `R9-135`, `R9-136`, `R9-663`; cerraron `R9-499` y `R9-691`); 50 abiertos de
    727 (16 nuevos: `R9-712` y `R9-713`, P2, arreglados en la ola; `R9-714` a `R9-727`, P3). Nada medido en aparato
-   (`detail/PENDIENTES-EN-VIVO.md`, «De la ola 5»). **Falta:** el merge a `main` y el push con el OK de Victor (§8),
-   el CI, y las siete preguntas de la §8. Después, la 194f.
+   (`detail/PENDIENTES-EN-VIVO.md`, «De la ola 5»). **Sigue:** la ola chica de lo decidido por delegación (§8; `_scratch/S196-PROMPT.md`) y la 194f (emulador), en el orden que Victor prefiera.
 
 Lo de abajo es el registro de antes.
 
