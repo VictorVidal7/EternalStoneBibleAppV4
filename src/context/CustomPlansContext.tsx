@@ -18,6 +18,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -76,30 +77,48 @@ export function CustomPlansProvider({children}: {children: ReactNode}) {
     setRegisteredCustomPlans(customPlans);
   }, [customPlans]);
 
-  const loadCustomPlans = useCallback(async () => {
+  // R9-697 — the list every write builds on: the one read from disk, then the
+  // one each write landed. Not `customPlans`: before the read lands that is
+  // `[]` (and stays so if the read fails), and a save wrote a list of one
+  // over every other plan the user had.
+  const listRef = useRef<ReadingPlan[]>([]);
+  // The read in flight (or done): true once it answered, false if it failed.
+  const readRef = useRef<Promise<boolean> | null>(null);
+  // Writes run one after another, each on the list the previous one wrote.
+  const writesRef = useRef<Promise<unknown>>(Promise.resolve());
+
+  const loadCustomPlans = useCallback(async (): Promise<boolean> => {
     try {
       const raw = await AsyncStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) setCustomPlans(parsed as ReadingPlan[]);
+        if (Array.isArray(parsed)) {
+          listRef.current = parsed as ReadingPlan[];
+          setCustomPlans(parsed as ReadingPlan[]);
+        }
       }
       setLoaded(true);
+      return true;
     } catch {
       logger.warn('Could not load custom plans', {
         component: 'CustomPlansContext',
       });
+      return false;
     }
   }, []);
 
   useEffect(() => {
-    void loadCustomPlans();
+    readRef.current = loadCustomPlans();
   }, [loadCustomPlans]);
 
   // R9-30 — every edit writes a list built from this copy, and the provider
   // outlives a restore from Settings: without the re-read, the next save
   // wrote the pre-import list back over the restored plans.
   useEffect(
-    () => subscribeBackupRestored(() => void loadCustomPlans()),
+    () =>
+      subscribeBackupRestored(() => {
+        readRef.current = loadCustomPlans();
+      }),
     [loadCustomPlans],
   );
 
@@ -115,33 +134,52 @@ export function CustomPlansProvider({children}: {children: ReactNode}) {
       });
       throw err;
     }
+    listRef.current = next;
     setCustomPlans(next);
   }, []);
 
-  const saveCustomPlan = useCallback(
-    async (plan: ReadingPlan) => {
-      // Content-derived id dedupes: re-saving the same plan replaces it in
-      // place, a new plan goes to the front (most-recent first).
-      await persist([plan, ...customPlans.filter(p => p.id !== plan.id)]);
+  // R9-697 — wait for the read before writing. A read that failed is tried
+  // once more; if it fails again the write REJECTS (the caller says so,
+  // R9-698) rather than write over a list nobody has seen.
+  const write = useCallback(
+    (change: (list: ReadingPlan[]) => ReadingPlan[]): Promise<void> => {
+      const run = async () => {
+        readRef.current ??= loadCustomPlans();
+        if (!(await readRef.current)) {
+          readRef.current = loadCustomPlans();
+          if (!(await readRef.current)) {
+            throw new Error('Custom plans list unreadable: not overwritten');
+          }
+        }
+        await persist(change(listRef.current));
+      };
+      const next = writesRef.current.then(run, run);
+      writesRef.current = next.catch(() => undefined);
+      return next;
     },
-    [customPlans, persist],
+    [loadCustomPlans, persist],
+  );
+
+  const saveCustomPlan = useCallback(
+    // Content-derived id dedupes: re-saving the same plan replaces it in
+    // place, a new plan goes to the front (most-recent first).
+    (plan: ReadingPlan) =>
+      write(list => [plan, ...list.filter(p => p.id !== plan.id)]),
+    [write],
   );
 
   const replaceCustomPlan = useCallback(
-    async (oldId: string, plan: ReadingPlan) => {
-      await persist([
+    (oldId: string, plan: ReadingPlan) =>
+      write(list => [
         plan,
-        ...customPlans.filter(p => p.id !== oldId && p.id !== plan.id),
-      ]);
-    },
-    [customPlans, persist],
+        ...list.filter(p => p.id !== oldId && p.id !== plan.id),
+      ]),
+    [write],
   );
 
   const deleteCustomPlan = useCallback(
-    async (id: string) => {
-      await persist(customPlans.filter(p => p.id !== id));
-    },
-    [customPlans, persist],
+    (id: string) => write(list => list.filter(p => p.id !== id)),
+    [write],
   );
 
   const getCustomPlanById = useCallback(
