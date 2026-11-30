@@ -1,7 +1,7 @@
 import {View, Text, StyleSheet, FlatList, TouchableOpacity} from 'react-native';
 import {spacing, staticColors} from '@/styles/designTokens';
 
-import {useCallback, useMemo, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useRouter, useFocusEffect} from 'expo-router';
 import {Ionicons} from '@expo/vector-icons';
 import {LinearGradient} from 'expo-linear-gradient';
@@ -50,15 +50,24 @@ export default function FavoritesScreen() {
     [gradient?.headerColors],
   );
 
+  // R9-464 — the focus effect must not depend on `refreshFavorites`'s
+  // identity: the provider builds it anew on every render, expo-router
+  // re-runs a focused screen's effect when its callback changes, and each
+  // load re-renders the provider, so the tab re-read the table in an endless
+  // loop. The ref keeps the latest function; the effect runs once per focus.
+  const refreshFavoritesRef = useRef(refreshFavorites);
+  useEffect(() => {
+    refreshFavoritesRef.current = refreshFavorites;
+  });
   useFocusEffect(
     useCallback(() => {
-      refreshFavorites().catch(error => {
+      refreshFavoritesRef.current().catch(error => {
         logger.error('Error loading favorites', error as Error, {
           component: 'FavoritesScreen',
           action: 'refreshFavorites',
         });
       });
-    }, [refreshFavorites]),
+    }, []),
   );
 
   function handleDelete(id: string) {
