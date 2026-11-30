@@ -915,8 +915,11 @@ describe('R9-105 — la linea exacta de R9-9 con el modulo RECIEN CARGADO', () =
   // Por eso esta prueba carga el modulo de cero con `isolateModulesAsync` y no
   // llama ni a `__resetForTests()` ni a `__setApiKeyForTests()`: lo que corre es
   // exactamente lo que corre al arrancar el proceso. Todo se pide DENTRO del
-  // registro aislado —tambien el mock de SecureStore y el de RevenueCat—, porque
-  // los de fuera son otras instancias con otro estado.
+  // registro aislado. El mock de RevenueCat de fuera es otra instancia, con
+  // otro estado. El de SecureStore NO (R9-156, medido en la sesion 23 y otra
+  // vez en la 195): es la MISMA instancia, con la misma `getItemAsync`, y lo
+  // que se escribe fuera se lee dentro. No cambia lo que discrimina: la
+  // prueba escribe ella misma el 'true' de la cache antes de arrancar.
   it('un arranque en frio con la entitlement revocada corrige la cache Y avisa', async () => {
     await jest.isolateModulesAsync(async () => {
       const isolatedSecureStore =
