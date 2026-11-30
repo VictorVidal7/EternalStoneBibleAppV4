@@ -117,10 +117,12 @@ const mockColors = {
 jest.mock('../src/hooks/useTheme', () => ({
   useTheme: () => ({colors: mockColors}),
 }));
+// The language AppContent sees: mutable too (R9-439, two taps in Settings).
+let mockLanguage: 'es' | 'en' = 'es';
 jest.mock('../src/hooks/useLanguage', () => ({
   useLanguage: () => ({
-    language: 'es',
-    t: require('../src/i18n/translations').translations.es,
+    language: mockLanguage,
+    t: require('../src/i18n/translations').translations[mockLanguage],
   }),
 }));
 jest.mock('../src/hooks/useOnboarding', () => ({
@@ -296,6 +298,7 @@ beforeEach(async () => {
   mockNextId = 0;
   mockScheduleFailures = 0;
   mockVersionId = 'KJV';
+  mockLanguage = 'es';
   mockGetVerse.mockClear();
   mockHoldVersion = null;
   mockHoldReached = false;
@@ -343,6 +346,44 @@ describe('R9-570 — cold start with the chosen pack missing (real AppContent)',
       expect(shape.count).toBe(shape.distinctDates);
       expect(shape.count).toBeGreaterThanOrEqual(13);
     }
+  });
+});
+
+describe('R9-439 — two language changes back to back in Settings (real AppContent)', () => {
+  it('«English» and right away «Español»: one window per reminder type, and the daily verse is in the last language', async () => {
+    mockVersionId = 'WEB';
+    const {rerender} = render(<AppContent />);
+    await waitFor(() => expect(mockGetVerse).toHaveBeenCalled());
+    await settle();
+    const firstRunCalls = mockGetVerse.mock.calls.length;
+
+    // Two taps, one after the other: each one re-runs the reminder effect
+    // while the reschedule of the one before is still scheduling.
+    mockLanguage = 'en';
+    rerender(<AppContent />);
+    mockLanguage = 'es';
+    rerender(<AppContent />);
+    await settle();
+    await settle();
+
+    // Both re-runs rescheduled the daily verse (two more windows were asked).
+    expect(mockGetVerse.mock.calls.length).toBeGreaterThanOrEqual(
+      firstRunCalls * 3,
+    );
+    for (const type of TYPES) {
+      const shape = windowShape(type);
+      expect({type, ...shape}).toEqual({
+        type,
+        count: shape.distinctDates,
+        distinctDates: shape.distinctDates,
+      });
+      expect(shape.count).toBeGreaterThanOrEqual(13);
+    }
+    expect(
+      ofType('daily-verse').every(n =>
+        n.content.title.startsWith('📖 Versículo del día'),
+      ),
+    ).toBe(true);
   });
 });
 
