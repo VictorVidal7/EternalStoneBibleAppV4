@@ -130,7 +130,11 @@ import {
 } from '@lib/comparison/VersionComparison';
 import {FeatureGuideModal} from '@components/FeatureGuideModal';
 import {getFeatureGuideContent} from '@lib/onboarding/featureGuides';
-import {encodeHttpsLink, makeStudyBundle} from '@lib/together';
+import {
+  encodeHttpsLink,
+  makeStudyBundle,
+  studyNotesDropped,
+} from '@lib/together';
 import {
   buildPrepMarkdown,
   type PrepMarkdownInput,
@@ -1729,12 +1733,28 @@ export default function PrepTableScreen() {
       undefined,
       drafts,
     );
+    // R9-640 (the guard of R9-511): the bundle caps the notes (4 000 each,
+    // 20 000 in all). If it left any text out, don't share a cut study —
+    // say how much is over (four lines: two would cut "still here").
+    const dropped = studyNotesDropped(drafts, bundle);
+    if (dropped > 0) {
+      toast.show({
+        message: t.together.shareStudyNotesOverLimit.replace(
+          '{{n}}',
+          String(dropped),
+        ),
+        variant: 'error',
+        duration: 5000,
+        numberOfLines: 4,
+      });
+      return;
+    }
     const link = encodeHttpsLink(bundle);
     const message = t.together.shareStudyMessage
       .replace('{{passage}}', passageLabel)
       .replace('{{link}}', link);
     Share.share({message}).catch(() => undefined);
-  }, [table, drafts, passageLabel, t]);
+  }, [table, drafts, passageLabel, t, toast]);
 
   const renderHelpsForSection = (section: PrepSection) => {
     if (section === 'context' && intro) {

@@ -5749,6 +5749,8 @@ export const translations = {
       shareStudyMessage:
         '📖 Te comparto un estudio de {{passage}}.\n\nÁbrelo en Eternal Stone Bible:\n{{link}}\n\n¿No te abre el enlace? Copia este mensaje y pégalo en Ajustes → Unirme a un grupo.',
       shareStudy: 'Compartir estudio',
+      shareStudyNotesOverLimit:
+        'El estudio no cabe en el enlace: sobran {{n}} caracteres (hasta 4 000 por sección y 20 000 en total). Acorta alguna sección para compartir; tus notas siguen aquí.',
       guide: {
         openLabel: 'Cómo unirte a un grupo',
         title: 'Cómo unirte a un grupo',
@@ -12412,6 +12414,8 @@ export const translations = {
       shareStudyMessage:
         '📖 Here is a study of {{passage}} I made.\n\nOpen it in Eternal Stone Bible:\n{{link}}\n\nLink not opening? Copy this message and paste it in Settings → Join a group.',
       shareStudy: 'Share study',
+      shareStudyNotesOverLimit:
+        'The study does not fit in the link: {{n}} characters over (up to 4,000 per section and 20,000 in all). Shorten a section to share; your notes are still here.',
       guide: {
         openLabel: 'How to join a group',
         title: 'How to join a group',
