@@ -169,12 +169,12 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
    modo avión, las compras de prueba (`R9-135`, `R9-707`/`R9-686`, la hoja colgada), `R9-136`, `R9-690`, `R9-675` y lo
    que queda sin tachar en `detail/PENDIENTES-EN-VIVO.md`. Puede ir antes o después de la ola 5.
 3. ~~**La ola 5**~~ Hecha en la 195 (`detail/S195-ola5.md`; dos chats, el primero cortado por el límite de uso): 15
-   carriles, el arnés en cinco y 18 correcciones, 14 revisores y un sondeador; 17 ramas mergeadas en `fix/s195-ola5`
-   (`109475a6`), sin push. **P1 + P2 = 4** (`R9-126`, `R9-135`, `R9-136`, `R9-663`; cerraron `R9-499` y `R9-691`); 51
-   abiertos de 727 (16 nuevos: `R9-712` y `R9-713`, P2, arreglados en la ola; `R9-714` a `R9-727`, P3). Nada medido en
-   aparato (`detail/PENDIENTES-EN-VIVO.md`, «De la ola 5»). **Falta:** C12f (lo último de `R9-159`; su marca la pone
-   el orquestador), `npm run validate` una vez, y el merge a `main` y el push con el OK de Victor (§8). Después, la
-   194f.
+   carriles, el arnés en seis y 18 correcciones, 14 revisores y un sondeador; 18 ramas de código mergeadas en
+   `fix/s195-ola5` (HEAD del código `119e8924`), sin push; `npm run validate` sobre ese HEAD, verde (581 suites, 6867
+   pruebas). **P1 + P2 = 4** (`R9-126`, `R9-135`, `R9-136`, `R9-663`; cerraron `R9-499` y `R9-691`); 50 abiertos de
+   727 (16 nuevos: `R9-712` y `R9-713`, P2, arreglados en la ola; `R9-714` a `R9-727`, P3). Nada medido en aparato
+   (`detail/PENDIENTES-EN-VIVO.md`, «De la ola 5»). **Falta:** el merge a `main` y el push con el OK de Victor (§8),
+   el CI, y las siete preguntas de la §8. Después, la 194f.
 
 Lo de abajo es el registro de antes.
 
@@ -1504,7 +1504,9 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
       primera con su carril (CN1), la segunda en la corrección de la Mesa (C1d).
     - **Cómo se corrió:** cada corrección de un revisor, una rama encima de la del carril (se mergea la última); un
       ensayo de merge en un worktree desechable antes del de verdad (su única roja la corrigió C2z); `R9-159` partido
-      en cinco (C12a a C12c sobre `dec430a5`, C12d sobre la Mesa, C12e tras el merge) y C12f al final.
+      en seis (C12a a C12c sobre `dec430a5`, C12d sobre la Mesa, C12e tras el merge, y C12f al final, con la guarda
+      `__tests__/routerMockIsStable.test.ts`). Lección: una sonda de agente se guarda como `.cjs.txt`, nunca `.cjs`
+      (eslint no mira `.gitignore`, y 13 scripts sueltos en `_scratch` tumbaron el primer `npm run validate`).
   - **Decisiones por defecto de los carriles (Victor puede cambiarlas).** La de contenido bíblico va marcada ⚠️.
     - **C1:** `R9-702`: la recarga usa el spinner de primera apertura (si falla, se ve el error y no las notas de la
       otra cuenta; `R9-723`).
@@ -1699,8 +1701,9 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
      del dueño). ¿Se queda así?
   7. **`R9-715`, las pantallas claras sin `StatusBar`** (8 pantallas y unos 10 estados de paso, medido por el
      sondeador). ¿Un `StatusBar` por pantalla, o uno global?
-  - **Lo que sigue:** el merge de `fix/s195-ola5` a `main` y el push esperan el OK de Victor (antes, C12f para
-    `R9-159` y `npm run validate`); después, la 194f (el resto del emulador, `_scratch/S194f-PROMPT.md`).
+  - **Lo que sigue:** el merge de `fix/s195-ola5` a `main` y el push esperan el OK de Victor (`R9-159` ya cerró con
+    C12f y `npm run validate` pasó sobre `119e8924`); después, la 194f (el resto del emulador,
+    `_scratch/S194f-PROMPT.md`).
 
 - ~~**Del triaje de los P3 (sesión 194): UNA lista de 15 puntos** (`detail/S194-triaje-p3.md` §8, y el borrador de
   contenido en su §9).~~ **Contestada por Victor el 2026-11-29 y aplicada (§7, «Decidido en la 194»).** Con eso quedan

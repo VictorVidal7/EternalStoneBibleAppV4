@@ -283,7 +283,7 @@ El triaje mandó 26 P3 al emulador; qué se mide de cada uno está en `detail/S1
 ## De la ola 5 (sesión 195)
 
 Detalle: `detail/S195-ola5.md`; las líneas, en «No medible en jest» de cada carril de `_scratch/S195-informes.md`. Todo
-está en `fix/s195-ola5` (`109475a6`), sin merge a `main` todavía. Nada se midió en aparato. Cada línea: qué hacer → qué
+está en `fix/s195-ola5` (HEAD del código `119e8924`), sin merge a `main` todavía. Nada se midió en aparato. Cada línea: qué hacer → qué
 mirar → qué se espera.
 
 - **Lector (C2):**
