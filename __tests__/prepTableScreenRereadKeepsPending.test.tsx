@@ -812,4 +812,64 @@ describe('R9-721 — a range with no stored template is painted in the default o
     });
     expect((await getPrepNotes(KEY)).template).toBe('narrative');
   }, 60000);
+
+  // R9-721 vecino (revisor 8) — an EMPTY range: the user picks a template
+  // and types in it while the range's load is out.
+  it('an empty range, its load held: the template picked and what is typed in it stay when the load lands', async () => {
+    await AsyncStorage.clear();
+    await savePrepNote(KEY, 'bigIdea', SAVED, undefined, 'expository');
+    renderRouter(routes(), {initialUrl: MESA_URL});
+    await screen.findByText('Juan 3:16');
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(SAVED));
+    const db = require('@lib/database').default;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    let loadResumed = false;
+    db.getChapterVerseCount.mockImplementationOnce(async () => {
+      await held;
+      loadResumed = true;
+      return 36;
+    });
+    await act(async () => {
+      router.setParams({endVerse: '17'} as never);
+    });
+    await drain();
+    // Control: the window (the range's header, its load held, no notes).
+    expect(screen.getByText('Juan 3:16-17')).toBeTruthy();
+    expect(loadResumed).toBe(false);
+    expect(templateOnScreen()).toBe('expository');
+
+    const tpl = p.templates.narrative;
+    await act(async () => {
+      fireEvent.press(
+        screen.getByLabelText(`${tpl.label} — ${tpl.description}`),
+      );
+    });
+    expect(templateOnScreen()).toBe('narrative');
+    const typed = 'Tensión tecleada en el rango';
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(NARRATIVE_ONLY), typed);
+    });
+    await act(async () => {
+      release();
+    });
+    await drain();
+    await screen.findByText('17 Texto del versiculo 17');
+    await drain();
+    expect(loadResumed).toBe(true);
+    // Pre-fix: 'expository' (the load set the default template), and the
+    // tension typed was no longer on screen.
+    expect(templateOnScreen()).toBe('narrative');
+    expect(screen.getByLabelText(NARRATIVE_ONLY).props.value).toBe(typed);
+
+    await pastTheDebounce();
+    // The screen and the disk agree.
+    expect(await getPrepNotes(KEY2)).toMatchObject({
+      sections: {tension: typed},
+      template: 'narrative',
+    });
+    expect((await getPrepNotes(KEY)).template).toBe('expository');
+  }, 60000);
 });
