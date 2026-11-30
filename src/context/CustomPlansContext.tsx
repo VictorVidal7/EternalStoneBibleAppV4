@@ -35,6 +35,8 @@ const STORAGE_KEY = '@custom_plans';
 // first write the user asks for: then `_2`, `_3`… so a rescue is never
 // overwritten. Nothing reads them back yet (manual recovery); not in backups.
 const UNREADABLE_KEY = '@custom_plans_unreadable';
+// Every key a rescue is written under: the base, then `_2`, `_3`…
+const RESCUE_KEY = /^@custom_plans_unreadable(_\d+)?$/;
 
 export interface CustomPlansContextValue {
   /** The user's custom plans, most-recently-saved first. */
@@ -65,7 +67,8 @@ export interface CustomPlansContextValue {
    * The stored list has been read (R9-146). Until then «not in the list»
    * proves nothing, and a plan that arrives must not lose progress for it.
    * Stays false while the list is unreadable, and while an unreadable list
-   * set aside (`@custom_plans_unreadable`) may hold plans the list lacks.
+   * set aside (`@custom_plans_unreadable`, or `_2`, `_3`…) may hold plans the
+   * list lacks.
    */
   loaded: boolean;
 }
@@ -116,10 +119,13 @@ export function CustomPlansProvider({children}: {children: ReactNode}) {
       // R9-146 — «not in the list» proves nothing while the list is
       // unreadable, nor once a rescue holds plans the list no longer has:
       // their days stay on disk, recoverable with the rescue.
+      // R9-725 (b) — a rescue may sit under any of its keys (the base, `_2`,
+      // `_3`…: the first free one), and the base may be gone with `_2` left.
       let known = unreadable === null;
       if (known) {
         try {
-          known = (await AsyncStorage.getItem(UNREADABLE_KEY)) === null;
+          const keys = await AsyncStorage.getAllKeys();
+          known = !keys.some(k => RESCUE_KEY.test(k));
         } catch {
           // Unknown: keep the tombstone off (it only ever clears days).
           known = false;
