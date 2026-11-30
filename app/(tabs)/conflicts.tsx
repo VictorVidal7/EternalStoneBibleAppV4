@@ -46,7 +46,8 @@ import type {ConflictChoice, ConflictRecord} from '@lib/sync';
 import {logger} from '@lib/utils/logger';
 import {staticColors} from '@/styles/designTokens';
 import {getBookByName} from '@/constants/bible';
-import {HighlightColor} from '@lib/highlights';
+import {HighlightCategory, HighlightColor} from '@lib/highlights';
+import type {FavoriteCategory} from '@context/FavoritesContext';
 import {quoteSignature} from '@lib/sync/adapters/notes';
 import {quotedVerseNumbers} from '@lib/notes/noteCard';
 import {buildPassageReference} from '@lib/reading/passageReference';
@@ -101,6 +102,41 @@ function fieldKind(
   if (Array.isArray(hint)) return 'list';
   if (typeof hint === 'number') return 'number';
   return 'optionalText';
+}
+
+/**
+ * R9-727 — the fields that hold one of a closed set of keys, and the set:
+ * the colors the reader's picker offers (`HighlightColor`), the categories of
+ * the highlights editor (`HighlightCategory`) and the favorite categories
+ * (`FavoriteCategory`). «Combinar» offers them to pick from, not as free
+ * text: a key the app does not know could be saved before.
+ */
+const FAVORITE_CATEGORIES: readonly FavoriteCategory[] = [
+  'promise',
+  'prayer',
+  'wisdom',
+  'encouragement',
+  'worship',
+  'other',
+];
+const FIELD_CHOICES: Record<string, Record<string, readonly string[]>> = {
+  favorites: {category: FAVORITE_CATEGORIES},
+  highlights: {
+    color: Object.values(HighlightColor),
+    category: Object.values(HighlightCategory),
+  },
+};
+
+function fieldChoices(
+  collection: string,
+  field: string,
+): readonly string[] | null {
+  return FIELD_CHOICES[collection]?.[field] ?? null;
+}
+
+/** A stored key and an option are the same choice (a hex in either case). */
+function sameChoice(stored: string, option: string): boolean {
+  return stored.toLowerCase() === option.toLowerCase();
 }
 
 /** R9-469 — the REAL value as editable text: empty when there is none. */
@@ -443,6 +479,75 @@ export default function ConflictsScreen() {
     }
   }
 
+  /**
+   * R9-727 — a closed-set field in «Combinar»: one option per valid key, by
+   * its name. A category may be left empty (tap the chosen one again), as in
+   * the highlights editor; a color or a favorite category may not. A stored
+   * key outside the set is said, and kept only if the user picks nothing.
+   */
+  function renderChoices(c: ConflictRecord, f: string) {
+    const choices = fieldChoices(c.collection, f) ?? [];
+    const draft = mergeDraft[f] ?? '';
+    const optional = fieldKind(c.collection, f, undefined) === 'optionalText';
+    const isColor = c.collection === 'highlights' && f === 'color';
+    const known = draft === '' || choices.some(o => sameChoice(draft, o));
+    return (
+      <>
+        <View
+          style={styles.choiceGrid}
+          accessibilityRole="radiogroup"
+          accessibilityLabel={fieldLabel(f)}>
+          {choices.map(option => {
+            const active = draft !== '' && sameChoice(draft, option);
+            return (
+              <TouchableOpacity
+                key={option}
+                onPress={() => {
+                  if (active && !optional) return;
+                  setMergeDraft(prev => ({
+                    ...prev,
+                    [f]: active ? '' : option,
+                  }));
+                }}
+                accessibilityRole="radio"
+                accessibilityState={{selected: active}}
+                style={[
+                  styles.choiceOption,
+                  {
+                    backgroundColor: active
+                      ? colors.primary
+                      : colors.background,
+                    borderColor: active ? colors.primary : colors.border,
+                  },
+                ]}>
+                {isColor ? (
+                  <View
+                    style={[
+                      styles.choiceSwatch,
+                      {backgroundColor: option, borderColor: colors.border},
+                    ]}
+                  />
+                ) : null}
+                <Text
+                  style={[
+                    styles.choiceText,
+                    {color: active ? colors.onPrimary : colors.textSecondary},
+                  ]}>
+                  {shown(c, f, option)}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        {known ? null : (
+          <Text style={[styles.fieldHint, {color: colors.textTertiary}]}>
+            {t.conflicts.mergeChoiceInvalid.replace('{{value}}', draft)}
+          </Text>
+        )}
+      </>
+    );
+  }
+
   return (
     <View style={[styles.container, {backgroundColor: colors.background}]}>
       <LinearGradient
@@ -657,23 +762,27 @@ export default function ConflictsScreen() {
                     style={[styles.fieldName, {color: colors.textTertiary}]}>
                     {fieldLabel(f)}
                   </Text>
-                  <TextInput
-                    value={mergeDraft[f] ?? ''}
-                    onChangeText={v =>
-                      setMergeDraft(prev => ({...prev, [f]: v}))
-                    }
-                    multiline
-                    placeholder={t.conflicts.mergePlaceholder}
-                    placeholderTextColor={colors.textTertiary}
-                    style={[
-                      styles.mergeInput,
-                      {
-                        color: colors.text,
-                        borderColor: colors.border,
-                        backgroundColor: colors.background,
-                      },
-                    ]}
-                  />
+                  {fieldChoices(mergingConflict.collection, f) ? (
+                    renderChoices(mergingConflict, f)
+                  ) : (
+                    <TextInput
+                      value={mergeDraft[f] ?? ''}
+                      onChangeText={v =>
+                        setMergeDraft(prev => ({...prev, [f]: v}))
+                      }
+                      multiline
+                      placeholder={t.conflicts.mergePlaceholder}
+                      placeholderTextColor={colors.textTertiary}
+                      style={[
+                        styles.mergeInput,
+                        {
+                          color: colors.text,
+                          borderColor: colors.border,
+                          backgroundColor: colors.background,
+                        },
+                      ]}
+                    />
+                  )}
                   {fieldKind(
                     mergingConflict.collection,
                     f,
@@ -866,6 +975,18 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
     marginTop: 4,
   },
+  choiceGrid: {flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4},
+  choiceOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  choiceSwatch: {width: 14, height: 14, borderRadius: 7, borderWidth: 1},
+  choiceText: {fontSize: 13},
   modalActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
