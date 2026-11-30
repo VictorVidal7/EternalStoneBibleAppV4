@@ -13,6 +13,12 @@
  * a child component (e.g. a sheet that only renders a Modal): those are the
  * child's own business, and are reported, not guarded here.
  *
+ * R9-642 widens the search: a file whose Modal shows a toast fired from a
+ * share hook (`useShareImage`, `PremiumShareExtras`) has no `useToast` of its
+ * own, so S183's search missed it, and the share error and the «save style»
+ * error (R9-416) were drawn behind the modal. A file that imports either one
+ * is a candidate too.
+ *
  * Part 2: the flagship case with the REAL ToastProvider — the highlight
  * editor's save error (R9-415) is drawn inside the editor's Modal.
  */
@@ -59,7 +65,14 @@ function stripComments(src: string): string {
   return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 }
 
-/** S183's search: a `<Modal` and `useToast` in the same file. */
+/** R9-642 — an import of a share hook that fires toasts on its own. */
+const SHARE_HOOK_IMPORT =
+  /from\s+['"][^'"]*\/(useShareImage|PremiumShareExtras)['"]/;
+
+/**
+ * S183's search: a `<Modal` and `useToast` in the same file; since R9-642,
+ * also a `<Modal` and an import of `useShareImage` or `PremiumShareExtras`.
+ */
 function candidates(): {file: string; src: string}[] {
   const files = [
     ...walk(path.join(ROOT, 'src')),
@@ -69,12 +82,13 @@ function candidates(): {file: string; src: string}[] {
     .map(file => ({file: rel(file), src: fs.readFileSync(file, 'utf8')}))
     .filter(
       ({src}) =>
-        new RegExp(MODAL_OPEN.source).test(src) && /useToast/.test(src),
+        new RegExp(MODAL_OPEN.source).test(src) &&
+        (/useToast/.test(src) || SHARE_HOOK_IMPORT.test(src)),
     );
 }
 
 describe('R9-637 — the guard', () => {
-  it('every <Modal> in a file that uses useToast holds a <ToastHost /> before its </Modal>', () => {
+  it('every <Modal> in a file that uses useToast or a share hook holds a <ToastHost /> before its </Modal>', () => {
     const missing: string[] = [];
     for (const {file, src} of candidates()) {
       if (file in EXCEPTIONS) continue;
@@ -92,6 +106,29 @@ describe('R9-637 — the guard', () => {
       }
     }
     expect(missing).toEqual([]);
+  });
+
+  it('R9-642 — the share modals (a share hook, no useToast) are in the search', () => {
+    const shareModals = candidates()
+      .filter(({src}) => SHARE_HOOK_IMPORT.test(src))
+      .map(c => c.file)
+      .sort();
+    // The 11 the S190 reviewers named, plus CompareImageModal (it also has
+    // useToast). A new share modal joins the list, and the guard above.
+    expect(shareModals).toEqual([
+      'src/components/comparison/CompareImageModal.tsx',
+      'src/components/insights/AchievementImageModal.tsx',
+      'src/components/insights/ChallengeImageModal.tsx',
+      'src/components/insights/ConstancyImageModal.tsx',
+      'src/components/insights/HighlightsImageModal.tsx',
+      'src/components/insights/MoodImageModal.tsx',
+      'src/components/insights/PeriodRecapModal.tsx',
+      'src/components/insights/TestimonyImageModal.tsx',
+      'src/components/insights/TimelineImageModal.tsx',
+      'src/components/insights/WeeklyRecapModal.tsx',
+      'src/components/reading/NoteImageModal.tsx',
+      'src/features/collections/CollectionImageModal.tsx',
+    ]);
   });
 
   it('every exception is still matched by the search and its reason still holds', () => {

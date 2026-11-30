@@ -514,12 +514,12 @@ export const timeBasedGradients = colorThemes.midnight.gradients;
 export const themePrimaryColors = {
   ocean: {
     light: {
-      primary: '#0284c7', // sky-600
+      primary: '#0369a1', // sky-700 (R9-644: sky-600 gave 4.10:1 with white)
       primaryLight: '#e0f2fe', // sky-100
       primaryDark: '#0369a1', // sky-700
       secondary: '#0ea5e9',
       accent: '#06b6d4',
-      info: '#0284c7',
+      info: '#0369a1', // sky-700 (R9-644)
       onPrimary: '#ffffff', // dark-enough light-mode primary
     },
     dark: {

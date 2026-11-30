@@ -138,14 +138,14 @@ describe('R9-454 — toast ink on its status fill', () => {
     for (const v of VARIANTS) expect(rows.hc[v].icon).toBe(rows.hc[v].ink);
   });
 
-  it('light mode: ≥ 4.5:1 everywhere but ocean info, the one fill no theme ink reaches', async () => {
+  it('light mode, every color theme: message ≥ 4.5:1 on every variant', async () => {
     const rows: Record<string, Record<string, Measure>> = {};
     for (const ct of THEMES) {
       rows[ct + '.light'] = await palette('light', ct, false);
     }
-    // ocean.light info is sky-600 (#0284c7): 4.36 with the theme's text ink,
-    // 4.10 with white. Neither token reaches 4.5; see the report (S190).
-    expect(under(rows, 4.5)).toEqual(['ocean.light:info=4.36']);
+    // R9-644: ocean.light info was sky-600 (#0284c7), 4.36 with the best
+    // theme ink; now sky-700 (#0369a1), 5.93 with white.
+    expect(under(rows, 4.5)).toEqual([]);
   });
 
   it('control: the default variant keeps colors.text on colors.card', async () => {

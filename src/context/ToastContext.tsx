@@ -29,7 +29,8 @@ interface ToastOptions {
     label: string;
     onPress: () => void;
   };
-  /** Line cap for `message` — see `Toast`'s own prop doc. Defaults to 2. */
+  /** Line cap for `message` — see `Toast`'s own prop doc. Defaults to 6
+   * (`DEFAULT_MESSAGE_LINES`, since R9-638). */
   numberOfLines?: number;
 }
 
