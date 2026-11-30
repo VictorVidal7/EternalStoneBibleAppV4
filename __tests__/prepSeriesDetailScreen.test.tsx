@@ -299,10 +299,13 @@ describe('PrepSeriesDetailScreen — T8.4.4', () => {
     const removeButtons = await findAllByLabelText(h.removePassage);
     fireEvent.press(removeButtons[0]);
 
+    // R9-305: lo guardado se lee DENTRO del waitFor, como en «reorders».
+    await waitFor(async () => {
+      const updated = await getPrepSeries(SERIES_ID);
+      expect(updated?.passageKeys).toEqual(['John/3/16']);
+    });
     await waitFor(() => expect(queryByText('Juan 1:1')).toBeNull());
     expect(await findByText('Juan 3:16')).toBeTruthy();
-    const updated = await getPrepSeries(SERIES_ID);
-    expect(updated?.passageKeys).toEqual(['John/3/16']);
   });
 
   it('reorders a passage down via the move-down button', async () => {
