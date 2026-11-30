@@ -393,9 +393,11 @@ export default function HomeScreen() {
 
   // R9-621 — Home's background follows the APP theme (white in light), and
   // nobody set the status bar: white clock and icons on white. Mounted only
-  // while focused: a screen pushed on top sets its own (the reader follows
-  // the reading theme). No global style in app/_layout.tsx: the gradient
-  // headers of other screens are dark in both themes.
+  // while focused. Only the reader mounts its own StatusBar (it follows the
+  // reading theme); any other screen on top (another tab, a root Stack
+  // screen) mounts none and falls back to the default white icons, which is
+  // right: their gradient headers are dark in both themes. No global style
+  // in app/_layout.tsx for the same reason.
   const [screenFocused, setScreenFocused] = useState(false);
   useFocusEffect(
     useCallback(() => {
