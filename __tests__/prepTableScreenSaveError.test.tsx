@@ -17,10 +17,14 @@ import {savePrepNote} from '../src/features/study/prepNotesStore';
 import {translations} from '../src/i18n/translations';
 
 const mockPush = jest.fn();
+// ONE object, like the real `useRouter()` (R9-159): a fresh object per
+// render would rebuild every `useCallback` that lists `router`, and a
+// handler missing a dependency could never go stale here.
+const mockRouter = {push: mockPush, back: jest.fn()};
 jest.mock('expo-router', () => {
   const ReactActual = require('react');
   return {
-    useRouter: () => ({push: mockPush, back: jest.fn()}),
+    useRouter: () => mockRouter,
     useLocalSearchParams: () => ({
       book: 'John',
       chapter: '3',

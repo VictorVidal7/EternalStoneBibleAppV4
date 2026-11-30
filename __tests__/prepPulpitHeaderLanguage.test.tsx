@@ -23,8 +23,12 @@ var mockSelectedVersion = {id: 'WEB', language: 'en', abbreviation: 'WEB'};
 // eslint-disable-next-line no-var
 var mockGetVerse: jest.Mock;
 
+// ONE object, like the real `useRouter()` (R9-159): a fresh object per
+// render would rebuild every `useCallback` that lists `router`, and a
+// handler missing a dependency could never go stale here.
+const mockRouter = {back: jest.fn(), push: jest.fn()};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({back: jest.fn(), push: jest.fn()}),
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
   Stack: {Screen: () => null},
 }));
@@ -106,6 +110,20 @@ describe('R9-674 — the pulpit header names the book in the language of its tex
     expect(await r.findByText('John 3:16-21')).toBeTruthy();
     expect(r.queryByText('Juan 3:16-21')).toBeNull();
     expect(mockGetVerse).toHaveBeenCalledWith(43, 3, 16, 'KJV');
+    r.unmount();
+  });
+
+  // R9-649 — a version the catalog does not know: `christLangForVersion`
+  // fell back to 'en' («John» for a Spanish reader). `bookLangForVersion`
+  // falls back to the interface language (mocked 'es' here).
+  it('R9-649: a forwarded version outside the catalog under a Spanish interface: «Juan 3:16-21»', async () => {
+    mockSelectedVersion = WEB;
+    mockParams = {...PASSAGE, version: 'NOPE'};
+    const r = renderScreen();
+
+    expect((await r.findAllByText(/Texto NOPE 3:16/)).length).toBe(1);
+    expect(r.getByText('Juan 3:16-21')).toBeTruthy();
+    expect(r.queryByText('John 3:16-21')).toBeNull();
     r.unmount();
   });
 

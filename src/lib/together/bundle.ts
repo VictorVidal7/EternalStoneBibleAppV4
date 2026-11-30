@@ -409,6 +409,28 @@ export function makeStudyBundle(
 }
 
 /**
+ * How many note characters `makeStudyBundle` left out of `bundle` (R9-640,
+ * the twin of `calNotesDropped`): every note as `sanitizeNote` gives it with
+ * no cap, minus what the bundle carries. Counts the per-note cap, the total
+ * budget and the notes past the key cap. Compares totals, not keys.
+ */
+export function studyNotesDropped(
+  notes: Record<string, string>,
+  bundle: StudyBundle,
+): number {
+  const typed = Object.values(notes).reduce(
+    (sum, raw) =>
+      sum + (typeof raw === 'string' ? sanitizeNote(raw, Infinity).length : 0),
+    0,
+  );
+  const carried = Object.values(bundle.n).reduce(
+    (sum, val) => sum + val.length,
+    0,
+  );
+  return Math.max(0, typed - carried);
+}
+
+/**
  * How many note characters `makeCalBundle` left out of `bundle` (R9-511):
  * every note as `sanitizeNote` gives it with no cap, minus what the bundle
  * carries. Counts the per-note cap, the total budget, and days the day cap

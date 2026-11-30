@@ -256,13 +256,53 @@ export function managePrepAccount(): void {
 }
 
 /**
+ * R9-702 — who is told that the account moves. A screen that shows a Mesa
+ * holds the one of the account that leaves, and every key it asks from then
+ * on is the other account's: untold, its next save wrote one account's prose
+ * in the other's Mesa. Told twice per change, in `setPrepAccount`, around the
+ * line that moves the account and with nothing awaited between the two:
+ * `'leaving'` right before (a key asked inside that call is still the leaving
+ * account's, once the first auth state's work is done: see `prepKey`), and
+ * `'changed'` right after. A state that repeats the account tells nobody.
+ * Telling takes no turn and moves no key; a listener that throws stops
+ * neither the others nor the change.
+ */
+export type PrepAccountMoment = 'leaving' | 'changed';
+const accountListeners = new Set<(moment: PrepAccountMoment) => void>();
+
+/** R9-702 — see `PrepAccountMoment`. Returns the way to stop listening. */
+export function subscribePrepAccount(
+  listener: (moment: PrepAccountMoment) => void,
+): () => void {
+  accountListeners.add(listener);
+  return () => {
+    accountListeners.delete(listener);
+  };
+}
+
+function tellAccount(moment: PrepAccountMoment): void {
+  for (const listener of [...accountListeners]) {
+    try {
+      listener(moment);
+    } catch (error) {
+      logger.warn('A Mesa account listener failed', {error: String(error)});
+    }
+  }
+}
+
+/**
  * The Google account signed in now (null: none). The first call of the
  * process moves the Mesa written before R9-59 (see the header), and finishes
  * giving back the Mesa of a deleted account (R9-274), before any key
  * resolves.
  */
 export async function setPrepAccount(uid: string | null): Promise<void> {
+  // R9-702 — still the first lines, with no wait: the account moves in the
+  // call, as before.
+  const moves = uid !== account;
+  if (moves) tellAccount('leaving');
   account = uid;
+  if (moves) tellAccount('changed');
   if (firstState) {
     firstState = false;
     firstWork = (async () => {

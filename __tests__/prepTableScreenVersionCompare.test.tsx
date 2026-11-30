@@ -43,10 +43,14 @@ let mockRouteParams: Record<string, string> = {
 };
 const mockRouterPush = jest.fn();
 
+// ONE object, like the real `useRouter()` (R9-159): a fresh object per
+// render would rebuild every `useCallback` that lists `router`, and a
+// handler missing a dependency could never go stale here.
+const mockRouter = {push: mockRouterPush, back: jest.fn()};
 jest.mock('expo-router', () => {
   const ReactActual = require('react');
   return {
-    useRouter: () => ({push: mockRouterPush, back: jest.fn()}),
+    useRouter: () => mockRouter,
     useLocalSearchParams: () => mockRouteParams,
     // Tanda 4 — the screen now uses this for a narrow notes-only refresh on
     // refocus; a dependency-aware stand-in (mirrors prepSeriesListScreen's

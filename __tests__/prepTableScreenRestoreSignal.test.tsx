@@ -33,10 +33,14 @@ import {translations} from '../src/i18n/translations';
 // navigation/focus event system (expo-router itself is mocked away).
 const focusCallbacks: Array<() => void> = [];
 
+// ONE object, like the real `useRouter()` (R9-159): a fresh object per
+// render would rebuild every `useCallback` that lists `router`, and a
+// handler missing a dependency could never go stale here.
+const mockRouter = {push: jest.fn(), back: jest.fn()};
 jest.mock('expo-router', () => {
   const ReactActual = require('react');
   return {
-    useRouter: () => ({push: jest.fn(), back: jest.fn()}),
+    useRouter: () => mockRouter,
     useLocalSearchParams: () => ({
       book: 'John',
       chapter: '3',
@@ -279,6 +283,11 @@ describe('R9-602 — the Mesa after a restore that lands while it is focused', (
       'aplicacion PRE tecleada',
     );
     await restore();
+    // And the field shows the restored section, not the text typed before it
+    // (a restore re-read that kept `edited` drafts left it on screen).
+    expect(
+      screen.getByLabelText(p.sections.application.label).props.value,
+    ).toBe('aplicacion RESTAURADA');
     await settle(900);
     screen.unmount();
     await settle();

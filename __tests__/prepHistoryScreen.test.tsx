@@ -31,8 +31,12 @@ const mockPush = jest.fn();
 // CALL time by the closure, same pattern as prepIllustrationsListScreen's
 // own `mockParams`.
 let mockParams: {relevantToPassageKey?: string} = {};
+// ONE object, like the real `useRouter()` (R9-159): a fresh object per
+// render would rebuild every `useCallback` that lists `router`, and a
+// handler missing a dependency could never go stale here.
+const mockRouter = {push: mockPush, back: jest.fn()};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({push: mockPush, back: jest.fn()}),
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
   // Runs the focus callback synchronously, like on a real screen mount.
   useFocusEffect: (cb: () => void) => cb(),

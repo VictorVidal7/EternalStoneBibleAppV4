@@ -36,6 +36,7 @@ import {
   sanitizeGroupName,
   sanitizeNote,
   sanitizePlanName,
+  studyNotesDropped,
   todayDateISO,
 } from '@/lib/together/bundle';
 
@@ -464,6 +465,48 @@ describe('makeStudyBundle', () => {
     );
     expect([b.sv, b.ev]).toEqual([1, 5]);
     expect(b.ti).toBeUndefined();
+  });
+});
+
+// R9-640 — `makeStudyBundle` cuts each note to 4 000 and the whole to 20 000
+// (and keeps at most 20 keys) without saying so. `studyNotesDropped` is the
+// twin of `calNotesDropped` (R9-511): what the notes give through
+// `sanitizeNote` with no cap, minus what the bundle carries.
+describe('studyNotesDropped (R9-640)', () => {
+  const passage = {bookId: 43, chapter: 3, startVerse: 16, endVerse: 21};
+  const dropped = (notes: Record<string, string>) =>
+    studyNotesDropped(notes, makeStudyBundle(passage, undefined, notes));
+
+  it('one note of 6 000: 2 000 left out (the per-note cap)', () => {
+    expect(dropped({context: 'a'.repeat(6000)})).toBe(2000);
+  });
+
+  it('six notes of 4 000 (24 000): 4 000 left out (the total budget)', () => {
+    const notes: Record<string, string> = {};
+    for (let i = 0; i < 6; i++) notes[`s${i}`] = 'b'.repeat(4000);
+    expect(dropped(notes)).toBe(4000);
+  });
+
+  it('one key past the key cap: its text is left out', () => {
+    const notes: Record<string, string> = {};
+    for (let i = 0; i < STUDY_NOTE_KEYS_MAX + 1; i++) notes[`k${i}`] = 'xyz';
+    expect(dropped(notes)).toBe(3);
+  });
+
+  it('control: five notes of 4 000 (20 000 exactly) travel whole', () => {
+    const notes: Record<string, string> = {};
+    for (let i = 0; i < 5; i++) notes[`s${i}`] = 'c'.repeat(4000);
+    expect(dropped(notes)).toBe(0);
+  });
+
+  it('control: blanks, padding and control characters are not "left out"', () => {
+    expect(
+      dropped({
+        context: '   ',
+        bigIdea: `  Idea${TAB}con${CTRL} tab  `,
+        christ: '',
+      }),
+    ).toBe(0);
   });
 });
 

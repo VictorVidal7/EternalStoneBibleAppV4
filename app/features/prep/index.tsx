@@ -71,6 +71,7 @@ import {
   type TopicPassageSuggestion,
 } from '@/features/study/prepTopicSuggest';
 import {
+  bookLangForVersion,
   christLangForVersion,
   formatChristRefLabel,
   parseChristRef,
@@ -129,7 +130,11 @@ import {
 } from '@lib/comparison/VersionComparison';
 import {FeatureGuideModal} from '@components/FeatureGuideModal';
 import {getFeatureGuideContent} from '@lib/onboarding/featureGuides';
-import {encodeHttpsLink, makeStudyBundle} from '@lib/together';
+import {
+  encodeHttpsLink,
+  makeStudyBundle,
+  studyNotesDropped,
+} from '@lib/together';
 import {
   buildPrepMarkdown,
   type PrepMarkdownInput,
@@ -161,6 +166,7 @@ import {
 import {translations} from '@/i18n/translations';
 import {logger} from '@lib/utils/logger';
 import {subscribeBackupRestored} from '@lib/backup/restoreSignal';
+import {subscribePrepAccount} from '@/features/study/prepAccount';
 import {
   borderRadius,
   fontSize as fontSizes,
@@ -203,6 +209,34 @@ interface ChristRow {
   pointsTo?: string;
   fulfillmentText?: string;
   versionAbbrev?: string;
+}
+
+/**
+ * R9-167 — what storage holds for the passage the drafts belong to, as far
+ * as the Mesa knows: the notes a read put on screen, plus every section
+ * written from those drafts since. `flushDrafts` and the blur write only the
+ * sections whose draft differs from it. Coming back from the illustrations
+ * bank, the drafts still hold the `application` from BEFORE the insertion
+ * until the focus re-read lands; a flush in that window wrote that old text
+ * over the illustration just inserted. Unchanged, that draft is no edit, and
+ * is no longer written. `template` is the stored one: while the entry has
+ * none, the flush keeps writing every draft, because a write is what stamps
+ * the template the other screens resolve.
+ *
+ * R9-702 (revisor I) — one per read, kept in `draftsState` beside the drafts
+ * it describes, and each write marks the one of the drafts it was written
+ * from. It was a ref, moved when a read landed, before its render: a blur of
+ * the render before compared that render's drafts with what the read had
+ * just found (another passage's, or a restore of the same one), wrote them,
+ * and put the old text back over what another screen had written since.
+ */
+interface SyncedNotes {
+  key: string | null;
+  sections: Partial<Record<PrepSection, string>>;
+  template?: PrepTemplateId;
+}
+function syncedFrom(key: string, saved: PrepNotes): SyncedNotes {
+  return {key, sections: {...saved.sections}, template: saved.template};
 }
 
 /** A gathered original-language keyword, display-ready (T8.4.2). */
@@ -374,14 +408,50 @@ export default function PrepTableScreen() {
   const originalsRunRef = useRef(0);
   const compareRowsRunRef = useRef(0);
   /**
-   * R9-47 — which passage the current `drafts` actually belong to. NOT the
-   * same thing as `table.passageKey`: the table moves the instant the stepper
-   * is tapped, while the drafts still hold the previous passage's prose until
-   * its reload lands. `handleNoteBlur` writes under THIS key, so text can
-   * never be filed under a passage the user wasn't looking at when they wrote
-   * it. `null` until the first load has adopted a passage.
+   * The drafts, and (R9-47) which passage they actually belong to. The key is
+   * NOT the same thing as `table.passageKey`: the table moves the instant the
+   * stepper is tapped, while the drafts still hold the previous passage's
+   * prose until its reload lands. `handleNoteBlur` writes under THIS key, so
+   * text can never be filed under a passage the user wasn't looking at when
+   * they wrote it. `null` until the first load has adopted a passage.
+   *
+   * R9-168 — ONE state for the two. The key was a ref, moved in the
+   * microtask where a notes read landed, while the drafts set there only
+   * scheduled a render: an event handled in between reached the handlers of
+   * the render before, with that render's drafts and the key of the passage
+   * just read, and they filed one sermon over another. Each handler now reads
+   * the key of its own render, beside the drafts of that render.
+   *
+   * R9-713 — `edited`: typed on since a read put them on screen (see
+   * `load()`).
+   *
+   * R9-702 — `account`: the account they belong to (the `accountRunRef`
+   * count the read that put them here was asked with). It was a ref, moved
+   * when the reload of the new account landed, before its render: a blur of
+   * the render before wrote that render's drafts (the account that left) in
+   * the new account's Mesa, and a keystroke was painted on its drafts and
+   * saved there. The handlers compare the account of THEIR render's drafts
+   * with the account signed in now.
+   *
+   * `synced`: what the disk holds for them (see `SyncedNotes`).
    */
-  const draftsPassageKeyRef = useRef<string | null>(null);
+  const [draftsState, setDraftsState] = useState<{
+    key: string | null;
+    sections: Partial<Record<PrepSection, string>>;
+    edited: boolean;
+    account: number;
+    synced: SyncedNotes;
+  }>({
+    key: null,
+    sections: {},
+    edited: false,
+    account: 0,
+    synced: {key: null, sections: {}},
+  });
+  const drafts = draftsState.sections;
+  const draftsPassageKey = draftsState.key;
+  const draftsAccount = draftsState.account;
+  const draftsSynced = draftsState.synced;
   /**
    * R9-558 — the passage whose notes and template a `load()` last applied.
    * A later load of the SAME passage key leaves them as they are on screen:
@@ -391,44 +461,29 @@ export default function PrepTableScreen() {
    * landed), so the next load applies its own passage's in full.
    */
   const notesLoadedForRef = useRef<string | null>(null);
+  /**
+   * R9-702 — whose Mesa is on screen. The Mesa is kept per account (R9-59):
+   * the stores take the key of the account signed in at each call, and this
+   * screen did not know when that account moved. `accountRunRef` counts the
+   * changes (`prepAccount` tells them, see the subscription below); the
+   * drafts carry the count they were read with (`draftsState.account`).
+   * While a render's drafts carry another count, they are the Mesa of the
+   * account that left: nothing of that render writes, and a read asked
+   * before the change is dropped when it lands.
+   */
+  const accountRunRef = useRef(0);
   /** R9-648 — pushes the debounced save still pending (see `flushDrafts`). */
   const flushPendingSaveRef = useRef<() => Promise<void> | undefined>(
     () => undefined,
   );
-  /**
-   * R9-167 — what storage holds for the passage the drafts belong to, as far
-   * as this screen knows: the notes it last read, plus every section it wrote
-   * since. `flushDrafts` writes only the sections whose draft differs from
-   * it. Coming back from the illustrations bank, the drafts still hold the
-   * `application` from BEFORE the insertion until the focus re-read lands;
-   * a flush in that window wrote that old text over the illustration just
-   * inserted. Unchanged, that draft is no edit, and is no longer written.
-   * `template` is the stored one: while the entry has none, the flush keeps
-   * writing every draft, because a write is what stamps the template the
-   * other screens resolve.
-   */
-  const syncedNotesRef = useRef<{
-    key: string | null;
-    sections: Partial<Record<PrepSection, string>>;
-    template?: PrepTemplateId;
-  }>({key: null, sections: {}});
-  const adoptSyncedNotes = useCallback((key: string, saved: PrepNotes) => {
-    syncedNotesRef.current = {
-      key,
-      sections: {...saved.sections},
-      template: saved.template,
-    };
-  }, []);
+  /** R9-167 — see `SyncedNotes`: `synced` is the one of the drafts written. */
   const markSectionSynced = useCallback(
     (
-      key: string,
+      synced: SyncedNotes,
       section: PrepSection,
       value: string,
       templateId: PrepTemplateId,
     ) => {
-      const synced = syncedNotesRef.current;
-      // The drafts moved to another passage while the write was in flight.
-      if (synced.key !== key) return;
       synced.sections = {...synced.sections, [section]: value};
       // `setSectionNote` stamps the template on an entry that had none.
       if (synced.template === undefined) synced.template = templateId;
@@ -445,9 +500,6 @@ export default function PrepTableScreen() {
     theme: string;
     context: string;
   } | null>(null);
-  const [drafts, setDrafts] = useState<Partial<Record<PrepSection, string>>>(
-    {},
-  );
   // Per-section selection range + TextInput ref for the Markdown format
   // toolbar — keyed by section since `templateSections.map` renders one
   // note input (and one toolbar) per outline section. Each section gets ONE
@@ -493,9 +545,13 @@ export default function PrepTableScreen() {
   );
   const interpSlot = useMemo(() => interpretationSlotFor(template), [template]);
   const [versionLabel, setVersionLabel] = useState('');
-  // R9-478 — the language of the version `load()` resolved: the passage label
-  // follows the text on screen, not the reading version of the moment.
-  const [loadedLang, setLoadedLang] = useState<'es' | 'en' | null>(null);
+  // R9-478 — the version `load()` resolved: the passage label follows the
+  // language of the text on screen, not the reading version of the moment.
+  // R9-649 — the version, not its language: outside the catalog the label
+  // falls back to the interface language (`bookLangForVersion`, at render).
+  const [loadedLangVersion, setLoadedLangVersion] = useState<string | null>(
+    null,
+  );
   // R9-647 — the version `load()` resolved, the one whose text is on
   // screen: «Modo púlpito» forwards it.
   const loadedVersionRef = useRef<string | null>(null);
@@ -519,10 +575,17 @@ export default function PrepTableScreen() {
   // self-check (see prepSelfReview.ts's own guardrail docstring: no free
   // text, ever). Collapsed by default, same drill-down pattern as the
   // pulpit breakdown above. `load()` re-reads it on every run (R9-558, 7-3);
-  // the focus re-read below does not touch it.
+  // R9-702 (revisor I) — the focus re-read below too, after the notes.
   const [selfReview, setSelfReview] = useState<PrepSelfReview>(
     emptyPrepSelfReview(),
   );
+  /**
+   * R9-702 (revisor I) — how many checks the user has tapped. `load()` and
+   * the focus re-read take the count as they ask the self-review, and do not
+   * put what they read on screen if a check was tapped since (the restore
+   * re-read does not read the self-review).
+   */
+  const selfReviewTogglesRef = useRef(0);
   const [selfReviewVisible, setSelfReviewVisible] = useState(false);
 
   // Topic suggester — "I have a topic, not a passage yet" (premium). Only
@@ -713,6 +776,9 @@ export default function PrepTableScreen() {
       // written at once, so the screen holds nothing unsaved to protect, and
       // a reload of the same passage (`isPremium` moved, as after an account
       // change) must not keep the previous account's checks.
+      // R9-702 (revisor N) — the checks tapped so far: as in the focus
+      // re-read, a check tapped while this read is out is not undone by it.
+      const toggles = selfReviewTogglesRef.current;
       const savedSelfReview = await getPrepSelfReview(table.passageKey);
 
       // Everything above is read-only; this is the first line that mutates
@@ -723,14 +789,36 @@ export default function PrepTableScreen() {
       setCrossRows(crossResolved);
       setChristRows(christResolved.filter(r => Boolean(r.note)));
       setIntro(bookIntro);
-      setSelfReview(savedSelfReview);
+      if (selfReviewTogglesRef.current === toggles)
+        setSelfReview(savedSelfReview);
       if (notes) {
         const {saved} = notes;
-        setDrafts(saved.sections);
+        // R9-713 — unless THIS passage's notes are already on screen, for
+        // this account (when the range moves the focus re-read reads it too,
+        // and usually lands first), and the user typed on them since: this
+        // read may be older than those keystrokes (the debounce had not
+        // written them yet). Put back on screen, it undid them, and the next
+        // keystroke wrote the section without them. What the disk holds that
+        // the screen lacks comes by its own re-read (the focus one, the
+        // restore one), not only by this one.
         // The drafts now belong to THIS passage — see `handleNoteBlur`.
-        draftsPassageKeyRef.current = table.passageKey;
+        // R9-702 — and to the account signed in: a change since this run
+        // started would have disowned it (the reload it asks is a newer run).
+        const account = accountRunRef.current;
+        setDraftsState(prev =>
+          prev.key === table.passageKey &&
+          prev.account === account &&
+          prev.edited
+            ? prev
+            : {
+                key: table.passageKey,
+                sections: saved.sections,
+                edited: false,
+                account,
+                synced: syncedFrom(table.passageKey, saved),
+              },
+        );
         notesLoadedForRef.current = table.passageKey;
-        adoptSyncedNotes(table.passageKey, saved);
         // Whenever this load applies the notes (see `notesLoadedForRef`), and
         // unlike the narrow refocus effect below: it may be for a DIFFERENT
         // passageKey than before (the range stepper just moved), so it
@@ -739,7 +827,7 @@ export default function PrepTableScreen() {
         setTemplate(saved.template ?? DEFAULT_PREP_TEMPLATE);
       }
       setVersionLabel(versionAbbrev(version));
-      setLoadedLang(lang);
+      setLoadedLangVersion(version);
       loadedVersionRef.current = version;
       hasLoadedRef.current = true;
       setStatus('ready');
@@ -753,11 +841,14 @@ export default function PrepTableScreen() {
     } finally {
       if (!isStale()) setReloading(false);
     }
-  }, [table, mesaVersion, adoptSyncedNotes]);
+  }, [table, mesaVersion]);
 
   useEffect(() => {
     load();
   }, [load]);
+  // R9-702 — the account change reloads the passage on screen when it comes.
+  const loadRef = useRef(load);
+  loadRef.current = load;
 
   // R9-474 — both buttons await the flush (and the pulpit, the version)
   // before `router.push`, and the screen does not move meanwhile: a second
@@ -783,23 +874,46 @@ export default function PrepTableScreen() {
   // that round trip, so the inserted text would otherwise sit unseen in
   // storage until an unrelated reload. This is narrowly scoped to the notes
   // read alone so it stays cheap enough to run on every focus.
+  //
+  // R9-700 — it put what the disk holds on screen without looking at what
+  // the debounce still held: the text typed since the last pause left the
+  // screen, the debounce wrote it afterwards, and screen and disk disagreed
+  // (the next keystroke there wrote the section without those characters).
+  //  - Keyed on the passage, not on `table`: a premium change rebuilds
+  //    `table` with the same key, and ran this again with nothing new to
+  //    read (the same reason `load()` leaves the notes alone then, R9-558).
+  //  - On a real refocus, the pending save goes out first (pushed, not
+  //    cancelled: R9-648) and the read waits for it: «Historial», «Series»
+  //    and a parallel do not flush on their way out, and the Mesa can be
+  //    back inside the 700 ms.
+  const focusPassageKey = table?.passageKey ?? null;
   useFocusEffect(
     useCallback(() => {
-      if (!table) return;
+      if (!focusPassageKey) return;
       // Same staleness hazard as `load()` (R9-47), narrower: this read only
       // ever produces drafts for ONE passage, so the effect's own cleanup —
-      // which React runs when `table` changes or the screen blurs — is
+      // which React runs when the passage changes or the screen blurs — is
       // enough to disown an answer that arrives after the passage moved.
-      const key = table.passageKey;
+      const key = focusPassageKey;
       let cancelled = false;
+      // R9-702 — the account this read is asked for (see `accountRunRef`).
+      const accountRun = accountRunRef.current;
+      // R9-702 (revisor I) — the self-review checks tapped so far.
+      const toggles = selfReviewTogglesRef.current;
+      const pending = flushPendingSaveRef.current();
       // R9-600 — strict, for the same reason as the load: a failed re-read
       // keeps the fields as they are instead of emptying them.
-      getPrepNotes(key, {strict: true})
+      const read = () => getPrepNotes(key, {strict: true});
+      (pending ? pending.then(read) : read())
         .then(saved => {
-          if (cancelled) return;
-          setDrafts(saved.sections);
-          draftsPassageKeyRef.current = key;
-          adoptSyncedNotes(key, saved);
+          if (cancelled || accountRunRef.current !== accountRun) return;
+          setDraftsState({
+            key,
+            sections: saved.sections,
+            edited: false,
+            account: accountRun,
+            synced: syncedFrom(key, saved),
+          });
           // R9-558 — the screen now holds THIS passage's notes, which may not
           // be the passage a load last applied (the range moved and its load
           // has not landed). That load's claim no longer holds: without this,
@@ -815,13 +929,24 @@ export default function PrepTableScreen() {
           // illustration before typing a word, must not silently revert the
           // pick to 'expository' on return).
           if (saved.template) setTemplate(saved.template);
+          // R9-702 (revisor I) — and the self-review: signing in keeping the
+          // local Mesa joins it into the account's AFTER the account change
+          // reloaded the screen, while it waits under Settings. Back on it,
+          // the notes came with this re-read and the checks did not (0 of 14
+          // with one on disk). Same guards, and a check the user taps while
+          // this read is out is not undone by it.
+          return getPrepSelfReview(key).then(review => {
+            if (cancelled || accountRunRef.current !== accountRun) return;
+            if (selfReviewTogglesRef.current !== toggles) return;
+            setSelfReview(review);
+          });
         })
         // The store logged it; the fields keep what they show.
         .catch(() => undefined);
       return () => {
         cancelled = true;
       };
-    }, [table, adoptSyncedNotes]),
+    }, [focusPassageKey]),
   );
 
   // T8.4.2 — "Palabras clave en el idioma original". Entirely premium: a free
@@ -1161,10 +1286,16 @@ export default function PrepTableScreen() {
   // reaches it.)
   const flushDrafts = useCallback(async (): Promise<boolean> => {
     if (!table) return false;
-    const passageKey = draftsPassageKeyRef.current ?? table.passageKey;
+    // R9-702 — the drafts are of the account that left (its pending save was
+    // pushed as it left): nothing of them is written for the new one, and
+    // the Mesa stays here while it reloads. THIS render's (see `draftsState`).
+    if (draftsAccount !== accountRunRef.current) return false;
+    // R9-168 — the key of THIS render's drafts (see `draftsState`).
+    const passageKey = draftsPassageKey ?? table.passageKey;
     // R9-167 — an unchanged draft is not an edit either (see
-    // `syncedNotesRef`), unless the entry still needs its template stamped.
-    const synced = syncedNotesRef.current;
+    // `SyncedNotes`: THIS render's), unless the entry still needs its
+    // template stamped.
+    const synced = draftsSynced;
     const writeAll = synced.key !== passageKey || synced.template === undefined;
     try {
       await Promise.all(
@@ -1173,7 +1304,7 @@ export default function PrepTableScreen() {
           if (value === undefined) return;
           if (!writeAll && synced.sections[section] === value) return;
           await savePrepNote(passageKey, section, value, undefined, template);
-          markSectionSynced(passageKey, section, value, template);
+          markSectionSynced(synced, section, value, template);
         }),
       );
       // After the drafts' own writes: a failed one returned above and left
@@ -1187,6 +1318,9 @@ export default function PrepTableScreen() {
   }, [
     table,
     drafts,
+    draftsPassageKey,
+    draftsAccount,
+    draftsSynced,
     templateSections,
     template,
     reportSaveError,
@@ -1283,10 +1417,11 @@ export default function PrepTableScreen() {
       section: PrepSection,
       value: string,
       templateId: PrepTemplateId,
+      synced: SyncedNotes,
     ) =>
       // Returned so `flushDrafts` can wait for it (R9-648); it never rejects.
       savePrepNote(passageKey, section, value, undefined, templateId)
-        .then(() => markSectionSynced(passageKey, section, value, templateId))
+        .then(() => markSectionSynced(synced, section, value, templateId))
         .catch(reportSaveError),
     700,
   );
@@ -1337,30 +1472,93 @@ export default function PrepTableScreen() {
         debouncedSaveNote.cancel();
         const key = passageKeyRef.current;
         if (!key) return;
+        // R9-702 — the account this read is asked for (see `accountRunRef`).
+        const accountRun = accountRunRef.current;
         getPrepNotes(key, {strict: true})
           .then(saved => {
             // The passage moved while the read was in flight: `load()` owns it.
             if (passageKeyRef.current !== key) return;
-            setDrafts(saved.sections);
-            draftsPassageKeyRef.current = key;
-            adoptSyncedNotes(key, saved);
+            // R9-702 — so did the account: its reload owns it.
+            if (accountRunRef.current !== accountRun) return;
+            setDraftsState({
+              key,
+              sections: saved.sections,
+              edited: false,
+              account: accountRun,
+              synced: syncedFrom(key, saved),
+            });
             if (saved.template) setTemplate(saved.template);
           })
           // The store logged it; the fields keep what they show (R9-600).
           .catch(() => undefined);
       }),
-    [debouncedSaveNote, adoptSyncedNotes],
+    [debouncedSaveNote],
+  );
+
+  // R9-702 (and R9-701) — the account moved under this screen: a session
+  // that ends on its own with the Mesa in front (the account deleted or
+  // disabled from another device), or a sign-in or sign-out in Settings with
+  // the Mesa mounted beneath. Nothing was re-read without a focus or a
+  // premium change, and the next keystroke wrote the WHOLE section of the
+  // account that left in the other's Mesa; and the focus re-read, which only
+  // adopts a stored template, kept the previous account's over an entry that
+  // has none.
+  //  - `leaving`: the save the debounce still holds is that account's, and
+  //    is pushed now, while the stores still give its key (not cancelled:
+  //    R9-648; left pending, it fired under the other account's key).
+  //  - `changed`: the whole passage is loaded again for the account signed
+  //    in, as on the first open (the spinner; the error state if the read
+  //    fails, never the other account's notes): the notes, the self-review,
+  //    and the stored template or the default one — the pick not saved yet
+  //    was the other account's.
+  useEffect(
+    () =>
+      subscribePrepAccount(moment => {
+        if (moment === 'leaving') {
+          debouncedSaveNote.flush();
+          return;
+        }
+        accountRunRef.current += 1;
+        notesLoadedForRef.current = null;
+        hasLoadedRef.current = false;
+        // A newer run: it disowns a load in flight, asked with the other
+        // account's keys.
+        void loadRef.current();
+      }),
+    [debouncedSaveNote],
   );
 
   const handleNoteChange = useCallback(
     (section: PrepSection, value: string) => {
-      setDrafts(prev => ({...prev, [section]: value}));
+      // R9-168 — into the drafts this render showed, and no others: if a
+      // read put another passage's there since, this text was not typed on
+      // them (it is still saved below, under the passage it was typed on).
+      // R9-702 — nor if a reload put another account's there.
+      setDraftsState(prev =>
+        prev.key === draftsPassageKey && prev.account === draftsAccount
+          ? {
+              ...prev,
+              sections: {...prev.sections, [section]: value},
+              edited: true,
+            }
+          : prev,
+      );
       if (!table) return;
+      // R9-702 — typed on the notes of the account that left, before the
+      // reload took them off the screen: not the new account's to save, and
+      // the stores no longer give the key of the one that left. This
+      // keystroke is dropped: an ACCEPTED exception to «a keystroke is never
+      // dropped». The window lasts until the next render, and only opens if
+      // the session changes while the user types; keeping it would take a
+      // write with an explicit account in `prepAccount`, more risk in the
+      // accounts code than the keystroke it saves.
+      if (draftsAccount !== accountRunRef.current) return;
       // Same keying rule as `handleNoteBlur` (R9-47): text belongs to the
       // passage whose notes are on screen, which is what the drafts hold —
       // `table.passageKey` may already have moved to a range the reader
-      // selected while a reload was still in flight.
-      const passageKey = draftsPassageKeyRef.current ?? table.passageKey;
+      // selected while a reload was still in flight. R9-168 — the key of
+      // THIS render's drafts (see `draftsState`).
+      const passageKey = draftsPassageKey ?? table.passageKey;
       // R9-473 — ONE debounce serves every section, and use-debounce keeps
       // only the LAST arguments: a change in section B (its format toolbar
       // does not blur A) replaced A's pending save, and the unmount
@@ -1374,14 +1572,24 @@ export default function PrepTableScreen() {
         debouncedSaveNote.flush();
       }
       pendingSaveKeyRef.current = saveKey;
-      debouncedSaveNote(passageKey, section, value, template);
+      debouncedSaveNote(passageKey, section, value, template, draftsSynced);
     },
-    [table, debouncedSaveNote, template],
+    [
+      table,
+      draftsPassageKey,
+      draftsAccount,
+      draftsSynced,
+      debouncedSaveNote,
+      template,
+    ],
   );
 
   const handleNoteBlur = useCallback(
     (section: PrepSection) => {
       if (!table) return;
+      // R9-702 — these drafts are of the account that left (THIS render's:
+      // see `draftsState`).
+      if (draftsAccount !== accountRunRef.current) return;
       const value = drafts[section];
       // R9-47, two separate hazards in one line of the old code
       // (`savePrepNote(table.passageKey, section, drafts[section] ?? '')`):
@@ -1399,19 +1607,30 @@ export default function PrepTableScreen() {
       //     have moved on. The prose belongs to the passage it was loaded
       //     and typed for.
       if (value === undefined) return;
-      const passageKey = draftsPassageKeyRef.current ?? table.passageKey;
+      // R9-168 — the key of THIS render's drafts (see `draftsState`).
+      const passageKey = draftsPassageKey ?? table.passageKey;
       // R9-648 — and an unchanged draft is no edit: the same rule as
       // `flushDrafts` (R9-167). Back from the bank, a blur before the focus
       // re-read landed wrote the text from before over the illustration.
-      const synced = syncedNotesRef.current;
+      // R9-702 (revisor I) — what the disk holds for THIS render's drafts.
+      const synced = draftsSynced;
       const writeAll =
         synced.key !== passageKey || synced.template === undefined;
       if (!writeAll && synced.sections[section] === value) return;
       savePrepNote(passageKey, section, value, undefined, template)
-        .then(() => markSectionSynced(passageKey, section, value, template))
+        .then(() => markSectionSynced(synced, section, value, template))
         .catch(reportSaveError);
     },
-    [table, drafts, template, reportSaveError, markSectionSynced],
+    [
+      table,
+      drafts,
+      draftsPassageKey,
+      draftsAccount,
+      draftsSynced,
+      template,
+      reportSaveError,
+      markSectionSynced,
+    ],
   );
 
   const handleNoteSelectionChange = useCallback(
@@ -1428,13 +1647,22 @@ export default function PrepTableScreen() {
   const handleToggleSelfReviewQuestion = useCallback(
     (id: PrepSelfReviewQuestionId, checked: boolean) => {
       if (!table) return;
+      // R9-702 — the checks on screen are of the account that left. Three
+      // reads put a new account in the drafts: `load()`, which sets the checks
+      // in the same step; the focus re-read, which reads them after the notes;
+      // and the restore re-read, which leaves them alone. The change always
+      // asks a `load()`, with the spinner in place of the Mesa: the checks are
+      // back on screen when it lands, the new account's. So the drafts'
+      // account of THIS render stands for theirs.
+      if (draftsAccount !== accountRunRef.current) return;
       haptics.tap();
+      selfReviewTogglesRef.current += 1;
       setSelfReview(prev => setQuestionChecked(prev, id, checked));
       setPrepSelfReviewQuestion(table.passageKey, id, checked).catch(
         reportSaveError,
       );
     },
-    [table, reportSaveError],
+    [table, draftsAccount, reportSaveError],
   );
 
   const headerGradient: readonly [string, string, ...string[]] = highContrast
@@ -1450,7 +1678,11 @@ export default function PrepTableScreen() {
   const passageLabel = table
     ? formatPassageLabel(
         table,
-        loadedLang ?? (selectedVersion.language === 'es' ? 'es' : 'en'),
+        loadedLangVersion !== null
+          ? bookLangForVersion(loadedLangVersion, language)
+          : selectedVersion.language === 'es'
+            ? 'es'
+            : 'en',
       )
     : '';
   const bookLang = selectedVersion.language === 'es' ? 'es' : 'en';
@@ -1636,12 +1868,29 @@ export default function PrepTableScreen() {
       undefined,
       drafts,
     );
+    // R9-640 (the guard of R9-511): the bundle caps the notes (4 000 each,
+    // 20 000 in all). If it left any text out, don't share a cut study —
+    // say how much is over. The same toast as the devotional's (an error,
+    // 5 s, at most four lines; the toast's own cap is six, R9-638).
+    const dropped = studyNotesDropped(drafts, bundle);
+    if (dropped > 0) {
+      toast.show({
+        message: t.together.shareStudyNotesOverLimit.replace(
+          '{{n}}',
+          String(dropped),
+        ),
+        variant: 'error',
+        duration: 5000,
+        numberOfLines: 4,
+      });
+      return;
+    }
     const link = encodeHttpsLink(bundle);
     const message = t.together.shareStudyMessage
       .replace('{{passage}}', passageLabel)
       .replace('{{link}}', link);
     Share.share({message}).catch(() => undefined);
-  }, [table, drafts, passageLabel, t]);
+  }, [table, drafts, passageLabel, t, toast]);
 
   const renderHelpsForSection = (section: PrepSection) => {
     if (section === 'context' && intro) {
@@ -2520,7 +2769,7 @@ export default function PrepTableScreen() {
                       style={[styles.helpMeta, {color: colors.textTertiary}]}>
                       {p.versionCompareSelectHint}
                     </Text>
-                    <View style={styles.chipWrap}>
+                    <View style={[styles.chipWrap, styles.compareChipWrap]}>
                       {compareVersions.map(v => {
                         const isSelected = selectedCompareIds.some(
                           id => id.toLowerCase() === v.id.toLowerCase(),
@@ -3720,6 +3969,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: spacing.xs,
   },
+  // R9-43 — the chips sat glued to the hint above and to the first verse
+  // number below (`sectionCard` has no `gap`). Margins on this card only.
+  compareChipWrap: {marginTop: spacing.sm, marginBottom: spacing.md},
   compareVerseBlock: {marginBottom: spacing.md, gap: spacing.xs},
   compareVerseLabel: {fontWeight: '700', fontSize: fontSizes.sm},
   compareVersionsRow: {

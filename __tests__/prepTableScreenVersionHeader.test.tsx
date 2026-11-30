@@ -15,10 +15,14 @@ import PrepTableScreen from '../app/features/prep/index';
 import {PremiumProvider} from '../src/context/PremiumContext';
 
 let mockRouteParams: Record<string, string> = {};
+// ONE object, like the real `useRouter()` (R9-159): a fresh object per
+// render would rebuild every `useCallback` that lists `router`, and a
+// handler missing a dependency could never go stale here.
+const mockRouter = {push: jest.fn(), back: jest.fn()};
 jest.mock('expo-router', () => {
   const ReactActual = require('react');
   return {
-    useRouter: () => ({push: jest.fn(), back: jest.fn()}),
+    useRouter: () => mockRouter,
     useLocalSearchParams: () => mockRouteParams,
     useFocusEffect: (cb: () => void) => ReactActual.useEffect(cb, [cb]),
     Stack: {Screen: () => null},
@@ -154,5 +158,38 @@ describe('Mesa — the passage label follows the loaded version (R9-478)', () =>
     // Pre-fix: «Juan 3:16» over the KJV text.
     expect(await screen.findByText('John 3:16')).toBeTruthy();
     expect(screen.queryByText('Juan 3:16')).toBeNull();
+  });
+});
+
+// R9-649 — a `version` the catalog does not know (a stale or hand-made deep
+// link, a pack id that left the catalog): `christLangForVersion` falls back to
+// 'en', so a Spanish reader got «John 3:16». The label now uses
+// `bookLangForVersion`, which falls back to the interface language.
+describe('Mesa — the passage label with a version outside the catalog (R9-649)', () => {
+  it('an unknown version id under a Spanish interface: «Juan 3:16», not «John 3:16»', async () => {
+    mockRouteParams = {
+      book: 'John',
+      chapter: '3',
+      startVerse: '16',
+      version: 'NOPE',
+    };
+    const screen = render(tree());
+    // The load landed (the text of the version asked for is on screen).
+    await screen.findByText(/Texto NOPE 16/);
+    // Pre-fix: «John 3:16».
+    expect(screen.getByText('Juan 3:16')).toBeTruthy();
+    expect(screen.queryByText('John 3:16')).toBeNull();
+  });
+
+  it('control: a known version keeps its own language over the interface (KJV → «John 3:16»)', async () => {
+    mockRouteParams = {
+      book: 'John',
+      chapter: '3',
+      startVerse: '16',
+      version: 'KJV',
+    };
+    const screen = render(tree());
+    await screen.findByText(/Texto KJV 16/);
+    expect(screen.getByText('John 3:16')).toBeTruthy();
   });
 });
