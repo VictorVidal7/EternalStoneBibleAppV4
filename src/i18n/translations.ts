@@ -5743,6 +5743,9 @@ export const translations = {
       deletePlanConfirm:
         'Se quitará de tus planes, junto con tu progreso en él. Si vuelves a importarlo o crearlo, empezará desde el día 1.',
       planDeleted: 'Plan eliminado',
+      // R9-698 — the plan list could not be written (import or delete).
+      planListSaveError:
+        'No se pudieron guardar tus planes en este dispositivo. Inténtalo de nuevo.',
       shareStudyTitle: 'Compartir este estudio',
       shareStudyIntro:
         'Comparte tu bosquejo por enlace. Quien lo reciba lo verá como estudio navegable (solo lectura), en su propio idioma.',
@@ -5876,6 +5879,8 @@ export const translations = {
       rearmConfirm: 'Guardar igual',
       needNameAndPassage: 'Ponle un nombre y añade al menos un pasaje.',
       created: '¡Plan creado!',
+      // R9-698 — the plan list could not be written: nothing was saved.
+      saveError: 'No se pudo guardar el plan. Inténtalo de nuevo.',
       removePassage: 'Quitar pasaje',
     },
 
@@ -12406,6 +12411,9 @@ export const translations = {
       deletePlanConfirm:
         'It will be removed from your plans, along with your progress in it. If you import or create it again, it will start from day 1.',
       planDeleted: 'Plan deleted',
+      // R9-698 — the plan list could not be written (import or delete).
+      planListSaveError:
+        "Couldn't save your plans on this device. Please try again.",
       shareStudyTitle: 'Share this study',
       shareStudyIntro:
         'Share your outline by link. Whoever gets it sees a navigable, read-only study, in their own language.',
@@ -12539,6 +12547,8 @@ export const translations = {
       rearmConfirm: 'Save anyway',
       needNameAndPassage: 'Give it a name and add at least one passage.',
       created: 'Plan created!',
+      // R9-698 — the plan list could not be written: nothing was saved.
+      saveError: "Couldn't save the plan. Please try again.",
       removePassage: 'Remove passage',
     },
 

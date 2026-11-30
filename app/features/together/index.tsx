@@ -364,7 +364,13 @@ export default function TogetherJoinScreen() {
     if (customPlansLoaded && !getCustomPlanById(custom.id)) {
       await clearPlanProgress(custom.id);
     }
-    await saveCustomPlan(custom);
+    try {
+      await saveCustomPlan(custom);
+    } catch {
+      // R9-698 — not in the list: no start seeded, no «imported».
+      toast.error(tt.planListSaveError);
+      return;
+    }
     await setPlanStart(custom.id, new Date().toISOString());
     toast.success(tt.importedToast);
     router.replace(`/plan/${custom.id}` as never);

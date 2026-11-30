@@ -35,7 +35,11 @@ export interface CustomPlansContextValue {
   customPlans: ReadingPlan[];
   /** Resolve a custom plan by id (reactive — re-renders when the list loads). */
   getCustomPlanById: (id: string) => ReadingPlan | undefined;
-  /** Add or replace a custom plan (dedup by its content-derived id). */
+  /**
+   * Add or replace a custom plan (dedup by its content-derived id). Like the
+   * other two writes, it REJECTS when the list could not be written (R9-698):
+   * the caller must not report it saved nor act as if it were.
+   */
   saveCustomPlan: (plan: ReadingPlan) => Promise<void>;
   /**
    * Replace the plan `oldId` with `plan` in ONE write (Sprint 110 — editing a
@@ -99,15 +103,19 @@ export function CustomPlansProvider({children}: {children: ReactNode}) {
     [loadCustomPlans],
   );
 
+  // R9-698 — a write that fails REJECTS to its caller (it was swallowed: the
+  // builder then dropped the old plan's progress and said «updated»), and the
+  // list in memory changes only once the disk has it.
   const persist = useCallback(async (next: ReadingPlan[]) => {
-    setCustomPlans(next);
     try {
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     } catch (err) {
       logger.error('Could not save custom plans', err as Error, {
         component: 'CustomPlansContext',
       });
+      throw err;
     }
+    setCustomPlans(next);
   }, []);
 
   const saveCustomPlan = useCallback(
