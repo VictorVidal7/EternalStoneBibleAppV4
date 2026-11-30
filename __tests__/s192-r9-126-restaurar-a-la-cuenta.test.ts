@@ -2505,6 +2505,123 @@ describe('R9-126 opción B — restaurar un respaldo lleva lo restaurado a la cu
           });
           A.stop();
         });
+
+        // R9-703 (S193, revisor I2) — todo lo de arriba pasa por
+        // `withdraw('memoryCards')` (el `multiSet` falla, con el commit
+        // hecho). La otra rama es el COMMIT que falla: `BackupService` retira
+        // el lote ENTERO (`withdraw()` sin colección), y la marca de «el
+        // servidor ya la tomó» (`landed`) tiene que valer ahí también. Sin
+        // ella, la edición del favorito que ya subió vuelve a la cola, sube
+        // otra vez, y pisa lo que el otro teléfono escribió en medio.
+        it.each([
+          ['y nadie más lo toca', false],
+          ['y el otro teléfono lo edita después', true],
+        ])(
+          'R9-703: el COMMIT del import falla con el push de un FAVORITO en vuelo, que termina bien, %s: la edición ya subida no vuelve a la cola, y el favorito sube una sola vez',
+          async (_caso, conOtro) => {
+            const uid = `u-703-commit-${conOtro}`;
+            const A = await aSincronizado(uid);
+            relojes.hace5min = T0 - 5 * 60_000;
+            const delFavorito = (): string[] =>
+              A.__getQueueForTests()
+                .filter(q => q.collection === 'favorites')
+                .map(
+                  q =>
+                    `${q.uid}/${resumen('favorites', q.data as unknown as Data)} intentos=${q.attempts}`,
+                );
+            const subidasDelFavorito = () =>
+              mockDocSets
+                .filter(s => s.path.endsWith('/favorites'))
+                .map(s => resumen('favorites', s.data as Data));
+            // Con red, el usuario edita el favorito (L, hace cinco minutos) y
+            // su push queda en vuelo.
+            const push = {retenidos: 0, bien: () => {}};
+            mockSetGate = (path: string) => {
+              if (!path.endsWith('/favorites') || push.retenidos > 0) {
+                return undefined;
+              }
+              push.retenidos += 1;
+              return new Promise<void>(resolve => {
+                push.bien = resolve;
+              });
+            };
+            const editado = remotos('L', relojes.hace5min).favorites;
+            await favoritosEspejo.applyRemoteUpsert(FAV_ID, editado as never);
+            A.queueWrite('favorites', FAV_ID, editado);
+            await settle();
+            const enVuelo = {retenidos: push.retenidos, cola: delFavorito()};
+            // La puerta: el import ya escribió y ya encoló; el push termina
+            // bien, y recién entonces el commit falla.
+            let enLaPuerta: unknown = null;
+            let trasElPush: unknown = null;
+            sqlite.antesDelCommit = async () => {
+              sqlite.antesDelCommit = null;
+              relojes.sello = selloDe();
+              enLaPuerta = {
+                cola: delFavorito(),
+                otras: cola(A).filter(q => q.collection !== 'favorites').length,
+                subidas: subidasDelFavorito(),
+              };
+              push.bien();
+              await settle();
+              trasElPush = {cola: delFavorito(), subidas: subidasDelFavorito()};
+              if (conOtro) {
+                relojes.hace1min = T0 - 60_000;
+                escribeOtro(
+                  uid,
+                  'favorites',
+                  FAV_ID,
+                  remotos('N2', relojes.hace1min).favorites,
+                );
+                await settle();
+              }
+              throw new Error('el commit falla');
+            };
+            const rechazo = await rechazoDe(importBackup(respaldo(ayer)));
+            const alVolver = {
+              cola: estadoCola(A),
+              enDisco: await colaEnDisco(),
+            };
+            await vaciar(A);
+
+            // Con `landed` sin valer en el `withdraw()` entero: `alVolver` con
+            // `L@hace5min` repuesta (en memoria y en disco), dos subidas de L,
+            // y con el otro teléfono la nube en `L@hace5min` (pisada).
+            const final = conOtro ? 'N2@hace1min' : 'L@hace5min';
+            expect({
+              enVuelo,
+              enLaPuerta,
+              trasElPush,
+              rechazo,
+              alVolver,
+              subidasDelFavorito: subidasDelFavorito(),
+              local: await estadoA(),
+              nube: await estadoNube(uid),
+              cola: estadoCola(A),
+            }).toEqual({
+              // CONTROL: el push salió y no había vuelto…
+              enVuelo: {retenidos: 1, cola: [`${uid}/L@hace5min intentos=0`]},
+              // …cuando el import ya ocupaba su hueco, con las otras tres.
+              enLaPuerta: {
+                cola: [`${uid}/W@sello intentos=0`],
+                otras: 3,
+                subidas: [],
+              },
+              trasElPush: {
+                cola: [`${uid}/W@sello intentos=0`],
+                subidas: ['L@hace5min'],
+              },
+              rechazo: 'el commit falla',
+              alVolver: {cola: [], enDisco: []},
+              subidasDelFavorito: ['L@hace5min'],
+              // El rollback deja lo de antes; nada del respaldo sube.
+              local: {...todas('N@haceUnaHora'), favorites: final},
+              nube: {...todas('N@haceUnaHora'), favorites: final},
+              cola: [],
+            });
+            A.stop();
+          },
+        );
       });
     });
   });
