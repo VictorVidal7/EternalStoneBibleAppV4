@@ -609,6 +609,32 @@ describe('the bytes are checked against the manifest before they are imported (R
     ]);
   });
 
+  // R9-173, revisor F — only the download is forgiven. Opening the pack that
+  // did arrive is not the download: bytes that verified but do not open are
+  // a broken publish, not a publish half up, and that goes to the error
+  // screen. No case pinned it: treating it as a fetch failure left every
+  // other case green.
+  it('does NOT forgive a downloaded pack that fails to open: the error screen, with the error as it came', async () => {
+    await seedBootedOnOldRvr();
+    const fetchMock = installFetchMock({kind: 'ok', manifest: buildManifest()});
+    mockDeserializeDatabaseAsync.mockRejectedValueOnce(
+      new Error('file is not a database'),
+    );
+
+    const boot = initializeBibleData();
+    await expect(boot).rejects.toThrow('file is not a database');
+    expect((await boot.catch(e => e)).constructor).toBe(Error);
+
+    expect(packFilesFetched(fetchMock)).toEqual(['rvr1960.sqlite']);
+    expect(deserializedShas()).toEqual([RVR_SHA]);
+    expect(mockInsertVerses).not.toHaveBeenCalled();
+    expect(warnSpy).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(await AsyncStorage.getItem(packVersionKey('RVR1960'))).toBe(
+      RVR_SHA_OLD,
+    );
+  });
+
   it('a browser without the pack still fails the boot on a 404, with the same error as before', async () => {
     installFetchMock(
       {kind: 'ok', manifest: buildManifest()},
