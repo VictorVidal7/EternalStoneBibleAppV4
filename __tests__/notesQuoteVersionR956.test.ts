@@ -446,7 +446,10 @@ describe('R9-56 — the notes from before: `fillNoteVersions`', () => {
     expect(rawNotes(sqlite)).toEqual(after);
   });
 
-  it('cut short at the second note: the first is done, the next run does the rest', async () => {
+  // R9-690 — the UPDATEs go in ONE transaction: a run cut short writes none
+  // (it used to keep the first, one commit per note), and the next run does
+  // them all. Same end either way.
+  it('cut short at the second note: nothing is written, the next run does them all', async () => {
     const {db, sqlite} = await oldDevice();
     oldNote(sqlite, 'a', JOHN, RVR_316, 'Primera.');
     oldNote(sqlite, 'b', {...JOHN, verse: 17}, RVR_317, 'Segunda.');
@@ -456,16 +459,12 @@ describe('R9-56 — the notes from before: `fillNoteVersions`', () => {
     let updates = 0;
     sqlite.failWhen = sql => /^\s*UPDATE notes/.test(sql) && ++updates === 2;
     await expect(db.fillNoteVersions()).rejects.toThrow('disk is full');
-    expect(rawNotes(sqlite).map(r => r.version)).toEqual([
-      'RVR1960',
-      null,
-      null,
-    ]);
+    expect(rawNotes(sqlite).map(r => r.version)).toEqual([null, null, null]);
     expect(userData(sqlite)).toEqual(before);
 
     sqlite.failWhen = null;
     expect(await db.fillNoteVersions()).toEqual({
-      filled: 2,
+      filled: 3,
       tied: 0,
       unmatched: 0,
     });
