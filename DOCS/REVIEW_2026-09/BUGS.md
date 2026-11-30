@@ -4077,6 +4077,7 @@ AbortSignal.timeout` sobre `src/` da **cero resultados** en los **6** call sites
   - **El gemelo en favoritos, en la 129:** `R9-520`.
   - Triaje 185: A, A(1) (duda A/B que toca A(1); gemelo de R9-520 (A)).
   - **Triaje 194 (agente 1; las sondas, corridas por el orquestador en `10c20fb7`):** `applyRemoteNote` ya canonicaliza (`book: canonicalBookName(row.book)`, `src/lib/database/index.ts`) y el import pasa por el plegado de `R9-51` (`29c956ac`). No se cierra por lectura: va a la ola 5 como prueba que lo fije (una nota «Juan» que llega de la nube y de un respaldo, vista fallar sin la pieza). Residuo: una fila con id `vnote:` canónico y `book` sin canonicalizar, solo con un archivo editado a mano. `R9-520` (favoritos) NO queda cubierto. Detalle: `detail/S194-triaje-p3.md`.
+  - **✅ ARREGLADO en la sesión 195** (`77f31999`, la prueba; el arreglo es `29c956ac`, de `R9-51`; rama `fix/s195-ola5`): una nota «Juan» que llega de la nube (adapter real) y de un respaldo (`importBackup` real) queda canónica y el lector la ve (7 casos, `s195-r9-145-nota-juan-canonica.test.ts`). Mutaciones: sin canonicalizar en `applyRemoteNote`, caen 3 de 7; en `mergeVerseNotes`, los 2 del respaldo (esa canonicalización no tenía prueba: las 18 de `notesVerseKeyR951.test.ts` seguían verdes). El residuo (un archivo editado a mano, con id `vnote:John:3:16` y `book: 'Juan'`) queda fijado como hoy en un caso rotulado, y es un hallazgo nuevo: `R9-714`. `R9-520` (favoritos) no queda cubierto. Detalle: `detail/S195-ola5.md`, carril C9.
 
 - **`R9-146` (S22, planes — P3) — 🐛 borrar un plan propio deja su progreso, y re-crearlo o
   re-importarlo desde Juntos lo resucita ya terminado.** CONFIRMADO con sonda:
@@ -4202,6 +4203,7 @@ AbortSignal.timeout` sobre `src/` da **cero resultados** en los **6** call sites
   8. La prueba de `R9-105` dice que el SecureStore aislado es otra instancia, y es la MISMA
      (`outerStoreHasPreseed:"true"`). RevenueCat sí es otra. No cambia lo que discrimina.
   - Triaje 185: A, A(1) (agrupado: el ítem 7 (la rama «vuelve Ana» sin prueba) protege el sync; el resto, docs).
+  - **✅ ARREGLADO en la sesión 195** (`a2fcb840`, ítems 1 y 7; `21c2ff23`, ítem 8; rama `fix/s195-ola5`): ítem 7, la prueba «vuelve Ana» en dos órdenes (la mutación «vigente por cuenta» tumba solo el caso 2, 1 de 347); ítem 1, el comentario de `flushSession` dice lo que el código hace y lo que se midió en el nativo (transpilado sin comentarios, el archivo es idéntico; «verla fallar» sale 1: esperado); ítem 8, el comentario de la prueba de `R9-105` dice que el SecureStore es la MISMA instancia (sonda: `sameGetItemAsyncFn: true`). Los ítems 2 a 6 ya eran historia (triaje 194, `detail/S194-triaje-p3.md` §3). En vivo: que el SDK nativo resuelva el `set()` aparcado cuando vuelve Ana en el mismo proceso. Detalle: `detail/S195-ola5.md`, carriles C9 y C10.
 
 - **`R9-157` (S24, compuerta local / jest — P2) — 🐛 la compuerta local dependía del `NODE_ENV` del
   shell: verde en CI y roja en la máquina de Victor.** CONFIRMADO.
@@ -4348,6 +4350,7 @@ AbortSignal.timeout` sobre `src/` da **cero resultados** en los **6** call sites
     anterior) con el ref ya movido. Medido: `{"rangeBigIdeaAfterStaleTap":"Sermón de 3:16"}`. Es la
     consecuencia de `R9-47`, en una ventana de una tarea del hilo JS.
   - **Arreglo (hipótesis):** que los borradores lleven su clave dentro del mismo estado.
+  - **✅ ARREGLADO en la sesión 195** (`d610f03b`, rama `fix/s195-ola5`): un estado `draftsState` (`{key, sections}`) reemplaza a `drafts` y `draftsPassageKeyRef`; las tres lecturas (load, relectura de foco, restauración) ponen los dos juntos; el blur, `flushDrafts` y la tecla leen la clave de SU render, y una tecla en la ventana no se pinta en el pasaje que llegó y se guarda bajo el suyo. Prueba: `prepTableScreenDraftsKeySameRender.test.tsx` (blur, banco y tecla): el bug vivo en la base, 3 de 3 rojas sin la pieza; vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisores H e I: nada bloquea; el blur «redundante» del informe no siempre lo es (H2 e I4): curado por `2f09de0e` (la corrección de `R9-702`). Lo que queda de esa ventana, la tecla con una restauración del mismo pasaje: `R9-720`. Detalle: `detail/S195-ola5.md`, carril de la Mesa.
 
 - **`R9-169` (S25, prueba de la Mesa — P3) — 🐛 que los botones ESPEREN el flush antes de navegar
   no lo vigila ninguna prueba.** MEDIDO por la nube: con `void flushDrafts()` en los dos botones
@@ -4403,6 +4406,7 @@ AbortSignal.timeout` sobre `src/` da **cero resultados** en los **6** call sites
   - **Decisión (delegada por Victor en la sesión 25):** extender la opción (b) a esos fallos. Un
     navegador con texto sigue con lo que tiene, avisa, y reintenta en el próximo arranque. Solo uno
     sin texto ve la pantalla de error.
+  - **✅ ARREGLADO en la sesión 195** (`5487dd2f`; la corrección: `e6633155`; pruebas `e0e20c64` y `19bed605`; rama `fix/s195-ola5`): un navegador con el texto ya cargado perdona solo el fallo de la descarga (404, red, plazo): sigue con lo que tiene y avisa; `insertVerses` y abrir el pack no se perdonan. El revisor F midió texto MEZCLADO abierto con el 404 siguiente tras un `insertVerses` cortado: el orquestador lo hizo corregir antes del merge (§7), y `e6633155` baja `packLoadedKey` antes de la primera fila y la sube tras la última. `e0e20c64` y `19bed605` fijan lo de deserializar y la bandera abajo durante la escritura (revisores F y K). Prueba: `dataLoaderWebVersionGate.test.ts`: sin `5487dd2f` caen las tres del fetch; sin `e6633155`, las 2 del it.each; vistas rojas sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisor K: nada bloquea; nunca queda texto a medias con la bandera arriba. Dos costos sin red, para Victor: `R9-724`. En vivo: un corte real en Chromium. Detalle: `detail/S195-ola5.md`, carril C8.
 
 - **`R9-174` (S25, `SyncEngine` / conflictos — P3) — 🐛 en tarjetas y favoritos, un eco propio puede
   parecer «del otro» durante un instante, y pisar «su versión» de un conflicto pendiente.** Leído
@@ -8398,6 +8402,7 @@ passage down via the move-down button`, que recibe `['John/3/16']`, lo que escri
     (`git log -S`: `da97edf`).
   - Triaje 185: sin revert visto (las piezas son de un rojo falso; el revert no se corrió); queda abierto hasta correrlo. Sin él no es B (§7).
   - Sesión 192: **sigue abierta** (no hay revert que medir). El carril 19: `tarde30` a `tarde300`, 22/22 verde; `tarde500` y `tarde1000` tumban `removes` y `reorders`: el corte subió de 26-40 a 300-500 vueltas (el revisor I lo midió entre 100 y 300) (por lectura, `R9-52` hace esperar la escritura). El control `romper` (`prepWrite` lanza) tumba 12: la prueba pasa por la escritura, pero eso es un control, no el revert que pide la §7 para aceptar una prueba. El mecanismo sigue; en la duda, abierta. Salidas: `_scratch/S192-sondas/c19-sondaMesa-305*.out.txt`.
+  - **✅ ARREGLADO en la sesión 195** (`0283226f`, rama `fix/s195-ola5`): «removes a passage» lee lo guardado dentro de un `waitFor`, como «reorders». Con la pieza `tarde1000`, en dos corridas, la prueba vieja cae (removes y reorders) y la nueva pasa (también con `tarde3000`); el control `romper` tumba la nueva. Revisor F: el `waitFor` no esconde una escritura que falta. No se drena la cola de la Mesa en el `afterEach` (decisión del carril). Nota menor: el corte del reloj subió otra vez (`tarde500` ya no tumba la vieja). Detalle: `detail/S195-ola5.md`, carril C10.
 
 - **`R9-306` (S76, pruebas / respaldo — P3) — 🐛 a la prueba de `R9-287` le falta el orden que
   armaba su versión de `bc845c0`: el store pedido ANTES de empezar el respaldo y en el turno
@@ -12211,6 +12216,7 @@ convert null value to object` (`ReadingPlanProgressContext.tsx:212`) y sale «Al
   - Triaje 185: lote D, A(1) (duda A/B que toca A(1): el preset borrado que quizá sigue en disco; catch y aviso). Sigue abierto; el commit, con su revert por pieza.
   - **✅ ARREGLADO EN PARTE en la sesión 192** (`15a29142`, rama `fix/s192-ola3`); **la entrada sigue abierta.** Guardar o borrar un estilo con el almacenamiento fallando avisa. Pero el revisor A midió que el aviso sale DETRÁS de 11 modales (el toast tapado): suma a `R9-642`, y esta sigue hasta que el aviso se vea. Detalle: `detail/S192-ola3.md`, carril 12a.
   - **✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador):** fusionado en `R9-642` (lo que falta es que el aviso salga DELANTE de los 11 modales sin host). Su arreglo tiene que cubrirlo. Detalle: `detail/S194-triaje-p3.md`.
+  - S195: lo cubre el arreglo de `R9-642` (`14b18433`): los 11 modales de compartir tienen su `ToastHost`, y el aviso de guardar o borrar un estilo sale delante. La marca de cierre es la de la 194 (fusionada).
 
 - **`R9-417` (S114, `A12` hilo 2 / runtime, observabilidad — P3) — 🐛 en release, ninguna promesa rechazada
   sin catch llega a Crashlytics ni a un log: el rastreo de Crashlytics engancha el `Promise` de la librería
@@ -12239,6 +12245,7 @@ convert null value to object` (`ReadingPlanProgressContext.tsx:212`) y sale «Al
     (o AVDs distintos). El script de solo lectura quedó listo: `_scratch/S115-sondas-agente-7/S115-a7-cdp-leer.cjs.txt`.
     Lo escrito arriba no cambia.
   - **⬇️ Sesión 189 (re-triaje de los P2, OK de Victor del 2026-11-26): baja a P3.** no-A: observabilidad; no pierde datos por sí solo.
+  - **✅ ARREGLADO en la sesión 195** (`21db530d`; las correcciones: `8655c981`, `27dedf12` y `302fdfe9`, rama `fix/s195-ola5`): en release, si `HermesInternal.hasPromise()`, `app/_layout.tsx` instala el rastreo de rechazos de Hermes con un `onUnhandled` que solo llama a `logger.error`, con tope de 20 por sesión; en `__DEV__` no toca LogBox. El revisor A BLOQUEÓ `21db530d`: un rechazo que `String()` no convierte hacía TIRAR al manejador desde un timer (medido, `_scratch/S195-sondas/revA-417-string.txt`): `8655c981` envuelve el cuerpo en `try`, con un texto fijo para lo inconvertible. `27dedf12`: `trackUnhandledRejections` va a `ALLOWED_NATIVE_ONLY` de `webNativeModuleParity` (la única suite roja del ensayo de merge; decisión del orquestador: es nativa por naturaleza). `302fdfe9`: llega el MISMO Error con su stack, y el tope vale con un logger que tira (revisor J, L2 y L3). Prueba: `unhandledRejectionLoggerR9417.test.tsx`: sin la pieza, 7 de 7 («not a function»); vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisor J sobre `8655c981`: nada bloquea. En vivo: que un release en Hermes llame a `onUnhandled` y el non-fatal llegue a Crashlytics. Detalle: `detail/S195-ola5.md`, carril C2.
 
 - **`R9-418` (S115, `C15` / hoja de ofrenda — P2) — 🐛 la hoja de ofrenda se sale de la pantalla por arriba y
   no tiene scroll: con letra normal, en un Pixel 9 Pro, no se ven el título ni el comienzo de la intro.**
@@ -12448,7 +12455,8 @@ speakVerseByIndex(index + 1), 50)` no mira al ejecutarse si se pausó; `speakVer
   - **Propuesta (sin escribir):** que la clave del panel cambie con cada ronda (un contador que suba en
     `restartWithSettings` y `startNextRound`, junto al id). Detalle: `detail/A17-quiz.md`.
   - **⬇️ Sesión 189 (re-triaje de los P2, OK de Victor del 2026-11-26): baja a P3.** no-A: el puntaje del quiz.
-  - **✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador; `CONTINUAR.md` §7, «Cómo se baja de acá a cero»):** B, el puntaje de una pregunta de una ronda (no-A, re-triaje 189). Nada guardado se pierde y la ronda siguiente sale bien. Victor puede cambiarlo. Detalle: `detail/S194-triaje-p3.md`.
+  - **Aceptado en la sesión 194, hasta la 195, que lo arregló (la marca, abajo) (triaje de los P3, orquestador; `CONTINUAR.md` §7, «Cómo se baja de acá a cero»):** B, el puntaje de una pregunta de una ronda (no-A, re-triaje 189). Nada guardado se pierde y la ronda siguiente sale bien. Victor puede cambiarlo. Detalle: `detail/S194-triaje-p3.md`.
+  - **✅ ARREGLADO en la sesión 195** (`db2b884c`, rama `fix/s195-ola5`; estaba aceptada desde la 194): la clave del panel es `${roundKey}:${id}`, y `roundKey` sube en cada ronda nueva. Prueba: `quizCategorySameQuestionR9432.test.tsx` (pantalla, panel y banco reales; `Math.random` sembrado): sin la pieza caen los 2 casos de la misma pregunta; vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisor D: nada bloquea. El quiz de Niños no repite el patrón (medido, 3 de 3, `_scratch/S195-sondas/crx-sonda-kids-quiz.out.txt`). Detalle: `detail/S195-ola5.md`, carril CR.
 
 - **`R9-433` (S118, `A17` / quiz — P3) — 🐛 en el modo cronometrado, el reloj sigue corriendo detrás del
   diálogo «¿Salir del quiz?».** MEDIDO con sonda en la sesión 118.
@@ -12542,7 +12550,8 @@ achievementService, servicesInitialized]))`. En cada foco corre el `loadHomeData
   - **Propuesta (sin escribir):** leer el progreso con un `ref` al `getChapterProgress` actual, o calcular el %
     en el render. Detalle: `detail/A19-home.md`.
   - **⬇️ Sesión 189 (re-triaje de los P2, OK de Victor del 2026-11-26): baja a P3.** no-A: un porcentaje derivado congelado; la referencia sí se refresca.
-  - **✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador; `CONTINUAR.md` §7, «Cómo se baja de acá a cero»):** B, un porcentaje derivado congelado (no-A, re-triaje 189). La referencia sí se refresca, el progreso real está guardado, y se cura al cambiar de versión o en el arranque siguiente. Victor puede cambiarlo. Detalle: `detail/S194-triaje-p3.md`.
+  - **Aceptado en la sesión 194, hasta la 195, que lo arregló (la marca, abajo) (triaje de los P3, orquestador; `CONTINUAR.md` §7, «Cómo se baja de acá a cero»):** B, un porcentaje derivado congelado (no-A, re-triaje 189). La referencia sí se refresca, el progreso real está guardado, y se cura al cambiar de versión o en el arranque siguiente. Victor puede cambiarlo. Detalle: `detail/S194-triaje-p3.md`.
+  - **✅ ARREGLADO en la sesión 195** (`0b07d47b`, rama `fix/s195-ola5`; estaba aceptada desde la 194): el % de «Continuar leyendo» se calcula en el render, no en el `loadHomeData` viejo del foco; cubre también el arranque en frío. Prueba: `homeContinueReadingFocusR9438.test.tsx` (Inicio y `ReadingProgressProvider` reales): sin la pieza, «0%» en vez de «40%»; vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisor D: nada bloquea. Detalle: `detail/S195-ola5.md`, carril CR.
 
 - **`R9-439` (S120, `A20` / Ajustes — P3) — 🐛 dos cambios seguidos de idioma o de versión dejan el aviso del
   versículo del día agendado dos veces.** MEDIDO con sonda en la sesión 120.
@@ -12569,6 +12578,7 @@ achievementService, servicesInitialized]))`. En cada foco corre el `loadHomeData
     bajo «Verse of the day». Control: idioma con versión explícita en el mismo commit, una corrida, 14. S165 §7
     («una vez») no se cumple. `detail/S166-revision-v3.md` §3.
   - **Triaje 194 (agente 5; la prueba, corrida por el orquestador en `10c20fb7`):** `serializeByType` (`ec99241a`, `R9-570`) encola por tipo; `__tests__/notificationRescheduleSerialized.test.tsx` da 11 verdes, entre ellas «two version changes back to back in Settings». El caso de dos idiomas no tiene prueba propia: va a la ola 5 como prueba que lo fije, y ahí se cierra. Detalle: `detail/S194-triaje-p3.md`.
+  - **✅ ARREGLADO en la sesión 195** (`c9190108`, la prueba; el arreglo es `ec99241a`, de `R9-570`; rama `fix/s195-ola5`): dos cambios de idioma seguidos en Ajustes, con `AppContent` y el servicio reales, dejan una sola ventana, en el último idioma. Sin la cola de `ec99241a` cae (26 avisos y 13 fechas). Revisor F: nada bloquea. En vivo: dos toques reales en Ajustes. Detalle: `detail/S195-ola5.md`, carril C10.
 
 - **`R9-440` (S120, `A20` / Ajustes — P3) — 🐛 sin conexión y con cambios en cola, Ajustes dice
   «Sincronizando N cambios…».** MEDIDO con sonda en la sesión 120.
@@ -12904,6 +12914,7 @@ achievementService, servicesInitialized]))`. En cada foco corre el `loadHomeData
     (`_scratch/S181-sondas/S181-fav-en.logcat.txt`, `S181-fav-fuera.logcat.txt`). La causa leída es la de arriba
     (hoy `FavoritesContext.tsx:490`). `detail/S181-revision-del-diff-s180.md` §6.2.
   - **⬇️ Sesión 189 (re-triaje de los P2, OK de Victor del 2026-11-26): baja a P3.** no-A (frontera): relectura en bucle, solo batería; sin dato perdido ni crash.
+  - **✅ ARREGLADO en la sesión 195** (`8645baf2`, rama `fix/s195-ola5`): el foco de Favoritos ya no depende de la identidad de `refreshFavorites` (un ref y deps vacías en `app/(tabs)/favorites.tsx`); el provider no se tocó. Prueba: `favoritesFocusReadsOnce.test.tsx` (pantalla, provider y foco reales): sin el arreglo, «Expected: 2, Received: 26» (el tope de 25 lecturas); vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisor B: nada bloquea (con el `favorites.tsx` de la base, 26 lecturas). En vivo: una sola «Favorites loaded» por foco. Detalle: `detail/S195-ola5.md`, carril C5.
 
 - **`R9-465` (S124, `A29` / contexts, lector — P3) — 🐛 cada aviso en el lector vuelve a contar el capítulo: los
   versículos leídos, el tiempo y el libro más leído salen inflados.** MEDIDO con sonda en la 124 (agente 2,
@@ -12930,6 +12941,7 @@ achievementService, servicesInitialized]))`. En cada foco corre el `loadHomeData
     `trackBookmark`; quitar una vez deja `isFavorite` en `true`. Control: en serie, 1 fila.
   - **Propuesta (sin escribir):** un `Set` de «guardando» y un índice único con `OR IGNORE`. Detalle:
     `detail/A29-contexts.md`.
+  - **✅ ARREGLADO en la sesión 195** (`005fb045`, rama `fix/s195-ola5`): un `Set` de «guardando» por `verseId` en `FavoritesContext`; se suelta si falla, o cuando el favorito nuevo ya se renderizó; el segundo toque vuelve sin hacer nada. Sin el índice UNIQUE (decidido en la 194, §7). Prueba: `favoritesDoubleTapSavesOnce.test.tsx`: dos casos «Expected length: 1, Received length: 2»; vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Sondas del carril: lector y reproductor daban 2 filas, Home 1; con el arreglo, los tres 1. Revisor B: nada bloquea; el `Set` no queda pegado en seis caminos (`_scratch/S195-sondas/revB-466-set-no-queda-pegado.txt`). Visto, por lectura: el reproductor hace su haptic también con el segundo toque. Detalle: `detail/S195-ola5.md`, carril C5.
 
 - **`R9-467` (S125, `A30` / params, colecciones — P2) — 🐛 una colección con «%» en el nombre tira la app entera
   a la pantalla de error al abrirla, y no se abre nunca.** MEDIDO con sonda en la 125 (agente 3, re-medido igual
@@ -12994,6 +13006,7 @@ ConflictRecord['localVersion']` (`:226`) se lo entrega al motor como la entidad,
     teléfonos (`_scratch/S135-sondas-agente-7/S135-a7-combinar.test.tsx.txt`, prueba 2:
     `{"local":["[]"],"subido":["[]"]}`). Vaciar un puntaje guarda `0` (por lectura). La coma dentro de un nombre es `R9-546`.
   - Triaje 185: recibe `R9-546` (familia de esta): «Combinar» parte en dos una colección cuyo nombre tiene coma, aunque el usuario no toque ese cuadro. Su arreglo tiene que cubrirlo (si el destino se acepta o espera, esto también).
+  - **✅ ARREGLADO en la sesión 195** (`d9819546`; prueba `ad98eae6`; rama `fix/s195-ola5`; cubre `R9-546`): en «Combinar», el borrador arranca con el valor real; sin tocar, guarda el valor tal cual; lo escrito se convierte por el tipo del campo (`FIELD_KINDS`); las colecciones, una por línea (un nombre con coma sigue siendo uno); un puntaje vacío o fuera de 1..5 no se manda (aviso `mergeInvalidRating`). Prueba: `conflictsScreenMergeTypes.test.tsx` (con el `SyncEngine` real): sin la pieza 4 de 4 rojas («—» y `["[]"]` en motor, local y nube; `["Fe","esperanza"]`; el puntaje `0`); vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). `ad98eae6`: un cuadro sin tocar guarda su valor con su tipo (el revisor C vio que nada lo fijaba). Revisor C: nada bloquea. Nuevo: `R9-727` (la categoría y el color como texto libre). Detalle: `detail/S195-ola5.md`, carril C4.
 
 - **`R9-470` (S125, `A30` / respaldo, progreso de lectura — P3) — 🐛 un respaldo con la clave `__proto__` en el
   progreso de lectura escribe en `Object.prototype` durante toda la sesión.** MEDIDO con sonda en la 125 (agente
@@ -13353,6 +13366,7 @@ consumido /verse/John/3 Juan 3:16 visible: false`. Control: del lector a la Mesa
     correcta («Tres veces») está bien en los dos. **Sonda:** la de `R9-489`, prueba del distractor.
   - Triaje 185: A, A(6) (el niño recibe «incorrecto» por una respuesta que Dn 6 respalda; reescribir es contenido).
   - **Sesión 194: APROBADO por Victor (2026-11-29):** el distractor pasa a «Nunca» / «Never» (resta pura; la prueba exige tres opciones). Ola 5 (C11).
+  - **✅ ARREGLADO en la sesión 195** (`3f6c5ea2`, rama `fix/s195-ola5`): el distractor de `daniel-lions-q1` pasa a «Nunca» / «Never» (aprobado por Victor); `correctIndex` sin cambio. Prueba: `kidsStories.test.ts` (paridad es/en): con el parche revertido cae la nueva; vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisor G: medido en los dos idiomas. Detalle: `detail/S195-ola5.md`, carril C11.
 
 - **`R9-492` (S128, `A35` / Niños, quiz — P3) — 🐛 dos toques en «Terminar» celebran dos veces la insignia de la
   primera historia.** MEDIDO con sonda en la 128 (agente 1, re-medido igual en el principal). Disparador nuevo de
@@ -13450,6 +13464,7 @@ consumido /verse/John/3 Juan 3:16 visible: false`. Control: del lector a la Mesa
     del `Modal` gana siempre (como en `R9-57`), Modo C.
   - Triaje 185: A, A(1) (la forma de R9-57 (P2): va con su camino).
   - **⬆️ Sesión 194: sube a P2** (decisión de Victor del 2026-11-29, en el triaje de los P3). Por qué: A(1) con un camino de todos los días (el atrás de Android cierra el teclado y uno de más descarta lo escrito); su gemelo del lector, `R9-57`, era P2. Va primero en su carril de la ola 5 (C7). Detalle: `detail/S194-triaje-p3.md` §2.
+  - **✅ ARREGLADO en la sesión 195** (`439e238d`, rama `fix/s195-ola5`): el atrás de Android y «Cancelar» de la petición y del testimonio preguntan «¿Descartar lo escrito?» si hay texto; sin texto cierran; «Guardar» guarda. Claves nuevas `prayer.discardTitle` y `prayer.discardMessage`. Prueba: `prayerDraftDiscardConfirm.test.tsx`: sin la pieza caen 4 de 7; vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisor C: nada bloquea. Decisión por defecto del carril, para Victor (§8): cambiar SOLO el tipo de una petición editada no cuenta como escrito (el gemelo `R9-563` sí cuenta la categoría). En vivo: el atrás nativo con el teclado abierto. Detalle: `detail/S195-ola5.md`, carril C7.
 
 - **`R9-500` (S128, `A36` / orar la Escritura — P3) — 🐛 la flecha del encabezado sale del paseo sin preguntar y
   pierde lo escrito, mientras el atrás del sistema retrocede un versículo.** MEDIDO con sonda en la 128 (agente 7,
@@ -13507,6 +13522,7 @@ consumido /verse/John/3 Juan 3:16 visible: false`. Control: del lector a la Mesa
   - Triaje 185: recibe `R9-538` (familia de esta): el landing pone, bajo la referencia que eligió quien comparte, el versículo con ese número en la versión de quien recibe: con RV1909, un Jonás 2:1 compartido desde RVR1960 muestra el pez. Su arreglo tiene que cubrirlo (si el destino se acepta o espera, esto también).
   - **S193: re-medido (revisor K, carril 8).** En el pack RV1909, Jonás numera distinto también en las cajas de Niños: `jonah-3` dice «Versículo no disponible», y `jonah-4` muestra «Jonás 2:1; 3:1-2» con el versículo del pez, no la oración (su 2:2). MEDIDO: `_scratch/S193-sondas/revK-caja.out.txt:159-160`, `revK-doce.out.txt` y `revK-corrimiento.out.txt` (340 comparaciones: es el único corrimiento). `src/features/kids/kidsStories.ts:711` y `:721`. El texto y la referencia que se muestran son los verdaderos de RV1909. Delegación del 2026-11-29, punto 4: P3, ola 5; arreglo propuesto: anclas por versión para Jonás 1:17-2:10 en RV1909. No abre número: lo dice esta entrada. Detalle: `detail/S193-ola4.md` §4.
   - **Sesión 194: decidido por Victor (2026-11-29): NO se renumera el pack RV1909.** La pieza de Niños (anclas por versión para Jonás 1:17 a 2:10) va en la ola 5 (C11), con `R9-678`. El resto (`scripturePrayers.ts`, `theology.ts`, `R9-535`, `R9-538` y los cuatro «sin medir») sigue abierto sin ola: solo lo ve quien bajó y eligió RV1909. Detalle: `detail/S194-triaje-p3.md` §9.
+  - **✅ ARREGLADO EN PARTE en la sesión 195** (`dbce9999`, rama `fix/s195-ola5`); **la entrada sigue abierta.** La pieza de Niños: anclas por versión para Jonás 1:17, 2:1 y 2:2 en RV1909 (las que usa una escena); la etiqueta de la caja usa los números de RV1909 («Jonás 2:1»; «Jonás 2:2-3; 3:1-2»). Prueba: `kidsStoryVerseBox.test.tsx` (versión simulada): sin la pieza, `jonah-3` «Versículo no disponible» y `jonah-4` el pez; vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisor G: las 3 anclas MEDIDAS contra el pack publicado (`_scratch/S128-sondas-agente-7/S128-a7-jonas.out.txt:16-18`, sha del manifiesto del repo); no se filtran fuera de la caja. Para Victor (§8): la etiqueta con los números de esa edición. **Sigue abierto, sin ola:** `scripturePrayers.ts`, `theology.ts`, `R9-535`, `R9-538` y los «sin medir». En vivo: Jonás de Niños con el pack RV1909 real. Detalle: `detail/S195-ola5.md`, carril C11.
 
 - **`R9-504` (S128, `A36` / orar la Escritura — P3) — 🐛 el Salmo 51 está en la sección «Salmos que la Escritura
   titula "oración"», y su título no lo dice.** MEDIDO en la 128 (agente 7, re-medido igual en el principal).
@@ -13720,6 +13736,7 @@ el widget dice Romanos 8:38; el inicio, Romanos 10:9`; control (prueba 3): el í
     (`FavoritesContext.tsx:386-400`) pone el estado tras el `await` de SQLite. Igual `create` (`:102-109`) seguido
     de un chip. No es `R9-102`. **Sonda:** `S129-a7-dosToquesHoja.test.tsx.txt` (provider y hoja reales):
     `{"db":["Promesas"],"state":["Promesas"]}`; control: `["Consuelo","Promesas"]`.
+  - **✅ ARREGLADO en la sesión 195** (`8f7f20be`; las correcciones: `b6994c33`, `18c08b8c`, `b3866fc9` y `1cd7995b`, rama `fix/s195-ola5`): la hoja arma cada lista sobre la última que envió; la escritura fallida se descarta. El revisor B BLOQUEÓ `8f7f20be` (soltaba esa lista por igualdad con `fav.tags`: con un cambio de otro aparato en el mismo lote, la creación siguiente perdía una colección; regresión medida, `_scratch/S195-sondas/revB-519-lista-vieja-pisa.txt`): `b6994c33` la suelta cuando vuelve la escritura de la ÚLTIMA y hubo un render. `18c08b8c` fija el render forzado y la falla del medio (revisor J, M1 y M3). `b3866fc9`: si la escritura falla, un toast `collections.saveError` con `ToastHost` en la hoja, y «Crear» devuelve el nombre (el sondeador, punto 2: antes no pasaba nada y sin aviso). `1cd7995b`: el nombre vuelve solo si la hoja sigue en el favorito para el que se tecleó (revisor L). Prueba: `addToCollectionTwoQuickTaps.test.tsx`: sin `8f7f20be`, `["Promesas"]` en vez de `["Consuelo","Promesas"]`; cada corrección, vista roja sin su pieza (`_scratch/S195-verla-fallar.tsv`). Revisores J y L: nada bloquea en las correcciones. Ventana admitida (revisor J, sonda H): un toque entre la vuelta y el render forzado puede ignorar un cambio remoto de ese lote; dura una tarea del scheduler. Nuevos: `R9-717` (el aviso con el cambio ya guardado) y `R9-718` (el nombre sin enviar pasa a otro versículo). Detalle: `detail/S195-ola5.md`, carril C5.
 
 - **`R9-520` (S129, `A39` / favoritos — P3) — 🐛 con la clave vieja de un respaldo anterior a `ad782e2`, «Agregar a
   colección» crea un segundo favorito vacío.** MEDIDO con sonda en la 129 (agente 7, re-medido igual en el
@@ -14212,6 +14229,7 @@ false, textoDelVersiculo: false, categoriaCruda: true`) y `_scratch/S135-sondas-
   - **Propuesta (sin escribir):** un rótulo con la cita y el nombre visible del libro, una muestra del color, las
     categorías traducidas. Un cambio de versión NO produce un conflicto sobre «Texto» (agente 11, medido: el texto
     de una nota se fija al crearla).
+  - **✅ ARREGLADO en la sesión 195** (`afa4459e`; la corrección: `355c271d`; rama `fix/s195-ola5`): la tarjeta del conflicto dice de qué versículo es («Romanos 8:28», «Juan 3:16-17»), en el idioma de la interfaz, y nombra colores y categorías; vacío como «—»; el modal de «Combinar» lleva la cita y pistas con el nombre junto al valor. `355c271d` (el sondeador, punto 4: con la local borrada y un trío viejo en la nube, «Juan 3:16-18» sobre un texto de un versículo, MEDIDO): el rango solo si la firma `quoteSig` es la del texto, la regla de `remoteQuote`. Pruebas: `conflictsScreenVerseReference.test.tsx` y uno en `conflictsScreenMergeTypes.test.tsx`: sin `afa4459e`, 3 de 3 rojas; sin `355c271d`, 3 de 4; vistas rojas sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisores C y L: nada bloquea. Nuevo: `R9-727` (una nota con hueco diría «Juan 3:16»). Detalle: `detail/S195-ola5.md`, carril C4.
 
 - **`R9-546` (S135, `A46` / Conflictos, «Combinar» — P3) — 🐛 «Combinar» parte en dos una colección cuyo nombre tiene
   coma, aunque el usuario no toque ese cuadro.** MEDIDO con sonda en la 135 (agente 7, re-medido igual en el
@@ -14228,6 +14246,7 @@ false, textoDelVersiculo: false, categoriaCruda: true`) y `_scratch/S135-sondas-
     modal abierto sale vacío (`:447`) y guardar conserva «lo mío» (`:205-206`), mientras un cuadro vacío de los de
     siempre guarda `''` o `0`.
   - ✅ ACEPTADO en la sesión 185 (triaje): fusionado en `R9-469` (familia de): «Familia de `R9-469` (que nombra el mecanismo, no esta consecuencia).». Su arreglo tiene que cubrirlo.
+  - S195: la marca de cierre sigue siendo la de la 185 (fusionada). Lo cubre el arreglo de `R9-469` (su sha, en su entrada): las colecciones van una por línea en «Combinar», y la prueba «una colección con coma sigue siendo UNA» está en `conflictsScreenMergeTypes.test.tsx`.
 
 - **`R9-547` (S135, `A46` / Conflictos, el borrador de «Combinar» — P3) — 🐛 el id y el borrador de «Combinar»
   sobreviven a que el conflicto salga de la lista: si vuelve un conflicto con el mismo id, el modal se reabre solo
@@ -15452,6 +15471,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
   - El comentario de `queueWrites` («the same entries… as that many calls») es falso en este camino.
   - **Severidad:** P3: dos fallos seguidos de AsyncStorage, sin sesión y en el import; lo local queda intacto.
   - **Triaje 194 (agente 1; la sonda, corrida por el orquestador en `10c20fb7`):** desde `4846980b` (`R9-664`) `loadStoreOwner` ya no da `null` tras dos lecturas fallidas (`return HELD_WRITES_ACCOUNT;`) y el import va por `queueRestored` (`f4260c31`). No se cierra por lectura: el camino del lote (`queueWrites`) no tiene prueba propia; va a la ola 5 como prueba que lo fije. Detalle: `detail/S194-triaje-p3.md`.
+  - **✅ ARREGLADO en la sesión 195** (`5f712f1b`, la prueba; el arreglo es `4846980b`, de la 193; rama `fix/s195-ola5`): una prueba del camino del LOTE (`queueWrites`) con el dueño ilegible dos veces: se retiene entero, en orden, con su lápida, y lo sube la cuenta del «Migrar». Mutaciones: la pieza de `4846980b` (`return null` en `loadStoreOwner`) tumba 2 de 345, esta entre ellas; solo el lote (`owner !== HELD_WRITES_ACCOUNT`) tumba solo esta (el hueco era real). Solo prueba. Detalle: `detail/S195-ola5.md`, carril C9.
 
 - **`R9-617` (S170, sync, lo trae `R9-29` — P3) — 🐛 sin sesión, una entrada del lote que lanza deja
   sin encolar las que siguen.** MEDIDO con el fallo forzado (agente A2 de la 170, sonda M8).
@@ -15507,6 +15527,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
     (`light-content`) e inmersivo (`hidden`).
   - El arreglo tiene que seguir a la superficie y no a la app: en el lector manda el tema de lectura
     (`isReaderThemeDark`), y en el resto, el tema de la app.
+  - **✅ ARREGLADO en la sesión 195** (`6205499f`, el lector; `581598fd`, su vista de carga; `b9da4709`, Inicio; `1b6f5b5d`, un comentario; rama `fix/s195-ola5`): el lector monta un `StatusBar` según el tema de LECTURA, solo enfocado, también en la vista de carga (el revisor D la vio parpadear en Papel al cambiar de capítulo); Inicio monta uno según el tema de la app, solo enfocada, también en su esqueleto. Pruebas: `readerStatusBarThemeR9621.test.tsx` y `homeStatusBarThemeR9621.test.tsx` (`ThemeProvider` real): sin la pieza, «Received: Array []»; vistas rojas sin su arreglo (`_scratch/S195-verla-fallar.tsv`; `1b6f5b5d` es solo un comentario: sale 2, esperado). Revisor D: con Inicio y el lector juntos nunca hay dos `StatusBar` montados ni gana el equivocado (13 pasos, `_scratch/S195-sondas/revD-cruce-statusbar.txt`). Revisor J: al nativo llega un solo valor. Lo que queda (8 pantallas claras y unos 10 estados de paso sin `StatusBar`, medido por el sondeador) es un hallazgo nuevo: `R9-715`. En vivo: los íconos oscuros en Android, en Inicio y en el lector. Detalle: `detail/S195-ola5.md`, carriles C2 y CR.
 
 - **`R9-622` (S172, planes / la fusión de `R9-64` — P3) — 🐛 editar un plan propio hacia el contenido de un plan
   borrado y terminado lo deja «terminado» antes de su inicio.** MEDIDO con el provider real
@@ -15713,6 +15734,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
     temporizador está por vencer.
   - **Arreglo propuesto (sin escribir):** con un modo, la luna sola (resaltada) o un texto corto del modo, no
     minutos. Detalle: `detail/S181-revision-del-diff-s180.md` §4 y §7.4.
+  - **✅ ARREGLADO en la sesión 195** (`2b81c27c`, rama `fix/s195-ola5`): con un modo del temporizador de sueño («Fin del capítulo», «Fin del libro»), la luna del reproductor queda resaltada, sin «0m». Prueba: `miniAudioPlayerCloseRealProvider.test.tsx` (bloque `R9-634`): sin la pieza, Expected "" Received "0m"; vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisor C: nada bloquea. En vivo: que la luna resaltada se distinga de apagada. Detalle: `detail/S195-ola5.md`, carril C7.
 
 - **`R9-635` (S181, plan de lectura / temporizador de sueño / vecino de `R9-573` — P3) — 🐛 «Fin del capítulo»
   sobre un día de plan de varios capítulos narra el día entero.** LEÍDO, sin medir en vivo. De antes de la 180.
@@ -15726,6 +15748,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
     (la animación de §6.3 del detalle).
   - **Arreglo propuesto (sin escribir):** en una lista de capítulos, parar al cambiar de capítulo; o, en una lista,
     llamar a la opción «Fin de la lista». Detalle: `detail/S181-revision-del-diff-s180.md` §4 y §7.3.
+  - **✅ ARREGLADO en la sesión 195** (`b5ba0091` y `2e1cb530`, rama `fix/s195-ola5`): sobre una lista cargada, la opción, el subtítulo y el estado dicen «Fin de la lista» / «End of the list»; un «Fin del libro» armado antes dice «terminar la lista», donde el motor lo para. Por el nombre, no en el motor (§7 de la 194). Prueba: `sleepTimerModalEndOfBook.test.tsx`: sin la pieza, 4 de 6 y 2 de 8; la prueba de `R9-573` que fijaba «Fin del capítulo» sobre una lista cambió a lo decidido; vistas rojas sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisor C: nada bloquea; el motor no está en el diff. En vivo: un día de plan real (el deep link `plan/<id>` sigue fallando, S181). Detalle: `detail/S195-ola5.md`, carril C7.
 
 - **`R9-636` (S182, preferencias del lector / vecino de `R9-421` y `R9-413` — P3) — 🐛 «Restablecer» del lector le
   quita Sepia para siempre a un aparato heredado.** MEDIDO con el provider real. De antes de la 182.
@@ -15797,6 +15820,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
   - **Severidad:** P3; triaje A(1) («deja distinto entre aparatos algo que el usuario escribió»), candidato a lote D.
   - **Arreglo propuesto (sin escribir):** la guarda de `R9-511` (`calNotesDropped` con `sanitizeNote` sin tope
     contra lo que lleva el paquete): si recorta, un toast con cuánto sobra y no compartir. Detalle: `detail/S187-arreglos-tanda-3.md` §6.
+  - **✅ ARREGLADO en la sesión 195** (`0aaa8af8`; un comentario: `6043476a`; rama `fix/s195-ola5`): `studyNotesDropped` en `bundle.ts` (gemelo de `calNotesDropped`); si el paquete recorta, «Compartir estudio» no comparte y avisa con un toast de error de 4 líneas y 5 s con cuánto sobra (clave `together.shareStudyNotesOverLimit`). Pruebas: `prepTableScreenShareStudyOverLimit.test.tsx` (6 000 bloquea; 4 000 viaja entera) y `togetherBundle.test.ts`: con la guarda revertida, «Expected number of calls: 0, Received: 1» (`Share.share`); vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisor H: `studyNotesDropped` coincide con `makeStudyBundle` en los bordes. Revisor I: el comentario daba una premisa falsa (el defecto del toast ya es 6): `6043476a`. Nuevo, del sondeador: `R9-716` (viajan secciones que no se ven). Detalle: `detail/S195-ola5.md`, carril de la Mesa.
 
 - **`R9-641` (S190, revisión de la ola 1 / vecino de `R9-601` — P3) — 🐛 tras una lectura fallida, las pantallas de estudio
   apagan todas las estrellas o todas las paradas visitadas.** POR LECTURA (el revisor, líneas leídas).
@@ -15824,6 +15848,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
     cada uno. `NoteEditorModal` va con el carril 5. Detalle: `detail/S190-ola1.md` §5.
   - **✅ ARREGLADO EN PARTE en la sesión 191** (`324348cf`, rama `fix/s191-ola2`): `NoteEditorModal` tiene su `<ToastHost />`. Prueba: `__tests__/noteEditorToastHost.test.tsx`: revert por pieza, rojo. Sigue ABIERTO por los once modales con toast desde un hook (`useShareImage`, `PremiumShareExtras`) y por la guarda que no los ve. Detalle: `detail/S191-ola2.md` §2.
   - **Triaje 194: absorbe `R9-416`** (guardar o borrar un estilo de compartir avisa, desde `15a29142`, pero DETRÁS del modal). Siguen sin host los 9 modales de `src/components/insights/`, `NoteImageModal` y `CollectionImageModal`. Ola 5, carril de toasts. Detalle: `detail/S194-triaje-p3.md`.
+  - **✅ ARREGLADO en la sesión 195** (`14b18433`, rama `fix/s195-ola5`; absorbe `R9-416`): un `<ToastHost />` en los 11 modales de compartir (los 9 de insights, `NoteImageModal` y `CollectionImageModal`), y la guarda los ve: fija la lista de los 12 modales que importan un hook de compartir. El comentario «Defaults to 2» de `ToastContext.tsx` dice 6. Pruebas: `toastHostEveryModal.test.tsx` (ampliada) y `shareModalToastHost.test.tsx` (nueva): sin el parche, la guarda lista los 11 y las de conducta no hallan el aviso dentro del Modal; vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisor B: nada bloquea; los 11 hosts están dentro del Modal y no hay aviso doble. En vivo: el aviso encima del modal nativo en Android. Detalle: `detail/S195-ola5.md`, carril C6.
 
 - **`R9-643` (S190, la ola 1, los hosts de toast — P3) — 🐛 un toast vivo se remonta al abrir o cerrar un modal con host: se
   anuncia otra vez y su temporizador vuelve a empezar.** MEDIDO con sonda (el agente del carril 1, fuera del repo).
@@ -15840,6 +15865,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
   - `primary` con `onPrimary` blanco: 4.10:1; el aviso info, con la mejor tinta del tema: 4.36:1. Texto normal pide 4.5:1.
   - **Severidad:** P3; triaje A(4) (contraste), frontera: el tema es opcional y queda por encima de 3:1.
   - **Arreglo propuesto (sin escribir):** oscurecer `primary` de `ocean.light` (decisión de diseño). Detalle: `detail/S190-ola1.md` §5.
+  - **✅ ARREGLADO en la sesión 195** (`62c30b93`, rama `fix/s195-ola5`): en Océano claro, `primary` e `info` pasan de `#0284c7` a `#0369a1` (sky-700): blanco sobre `primary`, de 4,10 a 5,93; la tinta del aviso info, de 4,36 a 5,93. Pruebas: `oceanLightPrimaryContrast.test.tsx` (nueva; sin el color, 11 parejas bajo 4,5) y `toastInkContrast.test.tsx` sin la excepción; vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisor B: nada bloquea. El sondeador buscó tinta oscura sobre `primary`: no se reproduce (138 fondos). Queda para Victor (§8): `primaryDark` ya era `#0369a1`, y los degradados `[primary, primaryDark]` de Océano claro quedan de un tono. Detalle: `detail/S195-ola5.md`, carril C6.
 
 - **`R9-645` (S190, la ola 1, `SyncEngine` / vecino de `R9-164` — P3) — 🐛 con lecturas que no vuelven, el enganche de una
   colección espera N veces 60 s.** MEDIDO con sonda (el agente del carril 2, plazo bajado a 100 ms: 3 docs, 338 ms, 3 lecturas
@@ -15890,6 +15916,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
   - **Severidad:** P3; triaje B salvo que se mida un camino real con un id desconocido.
   - **Arreglo propuesto (sin escribir):** `bookLangForVersion`. Detalle: `detail/S190-ola1.md` §5.
   - **S193: re-medido (revisor P, 9-1).** El púlpito hace lo mismo con `1d5d5915` (`R9-674`, carril 9, sin mergear todavía): un `version` fuera del catálogo pone la cabecera en inglés para un lector en español (antes seguía al lector). MEDIDO con la Mesa y el púlpito juntos (`_scratch/S193-sondas/revP-l9-cross.out.txt`, caso 3b); en ese caso no hay texto. `app/features/prep/pulpit.tsx:112`. Si se cambia, se cambian las dos, con `bookLangForVersion(id, uiLanguage)`. Delegación del 2026-11-29, punto 7: P3, ola 5. No abre número: lo dice esta entrada. Detalle: `detail/S193-ola4.md` §4.
+  - **✅ ARREGLADO en la sesión 195** (`76bfb675`, rama `fix/s195-ola5`): la etiqueta del pasaje de la Mesa y del púlpito sale de `bookLangForVersion(id, language)`: fuera del catálogo, la lengua de la interfaz. Solo la etiqueta. Pruebas: `prepTableScreenVersionHeader.test.tsx` y `prepPulpitHeaderLanguage.test.tsx`: sin la pieza, 2 de 8 rojas (pintaba «John»); vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisores H e I: nada bloquea. Visto, por lectura: fuera del catálogo las referencias cruzadas siguen `christLangForVersion` (caída neutral, como el estudio). Detalle: `detail/S195-ola5.md`, carril de la Mesa.
 
 - **`R9-650` (S191, la ola 2, carril 6 / respaldo, el aviso tras importar — P2) — 🐛 tres secciones degradadas del
   respaldo no se reportan en `failedSections`: el import dice que restauró sin restaurarlas.** MEDIDO (el agente del
@@ -16009,6 +16036,7 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
     la segunda clave (`applyRemoteUpsert` compara por id exacto).
   - **Severidad:** P3. Decidido (§7): no se borra nada de la nube; las dos cartas se leen como una (la misma identidad
     de versículo). Sin carril todavía. Detalle: `detail/S191-ola2.md` §10.
+  - **✅ ARREGLADO en la sesión 195** (`20780111`, rama `fix/s195-ola5`): el par ya duplicado se lee como una carta, la repasada por última vez (`lastReviewedAt`; sin repasos pierde, y en empate gana `updatedAt`); quitar quita las dos claves de un toque. Prueba: `memoryDeckDuplicatePair.test.tsx` (11, provider real y pantallas del mazo y de Favoritos): sin la pieza caen las 11; vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisor F: nada bloquea; lo único nuevo que recibe el motor es el segundo `queueDelete` al quitar (200 escenarios); solo se funden las formas del mismo versículo. Decidido por el orquestador (delegación de Victor, §7): se queda «gana la última repasada» (repasa de más, nunca esconde un fallo; medido por el revisor F). Detalle: `detail/S195-ola5.md`, carril C8.
 
 - **`R9-660` (S191, revisor D, carriles 10 y 11 / pruebas que faltan — P3) — 🐛 cuatro piezas del arreglo del audio y
   una del mazo quedan sin una prueba que las vigile.** MEDIDO por mutación (el revisor D,
@@ -16251,6 +16279,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     en una escena para niños, se quitan las comillas y queda como narración. El borrador de las 11, antes y después,
     lo ve Victor antes del merge (§8). Detalle: `detail/S193-ola4.md` §4.
   - **Sesión 194: borrador APROBADO por Victor (2026-11-29):** la opción A de cada una de las 11 citas (`detail/S194-triaje-p3.md` §9), con «CRISTO» literal de RVR1960. Entra en la ola 5 (C11) con un revisor de contenido que mide cada cadena contra la Biblia de la app. La posible cita 12 (`good-samaritan-1` en inglés, literal de BSB) NO está aprobada: no se toca.
+  - **✅ ARREGLADO en la sesión 195** (`78bacac7`, rama `fix/s195-ola5`): las 11 citas de Niños con la opción A aprobada por Victor (`detail/S194-triaje-p3.md` §9), «CRISTO» literal de RVR1960. Prueba: `kidsCitasLiteralesS195.test.ts` (nueva): con el parche revertido caen 12 de 13; vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisor G (contenido): nada bloquea; las 13 cadenas son la opción A carácter por carácter, y cada tramo entre comillas es subcadena exacta de su versículo en `bible-seed.db` (salvo las 2 aceptadas, que no se tocaron). Nuevo, del revisor G (decide Victor): `R9-726` (el quiz de David y Goliat). En vivo: las 11 escenas y el TTS leyendo «CRISTO» y «…». Detalle: `detail/S195-ola5.md`, carril C11.
 
 - **`R9-678` (S193, carril 8 / Niños, la caja de `jonah-4` en RVR1960 — P3) — 🐛 la caja «Ver el versículo» de
   `jonah-4` muestra Jonás 2:1, que termina en coma («…desde el vientre del pez,»), y sigue con 3:1.** MEDIDO (el
@@ -16261,6 +16290,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Arreglo propuesto (del carril 8, sin escribir):** tocar los `refs` de esa escena. Va con `R9-503` (la misma
     escena en RV1909). Detalle: `detail/S193-ola4.md` §4.
   - **Sesión 194: APROBADO por Victor (2026-11-29):** sumar `Jonah/2/2` a los `refs` de `jonah-4`. Ola 5 (C11).
+  - **✅ ARREGLADO en la sesión 195** (`939fe27a`, rama `fix/s195-ola5`): los `refs` de `jonah-4` suman `Jonah/2/2` («Jonás 2:1-2; 3:1-2»), aprobado por Victor. Prueba: `kidsStoryVerseBox.test.tsx` (+1, y el tope de `refs` en `kidsStories.test.ts`): con el parche revertido caen las dos de la caja; vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisor G: la caja muestra la oración, medido en la base (RVR1960 y WEB). Visto: WEB Jonás 2:2 abre una comilla que cierra en 2:9 (ya en la §9). Detalle: `detail/S195-ola5.md`, carril C11.
 
 - **`R9-679` (S193, carril 3 y revisor D, D4 / dinero, la compra que contesta tras un cambio de cuenta — P3) — 🐛 Ana
   toca un monto, la tienda no contesta, sale y entra Beto; cuando la compra contesta, Beto ve los extras y oye «Tu
@@ -16410,6 +16440,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Arreglo propuesto (sin escribir):** que la hoja use el `verseEnd` que el lector ya calcula. Detalle:
     `detail/S193-ola4.md` §4.
   - **⬆️ Sesión 194: sube a P2** (decisión de Victor del 2026-11-29, en el triaje de los P3). Por qué: A(2) con un camino común (una nota de varios versículos): la hoja y la imagen para compartir rotulan mal una cita bíblica. Lo guardado está bien. Va primero en su carril de la ola 5 (C2). Detalle: `detail/S194-triaje-p3.md` §2.
+  - **✅ ARREGLADO en la sesión 195** (`ee3c16d8`; la corrección: `2b06fb01`, rama `fix/s195-ola5`): la hoja de nota del lector y su imagen nombran todos los versículos del texto («Juan 3:16-18»; con hueco, «Juan 3:16,18», la notación de `buildPassageReference`). Lo guardado no cambia (`R9-56`). El revisor A midió que `ee3c16d8` dejaba de excluir la cita propia de los chips (con hueco o rango, `_scratch/S195-sondas/revA-691-chips.txt`): `2b06fb01` excluye todo chip cuyos versículos caen todos dentro de los de la nota (solo `NoteEditorModal.tsx`). Pruebas: `readerNoteSheetRangeR9691.test.tsx` (sin la pieza, 3 de 5: «Unable to find … Juan 3:1-3 / Juan 3:1,3 / John 3:1-2») y `noteEditorModalReferenceDetect.test.tsx`; vistas rojas sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisor J sobre `2b06fb01`: nada bloquea (los 66 libros en los dos idiomas). La pestaña Notas con hueco era `R9-712` (arreglada en la misma ola). Visto, por lectura (ya era así): una nota vieja de 16 reabierta con la selección 16-18 muestra 16-18 y guardar solo cambia `note`. Detalle: `detail/S195-ola5.md`, carril C2.
 
 - **`R9-692` (S193, carril 1 / identidad, «Solo iniciar sesión» y la lista de reintento — P3) — 🐛 el skip de «Solo
   iniciar sesión» pisa `'2'` con `'skip'` y pierde la lista de reintento del bulk push, también para el dueño que
@@ -16419,6 +16450,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Severidad:** P3; quien lo vio no la propuso. Por lectura y sin daño medido; toca A(1) en la duda (filas que no
     suben).
   - **Arreglo propuesto:** ninguno escrito; medir antes con una sonda. Detalle: `detail/S193-ola4.md` §4.
+  - **S195, carril C9: MEDIDO con una sonda** (AuthProvider, SyncEngineProvider y SyncEngine reales; 11 casos; `_scratch/S195-sondas/c9-sonda-692.test.txt`, `.out.txt` y `.resumen.txt`; sin commit, a propósito). SÍ quedan filas del dueño que no suben nunca si no se editan: 10 de 12 en cada caso que termina en `'skip'` (D2, D4, O1, O2, B1, B3). La lista de reintento no se borra: queda en disco y no se vuelve a leer (con `'skip'`, `runInitialBulkPush` sale antes). Lo editado sin sesión y lo editado después suben siempre; «Migrar» deja `'2'` y consume la lista. Al dueño reconocido con el almacén propio no se le pisa nada (D1). Corrige al triaje: el dueño reconocido con el dueño del almacén desconocido (D4) también la pierde al declinar. B3 (tras borrar otra cuenta en el mismo proceso, con la cuenta de lo local fallida) es el único caso sin pregunta ni aviso. **Sigue abierta: decide Victor** qué hacer con la lista de reintento del dueño cuando cae un `'skip'` (`CONTINUAR.md` §8). Detalle: `detail/S195-ola5.md`, carril C9.
 
 - **`R9-693` (S193, carriles 1 y 2 y revisor I / respaldo con el dueño desconocido, soltado sin «Migrar» — P3) — 🐛 un
   respaldo restaurado con el dueño del almacén desconocido y soltado sin «Migrar» deja filas selladas que no suben
@@ -16440,6 +16472,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Severidad:** P3; quien lo vio no la propuso. Lote D: la puerta protege un A(1) (los sellos de «¿es mía?»), como
     las de `R9-671`.
   - **Arreglo propuesto (sin escribir):** una prueba que caiga con esa mutación. Detalle: `detail/S193-ola4.md` §4.
+  - **✅ CERRADO en la sesión 195** (carril C9, sin commit): la mutación w7 (borrar `this.forgetOwnStamps(...)` de `resolveConflict`) ya la atrapa otra prueba cuando se corre la suite entera: «R9-236: con la cadena de lotes ocupada, keepTheirs sube R encima de W3…» cae (1 de 344; esperado `[['lo suyo','w3 mio']]`, recibido `[]`). La medida vieja usó `-t` y salteó 313. MEDIDO: `_scratch/S195-sondas/c9-694-w7-suite-entera.out.txt`. Detalle: `detail/S195-ola5.md`, carril C9.
 
 - **`R9-695` (S193, carril 3 / dinero, la hoja de donación sin salida, gemelo de `R9-670` — P3) — 🐛 si
   `purchaseDonation` no vuelve, la hoja de donación queda esperando sin plazo y sin «Cerrar», como estaba la hoja de
@@ -16457,6 +16490,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     lista), como `R9-662`.
   - **Arreglo propuesto (del carril 4, sin escribir):** además, codificar «.» como `%2E` en `index.tsx`. Detalle:
     `detail/S193-ola4.md` §4.
+  - **✅ ARREGLADO en la sesión 195** (`fab4c57e`, rama `fix/s195-ola5`): la lista de colecciones codifica también el punto (`%2E`) antes de la segunda codificación; todos los puntos del nombre, no solo «.» y «..». Prueba: `collectionNameDoubleDecode.test.tsx` (+4 nombres): sin el arreglo, «.» se queda en la lista y «..» cae en `+not-found`; vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisor B: nada bloquea; 22 nombres con `%` abren exactos (`_scratch/S195-sondas/revB-696-nombres-con-porcentaje.txt`). En vivo: «.» y «..» desde Colecciones. Detalle: `detail/S195-ola5.md`, carril C5.
 
 - **`R9-697` (S193, carriles 6 y 6b / planes propios, la lista sin leer — P3) — 🐛 en un enlace en frío, si «Importar»
   (o «Crear» en el constructor) llega antes de que cargue la lista de planes, `saveCustomPlan` escribe la lista en
@@ -16465,6 +16499,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     progreso en ese caso (prueba de `8ad5bff7`), pero la lista se pisa igual.
   - **Severidad:** P3 (el carril 6). Toca A(1): planes que el usuario creó.
   - **Arreglo propuesto:** ninguno escrito; medir antes con una sonda. Detalle: `detail/S193-ola4.md` §4.
+  - **✅ ARREGLADO en la sesión 195** (`1075c01a`; la corrección: `7b52dfe6`; pruebas `3afd8fa9`, `80159cad` y `56d9606f`; rama `fix/s195-ola5`): las escrituras de la lista de planes van en fila, esperan la lectura y se arman sobre la lista leída; una lectura que falla se reintenta una vez y, si no, se rechaza. Decidido por el orquestador (delegación de Victor, §7): una lista ILEGIBLE (JSON roto, o que parsea y no es lista) se aparta tal cual en `@custom_plans_unreadable` (`_2`, `_3`…) en el primer guardado y se sigue con lista vacía; si el rescate falla, no se escribe; `loaded` queda falso mientras exista un rescate (`7b52dfe6`). El rescate no viaja en el respaldo (`80159cad`, `EXCLUDED`). Pruebas: `customPlansSaveWaitsForList.test.tsx` y `customPlansUnreadListKeepsProgress.test.tsx`: con el contexto revertido caen 6 de 9; `7b52dfe6`, 6 de 21; vistas rojas sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Cambiaron tres pruebas existentes (6-3, 6-4 y el control en frío de `customPlanDeleteClearsProgress`); el revisor E midió que `R9-146` sigue fijado (M15 a M17). Revisor K: bloqueó `7b52dfe6` por `backupKeyCoverage` (la clave sin clasificar), corregido en `80159cad`; lo demás, bien. Nuevo: `R9-725` (disco lleno y el rescate `_2` solo). Detalle: `detail/S195-ola5.md`, carril C3.
 
 - **`R9-698` (S193, carril 6b / planes propios, la escritura de la lista que falla — P3) — 🐛 si la escritura de la
   lista RECHAZA, `persist` se traga el error y la edición sigue y borra el plan viejo: en disco quedan la lista con A
@@ -16473,6 +16508,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Severidad:** P3 (el carril 6b). A(1): días marcados que se pierden.
   - **Arreglo propuesto (sin escribir):** que la edición se entere de que la lista no se escribió (hoy `persist` se
     traga el error). Pide `CustomPlansContext.tsx`. Detalle: `detail/S193-ola4.md` §4.
+  - **✅ ARREGLADO en la sesión 195** (`e47391a5`, rama `fix/s195-ola5`): `persist` relanza el rechazo de `setItem`; la memoria cambia solo después del disco; los cuatro llamadores (crear, editar, importar, eliminar) avisan con `toast.error` y se quedan. Claves nuevas: `planBuilder.saveError`, `together.planListSaveError`. Prueba: `customPlansListWriteFails.test.tsx`: con el contexto revertido caen 4 de 5; vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisor E: nada bloquea (19 mutaciones, 17 caen; las dos que sobrevivían las ata `3afd8fa9`). En vivo: un disco lleno real. Detalle: `detail/S195-ola5.md`, carril C3.
 
 - **`R9-699` (S193, carril 7 / la Mesa desde el estudio, resto de `R9-558` — P3) — 🐛 el modo estudio reenvía su
   parámetro `version` a la Mesa tal cual: un enlace con un pack ausente repetiría el síntoma de `R9-558` (la Mesa sin
@@ -16489,6 +16525,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - `app/features/prep/index.tsx` (el re-read de foco). El «a favor» que el revisor P le vio a 7-3 no se sostiene.
   - **Severidad:** P3 (el carril 7b).
   - **Arreglo propuesto:** ninguno escrito. Detalle: `detail/S193-ola4.md` §4.
+  - **✅ ARREGLADO en la sesión 195** (`55a5c23d`, rama `fix/s195-ola5`): la relectura de foco de la Mesa depende de la clave del pasaje y no de `table` (un cambio de premium ya no relee), y en un foco real empuja el pendiente y lo espera antes de leer. Prueba: `prepTableScreenRereadKeepsPending.test.tsx`: sin la pieza, 2 de 2 rojas («Lo guardado» en vez de «Lo guardado, y lo tecleado después»); vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisores H e I: nada bloquea. Detalle: `detail/S195-ola5.md`, carril de la Mesa.
 
 - **`R9-701` (S193, carril 7b / la Mesa tras un cambio de cuenta, la plantilla — P3) — 🐛 tras un cambio de cuenta
   cuya entrada no tiene plantilla, la Mesa queda con la plantilla de la cuenta anterior (en la base volvía a
@@ -16498,6 +16535,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Severidad:** P3 (el carril 7b).
   - **Arreglo propuesto:** ninguno escrito. Detalle: `detail/S193-ola4.md` §4.
   - **✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador):** fusionado en `R9-702` (la misma raíz: la pantalla de la Mesa no trata el cambio de cuenta como tal). Su arreglo tiene que cubrirlo. Detalle: `detail/S194-triaje-p3.md`.
+  - S195: lo cubre el arreglo de `R9-702` (`0c9c455c`): tras un cambio de cuenta la Mesa repone la plantilla guardada o `expository` (medido en `prepTableScreenAccountChange.test.tsx`). La marca de cierre es la de la 194 (fusionada).
 
 - **`R9-702` (S193, carril 7b / la Mesa tras un cambio de cuenta sin foco, familia de `R9-59` — P3) — 🐛 un cambio de
   cuenta sin cambio de foco ni de premium no relee nada (`prepAccount` no avisa): la próxima tecla escribe esa sección
@@ -16508,6 +16546,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Arreglo propuesto:** ninguno escrito; medir antes con una sonda. Detalle: `detail/S193-ola4.md` §4.
   - **Triaje 194: absorbe `R9-701`** (tras un cambio de cuenta cuya entrada no tiene plantilla queda la de la cuenta anterior; pasa también por el camino común, Ajustes y vuelta: el arreglo cuelga del cambio de CUENTA, no solo del foco). **Leído contra el código (agente 4; los `grep` repetidos por el orquestador), sin medir:** iniciar sesión, cerrarla y borrar la cuenta solo se llaman desde `app/(tabs)/settings.tsx`, y la Mesa no conoce la cuenta (ni `useAuth` ni `prepAccount`); al volver de Ajustes, la relectura de foco trae la Mesa de la cuenta nueva. Con la Mesa enfocada queda una sesión que muere sola (cuenta borrada o deshabilitada desde otro aparato) sin cambio de premium: la tecla siguiente escribe la sección de Ana en la Mesa «sin cuenta» de ese teléfono (no en la de Beto), que se une a la próxima cuenta que entre conservando lo local. No sube a la nube. Ninguna prueba lo cubre. Sin medir: que «Ir a Ajustes» deje la Mesa sin foco. Va a la ola 5, carril de la Mesa; la severidad la decide Victor (`CONTINUAR.md` §8). Detalle: `detail/S194-triaje-p3.md`.
   - **Sesión 194: sigue P3** (decisión de Victor del 2026-11-29, con la lectura de arriba). Se arregla en la ola 5, carril C1.
+  - **✅ ARREGLADO en la sesión 195** (`0c9c455c`; las correcciones: `2f09de0e`, `71206613` y `c16bba7f`; pruebas `fb7ba5a1` y `67918154`; comentario `461a1336`; rama `fix/s195-ola5`): `prepAccount` avisa el cambio de cuenta (`subscribePrepAccount`: `leaving` antes, `changed` después); la Mesa empuja el pendiente a la cuenta que se va y se recarga entera (notas, autoevaluación, y la plantilla guardada o `expository`: cubre `R9-701`); mientras la recarga no aterriza, nada escribe. Sonda previa (C1): «Ir a Ajustes» deja la Mesa SIN foco y montada; `R9-702` no era más grave que su entrada (`_scratch/S195-sondas/c1-sonda-foco.txt`). Revisores H e I (la cadena): nada bloquea; nunca el texto de Ana en la Mesa de Beto en los caminos de usuario. El I midió por construcción que la guarda de cuenta era un ref que se movía antes del render: `2f09de0e` pone la cuenta y lo «en disco» dentro de `draftsState`; y que tras iniciar sesión la autoevaluación mostraba 0 de 14 con 1 marca en disco: `71206613` la relee en el foco. Revisores M y N sobre esas correcciones: nada bloquea; `c16bba7f` pone la guarda de casillas también en `load()` (N), `67918154` fija seis guardas (M y N), `461a1336` corrige un comentario (M). Prueba: `prepTableScreenAccountChange.test.tsx` (12 casos): sin la pieza, 12 de 12 rojas; cada corrección, vista roja sin su pieza (`_scratch/S195-verla-fallar.tsv`; `461a1336` es un comentario: sale 2). Decidido por el orquestador (§7): la tecla que cae entre el aviso de cambio de cuenta y el render se pinta y se descarta. Nuevos de la Mesa: `R9-719` a `R9-723`. Detalle: `detail/S195-ola5.md`, carril de la Mesa.
 
 - **`R9-703` (S193, carril 2c y revisor I2 / el respaldo y la cola, hueco de prueba de `R9-668` — P3) — 🐛 la rama del
   commit fallido del import (`withdraw()` entero) con un push en vuelo no tiene prueba.** MEDIDO (el revisor I2: la
@@ -16519,6 +16558,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Severidad:** P3; hueco de prueba, sin defecto medido.
   - **Arreglo propuesto (sin escribir):** una prueba con `antesDelCommit` y el push del favorito en vuelo, que caiga
     con i8. Detalle: `detail/S193-ola4.md`, carril 2c.
+  - **✅ ARREGLADO en la sesión 195** (`ebb86bcb`, rama `fix/s195-ola5`): la prueba del commit fallido del import (`withdraw()` entero) con el push de un FAVORITO en vuelo, en dos casos (nadie más; el otro teléfono edita después). La mutación i8 tumba solo los dos nuevos (2 de 39). Solo prueba. Detalle: `detail/S195-ola5.md`, carril C9.
 
 - **`R9-704` (S193, carril 2c y revisor I2 / la colisión de cuentas, hueco de prueba de `R9-268` — P3) — 🐛 la rama
   `false` del `if (await insteadOfAsking())` de la colisión no está atada: saltar SIEMPRE el bulk push deja 104
@@ -16529,6 +16569,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     local sin que ninguna prueba lo diga.
   - **Arreglo propuesto (sin escribir):** una prueba donde `insteadOfAsking()` da `false` y el bulk push corre.
     Detalle: `detail/S193-ola4.md`, carril 2c.
+  - **✅ ARREGLADO en la sesión 195** (`2e80e556`, rama `fix/s195-ola5`): la rama `false` de la colisión, en cuatro casos (almacén de nadie o propio, y el motor que arranca antes o después de que `signInWithCredential` vuelva). La mutación a2 tumba solo los cuatro (4 de 108). MEDIDO, corrige al triaje: el `'skip'` sobre `'2'` de la rama rota solo aparece si el motor arranca antes de que el inicio de sesión vuelva. Solo prueba. En vivo: qué llega primero en un aparato. Detalle: `detail/S195-ola5.md`, carril C9.
 
 - **`R9-705` (S193, carril 2d y revisor I2 / sync, el arranque, regresión de la pieza 1 de `R9-126` — P3) — 🐛 si una
   lectura local del arranque no vuelve, `start()` no engancha ningún listener y nada de lo encolado sube en la
@@ -16585,6 +16626,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Severidad:** P3; hueco de prueba en dinero, sin defecto medido.
   - **Arreglo propuesto (sin escribir):** el caso E-P con la segunda consulta en vuelo y una compra a su lado, que
     caiga con D3-M1. Detalle: `detail/S193-ola4.md`, carril 13.
+  - **✅ ARREGLADO en la sesión 195** (`9dbc911b`, rama `fix/s195-ola5`): la fila V8 en `offeringService.test.ts`: una compra que ya esperaba a la primera pregunta del restore espera también a la segunda. D3-M1 tumba solo esta (1 de 220). Solo prueba; ninguna prueba existente cambió. Revisor F: nada bloquea; su control prueba que la carrera ocurrió. Detalle: `detail/S195-ola5.md`, carril C10.
 
 - **`R9-709` (S193, carril 13 y revisor D3 / dinero, la segunda consulta del restore — P3) — 🐛 la segunda consulta del
   restore sale sin esperar el enlace: con ana, beto, ana dentro de un mismo restore, sale con dos `logIn` en vuelo.**
@@ -16623,6 +16665,201 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     pierde: la sesión que sale ya subió lo suyo.
   - **Para medir:** repetir el cierre varias veces con logcat, o una marca en `start()` y `stop()` (pide código).
     Detalle: `detail/S194e-emulador.md` §2.
+
+- **`R9-712` (S195, sondeador punto 1 / la pestaña Notas, la cita de una nota con hueco — P2) — 🐛 la pestaña Notas dice
+  «Juan 3:16» para una nota de los versículos 16 y 18.** MEDIDO en `dec430a5` (el sondeador,
+  `_scratch/S195-sondas/revS-1-hueco.txt`: el lector, `bibleDB` en `node:sqlite` y la pestaña, reales); ya estaba en la
+  base.
+  - `app/(tabs)/notes.tsx:126-132`: `referenceOf` solo usa `verseEnd`, que con hueco es `null` (`R9-56`). La imagen de
+    compartir de la pestaña usa la misma función (`:374`, por lectura). El dato «16,18» sobrevive solo en los prefijos
+    «16. » y «18. » de `verse_text`. El toque abre `/verse/John/3?verse=16`.
+  - Lo vieron antes, por lectura, el carril C2 y el revisor A: con `R9-691` la hoja dice «16,18» y la pestaña «16».
+  - **Severidad:** P2 por la regla (la cita mostrada no cubre el texto citado); atenuante: el texto lleva los números.
+  - **✅ ARREGLADO en la sesión 195** (`c75d186e`; prueba `1f9214d2`; rama `fix/s195-ola5`): la fila, la búsqueda y la imagen de la pestaña nombran todos los versículos («Juan 3:16,18»): `quotedVerseNumbers` (nueva, en `src/lib/notes/noteCard.ts`) lee los prefijos «N. » de `verse_text` y la cita se arma con `buildPassageReference`; sin certeza, lo de hoy; nada guardado cambia. Pruebas: `notesTabGapReferenceR9712.test.tsx` (lector real escribe, pestaña real lee) y `noteQuotedVersesR9712.test.ts`: con la pieza de `notes.tsx` revertida caen 4 de 10; vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). `1f9214d2`: el número cuenta solo al principio de la línea (el revisor L vio que la regex sin `^` sobrevivía). Revisor L: nada bloquea; ningún caso real en que la función tenga certeza y se equivoque (`bible-seed.db`: 0 versículos con salto de línea y 0 que empiecen con dígito). Nota menor: la búsqueda «3:18» no halla la nota 16,18 (busca por subcadena, como con un rango). Detalle: `detail/S195-ola5.md`, carril CN1.
+
+- **`R9-713` (S195, revisor H, H1 / la Mesa, la carga tras mover el pasaje — P2) — 🐛 tras mover el pasaje, la relectura de
+  foco pinta el rango antes que `load()`, y `load()` pisa lo tecleado entre medio; la tecla siguiente lo borra del
+  disco.** MEDIDO (el revisor H, caso I1: «Rango de Ana +» pasa a «Rango de Ana y»; igual en `dec430a5` y en
+  `d610f03b`: `_scratch/S195-sondas/revH-I1-base.txt` y `revH-I1-head.txt`); ya estaba en la base.
+  - `app/features/prep/index.tsx:735-772` (líneas de `d610f03b`): el `load` aplica las notas sin mirar lo tecleado.
+  - **Severidad:** P2 (el revisor H; pierde lo escrito).
+  - **✅ ARREGLADO en la sesión 195** (`02f2f95c`; las pruebas de sus guardas, en `67918154`; rama `fix/s195-ola5`): un campo `edited` en `draftsState`; `load()` no reemplaza los borradores de su mismo pasaje y cuenta tocados tras pintarse (la plantilla sí la pone). Prueba: `prepTableScreenRereadKeepsPending.test.tsx` (+1, con control de la ventana): el bug vivo en la base; con la pieza revertida, esperado «Lo guardado del rango +» y recibido «Lo guardado del rango»; 3 mutaciones rojas; vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisores M y N: nada bloquea; el riesgo inverso no aparece (la restauración, el banco y el cambio de cuenta traen lo nuevo con su propia relectura, y cada lectura que pinta vuelve `edited` a falso). `67918154` fija la guarda de clave (M1 / N5) y que el foco y la restauración ignoran `edited` (N7, N6). El orden espejo (el foco que aterriza después del load) sigue: `R9-719`. En vivo: el selector de rango con el teclado abierto. Detalle: `detail/S195-ola5.md`, carril de la Mesa.
+
+- **`R9-714` (S195, carril C9 / notas, el residuo de `R9-145` — P3) — 🐛 una nota de un respaldo editado a mano con id
+  `vnote:John:3:16` y `book: 'Juan'` no se reescribe al importar: el lector no la ve, y guardar OTRA nota de ese
+  versículo falla.** MEDIDO (el carril C9: el último caso de `__tests__/s195-r9-145-nota-juan-canonica.test.ts`,
+  rotulado «residuo, medido y sin arreglar», fija lo de hoy).
+  - Queda `book_name: 'Juan'`; el lector no la ve (`es: null`, `en: null`); la pestaña Notas sí la lista; a la nube se
+    encola con `book: 'Juan'`. Guardar otra nota de ese versículo falla con `UNIQUE constraint failed: notes.id`:
+    `addNote` hace `INSERT` (`src/lib/database/index.ts:2339`, línea de `109475a6`) y el id ya existe.
+  - El triaje 194 nombró el residuo; «no se puede guardar otra» es nuevo (el carril C9).
+  - **Severidad:** P3, como `R9-145`: solo lo alcanza un archivo editado a mano.
+  - **Arreglo propuesto:** ninguno escrito. Quien lo arregle cambia las expectativas de ese caso (lo dejó dicho el
+    carril). Detalle: `detail/S195-ola5.md`, carril C9.
+
+- **`R9-715` (S195, sondeador punto 3 / barra de estado, lo que queda de `R9-621` — P3) — 🐛 ocho pantallas de fondo claro
+  y unos diez estados de paso no fijan el `StatusBar`: con el sistema claro, la hora y los íconos salen blancos sobre
+  blanco.** MEDIDO en `dec430a5` (el sondeador, `_scratch/S195-sondas/revS-3-statusbar.txt` y
+  `revS-3-barrido.cjs.txt` con su `.out.txt`: `ThemeProvider` real y sistema claro; View raíz `#ffffff`, cabecera sin
+  fondo, la pila de `StatusBar` en 0; el control, con un `StatusBar` a mano, da 1).
+  - Render principal claro, sin degradado ni `StatusBar`: `src/screens/BadgeCollectionScreen.tsx:245`,
+    `VersionComparisonScreen.tsx:657`, `WidgetsDemoScreen.tsx:50`, `app/features/devotional/index.tsx:400`,
+    `app/features/plan-builder/index.tsx:362`, `app/features/together/index.tsx:373`, y `app/features/prep/pulpit.tsx:323`
+    (por defecto `darkStage` es falso) con su teaser sin premium (`:274`).
+  - Estados de paso (carga, error, vacío, enlace inválido): `app/(tabs)/achievements.tsx:20`, `AchievementsScreen.tsx:330`,
+    `BadgeCollectionScreen.tsx:230`, `app/(tabs)/plan/[id].tsx:267`, `app/features/devotional-shared/index.tsx:189`,
+    `app/features/study-shared/index.tsx:293`, `app/features/journey/index.tsx:728`, `:742` y `:773`, y las vistas de
+    carga de `badges.tsx` y `version-comparison.tsx`.
+  - Alcanzables en producción: Insignias desde Logros, Comparar versiones desde Inicio y el lector, Widgets desde
+    Ajustes → Funcionalidades. La ola montó el `StatusBar` solo en Inicio y en el lector, enfocados (`R9-621`).
+  - **Severidad:** P3 (cosmético, como `R9-621`).
+  - **Arreglo propuesto (sin escribir):** pide decidir entre un `StatusBar` por pantalla o uno global (`CONTINUAR.md`
+    §8). Detalle: `detail/S195-ola5.md`, el sondeador.
+
+- **`R9-716` (S195, sondeador punto 5 / la Mesa, compartir un estudio, vecino de `R9-640` — P3) — 🐛 «Compartir estudio»
+  manda el texto de secciones que no se ven en la Mesa, y el aviso de tope de `R9-640` puede salir por ese texto
+  oculto, que el usuario no puede ver ni acortar.** MEDIDO en `975b0f1e` y en `dec430a5` (el sondeador,
+  `_scratch/S195-sondas/revS-5-mesa-oculto.txt`: la Mesa, el almacén, `PremiumProvider`, el codificador y el
+  decodificador, reales).
+  - La premisa como se escribió (cambiar de plantilla con texto escrito) no se reproduce: el selector solo aparece con la
+    entrada vacía (`app/features/prep/index.tsx:2762`, `isPrepNotesEmpty`; líneas de `975b0f1e`). Camino que sí lo
+    produce: elegir «Textual» sobre un pasaje vacío sin guardar, y que entre un respaldo con secciones SIN plantilla; la
+    relectura de `R9-602` (`:1385-1405`) toma las secciones y conserva la plantilla en memoria; `interpretation` queda
+    guardada y oculta.
+  - El enlace lleva `{interpretation: 21, versePoints: 13}`; quien lo recibe recorre todas las secciones
+    (`app/features/study-shared/index.tsx:496`, por lectura). Con 4 500 caracteres ocultos, la rama no comparte y avisa
+    «sobran 500 caracteres… Acorta alguna sección»; la base compartía recortado a 4 000, sin aviso.
+  - Lo trae la ola: solo el aviso. Que viaje lo oculto ya estaba (C1b lo había anotado por lectura).
+  - **Severidad:** P3 (camino muy estrecho; lo escrito queda en disco).
+  - **Arreglo propuesto:** ninguno escrito. Detalle: `detail/S195-ola5.md`, el sondeador.
+
+- **`R9-717` (S195, revisor L, hallazgo 2 / colecciones, la hoja tras una relectura fallida — P3) — 🐛 la hoja «Agregar a
+  colección» dice «No se pudo guardar el cambio» con el cambio YA guardado, si falla la relectura tras escribir.**
+  MEDIDO (el revisor L, casos A y A2 de `_scratch/S195-sondas/revL-c5z-sonda.txt`); lo vieron por lectura C5z y C5w.
+  - `src/context/FavoritesContext.tsx:464-492`: `updateFavorite` rechaza si falla `getFavoriteById` después de un
+    UPDATE que entró y de poner el estado; `AddToCollectionSheet.tsx:126-131` lo muestra como error (el aviso de
+    `b3866fc9`). El chip queda encendido; con «Crear», el nombre vuelve al campo con su chip ya encendido. El toque
+    siguiente no pisa nada.
+  - **Severidad:** P3: no se pierde nada; el aviso dice de menos.
+  - **Arreglo propuesto:** ninguno escrito; pide `FavoritesContext.tsx`, fuera de la hoja. Detalle:
+    `detail/S195-ola5.md`, carril C5.
+
+- **`R9-718` (S195, carril C5w / colecciones, el nombre sin enviar de «Crear» — P3) — 🐛 un nombre tecleado en «Crear» y no
+  enviado sigue en el campo al abrir la hoja para otro versículo, y «Crear» lo guarda ahí.** MEDIDO (el carril C5w,
+  `_scratch/S195-sondas/c5w-sonda-borrador.txt`: la hoja abierta para f1 trae «Fe», y «Crear» guarda
+  `["Consuelo","Fe"]` en f1). Ya estaba, desde el Sprint 67.
+  - `src/features/collections/AddToCollectionSheet.tsx`: la hoja no se desmonta entre versículos (`favorites.tsx:359`
+    y el lector `:3721`, según el revisor L). Se ve en pantalla: no llega tarde.
+  - Vecino, por lectura (C5w, sin medir): con un chip de f0 en vuelo, cerrar y reabrir f0 antes de que vuelva la
+    escritura suelta la lista «última enviada»; un toque en ese hueco parte de `fav.tags` viejo y pisa el primero.
+    Hueco de milisegundos.
+  - **Severidad:** P3 (el nombre está a la vista antes de tocar).
+  - **Arreglo propuesto (del carril, sin escribir):** vaciar el borrador al cambiar a otro favorito no nulo; es una
+    decisión de interfaz. Detalle: `detail/S195-ola5.md`, carril C5.
+
+- **`R9-719` (S195, revisor N, hallazgo 1 / la Mesa, el espejo de `R9-713` — P3) — 🐛 tras mover el pasaje, si su `load()`
+  aterriza primero, se teclea, y la relectura de FOCO aterriza después, la tecla sale de la pantalla y la tecla
+  siguiente la borra del disco.** MEDIDO por construcción (el revisor N, casos N2a y N2e,
+  `_scratch/S195-sondas/revN-sondaN-head.out.txt`; la base `975dd706` da lo mismo, `revN-sondaN-base.out.txt`); ya
+  estaba.
+  - `app/features/prep/index.tsx:904-910` (la relectura de foco reemplaza sin mirar) y `:802-806` (`load()`, el único
+    lector de `edited`); líneas de `6043476a`. Pide que la relectura de foco llegue después que el `load()` (una lectura
+    contra seis).
+  - **No se arregla en esta ola** (el orquestador, §7): el arreglo obvio, que el foco respete `edited`, rompe lo del
+    banco: lo que el banco insertó no se ve al volver (mutación N7 del revisor N; desde `67918154` una prueba lo fija).
+  - **Severidad:** P3 (el revisor N). Por la regla sería P2 (pierde lo tecleado); el camino pide ese orden de las dos
+    lecturas, medido solo por construcción.
+  - **Arreglo propuesto:** ninguno escrito. Detalle: `detail/S195-ola5.md`, carril de la Mesa.
+
+- **`R9-720` (S195, revisor H, H2 / la Mesa, una tecla en la ventana de una restauración — P3) — 🐛 una tecla del render
+  viejo, en la ventana en que aterriza una restauración (o el banco) del mismo pasaje, se guarda sobre lo
+  restaurado.** MEDIDO (el revisor H, caso F2 de `_scratch/S195-sondas/revH-combos.fuente.tsx.txt`; igual en la base,
+  `revH-combos-base-salida.txt`); ya estaba.
+  - `app/features/prep/index.tsx:1454-1458` y `:1514-1520` (líneas de `d610f03b`): la misma clave con contenido nuevo.
+  - El blur de esa ventana (F1) quedó curado con `2f09de0e` (revisor M: ahora queda «Restaurado»). La tecla sigue
+    (revisores M y N: F2 cae igual que en la base). El revisor N: es el único setter que mezcla dos lecturas; la
+    identidad del objeto `synced` serviría de marca de lectura si se decide cerrarlo.
+  - **Severidad:** P3 (ventana de una tarea).
+  - **Arreglo propuesto:** ninguno escrito; curarla pide decidir descartar esa tecla (C1d). Detalle:
+    `detail/S195-ola5.md`, carril de la Mesa.
+
+- **`R9-721` (S195, revisor M, hallazgo 1 / la Mesa, la plantilla de un rango sin plantilla guardada — P3) — 🐛 en un
+  rango sin plantilla guardada, la relectura pinta con la plantilla del pasaje anterior y el `load()` la cambia debajo
+  de lo tecleado: el texto queda en disco, en una sección que no se ve.** MEDIDO (el revisor M, casos P1-d y P1-d2,
+  `_scratch/S195-sondas/revM-sondaP*.out.txt`; igual en `975dd706`); ya estaba.
+  - `app/features/prep/index.tsx:821` (`load()` pone la plantilla por defecto) y `:925` (la relectura solo adopta la
+    guardada); líneas de `6043476a`. El caso del revisor M: 3:16 narrativa, el rango sin entrada, tecla en «tensión»,
+    aterriza el load: pantalla expositiva, disco narrativo; lo tecleado después en «interpretación» queda oculto al
+    reabrir.
+  - Lo anotó C1d por lectura. El revisor N lo midió también (N2d): el campo desaparece; el disco lo guarda con la
+    plantilla narrativa y reaparece al ir y volver.
+  - **Severidad:** P3 (el texto queda en disco; la ventana del load).
+  - **Arreglo propuesto:** ninguno escrito. Detalle: `detail/S195-ola5.md`, carril de la Mesa.
+
+- **`R9-722` (S195, revisor I, hallazgo 10 / la Mesa, la casilla de autoevaluación — P3) — 🐛 la marca de autoevaluación se
+  guarda bajo el pasaje pedido (`table.passageKey`), no bajo el pasaje cuyas casillas se ven: entre el toque del rango
+  y su carga son distintos.** Por lectura (el revisor I); anterior a la cadena de la ola.
+  - `app/features/prep/index.tsx:1550` (línea de `d610f03b`). Solo casillas. C1d no lo cambió (su tabla de puntos de
+    escritura); el revisor N: la ola no lo empeora.
+  - Efecto lateral de `c16bba7f`, por lectura (C1e, sin medir): con el rango recién movido y las dos lecturas de
+    autoevaluación en vuelo (la del foco y la del `load()`), una casilla tocada hace que ninguna pinte: quedan en
+    pantalla las casillas del pasaje anterior más la tocada, bajo el rango, hasta el próximo foco. Ventana de
+    milisegundos; se cerraría guardando de qué pasaje son las casillas en pantalla.
+  - **Severidad:** P3.
+  - **Arreglo propuesto:** ninguno escrito. Detalle: `detail/S195-ola5.md`, carril de la Mesa.
+
+- **`R9-723` (S195, revisor I, hallazgo 8 / la Mesa, la lectura de la cuenta nueva que falla — P3) — 🐛 si tras un cambio
+  de cuenta falla la lectura de la Mesa de la cuenta nueva, se ve el error sin «reintentar», y volver de Ajustes no lo
+  recupera.** MEDIDO (el revisor I, caso A9; el revisor H lo vio por lectura).
+  - `app/features/prep/index.tsx:2248-2254` (líneas de `d610f03b`). No se escribe nada. Se recupera con otro pasaje, o
+    saliendo y entrando, igual que el error de primera apertura. C1d: sin cambio (A9 medido igual).
+  - Sale de una decisión por defecto de C1 (`R9-702`): la recarga usa el spinner de primera apertura para que, si
+    falla, se vea el error y no las notas de la otra cuenta.
+  - **Severidad:** P3 (nada se pierde).
+  - **Arreglo propuesto:** ninguno escrito. Detalle: `detail/S195-ola5.md`, carril de la Mesa.
+
+- **`R9-724` (S195, revisor K, hallazgos 2 y 3 / lector web, el cargador sin red tras un corte — P3) — 🐛 con la
+  corrección de `R9-173`, dos casos que antes abrían el lector sin red ahora van a la pantalla de error.** MEDIDO (el
+  revisor K, `_scratch/S195-sondas/revK5-web-cortes-*.out.txt`, contra `dec430a5`, `5487dd2f` y la rama).
+  - (a) Un corte antes de la primera fila o tras la última (`src/lib/database/data-loader.web.ts:201` y `:218`, líneas
+    de `e6633155`) deja la bandera abajo con el texto entero: sin red, pantalla de error; en `dec430a5` y en
+    `5487dd2f`, el lector con el texto. Igual con la cuota llena en el primer insert; con red, ya era error en los tres.
+  - (b) Con WEB a medias y RVR1960 entera, sin red TODO el arranque va a error y RVR1960 tampoco abre (antes abría,
+    con WEB mezclado): un throw corta el bucle de packs (`data-loader.web.ts:310-390`).
+  - Es coherente con «nunca sobre texto a medias» y solo le pasa a un navegador cuya reimportación ya falló. Para (a),
+    C8x eligió lo conservador («preferí lo conservador a otra escritura»).
+  - **Severidad:** P3. **DECIDE VICTOR** (`CONTINUAR.md` §8).
+  - **Arreglo propuesto:** ninguno escrito. Detalle: `detail/S195-ola5.md`, carril C8.
+
+- **`R9-725` (S195, revisor K, hallazgos 5 y 6 / planes propios, el rescate de una lista ilegible — P3) — 🐛 con el disco
+  lleno, el rescate de una lista de planes ilegible falla siempre y guardar queda bloqueado; y si queda solo la clave
+  `_2`, la lápida de `R9-146` vuelve.** MEDIDO (el revisor K, casos C3 y B3).
+  - (a) `src/context/CustomPlansContext.tsx:198` (líneas de `7b52dfe6`): con la base de AsyncStorage llena (el techo de
+    6 MB), el rescate rechaza, y guardar y borrar rechazan en cada arranque, como el hallazgo original. Es lo decidido
+    (si el rescate falla, no se escribe).
+  - (b) `:122`: con solo `@custom_plans_unreadable_2` guardado (la clave base borrada a mano), `loaded` es verdadero y
+    la lápida se enciende con un rescate guardado. Solo a mano.
+  - **Severidad:** P3.
+  - **Arreglo propuesto:** ninguno escrito; para (b), el revisor K propone mirar también `_2`. En vivo: el disco lleno
+    real (`detail/PENDIENTES-EN-VIVO.md`). Detalle: `detail/S195-ola5.md`, carril C3.
+
+- **`R9-726` (S195, revisor G / Niños, el quiz de David y Goliat tras `R9-677` — P3) — 🐛 la escena en inglés de
+  `david-goliath-4` cita ahora «LORD of Armies» (WEB) y la respuesta correcta del quiz `david-goliath-q2` sigue «In
+  the name of the LORD of hosts».** MEDIDO (el revisor G, con `grep` en `dbce9999`).
+  - `src/i18n/translations.ts:12905` (el quiz) y `:12889` (la escena), líneas de `109475a6`. El niño lee una palabra y
+    elige otra. La respuesta no va entre comillas. La §9 de la 194 ya avisaba el cambio de «hosts» a «Armies».
+  - **Severidad:** P3. **Contenido bíblico: DECIDE VICTOR** (`CONTINUAR.md` §8); aquí no se propone texto.
+  - Detalle: `detail/S195-ola5.md`, carril C11.
+
+- **`R9-727` (S195, CN1 y carril C4 / Conflictos, la cita con hueco y «Combinar» con texto libre — P3) — 🐛 la tarjeta de
+  Conflictos diría «Juan 3:16» para una nota con hueco, y en «Combinar» la categoría y el color se editan como texto
+  libre.** Por lectura (CN1; C4).
+  - `app/(tabs)/conflicts.tsx:150-171` (`verseReference`, líneas de `109475a6`) usa `verseEnd`, no los prefijos de
+    `verse_text`: una nota con hueco en conflicto diría «Juan 3:16». Podría reusar `quotedVerseNumbers`
+    (`src/lib/notes/noteCard.ts`, de `R9-712`).
+  - En «Combinar», la categoría y el color son cuadros de texto: se puede guardar una clave que no existe (C4).
+  - **Severidad:** P3.
+  - **Arreglo propuesto:** ninguno escrito. Detalle: `detail/S195-ola5.md`, carril C4.
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,
@@ -17137,6 +17374,7 @@ memory` a los ~63 s y 8,1 GB. Bajo el mock de AsyncStorage es un bucle de MICROT
      **✅ Sesión 24:** el punto 4 quedó ARREGLADO junto con `R9-153` (`a7d688e`). `advanceCursor` es
      síncrono hasta su `setItem`, así que no queda ventana.
   - Triaje 185: A, A(1) (agrupado: el punto 3 es la raíz de R9-598 (A); 1 y 2, revert visto; 4, arreglado).
+  - **✅ ARREGLADO en la sesión 195** (`c2f458a4`, rama `fix/s195-ola5`): punto 1, el comentario del orden suscripción/lectura de `PremiumContext.tsx` dice lo que el código hace (solo texto; «verla fallar» sale 1: esperado); punto 2, la aserción intermedia mira la caché en disco y cae con `R9-9` revertido (`"true"` en vez de `"false"`). Revisor F: el comentario es cierto frase por frase; la prueba sigue probando su título. El punto 3 vive en `R9-598` y el 4 se arregló en la 24: la entrada cierra (triaje 194, `detail/S194-triaje-p3.md` §4). Detalle: `detail/S195-ola5.md`, carril C10.
 
 - **`R9-123` (S19, docs de la revisión — P3, agrupado).** Afirmaciones falsas o rancias en los
   propios docs, medidas contra git y contra el código:
@@ -17752,6 +17990,7 @@ memory` a los ~63 s y 8,1 GB. Bajo el mock de AsyncStorage es un bucle de MICROT
   estrecha la columna sin tocar la holgura derecha) o achicar el ícono. Es una decisión de
   diseño, no un arreglo mecánico. Detalle: `detail/CAMPO-victor-2026-09-07.md`.
   - **⬇️ Sesión 189 (re-triaje de los P2, OK de Victor del 2026-11-26): baja a P3.** no-A: la bocina a 0 px del borde es cosmética.
+  - **✅ ARREGLADO en la sesión 195** (`dc4ee5d2`, rama `fix/s195-ola5`): la bocina del versículo narrado, `left` de −16 a −15 (el valor que decidió Victor; triaje 194). Sin prueba de jest: es un estilo fuera de flujo, y el commit lo dice («verla fallar» sale 2, «no hay pruebas»: esperado). Revisor A: el diff toca solo `left`. En vivo: 1 px entre la bocina y el borde de la tarjeta, narrando (`detail/PENDIENTES-EN-VIVO.md`). Detalle: `detail/S195-ola5.md`, carril C2.
 
 - **`R9-43` (campo, Mesa — P3) — 🐛 en «Comparar versiones» el número de versículo se encima
   con la fila de chips: no hay separación vertical ninguna.**
@@ -17769,6 +18008,7 @@ memory` a los ~63 s y 8,1 GB. Bajo el mock de AsyncStorage es un bucle de MICROT
   `marginTop`/`marginBottom` en `chipWrap` dentro de esta tarjeta. Detalle:
   `detail/CAMPO-victor-2026-09-07.md`.
   - **⬇️ Sesión 189 (re-triaje de los P2, OK de Victor del 2026-11-26): baja a P3.** no-A (frontera): espaciado en «Comparar versiones»; el texto es el correcto.
+  - **✅ ARREGLADO en la sesión 195** (`975b0f1e`, rama `fix/s195-ola5`): un estilo `compareChipWrap` (`marginTop: spacing.sm`, `marginBottom: spacing.md`) solo en la fila de chips de «Comparar versiones»; sin `marginTop` en `compareVerseBlock`. Sin prueba de jest: son márgenes, y el commit lo dice («verla fallar» sale 2: esperado). Revisores H e I: nada bloquea. En vivo: la tarjeta con dos versiones instaladas (`detail/PENDIENTES-EN-VIVO.md`). Detalle: `detail/S195-ola5.md`, carril de la Mesa.
 
 - **`R9-53` (⬇️ de P1 en la sesión 22; A10, respaldo — P3) — 🐛 restaurar un respaldo rompe la invariante de disyunción del
   _floor_: la retención se duplica y la corrupción se re-escribe a la nube, acumulándose.**

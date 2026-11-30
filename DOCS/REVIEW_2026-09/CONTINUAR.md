@@ -168,10 +168,13 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
    **Sigue la 194f** (`_scratch/S194f-PROMPT.md`, con Victor): el reintento tras revocar (el código ya se revocó), el canje en
    modo avión, las compras de prueba (`R9-135`, `R9-707`/`R9-686`, la hoja colgada), `R9-136`, `R9-690`, `R9-675` y lo
    que queda sin tachar en `detail/PENDIENTES-EN-VIVO.md`. Puede ir antes o después de la ola 5.
-3. **La ola 5** (`_scratch/S195-PROMPT.md`; `detail/S194-triaje-p3.md` §5): 41 hallazgos de áreas tranquilas en 13
-   carriles (la Mesa, el lector, planes propios, Conflictos, favoritos, toasts, audio y oración, el mazo, dos de solo
-   pruebas y el de contenido de Niños, ya aprobado por Victor). Primero los dos P2: `R9-499` y `R9-691`. Sync y dinero solo por un P2 o por lo que
-   mida el emulador. No depende de la 194e (no toca sync ni dinero), pero ningún build se publica sin la compuerta.
+3. ~~**La ola 5**~~ Hecha en la 195 (`detail/S195-ola5.md`; dos chats, el primero cortado por el límite de uso): 15
+   carriles, el arnés en cinco y 18 correcciones, 14 revisores y un sondeador; 17 ramas mergeadas en `fix/s195-ola5`
+   (`109475a6`), sin push. **P1 + P2 = 4** (`R9-126`, `R9-135`, `R9-136`, `R9-663`; cerraron `R9-499` y `R9-691`); 51
+   abiertos de 727 (16 nuevos: `R9-712` y `R9-713`, P2, arreglados en la ola; `R9-714` a `R9-727`, P3). Nada medido en
+   aparato (`detail/PENDIENTES-EN-VIVO.md`, «De la ola 5»). **Falta:** C12f (lo último de `R9-159`; su marca la pone
+   el orquestador), `npm run validate` una vez, y el merge a `main` y el push con el OK de Victor (§8). Después, la
+   194f.
 
 Lo de abajo es el registro de antes.
 
@@ -1465,6 +1468,97 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   - **`R9-466`** se arregla con un `Set` de «guardando», no con el índice UNIQUE de su entrada (una migración que
     tiraría en silencio un favorito remoto con el mismo versículo). **`R9-635`**, por el nombre («Fin de la lista»),
     no en el motor.
+- **Decidido en la 195 (2026-11-30, la ola 5; Victor puede cambiar cualquiera).** Detalle: `detail/S195-ola5.md`;
+  fuentes: `_scratch/S195-estado.md` y `_scratch/S195-informes.md`.
+  - **De Victor, sobre cómo correrla:** «No hay que mandar más agentes, vamos al 73 %» (el primer chat no lanzó el lote
+    2); en la continuación, «mandar todos los agentes Opus planeados; por ahora NO los de Fable», y después «hay que
+    mandar más Opus»: C8, C10 y C11, planeados con Fable, corrieron con Opus, y todas las correcciones también. Los
+    Fable, solo con su OK: los revisores E y F («mandar 2 agentes Fable»), I («1 agente Fable y varios Opus») y N («si
+    hay contexto, mandá el agente Fable»). Hasta 11 agentes a la vez.
+  - **Del orquestador, por la delegación de Victor del 2026-11-30 («la decisión mía la dejo a tu mejor
+    consideración»):**
+    - **`R9-697`, la lista de planes ilegible:** una lectura que RECHAZA sigue rechazando el guardado (la lista puede
+      estar sana); un contenido ILEGIBLE (JSON roto, o que parsea y no es lista) se aparta tal cual en una clave de
+      rescate en el primer guardado (no se borra nada) y se sigue con lista vacía (`7b52dfe6`). Porqué: la base
+      escribía encima y perdía lo ilegible; la rama de C3 rechazaba guardar para siempre (revisor E).
+    - **`R9-659`: gana la carta repasada por ÚLTIMA vez.** Porqué, medido por el revisor F (`revF-politica-*.json`):
+      repasa 1 o 2 veces de más y deja de mostrar «dominada» 8 a 11 días, pero nunca esconde un fallo y el progreso
+      converge a una clave; «la más avanzada» no baja lo mostrado, pero esconde un fallo (3 o 4 repasos menos) y
+      reparte el progreso entre las dos claves para siempre. En un mazo de memoria repasar de más no daña; no repasar
+      lo olvidado sí.
+    - **La tecla que cae entre el aviso de cambio de cuenta y el render se pinta y se DESCARTA:** excepción aceptada a
+      «una tecla nunca se descarta» (`R9-702`; H3 del revisor H, 2 del revisor I). Porqué: dura un render, pasa solo si
+      la sesión cambia mientras se teclea, y guardarla pide una escritura con cuenta explícita en `prepAccount` (más
+      riesgo en código de cuentas que el daño).
+  - **Del orquestador (diseño técnico, delegado):**
+    - **El rescate de planes no viaja en el respaldo** (`@custom_plans_unreadable` en `EXCLUDED` de
+      `backupKeyCoverage`, `80159cad`). Porqué: restaurado en otro aparato no devuelve nada, y mientras existe apaga la
+      lápida de `R9-146`.
+    - **`trackUnhandledRejections` es solo nativa:** va a `ALLOWED_NATIVE_ONLY` de la paridad web, no a un gemelo
+      vacío (`27dedf12`). Porqué: sin Hermes no hace nada, y el navegador reporta los rechazos solo.
+    - **`R9-173` se corrigió ANTES del merge aunque el revisor F lo dejó P3** (`e6633155`). Porqué: tras un
+      `insertVerses` cortado, el 404 siguiente abría el lector con texto bíblico MEZCLADO (la base iba al error).
+    - **El espejo de `R9-713` (`R9-719`) no se arregla en esta ola.** Porqué: el arreglo obvio (que el foco respete
+      `edited`) rompe lo del banco (revisor N, mutación N7).
+    - **`R9-712` y `R9-713` entraron a la ola** (P2 y ya en la base; los midieron el sondeador y el revisor H): la
+      primera con su carril (CN1), la segunda en la corrección de la Mesa (C1d).
+    - **Cómo se corrió:** cada corrección de un revisor, una rama encima de la del carril (se mergea la última); un
+      ensayo de merge en un worktree desechable antes del de verdad (su única roja la corrigió C2z); `R9-159` partido
+      en cinco (C12a a C12c sobre `dec430a5`, C12d sobre la Mesa, C12e tras el merge) y C12f al final.
+  - **Decisiones por defecto de los carriles (Victor puede cambiarlas).** La de contenido bíblico va marcada ⚠️.
+    - **C1:** `R9-702`: la recarga usa el spinner de primera apertura (si falla, se ve el error y no las notas de la
+      otra cuenta; `R9-723`).
+    - **C1:** `R9-702`: el pendiente se EMPUJA a la cuenta que se va (regla de `R9-648`); por eso el aviso tiene dos
+      momentos.
+    - **C1:** `R9-702`: `flushDrafts` devuelve `false` en la ventana: la Mesa no navega mientras recarga.
+    - **C1:** `R9-700`: las dos piezas (no releer en un cambio de premium, y empujar antes de releer en un foco real).
+    - **C1b:** `R9-649`: cambia solo la etiqueta; la caída es la lengua de la interfaz; la lengua se calcula al pintar.
+    - **C1b:** `R9-640`: el toast de 4 líneas y 5 s nombra los dos topes (4 000 por sección, 20 000 en total); sin
+      `maxLength` en las cajas.
+    - **C1b:** `R9-43`: sin `marginTop` en `compareVerseBlock` (duplicaría el espacio entre versículos).
+    - **C1c:** `R9-168`: un solo estado `{key, sections}`; una tecla en la ventana no se pinta en el pasaje que llegó
+      y se guarda bajo el suyo (`R9-648`).
+    - **C1d:** `R9-713`: `edited` se decide dentro del updater; el load igual pone la plantilla.
+    - **C1d:** la casilla de autoevaluación usa la cuenta del estado; un contador de toques evita pisar una casilla; la
+      autoevaluación se lee después de las notas.
+    - **C2:** `R9-691`: con hueco, «Juan 3:16,18» (la notación de `buildPassageReference`); lo guardado sigue `R9-56`.
+    - **C2x:** `R9-691`: la hoja excluye un chip cuyos versículos caen todos en la nota; uno que se sale sigue siendo
+      chip; otro formato de referencia no excluye nada.
+    - **C2:** `R9-621`: sin estilo global en `app/_layout.tsx`; el lector monta su `StatusBar` solo enfocado.
+    - **CR:** `R9-621`: Inicio manda tras su primer foco; sin foco desmonta su `StatusBar` y las demás pantallas
+      vuelven al blanco por defecto.
+    - **C2:** `R9-417`: tope de 20 por sesión; solo con `HermesInternal.hasPromise()`; en `__DEV__` no se toca LogBox.
+      C2x: un texto fijo para un rechazo inconvertible.
+    - **CR:** `R9-438`: el % en el render, no un ref. `R9-432`: un contador nuevo (`roundKey`), no `roundNum`.
+    - **C3:** `R9-697`: una lectura fallida se reintenta una vez y rechaza; las escrituras van en fila. `R9-698`: la
+      memoria cambia después del disco; eliminar conserva el orden de `R9-146`.
+    - **C3y:** una clave por rescate (`_2`, `_3`…) con el crudo tal cual, que nunca se lee; `''` y `null` literal son
+      «sin planes»; al releer tras un respaldo, lo restaurado manda (`R9-30`); `loaded` falso mientras exista un
+      rescate.
+    - **C4:** las colecciones, una por línea en «Combinar»; un puntaje vacío o fuera de 1..5 no se guarda (aviso); un
+      texto opcional vaciado, `null`; el libro en el idioma de la interfaz; sin muestra del color.
+    - **C4y:** una remota sin firma dice «Juan 3:16»; la regla de `remoteQuote` se copió en `quoteVouched`, sin tocar
+      sync.
+    - **C5:** `R9-466`: el `Set` se suelta tras el render; el segundo toque vuelve sin hacer nada, sin toast. `R9-519`:
+      los chips siguen `fav.tags`; el mismo chip tocado dos veces rápido queda apagado. `R9-696`: se codifican todos
+      los puntos del nombre.
+    - **C5z y C5w:** «Crear» sigue vaciando el campo y lo devuelve si falla (solo en la hoja del mismo favorito); un
+      toast por escritura que falla, aunque la hoja esté en otro versículo o cerrada, sin nombrar el versículo.
+    - **C6:** `R9-644`: solo `primary` e `info` (`primaryDark` ya era `#0369a1`). `R9-642`: la guarda fija la lista de
+      los 12 modales de compartir.
+    - **C7:** `R9-499`: cambiar solo el tipo de una petición no cuenta como escrito (§8). `R9-635`: «End of the list»
+      (el texto del reproductor); sobre una lista, un «Fin del libro» armado antes dice «terminar la lista».
+    - **C8:** `R9-659`: al quitar, primero la clave exacta; una carta nunca repasada pierde ante una con repasos.
+      `R9-173`: abrir el pack descargado no se perdona. C8x: se reusa `packLoadedKey` (sin clave nueva); las ventanas
+      sin red van al error (lo conservador; `R9-724`).
+    - **C9:** `R9-694` cierra sin prueba nueva; el residuo de `R9-145`, fijado como hoy en un caso rotulado
+      (`R9-714`); `R9-704` suma el orden «el motor arranca antes».
+    - **C10:** `R9-122`: el paso intermedio mira la caché en disco. `R9-305`: no se drena la cola de la Mesa en el
+      `afterEach`.
+    - ⚠️ **C11:** `R9-503`: la etiqueta de la caja usa los números de RV1909 (§8); solo las tres anclas que usa una
+      escena.
+    - **CN1:** `R9-712`: una corrida sin `verse_end` se muestra como hoy; si los prefijos y `verse_end` no calzan, gana
+      lo de hoy («nunca inventar una cita»).
 - **Decisiones por defecto de la ola 4 (la 193; Victor puede cambiarlas).** Las de dinero y contenido bíblico van
   marcadas ⚠️. Fuente: `_scratch/S193-informes.md`, la sección de cada carril.
   - **Carril 1:** `R9-664` (a): lo retenido lo decide la respuesta al «Migrar», no la marca (DESVÍO; ninguna clave
@@ -1581,6 +1675,33 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
+- **De la ola 5 (sesión 195), lo que espera a Victor** (detalle: `detail/S195-ola5.md`):
+  1. **`R9-692`, la lista de reintento del dueño tras un `'skip'`.** Medido (C9, 11 casos): con «Migrar», suben las
+     12 filas; con «Solo iniciar sesión» (o el aviso de otra cuenta), 10 de 12 no suben nunca si no se editan, y la
+     lista queda en disco sin leerse. Al dueño reconocido con su almacén no se le pisa nada; al dueño reconocido con el
+     dueño del almacén desconocido, sí (D4). B3 (tras borrar otra cuenta en el mismo proceso, con la cuenta de lo local
+     fallida) pasa sin pregunta ni aviso. ¿Se queda así (suben al editarse), o la lista del dueño sobrevive al
+     `'skip'`? Lo segundo es código de sync.
+  2. **`R9-724`, el cargador web sin red tras un corte** (revisor K, medido). (a) Un corte antes de la primera fila o
+     tras la última: sin red, pantalla de error (antes, el lector con el texto entero). (b) Con WEB a medias y RVR1960
+     entera: sin red, todo el lector va a error y RVR1960 tampoco abre (antes abría, con WEB mezclado). ¿Se queda así
+     (nunca sobre texto a medias), o se prefiere abrir lo que está entero?
+  3. ⚠️ **`R9-726`, la cita del quiz de David y Goliat (contenido bíblico).** La escena en inglés de `david-goliath-4`
+     cita ahora «LORD of Armies» (WEB, la opción A aprobada); la respuesta correcta de `david-goliath-q2` sigue «In the
+     name of the LORD of hosts». ¿Qué hacer con la respuesta? Aquí no se propone texto.
+  4. **`R9-499`: ¿cambiar SOLO el tipo de una petición editada cuenta como escrito?** Hoy no: cierra sin preguntar (el
+     diálogo habla de lo escrito). El gemelo `R9-563` sí cuenta el cambio de categoría.
+  5. **`R9-644`: los degradados `[primary, primaryDark]` de Océano claro quedaron de un tono** (`primary` pasó a
+     `#0369a1`, que ya era `primaryDark`; estudio, Inicio, colecciones). ¿`#075985` (sky-800) en `primaryDark`? (C6,
+     por lectura.)
+  6. ⚠️ **`R9-503`: con RV1909, la caja de Jonás de Niños muestra los números de esa edición** («Jonás 2:1» bajo el pez
+     de `jonah-3`; «Jonás 2:2-3; 3:1-2» en `jonah-4`), la referencia verdadera de RV1909 (C11; el revisor G: decisión
+     del dueño). ¿Se queda así?
+  7. **`R9-715`, las pantallas claras sin `StatusBar`** (8 pantallas y unos 10 estados de paso, medido por el
+     sondeador). ¿Un `StatusBar` por pantalla, o uno global?
+  - **Lo que sigue:** el merge de `fix/s195-ola5` a `main` y el push esperan el OK de Victor (antes, C12f para
+    `R9-159` y `npm run validate`); después, la 194f (el resto del emulador, `_scratch/S194f-PROMPT.md`).
+
 - ~~**Del triaje de los P3 (sesión 194): UNA lista de 15 puntos** (`detail/S194-triaje-p3.md` §8, y el borrador de
   contenido en su §9).~~ **Contestada por Victor el 2026-11-29 y aplicada (§7, «Decidido en la 194»).** Con eso quedan
   contestadas, de la lista de la ola 4 de abajo, las viñetas de `R9-687` y `R9-688` y la del borrador de `R9-677`.
@@ -1605,8 +1726,9 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `offering.purchaseSlowMessage`, `offering.purchaseLateSuccess` y `redeemCode.notConfirmedToast`, en es y en. Y la
     propuesta para «Pago pendiente… no hace falta volver a pagar», que no se tocó. El carril 11 suma: `notConfirmedToast`
     no dice que reintentar sirva, y ahora sirve.
-  - ⚠️ **El borrador de las 11 citas de Niños (`R9-677`, delegada 5):** antes y después, cada una RESTANDO; lo ve
-    Victor antes del merge de su arreglo (ola 5).
+  - ⚠️ ~~**El borrador de las 11 citas de Niños (`R9-677`, delegada 5):** antes y después, cada una RESTANDO; lo ve
+    Victor antes del merge de su arreglo (ola 5).~~ Aprobado en la 194 y escrito en la ola 5 (`78bacac7`, la opción A);
+    el revisor G: nada bloquea. Lo nuevo que abrió va arriba, en la ola 5 (`R9-726`).
 
 - **De la 192e (emulador), lo que espera a Victor:** ~~tocar «Borrar» en el diálogo de Firebase que quedó abierto con
   `5e8f…`~~ **HECHO, medido en la 193d (2026-11-29):** `firebase apps:android:sha:list` da 4 huellas y `5e8f…` ya no

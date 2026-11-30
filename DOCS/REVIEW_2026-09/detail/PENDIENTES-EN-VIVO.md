@@ -279,3 +279,68 @@ El triaje mandó 26 P3 al emulador; qué se mide de cada uno está en `detail/S1
 `R9-680`, `R9-684`, `R9-690`, `R9-675`, `R9-676`, `R9-550`) no se repiten. Nuevos en esta lista: `R9-177`, `R9-205`,
 `R9-211`, `R9-213`, `R9-240` (con `R9-201`), `R9-284`, `R9-520`, `R9-595`, `R9-596`, `R9-597`, `R9-598`, `R9-619`,
 `R9-633`, `R9-695` y `R9-709`. Varios dicen «si no aparece, aceptar»: la marca la pone la sesión que lo mida.
+
+## De la ola 5 (sesión 195)
+
+Detalle: `detail/S195-ola5.md`; las líneas, en «No medible en jest» de cada carril de `_scratch/S195-informes.md`. Todo
+está en `fix/s195-ola5` (`109475a6`), sin merge a `main` todavía. Nada se midió en aparato. Cada línea: qué hacer → qué
+mirar → qué se espera.
+
+- **Lector (C2):**
+  - `R9-42`: narrar un capítulo → la bocina del versículo narrado → 1 px entre la bocina y el borde de la tarjeta.
+  - `R9-621`: con el sistema claro, abrir el lector con un tema de lectura claro, y Papel con el sistema oscuro →
+    la hora y los íconos → oscuros sobre el fondo claro. En Papel, entrar al lector y cambiar de capítulo → la vista de
+    carga (`581598fd`) → sin parpadeo oscuro → blanco → oscuro.
+  - `R9-417`: un build release en Hermes con un rechazo sin manejar → `logger.error` y Crashlytics → un non-fatal con
+    el stack original; un rechazo raro no tumba la app.
+  - `R9-691`: compartir la imagen de una nota de 16-18 y de 16,18 → la referencia dibujada → «Juan 3:16-18» y «Juan
+    3:16,18».
+- **Inicio (CR):** `R9-621`: con el sistema claro, Inicio, cambiar de pestaña y volver, ir al lector y volver → la
+  barra de estado → íconos oscuros en Inicio; blanco en las pestañas de cabecera oscura. `R9-438`: leer un capítulo a la
+  mitad y volver a Inicio → «Continuar leyendo» → el % de ahora.
+- **Tema (C6):** `R9-644`: Océano claro → botones, avisos info y las pantallas con degradado `[primary, primaryDark]`
+  (estudio, Inicio, colecciones) → el azul más oscuro se lee; los degradados quedan de un tono (para Victor, `CONTINUAR.md`
+  §8). `R9-642`: guardar un estilo de compartir con el disco lleno, y un compartir que falla, desde un modal → el aviso →
+  encima del modal nativo.
+- **Oración y audio (C7):** `R9-499`: escribir una petición y tocar atrás dos veces (el primero cierra el teclado) →
+  el diálogo → «¿Descartar lo escrito?» sobre la hoja; con la hoja limpia, cierra. `R9-634`: «Fin del libro» en la
+  luna → la pastilla → resaltada sin «0m», distinta de apagada. `R9-635`: «Escuchar» un día de plan de varios
+  capítulos → la opción del temporizador → «Fin de la lista», y que quepa en una pantalla chica; armar «Fin del libro»
+  en un capítulo y después cargar una lista → «terminar la lista» (el deep link `plan/<id>` sigue fallando, S181:
+  entrar desde Inicio).
+- **Favoritos y colecciones (C5):** `R9-464`: Favoritos abierta 20 s → logcat → una sola «Favorites loaded» por foco.
+  `R9-466`: doble toque real en el corazón del reproductor y en la barra del lector → la base → una fila. `R9-519`: dos
+  chips seguidos rápido en «Agregar a colección», cerrar y abrir → los dos siguen; una escritura que falla → el aviso
+  encima de la hoja. `R9-696`: una colección «.» y otra «..» → abrirlas desde Colecciones → abren.
+- **Notas (CN1):** `R9-712`: una nota con hueco en un teléfono angosto → la fila «Juan 3:16,18» → entera; la imagen de
+  compartir real.
+- **Conflictos (C4):** `R9-469`: «Combinar» con el teclado del teléfono, una colección por línea; el CHECK de puntaje
+  en SQLite real y la escritura en Firestore. `R9-545`: una cita larga en la cabecera de la tarjeta y en el modal, en
+  pantalla chica → una línea, recortada. El trío viejo real en Firestore (cliente anterior a la S193) → la tarjeta no
+  dice un rango ajeno.
+- **Planes propios (C3):** `R9-697` y `R9-698`: con el disco del AVD lleno, guardar, importar y borrar un plan → el
+  aviso de error y que nada se dé por hecho; con una lista ilegible, el rescate con el disco lleno falla y guardar queda
+  bloqueado (`R9-725`). AsyncStorage real: el crudo apartado vuelve byte a byte con caracteres no ASCII. Un enlace en
+  frío con la lectura lenta → «Importar» tarda lo que tarda la lectura.
+- **La Mesa (C1 a C1e):** `R9-713`: el selector de rango con el teclado abierto, y seguir tecleando → lo tecleado queda
+  en pantalla y en disco. `R9-702`: iniciar sesión conservando lo local con la Mesa debajo de Ajustes, y volver → las
+  notas y la autoevaluación de la cuenta; la sesión que muere sola (la cuenta borrada o deshabilitada desde otro
+  aparato) → la Mesa se recarga; el spinner de la recarga a la vista. El hueco real de una tarea entre una lectura y
+  el render (`R9-168`, el punto 3 de C1d): no se provoca a mano. `R9-640`: el toast de cuatro líneas con letra grande →
+  entra entero. `R9-43`: Mesa premium, «Comparar versiones» con dos versiones instaladas → la ayuda, los chips y el
+  número de versículo separados; la fila de temas sin cambio.
+- **El mazo y el lector web (C8):** `R9-659`: un aparato con un par heredado de una app vieja → quitar la carta → la
+  nube recibe los dos `queueDelete`. `R9-173`: Chromium con el texto cargado y el pack en 404 o sin red → abre el lector
+  con el aviso en la consola; cortar la red a mitad de `insertVerses` (o matar el proceso) y arrancar sin red → la
+  pantalla de error; un corte de luz real a mitad de la importación (localStorage se guarda con demora) → no debe
+  quedar texto a medias con la bandera arriba.
+- **Sync e identidad (C9):** `R9-156` (ítem 7): Ana con un push en vuelo sin red, cierra sesión, entra Beto, cierra,
+  vuelve Ana, red → el SDK nativo resuelve el `set()` aparcado. `R9-704`: qué llega primero en un aparato, el evento de
+  auth o la promesa de `signInWithCredential`.
+- **Ajustes (C10):** `R9-439`: «English» y enseguida «Español» en Ajustes → los avisos agendados → una sola ventana, en
+  español.
+- **Niños (C11):**
+  - `R9-677`: las 11 escenas, en español y en inglés → el texto → la cita literal; el TTS leyendo «CRISTO»
+    (mayúsculas) y «…».
+  - `R9-503` y `R9-678`: con el pack RV1909 real → `jonah-3` → el pez bajo «Jonás 2:1»; `jonah-4` → la oración bajo
+    «Jonás 2:2-3; 3:1-2». Con RVR1960 y WEB → `jonah-4` → «2:1-2; 3:1-2».
