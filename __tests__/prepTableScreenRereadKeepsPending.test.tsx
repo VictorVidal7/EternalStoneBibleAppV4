@@ -195,6 +195,73 @@ afterEach(async () => {
   await SecureStore.deleteItemAsync(ENTITLEMENT_CACHE_KEY);
 });
 
+const KEY2 = 'John/3/16-17';
+const RANGE_SAVED = 'Lo guardado del rango';
+
+/**
+ * The Mesa on 3:16, and the range moved to 3:16-17 with its `load()` held at
+ * its first read: the focus re-read (keyed on the passage) has painted the
+ * range's notes, and the range's load has not landed. Returns the release.
+ */
+async function moveTheRangeWithItsLoadHeld() {
+  await savePrepNote(KEY2, 'bigIdea', RANGE_SAVED, undefined, 'expository');
+  renderRouter(routes(), {initialUrl: MESA_URL});
+  await screen.findByText('Juan 3:16');
+  await waitFor(() => expect(bigIdeaOnScreen()).toBe(SAVED));
+  const db = require('@lib/database').default;
+  let release!: () => void;
+  const held = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  let loadAsked = false;
+  let loadResumed = false;
+  db.getChapterVerseCount.mockImplementationOnce(async () => {
+    loadAsked = true;
+    await held;
+    loadResumed = true;
+    return 36;
+  });
+  await act(async () => {
+    router.setParams({endVerse: '17'} as never);
+  });
+  await drain();
+  // Control: the window. The header is the range's, the focus re-read
+  // painted its notes, and the range's load is still held.
+  expect(screen.getByText('Juan 3:16-17')).toBeTruthy();
+  expect(bigIdeaOnScreen()).toBe(RANGE_SAVED);
+  expect(loadAsked).toBe(true);
+  expect(loadResumed).toBe(false);
+  return {
+    releaseTheLoad: async () => {
+      await act(async () => {
+        release();
+      });
+      await drain();
+      expect(loadResumed).toBe(true);
+    },
+  };
+}
+
+describe('R9-168 — the focus re-read files its notes under its own passage', () => {
+  it('a keystroke on the range it painted, before the range’s load lands, is saved under the range', async () => {
+    const {releaseTheLoad} = await moveTheRangeWithItsLoadHeld();
+    await act(async () => {
+      fireEvent.changeText(
+        screen.getByLabelText(BIG_IDEA),
+        `${RANGE_SAVED}, y una tecla`,
+      );
+    });
+    await pastTheDebounce();
+    // With the re-read keeping the key that was there (3:16's): the range's
+    // text and the keystroke, under 3:16.
+    expect((await getPrepNotes(KEY)).sections.bigIdea).toBe(SAVED);
+    expect((await getPrepNotes(KEY2)).sections.bigIdea).toBe(
+      `${RANGE_SAVED}, y una tecla`,
+    );
+    await releaseTheLoad();
+  }, 60000);
+});
+
 describe('R9-700 — what the debounce still holds stays on screen', () => {
   it('a premium change re-reads no notes, and the text typed stays', async () => {
     await mountMesaAndType();

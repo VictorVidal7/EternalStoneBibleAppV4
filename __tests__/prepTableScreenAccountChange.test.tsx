@@ -42,6 +42,7 @@ import {
   setPrepAccount,
   subscribePrepAccount,
 } from '../src/features/study/prepAccount';
+import * as prepAccountModule from '../src/features/study/prepAccount';
 import {parsePrepNotesMap} from '../src/features/study/prepNotes';
 import * as prepNotesStore from '../src/features/study/prepNotesStore';
 import {savePrepNote} from '../src/features/study/prepNotesStore';
@@ -568,6 +569,105 @@ describe('R9-702 — the handlers of the render before the change write nothing'
     // Pre-fix: checked in the self-review of the Mesa «sin cuenta».
     expect((await getPrepSelfReview(KEY)).checkedIds).toEqual({});
     expect(bigIdeaOnScreen()).toBe(OF_NOBODY);
+  }, 60000);
+});
+
+describe('R9-702 — the reload is of the passage on screen now', () => {
+  const KEY2 = 'John/3/16-17';
+  const RANGE_OF_ANA = 'Rango de Ana';
+  const RANGE_OF_BETO = 'Rango de Beto';
+
+  async function storedAt(account: string | null, key: string) {
+    const raw = await AsyncStorage.getItem(prepKeyFor('@prep_notes', account));
+    return parsePrepNotesMap(raw)[key]?.sections.bigIdea;
+  }
+
+  it('the range moved before the change: the new account’s notes of THAT range, and what is typed there goes to it', async () => {
+    await setPrepAccount('beto');
+    await savePrepNote(KEY2, 'bigIdea', RANGE_OF_BETO);
+    await setPrepAccount('ana');
+    await savePrepNote(KEY2, 'bigIdea', RANGE_OF_ANA, undefined, 'narrative');
+    await mountMesa();
+    await act(async () => {
+      router.setParams({endVerse: '17'} as never);
+    });
+    await screen.findByText('Juan 3:16-17');
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(RANGE_OF_ANA));
+    await act(async () => {
+      fireEvent.changeText(
+        screen.getByLabelText(BIG_IDEA),
+        `${RANGE_OF_ANA}, y una tecla`,
+      );
+    });
+
+    await act(async () => {
+      await setPrepAccount('beto');
+    });
+    // With the reload of the passage the Mesa opened on (`loadRef` not kept
+    // current): «Idea de Beto», the other passage's, under «Juan 3:16-17».
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(RANGE_OF_BETO));
+    expect(screen.getByText('Juan 3:16-17')).toBeTruthy();
+    // What Ana typed last is in her range.
+    expect(await storedAt('ana', KEY2)).toBe(`${RANGE_OF_ANA}, y una tecla`);
+
+    await act(async () => {
+      fireEvent.changeText(
+        screen.getByLabelText(BIG_IDEA),
+        `${RANGE_OF_BETO}, y otra`,
+      );
+    });
+    await act(async () => {
+      fireEvent(screen.getByLabelText(BIG_IDEA), 'blur');
+    });
+    await pastTheDebounce();
+    expect(await storedAt('beto', KEY2)).toBe(`${RANGE_OF_BETO}, y otra`);
+    // Nothing crossed: each passage of each account keeps its own.
+    expect(await storedAt('beto', KEY)).toBe(OF_BETO);
+    expect(await storedAt('ana', KEY)).toBe(OF_ANA);
+    expect(await storedAt('ana', KEY2)).toBe(`${RANGE_OF_ANA}, y una tecla`);
+    expect(await storedAt(null, KEY)).toBe(OF_NOBODY);
+  }, 60000);
+});
+
+describe('R9-702 — a Mesa that closed stops listening', () => {
+  it('it unsubscribes as it unmounts: a later change makes it neither read nor write', async () => {
+    const realSubscribe = prepAccountModule.subscribePrepAccount;
+    let listening = 0;
+    jest
+      .spyOn(prepAccountModule, 'subscribePrepAccount')
+      .mockImplementation(listener => {
+        listening++;
+        const stop = realSubscribe(listener);
+        return () => {
+          listening--;
+          stop();
+        };
+      });
+    await mountMesa();
+    // Control: the Mesa is the one listener.
+    expect(listening).toBe(1);
+
+    await act(async () => {
+      router.back();
+    });
+    await screen.findByText('inicio');
+    // Control: the Mesa is gone.
+    expect(screen.queryByLabelText(BIG_IDEA)).toBeNull();
+    // Without the unsubscribe (the effect's cleanup): 1.
+    expect(listening).toBe(0);
+
+    const getSpy = jest.spyOn(prepNotesStore, 'getPrepNotes');
+    const saveSpy = jest.spyOn(prepNotesStore, 'savePrepNote');
+    await act(async () => {
+      await setPrepAccount('beto');
+    });
+    await drain();
+    await pastTheDebounce();
+    // Without it, the closed Mesa reloaded for the new account.
+    expect(getSpy).not.toHaveBeenCalled();
+    expect(saveSpy).not.toHaveBeenCalled();
+    expect(await stored('beto')).toMatchObject({sections: {bigIdea: OF_BETO}});
+    expect((await stored('ana')).sections.bigIdea).toBe(OF_ANA);
   }, 60000);
 });
 
