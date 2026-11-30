@@ -409,6 +409,21 @@ function matchQuote(
   return {verseEnd: run && last > verse ? last : null};
 }
 
+/**
+ * R9-690 — the last verse `matchQuote` can look up for `quote` at `verse`:
+ * `verse` itself, unless the quote is the reader's lines (`16. …`), whose
+ * `\nN. ` numbers are the only other verses it reads. A bound, not a parse:
+ * a number that is not a real line only widens the read.
+ */
+function quoteVerseSpan(quote: string, verse: number): number {
+  if (!quote.startsWith(`${verse}. `)) return verse;
+  let last = verse;
+  for (const m of quote.matchAll(/\n(\d+)\. /g)) {
+    last = Math.max(last, Number(m[1]));
+  }
+  return last;
+}
+
 class BibleDatabase {
   private db: SQLite.SQLiteDatabase | null = null;
   /**
@@ -2243,6 +2258,11 @@ class BibleDatabase {
    * still has that quote and no version: run twice, or cut short and run
    * again, it ends the same. No flag: a note that arrives later without a
    * version (an old device, an old backup) is tried on the next start.
+   *
+   * R9-690 — it runs before `initialized`, on every start: each note reads
+   * only the verses its quote can name (`quoteVerseSpan`), not the rest of
+   * the chapter in every version, and the UPDATEs go in ONE transaction, not
+   * one commit each.
    */
   async fillNoteVersions(): Promise<NoteVersionFill> {
     return this.withNotesLock(async () => {
@@ -2251,6 +2271,13 @@ class BibleDatabase {
       const pending = await db.getAllAsync<Note>(
         `SELECT ${NOTE_COLUMNS} FROM notes WHERE version IS NULL ORDER BY rowid`,
       );
+      const found: Array<{
+        note: Note;
+        matches: Array<{
+          version: (typeof BIBLE_VERSIONS)[number];
+          verseEnd: number | null;
+        }>;
+      }> = [];
       for (const note of pending ?? []) {
         const bookId = getBookByName(note.book)?.id;
         const rows =
@@ -2262,8 +2289,13 @@ class BibleDatabase {
                 text: string;
               }>(
                 `SELECT version, verse, text FROM verses
-                 WHERE book_id = ? AND chapter = ? AND verse >= ?`,
-                [bookId, note.chapter, note.verse],
+                 WHERE book_id = ? AND chapter = ? AND verse BETWEEN ? AND ?`,
+                [
+                  bookId,
+                  note.chapter,
+                  note.verse,
+                  quoteVerseSpan(note.text, note.verse),
+                ],
               );
         const byVersion = new Map<string, Map<number, string>>();
         for (const r of rows ?? []) {
@@ -2289,14 +2321,21 @@ class BibleDatabase {
           result.unmatched += 1;
           continue;
         }
-        const res = await db.runAsync(
-          `UPDATE notes SET version = ?, verse_end = ?
-           WHERE id = ? AND version IS NULL AND verse_text = ?`,
-          [matches[0].version.id, matches[0].verseEnd, note.id, note.text],
-        );
-        if (res?.changes === 0) continue;
-        result.filled += 1;
-        if (matches.length > 1) result.tied += 1;
+        found.push({note, matches});
+      }
+      if (found.length > 0) {
+        await db.withTransactionAsync(async () => {
+          for (const {note, matches} of found) {
+            const res = await db.runAsync(
+              `UPDATE notes SET version = ?, verse_end = ?
+               WHERE id = ? AND version IS NULL AND verse_text = ?`,
+              [matches[0].version.id, matches[0].verseEnd, note.id, note.text],
+            );
+            if (res?.changes === 0) continue;
+            result.filled += 1;
+            if (matches.length > 1) result.tied += 1;
+          }
+        });
       }
       return result;
     });
