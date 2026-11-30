@@ -46,6 +46,8 @@ const mockHold = {current: false};
 /** Holds the provider's `getFavoriteById` (the read after the write). */
 const mockHoldGet = {current: false};
 const mockGetHeld: Array<() => void> = [];
+/** Makes the provider's read after the write reject (R9-717). */
+const mockGetFail = {current: false};
 
 jest.mock('../src/lib/database', () => ({
   __esModule: true,
@@ -55,6 +57,7 @@ jest.mock('../src/lib/database', () => ({
       Array.from(mockRows.values()).map(mockCopy),
     ),
     getFavoriteById: jest.fn(async (id: string) => {
+      if (mockGetFail.current) throw new Error('read after write failed');
       if (mockHoldGet.current) {
         await new Promise<void>(res => mockGetHeld.push(res));
       }
@@ -196,6 +199,7 @@ beforeEach(() => {
   mockHold.current = false;
   mockHoldGet.current = false;
   mockGetHeld.length = 0;
+  mockGetFail.current = false;
   onClose.mockClear();
   screenTrace.length = 0;
   for (const row of [
@@ -623,5 +627,89 @@ describe('R9-519 (revisor L) — nothing typed for one verse lands on another', 
     await releaseAll();
     expect(tagsOf('f0')).toEqual(['Consuelo']);
     expect(tagsOf('f2')).toEqual(['Promesas', 'Consuelo']);
+  });
+});
+
+/**
+ * R9-717 (revisor L, S195) — `updateFavorite` rejected when the read for sync
+ * (`getFavoriteById`) failed AFTER the UPDATE had landed and the state was
+ * set. The sheet then said «No se pudo guardar el cambio» about a saved
+ * change, and «Crear» gave back a name whose chip was already on. A write
+ * that landed is a success now; only a failed write is an error.
+ */
+describe('R9-717 — a saved change is not reported as failed', () => {
+  const {logger} = jest.requireMock('../src/lib/utils/logger');
+  const selected = (r: ReturnType<typeof render>, name: string) =>
+    r.getByLabelText(name).props.accessibilityState.selected;
+
+  it('a chip whose read for sync fails: saved, no notice, the chip on', async () => {
+    const r = await openSheet();
+    logger.error.mockClear();
+    mockGetFail.current = true;
+    fireEvent.press(r.getByLabelText('Consuelo'));
+    await settle();
+    expect(tagsOf('f0')).toEqual(['Consuelo']);
+    // Pre-fix: the notice showed once.
+    expect(r.queryAllByText(tc.saveError)).toHaveLength(0);
+    expect(selected(r, 'Consuelo')).toBe(true);
+    // The failed read is logged, not swallowed.
+    expect(logger.error).toHaveBeenCalledWith(
+      'Favorite saved, but the read for sync failed',
+      expect.any(Error),
+      expect.objectContaining({id: 'f0'}),
+    );
+    mockGetFail.current = false;
+    fireEvent.press(r.getByLabelText('Promesas'));
+    await settle();
+    expect(tagsOf('f0')).toEqual(['Consuelo', 'Promesas']);
+  });
+
+  it('«Crear» whose read for sync fails: the field stays empty, the chip on', async () => {
+    const r = await openSheet();
+    mockGetFail.current = true;
+    const input = () => r.getByPlaceholderText(tc.newPlaceholder);
+    fireEvent.changeText(input(), 'Fe');
+    fireEvent.press(r.getByLabelText(tc.create));
+    await settle();
+    expect(tagsOf('f0')).toEqual(['Fe']);
+    // Pre-fix: "Fe" came back into the field, with its chip already on.
+    expect(input().props.value).toBe('');
+    expect(r.queryAllByText(tc.saveError)).toHaveLength(0);
+    expect(selected(r, 'Fe')).toBe(true);
+  });
+
+  it('the provider resolves, with the state showing what was written', async () => {
+    await openSheet();
+    mockGetFail.current = true;
+    let outcome = 'pending';
+    await act(async () => {
+      await captured!.updateFavorite('f1', {tags: ['Consuelo', 'Gozo']}).then(
+        () => (outcome = 'resolved'),
+        () => (outcome = 'rejected'),
+      );
+    });
+    await settle();
+    // Pre-fix: 'rejected'.
+    expect(outcome).toBe('resolved');
+    expect(tagsOf('f1')).toEqual(['Consuelo', 'Gozo']);
+    expect(captured!.favorites.find(f => f.id === 'f1')!.tags).toEqual([
+      'Consuelo',
+      'Gozo',
+    ]);
+  });
+
+  it('control: a write that fails still rejects', async () => {
+    await openSheet();
+    mockHold.current = true;
+    let outcome = 'pending';
+    act(() => {
+      captured!.updateFavorite('f1', {tags: []}).then(
+        () => (outcome = 'resolved'),
+        () => (outcome = 'rejected'),
+      );
+    });
+    await releaseAll('fail');
+    expect(outcome).toBe('rejected');
+    expect(tagsOf('f1')).toEqual(['Consuelo']);
   });
 });

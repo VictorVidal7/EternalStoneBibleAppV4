@@ -475,9 +475,25 @@ export const FavoritesProvider: FC<{children: ReactNode}> = ({children}) => {
       // ref copied from it) would also miss a favorite added a moment ago, or
       // the previous edit of this one, if neither has rendered yet; SQLite has
       // both. Payloads are complete rows, since `pushOne` merges.
-      const written = await bibleDB.getFavoriteById(id);
-      if (written) {
-        getSyncEngine()?.queueWrite('favorites', id, favoriteToRemote(written));
+      // R9-717 — the UPDATE above already landed and the state shows it: a
+      // failure from here on is logged, not thrown. Rejecting made callers
+      // say «No se pudo guardar el cambio» about a change that was saved.
+      try {
+        const written = await bibleDB.getFavoriteById(id);
+        if (written) {
+          getSyncEngine()?.queueWrite(
+            'favorites',
+            id,
+            favoriteToRemote(written),
+          );
+        }
+      } catch (error) {
+        logger.error(
+          'Favorite saved, but the read for sync failed',
+          error as Error,
+          {component: 'FavoritesContext', id},
+        );
+        return;
       }
 
       logger.info('Favorite updated successfully', {
