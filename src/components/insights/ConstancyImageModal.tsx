@@ -30,6 +30,7 @@ import {useLanguage} from '@hooks/useLanguage';
 import {focusTrapProps} from '@lib/a11y/focusTrap';
 import {usePremium} from '@context/PremiumContext';
 import {useOfferingSheet} from '@context/OfferingSheetContext';
+import {ToastHost} from '@context/ToastLayer';
 import {useShareImage} from '@/features/share/useShareImage';
 import {ShareCardHost} from '@/features/share/ShareCardHost';
 import {PremiumShareExtras} from '@/features/share/PremiumShareExtras';
@@ -214,6 +215,7 @@ export const ConstancyImageModal: React.FC<ConstancyImageModalProps> = ({
           />
         </ScrollView>
       </View>
+      <ToastHost />
     </Modal>
   );
 };

@@ -31,6 +31,7 @@ import {type TimelineCardModel} from '@/features/reading-insights/timelineCard';
 import {spacing, fontSize as fontSizes} from '@/styles/designTokens';
 import {usePremium} from '@context/PremiumContext';
 import {useOfferingSheet} from '@context/OfferingSheetContext';
+import {ToastHost} from '@context/ToastLayer';
 
 export interface TimelineImageModalProps {
   visible: boolean;
@@ -188,6 +189,7 @@ export const TimelineImageModal: React.FC<TimelineImageModalProps> = ({
           />
         </ScrollView>
       </View>
+      <ToastHost />
     </Modal>
   );
 };
