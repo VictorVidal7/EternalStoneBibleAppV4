@@ -202,6 +202,29 @@ describe('R9-727 — «Combinar» en un resaltado: color y categoría se eligen'
     });
   });
 
+  it('un hex de la paleta guardado en minúscula marca su color, sin aviso, y se guarda tal cual', async () => {
+    // `sameChoice` compara sin mayúsculas: un hex es el mismo color en
+    // cualquier caso. Con una comparación exacta, ninguna opción quedaba
+    // elegida y salía el aviso de «fuera de la paleta».
+    const guardado = HighlightColor.YELLOW.toLowerCase();
+    const {screen, guardar, sent} = await abrir(
+      highlight(guardado, HighlightCategory.PROMISE),
+      highlight(HighlightColor.BLUE, HighlightCategory.PRAYER),
+    );
+    const aviso = t.conflicts.mergeChoiceInvalid.replace('{{value}}', guardado);
+    const antes = {
+      amarillo: seleccionada(screen, 'amarillo'),
+      aviso: screen.queryByText(aviso) !== null,
+    };
+
+    await guardar();
+
+    expect({antes, color: sent()?.color}).toEqual({
+      antes: {amarillo: true, aviso: false},
+      color: guardado,
+    });
+  });
+
   it('un color fuera de la paleta se dice y ninguna opción lo toma; elegir uno lo reemplaza por uno válido', async () => {
     const {screen, radio, guardar, sent} = await abrir(
       highlight('#123456', HighlightCategory.PROMISE),

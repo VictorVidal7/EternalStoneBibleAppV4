@@ -43,8 +43,21 @@ type FavoriteSourceVerse = Pick<
 > &
   Partial<Pick<BibleVerse, 'id' | 'bookNumber' | 'version'>>;
 
-export type FavoriteCategory =
-  'promise' | 'prayer' | 'wisdom' | 'encouragement' | 'worship' | 'other';
+/**
+ * The favorite categories, in the order the app offers them. The one list:
+ * the type below is derived from it, and «Combinar» in Conflictos offers it
+ * (R9-727).
+ */
+export const FAVORITE_CATEGORIES = [
+  'promise',
+  'prayer',
+  'wisdom',
+  'encouragement',
+  'worship',
+  'other',
+] as const;
+
+export type FavoriteCategory = (typeof FAVORITE_CATEGORIES)[number];
 
 export interface Favorite {
   id: string;
