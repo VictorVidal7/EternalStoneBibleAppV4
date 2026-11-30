@@ -10,7 +10,7 @@
  * Para la gloria de Dios Todopoderoso ✨
  */
 
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {
   Modal,
   View,
@@ -84,18 +84,46 @@ export const AddToCollectionSheet: React.FC<Props> = ({
   const fav = favorites.find(f => f.id === favoriteId);
   const names = collectionNames(favorites);
 
+  // R9-519 — the last tag list sent, until the favorite on screen catches up
+  // with it. `updateFavorite` updates the state only after SQLite answers, so
+  // a second quick tap built its list from the `fav.tags` of before the
+  // first and overwrote it (the first collection was lost). Each tap now
+  // builds on top of what was sent; a failed write is dropped, and so is a
+  // list the screen already shows (from then on, `fav.tags` is the truth,
+  // with whatever another device changed).
+  const lastSent = useRef<{id: string; tags: string[]} | null>(null);
+  useEffect(() => {
+    const sent = lastSent.current;
+    if (
+      sent &&
+      (sent.id !== favoriteId ||
+        (fav?.tags ?? []).join('\n') === sent.tags.join('\n'))
+    ) {
+      lastSent.current = null;
+    }
+  }, [favoriteId, fav?.tags]);
+  const currentTags = (): string[] =>
+    lastSent.current && lastSent.current.id === fav?.id
+      ? lastSent.current.tags
+      : (fav?.tags ?? []);
+
   const commit = (tags: string[]) => {
     if (!fav) return;
-    updateFavorite(fav.id, {tags}).catch(() => undefined);
+    const sent = {id: fav.id, tags};
+    lastSent.current = sent;
+    updateFavorite(fav.id, {tags}).catch(() => {
+      if (lastSent.current === sent) lastSent.current = null;
+    });
   };
 
   const toggle = (name: string) => {
     if (!fav) return;
     haptics.tap();
+    const tags = currentTags();
     commit(
-      isInCollection(fav.tags, name)
-        ? removeFromCollection(fav.tags, name)
-        : addToCollection(fav.tags, name),
+      isInCollection(tags, name)
+        ? removeFromCollection(tags, name)
+        : addToCollection(tags, name),
     );
   };
 
@@ -104,7 +132,7 @@ export const AddToCollectionSheet: React.FC<Props> = ({
     const name = normalizeCollectionName(draft);
     if (!name) return;
     haptics.tap();
-    commit(addToCollection(fav.tags, name));
+    commit(addToCollection(currentTags(), name));
     setDraft('');
   };
 
