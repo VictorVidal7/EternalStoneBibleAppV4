@@ -62,6 +62,7 @@ import {
 import {carryCompletedDays} from '@lib/reading/planCompletion';
 import {ConfirmDialog} from '@components/ui/ConfirmDialog';
 import {FeatureGuideModal} from '@components/FeatureGuideModal';
+import {ThemedStatusBar} from '@components/ThemedStatusBar';
 import {getFeatureGuideContent} from '@lib/onboarding/featureGuides';
 
 const PLAN_IDS = READING_PLANS.map(p => p.id);
@@ -379,6 +380,7 @@ export default function TogetherJoinScreen() {
   return (
     <View style={[styles.container, {backgroundColor: colors.background}]}>
       <Stack.Screen options={{headerShown: false}} />
+      <ThemedStatusBar />
 
       {/* Header */}
       <View style={[styles.header, {paddingTop: insets.top + 12}]}>

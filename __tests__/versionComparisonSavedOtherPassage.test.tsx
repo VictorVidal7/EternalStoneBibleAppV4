@@ -59,7 +59,11 @@ jest.mock('../src/lib/database', () => ({
 jest.mock('expo-sqlite', () => ({openDatabaseAsync: jest.fn()}));
 jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));
 const mockRouter = {back: jest.fn(), push: jest.fn(), replace: jest.fn()};
-jest.mock('expo-router', () => ({useRouter: () => mockRouter}));
+jest.mock('expo-router', () => ({
+  // R9-715 — ThemedStatusBar's focus hook; the bar is not under test here.
+  useFocusEffect: () => undefined,
+  useRouter: () => mockRouter,
+}));
 const mockColors = new Proxy({}, {get: () => '#336699'});
 const mockTheme = {colors: mockColors};
 jest.mock('../src/hooks/useTheme', () => ({useTheme: () => mockTheme}));

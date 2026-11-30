@@ -10,6 +10,7 @@ import {View, ActivityIndicator, StyleSheet} from 'react-native';
 import {AppText as Text} from '@components/ui/AppText';
 import {useLanguage} from '@hooks/useLanguage';
 import {useTheme} from '@hooks/useTheme';
+import {ThemedStatusBar} from '@components/ThemedStatusBar';
 
 export default function AchievementsTab() {
   const {database, initialized} = useServices();
@@ -20,6 +21,7 @@ export default function AchievementsTab() {
     return (
       <View
         style={[styles.loadingContainer, {backgroundColor: colors.background}]}>
+        <ThemedStatusBar />
         <ActivityIndicator size="large" color={colors.primary} />
         <Text style={[styles.loadingText, {color: colors.textSecondary}]}>
           {t.achievements.loading}

@@ -64,6 +64,7 @@ import {
 } from '@/features/journey/journeyRecap';
 import type {PeriodInput} from '@/features/journey/periodRecap';
 import {PeriodRecapModal} from '@components/insights/PeriodRecapModal';
+import {ThemedStatusBar} from '@components/ThemedStatusBar';
 import {
   spacing,
   fontSize as fontSizes,
@@ -729,6 +730,7 @@ export default function JourneyScreen() {
       <>
         <Stack.Screen options={{headerShown: false}} />
         <View style={[styles.stateWrap, {backgroundColor: colors.background}]}>
+          <ThemedStatusBar />
           <ActivityIndicator size="large" color={colors.primary} />
           <Text style={[styles.stateText, {color: colors.textSecondary}]}>
             {j.loading}
@@ -743,6 +745,7 @@ export default function JourneyScreen() {
       <>
         <Stack.Screen options={{headerShown: false}} />
         <View style={[styles.stateWrap, {backgroundColor: colors.background}]}>
+          <ThemedStatusBar />
           <Ionicons
             name="cloud-offline-outline"
             size={48}
@@ -774,6 +777,7 @@ export default function JourneyScreen() {
       <>
         <Stack.Screen options={{headerShown: false}} />
         <View style={[styles.stateWrap, {backgroundColor: colors.background}]}>
+          <ThemedStatusBar />
           <Text style={styles.emptyEmoji}>🛤️</Text>
           <Text style={[styles.stateTitle, {color: colors.text}]}>
             {j.emptyTitle}

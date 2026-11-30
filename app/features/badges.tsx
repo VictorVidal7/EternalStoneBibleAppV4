@@ -2,6 +2,7 @@ import {ActivityIndicator, View, StyleSheet} from 'react-native';
 import {BadgeCollectionScreen} from '../../src/screens/BadgeCollectionScreen';
 import {useAuth} from '@context/AuthContext';
 import {useTheme} from '@hooks/useTheme';
+import {ThemedStatusBar} from '@components/ThemedStatusBar';
 
 export default function BadgesRoute() {
   const {user} = useAuth();
@@ -13,7 +14,9 @@ export default function BadgesRoute() {
   // placeholder, or every install would read/write the same storage bucket.
   if (!user) {
     return (
-      <View style={styles.loadingContainer}>
+      <View
+        style={[styles.loadingContainer, {backgroundColor: colors.background}]}>
+        <ThemedStatusBar />
         <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );

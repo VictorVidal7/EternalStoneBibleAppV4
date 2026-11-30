@@ -3,6 +3,7 @@ import {VersionComparisonScreen} from '../../src/screens/VersionComparisonScreen
 import {useLocalSearchParams} from 'expo-router';
 import {useAuth} from '@context/AuthContext';
 import {useTheme} from '@hooks/useTheme';
+import {ThemedStatusBar} from '@components/ThemedStatusBar';
 
 export default function VersionComparisonRoute() {
   const params = useLocalSearchParams();
@@ -22,7 +23,9 @@ export default function VersionComparisonRoute() {
   // placeholder, or every install would read/write the same storage bucket.
   if (!user) {
     return (
-      <View style={styles.loadingContainer}>
+      <View
+        style={[styles.loadingContainer, {backgroundColor: colors.background}]}>
+        <ThemedStatusBar />
         <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );

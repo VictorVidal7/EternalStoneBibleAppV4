@@ -63,6 +63,7 @@ import {
   type SavedDevotional,
 } from '@lib/together';
 import {FeatureGuideModal} from '@components/FeatureGuideModal';
+import {ThemedStatusBar} from '@components/ThemedStatusBar';
 import {getFeatureGuideContent} from '@lib/onboarding/featureGuides';
 
 interface DraftDay {
@@ -400,6 +401,7 @@ export default function DevotionalBuilderScreen() {
   return (
     <View style={[styles.container, {backgroundColor: colors.background}]}>
       <Stack.Screen options={{headerShown: false}} />
+      <ThemedStatusBar />
 
       <View style={[styles.header, {paddingTop: insets.top + 12}]}>
         <TouchableOpacity

@@ -19,6 +19,8 @@ const mockEn: any = require('../src/i18n/translations').translations.en;
 const mockParams: {current: any} = {current: {}};
 const mockRouter = {replace: jest.fn(), back: jest.fn(), push: jest.fn()};
 jest.mock('expo-router', () => ({
+  // R9-715 — ThemedStatusBar's focus hook; the bar is not under test here.
+  useFocusEffect: () => undefined,
   Stack: {Screen: () => null},
   useLocalSearchParams: () => mockParams.current,
   useRouter: () => mockRouter,
