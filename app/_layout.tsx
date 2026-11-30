@@ -110,6 +110,45 @@ export {RootErrorFallback as ErrorBoundary} from '@/components/ErrorBoundary';
 // the app. With (tabs) as the initial route, Home sits below it.
 export const unstable_settings = {initialRouteName: '(tabs)'};
 
+// R9-417 — in release, an unhandled promise rejection left no trace: on Hermes
+// the global `Promise` is Hermes' own, RN tracks its rejections only in
+// `__DEV__` (`polyfillPromise.js`), and Crashlytics hooks the `promise`
+// library instead. This turns Hermes' tracker on in release and only LOGS
+// each rejection (`logger.error` → a Crashlytics non-fatal): nothing shown to
+// the user, no change of control flow. Capped per session against noise.
+// In `__DEV__` RN already installed its own (LogBox): left alone.
+const MAX_LOGGED_REJECTIONS = 20;
+type HermesRejectionTracker = {
+  hasPromise?: () => boolean;
+  enablePromiseRejectionTracker?: (options: {
+    allRejections: boolean;
+    onUnhandled: (id: number, rejection: unknown) => void;
+    onHandled: (id: number) => void;
+  }) => void;
+};
+export function trackUnhandledRejections(
+  hermes: HermesRejectionTracker | undefined = (
+    globalThis as {HermesInternal?: HermesRejectionTracker}
+  ).HermesInternal,
+): void {
+  if (__DEV__ || !hermes?.hasPromise?.()) return;
+  let logged = 0;
+  hermes.enablePromiseRejectionTracker?.({
+    allRejections: true,
+    onUnhandled: (id, rejection) => {
+      if (logged >= MAX_LOGGED_REJECTIONS) return;
+      logged += 1;
+      logger.error(
+        'Unhandled promise rejection',
+        rejection instanceof Error ? rejection : new Error(String(rejection)),
+        {component: 'RootLayout', action: 'unhandledRejection', id},
+      );
+    },
+    onHandled: () => undefined,
+  });
+}
+trackUnhandledRejections();
+
 // The root native-stack — (tabs) plus every `app/features/*` route pushed on
 // top of it (Expo Router auto-registers those from the file system; this is
 // the ONLY explicit `<Stack.Screen>` because the rest inherit `screenOptions`
