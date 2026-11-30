@@ -393,11 +393,15 @@ export default function PrepTableScreen() {
    * the render before, with that render's drafts and the key of the passage
    * just read, and they filed one sermon over another. Each handler now reads
    * the key of its own render, beside the drafts of that render.
+   *
+   * R9-713 — `edited`: typed on since a read put them on screen (see
+   * `load()`).
    */
   const [draftsState, setDraftsState] = useState<{
     key: string | null;
     sections: Partial<Record<PrepSection, string>>;
-  }>({key: null, sections: {}});
+    edited: boolean;
+  }>({key: null, sections: {}, edited: false});
   const drafts = draftsState.sections;
   const draftsPassageKey = draftsState.key;
   /**
@@ -757,8 +761,22 @@ export default function PrepTableScreen() {
       setSelfReview(savedSelfReview);
       if (notes) {
         const {saved} = notes;
+        // R9-713 — unless THIS passage's notes are already on screen, for
+        // this account (when the range moves the focus re-read reads it too,
+        // and usually lands first), and the user typed on them since: this
+        // read may be older than those keystrokes (the debounce had not
+        // written them yet). Put back on screen, it undid them, and the next
+        // keystroke wrote the section without them. What the disk holds that
+        // the screen lacks comes by its own re-read (the focus one, the
+        // restore one), not only by this one.
+        const sameAccount =
+          notesAccountRunRef.current === accountRunRef.current;
         // The drafts now belong to THIS passage — see `handleNoteBlur`.
-        setDraftsState({key: table.passageKey, sections: saved.sections});
+        setDraftsState(prev =>
+          sameAccount && prev.key === table.passageKey && prev.edited
+            ? prev
+            : {key: table.passageKey, sections: saved.sections, edited: false},
+        );
         // R9-702 — and to the account signed in: a change since this run
         // started would have disowned it (the reload it asks is a newer run).
         notesAccountRunRef.current = accountRunRef.current;
@@ -850,7 +868,7 @@ export default function PrepTableScreen() {
       (pending ? pending.then(read) : read())
         .then(saved => {
           if (cancelled || accountRunRef.current !== accountRun) return;
-          setDraftsState({key, sections: saved.sections});
+          setDraftsState({key, sections: saved.sections, edited: false});
           adoptSyncedNotes(key, saved);
           // R9-558 — the screen now holds THIS passage's notes, which may not
           // be the passage a load last applied (the range moved and its load
@@ -1403,7 +1421,7 @@ export default function PrepTableScreen() {
             if (passageKeyRef.current !== key) return;
             // R9-702 — so did the account: its reload owns it.
             if (accountRunRef.current !== accountRun) return;
-            setDraftsState({key, sections: saved.sections});
+            setDraftsState({key, sections: saved.sections, edited: false});
             adoptSyncedNotes(key, saved);
             if (saved.template) setTemplate(saved.template);
           })
@@ -1453,7 +1471,11 @@ export default function PrepTableScreen() {
       // them (it is still saved below, under the passage it was typed on).
       setDraftsState(prev =>
         prev.key === draftsPassageKey
-          ? {...prev, sections: {...prev.sections, [section]: value}}
+          ? {
+              ...prev,
+              sections: {...prev.sections, [section]: value},
+              edited: true,
+            }
           : prev,
       );
       if (!table) return;

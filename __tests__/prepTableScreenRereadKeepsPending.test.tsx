@@ -233,11 +233,16 @@ async function moveTheRangeWithItsLoadHeld() {
   expect(loadResumed).toBe(false);
   return {
     releaseTheLoad: async () => {
+      // Control (before): the passage card still lists 3:16 alone.
+      expect(screen.queryByText('17 Texto del versiculo 17')).toBeNull();
       await act(async () => {
         release();
       });
       await drain();
       expect(loadResumed).toBe(true);
+      // Control: the range's load landed (it puts verse 17 on the card).
+      await screen.findByText('17 Texto del versiculo 17');
+      await drain();
     },
   };
 }
@@ -259,6 +264,34 @@ describe('R9-168 — the focus re-read files its notes under its own passage', (
       `${RANGE_SAVED}, y una tecla`,
     );
     await releaseTheLoad();
+  }, 60000);
+});
+
+describe('R9-713 — a load that lands late does not undo what was typed', () => {
+  it('a keystroke on the range the focus re-read painted stays, on screen and on disk, when the range’s load lands', async () => {
+    const {releaseTheLoad} = await moveTheRangeWithItsLoadHeld();
+    const typed = `${RANGE_SAVED} +`;
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(BIG_IDEA), typed);
+    });
+    // Control: the debounce still holds it (the load will read the disk
+    // without it).
+    expect((await getPrepNotes(KEY2)).sections.bigIdea).toBe(RANGE_SAVED);
+
+    await releaseTheLoad();
+    // Pre-fix: «Lo guardado del rango» (the load's read, from before the
+    // keystroke, put back on screen).
+    expect(bigIdeaOnScreen()).toBe(typed);
+
+    // One more keystroke, over what the screen shows.
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(BIG_IDEA), `${typed} y`);
+    });
+    await pastTheDebounce();
+    // Pre-fix: «Lo guardado del rango y» (the « +» gone from the disk too).
+    expect((await getPrepNotes(KEY2)).sections.bigIdea).toBe(`${typed} y`);
+    expect(bigIdeaOnScreen()).toBe(`${typed} y`);
+    expect((await getPrepNotes(KEY)).sections.bigIdea).toBe(SAVED);
   }, 60000);
 });
 
