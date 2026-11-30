@@ -15,17 +15,25 @@
 import {render, screen, act} from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const mockFocus: {cb: null | (() => void)} = {cb: null};
+/** One slot per useFocusEffect on the screen, with its last stored effect. */
+const mockFocus: {slots: {effect: () => void}[]} = {slots: []};
+const focusScreen = () => mockFocus.slots.forEach(s => s.effect());
 const mockRouter = {push: jest.fn(), back: jest.fn()};
 jest.mock('expo-router', () => {
   const React = require('react');
   return {
     useRouter: () => mockRouter,
     // La forma de @react-navigation/native: un efecto por identidad del
-    // callback; el foco llama al callback guardado por el último efecto.
+    // callback; el foco llama, en cada useFocusEffect, al callback guardado
+    // por su último efecto.
     useFocusEffect: (effect: () => void) => {
+      const slot = React.useRef(null);
+      if (!slot.current) {
+        slot.current = {effect};
+        mockFocus.slots.push(slot.current);
+      }
       React.useEffect(() => {
-        mockFocus.cb = effect;
+        slot.current.effect = effect;
         effect();
       }, [effect]);
     },
@@ -249,7 +257,7 @@ function mountHome() {
 
 beforeEach(async () => {
   await AsyncStorage.clear();
-  mockFocus.cb = null;
+  mockFocus.slots = [];
   reader.api = null;
   mockDb.lastRead = {book: 'Juan', chapter: 2, verse: 1};
 });
@@ -272,7 +280,7 @@ describe('R9-438 — «Continuar leyendo» al volver a Inicio', () => {
 
     // Back to Home: the focus.
     await act(async () => {
-      mockFocus.cb!();
+      focusScreen();
     });
     await flush();
     expect(card()).toEqual({ref: ['Juan 3:1'], pct: ['40%']});

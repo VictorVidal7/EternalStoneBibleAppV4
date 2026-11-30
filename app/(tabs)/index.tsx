@@ -22,6 +22,7 @@ import {
   Animated,
   Platform,
   RefreshControl,
+  StatusBar,
 } from 'react-native';
 // ♿ Dynamic-type: cap OS font-scale on this screen's chrome (reading content
 // lives in the reader, which stays uncapped). See src/lib/a11y/fontScale.ts.
@@ -390,6 +391,22 @@ export default function HomeScreen() {
     }, [selectedVersion.id, achievementService, servicesInitialized]),
   );
 
+  // R9-621 — Home's background follows the APP theme (white in light), and
+  // nobody set the status bar: white clock and icons on white. Mounted only
+  // while focused: a screen pushed on top sets its own (the reader follows
+  // the reading theme). No global style in app/_layout.tsx: the gradient
+  // headers of other screens are dark in both themes.
+  const [screenFocused, setScreenFocused] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      setScreenFocused(true);
+      return () => setScreenFocused(false);
+    }, []),
+  );
+  const statusBar = screenFocused ? (
+    <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+  ) : null;
+
   useEffect(() => {
     setSavedCounts(prev => ({
       ...prev,
@@ -628,6 +645,7 @@ export default function HomeScreen() {
           styles.container,
           {backgroundColor: celestialTheme.colors.background},
         ]}>
+        {statusBar}
         <LinearGradient
           colors={
             celestialTheme.colors.backgroundGradient as [
@@ -743,6 +761,7 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
+      {statusBar}
       {/* Gradiente de fondo */}
       <LinearGradient
         colors={
