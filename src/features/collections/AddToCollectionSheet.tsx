@@ -62,6 +62,16 @@ export const AddToCollectionSheet: React.FC<Props> = ({
   const toast = useToast();
   const [draft, setDraft] = useState('');
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+  // R9-718 — the sheet stays mounted between verses: an unsent name typed
+  // for one favorite stayed in the field for the next, and «Crear» saved it
+  // there. Empty it when the sheet moves to ANOTHER favorite; closing and
+  // reopening the same one keeps it. Adjusted while rendering, so the old
+  // name is never painted for the new verse.
+  const [draftFor, setDraftFor] = useState(favoriteId);
+  if (favoriteId !== null && favoriteId !== draftFor) {
+    if (draftFor !== null) setDraft('');
+    setDraftFor(favoriteId);
+  }
 
   useEffect(() => {
     const showSub = Keyboard.addListener('keyboardDidShow', () =>
@@ -102,7 +112,13 @@ export const AddToCollectionSheet: React.FC<Props> = ({
   const [, setWriteBack] = useState(0);
   useEffect(() => {
     const sent = lastSent.current;
-    if (sent && (sent.id !== favoriteId || sent.back)) {
+    // R9-718 (neighbor) — a closed sheet (null) keeps the list: reopened for
+    // the same favorite before the write is back, a tap builds on it instead
+    // of the old `fav.tags`. `currentTags` never uses it for another id.
+    if (
+      sent &&
+      ((favoriteId !== null && sent.id !== favoriteId) || sent.back)
+    ) {
       lastSent.current = null;
     }
   });

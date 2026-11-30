@@ -713,3 +713,94 @@ describe('R9-717 — a saved change is not reported as failed', () => {
     expect(tagsOf('f1')).toEqual(['Consuelo']);
   });
 });
+
+/**
+ * R9-718 (carril C5w, S195) — the sheet stays mounted between verses, so a
+ * name typed in «Crear» and never sent was still in the field when the
+ * sheet opened for another verse, and «Crear» saved it there. The draft is
+ * now emptied when the sheet moves to ANOTHER favorite; closing and
+ * reopening the same one keeps it.
+ *
+ * Its neighbor (C5w, by reading): with a chip of f0 in flight, closing and
+ * reopening f0 before the write came back dropped the «last sent» list, and
+ * a tap in that gap built on the old `fav.tags` and overwrote the first.
+ */
+describe('R9-718 — an unsent name does not follow the sheet to another verse', () => {
+  const input = (r: ReturnType<typeof render>) =>
+    r.getByPlaceholderText(tc.newPlaceholder);
+  const tree = (id: string | null) => (
+    <ToastProvider>
+      <FavoritesProvider>
+        <Capture />
+        <AddToCollectionSheet favoriteId={id} onClose={onClose} />
+      </FavoritesProvider>
+    </ToastProvider>
+  );
+  async function mount(id: string | null) {
+    const r = render(tree(id));
+    await settle();
+    return r;
+  }
+  async function show(r: ReturnType<typeof render>, id: string | null) {
+    r.rerender(tree(id));
+    await settle();
+  }
+
+  it('typed for f0, closed, opened for f1: the field is empty and «Crear» saves nothing', async () => {
+    const r = await mount('f0');
+    fireEvent.changeText(input(r), 'Fe');
+    await show(r, null);
+    await show(r, 'f1');
+    // Pre-fix: "Fe".
+    expect(input(r).props.value).toBe('');
+    fireEvent.press(r.getByLabelText(tc.create));
+    await settle();
+    // Pre-fix: ["Consuelo","Fe"].
+    expect(tagsOf('f1')).toEqual(['Consuelo']);
+    expect(tagsOf('f0')).toEqual([]);
+  });
+
+  it('moved straight from f0 to f1 (no close in between): the field is empty', async () => {
+    const r = await mount('f0');
+    fireEvent.changeText(input(r), 'Fe');
+    await show(r, 'f1');
+    expect(input(r).props.value).toBe('');
+  });
+
+  it('closed and reopened for the SAME favorite: the name is kept', async () => {
+    const r = await mount('f0');
+    fireEvent.changeText(input(r), 'Fe');
+    await show(r, null);
+    await show(r, 'f0');
+    expect(input(r).props.value).toBe('Fe');
+    fireEvent.press(r.getByLabelText(tc.create));
+    await settle();
+    expect(tagsOf('f0')).toEqual(['Fe']);
+  });
+
+  it('a name typed for f1 after the move is saved on f1', async () => {
+    const r = await mount('f0');
+    fireEvent.changeText(input(r), 'Fe');
+    await show(r, null);
+    await show(r, 'f1');
+    fireEvent.changeText(input(r), 'Gozo');
+    fireEvent.press(r.getByLabelText(tc.create));
+    await settle();
+    expect(tagsOf('f1')).toEqual(['Consuelo', 'Gozo']);
+    expect(tagsOf('f0')).toEqual([]);
+  });
+
+  it('neighbor: a chip of f0 in flight, closed and reopened for f0: the next tap keeps both', async () => {
+    const r = await mount('f0');
+    mockHold.current = true;
+    fireEvent.press(r.getByLabelText('Consuelo'));
+    await show(r, null);
+    await show(r, 'f0');
+    // Both writes held and landing in order, as SQLite runs them. Built on
+    // the old `fav.tags` ([]), the second tap sent ["Promesas"] and
+    // overwrote the first.
+    fireEvent.press(r.getByLabelText('Promesas'));
+    await releaseAll();
+    expect(tagsOf('f0')).toEqual(['Consuelo', 'Promesas']);
+  });
+});
