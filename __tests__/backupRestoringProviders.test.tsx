@@ -1,0 +1,280 @@
+/**
+ * R9-284 — los providers que recargan con la señal del respaldo y escriben
+ * el mapa entero desde memoria retienen sus escrituras desde el aviso de
+ * inicio (`subscribeBackupRestoring`) hasta que su recarga LEE lo restaurado,
+ * y ponen encima lo editado mientras tanto, como el mazo (R9-278).
+ *
+ * `importBackup` real y providers reales; `bibleDB`, `AchievementService` y
+ * el motor de sync mockeados como en `backupRestoreSignal.test.ts`.
+ *
+ * AsyncStorage pasa por un modelo del ejecutor serie de Android (como en
+ * `memoryDeckDisk.test.tsx`): cada operacion corre cuando termino la anterior,
+ * en el orden en que se pidio, y su respuesta llega en ese orden. Dos casos
+ * por provider:
+ *  - `multiSet en vuelo`: el `multiSet` del respaldo ya se pidio y no corre
+ *    hasta abrir una puerta; lo escrito entonces corria detras y la recarga
+ *    lo leia: lo restaurado se perdia (lo midio la sonda de la 63).
+ *  - `turno` (R9-287): una escritura de la Mesa tiene el turno y el
+ *    `multiSet` del respaldo todavia no se pidio; lo escrito entonces corria
+ *    antes y el respaldo lo borraba: se perdia lo editado.
+ */
+jest.mock('../src/lib/database', () => {
+  const instance = {
+    initialize: jest.fn().mockResolvedValue(undefined),
+    foldVerseNotesInTransaction: jest.fn(async () => ({
+      written: [],
+      removedIds: [],
+    })),
+    getDatabase: jest.fn().mockResolvedValue({
+      withTransactionAsync: async (fn: () => Promise<void>) => fn(),
+    }),
+    executeSql: jest.fn(async () => ({rows: {_array: [], length: 0}})),
+  };
+  return {
+    __esModule: true,
+    default: instance,
+    bibleDB: instance,
+    BibleDatabase: jest.fn(),
+    __mockInstance: instance,
+  };
+});
+jest.mock('../src/lib/achievements/AchievementService', () => {
+  const instance = {
+    initialize: jest.fn().mockResolvedValue(undefined),
+    restoreBackup: jest.fn().mockResolvedValue(undefined),
+  };
+  return {
+    AchievementService: jest.fn().mockImplementation(() => instance),
+    __mockInstance: instance,
+  };
+});
+jest.mock('../src/lib/sync', () => ({
+  ...jest.requireActual('../src/lib/sync'),
+  getSyncEngine: () => null,
+}));
+
+import {Text} from 'react-native';
+import {act, cleanup, render} from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {setAchievementServiceInstance} from '../src/lib/achievements/instance';
+import {
+  importBackup,
+  BACKUP_FORMAT_VERSION,
+  type BackupPayload,
+} from '../src/services/BackupService';
+import * as prepAccount from '../src/features/study/prepAccount';
+import {
+  ReadingProgressProvider,
+  useReadingProgress,
+  type ReadingProgressContextType,
+} from '../src/context/ReadingProgressContext';
+
+type Mk = jest.Mock;
+const AS = AsyncStorage as unknown as {
+  multiGet: Mk;
+  multiSet: Mk;
+  __INTERNAL_MOCK_STORAGE__: Record<string, string>;
+};
+const realMG = AS.multiGet.getMockImplementation()!;
+const realMS = AS.multiSet.getMockImplementation()!;
+
+let cola: Promise<unknown> = Promise.resolve();
+/** Corre en el orden de pedido; la respuesta llega en ese orden. */
+const encolar = <T,>(fn: () => Promise<T>): Promise<T> => {
+  const run = cola.then(fn);
+  cola = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+};
+let retenerRespaldo: Promise<void> | null = null;
+let respaldoPedido = false;
+
+beforeAll(() => {
+  AS.multiGet.mockImplementation((keys: string[], cb?: unknown) =>
+    encolar(() => realMG(keys, cb)),
+  );
+  AS.multiSet.mockImplementation(
+    (pairs: Array<[string, string]>, cb?: unknown) => {
+      // Los providers escriben una clave; el respaldo, varias.
+      const esRespaldo = pairs.length > 1;
+      if (esRespaldo) respaldoPedido = true;
+      const retener = esRespaldo ? retenerRespaldo : null;
+      return encolar(async () => {
+        if (retener) await retener;
+        return realMS(pairs, cb);
+      });
+    },
+  );
+});
+afterAll(() => {
+  AS.multiGet.mockImplementation(realMG);
+  AS.multiSet.mockImplementation(realMS);
+});
+
+function respaldo(
+  user: Record<string, unknown>,
+  bible: Record<string, unknown>,
+) {
+  return {
+    formatVersion: BACKUP_FORMAT_VERSION,
+    generatedAt: '2026-01-01T00:00:00.000Z',
+    app: {name: 'Eternal Stone Bible', package: 'com.eternalstonebible.app'},
+    bible: {
+      favorites: [],
+      notes: [],
+      highlights: [],
+      lastReadPosition: null,
+      ...bible,
+    },
+    user: {
+      searchHistory: undefined,
+      readerPreferences: {sideBySide: false},
+      readerPreferencesFull: null,
+      appTheme: {mode: null, colorTheme: null},
+      ...user,
+    },
+    achievements: {
+      stats: {
+        totalVersesRead: 0,
+        totalChaptersRead: 0,
+        totalBooksCompleted: 0,
+        totalReadingTime: 0,
+        currentStreak: 0,
+        longestStreak: 0,
+        lastReadDate: null,
+        totalHighlights: 0,
+        totalNotes: 0,
+        totalBookmarks: 0,
+        totalSearches: 0,
+        totalShares: 0,
+        level: 1,
+        totalPoints: 0,
+      },
+      achievements: [],
+      streakLog: [],
+      completedBooks: [],
+      bookReadingLog: [],
+      chaptersReadLog: [],
+    },
+    memory: {memoryDeck: {}, reviewEvents: []},
+    prep: {notes: null, series: null},
+  } as unknown as BackupPayload;
+}
+
+const tick = () =>
+  act(async () => {
+    await new Promise(r => setTimeout(r, 0));
+  });
+const vueltas = async (n = 4) => {
+  for (let i = 0; i < n; i++) await tick();
+};
+const puerta = () => {
+  let abrir!: () => void;
+  const p = new Promise<void>(r => (abrir = r));
+  return {p, abrir};
+};
+const disco = (k: string) => AS.__INTERNAL_MOCK_STORAGE__[k] ?? null;
+
+beforeEach(async () => {
+  cleanup();
+  cola = Promise.resolve();
+  retenerRespaldo = null;
+  respaldoPedido = false;
+  prepAccount.__resetPrepAccountForTests();
+  setAchievementServiceInstance(null);
+  await AsyncStorage.clear();
+});
+afterEach(() => cleanup());
+
+type Caso = 'multiSet en vuelo' | 'turno';
+
+/**
+ * Corre el respaldo con `editar` en la ventana del caso, y devuelve los
+ * controles: si el `multiSet` del respaldo estaba pedido al editar.
+ */
+async function respaldoConEdicion(
+  caso: Caso,
+  payload: BackupPayload,
+  editar: () => void | Promise<unknown>,
+) {
+  const g = puerta();
+  let store: Promise<void> | null = null;
+  const turno = jest.spyOn(prepAccount, 'prepMultiSet');
+  if (caso === 'multiSet en vuelo') {
+    retenerRespaldo = g.p;
+  } else {
+    // Una escritura de la Mesa tiene el turno: `prepMultiSet` espera.
+    store = prepAccount.prepWrite(Promise.resolve('@prep_notes'), () => g.p);
+    await vueltas(1);
+  }
+  const imp = importBackup(payload);
+  if (caso === 'multiSet en vuelo') {
+    for (let i = 0; i < 40 && !respaldoPedido; i++) await tick();
+  } else {
+    for (let i = 0; i < 40 && turno.mock.calls.length === 0; i++) await tick();
+  }
+  turno.mockRestore();
+  const pedidoAlEditar = respaldoPedido;
+  await act(async () => {
+    await editar();
+  });
+  await vueltas(2);
+  g.abrir();
+  await act(async () => {
+    await store;
+    await imp;
+  });
+  await vueltas();
+  return {pedidoAlEditar};
+}
+
+describe('R9-284: ReadingProgressContext', () => {
+  let prog: ReadingProgressContextType | null = null;
+  function Capture() {
+    prog = useReadingProgress();
+    return <Text>p</Text>;
+  }
+
+  it.each(['multiSet en vuelo', 'turno'] as const)(
+    'lo restaurado y lo leido durante el respaldo (%s)',
+    async caso => {
+      // En disco, Luke 2 al 50; el respaldo trae John 3 al 100; durante el
+      // respaldo se lee Mark 1 al 30 y Luke 2 al 80.
+      AS.__INTERNAL_MOCK_STORAGE__.readingProgress = JSON.stringify({
+        Luke: {'2': 50},
+      });
+      render(
+        <ReadingProgressProvider>
+          <Capture />
+        </ReadingProgressProvider>,
+      );
+      await vueltas();
+      const {pedidoAlEditar} = await respaldoConEdicion(
+        caso,
+        respaldo({}, {chapterProgressMap: {John: {'3': 100}}}),
+        () => {
+          prog!.updateChapterProgress('Mark', '1', 30);
+        },
+      );
+      await act(async () => {
+        prog!.updateChapterProgress('Luke', '2', 80);
+      });
+      await vueltas();
+
+      // Sin retener, con el `multiSet` en vuelo, la escritura de Mark corria
+      // detras y llevaba Luke+Mark: la recarga lo leia, y John se perdia. Con
+      // el turno tomado, corria antes y el respaldo la borraba: Mark se perdia.
+      expect({
+        pedidoAlEditar,
+        pantalla: prog!.progress,
+        disco: JSON.parse(disco('readingProgress')!),
+      }).toEqual({
+        pedidoAlEditar: caso === 'multiSet en vuelo', // CONTROL: la ventana del caso
+        pantalla: {John: {'3': 100}, Mark: {'1': 30}, Luke: {'2': 80}},
+        disco: {John: {'3': 100}, Mark: {'1': 30}, Luke: {'2': 80}},
+      });
+    },
+  );
+});
