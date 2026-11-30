@@ -588,16 +588,37 @@ export default function PrepTableScreen() {
   // text, ever). Collapsed by default, same drill-down pattern as the
   // pulpit breakdown above. `load()` re-reads it on every run (R9-558, 7-3);
   // R9-702 (revisor I) — the focus re-read below too, after the notes.
-  const [selfReview, setSelfReview] = useState<PrepSelfReview>(
-    emptyPrepSelfReview(),
-  );
+  /**
+   * R9-722 — the checks on screen, and the passage they are of. A tap wrote
+   * under `table.passageKey`, the passage asked: between the tap on the
+   * range and its reads it is not the one whose checks are on screen. A tap
+   * now writes under `key` (`null` until a read put checks on screen).
+   */
+  const [selfReviewState, setSelfReviewState] = useState<{
+    key: string | null;
+    review: PrepSelfReview;
+  }>({key: null, review: emptyPrepSelfReview()});
+  const selfReview = selfReviewState.review;
+  const selfReviewKey = selfReviewState.key;
   /**
    * R9-702 (revisor I) — how many checks the user has tapped. `load()` and
    * the focus re-read take the count as they ask the self-review, and do not
    * put what they read on screen if a check was tapped since (the restore
-   * re-read does not read the self-review).
+   * re-read does not read the self-review). R9-722 — a check tapped on the
+   * checks of ANOTHER passage (the range moved, its reads still out) does not
+   * hold them back: they put their own passage's checks on screen.
    */
   const selfReviewTogglesRef = useRef(0);
+  const applySelfReviewRead = useCallback(
+    (key: string, review: PrepSelfReview, toggles: number) => {
+      setSelfReviewState(prev =>
+        prev.key !== key || selfReviewTogglesRef.current === toggles
+          ? {key, review}
+          : prev,
+      );
+    },
+    [],
+  );
   const [selfReviewVisible, setSelfReviewVisible] = useState(false);
 
   // Topic suggester — "I have a topic, not a passage yet" (premium). Only
@@ -801,8 +822,7 @@ export default function PrepTableScreen() {
       setCrossRows(crossResolved);
       setChristRows(christResolved.filter(r => Boolean(r.note)));
       setIntro(bookIntro);
-      if (selfReviewTogglesRef.current === toggles)
-        setSelfReview(savedSelfReview);
+      applySelfReviewRead(table.passageKey, savedSelfReview, toggles);
       if (notes) {
         const {saved} = notes;
         // R9-713 — unless THIS passage's notes are already on screen, for
@@ -854,7 +874,7 @@ export default function PrepTableScreen() {
     } finally {
       if (!isStale()) setReloading(false);
     }
-  }, [table, mesaVersion]);
+  }, [table, mesaVersion, applySelfReviewRead]);
 
   useEffect(() => {
     load();
@@ -966,8 +986,7 @@ export default function PrepTableScreen() {
           // this read is out is not undone by it.
           return getPrepSelfReview(key).then(review => {
             if (cancelled || accountRunRef.current !== accountRun) return;
-            if (selfReviewTogglesRef.current !== toggles) return;
-            setSelfReview(review);
+            applySelfReviewRead(key, review, toggles);
           });
         })
         // The store logged it; the fields keep what they show.
@@ -975,7 +994,7 @@ export default function PrepTableScreen() {
       return () => {
         cancelled = true;
       };
-    }, [focusPassageKey]),
+    }, [focusPassageKey, applySelfReviewRead]),
   );
 
   // T8.4.2 — "Palabras clave en el idioma original". Entirely premium: a free
@@ -1690,12 +1709,24 @@ export default function PrepTableScreen() {
       if (draftsAccount !== accountRunRef.current) return;
       haptics.tap();
       selfReviewTogglesRef.current += 1;
-      setSelfReview(prev => setQuestionChecked(prev, id, checked));
-      setPrepSelfReviewQuestion(table.passageKey, id, checked).catch(
-        reportSaveError,
+      // R9-722 — on the checks THIS render showed, and under their passage
+      // (see `selfReviewState`); if a read put another passage's there since,
+      // the tap was not made on them.
+      setSelfReviewState(prev =>
+        prev.key === selfReviewKey
+          ? {
+              key: prev.key,
+              review: setQuestionChecked(prev.review, id, checked),
+            }
+          : prev,
       );
+      setPrepSelfReviewQuestion(
+        selfReviewKey ?? table.passageKey,
+        id,
+        checked,
+      ).catch(reportSaveError);
     },
-    [table, draftsAccount, reportSaveError],
+    [table, draftsAccount, selfReviewKey, reportSaveError],
   );
 
   const headerGradient: readonly [string, string, ...string[]] = highContrast
