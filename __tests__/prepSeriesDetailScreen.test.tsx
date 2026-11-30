@@ -57,11 +57,14 @@ jest.mock(
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+// ONE object, like the real `useRouter()` (R9-159): a fresh one per render
+// would hide a `useCallback` that is missing a dependency.
+const mockRouter = {push: mockPush, back: mockBack};
 
 jest.mock('expo-router', () => {
   const ReactActual = require('react');
   return {
-    useRouter: () => ({push: mockPush, back: mockBack}),
+    useRouter: () => mockRouter,
     useLocalSearchParams: () => ({id: 'series_1'}),
     // A dependency-aware stand-in for the real useFocusEffect: reruns only
     // when the callback identity changes (mirrors real focus/dep behavior)
