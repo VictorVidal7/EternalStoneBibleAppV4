@@ -12,6 +12,7 @@ import {
   NativeSyntheticEvent,
   NativeScrollEvent,
   Animated,
+  StatusBar,
 } from 'react-native';
 import {useState, useEffect, useRef, useMemo, useCallback} from 'react';
 import {
@@ -2099,6 +2100,12 @@ export default function VerseReadingScreen() {
 
   return (
     <>
+      {/* R9-621 — the status bar sits on the reading surface: it follows the
+          reading theme, not the app's (nobody set it: always white icons).
+          Only while focused: a screen pushed on top gets its own back. */}
+      {screenFocused && (
+        <StatusBar barStyle={readerIsDark ? 'light-content' : 'dark-content'} />
+      )}
       <Stack.Screen
         options={{
           title: `${localizedBookName} ${chapterNum}`,
