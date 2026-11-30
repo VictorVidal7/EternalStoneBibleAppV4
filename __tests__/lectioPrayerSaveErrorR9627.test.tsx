@@ -29,8 +29,11 @@ jest.mock(
   },
 );
 
+// ONE object, like the real `useRouter()` (R9-159): a fresh one per render
+// rebuilds every callback that lists `router` and hides a stale handler.
+const mockRouter = {push: jest.fn(), replace: jest.fn(), back: jest.fn()};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({push: jest.fn(), replace: jest.fn(), back: jest.fn()}),
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => ({book: 'Juan', chapter: '3', verse: '16'}),
   useFocusEffect: (cb: () => void) => cb(),
   Stack: {Screen: () => null},

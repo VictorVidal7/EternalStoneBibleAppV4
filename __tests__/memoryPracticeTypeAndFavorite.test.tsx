@@ -23,8 +23,11 @@ const mockRemoveFavorite = jest.fn().mockResolvedValue(undefined);
 const mockToastSuccess = jest.fn();
 const mockToastInfo = jest.fn();
 
+// ONE object, like the real `useRouter()` (R9-159): a fresh one per render
+// rebuilds every callback that lists `router` and hides a stale handler.
+const mockRouter = {back: jest.fn()};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({back: jest.fn()}),
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => ({}),
   Stack: {Screen: () => null},
 }));

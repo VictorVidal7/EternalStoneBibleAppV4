@@ -31,8 +31,11 @@ let mockCards: ReturnType<typeof createCard>[] = [];
 let mockParams: {free?: string; verseKey?: string} = {};
 const mockReviewCard = jest.fn();
 
+// ONE object, like the real `useRouter()` (R9-159): a fresh one per render
+// rebuilds every callback that lists `router` and hides a stale handler.
+const mockRouter = {back: jest.fn()};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({back: jest.fn()}),
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
   Stack: {Screen: () => null},
 }));
