@@ -64,10 +64,14 @@ const mockBack = jest.fn();
 // own `mockParams`.
 let mockParams: {insertPassageKey?: string} = {};
 
+// ONE object, like the real `useRouter()` (R9-159): a fresh object per
+// render would rebuild every `useCallback` that lists `router`, and a
+// handler missing a dependency could never go stale here.
+const mockRouter = {push: mockPush, back: mockBack};
 jest.mock('expo-router', () => {
   const ReactActual = require('react');
   return {
-    useRouter: () => ({push: mockPush, back: mockBack}),
+    useRouter: () => mockRouter,
     useLocalSearchParams: () => mockParams,
     useFocusEffect: (cb: () => void) => ReactActual.useEffect(cb, [cb]),
     Stack: {Screen: () => null},
