@@ -91,10 +91,13 @@ jest.mock('@context/SyncEngineContext', () => {
   };
 });
 
+// ONE router object, like the real useRouter() (R9-159): a fresh one per
+// render would hide a useCallback that is missing a dependency.
+const mockRouter = {back: jest.fn(), push: jest.fn()};
 jest.mock('expo-router', () => {
   const ReactActual = require('react');
   return {
-    useRouter: () => ({back: jest.fn(), push: jest.fn()}),
+    useRouter: () => mockRouter,
     useFocusEffect: (cb: () => void) => ReactActual.useEffect(cb, [cb]),
   };
 });
