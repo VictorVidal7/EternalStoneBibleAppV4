@@ -368,6 +368,77 @@ describe('R9-469 — «Combinar» guarda cada campo con el tipo del campo', () =
   });
 });
 
+/**
+ * Revisor C (S195) — un cuadro que el usuario NO tocó guarda el valor tal
+ * cual, con su tipo, aunque esté «sucio». Sin la línea del `continue` en
+ * `applyMerge`, el cuadro sin tocar se re-parsea por el tipo del campo y la
+ * pantalla altera, en el teléfono y en la nube, un dato que nadie editó.
+ * Cada caso deja un cuadro sin tocar y toca OTRO, para que haya algo que
+ * guardar. Un puntaje válido (1..5) o un texto con espacios alrededor y
+ * letras adentro vuelven iguales aun re-parseados: no discriminan, y el
+ * caso del puntaje es el `null` de un registro viejo.
+ */
+describe('R9-469 — un cuadro sin tocar guarda su valor tal cual (revisor C)', () => {
+  const remoto = {
+    note: 'nota del otro',
+    category: 'prayer',
+    rating: 5,
+    tags: ['Paz'],
+  };
+  const casos: Array<{
+    nombre: string;
+    local: Fav;
+    tocar: [string, string];
+  }> = [
+    {
+      nombre: 'una lista con espacios y un elemento vacío no se limpia',
+      local: {
+        note: 'nota mía',
+        category: 'promise',
+        rating: 3,
+        tags: [' Paz ', ''],
+      },
+      tocar: ['note', 'nota combinada'],
+    },
+    {
+      nombre: 'un texto de solo espacios no pasa a `null`',
+      local: {note: '   ', category: 'promise', rating: 3, tags: []},
+      tocar: ['category', 'prayer'],
+    },
+    {
+      nombre: "un texto vacío `''` no pasa a `null`",
+      local: {note: '', category: 'promise', rating: 3, tags: []},
+      tocar: ['category', 'prayer'],
+    },
+    {
+      nombre: "un `null` no pasa a `''`",
+      local: {note: 'nota mía', category: null, rating: 3, tags: []},
+      tocar: ['note', 'nota combinada'],
+    },
+    {
+      nombre: 'un puntaje `null` (registro viejo) se guarda, sin aviso',
+      local: {note: 'nota mía', category: 'promise', rating: null, tags: []},
+      tocar: ['note', 'nota combinada'],
+    },
+  ];
+
+  it.each(casos)('$nombre', async ({local, tocar}) => {
+    const {conflict, resolveSpy} = await conflicto(local, remoto);
+    const {screen, box} = await abrirCombinar(conflict.differingFields);
+    fireEvent.changeText(box(tocar[0]), tocar[1]);
+
+    await guardar(screen);
+
+    expect({
+      motor: editables(resolveSpy.mock.calls[0]?.[2] as Fav),
+      aviso: mockToast.error.mock.calls.map(c => c[0]),
+    }).toStrictEqual({
+      motor: {...editables(local), [tocar[0]]: tocar[1]},
+      aviso: [],
+    });
+  });
+});
+
 describe('R9-545 — el modal de «Combinar» dice de qué versículo es', () => {
   it('la cita bajo el título, y la categoría por su nombre junto a lo que toma el cuadro', async () => {
     const {conflict} = await conflicto(
