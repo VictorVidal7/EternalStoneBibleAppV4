@@ -27,8 +27,10 @@ const ROOT = path.join(__dirname, '..');
 
 /** The screens fixed in R9-715 (and Home, R9-621): renders that mount it. */
 const COVERED: Record<string, number> = {
-  // Home: one element (`const statusBar`) placed in both branches; its own
-  // test (homeStatusBarThemeR9621) mounts both.
+  // Home: one element (`const statusBar`) placed in both branches, so this
+  // count (1) does not see a branch that drops it. Its own test
+  // (homeStatusBarThemeR9621) mounts both: the loading skeleton, and the
+  // main render (three cases), each one fails without its `{statusBar}`.
   'app/(tabs)/index.tsx': 1,
   'src/screens/BadgeCollectionScreen.tsx': 2, // loading + main
   'src/screens/VersionComparisonScreen.tsx': 1,
@@ -37,7 +39,9 @@ const COVERED: Record<string, number> = {
   'app/features/devotional/index.tsx': 1,
   'app/features/plan-builder/index.tsx': 1,
   'app/features/together/index.tsx': 1,
-  'app/features/prep/pulpit.tsx': 2, // locked teaser + main (dark stage)
+  // Pulpit: locked teaser + main. The main one's `darkBackground={darkStage}`
+  // (inverted, or dropped) is caught by themedStatusBarPulpitR9715, not here.
+  'app/features/prep/pulpit.tsx': 2,
   'app/(tabs)/achievements.tsx': 1, // loading
   'app/(tabs)/plan/[id].tsx': 1, // plan not found
   'app/features/devotional-shared/index.tsx': 1, // invalid link

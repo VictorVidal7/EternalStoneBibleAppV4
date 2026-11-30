@@ -207,6 +207,8 @@ jest.mock('@hooks/useContextualHint', () => ({
 
 import HomeScreen from '../app/(tabs)/index';
 import {ThemeProvider} from '../src/hooks/useTheme';
+import bibleDB from '@lib/database';
+import {Skeleton} from '@components/SkeletonLoader';
 
 async function flush() {
   for (let i = 0; i < 8; i++) {
@@ -231,6 +233,9 @@ async function mountHome(appMode: 'light' | 'dark') {
 
 const barStyles = (r: ReturnType<typeof render>) =>
   r.UNSAFE_queryAllByType(StatusBar).map(b => b.props.barStyle);
+/** The loading skeleton is on screen (the mocked Skeleton placeholders). */
+const skeletons = (r: ReturnType<typeof render>) =>
+  r.UNSAFE_queryAllByType(Skeleton).length;
 
 beforeEach(() => {
   mockBlurs = [];
@@ -239,6 +244,19 @@ beforeEach(() => {
 describe('R9-621 — la barra de estado de Inicio sigue al tema de la app', () => {
   it('tema claro (fondo blanco): íconos oscuros', async () => {
     const r = await mountHome('light');
+    expect(skeletons(r)).toBe(0); // the main render, loaded
+    expect(barStyles(r)).toEqual(['dark-content']);
+    r.unmount();
+  });
+
+  it('cargando (el esqueleto, R9-715), tema claro: íconos oscuros', async () => {
+    // The data never arrives: Home stays on its loading skeleton, which is
+    // its own render with its own `{statusBar}` (dropping it fails here).
+    jest
+      .mocked(bibleDB.initialize)
+      .mockImplementationOnce(() => new Promise<void>(() => {}));
+    const r = await mountHome('light');
+    expect(skeletons(r)).toBeGreaterThan(0);
     expect(barStyles(r)).toEqual(['dark-content']);
     r.unmount();
   });
