@@ -528,3 +528,100 @@ describe('R9-519 (sondeador) — a failed save is said, and «Crear» keeps the 
     expect(input().props.value).toBe('Gozo');
   });
 });
+
+/**
+ * Revisor L (S195) — the sheet is never unmounted: `favorites.tsx` and the
+ * reader keep it mounted and only change the favorite it receives. «Crear»
+ * on f0 with a slow write, the user closes the sheet and opens it for f1;
+ * when f0's write failed, «Fe» came back into f1's field, and one tap on
+ * «Crear» saved it on f1, a verse the user never asked it for. The name now
+ * comes back only while the sheet still shows the favorite it was typed for.
+ */
+describe('R9-519 (revisor L) — nothing typed for one verse lands on another', () => {
+  const input = (r: ReturnType<typeof render>) =>
+    r.getByPlaceholderText(tc.newPlaceholder);
+  const tree = (id: string | null) => (
+    <ToastProvider>
+      <FavoritesProvider>
+        <Capture />
+        <AddToCollectionSheet favoriteId={id} onClose={onClose} />
+      </FavoritesProvider>
+    </ToastProvider>
+  );
+  async function mount(id: string | null) {
+    const r = render(tree(id));
+    await settle();
+    return r;
+  }
+  async function show(r: ReturnType<typeof render>, id: string | null) {
+    r.rerender(tree(id));
+    await settle();
+  }
+
+  it('«Crear» on f0 fails after the sheet moved to f1: f1 keeps an empty field', async () => {
+    const r = await mount('f0');
+    mockHold.current = true;
+    fireEvent.changeText(input(r), 'Fe');
+    fireEvent.press(r.getByLabelText(tc.create));
+    await show(r, null);
+    await show(r, 'f1');
+    expect(input(r).props.value).toBe('');
+    await releaseAll('fail');
+    // Pre-fix: "Fe", f0's name in f1's field.
+    expect(input(r).props.value).toBe('');
+    // The user is still told that something did not save.
+    expect(r.getAllByText(tc.saveError)).toHaveLength(1);
+    mockHold.current = false;
+    fireEvent.press(r.getByLabelText(tc.create));
+    await settle();
+    // Pre-fix: ["Consuelo","Fe"].
+    expect(tagsOf('f1')).toEqual(['Consuelo']);
+    expect(tagsOf('f0')).toEqual([]);
+    expect(r.queryByLabelText('Fe')).toBeNull();
+  });
+
+  it('closed and reopened for the SAME favorite before the failure: the name comes back', async () => {
+    const r = await mount('f0');
+    mockHold.current = true;
+    fireEvent.changeText(input(r), 'Fe');
+    fireEvent.press(r.getByLabelText(tc.create));
+    await show(r, null);
+    await show(r, 'f0');
+    await releaseAll('fail');
+    expect(input(r).props.value).toBe('Fe');
+    mockHold.current = false;
+    fireEvent.press(r.getByLabelText(tc.create));
+    await settle();
+    expect(tagsOf('f0')).toEqual(['Fe']);
+  });
+
+  it('the failure arrives with the sheet closed: reopened later, the field is empty', async () => {
+    const r = await mount('f0');
+    mockHold.current = true;
+    fireEvent.changeText(input(r), 'Fe');
+    fireEvent.press(r.getByLabelText(tc.create));
+    await show(r, null);
+    await releaseAll('fail');
+    await show(r, 'f0');
+    // Pre-fix: "Fe", given back to a sheet the user had closed.
+    expect(input(r).props.value).toBe('');
+  });
+
+  it('the last-sent list of f0 is not used for f1', async () => {
+    const r = await mount('f0');
+    mockHold.current = true;
+    // f0's list in flight: ["Consuelo"].
+    fireEvent.press(r.getByLabelText('Consuelo'));
+    await show(r, null);
+    await show(r, 'f2');
+    mockHold.current = false;
+    // f2 has ["Promesas"]; built on f0's list, the tap would remove
+    // «Consuelo» from ["Consuelo"] and save [] on f2.
+    fireEvent.press(r.getByLabelText('Consuelo'));
+    await settle();
+    expect(tagsOf('f2')).toEqual(['Promesas', 'Consuelo']);
+    await releaseAll();
+    expect(tagsOf('f0')).toEqual(['Consuelo']);
+    expect(tagsOf('f2')).toEqual(['Promesas', 'Consuelo']);
+  });
+});

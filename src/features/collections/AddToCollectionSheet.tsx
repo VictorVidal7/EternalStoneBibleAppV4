@@ -106,6 +106,13 @@ export const AddToCollectionSheet: React.FC<Props> = ({
       lastSent.current = null;
     }
   });
+  // The favorite the sheet shows now (null when closed). The sheet stays
+  // mounted while the screen changes the favorite it receives, so a write
+  // that fails late may belong to a verse no longer on screen.
+  const shownId = useRef(favoriteId);
+  useEffect(() => {
+    shownId.current = favoriteId;
+  }, [favoriteId]);
   const currentTags = (): string[] =>
     lastSent.current && lastSent.current.id === fav?.id
       ? lastSent.current.tags
@@ -149,10 +156,14 @@ export const AddToCollectionSheet: React.FC<Props> = ({
     if (!name) return;
     haptics.tap();
     const typed = draft;
-    commit(addToCollection(currentTags(), name), () =>
-      // Give the name back to retry, unless the user typed something else.
-      setDraft(current => (current === '' ? typed : current)),
-    );
+    const typedFor = fav.id;
+    commit(addToCollection(currentTags(), name), () => {
+      // Give the name back to retry, unless the user typed something else,
+      // or the sheet was closed or now shows another verse (the name would
+      // land on a verse it was never typed for). The notice still shows.
+      if (shownId.current !== typedFor) return;
+      setDraft(current => (current === '' ? typed : current));
+    });
     setDraft('');
   };
 
