@@ -2728,7 +2728,9 @@ export default function VerseReadingScreen() {
               // flow), so the side-by-side companion still never shifts.
               const nowPlayingIconStyle = {
                 position: 'absolute' as const,
-                left: -(fontSizes.sm + spacing['0.5']),
+                // R9-42 — the 16 px gutter holds the 14 px icon: 1 px each
+                // side (−15), not 0 px from the card edge (−16). Decided.
+                left: -(fontSizes.sm + 1),
                 top: Math.max(
                   0,
                   (fontSize * readerPrefs.lineHeightMultiplier - fontSizes.sm) /
