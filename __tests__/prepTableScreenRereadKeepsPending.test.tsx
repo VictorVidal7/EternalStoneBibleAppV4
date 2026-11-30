@@ -444,13 +444,26 @@ describe('R9-713 — a load keeps what was typed only on its own passage', () =>
     );
     expect((await getPrepNotes(KEY)).sections.bigIdea).toBe(typed316);
 
-    // What the held re-read does as it lands now (it takes the keystroke off
-    // the screen) is the mirror of R9-713: registered, not fixed. Nothing is
-    // asserted after it.
+    // R9-719 — the held re-read lands now. It was asked as the passage
+    // moved, before the keystroke, with no refocus: it does not take the
+    // keystroke off the screen (pre-fix: «Lo guardado del rango»).
     await act(async () => {
       release();
     });
     await drain();
+    expect(heldLanded).toBe(true);
+    expect(bigIdeaOnScreen()).toBe(`${RANGE_SAVED} +`);
+    // And the next keystroke does not take it off the disk.
+    await act(async () => {
+      fireEvent.changeText(
+        screen.getByLabelText(BIG_IDEA),
+        `${RANGE_SAVED} + y`,
+      );
+    });
+    await pastTheDebounce();
+    expect((await getPrepNotes(KEY2)).sections.bigIdea).toBe(
+      `${RANGE_SAVED} + y`,
+    );
   }, 60000);
 });
 

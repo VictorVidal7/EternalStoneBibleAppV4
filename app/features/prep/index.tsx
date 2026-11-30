@@ -892,9 +892,13 @@ export default function PrepTableScreen() {
   // (Kept above the notes re-read: harnesses that replay the LAST focus
   // callback registered take that one for the re-read.)
   const navigatingRef = useRef(false);
+  // R9-719 — how many times the Mesa was focused (this callback has no deps:
+  // it runs on a focus only, and before the notes re-read below).
+  const focusCountRef = useRef(0);
   useFocusEffect(
     useCallback(() => {
       navigatingRef.current = false;
+      focusCountRef.current += 1;
     }, []),
   );
 
@@ -920,9 +924,16 @@ export default function PrepTableScreen() {
   //    and a parallel do not flush on their way out, and the Mesa can be
   //    back inside the 700 ms.
   const focusPassageKey = table?.passageKey ?? null;
+  // R9-719 — the focus count the last run of the re-read below saw.
+  const lastReReadFocusRef = useRef(0);
   useFocusEffect(
     useCallback(() => {
       if (!focusPassageKey) return;
+      // R9-719 — a run with no focus since the last one: the passage moved
+      // under the focused Mesa (see where it lands).
+      const passageMoveOnly =
+        lastReReadFocusRef.current === focusCountRef.current;
+      lastReReadFocusRef.current = focusCountRef.current;
       // R9-723 — the Mesa shows the error state (its load failed: on the
       // first open, or the reload of an account change while the Mesa waited
       // under Settings). Re-reading the notes alone would put nothing on
@@ -949,13 +960,27 @@ export default function PrepTableScreen() {
       (pending ? pending.then(read) : read())
         .then(saved => {
           if (cancelled || accountRunRef.current !== accountRun) return;
-          setDraftsState({
-            key,
-            sections: saved.sections,
-            edited: false,
-            account: accountRun,
-            synced: syncedFrom(key, saved),
-          });
+          // R9-719 — the mirror of R9-713: the range moved, its load landed
+          // first and put THIS passage's notes on screen, and the user typed
+          // on them. This read was asked as the passage moved, before those
+          // keystrokes: put on screen, it undid them, and the next keystroke
+          // wrote the section without them. Kept, as `load()` keeps them.
+          // Only on a passage move: on a real focus (back from the bank,
+          // R9-713, N7) the disk goes on screen, typed on or not.
+          setDraftsState(prev =>
+            passageMoveOnly &&
+            prev.key === key &&
+            prev.account === accountRun &&
+            prev.edited
+              ? prev
+              : {
+                  key,
+                  sections: saved.sections,
+                  edited: false,
+                  account: accountRun,
+                  synced: syncedFrom(key, saved),
+                },
+          );
           // R9-558 — the screen now holds THIS passage's notes, which may not
           // be the passage a load last applied (the range moved and its load
           // has not landed). That load's claim no longer holds: without this,
