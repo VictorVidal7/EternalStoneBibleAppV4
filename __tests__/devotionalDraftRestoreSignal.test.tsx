@@ -21,6 +21,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // rebuilds every callback that lists `router` and hides a missing dependency.
 const mockRouter = {back: jest.fn(), replace: jest.fn(), push: jest.fn()};
 jest.mock('expo-router', () => ({
+  // R9-715 — ThemedStatusBar's focus hook; the bar is not under test here.
+  useFocusEffect: () => undefined,
   useRouter: () => mockRouter,
   Stack: {Screen: () => null},
 }));

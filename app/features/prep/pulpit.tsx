@@ -40,6 +40,7 @@ import {useOfferingSheet} from '@context/OfferingSheetContext';
 import {haptics} from '@lib/haptics';
 import {logger} from '@lib/utils/logger';
 import {AppText} from '@components/ui/AppText';
+import {ThemedStatusBar} from '@components/ThemedStatusBar';
 import bibleDB from '@lib/database';
 import {
   formatPassageKey,
@@ -281,6 +282,7 @@ export default function PulpitModeScreen() {
             styles.container,
             {backgroundColor: colors.background, paddingTop: insets.top},
           ]}>
+          <ThemedStatusBar />
           <TopBarBack
             onBack={() => router.back()}
             color={colors.text}
@@ -330,6 +332,8 @@ export default function PulpitModeScreen() {
           styles.container,
           {backgroundColor: bg, paddingTop: insets.top},
         ]}>
+        {/* The dark stage paints STAGE_BG in both themes: light icons. */}
+        <ThemedStatusBar darkBackground={darkStage} />
         <View style={styles.topBar}>
           <TouchableOpacity
             onPress={() => router.back()}

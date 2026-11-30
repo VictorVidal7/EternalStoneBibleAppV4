@@ -25,6 +25,7 @@ import {useRouter} from 'expo-router';
 import {Ionicons} from '@expo/vector-icons';
 import {haptics} from '@lib/haptics';
 import {ScreenHeaderBack} from '../components/ScreenHeaderBack';
+import {ThemedStatusBar} from '../components/ThemedStatusBar';
 import {FeatureGuideModal} from '@components/FeatureGuideModal';
 import {getFeatureGuideContent} from '@lib/onboarding/featureGuides';
 
@@ -49,6 +50,7 @@ export const WidgetsDemoScreen: React.FC = () => {
 
   return (
     <View style={[styles.container, {backgroundColor: colors.background}]}>
+      <ThemedStatusBar />
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.headerTopRow}>

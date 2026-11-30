@@ -7,7 +7,11 @@
 import {render, screen, waitFor, cleanup} from '@testing-library/react-native';
 import {StyleSheet} from 'react-native';
 
-jest.mock('expo-router', () => ({router: {back: jest.fn(), push: jest.fn()}}));
+jest.mock('expo-router', () => ({
+  // R9-715 — ThemedStatusBar's focus hook; the bar is not under test here.
+  useFocusEffect: () => undefined,
+  router: {back: jest.fn(), push: jest.fn()},
+}));
 jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));
 jest.mock('expo-linear-gradient', () => {
   const {View: RNView} = require('react-native');

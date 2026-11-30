@@ -46,6 +46,7 @@ import {
 } from '../lib/badges/BadgeTranslationHelper';
 import {getBadgeRarityChip} from '../lib/achievements/rarityColors';
 import {ScreenHeaderBack} from '../components/ScreenHeaderBack';
+import {ThemedStatusBar} from '../components/ThemedStatusBar';
 import {router} from 'expo-router';
 import {
   AchievementImageModal,
@@ -229,6 +230,7 @@ export const BadgeCollectionScreen: React.FC<BadgeCollectionScreenProps> = ({
   if (loading && badgesProgress.length === 0) {
     return (
       <View style={[styles.container, {backgroundColor: colors.background}]}>
+        <ThemedStatusBar />
         <View style={styles.header}>
           <ScreenHeaderBack style={styles.backButton} />
           <Text style={[styles.title, {color: colors.text}]}>
@@ -244,6 +246,7 @@ export const BadgeCollectionScreen: React.FC<BadgeCollectionScreenProps> = ({
 
   return (
     <View style={[styles.container, {backgroundColor: colors.background}]}>
+      <ThemedStatusBar />
       {/* Header */}
       <View style={styles.header}>
         <ScreenHeaderBack style={styles.backButton} />
