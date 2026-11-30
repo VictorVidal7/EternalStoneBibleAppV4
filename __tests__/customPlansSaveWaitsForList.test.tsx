@@ -422,4 +422,32 @@ describe('revisor E — una lista ilegible se aparta y guardar vuelve a andar', 
     expect(ctx!.loaded).toBe(false);
     expect(await realGetItem(RESCUE_KEY)).toBe(BROKEN);
   });
+
+  // Revisor K (S195): if the rescue cannot be read at load, nobody knows
+  // whether it holds plans the list lacks: `loaded` stays false (the R9-146
+  // tombstone only ever clears days, so keeping it off loses nothing). The
+  // healthy list still shows, and saving still works (it never needs the
+  // rescue: only an unreadable list is set aside).
+  test('el rescate no se puede leer al cargar: loaded queda falso, la lista se ve y guardar anda', async () => {
+    let rescueReads = 0;
+    (AsyncStorage.getItem as jest.Mock).mockImplementation(
+      async (key: string) => {
+        if (key === RESCUE_KEY) {
+          rescueReads++;
+          throw new Error('storage unavailable');
+        }
+        return realGetItem(key);
+      },
+    );
+    const screen = mount();
+    await waitFor(() => expect(screen.getByText('MIO-1,MIO-2')).toBeTruthy());
+    await settle();
+    // Control: the load did ask for the rescue, and it was refused.
+    expect(rescueReads).toBeGreaterThan(0);
+    expect(ctx!.loaded).toBe(false);
+    expect(await failOf(ctx!.saveCustomPlan(plan('NUEVO')))).toBeNull();
+    expect(await storedIds()).toEqual(['NUEVO', 'MIO-1', 'MIO-2']);
+    expect(screen.getByText('NUEVO,MIO-1,MIO-2')).toBeTruthy();
+    expect(ctx!.loaded).toBe(false);
+  });
 });
