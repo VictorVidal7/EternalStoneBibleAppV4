@@ -586,6 +586,64 @@ describe('the bytes are checked against the manifest before they are imported (R
     },
   );
 
+  // R9-173, revisor K — the cases above cut the import with an EXCEPTION. The
+  // commonest real cut throws nothing: the tab is closed half-way. Only the
+  // order of the writes protects that boot, so the flag is read from INSIDE
+  // insertVerses, on every chunk. Taking it down only in a catch (mutation
+  // W3) left every other case green.
+  it('while the rows are being written the loaded flag is down, and it goes back up only after the last chunk (a closed tab throws nothing)', async () => {
+    await seedBootedOnOldRvr();
+    installFetchMock({kind: 'ok', manifest: buildManifest()});
+    // 2500 rows: three chunks (1000, 1000, 500) — a first, a middle, a last.
+    mockGetAllAsync.mockResolvedValueOnce(
+      Array.from({length: 2500}, (_, i) => ({
+        book_id: 1,
+        book_name: 'Genesis',
+        chapter: 1 + Math.floor(i / 50),
+        verse: 1 + (i % 50),
+        text: `verse ${i}`,
+      })),
+    );
+    const flagWhileWriting: Array<string | null> = [];
+    mockInsertVerses.mockImplementation(async () => {
+      flagWhileWriting.push(
+        await AsyncStorage.getItem(packLoadedKey('RVR1960')),
+      );
+    });
+    // The seeding above set the flag too: only this boot's calls count.
+    (AsyncStorage.setItem as unknown as jest.Mock).mockClear();
+
+    await expect(initializeBibleData()).resolves.toBeUndefined();
+
+    // No exception anywhere: a clean import, not the error path.
+    expect(errorSpy).not.toHaveBeenCalled();
+    expect(warnSpy).not.toHaveBeenCalled();
+    expect(mockInsertVerses.mock.calls.map(([rows]) => rows.length)).toEqual([
+      1000, 1000, 500,
+    ]);
+    // A tab closed during ANY chunk leaves the flag down, not 'true'.
+    expect(flagWhileWriting).toHaveLength(3);
+    for (const flag of flagWhileWriting) {
+      expect(flag).not.toBe('true');
+    }
+    // It went up once, after the last chunk: no chunk ran after it.
+    // (jest.setup's AsyncStorage is itself a jest.fn mock: its calls are
+    // ordered against insertVerses' by invocationCallOrder.)
+    const setItemMock = AsyncStorage.setItem as unknown as jest.Mock;
+    const flagUpOrder = setItemMock.mock.calls
+      .map(([key, value], n) => ({key, value, n}))
+      .filter(c => c.key === packLoadedKey('RVR1960') && c.value === 'true')
+      .map(c => setItemMock.mock.invocationCallOrder[c.n]);
+    expect(flagUpOrder).toHaveLength(1);
+    const insertOrder = mockInsertVerses.mock.invocationCallOrder;
+    expect(insertOrder).toHaveLength(3);
+    for (const order of insertOrder) {
+      expect(order).toBeLessThan(flagUpOrder[0]);
+    }
+    expect(await AsyncStorage.getItem(packLoadedKey('RVR1960'))).toBe('true');
+    expect(await AsyncStorage.getItem(packVersionKey('RVR1960'))).toBe(RVR_SHA);
+  });
+
   it('a re-import that fails before writing a single row leaves the text whole: the next 404 is still forgiven', async () => {
     // Reading the pack's rows fails: nothing reached insertVerses, so the
     // old text is intact and still worth keeping.
