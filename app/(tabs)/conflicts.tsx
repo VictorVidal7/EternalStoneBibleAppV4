@@ -48,6 +48,8 @@ import {staticColors} from '@/styles/designTokens';
 import {getBookByName} from '@/constants/bible';
 import {HighlightColor} from '@lib/highlights';
 import {quoteSignature} from '@lib/sync/adapters/notes';
+import {quotedVerseNumbers} from '@lib/notes/noteCard';
+import {buildPassageReference} from '@lib/reading/passageReference';
 import type {TranslationKeys} from '@/i18n/translations';
 
 function formatValue(value: unknown): string {
@@ -160,13 +162,22 @@ function verseReference(rec: Fields, language: string): string | null {
   }
   const found = getBookByName(book);
   const name = found ? (language === 'en' ? found.nameEn : found.name) : book;
-  const end =
+  const vouchedEnd =
     typeof verseEnd === 'number' &&
     Number.isInteger(verseEnd) &&
     verseEnd > verse &&
     quoteVouched(rec)
-      ? `-${verseEnd}`
-      : '';
+      ? verseEnd
+      : null;
+  // R9-727 — the verses the quote itself holds, as the Notes tab reads them
+  // (R9-712): a note on 16 and 18 keeps `verseEnd` null, and its «18» lives
+  // only in the quote. A range that is not vouched is not passed in.
+  const quoted =
+    typeof rec.text === 'string'
+      ? quotedVerseNumbers(rec.text, verse, vouchedEnd)
+      : null;
+  if (quoted) return buildPassageReference(name, chapter, quoted);
+  const end = vouchedEnd !== null ? `-${vouchedEnd}` : '';
   return `${name} ${chapter}:${verse}${end}`;
 }
 

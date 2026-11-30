@@ -393,5 +393,85 @@ describe('R9-545 — la cita de la tarjeta no confía en un verseEnd que no es d
   });
 });
 
+/**
+ * R9-727 — a note on 16 and 18 (a selection with a gap) keeps `verseEnd`
+ * null (R9-56), and its «18» lives only in the quote's prefixes: the Notes
+ * tab says «Juan 3:16,18» (R9-712, `quotedVerseNumbers`). The conflict card
+ * read `verseEnd` alone and said «Juan 3:16»: the same note, another verse.
+ */
+describe('R9-727 — la cita de la tarjeta lee los versículos de la cita, como Notas', () => {
+  const V16 = 'Porque de tal manera amó Dios al mundo…';
+  const V18 = 'El que en él cree, no es condenado…';
+
+  function noteRec(text: string, verseEnd: number | null, note: string): Rec {
+    return {
+      ...buildNoteRemotePayload({
+        id: 'vnote:John:3:16',
+        book: 'John',
+        chapter: 3,
+        verse: 16,
+        text,
+        note,
+        createdAt: new Date(T).toISOString(),
+        updatedAt: new Date(T).toISOString(),
+        version: 'rvr1960',
+        verseEnd,
+      }),
+    };
+  }
+
+  function conflict(local: Rec, remote: Rec): ConflictRecord {
+    return {
+      id: 'notes__vnote:John:3:16',
+      collection: 'notes',
+      docId: 'vnote:John:3:16',
+      localVersion: local,
+      remoteVersion: remote,
+      differingFields: ['note'],
+      detectedAt: T,
+    };
+  }
+
+  const refs = ['Juan 3:16', 'Juan 3:16,18', 'Juan 3:16-18', 'John 3:16,18'];
+
+  it('una nota con hueco (16 y 18, sin verseEnd) → «Juan 3:16,18», en los dos idiomas', () => {
+    const GAP = `16. ${V16}\n18. ${V18}`;
+    mockConflicts = [
+      conflict(noteRec(GAP, null, 'mía'), noteRec(GAP, null, 'suya')),
+    ];
+    mockLanguage = 'es';
+    const es = present(render(<ConflictsScreen />), refs);
+    mockLanguage = 'en';
+    const en = present(render(<ConflictsScreen />), refs);
+    expect({es, en}).toEqual({
+      es: {
+        'Juan 3:16': false,
+        'Juan 3:16,18': true,
+        'Juan 3:16-18': false,
+        'John 3:16,18': false,
+      },
+      en: {
+        'Juan 3:16': false,
+        'Juan 3:16,18': false,
+        'Juan 3:16-18': false,
+        'John 3:16,18': true,
+      },
+    });
+  });
+
+  it('control: una cita sin prefijos (lectio, el lector viejo) dice lo que dicen los campos', () => {
+    mockConflicts = [
+      conflict(noteRec(V16, null, 'mía'), noteRec(V16, null, 'suya')),
+    ];
+    mockLanguage = 'es';
+    expect(present(render(<ConflictsScreen />), refs)).toEqual({
+      'Juan 3:16': true,
+      'Juan 3:16,18': false,
+      'Juan 3:16-18': false,
+      'John 3:16,18': false,
+    });
+  });
+});
+
 // The merge modal's reference and hints need the real engine (the modal
 // opens on a read of the local copy): `conflictsScreenMergeTypes`.
