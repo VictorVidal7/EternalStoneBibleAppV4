@@ -995,9 +995,16 @@ describe('R9-620 — the web loaders have a deadline that does not cut a slow, l
 describe('R9-724 (b) — a half-imported pack that does not arrive is skipped unless it is the one being read', () => {
   let errorSpy: jest.SpyInstance;
   let warnSpy: jest.SpyInstance;
+  // D1x: a skipped pack's rows are deleted (real SQL in
+  // dataLoaderWebSetAside.test.tsx); here only the statement is checked.
+  let mockRunAsync: jest.Mock;
   beforeEach(() => {
     errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
     warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    mockRunAsync = jest.fn(async () => ({changes: 0, lastInsertRowId: 0}));
+    jest
+      .spyOn(bibleDB, 'getDatabase')
+      .mockResolvedValue({runAsync: mockRunAsync} as never);
   });
   afterEach(() => {
     errorSpy.mockRestore();
@@ -1100,6 +1107,9 @@ describe('R9-724 (b) — a half-imported pack that does not arrive is skipped un
       const skipped = warned.filter(w => w.includes('Skipping the WEB pack'));
       expect(skipped).toHaveLength(1);
       expect(skipped[0]).toContain(FETCH_ERROR[net]);
+      expect(mockRunAsync.mock.calls).toEqual([
+        ['DELETE FROM verses WHERE version = ?', ['WEB']],
+      ]);
 
       // The next start with the pack re-imports WEB whole and records it.
       mockGetAllAsync.mockResolvedValueOnce(fifteenHundredRows());
@@ -1149,10 +1159,73 @@ describe('R9-724 (b) — a half-imported pack that does not arrive is skipped un
         net === 'offline' ? TypeError : Error,
       );
       expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(mockRunAsync).not.toHaveBeenCalled();
       expect(await AsyncStorage.getItem(packLoadedKey('WEB'))).toBeNull();
       expect(await AsyncStorage.getItem(packVersionKey('WEB'))).toBe(WEB_SHA);
     },
   );
+
+  // Revisor A (S196) on 95c1e80a: only a pack that did not ARRIVE is
+  // skipped. One that arrives and fails to open or to insert is part written
+  // (or unreadable): the error screen, even when it is not the one read.
+  it.each([
+    ['opening it (deserialize) throws', 'file is not a database'],
+    ['inserting it throws', 'QuotaExceededError'],
+  ] as const)(
+    'WEB flag down, Spanish reader, WEB arrives but %s: the error screen, nothing deleted',
+    async (_what, message) => {
+      await AsyncStorage.setItem(packLoadedKey('RVR1960'), 'true');
+      await AsyncStorage.setItem(packVersionKey('RVR1960'), RVR_SHA);
+      await AsyncStorage.setItem('@app_language', 'es');
+      installFetchMock({kind: 'ok', manifest: buildManifest()});
+      if (message === 'file is not a database') {
+        mockDeserializeDatabaseAsync.mockImplementationOnce(async () => {
+          throw new Error(message);
+        });
+      } else {
+        mockInsertVerses.mockImplementationOnce(async () => {
+          throw new Error(message);
+        });
+      }
+      await expect(initializeBibleData()).rejects.toThrow(message);
+      expect(mockRunAsync).not.toHaveBeenCalled();
+      expect(await AsyncStorage.getItem(packLoadedKey('WEB'))).toBeNull();
+    },
+  );
+
+  // Revisor A: a pick that is not a bootstrap pack (KJV) cannot tell which
+  // one is read: without KJV rows the provider falls back to a bundled one,
+  // which may be the skipped WEB. So the error screen.
+  it('KJV picked, WEB flag down, next boot 404: the error screen, nothing deleted', async () => {
+    await AsyncStorage.setItem(packLoadedKey('RVR1960'), 'true');
+    await AsyncStorage.setItem(packVersionKey('RVR1960'), RVR_SHA);
+    await AsyncStorage.setItem('@bible_version', 'KJV');
+    await AsyncStorage.setItem('@app_language', 'es');
+    installFetchMock(
+      {kind: 'ok', manifest: buildManifest()},
+      {'web.sqlite': null},
+    );
+    await expect(initializeBibleData()).rejects.toThrow('HTTP 404');
+    expect(mockRunAsync).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getItem(packLoadedKey('WEB'))).toBeNull();
+  });
+
+  // The other way round: RVR1960 is the optional one for an English reader.
+  it('RVR1960 flag down, English reader, 404 on RVR1960: skipped (its rows deleted), WEB opens', async () => {
+    await AsyncStorage.setItem(packLoadedKey('WEB'), 'true');
+    await AsyncStorage.setItem(packVersionKey('WEB'), WEB_SHA);
+    await AsyncStorage.setItem('@app_language', 'en');
+    installFetchMock(
+      {kind: 'ok', manifest: buildManifest()},
+      {'rvr1960.sqlite': null},
+    );
+    await expect(initializeBibleData()).resolves.toBeUndefined();
+    expect(mockRunAsync.mock.calls).toEqual([
+      ['DELETE FROM verses WHERE version = ?', ['RVR1960']],
+    ]);
+    expect(await AsyncStorage.getItem(packLoadedKey('RVR1960'))).toBeNull();
+    expect(await AsyncStorage.getItem(packLoadedKey('WEB'))).toBe('true');
+  });
 
   // R9-724 (a), accepted as it is: a cut before the first row leaves the flag
   // down over text that happens to be whole. Without the pack, the version

@@ -69,7 +69,8 @@ class WebPackMismatchError extends Error {}
  * publish is half up) or WEB_PACK_STALL_MS without a byte. Thrown before
  * anything is written, so initializeBibleData forgives it like a mismatch
  * when the browser already holds the pack. `cause` is the error as it came,
- * and is what a browser without the pack still fails the boot with.
+ * and is what a browser without the pack fails the boot with when it is the
+ * version being read (R9-724 (b): otherwise that pack is skipped).
  */
 class WebPackFetchError extends Error {
   constructor(readonly cause: unknown) {
@@ -132,8 +133,8 @@ async function readBodyBytes(
  * A mismatch throws a WebPackMismatchError before anything is written — no
  * verses, no loaded flag, no version — so the next start downloads it again.
  * What that costs this boot is the caller's call (initializeBibleData): a
- * browser with no text for this version fails the boot, one that already has
- * it keeps reading it.
+ * browser that already has this version keeps reading it; one without it
+ * skips it (R9-724 (b)), or fails the boot if it is the version being read.
  *
  * sha256Hex is the pure-JS digest native already verifies packs with
  * (version-download-service.ts), not crypto.subtle: WebCrypto is undefined
@@ -325,6 +326,37 @@ async function versionBeingRead(): Promise<string | null> {
   return null;
 }
 
+/**
+ * R9-724 (b) — the bootstrap versions this page load set aside: skipped by
+ * initializeBibleData (not whole, did not arrive) with their rows deleted.
+ * The shared catalog marks RVR1960 and WEB `bundled`, so BibleVersionProvider
+ * would offer one anyway; it reads this list (through the bare
+ * `data-loader` specifier, whose native twin answers "none") and leaves them
+ * out. Module state on purpose: the next page load starts empty and imports
+ * the pack again, and an import that lands in this one takes it back out.
+ */
+const setAside = new Set<string>();
+const setAsideListeners = new Set<() => void>();
+
+export function setAsideBootstrapVersions(): string[] {
+  return [...setAside];
+}
+
+/** Subscribe to changes of setAsideBootstrapVersions(); returns the unsubscribe. */
+export function subscribeSetAsideVersions(listener: () => void): () => void {
+  setAsideListeners.add(listener);
+  return () => {
+    setAsideListeners.delete(listener);
+  };
+}
+
+function markSetAside(versionId: string, aside: boolean): void {
+  if (setAside.has(versionId) === aside) return;
+  if (aside) setAside.add(versionId);
+  else setAside.delete(versionId);
+  setAsideListeners.forEach(listener => listener());
+}
+
 export async function initializeBibleData(
   onProgress?: (loaded: number, total: number) => void,
 ): Promise<void> {
@@ -351,6 +383,14 @@ export async function initializeBibleData(
       beingRead ??= versionBeingRead();
       const reading = await beingRead;
       if (reading === null || reading === versionId) return false;
+      // Its rows (part old, part new, or none) leave the database, and the
+      // version is set aside for this page load: nothing can serve that text
+      // as whole — not the picker, nor anything that queries the version.
+      // It is only this browser's cache; the next start imports it whole.
+      // A DELETE that fails takes the boot down, as before the skip existed.
+      const db = await bibleDB.getDatabase();
+      await db.runAsync('DELETE FROM verses WHERE version = ?', [versionId]);
+      markSetAside(versionId, true);
       console.warn(
         `⚠️ [web] Skipping the ${versionId} pack: it is not whole in this ` +
           `browser and did not arrive; opening with ${reading}. The next ` +
@@ -378,6 +418,7 @@ export async function initializeBibleData(
           if (await skipUnread(pack.versionId, error)) continue;
           throw error;
         }
+        markSetAside(pack.versionId, false);
         console.log(`✅ [web] ${pack.versionId} bootstrap pack imported`);
         continue;
       }
@@ -416,7 +457,8 @@ export async function initializeBibleData(
         // keep it. Nothing was written (the check runs before deserializing),
         // and skipping the setItem below leaves the old version stored, so
         // the next start tries again. A browser with no text for it has
-        // nothing to keep: that still throws, as does any other failure.
+        // nothing to keep: skipUnread skips it, or it throws if it is the
+        // version being read (R9-724 (b)); any other failure throws.
         // R9-173 — a pack that did not arrive (a 404 while a publish is half
         // up, the network gone) is kept the same way: nothing was written
         // either. Not a failure while inserting it: the text would be part
@@ -445,11 +487,12 @@ export async function initializeBibleData(
         packVersionKey(pack.versionId),
         expectedSha256,
       );
+      markSetAside(pack.versionId, false);
       console.log(`✅ [web] ${pack.versionId} bootstrap pack imported`);
     }
   } catch (caught) {
-    // R9-173 — a pack that did not arrive fails the boot with its own error,
-    // as before.
+    // R9-173 — a pack that did not arrive and was not skipped (R9-724 (b):
+    // it is the version being read) fails the boot with its own error.
     const error = caught instanceof WebPackFetchError ? caught.cause : caught;
     console.error('❌ [web] Bible data initialization error:', error);
     throw error;

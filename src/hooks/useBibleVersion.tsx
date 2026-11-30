@@ -12,6 +12,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {BibleVersion} from '../types/bible';
 import {BIBLE_VERSIONS, installedVersions} from '../constants/bible';
 import bibleDB from '../lib/database';
+import {
+  setAsideBootstrapVersions,
+  subscribeSetAsideVersions,
+} from '../lib/database/data-loader';
 import {subscribeBackupRestored} from '../lib/backup/restoreSignal';
 import {useLanguage} from './useLanguage';
 
@@ -72,10 +76,34 @@ export function BibleVersionProvider({children}: {children: ReactNode}) {
   // about the DB — so nothing may conclude "that version isn't installed" yet.
   const [installedKnown, setInstalledKnown] = useState(false);
 
+  // R9-724 (b) — bundled versions the web loader set aside this page load
+  // (not whole, and the pack did not arrive; their rows are gone). Native:
+  // always none. Read again on subscribe, in case one landed before it.
+  const [setAsideIds, setSetAsideIds] = useState<string[]>(
+    setAsideBootstrapVersions,
+  );
+  useEffect(() => {
+    const sync = () => {
+      const next = setAsideBootstrapVersions();
+      setSetAsideIds(prev =>
+        prev.length === next.length && prev.every(id => next.includes(id))
+          ? prev
+          : next,
+      );
+    };
+    sync();
+    return subscribeSetAsideVersions(sync);
+  }, []);
+
   // The catalog filtered to what's installed — what every picker should offer.
+  // A set-aside bundled version is not: the language sync, the safety net and
+  // setVersion below all read this list, so none of them can land on it.
   const availableVersions = useMemo(
-    () => installedVersions(installedVersionIds),
-    [installedVersionIds],
+    () =>
+      installedVersions(installedVersionIds).filter(
+        v => !setAsideIds.includes(v.id),
+      ),
+    [installedVersionIds, setAsideIds],
   );
 
   // Read the versions present in the `verses` table (bundled + any imported
