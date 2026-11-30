@@ -35,6 +35,9 @@ const mockRows = new Map<string, Row>();
 const mockCopy = (r: Row): Row => ({...r, tags: [...r.tags]});
 const mockHeld: Array<{run: () => void; fail: () => void}> = [];
 const mockHold = {current: false};
+/** Holds the provider's `getFavoriteById` (the read after the write). */
+const mockHoldGet = {current: false};
+const mockGetHeld: Array<() => void> = [];
 
 jest.mock('../src/lib/database', () => ({
   __esModule: true,
@@ -44,6 +47,9 @@ jest.mock('../src/lib/database', () => ({
       Array.from(mockRows.values()).map(mockCopy),
     ),
     getFavoriteById: jest.fn(async (id: string) => {
+      if (mockHoldGet.current) {
+        await new Promise<void>(res => mockGetHeld.push(res));
+      }
       const row = mockRows.get(id);
       return row ? mockCopy(row) : null;
     }),
@@ -175,6 +181,8 @@ beforeEach(() => {
   mockRows.clear();
   mockHeld.length = 0;
   mockHold.current = false;
+  mockHoldGet.current = false;
+  mockGetHeld.length = 0;
   screenTrace.length = 0;
   for (const row of [
     fav('f0', 16, []),
@@ -355,5 +363,84 @@ describe('R9-519 (revisor B) — the last-sent list lets go once its write is ba
     });
     await settle();
     expect(tagsOf('f0')).toEqual(['Consuelo', 'Promesas']);
+  });
+});
+
+/**
+ * Revisor J (S195) — two pieces of the fix no case above pinned down.
+ *
+ * The forced render: on the phone the provider renders its new state BEFORE
+ * the sheet's `then` runs (the provider still awaits `getFavoriteById` after
+ * `setFavorites`). Without the render the sheet asks for once the write is
+ * back, no render follows, the last-sent list is never let go, and revisor
+ * B's bug comes back.
+ *
+ * A failed write that is NOT the last one sent: it must not drop the list,
+ * or the next tap builds on the screen of before and the writes still in
+ * flight are lost.
+ */
+describe('R9-519 (revisor J) — the forced render and a failed write in the middle', () => {
+  it('the provider renders the write before the sheet hears back: a change from elsewhere is kept', async () => {
+    // A third collection, so the last tap is a chip: typing in «Crear» would
+    // render the sheet by itself and hide a missing forced render.
+    mockRows.set('f3', fav('f3', 19, ['Gozo']));
+    const r = await openSheet();
+    mockHold.current = true;
+    fireEvent.press(r.getByLabelText('Consuelo'));
+    // The write lands, but the provider's read after it is held: its state
+    // shows the write, its promise (the sheet's then) has not resolved.
+    mockHoldGet.current = true;
+    await act(async () => {
+      mockHeld.shift()!.run();
+    });
+    await settle();
+    mockHoldGet.current = false;
+    expect(screenTrace[screenTrace.length - 1]).toBe(
+      JSON.stringify(['Consuelo']),
+    );
+    // Another device added «Promesas» to f0; the app reloads the table.
+    mockRows.get('f0')!.tags = ['Consuelo', 'Promesas'];
+    await act(async () => {
+      await captured!.refreshFavorites();
+    });
+    await settle();
+    expect(screenTrace[screenTrace.length - 1]).toBe(
+      JSON.stringify(['Consuelo', 'Promesas']),
+    );
+    // Now the sheet hears back; the screen already shows both.
+    expect(mockGetHeld.length).toBe(1);
+    await act(async () => {
+      while (mockGetHeld.length) mockGetHeld.shift()!();
+    });
+    await settle();
+    mockHold.current = false;
+    fireEvent.press(r.getByLabelText('Gozo'));
+    await settle();
+    // Without the forced render: ["Consuelo","Gozo"], «Promesas» lost.
+    expect(tagsOf('f0')).toEqual(['Consuelo', 'Promesas', 'Gozo']);
+  });
+
+  it('three taps, the FIRST write fails while the others are in flight: they all stay', async () => {
+    const r = await openSheet();
+    mockHold.current = true;
+    fireEvent.press(r.getByLabelText('Consuelo'));
+    fireEvent.press(r.getByLabelText('Promesas'));
+    // The first write fails; the second is still in flight.
+    await act(async () => {
+      mockHeld.shift()!.fail();
+    });
+    await settle();
+    fireEvent.changeText(r.getByPlaceholderText(tc.newPlaceholder), 'Fe');
+    fireEvent.press(r.getByLabelText(tc.create));
+    await releaseAll();
+    // If the failure dropped the list: ["Fe"], two collections lost.
+    expect(tagsOf('f0')).toEqual(['Consuelo', 'Promesas', 'Fe']);
+    // And the sheet shows what is saved.
+    for (const name of ['Consuelo', 'Promesas', 'Fe']) {
+      expect({
+        name,
+        state: r.getByLabelText(name).props.accessibilityState,
+      }).toEqual({name, state: {selected: true}});
+    }
   });
 });
