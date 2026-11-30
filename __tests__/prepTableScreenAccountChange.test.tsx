@@ -364,6 +364,60 @@ describe('R9-702 — the session ends on its own with the Mesa in front', () => 
     expect(screen.queryByDisplayValue(OF_ANA) !== null).toBe(false);
     expect(screen.queryByLabelText(BIG_IDEA) !== null).toBe(false);
   }, 60000);
+
+  it('R9-723 — that error offers «Reintentar», and it brings the new account’s notes', async () => {
+    await mountMesa();
+    const spy = jest
+      .spyOn(prepNotesStore, 'getPrepNotes')
+      .mockRejectedValue(new Error('disco'));
+    await act(async () => {
+      await setPrepAccount(null);
+    });
+    await screen.findByText(p.error);
+    // Retrying while the disk still fails: the error again, not Ana's notes.
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(translations.es.app.retry));
+    });
+    await drain();
+    expect(screen.getByText(p.error)).toBeTruthy();
+    expect(screen.queryByDisplayValue(OF_ANA) !== null).toBe(false);
+
+    spy.mockRestore();
+    // Pre-fix: no «Reintentar» on the error state.
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(translations.es.app.retry));
+    });
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(OF_NOBODY));
+    expect(templateOnScreen()).toBe('expository');
+  }, 60000);
+});
+
+describe('R9-723 — the reload under Settings fails: back on the Mesa, it is asked again', () => {
+  it('the focus retries the load: the new account’s notes, never the old one’s', async () => {
+    await mountMesa();
+    await act(async () => {
+      const go = screen.getAllByLabelText(GO_SETTINGS);
+      fireEvent.press(go[go.length - 1]);
+    });
+    await screen.findByText('ajustes');
+    const spy = jest
+      .spyOn(prepNotesStore, 'getPrepNotes')
+      .mockRejectedValue(new Error('disco'));
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText('entra-beto'));
+    });
+    await drain();
+    spy.mockRestore();
+
+    await act(async () => {
+      router.back();
+    });
+    await screen.findByText('Juan 3:16');
+    // Pre-fix: the error state stayed (the focus re-read only reads notes).
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(OF_BETO));
+    expect(screen.queryByText(p.error)).toBeNull();
+    expect(templateOnScreen()).toBe('expository');
+  }, 60000);
 });
 
 describe('R9-701 — Settings and back: the common path', () => {

@@ -444,13 +444,26 @@ describe('R9-713 — a load keeps what was typed only on its own passage', () =>
     );
     expect((await getPrepNotes(KEY)).sections.bigIdea).toBe(typed316);
 
-    // What the held re-read does as it lands now (it takes the keystroke off
-    // the screen) is the mirror of R9-713: registered, not fixed. Nothing is
-    // asserted after it.
+    // R9-719 — the held re-read lands now. It was asked as the passage
+    // moved, before the keystroke, with no refocus: it does not take the
+    // keystroke off the screen (pre-fix: «Lo guardado del rango»).
     await act(async () => {
       release();
     });
     await drain();
+    expect(heldLanded).toBe(true);
+    expect(bigIdeaOnScreen()).toBe(`${RANGE_SAVED} +`);
+    // And the next keystroke does not take it off the disk.
+    await act(async () => {
+      fireEvent.changeText(
+        screen.getByLabelText(BIG_IDEA),
+        `${RANGE_SAVED} + y`,
+      );
+    });
+    await pastTheDebounce();
+    expect((await getPrepNotes(KEY2)).sections.bigIdea).toBe(
+      `${RANGE_SAVED} + y`,
+    );
   }, 60000);
 });
 
@@ -650,5 +663,153 @@ describe('R9-702 (revisor N) — the self-review a load brings', () => {
     expect((await realGet(KEY)).checkedIds).toEqual({
       tensionBeforeResolution: true,
     });
+  }, 60000);
+});
+
+describe('R9-722 — a check is saved under the passage whose checks are on screen', () => {
+  const sr = translations.es.prepSelfReview;
+  const progress = (n: number) =>
+    sr.progressLabel
+      .replace('{{checked}}', String(n))
+      .replace('{{total}}', '14');
+  const shows = (n: number) => screen.queryByText(progress(n)) !== null;
+  const Q1 = sr.questions.tensionBeforeResolution.label;
+  const checksOnDisk = async (key: string) =>
+    (await selfReviewStore.getAllPrepSelfReview())[key]?.checkedIds ?? {};
+
+  it('tapped in the window of the range, before its checks are read: under 3:16, and then the range’s own checks come', async () => {
+    await savePrepNote(KEY2, 'bigIdea', RANGE_SAVED, undefined, 'expository');
+    await selfReviewStore.setPrepSelfReviewQuestion(KEY, 'oneMovement', true);
+    renderRouter(routes(), {initialUrl: MESA_URL});
+    await screen.findByText('Juan 3:16');
+    await screen.findByText(progress(1));
+    await act(async () => {
+      fireEvent.press(
+        screen.getByLabelText(`${sr.showToggle} · ${progress(1)}`),
+      );
+    });
+    await screen.findByLabelText(Q1);
+
+    // The range's self-review reads (its focus re-read's and its load's)
+    // answer only when released.
+    const realGet = selfReviewStore.getPrepSelfReview;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    const keys: string[] = [];
+    jest
+      .spyOn(selfReviewStore, 'getPrepSelfReview')
+      .mockImplementation(async key => {
+        keys.push(key);
+        const result = await realGet(key);
+        if (key === KEY2) await held;
+        return result;
+      });
+    await act(async () => {
+      router.setParams({endVerse: '17'} as never);
+    });
+    await drain();
+    await drain();
+    // Control: the window. The range's notes and header, its two
+    // self-review reads out (the load waits on its own before it paints the
+    // verses), and 3:16's checks still on screen.
+    expect(screen.getByText('Juan 3:16-17')).toBeTruthy();
+    expect(bigIdeaOnScreen()).toBe(RANGE_SAVED);
+    expect(keys).toEqual([KEY2, KEY2]);
+    expect(shows(1)).toBe(true);
+
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(Q1));
+    });
+    await drain();
+    // Pre-fix: under the range (`table.passageKey`), whose checks are not
+    // the ones on screen.
+    expect(await checksOnDisk(KEY2)).toEqual({});
+    expect(await checksOnDisk(KEY)).toEqual({
+      oneMovement: true,
+      tensionBeforeResolution: true,
+    });
+
+    await act(async () => {
+      release();
+    });
+    await drain();
+    await screen.findByText('17 Texto del versiculo 17');
+    await drain();
+    // C1e's side effect (c16bba7f), pre-fix: neither read painted, 3:16's
+    // checks and the tapped one («2 de 14») stayed under the range.
+    expect(shows(0)).toBe(true);
+    expect(shows(2)).toBe(false);
+  }, 60000);
+});
+
+describe('R9-721 — a range with no stored template is painted in the default one from the start', () => {
+  // `tension` is only in the narrative template, `interpretation` only in
+  // the expository one (the default).
+  const NARRATIVE_ONLY = p.sections.tension.label;
+  const EXPOSITORY_ONLY = p.sections.interpretation.label;
+  function templateOnScreen() {
+    const narrative = screen.queryByLabelText(NARRATIVE_ONLY) !== null;
+    const expository = screen.queryByLabelText(EXPOSITORY_ONLY) !== null;
+    if (narrative === expository) return narrative ? 'both' : 'neither';
+    return narrative ? 'narrative' : 'expository';
+  }
+
+  it('3:16 narrative, the range moves with its load held: what is typed in the range stays in a section on screen', async () => {
+    await AsyncStorage.clear();
+    await savePrepNote(KEY, 'bigIdea', SAVED, undefined, 'narrative');
+    // The range: notes, no template stored.
+    await savePrepNote(KEY2, 'bigIdea', RANGE_SAVED);
+    expect((await getPrepNotes(KEY2)).template).toBeUndefined();
+    renderRouter(routes(), {initialUrl: MESA_URL});
+    await screen.findByText('Juan 3:16');
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(SAVED));
+    // Control: 3:16's template is on screen.
+    expect(templateOnScreen()).toBe('narrative');
+
+    const db = require('@lib/database').default;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    let loadResumed = false;
+    db.getChapterVerseCount.mockImplementationOnce(async () => {
+      await held;
+      loadResumed = true;
+      return 36;
+    });
+    await act(async () => {
+      router.setParams({endVerse: '17'} as never);
+    });
+    await drain();
+    // Control: the focus re-read painted the range's notes; its load is held.
+    expect(screen.getByText('Juan 3:16-17')).toBeTruthy();
+    expect(bigIdeaOnScreen()).toBe(RANGE_SAVED);
+    expect(loadResumed).toBe(false);
+    // Pre-fix: 'narrative' (3:16's template, kept by the re-read).
+    expect(templateOnScreen()).toBe('expository');
+
+    const typed = 'Interpretación tecleada en el rango';
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(EXPOSITORY_ONLY), typed);
+    });
+    await act(async () => {
+      release();
+    });
+    await drain();
+    await screen.findByText('17 Texto del versiculo 17');
+    await drain();
+    expect(loadResumed).toBe(true);
+    // The load lands with the same template: nothing moves under the text.
+    expect(templateOnScreen()).toBe('expository');
+    expect(screen.getByLabelText(EXPOSITORY_ONLY).props.value).toBe(typed);
+
+    await pastTheDebounce();
+    expect(await getPrepNotes(KEY2)).toMatchObject({
+      sections: {bigIdea: RANGE_SAVED, interpretation: typed},
+      template: 'expository',
+    });
+    expect((await getPrepNotes(KEY)).template).toBe('narrative');
   }, 60000);
 });
