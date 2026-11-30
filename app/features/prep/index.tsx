@@ -161,6 +161,7 @@ import {
 import {translations} from '@/i18n/translations';
 import {logger} from '@lib/utils/logger';
 import {subscribeBackupRestored} from '@lib/backup/restoreSignal';
+import {subscribePrepAccount} from '@/features/study/prepAccount';
 import {
   borderRadius,
   fontSize as fontSizes,
@@ -391,6 +392,18 @@ export default function PrepTableScreen() {
    * landed), so the next load applies its own passage's in full.
    */
   const notesLoadedForRef = useRef<string | null>(null);
+  /**
+   * R9-702 — whose Mesa is on screen. The Mesa is kept per account (R9-59):
+   * the stores take the key of the account signed in at each call, and this
+   * screen did not know when that account moved. `accountRunRef` counts the
+   * changes (`prepAccount` tells them, see the subscription below);
+   * `notesAccountRunRef` is the count at the last `load()` that applied the
+   * notes. While the two differ, the reload the change asked has not landed
+   * and the screen may still hold the Mesa of the account that left: nothing
+   * here writes, and a read asked before the change is dropped when it lands.
+   */
+  const accountRunRef = useRef(0);
+  const notesAccountRunRef = useRef(0);
   /** R9-648 — pushes the debounced save still pending (see `flushDrafts`). */
   const flushPendingSaveRef = useRef<() => Promise<void> | undefined>(
     () => undefined,
@@ -729,6 +742,9 @@ export default function PrepTableScreen() {
         setDrafts(saved.sections);
         // The drafts now belong to THIS passage — see `handleNoteBlur`.
         draftsPassageKeyRef.current = table.passageKey;
+        // R9-702 — and to the account signed in: a change since this run
+        // started would have disowned it (the reload it asks is a newer run).
+        notesAccountRunRef.current = accountRunRef.current;
         notesLoadedForRef.current = table.passageKey;
         adoptSyncedNotes(table.passageKey, saved);
         // Whenever this load applies the notes (see `notesLoadedForRef`), and
@@ -758,6 +774,9 @@ export default function PrepTableScreen() {
   useEffect(() => {
     load();
   }, [load]);
+  // R9-702 — the account change reloads the passage on screen when it comes.
+  const loadRef = useRef(load);
+  loadRef.current = load;
 
   // R9-474 — both buttons await the flush (and the pulpit, the version)
   // before `router.push`, and the screen does not move meanwhile: a second
@@ -792,11 +811,13 @@ export default function PrepTableScreen() {
       // enough to disown an answer that arrives after the passage moved.
       const key = table.passageKey;
       let cancelled = false;
+      // R9-702 — the account this read is asked for (see `accountRunRef`).
+      const accountRun = accountRunRef.current;
       // R9-600 — strict, for the same reason as the load: a failed re-read
       // keeps the fields as they are instead of emptying them.
       getPrepNotes(key, {strict: true})
         .then(saved => {
-          if (cancelled) return;
+          if (cancelled || accountRunRef.current !== accountRun) return;
           setDrafts(saved.sections);
           draftsPassageKeyRef.current = key;
           adoptSyncedNotes(key, saved);
@@ -1161,6 +1182,10 @@ export default function PrepTableScreen() {
   // reaches it.)
   const flushDrafts = useCallback(async (): Promise<boolean> => {
     if (!table) return false;
+    // R9-702 — the drafts are of the account that left (its pending save was
+    // pushed as it left): nothing of them is written for the new one, and
+    // the Mesa stays here while it reloads.
+    if (notesAccountRunRef.current !== accountRunRef.current) return false;
     const passageKey = draftsPassageKeyRef.current ?? table.passageKey;
     // R9-167 — an unchanged draft is not an edit either (see
     // `syncedNotesRef`), unless the entry still needs its template stamped.
@@ -1337,10 +1362,14 @@ export default function PrepTableScreen() {
         debouncedSaveNote.cancel();
         const key = passageKeyRef.current;
         if (!key) return;
+        // R9-702 — the account this read is asked for (see `accountRunRef`).
+        const accountRun = accountRunRef.current;
         getPrepNotes(key, {strict: true})
           .then(saved => {
             // The passage moved while the read was in flight: `load()` owns it.
             if (passageKeyRef.current !== key) return;
+            // R9-702 — so did the account: its reload owns it.
+            if (accountRunRef.current !== accountRun) return;
             setDrafts(saved.sections);
             draftsPassageKeyRef.current = key;
             adoptSyncedNotes(key, saved);
@@ -1352,10 +1381,46 @@ export default function PrepTableScreen() {
     [debouncedSaveNote, adoptSyncedNotes],
   );
 
+  // R9-702 (and R9-701) — the account moved under this screen: a session
+  // that ends on its own with the Mesa in front (the account deleted or
+  // disabled from another device), or a sign-in or sign-out in Settings with
+  // the Mesa mounted beneath. Nothing was re-read without a focus or a
+  // premium change, and the next keystroke wrote the WHOLE section of the
+  // account that left in the other's Mesa; and the focus re-read, which only
+  // adopts a stored template, kept the previous account's over an entry that
+  // has none.
+  //  - `leaving`: the save the debounce still holds is that account's, and
+  //    is pushed now, while the stores still give its key (not cancelled:
+  //    R9-648; left pending, it fired under the other account's key).
+  //  - `changed`: the whole passage is loaded again for the account signed
+  //    in, as on the first open (the spinner; the error state if the read
+  //    fails, never the other account's notes): the notes, the self-review,
+  //    and the stored template or the default one — the pick not saved yet
+  //    was the other account's.
+  useEffect(
+    () =>
+      subscribePrepAccount(moment => {
+        if (moment === 'leaving') {
+          debouncedSaveNote.flush();
+          return;
+        }
+        accountRunRef.current += 1;
+        notesLoadedForRef.current = null;
+        hasLoadedRef.current = false;
+        // A newer run: it disowns a load in flight, asked with the other
+        // account's keys.
+        void loadRef.current();
+      }),
+    [debouncedSaveNote],
+  );
+
   const handleNoteChange = useCallback(
     (section: PrepSection, value: string) => {
       setDrafts(prev => ({...prev, [section]: value}));
       if (!table) return;
+      // R9-702 — typed on the notes of the account that left, before the
+      // reload took them off the screen: not the new account's to save.
+      if (notesAccountRunRef.current !== accountRunRef.current) return;
       // Same keying rule as `handleNoteBlur` (R9-47): text belongs to the
       // passage whose notes are on screen, which is what the drafts hold —
       // `table.passageKey` may already have moved to a range the reader
@@ -1382,6 +1447,8 @@ export default function PrepTableScreen() {
   const handleNoteBlur = useCallback(
     (section: PrepSection) => {
       if (!table) return;
+      // R9-702 — these drafts are of the account that left.
+      if (notesAccountRunRef.current !== accountRunRef.current) return;
       const value = drafts[section];
       // R9-47, two separate hazards in one line of the old code
       // (`savePrepNote(table.passageKey, section, drafts[section] ?? '')`):
@@ -1428,6 +1495,8 @@ export default function PrepTableScreen() {
   const handleToggleSelfReviewQuestion = useCallback(
     (id: PrepSelfReviewQuestionId, checked: boolean) => {
       if (!table) return;
+      // R9-702 — the checks on screen are of the account that left.
+      if (notesAccountRunRef.current !== accountRunRef.current) return;
       haptics.tap();
       setSelfReview(prev => setQuestionChecked(prev, id, checked));
       setPrepSelfReviewQuestion(table.passageKey, id, checked).catch(
