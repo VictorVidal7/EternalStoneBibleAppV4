@@ -430,23 +430,283 @@ describe('the bytes are checked against the manifest before they are imported (R
     expect(await AsyncStorage.getItem(packVersionKey('WEB'))).toBe(WEB_SHA_NEW);
   });
 
-  it('forgives only a mismatch: any other failure updating a booted browser still fails the boot', async () => {
-    // Decided for bytes that do not verify, and only for those. A pack that
-    // does not arrive at all fails exactly as it did before R9-109.
+  // R9-173 — decided in the 25: a pack that does not arrive (a 404 while a
+  // publish is half up, the network gone) is forgiven like a mismatch on a
+  // browser that already reads it. It used to fail the boot.
+  it.each([
+    ['a 404', 'Web pack fetch failed (rvr1960.sqlite): HTTP 404'],
+    ['the network down', 'Failed to fetch'],
+  ])(
+    'forgives a pack that does not arrive (%s) on a booted browser: keeps its text, warns, retries next start',
+    async (_case, message) => {
+      await seedBootedOnOldRvr();
+      const fetchMock = installFetchMock(
+        {kind: 'ok', manifest: buildManifest()},
+        {'rvr1960.sqlite': null},
+      );
+      if (message === 'Failed to fetch') {
+        const served = fetchMock.getMockImplementation()!;
+        fetchMock.mockImplementation(async (input: unknown) => {
+          if (String(input).endsWith('rvr1960.sqlite')) {
+            throw new TypeError('Failed to fetch');
+          }
+          return served(input);
+        });
+      }
+
+      await expect(initializeBibleData()).resolves.toBeUndefined();
+
+      expect(packFilesFetched(fetchMock)).toEqual(['rvr1960.sqlite']);
+      expect(mockDeserializeDatabaseAsync).not.toHaveBeenCalled();
+      expect(mockInsertVerses).not.toHaveBeenCalled();
+      expect(await AsyncStorage.getItem(packLoadedKey('RVR1960'))).toBe('true');
+      expect(await AsyncStorage.getItem(packVersionKey('RVR1960'))).toBe(
+        RVR_SHA_OLD,
+      );
+      // Not the error screen: one warning naming the version kept and why.
+      expect(errorSpy).not.toHaveBeenCalled();
+      const warned = warnSpy.mock.calls.map(args => args.map(String).join(' '));
+      expect(warned).toEqual([
+        expect.stringContaining(
+          `Keeping the RVR1960 text this browser already has (stored version ${RVR_SHA_OLD})`,
+        ),
+      ]);
+      expect(warned[0]).toContain(message);
+
+      // The next start downloads it again, and imports it.
+      const next = installFetchMock({kind: 'ok', manifest: buildManifest()});
+      await initializeBibleData();
+      expect(packFilesFetched(next)).toEqual(['rvr1960.sqlite']);
+      expect(await AsyncStorage.getItem(packVersionKey('RVR1960'))).toBe(
+        RVR_SHA,
+      );
+    },
+  );
+
+  it('does NOT forgive a failure half-way through inserting the pack: mixed text still fails the boot', async () => {
+    // Two chunks of rows: the first goes in, the second fails. The browser now
+    // holds part of the old text and part of the new.
     await seedBootedOnOldRvr();
+    installFetchMock({kind: 'ok', manifest: buildManifest()});
+    mockGetAllAsync.mockResolvedValueOnce(
+      Array.from({length: 1500}, (_, i) => ({
+        book_id: 1,
+        book_name: 'Genesis',
+        chapter: 1 + Math.floor(i / 50),
+        verse: 1 + (i % 50),
+        text: `verse ${i}`,
+      })),
+    );
+    mockInsertVerses
+      .mockImplementationOnce(async () => undefined)
+      .mockImplementationOnce(async () => {
+        throw new Error('disk I/O error');
+      });
+
+    await expect(initializeBibleData()).rejects.toThrow('disk I/O error');
+
+    expect(mockInsertVerses).toHaveBeenCalledTimes(2);
+    expect(warnSpy).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(await AsyncStorage.getItem(packVersionKey('RVR1960'))).toBe(
+      RVR_SHA_OLD,
+    );
+  });
+
+  /** 1500 rows: two chunks for importWebPack (1000 + 500). */
+  function fifteenHundredRows() {
+    return Array.from({length: 1500}, (_, i) => ({
+      book_id: 1,
+      book_name: 'Genesis',
+      chapter: 1 + Math.floor(i / 50),
+      verse: 1 + (i % 50),
+      text: `verse ${i}`,
+    }));
+  }
+
+  // R9-173, revisor F — `isLoaded === 'true'` said an import finished SOME
+  // time, not that the last one did. A boot that died half-way through
+  // insertVerses left it 'true', and the next boot without the pack forgave
+  // itself onto part old, part new text.
+  it.each([
+    ['a 404', null, 'Web pack fetch failed (rvr1960.sqlite): HTTP 404'],
+    [
+      'a mismatching pack',
+      new Uint8Array([9, 9, 9]),
+      'rvr1960.sqlite does NOT match',
+    ],
+  ])(
+    'a boot that died half-way through inserting: the next boot with %s is NOT forgiven, and the one after with the pack repairs it',
+    async (_case, servedNext, message) => {
+      await seedBootedOnOldRvr();
+      // Boot 1: the pack arrives, the second chunk fails. 1000 new rows are
+      // already in, over the old text.
+      installFetchMock({kind: 'ok', manifest: buildManifest()});
+      mockGetAllAsync.mockResolvedValueOnce(fifteenHundredRows());
+      mockInsertVerses
+        .mockImplementationOnce(async () => undefined)
+        .mockImplementationOnce(async () => {
+          throw new Error('disk I/O error');
+        });
+      await expect(initializeBibleData()).rejects.toThrow('disk I/O error');
+      expect(mockInsertVerses.mock.calls[0][0]).toHaveLength(1000);
+
+      // Boot 2: the pack does not arrive (or other bytes do). The text is
+      // mixed, so there is nothing whole to keep: the error screen.
+      errorSpy.mockClear();
+      installFetchMock(
+        {kind: 'ok', manifest: buildManifest()},
+        {'rvr1960.sqlite': servedNext},
+      );
+      await expect(initializeBibleData()).rejects.toThrow(message);
+      expect(warnSpy).not.toHaveBeenCalled();
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(await AsyncStorage.getItem(packVersionKey('RVR1960'))).toBe(
+        RVR_SHA_OLD,
+      );
+
+      // Boot 3: Pages serves the pack. Imported whole, recorded, and the
+      // reader opens.
+      mockInsertVerses.mockClear();
+      mockGetAllAsync.mockResolvedValueOnce(fifteenHundredRows());
+      const fetchMock = installFetchMock({
+        kind: 'ok',
+        manifest: buildManifest(),
+      });
+      await expect(initializeBibleData()).resolves.toBeUndefined();
+      expect(packFilesFetched(fetchMock)).toEqual(['rvr1960.sqlite']);
+      expect(mockInsertVerses.mock.calls.map(([rows]) => rows.length)).toEqual([
+        1000, 500,
+      ]);
+      expect(await AsyncStorage.getItem(packLoadedKey('RVR1960'))).toBe('true');
+      expect(await AsyncStorage.getItem(packVersionKey('RVR1960'))).toBe(
+        RVR_SHA,
+      );
+      expect(warnSpy).not.toHaveBeenCalled();
+    },
+  );
+
+  // R9-173, revisor K — the cases above cut the import with an EXCEPTION. The
+  // commonest real cut throws nothing: the tab is closed half-way. Only the
+  // order of the writes protects that boot, so the flag is read from INSIDE
+  // insertVerses, on every chunk. Taking it down only in a catch (mutation
+  // W3) left every other case green.
+  it('while the rows are being written the loaded flag is down, and it goes back up only after the last chunk (a closed tab throws nothing)', async () => {
+    await seedBootedOnOldRvr();
+    installFetchMock({kind: 'ok', manifest: buildManifest()});
+    // 2500 rows: three chunks (1000, 1000, 500) — a first, a middle, a last.
+    mockGetAllAsync.mockResolvedValueOnce(
+      Array.from({length: 2500}, (_, i) => ({
+        book_id: 1,
+        book_name: 'Genesis',
+        chapter: 1 + Math.floor(i / 50),
+        verse: 1 + (i % 50),
+        text: `verse ${i}`,
+      })),
+    );
+    const flagWhileWriting: Array<string | null> = [];
+    mockInsertVerses.mockImplementation(async () => {
+      flagWhileWriting.push(
+        await AsyncStorage.getItem(packLoadedKey('RVR1960')),
+      );
+    });
+    // The seeding above set the flag too: only this boot's calls count.
+    (AsyncStorage.setItem as unknown as jest.Mock).mockClear();
+
+    await expect(initializeBibleData()).resolves.toBeUndefined();
+
+    // No exception anywhere: a clean import, not the error path.
+    expect(errorSpy).not.toHaveBeenCalled();
+    expect(warnSpy).not.toHaveBeenCalled();
+    expect(mockInsertVerses.mock.calls.map(([rows]) => rows.length)).toEqual([
+      1000, 1000, 500,
+    ]);
+    // A tab closed during ANY chunk leaves the flag down, not 'true'.
+    expect(flagWhileWriting).toHaveLength(3);
+    for (const flag of flagWhileWriting) {
+      expect(flag).not.toBe('true');
+    }
+    // It went up once, after the last chunk: no chunk ran after it.
+    // (jest.setup's AsyncStorage is itself a jest.fn mock: its calls are
+    // ordered against insertVerses' by invocationCallOrder.)
+    const setItemMock = AsyncStorage.setItem as unknown as jest.Mock;
+    const flagUpOrder = setItemMock.mock.calls
+      .map(([key, value], n) => ({key, value, n}))
+      .filter(c => c.key === packLoadedKey('RVR1960') && c.value === 'true')
+      .map(c => setItemMock.mock.invocationCallOrder[c.n]);
+    expect(flagUpOrder).toHaveLength(1);
+    const insertOrder = mockInsertVerses.mock.invocationCallOrder;
+    expect(insertOrder).toHaveLength(3);
+    for (const order of insertOrder) {
+      expect(order).toBeLessThan(flagUpOrder[0]);
+    }
+    expect(await AsyncStorage.getItem(packLoadedKey('RVR1960'))).toBe('true');
+    expect(await AsyncStorage.getItem(packVersionKey('RVR1960'))).toBe(RVR_SHA);
+  });
+
+  it('a re-import that fails before writing a single row leaves the text whole: the next 404 is still forgiven', async () => {
+    // Reading the pack's rows fails: nothing reached insertVerses, so the
+    // old text is intact and still worth keeping.
+    await seedBootedOnOldRvr();
+    installFetchMock({kind: 'ok', manifest: buildManifest()});
+    mockGetAllAsync.mockRejectedValueOnce(new Error('no such table: verses'));
+    await expect(initializeBibleData()).rejects.toThrow(
+      'no such table: verses',
+    );
+    expect(mockInsertVerses).not.toHaveBeenCalled();
+
+    installFetchMock(
+      {kind: 'ok', manifest: buildManifest()},
+      {'rvr1960.sqlite': null},
+    );
+    await expect(initializeBibleData()).resolves.toBeUndefined();
+    expect(warnSpy.mock.calls.map(args => args.map(String).join(' '))).toEqual([
+      expect.stringContaining(
+        `Keeping the RVR1960 text this browser already has (stored version ${RVR_SHA_OLD})`,
+      ),
+    ]);
+  });
+
+  // R9-173, revisor F — only the download is forgiven. Opening the pack that
+  // did arrive is not the download: bytes that verified but do not open are
+  // a broken publish, not a publish half up, and that goes to the error
+  // screen. No case pinned it: treating it as a fetch failure left every
+  // other case green.
+  it('does NOT forgive a downloaded pack that fails to open: the error screen, with the error as it came', async () => {
+    await seedBootedOnOldRvr();
+    const fetchMock = installFetchMock({kind: 'ok', manifest: buildManifest()});
+    mockDeserializeDatabaseAsync.mockRejectedValueOnce(
+      new Error('file is not a database'),
+    );
+
+    const boot = initializeBibleData();
+    await expect(boot).rejects.toThrow('file is not a database');
+    expect((await boot.catch(e => e)).constructor).toBe(Error);
+
+    expect(packFilesFetched(fetchMock)).toEqual(['rvr1960.sqlite']);
+    expect(deserializedShas()).toEqual([RVR_SHA]);
+    expect(mockInsertVerses).not.toHaveBeenCalled();
+    expect(warnSpy).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(await AsyncStorage.getItem(packVersionKey('RVR1960'))).toBe(
+      RVR_SHA_OLD,
+    );
+  });
+
+  it('a browser without the pack still fails the boot on a 404, with the same error as before', async () => {
     installFetchMock(
       {kind: 'ok', manifest: buildManifest()},
       {'rvr1960.sqlite': null},
     );
 
-    await expect(initializeBibleData()).rejects.toThrow(
+    const boot = initializeBibleData();
+    await expect(boot).rejects.toThrow(
       'Web pack fetch failed (rvr1960.sqlite): HTTP 404',
     );
-
+    await expect(boot).rejects.toBeInstanceOf(Error);
+    expect((await boot.catch(e => e)).constructor).toBe(Error);
     expect(warnSpy).not.toHaveBeenCalled();
-    expect(await AsyncStorage.getItem(packVersionKey('RVR1960'))).toBe(
-      RVR_SHA_OLD,
-    );
+    expect(await AsyncStorage.getItem(packLoadedKey('RVR1960'))).toBeNull();
   });
 
   it('imports a matching pack exactly as before (the control)', async () => {
@@ -662,6 +922,33 @@ describe('R9-620 — the web loaders have a deadline that does not cut a slow, l
     expect(boot.state).toBe('rejected');
     expect(String(boot.error)).toContain('timed out');
     expect(mockDeserializeDatabaseAsync).not.toHaveBeenCalled();
+  });
+
+  it('R9-173 — the same silent pack on a browser that already reads it: kept after the window, not the error screen', async () => {
+    await AsyncStorage.setItem(packLoadedKey('RVR1960'), 'true');
+    await AsyncStorage.setItem(packVersionKey('RVR1960'), 'old-rvr-hash');
+    await AsyncStorage.setItem(packLoadedKey('WEB'), 'true');
+    await AsyncStorage.setItem(packVersionKey('WEB'), WEB_SHA);
+    global.fetch = jest.fn(async (input: unknown) =>
+      String(input).endsWith('web-bootstrap.json')
+        ? manifestResponse()
+        : new Promise(() => {}),
+    ) as unknown as typeof fetch;
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const boot = track(initializeBibleData());
+    await jest.advanceTimersByTimeAsync(WEB_PACK_STALL_MS);
+    expect(boot.state).toBe('resolved');
+    expect(errorSpy).not.toHaveBeenCalled();
+    expect(warnSpy.mock.calls.map(a => a.map(String).join(' '))).toEqual([
+      expect.stringContaining('timed out'),
+    ]);
+    expect(await AsyncStorage.getItem(packVersionKey('RVR1960'))).toBe(
+      'old-rvr-hash',
+    );
+    errorSpy.mockRestore();
+    warnSpy.mockRestore();
   });
 
   it('a pack that keeps arriving slowly is NOT cut, even when the whole download outlasts the window', async () => {

@@ -408,6 +408,8 @@ describe('R9-475 — las cartas viejas con el nombre en español, en el provider
     expect(mockCola).toEqual(['W Exodus/3/15 r0']);
   });
 
+  // R9-659 — the pair reads as one card (`memoryDeckDuplicatePair.test.tsx`),
+  // and neither is dropped from the disk.
   it('medición: un par ya duplicado en el disco se conserva entero (no se pierde ninguna carta)', async () => {
     await seed([saved('Génesis/3/15', 3, 15), saved('Genesis/3/15', 3, 15)]);
     await mountDeck();
@@ -420,11 +422,9 @@ describe('R9-475 — las cartas viejas con el nombre en español, en el provider
         version: 'RVR1960',
       }),
     );
-    expect(
-      cardsOf(3, 15)
-        .map(c => c.verseKey)
-        .sort(),
-    ).toEqual(['Genesis/3/15', 'Génesis/3/15']);
+    expect(cardsOf(3, 15)).toHaveLength(1);
+    const disk = JSON.parse((await AsyncStorage.getItem('@memory_deck'))!);
+    expect(Object.keys(disk).sort()).toEqual(['Genesis/3/15', 'Génesis/3/15']);
     expect(mockCola).toEqual([]);
   });
 });
