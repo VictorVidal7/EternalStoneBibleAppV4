@@ -4212,6 +4212,9 @@ export const translations = {
       versionErrorNetwork:
         'Error de red durante la descarga. Revisa tu conexión.',
       versionErrorGeneric: 'No se pudo descargar. Inténtalo de nuevo.',
+      // R9-730 — web: la versión del idioma elegido no llegó en esta carga.
+      versionLanguageUnavailable:
+        'La versión en español no está disponible sin conexión; sigues leyendo en {version}.',
 
       language: 'Idioma',
       selectLanguage: 'Selecciona tu idioma',
@@ -10901,6 +10904,8 @@ export const translations = {
       versionErrorNetwork:
         'Network error during download. Check your connection.',
       versionErrorGeneric: 'Download failed. Please try again.',
+      versionLanguageUnavailable:
+        "The English version isn't available offline; you're still reading {version}.",
 
       language: 'Language',
       selectLanguage: 'Select your language',
