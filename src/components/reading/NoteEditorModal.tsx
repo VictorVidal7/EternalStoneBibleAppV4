@@ -11,9 +11,9 @@
  * `src/features/study/sermonNotes.ts`'s `getReferencedVerses`, the SAME
  * `linkifyReferences` recognizer used everywhere else in the app): any
  * Bible reference typed inline in the note (e.g. "como dice Juan 3:16") is
- * recognized live and shown below the input as a tappable chip. The verse
- * this note is already attached to is excluded — pointing a chip at the
- * very verse you're annotating would be redundant. Tapping a chip saves the
+ * recognized live and shown below the input as a tappable chip. A chip that
+ * points only inside the verses this note is attached to is excluded —
+ * pointing a chip at the very verse you're annotating would be redundant. Tapping a chip saves the
  * in-progress note first (mirrors why sermon-notes' own chips are safe to
  * navigate away from — the draft is never lost), then jumps the reader.
  */
@@ -148,28 +148,49 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
     [colors.textTertiary],
   );
 
-  // The verse this note is attached to, as a ParsedReference — used only to
-  // exclude it from the detected-references chips below. `verseReference` is
-  // always built by the caller from `BIBLE_BOOKS` names (localizedBookName),
-  // so it round-trips through parseReference exactly.
-  const selfRef = useMemo(
-    () => parseReference(verseReference),
-    [verseReference],
-  );
+  // The verses this note's text carries — used only to exclude them from the
+  // detected-references chips below. The reader builds `verseReference` with
+  // `buildPassageReference`: a `BIBLE_BOOKS` name, the chapter, and a verse
+  // list («Juan 3:16», «Juan 3:16-18», or «Juan 3:16,18» with a gap). The list
+  // with a gap does not parse with parseReference, so the book and chapter
+  // are parsed from the part before the colon («Juan 3») and the list is read
+  // here. Anything else (no colon, an unexpected list) excludes nothing.
+  const selfPassage = useMemo(() => {
+    const colon = verseReference.lastIndexOf(':');
+    if (colon < 0) return null;
+    const head = parseReference(verseReference.slice(0, colon));
+    if (!head || head.verse !== undefined) return null;
+    const verses = new Set<number>();
+    for (const part of verseReference.slice(colon + 1).split(',')) {
+      const m = /^\s*(\d+)(?:\s*-\s*(\d+))?\s*$/.exec(part);
+      if (!m) return null;
+      const first = Number(m[1]);
+      const last = m[2] ? Number(m[2]) : first;
+      for (let v = first; v <= last; v++) verses.add(v);
+    }
+    return {bookNameEn: head.book.nameEn, chapter: head.chapter, verses};
+  }, [verseReference]);
 
+  // R9-691 (revisor A) — a chip whose verses ALL fall inside the note's own
+  // verses is not shown: it would jump to what the note already cites. A
+  // chapter-only mention, or a range that reaches past the note, still is.
   const referencedVerses = useMemo(() => {
     const all = getReferencedVerses(value);
-    if (!selfRef) return all;
-    return all.filter(
-      rv =>
-        !(
-          rv.bookNameEn === selfRef.book.nameEn &&
-          rv.chapter === selfRef.chapter &&
-          rv.verse === selfRef.verse &&
-          rv.verseEnd === selfRef.verseEnd
-        ),
-    );
-  }, [value, selfRef]);
+    if (!selfPassage) return all;
+    return all.filter(rv => {
+      if (
+        rv.verse === undefined ||
+        rv.bookNameEn !== selfPassage.bookNameEn ||
+        rv.chapter !== selfPassage.chapter
+      ) {
+        return true;
+      }
+      for (let v = rv.verse; v <= (rv.verseEnd ?? rv.verse); v++) {
+        if (!selfPassage.verses.has(v)) return true;
+      }
+      return false;
+    });
+  }, [value, selfPassage]);
 
   const handleOpenReference = (rv: ReferencedVerse) => {
     // getBookByName matches either language, so the English canonical name

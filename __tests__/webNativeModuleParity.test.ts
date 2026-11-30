@@ -71,7 +71,14 @@ const ALLOWED_NATIVE_ONLY: Readonly<Record<string, readonly string[]>> = {
   // fix. (`ErrorBoundary` left this list in S193: the web exports its own
   // root fallback since R9-412, and `RootErrorFallback` with it, so the gate
   // now holds both.)
-  'app/_layout.tsx': ['unstable_settings'],
+  //
+  // R9-417 (session 195) — `trackUnhandledRejections` is native by nature: it
+  // does nothing unless `HermesInternal.hasPromise()` exists and `__DEV__` is
+  // off, and the web has no Hermes (the browser reports unhandled rejections
+  // on its own). Only `_layout.tsx` calls it, at module load; it is exported
+  // solely so __tests__/unhandledRejectionLoggerR9417.test.tsx can pass it a
+  // fake tracker. No bare specifier imports it, so nothing can crash on web.
+  'app/_layout.tsx': ['unstable_settings', 'trackUnhandledRejections'],
 };
 
 function walk(dir: string, out: string[] = []): string[] {

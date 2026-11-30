@@ -12,6 +12,7 @@ import {
   NativeSyntheticEvent,
   NativeScrollEvent,
   Animated,
+  StatusBar,
 } from 'react-native';
 import {useState, useEffect, useRef, useMemo, useCallback} from 'react';
 import {
@@ -258,7 +259,7 @@ export default function VerseReadingScreen() {
   const readerPaddingHorizontal = READER_MARGIN_PADDING[readerPrefs.margin];
   const [readerPrefsVisible, setReaderPrefsVisible] = useState(false);
   const [selectedVerseForNote, setSelectedVerseForNote] = useState<
-    (BibleVerse & {verseEnd?: number | null}) | null
+    (BibleVerse & {verseEnd?: number | null; verseNums?: number[]}) | null
   >(null);
   const [selectedVerses, setSelectedVerses] = useState<Set<number>>(new Set());
   // Ref mirror of `selectedVerses`, kept fresh during render (same idiom as
@@ -1886,6 +1887,9 @@ export default function VerseReadingScreen() {
       ...firstVerse,
       text: joinedText, // Temporary override for display in modal
       verseEnd: isRun ? lastVerse.verse : null,
+      // R9-691 — the verses whose text the sheet shows: its header and the
+      // shared image name all of them («16-18», or «16,18» with a gap).
+      verseNums: selectedVersesData.map(v => v.verse),
     });
 
     if (existingNote) {
@@ -2082,6 +2086,15 @@ export default function VerseReadingScreen() {
     void startAudioPlayback({announceResume: false});
   }, [audioResume, isPremium, loading, verses, displayedLocation]);
 
+  // R9-621 — the status bar sits on the reading surface: it follows the
+  // reading theme, not the app's (nobody set it: always white icons). Only
+  // while focused: a screen pushed on top gets its own back. Shared by the
+  // loading view (painted with the reading background too), so entering the
+  // reader or changing chapter doesn't flash the white default.
+  const readerStatusBar = screenFocused ? (
+    <StatusBar barStyle={readerIsDark ? 'light-content' : 'dark-content'} />
+  ) : null;
+
   if (!bookInfo || loading) {
     return (
       <View
@@ -2089,6 +2102,7 @@ export default function VerseReadingScreen() {
           styles.loadingContainer,
           {backgroundColor: effectiveColors.background},
         ]}>
+        {readerStatusBar}
         <ActivityIndicator size="large" color={effectiveColors.primary} />
       </View>
     );
@@ -2096,6 +2110,7 @@ export default function VerseReadingScreen() {
 
   return (
     <>
+      {readerStatusBar}
       <Stack.Screen
         options={{
           title: `${localizedBookName} ${chapterNum}`,
@@ -2725,7 +2740,9 @@ export default function VerseReadingScreen() {
               // flow), so the side-by-side companion still never shifts.
               const nowPlayingIconStyle = {
                 position: 'absolute' as const,
-                left: -(fontSizes.sm + spacing['0.5']),
+                // R9-42 — the 16 px gutter holds the 14 px icon: 1 px each
+                // side (−15), not 0 px from the card edge (−16). Decided.
+                left: -(fontSizes.sm + 1),
                 top: Math.max(
                   0,
                   (fontSize * readerPrefs.lineHeightMultiplier - fontSizes.sm) /
@@ -3729,10 +3746,15 @@ export default function VerseReadingScreen() {
           verseReference={
             selectedVerseForNote
               ? // The NOTE's book, not the route's: a link to another book can
-                // swap the chapter under the open sheet (R9-565).
-                `${
-                  noteBookName || selectedVerseForNote.book
-                } ${selectedVerseForNote.chapter}:${selectedVerseForNote.verse}`
+                // swap the chapter under the open sheet (R9-565). Every verse
+                // the text carries, not just the first (R9-691).
+                buildPassageReference(
+                  noteBookName || selectedVerseForNote.book,
+                  selectedVerseForNote.chapter,
+                  selectedVerseForNote.verseNums ?? [
+                    selectedVerseForNote.verse,
+                  ],
+                )
               : ''
           }
           verseText={selectedVerseForNote?.text ?? ''}
