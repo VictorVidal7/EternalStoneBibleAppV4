@@ -593,3 +593,62 @@ describe('R9-702 (revisor I) — the self-review the focus re-read brings', () =
     expect(await checksOnDisk()).toEqual({tensionBeforeResolution: true});
   }, 60000);
 });
+
+describe('R9-702 (revisor N) — the self-review a load brings', () => {
+  const sr = translations.es.prepSelfReview;
+  const progress = (n: number) =>
+    sr.progressLabel
+      .replace('{{checked}}', String(n))
+      .replace('{{total}}', '14');
+  const shows = (n: number) => screen.queryByText(progress(n)) !== null;
+  const Q1 = sr.questions.tensionBeforeResolution.label;
+
+  it('a check tapped while a load’s self-review read is out is not undone by it', async () => {
+    renderRouter(routes(), {initialUrl: MESA_URL});
+    await screen.findByText('Juan 3:16');
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(SAVED));
+    await act(async () => {
+      fireEvent.press(
+        screen.getByLabelText(`${sr.showToggle} · ${progress(0)}`),
+      );
+    });
+    await screen.findByLabelText(Q1);
+    // The next self-review read answers what it read only when released.
+    const realGet = selfReviewStore.getPrepSelfReview;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    const getSpy = jest
+      .spyOn(selfReviewStore, 'getPrepSelfReview')
+      .mockImplementationOnce(async key => {
+        const result = await realGet(key);
+        await held;
+        return result;
+      });
+    // A premium change rebuilds `table`: a `load()` of the same passage,
+    // which re-reads the self-review (and not the notes, R9-558).
+    await act(async () => {
+      await premium.setPremium(true);
+    });
+    await drain();
+    // Control: the load asked the self-review, and it is held.
+    expect(getSpy).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(Q1));
+    });
+    await drain();
+    expect(shows(1)).toBe(true);
+    await act(async () => {
+      release();
+    });
+    await drain();
+    // Pre-fix: «0 de 14», the read from before the tap, with the check on
+    // disk.
+    expect(shows(1)).toBe(true);
+    expect((await realGet(KEY)).checkedIds).toEqual({
+      tensionBeforeResolution: true,
+    });
+  }, 60000);
+});

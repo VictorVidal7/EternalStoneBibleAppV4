@@ -580,8 +580,10 @@ export default function PrepTableScreen() {
     emptyPrepSelfReview(),
   );
   /**
-   * R9-702 (revisor I) — how many checks the user has tapped: a re-read asked
-   * before a tap does not put the checks from before it back on screen.
+   * R9-702 (revisor I) — how many checks the user has tapped. `load()` and
+   * the focus re-read take the count as they ask the self-review, and do not
+   * put what they read on screen if a check was tapped since (the restore
+   * re-read does not read the self-review).
    */
   const selfReviewTogglesRef = useRef(0);
   const [selfReviewVisible, setSelfReviewVisible] = useState(false);
@@ -774,6 +776,9 @@ export default function PrepTableScreen() {
       // written at once, so the screen holds nothing unsaved to protect, and
       // a reload of the same passage (`isPremium` moved, as after an account
       // change) must not keep the previous account's checks.
+      // R9-702 (revisor N) — the checks tapped so far: as in the focus
+      // re-read, a check tapped while this read is out is not undone by it.
+      const toggles = selfReviewTogglesRef.current;
       const savedSelfReview = await getPrepSelfReview(table.passageKey);
 
       // Everything above is read-only; this is the first line that mutates
@@ -784,7 +789,8 @@ export default function PrepTableScreen() {
       setCrossRows(crossResolved);
       setChristRows(christResolved.filter(r => Boolean(r.note)));
       setIntro(bookIntro);
-      setSelfReview(savedSelfReview);
+      if (selfReviewTogglesRef.current === toggles)
+        setSelfReview(savedSelfReview);
       if (notes) {
         const {saved} = notes;
         // R9-713 — unless THIS passage's notes are already on screen, for
