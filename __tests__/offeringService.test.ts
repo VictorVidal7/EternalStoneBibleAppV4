@@ -3326,6 +3326,47 @@ describe('R9-666 — la respuesta de un restore o de refreshEntitlement no se ap
             },
           );
 
+          // R9-708 (fila V8 del revisor D3 de la ola 4): la compra de arriba
+          // empieza con la segunda pregunta ya en vuelo, asi que tambien la
+          // esperaria si fuera otra entrada de liveRestores. Esta empieza
+          // ANTES, mientras corre la primera (vencida y viva): solo sigue
+          // esperando si las dos preguntas son UNA entrada.
+          it('una compra que ya esperaba a la PRIMERA pregunta (el restore vencido y vivo) sigue esperando mientras corre la segunda: «alreadyOwned», sin llamar a la tienda', async () => {
+            const w = world(ANON);
+            await coldStartWithAnaInSession();
+            jest.useFakeTimers();
+            const answer = holdRestoreOf(w);
+            const r = track(restore());
+            await jest.advanceTimersByTimeAsync(T);
+            expect(r.value).toEqual({status: 'error'});
+            expect(w.restoredAs).toEqual([ANON]);
+
+            await linkUser('ana');
+            const b = track(purchaseUnlock(pkg));
+            await jest.advanceTimersByTimeAsync(5_000);
+            // La compra espera a la primera pregunta, viva (R9-655).
+            expect(b.value).toBeUndefined();
+            expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+            const answerAgain = holdRestoreOf(w);
+            w.customers[ANON] = active;
+            answer(active);
+            await jest.advanceTimersByTimeAsync(0);
+            // La segunda pregunta salio, como ana, y sigue en vuelo: la compra
+            // que esperaba a la primera la espera tambien.
+            expect(w.restoredAs).toEqual([ANON, 'ana']);
+            expect(b.value).toBeUndefined();
+            expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+            w.customers.ana = active;
+            answerAgain(active);
+            await jest.advanceTimersByTimeAsync(0);
+            expect(b.value).toEqual({status: 'alreadyOwned'});
+            expect(sdk.purchasePackage).not.toHaveBeenCalled();
+            expect(w.charges).toEqual([]);
+            expect(sdk.restorePurchases).toHaveBeenCalledTimes(2);
+          });
+
           it('si la segunda pregunta NO vuelve: restore() contesta «error» en el plazo que ya tenia (no corre uno nuevo), y las compras esperan su plazo sin llamar a la tienda', async () => {
             const w = world(ANON);
             await coldStartWithAnaInSession();
