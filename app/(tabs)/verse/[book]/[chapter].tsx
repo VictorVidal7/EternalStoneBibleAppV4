@@ -2662,11 +2662,16 @@ export default function VerseReadingScreen() {
               // cosmetic.
               const leftSlack = Math.round(rightSlack / 2);
 
+              // Over a user highlight the ink is ALWAYS `onHighlight`, also
+              // while the verse is read aloud: `audioHighlight` on a fixed
+              // swatch measured 1.00:1 (night on green) to 7.32:1. The verse
+              // being read stays marked by its speaker icon (shape, not
+              // text colour) in the left gutter.
               const textStyle = {
-                color: isBeingRead
-                  ? effectiveColors.audioHighlight
-                  : userHighlight
-                    ? effectiveColors.onHighlight
+                color: userHighlight
+                  ? effectiveColors.onHighlight
+                  : isBeingRead
+                    ? effectiveColors.audioHighlight
                     : isSelected
                       ? effectiveColors.primaryDark
                       : effectiveColors.text,
@@ -2713,10 +2718,10 @@ export default function VerseReadingScreen() {
               } as const;
 
               const numberStyle = {
-                color: isBeingRead
-                  ? effectiveColors.audioHighlight
-                  : userHighlight
-                    ? effectiveColors.onHighlight
+                color: userHighlight
+                  ? effectiveColors.onHighlight
+                  : isBeingRead
+                    ? effectiveColors.audioHighlight
                     : effectiveColors.primary,
                 fontFamily: readerFontFamilyBold,
               };
@@ -2998,8 +3003,9 @@ export default function VerseReadingScreen() {
                           // takes `onHighlight` (the verse text's own ink
                           // there, legible on every swatch) and keeps its
                           // underline (`crossRefLink`) as what tells it apart.
-                          // `primaryDark` fell under 4.5:1 on several swatches
-                          // in every theme.
+                          // `primaryDark` fell under 4.5:1 on one or more
+                          // swatches in most themes (Océano light: 4 of 8),
+                          // not in all (midnight light: none).
                           const linkColor = userHighlight
                             ? effectiveColors.onHighlight
                             : effectiveColors.primary;
@@ -3018,6 +3024,7 @@ export default function VerseReadingScreen() {
                               <Text
                                 key={i}
                                 onPress={() => jumpToReference(run.ref!)}
+                                accessibilityRole="link"
                                 style={[
                                   styles.crossRefLink,
                                   {color: linkColor},
