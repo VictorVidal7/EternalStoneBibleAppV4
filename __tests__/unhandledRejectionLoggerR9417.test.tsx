@@ -319,3 +319,66 @@ describe('R9-417 — release logs each unhandled promise rejection', () => {
     expect(() => trackUnhandledRejections(undefined)).not.toThrow();
   });
 });
+
+// Revisor A (S195): `onUnhandled` runs from a timer, so a throw out of it
+// reaches the global error handler. `String()` throws for these values.
+describe('R9-417 — the handler never throws (revisor A)', () => {
+  const unconvertible: [string, () => unknown][] = [
+    ['Object.create(null)', () => Object.create(null)],
+    ['{toString: 1, valueOf: 1}', () => ({toString: 1, valueOf: 1})],
+    [
+      'a toString that throws',
+      () => ({
+        toString() {
+          throw new Error('toString broke');
+        },
+      }),
+    ],
+  ];
+
+  it.each(unconvertible)(
+    'a rejection with %s does not throw and is still logged once, with a fixed text',
+    (_name, make) => {
+      const h = fakeHermes();
+      trackUnhandledRejections(h.hermes);
+
+      expect(() => h.options().onUnhandled(9, make())).not.toThrow();
+
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      const [message, error, context] = errorSpy.mock.calls[0];
+      expect(message).toBe('Unhandled promise rejection');
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).message).toBe(
+        'Unhandled promise rejection (value not convertible to text)',
+      );
+      expect(context).toEqual({
+        component: 'RootLayout',
+        action: 'unhandledRejection',
+        id: 9,
+      });
+    },
+  );
+
+  it('an unconvertible rejection counts once toward the cap', () => {
+    const h = fakeHermes();
+    trackUnhandledRejections(h.hermes);
+
+    for (let i = 0; i < 25; i++)
+      h.options().onUnhandled(i, Object.create(null));
+
+    expect(errorSpy).toHaveBeenCalledTimes(20);
+  });
+
+  it('if logger.error itself throws, nothing leaves the handler', () => {
+    errorSpy.mockImplementation(() => {
+      throw new Error('logger broke');
+    });
+    const h = fakeHermes();
+    trackUnhandledRejections(h.hermes);
+
+    expect(() => h.options().onUnhandled(1, new Error('boom'))).not.toThrow();
+    expect(() => h.options().onUnhandled(2, 'offline')).not.toThrow();
+    expect(() => h.options().onUnhandled(3, Object.create(null))).not.toThrow();
+    expect(errorSpy).toHaveBeenCalledTimes(3);
+  });
+});

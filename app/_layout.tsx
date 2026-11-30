@@ -115,9 +115,25 @@ export const unstable_settings = {initialRouteName: '(tabs)'};
 // `__DEV__` (`polyfillPromise.js`), and Crashlytics hooks the `promise`
 // library instead. This turns Hermes' tracker on in release and only LOGS
 // each rejection (`logger.error` → a Crashlytics non-fatal): nothing shown to
-// the user, no change of control flow. Capped per session against noise.
+// the user. Capped per session against noise. The handler never throws: Hermes
+// calls it from a timer, so a throw would reach the global error handler (in
+// release, possibly a crash) where the rejection used to be silent. A value
+// that `String()` cannot convert is logged with a fixed text; a throw from
+// the logging itself is swallowed (same guard as RN's
+// `promiseRejectionTrackingOptions.js`).
 // In `__DEV__` RN already installed its own (LogBox): left alone.
 const MAX_LOGGED_REJECTIONS = 20;
+const UNCONVERTIBLE_REJECTION =
+  'Unhandled promise rejection (value not convertible to text)';
+function rejectionAsError(rejection: unknown): Error {
+  try {
+    return rejection instanceof Error
+      ? rejection
+      : new Error(String(rejection));
+  } catch {
+    return new Error(UNCONVERTIBLE_REJECTION);
+  }
+}
 type HermesRejectionTracker = {
   hasPromise?: () => boolean;
   enablePromiseRejectionTracker?: (options: {
@@ -136,13 +152,21 @@ export function trackUnhandledRejections(
   hermes.enablePromiseRejectionTracker?.({
     allRejections: true,
     onUnhandled: (id, rejection) => {
-      if (logged >= MAX_LOGGED_REJECTIONS) return;
-      logged += 1;
-      logger.error(
-        'Unhandled promise rejection',
-        rejection instanceof Error ? rejection : new Error(String(rejection)),
-        {component: 'RootLayout', action: 'unhandledRejection', id},
-      );
+      try {
+        if (logged >= MAX_LOGGED_REJECTIONS) return;
+        logged += 1;
+        logger.error(
+          'Unhandled promise rejection',
+          rejectionAsError(rejection),
+          {
+            component: 'RootLayout',
+            action: 'unhandledRejection',
+            id,
+          },
+        );
+      } catch {
+        // Nothing leaves this handler (see above).
+      }
     },
     onHandled: () => undefined,
   });
