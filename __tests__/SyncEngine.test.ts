@@ -4084,6 +4084,171 @@ describe('R9-104 — un push en vuelo no puede cruzar a la cuenta que entra', ()
       engine.__getQueueForTests().map(q => [q.uid, q.id, q.attempts]),
     ).toEqual([['uid-ana', 'doc-ana', 7]]);
   });
+
+  // R9-156 (7) — la rama REALISTA, que ninguna de las de arriba cubre. El SDK
+  // (el de JS, leido en su fuente; el nativo, medido en `e54208f`) deja el
+  // `set()` de Ana PENDIENTE al cambiar de usuario, y lo retoma si Ana vuelve
+  // en el mismo proceso. Las de arriba terminan todas con BETO en sesion, donde
+  // «la sesion del flush» y «la cuenta del flush» dicen lo mismo. Con Ana de
+  // vuelta no: la cuenta coincide y la sesion no. El flush viejo, cuando su
+  // `await` vuelve, sigue siendo de una sesion que ya no esta: saca de la cola
+  // lo que el servidor tomo, y nada mas. El resto del lote y el candado son de
+  // la sesion nueva de Ana.
+  //
+  // El SDK manda las escrituras de un usuario EN ORDEN: un segundo `set()` del
+  // mismo doc no vuelve antes que el primero. `mockSetGate` no lo impone, asi
+  // que aqui cada `set()` retenido de Ana tiene su propia puerta y la prueba
+  // las suelta en orden.
+  it.each([
+    [
+      'el `set` aparcado vuelve ANTES de que el motor arranque su sesion nueva: cada doc sube UNA vez',
+      false,
+    ],
+    [
+      'su sesion nueva ya emitio otro `set` del doc cuando el aparcado vuelve: el flush viejo no sigue con el lote ni suelta el candado',
+      true,
+    ],
+  ])('vuelve Ana, y %s', async (_caso, laNuevaYaEmitio) => {
+    const emitidos: string[] = [];
+    const sueltaDoc1: Array<() => void> = [];
+    await AsyncStorage.setItem(
+      '@sync_queue_v1',
+      JSON.stringify([
+        anaEntry('doc1', 'uno-de-ana'),
+        anaEntry('doc2', 'dos-de-ana'),
+      ]),
+    );
+    // Como en `anaWithHeldPush`: Beto ya hizo su bulk push aqui.
+    await AsyncStorage.setItem('@sync_first_push_done:uid-beto', '2');
+    mockSetGate = (path, id) => {
+      emitidos.push(`${path.split('/')[1]}:${id}`);
+      if (id !== 'doc1') return undefined;
+      return new Promise<void>(resolve => {
+        sueltaDoc1.push(resolve);
+      });
+    };
+    const subidas = () =>
+      mockDocSets.map(d => `${d.path.split('/')[1]}:${d.id}`);
+    const engine = new SyncEngine();
+    const foto = () => ({
+      emitidos: [...emitidos],
+      subidas: subidas(),
+      cola: engine
+        .__getQueueForTests()
+        .map(q => `${q.uid}:${q.id}:${q.attempts}`),
+    });
+    const {adapter} = makeAdapter();
+    engine.register(adapter);
+
+    // Ana, con doc1 en vuelo (y doc2 detras, en su lote).
+    await engine.start('uid-ana');
+    await settle();
+    const conAna = foto();
+    // Sale Ana, entra Beto y sube lo suyo, y sale.
+    engine.stop();
+    await engine.start('uid-beto');
+    await settle();
+    engine.queueWrite('test', 'doc-beto', {value: 'de-beto', updatedAt: 2000});
+    await settle();
+    const conBeto = foto();
+    engine.stop();
+
+    // Vuelve Ana, en el mismo proceso, y el SDK retoma su escritura pendiente
+    // (el `set()` aparcado resuelve): antes de que el motor arranque su sesion
+    // nueva, o con el flush de esa sesion ya esperando su propio `set()`.
+    if (!laNuevaYaEmitio) {
+      sueltaDoc1[0]();
+      await settle();
+    }
+    const antesDeArrancar = foto();
+    await engine.start('uid-ana');
+    await settle();
+    const alArrancar = foto();
+    if (laNuevaYaEmitio) {
+      sueltaDoc1[0]();
+      await settle();
+      // Y Ana edita otro doc, con su flush nuevo todavia en vuelo.
+      engine.queueWrite('test', 'doc3', {
+        value: 'tres-de-ana',
+        updatedAt: 3000,
+      });
+      await settle();
+    }
+    const trasElAparcado = foto();
+    // El segundo `set()` de doc1 (el de la sesion nueva), en su orden.
+    sueltaDoc1[1]?.();
+    await settle();
+
+    const A1 = 'uid-ana:doc1';
+    const A2 = 'uid-ana:doc2';
+    const A3 = 'uid-ana:doc3';
+    const B = 'uid-beto:doc-beto';
+    const enCola = ['uid-ana:doc1:0', 'uid-ana:doc2:0'];
+    // Con «¿es el flush de la cuenta en sesion?» en vez de «¿es el flush de
+    // ESTA sesion?» (lo que se propuso primero para R9-104), al volver el `set`
+    // aparcado el flush viejo se cree vigente y sigue con su lote: en el
+    // segundo caso `trasElAparcado.emitidos` trae `uid-ana:doc2` y
+    // `uid-ana:doc3` (dos flushes de Ana a la vez).
+    expect({
+      conAna,
+      conBeto,
+      antesDeArrancar,
+      alArrancar,
+      trasElAparcado,
+      final: foto(),
+      estado: {
+        pendingWrites: engine.getState().pendingWrites,
+        lastError: engine.getState().lastError,
+        droppedWrites: engine.getState().droppedWrites,
+      },
+    }).toEqual(
+      laNuevaYaEmitio
+        ? {
+            // CONTROL: doc1 salio y quedo en vuelo; doc2 espera detras.
+            conAna: {emitidos: [A1], subidas: [], cola: enCola},
+            // CONTROL: el candado no quedo tomado, y nada de Ana fue a Beto.
+            conBeto: {emitidos: [A1, B], subidas: [B], cola: enCola},
+            antesDeArrancar: {emitidos: [A1, B], subidas: [B], cola: enCola},
+            // CONTROL: la sesion nueva emitio su propio `set()` de doc1.
+            alArrancar: {emitidos: [A1, B, A1], subidas: [B], cola: enCola},
+            // Volvio el aparcado: doc1 sale de la cola, y nada nuevo se emite
+            // mientras el flush de la sesion nueva espera su `set()`: ni doc2
+            // (el resto del lote viejo) ni doc3.
+            trasElAparcado: {
+              emitidos: [A1, B, A1],
+              subidas: [B, A1],
+              cola: ['uid-ana:doc2:0', 'uid-ana:doc3:0'],
+            },
+            final: {
+              emitidos: [A1, B, A1, A2, A3],
+              subidas: [B, A1, A1, A2, A3],
+              cola: [],
+            },
+            estado: {pendingWrites: 0, lastError: null, droppedWrites: 0},
+          }
+        : {
+            conAna: {emitidos: [A1], subidas: [], cola: enCola},
+            conBeto: {emitidos: [A1, B], subidas: [B], cola: enCola},
+            // Sin sesion en el motor: doc1 sale de la cola igual (aterrizo en
+            // la nube de Ana), y doc2 sigue esperandola.
+            antesDeArrancar: {
+              emitidos: [A1, B],
+              subidas: [B, A1],
+              cola: ['uid-ana:doc2:0'],
+            },
+            // La sesion nueva sube doc2, y doc1 no vuelve a subir.
+            alArrancar: {emitidos: [A1, B, A2], subidas: [B, A1, A2], cola: []},
+            trasElAparcado: {
+              emitidos: [A1, B, A2],
+              subidas: [B, A1, A2],
+              cola: [],
+            },
+            final: {emitidos: [A1, B, A2], subidas: [B, A1, A2], cola: []},
+            estado: {pendingWrites: 0, lastError: null, droppedWrites: 0},
+          },
+    );
+    engine.stop();
+  });
 });
 
 describe('R9-153 / R9-122.4 — un lote de Ana en vuelo tras el stop() no pasa a la sesion de Beto', () => {

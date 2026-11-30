@@ -611,8 +611,17 @@ export class SyncEngine {
   private flushInFlight = false;
   /**
    * R9-104 — bumped by every `stop()`. A flush belongs to the session it
-   * started in, and once that session is gone it may not touch anything the
-   * next one owns: not the lock, not the state, not the next push.
+   * started in: a session, not an account. When the same account signs in
+   * again, the flush of its earlier session is still not the current one.
+   * Once its session is gone, a flush whose `await` comes back does this and
+   * no more: it takes off the queue the entry the server took (the push
+   * landed in its owner's cloud; an edit that replaced it meanwhile stays,
+   * with only that write's clock in `own`), leaves untouched an entry whose
+   * push failed, and has the queue written to disk (`persistQueue`). It does
+   * not go on with its batch, does not update the state (`updateState`) and
+   * does not release the lock, which is the next session's. The flush it may
+   * ask for on its way out is that session's own, and returns at once while
+   * that one holds the lock.
    *
    * `flush()` used to snapshot the uid only to FILTER the queue, then
    * `await pushOne(...)` item by item without looking again. When Ana signed
@@ -629,8 +638,13 @@ export class SyncEngine {
    *    returns — so `stop()` releases the lock itself.
    * The JS SDK (4.17, read in its source) takes the second branch: it keeps a
    * write's callback under the user who issued it and, on a user change,
-   * neither resolves nor rejects it. The native SDK the app runs on Android
-   * was not measured; the fix does not depend on which branch it takes.
+   * neither resolves nor rejects it (by that source, it comes back if that
+   * user signs in again in the same process). The native SDK the app runs on
+   * Android takes it too. Measured on an emulator (RNFirebase 26.2.0,
+   * `e54208f`): the `set()` of the account that left, issued offline or
+   * online, was still pending 30 s after the switch and had not reached the
+   * server. Whether it comes back when that account returns was not measured.
+   * The fix does not depend on which branch the SDK takes.
    *
    * R9-153 — a snapshot batch belongs to its session too, for the same
    * reason: `handleSnapshot` awaits once per doc. See there.
