@@ -30,6 +30,7 @@ import {PremiumProvider, usePremium} from '../src/context/PremiumContext';
 import {__resetPrepAccountForTests} from '../src/features/study/prepAccount';
 import * as prepNotesStore from '../src/features/study/prepNotesStore';
 import {getPrepNotes, savePrepNote} from '../src/features/study/prepNotesStore';
+import * as selfReviewStore from '../src/features/study/prepSelfReviewStore';
 import {ENTITLEMENT_CACHE_KEY} from '../src/lib/offering/entitlementCache';
 import {translations} from '../src/i18n/translations';
 
@@ -346,5 +347,249 @@ describe('R9-700 — what the debounce still holds stays on screen', () => {
     await pastTheDebounce();
     expect((await getPrepNotes(KEY)).sections.bigIdea).toBe(TYPED);
     expect(bigIdeaOnScreen()).toBe(TYPED);
+  }, 60000);
+});
+
+describe('R9-713 — the focus re-read puts the disk on screen, typed on or not', () => {
+  const APPLICATION = p.sections.application.label;
+  const BANK_TEXT = 'Ilustración del banco';
+
+  it('back from a screen that wrote in the notes (the bank), what it wrote is on screen, beside what was typed', async () => {
+    const {releaseTheLoad} = await moveTheRangeWithItsLoadHeld();
+    const typed = `${RANGE_SAVED} +`;
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(BIG_IDEA), typed);
+    });
+    await releaseTheLoad();
+    // Control: R9-713 kept the keystroke; the drafts are `edited` from here.
+    expect(bigIdeaOnScreen()).toBe(typed);
+
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(HISTORY_FREE));
+    });
+    await screen.findByText('historial');
+    // Another screen (the illustrations bank) inserts in «Aplicación».
+    await savePrepNote(KEY2, 'application', BANK_TEXT);
+    await act(async () => {
+      router.back();
+    });
+    await screen.findByText('Juan 3:16-17');
+    await drain();
+    // With a focus re-read that keeps `edited` drafts (the naive fix of the
+    // late re-read that undoes a keystroke): «», the bank's text unseen.
+    expect(screen.getByLabelText(APPLICATION).props.value).toBe(BANK_TEXT);
+    expect(bigIdeaOnScreen()).toBe(typed);
+    expect((await getPrepNotes(KEY2)).sections).toEqual({
+      bigIdea: typed,
+      application: BANK_TEXT,
+    });
+  }, 60000);
+});
+
+describe('R9-713 — a load keeps what was typed only on its own passage', () => {
+  it('typed on 3:16, the range moves, and its load lands before its focus re-read: the range’s notes under its header', async () => {
+    await savePrepNote(KEY2, 'bigIdea', RANGE_SAVED, undefined, 'expository');
+    renderRouter(routes(), {initialUrl: MESA_URL});
+    await screen.findByText('Juan 3:16');
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(SAVED));
+    const typed316 = `${SAVED} X`;
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(BIG_IDEA), typed316);
+    });
+    await pastTheDebounce();
+    // Control: 3:16's drafts are `edited`, and the disk has the keystroke.
+    expect((await getPrepNotes(KEY)).sections.bigIdea).toBe(typed316);
+
+    // The range's FIRST notes read (the focus re-read: asked as the passage
+    // moves, before the load reaches its own) answers only when released.
+    const realGet = prepNotesStore.getPrepNotes;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    let rangeReads = 0;
+    let heldLanded = false;
+    jest
+      .spyOn(prepNotesStore, 'getPrepNotes')
+      .mockImplementation(async (key, options) => {
+        const result = await realGet(key, options);
+        if (key === KEY2 && ++rangeReads === 1) {
+          await held;
+          heldLanded = true;
+        }
+        return result;
+      });
+    await act(async () => {
+      router.setParams({endVerse: '17'} as never);
+    });
+    await drain();
+    // Control: the range's load landed (verse 17 on the card), its focus
+    // re-read is still held.
+    await screen.findByText('17 Texto del versiculo 17');
+    await drain();
+    expect(screen.getByText('Juan 3:16-17')).toBeTruthy();
+    expect(rangeReads).toBe(2);
+    expect(heldLanded).toBe(false);
+    // With a load that keeps `edited` drafts of ANY passage: «Lo guardado X»,
+    // 3:16's text under the range's header.
+    expect(bigIdeaOnScreen()).toBe(RANGE_SAVED);
+
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(BIG_IDEA), `${RANGE_SAVED} +`);
+    });
+    await pastTheDebounce();
+    // And the keystroke went to 3:16, the key of those drafts.
+    expect((await getPrepNotes(KEY2)).sections.bigIdea).toBe(
+      `${RANGE_SAVED} +`,
+    );
+    expect((await getPrepNotes(KEY)).sections.bigIdea).toBe(typed316);
+
+    // What the held re-read does as it lands now (it takes the keystroke off
+    // the screen) is the mirror of R9-713: registered, not fixed. Nothing is
+    // asserted after it.
+    await act(async () => {
+      release();
+    });
+    await drain();
+  }, 60000);
+});
+
+describe('R9-702 (revisor I) — the self-review the focus re-read brings', () => {
+  const sr = translations.es.prepSelfReview;
+  const progress = (n: number) =>
+    sr.progressLabel
+      .replace('{{checked}}', String(n))
+      .replace('{{total}}', '14');
+  const shows = (n: number) => screen.queryByText(progress(n)) !== null;
+  const Q1 = sr.questions.tensionBeforeResolution.label;
+  /** What the disk holds (not through the spied `getPrepSelfReview`). */
+  const checksOnDisk = async () =>
+    (await selfReviewStore.getAllPrepSelfReview())[KEY]?.checkedIds ?? {};
+
+  it('a read of 3:16’s, still out when the range moves, does not paint its checks under the range', async () => {
+    await savePrepNote(KEY2, 'bigIdea', RANGE_SAVED, undefined, 'expository');
+    await selfReviewStore.setPrepSelfReviewQuestion(KEY, 'oneMovement', true);
+    renderRouter(routes(), {initialUrl: MESA_URL});
+    await screen.findByText('Juan 3:16');
+    await screen.findByText(progress(1));
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(HISTORY_FREE));
+    });
+    await screen.findByText('historial');
+    // From here, the FIRST self-review read answers only when released.
+    const realGet = selfReviewStore.getPrepSelfReview;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    const keys: string[] = [];
+    jest
+      .spyOn(selfReviewStore, 'getPrepSelfReview')
+      .mockImplementation(async key => {
+        keys.push(key);
+        const mine = keys.length;
+        const result = await realGet(key);
+        if (mine === 1) await held;
+        return result;
+      });
+    await act(async () => {
+      router.back();
+    });
+    await screen.findByText('Juan 3:16');
+    await drain();
+    // Control: back on the Mesa, the focus re-read asked 3:16's (held).
+    expect(keys).toEqual([KEY]);
+
+    await act(async () => {
+      router.setParams({endVerse: '17'} as never);
+    });
+    await drain();
+    await screen.findByText('17 Texto del versiculo 17');
+    await drain();
+    // Control: the range's own reads (its focus re-read, its load) answered:
+    // the range has no checks.
+    expect(keys).toEqual([KEY, KEY2, KEY2]);
+    expect(shows(0)).toBe(true);
+
+    await act(async () => {
+      release();
+    });
+    await drain();
+    // Without `cancelled`: «1 de 14», 3:16's check under «Juan 3:16-17».
+    expect(screen.getByText('Juan 3:16-17')).toBeTruthy();
+    expect(shows(0)).toBe(true);
+    expect(shows(1)).toBe(false);
+  }, 60000);
+
+  it('a check tapped while its notes read is out is not undone by the self-review read that follows', async () => {
+    renderRouter(routes(), {initialUrl: MESA_URL});
+    await screen.findByText('Juan 3:16');
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(SAVED));
+    await act(async () => {
+      fireEvent.press(
+        screen.getByLabelText(`${sr.showToggle} · ${progress(0)}`),
+      );
+    });
+    await screen.findByLabelText(Q1);
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(HISTORY_FREE));
+    });
+    await screen.findByText('historial');
+    // The next notes read (the focus re-read's) answers only when released.
+    const realGetNotes = prepNotesStore.getPrepNotes;
+    let releaseNotes!: () => void;
+    const notesHeld = new Promise<void>(resolve => {
+      releaseNotes = resolve;
+    });
+    jest
+      .spyOn(prepNotesStore, 'getPrepNotes')
+      .mockImplementationOnce(async (key, options) => {
+        const result = await realGetNotes(key, options);
+        await notesHeld;
+        return result;
+      });
+    const reviewSpy = jest.spyOn(selfReviewStore, 'getPrepSelfReview');
+    await act(async () => {
+      router.back();
+    });
+    await screen.findByText('Juan 3:16');
+    await drain();
+    // Control: the focus re-read is out, at its notes; no self-review asked.
+    expect(reviewSpy).not.toHaveBeenCalled();
+
+    // The tap, with its write still on its way to the disk.
+    const realSet = selfReviewStore.setPrepSelfReviewQuestion;
+    let releaseWrite!: () => void;
+    const writeHeld = new Promise<void>(resolve => {
+      releaseWrite = resolve;
+    });
+    jest
+      .spyOn(selfReviewStore, 'setPrepSelfReviewQuestion')
+      .mockImplementationOnce(async (...args) => {
+        await writeHeld;
+        return realSet(...args);
+      });
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(Q1));
+    });
+    expect(shows(1)).toBe(true);
+
+    await act(async () => {
+      releaseNotes();
+    });
+    await drain();
+    // Control: the self-review was read after the tap, before its write.
+    expect(reviewSpy).toHaveBeenCalledTimes(1);
+    expect(await checksOnDisk()).toEqual({});
+    // With the count of taps taken as the notes land (after the tap): «0 de
+    // 14», the read from before the write.
+    expect(shows(1)).toBe(true);
+
+    await act(async () => {
+      releaseWrite();
+    });
+    await drain();
+    expect(shows(1)).toBe(true);
+    expect(await checksOnDisk()).toEqual({tensionBeforeResolution: true});
   }, 60000);
 });

@@ -283,6 +283,11 @@ describe('R9-602 — the Mesa after a restore that lands while it is focused', (
       'aplicacion PRE tecleada',
     );
     await restore();
+    // And the field shows the restored section, not the text typed before it
+    // (a restore re-read that kept `edited` drafts left it on screen).
+    expect(
+      screen.getByLabelText(p.sections.application.label).props.value,
+    ).toBe('aplicacion RESTAURADA');
     await settle(900);
     screen.unmount();
     await settle();

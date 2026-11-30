@@ -783,6 +783,37 @@ describe('R9-702 — the reload is of the passage on screen now', () => {
   }, 60000);
 });
 
+describe('R9-702 — a restore after an account change', () => {
+  it('its re-read paints the drafts with the account signed in: what is typed next is painted and saved in that account’s Mesa', async () => {
+    const RESTORED = 'Idea restaurada';
+    await mountMesa();
+    await act(async () => {
+      await setPrepAccount(null);
+    });
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(OF_NOBODY));
+
+    // What `importBackup` leaves behind: the file's text in the Mesa signed
+    // in, then the signal.
+    await savePrepNote(KEY, 'bigIdea', RESTORED);
+    await act(async () => {
+      emitBackupRestored();
+    });
+    await drain();
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(RESTORED));
+
+    const typed = `${RESTORED}, y una tecla`;
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(BIG_IDEA), typed);
+    });
+    await pastTheDebounce();
+    // With the restore painting an account count from before the change:
+    // the keystroke on screen and «Idea restaurada» on disk, silently.
+    expect(bigIdeaOnScreen()).toBe(typed);
+    expect((await stored(null)).sections.bigIdea).toBe(typed);
+    expect((await stored('ana')).sections.bigIdea).toBe(OF_ANA);
+  }, 60000);
+});
+
 describe('R9-702 — a Mesa that closed stops listening', () => {
   it('it unsubscribes as it unmounts: a later change makes it neither read nor write', async () => {
     const realSubscribe = prepAccountModule.subscribePrepAccount;
