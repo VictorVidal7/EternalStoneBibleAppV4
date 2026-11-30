@@ -68,6 +68,10 @@ import {
   useReadingProgress,
   type ReadingProgressContextType,
 } from '../src/context/ReadingProgressContext';
+import {
+  ReadingPlanProgressProvider,
+  useReadingPlanProgress,
+} from '../src/context/ReadingPlanProgressContext';
 
 type Mk = jest.Mock;
 const AS = AsyncStorage as unknown as {
@@ -217,14 +221,17 @@ async function respaldoConEdicion(
   }
   turno.mockRestore();
   const pedidoAlEditar = respaldoPedido;
+  // Sin esperarla: sin retener, su escritura espera detras del `multiSet`.
+  let edicion: unknown;
   await act(async () => {
-    await editar();
+    edicion = editar();
   });
   await vueltas(2);
   g.abrir();
   await act(async () => {
     await store;
     await imp;
+    await edicion;
   });
   await vueltas();
   return {pedidoAlEditar};
@@ -274,6 +281,90 @@ describe('R9-284: ReadingProgressContext', () => {
         pedidoAlEditar: caso === 'multiSet en vuelo', // CONTROL: la ventana del caso
         pantalla: {John: {'3': 100}, Mark: {'1': 30}, Luke: {'2': 80}},
         disco: {John: {'3': 100}, Mark: {'1': 30}, Luke: {'2': 80}},
+      });
+    },
+  );
+});
+
+describe('R9-284: ReadingPlanProgressContext', () => {
+  let plan: ReturnType<typeof useReadingPlanProgress> | null = null;
+  function Capture() {
+    plan = useReadingPlanProgress();
+    return <Text>r</Text>;
+  }
+  const R = '2026-01-02T00:00:00.000Z';
+
+  it.each(['multiSet en vuelo', 'turno'] as const)(
+    'lo restaurado y lo marcado durante el respaldo (%s)',
+    async caso => {
+      // En disco, nt-30 con el dia 1 y Salmos 45:1 leido; el respaldo trae
+      // nt-30 con los dias 1 y 2, y Mateo 1 leido. Durante el respaldo se
+      // marca el dia 1 de proverbs-month y se lee Genesis 50; despues, el
+      // dia 3 de nt-30.
+      AS.__INTERNAL_MOCK_STORAGE__['@reading_plan_progress'] = JSON.stringify({
+        'nt-30': {completedDays: [1], startedAt: R},
+      });
+      AS.__INTERNAL_MOCK_STORAGE__['@reading_plan_read_chapters'] =
+        JSON.stringify({'19:45': true});
+      render(
+        <ReadingPlanProgressProvider>
+          <Capture />
+        </ReadingPlanProgressProvider>,
+      );
+      await vueltas();
+      const {pedidoAlEditar} = await respaldoConEdicion(
+        caso,
+        respaldo(
+          {
+            readingPlanProgress: {
+              'nt-30': {completedDays: [1, 2], startedAt: R},
+            },
+            readingPlanReadChapters: {'40:1': true},
+          },
+          {},
+        ),
+        () =>
+          Promise.all([
+            plan!.toggleDay('proverbs-month', 1),
+            plan!.markChapterRead(1, 50),
+          ]),
+      );
+      await act(async () => {
+        await plan!.toggleDay('nt-30', 3);
+      });
+      await vueltas();
+
+      // Sin retener, con el `multiSet` en vuelo, las escrituras corrian
+      // detras con los mapas de antes: la recarga los leia, y nt-30 volvia al
+      // dia 1 y Mateo 1 se perdia. Con el turno tomado, corrian antes y el
+      // respaldo las borraba: proverbs-month y Genesis 50 se perdian.
+      const progreso = {
+        'nt-30': {completedDays: [1, 2, 3], startedAt: R},
+        'proverbs-month': {completedDays: [1], startedAt: expect.any(String)},
+      };
+      const leidos = {'40:1': true, '1:50': true};
+      expect({
+        pedidoAlEditar,
+        pantalla: {
+          nt30: plan!.getCompletedDays('nt-30'),
+          proverbs: plan!.getCompletedDays('proverbs-month'),
+          mateo1: plan!.isChapterRead(40, 1),
+          genesis50: plan!.isChapterRead(1, 50),
+          salmo45: plan!.isChapterRead(19, 45),
+        },
+        progreso: JSON.parse(disco('@reading_plan_progress')!),
+        leidos: JSON.parse(disco('@reading_plan_read_chapters')!),
+      }).toEqual({
+        pedidoAlEditar: caso === 'multiSet en vuelo', // CONTROL: la ventana del caso
+        pantalla: {
+          nt30: [1, 2, 3],
+          proverbs: [1],
+          mateo1: true,
+          genesis50: true,
+          salmo45: false,
+        },
+        progreso,
+        leidos,
       });
     },
   );

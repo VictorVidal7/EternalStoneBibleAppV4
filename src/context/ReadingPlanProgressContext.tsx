@@ -21,7 +21,10 @@ import {
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {logger} from '../lib/utils/logger';
-import {subscribeBackupRestored} from '../lib/backup/restoreSignal';
+import {
+  subscribeBackupRestored,
+  subscribeBackupRestoring,
+} from '../lib/backup/restoreSignal';
 import {READING_PLANS} from '../constants/reading-plans';
 import {getBookByName} from '../constants/bible';
 import {getRegisteredCustomPlans} from '../lib/reading/customPlans';
@@ -242,6 +245,17 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
   // stays unread: the next writer tries again.
   const unreadRef = useRef(false);
   const rereadRef = useRef<Promise<void> | null>(null);
+  // R9-284 — from the moment a backup is about to write until its reload
+  // reads the disk, neither map is written (as the memory deck does,
+  // R9-278): a write could run after the backup's `multiSet` and its reload
+  // read the map from before over what was restored, or (the Mesa has the
+  // turn) run before it and be erased. What changes meanwhile is kept per
+  // plan and per chapter (null: removed) and laid over what the reload
+  // reads, entry by entry, as the deck lays its cards.
+  const heldRef = useRef<{
+    progress: Map<string, PlanProgress | null>;
+    read: Map<string, true | null>;
+  } | null>(null);
 
   const hydrateFromStorage = useCallback(async (): Promise<boolean> => {
     let rawProgress: string | null;
@@ -295,14 +309,17 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
   // R9-28 — every writer here persists the WHOLE map derived from the
   // in-memory copy, so after an import the first `markChapterRead` would
   // write the pre-import map straight back over the restored one.
-  useEffect(
-    () => subscribeBackupRestored(() => void hydrateFromStorage()),
-    [hydrateFromStorage],
-  );
-
   const persist = useCallback(async (next: ProgressMap) => {
+    const prev = progressRef.current;
     setProgress(next);
     progressRef.current = next;
+    const held = heldRef.current?.progress;
+    if (held) {
+      for (const id of new Set([...Object.keys(prev), ...Object.keys(next)])) {
+        if (prev[id] !== next[id]) held.set(id, next[id] ?? null);
+      }
+      return;
+    }
     try {
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     } catch (err) {
@@ -311,6 +328,62 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
       });
     }
   }, []);
+
+  const persistRead = useCallback((next: ReadChaptersMap) => {
+    const prev = readChaptersRef.current;
+    readChaptersRef.current = next;
+    setReadChapters(next);
+    const held = heldRef.current?.read;
+    if (held) {
+      for (const k of new Set([...Object.keys(prev), ...Object.keys(next)])) {
+        if (!prev[k] !== !next[k]) held.set(k, next[k] ? true : null);
+      }
+      return;
+    }
+    AsyncStorage.setItem(READ_CHAPTERS_KEY, JSON.stringify(next)).catch(err =>
+      logger.error('Could not save read chapters', err as Error, {
+        component: 'ReadingPlanProgress',
+      }),
+    );
+  }, []);
+
+  useEffect(
+    () =>
+      subscribeBackupRestored(() => {
+        void hydrateFromStorage().then(read => {
+          const held = heldRef.current;
+          heldRef.current = null;
+          // A reload that failed leaves the disk unread (R9-414): the next
+          // writer re-reads, and what changed meanwhile is lost, never what
+          // was restored.
+          if (!read || !held) return;
+          if (held.progress.size > 0) {
+            const next = {...progressRef.current};
+            for (const [id, entry] of held.progress) {
+              if (entry) next[id] = entry;
+              else delete next[id];
+            }
+            void persist(next);
+          }
+          if (held.read.size > 0) {
+            const next = {...readChaptersRef.current};
+            for (const [k, v] of held.read) {
+              if (v) next[k] = v;
+              else delete next[k];
+            }
+            persistRead(next);
+          }
+        });
+      }),
+    [hydrateFromStorage, persist, persistRead],
+  );
+  useEffect(
+    () =>
+      subscribeBackupRestoring(() => {
+        heldRef.current ??= {progress: new Map(), read: new Map()};
+      }),
+    [],
+  );
 
   const getCompletedDays = useCallback(
     (planId: string) => progress[planId]?.completedDays ?? [],
@@ -455,16 +528,7 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
         : {...currentRead, [key]: true};
 
       // Persist the read chapter if it's new.
-      if (!currentRead[key]) {
-        readChaptersRef.current = nextRead;
-        setReadChapters(nextRead);
-        AsyncStorage.setItem(READ_CHAPTERS_KEY, JSON.stringify(nextRead)).catch(
-          err =>
-            logger.error('Could not save read chapters', err as Error, {
-              component: 'ReadingPlanProgress',
-            }),
-        );
-      }
+      if (!currentRead[key]) persistRead(nextRead);
 
       // Find every plan day not yet completed that contains this chapter and
       // whose chapters are now all read.
@@ -545,7 +609,7 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
 
       return newlyCompleted;
     },
-    [ensureRead, persist],
+    [ensureRead, persist, persistRead],
   );
 
   const isChapterRead = useCallback(
@@ -666,14 +730,7 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
       }
       const nextRead = {...readChaptersRef.current};
       for (const key of keysToClear) delete nextRead[key];
-      readChaptersRef.current = nextRead;
-      setReadChapters(nextRead);
-      AsyncStorage.setItem(READ_CHAPTERS_KEY, JSON.stringify(nextRead)).catch(
-        err =>
-          logger.error('Could not save read chapters', err as Error, {
-            component: 'ReadingPlanProgress',
-          }),
-      );
+      persistRead(nextRead);
 
       const next: PlanProgress = {
         ...current,
@@ -682,7 +739,7 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
       };
       await persist({...base, [planId]: next});
     },
-    [ensureRead, persist],
+    [ensureRead, persist, persistRead],
   );
 
   const startPlanFromSilentProgress = useCallback(
