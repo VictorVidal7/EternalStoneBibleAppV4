@@ -22,6 +22,7 @@ import {
   Animated,
   Platform,
   RefreshControl,
+  StatusBar,
 } from 'react-native';
 // ♿ Dynamic-type: cap OS font-scale on this screen's chrome (reading content
 // lives in the reader, which stays uncapped). See src/lib/a11y/fontScale.ts.
@@ -262,7 +263,12 @@ export default function HomeScreen() {
   );
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [chapterProgress, setChapterProgress] = useState(0);
+  // R9-438 — read in the render, not stored by loadHomeData: the focus effect
+  // runs an old loadHomeData whose getChapterProgress closes over the
+  // progress map of its render, so the % froze at the value from mount.
+  const chapterProgress = lastRead
+    ? getChapterProgress(lastRead.book, lastRead.chapter.toString())
+    : 0;
   const [savedCounts, setSavedCounts] = useState({
     favorites: 0,
     notes: 0,
@@ -384,6 +390,24 @@ export default function HomeScreen() {
       loadHomeData();
     }, [selectedVersion.id, achievementService, servicesInitialized]),
   );
+
+  // R9-621 — Home's background follows the APP theme (white in light), and
+  // nobody set the status bar: white clock and icons on white. Mounted only
+  // while focused. Only the reader mounts its own StatusBar (it follows the
+  // reading theme); any other screen on top (another tab, a root Stack
+  // screen) mounts none and falls back to the default white icons, which is
+  // right: their gradient headers are dark in both themes. No global style
+  // in app/_layout.tsx for the same reason.
+  const [screenFocused, setScreenFocused] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      setScreenFocused(true);
+      return () => setScreenFocused(false);
+    }, []),
+  );
+  const statusBar = screenFocused ? (
+    <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+  ) : null;
 
   useEffect(() => {
     setSavedCounts(prev => ({
@@ -525,15 +549,6 @@ export default function HomeScreen() {
         highlights: highlightsCount,
       });
 
-      // Get chapter progress if available
-      if (progress) {
-        const currentProgress = getChapterProgress(
-          progress.book,
-          progress.chapter.toString(),
-        );
-        setChapterProgress(currentProgress);
-      }
-
       // Get user stats
       if (achievementService && servicesInitialized) {
         const stats = await achievementService.getUserStats();
@@ -632,6 +647,7 @@ export default function HomeScreen() {
           styles.container,
           {backgroundColor: celestialTheme.colors.background},
         ]}>
+        {statusBar}
         <LinearGradient
           colors={
             celestialTheme.colors.backgroundGradient as [
@@ -747,6 +763,7 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
+      {statusBar}
       {/* Gradiente de fondo */}
       <LinearGradient
         colors={
