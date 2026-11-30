@@ -13,8 +13,11 @@ import SearchScreen from '../app/(tabs)/search';
 import type {BibleVerse} from '../src/types/bible';
 
 const mockRouterPush = jest.fn();
+// ONE object, like the real `useRouter()` (R9-159): a fresh one per render
+// would hide a `useCallback` that is missing a dependency.
+const mockRouter = {push: mockRouterPush};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({push: mockRouterPush}),
+  useRouter: () => mockRouter,
 }));
 
 jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));

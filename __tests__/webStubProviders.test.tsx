@@ -609,8 +609,11 @@ describe('Previously-crashing web routes, with only the stub providers mounted',
   };
   const mockPush = jest.fn();
   const mockBack = jest.fn();
+  // ONE object, like the real `useRouter()` (R9-159): a fresh one per render
+  // would hide a `useCallback` that is missing a dependency.
+  const mockRouter = {push: mockPush, back: mockBack};
   jest.mock('expo-router', () => ({
-    useRouter: () => ({push: mockPush, back: mockBack}),
+    useRouter: () => mockRouter,
     useLocalSearchParams: () => mockSearchParams,
     useFocusEffect: (cb: () => void | (() => void)) => {
       const ReactLib = require('react');

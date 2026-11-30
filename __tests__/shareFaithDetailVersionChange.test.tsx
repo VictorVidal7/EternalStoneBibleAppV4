@@ -15,8 +15,11 @@ import MethodDetailScreen from '../app/features/share-faith/methods/[id]';
 import ObjectionDetailScreen from '../app/features/share-faith/objections/[id]';
 
 let mockParams: Record<string, string> = {};
+// ONE object, like the real `useRouter()` (R9-159): a fresh one per render
+// would hide a `useCallback` that is missing a dependency.
+const mockRouter = {push: jest.fn(), back: jest.fn(), replace: jest.fn()};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({push: jest.fn(), back: jest.fn(), replace: jest.fn()}),
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
   Stack: {Screen: () => null},
 }));

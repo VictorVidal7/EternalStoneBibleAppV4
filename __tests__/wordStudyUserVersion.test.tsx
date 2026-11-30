@@ -13,8 +13,11 @@ import {render, screen, act} from '@testing-library/react-native';
 import WordStudyScreen from '../app/(tabs)/features/word-study';
 
 let mockParams: Record<string, string> = {strongs: 'G2962'};
+// ONE object, like the real `useRouter()` (R9-159): a fresh one per render
+// would hide a `useCallback` that is missing a dependency.
+const mockRouter = {push: jest.fn(), back: jest.fn()};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({push: jest.fn(), back: jest.fn()}),
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
 }));
 jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));

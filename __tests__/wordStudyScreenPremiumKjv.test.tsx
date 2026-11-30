@@ -31,8 +31,11 @@ const activeEntitlementInfo = {
 };
 const noEntitlementInfo = {entitlements: {active: {}, all: {}}};
 
+// ONE object, like the real `useRouter()` (R9-159): a fresh one per render
+// would hide a `useCallback` that is missing a dependency.
+const mockRouter = {push: jest.fn(), back: jest.fn()};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({push: jest.fn(), back: jest.fn()}),
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => ({
     strongs: 'G25',
     version: 'RVR1960',

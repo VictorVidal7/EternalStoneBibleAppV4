@@ -11,8 +11,11 @@ import {render, screen} from '@testing-library/react-native';
 
 const mockEs = require('../src/i18n/translations').translations.es;
 
+// ONE object, like the real `useRouter()` (R9-159): a fresh one per render
+// would hide a `useCallback` that is missing a dependency.
+const mockRouter = {push: jest.fn(), back: jest.fn(), replace: jest.fn()};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({push: jest.fn(), back: jest.fn(), replace: jest.fn()}),
+  useRouter: () => mockRouter,
   useFocusEffect: () => undefined,
 }));
 const mockIcons: string[] = [];
