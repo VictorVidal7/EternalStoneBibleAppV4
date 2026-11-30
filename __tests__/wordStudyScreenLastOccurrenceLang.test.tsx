@@ -33,8 +33,11 @@ const mockPurchases = Purchases as unknown as {
 
 // No `version` param — reproduces the reported bug (a stale/missing deep-link
 // param, or any id `BIBLE_VERSIONS` doesn't recognize).
+// ONE object, like the real `useRouter()` (R9-159): a fresh one per render
+// would hide a `useCallback` that is missing a dependency.
+const mockRouter = {push: jest.fn(), back: jest.fn()};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({push: jest.fn(), back: jest.fn()}),
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => ({strongs: 'H3665'}),
 }));
 

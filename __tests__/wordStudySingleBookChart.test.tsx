@@ -20,8 +20,13 @@ const mockPurchases = Purchases as unknown as {
 };
 
 const mockRouterPush = jest.fn();
+// ONE object, like the real `useRouter()` (R9-159): a fresh one per render
+// would hide a `useCallback` that is missing a dependency.
+const mockRouter = {
+  push: (...args: unknown[]) => mockRouterPush(...args),
+};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({push: (...args: unknown[]) => mockRouterPush(...args)}),
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => ({strongs: 'G2316', version: 'RVR1960'}),
 }));
 

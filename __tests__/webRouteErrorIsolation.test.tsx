@@ -30,10 +30,14 @@ var mockSlotChild: {current: React.ComponentType} = {current: () => null};
 var mockCapturedStackProps: Record<string, unknown> | null = null;
 // eslint-disable-next-line no-var
 var mockRouterReplace = jest.fn();
+// ONE object, like the real `useRouter()` (R9-159): a fresh one per render
+// would hide a `useCallback` that is missing a dependency.
+// eslint-disable-next-line no-var
+var mockRouter = {push: jest.fn()};
 
 jest.mock('expo-router', () => ({
   Slot: () => require('react').createElement(mockSlotChild.current),
-  useRouter: () => ({push: jest.fn()}),
+  useRouter: () => mockRouter,
   usePathname: () => mockPathname,
   router: {replace: (...args: unknown[]) => mockRouterReplace(...args)},
   Stack: Object.assign(
