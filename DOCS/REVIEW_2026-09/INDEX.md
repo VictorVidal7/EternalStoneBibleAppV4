@@ -620,3 +620,9 @@ además su detalle en `detail/`. Desde la 142, una línea por sesión:
   fusionados (aplicados), 26 esperan al emulador, 4 algo externo y 14 en la lista para Victor (15 puntos, con el
   borrador de las 11 citas de Niños), que contestó el mismo día: acepta 8, cierra `R9-682`, aprueba el contenido (va
   a la ola 5) y sube `R9-499` y `R9-691` a P2. P1 + P2 = 6; 75 abiertos de 710. Detalle: `detail/S194-triaje-p3.md`.
+- **Sesión 195 — 2026-11-30.** La ola 5 del método rápido (rama `fix/s195-ola5`, sin push): 15 carriles, el arnés en
+  cinco y 18 correcciones (Opus 5.5; C1 y C9, Fable 5.2), 14 revisores (Fable: E, F, I y N) y un sondeador; un ensayo
+  de merge; 17 ramas mergeadas, HEAD `109475a6`. Cierran 38 abiertos y pasan a arreglados `R9-432` y `R9-438`;
+  `R9-503` EN PARTE; `R9-692` medida y abierta; `R9-159` espera C12f. Nuevos: `R9-712` y `R9-713` (P2, arreglados en
+  la ola) y `R9-714` a `R9-727` (P3). P1 + P2 de 6 a 4; 51 abiertos de 727. Nada medido en vivo. Detalle:
+  `detail/S195-ola5.md`.
