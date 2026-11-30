@@ -262,7 +262,12 @@ export default function HomeScreen() {
   );
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [chapterProgress, setChapterProgress] = useState(0);
+  // R9-438 — read in the render, not stored by loadHomeData: the focus effect
+  // runs an old loadHomeData whose getChapterProgress closes over the
+  // progress map of its render, so the % froze at the value from mount.
+  const chapterProgress = lastRead
+    ? getChapterProgress(lastRead.book, lastRead.chapter.toString())
+    : 0;
   const [savedCounts, setSavedCounts] = useState({
     favorites: 0,
     notes: 0,
@@ -524,15 +529,6 @@ export default function HomeScreen() {
         notes: notesCount,
         highlights: highlightsCount,
       });
-
-      // Get chapter progress if available
-      if (progress) {
-        const currentProgress = getChapterProgress(
-          progress.book,
-          progress.chapter.toString(),
-        );
-        setChapterProgress(currentProgress);
-      }
 
       // Get user stats
       if (achievementService && servicesInitialized) {
