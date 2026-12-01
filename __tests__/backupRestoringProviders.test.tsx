@@ -642,6 +642,67 @@ describe('R9-284: ReadingPlanProgressContext', () => {
     },
   );
 
+  it.each(['multiSet en vuelo', 'turno'] as const)(
+    'si fallo una escritura de antes, la recarga compara con el disco y no con la memoria (%s)',
+    async caso => {
+      // En disco, nt-30 con 1 a 5. Antes del respaldo se marca el dia 6 y
+      // su escritura falla (memoria 1 a 6, disco 1 a 5). El respaldo no trae
+      // planes; durante el respaldo se borra nt-30.
+      const PK = '@reading_plan_progress';
+      AS.__INTERNAL_MOCK_STORAGE__[PK] = JSON.stringify({
+        'nt-30': {completedDays: [1, 2, 3, 4, 5], startedAt: R},
+      });
+      render(
+        <ReadingPlanProgressProvider>
+          <Capture />
+        </ReadingPlanProgressProvider>,
+      );
+      await vueltas();
+      const ms = AS.multiSet.getMockImplementation()!;
+      let fallarUna = true;
+      AS.multiSet.mockImplementation(
+        (pairs: Array<[string, string]>, cb?: unknown) => {
+          if (fallarUna && pairs.length === 1 && pairs[0][0] === PK) {
+            fallarUna = false;
+            return encolar(() => Promise.reject(new Error('lleno')));
+          }
+          return ms(pairs, cb);
+        },
+      );
+      try {
+        await act(async () => {
+          await plan!.toggleDay('nt-30', 6);
+        });
+        await vueltas();
+      } finally {
+        AS.multiSet.mockImplementation(ms);
+      }
+      const antes = {
+        memoria: plan!.getCompletedDays('nt-30'),
+        disco: JSON.parse(disco(PK)!)['nt-30'].completedDays,
+      };
+      await respaldoConEdicion(
+        caso,
+        respaldo({}, {chapterProgressMap: {John: {'3': 100}}}),
+        () => plan!.clearPlanProgress('nt-30'),
+      );
+      await vueltas();
+
+      // Con la entrada de antes tomada de la memoria (1 a 6), la que leia la
+      // recarga (1 a 5, la del disco) parecia restaurada y ganaba: nt-30
+      // volvia con 1 a 5 aunque se borro y el respaldo no lo traia.
+      expect({
+        antes,
+        progreso: JSON.parse(disco(PK)!),
+        nt30: plan!.getCompletedDays('nt-30'),
+      }).toEqual({
+        antes: {memoria: [1, 2, 3, 4, 5, 6], disco: [1, 2, 3, 4, 5]}, // CONTROL
+        progreso: {},
+        nt30: [],
+      });
+    },
+  );
+
   const prov = (n: number) =>
     Object.fromEntries(
       Array.from({length: n}, (_, i) => [`20:${i + 1}`, true as const]),

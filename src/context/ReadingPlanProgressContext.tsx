@@ -220,11 +220,12 @@ function progressEntries(map: ProgressMap): ProgressMap {
  * over the entry the reload reads (the restored one). Laid as a whole, the
  * entry edited in the window took the restored days of that plan with it:
  * the backup's [1..10] plus day 11 marked meanwhile ended as [1, 11].
- * `before` is the entry from before the window (the first edit's) and
+ * `before` is the entry in memory before the window (the first edit's) and
  * `entry` the edited one now. If the reload reads no entry for the plan, or
- * one equal to `before` (nothing was restored for it: the backup lacks the
- * map, brought one that is not a map, or its `multiSet` failed), `entry`
- * stands whole, a removal too (`editedStands`). Otherwise:
+ * one equal to the disk's from before the window (nothing was restored for
+ * it: the backup lacks the map, brought one that is not a map, or its
+ * `multiSet` failed), `entry` stands whole, a removal too (`editedStands`).
+ * Otherwise:
  *  - `days`: each day marked (true) or unmarked (false), the last one wins,
  *    is laid over the restored entry, so an unmarked day leaves it; and the
  *    start the first mark gave a plan that had none (`startedAt`), for a
@@ -296,21 +297,29 @@ function sameEntry(a: PlanProgress | undefined, b: PlanProgress | undefined) {
 
 /**
  * Whether the entry edited in the window stands over what the reload read:
- * when it read none (a plan the backup lacks), or the very entry from before
- * the window (the backup did not write the map, wrote one that is not a map,
- * or its `multiSet` failed): nothing was restored for that plan.
+ * when it read none (a plan the backup lacks), or the very entry the disk
+ * held before the window (`disk`: the backup did not write the map, wrote
+ * one that is not a map, or its `multiSet` failed): nothing was restored for
+ * that plan.
  */
-function editedStands(restored: PlanProgress | undefined, rec: HeldPlan) {
-  return !restored || sameEntry(restored, rec.before);
+function editedStands(
+  restored: PlanProgress | undefined,
+  disk: PlanProgress | undefined,
+) {
+  return !restored || sameEntry(restored, disk);
 }
 
-/** The entry for a plan once `rec` is laid over `restored` (undefined: none). */
+/**
+ * The entry for a plan once `rec` is laid over `restored` (undefined: none);
+ * `disk` is the plan's entry on the disk before the window.
+ */
 function layHeldPlan(
   id: string,
   restored: PlanProgress | undefined,
   rec: HeldPlan,
+  disk: PlanProgress | undefined,
 ): PlanProgress | undefined {
-  if (!restored || editedStands(restored, rec)) return rec.entry ?? undefined;
+  if (!restored || editedStands(restored, disk)) return rec.entry ?? undefined;
   if (rec.kind === 'restoredWins') return restored;
   // The days were marked over the edited entry's duration: over another one
   // their numbers are other chapters, and laid there they filled days never
@@ -363,6 +372,11 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
   // stays unread: the next writer tries again.
   const unreadRef = useRef(false);
   const rereadRef = useRef<Promise<void> | null>(null);
+  // R9-284 — the plans map as last read from the disk or written to it
+  // (null: never read). Memory is not the disk: after a write that failed,
+  // the reload read the disk's older entry, other than memory's, took it for
+  // a restored one, and undid a removal made in the window.
+  const diskProgressRef = useRef<ProgressMap | null>(null);
   // R9-284 — from the moment a backup is about to write until its reload
   // reads the disk, neither map is written (as the memory deck does,
   // R9-278): a write could run after the backup's `multiSet` and its reload
@@ -397,6 +411,7 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
     // The disk answered: a map that doesn't parse is already lost, and
     // re-reading it would not bring it back.
     unreadRef.current = false;
+    diskProgressRef.current = {};
     // R9-411 — only a plain object is a map: a `null` (a hand-edited or
     // foreign backup) made every reader of the map throw, Home first, on
     // every launch. What doesn't parse, or isn't a map, reads as empty; and
@@ -405,6 +420,7 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
       const parsed = progressEntries(parseMap<ProgressMap>(rawProgress));
       setProgress(parsed);
       progressRef.current = parsed;
+      diskProgressRef.current = parsed;
     }
     if (rawRead) {
       const parsed = parseMap<ReadChaptersMap>(rawRead);
@@ -444,6 +460,7 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
     }
     try {
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      diskProgressRef.current = next;
     } catch (err) {
       logger.error('Could not save reading plan progress', err as Error, {
         component: 'ReadingPlanProgress',
@@ -472,6 +489,10 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
   useEffect(
     () =>
       subscribeBackupRestored(() => {
+        // Nothing is written in the window: what the disk held before it,
+        // also a write asked before it that ended in it (null: never read;
+        // then the entry in memory at the plan's first edit stands for it).
+        const disk = diskProgressRef.current;
         void hydrateFromStorage().then(read => {
           const held = heldRef.current;
           heldRef.current = null;
@@ -485,8 +506,9 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
           if (held.progress.size > 0) {
             const next = {...progressRef.current};
             for (const [id, rec] of held.progress) {
-              if (editedStands(next[id], rec)) kept.add(id);
-              const entry = layHeldPlan(id, next[id], rec);
+              const before = disk ? disk[id] : rec.before;
+              if (editedStands(next[id], before)) kept.add(id);
+              const entry = layHeldPlan(id, next[id], rec, before);
               if (entry) next[id] = entry;
               else delete next[id];
             }
