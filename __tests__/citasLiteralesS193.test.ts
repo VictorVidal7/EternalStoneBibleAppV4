@@ -245,6 +245,13 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
       {es: '(19:10)', en: '(19:10)'},
     ],
     [
+      // S199 dC3: WEB writes «the sun of righteousness», lower-case.
+      'Malaquías, `christ` (4:2)',
+      (lang: 'es' | 'en') => getBookIntro(39, lang)?.christ ?? '',
+      [[39, 4, 2]],
+      {es: '(4:2)', en: '(4:2)'},
+    ],
+    [
       'Datos, `bind-as-sign` (Dt 6:8)',
       (lang: 'es' | 'en') =>
         translations[lang].bibleFacts.items['bind-as-sign'].detail,

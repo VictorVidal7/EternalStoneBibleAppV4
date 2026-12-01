@@ -978,7 +978,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'Closes the OT with a dialogue between God and his apathetic people. It announces the sending of Elijah the prophet before the day of the LORD (4:5) — then 400 years of silence.',
       keyVerses: ['3:6', '3:10', '4:2'],
       christ:
-        'It promises the messenger who prepares the way and the «Sun of righteousness» (4:2): John the Baptist and Christ (Matt 11:10).',
+        'It promises the messenger who prepares the way and the «sun of righteousness» (4:2): John the Baptist and Christ (Matt 11:10).',
     },
   },
 
