@@ -763,8 +763,12 @@ async function requestLogIn(
  * before: (a) the anonymous id had the extras, read when the logIn was asked
  * (requestLogIn); (b) the SDK was still on that anonymous id: it started on
  * one (startedAnonymous) and no logIn had answered before this one; (c) the
- * logIn did not bring the extras; (d) the account is still in session (the
- * rule of X1: never restore for someone who did not ask).
+ * logIn did not bring the extras; (d) the account is still in session AND
+ * RevenueCat still answers for it (answeredUid; the rule of X1: never
+ * restore for someone who did not ask). The session alone is not enough: ana,
+ * beto, ana while ana's first logIn was writing to disk puts ana back in
+ * session with the SDK still on beto, and the restore went out as beto
+ * (beto kept the ofrenda, ana saw beto's answer).
  *
  * It runs inside requestLogIn, so inside the link in flight: a purchase or a
  * «Restaurar» tapped meanwhile waits for it (settleSessionLink), and it is a
@@ -782,7 +786,7 @@ async function restoreAfterLogIn(
   try {
     if (isEntitlementActive(customerInfo)) return;
     if (!(await (startedAnonymous ?? Promise.resolve(false)))) return;
-    if (sessionUid !== uid) return;
+    if (sessionUid !== uid || answeredUid !== uid) return;
     await withTimeout(
       () =>
         keepAsLiveRestore(

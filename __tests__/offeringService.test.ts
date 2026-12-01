@@ -4676,6 +4676,41 @@ describe('R9-135 N — la compra del id anonimo vuelve tras un logIn que no une 
     expect(w.restoredAs).toEqual([]);
   });
 
+  // Revisor de dR135, hallazgo 1 (sonda S3). (d) solo con sessionUid no
+  // alcanzaba: ana, beto, ana mientras el primer logIn de ana escribe a disco,
+  // y el restore silencioso salia como beto (el SDK estaba en beto), que no
+  // esta en sesion; beto se quedaba la ofrenda y ana veia la foto de beto.
+  it('T8b — ana, beto, ana mientras el primer logIn de ana escribe a disco: ningun restore como beto, que no pidio', async () => {
+    const w = await boughtAsAnonymous();
+    const disk = SecureStore as unknown as {deleteItemAsync: jest.Mock};
+    let releaseDisk: () => void = () => undefined;
+    disk.deleteItemAsync.mockImplementationOnce(
+      () => new Promise<void>(res => (releaseDisk = () => res())),
+    );
+    const first = linkUser('ana');
+    await settle();
+    expect(w.user).toBe('ana'); // CONTROL: el logIn de ana contesto
+    setSessionAccount(null);
+    await linkUser('beto');
+    expect(w.user).toBe('beto'); // CONTROL: beto contesto
+    setSessionAccount(null);
+    const releaseAna = holdLogIn(w);
+    const again = linkUser('ana'); // ana en sesion; su logIn, en vuelo
+    releaseDisk();
+    await settle();
+    await settle();
+
+    expect(w.restoredAs).toEqual([]); // antes: ['beto']
+    releaseAna();
+    await first;
+    await again;
+    await settle();
+
+    expect(w.restoredAs).toEqual([]);
+    expect(w.customers.beto).toBeUndefined(); // beto no se quedo la ofrenda
+    expect(getLastKnownEntitlement()).toBe(false); // ana no ve la foto de beto
+  });
+
   it('T9 — isAnonymous() rechaza en initialize(): ningun restore', async () => {
     const w = world(ANON);
     sdk.isAnonymous.mockRejectedValueOnce(new Error('native'));
