@@ -999,3 +999,71 @@ describe('R9-719 — the passage-move re-read keeps only the drafts of its own p
     expect(bigIdeaOnScreen()).toBe(`${RANGE_SAVED} +`);
   }, 60000);
 });
+
+/**
+ * R9-737 (revisor 9, hallazgo 2) — `prepTableScreenNotesRefocus` and
+ * `prepTableScreenRestoreSignal` measure these two returns with a mocked
+ * `useFocusEffect`. Here, the focus of expo-router itself: the Mesa tells a
+ * real return (the focus count moves) from a passage move under the focused
+ * Mesa, which alone keeps typed drafts (R9-719).
+ *
+ * The other screen writes with `savePrepNote` and no restore signal: the
+ * signal's own re-read repaints the drafts without any focus (R9-602).
+ */
+describe('R9-737 — a real return puts the disk on screen, typed on or not (expo-router focus)', () => {
+  /** Typed on «Idea central», written by the debounce (the drafts stay `edited`), then «Historial». */
+  async function typeAndLeave() {
+    await mountMesaAndType();
+    await pastTheDebounce();
+    // Control: on disk, and the field still shows it.
+    expect((await getPrepNotes(KEY)).sections.bigIdea).toBe(TYPED);
+    expect(bigIdeaOnScreen()).toBe(TYPED);
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(HISTORY_FREE));
+    });
+    await screen.findByText('historial');
+  }
+
+  async function comeBack() {
+    await act(async () => {
+      router.back();
+    });
+    await screen.findByText('Juan 3:16');
+    await drain();
+  }
+
+  it('back from the bank, which appended to the section typed on: what it appended is on screen and stays on disk', async () => {
+    await typeAndLeave();
+    const appended = `${TYPED}\nEl reloj y el relojero`;
+    await savePrepNote(KEY, 'bigIdea', appended, undefined, 'expository');
+    await comeBack();
+    // A Mesa that took the return for a passage move: «Lo guardado, y lo
+    // tecleado después», the illustration unseen.
+    expect(bigIdeaOnScreen()).toBe(appended);
+
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(BIG_IDEA), `${appended} fin`);
+    });
+    await pastTheDebounce();
+    expect((await getPrepNotes(KEY)).sections.bigIdea).toBe(`${appended} fin`);
+  }, 60000);
+
+  it('back from a restore made meanwhile over the section typed on: the restored text is on screen, and a blur keeps it on disk', async () => {
+    await typeAndLeave();
+    const restored = 'Lo restaurado';
+    await savePrepNote(KEY, 'bigIdea', restored, undefined, 'expository');
+    await comeBack();
+    // A Mesa that took the return for a passage move: the typed text.
+    expect(bigIdeaOnScreen()).toBe(restored);
+
+    await act(async () => {
+      fireEvent(screen.getByLabelText(BIG_IDEA), 'blur');
+    });
+    await drain();
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(BIG_IDEA), `${restored} +`);
+    });
+    await pastTheDebounce();
+    expect((await getPrepNotes(KEY)).sections.bigIdea).toBe(`${restored} +`);
+  }, 60000);
+});
