@@ -57,8 +57,9 @@ let writeQueue: Promise<void> = Promise.resolve();
 
 /** Read-modify-write the whole map through the shared queue. */
 function mutate(fn: (map: PrepSeriesMap) => PrepSeriesMap): Promise<void> {
-  // R9-59 — the account of the key `prepKey` gives (see there). R9-275 —
-  // `prepWrite` may send the write to the Mesa «sin cuenta».
+  // R9-59 — the account of the key `prepKey` gives (see there), save the two
+  // detours of `prepWrite`: R9-330 (behind an adoption, to the adopted
+  // account) and R9-275 (to the Mesa «sin cuenta»).
   const key = prepKey(PREP_SERIES_KEY);
   const run = async (resolved: string) => {
     const raw = await AsyncStorage.getItem(resolved);

@@ -43,12 +43,15 @@
  * went with the key. R9-273 — the restore of a backup writes the Mesa too,
  * and takes the same turn (`prepMultiSet`).
  *
- * R9-275 — a write goes to the account of the key `prepKey` gave it (see
- * there), and that account may be deleted while it waits (the restore
- * resolves its key before writing SQLite). Once its Mesa was given back, a
- * store's write goes where that Mesa went (the Mesa «sin cuenta»), and the
- * restore's is written and then given back by the same join as that Mesa.
- * Before, both landed under the deleted uid, which nothing reads again.
+ * A write goes to the account of the key `prepKey` gave it (see there), with
+ * two exceptions, in this order. R9-330 — a store's write asked for the Mesa
+ * «sin cuenta» that waits behind the join of an adoption may go to the
+ * adopted account instead (see `adopted`). R9-275 — the account a write goes
+ * to may be deleted while it waits (the restore resolves its key before
+ * writing SQLite). Once its Mesa was given back, a store's write goes where
+ * that Mesa went (the Mesa «sin cuenta»), and the restore's is written and
+ * then given back by the same join as that Mesa. Before, both landed under
+ * the deleted uid, which nothing reads again.
  *
  * The backup exports and restores the Mesa of the account signed in, so a
  * backup made by one account does not carry another's (R9-59).
@@ -67,6 +70,10 @@ import {
   STORE_CLAIM_KEY,
   storeOwnerAccount,
 } from '@lib/sync/localStoreOwner';
+import {
+  LAST_ACCOUNT_KEY,
+  lastAccountBelievesOwner,
+} from '@lib/sync/lastAccount';
 
 export const PREP_KEYS = [
   '@prep_notes',
@@ -117,15 +124,77 @@ export function prepKeyFor(base: string, uid: string | null): string {
  * the same as the keys' unless a state comes from then until that work is done
  * (R9-385; see `migrateLegacyPrep`). Without
  * `managePrepAccount` (no `AuthProvider`), always at the call. A write goes to
- * the account of that key even if it waits behind others, except R9-275: if that
- * account's Mesa was given back by the time the write's turn comes, a store's
- * write goes to the Mesa «sin cuenta» instead (`prepWrite`), and the
- * restore's is written to the account all the same and then given back
- * (`prepMultiSet`).
+ * the account of that key even if it waits behind others, with two
+ * exceptions. R9-330: a store's write with the key of the Mesa «sin cuenta»
+ * may go to the account that adopted it, when the join that finished right
+ * after the key was taken emptied that key (`adopted`); the key notes when it
+ * was taken for that. R9-275: if the account a write goes to had its Mesa
+ * given back by the time the write's turn comes, a store's write goes to the
+ * Mesa «sin cuenta» instead (`prepWrite`), and the restore's is written to the
+ * account all the same and then given back (`prepMultiSet`).
  */
 export function prepKey(base: string): Promise<string> {
-  if (!markKnown) return Promise.resolve(prepKeyFor(base, account));
-  return known.then(() => prepKeyFor(base, account));
+  // R9-330 — when the key is taken (see `adopted`).
+  const taken: KeyTaken = {moves: 0, joins: 0};
+  const take = () => {
+    taken.moves = accountMoves;
+    taken.joins = adoptionJoins;
+    return prepKeyFor(base, account);
+  };
+  const key = markKnown ? known.then(take) : Promise.resolve(take());
+  keysTaken.set(key, taken);
+  return key;
+}
+
+/**
+ * R9-330 — a write asked with the key of the Mesa «sin cuenta» that waits
+ * behind the join of `adoptNoAccountPrep` wrote in that key once the join had
+ * emptied it: the entry was split between the two Mesas (its new section in
+ * the Mesa «sin cuenta», the rest in the account's), and an edit of a series
+ * found nothing there and was lost. Such a write goes to the account that
+ * adopted the Mesa when four things hold: that adoption's join is the first
+ * to finish after the write's key was taken (`adoptionJoins` counts them; a
+ * join that fails counts none, and the next one that finishes is the first);
+ * that join left the key with nothing (removed, or never there); no later
+ * adoption's join left it with nothing again before the write's turn (only
+ * the last join that emptied a key is kept); and the account did not move
+ * from the adoption's ask until the key was taken (a sign-out after asking it
+ * begins another Mesa «sin cuenta»: what is written there stays). A key taken
+ * before the adoption was asked follows it all the same (an account may come
+ * in between). Otherwise the write stays in its key, the Mesa «sin cuenta»:
+ * - no join finished after its key was taken: a write whose key is taken
+ *   after the join, before `setPrepAccount(uid)`, is not behind it;
+ * - the next join left an entry in that key (the same passage in both Mesas,
+ *   R9-269): every write stays, also that of an entry it moved, even if a
+ *   later join empties the key;
+ * - the next join emptied it, and another adoption emptied it again before
+ *   the write's turn (with the turn held, Ana adopts and signs out, then Beto
+ *   adopts): it does not follow the later one into another person's Mesa,
+ *   and the entry stays split, as before R9-330.
+ * Then R9-275 applies to where it goes (`prepWrite`). A key that did not come
+ * from `prepKey` is not followed.
+ */
+type KeyTaken = {moves: number; joins: number};
+const keysTaken = new WeakMap<Promise<string>, KeyTaken>();
+/** R9-330 — how many times the account moved (`setPrepAccount`). */
+let accountMoves = 0;
+/** R9-330 — how many adoptions' joins finished. */
+let adoptionJoins = 0;
+/** R9-330 — per key of the Mesa «sin cuenta», the last join that emptied it. */
+const adoptedKeys = new Map<
+  string,
+  {uid: string; join: number; moves: number}
+>();
+
+/** R9-330 — the account a write of `resolved` follows, if any (see above). */
+function adopted(resolved: string, taken: KeyTaken | undefined) {
+  const last = adoptedKeys.get(resolved);
+  return last &&
+    taken &&
+    last.join === taken.joins + 1 &&
+    taken.moves <= last.moves
+    ? last.uid
+    : null;
 }
 
 /** The account of a Mesa key (null: the Mesa «sin cuenta», or not a Mesa key). */
@@ -150,8 +219,9 @@ let turn: Promise<void> = Promise.resolve();
  * (R9-320: `prepWrite` gives the key it resolved; R9-323: `giveBack`, the
  * account it gives back; R9-334: `prepMultiSet`, the keys it writes, and
  * R9-342 which restore it is; the joins, nothing). R9-321 — a write's key is not
- * always the key it writes: when the turn comes, R9-275 may send the write to
- * the Mesa «sin cuenta». Only tests read it.
+ * always the key it writes: when the turn comes, R9-330 may send a write of
+ * the Mesa «sin cuenta» to the account that adopted it, and R9-275 may send
+ * the write to the Mesa «sin cuenta». Only tests read it.
  */
 const waiting = new Set<{what?: string}>();
 function oneAtATime<T>(fn: () => Promise<T>, what?: string): Promise<T> {
@@ -172,21 +242,27 @@ function oneAtATime<T>(fn: () => Promise<T>, what?: string): Promise<T> {
  * R9-269 — a store's read-modify-write of its key (from `prepKey`: see there
  * when it is taken), one at a time with the joins. The key is awaited
  * first: it may wait for the first auth state's work (see `prepKey`), whose
- * join takes a turn. R9-275 —
- * if that account's Mesa was given back by the time the turn comes, the write
- * goes to the Mesa «sin cuenta», where its entries went: it edits them there.
+ * join takes a turn. Where it writes is decided when the turn comes, in this
+ * order. R9-330 — a write with a key of the Mesa «sin cuenta» that waited
+ * behind an adoption's join may go to the adopted account (when: see
+ * `adopted`). R9-275 — then, if the Mesa of the account it goes to was given
+ * back by the time the turn comes, the write goes to the Mesa «sin cuenta»,
+ * where its entries went: it edits them there.
  */
 export async function prepWrite(
   key: Promise<string>,
   fn: (key: string) => Promise<void>,
 ): Promise<void> {
   const resolved = await key;
+  const taken = keysTaken.get(key);
   return oneAtATime(() => {
-    const uid = keyAccount(resolved);
+    // R9-330 — first where an adoption took the Mesa «sin cuenta»; then R9-275.
+    const target = prepKeyFor(resolved, adopted(resolved, taken));
+    const uid = keyAccount(target);
     return fn(
       uid && givenBack.has(uid)
-        ? resolved.slice(0, resolved.length - uid.length - 1)
-        : resolved,
+        ? target.slice(0, target.length - uid.length - 1)
+        : target,
     );
   }, resolved);
 }
@@ -302,6 +378,7 @@ export async function setPrepAccount(uid: string | null): Promise<void> {
   const moves = uid !== account;
   if (moves) tellAccount('leaving');
   account = uid;
+  if (moves) accountMoves++;
   if (moves) tellAccount('changed');
   if (firstState) {
     firstState = false;
@@ -345,15 +422,27 @@ async function migrateLegacyPrep(): Promise<boolean> {
     // empty for whoever wrote it, and there for the other at its sign-in.
     // An unknown owner is none recorded: the account signed in takes it or,
     // with none, it stays the Mesa «sin cuenta» (below, and the header).
-    // The two in ONE read: this work's turns are counted on (R9-370, R9-385),
+    // R9-763 — nor are the two keys agreeing on an account that is not the
+    // last one that signed in here (`LAST_ACCOUNT_KEY`, the rule of R9-740
+    // that `AuthContext` and the sync engine read): a later claim never
+    // landed, and the Mesa went to the account before. Unknown, as above.
+    // The keys in ONE read: this work's turns are counted on (R9-370, R9-385),
     // and a second read would be one more for a state to come in between.
     const read = new Map(
-      await AsyncStorage.multiGet([STORE_CLAIM_KEY, LOCAL_STORE_OWNER_KEY]),
+      await AsyncStorage.multiGet([
+        STORE_CLAIM_KEY,
+        LOCAL_STORE_OWNER_KEY,
+        LAST_ACCOUNT_KEY,
+      ]),
     );
     const claimed = read.get(STORE_CLAIM_KEY) ?? null;
     const marker = read.get(LOCAL_STORE_OWNER_KEY) ?? null;
+    const last = read.get(LAST_ACCOUNT_KEY) ?? null;
     const owner =
-      claimed !== null && claimed !== marker ? null : storeOwnerAccount(marker);
+      (claimed !== null && claimed !== marker) ||
+      !lastAccountBelievesOwner(marker, last)
+        ? null
+        : storeOwnerAccount(marker);
     if (!owner) return true;
     await oneAtATime(() => joinPrep(null, owner));
     await AsyncStorage.setItem(MIGRATED_KEY, '1');
@@ -373,9 +462,9 @@ async function migrateLegacyPrep(): Promise<boolean> {
  */
 async function moveUnownedPrep(): Promise<void> {
   try {
-    await oneAtATime(() => {
+    await oneAtATime(async () => {
       const owner = account;
-      return owner ? joinPrep(null, owner) : Promise.resolve();
+      if (owner) await joinPrep(null, owner);
     });
     await AsyncStorage.setItem(MIGRATED_KEY, '1');
   } catch (error) {
@@ -388,8 +477,14 @@ async function moveUnownedPrep(): Promise<void> {
 
 /** A sign-in that keeps the local data: the Mesa «sin cuenta» joins `uid`'s. */
 export async function adoptNoAccountPrep(uid: string): Promise<void> {
+  // R9-330 — the writes behind this join follow it (see `adopted`).
+  const moves = accountMoves;
   try {
-    await oneAtATime(() => joinPrep(null, uid));
+    await oneAtATime(async () => {
+      const empty = await joinPrep(null, uid);
+      const join = ++adoptionJoins;
+      for (const key of empty) adoptedKeys.set(key, {uid, join, moves});
+    });
   } catch (error) {
     logger.warn('Failed to bring the Mesa into the account', {
       error: String(error),
@@ -526,9 +621,11 @@ async function joinPrep(
   from: string | null,
   to: string | null,
   sourceGoes = false,
-) {
+): Promise<string[]> {
   const pairs: Array<[string, string]> = [];
   const gone: string[] = [];
+  // R9-330 — `from`'s keys left with nothing: removed, or never there.
+  const absent: string[] = [];
   for (const base of PREP_KEYS) {
     const fromKey = prepKeyFor(base, from);
     const toKey = prepKeyFor(base, to);
@@ -536,6 +633,7 @@ async function joinPrep(
       AsyncStorage.getItem(fromKey),
       AsyncStorage.getItem(toKey),
     ]);
+    if (fromRaw == null) absent.push(fromKey);
     const source = asMap(fromRaw);
     if (!source) continue;
     const target = toRaw == null ? {} : asMap(toRaw);
@@ -566,6 +664,7 @@ async function joinPrep(
   // The joined copies first: a process that dies between the two keeps both.
   if (pairs.length > 0) await AsyncStorage.multiSet(pairs);
   if (gone.length > 0) await AsyncStorage.multiRemove(gone);
+  return [...absent, ...gone];
 }
 
 export function __resetPrepAccountForTests(): void {
@@ -579,6 +678,9 @@ export function __resetPrepAccountForTests(): void {
   waiting.clear();
   noteTurn = Promise.resolve();
   givenBack.clear();
+  accountMoves = 0;
+  adoptionJoins = 0;
+  adoptedKeys.clear();
 }
 
 /**
