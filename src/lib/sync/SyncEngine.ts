@@ -3978,6 +3978,23 @@ export class SyncEngine {
       const withinWindow = Math.abs(localTs - remoteTs) < CONFLICT_WINDOW_MS;
       const materialFields = adapter.getMaterialFields?.() ?? [];
 
+      // R9-255 (S199) — a write of this device older than both this copy and
+      // the local one lost to them, whatever comes below (LWW, a conflict):
+      // the local copy got past it without replacing it in the queue. That is
+      // a copy applied while the queue was unread, in a process that died
+      // before the drop of its entry reached disk (dropped in memory only,
+      // `queueTouched`): after the restart the old entry joins, and pushed it
+      // took the cloud back below what this phone holds, without a conflict
+      // (revPila C1), or under the one this copy raises. Its copy comes again
+      // because the cursor did not reach disk then (see `advanceCursor`).
+      // Every other queued write of the doc is the local copy or newer
+      // (`upsertQueueEntry` replaces it; a restored one carries the local
+      // copy's clock), so nothing else is dropped here. A newer copy that
+      // applies drops what is older than itself below (R9-126 option C).
+      this.dropQueuedOlderThan(adapter.collection, id, {
+        updatedAt: Math.min(localTs, remoteTs),
+      });
+
       // R9-189 — a copy of this device's own is no conflict, within the
       // window too: the echo of a write the queue replaced while it was being
       // pushed (both went up, R9-184) came back less than 30 s from the local
@@ -4092,19 +4109,8 @@ export class SyncEngine {
       }
 
       if (remoteTs <= localTs) {
-        // LWW: local is at least as fresh, ignore the remote change.
-        // R9-255 (S199) — but a write of this device older than this copy
-        // lost to it too, as when the copy applies (R9-126 option C): the
-        // local copy got past that write without replacing it in the queue.
-        // That is a copy applied while the queue was unread, in a process
-        // that died before the drop of its entry reached disk (the entry was
-        // dropped in memory only, `queueTouched`): after the restart the old
-        // entry joins, and pushed it took the cloud back below what this
-        // phone holds, without a conflict (revPila C1). Its copy comes again
-        // because the cursor did not reach disk then (see `advanceCursor`).
-        // Every other queued write of the doc is the local copy or newer
-        // (`upsertQueueEntry` replaces it), so nothing else is dropped here.
-        this.dropQueuedOlderThan(adapter.collection, id, data);
+        // LWW: local is at least as fresh, ignore the remote change. (R9-255
+        // — a queued write older than this copy left the queue above.)
         return true;
       }
     }

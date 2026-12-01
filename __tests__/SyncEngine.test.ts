@@ -18554,6 +18554,49 @@ describe('S199 (R9-705 / R9-255) — la cola sin leer toda la sesión, y el proc
       e2.stop();
     });
 
+    it('lo mismo con la edición dentro de 30 s de la copia del otro: el conflicto (falso, sin las marcas) se muestra, y la entrada vieja no sube', async () => {
+      const uid = 'uid-s199-ventana';
+      const T = Date.now() - 3 * HORA;
+      const made = await sembrar(uid, T, [['n1', 'vieja', T + MIN]]);
+      await procesoQueMuere({
+        uid,
+        adapter: made.adapter,
+        lecturas: COLGADA,
+        op: async e => {
+          fireRemote(uid, [
+            copia('n1', 'del otro', Date.now() - 10 * 1000),
+            copia('doc-b', 'b', T + HORA),
+          ]);
+          await drain();
+          editarSinRed(e, made.localStore, 'n1');
+        },
+      });
+      const desde = mockDocSets.length;
+      const {e2, local} = await procesoSiguiente(
+        uid,
+        made.localStore,
+        material,
+      );
+      expect({
+        nube: await nube(uid, ['n1']),
+        local: local.get('n1')?.value ?? null,
+        subidas: subidasDesde(uid, desde),
+        // Las marcas de R9-663 no llegaron al disco (la cola sin leer): la
+        // copia del otro, re-bajada, se pregunta (R9-738, un conflicto falso,
+        // no uno perdido).
+        conflictos: e2
+          .__getConflictsForTests()
+          .map(c => [c.localVersion.value, c.remoteVersion.value]),
+      }).toEqual({
+        // Sin la caída en la rama del conflicto: la nube «vieja», n1 subida.
+        nube: {n1: 'del otro'},
+        local: 'editada',
+        subidas: [],
+        conflictos: [['editada', 'del otro']],
+      });
+      e2.stop();
+    });
+
     it('la cola leída tarde en la sesión: el cursor del disco espera al lote siguiente que lo mueve', async () => {
       plazosFalsos();
       const uid = 'uid-s199-tarde';
