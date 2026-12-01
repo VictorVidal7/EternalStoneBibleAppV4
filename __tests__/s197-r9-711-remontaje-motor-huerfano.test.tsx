@@ -379,6 +379,63 @@ it('R9-711: start() sobre el motor del árbol desmontado (deleteAccount lo captu
   second.unmount();
 });
 
+it('R9-711: una edición que llega al motor del árbol desmontado antes de que exista otro llega al disco, y el motor nuevo la sube', async () => {
+  const sets = {n: 0};
+  mockSet = () => {
+    sets.n += 1;
+    return new Promise<void>(() => {});
+  };
+  const first = render(fullTree());
+  await authEvent(mockCurrentUser);
+  await settle();
+  // La pantalla del capítulo: `const engine = getSyncEngine()`, un await de
+  // SQLite, y después `engine.queueWrite`.
+  const captured = getSyncEngine()!;
+  engines.push(captured);
+  first.unmount();
+  mockAuthListeners.length = 0;
+  act(() => {
+    captured.queueWrite('favorites', 'fav-tarde', {
+      id: 'fav-tarde',
+      updatedAt: 3000,
+    });
+  });
+  await settle();
+  const diskAfterEdit = await queuedIds();
+  const second = render(fullTree());
+  await authEvent(mockCurrentUser);
+  await settle();
+  const newEngine = app.engine!;
+  engines.push(newEngine);
+  expect({
+    diskAfterEdit,
+    pushes: sets.n,
+    pending: newEngine.getState().pendingWrites,
+  }).toEqual({diskAfterEdit: ['fav-tarde'], pushes: 1, pending: 1});
+  second.unmount();
+});
+
+it('R9-711: una edición sin sesión en el mismo turno que el desmontaje (su escritura se aplaza) llega al disco', async () => {
+  mockSet = () => new Promise<void>(() => {});
+  const first = render(fullTree());
+  await authEvent(mockCurrentUser);
+  await settle();
+  const oldEngine = app.engine!;
+  engines.push(oldEngine);
+  await authEvent({uid: 'anon-1', isAnonymous: true});
+  await settle();
+  expect(oldEngine.getActiveUid()).toBeNull();
+  act(() => {
+    oldEngine.queueWrite('favorites', 'fav-anon', {
+      id: 'fav-anon',
+      updatedAt: 6000,
+    });
+    first.unmount();
+  });
+  await settle();
+  expect(await queuedIds()).toEqual(['fav-anon']);
+});
+
 /** StrictMode monta, desmonta y vuelve a montar el MISMO provider (como Fast
  *  Refresh): el efecto limpia con `dispose()` y vuelve con `revive()`. */
 function StrictTree({on}: {on: boolean}) {

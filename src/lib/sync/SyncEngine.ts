@@ -552,7 +552,12 @@ export interface QueuedRestore {
   release(): void;
 }
 
+/** R9-711 — engines created in this JS process (see `SyncEngine.disposed`). */
+let enginesCreated = 0;
+
 export class SyncEngine {
+  /** R9-711 — this engine's place among those created (see `disposed`). */
+  private readonly createdAs = ++enginesCreated;
   private adapters = new Map<string, AnyAdapter>();
   private listeners = new Set<SyncEngineListener>();
   /** Active firestore listener teardowns, keyed by collection. */
@@ -564,10 +569,14 @@ export class SyncEngine {
   /**
    * R9-711 — set by `dispose()` (its `SyncEngineProvider` unmounted: the
    * Activity is recreated and the app mounts again in the same JS process,
-   * with a new provider and a new engine). From then on `persistQueue` writes
-   * nothing: the queue key is shared, and a push of this engine that came
-   * back after the unmount wrote its own queue over the new engine's. And
-   * `start()` does nothing (it would open the listeners again).
+   * with a new provider and a new engine). Once a newer engine was created,
+   * `persistQueue` writes nothing: the queue key is shared, and a push of this
+   * engine that came back after the unmount wrote its own queue over the new
+   * engine's. Until then this one still writes (a write that reaches it late,
+   * from a caller that captured it, or deferred past the unmount): no engine
+   * read the disk after it, and the next one reads what it wrote (AsyncStorage
+   * runs its calls in order). And `start()` does nothing (it would open the
+   * listeners again).
    * `revive()` clears it (the same provider mounts again: Fast Refresh).
    */
   private disposed = false;
@@ -2139,7 +2148,7 @@ export class SyncEngine {
    *  (R9-668: `queueRestored` has to know; nobody else asks). */
   private async persistQueue(force = false): Promise<boolean> {
     // R9-711 — see `disposed`.
-    if (this.disposed) return false;
+    if (this.disposed && this.createdAs !== enginesCreated) return false;
     const uid = this.uid;
     // R9-208 — a table this session could not read is read again before
     // anything is written (see `ownUnread`): this write may drop from the
