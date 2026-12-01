@@ -697,8 +697,10 @@ describe('R9-728 vecino — the verse being read aloud and its karaoke word, no 
       );
     }
     // Control (revisor 14 on L4): with NO highlight, the over-highlight
-    // branch must not apply — the speaker icon and the word's tint keep the
-    // reading theme's `audioHighlight`, never `onHighlight` / no tint.
+    // branch must not apply — the word's tint keeps the reading theme's
+    // `audioHighlight` (never no tint), and so does the speaker icon wherever
+    // that gold reaches 3:1 on the row (never `onHighlight`). Where it does
+    // not, R9-755 swaps it for an ink that does (measured below).
     const expected = resolveReaderTheme(
       theme!.colors,
       mockReaderTheme as ReaderTheme,
@@ -706,7 +708,12 @@ describe('R9-728 vecino — the verse being read aloud and its karaoke word, no 
     );
     const icons = r.queryAllByTestId('icon-volume-high');
     const iconColor = icons[0]?.props.iconColor;
-    if (icons.length !== 1 || iconColor !== expected.audioHighlight) {
+    const goldReads =
+      contrastRatio(layer(expected.audioHighlight, ground), ground) >= 3;
+    if (
+      icons.length !== 1 ||
+      (goldReads && iconColor !== expected.audioHighlight)
+    ) {
       out.push(
         `${label} icon ${String(iconColor)} (x${icons.length}) != ${expected.audioHighlight}`,
       );
@@ -826,6 +833,56 @@ describe('R9-756 — an idle verse number and its reference link reach 4.5:1', (
             `${label} ${what} ${ink} on ${hex(ground)}=${ratio.toFixed(2)}`,
           );
         }
+      }
+    });
+    expect(count).toBe(40);
+    expect(under).toEqual([]);
+    r.unmount();
+  });
+});
+
+describe('R9-755 — the verse being read, no highlight, is marked by an icon that reaches 3:1', () => {
+  afterEach(() => {
+    mockAudioIdx = -1;
+  });
+
+  it('with no word reported by the voice engine, every one of the 40 reading surfaces', async () => {
+    mockRows = [];
+    // No word boundary: the underlined karaoke word depends on the engine,
+    // so the speaker icon is the one mark of the verse being read.
+    mockKaraokeChar = -1;
+    mockAudioIdx = 0;
+    const r = render(<Screen />);
+    await settle();
+    const under: string[] = [];
+    let count = 0;
+    await everyReadingSurface(r, async label => {
+      count++;
+      const expected = resolveReaderTheme(
+        theme!.colors,
+        mockReaderTheme as ReaderTheme,
+        theme!.isDark,
+      );
+      const icons = r.queryAllByTestId('icon-volume-high');
+      const ink = icons[0]?.props.iconColor as string | undefined;
+      // The icon's ink comes from the reading theme (no fixed colour).
+      const themeInks = [
+        expected.audioHighlight,
+        expected.primary,
+        expected.primaryDark,
+        expected.text,
+      ];
+      if (icons.length !== 1 || !ink || !themeInks.includes(ink)) {
+        under.push(`${label} icon ${String(ink)} (x${icons.length})`);
+        return;
+      }
+      // Its real ground: the reading ground with the row's tint on top.
+      const ground = groundOf(icons[0] as unknown as Node);
+      const ratio = contrastRatio(layer(ink, ground), ground);
+      if (ratio < 3) {
+        under.push(
+          `${label} icon ${ink} on ${hex(ground)}=${ratio.toFixed(2)}`,
+        );
       }
     });
     expect(count).toBe(40);

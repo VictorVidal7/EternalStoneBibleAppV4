@@ -724,6 +724,23 @@ export default function VerseReadingScreen() {
         return false;
       }
     }) ?? effectiveColors.text;
+  // R9-755 — the speaker icon of the verse being read (no highlight
+  // underneath) is what marks it: its text and number keep `text` (R9-728),
+  // so it must reach 3:1 (WCAG 1.4.11) on the row. `audioHighlight` where it
+  // does; else the accent ink. The legacy gold measured 2.00:1 on every
+  // light app theme under «system».
+  const readIconInk = (() => {
+    try {
+      return contrastRatio(
+        effectiveColors.audioHighlight,
+        effectiveColors.background,
+      ) >= 3
+        ? effectiveColors.audioHighlight
+        : accentInk;
+    } catch {
+      return accentInk;
+    }
+  })();
 
   // Whether the *reading* surface is dark. Drives the floating selection bar
   // so its `effectiveColors.text` stays legible when the reading theme
@@ -2685,8 +2702,9 @@ export default function VerseReadingScreen() {
               // takes the reading theme's own `text` ink, not
               // `audioHighlight`: gold on the reading ground measured 2.00:1
               // («system», every light app theme), 4.19 paper, 4.17 musgo.
-              // What still marks it: the speaker icon and the underlined
-              // karaoke word (only while the voice engine reports words).
+              // What still marks it: the speaker icon, 3:1 or more on the row
+              // (`readIconInk`, R9-755), and the underlined karaoke word
+              // (only while the voice engine reports words).
               // The row's gold tint (`verseBeingRead`) is nearly invisible
               // (1.04-1.13 against a quiet row; revisor K2, S198).
               const textStyle = {
@@ -2900,7 +2918,7 @@ export default function VerseReadingScreen() {
                           color={
                             userHighlight
                               ? effectiveColors.onHighlight
-                              : effectiveColors.audioHighlight
+                              : readIconInk
                           }
                         />
                       </View>
