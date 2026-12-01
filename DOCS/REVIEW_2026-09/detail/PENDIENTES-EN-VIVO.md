@@ -5,8 +5,8 @@ dice qué mirar y de qué hallazgo viene. Se tacha con la sesión que lo midió.
 
 ## De la 188b
 
-- Pegar, el aviso a 2,0 y en español, el paseo de `R9-498` («(2/2)» arriba), «Reabrir», la Mesa y el toast de
-  `R9-415` (ya con host desde `f3591bac`). Detalle: `detail/S188-revision-del-diff-s187.md`.
+- Pegar, el aviso a 2,0 y en español, el paseo de `R9-498` («(2/2)» arriba), «Reabrir», la Mesa y ~~el toast de
+  `R9-415` (ya con host desde `f3591bac`)~~ (medido en la 194g con el disco lleno de verdad: el aviso con el editor abierto y la nota a la vista; `detail/S194g-emulador.md` §9). Detalle: `detail/S188-revision-del-diff-s187.md`.
 
 ## Esperando algo externo
 
@@ -161,7 +161,7 @@ Detalle: `detail/S192-ola3.md`; las líneas, en `_scratch/S192-informes.md`.
   `detail/S192e-emulador.md` §4); SIN medir: la edición a mano en el diario entre dos guardados; ~~`R9-500`, el atrás del sistema en la
   intro con texto escrito y el diálogo sobre el Modal~~ (medido en la 192e: se sostiene; «Seguir aquí» cortado,
   `R9-675`); `R9-455`, los chips de rareza en los 5 temas.
-- **Contenido bíblico (carril 21):** `R9-505`, la notificación (el cuerpo en español pasó de 76 a 90 caracteres);
+- **Contenido bíblico (carril 21):** ~~`R9-505`, la notificación (el cuerpo en español pasó de 76 a 90 caracteres)~~ (medido en la 194g, en español: entera al desplegar; `detail/S194g-emulador.md` §11, `_scratch/S194g/c1-notif-top.png`; en inglés, sin medir);
   `R9-504`, el Salmo 51 en su sección nueva; `R9-490`, la escena 1 en pantalla y en voz alta; `R9-527`, `R9-523`,
   `R9-539` y `R9-540`, las tarjetas, y el `context` más corto de 1 Reyes en el estudio compartido y en la Mesa.
 - **Audio (carriles 17 y 17b):** `R9-656`, la lectura real de SQLite con un cambio de versión y con «Escuchar desde
@@ -208,8 +208,9 @@ midió en aparato. La sesión que lo mide: `_scratch/S194e-PROMPT.md`.
 - **`R9-686` (X4):** el orden nativo de `getAppUserID()` frente a `restorePurchases()`. El arreglo de D2 supone que el
   SDK lee el id al preguntar (por lectura, `RNPurchasesModule.java:268-270`). Revisarlo en cada subida de
   `react-native-purchases`.
-- **`R9-690` (N-1):** el relleno de versiones de notas en un teléfono con muchas notas sin versión: cuánto suma al
-  arranque (medido solo en `node:sqlite`).
+- ~~**`R9-690` (N-1):** el relleno de versiones de notas en un teléfono con muchas notas sin versión: cuánto suma al
+  arranque (medido solo en `node:sqlite`).~~ (medido en la 194g: unos 5,7 s en CADA arranque en frío con 2000 notas sin
+  coincidencia; `detail/S194g-emulador.md` §4, `_scratch/S194g/sembrado-*.txt`)
 - **CI (Linux), tras el push:** `R9-63` y `R9-172`, `dailyIndexDst.test.ts` cambia la zona del proceso por `vm` (solo
   Windows); las suites del canje que simulan `firebase-admin` (`RedeemCodeSheetEndToEnd.test.tsx`,
   `giftCodeRedeemClientContract.test.ts`).
@@ -227,8 +228,8 @@ midió en aparato. La sesión que lo mide: `_scratch/S194e-PROMPT.md`.
   sube otra vez en la sesión siguiente.
 - **Pantallas (carril 4):** `R9-661`, el diálogo sobre el reproductor flotante y el atrás de Android; `R9-662`, la
   navegación en el teléfono; `R9-672`, que el orden de «Recientes» no cambie.
-- **Notas (carril 5):** `R9-56`, el `ALTER TABLE` sobre un `bible.db` con notas reales y sobre la web (wa-sqlite); la
-  línea «📝 Notes: version filled for N…» en logcat; el merge real de Firestore con el trío, con un aparato viejo; la
+- **Notas (carril 5):** `R9-56`, el `ALTER TABLE` sobre un `bible.db` con notas reales y sobre la web (wa-sqlite); ~~la
+  línea «📝 Notes: version filled for N…» en logcat~~ (medido en la 194g, §4); el merge real de Firestore con el trío, con un aparato viejo; la
   imagen para compartir de verdad; «Juan 3:16-18» junto a los dos botones en un teléfono angosto; restaurar un
   respaldo viejo de verdad; lectio entre un cambio de versión y la recarga del versículo.
 - **Planes y Juntos (carriles 6 y 6b):** `R9-146`, la muerte real del proceso entre dos `setItem`; `R9-653` y
@@ -239,13 +240,14 @@ midió en aparato. La sesión que lo mide: `_scratch/S194e-PROMPT.md`.
   en frío y en caliente; 7-1, el paso del rango con una base lenta; 7-3, un cambio de cuenta real con la Mesa montada,
   y una compra o revocación con la Mesa abierta; `R9-63`, el widget y la notificación diaria con cambio de hora.
 - **Contenido (carriles 8 y 8b):** las tarjetas «Sobre este libro» de Números, Malaquías, 2 Timoteo y Judas (Judas
-  `christ` pasa de 104 a 196 caracteres); la etiqueta de Dan–Beerseba sin comillas en Datos y en el dato del día;
+  `christ` pasa de 104 a 196 caracteres); la etiqueta de Dan–Beerseba sin comillas en Datos y ~~en el dato del día~~ (medido en la 194g: «Hoy · De Dan a Beerseba» el 2026-12-05, §11);
   `R9-489`, la caja en pantalla (la columna del número, cinco versículos, letra grande, tema oscuro) y «Abrir en la
   Biblia» del samaritano, que abre en Lucas 10:25; `R9-450`, el PDF real con la interfaz en inglés.
-- **Carril 9:** `R9-674`, la repro de la 192e tras el merge con el carril 7; `R9-675`, primero «Seguir
-  aquí» a 1,0, después «Importar y reemplazar», «Cambiar a 365 días», «Seguir editando», «Eliminar cuenta» (y en
-  inglés), a 1,0 y al máximo; `R9-676`, a 2,0 «MX$119.00» en una línea y cuánto asoma la lista, «Procesando…» con el
-  «Cerrar», y pantallas más cortas que 952 dp.
+- **Carril 9:** `R9-674`, la repro de la 192e tras el merge con el carril 7; ~~`R9-675`, primero «Seguir
+  aquí» a 1,0, después «Importar y reemplazar»~~, «Cambiar a 365 días», ~~«Seguir editando», «Eliminar cuenta» (y en
+  inglés), a 1,0 y al máximo~~ (medido en la 194g: PASA y `R9-675` se cierra; «Cambiar a 365 días», sin medir; `detail/S194g-emulador.md` §5);
+  ~~`R9-676`, a 2,0 «MX$119.00» en una línea y cuánto asoma la lista~~ (medido en la 194g: una línea, 182 dp), «Procesando…» con el
+  «Cerrar», ~~y pantallas más cortas que 952 dp~~ (medido en la 194g: a unos 800 dp y 2,0 asoma 46 dp; §5).
 - **Dinero (carriles 3, 10, 11, 12 y 13):**
   - `R9-666`, el orden real entre la respuesta de un restore o de `getCustomerInfo` y un `logIn` pedido después; si
     el listener del SDK real repone lo que se descarta;
@@ -254,7 +256,7 @@ midió en aparato. La sesión que lo mide: `_scratch/S194e-PROMPT.md`.
     sale, porque los temporizadores de JS se pausan; sale ~1,5 s justo después de «Payment successful» y llega
     «Gracias»; cancelar Play devuelve los montos; tocar «Cerrar» en esa ventana, sin medir; `detail/S194f-emulador.md`
     §1, `_scratch/S194f/r135b-4-tira.png`); el toast con la hoja cerrada y otro modal abierto;
-    que un `purchasePackage` real llegue a colgarse; a qué cliente va el recibo de una compra tardía (`R9-679`);
+    que un `purchasePackage` real llegue a colgarse (194g: matar Play da `StoreProblemError` y vuelven los montos, no se provoca; `detail/S194g-emulador.md` §7); a qué cliente va el recibo de una compra tardía (`R9-679`);
   - `R9-651`, el endpoint desplegado; qué handler corre hoy en producción; la transacción real de Firestore y
     RevenueCat; el plazo de 8 s contra el límite real de la función; en vivo: ~~canjear, `list` dice `DELIVERED`~~ (medido en la 194e),
     ~~revocar, reintentar («ya fue canjeado» y sin premium)~~ (revocado en el panel el 2026-11-30; medido en la 194f:
@@ -298,7 +300,7 @@ El triaje mandó 26 P3 al emulador; qué se mide de cada uno está en `detail/S1
 14; dinero, 7; pantallas y lo demás, 5). Los que ya estaban arriba (`R9-705`, `R9-706`, `R9-707`, `R9-686`, `R9-679`,
 `R9-680`, `R9-684`, `R9-690`, `R9-675`, `R9-676`, `R9-550`) no se repiten. Nuevos en esta lista: `R9-177`, `R9-205`,
 `R9-211`, `R9-213`, `R9-240` (con `R9-201`), `R9-284`, `R9-520`, `R9-595`, `R9-596`, `R9-597`, `R9-598`, `R9-619`,
-`R9-633`, `R9-695` y `R9-709`. Varios dicen «si no aparece, aceptar»: la marca la pone la sesión que lo mida.
+`R9-633`, `R9-695` (medido en la 194g: no se cuelga; error de tienda y vuelven los montos; `detail/S194g-emulador.md` §7) y `R9-709`. Varios dicen «si no aparece, aceptar»: la marca la pone la sesión que lo mida.
 
 ## De la ola 5 (sesión 195)
 
@@ -395,14 +397,15 @@ y en «No mirado» de los revisores (`rev*-parcial.md`). Todo está en `fix/s197
 en aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero lo que pierde datos.
 
 - **Pierde datos:**
-  - **La Mesa (H y L5, `R9-719`; Hx, el vecino de `R9-721`):** teclear en un pasaje, ir al banco (o a Historial) y
+  - ~~**La Mesa (H y L5, `R9-719`; Hx, el vecino de `R9-721`):** teclear en un pasaje, ir al banco (o a Historial) y
     volver; después mover el pasaje con la Mesa abierta y seguir tecleando → los campos y el disco → en el regreso real
     se ve lo del banco Y lo tecleado; al mover, lo tecleado queda (el orden real de los dos efectos de foco: en jest con
     expo-router corre primero el de foco). Abrir un rango vacío, elegir «narrativa» y teclear apenas abre → al
     aterrizar la carga, la plantilla elegida y lo tecleado siguen a la vista (la carga lenta no se provoca a mano; si se
-    ve, mirar también el disco).
-  - **Nota con el libro «Juan» (E, `R9-714`):** importar un respaldo editado a mano con una nota en «Juan 3:16» (libro
-    en español) → el lector en Juan 3:16 → la nota se ve, y se puede editar sin error.
+    ve, mirar también el disco).~~ (medido en la 194g: PASA; mover CON un guardado pendiente no se acierta a mano;
+    `detail/S194g-emulador.md` §3, `_scratch/S194g/r719-*.png`, `mesa-narrativa.png`)
+  - ~~**Nota con el libro «Juan» (E, `R9-714`):** importar un respaldo editado a mano con una nota en «Juan 3:16» (libro
+    en español) → el lector en Juan 3:16 → la nota se ve, y se puede editar sin error.~~ (medido en la 194g: PASA; `detail/S194g-emulador.md` §8)
   - **Marcas de procedencia (J, `R9-663` y `R9-689`):** dos aparatos con la misma cuenta; A edita, B la recibe; forzar
     el cierre de B y reabrirlo; A vuelve a editar → B → sin tarjeta de conflicto (las marcas sobrevivieron al reinicio en
     el AsyncStorage nativo). Control: B edita sin red entre las dos y reabre → SÍ hay conflicto.
@@ -431,17 +434,19 @@ en aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero l
     como seleccionado; un valor viejo inválido muestra el aviso. La cita de la tarjeta con hueco → «Juan 3:16,18».
   - **La hoja «Agregar a colección» (D, `R9-718`):** abrir la hoja en un versículo, teclear un nombre sin enviar,
     cerrar y abrirla en otro versículo → el campo → vacío (Modal real).
-  - **La hoja de ofrenda con letra grande (L3, `R9-676`):** letra del sistema a 2,0 → la intro (~24 dp por línea), la
+  - ~~**La hoja de ofrenda con letra grande (L3, `R9-676`):** letra del sistema a 2,0 → la intro (~24 dp por línea), la
     leyenda (~20) y la lista → la lista asoma más de 49 dp; a 1,0 la hoja igual que antes; con la escala no lineal de
-    Android 14, que la letra topada a 1,2× no desentone con el resto de la app.
+    Android 14, que la letra topada a 1,2× no desentone con el resto de la app.~~ (medido en la 194g: PASA, 182 dp; a unos
+    800 dp, 46 dp; `detail/S194g-emulador.md` §5, `_scratch/S194g/r676-*.png`)
   - **«Reintentar» en la Mesa (H, `R9-723`):** con la carga de la Mesa en error (no hay camino a mano conocido; si se
     ve) → el botón → tamaño táctil (el revisor 8 sospecha menos de 48 dp) y colores del tema; tocarlo carga.
 - **Lo demás:**
   - **El aviso del idioma en web (G y Gx, `R9-730`):** en Chromium, con WEB apartada (el corte de `R9-724` b de la 196),
     pasar la interfaz a inglés → el toast → una vez, 6 s, «isn't available right now ... Reload the page to try again»;
     se sigue leyendo en RVR1960. Volver a español y a inglés → avisa otra vez; un cambio de idioma normal → sin aviso.
-  - **El arranque con muchas notas (E, `R9-690`):** un teléfono con unas 2000 notas, primer arranque tras actualizar →
-    el tiempo hasta Inicio → no más lento que antes (jest no mide disco ni expo-sqlite).
+  - ~~**El arranque con muchas notas (E, `R9-690`):** un teléfono con unas 2000 notas, primer arranque tras actualizar →
+    el tiempo hasta Inicio → no más lento que antes (jest no mide disco ni expo-sqlite).~~ (medido en la 194g: NO PASA en el
+    peor caso, unos 5,7 s más en cada arranque; lo decide Victor; `detail/S194g-emulador.md` §4)
 
 ## De la sesión 198 (terminar la ola 6)
 
@@ -450,15 +455,19 @@ y en «No mirado» de los revisores (`rev*-parcial.md`). En `fix/s198-ola6` (HEA
 aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero lo que pierde datos.
 
 - **Pierde datos:**
-  - **El motor huérfano (S2x y S2xc, `R9-711`):** cerrar sesión y volver a entrar, y recrear la Activity (girar con
+  - ~~**El motor huérfano (S2x y S2xc, `R9-711`):** cerrar sesión y volver a entrar, y recrear la Activity (girar con
     «No conservar actividades», o cambiar el tema del sistema) → logcat (`Running main rootTag` con el mismo pid) y la
-    nube → un solo juego de listeners; una edición hecha justo al recrear llega a la nube.
+    nube → un solo juego de listeners; una edición hecha justo al recrear llega a la nube.~~ (medido en la 194g: PASA,
+    control + 3 ciclos con remontaje por `font_scale` (rootTag 11 a 101, mismo pid), 0 `snapshot error`; la edición al
+    recrear, en la nube; `detail/S194g-emulador.md` §2, `_scratch/S194g/logcat-r711-*.txt`)
   - **La última cuenta (P740 y P740b, `R9-740`/`R9-741`):** un AsyncStorage que rechace justo las claves del dueño y su
     `removeItem` no se provoca sin inyección; en el aparato, el control: dos cuentas que alternan en el mismo teléfono
     (procesos nuevos) → ninguna pregunta de más, cada una sube lo suyo; una instalación nueva sin pregunta.
-  - **Respaldo con valores inusables (P742 y P754, `R9-742`/`R9-754`):** importar un respaldo editado a mano con
+  - ~~**Respaldo con valores inusables (P742 y P754, `R9-742`/`R9-754`):** importar un respaldo editado a mano con
     `@together_groups` = `null` y `@custom_plans` = `[null]` → Inicio y la pantalla del plan abren; Ajustes muestra el
-    aviso de restauración parcial (texto genérico, en los dos idiomas), no una clave cruda.
+    aviso de restauración parcial (texto genérico, en los dos idiomas), no una clave cruda.~~ (medido EN PARTE en la 194g:
+    el aviso y el diálogo «Restauración parcial», sin clave cruda, en español; `detail/S194g-emulador.md` §8); SIN medir: el aviso en
+    inglés y la pantalla del plan tras importar.
 - **Pierde pantalla:**
   - **El audio tras la ✕ (P743, `R9-743`):** premium; escuchar, cerrar el reproductor con la ✕, abrir el inmersivo en
     el mismo capítulo, «Escuchar», cerrar el inmersivo → queda el mini reproductor (plegado) y se puede parar; con el
@@ -479,13 +488,26 @@ la 194g. Cada línea: qué hacer → qué mirar → qué se espera.
 - **El crash nativo al arrancar en frío (`R9-764`, P2 provisional):** N arranques en frío (`am force-stop` + `am start
 -W`; ~15 s cada uno en debug, segundos en release) contando con `adb logcat -b crash` o `dumpsys dropbox --print data_app_native_crash`: ≥100 en
   debug con Metro (~25-30 min) y ~200 con un APK release (~15 min) → ≥1 con este stack en release lo sube a P1; 0 en
-  release lo baja a P3. Sin AVD, Crashlytics: issues con `pullTransaction` / `MountingCoordinator` (`SEGV_ACCERR` en
-  `mqt_v_js`), sobre todo de release (Prueba interna). La misma medición, antes y después del arreglo, es su prueba de
+  release lo baja a P3. ~~Sin AVD, Crashlytics: issues con `pullTransaction` / `MountingCoordinator` (`SEGV_ACCERR` en
+  `mqt_v_js`), sobre todo de release (Prueba interna).~~ (mirado en la 194g: 3 eventos en 90 días, todos en emuladores;
+  ninguno en release; `detail/S194g-emulador.md` §1) La misma medición, antes y después del arreglo, es su prueba de
   regresión.
-- **El deep link en frío (sin entrada; observado en la 194e §6; A8 propone un P3):** `adb shell am force-stop
+- ~~**El deep link en frío (sin entrada; observado en la 194e §6; A8 propone un P3):** `adb shell am force-stop
 com.eternalstonebible.app` y `am start -W -a android.intent.action.VIEW -d "eternalbible://verse/Juan/3?verse=16"`
   → esperar «Chapter loaded successfully» y 3 s → el v. 16 a la vista. Si no está, bajar a mano: con el tinte de
   llegada, el desplazamiento se rindió (`app/(tabs)/verse/[book]/[chapter].tsx:1049-1054`, 10 intentos en ~1,45 s);
   sin tinte, el parámetro se perdió. Control en caliente (sin `force-stop`) y la variante del widget
   (`eternalbible://verse/John/3?verse=16`): N = 3 en frío + 1 en caliente. Si se confirma, se abre el id (P3; también
-  el toque del widget).
+  el toque del widget).~~ (medido en la 194g: 6 de 6 en frío con el v. 16 a la vista, 4 «Juan» y 2 «John»; NO se abre
+  el id; `detail/S194g-emulador.md` §10, `_scratch/S194g/dl-frio-*.png`)
+
+## De la 194g (emulador, 2026-12-01)
+
+- **Medido en la 194g** (2026-12-01, `detail/S194g-emulador.md`): `R9-711` (PASA), la Mesa de la ola 6 (`R9-719`, `R9-721`, PASA),
+  `R9-690` (NO PASA en el peor caso), `R9-675` (PASA, se cierra), `R9-676`, `R9-136` A, `R9-695` y `R9-670` sin compra,
+  `R9-742`/`R9-754` (en español) y `R9-714`, el disco lleno con `R9-415`, el deep link en frío (no se abre el id), `R9-505`
+  y Dan–Beerseba con el reloj, y Crashlytics para `R9-764`. Lo demás de las listas de arriba sigue sin medir.
+- **Nuevo de la 194g (sin entrada; para decidir):** con 2,0, la cabecera del lector parte «Siguient/e»
+  (`_scratch/S194g/b2.png`); un deep link en caliente a veces cae en Inicio o Ajustes en el primer intento (3 veces) y el
+  segundo abre; tras el salto del reloj y el reimport, Inicio mostró la racha en 1 día y «Continuar Leyendo» en Juan 2:1
+  (`_scratch/S194g/estado-final.png`). Cada uno: reproducir antes de abrir un id.
