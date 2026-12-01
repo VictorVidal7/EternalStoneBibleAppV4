@@ -1,6 +1,13 @@
 import {Stack} from 'expo-router';
 import {useEffect, useState} from 'react';
-import {View, Text, StyleSheet, LogBox, TouchableOpacity} from 'react-native';
+import {
+  AppState,
+  View,
+  Text,
+  StyleSheet,
+  LogBox,
+  TouchableOpacity,
+} from 'react-native';
 
 // React Native Firebase v22+ emits a verbose namespaced-API deprecation
 // warning on EVERY firestore/crashlytics call (collection/onSnapshot/log…),
@@ -252,22 +259,40 @@ export function AppContent() {
   // if the language or Bible version changes so the verse text stays correct.
   useEffect(() => {
     if (isLoading) return;
-    refreshDailyVerseNotifications({
-      language,
-      version: selectedVersion.id,
-    }).catch(() => {
-      // Notifications are best-effort; never block the app on them.
+    const refreshAllReminders = () => {
+      refreshDailyVerseNotifications({
+        language,
+        version: selectedVersion.id,
+      }).catch(() => {
+        // Notifications are best-effort; never block the app on them.
+      });
+      // Sprint 47 — top up the memorization review reminder window too.
+      refreshMemoryReminders({language}).catch(() => {});
+      // Sprint 95 — and the gentle prayer reminder window.
+      refreshPrayerReminders({language}).catch(() => {});
+      // Sprint 97 — and the gentle "time in the Word" devotion reminder window.
+      refreshDevotionReminders({language}).catch(() => {});
+      // Hilo profético round 3 — and the "Profecía del día" reminder window.
+      refreshPropheticReminders({language}).catch(() => {});
+      // v2 — and the "¿Sabías qué?" daily-facts reminder window.
+      refreshSabiasQueReminders({language}).catch(() => {});
+    };
+    refreshAllReminders();
+    // R9-744 — the window is 14 days; topping it up only on a cold start let
+    // it run dry for whoever kept the app alive in the background (or did
+    // not open it) for two weeks. Every return from the background tops it
+    // up too. No duplicates: each type's reschedule is cancel-then-schedule
+    // in its own queue (R9-570). No dialog: the refreshes never ask (R9-745).
+    let wentToBackground = false;
+    const sub = AppState.addEventListener('change', next => {
+      if (next === 'background') {
+        wentToBackground = true;
+      } else if (next === 'active' && wentToBackground) {
+        wentToBackground = false;
+        refreshAllReminders();
+      }
     });
-    // Sprint 47 — top up the memorization review reminder window too.
-    refreshMemoryReminders({language}).catch(() => {});
-    // Sprint 95 — and the gentle prayer reminder window.
-    refreshPrayerReminders({language}).catch(() => {});
-    // Sprint 97 — and the gentle "time in the Word" devotion reminder window.
-    refreshDevotionReminders({language}).catch(() => {});
-    // Hilo profético round 3 — and the "Profecía del día" reminder window.
-    refreshPropheticReminders({language}).catch(() => {});
-    // v2 — and the "¿Sabías qué?" daily-facts reminder window.
-    refreshSabiasQueReminders({language}).catch(() => {});
+    return () => sub.remove();
   }, [isLoading, language, selectedVersion.id]);
 
   async function initializeApp() {

@@ -4,7 +4,8 @@
  * Schedules a local notification with the curated verse of the day. Because a
  * background task can't reach the SQLite database, we resolve the verse text
  * up front and schedule one dated notification per day for the next two weeks.
- * The rolling window is topped up every time the app launches.
+ * The rolling window is topped up every time the app launches and every time
+ * it comes back from the background (R9-744, app/_layout.tsx).
  */
 
 import * as Notifications from 'expo-notifications';

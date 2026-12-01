@@ -1,0 +1,403 @@
+/**
+ * R9-744 (S197, barrido W3) — the reminders are scheduled as a 14-day window
+ * per type and were only topped up on a cold start: whoever kept the app
+ * alive in the background (or did not open it) for two weeks stopped getting
+ * them.
+ *
+ * The fix: AppContent tops the six windows up on every return from the
+ * background too (AppState), without duplicating (each type is
+ * cancel-then-schedule in its own queue, R9-570) and without asking for the
+ * permission (R9-745).
+ *
+ * Real producers: `AppContent` from `app/_layout.tsx` and the real
+ * NotificationService. Only the boundaries are simulated: expo-notifications
+ * as a stateful store, AppState's change events, bibleDB answering every
+ * verse.
+ */
+import React from 'react';
+import {act, render, waitFor} from '@testing-library/react-native';
+import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock';
+
+// ---- expo-notifications: a stateful store; every call yields a macrotask ----
+interface StoredNotification {
+  identifier: string;
+  content: {title: string; body: string; data: {type: string}};
+  trigger: {date: Date};
+}
+const mockStore = new Map<string, StoredNotification>();
+let mockNextId = 0;
+const mockTick = () => new Promise<void>(resolve => setImmediate(resolve));
+// The OS permission: mutable, like the system settings.
+let mockPermission: {granted: boolean; canAskAgain: boolean} = {
+  granted: true,
+  canAskAgain: true,
+};
+const mockGetPermissionsAsync = jest.fn(async () => {
+  await mockTick();
+  return {...mockPermission};
+});
+const mockRequestPermissionsAsync = jest.fn(async () => {
+  await mockTick();
+  return {granted: mockPermission.granted};
+});
+
+jest.mock('expo-notifications', () => ({
+  setNotificationHandler: jest.fn(),
+  setNotificationChannelAsync: async () => {
+    await mockTick();
+  },
+  scheduleNotificationAsync: async (arg: {
+    content: StoredNotification['content'];
+    trigger: StoredNotification['trigger'];
+  }) => {
+    await mockTick();
+    const identifier = `n${mockNextId++}`;
+    mockStore.set(identifier, {identifier, ...arg});
+    return identifier;
+  },
+  getAllScheduledNotificationsAsync: async () => {
+    await mockTick();
+    return [...mockStore.values()];
+  },
+  cancelScheduledNotificationAsync: async (id: string) => {
+    await mockTick();
+    mockStore.delete(id);
+  },
+  getPermissionsAsync: () => mockGetPermissionsAsync(),
+  requestPermissionsAsync: () => mockRequestPermissionsAsync(),
+  AndroidImportance: {DEFAULT: 3},
+  SchedulableTriggerInputTypes: {DATE: 'date'},
+}));
+
+jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage);
+
+jest.mock('../src/lib/database', () => ({
+  __esModule: true,
+  default: {
+    initialize: async () => undefined,
+    getVerse: async () => {
+      await mockTick();
+      return {text: 'texto WEB'};
+    },
+  },
+}));
+
+jest.mock('../src/hooks/useBibleVersion', () => ({
+  useBibleVersion: () => ({selectedVersion: {id: 'WEB'}}),
+}));
+
+const mockColors = {
+  background: '#ffffff',
+  surface: '#f8fafc',
+  text: '#0f172a',
+  textSecondary: '#475569',
+  textTertiary: '#64748b',
+  primary: '#4f46e5',
+  onPrimary: '#ffffff',
+  error: '#dc2626',
+  warning: '#f59e0b',
+  border: '#cbd5e1',
+};
+jest.mock('../src/hooks/useTheme', () => ({
+  useTheme: () => ({colors: mockColors, isDark: false}),
+}));
+jest.mock('../src/hooks/useLanguage', () => ({
+  useLanguage: () => ({
+    language: 'es',
+    t: require('../src/i18n/translations').translations.es,
+  }),
+}));
+
+// ---- The rest of AppContent's world, as in notificationRescheduleSerialized ----
+jest.mock('../src/hooks/useOnboarding', () => ({
+  useOnboarding: () => ({completed: null, complete: jest.fn()}),
+}));
+jest.mock('../src/lib/database/data-loader', () => ({
+  initializeBibleData: async () => undefined,
+}));
+jest.mock('../src/lib/cache/PredictiveCache', () => ({
+  predictiveCacheService: {
+    initialize: async () => undefined,
+    warmupCache: async () => undefined,
+    cleanup: async () => undefined,
+  },
+}));
+jest.mock('../src/lib/badges/BadgeSystem', () => ({
+  badgeSystemService: {initialize: async () => undefined},
+}));
+jest.mock('../src/lib/comparison/VersionComparison', () => ({
+  versionComparisonService: {initialize: async () => undefined},
+}));
+jest.mock('../src/widgets/WidgetTaskHandler', () => ({
+  widgetTaskHandler: {initialize: async () => undefined},
+}));
+jest.mock('../src/lib/reader/fontAssets', () => ({
+  loadReaderFonts: async () => undefined,
+}));
+jest.mock('../src/lib/offering/offeringService', () => ({
+  initialize: async () => undefined,
+}));
+jest.mock('expo-router', () => ({
+  Stack: Object.assign(() => null, {Screen: () => null}),
+}));
+jest.mock('../src/context/AccessibilityPreferencesContext', () => ({
+  AccessibilityPreferencesProvider: ({children}: {children: React.ReactNode}) =>
+    children,
+}));
+jest.mock('../src/context/ServicesContext', () => ({
+  ServicesProvider: ({children}: {children: React.ReactNode}) => children,
+}));
+const mockToast = {success: jest.fn(), warning: jest.fn(), error: jest.fn()};
+jest.mock('../src/context/ToastContext', () => ({
+  ToastProvider: ({children}: {children: React.ReactNode}) => children,
+  useToast: () => mockToast,
+}));
+jest.mock('../src/context/ToastLayer', () => ({ToastHost: () => null}));
+jest.mock('../src/lib/haptics', () => ({
+  haptics: {press: jest.fn(), tap: jest.fn()},
+}));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({top: 0, bottom: 0, left: 0, right: 0}),
+}));
+jest.mock('../src/context/ReadingProgressContext', () => ({
+  ReadingProgressProvider: ({children}: {children: React.ReactNode}) =>
+    children,
+}));
+jest.mock('../src/context/FavoritesContext', () => ({
+  FavoritesProvider: ({children}: {children: React.ReactNode}) => children,
+  useFavorites: () => ({
+    favorites: [],
+    loading: false,
+    addFavorite: jest.fn(() => Promise.resolve()),
+  }),
+}));
+jest.mock('../src/lib/migrations/retiredBookmarksMigration', () => ({
+  migrateRetiredBookmarksToFavorites: jest.fn(() => Promise.resolve()),
+}));
+jest.mock('../src/context/ReadingPlanProgressContext', () => ({
+  ReadingPlanProgressProvider: ({children}: {children: React.ReactNode}) =>
+    children,
+}));
+jest.mock('../src/context/TogetherContext', () => ({
+  TogetherProvider: ({children}: {children: React.ReactNode}) => children,
+}));
+jest.mock('../src/context/CustomPlansContext', () => ({
+  CustomPlansProvider: ({children}: {children: React.ReactNode}) => children,
+}));
+jest.mock('../src/context/ReaderPreferencesContext', () => ({
+  ReaderPreferencesProvider: ({children}: {children: React.ReactNode}) =>
+    children,
+}));
+jest.mock('../src/context/MemoryDeckContext', () => ({
+  MemoryDeckProvider: ({children}: {children: React.ReactNode}) => children,
+}));
+jest.mock('../src/context/AuthContext', () => ({
+  AuthProvider: ({children}: {children: React.ReactNode}) => children,
+  useAuth: () => ({user: null, isLoading: false}),
+}));
+jest.mock('../src/context/SyncEngineContext', () => ({
+  SyncEngineProvider: ({children}: {children: React.ReactNode}) => children,
+}));
+jest.mock('../src/components/onboarding/OnboardingScreen', () => ({
+  OnboardingScreen: () => null,
+}));
+jest.mock('../src/components/AchievementNotifications', () => ({
+  AchievementNotifications: () => null,
+}));
+jest.mock('../src/features/audio/context/AudioPlayerContext', () => ({
+  AudioPlayerProvider: ({children}: {children: React.ReactNode}) => children,
+}));
+jest.mock('../src/features/audio/components/MiniAudioPlayer', () => ({
+  MiniAudioPlayer: () => null,
+}));
+jest.mock('../src/features/audio/components/AudioResumeRestorer', () => ({
+  AudioResumeRestorer: () => null,
+}));
+jest.mock('../src/components/ScreenAwakeManager', () => ({
+  ScreenAwakeManager: () => null,
+}));
+jest.mock('../src/features/audio/components/AudioChapterAdvancer', () => ({
+  AudioChapterAdvancer: () => null,
+}));
+jest.mock('../src/features/audio/components/AudioListeningTracker', () => ({
+  AudioListeningTracker: () => null,
+}));
+jest.mock('../src/context/PremiumContext', () => ({
+  PremiumProvider: ({children}: {children: React.ReactNode}) => children,
+}));
+jest.mock('../src/context/OfferingSheetContext', () => ({
+  OfferingSheetProvider: ({children}: {children: React.ReactNode}) => children,
+}));
+jest.mock('../src/context/DonationSheetContext', () => ({
+  DonationSheetProvider: ({children}: {children: React.ReactNode}) => children,
+}));
+jest.mock('../src/components/PropheticReminderRouter', () => ({
+  PropheticReminderRouter: () => null,
+}));
+jest.mock('../src/components/ErrorBoundary', () => ({
+  ErrorBoundary: ({children}: {children: React.ReactNode}) => children,
+}));
+
+import {AppState} from 'react-native';
+import {AppContent} from '../app/_layout';
+
+const TYPES = [
+  'daily-verse',
+  'memory-reminder',
+  'prayer-reminder',
+  'devotion-reminder',
+  'prophecy-daily',
+  'sabias-que-reminder',
+] as const;
+
+const ENABLED_KEYS = [
+  '@daily_notifications_enabled',
+  '@memory_reminder_enabled',
+  '@prayer_reminder_enabled',
+  '@devotion_reminder_enabled',
+  '@prophecy_reminder_enabled',
+  '@sabias_que_reminder_enabled',
+];
+
+function ofType(type: string): StoredNotification[] {
+  return [...mockStore.values()].filter(n => n.content.data.type === type);
+}
+
+/** One window: as many notifications as distinct trigger dates. */
+function windowShape(type: string) {
+  const list = ofType(type);
+  const dates = new Set(list.map(n => n.trigger.date.getTime()));
+  return {count: list.length, distinctDates: dates.size};
+}
+
+function expectOneFullWindowPerType() {
+  for (const type of TYPES) {
+    const shape = windowShape(type);
+    expect({type, ...shape}).toEqual({
+      type,
+      count: shape.distinctDates,
+      distinctDates: shape.distinctDates,
+    });
+    expect({type, enough: shape.count >= 13}).toEqual({type, enough: true});
+  }
+}
+
+async function settle() {
+  await act(async () => {
+    for (let i = 0; i < 400; i++) await mockTick();
+  });
+}
+
+// AppState: capture the 'change' listeners to play the OS transitions.
+type ChangeHandler = (state: string) => void;
+let handlers: ChangeHandler[] = [];
+async function emit(...states: string[]) {
+  await act(async () => {
+    for (const s of states) handlers.forEach(h => h(s));
+  });
+}
+
+beforeEach(async () => {
+  mockStore.clear();
+  mockNextId = 0;
+  mockPermission = {granted: true, canAskAgain: true};
+  mockRequestPermissionsAsync.mockClear();
+  mockGetPermissionsAsync.mockClear();
+  await mockAsyncStorage.clear();
+  await mockAsyncStorage.multiSet(ENABLED_KEYS.map(k => [k, 'true']));
+  handlers = [];
+  jest
+    .spyOn(AppState, 'addEventListener')
+    .mockImplementation((type: string, handler: unknown) => {
+      const h = handler as ChangeHandler;
+      if (type === 'change') handlers.push(h);
+      return {
+        remove: () => {
+          handlers = handlers.filter(x => x !== h);
+        },
+      } as ReturnType<typeof AppState.addEventListener>;
+    });
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
+/** AppContent past its loading gate, with the cold-start windows in place. */
+async function renderPastColdStart() {
+  const utils = render(<AppContent />);
+  await waitFor(() =>
+    expect(mockGetPermissionsAsync.mock.calls.length).toBeGreaterThanOrEqual(
+      TYPES.length,
+    ),
+  );
+  await settle();
+  expectOneFullWindowPerType();
+  return utils;
+}
+
+describe('R9-744 — the 14-day window and the return to the foreground (real AppContent)', () => {
+  it('two weeks in the background (the window ran dry): coming back tops every type up again', async () => {
+    await renderPastColdStart();
+    // Every scheduled notification has fired: nothing is left.
+    mockStore.clear();
+
+    await emit('background', 'active');
+    await settle();
+
+    expectOneFullWindowPerType();
+    expect(mockRequestPermissionsAsync).not.toHaveBeenCalled();
+  });
+
+  it('two quick returns in a row: still ONE window per type (no duplicates)', async () => {
+    await renderPastColdStart();
+    const scheduledAtColdStart = mockNextId;
+
+    await emit('background', 'active', 'background', 'active');
+    await settle();
+
+    // Both returns rescheduled (more alarms were asked), and one window survives.
+    expect(mockNextId).toBeGreaterThan(scheduledAtColdStart);
+    expectOneFullWindowPerType();
+    expect(mockRequestPermissionsAsync).not.toHaveBeenCalled();
+  });
+
+  it('the permission revoked while away: coming back asks nothing and empties; given back, the next return schedules again', async () => {
+    await renderPastColdStart();
+
+    // The user turns the app's notifications off in the system settings.
+    mockPermission = {granted: false, canAskAgain: true};
+    await emit('background', 'active');
+    await settle();
+
+    expect(mockRequestPermissionsAsync).not.toHaveBeenCalled();
+    for (const type of TYPES) {
+      expect({type, left: ofType(type).length}).toEqual({type, left: 0});
+    }
+    for (const key of ENABLED_KEYS) {
+      expect({key, value: await mockAsyncStorage.getItem(key)}).toEqual({
+        key,
+        value: 'true',
+      });
+    }
+
+    // ...and turns them back on: the next return brings the reminders back.
+    mockPermission = {granted: true, canAskAgain: true};
+    await emit('background', 'active');
+    await settle();
+
+    expectOneFullWindowPerType();
+    expect(mockRequestPermissionsAsync).not.toHaveBeenCalled();
+  });
+
+  it('control: once unmounted, a return to the foreground schedules nothing', async () => {
+    const {unmount} = await renderPastColdStart();
+    unmount();
+    mockStore.clear();
+
+    await emit('background', 'active');
+    await settle();
+
+    expect(mockStore.size).toBe(0);
+  });
+});
