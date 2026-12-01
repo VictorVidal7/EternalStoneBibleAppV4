@@ -15,7 +15,7 @@
  * stub value whose word boundary the REAL `KaraokeText` reads), the reader's
  * other sheets, and the contexts this does not read.
  */
-import {act, render} from '@testing-library/react-native';
+import {act, fireEvent, render} from '@testing-library/react-native';
 import {StyleSheet} from 'react-native';
 
 type Row = {
@@ -63,12 +63,14 @@ jest.mock('../src/lib/sync', () => {
   return {getSyncEngine: () => engine};
 });
 
+// mockParams.verse: the verse the reader was opened at («you arrived here»).
+// eslint-disable-next-line no-var
+var mockParams: Record<string, string> = {book: 'Juan', chapter: '3'};
 jest.mock('expo-router', () => {
   const router = {push: jest.fn(), replace: jest.fn(), back: jest.fn()};
-  const params = {book: 'Juan', chapter: '3'};
   return {
     useRouter: () => router,
-    useLocalSearchParams: () => params,
+    useLocalSearchParams: () => mockParams,
     useFocusEffect: () => undefined,
     Stack: {Screen: () => null},
   };
@@ -915,6 +917,125 @@ describe('R9-755 — the verse being read, no highlight, is marked by an icon th
       }
     });
     expect(count).toBe(40);
+    expect(under).toEqual([]);
+    r.unmount();
+  });
+});
+
+describe('R9-756 vecino — the selected row and the «you arrived here» row', () => {
+  afterEach(() => {
+    mockParams = {book: 'Juan', chapter: '3'};
+  });
+
+  /**
+   * Verse v's number, link and (if selected) text on the row's own composed
+   * ground: each at 4.5:1, and the theme's colour kept wherever it reads —
+   * the accent (`primary`) for number and link, `primaryDark` for the
+   * selected text.
+   */
+  function measureRow(
+    r: ReturnType<typeof render>,
+    v: number,
+    label: string,
+    selected: boolean,
+    out: string[],
+    kept: {accent: number; text: number},
+  ) {
+    const {link, textColor, numberColor} = verseParts(r, v);
+    const ground = groundOf(link as unknown as Node);
+    const palette = resolveReaderTheme(
+      theme!.colors,
+      mockReaderTheme as ReaderTheme,
+      theme!.isDark,
+    );
+    const reads = (c: string) => contrastRatio(layer(c, ground), ground) >= 4.5;
+    const linkInk = StyleSheet.flatten(link.props.style).color as string;
+    const accent = reads(palette.primary) ? palette.primary : null;
+    const parts: [string, string, string | null][] = [
+      ['number', numberColor, accent],
+      ['link', linkInk, accent],
+    ];
+    if (selected) {
+      parts.push([
+        'text',
+        textColor,
+        reads(palette.primaryDark) ? palette.primaryDark : null,
+      ]);
+    }
+    for (const [what, ink, keep] of parts) {
+      const ratio = contrastRatio(layer(ink, ground), ground);
+      if (ratio < 4.5) {
+        out.push(
+          `${label} v${v} ${what} ${ink} on ${hex(ground)}=${ratio.toFixed(2)}`,
+        );
+      }
+      if (keep) {
+        if (what === 'text') kept.text++;
+        else kept.accent++;
+        if (ink !== keep) {
+          out.push(`${label} v${v} ${what} ${ink} != ${keep}`);
+        }
+      }
+    }
+    // The row really is tinted (else this measured the reading ground).
+    if (hex(ground) === palette.background.toLowerCase()) {
+      out.push(`${label} v${v} row not tinted`);
+    }
+  }
+
+  /** Verse v's bold number (a tap on it reaches the row's own onPress). */
+  function numberNode(r: ReturnType<typeof render>, v: number) {
+    let n = r.getByText(`Juan 1:${v}`).parent;
+    while (
+      n &&
+      !(isHostText(n) && StyleSheet.flatten(n.props.style)?.fontSize)
+    ) {
+      n = n.parent;
+    }
+    return n!.findAll(
+      c =>
+        isHostText(c) &&
+        StyleSheet.flatten(c.props.style)?.fontWeight === '700',
+    )[0];
+  }
+
+  it('arrived (verse 3), not selected: number and link, every one of the 40 reading surfaces', async () => {
+    mockRows = [];
+    mockParams = {book: 'Juan', chapter: '3', verse: '3'};
+    const r = render(<Screen />);
+    await settle();
+    const under: string[] = [];
+    const kept = {accent: 0, text: 0};
+    let count = 0;
+    await everyReadingSurface(r, async label => {
+      count++;
+      measureRow(r, 3, label, false, under, kept);
+    });
+    expect(count).toBe(40);
+    expect(kept.accent).toBeGreaterThan(0);
+    expect(under).toEqual([]);
+    r.unmount();
+  });
+
+  it('selected (verse 2) and selected + arrived (verse 3): number, link and text, every one of the 40 reading surfaces', async () => {
+    mockRows = [];
+    mockParams = {book: 'Juan', chapter: '3', verse: '3'};
+    const r = render(<Screen />);
+    await settle();
+    fireEvent.press(numberNode(r, 2));
+    fireEvent.press(numberNode(r, 3));
+    await settle(3);
+    const under: string[] = [];
+    const kept = {accent: 0, text: 0};
+    let count = 0;
+    await everyReadingSurface(r, async label => {
+      count++;
+      measureRow(r, 2, label, true, under, kept);
+      measureRow(r, 3, label, true, under, kept);
+    });
+    expect(count).toBe(40);
+    expect(kept.accent).toBeGreaterThan(0);
+    expect(kept.text).toBeGreaterThan(0);
     expect(under).toEqual([]);
     r.unmount();
   });

@@ -109,13 +109,17 @@ export interface ReaderThemeColors {
   /** Hairline dividers and borders. */
   border: string;
   /**
-   * Accent: active toolbar tint. Verse numbers and inline reference links (no
-   * highlight underneath) take it only where it reaches 4.5:1 on the reading
-   * ground — else `primaryDark`, else `text` (R9-756, `accentInk` in the
-   * reader).
+   * Accent: active toolbar tint, and the selected / «arrived here» row tints.
+   * Verse numbers and inline reference links (no highlight underneath) take
+   * it only where it reaches 4.5:1 on their row's ground — else
+   * `primaryDark`, else `text` (R9-756, `readableAccentInk` in
+   * `readableInk.ts`).
    */
   primary: string;
-  /** Selected-verse text color. */
+  /**
+   * Selected-verse text color where it reaches 4.5:1 on the selected row's
+   * tint — else `primary`, else `text` (R9-756 vecino).
+   */
   primaryDark: string;
   /** Verse-highlight background tint. */
   primaryLight: string;

@@ -143,7 +143,11 @@ import {
   buildPassageReference,
 } from '@lib/reading/passageReference';
 import {hitSlopToMinTarget} from '@lib/a11y/touchTarget';
-import {firstReadableInk, readableAccentInk} from '@/styles/readableInk';
+import {
+  firstReadableInk,
+  readableAccentInk,
+  tintOver,
+} from '@/styles/readableInk';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useWindowDimensions} from 'react-native';
 
@@ -160,6 +164,11 @@ const DEFAULT_VERSE_ROW_HEIGHT_ESTIMATE = 60;
 // chapter) — mirrors the existing deep-link arrival-scroll retry shape below.
 const SELECTION_BAR_SCROLL_RETRY_MS = 80;
 const SELECTION_BAR_SCROLL_MAX_ATTEMPTS = 10;
+// Alpha (two hex digits appended to `primary`) of the selected row's tint and
+// of the «you arrived here» row's tint — one source for the paint AND for the
+// ground the row's inks are chosen against (R9-756 vecino).
+const SELECTED_ROW_TINT = '26';
+const ARRIVED_ROW_TINT = '1A';
 
 export default function VerseReadingScreen() {
   const router = useRouter();
@@ -730,6 +739,39 @@ export default function VerseReadingScreen() {
     effectiveColors.background,
     accentInk,
     3,
+  );
+  // R9-756 vecino — the selected row (tint `primary` + SELECTED_ROW_TINT) and
+  // the «you arrived here» row (+ ARRIVED_ROW_TINT, which wins when both, as
+  // in the row's style) are not the reading ground: there `primary` measured
+  // 3.86 (sepia), 4.05 (arena light), 4.49 (forest light, arrived) and the
+  // selected text in `primaryDark` 2.53 (zafiro dark), 2.76 (celestial
+  // dark). So each ink is chosen against the row's own ground: the accent ink
+  // as above, and the selected text `primaryDark`, else `primary`, else
+  // `text` (which clears 4.5:1 on both tints in every theme).
+  const selectedRowGround = tintOver(
+    effectiveColors.primary,
+    SELECTED_ROW_TINT,
+    effectiveColors.background,
+  );
+  const arrivedRowGround = tintOver(
+    effectiveColors.primary,
+    ARRIVED_ROW_TINT,
+    effectiveColors.background,
+  );
+  const selectedAccentInk = readableAccentInk(
+    effectiveColors,
+    selectedRowGround,
+  );
+  const arrivedAccentInk = readableAccentInk(effectiveColors, arrivedRowGround);
+  const selectedTextInk = firstReadableInk(
+    [effectiveColors.primaryDark, effectiveColors.primary],
+    selectedRowGround,
+    effectiveColors.text,
+  );
+  const arrivedSelectedTextInk = firstReadableInk(
+    [effectiveColors.primaryDark, effectiveColors.primary],
+    arrivedRowGround,
+    effectiveColors.text,
   );
 
   // Whether the *reading* surface is dark. Drives the floating selection bar
@@ -2697,13 +2739,26 @@ export default function VerseReadingScreen() {
               // (only while the voice engine reports words).
               // The row's gold tint (`verseBeingRead`) is nearly invisible
               // (1.04-1.13 against a quiet row; revisor K2, S198).
+              // R9-756 vecino — the accent ink (number, link, companion
+              // label) on THIS row's ground, with the row style's own
+              // precedence: being read (gold tint over the reading ground) >
+              // arrived > selected > the reading ground.
+              const rowAccentInk = isBeingRead
+                ? accentInk
+                : isHighlighted
+                  ? arrivedAccentInk
+                  : isSelected
+                    ? selectedAccentInk
+                    : accentInk;
               const textStyle = {
                 color: userHighlight
                   ? effectiveColors.onHighlight
                   : isBeingRead
                     ? effectiveColors.text
                     : isSelected
-                      ? effectiveColors.primaryDark
+                      ? isHighlighted
+                        ? arrivedSelectedTextInk
+                        : selectedTextInk
                       : effectiveColors.text,
                 fontSize,
                 lineHeight: fontSize * readerPrefs.lineHeightMultiplier,
@@ -2752,7 +2807,7 @@ export default function VerseReadingScreen() {
                   ? effectiveColors.onHighlight
                   : isBeingRead
                     ? effectiveColors.text
-                    : accentInk,
+                    : rowAccentInk,
                 fontFamily: readerFontFamilyBold,
               };
 
@@ -2827,11 +2882,13 @@ export default function VerseReadingScreen() {
                     // wins; the primary alpha (26/1A) matches the old 15%/10%.
                     isSelected && styles.verseSelected,
                     isSelected && {
-                      backgroundColor: effectiveColors.primary + '26',
+                      backgroundColor:
+                        effectiveColors.primary + SELECTED_ROW_TINT,
                     },
                     isHighlighted && styles.verseHighlighted,
                     isHighlighted && {
-                      backgroundColor: effectiveColors.primary + '1A',
+                      backgroundColor:
+                        effectiveColors.primary + ARRIVED_ROW_TINT,
                       borderLeftColor: effectiveColors.primary,
                     },
                     isBeingRead && styles.verseBeingRead,
@@ -3064,7 +3121,7 @@ export default function VerseReadingScreen() {
                           // not in all (midnight light: none).
                           const linkColor = userHighlight
                             ? effectiveColors.onHighlight
-                            : accentInk;
+                            : rowAccentInk;
                           const runs = redLetterSpans?.length
                             ? mergeRedLetterSpans(
                                 verse.text,
