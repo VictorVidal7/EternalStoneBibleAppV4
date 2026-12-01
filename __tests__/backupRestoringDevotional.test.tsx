@@ -390,3 +390,98 @@ it.each(COMBOS)(
   },
   30000,
 );
+
+// R9-284 (N2 del revisor) — el respaldo NO trae las claves del devocional,
+// y se sale de la pantalla en la ventana: sus oyentes se van con ella. Lo
+// retenido (el reenvio, o lo tecleado: con el autoguardado ya disparado, o
+// pendiente y vaciado al desmontar) lo escribe un oyente de una vez al
+// terminar el respaldo. Antes volvia lo de antes: «PRE-import» viejo y
+// «Titulo PRE».
+function respaldoSinDevocional(): BackupPayload {
+  const r = respaldo(false) as unknown as {local: Record<string, string>};
+  r.local = {
+    '@audio_bookmarks': '[]',
+    '@audio_preferences': JSON.stringify({playbackSpeed: 1}),
+  };
+  return r as unknown as BackupPayload;
+}
+type QueSale = 'reenvia' | 'teclea' | 'teclea y sale ya';
+const COMBOS_SALE: Array<[QueSale, 'multiSet en vuelo' | 'turno']> = [];
+for (const q of ['reenvia', 'teclea', 'teclea y sale ya'] as const)
+  for (const c of ['multiSet en vuelo', 'turno'] as const)
+    COMBOS_SALE.push([q, c]);
+it.each(COMBOS_SALE)(
+  'R9-284: devocional, %s y sale de la pantalla, respaldo sin sus claves (%s)',
+  async (que, caso) => {
+    AS.__INTERNAL_MOCK_STORAGE__[DEVOTIONAL_SAVED_KEY] =
+      serializeSavedDevotionals([entry('PRE-import', '2026-11-01T00:00:00Z')]);
+    AS.__INTERNAL_MOCK_STORAGE__[DEVOTIONAL_DRAFT_KEY] = draft(
+      'Titulo PRE',
+      'nota PRE',
+    );
+    const screen = render(<DevotionalBuilderScreen />);
+    await vueltas();
+    await espera(50);
+    const g = puerta();
+    let store: Promise<void> | null = null;
+    const turno = jest.spyOn(prepAccount, 'prepMultiSet');
+    if (caso === 'multiSet en vuelo') retenerRespaldo = g.p;
+    else {
+      store = prepAccount.prepWrite(Promise.resolve('@prep_notes'), () => g.p);
+      await vueltas(1);
+    }
+    const imp = importBackup(respaldoSinDevocional());
+    if (caso === 'multiSet en vuelo') {
+      for (let i = 0; i < 40 && !respaldoPedido; i++) await tick();
+    } else {
+      for (let i = 0; i < 40 && turno.mock.calls.length === 0; i++)
+        await tick();
+    }
+    turno.mockRestore();
+    traza.push('edita');
+    await act(async () => {
+      if (que === 'reenvia')
+        fireEvent.press(
+          screen.getAllByLabelText(translations.es.devotionalBuilder.resend)[0],
+        );
+      else {
+        const n = screen.getByPlaceholderText(
+          translations.es.devotionalBuilder.namePlaceholder,
+        );
+        fireEvent.changeText(n, n.props.value + ' y');
+      }
+    });
+    if (que !== 'teclea y sale ya') await espera(900);
+    screen.unmount();
+    g.abrir();
+    await act(async () => {
+      await store;
+      await imp;
+    });
+    await vueltas(6);
+    await espera(900);
+    const d =
+      que === 'reenvia'
+        ? parseSavedDevotionals(disco(DEVOTIONAL_SAVED_KEY))
+            .map(
+              e =>
+                e.bundle.ti +
+                (e.createdAt === '2026-11-01T00:00:00Z' ? '' : '*nuevo'),
+            )
+            .join(',')
+        : (() => {
+            const x = parseDevotionalDraft(disco(DEVOTIONAL_DRAFT_KEY));
+            return x ? x.title + '|' + x.days[0].note : 'null';
+          })();
+    expect({
+      ventana: traza.filter(x => /^(edita|pide-respaldo)$/.test(x)).join(' > '),
+      disco: d,
+    }).toEqual({
+      // CONTROL: la ventana del caso.
+      ventana:
+        caso === 'turno' ? 'edita > pide-respaldo' : 'pide-respaldo > edita',
+      disco: que === 'reenvia' ? 'PRE-import*nuevo' : 'Titulo PRE y|nota PRE',
+    });
+  },
+  30000,
+);
