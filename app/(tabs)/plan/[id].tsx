@@ -446,7 +446,7 @@ export default function ReadingPlanDetailScreen() {
       return null;
     }
     const readings = catchUp.catchUpDays.flatMap(
-      dayNum => plan!.days.find(d => d.day === dayNum)?.readings ?? [],
+      dayNum => effectiveDays.find(d => d.day === dayNum)?.readings ?? [],
     );
     const readingsLabel = formatDayReadings(readings, bookLabel);
     const finishLabel = catchUp.projectedFinish
