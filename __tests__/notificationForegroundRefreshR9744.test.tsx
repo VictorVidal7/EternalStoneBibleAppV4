@@ -631,6 +631,37 @@ describe('R9-744 follow-up — a refresh re-reads its switch inside the queue', 
       expect(mockRequestPermissionsAsync).not.toHaveBeenCalled();
     },
   );
+
+  // revN2 #4: the task itself cancels. A window is already in place; the
+  // refresh's gate saw the permission, the system revoked it before the task
+  // ran: only the task's own cancel can empty that window.
+  it.each(SERVICE)(
+    '$type: a window in place, the permission revoked before the task -> the task empties it',
+    async ({type, key, refresh}) => {
+      await refresh();
+      await drain();
+      expect({type, full: ofType(type).length >= 13}).toEqual({
+        type,
+        full: true,
+      });
+
+      mockGetPermissionsAsync.mockImplementationOnce(async () => {
+        await mockTick();
+        const answer = {...mockPermission};
+        mockPermission = {granted: false, canAskAgain: true};
+        return answer;
+      });
+      await refresh();
+      await drain();
+
+      expect({
+        type,
+        left: ofType(type).length,
+        pref: await mockAsyncStorage.getItem(key),
+      }).toEqual({type, left: 0, pref: 'true'});
+      expect(mockRequestPermissionsAsync).not.toHaveBeenCalled();
+    },
+  );
 });
 
 // The contrary case (revN2): OFF and then ON at once, with a refresh in
