@@ -5661,15 +5661,27 @@ export class SyncEngine {
         if (!this.adapters.has(collection)) failed.push(collection);
       }
     }
-    try {
-      await AsyncStorage.setItem(flagKey, BULK_PUSH_DONE_VALUE);
-      if (failed.length > 0) {
-        await AsyncStorage.setItem(retryKey, JSON.stringify(failed));
-      } else {
-        await AsyncStorage.removeItem(retryKey);
+    // R9-705 (S199) — not with the queue unread (see `queueUnread`): the rows
+    // just queued are in memory only, and with a read of the queue that never
+    // comes back they stay there for the whole session. The flag (or the list
+    // without a collection pushed now) told the next `start()` they were done,
+    // and a process that died before the server took them lost them for good.
+    // Left as they were, the next `start()` runs this push again. That repeat
+    // is idempotent: a row the cloud holds at its clock or a newer one does
+    // not go up (`serverSync`), and one still queued is the same entry
+    // (`upsertQueueEntry`). The cost is that repeat, once per start with the
+    // queue unread at this point. With nothing queued, nothing waits in memory.
+    if (!this.queueUnread || queuedCount === 0) {
+      try {
+        await AsyncStorage.setItem(flagKey, BULK_PUSH_DONE_VALUE);
+        if (failed.length > 0) {
+          await AsyncStorage.setItem(retryKey, JSON.stringify(failed));
+        } else {
+          await AsyncStorage.removeItem(retryKey);
+        }
+      } catch {
+        // best-effort; if we can't persist, next session retries the push
       }
-    } catch {
-      // best-effort; if we can't persist, next session retries the push
     }
     if (queuedCount > 0) {
       logger.info('SyncEngine: initial bulk push queued', {
