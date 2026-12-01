@@ -289,6 +289,42 @@ describe('R9-284: ReadingProgressContext', () => {
       });
     },
   );
+
+  it.each(['multiSet en vuelo', 'turno'] as const)(
+    'lo leido durante el respaldo no baja un capitulo restaurado (%s)',
+    async caso => {
+      // En disco, Luke 2 al 10; el respaldo lo trae al 90; durante el
+      // respaldo se lee al 50 (mas que el 10 de la memoria de antes).
+      AS.__INTERNAL_MOCK_STORAGE__.readingProgress = JSON.stringify({
+        Luke: {'2': 10},
+      });
+      render(
+        <ReadingProgressProvider>
+          <Capture />
+        </ReadingProgressProvider>,
+      );
+      await vueltas();
+      const {pedidoAlEditar} = await respaldoConEdicion(
+        caso,
+        respaldo({}, {chapterProgressMap: {Luke: {'2': 90}}}),
+        () => {
+          prog!.updateChapterProgress('Luke', '2', 50);
+        },
+      );
+
+      // Sin la guarda del maximo al poner lo leido sobre lo restaurado, el
+      // 50 de la ventana pisaba el 90 del respaldo.
+      expect({
+        pedidoAlEditar,
+        pantalla: prog!.progress,
+        disco: JSON.parse(disco('readingProgress')!),
+      }).toEqual({
+        pedidoAlEditar: caso === 'multiSet en vuelo', // CONTROL: la ventana del caso
+        pantalla: {Luke: {'2': 90}},
+        disco: {Luke: {'2': 90}},
+      });
+    },
+  );
 });
 
 describe('R9-284: ReadingPlanProgressContext', () => {
