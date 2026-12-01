@@ -133,9 +133,18 @@ let retenerRespaldo: Promise<void> | null = null;
 let respaldoPedido = false;
 let lecturaRetenida: {key: string; p: Promise<void>} | null = null;
 const traza: string[] = [];
+// La proxima lectura de esta clave falla (una vez).
+let falla: string | null = null;
 
 beforeAll(() => {
   AS.multiGet.mockImplementation((keys: string[], cb?: unknown) => {
+    if (falla && keys.includes(falla)) {
+      falla = null;
+      traza.push('falla-lectura');
+      return encolar(async () => {
+        throw new Error('lectura rota');
+      });
+    }
     let retener: Promise<void> | null = null;
     if (lecturaRetenida && keys.includes(lecturaRetenida.key)) {
       retener = lecturaRetenida.p;
@@ -204,6 +213,7 @@ beforeEach(async () => {
   retenerRespaldo = null;
   respaldoPedido = false;
   lecturaRetenida = null;
+  falla = null;
   traza.length = 0;
   __resetBackupRestoredListenersForTests();
   prepAccount.__resetPrepAccountForTests();
@@ -306,4 +316,78 @@ it.each(['control', 'multiSet en vuelo', 'turno'] as const)(
       pantalla: ['amor', 'gracia', 'pacto'],
     });
   },
+);
+
+// R9-284 — dos bordes de la ventana, en los dos ordenes:
+//  - `borra todas` (N4, decidido por el orquestador): «Borrar todas» es una
+//    accion explicita del usuario y gana el borrado, tambien sobre el
+//    historial que trae el respaldo: queda []. Antes, con el turno, el
+//    respaldo escribia despues y quedaba [gracia, pacto].
+//  - `la relectura falla` (N3b): lo restaurado no se pisa con lo buscado
+//    puesto sobre una lista vacia; lo buscado se pierde.
+type Borde = 'borra todas' | 'la relectura falla';
+const BORDES: Array<[Borde, 'multiSet en vuelo' | 'turno']> = [];
+for (const b of ['borra todas', 'la relectura falla'] as const)
+  for (const c of ['multiSet en vuelo', 'turno'] as const) BORDES.push([b, c]);
+it.each(BORDES)(
+  'R9-284: busquedas recientes, %s (%s)',
+  async (borde, caso) => {
+    AS.__INTERNAL_MOCK_STORAGE__[KEY] = JSON.stringify([
+      'viejo uno',
+      'viejo dos',
+    ]);
+    const screen = render(<SearchScreen />);
+    await vueltas();
+    await espera(50);
+    const g = puerta();
+    let store: Promise<void> | null = null;
+    const turno = jest.spyOn(prepAccount, 'prepMultiSet');
+    if (caso === 'multiSet en vuelo') retenerRespaldo = g.p;
+    else {
+      store = prepAccount.prepWrite(Promise.resolve('@prep_notes'), () => g.p);
+      await vueltas(1);
+    }
+    const imp = importBackup(respaldo());
+    if (caso === 'multiSet en vuelo') {
+      for (let i = 0; i < 40 && !respaldoPedido; i++) await tick();
+    } else {
+      for (let i = 0; i < 40 && turno.mock.calls.length === 0; i++)
+        await tick();
+    }
+    turno.mockRestore();
+    traza.push('edita');
+    await act(async () => {
+      if (borde === 'borra todas')
+        fireEvent.press(
+          screen.getByLabelText(translations.es.search.clearHistory),
+        );
+      else
+        fireEvent.changeText(
+          screen.getByPlaceholderText(translations.es.search.placeholder),
+          'amor',
+        );
+    });
+    await espera(900);
+    if (borde === 'la relectura falla') falla = KEY;
+    g.abrir();
+    await act(async () => {
+      await store;
+      await imp;
+    });
+    await vueltas(6);
+    screen.unmount();
+    expect({
+      ventana: traza
+        .filter(p => /^(edita|pide-respaldo|falla-lectura)$/.test(p))
+        .join(' > '),
+      disco: JSON.parse(disco(KEY)!),
+    }).toEqual({
+      // CONTROL: la ventana del caso (y que la relectura fallo).
+      ventana:
+        (caso === 'turno' ? 'edita > pide-respaldo' : 'pide-respaldo > edita') +
+        (borde === 'la relectura falla' ? ' > falla-lectura' : ''),
+      disco: borde === 'borra todas' ? [] : ['gracia', 'pacto'],
+    });
+  },
+  30000,
 );
