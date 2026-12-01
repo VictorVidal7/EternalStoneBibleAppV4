@@ -1881,6 +1881,12 @@ export default function PrepTableScreen() {
   // helps assembly on its own.
   const buildPrepInput = useCallback((): PrepMarkdownInput | null => {
     if (!table) return null;
+    // R9-702 (S199) — the drafts are of the account that left: nothing of
+    // them is exported once another one is signed in. The format sheet is
+    // drawn outside the `ready` block and stays open over the reload's
+    // spinner: a format picked there built the PDF from them. THIS render's
+    // (see `draftsState`), as in `flushDrafts`.
+    if (draftsAccount !== accountRunRef.current) return null;
     const themeLabel = (id: string) =>
       (t.themes.list as Record<string, {name: string; description: string}>)[id]
         ?.name ?? id;
@@ -1929,6 +1935,7 @@ export default function PrepTableScreen() {
     crossRows,
     christRows,
     drafts,
+    draftsAccount,
     lines,
     passageLabel,
     versionLabel,

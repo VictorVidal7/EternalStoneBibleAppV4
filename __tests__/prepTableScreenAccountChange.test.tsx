@@ -905,6 +905,66 @@ describe('R9-737 (3) — the re-read of a passage move after an account change',
   }, 60000);
 });
 
+/**
+ * S199 (dM737b) — the export-format sheet is drawn outside the `ready`
+ * block: it stays open over the spinner of an account change. A format
+ * picked there before the reload landed built the PDF from the drafts on
+ * screen, the account that left's (measured: Ana's narrative outline went
+ * to the share sheet with Beto signed in).
+ */
+describe('R9-702 — the export-format sheet open across an account change', () => {
+  it('a format picked before the reload lands exports nothing of the account that left; after it, the new account’s', async () => {
+    const print = require('expo-print').printToFileAsync as jest.Mock;
+    print.mockClear();
+    await mountMesa();
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(p.exportPdfLabel));
+    });
+    await screen.findByText(p.exportFormatManuscriptLabel);
+
+    const db = require('@lib/database').default;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    const count = jest
+      .spyOn(db, 'getChapterVerseCount')
+      .mockImplementation(async () => {
+        await held;
+        return 36;
+      });
+    await act(async () => {
+      await setPrepAccount('beto');
+    });
+    await drain();
+    // Control: the reload is out (the spinner) and the sheet is still open.
+    expect(count).toHaveBeenCalled();
+    expect(screen.queryByLabelText(BIG_IDEA)).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByText(p.exportFormatManuscriptLabel));
+    });
+    await drain();
+    // Pre-fix: one PDF, with Ana's outline (her big idea, «Tensión»).
+    expect(print).not.toHaveBeenCalled();
+
+    await act(async () => {
+      release();
+    });
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(OF_BETO));
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(p.exportPdfLabel));
+    });
+    await act(async () => {
+      fireEvent.press(await screen.findByText(p.exportFormatManuscriptLabel));
+    });
+    await drain();
+    expect(print).toHaveBeenCalledTimes(1);
+    const {html} = print.mock.calls[0][0];
+    expect(html).toContain(OF_BETO);
+    expect(html).not.toContain(OF_ANA);
+  }, 60000);
+});
+
 describe('R9-702 — the handlers of the render before the change write nothing', () => {
   /**
    * The account moves and, before React renders again, `during` runs: the
