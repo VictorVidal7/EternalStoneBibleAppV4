@@ -236,8 +236,10 @@ function progressEntries(map: ProgressMap): ProgressMap {
  *    number) no mark is laid; no duration, the curated one set explicitly,
  *    or any on a plan that does not reflow give the same days.
  *  - `restoredWins`: anything else (the plan dropped, restarted, re-started
- *    or read over another duration): the restored entry stands as it came,
- *    and so do its read chapters a `restartPlan` in the window removed.
+ *    or read over another duration): the restored entry stands as it came.
+ *    The read chapters a `restartPlan` in the window removed stay as the
+ *    reload read them: the backup's if it brought that map, else the
+ *    device's own (the restart lost, so did its removals).
  */
 type HeldPlan =
   | {
@@ -515,7 +517,9 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
           }
           if (held.read.size > 0) {
             // A restart's removals stand with its edited entry only: where
-            // the restored entry stands, so do its restored read chapters.
+            // the restored entry stands, its chapters stay as the reload
+            // read them (the backup's map, or the device's if the backup
+            // brought none).
             // A chapter read again since is `true` here: laid whoever wins.
             const vetoed = new Set<string>();
             for (const keys of held.restarts.values()) {
