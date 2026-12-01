@@ -390,6 +390,22 @@ describe('R9-744 — the 14-day window and the return to the foreground (real Ap
     expect(mockRequestPermissionsAsync).not.toHaveBeenCalled();
   });
 
+  it('inactive then active, without background (an iOS sheet or the notification shade): no refresh', async () => {
+    await renderPastColdStart();
+    mockStore.clear();
+
+    await emit('inactive', 'active');
+    await settle();
+
+    expect(mockStore.size).toBe(0);
+
+    // ...and a real return afterwards still refreshes (the flag was not lost).
+    await emit('background', 'active');
+    await settle();
+
+    expectOneFullWindowPerType();
+  });
+
   it('control: once unmounted, a return to the foreground schedules nothing', async () => {
     const {unmount} = await renderPastColdStart();
     unmount();
