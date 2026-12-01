@@ -161,6 +161,7 @@ async function claimLocalStore(
 ): Promise<void> {
   const turn = ++claims.asked;
   let claimWritten = false;
+  let ownerWritten = false;
   try {
     await AsyncStorage.setItem(STORE_CLAIM_KEY, uid);
     claimWritten = true;
@@ -171,6 +172,7 @@ async function claimLocalStore(
   try {
     await AsyncStorage.setItem(LOCAL_STORE_OWNER_KEY, uid);
     claims.written = Math.max(claims.written, turn);
+    ownerWritten = true;
   } catch (err) {
     if (turn > claims.failed) {
       claims.failed = turn;
@@ -195,11 +197,48 @@ async function claimLocalStore(
   if (claimWritten || turn !== claims.asked) return;
   try {
     await AsyncStorage.setItem(STORE_CLAIM_KEY, uid);
+    return;
   } catch {
     // Refused twice: with the owner written the keys stay apart and the owner
     // unknown (the sign-in asks) until a later claim lands; with the owner
     // refused too, nothing of this claim is on disk, and the count above is
     // what asks in this process.
+  }
+  if (!ownerWritten) await leaveStoreOwnerInDoubt(uid, turn, claims);
+}
+
+/**
+ * R9-692 (S197, the neighbour the reviewer measured) — a claim with neither
+ * key on disk left both naming the previous owner (Beto), in agreement: the
+ * count in memory asked in this process, and the next one believed the disk.
+ * This account's session (Carla's) writes rows into the store all the same,
+ * so Beto's next sign-in in a new process was not asked (his own store, his
+ * first push over) and his retry list uploaded Carla's private note into his
+ * cloud. With the marker removed, the claim key still names Beto and the
+ * marker nobody: apart, an unknown owner for every reader in any process
+ * (here, the engine, the Mesa), so the next sign-in asks and nothing goes up
+ * without an answer. A removal, not a third key: a disk that refused the
+ * claim's two writes may still take a delete, and the readers need nothing
+ * new. Only when it changes hands (the marker already naming `uid` lost
+ * nothing) and the two keys agree: with no claim key (a phone from before
+ * R9-158), no marker reads as «first sign-in, don't ask», which is worse.
+ * What it does not cover: a disk that takes no write and no delete.
+ */
+async function leaveStoreOwnerInDoubt(
+  uid: string,
+  turn: number,
+  claims: StoreClaims,
+): Promise<void> {
+  try {
+    const claimed = await AsyncStorage.getItem(STORE_CLAIM_KEY);
+    const owner = await AsyncStorage.getItem(LOCAL_STORE_OWNER_KEY);
+    // A later claim writes its own keys: this one would remove its marker.
+    if (turn !== claims.asked) return;
+    // Apart already (or no claim key at all): nothing to do, see above.
+    if (claimed !== owner || owner === uid) return;
+    await AsyncStorage.removeItem(LOCAL_STORE_OWNER_KEY);
+  } catch {
+    // Unread or not removed: the count in memory asks in this process.
   }
 }
 
