@@ -694,8 +694,8 @@ describe('R9-284: ReadingPlanProgressContext', () => {
       await vueltas();
 
       // Las bajas del reinicio se ponian aunque ganara la entrada
-      // restaurada: quedaba proverbs-month con 1 a 5 y, de lo leido, solo
-      // Mateo 1 (y Proverbios 2 a 5 si la memoria no los tenia).
+      // restaurada: quedaba proverbs-month con 1 a 5 y, de lo leido, Mateo 1
+      // y Proverbios 7 (y Proverbios 2 a 5 si la memoria no los tenia).
       const leidos = {...prov(5), '40:1': true, '20:7': true};
       expect({
         pedidoAlEditar,
@@ -743,8 +743,7 @@ describe('R9-284: ReadingPlanProgressContext', () => {
       await vueltas();
 
       // Sin recordar las bajas de la ventana, la recarga traia Proverbios 2
-      // leido y Proverbios 3 quedaba leido: el plan reiniciado volvia a
-      // completar sus dias 2 y 3 con la lectura siguiente.
+      // leido y Proverbios 3 quedaba leido.
       expect({
         progreso: JSON.parse(disco('@reading_plan_progress')!),
         leidos: JSON.parse(disco('@reading_plan_read_chapters')!),
@@ -758,6 +757,66 @@ describe('R9-284: ReadingPlanProgressContext', () => {
         },
         leidos: {'20:1': true, '40:1': true},
         pantalla: [true, false, false],
+      });
+    },
+  );
+
+  it.each(['multiSet en vuelo', 'turno'] as const)(
+    'dos planes reinician el mismo capitulo: manda el que queda editado (%s)',
+    async caso => {
+      // proverbs-month y wisdom-31 leen los dos Proverbios 1 y 2. En disco,
+      // proverbs-month con 1 y 2, wisdom-31 con el 1, y Proverbios 1 y 2 y
+      // Mateo 1 leidos. El respaldo trae proverbs-month con 1 a 5 (gana la
+      // restaurada), wisdom-31 igual que en disco (queda la editada) y los
+      // mismos leidos. Durante el respaldo se reinicia proverbs-month y
+      // despues wisdom-31 (ya no hay Proverbios leidos que quitar).
+      AS.__INTERNAL_MOCK_STORAGE__['@reading_plan_progress'] = JSON.stringify({
+        'proverbs-month': {completedDays: [1, 2], startedAt: R},
+        'wisdom-31': {completedDays: [1], startedAt: R},
+      });
+      const leidos = {...prov(2), '40:1': true};
+      AS.__INTERNAL_MOCK_STORAGE__['@reading_plan_read_chapters'] =
+        JSON.stringify(leidos);
+      render(
+        <ReadingPlanProgressProvider>
+          <Capture />
+        </ReadingPlanProgressProvider>,
+      );
+      await vueltas();
+      await respaldoConEdicion(
+        caso,
+        respaldo(
+          {
+            readingPlanProgress: {
+              'proverbs-month': {completedDays: [1, 2, 3, 4, 5], startedAt: R},
+              'wisdom-31': {completedDays: [1], startedAt: R},
+            },
+            readingPlanReadChapters: leidos,
+          },
+          {},
+        ),
+        async () => {
+          await plan!.restartPlan('proverbs-month');
+          await plan!.restartPlan('wisdom-31');
+        },
+      );
+      await vueltas();
+
+      // Con solo las bajas que cambiaron la memoria, Proverbios 1 y 2 eran
+      // del reinicio de proverbs-month (vetado): quedaban leidos, y
+      // wisdom-31 reiniciado los tenia.
+      expect({
+        progreso: JSON.parse(disco('@reading_plan_progress')!),
+        leidos: JSON.parse(disco('@reading_plan_read_chapters')!),
+      }).toEqual({
+        progreso: {
+          'proverbs-month': {completedDays: [1, 2, 3, 4, 5], startedAt: R},
+          'wisdom-31': {
+            completedDays: [],
+            startedAt: expect.not.stringMatching(R),
+          },
+        },
+        leidos: {'40:1': true},
       });
     },
   );
