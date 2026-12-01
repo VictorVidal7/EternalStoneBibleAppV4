@@ -300,9 +300,7 @@ describe('R9-743 vecino — immersive «Escuchar» after a hidden version switch
     // to the KJV engine, it offers «Escuchar» (bound, it showed play/paused).
     fireEvent.press(r.getByText(t.verse.immersive));
     await settle(r);
-    const listen =
-      r.queryByLabelText(t.audio.immersive.listen) ??
-      r.getByLabelText(t.audio.a11y.play);
+    const listen = r.getByLabelText(t.audio.immersive.listen);
     mockSpeak.mockClear();
     fireEvent.press(listen);
     await letItSpeak();
