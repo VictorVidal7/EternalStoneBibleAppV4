@@ -20,13 +20,20 @@
  */
 
 import React from 'react';
-import {View, StyleSheet, TouchableOpacity, Modal} from 'react-native';
+import {
+  View,
+  StyleSheet,
+  TouchableOpacity,
+  Modal,
+  useWindowDimensions,
+} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
 import {AppText as Text} from '@components/ui/AppText';
 import {useTheme} from '@hooks/useTheme';
 import {useLanguage} from '@hooks/useLanguage';
 import {haptics} from '@lib/haptics';
 import {focusTrapProps} from '@lib/a11y/focusTrap';
+import {scaledFontSize} from '@lib/a11y/fontScale';
 import type {PrepExportFormat} from './prepPdf';
 
 export interface PrepExportFormatSheetProps {
@@ -62,6 +69,18 @@ export const PrepExportFormatSheet: React.FC<PrepExportFormatSheetProps> = ({
   onClose,
 }) => {
   const {colors} = useTheme();
+  // S197 F1 — on Android a fixed `lineHeight` does not obey
+  // `maxFontSizeMultiplier` (measured in S193 on the offering sheet): at the
+  // system font's maximum (2.0) each row's description stops at AppText's
+  // default cap (1.6×) but its line doubles, four times over, in a card with
+  // no scroll, so the extra air can push the last rows and «Cerrar» off the
+  // screen. The descriptions are drawn at sizes computed here, letter AND
+  // line with the same cap; at 1.0 they are the sizes of the stylesheet.
+  const {fontScale} = useWindowDimensions();
+  const rowDescSize = {
+    fontSize: scaledFontSize(styles.rowDesc.fontSize, fontScale),
+    lineHeight: scaledFontSize(styles.rowDesc.lineHeight, fontScale),
+  };
   const {t} = useLanguage();
   const p = t.prepTable;
 
@@ -138,7 +157,12 @@ export const PrepExportFormatSheet: React.FC<PrepExportFormatSheetProps> = ({
                       {labels[row.format]}
                     </Text>
                     <Text
-                      style={[styles.rowDesc, {color: colors.textSecondary}]}>
+                      allowFontScaling={false}
+                      style={[
+                        styles.rowDesc,
+                        rowDescSize,
+                        {color: colors.textSecondary},
+                      ]}>
                       {descriptions[row.format]}
                     </Text>
                   </View>

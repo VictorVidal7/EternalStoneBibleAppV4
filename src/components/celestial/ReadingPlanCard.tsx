@@ -12,7 +12,14 @@
  */
 
 import React from 'react';
-import {View, StyleSheet, TouchableOpacity, Animated} from 'react-native';
+import {
+  View,
+  StyleSheet,
+  TouchableOpacity,
+  Animated,
+  useWindowDimensions,
+} from 'react-native';
+import {scaledFontSize} from '@lib/a11y/fontScale';
 import {AppText as Text} from '@components/ui/AppText';
 import {Ionicons} from '@expo/vector-icons';
 import {BlurView} from 'expo-blur';
@@ -122,6 +129,19 @@ const ReadingPlanCard: React.FC<ReadingPlanCardProps> = ({
   const accentSoft = withOpacity(accentColor, isDark ? 0.2 : 0.12);
   // Sprint 67: shared, reduce-motion-aware press depress (see usePressScale).
   const press = usePressScale();
+  // S197 F1 — on Android a fixed `lineHeight` does not obey
+  // `maxFontSizeMultiplier` (measured in S193 on the offering sheet): at the
+  // system font's maximum (2.0) the letter stops at AppText's default cap
+  // (1.6×) but the line doubles, inside a card of FIXED height (262) with
+  // `overflow: hidden`, so the extra air pushes the description and the
+  // progress out of sight. Name, subtitle and description are drawn at sizes
+  // computed here, letter AND line with the same cap; at 1.0 they are the
+  // sizes of the stylesheet.
+  const {fontScale} = useWindowDimensions();
+  const cappedText = (base: {fontSize: number; lineHeight: number}) => ({
+    fontSize: scaledFontSize(base.fontSize, fontScale),
+    lineHeight: scaledFontSize(base.lineHeight, fontScale),
+  });
 
   // Calcular progreso
   const progress = Math.round((daysCompleted / duration) * 100);
@@ -200,7 +220,12 @@ const ReadingPlanCard: React.FC<ReadingPlanCardProps> = ({
           {/* Contenido con título y descripción */}
           <View style={styles.content}>
             <Text
-              style={[styles.name, {color: theme.colors.text}]}
+              allowFontScaling={false}
+              style={[
+                styles.name,
+                cappedText(styles.name),
+                {color: theme.colors.text},
+              ]}
               numberOfLines={2}
               ellipsizeMode="tail">
               {name}
@@ -208,7 +233,12 @@ const ReadingPlanCard: React.FC<ReadingPlanCardProps> = ({
 
             {subtitle && (
               <Text
-                style={[styles.subtitle, {color: theme.colors.textSecondary}]}
+                allowFontScaling={false}
+                style={[
+                  styles.subtitle,
+                  cappedText(styles.subtitle),
+                  {color: theme.colors.textSecondary},
+                ]}
                 numberOfLines={1}
                 ellipsizeMode="tail">
                 {subtitle}
@@ -217,8 +247,10 @@ const ReadingPlanCard: React.FC<ReadingPlanCardProps> = ({
 
             {description && (
               <Text
+                allowFontScaling={false}
                 style={[
                   styles.description,
+                  cappedText(styles.description),
                   {color: theme.colors.textSecondary},
                 ]}
                 numberOfLines={2}
