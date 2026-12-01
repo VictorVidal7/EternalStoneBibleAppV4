@@ -11,7 +11,7 @@
  * Para la gloria de Dios Todopoderoso ✨
  */
 
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {
   FlatList,
   Modal,
@@ -39,7 +39,10 @@ import {centeredMaxWidth} from '@/styles/responsive';
 import {focusTrapProps} from '@lib/a11y/focusTrap';
 import bibleDB from '@lib/database';
 import {logger} from '@lib/utils/logger';
-import {subscribeBackupRestored} from '@lib/backup/restoreSignal';
+import {
+  subscribeBackupRestored,
+  subscribeBackupRestoring,
+} from '@lib/backup/restoreSignal';
 import {BIBLE_BOOKS, getBookById} from '@/constants/bible';
 import {
   addDaysISO,
@@ -118,6 +121,9 @@ export default function DevotionalBuilderScreen() {
   const [draftLoaded, setDraftLoaded] = useState(false);
   const [savedList, setSavedList] = useState<SavedDevotional[]>([]);
   const [guideVisible, setGuideVisible] = useState(false);
+  // R9-284 — the draft as this screen last read or wrote it: a re-read that
+  // finds it is not a restored draft (the file brought none).
+  const lastDraftRawRef = useRef<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -128,6 +134,7 @@ export default function DevotionalBuilderScreen() {
           AsyncStorage.getItem(DEVOTIONAL_SAVED_KEY),
         ]);
         if (!alive) return;
+        lastDraftRawRef.current = draftRaw;
         const draft = parseDevotionalDraft(draftRaw);
         if (draft) {
           setTitle(draft.title);
@@ -148,6 +155,27 @@ export default function DevotionalBuilderScreen() {
     };
   }, []);
 
+  // R9-284 — from the moment a backup is about to write until each re-read
+  // below lands, neither key is written (as the memory deck does, R9-278): a
+  // write could run after the backup's `multiSet` and be read back over what
+  // was restored, or (the Mesa has the turn) run before it and be erased.
+  // A share meanwhile is kept and laid over the re-read list; the draft
+  // follows R9-30 below (a restored draft replaces the form).
+  const savedHoldingRef = useRef(false);
+  const savedHeldRef = useRef<CalBundle[]>([]);
+  const draftHoldingRef = useRef(false);
+  // What the draft key was to get while held (the last autosave, or the
+  // removal after a share), for a file without a draft.
+  const draftSkippedRef = useRef<DevotionalDraft | 'remove' | null>(null);
+  useEffect(
+    () =>
+      subscribeBackupRestoring(() => {
+        savedHoldingRef.current = true;
+        draftHoldingRef.current = true;
+      }),
+    [],
+  );
+
   // R9-30 — a restore rewrote `@devotional_saved` behind this screen, and the
   // next share writes `addSavedDevotional(savedList, …)`: the pre-import list
   // would land back over the restored one. Re-read the list (only the list:
@@ -156,8 +184,29 @@ export default function DevotionalBuilderScreen() {
     () =>
       subscribeBackupRestored(() => {
         AsyncStorage.getItem(DEVOTIONAL_SAVED_KEY)
-          .then(raw => setSavedList(parseSavedDevotionals(raw)))
-          .catch(() => undefined);
+          .then(
+            raw => ({ok: true as const, raw}),
+            () => ({ok: false as const, raw: null}),
+          )
+          .then(({ok, raw}) => {
+            const held = savedHoldingRef.current ? savedHeldRef.current : [];
+            savedHoldingRef.current = false;
+            savedHeldRef.current = [];
+            // An unread disk is not written over: the shares are dropped.
+            if (!ok) return;
+            const read = parseSavedDevotionals(raw);
+            const next = held.reduce(
+              (list, bundle) => addSavedDevotional(list, bundle),
+              read,
+            );
+            setSavedList(next);
+            if (held.length > 0) {
+              AsyncStorage.setItem(
+                DEVOTIONAL_SAVED_KEY,
+                serializeSavedDevotionals(next),
+              ).catch(() => undefined);
+            }
+          });
       }),
     [],
   );
@@ -167,12 +216,17 @@ export default function DevotionalBuilderScreen() {
   // 103's autosave). Gated on `draftLoaded` so the just-restored draft isn't
   // immediately overwritten (or, worse, wiped) before the read resolves.
   const debouncedSaveDraft = useDebouncedCallback((draft: DevotionalDraft) => {
+    // R9-284 — a backup is writing: the re-read below decides.
+    if (draftHoldingRef.current) {
+      draftSkippedRef.current = draft;
+      return;
+    }
     if (isDraftWorthSaving(draft)) {
-      AsyncStorage.setItem(
-        DEVOTIONAL_DRAFT_KEY,
-        serializeDevotionalDraft(draft),
-      ).catch(() => undefined);
+      const raw = serializeDevotionalDraft(draft);
+      lastDraftRawRef.current = raw;
+      AsyncStorage.setItem(DEVOTIONAL_DRAFT_KEY, raw).catch(() => undefined);
     } else {
+      lastDraftRawRef.current = null;
       AsyncStorage.removeItem(DEVOTIONAL_DRAFT_KEY).catch(() => undefined);
     }
   }, 600);
@@ -193,15 +247,44 @@ export default function DevotionalBuilderScreen() {
     () =>
       subscribeBackupRestored(() => {
         debouncedSaveDraft.cancel();
+        // R9-284 — the hold ends when this read lands. A file without a
+        // draft left this screen's own on disk: the form stays, and what was
+        // typed (or shared) meanwhile is written.
+        const release = () => {
+          const skipped = draftHoldingRef.current
+            ? draftSkippedRef.current
+            : null;
+          draftHoldingRef.current = false;
+          draftSkippedRef.current = null;
+          return skipped;
+        };
         AsyncStorage.getItem(DEVOTIONAL_DRAFT_KEY)
           .then(raw => {
-            const draft = parseDevotionalDraft(raw);
-            if (!draft) return;
+            const skipped = release();
+            const draft =
+              raw === lastDraftRawRef.current
+                ? null
+                : parseDevotionalDraft(raw);
+            if (!draft) {
+              if (skipped === 'remove') {
+                lastDraftRawRef.current = null;
+                AsyncStorage.removeItem(DEVOTIONAL_DRAFT_KEY).catch(
+                  () => undefined,
+                );
+              } else if (skipped) {
+                debouncedSaveDraft(skipped);
+              }
+              return;
+            }
+            lastDraftRawRef.current = raw;
             setTitle(draft.title);
             setStartDate(draft.startDate);
             setDays(draft.days);
           })
-          .catch(() => undefined);
+          .catch(() => {
+            // An unread disk is not written over.
+            release();
+          });
       }),
     [debouncedSaveDraft],
   );
@@ -300,6 +383,11 @@ export default function DevotionalBuilderScreen() {
   const persistSavedShare = (bundle: CalBundle) => {
     const next = addSavedDevotional(savedList, bundle);
     setSavedList(next);
+    // R9-284 — a backup is writing: laid over its re-read (see there).
+    if (savedHoldingRef.current) {
+      savedHeldRef.current.push(bundle);
+      return;
+    }
     AsyncStorage.setItem(
       DEVOTIONAL_SAVED_KEY,
       serializeSavedDevotionals(next),
@@ -340,6 +428,12 @@ export default function DevotionalBuilderScreen() {
     // left untouched, since cancelling the OS share sheet is common and the
     // user may still want to keep editing.
     debouncedSaveDraft.cancel();
+    // R9-284 — a backup is writing the draft: its re-read decides.
+    if (draftHoldingRef.current) {
+      draftSkippedRef.current = 'remove';
+      return;
+    }
+    lastDraftRawRef.current = null;
     AsyncStorage.removeItem(DEVOTIONAL_DRAFT_KEY).catch(() => undefined);
   };
 
