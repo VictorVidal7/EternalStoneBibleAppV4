@@ -367,3 +367,58 @@ Nada se midió en aparato. Cada línea: qué hacer → qué mirar → qué se es
   Armies», y el TTS la lee bien.
 - **Oración (D4, `R9-499`):** editar una petición, cambiar solo el tipo, atrás de Android con el teclado abierto → la
   pregunta «¿Descartar lo escrito?».
+
+## De la ola 6 (sesión 197)
+
+Detalle: `detail/S197-ola6.md`; las líneas, en «No medible en jest» de cada carril (`_scratch/S197-sondas/d*-parcial.md`)
+y en «No mirado» de los revisores (`rev*-parcial.md`). Todo está en `fix/s197-ola6` (HEAD del código `fdd4685a`) y de ahí en `main` con el OK de Victor. No entraron (sus ramas, en `detail/S197-ola6.md` §3): L1, L2/L2x, S2x, S5, S6, Jx/Jx2, M720, N6, F1, K2. Nada se midió
+en aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero lo que pierde datos.
+
+- **Pierde datos:**
+  - **La Mesa (H y L5, `R9-719`; Hx, el vecino de `R9-721`):** teclear en un pasaje, ir al banco (o a Historial) y
+    volver; después mover el pasaje con la Mesa abierta y seguir tecleando → los campos y el disco → en el regreso real
+    se ve lo del banco Y lo tecleado; al mover, lo tecleado queda (el orden real de los dos efectos de foco: en jest con
+    expo-router corre primero el de foco). Abrir un rango vacío, elegir «narrativa» y teclear apenas abre → al
+    aterrizar la carga, la plantilla elegida y lo tecleado siguen a la vista (la carga lenta no se provoca a mano; si se
+    ve, mirar también el disco).
+  - **Nota con el libro «Juan» (E, `R9-714`):** importar un respaldo editado a mano con una nota en «Juan 3:16» (libro
+    en español) → el lector en Juan 3:16 → la nota se ve, y se puede editar sin error.
+  - **Marcas de procedencia (J, `R9-663` y `R9-689`):** dos aparatos con la misma cuenta; A edita, B la recibe; forzar
+    el cierre de B y reabrirlo; A vuelve a editar → B → sin tarjeta de conflicto (las marcas sobrevivieron al reinicio en
+    el AsyncStorage nativo). Control: B edita sin red entre las dos y reabre → SÍ hay conflicto.
+  - **El mazo con el disco lleno (S1, `R9-596`):** con el disco del AVD lleno, recibir una tarjeta nueva y un borrado
+    desde otro aparato → el mazo y, tras liberar espacio y reabrir, el disco → la tarjeta no se pierde (el motor la
+    vuelve a entregar); un pull grande del mazo no se nota lento.
+  - **Dueño del almacén y salto del push inicial (K, Kx y S3, `R9-692`; S4, `R9-597`):** un AsyncStorage que rechace
+    justo las dos claves del dueño (o solo la escritura del flag) → no se provoca en el aparato sin inyección; si algún
+    día se puede: con el `setItem` rechazado, ver si `removeItem` entra (S3) y que la cuenta siguiente sea preguntada.
+  - **Otra cuenta durante el arranque (S4, `R9-598`):** salir y entrar con otra cuenta mientras el arranque todavía
+    corre (como la S194e) → la nube de la segunda cuenta y, al volver, la de la primera → el push inicial de la primera
+    no corre en la sesión de la segunda; queda para cuando la primera vuelve.
+  - **Favorito editado con la relectura fallando (D y Dx, `R9-717`):** que la relectura de SQLite falle tras un UPDATE
+    que entró → no se provoca a mano en el aparato; queda solo la prueba.
+- **Pierde pantalla:**
+  - **La barra de estado (A, `R9-729`):** con el sistema claro y con el oscuro, la carga de Favoritos, la de Notas y un
+    pasaje inexistente en `[passageId]` → la hora y los íconos → oscuros sobre el fondo claro; al terminar la carga, como
+    la cabecera.
+  - **Enlaces y audio sobre un resaltado (B, Bx y L4, `R9-728`):** temas de lectura noche, crepúsculo, alto contraste y
+    Océano claro; un versículo resaltado con una referencia → el enlace → mismo color que el texto, subrayado, legible.
+    Narrar ese versículo → el texto y el número se leen sobre cada color de resaltado; el ícono de altavoz se ve y se
+    entiende como «se está leyendo»; la palabra del karaoke va subrayada, el subrayado se ve (grosor, color) y no corre
+    la línea. TalkBack → enfoca el enlace por separado dentro del versículo y dice «enlace».
+  - **«Combinar» en Conflictos (C, `R9-727`):** un conflicto de resaltado y uno de favorito, «Combinar» → las opciones
+    de color (chips con el punto de color) y de categoría → se ven bien en claro y oscuro; TalkBack lee el seleccionado
+    como seleccionado; un valor viejo inválido muestra el aviso. La cita de la tarjeta con hueco → «Juan 3:16,18».
+  - **La hoja «Agregar a colección» (D, `R9-718`):** abrir la hoja en un versículo, teclear un nombre sin enviar,
+    cerrar y abrirla en otro versículo → el campo → vacío (Modal real).
+  - **La hoja de ofrenda con letra grande (L3, `R9-676`):** letra del sistema a 2,0 → la intro (~24 dp por línea), la
+    leyenda (~20) y la lista → la lista asoma más de 49 dp; a 1,0 la hoja igual que antes; con la escala no lineal de
+    Android 14, que la letra topada a 1,2× no desentone con el resto de la app.
+  - **«Reintentar» en la Mesa (H, `R9-723`):** con la carga de la Mesa en error (no hay camino a mano conocido; si se
+    ve) → el botón → tamaño táctil (el revisor 8 sospecha menos de 48 dp) y colores del tema; tocarlo carga.
+- **Lo demás:**
+  - **El aviso del idioma en web (G y Gx, `R9-730`):** en Chromium, con WEB apartada (el corte de `R9-724` b de la 196),
+    pasar la interfaz a inglés → el toast → una vez, 6 s, «isn't available right now ... Reload the page to try again»;
+    se sigue leyendo en RVR1960. Volver a español y a inglés → avisa otra vez; un cambio de idioma normal → sin aviso.
+  - **El arranque con muchas notas (E, `R9-690`):** un teléfono con unas 2000 notas, primer arranque tras actualizar →
+    el tiempo hasta Inicio → no más lento que antes (jest no mide disco ni expo-sqlite).
