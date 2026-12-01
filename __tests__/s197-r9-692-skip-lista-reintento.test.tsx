@@ -1391,4 +1391,137 @@ describe('R9-692 — el skip y la lista de reintento del primer push', () => {
       retenidos: 0,
     });
   }, 60000);
+
+  // S198, revisor de P740, hallazgo #1 (P3) — la ventana: Carla reclama el
+  // almacén (claves en Carla) y el proceso muere antes de escribir la última
+  // cuenta y el registro (aquí: el disco rechaza esas dos escrituras). El
+  // proceso siguiente restaura la sesión de Carla, que reclama otra vez; Carla
+  // sale. Con la sesión restaurada sin escribir la última cuenta (Beto), las
+  // claves en Carla no se creían: Beto, reconocido, recibía la pregunta de
+  // dueño desconocido en vez del aviso «no se suman», y con «Migrar» su lista
+  // subía las 12 del almacén de Carla; Carla era preguntada como desconocida y
+  // con «Solo» su propia lista no subía. Lo mismo que `main`, con la última
+  // cuenta escrita también tras el reclamo de la sesión restaurada.
+  it.each([
+    ['Beto (otra cuenta, reconocido) responde «Migrar»', 'beto', MIGRATE],
+    ['Beto (otra cuenta, reconocido) responde «Solo»', 'beto', JUST_SIGN_IN],
+    ['Carla (la dueña) responde «Solo»', 'carla', JUST_SIGN_IN],
+  ] as const)(
+    'R9-740, la ventana con la sesión restaurada: %s; como main',
+    async (_caso, quien, respuesta) => {
+      const DESCONOCIDO = /No pudimos comprobar/;
+      const flagDe = async (uid: string) => ({
+        flag: await AsyncStorage.getItem(`@sync_first_push_done:${uid}`),
+        lista: await AsyncStorage.getItem(`@sync_first_push_retry:${uid}`),
+      });
+      mockGoogleId = 'g-beto';
+      await AsyncStorage.removeItem(OWNER);
+      let screen = launch();
+      await rehydrate();
+      await settle();
+      mockPullFalla = quien === 'beto';
+      await act(async () => {
+        await app.auth!.signInWithGoogle();
+      });
+      await settle();
+      mockPullFalla = false;
+      await act(async () => {
+        await app.auth!.signOut();
+      });
+      await settle();
+      mockCurrentUser = {uid: 'anon-2', isAnonymous: true};
+      await rehydrate();
+      await settle();
+      const mSet = AsyncStorage.setItem as unknown as jest.Mock;
+      const impl = mSet.getMockImplementation()!;
+      mSet.mockImplementation(async (k: string, v: string) => {
+        if (k === ULTIMA || k === CUENTAS) throw new Error('disco');
+        return impl(k, v);
+      });
+      mockGoogleId = 'g-carla';
+      mockPullFalla = true;
+      const vistoCarla = await entra(screen, CARLA, MIGRATE);
+      mSet.mockImplementation(impl);
+      kill(screen);
+      // El proceso siguiente: la sesión de Carla se restaura, y Carla sale.
+      mockCurrentUser = {uid: CARLA, isAnonymous: false};
+      screen = launch();
+      await rehydrate();
+      await settle();
+      await act(async () => {
+        await app.auth!.signOut();
+      });
+      await settle();
+      mockPullFalla = false;
+      kill(screen);
+      mockCurrentUser = {uid: 'anon-3', isAnonymous: true};
+      screen = launch();
+      await rehydrate();
+      await settle();
+      const uid = quien === 'carla' ? CARLA : BETO;
+      mockGoogleId = quien === 'carla' ? 'g-carla' : 'g-beto';
+      const enDisco = {
+        marca: await AsyncStorage.getItem(OWNER),
+        ultima: await AsyncStorage.getItem(ULTIMA),
+      };
+      const antes = await flagDe(uid);
+      const marca = mockPushes.length;
+      // `entra`, mirando además si la pregunta es la del dueño desconocido.
+      mockLinkWithCredential.mockImplementationOnce(async () => {
+        throw Object.assign(new Error('in use'), {
+          code: 'auth/credential-already-in-use',
+        });
+      });
+      mockSignInWithCredential.mockImplementationOnce(async () => {
+        mockCurrentUser = {uid, isAnonymous: false};
+        mockAuthListeners.forEach(l => l(mockCurrentUser));
+        return {user: mockCurrentUser};
+      });
+      const signIn = tapSignIn();
+      signIn.catch(() => {});
+      await settle();
+      const pregunta = screen.queryByText(JUST_SIGN_IN) !== null;
+      const desconocido = screen.queryByText(DESCONOCIDO) !== null;
+      const aviso = screen.queryByText(NO_SE_SUMAN) !== null;
+      if (pregunta) await answer(screen, respuesta);
+      if (aviso) await answer(screen, 'OK');
+      await act(async () => {
+        await signIn;
+      });
+      await settle();
+      const res = {
+        vistoCarla,
+        enDisco,
+        antes,
+        visto: pregunta ? respuesta : aviso ? 'aviso' : 'nada',
+        desconocido,
+        despues: await flagDe(uid),
+        suben: subidasA(uid, marca),
+      };
+      screen.unmount();
+      // Sin la pieza: ultima BETO; los tres ven la pregunta del dueño
+      // desconocido; Beto con «Migrar» sube las 12 (flag '2', sin lista);
+      // Beto con «Solo» queda igual (skip); Carla con «Solo» no sube su lista
+      // (skip, la lista se queda).
+      expect(res).toEqual({
+        vistoCarla: MIGRATE,
+        enDisco: {marca: CARLA, ultima: CARLA},
+        antes: {flag: '2', lista: '["notes"]'},
+        ...(quien === 'beto'
+          ? {
+              visto: 'aviso',
+              desconocido: false,
+              despues: {flag: 'skip', lista: '["notes"]'},
+              suben: [],
+            }
+          : {
+              visto: JUST_SIGN_IN,
+              desconocido: false,
+              despues: {flag: '2', lista: null},
+              suben: TODAS,
+            }),
+      });
+    },
+    60000,
+  );
 });

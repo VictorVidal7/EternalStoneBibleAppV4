@@ -590,8 +590,17 @@ export function AuthProvider({children}: AuthProviderProps) {
     // signed out in the next process waited for that account and went up to
     // its cloud. The account here already went through the question (it is
     // asked before signing in), and a restored session is one that did.
+    // R9-740 — and it is the last account in, after its claim, as in the
+    // sign-in: a process that died between the sign-in's claim and that
+    // write left the account before as the last one, and the keys (rightly
+    // on this account) were not believed. Another account that came back
+    // then was asked about an unknown owner instead of being told «no se
+    // suman», and its «Migrar» uploaded this account's store.
     if (user && !user.isAnonymous) {
-      void claimLocalStore(user.uid, storeClaims.current);
+      const uid = user.uid;
+      void claimLocalStore(uid, storeClaims.current).then(() =>
+        rememberLastAccount(uid),
+      );
     }
   }, [user, isLoading]);
   // Themed replacement for the old Alert.alert-wrapped migration prompt
