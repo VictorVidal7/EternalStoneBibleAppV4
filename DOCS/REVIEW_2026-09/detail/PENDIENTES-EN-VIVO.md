@@ -117,7 +117,7 @@ Detalle: `detail/S192-ola3.md`; las líneas, en `_scratch/S192-informes.md`.
     Play App Signing; recién entonces desplegar a Pages~~ (hecho en la 192e; `detail/S192e-emulador.md` §1); falta `adb shell pm get-app-links`
     en una instalación de Play;
   - **[Victor]** `R9-551`: ~~keystore de debug propio fuera de git, registrar su SHA-1, iniciar sesión en el emulador~~
-    (hecho en la 192e; `detail/S192e-emulador.md` §1), y recién entonces borrar `5e8f…` de Firebase: el diálogo quedó abierto, falta su toque;
+    (hecho en la 192e; `detail/S192e-emulador.md` §1), y ~~recién entonces borrar `5e8f…` de Firebase: el diálogo quedó abierto, falta su toque~~ (hecho: medido en la 193d, `firebase apps:android:sha:list` sin `5e8f…`, `CONTINUAR.md` §8; tachado en la 194f, sin AVD); `R9-551` sigue abierta por `google-services.json:21` y el cliente OAuth (triaje 194);
   - **[Victor]** `R9-136`: los pasos 2 a 5 del §4 de su borrador, cada uno con su OK; antes, el borrador en el emulador
     de reglas, y qué `sign_in_provider` trae el token justo después de `linkWithCredential`;
   - `R9-4`: que la consola siga sirviendo el mismo ruleset. OJO: un `firebase deploy` sin `--only` ahora publica
@@ -200,8 +200,9 @@ midió en aparato. La sesión que lo mide: `_scratch/S194e-PROMPT.md`.
   - ~~Paso: en línea, con la cuenta ya sincronizada y sin cambios en el otro aparato, editar una nota y verla en la nube
     en segundos (Ajustes dice «Sincronizado»). Repetir arrancando sin red y volviendo.~~ (medido en la 194e: PASA;
     `detail/S194e-emulador.md` §1, `_scratch/S194e/compuerta-*.png` y `sinred-*.png`, Firestore leído)
-  - Palanca si no llega: quitar la línea de `awaitsServer` en `isDue` de `src/lib/sync/SyncEngine.ts` (`:1988` en
-    `e4f4cdb7`). Vuelve al comportamiento anterior.
+  - ~~Palanca si no llega: quitar la línea de `awaitsServer` en `isDue` de `src/lib/sync/SyncEngine.ts` (`:1988` en
+    `e4f4cdb7`). Vuelve al comportamiento anterior.~~ (no hizo falta: la compuerta pasó en la 194e,
+    `detail/S194e-emulador.md` §1; tachado en la 194f)
 - **Sin segundo revisor (condición de publicar):** las correcciones 6b (`877cb736`, `e36c2c9d`, `d37adf74` y sus tres
   pruebas), 7b (`5b68e420`, `ebd81bc0`) y 8b (`7550b4e7`): solo «verla fallar» y la mutación de su autor.
 - **`R9-686` (X4):** el orden nativo de `getAppUserID()` frente a `restorePurchases()`. El arreglo de D2 supone que el
@@ -249,21 +250,34 @@ midió en aparato. La sesión que lo mide: `_scratch/S194e-PROMPT.md`.
   - `R9-666`, el orden real entre la respuesta de un restore o de `getCustomerInfo` y un `logIn` pedido después; si
     el listener del SDK real repone lo que se descarta;
   - `R9-667`, cuánto tarda `isAnonymous()` en un aparato, y si Firebase manda un evento de auth por el enlace;
-  - `R9-670`, el «Cerrar» con la pantalla de pago de Play encima; el toast con la hoja cerrada y otro modal abierto;
+  - `R9-670`, ~~el «Cerrar» con la pantalla de pago de Play encima~~ (medido EN PARTE en la 194f: con Play encima no
+    sale, porque los temporizadores de JS se pausan; sale ~1,5 s justo después de «Payment successful» y llega
+    «Gracias»; cancelar Play devuelve los montos; tocar «Cerrar» en esa ventana, sin medir; `detail/S194f-emulador.md`
+    §1, `_scratch/S194f/r135b-4-tira.png`); el toast con la hoja cerrada y otro modal abierto;
     que un `purchasePackage` real llegue a colgarse; a qué cliente va el recibo de una compra tardía (`R9-679`);
   - `R9-651`, el endpoint desplegado; qué handler corre hoy en producción; la transacción real de Firestore y
     RevenueCat; el plazo de 8 s contra el límite real de la función; en vivo: ~~canjear, `list` dice `DELIVERED`~~ (medido en la 194e),
-    revocar, reintentar («ya fue canjeado» y sin premium); ~~cuántos códigos viejos quedan «delivery unknown»~~ (2; medido en la 194e); ~~el script
+    ~~revocar, reintentar («ya fue canjeado» y sin premium)~~ (revocado en el panel el 2026-11-30; medido en la 194f:
+    «Este código ya fue canjeado antes.», sin extras y sin segundo otorgamiento en el panel; `detail/S194f-emulador.md`
+    §1, `_scratch/S194f/canje-3-r2.png`); ~~cuántos códigos viejos quedan «delivery unknown»~~ (2; medido en la 194e); ~~el script
     contra Firestore real~~ (medido en la 194e);
   - `R9-651` (cliente): qué contesta el `logIn` real para un entitlement promocional; dónde se dibuja «Ya tienes
-    premium activo…» con la hoja cerrándose; canjear en modo avión, volver y tocar «Canjear» otra vez;
-  - D2 y D7: si Play vuelve a cobrar algo ya comprado; qué hace `logIn` con lo restaurado bajo un `$RCAnonymousID`
-    (`R9-135`); en qué orden llegan dos respuestas del mismo cliente (`R9-684`); qué contesta el restore real para un
+    premium activo…» con la hoja cerrándose; ~~canjear en modo avión, volver y tocar «Canjear» otra vez~~ (medido en la
+    194f: toast rojo, el código queda, sigue `available`, nada automático al volver la red; con red canjea en 3-6 s y
+    queda `DELIVERED`; `detail/S194f-emulador.md` §1, `_scratch/S194f/avion-r1.png` y `canje-red-r2.png`);
+  - D2 y D7: ~~si Play vuelve a cobrar algo ya comprado~~ (medido en la 194f, ver `R9-707` abajo: el mismo nivel, Play
+    lo rechaza; otro nivel, abre el pago); ~~qué hace `logIn` con lo restaurado bajo un `$RCAnonymousID`
+    (`R9-135`)~~ (medido en la 194f con una compra hecha bajo un `$RCAnonymousID` nuevo: el `logIn` a un uid que
+    RevenueCat ya conocía NO la une, resultado N; «Restaurar» la devuelve; `detail/S194f-emulador.md` §1); en qué
+    orden llegan dos respuestas del mismo cliente (`R9-684`); qué contesta el restore real para un
     entitlement que viene de un código.
   - **X1 y su residuo (carril 13, `R9-707`; aceptado por Victor el 2026-11-29):** el caso entero en aparato (arranque en
     frío, SDK en `$RCAnonymousID`, restore lento y el primer `logIn`); qué contesta el `restorePurchases` real pedido
     como la cuenta para una compra hecha como anónimo (`R9-135`); si el SDK contesta por separado dos
-    `restorePurchases` seguidos; y, con la segunda consulta fallando, si Play cobra de nuevo o rechaza.
+    `restorePurchases` seguidos; y, con la segunda consulta fallando, ~~si Play cobra de nuevo o rechaza~~ (medido en
+    la 194f sin la carrera, con el interruptor de desarrollo: el mismo nivel, Play «You already own this item.» y la
+    hoja restaura sola; otro nivel, Play abre el pago, no confirmado; la segunda consulta fallando no se fuerza sin
+    código; `detail/S194f-emulador.md` §1, `_scratch/S194f/r707-3-otro-nivel.png`).
 - **Sync (carril 2d, `R9-705` y `R9-706`):** con la compuerta de arriba, mirar que una nota editada sube aunque la
   limpieza de `reviewEvents` tarde; salir y entrar con otra cuenta en el mismo proceso: Ajustes no muestra un error de
   la anterior; si RNFirebase entrega un error DENTRO de `onSnapshot` o lo lanza; un AsyncStorage lento al arrancar.
@@ -271,6 +285,12 @@ midió en aparato. La sesión que lo mide: `_scratch/S194e-PROMPT.md`.
 - **Medido en la 194e** (2026-11-30, `detail/S194e-emulador.md`): la compuerta (PASA), las cuatro colecciones, `R9-268`,
   el canje real en parte (`R9-651`) y la observación de `R9-135`; nuevo: `R9-711`. Lo demás de esta lista sigue sin
   medir (la 194f).
+
+- **Medido en la 194f** (2026-12-01, `detail/S194f-emulador.md`): el dinero, en parte: `R9-651` (el reintento tras
+  revocar y el modo avión: pasan), `R9-135` (resultado N: la compra como anónimo no se une al `logIn` a un uid ya
+  conocido; «Restaurar» la devuelve), la pregunta en vivo de `R9-707` y el «Cerrar» de `R9-670` en parte; la palanca
+  de la compuerta, tachada (no hizo falta). Nuevo: `R9-764` (el crash nativo al arrancar; abajo, «De la 194f»). Lo
+  demás de esta lista sigue sin medir (la 194g).
 
 ## Del triaje de los P3 (sesión 194)
 
@@ -450,3 +470,22 @@ aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero lo q
     cortado; a 1,0 igual que antes.
   - **La Mesa al restaurar (M720, `R9-720`/`R9-759`):** teclear justo mientras se restaura un respaldo → lo restaurado
     gana en pantalla y en disco (decidido).
+
+## De la 194f (emulador, 2026-12-01)
+
+Detalle: `detail/S194f-emulador.md`. Lo nuevo que salió de la sesión; lo que no se midió de las listas de arriba va a
+la 194g. Cada línea: qué hacer → qué mirar → qué se espera.
+
+- **El crash nativo al arrancar en frío (`R9-764`, P2 provisional):** N arranques en frío (`am force-stop` + `am start
+-W`; ~15 s cada uno en debug, segundos en release) contando con `adb logcat -b crash` o `dumpsys dropbox --print data_app_native_crash`: ≥100 en
+  debug con Metro (~25-30 min) y ~200 con un APK release (~15 min) → ≥1 con este stack en release lo sube a P1; 0 en
+  release lo baja a P3. Sin AVD, Crashlytics: issues con `pullTransaction` / `MountingCoordinator` (`SEGV_ACCERR` en
+  `mqt_v_js`), sobre todo de release (Prueba interna). La misma medición, antes y después del arreglo, es su prueba de
+  regresión.
+- **El deep link en frío (sin entrada; observado en la 194e §6; A8 propone un P3):** `adb shell am force-stop
+com.eternalstonebible.app` y `am start -W -a android.intent.action.VIEW -d "eternalbible://verse/Juan/3?verse=16"`
+  → esperar «Chapter loaded successfully» y 3 s → el v. 16 a la vista. Si no está, bajar a mano: con el tinte de
+  llegada, el desplazamiento se rindió (`app/(tabs)/verse/[book]/[chapter].tsx:1049-1054`, 10 intentos en ~1,45 s);
+  sin tinte, el parámetro se perdió. Control en caliente (sin `force-stop`) y la variante del widget
+  (`eternalbible://verse/John/3?verse=16`): N = 3 en frío + 1 en caliente. Si se confirma, se abre el id (P3; también
+  el toque del widget).

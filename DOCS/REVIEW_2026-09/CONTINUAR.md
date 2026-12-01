@@ -165,15 +165,16 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
    `fromCache: false` PASA** (en línea, sin red y volviendo, las cuatro colecciones; Firestore leído), `R9-268`
    medido, el canje real en parte (`R9-651`: `DELIVERED`), la observación de `R9-135` (el `logIn` ya fusiona el
    anónimo), `R9-706` aceptado y un P3 nuevo (`R9-711`, el cierre de sesión). P1 + P2 = 6; 75 abiertos de 711.
-   **Sigue la 194f** (`_scratch/S194f-PROMPT.md`, con Victor): el reintento tras revocar (el código ya se revocó), el canje en
+   ~~**Sigue la 194f** (`_scratch/S194f-PROMPT.md`, con Victor): el reintento tras revocar (el código ya se revocó), el canje en
    modo avión, las compras de prueba (`R9-135`, `R9-707`/`R9-686`, la hoja colgada), `R9-136`, `R9-690`, `R9-675` y lo
-   que queda sin tachar en `detail/PENDIENTES-EN-VIVO.md`. Puede ir antes o después de la ola 5.
+   que queda sin tachar en `detail/PENDIENTES-EN-VIVO.md`. Puede ir antes o después de la ola 5.~~ Hecha EN PARTE el
+   2026-12-01: ítem 8.
 3. ~~**La ola 5**~~ Hecha en la 195 (`detail/S195-ola5.md`; dos chats, el primero cortado por el límite de uso): 15
    carriles, el arnés en seis y 18 correcciones, 14 revisores y un sondeador; 18 ramas de código mergeadas en
    `fix/s195-ola5` (HEAD del código `119e8924`) y de ahí en `main` (`7ca1873f`, push el 2026-11-30 por la delegación de Victor, CI verde en Linux); `npm run validate` sobre ese HEAD, verde (581 suites, 6867
    pruebas). **P1 + P2 = 4** (`R9-126`, `R9-135`, `R9-136`, `R9-663`; cerraron `R9-499` y `R9-691`); 50 abiertos de
    727 (16 nuevos: `R9-712` y `R9-713`, P2, arreglados en la ola; `R9-714` a `R9-727`, P3). Nada medido en aparato
-   (`detail/PENDIENTES-EN-VIVO.md`, «De la ola 5»). **Sigue:** la ola chica de lo decidido por delegación (§8; `_scratch/S196-PROMPT.md`) y la 194f (emulador), en el orden que Victor prefiera.
+   (`detail/PENDIENTES-EN-VIVO.md`, «De la ola 5»). **Sigue:** la ola chica de lo decidido por delegación (§8; `_scratch/S196-PROMPT.md`) y la 194f (emulador), en el orden que Victor prefiera (hechas: la 196, ítem 4; la 194f, EN PARTE, ítem 8).
 4. ~~**La ola 5b**~~ Hecha en la 196 (`detail/S196-ola5b.md`; 2026-11-30): cinco carriles, cuatro correcciones y cuatro
    revisores, los 14 agentes Opus `high` (Victor: «Fable por lo pronto no»). Cierran `R9-724` (b; la a, aceptada),
    `R9-726` y `R9-715`; `R9-644` y `R9-499` suman lo que quedaba. Nuevos, P3: `R9-728` (el enlace sobre un resaltado),
@@ -194,9 +195,26 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
    quedó terminada:** no entraron la pila de sync S6c + S5c + S6d (`R9-705`, `R9-595`; dos piezas medidas por su
    revisor), L1c (`R9-284`, bloqueada) ni L2c (`R9-520`, por decisión); Jx se descartó (solo el comentario). §3 del
    detalle.
-7. **Sigue, en el orden que Victor elija:** la 194f (emulador, con Victor; `_scratch/S194f-PROMPT.md`) o la 199
-   (`_scratch/S199-PROMPT.md`: las dos piezas de la pila de sync y su revisor, L1c y la rama `cb83b838`, P743c).
-   `R9-284` y `R9-520` esperan además al emulador.
+7. **Sigue, en el orden que Victor elija:** ~~la 194f (emulador, con Victor; `_scratch/S194f-PROMPT.md`)~~ (hecha EN
+   PARTE: ítem 8) o la 199 (`_scratch/S199-PROMPT.md`: las dos piezas de la pila de sync y su revisor, L1c y la rama
+   `cb83b838`, P743c). `R9-284` y `R9-520` esperan además al emulador (no se midieron en la 194f: van a la 194g).
+8. ~~**La 194f: EMULADOR, con Victor**~~ Hecha EN PARTE el 2026-12-01 (`detail/S194f-emulador.md`): **el dinero,
+   en parte.** `R9-651` medido en vivo salvo otra cuenta, el corte en vuelo y lo del servidor (el reintento del código revocado: «Este código ya fue
+   canjeado antes.», sin extras; en modo avión, error y el código sigue `available`; con red, `DELIVERED`).
+   `R9-135`, **resultado N**: la compra hecha como anónimo nuevo (las preferencias de RevenueCat borradas, como en una instalación nueva) NO se une al `logIn` a un uid que
+   RevenueCat ya conocía (los extras se apagan) y «Restaurar» la recupera, así que su arreglo (S146 §6, rama N) pide
+   una restauración silenciosa tras el `logIn`; con la sesión cerrada en el mismo aparato el uid de RevenueCat no
+   cambia y los extras quedan (`R9-119`). `R9-707`: Play rechaza el mismo nivel («You already own this item»; la hoja
+   restaura sola) y cobraría otro (se abrió el pago de MX$17; no se confirmó). `R9-670`: la línea de los 30 s sale
+   después de pagar (el temporizador de JS se pausa bajo la pantalla de Play). Un crash nativo al arrancar (SIGSEGV
+   de `react-native-screens` 4.26.2, 1 de 2 arranques; ya pasó en la S138) abre `R9-764`, **P2 provisional** por
+   decisión de Victor. Las dos compras de prueba, reembolsadas, y el código canjeado hoy, revocado (§8).
+   **P1 + P2 = 4** (`R9-126`, `R9-135`, `R9-136`, `R9-764`); 47 abiertos de 764. **Sigue la 194g**
+   (`_scratch/S194g-PROMPT.md`, con Victor; mismas reglas): lo no medido, `R9-136`, `R9-690`, `R9-675`, `R9-676`,
+   `R9-719`, `R9-695`, `R9-711` (el remontaje por `font_scale`), `R9-284` y `R9-520`, el deep link en frío (A8
+   propone un P3, sin medir), las olas 5, 5b, 6 y la 198, y el resto de `detail/PENDIENTES-EN-VIVO.md` (188b, olas 1
+   a 3, la ola 4 sin dinero, el triaje). Lo de dos cuentas queda BLOQUEADO (no hay segunda cuenta de Google). La 194g
+   o la 199 (ítem 7), en el orden que Victor elija.
 
 Lo de abajo es el registro de antes.
 
@@ -1726,6 +1744,41 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   `R9-705`, las propuestas de `R9-126` y dónde va `R9-205`). Para Victor, sin urgencia: la severidad de `R9-750` (letra
   roja web sobre texto viejo: P3 o P2 por fidelidad) y `R9-753` (dos licencias; legal).
 
+- **De la 194f (emulador, 2026-12-01), lo que espera a Victor** (detalle: `detail/S194f-emulador.md`):
+  1. **`R9-764`, el crash nativo al arrancar** (SIGSEGV en `MountingCoordinator::pullTransaction`, hilo `mqt_v_js`;
+     1 de 2 arranques en la 194f, y ya pasó en la S138). Victor lo dejó **P2 provisional**: sube a P1 si Crashlytics
+     o N arranques en release lo muestran; baja a P3 si release da 0. Es un bug de `react-native-screens` 4.26.2,
+     arreglado aguas arriba en 4.28.0 (PR software-mansion/react-native-screens#4413). **Falta decidir el arreglo:**
+     (a) subir `react-native-screens` a ≥ 4.28.0, fuera del pin `~4.26` de Expo 57 (`expo install --check` va a
+     avisar; probar expo-router); (b) llevar los cuatro archivos de 4.28.0 con patch-package (hoy el repo no lo usa:
+     ni `patches/` ni `postinstall`); o (c) esperar a que Expo suba el pin. Lo leyó A5 (`_scratch/S194f/a5-crash.md`). D5
+     (`_scratch/S194f/d5-r764-opciones.md`) recomienda (b) con el backport oficial a v4 (PR #4637: aplica limpio sobre
+     4.26.2, +77/−11, idéntico a 4.28.0); (c) es en la práctica migrar a SDK 58 (ningún parche de Expo 57 sube el
+     pin); antes, Crashlytics; medir release en el AVD pide compilar con `-PreactNativeArchitectures=x86_64`.
+  2. **`R9-135`, el arreglo de la rama N** (S146 §6). Medido en la 194f: la compra hecha como anónimo nuevo NO se une
+     al `logIn` a un uid que RevenueCat ya conocía (los extras se apagan, también en frío) y «Restaurar mi ofrenda
+     anterior» la recupera en menos de 1,5 s. Lo que toca decidir: una restauración silenciosa tras el `logIn`
+     (dinero). D6 (`_scratch/S194f/d6-r135-diseno.md`) recomienda la opción B: un `restorePurchases()` silencioso
+     dentro de `requestLogIn`, solo si el anónimo tenía extras, el SDK seguía en ese anónimo, el `logIn` no los trajo
+     y la cuenta sigue en sesión; cierra además el cobro de OTRO nivel tras entrar (`R9-707`). La causa no es el
+     panel: un `logIn` a un uid con alias anónimo no une (documentación de RevenueCat); no tocar el ajuste del panel.
+  3. ⚠️ **Cinco citas que no calzan con su versión (contenido bíblico; aquí no se propone texto).** Las vio A9 sin el
+     aparato, contra `assets/bible-seed.db` (`_scratch/S194f/a9-contenido.md`, «Resumen para el orquestador»);
+     ninguna tiene entrada y son de la familia `R9-523`/`R9-539`:
+     1. 1 Reyes, «Sobre este libro», `christ` (es): «mayor que Salomón» (Mt 12:42); RVR1960 dice «más que Salomón»
+        (`src/constants/book-intros.ts:293`).
+     2. Lamentaciones, `christ` (es): «nuevas cada mañana» (3:22-23); RVR1960 «Nuevas son cada mañana» (`:632`).
+     3. Lucas, `christ` (en): «came to seek and to save the lost» (19:10); WEB «to seek and to save that which was
+        lost» (`:1055`).
+     4. Datos, las filacterias (Dt 6:8): es «como señal» (RVR1960 «como una señal»); en «as a sign» y «as frontlets»
+        (WEB «for a sign» y «for frontlets») (`translations.ts:3236`, `:9938`).
+     5. Los títulos de los Salmos 102 y 142 citados en «Orar la Escritura» (`translations.ts:3853`, `:3858`): de
+        memoria, sin fuente en el repo (los títulos no están en la base); a confirmar con una RVR1960 impresa.
+  4. ~~**Los reembolsos de las dos compras de prueba y la revocación del código canjeado en la 194f**~~ (hechos por
+     Claude el 2026-12-01 en el panel de RevenueCat, a pedido de Victor): el `extras` del código canjeado a las
+     16:16Z, revocado («Remove granted entitlement»); las dos compras sandbox de `ofrenda_2` (MXN 49, 16:24Z y
+     16:36Z), reembolsadas. La cuenta de prueba queda sin extras, en sesión.
+
 - **CONTESTADO POR DELEGACIÓN (Victor, 2026-11-30, al cerrar la 195: «Todo lo que espera de mí lo dejo a tu mejor
   consideración»).** Lo decidió el orquestador; cada punto lleva su porqué y Victor puede cambiarlo. Las siete
   preguntas de abajo quedan como registro de lo que se preguntaba; ninguna espera ya.
@@ -1754,7 +1807,11 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     como el de Inicio), en las 8 pantallas y sus estados de paso. No uno global: las cabeceras de degradado son
     oscuras y piden lo contrario (decisión de C2 que se mantiene).
   - **8, `R9-719`: queda P3**, como `R9-168` cuando solo salía por construcción. Se mide en el emulador (194f) si la
-    relectura de foco puede llegar después de la carga; si puede, sube a P2.
+    relectura de foco puede llegar después de la carga; si puede, sube a P2. **No se midió en la 194f; va a la
+    194g.** Por lectura (A1 de la 194f, `_scratch/S194f/a1-forzar.md` §2): el orden SÍ puede darse, en un solo camino
+    (mover el pasaje con un guardado pendiente: la relectura espera ese guardado y la carga se le adelanta, por una
+    lectura de AsyncStorage), y el arreglo de la 197 (`32e1aa20`) lo cubre. La entrada ya está cerrada: subirla a P2
+    no mueve la cuenta.
   - Los arreglos de 2 (b), 3, 4, 5 y 7 son código: van en una ola chica (`_scratch/S196-PROMPT.md`), con jest y
     revisor; el 3, con revisor de contenido. **Hechos en la 196** (`detail/S196-ola5b.md`, rama `fix/s196-ola5b`).
 
@@ -1785,7 +1842,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   - **Lo que sigue:** el merge de `fix/s195-ola5` a `main` y el push, hechos en la misma 195 por la delegación de
     arriba (`R9-159` ya cerró con C12f y `npm run validate` pasó sobre `119e8924`); después, la ola chica de lo
     decidido (`_scratch/S196-PROMPT.md`) y la 194f (el resto del emulador, `_scratch/S194f-PROMPT.md`), en el orden
-    que Victor prefiera.
+    que Victor prefiera. (Hechas: la 196, y la 194f EN PARTE el 2026-12-01; sigue la 194g, §4 ítem 8.)
 
 - ~~**Del triaje de los P3 (sesión 194): UNA lista de 15 puntos** (`detail/S194-triaje-p3.md` §8, y el borrador de
   contenido en su §9).~~ **Contestada por Victor el 2026-11-29 y aplicada (§7, «Decidido en la 194»).** Con eso quedan
@@ -1806,7 +1863,8 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     letra, P2.
   - ~~**Cambiar la contraseña de la cuenta de prueba**~~ (hecho por Victor antes de la 194e).
   - ~~**El código canjeado en la 194e deja premium en la cuenta de prueba**~~ (`R9-651`): revocado el 2026-11-30 en el
-    panel de RevenueCat, a pedido de Victor. La cuenta de prueba queda sin extras; el reintento tras revocar, en la 194f.
+    panel de RevenueCat, a pedido de Victor. La cuenta de prueba queda sin extras; ~~el reintento tras revocar, en la 194f~~ (medido en la
+    194f: «Este código ya fue canjeado antes.», sin extras; el código sigue `DELIVERED`).
   - ⚠️ **Los textos nuevos de dinero, antes de publicar (carril 3 §5, `_scratch/S193-informes.md`):**
     `offering.purchaseSlowMessage`, `offering.purchaseLateSuccess` y `redeemCode.notConfirmedToast`, en es y en. Y la
     propuesta para «Pago pendiente… no hace falta volver a pagar», que no se tocó. El carril 11 suma: `notConfirmedToast`
@@ -1820,7 +1878,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   está (quedan `399e8f7e…`, `422e9b37…`, la propia `76c3d16f…` y una SHA-256); en la 193d no se borró nada, solo se
   listó. (`R9-551`; la llave propia vive solo en `android/app/debug.keystore`, copia en `keystores/essb-debug.jks`: un
   `expo prebuild --clean` la pisa.) Sigue esperando (la contraseña de la cuenta de prueba, arriba en la ola 4): `adb shell pm
-get-app-links` en una instalación de Play (`R9-550`) y `R9-136`. El pedido de prueba de `ofrenda_2` (29/11 02:56 UTC)
+get-app-links` en una instalación de Play (`R9-550`) y `R9-136` (los dos sin medir en la 194f; `R9-136` va a la 194g). El pedido de prueba de `ofrenda_2` (29/11 02:56 UTC)
   ya se reembolsó, con el derecho quitado (2026-11-28, con el OK de Victor): la cuenta de prueba puede volver a comprar.
 - **De la ola 3 (sesión 192), lo que espera a Victor:**
   - **`R9-412`, la salida de datos:** cuando lanza el inicio (un dato que tumba Home), el fallback no tiene salida útil.
