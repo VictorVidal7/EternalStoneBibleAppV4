@@ -539,6 +539,157 @@ describe('R9-702 — in the window, the render before compares with what the dis
 });
 
 /**
+ * R9-720 — the edges of that decision. A keystroke of the render before is
+ * dropped only if the read changed ITS section: «nothing is lost» otherwise
+ * (the setter's `prev.sections[section] === drafts[section]` and the save's
+ * `now.sections[section] !== value`). And a keystroke typed while the
+ * restore's read is in flight: the read replaces it, and it is not saved
+ * either (decided: what was restored wins).
+ */
+describe('R9-720 — a read of the same passage: what is kept, what is dropped', () => {
+  const RESTORED_CONTEXT = 'Contexto restaurado';
+
+  /**
+   * The Mesa on 3:16 with its sermon on screen; the restore writes the disk
+   * (`bigIdea`, and `context` if given), tells, and its re-read is held.
+   */
+  async function mountAndHoldTheRestore(
+    restoredBigIdea: string,
+    restoredContext?: string,
+  ) {
+    await savePrepNote(
+      KEY_SINGLE,
+      'bigIdea',
+      OF_SINGLE,
+      undefined,
+      'expository',
+    );
+    const realGetPrepNotes = prepNotesStore.getPrepNotes;
+    render(
+      <PremiumProvider>
+        <PrepTableScreen />
+      </PremiumProvider>,
+    );
+    await screen.findByText('Juan 3:16');
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(OF_SINGLE));
+    let release!: () => void;
+    const held = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    const read = {landed: false};
+    jest
+      .spyOn(prepNotesStore, 'getPrepNotes')
+      .mockImplementationOnce(async (key, options) => {
+        const result = await realGetPrepNotes(key, options);
+        await held;
+        read.landed = true;
+        return result;
+      });
+    await savePrepNote(
+      KEY_SINGLE,
+      'bigIdea',
+      restoredBigIdea,
+      undefined,
+      'expository',
+    );
+    if (restoredContext !== undefined)
+      await savePrepNote(
+        KEY_SINGLE,
+        'context',
+        restoredContext,
+        undefined,
+        'expository',
+      );
+    await act(async () => {
+      emitBackupRestored();
+    });
+    expect(bigIdeaOnScreen()).toBe(OF_SINGLE);
+    return {release, read, realGetPrepNotes};
+  }
+
+  /** The restore left `bigIdea` as it was, and changed `context`. */
+  async function keystrokeInTheWindowOfAnUnchangedSection() {
+    const held = await mountAndHoldTheRestore(OF_SINGLE, RESTORED_CONTEXT);
+    await act(async () => {
+      held.release();
+      for (let i = 0; i < 200 && !held.read.landed; i++)
+        await Promise.resolve();
+      for (let i = 0; i < 50; i++) await Promise.resolve();
+      // Control: the window. The re-read answered; React has not rendered.
+      expect(held.read.landed).toBe(true);
+      expect(bigIdeaOnScreen()).toBe(OF_SINGLE);
+      fireEvent.changeText(screen.getByLabelText(BIG_IDEA), `${OF_SINGLE} x`);
+    });
+    return held.realGetPrepNotes;
+  }
+
+  it('the read left that section as it was: the keystroke of the render before stays on screen and is saved', async () => {
+    const realGetPrepNotes = await keystrokeInTheWindowOfAnUnchangedSection();
+    // Without the setter's «nothing is lost» clause: «Sermón de 3:16».
+    expect(bigIdeaOnScreen()).toBe(`${OF_SINGLE} x`);
+    expect(screen.getByLabelText(p.sections.context.label).props.value).toBe(
+      RESTORED_CONTEXT,
+    );
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(BANK_LABEL));
+    });
+    await waitFor(() => expect(mockRouterPush).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await new Promise(r => setTimeout(r, 50));
+    });
+    const disk = (await realGetPrepNotes(KEY_SINGLE)).sections;
+    expect(disk.bigIdea).toBe(`${OF_SINGLE} x`);
+    expect(disk.context).toBe(RESTORED_CONTEXT);
+  }, 60000);
+
+  it('the same, and the screen closes (no blur, no bank): the pending save of that keystroke reaches the disk', async () => {
+    const realGetPrepNotes = await keystrokeInTheWindowOfAnUnchangedSection();
+    expect(bigIdeaOnScreen()).toBe(`${OF_SINGLE} x`);
+    // Only the unmount flush sends it (the bank also writes the drafts, and
+    // would hide a save that was dropped).
+    await act(async () => {
+      screen.unmount();
+    });
+    await act(async () => {
+      await new Promise(r => setTimeout(r, 50));
+    });
+    // Without the save's «nothing is lost» clause: «Sermón de 3:16».
+    expect((await realGetPrepNotes(KEY_SINGLE)).sections.bigIdea).toBe(
+      `${OF_SINGLE} x`,
+    );
+  }, 60000);
+
+  it('a keystroke while the restore’s read is in flight: the read replaces it, and screen and disk keep the restored text', async () => {
+    const RESTORED = 'Sermón de 3:16, el restaurado';
+    const {release, read, realGetPrepNotes} =
+      await mountAndHoldTheRestore(RESTORED);
+    // Typed on the render that showed the text from before, which is still
+    // the last read: it is painted, and its save is pending.
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(BIG_IDEA), `${OF_SINGLE} y`);
+    });
+    expect(bigIdeaOnScreen()).toBe(`${OF_SINGLE} y`);
+    await act(async () => {
+      release();
+      for (let i = 0; i < 200 && !read.landed; i++) await Promise.resolve();
+    });
+    expect(read.landed).toBe(true);
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(RESTORED));
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(BANK_LABEL));
+    });
+    await waitFor(() => expect(mockRouterPush).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await new Promise(r => setTimeout(r, 50));
+    });
+    // Without the save's guard: «Sermón de 3:16 y» over the restored text.
+    expect((await realGetPrepNotes(KEY_SINGLE)).sections.bigIdea).toBe(
+      RESTORED,
+    );
+  }, 60000);
+});
+
+/**
  * R9-702 — the same window, for the account. The account moves, its reload
  * lands (the drafts of the new account set), and before React renders them
  * an event reaches the handlers of the render before: Ana's drafts, on
