@@ -981,7 +981,10 @@ describe('R9-158 — con el dueño del almacén sin poder saberse, se pregunta',
         .map(p => p.id),
     }).toEqual({
       disco: {marcasRechazadas: 3, rechazadas: 3, aceptadas: 2},
-      enDisco: {marca: ANA, reclamo: BETO},
+      // R9-692 vecino (S197, S3): el primer reclamo no dejó nada en disco, y
+      // la marca de Ana se borra para que las claves queden distintas en
+      // cualquier proceso; después el reclamo de Beto llega. Distintas igual.
+      enDisco: {marca: null, reclamo: BETO},
       laColaEsDeAna: false,
       enColaParaAna: false,
       asked: true,

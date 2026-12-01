@@ -15783,6 +15783,72 @@ describe('R9-663 — la ventana de 30 s es para lo que se editó AQUÍ, no para 
     engine.stop();
   });
 
+  // R9-663 — a disco llegan las `MAX_MARKS` (256) marcas MÁS NUEVAS por reloj.
+  // Con 257, la más vieja queda fuera: tras un reinicio esa solo pregunta
+  // (como antes); la más nueva y la más vieja de las que quedan siguen
+  // marcadas. Cae si el tope guarda las más viejas, o si es menor que 256.
+  it('con más marcas que el tope, al disco van las MÁS NUEVAS: tras un reinicio la expulsada solo pregunta, las demás entran por LWW', async () => {
+    const uid = 'uid-663-tope';
+    const T = Date.now() - HOUR;
+    const primero = await engineFor(uid, T);
+    const {adapter, localStore} = primero;
+    const N = 257;
+    const reloj = (i: number) => T + 60_000 + i;
+    fireRemote(
+      uid,
+      Array.from({length: N}, (_, i) => ({
+        type: 'added',
+        doc: {
+          id: `doc-${i}`,
+          exists: true,
+          data: () => ({value: `N${i}: del otro`, updatedAt: reloj(i)}),
+        },
+      })),
+    );
+    await settle();
+    const aplicadas = Array.from({length: N}, (_, i) =>
+      localStore.get(`doc-${i}`),
+    ).filter(Boolean).length;
+    primero.engine.stop();
+    await settle();
+    const enDisco = Object.keys(
+      JSON.parse((await AsyncStorage.getItem(`@sync_marks:${uid}`)) ?? '{}')
+        .theirs ?? {},
+    ).length;
+    const engine = new SyncEngine();
+    engine.register(adapter);
+    await engine.start(uid);
+    await settle();
+    // El otro vuelve a escribir, a menos de 30 s: la expulsada (0), la más
+    // vieja de las que quedan (1) y la más nueva (256).
+    const otraVez = [0, 1, N - 1];
+    fireRemote(
+      uid,
+      otraVez.map(i => ({
+        type: 'modified',
+        doc: {
+          id: `doc-${i}`,
+          exists: true,
+          data: () => ({value: `M${i}: del otro`, updatedAt: reloj(i) + 5_000}),
+        },
+      })),
+    );
+    await settle();
+
+    expect({
+      aplicadas,
+      enDisco,
+      conflictos: conflictos(engine),
+      local: otraVez.map(i => localStore.get(`doc-${i}`)?.value),
+    }).toEqual({
+      aplicadas: N, // CONTROL
+      enDisco: 256,
+      conflictos: [['N0: del otro', 'M0: del otro']],
+      local: ['N0: del otro', 'M1: del otro', `M${N - 1}: del otro`],
+    });
+    engine.stop();
+  });
+
   it('CONTROL — tras aplicar N, otro proceso: edito AQUÍ sin mover el reloj mientras arranca (antes de leer las marcas), y el otro escribe a menos de 30 s: es conflicto, con lo mío', async () => {
     const uid = 'uid-663-edito-al-arrancar';
     const T = Date.now() - HOUR;
@@ -17071,5 +17137,335 @@ describe('R9-705 — una lectura local del arranque que no vuelve: el arranque q
       subidas: ['n1', 'n2'], // una vez cada una
     });
     e.stop();
+  });
+});
+
+describe('R9-597 / R9-598 — el bulk push: su salto no se gasta sin escribirse, y no corre en la sesión de otra cuenta', () => {
+  async function settle(): Promise<void> {
+    for (let i = 0; i < 8; i++) await flush();
+  }
+  const HOUR = 60 * 60 * 1000;
+  type Data = {value: string; updatedAt: number};
+  const coll = (uid: string) => {
+    mockFirestoreFn().collection(`users/${uid}/test`);
+    return mockCollections.get(`users/${uid}/test`) as MockCollRef & {
+      __fire: (c: unknown[]) => void;
+    };
+  };
+  const nube = async (uid: string, id: string) => {
+    const snap = await coll(uid).doc(id).get();
+    return snap.exists ? (snap.data() as Data).value : null;
+  };
+  const flag = (uid: string) =>
+    AsyncStorage.getItem(`@sync_first_push_done:${uid}`);
+  const subioA = (uid: string) =>
+    mockDocSets.filter(d => d.path === `users/${uid}/test`).map(d => d.id);
+  const setItemMock = AsyncStorage.setItem as unknown as jest.Mock;
+  let realSet: (...a: unknown[]) => Promise<void>;
+  beforeEach(() => {
+    realSet = setItemMock.getMockImplementation()!;
+  });
+  afterEach(() => {
+    setItemMock.mockImplementation(realSet);
+  });
+  /** El `setItem` del flag de `uid` falla mientras `falla()` diga que sí. */
+  function flagFalla(uid: string, falla: () => boolean): void {
+    setItemMock.mockImplementation(async (k: string, ...rest: unknown[]) => {
+      if (k === `@sync_first_push_done:${uid}` && falla()) {
+        throw new Error('disco');
+      }
+      return realSet(k, ...rest);
+    });
+  }
+
+  // R9-597 — el salto (del borrado de cuenta, o del «Solo iniciar sesión»)
+  // se soltaba en memoria ANTES de su `setItem('skip')`: si la escritura
+  // fallaba, el start siguiente de esa cuenta subía lo recién borrado o lo
+  // que la persona no quiso migrar (la sonda c2 de la S157).
+  it('R9-597 — con el `setItem` del flag fallido, el start siguiente de la misma cuenta salta igual', async () => {
+    const caso = async (
+      uid: string,
+      armar: (e: SyncEngine) => void,
+    ): Promise<unknown> => {
+      const engine = new SyncEngine();
+      const {adapter, localStore} = makeAdapter();
+      localStore.set('only-local', {value: 'x', updatedAt: 1});
+      engine.register(adapter);
+      armar(engine);
+      let falla = true;
+      flagFalla(uid, () => falla);
+      await engine.start(uid);
+      await drain();
+      await engine.__flushForTests();
+      await drain();
+      const primera = {flag: await flag(uid), subio: subioA(uid).length};
+      falla = false;
+      engine.stop();
+      await settle();
+      await engine.start(uid);
+      await drain();
+      await engine.__flushForTests();
+      await drain();
+      const segunda = {flag: await flag(uid), subio: subioA(uid).length};
+      engine.stop();
+      await settle();
+      return {primera, segunda};
+    };
+    expect({
+      borrado: await caso('uid-597-borrado', e =>
+        e.queueSkipAfterAccountDeletion(),
+      ),
+      soloIniciar: await caso('uid-597-solo', e =>
+        e.queueSkipNextBulkPush('uid-597-solo'),
+      ),
+      // Sin uid (el inicio de sesión aún en vuelo): repuesto para la cuenta
+      // que lo tomó, no para cualquiera.
+      soloIniciarSinUid: await caso('uid-597-sinuid', e =>
+        e.queueSkipNextBulkPush(),
+      ),
+    }).toEqual({
+      borrado: {
+        primera: {flag: null, subio: 0}, // CONTROL: la escritura falló
+        segunda: {flag: 'skip', subio: 0},
+      },
+      soloIniciar: {
+        primera: {flag: null, subio: 0},
+        segunda: {flag: 'skip', subio: 0},
+      },
+      soloIniciarSinUid: {
+        primera: {flag: null, subio: 0},
+        segunda: {flag: 'skip', subio: 0},
+      },
+    });
+  });
+
+  it('R9-597 — el salto repuesto tras la escritura fallida sigue siendo de esa cuenta: otra no lo toma', async () => {
+    const engine = new SyncEngine();
+    const {adapter, localStore} = makeAdapter();
+    localStore.set('only-local', {value: 'x', updatedAt: 1});
+    engine.register(adapter);
+    engine.queueSkipNextBulkPush();
+    let falla = true;
+    flagFalla('uid-597-a', () => falla);
+    await engine.start('uid-597-a');
+    await drain();
+    await engine.__flushForTests();
+    await drain();
+    falla = false;
+    engine.stop();
+    await settle();
+    await engine.start('uid-597-b');
+    await drain();
+    await engine.__flushForTests();
+    await drain();
+    const otra = {flag: await flag('uid-597-b'), subio: subioA('uid-597-b')};
+    engine.stop();
+    await settle();
+    await engine.start('uid-597-a');
+    await drain();
+    await engine.__flushForTests();
+    await drain();
+    expect({
+      otra,
+      laQueLoTomo: {flag: await flag('uid-597-a'), subio: subioA('uid-597-a')},
+    }).toEqual({
+      otra: {flag: '2', subio: ['only-local']},
+      laQueLoTomo: {flag: 'skip', subio: []},
+    });
+    engine.stop();
+  });
+
+  // R9-598 — `start(u1)` en vuelo, `stop()`, `start(u2)`: la continuación de
+  // `start(u1)` lanzaba el bulk push de u1 en la sesión de u2 (esperaba a su
+  // listener y filtraba con sus relojes): doc-1 de u1 no subía nunca, con la
+  // marca de u1 en '2' (la sonda a2-2e de la S159).
+  it('R9-598 — el bulk push de un `start()` viejo no corre en la sesión de otra cuenta, y queda para el próximo `start()` de la suya', async () => {
+    const u1 = 'uid-598-1';
+    const u2 = 'uid-598-2';
+    const T = Date.now() - HOUR;
+    coll(u2).__fire([
+      {
+        type: 'modified',
+        doc: {
+          id: 'doc-1',
+          exists: true,
+          data: () => ({value: 'N2', updatedAt: T + 120_000}),
+        },
+      },
+    ]);
+    mockDocSets.length = 0;
+    const {adapter, localStore} = makeAdapter();
+    localStore.set('doc-1', {value: 'V', updatedAt: T + 60_000});
+    localStore.set('doc-2', {value: 'L', updatedAt: T});
+    const engine = new SyncEngine();
+    engine.register(adapter);
+    const p1 = engine.start(u1);
+    engine.stop();
+    const p2 = engine.start(u2);
+    await Promise.all([p1, p2]);
+    await settle();
+    await engine.__flushForTests();
+    await settle();
+    const enLaSesionDeU2 = {
+      flagU1: await flag(u1),
+      subioU1: subioA(u1),
+      flagU2: await flag(u2),
+    };
+    engine.stop();
+    await settle();
+    await engine.start(u1);
+    await settle();
+    await engine.__flushForTests();
+    await settle();
+    expect({
+      enLaSesionDeU2,
+      u1Vuelve: {
+        flag: await flag(u1),
+        doc1: await nube(u1, 'doc-1'),
+        doc2: await nube(u1, 'doc-2'),
+        local1: localStore.get('doc-1')?.value,
+      },
+    }).toEqual({
+      enLaSesionDeU2: {
+        flagU1: null, // pendiente: nada de u1 corrió en la sesión de u2
+        subioU1: [],
+        flagU2: '2', // CONTROL: el de u2 corrió
+      },
+      // doc-1 sube a u1 (sin el arreglo: `null` para siempre). Con lo que el
+      // almacén tiene al volver u1: el listener de u2 le aplicó N2 en su
+      // sesión. De quién es el almacén lo guardan AuthContext y su reclamo,
+      // no esta prueba del motor solo.
+      u1Vuelve: {flag: '2', doc1: 'N2', doc2: 'L', local1: 'N2'},
+    });
+    engine.stop();
+  });
+
+  it('R9-598 — el salto de u1 no lo gasta su `start()` viejo: lo toma el próximo `start(u1)`', async () => {
+    const u1 = 'uid-598-skip-1';
+    const u2 = 'uid-598-skip-2';
+    const {adapter, localStore} = makeAdapter();
+    localStore.set('only-local', {value: 'x', updatedAt: 1});
+    const engine = new SyncEngine();
+    engine.register(adapter);
+    engine.queueSkipNextBulkPush(u1);
+    const p1 = engine.start(u1);
+    engine.stop();
+    const p2 = engine.start(u2);
+    await Promise.all([p1, p2]);
+    await settle();
+    await engine.__flushForTests();
+    await settle();
+    const enLaSesionDeU2 = await flag(u1);
+    engine.stop();
+    await settle();
+    await engine.start(u1);
+    await settle();
+    await engine.__flushForTests();
+    await settle();
+    expect({
+      enLaSesionDeU2,
+      u1Vuelve: {flag: await flag(u1), subio: subioA(u1)},
+    }).toEqual({
+      enLaSesionDeU2: null,
+      u1Vuelve: {flag: 'skip', subio: []},
+    });
+    engine.stop();
+  });
+
+  // R9-122 punto 3 (la raíz de R9-598), con la misma cuenta: el `start()`
+  // viejo no lanza un segundo bulk push en la sesión del nuevo.
+  it('R9-598 / R9-122.3 — `start(u)` en vuelo, `stop()`, `start(u)`: un solo bulk push, el de la sesión viva', async () => {
+    const uid = 'uid-598-misma';
+    const {adapter, localStore} = makeAdapter();
+    let pulls = 0;
+    const contado = {
+      ...adapter,
+      async pullAllLocal() {
+        pulls += 1;
+        return adapter.pullAllLocal();
+      },
+    };
+    localStore.set('a', {value: 'a', updatedAt: 1});
+    const engine = new SyncEngine();
+    engine.register(contado);
+    const p1 = engine.start(uid);
+    engine.stop();
+    const p2 = engine.start(uid);
+    await Promise.all([p1, p2]);
+    await settle();
+    await engine.__flushForTests();
+    await settle();
+    expect({
+      pulls,
+      flag: await flag(uid),
+      subio: subioA(uid),
+    }).toEqual({pulls: 1, flag: '2', subio: ['a']});
+    engine.stop();
+  });
+});
+
+// R9-122 punto 3, el resto: un `stop()` durante un `start()` en vuelo dejaba
+// NetInfo suscrito y el tick periódico vivo en un motor parado (medido por S4:
+// `net: true`, `timer: true`, `isActive: false`). La continuación de ese
+// `start()` ya no los arma.
+describe('R9-122.3 — un `start()` cuya sesión terminó no suscribe NetInfo ni arranca el tick', () => {
+  async function settle(): Promise<void> {
+    for (let i = 0; i < 8; i++) await flush();
+  }
+  const realSet = global.setInterval;
+  const realClear = global.clearInterval;
+  let vivos: Set<ReturnType<typeof setInterval>>;
+  let setSpy: jest.SpyInstance;
+  let clearSpy: jest.SpyInstance;
+  beforeEach(() => {
+    vivos = new Set();
+    setSpy = jest.spyOn(global, 'setInterval').mockImplementation(((
+      fn: () => void,
+      ms?: number,
+    ) => {
+      const t = realSet(fn, ms);
+      vivos.add(t);
+      return t;
+    }) as unknown as typeof setInterval);
+    clearSpy = jest.spyOn(global, 'clearInterval').mockImplementation(((
+      t: ReturnType<typeof setInterval>,
+    ) => {
+      vivos.delete(t);
+      realClear(t);
+    }) as unknown as typeof clearInterval);
+  });
+  afterEach(() => {
+    for (const t of vivos) realClear(t);
+    setSpy.mockRestore();
+    clearSpy.mockRestore();
+  });
+
+  it('`start()` en vuelo, `stop()`, y el `start()` termina: 0 suscripciones a NetInfo y 0 timers', async () => {
+    const {adapter} = makeAdapter();
+    const engine = new SyncEngine();
+    engine.register(adapter);
+    const p = engine.start('uid-122-3');
+    engine.stop();
+    await p;
+    await settle();
+    expect({
+      net: mockNetListeners.length,
+      timers: vivos.size,
+      isActive: engine.getState().isActive,
+    }).toEqual({net: 0, timers: 0, isActive: false});
+  });
+
+  it('CONTROL: un `start()` normal suscribe NetInfo y arranca el tick; `stop()` los suelta', async () => {
+    const {adapter} = makeAdapter();
+    const engine = new SyncEngine();
+    engine.register(adapter);
+    await engine.start('uid-122-3-normal');
+    await settle();
+    const vivo = {net: mockNetListeners.length, timers: vivos.size};
+    engine.stop();
+    expect({
+      vivo,
+      parado: {net: mockNetListeners.length, timers: vivos.size},
+    }).toEqual({vivo: {net: 1, timers: 1}, parado: {net: 0, timers: 0}});
   });
 });

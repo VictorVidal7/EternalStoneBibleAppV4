@@ -27,11 +27,19 @@ import {
 } from '../src/lib/backup/restoreSignal';
 import {translations} from '../src/i18n/translations';
 
-// Captures every useFocusEffect callback the screen registers, in
-// registration order, so a test can manually re-invoke the LATEST one to
-// simulate "the reader navigated back to this screen" without a real
-// navigation/focus event system (expo-router itself is mocked away).
-const focusCallbacks: Array<() => void> = [];
+// The focus as expo-router gives it (R9-719, revisor 9): each
+// `useFocusEffect` callback runs on mount (the screen opens focused) and
+// again when it changes while focused; `blurScreen()` runs every cleanup,
+// and `focusScreen()` runs EVERY callback again, in registration order. The
+// Mesa counts its focuses in one callback and re-reads its notes in another:
+// replaying only the last one made every return look like the passage moving
+// under a focused Mesa (`passageMoveOnly`), which keeps typed drafts.
+type MockFocusSlot = {
+  cb: () => void | (() => void);
+  cleanup?: void | (() => void);
+};
+const mockFocusSlots: MockFocusSlot[] = [];
+let mockFocused = true;
 
 // ONE object, like the real `useRouter()` (R9-159): a fresh object per
 // render would rebuild every `useCallback` that lists `router`, and a
@@ -47,9 +55,26 @@ jest.mock('expo-router', () => {
       startVerse: '16',
       version: 'RVR1960',
     }),
-    useFocusEffect: (cb: () => void) => {
-      focusCallbacks.push(cb);
-      ReactActual.useEffect(cb, [cb]);
+    useFocusEffect: (cb: () => void | (() => void)) => {
+      const slot = ReactActual.useRef(null) as {current: MockFocusSlot | null};
+      if (slot.current === null) slot.current = {cb};
+      slot.current.cb = cb;
+      ReactActual.useEffect(() => {
+        const s = slot.current as MockFocusSlot;
+        mockFocusSlots.push(s);
+        return () => {
+          mockFocusSlots.splice(mockFocusSlots.indexOf(s), 1);
+        };
+      }, []);
+      ReactActual.useEffect(() => {
+        const s = slot.current as MockFocusSlot;
+        if (mockFocused) s.cleanup = s.cb();
+        return () => {
+          const cleanup = s.cleanup;
+          s.cleanup = undefined;
+          if (typeof cleanup === 'function') cleanup();
+        };
+      }, [cb]);
     },
     Stack: {Screen: () => null},
   };
@@ -173,6 +198,26 @@ function renderScreen() {
   );
 }
 
+/** The reader leaves the Mesa for another screen: every focus cleanup runs. */
+async function blurScreen() {
+  await act(async () => {
+    mockFocused = false;
+    for (const s of mockFocusSlots) {
+      const cleanup = s.cleanup;
+      s.cleanup = undefined;
+      if (typeof cleanup === 'function') cleanup();
+    }
+  });
+}
+
+/** And comes back: every focus callback runs again, in order. */
+async function focusScreen() {
+  await act(async () => {
+    mockFocused = true;
+    for (const s of mockFocusSlots) s.cleanup = s.cb();
+  });
+}
+
 const settle = async (ms = 0) => {
   await act(async () => {
     await new Promise(r => setTimeout(r, ms));
@@ -207,7 +252,8 @@ const onDisk = async () => (await getPrepNotes(PASSAGE_KEY)).sections;
 
 describe('R9-602 — the Mesa after a restore that lands while it is focused', () => {
   beforeEach(async () => {
-    focusCallbacks.length = 0;
+    mockFocusSlots.length = 0;
+    mockFocused = true;
     __resetBackupRestoredListenersForTests();
     await AsyncStorage.clear();
   });
@@ -312,12 +358,36 @@ describe('R9-602 — the Mesa after a restore that lands while it is focused', (
   // was in Settings is the focus re-read's case, which already held.
   it('control: a restore before coming back is picked up by the focus re-read', async () => {
     const screen = await mountWithPre();
+    await blurScreen();
     await savePrepNote(PASSAGE_KEY, 'context', 'contexto RESTAURADO');
-    await act(async () => {
-      focusCallbacks[focusCallbacks.length - 1]();
-    });
+    await focusScreen();
     await settle();
     fireEvent(screen.getByLabelText(p.sections.context.label), 'blur');
+    await settle();
+    screen.unmount();
+    await settle();
+    expect((await onDisk()).context).toBe('contexto RESTAURADO');
+  });
+
+  // R9-719 — the same restore in Settings, after the user typed on the
+  // section (the debounce wrote it before leaving): on a real focus the disk
+  // goes on screen, typed on or not. A Mesa that took the return for a
+  // passage move kept the typed text on screen, and its next blur wrote it
+  // over the restored section.
+  it('R9-719 — typed before going to Settings: the focus re-read still puts the restore on screen', async () => {
+    const screen = await mountWithPre();
+    const context = () => screen.getByLabelText(p.sections.context.label);
+    fireEvent.changeText(context(), 'contexto PRE tecleado');
+    await settle(900);
+    expect((await onDisk()).context).toBe('contexto PRE tecleado');
+
+    await blurScreen();
+    await savePrepNote(PASSAGE_KEY, 'context', 'contexto RESTAURADO');
+    await focusScreen();
+    await settle();
+    expect(context().props.value).toBe('contexto RESTAURADO');
+
+    fireEvent(context(), 'blur');
     await settle();
     screen.unmount();
     await settle();

@@ -11,10 +11,9 @@
  * dark, and high contrast), the real reader palettes (`resolveReaderTheme`,
  * every reading theme), the real `HighlightService` over an in-memory
  * `highlights` table, the real `linkifyReferences`, and `contrastRatio`.
- * Lo sustituido: the bible SQLite layer, the sync engine, the reader's other
- * sheets, `KaraokeText` (a pass-through: it renders its children when no word
- * is being spoken, which is the case here), and the contexts this does not
- * read.
+ * Lo sustituido: the bible SQLite layer, the sync engine (the audio engine is a
+ * stub value whose word boundary the REAL `KaraokeText` reads), the reader's
+ * other sheets, and the contexts this does not read.
  */
 import {act, render} from '@testing-library/react-native';
 import {StyleSheet} from 'react-native';
@@ -75,12 +74,14 @@ jest.mock('expo-router', () => {
   };
 });
 
-// The icon renders as a findable node (testID `icon-<name>`): the speaker
-// icon is what still marks the verse being read over a highlight.
+// The icon renders as a findable node (testID `icon-<name>`) carrying its
+// colour (`iconColor`): the speaker icon is what still marks the verse being
+// read over a highlight, and its ink is measured against the swatch.
 jest.mock('@expo/vector-icons', () => ({
-  Ionicons: ({name}: {name: string}) =>
+  Ionicons: ({name, color}: {name: string; color?: string}) =>
     require('react').createElement(require('react-native').View, {
       testID: `icon-${name}`,
+      iconColor: color,
     }),
 }));
 jest.mock('react-native-safe-area-context', () => {
@@ -188,9 +189,12 @@ jest.mock('@context/ReaderPreferencesContext', () => {
     }),
   };
 });
-jest.mock('@/features/audio', () => {
-  const actual = jest.requireActual('../src/features/audio');
-  const value = {
+// eslint-disable-next-line no-var
+var mockKaraokeChar = -1;
+// eslint-disable-next-line no-var
+var mockAudio: Record<string, unknown> | null = null;
+function mockAudioValue() {
+  mockAudio ??= {
     loadChapter: jest.fn(),
     play: jest.fn(),
     pause: jest.fn(),
@@ -204,19 +208,30 @@ jest.mock('@/features/audio', () => {
         contentVersionId: null,
       };
     },
+    // mockKaraokeChar >= 0: the engine reports a word boundary at that char
+    // of the voiced verse, so the REAL KaraokeText lights that word.
+    subscribeToBoundary: (cb: (b: unknown) => void) => {
+      if (mockKaraokeChar >= 0) {
+        cb({verseIndex: mockAudioIdx, charIndex: mockKaraokeChar});
+      }
+      return () => undefined;
+    },
     isVisible: false,
     verses: [{book: 'Juan', chapter: 3, verse: 1, text: 'x'}],
     readerFollowsAudio: false,
     setBottomOffset: jest.fn(),
   };
-  return {
-    ...actual,
-    useAudioPlayer: () => value,
-    KaraokeText: ({children, text}: {children?: unknown; text: string}) =>
-      children ?? text,
-    getLastPosition: jest.fn(async () => null),
-  };
-});
+  return mockAudio;
+}
+jest.mock('../src/features/audio/context/AudioPlayerContext', () => ({
+  ...jest.requireActual('../src/features/audio/context/AudioPlayerContext'),
+  useAudioPlayer: () => mockAudioValue(),
+}));
+jest.mock('@/features/audio', () => ({
+  ...jest.requireActual('../src/features/audio'),
+  useAudioPlayer: () => mockAudioValue(),
+  getLastPosition: jest.fn(async () => null),
+}));
 jest.mock('@components/reading/ImmersiveReader', () => ({
   ImmersiveReader: () => null,
 }));
@@ -256,7 +271,7 @@ import {
   type ColorTheme,
 } from '../src/hooks/useTheme';
 import {READER_THEME_ORDER} from '../src/styles/readerThemes';
-import {contrastRatio} from '../src/lib/a11y/contrast';
+import {contrastRatio, parseHexColor, type RGB} from '../src/lib/a11y/contrast';
 import ChapterReader from '../app/(tabs)/verse/[book]/[chapter]';
 
 const SWATCHES = Object.values(HighlightColor);
@@ -461,6 +476,87 @@ describe('R9-728 vecino — the verse being read aloud over a highlight', () => 
     }
     expect(under).toEqual([]);
     expect(unmarked).toEqual([]);
+    r.unmount();
+  });
+});
+
+/** `#RRGGBB` or `#RRGGBBAA` laid over a solid `#RRGGBB` ground. */
+function over(fg: string, ground: string): RGB {
+  const a = fg.length === 9 ? parseInt(fg.slice(7, 9), 16) / 255 : 1;
+  const f = parseHexColor(fg.slice(0, 7));
+  const g = parseHexColor(ground);
+  const mix = (x: number, y: number) => Math.round(x * a + y * (1 - a));
+  return {r: mix(f.r, g.r), g: mix(f.g, g.g), b: mix(f.b, g.b)};
+}
+
+describe('R9-728 vecino — the read marker and the karaoke word over a highlight', () => {
+  afterEach(() => {
+    mockAudioIdx = -1;
+    mockKaraokeChar = -1;
+  });
+
+  it('the speaker icon reaches 3:1 (WCAG 1.4.11) and the spoken word 4.5:1, still told apart, on every swatch x every reading theme', async () => {
+    const r = render(<Screen />);
+    await settle();
+    await act(async () => {
+      await theme!.setHighContrast(false);
+      await theme!.setColorTheme('ocean');
+      await theme!.setThemeMode('light');
+    });
+    await settle(3);
+    const under: string[] = [];
+    for (const rt of ['system', ...READER_THEME_ORDER]) {
+      mockReaderTheme = rt;
+      for (let i = 0; i < SWATCHES.length; i++) {
+        const swatch = SWATCHES[i];
+        mockAudioIdx = i;
+        mockKaraokeChar = 0; // «Mira», the verse's first word
+        r.rerender(<Screen />);
+        await settle(3);
+        const icons = r.queryAllByTestId('icon-volume-high');
+        const iconColor = icons[0]?.props.iconColor as string | undefined;
+        const iconRatio = iconColor ? contrastRatio(iconColor, swatch) : 0;
+        if (icons.length !== 1 || iconRatio < 3) {
+          under.push(
+            `${rt} icon ${iconColor} on ${swatch}=${iconRatio.toFixed(2)}`,
+          );
+        }
+        // The lit word: its own Text (the real KaraokeText splits the verse
+        // around it); its ink is its own colour or the verse text's.
+        const word = r.getByText('Mira');
+        let verseText = word.parent;
+        while (
+          verseText &&
+          !(
+            isHostText(verseText) &&
+            StyleSheet.flatten(verseText.props.style)?.fontSize
+          )
+        ) {
+          verseText = verseText.parent;
+        }
+        const ws = StyleSheet.flatten(word.props.style) ?? {};
+        const ink = (ws.color ??
+          StyleSheet.flatten(verseText!.props.style).color) as string;
+        const ground = ws.backgroundColor
+          ? over(ws.backgroundColor as string, swatch)
+          : parseHexColor(swatch);
+        const wordRatio = contrastRatio(ink, ground);
+        if (wordRatio < 4.5) {
+          under.push(
+            `${rt} word ${ink} on ${String(ws.backgroundColor)}/${swatch}=${wordRatio.toFixed(2)}`,
+          );
+        }
+        // Told apart from the rest of the verse: an underline, or a ground
+        // that visibly differs from the swatch (>= 1.5:1 between them).
+        const marked =
+          ws.textDecorationLine === 'underline' ||
+          contrastRatio(ground, swatch) >= 1.5;
+        if (!marked) {
+          under.push(`${rt} word on ${swatch}: not told apart`);
+        }
+      }
+    }
+    expect(under).toEqual([]);
     r.unmount();
   });
 });

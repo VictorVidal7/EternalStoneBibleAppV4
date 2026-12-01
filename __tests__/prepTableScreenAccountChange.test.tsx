@@ -465,6 +465,57 @@ describe('R9-701 — Settings and back: the common path', () => {
   }, 60000);
 });
 
+/**
+ * R9-721 vecino (revisor 12, sonda c) — a template picked on screen is kept
+ * over the next load of the same passage (`templateTouchedRef`), but only
+ * for the account it was picked in: the reload of an account change sets
+ * the new account's entry's template. A coverage test for that existing
+ * guard (`touched.account === account` in `load()`): it had none.
+ */
+describe('R9-721 vecino — a template picked in the account that leaves', () => {
+  it('is not kept over the new account’s reload of the same passage', async () => {
+    // Ana's entry emptied (an empty write drops it): the picker shows.
+    await savePrepNote(KEY, 'bigIdea', '');
+    expect(await stored('ana')).toBeUndefined();
+    routed = renderRouter(routes(), {initialUrl: '/'});
+    await screen.findByText('inicio');
+    await act(async () => {
+      router.push(MESA_URL as never);
+    });
+    await screen.findByText('Juan 3:16');
+    await screen.findByLabelText(PULPIT_LABEL);
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(''));
+    const tpl = p.templates.narrative;
+    await act(async () => {
+      fireEvent.press(
+        screen.getByLabelText(`${tpl.label} — ${tpl.description}`),
+      );
+    });
+    expect(templateOnScreen()).toBe('narrative');
+
+    await act(async () => {
+      await setPrepAccount('beto');
+    });
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(OF_BETO));
+    await drain();
+    // Without the guard: 'narrative' (Ana's pick, over Beto's entry, which
+    // stores none).
+    expect(templateOnScreen()).toBe('expository');
+
+    await act(async () => {
+      fireEvent.changeText(
+        screen.getByLabelText(BIG_IDEA),
+        `${OF_BETO}, y una tecla`,
+      );
+    });
+    await pastTheDebounce();
+    expect(await stored('beto')).toMatchObject({
+      sections: {bigIdea: `${OF_BETO}, y una tecla`},
+      template: 'expository',
+    });
+  }, 60000);
+});
+
 describe('R9-702 — signing in keeping the local Mesa, with the Mesa beneath Settings', () => {
   it('back on it, the self-review is re-read too, not only the notes', async () => {
     const progress = (n: number) =>

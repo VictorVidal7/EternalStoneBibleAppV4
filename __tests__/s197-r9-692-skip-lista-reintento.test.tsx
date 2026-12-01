@@ -620,4 +620,181 @@ describe('R9-692 — el skip y la lista de reintento del primer push', () => {
       suben: [],
     });
   }, 60000);
+
+  // S197, carril S3 — el vecino de D5 en un PROCESO NUEVO: sin los reclamos en
+  // memoria de AuthContext, el disco dice «Beto» (las dos claves) y no se le
+  // preguntaba (D1): la lista de reintento subía la nota privada de Carla a la
+  // cuenta de Beto. Un reclamo que no llegó al disco tiene que dejar el dueño
+  // desconocido también para el proceso siguiente.
+  it.each([
+    ['«Solo iniciar sesión»', JUST_SIGN_IN],
+    ['«Migrar»', MIGRATE],
+  ] as const)(
+    'D6: los reclamos de Carla no llegan al disco y Beto vuelve en un proceso nuevo: se le pregunta, %s',
+    async (_r, respuesta) => {
+      mockGoogleId = 'g-beto';
+      await AsyncStorage.removeItem(OWNER);
+      let screen = launch();
+      await rehydrate();
+      await settle();
+      mockPullFalla = true;
+      await act(async () => {
+        await app.auth!.signInWithGoogle();
+      });
+      await settle();
+      mockPullFalla = false;
+      expect(await disco()).toEqual({flag: '2', reintento: '["notes"]'});
+      await act(async () => {
+        await app.auth!.signOut();
+      });
+      await settle();
+      mockCurrentUser = {uid: 'anon-2', isAnonymous: true};
+      await rehydrate();
+      await settle();
+      const mSet = AsyncStorage.setItem as unknown as jest.Mock;
+      const impl = mSet.getMockImplementation()!;
+      mSet.mockImplementation(async (k: string, v: string) => {
+        if (k === OWNER || k === OWNER + ':claiming') throw new Error('disco');
+        return impl(k, v);
+      });
+      mockGoogleId = 'g-carla';
+      const vistoCarla = await entra(screen, CARLA, JUST_SIGN_IN);
+      const nc = {text: 'privada de Carla', updatedAt: Date.now()};
+      mockLocalNotes.set('note-carla', nc);
+      app.engine!.queueWrite('notes', 'note-carla', nc);
+      await settle();
+      await act(async () => {
+        await app.auth!.signOut();
+      });
+      await settle();
+      mSet.mockImplementation(impl);
+      // El proceso muere: providers y motor nuevos sobre el mismo disco.
+      kill(screen);
+      mockCurrentUser = {uid: 'anon-3', isAnonymous: true};
+      screen = launch();
+      await rehydrate();
+      await settle();
+      mockGoogleId = 'g-beto';
+      const marca = mockPushes.length;
+      const visto = await entra(screen, BETO, respuesta);
+      const res = {
+        vistoCarla,
+        visto,
+        ...(await disco()),
+        suben: subidasA(BETO, marca),
+      };
+      screen.unmount();
+      // Sin la pieza: visto 'nada', flag '2', sin lista, y suben las 12 y
+      // note-carla, con cualquier respuesta (no se pregunta).
+      expect(res).toEqual(
+        respuesta === JUST_SIGN_IN
+          ? {
+              vistoCarla: JUST_SIGN_IN,
+              visto: JUST_SIGN_IN,
+              flag: 'skip',
+              reintento: '["notes"]',
+              suben: [],
+            }
+          : {
+              vistoCarla: JUST_SIGN_IN,
+              visto: MIGRATE,
+              flag: '2',
+              reintento: null,
+              suben: [...TODAS, 'note-carla'],
+            },
+      );
+    },
+    60000,
+  );
+
+  // El control de D6: los reclamos que el disco rechaza son los de Beto mismo
+  // (su sesión, el almacén ya suyo). Nada cambió de manos: en el proceso
+  // nuevo sigue siendo D1, sin pregunta, y su lista sube.
+  it('D7 (control de D6): los reclamos rechazados son los del dueño mismo; en un proceso nuevo no se le pregunta y su lista sube', async () => {
+    mockGoogleId = 'g-beto';
+    await AsyncStorage.removeItem(OWNER);
+    let screen = launch();
+    await rehydrate();
+    await settle();
+    mockPullFalla = true;
+    await act(async () => {
+      await app.auth!.signInWithGoogle();
+    });
+    await settle();
+    mockPullFalla = false;
+    expect(await disco()).toEqual({flag: '2', reintento: '["notes"]'});
+    const mSet = AsyncStorage.setItem as unknown as jest.Mock;
+    const impl = mSet.getMockImplementation()!;
+    mSet.mockImplementation(async (k: string, v: string) => {
+      if (k === OWNER || k === OWNER + ':claiming') throw new Error('disco');
+      return impl(k, v);
+    });
+    await act(async () => {
+      await app.auth!.signOut();
+    });
+    await settle();
+    mSet.mockImplementation(impl);
+    kill(screen);
+    mockCurrentUser = {uid: 'anon-3', isAnonymous: true};
+    screen = launch();
+    await rehydrate();
+    await settle();
+    const marca = mockPushes.length;
+    const visto = await entra(screen, BETO, JUST_SIGN_IN);
+    const res = {visto, ...(await disco()), suben: subidasA(BETO, marca)};
+    screen.unmount();
+    expect(res).toEqual({
+      visto: 'nada',
+      flag: '2',
+      reintento: null,
+      suben: TODAS,
+    });
+  }, 60000);
+
+  // El otro borde de D6: un teléfono de antes de R9-158 (solo la marca, de
+  // Ana; sin clave del reclamo). Borrar la marca dejaría las dos vacías, que
+  // se lee «primer inicio, no preguntes»: la cuenta siguiente se llevaría todo
+  // sin pregunta. Ahí la marca se queda, y a otra cuenta se le pregunta.
+  it('D8: sin clave del reclamo (teléfono viejo) y los reclamos de Beto rechazados: la marca de Ana se queda, y a Dani se le pregunta', async () => {
+    const DANI = 'dani-uid';
+    const mSet = AsyncStorage.setItem as unknown as jest.Mock;
+    const impl = mSet.getMockImplementation()!;
+    mSet.mockImplementation(async (k: string, v: string) => {
+      if (k === OWNER || k === OWNER + ':claiming') throw new Error('disco');
+      return impl(k, v);
+    });
+    let screen = launch();
+    await rehydrate();
+    await settle();
+    const primero = tapSignIn();
+    await answer(screen, JUST_SIGN_IN);
+    await act(async () => {
+      await primero;
+    });
+    await settle();
+    await act(async () => {
+      await app.auth!.signOut();
+    });
+    await settle();
+    mSet.mockImplementation(impl);
+    const enDisco = {
+      marca: await AsyncStorage.getItem(OWNER),
+      reclamo: await AsyncStorage.getItem(`${OWNER}:claiming`),
+    };
+    kill(screen);
+    mockCurrentUser = {uid: 'anon-3', isAnonymous: true};
+    screen = launch();
+    await rehydrate();
+    await settle();
+    mockGoogleId = 'g-dani';
+    const marca = mockPushes.length;
+    const visto = await entra(screen, DANI, JUST_SIGN_IN);
+    const res = {enDisco, visto, suben: subidasA(DANI, marca)};
+    screen.unmount();
+    expect(res).toEqual({
+      enDisco: {marca: ANA, reclamo: null},
+      visto: JUST_SIGN_IN,
+      suben: [],
+    });
+  }, 60000);
 });
