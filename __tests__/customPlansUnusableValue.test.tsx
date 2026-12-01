@@ -22,7 +22,8 @@
  * AsyncStorage mock. Lo sustituido: the DB (empty tables) and the
  * achievement service. The consumer copies Home's reads of a custom plan
  * (`app/(tabs)/index.tsx`, «Mis planes»); the real screens are in
- * `customPlansUnusableScreens.test.tsx`.
+ * `customPlansUnusableHome.test.tsx` and
+ * `customPlansUnusablePlanScreen.test.tsx`.
  */
 jest.mock('../src/lib/database', () => {
   const instance = {
@@ -147,7 +148,17 @@ const BAD_ENTRIES: Record<string, unknown> = {
   'an id that is not text': {...OTHER_PLAN, id: 7},
   'a day without readings': {...OTHER_PLAN, days: [{day: 1}]},
   'a null day': {...OTHER_PLAN, days: [null]},
+  // Every day and every reading must be usable, not just one (revisor of
+  // R9-754, S198: with `some` instead of `every` these slipped through).
+  'a good day next to a null day': {
+    ...OTHER_PLAN,
+    days: [OTHER_PLAN.days[0], null],
+  },
   'a null reading': {...OTHER_PLAN, days: [{day: 1, readings: [null]}]},
+  'a good reading next to a null reading': {
+    ...OTHER_PLAN,
+    days: [{day: 1, readings: [OTHER_PLAN.days[0].readings[0], null]}],
+  },
   'a __proto__ id': {...OTHER_PLAN, id: '__proto__'},
   'a constructor id': {...OTHER_PLAN, id: 'constructor'},
   'a day number that is text': {
