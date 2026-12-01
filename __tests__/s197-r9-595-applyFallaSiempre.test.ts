@@ -1109,24 +1109,104 @@ describe('R9-595 — un apply que falla siempre no clava el piso para siempre', 
     engine.stop();
   });
 
-  it('CONTROL: una entrada MÁS NUEVA que la versión que no se aplicó sí sube (LWW)', async () => {
-    const uid = 'uid-595-control';
-    const T = Date.now() - HOUR;
-    const fixture = makeAdapter({getMaterialFields: () => ['value']});
-    fixture.adapter.applyRemoteUpsert = async () => {
-      throw new Error('disco lleno');
+  // S198 (revisor de S5c, X12) — una sesión que no pudo leer la lista no la
+  // escribe: escrita sin el registro de doc-q, el arranque siguiente soltaba
+  // la entrada vieja, que subía encima de la versión que nunca se aplicó.
+  it('S198: con la lista de apartados ilegible en un arranque, otro fallo de esa sesión no la reescribe sin el registro', async () => {
+    const uid = 'uid-595-lista-ilegible';
+    const {engine, fixture} = await apartadoConEntrada(uid);
+    const KEY = applyFailsStorageKey('test', uid);
+    const roto = fixture.adapter.applyRemoteUpsert;
+    fixture.adapter.applyRemoteUpsert = async (id, data) => {
+      if (id === 'doc-w') throw new Error('disco lleno');
+      return roto(id, data);
     };
-    const engine = await engineFor(uid, T, fixture);
+    engine.stop();
+    const getItem = AsyncStorage.getItem as unknown as jest.Mock;
+    const real = getItem.getMockImplementation()!;
+    let fallos = 1;
+    getItem.mockImplementation(async (k: string, ...rest: unknown[]) => {
+      if (k === KEY && fallos > 0) {
+        fallos--;
+        throw new Error('io');
+      }
+      return real(k, ...rest);
+    });
+    // Sin red en esta sesión: sin el registro en memoria, la entrada no está
+    // detenida (es lo que la lista ilegible ya cuesta, no lo que se prueba).
+    const netFetch = (
+      jest.requireMock('@react-native-community/netinfo') as {
+        default: {fetch: jest.Mock};
+      }
+    ).default.fetch;
+    netFetch.mockResolvedValueOnce({
+      isConnected: false,
+      isInternetReachable: false,
+    });
+    try {
+      await engine.start(uid);
+      await drain();
+    } finally {
+      getItem.mockImplementation(real);
+    }
     engine.__setOnlineForTests(false);
-    fireRemote(uid, [modified('doc-q', {value: 'R', updatedAt: T + 120_000})]);
+    // Otro doc falla en esta sesión: la lista cambia en memoria.
+    fireRemote(uid, [
+      modified('doc-w', {value: 'w', updatedAt: Date.now() - 1000}),
+    ]);
     await settle();
-    const D2 = {value: 'D2', updatedAt: T + 180_000};
-    fixture.localStore.set('doc-q', D2 as unknown as SyncEntity<TestEntity>);
-    engine.queueWrite('test', 'doc-q', D2);
-    await settle();
+    const lista = await AsyncStorage.getItem(KEY);
+    const nubeSinRed = await nubeDe(uid, 'doc-q');
+    // El arranque siguiente, en línea: la entrada vieja de doc-q sigue
+    // detenida por su registro.
+    engine.stop();
+    await engine.start(uid);
+    await drain();
     await online(engine);
-    expect(await nubeDe(uid, 'doc-q')).toBe('D2');
-    expect(engine.__getQueueForTests()).toEqual([]);
+    expect({
+      fallos,
+      nubeSinRed,
+      listaConDocQ: lista?.includes('doc-q'),
+      nube: await nubeDe(uid, 'doc-q'),
+      cola: engine.__getQueueForTests().map(q => q.id),
+    }).toEqual({
+      fallos: 0,
+      nubeSinRed: 'R',
+      listaConDocQ: true, // con X12: la lista solo con doc-w
+      nube: 'R', // con X12: D sube encima de R
+      cola: ['doc-q'],
+    });
     engine.stop();
   });
+
+  // S198 (revisor de S5c, X6) — el empate no bloquea: solo una copia MÁS
+  // NUEVA que la entrada la detiene (`losesToUnapplied`), como en la base.
+  it.each([
+    ['MÁS NUEVA que', 180_000],
+    ['con el MISMO reloj que (empate)', 120_000],
+  ])(
+    'CONTROL: una entrada %s la versión que no se aplicó sí sube (LWW)',
+    async (_t, reloj) => {
+      const uid = `uid-595-control-${reloj}`;
+      const T = Date.now() - HOUR;
+      const fixture = makeAdapter({getMaterialFields: () => ['value']});
+      fixture.adapter.applyRemoteUpsert = async () => {
+        throw new Error('disco lleno');
+      };
+      const engine = await engineFor(uid, T, fixture);
+      engine.__setOnlineForTests(false);
+      fireRemote(uid, [
+        modified('doc-q', {value: 'R', updatedAt: T + 120_000}),
+      ]);
+      await settle();
+      const D2 = {value: 'D2', updatedAt: T + reloj};
+      fixture.localStore.set('doc-q', D2 as unknown as SyncEntity<TestEntity>);
+      engine.queueWrite('test', 'doc-q', D2);
+      await settle();
+      await online(engine);
+      expect(await nubeDe(uid, 'doc-q')).toBe('D2');
+      expect(engine.__getQueueForTests()).toEqual([]);
+      engine.stop();
+    },
+  );
 });
