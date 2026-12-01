@@ -1095,8 +1095,14 @@ export class SyncEngine {
       pendingWrites: this.pendingForActiveUid(),
       droppedWrites: await this.loadDroppedWrites(uid),
     });
-    this.subscribeNetInfo();
-    this.startPeriodicFlush();
+    // R9-122 point 3 — only in the session this `start()` began. A `stop()`
+    // during the awaits above already ran its teardown: armed now, NetInfo
+    // and the tick stayed live on a stopped engine (or on the next session,
+    // which arms its own). A `stop()` after this point tears them down itself.
+    if (this.uid === uid && session === this.flushSession) {
+      this.subscribeNetInfo();
+      this.startPeriodicFlush();
+    }
 
     // Quota hardening — purge cloud-only reviewEvents older than the
     // 12-month sync window. Best-effort: a failure here must never block
