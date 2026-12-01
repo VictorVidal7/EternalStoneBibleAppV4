@@ -38,6 +38,68 @@ const UNREADABLE_KEY = '@custom_plans_unreadable';
 // Every key a rescue is written under: the base, then `_2`, `_3`…
 const RESCUE_KEY = /^@custom_plans_unreadable(_\d+)?$/;
 
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** A day's reading as the screens show it: a book name and a chapter. */
+function isPlanReading(v: unknown): boolean {
+  return (
+    isRecord(v) &&
+    typeof v.book === 'string' &&
+    typeof v.chapter === 'number' &&
+    (v.verses === undefined || typeof v.verses === 'string')
+  );
+}
+
+/** A plan day: its number and a list of readings. */
+function isPlanDay(v: unknown): boolean {
+  return (
+    isRecord(v) &&
+    typeof v.day === 'number' &&
+    Array.isArray(v.readings) &&
+    v.readings.every(isPlanReading)
+  );
+}
+
+/**
+ * R9-754 — a custom plan a screen can show, as `customPlanFromBundle` has
+ * always written it: Home reads `duration.toString()` and every day's
+ * `readings`, the plan screen runs `name` and `description` through
+ * `getLocalizedPlan` (`.replace`), and every lookup reads `id`. `icon`,
+ * `color` and `custom` are not required: no screen breaks without them.
+ * The id is never a name every object already answers to (`__proto__`,
+ * `constructor`…): the progress map is keyed by it (the class of R9-470;
+ * this app writes `custom-<hash>`).
+ */
+function isUsableCustomPlan(v: unknown): v is ReadingPlan {
+  return (
+    isRecord(v) &&
+    typeof v.id === 'string' &&
+    !(v.id in Object.prototype) &&
+    typeof v.name === 'string' &&
+    typeof v.description === 'string' &&
+    typeof v.duration === 'number' &&
+    Array.isArray(v.days) &&
+    v.days.every(isPlanDay)
+  );
+}
+
+/**
+ * R9-754 — a stored value as this app writes it: a list whose every entry is
+ * a usable plan. The backup restores `@custom_plans` only if it is;
+ * otherwise the section fails and the device keeps its own plans
+ * (`LOCAL_VALUE_SHAPE`).
+ */
+export function isCustomPlanListText(raw: string): boolean {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return false;
+  }
+  return Array.isArray(parsed) && parsed.every(isUsableCustomPlan);
+}
+
 export interface CustomPlansContextValue {
   /** The user's custom plans, most-recently-saved first. */
   customPlans: ReadingPlan[];
@@ -113,7 +175,10 @@ export function CustomPlansProvider({children}: {children: ReactNode}) {
         } catch {
           unreadable = raw;
         }
-        if (Array.isArray(parsed)) list = parsed as ReadingPlan[];
+        // R9-754 — of a list, only the plans a screen can show: a `null` or
+        // a plan without `days` (a backup file brings this key) made Home
+        // throw on every launch. The others stay; the next write drops them.
+        if (Array.isArray(parsed)) list = parsed.filter(isUsableCustomPlan);
         else if (parsed !== null) unreadable = raw;
       }
       // R9-146 — «not in the list» proves nothing while the list is

@@ -66,6 +66,7 @@ import type {Favorite} from '../context/FavoritesContext';
 import type {ReaderPreferences} from '../context/ReaderPreferencesContext';
 import {isColorTheme} from '../hooks/useTheme';
 import {isMembershipMapText} from '../context/TogetherContext';
+import {isCustomPlanListText} from '../context/CustomPlansContext';
 import {
   AchievementService,
   type AchievementBackupData,
@@ -224,6 +225,9 @@ const LOCAL_VALUE_SHAPE: Readonly<Record<string, (v: string) => boolean>> = {
   // R9-742 — a `null` here made every reader of the groups throw (Home on
   // every launch); a map with one entry of another shape is not this app's.
   '@together_groups': isMembershipMapText,
+  // R9-754 — a `[null]` or a plan without `days` here made Home throw on
+  // every launch; a list with one entry of another shape is not this app's.
+  '@custom_plans': isCustomPlanListText,
 };
 
 /** Every AsyncStorage key the backup carries, for the coverage test. */

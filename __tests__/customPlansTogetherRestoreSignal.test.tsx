@@ -25,23 +25,26 @@ import {
   useTogether,
   type TogetherContextValue,
 } from '../src/context/TogetherContext';
-import {getRegisteredCustomPlans} from '../src/lib/reading/customPlans';
+import {
+  customPlanFromBundle,
+  getRegisteredCustomPlans,
+} from '../src/lib/reading/customPlans';
 import {
   __resetBackupRestoredListenersForTests,
   emitBackupRestored,
 } from '../src/lib/backup/restoreSignal';
 import type {ReadingPlan} from '../src/constants/reading-plans';
+import {makeCustomPlanBundle} from '../src/lib/together';
 
 const PLANS_KEY = '@custom_plans';
 const GROUPS_KEY = '@together_groups';
 
-const plan = (id: string): ReadingPlan =>
-  ({
-    id,
-    title: id,
-    description: id,
-    days: [{day: 1, readings: [{bookId: 43, chapters: [1]}]}],
-  }) as unknown as ReadingPlan;
+// R9-754 — the shape the app writes (`customPlanFromBundle`), under the
+// test's own id: the provider keeps only the plans a screen can show.
+const plan = (id: string): ReadingPlan => ({
+  ...customPlanFromBundle(makeCustomPlanBundle(id, [[[43, 1]]]))!,
+  id,
+});
 
 const settle = async () => {
   for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r));
