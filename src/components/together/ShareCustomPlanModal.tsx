@@ -11,7 +11,14 @@
  */
 
 import {useMemo} from 'react';
-import {Modal, Share, StyleSheet, TouchableOpacity, View} from 'react-native';
+import {
+  Modal,
+  Share,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import {Ionicons} from '@expo/vector-icons';
 
@@ -22,6 +29,7 @@ import {useToast} from '@context/ToastContext';
 import {ToastHost} from '@context/ToastLayer';
 import {haptics} from '@lib/haptics';
 import {focusTrapProps} from '@lib/a11y/focusTrap';
+import {scaledFontSize} from '@lib/a11y/fontScale';
 import {encodeHttpsLink} from '@lib/together';
 import {bundleFromCustomPlan} from '@lib/reading/customPlans';
 import type {ReadingPlan} from '@/constants/reading-plans';
@@ -34,6 +42,18 @@ interface Props {
 
 export function ShareCustomPlanModal({visible, plan, onClose}: Props) {
   const {colors} = useTheme();
+  // S197 F1 — on Android a fixed `lineHeight` does not obey
+  // `maxFontSizeMultiplier` (measured in S193 on the offering sheet): at the
+  // system font's maximum (2.0) the intro stops at AppText's default cap
+  // (1.6×) but its line doubles, in a card with no scroll, so the extra air
+  // can push the share buttons off the screen. The intro is drawn at sizes
+  // computed here, letter AND line with the same cap; at 1.0 they are the
+  // sizes of the stylesheet.
+  const {fontScale} = useWindowDimensions();
+  const introSize = {
+    fontSize: scaledFontSize(styles.intro.fontSize, fontScale),
+    lineHeight: scaledFontSize(styles.intro.lineHeight, fontScale),
+  };
   const {t} = useLanguage();
   const tt = t.together;
   const toast = useToast();
@@ -90,7 +110,9 @@ export function ShareCustomPlanModal({visible, plan, onClose}: Props) {
           <Text style={[styles.planName, {color: colors.primary}]}>
             {plan.name}
           </Text>
-          <Text style={[styles.intro, {color: colors.textSecondary}]}>
+          <Text
+            allowFontScaling={false}
+            style={[styles.intro, introSize, {color: colors.textSecondary}]}>
             {tt.shareCustomIntro}
           </Text>
           <Text style={[styles.note, {color: colors.textSecondary}]}>
