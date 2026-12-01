@@ -3148,7 +3148,7 @@ export const translations = {
         'gods-costly-gift': {
           label: 'El regalo que costó todo lo más precioso',
           detail:
-            'Cuando Juan 3:16 dice que Dios "dio" a su Hijo, no habla de un préstamo ni de un simple envío: es la entrega total de lo más valioso que el Padre tenía, hasta el sufrimiento y la muerte. Llamar a Jesús "unigénito" no es un tecnicismo, sino una forma de resaltar cuánto le costó a Dios este regalo. Y hay algo más: la oferta se extiende "al mundo", rompiendo la expectativa de muchos judíos de la época de que el Mesías vendría solo para Israel. El amor de Dios no se queda en un sentimiento: se demuestra en una acción concreta y costosa.',
+            'Cuando Juan 3:16 dice que Dios "ha dado" a su Hijo, no habla de un préstamo ni de un simple envío: es la entrega total de lo más valioso que el Padre tenía, hasta el sufrimiento y la muerte. Llamar a Jesús "unigénito" no es un tecnicismo, sino una forma de resaltar cuánto le costó a Dios este regalo. Y hay algo más: la oferta se extiende "al mundo", rompiendo la expectativa de muchos judíos de la época de que el Mesías vendría solo para Israel. El amor de Dios no se queda en un sentimiento: se demuestra en una acción concreta y costosa.',
         },
         'emmanuel-name': {
           label: 'Un nombre que ya es una promesa',
@@ -3173,7 +3173,7 @@ export const translations = {
         'jericho-city-of-palms': {
           label: 'Jericó, la ciudad de las palmeras',
           detail:
-            'Deuteronomio 34:3 llama a Jericó "la ciudad de las palmeras": una ciudad-oasis alimentada por un manantial en pleno desierto de Judea, a unos 258 metros bajo el nivel del mar, en el valle del Jordán, cerca del extremo norte del Mar Muerto.',
+            'Deuteronomio 34:3 llama a Jericó "ciudad de las palmeras": una ciudad-oasis alimentada por un manantial en pleno desierto de Judea, a unos 258 metros bajo el nivel del mar, en el valle del Jordán, cerca del extremo norte del Mar Muerto.',
         },
         'ararat-mountains': {
           label: 'El arca no reposó en "el" monte Ararat',
@@ -9880,7 +9880,7 @@ export const translations = {
         'ararat-mountains': {
           label: "The ark didn't land on 'the' Mount Ararat",
           detail:
-            'Genesis 8:4 says the ark rested on the "mountains of Ararat" — plural: the text points to an entire mountain range in the ancient region of Urartu (modern Turkey/Armenia), not one specific peak.',
+            'Genesis 8:4 says the ark rested on the mountains of Ararat — plural: the text points to an entire mountain range in the ancient region of Urartu (modern Turkey/Armenia), not one specific peak.',
         },
         'armageddon-megiddo': {
           label: 'Armageddon: a real place on the map',
@@ -9930,7 +9930,7 @@ export const translations = {
         'city-gate-court': {
           label: "The city gate, the people's courtroom",
           detail:
-            'Ruth 4:1 shows Boaz sitting "at the gate" of Bethlehem to settle a legal matter before witnesses: in ancient Israelite towns, the gate was the public place where business was transacted, cases were judged, and disputes were settled.',
+            'Ruth 4:1 shows Boaz sitting at the gate of Bethlehem to settle a legal matter before witnesses: in ancient Israelite towns, the gate was the public place where business was transacted, cases were judged, and disputes were settled.',
         },
         'bind-as-sign': {
           label: 'Where phylacteries come from',
@@ -9955,7 +9955,7 @@ export const translations = {
         'contentment-secret': {
           label: "'I can do all things': the verse's actual context",
           detail:
-            "The immediate context (Philippians 4:11-12) shows that Philippians 4:13 isn't a promise of unlimited success but Paul's conclusion after describing how he learned to be content \"in whatsoever state\" he was: he can bear both scarcity and abundance because Christ strengthens him — the verse is about contentment, not achievement, a reading also reflected in Matthew Henry's commentary.",
+            "The immediate context (Philippians 4:11-12) shows that Philippians 4:13 isn't a promise of unlimited success but Paul's conclusion after describing how he learned to be content \"in whatever state\" he was: he can bear both scarcity and abundance because Christ strengthens him — the verse is about contentment, not achievement, a reading also reflected in Matthew Henry's commentary.",
         },
       },
     },

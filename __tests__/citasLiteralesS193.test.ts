@@ -12,7 +12,7 @@
 import {DatabaseSync} from 'node:sqlite';
 import * as path from 'path';
 
-import {getBookByName} from '../src/constants/bible';
+import {BIBLE_BOOKS, getBookByName} from '../src/constants/bible';
 import {getBookIntro} from '../src/constants/book-intros';
 import {BIBLE_FACTS} from '../src/features/study/bibleFacts';
 import {CHRIST_CONNECTIONS} from '../src/features/study/christConnections';
@@ -310,5 +310,240 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
         expect(notLiteral).toEqual([]);
       },
     );
+  });
+
+  /**
+   * S199, carril dC2 — el barrido: TODAS las citas entre comillas de Datos
+   * bíblicos (etiqueta y detalle) y de «Sobre este libro» (tema, contexto y
+   * Cristo), en los dos idiomas.
+   *
+   * El emparejamiento es mecánico, sin mano: una cita se compara con los
+   * versículos que su MISMA oración escribe («Génesis 8:4 dice … "…"»,
+   * «"…" (3:22-23)», «(Éxodo 12:46; cf. Salmos 34:20)»). Una referencia sin
+   * libro es del último libro que la oración nombró o, si no nombró
+   * ninguno, del libro de la ficha. Una cita cuya oración no escribe
+   * ninguna referencia no se empareja (queda listada en el informe del
+   * carril, no se adivina).
+   *
+   * Literal aquí: cada trozo (partido en «...» o «…») es subcadena del
+   * versículo; solo la primera letra puede cambiar de mayúscula (abre la
+   * frase) y se ignora la puntuación final que cierra la frase de la ficha.
+   * Las palabras, los acentos y la puntuación de adentro, exactos.
+   */
+  describe('R9-765 (barrido) — Datos y «Sobre este libro»: toda cita con su referencia es el literal', () => {
+    type Ref = readonly [number, number, number];
+    const ALIAS = new Map<string, number>();
+    for (const b of BIBLE_BOOKS) {
+      for (const n of [b.name, b.nameEn, b.abbr, b.abbrEn]) ALIAS.set(n, b.id);
+    }
+    for (const [n, id] of [
+      ['Matt', 40],
+      ['Mark', 41],
+      ['Luke', 42],
+      ['Lucas', 42],
+      ['John', 43],
+      ['Acts', 44],
+      ['Rom', 45],
+      ['1 Cor', 46],
+      ['2 Cor', 47],
+      ['Psalm', 19],
+      ['Salmo', 19],
+    ] as const) {
+      ALIAS.set(n, id);
+    }
+    const names = [...ALIAS.keys()]
+      .sort((a, b) => b.length - a.length)
+      .map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const REF = new RegExp(
+      `(?<![\\p{L}\\d])(?:(${names.join('|')})\\s+)?(\\d+):(\\d+)(?:[-–](\\d+))?|\\bv\\.\\s?(\\d+)`,
+      'gu',
+    );
+    /** The verses a sentence names, bare "c:v" in the last named book. */
+    const namedVerses = (sentence: string, defaultBook: number): Ref[] => {
+      const refs: Ref[] = [];
+      let book = defaultBook;
+      for (const m of sentence.matchAll(REF)) {
+        if (m[5]) {
+          refs.push([book, 1, Number(m[5])]);
+          continue;
+        }
+        if (m[1]) book = ALIAS.get(m[1]) ?? book;
+        const to = Number(m[4] ?? m[3]);
+        for (let v = Number(m[3]); v <= to; v++) {
+          refs.push([book, Number(m[2]), v]);
+        }
+      }
+      return refs;
+    };
+    /** Sentences end at . ! ? (a closing quote may follow) before a space. */
+    const sentences = (text: string) =>
+      text.split(/(?<=[.!?]["”»]?)\s+/u).filter(Boolean);
+    const pieces = (fragment: string) =>
+      fragment
+        .split(/\.\.\.|…/)
+        .map(p => p.trim().replace(/[.,;:]+$/u, ''))
+        .filter(Boolean);
+    const pieceIn = (piece: string, verseText: string) => {
+      const first = piece[0];
+      const flipped =
+        (first === first.toUpperCase()
+          ? first.toLowerCase()
+          : first.toUpperCase()) + piece.slice(1);
+      return [piece, flipped].some(p => isLiteral(p, verseText));
+    };
+
+    type Source = {
+      where: string;
+      lang: 'es' | 'en';
+      text: string;
+      book: number;
+    };
+    const sources = (): Source[] => {
+      const out: Source[] = [];
+      for (const lang of ['es', 'en'] as const) {
+        for (const fact of BIBLE_FACTS) {
+          const item = translations[lang].bibleFacts.items[
+            fact.id as keyof (typeof translations)['es']['bibleFacts']['items']
+          ] as {label: string; detail: string};
+          const book = getBookByName(fact.ref.split('/')[0])?.id ?? 0;
+          out.push({where: `${fact.id}.label`, lang, text: item.label, book});
+          out.push({where: `${fact.id}.detail`, lang, text: item.detail, book});
+        }
+        for (const b of BIBLE_BOOKS) {
+          const intro = getBookIntro(b.id, lang);
+          for (const field of ['theme', 'context', 'christ'] as const) {
+            out.push({
+              where: `${b.nameEn}.${field}`,
+              lang,
+              text: intro?.[field] ?? '',
+              book: b.id,
+            });
+          }
+        }
+      }
+      return out;
+    };
+    /** Every quoted fragment whose sentence writes a reference, with those verses. */
+    const citations = () =>
+      sources().flatMap(({where, lang, text, book}) =>
+        sentences(text).flatMap(sentence => {
+          const refs = namedVerses(sentence, book);
+          if (refs.length === 0) return [];
+          return quotedIn(sentence).map(fragment => ({
+            where,
+            lang,
+            fragment,
+            refs,
+          }));
+        }),
+      );
+
+    /**
+     * Quoted words that are not a citation of the verse (a gloss, a name, a
+     * rendering of another version): the sentence writes a reference, but
+     * the quote is the word under study. Each one listed, with its reason,
+     * in the lane's report.
+     */
+    const NOT_A_CITATION: ReadonlyMap<string, string> = new Map([
+      ['armageddon-megiddo.detail|es|har Meguido', 'transliteración'],
+      ['armageddon-megiddo.detail|en|har Megiddo,', 'transliteration'],
+      [
+        'armageddon-megiddo.detail|en|Armageddon',
+        'the name; WEB writes “Harmagedon” (doubtful: for Victor)',
+      ],
+      [
+        'seventh-day-blessed.detail|es|santo',
+        'la palabra estudiada; RVR1960 dice «santificó» (dudoso: para Victor)',
+      ],
+      ['ruach.detail|es|viento', 'acepción de rúaj'],
+      ['ruach.detail|es|aliento', 'acepción de rúaj'],
+      ['ruach.detail|en|wind', 'a sense of ruach'],
+      ['ruach.detail|en|breath', 'a sense of ruach'],
+      ['parakletos.detail|es|junto a', 'parte de la palabra griega'],
+      ['parakletos.detail|es|llamado', 'parte de la palabra griega'],
+      ['parakletos.detail|es|Consejero', '«otras traducciones»'],
+      ['parakletos.detail|es|Abogado', '«otras traducciones»'],
+      ['parakletos.detail|en|alongside', 'part of the Greek word'],
+      ['parakletos.detail|en|called', 'part of the Greek word'],
+      ['parakletos.detail|en|Advocate', '«other translations»'],
+      ['parakletos.detail|en|Helper.', '«other translations»'],
+      [
+        'parakletos.detail|en|Comforter',
+        'the KJV rendering, named as such (doubtful: for Victor)',
+      ],
+      ['Joshua.christ|es|Jesús', 'el nombre; Heb 4:8 dice «Josué»'],
+      ['Joshua.christ|en|Jesus', 'the name; Heb 4:8 says «Joshua»'],
+    ]);
+
+    it('control: el barrido encuentra citas emparejadas en los dos idiomas y en las dos fuentes', () => {
+      const all = citations();
+      for (const lang of ['es', 'en'] as const) {
+        expect(all.filter(c => c.lang === lang).length).toBeGreaterThan(30);
+      }
+      expect(all.some(c => c.where === 'bind-as-sign.detail')).toBe(true);
+      expect(all.some(c => c.where === 'Luke.christ')).toBe(true);
+      expect(namedVerses('(Éxodo 12:46; cf. Salmos 34:20)', 1)).toEqual([
+        [2, 12, 46],
+        [19, 34, 20],
+      ]);
+      expect(namedVerses('(Mt 12:42; Jn 2:19-21)', 11)).toEqual([
+        [40, 12, 42],
+        [43, 2, 19],
+        [43, 2, 20],
+        [43, 2, 21],
+      ]);
+      // No sentence cut splits a quote (a quote cut in two would be skipped).
+      for (const {where, lang, text} of sources()) {
+        const inSentences = sentences(text).flatMap(s => quotedIn(s));
+        expect([where, lang, inSentences]).toEqual([
+          where,
+          lang,
+          quotedIn(text),
+        ]);
+      }
+      expect(namedVerses('las misericordias (3:22-23)', 25)).toEqual([
+        [25, 3, 22],
+        [25, 3, 23],
+      ]);
+    });
+
+    const literal = (
+      lang: 'es' | 'en',
+      fragment: string,
+      refs: readonly Ref[],
+    ) => {
+      const cited = refs.map(([b, c, v]) => verse(VERSION[lang], b, c, v));
+      return pieces(fragment).every(p => cited.some(t => pieceIn(p, t)));
+    };
+
+    it('control: cada excepción sigue en su texto y sigue sin ser literal (si se arregla, sale de la lista)', () => {
+      const all = citations();
+      for (const key of NOT_A_CITATION.keys()) {
+        const found = all.find(
+          c => `${c.where}|${c.lang}|${c.fragment}` === key,
+        );
+        expect([key, found !== undefined]).toEqual([key, true]);
+        if (found) {
+          expect([
+            key,
+            literal(found.lang, found.fragment, found.refs),
+          ]).toEqual([key, false]);
+        }
+      }
+    });
+
+    it('cada cita con referencia en su oración es el literal de RVR1960 (es) o WEB (en)', () => {
+      const notLiteral = citations()
+        .filter(
+          ({where, lang, fragment}) =>
+            !NOT_A_CITATION.has(`${where}|${lang}|${fragment}`),
+        )
+        .filter(({lang, fragment, refs}) => !literal(lang, fragment, refs))
+        .map(
+          ({where, lang, fragment, refs}) =>
+            `${where}|${lang}|${fragment}|${refs.map(r => r.join(':')).join('+')}`,
+        );
+      expect(notLiteral).toEqual([]);
+    });
   });
 });
