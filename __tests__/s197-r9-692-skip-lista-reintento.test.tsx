@@ -823,7 +823,10 @@ describe('R9-692 — el skip y la lista de reintento del primer push', () => {
   // nadie», no se le preguntaba y su primer push subía la nota de Carla.
   /** El escenario de N6 hasta que el proceso de Carla muere. `rechazadas`:
    *  las claves que el disco rechaza mientras Carla está. */
-  async function nadieConCarla(rechazadas: string[]) {
+  async function nadieConCarla(
+    rechazadas: string[],
+    sale: 'signOut' | 'borra' = 'signOut',
+  ) {
     await AsyncStorage.removeItem(OWNER);
     const mSet = AsyncStorage.setItem as unknown as jest.Mock;
     const impl = mSet.getMockImplementation()!;
@@ -847,7 +850,8 @@ describe('R9-692 — el skip y la lista de reintento del primer push', () => {
     app.engine!.queueWrite('notes', 'note-carla', nc);
     await settle();
     await act(async () => {
-      await app.auth!.signOut();
+      if (sale === 'borra') await app.auth!.deleteAccount();
+      else await app.auth!.signOut();
     });
     await settle();
     mSet.mockImplementation(impl);
@@ -855,6 +859,9 @@ describe('R9-692 — el skip y la lista de reintento del primer push', () => {
       marca: await AsyncStorage.getItem(OWNER),
       reclamo: await AsyncStorage.getItem(`${OWNER}:claiming`),
       cuentas: await AsyncStorage.getItem(CUENTAS),
+      ...(sale === 'borra'
+        ? {ultima: await AsyncStorage.getItem('@auth_last_account_uid')}
+        : {}),
     };
     kill(screen);
     return {vistoCarla, subenACarla, enDisco};
@@ -940,6 +947,47 @@ describe('R9-692 — el skip y la lista de reintento del primer push', () => {
       suben: [...TODAS, 'note-carla'],
     });
   }, 60000);
+
+  // S199, carril dI — R9-762 (revisor N6, por lectura): el estado de D9, pero
+  // Carla BORRA su cuenta con el disco rechazando todavía las dos claves del
+  // reclamo. El borrado vacía el registro de cuentas (`forgetGoogleAccount`) y
+  // su skip vive solo en memoria: en un proceso nuevo el almacén era «de
+  // nadie» sin rastro de que alguien entró, a Beto no se le preguntaba y su
+  // primer push subía la nota de Carla. La última cuenta (`(deleted)`, R9-740)
+  // es ese rastro.
+  it.each([
+    ['«Solo iniciar sesión»', JUST_SIGN_IN],
+    ['«Migrar»', MIGRATE],
+  ] as const)(
+    'R9-762: almacén de nadie, Carla borra su cuenta con el disco rechazando el reclamo; en un proceso nuevo a Beto se le pregunta, %s',
+    async (_r, respuesta) => {
+      const antes = await nadieConCarla(RECLAMO, 'borra');
+      mockCurrentUser = {uid: BETO, isAnonymous: true};
+      const screen = launch();
+      await rehydrate();
+      await settle();
+      mockGoogleId = 'g-beto';
+      const marca = mockPushes.length;
+      const visto = await nueva(screen, respuesta);
+      const res = {...antes, visto, suben: subidasA(BETO, marca)};
+      screen.unmount();
+      // Sin la pieza: visto 'nada' y suben las 12 y note-carla a Beto, con
+      // cualquier respuesta (no se pregunta).
+      expect(res).toEqual({
+        vistoCarla: 'nada',
+        subenACarla: TODAS,
+        enDisco: {
+          marca: null,
+          reclamo: null,
+          cuentas: '{}',
+          ultima: '(deleted)',
+        },
+        visto: respuesta,
+        suben: respuesta === MIGRATE ? [...TODAS, 'note-carla'] : [],
+      });
+    },
+    60000,
+  );
 
   // S198, carril P740 — R9-740 (el caso c8 del sondeador N2, y la variante P3
   // del revisor de N6): como D6, y el disco rechaza también el borrado de la
