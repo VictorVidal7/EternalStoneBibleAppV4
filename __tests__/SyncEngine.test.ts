@@ -18340,6 +18340,62 @@ describe('S199 (R9-705 / R9-255) — la cola sin leer toda la sesión, y el proc
       e2.stop();
     });
 
+    it('con la cola sin leer y nada que encolar (la nube ya tiene cada fila a su reloj), la bandera se escribe', async () => {
+      const uid = 'uid-s199-nada';
+      const made = await sembrar(uid);
+      mockMakeCollection(`users/${uid}/test`);
+      fireRemote(
+        uid,
+        [...made.localStore].map(([id, d]) => ({
+          type: 'modified',
+          doc: {id, exists: true, data: () => d},
+        })),
+      );
+      const desde = mockDocSets.length;
+      await procesoQueMuere({uid, adapter: made.adapter, lecturas: COLGADA});
+      expect({
+        bandera: await bandera(uid),
+        subidas: subidasDesde(uid, desde),
+      }).toEqual({bandera: '2', subidas: []});
+    });
+
+    it('B1 con `stop()` y `start()` en el mismo proceso: el segundo bulk push no encola nada (la subida en vuelo ya se ve en la nube), y la bandera se escribe sin perder la fila', async () => {
+      const uid = 'uid-s199-b1-reinicio';
+      const T = Date.now() - 60 * 60 * 1000;
+      // Una sola fila (la subida es de a una: toda la fila queda en vuelo), y
+      // en el disco una entrada de otro doc.
+      await AsyncStorage.setItem(
+        QUEUE,
+        JSON.stringify([entrada(uid, 'z', 'otra', T)]),
+      );
+      const made = makeAdapter();
+      made.localStore.set('a', {value: 'fila a', updatedAt: T} as never);
+      await procesoQueMuere({
+        uid,
+        adapter: made.adapter,
+        lecturas: COLGADA,
+        retenerSubidas: true,
+        op: async e => {
+          e.stop();
+          void e.start(uid);
+          await drain();
+          await jest.advanceTimersByTimeAsync(START_READ_TIMEOUT_MS);
+          await jest.advanceTimersByTimeAsync(START_RETRY_BASE_DELAY_MS);
+          await drain();
+          await drain();
+        },
+      });
+      const antes = await bandera(uid);
+      const {e2} = await procesoSiguiente(uid, made.localStore);
+      // La subida en vuelo ya está en la vista de la nube (el arnés la aplica
+      // al emitirla; en el aparato, el SDK guarda sus escrituras pendientes).
+      expect({antes, nube: await nube(uid, ['a'])}).toEqual({
+        antes: '2',
+        nube: {a: 'fila a'},
+      });
+      e2.stop();
+    });
+
     it('CONTROL: con la cola leída, la bandera se escribe en la misma sesión', async () => {
       const uid = 'uid-s199-control';
       const made = await sembrar(uid);

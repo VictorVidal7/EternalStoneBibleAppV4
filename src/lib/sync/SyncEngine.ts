@@ -5713,7 +5713,11 @@ export class SyncEngine {
     // is idempotent: a row the cloud holds at its clock or a newer one does
     // not go up (`serverSync`), and one still queued is the same entry
     // (`upsertQueueEntry`). The cost is that repeat, once per start with the
-    // queue unread at this point. With nothing queued, nothing waits in memory.
+    // queue unread at this point (and the question of `AuthContext` on a
+    // sign-in meanwhile, see `initialBulkPushOver`). With nothing queued,
+    // the cloud holds every row at its clock or a newer one, as this device
+    // sees it (a write still in flight counts: the SDK keeps it): nothing of
+    // this push waits in memory only, and the flag is written.
     if (!this.queueUnread || queuedCount === 0) {
       try {
         await AsyncStorage.setItem(flagKey, BULK_PUSH_DONE_VALUE);
