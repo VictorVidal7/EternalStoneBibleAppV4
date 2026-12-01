@@ -17303,7 +17303,8 @@ describe('R9-705 — una lectura local del arranque que no vuelve: el arranque q
   // camino, al volver bien, se descartaba. En 73a7c6f9 (sin plazo) subía.
   /** Las lecturas de la cola, por número (1-based): `fallar` rechaza,
    *  `colgar` no vuelve nunca, `retener` vuelve con `soltar` (con lo que había
-   *  en disco al pedirla); `resto` dice qué hacen las demás. */
+   *  en disco al pedirla, o rechazada con `soltar(true)`); `resto` dice qué
+   *  hacen las demás. */
   const lecturasDeCola = (o: {
     fallar?: number[];
     colgar?: number[];
@@ -17311,15 +17312,17 @@ describe('R9-705 — una lectura local del arranque que no vuelve: el arranque q
     resto: 'leer' | 'fallar';
   }) => {
     let pedidas = 0;
-    const soltar: Array<() => Promise<void>> = [];
+    const soltar: Array<(fallo: boolean) => Promise<void>> = [];
     getItemMock.mockImplementation((k: string, ...rest: unknown[]) => {
       if (k !== QUEUE) return realGet(k, ...rest);
       pedidas += 1;
       if (o.colgar?.includes(pedidas)) return new Promise(() => {});
       if (o.retener?.includes(pedidas)) {
         const leido = realGet(k, ...rest) as Promise<string | null>;
-        return new Promise(resolve => {
-          soltar.push(async () => resolve(await leido));
+        return new Promise((resolve, reject) => {
+          soltar.push(async fallo =>
+            fallo ? reject(new Error('ilegible')) : resolve(await leido),
+          );
         });
       }
       if (o.fallar?.includes(pedidas) || o.resto === 'fallar') {
@@ -17327,7 +17330,10 @@ describe('R9-705 — una lectura local del arranque que no vuelve: el arranque q
       }
       return realGet(k, ...rest);
     });
-    return {pedidas: () => pedidas, soltar: () => soltar.shift()!()};
+    return {
+      pedidas: () => pedidas,
+      soltar: (fallo = false) => soltar.shift()!(fallo),
+    };
   };
   const disco = async () =>
     (JSON.parse((await realGet(QUEUE)) as string) as PendingWrite[])
@@ -17464,6 +17470,70 @@ describe('R9-705 — una lectura local del arranque que no vuelve: el arranque q
       cola: [],
       disco: [],
       deMemoria: false,
+    });
+    e.stop();
+  });
+
+  // La regla de R9-212 se posterga, no se anula: si la lectura en camino
+  // vuelve fallada también, la cola se escribe de memoria, como en la base.
+  it('CONTROL R9-212 (postergada): la relectura del arranque tarda y vuelve FALLADA, con la edición esperando: se escribe de memoria', async () => {
+    plazosFalsos();
+    const uid = 'uid-705-tardia-fallada';
+    const lecturas = lecturasDeCola({retener: [2], resto: 'fallar'});
+    const {e} = await arrancarConPlazo(uid);
+    const antes = {disco: await disco(), deMemoria: escritaDeMemoria()};
+    await lecturas.soltar(true);
+    await drain();
+    await drain();
+    expect({
+      antes,
+      subidas: subidas(uid),
+      disco: await disco(),
+      deMemoria: escritaDeMemoria(),
+    }).toEqual({
+      antes: {disco: ['n1'], deMemoria: false},
+      subidas: ['n2=editada'],
+      disco: [],
+      deMemoria: true,
+    });
+    e.stop();
+  });
+
+  it('la cola: la 1.ª lectura tarda y vuelve FALLADA tras una edición sin red que esperaba la relectura (fallida también): la edición llega al disco (R9-212, postergada)', async () => {
+    plazosFalsos();
+    const uid = 'uid-705-primera-fallada';
+    const lecturas = lecturasDeCola({retener: [1], resto: 'fallar'});
+    const {adapter, localStore} = await sembrar(uid);
+    loggerErrorSpy.mockClear();
+    const e = new SyncEngine();
+    e.register(adapter);
+    void e.start(uid);
+    await drain();
+    await jest.advanceTimersByTimeAsync(START_READ_TIMEOUT_MS);
+    await jest.advanceTimersByTimeAsync(START_RETRY_BASE_DELAY_MS);
+    await drain();
+    await drain();
+    e.__setOnlineForTests(false);
+    editar(e, localStore);
+    await drain();
+    const antes = {disco: await disco(), deMemoria: escritaDeMemoria()};
+    await lecturas.soltar(true);
+    await drain();
+    await drain();
+    expect({
+      antes,
+      subidas: subidas(uid),
+      cola: e.__getQueueForTests().map(q => q.id),
+      disco: await disco(),
+      deMemoria: escritaDeMemoria(),
+    }).toEqual({
+      antes: {disco: ['n1'], deMemoria: false},
+      subidas: [],
+      cola: ['n2'],
+      // Sin red, n2 solo en memoria si nada la escribe: un proceso que muere
+      // la perdía. En la base se escribía de memoria en el acto.
+      disco: ['n2'],
+      deMemoria: true,
     });
     e.stop();
   });
