@@ -1070,6 +1070,8 @@ export class SyncEngine {
     }
     this.uid = uid;
     this.storeOwner = uid;
+    // R9-598 — this session (`stop()` ends it), for the bulk push below.
+    const session = this.flushSession;
     this.updateState({isActive: true, lastError: null});
 
     await this.hydrateQueue();
@@ -1138,7 +1140,17 @@ export class SyncEngine {
     // every adapter and queue everything. This is what runs after
     // linkWithCredential turns an anonymous user into a Google one —
     // the local data gets attached to the new uid.
-    void this.maybeRunInitialBulkPush(uid);
+    // R9-598 — only in the session this `start()` began. A `stop()` (and
+    // maybe another account's `start()`) during its awaits ended it: run
+    // now, it waited for the next session's listeners and skipped the rows
+    // ITS cloud holds (`serverSync` is per collection, not per account), so a
+    // doc of `uid` never went up, under a done-flag. And it took `uid`'s skip
+    // in someone else's session. Not run, nothing of it is written: the next
+    // `start(uid)` runs it (the same account's `start()` already did).
+    // Once launched, its own checks of `flushSession` end it at a `stop()`.
+    if (this.uid === uid && session === this.flushSession) {
+      void this.maybeRunInitialBulkPush(uid);
+    }
 
     // Try to flush whatever's queued (from a prior session or just-now).
     void this.flush();
@@ -4874,7 +4886,17 @@ export class SyncEngine {
         try {
           await AsyncStorage.setItem(flagKey, BULK_PUSH_SKIP_VALUE);
         } catch {
-          // best-effort
+          // R9-597 — not written: the skip is not spent. Put back, the next
+          // `start()` of this account skips (and writes) again; released, it
+          // ran the whole bulk push: up went what was just deleted from the
+          // cloud, or what the person declined to migrate. Bound to this
+          // account (a sign-in in flight produced it), unless a later skip
+          // took its place meanwhile.
+          if (own && skip !== null && this.skipNextBulkPush === null) {
+            if (skip.uid === null) skip.uid = uid;
+            this.skipNextBulkPush = skip;
+          }
+          if (deletion) this.deletionSkip = true;
         }
         logger.info('SyncEngine: bulk push skipped by user', {
           component: 'SyncEngine',
