@@ -829,6 +829,11 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
       return;
     }
 
+    // R9-743 — the voice never plays without a control to stop it. The X
+    // hides the player but keeps the verses, so a play() that does not load
+    // first (the immersive's Listen on the same chapter, or a delayed play
+    // landing after the X) used to speak with the player hidden.
+    setIsVisible(true);
     safeHaptic();
     speakVerseByIndex(currentIdx);
   }, [speakVerseByIndex, isVisible, safeHaptic]);

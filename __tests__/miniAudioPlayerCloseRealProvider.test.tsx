@@ -363,6 +363,49 @@ describe('R9-573 — "End of book" is not offered over a verse playlist', () => 
   });
 });
 
+describe('R9-743 — after the ✕, a play() that does not load brings the player back', () => {
+  beforeEach(async () => {
+    jest.useFakeTimers();
+    await AsyncStorage.clear();
+    (require('expo-speech').speak as jest.Mock).mockClear();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  // The immersive's Listen on the chapter already loaded calls goToVerse +
+  // play() with no loadChapter; the ✕ kept the verses, so the voice played
+  // with this player gone (S197 W4: isPlaying=true isVisible=false).
+  it('✕, then play() on the kept chapter: the voice plays and the player is on screen, collapsed', async () => {
+    const speak = require('expo-speech').speak as jest.Mock;
+    const screen = mount();
+    await loadChapter(3);
+    pastTheTapLock();
+    await act(async () => {
+      await player.current!.hidePlayer();
+    });
+    expect(screen.toJSON()).toBeNull();
+    expect(player.current!.verses).toHaveLength(2);
+
+    await act(async () => {
+      player.current!.goToVerse(1);
+      player.current!.play();
+    });
+    expect(speak.mock.calls.map(c => c[0])).toEqual(['Juan 3:2']);
+    act(() => speak.mock.calls[0][1].onStart());
+    await act(async () => {
+      player.current!.setBottomOffset(0);
+    });
+
+    expect(player.current!.state.isPlaying).toBe(true);
+    expect(measure(screen)).toEqual(COLLAPSED_VIEW);
+    // A control that stops it, live on screen.
+    expect(screen.getByLabelText(t.audio.a11y.close)).toBeTruthy();
+    screen.unmount();
+  });
+});
+
 describe('R9-634 — a sleep-timer MODE does not read «0m»', () => {
   beforeEach(async () => {
     jest.useFakeTimers();
