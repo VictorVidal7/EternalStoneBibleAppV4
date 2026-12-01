@@ -1015,6 +1015,14 @@ export class SyncEngine {
   /** R9-595 — collections whose `applyFails` could not be read: not written
    *  this session, so the records on disk are not replaced by none. */
   private applyFailsUnread = new Set<string>();
+  /** S198 (R9-595) — writes that lost to a copy the cloud then deleted and
+   *  left the queue (see `handleSnapshot`), and the last of them a write of
+   *  the queue that reached disk carried (its payload is taken when issued).
+   *  While they differ, no `applyFails` list is written: one written without
+   *  that copy's record let the write still on disk go up after a restart,
+   *  and revive the deleted doc. */
+  private queueDrops = 0;
+  private queueDropsOnDisk = 0;
   /** R9-175 — per collection, the last snapshot batch queued (see
    *  `enqueueSnapshot`). Cleared on `stop()`. */
   private snapshotTails = new Map<string, Promise<void>>();
@@ -1313,6 +1321,8 @@ export class SyncEngine {
     this.applyFails.clear();
     this.applyFailsDirty.clear();
     this.applyFailsUnread.clear();
+    this.queueDrops = 0;
+    this.queueDropsOnDisk = 0;
     // R9-175 — the batches still queued are this session's and will end at
     // their first `isCurrent()`; the next session starts its own chains
     // instead of waiting behind them. That frees the engine's chains only
@@ -2392,6 +2402,7 @@ export class SyncEngine {
       this.marksDirty = false;
     }
     const session = this.flushSession;
+    const drops = this.queueDrops;
     try {
       // Removing an emptied set needs no care: it only ever loses stamps
       // nothing needs any more.
@@ -2401,7 +2412,12 @@ export class SyncEngine {
           ? AsyncStorage.multiRemove(emptied)
           : Promise.resolve(),
       ]);
-      return pairs.some(([key]) => key === QUEUE_STORAGE_KEY);
+      const wroteQueue = pairs.some(([key]) => key === QUEUE_STORAGE_KEY);
+      // S198 (R9-595) — see `queueDrops`. Only this session's.
+      if (wroteQueue && session === this.flushSession) {
+        this.queueDropsOnDisk = Math.max(this.queueDropsOnDisk, drops);
+      }
+      return wroteQueue;
     } catch (err) {
       if (uid && session === this.flushSession) {
         for (const collection of written) this.ownDirty.add(collection);
@@ -3060,10 +3076,6 @@ export class SyncEngine {
     let unsettledChanged = false;
     // R9-595 — the docs this batch set aside, with the copy that failed.
     const parkedNow: Array<[string, unknown]> = [];
-    // S198 (R9-595) — this batch dropped a write that lost to a copy the
-    // cloud then deleted (see below): the queue reaches disk before the
-    // record of that copy leaves it.
-    let queueDropped = false;
     const hold = (
       id: string,
       updatedAt: unknown,
@@ -3381,10 +3393,11 @@ export class SyncEngine {
               // give-up counter says so (R9-33): it never reaches the cloud.
               if (this.queuedLosesToUnapplied(uid, adapter.collection, id)) {
                 const failed = this.applyFails.get(adapter.collection)?.get(id);
+                // Counted before the drop issues its write of the queue.
+                this.queueDrops++;
                 this.dropQueuedOlderThan(adapter.collection, id, {
                   updatedAt: failed?.at,
                 });
-                queueDropped = true;
                 void this.recordDroppedWrite();
               }
               this.forgetApplyFailure(adapter.collection, id);
@@ -3526,16 +3539,24 @@ export class SyncEngine {
       // applied (`theirsApplied`) reach disk before the cursor moves past
       // them: their redelivery does not note them again. One write per batch.
       // Not with the queue unread (see `dropQueuedOlderThan`).
-      // S198 (R9-595) — and the queue without a write `queueDropped` took out.
-      if ((this.marksDirty || queueDropped) && !this.queueUnread) {
+      // S198 (R9-595) — and the queue without a write dropped for a copy the
+      // cloud deleted (see `queueDrops`).
+      if (
+        (this.marksDirty || this.queueDrops !== this.queueDropsOnDisk) &&
+        !this.queueUnread
+      ) {
         await this.persistQueue();
         if (!isCurrent()) return;
       }
       // R9-595 — the docs set aside reach disk before the floor moves past
       // them: nothing else reads them again. If the write fails, they stay
       // held this time (the next failure sets them aside again).
+      // S198 — nor while a drop waits for the queue (`queueDrops`): they
+      // stay held the same way.
       if (this.applyFailsDirty.has(adapter.collection)) {
-        const saved = await this.saveApplyFails(adapter.collection, uid);
+        const saved =
+          this.queueDrops === this.queueDropsOnDisk &&
+          (await this.saveApplyFails(adapter.collection, uid));
         if (!isCurrent()) return;
         if (!saved) {
           for (const [id, at] of parkedNow) hold(id, at);

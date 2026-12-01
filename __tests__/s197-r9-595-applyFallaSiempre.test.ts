@@ -981,6 +981,42 @@ describe('R9-595 — un apply que falla siempre no clava el piso para siempre', 
     engine.stop();
   });
 
+  it('S198: si la cola sin la entrada no llega al disco, la lista conserva el registro y el próximo arranque tampoco lo resucita', async () => {
+    const uid = 'uid-595-resucita-disco';
+    const {engine, fixture} = await apartadoConEntrada(uid);
+    engine.stop();
+    fireRemote(uid, [borradoDuro('doc-q')]);
+    // La cola no se puede escribir en esta sesión (ni al cerrarla).
+    const multiSet = AsyncStorage.multiSet as unknown as jest.Mock;
+    const real = multiSet.getMockImplementation()!;
+    multiSet.mockImplementation(
+      async (pairs: Array<[string, string]>, ...rest: unknown[]) => {
+        if (pairs.some(([k]) => k === '@sync_queue_v1')) throw new Error('io');
+        return real(pairs, ...rest);
+      },
+    );
+    try {
+      await engine.start(uid);
+      await drain();
+      expect(engine.__getQueueForTests()).toEqual([]);
+      expect(
+        await AsyncStorage.getItem(applyFailsStorageKey('test', uid)),
+      ).toContain('doc-q');
+      engine.stop();
+    } finally {
+      multiSet.mockImplementation(real);
+    }
+    // Un proceso nuevo: la entrada vieja sigue en el disco.
+    const otro = new SyncEngine();
+    otro.register(fixture.adapter);
+    await otro.start(uid);
+    await drain();
+    await online(otro);
+    expect(await nubeDe(uid, 'doc-q')).toBeNull();
+    expect(otro.__getQueueForTests()).toEqual([]);
+    otro.stop();
+  });
+
   it('S198: retenido (primer fallo) y borrado en vivo en la nube: la entrada vieja que esperaba no lo resucita', async () => {
     const uid = 'uid-595-resucita-vivo';
     const T = Date.now() - HOUR;
@@ -1004,6 +1040,8 @@ describe('R9-595 — un apply que falla siempre no clava el piso para siempre', 
     expect(engine.__getQueueForTests()).toEqual([]);
     expect(engine.getState().pendingWrites).toBe(0);
     expect(engine.getState().droppedWrites).toBe(1);
+    // En vivo el borrado se aplica (applyRemoteDelete), como sin la entrada.
+    expect(fixture.localStore.has('doc-q')).toBe(false);
     engine.stop();
   });
 
