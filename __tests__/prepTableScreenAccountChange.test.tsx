@@ -21,7 +21,7 @@
  * notes store over the stateful AsyncStorage mock, the real 700 ms debounce.
  * The account moves the way `AuthProvider` moves it: `setPrepAccount`.
  */
-import {Text, TouchableOpacity} from 'react-native';
+import {Share, Text, TouchableOpacity} from 'react-native';
 import {router, Stack, Tabs} from 'expo-router';
 import {
   renderRouter,
@@ -52,6 +52,7 @@ import {
   setPrepSelfReviewQuestion,
 } from '../src/features/study/prepSelfReviewStore';
 import {emitBackupRestored} from '../src/lib/backup/restoreSignal';
+import {decodeTogetherParam} from '../src/lib/together/bundle';
 import {ENTITLEMENT_CACHE_KEY} from '../src/lib/offering/entitlementCache';
 import {translations} from '../src/i18n/translations';
 
@@ -1048,6 +1049,37 @@ describe('R9-702 — the handlers of the render before the change write nothing'
     // Pre-fix: checked in the self-review of the Mesa «sin cuenta».
     expect((await getPrepSelfReview(KEY)).checkedIds).toEqual({});
     expect(bigIdeaOnScreen()).toBe(OF_NOBODY);
+  }, 60000);
+
+  it('«Compartir estudio»: nothing of the account that left goes out; after the render, the new account’s', async () => {
+    const share = jest
+      .spyOn(Share, 'share')
+      .mockImplementation(async () => ({action: Share.sharedAction}));
+    /** The notes carried in the link of the `n`-th share. */
+    const sharedNotes = (n: number) => {
+      const {message} = share.mock.calls[n][0] as {message: string};
+      const param = message.split('#d=')[1].split(/\s/)[0];
+      const decoded = decodeTogetherParam(param);
+      if (!decoded.ok) throw new Error('the link does not decode');
+      return (decoded.bundle as {n?: Record<string, string>}).n;
+    };
+    await mountMesa();
+    await inTheWindow(OF_ANA, () => {
+      fireEvent.press(
+        screen.getByLabelText(translations.es.together.shareStudy),
+      );
+    });
+    // Pre-fix: one share, its link carrying Ana's big idea.
+    expect(share).not.toHaveBeenCalled();
+
+    expect(bigIdeaOnScreen()).toBe(OF_NOBODY);
+    await act(async () => {
+      fireEvent.press(
+        screen.getByLabelText(translations.es.together.shareStudy),
+      );
+    });
+    expect(share).toHaveBeenCalledTimes(1);
+    expect(sharedNotes(0)).toEqual({bigIdea: OF_NOBODY});
   }, 60000);
 });
 

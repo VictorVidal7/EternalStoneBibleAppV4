@@ -1881,11 +1881,12 @@ export default function PrepTableScreen() {
   // helps assembly on its own.
   const buildPrepInput = useCallback((): PrepMarkdownInput | null => {
     if (!table) return null;
-    // R9-702 (S199) — the drafts are of the account that left: nothing of
-    // them is exported once another one is signed in. The format sheet is
-    // drawn outside the `ready` block and stays open over the reload's
-    // spinner: a format picked there built the PDF from them. THIS render's
-    // (see `draftsState`), as in `flushDrafts`.
+    // R9-702 (S199) — the drafts are of the account that left: neither the
+    // PDF nor the Markdown copy takes them once another one is signed in
+    // («Compartir estudio» has the same guard, in `handleShareStudy`). The
+    // format sheet is drawn outside the `ready` block and stays open over
+    // the reload's spinner: a format picked there built the PDF from them.
+    // THIS render's (see `draftsState`), as in `flushDrafts`.
     if (draftsAccount !== accountRunRef.current) return null;
     const themeLabel = (id: string) =>
       (t.themes.list as Record<string, {name: string; description: string}>)[id]
@@ -2025,6 +2026,10 @@ export default function PrepTableScreen() {
   // re-assembles the curated helps locally. Peer-to-peer, nothing stored.
   const handleShareStudy = useCallback(async () => {
     if (!table) return;
+    // R9-702 (S199) — the guard of `buildPrepInput`: a tap in the render
+    // before an account change shared the notes of the account that left.
+    // Nothing goes out, with no notice, as with the export sheet.
+    if (draftsAccount !== accountRunRef.current) return;
     haptics.tap();
     // R9-716 — only the sections of the template on screen. The entry can
     // hold sections of another template (a restore of sections with no
@@ -2067,7 +2072,7 @@ export default function PrepTableScreen() {
       .replace('{{passage}}', passageLabel)
       .replace('{{link}}', link);
     Share.share({message}).catch(() => undefined);
-  }, [table, drafts, templateSections, passageLabel, t, toast]);
+  }, [table, drafts, draftsAccount, templateSections, passageLabel, t, toast]);
 
   const renderHelpsForSection = (section: PrepSection) => {
     if (section === 'context' && intro) {
