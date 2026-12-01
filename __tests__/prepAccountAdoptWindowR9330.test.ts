@@ -306,4 +306,56 @@ describe('R9-330 — lo pedido sin cuenta detras de la adopcion va entero a la c
       sinCuenta: {observation: 'sin cuenta', application: 'durante'},
     });
   });
+
+  it('dos adopciones con el turno retenido (revMesa, sonda A): Ana adopta y sale, despues adopta Beto; la nota de Ana pedida antes de su adopcion no va a Beto', async () => {
+    const gi = AsyncStorage.getItem as unknown as jest.Mock;
+    const real = gi.getMockImplementation()!;
+    managePrepAccount();
+    await setPrepAccount(null);
+    await savePrepNote(P, 'observation', 'de Ana sin cuenta', T);
+    let abrir!: () => void;
+    const puerta = new Promise<void>(r => (abrir = r));
+    let retenida = false;
+    gi.mockImplementation(async (k: string) => {
+      if (!retenida && k === '@prep_notes') {
+        retenida = true;
+        await puerta;
+      }
+      return real(k);
+    });
+    try {
+      const uno = savePrepNote(P, 'application', 'uno de Ana', T + 1000);
+      await vueltas(20);
+      const unionAna = adoptNoAccountPrep('ana');
+      // La clave de «dos» se toma ahora, sin cuenta, en el ciclo de Ana.
+      const dos = savePrepNote(P, 'interpretation', 'dos de Ana', T + 2000);
+      await vueltas(20);
+      await setPrepAccount('ana');
+      await setPrepAccount(null);
+      const unionBeto = adoptNoAccountPrep('beto');
+      await vueltas(20);
+      abrir();
+      await uno;
+      await unionAna;
+      await unionBeto;
+      await dos;
+    } finally {
+      abrir();
+      gi.mockImplementation(real);
+    }
+    // La escritura sigue solo a la union inmediatamente siguiente a su pedido
+    // (la de Ana). La de Beto la volvio a vaciar: «dos» se queda en la «sin
+    // cuenta», como antes de R9-330; nunca en la Mesa de otra persona.
+    expect({
+      retenida,
+      sinCuenta: await secciones('@prep_notes'),
+      ana: await secciones('@prep_notes:ana'),
+      beto: await crudo('@prep_notes:beto'),
+    }).toEqual({
+      retenida: true,
+      sinCuenta: {interpretation: 'dos de Ana'},
+      ana: {observation: 'de Ana sin cuenta', application: 'uno de Ana'},
+      beto: null,
+    });
+  });
 });

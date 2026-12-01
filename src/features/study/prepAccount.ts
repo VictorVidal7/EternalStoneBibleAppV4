@@ -173,7 +173,10 @@ const adoptedKeys = new Map<
 /** R9-330 — the account a write of `resolved` follows, if any (see above). */
 function adopted(resolved: string, taken: KeyTaken | undefined) {
   const last = adoptedKeys.get(resolved);
-  return last && taken && last.join > taken.joins && taken.moves <= last.moves
+  return last &&
+    taken &&
+    last.join === taken.joins + 1 &&
+    taken.moves <= last.moves
     ? last.uid
     : null;
 }
