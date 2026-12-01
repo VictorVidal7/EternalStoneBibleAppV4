@@ -662,6 +662,31 @@ describe('R9-744 follow-up — a refresh re-reads its switch inside the queue', 
       expect(mockRequestPermissionsAsync).not.toHaveBeenCalled();
     },
   );
+
+  // revN2 #4, the OFF branch: the switch reads OFF when the task starts. It is
+  // written straight into storage here (no set*Enabled, so no cancel of its
+  // own behind the task): only the task's cancel can empty the window.
+  it.each(SERVICE)(
+    '$type: a window in place, the switch OFF before the task -> the task empties it',
+    async ({type, key, refresh}) => {
+      await refresh();
+      await drain();
+      expect({type, full: ofType(type).length >= 13}).toEqual({
+        type,
+        full: true,
+      });
+      const readsSoFar = mockGetPermissionsAsync.mock.calls.length;
+
+      slowFirstPermissionRead(30);
+      const pending = refresh();
+      await untilPermissionRead(readsSoFar + 1);
+      await mockAsyncStorage.setItem(key, 'false');
+      await pending;
+      await drain();
+
+      expect({type, left: ofType(type).length}).toEqual({type, left: 0});
+    },
+  );
 });
 
 // The contrary case (revN2): OFF and then ON at once, with a refresh in
