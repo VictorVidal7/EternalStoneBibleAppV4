@@ -13,23 +13,112 @@
 import {getBookByName} from '../src/constants/bible';
 import type {LinkifiedSegment} from '../src/lib/references/parseReference';
 import type {RedLetterRun} from '../src/lib/reading/redLetterText.web';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {sha256Hex} from '../src/lib/database/sha256';
+import {packVersionKey} from '../src/lib/database/pack-import';
 
 type RedLetterTextWebModule =
   typeof import('../src/lib/reading/redLetterText.web');
 
 let redLetterTextWeb: RedLetterTextWebModule;
 
+type PackReply =
+  | {ok: boolean; status?: number; json?: () => Promise<unknown>}
+  | {reject: unknown}
+  | {hang: true};
+
+/**
+ * R9-750 — a red-letter pack is only painted over the text it was built for,
+ * which the module proves through web-bootstrap.json: the text version this
+ * browser stored must be the pack the manifest pins, and the red-letter bytes
+ * must hash to the manifest's pin. `fetch` is routed by URL so every test
+ * below starts from the coherent case — the text stored is the one pinned,
+ * and the manifest pins exactly the bytes the next pack reply serves — and
+ * the R9-750 block breaks one link at a time.
+ */
+const TEXT_PINS: Record<string, string> = {
+  WEB: 'a'.repeat(64),
+  RVR1960: 'b'.repeat(64),
+};
+let packQueue: PackReply[];
+let manifestStatus: number;
+/** undefined = pin whatever the next pack reply will serve. */
+let redLetterPinOverride: string | undefined;
+
+function bytesOf(rows: unknown): Uint8Array {
+  return new TextEncoder().encode(JSON.stringify(rows));
+}
+
+async function pinOfNextPack(): Promise<string> {
+  const next = packQueue[0];
+  if (!next || !('ok' in next) || !next.ok || !next.json) {
+    return 'f'.repeat(64);
+  }
+  return sha256Hex(bytesOf(await next.json()));
+}
+
+function routedFetch(url: string): Promise<unknown> {
+  if (url.endsWith('web-bootstrap.json')) {
+    if (manifestStatus !== 200) {
+      return Promise.resolve({ok: false, status: manifestStatus});
+    }
+    return Promise.resolve({
+      ok: true,
+      json: async () => {
+        const pin = redLetterPinOverride ?? (await pinOfNextPack());
+        return {
+          packs: Object.entries(TEXT_PINS).map(([id, sha256]) => ({
+            id,
+            sha256,
+          })),
+          redLetter: ['WEB', 'RVR1960'].map(versionId => ({
+            versionId,
+            sha256: pin,
+          })),
+        };
+      },
+    });
+  }
+  const next = packQueue.shift();
+  if (!next) return Promise.reject(new Error(`unexpected fetch ${url}`));
+  if ('reject' in next) return Promise.reject(next.reject);
+  if ('hang' in next) return new Promise(() => {});
+  const json = next.json;
+  return Promise.resolve({
+    ...next,
+    arrayBuffer: async () => bytesOf(json ? await json() : null).buffer,
+  });
+}
+
+/** Queues the reply for the next red-letter PACK request. */
 function mockFetchOnce(response: {
   ok: boolean;
   status?: number;
   json?: () => Promise<unknown>;
 }) {
-  (global.fetch as jest.Mock).mockResolvedValueOnce(response);
+  packQueue.push(response);
 }
 
-beforeEach(() => {
+/** The red-letter pack URLs fetched so far (not the manifest). */
+function packUrls(): string[] {
+  return (global.fetch as jest.Mock).mock.calls
+    .map(c => c[0] as string)
+    .filter(u => u.includes('-red-letter.json'));
+}
+
+beforeEach(async () => {
   jest.resetModules();
-  global.fetch = jest.fn();
+  packQueue = [];
+  manifestStatus = 200;
+  redLetterPinOverride = undefined;
+  global.fetch = jest.fn(routedFetch) as unknown as typeof fetch;
+  await AsyncStorage.clear();
+  await AsyncStorage.multiSet(
+    Object.entries(TEXT_PINS).map(([id, sha256]) => [
+      packVersionKey(id),
+      sha256,
+    ]),
+  );
   redLetterTextWeb = require('../src/lib/reading/redLetterText.web');
 });
 
@@ -152,7 +241,7 @@ describe('getRedLetterSpans / loadRedLetterSpans', () => {
       [2, 6],
     ]);
     expect(redLetterTextWeb.getRedLetterSpans('WEB', 1, 1, 1)).toBeUndefined();
-    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(packUrls()).toHaveLength(1);
     expect(global.fetch).toHaveBeenCalledWith(
       expect.stringContaining('web-red-letter.json'),
       // R9-620 — the request carries the deadline's abort signal.
@@ -196,7 +285,7 @@ describe('getRedLetterSpans / loadRedLetterSpans', () => {
     const jsonPromise = new Promise<unknown[]>(resolve => {
       resolveJson = resolve;
     });
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    mockFetchOnce({
       ok: true,
       json: () => jsonPromise,
     });
@@ -207,7 +296,7 @@ describe('getRedLetterSpans / loadRedLetterSpans', () => {
     resolveJson!([{book_id: 43, chapter: 3, verse: 16, spans: [[0, 5]]}]);
     await Promise.all([p1, p2]);
 
-    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(packUrls()).toHaveLength(1);
     expect(redLetterTextWeb.getRedLetterSpans('WEB', 43, 3, 16)).toEqual([
       [0, 5],
     ]);
@@ -222,7 +311,9 @@ describe('getRedLetterSpans / loadRedLetterSpans', () => {
     await redLetterTextWeb.loadRedLetterSpans('WEB');
     await redLetterTextWeb.loadRedLetterSpans('WEB');
 
-    expect(global.fetch).toHaveBeenCalledTimes(1);
+    // The manifest and the pack, once each.
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+    expect(packUrls()).toHaveLength(1);
   });
 });
 
@@ -234,7 +325,7 @@ describe('R9-620 — the red-letter pack has a deadline', () => {
   });
 
   it('a pack that never answers: the load settles after the deadline, unsettled, and the next call fetches again', async () => {
-    (global.fetch as jest.Mock).mockImplementation(() => new Promise(() => {}));
+    packQueue.push({hang: true});
     jest.spyOn(console, 'warn').mockImplementation(() => {});
     let done = false;
     void redLetterTextWeb.loadRedLetterSpans('WEB').then(() => (done = true));
@@ -255,13 +346,16 @@ describe('R9-620 — the red-letter pack has a deadline', () => {
       json: async () => [{book_id: 43, chapter: 3, verse: 16, spans: [[0, 5]]}],
     });
     await redLetterTextWeb.loadRedLetterSpans('WEB');
-    expect(global.fetch).toHaveBeenCalledTimes(2);
+    expect(packUrls()).toHaveLength(2);
     expect(redLetterTextWeb.getRedLetterSpans('WEB', 43, 3, 16)).toEqual([
       [0, 5],
     ]);
   });
 
   it('headers that arrive with a body that never does: the deadline covers the body too', async () => {
+    // The manifest answers with a pin, so the PACK's headers arrive and its
+    // body is what never does.
+    redLetterPinOverride = 'f'.repeat(64);
     mockFetchOnce({ok: true, json: () => new Promise(() => {})});
     jest.spyOn(console, 'warn').mockImplementation(() => {});
     let done = false;
@@ -295,8 +389,8 @@ describe('one pack per version', () => {
 
     await redLetterTextWeb.loadRedLetterSpans('RVR1960');
 
-    expect(global.fetch).toHaveBeenCalledTimes(1);
-    const url = (global.fetch as jest.Mock).mock.calls[0][0] as string;
+    expect(packUrls()).toHaveLength(1);
+    const url = packUrls()[0];
     expect(url).toContain('rvr1960-red-letter.json');
     expect(url).not.toContain('web-red-letter.json');
   });
@@ -324,7 +418,7 @@ describe('one pack per version', () => {
     });
     await redLetterTextWeb.loadRedLetterSpans('RVR1960');
 
-    expect(global.fetch).toHaveBeenCalledTimes(2);
+    expect(packUrls()).toHaveLength(2);
     // The offsets differ because the sentences do — that IS the reason the
     // maps must not be shared.
     expect(redLetterTextWeb.getRedLetterSpans('WEB', 43, 3, 16)).toEqual([
@@ -368,9 +462,7 @@ describe('one pack per version', () => {
     // a cross-origin fetch that receives one rejects with
     // `TypeError: Failed to fetch` and lands in this same catch.
     const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
-    (global.fetch as jest.Mock).mockRejectedValueOnce(
-      new TypeError('Failed to fetch'),
-    );
+    packQueue.push({reject: new TypeError('Failed to fetch')});
 
     await redLetterTextWeb.loadRedLetterSpans('RVR1960');
     expect(
@@ -387,7 +479,7 @@ describe('one pack per version', () => {
     });
     await redLetterTextWeb.loadRedLetterSpans('RVR1960');
 
-    expect(global.fetch).toHaveBeenCalledTimes(2);
+    expect(packUrls()).toHaveLength(2);
     expect(redLetterTextWeb.getRedLetterSpans('RVR1960', 43, 3, 16)).toEqual([
       [0, 145],
     ]);
@@ -432,7 +524,8 @@ describe('one pack per version', () => {
     await redLetterTextWeb.loadRedLetterSpans('RVR1960');
     await redLetterTextWeb.loadRedLetterSpans('RVR1960');
 
-    expect(global.fetch).toHaveBeenCalledTimes(1);
+    // The manifest and the pack, once each.
+    expect(global.fetch).toHaveBeenCalledTimes(2);
   });
 
   it('a version with no pack still settles for good, without ever fetching', async () => {
@@ -505,5 +598,88 @@ describe('hasRedLetterData (web)', () => {
     ).toBeUndefined();
     expect(redLetterTextWeb.hasRedLetterData('RVR1960')).toBe(true);
     expect(warnSpy).toHaveBeenCalled();
+  });
+});
+
+/**
+ * R9-750 — a browser that kept its OLD text after an update that did not
+ * arrive (data-loader.web.ts keeps it, R9-109 / R9-173) still downloaded the
+ * NEW red-letter pack, whose offsets point into the new text: red cut words
+ * in half or painted words that are not Christ's (767 of 2059 WEB entries
+ * over the pre-re-ingest text, measured in S197). Native never mixes them —
+ * text and spans ship in the same build — so web now asks for the same
+ * build through the manifest, and anything short of proof paints no red.
+ */
+describe('R9-750 — red letters only over the text they were built for', () => {
+  const PACK = [{book_id: 43, chapter: 3, verse: 16, spans: [[0, 130]]}];
+
+  it('the browser kept the OLD text: no spans, and the pack is not even downloaded', async () => {
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await AsyncStorage.setItem(packVersionKey('WEB'), 'c'.repeat(64));
+    mockFetchOnce({ok: true, json: async () => PACK});
+
+    await redLetterTextWeb.loadRedLetterSpans('WEB');
+
+    expect(
+      redLetterTextWeb.getRedLetterSpans('WEB', 43, 3, 16),
+    ).toBeUndefined();
+    expect(packUrls()).toHaveLength(0);
+    expect(warnSpy).toHaveBeenCalled();
+  });
+
+  it('no text version stored at all (imported without a manifest): no spans', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await AsyncStorage.removeItem(packVersionKey('RVR1960'));
+    mockFetchOnce({ok: true, json: async () => PACK});
+
+    await redLetterTextWeb.loadRedLetterSpans('RVR1960');
+
+    expect(
+      redLetterTextWeb.getRedLetterSpans('RVR1960', 43, 3, 16),
+    ).toBeUndefined();
+  });
+
+  it('the pack bytes are not the ones the manifest pins (a stale cache): no spans', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    redLetterPinOverride = 'd'.repeat(64);
+    mockFetchOnce({ok: true, json: async () => PACK});
+
+    await redLetterTextWeb.loadRedLetterSpans('WEB');
+
+    expect(packUrls()).toHaveLength(1);
+    expect(
+      redLetterTextWeb.getRedLetterSpans('WEB', 43, 3, 16),
+    ).toBeUndefined();
+  });
+
+  it('no manifest to prove it: no spans', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    manifestStatus = 404;
+    mockFetchOnce({ok: true, json: async () => PACK});
+
+    await redLetterTextWeb.loadRedLetterSpans('WEB');
+
+    expect(
+      redLetterTextWeb.getRedLetterSpans('WEB', 43, 3, 16),
+    ).toBeUndefined();
+  });
+
+  it('stays unsettled: once the text has caught up, the next call paints red', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await AsyncStorage.setItem(packVersionKey('WEB'), 'c'.repeat(64));
+    await redLetterTextWeb.loadRedLetterSpans('WEB');
+    expect(
+      redLetterTextWeb.getRedLetterSpans('WEB', 43, 3, 16),
+    ).toBeUndefined();
+
+    // The next page load imported the new text (data-loader.web.ts stores
+    // the version only after a verified import).
+    await AsyncStorage.setItem(packVersionKey('WEB'), TEXT_PINS.WEB);
+    mockFetchOnce({ok: true, json: async () => PACK});
+    await redLetterTextWeb.loadRedLetterSpans('WEB');
+
+    expect(redLetterTextWeb.getRedLetterSpans('WEB', 43, 3, 16)).toEqual([
+      [0, 130],
+    ]);
   });
 });
