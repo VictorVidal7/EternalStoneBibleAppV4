@@ -39,7 +39,9 @@ más `libhermesvm.so`) tiene, en 90 días, 3 eventos y 2 usuarios, todos en `Sdk
 Prueba interna. **Sigue P2 provisional**; la tasa en release sigue sin medir (la miden los N arranques de la sesión del
 arreglo). En unos 20 arranques en frío de debug de hoy no saltó. La otra issue de 90 días, `SoLoaderDSONotFoundError`
 en `MainApplication.onCreate` (41 eventos, 7 usuarios, todos un OnePlus 8 Pro con Android 11, a principios de
-septiembre), es el crash de producción conocido de la sesión 45, mitigado en vc74; ninguno después.
+septiembre). Es la firma del crash de producción de la sesión 45, pero los 41 eventos dicen 3.2.62 (74), el build que
+lleva la mitigación SoLoader/ABI, en un aparato ARM real; la memoria de la sesión 62 dejaba «verificar que no hay
+crash de SoLoader» pendiente. No hay eventos después de septiembre. Queda para Victor (`CONTINUAR.md` §8).
 
 ## 2. `R9-711` — el arreglo de la 198 PASA
 
@@ -55,7 +57,7 @@ septiembre), es el crash de producción conocido de la sesión 45, mitigado en v
 - Con esto se tacha «El motor huérfano» de la 198. El giro y el tema del sistema no recrean en este build (leído del
   manifiesto); no hizo falta «No conservar actividades».
 
-## 3. La Mesa de la ola 6 (`R9-719` A y `R9-721`) — PASA
+## 3. La Mesa de la ola 6 (`R9-719` A y `R9-721`) — EN PARTE
 
 Con el interruptor «Extras desbloqueados (solo desarrollo)»; el banco estaba vacío y se creó `S194g-ilus`.
 
@@ -105,8 +107,9 @@ release el número será otro, pero la forma (un costo fijo en cada arranque) no
 
 Cerrar sesión a las 18:30:37. Como anónimo, una nota «S194g-136-anon» y un resaltado verde en Juan 3:18; HOME y
 volver. La cola del disco: dos entradas, AMBAS con el uid del dueño `QdLy…` (`notes vnote:John:3:18`, `highlights
-John:3:18`); ninguna con el anónimo; `@local_store_owner_uid` = `QdLy…`. Desde el cierre, 0 líneas `SyncEngine`,
-`memoryStatsSync` o `permission-denied` (`logcat-r136a.txt`). La nube del dueño, antes de entrar: 404. Al entrar con
+John:3:18`); ninguna con el anónimo; `@local_store_owner_uid` = `QdLy…`. Desde el cierre, 0 líneas `SyncEngine` o
+`permission-denied` (`logcat-r136a.txt`). `memoryStats` no se ejercitó: no se hizo ninguna tarjeta, repaso ni
+favorito, así que el 0 de `memoryStatsSync` no prueba nada. La nube del dueño, antes de entrar: 404. Al entrar con
 Google (sin diálogo), la nota sube a la nube del dueño (18:34:50Z): es el diseño de `R9-38`. El uid anónimo no se leyó
 (§Método), así que `users/{anónimo}` no se miró: A queda en parte. Nota y resaltado, borrados desde la app (lápidas).
 B, C y D siguen bloqueados.
@@ -182,6 +185,10 @@ B8 y B15: sin medir.
 
 ## Estado final del aparato
 
-En sesión con la cuenta de prueba, sin extras (el interruptor de desarrollo apagado), `.new` = `QdLy…`, letra 1,0,
+**Ojo: lo local no persiste.** El AVD arranca del snapshot `default_boot` del 2026-11-30 05:32Z (el fin de la 194e;
+`emulator.log`: «Loading snapshot 'default_boot'»; se lanzó con `-no-snapshot-save`), igual que en la 194f. La
+próxima sesión va a encontrar el estado local del fin de la 194e, no el de abajo; lo de la nube sí queda (la nota
+`vnote:John:3:17` «S194g-711-a», las lápidas de 3:18, y 3:16 con el texto del limpio), y el motor lo va a bajar.
+Al cerrar la 194g quedó así: en sesión con la cuenta de prueba, sin extras (el interruptor de desarrollo apagado), `.new` = `QdLy…`, letra 1,0,
 tamaño y densidad por defecto, español, hora automática, recordatorios apagados, respaldo limpio reimportado («Datos
 restaurados»: notas 3:1 y 3:16, un favorito). En Descargas queda `s194g-limpio.json`. Metro y el emulador, bajados.

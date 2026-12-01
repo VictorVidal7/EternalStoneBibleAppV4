@@ -217,12 +217,13 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
    o la 199 (ítem 7), en el orden que Victor elija. (La 194g: hecha EN PARTE, ítem 9.)
 9. ~~**La 194g: EMULADOR, con Victor**~~ Hecha EN PARTE el 2026-12-01 (`detail/S194g-emulador.md`; cuatro agentes
    lectores hicieron los guiones por tramo, `_scratch/S194g/g1..g4`). **`R9-711` PASA** (control y 3 ciclos con
-   remontaje por `font_scale`, 0 `snapshot error`; la edición al recrear llega a la nube). **La Mesa de la ola 6 PASA**
-   (`R9-719`, `R9-721`; mover CON un guardado pendiente no se acierta a mano). **`R9-690` NO PASA en el peor caso:** con
+   remontaje por `font_scale`, 0 `snapshot error`; la edición al recrear llega a la nube). **La Mesa de la ola 6, EN PARTE**
+   (`R9-719`, `R9-721`: el banco, Historial y «narrativa» bien; mover CON un guardado pendiente, la ventana de
+   `R9-719`, no se acierta a mano). **`R9-690` NO PASA en el peor caso:** con
    2000 notas sin coincidencia, unos 5,7 s más en CADA arranque en frío (la marca de la 197 se deja; §8). **`R9-675` se
    cierra** (los diálogos a 1,0 y 2,0, en español e inglés). `R9-676` a 2,0 pasa en 952 dp (182 dp de lista); a unos
-   800 dp asoma 46 dp (§8). `R9-136` A: la cola del anónimo va al dueño y nada sale con su uid (la nube del anónimo no
-   se pudo leer). Sin compra: `R9-695` y `R9-670` no se cuelgan al matar Play (error de tienda y montos). Respaldos:
+   800 dp asoma 46 dp (§8). `R9-136` A, en parte: la cola del anónimo va al dueño y no hay líneas de sync con su uid (la nube
+   del anónimo no se pudo leer y `memoryStats` no se ejercitó). Sin compra: `R9-695` y `R9-670` no se cuelgan al matar Play (error de tienda y montos). Respaldos:
    `R9-742`/`R9-754` (en español) y `R9-714` pasan. Disco lleno: el aviso de `R9-415` pasa. El deep link en frío, 6 de
    6 bien: no se abre el P3. Con el reloj en el 5-dic, la notificación de 1 Pedro 5:7 y Dan–Beerseba salen bien.
    Crashlytics: `R9-764` solo en emuladores, sigue P2 provisional. **P1 + P2 = 4** (`R9-126`, `R9-135`, `R9-136`,
@@ -1768,7 +1769,11 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
      tienda y los montos en un segundo; no se colgó. El triaje decía «si no aparece, aceptar».
   3. **`R9-676`: ¿basta en pantallas de unos 800 dp?** A 2,0 en 952 dp la lista asoma 182 dp; en unos 800 dp asoma 46 dp
      (el título y media línea del primer extra). El criterio de 49 dp se escribió para 952 dp.
-  4. **Tres observaciones sin entrada:** a 2,0 la cabecera del lector parte «Siguient/e»; un deep link en caliente a
+  4. **El crash de SoLoader en Crashlytics:** 41 eventos y 7 usuarios de `SoLoaderDSONotFoundError` en
+     `MainApplication.onCreate`, todos en 3.2.62 (74), el build con la mitigación SoLoader/ABI, en un OnePlus 8 Pro con
+     Android 11, a principios de septiembre; ninguno después. ¿Era un aparato del informe previo al lanzamiento con
+     un APK viejo, o la mitigación no alcanzó? (la memoria de la sesión 62 lo dejaba pendiente de verificar).
+  5. **Tres observaciones sin entrada:** a 2,0 la cabecera del lector parte «Siguient/e»; un deep link en caliente a
      veces cae en la pantalla actual al primer intento; tras el salto del reloj y el reimport, Inicio mostró la racha
      en 1 día y «Continuar Leyendo» en Juan 2:1. ¿Se reproducen en una sesión que las mire, o se dejan?
 

@@ -402,8 +402,9 @@ en aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero l
     se ve lo del banco Y lo tecleado; al mover, lo tecleado queda (el orden real de los dos efectos de foco: en jest con
     expo-router corre primero el de foco). Abrir un rango vacío, elegir «narrativa» y teclear apenas abre → al
     aterrizar la carga, la plantilla elegida y lo tecleado siguen a la vista (la carga lenta no se provoca a mano; si se
-    ve, mirar también el disco).~~ (medido en la 194g: PASA; mover CON un guardado pendiente no se acierta a mano;
-    `detail/S194g-emulador.md` §3, `_scratch/S194g/r719-*.png`, `mesa-narrativa.png`)
+    ve, mirar también el disco).~~ (medido EN PARTE en la 194g: el banco, Historial, mover sin guardado pendiente y
+    «narrativa», todo bien; `detail/S194g-emulador.md` §3, `_scratch/S194g/r719-*.png`, `mesa-narrativa.png`); SIN medir:
+    mover el pasaje CON un guardado pendiente (la ventana de `R9-719`, 700 ms), que no se acierta a mano.
   - ~~**Nota con el libro «Juan» (E, `R9-714`):** importar un respaldo editado a mano con una nota en «Juan 3:16» (libro
     en español) → el lector en Juan 3:16 → la nota se ve, y se puede editar sin error.~~ (medido en la 194g: PASA; `detail/S194g-emulador.md` §8)
   - **Marcas de procedencia (J, `R9-663` y `R9-689`):** dos aparatos con la misma cuenta; A edita, B la recibe; forzar
@@ -503,7 +504,7 @@ com.eternalstonebible.app` y `am start -W -a android.intent.action.VIEW -d "eter
 
 ## De la 194g (emulador, 2026-12-01)
 
-- **Medido en la 194g** (2026-12-01, `detail/S194g-emulador.md`): `R9-711` (PASA), la Mesa de la ola 6 (`R9-719`, `R9-721`, PASA),
+- **Medido en la 194g** (2026-12-01, `detail/S194g-emulador.md`): `R9-711` (PASA), la Mesa de la ola 6 (`R9-719`, `R9-721`, EN PARTE),
   `R9-690` (NO PASA en el peor caso), `R9-675` (PASA, se cierra), `R9-676`, `R9-136` A, `R9-695` y `R9-670` sin compra,
   `R9-742`/`R9-754` (en español) y `R9-714`, el disco lleno con `R9-415`, el deep link en frío (no se abre el id), `R9-505`
   y Dan–Beerseba con el reloj, y Crashlytics para `R9-764`. Lo demás de las listas de arriba sigue sin medir.
