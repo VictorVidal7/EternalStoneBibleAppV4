@@ -1655,6 +1655,7 @@ describe('R9-135 N — entrar con Google tras comprar como anonimo no apaga los 
   const sdk = Purchases as unknown as {
     logIn: jest.Mock;
     restorePurchases: jest.Mock;
+    __setAppUserID: (id: string) => void;
     __setCustomerInfo: (info: unknown) => void;
     __reset: () => void;
   };
@@ -1720,8 +1721,13 @@ describe('R9-135 N — entrar con Google tras comprar como anonimo no apaga los 
     expect(mockLinkWithCredential).toHaveBeenCalledTimes(1); // CONTROL
     expect(mockSignInWithCredential).toHaveBeenCalledTimes(1); // CONTROL
 
-    // El logIn de la cuenta no une la compra del anonimo (la fila 3 de D6 §0).
-    sdk.logIn.mockResolvedValueOnce({customerInfo: inactive});
+    // El logIn de la cuenta no une la compra del anonimo (la fila 3 de D6 §0),
+    // y mueve al SDK a la cuenta, como el real: desde aqui isAnonymous() da
+    // false, asi que (b) tiene que venir de antes del logIn (startedAnonymous).
+    sdk.logIn.mockImplementationOnce(async (uid: string) => {
+      sdk.__setAppUserID(uid);
+      return {customerInfo: inactive};
+    });
     flushListenerWith(mockCurrentUser);
     await settle();
 
