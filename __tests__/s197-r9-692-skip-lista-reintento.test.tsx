@@ -163,6 +163,7 @@ jest.mock('@lib/sync/registerOfflineAdapters', () => ({
 }));
 
 import {logger} from '../src/lib/utils/logger';
+import {LanguageProvider} from '../src/hooks/useLanguage';
 import {AuthProvider, useAuth} from '../src/context/AuthContext';
 import {
   SyncEngineProvider,
@@ -823,7 +824,10 @@ describe('R9-692 — el skip y la lista de reintento del primer push', () => {
   // nadie», no se le preguntaba y su primer push subía la nota de Carla.
   /** El escenario de N6 hasta que el proceso de Carla muere. `rechazadas`:
    *  las claves que el disco rechaza mientras Carla está. */
-  async function nadieConCarla(rechazadas: string[]) {
+  async function nadieConCarla(
+    rechazadas: string[],
+    sale: 'signOut' | 'borra' = 'signOut',
+  ) {
     await AsyncStorage.removeItem(OWNER);
     const mSet = AsyncStorage.setItem as unknown as jest.Mock;
     const impl = mSet.getMockImplementation()!;
@@ -847,7 +851,8 @@ describe('R9-692 — el skip y la lista de reintento del primer push', () => {
     app.engine!.queueWrite('notes', 'note-carla', nc);
     await settle();
     await act(async () => {
-      await app.auth!.signOut();
+      if (sale === 'borra') await app.auth!.deleteAccount();
+      else await app.auth!.signOut();
     });
     await settle();
     mSet.mockImplementation(impl);
@@ -855,6 +860,9 @@ describe('R9-692 — el skip y la lista de reintento del primer push', () => {
       marca: await AsyncStorage.getItem(OWNER),
       reclamo: await AsyncStorage.getItem(`${OWNER}:claiming`),
       cuentas: await AsyncStorage.getItem(CUENTAS),
+      ...(sale === 'borra'
+        ? {ultima: await AsyncStorage.getItem('@auth_last_account_uid')}
+        : {}),
     };
     kill(screen);
     return {vistoCarla, subenACarla, enDisco};
@@ -939,6 +947,76 @@ describe('R9-692 — el skip y la lista de reintento del primer push', () => {
       visto: 'nada',
       suben: [...TODAS, 'note-carla'],
     });
+  }, 60000);
+
+  // S199, carril dI — R9-762 (revisor N6, por lectura): el estado de D9, pero
+  // Carla BORRA su cuenta con el disco rechazando todavía las dos claves del
+  // reclamo. El borrado vacía el registro de cuentas (`forgetGoogleAccount`) y
+  // su skip vive solo en memoria: en un proceso nuevo el almacén era «de
+  // nadie» sin rastro de que alguien entró, a Beto no se le preguntaba y su
+  // primer push subía la nota de Carla. La última cuenta (`(deleted)`, R9-740)
+  // es ese rastro.
+  it.each([
+    ['«Solo iniciar sesión»', JUST_SIGN_IN],
+    ['«Migrar»', MIGRATE],
+  ] as const)(
+    'R9-762: almacén de nadie, Carla borra su cuenta con el disco rechazando el reclamo; en un proceso nuevo a Beto se le pregunta, %s',
+    async (_r, respuesta) => {
+      const antes = await nadieConCarla(RECLAMO, 'borra');
+      mockCurrentUser = {uid: BETO, isAnonymous: true};
+      const screen = launch();
+      await rehydrate();
+      await settle();
+      mockGoogleId = 'g-beto';
+      const marca = mockPushes.length;
+      const visto = await nueva(screen, respuesta);
+      const res = {...antes, visto, suben: subidasA(BETO, marca)};
+      screen.unmount();
+      // Sin la pieza: visto 'nada' y suben las 12 y note-carla a Beto, con
+      // cualquier respuesta (no se pregunta).
+      expect(res).toEqual({
+        vistoCarla: 'nada',
+        subenACarla: TODAS,
+        enDisco: {
+          marca: null,
+          reclamo: null,
+          cuentas: '{}',
+          ultima: '(deleted)',
+        },
+        visto: respuesta,
+        suben: respuesta === MIGRATE ? [...TODAS, 'note-carla'] : [],
+      });
+    },
+    60000,
+  );
+
+  // S199, carril dI2 — R9-762 (revisor revI, caso C): el mismo estado, y en el
+  // proceso nuevo el disco no deja leer la última cuenta. Sin saber si hubo un
+  // borrado, se pregunta (en la duda, preguntar).
+  it('R9-762: igual, y la lectura de la última cuenta falla: a Beto se le pregunta, y con «Solo» no sube nada', async () => {
+    const antes = await nadieConCarla(RECLAMO, 'borra');
+    const mGet = AsyncStorage.getItem as unknown as jest.Mock;
+    const impl = mGet.getMockImplementation()!;
+    mGet.mockImplementation(async (k: string) => {
+      if (k === '@auth_last_account_uid') throw new Error('disco');
+      return impl(k);
+    });
+    let res;
+    try {
+      mockCurrentUser = {uid: BETO, isAnonymous: true};
+      const screen = launch();
+      await rehydrate();
+      await settle();
+      mockGoogleId = 'g-beto';
+      const marca = mockPushes.length;
+      const visto = await nueva(screen, JUST_SIGN_IN);
+      res = {ultima: antes.enDisco.ultima, visto, suben: subidasA(BETO, marca)};
+      screen.unmount();
+    } finally {
+      mGet.mockImplementation(impl);
+    }
+    // Sin el `catch` que pregunta: visto 'nada' y suben las 12 y note-carla.
+    expect(res).toEqual({ultima: '(deleted)', visto: JUST_SIGN_IN, suben: []});
   }, 60000);
 
   // S198, carril P740 — R9-740 (el caso c8 del sondeador N2, y la variante P3
@@ -1521,6 +1599,87 @@ describe('R9-692 — el skip y la lista de reintento del primer push', () => {
               suben: TODAS,
             }),
       });
+    },
+    60000,
+  );
+});
+
+// S199, carril dI — R9-752 (revisor 17 y sondeador N2, caso a2): la pregunta
+// de «Migrar» cuenta también filas aplicadas desde la nube de otra cuenta que
+// usó el teléfono, y con «Migrar» suben a la cuenta que entra. El texto no lo
+// decía. Arreglo de texto (decide el usuario): la pregunta lo dice, en los dos
+// idiomas, con el número y sin él (R9-265). Se lee el diálogo REAL en
+// pantalla, con el LanguageProvider real; el conteo no cambia.
+// S199, carril dI2: «pueden subirse», no «se suben»: en el borde de R9-268
+// (primer push ya hecho y sin lista de reintento) «Migrar» no sube nada.
+describe('R9-752 — la pregunta de «Migrar» dice que las filas pueden ser de otra cuenta', () => {
+  const FRASES = {
+    es: {
+      inicio: 'Encontramos una cuenta de Google ya registrada.',
+      otra: 'Pueden incluir datos de otra cuenta que usó este dispositivo.',
+      sube: 'Con «Migrar», también esos pueden subirse a la cuenta con la que inicias sesión.',
+      conNumero: 'Tienes 12 cambios locales en este dispositivo.',
+      sinNumero: 'No pudimos contar los cambios locales de este dispositivo.',
+      solo: JUST_SIGN_IN,
+    },
+    en: {
+      inicio: 'We found an existing Google account.',
+      otra: 'They may include data from another account that used this device.',
+      sube: 'With “Migrate”, that data may be uploaded too, to the account you are signing in with.',
+      conNumero: 'You have 12 local changes on this device.',
+      sinNumero: 'We could not count the local changes on this device.',
+      solo: 'Just sign in',
+    },
+  } as const;
+
+  beforeEach(() => {
+    mockPullFalla = false;
+  });
+
+  it.each([
+    ['es', 'con el número', false],
+    ['es', 'sin el número (R9-265)', true],
+    ['en', 'con el número', false],
+    ['en', 'sin el número (R9-265)', true],
+  ] as const)(
+    '%s, %s: el almacén de Ana, Beto entra (cuenta nueva) y la pregunta dice que pueden ser datos de otra cuenta y que «Migrar» puede subirlos',
+    async (lang, _caso, sinNumero) => {
+      // Escrito en los dos: sin él, el provider toma el idioma del aparato.
+      await AsyncStorage.setItem('@app_language', lang);
+      const f = FRASES[lang];
+      const screen = render(
+        <LanguageProvider>
+          <AuthProvider>
+            <SyncEngineProvider>
+              <Probe />
+            </SyncEngineProvider>
+          </AuthProvider>
+        </LanguageProvider>,
+      );
+      await rehydrate();
+      await settle();
+      mockPullFalla = sinNumero;
+      const signIn = tapSignIn();
+      signIn.catch(() => {});
+      await settle();
+      const nodo = await waitFor(() =>
+        screen.getByText(f.inicio, {exact: false}),
+      );
+      const mensaje = String(nodo.props.children);
+      await answer(screen, f.solo);
+      await act(async () => {
+        await signIn;
+      });
+      await settle();
+      mockPullFalla = false;
+      screen.unmount();
+      // Sin la pieza: `otra` y `sube` en false.
+      expect({
+        otra: mensaje.includes(f.otra),
+        sube: mensaje.includes(f.sube),
+        cuenta: mensaje.includes(sinNumero ? f.sinNumero : f.conNumero),
+        plantilla: mensaje.includes('{{count}}'),
+      }).toEqual({otra: true, sube: true, cuenta: true, plantilla: false});
     },
     60000,
   );

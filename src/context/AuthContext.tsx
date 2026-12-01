@@ -319,6 +319,27 @@ async function signedInHereBefore(returning: string | null): Promise<boolean> {
 // same rule for what is edited with no session (`loadStoreOwner` there).
 // Owner unknown by that rule: the sign-in asks.
 
+/**
+ * R9-762 (S199) — the neighbour of `signedInHereBefore` that a deletion
+ * leaves: nobody's store, the claim of its account (Carla's) refused, and
+ * then she deletes the account with the disk still refusing both keys. The
+ * deletion empties her entry in the record of accounts (`forgetGoogleAccount`)
+ * and its skip lives in memory only, so in a new process the next new account
+ * (Beto) read «first sign-in, don't ask» and his bulk push took her rows. A
+ * deletion that lands leaves the marker on `(deleted)`, never nobody; nobody's
+ * store with `(deleted)` as the last account in is one whose claim never
+ * landed: an unknown owner, so the sign-in asks. Unreadable: asked.
+ */
+async function deletionLeftNoClaim(): Promise<boolean> {
+  try {
+    return (
+      (await AsyncStorage.getItem(LAST_ACCOUNT_KEY)) === DELETED_STORE_OWNER
+    );
+  } catch {
+    return true;
+  }
+}
+
 /** Best-effort, never throws: `uid` (or `(deleted)`) is the last one in. */
 async function rememberLastAccount(uid: string): Promise<void> {
   try {
@@ -782,8 +803,12 @@ export function AuthProvider({children}: AuthProviderProps) {
     // signed in here, is not nobody's: see `signedInHereBefore`.
     // R9-740 — nor is an account's store when another one signed in here
     // after it: see `LAST_ACCOUNT_KEY`.
+    // R9-762 — nor a store nobody claimed after a deletion: see
+    // `deletionLeftNoClaim`.
     const previousOwner =
-      (diskOwner === null && (await signedInHereBefore(returning))) ||
+      (diskOwner === null &&
+        ((await signedInHereBefore(returning)) ||
+          (await deletionLeftNoClaim()))) ||
       !(await lastAccountAgrees(diskOwner))
         ? UNKNOWN_STORE_OWNER
         : diskOwner;
