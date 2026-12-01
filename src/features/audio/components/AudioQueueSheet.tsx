@@ -18,7 +18,7 @@
  * Para la gloria de Dios - Eternal Stone Bible App
  */
 
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {
   View,
   Text,
@@ -74,6 +74,69 @@ import {
   AUDIO_QUEUE_LENGTH,
   AUDIO_STORAGE_KEYS,
 } from '../constants/audioConstants';
+
+type BookmarksChange = (list: AudioBookmark[]) => AudioBookmark[];
+
+/**
+ * R9-284 — from the moment a backup is about to write until a re-read of
+ * `@audio_bookmarks` lands, no writer of the pins writes (as the memory deck
+ * does, R9-278): a list written then could run after the backup's
+ * `multiSet` and be read back over the restored pins, or (the Mesa has the
+ * turn) run before it and be erased. Each change meanwhile is kept here and
+ * laid over what the re-read finds. Outside React, so a sheet that closes
+ * in the window does not take its changes with it.
+ */
+const bookmarksHold: {
+  on: boolean;
+  held: BookmarksChange[];
+  release: Promise<AudioBookmark[] | null> | null;
+} = {on: false, held: [], release: null};
+
+/** A mounted writer's `subscribeBackupRestoring` listener. */
+function holdAudioBookmarks(): void {
+  bookmarksHold.on = true;
+  // One-shot: ends the hold even if no writer is mounted when the backup
+  // ends. Every call adds one; the release below runs once.
+  const off = subscribeBackupRestored(() => {
+    off();
+    void releaseAudioBookmarks();
+  });
+}
+
+/**
+ * End the hold: re-read, lay the held changes over what was read, write.
+ * Every restored listener calls it; the first call does the work and the
+ * others share it. A read that fails drops the changes (what was restored is
+ * not written over). Resolves to the list written, or null if none was.
+ */
+function releaseAudioBookmarks(): Promise<AudioBookmark[] | null> {
+  if (!bookmarksHold.on) return Promise.resolve(null);
+  if (!bookmarksHold.release) {
+    bookmarksHold.release = (async () => {
+      let raw: string | null = null;
+      let read = true;
+      try {
+        raw = await AsyncStorage.getItem(AUDIO_STORAGE_KEYS.bookmarks);
+      } catch (error) {
+        read = false;
+        logger.warn('Bookmarks re-read failed', {error: String(error)});
+      }
+      const held = bookmarksHold.held;
+      bookmarksHold.on = false;
+      bookmarksHold.held = [];
+      bookmarksHold.release = null;
+      if (!read || held.length === 0) return null;
+      const next = held.reduce(
+        (list, change) => change(list),
+        parseAudioBookmarks(raw),
+      );
+      // Queued, not awaited: a write asked for after this one lands after it.
+      void saveAudioBookmarks(next);
+      return next;
+    })();
+  }
+  return bookmarksHold.release;
+}
 
 interface AudioQueueSheetProps {
   visible: boolean;
@@ -197,51 +260,15 @@ export const AudioQueueSheet: React.FC<AudioQueueSheetProps> = ({
   // pre-import pins back over the restored ones.
   const [bookmarks, setBookmarks] = useState<AudioBookmark[]>([]);
   const [restoreTick, setRestoreTick] = useState(0);
-  // R9-284 — from the moment a backup is about to write until the signal's
-  // read below lands, no tap writes (as the memory deck does, R9-278): the
-  // list held here could run after the backup's `multiSet` and be read back
-  // over the restored pins, or (the Mesa has the turn) run before it and be
-  // erased. Each tap meanwhile is kept as its change, and laid over what the
-  // read finds.
-  const holdingRef = useRef(false);
-  const heldRef = useRef<Array<(list: AudioBookmark[]) => AudioBookmark[]>>([]);
-  useEffect(
-    () =>
-      subscribeBackupRestoring(() => {
-        holdingRef.current = true;
-      }),
-    [],
-  );
+  // R9-284 — taps are held while a backup writes (see `bookmarksHold`).
+  useEffect(() => subscribeBackupRestoring(holdAudioBookmarks), []);
   useEffect(
     () =>
       subscribeBackupRestored(() => {
-        if (!holdingRef.current) {
-          setRestoreTick(n => n + 1);
-          return;
-        }
-        void (async () => {
-          let raw: string | null = null;
-          let read = true;
-          try {
-            raw = await AsyncStorage.getItem(AUDIO_STORAGE_KEYS.bookmarks);
-          } catch (error) {
-            // What was restored is not written over: the taps are dropped.
-            read = false;
-            logger.warn('Bookmarks re-read failed', {error: String(error)});
-          }
-          holdingRef.current = false;
-          const held = heldRef.current;
-          heldRef.current = [];
-          if (read && held.length > 0) {
-            const next = held.reduce(
-              (list, change) => change(list),
-              parseAudioBookmarks(raw),
-            );
-            setBookmarks(next);
-            await saveAudioBookmarks(next);
-          }
-          setRestoreTick(n => n + 1);
-        })();
+        void releaseAudioBookmarks().then(next => {
+          if (next) setBookmarks(next);
+          else setRestoreTick(n => n + 1);
+        });
       }),
     [],
   );
@@ -267,7 +294,7 @@ export const AudioQueueSheet: React.FC<AudioQueueSheetProps> = ({
   ) => {
     const next = change(bookmarks);
     setBookmarks(next);
-    if (holdingRef.current) heldRef.current.push(change);
+    if (bookmarksHold.on) bookmarksHold.held.push(change);
     else void saveAudioBookmarks(next);
   };
 

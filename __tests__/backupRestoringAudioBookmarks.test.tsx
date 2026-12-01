@@ -120,9 +120,18 @@ let retenerRespaldo: Promise<void> | null = null;
 let respaldoPedido = false;
 let lecturaRetenida: {key: string; p: Promise<void>} | null = null;
 const traza: string[] = [];
+// La proxima lectura de esta clave falla (una vez).
+let falla: string | null = null;
 
 beforeAll(() => {
   AS.multiGet.mockImplementation((keys: string[], cb?: unknown) => {
+    if (falla && keys.includes(falla)) {
+      falla = null;
+      traza.push('falla-lectura');
+      return encolar(async () => {
+        throw new Error('lectura rota');
+      });
+    }
     let retener: Promise<void> | null = null;
     if (lecturaRetenida && keys.includes(lecturaRetenida.key)) {
       retener = lecturaRetenida.p;
@@ -205,6 +214,7 @@ beforeEach(async () => {
   retenerRespaldo = null;
   respaldoPedido = false;
   lecturaRetenida = null;
+  falla = null;
   traza.length = 0;
   __resetBackupRestoredListenersForTests();
   prepAccount.__resetPrepAccountForTests();
@@ -292,3 +302,74 @@ it.each(['control', 'multiSet en vuelo', 'turno'] as const)(
     });
   },
 );
+
+// R9-284 — dos bordes de la ventana, en los dos ordenes:
+//  - `cierra la hoja` (N2 del revisor): el respaldo NO trae
+//    `@audio_bookmarks` y la hoja se desmonta antes del aviso de fin (en la
+//    app, el reproductor se oculta). El marcador retenido no se va con ella:
+//    queda [NUEVO, pre]. Antes quedaba [pre].
+//  - `la relectura falla` (N3b): lo restaurado no se pisa con los toques
+//    puestos sobre una lista vacia; los toques se pierden.
+type Borde = 'cierra la hoja' | 'la relectura falla';
+const BORDES: Array<[Borde, 'multiSet en vuelo' | 'turno']> = [];
+for (const b of ['cierra la hoja', 'la relectura falla'] as const)
+  for (const c of ['multiSet en vuelo', 'turno'] as const) BORDES.push([b, c]);
+it.each(BORDES)('R9-284: marcadores, %s (%s)', async (borde, caso) => {
+  AS.__INTERNAL_MOCK_STORAGE__[KEY] = JSON.stringify([
+    pin('pre', 19, 'Salmos', 1),
+  ]);
+  const screen = render(<AudioQueueSheet visible onClose={() => {}} />);
+  await vueltas();
+  const r = respaldo() as unknown as {local: Record<string, string>};
+  if (borde === 'cierra la hoja')
+    r.local = {
+      '@audio_preferences': JSON.stringify({playbackSpeed: 1}),
+      '@devotional_saved': '[]',
+    };
+  const g = puerta();
+  let store: Promise<void> | null = null;
+  const turno = jest.spyOn(prepAccount, 'prepMultiSet');
+  if (caso === 'multiSet en vuelo') retenerRespaldo = g.p;
+  else {
+    store = prepAccount.prepWrite(Promise.resolve('@prep_notes'), () => g.p);
+    await vueltas(1);
+  }
+  const imp = importBackup(r as unknown as BackupPayload);
+  if (caso === 'multiSet en vuelo') {
+    for (let i = 0; i < 40 && !respaldoPedido; i++) await tick();
+  } else {
+    for (let i = 0; i < 40 && turno.mock.calls.length === 0; i++) await tick();
+  }
+  turno.mockRestore();
+  traza.push('edita');
+  await act(async () => {
+    fireEvent.press(
+      screen.getByLabelText(translations.es.audio.queue.bookmarkAdd),
+    );
+  });
+  await vueltas(2);
+  if (borde === 'cierra la hoja') screen.unmount();
+  else falla = KEY;
+  g.abrir();
+  await act(async () => {
+    await store;
+    await imp;
+  });
+  await vueltas(6);
+  if (borde === 'la relectura falla') screen.unmount();
+  const ids = (JSON.parse(disco(KEY)!) as Array<{id: string}>).map(b =>
+    b.id.replace(/^abm_\d+_43_3_16$/, 'NUEVO'),
+  );
+  expect({
+    ventana: traza
+      .filter(p => /^(edita|pide-respaldo|falla-lectura)$/.test(p))
+      .join(' > '),
+    ids,
+  }).toEqual({
+    // CONTROL: la ventana del caso (y que la relectura fallo).
+    ventana:
+      (caso === 'turno' ? 'edita > pide-respaldo' : 'pide-respaldo > edita') +
+      (borde === 'la relectura falla' ? ' > falla-lectura' : ''),
+    ids: borde === 'cierra la hoja' ? ['NUEVO', 'pre'] : ['rest1', 'rest2'],
+  });
+});
