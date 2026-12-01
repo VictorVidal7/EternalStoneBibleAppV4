@@ -358,4 +358,20 @@ describe('R9-330 — lo pedido sin cuenta detras de la adopcion va entero a la c
       beto: null,
     });
   });
+
+  it('control (el limite escrito, revMesa sonda B): lo pedido despues de la union y antes de `setPrepAccount` no esta detras de ella y se queda en la «sin cuenta»', async () => {
+    managePrepAccount();
+    await setPrepAccount(null);
+    await savePrepNote(P, 'observation', 'sin cuenta', T);
+    await adoptNoAccountPrep('ana');
+    await savePrepNote(P, 'application', 'tras union', T + 1000);
+    await setPrepAccount('ana');
+    expect({
+      sinCuenta: await secciones('@prep_notes'),
+      ana: await secciones('@prep_notes:ana'),
+    }).toEqual({
+      sinCuenta: {application: 'tras union'},
+      ana: {observation: 'sin cuenta'},
+    });
+  });
 });
