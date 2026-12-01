@@ -814,6 +814,97 @@ describe('R9-702 — a re-read asked before the change does not bring the other 
   );
 });
 
+/**
+ * R9-737 (3) — the passage-move re-read keeps the drafts on screen only if
+ * they are of the account it was asked for (`prev.account === accountRun`).
+ * Armed by construction (the UI does not move the range under the spinner;
+ * `router.setParams` does): Ana typed on 3:16; Beto signs in with every
+ * `load()` held; the range goes to 3:16-17 (its re-read held) and back to
+ * 3:16, whose re-read, asked for Beto, lands on Ana's typed drafts. Without
+ * the guard it kept them: the drafts were still Ana's under Beto, so
+ * «Ilustraciones» under the spinner flushed nothing and the Mesa stayed.
+ * With it, Beto's notes are the drafts, written with his entry's template.
+ */
+describe('R9-737 (3) — the re-read of a passage move after an account change', () => {
+  it('puts the new account’s notes in the drafts over the typed ones of the account that left', async () => {
+    await mountMesa();
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(BIG_IDEA), OF_ANA_TYPED);
+    });
+    const db = require('@lib/database').default;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    const count = jest
+      .spyOn(db, 'getChapterVerseCount')
+      .mockImplementation(async () => {
+        await held;
+        return 36;
+      });
+    const realGet = prepNotesStore.getPrepNotes;
+    const reads = jest
+      .spyOn(prepNotesStore, 'getPrepNotes')
+      .mockImplementation(async (key, options) => {
+        if (key === 'John/3/16-17') await held;
+        return realGet(key, options);
+      });
+    await act(async () => {
+      await setPrepAccount('beto');
+    });
+    await drain();
+    // Control: the reload of the change is out (the spinner).
+    expect(count).toHaveBeenCalled();
+    expect(screen.queryByLabelText(BIG_IDEA)).toBeNull();
+    // Control: the pending keystroke went to the account that left.
+    expect(await stored('ana')).toMatchObject({
+      sections: {bigIdea: OF_ANA_TYPED},
+      template: 'narrative',
+    });
+    const readsBefore = reads.mock.calls.length;
+
+    await act(async () => {
+      router.setParams({endVerse: '17'} as never);
+    });
+    await drain();
+    await act(async () => {
+      router.setParams({endVerse: '16'} as never);
+    });
+    await drain();
+    await drain();
+    // Control: the re-reads of the move (3:16-17, held) and of the move
+    // back (3:16) were asked after the change.
+    expect(reads.mock.calls.slice(readsBefore).map(([key]) => key)).toEqual([
+      'John/3/16-17',
+      KEY,
+    ]);
+
+    const entry = screen.getAllByLabelText(
+      translations.es.prepIllustrations.entryLabel,
+    );
+    await act(async () => {
+      fireEvent.press(entry[entry.length - 1]);
+    });
+    await drain();
+    // Without the guard: the Mesa stayed ('/features/prep') and Beto's
+    // entry was not written (no template).
+    expect(routed.getPathname()).toBe('/features/prep/illustrations');
+    expect(await stored('beto')).toMatchObject({
+      sections: {bigIdea: OF_BETO},
+      template: 'expository',
+    });
+    expect(await stored('ana')).toMatchObject({
+      sections: {bigIdea: OF_ANA_TYPED},
+      template: 'narrative',
+    });
+
+    await act(async () => {
+      release();
+    });
+    await drain();
+  }, 60000);
+});
+
 describe('R9-702 — the handlers of the render before the change write nothing', () => {
   /**
    * The account moves and, before React renders again, `during` runs: the
