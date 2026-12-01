@@ -234,6 +234,32 @@ function templateOnScreen() {
   return narrative ? 'narrative' : 'expository';
 }
 
+/**
+ * S199 — the reload of an account change held: `getChapterVerseCount` (the
+ * first read of `load()`) answers only when released. It is the factory's
+ * `jest.fn`, which `restoreAllMocks` leaves as it is: `afterEach` releases
+ * it and puts the plain answer back, so a test that fails while holding it
+ * does not hang the next ones.
+ */
+let releaseHeldReloads: (() => void) | null = null;
+function holdReloads() {
+  const db = require('@lib/database').default;
+  let calls = 0;
+  const held = new Promise<void>(resolve => {
+    releaseHeldReloads = resolve;
+  });
+  db.getChapterVerseCount.mockImplementation(async () => {
+    calls += 1;
+    await held;
+    return 36;
+  });
+  return {
+    held,
+    calls: () => calls,
+    release: () => releaseHeldReloads?.(),
+  };
+}
+
 let routed: ReturnType<typeof renderRouter>;
 
 /** The Mesa on top of the tabs, as the app opens it. */
@@ -283,6 +309,11 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  releaseHeldReloads?.();
+  releaseHeldReloads = null;
+  require('@lib/database').default.getChapterVerseCount.mockImplementation(
+    async () => 36,
+  );
   jest.restoreAllMocks();
   await SecureStore.deleteItemAsync(ENTITLEMENT_CACHE_KEY);
 });
@@ -483,17 +514,7 @@ describe('R9-701 — Settings and back: the common path', () => {
     await screen.findByText('ajustes');
 
     // The reload of the change answers only when released.
-    const db = require('@lib/database').default;
-    let release!: () => void;
-    const held = new Promise<void>(resolve => {
-      release = resolve;
-    });
-    const count = jest
-      .spyOn(db, 'getChapterVerseCount')
-      .mockImplementation(async () => {
-        await held;
-        return 36;
-      });
+    const reloads = holdReloads();
     await act(async () => {
       fireEvent.press(screen.getByLabelText('entra-beto'));
     });
@@ -504,7 +525,7 @@ describe('R9-701 — Settings and back: the common path', () => {
     await drain();
     await drain();
     // Control: the reload is out (the spinner), the header is there.
-    expect(count).toHaveBeenCalled();
+    expect(reloads.calls()).toBeGreaterThan(0);
     expect(screen.queryByLabelText(BIG_IDEA)).toBeNull();
     const entry = screen.getAllByLabelText(
       translations.es.prepIllustrations.entryLabel,
@@ -527,7 +548,7 @@ describe('R9-701 — Settings and back: the common path', () => {
     });
 
     await act(async () => {
-      release();
+      reloads.release();
     });
     await drain();
   }, 60000);
@@ -831,22 +852,12 @@ describe('R9-737 (3) — the re-read of a passage move after an account change',
     await act(async () => {
       fireEvent.changeText(screen.getByLabelText(BIG_IDEA), OF_ANA_TYPED);
     });
-    const db = require('@lib/database').default;
-    let release!: () => void;
-    const held = new Promise<void>(resolve => {
-      release = resolve;
-    });
-    const count = jest
-      .spyOn(db, 'getChapterVerseCount')
-      .mockImplementation(async () => {
-        await held;
-        return 36;
-      });
+    const reloads = holdReloads();
     const realGet = prepNotesStore.getPrepNotes;
     const reads = jest
       .spyOn(prepNotesStore, 'getPrepNotes')
       .mockImplementation(async (key, options) => {
-        if (key === 'John/3/16-17') await held;
+        if (key === 'John/3/16-17') await reloads.held;
         return realGet(key, options);
       });
     await act(async () => {
@@ -854,7 +865,7 @@ describe('R9-737 (3) — the re-read of a passage move after an account change',
     });
     await drain();
     // Control: the reload of the change is out (the spinner).
-    expect(count).toHaveBeenCalled();
+    expect(reloads.calls()).toBeGreaterThan(0);
     expect(screen.queryByLabelText(BIG_IDEA)).toBeNull();
     // Control: the pending keystroke went to the account that left.
     expect(await stored('ana')).toMatchObject({
@@ -899,7 +910,7 @@ describe('R9-737 (3) — the re-read of a passage move after an account change',
     });
 
     await act(async () => {
-      release();
+      reloads.release();
     });
     await drain();
   }, 60000);
@@ -922,23 +933,13 @@ describe('R9-702 — the export-format sheet open across an account change', () 
     });
     await screen.findByText(p.exportFormatManuscriptLabel);
 
-    const db = require('@lib/database').default;
-    let release!: () => void;
-    const held = new Promise<void>(resolve => {
-      release = resolve;
-    });
-    const count = jest
-      .spyOn(db, 'getChapterVerseCount')
-      .mockImplementation(async () => {
-        await held;
-        return 36;
-      });
+    const reloads = holdReloads();
     await act(async () => {
       await setPrepAccount('beto');
     });
     await drain();
     // Control: the reload is out (the spinner) and the sheet is still open.
-    expect(count).toHaveBeenCalled();
+    expect(reloads.calls()).toBeGreaterThan(0);
     expect(screen.queryByLabelText(BIG_IDEA)).toBeNull();
     await act(async () => {
       fireEvent.press(screen.getByText(p.exportFormatManuscriptLabel));
@@ -948,7 +949,7 @@ describe('R9-702 — the export-format sheet open across an account change', () 
     expect(print).not.toHaveBeenCalled();
 
     await act(async () => {
-      release();
+      reloads.release();
     });
     await waitFor(() => expect(bigIdeaOnScreen()).toBe(OF_BETO));
     await act(async () => {
