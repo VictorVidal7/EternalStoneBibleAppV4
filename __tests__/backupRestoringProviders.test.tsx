@@ -479,6 +479,54 @@ describe('R9-284: ReadingPlanProgressContext', () => {
   );
 
   it.each(['multiSet en vuelo', 'turno'] as const)(
+    'las marcas de la ventana cuentan netas (%s)',
+    async caso => {
+      // En disco, nt-30 y psalms-30 con 1 a 5; el respaldo los trae con 1 a
+      // 8. Durante el respaldo se marca y se desmarca el dia 6 de nt-30; en
+      // psalms-30 se desmarca y se vuelve a marcar el 2, y se desmarca el 3.
+      const ocho = [1, 2, 3, 4, 5, 6, 7, 8];
+      AS.__INTERNAL_MOCK_STORAGE__['@reading_plan_progress'] = JSON.stringify({
+        'nt-30': {completedDays: [1, 2, 3, 4, 5], startedAt: R},
+        'psalms-30': {completedDays: [1, 2, 3, 4, 5], startedAt: R},
+      });
+      render(
+        <ReadingPlanProgressProvider>
+          <Capture />
+        </ReadingPlanProgressProvider>,
+      );
+      await vueltas();
+      await respaldoConEdicion(
+        caso,
+        respaldo(
+          {
+            readingPlanProgress: {
+              'nt-30': {completedDays: ocho, startedAt: R},
+              'psalms-30': {completedDays: ocho, startedAt: R},
+            },
+          },
+          {},
+        ),
+        async () => {
+          await plan!.toggleDay('nt-30', 6);
+          await plan!.toggleDay('nt-30', 6);
+          await plan!.toggleDay('psalms-30', 2);
+          await plan!.toggleDay('psalms-30', 2);
+          await plan!.toggleDay('psalms-30', 3);
+        },
+      );
+      await vueltas();
+
+      // Con la ultima marca de cada dia, el 6 desmarcado salia de lo
+      // restaurado: nt-30 quedaba sin el 6, que el respaldo traia y la
+      // ventana dejo como estaba. El 3 de psalms-30, desmarcado, si sale.
+      expect(JSON.parse(disco('@reading_plan_progress')!)).toEqual({
+        'nt-30': {completedDays: ocho, startedAt: R},
+        'psalms-30': {completedDays: [1, 2, 4, 5, 6, 7, 8], startedAt: R},
+      });
+    },
+  );
+
+  it.each(['multiSet en vuelo', 'turno'] as const)(
     'lo que no es marcar dias deja la entrada restaurada (%s)',
     async caso => {
       // En disco, nt-30 y proverbs-month con el dia 1, iam-7 con el 1,

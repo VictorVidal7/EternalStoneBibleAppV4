@@ -226,10 +226,12 @@ function progressEntries(map: ProgressMap): ProgressMap {
  * it: the backup lacks the map, brought one that is not a map, or its
  * `multiSet` failed), `entry` stands whole, a removal too (`editedStands`).
  * Otherwise:
- *  - `days`: each day marked (true) or unmarked (false), the last one wins,
- *    is laid over the restored entry, so an unmarked day leaves it; and the
- *    start the first mark gave a plan that had none (`startedAt`), for a
- *    restored entry that has none either. Over a restored entry whose
+ *  - `days`: the window's marks, net (`entry`'s days against `before`'s), are
+ *    laid over the restored entry: a day marked is added, one unmarked
+ *    leaves it, one marked and unmarked again (or the reverse) leaves the
+ *    restored entry as it came; and the start the first mark gave a plan
+ *    that had none, for a restored entry that has none either. Over a
+ *    restored entry whose
  *    duration spreads the plan over other days (other chapters per day
  *    number) no mark is laid; no duration, the curated one set explicitly,
  *    or any on a plan that does not reflow give the same days.
@@ -240,8 +242,6 @@ function progressEntries(map: ProgressMap): ProgressMap {
 type HeldPlan =
   | {
       kind: 'days';
-      days: Map<number, boolean>;
-      startedAt?: string;
       entry: PlanProgress;
       before: PlanProgress | undefined;
     }
@@ -270,19 +270,7 @@ function holdPlanEdit(
     held.set(id, {kind: 'restoredWins', entry: after ?? null, before: first});
     return;
   }
-  const marks: HeldPlan = rec ?? {
-    kind: 'days',
-    days: new Map(),
-    entry: after,
-    before: first,
-  };
-  marks.entry = after;
-  const was = new Set(before?.completedDays ?? []);
-  const now = new Set(after.completedDays);
-  for (const day of now) if (!was.has(day)) marks.days.set(day, true);
-  for (const day of was) if (!now.has(day)) marks.days.set(day, false);
-  if (!before?.startedAt && after.startedAt) marks.startedAt = after.startedAt;
-  held.set(id, marks);
+  held.set(id, {kind: 'days', entry: after, before: first});
 }
 
 /** Whether two entries hold the same progress (both absent: true). */
@@ -334,15 +322,18 @@ function layHeldPlan(
     plan ? effectivePlanDays(plan, d).length : d;
   if (dayCount(restored.customDuration) !== dayCount(rec.entry.customDuration))
     return restored;
+  // Net: a day marked and unmarked again in the window was not touched.
+  const was = new Set(rec.before?.completedDays ?? []);
+  const now = new Set(rec.entry.completedDays);
   const days = new Set(restored.completedDays);
-  for (const [day, marked] of rec.days) {
-    if (marked) days.add(day);
-    else days.delete(day);
-  }
+  for (const day of now) if (!was.has(day)) days.add(day);
+  for (const day of was) if (!now.has(day)) days.delete(day);
+  // In `days`, `entry` changes `before`'s start only where it had none.
+  const firstStart = rec.before?.startedAt ? '' : rec.entry.startedAt;
   const merged: PlanProgress = {
     ...restored,
     completedDays: [...days].sort((a, b) => a - b),
-    startedAt: restored.startedAt || rec.startedAt || '',
+    startedAt: restored.startedAt || firstStart || '',
   };
   const duration = plan
     ? effectivePlanDays(plan, merged.customDuration).length
