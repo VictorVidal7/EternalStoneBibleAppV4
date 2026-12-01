@@ -107,6 +107,38 @@ describe('isSameAudioChapter', () => {
   it('rejects when the candidate is empty but the loaded list is not', () => {
     expect(isSameAudioChapter(loaded, [])).toBe(false);
   });
+
+  // R9-743 vecino: RVR1960 and RV1909 (or KJV and WEB) share the book name and
+  // the verse count; only the loaded version id tells them apart.
+  it('rejects the same chapter loaded in another version', () => {
+    expect(
+      isSameAudioChapter(loaded, loaded, {
+        loadedVersionId: 'RVR1960',
+        candidateVersionId: 'RV1909',
+      }),
+    ).toBe(false);
+    expect(
+      isSameAudioChapter(loaded, loaded, {
+        loadedVersionId: 'RVR1960',
+        candidateVersionId: 'RVR1960',
+      }),
+    ).toBe(true);
+  });
+
+  it('skips the version check when either id is unknown', () => {
+    expect(
+      isSameAudioChapter(loaded, loaded, {
+        loadedVersionId: null,
+        candidateVersionId: 'RVR1960',
+      }),
+    ).toBe(true);
+    expect(
+      isSameAudioChapter(loaded, loaded, {
+        loadedVersionId: 'RVR1960',
+        candidateVersionId: null,
+      }),
+    ).toBe(true);
+  });
 });
 
 describe('bibleVersesFromAudio (S73 — immersive cross-chapter follow)', () => {

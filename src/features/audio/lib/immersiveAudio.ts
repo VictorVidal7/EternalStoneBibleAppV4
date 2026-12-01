@@ -52,15 +52,33 @@ export function toAudioVerses(verses: readonly VerseLike[]): AudioVerse[] {
  * a reload resets the player to verse 0 and interrupts any in-flight playback.
  *
  * The reader always passes a single contiguous chapter, so the head verse's
- * book + chapter identifies it; we also require equal length so a different
- * Bible version (different verse count) is treated as a distinct chapter and
- * triggers a reload + re-clamp. Empty lists never match.
+ * book + chapter identifies it; we also require equal length so a version with
+ * a different verse count is treated as a distinct chapter and triggers a
+ * reload + re-clamp. Empty lists never match.
+ *
+ * Length alone does not tell two versions apart: KJV and WEB (or RVR1960 and
+ * RV1909) share book names and verse counts. So when both ids are known, the
+ * engine's loaded version must equal the version on screen (R9-743 vecino):
+ * otherwise «Escuchar» in the immersive bound to the old version's text, voiced
+ * it, and the reader's version re-sync then cut that first tap silent. A null
+ * id (nothing loaded, or a tree without the version provider) skips the check.
  */
 export function isSameAudioChapter(
   loaded: readonly AudioVerse[],
   candidate: readonly AudioVerse[],
+  versions?: {
+    loadedVersionId: string | null;
+    candidateVersionId: string | null;
+  },
 ): boolean {
   if (loaded.length === 0 || loaded.length !== candidate.length) return false;
+  if (
+    versions?.loadedVersionId &&
+    versions.candidateVersionId &&
+    versions.loadedVersionId !== versions.candidateVersionId
+  ) {
+    return false;
+  }
   const a = loaded[0];
   const b = candidate[0];
   return !!a && !!b && a.book === b.book && a.chapter === b.chapter;
