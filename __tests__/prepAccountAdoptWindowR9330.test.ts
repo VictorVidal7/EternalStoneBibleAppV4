@@ -15,6 +15,8 @@ let AsyncStorage: AS;
 let adoptNoAccountPrep: PA['adoptNoAccountPrep'];
 let managePrepAccount: PA['managePrepAccount'];
 let setPrepAccount: PA['setPrepAccount'];
+let releasePrepAccount: PA['releasePrepAccount'];
+let __prepGiveBackWaitingForTests: PA['__prepGiveBackWaitingForTests'];
 let getAllPrepNotes: Notas['getAllPrepNotes'];
 let savePrepNote: Notas['savePrepNote'];
 let createPrepSeries: Series['createPrepSeries'];
@@ -31,7 +33,13 @@ beforeEach(async () => {
     '@react-native-async-storage/async-storage',
   );
   const pa = jest.requireActual<PA>('../src/features/study/prepAccount');
-  ({adoptNoAccountPrep, managePrepAccount, setPrepAccount} = pa);
+  ({
+    adoptNoAccountPrep,
+    managePrepAccount,
+    setPrepAccount,
+    releasePrepAccount,
+    __prepGiveBackWaitingForTests,
+  } = pa);
   ({getAllPrepNotes, savePrepNote} = jest.requireActual<Notas>(
     '../src/features/study/prepNotesStore',
   ));
@@ -372,6 +380,62 @@ describe('R9-330 — lo pedido sin cuenta detras de la adopcion va entero a la c
     }).toEqual({
       sinCuenta: {application: 'tras union'},
       ana: {observation: 'sin cuenta'},
+    });
+  });
+
+  it('con R9-275: una nota desviada a Ana cuya cuenta se borra antes de su turno va a la «sin cuenta», donde la devolucion dejo la Mesa de Ana, y no queda bajo el uid borrado', async () => {
+    const si = AsyncStorage.setItem as unknown as jest.Mock;
+    const real = si.getMockImplementation()!;
+    managePrepAccount();
+    await setPrepAccount(null);
+    await savePrepNote(P, 'observation', 'sin cuenta', T);
+    let abrir!: () => void;
+    const puerta = new Promise<void>(r => (abrir = r));
+    let retenida = false;
+    si.mockImplementation(async (k: string, v: string) => {
+      if (!retenida && k === '@prep_notes') {
+        retenida = true;
+        await puerta;
+      }
+      return real(k, v);
+    });
+    try {
+      // «uno» retiene el turno (su escritura, dentro de el); la clave de «dos»
+      // se toma ahora, sin cuenta, y su turno lo pide la cola del store al
+      // terminar «uno»: detras de la union y de la devolucion.
+      const uno = savePrepNote(P, 'application', 'uno', T + 1000);
+      await vueltas(50);
+      const dos = savePrepNote(P, 'interpretation', 'dos', T + 2000);
+      const union = adoptNoAccountPrep('ana');
+      await setPrepAccount('ana');
+      // Ana borra su cuenta antes del turno de «dos» (`deleteAccount`).
+      const borra = releasePrepAccount('ana');
+      await vueltas(50);
+      // La devolucion espera su turno ANTES de «dos»: solo en ese orden se ve
+      // que el desvio de R9-275 mira el destino de R9-330, no la clave tomada.
+      expect({
+        retenida,
+        devolucion: __prepGiveBackWaitingForTests('ana'),
+      }).toEqual({retenida: true, devolucion: 1});
+      abrir();
+      await uno;
+      await union;
+      await borra;
+      await dos;
+    } finally {
+      abrir();
+      si.mockImplementation(real);
+    }
+    expect({
+      sinCuenta: await secciones('@prep_notes'),
+      ana: await crudo('@prep_notes:ana'),
+    }).toEqual({
+      sinCuenta: {
+        observation: 'sin cuenta',
+        application: 'uno',
+        interpretation: 'dos',
+      },
+      ana: null,
     });
   });
 });
