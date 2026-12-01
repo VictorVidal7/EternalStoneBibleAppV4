@@ -751,6 +751,53 @@ describe('R9-284: ReadingPlanProgressContext', () => {
     },
   );
 
+  it.each(['multiSet en vuelo', 'turno'] as const)(
+    'una entrada restaurada que difiere de la de antes en un solo campo gana (%s)',
+    async caso => {
+      // En disco, nt-30 con 1 a 5, psalms-30 con 1 a 5, iam-7 con 1 y 2, y
+      // gospels-40 con 1 y 2. El respaldo los trae casi iguales: nt-30 con 2
+      // a 6 (la misma cantidad de dias), psalms-30 con otro inicio, iam-7 con
+      // `completedAt`, y gospels-40 con 20 dias. Durante el respaldo se borra
+      // el progreso de los cuatro.
+      const R2 = '2025-12-01T00:00:00.000Z';
+      const S = '2025-11-01T00:00:00.000Z';
+      AS.__INTERNAL_MOCK_STORAGE__['@reading_plan_progress'] = JSON.stringify({
+        'nt-30': {completedDays: [1, 2, 3, 4, 5], startedAt: R},
+        'psalms-30': {completedDays: [1, 2, 3, 4, 5], startedAt: R},
+        'iam-7': {completedDays: [1, 2], startedAt: R},
+        'gospels-40': {completedDays: [1, 2], startedAt: R},
+      });
+      render(
+        <ReadingPlanProgressProvider>
+          <Capture />
+        </ReadingPlanProgressProvider>,
+      );
+      await vueltas();
+      const restaurado = {
+        'nt-30': {completedDays: [2, 3, 4, 5, 6], startedAt: R},
+        'psalms-30': {completedDays: [1, 2, 3, 4, 5], startedAt: R2},
+        'iam-7': {completedDays: [1, 2], startedAt: R, completedAt: S},
+        'gospels-40': {completedDays: [1, 2], startedAt: R, customDuration: 20},
+      };
+      await respaldoConEdicion(
+        caso,
+        respaldo({readingPlanProgress: restaurado}, {}),
+        async () => {
+          for (const id of Object.keys(restaurado)) {
+            await plan!.clearPlanProgress(id);
+          }
+        },
+      );
+      await vueltas();
+
+      // Si la comparacion con la entrada de antes no mirara uno de esos
+      // campos (los dias, el inicio, el sello o la duracion), la entrada
+      // restaurada pareceria la de antes y el borrado de la ventana la
+      // quitaba: el plan desaparecia aunque el respaldo lo traia.
+      expect(JSON.parse(disco('@reading_plan_progress')!)).toEqual(restaurado);
+    },
+  );
+
   const prov = (n: number) =>
     Object.fromEntries(
       Array.from({length: n}, (_, i) => [`20:${i + 1}`, true as const]),
