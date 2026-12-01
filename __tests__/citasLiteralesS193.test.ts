@@ -333,9 +333,13 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
    * carril, no se adivina).
    *
    * Literal aquí: cada trozo (partido en «...» o «…») es subcadena del
-   * versículo; solo la primera letra puede cambiar de mayúscula (abre la
-   * frase) y se ignora la puntuación final que cierra la frase de la ficha.
-   * Las palabras, los acentos y la puntuación de adentro, exactos.
+   * versículo; solo la primera letra del trozo puede cambiar de mayúscula,
+   * y en una sola dirección por posición: la mayúscula del versículo puede ir
+   * en minúscula en cualquier lugar (la cita sigue la frase de la ficha),
+   * pero la minúscula del versículo va en mayúscula SOLO si la cita abre la
+   * oración (la comilla es lo primero de la oración y el trozo es el primero
+   * de la cita). Se ignora la puntuación final que cierra la frase de la
+   * ficha. Las palabras, los acentos y la puntuación de adentro, exactos.
    */
   describe('R9-765 (barrido) — Datos y «Sobre este libro»: toda cita con su referencia es el literal', () => {
     type Ref = readonly [number, number, number];
@@ -390,13 +394,30 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
         .split(/\.\.\.|…/)
         .map(p => p.trim().replace(/[.,;:]+$/u, ''))
         .filter(Boolean);
-    const pieceIn = (piece: string, verseText: string) => {
+    /**
+     * `opensSentence`: the piece is where its sentence starts, so a
+     * lower-case first letter of the verse may be capitalized there.
+     */
+    const pieceIn = (
+      piece: string,
+      verseText: string,
+      opensSentence: boolean,
+    ) => {
+      if (isLiteral(piece, verseText)) return true;
       const first = piece[0];
-      const flipped =
-        (first === first.toUpperCase()
-          ? first.toLowerCase()
-          : first.toUpperCase()) + piece.slice(1);
-      return [piece, flipped].some(p => isLiteral(p, verseText));
+      const lower = first.toLowerCase();
+      const upper = first.toUpperCase();
+      // Verse «Love…», quote «love…»: anywhere.
+      if (first === lower && first !== upper) {
+        return isLiteral(upper + piece.slice(1), verseText);
+      }
+      // Verse «sun…», quote «Sun…»: only where the sentence starts.
+      return opensSentence && isLiteral(lower + piece.slice(1), verseText);
+    };
+    /** The sentence starts with the opening quote mark of this fragment. */
+    const opensSentence = (sentence: string, fragment: string) => {
+      const s = sentence.trimStart();
+      return /^["“«‘‹]/u.test(s) && s.slice(1).startsWith(fragment);
     };
 
     type Source = {
@@ -441,6 +462,7 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
             lang,
             fragment,
             refs,
+            opens: opensSentence(sentence, fragment),
           }));
         }),
       );
@@ -518,9 +540,15 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
       lang: 'es' | 'en',
       fragment: string,
       refs: readonly Ref[],
+      opens: boolean,
     ) => {
       const cited = refs.map(([b, c, v]) => verse(VERSION[lang], b, c, v));
-      return pieces(fragment).every(p => cited.some(t => pieceIn(p, t)));
+      // Only the piece the quote starts with can open the sentence.
+      return pieces(fragment).every(p =>
+        cited.some(t =>
+          pieceIn(p, t, opens && fragment.trimStart().startsWith(p)),
+        ),
+      );
     };
 
     it('control: cada excepción sigue en su texto y sigue sin ser literal (si se arregla, sale de la lista)', () => {
@@ -533,10 +561,33 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
         if (found) {
           expect([
             key,
-            literal(found.lang, found.fragment, found.refs),
+            literal(found.lang, found.fragment, found.refs, found.opens),
           ]).toEqual([key, false]);
         }
       }
+    });
+
+    it('control: la minúscula del versículo va en mayúscula solo si la cita abre la oración (2 Jn 9)', () => {
+      expect(verse('WEB', 63, 1, 9)).toContain('the teaching of Christ');
+      const check = (sentence: string) => {
+        const [fragment] = quotedIn(sentence);
+        return literal(
+          'en',
+          fragment,
+          namedVerses(sentence, 63),
+          opensSentence(sentence, fragment),
+        );
+      };
+      expect(check('It warns against «The teaching of Christ» (v. 9).')).toBe(
+        false,
+      );
+      expect(check('It warns against «the teaching of Christ» (v. 9).')).toBe(
+        true,
+      );
+      expect(check('«The teaching of Christ» is the test (v. 9).')).toBe(true);
+      expect(check('“…The teaching of Christ” is the test (v. 9).')).toBe(
+        false,
+      );
     });
 
     it('cada cita con referencia en su oración es el literal de RVR1960 (es) o WEB (en)', () => {
@@ -545,7 +596,10 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
           ({where, lang, fragment}) =>
             !NOT_A_CITATION.has(`${where}|${lang}|${fragment}`),
         )
-        .filter(({lang, fragment, refs}) => !literal(lang, fragment, refs))
+        .filter(
+          ({lang, fragment, refs, opens}) =>
+            !literal(lang, fragment, refs, opens),
+        )
         .map(
           ({where, lang, fragment, refs}) =>
             `${where}|${lang}|${fragment}|${refs.map(r => r.join(':')).join('+')}`,
