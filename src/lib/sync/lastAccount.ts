@@ -25,7 +25,11 @@
  * asked once, and with «Solo iniciar sesión» its retry list stays (`skip`);
  * another account that comes back is asked about an unknown owner instead of
  * being told «no se suman», and its «Migrar» uploads the store; what is
- * edited with no session meanwhile is held (R9-664). Normally the next launch
+ * edited with no session meanwhile is held (R9-664), and so is what is written
+ * before `start()` on the launch that restores the new account's session;
+ * that `start()` lets the held entries go without asking: they leave the
+ * queue (the local rows stay) and reach the cloud only with the doc's next
+ * write (revisor of P740b, S198; accepted P3). Normally the next launch
  * restores that session and closes the window; a session not restored, or a
  * disk that refuses that write too, leaves it open.
  *
