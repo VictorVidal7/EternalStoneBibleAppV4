@@ -143,6 +143,7 @@ import {
   buildPassageReference,
 } from '@lib/reading/passageReference';
 import {hitSlopToMinTarget} from '@lib/a11y/touchTarget';
+import {contrastRatio} from '@lib/a11y/contrast';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useWindowDimensions} from 'react-native';
 
@@ -710,6 +711,19 @@ export default function VerseReadingScreen() {
     verseHighlight: themedColors.primaryLight || 'rgba(74, 144, 226, 0.15)',
     warning: colors.warning,
   };
+  // R9-756 — the accent ink of an idle verse number and of a reference link
+  // (no highlight underneath): the first of `primary`, `primaryDark`, `text`
+  // that reaches 4.5:1 on the reading ground. `primary` alone measured 3.30
+  // (forest light), 3.56 (sunset light), 3.41 (paper); `primaryDark` alone
+  // falls to 3.08 on dark themes. `text` always clears it.
+  const accentInk =
+    [effectiveColors.primary, effectiveColors.primaryDark].find(c => {
+      try {
+        return contrastRatio(c, effectiveColors.background) >= 4.5;
+      } catch {
+        return false;
+      }
+    }) ?? effectiveColors.text;
 
   // Whether the *reading* surface is dark. Drives the floating selection bar
   // so its `effectiveColors.text` stays legible when the reading theme
@@ -2730,7 +2744,7 @@ export default function VerseReadingScreen() {
                   ? effectiveColors.onHighlight
                   : isBeingRead
                     ? effectiveColors.text
-                    : effectiveColors.primary,
+                    : accentInk,
                 fontFamily: readerFontFamilyBold,
               };
 
@@ -3042,7 +3056,7 @@ export default function VerseReadingScreen() {
                           // not in all (midnight light: none).
                           const linkColor = userHighlight
                             ? effectiveColors.onHighlight
-                            : effectiveColors.primary;
+                            : accentInk;
                           const runs = redLetterSpans?.length
                             ? mergeRedLetterSpans(
                                 verse.text,

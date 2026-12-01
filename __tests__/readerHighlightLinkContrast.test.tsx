@@ -757,3 +757,79 @@ describe('R9-728 vecino — the verse being read aloud and its karaoke word, no 
     r.unmount();
   });
 });
+
+/**
+ * Runs `each(label)` under the 40 reading surfaces: «system» under every app
+ * colour theme in light and dark (32), «system» under high contrast, and the
+ * seven reading palettes (Océano light underneath).
+ */
+async function everyReadingSurface(
+  r: ReturnType<typeof render>,
+  each: (label: string) => Promise<void>,
+) {
+  mockReaderTheme = 'system';
+  await act(async () => {
+    await theme!.setHighContrast(false);
+  });
+  for (const ct of Object.keys(colorThemes) as ColorTheme[]) {
+    for (const mode of ['light', 'dark'] as const) {
+      await act(async () => {
+        await theme!.setColorTheme(ct);
+        await theme!.setThemeMode(mode);
+      });
+      await settle(3);
+      expect({ct: theme!.colorTheme, dark: theme!.isDark}).toEqual({
+        ct,
+        dark: mode === 'dark',
+      });
+      await each(`system ${ct}/${mode}`);
+    }
+  }
+  await act(async () => {
+    await theme!.setHighContrast(true);
+  });
+  await settle(3);
+  await each('system highContrast');
+  await act(async () => {
+    await theme!.setHighContrast(false);
+    await theme!.setColorTheme('ocean');
+    await theme!.setThemeMode('light');
+  });
+  await settle(3);
+  for (const rt of READER_THEME_ORDER.filter(t => t !== 'system')) {
+    mockReaderTheme = rt;
+    r.rerender(<Screen />);
+    await settle(3);
+    await each(rt);
+  }
+}
+
+describe('R9-756 — an idle verse number and its reference link reach 4.5:1', () => {
+  it('on the quiet row (no highlight, not selected, not read), every one of the 40 reading surfaces', async () => {
+    mockRows = [];
+    const r = render(<Screen />);
+    await settle();
+    const under: string[] = [];
+    let count = 0;
+    await everyReadingSurface(r, async label => {
+      count++;
+      const {link, numberColor} = verseParts(r, 2);
+      const ground = groundOf(link as unknown as Node);
+      const linkInk = StyleSheet.flatten(link.props.style).color as string;
+      for (const [what, ink] of [
+        ['number', numberColor],
+        ['link', linkInk],
+      ]) {
+        const ratio = contrastRatio(layer(ink, ground), ground);
+        if (ratio < 4.5) {
+          under.push(
+            `${label} ${what} ${ink} on ${hex(ground)}=${ratio.toFixed(2)}`,
+          );
+        }
+      }
+    });
+    expect(count).toBe(40);
+    expect(under).toEqual([]);
+    r.unmount();
+  });
+});
