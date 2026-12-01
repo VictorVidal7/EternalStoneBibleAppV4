@@ -755,6 +755,114 @@ describe('R9-284: ReadingPlanProgressContext', () => {
   );
 
   it.each(['multiSet en vuelo', 'turno'] as const)(
+    'una escritura que salio bien antes del respaldo es la entrada de antes (%s)',
+    async caso => {
+      // En disco, nt-30 con 1 a 5. Antes del respaldo se marca el dia 6 y
+      // su escritura sale bien (disco 1 a 6). El respaldo no trae planes;
+      // durante el respaldo se borra nt-30.
+      const PK = '@reading_plan_progress';
+      AS.__INTERNAL_MOCK_STORAGE__[PK] = JSON.stringify({
+        'nt-30': {completedDays: [1, 2, 3, 4, 5], startedAt: R},
+      });
+      render(
+        <ReadingPlanProgressProvider>
+          <Capture />
+        </ReadingPlanProgressProvider>,
+      );
+      await vueltas();
+      await act(async () => {
+        await plan!.toggleDay('nt-30', 6);
+      });
+      await vueltas();
+      const antes = JSON.parse(disco(PK)!)['nt-30'].completedDays;
+      await respaldoConEdicion(
+        caso,
+        respaldo({}, {chapterProgressMap: {John: {'3': 100}}}),
+        () => plan!.clearPlanProgress('nt-30'),
+      );
+      await vueltas();
+
+      // Sin poner al dia el disco tras escribir, la entrada de antes seguia
+      // siendo la leida al montar (1 a 5): la de la recarga (1 a 6) parecia
+      // restaurada y ganaba, y nt-30 volvia con 1 a 6 aunque se borro.
+      expect({
+        antes,
+        progreso: JSON.parse(disco(PK)!),
+        nt30: plan!.getCompletedDays('nt-30'),
+      }).toEqual({
+        antes: [1, 2, 3, 4, 5, 6], // CONTROL: la escritura salio bien
+        progreso: {},
+        nt30: [],
+      });
+    },
+  );
+
+  it.each(['multiSet en vuelo', 'turno'] as const)(
+    'si fallo una escritura de antes, las marcas netas se cuentan contra la memoria (%s)',
+    async caso => {
+      // En disco, nt-30 con 1 a 5. Antes del respaldo se marca el dia 6 y
+      // su escritura falla (memoria 1 a 6, disco 1 a 5). El respaldo trae
+      // nt-30 con 1 a 8; durante el respaldo se desmarca el dia 6.
+      const PK = '@reading_plan_progress';
+      const ocho = [1, 2, 3, 4, 5, 6, 7, 8];
+      AS.__INTERNAL_MOCK_STORAGE__[PK] = JSON.stringify({
+        'nt-30': {completedDays: [1, 2, 3, 4, 5], startedAt: R},
+      });
+      render(
+        <ReadingPlanProgressProvider>
+          <Capture />
+        </ReadingPlanProgressProvider>,
+      );
+      await vueltas();
+      const ms = AS.multiSet.getMockImplementation()!;
+      let fallarUna = true;
+      AS.multiSet.mockImplementation(
+        (pairs: Array<[string, string]>, cb?: unknown) => {
+          if (fallarUna && pairs.length === 1 && pairs[0][0] === PK) {
+            fallarUna = false;
+            return encolar(() => Promise.reject(new Error('lleno')));
+          }
+          return ms(pairs, cb);
+        },
+      );
+      try {
+        await act(async () => {
+          await plan!.toggleDay('nt-30', 6);
+        });
+        await vueltas();
+      } finally {
+        AS.multiSet.mockImplementation(ms);
+      }
+      const antes = {
+        memoria: plan!.getCompletedDays('nt-30'),
+        disco: JSON.parse(disco(PK)!)['nt-30'].completedDays,
+      };
+      await respaldoConEdicion(
+        caso,
+        respaldo(
+          {readingPlanProgress: {'nt-30': {completedDays: ocho, startedAt: R}}},
+          {},
+        ),
+        () => plan!.toggleDay('nt-30', 6),
+      );
+      await vueltas();
+
+      // Contadas contra el disco (1 a 5, sin el 6), desmarcar el 6 no era
+      // una baja: nt-30 quedaba con 1 a 8 aunque en pantalla se desmarco.
+      const quedan = [1, 2, 3, 4, 5, 7, 8];
+      expect({
+        antes,
+        progreso: JSON.parse(disco(PK)!),
+        nt30: plan!.getCompletedDays('nt-30'),
+      }).toEqual({
+        antes: {memoria: [1, 2, 3, 4, 5, 6], disco: [1, 2, 3, 4, 5]}, // CONTROL
+        progreso: {'nt-30': {completedDays: quedan, startedAt: R}},
+        nt30: quedan,
+      });
+    },
+  );
+
+  it.each(['multiSet en vuelo', 'turno'] as const)(
     'una entrada restaurada que difiere de la de antes en un solo campo gana (%s)',
     async caso => {
       // En disco, nt-30 con 1 a 5, psalms-30 con 1 a 5, iam-7 con 1 y 2, y
