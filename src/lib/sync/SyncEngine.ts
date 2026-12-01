@@ -445,6 +445,32 @@ interface HeldDoc {
   reread?: boolean;
 }
 
+const APPLY_FAILS_STORAGE_PREFIX = '@sync_applyfail_';
+
+/**
+ * R9-595 — a collection's docs whose remote copy failed to apply (see
+ * `applyFails`). Per uid, like the unsettled set. A JSON object docId →
+ * `ApplyFail`.
+ */
+export function applyFailsStorageKey(collection: string, uid: string): string {
+  return `${APPLY_FAILS_STORAGE_PREFIX}${collection}:${uid}`;
+}
+
+/** R9-595 — the copy (`at`, its `updatedAt`) whose apply failed, how many
+ *  times in a row, and whether the doc was set aside. */
+interface ApplyFail {
+  at: number;
+  n: number;
+  parked?: boolean;
+}
+
+/**
+ * R9-595 — how many times a copy of a doc may fail to apply before the doc is
+ * set aside. Each failure is one more attach (R9-128 holds the doc, so the
+ * next attach delivers it again with every later doc of the collection).
+ */
+const MAX_APPLY_ATTEMPTS = 3;
+
 const DROPPED_STORAGE_PREFIX = '@sync_dropped_';
 
 /** R9-33 — where the give-up counter lives. Per-uid, like the cursors: one
@@ -952,6 +978,26 @@ export class SyncEngine {
    *  one is here, `advanceCursor` holds the persisted cursor itself below
    *  its lowest held doc: after a restart, the cursor is all there is. */
   private unsettledUnsaved = new Set<string>();
+  /**
+   * R9-595 — per collection, the docs whose remote copy failed to apply
+   * (R9-128). A failure holds the doc, and the next attach delivers it again
+   * with everything after it; one that fails every time did that for good.
+   * After MAX_APPLY_ATTEMPTS failures of the same copy the doc is set aside
+   * (`parked`): it leaves the unsettled set, so the floor moves past it, and
+   * every attach reads it alone, once (see `attachListener`). A newer copy
+   * from the cloud starts the count again; one that applies (or LWW, or a
+   * conflict, settles) drops the record. While the record names a copy newer
+   * than this device's queued write of the doc, that write does not go up
+   * (`losesToUnapplied`): it would land over a version this device never
+   * took (S156). Persisted per uid (`applyFailsStorageKey`), loaded with the
+   * unsettled set, cleared on `stop()` with it.
+   */
+  private applyFails = new Map<string, Map<string, ApplyFail>>();
+  /** R9-595 — collections whose `applyFails` changed since the last write. */
+  private applyFailsDirty = new Set<string>();
+  /** R9-595 — collections whose `applyFails` could not be read: not written
+   *  this session, so the records on disk are not replaced by none. */
+  private applyFailsUnread = new Set<string>();
   /** R9-175 — per collection, the last snapshot batch queued (see
    *  `enqueueSnapshot`). Cleared on `stop()`. */
   private snapshotTails = new Map<string, Promise<void>>();
@@ -1208,6 +1254,9 @@ export class SyncEngine {
     this.cursors.clear();
     this.unsettled.clear();
     this.unsettledUnsaved.clear();
+    this.applyFails.clear();
+    this.applyFailsDirty.clear();
+    this.applyFailsUnread.clear();
     // R9-175 — the batches still queued are this session's and will end at
     // their first `isCurrent()`; the next session starts its own chains
     // instead of waiting behind them. That frees the engine's chains only
@@ -2184,7 +2233,97 @@ export class SyncEngine {
     // R9-198 — see `awaitsServer`. Here, so the flush and its loop control
     // (`flushableCount`) agree: an entry that waits is pending, not due.
     if (this.awaitsServer(entry.collection)) return false;
+    // R9-595 — nor one older than a copy of the cloud this device could not
+    // apply (see `applyFails`).
+    if (this.losesToUnapplied(entry)) return false;
     return now >= (entry.lastAttemptAt ?? 0) + retryDelayMs(entry.attempts);
+  }
+
+  /**
+   * R9-595 — whether `entry` is older than the copy of its doc whose apply
+   * failed here (held or set aside, see `applyFails`). LWW took that copy:
+   * pushed, the entry landed over it and the cloud lost the newer version,
+   * which this device never had either (S156). It waits instead, pending,
+   * until that copy applies (the entry then leaves the queue, R9-126 option
+   * C), or a newer edit replaces it (that one goes up, as LWW says).
+   */
+  private losesToUnapplied(entry: PendingWrite): boolean {
+    if (entry.uid !== this.uid) return false;
+    const failed = this.applyFails.get(entry.collection)?.get(entry.id);
+    return failed !== undefined && failed.at > updatedAtOf(entry.data);
+  }
+
+  /** R9-595 — `losesToUnapplied` for the queued write of a doc, if any. */
+  private queuedLosesToUnapplied(
+    uid: string | null,
+    collection: string,
+    id: string,
+  ): boolean {
+    const entry = this.queue.find(
+      q => q.uid === uid && q.collection === collection && q.id === id,
+    );
+    return entry !== undefined && this.losesToUnapplied(entry);
+  }
+
+  /** R9-595 — the failures in a row of the copy at `at`; 0 for another. */
+  private applyFailCount(collection: string, id: string, at: unknown): number {
+    const failed = this.applyFails.get(collection)?.get(id);
+    return failed !== undefined && failed.at === at ? failed.n : 0;
+  }
+
+  /** R9-595 — one more failure of the copy `data` (see `applyFails`). */
+  private noteApplyFailure(
+    collection: string,
+    id: string,
+    data: {updatedAt?: unknown},
+  ): void {
+    const at = updatedAtOf(data);
+    let fails = this.applyFails.get(collection);
+    if (!fails) {
+      fails = new Map();
+      this.applyFails.set(collection, fails);
+    }
+    const prev = fails.get(id);
+    fails.set(
+      id,
+      prev && prev.at === at ? {...prev, n: prev.n + 1} : {at, n: 1},
+    );
+    this.applyFailsDirty.add(collection);
+  }
+
+  /** R9-595 — the doc is settled here: its failures no longer count. */
+  private forgetApplyFailure(collection: string, id: string): void {
+    if (this.applyFails.get(collection)?.delete(id)) {
+      this.applyFailsDirty.add(collection);
+    }
+  }
+
+  /** R9-595 — write `collection`'s `applyFails` under `uid`. Whether it
+   *  reached the disk (nothing to write counts as reached). */
+  private async saveApplyFails(
+    collection: string,
+    uid: string | null,
+  ): Promise<boolean> {
+    if (!uid || this.applyFailsUnread.has(collection)) return true;
+    const fails = Object.fromEntries(this.applyFails.get(collection) ?? []);
+    this.applyFailsDirty.delete(collection);
+    try {
+      const key = applyFailsStorageKey(collection, uid);
+      if (Object.keys(fails).length === 0) {
+        await AsyncStorage.removeItem(key);
+      } else {
+        await AsyncStorage.setItem(key, JSON.stringify(fails));
+      }
+      return true;
+    } catch (err) {
+      this.applyFailsDirty.add(collection);
+      logger.warn('SyncEngine: failed to persist the docs that fail to apply', {
+        component: 'SyncEngine',
+        collection,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return false;
+    }
   }
 
   /**
@@ -2581,6 +2720,38 @@ export class SyncEngine {
         this.handleSnapshot(adapter, changes, lookup, session, uidAtAttach),
       );
     }
+    // R9-595 — the docs set aside (see `applyFails`): the floor is past them,
+    // so the attach reads each one, once, and tries its copy again. As the
+    // held docs the server did not name (`unheard`, R9-164): a failed read
+    // leaves the doc set aside, and one gone from the cloud keeps its local
+    // copy.
+    const parked = [...(this.applyFails.get(adapter.collection) ?? [])]
+      .filter(
+        ([id, f]) =>
+          f.parked === true &&
+          this.unsettled.get(adapter.collection)?.has(id) !== true,
+      )
+      .map(([id]) => id);
+    if (parked.length > 0) {
+      const changes = parked.map(
+        id =>
+          ({
+            type: 'removed',
+            doc: {id: toDocId(id), exists: false, data: () => undefined},
+          }) as unknown as DocumentChange,
+      );
+      const session = this.flushSession;
+      this.enqueueSnapshot(adapter.collection, () =>
+        this.handleSnapshot(
+          adapter,
+          changes,
+          lookup,
+          session,
+          uidAtAttach,
+          true,
+        ),
+      );
+    }
   }
 
   /**
@@ -2663,6 +2834,8 @@ export class SyncEngine {
     // change below happens after an `isCurrent()` check, so it is always
     // this session's set.
     let unsettledChanged = false;
+    // R9-595 — the docs this batch set aside, with the copy that failed.
+    const parkedNow: Array<[string, unknown]> = [];
     const hold = (
       id: string,
       updatedAt: unknown,
@@ -2883,7 +3056,14 @@ export class SyncEngine {
           // «theirs» too. It kept showing the one the mark had just left, a
           // copy the cloud no longer has: keepTheirs then pushed it back over
           // the other device's (the write in the queue makes it push).
-          if (justDropped || this.hasQueuedWrite(uid, adapter.collection, id)) {
+          // R9-595 — not a write that waits for the copy it lost to (see
+          // `losesToUnapplied`): it does not land after that copy, so the copy
+          // is tried here.
+          if (
+            justDropped ||
+            (this.hasQueuedWrite(uid, adapter.collection, id) &&
+              !this.queuedLosesToUnapplied(uid, adapter.collection, id))
+          ) {
             if (
               currentData &&
               this.isHeldConflict(adapter.collection, id) &&
@@ -2963,6 +3143,8 @@ export class SyncEngine {
             // failed is kept: see above, R9-164 and R9-646): no delivery will
             // ever come back to settle it.
             settle(id);
+            // R9-595 — read, and gone from the cloud: nothing left to apply.
+            if (current) this.forgetApplyFailure(adapter.collection, id);
             continue;
           }
           // Still there: a change like any other, with the doc as it is NOW —
@@ -2981,6 +3163,11 @@ export class SyncEngine {
           data: remote,
           deleted: remote.deleted === true,
         };
+        const failsBefore = this.applyFailCount(
+          adapter.collection,
+          id,
+          remote.updatedAt,
+        );
         const localKnown = await this.applyRemoteChange(
           adapter,
           remoteChange,
@@ -2988,6 +3175,51 @@ export class SyncEngine {
           ownQueued,
         );
         if (!isCurrent()) return;
+        if (localKnown) {
+          // R9-595 — applied, or settled by LWW or a conflict.
+          this.forgetApplyFailure(adapter.collection, id);
+        } else {
+          // R9-595 — the apply failed once more (a failed `getLocal` counts
+          // nothing, R9-46), and the count is spent: the doc is set aside.
+          // The floor moves past it like past an applied doc, and every
+          // attach reads it once (see `applyFails`). Not a held conflict: its
+          // mark is the only trace of it after a restart (R9-160).
+          const fails = this.applyFailCount(
+            adapter.collection,
+            id,
+            remote.updatedAt,
+          );
+          if (
+            fails > failsBefore &&
+            fails >= MAX_APPLY_ATTEMPTS &&
+            !this.isHeldConflict(adapter.collection, id)
+          ) {
+            const failed = this.applyFails.get(adapter.collection)?.get(id);
+            if (failed && !failed.parked) {
+              failed.parked = true;
+              logger.error(
+                'SyncEngine: a remote change failed to apply too many times ' +
+                  '— set aside, read again on the next attach',
+                new Error('apply failed'),
+                {
+                  component: 'SyncEngine',
+                  collection: adapter.collection,
+                  id,
+                  attempts: fails,
+                },
+              );
+            }
+            parkedNow.push([id, remote.updatedAt]);
+            settle(id);
+            if (
+              typeof remote.updatedAt === 'number' &&
+              remote.updatedAt > maxSeenUpdatedAt
+            ) {
+              maxSeenUpdatedAt = remote.updatedAt;
+            }
+            continue;
+          }
+        }
         if (!localKnown) {
           // R9-46 — the doc was NOT applied. Skip the cursor fold below AND
           // hold it in the unsettled set, so no query floor moves past a
@@ -3053,6 +3285,16 @@ export class SyncEngine {
       if (this.marksDirty && !this.queueUnread) {
         await this.persistQueue();
         if (!isCurrent()) return;
+      }
+      // R9-595 — the docs set aside reach disk before the floor moves past
+      // them: nothing else reads them again. If the write fails, they stay
+      // held this time (the next failure sets them aside again).
+      if (this.applyFailsDirty.has(adapter.collection)) {
+        const saved = await this.saveApplyFails(adapter.collection, uid);
+        if (!isCurrent()) return;
+        if (!saved) {
+          for (const [id, at] of parkedNow) hold(id, at);
+        }
       }
       // R9-106 — the held docs reach disk BEFORE the cursor moves past them.
       // The batch max no longer stops below them (that only ever worked
@@ -3471,6 +3713,11 @@ export class SyncEngine {
           error: err instanceof Error ? err.message : String(err),
         },
       );
+      // R9-595 — counted (see `applyFails`); `handleSnapshot` sets the doc
+      // aside once the count is spent.
+      if (data && isCurrent()) {
+        this.noteApplyFailure(adapter.collection, id, data);
+      }
       return false;
     }
     // R9-663 — see `theirsApplied`. A copy of this device's own that comes
@@ -3827,8 +4074,32 @@ export class SyncEngine {
         if (valid.length > 0) own.set(id, valid);
       }
     }
+    // R9-595 — the docs whose remote copy failed to apply (see `applyFails`).
+    const fails = new Map<string, ApplyFail>();
+    let failsReadable = true;
+    try {
+      const raw = await AsyncStorage.getItem(
+        applyFailsStorageKey(collection, uid),
+      );
+      for (const [id, f] of Object.entries(parseOwnTable(raw))) {
+        const {at, n, parked} = (f ?? {}) as Partial<ApplyFail>;
+        if (typeof at === 'number' && typeof n === 'number') {
+          fails.set(id, parked === true ? {at, n, parked} : {at, n});
+        }
+      }
+    } catch (err) {
+      failsReadable = false;
+      logger.warn('SyncEngine: failed to read the docs that fail to apply', {
+        component: 'SyncEngine',
+        collection,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
     // Only this session's cache: after a `stop()` it is the next account's.
     if (session === this.flushSession && !this.unsettled.has(collection)) {
+      this.applyFails.set(collection, fails);
+      if (failsReadable) this.applyFailsUnread.delete(collection);
+      else this.applyFailsUnread.add(collection);
       this.unsettled.set(collection, held);
       this.ownStamps.set(collection, own);
       this.ownStampsUid.set(collection, uid);
