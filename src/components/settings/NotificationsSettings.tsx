@@ -198,12 +198,15 @@ export default function NotificationsSettings() {
       if (dailyVerse.enabled) {
         setDailyVerse(s => ({...s, busy: true}));
         try {
-          await updateDailyVerseHour({
+          const scheduled = await updateDailyVerseHour({
             hour: selected,
             language,
             version: selectedVersion.id,
           });
-          toast.success(t.notifications.enabled);
+          // R9-745 — without the permission nothing was scheduled: never
+          // say "activated"; say why it will not arrive.
+          if (scheduled) toast.success(t.notifications.enabled);
+          else toast.warning(t.notifications.systemPermissionOff);
         } finally {
           setDailyVerse(s => ({...s, busy: false}));
         }
@@ -257,8 +260,12 @@ export default function NotificationsSettings() {
       if (prayer.enabled) {
         setPrayer(s => ({...s, busy: true}));
         try {
-          await updatePrayerReminderHour({hour: selected, language});
-          toast.success(t.notifications.prayerReminderEnabled);
+          const scheduled = await updatePrayerReminderHour({
+            hour: selected,
+            language,
+          });
+          if (scheduled) toast.success(t.notifications.prayerReminderEnabled);
+          else toast.warning(t.notifications.systemPermissionOff);
         } finally {
           setPrayer(s => ({...s, busy: false}));
         }
@@ -304,8 +311,12 @@ export default function NotificationsSettings() {
       if (devotion.enabled) {
         setDevotion(s => ({...s, busy: true}));
         try {
-          await updateDevotionReminderHour({hour: selected, language});
-          toast.success(t.notifications.devotionReminderEnabled);
+          const scheduled = await updateDevotionReminderHour({
+            hour: selected,
+            language,
+          });
+          if (scheduled) toast.success(t.notifications.devotionReminderEnabled);
+          else toast.warning(t.notifications.systemPermissionOff);
         } finally {
           setDevotion(s => ({...s, busy: false}));
         }
@@ -351,8 +362,12 @@ export default function NotificationsSettings() {
       if (prophetic.enabled) {
         setProphetic(s => ({...s, busy: true}));
         try {
-          await updatePropheticReminderHour({hour: selected, language});
-          toast.success(t.notifications.prophecyReminderEnabled);
+          const scheduled = await updatePropheticReminderHour({
+            hour: selected,
+            language,
+          });
+          if (scheduled) toast.success(t.notifications.prophecyReminderEnabled);
+          else toast.warning(t.notifications.systemPermissionOff);
         } finally {
           setProphetic(s => ({...s, busy: false}));
         }
@@ -398,8 +413,13 @@ export default function NotificationsSettings() {
       if (sabiasQue.enabled) {
         setSabiasQue(s => ({...s, busy: true}));
         try {
-          await updateSabiasQueReminderHour({hour: selected, language});
-          toast.success(t.notifications.sabiasQueReminderEnabled);
+          const scheduled = await updateSabiasQueReminderHour({
+            hour: selected,
+            language,
+          });
+          if (scheduled)
+            toast.success(t.notifications.sabiasQueReminderEnabled);
+          else toast.warning(t.notifications.systemPermissionOff);
         } finally {
           setSabiasQue(s => ({...s, busy: false}));
         }
@@ -445,8 +465,12 @@ export default function NotificationsSettings() {
       if (memory.enabled) {
         setMemory(s => ({...s, busy: true}));
         try {
-          await updateMemoryReminderHour({hour: selected, language});
-          toast.success(t.notifications.memoryReminderEnabled);
+          const scheduled = await updateMemoryReminderHour({
+            hour: selected,
+            language,
+          });
+          if (scheduled) toast.success(t.notifications.memoryReminderEnabled);
+          else toast.warning(t.notifications.systemPermissionOff);
         } finally {
           setMemory(s => ({...s, busy: false}));
         }

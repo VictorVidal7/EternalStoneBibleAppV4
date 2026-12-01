@@ -477,3 +477,86 @@ describe('R9-745 — Ajustes › Notificaciones (real NotificationsSettings)', (
     }
   });
 });
+
+// R9-745 follow-up (S199, revN #3) — an hour change with the permission
+// revoked schedules nothing, but the toast said "Recordatorio … activado".
+const HOUR_ROWS = [
+  {
+    type: 'daily-verse',
+    key: '@daily_notifications_enabled',
+    label: t.dailyVerse,
+    enabledToast: t.enabled,
+  },
+  {
+    type: 'prayer-reminder',
+    key: '@prayer_reminder_enabled',
+    label: t.prayerReminder,
+    enabledToast: t.prayerReminderEnabled,
+  },
+  {
+    type: 'devotion-reminder',
+    key: '@devotion_reminder_enabled',
+    label: t.devotionReminder,
+    enabledToast: t.devotionReminderEnabled,
+  },
+  {
+    type: 'prophecy-daily',
+    key: '@prophecy_reminder_enabled',
+    label: t.prophecyReminder,
+    enabledToast: t.prophecyReminderEnabled,
+  },
+  {
+    type: 'sabias-que-reminder',
+    key: '@sabias_que_reminder_enabled',
+    label: t.sabiasQueReminder,
+    enabledToast: t.sabiasQueReminderEnabled,
+  },
+  {
+    type: 'memory-reminder',
+    key: '@memory_reminder_enabled',
+    label: t.memoryReminder,
+    enabledToast: t.memoryReminderEnabled,
+  },
+];
+
+describe('R9-745 follow-up — the hour toast tells the truth (real NotificationsSettings)', () => {
+  async function openModal(utils: ReturnType<typeof render>) {
+    await settle();
+    fireEvent.press(utils.getByLabelText(t.manageReminders));
+    await settle();
+  }
+
+  it.each(HOUR_ROWS)(
+    '$type: a new hour with the permission revoked never says "activated"',
+    async ({type, key, label, enabledToast}) => {
+      await mockAsyncStorage.setItem(key, 'true');
+      const utils = render(<NotificationsSettings />);
+      await openModal(utils);
+      expect(utils.getByLabelText(label).props.value).toBe(true);
+
+      fireEvent.press(utils.getByLabelText('07:00'));
+      await settle();
+
+      expect(ofType(type).length).toBe(0);
+      expect(mockToast.success).not.toHaveBeenCalledWith(enabledToast);
+      expect(mockToast.warning).toHaveBeenCalledWith(t.systemPermissionOff);
+    },
+  );
+
+  it.each(HOUR_ROWS)(
+    'control $type: with the permission granted, the new hour is scheduled and says so',
+    async ({type, key, enabledToast}) => {
+      mockPermission = {granted: true, canAskAgain: true};
+      await mockAsyncStorage.setItem(key, 'true');
+      const utils = render(<NotificationsSettings />);
+      await openModal(utils);
+
+      fireEvent.press(utils.getByLabelText('07:00'));
+      await settle();
+
+      expect(ofType(type).length).toBeGreaterThanOrEqual(13);
+      expect(mockToast.success).toHaveBeenCalledWith(enabledToast);
+      expect(mockToast.warning).not.toHaveBeenCalled();
+    },
+  );
+});

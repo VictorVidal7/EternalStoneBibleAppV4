@@ -437,13 +437,17 @@ export async function setDailyVerseEnabled(
   return true;
 }
 
-/** Updates the reminder hour and reschedules if the reminder is enabled. */
+/**
+ * Updates the reminder hour and reschedules if enabled. Resolves false when
+ * nothing was scheduled (R9-745: no permission; the hour is still saved).
+ */
 export async function updateDailyVerseHour(
   opts: ScheduleOptions,
-): Promise<void> {
+): Promise<boolean> {
   await savePreferences({enabled: true, hour: opts.hour});
-  if (!(await canScheduleWithoutAsking(DAILY_VERSE_TYPE))) return;
+  if (!(await canScheduleWithoutAsking(DAILY_VERSE_TYPE))) return false;
   await scheduleDailyVerseNotifications(opts);
+  return true;
 }
 
 /**
@@ -583,13 +587,17 @@ export async function setMemoryReminderEnabled(
   return true;
 }
 
-/** Updates the reminder hour and reschedules if enabled. */
+/**
+ * Updates the reminder hour and reschedules if enabled. Resolves false when
+ * nothing was scheduled (R9-745: no permission; the hour is still saved).
+ */
 export async function updateMemoryReminderHour(
   opts: MemoryReminderOptions,
-): Promise<void> {
+): Promise<boolean> {
   await saveMemoryReminderPreferences({enabled: true, hour: opts.hour});
-  if (!(await canScheduleWithoutAsking(MEMORY_REMINDER_TYPE))) return;
+  if (!(await canScheduleWithoutAsking(MEMORY_REMINDER_TYPE))) return false;
   await scheduleMemoryReminders(opts);
+  return true;
 }
 
 /** Called on app launch: top up the rolling window if the reminder is on. */
@@ -721,13 +729,17 @@ export async function setPrayerReminderEnabled(
   return true;
 }
 
-/** Updates the reminder hour and reschedules if enabled. */
+/**
+ * Updates the reminder hour and reschedules if enabled. Resolves false when
+ * nothing was scheduled (R9-745: no permission; the hour is still saved).
+ */
 export async function updatePrayerReminderHour(
   opts: PrayerReminderOptions,
-): Promise<void> {
+): Promise<boolean> {
   await savePrayerReminderPreferences({enabled: true, hour: opts.hour});
-  if (!(await canScheduleWithoutAsking(PRAYER_REMINDER_TYPE))) return;
+  if (!(await canScheduleWithoutAsking(PRAYER_REMINDER_TYPE))) return false;
   await schedulePrayerReminders(opts);
+  return true;
 }
 
 /** Called on app launch: top up the rolling window if the reminder is on. */
@@ -860,13 +872,17 @@ export async function setDevotionReminderEnabled(
   return true;
 }
 
-/** Updates the reminder hour and reschedules if enabled. */
+/**
+ * Updates the reminder hour and reschedules if enabled. Resolves false when
+ * nothing was scheduled (R9-745: no permission; the hour is still saved).
+ */
 export async function updateDevotionReminderHour(
   opts: DevotionReminderOptions,
-): Promise<void> {
+): Promise<boolean> {
   await saveDevotionReminderPreferences({enabled: true, hour: opts.hour});
-  if (!(await canScheduleWithoutAsking(DEVOTION_REMINDER_TYPE))) return;
+  if (!(await canScheduleWithoutAsking(DEVOTION_REMINDER_TYPE))) return false;
   await scheduleDevotionReminders(opts);
+  return true;
 }
 
 /** Called on app launch: top up the rolling window if the reminder is on. */
@@ -1016,13 +1032,17 @@ export async function setPropheticReminderEnabled(
   return true;
 }
 
-/** Updates the reminder hour and reschedules if enabled. */
+/**
+ * Updates the reminder hour and reschedules if enabled. Resolves false when
+ * nothing was scheduled (R9-745: no permission; the hour is still saved).
+ */
 export async function updatePropheticReminderHour(
   opts: PropheticReminderOptions,
-): Promise<void> {
+): Promise<boolean> {
   await savePropheticReminderPreferences({enabled: true, hour: opts.hour});
-  if (!(await canScheduleWithoutAsking(PROPHECY_REMINDER_TYPE))) return;
+  if (!(await canScheduleWithoutAsking(PROPHECY_REMINDER_TYPE))) return false;
   await schedulePropheticReminders(opts);
+  return true;
 }
 
 /** Called on app launch: top up the rolling window if the reminder is on. */
@@ -1171,13 +1191,17 @@ export async function setSabiasQueReminderEnabled(
   return true;
 }
 
-/** Updates the reminder hour and reschedules if enabled. */
+/**
+ * Updates the reminder hour and reschedules if enabled. Resolves false when
+ * nothing was scheduled (R9-745: no permission; the hour is still saved).
+ */
 export async function updateSabiasQueReminderHour(
   opts: SabiasQueReminderOptions,
-): Promise<void> {
+): Promise<boolean> {
   await saveSabiasQueReminderPreferences({enabled: true, hour: opts.hour});
-  if (!(await canScheduleWithoutAsking(SABIAS_QUE_REMINDER_TYPE))) return;
+  if (!(await canScheduleWithoutAsking(SABIAS_QUE_REMINDER_TYPE))) return false;
   await scheduleSabiasQueReminders(opts);
+  return true;
 }
 
 /** Called on app launch: top up the rolling window if the reminder is on. */
