@@ -28,15 +28,16 @@
  * `FontFaceObserver`-style forced load) specifically to make the browser
  * fetch the file RIGHT NOW instead of waiting for real text to need it. That
  * means calling `loadReaderFonts()` (all 18 files, ~3.58MB) on web forces the
- * whole catalog to download unconditionally on every page load, whether or
- * not the visible reader even applies a `fontFamily` today. Native does not
+ * whole catalog to download unconditionally on every page load, although the
+ * web reader only ever shows the one active family. Native does not
  * have this problem — its loader is a real async font registration with no
  * forced-fetch side effect — so `loadReaderFonts()` stays the all-18 native
  * loader (see `app/_layout.tsx`, which fires it in a background
  * non-blocking `Promise.all`). WEB instead calls [[loadFontFamily]] for only
- * the user's currently-active family (see `app/_layout.web.tsx`), and the
- * remaining families stay untouched — never fetched — until something (a
- * future font-picker UI) explicitly calls `loadFontFamily` for them.
+ * the user's currently-active family (see `app/_layout.web.tsx`). The web
+ * reader applies that family to the verses, and picking another one in its
+ * `ReaderPreferencesSheet` re-runs that layout effect for the new family;
+ * families never picked are never fetched.
  *
  * Para la gloria de Dios Todopoderoso ✨
  */
@@ -88,10 +89,10 @@ export async function loadReaderFonts(): Promise<void> {
  * never the other 16 files. Best-effort and idempotent, same contract as
  * `loadReaderFonts`.
  *
- * This is what WEB startup calls for just the user's currently-active
- * family (see `app/_layout.web.tsx`), and what a future font-picker UI can
- * call on demand the moment the user switches to a different family —
- * lazy-loading it then, rather than never being able to load it at all. An
+ * Its only app caller is the effect in `app/_layout.web.tsx`: it runs for the
+ * user's active family once preferences hydrate, and again whenever the
+ * user picks a different family in the web reader's
+ * `ReaderPreferencesSheet` — lazy-loading that family then. An
  * unrecognized `familyId` (e.g. a corrupted persisted preference that slipped
  * past `isReaderFontFamily`) falls back to `sans`, mirroring
  * `resolveTypeface`'s own fallback.
