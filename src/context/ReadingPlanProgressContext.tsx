@@ -231,10 +231,10 @@ function progressEntries(map: ProgressMap): ProgressMap {
  *    leaves it, one marked and unmarked again (or the reverse) leaves the
  *    restored entry as it came; and the start the first mark gave a plan
  *    that had none, for a restored entry that has none either. Over a
- *    restored entry whose
- *    duration spreads the plan over other days (other chapters per day
- *    number) no mark is laid; no duration, the curated one set explicitly,
- *    or any on a plan that does not reflow give the same days.
+ *    restored entry whose duration spreads the plan over other days (other
+ *    chapters per day number) no mark is laid; no duration, the curated one
+ *    set explicitly, or any on a plan that does not reflow give the same
+ *    days.
  *  - `restoredWins`: anything else (the plan dropped, restarted, re-started
  *    or read over another duration): the restored entry stands as it came.
  *    The read chapters a `restartPlan` in the window removed stay as the
