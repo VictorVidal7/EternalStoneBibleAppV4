@@ -1740,7 +1740,8 @@ export class SyncEngine {
    * uid again, so its sync state in AsyncStorage would only sit there. Its
    * per-account keys go (the bulk push flag and retry list, the cursors, the
    * unsettled / conflicted / reread sets, the own stamps, the R9-663 marks,
-   * the give-up counter), and its entries leave the queue (their rows stay
+   * the give-up counter, the R9-595 docs that fail to apply), and its
+   * entries leave the queue (their rows stay
    * in the local store). Another account's keys and entries stay; the store's
    * owner has its own flow (R9-38). Never for the account in session. A queue
    * not read (or unreadable) keeps its entries: written now, it would drop
@@ -1769,6 +1770,8 @@ export class SyncEngine {
         CONFLICTED_STORAGE_PREFIX,
         REREAD_STORAGE_PREFIX,
         OWN_STORAGE_PREFIX,
+        // R9-595 (S198) — the docs whose copy failed to apply here.
+        APPLY_FAILS_STORAGE_PREFIX,
       ];
       const keys = (await AsyncStorage.getAllKeys()).filter(
         key =>
