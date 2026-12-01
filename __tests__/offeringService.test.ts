@@ -1315,7 +1315,8 @@ describe('R9-135 — un logIn que falla al cambiar de cuenta se reintenta', () =
       await restore();
 
       expect(sdk.logIn).not.toHaveBeenCalled();
-      expect(sdk.isAnonymous).not.toHaveBeenCalled();
+      // Solo las de initialize(), una por proceso (R9-135 N); ninguna mas.
+      expect(sdk.isAnonymous).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -1338,7 +1339,8 @@ describe('R9-135 — un logIn que falla al cambiar de cuenta se reintenta', () =
       await nextProcess('ana');
 
       expect(sdk.logIn).not.toHaveBeenCalled();
-      expect(sdk.isAnonymous).not.toHaveBeenCalled();
+      // Solo las de initialize(), una por proceso (R9-135 N); ninguna mas.
+      expect(sdk.isAnonymous).toHaveBeenCalledTimes(2);
     });
 
     it('si el SDK no sabe decir si esta en un id anonimo, no se anota nada', async () => {
@@ -1458,7 +1460,8 @@ describe('R9-580 — linkUpgradedUser', () => {
   it('con RevenueCat en su id anonimo, no enlaza (espera la medicion en vivo)', async () => {
     sdk.__setAppUserID('$RCAnonymousID:0123456789abcdef0123456789abcdef');
     await linkUpgradedUser('anon-nuevo');
-    expect(sdk.isAnonymous).toHaveBeenCalledTimes(1);
+    // La de initialize() (R9-135 N) y la de linkUpgradedUser.
+    expect(sdk.isAnonymous).toHaveBeenCalledTimes(2);
     expect(sdk.logIn).not.toHaveBeenCalled();
   });
 
@@ -1471,6 +1474,7 @@ describe('R9-580 — linkUpgradedUser', () => {
 
   it('sin configurar, no enlaza', async () => {
     __resetForTests();
+    sdk.isAnonymous.mockClear(); // la del initialize() del beforeEach (R9-135 N)
     __setApiKeyForTests('test-key');
     sdk.__setAppUserID('ana');
     await linkUpgradedUser('anon-nuevo');
@@ -2014,7 +2018,8 @@ describe('R9-593 — comprar y restaurar esperan el logIn en vuelo de la cuenta 
 
       expect(chargedTo).toEqual([ANONYMOUS_ID]);
       expect(sdk.logIn).not.toHaveBeenCalled();
-      expect(sdk.isAnonymous).not.toHaveBeenCalled();
+      // Solo las de initialize(), una por proceso (R9-135 N); ninguna mas.
+      expect(sdk.isAnonymous).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -4049,7 +4054,8 @@ describe('R9-667 — comprar y restaurar esperan tambien a linkUpgradedUser mien
     expect(w.charges).toEqual([]);
     expect(sdk.purchasePackage).not.toHaveBeenCalled();
     // CONTROL: no hubo reintento que frenara la compra en lugar de la marca.
-    expect(sdk.isAnonymous).toHaveBeenCalledTimes(2);
+    // (Mas la de initialize(), R9-135 N.)
+    expect(sdk.isAnonymous).toHaveBeenCalledTimes(3);
     expect(sdk.logIn).toHaveBeenCalledTimes(1);
     await expect(getPendingLinkUid()).resolves.toBeNull();
   });
@@ -4346,5 +4352,433 @@ describe('R9-667 — comprar y restaurar esperan tambien a linkUpgradedUser mien
       expect(b.value).toEqual({status: 'success'});
       expect(w.charges).toEqual(['beto']);
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// R9-135, rama N (la 194f, 3B): el SDK arranca en un $RCAnonymousID nuevo (un
+// segundo aparato, una reinstalacion), alguien compra ahi sin haber iniciado
+// sesion, y entra a una cuenta que RevenueCat ya conocia con un alias anonimo.
+// Ese logIn no une ni transfiere (RevenueCat, «Identifying Customers»): vuelve
+// con lo de la cuenta, sin los extras, y la hoja ofrece montos (otro nivel
+// cobra: R9-707, medido en la 194f). La opcion B de D6 (decidida por
+// delegacion de Victor el 2026-12-01): un restorePurchases() silencioso dentro
+// de requestLogIn, solo con las cuatro condiciones juntas. El mock no modela
+// el servidor: cada prueba dice lo que contesta el logIn (N: sin extras) y lo
+// que hace el restore (la tienda tiene la ofrenda del anonimo y la deja en el
+// cliente en que esta el SDK: el alias medido en 3B, paso 6).
+// ---------------------------------------------------------------------------
+describe('R9-135 N — la compra del id anonimo vuelve tras un logIn que no une (opcion B de D6)', () => {
+  type Info = {entitlements: {active: Record<string, unknown>; all: object}};
+  const sdk = Purchases as unknown as {
+    logIn: jest.Mock;
+    getCustomerInfo: jest.Mock;
+    getAppUserID: jest.Mock;
+    isAnonymous: jest.Mock;
+    purchasePackage: jest.Mock;
+    restorePurchases: jest.Mock;
+    __reset: () => void;
+  };
+  const active: Info = {
+    entitlements: {
+      active: {[ENTITLEMENT_ID]: {identifier: ENTITLEMENT_ID}},
+      all: {},
+    },
+  };
+  const inactive: Info = {entitlements: {active: {}, all: {}}};
+  const ANON = '$RCAnonymousID:7e17';
+  const tier2 = {identifier: 'o2'} as never;
+  const otherTier = {identifier: 'o1'} as never;
+  const T = STORE_CALL_TIMEOUT_MS;
+
+  /**
+   * Clientes modelados: en quien esta el SDK, que tiene cada uno, a quien se
+   * cobro y como quien se restauro. `merges` = el logIn UNE lo del anonimo
+   * (U); por defecto no (N, lo medido en 3B). Un restore deja la ofrenda de
+   * la tienda en el cliente en que esta el SDK, si la tienda tiene alguna.
+   */
+  function world(startAs: string, customers: Record<string, Info> = {}) {
+    const w = {
+      user: startAs,
+      customers: {...customers},
+      storeHolds: false,
+      merges: false,
+      charges: [] as string[],
+      restoredAs: [] as string[],
+    };
+    const info = (id: string) => w.customers[id] ?? inactive;
+    sdk.getAppUserID.mockImplementation(async () => w.user);
+    sdk.isAnonymous.mockImplementation(async () =>
+      w.user.startsWith('$RCAnonymousID'),
+    );
+    sdk.logIn.mockImplementation(async (uid: string) => {
+      if (w.merges && info(w.user) === active) w.customers[uid] = active;
+      w.user = uid;
+      return {customerInfo: info(uid)};
+    });
+    sdk.getCustomerInfo.mockImplementation(async () => info(w.user));
+    sdk.purchasePackage.mockImplementation(async () => {
+      w.charges.push(w.user);
+      w.storeHolds = true;
+      w.customers[w.user] = active;
+      return {customerInfo: active};
+    });
+    sdk.restorePurchases.mockImplementation(async () => {
+      w.restoredAs.push(w.user);
+      if (w.storeHolds) w.customers[w.user] = active;
+      return info(w.user);
+    });
+    return w;
+  }
+  /** 3B hasta antes de entrar: arranque en el anonimo nuevo y compra ahi, sin sesion. */
+  async function boughtAsAnonymous() {
+    const w = world(ANON);
+    await initialize();
+    expect(getLastKnownEntitlement()).toBe(false);
+    await expect(purchaseUnlock(tier2)).resolves.toEqual({status: 'success'});
+    expect(w.charges).toEqual([ANON]); // CONTROL: se pago como el anonimo
+    expect(getLastKnownEntitlement()).toBe(true);
+    return w;
+  }
+  /** El proximo restorePurchases queda en vuelo; anota como quien se pregunto. */
+  function holdRestore(w: ReturnType<typeof world>) {
+    let answer: () => void = () => undefined;
+    let fail: () => void = () => undefined;
+    sdk.restorePurchases.mockImplementationOnce(() => {
+      const asked = w.user;
+      w.restoredAs.push(asked);
+      return new Promise((res, rej) => {
+        answer = () => {
+          if (w.storeHolds) w.customers[asked] = active;
+          res(w.customers[asked] ?? inactive);
+        };
+        fail = () => rej(new Error('store'));
+      });
+    });
+    return {answer: () => answer(), fail: () => fail()};
+  }
+  /** El proximo logIn queda en vuelo hasta `release()`. */
+  function holdLogIn(w: ReturnType<typeof world>) {
+    let release: () => void = () => undefined;
+    sdk.logIn.mockImplementationOnce(
+      (uid: string) =>
+        new Promise(res => {
+          release = () => {
+            w.user = uid;
+            res({customerInfo: w.customers[uid] ?? inactive});
+          };
+        }),
+    );
+    return () => release();
+  }
+  function track<R>(p: Promise<R>): {value?: R} {
+    const box: {value?: R} = {};
+    void p.then(v => (box.value = v));
+    return box;
+  }
+  const settle = () => new Promise(res => setImmediate(res));
+
+  beforeEach(async () => {
+    __resetForTests();
+    sdk.__reset();
+    await SecureStore.deleteItemAsync(ENTITLEMENT_CACHE_KEY);
+    await setPendingLinkUid(null);
+    __setApiKeyForTests('test-key');
+  });
+  afterEach(() => {
+    jest.clearAllTimers();
+    jest.useRealTimers();
+  });
+
+  it('T1 — 3B: compra como el anonimo, entra la cuenta y el logIn vuelve SIN extras: un restore silencioso los devuelve, como la cuenta', async () => {
+    const w = await boughtAsAnonymous();
+
+    await linkUser('qdly');
+
+    expect(sdk.logIn.mock.calls).toEqual([['qdly']]);
+    // Antes: ningun restore, los extras apagados y la cache en 'false'.
+    expect(w.restoredAs).toEqual(['qdly']);
+    expect(getLastKnownEntitlement()).toBe(true);
+    await expect(getCachedEntitlement()).resolves.toBe(true);
+    await expect(getPendingLinkUid()).resolves.toBeNull();
+    expect(w.charges).toEqual([ANON]);
+  });
+
+  it('T2 — el cobro doble (R9-707): un monto de otro nivel tocado MIENTRAS el restore silencioso esta en vuelo no llama a la tienda', async () => {
+    const w = await boughtAsAnonymous();
+    const restoring = holdRestore(w);
+    const link = linkUser('qdly');
+    await settle();
+
+    const b = track(purchaseUnlock(otherTier));
+    await settle();
+    expect(b.value).toBeUndefined();
+
+    restoring.answer();
+    await link;
+    await settle();
+
+    // Antes: «success», y la tienda cobraba otro nivel a quien ya habia pagado.
+    expect(w.charges).toEqual([ANON]);
+    expect(b.value).toEqual({status: 'alreadyOwned'});
+    expect(getLastKnownEntitlement()).toBe(true);
+  });
+
+  it('T2b — lo mismo con el monto tocado mientras el logIn de la cuenta todavia esta en vuelo', async () => {
+    const w = await boughtAsAnonymous();
+    const release = holdLogIn(w);
+    const link = linkUser('qdly');
+    const b = track(purchaseUnlock(otherTier));
+    await settle();
+    expect(b.value).toBeUndefined(); // CONTROL: la compra espera el logIn
+
+    release();
+    await link;
+    await settle();
+
+    // Antes: «success», cobrado otra vez, ahora a la cuenta.
+    expect(w.charges).toEqual([ANON]);
+    expect(b.value).toEqual({status: 'alreadyOwned'});
+  });
+
+  it('T2c — el restore silencioso vence vivo; un monto tocado despues espera, y la respuesta tardia CON la ofrenda da «alreadyOwned», sin tienda', async () => {
+    const w = await boughtAsAnonymous();
+    jest.useFakeTimers();
+    const restoring = holdRestore(w);
+    const link = track(linkUser('qdly'));
+    await jest.advanceTimersByTimeAsync(T);
+    expect('value' in link).toBe(true); // linkUser ya resolvio, al plazo
+    expect(getLastKnownEntitlement()).toBe(false);
+
+    const b = track(purchaseUnlock(otherTier));
+    await jest.advanceTimersByTimeAsync(5_000);
+    expect(b.value).toBeUndefined(); // espera al restore vivo (R9-655)
+
+    restoring.answer();
+    await jest.advanceTimersByTimeAsync(0);
+    expect(b.value).toEqual({status: 'alreadyOwned'});
+    expect(w.charges).toEqual([ANON]);
+    expect(getLastKnownEntitlement()).toBe(true);
+  });
+
+  it('un «Restaurar» tocado mientras corre el restore silencioso lo espera (el enlace en vuelo) y despues pregunta el suyo: «restored»', async () => {
+    const w = await boughtAsAnonymous();
+    const restoring = holdRestore(w);
+    const link = linkUser('qdly');
+    await settle();
+    const r = track(restore());
+    await settle();
+    expect(w.restoredAs).toEqual(['qdly']); // solo el silencioso, en vuelo
+
+    restoring.answer();
+    await link;
+    await settle();
+    expect(w.restoredAs).toEqual(['qdly', 'qdly']);
+    expect(r.value).toEqual({status: 'restored'});
+  });
+
+  it('T3 — CONTROL: el SDK en otra cuenta (ana, contestada CON extras) y entra beto SIN extras: ningun restore', async () => {
+    const w = world(ANON, {ana: active});
+    w.storeHolds = true;
+    await initialize();
+    await linkUser('ana');
+    expect(getLastKnownEntitlement()).toBe(true);
+    await linkUser('beto');
+    expect(w.restoredAs).toEqual([]);
+    expect(getLastKnownEntitlement()).toBe(false);
+  });
+
+  it('T3b — CONTROL: en frio el SDK recuerda a ana (con extras) y entra beto SIN extras: ningun restore (el SDK no empezo anonimo)', async () => {
+    const w = world('ana', {ana: active});
+    w.storeHolds = true;
+    await initialize();
+    expect(getLastKnownEntitlement()).toBe(true);
+    await linkUser('beto');
+    expect(w.restoredAs).toEqual([]);
+    expect(getLastKnownEntitlement()).toBe(false);
+  });
+
+  it('T4 — CONTROL: el anonimo SIN extras y el logIn SIN extras: ningun restore', async () => {
+    const w = world(ANON);
+    w.storeHolds = true;
+    await initialize();
+    await linkUser('qdly');
+    expect(w.restoredAs).toEqual([]);
+    expect(getLastKnownEntitlement()).toBe(false);
+  });
+
+  it('T5 — CONTROL U: el logIn une y vuelve CON los extras: ningun restore', async () => {
+    const w = await boughtAsAnonymous();
+    w.merges = true;
+    await linkUser('qdly');
+    expect(w.restoredAs).toEqual([]);
+    expect(getLastKnownEntitlement()).toBe(true);
+  });
+
+  it('T6 — el restore silencioso rechaza: linkUser resuelve, queda lo que dijo el logIn, sin pendiente; un «Restaurar» despues funciona', async () => {
+    const w = await boughtAsAnonymous();
+    const restoring = holdRestore(w);
+    const link = linkUser('qdly');
+    await settle();
+    expect(w.restoredAs).toEqual(['qdly']); // CONTROL: se pregunto
+    restoring.fail();
+    await expect(link).resolves.toBeUndefined();
+    expect(getLastKnownEntitlement()).toBe(false);
+    await expect(getPendingLinkUid()).resolves.toBeNull();
+
+    await expect(restore()).resolves.toEqual({status: 'restored'});
+    expect(getLastKnownEntitlement()).toBe(true);
+  });
+
+  it('T6b — el restore silencioso no vuelve: linkUser resuelve al plazo, sin pendiente', async () => {
+    const w = await boughtAsAnonymous();
+    jest.useFakeTimers();
+    holdRestore(w);
+    const link = track(linkUser('qdly'));
+    await jest.advanceTimersByTimeAsync(T - 1);
+    expect(w.restoredAs).toEqual(['qdly']); // CONTROL: se pregunto
+    expect('value' in link).toBe(false);
+    await jest.advanceTimersByTimeAsync(1);
+    expect('value' in link).toBe(true);
+    expect(getLastKnownEntitlement()).toBe(false);
+    await expect(getPendingLinkUid()).resolves.toBeNull();
+  });
+
+  it('T7 — otra cuenta entra y contesta mientras el restore silencioso esta en vuelo: la respuesta del restore no se aplica', async () => {
+    const w = await boughtAsAnonymous();
+    const restoring = holdRestore(w);
+    const link = linkUser('qdly');
+    await settle();
+    expect(w.restoredAs).toEqual(['qdly']); // CONTROL: en vuelo
+
+    await forgetSessionAccount();
+    await linkUser('beto');
+    expect(getLastKnownEntitlement()).toBe(false);
+    restoring.answer(); // la foto de qdly, CON la ofrenda
+    await link;
+    await settle();
+
+    expect(getLastKnownEntitlement()).toBe(false);
+    await expect(getCachedEntitlement()).resolves.toBe(false);
+    expect(w.restoredAs).toEqual(['qdly']); // beto no restauro
+  });
+
+  it('T8 — la cuenta salio de la sesion antes de preguntar: ningun restore', async () => {
+    const w = await boughtAsAnonymous();
+    const release = holdLogIn(w);
+    const link = linkUser('qdly');
+    await settle();
+    await forgetSessionAccount();
+    release();
+    await link;
+    await settle();
+    expect(sdk.logIn.mock.calls).toEqual([['qdly']]); // CONTROL
+    expect(w.restoredAs).toEqual([]);
+  });
+
+  // Revisor de dR135, hallazgo 1 (sonda S3). (d) solo con sessionUid no
+  // alcanzaba: ana, beto, ana mientras el primer logIn de ana escribe a disco,
+  // y el restore silencioso salia como beto (el SDK estaba en beto), que no
+  // esta en sesion; beto se quedaba la ofrenda y ana veia la foto de beto.
+  it('T8b — ana, beto, ana mientras el primer logIn de ana escribe a disco: ningun restore como beto, que no pidio', async () => {
+    const w = await boughtAsAnonymous();
+    const disk = SecureStore as unknown as {deleteItemAsync: jest.Mock};
+    let releaseDisk: () => void = () => undefined;
+    disk.deleteItemAsync.mockImplementationOnce(
+      () => new Promise<void>(res => (releaseDisk = () => res())),
+    );
+    const first = linkUser('ana');
+    await settle();
+    expect(w.user).toBe('ana'); // CONTROL: el logIn de ana contesto
+    setSessionAccount(null);
+    await linkUser('beto');
+    expect(w.user).toBe('beto'); // CONTROL: beto contesto
+    setSessionAccount(null);
+    const releaseAna = holdLogIn(w);
+    const again = linkUser('ana'); // ana en sesion; su logIn, en vuelo
+    releaseDisk();
+    await settle();
+    await settle();
+
+    expect(w.restoredAs).toEqual([]); // antes: ['beto']
+    releaseAna();
+    await first;
+    await again;
+    await settle();
+
+    expect(w.restoredAs).toEqual([]);
+    expect(w.customers.beto).toBeUndefined(); // beto no se quedo la ofrenda
+    expect(getLastKnownEntitlement()).toBe(false); // ana no ve la foto de beto
+  });
+
+  it('T9 — isAnonymous() rechaza en initialize(): ningun restore', async () => {
+    const w = world(ANON);
+    sdk.isAnonymous.mockRejectedValueOnce(new Error('native'));
+    await initialize();
+    await purchaseUnlock(tier2);
+    expect(getLastKnownEntitlement()).toBe(true); // CONTROL: (a) se cumple
+    await linkUser('qdly');
+    expect(w.restoredAs).toEqual([]);
+    expect(getLastKnownEntitlement()).toBe(false);
+  });
+
+  it('T1b — el listener del SDK aplica el «sin extras» de la cuenta ANTES de que vuelva el logIn: el restore silencioso sale igual ((a) se lee al pedir)', async () => {
+    const w = await boughtAsAnonymous();
+    const push = sdk as unknown as {__setCustomerInfo: (i: Info) => void};
+    sdk.logIn.mockImplementationOnce(async (uid: string) => {
+      w.user = uid;
+      push.__setCustomerInfo(inactive); // el listener, antes de la respuesta
+      return {customerInfo: inactive};
+    });
+
+    await linkUser('qdly');
+
+    expect(w.restoredAs).toEqual(['qdly']);
+    expect(getLastKnownEntitlement()).toBe(true);
+  });
+
+  it('T9c — isAnonymous() lanza sincronico en initialize(): el listener y la primera lectura siguen, y ningun restore', async () => {
+    const w = world(ANON, {[ANON]: active});
+    w.storeHolds = true;
+    sdk.isAnonymous.mockImplementationOnce(() => {
+      throw new Error('native');
+    });
+    await initialize();
+    expect(getLastKnownEntitlement()).toBe(true); // la primera lectura
+    await linkUser('qdly');
+    expect(w.restoredAs).toEqual([]);
+    expect(getLastKnownEntitlement()).toBe(false);
+  });
+
+  it('T9b — un SDK sin isAnonymous(): ningun restore', async () => {
+    const w = world(ANON);
+    const sdkAny = sdk as unknown as {isAnonymous?: jest.Mock};
+    const original = sdkAny.isAnonymous;
+    sdkAny.isAnonymous = undefined;
+    try {
+      await initialize();
+      await purchaseUnlock(tier2);
+      await linkUser('qdly');
+    } finally {
+      sdkAny.isAnonymous = original;
+    }
+    expect(w.restoredAs).toEqual([]);
+  });
+
+  // R9-707: el caso que 3B puso a la vista (otro nivel cobra tras entrar) lo
+  // cierran T2, T2b y T2c. La entrada misma (arranque en frio, restore
+  // vencido y vivo, falla la SEGUNDA consulta) no cambia: alli los extras del
+  // anonimo estan apagados, y el restore silencioso no dispara (sin (a)).
+  it('R9-707, LO QUE NO CUBRE: el restore silencioso falla y un monto de otro nivel tocado despues cobra, como hoy', async () => {
+    const w = await boughtAsAnonymous();
+    const restoring = holdRestore(w);
+    const link = linkUser('qdly');
+    await settle();
+    restoring.fail();
+    await link;
+    await expect(purchaseUnlock(otherTier)).resolves.toEqual({
+      status: 'success',
+    });
+    expect(w.charges).toEqual([ANON, 'qdly']);
   });
 });

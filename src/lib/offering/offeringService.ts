@@ -164,6 +164,7 @@ export function __resetForTests(): void {
   answeredUid = null;
   linkInFlight = null;
   linkAnswersApplied = 0;
+  startedAnonymous = null;
   liveRestores.clear();
   listeners.clear();
   apiKey = '';
@@ -294,6 +295,16 @@ let linkInFlight: {uid: string; done: Promise<boolean>} | null = null;
  * logIn said during that wait (purchaseUnlock).
  */
 let linkAnswersApplied = 0;
+/**
+ * R9-135 (rama N) — whether the SDK was on one of its own `$RCAnonymousID`
+ * ids when initialize() configured it (isAnonymous(), asked once right after
+ * configure). RevenueCat's logOut is never called (R9-119), so the SDK's id
+ * changes only through a logIn that answers: «started anonymous and no logIn
+ * has answered» means «still on that anonymous id» (restoreAfterLogIn).
+ * Resolves `false` if the SDK cannot say; never rejects. `null` until
+ * initialize() asks.
+ */
+let startedAnonymous: Promise<boolean> | null = null;
 /**
  * R9-655 — the store calls of restore() that have not come back, each as a
  * promise that settles (never rejects) when its call is done with, answer
@@ -445,6 +456,16 @@ export async function initialize(): Promise<void> {
     });
     Purchases.configure({apiKey});
     configured = true;
+    // R9-135 (rama N) — asked once, never waited for here; a synchronous
+    // throw must not skip the listener and the first read below.
+    try {
+      startedAnonymous = Promise.resolve(Purchases.isAnonymous?.()).then(
+        v => v === true,
+        () => false,
+      );
+    } catch {
+      startedAnonymous = Promise.resolve(false);
+    }
     Purchases.addCustomerInfoUpdateListener(info => {
       handleCustomerInfo(info).catch(err =>
         logger.warn('offeringService: handling customerInfo update failed', {
@@ -689,10 +710,15 @@ async function requestLogIn(
   uid: string,
 ): Promise<boolean> {
   requestedUid = uid;
+  // R9-135 (rama N) — read in the same turn as the logIn is asked: the SDK's
+  // listener can apply the account's answer before this call resumes.
+  const anonHadExtras = lastKnownUnlocked === true;
   let customerInfo: CustomerInfo;
+  let nobodyMovedIt: boolean;
   try {
     ({customerInfo} = await Purchases.logIn(uid));
     newerAnswers += 1;
+    nobodyMovedIt = answeredUid === null;
     answeredUid = uid;
   } catch (err) {
     logger.warn('offeringService: linkUser failed', {
@@ -716,7 +742,71 @@ async function requestLogIn(
       error: err,
     });
   }
+  if (anonHadExtras && nobodyMovedIt) {
+    await restoreAfterLogIn(Purchases, uid, customerInfo);
+  }
   return true;
+}
+
+/**
+ * R9-135 (rama N, measured in the 194f, 3B) — a logIn from a `$RCAnonymousID`
+ * to a uid RevenueCat already knows with an anonymous alias neither merges
+ * nor transfers (RevenueCat, «Identifying Customers»): someone who paid on
+ * this device before ever signing in on it (a second device, a reinstall)
+ * signed in and lost the extras, and the sheet offered the tiers again
+ * (another tier charges: R9-707). So the store is asked, silently, the same
+ * restorePurchases() as «Restaurar» (in 3B it brought the extras back in
+ * under 1.5 s, aliasing the anonymous id to the account, with no screen).
+ * Decided by delegation of Victor (2026-12-01, option B of D6).
+ *
+ * Only with the four conditions together; any one missing leaves things as
+ * before: (a) the anonymous id had the extras, read when the logIn was asked
+ * (requestLogIn); (b) the SDK was still on that anonymous id: it started on
+ * one (startedAnonymous) and no logIn had answered before this one; (c) the
+ * logIn did not bring the extras; (d) the account is still in session AND
+ * RevenueCat still answers for it (answeredUid; the rule of X1: never
+ * restore for someone who did not ask). The session alone is not enough: ana,
+ * beto, ana while ana's first logIn was writing to disk puts ana back in
+ * session with the SDK still on beto, and the restore went out as beto
+ * (beto kept the ofrenda, ana saw beto's answer).
+ *
+ * It runs inside requestLogIn, so inside the link in flight: a purchase or a
+ * «Restaurar» tapped meanwhile waits for it (settleSessionLink), and it is a
+ * live restore too (R9-655): with its deadline gone and the store call still
+ * out, a purchase still waits. Its answer is applied only while RevenueCat
+ * still answers for `uid` (the rule of R9-666). A rejection or the deadline
+ * leaves what the logIn said («Restaurar» is still there). Never throws; no
+ * text, no pending link.
+ */
+async function restoreAfterLogIn(
+  Purchases: PurchasesStatic,
+  uid: string,
+  customerInfo: CustomerInfo,
+): Promise<void> {
+  try {
+    if (isEntitlementActive(customerInfo)) return;
+    if (!(await (startedAnonymous ?? Promise.resolve(false)))) return;
+    if (sessionUid !== uid || answeredUid !== uid) return;
+    await withTimeout(
+      () =>
+        keepAsLiveRestore(
+          (async () => {
+            const answered = await Purchases.restorePurchases();
+            if (answeredUid !== uid) return;
+            newerAnswers += 1;
+            await handleCustomerInfo(answered);
+          })(),
+        ),
+      STORE_CALL_TIMEOUT_MS,
+      'restore after logIn',
+    );
+  } catch (err) {
+    logger.warn('offeringService: restore after logIn failed', {
+      component: 'offeringService',
+      action: 'linkUser',
+      error: err,
+    });
+  }
 }
 
 /**
