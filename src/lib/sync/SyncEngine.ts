@@ -723,6 +723,18 @@ export class SyncEngine {
    * the read of `start()` both failing.
    */
   private queueTouched = new Set<string>();
+  /**
+   * R9-255 (S199) — uid + `suppressKey` → the clock of the drop a copy that
+   * came down made while the queue was not read (see `applyRemoteChangeNow`):
+   * the lower of the local copy and that copy. It drops in memory only, and
+   * the entry on disk of that doc, if older, joins later: pushed, it took the
+   * cloud back below what this phone holds, with no conflict. A copy equal
+   * to the local one changes nothing here, so `queueTouched` does not have
+   * the doc (a copy applied before the process died, that comes again). The
+   * read drops an entry on disk older than this clock, and only that one: a
+   * newer one is an edit of this device still to go up.
+   */
+  private queueFloors = new Map<string, number>();
   private flushInFlight = false;
   /**
    * R9-104 — bumped by every `stop()`. A flush belongs to the session it
@@ -2330,6 +2342,7 @@ export class SyncEngine {
       this.queueUnread = false;
       this.queueWaiting = false;
       this.queueTouched.clear();
+      this.queueFloors.clear();
       void this.persistQueue();
       return;
     }
@@ -2351,8 +2364,10 @@ export class SyncEngine {
    * R9-212 — the entries read from disk join the ones in memory, written
    * since the process started: an entry of a doc this process changed since
    * (`queueTouched`) is dropped, and one replaced since gives its clocks to the
-   * entry that replaced it. It runs once per process (R9-260): after the first
-   * read, or after the read again if that one failed, never both.
+   * entry that replaced it. R9-255 (S199) — so is one older than the drop a
+   * copy that came down made meanwhile (`queueFloors`). It runs once per
+   * process (R9-260): after the first read, or after the read again if that
+   * one failed, never both.
    */
   private joinQueue(entries: PendingWrite[]): void {
     const before: PendingWrite[] = [];
@@ -2369,16 +2384,21 @@ export class SyncEngine {
         let own = withStamp(ownOf(entry), updatedAtOf(entry.data));
         for (const ts of ownOf(this.queue[i])) own = withStamp(own, ts);
         this.queue[i].own = own;
-      } else if (
-        !this.queueTouched.has(
-          `${entry.uid}\u0000${suppressKey(entry.collection, entry.id)}`,
-        )
-      ) {
-        before.push(entry);
+      } else {
+        const key = `${entry.uid}\u0000${suppressKey(entry.collection, entry.id)}`;
+        // R9-255 (S199) — see `queueFloors`.
+        const floor = this.queueFloors.get(key);
+        if (
+          !this.queueTouched.has(key) &&
+          !(floor !== undefined && updatedAtOf(entry.data) < floor)
+        ) {
+          before.push(entry);
+        }
       }
     }
     this.queue = [...before, ...this.queue];
     this.queueTouched.clear();
+    this.queueFloors.clear();
   }
 
   /**
@@ -3995,6 +4015,15 @@ export class SyncEngine {
       this.dropQueuedOlderThan(adapter.collection, id, {
         updatedAt: Math.min(localTs, remoteTs),
       });
+      // And with the queue not read, the entry on disk too, when it joins
+      // (see `queueFloors`).
+      if ((this.queueUnread || !this.queueHydrated) && this.uid) {
+        const key = `${this.uid}\u0000${suppressKey(adapter.collection, id)}`;
+        const floor = Math.min(localTs, remoteTs);
+        if (floor > (this.queueFloors.get(key) ?? 0)) {
+          this.queueFloors.set(key, floor);
+        }
+      }
 
       // R9-189 — a copy of this device's own is no conflict, within the
       // window too: the echo of a write the queue replaced while it was being

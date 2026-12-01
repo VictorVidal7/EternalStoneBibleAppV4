@@ -18684,5 +18684,169 @@ describe('S199 (R9-705 / R9-255) — la cola sin leer toda la sesión, y el proc
       });
       e.stop();
     });
+
+    /** El proceso siguiente con la cola también sin leer al re-bajar las
+     *  copias: la 1.ª lectura falla, y la cola se lee después (`lecturas`),
+     *  con `antes` corrido antes de soltar la lectura retenida. */
+    async function procesoSiguienteTarde(
+      uid: string,
+      localStore: Map<string, SyncEntity<TestEntity>>,
+      lecturas: Lecturas,
+      antes?: (e: SyncEngine) => void,
+    ) {
+      plazosFalsos();
+      const lect = lecturasDeCola(lecturas);
+      const nuevo = makeAdapter(material);
+      for (const [k, v] of localStore) nuevo.localStore.set(k, v);
+      const e2 = new SyncEngine();
+      e2.register(nuevo.adapter);
+      void e2.start(uid);
+      await drain();
+      await jest.advanceTimersByTimeAsync(START_READ_TIMEOUT_MS);
+      await jest.advanceTimersByTimeAsync(START_RETRY_BASE_DELAY_MS);
+      await drain();
+      await drain();
+      const sinLeer = e2.__getQueueForTests().length;
+      antes?.(e2);
+      await drain();
+      if (lecturas.retener?.length) await lect.soltar();
+      await drain();
+      await drain();
+      await jest.advanceTimersByTimeAsync(5 * 60 * 1000);
+      await drain();
+      await e2.__flushForTests();
+      await drain();
+      await drain();
+      getItemMock.mockImplementation(realGet);
+      jest.useRealTimers();
+      return {e2, local: nuevo.localStore, sinLeer};
+    }
+    /** La relectura del arranque tarda hasta después de re-bajar las copias. */
+    const TARDE: Lecturas = {fallar: [1], retener: [2], resto: 'fallar'};
+    /** Fallan la 1.ª y la 2.ª; la 3.ª, que pide una edición de otro doc, lee. */
+    const TERCERA: Lecturas = {fallar: [1, 2], resto: 'leer'};
+    const editarOtro = (e: SyncEngine) =>
+      e.queueWrite('test', 'z', {value: 'z', updatedAt: Date.now()});
+
+    it.each([
+      ['C1, y el siguiente lee tarde', 'c1t', COLGADA, TARDE],
+      ['C3, y el siguiente lee tarde', 'c3t', FALLAN, TARDE],
+      ['C1, y el siguiente lee a la 3.ª', 'c13', COLGADA, TERCERA],
+      ['C3, y el siguiente lee a la 3.ª', 'c33', FALLAN, TERCERA],
+    ])(
+      '%s: la copia del otro re-bajada con la cola sin leer saca la entrada vieja del disco al leerla',
+      async (_t, tag, lecturas, siguiente) => {
+        const uid = `uid-s199-a-${tag}`;
+        const T = Date.now() - 3 * HORA;
+        const made = await sembrar(uid, T, [['n1', 'vieja', T + MIN]]);
+        await procesoQueMuere({
+          uid,
+          adapter: made.adapter,
+          lecturas,
+          op: () =>
+            fireRemote(uid, [
+              copia('n1', 'del otro', T + 5 * MIN),
+              copia('doc-b', 'b', T + HORA),
+            ]),
+        });
+        const desde = mockDocSets.length;
+        const {e2, local, sinLeer} = await procesoSiguienteTarde(
+          uid,
+          made.localStore,
+          siguiente,
+          siguiente === TERCERA ? editarOtro : undefined,
+        );
+        expect({
+          sinLeer,
+          nube: await nube(uid, ['n1', 'doc-b']),
+          local: local.get('n1')?.value ?? null,
+          subidas: subidasDesde(uid, desde).filter(id => id !== 'z'),
+          conflictos: e2.__getConflictsForTests().length,
+          disco: await realGet(QUEUE),
+        }).toEqual({
+          sinLeer: 0,
+          // Sin el arreglo: la nube «vieja», n1 subida, sin conflicto.
+          nube: {n1: 'del otro', 'doc-b': 'b'},
+          local: 'del otro',
+          subidas: [],
+          conflictos: 0,
+          disco: '[]',
+        });
+        e2.stop();
+      },
+    );
+
+    it.each([
+      [
+        'empate de relojes (sin la cola, la copia del otro no se ve propia: conflicto, como antes)',
+        'empate',
+        5 * MIN,
+        5 * MIN,
+        [['mía', 'del otro']],
+      ],
+      [
+        'la copia del otro más vieja que la edición',
+        'vieja',
+        10 * MIN,
+        5 * MIN,
+        [],
+      ],
+      [
+        'la copia del otro más nueva, dentro de 30 s (conflicto)',
+        'conflicto',
+        5 * MIN,
+        5 * MIN + 10 * 1000,
+        [['mía', 'del otro']],
+      ],
+    ])(
+      'la cola leída tarde no saca una edición propia sin subir: %s',
+      async (_t, tag, mia, delOtro, conflictos) => {
+        const uid = `uid-s199-a-${tag}`;
+        const T = Date.now() - 3 * HORA;
+        const made = await sembrar(uid, T, [['n1', 'mía', T + mia]]);
+        fireRemote(uid, [copia('n1', 'del otro', T + delOtro)]);
+        const desde = mockDocSets.length;
+        const {e2, local} = await procesoSiguienteTarde(
+          uid,
+          made.localStore,
+          TARDE,
+        );
+        expect({
+          subidas: subidasDesde(uid, desde),
+          local: local.get('n1')?.value ?? null,
+          conflictos: e2
+            .__getConflictsForTests()
+            .map(c => [c.localVersion.value, c.remoteVersion.value]),
+        }).toEqual({subidas: ['n1'], local: 'mía', conflictos});
+        e2.stop();
+      },
+    );
+
+    it('la cola leída tarde no saca la entrada de otra cuenta del mismo doc', async () => {
+      const uid = 'uid-s199-a-cuenta';
+      const T = Date.now() - 3 * HORA;
+      const made = await sembrar(uid, T, [['n1', 'vieja', T + MIN]]);
+      const ajena = entrada('uid-s199-a-otra', 'n1', 'ajena', T + MIN);
+      await AsyncStorage.setItem(
+        QUEUE,
+        JSON.stringify([...JSON.parse((await realGet(QUEUE))!), ajena]),
+      );
+      await procesoQueMuere({
+        uid,
+        adapter: made.adapter,
+        lecturas: COLGADA,
+        op: () =>
+          fireRemote(uid, [
+            copia('n1', 'del otro', T + 5 * MIN),
+            copia('doc-b', 'b', T + HORA),
+          ]),
+      });
+      const {e2} = await procesoSiguienteTarde(uid, made.localStore, TARDE);
+      expect({
+        nube: await nube(uid, ['n1']),
+        disco: JSON.parse((await realGet(QUEUE))!),
+      }).toEqual({nube: {n1: 'del otro'}, disco: [ajena]});
+      e2.stop();
+    });
   });
 });
