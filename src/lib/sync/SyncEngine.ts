@@ -1275,13 +1275,20 @@ export class SyncEngine {
 
   /**
    * R9-711 — the provider that owns this engine unmounted. `stop()` closes the
-   * listeners, the periodic flush and NetInfo, and after that this engine
-   * never writes the queue again (see `disposed`). Nothing is lost: every
-   * write of the queue was issued as it changed, so the next engine finds it
-   * on disk (a push taken after this is pushed again by the next engine: the
-   * same payload). `stop()` still writes the own stamps it holds, issued
-   * before the next engine reads them, unless `superseded`: the next engine
-   * mounted first and already read the disk, so this one writes nothing.
+   * listeners, the periodic flush and NetInfo, and `start()` does nothing
+   * until `revive()`. The queue (see `disposed`): until a newer engine is
+   * created, this one still writes it, and the next engine reads it. After
+   * that it writes nothing. What was queued before is on disk (each write was
+   * issued as the queue changed); a push of it the server takes late is
+   * pushed again by the next engine, the same payload. The limit: a write
+   * that reaches this engine after the newer one exists (a caller that
+   * captured it before an await; a write deferred until then, as an
+   * unreadable queue read again) stays in this engine's memory only. Its row
+   * is kept on the device; the cloud gets it when that doc is written again.
+   * `stop()` writes the own stamps and marks it holds, unless `superseded` and
+   * a newer engine exists (it is the instance already). Those are lost then:
+   * the newer one reads the disk in `start()`, maybe already done, and this
+   * write would go over its queue.
    */
   dispose(superseded = false): void {
     if (superseded) this.disposed = true;
@@ -1289,7 +1296,8 @@ export class SyncEngine {
     this.disposed = true;
   }
 
-  /** R9-711 — the same provider mounted again (Fast Refresh): writes again. */
+  /** R9-711 — the same provider mounted again (Fast Refresh, StrictMode):
+   *  writes the queue and starts again. */
   revive(): void {
     this.disposed = false;
   }
