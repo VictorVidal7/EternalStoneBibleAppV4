@@ -650,6 +650,10 @@ export class SyncEngine {
    * written from memory, as before, and the entries on disk are lost. That
    * read is the third (after the hydration and the start), or the second
    * when the write arrives while the one of `start()` is on its way (R9-258).
+   * R9-705 — not while another read of the queue is on its way (one the
+   * deadline of `start()` gave up on): that one may still bring the entries,
+   * and joins (`readQueueAgain`). With one that never comes back, and every
+   * other failing, the queue is not written in the session at all.
    * A read can fail every time (Android reads a value through a
    * `CursorWindow`, 2 MB, and a queue a bulk push filled offline can be
    * bigger): waiting longer kept every later edit off disk, for good, and
@@ -1152,7 +1156,8 @@ export class SyncEngine {
     // R9-705 — every read of local storage below has a deadline: one that
     // never came back kept every listener from attaching, so nothing went up
     // in the session. Past it the start is incomplete, and asks again later
-    // (see `readAtStart`); the queue is never written from memory meanwhile.
+    // (see `readAtStart`); the queue is not written from memory meanwhile,
+    // but for the one way R9-212 allows (see `queueUnread`).
     let droppedWrites = 0;
     for (let attempt = 0; ; attempt++) {
       try {
@@ -1679,7 +1684,8 @@ export class SyncEngine {
         // R9-271 — and read again if it failed, as `start()` does: with no
         // session nothing else asked before the next write, and a process
         // that ended first had this edit in memory only. A read again that
-        // fails gives up nothing (R9-212): the next write's does.
+        // fails gives up nothing (R9-212): the next write's does (R9-705:
+        // not while another read of the queue is on its way).
         if (this.queueUnread) void this.rereadQueue();
       });
     }
@@ -1984,14 +1990,16 @@ export class SyncEngine {
    * come back in time before) asks again: the queue only while it is not
    * read, the marks and the count every time. A read that never comes back
    * would never let the start go on. Asked again, each one still counts once:
-   * the queue joins once (R9-260: whichever read of it is back first, see
-   * `readQueueFirst`), the read again of an unread queue as well
+   * the queue joins once (R9-260: whichever read of it is back first with
+   * it, see `readQueueFirst`), the read again of an unread queue as well
    * (`readQueueAgain`), the marks too (the first back in the session that
    * asked, see `loadMarks`: a late one held a mark dropped since, and hid a
    * real conflict); a late count goes nowhere (its attempt's deadline
    * already passed). Nothing writes the queue while it is not read: an edit
    * made meanwhile waits in memory, and goes to disk with the entries read
-   * (R9-254), never over them.
+   * (R9-254). Over them only as R9-212 allows: the read again an edit waits
+   * for fails, and no other read of the queue is on its way (see
+   * `queueUnread`).
    */
   private async readAtStart(uid: string, again: boolean): Promise<number> {
     if (!again) {
