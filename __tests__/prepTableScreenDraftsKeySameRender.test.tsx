@@ -449,6 +449,93 @@ describe('R9-702 — in the window, the render before compares with what the dis
       RESTORED,
     );
   }, 60000);
+
+  /**
+   * R9-720 (revisor H, caso F2) — the same window, a keystroke: typed on the
+   * text from before the restore, it is a whole section of that text. It was
+   * merged into the restored drafts (same key) and saved over the restored
+   * one. Decided (S197): what the read brought wins; that keystroke is
+   * dropped, and the next one, typed on the restored text, is saved.
+   */
+  it('a restore of the same passage: a keystroke of the render before neither paints nor saves the text from before over the restored one', async () => {
+    const RESTORED = 'Sermón de 3:16, el restaurado';
+    await savePrepNote(
+      KEY_SINGLE,
+      'bigIdea',
+      OF_SINGLE,
+      undefined,
+      'expository',
+    );
+    const realGetPrepNotes = prepNotesStore.getPrepNotes;
+    render(
+      <PremiumProvider>
+        <PrepTableScreen />
+      </PremiumProvider>,
+    );
+    await screen.findByText('Juan 3:16');
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(OF_SINGLE));
+    let release!: () => void;
+    const held = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    let landed = false;
+    jest
+      .spyOn(prepNotesStore, 'getPrepNotes')
+      .mockImplementationOnce(async (key, options) => {
+        const result = await realGetPrepNotes(key, options);
+        await held;
+        landed = true;
+        return result;
+      });
+    await savePrepNote(
+      KEY_SINGLE,
+      'bigIdea',
+      RESTORED,
+      undefined,
+      'expository',
+    );
+    await act(async () => {
+      emitBackupRestored();
+    });
+    expect(bigIdeaOnScreen()).toBe(OF_SINGLE);
+    await act(async () => {
+      release();
+      for (let i = 0; i < 200 && !landed; i++) await Promise.resolve();
+      for (let i = 0; i < 50; i++) await Promise.resolve();
+      // Control: the window. The re-read answered; React has not rendered.
+      expect(landed).toBe(true);
+      expect(bigIdeaOnScreen()).toBe(OF_SINGLE);
+      fireEvent.changeText(screen.getByLabelText(BIG_IDEA), `${OF_SINGLE} x`);
+    });
+    // Pre-fix: «Sermón de 3:16 x» (merged into the restored drafts).
+    expect(bigIdeaOnScreen()).toBe(RESTORED);
+    // The bank sends the save that keystroke left pending (the debounce is
+    // stretched here), and the drafts, and the Mesa stays mounted.
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(BANK_LABEL));
+    });
+    await waitFor(() => expect(mockRouterPush).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await new Promise(r => setTimeout(r, 50));
+    });
+    // Pre-fix: «Sermón de 3:16 x» over the restored text.
+    expect((await realGetPrepNotes(KEY_SINGLE)).sections.bigIdea).toBe(
+      RESTORED,
+    );
+
+    // The next keystroke, typed on the restored text, is saved.
+    const typed = `${RESTORED}, y una tecla`;
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(BIG_IDEA), typed);
+    });
+    expect(bigIdeaOnScreen()).toBe(typed);
+    await act(async () => {
+      screen.unmount();
+    });
+    await waitFor(async () =>
+      expect((await realGetPrepNotes(KEY_SINGLE)).sections.bigIdea).toBe(typed),
+    );
+  }, 60000);
 });
 
 /**
