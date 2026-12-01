@@ -65,6 +65,7 @@ import {BIBLE_VERSIONS} from '../constants/bible';
 import type {Favorite} from '../context/FavoritesContext';
 import type {ReaderPreferences} from '../context/ReaderPreferencesContext';
 import {isColorTheme} from '../hooks/useTheme';
+import {isMembershipMapText} from '../context/TogetherContext';
 import {
   AchievementService,
   type AchievementBackupData,
@@ -209,6 +210,9 @@ export const LOCAL_BACKUP_KEYS: readonly string[] = [
 const LOCAL_VALUE_USABLE: Readonly<Record<string, (v: string) => boolean>> = {
   '@app_language': v => v === 'es' || v === 'en',
   '@bible_version': v => BIBLE_VERSIONS.some(b => b.id === v),
+  // R9-742 — a `null` here made every reader of the groups throw (Home on
+  // every launch); a map with one entry of another shape is not this app's.
+  '@together_groups': isMembershipMapText,
 };
 
 /** Every AsyncStorage key the backup carries, for the coverage test. */
