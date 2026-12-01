@@ -15,6 +15,7 @@ import * as path from 'path';
 import {getBookByName} from '../src/constants/bible';
 import {getBookIntro} from '../src/constants/book-intros';
 import {BIBLE_FACTS} from '../src/features/study/bibleFacts';
+import {CHRIST_CONNECTIONS} from '../src/features/study/christConnections';
 import {translations} from '../src/i18n/translations';
 
 const seed = new DatabaseSync(
@@ -290,5 +291,24 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
     expect(quotedIn('the LORD’s «new every morning» mercy')).toEqual([
       'new every morning',
     ]);
+  });
+
+  describe('Cristo en este pasaje, `lamentations-3-23`: la nota cita su propio versículo, Lm 3:23', () => {
+    it('control: la tarjeta es la de Lamentaciones 3:23', () => {
+      const entry = CHRIST_CONNECTIONS.find(c => c.id === 'lamentations-3-23');
+      expect(entry?.ref).toBe('Lamentations/3/23');
+    });
+
+    it.each(['es', 'en'] as const)(
+      '%s: lo entrecomillado es el literal de Lm 3:23, con su puntuación',
+      lang => {
+        const note =
+          translations[lang].christConnections.notes['lamentations-3-23'];
+        const cited = verse(VERSION[lang], 25, 3, 23);
+        expect(quotedIn(note)).toHaveLength(1);
+        const notLiteral = quotedIn(note).filter(f => !isLiteral(f, cited));
+        expect(notLiteral).toEqual([]);
+      },
+    );
   });
 });

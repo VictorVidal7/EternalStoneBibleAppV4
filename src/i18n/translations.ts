@@ -8393,7 +8393,7 @@ export const translations = {
         'lamentations-3-22':
           "The LORD's mercies never come to an end. That faithfulness became flesh: grace and truth came through Jesus Christ.",
         'lamentations-3-23':
-          '"They are new every morning; great is your faithfulness." The unchanging faithfulness of God shines in Christ, the same yesterday, today, and forever.',
+          '"They are new every morning. Great is your faithfulness." The unchanging faithfulness of God shines in Christ, the same yesterday, today, and forever.',
         'micah-6-8':
           'To do justice, love mercy, and walk humbly with God: what the LORD requires, Jesus lived perfectly. "I desire mercy, and not sacrifice," He said.',
         'matthew-11-28':
