@@ -235,8 +235,13 @@ type HeldPlan =
       days: Map<number, boolean>;
       startedAt?: string;
       entry: PlanProgress;
+      before: PlanProgress | undefined;
     }
-  | {kind: 'restoredWins'; entry: PlanProgress | null};
+  | {
+      kind: 'restoredWins';
+      entry: PlanProgress | null;
+      before: PlanProgress | undefined;
+    };
 
 /** Records in `held` what took a plan's entry from `before` to `after`. */
 function holdPlanEdit(
@@ -246,16 +251,23 @@ function holdPlanEdit(
   after: PlanProgress | undefined,
 ) {
   const rec = held.get(id);
+  // The entry from before the window: the first edit's, kept for good.
+  const first = rec ? rec.before : before;
   if (
     rec?.kind === 'restoredWins' ||
     !after ||
     before?.customDuration !== after.customDuration ||
     (before?.startedAt && before.startedAt !== after.startedAt)
   ) {
-    held.set(id, {kind: 'restoredWins', entry: after ?? null});
+    held.set(id, {kind: 'restoredWins', entry: after ?? null, before: first});
     return;
   }
-  const marks: HeldPlan = rec ?? {kind: 'days', days: new Map(), entry: after};
+  const marks: HeldPlan = rec ?? {
+    kind: 'days',
+    days: new Map(),
+    entry: after,
+    before: first,
+  };
   marks.entry = after;
   const was = new Set(before?.completedDays ?? []);
   const now = new Set(after.completedDays);
@@ -265,13 +277,35 @@ function holdPlanEdit(
   held.set(id, marks);
 }
 
+/** Whether two entries hold the same progress (both absent: true). */
+function sameEntry(a: PlanProgress | undefined, b: PlanProgress | undefined) {
+  if (!a || !b) return a === b;
+  return (
+    a.startedAt === b.startedAt &&
+    a.completedAt === b.completedAt &&
+    a.customDuration === b.customDuration &&
+    a.completedDays.length === b.completedDays.length &&
+    a.completedDays.every((day, i) => day === b.completedDays[i])
+  );
+}
+
+/**
+ * Whether the entry edited in the window stands over what the reload read:
+ * when it read none (a plan the backup lacks), or the very entry from before
+ * the window (the backup did not write the map, wrote one that is not a map,
+ * or its `multiSet` failed): nothing was restored for that plan.
+ */
+function editedStands(restored: PlanProgress | undefined, rec: HeldPlan) {
+  return !restored || sameEntry(restored, rec.before);
+}
+
 /** The entry for a plan once `rec` is laid over `restored` (undefined: none). */
 function layHeldPlan(
   id: string,
   restored: PlanProgress | undefined,
   rec: HeldPlan,
 ): PlanProgress | undefined {
-  if (!restored) return rec.entry ?? undefined;
+  if (!restored || editedStands(restored, rec)) return rec.entry ?? undefined;
   if (rec.kind === 'restoredWins') return restored;
   // The days were marked over the edited entry's duration: over another one
   // their numbers are other chapters, and laid there they filled days never

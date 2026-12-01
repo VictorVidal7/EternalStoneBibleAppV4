@@ -558,6 +558,90 @@ describe('R9-284: ReadingPlanProgressContext', () => {
     },
   );
 
+  it.each([
+    ['sin planes', 'multiSet en vuelo'],
+    ['sin planes', 'turno'],
+    ['planes []', 'multiSet en vuelo'],
+    ['planes []', 'turno'],
+    ['multiSet rechaza', 'multiSet en vuelo'],
+    ['multiSet rechaza', 'turno'],
+  ] as const)(
+    'si la recarga lee la entrada de antes, queda la editada (respaldo %s, %s)',
+    async (respaldoTrae, caso) => {
+      // En disco, nt-30 con 1 a 5, psalms-30 con 1 y 2, e iam-7 con el 1.
+      // El respaldo no deja nada en la clave de los planes: no la trae, la
+      // trae `[]` (no es un mapa), o su `multiSet` rechaza (y trae otro
+      // nt-30). Durante el respaldo se borra nt-30, se reinicia psalms-30,
+      // y en iam-7 se marca el dia 2 y despues se reinicia.
+      const R2 = '2025-12-01T00:00:00.000Z';
+      AS.__INTERNAL_MOCK_STORAGE__['@reading_plan_progress'] = JSON.stringify({
+        'nt-30': {completedDays: [1, 2, 3, 4, 5], startedAt: R},
+        'psalms-30': {completedDays: [1, 2], startedAt: R},
+        'iam-7': {completedDays: [1], startedAt: R},
+      });
+      render(
+        <ReadingPlanProgressProvider>
+          <Capture />
+        </ReadingPlanProgressProvider>,
+      );
+      await vueltas();
+      const user =
+        respaldoTrae === 'sin planes'
+          ? {}
+          : respaldoTrae === 'planes []'
+            ? {readingPlanProgress: []}
+            : {
+                readingPlanProgress: {
+                  'nt-30': {completedDays: [1, 2, 3, 4, 5, 6], startedAt: R2},
+                },
+              };
+      const ms = AS.multiSet.getMockImplementation()!;
+      if (respaldoTrae === 'multiSet rechaza') {
+        AS.multiSet.mockImplementation(
+          (pairs: Array<[string, string]>, cb?: unknown) => {
+            if (pairs.length < 2) return ms(pairs, cb);
+            respaldoPedido = true;
+            const retener = retenerRespaldo;
+            return encolar(async () => {
+              if (retener) await retener;
+              throw new Error('lleno');
+            });
+          },
+        );
+      }
+      try {
+        await respaldoConEdicion(
+          caso,
+          respaldo(user, {chapterProgressMap: {John: {'3': 100}}}),
+          async () => {
+            await plan!.clearPlanProgress('nt-30');
+            await plan!.restartPlan('psalms-30');
+            await plan!.toggleDay('iam-7', 2);
+            await plan!.restartPlan('iam-7');
+          },
+        );
+      } finally {
+        AS.multiSet.mockImplementation(ms);
+      }
+      await vueltas();
+
+      // Con `restoredWins` para cualquier entrada leida, la recarga traia
+      // la entrada de antes: nt-30 volvia con 1 a 5, psalms-30 con 1 y 2 e
+      // iam-7 con el 1, como si el usuario no hubiera borrado ni reiniciado.
+      const reiniciado = {
+        completedDays: [],
+        startedAt: expect.not.stringMatching(R),
+      };
+      expect({
+        progreso: JSON.parse(disco('@reading_plan_progress')!),
+        nt30: plan!.getCompletedDays('nt-30'),
+      }).toEqual({
+        progreso: {'psalms-30': reiniciado, 'iam-7': reiniciado},
+        nt30: [],
+      });
+    },
+  );
+
   it.each(['multiSet en vuelo', 'turno'] as const)(
     'con otra duracion en el respaldo, los dias marcados no se ponen (%s)',
     async caso => {
