@@ -547,6 +547,22 @@ export default function PrepTableScreen() {
    * what was typed, which stayed on disk in a section no longer shown.
    */
   const templatePassageRef = useRef<string | null>(null);
+  /**
+   * R9-721 vecino — the passage (and account) whose template on screen the
+   * user picked since a read last set it. A re-read put an empty range's
+   * notes on screen while its `load()` was out; the user picked «narrativa»
+   * and typed in «Tensión»; the load then set the default template: the
+   * screen went back to expository, the disk kept the text under narrative,
+   * and what was typed was no longer shown. The load keeps the template on
+   * screen for this passage and account, as it keeps the drafts typed on
+   * them (R9-713). Typing alone needs no mark: the template on screen is
+   * the one the re-read read from the same disk the load reads, and the
+   * debounce writes it.
+   */
+  const templateTouchedRef = useRef<{
+    key: string | null;
+    account: number;
+  } | null>(null);
   // This entry's own ordered section-id list + which of its ids plays
   // "interpretation"'s role — every call site below resolves through these
   // two instead of importing `PREP_SECTIONS` directly, so a template choice
@@ -856,8 +872,20 @@ export default function PrepTableScreen() {
         // passageKey than before (the range stepper just moved), so it
         // resolves to THAT entry's own stored template — never carries over
         // a stale pick.
-        setTemplate(saved.template ?? DEFAULT_PREP_TEMPLATE);
-        templatePassageRef.current = table.passageKey;
+        // R9-721 vecino — unless the user picked this passage's template on
+        // screen since a read set it (see `templateTouchedRef`): what is
+        // typed under it is saved with it, so the screen and the disk agree.
+        const touched = templateTouchedRef.current;
+        const keepTemplate =
+          templatePassageRef.current === table.passageKey &&
+          touched !== null &&
+          touched.key === table.passageKey &&
+          touched.account === account;
+        if (!keepTemplate) {
+          setTemplate(saved.template ?? DEFAULT_PREP_TEMPLATE);
+          templatePassageRef.current = table.passageKey;
+          templateTouchedRef.current = null;
+        }
       }
       setVersionLabel(versionAbbrev(version));
       setLoadedLangVersion(version);
@@ -1002,6 +1030,7 @@ export default function PrepTableScreen() {
           if (templatePassageRef.current !== key) {
             setTemplate(saved.template ?? DEFAULT_PREP_TEMPLATE);
             templatePassageRef.current = key;
+            templateTouchedRef.current = null;
           } else if (saved.template) setTemplate(saved.template);
           // R9-702 (revisor I) — and the self-review: signing in keeping the
           // local Mesa joins it into the account's AFTER the account change
@@ -1560,10 +1589,16 @@ export default function PrepTableScreen() {
               account: accountRun,
               synced: syncedFrom(key, saved),
             });
+            // R9-721 vecino (revisor 12) — a pick made on the drafts this
+            // restore replaced is let go: the load that lands next sets the
+            // restored entry's template (stored, or the default), not the
+            // pick over prose that may sit in a section it hides.
+            templateTouchedRef.current = null;
             // R9-721 — the same rule as the focus re-read.
             if (templatePassageRef.current !== key) {
               setTemplate(saved.template ?? DEFAULT_PREP_TEMPLATE);
               templatePassageRef.current = key;
+              templateTouchedRef.current = null;
             } else if (saved.template) setTemplate(saved.template);
           })
           // The store logged it; the fields keep what they show (R9-600).
@@ -3052,6 +3087,11 @@ export default function PrepTableScreen() {
                             onPress={() => {
                               haptics.tap();
                               setTemplate(id);
+                              // R9-721 vecino — see `templateTouchedRef`.
+                              templateTouchedRef.current = {
+                                key: templatePassageRef.current,
+                                account: accountRunRef.current,
+                              };
                             }}
                             accessibilityRole="button"
                             accessibilityState={{selected: isSelected}}

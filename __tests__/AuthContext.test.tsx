@@ -42,6 +42,7 @@ let mockEngineStub: {
   adoptHeldWrites?: jest.Mock;
   stop?: jest.Mock;
   forgetStoreOwner?: jest.Mock;
+  forgetAccount?: jest.Mock;
 } | null = null;
 const mockDeleteAllCloudData = jest.fn().mockResolvedValue(undefined);
 jest.mock('@lib/sync', () => ({
@@ -1283,6 +1284,7 @@ describe('R9-38 — deleteAccount', () => {
       adoptHeldWrites: jest.fn(),
       stop: jest.fn(),
       forgetStoreOwner: jest.fn(),
+      forgetAccount: jest.fn(async () => {}),
     };
     mockEngineStub = engine;
     await AsyncStorage.setItem('@local_store_owner_uid', 'ana-uid');
@@ -1317,6 +1319,7 @@ describe('R9-38 — deleteAccount', () => {
       adoptHeldWrites: jest.fn(),
       stop: jest.fn(),
       forgetStoreOwner: jest.fn(),
+      forgetAccount: jest.fn(async () => {}),
     };
     const P = 'John/3/16-21';
     await AsyncStorage.setItem('@local_store_owner_uid', 'ana-uid');
@@ -1380,6 +1383,7 @@ describe('R9-59 — la Mesa por cuenta, desde AuthProvider', () => {
       adoptHeldWrites: jest.fn(),
       stop: jest.fn(),
       forgetStoreOwner: jest.fn(),
+      forgetAccount: jest.fn(async () => {}),
     };
     mockEngineStub = engine;
     return engine;

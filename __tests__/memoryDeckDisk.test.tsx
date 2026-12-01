@@ -953,11 +953,17 @@ describe('R9-282 — un borrado remoto de verdad con el mazo sin leer se anota',
     const carga = puerta();
     mazo(0, [carga.p]);
     montar();
+    // R9-596 — el borrado resuelve cuando el disco ya no tiene a John: tras la
+    // carga y su escritura.
+    let borrado = 'pendiente';
     await act(async () => {
-      await mockAdapter!.applyRemoteDelete('John/3/16');
+      void mockAdapter!
+        .applyRemoteDelete('John/3/16')
+        .then(() => (borrado = 'resolvio'));
       await new Promise(r => setTimeout(r, 0));
     });
     const hidratadoAlBorrar = ctx!.hydrated;
+    const borradoAntesDeLeer = borrado;
     await act(async () => {
       carga.abrir();
       await new Promise(r => setTimeout(r, 0));
@@ -968,10 +974,14 @@ describe('R9-282 — un borrado remoto de verdad con el mazo sin leer se anota',
     // lectura traia a John de vuelta (el motor ya lo dio por asentado).
     expect({
       hidratadoAlBorrar,
+      borradoAntesDeLeer,
+      borrado,
       pantalla: pantalla(),
       disco: Object.keys(disco()!),
     }).toEqual({
       hidratadoAlBorrar: false, // CONTROL: la carga seguia en vuelo
+      borradoAntesDeLeer: 'pendiente',
+      borrado: 'resolvio',
       pantalla: ['Luke/2/1'],
       disco: ['Luke/2/1'],
     });
@@ -981,16 +991,21 @@ describe('R9-282 — un borrado remoto de verdad con el mazo sin leer se anota',
     mazo(1);
     montar();
     await tick();
+    // R9-596 — resuelve tras la relectura y la escritura que la sigue.
+    let borrado = 'pendiente';
     await act(async () => {
-      await mockAdapter!.applyRemoteDelete('John/3/16');
+      void mockAdapter!
+        .applyRemoteDelete('John/3/16')
+        .then(() => (borrado = 'resolvio'));
       await new Promise(r => setTimeout(r, 0));
     });
     await tick();
     await tick();
 
     // Sin R9-282, ni se anotaba ni releia: John seguia en el disco.
-    expect({lecturas, disco: Object.keys(disco()!)}).toEqual({
+    expect({lecturas, borrado, disco: Object.keys(disco()!)}).toEqual({
       lecturas: 2, // CONTROL: el borrado releyo
+      borrado: 'resolvio',
       disco: ['Luke/2/1'],
     });
   });

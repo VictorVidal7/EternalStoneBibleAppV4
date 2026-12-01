@@ -24,6 +24,7 @@ import {
   ActivityIndicator,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
 } from 'react-native';
 import type {PurchasesPackage} from 'react-native-purchases';
 import {Ionicons} from '@expo/vector-icons';
@@ -35,6 +36,7 @@ import {ToastHost} from '@context/ToastLayer';
 import {usePremium} from '@context/PremiumContext';
 import {haptics} from '@lib/haptics';
 import {focusTrapProps, a11yHiddenProps} from '@lib/a11y/focusTrap';
+import {scaledFontSize} from '@lib/a11y/fontScale';
 import {
   isBillingAvailable,
   getUnlockPackages,
@@ -70,6 +72,17 @@ type SheetState =
 
 export const OfferingSheet: React.FC<Props> = ({visible, onClose}) => {
   const {colors} = useTheme();
+  // R9-676 — on the device a fixed `lineHeight` does not obey
+  // `maxFontSizeMultiplier`: at the system font's maximum (2.0) the intro's
+  // letter stopped at the compact cap (1.2×) but its lines went from 20 to
+  // ~34 dp (the legend, 17 to ~29), and that air took the extras' height.
+  // These long texts are drawn at sizes computed here, letter AND line with
+  // the same compact cap, so the line grows with the letter and no further.
+  const {fontScale} = useWindowDimensions();
+  const compactText = (size: number, lineHeight: number) => ({
+    fontSize: scaledFontSize(size, fontScale, 'compact'),
+    lineHeight: scaledFontSize(lineHeight, fontScale, 'compact'),
+  });
   const {t} = useLanguage();
   const toast = useToast();
   const {isPremium, isLoading: premiumLoading} = usePremium();
@@ -338,7 +351,12 @@ export const OfferingSheet: React.FC<Props> = ({visible, onClose}) => {
               </AppText>
               <AppText
                 scaleRole="compact"
-                style={[styles.extraText, {color: colors.textSecondary}]}>
+                allowFontScaling={false}
+                style={[
+                  styles.extraText,
+                  compactText(fontSizes.sm, 19),
+                  {color: colors.textSecondary},
+                ]}>
                 {extra.desc}
               </AppText>
             </View>
@@ -521,7 +539,12 @@ export const OfferingSheet: React.FC<Props> = ({visible, onClose}) => {
                 </AppText>
                 <AppText
                   scaleRole="compact"
-                  style={[styles.intro, {color: colors.textSecondary}]}>
+                  allowFontScaling={false}
+                  style={[
+                    styles.intro,
+                    compactText(fontSizes.sm, 20),
+                    {color: colors.textSecondary},
+                  ]}>
                   {t.offering.sheetIntro}
                 </AppText>
 
@@ -594,12 +617,22 @@ export const OfferingSheet: React.FC<Props> = ({visible, onClose}) => {
 
               <AppText
                 scaleRole="compact"
-                style={[styles.legend, {color: colors.textTertiary}]}>
+                allowFontScaling={false}
+                style={[
+                  styles.legend,
+                  compactText(fontSizes.xs, 17),
+                  {color: colors.textTertiary},
+                ]}>
                 {t.offering.legend}
               </AppText>
               <AppText
                 scaleRole="compact"
-                style={[styles.legend, {color: colors.textTertiary}]}>
+                allowFontScaling={false}
+                style={[
+                  styles.legend,
+                  compactText(fontSizes.xs, 17),
+                  {color: colors.textTertiary},
+                ]}>
                 {t.offering.transparency}
               </AppText>
 

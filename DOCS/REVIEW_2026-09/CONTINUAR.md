@@ -181,9 +181,14 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
    abiertos de 730. En `main` (merge `a52558fa`, HEAD del código `d14a470d`; push con el OK de Victor, CI verde en
    Linux: run 46531694672, 585 suites, 6909 pruebas y 1 saltada). Cierre en la 196b (ramas y worktrees borrados).
    Lo vivo: `detail/PENDIENTES-EN-VIVO.md`, «De la ola 5b».
-5. **Sigue la 194f** (emulador, con Victor; `_scratch/S194f-PROMPT.md`). Con P1 + P2 = 4 y los cuatro esperando
-   aparato o cuenta (§7, «Cómo se baja de acá a cero»), lo que queda es la 194f y **una ola de los P3 abiertos** (45
-   más 2 sin verificar), triados por área (`detail/S194-triaje-p3.md` como base).
+5. ~~**La ola 6**~~ Hecha en la 197 (`detail/S197-ola6.md`; 2026-11-30, el mismo chat que la 196b): unos 70 agentes
+   Opus `high` a pedido de Victor (y Victor levantó para esta ola la regla «sync solo por un P2»). Cierran el P2
+   `R9-663` (con `R9-689`) y 24 P3; 23 hallazgos nuevos (`R9-731`..`R9-753`), entre ellos cuatro P2 abiertos de los
+   barridos y sondas (`R9-740`..`R9-743`). **P1 + P2 = 7**; 45 abiertos de 753. En `fix/s197-ola6` (HEAD del código
+   `fdd4685a`; `npm run validate` verde: 594 suites, 7018 pruebas); el merge a `main` y el push, con el OK de Victor.
+   **Diez ramas listas NO entraron** (cinco bloqueadas por su revisor, cinco sin revisor): §3 del detalle.
+6. **Sigue la 198** (`_scratch/S198-PROMPT.md`): revisar y mergear las ramas que no entraron, y arreglar los P2 nuevos
+   (`R9-740`..`R9-743`). Después, la 194f (emulador, con Victor; `_scratch/S194f-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -646,6 +651,12 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Sync en la ola 6 (Victor, 2026-11-30, S197):** la regla del 2026-11-29 («sync no se toca más salvo por un P2 o
+  por lo que mida el emulador») se LEVANTÓ para la ola 6 a pedido de Victor («Sí, todos»), con revisor por carril.
+  Para la 198 sigue levantada para terminar las ramas de la ola 6 (`detail/S197-ola6.md` §3); para trabajo nuevo de
+  sync, preguntar. Victor pide «muchísimos agentes Opus»: el tope duro es 20 a la vez
+  (`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`); el techo sin corte por uso, 11.
 
 - **El método rápido (Victor, 2026-11-26, tras la 188: «hay que aplicar todo… avanzar muchísimo mejor y con un
   método súper óptimo»; diseñado con el asesor).** Por qué: la tanda 3 costó cinco sesiones para seis P2; el ritmo
@@ -1701,6 +1712,11 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **Decidido por delegación en la 197** (reversible; Victor puede cambiarlo): ver `detail/S197-ola6.md` §4
+  (`R9-727` radios, `R9-717`, `R9-663` marcas en disco, `R9-692` dueño por disco y `AuthContext`, `R9-735`, `R9-720`,
+  `R9-705`, las propuestas de `R9-126` y dónde va `R9-205`). Para Victor, sin urgencia: la severidad de `R9-750` (letra
+  roja web sobre texto viejo: P3 o P2 por fidelidad) y `R9-753` (dos licencias; legal).
 
 - **CONTESTADO POR DELEGACIÓN (Victor, 2026-11-30, al cerrar la 195: «Todo lo que espera de mí lo dejo a tu mejor
   consideración»).** Lo decidió el orquestador; cada punto lleva su porqué y Victor puede cambiarlo. Las siete
