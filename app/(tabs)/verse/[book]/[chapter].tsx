@@ -143,6 +143,11 @@ import {
   buildPassageReference,
 } from '@lib/reading/passageReference';
 import {hitSlopToMinTarget} from '@lib/a11y/touchTarget';
+import {
+  firstReadableInk,
+  readableAccentInk,
+  tintOver,
+} from '@/styles/readableInk';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useWindowDimensions} from 'react-native';
 
@@ -159,6 +164,11 @@ const DEFAULT_VERSE_ROW_HEIGHT_ESTIMATE = 60;
 // chapter) — mirrors the existing deep-link arrival-scroll retry shape below.
 const SELECTION_BAR_SCROLL_RETRY_MS = 80;
 const SELECTION_BAR_SCROLL_MAX_ATTEMPTS = 10;
+// Alpha (two hex digits appended to `primary`) of the selected row's tint and
+// of the «you arrived here» row's tint — one source for the paint AND for the
+// ground the row's inks are chosen against (R9-756 vecino).
+const SELECTED_ROW_TINT = '26';
+const ARRIVED_ROW_TINT = '1A';
 
 export default function VerseReadingScreen() {
   const router = useRouter();
@@ -710,6 +720,59 @@ export default function VerseReadingScreen() {
     verseHighlight: themedColors.primaryLight || 'rgba(74, 144, 226, 0.15)',
     warning: colors.warning,
   };
+  // R9-756 — the accent ink of an idle verse number and of a reference link
+  // (no highlight underneath): the first of `primary`, `primaryDark`, `text`
+  // that reaches 4.5:1 on the reading ground. `primary` alone measured 3.30
+  // (forest light), 3.56 (sunset light), 3.41 (paper); `primaryDark` alone
+  // falls to 3.08 on dark themes. `text` always clears it.
+  const accentInk = readableAccentInk(
+    effectiveColors,
+    effectiveColors.background,
+  );
+  // R9-755 — the speaker icon of the verse being read (no highlight
+  // underneath) is what marks it: its text and number keep `text` (R9-728),
+  // so it must reach 3:1 (WCAG 1.4.11) on the row. `audioHighlight` where it
+  // does; else the accent ink. The legacy gold measured 2.00:1 on every
+  // light app theme under «system».
+  const readIconInk = firstReadableInk(
+    [effectiveColors.audioHighlight],
+    effectiveColors.background,
+    accentInk,
+    3,
+  );
+  // R9-756 vecino — the selected row (tint `primary` + SELECTED_ROW_TINT) and
+  // the «you arrived here» row (+ ARRIVED_ROW_TINT, which wins when both, as
+  // in the row's style) are not the reading ground: there `primary` measured
+  // 3.86 (sepia), 4.05 (arena light), 4.49 (forest light, arrived) and the
+  // selected text in `primaryDark` 2.53 (zafiro dark), 2.76 (celestial
+  // dark). So each ink is chosen against the row's own ground: the accent ink
+  // as above, and the selected text `primaryDark`, else `primary`, else
+  // `text` (which clears 4.5:1 on both tints in every theme).
+  const selectedRowGround = tintOver(
+    effectiveColors.primary,
+    SELECTED_ROW_TINT,
+    effectiveColors.background,
+  );
+  const arrivedRowGround = tintOver(
+    effectiveColors.primary,
+    ARRIVED_ROW_TINT,
+    effectiveColors.background,
+  );
+  const selectedAccentInk = readableAccentInk(
+    effectiveColors,
+    selectedRowGround,
+  );
+  const arrivedAccentInk = readableAccentInk(effectiveColors, arrivedRowGround);
+  const selectedTextInk = firstReadableInk(
+    [effectiveColors.primaryDark, effectiveColors.primary],
+    selectedRowGround,
+    effectiveColors.text,
+  );
+  const arrivedSelectedTextInk = firstReadableInk(
+    [effectiveColors.primaryDark, effectiveColors.primary],
+    arrivedRowGround,
+    effectiveColors.text,
+  );
 
   // Whether the *reading* surface is dark. Drives the floating selection bar
   // so its `effectiveColors.text` stays legible when the reading theme
@@ -2671,17 +2734,31 @@ export default function VerseReadingScreen() {
               // takes the reading theme's own `text` ink, not
               // `audioHighlight`: gold on the reading ground measured 2.00:1
               // («system», every light app theme), 4.19 paper, 4.17 musgo.
-              // What still marks it: the speaker icon and the underlined
-              // karaoke word (only while the voice engine reports words).
+              // What still marks it: the speaker icon, 3:1 or more on the row
+              // (`readIconInk`, R9-755), and the underlined karaoke word
+              // (only while the voice engine reports words).
               // The row's gold tint (`verseBeingRead`) is nearly invisible
               // (1.04-1.13 against a quiet row; revisor K2, S198).
+              // R9-756 vecino — the accent ink (number, link, companion
+              // label) on THIS row's ground, with the row style's own
+              // precedence: being read (gold tint over the reading ground) >
+              // arrived > selected > the reading ground.
+              const rowAccentInk = isBeingRead
+                ? accentInk
+                : isHighlighted
+                  ? arrivedAccentInk
+                  : isSelected
+                    ? selectedAccentInk
+                    : accentInk;
               const textStyle = {
                 color: userHighlight
                   ? effectiveColors.onHighlight
                   : isBeingRead
                     ? effectiveColors.text
                     : isSelected
-                      ? effectiveColors.primaryDark
+                      ? isHighlighted
+                        ? arrivedSelectedTextInk
+                        : selectedTextInk
                       : effectiveColors.text,
                 fontSize,
                 lineHeight: fontSize * readerPrefs.lineHeightMultiplier,
@@ -2730,7 +2807,7 @@ export default function VerseReadingScreen() {
                   ? effectiveColors.onHighlight
                   : isBeingRead
                     ? effectiveColors.text
-                    : effectiveColors.primary,
+                    : rowAccentInk,
                 fontFamily: readerFontFamilyBold,
               };
 
@@ -2805,11 +2882,13 @@ export default function VerseReadingScreen() {
                     // wins; the primary alpha (26/1A) matches the old 15%/10%.
                     isSelected && styles.verseSelected,
                     isSelected && {
-                      backgroundColor: effectiveColors.primary + '26',
+                      backgroundColor:
+                        effectiveColors.primary + SELECTED_ROW_TINT,
                     },
                     isHighlighted && styles.verseHighlighted,
                     isHighlighted && {
-                      backgroundColor: effectiveColors.primary + '1A',
+                      backgroundColor:
+                        effectiveColors.primary + ARRIVED_ROW_TINT,
                       borderLeftColor: effectiveColors.primary,
                     },
                     isBeingRead && styles.verseBeingRead,
@@ -2886,7 +2965,7 @@ export default function VerseReadingScreen() {
                           color={
                             userHighlight
                               ? effectiveColors.onHighlight
-                              : effectiveColors.audioHighlight
+                              : readIconInk
                           }
                         />
                       </View>
@@ -3042,7 +3121,7 @@ export default function VerseReadingScreen() {
                           // not in all (midnight light: none).
                           const linkColor = userHighlight
                             ? effectiveColors.onHighlight
-                            : effectiveColors.primary;
+                            : rowAccentInk;
                           const runs = redLetterSpans?.length
                             ? mergeRedLetterSpans(
                                 verse.text,
@@ -3091,6 +3170,16 @@ export default function VerseReadingScreen() {
                             v => v.verse === verse.verse,
                           );
                           if (!companion) return null;
+                          // R9-756 vecino — the companion's label (10 px
+                          // bold) is text: the row's accent ink, and over a
+                          // highlight the verse's own `onHighlight`, like the
+                          // number. In `primary` it measured 3.30 (forest
+                          // light), 3.56 (sunset light), 3.41 (paper) on a
+                          // quiet row, and under 4.5:1 on some swatch in
+                          // every theme (night on yellow 2.02).
+                          const companionLabelInk = userHighlight
+                            ? effectiveColors.onHighlight
+                            : rowAccentInk;
                           if (dualColumns) {
                             return (
                               <View
@@ -3102,7 +3191,7 @@ export default function VerseReadingScreen() {
                                 <Text
                                   style={[
                                     styles.sideBySideLabel,
-                                    {color: effectiveColors.primary},
+                                    {color: companionLabelInk},
                                   ]}>
                                   {secondaryVersion.abbreviation}
                                 </Text>
@@ -3134,7 +3223,7 @@ export default function VerseReadingScreen() {
                               <Text
                                 style={[
                                   styles.sideBySideLabel,
-                                  {color: effectiveColors.primary},
+                                  {color: companionLabelInk},
                                 ]}>
                                 {secondaryVersion.abbreviation}
                               </Text>

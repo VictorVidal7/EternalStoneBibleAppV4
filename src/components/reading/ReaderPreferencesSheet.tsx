@@ -43,6 +43,7 @@ import {
   resolveReaderTheme,
   isReaderThemeUnlocked,
 } from '../../styles/readerThemes';
+import {readableAccentInk} from '../../styles/readableInk';
 import {
   READER_TYPEFACES,
   READER_FONT_FAMILY_ORDER,
@@ -170,6 +171,13 @@ export const ReaderPreferencesSheet: React.FC<ReaderPreferencesSheetProps> = ({
   const previewColors = useMemo(
     () => resolveReaderTheme(colors, preferences.theme, isDark),
     [colors, preferences.theme, isDark],
+  );
+  // R9-756 vecino — the preview's verse number takes the reader's own accent
+  // ink (`primary` where it reaches 4.5:1 on the reading ground, else
+  // `primaryDark`, else `text`), so it reads and matches the reader.
+  const previewNumberInk = readableAccentInk(
+    previewColors,
+    previewColors.background,
   );
 
   // Right-edge anti-clip reserve — same fontSize-derived gutter as the real
@@ -376,7 +384,7 @@ export const ReaderPreferencesSheet: React.FC<ReaderPreferencesSheetProps> = ({
                 style={[
                   styles.previewNumber,
                   {
-                    color: previewColors.primary,
+                    color: previewNumberInk,
                     fontFamily: previewFontFamilyBold,
                   },
                 ]}>

@@ -15,7 +15,7 @@
  * stub value whose word boundary the REAL `KaraokeText` reads), the reader's
  * other sheets, and the contexts this does not read.
  */
-import {act, render} from '@testing-library/react-native';
+import {act, fireEvent, render} from '@testing-library/react-native';
 import {StyleSheet} from 'react-native';
 
 type Row = {
@@ -63,12 +63,14 @@ jest.mock('../src/lib/sync', () => {
   return {getSyncEngine: () => engine};
 });
 
+// mockParams.verse: the verse the reader was opened at («you arrived here»).
+// eslint-disable-next-line no-var
+var mockParams: Record<string, string> = {book: 'Juan', chapter: '3'};
 jest.mock('expo-router', () => {
   const router = {push: jest.fn(), replace: jest.fn(), back: jest.fn()};
-  const params = {book: 'Juan', chapter: '3'};
   return {
     useRouter: () => router,
-    useLocalSearchParams: () => params,
+    useLocalSearchParams: () => mockParams,
     useFocusEffect: () => undefined,
     Stack: {Screen: () => null},
   };
@@ -97,15 +99,27 @@ jest.mock('@lib/haptics', () => ({
     selection: jest.fn(),
   },
 }));
+// mockWithCompanion: a second installed version (KJV), so side by side has a
+// companion to show.
+// eslint-disable-next-line no-var
+var mockWithCompanion = false;
 jest.mock('@hooks/useBibleVersion', () => {
+  const rvr = {
+    id: 'RVR1960',
+    language: 'es',
+    name: 'RVR1960',
+    abbreviation: 'RVR1960',
+  };
+  const both = [
+    rvr,
+    {id: 'KJV', language: 'en', name: 'KJV', abbreviation: 'KJV'},
+  ];
+  const none: unknown[] = [];
   const value = {
-    selectedVersion: {
-      id: 'RVR1960',
-      language: 'es',
-      name: 'RVR1960',
-      abbreviation: 'RVR1960',
+    selectedVersion: rvr,
+    get availableVersions() {
+      return mockWithCompanion ? both : none;
     },
-    availableVersions: [],
     setVersion: jest.fn(),
   };
   return {useBibleVersion: () => value};
@@ -276,6 +290,11 @@ import {
   type ReaderTheme,
 } from '../src/styles/readerThemes';
 import {contrastRatio, parseHexColor, type RGB} from '../src/lib/a11y/contrast';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  READER_SIDE_BY_SIDE_KEY,
+  READER_DUAL_LAYOUT_KEY,
+} from '../src/hooks/useReaderDualPrefs';
 import ChapterReader from '../app/(tabs)/verse/[book]/[chapter]';
 
 const SWATCHES = Object.values(HighlightColor);
@@ -697,8 +716,10 @@ describe('R9-728 vecino — the verse being read aloud and its karaoke word, no 
       );
     }
     // Control (revisor 14 on L4): with NO highlight, the over-highlight
-    // branch must not apply — the speaker icon and the word's tint keep the
-    // reading theme's `audioHighlight`, never `onHighlight` / no tint.
+    // branch must not apply — the word's tint keeps the reading theme's
+    // `audioHighlight` (never no tint), and so does the speaker icon wherever
+    // that gold reaches 3:1 on the row (never `onHighlight`). Where it does
+    // not, R9-755 swaps it for an ink that does (measured below).
     const expected = resolveReaderTheme(
       theme!.colors,
       mockReaderTheme as ReaderTheme,
@@ -706,7 +727,12 @@ describe('R9-728 vecino — the verse being read aloud and its karaoke word, no 
     );
     const icons = r.queryAllByTestId('icon-volume-high');
     const iconColor = icons[0]?.props.iconColor;
-    if (icons.length !== 1 || iconColor !== expected.audioHighlight) {
+    const goldReads =
+      contrastRatio(layer(expected.audioHighlight, ground), ground) >= 3;
+    if (
+      icons.length !== 1 ||
+      (goldReads && iconColor !== expected.audioHighlight)
+    ) {
       out.push(
         `${label} icon ${String(iconColor)} (x${icons.length}) != ${expected.audioHighlight}`,
       );
@@ -753,6 +779,387 @@ describe('R9-728 vecino — the verse being read aloud and its karaoke word, no 
       mockReaderTheme = rt;
       under.push(...(await measureRead(r, rt)));
     }
+    expect(under).toEqual([]);
+    r.unmount();
+  });
+});
+
+/**
+ * Runs `each(label)` under the 40 reading surfaces: «system» under every app
+ * colour theme in light and dark (32), «system» under high contrast, and the
+ * seven reading palettes (Océano light underneath).
+ */
+async function everyReadingSurface(
+  r: ReturnType<typeof render>,
+  each: (label: string) => Promise<void>,
+) {
+  mockReaderTheme = 'system';
+  await act(async () => {
+    await theme!.setHighContrast(false);
+  });
+  for (const ct of Object.keys(colorThemes) as ColorTheme[]) {
+    for (const mode of ['light', 'dark'] as const) {
+      await act(async () => {
+        await theme!.setColorTheme(ct);
+        await theme!.setThemeMode(mode);
+      });
+      await settle(3);
+      expect({ct: theme!.colorTheme, dark: theme!.isDark}).toEqual({
+        ct,
+        dark: mode === 'dark',
+      });
+      await each(`system ${ct}/${mode}`);
+    }
+  }
+  await act(async () => {
+    await theme!.setHighContrast(true);
+  });
+  await settle(3);
+  await each('system highContrast');
+  await act(async () => {
+    await theme!.setHighContrast(false);
+    await theme!.setColorTheme('ocean');
+    await theme!.setThemeMode('light');
+  });
+  await settle(3);
+  for (const rt of READER_THEME_ORDER.filter(t => t !== 'system')) {
+    mockReaderTheme = rt;
+    r.rerender(<Screen />);
+    await settle(3);
+    await each(rt);
+  }
+}
+
+describe('R9-756 — an idle verse number and its reference link reach 4.5:1', () => {
+  it('on the quiet row (no highlight, not selected, not read), every one of the 40 reading surfaces', async () => {
+    mockRows = [];
+    const r = render(<Screen />);
+    await settle();
+    const under: string[] = [];
+    let count = 0;
+    let keptAccent = 0;
+    await everyReadingSurface(r, async label => {
+      count++;
+      const {link, numberColor} = verseParts(r, 2);
+      const ground = groundOf(link as unknown as Node);
+      const linkInk = StyleSheet.flatten(link.props.style).color as string;
+      // Control (revisor revK, S199): the accent is kept wherever it reads —
+      // the theme's `primary`, not a darker or neutral ink, wherever
+      // `primary` itself reaches 4.5:1 on the row.
+      const palette = resolveReaderTheme(
+        theme!.colors,
+        mockReaderTheme as ReaderTheme,
+        theme!.isDark,
+      );
+      const primaryReads =
+        contrastRatio(layer(palette.primary, ground), ground) >= 4.5;
+      if (primaryReads) keptAccent++;
+      for (const [what, ink] of [
+        ['number', numberColor],
+        ['link', linkInk],
+      ]) {
+        const ratio = contrastRatio(layer(ink, ground), ground);
+        if (ratio < 4.5) {
+          under.push(
+            `${label} ${what} ${ink} on ${hex(ground)}=${ratio.toFixed(2)}`,
+          );
+        }
+        if (primaryReads && ink !== palette.primary) {
+          under.push(`${label} ${what} ${ink} != primary ${palette.primary}`);
+        }
+      }
+    });
+    expect(count).toBe(40);
+    expect(keptAccent).toBeGreaterThan(0);
+    expect(under).toEqual([]);
+    r.unmount();
+  });
+});
+
+describe('R9-755 — the verse being read, no highlight, is marked by an icon that reaches 3:1', () => {
+  afterEach(() => {
+    mockAudioIdx = -1;
+  });
+
+  it('with no word reported by the voice engine, every one of the 40 reading surfaces', async () => {
+    mockRows = [];
+    // No word boundary: the underlined karaoke word depends on the engine,
+    // so the speaker icon is the one mark of the verse being read.
+    mockKaraokeChar = -1;
+    mockAudioIdx = 0;
+    const r = render(<Screen />);
+    await settle();
+    const under: string[] = [];
+    let count = 0;
+    await everyReadingSurface(r, async label => {
+      count++;
+      const expected = resolveReaderTheme(
+        theme!.colors,
+        mockReaderTheme as ReaderTheme,
+        theme!.isDark,
+      );
+      const icons = r.queryAllByTestId('icon-volume-high');
+      const ink = icons[0]?.props.iconColor as string | undefined;
+      // The icon's ink comes from the reading theme (no fixed colour).
+      const themeInks = [
+        expected.audioHighlight,
+        expected.primary,
+        expected.primaryDark,
+        expected.text,
+      ];
+      if (icons.length !== 1 || !ink || !themeInks.includes(ink)) {
+        under.push(`${label} icon ${String(ink)} (x${icons.length})`);
+        return;
+      }
+      // Its real ground: the reading ground with the row's tint on top.
+      const ground = groundOf(icons[0] as unknown as Node);
+      const ratio = contrastRatio(layer(ink, ground), ground);
+      if (ratio < 3) {
+        under.push(
+          `${label} icon ${ink} on ${hex(ground)}=${ratio.toFixed(2)}`,
+        );
+      }
+      // Control (revisor revK, S199): the colour is kept wherever it reads —
+      // the gold wherever it reaches 3:1 on the row; else the theme's
+      // `primary` wherever that reaches 4.5:1 (the accent ink of R9-756).
+      const reads = (c: string, min: number) =>
+        contrastRatio(layer(c, ground), ground) >= min;
+      const keep = reads(expected.audioHighlight, 3)
+        ? expected.audioHighlight
+        : reads(expected.primary, 4.5)
+          ? expected.primary
+          : null;
+      if (keep && ink !== keep) {
+        under.push(`${label} icon ${ink} != ${keep}`);
+      }
+    });
+    expect(count).toBe(40);
+    expect(under).toEqual([]);
+    r.unmount();
+  });
+});
+
+/** Verse v's bold number (a tap on it reaches the row's own onPress). */
+function numberNode(r: ReturnType<typeof render>, v: number) {
+  let n = r.getByText(`Juan 1:${v}`).parent;
+  while (n && !(isHostText(n) && StyleSheet.flatten(n.props.style)?.fontSize)) {
+    n = n.parent;
+  }
+  return n!.findAll(
+    c =>
+      isHostText(c) && StyleSheet.flatten(c.props.style)?.fontWeight === '700',
+  )[0];
+}
+
+describe('R9-756 vecino — the selected row and the «you arrived here» row', () => {
+  afterEach(() => {
+    mockParams = {book: 'Juan', chapter: '3'};
+  });
+
+  /**
+   * Verse v's number, link and (if selected) text on the row's own composed
+   * ground: each at 4.5:1, and the theme's colour kept wherever it reads —
+   * the accent (`primary`) for number and link, `primaryDark` for the
+   * selected text.
+   */
+  function measureRow(
+    r: ReturnType<typeof render>,
+    v: number,
+    label: string,
+    selected: boolean,
+    out: string[],
+    kept: {accent: number; text: number},
+  ) {
+    const {link, textColor, numberColor} = verseParts(r, v);
+    const ground = groundOf(link as unknown as Node);
+    const palette = resolveReaderTheme(
+      theme!.colors,
+      mockReaderTheme as ReaderTheme,
+      theme!.isDark,
+    );
+    const reads = (c: string) => contrastRatio(layer(c, ground), ground) >= 4.5;
+    const linkInk = StyleSheet.flatten(link.props.style).color as string;
+    const accent = reads(palette.primary) ? palette.primary : null;
+    const parts: [string, string, string | null][] = [
+      ['number', numberColor, accent],
+      ['link', linkInk, accent],
+    ];
+    if (selected) {
+      parts.push([
+        'text',
+        textColor,
+        reads(palette.primaryDark) ? palette.primaryDark : null,
+      ]);
+    }
+    for (const [what, ink, keep] of parts) {
+      const ratio = contrastRatio(layer(ink, ground), ground);
+      if (ratio < 4.5) {
+        out.push(
+          `${label} v${v} ${what} ${ink} on ${hex(ground)}=${ratio.toFixed(2)}`,
+        );
+      }
+      if (keep) {
+        if (what === 'text') kept.text++;
+        else kept.accent++;
+        if (ink !== keep) {
+          out.push(`${label} v${v} ${what} ${ink} != ${keep}`);
+        }
+      }
+    }
+    // The row really is tinted (else this measured the reading ground).
+    if (hex(ground) === palette.background.toLowerCase()) {
+      out.push(`${label} v${v} row not tinted`);
+    }
+  }
+
+  it('arrived (verse 3), not selected: number and link, every one of the 40 reading surfaces', async () => {
+    mockRows = [];
+    mockParams = {book: 'Juan', chapter: '3', verse: '3'};
+    const r = render(<Screen />);
+    await settle();
+    const under: string[] = [];
+    const kept = {accent: 0, text: 0};
+    let count = 0;
+    await everyReadingSurface(r, async label => {
+      count++;
+      measureRow(r, 3, label, false, under, kept);
+    });
+    expect(count).toBe(40);
+    expect(kept.accent).toBeGreaterThan(0);
+    expect(under).toEqual([]);
+    r.unmount();
+  });
+
+  it('selected (verse 2) and selected + arrived (verse 3): number, link and text, every one of the 40 reading surfaces', async () => {
+    mockRows = [];
+    mockParams = {book: 'Juan', chapter: '3', verse: '3'};
+    const r = render(<Screen />);
+    await settle();
+    fireEvent.press(numberNode(r, 2));
+    fireEvent.press(numberNode(r, 3));
+    await settle(3);
+    const under: string[] = [];
+    const kept = {accent: 0, text: 0};
+    let count = 0;
+    await everyReadingSurface(r, async label => {
+      count++;
+      measureRow(r, 2, label, true, under, kept);
+      measureRow(r, 3, label, true, under, kept);
+    });
+    expect(count).toBe(40);
+    expect(kept.accent).toBeGreaterThan(0);
+    expect(kept.text).toBeGreaterThan(0);
+    expect(under).toEqual([]);
+    r.unmount();
+  });
+});
+
+describe('R9-756 vecino — the side-by-side companion label', () => {
+  afterEach(async () => {
+    mockWithCompanion = false;
+    mockParams = {book: 'Juan', chapter: '3'};
+    await AsyncStorage.multiRemove([
+      READER_SIDE_BY_SIDE_KEY,
+      READER_DUAL_LAYOUT_KEY,
+    ]);
+  });
+
+  /** The companion label («KJV») inside verse v's own row: exactly one. */
+  function labelOf(r: ReturnType<typeof render>, v: number) {
+    const link = r.getByText(`Juan 1:${v}`);
+    return r.queryAllByText('KJV').filter(l => {
+      let row = l.parent;
+      while (row && !row.findAll(c => c === link).length) row = row.parent;
+      return (
+        !!row &&
+        !row.findAll(
+          c =>
+            isHostText(c) &&
+            typeof c.props.children === 'string' &&
+            /^Juan 1:\d$/.test(c.props.children) &&
+            c !== link,
+        ).length
+      );
+    });
+  }
+
+  async function mountDual(layout: 'stacked' | 'columns') {
+    mockWithCompanion = true;
+    await AsyncStorage.setItem(READER_SIDE_BY_SIDE_KEY, '1');
+    await AsyncStorage.setItem(READER_DUAL_LAYOUT_KEY, layout);
+    const r = render(<Screen />);
+    await settle();
+    return r;
+  }
+
+  for (const layout of ['stacked', 'columns'] as const) {
+    it(`${layout}: quiet (4), selected (2) and arrived (3) rows reach 4.5:1 and keep the accent, every one of the 40 reading surfaces`, async () => {
+      mockRows = [];
+      mockParams = {book: 'Juan', chapter: '3', verse: '3'};
+      const r = await mountDual(layout);
+      fireEvent.press(numberNode(r, 2));
+      await settle(3);
+      const under: string[] = [];
+      let count = 0;
+      let keptAccent = 0;
+      await everyReadingSurface(r, async label => {
+        count++;
+        const palette = resolveReaderTheme(
+          theme!.colors,
+          mockReaderTheme as ReaderTheme,
+          theme!.isDark,
+        );
+        for (const v of [2, 3, 4]) {
+          const labels = labelOf(r, v);
+          if (labels.length !== 1) {
+            under.push(`${label} v${v}: ${labels.length} labels`);
+            continue;
+          }
+          const ground = groundOf(labels[0] as unknown as Node);
+          const ink = StyleSheet.flatten(labels[0].props.style).color as string;
+          const ratio = contrastRatio(layer(ink, ground), ground);
+          if (ratio < 4.5) {
+            under.push(
+              `${label} v${v} label ${ink} on ${hex(ground)}=${ratio.toFixed(2)}`,
+            );
+          }
+          if (contrastRatio(layer(palette.primary, ground), ground) >= 4.5) {
+            keptAccent++;
+            if (ink !== palette.primary) {
+              under.push(
+                `${label} v${v} label ${ink} != primary ${palette.primary}`,
+              );
+            }
+          }
+        }
+      });
+      expect(count).toBe(40);
+      expect(keptAccent).toBeGreaterThan(0);
+      expect(under).toEqual([]);
+      r.unmount();
+    });
+  }
+
+  it('over a highlight: reaches 4.5:1 on every swatch, every one of the 40 reading surfaces', async () => {
+    const r = await mountDual('stacked');
+    const under: string[] = [];
+    let count = 0;
+    await everyReadingSurface(r, async label => {
+      count++;
+      SWATCHES.forEach((swatch, i) => {
+        const labels = labelOf(r, i + 1);
+        if (labels.length !== 1) {
+          under.push(`${label} v${i + 1}: ${labels.length} labels`);
+          return;
+        }
+        const ink = StyleSheet.flatten(labels[0].props.style).color as string;
+        const ratio = contrastRatio(ink, swatch);
+        if (ratio < 4.5) {
+          under.push(`${label} label ${ink} on ${swatch}=${ratio.toFixed(2)}`);
+        }
+      });
+    });
+    expect(count).toBe(40);
     expect(under).toEqual([]);
     r.unmount();
   });
