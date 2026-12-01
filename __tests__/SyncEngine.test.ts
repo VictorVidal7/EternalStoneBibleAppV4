@@ -551,6 +551,8 @@ import {
   droppedStorageKey,
   unsettledStorageKey,
   CURSOR_SAFETY_MARGIN_MS,
+  START_READ_TIMEOUT_MS,
+  START_RETRY_BASE_DELAY_MS,
 } from '../src/lib/sync/SyncEngine';
 import {__resetFirestoreCacheForTests} from '../src/lib/sync/firestore';
 import {__resetNetInfoCacheForTests} from '../src/lib/sync/netinfo';
@@ -16998,7 +17000,681 @@ describe('R9-126 (1) / R9-198 — lo que espera en la cola no sube antes de que 
   });
 });
 
-describe('R9-597 / R9-598 — el bulk push: su salto no se gasta sin escribirse, y no corre en la sesión de otra cuenta', () => {
+describe('R9-705 — una lectura local del arranque que no vuelve: el arranque queda incompleto y la pide otra vez', () => {
+  const QUEUE = '@sync_queue_v1';
+  const getItemMock = AsyncStorage.getItem as unknown as jest.Mock;
+  const multiSetMock = AsyncStorage.multiSet as unknown as jest.Mock;
+  const realGet = getItemMock.getMockImplementation()!;
+  afterEach(() => {
+    getItemMock.mockImplementation(realGet);
+    jest.useRealTimers();
+  });
+  // Solo el plazo es falso: el arnés vive de `setImmediate`.
+  const plazosFalsos = () =>
+    jest.useFakeTimers({
+      doNotFake: [
+        'Date',
+        'hrtime',
+        'nextTick',
+        'performance',
+        'queueMicrotask',
+        'requestAnimationFrame',
+        'cancelAnimationFrame',
+        'requestIdleCallback',
+        'cancelIdleCallback',
+        'setImmediate',
+        'clearImmediate',
+        'setInterval',
+        'clearInterval',
+      ],
+    });
+  const entrada = (uid: string, id: string, value: string, t: number) => ({
+    uid,
+    collection: 'test',
+    id,
+    data: {value, updatedAt: t, deleted: false, deletedAt: null},
+    queuedAt: t,
+    attempts: 0,
+  });
+  const subidas = (uid: string) =>
+    mockDocSets
+      .filter(d => d.path === `users/${uid}/test`)
+      .map(d => `${d.id}=${(d.data as {value: string}).value}`)
+      .sort();
+  /** La primera lectura de `key` no vuelve (hasta `soltar`, con lo que había
+   *  en disco al pedirla); las siguientes leen el disco. */
+  const primeraSinVolver = (key: string) => {
+    let pedidas = 0;
+    let soltar: (() => Promise<void>) | null = null;
+    getItemMock.mockImplementation((k: string, ...rest: unknown[]) => {
+      if (k !== key) return realGet(k, ...rest);
+      pedidas += 1;
+      if (pedidas > 1) return realGet(k, ...rest);
+      const leido = realGet(k, ...rest) as Promise<string | null>;
+      return new Promise(resolve => {
+        soltar = async () => resolve(await leido);
+      });
+    });
+    return {pedidas: () => pedidas, soltar: () => soltar!()};
+  };
+  const escrituras = () =>
+    multiSetMock.mock.calls
+      .flatMap(([pairs]) => pairs as Array<[string, string]>)
+      .filter(([k]) => k === QUEUE)
+      .map(([, v]) =>
+        (JSON.parse(v) as PendingWrite[])
+          .map(q => q.id)
+          .sort()
+          .join(','),
+      );
+  const sembrar = async (uid: string) => {
+    const T = Date.now() - 60 * 60 * 1000;
+    await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+    await AsyncStorage.setItem(
+      QUEUE,
+      JSON.stringify([entrada(uid, 'n1', 'en cola', T)]),
+    );
+    const made = makeAdapter();
+    made.localStore.set('n1', {value: 'en cola', updatedAt: T} as never);
+    return made;
+  };
+  const editar = (
+    e: SyncEngine,
+    localStore: Map<string, SyncEntity<TestEntity>>,
+  ) => {
+    const d2 = {value: 'editada', updatedAt: Date.now()};
+    localStore.set('n2', d2 as never);
+    e.queueWrite('test', 'n2', d2);
+  };
+
+  it.each([
+    ['dropped', (uid: string) => droppedStorageKey(uid)],
+    ['queue', () => QUEUE],
+    ['cursor', (uid: string) => cursorStorageKey('test', uid)],
+  ])(
+    'no vuelve la lectura «%s»: al vencer el plazo la pide otra vez, y lo encolado y lo editado suben',
+    async (nombre, clave) => {
+      plazosFalsos();
+      const uid = `uid-705-${nombre}`;
+      const {adapter, localStore} = await sembrar(uid);
+      multiSetMock.mockClear();
+      const lectura = primeraSinVolver(clave(uid));
+      const e = new SyncEngine();
+      e.register(adapter);
+      let arrancado = false;
+      void e.start(uid).then(() => {
+        arrancado = true;
+      });
+      await drain();
+      editar(e, localStore);
+      await drain();
+      const antes = {arrancado, subidas: subidas(uid), incompleto: false};
+      await jest.advanceTimersByTimeAsync(START_READ_TIMEOUT_MS);
+      antes.incompleto = e.__isStartIncompleteForTests();
+      const aviso = loggerWarnSpy.mock.calls.some(
+        ([m]) =>
+          m ===
+          'SyncEngine: a local read of the start did not come back, trying again',
+      );
+      await jest.advanceTimersByTimeAsync(START_RETRY_BASE_DELAY_MS);
+      await drain();
+      await drain();
+      expect({
+        antes,
+        aviso,
+        pedidas: lectura.pedidas(),
+        arrancado,
+        incompleto: e.__isStartIncompleteForTests(),
+        subidas: subidas(uid),
+        // La primera escritura de la cola lleva la entrada del disco (n1):
+        // nunca se escribió desde memoria en su lugar.
+        primera: escrituras()[0],
+      }).toEqual({
+        antes: {arrancado: false, subidas: [], incompleto: true},
+        aviso: true,
+        pedidas: 2,
+        arrancado: true,
+        incompleto: false,
+        subidas: ['n1=en cola', 'n2=editada'],
+        primera: 'n1,n2',
+      });
+      e.stop();
+    },
+  );
+
+  it('la cola: mientras no se leyó, lo editado espera y no pisa el disco; la lectura tardía no vuelve a meter lo que ya subió', async () => {
+    plazosFalsos();
+    const uid = 'uid-705-tardia';
+    const {adapter, localStore} = await sembrar(uid);
+    multiSetMock.mockClear();
+    const lectura = primeraSinVolver(QUEUE);
+    const e = new SyncEngine();
+    e.register(adapter);
+    void e.start(uid);
+    await drain();
+    editar(e, localStore);
+    await drain();
+    const disco = JSON.parse(
+      (await realGet(QUEUE)) as string,
+    ) as PendingWrite[];
+    const mientras = {
+      escrituras: escrituras(),
+      disco: disco.map(q => q.id).join(','),
+    };
+    await jest.advanceTimersByTimeAsync(START_READ_TIMEOUT_MS);
+    await jest.advanceTimersByTimeAsync(START_RETRY_BASE_DELAY_MS);
+    await drain();
+    await drain();
+    const primera = escrituras()[0];
+    // La primera lectura vuelve ahora, con la cola que había al pedirla.
+    await lectura.soltar();
+    await drain();
+    await drain();
+    expect({
+      mientras,
+      primera,
+      cola: e.__getQueueForTests().map(q => q.id),
+      subidas: mockDocSets
+        .filter(d => d.path === `users/${uid}/test`)
+        .map(d => d.id)
+        .sort(),
+    }).toEqual({
+      mientras: {escrituras: [], disco: 'n1'},
+      primera: 'n1,n2', // se escribe con lo leído, no en su lugar
+      cola: [],
+      subidas: ['n1', 'n2'], // una vez cada una
+    });
+    e.stop();
+  });
+
+  // S198 (revisor 20, P2) — las marcas de R9-663 se piden otra vez como la
+  // cola: la primera que vuelve es la que cuenta. La tardía traía la marca
+  // «suya» de un doc que edité después: se reponía, y la escritura del otro a
+  // menos de 30 s pisaba lo mío callada (LWW), sin conflicto.
+  it.each([
+    ['la lectura tardía de las marcas vuelve', true],
+    ['CONTROL: no vuelve nunca', false],
+  ])(
+    'las marcas: %s tras mi edición (mismo reloj) que ya subió; el otro escribe a menos de 30 s: conflicto',
+    async (_t, suelta) => {
+      const uid = `uid-705-marcas-${suelta}`;
+      const T = Date.now() - 60 * 60 * 1000;
+      await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+      await AsyncStorage.setItem(cursorStorageKey('test', uid), String(T));
+      const {adapter, localStore} = makeAdapter({
+        getMaterialFields: () => ['value'],
+      });
+      const write = (data: {value: string; updatedAt: number}) =>
+        fireRemote(uid, [
+          {
+            type: 'modified',
+            doc: {id: 'doc-c', exists: true, data: () => data},
+          },
+        ]);
+      // Proceso 1: aplica N del otro (su marca, a disco).
+      const p1 = new SyncEngine();
+      p1.register(adapter);
+      await p1.start(uid);
+      await drain();
+      write({value: 'N: del otro', updatedAt: T + 60_000});
+      await drain();
+      p1.stop();
+      await drain();
+      const marcasDisco = await realGet(`@sync_marks:${uid}`);
+      // Proceso 2: la primera lectura de las marcas no vuelve a tiempo.
+      plazosFalsos();
+      const lectura = primeraSinVolver(`@sync_marks:${uid}`);
+      const e = new SyncEngine();
+      e.register(adapter);
+      void e.start(uid);
+      await drain();
+      await jest.advanceTimersByTimeAsync(START_READ_TIMEOUT_MS);
+      await jest.advanceTimersByTimeAsync(START_RETRY_BASE_DELAY_MS);
+      await drain();
+      await drain();
+      // Edito aquí sin mover el reloj, y sube.
+      const L = {value: 'L: lo edité yo', updatedAt: T + 60_000};
+      localStore.set('doc-c', L as SyncEntity<TestEntity>);
+      e.queueWrite('test', 'doc-c', L);
+      await drain();
+      await e.__flushForTests();
+      await drain();
+      const cola = e.__getQueueForTests().length;
+      if (suelta) await lectura.soltar();
+      await drain();
+      write({value: 'N2: del otro', updatedAt: T + 65_000});
+      await drain();
+      expect({
+        marcasDisco: marcasDisco !== null,
+        pedidas: lectura.pedidas(),
+        cola,
+        conflictos: e
+          .__getConflictsForTests()
+          .map(c => [c.localVersion.value, c.remoteVersion.value]),
+        local: localStore.get('doc-c')?.value,
+      }).toEqual({
+        marcasDisco: true,
+        pedidas: 2,
+        cola: 0,
+        conflictos: [[L.value, 'N2: del otro']],
+        local: L.value,
+      });
+      e.stop();
+    },
+  );
+
+  // S198 — lo mismo con un stop() y un start() de la misma cuenta en medio:
+  // la lectura tardía es de la sesión que terminó, y vuelve en la nueva antes
+  // que la de esta.
+  it('las marcas: la lectura tardía de una sesión que terminó no cuenta en la siguiente de la misma cuenta', async () => {
+    const uid = 'uid-705-marcas-sesion';
+    const T = Date.now() - 60 * 60 * 1000;
+    const MARKS = `@sync_marks:${uid}`;
+    await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+    await AsyncStorage.setItem(cursorStorageKey('test', uid), String(T));
+    const {adapter, localStore} = makeAdapter({
+      getMaterialFields: () => ['value'],
+    });
+    const write = (data: {value: string; updatedAt: number}) =>
+      fireRemote(uid, [
+        {type: 'modified', doc: {id: 'doc-c', exists: true, data: () => data}},
+      ]);
+    const p1 = new SyncEngine();
+    p1.register(adapter);
+    await p1.start(uid);
+    await drain();
+    write({value: 'N: del otro', updatedAt: T + 60_000});
+    await drain();
+    p1.stop();
+    await drain();
+    // Las lecturas 1.ª y 3.ª de las marcas, retenidas hasta soltarlas.
+    plazosFalsos();
+    let pedidas = 0;
+    const soltar: Array<() => Promise<void>> = [];
+    getItemMock.mockImplementation((k: string, ...rest: unknown[]) => {
+      if (k !== MARKS) return realGet(k, ...rest);
+      pedidas += 1;
+      if (pedidas !== 1 && pedidas !== 3) return realGet(k, ...rest);
+      const leido = realGet(k, ...rest) as Promise<string | null>;
+      return new Promise(resolve => {
+        soltar.push(async () => resolve(await leido));
+      });
+    });
+    const e = new SyncEngine();
+    e.register(adapter);
+    void e.start(uid);
+    await drain();
+    await jest.advanceTimersByTimeAsync(START_READ_TIMEOUT_MS);
+    await jest.advanceTimersByTimeAsync(START_RETRY_BASE_DELAY_MS);
+    await drain();
+    await drain();
+    // Edito sin mover el reloj, y sube.
+    const L = {value: 'L: lo edité yo', updatedAt: T + 60_000};
+    localStore.set('doc-c', L as SyncEntity<TestEntity>);
+    e.queueWrite('test', 'doc-c', L);
+    await drain();
+    await e.__flushForTests();
+    await drain();
+    const cola = e.__getQueueForTests().length;
+    // La misma cuenta sale y vuelve; su lectura (la 3.ª) queda en camino.
+    e.stop();
+    await drain();
+    void e.start(uid);
+    await drain();
+    await soltar[0]!(); // la 1.ª, de la sesión que terminó
+    await drain();
+    await soltar[1]!(); // la 3.ª, de esta
+    await drain();
+    await drain();
+    write({value: 'N2: del otro', updatedAt: T + 65_000});
+    await drain();
+    expect({
+      pedidas,
+      cola,
+      conflictos: e
+        .__getConflictsForTests()
+        .map(c => [c.localVersion.value, c.remoteVersion.value]),
+      local: localStore.get('doc-c')?.value,
+    }).toEqual({
+      pedidas: 3,
+      cola: 0,
+      conflictos: [[L.value, 'N2: del otro']],
+      local: L.value,
+    });
+    e.stop();
+  });
+
+  // S198 (revisor de S6c, Q5-Q7) — la cola ilegible (R9-212) con una lectura
+  // que el plazo dejó en camino. Una relectura que falla con una edición
+  // esperando escribía la cola desde memoria, aunque otra lectura de la cola
+  // siguiera en camino: la entrada de disco salía sin subir, y la lectura en
+  // camino, al volver bien, se descartaba. En 73a7c6f9 (sin plazo) subía.
+  /** Las lecturas de la cola, por número (1-based): `fallar` rechaza,
+   *  `colgar` no vuelve nunca, `retener` vuelve con `soltar` (con lo que había
+   *  en disco al pedirla, o rechazada con `soltar(true)`); `resto` dice qué
+   *  hacen las demás. */
+  const lecturasDeCola = (o: {
+    fallar?: number[];
+    colgar?: number[];
+    retener?: number[];
+    resto: 'leer' | 'fallar';
+  }) => {
+    let pedidas = 0;
+    const soltar: Array<(fallo: boolean) => Promise<void>> = [];
+    getItemMock.mockImplementation((k: string, ...rest: unknown[]) => {
+      if (k !== QUEUE) return realGet(k, ...rest);
+      pedidas += 1;
+      if (o.colgar?.includes(pedidas)) return new Promise(() => {});
+      if (o.retener?.includes(pedidas)) {
+        const leido = realGet(k, ...rest) as Promise<string | null>;
+        return new Promise((resolve, reject) => {
+          soltar.push(async fallo =>
+            fallo ? reject(new Error('ilegible')) : resolve(await leido),
+          );
+        });
+      }
+      if (o.fallar?.includes(pedidas) || o.resto === 'fallar') {
+        return Promise.reject(new Error('ilegible'));
+      }
+      return realGet(k, ...rest);
+    });
+    return {
+      pedidas: () => pedidas,
+      soltar: (fallo = false) => soltar.shift()!(fallo),
+    };
+  };
+  const disco = async () =>
+    (JSON.parse((await realGet(QUEUE)) as string) as PendingWrite[])
+      .map(q => q.id)
+      .sort();
+  const escritaDeMemoria = () =>
+    loggerErrorSpy.mock.calls.some(
+      ([m]) =>
+        m ===
+        'SyncEngine: the queue on disk could not be read, it is written without its entries',
+    );
+  /** Arranca con la cola de `sembrar`, edita n2 y deja pasar el plazo y el
+   *  reintento del arranque. */
+  const arrancarConPlazo = async (uid: string) => {
+    const {adapter, localStore} = await sembrar(uid);
+    loggerErrorSpy.mockClear();
+    const e = new SyncEngine();
+    e.register(adapter);
+    void e.start(uid);
+    await drain();
+    editar(e, localStore);
+    await drain();
+    await jest.advanceTimersByTimeAsync(START_READ_TIMEOUT_MS);
+    await jest.advanceTimersByTimeAsync(START_RETRY_BASE_DELAY_MS);
+    await drain();
+    await drain();
+    return {e, localStore};
+  };
+
+  it('la cola: falla la 1.ª lectura, la relectura del arranque tarda, la del reintento falla con la edición esperando: no se escribe de memoria, y la tardía, al volver, se une', async () => {
+    plazosFalsos();
+    const uid = 'uid-705-q7';
+    // Todas fallan menos la 2.ª (la relectura del arranque), que tarda.
+    const lecturas = lecturasDeCola({retener: [2], resto: 'fallar'});
+    const {e} = await arrancarConPlazo(uid);
+    const antes = {
+      subidas: subidas(uid),
+      disco: await disco(),
+      deMemoria: escritaDeMemoria(),
+    };
+    await lecturas.soltar();
+    await drain();
+    await drain();
+    await e.__flushForTests();
+    await drain();
+    expect({
+      antes,
+      subidas: subidas(uid),
+      cola: e.__getQueueForTests().map(q => q.id),
+      disco: await disco(),
+      deMemoria: escritaDeMemoria(),
+    }).toEqual({
+      // Sin el arreglo: disco [] y escrita de memoria; n1 no sube nunca.
+      antes: {subidas: ['n2=editada'], disco: ['n1'], deMemoria: false},
+      subidas: ['n1=en cola', 'n2=editada'],
+      cola: [],
+      disco: [],
+      deMemoria: false,
+    });
+    e.stop();
+  });
+
+  it.each([
+    ['las siguientes se leen: la próxima escritura la une', 'leer' as const],
+    [
+      'las siguientes fallan también: lo editado sube, la cola no se escribe',
+      'fallar' as const,
+    ],
+  ])(
+    'la cola: falla la 1.ª, la relectura del arranque no vuelve nunca, la del reintento falla con la edición esperando; %s',
+    async (_t, resto) => {
+      plazosFalsos();
+      const uid = `uid-705-q5-${resto}`;
+      const lecturas = lecturasDeCola({fallar: [1, 3], colgar: [2], resto});
+      const {e} = await arrancarConPlazo(uid);
+      await e.__flushForTests();
+      await drain();
+      expect({
+        pedidas: lecturas.pedidas() > 3,
+        subidas: subidas(uid),
+        cola: e.__getQueueForTests().map(q => q.id),
+        disco: await disco(),
+        deMemoria: escritaDeMemoria(),
+      }).toEqual(
+        // Sin el arreglo, los dos: n2 sube, disco [] y escrita de memoria (n1
+        // sale sin subir).
+        resto === 'leer'
+          ? {
+              pedidas: true,
+              subidas: ['n1=en cola', 'n2=editada'],
+              cola: [],
+              disco: [],
+              deMemoria: false,
+            }
+          : {
+              // Lo que se resigna: con una lectura que no vuelve, la cola
+              // queda sin escribir (n1 en disco, n2 solo en la nube).
+              pedidas: true,
+              subidas: ['n2=editada'],
+              cola: [],
+              disco: ['n1'],
+              deMemoria: false,
+            },
+      );
+      e.stop();
+    },
+  );
+
+  it('la cola: la 1.ª lectura tarda y la del reintento falla, y las relecturas también: la 1.ª, al volver bien, se une', async () => {
+    plazosFalsos();
+    const uid = 'uid-705-primera-tardia';
+    // Todas fallan menos la 1.ª (la de hidratar), que tarda.
+    const lecturas = lecturasDeCola({retener: [1], resto: 'fallar'});
+    const {e} = await arrancarConPlazo(uid);
+    const antes = {
+      subidas: subidas(uid),
+      disco: await disco(),
+      deMemoria: escritaDeMemoria(),
+    };
+    await lecturas.soltar();
+    await drain();
+    await drain();
+    await e.__flushForTests();
+    await drain();
+    expect({
+      antes,
+      subidas: subidas(uid),
+      cola: e.__getQueueForTests().map(q => q.id),
+      disco: await disco(),
+      deMemoria: escritaDeMemoria(),
+    }).toEqual({
+      antes: {subidas: ['n2=editada'], disco: ['n1'], deMemoria: false},
+      subidas: ['n1=en cola', 'n2=editada'],
+      cola: [],
+      disco: [],
+      deMemoria: false,
+    });
+    e.stop();
+  });
+
+  // S199 (revPila #3, mutante M9) — la unión tardía no depende de que una
+  // edición la espere: sin edición, la 1.ª lectura, al volver bien, se une
+  // igual, y lo encolado del disco sube en la misma sesión.
+  it('la cola: la 1.ª lectura tarda, la del reintento y las relecturas fallan, SIN edición esperando: la 1.ª, al volver bien, se une igual', async () => {
+    plazosFalsos();
+    const uid = 'uid-705-primera-tardia-sin-edicion';
+    const lecturas = lecturasDeCola({retener: [1], resto: 'fallar'});
+    const {adapter} = await sembrar(uid);
+    loggerErrorSpy.mockClear();
+    const e = new SyncEngine();
+    e.register(adapter);
+    void e.start(uid);
+    await drain();
+    await jest.advanceTimersByTimeAsync(START_READ_TIMEOUT_MS);
+    await jest.advanceTimersByTimeAsync(START_RETRY_BASE_DELAY_MS);
+    await drain();
+    await drain();
+    await e.__flushForTests();
+    await drain();
+    const antes = {
+      subidas: subidas(uid),
+      cola: e.__getQueueForTests().map(q => q.id),
+      disco: await disco(),
+    };
+    await lecturas.soltar();
+    await drain();
+    await drain();
+    await e.__flushForTests();
+    await drain();
+    expect({
+      antes,
+      subidas: subidas(uid),
+      cola: e.__getQueueForTests().map(q => q.id),
+      disco: await disco(),
+      deMemoria: escritaDeMemoria(),
+    }).toEqual({
+      // Sin unirse (M9): n1 no sube en la sesión, y el disco no cambia.
+      antes: {subidas: [], cola: [], disco: ['n1']},
+      subidas: ['n1=en cola'],
+      cola: [],
+      disco: [],
+      deMemoria: false,
+    });
+    e.stop();
+  });
+
+  // La regla de R9-212 se posterga, no se anula: si la lectura en camino
+  // vuelve fallada también, la cola se escribe de memoria, como en la base.
+  it('CONTROL R9-212 (postergada): la relectura del arranque tarda y vuelve FALLADA, con la edición esperando: se escribe de memoria', async () => {
+    plazosFalsos();
+    const uid = 'uid-705-tardia-fallada';
+    const lecturas = lecturasDeCola({retener: [2], resto: 'fallar'});
+    const {e} = await arrancarConPlazo(uid);
+    const antes = {disco: await disco(), deMemoria: escritaDeMemoria()};
+    await lecturas.soltar(true);
+    await drain();
+    await drain();
+    expect({
+      antes,
+      subidas: subidas(uid),
+      disco: await disco(),
+      deMemoria: escritaDeMemoria(),
+    }).toEqual({
+      antes: {disco: ['n1'], deMemoria: false},
+      subidas: ['n2=editada'],
+      disco: [],
+      deMemoria: true,
+    });
+    e.stop();
+  });
+
+  it('la cola: la 1.ª lectura tarda y vuelve FALLADA tras una edición sin red que esperaba la relectura (fallida también): la edición llega al disco (R9-212, postergada)', async () => {
+    plazosFalsos();
+    const uid = 'uid-705-primera-fallada';
+    const lecturas = lecturasDeCola({retener: [1], resto: 'fallar'});
+    const {adapter, localStore} = await sembrar(uid);
+    loggerErrorSpy.mockClear();
+    const e = new SyncEngine();
+    e.register(adapter);
+    void e.start(uid);
+    await drain();
+    await jest.advanceTimersByTimeAsync(START_READ_TIMEOUT_MS);
+    await jest.advanceTimersByTimeAsync(START_RETRY_BASE_DELAY_MS);
+    await drain();
+    await drain();
+    e.__setOnlineForTests(false);
+    editar(e, localStore);
+    await drain();
+    const antes = {disco: await disco(), deMemoria: escritaDeMemoria()};
+    await lecturas.soltar(true);
+    await drain();
+    await drain();
+    expect({
+      antes,
+      subidas: subidas(uid),
+      cola: e.__getQueueForTests().map(q => q.id),
+      disco: await disco(),
+      deMemoria: escritaDeMemoria(),
+    }).toEqual({
+      antes: {disco: ['n1'], deMemoria: false},
+      subidas: [],
+      cola: ['n2'],
+      // Sin red, n2 solo en memoria si nada la escribe: un proceso que muere
+      // la perdía. En la base se escribía de memoria en el acto.
+      disco: ['n2'],
+      deMemoria: true,
+    });
+    e.stop();
+  });
+
+  it('CONTROL (R9-212 / R9-258, como antes): falla la 1.ª y falla la relectura del arranque con la edición esperando: se escribe de memoria', async () => {
+    const uid = 'uid-705-q6';
+    const {adapter, localStore} = await sembrar(uid);
+    loggerErrorSpy.mockClear();
+    let pedidas = 0;
+    let fallar: (() => void) | null = null;
+    getItemMock.mockImplementation((k: string, ...rest: unknown[]) => {
+      if (k !== QUEUE) return realGet(k, ...rest);
+      pedidas += 1;
+      if (pedidas === 1) return Promise.reject(new Error('ilegible'));
+      if (pedidas === 2) {
+        return new Promise((_r, reject) => {
+          fallar = () => reject(new Error('ilegible'));
+        });
+      }
+      return realGet(k, ...rest);
+    });
+    const e = new SyncEngine();
+    e.register(adapter);
+    void e.start(uid);
+    await drain();
+    editar(e, localStore);
+    await drain();
+    fallar!();
+    await drain();
+    await drain();
+    await drain();
+    expect({
+      pedidas,
+      subidas: subidas(uid),
+      disco: await disco(),
+      deMemoria: escritaDeMemoria(),
+    }).toEqual({
+      pedidas: 2,
+      subidas: ['n2=editada'],
+      disco: [],
+      deMemoria: true,
+    });
+    e.stop();
+  });
+});
+
+describe('R9-597 / R9-598— el bulk push: su salto no se gasta sin escribirse, y no corre en la sesión de otra cuenta', () => {
   async function settle(): Promise<void> {
     for (let i = 0; i < 8; i++) await flush();
   }
@@ -17325,5 +18001,1016 @@ describe('R9-122.3 — un `start()` cuya sesión terminó no suscribe NetInfo ni
       vivo,
       parado: {net: mockNetListeners.length, timers: vivos.size},
     }).toEqual({vivo: {net: 1, timers: 1}, parado: {net: 0, timers: 0}});
+  });
+});
+
+describe('S199 (R9-705 / R9-255) — la cola sin leer toda la sesión, y el proceso que muere', () => {
+  jest.setTimeout(60_000);
+  const QUEUE = '@sync_queue_v1';
+  const getItemMock = AsyncStorage.getItem as unknown as jest.Mock;
+  const realGet = getItemMock.getMockImplementation()!;
+  afterEach(() => {
+    getItemMock.mockImplementation(realGet);
+    jest.useRealTimers();
+  });
+  // Solo el plazo es falso: el arnés vive de `setImmediate`.
+  const plazosFalsos = () =>
+    jest.useFakeTimers({
+      doNotFake: [
+        'Date',
+        'hrtime',
+        'nextTick',
+        'performance',
+        'queueMicrotask',
+        'requestAnimationFrame',
+        'cancelAnimationFrame',
+        'requestIdleCallback',
+        'cancelIdleCallback',
+        'setImmediate',
+        'clearImmediate',
+        'setInterval',
+        'clearInterval',
+      ],
+    });
+  const entrada = (
+    uid: string,
+    id: string,
+    value: string,
+    t: number,
+    deleted = false,
+  ) => ({
+    uid,
+    collection: 'test',
+    id,
+    data: {value, updatedAt: t, deleted, deletedAt: deleted ? t : null},
+    queuedAt: t,
+    attempts: 0,
+  });
+  type Lecturas = {
+    fallar?: number[];
+    colgar?: number[];
+    /** Tardan hasta `soltar()`, y vuelven con lo que había al pedirlas. */
+    retener?: number[];
+    resto: 'leer' | 'fallar';
+  };
+  /** La 1.ª lectura de la cola falla, la 2.ª no vuelve nunca, las demás
+   *  fallan: la cola queda sin leer toda la sesión. */
+  const COLGADA: Lecturas = {fallar: [1], colgar: [2], resto: 'fallar'};
+  /** Todas fallan, ninguna cuelga (R9-212). */
+  const FALLAN: Lecturas = {resto: 'fallar'};
+  const lecturasDeCola = (o: Lecturas) => {
+    let pedidas = 0;
+    const soltar: Array<() => Promise<void>> = [];
+    getItemMock.mockImplementation((k: string, ...rest: unknown[]) => {
+      if (k !== QUEUE) return realGet(k, ...rest);
+      pedidas += 1;
+      if (o.colgar?.includes(pedidas)) return new Promise(() => {});
+      if (o.retener?.includes(pedidas)) {
+        const leido = realGet(k, ...rest) as Promise<string | null>;
+        return new Promise(resolve => {
+          soltar.push(async () => resolve(await leido));
+        });
+      }
+      if (o.fallar?.includes(pedidas) || o.resto === 'fallar') {
+        return Promise.reject(new Error('ilegible'));
+      }
+      return realGet(k, ...rest);
+    });
+    return {soltar: () => soltar.shift()!()};
+  };
+  const nube = async (uid: string, ids: string[]) => {
+    const c = mockCollections.get(`users/${uid}/test`);
+    const out: Record<string, string | null> = {};
+    for (const id of ids) {
+      const s = c ? await c.doc(id).get() : null;
+      const d =
+        s && s.exists
+          ? (s.data() as {value?: string; deleted?: boolean})
+          : null;
+      out[id] = d === null ? null : d.deleted ? 'BORRADO' : (d.value ?? '?');
+    }
+    return out;
+  };
+  const subidasDesde = (uid: string, desde: number) =>
+    mockDocSets
+      .slice(desde)
+      .filter(d => d.path === `users/${uid}/test`)
+      .map(d => d.id)
+      .sort();
+  const bandera = (uid: string) =>
+    realGet(`@sync_first_push_done:${uid}`) as Promise<string | null>;
+  const lista = (uid: string) =>
+    realGet(`@sync_first_push_retry:${uid}`) as Promise<string | null>;
+
+  /** Un proceso con la cola sin leer: arranca (el plazo de `start()` vence y
+   *  lo pide otra vez), corre `op`, y muere sin escribir nada más. */
+  async function procesoQueMuere(o: {
+    uid: string;
+    adapter: SyncAdapter<TestEntity>;
+    lecturas: Lecturas;
+    op?: (e: SyncEngine) => void | Promise<void>;
+    retenerSubidas?: boolean;
+  }): Promise<SyncEngine> {
+    plazosFalsos();
+    if (o.retenerSubidas) mockSetGate = () => new Promise<void>(() => {});
+    lecturasDeCola(o.lecturas);
+    const e = new SyncEngine();
+    e.register(o.adapter);
+    void e.start(o.uid);
+    await drain();
+    await jest.advanceTimersByTimeAsync(START_READ_TIMEOUT_MS);
+    await jest.advanceTimersByTimeAsync(START_RETRY_BASE_DELAY_MS);
+    await drain();
+    await drain();
+    await o.op?.(e);
+    await drain();
+    await jest.advanceTimersByTimeAsync(5 * 60 * 1000);
+    await drain();
+    await e.__flushForTests();
+    await drain();
+    // Muere el proceso: el motor viejo ya no hace nada.
+    const viejo = e as unknown as {
+      unsubs: Map<string, () => void>;
+      flushTimer: ReturnType<typeof setInterval> | null;
+      persistQueue: () => Promise<boolean>;
+      flush: () => Promise<void>;
+    };
+    for (const off of viejo.unsubs.values()) off();
+    if (viejo.flushTimer) clearInterval(viejo.flushTimer);
+    viejo.persistQueue = async () => false;
+    viejo.flush = async () => {};
+    getItemMock.mockImplementation(realGet);
+    mockSetGate = null;
+    jest.useRealTimers();
+    return e;
+  }
+  /** El proceso siguiente: SQLite (`localStore`) y AsyncStorage siguen. */
+  async function procesoSiguiente(
+    uid: string,
+    localStore: Map<string, SyncEntity<TestEntity>>,
+    overrides: Partial<SyncAdapter<TestEntity>> = {},
+  ) {
+    const nuevo = makeAdapter(overrides);
+    for (const [k, v] of localStore) nuevo.localStore.set(k, v);
+    const e2 = new SyncEngine();
+    e2.register(nuevo.adapter);
+    await e2.start(uid);
+    await drain();
+    await drain();
+    await e2.__flushForTests();
+    await drain();
+    await drain();
+    return {e2, local: nuevo.localStore};
+  }
+
+  describe('#1 — el bulk push con la cola sin leer no se da por hecho', () => {
+    const FILAS = ['a', 'b', 'c'];
+    const sembrar = async (
+      uid: string,
+      o: {bandera?: string; lista?: string[]} = {},
+    ) => {
+      const T = Date.now() - 60 * 60 * 1000;
+      if (o.bandera) {
+        await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, o.bandera);
+      }
+      if (o.lista) {
+        await AsyncStorage.setItem(
+          `@sync_first_push_retry:${uid}`,
+          JSON.stringify(o.lista),
+        );
+      }
+      await AsyncStorage.setItem(
+        QUEUE,
+        JSON.stringify([entrada(uid, 'n1', 'en cola', T)]),
+      );
+      const made = makeAdapter();
+      made.localStore.set('n1', {value: 'en cola', updatedAt: T} as never);
+      for (const id of FILAS) {
+        made.localStore.set(id, {
+          value: `fila ${id}`,
+          updatedAt: T - 1000,
+        } as never);
+      }
+      return made;
+    };
+
+    it('B1: la lectura de la cola colgada y las subidas sin volver: la bandera no se escribe, y el proceso siguiente sube las filas', async () => {
+      const uid = 'uid-s199-b1';
+      const made = await sembrar(uid);
+      await procesoQueMuere({
+        uid,
+        adapter: made.adapter,
+        lecturas: COLGADA,
+        retenerSubidas: true,
+      });
+      const antes = {
+        bandera: await bandera(uid),
+        nube: await nube(uid, FILAS),
+      };
+      const {e2} = await procesoSiguiente(uid, made.localStore);
+      expect({
+        antes,
+        despues: {nube: await nube(uid, FILAS), bandera: await bandera(uid)},
+      }).toEqual({
+        antes: {bandera: null, nube: {a: null, b: null, c: null}},
+        despues: {
+          nube: {a: 'fila a', b: 'fila b', c: 'fila c'},
+          bandera: '2',
+        },
+      });
+      e2.stop();
+    });
+
+    it('la lista de reintento (bandera «2»): con la cola sin leer queda en disco, y el proceso siguiente sube las filas', async () => {
+      const uid = 'uid-s199-lista';
+      const made = await sembrar(uid, {bandera: '2', lista: ['test']});
+      await procesoQueMuere({
+        uid,
+        adapter: made.adapter,
+        lecturas: COLGADA,
+        retenerSubidas: true,
+      });
+      const antes = {bandera: await bandera(uid), lista: await lista(uid)};
+      const {e2} = await procesoSiguiente(uid, made.localStore);
+      expect({
+        antes,
+        despues: {nube: await nube(uid, FILAS), lista: await lista(uid)},
+      }).toEqual({
+        antes: {bandera: '2', lista: '["test"]'},
+        despues: {
+          nube: {a: 'fila a', b: 'fila b', c: 'fila c'},
+          lista: null,
+        },
+      });
+      e2.stop();
+    });
+
+    it('B2: la repetición es idempotente: lo que ya subió no vuelve a subir', async () => {
+      const uid = 'uid-s199-b2';
+      const made = await sembrar(uid);
+      await procesoQueMuere({uid, adapter: made.adapter, lecturas: COLGADA});
+      const antes = {
+        bandera: await bandera(uid),
+        nube: await nube(uid, FILAS),
+      };
+      const desde = mockDocSets.length;
+      const {e2} = await procesoSiguiente(uid, made.localStore);
+      expect({
+        antes,
+        // n1 sube otra vez desde la entrada del disco (la misma; R9-255).
+        subidas: subidasDesde(uid, desde),
+        nube: await nube(uid, FILAS),
+        bandera: await bandera(uid),
+      }).toEqual({
+        antes: {bandera: null, nube: {a: 'fila a', b: 'fila b', c: 'fila c'}},
+        subidas: ['n1'],
+        nube: {a: 'fila a', b: 'fila b', c: 'fila c'},
+        bandera: '2',
+      });
+      e2.stop();
+    });
+
+    it('B2: la repetición no pisa: una copia más nueva o un borrado en la nube entre los dos procesos se quedan', async () => {
+      const uid = 'uid-s199-b2-pisa';
+      const made = await sembrar(uid);
+      await procesoQueMuere({uid, adapter: made.adapter, lecturas: COLGADA});
+      const antes = await bandera(uid);
+      // El otro aparato, con este proceso muerto (nadie escucha).
+      const t = Date.now();
+      fireRemote(uid, [
+        {
+          type: 'modified',
+          doc: {
+            id: 'a',
+            exists: true,
+            data: () => ({value: 'del otro', updatedAt: t}),
+          },
+        },
+        {
+          type: 'modified',
+          doc: {
+            id: 'b',
+            exists: true,
+            data: () => ({
+              value: 'fila b',
+              updatedAt: t,
+              deleted: true,
+              deletedAt: t,
+            }),
+          },
+        },
+      ]);
+      const desde = mockDocSets.length;
+      const {e2, local} = await procesoSiguiente(uid, made.localStore);
+      expect({
+        antes,
+        subidas: subidasDesde(uid, desde),
+        nube: await nube(uid, FILAS),
+        local: FILAS.map(id => local.get(id)?.value ?? null),
+      }).toEqual({
+        antes: null,
+        subidas: ['n1'],
+        nube: {a: 'del otro', b: 'BORRADO', c: 'fila c'},
+        local: ['del otro', null, 'fila c'],
+      });
+      e2.stop();
+    });
+
+    it('B3 (R9-212, sin colgar): la repetición une las filas con las entradas del disco: una subida por doc', async () => {
+      const uid = 'uid-s199-b3';
+      const made = await sembrar(uid);
+      await procesoQueMuere({
+        uid,
+        adapter: made.adapter,
+        lecturas: {fallar: [1, 2], resto: 'fallar'},
+        retenerSubidas: true,
+      });
+      const antes = await bandera(uid);
+      const desde = mockDocSets.length;
+      const {e2} = await procesoSiguiente(uid, made.localStore);
+      expect({
+        antes,
+        subidas: subidasDesde(uid, desde),
+        nube: await nube(uid, FILAS),
+      }).toEqual({
+        antes: null,
+        subidas: ['a', 'b', 'c', 'n1'],
+        nube: {a: 'fila a', b: 'fila b', c: 'fila c'},
+      });
+      e2.stop();
+    });
+
+    it('con la cola sin leer y nada que encolar (la nube ya tiene cada fila a su reloj), la bandera se escribe', async () => {
+      const uid = 'uid-s199-nada';
+      const made = await sembrar(uid);
+      mockMakeCollection(`users/${uid}/test`);
+      fireRemote(
+        uid,
+        [...made.localStore].map(([id, d]) => ({
+          type: 'modified',
+          doc: {id, exists: true, data: () => d},
+        })),
+      );
+      const desde = mockDocSets.length;
+      await procesoQueMuere({uid, adapter: made.adapter, lecturas: COLGADA});
+      expect({
+        bandera: await bandera(uid),
+        subidas: subidasDesde(uid, desde),
+      }).toEqual({bandera: '2', subidas: []});
+    });
+
+    it('B1 con `stop()` y `start()` en el mismo proceso: el segundo bulk push no encola nada (la subida en vuelo ya se ve en la nube), y la bandera se escribe sin perder la fila', async () => {
+      const uid = 'uid-s199-b1-reinicio';
+      const T = Date.now() - 60 * 60 * 1000;
+      // Una sola fila (la subida es de a una: toda la fila queda en vuelo), y
+      // en el disco una entrada de otro doc.
+      await AsyncStorage.setItem(
+        QUEUE,
+        JSON.stringify([entrada(uid, 'z', 'otra', T)]),
+      );
+      const made = makeAdapter();
+      made.localStore.set('a', {value: 'fila a', updatedAt: T} as never);
+      await procesoQueMuere({
+        uid,
+        adapter: made.adapter,
+        lecturas: COLGADA,
+        retenerSubidas: true,
+        op: async e => {
+          e.stop();
+          void e.start(uid);
+          await drain();
+          await jest.advanceTimersByTimeAsync(START_READ_TIMEOUT_MS);
+          await jest.advanceTimersByTimeAsync(START_RETRY_BASE_DELAY_MS);
+          await drain();
+          await drain();
+        },
+      });
+      const antes = await bandera(uid);
+      const {e2} = await procesoSiguiente(uid, made.localStore);
+      // La subida en vuelo ya está en la vista de la nube (el arnés la aplica
+      // al emitirla; en el aparato, el SDK guarda sus escrituras pendientes).
+      expect({antes, nube: await nube(uid, ['a'])}).toEqual({
+        antes: '2',
+        nube: {a: 'fila a'},
+      });
+      e2.stop();
+    });
+
+    it('CONTROL: con la cola leída, la bandera se escribe en la misma sesión', async () => {
+      const uid = 'uid-s199-control';
+      const made = await sembrar(uid);
+      await procesoQueMuere({
+        uid,
+        adapter: made.adapter,
+        lecturas: {resto: 'leer'},
+      });
+      expect(await bandera(uid)).toBe('2');
+    });
+  });
+
+  describe('#2 (R9-255) — con la cola sin leer, el cursor no llega al disco y la copia re-bajada saca la entrada vieja', () => {
+    const MIN = 60 * 1000;
+    const HORA = 60 * MIN;
+    const material = {getMaterialFields: () => ['value']};
+    const copia = (id: string, value: string, t: number, deleted = false) => ({
+      type: 'modified',
+      doc: {
+        id,
+        exists: true,
+        data: () => ({
+          value,
+          updatedAt: t,
+          ...(deleted ? {deleted: true, deletedAt: t} : {}),
+        }),
+      },
+    });
+    const cursor = (uid: string) =>
+      realGet(cursorStorageKey('test', uid)) as Promise<string | null>;
+    /** El cursor en `T`, la cola del disco, y la fila local de cada entrada
+     *  que no es un borrado. */
+    const sembrar = async (
+      uid: string,
+      T: number,
+      disco: Array<[string, string, number, boolean?]>,
+    ) => {
+      await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+      await AsyncStorage.setItem(cursorStorageKey('test', uid), String(T));
+      await AsyncStorage.setItem(
+        QUEUE,
+        JSON.stringify(
+          disco.map(([id, v, t, del]) => entrada(uid, id, v, t, del === true)),
+        ),
+      );
+      const made = makeAdapter(material);
+      for (const [id, v, t, del] of disco) {
+        if (!del) made.localStore.set(id, {value: v, updatedAt: t} as never);
+      }
+      mockMakeCollection(`users/${uid}/test`);
+      return made;
+    };
+    const editarSinRed = (
+      e: SyncEngine,
+      localStore: Map<string, SyncEntity<TestEntity>>,
+      id: string,
+    ) => {
+      e.__setOnlineForTests(false);
+      const d = {value: 'editada', updatedAt: Date.now()};
+      localStore.set(id, d as never);
+      e.queueWrite('test', id, d);
+    };
+
+    it.each([
+      ['C1: una lectura que no vuelve, las demás fallan', 'c1', COLGADA],
+      ['C3: todas fallan, sin edición (R9-212; main igual)', 'c3', FALLAN],
+    ])(
+      '%s: la copia del otro aplicada no la pisa la entrada vieja del disco tras morir',
+      async (_t, tag, lecturas) => {
+        const uid = `uid-s199-${tag}`;
+        const T = Date.now() - 3 * HORA;
+        const made = await sembrar(uid, T, [['n1', 'vieja', T + MIN]]);
+        await procesoQueMuere({
+          uid,
+          adapter: made.adapter,
+          lecturas,
+          op: () =>
+            fireRemote(uid, [
+              copia('n1', 'del otro', T + 5 * MIN),
+              copia('doc-b', 'b', T + HORA),
+            ]),
+        });
+        const antes = {
+          cursor: await cursor(uid),
+          local: made.localStore.get('n1')?.value,
+        };
+        const desde = mockDocSets.length;
+        const {e2, local} = await procesoSiguiente(
+          uid,
+          made.localStore,
+          material,
+        );
+        expect({
+          antes,
+          nube: await nube(uid, ['n1', 'doc-b']),
+          local: ['n1', 'doc-b'].map(id => local.get(id)?.value ?? null),
+          subidas: subidasDesde(uid, desde),
+          conflictos: e2.__getConflictsForTests().length,
+          disco: await realGet(QUEUE),
+        }).toEqual({
+          // Sin el arreglo: el cursor en T + 1 h, y la nube «vieja».
+          antes: {cursor: String(T), local: 'del otro'},
+          nube: {n1: 'del otro', 'doc-b': 'b'},
+          local: ['del otro', 'b'],
+          subidas: [],
+          conflictos: 0,
+          disco: '[]',
+        });
+        e2.stop();
+      },
+    );
+
+    it('la entrada vieja en disco, la copia del otro aplicada y una edición sin red solo en memoria: tras morir, la nube se queda con la del otro y el local con la edición', async () => {
+      const uid = 'uid-s199-entre';
+      const T = Date.now() - 3 * HORA;
+      const made = await sembrar(uid, T, [['n1', 'vieja', T + MIN]]);
+      await procesoQueMuere({
+        uid,
+        adapter: made.adapter,
+        lecturas: COLGADA,
+        op: async e => {
+          fireRemote(uid, [
+            copia('n1', 'del otro', T + 5 * MIN),
+            copia('doc-b', 'b', T + HORA),
+          ]);
+          await drain();
+          editarSinRed(e, made.localStore, 'n1');
+        },
+      });
+      const desde = mockDocSets.length;
+      const {e2, local} = await procesoSiguiente(
+        uid,
+        made.localStore,
+        material,
+      );
+      expect({
+        nube: await nube(uid, ['n1']),
+        local: local.get('n1')?.value ?? null,
+        subidas: subidasDesde(uid, desde),
+        conflictos: e2.__getConflictsForTests().length,
+      }).toEqual({
+        // La edición no sube (la cola no se escribió: lo resignado de S6d).
+        nube: {n1: 'del otro'},
+        local: 'editada',
+        subidas: [],
+        conflictos: 0,
+      });
+      e2.stop();
+    });
+
+    it('un borrado viejo en el disco y la copia más nueva del otro aplicada: tras morir, el borrado no la tumba en la nube', async () => {
+      const uid = 'uid-s199-lapida';
+      const T = Date.now() - 3 * HORA;
+      const made = await sembrar(uid, T, [['n4', 'vieja', T + MIN, true]]);
+      await procesoQueMuere({
+        uid,
+        adapter: made.adapter,
+        lecturas: COLGADA,
+        op: () =>
+          fireRemote(uid, [
+            copia('n4', 'del otro', T + 5 * MIN),
+            copia('doc-b', 'b', T + HORA),
+          ]),
+      });
+      const {e2, local} = await procesoSiguiente(
+        uid,
+        made.localStore,
+        material,
+      );
+      expect({
+        nube: await nube(uid, ['n4']),
+        local: local.get('n4')?.value ?? null,
+      }).toEqual({nube: {n4: 'del otro'}, local: 'del otro'});
+      e2.stop();
+    });
+
+    it('lo que se paga: un doc bajado y borrado sin red en la sesión que muere vuelve al teléfono (el borrado nunca llegó a la nube)', async () => {
+      const uid = 'uid-s199-borrado';
+      const T = Date.now() - 3 * HORA;
+      const made = await sembrar(uid, T, [['n1', 'en cola', T + MIN]]);
+      await procesoQueMuere({
+        uid,
+        adapter: made.adapter,
+        lecturas: COLGADA,
+        op: async e => {
+          fireRemote(uid, [
+            copia('n3', 'del otro', T + 5 * MIN),
+            copia('doc-b', 'b', T + HORA),
+          ]);
+          await drain();
+          e.__setOnlineForTests(false);
+          made.localStore.delete('n3');
+          e.queueDelete('test', 'n3');
+        },
+      });
+      const antes = made.localStore.get('n3')?.value ?? null;
+      const {e2, local} = await procesoSiguiente(
+        uid,
+        made.localStore,
+        material,
+      );
+      expect({
+        antes,
+        nube: await nube(uid, ['n3']),
+        local: local.get('n3')?.value ?? null,
+      }).toEqual({
+        // Sin el arreglo: el teléfono sin n3 y la nube con n3, para siempre.
+        antes: null,
+        nube: {n3: 'del otro'},
+        local: 'del otro',
+      });
+      e2.stop();
+    });
+
+    it('lo mismo con la edición dentro de 30 s de la copia del otro: el conflicto (falso, sin las marcas) se muestra, y la entrada vieja no sube', async () => {
+      const uid = 'uid-s199-ventana';
+      const T = Date.now() - 3 * HORA;
+      const made = await sembrar(uid, T, [['n1', 'vieja', T + MIN]]);
+      await procesoQueMuere({
+        uid,
+        adapter: made.adapter,
+        lecturas: COLGADA,
+        op: async e => {
+          fireRemote(uid, [
+            copia('n1', 'del otro', Date.now() - 10 * 1000),
+            copia('doc-b', 'b', T + HORA),
+          ]);
+          await drain();
+          editarSinRed(e, made.localStore, 'n1');
+        },
+      });
+      const desde = mockDocSets.length;
+      const {e2, local} = await procesoSiguiente(
+        uid,
+        made.localStore,
+        material,
+      );
+      expect({
+        nube: await nube(uid, ['n1']),
+        local: local.get('n1')?.value ?? null,
+        subidas: subidasDesde(uid, desde),
+        // Las marcas de R9-663 no llegaron al disco (la cola sin leer): la
+        // copia del otro, re-bajada, se pregunta (R9-738, un conflicto falso,
+        // no uno perdido).
+        conflictos: e2
+          .__getConflictsForTests()
+          .map(c => [c.localVersion.value, c.remoteVersion.value]),
+      }).toEqual({
+        // Sin la caída en la rama del conflicto: la nube «vieja», n1 subida.
+        nube: {n1: 'del otro'},
+        local: 'editada',
+        subidas: [],
+        conflictos: [['editada', 'del otro']],
+      });
+      e2.stop();
+    });
+
+    it('la cola leída tarde en la sesión: el cursor del disco espera al lote siguiente que lo mueve', async () => {
+      plazosFalsos();
+      const uid = 'uid-s199-tarde';
+      const T = Date.now() - 3 * HORA;
+      const made = await sembrar(uid, T, [['n1', 'en cola', T + MIN]]);
+      // Falla la 1.ª; la relectura del arranque tarda; las demás fallan.
+      const lect = lecturasDeCola({fallar: [1], retener: [2], resto: 'fallar'});
+      const e = new SyncEngine();
+      e.register(made.adapter);
+      void e.start(uid);
+      await drain();
+      await jest.advanceTimersByTimeAsync(START_READ_TIMEOUT_MS);
+      await jest.advanceTimersByTimeAsync(START_RETRY_BASE_DELAY_MS);
+      await drain();
+      await drain();
+      fireRemote(uid, [copia('doc-b', 'b', T + HORA)]);
+      await drain();
+      const sinLeer = await cursor(uid);
+      await lect.soltar();
+      await drain();
+      await drain();
+      const leida = await cursor(uid);
+      fireRemote(uid, [copia('doc-c', 'c', T + 2 * HORA)]);
+      await drain();
+      expect({sinLeer, leida, despues: await cursor(uid)}).toEqual({
+        sinLeer: String(T),
+        leida: String(T),
+        despues: String(T + 2 * HORA),
+      });
+      e.stop();
+    });
+
+    /** El proceso siguiente con la cola también sin leer al re-bajar las
+     *  copias: la 1.ª lectura falla, y la cola se lee después (`lecturas`),
+     *  con `antes` corrido antes de soltar la lectura retenida. */
+    async function procesoSiguienteTarde(
+      uid: string,
+      localStore: Map<string, SyncEntity<TestEntity>>,
+      lecturas: Lecturas,
+      antes?: (e: SyncEngine) => void,
+    ) {
+      plazosFalsos();
+      const lect = lecturasDeCola(lecturas);
+      const nuevo = makeAdapter(material);
+      for (const [k, v] of localStore) nuevo.localStore.set(k, v);
+      const e2 = new SyncEngine();
+      e2.register(nuevo.adapter);
+      void e2.start(uid);
+      await drain();
+      await jest.advanceTimersByTimeAsync(START_READ_TIMEOUT_MS);
+      await jest.advanceTimersByTimeAsync(START_RETRY_BASE_DELAY_MS);
+      await drain();
+      await drain();
+      const sinLeer = e2.__getQueueForTests().length;
+      antes?.(e2);
+      await drain();
+      if (lecturas.retener?.length) await lect.soltar();
+      await drain();
+      await drain();
+      await jest.advanceTimersByTimeAsync(5 * 60 * 1000);
+      await drain();
+      await e2.__flushForTests();
+      await drain();
+      await drain();
+      getItemMock.mockImplementation(realGet);
+      jest.useRealTimers();
+      return {e2, local: nuevo.localStore, sinLeer};
+    }
+    /** La relectura del arranque tarda hasta después de re-bajar las copias. */
+    const TARDE: Lecturas = {fallar: [1], retener: [2], resto: 'fallar'};
+    /** Fallan la 1.ª y la 2.ª; la 3.ª, que pide una edición de otro doc, lee. */
+    const TERCERA: Lecturas = {fallar: [1, 2], resto: 'leer'};
+    const editarOtro = (e: SyncEngine) =>
+      e.queueWrite('test', 'z', {value: 'z', updatedAt: Date.now()});
+
+    it.each([
+      ['C1, y el siguiente lee tarde', 'c1t', COLGADA, TARDE],
+      ['C3, y el siguiente lee tarde', 'c3t', FALLAN, TARDE],
+      ['C1, y el siguiente lee a la 3.ª', 'c13', COLGADA, TERCERA],
+      ['C3, y el siguiente lee a la 3.ª', 'c33', FALLAN, TERCERA],
+    ])(
+      '%s: la copia del otro re-bajada con la cola sin leer saca la entrada vieja del disco al leerla',
+      async (_t, tag, lecturas, siguiente) => {
+        const uid = `uid-s199-a-${tag}`;
+        const T = Date.now() - 3 * HORA;
+        const made = await sembrar(uid, T, [['n1', 'vieja', T + MIN]]);
+        await procesoQueMuere({
+          uid,
+          adapter: made.adapter,
+          lecturas,
+          op: () =>
+            fireRemote(uid, [
+              copia('n1', 'del otro', T + 5 * MIN),
+              copia('doc-b', 'b', T + HORA),
+            ]),
+        });
+        const desde = mockDocSets.length;
+        const {e2, local, sinLeer} = await procesoSiguienteTarde(
+          uid,
+          made.localStore,
+          siguiente,
+          siguiente === TERCERA ? editarOtro : undefined,
+        );
+        expect({
+          sinLeer,
+          nube: await nube(uid, ['n1', 'doc-b']),
+          local: local.get('n1')?.value ?? null,
+          subidas: subidasDesde(uid, desde).filter(id => id !== 'z'),
+          conflictos: e2.__getConflictsForTests().length,
+          disco: await realGet(QUEUE),
+        }).toEqual({
+          sinLeer: 0,
+          // Sin el arreglo: la nube «vieja», n1 subida, sin conflicto.
+          nube: {n1: 'del otro', 'doc-b': 'b'},
+          local: 'del otro',
+          subidas: [],
+          conflictos: 0,
+          disco: '[]',
+        });
+        e2.stop();
+      },
+    );
+
+    it.each([
+      [
+        'empate de relojes (sin la cola, la copia del otro no se ve propia: conflicto, como antes)',
+        'empate',
+        5 * MIN,
+        5 * MIN,
+        [['mía', 'del otro']],
+      ],
+      [
+        'la copia del otro más vieja que la edición',
+        'vieja',
+        10 * MIN,
+        5 * MIN,
+        [],
+      ],
+      [
+        'la copia del otro más nueva, dentro de 30 s (conflicto)',
+        'conflicto',
+        5 * MIN,
+        5 * MIN + 10 * 1000,
+        [['mía', 'del otro']],
+      ],
+    ])(
+      'la cola leída tarde no saca una edición propia sin subir: %s',
+      async (_t, tag, mia, delOtro, conflictos) => {
+        const uid = `uid-s199-a-${tag}`;
+        const T = Date.now() - 3 * HORA;
+        const made = await sembrar(uid, T, [['n1', 'mía', T + mia]]);
+        fireRemote(uid, [copia('n1', 'del otro', T + delOtro)]);
+        const desde = mockDocSets.length;
+        const {e2, local} = await procesoSiguienteTarde(
+          uid,
+          made.localStore,
+          TARDE,
+        );
+        expect({
+          subidas: subidasDesde(uid, desde),
+          local: local.get('n1')?.value ?? null,
+          conflictos: e2
+            .__getConflictsForTests()
+            .map(c => [c.localVersion.value, c.remoteVersion.value]),
+        }).toEqual({subidas: ['n1'], local: 'mía', conflictos});
+        e2.stop();
+      },
+    );
+
+    it('la cola leída tarde no saca la entrada de otra cuenta del mismo doc', async () => {
+      const uid = 'uid-s199-a-cuenta';
+      const T = Date.now() - 3 * HORA;
+      const made = await sembrar(uid, T, [['n1', 'vieja', T + MIN]]);
+      const ajena = entrada('uid-s199-a-otra', 'n1', 'ajena', T + MIN);
+      await AsyncStorage.setItem(
+        QUEUE,
+        JSON.stringify([...JSON.parse((await realGet(QUEUE))!), ajena]),
+      );
+      await procesoQueMuere({
+        uid,
+        adapter: made.adapter,
+        lecturas: COLGADA,
+        op: () =>
+          fireRemote(uid, [
+            copia('n1', 'del otro', T + 5 * MIN),
+            copia('doc-b', 'b', T + HORA),
+          ]),
+      });
+      const {e2} = await procesoSiguienteTarde(uid, made.localStore, TARDE);
+      expect({
+        nube: await nube(uid, ['n1']),
+        disco: JSON.parse((await realGet(QUEUE))!),
+      }).toEqual({nube: {n1: 'del otro'}, disco: [ajena]});
+      e2.stop();
+    });
+
+    const retenidos = (uid: string) =>
+      realGet(unsettledStorageKey('test', uid)) as Promise<string | null>;
+
+    it.each([
+      ['C1', 'c1', COLGADA, false],
+      ['C3', 'c3', FALLAN, false],
+      ['C1, y el siguiente lee tarde', 'c1t', COLGADA, true],
+    ])(
+      '%s: un retenido bajo el cursor que se aplica y se suelta en la sesión que muere sigue en la lista del disco, y la entrada vieja no sube',
+      async (_t, tag, lecturas, tarde) => {
+        const uid = `uid-s199-b-${tag}`;
+        const T = Date.now() - 3 * HORA;
+        const made = await sembrar(uid, T, [['n1', 'vieja', T - 2 * HORA]]);
+        // Retenido antes en T - 1 h, con la copia del otro ya en la nube.
+        await AsyncStorage.setItem(
+          unsettledStorageKey('test', uid),
+          JSON.stringify({n1: T - HORA}),
+        );
+        fireRemote(uid, [copia('n1', 'del otro', T - HORA)]);
+        await procesoQueMuere({
+          uid,
+          adapter: made.adapter,
+          lecturas,
+          op: () => fireRemote(uid, [copia('doc-b', 'b', T + HORA)]),
+        });
+        const antes = {
+          retenidos: await retenidos(uid),
+          local: made.localStore.get('n1')?.value ?? null,
+        };
+        const desde = mockDocSets.length;
+        const {e2, local} = tarde
+          ? await procesoSiguienteTarde(uid, made.localStore, TARDE)
+          : await procesoSiguiente(uid, made.localStore, material);
+        expect({
+          antes,
+          nube: await nube(uid, ['n1']),
+          local: local.get('n1')?.value ?? null,
+          subidas: subidasDesde(uid, desde),
+          disco: await realGet(QUEUE),
+          retenidos: await retenidos(uid),
+        }).toEqual({
+          // Sin el arreglo: la lista borrada del disco, y la nube «vieja».
+          antes: {
+            retenidos: JSON.stringify({n1: T - HORA}),
+            local: 'del otro',
+          },
+          nube: {n1: 'del otro'},
+          local: 'del otro',
+          subidas: [],
+          disco: '[]',
+          // Con la cola leída, el doc re-bajado se suelta, y la lista se
+          // escribe. Re-bajado con la cola todavía sin leer, se suelta en
+          // memoria y sigue en el disco hasta la próxima escritura de la lista
+          // (lo que se paga: el arranque siguiente lo vuelve a leer).
+          retenidos: tarde ? JSON.stringify({n1: T - HORA}) : null,
+        });
+        e2.stop();
+      },
+    );
+
+    it('un conflicto retenido bajo el cursor que se resuelve («la del otro») con la cola sin leer sigue en la lista del disco, y la edición vieja no sube tras morir', async () => {
+      const uid = 'uid-s199-b-conflicto';
+      const T = Date.now() - 3 * HORA;
+      const made = await sembrar(uid, T, [['n1', 'mía', T - HORA - MIN]]);
+      // Un conflicto retenido de un proceso anterior (R9-160), en T - 1 h.
+      await AsyncStorage.setItem(
+        unsettledStorageKey('test', uid),
+        JSON.stringify({n1: T - HORA}),
+      );
+      await AsyncStorage.setItem(
+        `@sync_conflicted_test:${uid}`,
+        JSON.stringify(['n1']),
+      );
+      fireRemote(uid, [copia('n1', 'del otro', T - HORA)]);
+      let visto = 0;
+      await procesoQueMuere({
+        uid,
+        adapter: made.adapter,
+        lecturas: COLGADA,
+        op: async e => {
+          const cs = e.__getConflictsForTests();
+          visto = cs.length;
+          await e.resolveConflict(cs[0].id, 'keepTheirs');
+          await drain();
+          fireRemote(uid, [copia('doc-b', 'b', T + HORA)]);
+        },
+      });
+      expect(visto).toBe(1);
+      const antes = {
+        retenidos: await retenidos(uid),
+        local: made.localStore.get('n1')?.value ?? null,
+      };
+      const desde = mockDocSets.length;
+      const {e2, local} = await procesoSiguiente(
+        uid,
+        made.localStore,
+        material,
+      );
+      expect({
+        antes,
+        nube: await nube(uid, ['n1']),
+        local: local.get('n1')?.value ?? null,
+        subidas: subidasDesde(uid, desde),
+        conflictos: e2.__getConflictsForTests().length,
+      }).toEqual({
+        // Sin el arreglo: la lista borrada, y la nube «mía» (elegida «la del
+        // otro»).
+        antes: {
+          retenidos: JSON.stringify({n1: T - HORA}),
+          local: 'del otro',
+        },
+        nube: {n1: 'del otro'},
+        local: 'del otro',
+        subidas: [],
+        conflictos: 0,
+      });
+      e2.stop();
+    });
+
+    it('la cola leída tarde en la sesión: el retenido soltado sale de la lista del disco con la próxima escritura de la lista', async () => {
+      plazosFalsos();
+      const uid = 'uid-s199-b-alcanza';
+      const T = Date.now() - 3 * HORA;
+      const made = await sembrar(uid, T, [['n1', 'vieja', T - 2 * HORA]]);
+      made.localStore.set('n5', {value: 'mía', updatedAt: Date.now()} as never);
+      await AsyncStorage.setItem(
+        unsettledStorageKey('test', uid),
+        JSON.stringify({n1: T - HORA}),
+      );
+      fireRemote(uid, [copia('n1', 'del otro', T - HORA)]);
+      const lect = lecturasDeCola(TARDE);
+      const e = new SyncEngine();
+      e.register(made.adapter);
+      void e.start(uid);
+      await drain();
+      await jest.advanceTimersByTimeAsync(START_READ_TIMEOUT_MS);
+      await jest.advanceTimersByTimeAsync(START_RETRY_BASE_DELAY_MS);
+      await drain();
+      await drain();
+      const sinLeer = await retenidos(uid);
+      await lect.soltar();
+      await drain();
+      await drain();
+      const leida = await retenidos(uid);
+      // Un conflicto (dentro de 30 s, distinto) retiene otro doc: la lista
+      // se escribe con la cola leída.
+      fireRemote(uid, [copia('n5', 'del otro', Date.now())]);
+      await drain();
+      await drain();
+      const despues = JSON.parse((await retenidos(uid)) ?? '{}');
+      expect({
+        sinLeer,
+        leida,
+        despues: Object.keys(despues),
+        local: made.localStore.get('n1')?.value ?? null,
+      }).toEqual({
+        sinLeer: JSON.stringify({n1: T - HORA}),
+        leida: JSON.stringify({n1: T - HORA}),
+        despues: ['n5'],
+        local: 'del otro',
+      });
+      e.stop();
+    });
   });
 });

@@ -2,7 +2,8 @@
  * S197 (carril SM) — an account deleted here leaves no sync state of its own
  * in AsyncStorage: its per-account keys (`@sync_first_push_done:`, the retry
  * list, the cursors, the unsettled / conflicted / reread sets, the own stamps,
- * the R9-663 marks, the give-up counter) and its entries in the queue were
+ * the R9-663 marks, the give-up counter, the R9-595 docs that fail to apply)
+ * and its entries in the queue were
  * orphans nobody would ever read again (nobody signs in as that uid). Removed
  * once the deletion WENT THROUGH; another account's keys stay, and a failed
  * deletion removes nothing (the account still exists and syncs on).
@@ -182,6 +183,8 @@ function accountKeys(uid: string): Array<[string, string]> {
     [`@sync_own_notes:${uid}`, '{"n9":[3000]}'],
     [`@sync_marks:${uid}`, '{"theirs":{},"acked":{}}'],
     [`@sync_dropped_${uid}`, '1'],
+    // R9-595 (S198, S5c) — the docs whose copy failed to apply here.
+    [`@sync_applyfail_notes:${uid}`, '{"n9":{"at":4000,"n":3,"parked":true}}'],
   ];
 }
 async function syncKeysOf(uid: string): Promise<string[]> {
@@ -253,7 +256,7 @@ afterEach(() => {
 describe('S197 SM — borrar la cuenta borra su estado de sync, y solo el suyo', () => {
   it('tras un borrado exitoso no queda ninguna clave de sync de esa cuenta', async () => {
     const ref = await signedInAsAna();
-    expect(await syncKeysOf('ana')).toHaveLength(9);
+    expect(await syncKeysOf('ana')).toHaveLength(10);
     const betoBefore = await AsyncStorage.multiGet(
       accountKeys('beto').map(([k]) => k),
     );
@@ -278,7 +281,7 @@ describe('S197 SM — borrar la cuenta borra su estado de sync, y solo el suyo',
 
   it('control: si el borrado falla, no se borra nada', async () => {
     const ref = await signedInAsAna();
-    expect(await syncKeysOf('ana')).toHaveLength(9);
+    expect(await syncKeysOf('ana')).toHaveLength(10);
     mockDeleteAllCloudData.mockImplementation(async () => {
       throw new Error('network');
     });
@@ -303,6 +306,6 @@ describe('S197 SM — borrar la cuenta borra su estado de sync, y solo el suyo',
         '@sync_marks:ana',
       ]),
     );
-    expect(await syncKeysOf('beto')).toHaveLength(9);
+    expect(await syncKeysOf('beto')).toHaveLength(10);
   });
 });

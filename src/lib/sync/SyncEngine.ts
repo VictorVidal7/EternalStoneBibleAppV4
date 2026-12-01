@@ -210,6 +210,19 @@ function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
   });
 }
 
+/**
+ * R9-705 — how long `start()` waits for a read of local storage before the
+ * start is taken as incomplete, and how long it waits before it asks again
+ * (doubling each time, up to the cap). A read that never came back used to
+ * keep every listener from attaching, so nothing went up in the session.
+ * Generous on purpose: in a cold start the reads queue behind the others of
+ * the launch, and a slow read asked again costs one more read, and must not
+ * count twice when the slow one comes back (see `readAtStart`).
+ */
+export const START_READ_TIMEOUT_MS = 10 * 1000;
+export const START_RETRY_BASE_DELAY_MS = 2 * 1000;
+export const START_RETRY_MAX_DELAY_MS = 60 * 1000;
+
 const CURSOR_STORAGE_PREFIX = '@sync_cursor_';
 
 /**
@@ -446,6 +459,32 @@ interface HeldDoc {
   reread?: boolean;
 }
 
+const APPLY_FAILS_STORAGE_PREFIX = '@sync_applyfail_';
+
+/**
+ * R9-595 — a collection's docs whose remote copy failed to apply (see
+ * `applyFails`). Per uid, like the unsettled set. A JSON object docId →
+ * `ApplyFail`.
+ */
+export function applyFailsStorageKey(collection: string, uid: string): string {
+  return `${APPLY_FAILS_STORAGE_PREFIX}${collection}:${uid}`;
+}
+
+/** R9-595 — the copy (`at`, its `updatedAt`) whose apply failed, how many
+ *  times in a row, and whether the doc was set aside. */
+interface ApplyFail {
+  at: number;
+  n: number;
+  parked?: boolean;
+}
+
+/**
+ * R9-595 — how many times a copy of a doc may fail to apply before the doc is
+ * set aside. Each failure is one more attach (R9-128 holds the doc, so the
+ * next attach delivers it again with every later doc of the collection).
+ */
+const MAX_APPLY_ATTEMPTS = 3;
+
 const DROPPED_STORAGE_PREFIX = '@sync_dropped_';
 
 /** R9-33 — where the give-up counter lives. Per-uid, like the cursors: one
@@ -583,6 +622,10 @@ export class SyncEngine {
   private disposed = false;
   private queue: PendingWrite[] = [];
   private queueHydrated = false;
+  /** R9-705 — a local read of `start()` did not come back in time: the start
+   *  asks again later, with no listener attached on half the data (see
+   *  `readAtStart`). */
+  private startIncomplete = false;
   /** R9-260 — the first read of the queue (see `hydrateQueue`). */
   private queueHydrating: Promise<void> | null = null;
   /** R9-38 — the owner of the local store (see `queueWrite`): `undefined`
@@ -627,6 +670,10 @@ export class SyncEngine {
    * written from memory, as before, and the entries on disk are lost. That
    * read is the third (after the hydration and the start), or the second
    * when the write arrives while the one of `start()` is on its way (R9-258).
+   * R9-705 — not while another read of the queue is on its way (one the
+   * deadline of `start()` gave up on): that one may still bring the entries,
+   * and joins (`readQueueAgain`). With one that never comes back, and every
+   * other failing, the queue is not written in the session at all.
    * A read can fail every time (Android reads a value through a
    * `CursorWindow`, 2 MB, and a queue a bulk push filled offline can be
    * bigger): waiting longer kept every later edit off disk, for good, and
@@ -635,11 +682,26 @@ export class SyncEngine {
    * neither the write that waits nor the drop of the entries it made stale
    * (`queueTouched` lives in memory). A process that dies there left the old
    * entry to go up over the new one after the restart, and a new one not yet
-   * pushed never went up. The window is one read of local storage, after two
-   * that failed; keeping that state on disk too would be one more key with
-   * cases of its own (unreadable, another account), like the own stamps.
-   * The same window opens on the first read, with none failed (R9-261,
-   * accepted too: see `persistQueue`).
+   * pushed never went up. The window is the read of local storage that write
+   * waits for, after two that failed; keeping that state on disk too would
+   * be one more key with cases of its own (unreadable, another account), like
+   * the own stamps. The same window opens on the first read, with none failed
+   * (R9-261, accepted too: see `persistQueue`).
+   * R9-705 (S198, S199) — not always one read: with a read that never comes
+   * back and every other failing, the window is the whole session (resigned
+   * in S198), and a process that dies in it loses what it had in memory only.
+   * Closed (R9-255 in S199): a copy applied in that session does not lose,
+   * after the restart, to the old entry on disk it made stale. Neither the
+   * cursor (`advanceCursor`) nor the held set (`unsettledKept`) reach disk
+   * past it, so the next process reads its doc again; coming down, it drops
+   * that entry: in memory, or when the queue joins if that process has not
+   * read it yet either (`queueFloors`). That holds for every process until
+   * one reads the queue. And the bulk push is not taken as done
+   * (`runInitialBulkPush`). Still open: an edit made in that session that
+   * the server had not taken when the process died never goes up, and a
+   * delete made in it is lost the same way; if the doc's cloud copy is above
+   * the floor the next process reads from, that process takes it back from
+   * the cloud.
    * A queue that is not JSON reads the same every time: it is read as empty
    * (`parseQueue`).
    */
@@ -648,6 +710,9 @@ export class SyncEngine {
   private queueRereading: Promise<void> | null = null;
   /** R9-212 — a write waits for that read (see `queueUnread`). */
   private queueWaiting = false;
+  /** R9-705 — reads of the queue on their way, first ones and reads again
+   *  (see `readQueueAgain`). */
+  private queueReads = 0;
   /**
    * R9-212 — uid + `suppressKey` of each doc whose local copy this process
    * changed while the queue was not read yet (R9-254: the first read on its
@@ -663,6 +728,18 @@ export class SyncEngine {
    * the read of `start()` both failing.
    */
   private queueTouched = new Set<string>();
+  /**
+   * R9-255 (S199) — uid + `suppressKey` → the clock of the drop a copy that
+   * came down made while the queue was not read (see `applyRemoteChangeNow`):
+   * the lower of the local copy and that copy. It drops in memory only, and
+   * the entry on disk of that doc, if older, joins later: pushed, it took the
+   * cloud back below what this phone holds, with no conflict. A copy equal
+   * to the local one changes nothing here, so `queueTouched` does not have
+   * the doc (a copy applied before the process died, that comes again). The
+   * read drops an entry on disk older than this clock, and only that one: a
+   * newer one is an edit of this device still to go up.
+   */
+  private queueFloors = new Map<string, number>();
   private flushInFlight = false;
   /**
    * R9-104 — bumped by every `stop()`. A flush belongs to the session it
@@ -972,6 +1049,48 @@ export class SyncEngine {
    *  one is here, `advanceCursor` holds the persisted cursor itself below
    *  its lowest held doc: after a restart, the cursor is all there is. */
   private unsettledUnsaved = new Set<string>();
+  /**
+   * R9-255 (S199) — per collection, the held docs that left the set while
+   * the queue was unread, at the clock they were held at. They stay in the
+   * set on disk (`saveUnsettled`) as the cursor stays where it was (see
+   * `advanceCursor`): the copy that settled one was applied over an entry on
+   * disk dropped in memory only (`queueTouched`), and a process that died
+   * there left that entry to go up after the restart. Taken off the set, the
+   * next attach no longer read the doc again, and nothing dropped it (the
+   * cursor was already past the copy). Kept, the doc comes down again and
+   * drops it (`applyRemoteChangeNow`, R9-255). The set on disk catches up
+   * with its first write once the queue is read; until then, a restart reads
+   * those docs again (reads, never fewer).
+   */
+  private unsettledKept = new Map<string, Map<string, number>>();
+  /**
+   * R9-595 — per collection, the docs whose remote copy failed to apply
+   * (R9-128). A failure holds the doc, and the next attach delivers it again
+   * with everything after it; one that fails every time did that for good.
+   * After MAX_APPLY_ATTEMPTS failures of the same copy the doc is set aside
+   * (`parked`): it leaves the unsettled set, so the floor moves past it, and
+   * every attach reads it alone, once (see `attachListener`). A newer copy
+   * from the cloud starts the count again; one that applies (or LWW, or a
+   * conflict, settles) drops the record. While the record names a copy newer
+   * than this device's queued write of the doc, that write does not go up
+   * (`losesToUnapplied`): it would land over a version this device never
+   * took (S156). Persisted per uid (`applyFailsStorageKey`), loaded with the
+   * unsettled set, cleared on `stop()` with it.
+   */
+  private applyFails = new Map<string, Map<string, ApplyFail>>();
+  /** R9-595 — collections whose `applyFails` changed since the last write. */
+  private applyFailsDirty = new Set<string>();
+  /** R9-595 — collections whose `applyFails` could not be read: not written
+   *  this session, so the records on disk are not replaced by none. */
+  private applyFailsUnread = new Set<string>();
+  /** S198 (R9-595) — writes that lost to a copy the cloud then deleted and
+   *  left the queue (see `handleSnapshot`), and the last of them a write of
+   *  the queue that reached disk carried (its payload is taken when issued).
+   *  While they differ, no `applyFails` list is written: one written without
+   *  that copy's record let the write still on disk go up after a restart,
+   *  and revive the deleted doc. */
+  private queueDrops = 0;
+  private queueDropsOnDisk = 0;
   /** R9-175 — per collection, the last snapshot batch queued (see
    *  `enqueueSnapshot`). Cleared on `stop()`. */
   private snapshotTails = new Map<string, Promise<void>>();
@@ -1096,16 +1215,32 @@ export class SyncEngine {
     this.uid = uid;
     this.storeOwner = uid;
     // R9-598 — this session (`stop()` ends it), for the bulk push below.
+    // R9-705 — and for the retries of the reads and of the attaches.
     const session = this.flushSession;
     this.updateState({isActive: true, lastError: null});
 
-    await this.hydrateQueue();
-    // R9-212 — see `queueUnread`: before any listener can change a doc.
-    if (this.queueUnread) await this.rereadQueue();
-    // R9-663 — see `theirsApplied`: before any listener can deliver a doc,
-    // and before the held writes join the queue (their entries take the
-    // clock of `recentAcked`).
-    await this.loadMarks(uid);
+    // R9-705 — every read of local storage below has a deadline: one that
+    // never came back kept every listener from attaching, so nothing went up
+    // in the session. Past it the start is incomplete, and asks again later
+    // (see `readAtStart`); the queue is not written from memory meanwhile,
+    // but for the one way R9-212 allows (see `queueUnread`).
+    let droppedWrites = 0;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        droppedWrites = await withDeadline(
+          this.readAtStart(uid, attempt > 0),
+          START_READ_TIMEOUT_MS,
+        );
+        break;
+      } catch (err) {
+        if (!(err instanceof Error) || err.name !== DEADLINE_ERROR_NAME) {
+          throw err;
+        }
+      }
+      if (!(await this.retryStartLater(uid, session, attempt, 'reads'))) {
+        return;
+      }
+    }
     // R9-664 — see `settleHeldWrites`: once the queue on disk has joined.
     if (this.uid === uid) this.settleHeldWrites(uid);
     // R9-22 follow-up — `hydrateQueue()` returns early once the queue has
@@ -1118,7 +1253,7 @@ export class SyncEngine {
     // every start, not only on the first one.
     this.updateState({
       pendingWrites: this.pendingForActiveUid(),
-      droppedWrites: await this.loadDroppedWrites(uid),
+      droppedWrites,
     });
     // R9-122 point 3 — only in the session this `start()` began. A `stop()`
     // during the awaits above already ran its teardown: armed now, NetInfo
@@ -1161,11 +1296,17 @@ export class SyncEngine {
     // R9-126 option E — the listeners note each doc's clock until the initial
     // bulk push no longer needs them (see `serverSync`).
     this.bulkClocksWanted = true;
+    // R9-705 — each attach reads its cursor and its unsettled set from local
+    // storage first: one that does not come back in time is asked again
+    // (see `attachAtStart`), and the other collections attach meanwhile.
     await Promise.all(
       Array.from(this.adapters.values()).map(adapter =>
-        this.attachListener(adapter),
+        this.attachAtStart(adapter, uid, session),
       ),
     );
+    if (this.uid === uid && this.flushSession === session) {
+      this.startIncomplete = false;
+    }
 
     // Initial bulk push: if we've never pushed for this uid, snapshot
     // every adapter and queue everything. This is what runs after
@@ -1251,6 +1392,12 @@ export class SyncEngine {
     this.cursors.clear();
     this.unsettled.clear();
     this.unsettledUnsaved.clear();
+    this.unsettledKept.clear();
+    this.applyFails.clear();
+    this.applyFailsDirty.clear();
+    this.applyFailsUnread.clear();
+    this.queueDrops = 0;
+    this.queueDropsOnDisk = 0;
     // R9-175 — the batches still queued are this session's and will end at
     // their first `isCurrent()`; the next session starts its own chains
     // instead of waiting behind them. That frees the engine's chains only
@@ -1633,7 +1780,8 @@ export class SyncEngine {
         // R9-271 — and read again if it failed, as `start()` does: with no
         // session nothing else asked before the next write, and a process
         // that ended first had this edit in memory only. A read again that
-        // fails gives up nothing (R9-212): the next write's does.
+        // fails gives up nothing (R9-212): the next write's does (R9-705:
+        // not while another read of the queue is on its way).
         if (this.queueUnread) void this.rereadQueue();
       });
     }
@@ -1725,7 +1873,8 @@ export class SyncEngine {
    * uid again, so its sync state in AsyncStorage would only sit there. Its
    * per-account keys go (the bulk push flag and retry list, the cursors, the
    * unsettled / conflicted / reread sets, the own stamps, the R9-663 marks,
-   * the give-up counter), and its entries leave the queue (their rows stay
+   * the give-up counter, the R9-595 docs that fail to apply), and its
+   * entries leave the queue (their rows stay
    * in the local store). Another account's keys and entries stay; the store's
    * owner has its own flow (R9-38). Never for the account in session. A queue
    * not read (or unreadable) keeps its entries: written now, it would drop
@@ -1754,6 +1903,8 @@ export class SyncEngine {
         CONFLICTED_STORAGE_PREFIX,
         REREAD_STORAGE_PREFIX,
         OWN_STORAGE_PREFIX,
+        // R9-595 (S198) — the docs whose copy failed to apply here.
+        APPLY_FAILS_STORAGE_PREFIX,
       ];
       const keys = (await AsyncStorage.getAllKeys()).filter(
         key =>
@@ -1945,6 +2096,99 @@ export class SyncEngine {
     return this.suppressedDocs.has(suppressKey(collection, id));
   }
 
+  // ---------- private: the reads of start() (R9-705) ----------
+
+  /**
+   * R9-705 — the reads of local storage `start()` needs before any listener
+   * attaches; resolves to the dropped-write count. `again` (the reads did not
+   * come back in time before) asks again: the queue only while it is not
+   * read, the marks and the count every time. A read that never comes back
+   * would never let the start go on. Asked again, each one still counts once:
+   * the queue joins once (R9-260: whichever read of it is back first with
+   * it, see `readQueueFirst`), the read again of an unread queue as well
+   * (`readQueueAgain`), the marks too (the first back in the session that
+   * asked, see `loadMarks`: a late one held a mark dropped since, and hid a
+   * real conflict); a late count goes nowhere (its attempt's deadline
+   * already passed). Nothing writes the queue while it is not read: an edit
+   * made meanwhile waits in memory, and goes to disk with the entries read
+   * (R9-254). Over them only as R9-212 allows: the read again an edit waits
+   * for fails, and no other read of the queue is on its way (see
+   * `queueUnread`).
+   */
+  private async readAtStart(uid: string, again: boolean): Promise<number> {
+    if (!again) {
+      await this.hydrateQueue();
+    } else if (!this.queueHydrated) {
+      this.queueHydrating = this.readQueueFirst();
+      await this.queueHydrating;
+    }
+    // R9-212 — see `queueUnread`: before any listener can change a doc.
+    if (this.queueUnread) {
+      if (again) this.queueRereading = null;
+      await this.rereadQueue();
+    }
+    // R9-663 — see `theirsApplied`: before any listener can deliver a doc,
+    // and before the held writes join the queue (their entries take the
+    // clock of `recentAcked`).
+    await this.loadMarks(uid);
+    return this.loadDroppedWrites(uid);
+  }
+
+  /**
+   * R9-705 — a read of `start()` did not come back in time: the start is
+   * incomplete, and waits before it asks again (longer each time). False when
+   * the session it belongs to ended meanwhile.
+   */
+  private async retryStartLater(
+    uid: string,
+    session: number,
+    attempt: number,
+    step: string,
+  ): Promise<boolean> {
+    if (this.uid !== uid || this.flushSession !== session) return false;
+    this.startIncomplete = true;
+    const delay = Math.min(
+      START_RETRY_MAX_DELAY_MS,
+      START_RETRY_BASE_DELAY_MS * 2 ** Math.min(attempt, 10),
+    );
+    logger.warn(
+      'SyncEngine: a local read of the start did not come back, trying again',
+      {component: 'SyncEngine', step, attempt: attempt + 1, retryInMs: delay},
+    );
+    await new Promise<void>(resolve => setTimeout(resolve, delay));
+    return this.uid === uid && this.flushSession === session;
+  }
+
+  /**
+   * R9-705 — attach `adapter`'s listener; asked again while its reads of
+   * local storage (`loadCursor`, `loadUnsettled`) do not come back in time.
+   * Two attaches of a collection leave one listener (R9-37), and each read
+   * caches once, for this session only (R9-163).
+   */
+  private async attachAtStart(
+    adapter: AnyAdapter,
+    uid: string,
+    session: number,
+  ): Promise<void> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await withDeadline(this.attachListener(adapter), START_READ_TIMEOUT_MS);
+        return;
+      } catch (err) {
+        if (!(err instanceof Error) || err.name !== DEADLINE_ERROR_NAME) {
+          throw err;
+        }
+      }
+      if (this.unsubs.has(adapter.collection)) return;
+      if (
+        !(await this.retryStartLater(uid, session, attempt, adapter.collection))
+      ) {
+        return;
+      }
+      if (this.unsubs.has(adapter.collection)) return;
+    }
+  }
+
   // ---------- private: queue persistence ----------
 
   /**
@@ -1962,16 +2206,27 @@ export class SyncEngine {
 
   private async readQueueFirst(): Promise<void> {
     let raw: string | null = null;
+    let failed = false;
     try {
-      raw = await AsyncStorage.getItem(QUEUE_STORAGE_KEY);
+      raw = await this.getQueueRaw();
     } catch (err) {
       logger.warn('SyncEngine: failed to hydrate queue', {
         component: 'SyncEngine',
         error: err instanceof Error ? err.message : String(err),
       });
-      // R9-212 — see `queueUnread`.
-      this.queueUnread = true;
+      failed = true;
     }
+    // R9-705 — asked again by a start that did not get it in time (see
+    // `readAtStart`): the first back joins, the late one no longer counts.
+    // Unless the one back first failed, and the queue is still unread: then
+    // nothing wrote it since (see `queueUnread`), and the late one joins, as
+    // a read again does.
+    if (this.queueHydrated) {
+      if (!failed && this.queueUnread) this.joinUnreadQueue(raw);
+      return;
+    }
+    // R9-212 — see `queueUnread`.
+    if (failed) this.queueUnread = true;
     const {entries, dropped} = parseQueue(raw);
     // R9-254 / R9-115 — `start()` sets the uid before this read, so a write
     // can be queued while it is on its way, and `persistQueue` leaves the disk
@@ -1998,6 +2253,7 @@ export class SyncEngine {
    * edit is this device's, and so is the local copy.
    */
   private async loadMarks(uid: string): Promise<void> {
+    const session = this.flushSession;
     let raw: string | null = null;
     // Replaced by the next write: unreadable, not JSON, or with a mark not
     // taken back.
@@ -2011,7 +2267,19 @@ export class SyncEngine {
         error: err instanceof Error ? err.message : String(err),
       });
     }
-    if (this.uid !== uid) return;
+    // R9-705 — asked again by a start that did not get it in time (see
+    // `readAtStart`): the first back counts. A late one held a mark this
+    // device dropped since (an edit of the doc), and put back it hid a real
+    // conflict. And only in the session that asked: one asked before a
+    // `stop()` and back after the next `start()` of the same account is that
+    // same late read, before the new session's own.
+    if (
+      this.uid !== uid ||
+      this.flushSession !== session ||
+      this.marksUid === uid
+    ) {
+      return;
+    }
     let parsed: {theirs?: unknown; acked?: unknown} = {};
     try {
       const value: unknown = raw ? JSON.parse(raw) : {};
@@ -2036,12 +2304,25 @@ export class SyncEngine {
     if (this.marksDirty && !this.queueUnread) void this.persistQueue();
   }
 
+  /** R9-705 — the read of the queue on disk, counted while on its way (see
+   *  `readQueueAgain`). */
+  private async getQueueRaw(): Promise<string | null> {
+    this.queueReads += 1;
+    try {
+      return await AsyncStorage.getItem(QUEUE_STORAGE_KEY);
+    } finally {
+      this.queueReads -= 1;
+    }
+  }
+
   /** R9-212 — see `queueUnread`. One read at a time, whoever asks. */
   private rereadQueue(): Promise<void> {
     if (!this.queueRereading) {
-      this.queueRereading = this.readQueueAgain().finally(() => {
-        this.queueRereading = null;
+      const reading: Promise<void> = this.readQueueAgain().finally(() => {
+        // R9-705 — a read asked again meanwhile is not this one's to clear.
+        if (this.queueRereading === reading) this.queueRereading = null;
       });
+      this.queueRereading = reading;
     }
     return this.queueRereading;
   }
@@ -2057,9 +2338,15 @@ export class SyncEngine {
   private async readQueueAgain(): Promise<void> {
     let raw: string | null;
     try {
-      raw = await AsyncStorage.getItem(QUEUE_STORAGE_KEY);
+      raw = await this.getQueueRaw();
     } catch (err) {
-      if (!this.queueWaiting) {
+      // R9-705 — another read of it was back first (see `readAtStart`).
+      if (!this.queueUnread) return;
+      // R9-705 — or one is still on its way (a read the deadline of `start()`
+      // gave up on, see `readAtStart`): it may come back with the entries,
+      // and joins then (the disk still holds them: nothing wrote the queue).
+      // Written from memory now, they were lost, and that read dropped.
+      if (!this.queueWaiting || this.queueReads > 0) {
         logger.warn('SyncEngine: failed to read the queue again', {
           component: 'SyncEngine',
           error: err instanceof Error ? err.message : String(err),
@@ -2075,9 +2362,17 @@ export class SyncEngine {
       this.queueUnread = false;
       this.queueWaiting = false;
       this.queueTouched.clear();
+      this.queueFloors.clear();
       void this.persistQueue();
       return;
     }
+    if (!this.queueUnread) return;
+    this.joinUnreadQueue(raw);
+  }
+
+  /** R9-212 — the queue read at last, after a read that failed (see
+   *  `queueUnread`): its entries join, and the queue goes to disk. */
+  private joinUnreadQueue(raw: string | null): void {
     this.joinQueue(parseQueue(raw).entries);
     this.queueUnread = false;
     this.queueWaiting = false;
@@ -2089,8 +2384,10 @@ export class SyncEngine {
    * R9-212 — the entries read from disk join the ones in memory, written
    * since the process started: an entry of a doc this process changed since
    * (`queueTouched`) is dropped, and one replaced since gives its clocks to the
-   * entry that replaced it. It runs once per process (R9-260): after the first
-   * read, or after the read again if that one failed, never both.
+   * entry that replaced it. R9-255 (S199) — so is one older than the drop a
+   * copy that came down made meanwhile (`queueFloors`). It runs once per
+   * process (R9-260): after the first read, or after the read again if that
+   * one failed, never both.
    */
   private joinQueue(entries: PendingWrite[]): void {
     const before: PendingWrite[] = [];
@@ -2107,16 +2404,21 @@ export class SyncEngine {
         let own = withStamp(ownOf(entry), updatedAtOf(entry.data));
         for (const ts of ownOf(this.queue[i])) own = withStamp(own, ts);
         this.queue[i].own = own;
-      } else if (
-        !this.queueTouched.has(
-          `${entry.uid}\u0000${suppressKey(entry.collection, entry.id)}`,
-        )
-      ) {
-        before.push(entry);
+      } else {
+        const key = `${entry.uid}\u0000${suppressKey(entry.collection, entry.id)}`;
+        // R9-255 (S199) — see `queueFloors`.
+        const floor = this.queueFloors.get(key);
+        if (
+          !this.queueTouched.has(key) &&
+          !(floor !== undefined && updatedAtOf(entry.data) < floor)
+        ) {
+          before.push(entry);
+        }
       }
     }
     this.queue = [...before, ...this.queue];
     this.queueTouched.clear();
+    this.queueFloors.clear();
   }
 
   /**
@@ -2194,6 +2496,10 @@ export class SyncEngine {
     // The window is the first read of the queue in the process (one read of
     // local storage, behind the others of the launch: AsyncStorage runs them
     // one at a time), and it takes an edit and the process dying inside it.
+    // R9-705 — or longer: while no read of it comes back (the deadline of
+    // `start()` asks again), the whole session if none ever does; and if one
+    // never does and the rest fail, the queue is unread for the whole
+    // session (see `queueUnread`, R9-255).
     // Closing it means a second
     // key for what is written before that read, with cases of its own
     // (unreadable, another account, the join of the two), as R9-255 says.
@@ -2262,6 +2568,7 @@ export class SyncEngine {
       this.marksDirty = false;
     }
     const session = this.flushSession;
+    const drops = this.queueDrops;
     try {
       // Removing an emptied set needs no care: it only ever loses stamps
       // nothing needs any more.
@@ -2271,7 +2578,12 @@ export class SyncEngine {
           ? AsyncStorage.multiRemove(emptied)
           : Promise.resolve(),
       ]);
-      return pairs.some(([key]) => key === QUEUE_STORAGE_KEY);
+      const wroteQueue = pairs.some(([key]) => key === QUEUE_STORAGE_KEY);
+      // S198 (R9-595) — see `queueDrops`. Only this session's.
+      if (wroteQueue && session === this.flushSession) {
+        this.queueDropsOnDisk = Math.max(this.queueDropsOnDisk, drops);
+      }
+      return wroteQueue;
     } catch (err) {
       if (uid && session === this.flushSession) {
         for (const collection of written) this.ownDirty.add(collection);
@@ -2327,7 +2639,97 @@ export class SyncEngine {
     // R9-198 — see `awaitsServer`. Here, so the flush and its loop control
     // (`flushableCount`) agree: an entry that waits is pending, not due.
     if (this.awaitsServer(entry.collection)) return false;
+    // R9-595 — nor one older than a copy of the cloud this device could not
+    // apply (see `applyFails`).
+    if (this.losesToUnapplied(entry)) return false;
     return now >= (entry.lastAttemptAt ?? 0) + retryDelayMs(entry.attempts);
+  }
+
+  /**
+   * R9-595 — whether `entry` is older than the copy of its doc whose apply
+   * failed here (held or set aside, see `applyFails`). LWW took that copy:
+   * pushed, the entry landed over it and the cloud lost the newer version,
+   * which this device never had either (S156). It waits instead, pending,
+   * until that copy applies (the entry then leaves the queue, R9-126 option
+   * C), or a newer edit replaces it (that one goes up, as LWW says).
+   */
+  private losesToUnapplied(entry: PendingWrite): boolean {
+    if (entry.uid !== this.uid) return false;
+    const failed = this.applyFails.get(entry.collection)?.get(entry.id);
+    return failed !== undefined && failed.at > updatedAtOf(entry.data);
+  }
+
+  /** R9-595 — `losesToUnapplied` for the queued write of a doc, if any. */
+  private queuedLosesToUnapplied(
+    uid: string | null,
+    collection: string,
+    id: string,
+  ): boolean {
+    const entry = this.queue.find(
+      q => q.uid === uid && q.collection === collection && q.id === id,
+    );
+    return entry !== undefined && this.losesToUnapplied(entry);
+  }
+
+  /** R9-595 — the failures in a row of the copy at `at`; 0 for another. */
+  private applyFailCount(collection: string, id: string, at: unknown): number {
+    const failed = this.applyFails.get(collection)?.get(id);
+    return failed !== undefined && failed.at === at ? failed.n : 0;
+  }
+
+  /** R9-595 — one more failure of the copy `data` (see `applyFails`). */
+  private noteApplyFailure(
+    collection: string,
+    id: string,
+    data: {updatedAt?: unknown},
+  ): void {
+    const at = updatedAtOf(data);
+    let fails = this.applyFails.get(collection);
+    if (!fails) {
+      fails = new Map();
+      this.applyFails.set(collection, fails);
+    }
+    const prev = fails.get(id);
+    fails.set(
+      id,
+      prev && prev.at === at ? {...prev, n: prev.n + 1} : {at, n: 1},
+    );
+    this.applyFailsDirty.add(collection);
+  }
+
+  /** R9-595 — the doc is settled here: its failures no longer count. */
+  private forgetApplyFailure(collection: string, id: string): void {
+    if (this.applyFails.get(collection)?.delete(id)) {
+      this.applyFailsDirty.add(collection);
+    }
+  }
+
+  /** R9-595 — write `collection`'s `applyFails` under `uid`. Whether it
+   *  reached the disk (nothing to write counts as reached). */
+  private async saveApplyFails(
+    collection: string,
+    uid: string | null,
+  ): Promise<boolean> {
+    if (!uid || this.applyFailsUnread.has(collection)) return true;
+    const fails = Object.fromEntries(this.applyFails.get(collection) ?? []);
+    this.applyFailsDirty.delete(collection);
+    try {
+      const key = applyFailsStorageKey(collection, uid);
+      if (Object.keys(fails).length === 0) {
+        await AsyncStorage.removeItem(key);
+      } else {
+        await AsyncStorage.setItem(key, JSON.stringify(fails));
+      }
+      return true;
+    } catch (err) {
+      this.applyFailsDirty.add(collection);
+      logger.warn('SyncEngine: failed to persist the docs that fail to apply', {
+        component: 'SyncEngine',
+        collection,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return false;
+    }
   }
 
   /**
@@ -2724,6 +3126,38 @@ export class SyncEngine {
         this.handleSnapshot(adapter, changes, lookup, session, uidAtAttach),
       );
     }
+    // R9-595 — the docs set aside (see `applyFails`): the floor is past them,
+    // so the attach reads each one, once, and tries its copy again. As the
+    // held docs the server did not name (`unheard`, R9-164): a failed read
+    // leaves the doc set aside, and one gone from the cloud keeps its local
+    // copy.
+    const parked = [...(this.applyFails.get(adapter.collection) ?? [])]
+      .filter(
+        ([id, f]) =>
+          f.parked === true &&
+          this.unsettled.get(adapter.collection)?.has(id) !== true,
+      )
+      .map(([id]) => id);
+    if (parked.length > 0) {
+      const changes = parked.map(
+        id =>
+          ({
+            type: 'removed',
+            doc: {id: toDocId(id), exists: false, data: () => undefined},
+          }) as unknown as DocumentChange,
+      );
+      const session = this.flushSession;
+      this.enqueueSnapshot(adapter.collection, () =>
+        this.handleSnapshot(
+          adapter,
+          changes,
+          lookup,
+          session,
+          uidAtAttach,
+          true,
+        ),
+      );
+    }
   }
 
   /**
@@ -2806,6 +3240,8 @@ export class SyncEngine {
     // change below happens after an `isCurrent()` check, so it is always
     // this session's set.
     let unsettledChanged = false;
+    // R9-595 — the docs this batch set aside, with the copy that failed.
+    const parkedNow: Array<[string, unknown]> = [];
     const hold = (
       id: string,
       updatedAt: unknown,
@@ -2833,7 +3269,7 @@ export class SyncEngine {
       unsettledChanged = true;
     };
     const settle = (id: string) => {
-      if (this.unsettledOf(adapter.collection).delete(id)) {
+      if (this.releaseHeld(adapter.collection, id)) {
         unsettledChanged = true;
       }
       // R9-193 — its own stamps go with it, unless its conflict still waits
@@ -3026,7 +3462,14 @@ export class SyncEngine {
           // «theirs» too. It kept showing the one the mark had just left, a
           // copy the cloud no longer has: keepTheirs then pushed it back over
           // the other device's (the write in the queue makes it push).
-          if (justDropped || this.hasQueuedWrite(uid, adapter.collection, id)) {
+          // R9-595 — not a write that waits for the copy it lost to (see
+          // `losesToUnapplied`): it does not land after that copy, so the copy
+          // is tried here.
+          if (
+            justDropped ||
+            (this.hasQueuedWrite(uid, adapter.collection, id) &&
+              !this.queuedLosesToUnapplied(uid, adapter.collection, id))
+          ) {
             if (
               currentData &&
               this.isHeldConflict(adapter.collection, id) &&
@@ -3106,6 +3549,38 @@ export class SyncEngine {
             // failed is kept: see above, R9-164 and R9-646): no delivery will
             // ever come back to settle it.
             settle(id);
+            // R9-595 — read, and gone from the cloud: nothing left to apply.
+            if (current) {
+              // S198 — a write that waited for the copy that failed (see
+              // `losesToUnapplied`) lost to it: LWW took that copy, and the
+              // cloud deleted it after. Freed with the record, it went up and
+              // revived the deleted doc with an old version. It leaves the
+              // queue, as when that copy applies (R9-126 option C), and the
+              // give-up counter says so (R9-33): it never reaches the cloud.
+              if (this.queuedLosesToUnapplied(uid, adapter.collection, id)) {
+                const failed = this.applyFails.get(adapter.collection)?.get(id);
+                // Counted before the drop issues its write of the queue.
+                this.queueDrops++;
+                this.dropQueuedOlderThan(adapter.collection, id, {
+                  updatedAt: failed?.at,
+                });
+                void this.recordDroppedWrite();
+              }
+              // S198 — not with the queue unread (R9-212): that write may be
+              // on disk, not in memory yet. Forgotten, it joined unheld, went
+              // up and revived the doc. Kept, the write waits when it joins,
+              // and the next attach reads the doc again and drops it: set
+              // aside, so it does (a held doc is no longer held: settled).
+              const record = this.applyFails.get(adapter.collection)?.get(id);
+              if (!this.queueUnread) {
+                this.forgetApplyFailure(adapter.collection, id);
+              } else if (record && !record.parked) {
+                this.applyFails
+                  .get(adapter.collection)
+                  ?.set(id, {...record, parked: true});
+                this.applyFailsDirty.add(adapter.collection);
+              }
+            }
             continue;
           }
           // Still there: a change like any other, with the doc as it is NOW —
@@ -3124,6 +3599,11 @@ export class SyncEngine {
           data: remote,
           deleted: remote.deleted === true,
         };
+        const failsBefore = this.applyFailCount(
+          adapter.collection,
+          id,
+          remote.updatedAt,
+        );
         const localKnown = await this.applyRemoteChange(
           adapter,
           remoteChange,
@@ -3131,6 +3611,51 @@ export class SyncEngine {
           ownQueued,
         );
         if (!isCurrent()) return;
+        if (localKnown) {
+          // R9-595 — applied, or settled by LWW or a conflict.
+          this.forgetApplyFailure(adapter.collection, id);
+        } else {
+          // R9-595 — the apply failed once more (a failed `getLocal` counts
+          // nothing, R9-46), and the count is spent: the doc is set aside.
+          // The floor moves past it like past an applied doc, and every
+          // attach reads it once (see `applyFails`). Not a held conflict: its
+          // mark is the only trace of it after a restart (R9-160).
+          const fails = this.applyFailCount(
+            adapter.collection,
+            id,
+            remote.updatedAt,
+          );
+          if (
+            fails > failsBefore &&
+            fails >= MAX_APPLY_ATTEMPTS &&
+            !this.isHeldConflict(adapter.collection, id)
+          ) {
+            const failed = this.applyFails.get(adapter.collection)?.get(id);
+            if (failed && !failed.parked) {
+              failed.parked = true;
+              logger.error(
+                'SyncEngine: a remote change failed to apply too many times ' +
+                  '— set aside, read again on the next attach',
+                new Error('apply failed'),
+                {
+                  component: 'SyncEngine',
+                  collection: adapter.collection,
+                  id,
+                  attempts: fails,
+                },
+              );
+            }
+            parkedNow.push([id, remote.updatedAt]);
+            settle(id);
+            if (
+              typeof remote.updatedAt === 'number' &&
+              remote.updatedAt > maxSeenUpdatedAt
+            ) {
+              maxSeenUpdatedAt = remote.updatedAt;
+            }
+            continue;
+          }
+        }
         if (!localKnown) {
           // R9-46 — the doc was NOT applied. Skip the cursor fold below AND
           // hold it in the unsettled set, so no query floor moves past a
@@ -3194,14 +3719,34 @@ export class SyncEngine {
       // them. One write per batch. Not with the queue unread (see
       // `dropQueuedOlderThan`). The cursor does not wait for it: if the
       // write fails, or is skipped with the queue unread, the cursor moves
-      // anyway and the marks stay dirty in memory for the next write. A
+      // anyway (with the queue unread, in memory only: see `advanceCursor`)
+      // and the marks stay dirty in memory for the next write. A
       // process that ends before then loses them: a copy still above the
       // query floor comes again and goes out by LWW (same clock) without
       // being noted, and the next write of the other device within 30 s is
       // asked about (a false conflict, not a lost one; R9-738, open).
-      if (this.marksDirty && !this.queueUnread) {
+      // S198 (R9-595) — and the queue without a write dropped for a copy the
+      // cloud deleted (see `queueDrops`).
+      if (
+        (this.marksDirty || this.queueDrops !== this.queueDropsOnDisk) &&
+        !this.queueUnread
+      ) {
         await this.persistQueue();
         if (!isCurrent()) return;
+      }
+      // R9-595 — the docs set aside reach disk before the floor moves past
+      // them: nothing else reads them again. If the write fails, they stay
+      // held this time (the next failure sets them aside again).
+      // S198 — nor while a drop waits for the queue (`queueDrops`): they
+      // stay held the same way.
+      if (this.applyFailsDirty.has(adapter.collection)) {
+        const saved =
+          this.queueDrops === this.queueDropsOnDisk &&
+          (await this.saveApplyFails(adapter.collection, uid));
+        if (!isCurrent()) return;
+        if (!saved) {
+          for (const [id, at] of parkedNow) hold(id, at);
+        }
       }
       // R9-106 — the held docs reach disk BEFORE the cursor moves past them.
       // The batch max no longer stops below them (that only ever worked
@@ -3474,6 +4019,33 @@ export class SyncEngine {
       const withinWindow = Math.abs(localTs - remoteTs) < CONFLICT_WINDOW_MS;
       const materialFields = adapter.getMaterialFields?.() ?? [];
 
+      // R9-255 (S199) — a write of this device older than both this copy and
+      // the local one lost to them, whatever comes below (LWW, a conflict):
+      // the local copy got past it without replacing it in the queue. That is
+      // a copy applied while the queue was unread, in a process that died
+      // before the drop of its entry reached disk (dropped in memory only,
+      // `queueTouched`): after the restart the old entry joins, and pushed it
+      // took the cloud back below what this phone holds, without a conflict
+      // (revPila C1), or under the one this copy raises. Its copy comes again
+      // because neither the cursor nor the held set reached disk past it
+      // then (see `advanceCursor` and `unsettledKept`).
+      // Every other queued write of the doc is the local copy or newer
+      // (`upsertQueueEntry` replaces it; a restored one carries the local
+      // copy's clock), so nothing else is dropped here. A newer copy that
+      // applies drops what is older than itself below (R9-126 option C).
+      this.dropQueuedOlderThan(adapter.collection, id, {
+        updatedAt: Math.min(localTs, remoteTs),
+      });
+      // And with the queue not read, the entry on disk too, when it joins
+      // (see `queueFloors`).
+      if ((this.queueUnread || !this.queueHydrated) && this.uid) {
+        const key = `${this.uid}\u0000${suppressKey(adapter.collection, id)}`;
+        const floor = Math.min(localTs, remoteTs);
+        if (floor > (this.queueFloors.get(key) ?? 0)) {
+          this.queueFloors.set(key, floor);
+        }
+      }
+
       // R9-189 — a copy of this device's own is no conflict, within the
       // window too: the echo of a write the queue replaced while it was being
       // pushed (both went up, R9-184) came back less than 30 s from the local
@@ -3588,7 +4160,8 @@ export class SyncEngine {
       }
 
       if (remoteTs <= localTs) {
-        // LWW: local is at least as fresh, ignore the remote change.
+        // LWW: local is at least as fresh, ignore the remote change. (R9-255
+        // — a queued write older than this copy left the queue above.)
         return true;
       }
     }
@@ -3620,6 +4193,11 @@ export class SyncEngine {
           error: err instanceof Error ? err.message : String(err),
         },
       );
+      // R9-595 — counted (see `applyFails`); `handleSnapshot` sets the doc
+      // aside once the count is spent.
+      if (data && isCurrent()) {
+        this.noteApplyFailure(adapter.collection, id, data);
+      }
       return false;
     }
     // R9-663 — see `theirsApplied`. A copy of this device's own that comes
@@ -3677,7 +4255,8 @@ export class SyncEngine {
     // R9-212 — not with the queue unread: the write would wait for a read
     // again, and if that read failed too it gave up and wrote the queue from
     // memory, losing the entries of other docs still on disk. The read joins
-    // them later, and drops this doc's (`queueTouched`, set by the apply).
+    // them later, and drops this doc's (`queueTouched`, set by the apply; for
+    // the drop of R9-255 with no apply, `queueFloors`).
     if (!this.queueUnread) void this.persistQueue();
   }
 
@@ -3795,6 +4374,17 @@ export class SyncEngine {
     const current = this.cursors.get(collection) ?? 0;
     if (capped <= current) return;
     this.cursors.set(collection, capped);
+    // R9-255 (S199) — not on disk with the queue unread (see `queueUnread`):
+    // what the copies applied meanwhile made stale in the queue on disk is
+    // dropped in memory only (`queueTouched`), and with a read that never
+    // comes back that lasts the whole session. A process that died there left
+    // the old entry to go up over the copy applied here, and a cursor past
+    // that copy kept it from ever coming down again to drop the entry (see
+    // `applyRemoteChangeNow`, LWW). Left on disk where it was, the next
+    // process reads again from there: more reads, never fewer. In memory it
+    // moves, for the attaches of this session; on disk it catches up with the
+    // first batch that moves it once the queue is read.
+    if (this.queueUnread) return;
     try {
       await AsyncStorage.setItem(
         cursorStorageKey(collection, this.uid),
@@ -3825,6 +4415,23 @@ export class SyncEngine {
       this.unsettled.set(collection, held);
     }
     return held;
+  }
+
+  /** Take `id` off `collection`'s unsettled set; with the queue unread it
+   *  stays in the set on disk (see `unsettledKept`). */
+  private releaseHeld(collection: string, id: string): boolean {
+    const held = this.unsettledOf(collection).get(id);
+    if (!held) return false;
+    this.unsettledOf(collection).delete(id);
+    if (this.queueUnread) {
+      let kept = this.unsettledKept.get(collection);
+      if (!kept) {
+        kept = new Map();
+        this.unsettledKept.set(collection, kept);
+      }
+      kept.set(id, held.updatedAt);
+    }
+    return true;
   }
 
   /** The lowest `updatedAt` held for `collection`, Infinity if none. */
@@ -3976,8 +4583,32 @@ export class SyncEngine {
         if (valid.length > 0) own.set(id, valid);
       }
     }
+    // R9-595 — the docs whose remote copy failed to apply (see `applyFails`).
+    const fails = new Map<string, ApplyFail>();
+    let failsReadable = true;
+    try {
+      const raw = await AsyncStorage.getItem(
+        applyFailsStorageKey(collection, uid),
+      );
+      for (const [id, f] of Object.entries(parseOwnTable(raw))) {
+        const {at, n, parked} = (f ?? {}) as Partial<ApplyFail>;
+        if (typeof at === 'number' && typeof n === 'number') {
+          fails.set(id, parked === true ? {at, n, parked} : {at, n});
+        }
+      }
+    } catch (err) {
+      failsReadable = false;
+      logger.warn('SyncEngine: failed to read the docs that fail to apply', {
+        component: 'SyncEngine',
+        collection,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
     // Only this session's cache: after a `stop()` it is the next account's.
     if (session === this.flushSession && !this.unsettled.has(collection)) {
+      this.applyFails.set(collection, fails);
+      if (failsReadable) this.applyFailsUnread.delete(collection);
+      else this.applyFailsUnread.add(collection);
       this.unsettled.set(collection, held);
       this.ownStamps.set(collection, own);
       this.ownStampsUid.set(collection, uid);
@@ -4008,14 +4639,20 @@ export class SyncEngine {
     // Both payloads are taken NOW: after the first `await`, a `stop()` may
     // have handed the in-memory set to the next session.
     const held = [...this.unsettledOf(collection)];
-    const heldAt = Object.fromEntries(held.map(([id, h]) => [id, h.updatedAt]));
+    // R9-255 (S199) — and, with the queue unread, the ones released meanwhile
+    // (see `unsettledKept`). Read, the set on disk is the one in memory.
+    if (!this.queueUnread) this.unsettledKept.delete(collection);
+    const heldAt: Record<string, number> = {
+      ...Object.fromEntries(this.unsettledKept.get(collection) ?? []),
+      ...Object.fromEntries(held.map(([id, h]) => [id, h.updatedAt])),
+    };
     const conflicted = held.filter(([, h]) => h.conflict).map(([id]) => id);
     const reread = held.filter(([, h]) => h.reread).map(([id]) => id);
     let saved = false;
     if (uid) {
       try {
         const key = unsettledStorageKey(collection, uid);
-        if (held.length === 0) {
+        if (Object.keys(heldAt).length === 0) {
           await AsyncStorage.removeItem(key);
         } else {
           await AsyncStorage.setItem(key, JSON.stringify(heldAt));
@@ -4859,7 +5496,7 @@ export class SyncEngine {
     // below it. Only THIS doc: another pending conflict of the collection
     // stays held, even though the cursor below may jump to "now" (keepMine,
     // merge) — before the unsettled set, that jump buried it.
-    if (this.unsettledOf(conflict.collection).delete(conflict.docId)) {
+    if (this.releaseHeld(conflict.collection, conflict.docId)) {
       void this.saveUnsettled(conflict.collection, uid, isCurrent);
     }
 
@@ -5142,15 +5779,31 @@ export class SyncEngine {
         if (!this.adapters.has(collection)) failed.push(collection);
       }
     }
-    try {
-      await AsyncStorage.setItem(flagKey, BULK_PUSH_DONE_VALUE);
-      if (failed.length > 0) {
-        await AsyncStorage.setItem(retryKey, JSON.stringify(failed));
-      } else {
-        await AsyncStorage.removeItem(retryKey);
+    // R9-705 (S199) — not with the queue unread (see `queueUnread`): the rows
+    // just queued are in memory only, and with a read of the queue that never
+    // comes back they stay there for the whole session. The flag (or the list
+    // without a collection pushed now) told the next `start()` they were done,
+    // and a process that died before the server took them lost them for good.
+    // Left as they were, the next `start()` runs this push again. That repeat
+    // is idempotent: a row the cloud holds at its clock or a newer one does
+    // not go up (`serverSync`), and one still queued is the same entry
+    // (`upsertQueueEntry`). The cost is that repeat, once per start with the
+    // queue unread at this point (and the question of `AuthContext` on a
+    // sign-in meanwhile, see `initialBulkPushOver`). With nothing queued,
+    // the cloud holds every row at its clock or a newer one, as this device
+    // sees it (a write still in flight counts: the SDK keeps it): nothing of
+    // this push waits in memory only, and the flag is written.
+    if (!this.queueUnread || queuedCount === 0) {
+      try {
+        await AsyncStorage.setItem(flagKey, BULK_PUSH_DONE_VALUE);
+        if (failed.length > 0) {
+          await AsyncStorage.setItem(retryKey, JSON.stringify(failed));
+        } else {
+          await AsyncStorage.removeItem(retryKey);
+        }
+      } catch {
+        // best-effort; if we can't persist, next session retries the push
       }
-    } catch {
-      // best-effort; if we can't persist, next session retries the push
     }
     if (queuedCount > 0) {
       logger.info('SyncEngine: initial bulk push queued', {
@@ -5487,5 +6140,10 @@ export class SyncEngine {
   /** Test-only: shorten REMOVED_LOOKUP_TIMEOUT_MS. */
   __setLookupTimeoutForTests(ms: number): void {
     this.lookupTimeoutMs = ms;
+  }
+
+  /** Test-only: R9-705 — whether the start waits to ask its reads again. */
+  __isStartIncompleteForTests(): boolean {
+    return this.startIncomplete;
   }
 }
