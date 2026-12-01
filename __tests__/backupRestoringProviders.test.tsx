@@ -557,6 +557,68 @@ describe('R9-284: ReadingPlanProgressContext', () => {
       expect(plan!.getStartedAt('proverbs-month')).toBe(R2);
     },
   );
+
+  it.each(['multiSet en vuelo', 'turno'] as const)(
+    'con otra duracion en el respaldo, los dias marcados no se ponen (%s)',
+    async caso => {
+      // En disco, psalms-30 con 30 dias y el dia 1, nt-30 con 15 dias y el
+      // dia 1, y proverbs-month con 31 dias y el dia 1. El respaldo trae
+      // psalms-30 con 15 dias y 1 a 14, nt-30 con 30 dias y 1 a 10, y
+      // proverbs-month con 10 dias y 1 a 9. Durante el respaldo se marca el
+      // dia 20 de psalms-30 y el 12 de nt-30, y se lee Proverbios 20 (el
+      // lector completa solo el dia 20 de proverbs-month en 31 dias).
+      const catorce = Array.from({length: 14}, (_, i) => i + 1);
+      const diez = catorce.slice(0, 10);
+      const restaurado = {
+        'psalms-30': {completedDays: catorce, startedAt: R, customDuration: 15},
+        'nt-30': {completedDays: diez, startedAt: R},
+        'proverbs-month': {
+          completedDays: diez.slice(0, 9),
+          startedAt: R,
+          customDuration: 10,
+        },
+      };
+      AS.__INTERNAL_MOCK_STORAGE__['@reading_plan_progress'] = JSON.stringify({
+        'psalms-30': {completedDays: [1], startedAt: R},
+        'nt-30': {completedDays: [1], startedAt: R, customDuration: 15},
+        'proverbs-month': {completedDays: [1], startedAt: R},
+      });
+      render(
+        <ReadingPlanProgressProvider>
+          <Capture />
+        </ReadingPlanProgressProvider>,
+      );
+      await vueltas();
+      const {pedidoAlEditar} = await respaldoConEdicion(
+        caso,
+        respaldo({readingPlanProgress: restaurado}, {}),
+        async () => {
+          await plan!.toggleDay('psalms-30', 20);
+          await plan!.toggleDay('nt-30', 12);
+          await plan!.markChapterRead(20, 20);
+        },
+      );
+      await vueltas();
+
+      // Puestos como dias sobre otra numeracion, psalms-30 quedaba con
+      // [1..14, 20] y `completedAt` (el dia 15 nunca se leyo), nt-30 con
+      // [1..10, 12], y proverbs-month con [1..9, 20] y `completedAt`.
+      expect({
+        pedidoAlEditar,
+        progreso: JSON.parse(disco('@reading_plan_progress')!),
+        sellos: [
+          plan!.getCompletedAt('psalms-30'),
+          plan!.getCompletedAt('proverbs-month'),
+        ],
+        proverbios20: plan!.isChapterRead(20, 20),
+      }).toEqual({
+        pedidoAlEditar: caso === 'multiSet en vuelo', // CONTROL: la ventana del caso
+        progreso: restaurado,
+        sellos: [null, null],
+        proverbios20: true,
+      });
+    },
+  );
 });
 
 describe('R9-284: ReaderPreferencesContext', () => {

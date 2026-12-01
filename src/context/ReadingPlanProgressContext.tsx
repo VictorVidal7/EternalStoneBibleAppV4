@@ -273,6 +273,10 @@ function layHeldPlan(
 ): PlanProgress | undefined {
   if (!restored) return rec.entry ?? undefined;
   if (rec.kind === 'restoredWins') return restored;
+  // The days were marked over the edited entry's duration: over another one
+  // their numbers are other chapters, and laid there they filled days never
+  // read (and a false `completedAt`).
+  if (restored.customDuration !== rec.entry.customDuration) return restored;
   const days = new Set(restored.completedDays);
   for (const [day, marked] of rec.days) {
     if (marked) days.add(day);
