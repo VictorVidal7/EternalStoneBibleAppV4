@@ -221,7 +221,7 @@ function Capture() {
   return <Text>a</Text>;
 }
 
-async function correr(caso: Caso, fallaRelectura = false) {
+async function correr(caso: Caso, fallaRelectura = false, dosCampos = false) {
   AS.__INTERNAL_MOCK_STORAGE__[KEY] = JSON.stringify(BEFORE);
   render(
     <AudioPlayerProvider>
@@ -229,7 +229,11 @@ async function correr(caso: Caso, fallaRelectura = false) {
     </AudioPlayerProvider>,
   );
   await vueltas();
-  const editar = () => audio!.setPlaybackSpeed(1.5);
+  const editar = () => {
+    audio!.setPlaybackSpeed(1.5);
+    // Un segundo guardado retenido, de otro campo (H-mA4).
+    if (dosCampos) audio!.setReaderFollowsAudio(true);
+  };
   if (caso === 'control') {
     await act(async () => {
       await importBackup(respaldo());
@@ -345,6 +349,31 @@ it.each(['multiSet en vuelo', 'turno'] as const)(
       // CONTROL: la ventana del caso, y que la recarga fallo.
       traza: TRAZA[caso] + ' > falla-lectura > edita',
       disco: {speed: 0.75, lang: 'en', auto: false, follow: false},
+    });
+  },
+);
+
+// R9-284 (H-mA4 del revisor) — dos guardados retenidos de campos distintos
+// en la ventana (velocidad 1.5 y seguir el audio): la recarga pone los dos
+// encima de lo restaurado. Si el segundo pisara al primero, quedaba la
+// velocidad del archivo (1). Con el multiSet en vuelo la pantalla no se
+// mira: el segundo guardado lee despues de la recarga, escribe sin retener
+// y la pantalla queda con el campo restaurado (la base perdia los dos en
+// pantalla); el disco queda bien.
+it.each(['multiSet en vuelo', 'turno'] as const)(
+  'R9-284: dos cambios de campos distintos en la ventana (%s)',
+  async caso => {
+    const r = await correr(caso, false, true);
+    const esperado = {speed: 1.5, lang: 'en', auto: false, follow: true};
+    expect({
+      traza: r.traza,
+      disco: r.disco,
+      ...(caso === 'turno' ? {pantalla: r.pantalla} : {}),
+    }).toEqual({
+      // CONTROL: la ventana del caso.
+      traza: TRAZA[caso],
+      disco: esperado,
+      ...(caso === 'turno' ? {pantalla: esperado} : {}),
     });
   },
 );
