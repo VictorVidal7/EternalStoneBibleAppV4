@@ -152,14 +152,16 @@ export function prepKey(base: string): Promise<string> {
  * emptied it: the entry was split between the two Mesas (its new section in
  * the Mesa «sin cuenta», the rest in the account's), and an edit of a series
  * found nothing there and was lost. Such a write goes to the account that
- * adopted the Mesa when three things hold: that adoption's join is the first
+ * adopted the Mesa when four things hold: that adoption's join is the first
  * to finish after the write's key was taken (`adoptionJoins` counts them; a
- * join that fails counts none); that join left the key with nothing
- * (removed, or never there); and the account did not move from the
- * adoption's ask until the key was taken (a sign-out after asking it begins
- * another Mesa «sin cuenta»: what is written there stays). A key taken before
- * the adoption was asked follows it all the same (an account may come in
- * between). Otherwise the write stays in its key, the Mesa «sin cuenta»:
+ * join that fails counts none, and the next one that finishes is the first);
+ * that join left the key with nothing (removed, or never there); no later
+ * adoption's join left it with nothing again before the write's turn (only
+ * the last join that emptied a key is kept); and the account did not move
+ * from the adoption's ask until the key was taken (a sign-out after asking it
+ * begins another Mesa «sin cuenta»: what is written there stays). A key taken
+ * before the adoption was asked follows it all the same (an account may come
+ * in between). Otherwise the write stays in its key, the Mesa «sin cuenta»:
  * - no join finished after its key was taken: a write whose key is taken
  *   after the join, before `setPrepAccount(uid)`, is not behind it;
  * - the next join left an entry in that key (the same passage in both Mesas,
@@ -241,11 +243,11 @@ function oneAtATime<T>(fn: () => Promise<T>, what?: string): Promise<T> {
  * when it is taken), one at a time with the joins. The key is awaited
  * first: it may wait for the first auth state's work (see `prepKey`), whose
  * join takes a turn. Where it writes is decided when the turn comes, in this
- * order. R9-330 — a write with a key of the Mesa «sin cuenta» goes to the
- * adopted account when the first adoption's join to finish after its key was
- * taken emptied that key (see `adopted`). R9-275 — then, if the Mesa of the
- * account it goes to was given back by the time the turn comes, the write
- * goes to the Mesa «sin cuenta», where its entries went: it edits them there.
+ * order. R9-330 — a write with a key of the Mesa «sin cuenta» that waited
+ * behind an adoption's join may go to the adopted account (when: see
+ * `adopted`). R9-275 — then, if the Mesa of the account it goes to was given
+ * back by the time the turn comes, the write goes to the Mesa «sin cuenta»,
+ * where its entries went: it edits them there.
  */
 export async function prepWrite(
   key: Promise<string>,
