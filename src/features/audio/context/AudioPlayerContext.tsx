@@ -1112,12 +1112,16 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
     // overwritten by it while the ref still said expanded, and the next audio
     // opened the player expanded. stop()'s own write now carries the collapse.
     stateRef.current = {...stateRef.current, isExpanded: false};
+    // R9-747 — "I'm done" includes the sleep timer: left armed, it stopped a
+    // later, unrelated listen at the leftover minutes or its chapter end.
+    // Before stop(), so it cannot fire during the await either.
+    cancelSleepTimer();
     haptics.press();
     await stop();
     // Closing the player is an explicit "I'm done" — drop the saved position so
     // "Continue listening" doesn't resurrect a chapter the user dismissed.
     void clearLastPosition();
-  }, [stop]);
+  }, [stop, cancelSleepTimer]);
 
   // ==================== SLEEP TIMER ====================
 
