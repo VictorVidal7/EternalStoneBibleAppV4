@@ -191,6 +191,10 @@ describe('R9-673 — «Sobre este libro», Números: la concordancia de «los cu
  * que va entre comillas tiene que estar, palabra por palabra (con sus
  * mayúsculas y acentos), en el versículo que la nota cita: «atar» no es
  * «atarás», aunque sea un trozo de la palabra.
+ *
+ * S199, carril dC2: además es la subcadena exacta, con su puntuación (un
+ * punto quitado entre dos palabras literales no pasa), y ‘…’ y ‹…› también
+ * cuentan como comillas.
  */
 describe('R9-765 — lo entrecomillado es el literal de la versión que la app trae (RVR1960 / WEB)', () => {
   const VERSION = {es: 'RVR1960', en: 'WEB'} as const;
@@ -201,8 +205,20 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
     ` ${words(verseText).join(' ')} `.includes(
       ` ${words(fragment).join(' ')} `,
     );
+  /**
+   * Every fragment between "…", “…”, «…», ‘…’ or ‹…›, each pair matched on
+   * its own: a ’ used as an apostrophe does not cut a «…» fragment.
+   */
   const quotedIn = (text: string) =>
-    [...text.matchAll(/["“«]([^"”»]+)["”»]/g)].map(m => m[1]);
+    [
+      ...text.matchAll(/"([^"]+)"|“([^”]+)”|«([^»]+)»|‘([^’]+)’|‹([^›]+)›/g),
+    ].map(m => m.slice(1).find(g => g !== undefined) ?? '');
+  /**
+   * Literal = the exact substring (its punctuation too, as the header
+   * promises) AND made of whole words of the verse.
+   */
+  const isLiteral = (fragment: string, verseText: string) =>
+    verseText.includes(fragment) && inVerse(fragment, verseText);
 
   const cases = [
     // [what, text, verses it cites (book, chapter, verse…), reference it keeps]
@@ -245,7 +261,7 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
           .map(([b, c, v]) => verse(VERSION[lang], b, c, v))
           .join(' ');
         expect(note).toContain(reference[lang]);
-        const notLiteral = quotedIn(note).filter(f => !inVerse(f, cited));
+        const notLiteral = quotedIn(note).filter(f => !isLiteral(f, cited));
         expect(notLiteral).toEqual([]);
       },
     );
@@ -257,5 +273,22 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
     expect(verse('RVR1960', 5, 6, 8)).toContain('atarás');
     expect(inVerse('atar', verse('RVR1960', 5, 6, 8))).toBe(false);
     expect(inVerse('atarás', verse('RVR1960', 5, 6, 8))).toBe(true);
+  });
+
+  it('control: la puntuación cuenta (un punto quitado entre palabras literales no pasa), y ‘…’ y ‹…› también son comillas', () => {
+    const lam = verse('WEB', 25, 3, 23);
+    expect(lam).toContain('every morning. Great is your faithfulness');
+    expect(isLiteral('every morning. Great is your faithfulness', lam)).toBe(
+      true,
+    );
+    expect(isLiteral('every morning Great is your faithfulness', lam)).toBe(
+      false,
+    );
+    expect(
+      quotedIn('dice ‘como señal’ y ‹mayor que Salomón›, sin «»’s'),
+    ).toEqual(['como señal', 'mayor que Salomón']);
+    expect(quotedIn('the LORD’s «new every morning» mercy')).toEqual([
+      'new every morning',
+    ]);
   });
 });
