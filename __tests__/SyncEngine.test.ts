@@ -17522,6 +17522,52 @@ describe('R9-705 — una lectura local del arranque que no vuelve: el arranque q
     e.stop();
   });
 
+  // S199 (revPila #3, mutante M9) — la unión tardía no depende de que una
+  // edición la espere: sin edición, la 1.ª lectura, al volver bien, se une
+  // igual, y lo encolado del disco sube en la misma sesión.
+  it('la cola: la 1.ª lectura tarda, la del reintento y las relecturas fallan, SIN edición esperando: la 1.ª, al volver bien, se une igual', async () => {
+    plazosFalsos();
+    const uid = 'uid-705-primera-tardia-sin-edicion';
+    const lecturas = lecturasDeCola({retener: [1], resto: 'fallar'});
+    const {adapter} = await sembrar(uid);
+    loggerErrorSpy.mockClear();
+    const e = new SyncEngine();
+    e.register(adapter);
+    void e.start(uid);
+    await drain();
+    await jest.advanceTimersByTimeAsync(START_READ_TIMEOUT_MS);
+    await jest.advanceTimersByTimeAsync(START_RETRY_BASE_DELAY_MS);
+    await drain();
+    await drain();
+    await e.__flushForTests();
+    await drain();
+    const antes = {
+      subidas: subidas(uid),
+      cola: e.__getQueueForTests().map(q => q.id),
+      disco: await disco(),
+    };
+    await lecturas.soltar();
+    await drain();
+    await drain();
+    await e.__flushForTests();
+    await drain();
+    expect({
+      antes,
+      subidas: subidas(uid),
+      cola: e.__getQueueForTests().map(q => q.id),
+      disco: await disco(),
+      deMemoria: escritaDeMemoria(),
+    }).toEqual({
+      // Sin unirse (M9): n1 no sube en la sesión, y el disco no cambia.
+      antes: {subidas: [], cola: [], disco: ['n1']},
+      subidas: ['n1=en cola'],
+      cola: [],
+      disco: [],
+      deMemoria: false,
+    });
+    e.stop();
+  });
+
   // La regla de R9-212 se posterga, no se anula: si la lectura en camino
   // vuelve fallada también, la cola se escribe de memoria, como en la base.
   it('CONTROL R9-212 (postergada): la relectura del arranque tarda y vuelve FALLADA, con la edición esperando: se escribe de memoria', async () => {
