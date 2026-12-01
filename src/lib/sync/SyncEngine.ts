@@ -209,6 +209,18 @@ function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
   });
 }
 
+/**
+ * R9-705 — how long `start()` waits for a read of local storage before the
+ * start is taken as incomplete, and how long it waits before it asks again
+ * (doubling each time, up to the cap). A read that never came back used to
+ * keep every listener from attaching, so nothing went up in the session.
+ * Generous on purpose: in a cold start the reads queue behind the others of
+ * the launch, and a slow read asked again costs one more read, nothing else.
+ */
+export const START_READ_TIMEOUT_MS = 10 * 1000;
+export const START_RETRY_BASE_DELAY_MS = 2 * 1000;
+export const START_RETRY_MAX_DELAY_MS = 60 * 1000;
+
 const CURSOR_STORAGE_PREFIX = '@sync_cursor_';
 
 /**
@@ -563,6 +575,10 @@ export class SyncEngine {
   private uid: string | null = null;
   private queue: PendingWrite[] = [];
   private queueHydrated = false;
+  /** R9-705 — a local read of `start()` did not come back in time: the start
+   *  asks again later, with no listener attached on half the data (see
+   *  `readAtStart`). */
+  private startIncomplete = false;
   /** R9-260 — the first read of the queue (see `hydrateQueue`). */
   private queueHydrating: Promise<void> | null = null;
   /** R9-38 — the owner of the local store (see `queueWrite`): `undefined`
@@ -1072,13 +1088,28 @@ export class SyncEngine {
     this.storeOwner = uid;
     this.updateState({isActive: true, lastError: null});
 
-    await this.hydrateQueue();
-    // R9-212 — see `queueUnread`: before any listener can change a doc.
-    if (this.queueUnread) await this.rereadQueue();
-    // R9-663 — see `theirsApplied`: before any listener can deliver a doc,
-    // and before the held writes join the queue (their entries take the
-    // clock of `recentAcked`).
-    await this.loadMarks(uid);
+    // R9-705 — every read of local storage below has a deadline: one that
+    // never came back kept every listener from attaching, so nothing went up
+    // in the session. Past it the start is incomplete, and asks again later
+    // (see `readAtStart`); the queue is never written from memory meanwhile.
+    const session = this.flushSession;
+    let droppedWrites = 0;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        droppedWrites = await withDeadline(
+          this.readAtStart(uid, attempt > 0),
+          START_READ_TIMEOUT_MS,
+        );
+        break;
+      } catch (err) {
+        if (!(err instanceof Error) || err.name !== DEADLINE_ERROR_NAME) {
+          throw err;
+        }
+      }
+      if (!(await this.retryStartLater(uid, session, attempt, 'reads'))) {
+        return;
+      }
+    }
     // R9-664 — see `settleHeldWrites`: once the queue on disk has joined.
     if (this.uid === uid) this.settleHeldWrites(uid);
     // R9-22 follow-up — `hydrateQueue()` returns early once the queue has
@@ -1091,7 +1122,7 @@ export class SyncEngine {
     // every start, not only on the first one.
     this.updateState({
       pendingWrites: this.pendingForActiveUid(),
-      droppedWrites: await this.loadDroppedWrites(uid),
+      droppedWrites,
     });
     this.subscribeNetInfo();
     this.startPeriodicFlush();
@@ -1128,11 +1159,17 @@ export class SyncEngine {
     // R9-126 option E — the listeners note each doc's clock until the initial
     // bulk push no longer needs them (see `serverSync`).
     this.bulkClocksWanted = true;
+    // R9-705 — each attach reads its cursor and its unsettled set from local
+    // storage first: one that does not come back in time is asked again
+    // (see `attachAtStart`), and the other collections attach meanwhile.
     await Promise.all(
       Array.from(this.adapters.values()).map(adapter =>
-        this.attachListener(adapter),
+        this.attachAtStart(adapter, uid, session),
       ),
     );
+    if (this.uid === uid && this.flushSession === session) {
+      this.startIncomplete = false;
+    }
 
     // Initial bulk push: if we've never pushed for this uid, snapshot
     // every adapter and queue everything. This is what runs after
@@ -1804,6 +1841,94 @@ export class SyncEngine {
     return this.suppressedDocs.has(suppressKey(collection, id));
   }
 
+  // ---------- private: the reads of start() (R9-705) ----------
+
+  /**
+   * R9-705 — the reads of local storage `start()` needs before any listener
+   * attaches; resolves to the dropped-write count. `again` (the reads did not
+   * come back in time before) asks again what is still missing: a read that
+   * never comes back would never let the start go on. Asked again, each one
+   * still counts once: the queue joins once (R9-260: whichever read of it is
+   * back first, see `readQueueFirst`), the read again of an unread queue as
+   * well (`readQueueAgain`), and the marks and the count are only read.
+   * Nothing writes the queue while it is not read: an edit made meanwhile
+   * waits in memory, and goes to disk with the entries read (R9-254), never
+   * over them.
+   */
+  private async readAtStart(uid: string, again: boolean): Promise<number> {
+    if (!again) {
+      await this.hydrateQueue();
+    } else if (!this.queueHydrated) {
+      this.queueHydrating = this.readQueueFirst();
+      await this.queueHydrating;
+    }
+    // R9-212 — see `queueUnread`: before any listener can change a doc.
+    if (this.queueUnread) {
+      if (again) this.queueRereading = null;
+      await this.rereadQueue();
+    }
+    // R9-663 — see `theirsApplied`: before any listener can deliver a doc,
+    // and before the held writes join the queue (their entries take the
+    // clock of `recentAcked`).
+    await this.loadMarks(uid);
+    return this.loadDroppedWrites(uid);
+  }
+
+  /**
+   * R9-705 — a read of `start()` did not come back in time: the start is
+   * incomplete, and waits before it asks again (longer each time). False when
+   * the session it belongs to ended meanwhile.
+   */
+  private async retryStartLater(
+    uid: string,
+    session: number,
+    attempt: number,
+    step: string,
+  ): Promise<boolean> {
+    if (this.uid !== uid || this.flushSession !== session) return false;
+    this.startIncomplete = true;
+    const delay = Math.min(
+      START_RETRY_MAX_DELAY_MS,
+      START_RETRY_BASE_DELAY_MS * 2 ** Math.min(attempt, 10),
+    );
+    logger.warn(
+      'SyncEngine: a local read of the start did not come back, trying again',
+      {component: 'SyncEngine', step, attempt: attempt + 1, retryInMs: delay},
+    );
+    await new Promise<void>(resolve => setTimeout(resolve, delay));
+    return this.uid === uid && this.flushSession === session;
+  }
+
+  /**
+   * R9-705 — attach `adapter`'s listener; asked again while its reads of
+   * local storage (`loadCursor`, `loadUnsettled`) do not come back in time.
+   * Two attaches of a collection leave one listener (R9-37), and each read
+   * caches once, for this session only (R9-163).
+   */
+  private async attachAtStart(
+    adapter: AnyAdapter,
+    uid: string,
+    session: number,
+  ): Promise<void> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await withDeadline(this.attachListener(adapter), START_READ_TIMEOUT_MS);
+        return;
+      } catch (err) {
+        if (!(err instanceof Error) || err.name !== DEADLINE_ERROR_NAME) {
+          throw err;
+        }
+      }
+      if (this.unsubs.has(adapter.collection)) return;
+      if (
+        !(await this.retryStartLater(uid, session, attempt, adapter.collection))
+      ) {
+        return;
+      }
+      if (this.unsubs.has(adapter.collection)) return;
+    }
+  }
+
   // ---------- private: queue persistence ----------
 
   /**
@@ -1821,6 +1946,7 @@ export class SyncEngine {
 
   private async readQueueFirst(): Promise<void> {
     let raw: string | null = null;
+    let failed = false;
     try {
       raw = await AsyncStorage.getItem(QUEUE_STORAGE_KEY);
     } catch (err) {
@@ -1828,9 +1954,13 @@ export class SyncEngine {
         component: 'SyncEngine',
         error: err instanceof Error ? err.message : String(err),
       });
-      // R9-212 — see `queueUnread`.
-      this.queueUnread = true;
+      failed = true;
     }
+    // R9-705 — asked again by a start that did not get it in time (see
+    // `readAtStart`): the first back joins, the late one no longer counts.
+    if (this.queueHydrated) return;
+    // R9-212 — see `queueUnread`.
+    if (failed) this.queueUnread = true;
     const {entries, dropped} = parseQueue(raw);
     // R9-254 / R9-115 — `start()` sets the uid before this read, so a write
     // can be queued while it is on its way, and `persistQueue` leaves the disk
@@ -1898,9 +2028,11 @@ export class SyncEngine {
   /** R9-212 — see `queueUnread`. One read at a time, whoever asks. */
   private rereadQueue(): Promise<void> {
     if (!this.queueRereading) {
-      this.queueRereading = this.readQueueAgain().finally(() => {
-        this.queueRereading = null;
+      const reading: Promise<void> = this.readQueueAgain().finally(() => {
+        // R9-705 — a read asked again meanwhile is not this one's to clear.
+        if (this.queueRereading === reading) this.queueRereading = null;
       });
+      this.queueRereading = reading;
     }
     return this.queueRereading;
   }
@@ -1918,6 +2050,8 @@ export class SyncEngine {
     try {
       raw = await AsyncStorage.getItem(QUEUE_STORAGE_KEY);
     } catch (err) {
+      // R9-705 — another read of it was back first (see `readAtStart`).
+      if (!this.queueUnread) return;
       if (!this.queueWaiting) {
         logger.warn('SyncEngine: failed to read the queue again', {
           component: 'SyncEngine',
@@ -1937,6 +2071,7 @@ export class SyncEngine {
       void this.persistQueue();
       return;
     }
+    if (!this.queueUnread) return;
     this.joinQueue(parseQueue(raw).entries);
     this.queueUnread = false;
     this.queueWaiting = false;
@@ -5327,5 +5462,10 @@ export class SyncEngine {
   /** Test-only: shorten REMOVED_LOOKUP_TIMEOUT_MS. */
   __setLookupTimeoutForTests(ms: number): void {
     this.lookupTimeoutMs = ms;
+  }
+
+  /** Test-only: R9-705 — whether the start waits to ask its reads again. */
+  __isStartIncompleteForTests(): boolean {
+    return this.startIncomplete;
   }
 }

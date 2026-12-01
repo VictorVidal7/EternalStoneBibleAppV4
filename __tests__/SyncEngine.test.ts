@@ -551,6 +551,8 @@ import {
   droppedStorageKey,
   unsettledStorageKey,
   CURSOR_SAFETY_MARGIN_MS,
+  START_READ_TIMEOUT_MS,
+  START_RETRY_BASE_DELAY_MS,
 } from '../src/lib/sync/SyncEngine';
 import {__resetFirestoreCacheForTests} from '../src/lib/sync/firestore';
 import {__resetNetInfoCacheForTests} from '../src/lib/sync/netinfo';
@@ -16881,5 +16883,193 @@ describe('R9-126 (1) / R9-198 — lo que espera en la cola no sube antes de que 
         engine.stop();
       },
     );
+  });
+});
+
+describe('R9-705 — una lectura local del arranque que no vuelve: el arranque queda incompleto y la pide otra vez', () => {
+  const QUEUE = '@sync_queue_v1';
+  const getItemMock = AsyncStorage.getItem as unknown as jest.Mock;
+  const multiSetMock = AsyncStorage.multiSet as unknown as jest.Mock;
+  const realGet = getItemMock.getMockImplementation()!;
+  afterEach(() => {
+    getItemMock.mockImplementation(realGet);
+    jest.useRealTimers();
+  });
+  // Solo el plazo es falso: el arnés vive de `setImmediate`.
+  const plazosFalsos = () =>
+    jest.useFakeTimers({
+      doNotFake: [
+        'Date',
+        'hrtime',
+        'nextTick',
+        'performance',
+        'queueMicrotask',
+        'requestAnimationFrame',
+        'cancelAnimationFrame',
+        'requestIdleCallback',
+        'cancelIdleCallback',
+        'setImmediate',
+        'clearImmediate',
+        'setInterval',
+        'clearInterval',
+      ],
+    });
+  const entrada = (uid: string, id: string, value: string, t: number) => ({
+    uid,
+    collection: 'test',
+    id,
+    data: {value, updatedAt: t, deleted: false, deletedAt: null},
+    queuedAt: t,
+    attempts: 0,
+  });
+  const subidas = (uid: string) =>
+    mockDocSets
+      .filter(d => d.path === `users/${uid}/test`)
+      .map(d => `${d.id}=${(d.data as {value: string}).value}`)
+      .sort();
+  /** La primera lectura de `key` no vuelve (hasta `soltar`, con lo que había
+   *  en disco al pedirla); las siguientes leen el disco. */
+  const primeraSinVolver = (key: string) => {
+    let pedidas = 0;
+    let soltar: (() => Promise<void>) | null = null;
+    getItemMock.mockImplementation((k: string, ...rest: unknown[]) => {
+      if (k !== key) return realGet(k, ...rest);
+      pedidas += 1;
+      if (pedidas > 1) return realGet(k, ...rest);
+      const leido = realGet(k, ...rest) as Promise<string | null>;
+      return new Promise(resolve => {
+        soltar = async () => resolve(await leido);
+      });
+    });
+    return {pedidas: () => pedidas, soltar: () => soltar!()};
+  };
+  const escrituras = () =>
+    multiSetMock.mock.calls
+      .flatMap(([pairs]) => pairs as Array<[string, string]>)
+      .filter(([k]) => k === QUEUE)
+      .map(([, v]) =>
+        (JSON.parse(v) as PendingWrite[])
+          .map(q => q.id)
+          .sort()
+          .join(','),
+      );
+  const sembrar = async (uid: string) => {
+    const T = Date.now() - 60 * 60 * 1000;
+    await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+    await AsyncStorage.setItem(
+      QUEUE,
+      JSON.stringify([entrada(uid, 'n1', 'en cola', T)]),
+    );
+    const made = makeAdapter();
+    made.localStore.set('n1', {value: 'en cola', updatedAt: T} as never);
+    return made;
+  };
+  const editar = (
+    e: SyncEngine,
+    localStore: Map<string, SyncEntity<TestEntity>>,
+  ) => {
+    const d2 = {value: 'editada', updatedAt: Date.now()};
+    localStore.set('n2', d2 as never);
+    e.queueWrite('test', 'n2', d2);
+  };
+
+  it.each([
+    ['dropped', (uid: string) => droppedStorageKey(uid)],
+    ['queue', () => QUEUE],
+    ['cursor', (uid: string) => cursorStorageKey('test', uid)],
+  ])(
+    'no vuelve la lectura «%s»: al vencer el plazo la pide otra vez, y lo encolado y lo editado suben',
+    async (nombre, clave) => {
+      plazosFalsos();
+      const uid = `uid-705-${nombre}`;
+      const {adapter, localStore} = await sembrar(uid);
+      multiSetMock.mockClear();
+      const lectura = primeraSinVolver(clave(uid));
+      const e = new SyncEngine();
+      e.register(adapter);
+      let arrancado = false;
+      void e.start(uid).then(() => {
+        arrancado = true;
+      });
+      await drain();
+      editar(e, localStore);
+      await drain();
+      const antes = {arrancado, subidas: subidas(uid), incompleto: false};
+      await jest.advanceTimersByTimeAsync(START_READ_TIMEOUT_MS);
+      antes.incompleto = e.__isStartIncompleteForTests();
+      const aviso = loggerWarnSpy.mock.calls.some(
+        ([m]) =>
+          m ===
+          'SyncEngine: a local read of the start did not come back, trying again',
+      );
+      await jest.advanceTimersByTimeAsync(START_RETRY_BASE_DELAY_MS);
+      await drain();
+      await drain();
+      expect({
+        antes,
+        aviso,
+        pedidas: lectura.pedidas(),
+        arrancado,
+        incompleto: e.__isStartIncompleteForTests(),
+        subidas: subidas(uid),
+        // La primera escritura de la cola lleva la entrada del disco (n1):
+        // nunca se escribió desde memoria en su lugar.
+        primera: escrituras()[0],
+      }).toEqual({
+        antes: {arrancado: false, subidas: [], incompleto: true},
+        aviso: true,
+        pedidas: 2,
+        arrancado: true,
+        incompleto: false,
+        subidas: ['n1=en cola', 'n2=editada'],
+        primera: 'n1,n2',
+      });
+      e.stop();
+    },
+  );
+
+  it('la cola: mientras no se leyó, lo editado espera y no pisa el disco; la lectura tardía no vuelve a meter lo que ya subió', async () => {
+    plazosFalsos();
+    const uid = 'uid-705-tardia';
+    const {adapter, localStore} = await sembrar(uid);
+    multiSetMock.mockClear();
+    const lectura = primeraSinVolver(QUEUE);
+    const e = new SyncEngine();
+    e.register(adapter);
+    void e.start(uid);
+    await drain();
+    editar(e, localStore);
+    await drain();
+    const disco = JSON.parse(
+      (await realGet(QUEUE)) as string,
+    ) as PendingWrite[];
+    const mientras = {
+      escrituras: escrituras(),
+      disco: disco.map(q => q.id).join(','),
+    };
+    await jest.advanceTimersByTimeAsync(START_READ_TIMEOUT_MS);
+    await jest.advanceTimersByTimeAsync(START_RETRY_BASE_DELAY_MS);
+    await drain();
+    await drain();
+    const primera = escrituras()[0];
+    // La primera lectura vuelve ahora, con la cola que había al pedirla.
+    await lectura.soltar();
+    await drain();
+    await drain();
+    expect({
+      mientras,
+      primera,
+      cola: e.__getQueueForTests().map(q => q.id),
+      subidas: mockDocSets
+        .filter(d => d.path === `users/${uid}/test`)
+        .map(d => d.id)
+        .sort(),
+    }).toEqual({
+      mientras: {escrituras: [], disco: 'n1'},
+      primera: 'n1,n2', // se escribe con lo leído, no en su lugar
+      cola: [],
+      subidas: ['n1', 'n2'], // una vez cada una
+    });
+    e.stop();
   });
 });
