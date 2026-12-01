@@ -2671,8 +2671,10 @@ export default function VerseReadingScreen() {
               // takes the reading theme's own `text` ink, not
               // `audioHighlight`: gold on the reading ground measured 2.00:1
               // («system», every light app theme), 4.19 paper, 4.17 musgo.
-              // The row's gold tint (`verseBeingRead`), the speaker icon and
-              // the karaoke word still mark it.
+              // What still marks it: the speaker icon and the underlined
+              // karaoke word (only while the voice engine reports words).
+              // The row's gold tint (`verseBeingRead`) is nearly invisible
+              // (1.04-1.13 against a quiet row; revisor K2, S198).
               const textStyle = {
                 color: userHighlight
                   ? effectiveColors.onHighlight
