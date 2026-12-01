@@ -401,3 +401,120 @@ describe('R9-744 — the 14-day window and the return to the foreground (real Ap
     expect(mockStore.size).toBe(0);
   });
 });
+
+// ---------------------------------------------------------------------------
+// R9-744 follow-up (S199, revN #1) — a refresh decided its schedule BEFORE
+// entering its type's queue: a switch turned OFF while the refresh was in
+// flight left a full window with the preference false (the known cost of
+// R9-570, now on every return). Each refresh task re-reads the switch, the
+// hour and the permission inside the queue, right before scheduling.
+// ---------------------------------------------------------------------------
+import {
+  refreshDailyVerseNotifications,
+  refreshMemoryReminders,
+  refreshPrayerReminders,
+  refreshDevotionReminders,
+  refreshPropheticReminders,
+  refreshSabiasQueReminders,
+  setDailyVerseEnabled,
+  setMemoryReminderEnabled,
+  setPrayerReminderEnabled,
+  setDevotionReminderEnabled,
+  setPropheticReminderEnabled,
+  setSabiasQueReminderEnabled,
+} from '../src/lib/notifications/NotificationService';
+
+const SERVICE = [
+  {
+    type: 'daily-verse',
+    key: '@daily_notifications_enabled',
+    refresh: () =>
+      refreshDailyVerseNotifications({language: 'es', version: 'WEB'}),
+    off: () =>
+      setDailyVerseEnabled(false, {hour: 8, language: 'es', version: 'WEB'}),
+  },
+  {
+    type: 'memory-reminder',
+    key: '@memory_reminder_enabled',
+    refresh: () => refreshMemoryReminders({language: 'es'}),
+    off: () => setMemoryReminderEnabled(false, {hour: 8, language: 'es'}),
+  },
+  {
+    type: 'prayer-reminder',
+    key: '@prayer_reminder_enabled',
+    refresh: () => refreshPrayerReminders({language: 'es'}),
+    off: () => setPrayerReminderEnabled(false, {hour: 8, language: 'es'}),
+  },
+  {
+    type: 'devotion-reminder',
+    key: '@devotion_reminder_enabled',
+    refresh: () => refreshDevotionReminders({language: 'es'}),
+    off: () => setDevotionReminderEnabled(false, {hour: 8, language: 'es'}),
+  },
+  {
+    type: 'prophecy-daily',
+    key: '@prophecy_reminder_enabled',
+    refresh: () => refreshPropheticReminders({language: 'es'}),
+    off: () => setPropheticReminderEnabled(false, {hour: 8, language: 'es'}),
+  },
+  {
+    type: 'sabias-que-reminder',
+    key: '@sabias_que_reminder_enabled',
+    refresh: () => refreshSabiasQueReminders({language: 'es'}),
+    off: () => setSabiasQueReminderEnabled(false, {hour: 8, language: 'es'}),
+  },
+];
+
+async function drain() {
+  for (let i = 0; i < 400; i++) await mockTick();
+}
+
+describe('R9-744 follow-up — a refresh re-reads its switch inside the queue', () => {
+  it('real AppContent: turning Prayer OFF right after a return leaves no prayer reminder', async () => {
+    await renderPastColdStart();
+
+    await emit('background', 'active');
+    await act(async () => {
+      await setPrayerReminderEnabled(false, {hour: 8, language: 'es'});
+    });
+    await settle();
+
+    expect({left: ofType('prayer-reminder').length}).toEqual({left: 0});
+    expect(await mockAsyncStorage.getItem('@prayer_reminder_enabled')).toBe(
+      'false',
+    );
+  });
+
+  it.each(SERVICE)(
+    '$type: a refresh in flight and OFF tapped at once -> nothing of that type survives',
+    async ({type, key, refresh, off}) => {
+      await Promise.all([refresh(), off()]);
+      await drain();
+
+      expect({
+        type,
+        left: ofType(type).length,
+        pref: await mockAsyncStorage.getItem(key),
+      }).toEqual({type, left: 0, pref: 'false'});
+    },
+  );
+
+  it.each(SERVICE)(
+    '$type: the permission revoked after the refresh read it -> its task schedules nothing',
+    async ({type, refresh}) => {
+      // The refresh's own read sees the permission; the system revokes it
+      // right after (before the queued task runs).
+      mockGetPermissionsAsync.mockImplementationOnce(async () => {
+        await mockTick();
+        const answer = {...mockPermission};
+        mockPermission = {granted: false, canAskAgain: true};
+        return answer;
+      });
+      await refresh();
+      await drain();
+
+      expect({type, left: ofType(type).length}).toEqual({type, left: 0});
+      expect(mockRequestPermissionsAsync).not.toHaveBeenCalled();
+    },
+  );
+});

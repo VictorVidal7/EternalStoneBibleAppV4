@@ -294,6 +294,35 @@ async function canScheduleWithoutAsking(type: string): Promise<boolean> {
   return granted === true;
 }
 
+/**
+ * R9-744 follow-up (S199) — a refresh's schedule, decided INSIDE its type's
+ * queue. The refresh reads the switch and the permission first, but its task
+ * may run later (behind another task of the same type); a switch turned OFF in
+ * between left a full window with the preference false (the known cost of
+ * R9-570, now hit on every return from the background). The task re-reads the
+ * switch, the hour and the permission right before scheduling: OFF or revoked
+ * cancels this type's window and schedules nothing; an unknown permission
+ * neither schedules nor cancels.
+ */
+function scheduleRefreshInQueue(
+  type: string,
+  readPrefs: () => Promise<{enabled: boolean; hour: number}>,
+  schedule: (hour: number) => Promise<number>,
+): Promise<number> {
+  return serializeByType(type, async () => {
+    const [prefs, granted] = await Promise.all([
+      readPrefs(),
+      getNotificationPermissionGranted(),
+    ]);
+    if (!prefs.enabled || granted === false) {
+      await cancelNotificationsByType(type);
+      return 0;
+    }
+    if (granted !== true) return 0;
+    return schedule(prefs.hour);
+  });
+}
+
 /** Cancels every scheduled daily-verse notification. */
 export async function cancelDailyVerseNotifications(): Promise<void> {
   await cancelTypeSerialized(DAILY_VERSE_TYPE);
@@ -429,7 +458,11 @@ export async function refreshDailyVerseNotifications(
   await initNotifications(opts.language);
   if (!prefs.enabled) return;
   if (!(await canScheduleWithoutAsking(DAILY_VERSE_TYPE))) return;
-  await scheduleDailyVerseNotifications({...opts, hour: prefs.hour});
+  await scheduleRefreshInQueue(
+    DAILY_VERSE_TYPE,
+    getNotificationPreferences,
+    hour => scheduleDailyVerseNotificationsNow({...opts, hour}),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -567,7 +600,11 @@ export async function refreshMemoryReminders(
   await initNotifications(opts.language);
   if (!prefs.enabled) return;
   if (!(await canScheduleWithoutAsking(MEMORY_REMINDER_TYPE))) return;
-  await scheduleMemoryReminders({...opts, hour: prefs.hour});
+  await scheduleRefreshInQueue(
+    MEMORY_REMINDER_TYPE,
+    getMemoryReminderPreferences,
+    hour => scheduleMemoryRemindersNow({...opts, hour}),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -701,7 +738,11 @@ export async function refreshPrayerReminders(
   await initNotifications(opts.language);
   if (!prefs.enabled) return;
   if (!(await canScheduleWithoutAsking(PRAYER_REMINDER_TYPE))) return;
-  await schedulePrayerReminders({...opts, hour: prefs.hour});
+  await scheduleRefreshInQueue(
+    PRAYER_REMINDER_TYPE,
+    getPrayerReminderPreferences,
+    hour => schedulePrayerRemindersNow({...opts, hour}),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -836,7 +877,11 @@ export async function refreshDevotionReminders(
   await initNotifications(opts.language);
   if (!prefs.enabled) return;
   if (!(await canScheduleWithoutAsking(DEVOTION_REMINDER_TYPE))) return;
-  await scheduleDevotionReminders({...opts, hour: prefs.hour});
+  await scheduleRefreshInQueue(
+    DEVOTION_REMINDER_TYPE,
+    getDevotionReminderPreferences,
+    hour => scheduleDevotionRemindersNow({...opts, hour}),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -988,7 +1033,11 @@ export async function refreshPropheticReminders(
   await initNotifications(opts.language);
   if (!prefs.enabled) return;
   if (!(await canScheduleWithoutAsking(PROPHECY_REMINDER_TYPE))) return;
-  await schedulePropheticReminders({...opts, hour: prefs.hour});
+  await scheduleRefreshInQueue(
+    PROPHECY_REMINDER_TYPE,
+    getPropheticReminderPreferences,
+    hour => schedulePropheticRemindersNow({...opts, hour}),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -1139,5 +1188,9 @@ export async function refreshSabiasQueReminders(
   await initNotifications(opts.language);
   if (!prefs.enabled) return;
   if (!(await canScheduleWithoutAsking(SABIAS_QUE_REMINDER_TYPE))) return;
-  await scheduleSabiasQueReminders({...opts, hour: prefs.hour});
+  await scheduleRefreshInQueue(
+    SABIAS_QUE_REMINDER_TYPE,
+    getSabiasQueReminderPreferences,
+    hour => scheduleSabiasQueRemindersNow({...opts, hour}),
+  );
 }
