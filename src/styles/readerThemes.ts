@@ -108,15 +108,22 @@ export interface ReaderThemeColors {
   textTertiary: string;
   /** Hairline dividers and borders. */
   border: string;
-  /** Accent: verse numbers, inline reference links, active toolbar tint. */
+  /**
+   * Accent: active toolbar tint. Verse numbers and inline reference links (no
+   * highlight underneath) take it only where it reaches 4.5:1 on the reading
+   * ground — else `primaryDark`, else `text` (R9-756, `accentInk` in the
+   * reader).
+   */
   primary: string;
   /** Selected-verse text color. */
   primaryDark: string;
   /** Verse-highlight background tint. */
   primaryLight: string;
   /**
-   * Speaker icon of the verse being read aloud (TTS) and the tint of the
-   * karaoke word. Not the verse text or number: those keep `text` (R9-728).
+   * Tint of the karaoke word, and the speaker icon of the verse being read
+   * aloud (TTS, no highlight underneath) where it reaches 3:1 on the reading
+   * ground — else the icon takes the reader's accent ink (R9-755,
+   * `readIconInk`). Not the verse text or number: those keep `text` (R9-728).
    */
   audioHighlight: string;
   /** Text drawn over a user's highlight swatch (kept legible on any swatch). */
