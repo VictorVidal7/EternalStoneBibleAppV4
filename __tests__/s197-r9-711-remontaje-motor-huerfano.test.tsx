@@ -378,3 +378,59 @@ it('R9-711: start() sobre el motor del árbol desmontado (deleteAccount lo captu
   expect(getSyncEngine()).toBe(newEngine);
   second.unmount();
 });
+
+/** StrictMode monta, desmonta y vuelve a montar el MISMO provider (como Fast
+ *  Refresh): el efecto limpia con `dispose()` y vuelve con `revive()`. */
+function StrictTree({on}: {on: boolean}) {
+  return (
+    <AuthProvider>
+      {on ? (
+        <React.StrictMode>
+          <SyncEngineProvider>
+            <FavLike />
+            <Probe />
+          </SyncEngineProvider>
+        </React.StrictMode>
+      ) : null}
+    </AuthProvider>
+  );
+}
+
+it('R9-711: el mismo provider montado otra vez (StrictMode) vuelve a arrancar su motor, y una escritura llega al disco', async () => {
+  mockSet = () => new Promise<void>(() => {});
+  const r = render(<StrictTree on={false} />);
+  await authEvent(mockCurrentUser);
+  await settle();
+  r.rerender(<StrictTree on />);
+  await settle();
+  const engine = app.engine!;
+  engines.push(engine);
+  act(() => {
+    engine.queueWrite('favorites', 'fav-strict', {
+      id: 'fav-strict',
+      updatedAt: 7000,
+    });
+  });
+  await settle();
+  expect({
+    uid: engine.getActiveUid(),
+    active: engine.getState().isActive,
+    instance: getSyncEngine() === engine,
+    open: mockListeners
+      .filter(l => !l.off)
+      .map(l => l.path)
+      .sort(),
+    disk: await queuedIds(),
+  }).toEqual({
+    uid: ANA,
+    active: true,
+    instance: true,
+    open: [
+      'users/ana-uid/favorites',
+      'users/ana-uid/highlights',
+      'users/ana-uid/notes',
+    ],
+    disk: ['fav-strict'],
+  });
+  r.unmount();
+});
