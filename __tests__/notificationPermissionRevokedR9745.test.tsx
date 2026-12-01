@@ -410,6 +410,14 @@ describe('R9-745 — Ajustes › Notificaciones (real NotificationsSettings)', (
     expect(utils.getByTestId('notifications-permission-off')).toBeTruthy();
     expect(utils.getByText(t.systemPermissionOff)).toBeTruthy();
     expect(utils.getByLabelText(t.openSystemSettings)).toBeTruthy();
+    // S199 (revN #4) — the link is one line of 14-pt text (~20 dp): its
+    // vertical slop has to bring the target to 44 dp (the real size is only
+    // measurable on the device).
+    const slop = utils.getByLabelText(t.openSystemSettings).props.hitSlop as
+      {top?: number; bottom?: number} | undefined;
+    expect(20 + (slop?.top ?? 0) + (slop?.bottom ?? 0)).toBeGreaterThanOrEqual(
+      44,
+    );
     // The switch keeps the saved ON.
     expect(utils.getByLabelText(t.dailyVerse).props.value).toBe(true);
     expect(mockRequestPermissionsAsync).not.toHaveBeenCalled();

@@ -59,6 +59,7 @@ const DEVOTION_HOURS = [6, 7, 8, 9, 12, 18, 21];
 const PROPHETIC_HOURS = [6, 7, 8, 9, 12, 18, 21];
 const SABIAS_QUE_HOURS = [6, 7, 8, 9, 12, 18, 21];
 const MEMORY_HOURS = [6, 7, 8, 12, 18, 21];
+const LINK_HIT_SLOP = {top: 14, bottom: 14, left: 8, right: 8};
 
 interface ReminderState {
   enabled: boolean;
@@ -639,6 +640,9 @@ export default function NotificationsSettings() {
                     onPress={() => {
                       void Linking.openSettings();
                     }}
+                    // The link is one line of 14-pt text (~20 dp tall): the
+                    // slop brings the touch target to the 44 dp minimum.
+                    hitSlop={LINK_HIT_SLOP}
                     accessibilityRole="button"
                     accessibilityLabel={t.notifications.openSystemSettings}>
                     <Text
