@@ -44,10 +44,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 /** A day's reading as the screens show it: a book name and a chapter. */
 function isPlanReading(v: unknown): boolean {
   return (
-    isRecord(v) &&
-    typeof v.book === 'string' &&
-    typeof v.chapter === 'number' &&
-    (v.verses === undefined || typeof v.verses === 'string')
+    isRecord(v) && typeof v.book === 'string' && typeof v.chapter === 'number'
   );
 }
 

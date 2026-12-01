@@ -122,6 +122,20 @@ const OTHER_SHOWN = 'Salmos breves:2:3:2';
 const {days: _days, ...NO_DAYS} = OTHER_PLAN;
 const {description: _description, ...NO_DESCRIPTION} = OTHER_PLAN;
 const {duration: _duration, ...NO_DURATION} = OTHER_PLAN;
+
+// Plans the app wrote before today, which must keep: the first version of
+// `customPlanFromBundle` (7d1ed303) baked a Spanish description, and the
+// rule does not ask for what no screen reads (icon, color, custom) nor
+// refuse a field it does not know.
+const {icon: _icon, color: _color, custom: _custom, ...BARE} = OTHER_PLAN;
+const LEGACY: Record<string, unknown> = {
+  'a baked description (7d1ed303)': {
+    ...OTHER_PLAN,
+    description: '2 días · 3 capítulos',
+  },
+  'no icon, color nor custom': BARE,
+  'an unknown extra field': {...OTHER_PLAN, extra: {a: 1}},
+};
 /** Entries a screen cannot show, each next to a good plan. */
 const BAD_ENTRIES: Record<string, unknown> = {
   null: null,
@@ -136,6 +150,14 @@ const BAD_ENTRIES: Record<string, unknown> = {
   'a null reading': {...OTHER_PLAN, days: [{day: 1, readings: [null]}]},
   'a __proto__ id': {...OTHER_PLAN, id: '__proto__'},
   'a constructor id': {...OTHER_PLAN, id: 'constructor'},
+  'a day number that is text': {
+    ...OTHER_PLAN,
+    days: [{day: '1', readings: [{book: 'Salmos', chapter: 1}]}],
+  },
+  'a book that is not text': {
+    ...OTHER_PLAN,
+    days: [{day: 1, readings: [{book: 19, chapter: 1}]}],
+  },
   'a chapter that is an object': {
     ...OTHER_PLAN,
     days: [{day: 1, readings: [{book: 'Salmos', chapter: {n: 1}}]}],
@@ -250,6 +272,19 @@ describe('R9-754 — the import leaves an unusable list out', () => {
     },
   );
 
+  it('a list that is not text in the file fails its section too', async () => {
+    const {payload} = await buildBackup();
+    const file = JSON.parse(JSON.stringify(payload));
+    file.local = {...(file.local ?? {}), [KEY]: [null]};
+    await AsyncStorage.setItem(KEY, OWN);
+    let result: Awaited<ReturnType<typeof importBackup>> | undefined;
+    await act(async () => {
+      result = await importBackup(file);
+    });
+    expect(await AsyncStorage.getItem(KEY)).toBe(OWN);
+    expect(result!.failedSections).toEqual([`local:${KEY}`]);
+  });
+
   it('CONTROL: a valid list from another device is written', async () => {
     const theirs = JSON.stringify([OTHER_PLAN]);
     const file = await fileWith(theirs);
@@ -287,4 +322,27 @@ describe('R9-754 — the import leaves an unusable list out', () => {
       OWN_PLAN,
     ]);
   });
+});
+
+describe('R9-754 — CONTROL: plans an older app wrote are kept', () => {
+  it.each(Object.entries(LEGACY))(
+    '%s: read, and written by the import',
+    async (_label, legacy) => {
+      const raw = JSON.stringify([legacy, OWN_PLAN]);
+      await AsyncStorage.setItem(KEY, raw);
+      await mount();
+      expect(shown()).toBe(`${OTHER_SHOWN}|Romanos corto:2:2:1/Salmos breves`);
+      cleanup();
+
+      const {payload} = await buildBackup();
+      const file = JSON.parse(JSON.stringify(payload));
+      await AsyncStorage.setItem(KEY, '[]');
+      let result: Awaited<ReturnType<typeof importBackup>> | undefined;
+      await act(async () => {
+        result = await importBackup(file);
+      });
+      expect(result!.failedSections).toEqual([]);
+      expect(await AsyncStorage.getItem(KEY)).toBe(raw);
+    },
+  );
 });
