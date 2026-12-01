@@ -270,7 +270,11 @@ import {
   colorThemes,
   type ColorTheme,
 } from '../src/hooks/useTheme';
-import {READER_THEME_ORDER} from '../src/styles/readerThemes';
+import {
+  READER_THEME_ORDER,
+  resolveReaderTheme,
+  type ReaderTheme,
+} from '../src/styles/readerThemes';
 import {contrastRatio, parseHexColor, type RGB} from '../src/lib/a11y/contrast';
 import ChapterReader from '../app/(tabs)/verse/[book]/[chapter]';
 
@@ -579,5 +583,177 @@ describe('a reference link is announced as a link', () => {
       highlighted: SWATCHES.map(() => 'link'),
       plain: SWATCHES.map(() => 'link'),
     });
+  });
+});
+
+/** `#RGB`, `#RRGGBB`, `#RRGGBBAA` or `rgba(r, g, b, a)` as channels + alpha. */
+function rgba(c: string): RGB & {a: number} {
+  const m = c.match(/^rgba?\(([^)]+)\)$/);
+  if (m) {
+    const [r, g, b, a = '1'] = m[1].split(',').map(s => s.trim());
+    return {r: +r, g: +g, b: +b, a: +a};
+  }
+  if (c.length === 9) {
+    return {...parseHexColor(c.slice(0, 7)), a: parseInt(c.slice(7), 16) / 255};
+  }
+  return {...parseHexColor(c), a: 1};
+}
+
+/** `fg` (any alpha) laid over a solid ground. */
+function layer(fg: string, ground: RGB): RGB {
+  const f = rgba(fg);
+  const mix = (x: number, y: number) => Math.round(x * f.a + y * (1 - f.a));
+  return {r: mix(f.r, ground.r), g: mix(f.g, ground.g), b: mix(f.b, ground.b)};
+}
+
+type Node = {parent: Node | null; type: unknown; props: {style?: unknown}};
+
+/**
+ * What a node is painted on: every HOST ancestor's background (a composite
+ * repeats its host's style) from the nearest opaque one inwards, composed
+ * (the screen's reading ground, then the row's `verseBeingRead` tint).
+ */
+function groundOf(node: Node): RGB {
+  const layers: string[] = [];
+  let n = node.parent;
+  while (n) {
+    const bg =
+      typeof n.type === 'string'
+        ? StyleSheet.flatten(n.props?.style as {backgroundColor?: string})
+            ?.backgroundColor
+        : undefined;
+    if (bg && bg !== 'transparent') {
+      layers.unshift(bg);
+      if (rgba(bg).a === 1) break;
+    }
+    n = n.parent;
+  }
+  return layers.reduce<RGB>((g, c) => layer(c, g), {r: 255, g: 255, b: 255});
+}
+
+const hex = (c: RGB) =>
+  '#' + [c.r, c.g, c.b].map(x => x.toString(16).padStart(2, '0')).join('');
+
+describe('R9-728 vecino — the verse being read aloud and its karaoke word, no highlight', () => {
+  afterEach(() => {
+    mockAudioIdx = -1;
+    mockKaraokeChar = -1;
+  });
+
+  async function measureRead(r: ReturnType<typeof render>, label: string) {
+    const out: string[] = [];
+    mockAudioIdx = 0;
+    mockKaraokeChar = 0; // «Mira», the verse's first word
+    r.rerender(<Screen />);
+    await settle(3);
+    const word = r.getByText('Mira');
+    let verseText = word.parent;
+    while (
+      verseText &&
+      !(
+        isHostText(verseText) &&
+        StyleSheet.flatten(verseText.props.style)?.fontSize
+      )
+    ) {
+      verseText = verseText.parent;
+    }
+    const ground = groundOf(verseText as unknown as Node);
+    const textInk = StyleSheet.flatten(verseText!.props.style).color as string;
+    const textRatio = contrastRatio(layer(textInk, ground), ground);
+    if (textRatio < 4.5) {
+      out.push(
+        `${label} text ${textInk} on ${hex(ground)}=${textRatio.toFixed(2)}`,
+      );
+    }
+    const number = verseText!.findAll(
+      c =>
+        isHostText(c) &&
+        StyleSheet.flatten(c.props.style)?.fontWeight === '700',
+    )[0];
+    const numberInk = StyleSheet.flatten(number.props.style).color as string;
+    const numberRatio = contrastRatio(layer(numberInk, ground), ground);
+    if (numberRatio < 4.5) {
+      out.push(
+        `${label} number ${numberInk} on ${hex(ground)}=${numberRatio.toFixed(2)}`,
+      );
+    }
+    const ws = StyleSheet.flatten(word.props.style) ?? {};
+    const wordInk = (ws.color as string | undefined) ?? textInk;
+    const wordGround = ws.backgroundColor
+      ? layer(ws.backgroundColor as string, ground)
+      : ground;
+    const wordRatio = contrastRatio(layer(wordInk, wordGround), wordGround);
+    if (wordRatio < 4.5) {
+      out.push(
+        `${label} word ${wordInk} on ${String(ws.backgroundColor)}/${hex(ground)}=${wordRatio.toFixed(2)}`,
+      );
+    }
+    // Told apart from the rest of the verse: an underline, or a ground that
+    // visibly differs from the row's (>= 1.5:1 between them).
+    const apart = contrastRatio(wordGround, ground);
+    if (ws.textDecorationLine !== 'underline' && apart < 1.5) {
+      out.push(
+        `${label} word not told apart (${hex(wordGround)} vs ${hex(ground)}=${apart.toFixed(2)})`,
+      );
+    }
+    // Control (revisor 14 on L4): with NO highlight, the over-highlight
+    // branch must not apply — the speaker icon and the word's tint keep the
+    // reading theme's `audioHighlight`, never `onHighlight` / no tint.
+    const expected = resolveReaderTheme(
+      theme!.colors,
+      mockReaderTheme as ReaderTheme,
+      theme!.isDark,
+    );
+    const icons = r.queryAllByTestId('icon-volume-high');
+    const iconColor = icons[0]?.props.iconColor;
+    if (icons.length !== 1 || iconColor !== expected.audioHighlight) {
+      out.push(
+        `${label} icon ${String(iconColor)} (x${icons.length}) != ${expected.audioHighlight}`,
+      );
+    }
+    if (ws.backgroundColor !== expected.audioHighlight + '4D') {
+      out.push(
+        `${label} word tint ${String(ws.backgroundColor)} != ${expected.audioHighlight}4D`,
+      );
+    }
+    return out;
+  }
+
+  it('reach 4.5:1 and the word is told apart, on every reading theme (and «system» under every app theme)', async () => {
+    mockRows = [];
+    const r = render(<Screen />);
+    await settle();
+    const under: string[] = [];
+    mockReaderTheme = 'system';
+    await act(async () => {
+      await theme!.setHighContrast(false);
+    });
+    for (const ct of Object.keys(colorThemes) as ColorTheme[]) {
+      for (const mode of ['light', 'dark'] as const) {
+        await act(async () => {
+          await theme!.setColorTheme(ct);
+          await theme!.setThemeMode(mode);
+        });
+        await settle(3);
+        under.push(...(await measureRead(r, `system ${ct}/${mode}`)));
+      }
+    }
+    await act(async () => {
+      await theme!.setHighContrast(true);
+    });
+    await settle(3);
+    under.push(...(await measureRead(r, 'system highContrast')));
+    await act(async () => {
+      await theme!.setHighContrast(false);
+      await theme!.setColorTheme('ocean');
+      await theme!.setThemeMode('light');
+    });
+    await settle(3);
+    for (const rt of READER_THEME_ORDER.filter(t => t !== 'system')) {
+      mockReaderTheme = rt;
+      under.push(...(await measureRead(r, rt)));
+    }
+    expect(under).toEqual([]);
+    r.unmount();
   });
 });

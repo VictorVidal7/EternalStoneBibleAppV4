@@ -1,0 +1,493 @@
+/**
+ * R9-711 (S197, carril S2x) — la app se monta otra vez en el mismo proceso JS
+ * (la Activity se recrea: un segundo `Running "main"` con rootTag 11 en el
+ * logcat de la 194e). El árbol viejo se desmonta, pero su SyncEngineProvider
+ * no paraba su motor: quedaban abiertos los listeners de notes y highlights
+ * de la cuenta, y al cerrar sesión daban permission-denied por la rama VIVA
+ * (logger.error 'SyncEngine: snapshot error', `lastError` puesto). Y ese motor
+ * huérfano, con un push en vuelo, escribía su cola sobre la del motor nuevo
+ * (la clave '@sync_queue_v1' es una sola).
+ *
+ * AuthProvider, SyncEngineProvider y SyncEngine reales; Firestore, auth y
+ * Google Sign-In falsos (de la sonda del carril S2, caso G).
+ */
+
+import React from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {Text} from 'react-native';
+import {act, render} from '@testing-library/react-native';
+
+type L = {
+  path: string;
+  error: ((e: Error) => void) | null;
+  off: boolean;
+};
+const mockListeners: L[] = [];
+// Cada push del motor (doc.set); una prueba puede retenerlo.
+let mockSet: () => Promise<void> = async () => {};
+jest.mock('../src/lib/sync/firestore', () => {
+  const query = (path: string): Record<string, unknown> => {
+    const q: Record<string, unknown> = {
+      where: () => q,
+      orderBy: () => q,
+      limit: () => q,
+      onSnapshot: (...args: unknown[]) => {
+        const fns = args.filter(a => typeof a === 'function') as Array<
+          (x: unknown) => void
+        >;
+        const rec: L = {path, error: fns[1] ?? null, off: false};
+        mockListeners.push(rec);
+        setImmediate(() => fns[0]?.({docChanges: () => [], size: 0}));
+        return () => {
+          rec.off = true;
+        };
+      },
+      get: async () => ({docs: [], docChanges: () => [], size: 0}),
+      doc: (id: string) => ({
+        set: () => mockSet(),
+        get: async () => ({exists: false, id, data: () => undefined}),
+        delete: async () => {},
+      }),
+    };
+    return q;
+  };
+  return {
+    __esModule: true,
+    getFirestore: () => () => ({collection: query}),
+    serverTimestamp: () => 'SERVER_TS',
+    __resetFirestoreCacheForTests: () => {},
+  };
+});
+
+jest.mock('@react-native-community/netinfo', () => ({
+  __esModule: true,
+  default: {
+    addEventListener: () => () => {},
+    fetch: () =>
+      Promise.resolve({isConnected: true, isInternetReachable: true}),
+  },
+}));
+
+type MockFbUser = {uid: string; isAnonymous: boolean};
+let mockCurrentUser: MockFbUser | null = null;
+const mockAuthListeners: Array<(user: unknown) => void> = [];
+jest.mock('@react-native-firebase/auth', () => ({
+  __esModule: true,
+  getAuth: () => ({
+    get currentUser() {
+      return mockCurrentUser;
+    },
+  }),
+  onAuthStateChanged: (_auth: unknown, cb: (user: unknown) => void) => {
+    mockAuthListeners.push(cb);
+    return () => {
+      const i = mockAuthListeners.indexOf(cb);
+      if (i >= 0) mockAuthListeners.splice(i, 1);
+    };
+  },
+  signInAnonymously: async () => ({user: mockCurrentUser}),
+  signInWithCredential: async () => ({user: mockCurrentUser}),
+  signOut: async () => {},
+  linkWithCredential: async (user: MockFbUser) => ({user}),
+  updateProfile: async () => {},
+  deleteUser: async () => {},
+  reauthenticateWithCredential: async () => ({user: null}),
+  GoogleAuthProvider: {
+    credential: (idToken: string) => ({providerId: 'google.com', idToken}),
+  },
+}));
+
+jest.mock('@react-native-google-signin/google-signin', () => ({
+  GoogleSignin: {
+    configure: () => {},
+    hasPlayServices: async () => true,
+    signIn: async () => ({idToken: 'id-token'}),
+    signOut: async () => {},
+    revokeAccess: async () => {},
+  },
+}));
+
+jest.mock('@lib/memory/memoryStatsSync', () => ({
+  __esModule: true,
+  seedMemoryStatsFloorIfFresh: async () => {},
+  clearMemoryStatsFloor: async () => {},
+}));
+jest.mock('@lib/offering/offeringService', () => ({
+  __esModule: true,
+  linkUser: async () => {},
+  linkUpgradedUser: async () => {},
+  setSessionAccount: () => {},
+  forgetSessionAccount: async () => {},
+}));
+
+jest.mock('@lib/sync/registerOfflineAdapters', () => ({
+  __esModule: true,
+  registerOfflineAdapters: (engine: {register: (adapter: unknown) => void}) => {
+    for (const collection of ['notes', 'highlights']) {
+      engine.register({
+        collection,
+        getLocal: async () => null,
+        applyRemoteUpsert: async () => {},
+        applyRemoteDelete: async () => {},
+        pullAllLocal: async () => [],
+      });
+    }
+  },
+}));
+
+import {logger} from '../src/lib/utils/logger';
+import {AuthProvider, useAuth} from '../src/context/AuthContext';
+import {
+  SyncEngineProvider,
+  useSyncEngine,
+} from '../src/context/SyncEngineContext';
+import {getSyncEngine, type SyncEngine} from '../src/lib/sync';
+
+const errSpy = jest.spyOn(logger, 'error').mockImplementation(() => {});
+jest.spyOn(logger, 'warn').mockImplementation(() => {});
+jest.spyOn(logger, 'info').mockImplementation(() => {});
+
+const ANA = 'ana-uid';
+const QUEUE_KEY = '@sync_queue_v1';
+const app: {
+  auth: ReturnType<typeof useAuth> | null;
+  engine: SyncEngine | null;
+} = {auth: null, engine: null};
+
+function Probe() {
+  const auth = useAuth();
+  const {engine} = useSyncEngine();
+  React.useEffect(() => {
+    app.auth = auth;
+    app.engine = engine;
+  }, [auth, engine]);
+  return <Text>{auth.user?.uid ?? 'none'}</Text>;
+}
+
+/** Un contexto hijo que registra su adaptador y lo desregistra al
+ *  desmontarse, como FavoritesContext y MemoryDeckContext. */
+function FavLike() {
+  const {engine} = useSyncEngine();
+  React.useEffect(() => {
+    engine.register({
+      collection: 'favorites',
+      getLocal: async () => null,
+      applyRemoteUpsert: async () => {},
+      applyRemoteDelete: async () => {},
+      pullAllLocal: async () => [],
+    } as never);
+    return () => engine.unregister('favorites');
+  }, [engine]);
+  return null;
+}
+const fullTree = () => (
+  <AuthProvider>
+    <SyncEngineProvider>
+      <FavLike />
+      <Probe />
+    </SyncEngineProvider>
+  </AuthProvider>
+);
+
+async function authEvent(user: MockFbUser | null) {
+  mockCurrentUser = user;
+  await act(async () => {
+    mockAuthListeners.forEach(l => l(mockCurrentUser));
+  });
+}
+async function settle(n = 25) {
+  for (let i = 0; i < n; i++) {
+    await act(async () => {
+      await new Promise(resolve => setImmediate(resolve));
+    });
+  }
+}
+async function queuedIds(): Promise<string[]> {
+  const raw = (await AsyncStorage.getItem(QUEUE_KEY)) ?? '[]';
+  return (JSON.parse(raw) as Array<{id: string}>).map(q => q.id);
+}
+
+const engines: SyncEngine[] = [];
+
+beforeEach(async () => {
+  await AsyncStorage.clear();
+  mockListeners.length = 0;
+  mockAuthListeners.length = 0;
+  mockSet = async () => {};
+  errSpy.mockClear();
+  await AsyncStorage.setItem(`@sync_first_push_done:${ANA}`, '2');
+  mockCurrentUser = {uid: ANA, isAnonymous: false};
+});
+
+afterEach(() => {
+  for (const e of engines.splice(0)) e.stop();
+});
+
+/** El primer push queda en vuelo hasta `release()`; los demás no vuelven
+ *  nunca (así la cola del motor nuevo se queda en disco). */
+function holdFirstPush() {
+  let release!: () => void;
+  const held = new Promise<void>(r => {
+    release = r;
+  });
+  const state = {pushes: 0, release: () => release()};
+  mockSet = () => {
+    state.pushes += 1;
+    return state.pushes === 1 ? held : new Promise<void>(() => {});
+  };
+  return state;
+}
+
+/** Monta la app con Ana y deja un push del motor viejo en vuelo. */
+async function firstTreeWithPushInFlight() {
+  const push = holdFirstPush();
+  const first = render(fullTree());
+  await authEvent(mockCurrentUser);
+  await settle();
+  const oldEngine = app.engine!;
+  engines.push(oldEngine);
+  act(() => {
+    oldEngine.queueWrite('favorites', 'fav-vieja', {
+      id: 'fav-vieja',
+      updatedAt: 1000,
+    });
+  });
+  await settle();
+  expect(push.pushes).toBe(1);
+  return {first, oldEngine, push};
+}
+
+async function secondTreeQueuesWrite() {
+  const second = render(fullTree());
+  await authEvent(mockCurrentUser);
+  await settle();
+  const newEngine = app.engine!;
+  engines.push(newEngine);
+  act(() => {
+    newEngine.queueWrite('favorites', 'fav-nueva', {
+      id: 'fav-nueva',
+      updatedAt: 2000,
+    });
+  });
+  await settle();
+  expect(await queuedIds()).toContain('fav-nueva');
+  return {second, newEngine};
+}
+
+it('R9-711: tras montarse otra vez, cerrar sesión no deja listeners vivos ni permission-denied por la rama viva', async () => {
+  const first = render(fullTree());
+  await authEvent(mockCurrentUser);
+  await settle();
+  const oldEngine = app.engine!;
+  engines.push(oldEngine);
+  expect(mockListeners.filter(l => !l.off).map(l => l.path)).toEqual(
+    expect.arrayContaining(['users/ana-uid/notes', 'users/ana-uid/highlights']),
+  );
+  // La Activity se recrea: el árbol viejo se desmonta y monta uno nuevo.
+  first.unmount();
+  mockAuthListeners.length = 0;
+  const second = render(fullTree());
+  await authEvent(mockCurrentUser);
+  await settle();
+  const newEngine = app.engine!;
+  engines.push(newEngine);
+  expect(newEngine).not.toBe(oldEngine);
+  expect(newEngine.getActiveUid()).toBe(ANA);
+
+  await act(async () => {
+    await app.auth!.signOut();
+  });
+  await authEvent(null);
+  await authEvent({uid: 'anon-1', isAnonymous: true});
+  await settle();
+  errSpy.mockClear();
+  // El servidor rechaza lo que siga abierto con el token nuevo.
+  const open = mockListeners.filter(l => !l.off).map(l => l.path);
+  await act(async () => {
+    for (const l of mockListeners) {
+      if (!l.off) l.error?.(new Error('[firestore/permission-denied]'));
+    }
+  });
+  const viva = errSpy.mock.calls
+    .filter(c => c[0] === 'SyncEngine: snapshot error')
+    .map(c => (c[2] as {collection: string}).collection);
+  expect({open, viva}).toEqual({open: [], viva: []});
+  expect(oldEngine.getState().lastError).toBeNull();
+  expect(newEngine.getState().lastError).toBeNull();
+  // El motor del árbol desmontado quedó parado.
+  expect(oldEngine.getActiveUid()).toBeNull();
+  second.unmount();
+});
+
+it('R9-711: el motor del árbol desmontado no pisa la cola del motor nuevo (el viejo se desmonta primero)', async () => {
+  const {first, push} = await firstTreeWithPushInFlight();
+  first.unmount();
+  mockAuthListeners.length = 0;
+  const {second} = await secondTreeQueuesWrite();
+  // El servidor toma, tarde, el push del motor viejo.
+  await act(async () => {
+    push.release();
+  });
+  await settle();
+  expect(await queuedIds()).toContain('fav-nueva');
+  second.unmount();
+});
+
+it('R9-711: si el árbol nuevo se monta antes de que el viejo se desmonte, el viejo no pisa la cola ni la instancia', async () => {
+  const {first, push} = await firstTreeWithPushInFlight();
+  const {second, newEngine} = await secondTreeQueuesWrite();
+  first.unmount();
+  await settle();
+  expect(getSyncEngine()).toBe(newEngine);
+  expect(newEngine.getActiveUid()).toBe(ANA);
+  expect(await queuedIds()).toContain('fav-nueva');
+  await act(async () => {
+    push.release();
+  });
+  await settle();
+  expect(await queuedIds()).toContain('fav-nueva');
+  second.unmount();
+});
+
+it('R9-711: start() sobre el motor del árbol desmontado (deleteAccount lo capturó) no abre sus listeners otra vez', async () => {
+  mockSet = () => new Promise<void>(() => {});
+  const first = render(fullTree());
+  await authEvent(mockCurrentUser);
+  await settle();
+  // deleteAccount: `const engine = getSyncEngine()` antes de sus awaits.
+  const captured = getSyncEngine()!;
+  engines.push(captured);
+  first.unmount();
+  mockAuthListeners.length = 0;
+  const second = render(fullTree());
+  await authEvent(mockCurrentUser);
+  await settle();
+  const newEngine = app.engine!;
+  engines.push(newEngine);
+  const before = mockListeners.filter(l => !l.off).map(l => l.path);
+  // El borrado falla: `restoreSync` arranca el motor capturado.
+  await act(async () => {
+    await captured.start(ANA);
+  });
+  await settle();
+  expect({
+    open: mockListeners.filter(l => !l.off).map(l => l.path),
+    capturedUid: captured.getActiveUid(),
+    capturedActive: captured.getState().isActive,
+  }).toEqual({open: before, capturedUid: null, capturedActive: false});
+  expect(getSyncEngine()).toBe(newEngine);
+  second.unmount();
+});
+
+it('R9-711: una edición que llega al motor del árbol desmontado antes de que exista otro llega al disco, y el motor nuevo la sube', async () => {
+  const sets = {n: 0};
+  mockSet = () => {
+    sets.n += 1;
+    return new Promise<void>(() => {});
+  };
+  const first = render(fullTree());
+  await authEvent(mockCurrentUser);
+  await settle();
+  // La pantalla del capítulo: `const engine = getSyncEngine()`, un await de
+  // SQLite, y después `engine.queueWrite`.
+  const captured = getSyncEngine()!;
+  engines.push(captured);
+  first.unmount();
+  mockAuthListeners.length = 0;
+  act(() => {
+    captured.queueWrite('favorites', 'fav-tarde', {
+      id: 'fav-tarde',
+      updatedAt: 3000,
+    });
+  });
+  await settle();
+  const diskAfterEdit = await queuedIds();
+  const second = render(fullTree());
+  await authEvent(mockCurrentUser);
+  await settle();
+  const newEngine = app.engine!;
+  engines.push(newEngine);
+  expect({
+    diskAfterEdit,
+    pushes: sets.n,
+    pending: newEngine.getState().pendingWrites,
+  }).toEqual({diskAfterEdit: ['fav-tarde'], pushes: 1, pending: 1});
+  second.unmount();
+});
+
+it('R9-711: una edición sin sesión en el mismo turno que el desmontaje (su escritura se aplaza) llega al disco', async () => {
+  mockSet = () => new Promise<void>(() => {});
+  const first = render(fullTree());
+  await authEvent(mockCurrentUser);
+  await settle();
+  const oldEngine = app.engine!;
+  engines.push(oldEngine);
+  await authEvent({uid: 'anon-1', isAnonymous: true});
+  await settle();
+  expect(oldEngine.getActiveUid()).toBeNull();
+  act(() => {
+    oldEngine.queueWrite('favorites', 'fav-anon', {
+      id: 'fav-anon',
+      updatedAt: 6000,
+    });
+    first.unmount();
+  });
+  await settle();
+  expect(await queuedIds()).toEqual(['fav-anon']);
+});
+
+/** StrictMode monta, desmonta y vuelve a montar el MISMO provider (como Fast
+ *  Refresh): el efecto limpia con `dispose()` y vuelve con `revive()`. */
+function StrictTree({on}: {on: boolean}) {
+  return (
+    <AuthProvider>
+      {on ? (
+        <React.StrictMode>
+          <SyncEngineProvider>
+            <FavLike />
+            <Probe />
+          </SyncEngineProvider>
+        </React.StrictMode>
+      ) : null}
+    </AuthProvider>
+  );
+}
+
+it('R9-711: el mismo provider montado otra vez (StrictMode) vuelve a arrancar su motor, y una escritura llega al disco', async () => {
+  mockSet = () => new Promise<void>(() => {});
+  const r = render(<StrictTree on={false} />);
+  await authEvent(mockCurrentUser);
+  await settle();
+  r.rerender(<StrictTree on />);
+  await settle();
+  const engine = app.engine!;
+  engines.push(engine);
+  act(() => {
+    engine.queueWrite('favorites', 'fav-strict', {
+      id: 'fav-strict',
+      updatedAt: 7000,
+    });
+  });
+  await settle();
+  expect({
+    uid: engine.getActiveUid(),
+    active: engine.getState().isActive,
+    instance: getSyncEngine() === engine,
+    open: mockListeners
+      .filter(l => !l.off)
+      .map(l => l.path)
+      .sort(),
+    disk: await queuedIds(),
+  }).toEqual({
+    uid: ANA,
+    active: true,
+    instance: true,
+    open: [
+      'users/ana-uid/favorites',
+      'users/ana-uid/highlights',
+      'users/ana-uid/notes',
+    ],
+    disk: ['fav-strict'],
+  });
+  r.unmount();
+});

@@ -158,3 +158,74 @@ describe('ProphecyShareModal — web fallback wiring', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 });
+
+// S197 F1 — on Android a fixed `lineHeight` does not obey
+// `maxFontSizeMultiplier` (measured in S193 on the offering sheet: a capped
+// letter, but lines from 20 to ~34 dp at font scale 2.0). This bottom sheet
+// has no scroll: two verses and a note with doubled lines can push the
+// card's top off the screen. Jest has no layout engine and measures no
+// height: this pins the sizes the native side will draw, modelling the
+// measured behaviour (a scaled Text multiplies its `lineHeight` by the full
+// font scale; a Text with `allowFontScaling={false}` draws what it is given).
+describe('S197 F1 — a 2,0 el interlineado crece con la letra, no más', () => {
+  const {Dimensions, StyleSheet} = require('react-native');
+  const original = Dimensions.get('window');
+  const setFontScale = (fontScale: number) =>
+    act(() => {
+      Dimensions.set({
+        window: {...original, fontScale},
+        screen: {...original, fontScale},
+      });
+    });
+  afterEach(() => setFontScale(original.fontScale));
+
+  const drawn = (node: {props: Record<string, unknown>}, os: number) => {
+    const flat = StyleSheet.flatten(node.props.style) as {
+      fontSize: number;
+      lineHeight: number;
+    };
+    if (node.props.allowFontScaling === false) {
+      return {fontSize: flat.fontSize, lineHeight: flat.lineHeight};
+    }
+    const cap = (node.props.maxFontSizeMultiplier as number) ?? Infinity;
+    return {
+      fontSize: flat.fontSize * Math.min(os, cap),
+      lineHeight: flat.lineHeight * os,
+    };
+  };
+
+  const renderModal = () =>
+    render(
+      <ProphecyShareModal visible onClose={jest.fn()} content={content} />,
+    );
+
+  it('a 2,0: los dos versículos y la nota topados a 1,6x', () => {
+    setFontScale(2);
+    const view = renderModal();
+    for (const verse of [content.prophecyText, content.fulfillmentText]) {
+      expect(drawn(view.getByText(verse), 2)).toEqual({
+        fontSize: 28.8,
+        lineHeight: 43.2,
+      });
+    }
+    expect(drawn(view.getByText(content.note), 2)).toEqual({
+      fontSize: 22.4,
+      lineHeight: 33.6,
+    });
+  });
+
+  it('CONTROL a 1,0: los tamaños de siempre', () => {
+    setFontScale(1);
+    const view = renderModal();
+    for (const verse of [content.prophecyText, content.fulfillmentText]) {
+      expect(drawn(view.getByText(verse), 1)).toEqual({
+        fontSize: 18,
+        lineHeight: 27,
+      });
+    }
+    expect(drawn(view.getByText(content.note), 1)).toEqual({
+      fontSize: 14,
+      lineHeight: 21,
+    });
+  });
+});

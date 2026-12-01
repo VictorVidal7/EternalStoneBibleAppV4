@@ -114,7 +114,10 @@ export interface ReaderThemeColors {
   primaryDark: string;
   /** Verse-highlight background tint. */
   primaryLight: string;
-  /** Text + number color of the verse currently being read aloud (TTS). */
+  /**
+   * Speaker icon of the verse being read aloud (TTS) and the tint of the
+   * karaoke word. Not the verse text or number: those keep `text` (R9-728).
+   */
   audioHighlight: string;
   /** Text drawn over a user's highlight swatch (kept legible on any swatch). */
   onHighlight: string;
@@ -203,7 +206,7 @@ export const READER_THEMES: Record<ReaderTheme, ReaderThemeColors | null> = {
     primary: '#FFD60A', // amber accent, ~14.8:1 on black
     primaryDark: '#FFFFFF', // selected-verse text: white, max contrast
     primaryLight: 'rgba(255, 214, 10, 0.20)', // highlight tint over black
-    audioHighlight: '#FFD60A', // actively-read verse: bright amber
+    audioHighlight: '#FFD60A', // read-aloud speaker icon + karaoke tint: bright amber
     onHighlight: '#000000', // black over a user's bright highlight swatch
     redLetter: '#FF7A5C', // words of Christ: coral-red, ~8.19:1 on black (AAA)
   },

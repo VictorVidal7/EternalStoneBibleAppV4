@@ -1513,6 +1513,9 @@ export default function PrepTableScreen() {
   // screen right after (the process is still alive — this debounce is the
   // save path that actually catches that case). onBlur below stays as a
   // harmless, redundant safety net for the common case where it does fire.
+  // R9-720 — the drafts of the last render (read when the save fires).
+  const draftsStateRef = useRef(draftsState);
+  draftsStateRef.current = draftsState;
   const debouncedSaveNote = useDebouncedCallback(
     (
       passageKey: string,
@@ -1520,11 +1523,25 @@ export default function PrepTableScreen() {
       value: string,
       templateId: PrepTemplateId,
       synced: SyncedNotes,
-    ) =>
+    ) => {
+      // R9-720 — typed against an older read of this same passage (a
+      // restore, or the bank's return, landed since), and that read changed
+      // this section: saved, it would put the text from before over what
+      // the read brought. It is not on screen either: typed after the read
+      // landed, `handleNoteChange` did not paint it; typed while the read
+      // was in flight, the read replaced it. Decided: the read wins.
+      const now = draftsStateRef.current;
+      if (
+        now.key === passageKey &&
+        now.synced !== synced &&
+        now.sections[section] !== value
+      )
+        return Promise.resolve();
       // Returned so `flushDrafts` can wait for it (R9-648); it never rejects.
-      savePrepNote(passageKey, section, value, undefined, templateId)
+      return savePrepNote(passageKey, section, value, undefined, templateId)
         .then(() => markSectionSynced(synced, section, value, templateId))
-        .catch(reportSaveError),
+        .catch(reportSaveError);
+    },
     700,
   );
 
@@ -1646,8 +1663,17 @@ export default function PrepTableScreen() {
       // read put another passage's there since, this text was not typed on
       // them (it is still saved below, under the passage it was typed on).
       // R9-702 — nor if a reload put another account's there.
+      // R9-720 — nor if a read of this same passage (a restore, the bank's
+      // return) landed since and changed this section: this value is the
+      // whole section typed on the text from before. Decided (S197): what
+      // the read brought wins, and this keystroke is dropped (not saved
+      // either: see `debouncedSaveNote`); the next one is typed on it.
+      // `synced` is one object per read: it marks which read a render showed.
       setDraftsState(prev =>
-        prev.key === draftsPassageKey && prev.account === draftsAccount
+        prev.key === draftsPassageKey &&
+        prev.account === draftsAccount &&
+        (prev.synced === draftsSynced ||
+          prev.sections[section] === drafts[section])
           ? {
               ...prev,
               sections: {...prev.sections, [section]: value},
@@ -1664,6 +1690,9 @@ export default function PrepTableScreen() {
       // the session changes while the user types; keeping it would take a
       // write with an explicit account in `prepAccount`, more risk in the
       // accounts code than the keystroke it saves.
+      // R9-720 widens this exception to a keystroke typed while the read of
+      // a restore is in flight (decided: what was restored wins; see
+      // `debouncedSaveNote`).
       if (draftsAccount !== accountRunRef.current) return;
       // Same keying rule as `handleNoteBlur` (R9-47): text belongs to the
       // passage whose notes are on screen, which is what the drafts hold —
@@ -1688,6 +1717,7 @@ export default function PrepTableScreen() {
     },
     [
       table,
+      drafts,
       draftsPassageKey,
       draftsAccount,
       draftsSynced,
