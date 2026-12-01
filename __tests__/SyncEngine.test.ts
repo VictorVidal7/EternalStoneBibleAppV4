@@ -18967,5 +18967,50 @@ describe('S199 (R9-705 / R9-255) — la cola sin leer toda la sesión, y el proc
       });
       e2.stop();
     });
+
+    it('la cola leída tarde en la sesión: el retenido soltado sale de la lista del disco con la próxima escritura de la lista', async () => {
+      plazosFalsos();
+      const uid = 'uid-s199-b-alcanza';
+      const T = Date.now() - 3 * HORA;
+      const made = await sembrar(uid, T, [['n1', 'vieja', T - 2 * HORA]]);
+      made.localStore.set('n5', {value: 'mía', updatedAt: Date.now()} as never);
+      await AsyncStorage.setItem(
+        unsettledStorageKey('test', uid),
+        JSON.stringify({n1: T - HORA}),
+      );
+      fireRemote(uid, [copia('n1', 'del otro', T - HORA)]);
+      const lect = lecturasDeCola(TARDE);
+      const e = new SyncEngine();
+      e.register(made.adapter);
+      void e.start(uid);
+      await drain();
+      await jest.advanceTimersByTimeAsync(START_READ_TIMEOUT_MS);
+      await jest.advanceTimersByTimeAsync(START_RETRY_BASE_DELAY_MS);
+      await drain();
+      await drain();
+      const sinLeer = await retenidos(uid);
+      await lect.soltar();
+      await drain();
+      await drain();
+      const leida = await retenidos(uid);
+      // Un conflicto (dentro de 30 s, distinto) retiene otro doc: la lista
+      // se escribe con la cola leída.
+      fireRemote(uid, [copia('n5', 'del otro', Date.now())]);
+      await drain();
+      await drain();
+      const despues = JSON.parse((await retenidos(uid)) ?? '{}');
+      expect({
+        sinLeer,
+        leida,
+        despues: Object.keys(despues),
+        local: made.localStore.get('n1')?.value ?? null,
+      }).toEqual({
+        sinLeer: JSON.stringify({n1: T - HORA}),
+        leida: JSON.stringify({n1: T - HORA}),
+        despues: ['n5'],
+        local: 'del otro',
+      });
+      e.stop();
+    });
   });
 });
