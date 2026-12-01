@@ -3665,7 +3665,8 @@ export class SyncEngine {
       // them. One write per batch. Not with the queue unread (see
       // `dropQueuedOlderThan`). The cursor does not wait for it: if the
       // write fails, or is skipped with the queue unread, the cursor moves
-      // anyway and the marks stay dirty in memory for the next write. A
+      // anyway (with the queue unread, in memory only: see `advanceCursor`)
+      // and the marks stay dirty in memory for the next write. A
       // process that ends before then loses them: a copy still above the
       // query floor comes again and goes out by LWW (same clock) without
       // being noted, and the next write of the other device within 30 s is
@@ -4079,6 +4080,18 @@ export class SyncEngine {
 
       if (remoteTs <= localTs) {
         // LWW: local is at least as fresh, ignore the remote change.
+        // R9-255 (S199) — but a write of this device older than this copy
+        // lost to it too, as when the copy applies (R9-126 option C): the
+        // local copy got past that write without replacing it in the queue.
+        // That is a copy applied while the queue was unread, in a process
+        // that died before the drop of its entry reached disk (the entry was
+        // dropped in memory only, `queueTouched`): after the restart the old
+        // entry joins, and pushed it took the cloud back below what this
+        // phone holds, without a conflict (revPila C1). Its copy comes again
+        // because the cursor did not reach disk then (see `advanceCursor`).
+        // Every other queued write of the doc is the local copy or newer
+        // (`upsertQueueEntry` replaces it), so nothing else is dropped here.
+        this.dropQueuedOlderThan(adapter.collection, id, data);
         return true;
       }
     }
@@ -4290,6 +4303,17 @@ export class SyncEngine {
     const current = this.cursors.get(collection) ?? 0;
     if (capped <= current) return;
     this.cursors.set(collection, capped);
+    // R9-255 (S199) — not on disk with the queue unread (see `queueUnread`):
+    // what the copies applied meanwhile made stale in the queue on disk is
+    // dropped in memory only (`queueTouched`), and with a read that never
+    // comes back that lasts the whole session. A process that died there left
+    // the old entry to go up over the copy applied here, and a cursor past
+    // that copy kept it from ever coming down again to drop the entry (see
+    // `applyRemoteChangeNow`, LWW). Left on disk where it was, the next
+    // process reads again from there: more reads, never fewer. In memory it
+    // moves, for the attaches of this session; on disk it catches up with the
+    // first batch that moves it once the queue is read.
+    if (this.queueUnread) return;
     try {
       await AsyncStorage.setItem(
         cursorStorageKey(collection, this.uid),
