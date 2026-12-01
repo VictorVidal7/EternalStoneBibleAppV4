@@ -990,6 +990,35 @@ describe('R9-692 — el skip y la lista de reintento del primer push', () => {
     60000,
   );
 
+  // S199, carril dI2 — R9-762 (revisor revI, caso C): el mismo estado, y en el
+  // proceso nuevo el disco no deja leer la última cuenta. Sin saber si hubo un
+  // borrado, se pregunta (en la duda, preguntar).
+  it('R9-762: igual, y la lectura de la última cuenta falla: a Beto se le pregunta, y con «Solo» no sube nada', async () => {
+    const antes = await nadieConCarla(RECLAMO, 'borra');
+    const mGet = AsyncStorage.getItem as unknown as jest.Mock;
+    const impl = mGet.getMockImplementation()!;
+    mGet.mockImplementation(async (k: string) => {
+      if (k === '@auth_last_account_uid') throw new Error('disco');
+      return impl(k);
+    });
+    let res;
+    try {
+      mockCurrentUser = {uid: BETO, isAnonymous: true};
+      const screen = launch();
+      await rehydrate();
+      await settle();
+      mockGoogleId = 'g-beto';
+      const marca = mockPushes.length;
+      const visto = await nueva(screen, JUST_SIGN_IN);
+      res = {ultima: antes.enDisco.ultima, visto, suben: subidasA(BETO, marca)};
+      screen.unmount();
+    } finally {
+      mGet.mockImplementation(impl);
+    }
+    // Sin el `catch` que pregunta: visto 'nada' y suben las 12 y note-carla.
+    expect(res).toEqual({ultima: '(deleted)', visto: JUST_SIGN_IN, suben: []});
+  }, 60000);
+
   // S198, carril P740 — R9-740 (el caso c8 del sondeador N2, y la variante P3
   // del revisor de N6): como D6, y el disco rechaza también el borrado de la
   // marca (S3). Las dos claves siguen diciendo «Beto» en el proceso nuevo, y
