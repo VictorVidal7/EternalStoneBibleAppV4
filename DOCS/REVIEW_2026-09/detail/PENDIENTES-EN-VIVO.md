@@ -422,3 +422,31 @@ en aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero l
     se sigue leyendo en RVR1960. Volver a español y a inglés → avisa otra vez; un cambio de idioma normal → sin aviso.
   - **El arranque con muchas notas (E, `R9-690`):** un teléfono con unas 2000 notas, primer arranque tras actualizar →
     el tiempo hasta Inicio → no más lento que antes (jest no mide disco ni expo-sqlite).
+
+## De la sesión 198 (terminar la ola 6)
+
+Detalle: `detail/S198-ola6-fin.md`; las líneas, en «No medible en jest» de cada carril (`_scratch/S198-sondas/d*-parcial.md`)
+y en «No mirado» de los revisores (`rev*-parcial.md`). En `fix/s198-ola6` (HEAD del código `a7d7eb3c`). Nada medido en
+aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero lo que pierde datos.
+
+- **Pierde datos:**
+  - **El motor huérfano (S2x y S2xc, `R9-711`):** cerrar sesión y volver a entrar, y recrear la Activity (girar con
+    «No conservar actividades», o cambiar el tema del sistema) → logcat (`Running main rootTag` con el mismo pid) y la
+    nube → un solo juego de listeners; una edición hecha justo al recrear llega a la nube.
+  - **La última cuenta (P740 y P740b, `R9-740`/`R9-741`):** un AsyncStorage que rechace justo las claves del dueño y su
+    `removeItem` no se provoca sin inyección; en el aparato, el control: dos cuentas que alternan en el mismo teléfono
+    (procesos nuevos) → ninguna pregunta de más, cada una sube lo suyo; una instalación nueva sin pregunta.
+  - **Respaldo con valores inusables (P742 y P754, `R9-742`/`R9-754`):** importar un respaldo editado a mano con
+    `@together_groups` = `null` y `@custom_plans` = `[null]` → Inicio y la pantalla del plan abren; Ajustes muestra el
+    aviso de restauración parcial (texto genérico, en los dos idiomas), no una clave cruda.
+- **Pierde pantalla:**
+  - **El audio tras la ✕ (P743, `R9-743`):** premium; escuchar, cerrar el reproductor con la ✕, abrir el inmersivo en
+    el mismo capítulo, «Escuchar», cerrar el inmersivo → queda el mini reproductor (plegado) y se puede parar; con el
+    inmersivo abierto, el mini no se pinta encima.
+  - **El versículo leído sin resaltado (K2, `R9-734`; ver `R9-755`):** temas «system» claro, paper y musgo → narrar un
+    versículo sin resaltado → el texto se lee; ¿se nota cuál suena (ícono, subrayado de la palabra si el motor la avisa)?
+  - **Interlineado con letra grande (F1):** letra del sistema a 2,0 → `ConfirmDialog`, las insignias del mini
+    reproductor, la tarjeta de plan, la hoja de exportar de la Mesa, compartir plan propio y compartir profecía → nada
+    cortado; a 1,0 igual que antes.
+  - **La Mesa al restaurar (M720, `R9-720`/`R9-759`):** teclear justo mientras se restaura un respaldo → lo restaurado
+    gana en pantalla y en disco (decidido).

@@ -187,8 +187,16 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
    barridos y sondas (`R9-740`..`R9-743`). **P1 + P2 = 7**; 45 abiertos de 753. En `fix/s197-ola6` (HEAD del código
    `fdd4685a`; `npm run validate` verde: 594 suites, 7018 pruebas); el merge a `main` y el push, con el OK de Victor.
    **Diez ramas listas NO entraron** (cinco bloqueadas por su revisor, cinco sin revisor): §3 del detalle.
-6. **Sigue la 198** (`_scratch/S198-PROMPT.md`): revisar y mergear las ramas que no entraron, y arreglar los P2 nuevos
-   (`R9-740`..`R9-743`). Después, la 194f (emulador, con Victor; `_scratch/S194f-PROMPT.md`).
+6. ~~**La 198**~~ Hecha (`detail/S198-ola6-fin.md`; 2026-11-30/12-01): unos 30 agentes Opus `high` (el revisor de Jx,
+   Fable, con el OK de Victor). Cierran los cuatro P2 de la 197 (`R9-740`..`R9-743`), uno nuevo (`R9-754`), `R9-711` y
+   `R9-720`; 10 nuevos (`R9-754`..`R9-763`). **P1 + P2 = 3** (`R9-126`, `R9-135`, `R9-136`); 46 abiertos de 763. En
+   `fix/s198-ola6` (HEAD del código `a7d7eb3c`; `npm run validate` verde: 603 suites, 7131 pruebas). **La ola 6 NO
+   quedó terminada:** no entraron la pila de sync S6c + S5c + S6d (`R9-705`, `R9-595`; dos piezas medidas por su
+   revisor), L1c (`R9-284`, bloqueada) ni L2c (`R9-520`, por decisión); Jx se descartó (solo el comentario). §3 del
+   detalle.
+7. **Sigue, en el orden que Victor elija:** la 194f (emulador, con Victor; `_scratch/S194f-PROMPT.md`) o la 199
+   (`_scratch/S199-PROMPT.md`: las dos piezas de la pila de sync y su revisor, L1c y la rama `cb83b838`, P743c).
+   `R9-284` y `R9-520` esperan además al emulador.
 
 Lo de abajo es el registro de antes.
 
