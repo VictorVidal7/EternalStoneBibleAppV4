@@ -690,13 +690,18 @@ export class SyncEngine {
    * R9-705 (S198, S199) — not always one read: with a read that never comes
    * back and every other failing, the window is the whole session (resigned
    * in S198), and a process that dies in it loses what it had in memory only.
-   * Two consequences are closed: the cursor does not reach disk then, and a
-   * copy that comes down again drops the old entry it made stale
-   * (`advanceCursor`, R9-255 in S199); and the bulk push is not taken as done
-   * (`runInitialBulkPush`). An edit made in that session that the server had
-   * not taken when the process died never goes up, and a delete made in it
-   * is lost the same way; if the doc's cloud copy is above the floor the next
-   * process reads from, that process takes it back from the cloud.
+   * Closed (R9-255 in S199): a copy applied in that session does not lose,
+   * after the restart, to the old entry on disk it made stale. Neither the
+   * cursor (`advanceCursor`) nor the held set (`unsettledKept`) reach disk
+   * past it, so the next process reads its doc again; coming down, it drops
+   * that entry: in memory, or when the queue joins if that process has not
+   * read it yet either (`queueFloors`). That holds for every process until
+   * one reads the queue. And the bulk push is not taken as done
+   * (`runInitialBulkPush`). Still open: an edit made in that session that
+   * the server had not taken when the process died never goes up, and a
+   * delete made in it is lost the same way; if the doc's cloud copy is above
+   * the floor the next process reads from, that process takes it back from
+   * the cloud.
    * A queue that is not JSON reads the same every time: it is read as empty
    * (`parseQueue`).
    */
@@ -4022,7 +4027,8 @@ export class SyncEngine {
       // `queueTouched`): after the restart the old entry joins, and pushed it
       // took the cloud back below what this phone holds, without a conflict
       // (revPila C1), or under the one this copy raises. Its copy comes again
-      // because the cursor did not reach disk then (see `advanceCursor`).
+      // because neither the cursor nor the held set reached disk past it
+      // then (see `advanceCursor` and `unsettledKept`).
       // Every other queued write of the doc is the local copy or newer
       // (`upsertQueueEntry` replaces it; a restored one carries the local
       // copy's clock), so nothing else is dropped here. A newer copy that
@@ -4249,7 +4255,8 @@ export class SyncEngine {
     // R9-212 — not with the queue unread: the write would wait for a read
     // again, and if that read failed too it gave up and wrote the queue from
     // memory, losing the entries of other docs still on disk. The read joins
-    // them later, and drops this doc's (`queueTouched`, set by the apply).
+    // them later, and drops this doc's (`queueTouched`, set by the apply; for
+    // the drop of R9-255 with no apply, `queueFloors`).
     if (!this.queueUnread) void this.persistQueue();
   }
 
