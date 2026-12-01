@@ -67,6 +67,10 @@ import {
   STORE_CLAIM_KEY,
   storeOwnerAccount,
 } from '@lib/sync/localStoreOwner';
+import {
+  LAST_ACCOUNT_KEY,
+  lastAccountBelievesOwner,
+} from '@lib/sync/lastAccount';
 
 export const PREP_KEYS = [
   '@prep_notes',
@@ -395,15 +399,27 @@ async function migrateLegacyPrep(): Promise<boolean> {
     // empty for whoever wrote it, and there for the other at its sign-in.
     // An unknown owner is none recorded: the account signed in takes it or,
     // with none, it stays the Mesa «sin cuenta» (below, and the header).
-    // The two in ONE read: this work's turns are counted on (R9-370, R9-385),
+    // R9-763 — nor are the two keys agreeing on an account that is not the
+    // last one that signed in here (`LAST_ACCOUNT_KEY`, the rule of R9-740
+    // that `AuthContext` and the sync engine read): a later claim never
+    // landed, and the Mesa went to the account before. Unknown, as above.
+    // The keys in ONE read: this work's turns are counted on (R9-370, R9-385),
     // and a second read would be one more for a state to come in between.
     const read = new Map(
-      await AsyncStorage.multiGet([STORE_CLAIM_KEY, LOCAL_STORE_OWNER_KEY]),
+      await AsyncStorage.multiGet([
+        STORE_CLAIM_KEY,
+        LOCAL_STORE_OWNER_KEY,
+        LAST_ACCOUNT_KEY,
+      ]),
     );
     const claimed = read.get(STORE_CLAIM_KEY) ?? null;
     const marker = read.get(LOCAL_STORE_OWNER_KEY) ?? null;
+    const last = read.get(LAST_ACCOUNT_KEY) ?? null;
     const owner =
-      claimed !== null && claimed !== marker ? null : storeOwnerAccount(marker);
+      (claimed !== null && claimed !== marker) ||
+      !lastAccountBelievesOwner(marker, last)
+        ? null
+        : storeOwnerAccount(marker);
     if (!owner) return true;
     await oneAtATime(() => joinPrep(null, owner));
     await AsyncStorage.setItem(MIGRATED_KEY, '1');
