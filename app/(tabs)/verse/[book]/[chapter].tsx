@@ -103,7 +103,6 @@ import {
   useAudioPlayer,
   AudioVerse,
   getLastPosition,
-  clampVerseIndex,
   toAudioVerses,
   chapterLocationFromVerse,
   sameChapterLocation,
@@ -114,6 +113,7 @@ import {
   type ChapterLocation,
   type ImmersiveOpenState,
 } from '@/features/audio';
+import {verseIndexForNumber} from '@/features/audio/lib/coldStartRestore';
 import {localizedChapterReference} from '@lib/reading/verseReference';
 import {usePremium} from '@context/PremiumContext';
 import {ContextualHintBanner} from '@components/hints/ContextualHintBanner';
@@ -1467,9 +1467,13 @@ export default function VerseReadingScreen() {
 
     const wasPlaying = audioState.isPlaying;
     const newAudioVerses = toAudioVerses(verses);
-    const resumeIndex = clampVerseIndex(
+    // Keep the verse NUMBER being spoken, not its index (R9-746): the engine
+    // still holds the old version's verses, and the new one may number the
+    // chapter differently (WEB has no Acts 8:37: index 37 is 8:39 there).
+    const resumeIndex = verseIndexForNumber(
+      newAudioVerses,
+      audioEngineVerses[audioState.currentVerseIndex]?.verse,
       audioState.currentVerseIndex,
-      newAudioVerses.length,
     );
     logger.info('Re-syncing audio to switched reading version', {
       from: loadedVersionId,
@@ -1493,6 +1497,7 @@ export default function VerseReadingScreen() {
     audioState.contentVersionId,
     audioState.isPlaying,
     audioState.currentVerseIndex,
+    audioEngineVerses,
     chapterNum,
     displayedLocation?.bookId,
     loadAudioChapter,
@@ -2079,7 +2084,14 @@ export default function VerseReadingScreen() {
         saved.chapter === chapterNum &&
         saved.verseIndex > 0
       ) {
-        resumeIndex = clampVerseIndex(saved.verseIndex, audioVerses.length);
+        // By verse NUMBER (R9-746): the position may come from a version that
+        // numbers this chapter differently (RVR1960 Acts 8:38 is index 37;
+        // in WEB, without 8:37, index 37 is 8:39).
+        resumeIndex = verseIndexForNumber(
+          audioVerses,
+          saved.verse,
+          saved.verseIndex,
+        );
       }
     }
 

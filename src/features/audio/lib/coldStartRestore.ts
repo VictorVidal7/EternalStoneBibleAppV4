@@ -61,6 +61,30 @@ export interface ColdStartRestoreTarget {
 }
 
 /**
+ * The index of verse NUMBER `verseNumber` in `verses` (R9-746). A position is
+ * an index into the chapter as one version numbers it; another version can
+ * number the same chapter differently (WEB has no Acts 8:37, RVR1960 does), so
+ * carrying the bare index skips or repeats a verse. Exact number first; if the
+ * new version lacks it, the NEXT verse it has (the missing one was never heard
+ * there, and the next one neither skips nor repeats); past the end, the last
+ * verse (the old re-clamp). Without a usable number, the clamped `fallbackIndex`.
+ */
+export function verseIndexForNumber(
+  verses: readonly {verse: number}[],
+  verseNumber: number | null | undefined,
+  fallbackIndex: number,
+): number {
+  if (verses.length === 0) return 0;
+  if (typeof verseNumber !== 'number' || !(verseNumber > 0)) {
+    return clampVerseIndex(fallbackIndex, verses.length);
+  }
+  const exact = verses.findIndex(v => v.verse === verseNumber);
+  if (exact >= 0) return exact;
+  const next = verses.findIndex(v => v.verse > verseNumber);
+  return next >= 0 ? next : verses.length - 1;
+}
+
+/**
  * Resolve the cold-start restore target, or `null` when nothing should be
  * restored. Returns null on every non-eligible path: not premium, no saved
  * position, a stale position (older than the 30-day resume window), a position
@@ -100,9 +124,10 @@ export async function resolveColdStartRestore(
   const verses = toAudioVerses(raw);
   if (verses.length === 0) return null;
 
-  // Re-clamp to the freshly loaded chapter — a different Bible version may have
-  // a different verse count than when the position was saved.
-  const index = clampVerseIndex(pos.verseIndex, verses.length);
+  // Find the saved verse NUMBER in the freshly loaded chapter (R9-746): the
+  // version selected now may number it differently than when it was saved
+  // (RVR1960 Acts 8:38 is index 37; in WEB, without 8:37, index 37 is 8:39).
+  const index = verseIndexForNumber(verses, pos.verse, pos.verseIndex);
   if (index <= 0) return null;
 
   return {verses, index};
