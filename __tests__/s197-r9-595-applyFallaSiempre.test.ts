@@ -1017,6 +1017,70 @@ describe('R9-595 — un apply que falla siempre no clava el piso para siempre', 
     otro.stop();
   });
 
+  // S198 (revisor de S5c, sonda G) — en el arranque que relee el doc
+  // apartado y borrado, la cola no se puede leer (dos veces, R9-212): la
+  // entrada vieja no está en memoria. Olvidado el registro, la entrada se
+  // unía después sin bloqueo, subía y revivía el doc.
+  it('S198: el doc apartado se borra en la nube y en ese arranque la cola no se puede leer: la entrada vieja, al unirse, no lo resucita', async () => {
+    const uid = 'uid-595-resucita-cola';
+    const {engine, fixture} = await apartadoConEntrada(uid);
+    engine.stop();
+    fireRemote(uid, [borradoDuro('doc-q')]);
+    // Un proceso nuevo: las dos lecturas de la cola del arranque fallan.
+    const getItem = AsyncStorage.getItem as unknown as jest.Mock;
+    const real = getItem.getMockImplementation()!;
+    let fallos = 2;
+    getItem.mockImplementation(async (k: string, ...rest: unknown[]) => {
+      if (k === '@sync_queue_v1' && fallos > 0) {
+        fallos--;
+        throw new Error('io');
+      }
+      return real(k, ...rest);
+    });
+    const otro = new SyncEngine();
+    otro.register(fixture.adapter);
+    try {
+      await otro.start(uid);
+      await drain();
+    } finally {
+      getItem.mockImplementation(real);
+    }
+    expect(fallos).toBe(0);
+    // Una escritura relee la cola, y la entrada vieja se une.
+    await online(otro);
+    otro.queueWrite('test', 'doc-z', {value: 'z', updatedAt: Date.now()});
+    await drain();
+    await otro.__flushForTests();
+    await drain();
+    const unida = {
+      nube: await nubeDe(uid, 'doc-q'),
+      cola: otro.__getQueueForTests().map(q => q.id),
+      lista: (
+        await AsyncStorage.getItem(applyFailsStorageKey('test', uid))
+      )?.includes('doc-q'),
+    };
+    // El próximo arranque relee el doc apartado: la entrada sale con aviso.
+    otro.stop();
+    await otro.start(uid);
+    await drain();
+    await online(otro);
+    expect({
+      unida,
+      nube: await nubeDe(uid, 'doc-q'),
+      cola: otro.__getQueueForTests().map(q => q.id),
+      dropped: otro.getState().droppedWrites,
+      local: fixture.localStore.get('doc-q')?.value,
+    }).toEqual({
+      // Sin el arreglo: nube D, cola [], lista sin doc-q.
+      unida: {nube: null, cola: ['doc-q'], lista: true},
+      nube: null,
+      cola: [],
+      dropped: 1,
+      local: 'D',
+    });
+    otro.stop();
+  });
+
   it('S198: retenido (primer fallo) y borrado en vivo en la nube: la entrada vieja que esperaba no lo resucita', async () => {
     const uid = 'uid-595-resucita-vivo';
     const T = Date.now() - HOUR;
