@@ -17436,6 +17436,38 @@ describe('R9-705 — una lectura local del arranque que no vuelve: el arranque q
     },
   );
 
+  it('la cola: la 1.ª lectura tarda y la del reintento falla, y las relecturas también: la 1.ª, al volver bien, se une', async () => {
+    plazosFalsos();
+    const uid = 'uid-705-primera-tardia';
+    // Todas fallan menos la 1.ª (la de hidratar), que tarda.
+    const lecturas = lecturasDeCola({retener: [1], resto: 'fallar'});
+    const {e} = await arrancarConPlazo(uid);
+    const antes = {
+      subidas: subidas(uid),
+      disco: await disco(),
+      deMemoria: escritaDeMemoria(),
+    };
+    await lecturas.soltar();
+    await drain();
+    await drain();
+    await e.__flushForTests();
+    await drain();
+    expect({
+      antes,
+      subidas: subidas(uid),
+      cola: e.__getQueueForTests().map(q => q.id),
+      disco: await disco(),
+      deMemoria: escritaDeMemoria(),
+    }).toEqual({
+      antes: {subidas: ['n2=editada'], disco: ['n1'], deMemoria: false},
+      subidas: ['n1=en cola', 'n2=editada'],
+      cola: [],
+      disco: [],
+      deMemoria: false,
+    });
+    e.stop();
+  });
+
   it('CONTROL (R9-212 / R9-258, como antes): falla la 1.ª y falla la relectura del arranque con la edición esperando: se escribe de memoria', async () => {
     const uid = 'uid-705-q6';
     const {adapter, localStore} = await sembrar(uid);

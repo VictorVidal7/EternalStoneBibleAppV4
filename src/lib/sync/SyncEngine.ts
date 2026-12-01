@@ -2096,7 +2096,13 @@ export class SyncEngine {
     }
     // R9-705 — asked again by a start that did not get it in time (see
     // `readAtStart`): the first back joins, the late one no longer counts.
-    if (this.queueHydrated) return;
+    // Unless the one back first failed, and the queue is still unread: then
+    // nothing wrote it since (see `queueUnread`), and the late one joins, as
+    // a read again does.
+    if (this.queueHydrated) {
+      if (!failed && this.queueUnread) this.joinUnreadQueue(raw);
+      return;
+    }
     // R9-212 — see `queueUnread`.
     if (failed) this.queueUnread = true;
     const {entries, dropped} = parseQueue(raw);
@@ -2238,6 +2244,12 @@ export class SyncEngine {
       return;
     }
     if (!this.queueUnread) return;
+    this.joinUnreadQueue(raw);
+  }
+
+  /** R9-212 — the queue read at last, after a read that failed (see
+   *  `queueUnread`): its entries join, and the queue goes to disk. */
+  private joinUnreadQueue(raw: string | null): void {
     this.joinQueue(parseQueue(raw).entries);
     this.queueUnread = false;
     this.queueWaiting = false;
