@@ -959,8 +959,8 @@ describe('R9-756 vecino — the selected row and the «you arrived here» row', 
   /**
    * Verse v's number, link and (if selected) text on the row's own composed
    * ground: each at 4.5:1, and the theme's colour kept wherever it reads —
-   * the accent (`primary`) for number and link, `primaryDark` for the
-   * selected text.
+   * the accent (`primary`) for number and link, `primaryDark` (else
+   * `primary`) for the selected text.
    */
   function measureRow(
     r: ReturnType<typeof render>,
@@ -988,7 +988,11 @@ describe('R9-756 vecino — the selected row and the «you arrived here» row', 
       parts.push([
         'text',
         textColor,
-        reads(palette.primaryDark) ? palette.primaryDark : null,
+        reads(palette.primaryDark)
+          ? palette.primaryDark
+          : reads(palette.primary)
+            ? palette.primary
+            : null,
       ]);
     }
     for (const [what, ink, keep] of parts) {

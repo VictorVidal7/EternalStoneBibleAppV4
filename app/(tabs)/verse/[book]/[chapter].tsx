@@ -2741,8 +2741,9 @@ export default function VerseReadingScreen() {
               // (1.04-1.13 against a quiet row; revisor K2, S198).
               // R9-756 vecino — the accent ink (number, link, companion
               // label) on THIS row's ground, with the row style's own
-              // precedence: being read (gold tint over the reading ground) >
-              // arrived > selected > the reading ground.
+              // precedence: arrived > selected > the reading ground. The row
+              // being read keeps `accentInk`, picked against the reading
+              // ground, not over its fixed gold tint (`goldTint08`).
               const rowAccentInk = isBeingRead
                 ? accentInk
                 : isHighlighted
