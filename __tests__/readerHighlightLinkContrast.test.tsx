@@ -818,11 +818,23 @@ describe('R9-756 — an idle verse number and its reference link reach 4.5:1', (
     await settle();
     const under: string[] = [];
     let count = 0;
+    let keptAccent = 0;
     await everyReadingSurface(r, async label => {
       count++;
       const {link, numberColor} = verseParts(r, 2);
       const ground = groundOf(link as unknown as Node);
       const linkInk = StyleSheet.flatten(link.props.style).color as string;
+      // Control (revisor revK, S199): the accent is kept wherever it reads —
+      // the theme's `primary`, not a darker or neutral ink, wherever
+      // `primary` itself reaches 4.5:1 on the row.
+      const palette = resolveReaderTheme(
+        theme!.colors,
+        mockReaderTheme as ReaderTheme,
+        theme!.isDark,
+      );
+      const primaryReads =
+        contrastRatio(layer(palette.primary, ground), ground) >= 4.5;
+      if (primaryReads) keptAccent++;
       for (const [what, ink] of [
         ['number', numberColor],
         ['link', linkInk],
@@ -833,9 +845,13 @@ describe('R9-756 — an idle verse number and its reference link reach 4.5:1', (
             `${label} ${what} ${ink} on ${hex(ground)}=${ratio.toFixed(2)}`,
           );
         }
+        if (primaryReads && ink !== palette.primary) {
+          under.push(`${label} ${what} ${ink} != primary ${palette.primary}`);
+        }
       }
     });
     expect(count).toBe(40);
+    expect(keptAccent).toBeGreaterThan(0);
     expect(under).toEqual([]);
     r.unmount();
   });
@@ -883,6 +899,19 @@ describe('R9-755 — the verse being read, no highlight, is marked by an icon th
         under.push(
           `${label} icon ${ink} on ${hex(ground)}=${ratio.toFixed(2)}`,
         );
+      }
+      // Control (revisor revK, S199): the colour is kept wherever it reads —
+      // the gold wherever it reaches 3:1 on the row; else the theme's
+      // `primary` wherever that reaches 4.5:1 (the accent ink of R9-756).
+      const reads = (c: string, min: number) =>
+        contrastRatio(layer(c, ground), ground) >= min;
+      const keep = reads(expected.audioHighlight, 3)
+        ? expected.audioHighlight
+        : reads(expected.primary, 4.5)
+          ? expected.primary
+          : null;
+      if (keep && ink !== keep) {
+        under.push(`${label} icon ${ink} != ${keep}`);
       }
     });
     expect(count).toBe(40);
