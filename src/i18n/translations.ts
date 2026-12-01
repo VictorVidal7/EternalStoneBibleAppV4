@@ -3148,7 +3148,7 @@ export const translations = {
         'gods-costly-gift': {
           label: 'El regalo que costó todo lo más precioso',
           detail:
-            'Cuando Juan 3:16 dice que Dios "dio" a su Hijo, no habla de un préstamo ni de un simple envío: es la entrega total de lo más valioso que el Padre tenía, hasta el sufrimiento y la muerte. Llamar a Jesús "unigénito" no es un tecnicismo, sino una forma de resaltar cuánto le costó a Dios este regalo. Y hay algo más: la oferta se extiende "al mundo", rompiendo la expectativa de muchos judíos de la época de que el Mesías vendría solo para Israel. El amor de Dios no se queda en un sentimiento: se demuestra en una acción concreta y costosa.',
+            'Cuando Juan 3:16 dice que Dios "ha dado" a su Hijo, no habla de un préstamo ni de un simple envío: es la entrega total de lo más valioso que el Padre tenía, hasta el sufrimiento y la muerte. Llamar a Jesús "unigénito" no es un tecnicismo, sino una forma de resaltar cuánto le costó a Dios este regalo. Y hay algo más: la oferta se extiende "al mundo", rompiendo la expectativa de muchos judíos de la época de que el Mesías vendría solo para Israel. El amor de Dios no se queda en un sentimiento: se demuestra en una acción concreta y costosa.',
         },
         'emmanuel-name': {
           label: 'Un nombre que ya es una promesa',
@@ -3173,7 +3173,7 @@ export const translations = {
         'jericho-city-of-palms': {
           label: 'Jericó, la ciudad de las palmeras',
           detail:
-            'Deuteronomio 34:3 llama a Jericó "la ciudad de las palmeras": una ciudad-oasis alimentada por un manantial en pleno desierto de Judea, a unos 258 metros bajo el nivel del mar, en el valle del Jordán, cerca del extremo norte del Mar Muerto.',
+            'Deuteronomio 34:3 llama a Jericó "ciudad de las palmeras": una ciudad-oasis alimentada por un manantial en pleno desierto de Judea, a unos 258 metros bajo el nivel del mar, en el valle del Jordán, cerca del extremo norte del Mar Muerto.',
         },
         'ararat-mountains': {
           label: 'El arca no reposó en "el" monte Ararat',
@@ -3233,7 +3233,7 @@ export const translations = {
         'bind-as-sign': {
           label: 'El origen de las filacterias',
           detail:
-            'Deuteronomio 6:8 manda "atar" las palabras de Dios "como señal" en la mano y llevarlas "como frontales" entre los ojos; de este mandato nació la práctica judía —documentada ya en el siglo I— de llevar pequeñas cajas con pasajes de la Escritura (tefilín o filacterias) durante la oración.',
+            'Deuteronomio 6:8 manda atar las palabras de Dios "como una señal" en la mano y llevarlas "como frontales" entre los ojos; de este mandato nació la práctica judía —documentada ya en el siglo I— de llevar pequeñas cajas con pasajes de la Escritura (tefilín o filacterias) durante la oración.',
         },
         'first-last-adam': {
           label: 'El primer Adán, el último Adán',
@@ -8393,7 +8393,7 @@ export const translations = {
         'lamentations-3-22':
           "The LORD's mercies never come to an end. That faithfulness became flesh: grace and truth came through Jesus Christ.",
         'lamentations-3-23':
-          '"They are new every morning; great is your faithfulness." The unchanging faithfulness of God shines in Christ, the same yesterday, today, and forever.',
+          '"They are new every morning. Great is your faithfulness." The unchanging faithfulness of God shines in Christ, the same yesterday, today, and forever.',
         'micah-6-8':
           'To do justice, love mercy, and walk humbly with God: what the LORD requires, Jesus lived perfectly. "I desire mercy, and not sacrifice," He said.',
         'matthew-11-28':
@@ -9880,7 +9880,7 @@ export const translations = {
         'ararat-mountains': {
           label: "The ark didn't land on 'the' Mount Ararat",
           detail:
-            'Genesis 8:4 says the ark rested on the "mountains of Ararat" — plural: the text points to an entire mountain range in the ancient region of Urartu (modern Turkey/Armenia), not one specific peak.',
+            'Genesis 8:4 says the ark rested on the mountains of Ararat — plural: the text points to an entire mountain range in the ancient region of Urartu (modern Turkey/Armenia), not one specific peak.',
         },
         'armageddon-megiddo': {
           label: 'Armageddon: a real place on the map',
@@ -9930,12 +9930,12 @@ export const translations = {
         'city-gate-court': {
           label: "The city gate, the people's courtroom",
           detail:
-            'Ruth 4:1 shows Boaz sitting "at the gate" of Bethlehem to settle a legal matter before witnesses: in ancient Israelite towns, the gate was the public place where business was transacted, cases were judged, and disputes were settled.',
+            'Ruth 4:1 shows Boaz sitting at the gate of Bethlehem to settle a legal matter before witnesses: in ancient Israelite towns, the gate was the public place where business was transacted, cases were judged, and disputes were settled.',
         },
         'bind-as-sign': {
           label: 'Where phylacteries come from',
           detail:
-            'Deuteronomy 6:8 commands binding God\'s words "as a sign" on the hand and wearing them "as frontlets" between the eyes; from this instruction grew the Jewish practice — already documented by the first century — of wearing small boxes containing Scripture passages (tefillin, or phylacteries) during prayer.',
+            'Deuteronomy 6:8 commands binding God\'s words "for a sign" on the hand and wearing them "for frontlets" between the eyes; from this instruction grew the Jewish practice — already documented by the first century — of wearing small boxes containing Scripture passages (tefillin, or phylacteries) during prayer.',
         },
         'first-last-adam': {
           label: 'The first Adam, the last Adam',
@@ -9955,7 +9955,7 @@ export const translations = {
         'contentment-secret': {
           label: "'I can do all things': the verse's actual context",
           detail:
-            "The immediate context (Philippians 4:11-12) shows that Philippians 4:13 isn't a promise of unlimited success but Paul's conclusion after describing how he learned to be content \"in whatsoever state\" he was: he can bear both scarcity and abundance because Christ strengthens him — the verse is about contentment, not achievement, a reading also reflected in Matthew Henry's commentary.",
+            "The immediate context (Philippians 4:11-12) shows that Philippians 4:13 isn't a promise of unlimited success but Paul's conclusion after describing how he learned to be content \"in whatever state\" he was: he can bear both scarcity and abundance because Christ strengthens him — the verse is about contentment, not achievement, a reading also reflected in Matthew Henry's commentary.",
         },
       },
     },

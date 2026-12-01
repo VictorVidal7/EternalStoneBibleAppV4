@@ -72,7 +72,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'Tras 400 años en Egipto, Dios levanta a Moisés para liberar a su pueblo mediante diez plagas y el cruce del Mar Rojo. En el Sinaí entrega los Diez Mandamientos y las instrucciones para el tabernáculo.',
       keyVerses: ['3:14', '12:13', '20:1-3', '34:6-7'],
       christ:
-        'El cordero pascual, el éxodo y el maná anuncian a Cristo, «nuestra Pascua», que nos saca de la esclavitud del pecado (1 Co 5:7).',
+        'El cordero pascual, el éxodo y el maná anuncian a Cristo, «nuestra pascua», que nos saca de la esclavitud del pecado (1 Co 5:7).',
     },
     en: {
       author: 'Moses (traditional)',
@@ -290,7 +290,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'Empieza con la sucesión de Salomón y la construcción del templo.',
       keyVerses: ['3:9', '8:27', '18:21'],
       christ:
-        'El templo de Salomón y su sabiduría señalan a Cristo, «mayor que Salomón» y el verdadero templo donde mora Dios (Mt 12:42; Jn 2:19-21).',
+        'El templo de Salomón y su sabiduría señalan a Cristo, «más que Salomón» y el verdadero templo donde mora Dios (Mt 12:42; Jn 2:19-21).',
     },
     en: {
       author: 'Anonymous compiler (traditional: Jeremiah)',
@@ -581,7 +581,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'Profetizó durante los reinados de Uzías, Jotam, Acaz y Ezequías. Su libro tiene dos grandes secciones: juicio (1-39) y consuelo (40-66, incluyendo los Cantos del Siervo).',
       keyVerses: ['6:8', '7:14', '53:5-6', '55:6-7'],
       christ:
-        'El siervo sufriente (cap. 53) y el niño que nace «Dios fuerte» (9:6) describen a Cristo con asombrosa claridad siglos antes.',
+        'El siervo sufriente (cap. 53) y el niño que nace «Dios Fuerte» (9:6) describen a Cristo con asombrosa claridad siglos antes.',
     },
     en: {
       author: 'Isaiah',
@@ -629,7 +629,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'Acrósticos hebreos que reflejan la devastación tras la conquista babilónica. El capítulo 3 es el corazón del libro.',
       keyVerses: ['3:22-23', '5:21'],
       christ:
-        'En medio del juicio brillan las misericordias «nuevas cada mañana» (3:22-23), fieles en Cristo, el mismo ayer, hoy y siempre.',
+        'En medio del juicio brillan las misericordias nuevas cada mañana (3:22-23), fieles en Cristo, el mismo ayer, hoy y siempre.',
     },
     en: {
       author: 'Jeremiah (traditional)',
@@ -677,7 +677,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'Daniel sirve en las cortes de Babilonia y Persia. Mitad narrativa (caps. 1-6: horno de fuego, foso de leones), mitad apocalíptica (7-12: visiones del futuro).',
       keyVerses: ['2:21', '3:17-18', '7:13-14'],
       christ:
-        'El «Hijo del Hombre» que recibe un reino eterno (7:13-14) es el título que Jesús toma para sí.',
+        'El Hijo del Hombre que recibe un reino eterno (7:13-14) es el título que Jesús toma para sí.',
     },
     en: {
       author: 'Daniel',
@@ -688,7 +688,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         "Daniel serves in the courts of Babylon and Persia. Half narrative (chs. 1-6: fiery furnace, lions' den), half apocalyptic (7-12: visions of the future).",
       keyVerses: ['2:21', '3:17-18', '7:13-14'],
       christ:
-        'The «Son of Man» who receives an everlasting kingdom (7:13-14) is the title Jesus takes for himself.',
+        'The Son of Man who receives an everlasting kingdom (7:13-14) is the title Jesus takes for himself.',
     },
   },
 
@@ -799,7 +799,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'El profeta huye de su llamado y es tragado por un gran pez. Eventualmente predica a Nínive, que se arrepiente. Jonás se enoja porque Dios es misericordioso.',
       keyVerses: ['2:9', '4:2', '4:11'],
       christ:
-        'Tres días en el vientre del pez son la «señal de Jonás» que Jesús aplica a su muerte y resurrección (Mt 12:40).',
+        'Tres días en el vientre del pez son la señal de Jonás que Jesús aplica a su muerte y resurrección (Mt 12:40).',
     },
     en: {
       author: 'Jonah',
@@ -810,7 +810,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'The prophet flees his calling and is swallowed by a great fish. He eventually preaches to Nineveh, which repents. Jonah resents that God is merciful.',
       keyVerses: ['2:9', '4:2', '4:11'],
       christ:
-        'Three days in the fish are the «sign of Jonah» that Jesus applies to his death and resurrection (Matt 12:40).',
+        'Three days in the fish are the sign of Jonah that Jesus applies to his death and resurrection (Matt 12:40).',
     },
   },
   33: {
@@ -978,7 +978,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'Closes the OT with a dialogue between God and his apathetic people. It announces the sending of Elijah the prophet before the day of the LORD (4:5) — then 400 years of silence.',
       keyVerses: ['3:6', '3:10', '4:2'],
       christ:
-        'It promises the messenger who prepares the way and the «Sun of righteousness» (4:2): John the Baptist and Christ (Matt 11:10).',
+        'It promises the messenger who prepares the way and the «sun of righteousness» (4:2): John the Baptist and Christ (Matt 11:10).',
     },
   },
 
@@ -1052,7 +1052,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'Luke-Acts is a two-volume history. Luke carefully investigates his sources. He gives special attention to women, the poor and the marginalized.',
       keyVerses: ['1:1-4', '4:18-19', '19:10', '24:46-47'],
       christ:
-        'It portrays Jesus as the Savior of the world who «came to seek and to save the lost» (19:10).',
+        'It portrays Jesus as the Savior of the world who «came to seek and to save that which was lost» (19:10).',
     },
   },
   43: {
@@ -1102,7 +1102,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'Acts covers 30 years of early-church history. The first half follows Peter; the second follows Paul through three missionary journeys plus his arrival in Rome.',
       keyVerses: ['1:8', '2:38', '4:12', '16:31'],
       christ:
-        'The risen and ascended Christ sends his Spirit and, through his church, carries the gospel «to the ends of the earth» (1:8).',
+        'The risen and ascended Christ sends his Spirit and, through his church, carries the gospel «to the uttermost parts of the earth» (1:8).',
     },
   },
 
@@ -1562,7 +1562,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'A short 13-verse letter. It calls for truth and love in balance.',
       keyVerses: ['1:6', '1:9'],
       christ:
-        'It calls believers to abide in truth and love, in «the doctrine of Christ» that holds both Father and Son (v.9).',
+        'It calls believers to abide in truth and love, in «the teaching of Christ» that holds both Father and Son (v.9).',
     },
   },
   64: {
