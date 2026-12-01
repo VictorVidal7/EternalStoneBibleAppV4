@@ -1921,12 +1921,12 @@ export class SyncEngine {
    * would never let the start go on. Asked again, each one still counts once:
    * the queue joins once (R9-260: whichever read of it is back first, see
    * `readQueueFirst`), the read again of an unread queue as well
-   * (`readQueueAgain`), the marks too (the first back, see `loadMarks`: a
-   * late one held a mark dropped since, and hid a real conflict); a late
-   * count goes nowhere (its attempt's deadline already passed).
-   * Nothing writes the queue while it is not read: an edit made meanwhile
-   * waits in memory, and goes to disk with the entries read (R9-254), never
-   * over them.
+   * (`readQueueAgain`), the marks too (the first back in the session that
+   * asked, see `loadMarks`: a late one held a mark dropped since, and hid a
+   * real conflict); a late count goes nowhere (its attempt's deadline
+   * already passed). Nothing writes the queue while it is not read: an edit
+   * made meanwhile waits in memory, and goes to disk with the entries read
+   * (R9-254), never over them.
    */
   private async readAtStart(uid: string, again: boolean): Promise<number> {
     if (!again) {
@@ -2060,6 +2060,7 @@ export class SyncEngine {
    * edit is this device's, and so is the local copy.
    */
   private async loadMarks(uid: string): Promise<void> {
+    const session = this.flushSession;
     let raw: string | null = null;
     // Replaced by the next write: unreadable, not JSON, or with a mark not
     // taken back.
@@ -2076,8 +2077,16 @@ export class SyncEngine {
     // R9-705 — asked again by a start that did not get it in time (see
     // `readAtStart`): the first back counts. A late one held a mark this
     // device dropped since (an edit of the doc), and put back it hid a real
-    // conflict.
-    if (this.uid !== uid || this.marksUid === uid) return;
+    // conflict. And only in the session that asked: one asked before a
+    // `stop()` and back after the next `start()` of the same account is that
+    // same late read, before the new session's own.
+    if (
+      this.uid !== uid ||
+      this.flushSession !== session ||
+      this.marksUid === uid
+    ) {
+      return;
+    }
     let parsed: {theirs?: unknown; acked?: unknown} = {};
     try {
       const value: unknown = raw ? JSON.parse(raw) : {};

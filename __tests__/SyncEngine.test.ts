@@ -17214,6 +17214,87 @@ describe('R9-705 — una lectura local del arranque que no vuelve: el arranque q
       e.stop();
     },
   );
+
+  // S198 — lo mismo con un stop() y un start() de la misma cuenta en medio:
+  // la lectura tardía es de la sesión que terminó, y vuelve en la nueva antes
+  // que la de esta.
+  it('las marcas: la lectura tardía de una sesión que terminó no cuenta en la siguiente de la misma cuenta', async () => {
+    const uid = 'uid-705-marcas-sesion';
+    const T = Date.now() - 60 * 60 * 1000;
+    const MARKS = `@sync_marks:${uid}`;
+    await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+    await AsyncStorage.setItem(cursorStorageKey('test', uid), String(T));
+    const {adapter, localStore} = makeAdapter({
+      getMaterialFields: () => ['value'],
+    });
+    const write = (data: {value: string; updatedAt: number}) =>
+      fireRemote(uid, [
+        {type: 'modified', doc: {id: 'doc-c', exists: true, data: () => data}},
+      ]);
+    const p1 = new SyncEngine();
+    p1.register(adapter);
+    await p1.start(uid);
+    await drain();
+    write({value: 'N: del otro', updatedAt: T + 60_000});
+    await drain();
+    p1.stop();
+    await drain();
+    // Las lecturas 1.ª y 3.ª de las marcas, retenidas hasta soltarlas.
+    plazosFalsos();
+    let pedidas = 0;
+    const soltar: Array<() => Promise<void>> = [];
+    getItemMock.mockImplementation((k: string, ...rest: unknown[]) => {
+      if (k !== MARKS) return realGet(k, ...rest);
+      pedidas += 1;
+      if (pedidas !== 1 && pedidas !== 3) return realGet(k, ...rest);
+      const leido = realGet(k, ...rest) as Promise<string | null>;
+      return new Promise(resolve => {
+        soltar.push(async () => resolve(await leido));
+      });
+    });
+    const e = new SyncEngine();
+    e.register(adapter);
+    void e.start(uid);
+    await drain();
+    await jest.advanceTimersByTimeAsync(START_READ_TIMEOUT_MS);
+    await jest.advanceTimersByTimeAsync(START_RETRY_BASE_DELAY_MS);
+    await drain();
+    await drain();
+    // Edito sin mover el reloj, y sube.
+    const L = {value: 'L: lo edité yo', updatedAt: T + 60_000};
+    localStore.set('doc-c', L as SyncEntity<TestEntity>);
+    e.queueWrite('test', 'doc-c', L);
+    await drain();
+    await e.__flushForTests();
+    await drain();
+    const cola = e.__getQueueForTests().length;
+    // La misma cuenta sale y vuelve; su lectura (la 3.ª) queda en camino.
+    e.stop();
+    await drain();
+    void e.start(uid);
+    await drain();
+    await soltar[0]!(); // la 1.ª, de la sesión que terminó
+    await drain();
+    await soltar[1]!(); // la 3.ª, de esta
+    await drain();
+    await drain();
+    write({value: 'N2: del otro', updatedAt: T + 65_000});
+    await drain();
+    expect({
+      pedidas,
+      cola,
+      conflictos: e
+        .__getConflictsForTests()
+        .map(c => [c.localVersion.value, c.remoteVersion.value]),
+      local: localStore.get('doc-c')?.value,
+    }).toEqual({
+      pedidas: 3,
+      cola: 0,
+      conflictos: [[L.value, 'N2: del otro']],
+      local: L.value,
+    });
+    e.stop();
+  });
 });
 
 describe('R9-597 / R9-598 — el bulk push: su salto no se gasta sin escribirse, y no corre en la sesión de otra cuenta', () => {
