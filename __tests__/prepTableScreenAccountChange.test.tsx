@@ -195,6 +195,7 @@ function routes() {
     '(tabs)/settings': SettingsStub,
     'features/prep/index': PrepTableScreen,
     'features/prep/pulpit': () => <Text>pulpito</Text>,
+    'features/prep/illustrations': () => <Text>banco</Text>,
   };
 }
 
@@ -462,6 +463,73 @@ describe('R9-701 — Settings and back: the common path', () => {
       template: 'narrative',
     });
     expect((await stored(null)).sections.bigIdea).toBe(OF_NOBODY);
+  }, 60000);
+
+  /**
+   * S199 (dM737, the rest of R9-701) — back on the Mesa before the reload
+   * of the change lands: the spinner, the header still there. The focus
+   * re-read painted Beto's notes, but the template stayed Ana's (the
+   * passage whose template is on screen did not move), and «Ilustraciones»
+   * in the header flushed Beto's notes with it: Beto's entry, which stores
+   * none, got Ana's narrative template.
+   */
+  it('back before the reload lands: «Ilustraciones» under the spinner never stamps the template of the account that left', async () => {
+    await mountMesa();
+    expect(templateOnScreen()).toBe('narrative');
+    await act(async () => {
+      const go = screen.getAllByLabelText(GO_SETTINGS);
+      fireEvent.press(go[go.length - 1]);
+    });
+    await screen.findByText('ajustes');
+
+    // The reload of the change answers only when released.
+    const db = require('@lib/database').default;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    const count = jest
+      .spyOn(db, 'getChapterVerseCount')
+      .mockImplementation(async () => {
+        await held;
+        return 36;
+      });
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText('entra-beto'));
+    });
+    await drain();
+    await act(async () => {
+      router.back();
+    });
+    await drain();
+    await drain();
+    // Control: the reload is out (the spinner), the header is there.
+    expect(count).toHaveBeenCalled();
+    expect(screen.queryByLabelText(BIG_IDEA)).toBeNull();
+    const entry = screen.getAllByLabelText(
+      translations.es.prepIllustrations.entryLabel,
+    );
+
+    await act(async () => {
+      fireEvent.press(entry[entry.length - 1]);
+    });
+    await drain();
+    // Its flush wrote Beto's notes with HIS entry's template (none stored:
+    // the default), and the Mesa went to the bank. Pre-fix: 'narrative'.
+    expect(await stored('beto')).toMatchObject({
+      sections: {bigIdea: OF_BETO},
+      template: 'expository',
+    });
+    expect(routed.getPathname()).toBe('/features/prep/illustrations');
+    expect(await stored('ana')).toMatchObject({
+      sections: {bigIdea: OF_ANA},
+      template: 'narrative',
+    });
+
+    await act(async () => {
+      release();
+    });
+    await drain();
   }, 60000);
 });
 

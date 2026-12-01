@@ -1649,6 +1649,13 @@ export default function PrepTableScreen() {
         }
         accountRunRef.current += 1;
         notesLoadedForRef.current = null;
+        // S199 (the rest of R9-701) — the template on screen is the account's
+        // that left: no passage owns it now. Back from Settings before this
+        // reload lands, the focus re-read painted the new account's notes
+        // and kept it (same passage), and «Ilustraciones» under the spinner
+        // stamped it on the new account's entry. The next read sets that
+        // entry's own: the stored one or the default.
+        templatePassageRef.current = null;
         hasLoadedRef.current = false;
         // A newer run: it disowns a load in flight, asked with the other
         // account's keys.
