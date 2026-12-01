@@ -28,6 +28,7 @@ import {
 } from '@components/reading/ReaderPreferencesSheet';
 import {centeredMaxWidth, READER_MAX_WIDTH} from '@/styles/responsive';
 import {spacing, fontSize as tokenFontSize} from '@/styles/designTokens';
+import {readableAccentInk} from '@/styles/readableInk';
 import {
   LEGACY_RED_LETTER_LIGHT,
   LEGACY_RED_LETTER_DARK,
@@ -337,7 +338,11 @@ export default function ChapterReaderWeb() {
                   <Text
                     style={[
                       styles.verseNumber,
-                      {color: colors.primary, fontFamily: readerFontFamilyBold},
+                      {
+                        // R9-756 vecino: the native reader's accent ink.
+                        color: readableAccentInk(colors, colors.background),
+                        fontFamily: readerFontFamilyBold,
+                      },
                     ]}>
                     {v.verse}{' '}
                   </Text>
