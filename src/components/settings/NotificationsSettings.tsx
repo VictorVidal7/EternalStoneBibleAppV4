@@ -11,6 +11,8 @@
 
 import {useCallback, useEffect, useState} from 'react';
 import {
+  AppState,
+  Linking,
   View,
   Text,
   StyleSheet,
@@ -30,6 +32,7 @@ import {ToastHost} from '@context/ToastLayer';
 import {focusTrapProps} from '@lib/a11y/focusTrap';
 import NotificationReminderRow from './NotificationReminderRow';
 import {
+  getNotificationPermissionGranted,
   getNotificationPreferences,
   setDailyVerseEnabled,
   updateDailyVerseHour,
@@ -56,6 +59,7 @@ const DEVOTION_HOURS = [6, 7, 8, 9, 12, 18, 21];
 const PROPHETIC_HOURS = [6, 7, 8, 9, 12, 18, 21];
 const SABIAS_QUE_HOURS = [6, 7, 8, 9, 12, 18, 21];
 const MEMORY_HOURS = [6, 7, 8, 12, 18, 21];
+const LINK_HIT_SLOP = {top: 14, bottom: 14, left: 8, right: 8};
 
 interface ReminderState {
   enabled: boolean;
@@ -122,6 +126,43 @@ export default function NotificationsSettings() {
     })();
   }, []);
 
+  // R9-745 — the OS permission, read WITHOUT asking. Re-read when a switch
+  // changes (turning one ON may have just granted it) and on every return to
+  // the foreground (the user may have flipped it in the system settings).
+  const [permissionGranted, setPermissionGranted] = useState<boolean | null>(
+    null,
+  );
+  const refreshPermission = useCallback(async () => {
+    setPermissionGranted(await getNotificationPermissionGranted());
+  }, []);
+  useEffect(() => {
+    void refreshPermission();
+  }, [
+    refreshPermission,
+    dailyVerse.enabled,
+    prayer.enabled,
+    devotion.enabled,
+    prophetic.enabled,
+    sabiasQue.enabled,
+    memory.enabled,
+  ]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', next => {
+      if (next === 'active') void refreshPermission();
+    });
+    return () => sub.remove();
+  }, [refreshPermission]);
+  // Shown only when it matters: a reminder is ON but the system blocks it.
+  // The saved preference stays ON (the reminders come back with the permission).
+  const showPermissionNotice =
+    permissionGranted === false &&
+    (dailyVerse.enabled ||
+      prayer.enabled ||
+      devotion.enabled ||
+      prophetic.enabled ||
+      sabiasQue.enabled ||
+      memory.enabled);
+
   // --- Versículo del día -----------------------------------------------
   const handleDailyVerseToggle = useCallback(
     async (value: boolean) => {
@@ -158,12 +199,15 @@ export default function NotificationsSettings() {
       if (dailyVerse.enabled) {
         setDailyVerse(s => ({...s, busy: true}));
         try {
-          await updateDailyVerseHour({
+          const scheduled = await updateDailyVerseHour({
             hour: selected,
             language,
             version: selectedVersion.id,
           });
-          toast.success(t.notifications.enabled);
+          // R9-745 — without the permission nothing was scheduled: never
+          // say "activated"; say why it will not arrive.
+          if (scheduled) toast.success(t.notifications.enabled);
+          else toast.warning(t.notifications.systemPermissionOff);
         } finally {
           setDailyVerse(s => ({...s, busy: false}));
         }
@@ -217,8 +261,12 @@ export default function NotificationsSettings() {
       if (prayer.enabled) {
         setPrayer(s => ({...s, busy: true}));
         try {
-          await updatePrayerReminderHour({hour: selected, language});
-          toast.success(t.notifications.prayerReminderEnabled);
+          const scheduled = await updatePrayerReminderHour({
+            hour: selected,
+            language,
+          });
+          if (scheduled) toast.success(t.notifications.prayerReminderEnabled);
+          else toast.warning(t.notifications.systemPermissionOff);
         } finally {
           setPrayer(s => ({...s, busy: false}));
         }
@@ -264,8 +312,12 @@ export default function NotificationsSettings() {
       if (devotion.enabled) {
         setDevotion(s => ({...s, busy: true}));
         try {
-          await updateDevotionReminderHour({hour: selected, language});
-          toast.success(t.notifications.devotionReminderEnabled);
+          const scheduled = await updateDevotionReminderHour({
+            hour: selected,
+            language,
+          });
+          if (scheduled) toast.success(t.notifications.devotionReminderEnabled);
+          else toast.warning(t.notifications.systemPermissionOff);
         } finally {
           setDevotion(s => ({...s, busy: false}));
         }
@@ -311,8 +363,12 @@ export default function NotificationsSettings() {
       if (prophetic.enabled) {
         setProphetic(s => ({...s, busy: true}));
         try {
-          await updatePropheticReminderHour({hour: selected, language});
-          toast.success(t.notifications.prophecyReminderEnabled);
+          const scheduled = await updatePropheticReminderHour({
+            hour: selected,
+            language,
+          });
+          if (scheduled) toast.success(t.notifications.prophecyReminderEnabled);
+          else toast.warning(t.notifications.systemPermissionOff);
         } finally {
           setProphetic(s => ({...s, busy: false}));
         }
@@ -358,8 +414,13 @@ export default function NotificationsSettings() {
       if (sabiasQue.enabled) {
         setSabiasQue(s => ({...s, busy: true}));
         try {
-          await updateSabiasQueReminderHour({hour: selected, language});
-          toast.success(t.notifications.sabiasQueReminderEnabled);
+          const scheduled = await updateSabiasQueReminderHour({
+            hour: selected,
+            language,
+          });
+          if (scheduled)
+            toast.success(t.notifications.sabiasQueReminderEnabled);
+          else toast.warning(t.notifications.systemPermissionOff);
         } finally {
           setSabiasQue(s => ({...s, busy: false}));
         }
@@ -405,8 +466,12 @@ export default function NotificationsSettings() {
       if (memory.enabled) {
         setMemory(s => ({...s, busy: true}));
         try {
-          await updateMemoryReminderHour({hour: selected, language});
-          toast.success(t.notifications.memoryReminderEnabled);
+          const scheduled = await updateMemoryReminderHour({
+            hour: selected,
+            language,
+          });
+          if (scheduled) toast.success(t.notifications.memoryReminderEnabled);
+          else toast.warning(t.notifications.systemPermissionOff);
         } finally {
           setMemory(s => ({...s, busy: false}));
         }
@@ -551,6 +616,46 @@ export default function NotificationsSettings() {
             <View style={modalStyles.headerSpacer} />
           </View>
           <ScrollView contentContainerStyle={modalStyles.scrollContent}>
+            {showPermissionNotice && (
+              <View
+                testID="notifications-permission-off"
+                accessibilityRole="alert"
+                style={[
+                  styles.permissionNotice,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.warning,
+                  },
+                ]}>
+                <Ionicons
+                  name="warning-outline"
+                  size={20}
+                  color={colors.warning}
+                />
+                <View style={styles.permissionNoticeBody}>
+                  <Text style={[styles.description, {color: colors.text}]}>
+                    {t.notifications.systemPermissionOff}
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() => {
+                      void Linking.openSettings();
+                    }}
+                    // The link is one line of 14-pt text (~20 dp tall): the
+                    // slop brings the touch target to the 44 dp minimum.
+                    hitSlop={LINK_HIT_SLOP}
+                    accessibilityRole="button"
+                    accessibilityLabel={t.notifications.openSystemSettings}>
+                    <Text
+                      style={[
+                        styles.permissionNoticeLink,
+                        {color: colors.primary},
+                      ]}>
+                      {t.notifications.openSystemSettings}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
             {remindersCard}
           </ScrollView>
         </View>
@@ -604,6 +709,23 @@ const styles = StyleSheet.create({
   description: {
     fontSize: 13,
     lineHeight: 18,
+  },
+  permissionNotice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 16,
+  },
+  permissionNoticeBody: {
+    flex: 1,
+    marginLeft: 10,
+  },
+  permissionNoticeLink: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginTop: 8,
   },
 });
 

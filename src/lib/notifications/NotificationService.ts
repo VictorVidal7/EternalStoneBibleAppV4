@@ -4,7 +4,8 @@
  * Schedules a local notification with the curated verse of the day. Because a
  * background task can't reach the SQLite database, we resolve the verse text
  * up front and schedule one dated notification per day for the next two weeks.
- * The rolling window is topped up every time the app launches.
+ * The rolling window is topped up every time the app launches and every time
+ * it comes back from the background (R9-744, app/_layout.tsx).
  */
 
 import * as Notifications from 'expo-notifications';
@@ -257,6 +258,73 @@ function cancelTypeSerialized(type: string): Promise<void> {
   return serializeByType(type, () => cancelNotificationsByType(type));
 }
 
+/**
+ * R9-745 — reads the OS notification permission WITHOUT asking. `null` when
+ * the read itself failed (unknown is not "revoked"). Only a switch turned ON
+ * in Settings asks (requestNotificationPermission); the refreshes never do.
+ */
+export async function getNotificationPermissionGranted(): Promise<
+  boolean | null
+> {
+  try {
+    const current = await Notifications.getPermissionsAsync();
+    return current.granted === true;
+  } catch (err) {
+    logger.warn('Could not read the notification permission', {
+      component: 'NotificationService',
+      error: err,
+    });
+    return null;
+  }
+}
+
+/**
+ * R9-745 — the gate of every refresh / hour change. With the permission
+ * revoked in the system, this type's window is cancelled (it would never be
+ * shown) and nothing is scheduled; the saved preference is NOT touched, so
+ * the reminders come back on the next refresh once the permission returns.
+ * An unknown permission neither schedules nor cancels.
+ */
+async function canScheduleWithoutAsking(type: string): Promise<boolean> {
+  const granted = await getNotificationPermissionGranted();
+  if (granted === false) {
+    await cancelTypeSerialized(type);
+    return false;
+  }
+  return granted === true;
+}
+
+/**
+ * R9-744 follow-up (S199) — a refresh's schedule, decided INSIDE its type's
+ * queue. The refresh's own checks ran earlier, and its task may wait behind
+ * another task of the same type. When the task starts, it reads the saved
+ * switch and hour and the OS permission, once:
+ * - switch OFF or permission revoked: cancels this type's window, schedules
+ *   nothing (returns 0);
+ * - permission unknown (the read failed): neither cancels nor schedules;
+ * - otherwise: schedules the window at the hour it has just read.
+ * A switch turned OFF after that read is not seen here: set*Enabled(false)
+ * saves OFF and only then queues its cancel, behind this task.
+ */
+function scheduleRefreshInQueue(
+  type: string,
+  readPrefs: () => Promise<{enabled: boolean; hour: number}>,
+  schedule: (hour: number) => Promise<number>,
+): Promise<number> {
+  return serializeByType(type, async () => {
+    const [prefs, granted] = await Promise.all([
+      readPrefs(),
+      getNotificationPermissionGranted(),
+    ]);
+    if (!prefs.enabled || granted === false) {
+      await cancelNotificationsByType(type);
+      return 0;
+    }
+    if (granted !== true) return 0;
+    return schedule(prefs.hour);
+  });
+}
+
 /** Cancels every scheduled daily-verse notification. */
 export async function cancelDailyVerseNotifications(): Promise<void> {
   await cancelTypeSerialized(DAILY_VERSE_TYPE);
@@ -364,24 +432,34 @@ export async function setDailyVerseEnabled(
     const granted = await requestNotificationPermission();
     if (!granted) return false;
     await scheduleDailyVerseNotifications(opts);
+    await savePreferences({enabled, hour: opts.hour});
   } else {
+    // R9-744 (S199, dN3): OFF is saved BEFORE the cancel is queued. A
+    // refresh task that runs after the save reads OFF and cancels; one
+    // that read ON earlier is ahead of this cancel, which undoes it.
+    await savePreferences({enabled, hour: opts.hour});
     await cancelDailyVerseNotifications();
   }
-  await savePreferences({enabled, hour: opts.hour});
   return true;
 }
 
-/** Updates the reminder hour and reschedules if the reminder is enabled. */
+/**
+ * Updates the reminder hour and reschedules if enabled. Resolves false when
+ * nothing was scheduled (R9-745: no permission; the hour is still saved).
+ */
 export async function updateDailyVerseHour(
   opts: ScheduleOptions,
-): Promise<void> {
+): Promise<boolean> {
   await savePreferences({enabled: true, hour: opts.hour});
+  if (!(await canScheduleWithoutAsking(DAILY_VERSE_TYPE))) return false;
   await scheduleDailyVerseNotifications(opts);
+  return true;
 }
 
 /**
  * Called on app launch: if the reminder is enabled, refresh the rolling
  * window so the next two weeks are always populated with fresh verse text.
+ * R9-745 — never asks for the permission (see canScheduleWithoutAsking).
  */
 export async function refreshDailyVerseNotifications(
   opts: Omit<ScheduleOptions, 'hour'>,
@@ -389,9 +467,12 @@ export async function refreshDailyVerseNotifications(
   const prefs = await getNotificationPreferences();
   await initNotifications(opts.language);
   if (!prefs.enabled) return;
-  const granted = await requestNotificationPermission();
-  if (!granted) return;
-  await scheduleDailyVerseNotifications({...opts, hour: prefs.hour});
+  if (!(await canScheduleWithoutAsking(DAILY_VERSE_TYPE))) return;
+  await scheduleRefreshInQueue(
+    DAILY_VERSE_TYPE,
+    getNotificationPreferences,
+    hour => scheduleDailyVerseNotificationsNow({...opts, hour}),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -505,19 +586,28 @@ export async function setMemoryReminderEnabled(
     const granted = await requestNotificationPermission();
     if (!granted) return false;
     await scheduleMemoryReminders(opts);
+    await saveMemoryReminderPreferences({enabled, hour: opts.hour});
   } else {
+    // R9-744 (S199, dN3): OFF is saved BEFORE the cancel is queued. A
+    // refresh task that runs after the save reads OFF and cancels; one
+    // that read ON earlier is ahead of this cancel, which undoes it.
+    await saveMemoryReminderPreferences({enabled, hour: opts.hour});
     await cancelTypeSerialized(MEMORY_REMINDER_TYPE);
   }
-  await saveMemoryReminderPreferences({enabled, hour: opts.hour});
   return true;
 }
 
-/** Updates the reminder hour and reschedules if enabled. */
+/**
+ * Updates the reminder hour and reschedules if enabled. Resolves false when
+ * nothing was scheduled (R9-745: no permission; the hour is still saved).
+ */
 export async function updateMemoryReminderHour(
   opts: MemoryReminderOptions,
-): Promise<void> {
+): Promise<boolean> {
   await saveMemoryReminderPreferences({enabled: true, hour: opts.hour});
+  if (!(await canScheduleWithoutAsking(MEMORY_REMINDER_TYPE))) return false;
   await scheduleMemoryReminders(opts);
+  return true;
 }
 
 /** Called on app launch: top up the rolling window if the reminder is on. */
@@ -527,9 +617,12 @@ export async function refreshMemoryReminders(
   const prefs = await getMemoryReminderPreferences();
   await initNotifications(opts.language);
   if (!prefs.enabled) return;
-  const granted = await requestNotificationPermission();
-  if (!granted) return;
-  await scheduleMemoryReminders({...opts, hour: prefs.hour});
+  if (!(await canScheduleWithoutAsking(MEMORY_REMINDER_TYPE))) return;
+  await scheduleRefreshInQueue(
+    MEMORY_REMINDER_TYPE,
+    getMemoryReminderPreferences,
+    hour => scheduleMemoryRemindersNow({...opts, hour}),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -639,19 +732,28 @@ export async function setPrayerReminderEnabled(
     const granted = await requestNotificationPermission();
     if (!granted) return false;
     await schedulePrayerReminders(opts);
+    await savePrayerReminderPreferences({enabled, hour: opts.hour});
   } else {
+    // R9-744 (S199, dN3): OFF is saved BEFORE the cancel is queued. A
+    // refresh task that runs after the save reads OFF and cancels; one
+    // that read ON earlier is ahead of this cancel, which undoes it.
+    await savePrayerReminderPreferences({enabled, hour: opts.hour});
     await cancelTypeSerialized(PRAYER_REMINDER_TYPE);
   }
-  await savePrayerReminderPreferences({enabled, hour: opts.hour});
   return true;
 }
 
-/** Updates the reminder hour and reschedules if enabled. */
+/**
+ * Updates the reminder hour and reschedules if enabled. Resolves false when
+ * nothing was scheduled (R9-745: no permission; the hour is still saved).
+ */
 export async function updatePrayerReminderHour(
   opts: PrayerReminderOptions,
-): Promise<void> {
+): Promise<boolean> {
   await savePrayerReminderPreferences({enabled: true, hour: opts.hour});
+  if (!(await canScheduleWithoutAsking(PRAYER_REMINDER_TYPE))) return false;
   await schedulePrayerReminders(opts);
+  return true;
 }
 
 /** Called on app launch: top up the rolling window if the reminder is on. */
@@ -661,9 +763,12 @@ export async function refreshPrayerReminders(
   const prefs = await getPrayerReminderPreferences();
   await initNotifications(opts.language);
   if (!prefs.enabled) return;
-  const granted = await requestNotificationPermission();
-  if (!granted) return;
-  await schedulePrayerReminders({...opts, hour: prefs.hour});
+  if (!(await canScheduleWithoutAsking(PRAYER_REMINDER_TYPE))) return;
+  await scheduleRefreshInQueue(
+    PRAYER_REMINDER_TYPE,
+    getPrayerReminderPreferences,
+    hour => schedulePrayerRemindersNow({...opts, hour}),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -774,19 +879,28 @@ export async function setDevotionReminderEnabled(
     const granted = await requestNotificationPermission();
     if (!granted) return false;
     await scheduleDevotionReminders(opts);
+    await saveDevotionReminderPreferences({enabled, hour: opts.hour});
   } else {
+    // R9-744 (S199, dN3): OFF is saved BEFORE the cancel is queued. A
+    // refresh task that runs after the save reads OFF and cancels; one
+    // that read ON earlier is ahead of this cancel, which undoes it.
+    await saveDevotionReminderPreferences({enabled, hour: opts.hour});
     await cancelTypeSerialized(DEVOTION_REMINDER_TYPE);
   }
-  await saveDevotionReminderPreferences({enabled, hour: opts.hour});
   return true;
 }
 
-/** Updates the reminder hour and reschedules if enabled. */
+/**
+ * Updates the reminder hour and reschedules if enabled. Resolves false when
+ * nothing was scheduled (R9-745: no permission; the hour is still saved).
+ */
 export async function updateDevotionReminderHour(
   opts: DevotionReminderOptions,
-): Promise<void> {
+): Promise<boolean> {
   await saveDevotionReminderPreferences({enabled: true, hour: opts.hour});
+  if (!(await canScheduleWithoutAsking(DEVOTION_REMINDER_TYPE))) return false;
   await scheduleDevotionReminders(opts);
+  return true;
 }
 
 /** Called on app launch: top up the rolling window if the reminder is on. */
@@ -796,9 +910,12 @@ export async function refreshDevotionReminders(
   const prefs = await getDevotionReminderPreferences();
   await initNotifications(opts.language);
   if (!prefs.enabled) return;
-  const granted = await requestNotificationPermission();
-  if (!granted) return;
-  await scheduleDevotionReminders({...opts, hour: prefs.hour});
+  if (!(await canScheduleWithoutAsking(DEVOTION_REMINDER_TYPE))) return;
+  await scheduleRefreshInQueue(
+    DEVOTION_REMINDER_TYPE,
+    getDevotionReminderPreferences,
+    hour => scheduleDevotionRemindersNow({...opts, hour}),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -926,19 +1043,28 @@ export async function setPropheticReminderEnabled(
     const granted = await requestNotificationPermission();
     if (!granted) return false;
     await schedulePropheticReminders(opts);
+    await savePropheticReminderPreferences({enabled, hour: opts.hour});
   } else {
+    // R9-744 (S199, dN3): OFF is saved BEFORE the cancel is queued. A
+    // refresh task that runs after the save reads OFF and cancels; one
+    // that read ON earlier is ahead of this cancel, which undoes it.
+    await savePropheticReminderPreferences({enabled, hour: opts.hour});
     await cancelTypeSerialized(PROPHECY_REMINDER_TYPE);
   }
-  await savePropheticReminderPreferences({enabled, hour: opts.hour});
   return true;
 }
 
-/** Updates the reminder hour and reschedules if enabled. */
+/**
+ * Updates the reminder hour and reschedules if enabled. Resolves false when
+ * nothing was scheduled (R9-745: no permission; the hour is still saved).
+ */
 export async function updatePropheticReminderHour(
   opts: PropheticReminderOptions,
-): Promise<void> {
+): Promise<boolean> {
   await savePropheticReminderPreferences({enabled: true, hour: opts.hour});
+  if (!(await canScheduleWithoutAsking(PROPHECY_REMINDER_TYPE))) return false;
   await schedulePropheticReminders(opts);
+  return true;
 }
 
 /** Called on app launch: top up the rolling window if the reminder is on. */
@@ -948,9 +1074,12 @@ export async function refreshPropheticReminders(
   const prefs = await getPropheticReminderPreferences();
   await initNotifications(opts.language);
   if (!prefs.enabled) return;
-  const granted = await requestNotificationPermission();
-  if (!granted) return;
-  await schedulePropheticReminders({...opts, hour: prefs.hour});
+  if (!(await canScheduleWithoutAsking(PROPHECY_REMINDER_TYPE))) return;
+  await scheduleRefreshInQueue(
+    PROPHECY_REMINDER_TYPE,
+    getPropheticReminderPreferences,
+    hour => schedulePropheticRemindersNow({...opts, hour}),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -1077,19 +1206,28 @@ export async function setSabiasQueReminderEnabled(
     const granted = await requestNotificationPermission();
     if (!granted) return false;
     await scheduleSabiasQueReminders(opts);
+    await saveSabiasQueReminderPreferences({enabled, hour: opts.hour});
   } else {
+    // R9-744 (S199, dN3): OFF is saved BEFORE the cancel is queued. A
+    // refresh task that runs after the save reads OFF and cancels; one
+    // that read ON earlier is ahead of this cancel, which undoes it.
+    await saveSabiasQueReminderPreferences({enabled, hour: opts.hour});
     await cancelTypeSerialized(SABIAS_QUE_REMINDER_TYPE);
   }
-  await saveSabiasQueReminderPreferences({enabled, hour: opts.hour});
   return true;
 }
 
-/** Updates the reminder hour and reschedules if enabled. */
+/**
+ * Updates the reminder hour and reschedules if enabled. Resolves false when
+ * nothing was scheduled (R9-745: no permission; the hour is still saved).
+ */
 export async function updateSabiasQueReminderHour(
   opts: SabiasQueReminderOptions,
-): Promise<void> {
+): Promise<boolean> {
   await saveSabiasQueReminderPreferences({enabled: true, hour: opts.hour});
+  if (!(await canScheduleWithoutAsking(SABIAS_QUE_REMINDER_TYPE))) return false;
   await scheduleSabiasQueReminders(opts);
+  return true;
 }
 
 /** Called on app launch: top up the rolling window if the reminder is on. */
@@ -1099,7 +1237,10 @@ export async function refreshSabiasQueReminders(
   const prefs = await getSabiasQueReminderPreferences();
   await initNotifications(opts.language);
   if (!prefs.enabled) return;
-  const granted = await requestNotificationPermission();
-  if (!granted) return;
-  await scheduleSabiasQueReminders({...opts, hour: prefs.hour});
+  if (!(await canScheduleWithoutAsking(SABIAS_QUE_REMINDER_TYPE))) return;
+  await scheduleRefreshInQueue(
+    SABIAS_QUE_REMINDER_TYPE,
+    getSabiasQueReminderPreferences,
+    hour => scheduleSabiasQueRemindersNow({...opts, hour}),
+  );
 }
