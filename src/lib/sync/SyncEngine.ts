@@ -561,6 +561,15 @@ export class SyncEngine {
   /** Sprint 47 — periodic safety-net flush timer (see FLUSH_INTERVAL_MS). */
   private flushTimer: ReturnType<typeof setInterval> | null = null;
   private uid: string | null = null;
+  /**
+   * R9-711 — set by `dispose()` (its `SyncEngineProvider` unmounted: the
+   * Activity is recreated and the app mounts again in the same JS process,
+   * with a new provider and a new engine). From then on `persistQueue` writes
+   * nothing: the queue key is shared, and a push of this engine that came
+   * back after the unmount wrote its own queue over the new engine's.
+   * `revive()` clears it (the same provider mounts again: Fast Refresh).
+   */
+  private disposed = false;
   private queue: PendingWrite[] = [];
   private queueHydrated = false;
   /** R9-260 — the first read of the queue (see `hydrateQueue`). */
@@ -1229,6 +1238,27 @@ export class SyncEngine {
       // keep pendingWrites count — the queue is persisted, and if the
       // user signs back in we'll attempt to flush it again.
     });
+  }
+
+  /**
+   * R9-711 — the provider that owns this engine unmounted. `stop()` closes the
+   * listeners, the periodic flush and NetInfo, and after that this engine
+   * never writes the queue again (see `disposed`). Nothing is lost: every
+   * write of the queue was issued as it changed, so the next engine finds it
+   * on disk (a push taken after this is pushed again by the next engine: the
+   * same payload). `stop()` still writes the own stamps it holds, issued
+   * before the next engine reads them, unless `superseded`: the next engine
+   * mounted first and already read the disk, so this one writes nothing.
+   */
+  dispose(superseded = false): void {
+    if (superseded) this.disposed = true;
+    this.stop();
+    this.disposed = true;
+  }
+
+  /** R9-711 — the same provider mounted again (Fast Refresh): writes again. */
+  revive(): void {
+    this.disposed = false;
   }
 
   /**
@@ -2033,6 +2063,8 @@ export class SyncEngine {
   /** Resolves to whether the queue itself reached the disk in this call
    *  (R9-668: `queueRestored` has to know; nobody else asks). */
   private async persistQueue(force = false): Promise<boolean> {
+    // R9-711 — see `disposed`.
+    if (this.disposed) return false;
     const uid = this.uid;
     // R9-208 — a table this session could not read is read again before
     // anything is written (see `ownUnread`): this write may drop from the
