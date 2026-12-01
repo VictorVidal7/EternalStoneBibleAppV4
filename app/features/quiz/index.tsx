@@ -91,6 +91,12 @@ interface RoundAnswer {
   refKey: string;
   type: QuizQuestionType;
   correct: boolean;
+  /**
+   * R9-749 — whether the verse was in the deck WHEN ANSWERED. Read at round
+   * end, `hasCard` would also see a card added (via add-to-deck) after this
+   * answer, and grade it 'again' for a review the user never did.
+   */
+  wasInDeck: boolean;
 }
 
 /** Question types whose refKey is genuinely "the verse" — eligible for add-to-deck. */
@@ -193,9 +199,10 @@ export default function QuizScreen() {
 
     // Batched ONCE per round (never per answer): only reschedule a card that
     // (a) is genuinely recall — `complete-verse` — and (b) is already in the
-    // user's deck. Anything else is left untouched by design (see header).
+    // user's deck — when answered (R9-749), and still there now. Anything else
+    // is left untouched by design (see header).
     for (const a of answers) {
-      if (a.type !== 'complete-verse') continue;
+      if (a.type !== 'complete-verse' || !a.wasInDeck) continue;
       const key = refKeyToVerseKey(a.refKey);
       if (key && hasCard(key)) {
         reviewCard(key, a.correct ? 'good' : 'again');
@@ -263,6 +270,7 @@ export default function QuizScreen() {
         refKey: current.spec.refKey,
         type: current.spec.type,
         correct,
+        wasInDeck: !!currentVerseKey && hasCard(currentVerseKey),
       });
     }
   };
