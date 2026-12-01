@@ -1271,4 +1271,81 @@ describe('R9-284: ReaderPreferencesContext', () => {
       });
     },
   );
+
+  it.each([
+    ['sin blob', 'multiSet en vuelo'],
+    ['sin blob', 'turno'],
+    ['con blob', 'multiSet en vuelo'],
+    ['con blob', 'turno'],
+  ] as const)(
+    'una lectura que vuelve en la retencion no gasta lo cambiado (%s, %s)',
+    async (blob, caso) => {
+      // La primera lectura del provider tarda y vuelve durante el respaldo,
+      // despues de justificar el texto. Sin blob: el disco no tiene
+      // preferencias y el respaldo no las trae. Con blob: en disco letra
+      // 20; el respaldo trae letra 24 y margen grande.
+      const PK = '@reader_preferences';
+      if (blob === 'con blob') {
+        AS.__INTERNAL_MOCK_STORAGE__[PK] = JSON.stringify({
+          ...DEFAULT_READER_PREFERENCES,
+          fontSize: 20,
+        });
+      }
+      const mg = AS.multiGet.getMockImplementation()!;
+      const lectura = puerta();
+      let retenerLectura = true;
+      AS.multiGet.mockImplementation((keys: string[], cb?: unknown) => {
+        if (retenerLectura && keys[0] === PK) {
+          retenerLectura = false;
+          return lectura.p.then(() => mg(keys, cb));
+        }
+        return mg(keys, cb);
+      });
+      try {
+        render(
+          <ReaderPreferencesProvider>
+            <Capture />
+          </ReaderPreferencesProvider>,
+        );
+        await vueltas();
+        await respaldoConEdicion(
+          caso,
+          respaldo(
+            blob === 'con blob'
+              ? {
+                  readerPreferencesFull: {
+                    ...DEFAULT_READER_PREFERENCES,
+                    fontSize: 24,
+                    margin: 'large',
+                  },
+                }
+              : {},
+            {},
+          ),
+          () => {
+            prefs!.setTextAlign('justify');
+            lectura.abrir();
+          },
+        );
+      } finally {
+        AS.multiGet.mockImplementation(mg);
+      }
+      await vueltas();
+
+      // Si la lectura de la retencion vaciaba el parche, la recarga no lo
+      // ponia: con blob, quedaba el texto a la izquierda del respaldo; sin
+      // blob, nada se escribia. Sin blob y sin la rama que escribe lo
+      // cambiado al recargar, el disco tambien quedaba sin preferencias.
+      const esperado = {
+        ...DEFAULT_READER_PREFERENCES,
+        ...(blob === 'con blob' ? {fontSize: 24, margin: 'large'} : {}),
+        textAlign: 'justify',
+      };
+      expect({
+        retenida: !retenerLectura, // CONTROL: la primera lectura espero
+        pantalla: prefs!.preferences,
+        disco: JSON.parse(disco(PK) ?? 'null'),
+      }).toEqual({retenida: true, pantalla: esperado, disco: esperado});
+    },
+  );
 });
