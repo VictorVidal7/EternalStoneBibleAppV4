@@ -552,7 +552,12 @@ export interface QueuedRestore {
   release(): void;
 }
 
+/** R9-711 — engines created in this JS process (see `SyncEngine.disposed`). */
+let enginesCreated = 0;
+
 export class SyncEngine {
+  /** R9-711 — this engine's place among those created (see `disposed`). */
+  private readonly createdAs = ++enginesCreated;
   private adapters = new Map<string, AnyAdapter>();
   private listeners = new Set<SyncEngineListener>();
   /** Active firestore listener teardowns, keyed by collection. */
@@ -561,6 +566,20 @@ export class SyncEngine {
   /** Sprint 47 — periodic safety-net flush timer (see FLUSH_INTERVAL_MS). */
   private flushTimer: ReturnType<typeof setInterval> | null = null;
   private uid: string | null = null;
+  /**
+   * R9-711 — set by `dispose()` (its `SyncEngineProvider` unmounted: the
+   * Activity is recreated and the app mounts again in the same JS process,
+   * with a new provider and a new engine). Once a newer engine was created,
+   * `persistQueue` writes nothing: the queue key is shared, and a push of this
+   * engine that came back after the unmount wrote its own queue over the new
+   * engine's. Until then this one still writes (a write that reaches it late,
+   * from a caller that captured it, or deferred past the unmount): no engine
+   * read the disk after it, and the next one reads what it wrote (AsyncStorage
+   * runs its calls in order). And `start()` does nothing (it would open the
+   * listeners again).
+   * `revive()` clears it (the same provider mounts again: Fast Refresh).
+   */
+  private disposed = false;
   private queue: PendingWrite[] = [];
   private queueHydrated = false;
   /** R9-260 — the first read of the queue (see `hydrateQueue`). */
@@ -1062,6 +1081,11 @@ export class SyncEngine {
    * calling with the same uid is a no-op.
    */
   async start(uid: string): Promise<void> {
+    // R9-711 — a disposed engine stays stopped (see `disposed`): a caller that
+    // captured it before its provider unmounted (`deleteAccount`'s
+    // `restoreSync`) opened its listeners again next to the live engine's.
+    // Only `revive()` lets it start again.
+    if (this.disposed) return;
     if (this.uid === uid && this.state.isActive) return;
     if (this.uid && this.uid !== uid) {
       // uid changed (rare — sign-out then sign-in as a different user).
@@ -1247,6 +1271,35 @@ export class SyncEngine {
       // keep pendingWrites count — the queue is persisted, and if the
       // user signs back in we'll attempt to flush it again.
     });
+  }
+
+  /**
+   * R9-711 — the provider that owns this engine unmounted. `stop()` closes the
+   * listeners, the periodic flush and NetInfo, and `start()` does nothing
+   * until `revive()`. The queue (see `disposed`): until a newer engine is
+   * created, this one still writes it, and the next engine reads it. After
+   * that it writes nothing. What was queued before is on disk (each write was
+   * issued as the queue changed); a push of it the server takes late is
+   * pushed again by the next engine, the same payload. The limit: a write
+   * that reaches this engine after the newer one exists (a caller that
+   * captured it before an await; a write deferred until then, as an
+   * unreadable queue read again) stays in this engine's memory only. Its row
+   * is kept on the device; the cloud gets it when that doc is written again.
+   * `stop()` writes the own stamps and marks it holds, unless `superseded` and
+   * a newer engine exists (it is the instance already). Those are lost then:
+   * the newer one reads the disk in `start()`, maybe already done, and this
+   * write would go over its queue.
+   */
+  dispose(superseded = false): void {
+    if (superseded) this.disposed = true;
+    this.stop();
+    this.disposed = true;
+  }
+
+  /** R9-711 — the same provider mounted again (Fast Refresh, StrictMode):
+   *  writes the queue and starts again. */
+  revive(): void {
+    this.disposed = false;
   }
 
   /**
@@ -2102,6 +2155,8 @@ export class SyncEngine {
   /** Resolves to whether the queue itself reached the disk in this call
    *  (R9-668: `queueRestored` has to know; nobody else asks). */
   private async persistQueue(force = false): Promise<boolean> {
+    // R9-711 — see `disposed`.
+    if (this.disposed && this.createdAs !== enginesCreated) return false;
     const uid = this.uid;
     // R9-208 — a table this session could not read is read again before
     // anything is written (see `ownUnread`): this write may drop from the
