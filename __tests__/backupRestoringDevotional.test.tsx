@@ -1,0 +1,565 @@
+/**
+ * R9-284 — el armador de devocionales guarda desde memoria la lista ENTERA
+ * de enviados (`@devotional_saved`) y el formulario ENTERO como borrador
+ * (`@devotional_draft`). Retiene esas escrituras desde el aviso de inicio
+ * del respaldo hasta que cada relectura del aviso de fin LEE lo restaurado:
+ * un envio de la ventana va encima de la lista leida; el borrador restaurado
+ * reemplaza el formulario (como en R9-30), y si el archivo no trae
+ * borrador, se guarda lo tecleado. `importBackup` y la pantalla reales
+ * (mocks de `devotionalSavedRestoreSignal`), con el modelo serie de
+ * `backupRestoringProviders.test.tsx`.
+ *  - `multiSet en vuelo`: la escritura corria detras del `multiSet` con lo
+ *    de antes, y la relectura lo leia: se perdia lo restaurado.
+ *  - `turno` (R9-287): corria antes y el respaldo la borraba.
+ */
+import {Share} from 'react-native';
+const mockRouter = {back: jest.fn(), replace: jest.fn(), push: jest.fn()};
+jest.mock('expo-router', () => ({
+  // R9-715 — ThemedStatusBar's focus hook; the bar is not under test here.
+  useFocusEffect: () => undefined,
+  useRouter: () => mockRouter,
+  Stack: {Screen: () => null},
+}));
+jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({top: 0, bottom: 0, left: 0, right: 0}),
+}));
+jest.mock('@lib/haptics', () => ({
+  haptics: {tap: jest.fn(), press: jest.fn(), success: jest.fn()},
+}));
+const mockColors = new Proxy({}, {get: () => '#888888'});
+jest.mock('@hooks/useTheme', () => ({
+  useTheme: () => ({colors: mockColors}),
+}));
+jest.mock('@hooks/useLanguage', () => ({
+  useLanguage: () => ({
+    language: 'es',
+    t: require('../src/i18n/translations').translations.es,
+  }),
+}));
+jest.mock('@hooks/useBibleVersion', () => ({
+  useBibleVersion: () => ({selectedVersion: {id: 'rvr1960', language: 'es'}}),
+}));
+jest.mock('@context/ToastContext', () => ({
+  useToast: () => ({info: jest.fn(), success: jest.fn(), error: jest.fn()}),
+}));
+jest.mock('../src/lib/database', () => {
+  const instance = {
+    initialize: jest.fn(async () => {}),
+    getChapterVerseCount: jest.fn(async () => 30),
+    foldVerseNotesInTransaction: jest.fn(async () => ({
+      written: [],
+      removedIds: [],
+    })),
+    getDatabase: jest.fn().mockResolvedValue({
+      withTransactionAsync: async (fn: () => Promise<void>) => fn(),
+    }),
+    executeSql: jest.fn(async () => ({rows: {_array: [], length: 0}})),
+  };
+  return {
+    __esModule: true,
+    default: instance,
+    bibleDB: instance,
+    BibleDatabase: jest.fn(),
+  };
+});
+jest.mock('../src/lib/achievements/AchievementService', () => {
+  const instance = {
+    initialize: jest.fn().mockResolvedValue(undefined),
+    restoreBackup: jest.fn().mockResolvedValue(undefined),
+  };
+  return {AchievementService: jest.fn().mockImplementation(() => instance)};
+});
+jest.mock('../src/lib/sync', () => ({
+  ...jest.requireActual('../src/lib/sync'),
+  getSyncEngine: () => null,
+}));
+jest.mock('@components/FeatureGuideModal', () => ({
+  FeatureGuideModal: () => null,
+}));
+
+import {act, cleanup, fireEvent, render} from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import DevotionalBuilderScreen from '../app/features/devotional/index';
+import {
+  DEVOTIONAL_SAVED_KEY,
+  makeCalBundle,
+  parseSavedDevotionals,
+  serializeSavedDevotionals,
+  type SavedDevotional,
+} from '../src/lib/together';
+import {
+  DEVOTIONAL_DRAFT_KEY,
+  parseDevotionalDraft,
+  serializeDevotionalDraft,
+} from '../src/lib/together/devotionalDraft';
+import {todayDateISO} from '../src/lib/together/bundle';
+import {setAchievementServiceInstance} from '../src/lib/achievements/instance';
+import {__resetBackupRestoredListenersForTests} from '../src/lib/backup/restoreSignal';
+import * as prepAccount from '../src/features/study/prepAccount';
+import {translations} from '../src/i18n/translations';
+import {
+  importBackup,
+  BACKUP_FORMAT_VERSION,
+  type BackupPayload,
+} from '../src/services/BackupService';
+
+type Mk = jest.Mock;
+const AS = AsyncStorage as unknown as {
+  multiGet: Mk;
+  multiSet: Mk;
+  multiRemove: Mk;
+  __INTERNAL_MOCK_STORAGE__: Record<string, string>;
+};
+const realMG = AS.multiGet.getMockImplementation()!;
+const realMS = AS.multiSet.getMockImplementation()!;
+const realMR = AS.multiRemove.getMockImplementation()!;
+
+let cola: Promise<unknown> = Promise.resolve();
+const encolar = <T,>(fn: () => Promise<T>): Promise<T> => {
+  const run = cola.then(fn);
+  cola = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+};
+let retenerRespaldo: Promise<void> | null = null;
+let respaldoPedido = false;
+let lecturaRetenida: {key: string; p: Promise<void>} | null = null;
+const traza: string[] = [];
+
+beforeAll(() => {
+  AS.multiGet.mockImplementation((keys: string[], cb?: unknown) => {
+    let retener: Promise<void> | null = null;
+    if (lecturaRetenida && keys.includes(lecturaRetenida.key)) {
+      retener = lecturaRetenida.p;
+      lecturaRetenida = null;
+      traza.push('pide-lectura-retenida');
+    }
+    return encolar(async () => {
+      if (retener) await retener;
+      return realMG(keys, cb);
+    });
+  });
+  AS.multiSet.mockImplementation(
+    (pairs: Array<[string, string]>, cb?: unknown) => {
+      const esRespaldo = pairs.length > 1;
+      if (esRespaldo) {
+        respaldoPedido = true;
+        traza.push('pide-respaldo');
+      } else traza.push('pide-' + pairs[0][0]);
+      const retener = esRespaldo ? retenerRespaldo : null;
+      return encolar(async () => {
+        if (retener) await retener;
+        return realMS(pairs, cb);
+      });
+    },
+  );
+  // `removeItem` (el borrado del borrador tras compartir) va por aqui: en la
+  // cola, como el resto (N5).
+  AS.multiRemove.mockImplementation((keys: string[], cb?: unknown) => {
+    traza.push('pide-borrar-' + keys.join(','));
+    return encolar(async () => realMR(keys, cb));
+  });
+});
+afterAll(() => {
+  AS.multiGet.mockImplementation(realMG);
+  AS.multiSet.mockImplementation(realMS);
+  AS.multiRemove.mockImplementation(realMR);
+});
+
+const entry = (title: string, iso: string): SavedDevotional => ({
+  id: iso,
+  createdAt: iso,
+  bundle: makeCalBundle('2026-12-01', title, [
+    {bookId: 19, chapter: 23, verse: 1},
+  ])!,
+});
+const draft = (title: string, note: string) =>
+  serializeDevotionalDraft({
+    title,
+    startDate: todayDateISO(),
+    days: [{bookId: 19, chapter: 23, verse: 1, note}],
+  });
+function respaldo(conBorrador = true): BackupPayload {
+  return {
+    formatVersion: BACKUP_FORMAT_VERSION,
+    generatedAt: '2026-01-01T00:00:00.000Z',
+    app: {name: 'Eternal Stone Bible', package: 'com.eternalstonebible.app'},
+    bible: {favorites: [], notes: [], highlights: [], lastReadPosition: null},
+    user: {
+      searchHistory: undefined,
+      readerPreferences: {sideBySide: false},
+      readerPreferencesFull: null,
+      appTheme: {mode: null, colorTheme: null},
+    },
+    memory: {memoryDeck: {}, reviewEvents: []},
+    prep: {notes: null, series: null},
+    local: {
+      [DEVOTIONAL_SAVED_KEY]: serializeSavedDevotionals([
+        entry('RESTAURADO-1', '2026-10-02T00:00:00Z'),
+      ]),
+      ...(conBorrador
+        ? {
+            [DEVOTIONAL_DRAFT_KEY]: draft(
+              'Titulo RESTAURADO',
+              'nota RESTAURADA',
+            ),
+          }
+        : {}),
+    },
+  } as unknown as BackupPayload;
+}
+const tick = () =>
+  act(async () => {
+    await new Promise(r => setTimeout(r, 0));
+  });
+const vueltas = async (n = 4) => {
+  for (let i = 0; i < n; i++) await tick();
+};
+const puerta = () => {
+  let abrir!: () => void;
+  const p = new Promise<void>(r => (abrir = r));
+  return {p, abrir};
+};
+const disco = (k: string) => AS.__INTERNAL_MOCK_STORAGE__[k] ?? null;
+
+beforeEach(async () => {
+  cleanup();
+  cola = Promise.resolve();
+  retenerRespaldo = null;
+  respaldoPedido = false;
+  lecturaRetenida = null;
+  traza.length = 0;
+  __resetBackupRestoredListenersForTests();
+  prepAccount.__resetPrepAccountForTests();
+  setAchievementServiceInstance(null);
+  await AsyncStorage.clear();
+});
+afterEach(() => cleanup());
+
+const espera = (ms: number) =>
+  act(async () => {
+    await new Promise(r => setTimeout(r, ms));
+  });
+beforeEach(() => {
+  jest.spyOn(Share, 'share').mockResolvedValue({action: 'sharedAction'});
+});
+type Que = 'enviados' | 'borrador' | 'archivo sin borrador';
+type Caso = 'control' | 'multiSet en vuelo' | 'turno';
+const COMBOS: Array<[Que, Caso]> = [];
+for (const q of ['enviados', 'borrador', 'archivo sin borrador'] as const)
+  for (const c of ['control', 'multiSet en vuelo', 'turno'] as const)
+    COMBOS.push([q, c]);
+// En disco, el enviado PRE-import y el borrador «Titulo PRE»; el respaldo
+// trae RESTAURADO-1 y el borrador «Titulo RESTAURADO». En la ventana se
+// reenvia el primero que muestra la pantalla, o se teclea « y» en el titulo.
+const ESPERADO: Record<Que, Record<Caso, {disco: string; pantalla: string}>> = {
+  enviados: {
+    control: {disco: 'RESTAURADO-1', pantalla: 'RESTAURADO-1'},
+    'multiSet en vuelo': {
+      disco: 'PRE-import,RESTAURADO-1',
+      pantalla: 'PRE-import,RESTAURADO-1',
+    },
+    turno: {
+      disco: 'PRE-import,RESTAURADO-1',
+      pantalla: 'PRE-import,RESTAURADO-1',
+    },
+  },
+  borrador: {
+    control: {
+      disco: 'Titulo RESTAURADO y|nota RESTAURADA',
+      pantalla: 'Titulo RESTAURADO y',
+    },
+    'multiSet en vuelo': {
+      disco: 'Titulo RESTAURADO|nota RESTAURADA',
+      pantalla: 'Titulo RESTAURADO',
+    },
+    turno: {
+      disco: 'Titulo RESTAURADO|nota RESTAURADA',
+      pantalla: 'Titulo RESTAURADO',
+    },
+  },
+  'archivo sin borrador': {
+    control: {disco: 'Titulo PRE y|nota PRE', pantalla: 'Titulo PRE y'},
+    'multiSet en vuelo': {
+      disco: 'Titulo PRE y|nota PRE',
+      pantalla: 'Titulo PRE y',
+    },
+    turno: {disco: 'Titulo PRE y|nota PRE', pantalla: 'Titulo PRE y'},
+  },
+};
+it.each(COMBOS)(
+  'R9-284: devocional, %s (%s)',
+  async (que, caso) => {
+    const conBorrador = que !== 'archivo sin borrador';
+    {
+      AS.__INTERNAL_MOCK_STORAGE__[DEVOTIONAL_SAVED_KEY] =
+        serializeSavedDevotionals([
+          entry('PRE-import', '2026-11-01T00:00:00Z'),
+        ]);
+      AS.__INTERNAL_MOCK_STORAGE__[DEVOTIONAL_DRAFT_KEY] = draft(
+        'Titulo PRE',
+        'nota PRE',
+      );
+      const screen = render(<DevotionalBuilderScreen />);
+      await vueltas();
+      await espera(50);
+      const editar = () => {
+        if (que === 'enviados')
+          fireEvent.press(
+            screen.getAllByLabelText(
+              translations.es.devotionalBuilder.resend,
+            )[0],
+          );
+        else {
+          const n = screen.getByPlaceholderText(
+            translations.es.devotionalBuilder.namePlaceholder,
+          );
+          fireEvent.changeText(n, n.props.value + ' y');
+        }
+      };
+      if (caso === 'control') {
+        await act(async () => {
+          await importBackup(respaldo(conBorrador));
+        });
+        await vueltas();
+        traza.push('edita');
+        await act(async () => {
+          editar();
+        });
+        await espera(900);
+      } else {
+        const g = puerta();
+        let store: Promise<void> | null = null;
+        const turno = jest.spyOn(prepAccount, 'prepMultiSet');
+        if (caso === 'multiSet en vuelo') retenerRespaldo = g.p;
+        else {
+          store = prepAccount.prepWrite(
+            Promise.resolve('@prep_notes'),
+            () => g.p,
+          );
+          await vueltas(1);
+        }
+        const imp = importBackup(respaldo(conBorrador));
+        if (caso === 'multiSet en vuelo') {
+          for (let i = 0; i < 40 && !respaldoPedido; i++) await tick();
+        } else {
+          for (let i = 0; i < 40 && turno.mock.calls.length === 0; i++)
+            await tick();
+        }
+        turno.mockRestore();
+        traza.push('edita');
+        await act(async () => {
+          editar();
+        });
+        await espera(900);
+        g.abrir();
+        await act(async () => {
+          await store;
+          await imp;
+        });
+        await vueltas(6);
+        await espera(900);
+      }
+      const d =
+        que === 'enviados'
+          ? parseSavedDevotionals(disco(DEVOTIONAL_SAVED_KEY))
+              .map(e => e.bundle.ti)
+              .join(',')
+          : (() => {
+              const x = parseDevotionalDraft(disco(DEVOTIONAL_DRAFT_KEY));
+              return x ? x.title + '|' + x.days[0].note : 'null';
+            })();
+      const p =
+        que === 'enviados'
+          ? ['PRE-import', 'RESTAURADO-1']
+              .filter(l => screen.queryByText(l))
+              .join(',')
+          : String(
+              screen.getByPlaceholderText(
+                translations.es.devotionalBuilder.namePlaceholder,
+              ).props.value,
+            );
+      expect({
+        ventana: traza
+          .filter(x => /^(edita|pide-respaldo)$/.test(x))
+          .join(' > '),
+        disco: d,
+        pantalla: p,
+      }).toEqual({
+        // CONTROL: la ventana del caso.
+        ventana:
+          caso === 'turno' ? 'edita > pide-respaldo' : 'pide-respaldo > edita',
+        ...ESPERADO[que][caso],
+      });
+      screen.unmount();
+    }
+  },
+  30000,
+);
+
+// R9-284 (N2 del revisor) — el respaldo NO trae las claves del devocional,
+// y se sale de la pantalla en la ventana: sus oyentes se van con ella. Lo
+// retenido (el reenvio, o lo tecleado: con el autoguardado ya disparado, o
+// pendiente y vaciado al desmontar) lo escribe un oyente de una vez al
+// terminar el respaldo. Antes volvia lo de antes: «PRE-import» viejo y
+// «Titulo PRE».
+function respaldoSinDevocional(): BackupPayload {
+  const r = respaldo(false) as unknown as {local: Record<string, string>};
+  r.local = {
+    '@audio_bookmarks': '[]',
+    '@audio_preferences': JSON.stringify({playbackSpeed: 1}),
+  };
+  return r as unknown as BackupPayload;
+}
+type QueSale = 'reenvia' | 'teclea' | 'teclea y sale ya';
+const COMBOS_SALE: Array<[QueSale, 'multiSet en vuelo' | 'turno']> = [];
+for (const q of ['reenvia', 'teclea', 'teclea y sale ya'] as const)
+  for (const c of ['multiSet en vuelo', 'turno'] as const)
+    COMBOS_SALE.push([q, c]);
+it.each(COMBOS_SALE)(
+  'R9-284: devocional, %s y sale de la pantalla, respaldo sin sus claves (%s)',
+  async (que, caso) => {
+    AS.__INTERNAL_MOCK_STORAGE__[DEVOTIONAL_SAVED_KEY] =
+      serializeSavedDevotionals([entry('PRE-import', '2026-11-01T00:00:00Z')]);
+    AS.__INTERNAL_MOCK_STORAGE__[DEVOTIONAL_DRAFT_KEY] = draft(
+      'Titulo PRE',
+      'nota PRE',
+    );
+    const screen = render(<DevotionalBuilderScreen />);
+    await vueltas();
+    await espera(50);
+    const g = puerta();
+    let store: Promise<void> | null = null;
+    const turno = jest.spyOn(prepAccount, 'prepMultiSet');
+    if (caso === 'multiSet en vuelo') retenerRespaldo = g.p;
+    else {
+      store = prepAccount.prepWrite(Promise.resolve('@prep_notes'), () => g.p);
+      await vueltas(1);
+    }
+    const imp = importBackup(respaldoSinDevocional());
+    if (caso === 'multiSet en vuelo') {
+      for (let i = 0; i < 40 && !respaldoPedido; i++) await tick();
+    } else {
+      for (let i = 0; i < 40 && turno.mock.calls.length === 0; i++)
+        await tick();
+    }
+    turno.mockRestore();
+    traza.push('edita');
+    await act(async () => {
+      if (que === 'reenvia')
+        fireEvent.press(
+          screen.getAllByLabelText(translations.es.devotionalBuilder.resend)[0],
+        );
+      else {
+        const n = screen.getByPlaceholderText(
+          translations.es.devotionalBuilder.namePlaceholder,
+        );
+        fireEvent.changeText(n, n.props.value + ' y');
+      }
+    });
+    if (que !== 'teclea y sale ya') await espera(900);
+    screen.unmount();
+    g.abrir();
+    await act(async () => {
+      await store;
+      await imp;
+    });
+    await vueltas(6);
+    await espera(900);
+    const d =
+      que === 'reenvia'
+        ? parseSavedDevotionals(disco(DEVOTIONAL_SAVED_KEY))
+            .map(
+              e =>
+                e.bundle.ti +
+                (e.createdAt === '2026-11-01T00:00:00Z' ? '' : '*nuevo'),
+            )
+            .join(',')
+        : (() => {
+            const x = parseDevotionalDraft(disco(DEVOTIONAL_DRAFT_KEY));
+            return x ? x.title + '|' + x.days[0].note : 'null';
+          })();
+    expect({
+      ventana: traza.filter(x => /^(edita|pide-respaldo)$/.test(x)).join(' > '),
+      disco: d,
+    }).toEqual({
+      // CONTROL: la ventana del caso.
+      ventana:
+        caso === 'turno' ? 'edita > pide-respaldo' : 'pide-respaldo > edita',
+      disco: que === 'reenvia' ? 'PRE-import*nuevo' : 'Titulo PRE y|nota PRE',
+    });
+  },
+  30000,
+);
+
+// R9-284 (N5 del revisor) — se comparte en la ventana y el respaldo trae un
+// borrador: compartir borra el borrador, pero el borrado se retiene, y la
+// relectura encuentra el restaurado, que reemplaza el formulario (R9-30):
+// queda «Titulo RESTAURADO» en disco y en pantalla. Sin retener el borrado,
+// con el multiSet en vuelo, corria detras de el y borraba lo restaurado.
+it.each(['multiSet en vuelo', 'turno'] as const)(
+  'R9-284: devocional, compartir con un borrador restaurado (%s)',
+  async caso => {
+    AS.__INTERNAL_MOCK_STORAGE__[DEVOTIONAL_SAVED_KEY] =
+      serializeSavedDevotionals([entry('PRE-import', '2026-11-01T00:00:00Z')]);
+    AS.__INTERNAL_MOCK_STORAGE__[DEVOTIONAL_DRAFT_KEY] = draft(
+      'Titulo PRE',
+      'nota PRE',
+    );
+    const screen = render(<DevotionalBuilderScreen />);
+    await vueltas();
+    await espera(50);
+    const g = puerta();
+    let store: Promise<void> | null = null;
+    const turno = jest.spyOn(prepAccount, 'prepMultiSet');
+    if (caso === 'multiSet en vuelo') retenerRespaldo = g.p;
+    else {
+      store = prepAccount.prepWrite(Promise.resolve('@prep_notes'), () => g.p);
+      await vueltas(1);
+    }
+    const imp = importBackup(respaldo(true));
+    if (caso === 'multiSet en vuelo') {
+      for (let i = 0; i < 40 && !respaldoPedido; i++) await tick();
+    } else {
+      for (let i = 0; i < 40 && turno.mock.calls.length === 0; i++)
+        await tick();
+    }
+    turno.mockRestore();
+    traza.push('edita');
+    await act(async () => {
+      fireEvent.press(
+        screen.getByLabelText(translations.es.devotionalBuilder.share),
+      );
+    });
+    await espera(900);
+    g.abrir();
+    await act(async () => {
+      await store;
+      await imp;
+    });
+    await vueltas(6);
+    await espera(900);
+    const x = parseDevotionalDraft(disco(DEVOTIONAL_DRAFT_KEY));
+    const pantalla = String(
+      screen.getByPlaceholderText(
+        translations.es.devotionalBuilder.namePlaceholder,
+      ).props.value,
+    );
+    screen.unmount();
+    expect({
+      ventana: traza.filter(p => /^(edita|pide-respaldo)$/.test(p)).join(' > '),
+      disco: x ? x.title + '|' + x.days[0].note : 'null',
+      pantalla,
+    }).toEqual({
+      // CONTROL: la ventana del caso.
+      ventana:
+        caso === 'turno' ? 'edita > pide-respaldo' : 'pide-respaldo > edita',
+      disco: 'Titulo RESTAURADO|nota RESTAURADA',
+      pantalla: 'Titulo RESTAURADO',
+    });
+  },
+  30000,
+);

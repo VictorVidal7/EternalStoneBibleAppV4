@@ -51,6 +51,7 @@ import {
   addAudioBookmark,
   bookmarkAtVerse,
   createAudioBookmark,
+  parseAudioBookmarks,
   removeAudioBookmark,
   type AudioBookmark,
 } from '../lib/audioBookmarks';
@@ -64,8 +65,101 @@ import {
   formatQueueRowMeta,
 } from '../lib/queueMeta';
 import {playlistUpNext} from '../lib/versePlaylist';
-import {subscribeBackupRestored} from '@lib/backup/restoreSignal';
-import {AUDIO_QUEUE_LENGTH} from '../constants/audioConstants';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  subscribeBackupRestored,
+  subscribeBackupRestoring,
+} from '@lib/backup/restoreSignal';
+import {
+  AUDIO_QUEUE_LENGTH,
+  AUDIO_STORAGE_KEYS,
+} from '../constants/audioConstants';
+
+type BookmarksChange = (list: AudioBookmark[]) => AudioBookmark[];
+
+/**
+ * R9-284 — from the moment a backup is about to write until a re-read of
+ * `@audio_bookmarks` lands, no writer of the pins writes (as the memory deck
+ * does, R9-278): a list written then could run after the backup's
+ * `multiSet` and be read back over the restored pins, or (the Mesa has the
+ * turn) run before it and be erased. Each change meanwhile is kept here and
+ * laid over what the re-read finds. Outside React, so a sheet that closes
+ * in the window does not take its changes with it.
+ */
+const bookmarksHold: {
+  on: boolean;
+  held: BookmarksChange[];
+  release: Promise<AudioBookmark[] | null> | null;
+} = {on: false, held: [], release: null};
+
+/**
+ * A mounted writer's `subscribeBackupRestoring` listener (this sheet, and
+ * the bar's long-press pin in MiniAudioPlayer).
+ */
+export function holdAudioBookmarks(): void {
+  bookmarksHold.on = true;
+  // One-shot: ends the hold even if no writer is mounted when the backup
+  // ends. Every call adds one; the release below runs once.
+  const off = subscribeBackupRestored(() => {
+    off();
+    void releaseAudioBookmarks();
+  });
+}
+
+/**
+ * End the hold: re-read, lay the held changes over what was read, write.
+ * Every restored listener calls it; the first call does the work and the
+ * others share it. A read that fails drops the changes (what was restored is
+ * not written over). Resolves to the list written, or null if none was.
+ */
+function releaseAudioBookmarks(): Promise<AudioBookmark[] | null> {
+  if (!bookmarksHold.on) return Promise.resolve(null);
+  if (!bookmarksHold.release) {
+    bookmarksHold.release = (async () => {
+      let raw: string | null = null;
+      let read = true;
+      try {
+        raw = await AsyncStorage.getItem(AUDIO_STORAGE_KEYS.bookmarks);
+      } catch (error) {
+        read = false;
+        logger.warn('Bookmarks re-read failed', {error: String(error)});
+      }
+      const held = bookmarksHold.held;
+      bookmarksHold.on = false;
+      bookmarksHold.held = [];
+      bookmarksHold.release = null;
+      if (!read || held.length === 0) return null;
+      const next = held.reduce(
+        (list, change) => change(list),
+        parseAudioBookmarks(raw),
+      );
+      // Queued, not awaited: a write asked for after this one lands after it.
+      void saveAudioBookmarks(next);
+      return next;
+    })();
+  }
+  return bookmarksHold.release;
+}
+
+/**
+ * The bar's long-press pin (MiniAudioPlayer): adds to the stored pins, held
+ * like a tap in this sheet while a backup writes. The hold is looked at
+ * again once the read lands: a read asked for before the backup's notice
+ * read the list the backup replaces.
+ */
+export async function pinStoredAudioBookmark(
+  created: AudioBookmark,
+): Promise<void> {
+  const change: BookmarksChange = list => addAudioBookmark(list, created);
+  if (!bookmarksHold.on) {
+    const stored = await getAudioBookmarks();
+    if (!bookmarksHold.on) {
+      await saveAudioBookmarks(change(stored));
+      return;
+    }
+  }
+  bookmarksHold.held.push(change);
+}
 
 interface AudioQueueSheetProps {
   visible: boolean;
@@ -189,8 +283,16 @@ export const AudioQueueSheet: React.FC<AudioQueueSheetProps> = ({
   // pre-import pins back over the restored ones.
   const [bookmarks, setBookmarks] = useState<AudioBookmark[]>([]);
   const [restoreTick, setRestoreTick] = useState(0);
+  // R9-284 — taps are held while a backup writes (see `bookmarksHold`).
+  useEffect(() => subscribeBackupRestoring(holdAudioBookmarks), []);
   useEffect(
-    () => subscribeBackupRestored(() => setRestoreTick(n => n + 1)),
+    () =>
+      subscribeBackupRestored(() => {
+        void releaseAudioBookmarks().then(next => {
+          if (next) setBookmarks(next);
+          else setRestoreTick(n => n + 1);
+        });
+      }),
     [],
   );
   useEffect(() => {
@@ -209,28 +311,33 @@ export const AudioQueueSheet: React.FC<AudioQueueSheetProps> = ({
     ? bookmarkAtVerse(bookmarks, currentVerse)
     : undefined;
 
+  // R9-284 — every tap goes through here: held while a backup writes.
+  const applyBookmarks = (
+    change: (list: AudioBookmark[]) => AudioBookmark[],
+  ) => {
+    const next = change(bookmarks);
+    setBookmarks(next);
+    if (bookmarksHold.on) bookmarksHold.held.push(change);
+    else void saveAudioBookmarks(next);
+  };
+
   const handleToggleBookmark = () => {
     if (!currentVerse) return;
     if (currentBookmark) {
       haptics.tap();
-      const next = removeAudioBookmark(bookmarks, currentBookmark.id);
-      setBookmarks(next);
-      void saveAudioBookmarks(next);
+      const id = currentBookmark.id;
+      applyBookmarks(list => removeAudioBookmark(list, id));
       return;
     }
     const created = createAudioBookmark(currentVerse, Date.now());
     if (!created) return;
     haptics.success();
-    const next = addAudioBookmark(bookmarks, created);
-    setBookmarks(next);
-    void saveAudioBookmarks(next);
+    applyBookmarks(list => addAudioBookmark(list, created));
   };
 
   const handleDeleteBookmark = (id: string) => {
     haptics.tap();
-    const next = removeAudioBookmark(bookmarks, id);
-    setBookmarks(next);
-    void saveAudioBookmarks(next);
+    applyBookmarks(list => removeAudioBookmark(list, id));
   };
 
   // Localized "Salmos 118:2" label for a pin (canonical book stored).
