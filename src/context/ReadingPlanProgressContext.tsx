@@ -219,15 +219,20 @@ function progressEntries(map: ProgressMap): ProgressMap {
  * R9-284 — what was done to one plan's entry while a backup restores, to lay
  * over the entry the reload reads (the restored one). Laid as a whole, the
  * entry edited in the window took the restored days of that plan with it:
- * the backup's [1..10] plus day 11 marked meanwhile ended as [1, 11]. What
- * was restored is never lost; of what was edited, only day marks are kept.
- *  - `days`: each day marked (true) or unmarked (false), the last one wins;
- *    and the start the first mark gave a plan that had none (`startedAt`),
- *    for a restored entry that has none either.
+ * the backup's [1..10] plus day 11 marked meanwhile ended as [1, 11].
+ * `before` is the entry from before the window (the first edit's) and
+ * `entry` the edited one now. If the reload reads no entry for the plan, or
+ * one equal to `before` (nothing was restored for it: the backup lacks the
+ * map, brought one that is not a map, or its `multiSet` failed), `entry`
+ * stands whole, a removal too (`editedStands`). Otherwise:
+ *  - `days`: each day marked (true) or unmarked (false), the last one wins,
+ *    is laid over the restored entry, so an unmarked day leaves it; and the
+ *    start the first mark gave a plan that had none (`startedAt`), for a
+ *    restored entry that has none either. Over a restored entry of another
+ *    duration (other chapters per day number) no mark is laid.
  *  - `restoredWins`: anything else (the plan dropped, restarted, re-started
- *    or read over another duration, whose day numbers are other chapters):
- *    the restored entry stands as it came.
- * `entry` is the edited one: it stands only for a plan the backup lacks.
+ *    or read over another duration): the restored entry stands as it came,
+ *    and so do its read chapters a `restartPlan` in the window removed.
  */
 type HeldPlan =
   | {
@@ -363,8 +368,10 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
   // R9-278): a write could run after the backup's `multiSet` and its reload
   // read the map from before over what was restored, or (the Mesa has the
   // turn) run before it and be erased. What changes meanwhile is kept per
-  // plan (`HeldPlan`: only its day marks are laid over a restored entry)
-  // and per chapter (null: removed), and laid over what the reload reads.
+  // plan (`HeldPlan`: whole where nothing was restored for the plan, else
+  // only its day marks over the restored entry) and per chapter (null:
+  // removed; a restart's removals only with its plan's edited entry), and
+  // laid over what the reload reads.
   const heldRef = useRef<{
     progress: Map<string, HeldPlan>;
     read: Map<string, true | null>;
