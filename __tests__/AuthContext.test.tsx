@@ -1645,6 +1645,110 @@ describe('R9-119 — un anonimo nunca le cambia el dueno a RevenueCat', () => {
 });
 
 // ---------------------------------------------------------------------------
+// R9-135, rama N (la 194f, 3B), el camino entero: el SDK en un $RCAnonymousID
+// nuevo con la compra hecha ahi, «Iniciar sesion con Google» choca con la
+// cuenta que ya existe, la app entra directo en ella, y el logIn de esa cuenta
+// vuelve SIN los extras (no une: la cuenta ya tenia un alias anonimo). El
+// AuthProvider y el offeringService REALES; el SDK simulado en su frontera.
+// ---------------------------------------------------------------------------
+describe('R9-135 N — entrar con Google tras comprar como anonimo no apaga los extras', () => {
+  const sdk = Purchases as unknown as {
+    logIn: jest.Mock;
+    restorePurchases: jest.Mock;
+    __setCustomerInfo: (info: unknown) => void;
+    __reset: () => void;
+  };
+  const active = {
+    entitlements: {
+      active: {[ENTITLEMENT_ID]: {identifier: ENTITLEMENT_ID}},
+      all: {},
+    },
+  };
+  const inactive = {entitlements: {active: {}, all: {}}};
+
+  beforeEach(async () => {
+    resetOffering();
+    sdk.__reset();
+    await SecureStore.deleteItemAsync(ENTITLEMENT_CACHE_KEY);
+    setOfferingApiKey('test-key');
+    await initializeOffering(); // el SDK arranca en su id anonimo, sin extras
+    // La compra como el anonimo: el SDK empuja su CustomerInfo con los extras.
+    sdk.__setCustomerInfo(active);
+    await waitFor(() => expect(getLastKnownEntitlement()).toBe(true));
+  });
+  afterEach(() => {
+    resetOffering();
+    sdk.__reset();
+  });
+
+  const settle = async () => {
+    for (let i = 0; i < 5; i++) {
+      await act(async () => {
+        await new Promise(r => setImmediate(r));
+      });
+    }
+  };
+
+  it('T10 — el camino de 3B: linkWithCredential choca, signInWithCredential, el listener enlaza, el logIn vuelve sin extras: un restore silencioso los devuelve', async () => {
+    const {ref, onReady} = captureAuthApi();
+    render(
+      <AuthProvider>
+        <Probe onReady={onReady} />
+      </AuthProvider>,
+    );
+    mockCurrentUser = {
+      uid: 'anon-tras-cerrar',
+      isAnonymous: true,
+      linkWithCredential: mockLinkWithCredential,
+    };
+    flushListenerWith(mockCurrentUser);
+    await waitFor(() =>
+      expect(ref.current?.user?.uid).toBe('anon-tras-cerrar'),
+    );
+
+    mockLinkWithCredential.mockRejectedValueOnce({
+      code: 'auth/credential-already-in-use',
+    });
+    mockSignInWithCredential.mockImplementationOnce(async () => {
+      mockCurrentUser = {uid: 'uid-qdly', isAnonymous: false};
+      return {user: {uid: 'uid-qdly'}};
+    });
+    await act(async () => {
+      await ref.current!.signInWithGoogle();
+    });
+    await settle();
+    expect(mockLinkWithCredential).toHaveBeenCalledTimes(1); // CONTROL
+    expect(mockSignInWithCredential).toHaveBeenCalledTimes(1); // CONTROL
+
+    // El logIn de la cuenta no une la compra del anonimo (la fila 3 de D6 §0).
+    sdk.logIn.mockResolvedValueOnce({customerInfo: inactive});
+    flushListenerWith(mockCurrentUser);
+    await settle();
+
+    expect(sdk.logIn.mock.calls).toEqual([['uid-qdly']]);
+    // Antes: ningun restore, y Ajustes volvia a «Extras de la app».
+    expect(sdk.restorePurchases).toHaveBeenCalledTimes(1);
+    expect(getLastKnownEntitlement()).toBe(true);
+    await expect(getCachedEntitlement()).resolves.toBe(true);
+  });
+
+  it('T11 — CONTROL: el listener con un usuario anonimo no enlaza ni restaura (R9-119)', async () => {
+    render(
+      <AuthProvider>
+        <Probe onReady={() => {}} />
+      </AuthProvider>,
+    );
+    mockCurrentUser = {uid: 'anon-tras-cerrar', isAnonymous: true};
+    flushListenerWith(mockCurrentUser);
+    await settle();
+
+    expect(sdk.logIn).not.toHaveBeenCalled();
+    expect(sdk.restorePurchases).not.toHaveBeenCalled();
+    expect(getLastKnownEntitlement()).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // R9-135 — el vecino que abre R9-119: RevenueCat queda quieto en la cuenta que
 // salio, y si el logIn de la que ENTRA falla, esta veria los extras de la
 // anterior en cada arranque. El AuthProvider y el servicio reales.

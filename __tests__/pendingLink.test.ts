@@ -32,6 +32,7 @@ const store = SecureStore as unknown as {
 const sdk = Purchases as unknown as {
   logIn: jest.Mock;
   __setCustomerInfo: (info: unknown) => void;
+  __setAppUserID: (id: string) => void;
   __reset: () => void;
 };
 const active = {
@@ -85,7 +86,9 @@ describe('R9-584 — pendingLink con el almacenamiento fallando', () => {
     // Ana tiene la ofrenda; entra Beto, su logIn sale bien y su respuesta
     // dice que no la tiene. logInAs borra el pendiente ANTES de procesar la
     // respuesta: si ese borrado lanzara, Beto seguiria viendo los extras de
-    // Ana durante este proceso.
+    // Ana durante este proceso. El SDK esta en ana, no en un $RCAnonymousID
+    // (ahi el restore silencioso de R9-135 N traeria lo del anonimo).
+    sdk.__setAppUserID('ana');
     sdk.__setCustomerInfo(active);
     __setApiKeyForTests('test-key');
     await initialize();
