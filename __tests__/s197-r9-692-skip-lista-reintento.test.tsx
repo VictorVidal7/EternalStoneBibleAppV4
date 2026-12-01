@@ -1610,12 +1610,14 @@ describe('R9-692 — el skip y la lista de reintento del primer push', () => {
 // decía. Arreglo de texto (decide el usuario): la pregunta lo dice, en los dos
 // idiomas, con el número y sin él (R9-265). Se lee el diálogo REAL en
 // pantalla, con el LanguageProvider real; el conteo no cambia.
+// S199, carril dI2: «pueden subirse», no «se suben»: en el borde de R9-268
+// (primer push ya hecho y sin lista de reintento) «Migrar» no sube nada.
 describe('R9-752 — la pregunta de «Migrar» dice que las filas pueden ser de otra cuenta', () => {
   const FRASES = {
     es: {
       inicio: 'Encontramos una cuenta de Google ya registrada.',
       otra: 'Pueden incluir datos de otra cuenta que usó este dispositivo.',
-      sube: 'Con «Migrar», también esos se suben a la cuenta con la que inicias sesión.',
+      sube: 'Con «Migrar», también esos pueden subirse a la cuenta con la que inicias sesión.',
       conNumero: 'Tienes 12 cambios locales en este dispositivo.',
       sinNumero: 'No pudimos contar los cambios locales de este dispositivo.',
       solo: JUST_SIGN_IN,
@@ -1623,7 +1625,7 @@ describe('R9-752 — la pregunta de «Migrar» dice que las filas pueden ser de 
     en: {
       inicio: 'We found an existing Google account.',
       otra: 'They may include data from another account that used this device.',
-      sube: 'With “Migrate”, that data is uploaded too, to the account you are signing in with.',
+      sube: 'With “Migrate”, that data may be uploaded too, to the account you are signing in with.',
       conNumero: 'You have 12 local changes on this device.',
       sinNumero: 'We could not count the local changes on this device.',
       solo: 'Just sign in',
@@ -1640,7 +1642,7 @@ describe('R9-752 — la pregunta de «Migrar» dice que las filas pueden ser de 
     ['en', 'con el número', false],
     ['en', 'sin el número (R9-265)', true],
   ] as const)(
-    '%s, %s: el almacén de Ana, Beto entra (cuenta nueva) y la pregunta dice que pueden ser datos de otra cuenta y que «Migrar» los sube',
+    '%s, %s: el almacén de Ana, Beto entra (cuenta nueva) y la pregunta dice que pueden ser datos de otra cuenta y que «Migrar» puede subirlos',
     async (lang, _caso, sinNumero) => {
       // Escrito en los dos: sin él, el provider toma el idioma del aparato.
       await AsyncStorage.setItem('@app_language', lang);
