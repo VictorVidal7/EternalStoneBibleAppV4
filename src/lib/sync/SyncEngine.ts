@@ -693,9 +693,10 @@ export class SyncEngine {
    * Two consequences are closed: the cursor does not reach disk then, and a
    * copy that comes down again drops the old entry it made stale
    * (`advanceCursor`, R9-255 in S199); and the bulk push is not taken as done
-   * (`runInitialBulkPush`). An edit made in that session still never goes
-   * up, and a delete made in it is lost (the next process takes the doc back
-   * from the cloud).
+   * (`runInitialBulkPush`). An edit made in that session that the server had
+   * not taken when the process died never goes up, and a delete made in it
+   * is lost the same way; if the doc's cloud copy is above the floor the next
+   * process reads from, that process takes it back from the cloud.
    * A queue that is not JSON reads the same every time: it is read as empty
    * (`parseQueue`).
    */
