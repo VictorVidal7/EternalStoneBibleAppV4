@@ -143,7 +143,7 @@ import {
   buildPassageReference,
 } from '@lib/reading/passageReference';
 import {hitSlopToMinTarget} from '@lib/a11y/touchTarget';
-import {contrastRatio} from '@lib/a11y/contrast';
+import {firstReadableInk, readableAccentInk} from '@/styles/readableInk';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useWindowDimensions} from 'react-native';
 
@@ -716,31 +716,21 @@ export default function VerseReadingScreen() {
   // that reaches 4.5:1 on the reading ground. `primary` alone measured 3.30
   // (forest light), 3.56 (sunset light), 3.41 (paper); `primaryDark` alone
   // falls to 3.08 on dark themes. `text` always clears it.
-  const accentInk =
-    [effectiveColors.primary, effectiveColors.primaryDark].find(c => {
-      try {
-        return contrastRatio(c, effectiveColors.background) >= 4.5;
-      } catch {
-        return false;
-      }
-    }) ?? effectiveColors.text;
+  const accentInk = readableAccentInk(
+    effectiveColors,
+    effectiveColors.background,
+  );
   // R9-755 — the speaker icon of the verse being read (no highlight
   // underneath) is what marks it: its text and number keep `text` (R9-728),
   // so it must reach 3:1 (WCAG 1.4.11) on the row. `audioHighlight` where it
   // does; else the accent ink. The legacy gold measured 2.00:1 on every
   // light app theme under «system».
-  const readIconInk = (() => {
-    try {
-      return contrastRatio(
-        effectiveColors.audioHighlight,
-        effectiveColors.background,
-      ) >= 3
-        ? effectiveColors.audioHighlight
-        : accentInk;
-    } catch {
-      return accentInk;
-    }
-  })();
+  const readIconInk = firstReadableInk(
+    [effectiveColors.audioHighlight],
+    effectiveColors.background,
+    accentInk,
+    3,
+  );
 
   // Whether the *reading* surface is dark. Drives the floating selection bar
   // so its `effectiveColors.text` stays legible when the reading theme
