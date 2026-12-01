@@ -1414,6 +1414,54 @@ describe('R9-664 — lo editado sin sesion con el dueño sin poder saberse', () 
     e.stop();
     await drain();
   });
+
+  // R9-740 (S198, P740b) — las dos claves de acuerdo en una cuenta que no es
+  // la última que entró (el reclamo siguiente y el borrado de la marca no
+  // llegaron): el dueño no se sabe, la misma regla que AuthContext.
+  it('R9-740 — las claves de acuerdo en Ana y la última cuenta es otra o «(deleted)»: se retiene; la última es Ana o no está escrita: es de Ana; ilegible dos veces: se retiene', async () => {
+    const LAST = '@auth_last_account_uid';
+    const ana = 'uid-740-ana';
+    const caso = async (ultima: string | null | 'ilegible') => {
+      await AsyncStorage.setItem(OWNER, ana);
+      await AsyncStorage.setItem(CLAIM, ana);
+      if (ultima === null || ultima === 'ilegible') {
+        await AsyncStorage.removeItem(LAST);
+      } else {
+        await AsyncStorage.setItem(LAST, ultima);
+      }
+      let lecturasFallidas = 0;
+      if (ultima === 'ilegible') {
+        getItemMock.mockImplementation(
+          async (k: string, ...rest: unknown[]) => {
+            if (k === LAST) {
+              lecturasFallidas += 1;
+              throw new Error('última ilegible');
+            }
+            return realGet(k, ...rest);
+          },
+        );
+      }
+      const cuenta = await new SyncEngine().queueAccount();
+      getItemMock.mockImplementation(realGet);
+      return ultima === 'ilegible' ? {cuenta, lecturasFallidas} : cuenta;
+    };
+    const res = {
+      otra: await caso('uid-740-beto'),
+      borrada: await caso('(deleted)'),
+      ella: await caso(ana),
+      sinEscribir: await caso(null),
+      ilegible: await caso('ilegible'),
+    };
+
+    // Sin la pieza: las cinco dan Ana (la última cuenta no se lee).
+    expect(res).toEqual({
+      otra: '(unknown)',
+      borrada: '(unknown)',
+      ella: ana,
+      sinEscribir: ana,
+      ilegible: {cuenta: '(unknown)', lecturasFallidas: 2},
+    });
+  });
 });
 
 describe('R9-38 — lo editado sin sesion', () => {

@@ -46,6 +46,7 @@ import {
   STORE_CLAIM_KEY,
   storeOwnerAccount,
 } from './localStoreOwner';
+import {LAST_ACCOUNT_KEY, lastAccountBelievesOwner} from './lastAccount';
 import type {
   ConflictChoice,
   ConflictRecord,
@@ -1664,6 +1665,14 @@ export class SyncEngine {
    * account's `start()` takes what is held on its own: the next sign-in asks
    * (`AuthContext`, the unknown owner), and the answer decides (see
    * `adoptHeldWrites`).
+   *
+   * R9-740 (S198) — nor when the two keys agree on an account that is not
+   * the last one that signed in here (`LAST_ACCOUNT_KEY`, the rule of
+   * `AuthContext`, shared): the next account's claim and the removal of the
+   * marker were refused, and the keys still name the account before. What
+   * was edited with no session after that account left was queued for the
+   * one before, and went up to it with «Solo iniciar sesión». Held now, as
+   * with the keys apart; unreadable, too.
    */
   private async loadStoreOwner(): Promise<string | null> {
     if (this.storeOwner !== undefined) return this.storeOwner;
@@ -1676,6 +1685,16 @@ export class SyncEngine {
           claimed !== null && claimed !== marker
             ? HELD_WRITES_ACCOUNT
             : storeOwnerAccount(marker);
+        if (
+          owner !== null &&
+          owner !== HELD_WRITES_ACCOUNT &&
+          !lastAccountBelievesOwner(
+            owner,
+            await AsyncStorage.getItem(LAST_ACCOUNT_KEY),
+          )
+        ) {
+          owner = HELD_WRITES_ACCOUNT;
+        }
         break;
       } catch (err) {
         if (this.storeOwner !== undefined) return this.storeOwner;

@@ -949,13 +949,33 @@ describe('R9-692 — el skip y la lista de reintento del primer push', () => {
   // Beto era reconocido no se le preguntaba. La última cuenta que entró
   // (Carla) dice que ese acuerdo de las dos claves no es de fiar.
   const ULTIMA = '@auth_last_account_uid';
+  const RETENIDO = '(unknown)';
+
+  /** S198 (P740b) — sin sesión se edita una nota: a nombre de quién espera en
+   *  la cola (vacío: no se encoló). */
+  async function editaSinSesion(): Promise<string[]> {
+    const ns = {text: 'editada sin sesion', updatedAt: Date.now()};
+    mockLocalNotes.set('note-sinsesion', ns);
+    app.engine!.queueWrite('notes', 'note-sinsesion', ns);
+    await settle();
+    return app
+      .engine!.__getQueueForTests()
+      .filter(q => q.id === 'note-sinsesion')
+      .map(q => q.uid);
+  }
+
+  const retenidos = () =>
+    app.engine!.__getQueueForTests().filter(q => q.uid === RETENIDO).length;
 
   /** D6 con el `removeItem` de las dos claves rechazado también, hasta que
-   *  Beto vuelve en un proceso nuevo y responde `respuesta`. */
+   *  Beto vuelve en un proceso nuevo y responde `respuesta`. `sinSesion`
+   *  (S198, P740b): en ese proceso, antes de que Beto entre, se edita una
+   *  nota sin sesión. */
   async function c8(
     reconocido: boolean,
     respuesta: string,
     sale: 'signOut' | 'borra' = 'signOut',
+    sinSesion = false,
   ) {
     mockGoogleId = 'g-beto';
     await AsyncStorage.removeItem(OWNER);
@@ -1012,12 +1032,14 @@ describe('R9-692 — el skip y la lista de reintento del primer push', () => {
     await rehydrate();
     await settle();
     if (!reconocido) await AsyncStorage.removeItem(CUENTAS);
+    const cola = sinSesion ? await editaSinSesion() : null;
     mockGoogleId = 'g-beto';
     const marca = mockPushes.length;
     const visto = await entra(screen, BETO, respuesta);
     const res = {
       vistoCarla,
       enDisco,
+      ...(sinSesion ? {cola, retenidos: retenidos()} : {}),
       visto,
       ...(await disco()),
       suben: subidasA(BETO, marca),
@@ -1227,4 +1249,279 @@ describe('R9-692 — el skip y la lista de reintento del primer push', () => {
       marca: '(deleted)',
     });
   }, 60000);
+
+  // S198, carril P740b — el residuo de R9-740 en el motor: en el estado c8,
+  // tras salir Carla y antes de que Beto vuelva, una nota editada sin sesión
+  // se encolaba a nombre de Beto (el motor leía solo las dos claves, que
+  // dicen «Beto») y subía a Beto con «Solo iniciar sesión», reconocido o no.
+  // Con la regla de la última cuenta (la misma de AuthContext), el dueño es
+  // desconocido: se retiene (R9-664) y lo decide la respuesta de Beto.
+  it.each([
+    ['c8 (N2): Beto no reconocido', false, 'signOut'],
+    ['P3 (revisor de N6): Beto reconocido', true, 'signOut'],
+    ['c8 con el borrado de la cuenta de Carla', true, 'borra'],
+  ] as const)(
+    'R9-740 en el motor, %s: lo editado sin sesión tras Carla se retiene, y con «Solo iniciar sesión» no sube a Beto',
+    async (_caso, reconocido, sale) => {
+      // Sin la pieza: cola ['anon-beto'] y suben ['note-sinsesion'].
+      expect(await c8(reconocido, JUST_SIGN_IN, sale, true)).toEqual({
+        vistoCarla: JUST_SIGN_IN,
+        enDisco: {
+          marca: BETO,
+          reclamo: BETO,
+          ultima: sale === 'borra' ? '(deleted)' : CARLA,
+        },
+        cola: [RETENIDO],
+        retenidos: 0,
+        visto: JUST_SIGN_IN,
+        flag: 'skip',
+        reintento: '["notes"]',
+        suben: [],
+      });
+    },
+    60000,
+  );
+
+  it('R9-740 en el motor, P3 con «Migrar»: lo editado sin sesión tras Carla sube a Beto con el resto del almacén', async () => {
+    const res = await c8(true, MIGRATE, 'signOut', true);
+    // Sin la pieza: cola ['anon-beto'] (sube igual).
+    expect({...res, suben: [...res.suben].sort()}).toEqual({
+      vistoCarla: JUST_SIGN_IN,
+      enDisco: {marca: BETO, reclamo: BETO, ultima: CARLA},
+      cola: [RETENIDO],
+      retenidos: 0,
+      visto: MIGRATE,
+      flag: '2',
+      reintento: null,
+      suben: [...TODAS, 'note-carla', 'note-sinsesion'].sort(),
+    });
+  }, 60000);
+
+  // Los controles: el almacén es de Beto y nada dice lo contrario. Lo editado
+  // sin sesión espera a Beto, y sube cuando vuelve, sin pregunta. Su primer
+  // push ya se hizo: lo que sube es solo lo de la cola.
+  it.each([
+    [
+      'dos cuentas legítimas (P4): Carla entró y salió; Beto tomó el almacén',
+      'p4',
+    ],
+    [
+      'la misma cuenta que vuelve, con la última cuenta escrita (ella)',
+      'misma',
+    ],
+    [
+      'la misma cuenta, en un teléfono de antes de la clave (sin última cuenta)',
+      'viejo',
+    ],
+  ] as const)(
+    'R9-740 en el motor (control), %s: lo editado sin sesión espera a Beto y sube sin pregunta',
+    async (_caso, modo) => {
+      await AsyncStorage.removeItem(OWNER);
+      if (modo === 'p4') mockCurrentUser = {uid: CARLA, isAnonymous: true};
+      let screen = launch();
+      await rehydrate();
+      await settle();
+      if (modo === 'p4') {
+        mockGoogleId = 'g-carla';
+        await nueva(screen);
+        await act(async () => {
+          await app.auth!.signOut();
+        });
+        await settle();
+        mockCurrentUser = {uid: BETO, isAnonymous: true};
+        await rehydrate();
+        await settle();
+      }
+      mockGoogleId = 'g-beto';
+      const vistoBeto = await nueva(screen, MIGRATE);
+      await act(async () => {
+        await app.auth!.signOut();
+      });
+      await settle();
+      kill(screen);
+      if (modo === 'viejo') await AsyncStorage.removeItem(ULTIMA);
+      mockCurrentUser = {uid: 'anon-3', isAnonymous: true};
+      screen = launch();
+      await rehydrate();
+      await settle();
+      const ultima = await AsyncStorage.getItem(ULTIMA);
+      const cola = await editaSinSesion();
+      const marca = mockPushes.length;
+      const visto = await entra(screen, BETO, JUST_SIGN_IN);
+      const res = {
+        vistoBeto,
+        ultima,
+        cola,
+        visto,
+        suben: subidasA(BETO, marca),
+        retenidos: retenidos(),
+      };
+      screen.unmount();
+      expect(res).toEqual({
+        vistoBeto: modo === 'p4' ? MIGRATE : 'nada',
+        ultima: modo === 'viejo' ? null : BETO,
+        cola: [BETO],
+        visto: 'nada',
+        suben: ['note-sinsesion'],
+        retenidos: 0,
+      });
+    },
+    60000,
+  );
+
+  it('R9-740 en el motor (control): instalación nueva: lo editado sin sesión no espera a nadie, y el primer inicio de Beto lo sube con lo local', async () => {
+    await AsyncStorage.removeItem(OWNER);
+    const screen = launch();
+    await rehydrate();
+    await settle();
+    const cola = await editaSinSesion();
+    mockGoogleId = 'g-beto';
+    const visto = await nueva(screen);
+    const res = {
+      cola,
+      visto,
+      suben: [...subidasA(BETO)].sort(),
+      retenidos: retenidos(),
+    };
+    screen.unmount();
+    expect(res).toEqual({
+      cola: [],
+      visto: 'nada',
+      suben: [...TODAS, 'note-sinsesion'].sort(),
+      retenidos: 0,
+    });
+  }, 60000);
+
+  // S198, revisor de P740, hallazgo #1 (P3) — la ventana: Carla reclama el
+  // almacén (claves en Carla) y el proceso muere antes de escribir la última
+  // cuenta y el registro (aquí: el disco rechaza esas dos escrituras). El
+  // proceso siguiente restaura la sesión de Carla, que reclama otra vez; Carla
+  // sale. Con la sesión restaurada sin escribir la última cuenta (Beto), las
+  // claves en Carla no se creían: Beto, reconocido, recibía la pregunta de
+  // dueño desconocido en vez del aviso «no se suman», y con «Migrar» su lista
+  // subía las 12 del almacén de Carla; Carla era preguntada como desconocida y
+  // con «Solo» su propia lista no subía. Lo mismo que `main`, con la última
+  // cuenta escrita también tras el reclamo de la sesión restaurada.
+  it.each([
+    ['Beto (otra cuenta, reconocido) responde «Migrar»', 'beto', MIGRATE],
+    ['Beto (otra cuenta, reconocido) responde «Solo»', 'beto', JUST_SIGN_IN],
+    ['Carla (la dueña) responde «Solo»', 'carla', JUST_SIGN_IN],
+  ] as const)(
+    'R9-740, la ventana con la sesión restaurada: %s; como main',
+    async (_caso, quien, respuesta) => {
+      const DESCONOCIDO = /No pudimos comprobar/;
+      const flagDe = async (uid: string) => ({
+        flag: await AsyncStorage.getItem(`@sync_first_push_done:${uid}`),
+        lista: await AsyncStorage.getItem(`@sync_first_push_retry:${uid}`),
+      });
+      mockGoogleId = 'g-beto';
+      await AsyncStorage.removeItem(OWNER);
+      let screen = launch();
+      await rehydrate();
+      await settle();
+      mockPullFalla = quien === 'beto';
+      await act(async () => {
+        await app.auth!.signInWithGoogle();
+      });
+      await settle();
+      mockPullFalla = false;
+      await act(async () => {
+        await app.auth!.signOut();
+      });
+      await settle();
+      mockCurrentUser = {uid: 'anon-2', isAnonymous: true};
+      await rehydrate();
+      await settle();
+      const mSet = AsyncStorage.setItem as unknown as jest.Mock;
+      const impl = mSet.getMockImplementation()!;
+      mSet.mockImplementation(async (k: string, v: string) => {
+        if (k === ULTIMA || k === CUENTAS) throw new Error('disco');
+        return impl(k, v);
+      });
+      mockGoogleId = 'g-carla';
+      mockPullFalla = true;
+      const vistoCarla = await entra(screen, CARLA, MIGRATE);
+      mSet.mockImplementation(impl);
+      kill(screen);
+      // El proceso siguiente: la sesión de Carla se restaura, y Carla sale.
+      mockCurrentUser = {uid: CARLA, isAnonymous: false};
+      screen = launch();
+      await rehydrate();
+      await settle();
+      await act(async () => {
+        await app.auth!.signOut();
+      });
+      await settle();
+      mockPullFalla = false;
+      kill(screen);
+      mockCurrentUser = {uid: 'anon-3', isAnonymous: true};
+      screen = launch();
+      await rehydrate();
+      await settle();
+      const uid = quien === 'carla' ? CARLA : BETO;
+      mockGoogleId = quien === 'carla' ? 'g-carla' : 'g-beto';
+      const enDisco = {
+        marca: await AsyncStorage.getItem(OWNER),
+        ultima: await AsyncStorage.getItem(ULTIMA),
+      };
+      const antes = await flagDe(uid);
+      const marca = mockPushes.length;
+      // `entra`, mirando además si la pregunta es la del dueño desconocido.
+      mockLinkWithCredential.mockImplementationOnce(async () => {
+        throw Object.assign(new Error('in use'), {
+          code: 'auth/credential-already-in-use',
+        });
+      });
+      mockSignInWithCredential.mockImplementationOnce(async () => {
+        mockCurrentUser = {uid, isAnonymous: false};
+        mockAuthListeners.forEach(l => l(mockCurrentUser));
+        return {user: mockCurrentUser};
+      });
+      const signIn = tapSignIn();
+      signIn.catch(() => {});
+      await settle();
+      const pregunta = screen.queryByText(JUST_SIGN_IN) !== null;
+      const desconocido = screen.queryByText(DESCONOCIDO) !== null;
+      const aviso = screen.queryByText(NO_SE_SUMAN) !== null;
+      if (pregunta) await answer(screen, respuesta);
+      if (aviso) await answer(screen, 'OK');
+      await act(async () => {
+        await signIn;
+      });
+      await settle();
+      const res = {
+        vistoCarla,
+        enDisco,
+        antes,
+        visto: pregunta ? respuesta : aviso ? 'aviso' : 'nada',
+        desconocido,
+        despues: await flagDe(uid),
+        suben: subidasA(uid, marca),
+      };
+      screen.unmount();
+      // Sin la pieza: ultima BETO; los tres ven la pregunta del dueño
+      // desconocido; Beto con «Migrar» sube las 12 (flag '2', sin lista);
+      // Beto con «Solo» queda igual (skip); Carla con «Solo» no sube su lista
+      // (skip, la lista se queda).
+      expect(res).toEqual({
+        vistoCarla: MIGRATE,
+        enDisco: {marca: CARLA, ultima: CARLA},
+        antes: {flag: '2', lista: '["notes"]'},
+        ...(quien === 'beto'
+          ? {
+              visto: 'aviso',
+              desconocido: false,
+              despues: {flag: 'skip', lista: '["notes"]'},
+              suben: [],
+            }
+          : {
+              visto: JUST_SIGN_IN,
+              desconocido: false,
+              despues: {flag: '2', lista: null},
+              suben: TODAS,
+            }),
+      });
+    },
+    60000,
+  );
 });
