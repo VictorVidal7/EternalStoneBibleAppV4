@@ -18848,5 +18848,124 @@ describe('S199 (R9-705 / R9-255) — la cola sin leer toda la sesión, y el proc
       }).toEqual({nube: {n1: 'del otro'}, disco: [ajena]});
       e2.stop();
     });
+
+    const retenidos = (uid: string) =>
+      realGet(unsettledStorageKey('test', uid)) as Promise<string | null>;
+
+    it.each([
+      ['C1', 'c1', COLGADA, false],
+      ['C3', 'c3', FALLAN, false],
+      ['C1, y el siguiente lee tarde', 'c1t', COLGADA, true],
+    ])(
+      '%s: un retenido bajo el cursor que se aplica y se suelta en la sesión que muere sigue en la lista del disco, y la entrada vieja no sube',
+      async (_t, tag, lecturas, tarde) => {
+        const uid = `uid-s199-b-${tag}`;
+        const T = Date.now() - 3 * HORA;
+        const made = await sembrar(uid, T, [['n1', 'vieja', T - 2 * HORA]]);
+        // Retenido antes en T - 1 h, con la copia del otro ya en la nube.
+        await AsyncStorage.setItem(
+          unsettledStorageKey('test', uid),
+          JSON.stringify({n1: T - HORA}),
+        );
+        fireRemote(uid, [copia('n1', 'del otro', T - HORA)]);
+        await procesoQueMuere({
+          uid,
+          adapter: made.adapter,
+          lecturas,
+          op: () => fireRemote(uid, [copia('doc-b', 'b', T + HORA)]),
+        });
+        const antes = {
+          retenidos: await retenidos(uid),
+          local: made.localStore.get('n1')?.value ?? null,
+        };
+        const desde = mockDocSets.length;
+        const {e2, local} = tarde
+          ? await procesoSiguienteTarde(uid, made.localStore, TARDE)
+          : await procesoSiguiente(uid, made.localStore, material);
+        expect({
+          antes,
+          nube: await nube(uid, ['n1']),
+          local: local.get('n1')?.value ?? null,
+          subidas: subidasDesde(uid, desde),
+          disco: await realGet(QUEUE),
+          retenidos: await retenidos(uid),
+        }).toEqual({
+          // Sin el arreglo: la lista borrada del disco, y la nube «vieja».
+          antes: {
+            retenidos: JSON.stringify({n1: T - HORA}),
+            local: 'del otro',
+          },
+          nube: {n1: 'del otro'},
+          local: 'del otro',
+          subidas: [],
+          disco: '[]',
+          // Con la cola leída, el doc re-bajado se suelta, y la lista se
+          // escribe. Re-bajado con la cola todavía sin leer, se suelta en
+          // memoria y sigue en el disco hasta la próxima escritura de la lista
+          // (lo que se paga: el arranque siguiente lo vuelve a leer).
+          retenidos: tarde ? JSON.stringify({n1: T - HORA}) : null,
+        });
+        e2.stop();
+      },
+    );
+
+    it('un conflicto retenido bajo el cursor que se resuelve («la del otro») con la cola sin leer sigue en la lista del disco, y la edición vieja no sube tras morir', async () => {
+      const uid = 'uid-s199-b-conflicto';
+      const T = Date.now() - 3 * HORA;
+      const made = await sembrar(uid, T, [['n1', 'mía', T - HORA - MIN]]);
+      // Un conflicto retenido de un proceso anterior (R9-160), en T - 1 h.
+      await AsyncStorage.setItem(
+        unsettledStorageKey('test', uid),
+        JSON.stringify({n1: T - HORA}),
+      );
+      await AsyncStorage.setItem(
+        `@sync_conflicted_test:${uid}`,
+        JSON.stringify(['n1']),
+      );
+      fireRemote(uid, [copia('n1', 'del otro', T - HORA)]);
+      let visto = 0;
+      await procesoQueMuere({
+        uid,
+        adapter: made.adapter,
+        lecturas: COLGADA,
+        op: async e => {
+          const cs = e.__getConflictsForTests();
+          visto = cs.length;
+          await e.resolveConflict(cs[0].id, 'keepTheirs');
+          await drain();
+          fireRemote(uid, [copia('doc-b', 'b', T + HORA)]);
+        },
+      });
+      expect(visto).toBe(1);
+      const antes = {
+        retenidos: await retenidos(uid),
+        local: made.localStore.get('n1')?.value ?? null,
+      };
+      const desde = mockDocSets.length;
+      const {e2, local} = await procesoSiguiente(
+        uid,
+        made.localStore,
+        material,
+      );
+      expect({
+        antes,
+        nube: await nube(uid, ['n1']),
+        local: local.get('n1')?.value ?? null,
+        subidas: subidasDesde(uid, desde),
+        conflictos: e2.__getConflictsForTests().length,
+      }).toEqual({
+        // Sin el arreglo: la lista borrada, y la nube «mía» (elegida «la del
+        // otro»).
+        antes: {
+          retenidos: JSON.stringify({n1: T - HORA}),
+          local: 'del otro',
+        },
+        nube: {n1: 'del otro'},
+        local: 'del otro',
+        subidas: [],
+        conflictos: 0,
+      });
+      e2.stop();
+    });
   });
 });

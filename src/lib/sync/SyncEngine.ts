@@ -1045,6 +1045,20 @@ export class SyncEngine {
    *  its lowest held doc: after a restart, the cursor is all there is. */
   private unsettledUnsaved = new Set<string>();
   /**
+   * R9-255 (S199) — per collection, the held docs that left the set while
+   * the queue was unread, at the clock they were held at. They stay in the
+   * set on disk (`saveUnsettled`) as the cursor stays where it was (see
+   * `advanceCursor`): the copy that settled one was applied over an entry on
+   * disk dropped in memory only (`queueTouched`), and a process that died
+   * there left that entry to go up after the restart. Taken off the set, the
+   * next attach no longer read the doc again, and nothing dropped it (the
+   * cursor was already past the copy). Kept, the doc comes down again and
+   * drops it (`applyRemoteChangeNow`, R9-255). The set on disk catches up
+   * with its first write once the queue is read; until then, a restart reads
+   * those docs again (reads, never fewer).
+   */
+  private unsettledKept = new Map<string, Map<string, number>>();
+  /**
    * R9-595 — per collection, the docs whose remote copy failed to apply
    * (R9-128). A failure holds the doc, and the next attach delivers it again
    * with everything after it; one that fails every time did that for good.
@@ -1373,6 +1387,7 @@ export class SyncEngine {
     this.cursors.clear();
     this.unsettled.clear();
     this.unsettledUnsaved.clear();
+    this.unsettledKept.clear();
     this.applyFails.clear();
     this.applyFailsDirty.clear();
     this.applyFailsUnread.clear();
@@ -3249,7 +3264,7 @@ export class SyncEngine {
       unsettledChanged = true;
     };
     const settle = (id: string) => {
-      if (this.unsettledOf(adapter.collection).delete(id)) {
+      if (this.releaseHeld(adapter.collection, id)) {
         unsettledChanged = true;
       }
       // R9-193 — its own stamps go with it, unless its conflict still waits
@@ -4395,6 +4410,23 @@ export class SyncEngine {
     return held;
   }
 
+  /** Take `id` off `collection`'s unsettled set; with the queue unread it
+   *  stays in the set on disk (see `unsettledKept`). */
+  private releaseHeld(collection: string, id: string): boolean {
+    const held = this.unsettledOf(collection).get(id);
+    if (!held) return false;
+    this.unsettledOf(collection).delete(id);
+    if (this.queueUnread) {
+      let kept = this.unsettledKept.get(collection);
+      if (!kept) {
+        kept = new Map();
+        this.unsettledKept.set(collection, kept);
+      }
+      kept.set(id, held.updatedAt);
+    }
+    return true;
+  }
+
   /** The lowest `updatedAt` held for `collection`, Infinity if none. */
   private lowestUnsettled(collection: string): number {
     let lowest = Number.POSITIVE_INFINITY;
@@ -4600,14 +4632,20 @@ export class SyncEngine {
     // Both payloads are taken NOW: after the first `await`, a `stop()` may
     // have handed the in-memory set to the next session.
     const held = [...this.unsettledOf(collection)];
-    const heldAt = Object.fromEntries(held.map(([id, h]) => [id, h.updatedAt]));
+    // R9-255 (S199) — and, with the queue unread, the ones released meanwhile
+    // (see `unsettledKept`). Read, the set on disk is the one in memory.
+    if (!this.queueUnread) this.unsettledKept.delete(collection);
+    const heldAt: Record<string, number> = {
+      ...Object.fromEntries(this.unsettledKept.get(collection) ?? []),
+      ...Object.fromEntries(held.map(([id, h]) => [id, h.updatedAt])),
+    };
     const conflicted = held.filter(([, h]) => h.conflict).map(([id]) => id);
     const reread = held.filter(([, h]) => h.reread).map(([id]) => id);
     let saved = false;
     if (uid) {
       try {
         const key = unsettledStorageKey(collection, uid);
-        if (held.length === 0) {
+        if (Object.keys(heldAt).length === 0) {
           await AsyncStorage.removeItem(key);
         } else {
           await AsyncStorage.setItem(key, JSON.stringify(heldAt));
@@ -5451,7 +5489,7 @@ export class SyncEngine {
     // below it. Only THIS doc: another pending conflict of the collection
     // stays held, even though the cursor below may jump to "now" (keepMine,
     // merge) — before the unsettled set, that jump buried it.
-    if (this.unsettledOf(conflict.collection).delete(conflict.docId)) {
+    if (this.releaseHeld(conflict.collection, conflict.docId)) {
       void this.saveUnsettled(conflict.collection, uid, isCurrent);
     }
 
