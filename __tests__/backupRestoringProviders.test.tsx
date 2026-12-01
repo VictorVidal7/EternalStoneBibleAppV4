@@ -642,6 +642,126 @@ describe('R9-284: ReadingPlanProgressContext', () => {
     },
   );
 
+  const prov = (n: number) =>
+    Object.fromEntries(
+      Array.from({length: n}, (_, i) => [`20:${i + 1}`, true as const]),
+    );
+
+  it.each([
+    ['la memoria tenia menos leidos', 'multiSet en vuelo'],
+    ['la memoria tenia menos leidos', 'turno'],
+    ['la memoria tenia mas leidos', 'multiSet en vuelo'],
+    ['la memoria tenia mas leidos', 'turno'],
+  ] as const)(
+    'un reinicio en la ventana no quita los leidos restaurados si gana la entrada restaurada (%s, %s)',
+    async (memoria, caso) => {
+      // El respaldo trae proverbs-month con 1 a 5 y Proverbios 1 a 5 y
+      // Mateo 1 leidos. En disco, proverbs-month con el dia 1 y Proverbios 1
+      // leido, o con 1 a 6 y Proverbios 1 a 6. Durante el respaldo se
+      // reinicia proverbs-month y despues se lee Proverbios 7 (el lector
+      // completa su dia 7).
+      const menos = memoria === 'la memoria tenia menos leidos';
+      AS.__INTERNAL_MOCK_STORAGE__['@reading_plan_progress'] = JSON.stringify({
+        'proverbs-month': {
+          completedDays: menos ? [1] : [1, 2, 3, 4, 5, 6],
+          startedAt: R,
+        },
+      });
+      AS.__INTERNAL_MOCK_STORAGE__['@reading_plan_read_chapters'] =
+        JSON.stringify(prov(menos ? 1 : 6));
+      render(
+        <ReadingPlanProgressProvider>
+          <Capture />
+        </ReadingPlanProgressProvider>,
+      );
+      await vueltas();
+      const {pedidoAlEditar} = await respaldoConEdicion(
+        caso,
+        respaldo(
+          {
+            readingPlanProgress: {
+              'proverbs-month': {completedDays: [1, 2, 3, 4, 5], startedAt: R},
+            },
+            readingPlanReadChapters: {...prov(5), '40:1': true},
+          },
+          {},
+        ),
+        async () => {
+          await plan!.restartPlan('proverbs-month');
+          await plan!.markChapterRead(20, 7);
+        },
+      );
+      await vueltas();
+
+      // Las bajas del reinicio se ponian aunque ganara la entrada
+      // restaurada: quedaba proverbs-month con 1 a 5 y, de lo leido, solo
+      // Mateo 1 (y Proverbios 2 a 5 si la memoria no los tenia).
+      const leidos = {...prov(5), '40:1': true, '20:7': true};
+      expect({
+        pedidoAlEditar,
+        progreso: JSON.parse(disco('@reading_plan_progress')!),
+        leidos: JSON.parse(disco('@reading_plan_read_chapters')!),
+        pantalla: [1, 5, 6, 7].map(c => plan!.isChapterRead(20, c)),
+      }).toEqual({
+        pedidoAlEditar: caso === 'multiSet en vuelo', // CONTROL: la ventana del caso
+        progreso: {
+          'proverbs-month': {completedDays: [1, 2, 3, 4, 5], startedAt: R},
+        },
+        leidos,
+        pantalla: [true, true, false, true],
+      });
+    },
+  );
+
+  it.each(['multiSet en vuelo', 'turno'] as const)(
+    'un reinicio en la ventana quita los leidos si queda la entrada editada (%s)',
+    async caso => {
+      // En disco, proverbs-month con 1 y 2, y Proverbios 1 y 2 y Mateo 1
+      // leidos; el respaldo no trae planes ni leidos. Durante el respaldo se
+      // lee Proverbios 3, se reinicia proverbs-month y se lee Proverbios 1
+      // (el lector completa su dia 1).
+      AS.__INTERNAL_MOCK_STORAGE__['@reading_plan_progress'] = JSON.stringify({
+        'proverbs-month': {completedDays: [1, 2], startedAt: R},
+      });
+      AS.__INTERNAL_MOCK_STORAGE__['@reading_plan_read_chapters'] =
+        JSON.stringify({...prov(2), '40:1': true});
+      render(
+        <ReadingPlanProgressProvider>
+          <Capture />
+        </ReadingPlanProgressProvider>,
+      );
+      await vueltas();
+      await respaldoConEdicion(
+        caso,
+        respaldo({}, {chapterProgressMap: {John: {'3': 100}}}),
+        async () => {
+          await plan!.markChapterRead(20, 3);
+          await plan!.restartPlan('proverbs-month');
+          await plan!.markChapterRead(20, 1);
+        },
+      );
+      await vueltas();
+
+      // Sin recordar las bajas de la ventana, la recarga traia Proverbios 2
+      // leido y Proverbios 3 quedaba leido: el plan reiniciado volvia a
+      // completar sus dias 2 y 3 con la lectura siguiente.
+      expect({
+        progreso: JSON.parse(disco('@reading_plan_progress')!),
+        leidos: JSON.parse(disco('@reading_plan_read_chapters')!),
+        pantalla: [1, 2, 3].map(c => plan!.isChapterRead(20, c)),
+      }).toEqual({
+        progreso: {
+          'proverbs-month': {
+            completedDays: [1],
+            startedAt: expect.not.stringMatching(R),
+          },
+        },
+        leidos: {'20:1': true, '40:1': true},
+        pantalla: [true, false, false],
+      });
+    },
+  );
+
   it.each(['multiSet en vuelo', 'turno'] as const)(
     'con otra duracion en el respaldo, los dias marcados no se ponen (%s)',
     async caso => {

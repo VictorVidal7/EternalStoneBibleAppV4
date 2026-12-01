@@ -368,6 +368,8 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
   const heldRef = useRef<{
     progress: Map<string, HeldPlan>;
     read: Map<string, true | null>;
+    /** Per plan, the chapters its `restartPlan` removed (null in `read`). */
+    restarts: Map<string, Set<string>>;
   } | null>(null);
 
   const hydrateFromStorage = useCallback(async (): Promise<boolean> => {
@@ -442,23 +444,32 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
     }
   }, []);
 
-  const persistRead = useCallback((next: ReadChaptersMap) => {
-    const prev = readChaptersRef.current;
-    readChaptersRef.current = next;
-    setReadChapters(next);
-    const held = heldRef.current?.read;
-    if (held) {
-      for (const k of new Set([...Object.keys(prev), ...Object.keys(next)])) {
-        if (!prev[k] !== !next[k]) held.set(k, next[k] ? true : null);
+  const persistRead = useCallback(
+    (next: ReadChaptersMap, restartOf?: string) => {
+      const prev = readChaptersRef.current;
+      readChaptersRef.current = next;
+      setReadChapters(next);
+      const held = heldRef.current;
+      if (held) {
+        for (const k of new Set([...Object.keys(prev), ...Object.keys(next)])) {
+          if (!prev[k] === !next[k]) continue;
+          held.read.set(k, next[k] ? true : null);
+          // Read again later, it is `true` in `read`: laid whoever wins.
+          if (!next[k] && restartOf) {
+            const keys = held.restarts.get(restartOf) ?? new Set<string>();
+            held.restarts.set(restartOf, keys.add(k));
+          }
+        }
+        return;
       }
-      return;
-    }
-    AsyncStorage.setItem(READ_CHAPTERS_KEY, JSON.stringify(next)).catch(err =>
-      logger.error('Could not save read chapters', err as Error, {
-        component: 'ReadingPlanProgress',
-      }),
-    );
-  }, []);
+      AsyncStorage.setItem(READ_CHAPTERS_KEY, JSON.stringify(next)).catch(err =>
+        logger.error('Could not save read chapters', err as Error, {
+          component: 'ReadingPlanProgress',
+        }),
+      );
+    },
+    [],
+  );
 
   useEffect(
     () =>
@@ -472,9 +483,11 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
           // maps from before the backup, with what changed, over what was
           // restored.
           if (!read || !held) return;
+          const kept = new Set<string>();
           if (held.progress.size > 0) {
             const next = {...progressRef.current};
             for (const [id, rec] of held.progress) {
+              if (editedStands(next[id], rec)) kept.add(id);
               const entry = layHeldPlan(id, next[id], rec);
               if (entry) next[id] = entry;
               else delete next[id];
@@ -482,10 +495,19 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
             void persist(next);
           }
           if (held.read.size > 0) {
+            // A restart's removals stand with its edited entry only: where
+            // the restored entry stands, so do its restored read chapters.
+            const vetoed = new Set<string>();
+            for (const [id, keys] of held.restarts) {
+              if (!kept.has(id)) for (const k of keys) vetoed.add(k);
+            }
+            for (const [id, keys] of held.restarts) {
+              if (kept.has(id)) for (const k of keys) vetoed.delete(k);
+            }
             const next = {...readChaptersRef.current};
             for (const [k, v] of held.read) {
               if (v) next[k] = v;
-              else delete next[k];
+              else if (!vetoed.has(k)) delete next[k];
             }
             persistRead(next);
           }
@@ -496,7 +518,11 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
   useEffect(
     () =>
       subscribeBackupRestoring(() => {
-        heldRef.current ??= {progress: new Map(), read: new Map()};
+        heldRef.current ??= {
+          progress: new Map(),
+          read: new Map(),
+          restarts: new Map(),
+        };
       }),
     [],
   );
@@ -846,7 +872,7 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
       }
       const nextRead = {...readChaptersRef.current};
       for (const key of keysToClear) delete nextRead[key];
-      persistRead(nextRead);
+      persistRead(nextRead, planId);
 
       const next: PlanProgress = {
         ...current,
