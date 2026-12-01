@@ -284,6 +284,80 @@ async function knownAccountUid(
   }
 }
 
+/**
+ * R9-692 (S197, N6) — the neighbour S3 left: a store of nobody (neither key
+ * written) whose first account's claim the disk refused, both keys, stayed
+ * nobody's. That account (Carla) wrote rows into it all the same, and in a
+ * new process (no claims in memory) the next new account (Beto) read
+ * «first sign-in, don't ask»: his bulk push took Carla's private note. There
+ * is no marker to remove (S3's trace), and a third key is one more write to a
+ * disk that just refused two. The trace is one already written, after the
+ * claim, by every Google sign-in: this record. Nobody's store and an account
+ * other than `returning` signed in here: someone's whose claim never landed,
+ * an unknown owner, so the sign-in asks. A fresh phone has no record: its
+ * first sign-in still asks nothing; nor does the only account that signed in
+ * here, coming back. Unreadable: asked (in doubt, ask). What it does not
+ * cover: the record refused too, or a sign-in with no Google id.
+ */
+async function signedInHereBefore(returning: string | null): Promise<boolean> {
+  try {
+    for (const uid of (await readGoogleAccountUids()).values()) {
+      if (uid !== returning) return true;
+    }
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * R9-740 (S198) — the neighbour of S3 that its removal does not reach: the
+ * next account's claim (Carla's) refused, both keys, AND the removal of the
+ * marker refused. In a new process the two keys still agree on Beto, and the
+ * disk was believed: asked or not (R9-268), the retry list Beto had left
+ * uploaded Carla's private note into his cloud, after «Solo iniciar sesión»
+ * too (R9-692, `knownOwner`). `@auth_google_account_uids` cannot tell: it has
+ * no order, and a phone where Carla and then Beto signed in, all of it on
+ * disk, is the same record. This key is the order: the uid of the last
+ * account that signed in here, written after its claim, by every Google
+ * sign-in (with or without a Google id). The keys agreeing on an account
+ * that is not the last one in: a later claim never landed, an unknown owner,
+ * and the sign-in asks. Not written (a phone from before it): no rule.
+ * Unreadable: asked (in doubt, ask, as R9-158). A deleted account leaves
+ * `(deleted)`, not its uid: nobody signs in as it again, and a deletion whose
+ * claim was refused as well still leaves the order behind. It stays on the
+ * device (not in the backup). What it does not cover: a disk that refuses
+ * this write too (D11's limit); a process that dies between the claim and
+ * this write leaves the previous account here, and the rightful owner is
+ * asked once.
+ */
+const LAST_ACCOUNT_KEY = '@auth_last_account_uid';
+
+/** Best-effort, never throws: `uid` (or `(deleted)`) is the last one in. */
+async function rememberLastAccount(uid: string): Promise<void> {
+  try {
+    await AsyncStorage.setItem(LAST_ACCOUNT_KEY, uid);
+  } catch (err) {
+    logger.warn('AuthProvider: could not record the last account', {
+      component: 'AuthProvider',
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
+/** See `LAST_ACCOUNT_KEY`: the owner on disk is believed, or unknown. */
+async function lastAccountAgrees(diskOwner: StoreOwner): Promise<boolean> {
+  if (typeof diskOwner !== 'string' || diskOwner === DELETED_STORE_OWNER) {
+    return true;
+  }
+  try {
+    const last = await AsyncStorage.getItem(LAST_ACCOUNT_KEY);
+    return last === null || last === diskOwner;
+  } catch {
+    return false;
+  }
+}
+
 /** After a Google sign-in: `googleId` signed in as `uid` here. */
 function rememberGoogleAccount(
   googleId: string | null,
@@ -699,7 +773,7 @@ export function AuthProvider({children}: AuthProviderProps) {
     // previous owner's notes into the incoming account without a word.
     // R9-158 — unknown (unreadable, or its last claim never reached disk) is
     // another owner's on every branch below: it is neither `null` nor a uid.
-    const previousOwner = await getLocalStoreOwner(storeClaims.current);
+    const diskOwner = await getLocalStoreOwner(storeClaims.current);
     // R9-268 — an account that already made its first push on this phone (or
     // declined it) is not asked «¿Migrar?»: the bulk push runs once per
     // account, so its «Migrar» uploaded nothing, and the text promised it
@@ -709,6 +783,15 @@ export function AuthProvider({children}: AuthProviderProps) {
     // question decides what happens to the edits the engine holds (R9-664).
     const googleId = extractGoogleId(result);
     const returning = await knownAccountUid(googleId);
+    // R9-692 (S197, N6) — a store nobody claimed, after another account
+    // signed in here, is not nobody's: see `signedInHereBefore`.
+    // R9-740 — nor is an account's store when another one signed in here
+    // after it: see `LAST_ACCOUNT_KEY`.
+    const previousOwner =
+      (diskOwner === null && (await signedInHereBefore(returning))) ||
+      !(await lastAccountAgrees(diskOwner))
+        ? UNKNOWN_STORE_OWNER
+        : diskOwner;
     const pushOver =
       returning !== null &&
       previousOwner !== UNKNOWN_STORE_OWNER &&
@@ -816,6 +899,8 @@ export function AuthProvider({children}: AuthProviderProps) {
         if (declined || expectsReturning) skipBulkPush(String(current.uid));
         pendingAdoption?.settle(String(current.uid));
         await claimLocalStore(current.uid, storeClaims.current);
+        // R9-740 — after the claim: see `LAST_ACCOUNT_KEY`.
+        await rememberLastAccount(String(current.uid));
         if (keepsLocal) await adoptNoAccountPrep(current.uid);
         await rememberGoogleAccount(googleId, String(current.uid));
 
@@ -962,6 +1047,8 @@ export function AuthProvider({children}: AuthProviderProps) {
     // ask", and the next account to sign in inherits this one's data.
     if (signedIn?.uid) {
       await claimLocalStore(signedIn.uid, storeClaims.current);
+      // R9-740 — after the claim: see `LAST_ACCOUNT_KEY`.
+      await rememberLastAccount(String(signedIn.uid));
     }
     if (signedIn?.uid && keepsLocal) await adoptNoAccountPrep(signedIn.uid);
     if (signedIn?.uid) {
@@ -1152,6 +1239,9 @@ export function AuthProvider({children}: AuthProviderProps) {
     // gets nothing (nobody signs in as it) and is still asked about.
     await releasePrepAccount(uid);
     await claimLocalStore(DELETED_STORE_OWNER, storeClaims.current);
+    // R9-740 — its uid is no longer the last one in: `(deleted)` is (see
+    // `LAST_ACCOUNT_KEY`). Never throws.
+    await rememberLastAccount(DELETED_STORE_OWNER);
     // R9-268 — its Google account is no longer known here as this uid: signed
     // in again it is a new account, and it is asked like one.
     await forgetGoogleAccount(uid);
