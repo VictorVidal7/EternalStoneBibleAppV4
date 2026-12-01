@@ -110,10 +110,10 @@ export interface ReaderThemeColors {
   border: string;
   /**
    * Accent: active toolbar tint, and the selected / «arrived here» row tints.
-   * Verse numbers and inline reference links (no highlight underneath) take
-   * it only where it reaches 4.5:1 on their row's ground — else
-   * `primaryDark`, else `text` (R9-756, `readableAccentInk` in
-   * `readableInk.ts`).
+   * Verse numbers, inline reference links and the side-by-side companion
+   * label (no highlight underneath) take it only where it reaches 4.5:1 on
+   * their row's ground — else `primaryDark`, else `text` (R9-756,
+   * `readableAccentInk` in `readableInk.ts`).
    */
   primary: string;
   /**

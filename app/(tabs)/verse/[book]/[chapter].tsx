@@ -3170,6 +3170,16 @@ export default function VerseReadingScreen() {
                             v => v.verse === verse.verse,
                           );
                           if (!companion) return null;
+                          // R9-756 vecino — the companion's label (10 px
+                          // bold) is text: the row's accent ink, and over a
+                          // highlight the verse's own `onHighlight`, like the
+                          // number. In `primary` it measured 3.30 (forest
+                          // light), 3.56 (sunset light), 3.41 (paper) on a
+                          // quiet row, and under 4.5:1 on some swatch in
+                          // every theme (night on yellow 2.02).
+                          const companionLabelInk = userHighlight
+                            ? effectiveColors.onHighlight
+                            : rowAccentInk;
                           if (dualColumns) {
                             return (
                               <View
@@ -3181,7 +3191,7 @@ export default function VerseReadingScreen() {
                                 <Text
                                   style={[
                                     styles.sideBySideLabel,
-                                    {color: effectiveColors.primary},
+                                    {color: companionLabelInk},
                                   ]}>
                                   {secondaryVersion.abbreviation}
                                 </Text>
@@ -3213,7 +3223,7 @@ export default function VerseReadingScreen() {
                               <Text
                                 style={[
                                   styles.sideBySideLabel,
-                                  {color: effectiveColors.primary},
+                                  {color: companionLabelInk},
                                 ]}>
                                 {secondaryVersion.abbreviation}
                               </Text>
