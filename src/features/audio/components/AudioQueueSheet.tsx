@@ -18,7 +18,7 @@
  * Para la gloria de Dios - Eternal Stone Bible App
  */
 
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {
   View,
   Text,
@@ -51,6 +51,7 @@ import {
   addAudioBookmark,
   bookmarkAtVerse,
   createAudioBookmark,
+  parseAudioBookmarks,
   removeAudioBookmark,
   type AudioBookmark,
 } from '../lib/audioBookmarks';
@@ -64,8 +65,15 @@ import {
   formatQueueRowMeta,
 } from '../lib/queueMeta';
 import {playlistUpNext} from '../lib/versePlaylist';
-import {subscribeBackupRestored} from '@lib/backup/restoreSignal';
-import {AUDIO_QUEUE_LENGTH} from '../constants/audioConstants';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  subscribeBackupRestored,
+  subscribeBackupRestoring,
+} from '@lib/backup/restoreSignal';
+import {
+  AUDIO_QUEUE_LENGTH,
+  AUDIO_STORAGE_KEYS,
+} from '../constants/audioConstants';
 
 interface AudioQueueSheetProps {
   visible: boolean;
@@ -189,8 +197,52 @@ export const AudioQueueSheet: React.FC<AudioQueueSheetProps> = ({
   // pre-import pins back over the restored ones.
   const [bookmarks, setBookmarks] = useState<AudioBookmark[]>([]);
   const [restoreTick, setRestoreTick] = useState(0);
+  // R9-284 — from the moment a backup is about to write until the signal's
+  // read below lands, no tap writes (as the memory deck does, R9-278): the
+  // list held here could run after the backup's `multiSet` and be read back
+  // over the restored pins, or (the Mesa has the turn) run before it and be
+  // erased. Each tap meanwhile is kept as its change, and laid over what the
+  // read finds.
+  const holdingRef = useRef(false);
+  const heldRef = useRef<Array<(list: AudioBookmark[]) => AudioBookmark[]>>([]);
   useEffect(
-    () => subscribeBackupRestored(() => setRestoreTick(n => n + 1)),
+    () =>
+      subscribeBackupRestoring(() => {
+        holdingRef.current = true;
+      }),
+    [],
+  );
+  useEffect(
+    () =>
+      subscribeBackupRestored(() => {
+        if (!holdingRef.current) {
+          setRestoreTick(n => n + 1);
+          return;
+        }
+        void (async () => {
+          let raw: string | null = null;
+          let read = true;
+          try {
+            raw = await AsyncStorage.getItem(AUDIO_STORAGE_KEYS.bookmarks);
+          } catch (error) {
+            // What was restored is not written over: the taps are dropped.
+            read = false;
+            logger.warn('Bookmarks re-read failed', {error: String(error)});
+          }
+          holdingRef.current = false;
+          const held = heldRef.current;
+          heldRef.current = [];
+          if (read && held.length > 0) {
+            const next = held.reduce(
+              (list, change) => change(list),
+              parseAudioBookmarks(raw),
+            );
+            setBookmarks(next);
+            await saveAudioBookmarks(next);
+          }
+          setRestoreTick(n => n + 1);
+        })();
+      }),
     [],
   );
   useEffect(() => {
@@ -209,28 +261,33 @@ export const AudioQueueSheet: React.FC<AudioQueueSheetProps> = ({
     ? bookmarkAtVerse(bookmarks, currentVerse)
     : undefined;
 
+  // R9-284 — every tap goes through here: held while a backup writes.
+  const applyBookmarks = (
+    change: (list: AudioBookmark[]) => AudioBookmark[],
+  ) => {
+    const next = change(bookmarks);
+    setBookmarks(next);
+    if (holdingRef.current) heldRef.current.push(change);
+    else void saveAudioBookmarks(next);
+  };
+
   const handleToggleBookmark = () => {
     if (!currentVerse) return;
     if (currentBookmark) {
       haptics.tap();
-      const next = removeAudioBookmark(bookmarks, currentBookmark.id);
-      setBookmarks(next);
-      void saveAudioBookmarks(next);
+      const id = currentBookmark.id;
+      applyBookmarks(list => removeAudioBookmark(list, id));
       return;
     }
     const created = createAudioBookmark(currentVerse, Date.now());
     if (!created) return;
     haptics.success();
-    const next = addAudioBookmark(bookmarks, created);
-    setBookmarks(next);
-    void saveAudioBookmarks(next);
+    applyBookmarks(list => addAudioBookmark(list, created));
   };
 
   const handleDeleteBookmark = (id: string) => {
     haptics.tap();
-    const next = removeAudioBookmark(bookmarks, id);
-    setBookmarks(next);
-    void saveAudioBookmarks(next);
+    applyBookmarks(list => removeAudioBookmark(list, id));
   };
 
   // Localized "Salmos 118:2" label for a pin (canonical book stored).
