@@ -15781,6 +15781,72 @@ describe('R9-663 — la ventana de 30 s es para lo que se editó AQUÍ, no para 
     engine.stop();
   });
 
+  // R9-663 — a disco llegan las `MAX_MARKS` (256) marcas MÁS NUEVAS por reloj.
+  // Con 257, la más vieja queda fuera: tras un reinicio esa solo pregunta
+  // (como antes); la más nueva y la más vieja de las que quedan siguen
+  // marcadas. Cae si el tope guarda las más viejas, o si es menor que 256.
+  it('con más marcas que el tope, al disco van las MÁS NUEVAS: tras un reinicio la expulsada solo pregunta, las demás entran por LWW', async () => {
+    const uid = 'uid-663-tope';
+    const T = Date.now() - HOUR;
+    const primero = await engineFor(uid, T);
+    const {adapter, localStore} = primero;
+    const N = 257;
+    const reloj = (i: number) => T + 60_000 + i;
+    fireRemote(
+      uid,
+      Array.from({length: N}, (_, i) => ({
+        type: 'added',
+        doc: {
+          id: `doc-${i}`,
+          exists: true,
+          data: () => ({value: `N${i}: del otro`, updatedAt: reloj(i)}),
+        },
+      })),
+    );
+    await settle();
+    const aplicadas = Array.from({length: N}, (_, i) =>
+      localStore.get(`doc-${i}`),
+    ).filter(Boolean).length;
+    primero.engine.stop();
+    await settle();
+    const enDisco = Object.keys(
+      JSON.parse((await AsyncStorage.getItem(`@sync_marks:${uid}`)) ?? '{}')
+        .theirs ?? {},
+    ).length;
+    const engine = new SyncEngine();
+    engine.register(adapter);
+    await engine.start(uid);
+    await settle();
+    // El otro vuelve a escribir, a menos de 30 s: la expulsada (0), la más
+    // vieja de las que quedan (1) y la más nueva (256).
+    const otraVez = [0, 1, N - 1];
+    fireRemote(
+      uid,
+      otraVez.map(i => ({
+        type: 'modified',
+        doc: {
+          id: `doc-${i}`,
+          exists: true,
+          data: () => ({value: `M${i}: del otro`, updatedAt: reloj(i) + 5_000}),
+        },
+      })),
+    );
+    await settle();
+
+    expect({
+      aplicadas,
+      enDisco,
+      conflictos: conflictos(engine),
+      local: otraVez.map(i => localStore.get(`doc-${i}`)?.value),
+    }).toEqual({
+      aplicadas: N, // CONTROL
+      enDisco: 256,
+      conflictos: [['N0: del otro', 'M0: del otro']],
+      local: ['N0: del otro', 'M1: del otro', `M${N - 1}: del otro`],
+    });
+    engine.stop();
+  });
+
   it('CONTROL — tras aplicar N, otro proceso: edito AQUÍ sin mover el reloj mientras arranca (antes de leer las marcas), y el otro escribe a menos de 30 s: es conflicto, con lo mío', async () => {
     const uid = 'uid-663-edito-al-arrancar';
     const T = Date.now() - HOUR;

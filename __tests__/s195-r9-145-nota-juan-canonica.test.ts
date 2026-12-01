@@ -26,15 +26,21 @@ type Encolado = {
   deleted?: boolean;
 };
 const mockRestaurado: Encolado[] = [];
+/** Lo que el plegado del ARRANQUE encola (`pushNotesFold`). */
+const mockEncoladoAlArrancar: Encolado[] = [];
+/** La cuenta a la que va la restauración (`null`: ninguna en este teléfono). */
+let mockCuenta: string | null = 'ana';
 jest.mock('../src/lib/sync/instance', () => ({
   getSyncEngine: () => ({
-    queueAccount: async () => 'ana',
+    queueAccount: async () => mockCuenta,
     holdRemoteChanges: async () => () => {},
     queueRestored: async (_account: string, writes: Encolado[]) => {
       mockRestaurado.push(...writes);
       return {withdraw: async () => {}, release: () => {}};
     },
-    queueWrites: jest.fn(),
+    queueWrites: (writes: Encolado[]) => {
+      mockEncoladoAlArrancar.push(...writes);
+    },
   }),
   setSyncEngine: jest.fn(),
 }));
@@ -58,6 +64,7 @@ import {setAchievementServiceInstance} from '../src/lib/achievements/instance';
 import {
   notesSyncAdapter,
   NOTES_VERSE_KEY_FLAG,
+  migrateNotesToVerseKeys,
   __resetNotesFoldedForTests,
 } from '../src/lib/sync/adapters/notes';
 import {
@@ -169,6 +176,8 @@ beforeEach(async () => {
   __resetNotesFoldedForTests();
   setAchievementServiceInstance(null);
   mockRestaurado.length = 0;
+  mockEncoladoAlArrancar.length = 0;
+  mockCuenta = 'ana';
   sqlite = await telefonoNuevo();
 });
 
@@ -392,4 +401,52 @@ describe('R9-145 — una nota «Juan» que llega de un RESPALDO queda con el lib
       },
     });
   });
+
+  // R9-714 — la reescritura cambia SOLO el libro: las fechas quedan. Con una
+  // cuenta, la restauración ya selló la fila con el reloj de esta
+  // restauración (R9-126), así que «sellar de nuevo» no se ve; se ve sin
+  // cuenta (la fila conserva el reloj del archivo, opción E) y en el plegado
+  // del arranque. Con el sello de ahora, la nota «se editó» hoy, y esa fecha
+  // subía a la nube.
+  it.each([
+    ['una restauración sin cuenta en este teléfono', 'sin-cuenta'],
+    ['el plegado del arranque', 'arranque'],
+  ])(
+    'R9-714 — %s: el id del versículo con «Juan» queda canónico, con las fechas que tenía',
+    async (_caso, camino) => {
+      if (camino === 'sin-cuenta') {
+        mockCuenta = null;
+        await importBackup(
+          respaldo([nota(ID_VERSICULO, 'Juan', NOTA_JUAN, T1)]),
+        );
+      } else {
+        sqlite.raw
+          .prepare(
+            `INSERT INTO notes (id, book_name, chapter, verse, verse_text, note, created_at, updated_at)
+             VALUES (?, 'Juan', 3, 16, ?, ?, ?, ?)`,
+          )
+          .run(ID_VERSICULO, RVR_316, NOTA_JUAN, T1, T1);
+        await migrateNotesToVerseKeys();
+      }
+
+      expect({
+        filas: filas(sqlite),
+        fechas: sqlite.raw
+          .prepare('SELECT created_at, updated_at FROM notes')
+          .all()
+          .map(r => ({...(r as object)})),
+        sube: mockEncoladoAlArrancar.map(w => [
+          w.id,
+          w.data.book,
+          w.data.updatedAt,
+        ]),
+      }).toEqual({
+        filas: [{id: ID_VERSICULO, book_name: 'John', note: NOTA_JUAN}],
+        fechas: [{created_at: T1, updated_at: T1}],
+        // Sin cuenta no se encola nada: la sube el primer inicio de sesión.
+        sube:
+          camino === 'arranque' ? [[ID_VERSICULO, 'John', Date.parse(T1)]] : [],
+      });
+    },
+  );
 });
