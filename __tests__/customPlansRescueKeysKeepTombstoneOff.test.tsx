@@ -76,6 +76,11 @@ describe('R9-725 (b) — una lista apartada en una clave numerada apaga la lápi
     expect(await mountAndRead()).toEqual({ids: ['MIO'], loaded: false});
   });
 
+  test('solo `_10` guardado (el décimo rescate, de dos dígitos): `loaded` queda en falso', async () => {
+    await AsyncStorage.setItem(`${BASE}_10`, '[{"id":"VIEJO"');
+    expect(await mountAndRead()).toEqual({ids: ['MIO'], loaded: false});
+  });
+
   test('control: la base sola sigue apagando la lápida', async () => {
     await AsyncStorage.setItem(BASE, '[{"id":"VIEJO"');
     expect(await mountAndRead()).toEqual({ids: ['MIO'], loaded: false});

@@ -812,4 +812,190 @@ describe('R9-721 — a range with no stored template is painted in the default o
     });
     expect((await getPrepNotes(KEY)).template).toBe('narrative');
   }, 60000);
+
+  // R9-721 vecino (revisor 8) — an EMPTY range: the user picks a template
+  // and types in it while the range's load is out.
+  it('an empty range, its load held: the template picked and what is typed in it stay when the load lands', async () => {
+    await AsyncStorage.clear();
+    await savePrepNote(KEY, 'bigIdea', SAVED, undefined, 'expository');
+    renderRouter(routes(), {initialUrl: MESA_URL});
+    await screen.findByText('Juan 3:16');
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(SAVED));
+    const db = require('@lib/database').default;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    let loadResumed = false;
+    db.getChapterVerseCount.mockImplementationOnce(async () => {
+      await held;
+      loadResumed = true;
+      return 36;
+    });
+    await act(async () => {
+      router.setParams({endVerse: '17'} as never);
+    });
+    await drain();
+    // Control: the window (the range's header, its load held, no notes).
+    expect(screen.getByText('Juan 3:16-17')).toBeTruthy();
+    expect(loadResumed).toBe(false);
+    expect(templateOnScreen()).toBe('expository');
+
+    const tpl = p.templates.narrative;
+    await act(async () => {
+      fireEvent.press(
+        screen.getByLabelText(`${tpl.label} — ${tpl.description}`),
+      );
+    });
+    expect(templateOnScreen()).toBe('narrative');
+    const typed = 'Tensión tecleada en el rango';
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(NARRATIVE_ONLY), typed);
+    });
+    await act(async () => {
+      release();
+    });
+    await drain();
+    await screen.findByText('17 Texto del versiculo 17');
+    await drain();
+    expect(loadResumed).toBe(true);
+    // Pre-fix: 'expository' (the load set the default template), and the
+    // tension typed was no longer on screen.
+    expect(templateOnScreen()).toBe('narrative');
+    expect(screen.getByLabelText(NARRATIVE_ONLY).props.value).toBe(typed);
+
+    await pastTheDebounce();
+    // The screen and the disk agree.
+    expect(await getPrepNotes(KEY2)).toMatchObject({
+      sections: {tension: typed},
+      template: 'narrative',
+    });
+    expect((await getPrepNotes(KEY)).template).toBe('expository');
+  }, 60000);
+
+  // R9-721 vecino (revisor 12, P5) — the pick is on an empty range; then a
+  // restore brings that range with prose and no stored template (an old
+  // entry), before the range's load lands. The pick was made on drafts the
+  // restore replaced: it is let go, and the load paints the restored prose
+  // in the default template.
+  it('an empty range, a template picked, then a restore of that range (prose, no template) before its load: the load paints the restored prose', async () => {
+    const {emitBackupRestored} = require('../src/lib/backup/restoreSignal');
+    renderRouter(routes(), {initialUrl: MESA_URL});
+    await screen.findByText('Juan 3:16');
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(SAVED));
+    const db = require('@lib/database').default;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    let loadResumed = false;
+    db.getChapterVerseCount.mockImplementationOnce(async () => {
+      await held;
+      loadResumed = true;
+      return 36;
+    });
+    await act(async () => {
+      router.setParams({endVerse: '17'} as never);
+    });
+    await drain();
+    // Control: the window (the range's header, its load held, no notes).
+    expect(screen.getByText('Juan 3:16-17')).toBeTruthy();
+    expect(loadResumed).toBe(false);
+    expect(templateOnScreen()).toBe('expository');
+
+    const tpl = p.templates.narrative;
+    await act(async () => {
+      fireEvent.press(
+        screen.getByLabelText(`${tpl.label} — ${tpl.description}`),
+      );
+    });
+    expect(templateOnScreen()).toBe('narrative');
+
+    // The restore wrote the range: prose in an expository section, no
+    // template stored. And it tells.
+    const restored = 'Interpretación restaurada';
+    await savePrepNote(KEY2, 'interpretation', restored);
+    expect((await getPrepNotes(KEY2)).template).toBeUndefined();
+    await act(async () => {
+      emitBackupRestored();
+    });
+    await drain();
+
+    await act(async () => {
+      release();
+    });
+    await drain();
+    await screen.findByText('17 Texto del versiculo 17');
+    await drain();
+    expect(loadResumed).toBe(true);
+    // Pre-fix: 'narrative' (the pick kept over the restored entry), and the
+    // restored interpretation hidden.
+    expect(templateOnScreen()).toBe('expository');
+    expect(screen.getByLabelText(EXPOSITORY_ONLY).props.value).toBe(restored);
+
+    // The next keystroke stamps the template on screen.
+    const typed = `${restored}, y una tecla`;
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(EXPOSITORY_ONLY), typed);
+    });
+    await pastTheDebounce();
+    expect(await getPrepNotes(KEY2)).toMatchObject({
+      sections: {interpretation: typed},
+      template: 'expository',
+    });
+  }, 60000);
+});
+
+describe('R9-719 — the passage-move re-read keeps only the drafts of its own passage', () => {
+  // Revisor 9, M1: the guard `prev.key === key` had no test.
+  it('typed on 3:16, the range moves with its load held: the re-read puts the range’s notes under its header, and the next keystroke goes to the range', async () => {
+    await savePrepNote(KEY2, 'bigIdea', RANGE_SAVED, undefined, 'expository');
+    renderRouter(routes(), {initialUrl: MESA_URL});
+    await screen.findByText('Juan 3:16');
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(SAVED));
+    const typed316 = `${SAVED} X`;
+    // 3:16's drafts are `edited` (the debounce still holds the keystroke).
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(BIG_IDEA), typed316);
+    });
+    const db = require('@lib/database').default;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    let loadResumed = false;
+    db.getChapterVerseCount.mockImplementationOnce(async () => {
+      await held;
+      loadResumed = true;
+      return 36;
+    });
+    await act(async () => {
+      router.setParams({endVerse: '17'} as never);
+    });
+    await drain();
+    // The window: the range's header, its load held. Without the guard:
+    // «Lo guardado X», 3:16's text, under «Juan 3:16-17».
+    expect(screen.getByText('Juan 3:16-17')).toBeTruthy();
+    expect(loadResumed).toBe(false);
+    expect(bigIdeaOnScreen()).toBe(RANGE_SAVED);
+
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(BIG_IDEA), `${RANGE_SAVED} +`);
+    });
+    await pastTheDebounce();
+    // Without the guard the keystroke went to 3:16.
+    expect((await getPrepNotes(KEY2)).sections.bigIdea).toBe(
+      `${RANGE_SAVED} +`,
+    );
+    expect((await getPrepNotes(KEY)).sections.bigIdea).toBe(typed316);
+
+    await act(async () => {
+      release();
+    });
+    await drain();
+    await screen.findByText('17 Texto del versiculo 17');
+    await drain();
+    expect(loadResumed).toBe(true);
+    expect(bigIdeaOnScreen()).toBe(`${RANGE_SAVED} +`);
+  }, 60000);
 });

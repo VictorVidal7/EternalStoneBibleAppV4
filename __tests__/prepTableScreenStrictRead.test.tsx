@@ -10,7 +10,7 @@
  *  - the refocus re-read: a failed one keeps the fields as they were.
  *
  * Same harness as `prepTableScreenNotesRefocus.test.tsx` (the REAL store over
- * the global AsyncStorage mock, the focus callbacks captured), with `getItem`
+ * the global AsyncStorage mock, the focus modeled as expo-router's), with `getItem`
  * rejecting only for `@prep_notes`.
  */
 import {act, fireEvent, render, waitFor} from '@testing-library/react-native';
@@ -20,7 +20,19 @@ import {PremiumProvider} from '../src/context/PremiumContext';
 import {getPrepNotes, savePrepNote} from '../src/features/study/prepNotesStore';
 import {translations} from '../src/i18n/translations';
 
-const focusCallbacks: Array<() => void> = [];
+// The focus as expo-router gives it (R9-719, revisor 9): each
+// `useFocusEffect` callback runs on mount (the screen opens focused) and
+// again when it changes while focused; `blurScreen()` runs every cleanup,
+// and `focusScreen()` runs EVERY callback again, in registration order. The
+// Mesa counts its focuses in one callback and re-reads its notes in another:
+// replaying only the last one made every return look like the passage moving
+// under a focused Mesa (`passageMoveOnly`), which keeps typed drafts.
+type MockFocusSlot = {
+  cb: () => void | (() => void);
+  cleanup?: void | (() => void);
+};
+const mockFocusSlots: MockFocusSlot[] = [];
+let mockFocused = true;
 
 // ONE object, like the real `useRouter()` (R9-159): a fresh object per
 // render would rebuild every `useCallback` that lists `router`, and a
@@ -36,9 +48,26 @@ jest.mock('expo-router', () => {
       startVerse: '16',
       version: 'RVR1960',
     }),
-    useFocusEffect: (cb: () => void) => {
-      focusCallbacks.push(cb);
-      ReactActual.useEffect(cb, [cb]);
+    useFocusEffect: (cb: () => void | (() => void)) => {
+      const slot = ReactActual.useRef(null) as {current: MockFocusSlot | null};
+      if (slot.current === null) slot.current = {cb};
+      slot.current.cb = cb;
+      ReactActual.useEffect(() => {
+        const s = slot.current as MockFocusSlot;
+        mockFocusSlots.push(s);
+        return () => {
+          mockFocusSlots.splice(mockFocusSlots.indexOf(s), 1);
+        };
+      }, []);
+      ReactActual.useEffect(() => {
+        const s = slot.current as MockFocusSlot;
+        if (mockFocused) s.cleanup = s.cb();
+        return () => {
+          const cleanup = s.cleanup;
+          s.cleanup = undefined;
+          if (typeof cleanup === 'function') cleanup();
+        };
+      }, [cb]);
     },
     Stack: {Screen: () => null},
   };
@@ -162,9 +191,36 @@ function renderScreen() {
   );
 }
 
+/** The reader leaves the Mesa for another screen: every focus cleanup runs. */
+async function blurScreen() {
+  await act(async () => {
+    mockFocused = false;
+    for (const s of mockFocusSlots) {
+      const cleanup = s.cleanup;
+      s.cleanup = undefined;
+      if (typeof cleanup === 'function') cleanup();
+    }
+  });
+}
+
+/** And comes back: every focus callback runs again, in order. */
+async function focusScreen() {
+  await act(async () => {
+    mockFocused = true;
+    for (const s of mockFocusSlots) s.cleanup = s.cb();
+  });
+}
+
+/** A round trip (the bank, Historial, Settings) with nothing done away. */
+async function refocus() {
+  await blurScreen();
+  await focusScreen();
+}
+
 describe('Mesa de preparación — a failed read of the notes (R9-600)', () => {
   beforeEach(async () => {
-    focusCallbacks.length = 0;
+    mockFocusSlots.length = 0;
+    mockFocused = true;
     getItem.mockImplementation(realGetItem);
     await AsyncStorage.clear();
     await savePrepNote(PASSAGE_KEY, 'application', PROSE);
@@ -213,9 +269,7 @@ describe('Mesa de preparación — a failed read of the notes (R9-600)', () => {
     );
 
     const reads = failNotesReads();
-    await act(async () => {
-      focusCallbacks[focusCallbacks.length - 1]();
-    });
+    await refocus();
     // CONTROL: the refocus read was attempted and failed.
     await waitFor(() => expect(reads.failed()).toBe(1));
     reads.stop();

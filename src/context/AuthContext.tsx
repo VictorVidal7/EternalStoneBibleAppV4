@@ -1106,13 +1106,23 @@ export function AuthProvider({children}: AuthProviderProps) {
 
     engine?.stop();
 
+    // R9-619 — sync resumes for this account only while it is still the one
+    // signed in. «Cerrar sesión» stays usable during the deletion: once
+    // another account signed in, starting this one stopped that account's
+    // engine and sent its edits to this account's queue (`users/<uid>/...`).
+    // Signed out or replaced, the engine is left to SyncEngineProvider.
+    const restoreSync = () => {
+      if (authMod().currentUser?.uid !== uid) return;
+      void engine?.start(uid);
+    };
+
     try {
       await deleteAllCloudData(uid);
     } catch (err) {
       // Cloud wipe failed — resume normal sync for the still-valid
       // account instead of leaving it stuck with sync off, then
       // propagate so the caller can surface a retry to the user.
-      void engine?.start(uid);
+      restoreSync();
       throw err;
     }
 
@@ -1130,7 +1140,6 @@ export function AuthProvider({children}: AuthProviderProps) {
       // exists (Auth delete failed/was cancelled), so resume normal sync
       // for it rather than leaving the engine silently stopped until the
       // next cold start.
-      const restoreSync = () => void engine?.start(uid);
       if (err?.code !== 'auth/requires-recent-login') {
         restoreSync();
         throw err;
@@ -1163,6 +1172,10 @@ export function AuthProvider({children}: AuthProviderProps) {
     // it). The marker keeps a value that is no account's, so the next sign-in
     // still asks before taking the store, as with the deleted uid there.
     engine?.forgetStoreOwner();
+    // S197 (carril SM) — its sync state on this phone goes with it (the keys
+    // under its uid, its entries in the queue). After `forgetStoreOwner`: no
+    // edit from now on is queued for it. Never throws.
+    await engine?.forgetAccount(uid);
     // R9-59 — its Mesa was never in the cloud: it goes back to the Mesa
     // «sin cuenta» instead of staying under a uid nobody signs in as again.
     // R9-274 — before the claim below: it notes the give-back on disk first,
