@@ -259,6 +259,15 @@ const ENABLED_KEYS = [
   '@sabias_que_reminder_enabled',
 ];
 
+const HOUR_KEYS = [
+  '@daily_notifications_hour',
+  '@memory_reminder_hour',
+  '@prayer_reminder_hour',
+  '@devotion_reminder_hour',
+  '@prophecy_reminder_hour',
+  '@sabias_que_reminder_hour',
+];
+
 function ofType(type: string): StoredNotification[] {
   return [...mockStore.values()].filter(n => n.content.data.type === type);
 }
@@ -438,6 +447,12 @@ import {
   setDevotionReminderEnabled,
   setPropheticReminderEnabled,
   setSabiasQueReminderEnabled,
+  updateDailyVerseHour,
+  updateMemoryReminderHour,
+  updatePrayerReminderHour,
+  updateDevotionReminderHour,
+  updatePropheticReminderHour,
+  updateSabiasQueReminderHour,
 } from '../src/lib/notifications/NotificationService';
 
 const SERVICE = [
@@ -450,6 +465,8 @@ const SERVICE = [
       setDailyVerseEnabled(false, {hour: 8, language: 'es', version: 'WEB'}),
     on: () =>
       setDailyVerseEnabled(true, {hour: 8, language: 'es', version: 'WEB'}),
+    hour7: () =>
+      updateDailyVerseHour({hour: 7, language: 'es', version: 'WEB'}),
   },
   {
     type: 'memory-reminder',
@@ -457,6 +474,7 @@ const SERVICE = [
     refresh: () => refreshMemoryReminders({language: 'es'}),
     off: () => setMemoryReminderEnabled(false, {hour: 8, language: 'es'}),
     on: () => setMemoryReminderEnabled(true, {hour: 8, language: 'es'}),
+    hour7: () => updateMemoryReminderHour({hour: 7, language: 'es'}),
   },
   {
     type: 'prayer-reminder',
@@ -464,6 +482,7 @@ const SERVICE = [
     refresh: () => refreshPrayerReminders({language: 'es'}),
     off: () => setPrayerReminderEnabled(false, {hour: 8, language: 'es'}),
     on: () => setPrayerReminderEnabled(true, {hour: 8, language: 'es'}),
+    hour7: () => updatePrayerReminderHour({hour: 7, language: 'es'}),
   },
   {
     type: 'devotion-reminder',
@@ -471,6 +490,7 @@ const SERVICE = [
     refresh: () => refreshDevotionReminders({language: 'es'}),
     off: () => setDevotionReminderEnabled(false, {hour: 8, language: 'es'}),
     on: () => setDevotionReminderEnabled(true, {hour: 8, language: 'es'}),
+    hour7: () => updateDevotionReminderHour({hour: 7, language: 'es'}),
   },
   {
     type: 'prophecy-daily',
@@ -478,6 +498,7 @@ const SERVICE = [
     refresh: () => refreshPropheticReminders({language: 'es'}),
     off: () => setPropheticReminderEnabled(false, {hour: 8, language: 'es'}),
     on: () => setPropheticReminderEnabled(true, {hour: 8, language: 'es'}),
+    hour7: () => updatePropheticReminderHour({hour: 7, language: 'es'}),
   },
   {
     type: 'sabias-que-reminder',
@@ -485,6 +506,7 @@ const SERVICE = [
     refresh: () => refreshSabiasQueReminders({language: 'es'}),
     off: () => setSabiasQueReminderEnabled(false, {hour: 8, language: 'es'}),
     on: () => setSabiasQueReminderEnabled(true, {hour: 8, language: 'es'}),
+    hour7: () => updateSabiasQueReminderHour({hour: 7, language: 'es'}),
   },
 ];
 
@@ -506,6 +528,11 @@ async function untilPermissionRead(n: number) {
     await mockTick();
   }
   throw new Error('permission never read');
+}
+
+/** The distinct hours of the day this type's notifications fire at. */
+function hoursOf(type: string) {
+  return [...new Set(ofType(type).map(n => n.trigger.date.getHours()))];
 }
 
 /**
@@ -631,6 +658,31 @@ describe('R9-744 follow-up — OFF then ON quickly, a refresh in flight', () => 
           }).toEqual({type, okOn: true, pref: 'true', full: true});
         },
       );
+    },
+  );
+});
+
+// revN2 #3: the task re-reads the HOUR too. A new hour chosen while a
+// refresh is in flight (it read the old one) must not be undone by it.
+describe('R9-744 follow-up — a refresh in flight never undoes a new hour', () => {
+  it.each(SERVICE)(
+    '$type: refresh read hour 8, the user picks 7 -> only 7 remains',
+    async ({type, refresh, hour7}) => {
+      await mockAsyncStorage.multiSet(
+        HOUR_KEYS.map(k => [k, '8'] as [string, string]),
+      );
+      slowFirstPermissionRead(30);
+      const pending = refresh();
+      await untilPermissionRead(1);
+      const ok = await hour7();
+      await pending;
+      await drain();
+
+      expect({type, ok, hours: hoursOf(type)}).toEqual({
+        type,
+        ok: true,
+        hours: [7],
+      });
     },
   );
 });
