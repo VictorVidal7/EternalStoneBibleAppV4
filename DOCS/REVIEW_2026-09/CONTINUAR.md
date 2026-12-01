@@ -220,14 +220,14 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
    remontaje por `font_scale`, 0 `snapshot error`; la edición al recrear llega a la nube). **La Mesa de la ola 6, EN PARTE**
    (`R9-719`, `R9-721`: el banco, Historial y «narrativa» bien; mover CON un guardado pendiente, la ventana de
    `R9-719`, no se acierta a mano). **`R9-690` NO PASA en el peor caso:** con
-   2000 notas sin coincidencia, unos 5,7 s más en CADA arranque en frío (la marca de la 197 se deja; §8). **`R9-675` se
+   2000 notas sin coincidencia, unos 5,7 s más en CADA arranque en frío (Victor la reabrió como P3). **`R9-675` se
    cierra** (los diálogos a 1,0 y 2,0, en español e inglés). `R9-676` a 2,0 pasa en 952 dp (182 dp de lista); a unos
    800 dp asoma 46 dp (§8). `R9-136` A, en parte: la cola del anónimo va al dueño y no hay líneas de sync con su uid (la nube
-   del anónimo no se pudo leer y `memoryStats` no se ejercitó). Sin compra: `R9-695` y `R9-670` no se cuelgan al matar Play (error de tienda y montos). Respaldos:
+   del anónimo no se pudo leer y `memoryStats` no se ejercitó). Sin compra: `R9-695` y `R9-670` no se cuelgan al matar Play (error de tienda y montos); `R9-695`, aceptado por Victor. Respaldos:
    `R9-742`/`R9-754` (en español) y `R9-714` pasan. Disco lleno: el aviso de `R9-415` pasa. El deep link en frío, 6 de
    6 bien: no se abre el P3. Con el reloj en el 5-dic, la notificación de 1 Pedro 5:7 y Dan–Beerseba salen bien.
    Crashlytics: `R9-764` solo en emuladores, sigue P2 provisional. **P1 + P2 = 4** (`R9-126`, `R9-135`, `R9-136`,
-   `R9-764`); 47 abiertos de 765. Sin medir: los tramos 6 a 8 casi enteros (`_scratch/S194g/g3-tramo67.md` y
+   `R9-764`); 47 abiertos de 765 (`R9-690` reabierta, `R9-675` y `R9-695` cerradas). Sin medir: los tramos 6 a 8 casi enteros (`_scratch/S194g/g3-tramo67.md` y
    `g4-tramo8.md` siguen sirviendo) y lo destructivo. **Sigue, en el orden que Victor elija:** la 199
    (`_scratch/S199-PROMPT.md`), la sesión de arreglos de `R9-764` y `R9-135` (decididos por delegación, §8), o una
    194h con lo que queda de los guiones g3 y g4.
@@ -1761,11 +1761,11 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   roja web sobre texto viejo: P3 o P2 por fidelidad) y `R9-753` (dos licencias; legal).
 
 - **De la 194g (emulador, 2026-12-01), lo que espera a Victor** (detalle: `detail/S194g-emulador.md`):
-  1. **`R9-690`: reabrir o aceptar.** Medido en el aparato: con 2000 notas sin versión y sin coincidencia exacta, cada
+  1. ~~**`R9-690`: reabrir o aceptar.**~~ **CONTESTADO (Victor, 2026-12-01): reabrir como P3** (hecho en la 194g). Medido en el aparato: con 2000 notas sin versión y sin coincidencia exacta, cada
      arranque en frío suma unos 5,7 s (debug, AVD x86; las 2000 quedan «unknown» y se reintentan siempre). El arreglo de
      la 197 no lo quita. Opciones: reabrirla como P3 (por ejemplo, no reintentar las «unknown» en cada arranque) o
      aceptarla (pocos usuarios tendrán miles de notas viejas sin coincidencia). La marca de cierre se dejó como estaba.
-  2. **`R9-695`: ¿aceptar?** Sin compra, matar Play con la hoja de donación en «Procesando…» devuelve un error de
+  2. ~~**`R9-695`: ¿aceptar?**~~ **CONTESTADO (Victor, 2026-12-01): aceptar** (hecho en la 194g). Sin compra, matar Play con la hoja de donación en «Procesando…» devuelve un error de
      tienda y los montos en un segundo; no se colgó. El triaje decía «si no aparece, aceptar».
   3. **`R9-676`: ¿basta en pantallas de unos 800 dp?** A 2,0 en 952 dp la lista asoma 182 dp; en unos 800 dp asoma 46 dp
      (el título y media línea del primer extra). El criterio de 49 dp se escribió para 952 dp.

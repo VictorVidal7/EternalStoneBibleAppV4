@@ -87,7 +87,7 @@ sin `⚠️`: las 2000 quedan «unknown» y se reintentan en cada arranque (unos
 Notas guardadas»; Inicio usable. Los tres ids de muestra dan 404 en la nube; la cola, vacía. Limpieza: borradas las
 2000 (quedan 3, como antes); el arranque siguiente, sin `📝` y con 0,3 s. Debug con Metro en un AVD x86: en un teléfono
 release el número será otro, pero la forma (un costo fijo en cada arranque) no. El caso «coinciden» no se corrió.
-**La marca de la 197 se deja; reabrir o aceptar es de Victor** (`CONTINUAR.md` §8).
+**Victor la reabrió como P3** al cierre (2026-12-01).
 
 ## 5. `R9-675` y `R9-676`
 
@@ -119,7 +119,7 @@ B, C y D siguen bloqueados.
 - **`R9-695`** (hoja «Donación»): MX$34 → Play «Test card, always approves» 40 s → atrás → `PurchaseCancelledError` y la
   hoja vuelve a los montos. MX$34 → Play → `am force-stop com.android.vending` → «Procesando…» → toast rojo «No se pudo
   completar la donación. Inténtalo de nuevo.» y los montos en un segundo (`StoreProblemError`; `r695-7-tira.png`). No
-  se cuelga: aceptar o no lo decide Victor.
+  se cuelga: Victor lo aceptó al cierre.
 - **`R9-670`** (hoja de ofrenda): MX$17 → Play → matar Play → `StoreProblemError` y vuelven los montos. El cuelgue real
   de `purchasePackage` no se provoca así.
 - Nunca se tocó «1-tap buy». Ningún código de canje nuevo.

@@ -447,7 +447,7 @@ en aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero l
     se sigue leyendo en RVR1960. Volver a español y a inglés → avisa otra vez; un cambio de idioma normal → sin aviso.
   - ~~**El arranque con muchas notas (E, `R9-690`):** un teléfono con unas 2000 notas, primer arranque tras actualizar →
     el tiempo hasta Inicio → no más lento que antes (jest no mide disco ni expo-sqlite).~~ (medido en la 194g: NO PASA en el
-    peor caso, unos 5,7 s más en cada arranque; lo decide Victor; `detail/S194g-emulador.md` §4)
+    peor caso, unos 5,7 s más en cada arranque; Victor la reabrió como P3; `detail/S194g-emulador.md` §4)
 
 ## De la sesión 198 (terminar la ola 6)
 
@@ -505,7 +505,7 @@ com.eternalstonebible.app` y `am start -W -a android.intent.action.VIEW -d "eter
 ## De la 194g (emulador, 2026-12-01)
 
 - **Medido en la 194g** (2026-12-01, `detail/S194g-emulador.md`): `R9-711` (PASA), la Mesa de la ola 6 (`R9-719`, `R9-721`, EN PARTE),
-  `R9-690` (NO PASA en el peor caso), `R9-675` (PASA, se cierra), `R9-676`, `R9-136` A, `R9-695` y `R9-670` sin compra,
+  `R9-690` (NO PASA en el peor caso: reabierta), `R9-675` (PASA, se cierra), `R9-676`, `R9-136` A, `R9-695` y `R9-670` sin compra,
   `R9-742`/`R9-754` (en español) y `R9-714`, el disco lleno con `R9-415`, el deep link en frío (no se abre el id), `R9-505`
   y Dan–Beerseba con el reloj, y Crashlytics para `R9-764`. Lo demás de las listas de arriba sigue sin medir.
 - **Nuevo de la 194g (sin entrada; para decidir):** con 2,0, la cabecera del lector parte «Siguient/e»
