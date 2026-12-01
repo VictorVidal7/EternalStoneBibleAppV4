@@ -296,13 +296,15 @@ async function canScheduleWithoutAsking(type: string): Promise<boolean> {
 
 /**
  * R9-744 follow-up (S199) — a refresh's schedule, decided INSIDE its type's
- * queue. The refresh reads the switch and the permission first, but its task
- * may run later (behind another task of the same type); a switch turned OFF in
- * between left a full window with the preference false (the known cost of
- * R9-570, now hit on every return from the background). The task re-reads the
- * switch, the hour and the permission right before scheduling: OFF or revoked
- * cancels this type's window and schedules nothing; an unknown permission
- * neither schedules nor cancels.
+ * queue. The refresh's own checks ran earlier, and its task may wait behind
+ * another task of the same type. When the task starts, it reads the saved
+ * switch and hour and the OS permission, once:
+ * - switch OFF or permission revoked: cancels this type's window, schedules
+ *   nothing (returns 0);
+ * - permission unknown (the read failed): neither cancels nor schedules;
+ * - otherwise: schedules the window at the hour it has just read.
+ * A switch turned OFF after that read is not seen here: set*Enabled(false)
+ * saves OFF and only then queues its cancel, behind this task.
  */
 function scheduleRefreshInQueue(
   type: string,
