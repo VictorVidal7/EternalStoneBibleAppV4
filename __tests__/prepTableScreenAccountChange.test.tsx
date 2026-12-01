@@ -21,7 +21,7 @@
  * notes store over the stateful AsyncStorage mock, the real 700 ms debounce.
  * The account moves the way `AuthProvider` moves it: `setPrepAccount`.
  */
-import {Text, TouchableOpacity} from 'react-native';
+import {Share, Text, TouchableOpacity} from 'react-native';
 import {router, Stack, Tabs} from 'expo-router';
 import {
   renderRouter,
@@ -52,6 +52,7 @@ import {
   setPrepSelfReviewQuestion,
 } from '../src/features/study/prepSelfReviewStore';
 import {emitBackupRestored} from '../src/lib/backup/restoreSignal';
+import {decodeTogetherParam} from '../src/lib/together/bundle';
 import {ENTITLEMENT_CACHE_KEY} from '../src/lib/offering/entitlementCache';
 import {translations} from '../src/i18n/translations';
 
@@ -195,6 +196,7 @@ function routes() {
     '(tabs)/settings': SettingsStub,
     'features/prep/index': PrepTableScreen,
     'features/prep/pulpit': () => <Text>pulpito</Text>,
+    'features/prep/illustrations': () => <Text>banco</Text>,
   };
 }
 
@@ -231,6 +233,32 @@ function templateOnScreen() {
   const expository = screen.queryByLabelText(EXPOSITORY_ONLY) !== null;
   if (narrative === expository) return narrative ? 'both' : 'neither';
   return narrative ? 'narrative' : 'expository';
+}
+
+/**
+ * S199 — the reload of an account change held: `getChapterVerseCount` (the
+ * first read of `load()`) answers only when released. It is the factory's
+ * `jest.fn`, which `restoreAllMocks` leaves as it is: `afterEach` releases
+ * it and puts the plain answer back, so a test that fails while holding it
+ * does not hang the next ones.
+ */
+let releaseHeldReloads: (() => void) | null = null;
+function holdReloads() {
+  const db = require('@lib/database').default;
+  let calls = 0;
+  const held = new Promise<void>(resolve => {
+    releaseHeldReloads = resolve;
+  });
+  db.getChapterVerseCount.mockImplementation(async () => {
+    calls += 1;
+    await held;
+    return 36;
+  });
+  return {
+    held,
+    calls: () => calls,
+    release: () => releaseHeldReloads?.(),
+  };
 }
 
 let routed: ReturnType<typeof renderRouter>;
@@ -282,6 +310,11 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  releaseHeldReloads?.();
+  releaseHeldReloads = null;
+  require('@lib/database').default.getChapterVerseCount.mockImplementation(
+    async () => 36,
+  );
   jest.restoreAllMocks();
   await SecureStore.deleteItemAsync(ENTITLEMENT_CACHE_KEY);
 });
@@ -462,6 +495,63 @@ describe('R9-701 — Settings and back: the common path', () => {
       template: 'narrative',
     });
     expect((await stored(null)).sections.bigIdea).toBe(OF_NOBODY);
+  }, 60000);
+
+  /**
+   * S199 (dM737, the rest of R9-701) — back on the Mesa before the reload
+   * of the change lands: the spinner, the header still there. The focus
+   * re-read painted Beto's notes, but the template stayed Ana's (the
+   * passage whose template is on screen did not move), and «Ilustraciones»
+   * in the header flushed Beto's notes with it: Beto's entry, which stores
+   * none, got Ana's narrative template.
+   */
+  it('back before the reload lands: «Ilustraciones» under the spinner never stamps the template of the account that left', async () => {
+    await mountMesa();
+    expect(templateOnScreen()).toBe('narrative');
+    await act(async () => {
+      const go = screen.getAllByLabelText(GO_SETTINGS);
+      fireEvent.press(go[go.length - 1]);
+    });
+    await screen.findByText('ajustes');
+
+    // The reload of the change answers only when released.
+    const reloads = holdReloads();
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText('entra-beto'));
+    });
+    await drain();
+    await act(async () => {
+      router.back();
+    });
+    await drain();
+    await drain();
+    // Control: the reload is out (the spinner), the header is there.
+    expect(reloads.calls()).toBeGreaterThan(0);
+    expect(screen.queryByLabelText(BIG_IDEA)).toBeNull();
+    const entry = screen.getAllByLabelText(
+      translations.es.prepIllustrations.entryLabel,
+    );
+
+    await act(async () => {
+      fireEvent.press(entry[entry.length - 1]);
+    });
+    await drain();
+    // Its flush wrote Beto's notes with HIS entry's template (none stored:
+    // the default), and the Mesa went to the bank. Pre-fix: 'narrative'.
+    expect(await stored('beto')).toMatchObject({
+      sections: {bigIdea: OF_BETO},
+      template: 'expository',
+    });
+    expect(routed.getPathname()).toBe('/features/prep/illustrations');
+    expect(await stored('ana')).toMatchObject({
+      sections: {bigIdea: OF_ANA},
+      template: 'narrative',
+    });
+
+    await act(async () => {
+      reloads.release();
+    });
+    await drain();
   }, 60000);
 });
 
@@ -746,6 +836,137 @@ describe('R9-702 — a re-read asked before the change does not bring the other 
   );
 });
 
+/**
+ * R9-737 (3) — the passage-move re-read keeps the drafts on screen only if
+ * they are of the account it was asked for (`prev.account === accountRun`).
+ * Armed by construction (the UI does not move the range under the spinner;
+ * `router.setParams` does): Ana typed on 3:16; Beto signs in with every
+ * `load()` held; the range goes to 3:16-17 (its re-read held) and back to
+ * 3:16, whose re-read, asked for Beto, lands on Ana's typed drafts. Without
+ * the guard it kept them: the drafts were still Ana's under Beto, so
+ * «Ilustraciones» under the spinner flushed nothing and the Mesa stayed.
+ * With it, Beto's notes are the drafts, written with his entry's template.
+ */
+describe('R9-737 (3) — the re-read of a passage move after an account change', () => {
+  it('puts the new account’s notes in the drafts over the typed ones of the account that left', async () => {
+    await mountMesa();
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(BIG_IDEA), OF_ANA_TYPED);
+    });
+    const reloads = holdReloads();
+    const realGet = prepNotesStore.getPrepNotes;
+    const reads = jest
+      .spyOn(prepNotesStore, 'getPrepNotes')
+      .mockImplementation(async (key, options) => {
+        if (key === 'John/3/16-17') await reloads.held;
+        return realGet(key, options);
+      });
+    await act(async () => {
+      await setPrepAccount('beto');
+    });
+    await drain();
+    // Control: the reload of the change is out (the spinner).
+    expect(reloads.calls()).toBeGreaterThan(0);
+    expect(screen.queryByLabelText(BIG_IDEA)).toBeNull();
+    // Control: the pending keystroke went to the account that left.
+    expect(await stored('ana')).toMatchObject({
+      sections: {bigIdea: OF_ANA_TYPED},
+      template: 'narrative',
+    });
+    const readsBefore = reads.mock.calls.length;
+
+    await act(async () => {
+      router.setParams({endVerse: '17'} as never);
+    });
+    await drain();
+    await act(async () => {
+      router.setParams({endVerse: '16'} as never);
+    });
+    await drain();
+    await drain();
+    // Control: the re-reads of the move (3:16-17, held) and of the move
+    // back (3:16) were asked after the change.
+    expect(reads.mock.calls.slice(readsBefore).map(([key]) => key)).toEqual([
+      'John/3/16-17',
+      KEY,
+    ]);
+
+    const entry = screen.getAllByLabelText(
+      translations.es.prepIllustrations.entryLabel,
+    );
+    await act(async () => {
+      fireEvent.press(entry[entry.length - 1]);
+    });
+    await drain();
+    // Without the guard: the Mesa stayed ('/features/prep') and Beto's
+    // entry was not written (no template).
+    expect(routed.getPathname()).toBe('/features/prep/illustrations');
+    expect(await stored('beto')).toMatchObject({
+      sections: {bigIdea: OF_BETO},
+      template: 'expository',
+    });
+    expect(await stored('ana')).toMatchObject({
+      sections: {bigIdea: OF_ANA_TYPED},
+      template: 'narrative',
+    });
+
+    await act(async () => {
+      reloads.release();
+    });
+    await drain();
+  }, 60000);
+});
+
+/**
+ * S199 (dM737b) — the export-format sheet is drawn outside the `ready`
+ * block: it stays open over the spinner of an account change. A format
+ * picked there before the reload landed built the PDF from the drafts on
+ * screen, the account that left's (measured: Ana's narrative outline went
+ * to the share sheet with Beto signed in).
+ */
+describe('R9-702 — the export-format sheet open across an account change', () => {
+  it('a format picked before the reload lands exports nothing of the account that left; after it, the new account’s', async () => {
+    const print = require('expo-print').printToFileAsync as jest.Mock;
+    print.mockClear();
+    await mountMesa();
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(p.exportPdfLabel));
+    });
+    await screen.findByText(p.exportFormatManuscriptLabel);
+
+    const reloads = holdReloads();
+    await act(async () => {
+      await setPrepAccount('beto');
+    });
+    await drain();
+    // Control: the reload is out (the spinner) and the sheet is still open.
+    expect(reloads.calls()).toBeGreaterThan(0);
+    expect(screen.queryByLabelText(BIG_IDEA)).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByText(p.exportFormatManuscriptLabel));
+    });
+    await drain();
+    // Pre-fix: one PDF, with Ana's outline (her big idea, «Tensión»).
+    expect(print).not.toHaveBeenCalled();
+
+    await act(async () => {
+      reloads.release();
+    });
+    await waitFor(() => expect(bigIdeaOnScreen()).toBe(OF_BETO));
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(p.exportPdfLabel));
+    });
+    await act(async () => {
+      fireEvent.press(await screen.findByText(p.exportFormatManuscriptLabel));
+    });
+    await drain();
+    expect(print).toHaveBeenCalledTimes(1);
+    const {html} = print.mock.calls[0][0];
+    expect(html).toContain(OF_BETO);
+    expect(html).not.toContain(OF_ANA);
+  }, 60000);
+});
+
 describe('R9-702 — the handlers of the render before the change write nothing', () => {
   /**
    * The account moves and, before React renders again, `during` runs: the
@@ -828,6 +1049,37 @@ describe('R9-702 — the handlers of the render before the change write nothing'
     // Pre-fix: checked in the self-review of the Mesa «sin cuenta».
     expect((await getPrepSelfReview(KEY)).checkedIds).toEqual({});
     expect(bigIdeaOnScreen()).toBe(OF_NOBODY);
+  }, 60000);
+
+  it('«Compartir estudio»: nothing of the account that left goes out; after the render, the new account’s', async () => {
+    const share = jest
+      .spyOn(Share, 'share')
+      .mockImplementation(async () => ({action: Share.sharedAction}));
+    /** The notes carried in the link of the `n`-th share. */
+    const sharedNotes = (n: number) => {
+      const {message} = share.mock.calls[n][0] as {message: string};
+      const param = message.split('#d=')[1].split(/\s/)[0];
+      const decoded = decodeTogetherParam(param);
+      if (!decoded.ok) throw new Error('the link does not decode');
+      return (decoded.bundle as {n?: Record<string, string>}).n;
+    };
+    await mountMesa();
+    await inTheWindow(OF_ANA, () => {
+      fireEvent.press(
+        screen.getByLabelText(translations.es.together.shareStudy),
+      );
+    });
+    // Pre-fix: one share, its link carrying Ana's big idea.
+    expect(share).not.toHaveBeenCalled();
+
+    expect(bigIdeaOnScreen()).toBe(OF_NOBODY);
+    await act(async () => {
+      fireEvent.press(
+        screen.getByLabelText(translations.es.together.shareStudy),
+      );
+    });
+    expect(share).toHaveBeenCalledTimes(1);
+    expect(sharedNotes(0)).toEqual({bigIdea: OF_NOBODY});
   }, 60000);
 });
 
