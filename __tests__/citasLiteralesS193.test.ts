@@ -498,7 +498,7 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
       ['parakletos.detail|en|Helper.', '«other translations»'],
       [
         'parakletos.detail|en|Comforter',
-        'the KJV rendering, named as such (doubtful: for Victor)',
+        'attributed to John 14:26, where WEB says only «Counselor» (doubtful: for Victor)',
       ],
       ['Joshua.christ|es|Jesús', 'el nombre; Heb 4:8 dice «Josué»'],
       ['Joshua.christ|en|Jesus', 'the name; Heb 4:8 says «Joshua»'],
