@@ -103,7 +103,6 @@ import {
   useAudioPlayer,
   AudioVerse,
   getLastPosition,
-  clampVerseIndex,
   toAudioVerses,
   chapterLocationFromVerse,
   sameChapterLocation,
@@ -2085,7 +2084,14 @@ export default function VerseReadingScreen() {
         saved.chapter === chapterNum &&
         saved.verseIndex > 0
       ) {
-        resumeIndex = clampVerseIndex(saved.verseIndex, audioVerses.length);
+        // By verse NUMBER (R9-746): the position may come from a version that
+        // numbers this chapter differently (RVR1960 Acts 8:38 is index 37;
+        // in WEB, without 8:37, index 37 is 8:39).
+        resumeIndex = verseIndexForNumber(
+          audioVerses,
+          saved.verse,
+          saved.verseIndex,
+        );
       }
     }
 

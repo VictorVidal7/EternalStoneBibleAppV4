@@ -216,6 +216,7 @@ import {
   AudioPlayerProvider,
   useAudioPlayer,
 } from '../src/features/audio/context/AudioPlayerContext';
+import {setLastPosition} from '../src/features/audio/lib/playbackPositionStore';
 import {translations} from '../src/i18n/translations';
 import VerseReadingScreen from '../app/(tabs)/verse/[book]/[chapter]';
 
@@ -339,6 +340,52 @@ describe('R9-746 — version re-sync keeps the verse number', () => {
 
     await switchTo(r, WEB);
     expect(engine!.state.contentVersionId).toBe('WEB');
+    expect(engineVerse()).toBe(38);
+    r.unmount();
+  });
+});
+
+// «Continuar escuchando» (premium): the position saved in one version, resumed
+// with another on screen. Reached e.g. from the Home card after switching
+// version elsewhere; the saved blob carries the verse number (`verse`).
+describe('R9-746 — premium resume keeps the verse number', () => {
+  const toastInfo = () =>
+    require('@context/ToastContext').useToast().info as jest.Mock;
+
+  async function savedAt(verseIndex: number, verse: number, book: string) {
+    await setLastPosition({
+      book,
+      chapter: 8,
+      verseIndex,
+      verse,
+      totalVerses: book === 'Acts' ? 39 : 40,
+      updatedAt: Date.now(),
+    });
+  }
+
+  it('saved on RVR1960 8:38, resumed in WEB: 8:38, and the toast says so', async () => {
+    await savedAt(37, 38, 'Hechos');
+    const r = await openOn(WEB);
+    toastInfo().mockClear();
+    fireEvent.press(r.getByText(t.verse.audio));
+    await letItSpeak();
+
+    expect(engine!.state.contentVersionId).toBe('WEB');
+    expect(engineVerse()).toBe(38);
+    // The header names the book in the version's language (WEB → "Acts").
+    expect(toastInfo()).toHaveBeenCalledWith(
+      t.audio.resume.toast.replace('{{ref}}', 'Acts 8:38'),
+    );
+    r.unmount();
+  });
+
+  it('saved on WEB 8:38, resumed in RVR1960: 8:38, not 8:37', async () => {
+    await savedAt(36, 38, 'Acts');
+    const r = await openOn(RVR);
+    fireEvent.press(r.getByText(t.verse.audio));
+    await letItSpeak();
+
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
     expect(engineVerse()).toBe(38);
     r.unmount();
   });
