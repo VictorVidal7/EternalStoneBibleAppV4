@@ -17213,3 +17213,69 @@ describe('R9-597 / R9-598 — el bulk push: su salto no se gasta sin escribirse,
     engine.stop();
   });
 });
+
+// R9-122 punto 3, el resto: un `stop()` durante un `start()` en vuelo dejaba
+// NetInfo suscrito y el tick periódico vivo en un motor parado (medido por S4:
+// `net: true`, `timer: true`, `isActive: false`). La continuación de ese
+// `start()` ya no los arma.
+describe('R9-122.3 — un `start()` cuya sesión terminó no suscribe NetInfo ni arranca el tick', () => {
+  async function settle(): Promise<void> {
+    for (let i = 0; i < 8; i++) await flush();
+  }
+  const realSet = global.setInterval;
+  const realClear = global.clearInterval;
+  let vivos: Set<ReturnType<typeof setInterval>>;
+  let setSpy: jest.SpyInstance;
+  let clearSpy: jest.SpyInstance;
+  beforeEach(() => {
+    vivos = new Set();
+    setSpy = jest.spyOn(global, 'setInterval').mockImplementation(((
+      fn: () => void,
+      ms?: number,
+    ) => {
+      const t = realSet(fn, ms);
+      vivos.add(t);
+      return t;
+    }) as unknown as typeof setInterval);
+    clearSpy = jest.spyOn(global, 'clearInterval').mockImplementation(((
+      t: ReturnType<typeof setInterval>,
+    ) => {
+      vivos.delete(t);
+      realClear(t);
+    }) as unknown as typeof clearInterval);
+  });
+  afterEach(() => {
+    for (const t of vivos) realClear(t);
+    setSpy.mockRestore();
+    clearSpy.mockRestore();
+  });
+
+  it('`start()` en vuelo, `stop()`, y el `start()` termina: 0 suscripciones a NetInfo y 0 timers', async () => {
+    const {adapter} = makeAdapter();
+    const engine = new SyncEngine();
+    engine.register(adapter);
+    const p = engine.start('uid-122-3');
+    engine.stop();
+    await p;
+    await settle();
+    expect({
+      net: mockNetListeners.length,
+      timers: vivos.size,
+      isActive: engine.getState().isActive,
+    }).toEqual({net: 0, timers: 0, isActive: false});
+  });
+
+  it('CONTROL: un `start()` normal suscribe NetInfo y arranca el tick; `stop()` los suelta', async () => {
+    const {adapter} = makeAdapter();
+    const engine = new SyncEngine();
+    engine.register(adapter);
+    await engine.start('uid-122-3-normal');
+    await settle();
+    const vivo = {net: mockNetListeners.length, timers: vivos.size};
+    engine.stop();
+    expect({
+      vivo,
+      parado: {net: mockNetListeners.length, timers: vivos.size},
+    }).toEqual({vivo: {net: 1, timers: 1}, parado: {net: 0, timers: 0}});
+  });
+});
