@@ -45,6 +45,10 @@ import {
   LOCAL_STORE_OWNER_KEY,
   STORE_CLAIM_KEY,
 } from '@lib/sync/localStoreOwner';
+import {
+  LAST_ACCOUNT_KEY,
+  lastAccountBelievesOwner,
+} from '@lib/sync/lastAccount';
 import {useLanguage} from '@hooks/useLanguage';
 import {ConfirmDialog} from '@components/ui/ConfirmDialog';
 import {
@@ -310,28 +314,10 @@ async function signedInHereBefore(returning: string | null): Promise<boolean> {
   }
 }
 
-/**
- * R9-740 (S198) — the neighbour of S3 that its removal does not reach: the
- * next account's claim (Carla's) refused, both keys, AND the removal of the
- * marker refused. In a new process the two keys still agree on Beto, and the
- * disk was believed: asked or not (R9-268), the retry list Beto had left
- * uploaded Carla's private note into his cloud, after «Solo iniciar sesión»
- * too (R9-692, `knownOwner`). `@auth_google_account_uids` cannot tell: it has
- * no order, and a phone where Carla and then Beto signed in, all of it on
- * disk, is the same record. This key is the order: the uid of the last
- * account that signed in here, written after its claim, by every Google
- * sign-in (with or without a Google id). The keys agreeing on an account
- * that is not the last one in: a later claim never landed, an unknown owner,
- * and the sign-in asks. Not written (a phone from before it): no rule.
- * Unreadable: asked (in doubt, ask, as R9-158). A deleted account leaves
- * `(deleted)`, not its uid: nobody signs in as it again, and a deletion whose
- * claim was refused as well still leaves the order behind. It stays on the
- * device (not in the backup). What it does not cover: a disk that refuses
- * this write too (D11's limit); a process that dies between the claim and
- * this write leaves the previous account here, and the rightful owner is
- * asked once.
- */
-const LAST_ACCOUNT_KEY = '@auth_last_account_uid';
+// R9-740 (S198) — `LAST_ACCOUNT_KEY` (the last account that signed in here)
+// and its rule live in `@lib/sync/lastAccount`: the sync engine reads the
+// same rule for what is edited with no session (`loadStoreOwner` there).
+// Owner unknown by that rule: the sign-in asks.
 
 /** Best-effort, never throws: `uid` (or `(deleted)`) is the last one in. */
 async function rememberLastAccount(uid: string): Promise<void> {
@@ -352,7 +338,7 @@ async function lastAccountAgrees(diskOwner: StoreOwner): Promise<boolean> {
   }
   try {
     const last = await AsyncStorage.getItem(LAST_ACCOUNT_KEY);
-    return last === null || last === diskOwner;
+    return lastAccountBelievesOwner(diskOwner, last);
   } catch {
     return false;
   }
