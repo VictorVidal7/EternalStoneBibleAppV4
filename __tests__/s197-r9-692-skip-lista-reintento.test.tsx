@@ -163,6 +163,7 @@ jest.mock('@lib/sync/registerOfflineAdapters', () => ({
 }));
 
 import {logger} from '../src/lib/utils/logger';
+import {LanguageProvider} from '../src/hooks/useLanguage';
 import {AuthProvider, useAuth} from '../src/context/AuthContext';
 import {
   SyncEngineProvider,
@@ -1569,6 +1570,85 @@ describe('R9-692 — el skip y la lista de reintento del primer push', () => {
               suben: TODAS,
             }),
       });
+    },
+    60000,
+  );
+});
+
+// S199, carril dI — R9-752 (revisor 17 y sondeador N2, caso a2): la pregunta
+// de «Migrar» cuenta también filas aplicadas desde la nube de otra cuenta que
+// usó el teléfono, y con «Migrar» suben a la cuenta que entra. El texto no lo
+// decía. Arreglo de texto (decide el usuario): la pregunta lo dice, en los dos
+// idiomas, con el número y sin él (R9-265). Se lee el diálogo REAL en
+// pantalla, con el LanguageProvider real; el conteo no cambia.
+describe('R9-752 — la pregunta de «Migrar» dice que las filas pueden ser de otra cuenta', () => {
+  const FRASES = {
+    es: {
+      inicio: 'Encontramos una cuenta de Google ya registrada.',
+      otra: 'Pueden incluir datos de otra cuenta que usó este dispositivo.',
+      sube: 'Con «Migrar», también esos se suben a la cuenta con la que inicias sesión.',
+      conNumero: 'Tienes 12 cambios locales en este dispositivo.',
+      sinNumero: 'No pudimos contar los cambios locales de este dispositivo.',
+      solo: JUST_SIGN_IN,
+    },
+    en: {
+      inicio: 'We found an existing Google account.',
+      otra: 'They may include data from another account that used this device.',
+      sube: 'With “Migrate”, that data is uploaded too, to the account you are signing in with.',
+      conNumero: 'You have 12 local changes on this device.',
+      sinNumero: 'We could not count the local changes on this device.',
+      solo: 'Just sign in',
+    },
+  } as const;
+
+  beforeEach(() => {
+    mockPullFalla = false;
+  });
+
+  it.each([
+    ['es', 'con el número', false],
+    ['es', 'sin el número (R9-265)', true],
+    ['en', 'con el número', false],
+    ['en', 'sin el número (R9-265)', true],
+  ] as const)(
+    '%s, %s: el almacén de Ana, Beto entra (cuenta nueva) y la pregunta dice que pueden ser datos de otra cuenta y que «Migrar» los sube',
+    async (lang, _caso, sinNumero) => {
+      // Escrito en los dos: sin él, el provider toma el idioma del aparato.
+      await AsyncStorage.setItem('@app_language', lang);
+      const f = FRASES[lang];
+      const screen = render(
+        <LanguageProvider>
+          <AuthProvider>
+            <SyncEngineProvider>
+              <Probe />
+            </SyncEngineProvider>
+          </AuthProvider>
+        </LanguageProvider>,
+      );
+      await rehydrate();
+      await settle();
+      mockPullFalla = sinNumero;
+      const signIn = tapSignIn();
+      signIn.catch(() => {});
+      await settle();
+      const nodo = await waitFor(() =>
+        screen.getByText(f.inicio, {exact: false}),
+      );
+      const mensaje = String(nodo.props.children);
+      await answer(screen, f.solo);
+      await act(async () => {
+        await signIn;
+      });
+      await settle();
+      mockPullFalla = false;
+      screen.unmount();
+      // Sin la pieza: `otra` y `sube` en false.
+      expect({
+        otra: mensaje.includes(f.otra),
+        sube: mensaje.includes(f.sube),
+        cuenta: mensaje.includes(sinNumero ? f.sinNumero : f.conNumero),
+        plantilla: mensaje.includes('{{count}}'),
+      }).toEqual({otra: true, sube: true, cuenta: true, plantilla: false});
     },
     60000,
   );

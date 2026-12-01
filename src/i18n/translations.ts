@@ -4006,9 +4006,9 @@ export const translations = {
       resolveError: 'No se pudo resolver el conflicto. Inténtalo de nuevo.',
       migrationTitle: '¿Migrar este dispositivo?',
       migrationBody:
-        'Encontramos una cuenta de Google ya registrada. Tienes {{count}} cambios locales en este dispositivo. ¿Quieres migrarlos a esa cuenta?',
+        'Encontramos una cuenta de Google ya registrada. Tienes {{count}} cambios locales en este dispositivo. Pueden incluir datos de otra cuenta que usó este dispositivo. Con «Migrar», también esos se suben a la cuenta con la que inicias sesión. ¿Quieres migrarlos a esa cuenta?',
       migrationBodyUnread:
-        'Encontramos una cuenta de Google ya registrada. No pudimos contar los cambios locales de este dispositivo. ¿Quieres migrarlos a esa cuenta?',
+        'Encontramos una cuenta de Google ya registrada. No pudimos contar los cambios locales de este dispositivo. Pueden incluir datos de otra cuenta que usó este dispositivo. Con «Migrar», también esos se suben a la cuenta con la que inicias sesión. ¿Quieres migrarlos a esa cuenta?',
       migrationBodyUnknownOwner:
         'No pudimos comprobar de qué cuenta son los datos guardados en este dispositivo. ¿Quieres migrarlos a la cuenta con la que inicias sesión? Si esa cuenta ya se usó en este dispositivo, solo se suben los cambios hechos sin sesión. Si eliges «Solo iniciar sesión», se quedan en este dispositivo y no se suben a esa cuenta.',
       migrationNotAddedTitle: 'Los datos de este dispositivo se quedan aquí',
@@ -10702,9 +10702,9 @@ export const translations = {
       resolveError: 'Could not resolve the conflict. Please try again.',
       migrationTitle: 'Migrate this device?',
       migrationBody:
-        'We found an existing Google account. You have {{count}} local changes on this device. Do you want to migrate them to that account?',
+        'We found an existing Google account. You have {{count}} local changes on this device. They may include data from another account that used this device. With “Migrate”, that data is uploaded too, to the account you are signing in with. Do you want to migrate them to that account?',
       migrationBodyUnread:
-        'We found an existing Google account. We could not count the local changes on this device. Do you want to migrate them to that account?',
+        'We found an existing Google account. We could not count the local changes on this device. They may include data from another account that used this device. With “Migrate”, that data is uploaded too, to the account you are signing in with. Do you want to migrate them to that account?',
       migrationBodyUnknownOwner:
         'We could not check which account the data saved on this device belongs to. Do you want to migrate it to the account you are signing in with? If that account was already used on this device, only the changes made while signed out are uploaded. If you choose “Just sign in”, it stays on this device and is not uploaded to that account.',
       migrationNotAddedTitle: 'The data on this device stays here',
