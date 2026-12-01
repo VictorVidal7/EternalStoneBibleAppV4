@@ -92,8 +92,11 @@ const bookmarksHold: {
   release: Promise<AudioBookmark[] | null> | null;
 } = {on: false, held: [], release: null};
 
-/** A mounted writer's `subscribeBackupRestoring` listener. */
-function holdAudioBookmarks(): void {
+/**
+ * A mounted writer's `subscribeBackupRestoring` listener (this sheet, and
+ * the bar's long-press pin in MiniAudioPlayer).
+ */
+export function holdAudioBookmarks(): void {
   bookmarksHold.on = true;
   // One-shot: ends the hold even if no writer is mounted when the backup
   // ends. Every call adds one; the release below runs once.
@@ -136,6 +139,26 @@ function releaseAudioBookmarks(): Promise<AudioBookmark[] | null> {
     })();
   }
   return bookmarksHold.release;
+}
+
+/**
+ * The bar's long-press pin (MiniAudioPlayer): adds to the stored pins, held
+ * like a tap in this sheet while a backup writes. The hold is looked at
+ * again once the read lands: a read asked for before the backup's notice
+ * read the list the backup replaces.
+ */
+export async function pinStoredAudioBookmark(
+  created: AudioBookmark,
+): Promise<void> {
+  const change: BookmarksChange = list => addAudioBookmark(list, created);
+  if (!bookmarksHold.on) {
+    const stored = await getAudioBookmarks();
+    if (!bookmarksHold.on) {
+      await saveAudioBookmarks(change(stored));
+      return;
+    }
+  }
+  bookmarksHold.held.push(change);
 }
 
 interface AudioQueueSheetProps {
