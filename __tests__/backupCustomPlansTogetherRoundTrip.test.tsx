@@ -52,14 +52,15 @@ import {
 } from '../src/context/TogetherContext';
 import {__resetBackupRestoredListenersForTests} from '../src/lib/backup/restoreSignal';
 import type {ReadingPlan} from '../src/constants/reading-plans';
+import {customPlanFromBundle} from '../src/lib/reading/customPlans';
+import {makeCustomPlanBundle} from '../src/lib/together';
 
-const plan = (id: string): ReadingPlan =>
-  ({
-    id,
-    title: id,
-    description: id,
-    days: [{day: 1, readings: [{bookId: 43, chapters: [1]}]}],
-  }) as unknown as ReadingPlan;
+// R9-754 — the shape the app writes (`customPlanFromBundle`), under the
+// test's own id: the provider keeps only the plans a screen can show.
+const plan = (id: string): ReadingPlan => ({
+  ...customPlanFromBundle(makeCustomPlanBundle(id, [[[43, 1]]]))!,
+  id,
+});
 
 const VALUES: Record<string, string> = {
   '@custom_plans': JSON.stringify([plan('custom-juan')]),
