@@ -421,6 +421,9 @@ describe('R9-692 — el skip y la lista de reintento del primer push', () => {
     if (caso.almacen === 'deAna') {
       await AsyncStorage.setItem(OWNER, ANA);
       await AsyncStorage.setItem(`${OWNER}:claiming`, ANA);
+      // R9-740 — the two keys on Ana after Beto signed in: Ana signed in
+      // after him, and she is the last account in (`ULTIMA`, below).
+      await AsyncStorage.setItem('@auth_last_account_uid', ANA);
     }
     if (caso.almacen === 'borrado') {
       // En el MISMO proceso: entra Carla (no migra), borra su cuenta.
@@ -935,6 +938,293 @@ describe('R9-692 — el skip y la lista de reintento del primer push', () => {
       enDisco: {marca: null, reclamo: null, cuentas: null},
       visto: 'nada',
       suben: [...TODAS, 'note-carla'],
+    });
+  }, 60000);
+
+  // S198, carril P740 — R9-740 (el caso c8 del sondeador N2, y la variante P3
+  // del revisor de N6): como D6, y el disco rechaza también el borrado de la
+  // marca (S3). Las dos claves siguen diciendo «Beto» en el proceso nuevo, y
+  // ese dueño del disco era el que contaba (R9-692, `knownOwner`): con «Solo
+  // iniciar sesión» la lista de Beto subía las 12 y la nota de Carla, y si
+  // Beto era reconocido no se le preguntaba. La última cuenta que entró
+  // (Carla) dice que ese acuerdo de las dos claves no es de fiar.
+  const ULTIMA = '@auth_last_account_uid';
+
+  /** D6 con el `removeItem` de las dos claves rechazado también, hasta que
+   *  Beto vuelve en un proceso nuevo y responde `respuesta`. */
+  async function c8(
+    reconocido: boolean,
+    respuesta: string,
+    sale: 'signOut' | 'borra' = 'signOut',
+  ) {
+    mockGoogleId = 'g-beto';
+    await AsyncStorage.removeItem(OWNER);
+    let screen = launch();
+    await rehydrate();
+    await settle();
+    mockPullFalla = true;
+    await act(async () => {
+      await app.auth!.signInWithGoogle();
+    });
+    await settle();
+    mockPullFalla = false;
+    expect(await disco()).toEqual({flag: '2', reintento: '["notes"]'});
+    await act(async () => {
+      await app.auth!.signOut();
+    });
+    await settle();
+    mockCurrentUser = {uid: 'anon-2', isAnonymous: true};
+    await rehydrate();
+    await settle();
+    const mSet = AsyncStorage.setItem as unknown as jest.Mock;
+    const impl = mSet.getMockImplementation()!;
+    mSet.mockImplementation(async (k: string, v: string) => {
+      if (RECLAMO.includes(k)) throw new Error('disco');
+      return impl(k, v);
+    });
+    const mRem = AsyncStorage.removeItem as unknown as jest.Mock;
+    const implR = mRem.getMockImplementation()!;
+    mRem.mockImplementation(async (k: string) => {
+      if (RECLAMO.includes(k)) throw new Error('disco');
+      return implR(k);
+    });
+    mockGoogleId = 'g-carla';
+    const vistoCarla = await entra(screen, CARLA, JUST_SIGN_IN);
+    const nc = {text: 'privada de Carla', updatedAt: Date.now()};
+    mockLocalNotes.set('note-carla', nc);
+    app.engine!.queueWrite('notes', 'note-carla', nc);
+    await settle();
+    await act(async () => {
+      if (sale === 'borra') await app.auth!.deleteAccount();
+      else await app.auth!.signOut();
+    });
+    await settle();
+    mSet.mockImplementation(impl);
+    mRem.mockImplementation(implR);
+    const enDisco = {
+      marca: await AsyncStorage.getItem(OWNER),
+      reclamo: await AsyncStorage.getItem(`${OWNER}:claiming`),
+      ultima: await AsyncStorage.getItem(ULTIMA),
+    };
+    kill(screen);
+    mockCurrentUser = {uid: 'anon-3', isAnonymous: true};
+    screen = launch();
+    await rehydrate();
+    await settle();
+    if (!reconocido) await AsyncStorage.removeItem(CUENTAS);
+    mockGoogleId = 'g-beto';
+    const marca = mockPushes.length;
+    const visto = await entra(screen, BETO, respuesta);
+    const res = {
+      vistoCarla,
+      enDisco,
+      visto,
+      ...(await disco()),
+      suben: subidasA(BETO, marca),
+    };
+    screen.unmount();
+    return res;
+  }
+
+  it.each([
+    ['c8 (N2): Beto no reconocido', false],
+    ['P3 (revisor de N6): Beto reconocido', true],
+  ] as const)(
+    'R9-740, %s: el disco rechaza los reclamos de Carla y su borrado; en un proceso nuevo se le pregunta, y con «Solo iniciar sesión» no sube nada',
+    async (_caso, reconocido) => {
+      // Sin la pieza: suben las 12 y note-carla, flag '2', sin lista; el
+      // reconocido además ve 'nada' (no se le pregunta).
+      expect(await c8(reconocido, JUST_SIGN_IN)).toEqual({
+        vistoCarla: JUST_SIGN_IN,
+        enDisco: {marca: BETO, reclamo: BETO, ultima: CARLA},
+        visto: JUST_SIGN_IN,
+        flag: 'skip',
+        reintento: '["notes"]',
+        suben: [],
+      });
+    },
+    60000,
+  );
+
+  // La variante del asesor: Carla borra su cuenta en vez de salir, con el
+  // disco rechazando todavía. Las claves siguen en Beto; si el borrado quitara
+  // la última cuenta, no quedaría orden y Beto no sería preguntado.
+  it('R9-740, c8 con el borrado de la cuenta de Carla (no salida): en un proceso nuevo a Beto se le pregunta, y con «Solo» no sube nada', async () => {
+    expect(await c8(true, JUST_SIGN_IN, 'borra')).toEqual({
+      vistoCarla: JUST_SIGN_IN,
+      enDisco: {marca: BETO, reclamo: BETO, ultima: '(deleted)'},
+      visto: JUST_SIGN_IN,
+      flag: 'skip',
+      reintento: '["notes"]',
+      suben: [],
+    });
+  }, 60000);
+
+  it('R9-740, P3 con «Migrar»: lo que eligió sube (las 12 y la nota de Carla)', async () => {
+    expect(await c8(true, MIGRATE)).toEqual({
+      vistoCarla: JUST_SIGN_IN,
+      enDisco: {marca: BETO, reclamo: BETO, ultima: CARLA},
+      visto: MIGRATE,
+      flag: '2',
+      reintento: null,
+      suben: [...TODAS, 'note-carla'],
+    });
+  }, 60000);
+
+  // P4, el control (revisor de N6): un teléfono de dos cuentas legítimas. Carla
+  // entró antes y salió; Beto tomó el almacén («Migrar») y su primer push
+  // dejó lista. Beto vuelve en un proceso nuevo: el almacén es suyo y él fue
+  // el último que entró; no se le pregunta y su lista sube.
+  it('R9-740, P4 (control): dos cuentas legítimas, Beto fue el último que entró; vuelve sin pregunta y su lista sube', async () => {
+    await AsyncStorage.removeItem(OWNER);
+    mockCurrentUser = {uid: CARLA, isAnonymous: true};
+    let screen = launch();
+    await rehydrate();
+    await settle();
+    mockGoogleId = 'g-carla';
+    const vistoCarla = await nueva(screen);
+    await act(async () => {
+      await app.auth!.signOut();
+    });
+    await settle();
+    mockCurrentUser = {uid: BETO, isAnonymous: true};
+    await rehydrate();
+    await settle();
+    mockGoogleId = 'g-beto';
+    mockPullFalla = true;
+    const vistoBeto = await nueva(screen, MIGRATE);
+    mockPullFalla = false;
+    const primerPush = await disco();
+    await act(async () => {
+      await app.auth!.signOut();
+    });
+    await settle();
+    kill(screen);
+    mockCurrentUser = {uid: 'anon-3', isAnonymous: true};
+    screen = launch();
+    await rehydrate();
+    await settle();
+    const enDisco = {
+      cuentas: JSON.parse((await AsyncStorage.getItem(CUENTAS)) ?? 'null'),
+      ultima: await AsyncStorage.getItem(ULTIMA),
+    };
+    const marca = mockPushes.length;
+    const visto = await entra(screen, BETO, JUST_SIGN_IN);
+    const res = {
+      vistoCarla,
+      vistoBeto,
+      primerPush,
+      enDisco,
+      visto,
+      ...(await disco()),
+      suben: subidasA(BETO, marca),
+    };
+    screen.unmount();
+    expect(res).toEqual({
+      vistoCarla: 'nada',
+      vistoBeto: MIGRATE,
+      primerPush: {flag: '2', reintento: '["notes"]'},
+      enDisco: {cuentas: {'g-carla': CARLA, 'g-beto': BETO}, ultima: BETO},
+      visto: 'nada',
+      flag: '2',
+      reintento: null,
+      suben: TODAS,
+    });
+  }, 60000);
+
+  // La misma cuenta que vuelve a su almacén: no se le pregunta. También en un
+  // teléfono de antes de la clave (sin última cuenta escrita): sin dato, no
+  // hay regla.
+  it.each([
+    ['con la última cuenta escrita (ella)', false],
+    ['en un teléfono de antes de la clave (sin última cuenta)', true],
+  ] as const)(
+    'R9-740 (control): Beto vuelve a su almacén en un proceso nuevo, %s: sin pregunta, su lista sube',
+    async (_caso, sinUltima) => {
+      mockGoogleId = 'g-beto';
+      await AsyncStorage.removeItem(OWNER);
+      let screen = launch();
+      await rehydrate();
+      await settle();
+      mockPullFalla = true;
+      await act(async () => {
+        await app.auth!.signInWithGoogle();
+      });
+      await settle();
+      mockPullFalla = false;
+      const ultima = await AsyncStorage.getItem(ULTIMA);
+      await act(async () => {
+        await app.auth!.signOut();
+      });
+      await settle();
+      kill(screen);
+      if (sinUltima) await AsyncStorage.removeItem(ULTIMA);
+      mockCurrentUser = {uid: 'anon-3', isAnonymous: true};
+      screen = launch();
+      await rehydrate();
+      await settle();
+      const marca = mockPushes.length;
+      const visto = await entra(screen, BETO, JUST_SIGN_IN);
+      const res = {
+        ultima,
+        visto,
+        ...(await disco()),
+        suben: subidasA(BETO, marca),
+      };
+      screen.unmount();
+      expect(res).toEqual({
+        ultima: BETO,
+        visto: 'nada',
+        flag: '2',
+        reintento: null,
+        suben: TODAS,
+      });
+    },
+    60000,
+  );
+
+  // Una instalación nueva (almacén de nadie, sin registro ni última cuenta):
+  // el primer inicio no pregunta, y deja escrita la última cuenta.
+  it('R9-740 (control): instalación nueva: el primer inicio de Beto no pregunta, sube lo local y queda como la última cuenta', async () => {
+    await AsyncStorage.removeItem(OWNER);
+    const screen = launch();
+    await rehydrate();
+    await settle();
+    mockGoogleId = 'g-beto';
+    const visto = await nueva(screen);
+    const res = {
+      visto,
+      suben: subidasA(BETO),
+      ultima: await AsyncStorage.getItem(ULTIMA),
+    };
+    screen.unmount();
+    expect(res).toEqual({visto: 'nada', suben: TODAS, ultima: BETO});
+  }, 60000);
+
+  // Borrar la cuenta borra su rastro: nadie vuelve a entrar con ese uid, y la
+  // marca queda en `(deleted)`, que la regla no mira.
+  it('R9-740: borrar la cuenta quita su uid de la última cuenta (queda «(deleted)»)', async () => {
+    await AsyncStorage.removeItem(OWNER);
+    const screen = launch();
+    await rehydrate();
+    await settle();
+    mockGoogleId = 'g-beto';
+    await nueva(screen);
+    const antes = await AsyncStorage.getItem(ULTIMA);
+    await act(async () => {
+      await app.auth!.deleteAccount();
+    });
+    await settle();
+    const res = {
+      antes,
+      despues: await AsyncStorage.getItem(ULTIMA),
+      marca: await AsyncStorage.getItem(OWNER),
+    };
+    screen.unmount();
+    expect(res).toEqual({
+      antes: BETO,
+      despues: '(deleted)',
+      marca: '(deleted)',
     });
   }, 60000);
 });
