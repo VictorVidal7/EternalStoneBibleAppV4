@@ -415,8 +415,9 @@ describe('R9-284: ReadingPlanProgressContext', () => {
     async caso => {
       // En disco, nt-30 y proverbs-month con el dia 1; el respaldo trae los
       // dos con los dias 1 a 10 (nt-30 con otro inicio). Durante el respaldo
-      // se marca el dia 11 de nt-30, se desmarca su dia 1, y se lee
-      // Proverbios 12 (el lector completa solo el dia 12 de proverbs-month).
+      // se marca el dia 11 de nt-30, se desmarca su dia 1, se marca y se
+      // desmarca su dia 12 (cuenta lo ultimo), y se lee Proverbios 12 (el
+      // lector completa solo el dia 12 de proverbs-month).
       const R2 = '2025-12-01T00:00:00.000Z';
       const diez = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
       AS.__INTERNAL_MOCK_STORAGE__['@reading_plan_progress'] = JSON.stringify({
@@ -443,6 +444,8 @@ describe('R9-284: ReadingPlanProgressContext', () => {
         async () => {
           await plan!.toggleDay('nt-30', 11);
           await plan!.toggleDay('nt-30', 1);
+          await plan!.toggleDay('nt-30', 12);
+          await plan!.toggleDay('nt-30', 12);
           await plan!.markChapterRead(20, 12);
         },
       );
@@ -472,6 +475,86 @@ describe('R9-284: ReadingPlanProgressContext', () => {
         },
         progreso,
       });
+    },
+  );
+
+  it.each(['multiSet en vuelo', 'turno'] as const)(
+    'lo que no es marcar dias deja la entrada restaurada (%s)',
+    async caso => {
+      // En disco, nt-30 y proverbs-month con el dia 1, iam-7 con el 1,
+      // psalms-30 con el 1 y el 2, y gospels-40 con solo la duracion elegida
+      // (sin inicio). El respaldo trae nt-30, proverbs-month y psalms-30 con
+      // los dias 1 a 10, iam-7 con 1 a 6, y gospels-40 igual que en disco.
+      // Durante el respaldo se borra el
+      // progreso de nt-30, se reinicia proverbs-month, se marca el dia 7 de
+      // iam-7 (con lo restaurado, el plan entero) y el 1 de gospels-40, y
+      // psalms-30 pasa a 15 dias (sus numeros de dia son otros capitulos).
+      const R2 = '2025-12-01T00:00:00.000Z';
+      const diez = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+      const soloDuracion = {
+        completedDays: [],
+        startedAt: '',
+        customDuration: 20,
+      };
+      AS.__INTERNAL_MOCK_STORAGE__['@reading_plan_progress'] = JSON.stringify({
+        'nt-30': {completedDays: [1], startedAt: R},
+        'proverbs-month': {completedDays: [1], startedAt: R},
+        'iam-7': {completedDays: [1], startedAt: R},
+        'gospels-40': soloDuracion,
+        'psalms-30': {completedDays: [1, 2], startedAt: R},
+      });
+      render(
+        <ReadingPlanProgressProvider>
+          <Capture />
+        </ReadingPlanProgressProvider>,
+      );
+      await vueltas();
+      await respaldoConEdicion(
+        caso,
+        respaldo(
+          {
+            readingPlanProgress: {
+              'nt-30': {completedDays: diez, startedAt: R2},
+              'proverbs-month': {completedDays: diez, startedAt: R2},
+              'iam-7': {completedDays: [1, 2, 3, 4, 5, 6], startedAt: R2},
+              'gospels-40': soloDuracion,
+              'psalms-30': {completedDays: diez, startedAt: R2},
+            },
+          },
+          {},
+        ),
+        async () => {
+          await plan!.clearPlanProgress('nt-30');
+          await plan!.restartPlan('proverbs-month');
+          await plan!.toggleDay('iam-7', 7);
+          await plan!.toggleDay('gospels-40', 1);
+          await plan!.changePlanDuration('psalms-30', 15);
+        },
+      );
+      await vueltas();
+
+      // Con la entrada editada puesta entera, nt-30 desaparecia y
+      // proverbs-month quedaba sin dias y con otro inicio. Sin el sello al
+      // juntar, iam-7 quedaba entero sin `completedAt`; sin el inicio de la
+      // primera marca, gospels-40 quedaba con un dia y sin empezar. Puesta
+      // como dias, la duracion nueva de psalms-30 mezclaba dos numeraciones.
+      expect(JSON.parse(disco('@reading_plan_progress')!)).toEqual({
+        'nt-30': {completedDays: diez, startedAt: R2},
+        'proverbs-month': {completedDays: diez, startedAt: R2},
+        'iam-7': {
+          completedDays: [1, 2, 3, 4, 5, 6, 7],
+          startedAt: R2,
+          completedAt: expect.any(String),
+        },
+        'gospels-40': {
+          completedDays: [1],
+          startedAt: expect.stringMatching(/^\d{4}-/),
+          customDuration: 20,
+        },
+        'psalms-30': {completedDays: diez, startedAt: R2},
+      });
+      expect(plan!.getCompletedDays('nt-30')).toEqual(diez);
+      expect(plan!.getStartedAt('proverbs-month')).toBe(R2);
     },
   );
 });

@@ -219,27 +219,24 @@ function progressEntries(map: ProgressMap): ProgressMap {
  * R9-284 — what was done to one plan's entry while a backup restores, to lay
  * over the entry the reload reads (the restored one). Laid as a whole, the
  * entry edited in the window took the restored days of that plan with it:
- * the backup's [1..10] plus day 11 marked meanwhile ended as [1, 11].
- *  - `delta`: the days marked and unmarked, and the start or stamp that
- *    changed (`fill`: it had none, so it fills only an entry that has none
- *    either). `entry` is the edited entry, for a plan the backup lacks.
- *  - `replaced`: the plan was dropped in the window (and maybe begun again):
- *    `entry` stands, or nothing (null).
- *  - `renumbered`: its duration changed, so its day numbers mean other
- *    chapters and cannot be laid as days: the restored entry wins, and
- *    `entry` only stands for a plan the backup lacks.
+ * the backup's [1..10] plus day 11 marked meanwhile ended as [1, 11]. What
+ * was restored is never lost; of what was edited, only day marks are kept.
+ *  - `days`: each day marked (true) or unmarked (false), the last one wins;
+ *    and the start the first mark gave a plan that had none (`startedAt`),
+ *    for a restored entry that has none either.
+ *  - `restoredWins`: anything else (the plan dropped, restarted, re-started
+ *    or read over another duration, whose day numbers are other chapters):
+ *    the restored entry stands as it came.
+ * `entry` is the edited one: it stands only for a plan the backup lacks.
  */
-interface HeldPlanDelta {
-  kind: 'delta';
-  added: Set<number>;
-  removed: Set<number>;
-  fields: Map<'startedAt' | 'completedAt', {value: string; fill: boolean}>;
-  entry: PlanProgress;
-}
 type HeldPlan =
-  | HeldPlanDelta
-  | {kind: 'replaced'; entry: PlanProgress | null}
-  | {kind: 'renumbered'; entry: PlanProgress | null};
+  | {
+      kind: 'days';
+      days: Map<number, boolean>;
+      startedAt?: string;
+      entry: PlanProgress;
+    }
+  | {kind: 'restoredWins'; entry: PlanProgress | null};
 
 /** Records in `held` what took a plan's entry from `before` to `after`. */
 function holdPlanEdit(
@@ -249,45 +246,23 @@ function holdPlanEdit(
   after: PlanProgress | undefined,
 ) {
   const rec = held.get(id);
-  if (rec && rec.kind !== 'delta') {
-    rec.entry = after ?? null;
+  if (
+    rec?.kind === 'restoredWins' ||
+    !after ||
+    before?.customDuration !== after.customDuration ||
+    (before?.startedAt && before.startedAt !== after.startedAt)
+  ) {
+    held.set(id, {kind: 'restoredWins', entry: after ?? null});
     return;
   }
-  if (!after) {
-    held.set(id, {kind: 'replaced', entry: null});
-    return;
-  }
-  if (before?.customDuration !== after.customDuration) {
-    held.set(id, {kind: 'renumbered', entry: after});
-    return;
-  }
-  const delta: HeldPlanDelta = rec ?? {
-    kind: 'delta',
-    added: new Set(),
-    removed: new Set(),
-    fields: new Map(),
-    entry: after,
-  };
-  delta.entry = after;
+  const marks: HeldPlan = rec ?? {kind: 'days', days: new Map(), entry: after};
+  marks.entry = after;
   const was = new Set(before?.completedDays ?? []);
   const now = new Set(after.completedDays);
-  for (const day of now) {
-    if (was.has(day)) continue;
-    delta.added.add(day);
-    delta.removed.delete(day);
-  }
-  for (const day of was) {
-    if (now.has(day)) continue;
-    delta.removed.add(day);
-    delta.added.delete(day);
-  }
-  // A stamp is never taken away (conserve-once-earned): only set ones count.
-  for (const k of ['startedAt', 'completedAt'] as const) {
-    const value = after[k];
-    if (value === undefined || before?.[k] === value) continue;
-    delta.fields.set(k, {value, fill: !before?.[k]});
-  }
-  held.set(id, delta);
+  for (const day of now) if (!was.has(day)) marks.days.set(day, true);
+  for (const day of was) if (!now.has(day)) marks.days.set(day, false);
+  if (!before?.startedAt && after.startedAt) marks.startedAt = after.startedAt;
+  held.set(id, marks);
 }
 
 /** The entry for a plan once `rec` is laid over `restored` (undefined: none). */
@@ -296,19 +271,18 @@ function layHeldPlan(
   restored: PlanProgress | undefined,
   rec: HeldPlan,
 ): PlanProgress | undefined {
-  if (rec.kind === 'replaced') return rec.entry ?? undefined;
   if (!restored) return rec.entry ?? undefined;
-  if (rec.kind === 'renumbered') return restored;
+  if (rec.kind === 'restoredWins') return restored;
   const days = new Set(restored.completedDays);
-  for (const day of rec.added) days.add(day);
-  for (const day of rec.removed) days.delete(day);
+  for (const [day, marked] of rec.days) {
+    if (marked) days.add(day);
+    else days.delete(day);
+  }
   const merged: PlanProgress = {
     ...restored,
     completedDays: [...days].sort((a, b) => a - b),
+    startedAt: restored.startedAt || rec.startedAt || '',
   };
-  for (const [k, {value, fill}] of rec.fields) {
-    if (!fill || !restored[k]) merged[k] = value;
-  }
   const plan = allPlans().find(p => p.id === id);
   const duration = plan
     ? effectivePlanDays(plan, merged.customDuration).length
@@ -351,8 +325,8 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
   // R9-278): a write could run after the backup's `multiSet` and its reload
   // read the map from before over what was restored, or (the Mesa has the
   // turn) run before it and be erased. What changes meanwhile is kept per
-  // plan (`HeldPlan`: the days marked and unmarked) and per chapter (null:
-  // removed), and laid over what the reload reads.
+  // plan (`HeldPlan`: only its day marks are laid over a restored entry)
+  // and per chapter (null: removed), and laid over what the reload reads.
   const heldRef = useRef<{
     progress: Map<string, HeldPlan>;
     read: Map<string, true | null>;
