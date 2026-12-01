@@ -3441,9 +3441,16 @@ export class SyncEngine {
               // S198 — not with the queue unread (R9-212): that write may be
               // on disk, not in memory yet. Forgotten, it joined unheld, went
               // up and revived the doc. Kept, the write waits when it joins,
-              // and the next attach reads the doc again and drops it.
+              // and the next attach reads the doc again and drops it: set
+              // aside, so it does (a held doc is no longer held: settled).
+              const record = this.applyFails.get(adapter.collection)?.get(id);
               if (!this.queueUnread) {
                 this.forgetApplyFailure(adapter.collection, id);
+              } else if (record && !record.parked) {
+                this.applyFails
+                  .get(adapter.collection)
+                  ?.set(id, {...record, parked: true});
+                this.applyFailsDirty.add(adapter.collection);
               }
             }
             continue;
