@@ -3233,7 +3233,7 @@ export const translations = {
         'bind-as-sign': {
           label: 'El origen de las filacterias',
           detail:
-            'Deuteronomio 6:8 manda "atar" las palabras de Dios "como señal" en la mano y llevarlas "como frontales" entre los ojos; de este mandato nació la práctica judía —documentada ya en el siglo I— de llevar pequeñas cajas con pasajes de la Escritura (tefilín o filacterias) durante la oración.',
+            'Deuteronomio 6:8 manda atar las palabras de Dios "como una señal" en la mano y llevarlas "como frontales" entre los ojos; de este mandato nació la práctica judía —documentada ya en el siglo I— de llevar pequeñas cajas con pasajes de la Escritura (tefilín o filacterias) durante la oración.',
         },
         'first-last-adam': {
           label: 'El primer Adán, el último Adán',
@@ -9935,7 +9935,7 @@ export const translations = {
         'bind-as-sign': {
           label: 'Where phylacteries come from',
           detail:
-            'Deuteronomy 6:8 commands binding God\'s words "as a sign" on the hand and wearing them "as frontlets" between the eyes; from this instruction grew the Jewish practice — already documented by the first century — of wearing small boxes containing Scripture passages (tefillin, or phylacteries) during prayer.',
+            'Deuteronomy 6:8 commands binding God\'s words "for a sign" on the hand and wearing them "for frontlets" between the eyes; from this instruction grew the Jewish practice — already documented by the first century — of wearing small boxes containing Scripture passages (tefillin, or phylacteries) during prayer.',
         },
         'first-last-adam': {
           label: 'The first Adam, the last Adam',

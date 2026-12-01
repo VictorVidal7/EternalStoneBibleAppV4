@@ -290,7 +290,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'Empieza con la sucesión de Salomón y la construcción del templo.',
       keyVerses: ['3:9', '8:27', '18:21'],
       christ:
-        'El templo de Salomón y su sabiduría señalan a Cristo, «mayor que Salomón» y el verdadero templo donde mora Dios (Mt 12:42; Jn 2:19-21).',
+        'El templo de Salomón y su sabiduría señalan a Cristo, «más que Salomón» y el verdadero templo donde mora Dios (Mt 12:42; Jn 2:19-21).',
     },
     en: {
       author: 'Anonymous compiler (traditional: Jeremiah)',
@@ -629,7 +629,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'Acrósticos hebreos que reflejan la devastación tras la conquista babilónica. El capítulo 3 es el corazón del libro.',
       keyVerses: ['3:22-23', '5:21'],
       christ:
-        'En medio del juicio brillan las misericordias «nuevas cada mañana» (3:22-23), fieles en Cristo, el mismo ayer, hoy y siempre.',
+        'En medio del juicio brillan las misericordias nuevas cada mañana (3:22-23), fieles en Cristo, el mismo ayer, hoy y siempre.',
     },
     en: {
       author: 'Jeremiah (traditional)',
@@ -1052,7 +1052,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
         'Luke-Acts is a two-volume history. Luke carefully investigates his sources. He gives special attention to women, the poor and the marginalized.',
       keyVerses: ['1:1-4', '4:18-19', '19:10', '24:46-47'],
       christ:
-        'It portrays Jesus as the Savior of the world who «came to seek and to save the lost» (19:10).',
+        'It portrays Jesus as the Savior of the world who «came to seek and to save that which was lost» (19:10).',
     },
   },
   43: {

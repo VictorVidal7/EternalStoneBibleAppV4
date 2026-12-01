@@ -185,3 +185,77 @@ describe('R9-673 — «Sobre este libro», Números: la concordancia de «los cu
     expect(theme).not.toMatch(/Las cuarenta años|marcadas por/);
   });
 });
+
+/**
+ * S199, carril dC765 — `R9-765`: cuatro textos más de la misma familia. Lo
+ * que va entre comillas tiene que estar, palabra por palabra (con sus
+ * mayúsculas y acentos), en el versículo que la nota cita: «atar» no es
+ * «atarás», aunque sea un trozo de la palabra.
+ */
+describe('R9-765 — lo entrecomillado es el literal de la versión que la app trae (RVR1960 / WEB)', () => {
+  const VERSION = {es: 'RVR1960', en: 'WEB'} as const;
+  const words = (text: string) =>
+    text.normalize('NFC').match(/[\p{L}\p{N}]+/gu) ?? [];
+  /** Every word of the fragment, in order and contiguous, is in the verse. */
+  const inVerse = (fragment: string, verseText: string) =>
+    ` ${words(verseText).join(' ')} `.includes(
+      ` ${words(fragment).join(' ')} `,
+    );
+  const quotedIn = (text: string) =>
+    [...text.matchAll(/["“«]([^"”»]+)["”»]/g)].map(m => m[1]);
+
+  const cases = [
+    // [what, text, verses it cites (book, chapter, verse…), reference it keeps]
+    [
+      '1 Reyes, `christ` (Mt 12:42)',
+      (lang: 'es' | 'en') => getBookIntro(11, lang)?.christ ?? '',
+      [[40, 12, 42]],
+      {es: '(Mt 12:42', en: '(Matt 12:42'},
+    ],
+    [
+      'Lamentaciones, `christ` (3:22-23)',
+      (lang: 'es' | 'en') => getBookIntro(25, lang)?.christ ?? '',
+      [
+        [25, 3, 22],
+        [25, 3, 23],
+      ],
+      {es: '(3:22-23)', en: '(3:22-23)'},
+    ],
+    [
+      'Lucas, `christ` (19:10)',
+      (lang: 'es' | 'en') => getBookIntro(42, lang)?.christ ?? '',
+      [[42, 19, 10]],
+      {es: '(19:10)', en: '(19:10)'},
+    ],
+    [
+      'Datos, `bind-as-sign` (Dt 6:8)',
+      (lang: 'es' | 'en') =>
+        translations[lang].bibleFacts.items['bind-as-sign'].detail,
+      [[5, 6, 8]],
+      {es: 'Deuteronomio 6:8', en: 'Deuteronomy 6:8'},
+    ],
+  ] as const;
+
+  describe.each(cases)('%s', (_what, text, refs, reference) => {
+    it.each(['es', 'en'] as const)(
+      '%s: cada fragmento entre comillas está en su versículo, y la referencia sigue',
+      lang => {
+        const note = text(lang);
+        const cited = refs
+          .map(([b, c, v]) => verse(VERSION[lang], b, c, v))
+          .join(' ');
+        expect(note).toContain(reference[lang]);
+        const notLiteral = quotedIn(note).filter(f => !inVerse(f, cited));
+        expect(notLiteral).toEqual([]);
+      },
+    );
+  });
+
+  it('control: la ficha de las filacterias cita Dt 6:8, y «atar» no es una palabra de ese versículo', () => {
+    const fact = BIBLE_FACTS.find(f => f.id === 'bind-as-sign');
+    expect(fact?.ref).toBe('Deuteronomy/6/8');
+    expect(verse('RVR1960', 5, 6, 8)).toContain('atarás');
+    expect(inVerse('atar', verse('RVR1960', 5, 6, 8))).toBe(false);
+    expect(inVerse('atarás', verse('RVR1960', 5, 6, 8))).toBe(true);
+  });
+});
