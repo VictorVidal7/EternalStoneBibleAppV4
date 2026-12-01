@@ -77,6 +77,9 @@ import {
   ReaderPreferencesProvider,
   useReaderPreferences,
 } from '../src/context/ReaderPreferencesContext';
+import {READING_PLANS} from '../src/constants/reading-plans';
+import {carryCompletedDays} from '../src/lib/reading/planCompletion';
+import {effectivePlanDays} from '../src/lib/reading/planReflow';
 
 type Mk = jest.Mock;
 const AS = AsyncStorage as unknown as {
@@ -1035,6 +1038,55 @@ describe('R9-284: ReadingPlanProgressContext', () => {
         progreso: restaurado,
         sellos: [null, null],
         proverbios20: true,
+      });
+    },
+  );
+
+  it.each(['multiSet en vuelo', 'turno'] as const)(
+    'cambiar la duracion en la ventana a la del respaldo no borra sus dias (%s)',
+    async caso => {
+      // En disco, psalms-30 con 30 dias y 1 a 10. El respaldo lo trae con 15
+      // dias y 1 a 12. Durante el respaldo se pasa a 15 dias (sus dias
+      // marcados viajan por capitulo) y se marca el 13.
+      const doce = Array.from({length: 12}, (_, i) => i + 1);
+      const restaurado = {
+        'psalms-30': {completedDays: doce, startedAt: R, customDuration: 15},
+      };
+      AS.__INTERNAL_MOCK_STORAGE__['@reading_plan_progress'] = JSON.stringify({
+        'psalms-30': {completedDays: doce.slice(0, 10), startedAt: R},
+      });
+      render(
+        <ReadingPlanProgressProvider>
+          <Capture />
+        </ReadingPlanProgressProvider>,
+      );
+      await vueltas();
+      await respaldoConEdicion(
+        caso,
+        respaldo({readingPlanProgress: restaurado}, {}),
+        async () => {
+          await plan!.changePlanDuration('psalms-30', 15);
+          await plan!.toggleDay('psalms-30', 13);
+        },
+      );
+      await vueltas();
+      // Lo que el cambio deja en memoria: menos dias que los 10 de antes.
+      const salmos = READING_PLANS.find(p => p.id === 'psalms-30')!;
+      const viajan = carryCompletedDays(
+        effectivePlanDays(salmos),
+        doce.slice(0, 10),
+        effectivePlanDays(salmos, 15),
+      ).completedDays;
+
+      // Puesto como marcas, el cambio de duracion quitaba los dias que no
+      // viajaron (con la misma duracion en los dos lados, se ponian): de lo
+      // restaurado se borraban los que la memoria no tenia en 15 dias.
+      expect({
+        viajanMenos: viajan.length < 10,
+        progreso: JSON.parse(disco('@reading_plan_progress')!),
+      }).toEqual({
+        viajanMenos: true, // CONTROL: el cambio quita dias en memoria
+        progreso: restaurado,
       });
     },
   );
