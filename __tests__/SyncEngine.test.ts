@@ -17138,6 +17138,82 @@ describe('R9-705 — una lectura local del arranque que no vuelve: el arranque q
     });
     e.stop();
   });
+
+  // S198 (revisor 20, P2) — las marcas de R9-663 se piden otra vez como la
+  // cola: la primera que vuelve es la que cuenta. La tardía traía la marca
+  // «suya» de un doc que edité después: se reponía, y la escritura del otro a
+  // menos de 30 s pisaba lo mío callada (LWW), sin conflicto.
+  it.each([
+    ['la lectura tardía de las marcas vuelve', true],
+    ['CONTROL: no vuelve nunca', false],
+  ])(
+    'las marcas: %s tras mi edición (mismo reloj) que ya subió; el otro escribe a menos de 30 s: conflicto',
+    async (_t, suelta) => {
+      const uid = `uid-705-marcas-${suelta}`;
+      const T = Date.now() - 60 * 60 * 1000;
+      await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+      await AsyncStorage.setItem(cursorStorageKey('test', uid), String(T));
+      const {adapter, localStore} = makeAdapter({
+        getMaterialFields: () => ['value'],
+      });
+      const write = (data: {value: string; updatedAt: number}) =>
+        fireRemote(uid, [
+          {
+            type: 'modified',
+            doc: {id: 'doc-c', exists: true, data: () => data},
+          },
+        ]);
+      // Proceso 1: aplica N del otro (su marca, a disco).
+      const p1 = new SyncEngine();
+      p1.register(adapter);
+      await p1.start(uid);
+      await drain();
+      write({value: 'N: del otro', updatedAt: T + 60_000});
+      await drain();
+      p1.stop();
+      await drain();
+      const marcasDisco = await realGet(`@sync_marks:${uid}`);
+      // Proceso 2: la primera lectura de las marcas no vuelve a tiempo.
+      plazosFalsos();
+      const lectura = primeraSinVolver(`@sync_marks:${uid}`);
+      const e = new SyncEngine();
+      e.register(adapter);
+      void e.start(uid);
+      await drain();
+      await jest.advanceTimersByTimeAsync(START_READ_TIMEOUT_MS);
+      await jest.advanceTimersByTimeAsync(START_RETRY_BASE_DELAY_MS);
+      await drain();
+      await drain();
+      // Edito aquí sin mover el reloj, y sube.
+      const L = {value: 'L: lo edité yo', updatedAt: T + 60_000};
+      localStore.set('doc-c', L as SyncEntity<TestEntity>);
+      e.queueWrite('test', 'doc-c', L);
+      await drain();
+      await e.__flushForTests();
+      await drain();
+      const cola = e.__getQueueForTests().length;
+      if (suelta) await lectura.soltar();
+      await drain();
+      write({value: 'N2: del otro', updatedAt: T + 65_000});
+      await drain();
+      expect({
+        marcasDisco: marcasDisco !== null,
+        pedidas: lectura.pedidas(),
+        cola,
+        conflictos: e
+          .__getConflictsForTests()
+          .map(c => [c.localVersion.value, c.remoteVersion.value]),
+        local: localStore.get('doc-c')?.value,
+      }).toEqual({
+        marcasDisco: true,
+        pedidas: 2,
+        cola: 0,
+        conflictos: [[L.value, 'N2: del otro']],
+        local: L.value,
+      });
+      e.stop();
+    },
+  );
 });
 
 describe('R9-597 / R9-598 — el bulk push: su salto no se gasta sin escribirse, y no corre en la sesión de otra cuenta', () => {

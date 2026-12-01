@@ -2069,7 +2069,11 @@ export class SyncEngine {
         error: err instanceof Error ? err.message : String(err),
       });
     }
-    if (this.uid !== uid) return;
+    // R9-705 — asked again by a start that did not get it in time (see
+    // `readAtStart`): the first back counts. A late one held a mark this
+    // device dropped since (an edit of the doc), and put back it hid a real
+    // conflict.
+    if (this.uid !== uid || this.marksUid === uid) return;
     let parsed: {theirs?: unknown; acked?: unknown} = {};
     try {
       const value: unknown = raw ? JSON.parse(raw) : {};
