@@ -4687,6 +4687,34 @@ describe('R9-135 N — la compra del id anonimo vuelve tras un logIn que no une 
     expect(getLastKnownEntitlement()).toBe(false);
   });
 
+  it('T1b — el listener del SDK aplica el «sin extras» de la cuenta ANTES de que vuelva el logIn: el restore silencioso sale igual ((a) se lee al pedir)', async () => {
+    const w = await boughtAsAnonymous();
+    const push = sdk as unknown as {__setCustomerInfo: (i: Info) => void};
+    sdk.logIn.mockImplementationOnce(async (uid: string) => {
+      w.user = uid;
+      push.__setCustomerInfo(inactive); // el listener, antes de la respuesta
+      return {customerInfo: inactive};
+    });
+
+    await linkUser('qdly');
+
+    expect(w.restoredAs).toEqual(['qdly']);
+    expect(getLastKnownEntitlement()).toBe(true);
+  });
+
+  it('T9c — isAnonymous() lanza sincronico en initialize(): el listener y la primera lectura siguen, y ningun restore', async () => {
+    const w = world(ANON, {[ANON]: active});
+    w.storeHolds = true;
+    sdk.isAnonymous.mockImplementationOnce(() => {
+      throw new Error('native');
+    });
+    await initialize();
+    expect(getLastKnownEntitlement()).toBe(true); // la primera lectura
+    await linkUser('qdly');
+    expect(w.restoredAs).toEqual([]);
+    expect(getLastKnownEntitlement()).toBe(false);
+  });
+
   it('T9b — un SDK sin isAnonymous(): ningun restore', async () => {
     const w = world(ANON);
     const sdkAny = sdk as unknown as {isAnonymous?: jest.Mock};
