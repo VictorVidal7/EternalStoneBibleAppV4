@@ -11,6 +11,8 @@
 
 import {useCallback, useEffect, useState} from 'react';
 import {
+  AppState,
+  Linking,
   View,
   Text,
   StyleSheet,
@@ -30,6 +32,7 @@ import {ToastHost} from '@context/ToastLayer';
 import {focusTrapProps} from '@lib/a11y/focusTrap';
 import NotificationReminderRow from './NotificationReminderRow';
 import {
+  getNotificationPermissionGranted,
   getNotificationPreferences,
   setDailyVerseEnabled,
   updateDailyVerseHour,
@@ -121,6 +124,43 @@ export default function NotificationsSettings() {
       setMemory(s => ({...s, enabled: mem.enabled, hour: mem.hour}));
     })();
   }, []);
+
+  // R9-745 — the OS permission, read WITHOUT asking. Re-read when a switch
+  // changes (turning one ON may have just granted it) and on every return to
+  // the foreground (the user may have flipped it in the system settings).
+  const [permissionGranted, setPermissionGranted] = useState<boolean | null>(
+    null,
+  );
+  const refreshPermission = useCallback(async () => {
+    setPermissionGranted(await getNotificationPermissionGranted());
+  }, []);
+  useEffect(() => {
+    void refreshPermission();
+  }, [
+    refreshPermission,
+    dailyVerse.enabled,
+    prayer.enabled,
+    devotion.enabled,
+    prophetic.enabled,
+    sabiasQue.enabled,
+    memory.enabled,
+  ]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', next => {
+      if (next === 'active') void refreshPermission();
+    });
+    return () => sub.remove();
+  }, [refreshPermission]);
+  // Shown only when it matters: a reminder is ON but the system blocks it.
+  // The saved preference stays ON (the reminders come back with the permission).
+  const showPermissionNotice =
+    permissionGranted === false &&
+    (dailyVerse.enabled ||
+      prayer.enabled ||
+      devotion.enabled ||
+      prophetic.enabled ||
+      sabiasQue.enabled ||
+      memory.enabled);
 
   // --- Versículo del día -----------------------------------------------
   const handleDailyVerseToggle = useCallback(
@@ -551,6 +591,43 @@ export default function NotificationsSettings() {
             <View style={modalStyles.headerSpacer} />
           </View>
           <ScrollView contentContainerStyle={modalStyles.scrollContent}>
+            {showPermissionNotice && (
+              <View
+                testID="notifications-permission-off"
+                accessibilityRole="alert"
+                style={[
+                  styles.permissionNotice,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.warning,
+                  },
+                ]}>
+                <Ionicons
+                  name="warning-outline"
+                  size={20}
+                  color={colors.warning}
+                />
+                <View style={styles.permissionNoticeBody}>
+                  <Text style={[styles.description, {color: colors.text}]}>
+                    {t.notifications.systemPermissionOff}
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() => {
+                      void Linking.openSettings();
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={t.notifications.openSystemSettings}>
+                    <Text
+                      style={[
+                        styles.permissionNoticeLink,
+                        {color: colors.primary},
+                      ]}>
+                      {t.notifications.openSystemSettings}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
             {remindersCard}
           </ScrollView>
         </View>
@@ -604,6 +681,23 @@ const styles = StyleSheet.create({
   description: {
     fontSize: 13,
     lineHeight: 18,
+  },
+  permissionNotice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 16,
+  },
+  permissionNoticeBody: {
+    flex: 1,
+    marginLeft: 10,
+  },
+  permissionNoticeLink: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginTop: 8,
   },
 });
 

@@ -257,6 +257,42 @@ function cancelTypeSerialized(type: string): Promise<void> {
   return serializeByType(type, () => cancelNotificationsByType(type));
 }
 
+/**
+ * R9-745 — reads the OS notification permission WITHOUT asking. `null` when
+ * the read itself failed (unknown is not "revoked"). Only a switch turned ON
+ * in Settings asks (requestNotificationPermission); the refreshes never do.
+ */
+export async function getNotificationPermissionGranted(): Promise<
+  boolean | null
+> {
+  try {
+    const current = await Notifications.getPermissionsAsync();
+    return current.granted === true;
+  } catch (err) {
+    logger.warn('Could not read the notification permission', {
+      component: 'NotificationService',
+      error: err,
+    });
+    return null;
+  }
+}
+
+/**
+ * R9-745 — the gate of every refresh / hour change. With the permission
+ * revoked in the system, this type's window is cancelled (it would never be
+ * shown) and nothing is scheduled; the saved preference is NOT touched, so
+ * the reminders come back on the next refresh once the permission returns.
+ * An unknown permission neither schedules nor cancels.
+ */
+async function canScheduleWithoutAsking(type: string): Promise<boolean> {
+  const granted = await getNotificationPermissionGranted();
+  if (granted === false) {
+    await cancelTypeSerialized(type);
+    return false;
+  }
+  return granted === true;
+}
+
 /** Cancels every scheduled daily-verse notification. */
 export async function cancelDailyVerseNotifications(): Promise<void> {
   await cancelTypeSerialized(DAILY_VERSE_TYPE);
@@ -376,12 +412,14 @@ export async function updateDailyVerseHour(
   opts: ScheduleOptions,
 ): Promise<void> {
   await savePreferences({enabled: true, hour: opts.hour});
+  if (!(await canScheduleWithoutAsking(DAILY_VERSE_TYPE))) return;
   await scheduleDailyVerseNotifications(opts);
 }
 
 /**
  * Called on app launch: if the reminder is enabled, refresh the rolling
  * window so the next two weeks are always populated with fresh verse text.
+ * R9-745 — never asks for the permission (see canScheduleWithoutAsking).
  */
 export async function refreshDailyVerseNotifications(
   opts: Omit<ScheduleOptions, 'hour'>,
@@ -389,8 +427,7 @@ export async function refreshDailyVerseNotifications(
   const prefs = await getNotificationPreferences();
   await initNotifications(opts.language);
   if (!prefs.enabled) return;
-  const granted = await requestNotificationPermission();
-  if (!granted) return;
+  if (!(await canScheduleWithoutAsking(DAILY_VERSE_TYPE))) return;
   await scheduleDailyVerseNotifications({...opts, hour: prefs.hour});
 }
 
@@ -517,6 +554,7 @@ export async function updateMemoryReminderHour(
   opts: MemoryReminderOptions,
 ): Promise<void> {
   await saveMemoryReminderPreferences({enabled: true, hour: opts.hour});
+  if (!(await canScheduleWithoutAsking(MEMORY_REMINDER_TYPE))) return;
   await scheduleMemoryReminders(opts);
 }
 
@@ -527,8 +565,7 @@ export async function refreshMemoryReminders(
   const prefs = await getMemoryReminderPreferences();
   await initNotifications(opts.language);
   if (!prefs.enabled) return;
-  const granted = await requestNotificationPermission();
-  if (!granted) return;
+  if (!(await canScheduleWithoutAsking(MEMORY_REMINDER_TYPE))) return;
   await scheduleMemoryReminders({...opts, hour: prefs.hour});
 }
 
@@ -651,6 +688,7 @@ export async function updatePrayerReminderHour(
   opts: PrayerReminderOptions,
 ): Promise<void> {
   await savePrayerReminderPreferences({enabled: true, hour: opts.hour});
+  if (!(await canScheduleWithoutAsking(PRAYER_REMINDER_TYPE))) return;
   await schedulePrayerReminders(opts);
 }
 
@@ -661,8 +699,7 @@ export async function refreshPrayerReminders(
   const prefs = await getPrayerReminderPreferences();
   await initNotifications(opts.language);
   if (!prefs.enabled) return;
-  const granted = await requestNotificationPermission();
-  if (!granted) return;
+  if (!(await canScheduleWithoutAsking(PRAYER_REMINDER_TYPE))) return;
   await schedulePrayerReminders({...opts, hour: prefs.hour});
 }
 
@@ -786,6 +823,7 @@ export async function updateDevotionReminderHour(
   opts: DevotionReminderOptions,
 ): Promise<void> {
   await saveDevotionReminderPreferences({enabled: true, hour: opts.hour});
+  if (!(await canScheduleWithoutAsking(DEVOTION_REMINDER_TYPE))) return;
   await scheduleDevotionReminders(opts);
 }
 
@@ -796,8 +834,7 @@ export async function refreshDevotionReminders(
   const prefs = await getDevotionReminderPreferences();
   await initNotifications(opts.language);
   if (!prefs.enabled) return;
-  const granted = await requestNotificationPermission();
-  if (!granted) return;
+  if (!(await canScheduleWithoutAsking(DEVOTION_REMINDER_TYPE))) return;
   await scheduleDevotionReminders({...opts, hour: prefs.hour});
 }
 
@@ -938,6 +975,7 @@ export async function updatePropheticReminderHour(
   opts: PropheticReminderOptions,
 ): Promise<void> {
   await savePropheticReminderPreferences({enabled: true, hour: opts.hour});
+  if (!(await canScheduleWithoutAsking(PROPHECY_REMINDER_TYPE))) return;
   await schedulePropheticReminders(opts);
 }
 
@@ -948,8 +986,7 @@ export async function refreshPropheticReminders(
   const prefs = await getPropheticReminderPreferences();
   await initNotifications(opts.language);
   if (!prefs.enabled) return;
-  const granted = await requestNotificationPermission();
-  if (!granted) return;
+  if (!(await canScheduleWithoutAsking(PROPHECY_REMINDER_TYPE))) return;
   await schedulePropheticReminders({...opts, hour: prefs.hour});
 }
 
@@ -1089,6 +1126,7 @@ export async function updateSabiasQueReminderHour(
   opts: SabiasQueReminderOptions,
 ): Promise<void> {
   await saveSabiasQueReminderPreferences({enabled: true, hour: opts.hour});
+  if (!(await canScheduleWithoutAsking(SABIAS_QUE_REMINDER_TYPE))) return;
   await scheduleSabiasQueReminders(opts);
 }
 
@@ -1099,7 +1137,6 @@ export async function refreshSabiasQueReminders(
   const prefs = await getSabiasQueReminderPreferences();
   await initNotifications(opts.language);
   if (!prefs.enabled) return;
-  const granted = await requestNotificationPermission();
-  if (!granted) return;
+  if (!(await canScheduleWithoutAsking(SABIAS_QUE_REMINDER_TYPE))) return;
   await scheduleSabiasQueReminders({...opts, hour: prefs.hour});
 }
