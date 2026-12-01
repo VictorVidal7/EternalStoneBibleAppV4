@@ -11,7 +11,7 @@
  * Para la gloria de Dios Todopoderoso ✨
  */
 
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {useEffect, useState} from 'react';
 import {
   FlatList,
   Modal,
@@ -90,6 +90,124 @@ function formatDate(iso: string, language: string): string {
   }
 }
 
+/**
+ * R9-284 — from the moment a backup is about to write until the re-read of
+ * both keys lands, neither key is written (as the memory deck does,
+ * R9-278): a write could run after the backup's `multiSet` and be read back
+ * over what was restored, or (the Mesa has the turn) run before it and be
+ * erased. A share meanwhile is kept and laid over the re-read list; the
+ * draft follows R9-30 (a restored draft replaces the form; a file without
+ * one gets what was typed or shared meanwhile). Outside React, so a screen
+ * that closes in the window does not take what it held with it, and a
+ * screen opened in the window joins the same hold and sees what is held.
+ */
+const devotionalHold: {
+  on: boolean;
+  shares: CalBundle[];
+  // What the draft key is to get (the last autosave, or the removal after a
+  // share), for a file without a draft.
+  draft: DevotionalDraft | 'remove' | null;
+  release: Promise<DevotionalRelease> | null;
+  // Holds ended so far: a read queued across an end read what it replaced.
+  ended: number;
+} = {on: false, shares: [], draft: null, release: null, ended: 0};
+
+/** What the re-read decided: the list to show, and a restored draft. */
+interface DevotionalRelease {
+  saved: SavedDevotional[] | null;
+  draft: DevotionalDraft | null;
+}
+
+// The draft key as this app last read (outside a hold) or wrote it: a
+// re-read that finds it is not a restored draft (the file brought none).
+// Not moved while a hold is on: a read then may already see the backup's.
+let knownDraftRaw: string | null | undefined;
+
+/** The draft key gets the form, or loses it if there is nothing to keep. */
+function writeDraft(draft: DevotionalDraft): void {
+  if (isDraftWorthSaving(draft)) {
+    const raw = serializeDevotionalDraft(draft);
+    knownDraftRaw = raw;
+    AsyncStorage.setItem(DEVOTIONAL_DRAFT_KEY, raw).catch(() => undefined);
+  } else {
+    knownDraftRaw = null;
+    AsyncStorage.removeItem(DEVOTIONAL_DRAFT_KEY).catch(() => undefined);
+  }
+}
+
+/**
+ * A mounted screen's `subscribeBackupRestoring` listener. One one-shot per
+ * start notice ends the hold even if no screen is mounted at the end.
+ */
+function holdDevotional(): void {
+  if (devotionalHold.on) return;
+  devotionalHold.on = true;
+  const off = subscribeBackupRestored(() => {
+    off();
+    void releaseDevotional();
+  });
+}
+
+/**
+ * R9-30 — a restore rewrote both keys behind the screen: re-read them. With
+ * a hold on, lay what was held over what was read and write it. Every
+ * restored listener calls it; the first call does the work and the others
+ * share it. An unread key is not written over (what was held for it is
+ * dropped).
+ */
+function releaseDevotional(): Promise<DevotionalRelease> {
+  if (!devotionalHold.release) {
+    devotionalHold.release = (async () => {
+      const read = (key: string) =>
+        AsyncStorage.getItem(key).then(
+          raw => ({ok: true as const, raw}),
+          () => ({ok: false as const, raw: null}),
+        );
+      const [saved, draftRead] = await Promise.all([
+        read(DEVOTIONAL_SAVED_KEY),
+        read(DEVOTIONAL_DRAFT_KEY),
+      ]);
+      const holding = devotionalHold.on;
+      const shares = holding ? devotionalHold.shares : [];
+      const skipped = holding ? devotionalHold.draft : null;
+      devotionalHold.on = false;
+      devotionalHold.shares = [];
+      devotionalHold.draft = null;
+      devotionalHold.release = null;
+      if (holding) devotionalHold.ended += 1;
+      const result: DevotionalRelease = {saved: null, draft: null};
+      if (saved.ok) {
+        result.saved = shares.reduce(
+          (list, bundle) => addSavedDevotional(list, bundle),
+          parseSavedDevotionals(saved.raw),
+        );
+        if (shares.length > 0) {
+          AsyncStorage.setItem(
+            DEVOTIONAL_SAVED_KEY,
+            serializeSavedDevotionals(result.saved),
+          ).catch(() => undefined);
+        }
+      }
+      if (draftRead.ok) {
+        const raw = draftRead.raw;
+        const restored =
+          raw === knownDraftRaw ? null : parseDevotionalDraft(raw);
+        if (restored) {
+          knownDraftRaw = raw;
+          result.draft = restored;
+        } else if (skipped === 'remove') {
+          knownDraftRaw = null;
+          AsyncStorage.removeItem(DEVOTIONAL_DRAFT_KEY).catch(() => undefined);
+        } else if (skipped) {
+          writeDraft(skipped);
+        }
+      }
+      return result;
+    })();
+  }
+  return devotionalHold.release;
+}
+
 export default function DevotionalBuilderScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -121,27 +239,51 @@ export default function DevotionalBuilderScreen() {
   const [draftLoaded, setDraftLoaded] = useState(false);
   const [savedList, setSavedList] = useState<SavedDevotional[]>([]);
   const [guideVisible, setGuideVisible] = useState(false);
-  // R9-284 — the draft as this screen last read or wrote it: a re-read that
-  // finds it is not a restored draft (the file brought none).
-  const lastDraftRawRef = useRef<string | null>(null);
-
   useEffect(() => {
     let alive = true;
+    // R9-284 — a read asked for while a hold is on may see the backup's
+    // draft: it does not move `knownDraftRaw`. One that a hold's end crossed
+    // read what that end's re-read replaces: it reads again, behind it.
+    const load = async (): Promise<void> => {
+      const heldAtAsk = devotionalHold.on;
+      const endedAtAsk = devotionalHold.ended;
+      const [draftRaw, savedRaw] = await Promise.all([
+        AsyncStorage.getItem(DEVOTIONAL_DRAFT_KEY),
+        AsyncStorage.getItem(DEVOTIONAL_SAVED_KEY),
+      ]);
+      if (!alive) return;
+      if (!devotionalHold.on && devotionalHold.ended !== endedAtAsk) {
+        return load();
+      }
+      if (!heldAtAsk) knownDraftRaw = draftRaw;
+      // R9-284 — opened in the window: what is held is shown (the form
+      // held, unless the disk already has a restored draft), so this
+      // screen's own writes keep it.
+      const held = devotionalHold.on ? devotionalHold : null;
+      const draft =
+        held?.draft && draftRaw === knownDraftRaw
+          ? held.draft === 'remove'
+            ? null
+            : held.draft
+          : parseDevotionalDraft(draftRaw);
+      if (draft) {
+        setTitle(draft.title);
+        setStartDate(draft.startDate);
+        setDays(draft.days);
+      }
+      const read = parseSavedDevotionals(savedRaw);
+      setSavedList(
+        held
+          ? held.shares.reduce(
+              (list, bundle) => addSavedDevotional(list, bundle),
+              read,
+            )
+          : read,
+      );
+    };
     (async () => {
       try {
-        const [draftRaw, savedRaw] = await Promise.all([
-          AsyncStorage.getItem(DEVOTIONAL_DRAFT_KEY),
-          AsyncStorage.getItem(DEVOTIONAL_SAVED_KEY),
-        ]);
-        if (!alive) return;
-        lastDraftRawRef.current = draftRaw;
-        const draft = parseDevotionalDraft(draftRaw);
-        if (draft) {
-          setTitle(draft.title);
-          setStartDate(draft.startDate);
-          setDays(draft.days);
-        }
-        setSavedList(parseSavedDevotionals(savedRaw));
+        await load();
       } catch {
         logger.warn('Could not load devotional builder data', {
           component: 'DevotionalBuilderScreen',
@@ -155,84 +297,17 @@ export default function DevotionalBuilderScreen() {
     };
   }, []);
 
-  // R9-284 — from the moment a backup is about to write until each re-read
-  // below lands, neither key is written (as the memory deck does, R9-278): a
-  // write could run after the backup's `multiSet` and be read back over what
-  // was restored, or (the Mesa has the turn) run before it and be erased.
-  // A share meanwhile is kept and laid over the re-read list; the draft
-  // follows R9-30 below (a restored draft replaces the form).
-  const savedHoldingRef = useRef(false);
-  const savedHeldRef = useRef<CalBundle[]>([]);
-  const draftHoldingRef = useRef(false);
-  // What the draft key was to get while held (the last autosave, or the
-  // removal after a share), for a file without a draft.
-  const draftSkippedRef = useRef<DevotionalDraft | 'remove' | null>(null);
-  useEffect(
-    () =>
-      subscribeBackupRestoring(() => {
-        savedHoldingRef.current = true;
-        draftHoldingRef.current = true;
-      }),
-    [],
-  );
-
-  // R9-30 — a restore rewrote `@devotional_saved` behind this screen, and the
-  // next share writes `addSavedDevotional(savedList, …)`: the pre-import list
-  // would land back over the restored one. Re-read the list (only the list:
-  // the draft is the form the user is typing in).
-  // R9-284 — the same re-read ends the hold, mounted or not (see the
-  // one-shot listener below the autosave flush).
-  const releaseHeldShares = useCallback(() => {
-    AsyncStorage.getItem(DEVOTIONAL_SAVED_KEY)
-      .then(
-        raw => ({ok: true as const, raw}),
-        () => ({ok: false as const, raw: null}),
-      )
-      .then(({ok, raw}) => {
-        const held = savedHoldingRef.current ? savedHeldRef.current : [];
-        savedHoldingRef.current = false;
-        savedHeldRef.current = [];
-        // An unread disk is not written over: the shares are dropped.
-        if (!ok) return;
-        const read = parseSavedDevotionals(raw);
-        const next = held.reduce(
-          (list, bundle) => addSavedDevotional(list, bundle),
-          read,
-        );
-        setSavedList(next);
-        if (held.length > 0) {
-          AsyncStorage.setItem(
-            DEVOTIONAL_SAVED_KEY,
-            serializeSavedDevotionals(next),
-          ).catch(() => undefined);
-        }
-      });
-  }, []);
-  useEffect(
-    () => subscribeBackupRestored(releaseHeldShares),
-    [releaseHeldShares],
-  );
-
-  // The draft key gets the form, or loses it if there is nothing to keep.
-  const writeDraft = useCallback((draft: DevotionalDraft) => {
-    if (isDraftWorthSaving(draft)) {
-      const raw = serializeDevotionalDraft(draft);
-      lastDraftRawRef.current = raw;
-      AsyncStorage.setItem(DEVOTIONAL_DRAFT_KEY, raw).catch(() => undefined);
-    } else {
-      lastDraftRawRef.current = null;
-      AsyncStorage.removeItem(DEVOTIONAL_DRAFT_KEY).catch(() => undefined);
-    }
-  }, []);
+  // R9-284 — writes are held while a backup writes (see `devotionalHold`).
+  useEffect(() => subscribeBackupRestoring(holdDevotional), []);
 
   // Autosave the draft shortly after typing/editing stops — the same
   // debounce-then-flush-on-unmount discipline used for prep notes (Sprint
   // 103's autosave). Gated on `draftLoaded` so the just-restored draft isn't
   // immediately overwritten (or, worse, wiped) before the read resolves.
   const debouncedSaveDraft = useDebouncedCallback((draft: DevotionalDraft) => {
-    // R9-284 — a backup is writing: the re-read below decides.
-    if (draftHoldingRef.current) {
-      draftSkippedRef.current = draft;
+    // R9-284 — a backup is writing: the re-read decides.
+    if (devotionalHold.on) {
+      devotionalHold.draft = draft;
       return;
     }
     writeDraft(draft);
@@ -249,70 +324,27 @@ export default function DevotionalBuilderScreen() {
   // the WHOLE form from memory: the next edit put the pre-import draft back.
   // Drop the pending autosave (it belongs to the replaced form) and show the
   // restored draft. A file without one left this device's on disk: the form
-  // stays as it is.
-  // R9-284 — the hold ends when this read lands, mounted or not. A file
-  // without a draft left this screen's own on disk: the form stays, and
-  // what was typed (or shared) meanwhile is written.
-  const releaseHeldDraft = useCallback(() => {
-    const release = () => {
-      const skipped = draftHoldingRef.current ? draftSkippedRef.current : null;
-      draftHoldingRef.current = false;
-      draftSkippedRef.current = null;
-      return skipped;
-    };
-    AsyncStorage.getItem(DEVOTIONAL_DRAFT_KEY)
-      .then(raw => {
-        const skipped = release();
-        const draft =
-          raw === lastDraftRawRef.current ? null : parseDevotionalDraft(raw);
-        if (!draft) {
-          if (skipped === 'remove') {
-            lastDraftRawRef.current = null;
-            AsyncStorage.removeItem(DEVOTIONAL_DRAFT_KEY).catch(
-              () => undefined,
-            );
-          } else if (skipped) {
-            writeDraft(skipped);
-          }
-          return;
-        }
-        lastDraftRawRef.current = raw;
-        setTitle(draft.title);
-        setStartDate(draft.startDate);
-        setDays(draft.days);
-      })
-      .catch(() => {
-        // An unread disk is not written over.
-        release();
-      });
-  }, [writeDraft]);
+  // stays as it is. And the next share writes `addSavedDevotional(savedList,
+  // …)`: the list shown is the re-read one.
+  // R9-284 — with a hold on, the pending autosave is handed to the hold
+  // instead: what was typed is written if the file brought no draft.
   useEffect(
     () =>
       subscribeBackupRestored(() => {
-        debouncedSaveDraft.cancel();
-        releaseHeldDraft();
+        if (devotionalHold.on) debouncedSaveDraft.flush();
+        else debouncedSaveDraft.cancel();
+        void releaseDevotional().then(({saved, draft}) => {
+          if (saved) setSavedList(saved);
+          if (!draft) return;
+          setTitle(draft.title);
+          setStartDate(draft.startDate);
+          setDays(draft.days);
+        });
       }),
-    [debouncedSaveDraft, releaseHeldDraft],
+    [debouncedSaveDraft],
   );
 
   useEffect(() => () => debouncedSaveDraft.flush(), [debouncedSaveDraft]);
-
-  // R9-284 — leaving the screen while a backup writes: the listeners above
-  // go with it, and what was held (a share, or the typing the flush above
-  // just handed over) would be lost. A one-shot listener outside React does
-  // the same re-reads when the backup ends; a hold a re-read already ended
-  // leaves it nothing to do.
-  useEffect(
-    () => () => {
-      if (!savedHoldingRef.current && !draftHoldingRef.current) return;
-      const off = subscribeBackupRestored(() => {
-        off();
-        if (savedHoldingRef.current) releaseHeldShares();
-        if (draftHoldingRef.current) releaseHeldDraft();
-      });
-    },
-    [releaseHeldShares, releaseHeldDraft],
-  );
 
   const bookName = (id: number) => {
     const b = getBookById(id);
@@ -407,8 +439,8 @@ export default function DevotionalBuilderScreen() {
     const next = addSavedDevotional(savedList, bundle);
     setSavedList(next);
     // R9-284 — a backup is writing: laid over its re-read (see there).
-    if (savedHoldingRef.current) {
-      savedHeldRef.current.push(bundle);
+    if (devotionalHold.on) {
+      devotionalHold.shares.push(bundle);
       return;
     }
     AsyncStorage.setItem(
@@ -452,11 +484,11 @@ export default function DevotionalBuilderScreen() {
     // user may still want to keep editing.
     debouncedSaveDraft.cancel();
     // R9-284 — a backup is writing the draft: its re-read decides.
-    if (draftHoldingRef.current) {
-      draftSkippedRef.current = 'remove';
+    if (devotionalHold.on) {
+      devotionalHold.draft = 'remove';
       return;
     }
-    lastDraftRawRef.current = null;
+    knownDraftRaw = null;
     AsyncStorage.removeItem(DEVOTIONAL_DRAFT_KEY).catch(() => undefined);
   };
 

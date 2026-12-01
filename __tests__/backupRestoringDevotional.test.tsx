@@ -563,3 +563,374 @@ it.each(['multiSet en vuelo', 'turno'] as const)(
   },
   30000,
 );
+
+// R9-284 (V1 del revisor) — se edita en la ventana, se sale y se vuelve a
+// entrar al devocional antes del fin. La retencion es de modulo: la pantalla
+// nueva entra en ella y ve lo retenido (el enviado nuevo, lo tecleado), y su
+// propio autoguardado o reenvio no lo pisa. Respaldo sin las claves.
+//  - `comparte` (V1): en s1; despues s2 reenvia la ultima fila.
+//  - `teclea` (V1b): « y» en s1; despues « w» en s2.
+//  - `teclea en las dos, 900 ms` y `100 ms` (V1c): ademas « z» en s2, dentro
+//    de la ventana, 900 o 100 ms antes del fin.
+// Entra «en la ventana» (antes del aviso de fin) o «tras el fin» (despues
+// del aviso, con la relectura del oyente de una vez todavia en la cola).
+// Antes, en la ventana: se perdia «Titulo PRE*nuevo» o « y». Ninguno queda
+// peor que la base (d81c08bc), que escribia enseguida; con el turno y 100 ms
+// la base perdia « z» y aqui queda.
+const titulosVuelve = () =>
+  parseSavedDevotionals(disco(DEVOTIONAL_SAVED_KEY))
+    .map(
+      e =>
+        e.bundle.ti +
+        (e.createdAt === '2026-11-01T00:00:00Z' ||
+        e.createdAt === '2026-10-02T00:00:00Z'
+          ? ''
+          : '*nuevo'),
+    )
+    .join(',');
+const borradorVuelve = () => {
+  const x = parseDevotionalDraft(disco(DEVOTIONAL_DRAFT_KEY));
+  return x ? x.title : 'null';
+};
+type QueVuelve =
+  | 'comparte'
+  | 'teclea'
+  | 'teclea en las dos, 900 ms'
+  | 'teclea en las dos, 100 ms';
+type Entra = 'en la ventana' | 'tras el fin';
+type CasoV = 'multiSet en vuelo' | 'turno';
+const COMBOS_VUELVE: Array<[QueVuelve, Entra, CasoV]> = [];
+for (const q of [
+  'comparte',
+  'teclea',
+  'teclea en las dos, 900 ms',
+  'teclea en las dos, 100 ms',
+] as const)
+  for (const e of ['en la ventana', 'tras el fin'] as const)
+    for (const c of ['multiSet en vuelo', 'turno'] as const)
+      if (e === 'en la ventana' || q === 'comparte' || q === 'teclea')
+        COMBOS_VUELVE.push([q, e, c]);
+const COMPARTE_VUELVE = {
+  alEntrar: '',
+  fin: {
+    borrador: 'null',
+    pantalla: '',
+    enviados: 'Titulo PRE*nuevo,PRE-import',
+    filas: 2,
+  },
+  despues: {
+    borrador: 'null',
+    pantalla: '',
+    enviados: 'PRE-import*nuevo,Titulo PRE*nuevo',
+  },
+};
+const tecleaVuelve = (alEntrar: string, fin: string, despues: string) => ({
+  alEntrar,
+  fin: {borrador: fin, pantalla: fin, enviados: 'PRE-import', filas: 1},
+  despues: {borrador: despues, pantalla: despues, enviados: 'PRE-import'},
+});
+// Con el multiSet en vuelo, la lectura de s2 espera detras del multiSet: lo
+// tecleado en s2 antes de que cargue lo reemplaza la carga (como en la base).
+const ESPERADO_VUELVE: Record<
+  QueVuelve,
+  Record<CasoV, ReturnType<typeof tecleaVuelve>>
+> = {
+  comparte: {'multiSet en vuelo': COMPARTE_VUELVE, turno: COMPARTE_VUELVE},
+  teclea: {
+    'multiSet en vuelo': tecleaVuelve('', 'Titulo PRE y', 'Titulo PRE y w'),
+    turno: tecleaVuelve('Titulo PRE y', 'Titulo PRE y', 'Titulo PRE y w'),
+  },
+  'teclea en las dos, 900 ms': {
+    'multiSet en vuelo': tecleaVuelve('', 'Titulo PRE y', 'Titulo PRE y w'),
+    turno: tecleaVuelve('Titulo PRE y', 'Titulo PRE y z', 'Titulo PRE y z w'),
+  },
+  'teclea en las dos, 100 ms': {
+    'multiSet en vuelo': tecleaVuelve('', 'Titulo PRE y', 'Titulo PRE y w'),
+    turno: tecleaVuelve('Titulo PRE y', 'Titulo PRE y z', 'Titulo PRE y z w'),
+  },
+};
+it.each(COMBOS_VUELVE)(
+  'R9-284: devocional, %s, sale y vuelve a entrar %s, respaldo sin sus claves (%s)',
+  async (que, entra, caso) => {
+    AS.__INTERNAL_MOCK_STORAGE__[DEVOTIONAL_SAVED_KEY] =
+      serializeSavedDevotionals([entry('PRE-import', '2026-11-01T00:00:00Z')]);
+    AS.__INTERNAL_MOCK_STORAGE__[DEVOTIONAL_DRAFT_KEY] = draft(
+      'Titulo PRE',
+      'nota PRE',
+    );
+    const nombre = (s: ReturnType<typeof render>) =>
+      s.getByPlaceholderText(translations.es.devotionalBuilder.namePlaceholder);
+    const teclea = async (s: ReturnType<typeof render>, extra: string) => {
+      await act(async () => {
+        const n = nombre(s);
+        fireEvent.changeText(n, n.props.value + extra);
+      });
+    };
+    const s1 = render(<DevotionalBuilderScreen />);
+    await vueltas();
+    await espera(50);
+    const g = puerta();
+    const lect = puerta();
+    let store: Promise<void> | null = null;
+    const turno = jest.spyOn(prepAccount, 'prepMultiSet');
+    if (caso === 'multiSet en vuelo') retenerRespaldo = g.p;
+    else {
+      store = prepAccount.prepWrite(Promise.resolve('@prep_notes'), () => g.p);
+      await vueltas(1);
+    }
+    const imp = importBackup(respaldoSinDevocional());
+    if (caso === 'multiSet en vuelo') {
+      for (let i = 0; i < 40 && !respaldoPedido; i++) await tick();
+    } else {
+      for (let i = 0; i < 40 && turno.mock.calls.length === 0; i++)
+        await tick();
+    }
+    turno.mockRestore();
+    traza.push('edita');
+    if (que === 'comparte') {
+      await act(async () => {
+        fireEvent.press(
+          s1.getByLabelText(translations.es.devotionalBuilder.share),
+        );
+      });
+    } else await teclea(s1, ' y');
+    await espera(900);
+    s1.unmount();
+    let s2: ReturnType<typeof render>;
+    let alEntrar = '';
+    let filasAlEntrar = 0;
+    if (entra === 'en la ventana') {
+      s2 = render(<DevotionalBuilderScreen />);
+      await vueltas(2);
+      await espera(50);
+      alEntrar = String(nombre(s2).props.value);
+      filasAlEntrar = s2.queryAllByLabelText(
+        translations.es.devotionalBuilder.resend,
+      ).length;
+      if (que === 'teclea en las dos, 900 ms') {
+        await teclea(s2, ' z');
+        await espera(900);
+      } else if (que === 'teclea en las dos, 100 ms') {
+        await teclea(s2, ' z');
+        await espera(100);
+      }
+      g.abrir();
+      await act(async () => {
+        await store;
+        await imp;
+      });
+    } else {
+      // La relectura del oyente de una vez se queda en la cola: s2 entra
+      // despues del aviso de fin y lee antes de que aterrice.
+      lecturaRetenida = {key: DEVOTIONAL_SAVED_KEY, p: lect.p};
+      g.abrir();
+      await act(async () => {
+        await store;
+        await imp;
+      });
+      s2 = render(<DevotionalBuilderScreen />);
+      await vueltas(2);
+      lect.abrir();
+    }
+    await vueltas(6);
+    await espera(900);
+    const fin = {
+      borrador: borradorVuelve(),
+      pantalla: String(nombre(s2).props.value),
+      enviados: titulosVuelve(),
+      filas: s2.queryAllByLabelText(translations.es.devotionalBuilder.resend)
+        .length,
+    };
+    if (que === 'comparte') {
+      await act(async () => {
+        const b = s2.getAllByLabelText(
+          translations.es.devotionalBuilder.resend,
+        );
+        fireEvent.press(b[b.length - 1]);
+      });
+    } else await teclea(s2, ' w');
+    await vueltas(6);
+    await espera(900);
+    const despues = {
+      borrador: borradorVuelve(),
+      pantalla: String(nombre(s2).props.value),
+      enviados: titulosVuelve(),
+    };
+    s2.unmount();
+    const esperado = ESPERADO_VUELVE[que][caso];
+    expect({
+      ventana: traza
+        .filter(x => /^(edita|pide-respaldo|pide-lectura-retenida)$/.test(x))
+        .join(' > '),
+      ...(entra === 'en la ventana' ? {alEntrar, filasAlEntrar} : {}),
+      fin,
+      despues,
+    }).toEqual({
+      // CONTROL: la ventana del caso (y que s2 leyo antes de la relectura).
+      ventana:
+        (caso === 'turno' ? 'edita > pide-respaldo' : 'pide-respaldo > edita') +
+        (entra === 'tras el fin' ? ' > pide-lectura-retenida' : ''),
+      ...(entra === 'en la ventana'
+        ? {
+            alEntrar: esperado.alEntrar,
+            // El enviado retenido se ve ya en la ventana (con el multiSet en
+            // vuelo, s2 todavia no cargo).
+            filasAlEntrar: caso === 'turno' ? (que === 'comparte' ? 2 : 1) : 0,
+          }
+        : {}),
+      fin: esperado.fin,
+      despues: esperado.despues,
+    });
+  },
+  30000,
+);
+
+// R9-284 (V1d del revisor) — el respaldo SI trae los enviados: se reenvia
+// en la ventana, se sale y se vuelve. La pantalla nueva muestra el reenvio
+// sobre lo que lee, y despues de su reenvio quedan los dos. La base perdia
+// lo restaurado (en vuelo) o el reenvio (turno); la rama anterior, este.
+it.each(['multiSet en vuelo', 'turno'] as const)(
+  'R9-284: devocional, reenvia, sale y vuelve a entrar, respaldo con los enviados (%s)',
+  async caso => {
+    AS.__INTERNAL_MOCK_STORAGE__[DEVOTIONAL_SAVED_KEY] =
+      serializeSavedDevotionals([entry('PRE-import', '2026-11-01T00:00:00Z')]);
+    AS.__INTERNAL_MOCK_STORAGE__[DEVOTIONAL_DRAFT_KEY] = draft(
+      'Titulo PRE',
+      'nota PRE',
+    );
+    const s1 = render(<DevotionalBuilderScreen />);
+    await vueltas();
+    await espera(50);
+    const g = puerta();
+    let store: Promise<void> | null = null;
+    const turno = jest.spyOn(prepAccount, 'prepMultiSet');
+    if (caso === 'multiSet en vuelo') retenerRespaldo = g.p;
+    else {
+      store = prepAccount.prepWrite(Promise.resolve('@prep_notes'), () => g.p);
+      await vueltas(1);
+    }
+    const imp = importBackup(respaldo(false));
+    if (caso === 'multiSet en vuelo') {
+      for (let i = 0; i < 40 && !respaldoPedido; i++) await tick();
+    } else {
+      for (let i = 0; i < 40 && turno.mock.calls.length === 0; i++)
+        await tick();
+    }
+    turno.mockRestore();
+    traza.push('edita');
+    await act(async () => {
+      fireEvent.press(
+        s1.getAllByLabelText(translations.es.devotionalBuilder.resend)[0],
+      );
+    });
+    await espera(900);
+    s1.unmount();
+    const s2 = render(<DevotionalBuilderScreen />);
+    await vueltas(2);
+    g.abrir();
+    await act(async () => {
+      await store;
+      await imp;
+    });
+    await vueltas(6);
+    await espera(900);
+    const fin = {
+      disco: titulosVuelve(),
+      pantalla: ['PRE-import', 'RESTAURADO-1']
+        .filter(l => s2.queryByText(l))
+        .join(','),
+    };
+    await act(async () => {
+      const b = s2.getAllByLabelText(translations.es.devotionalBuilder.resend);
+      fireEvent.press(b[b.length - 1]);
+    });
+    await vueltas(6);
+    await espera(900);
+    const despues = titulosVuelve();
+    s2.unmount();
+    expect({
+      ventana: traza.filter(x => /^(edita|pide-respaldo)$/.test(x)).join(' > '),
+      fin,
+      despues,
+    }).toEqual({
+      // CONTROL: la ventana del caso.
+      ventana:
+        caso === 'turno' ? 'edita > pide-respaldo' : 'pide-respaldo > edita',
+      fin: {
+        disco: 'PRE-import*nuevo,RESTAURADO-1',
+        pantalla: 'PRE-import,RESTAURADO-1',
+      },
+      despues: 'RESTAURADO-1*nuevo,PRE-import*nuevo',
+    });
+  },
+  30000,
+);
+
+// R9-284 — como el anterior, pero el respaldo trae un borrador y se teclea:
+// gana el restaurado (R9-30), tambien cuando la pantalla nueva lo lee en la
+// ventana (con el multiSet en vuelo lee detras de el). Lo que lee una
+// pantalla mientras se retiene no cuenta como «lo que habia»: si contara, la
+// relectura no veria nada restaurado y escribiria « y» encima.
+it.each(['multiSet en vuelo', 'turno'] as const)(
+  'R9-284: devocional, teclea, sale y vuelve a entrar, respaldo con borrador (%s)',
+  async caso => {
+    AS.__INTERNAL_MOCK_STORAGE__[DEVOTIONAL_SAVED_KEY] =
+      serializeSavedDevotionals([entry('PRE-import', '2026-11-01T00:00:00Z')]);
+    AS.__INTERNAL_MOCK_STORAGE__[DEVOTIONAL_DRAFT_KEY] = draft(
+      'Titulo PRE',
+      'nota PRE',
+    );
+    const nombre = (s: ReturnType<typeof render>) =>
+      s.getByPlaceholderText(translations.es.devotionalBuilder.namePlaceholder);
+    const s1 = render(<DevotionalBuilderScreen />);
+    await vueltas();
+    await espera(50);
+    const g = puerta();
+    let store: Promise<void> | null = null;
+    const turno = jest.spyOn(prepAccount, 'prepMultiSet');
+    if (caso === 'multiSet en vuelo') retenerRespaldo = g.p;
+    else {
+      store = prepAccount.prepWrite(Promise.resolve('@prep_notes'), () => g.p);
+      await vueltas(1);
+    }
+    const imp = importBackup(respaldo(true));
+    if (caso === 'multiSet en vuelo') {
+      for (let i = 0; i < 40 && !respaldoPedido; i++) await tick();
+    } else {
+      for (let i = 0; i < 40 && turno.mock.calls.length === 0; i++)
+        await tick();
+    }
+    turno.mockRestore();
+    traza.push('edita');
+    await act(async () => {
+      const n = nombre(s1);
+      fireEvent.changeText(n, n.props.value + ' y');
+    });
+    await espera(900);
+    s1.unmount();
+    const s2 = render(<DevotionalBuilderScreen />);
+    await vueltas(2);
+    g.abrir();
+    await act(async () => {
+      await store;
+      await imp;
+    });
+    await vueltas(6);
+    await espera(900);
+    const x = parseDevotionalDraft(disco(DEVOTIONAL_DRAFT_KEY));
+    const pantalla = String(nombre(s2).props.value);
+    s2.unmount();
+    expect({
+      ventana: traza.filter(p => /^(edita|pide-respaldo)$/.test(p)).join(' > '),
+      disco: x ? x.title + '|' + x.days[0].note : 'null',
+      pantalla,
+    }).toEqual({
+      // CONTROL: la ventana del caso.
+      ventana:
+        caso === 'turno' ? 'edita > pide-respaldo' : 'pide-respaldo > edita',
+      disco: 'Titulo RESTAURADO|nota RESTAURADA',
+      pantalla: 'Titulo RESTAURADO',
+    });
+  },
+  30000,
+);
