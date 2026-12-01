@@ -682,11 +682,20 @@ export class SyncEngine {
    * neither the write that waits nor the drop of the entries it made stale
    * (`queueTouched` lives in memory). A process that dies there left the old
    * entry to go up over the new one after the restart, and a new one not yet
-   * pushed never went up. The window is one read of local storage, after two
-   * that failed; keeping that state on disk too would be one more key with
-   * cases of its own (unreadable, another account), like the own stamps.
-   * The same window opens on the first read, with none failed (R9-261,
-   * accepted too: see `persistQueue`).
+   * pushed never went up. The window is the read of local storage that write
+   * waits for, after two that failed; keeping that state on disk too would
+   * be one more key with cases of its own (unreadable, another account), like
+   * the own stamps. The same window opens on the first read, with none failed
+   * (R9-261, accepted too: see `persistQueue`).
+   * R9-705 (S198, S199) — not always one read: with a read that never comes
+   * back and every other failing, the window is the whole session (resigned
+   * in S198), and a process that dies in it loses what it had in memory only.
+   * Two consequences are closed: the cursor does not reach disk then, and a
+   * copy that comes down again drops the old entry it made stale
+   * (`advanceCursor`, R9-255 in S199); and the bulk push is not taken as done
+   * (`runInitialBulkPush`). An edit made in that session still never goes
+   * up, and a delete made in it is lost (the next process takes the doc back
+   * from the cloud).
    * A queue that is not JSON reads the same every time: it is read as empty
    * (`parseQueue`).
    */
@@ -2446,6 +2455,10 @@ export class SyncEngine {
     // The window is the first read of the queue in the process (one read of
     // local storage, behind the others of the launch: AsyncStorage runs them
     // one at a time), and it takes an edit and the process dying inside it.
+    // R9-705 — or longer: while no read of it comes back (the deadline of
+    // `start()` asks again), the whole session if none ever does; and if one
+    // never does and the rest fail, the queue is unread for the whole
+    // session (see `queueUnread`, R9-255).
     // Closing it means a second
     // key for what is written before that read, with cases of its own
     // (unreadable, another account, the join of the two), as R9-255 says.
