@@ -124,9 +124,10 @@ export async function resolveColdStartRestore(
   const verses = toAudioVerses(raw);
   if (verses.length === 0) return null;
 
-  // Re-clamp to the freshly loaded chapter — a different Bible version may have
-  // a different verse count than when the position was saved.
-  const index = clampVerseIndex(pos.verseIndex, verses.length);
+  // Find the saved verse NUMBER in the freshly loaded chapter (R9-746): the
+  // version selected now may number it differently than when it was saved
+  // (RVR1960 Acts 8:38 is index 37; in WEB, without 8:37, index 37 is 8:39).
+  const index = verseIndexForNumber(verses, pos.verse, pos.verseIndex);
   if (index <= 0) return null;
 
   return {verses, index};
