@@ -566,7 +566,8 @@ export class SyncEngine {
    * Activity is recreated and the app mounts again in the same JS process,
    * with a new provider and a new engine). From then on `persistQueue` writes
    * nothing: the queue key is shared, and a push of this engine that came
-   * back after the unmount wrote its own queue over the new engine's.
+   * back after the unmount wrote its own queue over the new engine's. And
+   * `start()` does nothing (it would open the listeners again).
    * `revive()` clears it (the same provider mounts again: Fast Refresh).
    */
   private disposed = false;
@@ -1071,6 +1072,11 @@ export class SyncEngine {
    * calling with the same uid is a no-op.
    */
   async start(uid: string): Promise<void> {
+    // R9-711 — a disposed engine stays stopped (see `disposed`): a caller that
+    // captured it before its provider unmounted (`deleteAccount`'s
+    // `restoreSync`) opened its listeners again next to the live engine's.
+    // Only `revive()` lets it start again.
+    if (this.disposed) return;
     if (this.uid === uid && this.state.isActive) return;
     if (this.uid && this.uid !== uid) {
       // uid changed (rare — sign-out then sign-in as a different user).

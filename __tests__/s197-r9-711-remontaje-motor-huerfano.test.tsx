@@ -348,3 +348,33 @@ it('R9-711: si el árbol nuevo se monta antes de que el viejo se desmonte, el vi
   expect(await queuedIds()).toContain('fav-nueva');
   second.unmount();
 });
+
+it('R9-711: start() sobre el motor del árbol desmontado (deleteAccount lo capturó) no abre sus listeners otra vez', async () => {
+  mockSet = () => new Promise<void>(() => {});
+  const first = render(fullTree());
+  await authEvent(mockCurrentUser);
+  await settle();
+  // deleteAccount: `const engine = getSyncEngine()` antes de sus awaits.
+  const captured = getSyncEngine()!;
+  engines.push(captured);
+  first.unmount();
+  mockAuthListeners.length = 0;
+  const second = render(fullTree());
+  await authEvent(mockCurrentUser);
+  await settle();
+  const newEngine = app.engine!;
+  engines.push(newEngine);
+  const before = mockListeners.filter(l => !l.off).map(l => l.path);
+  // El borrado falla: `restoreSync` arranca el motor capturado.
+  await act(async () => {
+    await captured.start(ANA);
+  });
+  await settle();
+  expect({
+    open: mockListeners.filter(l => !l.off).map(l => l.path),
+    capturedUid: captured.getActiveUid(),
+    capturedActive: captured.getState().isActive,
+  }).toEqual({open: before, capturedUid: null, capturedActive: false});
+  expect(getSyncEngine()).toBe(newEngine);
+  second.unmount();
+});
