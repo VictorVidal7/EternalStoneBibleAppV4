@@ -2667,11 +2667,17 @@ export default function VerseReadingScreen() {
               // swatch measured 1.00:1 (night on green) to 7.32:1. The verse
               // being read stays marked by its speaker icon (shape, not
               // text colour) in the left gutter.
+              // R9-728 vecino — without a highlight, the verse being read
+              // takes the reading theme's own `text` ink, not
+              // `audioHighlight`: gold on the reading ground measured 2.00:1
+              // («system», every light app theme), 4.19 paper, 4.17 musgo.
+              // The row's gold tint (`verseBeingRead`), the speaker icon and
+              // the karaoke word still mark it.
               const textStyle = {
                 color: userHighlight
                   ? effectiveColors.onHighlight
                   : isBeingRead
-                    ? effectiveColors.audioHighlight
+                    ? effectiveColors.text
                     : isSelected
                       ? effectiveColors.primaryDark
                       : effectiveColors.text,
@@ -2721,7 +2727,7 @@ export default function VerseReadingScreen() {
                 color: userHighlight
                   ? effectiveColors.onHighlight
                   : isBeingRead
-                    ? effectiveColors.audioHighlight
+                    ? effectiveColors.text
                     : effectiveColors.primary,
                 fontFamily: readerFontFamilyBold,
               };
@@ -2975,7 +2981,12 @@ export default function VerseReadingScreen() {
                         links show while a word is lit): the tint took the
                         word under 4.5:1 (sepia on purple 3.47) and barely
                         showed on the swatch (1.00 to 1.64:1). The word keeps
-                        the verse's `onHighlight` ink, 4.51:1 or more. */}
+                        the verse's `onHighlight` ink, 4.51:1 or more.
+                        Without a highlight the word keeps the tint (it now
+                        sits under the verse's `text` ink, 4.5:1 or more) and
+                        is underlined too: on light reading grounds the tint
+                        barely differs from the row (1.22:1 «system» light,
+                        1.44 to 1.47 paper, sepia, musgo). */}
                       <KaraokeText
                         text={verse.text}
                         verseIndex={index}
@@ -2983,10 +2994,13 @@ export default function VerseReadingScreen() {
                         wordStyle={
                           userHighlight
                             ? styles.karaokeWordOverHighlight
-                            : {
-                                backgroundColor:
-                                  effectiveColors.audioHighlight + '4D',
-                              }
+                            : [
+                                styles.karaokeWordOverHighlight,
+                                {
+                                  backgroundColor:
+                                    effectiveColors.audioHighlight + '4D',
+                                },
+                              ]
                         }>
                         {/* Linkify inline references ("Isaías 53:5",
                           "John 3:16") inside the verse text so they become
@@ -4010,7 +4024,8 @@ const styles = StyleSheet.create({
   crossRefLink: {
     textDecorationLine: 'underline',
   },
-  // R9-728 vecino — the karaoke word over a user highlight (see KaraokeText).
+  // R9-728 vecino — the karaoke word's underline, over a user highlight and
+  // (under the audio tint) without one (see KaraokeText).
   karaokeWordOverHighlight: {
     textDecorationLine: 'underline',
   },
