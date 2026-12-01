@@ -19,11 +19,18 @@
  */
 
 import React from 'react';
-import {View, StyleSheet, TouchableOpacity, Modal} from 'react-native';
+import {
+  View,
+  StyleSheet,
+  TouchableOpacity,
+  Modal,
+  useWindowDimensions,
+} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
 import {AppText as Text} from '@components/ui/AppText';
 import {useTheme} from '@hooks/useTheme';
 import {focusTrapProps} from '@lib/a11y/focusTrap';
+import {scaledFontSize} from '@lib/a11y/fontScale';
 import {staticColors} from '@/styles/designTokens';
 import {ToastHost} from '@context/ToastLayer';
 
@@ -57,6 +64,18 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   icon,
 }) => {
   const {colors, isDark} = useTheme();
+  // S197 F1 — on Android a fixed `lineHeight` does not obey
+  // `maxFontSizeMultiplier` (measured in S193 on the offering sheet): at the
+  // system font's maximum (2.0) the letter stops at AppText's default cap
+  // (1.6×) but the line doubles, and this card has no scroll, so the extra
+  // air can push the buttons off the screen. The message and the button
+  // labels are drawn at sizes computed here, letter AND line with the same
+  // cap; at 1.0 they are the sizes of the stylesheet.
+  const {fontScale} = useWindowDimensions();
+  const cappedText = (base: {fontSize: number; lineHeight: number}) => ({
+    fontSize: scaledFontSize(base.fontSize, fontScale),
+    lineHeight: scaledFontSize(base.lineHeight, fontScale),
+  });
 
   const accent = destructive ? colors.error : colors.primary;
   // Dark themes use LIGHT accents (e.g. red-400), so a white glyph washes out —
@@ -88,7 +107,13 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           </View>
 
           <Text style={[styles.title, {color: colors.text}]}>{title}</Text>
-          <Text style={[styles.message, {color: colors.textSecondary}]}>
+          <Text
+            allowFontScaling={false}
+            style={[
+              styles.message,
+              cappedText(styles.message),
+              {color: colors.textSecondary},
+            ]}>
             {message}
           </Text>
 
@@ -104,7 +129,12 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                 accessibilityRole="button"
                 accessibilityLabel={cancelLabel}>
                 <Text
-                  style={[styles.buttonText, {color: colors.text}]}
+                  allowFontScaling={false}
+                  style={[
+                    styles.buttonText,
+                    cappedText(styles.buttonText),
+                    {color: colors.text},
+                  ]}
                   numberOfLines={2}
                   adjustsFontSizeToFit
                   minimumFontScale={0.8}>
@@ -119,7 +149,12 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
               accessibilityRole="button"
               accessibilityLabel={confirmLabel}>
               <Text
-                style={[styles.buttonText, {color: confirmInk}]}
+                allowFontScaling={false}
+                style={[
+                  styles.buttonText,
+                  cappedText(styles.buttonText),
+                  {color: confirmInk},
+                ]}
                 numberOfLines={2}
                 adjustsFontSizeToFit
                 minimumFontScale={0.8}>

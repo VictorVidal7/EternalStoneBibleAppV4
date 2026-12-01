@@ -1702,9 +1702,11 @@ describe('R9-268 — a una cuenta que ya subio lo suyo en este telefono no se le
   it('otra cuenta que ya subio lo suyo aqui, sobre el almacen de Ana: no se le pregunta, se le dice que no se suman, y no sube nada', async () => {
     let screen = await betoYaSubioLoSuyo();
     // Since then the phone was Ana's: the store is hers, and she edits a note
-    // signed out (it waits for her).
+    // signed out (it waits for her). R9-740 — she signed in after Beto: the
+    // last account in is hers.
     await AsyncStorage.setItem(OWNER, ANA);
     await AsyncStorage.setItem(`${OWNER}:claiming`, ANA);
+    await AsyncStorage.setItem('@auth_last_account_uid', ANA);
     kill(screen);
     mockCurrentUser = {uid: 'anon-de-ana', isAnonymous: true};
     screen = launch();
@@ -1745,6 +1747,8 @@ describe('R9-268 — a una cuenta que ya subio lo suyo en este telefono no se le
       let screen = await betoYaSubioLoSuyo();
       await AsyncStorage.setItem(OWNER, ANA);
       await AsyncStorage.setItem(`${OWNER}:claiming`, ANA);
+      // R9-740 — as above: Ana is the last account in.
+      await AsyncStorage.setItem('@auth_last_account_uid', ANA);
       // Beto dejo una lista de reintento de su primer push (R9-257): sin el
       // skip, por ella suben las filas del almacen (las de Ana).
       const REINTENTO = `@sync_first_push_retry:${BETO}`;

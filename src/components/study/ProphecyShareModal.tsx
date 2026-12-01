@@ -18,7 +18,9 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   StyleSheet,
+  useWindowDimensions,
 } from 'react-native';
+import {scaledFontSize} from '@lib/a11y/fontScale';
 import {Ionicons} from '@expo/vector-icons';
 import {captureRef} from 'react-native-view-shot';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -66,6 +68,18 @@ export function ProphecyShareModal({
 }: ProphecyShareModalProps) {
   const insets = useSafeAreaInsets();
   const {colors} = useTheme();
+  // S197 F1 — on Android a fixed `lineHeight` does not obey
+  // `maxFontSizeMultiplier` (measured in S193 on the offering sheet): at the
+  // system font's maximum (2.0) the two verses and the note stop at
+  // AppText's default cap (1.6×) but their lines double, in a bottom sheet
+  // with no scroll, so the extra air can push the card's top (and the
+  // header) off the screen. They are drawn at sizes computed here, letter
+  // AND line with the same cap; at 1.0 they are the sizes of the stylesheet.
+  const {fontScale} = useWindowDimensions();
+  const cappedText = (base: {fontSize: number; lineHeight: number}) => ({
+    fontSize: scaledFontSize(base.fontSize, fontScale),
+    lineHeight: scaledFontSize(base.lineHeight, fontScale),
+  });
   const {t} = useLanguage();
   const toast = useToast();
   const cardRef = useRef<View>(null);
@@ -164,7 +178,13 @@ export function ProphecyShareModal({
                 <AppText style={[styles.cardRole, {color: content.accent}]}>
                   {`${content.prophecyLabel} · ${content.prophecyRef}`}
                 </AppText>
-                <AppText style={[styles.cardVerse, {color: colors.text}]}>
+                <AppText
+                  allowFontScaling={false}
+                  style={[
+                    styles.cardVerse,
+                    cappedText(styles.cardVerse),
+                    {color: colors.text},
+                  ]}>
                   {content.prophecyText}
                 </AppText>
 
@@ -179,7 +199,13 @@ export function ProphecyShareModal({
                 <AppText style={[styles.cardRole, {color: colors.primary}]}>
                   {`${content.fulfilledLabel} · ${content.fulfillmentRef}`}
                 </AppText>
-                <AppText style={[styles.cardVerse, {color: colors.text}]}>
+                <AppText
+                  allowFontScaling={false}
+                  style={[
+                    styles.cardVerse,
+                    cappedText(styles.cardVerse),
+                    {color: colors.text},
+                  ]}>
                   {content.fulfillmentText}
                 </AppText>
                 {content.quoted ? (
@@ -201,7 +227,12 @@ export function ProphecyShareModal({
                 ) : null}
 
                 <AppText
-                  style={[styles.cardNote, {color: colors.textSecondary}]}>
+                  allowFontScaling={false}
+                  style={[
+                    styles.cardNote,
+                    cappedText(styles.cardNote),
+                    {color: colors.textSecondary},
+                  ]}>
                   {content.note}
                 </AppText>
 
