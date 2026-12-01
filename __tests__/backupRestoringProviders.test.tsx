@@ -943,6 +943,73 @@ describe('R9-284: ReadingPlanProgressContext', () => {
       });
     },
   );
+
+  it.each(['multiSet en vuelo', 'turno'] as const)(
+    'una duracion que da los mismos dias no impide poner lo marcado (%s)',
+    async caso => {
+      // En disco, nt-30 con 1 a 5 y sus 30 dias elegidos a mano, psalms-30
+      // con 1 a 5 sin duracion, e iam-7 (no se reparte) con el 1. El
+      // respaldo trae nt-30 con 1 a 8 sin duracion, psalms-30 con 1 a 8 y 30
+      // dias, e iam-7 con 1 a 3 y 3 dias (que no cambian sus dias). Durante
+      // el respaldo se marca el dia 9 de nt-30 y de psalms-30 y el 4 de iam-7.
+      const ocho = [1, 2, 3, 4, 5, 6, 7, 8];
+      AS.__INTERNAL_MOCK_STORAGE__['@reading_plan_progress'] = JSON.stringify({
+        'nt-30': {
+          completedDays: [1, 2, 3, 4, 5],
+          startedAt: R,
+          customDuration: 30,
+        },
+        'psalms-30': {completedDays: [1, 2, 3, 4, 5], startedAt: R},
+        'iam-7': {completedDays: [1], startedAt: R},
+      });
+      render(
+        <ReadingPlanProgressProvider>
+          <Capture />
+        </ReadingPlanProgressProvider>,
+      );
+      await vueltas();
+      await respaldoConEdicion(
+        caso,
+        respaldo(
+          {
+            readingPlanProgress: {
+              'nt-30': {completedDays: ocho, startedAt: R},
+              'psalms-30': {
+                completedDays: ocho,
+                startedAt: R,
+                customDuration: 30,
+              },
+              'iam-7': {
+                completedDays: [1, 2, 3],
+                startedAt: R,
+                customDuration: 3,
+              },
+            },
+          },
+          {},
+        ),
+        async () => {
+          await plan!.toggleDay('nt-30', 9);
+          await plan!.toggleDay('psalms-30', 9);
+          await plan!.toggleDay('iam-7', 4);
+        },
+      );
+      await vueltas();
+
+      // Con las duraciones crudas, sin duracion contra los 30 dias por
+      // defecto (o los 3 de un plan que no se reparte) contaban como otra
+      // duracion: quedaba lo restaurado y el dia marcado se perdia.
+      expect(JSON.parse(disco('@reading_plan_progress')!)).toEqual({
+        'nt-30': {completedDays: [...ocho, 9], startedAt: R},
+        'psalms-30': {
+          completedDays: [...ocho, 9],
+          startedAt: R,
+          customDuration: 30,
+        },
+        'iam-7': {completedDays: [1, 2, 3, 4], startedAt: R, customDuration: 3},
+      });
+    },
+  );
 });
 
 describe('R9-284: ReaderPreferencesContext', () => {

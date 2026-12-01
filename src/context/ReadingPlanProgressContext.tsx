@@ -229,8 +229,10 @@ function progressEntries(map: ProgressMap): ProgressMap {
  *  - `days`: each day marked (true) or unmarked (false), the last one wins,
  *    is laid over the restored entry, so an unmarked day leaves it; and the
  *    start the first mark gave a plan that had none (`startedAt`), for a
- *    restored entry that has none either. Over a restored entry of another
- *    duration (other chapters per day number) no mark is laid.
+ *    restored entry that has none either. Over a restored entry whose
+ *    duration spreads the plan over other days (other chapters per day
+ *    number) no mark is laid; no duration, the curated one set explicitly,
+ *    or any on a plan that does not reflow give the same days.
  *  - `restoredWins`: anything else (the plan dropped, restarted, re-started
  *    or read over another duration): the restored entry stands as it came,
  *    and so do its read chapters a `restartPlan` in the window removed.
@@ -321,10 +323,17 @@ function layHeldPlan(
 ): PlanProgress | undefined {
   if (!restored || editedStands(restored, disk)) return rec.entry ?? undefined;
   if (rec.kind === 'restoredWins') return restored;
-  // The days were marked over the edited entry's duration: over another one
-  // their numbers are other chapters, and laid there they filled days never
-  // read (and a false `completedAt`).
-  if (restored.customDuration !== rec.entry.customDuration) return restored;
+  const plan = allPlans().find(p => p.id === id);
+  // The days were marked over the edited entry's days: over other ones (a
+  // duration that spreads the chapters otherwise) their numbers are other
+  // chapters, and laid there they filled days never read (and a false
+  // `completedAt`). No duration, the curated one set explicitly, and any on a
+  // plan that does not reflow give the same days (a plan not in the list: the
+  // raw durations).
+  const dayCount = (d: number | undefined) =>
+    plan ? effectivePlanDays(plan, d).length : d;
+  if (dayCount(restored.customDuration) !== dayCount(rec.entry.customDuration))
+    return restored;
   const days = new Set(restored.completedDays);
   for (const [day, marked] of rec.days) {
     if (marked) days.add(day);
@@ -335,7 +344,6 @@ function layHeldPlan(
     completedDays: [...days].sort((a, b) => a - b),
     startedAt: restored.startedAt || rec.startedAt || '',
   };
-  const plan = allPlans().find(p => p.id === id);
   const duration = plan
     ? effectivePlanDays(plan, merged.customDuration).length
     : 0;
