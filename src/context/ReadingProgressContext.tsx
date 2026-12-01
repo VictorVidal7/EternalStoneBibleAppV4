@@ -9,7 +9,10 @@ import {
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {logger} from '../lib/utils/logger';
-import {subscribeBackupRestored} from '../lib/backup/restoreSignal';
+import {
+  subscribeBackupRestored,
+  subscribeBackupRestoring,
+} from '../lib/backup/restoreSignal';
 import {
   canonicalProgressKey,
   canonicalizeProgressMap,
@@ -86,6 +89,13 @@ export const ReadingProgressProvider: FC<{children: ReactNode}> = ({
   const progressRef = useRef<ReadingProgress>({});
   const unreadRef = useRef(false);
   const rereadRef = useRef<Promise<void> | null>(null);
+  // R9-284 — from the moment a backup is about to write until its reload
+  // reads the disk, nothing is written (as the memory deck does, R9-278): a
+  // write could run after the backup's `multiSet` and its reload read the
+  // map from before over what was restored, or (the Mesa has the turn) run
+  // before it and be erased. The chapters read meanwhile are kept here and
+  // laid over what the reload reads, max-merged like every update.
+  const heldRef = useRef<Array<[string, string, number]> | null>(null);
 
   /**
    * Load reading progress from AsyncStorage on mount
@@ -100,7 +110,35 @@ export const ReadingProgressProvider: FC<{children: ReactNode}> = ({
    * re-reading here the next chapter the user opens would write the
    * pre-import map back over everything that was just restored.
    */
-  useEffect(() => subscribeBackupRestored(() => void loadProgress()), []);
+  useEffect(
+    () =>
+      subscribeBackupRestored(() => {
+        void loadProgress().then(read => {
+          const held = heldRef.current;
+          heldRef.current = null;
+          // A reload that failed leaves the disk unread (R9-414): the next
+          // update re-reads it, and what was read meanwhile is lost. If that
+          // re-read fails too, the update writes from memory (R9-212): the
+          // map from before the backup, with what was read, over what was
+          // restored.
+          if (!read || !held || held.length === 0) return;
+          let next = progressRef.current;
+          for (const [key, chapter, pct] of held) {
+            if (pct <= (next[key]?.[chapter] ?? 0)) continue;
+            next = {...next, [key]: {...next[key], [chapter]: pct}};
+          }
+          if (next !== progressRef.current) void saveProgress(next);
+        });
+      }),
+    [],
+  );
+  useEffect(
+    () =>
+      subscribeBackupRestoring(() => {
+        heldRef.current ??= [];
+      }),
+    [],
+  );
 
   /**
    * Load progress data from persistent storage
@@ -133,7 +171,7 @@ export const ReadingProgressProvider: FC<{children: ReactNode}> = ({
         const canonical = canonicalizeProgressMap(parsedProgress);
         progressRef.current = canonical;
         setProgress(canonical);
-        if (JSON.stringify(canonical) !== savedProgress) {
+        if (!heldRef.current && JSON.stringify(canonical) !== savedProgress) {
           AsyncStorage.setItem(
             'readingProgress',
             JSON.stringify(canonical),
@@ -163,6 +201,10 @@ export const ReadingProgressProvider: FC<{children: ReactNode}> = ({
    */
   const saveProgress = async (newProgress: ReadingProgress): Promise<void> => {
     progressRef.current = newProgress;
+    if (heldRef.current) {
+      setProgress(newProgress);
+      return;
+    }
     try {
       await AsyncStorage.setItem(
         'readingProgress',
@@ -233,6 +275,7 @@ export const ReadingProgressProvider: FC<{children: ReactNode}> = ({
     if (mergedPct === existingPct) {
       return;
     }
+    heldRef.current?.push([key, chapter, mergedPct]);
     const newProgress: ReadingProgress = {
       ...base,
       [key]: {

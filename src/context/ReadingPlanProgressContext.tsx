@@ -21,7 +21,10 @@ import {
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {logger} from '../lib/utils/logger';
-import {subscribeBackupRestored} from '../lib/backup/restoreSignal';
+import {
+  subscribeBackupRestored,
+  subscribeBackupRestoring,
+} from '../lib/backup/restoreSignal';
 import {READING_PLANS} from '../constants/reading-plans';
 import {getBookByName} from '../constants/bible';
 import {getRegisteredCustomPlans} from '../lib/reading/customPlans';
@@ -212,6 +215,134 @@ function progressEntries(map: ProgressMap): ProgressMap {
   );
 }
 
+/**
+ * R9-284 — what was done to one plan's entry while a backup restores, to lay
+ * over the entry the reload reads (the restored one). Laid as a whole, the
+ * entry edited in the window took the restored days of that plan with it:
+ * the backup's [1..10] plus day 11 marked meanwhile ended as [1, 11].
+ * `before` is the entry in memory before the window (the first edit's) and
+ * `entry` the edited one now. If the reload reads no entry for the plan, or
+ * one equal to the disk's from before the window (nothing was restored for
+ * it: the backup lacks the map, brought one that is not a map, or its
+ * `multiSet` failed), `entry` stands whole, a removal too (`editedStands`).
+ * Otherwise:
+ *  - `days`: the window's marks, net (`entry`'s days against `before`'s), are
+ *    laid over the restored entry: a day marked is added, one unmarked
+ *    leaves it, one marked and unmarked again (or the reverse) leaves the
+ *    restored entry as it came; and the start the first mark gave a plan
+ *    that had none, for a restored entry that has none either. Over a
+ *    restored entry whose duration spreads the plan over other days (other
+ *    chapters per day number) no mark is laid; no duration, the curated one
+ *    set explicitly, or any on a plan that does not reflow give the same
+ *    days.
+ *  - `restoredWins`: anything else (the plan dropped, restarted, re-started
+ *    or read over another duration): the restored entry stands as it came.
+ *    The read chapters a `restartPlan` in the window removed stay as the
+ *    reload read them: the backup's if it brought that map, else the
+ *    device's own (the restart lost, so did its removals).
+ */
+type HeldPlan =
+  | {
+      kind: 'days';
+      entry: PlanProgress;
+      before: PlanProgress | undefined;
+    }
+  | {
+      kind: 'restoredWins';
+      entry: PlanProgress | null;
+      before: PlanProgress | undefined;
+    };
+
+/** Records in `held` what took a plan's entry from `before` to `after`. */
+function holdPlanEdit(
+  held: Map<string, HeldPlan>,
+  id: string,
+  before: PlanProgress | undefined,
+  after: PlanProgress | undefined,
+) {
+  const rec = held.get(id);
+  // The entry from before the window: the first edit's, kept for good.
+  const first = rec ? rec.before : before;
+  if (
+    rec?.kind === 'restoredWins' ||
+    !after ||
+    before?.customDuration !== after.customDuration ||
+    (before?.startedAt && before.startedAt !== after.startedAt)
+  ) {
+    held.set(id, {kind: 'restoredWins', entry: after ?? null, before: first});
+    return;
+  }
+  held.set(id, {kind: 'days', entry: after, before: first});
+}
+
+/** Whether two entries hold the same progress (both absent: true). */
+function sameEntry(a: PlanProgress | undefined, b: PlanProgress | undefined) {
+  if (!a || !b) return a === b;
+  return (
+    a.startedAt === b.startedAt &&
+    a.completedAt === b.completedAt &&
+    a.customDuration === b.customDuration &&
+    a.completedDays.length === b.completedDays.length &&
+    a.completedDays.every((day, i) => day === b.completedDays[i])
+  );
+}
+
+/**
+ * Whether the entry edited in the window stands over what the reload read:
+ * when it read none (a plan the backup lacks), or the very entry the disk
+ * held before the window (`disk`: the backup did not write the map, wrote
+ * one that is not a map, or its `multiSet` failed): nothing was restored for
+ * that plan.
+ */
+function editedStands(
+  restored: PlanProgress | undefined,
+  disk: PlanProgress | undefined,
+) {
+  return !restored || sameEntry(restored, disk);
+}
+
+/**
+ * The entry for a plan once `rec` is laid over `restored` (undefined: none);
+ * `disk` is the plan's entry on the disk before the window.
+ */
+function layHeldPlan(
+  id: string,
+  restored: PlanProgress | undefined,
+  rec: HeldPlan,
+  disk: PlanProgress | undefined,
+): PlanProgress | undefined {
+  if (!restored || editedStands(restored, disk)) return rec.entry ?? undefined;
+  if (rec.kind === 'restoredWins') return restored;
+  const plan = allPlans().find(p => p.id === id);
+  // The days were marked over the edited entry's days: over other ones (a
+  // duration that spreads the chapters otherwise) their numbers are other
+  // chapters, and laid there they filled days never read (and a false
+  // `completedAt`). No duration, the curated one set explicitly, and any on a
+  // plan that does not reflow give the same days (a plan not in the list: the
+  // raw durations).
+  const dayCount = (d: number | undefined) =>
+    plan ? effectivePlanDays(plan, d).length : d;
+  if (dayCount(restored.customDuration) !== dayCount(rec.entry.customDuration))
+    return restored;
+  // Net: a day marked and unmarked again in the window was not touched.
+  const was = new Set(rec.before?.completedDays ?? []);
+  const now = new Set(rec.entry.completedDays);
+  const days = new Set(restored.completedDays);
+  for (const day of now) if (!was.has(day)) days.add(day);
+  for (const day of was) if (!now.has(day)) days.delete(day);
+  // In `days`, `entry` changes `before`'s start only where it had none.
+  const firstStart = rec.before?.startedAt ? '' : rec.entry.startedAt;
+  const merged: PlanProgress = {
+    ...restored,
+    completedDays: [...days].sort((a, b) => a - b),
+    startedAt: restored.startedAt || firstStart || '',
+  };
+  const duration = plan
+    ? effectivePlanDays(plan, merged.customDuration).length
+    : 0;
+  return withCompletionStamp(merged, duration, new Date().toISOString());
+}
+
 /** Canonical read-chapter key. Returns null if the book can't be resolved. */
 function chapterKey(book: string | number, chapter: number): string | null {
   const bookId =
@@ -242,6 +373,26 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
   // stays unread: the next writer tries again.
   const unreadRef = useRef(false);
   const rereadRef = useRef<Promise<void> | null>(null);
+  // R9-284 — the plans map as last read from the disk or written to it
+  // (null: never read). Memory is not the disk: after a write that failed,
+  // the reload read the disk's older entry, other than memory's, took it for
+  // a restored one, and undid a removal made in the window.
+  const diskProgressRef = useRef<ProgressMap | null>(null);
+  // R9-284 — from the moment a backup is about to write until its reload
+  // reads the disk, neither map is written (as the memory deck does,
+  // R9-278): a write could run after the backup's `multiSet` and its reload
+  // read the map from before over what was restored, or (the Mesa has the
+  // turn) run before it and be erased. What changes meanwhile is kept per
+  // plan (`HeldPlan`: whole where nothing was restored for the plan, else
+  // only its day marks over the restored entry) and per chapter (null:
+  // removed; a restart's removals only with its plan's edited entry), and
+  // laid over what the reload reads.
+  const heldRef = useRef<{
+    progress: Map<string, HeldPlan>;
+    read: Map<string, true | null>;
+    /** Per plan restarted, all its chapters (`restartPlan` clears them). */
+    restarts: Map<string, Set<string>>;
+  } | null>(null);
 
   const hydrateFromStorage = useCallback(async (): Promise<boolean> => {
     let rawProgress: string | null;
@@ -261,6 +412,7 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
     // The disk answered: a map that doesn't parse is already lost, and
     // re-reading it would not bring it back.
     unreadRef.current = false;
+    diskProgressRef.current = {};
     // R9-411 — only a plain object is a map: a `null` (a hand-edited or
     // foreign backup) made every reader of the map throw, Home first, on
     // every launch. What doesn't parse, or isn't a map, reads as empty; and
@@ -269,6 +421,7 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
       const parsed = progressEntries(parseMap<ProgressMap>(rawProgress));
       setProgress(parsed);
       progressRef.current = parsed;
+      diskProgressRef.current = parsed;
     }
     if (rawRead) {
       const parsed = parseMap<ReadChaptersMap>(rawRead);
@@ -295,22 +448,108 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
   // R9-28 — every writer here persists the WHOLE map derived from the
   // in-memory copy, so after an import the first `markChapterRead` would
   // write the pre-import map straight back over the restored one.
-  useEffect(
-    () => subscribeBackupRestored(() => void hydrateFromStorage()),
-    [hydrateFromStorage],
-  );
-
   const persist = useCallback(async (next: ProgressMap) => {
+    const prev = progressRef.current;
     setProgress(next);
     progressRef.current = next;
+    const held = heldRef.current?.progress;
+    if (held) {
+      for (const id of new Set([...Object.keys(prev), ...Object.keys(next)])) {
+        if (prev[id] !== next[id]) holdPlanEdit(held, id, prev[id], next[id]);
+      }
+      return;
+    }
     try {
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      diskProgressRef.current = next;
     } catch (err) {
       logger.error('Could not save reading plan progress', err as Error, {
         component: 'ReadingPlanProgress',
       });
     }
   }, []);
+
+  const persistRead = useCallback((next: ReadChaptersMap) => {
+    const prev = readChaptersRef.current;
+    readChaptersRef.current = next;
+    setReadChapters(next);
+    const held = heldRef.current?.read;
+    if (held) {
+      for (const k of new Set([...Object.keys(prev), ...Object.keys(next)])) {
+        if (!prev[k] !== !next[k]) held.set(k, next[k] ? true : null);
+      }
+      return;
+    }
+    AsyncStorage.setItem(READ_CHAPTERS_KEY, JSON.stringify(next)).catch(err =>
+      logger.error('Could not save read chapters', err as Error, {
+        component: 'ReadingPlanProgress',
+      }),
+    );
+  }, []);
+
+  useEffect(
+    () =>
+      subscribeBackupRestored(() => {
+        // Nothing is written in the window: what the disk held before it,
+        // also a write asked before it that ended in it (null: never read;
+        // then the entry in memory at the plan's first edit stands for it).
+        const disk = diskProgressRef.current;
+        void hydrateFromStorage().then(read => {
+          const held = heldRef.current;
+          heldRef.current = null;
+          // A reload that failed leaves the disk unread (R9-414): the next
+          // writer re-reads it, and what changed meanwhile is lost. If that
+          // re-read fails too, the writer writes from memory (R9-212): the
+          // maps from before the backup, with what changed, over what was
+          // restored.
+          if (!read || !held) return;
+          const kept = new Set<string>();
+          if (held.progress.size > 0) {
+            const next = {...progressRef.current};
+            for (const [id, rec] of held.progress) {
+              const before = disk ? disk[id] : rec.before;
+              if (editedStands(next[id], before)) kept.add(id);
+              const entry = layHeldPlan(id, next[id], rec, before);
+              if (entry) next[id] = entry;
+              else delete next[id];
+            }
+            void persist(next);
+          }
+          if (held.read.size > 0) {
+            // A restart's removals stand with its edited entry only: where
+            // the restored entry stands, its chapters stay as the reload
+            // read them (the backup's map, or the device's if the backup
+            // brought none).
+            // A chapter read again since is `true` here: laid whoever wins.
+            const vetoed = new Set<string>();
+            for (const keys of held.restarts.values()) {
+              for (const k of keys) vetoed.add(k);
+            }
+            for (const [id, keys] of held.restarts) {
+              if (kept.has(id)) for (const k of keys) vetoed.delete(k);
+            }
+            const next = {...readChaptersRef.current};
+            for (const [k, v] of held.read) {
+              if (v) next[k] = v;
+              else if (!vetoed.has(k)) delete next[k];
+            }
+            persistRead(next);
+          }
+        });
+      }),
+    [hydrateFromStorage, persist, persistRead],
+  );
+  useEffect(
+    () =>
+      subscribeBackupRestoring(() => {
+        heldRef.current ??= {
+          progress: new Map(),
+          read: new Map(),
+          restarts: new Map(),
+        };
+      }),
+    [],
+  );
 
   const getCompletedDays = useCallback(
     (planId: string) => progress[planId]?.completedDays ?? [],
@@ -455,16 +694,7 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
         : {...currentRead, [key]: true};
 
       // Persist the read chapter if it's new.
-      if (!currentRead[key]) {
-        readChaptersRef.current = nextRead;
-        setReadChapters(nextRead);
-        AsyncStorage.setItem(READ_CHAPTERS_KEY, JSON.stringify(nextRead)).catch(
-          err =>
-            logger.error('Could not save read chapters', err as Error, {
-              component: 'ReadingPlanProgress',
-            }),
-        );
-      }
+      if (!currentRead[key]) persistRead(nextRead);
 
       // Find every plan day not yet completed that contains this chapter and
       // whose chapters are now all read.
@@ -545,7 +775,7 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
 
       return newlyCompleted;
     },
-    [ensureRead, persist],
+    [ensureRead, persist, persistRead],
   );
 
   const isChapterRead = useCallback(
@@ -666,14 +896,13 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
       }
       const nextRead = {...readChaptersRef.current};
       for (const key of keysToClear) delete nextRead[key];
-      readChaptersRef.current = nextRead;
-      setReadChapters(nextRead);
-      AsyncStorage.setItem(READ_CHAPTERS_KEY, JSON.stringify(nextRead)).catch(
-        err =>
-          logger.error('Could not save read chapters', err as Error, {
-            component: 'ReadingPlanProgress',
-          }),
-      );
+      const held = heldRef.current?.restarts;
+      if (held) {
+        const keys = held.get(planId) ?? new Set<string>();
+        for (const key of keysToClear) keys.add(key);
+        held.set(planId, keys);
+      }
+      persistRead(nextRead);
 
       const next: PlanProgress = {
         ...current,
@@ -682,7 +911,7 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
       };
       await persist({...base, [planId]: next});
     },
-    [ensureRead, persist],
+    [ensureRead, persist, persistRead],
   );
 
   const startPlanFromSilentProgress = useCallback(

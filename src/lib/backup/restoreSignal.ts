@@ -72,8 +72,11 @@ const startListeners = new Set<RestoreListener>();
  * here on runs after it (AsyncStorage runs them one at a time, in order), and
  * its reload would read it back over what was restored; if not (the Mesa has
  * the turn, `prepMultiSet`), it runs before, and the backup would erase it.
- * Hold the writes until `emitBackupRestored`, which always follows. Only the
- * memory deck subscribes (R9-284).
+ * A subscriber holds its writes until its reload on `emitBackupRestored`
+ * (which always follows) has read the disk, and lays what changed meanwhile
+ * over what it read. The memory deck subscribes, and since R9-284 reading
+ * progress, reading plan progress and the reader preferences; the other
+ * stores that reload on `emitBackupRestored` do not.
  */
 export function subscribeBackupRestoring(
   listener: RestoreListener,

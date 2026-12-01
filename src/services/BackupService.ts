@@ -2134,8 +2134,9 @@ export async function importBackup(
   // of a flat, inaccurate "import failed" (see the docstring above
   // `importBackup`). ----
   let asyncStorageWriteFailed = false;
-  // R9-278 — the memory deck holds its writes from here (the other stores
-  // that reload on the signal below do not: R9-284). If this `multiSet` was
+  // R9-278 — the memory deck holds its writes from here, and since R9-284
+  // reading progress, reading plan progress and the reader preferences (the
+  // other stores that reload on the signal below do not). If this `multiSet` was
   // already asked for, a write asked for now runs after it, and its reload
   // would read it back over what was restored; if not (the Mesa has the turn,
   // see `prepMultiSet`), it runs before, and the backup would erase it. The
