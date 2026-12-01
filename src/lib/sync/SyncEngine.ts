@@ -215,7 +215,8 @@ function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
  * (doubling each time, up to the cap). A read that never came back used to
  * keep every listener from attaching, so nothing went up in the session.
  * Generous on purpose: in a cold start the reads queue behind the others of
- * the launch, and a slow read asked again costs one more read, nothing else.
+ * the launch, and a slow read asked again costs one more read, and must not
+ * count twice when the slow one comes back (see `readAtStart`).
  */
 export const START_READ_TIMEOUT_MS = 10 * 1000;
 export const START_RETRY_BASE_DELAY_MS = 2 * 1000;
@@ -1915,11 +1916,14 @@ export class SyncEngine {
   /**
    * R9-705 — the reads of local storage `start()` needs before any listener
    * attaches; resolves to the dropped-write count. `again` (the reads did not
-   * come back in time before) asks again what is still missing: a read that
-   * never comes back would never let the start go on. Asked again, each one
-   * still counts once: the queue joins once (R9-260: whichever read of it is
-   * back first, see `readQueueFirst`), the read again of an unread queue as
-   * well (`readQueueAgain`), and the marks and the count are only read.
+   * come back in time before) asks again: the queue only while it is not
+   * read, the marks and the count every time. A read that never comes back
+   * would never let the start go on. Asked again, each one still counts once:
+   * the queue joins once (R9-260: whichever read of it is back first, see
+   * `readQueueFirst`), the read again of an unread queue as well
+   * (`readQueueAgain`), the marks too (the first back, see `loadMarks`: a
+   * late one held a mark dropped since, and hid a real conflict); a late
+   * count goes nowhere (its attempt's deadline already passed).
    * Nothing writes the queue while it is not read: an edit made meanwhile
    * waits in memory, and goes to disk with the entries read (R9-254), never
    * over them.
