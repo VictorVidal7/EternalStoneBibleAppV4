@@ -373,6 +373,71 @@ describe('R9-284: ReadingPlanProgressContext', () => {
       });
     },
   );
+
+  it.each(['multiSet en vuelo', 'turno'] as const)(
+    'un plan que el respaldo trae, editado durante el respaldo (%s)',
+    async caso => {
+      // En disco, nt-30 y proverbs-month con el dia 1; el respaldo trae los
+      // dos con los dias 1 a 10 (nt-30 con otro inicio). Durante el respaldo
+      // se marca el dia 11 de nt-30, se desmarca su dia 1, y se lee
+      // Proverbios 12 (el lector completa solo el dia 12 de proverbs-month).
+      const R2 = '2025-12-01T00:00:00.000Z';
+      const diez = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+      AS.__INTERNAL_MOCK_STORAGE__['@reading_plan_progress'] = JSON.stringify({
+        'nt-30': {completedDays: [1], startedAt: R},
+        'proverbs-month': {completedDays: [1], startedAt: R},
+      });
+      render(
+        <ReadingPlanProgressProvider>
+          <Capture />
+        </ReadingPlanProgressProvider>,
+      );
+      await vueltas();
+      const {pedidoAlEditar} = await respaldoConEdicion(
+        caso,
+        respaldo(
+          {
+            readingPlanProgress: {
+              'nt-30': {completedDays: diez, startedAt: R2},
+              'proverbs-month': {completedDays: diez, startedAt: R},
+            },
+          },
+          {},
+        ),
+        async () => {
+          await plan!.toggleDay('nt-30', 11);
+          await plan!.toggleDay('nt-30', 1);
+          await plan!.markChapterRead(20, 12);
+        },
+      );
+      await vueltas();
+
+      // Con la entrada editada puesta entera, los dias restaurados del plan
+      // se perdian: nt-30 quedaba [11] y proverbs-month [1, 12].
+      const progreso = {
+        'nt-30': {
+          completedDays: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+          startedAt: R2,
+        },
+        'proverbs-month': {completedDays: [...diez, 12], startedAt: R},
+      };
+      expect({
+        pedidoAlEditar,
+        pantalla: {
+          nt30: plan!.getCompletedDays('nt-30'),
+          proverbs: plan!.getCompletedDays('proverbs-month'),
+        },
+        progreso: JSON.parse(disco('@reading_plan_progress')!),
+      }).toEqual({
+        pedidoAlEditar: caso === 'multiSet en vuelo', // CONTROL: la ventana del caso
+        pantalla: {
+          nt30: progreso['nt-30'].completedDays,
+          proverbs: progreso['proverbs-month'].completedDays,
+        },
+        progreso,
+      });
+    },
+  );
 });
 
 describe('R9-284: ReaderPreferencesContext', () => {
