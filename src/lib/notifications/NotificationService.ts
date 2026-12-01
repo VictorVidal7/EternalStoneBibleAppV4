@@ -430,10 +430,14 @@ export async function setDailyVerseEnabled(
     const granted = await requestNotificationPermission();
     if (!granted) return false;
     await scheduleDailyVerseNotifications(opts);
+    await savePreferences({enabled, hour: opts.hour});
   } else {
+    // R9-744 (S199, dN3): OFF is saved BEFORE the cancel is queued. A
+    // refresh task that runs after the save reads OFF and cancels; one
+    // that read ON earlier is ahead of this cancel, which undoes it.
+    await savePreferences({enabled, hour: opts.hour});
     await cancelDailyVerseNotifications();
   }
-  await savePreferences({enabled, hour: opts.hour});
   return true;
 }
 
@@ -580,10 +584,14 @@ export async function setMemoryReminderEnabled(
     const granted = await requestNotificationPermission();
     if (!granted) return false;
     await scheduleMemoryReminders(opts);
+    await saveMemoryReminderPreferences({enabled, hour: opts.hour});
   } else {
+    // R9-744 (S199, dN3): OFF is saved BEFORE the cancel is queued. A
+    // refresh task that runs after the save reads OFF and cancels; one
+    // that read ON earlier is ahead of this cancel, which undoes it.
+    await saveMemoryReminderPreferences({enabled, hour: opts.hour});
     await cancelTypeSerialized(MEMORY_REMINDER_TYPE);
   }
-  await saveMemoryReminderPreferences({enabled, hour: opts.hour});
   return true;
 }
 
@@ -722,10 +730,14 @@ export async function setPrayerReminderEnabled(
     const granted = await requestNotificationPermission();
     if (!granted) return false;
     await schedulePrayerReminders(opts);
+    await savePrayerReminderPreferences({enabled, hour: opts.hour});
   } else {
+    // R9-744 (S199, dN3): OFF is saved BEFORE the cancel is queued. A
+    // refresh task that runs after the save reads OFF and cancels; one
+    // that read ON earlier is ahead of this cancel, which undoes it.
+    await savePrayerReminderPreferences({enabled, hour: opts.hour});
     await cancelTypeSerialized(PRAYER_REMINDER_TYPE);
   }
-  await savePrayerReminderPreferences({enabled, hour: opts.hour});
   return true;
 }
 
@@ -865,10 +877,14 @@ export async function setDevotionReminderEnabled(
     const granted = await requestNotificationPermission();
     if (!granted) return false;
     await scheduleDevotionReminders(opts);
+    await saveDevotionReminderPreferences({enabled, hour: opts.hour});
   } else {
+    // R9-744 (S199, dN3): OFF is saved BEFORE the cancel is queued. A
+    // refresh task that runs after the save reads OFF and cancels; one
+    // that read ON earlier is ahead of this cancel, which undoes it.
+    await saveDevotionReminderPreferences({enabled, hour: opts.hour});
     await cancelTypeSerialized(DEVOTION_REMINDER_TYPE);
   }
-  await saveDevotionReminderPreferences({enabled, hour: opts.hour});
   return true;
 }
 
@@ -1025,10 +1041,14 @@ export async function setPropheticReminderEnabled(
     const granted = await requestNotificationPermission();
     if (!granted) return false;
     await schedulePropheticReminders(opts);
+    await savePropheticReminderPreferences({enabled, hour: opts.hour});
   } else {
+    // R9-744 (S199, dN3): OFF is saved BEFORE the cancel is queued. A
+    // refresh task that runs after the save reads OFF and cancels; one
+    // that read ON earlier is ahead of this cancel, which undoes it.
+    await savePropheticReminderPreferences({enabled, hour: opts.hour});
     await cancelTypeSerialized(PROPHECY_REMINDER_TYPE);
   }
-  await savePropheticReminderPreferences({enabled, hour: opts.hour});
   return true;
 }
 
@@ -1184,10 +1204,14 @@ export async function setSabiasQueReminderEnabled(
     const granted = await requestNotificationPermission();
     if (!granted) return false;
     await scheduleSabiasQueReminders(opts);
+    await saveSabiasQueReminderPreferences({enabled, hour: opts.hour});
   } else {
+    // R9-744 (S199, dN3): OFF is saved BEFORE the cancel is queued. A
+    // refresh task that runs after the save reads OFF and cancels; one
+    // that read ON earlier is ahead of this cancel, which undoes it.
+    await saveSabiasQueReminderPreferences({enabled, hour: opts.hour});
     await cancelTypeSerialized(SABIAS_QUE_REMINDER_TYPE);
   }
-  await saveSabiasQueReminderPreferences({enabled, hour: opts.hour});
   return true;
 }
 

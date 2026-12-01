@@ -448,36 +448,43 @@ const SERVICE = [
       refreshDailyVerseNotifications({language: 'es', version: 'WEB'}),
     off: () =>
       setDailyVerseEnabled(false, {hour: 8, language: 'es', version: 'WEB'}),
+    on: () =>
+      setDailyVerseEnabled(true, {hour: 8, language: 'es', version: 'WEB'}),
   },
   {
     type: 'memory-reminder',
     key: '@memory_reminder_enabled',
     refresh: () => refreshMemoryReminders({language: 'es'}),
     off: () => setMemoryReminderEnabled(false, {hour: 8, language: 'es'}),
+    on: () => setMemoryReminderEnabled(true, {hour: 8, language: 'es'}),
   },
   {
     type: 'prayer-reminder',
     key: '@prayer_reminder_enabled',
     refresh: () => refreshPrayerReminders({language: 'es'}),
     off: () => setPrayerReminderEnabled(false, {hour: 8, language: 'es'}),
+    on: () => setPrayerReminderEnabled(true, {hour: 8, language: 'es'}),
   },
   {
     type: 'devotion-reminder',
     key: '@devotion_reminder_enabled',
     refresh: () => refreshDevotionReminders({language: 'es'}),
     off: () => setDevotionReminderEnabled(false, {hour: 8, language: 'es'}),
+    on: () => setDevotionReminderEnabled(true, {hour: 8, language: 'es'}),
   },
   {
     type: 'prophecy-daily',
     key: '@prophecy_reminder_enabled',
     refresh: () => refreshPropheticReminders({language: 'es'}),
     off: () => setPropheticReminderEnabled(false, {hour: 8, language: 'es'}),
+    on: () => setPropheticReminderEnabled(true, {hour: 8, language: 'es'}),
   },
   {
     type: 'sabias-que-reminder',
     key: '@sabias_que_reminder_enabled',
     refresh: () => refreshSabiasQueReminders({language: 'es'}),
     off: () => setSabiasQueReminderEnabled(false, {hour: 8, language: 'es'}),
+    on: () => setSabiasQueReminderEnabled(true, {hour: 8, language: 'es'}),
   },
 ];
 
@@ -485,21 +492,85 @@ async function drain() {
   for (let i = 0; i < 400; i++) await mockTick();
 }
 
-describe('R9-744 follow-up — a refresh re-reads its switch inside the queue', () => {
-  it('real AppContent: turning Prayer OFF right after a return leaves no prayer reminder', async () => {
-    await renderPastColdStart();
-
-    await emit('background', 'active');
-    await act(async () => {
-      await setPrayerReminderEnabled(false, {hour: 8, language: 'es'});
-    });
-    await settle();
-
-    expect({left: ofType('prayer-reminder').length}).toEqual({left: 0});
-    expect(await mockAsyncStorage.getItem('@prayer_reminder_enabled')).toBe(
-      'false',
-    );
+/** The refresh's own permission read (its gate) answers `ticks` later. */
+function slowFirstPermissionRead(ticks: number) {
+  mockGetPermissionsAsync.mockImplementationOnce(async () => {
+    for (let i = 0; i < ticks; i++) await mockTick();
+    return {...mockPermission};
   });
+}
+
+async function untilPermissionRead(n: number) {
+  for (let i = 0; i < 200; i++) {
+    if (mockGetPermissionsAsync.mock.calls.length >= n) return;
+    await mockTick();
+  }
+  throw new Error('permission never read');
+}
+
+/**
+ * dN3 (S199, revN2 #2) — the storage write of the OFF lands `extra` steps
+ * later than usual (a slower AsyncStorage, or one more `await` before the
+ * save). Only the next multiSet is delayed: the OFF's own save.
+ */
+function slowNextStorageWrite(extra: 'one microtask' | '30 ticks') {
+  const storage = mockAsyncStorage as unknown as {multiSet: jest.Mock};
+  const realMultiSet = storage.multiSet.getMockImplementation()!;
+  storage.multiSet.mockImplementationOnce(async (...args: unknown[]) => {
+    if (extra === 'one microtask') await Promise.resolve();
+    else for (let i = 0; i < 30; i++) await mockTick();
+    return realMultiSet(...args);
+  });
+}
+
+describe('R9-744 follow-up — a refresh re-reads its switch inside the queue', () => {
+  // revN2 #1: the daily verse lost this race (its OFF awaited one more hop
+  // before saving); every type is covered, not only Prayer.
+  it.each(SERVICE)(
+    'real AppContent: $type turned OFF right after a return leaves none of it',
+    async ({type, key, off}) => {
+      await renderPastColdStart();
+
+      await emit('background', 'active');
+      await act(async () => {
+        await off();
+      });
+      await settle();
+
+      expect({
+        type,
+        left: ofType(type).length,
+        pref: await mockAsyncStorage.getItem(key),
+      }).toEqual({type, left: 0, pref: 'false'});
+    },
+  );
+
+  // revN2 #2: the OFF must not win by a microtask. Its save lands later
+  // than usual and still nothing of that type survives.
+  describe.each(['one microtask', '30 ticks'] as const)(
+    'the OFF save lands %s later',
+    extra => {
+      it.each(SERVICE)(
+        'real AppContent: $type turned OFF right after a return leaves none of it',
+        async ({type, key, off}) => {
+          await renderPastColdStart();
+
+          await emit('background', 'active');
+          slowNextStorageWrite(extra);
+          await act(async () => {
+            await off();
+          });
+          await settle();
+
+          expect({
+            type,
+            left: ofType(type).length,
+            pref: await mockAsyncStorage.getItem(key),
+          }).toEqual({type, left: 0, pref: 'false'});
+        },
+      );
+    },
+  );
 
   it.each(SERVICE)(
     '$type: a refresh in flight and OFF tapped at once -> nothing of that type survives',
@@ -531,6 +602,35 @@ describe('R9-744 follow-up — a refresh re-reads its switch inside the queue', 
 
       expect({type, left: ofType(type).length}).toEqual({type, left: 0});
       expect(mockRequestPermissionsAsync).not.toHaveBeenCalled();
+    },
+  );
+});
+
+// The contrary case (revN2): OFF and then ON at once, with a refresh in
+// flight. Saving OFF first must not leave ON without its window.
+describe('R9-744 follow-up — OFF then ON quickly, a refresh in flight', () => {
+  describe.each([10, 30, 100])(
+    'the refresh gate answers %i ticks later',
+    ticks => {
+      it.each(SERVICE)(
+        '$type ends ON with a full window',
+        async ({type, key, refresh, off, on}) => {
+          slowFirstPermissionRead(ticks);
+          const pending = refresh();
+          await untilPermissionRead(1);
+          await off();
+          const okOn = await on();
+          await pending;
+          await drain();
+
+          expect({
+            type,
+            okOn,
+            pref: await mockAsyncStorage.getItem(key),
+            full: ofType(type).length >= 13,
+          }).toEqual({type, okOn: true, pref: 'true', full: true});
+        },
+      );
     },
   );
 });
