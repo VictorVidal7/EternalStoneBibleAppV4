@@ -10,7 +10,12 @@
  *    the entries a screen can show (`startDate` text, `name` text or absent);
  *    anything else reads as empty, live (restore signal) and cold.
  * 2. `importBackup` does not write a `@together_groups` that is not such a
- *    map (`LOCAL_VALUE_USABLE`): the device keeps its own groups.
+ *    map (`LOCAL_VALUE_SHAPE`): the section fails (`local:@together_groups`,
+ *    one rule with R9-410 and R9-411) and the device keeps its own groups.
+ *
+ * Revisor H1 (the class of R9-470): a `"__proto__"` key passed both, and
+ * `map["__proto__"] = entry` swapped the map's prototype, so every plan
+ * inherited its bad entry and Home threw again. Neither takes such a key.
  *
  * Lo REAL: buildBackup / importBackup, TogetherProvider and the restore
  * signal, over the AsyncStorage mock. Lo sustituido: the DB (empty tables)
@@ -95,6 +100,12 @@ const UNUSABLE: Record<string, string> = {
   'not JSON': '{nt-30',
 };
 
+// The revisor's file: a `__proto__` key whose entry passes as a membership
+// and carries a bad `nt-30` (a `name` object) for every plan to inherit.
+const PROTO =
+  '{"__proto__":{"startDate":"2026-06-22","nt-30":{"name":{"a":1},"startDate":"2026-06-22"}}}';
+const LABEL = `local:${KEY}`;
+
 beforeEach(async () => {
   await AsyncStorage.clear();
   __resetBackupRestoredListenersForTests();
@@ -147,6 +158,12 @@ describe('R9-742 — the provider reads only a membership map', () => {
     expect(shown()).toEqual(['false:', 'true:Grupo']);
   });
 
+  it('a __proto__ key is not read: Home shows no group, and does not throw', async () => {
+    await AsyncStorage.setItem(KEY, PROTO);
+    await mount();
+    expect(shown()).toEqual(['false:', 'false:']);
+  });
+
   it('CONTROL: a membership without a name is kept', async () => {
     await AsyncStorage.setItem(
       KEY,
@@ -166,20 +183,41 @@ describe('R9-742 — the import leaves an unusable map out', () => {
   }
 
   it.each(Object.entries(UNUSABLE))(
-    'a %s keeps the device own groups, on disk and on a cold start',
+    'a %s fails its section and keeps the device own groups, on disk and on a cold start',
     async (_label, raw) => {
       const file = await fileWith(raw);
       await AsyncStorage.setItem(KEY, OWN);
+      let result: Awaited<ReturnType<typeof importBackup>> | undefined;
       await act(async () => {
-        await importBackup(file);
+        result = await importBackup(file);
       });
       expect(await AsyncStorage.getItem(KEY)).toBe(OWN);
+      expect(result!.failedSections).toEqual([LABEL]);
       await mount();
       expect(shown()).toEqual(['true:Familia', 'false:']);
     },
   );
 
-  it('a map with one entry of another shape is left out whole', async () => {
+  it.each([
+    ['a __proto__ key', PROTO],
+    ['a constructor key', '{"constructor":{"startDate":"2026-06-22"}}'],
+  ])(
+    '%s fails its section; Home keeps the device own groups',
+    async (_l, raw) => {
+      const file = await fileWith(raw);
+      await AsyncStorage.setItem(KEY, OWN);
+      let result: Awaited<ReturnType<typeof importBackup>> | undefined;
+      await act(async () => {
+        result = await importBackup(file);
+      });
+      expect(await AsyncStorage.getItem(KEY)).toBe(OWN);
+      expect(result!.failedSections).toEqual([LABEL]);
+      await mount();
+      expect(shown()).toEqual(['true:Familia', 'false:']);
+    },
+  );
+
+  it('a map with one entry of another shape fails whole', async () => {
     const file = await fileWith(
       JSON.stringify({
         proverbs: {name: 'Grupo', startDate: '2026-07-01', joinedAt: 'y'},
@@ -192,8 +230,9 @@ describe('R9-742 — the import leaves an unusable map out', () => {
       result = await importBackup(file);
     });
     expect(await AsyncStorage.getItem(KEY)).toBe(OWN);
-    // As R9-608: left out without a failed section.
-    expect(result!.failedSections).toEqual([]);
+    // Revisor H2: one rule with R9-410 and R9-411, the section fails.
+    expect(result!.failedSections).toEqual([LABEL]);
+    expect(result!.restoredSections).not.toContain(LABEL);
   });
 
   it('CONTROL: a valid map is written', async () => {
@@ -202,10 +241,13 @@ describe('R9-742 — the import leaves an unusable map out', () => {
     });
     const file = await fileWith(theirs);
     await AsyncStorage.setItem(KEY, OWN);
+    let result: Awaited<ReturnType<typeof importBackup>> | undefined;
     await act(async () => {
-      await importBackup(file);
+      result = await importBackup(file);
     });
     expect(await AsyncStorage.getItem(KEY)).toBe(theirs);
+    expect(result!.failedSections).toEqual([]);
+    expect(result!.restoredSections).toContain(LABEL);
     await mount();
     expect(shown()).toEqual(['false:', 'true:']);
   });

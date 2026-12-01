@@ -71,28 +71,44 @@ function parseObject(raw: string): Record<string, unknown> | null {
 }
 
 /**
+ * R9-742 (revisor, H1; the class of R9-470) — a key no plan can have: a name
+ * every object already answers to (`__proto__`, `constructor`…). JSON.parse
+ * keeps `"__proto__"` as an own key, and `map["__proto__"] = entry` then
+ * swapped the map's prototype: every plan inherited what that entry held.
+ */
+const isPrototypeKey = (key: string): boolean => key in Object.prototype;
+
+/**
  * R9-742 — the stored map as the provider reads it: only a plain object is a
  * map (a `null` from a backup file made every `getMembership` throw, Home
- * first, on every launch), and of it only the entries a screen can show.
- * Anything else reads as no groups.
+ * first, on every launch), and of it only the entries a screen can show,
+ * under a key a plan can have. Anything else reads as no groups.
  */
 function readMembershipMap(raw: string): MembershipMap {
   const parsed = parseObject(raw) ?? {};
   const map: MembershipMap = {};
   for (const [planId, entry] of Object.entries(parsed)) {
-    if (isGroupMembership(entry)) map[planId] = entry;
+    if (!isPrototypeKey(planId) && isGroupMembership(entry)) {
+      map[planId] = entry;
+    }
   }
   return map;
 }
 
 /**
  * R9-742 — a stored value as this app writes it: a plain object whose every
- * entry is a membership. The backup restores `@together_groups` only if it
- * is (`LOCAL_VALUE_USABLE`); otherwise the device keeps its own groups.
+ * entry is a membership, under a key a plan can have. The backup restores
+ * `@together_groups` only if it is; otherwise the section fails and the
+ * device keeps its own groups (`LOCAL_VALUE_SHAPE`).
  */
 export function isMembershipMapText(raw: string): boolean {
   const parsed = parseObject(raw);
-  return parsed !== null && Object.values(parsed).every(isGroupMembership);
+  return (
+    parsed !== null &&
+    Object.entries(parsed).every(
+      ([planId, entry]) => !isPrototypeKey(planId) && isGroupMembership(entry),
+    )
+  );
 }
 
 export interface TogetherContextValue {

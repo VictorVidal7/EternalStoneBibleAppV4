@@ -205,11 +205,22 @@ export const LOCAL_BACKUP_KEYS: readonly string[] = [
  * R9-608, R9-611 — the `local` keys whose value only means something if this
  * build knows it: the same test their reader applies (`useLanguage`,
  * `BibleVersionProvider`). A catalog version this device has not downloaded
- * passes: live and cold fall back alike, and the choice is kept.
+ * passes: live and cold fall back alike, and the choice is kept. A value
+ * that fails is left out quietly (a preference, nothing breaks).
  */
 const LOCAL_VALUE_USABLE: Readonly<Record<string, (v: string) => boolean>> = {
   '@app_language': v => v === 'es' || v === 'en',
   '@bible_version': v => BIBLE_VERSIONS.some(b => b.id === v),
+};
+
+/**
+ * R9-742 — the `local` keys whose value must have the shape this app writes,
+ * or a screen breaks: a value the file brings without it fails its section
+ * and the device keeps its own (one rule with R9-410, R9-411, R9-650). The
+ * import checks the whole value; the reader is more lenient (it drops only
+ * the entries a screen cannot show), for a disk written before this check.
+ */
+const LOCAL_VALUE_SHAPE: Readonly<Record<string, (v: string) => boolean>> = {
   // R9-742 — a `null` here made every reader of the groups throw (Home on
   // every launch); a map with one entry of another shape is not this app's.
   '@together_groups': isMembershipMapText,
@@ -1822,10 +1833,21 @@ export async function importBackup(
   // R9-608, R9-611 — nor one this build cannot use (a newer build's language
   // or version, a hand-edited file): its reader ignores it live, and the next
   // cold start would find this device's own choice gone.
+  // R9-742 — a value without the shape a screen needs fails its section.
   const localIn = isPlainObject(payload.local) ? payload.local : {};
   for (const key of LOCAL_BACKUP_KEYS) {
     const value = localIn[key];
     const label = `local:${key}`;
+    const shape = LOCAL_VALUE_SHAPE[key];
+    if (
+      shape &&
+      value !== undefined &&
+      !wasDegraded(label) &&
+      !(typeof value === 'string' && shape(value))
+    ) {
+      failedSections.push(label);
+      continue;
+    }
     const usable =
       typeof value === 'string' && (LOCAL_VALUE_USABLE[key]?.(value) ?? true);
     if (usable || wasDegraded(label)) {
