@@ -209,7 +209,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
    después de pagar (el temporizador de JS se pausa bajo la pantalla de Play). Un crash nativo al arrancar (SIGSEGV
    de `react-native-screens` 4.26.2, 1 de 2 arranques; ya pasó en la S138) abre `R9-764`, **P2 provisional** por
    decisión de Victor. Las dos compras de prueba, reembolsadas, y el código canjeado hoy, revocado (§8).
-   **P1 + P2 = 4** (`R9-126`, `R9-135`, `R9-136`, `R9-764`); 47 abiertos de 764. **Sigue la 194g**
+   **P1 + P2 = 4** (`R9-126`, `R9-135`, `R9-136`, `R9-764`); 47 abiertos de 764 (48 de 765 tras abrir `R9-765`, las citas, por delegación al cierre). **Sigue la 194g**
    (`_scratch/S194g-PROMPT.md`, con Victor; mismas reglas): lo no medido, `R9-136`, `R9-690`, `R9-675`, `R9-676`,
    `R9-719`, `R9-695`, `R9-711` (el remontaje por `font_scale`), `R9-284` y `R9-520`, el deep link en frío (A8
    propone un P3, sin medir), las olas 5, 5b, 6 y la 198, y el resto de `detail/PENDIENTES-EN-VIVO.md` (188b, olas 1
@@ -1744,7 +1744,33 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   `R9-705`, las propuestas de `R9-126` y dónde va `R9-205`). Para Victor, sin urgencia: la severidad de `R9-750` (letra
   roja web sobre texto viejo: P3 o P2 por fidelidad) y `R9-753` (dos licencias; legal).
 
-- **De la 194f (emulador, 2026-12-01), lo que espera a Victor** (detalle: `detail/S194f-emulador.md`):
+- **CONTESTADO POR DELEGACIÓN (Victor, 2026-12-01, al cerrar la 194f: «de lo que me toca decidir lo dejo a tu mejor
+  consideración, hay que consultarlo con advisor»).** Consultado con el asesor. Victor puede cambiar cualquiera; nada
+  de esto se escribe ni se publica en la 194f (modo C):
+  1. **`R9-764`: el arreglo va por (b), el backport oficial de software-mansion/react-native-screens#4637 con
+     patch-package** (D5). Por qué: es el cambio más chico que trae el arreglo de aguas arriba, se queda dentro de lo
+     que valida Expo 57 y se deshace borrando un archivo. **Condición:** la sesión del arreglo vuelve a bajar el diff,
+     lo prueba en seco sobre 4.26.2 y compara los 4 archivos con el tarball de 4.28.0 (lo de D5 son búsquedas web de
+     un agente); si no calza, el plan B es (a), subir a 4.28.0 exacta con `expo.install.exclude`. La severidad no se
+     toca: **P2 provisional** con la regla de Victor. Los N arranques en frío (debug y release, antes y después) van a
+     esa sesión: son su prueba de regresión.
+  2. **`R9-135`: el arreglo va por la opción B de D6**: un `restorePurchases()` silencioso dentro de `requestLogIn`,
+     solo con las cuatro condiciones juntas (el anónimo tenía extras, el SDK seguía en ese anónimo, el `logIn` no los
+     trajo, la cuenta sigue en sesión). Por qué: es la única llamada medida que devuelve los extras en este estado (la
+     194f, 3B), y además cierra el cobro de OTRO nivel tras entrar (`R9-707`). El ajuste del panel NO se toca. **Lo
+     que se acepta, dicho llano:** en una cuenta de Play compartida, una restauración sin toque puede pasar la compra
+     de otra cuenta a la que entra, igual que hoy el botón «Restaurar». **Compuerta:** las pruebas T1-T11 de D6
+     (`_scratch/S194f/d6-r135-diseno.md`) en rojo primero; después, 3B otra vez en el AVD (una compra de prueba y su
+     reembolso, con OK de Victor en el momento); Victor lo ve antes de publicar un build. Las piezas P1 y P2 de la
+     146 siguen fuera (no se preguntó por ellas).
+  3. **Las citas que no calzan: se aplica la regla que ya existe, sin redactar texto nuevo.** Lo que va entre
+     comillas lleva el texto literal de la versión que la app trae, copiado de `assets/bible-seed.db` y comprobado en
+     los dos idiomas: cubre los puntos 1 a 4 de arriba; queda `R9-765` (P3) para la sesión de arreglos, con la prueba
+     de citas extendida y en rojo primero. **El punto 5** (los títulos de los Salmos 102 y 142) no tiene fuente en el
+     repo: no se decide de memoria y **queda para Victor** (confirmar contra una RVR1960 impresa).
+
+- **De la 194f (emulador, 2026-12-01), lo que esperaba a Victor** (detalle: `detail/S194f-emulador.md`; los puntos 1 a 3,
+  contestados arriba por delegación, salvo el 5 de las citas):
   1. **`R9-764`, el crash nativo al arrancar** (SIGSEGV en `MountingCoordinator::pullTransaction`, hilo `mqt_v_js`;
      1 de 2 arranques en la 194f, y ya pasó en la S138). Victor lo dejó **P2 provisional**: sube a P1 si Crashlytics
      o N arranques en release lo muestran; baja a P3 si release da 0. Es un bug de `react-native-screens` 4.26.2,
