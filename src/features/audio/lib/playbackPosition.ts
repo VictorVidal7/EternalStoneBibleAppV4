@@ -23,7 +23,11 @@ export interface PlaybackPosition {
   chapter: number;
   /** 0-based index into the chapter's verse list (drives `goToVerse`). */
   verseIndex: number;
-  /** The actual verse number at `verseIndex` — for display only. */
+  /**
+   * The actual verse number at `verseIndex`. Resume and the cold-start restore
+   * look it up by number (R9-746), so another version's numbering never
+   * skips or repeats a verse.
+   */
   verse: number;
   /** Total verses in the chapter when the position was saved. */
   totalVerses: number;

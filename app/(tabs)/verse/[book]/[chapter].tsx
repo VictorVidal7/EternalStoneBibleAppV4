@@ -2070,8 +2070,9 @@ export default function VerseReadingScreen() {
     // Premium "Continue listening": resume where the user last was in THIS
     // chapter. Free users always start at verse 1 (unchanged behaviour). The
     // saved book is matched by language-agnostic id so it survives a version /
-    // UI-language switch, and the index is re-clamped to the freshly loaded
-    // chapter in case a different version has a different verse count.
+    // UI-language switch, and the saved verse NUMBER is looked up in the
+    // freshly loaded chapter (R9-746: a version with a different verse count
+    // or a missing verse resumes on that number, else the next one).
     // Read the saved position BEFORE loadChapter — loading resets the player to
     // verse 0 and the persist effect would overwrite our saved index first.
     let resumeIndex = 0;
