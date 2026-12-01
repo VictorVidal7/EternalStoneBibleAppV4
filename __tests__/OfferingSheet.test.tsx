@@ -727,6 +727,87 @@ describe('R9-418 — la hoja no se sale de la pantalla por arriba', () => {
       expect(insideScroll(amount)).toBe(false);
     }
   });
+
+  // R9-676, resto — measured on the device at font scale 2.0 (S193, carril
+  // 9): the letter of the intro and the legend stopped at the compact cap
+  // (1.2×) but a fixed `lineHeight` kept growing (intro 20 to ~34 dp, legend
+  // 17 to ~29), so title and intro filled the scroll and the extras got
+  // squeezed. Jest has no layout engine and measures no height: this pins
+  // the sizes the native side will draw, modelling the measured behaviour (a
+  // scaled Text multiplies its `lineHeight` by the full font scale; a Text
+  // with `allowFontScaling={false}` draws what it is given).
+  describe('R9-676 — a 2,0 el interlineado crece con la letra, no más', () => {
+    const {Dimensions} = require('react-native');
+    const original = Dimensions.get('window');
+    const setFontScale = (fontScale: number) =>
+      act(() => {
+        Dimensions.set({
+          window: {...original, fontScale},
+          screen: {...original, fontScale},
+        });
+      });
+    afterEach(() => setFontScale(original.fontScale));
+
+    const drawn = (
+      node: Node & {props: Record<string, unknown>},
+      os: number,
+    ) => {
+      const flat = StyleSheet.flatten(node.props.style) as {
+        fontSize: number;
+        lineHeight: number;
+      };
+      if (node.props.allowFontScaling === false) {
+        return {fontSize: flat.fontSize, lineHeight: flat.lineHeight};
+      }
+      const cap = (node.props.maxFontSizeMultiplier as number) ?? Infinity;
+      return {
+        fontSize: flat.fontSize * Math.min(os, cap),
+        lineHeight: flat.lineHeight * os,
+      };
+    };
+
+    const openTiers = async () => {
+      __setApiKeyForTests('test-key');
+      await initialize();
+      mockPurchases.__setOfferings({
+        all: {default: {availablePackages: fakePackages}},
+      });
+      const view = renderSheet();
+      await view.findByText('$0.99');
+      return view;
+    };
+    // Base sizes (fontSize.sm 14, fontSize.xs 12) and their 1.0 line heights.
+    const texts = (view: ReturnType<typeof renderSheet>) => [
+      {node: view.getByText(es.offering.sheetIntro), size: 14, line: 20},
+      {node: view.getByText(es.offering.legend), size: 12, line: 17},
+      {node: view.getByText(es.offering.transparency), size: 12, line: 17},
+      {node: view.getByText(es.offering.extras[0].desc), size: 14, line: 19},
+    ];
+
+    it('a 2,0: intro, leyenda, transparencia y extras con letra e interlineado al tope compacto (1,2×); el título al de display (1,3)', async () => {
+      await setFontScale(2);
+      const view = await openTiers();
+      for (const {node, size, line} of texts(view)) {
+        const d = drawn(node, 2);
+        expect(d.fontSize).toBeCloseTo(size * 1.2, 2);
+        expect(d.lineHeight).toBeCloseTo(line * 1.2, 2);
+      }
+      expect(
+        view.getByText('Una ofrenda voluntaria').props.maxFontSizeMultiplier,
+      ).toBe(1.3);
+      // R9-418 — lo del dinero sigue fuera del scroll.
+      expect(insideScroll(view.getByText(es.offering.legend))).toBe(false);
+      expect(insideScroll(view.getByText(es.offering.restoreLink))).toBe(false);
+    });
+
+    it('CONTROL a 1,0: los mismos tamaños de siempre', async () => {
+      await setFontScale(1);
+      const view = await openTiers();
+      for (const {node, size, line} of texts(view)) {
+        expect(drawn(node, 1)).toEqual({fontSize: size, lineHeight: line});
+      }
+    });
+  });
 });
 
 describe('R9-576 — dos toques en el mismo cuadro, una sola llamada a la tienda', () => {

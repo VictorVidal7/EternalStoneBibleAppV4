@@ -40,12 +40,16 @@ type Row = {
 };
 
 const mockRows = new Map<string, Row>();
+/** The sync engine: only what was queued is looked at (R9-717). */
+const mockEngine = {queueWrite: jest.fn(), queueDelete: jest.fn()};
 const mockCopy = (r: Row): Row => ({...r, tags: [...r.tags]});
 const mockHeld: Array<{run: () => void; fail: () => void}> = [];
 const mockHold = {current: false};
 /** Holds the provider's `getFavoriteById` (the read after the write). */
 const mockHoldGet = {current: false};
 const mockGetHeld: Array<() => void> = [];
+/** Makes the provider's read after the write reject (R9-717). */
+const mockGetFail = {current: false};
 
 jest.mock('../src/lib/database', () => ({
   __esModule: true,
@@ -55,6 +59,7 @@ jest.mock('../src/lib/database', () => ({
       Array.from(mockRows.values()).map(mockCopy),
     ),
     getFavoriteById: jest.fn(async (id: string) => {
+      if (mockGetFail.current) throw new Error('read after write failed');
       if (mockHoldGet.current) {
         await new Promise<void>(res => mockGetHeld.push(res));
       }
@@ -86,7 +91,7 @@ jest.mock('../src/lib/database', () => ({
 }));
 jest.mock('../src/lib/sync', () => ({
   ...jest.requireActual('../src/lib/sync'),
-  getSyncEngine: () => null,
+  getSyncEngine: () => mockEngine,
 }));
 jest.mock('../src/lib/utils/logger', () => ({
   logger: {
@@ -196,6 +201,8 @@ beforeEach(() => {
   mockHold.current = false;
   mockHoldGet.current = false;
   mockGetHeld.length = 0;
+  mockGetFail.current = false;
+  mockEngine.queueWrite.mockClear();
   onClose.mockClear();
   screenTrace.length = 0;
   for (const row of [
@@ -623,5 +630,207 @@ describe('R9-519 (revisor L) — nothing typed for one verse lands on another', 
     await releaseAll();
     expect(tagsOf('f0')).toEqual(['Consuelo']);
     expect(tagsOf('f2')).toEqual(['Promesas', 'Consuelo']);
+  });
+});
+
+/**
+ * R9-717 (revisor L, S195) — `updateFavorite` rejected when the read for sync
+ * (`getFavoriteById`) failed AFTER the UPDATE had landed and the state was
+ * set. The sheet then said «No se pudo guardar el cambio» about a saved
+ * change, and «Crear» gave back a name whose chip was already on. A write
+ * that landed is a success now; only a failed write is an error.
+ */
+describe('R9-717 — a saved change is not reported as failed', () => {
+  const {logger} = jest.requireMock('../src/lib/utils/logger');
+  const selected = (r: ReturnType<typeof render>, name: string) =>
+    r.getByLabelText(name).props.accessibilityState.selected;
+
+  it('a chip whose read for sync fails: saved, no notice, the chip on', async () => {
+    const r = await openSheet();
+    logger.error.mockClear();
+    mockGetFail.current = true;
+    fireEvent.press(r.getByLabelText('Consuelo'));
+    await settle();
+    expect(tagsOf('f0')).toEqual(['Consuelo']);
+    // Pre-fix: the notice showed once.
+    expect(r.queryAllByText(tc.saveError)).toHaveLength(0);
+    expect(selected(r, 'Consuelo')).toBe(true);
+    // The failed read is logged, not swallowed.
+    expect(logger.error).toHaveBeenCalledWith(
+      'Favorite saved, but the read for sync failed',
+      expect.any(Error),
+      expect.objectContaining({id: 'f0'}),
+    );
+    mockGetFail.current = false;
+    fireEvent.press(r.getByLabelText('Promesas'));
+    await settle();
+    expect(tagsOf('f0')).toEqual(['Consuelo', 'Promesas']);
+  });
+
+  it('«Crear» whose read for sync fails: the field stays empty, the chip on', async () => {
+    const r = await openSheet();
+    mockGetFail.current = true;
+    const input = () => r.getByPlaceholderText(tc.newPlaceholder);
+    fireEvent.changeText(input(), 'Fe');
+    fireEvent.press(r.getByLabelText(tc.create));
+    await settle();
+    expect(tagsOf('f0')).toEqual(['Fe']);
+    // Pre-fix: "Fe" came back into the field, with its chip already on.
+    expect(input().props.value).toBe('');
+    expect(r.queryAllByText(tc.saveError)).toHaveLength(0);
+    expect(selected(r, 'Fe')).toBe(true);
+  });
+
+  it('the provider resolves, with the state showing what was written', async () => {
+    await openSheet();
+    mockGetFail.current = true;
+    let outcome = 'pending';
+    await act(async () => {
+      await captured!.updateFavorite('f1', {tags: ['Consuelo', 'Gozo']}).then(
+        () => (outcome = 'resolved'),
+        () => (outcome = 'rejected'),
+      );
+    });
+    await settle();
+    // Pre-fix: 'rejected'.
+    expect(outcome).toBe('resolved');
+    expect(tagsOf('f1')).toEqual(['Consuelo', 'Gozo']);
+    expect(captured!.favorites.find(f => f.id === 'f1')!.tags).toEqual([
+      'Consuelo',
+      'Gozo',
+    ]);
+  });
+
+  // Revisor 3 (S197): resolving left the edit out of the sync queue for good.
+  // Before, the notice made the user retry, and the retry queued it.
+  const queuedTags = () =>
+    mockEngine.queueWrite.mock.calls
+      .filter(c => c[0] === 'favorites' && c[1] === 'f0')
+      .map(c => c[2].tags);
+
+  it('a chip whose read for sync fails once: the edit reaches the sync queue', async () => {
+    const r = await openSheet();
+    mockGetFail.current = true;
+    fireEvent.press(r.getByLabelText('Consuelo'));
+    await settle();
+    mockGetFail.current = false;
+    // Pre-fix: `[]`, and nothing on screen says to retry.
+    expect(queuedTags()).toEqual([['Consuelo']]);
+  });
+
+  it('«Crear» whose read for sync fails once: the new collection is queued', async () => {
+    const r = await openSheet();
+    mockGetFail.current = true;
+    fireEvent.changeText(r.getByPlaceholderText(tc.newPlaceholder), 'Fe');
+    fireEvent.press(r.getByLabelText(tc.create));
+    await settle();
+    mockGetFail.current = false;
+    expect(queuedTags()).toEqual([['Fe']]);
+  });
+
+  it('control: a write that fails still rejects', async () => {
+    await openSheet();
+    mockHold.current = true;
+    let outcome = 'pending';
+    act(() => {
+      captured!.updateFavorite('f1', {tags: []}).then(
+        () => (outcome = 'resolved'),
+        () => (outcome = 'rejected'),
+      );
+    });
+    await releaseAll('fail');
+    expect(outcome).toBe('rejected');
+    expect(tagsOf('f1')).toEqual(['Consuelo']);
+  });
+});
+
+/**
+ * R9-718 (carril C5w, S195) — the sheet stays mounted between verses, so a
+ * name typed in «Crear» and never sent was still in the field when the
+ * sheet opened for another verse, and «Crear» saved it there. The draft is
+ * now emptied when the sheet moves to ANOTHER favorite; closing and
+ * reopening the same one keeps it.
+ *
+ * Its neighbor (C5w, by reading): with a chip of f0 in flight, closing and
+ * reopening f0 before the write came back dropped the «last sent» list, and
+ * a tap in that gap built on the old `fav.tags` and overwrote the first.
+ */
+describe('R9-718 — an unsent name does not follow the sheet to another verse', () => {
+  const input = (r: ReturnType<typeof render>) =>
+    r.getByPlaceholderText(tc.newPlaceholder);
+  const tree = (id: string | null) => (
+    <ToastProvider>
+      <FavoritesProvider>
+        <Capture />
+        <AddToCollectionSheet favoriteId={id} onClose={onClose} />
+      </FavoritesProvider>
+    </ToastProvider>
+  );
+  async function mount(id: string | null) {
+    const r = render(tree(id));
+    await settle();
+    return r;
+  }
+  async function show(r: ReturnType<typeof render>, id: string | null) {
+    r.rerender(tree(id));
+    await settle();
+  }
+
+  it('typed for f0, closed, opened for f1: the field is empty and «Crear» saves nothing', async () => {
+    const r = await mount('f0');
+    fireEvent.changeText(input(r), 'Fe');
+    await show(r, null);
+    await show(r, 'f1');
+    // Pre-fix: "Fe".
+    expect(input(r).props.value).toBe('');
+    fireEvent.press(r.getByLabelText(tc.create));
+    await settle();
+    // Pre-fix: ["Consuelo","Fe"].
+    expect(tagsOf('f1')).toEqual(['Consuelo']);
+    expect(tagsOf('f0')).toEqual([]);
+  });
+
+  it('moved straight from f0 to f1 (no close in between): the field is empty', async () => {
+    const r = await mount('f0');
+    fireEvent.changeText(input(r), 'Fe');
+    await show(r, 'f1');
+    expect(input(r).props.value).toBe('');
+  });
+
+  it('closed and reopened for the SAME favorite: the name is kept', async () => {
+    const r = await mount('f0');
+    fireEvent.changeText(input(r), 'Fe');
+    await show(r, null);
+    await show(r, 'f0');
+    expect(input(r).props.value).toBe('Fe');
+    fireEvent.press(r.getByLabelText(tc.create));
+    await settle();
+    expect(tagsOf('f0')).toEqual(['Fe']);
+  });
+
+  it('a name typed for f1 after the move is saved on f1', async () => {
+    const r = await mount('f0');
+    fireEvent.changeText(input(r), 'Fe');
+    await show(r, null);
+    await show(r, 'f1');
+    fireEvent.changeText(input(r), 'Gozo');
+    fireEvent.press(r.getByLabelText(tc.create));
+    await settle();
+    expect(tagsOf('f1')).toEqual(['Consuelo', 'Gozo']);
+    expect(tagsOf('f0')).toEqual([]);
+  });
+
+  it('neighbor: a chip of f0 in flight, closed and reopened for f0: the next tap keeps both', async () => {
+    const r = await mount('f0');
+    mockHold.current = true;
+    fireEvent.press(r.getByLabelText('Consuelo'));
+    await show(r, null);
+    await show(r, 'f0');
+    // Both writes held and landing in order, as SQLite runs them. Built on
+    // the old `fav.tags` ([]), the second tap sent ["Promesas"] and
+    // overwrote the first.
+    fireEvent.press(r.getByLabelText('Promesas'));
+    await releaseAll();
+    expect(tagsOf('f0')).toEqual(['Consuelo', 'Promesas']);
   });
 });

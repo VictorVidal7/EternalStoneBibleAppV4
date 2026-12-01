@@ -19,6 +19,10 @@
  * deserializeDatabaseAsync (the web SQLite worker), fetch, and the UI
  * language (so the test can switch it).
  *
+ * R9-730 (S197): the tree also mounts the REAL ToastProvider and the REAL
+ * BibleVersionLanguageNotice, as app/_layout.web.tsx does. `useToast` is only
+ * wrapped (same value, same identity) to count what the notice shows.
+ *
  * The provider imports the bare `data-loader` specifier. jest runs the native
  * platform and would hand it the native twin; Metro hands the web build
  * data-loader.web.ts. The mock below is that web resolution, nothing else.
@@ -56,14 +60,52 @@ jest.mock('expo-sqlite', () => ({
 }));
 
 let mockLanguage: 'en' | 'es' = 'es';
-jest.mock('../src/hooks/useLanguage', () => ({
-  useLanguage: () => ({language: mockLanguage}),
-}));
+jest.mock('../src/hooks/useLanguage', () => {
+  const {translations} = jest.requireActual('../src/i18n/translations');
+  return {
+    useLanguage: () => ({
+      language: mockLanguage,
+      t: translations[mockLanguage],
+    }),
+  };
+});
 
 import {
+  BibleVersionLanguageNotice,
   BibleVersionProvider,
   useBibleVersion,
 } from '../src/hooks/useBibleVersion';
+import * as toastModule from '../src/context/ToastContext';
+import {translations} from '../src/i18n/translations';
+
+const {ToastProvider} = toastModule;
+const realUseToast = toastModule.useToast;
+/** Every message a toast showed through `info`, in order. */
+let infoToasts: string[] = [];
+const wrapped = new WeakMap<object, ReturnType<typeof realUseToast>>();
+function countInfoToasts() {
+  infoToasts = [];
+  jest.spyOn(toastModule, 'useToast').mockImplementation(() => {
+    const real = realUseToast();
+    let value = wrapped.get(real);
+    if (!value) {
+      value = {
+        ...real,
+        info: (message, duration, lines) => {
+          infoToasts.push(message);
+          real.info(message, duration, lines);
+        },
+      };
+      wrapped.set(real, value);
+    }
+    return value;
+  });
+}
+const notice = (language: 'en' | 'es', version: string) =>
+  translations[language].settings.versionLanguageUnavailable.replace(
+    '{version}',
+    version,
+  );
 
 /** expo-sqlite's surface that BibleDatabase uses, over a real sql.js db. */
 class SqlJsAdapter {
@@ -203,6 +245,7 @@ beforeEach(async () => {
     bibleDB as unknown as {createSchema: () => Promise<void>}
   ).createSchema();
   jest.spyOn(bibleDB, 'initialize').mockImplementation(async () => undefined);
+  countInfoToasts();
   // Each case starts from a page load with nothing set aside.
   expect(setAsideBootstrapVersions()).toEqual([]);
 });
@@ -242,9 +285,20 @@ function Spy() {
 }
 const tree = () => (
   <BibleVersionProvider>
-    <Spy />
+    <ToastProvider>
+      <Spy />
+      <BibleVersionLanguageNotice />
+    </ToastProvider>
   </BibleVersionProvider>
 );
+
+/** The toast text on screen right now, if any. */
+const shownTexts = (renderer: ReactTestRenderer) =>
+  renderer.root
+    .findAll(
+      n => String(n.type) === 'Text' && typeof n.props.children === 'string',
+    )
+    .map(n => n.props.children as string);
 
 async function settle() {
   for (let i = 0; i < 20; i++) {
@@ -285,6 +339,8 @@ async function expectWebUnavailable(renderer: ReactTestRenderer) {
   });
   expect(ctx!.selectedVersion.id).toBe('RVR1960');
   expect(await AsyncStorage.getItem('@bible_version')).toBeNull();
+  // Spanish UI on Spanish text: nothing to say.
+  expect(infoToasts).toEqual([]);
   // The UI switches to English with no explicit pick: the language sync
   // finds no English version to move to, so it stays on whole text.
   mockLanguage = 'en';
@@ -293,6 +349,15 @@ async function expectWebUnavailable(renderer: ReactTestRenderer) {
   });
   await settle();
   expect(ctx!.selectedVersion.id).toBe('RVR1960');
+  // R9-730 — and says so, once, in English (before: silence).
+  expect(ctx!.languageVersionMissing).toBe(true);
+  expect(infoToasts).toEqual([notice('en', 'RVR1960')]);
+  expect(shownTexts(renderer)).toContain(notice('en', 'RVR1960'));
+  await act(async () => {
+    renderer.update(tree());
+  });
+  await settle();
+  expect(infoToasts).toHaveLength(1);
   // D1's flags are unchanged: WEB's flag down, its old version kept.
   expect(await AsyncStorage.getItem(packLoadedKey('WEB'))).toBeNull();
   expect(await AsyncStorage.getItem(packVersionKey('WEB'))).toBe(
@@ -343,12 +408,17 @@ describe('R9-724 (b) — a skipped bootstrap version is neither offered nor serv
     offline();
     await expect(initializeBibleData()).resolves.toBeUndefined();
 
+    // The English UI the provider reads (the language hook is stubbed).
+    mockLanguage = 'en';
     const renderer = await mount();
     expect(setAsideBootstrapVersions()).toEqual(['WEB']);
     expect(offered()).toEqual(['RVR1960']);
     expect(ctx!.selectedVersion.id).toBe('RVR1960');
     expect(countRows('WEB')).toBe(0);
     expect(await bibleDB.getChapter(1, 1, 'WEB')).toEqual([]);
+    // R9-730 — RVR1960 is the user's own pick: no notice.
+    expect(ctx!.languageVersionMissing).toBe(false);
+    expect(infoToasts).toEqual([]);
 
     await nextBootRepairsWeb();
     act(() => renderer.unmount());
@@ -418,6 +488,23 @@ describe('R9-724 (b) — a skipped bootstrap version is neither offered nor serv
     act(() => renderer.unmount());
     expect(unsubscribes).toHaveLength(1);
     expect(unsubscribes[0]).toHaveBeenCalledTimes(1);
+  });
+
+  // R9-730 — the notice is for the UI language's version being set aside,
+  // not for any language switch: with nothing set aside the reader moves to
+  // the English version and nothing is said.
+  it('R9-730: an ordinary language switch with nothing set aside moves the reader and shows no notice', async () => {
+    const renderer = await mount();
+    expect(ctx!.selectedVersion.id).toBe('RVR1960');
+    mockLanguage = 'en';
+    await act(async () => {
+      renderer.update(tree());
+    });
+    await settle();
+    expect(ctx!.selectedVersion.id).toBe('WEB');
+    expect(ctx!.languageVersionMissing).toBe(false);
+    expect(infoToasts).toEqual([]);
+    act(() => renderer.unmount());
   });
 
   // The re-run in the same page load (what «Reintentar» does) with no

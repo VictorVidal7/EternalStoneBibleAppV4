@@ -339,6 +339,43 @@ export const MemoryDeckProvider: React.FC<MemoryDeckProviderProps> = ({
     [queueAdds],
   );
 
+  // R9-596 — the remote applies waiting for the deck to reach the disk. Each
+  // waits for the first write asked for after its edit: that write holds it
+  // (it writes `deckRef`, the deck as of the last edit). With the edits
+  // written, the apply asks for it itself; while they wait for a load or a
+  // backup's reload (R9-267, R9-278), so does the apply, for the effect's.
+  const writeWaiters = useRef<
+    Array<{resolve: () => void; reject: (e: unknown) => void}>
+  >([]);
+  // The deck the last write asked for: the effect does not ask again.
+  const lastWritten = useRef<Record<string, MemoryCard> | null>(null);
+  const nextWrite = useCallback(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        writeWaiters.current.push({resolve, reject});
+      }),
+    [],
+  );
+  const writeDeck = useCallback(() => {
+    const waiting = writeWaiters.current;
+    writeWaiters.current = [];
+    lastWritten.current = deckRef.current;
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(deckRef.current)).then(
+      () => waiting.forEach(w => w.resolve()),
+      (e: unknown) => waiting.forEach(w => w.reject(e)),
+    );
+  }, []);
+  // Unmounted, no write comes: the engine holds those docs back (R9-128).
+  useEffect(
+    () => () => {
+      const waiting = writeWaiters.current;
+      writeWaiters.current = [];
+      const e = new Error('memory deck: unmounted before the write');
+      waiting.forEach(w => w.reject(e));
+    },
+    [],
+  );
+
   // Hydrate from storage once.
   useEffect(() => {
     void hydrateFromStorage();
@@ -392,9 +429,7 @@ export const MemoryDeckProvider: React.FC<MemoryDeckProviderProps> = ({
   useEffect(() => {
     if (!hydrated) return;
     if (!unsaved.current) {
-      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(deck)).catch(
-        () => undefined,
-      );
+      if (deckRef.current !== lastWritten.current) writeDeck();
       return;
     }
     if (!unread.current || unsaved.current.size === 0) return;
@@ -412,11 +447,9 @@ export const MemoryDeckProvider: React.FC<MemoryDeckProviderProps> = ({
       // R9-264 — memory is what the disk holds from here: the adapter answers
       // from it.
       deckLoad.current = Promise.resolve(true);
-      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(deckRef.current)).catch(
-        () => undefined,
-      );
+      writeDeck();
     });
-  }, [deck, hydrated, hydrateFromStorage]);
+  }, [deck, hydrated, hydrateFromStorage, writeDeck]);
 
   // Local-first quota feature — push the memoryStats aggregate on app
   // background (NOT per review), at most once per unchanged snapshot. This is
@@ -469,13 +502,23 @@ export const MemoryDeckProvider: React.FC<MemoryDeckProviderProps> = ({
           updatedAt:
             typeof data.updatedAt === 'number' ? data.updatedAt : Date.now(),
         };
+        // R9-596 — resolves once the deck with this card is on disk, and
+        // rejects if that write fails (R9-128): the engine holds the doc.
+        const written = nextWrite();
         edit({[id]: incoming});
+        if (!unsaved.current) writeDeck();
+        return written;
       },
       async applyRemoteDelete(id) {
         // R9-282 — the engine calls this without `getLocal` for a doc deleted
         // for real: with no load that read the disk, the card may be there,
         // and the read takes the deletion too.
-        if (deckRef.current[id] || unsaved.current) edit({[id]: null});
+        if (!deckRef.current[id] && !unsaved.current) return;
+        // R9-596 — as the upsert: once the deck without it is on disk.
+        const written = nextWrite();
+        edit({[id]: null});
+        if (!unsaved.current) writeDeck();
+        return written;
       },
       // R9-264 — after the load, as R9-214 does with SQLite: until it ends
       // the ref is empty, and the first bulk push of a cold start queued
@@ -503,7 +546,7 @@ export const MemoryDeckProvider: React.FC<MemoryDeckProviderProps> = ({
     return () => {
       syncEngine.unregister('memoryCards');
     };
-  }, [syncEngine, edit]);
+  }, [syncEngine, edit, nextWrite, writeDeck]);
 
   const addCard = useCallback(
     (input: AddCardInput) => {

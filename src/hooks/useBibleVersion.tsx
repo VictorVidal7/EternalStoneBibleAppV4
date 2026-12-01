@@ -18,6 +18,7 @@ import {
 } from '../lib/database/data-loader';
 import {subscribeBackupRestored} from '../lib/backup/restoreSignal';
 import {useLanguage} from './useLanguage';
+import {useToast} from '../context/ToastContext';
 
 const VERSION_STORAGE_KEY = '@bible_version';
 
@@ -52,6 +53,12 @@ interface BibleVersionContextType {
   installedVersionIds: string[];
   /** Re-read which versions the DB holds (call after importing a pack). */
   refreshInstalledVersions: () => Promise<void>;
+  /**
+   * R9-730 — no explicit pick, and no version in the UI language is offered
+   * (web: its bundled one was set aside, R9-724 b). The language sync keeps
+   * the current version; {@link BibleVersionLanguageNotice} says so.
+   */
+  languageVersionMissing: boolean;
 }
 
 const BibleVersionContext = createContext<BibleVersionContextType | undefined>(
@@ -75,6 +82,9 @@ export function BibleVersionProvider({children}: {children: ReactNode}) {
   // `installedVersionIds` is only the bundled placeholder above, NOT a fact
   // about the DB — so nothing may conclude "that version isn't installed" yet.
   const [installedKnown, setInstalledKnown] = useState(false);
+  // Whether the saved-version read has answered once (R9-730): until then
+  // `hasExplicitChoice` false is not a fact either.
+  const [savedReadDone, setSavedReadDone] = useState(false);
 
   // R9-724 (b) — bundled versions the web loader set aside this page load
   // (not whole, and the pack did not arrive; their rows are gone). Native:
@@ -168,6 +178,8 @@ export function BibleVersionProvider({children}: {children: ReactNode}) {
       // No saved version: the language-sync effect below picks the default.
     } catch (error) {
       console.error('Error loading saved version:', error);
+    } finally {
+      setSavedReadDone(true);
     }
   }, []);
 
@@ -196,6 +208,13 @@ export function BibleVersionProvider({children}: {children: ReactNode}) {
       setSelectedVersion(match);
     }
   }, [language, hasExplicitChoice, selectedVersion.id, availableVersions]);
+
+  // R9-730 — when that sync finds nothing, the reader stays in another
+  // language. Not a change of version: only what the notice reads.
+  const languageVersionMissing =
+    savedReadDone &&
+    !hasExplicitChoice &&
+    !availableVersions.some(v => v.language === language);
 
   // Safety net: if the selected version isn't installed (a 'WEB' id saved from
   // the old buggy state, or a pack the user later deleted), fall back to a
@@ -250,6 +269,7 @@ export function BibleVersionProvider({children}: {children: ReactNode}) {
         availableVersions,
         installedVersionIds,
         refreshInstalledVersions,
+        languageVersionMissing,
       }}>
       {children}
     </BibleVersionContext.Provider>
@@ -262,6 +282,31 @@ export function useBibleVersion() {
     throw new Error('useBibleVersion must be used within BibleVersionProvider');
   }
   return context;
+}
+
+/**
+ * R9-730 — tells the user, once each time it starts, that the UI language's
+ * version is not available in this page load (set aside offline, or with
+ * bytes that do not verify, or a 404; only a reload brings it back) and the
+ * reader stays where it was. A
+ * component and not the provider: the toast provider sits BELOW this one in
+ * both root layouts. Mounted by app/_layout.web.tsx (on native every bundled
+ * version is always offered, so the condition never holds).
+ */
+export function BibleVersionLanguageNotice() {
+  const {languageVersionMissing, selectedVersion} = useBibleVersion();
+  const {language, t} = useLanguage();
+  const toast = useToast();
+  const message = t.settings.versionLanguageUnavailable.replace(
+    '{version}',
+    selectedVersion.abbreviation,
+  );
+  const messageRef = useRef(message);
+  messageRef.current = message;
+  useEffect(() => {
+    if (languageVersionMissing) toast.info(messageRef.current, 6000);
+  }, [languageVersionMissing, language, toast]);
+  return null;
 }
 
 /**

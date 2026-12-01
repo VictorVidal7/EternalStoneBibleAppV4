@@ -2662,11 +2662,16 @@ export default function VerseReadingScreen() {
               // cosmetic.
               const leftSlack = Math.round(rightSlack / 2);
 
+              // Over a user highlight the ink is ALWAYS `onHighlight`, also
+              // while the verse is read aloud: `audioHighlight` on a fixed
+              // swatch measured 1.00:1 (night on green) to 7.32:1. The verse
+              // being read stays marked by its speaker icon (shape, not
+              // text colour) in the left gutter.
               const textStyle = {
-                color: isBeingRead
-                  ? effectiveColors.audioHighlight
-                  : userHighlight
-                    ? effectiveColors.onHighlight
+                color: userHighlight
+                  ? effectiveColors.onHighlight
+                  : isBeingRead
+                    ? effectiveColors.audioHighlight
                     : isSelected
                       ? effectiveColors.primaryDark
                       : effectiveColors.text,
@@ -2713,10 +2718,10 @@ export default function VerseReadingScreen() {
               } as const;
 
               const numberStyle = {
-                color: isBeingRead
-                  ? effectiveColors.audioHighlight
-                  : userHighlight
-                    ? effectiveColors.onHighlight
+                color: userHighlight
+                  ? effectiveColors.onHighlight
+                  : isBeingRead
+                    ? effectiveColors.audioHighlight
                     : effectiveColors.primary,
                 fontFamily: readerFontFamilyBold,
               };
@@ -2861,12 +2866,20 @@ export default function VerseReadingScreen() {
                       icon-style comment above). Sprint 81 hung it as a row
                       sibling, which pushed the ENTIRE block including the
                       companion; this icon is out of flow, so nothing shifts. */}
+                    {/* R9-728 vecino — over a user highlight the icon takes
+                      `onHighlight` like the text: `audioHighlight` on a fixed
+                      swatch measured 1.00:1 (night on green) to 7.32:1, and
+                      45 of 64 swatch x reading-theme pairs under 3:1. */}
                     {isBeingRead ? (
                       <View style={nowPlayingIconStyle} pointerEvents="none">
                         <Ionicons
                           name="volume-high"
                           size={fontSizes.sm}
-                          color={effectiveColors.audioHighlight}
+                          color={
+                            userHighlight
+                              ? effectiveColors.onHighlight
+                              : effectiveColors.audioHighlight
+                          }
                         />
                       </View>
                     ) : null}
@@ -2956,15 +2969,25 @@ export default function VerseReadingScreen() {
                         changes no glyph advance, so nothing reflows or
                         clips. Until a boundary arrives — or when not being
                         read — falls through to the linkified body below, so
-                        reference links stay tappable. */}
+                        reference links stay tappable.
+                        R9-728 vecino — over a user highlight the tint is
+                        dropped for an underline (also metrics-neutral; no
+                        links show while a word is lit): the tint took the
+                        word under 4.5:1 (sepia on purple 3.47) and barely
+                        showed on the swatch (1.00 to 1.64:1). The word keeps
+                        the verse's `onHighlight` ink, 4.51:1 or more. */}
                       <KaraokeText
                         text={verse.text}
                         verseIndex={index}
                         active={isBeingRead}
-                        wordStyle={{
-                          backgroundColor:
-                            effectiveColors.audioHighlight + '4D',
-                        }}>
+                        wordStyle={
+                          userHighlight
+                            ? styles.karaokeWordOverHighlight
+                            : {
+                                backgroundColor:
+                                  effectiveColors.audioHighlight + '4D',
+                              }
+                        }>
                         {/* Linkify inline references ("Isaías 53:5",
                           "John 3:16") inside the verse text so they become
                           tappable jumps, and — reading a version with
@@ -2993,8 +3016,16 @@ export default function VerseReadingScreen() {
                           ) {
                             return verse.text;
                           }
+                          // R9-728 — over a user highlight the swatch is a
+                          // FIXED colour, not the theme's ground: the link
+                          // takes `onHighlight` (the verse text's own ink
+                          // there, legible on every swatch) and keeps its
+                          // underline (`crossRefLink`) as what tells it apart.
+                          // `primaryDark` fell under 4.5:1 on one or more
+                          // swatches in most themes (Océano light: 4 of 8),
+                          // not in all (midnight light: none).
                           const linkColor = userHighlight
-                            ? effectiveColors.primaryDark
+                            ? effectiveColors.onHighlight
                             : effectiveColors.primary;
                           const runs = redLetterSpans?.length
                             ? mergeRedLetterSpans(
@@ -3011,6 +3042,7 @@ export default function VerseReadingScreen() {
                               <Text
                                 key={i}
                                 onPress={() => jumpToReference(run.ref!)}
+                                accessibilityRole="link"
                                 style={[
                                   styles.crossRefLink,
                                   {color: linkColor},
@@ -3976,6 +4008,10 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   crossRefLink: {
+    textDecorationLine: 'underline',
+  },
+  // R9-728 vecino — the karaoke word over a user highlight (see KaraokeText).
+  karaokeWordOverHighlight: {
     textDecorationLine: 'underline',
   },
   verseContent: {

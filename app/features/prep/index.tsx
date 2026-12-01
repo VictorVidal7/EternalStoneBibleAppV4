@@ -395,6 +395,9 @@ export default function PrepTableScreen() {
   }, [isPremium, table, book, chapter, range.start, range.end]);
 
   const [status, setStatus] = useState<LoadStatus>('loading');
+  // R9-723 — the focus re-read retries a failed load (see it below).
+  const statusRef = useRef<LoadStatus>(status);
+  statusRef.current = status;
   const [reloading, setReloading] = useState(false);
   const hasLoadedRef = useRef(false);
   /**
@@ -535,6 +538,31 @@ export default function PrepTableScreen() {
   const [template, setTemplate] = useState<PrepTemplateId>(
     DEFAULT_PREP_TEMPLATE,
   );
+  /**
+   * R9-721 — the passage whose template is on screen (the one a read set it
+   * for). A re-read that puts ANOTHER passage's notes on screen sets that
+   * passage's template, the stored one or the default: keeping the one on
+   * screen painted a range with no stored template in the template of the
+   * passage before, and its `load()` then swapped it to the default under
+   * what was typed, which stayed on disk in a section no longer shown.
+   */
+  const templatePassageRef = useRef<string | null>(null);
+  /**
+   * R9-721 vecino — the passage (and account) whose template on screen the
+   * user picked since a read last set it. A re-read put an empty range's
+   * notes on screen while its `load()` was out; the user picked «narrativa»
+   * and typed in «Tensión»; the load then set the default template: the
+   * screen went back to expository, the disk kept the text under narrative,
+   * and what was typed was no longer shown. The load keeps the template on
+   * screen for this passage and account, as it keeps the drafts typed on
+   * them (R9-713). Typing alone needs no mark: the template on screen is
+   * the one the re-read read from the same disk the load reads, and the
+   * debounce writes it.
+   */
+  const templateTouchedRef = useRef<{
+    key: string | null;
+    account: number;
+  } | null>(null);
   // This entry's own ordered section-id list + which of its ids plays
   // "interpretation"'s role — every call site below resolves through these
   // two instead of importing `PREP_SECTIONS` directly, so a template choice
@@ -576,16 +604,37 @@ export default function PrepTableScreen() {
   // text, ever). Collapsed by default, same drill-down pattern as the
   // pulpit breakdown above. `load()` re-reads it on every run (R9-558, 7-3);
   // R9-702 (revisor I) — the focus re-read below too, after the notes.
-  const [selfReview, setSelfReview] = useState<PrepSelfReview>(
-    emptyPrepSelfReview(),
-  );
+  /**
+   * R9-722 — the checks on screen, and the passage they are of. A tap wrote
+   * under `table.passageKey`, the passage asked: between the tap on the
+   * range and its reads it is not the one whose checks are on screen. A tap
+   * now writes under `key` (`null` until a read put checks on screen).
+   */
+  const [selfReviewState, setSelfReviewState] = useState<{
+    key: string | null;
+    review: PrepSelfReview;
+  }>({key: null, review: emptyPrepSelfReview()});
+  const selfReview = selfReviewState.review;
+  const selfReviewKey = selfReviewState.key;
   /**
    * R9-702 (revisor I) — how many checks the user has tapped. `load()` and
    * the focus re-read take the count as they ask the self-review, and do not
    * put what they read on screen if a check was tapped since (the restore
-   * re-read does not read the self-review).
+   * re-read does not read the self-review). R9-722 — a check tapped on the
+   * checks of ANOTHER passage (the range moved, its reads still out) does not
+   * hold them back: they put their own passage's checks on screen.
    */
   const selfReviewTogglesRef = useRef(0);
+  const applySelfReviewRead = useCallback(
+    (key: string, review: PrepSelfReview, toggles: number) => {
+      setSelfReviewState(prev =>
+        prev.key !== key || selfReviewTogglesRef.current === toggles
+          ? {key, review}
+          : prev,
+      );
+    },
+    [],
+  );
   const [selfReviewVisible, setSelfReviewVisible] = useState(false);
 
   // Topic suggester — "I have a topic, not a passage yet" (premium). Only
@@ -789,8 +838,7 @@ export default function PrepTableScreen() {
       setCrossRows(crossResolved);
       setChristRows(christResolved.filter(r => Boolean(r.note)));
       setIntro(bookIntro);
-      if (selfReviewTogglesRef.current === toggles)
-        setSelfReview(savedSelfReview);
+      applySelfReviewRead(table.passageKey, savedSelfReview, toggles);
       if (notes) {
         const {saved} = notes;
         // R9-713 — unless THIS passage's notes are already on screen, for
@@ -824,7 +872,20 @@ export default function PrepTableScreen() {
         // passageKey than before (the range stepper just moved), so it
         // resolves to THAT entry's own stored template — never carries over
         // a stale pick.
-        setTemplate(saved.template ?? DEFAULT_PREP_TEMPLATE);
+        // R9-721 vecino — unless the user picked this passage's template on
+        // screen since a read set it (see `templateTouchedRef`): what is
+        // typed under it is saved with it, so the screen and the disk agree.
+        const touched = templateTouchedRef.current;
+        const keepTemplate =
+          templatePassageRef.current === table.passageKey &&
+          touched !== null &&
+          touched.key === table.passageKey &&
+          touched.account === account;
+        if (!keepTemplate) {
+          setTemplate(saved.template ?? DEFAULT_PREP_TEMPLATE);
+          templatePassageRef.current = table.passageKey;
+          templateTouchedRef.current = null;
+        }
       }
       setVersionLabel(versionAbbrev(version));
       setLoadedLangVersion(version);
@@ -841,7 +902,7 @@ export default function PrepTableScreen() {
     } finally {
       if (!isStale()) setReloading(false);
     }
-  }, [table, mesaVersion]);
+  }, [table, mesaVersion, applySelfReviewRead]);
 
   useEffect(() => {
     load();
@@ -859,9 +920,13 @@ export default function PrepTableScreen() {
   // (Kept above the notes re-read: harnesses that replay the LAST focus
   // callback registered take that one for the re-read.)
   const navigatingRef = useRef(false);
+  // R9-719 — how many times the Mesa was focused (this callback has no deps:
+  // it runs on a focus only, and before the notes re-read below).
+  const focusCountRef = useRef(0);
   useFocusEffect(
     useCallback(() => {
       navigatingRef.current = false;
+      focusCountRef.current += 1;
     }, []),
   );
 
@@ -887,9 +952,25 @@ export default function PrepTableScreen() {
   //    and a parallel do not flush on their way out, and the Mesa can be
   //    back inside the 700 ms.
   const focusPassageKey = table?.passageKey ?? null;
+  // R9-719 — the focus count the last run of the re-read below saw.
+  const lastReReadFocusRef = useRef(0);
   useFocusEffect(
     useCallback(() => {
       if (!focusPassageKey) return;
+      // R9-719 — a run with no focus since the last one: the passage moved
+      // under the focused Mesa (see where it lands).
+      const passageMoveOnly =
+        lastReReadFocusRef.current === focusCountRef.current;
+      lastReReadFocusRef.current = focusCountRef.current;
+      // R9-723 — the Mesa shows the error state (its load failed: on the
+      // first open, or the reload of an account change while the Mesa waited
+      // under Settings). Re-reading the notes alone would put nothing on
+      // screen: the whole load is asked again, with the spinner, and if it
+      // fails again the error stays (never the other account's notes, R9-702).
+      if (statusRef.current === 'error') {
+        void loadRef.current();
+        return;
+      }
       // Same staleness hazard as `load()` (R9-47), narrower: this read only
       // ever produces drafts for ONE passage, so the effect's own cleanup —
       // which React runs when the passage changes or the screen blurs — is
@@ -907,13 +988,27 @@ export default function PrepTableScreen() {
       (pending ? pending.then(read) : read())
         .then(saved => {
           if (cancelled || accountRunRef.current !== accountRun) return;
-          setDraftsState({
-            key,
-            sections: saved.sections,
-            edited: false,
-            account: accountRun,
-            synced: syncedFrom(key, saved),
-          });
+          // R9-719 — the mirror of R9-713: the range moved, its load landed
+          // first and put THIS passage's notes on screen, and the user typed
+          // on them. This read was asked as the passage moved, before those
+          // keystrokes: put on screen, it undid them, and the next keystroke
+          // wrote the section without them. Kept, as `load()` keeps them.
+          // Only on a passage move: on a real focus (back from the bank,
+          // R9-713, N7) the disk goes on screen, typed on or not.
+          setDraftsState(prev =>
+            passageMoveOnly &&
+            prev.key === key &&
+            prev.account === accountRun &&
+            prev.edited
+              ? prev
+              : {
+                  key,
+                  sections: saved.sections,
+                  edited: false,
+                  account: accountRun,
+                  synced: syncedFrom(key, saved),
+                },
+          );
           // R9-558 — the screen now holds THIS passage's notes, which may not
           // be the passage a load last applied (the range moved and its load
           // has not landed). That load's claim no longer holds: without this,
@@ -928,7 +1023,15 @@ export default function PrepTableScreen() {
           // yet (picking narrativo, then navigating to insert an
           // illustration before typing a word, must not silently revert the
           // pick to 'expository' on return).
-          if (saved.template) setTemplate(saved.template);
+          // R9-721 — that holds for the passage whose template is on screen.
+          // Another passage's notes (the range moved, its load not landed)
+          // come with THEIR template, the stored one or the default, as the
+          // load will set it: not the template of the passage before.
+          if (templatePassageRef.current !== key) {
+            setTemplate(saved.template ?? DEFAULT_PREP_TEMPLATE);
+            templatePassageRef.current = key;
+            templateTouchedRef.current = null;
+          } else if (saved.template) setTemplate(saved.template);
           // R9-702 (revisor I) — and the self-review: signing in keeping the
           // local Mesa joins it into the account's AFTER the account change
           // reloaded the screen, while it waits under Settings. Back on it,
@@ -937,8 +1040,7 @@ export default function PrepTableScreen() {
           // this read is out is not undone by it.
           return getPrepSelfReview(key).then(review => {
             if (cancelled || accountRunRef.current !== accountRun) return;
-            if (selfReviewTogglesRef.current !== toggles) return;
-            setSelfReview(review);
+            applySelfReviewRead(key, review, toggles);
           });
         })
         // The store logged it; the fields keep what they show.
@@ -946,7 +1048,7 @@ export default function PrepTableScreen() {
       return () => {
         cancelled = true;
       };
-    }, [focusPassageKey]),
+    }, [focusPassageKey, applySelfReviewRead]),
   );
 
   // T8.4.2 — "Palabras clave en el idioma original". Entirely premium: a free
@@ -1487,7 +1589,17 @@ export default function PrepTableScreen() {
               account: accountRun,
               synced: syncedFrom(key, saved),
             });
-            if (saved.template) setTemplate(saved.template);
+            // R9-721 vecino (revisor 12) — a pick made on the drafts this
+            // restore replaced is let go: the load that lands next sets the
+            // restored entry's template (stored, or the default), not the
+            // pick over prose that may sit in a section it hides.
+            templateTouchedRef.current = null;
+            // R9-721 — the same rule as the focus re-read.
+            if (templatePassageRef.current !== key) {
+              setTemplate(saved.template ?? DEFAULT_PREP_TEMPLATE);
+              templatePassageRef.current = key;
+              templateTouchedRef.current = null;
+            } else if (saved.template) setTemplate(saved.template);
           })
           // The store logged it; the fields keep what they show (R9-600).
           .catch(() => undefined);
@@ -1657,12 +1769,24 @@ export default function PrepTableScreen() {
       if (draftsAccount !== accountRunRef.current) return;
       haptics.tap();
       selfReviewTogglesRef.current += 1;
-      setSelfReview(prev => setQuestionChecked(prev, id, checked));
-      setPrepSelfReviewQuestion(table.passageKey, id, checked).catch(
-        reportSaveError,
+      // R9-722 — on the checks THIS render showed, and under their passage
+      // (see `selfReviewState`); if a read put another passage's there since,
+      // the tap was not made on them.
+      setSelfReviewState(prev =>
+        prev.key === selfReviewKey
+          ? {
+              key: prev.key,
+              review: setQuestionChecked(prev.review, id, checked),
+            }
+          : prev,
       );
+      setPrepSelfReviewQuestion(
+        selfReviewKey ?? table.passageKey,
+        id,
+        checked,
+      ).catch(reportSaveError);
     },
-    [table, draftsAccount, reportSaveError],
+    [table, draftsAccount, selfReviewKey, reportSaveError],
   );
 
   const headerGradient: readonly [string, string, ...string[]] = highContrast
@@ -1858,6 +1982,15 @@ export default function PrepTableScreen() {
   const handleShareStudy = useCallback(async () => {
     if (!table) return;
     haptics.tap();
+    // R9-716 — only the sections of the template on screen. The entry can
+    // hold sections of another template (a restore of sections with no
+    // template, read under the one picked): they stay on disk, untouched,
+    // but they are not shown, so they do not travel, and the cap below is
+    // not measured on text the user can neither see nor shorten.
+    const shown: Partial<Record<PrepSection, string>> = {};
+    for (const section of templateSections) {
+      if (drafts[section] !== undefined) shown[section] = drafts[section];
+    }
     const bundle = makeStudyBundle(
       {
         bookId: table.bookId,
@@ -1866,13 +1999,13 @@ export default function PrepTableScreen() {
         endVerse: table.endVerse,
       },
       undefined,
-      drafts,
+      shown,
     );
     // R9-640 (the guard of R9-511): the bundle caps the notes (4 000 each,
     // 20 000 in all). If it left any text out, don't share a cut study —
     // say how much is over. The same toast as the devotional's (an error,
     // 5 s, at most four lines; the toast's own cap is six, R9-638).
-    const dropped = studyNotesDropped(drafts, bundle);
+    const dropped = studyNotesDropped(shown, bundle);
     if (dropped > 0) {
       toast.show({
         message: t.together.shareStudyNotesOverLimit.replace(
@@ -1890,7 +2023,7 @@ export default function PrepTableScreen() {
       .replace('{{passage}}', passageLabel)
       .replace('{{link}}', link);
     Share.share({message}).catch(() => undefined);
-  }, [table, drafts, passageLabel, t, toast]);
+  }, [table, drafts, templateSections, passageLabel, t, toast]);
 
   const renderHelpsForSection = (section: PrepSection) => {
     if (section === 'context' && intro) {
@@ -2362,6 +2495,25 @@ export default function PrepTableScreen() {
             <Text style={[styles.stateText, {color: colors.textSecondary}]}>
               {p.error}
             </Text>
+            {/* R9-723 — the error had no way out but another passage, or
+                leaving and coming back. */}
+            <TouchableOpacity
+              style={[
+                styles.downloadButtonSmall,
+                {backgroundColor: colors.primary},
+              ]}
+              onPress={() => {
+                void load();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t.app.retry}>
+              <Ionicons name="refresh" size={16} color={colors.onPrimary} />
+              <AppText
+                scaleRole="compact"
+                style={[styles.exportText, {color: colors.onPrimary}]}>
+                {t.app.retry}
+              </AppText>
+            </TouchableOpacity>
           </View>
         )}
 
@@ -2935,6 +3087,11 @@ export default function PrepTableScreen() {
                             onPress={() => {
                               haptics.tap();
                               setTemplate(id);
+                              // R9-721 vecino — see `templateTouchedRef`.
+                              templateTouchedRef.current = {
+                                key: templatePassageRef.current,
+                                account: accountRunRef.current,
+                              };
                             }}
                             accessibilityRole="button"
                             accessibilityState={{selected: isSelected}}

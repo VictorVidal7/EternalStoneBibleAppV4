@@ -42,6 +42,8 @@ type Row = {
 /** La tabla `favorites`, en memoria. `mock`-prefijada para la factoria. */
 const mockRows = new Map<string, Row>();
 const mockCopy = (r: Row): Row => ({...r, tags: [...r.tags]});
+/** How many of the next `getFavoriteById` calls reject (R9-717). */
+const mockGetFail = {current: 0};
 
 jest.mock('../src/lib/database', () => ({
   __esModule: true,
@@ -51,6 +53,10 @@ jest.mock('../src/lib/database', () => ({
       Array.from(mockRows.values()).map(mockCopy),
     ),
     getFavoriteById: jest.fn(async (id: string) => {
+      if (mockGetFail.current > 0) {
+        mockGetFail.current -= 1;
+        throw new Error('read after write failed');
+      }
       const row = mockRows.get(id);
       return row ? mockCopy(row) : null;
     }),
@@ -76,7 +82,43 @@ jest.mock('../src/lib/database', () => ({
     removeFavorite: jest.fn(async (id: string) => {
       mockRows.delete(id);
     }),
+    // The INSERT OR REPLACE of `applyRemoteUpsert`, with its 12 parameters.
+    executeSql: jest.fn(async (_sql: string, p: unknown[]) => {
+      mockRows.set(p[0] as string, {
+        id: p[0] as string,
+        verseId: p[1] as string,
+        book: p[2] as string,
+        chapter: p[3] as number,
+        verse: p[4] as number,
+        text: p[5] as string,
+        category: p[6] as string,
+        rating: p[7] as number,
+        tags: JSON.parse(p[8] as string) as string[],
+        note: p[9] as string | null,
+        createdAt: p[10] as number,
+        updatedAt: p[11] as number,
+      });
+    }),
   },
+}));
+
+/**
+ * The adapter the provider registers, caught by an engine stub given through
+ * `useSyncEngineOptional` (R9-717: a remote change has to reach the list the
+ * failed-read path queues from). The queue itself is still `setSyncEngine`.
+ */
+const mockAdapter: {current: Record<string, unknown> | null} = {current: null};
+const mockContextEngine = {
+  register: (a: Record<string, unknown>) => {
+    mockAdapter.current = a;
+  },
+  unregister: () => {
+    mockAdapter.current = null;
+  },
+};
+jest.mock('../src/context/SyncEngineContext', () => ({
+  ...jest.requireActual('../src/context/SyncEngineContext'),
+  useSyncEngineOptional: () => ({engine: mockContextEngine}),
 }));
 
 import {
@@ -121,6 +163,7 @@ beforeEach(() => {
   renders = 0;
   queueWrite.mockReset();
   queueDelete.mockReset();
+  mockGetFail.current = 0;
   mockRows.clear();
   mockRows.set('fav-1', {
     id: 'fav-1',
@@ -256,5 +299,169 @@ describe('R9-102 — editar un favorito encola su subida', () => {
       await captured!.updateFavorite('no-existe', {tags: ['x']});
     });
     expect(queueWrite).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * R9-717 (revisor 3, S197) — since `updateFavorite` resolves once the UPDATE
+ * landed, a read for sync (`getFavoriteById`) that failed left the edit in
+ * SQLite and out of the queue for good: the user saw it saved and did not
+ * retry, and nothing else sends it. It is queued now from the list the next
+ * render will have, never from the ref that lags it.
+ */
+describe('R9-717 — the read for sync fails: the edit is queued all the same', () => {
+  it('the read fails once: the queue gets the whole row with the edit', async () => {
+    await mountAndSettle();
+    mockGetFail.current = 1;
+    let outcome = 'pending';
+    await act(async () => {
+      await captured!.updateFavorite('fav-1', {tags: ['Esperanza']}).then(
+        () => (outcome = 'resolved'),
+        () => (outcome = 'rejected'),
+      );
+    });
+    expect(outcome).toBe('resolved');
+    const queued = queuedFor('fav-1');
+    // Pre-fix: `[]`.
+    expect(queued).toHaveLength(1);
+    expect(queued[0]).toMatchObject({
+      tags: ['Esperanza'],
+      note: 'nota vieja',
+      rating: 3,
+      category: 'promise',
+      verseId: 'Salmos_23_1',
+      createdAt: 1000,
+      // The same clock the UPDATE wrote, as the happy path would send.
+      updatedAt: mockRows.get('fav-1')!.updatedAt,
+    });
+    expect(queued[0].updatedAt).toBeGreaterThan(1000);
+  });
+
+  it('two edits before a render, the second read fails: it carries the first', async () => {
+    // The field the ref would get wrong: it still has the old note, and sent
+    // with the new `updatedAt` it would undo the first edit everywhere.
+    await mountAndSettle();
+    await act(async () => {
+      const before = renders;
+      await captured!.updateFavorite('fav-1', {note: 'para el domingo'});
+      mockGetFail.current = 1;
+      await captured!.updateFavorite('fav-1', {tags: ['Evangelio']});
+      expect(renders).toBe(before);
+    });
+    const queued = queuedFor('fav-1');
+    expect(queued).toHaveLength(2);
+    expect({note: queued[1].note, tags: queued[1].tags}).toEqual({
+      note: 'para el domingo',
+      tags: ['Evangelio'],
+    });
+  });
+
+  it('added and edited before a render, the read fails: the edit is queued', async () => {
+    await mountAndSettle();
+    await act(async () => {
+      const before = renders;
+      await captured!.addFavorite(
+        {book: 'Juan', chapter: 3, verse: 16, text: 'Porque de tal manera…'},
+        'promise',
+      );
+      const newId = queueWrite.mock.calls[0][1] as string;
+      mockGetFail.current = 1;
+      await captured!.updateFavorite(newId, {tags: ['Evangelio']});
+      expect(renders).toBe(before);
+    });
+    const newId = queueWrite.mock.calls[0][1] as string;
+    const queued = queuedFor(newId);
+    expect(queued).toHaveLength(2);
+    expect(queued[1]).toMatchObject({
+      tags: ['Evangelio'],
+      category: 'promise',
+      verseId: expect.stringContaining('3_16'),
+    });
+  });
+
+  it('removed and then edited before a render: nothing brings it back', async () => {
+    // Control: the ref still has it until the render, and a write queued
+    // after the tombstone would raise it again on every device.
+    await mountAndSettle();
+    await act(async () => {
+      const before = renders;
+      await captured!.removeFavorite('fav-1');
+      mockGetFail.current = 1;
+      await captured!.updateFavorite('fav-1', {tags: ['x']});
+      expect(renders).toBe(before);
+    });
+    expect(queueDelete).toHaveBeenCalledTimes(1);
+    expect(queuedFor('fav-1')).toEqual([]);
+  });
+
+  it('a queue that throws is logged, and the edit still resolves', async () => {
+    await mountAndSettle();
+    mockGetFail.current = 1;
+    queueWrite.mockImplementationOnce(() => {
+      throw new Error('queue down');
+    });
+    let outcome = 'pending';
+    await act(async () => {
+      await captured!.updateFavorite('fav-1', {tags: ['Esperanza']}).then(
+        () => (outcome = 'resolved'),
+        () => (outcome = 'rejected'),
+      );
+    });
+    expect(outcome).toBe('resolved');
+    expect(queueWrite).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * R9-717 (revisor 10, S197) — a REMOTE change reaches `latestFavorites` too.
+ * The engine applies it through `applyRemoteUpsert`/`applyRemoteDelete`, and
+ * an edit made before the next render, whose read for sync fails, is queued
+ * from that list. Through `setFavoritesState` (React only), the list would
+ * keep the copy from before the remote change.
+ */
+describe('R9-717 — a remote change, then an edit whose read fails', () => {
+  type RemoteAdapter = {
+    applyRemoteUpsert: (id: string, data: unknown) => Promise<void>;
+    applyRemoteDelete: (id: string) => Promise<void>;
+  };
+  const adapter = () => mockAdapter.current as unknown as RemoteAdapter;
+
+  it('deleted remotely, then edited: nothing is queued (it does not come back)', async () => {
+    await mountAndSettle();
+    await act(async () => {
+      const before = renders;
+      await adapter().applyRemoteDelete('fav-1');
+      mockGetFail.current = 1;
+      await captured!.updateFavorite('fav-1', {tags: ['x']});
+      // Control: nothing rendered between the remote delete and the edit.
+      expect(renders).toBe(before);
+    });
+    // With the mutant: the old row, raised again over the tombstone.
+    expect(queuedFor('fav-1')).toEqual([]);
+  });
+
+  it('edited remotely, then edited here: the queue has the remote row with the edit', async () => {
+    await mountAndSettle();
+    await act(async () => {
+      const before = renders;
+      await adapter().applyRemoteUpsert('fav-1', {
+        ...mockRows.get('fav-1')!,
+        note: 'nota remota',
+        rating: 5,
+        updatedAt: 2000,
+      });
+      mockGetFail.current = 1;
+      await captured!.updateFavorite('fav-1', {tags: ['Esperanza']});
+      expect(renders).toBe(before);
+    });
+    const queued = queuedFor('fav-1');
+    expect(queued).toHaveLength(1);
+    // With the mutant: `note: 'nota vieja', rating: 3`, which would undo the
+    // remote edit everywhere with the newer `updatedAt`.
+    expect({
+      note: queued[0].note,
+      rating: queued[0].rating,
+      tags: queued[0].tags,
+    }).toEqual({note: 'nota remota', rating: 5, tags: ['Esperanza']});
   });
 });

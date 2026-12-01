@@ -3992,6 +3992,9 @@ export const translations = {
       saveMerge: 'Guardar combinación',
       mergeListHint: 'Una por línea',
       mergeInvalidRating: 'La valoración tiene que ser un número del 1 al 5.',
+      // R9-727 — a stored category or color the app does not offer.
+      mergeChoiceInvalid:
+        '«{{value}}» no está entre las opciones. Si no eliges otra, se queda como está.',
       // R9-545 — the favorite categories with no label elsewhere (promise,
       // prayer and wisdom take the highlights' ones).
       favoriteCategoryLabels: {
@@ -4212,6 +4215,9 @@ export const translations = {
       versionErrorNetwork:
         'Error de red durante la descarga. Revisa tu conexión.',
       versionErrorGeneric: 'No se pudo descargar. Inténtalo de nuevo.',
+      // R9-730 — web: la versión del idioma elegido no llegó en esta carga.
+      versionLanguageUnavailable:
+        'La versión en español no está disponible por ahora; sigues leyendo en {version}. Recarga la página para intentarlo de nuevo.',
 
       language: 'Idioma',
       selectLanguage: 'Selecciona tu idioma',
@@ -10685,6 +10691,8 @@ export const translations = {
       saveMerge: 'Save merge',
       mergeListHint: 'One per line',
       mergeInvalidRating: 'The rating has to be a number from 1 to 5.',
+      mergeChoiceInvalid:
+        '"{{value}}" is not one of the options. If you do not pick another, it stays as it is.',
       favoriteCategoryLabels: {
         encouragement: 'Encouragement',
         worship: 'Worship',
@@ -10901,6 +10909,8 @@ export const translations = {
       versionErrorNetwork:
         'Network error during download. Check your connection.',
       versionErrorGeneric: 'Download failed. Please try again.',
+      versionLanguageUnavailable:
+        "The English version isn't available right now; you're still reading {version}. Reload the page to try again.",
 
       language: 'Language',
       selectLanguage: 'Select your language',

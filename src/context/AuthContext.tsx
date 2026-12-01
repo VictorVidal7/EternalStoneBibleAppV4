@@ -161,6 +161,7 @@ async function claimLocalStore(
 ): Promise<void> {
   const turn = ++claims.asked;
   let claimWritten = false;
+  let ownerWritten = false;
   try {
     await AsyncStorage.setItem(STORE_CLAIM_KEY, uid);
     claimWritten = true;
@@ -171,6 +172,7 @@ async function claimLocalStore(
   try {
     await AsyncStorage.setItem(LOCAL_STORE_OWNER_KEY, uid);
     claims.written = Math.max(claims.written, turn);
+    ownerWritten = true;
   } catch (err) {
     if (turn > claims.failed) {
       claims.failed = turn;
@@ -195,11 +197,48 @@ async function claimLocalStore(
   if (claimWritten || turn !== claims.asked) return;
   try {
     await AsyncStorage.setItem(STORE_CLAIM_KEY, uid);
+    return;
   } catch {
     // Refused twice: with the owner written the keys stay apart and the owner
     // unknown (the sign-in asks) until a later claim lands; with the owner
     // refused too, nothing of this claim is on disk, and the count above is
     // what asks in this process.
+  }
+  if (!ownerWritten) await leaveStoreOwnerInDoubt(uid, turn, claims);
+}
+
+/**
+ * R9-692 (S197, the neighbour the reviewer measured) — a claim with neither
+ * key on disk left both naming the previous owner (Beto), in agreement: the
+ * count in memory asked in this process, and the next one believed the disk.
+ * This account's session (Carla's) writes rows into the store all the same,
+ * so Beto's next sign-in in a new process was not asked (his own store, his
+ * first push over) and his retry list uploaded Carla's private note into his
+ * cloud. With the marker removed, the claim key still names Beto and the
+ * marker nobody: apart, an unknown owner for every reader in any process
+ * (here, the engine, the Mesa), so the next sign-in asks and nothing goes up
+ * without an answer. A removal, not a third key: a disk that refused the
+ * claim's two writes may still take a delete, and the readers need nothing
+ * new. Only when it changes hands (the marker already naming `uid` lost
+ * nothing) and the two keys agree: with no claim key (a phone from before
+ * R9-158), no marker reads as «first sign-in, don't ask», which is worse.
+ * What it does not cover: a disk that takes no write and no delete.
+ */
+async function leaveStoreOwnerInDoubt(
+  uid: string,
+  turn: number,
+  claims: StoreClaims,
+): Promise<void> {
+  try {
+    const claimed = await AsyncStorage.getItem(STORE_CLAIM_KEY);
+    const owner = await AsyncStorage.getItem(LOCAL_STORE_OWNER_KEY);
+    // A later claim writes its own keys: this one would remove its marker.
+    if (turn !== claims.asked) return;
+    // Apart already (or no claim key at all): nothing to do, see above.
+    if (claimed !== owner || owner === uid) return;
+    await AsyncStorage.removeItem(LOCAL_STORE_OWNER_KEY);
+  } catch {
+    // Unread or not removed: the count in memory asks in this process.
   }
 }
 
@@ -618,7 +657,13 @@ export function AuthProvider({children}: AuthProviderProps) {
     let pendingSkip: {settle: (uid: string | null) => void} | undefined;
     const skipBulkPush = (uid: string | null = null) => {
       keepsLocal = false;
-      pendingSkip = getSyncEngine()?.queueSkipNextBulkPush(uid);
+      // R9-692 — with the owner this provider knows (its claims in memory):
+      // the disk alone may still name an owner whose claim was refused.
+      pendingSkip = getSyncEngine()?.queueSkipNextBulkPush(
+        uid,
+        undefined,
+        previousOwner === UNKNOWN_STORE_OWNER ? null : previousOwner,
+      );
     };
     // R9-127 — an explicit «Migrar» overrules the skip an account deletion
     // left: suspended at the answer, and put back if this sign-in fails.
@@ -1029,13 +1074,23 @@ export function AuthProvider({children}: AuthProviderProps) {
 
     engine?.stop();
 
+    // R9-619 — sync resumes for this account only while it is still the one
+    // signed in. «Cerrar sesión» stays usable during the deletion: once
+    // another account signed in, starting this one stopped that account's
+    // engine and sent its edits to this account's queue (`users/<uid>/...`).
+    // Signed out or replaced, the engine is left to SyncEngineProvider.
+    const restoreSync = () => {
+      if (authMod().currentUser?.uid !== uid) return;
+      void engine?.start(uid);
+    };
+
     try {
       await deleteAllCloudData(uid);
     } catch (err) {
       // Cloud wipe failed — resume normal sync for the still-valid
       // account instead of leaving it stuck with sync off, then
       // propagate so the caller can surface a retry to the user.
-      void engine?.start(uid);
+      restoreSync();
       throw err;
     }
 
@@ -1053,7 +1108,6 @@ export function AuthProvider({children}: AuthProviderProps) {
       // exists (Auth delete failed/was cancelled), so resume normal sync
       // for it rather than leaving the engine silently stopped until the
       // next cold start.
-      const restoreSync = () => void engine?.start(uid);
       if (err?.code !== 'auth/requires-recent-login') {
         restoreSync();
         throw err;
@@ -1086,6 +1140,10 @@ export function AuthProvider({children}: AuthProviderProps) {
     // it). The marker keeps a value that is no account's, so the next sign-in
     // still asks before taking the store, as with the deleted uid there.
     engine?.forgetStoreOwner();
+    // S197 (carril SM) — its sync state on this phone goes with it (the keys
+    // under its uid, its entries in the queue). After `forgetStoreOwner`: no
+    // edit from now on is queued for it. Never throws.
+    await engine?.forgetAccount(uid);
     // R9-59 — its Mesa was never in the cloud: it goes back to the Mesa
     // «sin cuenta» instead of staying under a uid nobody signs in as again.
     // R9-274 — before the claim below: it notes the give-back on disk first,

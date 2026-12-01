@@ -21,6 +21,7 @@ import ConflictsScreen from '../app/(tabs)/conflicts';
 import {SyncEngine} from '../src/lib/sync/SyncEngine';
 import type {SyncAdapter, SyncEntity} from '../src/lib/sync/types';
 import {logger} from '../src/lib/utils/logger';
+import {FAVORITE_CATEGORIES} from '../src/context/FavoritesContext';
 
 jest.spyOn(logger, 'info').mockImplementation(() => {});
 jest.spyOn(logger, 'error').mockImplementation(() => {});
@@ -218,15 +219,44 @@ async function conflicto(local: Fav, remote: Fav) {
   return {engine, localStore, conflict, resolveSpy};
 }
 
-/** Open «Combinar»; the merge boxes by field. */
+/** Open «Combinar»; the merge boxes by field. R9-727 — the category is
+ *  picked from its options (radios by label), not typed: it has no box. */
 async function abrirCombinar(fields: readonly string[]) {
   const screen = render(<ConflictsScreen />);
   await settle();
   fireEvent.press(screen.getByLabelText(t.conflicts.merge));
   await settle();
   const inputs = screen.getAllByPlaceholderText(t.conflicts.mergePlaceholder);
-  const box = (f: string) => inputs[fields.indexOf(f)];
-  return {screen, box};
+  const typed = fields.filter(f => f !== 'category');
+  const box = (f: string) => inputs[typed.indexOf(f)];
+  const opcion = (key: string) =>
+    screen.getByRole('radio', {name: categoryLabel(key)});
+  /** Change a field as the user can: type in its box, or pick its option. */
+  const tocar = (f: string, v: string) =>
+    f === 'category'
+      ? fireEvent.press(opcion(v))
+      : fireEvent.changeText(box(f), v);
+  return {screen, box, opcion, tocar};
+}
+
+/** The favorite categories: the app's one list (R9-727). */
+const FAV_KEYS = FAVORITE_CATEGORIES;
+
+function categoryLabel(key: string): string {
+  return (
+    (t.conflicts.favoriteCategoryLabels as Record<string, string>)[key] ??
+    (t.highlights.categories as Record<string, string>)[key]
+  );
+}
+
+/** Which category option is selected (by key), or null. */
+function elegida(screen: ReturnType<typeof render>): string | null {
+  const on = FAV_KEYS.filter(
+    k =>
+      screen.getByRole('radio', {name: categoryLabel(k)}).props
+        .accessibilityState?.selected === true,
+  );
+  return on.length === 1 ? on[0] : on.length === 0 ? null : on.join('+');
 }
 
 async function guardar(screen: ReturnType<typeof render>) {
@@ -262,6 +292,23 @@ afterEach(() => {
 });
 
 describe('R9-469 — «Combinar» guarda cada campo con el tipo del campo', () => {
+  it('R9-727 — las opciones de categoría son FAVORITE_CATEGORIES, en su orden', async () => {
+    // La lista del tipo `FavoriteCategory` y la de Conflictos son la misma:
+    // una categoría que se agregue, quite o mueva ahí, se ve aquí igual.
+    const {conflict} = await conflicto(
+      {note: null, category: 'promise', rating: 3, tags: []},
+      {note: 'nota del otro', category: 'prayer', rating: 5, tags: ['Paz']},
+    );
+    const {screen, opcion} = await abrirCombinar(conflict.differingFields);
+    const radios = screen.getAllByRole('radio');
+    const posiciones = FAVORITE_CATEGORIES.map(k => radios.indexOf(opcion(k)));
+
+    expect({total: radios.length, posiciones}).toEqual({
+      total: FAVORITE_CATEGORIES.length,
+      posiciones: FAVORITE_CATEGORIES.map((_, i) => i),
+    });
+  });
+
   it('«Guardar» sin tocar: la nota vacía sigue `null`, las colecciones `[]`, el puntaje el número', async () => {
     const {localStore, conflict, resolveSpy} = await conflicto(
       {note: null, category: 'promise', rating: 3, tags: []},
@@ -269,9 +316,12 @@ describe('R9-469 — «Combinar» guarda cada campo con el tipo del campo', () =
     );
     const {screen, box} = await abrirCombinar(conflict.differingFields);
     // El borrador arranca con el valor REAL: vacío si es vacío.
-    const borrador = ['note', 'category', 'rating', 'tags'].map(
-      f => box(f).props.value,
-    );
+    const borrador = [
+      box('note').props.value,
+      elegida(screen),
+      box('rating').props.value,
+      box('tags').props.value,
+    ];
 
     await guardar(screen);
 
@@ -330,9 +380,9 @@ describe('R9-469 — «Combinar» guarda cada campo con el tipo del campo', () =
       },
       {note: 'nota del otro', category: 'prayer', rating: 5, tags: ['Paz']},
     );
-    const {screen, box} = await abrirCombinar(conflict.differingFields);
+    const {screen, box, tocar} = await abrirCombinar(conflict.differingFields);
     fireEvent.changeText(box('note'), '   ');
-    fireEvent.changeText(box('category'), 'prayer');
+    tocar('category', 'prayer');
     fireEvent.changeText(box('rating'), '4');
     fireEvent.changeText(box('tags'), 'Fe, esperanza\n Paz \n\n');
 
@@ -427,8 +477,10 @@ describe('R9-469 — un cuadro sin tocar guarda su valor tal cual (revisor C)', 
 
   it.each(casos)('$nombre', async ({local, tocar}) => {
     const {conflict, resolveSpy} = await conflicto(local, remoto);
-    const {screen, box} = await abrirCombinar(conflict.differingFields);
-    fireEvent.changeText(box(tocar[0]), tocar[1]);
+    const {screen, tocar: cambiar} = await abrirCombinar(
+      conflict.differingFields,
+    );
+    cambiar(tocar[0], tocar[1]);
 
     await guardar(screen);
 
@@ -464,5 +516,87 @@ describe('R9-545 — el modal de «Combinar» dice de qué versículo es', () =>
           new RegExp(`${t.conflicts.theirsHint}: Oración \\(prayer\\)`),
         ) !== null,
     }).toEqual({cita: true, tuya: true, remota: true});
+  });
+});
+
+/**
+ * R9-727 — in «Combinar» the category was a free text box: «inexistente»
+ * reached the engine, the phone and the cloud (S197 probe, `dC-sonda`). Now
+ * it is picked among the favorite categories the app defines; a stored key
+ * outside them is said, and stays only if the user picks nothing.
+ */
+describe('R9-727 — «Combinar»: la categoría se elige entre las que existen', () => {
+  it('sin cuadro de texto: las seis categorías como opciones, la actual elegida, y se guarda la que se elige', async () => {
+    const {localStore, conflict, resolveSpy} = await conflicto(
+      {note: 'nota mía', category: 'promise', rating: 3, tags: []},
+      {note: 'nota del otro', category: 'prayer', rating: 5, tags: ['Paz']},
+    );
+    const {screen, opcion} = await abrirCombinar(conflict.differingFields);
+    const antes = {
+      cuadros: screen.getAllByPlaceholderText(t.conflicts.mergePlaceholder)
+        .length,
+      opciones: screen.getAllByRole('radio').length,
+      elegida: elegida(screen),
+    };
+    fireEvent.press(opcion('worship'));
+    const despues = elegida(screen);
+
+    await guardar(screen);
+
+    expect({
+      antes,
+      despues,
+      motor: (resolveSpy.mock.calls[0]?.[2] as Fav | undefined)?.category,
+      local: localStore.get('f1')?.category,
+      subido: lastPushed()?.category,
+    }).toEqual({
+      antes: {cuadros: 3, opciones: 6, elegida: 'promise'},
+      despues: 'worship',
+      motor: 'worship',
+      local: 'worship',
+      subido: 'worship',
+    });
+  });
+
+  it('una categoría vieja que no existe se dice, ninguna opción la toma, y sin elegir otra se queda como está', async () => {
+    const {conflict, resolveSpy} = await conflicto(
+      {note: 'nota mía', category: 'praise', rating: 3, tags: []},
+      {note: 'nota del otro', category: 'prayer', rating: 5, tags: ['Paz']},
+    );
+    const {screen, box} = await abrirCombinar(conflict.differingFields);
+    const aviso = t.conflicts.mergeChoiceInvalid.replace('{{value}}', 'praise');
+    const antes = {
+      aviso: screen.queryByText(aviso) !== null,
+      elegida: elegida(screen),
+    };
+    fireEvent.changeText(box('note'), 'nota combinada');
+
+    await guardar(screen);
+
+    expect({
+      antes,
+      motor: (resolveSpy.mock.calls[0]?.[2] as Fav | undefined)?.category,
+    }).toEqual({
+      antes: {aviso: true, elegida: null},
+      motor: 'praise',
+    });
+  });
+
+  it('la categoría de un favorito no se puede dejar vacía: tocar la elegida no la quita', async () => {
+    const {conflict, resolveSpy} = await conflicto(
+      {note: 'nota mía', category: 'promise', rating: 3, tags: []},
+      {note: 'nota del otro', category: 'prayer', rating: 5, tags: ['Paz']},
+    );
+    const {screen, box, opcion} = await abrirCombinar(conflict.differingFields);
+    fireEvent.press(opcion('promise'));
+    fireEvent.changeText(box('note'), 'nota combinada');
+    const ahora = elegida(screen);
+
+    await guardar(screen);
+
+    expect({
+      ahora,
+      motor: (resolveSpy.mock.calls[0]?.[2] as Fav | undefined)?.category,
+    }).toEqual({ahora: 'promise', motor: 'promise'});
   });
 });

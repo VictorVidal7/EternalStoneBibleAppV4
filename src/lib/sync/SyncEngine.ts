@@ -401,6 +401,41 @@ function withStamp(stamps: readonly number[], ts: unknown): number[] {
   return next.slice(-MAX_OWN_STAMPS);
 }
 
+const MARKS_STORAGE_PREFIX = '@sync_marks:';
+
+/**
+ * R9-663 — where an account's provenance marks live (`theirsApplied` and its
+ * `recentAcked`): a JSON object `{theirs, acked}`, each `suppressKey` →
+ * `updatedAt`. Written in the same `multiSet` as the queue (see
+ * `persistQueue`).
+ */
+function marksStorageKey(uid: string): string {
+  return `${MARKS_STORAGE_PREFIX}${uid}`;
+}
+
+/** R9-663 — how many marks of each kind reach disk: the newest by clock. A
+ *  mark left out only makes the engine ask, as it did before. */
+const MAX_MARKS = 256;
+
+/** R9-663 — one kind of marks as read from `marksStorageKey`: anything that
+ *  is not a `suppressKey` → finite number is no mark. */
+function parseMarks(raw: unknown): Array<[string, number]> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
+  return Object.entries(raw as Record<string, unknown>).filter(
+    (e): e is [string, number] =>
+      e[0].includes('\u0000') &&
+      typeof e[1] === 'number' &&
+      Number.isFinite(e[1]),
+  );
+}
+
+/** R9-663 — the newest `MAX_MARKS` of `marks`, as an object for JSON. */
+function newestMarks(marks: Array<[string, number]>): Record<string, number> {
+  return Object.fromEntries(
+    [...marks].sort((a, b) => b[1] - a[1]).slice(0, MAX_MARKS),
+  );
+}
+
 /** R9-39 / R9-106 — one unsettled doc: the remote `updatedAt` held, whether
  *  it is held as a pending conflict (R9-160), and whether the next attach has
  *  to read it because no query will deliver it again (R9-186). */
@@ -797,12 +832,14 @@ export class SyncEngine {
    *   within 30 s of the local copy: without its clock in the entry, «mine»
    *   showed against «mine». Needed while the entry waits, not after its ack:
    *   a delivery that arrives then is the entry's own write.
-   * In memory only: a new process's listener delivers the cloud's copy as it
-   * was when it attached, not an echo the old one left waiting, and the clock
-   * of a write of the old process that the copy can be travels in `own` of
-   * the entry still queued (R9-189, R9-194). Dropped when a copy of the other
-   * device arrives (`noteArrived`). By uid: another account's writes are not
-   * this one's.
+   * R9-663 (R9-689) — on disk too, with the queue (see `theirsApplied`): W0
+   * went up, the process ended, and the next one queued W1 within 30 s
+   * without W0's clock in its entry; one more restart, online, and the first
+   * snapshot brought W0: «mine W1» against «theirs W0». The write that drops
+   * the acked entry from the queue on disk is the one that writes its clock
+   * here, so it is on disk in one place or the other. Dropped when a copy of
+   * the other device arrives (`noteArrived`). By uid: another account's
+   * writes are not this one's.
    */
   private recentAcked = new Map<string, number[]>();
   /**
@@ -819,11 +856,25 @@ export class SyncEngine {
    * user kept (`keepTheirs`, when nothing is pushed). While the local copy
    * still carries that clock it is not an edit made here, and the 30 s window
    * does not apply to it (see `applyRemoteChange`). Gone as soon as this
-   * device writes the doc, and with the session (`stop()`). In memory only: a
-   * process that starts with such a copy in the store takes it for its own,
-   * as before, and asks.
+   * device writes the doc.
+   * On disk per account (`marksStorageKey`), in the SAME write as the queue
+   * (see `persistQueue`), and loaded by `start()` before any listener
+   * attaches: kept in memory only, a restart or a `stop()` between the two
+   * writes of the other device brought the false conflict back. The queue
+   * entry of an edit made here and the drop of its mark reach disk together.
+   * Not chosen: «a conflict only with a write of this device still queued».
+   * An edit of this device already up within the window is a conflict too
+   * (R9-126 option B), and with that rule its tests fail (S197, measured).
+   * What the engine does not know (marks unreadable, left out by
+   * `MAX_MARKS`, another account's) it still takes for its own, and asks.
    */
   private theirsApplied = new Map<string, number>();
+  /** R9-663 — the account whose marks on disk `theirsApplied` and
+   *  `recentAcked` hold (`loadMarks`); none until then, and the marks are not
+   *  written: written then, they replaced the ones on disk. */
+  private marksUid: string | null = null;
+  /** R9-663 — the marks changed since they were last written. */
+  private marksDirty = false;
   /**
    * R9-182 — the writes the flush just dropped after MAX_RETRY_ATTEMPTS
    * rejections, as `uid` + `suppressKey` → the dropped payload's `updatedAt`,
@@ -917,8 +968,15 @@ export class SyncEngine {
    *  unknown yet); see `queueSkipNextBulkPush`. A bare boolean was taken by
    *  the next `start()` of ANY uid, and its 'skip' is honoured for good.
    *
-   *  R9-268 — `except`: the one account whose `start()` does not take it. */
-  private skipNextBulkPush: {uid: string | null; except?: string} | null = null;
+   *  R9-268 — `except`: the one account whose `start()` does not take it.
+   *
+   *  R9-692 — `owner`: whose the local store was when the skip was asked
+   *  (see `queueSkipNextBulkPush`). */
+  private skipNextBulkPush: {
+    uid: string | null;
+    except?: string;
+    owner: Promise<string | null>;
+  } | null = null;
   /** R9-127 — the skip an account deletion leaves for whichever account
    *  starts next (see `queueSkipAfterAccountDeletion`). Apart from the one
    *  above, so an answer given in a sign-in never drops it. */
@@ -1012,11 +1070,17 @@ export class SyncEngine {
     }
     this.uid = uid;
     this.storeOwner = uid;
+    // R9-598 — this session (`stop()` ends it), for the bulk push below.
+    const session = this.flushSession;
     this.updateState({isActive: true, lastError: null});
 
     await this.hydrateQueue();
     // R9-212 — see `queueUnread`: before any listener can change a doc.
     if (this.queueUnread) await this.rereadQueue();
+    // R9-663 — see `theirsApplied`: before any listener can deliver a doc,
+    // and before the held writes join the queue (their entries take the
+    // clock of `recentAcked`).
+    await this.loadMarks(uid);
     // R9-664 — see `settleHeldWrites`: once the queue on disk has joined.
     if (this.uid === uid) this.settleHeldWrites(uid);
     // R9-22 follow-up — `hydrateQueue()` returns early once the queue has
@@ -1031,8 +1095,14 @@ export class SyncEngine {
       pendingWrites: this.pendingForActiveUid(),
       droppedWrites: await this.loadDroppedWrites(uid),
     });
-    this.subscribeNetInfo();
-    this.startPeriodicFlush();
+    // R9-122 point 3 — only in the session this `start()` began. A `stop()`
+    // during the awaits above already ran its teardown: armed now, NetInfo
+    // and the tick stayed live on a stopped engine (or on the next session,
+    // which arms its own). A `stop()` after this point tears them down itself.
+    if (this.uid === uid && session === this.flushSession) {
+      this.subscribeNetInfo();
+      this.startPeriodicFlush();
+    }
 
     // Quota hardening — purge cloud-only reviewEvents older than the
     // 12-month sync window. Best-effort: a failure here must never block
@@ -1076,7 +1146,17 @@ export class SyncEngine {
     // every adapter and queue everything. This is what runs after
     // linkWithCredential turns an anonymous user into a Google one —
     // the local data gets attached to the new uid.
-    void this.maybeRunInitialBulkPush(uid);
+    // R9-598 — only in the session this `start()` began. A `stop()` (and
+    // maybe another account's `start()`) during its awaits ended it: run
+    // now, it waited for the next session's listeners and skipped the rows
+    // ITS cloud holds (`serverSync` is per collection, not per account), so a
+    // doc of `uid` never went up, under a done-flag. And it took `uid`'s skip
+    // in someone else's session. Not run, nothing of it is written: the next
+    // `start(uid)` runs it (the same account's `start()` already did).
+    // Once launched, its own checks of `flushSession` end it at a `stop()`.
+    if (this.uid === uid && session === this.flushSession) {
+      void this.maybeRunInitialBulkPush(uid);
+    }
 
     // Try to flush whatever's queued (from a prior session or just-now).
     void this.flush();
@@ -1105,8 +1185,13 @@ export class SyncEngine {
     // R9-208 — now, even while a table is being read again (that read ends
     // with the session). An unread table's stamps stay out: no later write
     // takes them under the next account.
-    if (this.ownDirty.size > 0) void this.persistQueue(true);
+    // R9-663 — and the marks (see `theirsApplied`), under this account too.
+    if (this.ownDirty.size > 0 || this.marksDirty) {
+      void this.persistQueue(true);
+    }
     this.ownDirty.clear();
+    this.marksDirty = false;
+    this.marksUid = null;
     // R9-104 — a push still in flight belongs to the session that is ending.
     // Release the lock here instead of waiting for it: it may never come back
     // (see `flushSession`), and the next account must be able to flush.
@@ -1130,7 +1215,8 @@ export class SyncEngine {
     // window while it waited (R9-160).
     this.conflicts = [];
     this.conflictsWrittenHere.clear();
-    // R9-663 — and what this session applied of the other device's.
+    // R9-663 — and what this session applied of the other device's (written
+    // above; the next `start()` of the account loads it again).
     this.theirsApplied.clear();
     // Quota hardening — drop the in-memory cursor cache so a later
     // start() (same uid signing back in, or a DIFFERENT uid on the same
@@ -1480,8 +1566,11 @@ export class SyncEngine {
     queuedAt: number,
   ): void {
     if (uid === this.uid) this.noteOwnWrite(collection, id);
-    // R9-663 — the local copy is this device's from here on.
-    this.theirsApplied.delete(suppressKey(collection, id));
+    // R9-663 — the local copy is this device's from here on. On disk with the
+    // entry, in the write of the queue below.
+    if (this.theirsApplied.delete(suppressKey(collection, id))) {
+      this.marksDirty = true;
+    }
     this.upsertQueueEntry({uid, collection, id, data, queuedAt, attempts: 0});
     // R9-38 — written once the queue on disk is read (R9-254): with no
     // session yet, nothing else asks for that read.
@@ -1556,6 +1645,57 @@ export class SyncEngine {
    */
   forgetStoreOwner(): void {
     this.storeOwner = null;
+  }
+
+  /**
+   * S197 (carril SM) — an account deleted here (`AuthContext.deleteAccount`,
+   * once the cloud copy and the Auth user are gone): nobody signs in as that
+   * uid again, so its sync state in AsyncStorage would only sit there. Its
+   * per-account keys go (the bulk push flag and retry list, the cursors, the
+   * unsettled / conflicted / reread sets, the own stamps, the R9-663 marks,
+   * the give-up counter), and its entries leave the queue (their rows stay
+   * in the local store). Another account's keys and entries stay; the store's
+   * owner has its own flow (R9-38). Never for the account in session. A queue
+   * not read (or unreadable) keeps its entries: written now, it would drop
+   * the other accounts' too. Never throws.
+   */
+  async forgetAccount(uid: string): Promise<void> {
+    if (!uid || uid === this.uid) return;
+    const before = this.queue.length;
+    if (this.queueHydrated && !this.queueUnread) {
+      this.queue = this.queue.filter(q => q.uid !== uid);
+    }
+    try {
+      if (this.queue.length !== before) {
+        this.updateState({pendingWrites: this.pendingForActiveUid()});
+        await this.persistQueue();
+      }
+      const exact = new Set([
+        `${BULK_PUSH_FLAG_PREFIX}${uid}`,
+        `${BULK_PUSH_RETRY_PREFIX}${uid}`,
+        marksStorageKey(uid),
+        droppedStorageKey(uid),
+      ]);
+      const perCollection = [
+        CURSOR_STORAGE_PREFIX,
+        UNSETTLED_STORAGE_PREFIX,
+        CONFLICTED_STORAGE_PREFIX,
+        REREAD_STORAGE_PREFIX,
+        OWN_STORAGE_PREFIX,
+      ];
+      const keys = (await AsyncStorage.getAllKeys()).filter(
+        key =>
+          exact.has(key) ||
+          (key.endsWith(`:${uid}`) &&
+            perCollection.some(prefix => key.startsWith(prefix))),
+      );
+      if (keys.length > 0) await AsyncStorage.multiRemove(keys);
+    } catch (err) {
+      logger.warn('SyncEngine: could not forget a deleted account', {
+        component: 'SyncEngine',
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
   }
 
   /**
@@ -1777,6 +1917,53 @@ export class SyncEngine {
     if (dropped || (wrote && !this.queueUnread)) await this.persistQueue();
   }
 
+  /**
+   * R9-663 — read `uid`'s marks (see `theirsApplied` and `recentAcked`).
+   * Unreadable or not JSON, there are none: the engine asks, as before, and
+   * the next write replaces them (a mark kept on disk past the edit that
+   * dropped it could hide a real conflict; one lost only asks). A mark of a
+   * doc with an entry of this account in the queue is not taken back: that
+   * edit is this device's, and so is the local copy.
+   */
+  private async loadMarks(uid: string): Promise<void> {
+    let raw: string | null = null;
+    // Replaced by the next write: unreadable, not JSON, or with a mark not
+    // taken back.
+    let stale = false;
+    try {
+      raw = await AsyncStorage.getItem(marksStorageKey(uid));
+    } catch (err) {
+      stale = true;
+      logger.warn('SyncEngine: failed to read the provenance marks', {
+        component: 'SyncEngine',
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+    if (this.uid !== uid) return;
+    let parsed: {theirs?: unknown; acked?: unknown} = {};
+    try {
+      const value: unknown = raw ? JSON.parse(raw) : {};
+      if (value && typeof value === 'object') parsed = value;
+    } catch {
+      stale = true;
+    }
+    const queuedOf = (key: string) =>
+      this.queue.find(
+        q => q.uid === uid && suppressKey(q.collection, q.id) === key,
+      );
+    for (const [key, ts] of parseMarks(parsed.theirs)) {
+      if (queuedOf(key)) stale = true;
+      else if (!this.theirsApplied.has(key)) this.theirsApplied.set(key, ts);
+    }
+    for (const [key, ts] of parseMarks(parsed.acked)) {
+      const acked = `${uid}\u0000${key}`;
+      if (!this.recentAcked.has(acked)) this.recentAcked.set(acked, [ts]);
+    }
+    this.marksUid = uid;
+    if (stale) this.marksDirty = true;
+    if (this.marksDirty && !this.queueUnread) void this.persistQueue();
+  }
+
   /** R9-212 — see `queueUnread`. One read at a time, whoever asks. */
   private rereadQueue(): Promise<void> {
     if (!this.queueRereading) {
@@ -1979,6 +2166,27 @@ export class SyncEngine {
       // R9-208 — still to write, once its table is read.
       for (const collection of unread) this.ownDirty.add(collection);
     }
+    // R9-663 — the marks, in this same write (see `theirsApplied`): the drop
+    // of a mark goes with the entry of the edit that dropped it, and the
+    // clock of an acked write with the queue that no longer holds it.
+    const marks = uid !== null && this.marksUid === uid && this.marksDirty;
+    if (marks) {
+      const prefix = `${uid}\u0000`;
+      const acked: Array<[string, number]> = [];
+      for (const [key, stamps] of this.recentAcked) {
+        if (key.startsWith(prefix) && stamps.length > 0) {
+          acked.push([key.slice(prefix.length), stamps[stamps.length - 1]]);
+        }
+      }
+      pairs.push([
+        marksStorageKey(uid),
+        JSON.stringify({
+          theirs: newestMarks([...this.theirsApplied]),
+          acked: newestMarks(acked),
+        }),
+      ]);
+      this.marksDirty = false;
+    }
     const session = this.flushSession;
     try {
       // Removing an emptied set needs no care: it only ever loses stamps
@@ -1993,6 +2201,7 @@ export class SyncEngine {
     } catch (err) {
       if (uid && session === this.flushSession) {
         for (const collection of written) this.ownDirty.add(collection);
+        if (marks) this.marksDirty = true;
       }
       logger.warn('SyncEngine: failed to persist queue', {
         component: 'SyncEngine',
@@ -2906,6 +3115,14 @@ export class SyncEngine {
           }
         }
       }
+      // R9-663 — the marks of the copies of the other device this batch
+      // applied (`theirsApplied`) reach disk before the cursor moves past
+      // them: their redelivery does not note them again. One write per batch.
+      // Not with the queue unread (see `dropQueuedOlderThan`).
+      if (this.marksDirty && !this.queueUnread) {
+        await this.persistQueue();
+        if (!isCurrent()) return;
+      }
       // R9-106 — the held docs reach disk BEFORE the cursor moves past them.
       // The batch max no longer stops below them (that only ever worked
       // inside their own batch); it does not have to: the next attach reads
@@ -3336,8 +3553,9 @@ export class SyncEngine {
         !this.isOwnCopy(this.uid, adapter.collection, id, data)
       ) {
         this.theirsApplied.set(key, updatedAtOf(data));
-      } else {
-        this.theirsApplied.delete(key);
+        this.marksDirty = true;
+      } else if (this.theirsApplied.delete(key)) {
+        this.marksDirty = true;
       }
     }
     if (data) {
@@ -3893,14 +4111,48 @@ export class SyncEngine {
    * sign-in turns out to produce: that one was never asked, and its bulk push
    * would upload the store. `except`'s own `start()` leaves it, and the caller
    * drops it (`settle(null)`) once the sign-in produced that account.
+   *
+   * R9-692 — the skip is «do not upload what is local from before»: it does
+   * not undo the retry list (R9-257) of a push the account already made, when
+   * the rows that list pushes are that account's. The list names collections
+   * of the local STORE, so whose it is is whose the store was when the skip
+   * was asked: read here, before the sign-in claims the store for the account
+   * it produces, with the rule of `loadStoreOwner` (a claim apart from the
+   * marker is an unknown owner). Read on disk, not the cached owner: another
+   * account may have claimed the store since this process read it. Unread:
+   * unknown, and the list does not go up.
+   *
+   * `knownOwner` — the owner the caller knows (`AuthContext`: its
+   * `previousOwner`, unknown as `null`). A claim whose writes the disk
+   * refused leaves the disk naming the older owner while the caller knows
+   * the owner is unknown: only both agreeing is an owner. Not given: unknown.
    */
   queueSkipNextBulkPush(
     uid: string | null = null,
     except?: string,
+    knownOwner: string | null = null,
   ): {
     settle: (uid: string | null) => void;
   } {
-    const skip = {uid, except};
+    const owner = (async () => {
+      try {
+        // Both asked now, in this call: ahead of the claim's writes.
+        const [claimed, marker] = await Promise.all([
+          AsyncStorage.getItem(STORE_CLAIM_KEY),
+          AsyncStorage.getItem(LOCAL_STORE_OWNER_KEY),
+        ]);
+        const onDisk =
+          claimed !== null && claimed !== marker
+            ? null
+            : storeOwnerAccount(marker);
+        return onDisk !== null && onDisk === storeOwnerAccount(knownOwner)
+          ? onDisk
+          : null;
+      } catch {
+        return null;
+      }
+    })();
+    const skip = {uid, except, owner};
     this.skipNextBulkPush = skip;
     return {
       settle: settledUid => {
@@ -4133,7 +4385,11 @@ export class SyncEngine {
       byId.set(id, [...(byId.get(id) ?? []), updatedAtOf(copy)]);
       this.ownRetired.set(collection, byId);
     }
-    this.recentAcked.delete(`${uid}\u0000${suppressKey(collection, id)}`);
+    // R9-663 — on disk too (see `recentAcked`).
+    let write = this.recentAcked.delete(
+      `${uid}\u0000${suppressKey(collection, id)}`,
+    );
+    if (write) this.marksDirty = true;
     // R9-223 — and the ones the doc's queued entry carries (`own`): the
     // backup with one of them was «mine» by the queue. On disk, for a restart
     // with the entry still waiting. Changed in place: an entry is known by
@@ -4141,7 +4397,6 @@ export class SyncEngine {
     const queued = this.queue.find(
       q => q.uid === uid && q.collection === collection && q.id === id,
     );
-    let write = false;
     if (queued && ownOf(queued).length > 0) {
       delete queued.own;
       write = true;
@@ -4174,6 +4429,9 @@ export class SyncEngine {
       // R9-194 / R9-207 / R9-237 — see `recentAcked`: this one, alone.
       const key = `${item.uid}\u0000${suppressKey(item.collection, item.id)}`;
       this.recentAcked.set(key, withStamp([], updatedAtOf(item.data)));
+      // R9-663 — on disk with the queue that drops the entry (see
+      // `recentAcked`).
+      this.marksDirty = true;
       return;
     }
     // R9-239 — see `ownStamps`: this one, alone.
@@ -4496,6 +4754,8 @@ export class SyncEngine {
         suppressKey(conflict.collection, conflict.docId),
         updatedAtOf(resolvedValue),
       );
+      this.marksDirty = true;
+      if (!this.queueUnread) void this.persistQueue();
     }
     if (pushTheirs) {
       if (resolvedValue.deleted === true) {
@@ -4661,17 +4921,46 @@ export class SyncEngine {
       // (existing) Google account. Persist the flag so subsequent
       // sessions also skip, then clear the in-memory marker.
       if (own) this.skipNextBulkPush = null;
+      const deletion = this.deletionSkip;
       this.deletionSkip = false;
-      try {
-        await AsyncStorage.setItem(flagKey, BULK_PUSH_SKIP_VALUE);
-      } catch {
-        // best-effort
+      // R9-692 — with the push already made (`'2'`) and the store this
+      // account's when the skip was asked, there is nothing «from before» to
+      // skip: its retry list goes on below, and the flag stays `'2'` so that a
+      // list that fails again is retried by the next `start()`. Another
+      // account's store, an unknown owner or a deletion skip: as before, and
+      // the list stays on disk.
+      let ownRetry = false;
+      if (own && !deletion && skip !== null) {
+        try {
+          ownRetry =
+            (await skip.owner) === uid &&
+            (await AsyncStorage.getItem(flagKey)) === BULK_PUSH_DONE_VALUE;
+        } catch {
+          ownRetry = false;
+        }
       }
-      logger.info('SyncEngine: bulk push skipped by user', {
-        component: 'SyncEngine',
-        uid,
-      });
-      return;
+      if (!ownRetry) {
+        try {
+          await AsyncStorage.setItem(flagKey, BULK_PUSH_SKIP_VALUE);
+        } catch {
+          // R9-597 — not written: the skip is not spent. Put back, the next
+          // `start()` of this account skips (and writes) again; released, it
+          // ran the whole bulk push: up went what was just deleted from the
+          // cloud, or what the person declined to migrate. Bound to this
+          // account (a sign-in in flight produced it), unless a later skip
+          // took its place meanwhile.
+          if (own && skip !== null && this.skipNextBulkPush === null) {
+            if (skip.uid === null) skip.uid = uid;
+            this.skipNextBulkPush = skip;
+          }
+          if (deletion) this.deletionSkip = true;
+        }
+        logger.info('SyncEngine: bulk push skipped by user', {
+          component: 'SyncEngine',
+          uid,
+        });
+        return;
+      }
     }
     const retryKey = `${BULK_PUSH_RETRY_PREFIX}${uid}`;
     // R9-257 — with the push done, the collections still to push, if any.

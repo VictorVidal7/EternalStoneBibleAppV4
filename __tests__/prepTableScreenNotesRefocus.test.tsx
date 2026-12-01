@@ -22,17 +22,25 @@
  * and never touches AsyncStorage for the reading-version key, keeping that
  * lookup out of the way of the notes assertions.
  */
-import {act, render, waitFor} from '@testing-library/react-native';
+import {act, fireEvent, render, waitFor} from '@testing-library/react-native';
 import PrepTableScreen from '../app/features/prep/index';
 import {PremiumProvider} from '../src/context/PremiumContext';
 import {savePrepNote} from '../src/features/study/prepNotesStore';
 import {translations} from '../src/i18n/translations';
 
-// Captures every useFocusEffect callback the screen registers, in
-// registration order, so a test can manually re-invoke the LATEST one to
-// simulate "the reader navigated back to this screen" without a real
-// navigation/focus event system (expo-router itself is mocked away).
-const focusCallbacks: Array<() => void> = [];
+// The focus as expo-router gives it (R9-719, revisor 9): each
+// `useFocusEffect` callback runs on mount (the screen opens focused) and
+// again when it changes while focused; `blurScreen()` runs every cleanup,
+// and `focusScreen()` runs EVERY callback again, in registration order. The
+// Mesa counts its focuses in one callback and re-reads its notes in another:
+// replaying only the last one made every return look like the passage moving
+// under a focused Mesa (`passageMoveOnly`), which keeps typed drafts.
+type MockFocusSlot = {
+  cb: () => void | (() => void);
+  cleanup?: void | (() => void);
+};
+const mockFocusSlots: MockFocusSlot[] = [];
+let mockFocused = true;
 
 // ONE object, like the real `useRouter()` (R9-159): a fresh object per
 // render would rebuild every `useCallback` that lists `router`, and a
@@ -48,9 +56,26 @@ jest.mock('expo-router', () => {
       startVerse: '16',
       version: 'RVR1960',
     }),
-    useFocusEffect: (cb: () => void) => {
-      focusCallbacks.push(cb);
-      ReactActual.useEffect(cb, [cb]);
+    useFocusEffect: (cb: () => void | (() => void)) => {
+      const slot = ReactActual.useRef(null) as {current: MockFocusSlot | null};
+      if (slot.current === null) slot.current = {cb};
+      slot.current.cb = cb;
+      ReactActual.useEffect(() => {
+        const s = slot.current as MockFocusSlot;
+        mockFocusSlots.push(s);
+        return () => {
+          mockFocusSlots.splice(mockFocusSlots.indexOf(s), 1);
+        };
+      }, []);
+      ReactActual.useEffect(() => {
+        const s = slot.current as MockFocusSlot;
+        if (mockFocused) s.cleanup = s.cb();
+        return () => {
+          const cleanup = s.cleanup;
+          s.cleanup = undefined;
+          if (typeof cleanup === 'function') cleanup();
+        };
+      }, [cb]);
     },
     Stack: {Screen: () => null},
   };
@@ -165,9 +190,30 @@ function renderScreen() {
   );
 }
 
+/** The reader leaves the Mesa for another screen: every focus cleanup runs. */
+async function blurScreen() {
+  await act(async () => {
+    mockFocused = false;
+    for (const s of mockFocusSlots) {
+      const cleanup = s.cleanup;
+      s.cleanup = undefined;
+      if (typeof cleanup === 'function') cleanup();
+    }
+  });
+}
+
+/** And comes back: every focus callback runs again, in order. */
+async function focusScreen() {
+  await act(async () => {
+    mockFocused = true;
+    for (const s of mockFocusSlots) s.cleanup = s.cb();
+  });
+}
+
 describe('Mesa de preparación — notes refresh on refocus (Tanda 4)', () => {
   beforeEach(() => {
-    focusCallbacks.length = 0;
+    mockFocusSlots.length = 0;
+    mockFocused = true;
   });
 
   it('picks up a note saved by another screen (e.g. an inserted illustration) once refocused, without a full reload', async () => {
@@ -179,26 +225,53 @@ describe('Mesa de preparación — notes refresh on refocus (Tanda 4)', () => {
 
     // Simulate the illustrations screen's own insert flow: a REAL write to
     // the same @prep_notes store, made while this screen stays mounted
-    // underneath (the exact scenario the focus effect exists for).
+    // underneath, blurred (the exact scenario the focus effect exists for).
+    await blurScreen();
     await savePrepNote(
       PASSAGE_KEY,
       'application',
       'El reloj y el relojero\nUn argumento clásico de diseño',
     );
 
-    // Simulate "the reader navigated back to this screen" by re-firing the
-    // LATEST registered focus callback — the narrow notes-only effect, not
-    // the heavy `load()` (which would additionally touch cross-refs/book
-    // intro/comparison versions, none of which are exercised here).
-    expect(focusCallbacks.length).toBeGreaterThan(0);
-    await act(async () => {
-      focusCallbacks[focusCallbacks.length - 1]();
-    });
+    // "The reader navigated back to this screen": every focus callback runs
+    // again — the narrow notes-only re-read among them, not the heavy
+    // `load()` (which would additionally touch cross-refs/book intro/
+    // comparison versions, none of which are exercised here).
+    await focusScreen();
 
     await waitFor(() =>
       expect(getByLabelText(p.sections.application.label).props.value).toBe(
         'El reloj y el relojero\nUn argumento clásico de diseño',
       ),
+    );
+  });
+
+  // R9-719 — the same return, after the reader typed on the section: on a
+  // real focus the disk goes on screen, typed on or not. Only a re-read with
+  // no focus since the last one (the passage moved under the focused Mesa)
+  // keeps typed drafts; a Mesa that miscounted its focuses kept the typed
+  // text here and hid what the bank appended.
+  it('R9-719 — back from the bank after typing on the section: what the bank appended goes on screen', async () => {
+    const {findByText, getByLabelText} = renderScreen();
+    await findByText('Juan 3:16');
+    const field = () => getByLabelText(p.sections.application.label);
+    fireEvent.changeText(field(), 'Lo tecleado');
+    // The debounce writes it before the reader opens the bank.
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 900));
+    });
+
+    await blurScreen();
+    // The bank appends an illustration to what the section holds.
+    await savePrepNote(
+      PASSAGE_KEY,
+      'application',
+      'Lo tecleado\nEl reloj y el relojero',
+    );
+    await focusScreen();
+
+    await waitFor(() =>
+      expect(field().props.value).toBe('Lo tecleado\nEl reloj y el relojero'),
     );
   });
 });
