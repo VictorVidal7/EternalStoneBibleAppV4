@@ -118,6 +118,7 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
   const {
     verses: audioVersesLoaded,
     state: audioState,
+    isVisible: isAudioVisible,
     loadChapter: loadAudioChapter,
     goToVerse: audioGoToVerse,
     play: audioPlay,
@@ -164,7 +165,17 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
   const audioVerses = useMemo(() => toAudioVerses(verses), [verses]);
   // True when the audio engine already holds THIS chapter — either we loaded it
   // here, or it was already playing in the floating player when immersive opened.
-  const audioBound = isSameAudioChapter(audioVersesLoaded, audioVerses);
+  // In the version on screen: a HIDDEN engine still holding another version's
+  // text of this chapter is not bound (R9-743 vecino) — hidden, nothing
+  // re-syncs it, and «Escuchar» would voice the old text. With the player
+  // shown the engine is the truth (the reader's re-sync owns a version switch,
+  // and the immersive may be showing the engine's own verses), so no check.
+  const loadedVersionId = isAudioVisible ? null : audioState.contentVersionId;
+  const screenVersionId = selectedVersion.id;
+  const audioBound = isSameAudioChapter(audioVersesLoaded, audioVerses, {
+    loadedVersionId,
+    candidateVersionId: screenVersionId,
+  });
   const listening = isPremium && audioBound;
   // The "Auto" (auto-scroll timer) button is a genuine dead control for a
   // FREE user in this exact state: audio bound to this chapter AND playing.
@@ -278,7 +289,12 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
     haptics.press();
     setAutoScroll(false); // audio-driven advance supersedes the reading timer
     const idx = clampVerseIndex(currentIndex, audioVerses.length);
-    if (!isSameAudioChapter(audioVersesLoaded, audioVerses)) {
+    if (
+      !isSameAudioChapter(audioVersesLoaded, audioVerses, {
+        loadedVersionId,
+        candidateVersionId: screenVersionId,
+      })
+    ) {
       loadAudioChapter(audioVerses);
     }
     audioGoToVerse(idx);
@@ -289,6 +305,8 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
     currentIndex,
     audioVerses,
     audioVersesLoaded,
+    loadedVersionId,
+    screenVersionId,
     loadAudioChapter,
     audioGoToVerse,
     audioPlay,
