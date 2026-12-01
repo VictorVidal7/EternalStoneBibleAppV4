@@ -64,6 +64,8 @@ const EXCLUDED: Record<string, string> = {
   '@notes_verse_key_v1': 'marca de migracion local',
   '@bible_bookmarks': 'legado: migrado a favoritos (SQLite, respaldado)',
   // Sync engine and account ownership: belong to this device and session.
+  // R9-595: las copias que no se pudieron aplicar en ESTE aparato.
+  '@sync_applyfail_': 'motor de sync',
   '@sync_conflicted_': 'motor de sync',
   '@sync_cursor_': 'motor de sync',
   '@sync_dropped_': 'motor de sync',
