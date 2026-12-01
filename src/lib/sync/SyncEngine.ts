@@ -209,6 +209,19 @@ function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
   });
 }
 
+/**
+ * R9-705 — how long `start()` waits for a read of local storage before the
+ * start is taken as incomplete, and how long it waits before it asks again
+ * (doubling each time, up to the cap). A read that never came back used to
+ * keep every listener from attaching, so nothing went up in the session.
+ * Generous on purpose: in a cold start the reads queue behind the others of
+ * the launch, and a slow read asked again costs one more read, and must not
+ * count twice when the slow one comes back (see `readAtStart`).
+ */
+export const START_READ_TIMEOUT_MS = 10 * 1000;
+export const START_RETRY_BASE_DELAY_MS = 2 * 1000;
+export const START_RETRY_MAX_DELAY_MS = 60 * 1000;
+
 const CURSOR_STORAGE_PREFIX = '@sync_cursor_';
 
 /**
@@ -589,6 +602,10 @@ export class SyncEngine {
   private uid: string | null = null;
   private queue: PendingWrite[] = [];
   private queueHydrated = false;
+  /** R9-705 — a local read of `start()` did not come back in time: the start
+   *  asks again later, with no listener attached on half the data (see
+   *  `readAtStart`). */
+  private startIncomplete = false;
   /** R9-260 — the first read of the queue (see `hydrateQueue`). */
   private queueHydrating: Promise<void> | null = null;
   /** R9-38 — the owner of the local store (see `queueWrite`): `undefined`
@@ -1116,15 +1133,32 @@ export class SyncEngine {
     }
     this.uid = uid;
     this.storeOwner = uid;
+    // R9-598 — this session (`stop()` ends it), for the bulk push below.
+    // R9-705 — and for the retries of the reads and of the attaches.
+    const session = this.flushSession;
     this.updateState({isActive: true, lastError: null});
 
-    await this.hydrateQueue();
-    // R9-212 — see `queueUnread`: before any listener can change a doc.
-    if (this.queueUnread) await this.rereadQueue();
-    // R9-663 — see `theirsApplied`: before any listener can deliver a doc,
-    // and before the held writes join the queue (their entries take the
-    // clock of `recentAcked`).
-    await this.loadMarks(uid);
+    // R9-705 — every read of local storage below has a deadline: one that
+    // never came back kept every listener from attaching, so nothing went up
+    // in the session. Past it the start is incomplete, and asks again later
+    // (see `readAtStart`); the queue is never written from memory meanwhile.
+    let droppedWrites = 0;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        droppedWrites = await withDeadline(
+          this.readAtStart(uid, attempt > 0),
+          START_READ_TIMEOUT_MS,
+        );
+        break;
+      } catch (err) {
+        if (!(err instanceof Error) || err.name !== DEADLINE_ERROR_NAME) {
+          throw err;
+        }
+      }
+      if (!(await this.retryStartLater(uid, session, attempt, 'reads'))) {
+        return;
+      }
+    }
     // R9-664 — see `settleHeldWrites`: once the queue on disk has joined.
     if (this.uid === uid) this.settleHeldWrites(uid);
     // R9-22 follow-up — `hydrateQueue()` returns early once the queue has
@@ -1137,10 +1171,16 @@ export class SyncEngine {
     // every start, not only on the first one.
     this.updateState({
       pendingWrites: this.pendingForActiveUid(),
-      droppedWrites: await this.loadDroppedWrites(uid),
+      droppedWrites,
     });
-    this.subscribeNetInfo();
-    this.startPeriodicFlush();
+    // R9-122 point 3 — only in the session this `start()` began. A `stop()`
+    // during the awaits above already ran its teardown: armed now, NetInfo
+    // and the tick stayed live on a stopped engine (or on the next session,
+    // which arms its own). A `stop()` after this point tears them down itself.
+    if (this.uid === uid && session === this.flushSession) {
+      this.subscribeNetInfo();
+      this.startPeriodicFlush();
+    }
 
     // Quota hardening — purge cloud-only reviewEvents older than the
     // 12-month sync window. Best-effort: a failure here must never block
@@ -1174,17 +1214,33 @@ export class SyncEngine {
     // R9-126 option E — the listeners note each doc's clock until the initial
     // bulk push no longer needs them (see `serverSync`).
     this.bulkClocksWanted = true;
+    // R9-705 — each attach reads its cursor and its unsettled set from local
+    // storage first: one that does not come back in time is asked again
+    // (see `attachAtStart`), and the other collections attach meanwhile.
     await Promise.all(
       Array.from(this.adapters.values()).map(adapter =>
-        this.attachListener(adapter),
+        this.attachAtStart(adapter, uid, session),
       ),
     );
+    if (this.uid === uid && this.flushSession === session) {
+      this.startIncomplete = false;
+    }
 
     // Initial bulk push: if we've never pushed for this uid, snapshot
     // every adapter and queue everything. This is what runs after
     // linkWithCredential turns an anonymous user into a Google one —
     // the local data gets attached to the new uid.
-    void this.maybeRunInitialBulkPush(uid);
+    // R9-598 — only in the session this `start()` began. A `stop()` (and
+    // maybe another account's `start()`) during its awaits ended it: run
+    // now, it waited for the next session's listeners and skipped the rows
+    // ITS cloud holds (`serverSync` is per collection, not per account), so a
+    // doc of `uid` never went up, under a done-flag. And it took `uid`'s skip
+    // in someone else's session. Not run, nothing of it is written: the next
+    // `start(uid)` runs it (the same account's `start()` already did).
+    // Once launched, its own checks of `flushSession` end it at a `stop()`.
+    if (this.uid === uid && session === this.flushSession) {
+      void this.maybeRunInitialBulkPush(uid);
+    }
 
     // Try to flush whatever's queued (from a prior session or just-now).
     void this.flush();
@@ -1679,6 +1735,57 @@ export class SyncEngine {
   }
 
   /**
+   * S197 (carril SM) — an account deleted here (`AuthContext.deleteAccount`,
+   * once the cloud copy and the Auth user are gone): nobody signs in as that
+   * uid again, so its sync state in AsyncStorage would only sit there. Its
+   * per-account keys go (the bulk push flag and retry list, the cursors, the
+   * unsettled / conflicted / reread sets, the own stamps, the R9-663 marks,
+   * the give-up counter), and its entries leave the queue (their rows stay
+   * in the local store). Another account's keys and entries stay; the store's
+   * owner has its own flow (R9-38). Never for the account in session. A queue
+   * not read (or unreadable) keeps its entries: written now, it would drop
+   * the other accounts' too. Never throws.
+   */
+  async forgetAccount(uid: string): Promise<void> {
+    if (!uid || uid === this.uid) return;
+    const before = this.queue.length;
+    if (this.queueHydrated && !this.queueUnread) {
+      this.queue = this.queue.filter(q => q.uid !== uid);
+    }
+    try {
+      if (this.queue.length !== before) {
+        this.updateState({pendingWrites: this.pendingForActiveUid()});
+        await this.persistQueue();
+      }
+      const exact = new Set([
+        `${BULK_PUSH_FLAG_PREFIX}${uid}`,
+        `${BULK_PUSH_RETRY_PREFIX}${uid}`,
+        marksStorageKey(uid),
+        droppedStorageKey(uid),
+      ]);
+      const perCollection = [
+        CURSOR_STORAGE_PREFIX,
+        UNSETTLED_STORAGE_PREFIX,
+        CONFLICTED_STORAGE_PREFIX,
+        REREAD_STORAGE_PREFIX,
+        OWN_STORAGE_PREFIX,
+      ];
+      const keys = (await AsyncStorage.getAllKeys()).filter(
+        key =>
+          exact.has(key) ||
+          (key.endsWith(`:${uid}`) &&
+            perCollection.some(prefix => key.startsWith(prefix))),
+      );
+      if (keys.length > 0) await AsyncStorage.multiRemove(keys);
+    } catch (err) {
+      logger.warn('SyncEngine: could not forget a deleted account', {
+        component: 'SyncEngine',
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  /**
    * R9-664 — «Migrar», answered in a sign-in: the account that sign-in
    * produces takes what waits under `HELD_WRITES_ACCOUNT` (see
    * `loadStoreOwner`). Asked before the sign-in, as the bulk push skip is
@@ -1853,6 +1960,97 @@ export class SyncEngine {
     return this.suppressedDocs.has(suppressKey(collection, id));
   }
 
+  // ---------- private: the reads of start() (R9-705) ----------
+
+  /**
+   * R9-705 — the reads of local storage `start()` needs before any listener
+   * attaches; resolves to the dropped-write count. `again` (the reads did not
+   * come back in time before) asks again: the queue only while it is not
+   * read, the marks and the count every time. A read that never comes back
+   * would never let the start go on. Asked again, each one still counts once:
+   * the queue joins once (R9-260: whichever read of it is back first, see
+   * `readQueueFirst`), the read again of an unread queue as well
+   * (`readQueueAgain`), the marks too (the first back in the session that
+   * asked, see `loadMarks`: a late one held a mark dropped since, and hid a
+   * real conflict); a late count goes nowhere (its attempt's deadline
+   * already passed). Nothing writes the queue while it is not read: an edit
+   * made meanwhile waits in memory, and goes to disk with the entries read
+   * (R9-254), never over them.
+   */
+  private async readAtStart(uid: string, again: boolean): Promise<number> {
+    if (!again) {
+      await this.hydrateQueue();
+    } else if (!this.queueHydrated) {
+      this.queueHydrating = this.readQueueFirst();
+      await this.queueHydrating;
+    }
+    // R9-212 — see `queueUnread`: before any listener can change a doc.
+    if (this.queueUnread) {
+      if (again) this.queueRereading = null;
+      await this.rereadQueue();
+    }
+    // R9-663 — see `theirsApplied`: before any listener can deliver a doc,
+    // and before the held writes join the queue (their entries take the
+    // clock of `recentAcked`).
+    await this.loadMarks(uid);
+    return this.loadDroppedWrites(uid);
+  }
+
+  /**
+   * R9-705 — a read of `start()` did not come back in time: the start is
+   * incomplete, and waits before it asks again (longer each time). False when
+   * the session it belongs to ended meanwhile.
+   */
+  private async retryStartLater(
+    uid: string,
+    session: number,
+    attempt: number,
+    step: string,
+  ): Promise<boolean> {
+    if (this.uid !== uid || this.flushSession !== session) return false;
+    this.startIncomplete = true;
+    const delay = Math.min(
+      START_RETRY_MAX_DELAY_MS,
+      START_RETRY_BASE_DELAY_MS * 2 ** Math.min(attempt, 10),
+    );
+    logger.warn(
+      'SyncEngine: a local read of the start did not come back, trying again',
+      {component: 'SyncEngine', step, attempt: attempt + 1, retryInMs: delay},
+    );
+    await new Promise<void>(resolve => setTimeout(resolve, delay));
+    return this.uid === uid && this.flushSession === session;
+  }
+
+  /**
+   * R9-705 — attach `adapter`'s listener; asked again while its reads of
+   * local storage (`loadCursor`, `loadUnsettled`) do not come back in time.
+   * Two attaches of a collection leave one listener (R9-37), and each read
+   * caches once, for this session only (R9-163).
+   */
+  private async attachAtStart(
+    adapter: AnyAdapter,
+    uid: string,
+    session: number,
+  ): Promise<void> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await withDeadline(this.attachListener(adapter), START_READ_TIMEOUT_MS);
+        return;
+      } catch (err) {
+        if (!(err instanceof Error) || err.name !== DEADLINE_ERROR_NAME) {
+          throw err;
+        }
+      }
+      if (this.unsubs.has(adapter.collection)) return;
+      if (
+        !(await this.retryStartLater(uid, session, attempt, adapter.collection))
+      ) {
+        return;
+      }
+      if (this.unsubs.has(adapter.collection)) return;
+    }
+  }
+
   // ---------- private: queue persistence ----------
 
   /**
@@ -1870,6 +2068,7 @@ export class SyncEngine {
 
   private async readQueueFirst(): Promise<void> {
     let raw: string | null = null;
+    let failed = false;
     try {
       raw = await AsyncStorage.getItem(QUEUE_STORAGE_KEY);
     } catch (err) {
@@ -1877,9 +2076,13 @@ export class SyncEngine {
         component: 'SyncEngine',
         error: err instanceof Error ? err.message : String(err),
       });
-      // R9-212 — see `queueUnread`.
-      this.queueUnread = true;
+      failed = true;
     }
+    // R9-705 — asked again by a start that did not get it in time (see
+    // `readAtStart`): the first back joins, the late one no longer counts.
+    if (this.queueHydrated) return;
+    // R9-212 — see `queueUnread`.
+    if (failed) this.queueUnread = true;
     const {entries, dropped} = parseQueue(raw);
     // R9-254 / R9-115 — `start()` sets the uid before this read, so a write
     // can be queued while it is on its way, and `persistQueue` leaves the disk
@@ -1906,6 +2109,7 @@ export class SyncEngine {
    * edit is this device's, and so is the local copy.
    */
   private async loadMarks(uid: string): Promise<void> {
+    const session = this.flushSession;
     let raw: string | null = null;
     // Replaced by the next write: unreadable, not JSON, or with a mark not
     // taken back.
@@ -1919,7 +2123,19 @@ export class SyncEngine {
         error: err instanceof Error ? err.message : String(err),
       });
     }
-    if (this.uid !== uid) return;
+    // R9-705 — asked again by a start that did not get it in time (see
+    // `readAtStart`): the first back counts. A late one held a mark this
+    // device dropped since (an edit of the doc), and put back it hid a real
+    // conflict. And only in the session that asked: one asked before a
+    // `stop()` and back after the next `start()` of the same account is that
+    // same late read, before the new session's own.
+    if (
+      this.uid !== uid ||
+      this.flushSession !== session ||
+      this.marksUid === uid
+    ) {
+      return;
+    }
     let parsed: {theirs?: unknown; acked?: unknown} = {};
     try {
       const value: unknown = raw ? JSON.parse(raw) : {};
@@ -1947,9 +2163,11 @@ export class SyncEngine {
   /** R9-212 — see `queueUnread`. One read at a time, whoever asks. */
   private rereadQueue(): Promise<void> {
     if (!this.queueRereading) {
-      this.queueRereading = this.readQueueAgain().finally(() => {
-        this.queueRereading = null;
+      const reading: Promise<void> = this.readQueueAgain().finally(() => {
+        // R9-705 — a read asked again meanwhile is not this one's to clear.
+        if (this.queueRereading === reading) this.queueRereading = null;
       });
+      this.queueRereading = reading;
     }
     return this.queueRereading;
   }
@@ -1967,6 +2185,8 @@ export class SyncEngine {
     try {
       raw = await AsyncStorage.getItem(QUEUE_STORAGE_KEY);
     } catch (err) {
+      // R9-705 — another read of it was back first (see `readAtStart`).
+      if (!this.queueUnread) return;
       if (!this.queueWaiting) {
         logger.warn('SyncEngine: failed to read the queue again', {
           component: 'SyncEngine',
@@ -1986,6 +2206,7 @@ export class SyncEngine {
       void this.persistQueue();
       return;
     }
+    if (!this.queueUnread) return;
     this.joinQueue(parseQueue(raw).entries);
     this.queueUnread = false;
     this.queueWaiting = false;
@@ -5145,7 +5366,17 @@ export class SyncEngine {
         try {
           await AsyncStorage.setItem(flagKey, BULK_PUSH_SKIP_VALUE);
         } catch {
-          // best-effort
+          // R9-597 — not written: the skip is not spent. Put back, the next
+          // `start()` of this account skips (and writes) again; released, it
+          // ran the whole bulk push: up went what was just deleted from the
+          // cloud, or what the person declined to migrate. Bound to this
+          // account (a sign-in in flight produced it), unless a later skip
+          // took its place meanwhile.
+          if (own && skip !== null && this.skipNextBulkPush === null) {
+            if (skip.uid === null) skip.uid = uid;
+            this.skipNextBulkPush = skip;
+          }
+          if (deletion) this.deletionSkip = true;
         }
         logger.info('SyncEngine: bulk push skipped by user', {
           component: 'SyncEngine',
@@ -5598,5 +5829,10 @@ export class SyncEngine {
   /** Test-only: shorten REMOVED_LOOKUP_TIMEOUT_MS. */
   __setLookupTimeoutForTests(ms: number): void {
     this.lookupTimeoutMs = ms;
+  }
+
+  /** Test-only: R9-705 — whether the start waits to ask its reads again. */
+  __isStartIncompleteForTests(): boolean {
+    return this.startIncomplete;
   }
 }
