@@ -161,6 +161,9 @@ import ChapterReaderWeb from '../app/(tabs)/verse/[book]/[chapter].web';
 import {PremiumProvider} from '@context/PremiumContext';
 import {OfferingSheetProvider} from '@context/OfferingSheetContext';
 import {LEGACY_RED_LETTER_LIGHT} from '../src/styles/readerThemes';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {sha256Hex} from '../src/lib/database/sha256';
+import {packVersionKey} from '../src/lib/database/pack-import';
 
 // The two providers the screen genuinely needs, resolved through the SAME
 // mocked specifiers above — i.e. these ARE the real .web stubs Metro would
@@ -216,11 +219,39 @@ beforeEach(() => {
  * lookups made from the moment the reader switches back to A.
  */
 async function roundTrip(webFetch: () => Promise<unknown>) {
-  global.fetch = jest.fn(async (url: string) =>
-    url.includes('rvr1960')
-      ? {ok: true, json: async () => rvrPack}
-      : webFetch(),
-  ) as unknown as typeof fetch;
+  // R9-750 — red letters are painted only over the text they were built for:
+  // the stored text versions are the ones the manifest pins, and the manifest
+  // pins the exact bytes of A's pack.
+  const textPin = 'a'.repeat(64);
+  await AsyncStorage.multiSet([
+    [packVersionKey('RVR1960'), textPin],
+    [packVersionKey('WEB'), textPin],
+  ]);
+  const rvrBytes = new TextEncoder().encode(JSON.stringify(rvrPack));
+  global.fetch = jest.fn(async (url: string) => {
+    if (url.endsWith('web-bootstrap.json')) {
+      return {
+        ok: true,
+        json: async () => ({
+          packs: [
+            {id: 'RVR1960', sha256: textPin},
+            {id: 'WEB', sha256: textPin},
+          ],
+          redLetter: [
+            {versionId: 'RVR1960', sha256: sha256Hex(rvrBytes)},
+            {versionId: 'WEB', sha256: 'f'.repeat(64)},
+          ],
+        }),
+      };
+    }
+    return url.includes('rvr1960')
+      ? {
+          ok: true,
+          json: async () => rvrPack,
+          arrayBuffer: async () => rvrBytes.buffer,
+        }
+      : webFetch();
+  }) as unknown as typeof fetch;
 
   const screen = renderScreen();
   const verse = await screen.findByTestId('web-verse-text-16');

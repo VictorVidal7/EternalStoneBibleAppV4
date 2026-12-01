@@ -1,4 +1,4 @@
-import {useEffect, useState, useCallback, useMemo} from 'react';
+import {useEffect, useState, useCallback, useMemo, useRef} from 'react';
 import {
   View,
   Text,
@@ -67,13 +67,19 @@ export default function ChapterReaderWeb() {
   const {t} = useLanguage();
   const {selectedVersion} = useBibleVersion();
   const {preferences, setFontSize} = useReaderPreferences();
-  const params = useLocalSearchParams<{book: string; chapter: string}>();
+  const params = useLocalSearchParams<{
+    book: string;
+    chapter: string;
+    verse?: string;
+  }>();
   const [readerPrefsVisible, setReaderPrefsVisible] = useState(false);
   // Same resolver the native reader uses (app/(tabs)/verse/[book]/[chapter].tsx)
   // — a reader typeface id always maps to a bundled `fontFamily` string, never
-  // `undefined`. All faces are loaded eagerly for web in _layout.web.tsx's
-  // `loadReaderFonts()` call, awaited before this screen can ever mount, so
-  // there is no lazy-load step needed here.
+  // `undefined`. R9-751: on web only the ACTIVE family is loaded, and nothing
+  // waits for it: _layout.web.tsx calls `loadFontFamily` fire-and-forget once
+  // the preferences hydrate, and again whenever the family changes. Until
+  // the face arrives the browser draws the verses in a fallback face and then
+  // swaps it in. The loading lives in the layout, not here.
   const readerFontFamily = useMemo(
     () => resolveFontFamily(preferences.fontFamily),
     [preferences.fontFamily],
@@ -92,6 +98,36 @@ export default function ChapterReaderWeb() {
   const chapterParam =
     typeof rawChapter === 'string' ? rawChapter : rawChapter?.[0] || '1';
   const chapter = parseInt(chapterParam, 10) || 1;
+
+  // R9-751 — the verse to arrive at (`?verse=16`, pushed by the quick jump in
+  // app/(tabs)/bible.tsx). The web reader used to ignore it, so «Juan 3:16»
+  // opened the chapter at the top. Like the native reader: once the target
+  // verse reports its position, scroll it into view 120 px below the top.
+  // Once per chapter load, like native's loadChapter: a later layout (A+/A-,
+  // a font swap) never pulls the reader back, but a reload (a version
+  // switch, the stored pick hydrating after a cold open) swaps the verses for
+  // the loading text, which drops the scroll to the top, so it scrolls again
+  // (the load effect below clears the mark).
+  const rawVerse = params.verse;
+  const verseParam = typeof rawVerse === 'string' ? rawVerse : rawVerse?.[0];
+  const parsedVerse = parseInt(verseParam ?? '', 10);
+  const targetVerse = parsedVerse >= 1 ? parsedVerse : null;
+  const arrivalKey =
+    targetVerse !== null ? `${book}|${chapter}|${targetVerse}` : null;
+  const scrollViewRef = useRef<ScrollView>(null);
+  const scrolledForRef = useRef<string | null>(null);
+  const onVerseLayout = useCallback(
+    (verse: number, y: number) => {
+      if (verse !== targetVerse || arrivalKey === null) return;
+      if (scrolledForRef.current === arrivalKey) return;
+      scrolledForRef.current = arrivalKey;
+      scrollViewRef.current?.scrollTo({
+        y: Math.max(y - 120, 0),
+        animated: true,
+      });
+    },
+    [targetVerse, arrivalKey],
+  );
 
   const bookInfo = getBookByName(book);
   const bookLang: 'es' | 'en' = selectedVersion.language === 'es' ? 'es' : 'en';
@@ -159,6 +195,8 @@ export default function ChapterReaderWeb() {
       }
       setLoading(true);
       setLoadError(null);
+      // R9-751 — this load drops the verses (and the scroll) again.
+      scrolledForRef.current = null;
       try {
         await bibleDB.initialize();
         const versionId = selectedVersion.id;
@@ -281,6 +319,7 @@ export default function ChapterReaderWeb() {
         </View>
 
         <ScrollView
+          ref={scrollViewRef}
           contentContainerStyle={[
             styles.scrollContent,
             centeredMaxWidth(READER_MAX_WIDTH),
@@ -324,6 +363,7 @@ export default function ChapterReaderWeb() {
                 <Text
                   key={v.verse}
                   testID={`web-verse-text-${v.verse}`}
+                  onLayout={e => onVerseLayout(v.verse, e.nativeEvent.layout.y)}
                   style={[
                     styles.verseText,
                     {

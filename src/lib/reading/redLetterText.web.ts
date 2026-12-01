@@ -46,6 +46,9 @@ import type {RedLetterVerse} from '@lib/database/bible-data-web-redletter';
  */
 import type {RedLetterRun} from './redLetterText';
 import {withTimeout} from '@lib/utils/withTimeout';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {packVersionKey} from '@lib/database/pack-import';
+import {sha256Hex} from '@lib/database/sha256';
 
 export type {RedLetterRun};
 
@@ -76,6 +79,29 @@ export const RED_LETTER_PACKS: ReadonlyMap<string, string> = new Map([
 ]);
 
 type SpanMap = Map<string, ReadonlyArray<[number, number]>>;
+
+/**
+ * R9-750 — the parts of web-bootstrap.json (scripts/build-web-packs.js) that
+ * tie a red-letter pack to the text it was built against. Parsed JSON: the
+ * fields are checked one by one, never trusted.
+ */
+interface BootstrapManifestPins {
+  packs?: unknown;
+  redLetter?: unknown;
+}
+
+function pinOf(
+  entries: unknown,
+  idField: 'id' | 'versionId',
+  versionId: string,
+): string | null {
+  if (!Array.isArray(entries)) return null;
+  const entry: unknown = entries.find(
+    e => (e as Record<string, unknown> | null)?.[idField] === versionId,
+  );
+  const sha256 = (entry as {sha256?: unknown} | undefined)?.sha256;
+  return typeof sha256 === 'string' ? sha256.toLowerCase() : null;
+}
 
 /** Loaded packs, keyed by version id. A present entry means "settled". */
 const spansByVersion = new Map<string, SpanMap>();
@@ -166,13 +192,73 @@ export async function loadRedLetterSpans(versionId: string): Promise<void> {
       // (web-bootstrap.json), so a fixed 30 s still lets a ~4 KB/s
       // connection through. Timing out lands in the catch below: unsettled,
       // and the next caller retries.
+      //
+      // R9-750 — a span is a character offset into ONE build of the text.
+      // Native bundles text and spans in the same build, so they always
+      // match. Web gets them apart: the text is whatever this browser last
+      // imported (data-loader.web.ts keeps the OLD text when an update does
+      // not arrive or does not verify), the spans are whatever the server has
+      // now. Offsets from one build over the text of another cut words in
+      // half or paint words that are not Christ's. So the web takes native's
+      // criterion — same build — through the manifest that publishes both:
+      // the text this browser stored (packVersionKey, written only after a
+      // verified import) must be the pack the manifest pins, and the
+      // red-letter bytes must hash to the pin the same manifest gives them.
+      // Anything else — no manifest, no stored version, a missing pin, either
+      // mismatch — paints no red at all: plain text, never moved marks. It
+      // stays unsettled like any failure (R9-71), so the next page load, once
+      // the text has caught up, paints red again. The manifest goes first so
+      // a browser on old text does not download the pack just to discard it.
       const rows = await withTimeout(
         async signal => {
+          const manifestRes = await fetch(
+            `${WEB_PACKS_BASE_URL}web-bootstrap.json`,
+            {signal},
+          );
+          if (!manifestRes.ok) {
+            throw new Error(
+              `Red-letter manifest fetch failed: HTTP ${manifestRes.status}`,
+            );
+          }
+          const manifest =
+            (await manifestRes.json()) as BootstrapManifestPins | null;
+          const textPin = pinOf(manifest?.packs, 'id', versionId);
+          const storedText = await AsyncStorage.getItem(
+            packVersionKey(versionId),
+          );
+          if (textPin === null || storedText?.toLowerCase() !== textPin) {
+            throw new Error(
+              `The ${versionId} text in this browser (version ` +
+                `${storedText ?? 'none'}) is not the one the red-letter ` +
+                `pack was built for (${textPin ?? 'no pin'}); no red letters.`,
+            );
+          }
+          const redLetterPin = pinOf(
+            manifest?.redLetter,
+            'versionId',
+            versionId,
+          );
+          if (redLetterPin === null) {
+            throw new Error(
+              `The manifest pins no red-letter pack for ${versionId}`,
+            );
+          }
+
           const res = await fetch(`${WEB_PACKS_BASE_URL}${file}`, {signal});
           if (!res.ok) {
             throw new Error(`Red-letter pack fetch failed: HTTP ${res.status}`);
           }
-          return (await res.json()) as RedLetterVerse[];
+          const bytes = new Uint8Array(await res.arrayBuffer());
+          const actual = sha256Hex(bytes);
+          if (actual !== redLetterPin) {
+            throw new Error(
+              `Red-letter pack ${file} hashes to ${actual}, the manifest ` +
+                `pins ${redLetterPin}; no red letters.`,
+            );
+          }
+          return JSON.parse(
+            new TextDecoder().decode(bytes),
+          ) as RedLetterVerse[];
         },
         RED_LETTER_TIMEOUT_MS,
         `red-letter pack ${file}`,
