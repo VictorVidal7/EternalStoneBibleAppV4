@@ -1157,6 +1157,54 @@ describe('R9-284: ReadingPlanProgressContext', () => {
       });
     },
   );
+
+  it.each(['multiSet en vuelo', 'turno'] as const)(
+    'la primera marca de la ventana empieza un plan restaurado sin inicio (%s)',
+    async caso => {
+      // En disco, gospels-40 sin progreso. El respaldo lo trae sin empezar,
+      // con sus 40 dias elegidos a mano (el selector subido y vuelto).
+      // Durante el respaldo se marca su dia 1, que lo empieza.
+      render(
+        <ReadingPlanProgressProvider>
+          <Capture />
+        </ReadingPlanProgressProvider>,
+      );
+      await vueltas();
+      await respaldoConEdicion(
+        caso,
+        respaldo(
+          {
+            readingPlanProgress: {
+              'gospels-40': {
+                completedDays: [],
+                startedAt: '',
+                customDuration: 40,
+              },
+            },
+          },
+          {},
+        ),
+        () => plan!.toggleDay('gospels-40', 1),
+      );
+      await vueltas();
+
+      // Sin el inicio de la primera marca, gospels-40 quedaba con el dia 1 y
+      // sin empezar (el ritmo lo daba por no empezado).
+      expect({
+        progreso: JSON.parse(disco('@reading_plan_progress')!),
+        inicio: plan!.getStartedAt('gospels-40'),
+      }).toEqual({
+        progreso: {
+          'gospels-40': {
+            completedDays: [1],
+            startedAt: expect.stringMatching(/^\d{4}-/),
+            customDuration: 40,
+          },
+        },
+        inicio: expect.stringMatching(/^\d{4}-/),
+      });
+    },
+  );
 });
 
 describe('R9-284: ReaderPreferencesContext', () => {
