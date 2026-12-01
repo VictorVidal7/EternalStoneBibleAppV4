@@ -1589,6 +1589,11 @@ export default function PrepTableScreen() {
               account: accountRun,
               synced: syncedFrom(key, saved),
             });
+            // R9-721 vecino (revisor 12) — a pick made on the drafts this
+            // restore replaced is let go: the load that lands next sets the
+            // restored entry's template (stored, or the default), not the
+            // pick over prose that may sit in a section it hides.
+            templateTouchedRef.current = null;
             // R9-721 — the same rule as the focus re-read.
             if (templatePassageRef.current !== key) {
               setTemplate(saved.template ?? DEFAULT_PREP_TEMPLATE);
