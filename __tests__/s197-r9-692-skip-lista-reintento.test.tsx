@@ -352,6 +352,21 @@ describe('R9-692 — el skip y la lista de reintento del primer push', () => {
     return pregunta ? label : aviso ? 'aviso' : 'nada';
   }
 
+  /** Una cuenta de Google nueva: el link de la sesión anónima sale bien. Si
+   *  se le pregunta, responde `label`. */
+  async function nueva(screen: Screen, label: string = JUST_SIGN_IN) {
+    const signIn = tapSignIn();
+    signIn.catch(() => {});
+    await settle();
+    const pregunta = screen.queryByText(JUST_SIGN_IN) !== null;
+    if (pregunta) await answer(screen, label);
+    await act(async () => {
+      await signIn;
+    });
+    await settle();
+    return pregunta ? label : 'nada';
+  }
+
   type Caso = {
     almacen: 'propio' | 'desconocido' | 'deAna' | 'borrado';
     reconocido: boolean;
@@ -795,6 +810,131 @@ describe('R9-692 — el skip y la lista de reintento del primer push', () => {
       enDisco: {marca: ANA, reclamo: null},
       visto: JUST_SIGN_IN,
       suben: [],
+    });
+  }, 60000);
+
+  // S197, carril N6 — el residuo de S3: un almacén de nadie (las dos claves
+  // vacías). Carla entra (primer inicio legítimo: no se le pregunta) y el
+  // disco rechaza su reclamo: no hay marca que borrar. Escribe una nota
+  // privada y sale. En un proceso nuevo entra Beto: el almacén seguía «de
+  // nadie», no se le preguntaba y su primer push subía la nota de Carla.
+  /** El escenario de N6 hasta que el proceso de Carla muere. `rechazadas`:
+   *  las claves que el disco rechaza mientras Carla está. */
+  async function nadieConCarla(rechazadas: string[]) {
+    await AsyncStorage.removeItem(OWNER);
+    const mSet = AsyncStorage.setItem as unknown as jest.Mock;
+    const impl = mSet.getMockImplementation()!;
+    mSet.mockImplementation(async (k: string, v: string) => {
+      if (rechazadas.includes(k)) throw new Error('disco');
+      return impl(k, v);
+    });
+    const screen = launch();
+    await rehydrate();
+    await settle();
+    // Carla es una cuenta nueva: el link convierte la sesión anónima en la
+    // suya (sin colisión, que siempre pregunta).
+    mockCurrentUser = {uid: CARLA, isAnonymous: true};
+    await rehydrate();
+    await settle();
+    mockGoogleId = 'g-carla';
+    const vistoCarla = await nueva(screen);
+    const subenACarla = subidasA(CARLA);
+    const nc = {text: 'privada de Carla', updatedAt: Date.now()};
+    mockLocalNotes.set('note-carla', nc);
+    app.engine!.queueWrite('notes', 'note-carla', nc);
+    await settle();
+    await act(async () => {
+      await app.auth!.signOut();
+    });
+    await settle();
+    mSet.mockImplementation(impl);
+    const enDisco = {
+      marca: await AsyncStorage.getItem(OWNER),
+      reclamo: await AsyncStorage.getItem(`${OWNER}:claiming`),
+      cuentas: await AsyncStorage.getItem(CUENTAS),
+    };
+    kill(screen);
+    return {vistoCarla, subenACarla, enDisco};
+  }
+  const RECLAMO = [OWNER, `${OWNER}:claiming`];
+
+  it.each([
+    ['«Solo iniciar sesión»', JUST_SIGN_IN],
+    ['«Migrar»', MIGRATE],
+  ] as const)(
+    'D9: almacén de nadie, el reclamo de Carla no llega al disco; en un proceso nuevo a Beto (cuenta nueva) se le pregunta, %s',
+    async (_r, respuesta) => {
+      const antes = await nadieConCarla(RECLAMO);
+      // Beto, cuenta nueva también: la sesión anónima de este proceso.
+      mockCurrentUser = {uid: BETO, isAnonymous: true};
+      const screen = launch();
+      await rehydrate();
+      await settle();
+      mockGoogleId = 'g-beto';
+      const marca = mockPushes.length;
+      const visto = await nueva(screen, respuesta);
+      const res = {...antes, visto, suben: subidasA(BETO, marca)};
+      screen.unmount();
+      // Sin la pieza: visto 'nada' y suben las 12 y note-carla a Beto, con
+      // cualquier respuesta (no se pregunta).
+      expect(res).toEqual({
+        vistoCarla: 'nada',
+        subenACarla: TODAS,
+        enDisco: {
+          marca: null,
+          reclamo: null,
+          cuentas: JSON.stringify({'g-carla': CARLA}),
+        },
+        visto: respuesta,
+        suben: respuesta === MIGRATE ? [...TODAS, 'note-carla'] : [],
+      });
+    },
+    60000,
+  );
+
+  // El control de D9: la que vuelve es Carla, la única cuenta que entró aquí.
+  // El almacén es de nadie o suyo: no se le pregunta (R9-268, su primer push
+  // ya pasó) y nada nuevo sube.
+  it('D10 (control de D9): almacén de nadie tras el reclamo rechazado de Carla; en un proceso nuevo vuelve Carla: no se le pregunta', async () => {
+    const antes = await nadieConCarla(RECLAMO);
+    mockCurrentUser = {uid: 'anon-3', isAnonymous: true};
+    const screen = launch();
+    await rehydrate();
+    await settle();
+    mockGoogleId = 'g-carla';
+    const marca = mockPushes.length;
+    const visto = await entra(screen, CARLA, JUST_SIGN_IN);
+    const res = {enDisco: antes.enDisco, visto, suben: subidasA(CARLA, marca)};
+    screen.unmount();
+    expect(res).toEqual({
+      enDisco: {
+        marca: null,
+        reclamo: null,
+        cuentas: JSON.stringify({'g-carla': CARLA}),
+      },
+      visto: 'nada',
+      suben: [],
+    });
+  }, 60000);
+
+  // El límite medido: si el disco rechaza también el registro de cuentas, no
+  // queda rastro y a Beto no se le pregunta (como antes). Solo lo cubriría
+  // que la sesión no escriba filas hasta que el reclamo llegue al disco.
+  it('D11 (límite): el disco rechaza también el registro de cuentas: a Beto no se le pregunta y sube la nota de Carla', async () => {
+    const antes = await nadieConCarla([...RECLAMO, CUENTAS]);
+    mockCurrentUser = {uid: BETO, isAnonymous: true};
+    const screen = launch();
+    await rehydrate();
+    await settle();
+    mockGoogleId = 'g-beto';
+    const marca = mockPushes.length;
+    const visto = await nueva(screen);
+    const res = {enDisco: antes.enDisco, visto, suben: subidasA(BETO, marca)};
+    screen.unmount();
+    expect(res).toEqual({
+      enDisco: {marca: null, reclamo: null, cuentas: null},
+      visto: 'nada',
+      suben: [...TODAS, 'note-carla'],
     });
   }, 60000);
 });

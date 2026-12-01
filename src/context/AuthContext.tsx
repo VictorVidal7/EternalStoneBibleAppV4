@@ -284,6 +284,32 @@ async function knownAccountUid(
   }
 }
 
+/**
+ * R9-692 (S197, N6) — the neighbour S3 left: a store of nobody (neither key
+ * written) whose first account's claim the disk refused, both keys, stayed
+ * nobody's. That account (Carla) wrote rows into it all the same, and in a
+ * new process (no claims in memory) the next new account (Beto) read
+ * «first sign-in, don't ask»: his bulk push took Carla's private note. There
+ * is no marker to remove (S3's trace), and a third key is one more write to a
+ * disk that just refused two. The trace is one already written, after the
+ * claim, by every Google sign-in: this record. Nobody's store and an account
+ * other than `returning` signed in here: someone's whose claim never landed,
+ * an unknown owner, so the sign-in asks. A fresh phone has no record: its
+ * first sign-in still asks nothing; nor does the only account that signed in
+ * here, coming back. Unreadable: asked (in doubt, ask). What it does not
+ * cover: the record refused too, or a sign-in with no Google id.
+ */
+async function signedInHereBefore(returning: string | null): Promise<boolean> {
+  try {
+    for (const uid of (await readGoogleAccountUids()).values()) {
+      if (uid !== returning) return true;
+    }
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 /** After a Google sign-in: `googleId` signed in as `uid` here. */
 function rememberGoogleAccount(
   googleId: string | null,
@@ -699,7 +725,7 @@ export function AuthProvider({children}: AuthProviderProps) {
     // previous owner's notes into the incoming account without a word.
     // R9-158 — unknown (unreadable, or its last claim never reached disk) is
     // another owner's on every branch below: it is neither `null` nor a uid.
-    const previousOwner = await getLocalStoreOwner(storeClaims.current);
+    const diskOwner = await getLocalStoreOwner(storeClaims.current);
     // R9-268 — an account that already made its first push on this phone (or
     // declined it) is not asked «¿Migrar?»: the bulk push runs once per
     // account, so its «Migrar» uploaded nothing, and the text promised it
@@ -709,6 +735,12 @@ export function AuthProvider({children}: AuthProviderProps) {
     // question decides what happens to the edits the engine holds (R9-664).
     const googleId = extractGoogleId(result);
     const returning = await knownAccountUid(googleId);
+    // R9-692 (S197, N6) — a store nobody claimed, after another account
+    // signed in here, is not nobody's: see `signedInHereBefore`.
+    const previousOwner =
+      diskOwner === null && (await signedInHereBefore(returning))
+        ? UNKNOWN_STORE_OWNER
+        : diskOwner;
     const pushOver =
       returning !== null &&
       previousOwner !== UNKNOWN_STORE_OWNER &&
