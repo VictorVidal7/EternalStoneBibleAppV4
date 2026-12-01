@@ -1,6 +1,7 @@
 /**
  * R9-278 — `importBackup` avisa ANTES de escribir las claves de AsyncStorage
- * (el mazo retiene sus escrituras desde ahi; los otros providers no, R9-284)
+ * (el mazo retiene sus escrituras desde ahi, y desde R9-284 el progreso de
+ * lectura, el de los planes y las preferencias del lector; los demas no)
  * y despues, siempre: con el aviso de fin en un `finally`, el que retiene no
  * espera para siempre si algo lanza entre medias.
  *

@@ -175,7 +175,9 @@ export const ReaderPreferencesProvider: React.FC<
     } catch {
       unreadRef.current = true;
       // The disk stays unread with the patch kept: the next change re-reads
-      // and lays it over (R9-413). What was restored is not written over.
+      // and lays it over (R9-413). If that re-read fails too, the effect
+      // writes from memory (R9-212): the object from before the backup,
+      // with the patch, over what was restored.
       if (release) holdingRef.current = false;
       setHydrated(true);
       return false;

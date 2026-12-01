@@ -455,8 +455,10 @@ export function ReadingPlanProgressProvider({children}: {children: ReactNode}) {
           const held = heldRef.current;
           heldRef.current = null;
           // A reload that failed leaves the disk unread (R9-414): the next
-          // writer re-reads, and what changed meanwhile is lost, never what
-          // was restored.
+          // writer re-reads it, and what changed meanwhile is lost. If that
+          // re-read fails too, the writer writes from memory (R9-212): the
+          // maps from before the backup, with what changed, over what was
+          // restored.
           if (!read || !held) return;
           if (held.progress.size > 0) {
             const next = {...progressRef.current};

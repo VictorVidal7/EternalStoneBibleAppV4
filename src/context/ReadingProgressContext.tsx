@@ -117,8 +117,10 @@ export const ReadingProgressProvider: FC<{children: ReactNode}> = ({
           const held = heldRef.current;
           heldRef.current = null;
           // A reload that failed leaves the disk unread (R9-414): the next
-          // update re-reads, and what was read meanwhile is lost, never
-          // what was restored.
+          // update re-reads it, and what was read meanwhile is lost. If that
+          // re-read fails too, the update writes from memory (R9-212): the
+          // map from before the backup, with what was read, over what was
+          // restored.
           if (!read || !held || held.length === 0) return;
           let next = progressRef.current;
           for (const [key, chapter, pct] of held) {
