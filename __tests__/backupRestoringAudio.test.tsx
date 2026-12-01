@@ -101,9 +101,18 @@ let retenerRespaldo: Promise<void> | null = null;
 let respaldoPedido = false;
 let lecturaRetenida: {key: string; p: Promise<void>} | null = null;
 const traza: string[] = [];
+// La proxima lectura de esta clave falla (una vez).
+let falla: string | null = null;
 
 beforeAll(() => {
   AS.multiGet.mockImplementation((keys: string[], cb?: unknown) => {
+    if (falla && keys.includes(falla)) {
+      falla = null;
+      traza.push('falla-lectura');
+      return encolar(async () => {
+        throw new Error('lectura rota');
+      });
+    }
     let retener: Promise<void> | null = null;
     if (lecturaRetenida && keys.includes(lecturaRetenida.key)) {
       retener = lecturaRetenida.p;
@@ -195,6 +204,7 @@ beforeEach(async () => {
   retenerRespaldo = null;
   respaldoPedido = false;
   lecturaRetenida = null;
+  falla = null;
   traza.length = 0;
   __resetBackupRestoredListenersForTests();
   prepAccount.__resetPrepAccountForTests();
@@ -211,7 +221,7 @@ function Capture() {
   return <Text>a</Text>;
 }
 
-async function correr(caso: Caso) {
+async function correr(caso: Caso, fallaRelectura = false) {
   AS.__INTERNAL_MOCK_STORAGE__[KEY] = JSON.stringify(BEFORE);
   render(
     <AudioPlayerProvider>
@@ -255,6 +265,7 @@ async function correr(caso: Caso) {
       editar();
     });
     await vueltas(2);
+    if (fallaRelectura) falla = KEY;
     g.abrir(); // suelta el turno (o el multiSet)
     await vueltas(2);
     traza.push('abre-lectura');
@@ -264,10 +275,20 @@ async function correr(caso: Caso) {
       await imp;
     });
     await vueltas(6);
+    if (fallaRelectura) {
+      // Despues de la recarga que fallo, otra edicion.
+      traza.push('edita');
+      await act(async () => {
+        audio!.setPlaybackSpeed(0.75);
+      });
+      await vueltas(6);
+    }
   }
   return {
     traza: traza
-      .filter(p => /^(edita|pide-respaldo|pide-lectura-retenida)$/.test(p))
+      .filter(p =>
+        /^(edita|pide-respaldo|pide-lectura-retenida|falla-lectura)$/.test(p),
+      )
       .join(' > '),
     pantalla: {
       speed: audio!.state.playbackSpeed,
@@ -308,5 +329,22 @@ it.each(['control', 'multiSet en vuelo', 'turno', 'lectura en vuelo'] as const)(
     });
     // CONTROL: la ventana del caso (orden de pedidos en el modelo serie).
     expect(r.traza).toBe(TRAZA[caso]);
+  },
+);
+
+// R9-284 (N3 del revisor) — la recarga del aviso de fin falla: la retencion
+// se suelta igual, y la edicion siguiente (0.75) llega al disco, sobre lo
+// restaurado. Si no se soltara, retendria para siempre: el disco quedaba en
+// 1 y se perdian 1.5 y 0.75. La pantalla queda con lo de antes (no pudo
+// leer), como en la base.
+it.each(['multiSet en vuelo', 'turno'] as const)(
+  'R9-284: la recarga falla y la edicion siguiente se guarda (%s)',
+  async caso => {
+    const r = await correr(caso, true);
+    expect({traza: r.traza, disco: r.disco}).toEqual({
+      // CONTROL: la ventana del caso, y que la recarga fallo.
+      traza: TRAZA[caso] + ' > falla-lectura > edita',
+      disco: {speed: 0.75, lang: 'en', auto: false, follow: false},
+    });
   },
 );
