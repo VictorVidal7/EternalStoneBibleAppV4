@@ -506,7 +506,11 @@ jest.mock('@react-native-community/netinfo', () => ({
 }));
 
 // Imports AFTER jest.mock so the lazy require captures the mock module.
-import {SyncEngine, cursorStorageKey} from '../src/lib/sync/SyncEngine';
+import {
+  SyncEngine,
+  applyFailsStorageKey,
+  cursorStorageKey,
+} from '../src/lib/sync/SyncEngine';
 import {__resetFirestoreCacheForTests} from '../src/lib/sync/firestore';
 import {__resetNetInfoCacheForTests} from '../src/lib/sync/netinfo';
 import {logger} from '../src/lib/utils/logger';
@@ -849,6 +853,101 @@ describe('R9-595 — un apply que falla siempre no clava el piso para siempre', 
     expect(engine.__getQueueForTests()).toEqual([]);
     await online(engine);
     expect(await nubeDe(uid, 'doc-q')).toBe('R');
+    engine.stop();
+  });
+
+  /** S198 (S5c) — `doc-q` con D en cola (offline) y R, más nueva, en la nube;
+   *  R no se puede aplicar nunca. Tres arranques: apartado. */
+  async function apartadoConEntrada(uid: string) {
+    const T = Date.now() - HOUR;
+    const fixture = makeAdapter({getMaterialFields: () => ['value']});
+    fixture.adapter.applyRemoteUpsert = async (id, data) => {
+      if (id === 'doc-q') throw new Error('disco lleno');
+      fixture.localStore.set(id, data);
+    };
+    const engine = await engineFor(uid, T, fixture);
+    engine.__setOnlineForTests(false);
+    const D = {value: 'D', updatedAt: T + 1 * MIN};
+    fixture.localStore.set('doc-q', D as unknown as SyncEntity<TestEntity>);
+    engine.queueWrite('test', 'doc-q', D);
+    await settle();
+    fireRemote(uid, [
+      modified('doc-q', {value: 'R', updatedAt: T + 2 * MIN}),
+      modified('doc-b', {value: 'b', updatedAt: T + 40 * MIN}),
+    ]);
+    await settle();
+    for (let i = 0; i < 3; i++) {
+      engine.stop();
+      await engine.start(uid);
+      await drain();
+      engine.__setOnlineForTests(false);
+    }
+    return {engine, fixture};
+  }
+
+  const borradoDuro = (id: string) => ({
+    type: 'removed',
+    doc: {id, exists: false, data: () => undefined},
+  });
+
+  it('S198: el doc apartado borrado en la nube NO resucita por la entrada vieja que esperaba; la entrada sale con aviso y la copia local queda', async () => {
+    const uid = 'uid-595-resucita';
+    const {engine, fixture} = await apartadoConEntrada(uid);
+    expect(
+      await AsyncStorage.getItem(applyFailsStorageKey('test', uid)),
+    ).toContain('"parked":true');
+    expect(await nubeDe(uid, 'doc-q')).toBe('R');
+    // Con la app cerrada, la nube borra el doc (borrado duro, sin lápida).
+    engine.stop();
+    fireRemote(uid, [borradoDuro('doc-q')]);
+    await engine.start(uid);
+    await drain();
+    await online(engine);
+    expect(await nubeDe(uid, 'doc-q')).toBeNull();
+    expect(engine.__getQueueForTests()).toEqual([]);
+    expect(engine.getState().pendingWrites).toBe(0);
+    // R9-33: el cambio nunca llega a la nube, y Ajustes lo dice.
+    expect(engine.getState().droppedWrites).toBe(1);
+    // La copia local del usuario queda (como un doc borrado con la app
+    // cerrada, R9-164).
+    expect(fixture.localStore.get('doc-q')?.value).toBe('D');
+    expect(
+      await AsyncStorage.getItem(applyFailsStorageKey('test', uid)),
+    ).toBeNull();
+    // Ya no está apartado: el próximo arranque no lo lee más.
+    engine.stop();
+    const leidas = lecturas(uid, 'doc-q');
+    await engine.start(uid);
+    await drain();
+    await online(engine);
+    expect(lecturas(uid, 'doc-q')).toBe(leidas);
+    expect(await nubeDe(uid, 'doc-q')).toBeNull();
+    engine.stop();
+  });
+
+  it('S198: retenido (primer fallo) y borrado en vivo en la nube: la entrada vieja que esperaba no lo resucita', async () => {
+    const uid = 'uid-595-resucita-vivo';
+    const T = Date.now() - HOUR;
+    const fixture = makeAdapter({getMaterialFields: () => ['value']});
+    fixture.adapter.applyRemoteUpsert = async () => {
+      throw new Error('disco lleno');
+    };
+    const engine = await engineFor(uid, T, fixture);
+    engine.__setOnlineForTests(false);
+    const D = {value: 'D', updatedAt: T + 60_000};
+    fixture.localStore.set('doc-q', D as unknown as SyncEntity<TestEntity>);
+    engine.queueWrite('test', 'doc-q', D);
+    await settle();
+    fireRemote(uid, [modified('doc-q', {value: 'R', updatedAt: T + 120_000})]);
+    await settle();
+    // El listener sigue puesto: el borrado llega como `removed`.
+    fireRemote(uid, [borradoDuro('doc-q')]);
+    await drain();
+    await online(engine);
+    expect(await nubeDe(uid, 'doc-q')).toBeNull();
+    expect(engine.__getQueueForTests()).toEqual([]);
+    expect(engine.getState().pendingWrites).toBe(0);
+    expect(engine.getState().droppedWrites).toBe(1);
     engine.stop();
   });
 

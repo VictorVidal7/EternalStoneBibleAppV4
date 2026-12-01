@@ -3060,6 +3060,10 @@ export class SyncEngine {
     let unsettledChanged = false;
     // R9-595 — the docs this batch set aside, with the copy that failed.
     const parkedNow: Array<[string, unknown]> = [];
+    // S198 (R9-595) — this batch dropped a write that lost to a copy the
+    // cloud then deleted (see below): the queue reaches disk before the
+    // record of that copy leaves it.
+    let queueDropped = false;
     const hold = (
       id: string,
       updatedAt: unknown,
@@ -3368,7 +3372,23 @@ export class SyncEngine {
             // ever come back to settle it.
             settle(id);
             // R9-595 — read, and gone from the cloud: nothing left to apply.
-            if (current) this.forgetApplyFailure(adapter.collection, id);
+            if (current) {
+              // S198 — a write that waited for the copy that failed (see
+              // `losesToUnapplied`) lost to it: LWW took that copy, and the
+              // cloud deleted it after. Freed with the record, it went up and
+              // revived the deleted doc with an old version. It leaves the
+              // queue, as when that copy applies (R9-126 option C), and the
+              // give-up counter says so (R9-33): it never reaches the cloud.
+              if (this.queuedLosesToUnapplied(uid, adapter.collection, id)) {
+                const failed = this.applyFails.get(adapter.collection)?.get(id);
+                this.dropQueuedOlderThan(adapter.collection, id, {
+                  updatedAt: failed?.at,
+                });
+                queueDropped = true;
+                void this.recordDroppedWrite();
+              }
+              this.forgetApplyFailure(adapter.collection, id);
+            }
             continue;
           }
           // Still there: a change like any other, with the doc as it is NOW —
@@ -3506,7 +3526,8 @@ export class SyncEngine {
       // applied (`theirsApplied`) reach disk before the cursor moves past
       // them: their redelivery does not note them again. One write per batch.
       // Not with the queue unread (see `dropQueuedOlderThan`).
-      if (this.marksDirty && !this.queueUnread) {
+      // S198 (R9-595) — and the queue without a write `queueDropped` took out.
+      if ((this.marksDirty || queueDropped) && !this.queueUnread) {
         await this.persistQueue();
         if (!isCurrent()) return;
       }
