@@ -109,12 +109,15 @@ export function AppContent() {
   // by `initializeApp`/`isLoading`): expo-font's web loader forces an eager
   // fetch the instant `Font.loadAsync` runs for a family (see fontAssets.ts's
   // doc comment), so this used to be `await loadReaderFonts()` inside
-  // `initializeApp` — blocking first paint on ~3.58MB of font downloads for
-  // faces the web reader doesn't even apply visually yet. This mirrors
-  // native's fire-and-forget background `Promise.all` in `app/_layout.tsx`.
-  // The other 8 families stay untouched (never fetched) until a future
-  // font-picker UI calls `loadFontFamily` again for whichever one the user
-  // switches to.
+  // `initializeApp` — blocking first paint on ~3.58MB of font downloads, most
+  // of them faces the user never picked. This mirrors native's
+  // fire-and-forget background `Promise.all` in `app/_layout.tsx`. The web
+  // reader (`app/(tabs)/verse/[book]/[chapter].web.tsx`) applies the active
+  // family to verse text and verse number, and its header button opens
+  // `ReaderPreferencesSheet` to pick another one. Picking one changes
+  // `readerPreferences.fontFamily`, which re-runs this effect, so the newly
+  // picked family is fetched only then; families never picked are never
+  // fetched.
   useEffect(() => {
     if (!readerPrefsHydrated) return;
     void loadFontFamily(readerPreferences.fontFamily).catch(() => undefined);
