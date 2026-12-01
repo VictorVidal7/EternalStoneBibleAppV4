@@ -17295,9 +17295,190 @@ describe('R9-705 — una lectura local del arranque que no vuelve: el arranque q
     });
     e.stop();
   });
+
+  // S198 (revisor de S6c, Q5-Q7) — la cola ilegible (R9-212) con una lectura
+  // que el plazo dejó en camino. Una relectura que falla con una edición
+  // esperando escribía la cola desde memoria, aunque otra lectura de la cola
+  // siguiera en camino: la entrada de disco salía sin subir, y la lectura en
+  // camino, al volver bien, se descartaba. En 73a7c6f9 (sin plazo) subía.
+  /** Las lecturas de la cola, por número (1-based): `fallar` rechaza,
+   *  `colgar` no vuelve nunca, `retener` vuelve con `soltar` (con lo que había
+   *  en disco al pedirla); `resto` dice qué hacen las demás. */
+  const lecturasDeCola = (o: {
+    fallar?: number[];
+    colgar?: number[];
+    retener?: number[];
+    resto: 'leer' | 'fallar';
+  }) => {
+    let pedidas = 0;
+    const soltar: Array<() => Promise<void>> = [];
+    getItemMock.mockImplementation((k: string, ...rest: unknown[]) => {
+      if (k !== QUEUE) return realGet(k, ...rest);
+      pedidas += 1;
+      if (o.colgar?.includes(pedidas)) return new Promise(() => {});
+      if (o.retener?.includes(pedidas)) {
+        const leido = realGet(k, ...rest) as Promise<string | null>;
+        return new Promise(resolve => {
+          soltar.push(async () => resolve(await leido));
+        });
+      }
+      if (o.fallar?.includes(pedidas) || o.resto === 'fallar') {
+        return Promise.reject(new Error('ilegible'));
+      }
+      return realGet(k, ...rest);
+    });
+    return {pedidas: () => pedidas, soltar: () => soltar.shift()!()};
+  };
+  const disco = async () =>
+    (JSON.parse((await realGet(QUEUE)) as string) as PendingWrite[])
+      .map(q => q.id)
+      .sort();
+  const escritaDeMemoria = () =>
+    loggerErrorSpy.mock.calls.some(
+      ([m]) =>
+        m ===
+        'SyncEngine: the queue on disk could not be read, it is written without its entries',
+    );
+  /** Arranca con la cola de `sembrar`, edita n2 y deja pasar el plazo y el
+   *  reintento del arranque. */
+  const arrancarConPlazo = async (uid: string) => {
+    const {adapter, localStore} = await sembrar(uid);
+    loggerErrorSpy.mockClear();
+    const e = new SyncEngine();
+    e.register(adapter);
+    void e.start(uid);
+    await drain();
+    editar(e, localStore);
+    await drain();
+    await jest.advanceTimersByTimeAsync(START_READ_TIMEOUT_MS);
+    await jest.advanceTimersByTimeAsync(START_RETRY_BASE_DELAY_MS);
+    await drain();
+    await drain();
+    return {e, localStore};
+  };
+
+  it('la cola: falla la 1.ª lectura, la relectura del arranque tarda, la del reintento falla con la edición esperando: no se escribe de memoria, y la tardía, al volver, se une', async () => {
+    plazosFalsos();
+    const uid = 'uid-705-q7';
+    // Todas fallan menos la 2.ª (la relectura del arranque), que tarda.
+    const lecturas = lecturasDeCola({retener: [2], resto: 'fallar'});
+    const {e} = await arrancarConPlazo(uid);
+    const antes = {
+      subidas: subidas(uid),
+      disco: await disco(),
+      deMemoria: escritaDeMemoria(),
+    };
+    await lecturas.soltar();
+    await drain();
+    await drain();
+    await e.__flushForTests();
+    await drain();
+    expect({
+      antes,
+      subidas: subidas(uid),
+      cola: e.__getQueueForTests().map(q => q.id),
+      disco: await disco(),
+      deMemoria: escritaDeMemoria(),
+    }).toEqual({
+      // Sin el arreglo: disco [] y escrita de memoria; n1 no sube nunca.
+      antes: {subidas: ['n2=editada'], disco: ['n1'], deMemoria: false},
+      subidas: ['n1=en cola', 'n2=editada'],
+      cola: [],
+      disco: [],
+      deMemoria: false,
+    });
+    e.stop();
+  });
+
+  it.each([
+    ['las siguientes se leen: la próxima escritura la une', 'leer' as const],
+    [
+      'las siguientes fallan también: lo editado sube, la cola no se escribe',
+      'fallar' as const,
+    ],
+  ])(
+    'la cola: falla la 1.ª, la relectura del arranque no vuelve nunca, la del reintento falla con la edición esperando; %s',
+    async (_t, resto) => {
+      plazosFalsos();
+      const uid = `uid-705-q5-${resto}`;
+      const lecturas = lecturasDeCola({fallar: [1, 3], colgar: [2], resto});
+      const {e} = await arrancarConPlazo(uid);
+      await e.__flushForTests();
+      await drain();
+      expect({
+        pedidas: lecturas.pedidas() > 3,
+        subidas: subidas(uid),
+        cola: e.__getQueueForTests().map(q => q.id),
+        disco: await disco(),
+        deMemoria: escritaDeMemoria(),
+      }).toEqual(
+        // Sin el arreglo, los dos: n2 sube, disco [] y escrita de memoria (n1
+        // sale sin subir).
+        resto === 'leer'
+          ? {
+              pedidas: true,
+              subidas: ['n1=en cola', 'n2=editada'],
+              cola: [],
+              disco: [],
+              deMemoria: false,
+            }
+          : {
+              // Lo que se resigna: con una lectura que no vuelve, la cola
+              // queda sin escribir (n1 en disco, n2 solo en la nube).
+              pedidas: true,
+              subidas: ['n2=editada'],
+              cola: [],
+              disco: ['n1'],
+              deMemoria: false,
+            },
+      );
+      e.stop();
+    },
+  );
+
+  it('CONTROL (R9-212 / R9-258, como antes): falla la 1.ª y falla la relectura del arranque con la edición esperando: se escribe de memoria', async () => {
+    const uid = 'uid-705-q6';
+    const {adapter, localStore} = await sembrar(uid);
+    loggerErrorSpy.mockClear();
+    let pedidas = 0;
+    let fallar: (() => void) | null = null;
+    getItemMock.mockImplementation((k: string, ...rest: unknown[]) => {
+      if (k !== QUEUE) return realGet(k, ...rest);
+      pedidas += 1;
+      if (pedidas === 1) return Promise.reject(new Error('ilegible'));
+      if (pedidas === 2) {
+        return new Promise((_r, reject) => {
+          fallar = () => reject(new Error('ilegible'));
+        });
+      }
+      return realGet(k, ...rest);
+    });
+    const e = new SyncEngine();
+    e.register(adapter);
+    void e.start(uid);
+    await drain();
+    editar(e, localStore);
+    await drain();
+    fallar!();
+    await drain();
+    await drain();
+    await drain();
+    expect({
+      pedidas,
+      subidas: subidas(uid),
+      disco: await disco(),
+      deMemoria: escritaDeMemoria(),
+    }).toEqual({
+      pedidas: 2,
+      subidas: ['n2=editada'],
+      disco: [],
+      deMemoria: true,
+    });
+    e.stop();
+  });
 });
 
-describe('R9-597 / R9-598 — el bulk push: su salto no se gasta sin escribirse, y no corre en la sesión de otra cuenta', () => {
+describe('R9-597 / R9-598— el bulk push: su salto no se gasta sin escribirse, y no corre en la sesión de otra cuenta', () => {
   async function settle(): Promise<void> {
     for (let i = 0; i < 8; i++) await flush();
   }

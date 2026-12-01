@@ -671,6 +671,9 @@ export class SyncEngine {
   private queueRereading: Promise<void> | null = null;
   /** R9-212 — a write waits for that read (see `queueUnread`). */
   private queueWaiting = false;
+  /** R9-705 — reads of the queue on their way, first ones and reads again
+   *  (see `readQueueAgain`). */
+  private queueReads = 0;
   /**
    * R9-212 — uid + `suppressKey` of each doc whose local copy this process
    * changed while the queue was not read yet (R9-254: the first read on its
@@ -2083,7 +2086,7 @@ export class SyncEngine {
     let raw: string | null = null;
     let failed = false;
     try {
-      raw = await AsyncStorage.getItem(QUEUE_STORAGE_KEY);
+      raw = await this.getQueueRaw();
     } catch (err) {
       logger.warn('SyncEngine: failed to hydrate queue', {
         component: 'SyncEngine',
@@ -2173,6 +2176,17 @@ export class SyncEngine {
     if (this.marksDirty && !this.queueUnread) void this.persistQueue();
   }
 
+  /** R9-705 — the read of the queue on disk, counted while on its way (see
+   *  `readQueueAgain`). */
+  private async getQueueRaw(): Promise<string | null> {
+    this.queueReads += 1;
+    try {
+      return await AsyncStorage.getItem(QUEUE_STORAGE_KEY);
+    } finally {
+      this.queueReads -= 1;
+    }
+  }
+
   /** R9-212 — see `queueUnread`. One read at a time, whoever asks. */
   private rereadQueue(): Promise<void> {
     if (!this.queueRereading) {
@@ -2196,11 +2210,15 @@ export class SyncEngine {
   private async readQueueAgain(): Promise<void> {
     let raw: string | null;
     try {
-      raw = await AsyncStorage.getItem(QUEUE_STORAGE_KEY);
+      raw = await this.getQueueRaw();
     } catch (err) {
       // R9-705 — another read of it was back first (see `readAtStart`).
       if (!this.queueUnread) return;
-      if (!this.queueWaiting) {
+      // R9-705 — or one is still on its way (a read the deadline of `start()`
+      // gave up on, see `readAtStart`): it may come back with the entries,
+      // and joins then (the disk still holds them: nothing wrote the queue).
+      // Written from memory now, they were lost, and that read dropped.
+      if (!this.queueWaiting || this.queueReads > 0) {
         logger.warn('SyncEngine: failed to read the queue again', {
           component: 'SyncEngine',
           error: err instanceof Error ? err.message : String(err),
