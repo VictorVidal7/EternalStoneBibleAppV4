@@ -856,6 +856,62 @@ describe('R9-595 — un apply que falla siempre no clava el piso para siempre', 
     engine.stop();
   });
 
+  it('S198: si la lista de apartados no llega al disco, el doc sigue retenido (el piso no lo pasa) y se aparta cuando el disco responde', async () => {
+    const uid = 'uid-595-guardado';
+    const T = Date.now() - 2 * HOUR;
+    const fixture = makeAdapter();
+    fixture.adapter.applyRemoteUpsert = async (id, data) => {
+      if (id === 'doc-old') throw new Error('database is locked');
+      fixture.localStore.set(id, data);
+    };
+    const engine = await engineFor(uid, T, fixture);
+    fireRemote(uid, [
+      modified('doc-old', {value: 'viejo', updatedAt: T + 1 * MIN}),
+      modified('doc-a', {value: 'a', updatedAt: T + 20 * MIN}),
+      modified('doc-b', {value: 'b', updatedAt: T + 40 * MIN}),
+    ]);
+    await drain();
+    const attach = async () => {
+      engine.stop();
+      const antes = mockDelivered.length;
+      await engine.start(uid);
+      await drain();
+      return mockDelivered
+        .slice(antes)
+        .filter(d => d.via === 'attach')
+        .map(d => d.id)
+        .sort();
+    };
+    // Segundo fallo: la cuenta (2) llega al disco.
+    expect(await attach()).toEqual(['doc-a', 'doc-b', 'doc-old']);
+    // El tercero lo apartaría, pero la lista no se puede escribir.
+    const setItem = AsyncStorage.setItem as unknown as jest.Mock;
+    const real = setItem.getMockImplementation()!;
+    setItem.mockImplementation(async (k: string, ...rest: unknown[]) => {
+      if (k.startsWith('@sync_applyfail_')) throw new Error('io');
+      return real(k, ...rest);
+    });
+    try {
+      expect(await attach()).toEqual(['doc-a', 'doc-b', 'doc-old']);
+      expect(
+        loggerWarnSpy.mock.calls.some(c =>
+          String(c[0]).includes('failed to persist the docs that fail'),
+        ),
+      ).toBe(true);
+      // Retenido: el piso no lo pasó, y el próximo attach lo entrega otra vez.
+      expect(await attach()).toEqual(['doc-a', 'doc-b', 'doc-old']);
+    } finally {
+      setItem.mockImplementation(real);
+    }
+    // El disco responde: ahora sí se aparta, y el piso lo pasa.
+    expect(await attach()).toEqual(['doc-a', 'doc-b', 'doc-old']);
+    expect(
+      await AsyncStorage.getItem(applyFailsStorageKey('test', uid)),
+    ).toContain('"parked":true');
+    expect(await attach()).toEqual(['doc-b']);
+    engine.stop();
+  });
+
   /** S198 (S5c) — `doc-q` con D en cola (offline) y R, más nueva, en la nube;
    *  R no se puede aplicar nunca. Tres arranques: apartado. */
   async function apartadoConEntrada(uid: string) {
