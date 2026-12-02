@@ -9548,9 +9548,12 @@ describe('R9-124 — un `removed` de la query filtrada no es un borrado', () => 
   // R9-213 — R llega y espera la cadena; W2 se escribe, sube y se confirma;
   // al soltar, R se compara con W2 y abre el conflicto. La nube tiene W2, no
   // R. 'despues' es el control: R llega DESPUES del ack de W2, y la nube
-  // tiene R (keepTheirs no sube nada).
-  for (const variante of ['antes', 'despues'] as const) {
-    it(`R9-213: keepTheirs contra una copia local que el servidor ya tomo ${variante === 'antes' ? 'sube «lo suyo»: el telefono y la nube quedan iguales' : '(control: R llega tras el ack) no sube nada'}`, async () => {
+  // tiene R (keepTheirs no sube nada). S200 (carril Q, #5 de revS):
+  // 'despues' entrega R dos veces (el eco del `set` y la del otro), y la
+  // segunda borra la marca del conflicto en memoria: quedaba verde anotando
+  // SIEMPRE. 'una' la entrega una sola vez.
+  for (const variante of ['antes', 'despues', 'una'] as const) {
+    it(`R9-213: keepTheirs contra una copia local que el servidor ya tomo ${variante === 'antes' ? 'sube «lo suyo»: el telefono y la nube quedan iguales' : variante === 'despues' ? '(control: R llega tras el ack) no sube nada' : '(control: R llega tras el ack, una sola entrega) no sube nada'}`, async () => {
       const uid = `uid-213-${variante}`;
       const T = Date.now() - HOUR;
       const {engine, localStore, adapter} = await engineFor(uid, T);
@@ -9580,6 +9583,11 @@ describe('R9-124 — un `removed` de la query filtrada no es un borrado', () => 
         write(uid, 'docB', R);
         await flush();
       }
+      const entregasAntes = mockDelivered.filter(d => d.id === 'docB').length;
+      if (variante === 'una') {
+        write(uid, 'docB', R);
+        await flush();
+      }
       const antesDeSoltar = {
         cola: engine.__getQueueForTests().map(q => q.id), // CONTROL: W2 confirmada
         nube: await nubeDe(uid, 'docB'),
@@ -9589,6 +9597,8 @@ describe('R9-124 — un `removed` de la query filtrada no es un borrado', () => 
       await settle();
       await settle();
       const conflictos = parejas(engine);
+      const entregasR =
+        mockDelivered.filter(d => d.id === 'docB').length - entregasAntes;
       await engine.resolveConflict('test__docB', 'keepTheirs');
       await settle();
       await engine.__flushForTests();
@@ -9617,6 +9627,16 @@ describe('R9-124 — un `removed` de la query filtrada no es un borrado', () => 
             .filter(s => s.id === 'docB')
             .map(s => (s.data as Data).value),
         ).toEqual(['w2', 'r']);
+      }
+      if (variante === 'una') {
+        // R llega una vez; con la nube ya en R, keepTheirs no sube nada.
+        // Anotando siempre, subía R re-sellada: ['w2', 'r'].
+        expect({
+          entregasR,
+          subidas: mockDocSets
+            .filter(s => s.id === 'docB')
+            .map(s => (s.data as Data).value),
+        }).toEqual({entregasR: 1, subidas: ['w2']});
       }
       engine.stop();
     });
