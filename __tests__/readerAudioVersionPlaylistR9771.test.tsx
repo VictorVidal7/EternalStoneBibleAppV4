@@ -348,4 +348,63 @@ describe('R9-771 — the version re-sync leaves a playing list alone', () => {
     expect(engineRef()).toBe('John 3:16');
     r.unmount();
   });
+
+  /** Queue `list` as a playlist, voice its verse `at`, and let it speak. */
+  async function playList(
+    r: ReturnType<typeof render>,
+    list: {book: string; chapter: number; verse: number; text: string}[],
+    at: number,
+  ) {
+    act(() => engine!.loadChapter(list, {mode: 'playlist', label: 'Día 1'}));
+    act(() => engine!.goToVerse(at));
+    act(() => {
+      engine!.play();
+    });
+    await letItSpeak();
+    await settle(r);
+    expect(engine!.queueInfo.mode).toBe('playlist');
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
+  }
+
+  // A list that IS this chapter whole (a plan day of one reading, `plan/[id]`
+  // queues it as a playlist) is "this chapter": the voice follows the version
+  // as before, or it would narrate RVR1960 under the WEB text (Sprint 102).
+  it('a list that is Juan 3 whole (a plan day) still re-syncs to WEB, on the same verse', async () => {
+    const r = await openOn(RVR);
+    const whole = Array.from({length: 36}, (_, i) => ({
+      book: 'Juan',
+      chapter: 3,
+      verse: i + 1,
+      text: `rvr ${i + 1}`,
+    }));
+    await playList(r, whole, 15);
+
+    await switchTo(r, WEB);
+    expect(engine!.state.contentVersionId).toBe('WEB');
+    expect(engineRef()).toBe('John 3:16');
+    expect(engine!.state.isPlaying).toBe(true);
+    r.unmount();
+  });
+
+  // A list of a few verses of this chapter is not "this chapter": loading
+  // the chapter would turn two verses into thirty-six.
+  it('[Juan 3:16, Juan 3:17] stays a list of two', async () => {
+    const r = await openOn(RVR);
+    await playList(
+      r,
+      [
+        {book: 'Juan', chapter: 3, verse: 16, text: 'rvr 16'},
+        {book: 'Juan', chapter: 3, verse: 17, text: 'rvr 17'},
+      ],
+      1,
+    );
+
+    await switchTo(r, WEB);
+    expect(engine!.queueInfo).toEqual({mode: 'playlist', label: 'Día 1'});
+    expect(
+      engine!.verses.map(v => `${v.book} ${v.chapter}:${v.verse}`),
+    ).toEqual(['Juan 3:16', 'Juan 3:17']);
+    expect(engineRef()).toBe('Juan 3:17');
+    r.unmount();
+  });
 });

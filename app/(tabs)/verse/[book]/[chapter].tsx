@@ -1513,8 +1513,22 @@ export default function VerseReadingScreen() {
     }
     // A LIST is the user's own queue (R9-771): its first verse can be in this
     // chapter ([Juan 3:16, Romanos 8:28]), which reads as "bound", but loading
-    // the chapter would replace it. Leave a playing list alone.
-    if (audioQueueInfo.mode === 'playlist') return;
+    // the chapter would replace it. Leave a playing list alone, unless it IS
+    // this chapter whole (a plan day of one reading): every verse in this
+    // chapter, from its first verse to its last.
+    if (
+      audioQueueInfo.mode === 'playlist' &&
+      !(
+        audioEngineVerses.every(v =>
+          sameChapterLocation(chapterLocationFromVerse(v), displayedLocation),
+        ) &&
+        audioEngineVerses[0]?.verse === verses[0]?.verse &&
+        audioEngineVerses[audioEngineVerses.length - 1]?.verse ===
+          verses[verses.length - 1]?.verse
+      )
+    ) {
+      return;
+    }
     const syncKey = `${displayedLocation?.bookId}/${chapterNum}/${selectedVersion.id}`;
     if (audioVersionResyncRef.current === syncKey) return;
     audioVersionResyncRef.current = syncKey;
