@@ -529,6 +529,21 @@ describe('R9-798 W1 — a tap between a load and the deferred play', () => {
     r.unmount();
   });
 
+  // The relocated branch counts a pending deferred play as playing too
+  // (revisor revL3, S202, P7): RVR1960 16:26 → KJV (same chapter, its play
+  // still deferred) → WEB (relocated to 14:25) inside 100 ms ended silent
+  // without it (their mutation M3).
+  it('RVR1960 16:26 → KJV → WEB (relocated) before the deferred play: 14:25 once', async () => {
+    const {r} = await playingAt(26);
+    await switchTo(r, KJV);
+    expect(deferred.size).toBe(1);
+    await switchTo(r, WEB);
+    await runDeferred();
+    await settle(r);
+    expect(spoken()).toEqual(['web 14:25']);
+    r.unmount();
+  });
+
   it('a re-sync while the verse is still starting resumes in the new version', async () => {
     const {r} = await playingAt(3);
     act(() => {
