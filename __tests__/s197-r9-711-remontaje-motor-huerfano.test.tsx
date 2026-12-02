@@ -141,7 +141,7 @@ import {
   SyncEngineProvider,
   useSyncEngine,
 } from '../src/context/SyncEngineContext';
-import {getSyncEngine, type SyncEngine} from '../src/lib/sync';
+import {getSyncEngine, SyncEngine} from '../src/lib/sync';
 
 const errSpy = jest.spyOn(logger, 'error').mockImplementation(() => {});
 jest.spyOn(logger, 'warn').mockImplementation(() => {});
@@ -490,4 +490,103 @@ it('R9-711: el mismo provider montado otra vez (StrictMode) vuelve a arrancar su
     disk: ['fav-strict'],
   });
   r.unmount();
+});
+
+// R9-761 (S198, revisores S2x y S2xc) — la guarda de R9-711 miraba solo el
+// motor desmontado (`disposed`) y que hubiera otro CREADO.
+
+it('R9-761 Q2: con el árbol nuevo montado y el viejo sin desmontar, el push del viejo que vuelve no saca de la cola la edición del motor nuevo', async () => {
+  const {first, push} = await firstTreeWithPushInFlight();
+  const {second} = await secondTreeQueuesWrite();
+  // El servidor toma, tarde, el push del motor viejo, todavía montado.
+  await act(async () => {
+    push.release();
+  });
+  await settle();
+  const disk = await queuedIds();
+  first.unmount();
+  await settle();
+  // Pre-fix: el viejo no estaba `disposed`, escribía su cola (sin
+  // fav-nueva) sobre la del nuevo: el disco quedaba en [].
+  expect({disk, trasDesmontar: await queuedIds()}).toEqual({
+    disk: expect.arrayContaining(['fav-nueva']),
+    trasDesmontar: expect.arrayContaining(['fav-nueva']),
+  });
+  second.unmount();
+});
+
+it('R9-761 P1b: una edición que llega al motor del árbol desmontado con el nuevo ya montado, antes de que lea el disco, llega al disco y el motor nuevo la sube', async () => {
+  const sets = {n: 0};
+  mockSet = () => {
+    sets.n += 1;
+    return new Promise<void>(() => {});
+  };
+  const first = render(fullTree());
+  await authEvent(mockCurrentUser);
+  await settle();
+  // La pantalla del capítulo: `const engine = getSyncEngine()` y un await.
+  const captured = getSyncEngine()!;
+  engines.push(captured);
+  // El árbol nuevo se monta (su motor es la instancia) sin sesión todavía:
+  // no leyó la cola.
+  mockAuthListeners.length = 0;
+  const ana = mockCurrentUser;
+  mockCurrentUser = null;
+  const second = render(fullTree());
+  await settle();
+  const instanciaNueva = getSyncEngine() !== captured; // CONTROL
+  first.unmount();
+  await settle();
+  act(() => {
+    captured.queueWrite('favorites', 'fav-tarde', {
+      id: 'fav-tarde',
+      updatedAt: 3000,
+    });
+  });
+  await settle();
+  const diskTrasEdicion = await queuedIds();
+  await authEvent(ana);
+  await settle();
+  const newEngine = app.engine!;
+  engines.push(newEngine);
+  // Pre-fix: con otro motor creado, el viejo `disposed` no escribía nada: la
+  // edición quedaba en su memoria, y el nuevo no la tenía.
+  expect({
+    instanciaNueva,
+    diskTrasEdicion,
+    pending: newEngine.getState().pendingWrites,
+    pushes: sets.n,
+  }).toEqual({
+    instanciaNueva: true,
+    diskTrasEdicion: ['fav-tarde'],
+    pending: 1,
+    pushes: 1,
+  });
+  second.unmount();
+});
+
+it('R9-761 control: un motor creado y nunca montado (un render que React tiró) no calla al motor vivo, ni aunque lea el disco', async () => {
+  mockSet = () => new Promise<void>(() => {});
+  const first = render(fullTree());
+  await authEvent(mockCurrentUser);
+  await settle();
+  const live = app.engine!;
+  engines.push(live);
+  const thrownAway = new SyncEngine();
+  engines.push(thrownAway);
+  // Sin provider, como cada motor de SyncEngine.test.ts: su `start()` lee la
+  // cola del disco.
+  await act(async () => {
+    await thrownAway.start(ANA);
+  });
+  await settle();
+  thrownAway.stop();
+  act(() => {
+    live.queueWrite('favorites', 'fav-viva', {id: 'fav-viva', updatedAt: 8000});
+  });
+  await settle();
+  expect({instance: getSyncEngine() === live, disk: await queuedIds()}).toEqual(
+    {instance: true, disk: ['fav-viva']},
+  );
+  first.unmount();
 });

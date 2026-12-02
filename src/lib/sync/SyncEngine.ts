@@ -594,6 +594,9 @@ export interface QueuedRestore {
 
 /** R9-711 — engines created in this JS process (see `SyncEngine.disposed`). */
 let enginesCreated = 0;
+/** R9-761 — the newest engine (its `createdAs`) that mounted and issued a
+ *  read of the queue on disk (see `SyncEngine.mounted`); 0 for none. */
+let newestQueueReader = 0;
 
 export class SyncEngine {
   /** R9-711 — this engine's place among those created (see `disposed`). */
@@ -609,17 +612,35 @@ export class SyncEngine {
   /**
    * R9-711 — set by `dispose()` (its `SyncEngineProvider` unmounted: the
    * Activity is recreated and the app mounts again in the same JS process,
-   * with a new provider and a new engine). Once a newer engine was created,
-   * `persistQueue` writes nothing: the queue key is shared, and a push of this
-   * engine that came back after the unmount wrote its own queue over the new
-   * engine's. Until then this one still writes (a write that reaches it late,
-   * from a caller that captured it, or deferred past the unmount): no engine
-   * read the disk after it, and the next one reads what it wrote (AsyncStorage
-   * runs its calls in order). And `start()` does nothing (it would open the
-   * listeners again).
+   * with a new provider and a new engine). `start()` does nothing (it would
+   * open the listeners again). What it writes to disk after that: see
+   * `mounted`.
    * `revive()` clears it (the same provider mounts again: Fast Refresh).
    */
   private disposed = false;
+  /**
+   * R9-761 — whether this engine mounted (`revive()`, from its provider's
+   * effect) and issued a read of the queue on disk (`getQueueRaw`). Once a
+   * NEWER engine has done both (`newestQueueReader`), `persistQueue` here
+   * writes nothing: the queue key is shared, and a push of this engine that
+   * came back wrote its own queue over the newer engine's. That was so after
+   * the unmount (R9-711), and also with the new tree mounted and the old one
+   * not unmounted yet (Q2): the edit queued on the new engine left the disk.
+   * Until then this one still writes, unmounted too (a write that reaches it
+   * late, from a caller that captured it, or deferred past the unmount): no
+   * engine read the disk after it, and the next one reads what it wrote
+   * (AsyncStorage runs its calls in order; the newer engine reads the queue
+   * before its marks and own stamps, and never writes the queue before it
+   * read it, R9-254). Before, a newer engine only CREATED stopped it, and a
+   * write that reached this one before the newer engine read the disk stayed
+   * in this engine's memory (P1b). An engine created and never mounted (a
+   * render React threw away) neither reads nor stops anyone. The limit: a
+   * write that reaches this engine after the newer one read the disk stays
+   * in this engine's memory only; its row is kept on the device, and the
+   * cloud gets it when that doc is written again.
+   */
+  private mounted = false;
+  private queueReadIssued = false;
   private queue: PendingWrite[] = [];
   private queueHydrated = false;
   /** R9-705 — a local read of `start()` did not come back in time: the start
@@ -1430,19 +1451,19 @@ export class SyncEngine {
   /**
    * R9-711 — the provider that owns this engine unmounted. `stop()` closes the
    * listeners, the periodic flush and NetInfo, and `start()` does nothing
-   * until `revive()`. The queue (see `disposed`): until a newer engine is
-   * created, this one still writes it, and the next engine reads it. After
-   * that it writes nothing. What was queued before is on disk (each write was
-   * issued as the queue changed); a push of it the server takes late is
-   * pushed again by the next engine, the same payload. The limit: a write
-   * that reaches this engine after the newer one exists (a caller that
-   * captured it before an await; a write deferred until then, as an
-   * unreadable queue read again) stays in this engine's memory only. Its row
-   * is kept on the device; the cloud gets it when that doc is written again.
-   * `stop()` writes the own stamps and marks it holds, unless `superseded` and
-   * a newer engine exists (it is the instance already). Those are lost then:
-   * the newer one reads the disk in `start()`, maybe already done, and this
-   * write would go over its queue.
+   * until `revive()`. The queue (see `mounted`): until a newer engine
+   * mounted and read the disk, this one still writes it, and the next engine
+   * reads it. After that it writes nothing. What was queued before is on disk
+   * (each write was issued as the queue changed); a push of it the server
+   * takes late is pushed again by the next engine, the same payload. The
+   * limit: a write that reaches this engine after the newer one read the disk
+   * (a caller that captured it before an await; a write deferred until then,
+   * as an unreadable queue read again) stays in this engine's memory only. Its
+   * row is kept on the device; the cloud gets it when that doc is written
+   * again. `stop()` writes the own stamps and marks it holds by the same rule:
+   * once the newer engine read the disk they are lost, as this write would go
+   * over its queue. R9-761 — `superseded` no longer changes that (the rule is
+   * the newer engine's read, not that it is the instance).
    */
   dispose(superseded = false): void {
     if (superseded) this.disposed = true;
@@ -1454,6 +1475,20 @@ export class SyncEngine {
    *  writes the queue and starts again. */
   revive(): void {
     this.disposed = false;
+    // R9-761 — see `mounted`.
+    this.mounted = true;
+    this.noteQueueReader();
+  }
+
+  /** R9-761 — see `mounted`. */
+  private noteQueueReader(): void {
+    if (
+      this.mounted &&
+      this.queueReadIssued &&
+      this.createdAs > newestQueueReader
+    ) {
+      newestQueueReader = this.createdAs;
+    }
   }
 
   /**
@@ -2314,6 +2349,9 @@ export class SyncEngine {
    *  `readQueueAgain`). */
   private async getQueueRaw(): Promise<string | null> {
     this.queueReads += 1;
+    // R9-761 — see `mounted`: noted in the turn the read is issued.
+    this.queueReadIssued = true;
+    this.noteQueueReader();
     try {
       return await AsyncStorage.getItem(QUEUE_STORAGE_KEY);
     } finally {
@@ -2482,8 +2520,8 @@ export class SyncEngine {
   /** Resolves to whether the queue itself reached the disk in this call
    *  (R9-668: `queueRestored` has to know; nobody else asks). */
   private async persistQueue(force = false): Promise<boolean> {
-    // R9-711 — see `disposed`.
-    if (this.disposed && this.createdAs !== enginesCreated) return false;
+    // R9-711 / R9-761 — see `mounted`.
+    if (newestQueueReader > this.createdAs) return false;
     const uid = this.uid;
     // R9-208 — a table this session could not read is read again before
     // anything is written (see `ownUnread`): this write may drop from the
