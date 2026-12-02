@@ -255,8 +255,9 @@ export function AppContent() {
   }, [isLoading, favoritesLoading, migrationUid]);
 
   // Once the app is ready, top up the rolling window of daily-verse
-  // notifications (no-op unless the user has enabled the reminder). Re-runs
-  // if the language or Bible version changes so the verse text stays correct.
+  // notifications (a reminder that is OFF schedules nothing; R9-787: its
+  // leftovers, if any, are cancelled). Re-runs if the language or Bible
+  // version changes so the verse text stays correct.
   useEffect(() => {
     if (isLoading) return;
     const refreshAllReminders = () => {
