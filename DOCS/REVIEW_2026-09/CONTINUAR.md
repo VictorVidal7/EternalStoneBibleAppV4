@@ -228,9 +228,23 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
    6 bien: no se abre el P3. Con el reloj en el 5-dic, la notificación de 1 Pedro 5:7 y Dan–Beerseba salen bien.
    Crashlytics: `R9-764` solo en emuladores, sigue P2 provisional. **P1 + P2 = 4** (`R9-126`, `R9-135`, `R9-136`,
    `R9-764`); 47 abiertos de 765 (`R9-690` reabierta, `R9-675` y `R9-695` cerradas). Sin medir: los tramos 6 a 8 casi enteros (`_scratch/S194g/g3-tramo67.md` y
-   `g4-tramo8.md` siguen sirviendo) y lo destructivo. **Sigue, en el orden que Victor elija:** la 199
-   (`_scratch/S199-PROMPT.md`), la sesión de arreglos de `R9-764` y `R9-135` (decididos por delegación, §8), o una
-   194h con lo que queda de los guiones g3 y g4.
+   `g4-tramo8.md` siguen sirviendo) y lo destructivo. **Sigue, en el orden que Victor elija:** ~~la 199
+   (`_scratch/S199-PROMPT.md`)~~ (hecha: ítem 10), la sesión de arreglos de `R9-764` y `R9-135` (decididos por
+   delegación, §8; `R9-135` entró en la 199, EN PARTE), o una 194h con lo que queda de los guiones g3 y g4.
+10. ~~**La 199: la ola 6b**~~ Hecha (`detail/S199-ola6b.md`; 2026-12-01): unos 50 agentes Opus `high`, hasta 11 a la
+    vez; Victor pidió más agentes y dio OK a abrir los grupos que pedían permiso. **La ola 6 queda terminada salvo L2c**
+    (`R9-520`: Victor dijo NO): entraron la pila de sync (`R9-705`, `R9-595`, y `R9-255` por la clase), L1c y L1R
+    (`R9-284`, EN PARTE: espera al emulador) y P743c (`R9-758`); además el barrido de la 197 (`R9-744`..`R9-752`), los
+    P3 de la 198 (`R9-755`..`R9-758`, `R9-762`, `R9-763`), `R9-737`, `R9-765` (las citas, con su barrido), `R9-330`
+    (EN PARTE) y `R9-135` (EN PARTE: el restore silencioso de la opción B está en el código; faltan 3B en el AVD y las
+    piezas P1 y P2 de la 146, §8). 13 nuevos (`R9-766`..`R9-778`: cuatro arreglados, uno aceptado, ocho abiertos).
+    **P1 + P2 = 4** (`R9-126`, `R9-135`, `R9-136`, `R9-764`); 36 abiertos de 778. En `fix/s199-ola6b` (HEAD del código
+    `f8c37855`; `npm run validate` verde: 624 suites, 7502 pruebas); el merge a `main` y el push, con el OK de Victor.
+    No entraron (§3 del detalle): L2c, `R9-753` (legal: A/B/C para Victor), el dinero que espera al emulador
+    (`R9-679`, `R9-680`, `R9-686`), los P3 de sync viejos y `R9-764`. **Sigue, en el orden que Victor elija:** la
+    sesión de `R9-764` (el backport #4637 con patch-package, build nativo y N arranques, §8) con 3B de `R9-135` en el
+    AVD (compra de prueba y reembolso, con su OK); una 194h (lo de los guiones g3 y g4, y lo vivo de la 199 en
+    `detail/PENDIENTES-EN-VIVO.md`); o una ola de los P3 abiertos (los de sync viejos piden su OK).
 
 Lo de abajo es el registro de antes.
 
@@ -696,8 +710,9 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
 
 - **Sync en la ola 6 (Victor, 2026-11-30, S197):** la regla del 2026-11-29 («sync no se toca más salvo por un P2 o
   por lo que mida el emulador») se LEVANTÓ para la ola 6 a pedido de Victor («Sí, todos»), con revisor por carril.
-  Para la 198 sigue levantada para terminar las ramas de la ola 6 (`detail/S197-ola6.md` §3); para trabajo nuevo de
-  sync, preguntar. Victor pide «muchísimos agentes Opus»: el tope duro es 20 a la vez
+  Para la 198 y la 199 siguió levantada solo para terminar las ramas de la ola 6 (`detail/S197-ola6.md` §3; la pila
+  entró en la 199); para trabajo nuevo de sync, preguntar. **L2c (`R9-520`) no entró en la 199: Victor dijo NO**
+  (espera además al emulador). Victor pide «muchísimos agentes Opus»: el tope duro es 20 a la vez
   (`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`); el techo sin corte por uso, 11.
 
 - **El método rápido (Victor, 2026-11-26, tras la 188: «hay que aplicar todo… avanzar muchísimo mejor y con un
@@ -1167,7 +1182,8 @@ b54ac0fa:src/lib/offering/giftCodeService.ts`) contra el handler NUEVO da lo mis
   agente 3 de la 95). Es parcial: cubre notas y autoevaluación, no series ni ilustraciones, y deja
   la ventana entre la adopción y `setPrepAccount`. No se revisa ni se propone salvo que Victor lo
   pida. (La 113 vio, sin revisarlo, otro camino hasta esa ventana: la cola de escrituras de un store;
-  anotado en la entrada.)
+  anotado en la entrada.) **La 199 lo abrió** dentro de los grupos que Victor dejó abrir: EN PARTE por clave (ver la
+  entrada y `detail/S199-ola6b.md`).
 - **`R9-370`, decidido el 2026-10-20 (tras la sesión 105) por el orquestador de la 105, con la
   delegación de Victor («lo dejo a tu mejor criterio»): opción (a).** Sin dueño registrado, la
   migración toma como dueña la cuenta del ÚLTIMO estado que llegó antes de terminar el trabajo del
@@ -1755,10 +1771,20 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
+- **Decidido por delegación en la 199** (reversible; Victor puede cambiarlo): ver `detail/S199-ola6b.md` §4 (la forma
+  de la pila y su costo #2, RP3-R aceptado como `R9-768`, la ronda con corte de revPila2, el cherry-pick de L1R, «Borrar
+  todas» gana, L1c S1/S2/S4/H3, «con borrador» gana lo restaurado, D2 de los devocionales apilados, «pueden subirse»,
+  el arreglo (b) de las notificaciones, `R9-744` cierra con su límite, `R9-255` pasa a arreglado y `R9-135` queda EN
+  PARTE). **Para Victor** (lista entera en el §5 del detalle): el merge y el push; `R9-753` (A, B o C); `R9-774` y
+  `R9-777` (¿se reescriben las citas no literales?); «Comforter», «Harmagedon», «santo», Daniel; los títulos de los
+  Salmos 102 y 142; el OK para 3B de `R9-135` en el AVD y si las piezas P1 y P2 de la 146 se hacen; antes del próximo
+  deploy web, la condición de `R9-750`. Informativo: por `C15`, Beto se lleva la ofrenda de Ana con un solo nivel.
+
 - **Decidido por delegación en la 197** (reversible; Victor puede cambiarlo): ver `detail/S197-ola6.md` §4
   (`R9-727` radios, `R9-717`, `R9-663` marcas en disco, `R9-692` dueño por disco y `AuthContext`, `R9-735`, `R9-720`,
-  `R9-705`, las propuestas de `R9-126` y dónde va `R9-205`). Para Victor, sin urgencia: la severidad de `R9-750` (letra
-  roja web sobre texto viejo: P3 o P2 por fidelidad) y `R9-753` (dos licencias; legal).
+  `R9-705`, las propuestas de `R9-126` y dónde va `R9-205`). Para Victor, sin urgencia: ~~la severidad de `R9-750`
+  (letra roja web sobre texto viejo: P3 o P2 por fidelidad)~~ (arreglado en la 199: ya no hace falta) y `R9-753` (dos
+  licencias; legal: en la 199, A, B o C).
 
 - **De la 194g (emulador, 2026-12-01), lo que espera a Victor** (detalle: `detail/S194g-emulador.md`):
   1. ~~**`R9-690`: reabrir o aceptar.**~~ **CONTESTADO (Victor, 2026-12-01): reabrir como P3** (hecho en la 194g). Medido en el aparato: con 2000 notas sin versión y sin coincidencia exacta, cada
@@ -1795,12 +1821,14 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
      de otra cuenta a la que entra, igual que hoy el botón «Restaurar». **Compuerta:** las pruebas T1-T11 de D6
      (`_scratch/S194f/d6-r135-diseno.md`) en rojo primero; después, 3B otra vez en el AVD (una compra de prueba y su
      reembolso, con OK de Victor en el momento); Victor lo ve antes de publicar un build. Las piezas P1 y P2 de la
-     146 siguen fuera (no se preguntó por ellas).
+     146 siguen fuera (no se preguntó por ellas). **En la 199:** el código entró con sus pruebas vistas fallar
+     (`0da0e210`, `85b3a948`); falta 3B en el AVD, y `R9-135` sigue abierto (EN PARTE) también por P1 y P2.
   3. **Las citas que no calzan: se aplica la regla que ya existe, sin redactar texto nuevo.** Lo que va entre
      comillas lleva el texto literal de la versión que la app trae, copiado de `assets/bible-seed.db` y comprobado en
      los dos idiomas: cubre los puntos 1 a 4 de arriba; queda `R9-765` (P3) para la sesión de arreglos, con la prueba
      de citas extendida y en rojo primero. **El punto 5** (los títulos de los Salmos 102 y 142) no tiene fuente en el
-     repo: no se decide de memoria y **queda para Victor** (confirmar contra una RVR1960 impresa).
+     repo: no se decide de memoria y **queda para Victor** (confirmar contra una RVR1960 impresa). **En la 199:**
+     `R9-765` arreglado, con un barrido de Datos y «Sobre este libro»; lo que quedó, en `R9-774` y `R9-777`.
 
 - **De la 194f (emulador, 2026-12-01), lo que esperaba a Victor** (detalle: `detail/S194f-emulador.md`; los puntos 1 a 3,
   contestados arriba por delegación, salvo el 5 de las citas):

@@ -512,3 +512,69 @@ com.eternalstonebible.app` y `am start -W -a android.intent.action.VIEW -d "eter
   (`_scratch/S194g/b2.png`); un deep link en caliente a veces cae en Inicio o Ajustes en el primer intento (3 veces) y el
   segundo abre; tras el salto del reloj y el reimport, Inicio mostró la racha en 1 día y «Continuar Leyendo» en Juan 2:1
   (`_scratch/S194g/estado-final.png`). Cada uno: reproducir antes de abrir un id.
+
+## De la sesión 199 (la ola 6b)
+
+Detalle: `detail/S199-ola6b.md`; las líneas, en «No medible en jest» de cada carril (`_scratch/S199-sondas/d*-parcial.md`)
+y en «No mirado» de los revisores (`rev*-parcial.md`). En `fix/s199-ola6b` (HEAD del código `f8c37855`). Nada medido en
+aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero el dinero y lo que pierde datos.
+
+- **Dinero (con el OK de Victor en el momento):**
+  - **`R9-135`, 3B otra vez con el arreglo (dR135; compuerta antes de publicar un build):** una compra de prueba como
+    anónimo nuevo (las preferencias de RevenueCat borradas) y entrar con Google → los extras siguen o parpadean unos 2 s
+    como mucho; logcat con el WARN `allowSharingPlayStoreAccount ... restorePurchases` segundos después de entrar y
+    ningún `restore after logIn failed`; `.new` = la cuenta; el alias en el panel desde el momento de entrar; igual tras
+    HOME y en frío. Después, el reembolso.
+  - **Los controles de `R9-135`:** 3A (el SDK ya en la cuenta) y sin compra → ningún WARN de restore al entrar;
+    «Restaurar» después → «Extras restaurados» o nada, sin cobro. El brazo con un uid NUEVO para RevenueCat y Ana/Beto
+    con la misma cuenta de Play: BLOQUEADOS (no hay otra cuenta de Google).
+  - Si el WARN no sale al entrar, sospechar primero de `isAnonymous()` justo tras `configure` (un `false` ahí es
+    silencioso).
+- **Pierde datos:**
+  - **La pila de sync (`R9-705`, `R9-595`, `R9-255`, `R9-767`):** el SerialExecutor real (lecturas trabadas tras una
+    colgada); las escrituras en vuelo tras morir el proceso (el SDK las guarda, por lectura); el costo en Firestore de B
+    (el arranque siguiente vuelve a leer los retenidos soltados). Control propuesto por el carril de docs (no sale de
+    un informe): editar con red, matar la app justo después, volver → lo editado está en la nube y Ajustes llega a
+    «Sincronizado» (una edición sin red que no llegó a subir se pierde si el proceso muere: aceptado desde la 51).
+  - **El respaldo con todo lo que retiene (L1c y L1R, `R9-284`; espera al emulador):** lanzar un respaldo desde Ajustes
+    y, en su ventana, marcar un día del plan, cambiar la velocidad del reproductor, marcar en la cola y fijar con la
+    pulsación larga de la barra, buscar y «Borrar todas», editar el devocional, salir y volver a entrar → al terminar,
+    lo restaurado está y lo editado en la ventana también, salvo lo decidido: «Borrar todas» gana; con otra duración
+    del plan en el respaldo gana la restaurada; con un borrador del devocional en el respaldo gana el restaurado; un
+    día marcado tras cambiar la duración en la ventana se pierde. Dos devocionales apilados
+    (doble toque en Funcionalidades o un enlace profundo): lo tecleado arriba en la ventana llega a las dos. Es la
+    ventana real del `multiSet` (SerialExecutor de Android); que `diskProgressRef` esté al día cuando llega la señal
+    supone respuestas en orden.
+  - **La Mesa tras un cambio de cuenta (`R9-766`, `R9-737`):** con la Mesa debajo de Ajustes, cambiar de cuenta y
+    volver rápido → cuánto dura el spinner; «Ilustraciones» bajo el spinner no estampa la plantilla de la otra cuenta.
+    La ventana de «Compartir estudio» es previa al render: casi imposible a mano.
+  - **La adopción de la Mesa (`R9-330`):** la ventana real entre la adopción y `setPrepAccount(uid)`; un turno colgado
+    durante un ciclo entero de salir y entrar (la precondición del hallazgo de revMesa).
+  - **Borrar la cuenta sin reclamo en disco (`R9-762`):** un disco que rechace justo las dos claves del reclamo no se
+    provoca sin inyección; el control: borrar una cuenta y entrar con otra → se pregunta.
+- **Pierde pantalla o avisos:**
+  - **Notificaciones (`R9-744`, `R9-745`, `R9-769`):** revocar el permiso en el aparato → ningún diálogo al arrancar,
+    nada llega, Ajustes muestra el aviso; «Abrir ajustes del sistema» abre la página de la app (zona de toque de 48 dp);
+    devolver el permiso y volver → el aviso desaparece y los recordatorios vuelven a programarse. La secuencia real de
+    AppState en Android al volver de otra app; volver a primer plano y apagar un aviso enseguida → no llega ninguno de
+    ese tipo. Android quizá informa `background` al abrir el diálogo de permiso, compartir o las hojas de compra:
+    encender un interruptor con el diálogo deja una sola ventana por tipo, y las hojas de dinero no tartamudean. Dejar
+    la app más de 14 días en segundo plano → la ventana se recarga al volver.
+  - **El audio (`R9-746`, `R9-747`, `R9-757`, `R9-758`):** la voz real al cambiar de versión en Hechos 8:38 (sigue en
+    8:38 o el siguiente que exista); temporizador de 5 min, ✕, otra escucha → no para a los minutos que quedaban; «fin
+    de capítulo», igual; «Escuchar» y ✕ enseguida (menos de 150 ms) → no suena; con el reproductor pausado, «Escuchar» y
+    ✕ en el mismo tick → queda visible y callado (coherente); escuchar en KJV, ✕, cambiar a WEB, inmersivo, «Escuchar»
+    → suena al primer toque, con el mini reproductor (Modal nativo, corte real de Speech).
+  - **El lector (`R9-755`, `R9-756`, `R9-776`):** si el ícono chico del versículo leído se nota a simple vista; en
+    «system» claro el ícono pasa del dorado al acento del tema (que se lea como «suena»); la tinta de la fila
+    seleccionada en cada tema (en oscuros el texto pasa a `primary`, en forest y sunset claro a `text`); el destello de
+    «llegaste aquí» mientras dura; la opacidad del foco sobre las otras filas.
+  - **La web (`R9-750`, `R9-751`, dX):** en el sitio publicado, con el texto al día, la letra roja sigue (WEB y RVR1960;
+    antes del deploy, la condición del manifiesto); con un navegador de texto viejo, el versículo sale plano y avisa en
+    consola; «Juan 3:16» abre en el versículo (una fuente que llega tarde puede correr la posición); cambiar la familia
+    descarga solo esa familia (red real).
+  - **Textos y contenido (`R9-752`, `R9-762`, `R9-765`):** la pregunta de «Migrar» y la del borrado en un aparato, es y
+    en, con fuente grande (largo del diálogo); las citas corregidas en pantalla (1 Reyes, Lamentaciones, Lucas,
+    Malaquías, las filacterias y las 13 de Datos y «Sobre este libro»), en los dos idiomas.
+  - **El quiz (`R9-749`):** añadir una tarjeta durante la ronda → al terminar no sale «repasada».
+  - **Licencias (`R9-753`, si Victor elige A o B):** que el APK release lleve los dos módulos (build nativo).
