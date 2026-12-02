@@ -14,7 +14,9 @@ import * as path from 'path';
 
 import {BIBLE_BOOKS, getBookByName} from '../src/constants/bible';
 import {getBookIntro} from '../src/constants/book-intros';
+import {READING_PLANS} from '../src/constants/reading-plans';
 import {SCRIPTURE_PRAYERS} from '../src/features/prayer/scripturePrayers';
+import {QUIZ_BANK} from '../src/features/quiz/quizBank';
 import {BIBLE_FACTS} from '../src/features/study/bibleFacts';
 import {CHRIST_CONNECTIONS} from '../src/features/study/christConnections';
 import {JOURNEY_STOPS} from '../src/features/study/journeyMaps';
@@ -1419,6 +1421,366 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
             translations[lang].readingPlans.propheticThread.context,
           ).toEqual(days.map(d => d.join(' · ')));
         }
+      });
+
+      /**
+       * S200, carril dC3 — la cola de `R9-777`: los seis planes de lectura
+       * temáticos (`readingPlans.<plan>.name` y `.context`; «El hilo
+       * profético» queda fuera: lo ata la prueba de arriba) y el quiz
+       * (`quiz.bank`: la cita de «¿Quién lo dijo?», el versículo de
+       * «Completa» con su respuesta puesta, y la respuesta correcta de
+       * «Referencia → contenido»).
+       *
+       * Cada línea de un plan se compara con los versículos que lee su día;
+       * los «Por la fe…» de los héroes son de Hebreos 11 y 12:1 (`PLAN_EXTRA`,
+       * con control). Más estricta que la de arriba: todas las piezas de una
+       * cita salen de UN versículo y en su orden (una elipsis no cose dos
+       * versículos), y ninguna mayúscula interior se baja. La mayúscula de
+       * apertura vale también tras el rótulo de la línea («Paciencia: «Tened
+       * paciencia…»»).
+       *
+       * El quiz ya era literal en la base: su mitad es una guarda.
+       */
+      describe('R9-777 (cola) — planes de lectura temáticos y quiz: toda cita es el literal de RVR1960 (es) o WEB (en)', () => {
+        const PLANS = [
+          'iam',
+          'parables',
+          'miracles',
+          'namesOfGod',
+          'fruitOfSpirit',
+          'heroesOfFaith',
+        ] as const;
+        /** Verses of Hebrews the heroes plan quotes, outside its day's reading. */
+        const PLAN_EXTRA: ReadonlyMap<string, readonly Ref[]> = new Map([
+          ['readingPlans.heroesOfFaith.context[0]', [[58, 11, 4]]],
+          ['readingPlans.heroesOfFaith.context[1]', [[58, 11, 7]]],
+          ['readingPlans.heroesOfFaith.context[2]', [[58, 11, 8]]],
+          ['readingPlans.heroesOfFaith.context[3]', [[58, 11, 17]]],
+          ['readingPlans.heroesOfFaith.context[4]', [[58, 11, 29]]],
+          ['readingPlans.heroesOfFaith.context[5]', [[58, 11, 30]]],
+          ['readingPlans.heroesOfFaith.context[6]', [[58, 12, 1]]],
+        ]);
+        const dayRefs = (
+          lang: 'es' | 'en',
+          readings: readonly {book: string; chapter: number; verses?: string}[],
+        ): Ref[] =>
+          readings.flatMap(r => {
+            const book = getBookByName(r.book)?.id ?? 0;
+            const [from, to] = r.verses
+              ? r.verses.split('-').map(Number)
+              : [1, Number.MAX_SAFE_INTEGER];
+            return wholeBook(lang, book).filter(
+              ([, c, v]) => c === r.chapter && v >= from && v <= (to ?? from),
+            );
+          });
+        /** «Rótulo: » that heads a plan line. */
+        const LABEL = /^[^«»"“”:]+:\s+$/u;
+        const opensLine = (text: string, index: number) =>
+          opensAt(text, index) || LABEL.test(text.slice(0, index));
+
+        type Q = {
+          where: string;
+          lang: 'es' | 'en';
+          fragment: string;
+          refs: readonly Ref[];
+          opens: boolean;
+        };
+        const planQuotes = (): Q[] =>
+          (['es', 'en'] as const).flatMap(lang =>
+            PLANS.flatMap(key => {
+              const plan = READING_PLANS.find(p => p.i18nKey === key);
+              const entry = translations[lang].readingPlans[key] as {
+                name: string;
+                context: readonly string[];
+              };
+              const days = plan?.days ?? [];
+              const lines: [string, string, readonly Ref[]][] = [
+                [
+                  `readingPlans.${key}.name`,
+                  entry.name,
+                  days.flatMap(d => dayRefs(lang, d.readings)),
+                ],
+                ...entry.context.map((text, i): [string, string, Ref[]] => {
+                  const where = `readingPlans.${key}.context[${i}]`;
+                  return [
+                    where,
+                    text,
+                    [
+                      ...dayRefs(lang, days[i]?.readings ?? []),
+                      ...(PLAN_EXTRA.get(where) ?? []),
+                    ],
+                  ];
+                }),
+              ];
+              return lines.flatMap(([where, text, refs]) =>
+                quotedAt(text).map(({fragment, index}) => ({
+                  where,
+                  lang,
+                  fragment,
+                  refs,
+                  opens: opensLine(text, index),
+                })),
+              );
+            }),
+          );
+        const quizQuotes = (): Q[] =>
+          (['es', 'en'] as const).flatMap(lang =>
+            QUIZ_BANK.flatMap(q => {
+              const e = (
+                translations[lang].quiz.bank as Record<
+                  string,
+                  {question: string; options: readonly string[]}
+                >
+              )[q.id];
+              const refs = [refKey(q.refKey)];
+              const answer = e.options[q.correctIndex];
+              if (q.type === 'ref-to-content') {
+                return [
+                  {
+                    where: `quiz.${q.id}.answer`,
+                    lang,
+                    fragment: answer,
+                    refs,
+                    opens: true,
+                  },
+                ];
+              }
+              if (q.type === 'event-order') return [];
+              return quotedAt(e.question).map(({fragment, index}) => ({
+                where: `quiz.${q.id}.question`,
+                lang,
+                fragment: fragment.replace('___', answer),
+                refs,
+                opens: opensAt(e.question, index),
+              }));
+            }),
+          );
+        const all = () => [...planQuotes(), ...quizQuotes()];
+
+        /** Every piece in ONE verse, in order; no interior capital lowered. */
+        const oneVerseLiteral = (
+          lang: 'es' | 'en',
+          fragment: string,
+          refs: readonly Ref[],
+          opens: boolean,
+        ) =>
+          refs.some(([b, c, v]) => {
+            const t = verse(VERSION[lang], b, c, v);
+            const low = fold(t).toLowerCase();
+            let at = -1;
+            return pieces(fragment).every((p, i) => {
+              const first =
+                opens && i === 0 && fragment.trimStart().startsWith(p);
+              if (!softPieceIn(p, t, first, false)) return false;
+              const k = low.indexOf(fold(p).toLowerCase(), at + 1);
+              if (k <= at) return false;
+              at = k;
+              return true;
+            });
+          });
+
+        /**
+         * Quoted words that are not a citation: the title of the parable or
+         * the sign the day reads (the plan's own heading), and the plan
+         * name «I Am» (title case). Left as they are; listed for Victor.
+         */
+        const TITLES: ReadonlyMap<string, string> = new Map([
+          ...(
+            [
+              ['parables', 0, 'El hijo pródigo.', 'The prodigal son.'],
+              ['parables', 1, 'El buen samaritano.', 'The good Samaritan.'],
+              ['parables', 2, null, 'The sower.'],
+              [
+                'parables',
+                3,
+                'El trigo y la cizaña.',
+                'The wheat and the tares.',
+              ],
+              [
+                'parables',
+                4,
+                'La oveja y la moneda perdidas.',
+                'The lost sheep and coin.',
+              ],
+              [
+                'parables',
+                5,
+                'El siervo que no perdonó.',
+                'The unforgiving servant.',
+              ],
+              ['parables', 6, 'Las diez vírgenes.', 'The ten virgins.'],
+              ['parables', 7, 'Los talentos.', 'The talents.'],
+              [
+                'parables',
+                8,
+                'El fariseo y el publicano.',
+                'The Pharisee and the tax collector.',
+              ],
+              ['parables', 9, 'La gran cena.', 'The great banquet.'],
+              ['miracles', 0, 'Agua en vino.', 'Water into wine.'],
+              ['miracles', 1, 'Calma la tempestad.', 'Calming the storm.'],
+              [
+                'miracles',
+                2,
+                'Alimenta a los cinco mil.',
+                'Feeding the five thousand.',
+              ],
+              ['miracles', 3, 'Camina sobre el mar.', 'Walking on the water.'],
+              ['miracles', 4, 'La hija de Jairo.', 'Jairus’ daughter.'],
+              [
+                'miracles',
+                5,
+                'Sana al ciego de nacimiento.',
+                'Healing the man born blind.',
+              ],
+              [
+                'miracles',
+                6,
+                'El hijo de la viuda de Naín.',
+                'The widow’s son at Nain.',
+              ],
+              ['miracles', 7, 'Sana al paralítico.', 'Healing the paralytic.'],
+              ['miracles', 8, 'Los diez leprosos.', 'The ten lepers.'],
+              ['miracles', 9, 'Resucita a Lázaro.', 'Raising Lazarus.'],
+            ] as const
+          ).flatMap(([plan, i, es, en]) => {
+            const where = `readingPlans.${plan}.context[${i}]`;
+            const out: [string, string][] = [
+              [`${where}|en|${en}`, 'title of the day'],
+            ];
+            // «El sembrador.» is in Mt 13:3 («el sembrador salió»): not listed.
+            if (es) out.push([`${where}|es|${es}`, 'título del día']);
+            return out;
+          }),
+          [
+            'readingPlans.iam.name|en|I Am',
+            'plan name, title case (WEB «I am»)',
+          ],
+        ]);
+
+        it('control: cuenta las citas de cada plan y del quiz, en los dos idiomas; «El hilo profético» no entra', () => {
+          const quotes = all();
+          const count = (lang: string, prefix: string) =>
+            quotes.filter(q => q.lang === lang && q.where.startsWith(prefix))
+              .length;
+          // Nombres de Dios: los que la versión no trae van sin comillas
+          // (es: nisi, salom, Elyón; en: Elyon); en: «Kindness», también.
+          for (const [lang, names, fruit] of [
+            ['es', 4, 9],
+            ['en', 6, 8],
+          ] as const) {
+            expect([
+              lang,
+              count(lang, 'readingPlans.iam.'),
+              count(lang, 'readingPlans.parables.'),
+              count(lang, 'readingPlans.miracles.'),
+              count(lang, 'readingPlans.namesOfGod.'),
+              count(lang, 'readingPlans.fruitOfSpirit.'),
+              count(lang, 'readingPlans.heroesOfFaith.'),
+              count(lang, 'quiz.'),
+            ]).toEqual([lang, 8, 10, 12, names, fruit, 8, 18]);
+          }
+          expect(quotes.some(q => q.where.includes('propheticThread'))).toBe(
+            false,
+          );
+        });
+
+        it('control: la regla — un versículo y en orden, sin bajar mayúsculas interiores; la apertura, al abrir o tras el rótulo', () => {
+          const noah = verse('RVR1960', 58, 11, 7);
+          const abel = verse('RVR1960', 58, 11, 4);
+          expect(noah).toContain('preparó el arca');
+          expect(abel).toContain('Por la fe Abel');
+          const both: Ref[] = [
+            [58, 11, 4],
+            [58, 11, 7],
+          ];
+          expect(
+            oneVerseLiteral(
+              'es',
+              'Por la fe Noé … preparó el arca',
+              both,
+              true,
+            ),
+          ).toBe(true);
+          expect(
+            oneVerseLiteral(
+              'es',
+              'Por la fe Abel … preparó el arca',
+              both,
+              true,
+            ),
+          ).toBe(false);
+          expect(
+            oneVerseLiteral(
+              'es',
+              'preparó el arca … Por la fe Noé',
+              both,
+              false,
+            ),
+          ).toBe(false);
+          const provide: Ref[] = [[1, 22, 14]];
+          expect(verse('WEB', 1, 22, 14)).toContain('The LORD Will Provide');
+          expect(
+            oneVerseLiteral('en', 'The LORD will provide', provide, true),
+          ).toBe(false);
+          expect(
+            oneVerseLiteral('en', 'The LORD Will Provide', provide, true),
+          ).toBe(true);
+          const opens = (text: string) => opensLine(text, text.indexOf('«'));
+          expect(opens('Paciencia: «Tened paciencia»')).toBe(true);
+          expect(opens('«Tened paciencia»')).toBe(true);
+          expect(opens('Paciencia: hay que «Tened paciencia»')).toBe(false);
+          expect(opens('Hay que «Tened paciencia»')).toBe(false);
+          expect(verse('RVR1960', 59, 5, 7)).toContain('tened paciencia');
+          expect(
+            oneVerseLiteral('es', 'Tened paciencia', [[59, 5, 7]], false),
+          ).toBe(false);
+        });
+
+        it('control: cada versículo de PLAN_EXTRA hace falta (el día no trae la cita) y la trae', () => {
+          const quotes = planQuotes();
+          for (const [where, extra] of PLAN_EXTRA) {
+            const mine = quotes.filter(q => q.where === where);
+            expect([where, mine.length]).toEqual([where, 2]);
+            for (const q of mine) {
+              const own = q.refs.slice(0, q.refs.length - extra.length);
+              expect([
+                where,
+                q.lang,
+                oneVerseLiteral(q.lang, q.fragment, own, q.opens),
+              ]).toEqual([where, q.lang, false]);
+              expect([
+                where,
+                q.lang,
+                oneVerseLiteral(q.lang, q.fragment, extra, q.opens),
+              ]).toEqual([where, q.lang, true]);
+            }
+          }
+        });
+
+        it('control: cada título sigue en su línea y sigue sin ser literal (si deja de serlo, sale de la lista)', () => {
+          const quotes = all();
+          for (const key of TITLES.keys()) {
+            const found = quotes.filter(
+              q => `${q.where}|${q.lang}|${q.fragment}` === key,
+            );
+            expect([key, found.length]).toEqual([key, 1]);
+            for (const q of found) {
+              expect([
+                key,
+                oneVerseLiteral(q.lang, q.fragment, q.refs, q.opens),
+              ]).toEqual([key, false]);
+            }
+          }
+        });
+
+        it('cada cita de los seis planes y del quiz es el literal de RVR1960 (es) o WEB (en)', () => {
+          const notLiteral = all()
+            .filter(q => !TITLES.has(`${q.where}|${q.lang}|${q.fragment}`))
+            .filter(q => !oneVerseLiteral(q.lang, q.fragment, q.refs, q.opens))
+            .map(q => `${q.where}|${q.lang}|${q.fragment}`);
+          expect(notLiteral).toEqual([]);
+        });
       });
     });
   });
