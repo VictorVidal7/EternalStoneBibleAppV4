@@ -243,6 +243,24 @@ function missingRelocatedVerse(
 }
 
 /**
+ * R9-772 — the engine speaks, in ANOTHER chapter, a relocated verse that
+ * `location` holds in the other numbering: after RVR1960 16:25 → WEB the
+ * engine is on WEB Romans 14:24, which is the reader's Romanos 16:25. The
+ * verse in `location`, or null.
+ */
+function relocatedIntoChapter(
+  location: ChapterLocation | null,
+  spoken: {book: string; chapter: number; verse: number} | undefined,
+): {chapter: number; verse: number} | null {
+  const from = chapterLocationFromVerse(spoken);
+  if (!location || !spoken || !from || from.bookId !== location.bookId) {
+    return null;
+  }
+  const moved = relocatedVerse(from.bookId, from.chapter, spoken.verse);
+  return moved && moved.chapter === location.chapter ? moved : null;
+}
+
+/**
  * Load `moved.chapter` in `versionId` as audio verses, with the index of
  * `moved.verse` there. Null if the chapter fails to load or lacks the verse
  * (a pack without the doxology): the caller keeps its same-chapter result.
@@ -1591,10 +1609,20 @@ export default function VerseReadingScreen() {
     if (loadedVersionId === selectedVersion.id) {
       audioVersionResyncRef.current = null;
     }
+    // The engine on the OTHER chapter of a relocated verse counts as this
+    // chapter (R9-772, back again): after RVR1960 16:25 → WEB it holds WEB
+    // Romans 14:24, which is this Romanos 16:25; without this, switching back
+    // left the WEB voice under the RVR1960 text.
+    const relocatedHere = audioBoundToReader
+      ? null
+      : relocatedIntoChapter(
+          displayedLocation,
+          audioEngineVerses[audioState.currentVerseIndex],
+        );
     if (
       !shouldResyncAudioToVersion({
         isAudioVisible,
-        audioBoundToReader,
+        audioBoundToReader: audioBoundToReader || relocatedHere !== null,
         versesLength: verses.length,
         loadedVersionId,
         displayedVersionId: selectedVersion.id,
@@ -1626,7 +1654,10 @@ export default function VerseReadingScreen() {
     // Keep the verse NUMBER being spoken, not its index (R9-746): the engine
     // still holds the old version's verses, and the new one may number the
     // chapter differently (WEB has no Acts 8:37: index 37 is 8:39 there).
-    const spokenVerse = audioEngineVerses[audioState.currentVerseIndex]?.verse;
+    // From the other chapter, the number this chapter gives it (14:24 → 25).
+    const spokenVerse =
+      relocatedHere?.verse ??
+      audioEngineVerses[audioState.currentVerseIndex]?.verse;
     const resumeIndex = verseIndexForNumber(
       newAudioVerses,
       spokenVerse,

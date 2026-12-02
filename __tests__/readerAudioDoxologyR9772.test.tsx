@@ -371,6 +371,70 @@ describe('R9-772 — the live version re-sync finds the doxology', () => {
     r.unmount();
   });
 
+  // Back again (dLV2): the engine now holds WEB Romans 14 while the reader
+  // shows Romanos 16. The spoken verse (14:24) IS this chapter's 16:25 in
+  // RVR1960, so the re-sync still treats the engine as this chapter's and
+  // the voice returns to RVR1960 16:25 — not WEB under the RVR1960 text.
+  it('round trip RVR1960 16:25 → WEB → RVR1960: back on RVR1960 16:25', async () => {
+    const r = await openOn(RVR, 16);
+    await listenAndSeek(r, 25);
+    await switchTo(r, WEB, 16);
+    await waitFor(() => expect(engineAt()).toBe('14:24'));
+
+    await switchTo(r, RVR, 16);
+    await waitFor(() => expect(engineAt()).toBe('16:25'));
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
+    expect(engine!.verses[engine!.state.currentVerseIndex].text).toBe(
+      'rvr 16:25',
+    );
+    expect(engine!.state.isPlaying).toBe(true);
+    r.unmount();
+  });
+
+  it('round trip WEB 14:24 → RVR1960 → WEB: back on WEB 14:24', async () => {
+    const r = await openOn(WEB, 14);
+    await listenAndSeek(r, 24);
+    await switchTo(r, RVR, 14);
+    await waitFor(() => expect(engineAt()).toBe('16:25'));
+
+    await switchTo(r, WEB, 14);
+    await waitFor(() => expect(engineAt()).toBe('14:24'));
+    expect(engine!.state.contentVersionId).toBe('WEB');
+    expect(engine!.verses[engine!.state.currentVerseIndex].text).toBe(
+      'web 14:24',
+    );
+    r.unmount();
+  });
+
+  // Only the chapter the verse relocates TO counts: a reader of Romanos 15
+  // leaves an engine on WEB 14:24 alone, as any engine elsewhere.
+  it('control: the reader of Romanos 15 does not take WEB 14:24 as its own', async () => {
+    const r = await openOn(WEB, 14);
+    await listenAndSeek(r, 24);
+    mockState.params = {book: 'Romanos', chapter: '15'};
+    await settle(r);
+    await waitFor(() =>
+      expect(mockGetChapter).toHaveBeenCalledWith(45, 15, 'WEB'),
+    );
+    await settle(r);
+
+    await switchTo(r, RVR, 15);
+    expect(engineAt()).toBe('14:24');
+    expect(engine!.state.contentVersionId).toBe('WEB');
+    r.unmount();
+  });
+
+  it('control: round trip on 16:3 stays on Romanos 16:3', async () => {
+    const r = await openOn(RVR, 16);
+    await listenAndSeek(r, 3);
+    await switchTo(r, WEB, 16);
+    expect(engineAt()).toBe('16:3');
+    await switchTo(r, RVR, 16);
+    expect(engineAt()).toBe('16:3');
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
+    r.unmount();
+  });
+
   // The mapped chapter loads without the verse (a WEB with no doxology at
   // all) or fails: the old result stands — the last verse of the chapter on
   // screen — never a "verse -1" in the other chapter.
