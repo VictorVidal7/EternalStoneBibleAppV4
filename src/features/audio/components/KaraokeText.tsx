@@ -37,6 +37,13 @@ interface KaraokeTextProps {
   wordStyle: StyleProp<TextStyle>;
   /** Fallback body while no word is lit (the reader's linkified segments). */
   children?: React.ReactNode;
+  /**
+   * R9-794 — `[start, end)` offsets into `text` (the words of Jesus) painted
+   * with `redLetterStyle` while a word is lit, as `children` paints them
+   * otherwise; a lit word inside keeps them under `wordStyle`.
+   */
+  redLetterSpans?: ReadonlyArray<readonly [number, number]>;
+  redLetterStyle?: StyleProp<TextStyle>;
 }
 
 export const KaraokeText: React.FC<KaraokeTextProps> = ({
@@ -45,6 +52,8 @@ export const KaraokeText: React.FC<KaraokeTextProps> = ({
   active,
   wordStyle,
   children,
+  redLetterSpans,
+  redLetterStyle,
 }) => {
   const {subscribeToBoundary} = useAudioPlayer();
   const [boundary, setBoundary] = useState<SpeechBoundary | null>(null);
@@ -72,11 +81,31 @@ export const KaraokeText: React.FC<KaraokeTextProps> = ({
   }, [active, boundary, verseIndex, text]);
 
   if (!word) return <>{children ?? text}</>;
+  // `text` from `from` to `to`, cut wherever a red-letter span starts or ends
+  // (also inside the lit word), each red piece in `redLetterStyle`.
+  const paint = (from: number, to: number): React.ReactNode[] => {
+    const cuts = new Set([from, to]);
+    for (const [s, e] of redLetterSpans ?? []) {
+      if (s > from && s < to) cuts.add(s);
+      if (e > from && e < to) cuts.add(e);
+    }
+    const at = [...cuts].sort((a, b) => a - b);
+    return at.slice(0, -1).map((start, i) => {
+      const piece = text.slice(start, at[i + 1]);
+      return redLetterSpans?.some(([s, e]) => s <= start && start < e) ? (
+        <Text key={start} style={redLetterStyle}>
+          {piece}
+        </Text>
+      ) : (
+        piece
+      );
+    });
+  };
   return (
     <>
-      {text.slice(0, word.start)}
-      <Text style={wordStyle}>{text.slice(word.start, word.end)}</Text>
-      {text.slice(word.end)}
+      {paint(0, word.start)}
+      <Text style={wordStyle}>{paint(word.start, word.end)}</Text>
+      {paint(word.end, text.length)}
     </>
   );
 };

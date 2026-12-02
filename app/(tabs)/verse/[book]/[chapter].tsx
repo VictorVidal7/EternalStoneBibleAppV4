@@ -3097,6 +3097,19 @@ export default function VerseReadingScreen() {
               const isBeingRead =
                 audioState.isPlaying && audioReaderRowIndex === index;
               const userHighlight = verseHighlights.get(verse.verse);
+              // The words of Jesus in this verse (red-letter versions, with
+              // «Palabras de Cristo» on): the body below and, with a word
+              // lit, the karaoke (R9-794) paint the same spans red.
+              const redLetterSpans =
+                readerPrefs.redLetterWords &&
+                hasRedLetterData(selectedVersion.id)
+                  ? getRedLetterSpans(
+                      selectedVersion.id,
+                      verse.bookNumber,
+                      chapterNum,
+                      verse.verse,
+                    )
+                  : undefined;
 
               // Right-edge anti-clip reserve, derived SOLELY from fontSize so the
               // now-playing and idle verse measure identically (no playback
@@ -3460,13 +3473,18 @@ export default function VerseReadingScreen() {
                         sits under the verse's `text` ink, 4.5:1 or more) and
                         is underlined too: on light reading grounds the tint
                         barely differs from the row (1.22:1 «system» light,
-                        1.44 to 1.47 paper, sepia, musgo). */}
+                        1.44 to 1.47 paper, sepia, musgo).
+                        R9-794 — with a word lit the words of Jesus stay red
+                        (the same spans as the body below); a lit word of
+                        Jesus keeps its red ink under the usual highlight. */}
                       <KaraokeText
                         text={verse.text}
                         verseIndex={
                           isBeingRead ? audioState.currentVerseIndex : index
                         }
                         active={isBeingRead}
+                        redLetterSpans={redLetterSpans}
+                        redLetterStyle={{color: effectiveColors.redLetter}}
                         wordStyle={
                           userHighlight
                             ? styles.karaokeWordOverHighlight
@@ -3489,16 +3507,6 @@ export default function VerseReadingScreen() {
                           own rule), so only the non-link runs ever paint red. */}
                         {(() => {
                           const segments = linkifyReferences(verse.text);
-                          const redLetterSpans =
-                            readerPrefs.redLetterWords &&
-                            hasRedLetterData(selectedVersion.id)
-                              ? getRedLetterSpans(
-                                  selectedVersion.id,
-                                  verse.bookNumber,
-                                  chapterNum,
-                                  verse.verse,
-                                )
-                              : undefined;
                           if (
                             segments.length === 1 &&
                             !segments[0].ref &&
