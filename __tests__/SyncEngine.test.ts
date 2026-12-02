@@ -9757,7 +9757,7 @@ describe('R9-124 — un `removed` de la query filtrada no es un borrado', () => 
     'merge',
     'otraCuenta',
   ] as const) {
-    it(`R9-782: con los dos motores montados, ${eleccion === 'otraCuenta' ? '(control: el nuevo con otra cuenta) el conflicto de la otra cuenta sigue a la vista en el nuevo' : `resolver en el viejo con ${eleccion} quita el conflicto del nuevo, sube una sola vez y no vuelve tras reiniciar`}`, async () => {
+    it(`R9-782: con los dos motores montados, ${eleccion === 'otraCuenta' ? '(control: el nuevo con otra cuenta) el conflicto de la otra cuenta sigue a la vista en el nuevo' : `resolver en el viejo con ${eleccion} quita el conflicto del nuevo y de su retenido en disco, ${eleccion === 'keepTheirs' ? 'no sube nada' : 'sube una sola vez'}`}`, async () => {
       const uid = `uid-782-${eleccion}`;
       const otraUid = eleccion === 'otraCuenta' ? `${uid}-beto` : uid;
       const T = Date.now() - HOUR;
@@ -9834,8 +9834,8 @@ describe('R9-124 — un `removed` de la query filtrada no es un borrado', () => 
 
       // Pre-fix: el nuevo no se enteraba. Seguia mostrando el conflicto que
       // el usuario ya habia resuelto en el viejo, retenido bajo el piso, y
-      // con su escritura siguiente del conjunto retenido volvia tras
-      // reiniciar.
+      // su escritura siguiente del conjunto retenido lo volvia a poner en
+      // disco.
       const queda = eleccion === 'otraCuenta' ? ['doc-c', 'doc-d'] : ['doc-d'];
       expect({antes, despues, trasReiniciar}).toEqual({
         antes: {viejo: ['doc-c'], nuevo: ['doc-c']}, // CONTROL
@@ -9860,6 +9860,71 @@ describe('R9-124 — un `removed` de la query filtrada no es un borrado', () => 
       }
     });
   }
+
+  // R9-782 — una edicion al viejo con el conflicto pendiente se reenvia al
+  // nuevo, y su marca de R9-161 queda alla. keepTheirs en el viejo tiene que
+  // subir «lo suyo»: la nube tiene la edicion. Con el aviso, el nuevo ya no
+  // muestra el conflicto, y nadie mas lo podia arreglar.
+  it('R9-782: con los dos motores montados, una edicion al viejo con el conflicto pendiente (reenviada al nuevo) y keepTheirs en el viejo: sube «lo suyo», el telefono y la nube quedan iguales', async () => {
+    const uid = 'uid-782-edicion';
+    const T = Date.now() - HOUR;
+    const L = {value: 'lo mio', updatedAt: T + 60_000};
+    const R = {value: 'lo suyo', updatedAt: T + 65_000};
+    await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+    await AsyncStorage.setItem(cursorStorageKey('test', uid), String(T));
+    const fx = makeAdapter({getMaterialFields: () => ['value']});
+    const viejo = new SyncEngine();
+    viejo.register(fx.adapter);
+    viejo.revive();
+    await viejo.start(uid);
+    await settle();
+    fx.localStore.set('doc-c', L as unknown as SyncEntity<TestEntity>);
+    write(uid, 'doc-c', R);
+    await settle();
+    const nuevo = new SyncEngine();
+    nuevo.register(fx.adapter);
+    nuevo.revive();
+    await nuevo.start(uid);
+    await settle();
+    const antes = {
+      viejo: viejo.__getConflictsForTests().map(c => c.docId),
+      nuevo: nuevo.__getConflictsForTests().map(c => c.docId),
+    };
+    const W = {value: 'mio2', updatedAt: T + 300_000};
+    fx.localStore.set('doc-c', W as unknown as SyncEntity<TestEntity>);
+    viejo.queueWrite('test', 'doc-c', W);
+    for (let i = 0; i < 3; i++) {
+      await viejo.__flushForTests();
+      await nuevo.__flushForTests();
+      await settle();
+    }
+    const nubeAntes = await nubeDe(uid, 'doc-c');
+    await viejo.resolveConflict('test__doc-c', 'keepTheirs');
+    for (let i = 0; i < 3; i++) {
+      await viejo.__flushForTests();
+      await nuevo.__flushForTests();
+      await settle();
+    }
+
+    // Pre-fix: el viejo miraba solo su marca y su cola, y la edicion estaba
+    // en las del nuevo: no subia nada, el telefono en «lo suyo» y la nube en
+    // «mio2».
+    expect({
+      antes, // CONTROL
+      nubeAntes, // CONTROL: la edicion subio
+      local: fx.localStore.get('doc-c')?.value,
+      nube: await nubeDe(uid, 'doc-c'),
+      conflictos: nuevo.__getConflictsForTests().map(c => c.docId),
+    }).toEqual({
+      antes: {viejo: ['doc-c'], nuevo: ['doc-c']},
+      nubeAntes: 'mio2',
+      local: 'lo suyo',
+      nube: 'lo suyo',
+      conflictos: [],
+    });
+    viejo.stop();
+    nuevo.stop();
+  });
 
   it('R9-194: L1 sube, L2 a 10 s queda en cola sin red, y un proceso nuevo arranca sin red: no aparece «L2 contra L1»', async () => {
     const uid = 'uid-194-proceso';

@@ -1532,6 +1532,16 @@ export class SyncEngine {
     return false;
   }
 
+  /** R9-782 — the newer engine that writes the queue, while it is mounted
+   *  and has the session of `uid` (the rule of `forwardWrites`, with the
+   *  session known). */
+  private sameAccountWriter(uid: string | null): SyncEngine | null {
+    const writer = this.queueWriter();
+    return writer && !writer.disposed && uid !== null && writer.uid === uid
+      ? writer
+      : null;
+  }
+
   /**
    * Queue an upsert. Called by every context's add/update function
    * after the local persistence succeeds.
@@ -5550,9 +5560,16 @@ export class SyncEngine {
       // upload. Then theirs is pushed too, re-stamped: the other devices may
       // already hold that newer write, and LWW would ignore theirs with its
       // old date. Otherwise nothing is pushed: the cloud has it.
+      // R9-782 — and in the newer engine: an edit made here while the
+      // conflict waited went to its queue (`forwardWrites`), and its mark
+      // with it (`noteOwnWrite` runs there).
+      const shared = this.sameAccountWriter(uid);
       pushTheirs =
         this.conflictsWrittenHere.has(conflict.id) ||
-        this.hasQueuedWrite(uid, conflict.collection, conflict.docId);
+        this.hasQueuedWrite(uid, conflict.collection, conflict.docId) ||
+        (shared !== null &&
+          (shared.conflictsWrittenHere.has(conflict.id) ||
+            shared.hasQueuedWrite(uid, conflict.collection, conflict.docId)));
       resolvedValue = pushTheirs
         ? {...conflict.remoteVersion, updatedAt: now}
         : conflict.remoteVersion;
@@ -5632,10 +5649,10 @@ export class SyncEngine {
     if (this.releaseHeld(conflict.collection, conflict.docId)) {
       void this.saveUnsettled(conflict.collection, uid, isCurrent);
     }
-    // R9-782 — and in the newer engine that shows it too, by the rule of
-    // `forwardWrites` (see `settleResolvedElsewhere`).
-    const writer = this.queueWriter();
-    if (writer && !writer.disposed && uid !== null && writer.uid === uid) {
+    // R9-782 — and in the newer engine that shows it too (see
+    // `settleResolvedElsewhere`).
+    const writer = this.sameAccountWriter(uid);
+    if (writer) {
       writer.settleResolvedElsewhere(
         conflict,
         choice === 'keepTheirs' && !pushTheirs && resolvedValue.deleted !== true
@@ -5680,10 +5697,11 @@ export class SyncEngine {
    * and both detected it. Its push came here (`forwardWrites`), and the echo
    * is a copy of this device's own, which settles nothing pending; after a
    * keepTheirs with nothing to push, nothing comes at all. The conflicts
-   * screen reads this engine (`getSyncEngine`), and kept showing what the
-   * user had already answered, with the doc held below the floor (and put
-   * back on disk with its next write of the unsettled set: after a restart
-   * it showed again). Settled here as `resolveConflict` settles its own,
+   * screen of the new tree reads this engine (its provider), and kept
+   * showing what the user had already answered (a resolution that was on
+   * its way in the old tree's screen when the new tree mounted), with the
+   * doc held below the floor and put back on disk with its next write of
+   * the unsettled set. Settled here as `resolveConflict` settles its own,
    * whatever «theirs» it shows: both engines hear the same cloud, and the
    * user answered about the doc. `theirsAt` — keepTheirs with
    * nothing pushed: «theirs» is in the local store (see `theirsApplied`);
