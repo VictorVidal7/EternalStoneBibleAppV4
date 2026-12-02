@@ -333,6 +333,44 @@ describe('R9-795 — a failed repeated ON leaves the switch OFF', () => {
 });
 
 /**
+ * R9-796 (S202, dN4) — when the ON's save failed after a whole window was
+ * scheduled, the ON rejected with that window scheduled and the switch not
+ * saved ON (the screen kept showing OFF) until the next refresh. The save now
+ * runs inside the ON's try: a failed save cancels like a failed schedule.
+ */
+describe('R9-796 — a failed save of ON leaves nothing of its type scheduled', () => {
+  function failNextSave(): void {
+    (AsyncStorage.multiSet as jest.Mock).mockImplementationOnce(async () => {
+      throw new Error('storage write failed');
+    });
+  }
+
+  it.each(TYPES)(
+    '%s: first ON, the save fails: right after the ON, 0 reminders of the type (another type kept)',
+    async (type, enabledKey, turnOn) => {
+      seed(OTHER_TYPE, 2);
+      failNextSave();
+      await expect(turnOn()).rejects.toThrow('storage write failed');
+      expect(mockScheduleCalls).toBeGreaterThanOrEqual(13);
+      expect(await AsyncStorage.getItem(enabledKey)).not.toBe('true');
+      expect(ofType(type)).toHaveLength(0);
+      expect(ofType(OTHER_TYPE)).toHaveLength(2);
+    },
+  );
+
+  it.each(TYPES)(
+    '%s: ON saved, a second ON whose save fails: 0 reminders and the switch not ON',
+    async (type, enabledKey, turnOn) => {
+      await expect(turnOn()).resolves.toBe(true);
+      failNextSave();
+      await expect(turnOn()).rejects.toThrow('storage write failed');
+      expect(ofType(type)).toHaveLength(0);
+      expect(await AsyncStorage.getItem(enabledKey)).not.toBe('true');
+    },
+  );
+});
+
+/**
  * R9-788 (S201, revN2) — the refresh's task re-reads the switch inside the
  * type's queue (scheduleRefreshInQueue). Through the getter, a failed read
  * there looked like OFF and cancelled the window of someone with the switch
