@@ -934,3 +934,100 @@ it.each(['multiSet en vuelo', 'turno'] as const)(
   },
   30000,
 );
+
+// R9-284 (D2 del revisor) — dos devocionales apilados (doble toque en
+// Funcionalidades o un enlace profundo), respaldo sin las claves del
+// devocional. En la ventana se teclea « y» arriba; despues del fin, « w»
+// abajo. Lo tecleado en la ventana tiene que llegar a las dos pantallas:
+// si la de abajo sigue con «Titulo PRE», su « w» escribe «Titulo PRE w» y
+// se pierde « y». La base guardaba «Titulo PRE y w» (la relectura del
+// aviso de fin refrescaba las dos).
+it.each(['multiSet en vuelo', 'turno'] as const)(
+  'R9-284: devocional, dos pantallas apiladas, teclea arriba en la ventana y abajo despues (%s)',
+  async caso => {
+    AS.__INTERNAL_MOCK_STORAGE__[DEVOTIONAL_SAVED_KEY] =
+      serializeSavedDevotionals([entry('PRE-import', '2026-11-01T00:00:00Z')]);
+    AS.__INTERNAL_MOCK_STORAGE__[DEVOTIONAL_DRAFT_KEY] = draft(
+      'Titulo PRE',
+      'nota PRE',
+    );
+    const r = respaldo(false) as unknown as {local: Record<string, string>};
+    r.local = {'@audio_preferences': JSON.stringify({playbackSpeed: 1})};
+    const s = render(
+      <>
+        <DevotionalBuilderScreen />
+        <DevotionalBuilderScreen />
+      </>,
+    );
+    const campo = (i: number) =>
+      s.getAllByPlaceholderText(
+        translations.es.devotionalBuilder.namePlaceholder,
+      )[i];
+    const teclea = async (i: number, extra: string) => {
+      await act(async () => {
+        const n = campo(i);
+        fireEvent.changeText(n, n.props.value + extra);
+      });
+      return String(campo(i).props.value);
+    };
+    await vueltas();
+    await espera(700);
+    const g = puerta();
+    let store: Promise<void> | null = null;
+    const turno = jest.spyOn(prepAccount, 'prepMultiSet');
+    if (caso === 'multiSet en vuelo') retenerRespaldo = g.p;
+    else {
+      store = prepAccount.prepWrite(Promise.resolve('@prep_notes'), () => g.p);
+      await vueltas(1);
+    }
+    const imp = importBackup(r as unknown as BackupPayload);
+    if (caso === 'multiSet en vuelo') {
+      for (let i = 0; i < 40 && !respaldoPedido; i++) await tick();
+    } else {
+      for (let i = 0; i < 40 && turno.mock.calls.length === 0; i++)
+        await tick();
+    }
+    turno.mockRestore();
+    traza.push('edita');
+    const arriba = await teclea(1, ' y');
+    await espera(900);
+    g.abrir();
+    await act(async () => {
+      await store;
+      await imp;
+    });
+    await vueltas(6);
+    await espera(900);
+    const fin = {
+      disco: parseDevotionalDraft(disco(DEVOTIONAL_DRAFT_KEY))?.title ?? 'null',
+      abajo: String(campo(0).props.value),
+      arriba: String(campo(1).props.value),
+    };
+    const abajo = await teclea(0, ' w');
+    await vueltas(4);
+    await espera(900);
+    const despues =
+      parseDevotionalDraft(disco(DEVOTIONAL_DRAFT_KEY))?.title ?? 'null';
+    s.unmount();
+    expect({
+      ventana: traza.filter(p => /^(edita|pide-respaldo)$/.test(p)).join(' > '),
+      arriba,
+      fin,
+      abajo,
+      despues,
+    }).toEqual({
+      // CONTROL: la ventana del caso, y el campo de arriba cambio al teclear.
+      ventana:
+        caso === 'turno' ? 'edita > pide-respaldo' : 'pide-respaldo > edita',
+      arriba: 'Titulo PRE y',
+      fin: {
+        disco: 'Titulo PRE y',
+        abajo: 'Titulo PRE y',
+        arriba: 'Titulo PRE y',
+      },
+      abajo: 'Titulo PRE y w',
+      despues: 'Titulo PRE y w',
+    });
+  },
+  30000,
+);

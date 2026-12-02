@@ -112,7 +112,10 @@ const devotionalHold: {
   ended: number;
 } = {on: false, shares: [], draft: null, release: null, ended: 0};
 
-/** What the re-read decided: the list to show, and a restored draft. */
+/**
+ * What the re-read decided: the list to show, and the draft every mounted
+ * screen shows (a restored one, or the form held and written meanwhile).
+ */
 interface DevotionalRelease {
   saved: SavedDevotional[] | null;
   draft: DevotionalDraft | null;
@@ -200,6 +203,9 @@ function releaseDevotional(): Promise<DevotionalRelease> {
           AsyncStorage.removeItem(DEVOTIONAL_DRAFT_KEY).catch(() => undefined);
         } else if (skipped) {
           writeDraft(skipped);
+          // Two screens open (stacked): the other one shows it too, or its
+          // next autosave writes its own form over what was typed here.
+          if (isDraftWorthSaving(skipped)) result.draft = skipped;
         }
       }
       return result;
@@ -327,7 +333,8 @@ export default function DevotionalBuilderScreen() {
   // stays as it is. And the next share writes `addSavedDevotional(savedList,
   // …)`: the list shown is the re-read one.
   // R9-284 — with a hold on, the pending autosave is handed to the hold
-  // instead: what was typed is written if the file brought no draft.
+  // instead: what was typed is written if the file brought no draft, and
+  // every mounted screen shows it.
   useEffect(
     () =>
       subscribeBackupRestored(() => {
