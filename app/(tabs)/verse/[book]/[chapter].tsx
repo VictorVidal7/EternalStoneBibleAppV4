@@ -1413,23 +1413,44 @@ export default function VerseReadingScreen() {
     };
   }, [highlightService, canonicalBook, chapterNum]);
 
+  // The row of `verses` the engine speaks now, or -1: the "being read" row,
+  // its karaoke, the audio spotlight and the auto-scroll. A chapter queue is
+  // this chapter if its FIRST verse is, and its index is the row. A LIST is
+  // not this chapter's rows ([Juan 3:16, Romanos 8:28]: index 1 is not
+  // Juan 3:2): the row is the spoken verse's NUMBER, only if it is here.
+  // (`?.`: reader suites that mock the player carry no `queueInfo`.)
+  const audioReaderRowIndex = useMemo(() => {
+    const here = bookInfo ? {bookId: bookInfo.id, chapter: chapterNum} : null;
+    if (audioQueueInfo?.mode !== 'playlist') {
+      return sameChapterLocation(
+        here,
+        chapterLocationFromVerse(audioEngineVerses[0]),
+      )
+        ? audioState.currentVerseIndex
+        : -1;
+    }
+    const spoken = audioEngineVerses[audioState.currentVerseIndex];
+    if (!sameChapterLocation(here, chapterLocationFromVerse(spoken))) {
+      return -1;
+    }
+    return verses.findIndex(v => v.verse === spoken.verse);
+  }, [
+    audioQueueInfo,
+    audioEngineVerses,
+    audioState.currentVerseIndex,
+    bookInfo,
+    chapterNum,
+    verses,
+  ]);
+
   // Auto-scroll so the verse currently read aloud stays visible. Only while
   // the engine actually holds THIS chapter — under ∞ continuous playback the
   // engine may have advanced to the next chapter while the reader stayed
   // (the S74 follow is opt-in), and the raw engine index would then point at
-  // the wrong verse here.
+  // the wrong verse here (`audioReaderRowIndex`).
   useEffect(() => {
-    if (!audioState.isPlaying || !bookInfo) return;
-    const engineLocation = chapterLocationFromVerse(audioEngineVerses[0]);
-    if (
-      !sameChapterLocation(
-        {bookId: bookInfo.id, chapter: chapterNum},
-        engineLocation,
-      )
-    ) {
-      return;
-    }
-    const verseNum = verses[audioState.currentVerseIndex]?.verse;
+    if (!audioState.isPlaying || audioReaderRowIndex < 0) return;
+    const verseNum = verses[audioReaderRowIndex]?.verse;
     if (verseNum == null) return;
     const offset = verseOffsetsRef.current.get(verseNum);
     if (offset != null && scrollViewRef.current) {
@@ -1442,9 +1463,7 @@ export default function VerseReadingScreen() {
     audioState.currentVerseIndex,
     audioState.isPlaying,
     verses,
-    audioEngineVerses,
-    bookInfo,
-    chapterNum,
+    audioReaderRowIndex,
   ]);
 
   // ── Reader follows continuous audio (Sprint 74, opt-in) ──────────────────
@@ -1604,10 +1623,9 @@ export default function VerseReadingScreen() {
   // audio auto-scroll pins the spoken verse near the TOP, so the center-driven
   // focus dimmed the very verse being read aloud and lit one below it. Pauses
   // fall back to the scroll-centered verse via `focusTargetVerse`.
-  const audioFocusVerse =
-    audioBoundToReader && audioState.isPlaying
-      ? (verses[audioState.currentVerseIndex]?.verse ?? null)
-      : null;
+  const audioFocusVerse = audioState.isPlaying
+    ? (verses[audioReaderRowIndex]?.verse ?? null)
+    : null;
 
   // Release the arrival override (#15) once the audio engine actually moves
   // to a different verse — its OWN current index at the moment of arrival
@@ -2814,9 +2832,7 @@ export default function VerseReadingScreen() {
                 highlightVerse &&
                 parseInt(highlightVerse as string) === verse.verse;
               const isBeingRead =
-                audioBoundToReader &&
-                audioState.isPlaying &&
-                audioState.currentVerseIndex === index;
+                audioState.isPlaying && audioReaderRowIndex === index;
               const userHighlight = verseHighlights.get(verse.verse);
 
               // Right-edge anti-clip reserve, derived SOLELY from fontSize so the
@@ -3184,7 +3200,9 @@ export default function VerseReadingScreen() {
                         1.44 to 1.47 paper, sepia, musgo). */}
                       <KaraokeText
                         text={verse.text}
-                        verseIndex={index}
+                        verseIndex={
+                          isBeingRead ? audioState.currentVerseIndex : index
+                        }
                         active={isBeingRead}
                         wordStyle={
                           userHighlight
