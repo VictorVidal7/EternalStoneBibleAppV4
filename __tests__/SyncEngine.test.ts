@@ -17954,6 +17954,84 @@ describe('R9-126 (1) / R9-198 — lo que espera en la cola no sube antes de que 
       }
     };
 
+    /** (revS) El SDK con su estado: toda entrega lleva `metadata` (la del
+     *  estado, `cache`). `caer()`: el SDK dice caché y retiene lo de la nube
+     *  (fire/attach; el eco propio pasa); `volver()`: suelta lo retenido como
+     *  del servidor (o un `false` sin cambios si no hay nada). */
+    function sdkConEstado(uid: string) {
+      type Snap = {
+        docChanges: () => unknown[];
+        metadata?: {fromCache: boolean};
+      };
+      const c = coll(uid);
+      const orig = c.onSnapshot.getMockImplementation()!;
+      const st = {
+        cache: false,
+        retener: false,
+        retenidas: [] as Snap[],
+        cbs: [] as Array<(s: unknown) => void>,
+      };
+      c.onSnapshot.mockImplementation((...args: unknown[]) => {
+        const i = typeof args[0] === 'function' ? 0 : 1;
+        const real = args[i] as (s: unknown) => void;
+        st.cbs.push(real);
+        const a2 = [...args];
+        a2[i] = (s0: unknown) => {
+          const s = s0 as Snap;
+          const via =
+            s.docChanges().length > 0
+              ? mockDelivered[mockDelivered.length - 1]?.via
+              : 'vacio';
+          if (st.retener && (via === 'fire' || via === 'attach')) {
+            st.retenidas.push(s);
+            return;
+          }
+          real({...s, metadata: s.metadata ?? {fromCache: st.cache}});
+        };
+        return orig(...a2);
+      });
+      const ultimo = () => st.cbs[st.cbs.length - 1];
+      const crudo = (fromCache: boolean, cb = ultimo()) =>
+        cb({docChanges: () => [], size: 0, metadata: {fromCache}});
+      const meta = (fromCache: boolean) => {
+        st.cache = fromCache;
+        crudo(fromCache);
+      };
+      const caer = () => {
+        meta(true);
+        st.retener = true;
+      };
+      const volver = () => {
+        st.retener = false;
+        st.cache = false;
+        const held = st.retenidas.splice(0);
+        if (held.length === 0) return meta(false);
+        for (const s of held) ultimo()({...s, metadata: {fromCache: false}});
+      };
+      const nuevaSesion = () => {
+        st.cache = false;
+        st.retener = false;
+        st.retenidas.length = 0;
+      };
+      return {st, meta, crudo, caer, volver, nuevaSesion};
+    }
+    const estado = (engine: SyncEngine) => ({
+      pend: engine.getState().pendingWrites,
+      cola: engine.__getQueueForTests().map(q => {
+        const d = q.data as {value?: string; deleted?: boolean};
+        return `${q.collection}/${q.id}=${d.deleted ? 'LAPIDA' : d.value}`;
+      }),
+    });
+    const empujar = async (engine: SyncEngine, n = 2) => {
+      for (let i = 0; i < n; i++) {
+        await settle();
+        await engine.__flushForTests();
+      }
+      await settle();
+    };
+    const W_ = (T: number) => ({value: 'W', updatedAt: T + 60_000});
+    const N2_ = (T: number) => ({value: 'N2', updatedAt: T + 180_000});
+
     for (const como of [
       'N2 con el servidor',
       'N2 en la caché, después el servidor',
@@ -18171,6 +18249,54 @@ describe('R9-126 (1) / R9-198 — lo que espera en la cola no sube antes de que 
         engine.stop();
         mockDocSets.length = 0;
       }
+    });
+
+    // revS, F9 — el arranque de producción: el primer snapshot llega de la
+    // caché y después el servidor; recién entonces el corte. Las pruebas de
+    // arriba arrancan con el servidor primero: sin `sync.serverSeen` en la
+    // guarda pasaban igual, y con la caché primero la pieza se apagaba.
+    it('arrancando como en producción (caché, después servidor), el corte de después también retiene W hasta el servidor', async () => {
+      const uid = 'uid-126-reconexion-f9';
+      const T = Date.now() - HOUR;
+      await yaSincronizado(uid, T - DAY);
+      const sdk = sdkConEstado(uid);
+      const N = {value: 'N', updatedAt: T};
+      write(uid, N);
+      const {engine, localStore} = proceso(new Map([['doc-c', N]]));
+      mockAttachFromCache = true;
+      await engine.start(uid);
+      await settle();
+      mockAttachFromCache = false;
+      sdk.meta(false);
+      await settle();
+      mockDocSets.length = 0;
+      red(false);
+      sdk.caer();
+      localStore.set('doc-c', W_(T));
+      engine.queueWrite('test', 'doc-c', W_(T));
+      await settle();
+      write(uid, N2_(T));
+      red(true);
+      await empujar(engine);
+      const alVolver = {subidas: subidas(), ...estado(engine)};
+      sdk.volver();
+      await empujar(engine);
+
+      // Con la guarda sin `serverSeen`, la caché del arranque gastaba la
+      // bajada: el corte de después no retenía nada, y W subía al volver
+      // (nube W, local N2).
+      expect({
+        alVolver,
+        fin: {subidas: subidas(), ...estado(engine)},
+        local: localStore.get('doc-c')?.value,
+        nube: await nube(uid),
+      }).toEqual({
+        alVolver: {subidas: [], pend: 1, cola: ['test/doc-c=W']},
+        fin: {subidas: [], pend: 0, cola: []},
+        local: 'N2',
+        nube: 'N2',
+      });
+      engine.stop();
     });
   });
 });

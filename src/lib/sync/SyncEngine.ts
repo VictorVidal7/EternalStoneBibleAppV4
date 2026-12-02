@@ -3194,15 +3194,21 @@ export class SyncEngine {
           this.enqueueSnapshot(adapter.collection, async () => caughtUp(at));
         } else if (snapshot.metadata?.fromCache === true) {
           // R9-126 — a reconnection within the session: past the server, the
-          // view went back to the cache (the connection dropped). When it
-          // came back, the flush of NetInfo pushed what was queued before the
-          // server's snapshot arrived: the SDK showed that write on top of
-          // the cloud's copy and never delivered the newer one of the other
-          // device (the cloud and this phone kept the old edit, the other
-          // phone the new one), as with the first snapshot (R9-198). So the
-          // queue waits for the server again. Told by the SDK, not by NetInfo:
-          // a drop the SDK did not notice raises no new snapshot from the
-          // server, and waiting on one would hold the queue for nothing.
+          // view went back to the cache. Mostly the connection dropped: when
+          // it came back, the flush of NetInfo pushed what was queued before
+          // the server's snapshot arrived; the SDK showed that write on top
+          // of the cloud's copy and never delivered the newer one of the
+          // other device (the cloud and this phone kept the old edit, the
+          // other phone the new one), as with the first snapshot (R9-198).
+          // So the queue waits for the server again. Told by the SDK, not by
+          // NetInfo: a drop the SDK did not notice raises no new snapshot
+          // from the server, and waiting on one would hold the queue for
+          // nothing. It also comes ONLINE (a doc in limbo, a target reset;
+          // revS): this collection's queue then waits for the `false` that
+          // closes it, and if none comes this session it goes up at the next
+          // start (the queue is on disk), like a start that only sees the
+          // cache. `serverSeen`: the cache a start delivers first is not a
+          // drop (with it, the drop after the server went unnoticed: F9).
           if (sync.serverSeen && !cached) {
             cached = true;
             drops += 1;
