@@ -448,3 +448,21 @@ describe('R9-799 — «Auto» on: the list does not pull the immersive back', ()
     r.unmount();
   }, 30000);
 });
+
+// revA (S202) #4, #5 and #2: what the list follow must NOT take, and what
+// it does after a gesture (decided).
+describe('R9-799 — the edges of the list follow', () => {
+  // revA M1: comparing the chapter alone (no book) kept the suite green.
+  it('revA Q1: the same chapter and verse in ANOTHER book ([Jn 3:17, Ro 3:16]) stays on 17/36', async () => {
+    const r = await openJuan3();
+    const rom316 = {book: 'Romanos', chapter: 3, verse: 16, text: 'rvr ro'};
+    await playQueue(r, [juan(17), rom316], 0, 'playlist');
+    await openImmersive(r);
+    expect(immersiveAt(r)).toBe('17 / 36');
+
+    await nextVerseSounds(r);
+    expect(engineRef()).toBe('Romanos 3:16');
+    expect(immersiveAt(r)).toBe('17 / 36');
+    r.unmount();
+  });
+});
