@@ -2348,7 +2348,8 @@ describe('R9-789 — versículos fijos de la interfaz: el literal de RVR1960 (es
    * prueba. La única salida es la FORMA «(cf. Libro c:v)»: marca una frase
    * propia que remite al versículo, no una cita (Victor: «Toda la Escritura
    * habla de Él» es frase propia); su referencia se lee igual y tiene que
-   * existir en la base. Sin el «cf.», la frase cae como cita no literal.
+   * existir en la base. Sin el «cf.», la frase cae como cita no literal. Lo
+   * entrecomillado es cita siempre: con «cf.» también se mide (revC, S202).
    */
   describe('S202 — las referencias pegadas a un texto en el Hilo profético y en «Cristo en este pasaje»', () => {
     const KEYS = (
@@ -2375,13 +2376,13 @@ describe('R9-789 — versículos fijos de la interfaz: el literal de RVR1960 (es
         const close = before[before.length - 1];
         if (OPENER[close]) {
           const open = before.lastIndexOf(OPENER[close], before.length - 2);
-          return {ref: m[1], quote: before.slice(open + 1, -1)};
+          return {ref: m[1], quote: before.slice(open + 1, -1), quoted: true};
         }
         // A sentence ends at . ! ? before a space; «...» does not end one.
         const ends = [...before.matchAll(/(?<!\.)[.!?]["”»]?\s+/gu)];
         const last = ends[ends.length - 1];
         const from = last ? (last.index ?? 0) + last[0].length : 0;
-        return {ref: m[1], quote: before.slice(from)};
+        return {ref: m[1], quote: before.slice(from), quoted: false};
       });
     /** Every piece of the cut quote, strict and in the verse's order. */
     const literalByPieces = (quote: string, verseText: string) => {
@@ -2401,11 +2402,12 @@ describe('R9-789 — versículos fijos de la interfaz: el literal de RVR1960 (es
         });
     };
     const notLiteral = (lang: 'es' | 'en', text: string) =>
-      pegged(text).filter(({ref, quote}) => {
+      pegged(text).filter(({ref, quote, quoted}) => {
         const cf = ref.match(CF);
         const [b, c, v] = parseRef(cf ? cf[1] : ref);
         const verseText = verse(VERSION[lang], b, c, v);
-        return !cf && !literalByPieces(quote, verseText);
+        // «cf.» exime solo la frase propia: lo entrecomillado es cita siempre.
+        return (quoted || !cf) && !literalByPieces(quote, verseText);
       });
 
     it('control: encuentra Juan 5:39 pegado a su texto en `finishedBody`, en los dos idiomas', () => {
