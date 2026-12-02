@@ -78,9 +78,14 @@ const mockGetChapter = jest.fn(
     if (chapter === 16 && version === 'KJV' && mockGate2) await mockGate2;
     const web = version === 'WEB';
     const english = web || version === 'KJV';
-    // 1 Corintios (46) 16 is numbered like Romanos 16 here (the book guard).
+    // 1 Corintios (46) 16 is numbered like Romanos 16 here (the book guard);
+    // so is Juan (43) 3 like Romanos 3 (the book part of the K0 guard).
     const [en, es] =
-      bookId === 46 ? ['1 Corinthians', '1 Corintios'] : ['Romans', 'Romanos'];
+      bookId === 46
+        ? ['1 Corinthians', '1 Corintios']
+        : bookId === 43
+          ? ['John', 'Juan']
+          : ['Romans', 'Romanos'];
     const count =
       chapter === 14 ? (web && !mockOldWeb ? 26 : 23) : web ? 24 : 27;
     return Array.from({length: count}, (_, i) => ({
@@ -812,6 +817,42 @@ describe('version re-sync on a reused route (revLV K0)', () => {
     expect(engine!.verses[engine!.state.currentVerseIndex].text).toBe(
       'rvr 16:3',
     );
+    r.unmount();
+  });
+
+  // The BOOK part of the guard (revLV, third pass: the mutation "only the
+  // chapter" survived the K0 case): WEB Romans 3:3, the reader goes to Juan
+  // 3 (a cross reference), RVR1960 there, back to Romanos 3. One pass has
+  // `chapterNum` 3 and Romanos with `verses` still RVR1960 Juan 3: without
+  // the book check the re-sync loaded Juan 3 as if it were Romanos 3.
+  it('WEB Romans 3:3, reader to Juan 3, RVR1960 there, back to Romanos 3: RVR1960 Romanos 3:3, not Juan 3:3', async () => {
+    const r = await openOn(WEB, 3);
+    await listenAndSeek(r, 3);
+    mockState.params = {book: 'Juan', chapter: '3'};
+    await settle(r);
+    await waitFor(() =>
+      expect(mockGetChapter).toHaveBeenCalledWith(43, 3, 'WEB'),
+    );
+    await settle(r);
+    mockState.version = RVR;
+    await settle(r);
+    await waitFor(() =>
+      expect(mockGetChapter).toHaveBeenCalledWith(43, 3, 'RVR1960'),
+    );
+    await settle(r);
+    await letItSpeak();
+    await settle(r);
+    // The engine voices WEB Romans 3 (not this chapter): untouched.
+    expect(engine!.verses[engine!.state.currentVerseIndex].book).toBe('Romans');
+    expect(engine!.state.contentVersionId).toBe('WEB');
+
+    mockState.params = {book: 'Romanos', chapter: '3'};
+    await settle(r);
+    await letItSpeak();
+    await settle(r);
+    const v = engine!.verses[engine!.state.currentVerseIndex];
+    expect(`${v.book} ${v.chapter}:${v.verse}`).toBe('Romanos 3:3');
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
     r.unmount();
   });
 });
