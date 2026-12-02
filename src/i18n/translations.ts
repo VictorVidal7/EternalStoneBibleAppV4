@@ -48,7 +48,7 @@ export const translations = {
       verses: 'versículos',
       preparing: 'Preparando...',
       loadingVerse:
-        '"Lámpara es a mis pies tu palabra,\ny lumbrera a mi camino"\n- Salmos 119:105',
+        '"Lámpara es a mis pies tu palabra,\nY lumbrera a mi camino"\n- Salmos 119:105',
       errorHint:
         'Si el problema persiste, cierra y vuelve a abrir la aplicación.',
       retry: 'Reintentar',
@@ -149,7 +149,7 @@ export const translations = {
       quickAccess: 'Acceso Rápido',
       days: 'días',
       footerQuote:
-        '"Lámpara es a mis pies tu palabra, y lumbrera a mi camino."',
+        '"Lámpara es a mis pies tu palabra, Y lumbrera a mi camino."',
       footerReference: '— Salmos 119:105',
       books: 'libros',
       bibleLibrary: 'Biblioteca Bíblica',
@@ -486,7 +486,7 @@ export const translations = {
       levelLabel: 'Nivel {{level}}',
       pointsLabel: 'puntos',
       finaleTitle: 'Sigue tu camino',
-      closingVerse: 'Lámpara es a mis pies tu palabra, y lumbrera a mi camino.',
+      closingVerse: 'Lámpara es a mis pies tu palabra, Y lumbrera a mi camino.',
       closingReference: 'Salmos 119:105',
       shareCardTitle: 'Mi camino',
       // States
@@ -1565,7 +1565,7 @@ export const translations = {
           '¿En qué consejo estás confiando más que en la Palabra de Dios?',
           '¿Qué te enseña este pasaje sobre cómo vivir sabiamente hoy?',
           '¿A quién sabio y temeroso de Dios podrías pedir consejo esta semana?',
-          'Antes de decidir hoy, haz una pausa y pregunta: «Señor, ¿qué quieres tú?».',
+          'Antes de decidir hoy, haz una pausa y pregunta: Señor, ¿qué quieres tú?',
           'Pide a Dios discernir entre lo bueno y lo mejor en lo que hoy tienes delante.',
           'Lee un proverbio y elige una sola verdad para vivir hoy.',
           '¿Qué hábito pequeño podrías cambiar hoy para vivir con más sabiduría?',
@@ -1836,13 +1836,13 @@ export const translations = {
         'psalms-55-22':
           '«Echa sobre Jehová tu carga, y él te sustentará.» Pedro lo repite señalando a Cristo: «echando toda vuestra ansiedad sobre él, porque él tiene cuidado de vosotros».',
         'psalms-103-2':
-          '«Bendice, alma mía, a Jehová... él es quien perdona todas tus iniquidades.» Ese perdón pleno nos llega en Cristo, en quien tenemos redención por su sangre.',
+          '«Bendice, alma mía, a Jehová... quien perdona todas tus iniquidades.» Ese perdón pleno nos llega en Cristo, en quien tenemos redención por su sangre.',
         'psalms-118-24':
           '«Este es el día que hizo Jehová.» Es el salmo de la piedra que desecharon los edificadores y vino a ser cabeza del ángulo: Cristo, motivo de nuestro gozo.',
         'psalms-119-105':
           '«Lámpara es a mis pies tu palabra, Y lumbrera a mi camino.» Esa Palabra se hizo carne: Jesús, la Palabra viva y la luz del mundo, alumbra el camino.',
         'psalms-147-3':
-          '«El sana a los quebrantados de corazón.» Jesús abrió su ministerio con esa promesa: fue ungido para sanar a los quebrantados de corazón.',
+          '«Él sana a los quebrantados de corazón.» Jesús abrió su ministerio con esa promesa: fue ungido para sanar a los quebrantados de corazón.',
         'proverbs-3-5':
           '«Fíate de Jehová de todo tu corazón, Y no te apoyes en tu propia prudencia.» Esa confianza halla su descanso en Cristo, el camino seguro al Padre.',
         'isaiah-64-8':
@@ -2802,7 +2802,7 @@ export const translations = {
         },
         'ps-2-7': {
           label: 'Tú eres mi Hijo',
-          note: '«Mi hijo eres tú; yo te engendré hoy»: Pablo lo aplica a la resurrección de Jesús.',
+          note: '«Mi hijo eres tú; Yo te engendré hoy»: Pablo lo aplica a la resurrección de Jesús.',
         },
         'ps-110-1': {
           label: 'Sentado a la diestra',
@@ -2942,7 +2942,7 @@ export const translations = {
         },
         'ps-102-25': {
           label: 'El Creador eterno',
-          note: '«Tú fundaste la tierra, y los cielos son obra de tus manos»; Hebreos dirige estas palabras al Hijo, el mismo ayer, hoy y por los siglos.',
+          note: '«Tú fundaste la tierra, Y los cielos son obra de tus manos»; Hebreos dirige estas palabras al Hijo, el mismo ayer, hoy y por los siglos.',
         },
         'ps-8-6': {
           label: 'Todo bajo sus pies',
@@ -3295,7 +3295,7 @@ export const translations = {
         eternity: {
           title: 'Sin principio ni fin',
           topic: 'La eternidad de Dios',
-          body: 'Dios no tuvo comienzo y no tendrá final: antes de que existiera el mundo, Él ya era, y cuando todo lo creado llegue a su fin, Él seguirá siendo. El salmista lo expresa así: "Antes que naciesen los montes y formases la tierra y el mundo, desde el siglo y hasta el siglo, tú eres Dios". Esto significa que Dios no está atrapado dentro del tiempo como nosotros; Él ve y sostiene toda la historia a la vez, por lo que podemos confiar en sus promesas sin que el paso del tiempo se las impida cumplir.',
+          body: 'Dios no tuvo comienzo y no tendrá final: antes de que existiera el mundo, Él ya era, y cuando todo lo creado llegue a su fin, Él seguirá siendo. El salmista lo expresa así: "Antes que naciesen los montes Y formases la tierra y el mundo, Desde el siglo y hasta el siglo, tú eres Dios". Esto significa que Dios no está atrapado dentro del tiempo como nosotros; Él ve y sostiene toda la historia a la vez, por lo que podemos confiar en sus promesas sin que el paso del tiempo se las impida cumplir.',
           passage: 'Salmos 90:2',
         },
         immutability: {
@@ -3313,7 +3313,7 @@ export const translations = {
         omniscience: {
           title: 'Nada se le escapa',
           topic: 'La omnisciencia',
-          body: 'Dios conoce todas las cosas: el pasado, el presente y el futuro, e incluso los pensamientos más íntimos que nadie más puede ver. El salmo lo resume así: "Grande es el Señor nuestro, y de mucho poder; y su entendimiento es infinito" — su conocimiento no tiene límite ni necesita aprender nada nuevo. Esto puede sonar incómodo cuando pensamos en nuestros errores y secretos, pero también es una fuente enorme de consuelo: Dios entiende perfectamente lo que estamos viviendo, y aun así nos ama.',
+          body: 'Dios conoce todas las cosas: el pasado, el presente y el futuro, e incluso los pensamientos más íntimos que nadie más puede ver. El salmo lo resume así: "Grande es el Señor nuestro, y de mucho poder; Y su entendimiento es infinito" — su conocimiento no tiene límite ni necesita aprender nada nuevo. Esto puede sonar incómodo cuando pensamos en nuestros errores y secretos, pero también es una fuente enorme de consuelo: Dios entiende perfectamente lo que estamos viviendo, y aun así nos ama.',
           passage: 'Salmos 147:5',
         },
         omnipotence: {
@@ -3343,7 +3343,7 @@ export const translations = {
         justice: {
           title: 'La Roca que no tuerce',
           topic: 'La justicia de Dios',
-          body: 'Moisés describe a Dios como una Roca —una imagen de solidez y firmeza— y explica por qué: "todos sus caminos son rectitud", y "sin ninguna iniquidad en él; es justo y recto". Esto significa que Dios nunca juzga por favoritismo, nunca se deja comprar y nunca tuerce lo que es correcto para beneficiar a unos sobre otros. Para quienes han sufrido injusticias en este mundo, esta verdad es un ancla real: al final, todo pasa por las manos de Aquel cuya obra es perfecta.',
+          body: 'Moisés describe a Dios como una Roca —una imagen de solidez y firmeza— y explica por qué: "todos sus caminos son rectitud", y "sin ninguna iniquidad en él; Es justo y recto". Esto significa que Dios nunca juzga por favoritismo, nunca se deja comprar y nunca tuerce lo que es correcto para beneficiar a unos sobre otros. Para quienes han sufrido injusticias en este mundo, esta verdad es un ancla real: al final, todo pasa por las manos de Aquel cuya obra es perfecta.',
           passage: 'Deuteronomio 32:4',
         },
         'mercy-grace': {
@@ -4742,32 +4742,32 @@ export const translations = {
         description:
           'Diez días entre las historias con que Jesús enseñó el reino de Dios',
         context: [
-          '«El hijo pródigo.» El Padre corre a recibir al que vuelve: así es el corazón de Dios.',
-          '«El buen samaritano.» El amor verdadero cruza la calle y se ensucia las manos por el necesitado.',
-          '«El sembrador.» La misma Palabra cae en distintos corazones; pide ser buena tierra.',
-          '«El trigo y la cizaña.» Dios es paciente; la separación final es suya, no nuestra.',
-          '«La oveja y la moneda perdidas.» El cielo hace fiesta por un solo pecador que se arrepiente.',
-          '«El siervo que no perdonó.» Perdonados de una deuda impagable, somos llamados a perdonar.',
-          '«Las diez vírgenes.» Vela y prepárate: el Esposo viene a una hora que no esperas.',
-          '«Los talentos.» Lo que Dios te confía es para usarlo con fidelidad, no para esconderlo.',
-          '«El fariseo y el publicano.» Dios resiste al orgulloso y justifica al humilde que pide misericordia.',
-          '«La gran cena.» La invitación de Dios es amplia; no la dejes para después.',
+          'El hijo pródigo. El Padre corre a recibir al que vuelve: así es el corazón de Dios.',
+          'El buen samaritano. El amor verdadero cruza la calle y se ensucia las manos por el necesitado.',
+          'El sembrador. La misma Palabra cae en distintos corazones; pide ser buena tierra.',
+          'El trigo y la cizaña. Dios es paciente; la separación final es suya, no nuestra.',
+          'La oveja y la moneda perdidas. El cielo hace fiesta por un solo pecador que se arrepiente.',
+          'El siervo que no perdonó. Perdonados de una deuda impagable, somos llamados a perdonar.',
+          'Las diez vírgenes. Vela y prepárate: el Esposo viene a una hora que no esperas.',
+          'Los talentos. Lo que Dios te confía es para usarlo con fidelidad, no para esconderlo.',
+          'El fariseo y el publicano. Dios resiste al orgulloso y justifica al humilde que pide misericordia.',
+          'La gran cena. La invitación de Dios es amplia; no la dejes para después.',
         ],
       },
       miracles: {
         name: 'Los milagros de Jesús',
         description: 'Diez días ante las señales con que Jesús mostró quién es',
         context: [
-          '«Agua en vino.» Su primera señal: la abundancia y el gozo que Jesús trae.',
-          '«Calma la tempestad.» El viento y el mar le obedecen; también tu tormenta.',
-          '«Alimenta a los cinco mil.» En sus manos, lo poco basta y sobra.',
-          '«Camina sobre el mar.» «Yo soy, no temáis.» Su presencia sostiene en lo imposible.',
-          '«La hija de Jairo.» Ni la enfermedad ni la muerte detienen su poder y su ternura.',
-          '«Sana al ciego de nacimiento.» El que abre los ojos del cuerpo abre también los del alma.',
-          '«El hijo de la viuda de Naín.» Movido a compasión, devuelve la vida y el consuelo.',
-          '«Sana al paralítico.» Primero perdona el pecado y luego sana: tiene autoridad para ambas cosas.',
-          '«Los diez leprosos.» Diez son limpiados; solo uno vuelve a dar gracias. ¿Y tú?',
-          '«Resucita a Lázaro.» «Yo soy la resurrección y la vida»: la muerte no tiene la última palabra.',
+          'Agua en vino. Su primera señal: la abundancia y el gozo que Jesús trae.',
+          'Calma la tempestad. El viento y el mar le obedecen; también tu tormenta.',
+          'Alimenta a los cinco mil. En sus manos, lo poco basta y sobra.',
+          'Camina sobre el mar. «Yo soy, no temáis.» Su presencia sostiene en lo imposible.',
+          'La hija de Jairo. Ni la enfermedad ni la muerte detienen su poder y su ternura.',
+          'Sana al ciego de nacimiento. El que abre los ojos del cuerpo abre también los del alma.',
+          'El hijo de la viuda de Naín. Movido a compasión, devuelve la vida y el consuelo.',
+          'Sana al paralítico. Primero perdona el pecado y luego sana: tiene autoridad para ambas cosas.',
+          'Los diez leprosos. Diez son limpiados; solo uno vuelve a dar gracias. ¿Y tú?',
+          'Resucita a Lázaro. «Yo soy la resurrección y la vida»: la muerte no tiene la última palabra.',
         ],
       },
       namesOfGod: {
@@ -4793,7 +4793,7 @@ export const translations = {
           'Gozo: «Regocijaos en el Señor siempre.» Un gozo que no depende de las circunstancias, sino del Señor.',
           'Paz: «La paz os dejo, mi paz os doy.» No como la da el mundo: la paz que Cristo mismo nos deja.',
           'Paciencia: «Tened paciencia hasta la venida del Señor.» Como el labrador que espera el fruto, confiando en Dios.',
-          'Benignidad: «Sed benignos unos con otros, … como Dios también os perdonó.» La amabilidad que nace de haber sido perdonados.',
+          'Benignidad: «Sed benignos unos con otros... como Dios también os perdonó.» La amabilidad que nace de haber sido perdonados.',
           'Bondad: «No seas vencido de lo malo, sino vence con el bien el mal.» La bondad activa que devuelve bien por mal.',
           'Fidelidad: «Bien, buen siervo y fiel.» Ser fiel en lo poco es agradar al Señor que volverá.',
           'Mansedumbre: «Aprended de mí, que soy manso y humilde de corazón.» La gentileza de Cristo, que da descanso al alma.',
@@ -4806,13 +4806,13 @@ export const translations = {
           'Ocho días entre los testigos de la fe de Hebreos 11, de Abel a Cristo',
         context: [
           'Abel: «Por la fe Abel ofreció a Dios más excelente sacrificio.» El primero en adorar de corazón; su sangre clama, pero la de Cristo habla mejor.',
-          'Noé: «Por la fe Noé, … preparó el arca.» Creyó a Dios contra toda evidencia y halló gracia para la salvación de su casa.',
-          'Abraham llamado: «Por la fe Abraham, … salió sin saber a dónde iba.» Dejó tierra y parentela confiando solo en la promesa de Dios.',
-          'Abraham e Isaac: «Por la fe Abraham, … ofreció a Isaac.» En el monte, una sombra del Padre que no escatimó a su propio Hijo.',
+          'Noé: «Por la fe Noé... preparó el arca.» Creyó a Dios contra toda evidencia y halló gracia para la salvación de su casa.',
+          'Abraham llamado: «Por la fe Abraham... salió sin saber a dónde iba.» Dejó tierra y parentela confiando solo en la promesa de Dios.',
+          'Abraham e Isaac: «Por la fe Abraham... ofreció a Isaac.» En el monte, una sombra del Padre que no escatimó a su propio Hijo.',
           'Moisés y el mar: «Por la fe pasaron el Mar Rojo.» Donde no había camino, Dios abrió uno: la salvación es del Señor.',
           'Josué y Jericó: «Por la fe cayeron los muros de Jericó.» La victoria vino por confiar y obedecer, no por la espada.',
           'Los testigos: «Tan grande nube de testigos.» Todos murieron en fe, esperando algo mejor: al Cristo prometido.',
-          'Puestos los ojos en Jesús: «Puestos los ojos en Jesús, el autor y consumador de la fe.» Toda esta fe mira a Él, la meta de la carrera.',
+          'Puestos los ojos en Jesús: «el autor y consumador de la fe.» Toda esta fe mira a Él, la meta de la carrera.',
         ],
       },
       propheticThread: {
@@ -4869,7 +4869,7 @@ export const translations = {
           'El pacto eterno, las misericordias de David: «Haré con vosotros pacto eterno, las misericordias firmes a David», promete Isaías; Pablo lo cita en Antioquía como prueba de que Cristo resucitó para no volver más a corrupción.',
           'No vería corrupción: No dejarías su alma en el Seol ni permitirías que tu Santo viera corrupción: Cristo resucitó al tercer día. · La senda de la vida: Me mostrarás la senda de la vida; Pedro lo proclama cumplido en la resurrección del Señor.',
           'El juramento a David: «Juró Jehová a David... de tu descendencia pondré sobre tu trono»; Pedro recuerda ese juramento en Pentecostés al proclamar que Dios resucitó a Cristo para sentarlo en su trono.',
-          'Tú eres mi Hijo: «Mi hijo eres tú; yo te engendré hoy»: Pablo lo aplica a la resurrección de Jesús.',
+          'Tú eres mi Hijo: «Mi hijo eres tú; Yo te engendré hoy»: Pablo lo aplica a la resurrección de Jesús.',
           'Sentado a la diestra: El Señor dijo a su Señor: «Siéntate a mi diestra»; Cristo ascendió y se sentó a la diestra de Dios.',
           'Subió a lo alto: Subiste a lo alto, llevaste cautiva la cautividad; Cristo ascendió y dio dones a los hombres.',
           'Tu trono es eterno, oh Dios: Tu trono, oh Dios, es eterno y para siempre; Hebreos lo dice del Hijo, Dios y Rey por los siglos.',
@@ -4877,7 +4877,7 @@ export const translations = {
           'El Hijo del Hombre: Vino uno como un Hijo de Hombre y le fue dado dominio eterno; Jesús se llamó así ante el sumo sacerdote.',
           'Invocar el nombre del Señor: «Todo aquel que invocare el nombre de Jehová será salvo», dice Joel; Pablo lo aplica a Cristo, Señor de todos, generoso con cuantos le invocan.',
           'El tabernáculo de David levantado: Dios prometió levantar el caído tabernáculo de David; Santiago ve la promesa cumplida en Cristo resucitado y en los gentiles que buscan al Señor.',
-          'El Creador eterno: «Tú fundaste la tierra, y los cielos son obra de tus manos»; Hebreos dirige estas palabras al Hijo, el mismo ayer, hoy y por los siglos.',
+          'El Creador eterno: «Tú fundaste la tierra, Y los cielos son obra de tus manos»; Hebreos dirige estas palabras al Hijo, el mismo ayer, hoy y por los siglos.',
           'Todo bajo sus pies: Dios sujetó todas las cosas bajo los pies del hombre; Hebreos lo ve cumplido en Jesús, coronado de gloria, a quien todo le será sometido.',
           'La muerte devorada para siempre: «Destruirá a la muerte para siempre», anuncia Isaías; Pablo cita la promesa cumplida cuando lo mortal se vista de inmortalidad: «Sorbida es la muerte en victoria».',
           'Rescatados del poder del Seol: «Oh muerte, yo seré tu muerte», promete Oseas; junto a Isaías 25:8, Pablo retoma el mismo clamor de victoria: «¿Dónde está, oh muerte, tu aguijón?».',
@@ -6781,7 +6781,7 @@ export const translations = {
       verses: 'verses',
       preparing: 'Preparing...',
       loadingVerse:
-        '"Your word is a lamp to my feet\nand a light to my path"\n- Psalm 119:105',
+        '"Your word is a lamp to my feet,\nand a light for my path"\n- Psalm 119:105',
       errorHint: 'If the problem persists, close and reopen the application.',
       retry: 'Retry',
       unexpectedErrorTitle: 'Something went wrong',
@@ -6880,8 +6880,7 @@ export const translations = {
       plansDescription: 'Follow a structured plan to read the Bible',
       quickAccess: 'Quick Access',
       days: 'days',
-      footerQuote:
-        '"Thy word is a lamp unto my feet, and a light unto my path."',
+      footerQuote: '"Your word is a lamp to my feet, and a light for my path."',
       footerReference: '— Psalm 119:105',
       books: 'books',
       bibleLibrary: 'Bible Library',
@@ -7203,8 +7202,7 @@ export const translations = {
       levelLabel: 'Level {{level}}',
       pointsLabel: 'points',
       finaleTitle: 'Keep walking your path',
-      closingVerse:
-        'Thy word is a lamp unto my feet, and a light unto my path.',
+      closingVerse: 'Your word is a lamp to my feet, and a light for my path.',
       closingReference: 'Psalm 119:105',
       shareCardTitle: 'My journey',
       // States
@@ -8287,7 +8285,7 @@ export const translations = {
           'What counsel are you trusting more than the Word of God?',
           'What does this passage teach you about living wisely today?',
           'Whom that is wise and God-fearing could you ask for counsel this week?',
-          'Before you decide today, pause and ask: "Lord, what do You want?"',
+          'Before you decide today, pause and ask: Lord, what do You want?',
           'Ask God to discern between the good and the best in what is before you today.',
           'Read a proverb and choose one truth to live out today.',
           'What small habit could you change today to live more wisely?',
@@ -8309,7 +8307,7 @@ export const translations = {
           'What act of courage is following Jesus asking of you today?',
           'Remember a time God was with you, and give Him thanks.',
           'What conversation or step have you been avoiding out of fear?',
-          'Say it calmly: Be strong and courageous; the Lord goes with you (Joshua 1:9).',
+          'Say it calmly: "Be strong and courageous... for the LORD your God is with you" (Joshua 1:9).',
           'Take that first small step today that you have been putting off.',
           'Where do you need courage to do the right thing, even when it costs?',
           'What truth do you need to believe today to overcome the fear of what lies ahead?',
@@ -9855,7 +9853,7 @@ export const translations = {
         'gods-costly-gift': {
           label: 'The gift that cost everything most precious',
           detail:
-            'When John 3:16 says God "gave" His Son, it is not describing a loan or a simple sending: it is the total surrender of the most valuable thing the Father had, all the way to suffering and death. Calling Jesus the "only born" is not a technicality — it underlines just how much this gift cost God. And there is more: the offer reaches "the world," breaking many first-century Jews\' expectation that the Messiah would come for Israel alone. God\'s love does not stay a feeling: it is proven in a concrete, costly act.',
+            'When John 3:16 says God "gave" His Son, it is not describing a loan or a simple sending: it is the total surrender of the most valuable thing the Father had, all the way to suffering and death. Calling Jesus the "only born Son" is not a technicality — it underlines just how much this gift cost God. And there is more: the offer reaches "the world," breaking many first-century Jews\' expectation that the Messiah would come for Israel alone. God\'s love does not stay a feeling: it is proven in a concrete, costly act.',
         },
         'emmanuel-name': {
           label: 'A name that is already a promise',
@@ -10987,7 +10985,7 @@ export const translations = {
         "A Bible reading app designed to bring you closer to God's Word.",
       viewGitHub: 'View on GitHub',
       footerText: 'Made with ❤️ for the glory of God',
-      footerVerse: '"All Scripture is God-breathed"\n- 2 Timothy 3:16',
+      footerVerse: '"Every Scripture is God-breathed"\n- 2 Timothy 3:16',
 
       // Zero-backend bug/feedback entry point — a plain `mailto:` link, not
       // a Firestore-backed inbox (standing rule: minimize Firestore sync).
@@ -11366,7 +11364,7 @@ export const translations = {
       thankYouTitle: 'Thank you for your generosity',
       thankYouMessage: 'God sees what is given from the heart.',
       thankYouVerse:
-        'The grace of the Lord Jesus Christ, the love of God, and the fellowship of the Holy Spirit, be with you all. Amen.',
+        'The grace of the Lord Jesus Christ, God’s love, and the fellowship of the Holy Spirit be with you all. Amen.',
       thankYouVerseRef: '2 Corinthians 13:14',
       close: 'Close',
       settingsSectionTitle: 'Donation',
@@ -11419,7 +11417,7 @@ export const translations = {
           'A gentle {{n}}-day path for new believers and for beginning again',
       },
       iam: {
-        name: 'The "I Am" Sayings of Jesus',
+        name: 'The I Am Sayings of Jesus',
         description:
           'Seven days in the Gospel of John: who Jesus is, in His own words',
         context: [
@@ -11437,16 +11435,16 @@ export const translations = {
         description:
           'Ten days among the stories Jesus used to teach the kingdom of God',
         context: [
-          '"The prodigal son." The Father runs to welcome the one who returns — that is the heart of God.',
-          '"The good Samaritan." Real love crosses the road and gets its hands dirty for the one in need.',
-          '"The sower." The same Word falls on different hearts; ask to be good soil.',
-          '"The wheat and the tares." God is patient; the final separation is His to make, not ours.',
-          '"The lost sheep and coin." Heaven rejoices over one sinner who repents.',
-          '"The unforgiving servant." Forgiven an unpayable debt, we are called to forgive.',
-          '"The ten virgins." Watch and be ready: the Bridegroom comes at an hour you do not expect.',
-          '"The talents." What God entrusts to you is to be used faithfully, not buried.',
-          '"The Pharisee and the tax collector." God resists the proud and justifies the humble who cries for mercy.',
-          '"The great banquet." God’s invitation is wide; do not put it off.',
+          'The prodigal son. The Father runs to welcome the one who returns — that is the heart of God.',
+          'The good Samaritan. Real love crosses the road and gets its hands dirty for the one in need.',
+          'The sower. The same Word falls on different hearts; ask to be good soil.',
+          'The wheat and the tares. God is patient; the final separation is His to make, not ours.',
+          'The lost sheep and coin. Heaven rejoices over one sinner who repents.',
+          'The unforgiving servant. Forgiven an unpayable debt, we are called to forgive.',
+          'The ten virgins. Watch and be ready: the Bridegroom comes at an hour you do not expect.',
+          'The talents. What God entrusts to you is to be used faithfully, not buried.',
+          'The Pharisee and the tax collector. God resists the proud and justifies the humble who cries for mercy.',
+          'The great banquet. God’s invitation is wide; do not put it off.',
         ],
       },
       miracles: {
@@ -11454,16 +11452,16 @@ export const translations = {
         description:
           'Ten days before the signs by which Jesus showed who He is',
         context: [
-          '"Water into wine." His first sign: the abundance and joy that Jesus brings.',
-          '"Calming the storm." Wind and sea obey Him — and so will your storm.',
-          '"Feeding the five thousand." In His hands, a little is more than enough.',
-          '"Walking on the water." "It is I! Don’t be afraid." His presence holds us in the impossible.',
-          '"Jairus’ daughter." Neither sickness nor death stops His power and tenderness.',
-          '"Healing the man born blind." The One who opens the body’s eyes opens the soul’s as well.',
-          '"The widow’s son at Nain." Moved with compassion, He gives back life and comfort.',
-          '"Healing the paralytic." First He forgives the sin, then heals — He has authority for both.',
-          '"The ten lepers." Ten are cleansed; only one returns to give thanks. And you?',
-          '"Raising Lazarus." "I am the resurrection and the life": death does not have the last word.',
+          'Water into wine. His first sign: the abundance and joy that Jesus brings.',
+          'Calming the storm. Wind and sea obey Him — and so will your storm.',
+          'Feeding the five thousand. In His hands, a little is more than enough.',
+          'Walking on the water. "It is I! Don’t be afraid." His presence holds us in the impossible.',
+          'Jairus’ daughter. Neither sickness nor death stops His power and tenderness.',
+          'Healing the man born blind. The One who opens the body’s eyes opens the soul’s as well.',
+          'The widow’s son at Nain. Moved with compassion, He gives back life and comfort.',
+          'Healing the paralytic. First He forgives the sin, then heals — He has authority for both.',
+          'The ten lepers. Ten are cleansed; only one returns to give thanks. And you?',
+          'Raising Lazarus. "I am the resurrection and the life": death does not have the last word.',
         ],
       },
       namesOfGod: {
@@ -11488,7 +11486,7 @@ export const translations = {
           'Love: "Love is patient and is kind." The first fruit is a portrait of Christ: to love as He loved us.',
           'Joy: "Rejoice in the Lord always." A joy that rests not on circumstances but on the Lord.',
           'Peace: "Peace I leave with you. My peace I give to you." Not as the world gives: the peace Christ Himself leaves us.',
-          'Patience: "Be patient … until the coming of the Lord." Like the farmer who waits for the fruit, trusting God.',
+          'Patience: "Be patient... until the coming of the Lord." Like the farmer who waits for the fruit, trusting God.',
           'Kindness: Be kind to one another, as God forgave you. The kindness born of having been forgiven.',
           'Goodness: "Don’t be overcome by evil, but overcome evil with good." The active goodness that returns good for evil.',
           'Faithfulness: "Well done, good and faithful servant." To be faithful in little is to please the Lord who will return.',
@@ -11502,13 +11500,13 @@ export const translations = {
           'Eight days among the witnesses of faith in Hebrews 11, from Abel to Christ',
         context: [
           'Abel: "By faith Abel offered to God a more excellent sacrifice." The first to worship from the heart; his blood cries out, but Christ’s speaks better things.',
-          'Noah: "By faith Noah, … prepared a ship." He believed God against all evidence and found grace for the saving of his house.',
-          'Abraham called: "By faith Abraham, … went out, not knowing where he went." He left land and kindred, trusting God’s promise alone.',
-          'Abraham and Isaac: "By faith, Abraham, … offered up Isaac." On the mountain, a shadow of the Father who did not spare His own Son.',
+          'Noah: "By faith Noah... prepared a ship." He believed God against all evidence and found grace for the saving of his house.',
+          'Abraham called: "By faith Abraham... went out, not knowing where he went." He left land and kindred, trusting God’s promise alone.',
+          'Abraham and Isaac: "By faith, Abraham... offered up Isaac." On the mountain, a shadow of the Father who did not spare His own Son.',
           'Moses and the sea: "By faith they passed through the Red Sea." Where there was no way, God made one: salvation belongs to the Lord.',
           'Joshua and Jericho: "By faith the walls of Jericho fell." The victory came by trusting and obeying, not by the sword.',
           'The witnesses: "So great a cloud of witnesses." They all died in faith, awaiting something better: the promised Christ.',
-          'Looking to Jesus: "Looking to Jesus, the author and perfecter of faith." All this faith looks to Him, the goal of the race.',
+          'Looking to Jesus: "the author and perfecter of faith." All this faith looks to Him, the goal of the race.',
         ],
       },
       propheticThread: {

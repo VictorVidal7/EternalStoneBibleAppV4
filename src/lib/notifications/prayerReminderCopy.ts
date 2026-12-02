@@ -31,7 +31,7 @@ export const PRAYER_REMINDER_COPY: Record<
     },
     {
       title: '🙏 Acércate con confianza',
-      body: 'Acerquémonos confiadamente al trono de la gracia (Hebreos 4:16).',
+      body: 'Acerquémonos, pues, confiadamente al trono de la gracia (Hebreos 4:16).',
     },
     {
       title: '🙏 Él te escucha',
@@ -57,7 +57,7 @@ export const PRAYER_REMINDER_COPY: Record<
     },
     {
       title: '🙏 Come with confidence',
-      body: 'Let us come boldly unto the throne of grace (Hebrews 4:16).',
+      body: 'Let’s therefore draw near with boldness to the throne of grace (Hebrews 4:16).',
     },
     {
       title: '🙏 He hears you',
