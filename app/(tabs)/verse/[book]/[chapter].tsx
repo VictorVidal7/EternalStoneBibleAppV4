@@ -1638,6 +1638,16 @@ export default function VerseReadingScreen() {
     if (loadedVersionId === selectedVersion.id) {
       audioVersionResyncRef.current = null;
     }
+    // `verses` must be the chapter on screen (revLV K0): expo-router reuses
+    // this route, so back from Romanos 15 to 16 one pass has `chapterNum` 16
+    // with `verses` still Romanos 15 (already in the selected version), and
+    // the re-sync loaded Romanos 15 as if it were 16.
+    if (
+      verses[0]?.bookNumber !== displayedLocation?.bookId ||
+      verses[0]?.chapter !== chapterNum
+    ) {
+      return;
+    }
     if (lastSelectedVersionRef.current !== selectedVersion.id) {
       lastSelectedVersionRef.current = selectedVersion.id;
       relocatedSwitchRef.current = selectedVersion.id;

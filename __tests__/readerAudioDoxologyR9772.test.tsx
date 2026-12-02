@@ -713,6 +713,39 @@ describe('R9-772 — the relocated re-sync, its limits (revLV)', () => {
   });
 });
 
+// revLV (S200) K0, a P2 older than R9-772: expo-router REUSES the reader's
+// route. Back from Romanos 15 (switched to RVR1960 there) to Romanos 16, one
+// pass has `chapterNum` 16 with `verses` still RVR1960 Romanos 15 (its
+// version already the selected one): the re-sync loaded Romanos 15 as if it
+// were 16 and the voice jumped to RVR1960 15:3.
+describe('version re-sync on a reused route (revLV K0)', () => {
+  it('WEB 16:3, reader to 15, RVR1960 there, back to 16: RVR1960 16:3, not 15:3', async () => {
+    const r = await openOn(WEB, 16);
+    await listenAndSeek(r, 3);
+    mockState.params = {book: 'Romanos', chapter: '15'};
+    await settle(r);
+    await waitFor(() =>
+      expect(mockGetChapter).toHaveBeenCalledWith(45, 15, 'WEB'),
+    );
+    await settle(r);
+    await switchTo(r, RVR, 15);
+    // The engine still voices WEB Romans 16 (not this chapter): untouched.
+    expect(engineAt()).toBe('16:3');
+    expect(engine!.state.contentVersionId).toBe('WEB');
+
+    mockState.params = {book: 'Romanos', chapter: '16'};
+    await settle(r);
+    await letItSpeak();
+    await settle(r);
+    expect(engineAt()).toBe('16:3');
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
+    expect(engine!.verses[engine!.state.currentVerseIndex].text).toBe(
+      'rvr 16:3',
+    );
+    r.unmount();
+  });
+});
+
 describe('R9-772 — «Continuar escuchando» finds the doxology', () => {
   const toastInfo = () =>
     require('@context/ToastContext').useToast().info as jest.Mock;
