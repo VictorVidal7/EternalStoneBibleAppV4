@@ -158,8 +158,8 @@ entrada sigue ABIERTA: el crash no se reprodujo, así que el antes y el después
 mismo árbol (`097a2e52`): «antes» = el parche revertido en `node_modules` (desvío: no es un build de `388b0abe`; así
 solo cambia el parche), «después» = con el parche; `.cxx` y `build` de screens borrados; `librnscreens.so` distinto
 entre los dos y solo el de después trae `clearListener` (el parche compilado). Conteo de `pullTransaction` en
-`logcat -b crash`: **sin el parche, 0 en 330** (release 200 en un clon de solo lectura de `Pixel_9_Pro`; debug 100
-con el JS cargado verificado en 95; debug 30 en `Pixel_9_Pro_Prueba`, el AVD de la 194f, JS en 30); **con el parche,
+`logcat -b crash`: **sin el parche, 0 en 370** (release 200 en un clon de solo lectura de `Pixel_9_Pro`; debug 100
+con el JS cargado verificado en 95; debug 30 en `Pixel_9_Pro_Prueba`, el AVD de la 194f, JS en 30; y un control con el APK debug VIEJO que tenía ese AVD, sin el parche como el de la 194f, `app-debug-prueba-viejo.apk`: 0 en 40, JS en 40); **con el parche,
 0 en ~300** (release ~185 válidos de 200, debug 100 con JS en 96, y 15 de los agentes de emulador). Una primera
 tanda de debug sin el parche (0 en 100) no cuenta: Metro se colgó a mitad. Los otros cierres vistos son del sistema
 del emulador (Bluetooth, `DeadSystemException`), no de la app. Crashlytics (OK de Victor, solo lectura): 3 eventos
@@ -286,7 +286,7 @@ Del orquestador sobre el informe de su revisor, salvo donde dice «carril de doc
      Scriptures, … these are they which testify about me»; el es es literal por trozos); y «Toda la Escritura habla de
      Él (Lucas 24:27)» (`christConnections.cardSubtitle`, `prophecies.intro`, la intro del plan profético), una
      paráfrasis: Lc 24:27 no lo dice así. Si la regla extendida queda, son las siguientes.
-5. **`R9-764`:** ⬇️ a P3 por la regla de Victor (release sin el parche: 0 en 200); sigue abierto: el crash no se reprodujo en ningún arranque (sin el parche 0 en 330, con el parche 0 en ~300; Crashlytics: solo emuladores), así que el antes y el después no discriminan. Para cerrarlo falta un control positivo o un build de diagnóstico con el log de NativeProxy.
+5. **`R9-764`:** ⬇️ a P3 por la regla de Victor (release sin el parche: 0 en 200); sigue abierto: el crash no se reprodujo en ningún arranque (sin el parche 0 en 370, con el parche 0 en ~300; Crashlytics: solo emuladores), así que el antes y el después no discriminan. Para cerrarlo falta un control positivo o un build de diagnóstico con el log de NativeProxy.
 6. **Con su entrada, para decidir:** `R9-792` (dinero: extras que quedan prestados o a una reembolsada hasta la
    lectura siguiente; no cobra) y `R9-794` (la letra roja con el karaoke: ¿diseño o arreglo?).
 

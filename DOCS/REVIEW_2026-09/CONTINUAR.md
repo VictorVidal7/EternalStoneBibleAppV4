@@ -268,7 +268,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     agentes» para sync y dinero. **En el AVD:** 3B de `R9-135` PASA (el restore silencioso tras entrar; la compra de
     prueba, reembolsada); pasan `R9-690`, `R9-772` (ida y vuelta, frío y el salto al marcador), `R9-775`, `R9-753` (el
     portapapeles y el APK), `R9-771` (la lista sigue; la fila marcada es la que suena) y `R9-773` (la sigla y el
-    acompañante); lo no medido, en `detail/PENDIENTES-EN-VIVO.md`. `R9-764`: ⬇️ a P3 por la regla de Victor (release sin el parche: 0 en 200); sigue abierto: el crash no se reprodujo en ningún arranque (sin el parche 0 en 330, con el parche 0 en ~300; Crashlytics: solo emuladores), así que el antes y el después no discriminan. Para cerrarlo falta un control positivo o un build de diagnóstico con el log de NativeProxy.
+    acompañante); lo no medido, en `detail/PENDIENTES-EN-VIVO.md`. `R9-764`: ⬇️ a P3 por la regla de Victor (release sin el parche: 0 en 200); sigue abierto: el crash no se reprodujo en ningún arranque (sin el parche 0 en 370, con el parche 0 en ~300; Crashlytics: solo emuladores), así que el antes y el después no discriminan. Para cerrarlo falta un control positivo o un build de diagnóstico con el log de NativeProxy.
     **Cierran 8:** `R9-779`, `R9-780`, `R9-782`, `R9-783`, `R9-785`, `R9-684`, `R9-709` y `R9-784` (aceptado). 8
     nuevos: `R9-787`..`R9-791` (P3, arreglados en la sesión) y `R9-792`..`R9-794` (P3 abiertos). No entraron `R9-781`
     (la opción 0 hasta medir los dos motores montados) ni `R9-707` (la regla candidata solo corre el cobro un toque).
@@ -1819,7 +1819,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   sin número). **Para Victor** (lista entera en el §5 del detalle): el merge y el push; las piezas P1 y P2 de `R9-135`
   (la opción B no las supera); la regla `alreadyOwned` de `R9-707`; lo que dC6 hizo más allá de los 9 puntos (la regla
   extendida a versículos con referencia sin comillas, `donation.thankYouVerse`, Mt 4:4 con su alternativa Lucas 4:4,
-  el recordatorio de 94/100 letras); `R9-764` (⬇️ a P3 por la regla de Victor (release sin el parche: 0 en 200); sigue abierto: el crash no se reprodujo en ningún arranque (sin el parche 0 en 330, con el parche 0 en ~300; Crashlytics: solo emuladores), así que el antes y el después no discriminan. Para cerrarlo falta un control positivo o un build de diagnóstico con el log de NativeProxy.); `R9-792` y `R9-794`.
+  el recordatorio de 94/100 letras); `R9-764` (⬇️ a P3 por la regla de Victor (release sin el parche: 0 en 200); sigue abierto: el crash no se reprodujo en ningún arranque (sin el parche 0 en 370, con el parche 0 en ~300; Crashlytics: solo emuladores), así que el antes y el después no discriminan. Para cerrarlo falta un control positivo o un build de diagnóstico con el log de NativeProxy.); `R9-792` y `R9-794`.
   ~~Los 9 puntos de contenido de la 200, `R9-784` y el OK para 3B~~ **CONTESTADOS (Victor, 2026-12-02)**: §7; el
   resto de la lista de contenido de la 200: DEJAR, por decisión de Victor en el chat (2026-12-02, «Todas las recomendadas»): hos-13-14 (ninguna salida literal encaja), james-1-2 («various temptations», el literal WEB), 1peter-3-15, isa-40-3 (la asimetría es/en), «santo» (Gn 2:3), Daniel «es el título», Lamentaciones en frase propia y galatians-6-9 (es) como quedó en la 200.
 
@@ -1880,7 +1880,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
      toca: **P2 provisional** con la regla de Victor. Los N arranques en frío (debug y release, antes y después) van a
      esa sesión: son su prueba de regresión. **En la 200:** entró (b) con la condición cumplida (`bdf49bbd`: aplica
      limpio sobre 4.26.2 y los 4 archivos quedan byte a byte iguales a 4.28.0); faltan los N arranques en frío en el
-     emulador, y `R9-764` sigue abierto (EN PARTE, P2). **En la 201:** ⬇️ a P3 por la regla de Victor (release sin el parche: 0 en 200); sigue abierto: el crash no se reprodujo en ningún arranque (sin el parche 0 en 330, con el parche 0 en ~300; Crashlytics: solo emuladores), así que el antes y el después no discriminan. Para cerrarlo falta un control positivo o un build de diagnóstico con el log de NativeProxy.
+     emulador, y `R9-764` sigue abierto (EN PARTE, P2). **En la 201:** ⬇️ a P3 por la regla de Victor (release sin el parche: 0 en 200); sigue abierto: el crash no se reprodujo en ningún arranque (sin el parche 0 en 370, con el parche 0 en ~300; Crashlytics: solo emuladores), así que el antes y el después no discriminan. Para cerrarlo falta un control positivo o un build de diagnóstico con el log de NativeProxy.
   2. **`R9-135`: el arreglo va por la opción B de D6**: un `restorePurchases()` silencioso dentro de `requestLogIn`,
      solo con las cuatro condiciones juntas (el anónimo tenía extras, el SDK seguía en ese anónimo, el `logIn` no los
      trajo, la cuenta sigue en sesión). Por qué: es la única llamada medida que devuelve los extras en este estado (la

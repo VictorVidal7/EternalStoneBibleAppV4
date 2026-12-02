@@ -17412,8 +17412,8 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     mismo árbol (`097a2e52`): «antes» = el parche revertido en `node_modules` (desvío: no es un build de `388b0abe`; así
     solo cambia el parche), «después» = con el parche; `.cxx` y `build` de screens borrados; `librnscreens.so` distinto
     entre los dos y solo el de después trae `clearListener` (el parche compilado). Conteo de `pullTransaction` en
-    `logcat -b crash`: **sin el parche, 0 en 330** (release 200 en un clon de solo lectura de `Pixel_9_Pro`; debug 100
-    con el JS cargado verificado en 95; debug 30 en `Pixel_9_Pro_Prueba`, el AVD de la 194f, JS en 30); **con el parche,
+    `logcat -b crash`: **sin el parche, 0 en 370** (release 200 en un clon de solo lectura de `Pixel_9_Pro`; debug 100
+    con el JS cargado verificado en 95; debug 30 en `Pixel_9_Pro_Prueba`, el AVD de la 194f, JS en 30; y un control con el APK debug VIEJO que tenía ese AVD, sin el parche como el de la 194f, `app-debug-prueba-viejo.apk`: 0 en 40, JS en 40); **con el parche,
     0 en ~300** (release ~185 válidos de 200, debug 100 con JS en 96, y 15 de los agentes de emulador). Una primera
     tanda de debug sin el parche (0 en 100) no cuenta: Metro se colgó a mitad. Los otros cierres vistos son del sistema
     del emulador (Bluetooth, `DeadSystemException`), no de la app. Crashlytics (OK de Victor, solo lectura): 3 eventos
