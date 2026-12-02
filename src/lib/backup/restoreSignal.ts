@@ -75,8 +75,11 @@ const startListeners = new Set<RestoreListener>();
  * A subscriber holds its writes until its reload on `emitBackupRestored`
  * (which always follows) has read the disk, and lays what changed meanwhile
  * over what it read. The memory deck subscribes, and since R9-284 reading
- * progress, reading plan progress and the reader preferences; the other
- * stores that reload on `emitBackupRestored` do not.
+ * progress, reading plan progress, the reader preferences, the audio player's
+ * preferences, the audio bookmarks (queue sheet and the mini player's
+ * long-press pin, one shared hold), the recent searches and the devotional
+ * composer (sent list and draft); the other stores that reload on
+ * `emitBackupRestored` do not.
  */
 export function subscribeBackupRestoring(
   listener: RestoreListener,
