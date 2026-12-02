@@ -1557,7 +1557,7 @@ export const BOOK_INTROS: Record<number, LocalizedBookIntro> = {
       author: 'John',
       date: 'c. AD 85-95',
       theme:
-        "A warning to a church ('the elect lady') about itinerant false teachers who deny the incarnation.",
+        "A warning to a church ('the chosen lady') about itinerant false teachers who deny the incarnation.",
       context:
         'A short 13-verse letter. It calls for truth and love in balance.',
       keyVerses: ['1:6', '1:9'],

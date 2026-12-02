@@ -9580,7 +9580,7 @@ export const translations = {
         },
         'paschal-lamb': {
           label: 'The Passover lamb',
-          note: "The lamb's blood spared from death; 'Christ, our Passover, has been sacrificed for us.'",
+          note: "The lamb's blood spared from death; 'Christ, our Passover, has been sacrificed in our place.'",
         },
         'covenant-blood': {
           label: 'The blood of the covenant',
@@ -10272,7 +10272,7 @@ export const translations = {
         },
         'jesus-jerusalem-entry': {
           label: 'Entry into Jerusalem',
-          note: "Jesus entered Jerusalem on a donkey while the crowd shouted, 'Hosanna to the Son of David!'",
+          note: "Jesus entered Jerusalem on a donkey while the crowd shouted, 'Hosanna to the son of David!'",
         },
         'jesus-gethsemane': {
           label: 'Gethsemane',
@@ -10284,7 +10284,7 @@ export const translations = {
         },
         'jesus-empty-tomb': {
           label: 'The empty tomb',
-          note: "'He is not here, for He has risen, just as He said.' The empty tomb is the foundation of the Christian faith.",
+          note: "'He is not here, for he has risen, just like he said.' The empty tomb is the foundation of the Christian faith.",
         },
       },
       guide: {
@@ -11576,7 +11576,7 @@ export const translations = {
           'Death swallowed up forever: "He has swallowed up death forever," Isaiah announces; Paul quotes this promise fulfilled when the mortal puts on immortality: "Death is swallowed up in victory."',
           'Ransomed from the power of Sheol: O Death, I will be your plague, Hosea promises; alongside Isaiah 25:8, Paul takes up the same cry of victory: "Death, where is your sting?"',
           'New heavens and a new earth: "Behold, I create new heavens and a new earth," Isaiah declares; John sees that promise fulfilled — a new heaven and a new earth — in the final vision where the Lamb is the light of the city of God.',
-          "The Passover lamb: The lamb's blood spared from death; 'Christ, our Passover, has been sacrificed for us.'",
+          "The Passover lamb: The lamb's blood spared from death; 'Christ, our Passover, has been sacrificed in our place.'",
           'The blood of the covenant: Moses sprinkled the people with the blood of the covenant at Sinai; at the Last Supper, Jesus took the cup and said, "this is my blood of the new covenant, which is poured out for many."',
           'The bronze serpent: Whoever looked at the lifted serpent lived; so the Son of Man was lifted up, that whoever believes in Him may have eternal life.',
           'The lamb God provided: Abraham said, "God will provide himself the lamb"; John pointed to Jesus: "Behold, the Lamb of God, who takes away the sin of the world!"',

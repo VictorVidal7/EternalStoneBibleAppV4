@@ -686,6 +686,7 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
         piece: string,
         verseText: string,
         opens: boolean,
+        midLower = true,
       ) => {
         const q = fold(piece);
         const v = fold(verseText);
@@ -702,6 +703,7 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
             const wordStart = !isLetter(v[i + j - 1]);
             // Verse «Y formases», quote «y formases».
             if (
+              (j === 0 || midLower) &&
               wordStart &&
               b !== b.toLowerCase() &&
               a === b.toLowerCase() &&
@@ -724,10 +726,11 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
         fragment: string,
         refs: readonly Ref[],
         opens: boolean,
+        midLower = true,
       ) => {
         const cited = refs.map(([b, c, v]) => verse(VERSION[lang], b, c, v));
         return pieces(fragment).every((p, i) =>
-          cited.some(t => softPieceIn(p, t, opens && i === 0)),
+          cited.some(t => softPieceIn(p, t, opens && i === 0, midLower)),
         );
       };
       /** The quote's opening mark starts its sentence. */
@@ -735,10 +738,16 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
         const before = text.slice(0, index);
         return before.trim() === '' || /[.!?]["”»]?\s+$/u.test(before);
       };
+      /**
+       * Like `quotedIn`, and also '…' in straight single quotes when the
+       * opening one does not follow a letter and the closing one is not
+       * followed by one (English strings in "…" quote that way; «don't»
+       * and «God's» are not quotes).
+       */
       const quotedAt = (text: string) =>
         [
           ...text.matchAll(
-            /"([^"]+)"|“([^”]+)”|«([^»]+)»|‘([^’]+)’|‹([^›]+)›/g,
+            /"([^"]+)"|“([^”]+)”|«([^»]+)»|‘([^’]+)’|‹([^›]+)›|(?<![\p{L}\p{N}])'([^']+?)'(?![\p{L}\p{N}])/gu,
           ),
         ].map(m => ({
           fragment: m.slice(1).find(g => g !== undefined) ?? '',
@@ -893,7 +902,7 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
               const text = sentences(intro?.[field] ?? '')
                 .filter(s => namedVerses(s, b.id).length === 0)
                 .join(' ');
-              if (quotedIn(text).length === 0) continue;
+              if (quotedAt(text).length === 0) continue;
               out.push({
                 where: `${b.nameEn}.${field}`,
                 lang,
@@ -947,6 +956,17 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
         ],
         ['dailyLight.applyByTheme.grace[6]|en|earned', 'scare quotes'],
         ['journeys.exodus-jordan.echoNote|es|Josué', 'el nombre'],
+        ['journeys.exodus-jordan.echoNote|en|Joshua,', 'the name'],
+        [
+          'journeys.jesus-jordan.echoNote|en|the LORD saves,',
+          'meaning of the name',
+        ],
+        [
+          'journeys.jesus-golgotha.note|en|the Skull,',
+          'meaning of «Golgotha»; WEB Mt 27:33 says «The place of a skull» (for Victor)',
+        ],
+        ['parakletos.label|en|called alongside', 'meaning of the Greek word'],
+        ['Jeremiah.theme|en|weeping prophet', 'epithet'],
         [
           'journeys.jesus-jordan.echoNote|es|el Señor salva',
           'significado del nombre',
@@ -1073,6 +1093,35 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
           .filter(q => !softLiteral(q.lang, q.fragment, q.refs, q.opens))
           .map(q => `${q.where}|${q.lang}|${q.fragment}`);
         expect(notLiteral).toEqual([]);
+      });
+
+      /**
+       * The lowering rule would also let a quote lower-case «Son» or «Dios»
+       * in the middle of a verse. The quotes that pass ONLY because a
+       * capital inside them was lowered are pinned here, each one read: a
+       * new one shows up in review.
+       */
+      it('las citas que pasan solo por bajar una mayúscula interior son estas (verso poético de RVR), y ninguna más', () => {
+        const onlyByLowering = quotes()
+          .filter(q => !NOT_CITED.has(`${q.where}|${q.lang}|${q.fragment}`))
+          .filter(
+            q =>
+              softLiteral(q.lang, q.fragment, q.refs, q.opens) &&
+              !softLiteral(q.lang, q.fragment, q.refs, q.opens, false),
+          )
+          .map(q => `${q.where}|${q.lang}|${q.fragment}`);
+        expect(onlyByLowering).toEqual([
+          // Sal 90:2 «Y formases», «Desde el siglo».
+          'theology.eternity.body|es|Antes que naciesen los montes y formases la tierra y el mundo, desde el siglo y hasta el siglo, tú eres Dios',
+          // Sal 147:5 «Y su entendimiento».
+          'theology.omniscience.body|es|Grande es el Señor nuestro, y de mucho poder; y su entendimiento es infinito',
+          // Dt 32:4 «Es justo y recto».
+          'theology.justice.body|es|sin ninguna iniquidad en él; es justo y recto',
+          // Sal 2:7 «Yo te engendré hoy».
+          'prophecies.ps-2-7.note|es|Mi hijo eres tú; yo te engendré hoy',
+          // Sal 102:25 «Y los cielos».
+          'prophecies.ps-102-25.note|es|Tú fundaste la tierra, y los cielos son obra de tus manos',
+        ]);
       });
 
       it('el plan de lectura «El hilo profético» copia «rótulo: nota» de cada profecía (lo arreglado allí llega al plan)', () => {
