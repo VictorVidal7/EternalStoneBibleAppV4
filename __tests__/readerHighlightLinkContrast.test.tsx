@@ -1168,3 +1168,143 @@ describe('R9-756 vecino — the side-by-side companion label', () => {
     r.unmount();
   });
 });
+
+describe('R9-773 — the row being read aloud: link and companion label on its gold tint', () => {
+  afterEach(async () => {
+    mockAudioIdx = -1;
+    mockWithCompanion = false;
+    mockParams = {book: 'Juan', chapter: '3'};
+    await AsyncStorage.multiRemove([
+      READER_SIDE_BY_SIDE_KEY,
+      READER_DUAL_LAYOUT_KEY,
+    ]);
+  });
+
+  /** The companion label («KJV») and, stacked, its text, in verse v's row. */
+  function companionOf(r: ReturnType<typeof render>, v: number) {
+    const link = r.getByText(`Juan 1:${v}`);
+    const inRow = (n: ReturnType<typeof r.getByText>) => {
+      let row = n.parent;
+      while (row && !row.findAll(c => c === link).length) row = row.parent;
+      return (
+        !!row &&
+        !row.findAll(
+          c =>
+            isHostText(c) &&
+            typeof c.props.children === 'string' &&
+            /^Juan 1:\d$/.test(c.props.children) &&
+            c !== link,
+        ).length
+      );
+    };
+    const labels = r.queryAllByText('KJV').filter(inRow);
+    const texts = r
+      .queryAllByText(`Mira Juan 1:${v} y sigue`)
+      .filter(n => isHostText(n) && inRow(n));
+    return {labels, texts};
+  }
+
+  const ratioOn = (n: unknown) => {
+    const node = n as Node;
+    const ground = groundOf(node);
+    const ink = StyleSheet.flatten(node.props.style as {color?: string})
+      .color as string;
+    return {ink, ground, ratio: contrastRatio(layer(ink, ground), ground)};
+  };
+
+  for (const layout of ['stacked', 'columns'] as const) {
+    it(`${layout}: verse 1 read aloud, verse 2 selected, verse 3 arrived, verse 4 quiet — every one of the 40 reading surfaces`, async () => {
+      mockRows = [];
+      mockParams = {book: 'Juan', chapter: '3', verse: '3'};
+      mockAudioIdx = 0;
+      mockWithCompanion = true;
+      await AsyncStorage.setItem(READER_SIDE_BY_SIDE_KEY, '1');
+      await AsyncStorage.setItem(READER_DUAL_LAYOUT_KEY, layout);
+      const r = render(<Screen />);
+      await settle();
+      fireEvent.press(numberNode(r, 2));
+      await settle(3);
+      const under: string[] = [];
+      const changed: string[] = [];
+      const changedText: string[] = [];
+      let count = 0;
+      await everyReadingSurface(r, async label => {
+        count++;
+        const palette = resolveReaderTheme(
+          theme!.colors,
+          mockReaderTheme as ReaderTheme,
+          theme!.isDark,
+        );
+        // The quiet row's accent (R9-756): what the read row kept before.
+        const quietInk = StyleSheet.flatten(r.getByText('Juan 1:4').props.style)
+          .color as string;
+        const read = ratioOn(r.getByText('Juan 1:1'));
+        const {labels} = companionOf(r, 1);
+        if (labels.length !== 1) {
+          under.push(`${label} v1: ${labels.length} labels`);
+          return;
+        }
+        const tag = ratioOn(labels[0]);
+        // The row really carries the gold tint (else this measured the
+        // reading ground).
+        if (hex(read.ground) === palette.background.toLowerCase()) {
+          under.push(`${label} v1 row not tinted`);
+        }
+        for (const [what, m] of [
+          ['link', read],
+          ['label', tag],
+        ] as const) {
+          if (m.ratio < 4.5) {
+            under.push(
+              `${label} v1 ${what} ${m.ink} on ${hex(m.ground)}=${m.ratio.toFixed(4)}`,
+            );
+          }
+          // Control: the other surfaces keep their ink — the quiet row's
+          // accent wherever that already reads on the gold tint.
+          const quietReads =
+            contrastRatio(layer(quietInk, m.ground), m.ground) >= 4.5;
+          if (quietReads && m.ink !== quietInk) {
+            under.push(`${label} v1 ${what} ${m.ink} != ${quietInk}`);
+          }
+          if (!quietReads && what === 'link') changed.push(label);
+        }
+        // Stacked: the companion's text (`textSecondary`) on each row.
+        if (layout === 'stacked') {
+          for (const v of [1, 2, 3, 4]) {
+            const {texts} = companionOf(r, v);
+            if (texts.length !== 1) {
+              under.push(`${label} v${v}: ${texts.length} companion texts`);
+              continue;
+            }
+            const m = ratioOn(texts[0]);
+            if (m.ratio < 4.5) {
+              under.push(
+                `${label} v${v} companion text ${m.ink} on ${hex(m.ground)}=${m.ratio.toFixed(2)}`,
+              );
+            }
+            // Control: `textSecondary` kept wherever it reads on the row.
+            const secondaryReads =
+              contrastRatio(layer(palette.textSecondary, m.ground), m.ground) >=
+              4.5;
+            if (secondaryReads && m.ink !== palette.textSecondary) {
+              under.push(
+                `${label} v${v} companion text ${m.ink} != ${palette.textSecondary}`,
+              );
+            }
+            if (!secondaryReads) changedText.push(`${label} v${v}`);
+          }
+        }
+      });
+      expect(count).toBe(40);
+      expect(under).toEqual([]);
+      // Only sepia's accent fell under 4.5:1 on the gold tint (4.4979), and
+      // only the selected row's `textSecondary` in sepia (4.32) and niebla
+      // (4.42).
+      expect(changed).toEqual(['sepia']);
+      expect(changedText).toEqual(
+        layout === 'stacked' ? ['sepia v2', 'niebla v2'] : [],
+      );
+      r.unmount();
+    });
+  }
+});

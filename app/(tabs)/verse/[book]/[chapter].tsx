@@ -143,6 +143,7 @@ import {
   buildPassageReference,
 } from '@lib/reading/passageReference';
 import {hitSlopToMinTarget} from '@lib/a11y/touchTarget';
+import {parseHexColor} from '@lib/a11y/contrast';
 import {
   firstReadableInk,
   readableAccentInk,
@@ -170,6 +171,57 @@ const SELECTION_BAR_SCROLL_MAX_ATTEMPTS = 10;
 const SELECTED_ROW_TINT = '26';
 const ARRIVED_ROW_TINT = '1A';
 
+/**
+ * R9-773 — the solid ground of the row being read aloud: its `rgba()` tint
+ * (`staticColors.goldTint08`, the `verseBeingRead` paint) laid over the
+ * reading ground with its own alpha, rounded per channel. `ground` unchanged
+ * if either colour cannot be parsed.
+ */
+function rgbaTintOver(rgba: string, ground: string): string {
+  const m = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/.exec(rgba);
+  if (!m) return ground;
+  try {
+    const g = parseHexColor(ground);
+    const a = Number(m[4]);
+    const mix = (x: string, y: number) =>
+      Math.round(Number(x) * a + y * (1 - a))
+        .toString(16)
+        .padStart(2, '0');
+    return `#${mix(m[1], g.r)}${mix(m[2], g.g)}${mix(m[3], g.b)}`;
+  } catch {
+    return ground;
+  }
+}
+
+/**
+ * R9-771 — whether a playing LIST is the chapter on screen whole (a plan day
+ * of one reading), so the version re-sync may replace it with the chapter in
+ * the new version: every verse in `location`, starting at verse 1, each
+ * number one or two past the one before (a version can omit a verse: WEB has
+ * no Hechos 8:37 in `bible-seed.db`), and ending no more than three short of
+ * the new version's last verse (`newLastVerse`): the old version's own last
+ * verse is not at hand, and the two can differ (Romanos 14 ends at 23 in
+ * RVR1960 and at 26 in WEB; Romanos 16, at 27 and 24).
+ */
+function isWholeChapterList(
+  list: readonly {book: string; chapter: number; verse: number}[],
+  location: ChapterLocation | null,
+  newLastVerse: number | undefined,
+): boolean {
+  if (!location || newLastVerse === undefined || list[0]?.verse !== 1) {
+    return false;
+  }
+  return (
+    list.every(
+      (v, i) =>
+        sameChapterLocation(chapterLocationFromVerse(v), location) &&
+        (i === 0 ||
+          v.verse - list[i - 1].verse === 1 ||
+          v.verse - list[i - 1].verse === 2),
+    ) && list[list.length - 1].verse >= newLastVerse - 3
+  );
+}
+
 export default function VerseReadingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -195,6 +247,7 @@ export default function VerseReadingScreen() {
     state: audioState,
     isVisible: isAudioVisible,
     verses: audioEngineVerses,
+    queueInfo: audioQueueInfo,
     readerFollowsAudio,
   } = useAudioPlayer();
   const {isPremium} = usePremium();
@@ -773,6 +826,32 @@ export default function VerseReadingScreen() {
     arrivedRowGround,
     effectiveColors.text,
   );
+  // R9-773 — the row being read wears `verseBeingRead`'s gold tint (it wins
+  // over the selected and arrived tints): its accent ink is chosen on that
+  // composed ground, not on the bare reading ground. `primary` measured
+  // 4.4979 there in sepia (link and companion label); every other surface
+  // keeps the ink it had.
+  const beingReadRowGround = rgbaTintOver(
+    staticColors.goldTint08,
+    effectiveColors.background,
+  );
+  const beingReadAccentInk = readableAccentInk(
+    effectiveColors,
+    beingReadRowGround,
+  );
+  // R9-773 vecino — the stacked companion's text: `textSecondary`, else
+  // `text`, on each tinted row's ground (same precedence as the row style).
+  // On the selected row `textSecondary` measured 4.32 (sepia) and 4.42
+  // (niebla); on the quiet row it keeps `textSecondary` as before.
+  const companionTextInkOn = (ground: string) =>
+    firstReadableInk(
+      [effectiveColors.textSecondary],
+      ground,
+      effectiveColors.text,
+    );
+  const beingReadCompanionInk = companionTextInkOn(beingReadRowGround);
+  const arrivedCompanionInk = companionTextInkOn(arrivedRowGround);
+  const selectedCompanionInk = companionTextInkOn(selectedRowGround);
 
   // Whether the *reading* surface is dark. Drives the floating selection bar
   // so its `effectiveColors.text` stays legible when the reading theme
@@ -1461,6 +1540,20 @@ export default function VerseReadingScreen() {
     ) {
       return;
     }
+    // A LIST is the user's own queue (R9-771): its first verse can be in this
+    // chapter ([Juan 3:16, Romanos 8:28]), which reads as "bound", but loading
+    // the chapter would replace it. Leave a playing list alone, unless it IS
+    // this chapter whole (a plan day of one reading, `isWholeChapterList`).
+    if (
+      audioQueueInfo.mode === 'playlist' &&
+      !isWholeChapterList(
+        audioEngineVerses,
+        displayedLocation,
+        verses[verses.length - 1]?.verse,
+      )
+    ) {
+      return;
+    }
     const syncKey = `${displayedLocation?.bookId}/${chapterNum}/${selectedVersion.id}`;
     if (audioVersionResyncRef.current === syncKey) return;
     audioVersionResyncRef.current = syncKey;
@@ -1498,6 +1591,7 @@ export default function VerseReadingScreen() {
     audioState.isPlaying,
     audioState.currentVerseIndex,
     audioEngineVerses,
+    audioQueueInfo,
     chapterNum,
     displayedLocation?.bookId,
     loadAudioChapter,
@@ -2754,16 +2848,22 @@ export default function VerseReadingScreen() {
               // (1.04-1.13 against a quiet row; revisor K2, S198).
               // R9-756 vecino — the accent ink (number, link, companion
               // label) on THIS row's ground, with the row style's own
-              // precedence: arrived > selected > the reading ground. The row
-              // being read keeps `accentInk`, picked against the reading
-              // ground, not over its fixed gold tint (`goldTint08`).
+              // precedence: being read > arrived > selected > the reading
+              // ground. The row being read: on its gold tint (R9-773).
               const rowAccentInk = isBeingRead
-                ? accentInk
+                ? beingReadAccentInk
                 : isHighlighted
                   ? arrivedAccentInk
                   : isSelected
                     ? selectedAccentInk
                     : accentInk;
+              const rowCompanionTextInk = isBeingRead
+                ? beingReadCompanionInk
+                : isHighlighted
+                  ? arrivedCompanionInk
+                  : isSelected
+                    ? selectedCompanionInk
+                    : effectiveColors.textSecondary;
               const textStyle = {
                 color: userHighlight
                   ? effectiveColors.onHighlight
@@ -3247,7 +3347,7 @@ export default function VerseReadingScreen() {
                                   {
                                     color: userHighlight
                                       ? effectiveColors.onHighlight
-                                      : effectiveColors.textSecondary,
+                                      : rowCompanionTextInk,
                                     fontSize: Math.max(fontSize - 2, 12),
                                     lineHeight:
                                       Math.max(fontSize - 2, 12) * 1.5,
