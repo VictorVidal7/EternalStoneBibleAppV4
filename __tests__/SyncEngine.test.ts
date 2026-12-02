@@ -10265,6 +10265,94 @@ describe('R9-124 — un `removed` de la query filtrada no es un borrado', () => 
     nuevo.stop();
   });
 
+  // R9-793 — el caso de R9-236 («Fresolve») con los dos motores. Durante el
+  // conflicto escribo W3 en el arbol viejo: se reenvia al nuevo, que la sube,
+  // y el servidor la toma con el doc en conflicto alli (el sello de W3, en el
+  // nuevo). Sigo escribiendo sin red (W4, en la cola del nuevo: lo que
+  // keepMine conserva ya no es W3). Resuelvo en el viejo: el aviso asienta el
+  // conflicto del nuevo, que sube lo resuelto; el eco de esa subida, que
+  // suelta los sellos al asentar el doc, espera en la cadena de lotes
+  // (R9-175) mas alla del ack. En esa ventana el otro telefono restaura un
+  // respaldo que traia mi W3, con su reloj, a menos de 30 s de lo resuelto:
+  // es una escritura suya, y el arbol nuevo tiene que mostrar el conflicto.
+  for (const eleccion of ['keepMine', 'merge', 'keepTheirs'] as const) {
+    it(`R9-793 (${eleccion}): resuelto en el viejo, el nuevo olvida el sello de mi escritura de durante el conflicto: con la cadena ocupada, un respaldo del otro con ese reloj se muestra como conflicto`, async () => {
+      const uid = `uid-793-${eleccion}`;
+      const {T, fx, viejo, nuevo, idxViejo, vaciar} = await dosMotores(uid);
+      const W3 = {value: 'w3 mio', updatedAt: Date.now() - 10_000};
+      fx.localStore.set('doc-c', W3 as unknown as SyncEntity<TestEntity>);
+      viejo.queueWrite('test', 'doc-c', W3);
+      await vaciar();
+      const subioW3 = await nubeDe(uid, 'doc-c');
+      // La cadena de lotes del nuevo queda ocupada.
+      let abrir!: () => void;
+      const gate = new Promise<void>(r => (abrir = r));
+      const getLocal = fx.adapter.getLocal.bind(fx.adapter);
+      fx.adapter.getLocal = async id => {
+        if (id === 'docX') await gate;
+        return getLocal(id);
+      };
+      write(uid, 'docX', {value: 'x', updatedAt: T + 50_000});
+      await flush();
+      nuevo.__setOnlineForTests(false);
+      const W4 = {value: 'w4 sin red', updatedAt: Date.now() - 5_000};
+      fx.localStore.set('doc-c', W4 as unknown as SyncEntity<TestEntity>);
+      viejo.queueWrite('test', 'doc-c', W4);
+      await flush();
+      if (eleccion === 'merge') {
+        await viejo.resolveConflict('test__doc-c', 'merge', {
+          value: 'los dos',
+          updatedAt: T,
+        } as SyncEntity<Record<string, unknown>>);
+      } else {
+        await viejo.resolveConflict('test__doc-c', eleccion);
+      }
+      nuevo.__setOnlineForTests(true);
+      await vaciar();
+      const resuelto =
+        eleccion === 'keepMine'
+          ? W4.value
+          : eleccion === 'merge'
+            ? 'los dos'
+            : 'lo suyo';
+      const tras = {
+        pantalla: suyaDe(nuevo),
+        cola: nuevo.__getQueueForTests().length,
+        nube: await nubeDe(uid, 'doc-c'),
+        docX: fx.localStore.get('docX')?.value ?? null,
+      };
+      // El otro restaura su respaldo: la nube pasa a tener W3, y los dos
+      // listeners la reciben.
+      write(uid, 'doc-c', {...W3}); // el nuevo (el ultimo listener)
+      entregarA(uid, idxViejo, 'doc-c', W3);
+      await flush();
+      abrir();
+      await vaciar();
+      const parejasNuevo = nuevo
+        .getState()
+        .conflicts.map(c => [c.localVersion.value, c.remoteVersion.value]);
+
+      // Con el sello de W3 en el nuevo (el aviso no lo olvidaba), W3 se
+      // tomaba por mia al llegar: la pantalla del arbol nuevo sin nada que
+      // contestar, el telefono en lo resuelto y la nube en W3, en silencio.
+      expect({
+        subioW3, // CONTROL
+        tras, // CONTROL: lo resuelto subio y la cadena seguia ocupada
+        pantalla: parejasNuevo,
+        local: fx.localStore.get('doc-c')?.value,
+        nube: await nubeDe(uid, 'doc-c'),
+      }).toEqual({
+        subioW3: W3.value,
+        tras: {pantalla: [], cola: 0, nube: resuelto, docX: null},
+        pantalla: [[resuelto, W3.value]],
+        local: resuelto,
+        nube: W3.value,
+      });
+      viejo.stop();
+      nuevo.stop();
+    });
+  }
+
   it('R9-194: L1 sube, L2 a 10 s queda en cola sin red, y un proceso nuevo arranca sin red: no aparece «L2 contra L1»', async () => {
     const uid = 'uid-194-proceso';
     const T = Date.now() - HOUR;
