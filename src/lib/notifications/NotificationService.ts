@@ -498,8 +498,9 @@ export async function setDailyVerseEnabled(
     const granted = await requestNotificationPermission();
     if (!granted) return false;
     // R9-770 (S200): ON is saved INSIDE the type's queue, right after its
-    // schedule (a failed schedule, or R9-796 save, never leaves ON: R9-787,
-    // it cancels this type; R9-795, it saves OFF). A refresh task
+    // schedule. If the schedule or (R9-796) the save fails, it cancels this
+    // type (R9-787) and saves OFF (R9-795); if that write of OFF fails too,
+    // the switch keeps its old value (ON after an earlier ON). A refresh task
     // queued behind it starts only once ON is stored: it reads ON, never a
     // stale OFF.
     await serializeByType(DAILY_VERSE_TYPE, async () => {
