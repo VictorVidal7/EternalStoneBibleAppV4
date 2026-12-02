@@ -6166,6 +6166,12 @@ export class SyncEngine {
         // dissolves. The newer entry is a complete payload of its own, with
         // its own attempts and backoff: it goes in the next flush.
         if (!this.queue.includes(item)) continue;
+        // R9-126 (revS, G8) — nor while its collection waits for the server
+        // again (see `awaitsServer`): the view went back to the cache while
+        // an earlier push of this photo was in flight. Pushed, it landed
+        // over the newer copy of the other device the server had not
+        // delivered yet. It stays queued and goes when the server is back.
+        if (this.awaitsServer(item.collection)) continue;
         try {
           // R9-193 — see `pushing`. Cleared by `stop()`, or once answered.
           this.pushing = item;

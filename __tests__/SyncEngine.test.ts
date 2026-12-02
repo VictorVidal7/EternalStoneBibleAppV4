@@ -18029,6 +18029,23 @@ describe('R9-126 (1) / R9-198 — lo que espera en la cola no sube antes de que 
       }
       await settle();
     };
+    /** Arranca con N en la nube y en local, ya del servidor. */
+    async function arrancar(uid: string, T: number) {
+      await yaSincronizado(uid, T - DAY);
+      const sdk = sdkConEstado(uid);
+      const N = {value: 'N', updatedAt: T};
+      write(uid, N);
+      const p = proceso(new Map([['doc-c', N]]));
+      const otra = makeAdapter({
+        collection: 'otra',
+        getMaterialFields: () => ['value'],
+      } as Partial<SyncAdapter<TestEntity>>);
+      p.engine.register(otra.adapter);
+      await p.engine.start(uid);
+      await settle();
+      mockDocSets.length = 0;
+      return {sdk, N, ...p};
+    }
     const W_ = (T: number) => ({value: 'W', updatedAt: T + 60_000});
     const N2_ = (T: number) => ({value: 'N2', updatedAt: T + 180_000});
 
@@ -18298,6 +18315,69 @@ describe('R9-126 (1) / R9-198 — lo que espera en la cola no sube antes de que 
       });
       engine.stop();
     });
+
+    // revS, G8 — el flush ya tomó la foto [doc-1, doc-c, otras colecciones]
+    // y doc-1 está en vuelo cuando el SDK dice caché. El resto de la foto de
+    // `test` no sale hasta el servidor; las otras colecciones (con su
+    // listener al día, o sin adapter) salen igual.
+    for (const caso of [
+      'N2 del otro',
+      'sin N2: W sube con el servidor',
+    ] as const) {
+      it(`un lote ya fotografiado cuando llega la caché: lo de la colección no sube hasta el servidor (${caso}); las otras colecciones sí`, async () => {
+        const uid = `uid-126-reconexion-g8-${caso === 'N2 del otro' ? 'n2' : 'w'}`;
+        const T = Date.now() - HOUR;
+        const {sdk, engine, localStore} = await arrancar(uid, T);
+        let soltar!: () => void;
+        const espera = new Promise<void>(res => (soltar = res));
+        mockSetGate = (_p, id) => (id === 'doc-1' ? espera : undefined);
+        red(false);
+        engine.queueWrite('test', 'doc-1', {value: 'uno', updatedAt: T + 1});
+        localStore.set('doc-c', W_(T));
+        engine.queueWrite('test', 'doc-c', W_(T));
+        engine.queueWrite('otra', 'doc-o', {value: 'WO', updatedAt: T + 2});
+        engine.queueWrite('sinadapter', 'doc-s', {
+          value: 'WS',
+          updatedAt: T + 3,
+        });
+        await settle();
+        red(true); // la foto: [doc-1, doc-c, doc-o, doc-s]; doc-1 en vuelo
+        await settle();
+        sdk.caer();
+        if (caso === 'N2 del otro') write(uid, N2_(T));
+        await settle();
+        soltar();
+        await empujar(engine);
+        const trasElAck = {subidas: subidas(), ...estado(engine)};
+        sdk.volver();
+        await empujar(engine);
+        mockSetGate = null;
+
+        // Sin volver a mirar la espera en el bucle del flush, doc-c (de la
+        // foto) subía tras el ack de doc-1: nube W sobre N2.
+        const conN2 = caso === 'N2 del otro';
+        expect({
+          trasElAck,
+          fin: {subidas: subidas(), ...estado(engine)},
+          local: localStore.get('doc-c')?.value,
+          nube: await nube(uid),
+        }).toEqual({
+          trasElAck: {
+            subidas: ['uno', 'WO', 'WS'],
+            pend: 1,
+            cola: ['test/doc-c=W'],
+          },
+          fin: {
+            subidas: conN2 ? ['uno', 'WO', 'WS'] : ['uno', 'WO', 'WS', 'W'],
+            pend: 0,
+            cola: [],
+          },
+          local: conN2 ? 'N2' : 'W',
+          nube: conN2 ? 'N2' : 'W',
+        });
+        engine.stop();
+      });
+    }
   });
 });
 
