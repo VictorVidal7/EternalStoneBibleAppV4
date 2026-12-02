@@ -40,7 +40,10 @@ var mockState: {version: Version; params: {book: string; chapter: string}} = {
   params: {book: 'Juan', chapter: '3'},
 };
 
-// Juan 3: 36 verses ("rvr N", the text the lists below carry too).
+// Juan 3: 36 verses ("rvr N", the text the lists below carry too), without
+// `mockMissing` if set (a version that omits a verse, as WEB omits Hch 8:37).
+// eslint-disable-next-line no-var
+var mockMissing: number | null = null;
 const mockGetChapter = jest.fn(
   async (bookId: number, chapter: number, version: string) =>
     Array.from({length: 36}, (_, i) => ({
@@ -51,7 +54,7 @@ const mockGetChapter = jest.fn(
       verse: i + 1,
       text: `rvr ${i + 1}`,
       version,
-    })),
+    })).filter(v => v.verse !== mockMissing),
 );
 
 jest.mock('expo-speech', () => ({
@@ -274,6 +277,7 @@ const engineRef = () => {
 beforeEach(async () => {
   await AsyncStorage.clear();
   mockState = {version: RVR, params: {book: 'Juan', chapter: '3'}};
+  mockMissing = null;
   mockGetChapter.mockClear();
   mockSpeak.mockClear();
   engine = null;
@@ -407,6 +411,41 @@ describe('L3 — with a list playing, the reader marks the verse that SOUNDS', (
     await settle(r);
     expect(readRows(r)).toEqual([16]);
     expect(karaokeRows(r)).toEqual([16]);
+    r.unmount();
+  });
+
+  // The lookup is by EXACT number (revL3 #4): a reader whose version lacks
+  // 3:20 marks no row while 3:20 sounds, not the next one (3:21).
+  it('reader without 3:20, [Juan 3:20, Romanos 8:28] on 3:20: no row', async () => {
+    mockMissing = 20;
+    const r = await openOn(RVR);
+    await playList(
+      r,
+      [juan(20), {book: 'Romanos', chapter: 8, verse: 28, text: 'rvr 8:28'}],
+      0,
+    );
+    expect(engineRef()).toBe('Juan 3:20');
+    speakFirstWord();
+    await settle(r);
+    expect(readRows(r)).toEqual([]);
+    expect(karaokeRows(r)).toEqual([]);
+    r.unmount();
+  });
+
+  // The spoken verse must be in this CHAPTER, not just this book (revL3 #5):
+  // Juan 4:16 sounding is not the row of Juan 3:16.
+  it('[Juan 3:16, Juan 4:16] on Juan 4:16: no row of Juan 3', async () => {
+    const r = await openOn(RVR);
+    await playList(
+      r,
+      [juan(16), {book: 'Juan', chapter: 4, verse: 16, text: 'rvr 4:16'}],
+      1,
+    );
+    expect(engineRef()).toBe('Juan 4:16');
+    speakFirstWord();
+    await settle(r);
+    expect(readRows(r)).toEqual([]);
+    expect(karaokeRows(r)).toEqual([]);
     r.unmount();
   });
 

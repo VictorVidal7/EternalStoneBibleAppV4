@@ -200,4 +200,30 @@ describe('resolveColdStartRestore', () => {
     expect(target?.verses[0].chapter).toBe(16);
     expect(target?.verses[target!.index].verse).toBe(24);
   });
+
+  // R9-772, the guard `movedIndex > 0` (revisor revV #1): the relocated
+  // chapter LOADS but lacks the verse — an old WEB pack with no doxology
+  // anywhere (Romans 14 = 1-23, Romans 16 = 1-24). It keeps the saved chapter
+  // on its last verse, never Romans 14 at index -1.
+  it('keeps the saved chapter when the relocated one loads without the verse (old WEB pack)', async () => {
+    const doxology: PlaybackPosition = {
+      book: 'Romanos',
+      chapter: 16,
+      verseIndex: 24,
+      verse: 25,
+      totalVerses: 27,
+      updatedAt: NOW - 30_000,
+    };
+    const target = await resolveColdStartRestore(
+      deps({
+        position: doxology,
+        bookId: 45,
+        getChapter: async (_id, ch) =>
+          makeChapter(ch === 14 ? 23 : 24, 'Romans', ch),
+      }),
+    );
+    expect(target?.verses[0].chapter).toBe(16);
+    expect(target?.index).toBe(23);
+    expect(target?.verses[target!.index].verse).toBe(24);
+  });
 });
