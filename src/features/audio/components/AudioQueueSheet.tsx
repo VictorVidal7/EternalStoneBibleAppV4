@@ -40,6 +40,8 @@ import {focusTrapProps} from '@lib/a11y/focusTrap';
 import {getBookByName} from '@/constants/bible';
 import {useAudioPlayer} from '../context/AudioPlayerContext';
 import {toAudioVerses} from '../lib/immersiveAudio';
+import {verseIndexForNumber} from '../lib/coldStartRestore';
+import {relocatedVerse} from '../lib/verseRelocations';
 import {
   upcomingChapters,
   localizedChapterTitle,
@@ -369,9 +371,36 @@ export const AudioQueueSheet: React.FC<AudioQueueSheetProps> = ({
           verse: bm.verse,
         });
 
-        const audioVerses = toAudioVerses(raw);
+        let audioVerses = toAudioVerses(raw);
+        let index = audioVerses.findIndex(v => v.verse === bm.verse);
+        // A pin saved in another version can name a verse the live one
+        // lacks here. A relocated verse loads its chapter (R9-772: RVR1960
+        // Romanos 16:25 is WEB 14:24); otherwise the next verse there is
+        // (R9-746: WEB has no Hechos 8:37 → 8:38), past the end the last.
+        if (index < 0) {
+          const moved = relocatedVerse(bm.bookId, bm.chapter, bm.verse);
+          let movedIndex = -1;
+          if (moved) {
+            try {
+              const other = toAudioVerses(
+                await bibleDB.getChapter(
+                  bm.bookId,
+                  moved.chapter,
+                  selectedVersion.id,
+                ),
+              );
+              movedIndex = other.findIndex(v => v.verse === moved.verse);
+              if (movedIndex >= 0) audioVerses = other;
+            } catch {
+              // Keep the pinned chapter.
+            }
+          }
+          index =
+            movedIndex >= 0
+              ? movedIndex
+              : verseIndexForNumber(audioVerses, bm.verse, 0);
+        }
         loadChapter(audioVerses);
-        const index = audioVerses.findIndex(v => v.verse === bm.verse);
         setTimeout(() => {
           goToVerse(Math.max(0, index));
           play();
