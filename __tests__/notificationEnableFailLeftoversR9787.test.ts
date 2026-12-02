@@ -312,6 +312,21 @@ describe('R9-795 — a failed repeated ON leaves the switch OFF', () => {
   );
 
   it.each(TYPES)(
+    '%s: a failed ON saves OFF only in its own switch: the other five switches stay ON',
+    async (_type, enabledKey, turnOn) => {
+      const others = TYPES.map(([, key]) => key).filter(k => k !== enabledKey);
+      expect(others).toHaveLength(5);
+      for (const key of others) await AsyncStorage.setItem(key, 'true');
+      mockFailOnCall = 5;
+      await expect(turnOn()).rejects.toThrow('native scheduling failed');
+      for (const key of others) {
+        expect([key, await AsyncStorage.getItem(key)]).toEqual([key, 'true']);
+      }
+      expect(await AsyncStorage.getItem(enabledKey)).toBe('false');
+    },
+  );
+
+  it.each(TYPES)(
     '%s: the write of OFF also fails: the ON still rejects with its own error and cancels',
     async (type, enabledKey, turnOn) => {
       await expect(turnOn()).resolves.toBe(true);
