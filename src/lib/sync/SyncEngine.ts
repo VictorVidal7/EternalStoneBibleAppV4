@@ -4098,6 +4098,21 @@ export class SyncEngine {
             differingFields: differing,
             detectedAt: Date.now(),
           });
+          // R9-213 — the local copy may be a write the server already took
+          // (`recentAcked`): the copy waited in line (R9-175) while it went
+          // up. The cloud holds that write, not «theirs», so keepTheirs has
+          // to push it, as with a write made while the conflict waits
+          // (R9-161). Left out, this phone kept «theirs» and the cloud the
+          // write, in silence. A copy of the other device that ARRIVED after
+          // the ack retired that clock (`noteArrived`): the cloud has theirs
+          // then, and nothing is marked.
+          if (
+            this.recentAcked
+              .get(`${this.uid}\u0000${suppressKey(adapter.collection, id)}`)
+              ?.includes(localTs)
+          ) {
+            this.conflictsWrittenHere.add(`${adapter.collection}__${id}`);
+          }
           return true;
         }
       }

@@ -9545,6 +9545,83 @@ describe('R9-124 — un `removed` de la query filtrada no es un borrado', () => 
     });
   }
 
+  // R9-213 — R llega y espera la cadena; W2 se escribe, sube y se confirma;
+  // al soltar, R se compara con W2 y abre el conflicto. La nube tiene W2, no
+  // R. 'despues' es el control: R llega DESPUES del ack de W2, y la nube
+  // tiene R (keepTheirs no sube nada).
+  for (const variante of ['antes', 'despues'] as const) {
+    it(`R9-213: keepTheirs contra una copia local que el servidor ya tomo ${variante === 'antes' ? 'sube «lo suyo»: el telefono y la nube quedan iguales' : '(control: R llega tras el ack) no sube nada'}`, async () => {
+      const uid = `uid-213-${variante}`;
+      const T = Date.now() - HOUR;
+      const {engine, localStore, adapter} = await engineFor(uid, T);
+      // Un doc cuya lectura ocupa la cadena (R9-175).
+      let soltar!: () => void;
+      const gate = new Promise<void>(r => (soltar = r));
+      let gated = true;
+      adapter.getLocal = async id => {
+        if (id === 'docX' && gated) await gate;
+        return localStore.get(id) ?? null;
+      };
+      write(uid, 'docX', {value: 'x', updatedAt: T + 50_000});
+      await flush();
+      const R = {value: 'r', updatedAt: T + 103_000};
+      if (variante === 'antes') {
+        write(uid, 'docB', R);
+        await flush();
+      }
+      const W2 = {value: 'w2', updatedAt: T + 106_000};
+      localStore.set('docB', W2 as unknown as SyncEntity<TestEntity>);
+      engine.queueWrite('test', 'docB', W2);
+      await settle();
+      await engine.__flushForTests();
+      await settle();
+      if (variante === 'despues') {
+        await mockCollections.get(`users/${uid}/test`)!.doc('docB').set(R);
+        write(uid, 'docB', R);
+        await flush();
+      }
+      const antesDeSoltar = {
+        cola: engine.__getQueueForTests().map(q => q.id), // CONTROL: W2 confirmada
+        nube: await nubeDe(uid, 'docB'),
+      };
+      gated = false;
+      soltar();
+      await settle();
+      await settle();
+      const conflictos = parejas(engine);
+      await engine.resolveConflict('test__docB', 'keepTheirs');
+      await settle();
+      await engine.__flushForTests();
+      await settle();
+
+      // Pre-fix: `conflictsWrittenHere` solo anotaba lo escrito MIENTRAS el
+      // conflicto estaba en memoria; W2 se tomo antes, keepTheirs creia que
+      // la nube tenia R y no subia nada: el telefono en R y la nube en W2.
+      expect({
+        antesDeSoltar,
+        conflictos,
+        local: localStore.get('docB')?.value,
+        nube: await nubeDe(uid, 'docB'),
+        cola: engine.__getQueueForTests().map(q => q.id),
+      }).toEqual({
+        antesDeSoltar: {cola: [], nube: variante === 'antes' ? 'w2' : 'r'},
+        conflictos: [['w2', 'r']],
+        local: 'r',
+        nube: 'r',
+        cola: [],
+      });
+      if (variante === 'despues') {
+        // CONTROL: con la nube ya en R, keepTheirs no sube nada.
+        expect(
+          mockDocSets
+            .filter(s => s.id === 'docB')
+            .map(s => (s.data as Data).value),
+        ).toEqual(['w2', 'r']);
+      }
+      engine.stop();
+    });
+  }
+
   it('R9-194: L1 sube, L2 a 10 s queda en cola sin red, y un proceso nuevo arranca sin red: no aparece «L2 contra L1»', async () => {
     const uid = 'uid-194-proceso';
     const T = Date.now() - HOUR;
