@@ -1530,7 +1530,7 @@ export const translations = {
         peace: [
           '¿Qué preocupación puedes entregar a Dios ahora mismo en oración?',
           '¿Qué cambiaría en tu día si descansaras en la paz de Cristo?',
-          'Respira hondo y descansa: «En paz me acostaré y dormiré» (Salmos 4:8).',
+          'Respira hondo y descansa: «En paz me acostaré, y asimismo dormiré» (Salmos 4:8).',
           '¿Qué pensamiento ansioso necesitas rendir a Dios en este momento?',
           'Agradece a Dios por un lugar o momento donde has hallado su paz.',
           '¿Qué relación tensa necesita hoy un paso tuyo hacia la paz?',
@@ -1587,7 +1587,7 @@ export const translations = {
           '¿Qué acto de valentía te pide hoy seguir a Jesús?',
           'Recuerda una vez en que Dios estuvo contigo y dale gracias.',
           '¿Qué conversación o paso has estado evitando por miedo?',
-          'Repite con calma: «Esfuérzate y sé valiente; el Señor va contigo» (Josué 1:9).',
+          'Repite con calma: Esfuérzate y sé valiente; el Señor va contigo (Josué 1:9).',
           'Da hoy ese primer paso pequeño que has estado posponiendo.',
           '¿En qué necesitas ser valiente para hacer lo correcto, aunque cueste?',
           '¿Qué verdad necesitas creer hoy para vencer el miedo a lo que viene?',
@@ -2640,7 +2640,7 @@ export const translations = {
         'Has recorrido el hilo que une toda la Escritura en Él. «Escudriñad las Escrituras… ellas son las que dan testimonio de mí» (Juan 5:39).',
       whyTitle: '¿Por qué importa?',
       whyBody:
-        'Que la Escritura anunciara estas cosas siglos antes y se cumplieran en Jesús no es casualidad: muestra que Dios gobierna la historia y cumple su palabra. El Señor mismo «les declaró en todas las Escrituras lo que de él decían» (Lucas 24:27, 44) y nos invita a escudriñarlas, «porque ellas son las que dan testimonio de mí» (Juan 5:39). No se trata de calcular probabilidades, sino de adorar con humildad al Dios fiel que cumple sus promesas en Cristo.',
+        'Que la Escritura anunciara estas cosas siglos antes y se cumplieran en Jesús no es casualidad: muestra que Dios gobierna la historia y cumple su palabra. El Señor mismo «les declaraba en todas las Escrituras lo que de él decían» (Lucas 24:27, 44) y nos invita a escudriñarlas, porque «ellas son las que dan testimonio de mí» (Juan 5:39). No se trata de calcular probabilidades, sino de adorar con humildad al Dios fiel que cumple sus promesas en Cristo.',
       christHereTitle: 'Cristo en este pasaje',
       quizPlay: 'Jugar el quiz',
       quizTitle: 'Profecía y cumplimiento',
@@ -2802,7 +2802,7 @@ export const translations = {
         },
         'ps-2-7': {
           label: 'Tú eres mi Hijo',
-          note: '«Mi Hijo eres tú, yo te engendré hoy»: Pablo lo aplica a la resurrección de Jesús.',
+          note: '«Mi hijo eres tú; yo te engendré hoy»: Pablo lo aplica a la resurrección de Jesús.',
         },
         'ps-110-1': {
           label: 'Sentado a la diestra',
@@ -2846,7 +2846,7 @@ export const translations = {
         },
         'ps-118-26': {
           label: 'Bendito el que viene',
-          note: 'Bendito el que viene en el nombre del Señor; así lo aclamaron al entrar en Jerusalén: «¡Hosanna!».',
+          note: 'Bendito el que viene en el nombre del Señor; así lo aclamaron al entrar en Jerusalén: «¡Hosanna al Hijo de David!».',
         },
         'ps-8-2': {
           label: 'La alabanza de los niños',
@@ -2874,7 +2874,7 @@ export const translations = {
         },
         'paschal-lamb': {
           label: 'El cordero de la Pascua',
-          note: 'La sangre del cordero libraba de la muerte; «nuestra Pascua, que es Cristo, ya fue sacrificada por nosotros».',
+          note: 'La sangre del cordero libraba de la muerte; «nuestra pascua, que es Cristo, ya fue sacrificada por nosotros».',
         },
         'covenant-blood': {
           label: 'La sangre del pacto',
@@ -2886,7 +2886,7 @@ export const translations = {
         },
         isaac: {
           label: 'El cordero que Dios proveyó',
-          note: 'Abraham dijo: «Dios proveerá el cordero»; Juan señaló a Jesús: «He aquí el Cordero de Dios que quita el pecado del mundo».',
+          note: 'Abraham dijo: «Dios se proveerá de cordero»; Juan señaló a Jesús: «He aquí el Cordero de Dios, que quita el pecado del mundo».',
         },
         manna: {
           label: 'El maná del cielo',
@@ -2898,7 +2898,7 @@ export const translations = {
         },
         tabernacle: {
           label: 'El tabernáculo',
-          note: 'Dios habitó en medio de su pueblo en el tabernáculo; «el Verbo se hizo carne y habitó entre nosotros».',
+          note: 'Dios habitó en medio de su pueblo en el tabernáculo; «aquel Verbo fue hecho carne, y habitó entre nosotros».',
         },
         atonement: {
           label: 'El día de la expiación',
@@ -2910,7 +2910,7 @@ export const translations = {
         },
         firstfruits: {
           label: 'Las primicias',
-          note: 'Se ofrecían las primicias de la cosecha; «Cristo ha resucitado, primicias de los que durmieron».',
+          note: 'Se ofrecían las primicias de la cosecha; «Cristo ha resucitado de los muertos; primicias de los que durmieron es hecho».',
         },
         jonah: {
           label: 'Jonás, tres días',
@@ -2918,7 +2918,7 @@ export const translations = {
         },
         'isa-28-16': {
           label: 'La piedra angular preciosa',
-          note: 'Dios pone en Sion una piedra probada, angular y preciosa; Pedro y Pablo la reconocen en Cristo, fundamento seguro: «el que creyere, no será avergonzado».',
+          note: 'Dios pone en Sion una piedra probada, angular y preciosa; Pedro y Pablo la reconocen en Cristo, fundamento seguro: «el que creyere en él, no será avergonzado».',
         },
         'ps-69-9': {
           label: 'El celo por la casa de Dios',
@@ -2958,7 +2958,7 @@ export const translations = {
         },
         'isa-65-17': {
           label: 'Cielos nuevos y tierra nueva',
-          note: '«He aquí que yo creo nuevos cielos y nueva tierra», anuncia Isaías; Juan ve esa promesa cumplida —un cielo nuevo y una tierra nueva— en la visión final donde el Cordero es la luz de la ciudad de Dios.',
+          note: '«He aquí que yo crearé nuevos cielos y nueva tierra», anuncia Isaías; Juan ve esa promesa cumplida —un cielo nuevo y una tierra nueva— en la visión final donde el Cordero es la luz de la ciudad de Dios.',
         },
         adam: {
           label: 'El postrer Adán',
@@ -2966,7 +2966,7 @@ export const translations = {
         },
         veil: {
           label: 'El velo del templo',
-          note: 'El velo cerraba el paso al Lugar Santísimo; por su carne, Cristo abrió «un camino nuevo y vivo» hasta la presencia de Dios.',
+          note: 'El velo cerraba el paso al Lugar Santísimo; por su carne, Cristo abrió un «camino nuevo y vivo» hasta la presencia de Dios.',
         },
         scapegoat: {
           label: 'El macho cabrío que carga las culpas',
@@ -3168,7 +3168,7 @@ export const translations = {
         'a-denarius-a-days-wage': {
           label: 'Un denario: el salario de un día entero',
           detail:
-            'En tiempos de Jesús, un denario romano era lo que se le pagaba a un jornalero por una jornada completa de trabajo: lo justo para que su familia comiera ese día, sin margen para ahorrar. Este detalle ayuda a entender mejor la parábola de los obreros de la viña: recibir "lo justo" no era un tecnicismo económico, sino literalmente el pan del día.',
+            'En tiempos de Jesús, un denario romano era lo que se le pagaba a un jornalero por una jornada completa de trabajo: lo justo para que su familia comiera ese día, sin margen para ahorrar. Este detalle ayuda a entender mejor la parábola de los obreros de la viña: recibir "lo que sea justo" no era un tecnicismo económico, sino literalmente el pan del día.',
         },
         'jericho-city-of-palms': {
           label: 'Jericó, la ciudad de las palmeras',
@@ -3283,7 +3283,7 @@ export const translations = {
         resurrection: {
           title: 'La resurrección: por qué todo depende de esto',
           topic: 'Deidad y resurrección de Cristo',
-          body: 'El apóstol Pablo escribe que Jesús murió por nuestros pecados, fue sepultado y resucitó al tercer día — y aclara que no es una historia que él mismo inventó, sino algo que "recibió" de otros testigos, muchos de los cuales seguían con vida cuando escribió esto. Para los primeros cristianos, la tumba vacía no era solo un milagro asombroso: era la confirmación de que Jesús es exactamente quien decía ser.',
+          body: 'El apóstol Pablo escribe que Jesús murió por nuestros pecados, fue sepultado y resucitó al tercer día — y aclara que no es una historia que él mismo inventó, sino algo que recibió de otros testigos, muchos de los cuales seguían con vida cuando escribió esto. Para los primeros cristianos, la tumba vacía no era solo un milagro asombroso: era la confirmación de que Jesús es exactamente quien decía ser.',
           passage: '1 Corintios 15:3-8; Juan 20:28',
         },
         'self-existence': {
@@ -3840,22 +3840,22 @@ export const translations = {
         'psalm-86': {
           title: 'Salmo 86 — oración de David',
           context:
-            'El propio título del salmo lo llama «Oración de David»: un clamor por ayuda y misericordia en medio de la angustia.',
+            'El propio título del salmo lo presenta como oración de David: un clamor por ayuda y misericordia en medio de la angustia.',
         },
         'psalm-90': {
           title: 'Salmo 90 — oración de Moisés',
           context:
-            'El propio título del salmo lo llama «Oración de Moisés, varón de Dios»: una reflexión sobre la brevedad de la vida y la eternidad de Dios.',
+            'El propio título del salmo lo presenta como oración de Moisés, varón de Dios: una reflexión sobre la brevedad de la vida y la eternidad de Dios.',
         },
         'psalm-102': {
           title: 'Salmo 102 — oración del afligido',
           context:
-            'El propio título lo llama «Oración del afligido cuando está angustiado». Su pedido por la restauración de Sion, la iglesia lo ha entendido cumplido en el pueblo de Dios reunido en Cristo, no en la Jerusalén física.',
+            'El propio título lo presenta como oración del afligido en su angustia. Su pedido por la restauración de Sion, la iglesia lo ha entendido cumplido en el pueblo de Dios reunido en Cristo, no en la Jerusalén física.',
         },
         'psalm-142': {
           title: 'Salmo 142 — oración de David en la cueva',
           context:
-            'El propio título lo llama «Oración cuando estaba en la cueva»: David clama a Dios rodeado de peligro y sin ayuda humana.',
+            'El propio título lo presenta como una oración hecha cuando estaba en la cueva: David clama a Dios rodeado de peligro y sin ayuda humana.',
         },
         'nehemiah-prayer': {
           title: 'La oración de Nehemías',
@@ -4843,9 +4843,9 @@ export const translations = {
           'Entra montado en pollino: El Rey vendría humilde, montado en un pollino; así entró Jesús a Jerusalén entre aclamaciones.',
           'Mi siervo escogido: He aquí mi siervo, mi escogido en quien mi alma tiene contentamiento; Mateo lo aplica al Señor Jesús, manso y humilde.',
           'Llevó nuestras dolencias: Él llevó nuestras enfermedades y sufrió nuestros dolores; así describe Mateo sus sanidades, anticipo de la cruz.',
-          'La piedra rechazada: La piedra que desecharon los edificadores vino a ser cabeza del ángulo: Cristo, rechazado y exaltado. · Bendito el que viene: Bendito el que viene en el nombre del Señor; así lo aclamaron al entrar en Jerusalén: «¡Hosanna!».',
+          'La piedra rechazada: La piedra que desecharon los edificadores vino a ser cabeza del ángulo: Cristo, rechazado y exaltado. · Bendito el que viene: Bendito el que viene en el nombre del Señor; así lo aclamaron al entrar en Jerusalén: «¡Hosanna al Hijo de David!».',
           'La alabanza de los niños: De la boca de los niños afirmaste la alabanza; Jesús lo recordó cuando los pequeños lo aclamaban en el templo.',
-          'La piedra angular preciosa: Dios pone en Sion una piedra probada, angular y preciosa; Pedro y Pablo la reconocen en Cristo, fundamento seguro: «el que creyere, no será avergonzado».',
+          'La piedra angular preciosa: Dios pone en Sion una piedra probada, angular y preciosa; Pedro y Pablo la reconocen en Cristo, fundamento seguro: «el que creyere en él, no será avergonzado».',
           'El celo por la casa de Dios: «Me consumió el celo de tu casa», dice el salmo; sus discípulos lo recordaron cuando Jesús purificó el templo.',
           'Luz para las naciones: El Siervo del Señor sería luz de las naciones y salvación hasta lo último de la tierra; en Cristo la salvación alcanza a los gentiles.',
           'Despreciado y desechado: Despreciado y desechado entre los hombres; vino a lo suyo, y los suyos no le recibieron.',
@@ -4869,7 +4869,7 @@ export const translations = {
           'El pacto eterno, las misericordias de David: «Haré con vosotros pacto eterno, las misericordias firmes a David», promete Isaías; Pablo lo cita en Antioquía como prueba de que Cristo resucitó para no volver más a corrupción.',
           'No vería corrupción: No dejarías su alma en el Seol ni permitirías que tu Santo viera corrupción: Cristo resucitó al tercer día. · La senda de la vida: Me mostrarás la senda de la vida; Pedro lo proclama cumplido en la resurrección del Señor.',
           'El juramento a David: «Juró Jehová a David... de tu descendencia pondré sobre tu trono»; Pedro recuerda ese juramento en Pentecostés al proclamar que Dios resucitó a Cristo para sentarlo en su trono.',
-          'Tú eres mi Hijo: «Mi Hijo eres tú, yo te engendré hoy»: Pablo lo aplica a la resurrección de Jesús.',
+          'Tú eres mi Hijo: «Mi hijo eres tú; yo te engendré hoy»: Pablo lo aplica a la resurrección de Jesús.',
           'Sentado a la diestra: El Señor dijo a su Señor: «Siéntate a mi diestra»; Cristo ascendió y se sentó a la diestra de Dios.',
           'Subió a lo alto: Subiste a lo alto, llevaste cautiva la cautividad; Cristo ascendió y dio dones a los hombres.',
           'Tu trono es eterno, oh Dios: Tu trono, oh Dios, es eterno y para siempre; Hebreos lo dice del Hijo, Dios y Rey por los siglos.',
@@ -4881,20 +4881,20 @@ export const translations = {
           'Todo bajo sus pies: Dios sujetó todas las cosas bajo los pies del hombre; Hebreos lo ve cumplido en Jesús, coronado de gloria, a quien todo le será sometido.',
           'La muerte devorada para siempre: «Destruirá a la muerte para siempre», anuncia Isaías; Pablo cita la promesa cumplida cuando lo mortal se vista de inmortalidad: «Sorbida es la muerte en victoria».',
           'Rescatados del poder del Seol: «Oh muerte, yo seré tu muerte», promete Oseas; junto a Isaías 25:8, Pablo retoma el mismo clamor de victoria: «¿Dónde está, oh muerte, tu aguijón?».',
-          'Cielos nuevos y tierra nueva: «He aquí que yo creo nuevos cielos y nueva tierra», anuncia Isaías; Juan ve esa promesa cumplida —un cielo nuevo y una tierra nueva— en la visión final donde el Cordero es la luz de la ciudad de Dios.',
-          'El cordero de la Pascua: La sangre del cordero libraba de la muerte; «nuestra Pascua, que es Cristo, ya fue sacrificada por nosotros».',
+          'Cielos nuevos y tierra nueva: «He aquí que yo crearé nuevos cielos y nueva tierra», anuncia Isaías; Juan ve esa promesa cumplida —un cielo nuevo y una tierra nueva— en la visión final donde el Cordero es la luz de la ciudad de Dios.',
+          'El cordero de la Pascua: La sangre del cordero libraba de la muerte; «nuestra pascua, que es Cristo, ya fue sacrificada por nosotros».',
           'La sangre del pacto: Moisés roció al pueblo con la sangre del pacto en el Sinaí; en la Última Cena, Jesús toma la copa y dice: «esto es mi sangre del nuevo pacto, que por muchos es derramada».',
           'La serpiente de bronce: Quien miraba la serpiente levantada vivía; así el Hijo del Hombre fue levantado, para que todo aquel que en Él cree tenga vida eterna.',
-          'El cordero que Dios proveyó: Abraham dijo: «Dios proveerá el cordero»; Juan señaló a Jesús: «He aquí el Cordero de Dios que quita el pecado del mundo».',
+          'El cordero que Dios proveyó: Abraham dijo: «Dios se proveerá de cordero»; Juan señaló a Jesús: «He aquí el Cordero de Dios, que quita el pecado del mundo».',
           'El maná del cielo: Dios dio pan del cielo en el desierto; Jesús dijo: «Yo soy el pan de vida; el que a mí viene, nunca tendrá hambre».',
           'La roca que dio agua: De la roca herida brotó agua para el pueblo; «y la roca era Cristo», de quien brota agua viva.',
-          'El tabernáculo: Dios habitó en medio de su pueblo en el tabernáculo; «el Verbo se hizo carne y habitó entre nosotros».',
+          'El tabernáculo: Dios habitó en medio de su pueblo en el tabernáculo; «aquel Verbo fue hecho carne, y habitó entre nosotros».',
           'El día de la expiación: El sumo sacerdote entraba con sangre una vez al año; Cristo entró una vez para siempre por su propia sangre, hallando eterna redención.',
           'Melquisedec, sacerdote-rey: Melquisedec, rey y sacerdote sin genealogía, prefigura a Cristo, sacerdote para siempre según su orden.',
-          'Las primicias: Se ofrecían las primicias de la cosecha; «Cristo ha resucitado, primicias de los que durmieron».',
+          'Las primicias: Se ofrecían las primicias de la cosecha; «Cristo ha resucitado de los muertos; primicias de los que durmieron es hecho».',
           'Jonás, tres días: Como Jonás estuvo tres días en el vientre del gran pez, así el Hijo del Hombre estuvo tres días en el corazón de la tierra.',
           'El postrer Adán: El primer Adán fue hecho alma viviente; «el postrer Adán, espíritu vivificante». Lo que se perdió en uno, en Cristo recibe vida.',
-          'El velo del templo: El velo cerraba el paso al Lugar Santísimo; por su carne, Cristo abrió «un camino nuevo y vivo» hasta la presencia de Dios.',
+          'El velo del templo: El velo cerraba el paso al Lugar Santísimo; por su carne, Cristo abrió un «camino nuevo y vivo» hasta la presencia de Dios.',
           'El macho cabrío que carga las culpas: El macho cabrío llevaba sobre sí todas las iniquidades a tierra inhabitada; así Cristo fue ofrecido «para llevar los pecados de muchos».',
           'El reposo verdadero: Josué dio reposo en la tierra, mas no el definitivo; queda un reposo para el pueblo de Dios, en el que se entra por la fe en Jesús.',
         ],
@@ -8252,7 +8252,7 @@ export const translations = {
         peace: [
           'What worry can you hand to God in prayer right now?',
           'What would change in your day if you rested in the peace of Christ?',
-          'Breathe deeply and rest: "I will both lay me down in peace, and sleep" (Psalm 4:8).',
+          'Breathe deeply and rest: "In peace I will both lay myself down and sleep" (Psalm 4:8).',
           'What anxious thought do you need to surrender to God right now?',
           'Thank God for a place or moment where you have found His peace.',
           'What strained relationship needs a step from you toward peace today?',
@@ -8309,7 +8309,7 @@ export const translations = {
           'What act of courage is following Jesus asking of you today?',
           'Remember a time God was with you, and give Him thanks.',
           'What conversation or step have you been avoiding out of fear?',
-          'Say it calmly: "Be strong and courageous; the Lord goes with you" (Joshua 1:9).',
+          'Say it calmly: Be strong and courageous; the Lord goes with you (Joshua 1:9).',
           'Take that first small step today that you have been putting off.',
           'Where do you need courage to do the right thing, even when it costs?',
           'What truth do you need to believe today to overcome the fear of what lies ahead?',
@@ -9345,10 +9345,10 @@ export const translations = {
       missingText: 'Verse unavailable',
       finishedTitle: 'Christ, the center of it all',
       finishedBody:
-        'You have walked the thread that unites all of Scripture in Him. "Search the Scriptures… they are the ones that testify of Me" (John 5:39).',
+        'You have walked the thread that unites all of Scripture in Him. Search the Scriptures… they are the ones that testify of Me (John 5:39).',
       whyTitle: 'Why it matters',
       whyBody:
-        'That Scripture announced these things centuries beforehand and they were fulfilled in Jesus is no accident: it shows that God rules history and keeps His word. The Lord Himself "expounded unto them in all the scriptures the things concerning himself" (Luke 24:27, 44) and invites us to search them, "for they are they which testify of me" (John 5:39). This is not about counting odds, but about humbly worshiping the faithful God who keeps His promises in Christ.',
+        'That Scripture announced these things centuries beforehand and they were fulfilled in Jesus is no accident: it shows that God rules history and keeps His word. The Lord Himself "explained to them in all the Scriptures the things concerning himself" (Luke 24:27, 44) and invites us to search them, for "these are they which testify about me" (John 5:39). This is not about counting odds, but about humbly worshiping the faithful God who keeps His promises in Christ.',
       christHereTitle: 'Christ in this passage',
       quizPlay: 'Play the quiz',
       quizTitle: 'Prophecy and fulfillment',
@@ -9414,7 +9414,7 @@ export const translations = {
         },
         'isa-40-3': {
           label: 'A voice in the wilderness',
-          note: 'A voice would cry in the wilderness, "Prepare the way of the Lord"; so John preached in the desert.',
+          note: 'A voice would cry in the wilderness, "Prepare the way of the LORD"; so John preached in the desert.',
         },
         'mal-4-5': {
           label: 'The Elijah who was to come',
@@ -9426,7 +9426,7 @@ export const translations = {
         },
         'isa-61-1': {
           label: 'Anointed with the Spirit',
-          note: 'The Spirit of the Lord upon the Anointed to bring good news to the poor: Jesus read it and said "today this is fulfilled."',
+          note: 'The Spirit of the Lord upon the Anointed to bring good news to the poor: Jesus read it and said "Today, this Scripture has been fulfilled."',
         },
         'isa-9-2': {
           label: 'Light in Galilee',
@@ -9486,7 +9486,7 @@ export const translations = {
         },
         'ps-22-1': {
           label: 'Why have You forsaken me?',
-          note: 'The cry "My God, why have You forsaken me?" was the voice of Psalm 22 from the cross.',
+          note: 'The cry "My God, my God, why have you forsaken me?" was the voice of Psalm 22 from the cross.',
         },
         'ps-34-20': {
           label: 'Not a bone broken',
@@ -9510,11 +9510,11 @@ export const translations = {
         },
         'ps-2-7': {
           label: 'You are My Son',
-          note: '"You are My Son, today I have begotten You": Paul applies it to the resurrection of Jesus.',
+          note: '"You are my son. Today I have become your father": Paul applies it to the resurrection of Jesus.',
         },
         'ps-110-1': {
           label: "Seated at God's right hand",
-          note: 'The Lord said to my Lord, "Sit at My right hand"; Christ ascended and sat at the right hand of God.',
+          note: 'The Lord said to my Lord, "Sit at my right hand"; Christ ascended and sat at the right hand of God.',
         },
         'ps-68-18': {
           label: 'Ascended on high',
@@ -9530,7 +9530,7 @@ export const translations = {
         },
         'jer-23-5': {
           label: "David's righteous Branch",
-          note: '"I will raise up for David a righteous Branch, and he shall reign as King," Jeremiah promises; the Lord Jesus declares himself "the root and the descendant of David, the bright morning star."',
+          note: '"I will raise to David a righteous Branch; and he will reign as king," Jeremiah promises; the Lord Jesus declares himself "the root and the offspring of David, the Bright and Morning Star."',
         },
         'isa-42-1': {
           label: 'My chosen servant',
@@ -9554,7 +9554,7 @@ export const translations = {
         },
         'ps-118-26': {
           label: 'Blessed is He who comes',
-          note: 'Blessed is He who comes in the name of the Lord; so they hailed Him entering Jerusalem: "Hosanna!"',
+          note: 'Blessed is He who comes in the name of the Lord; so they hailed Him entering Jerusalem: "Hosanna to the son of David!"',
         },
         'ps-8-2': {
           label: 'The praise of children',
@@ -9566,11 +9566,11 @@ export const translations = {
         },
         'isa-55-3': {
           label: 'The everlasting covenant, the sure mercies of David',
-          note: '"I will make with you an everlasting covenant, my steadfast, sure love for David," Isaiah promises; Paul quotes it at Antioch as proof that Christ was raised, never again to see corruption.',
+          note: '"I will make an everlasting covenant with you, even the sure mercies of David," Isaiah promises; Paul quotes it at Antioch as proof that Christ was raised, never again to see corruption.',
         },
         'ps-132-11': {
           label: 'The oath to David',
-          note: '"The LORD swore to David... one of the sons of your body I will set on your throne"; Peter recalls that oath at Pentecost, proclaiming that God raised up Christ to sit on his throne.',
+          note: '"The LORD has sworn to David... I will set the fruit of your body on your throne"; Peter recalls that oath at Pentecost, proclaiming that God raised up Christ to sit on his throne.',
         },
         'ps-45-6': {
           label: 'Your throne is forever, O God',
@@ -9582,11 +9582,11 @@ export const translations = {
         },
         'paschal-lamb': {
           label: 'The Passover lamb',
-          note: "The lamb's blood spared from death; 'Christ, our Passover, has been sacrificed for us.'",
+          note: "The lamb's blood spared from death; 'Christ, our Passover, has been sacrificed in our place.'",
         },
         'covenant-blood': {
           label: 'The blood of the covenant',
-          note: 'Moses sprinkled the people with the blood of the covenant at Sinai; at the Last Supper, Jesus took the cup and said, "this is my blood of the new covenant, poured out for many."',
+          note: 'Moses sprinkled the people with the blood of the covenant at Sinai; at the Last Supper, Jesus took the cup and said, "this is my blood of the new covenant, which is poured out for many."',
         },
         'bronze-serpent': {
           label: 'The bronze serpent',
@@ -9594,19 +9594,19 @@ export const translations = {
         },
         isaac: {
           label: 'The lamb God provided',
-          note: 'Abraham said, "God will provide the lamb"; John pointed to Jesus: "Behold the Lamb of God who takes away the sin of the world."',
+          note: 'Abraham said, "God will provide himself the lamb"; John pointed to Jesus: "Behold, the Lamb of God, who takes away the sin of the world!"',
         },
         manna: {
           label: 'The manna from heaven',
-          note: 'God gave bread from heaven in the wilderness; Jesus said, "I am the bread of life; whoever comes to Me will never hunger."',
+          note: 'God gave bread from heaven in the wilderness; Jesus said, "I am the bread of life. Whoever comes to me will not be hungry."',
         },
         rock: {
           label: 'The rock that gave water',
-          note: 'From the struck rock water flowed for the people; "and the Rock was Christ," from whom living water flows.',
+          note: 'From the struck rock water flowed for the people; "and the rock was Christ," from whom living water flows.',
         },
         tabernacle: {
           label: 'The tabernacle',
-          note: 'God dwelt among His people in the tabernacle; "the Word became flesh and dwelt among us."',
+          note: 'God dwelt among His people in the tabernacle; "the Word became flesh and lived among us."',
         },
         atonement: {
           label: 'The Day of Atonement',
@@ -9618,7 +9618,7 @@ export const translations = {
         },
         firstfruits: {
           label: 'The firstfruits',
-          note: 'The firstfruits of the harvest were offered; "Christ has been raised, the firstfruits of those who have fallen asleep."',
+          note: 'The firstfruits of the harvest were offered; "Christ has been raised from the dead. He became the first fruit of those who are asleep."',
         },
         jonah: {
           label: 'Jonah, three days',
@@ -9626,11 +9626,11 @@ export const translations = {
         },
         'isa-28-16': {
           label: 'The precious cornerstone',
-          note: 'God lays in Zion a tried, precious cornerstone; Peter and Paul find it in Christ, the sure foundation: "he that believeth shall not be confounded."',
+          note: 'God lays in Zion a tried, precious cornerstone; Peter and Paul find it in Christ, the sure foundation: "he who believes in him will not be disappointed."',
         },
         'ps-69-9': {
           label: "Zeal for God's house",
-          note: '"The zeal of thine house hath eaten me up," says the psalm; His disciples remembered it when Jesus cleansed the temple.',
+          note: '"The zeal of your house consumes me," says the psalm; His disciples remembered it when Jesus cleansed the temple.',
         },
         'isa-49-6': {
           label: 'A light to the nations',
@@ -9638,11 +9638,11 @@ export const translations = {
         },
         'isa-53-1': {
           label: 'The report not believed',
-          note: '"Who hath believed our report?" John sees the unbelief toward Jesus as the fulfillment of what Isaiah foretold.',
+          note: '"Who has believed our message?" John sees the unbelief toward Jesus as the fulfillment of what Isaiah foretold.',
         },
         'joel-2-32': {
           label: 'Calling on the name of the Lord',
-          note: 'Joel says, "Whosoever shall call on the name of the LORD shall be saved"; Paul applies it to Christ, Lord of all, rich to all who call on Him.',
+          note: 'Joel says, "whoever will call on the LORD’s name shall be saved"; Paul applies it to Christ, Lord of all, rich to all who call on Him.',
         },
         'amos-9-11': {
           label: "David's fallen tent raised",
@@ -9650,7 +9650,7 @@ export const translations = {
         },
         'ps-102-25': {
           label: 'The eternal Creator',
-          note: '"Thou hast laid the foundation of the earth, and the heavens are the work of thine hands"; Hebrews speaks these words to the Son, the same yesterday, today, and forever.',
+          note: '"You laid the foundation of the earth. The heavens are the work of your hands"; Hebrews speaks these words to the Son, the same yesterday, today, and forever.',
         },
         'ps-8-6': {
           label: 'All things under His feet',
@@ -9658,11 +9658,11 @@ export const translations = {
         },
         'isa-25-8': {
           label: 'Death swallowed up forever',
-          note: '"He will swallow up death forever," Isaiah announces; Paul quotes this promise fulfilled when the mortal puts on immortality: "Death is swallowed up in victory."',
+          note: '"He has swallowed up death forever," Isaiah announces; Paul quotes this promise fulfilled when the mortal puts on immortality: "Death is swallowed up in victory."',
         },
         'hos-13-14': {
           label: 'Ransomed from the power of Sheol',
-          note: '"O Death, I will be your plague," Hosea promises; alongside Isaiah 25:8, Paul takes up the same cry of victory: "O death, where is your sting?"',
+          note: 'O Death, I will be your plague, Hosea promises; alongside Isaiah 25:8, Paul takes up the same cry of victory: "Death, where is your sting?"',
         },
         'isa-65-17': {
           label: 'New heavens and a new earth',
@@ -9670,7 +9670,7 @@ export const translations = {
         },
         adam: {
           label: 'The last Adam',
-          note: 'The first Adam was made a living soul; "the last Adam was made a quickening spirit." What was lost in one is made alive in Christ.',
+          note: 'The first Adam was made a living soul; "the last Adam became a life-giving spirit." What was lost in one is made alive in Christ.',
         },
         veil: {
           label: 'The temple veil',
@@ -9855,7 +9855,7 @@ export const translations = {
         'gods-costly-gift': {
           label: 'The gift that cost everything most precious',
           detail:
-            'When John 3:16 says God "gave" His Son, it is not describing a loan or a simple sending: it is the total surrender of the most valuable thing the Father had, all the way to suffering and death. Calling Jesus the "only begotten" is not a technicality — it underlines just how much this gift cost God. And there is more: the offer reaches "the world," breaking many first-century Jews\' expectation that the Messiah would come for Israel alone. God\'s love does not stay a feeling: it is proven in a concrete, costly act.',
+            'When John 3:16 says God "gave" His Son, it is not describing a loan or a simple sending: it is the total surrender of the most valuable thing the Father had, all the way to suffering and death. Calling Jesus the "only born" is not a technicality — it underlines just how much this gift cost God. And there is more: the offer reaches "the world," breaking many first-century Jews\' expectation that the Messiah would come for Israel alone. God\'s love does not stay a feeling: it is proven in a concrete, costly act.',
         },
         'emmanuel-name': {
           label: 'A name that is already a promise',
@@ -9875,7 +9875,7 @@ export const translations = {
         'a-denarius-a-days-wage': {
           label: "A denarius: a full day's wage",
           detail:
-            "In Jesus' day, a Roman denarius was what a day laborer earned for a full day's work: just enough for his family to eat that day, with no margin to save. This detail helps make better sense of the parable of the workers in the vineyard: receiving \"what was fair\" was not an economic technicality — it was literally that day's bread.",
+            "In Jesus' day, a Roman denarius was what a day laborer earned for a full day's work: just enough for his family to eat that day, with no margin to save. This detail helps make better sense of the parable of the workers in the vineyard: receiving \"whatever is right\" was not an economic technicality — it was literally that day's bread.",
         },
         'jericho-city-of-palms': {
           label: 'Jericho, the city of palm trees',
@@ -9890,7 +9890,7 @@ export const translations = {
         'armageddon-megiddo': {
           label: 'Armageddon: a real place on the map',
           detail:
-            'Revelation 16:16 explains that "Armageddon" is a Hebrew name — from "har Megiddo," the mount of Megiddo, a real fortress overlooking a major trade and military route, and the site of historic battles like King Josiah\'s death (2 Kings 23:29).',
+            'Revelation 16:16 explains that "Harmagedon" is a Hebrew name — from "har Megiddo," the mount of Megiddo, a real fortress overlooking a major trade and military route, and the site of historic battles like King Josiah\'s death (2 Kings 23:29).',
         },
         'the-omer': {
           label: 'The omer: a daily ration defined by the text itself',
@@ -9925,7 +9925,7 @@ export const translations = {
         parakletos: {
           label: "Paraclete: 'called alongside' to help",
           detail:
-            'παράκλητος (paraklētos), the Greek word behind "Counselor"/"Comforter" in John 14:26, combines "alongside" and "called": someone called to stand beside another person and help — hence other translations render it "Advocate" or "Helper."',
+            'παράκλητος (paraklētos), the Greek word behind "Counselor" in John 14:26, combines "alongside" and "called": someone called to stand beside another person and help — hence other translations render it "Advocate" or "Helper."',
         },
         'casting-lots': {
           label: 'Decisions settled by lot',
@@ -10274,7 +10274,7 @@ export const translations = {
         },
         'jesus-jerusalem-entry': {
           label: 'Entry into Jerusalem',
-          note: "Jesus entered Jerusalem on a donkey while the crowd shouted, 'Hosanna to the Son of David!'",
+          note: "Jesus entered Jerusalem on a donkey while the crowd shouted, 'Hosanna to the son of David!'",
         },
         'jesus-gethsemane': {
           label: 'Gethsemane',
@@ -10286,7 +10286,7 @@ export const translations = {
         },
         'jesus-empty-tomb': {
           label: 'The empty tomb',
-          note: "'He is not here, for He has risen, just as He said.' The empty tomb is the foundation of the Christian faith.",
+          note: "'He is not here, for he has risen, just like he said.' The empty tomb is the foundation of the Christian faith.",
         },
       },
       guide: {
@@ -10544,22 +10544,22 @@ export const translations = {
         'psalm-86': {
           title: 'Psalm 86 — a prayer of David',
           context:
-            'The psalm\'s own title calls it "A Prayer of David": a cry for help and mercy in the midst of distress.',
+            "The psalm's own title presents it as a prayer of David: a cry for help and mercy in the midst of distress.",
         },
         'psalm-90': {
           title: 'Psalm 90 — a prayer of Moses',
           context:
-            "The psalm's own title calls it \"A Prayer of Moses, the man of God\": a reflection on life's brevity and God's eternity.",
+            "The psalm's own title presents it as a prayer of Moses, the man of God: a reflection on life's brevity and God's eternity.",
         },
         'psalm-102': {
           title: 'Psalm 102 — a prayer of the afflicted',
           context:
-            'Its own title calls it "A Prayer of the afflicted, when he is overwhelmed." Its plea for Zion\'s restoration, the church has understood as fulfilled in God\'s people gathered in Christ, not in the physical city of Jerusalem.',
+            "Its own title presents it as a prayer of the afflicted when he is overwhelmed. Its plea for Zion's restoration, the church has understood as fulfilled in God's people gathered in Christ, not in the physical city of Jerusalem.",
         },
         'psalm-142': {
           title: "Psalm 142 — David's prayer in the cave",
           context:
-            'Its own title calls it "A prayer when he was in the cave": David cries out to God, surrounded by danger with no human help.',
+            'Its own title presents it as a prayer made when he was in the cave: David cries out to God, surrounded by danger with no human help.',
         },
         'nehemiah-prayer': {
           title: "Nehemiah's prayer",
@@ -11527,26 +11527,26 @@ export const translations = {
           'Out of Egypt: As Israel was called out of Egypt, so was the Son of God, kept there in His childhood.',
           "Weeping in Ramah: Rachel's weeping for her children was heard when Herod killed the little ones of Bethlehem.",
           'The Branch of Jesse: A shoot would come from the stump of Jesse, a Branch bearing fruit; Paul cites this root of Jesse: Christ, in whom the Gentiles hope.',
-          'David\'s righteous Branch: "I will raise up for David a righteous Branch, and he shall reign as King," Jeremiah promises; the Lord Jesus declares himself "the root and the descendant of David, the bright morning star."',
+          'David\'s righteous Branch: "I will raise to David a righteous Branch; and he will reign as king," Jeremiah promises; the Lord Jesus declares himself "the root and the offspring of David, the Bright and Morning Star."',
           'The messenger of the way: God would send a messenger to prepare the way before Him: John the Baptist, who came before the Lord.',
-          'A voice in the wilderness: A voice would cry in the wilderness, "Prepare the way of the Lord"; so John preached in the desert.',
+          'A voice in the wilderness: A voice would cry in the wilderness, "Prepare the way of the LORD"; so John preached in the desert.',
           'The Elijah who was to come: "Behold, I will send you Elijah the prophet before the great and terrible day of the LORD comes," Malachi promises; Jesus himself declared that this promise was fulfilled in John the Baptist.',
           'A prophet like Moses: God would raise a prophet like Moses, to whom we must listen; Peter proclaims Him fulfilled in Jesus.',
-          'Anointed with the Spirit: The Spirit of the Lord upon the Anointed to bring good news to the poor: Jesus read it and said "today this is fulfilled."',
+          'Anointed with the Spirit: The Spirit of the Lord upon the Anointed to bring good news to the poor: Jesus read it and said "Today, this Scripture has been fulfilled."',
           'Light in Galilee: The people walking in darkness would see a great light; Jesus began to preach in Galilee of the Gentiles.',
           'Heals the blind and lame: The eyes of the blind would open and the lame leap; so Jesus answered: the blind see, the lame walk.',
           'Speaks in parables: The Messiah would open His mouth in parables, uttering things hidden since the foundation of the world.',
           'Riding on a donkey: The King would come humble, riding on a colt; so Jesus entered Jerusalem amid praises.',
           'My chosen servant: Behold My servant, My chosen in whom My soul delights; Matthew applies it to the Lord Jesus, gentle and humble.',
           'He bore our sicknesses: He took up our infirmities and bore our diseases; so Matthew describes His healings, a foretaste of the cross.',
-          'The rejected stone: The stone the builders rejected became the cornerstone: Christ, rejected and exalted. · Blessed is He who comes: Blessed is He who comes in the name of the Lord; so they hailed Him entering Jerusalem: "Hosanna!"',
+          'The rejected stone: The stone the builders rejected became the cornerstone: Christ, rejected and exalted. · Blessed is He who comes: Blessed is He who comes in the name of the Lord; so they hailed Him entering Jerusalem: "Hosanna to the son of David!"',
           'The praise of children: Out of the mouth of children You ordained praise; Jesus recalled it as the little ones acclaimed Him in the temple.',
-          'The precious cornerstone: God lays in Zion a tried, precious cornerstone; Peter and Paul find it in Christ, the sure foundation: "he that believeth shall not be confounded."',
-          'Zeal for God\'s house: "The zeal of thine house hath eaten me up," says the psalm; His disciples remembered it when Jesus cleansed the temple.',
+          'The precious cornerstone: God lays in Zion a tried, precious cornerstone; Peter and Paul find it in Christ, the sure foundation: "he who believes in him will not be disappointed."',
+          'Zeal for God\'s house: "The zeal of your house consumes me," says the psalm; His disciples remembered it when Jesus cleansed the temple.',
           'A light to the nations: The Servant of the LORD would be a light to the nations, salvation to the ends of the earth; in Christ that salvation reaches the Gentiles.',
           'Despised and rejected: Despised and rejected by men; He came to His own, and His own did not receive Him.',
           'Hated without a cause: Those who hate me without cause are more than the hairs of my head, the psalmist cries; Jesus himself quotes these words the night before He died: "They hated me without a cause."',
-          'The report not believed: "Who hath believed our report?" John sees the unbelief toward Jesus as the fulfillment of what Isaiah foretold.',
+          'The report not believed: "Who has believed our message?" John sees the unbelief toward Jesus as the fulfillment of what Isaiah foretold.',
           'Betrayed by a friend: He who ate bread with Him lifted his heel against Him; Judas, one of the twelve, betrayed Him.',
           'Sold for thirty pieces: They weighed out thirty pieces of silver as His price, what Judas received for betraying the Lord.',
           'The shepherd struck: Strike the shepherd and the sheep scatter; the disciples fled when Jesus was seized.',
@@ -11556,40 +11556,40 @@ export const translations = {
           'Hands and feet pierced: They pierced His hands and feet, long before crucifixion existed: fulfilled at the cross.',
           'They divide His garments: They divided His garments and cast lots for His clothing, beside the cross.',
           'Gall and vinegar: In His thirst they gave Him vinegar to drink, just as was written beforehand.',
-          'Why have You forsaken me?: The cry "My God, why have You forsaken me?" was the voice of Psalm 22 from the cross.',
+          'Why have You forsaken me?: The cry "My God, my God, why have you forsaken me?" was the voice of Psalm 22 from the cross.',
           "Not a bone broken: He keeps all His bones; not one is broken — they did not break Jesus' legs on the cross.",
           'They look on the pierced One: They would look on the One they pierced and mourn; the soldier opened His side with a spear.',
           'Buried with the rich: His grave was assigned with the rich; Joseph of Arimathea, a rich man, laid Him in his own tomb.',
           'Numbered with transgressors: He was counted among the transgressors, crucified between two criminals, and interceded for them.',
           'Made a curse for us: Cursed is everyone hanged on a tree; Christ redeemed us from the curse, becoming a curse for us.',
-          'The everlasting covenant, the sure mercies of David: "I will make with you an everlasting covenant, my steadfast, sure love for David," Isaiah promises; Paul quotes it at Antioch as proof that Christ was raised, never again to see corruption.',
+          'The everlasting covenant, the sure mercies of David: "I will make an everlasting covenant with you, even the sure mercies of David," Isaiah promises; Paul quotes it at Antioch as proof that Christ was raised, never again to see corruption.',
           'He would not see decay: You will not abandon His soul to Sheol nor let Your Holy One see corruption: Christ rose on the third day. · The path of life: You will show Me the path of life; Peter proclaims it fulfilled in the resurrection of the Lord.',
-          'The oath to David: "The LORD swore to David... one of the sons of your body I will set on your throne"; Peter recalls that oath at Pentecost, proclaiming that God raised up Christ to sit on his throne.',
-          'You are My Son: "You are My Son, today I have begotten You": Paul applies it to the resurrection of Jesus.',
-          'Seated at God\'s right hand: The Lord said to my Lord, "Sit at My right hand"; Christ ascended and sat at the right hand of God.',
+          'The oath to David: "The LORD has sworn to David... I will set the fruit of your body on your throne"; Peter recalls that oath at Pentecost, proclaiming that God raised up Christ to sit on his throne.',
+          'You are My Son: "You are my son. Today I have become your father": Paul applies it to the resurrection of Jesus.',
+          'Seated at God\'s right hand: The Lord said to my Lord, "Sit at my right hand"; Christ ascended and sat at the right hand of God.',
           'Ascended on high: You ascended on high, leading captivity captive; Christ ascended and gave gifts to men.',
           'Your throne is forever, O God: Your throne, O God, is forever and ever; Hebrews says it of the Son, God and King through the ages.',
           'A priest forever: You are a priest forever after the order of Melchizedek; Christ is our great High Priest.',
           'The Son of Man: One like a Son of Man came and was given everlasting dominion; Jesus called Himself so before the high priest.',
-          'Calling on the name of the Lord: Joel says, "Whosoever shall call on the name of the LORD shall be saved"; Paul applies it to Christ, Lord of all, rich to all who call on Him.',
+          'Calling on the name of the Lord: Joel says, "whoever will call on the LORD’s name shall be saved"; Paul applies it to Christ, Lord of all, rich to all who call on Him.',
           "David's fallen tent raised: God promised to raise up the fallen tent of David; James sees the promise fulfilled in the risen Christ and in the Gentiles who seek the Lord.",
-          'The eternal Creator: "Thou hast laid the foundation of the earth, and the heavens are the work of thine hands"; Hebrews speaks these words to the Son, the same yesterday, today, and forever.',
+          'The eternal Creator: "You laid the foundation of the earth. The heavens are the work of your hands"; Hebrews speaks these words to the Son, the same yesterday, today, and forever.',
           'All things under His feet: God put all things under the feet of man; Hebrews sees it fulfilled in Jesus, crowned with glory, to whom all things will be subjected.',
-          'Death swallowed up forever: "He will swallow up death forever," Isaiah announces; Paul quotes this promise fulfilled when the mortal puts on immortality: "Death is swallowed up in victory."',
-          'Ransomed from the power of Sheol: "O Death, I will be your plague," Hosea promises; alongside Isaiah 25:8, Paul takes up the same cry of victory: "O death, where is your sting?"',
+          'Death swallowed up forever: "He has swallowed up death forever," Isaiah announces; Paul quotes this promise fulfilled when the mortal puts on immortality: "Death is swallowed up in victory."',
+          'Ransomed from the power of Sheol: O Death, I will be your plague, Hosea promises; alongside Isaiah 25:8, Paul takes up the same cry of victory: "Death, where is your sting?"',
           'New heavens and a new earth: "Behold, I create new heavens and a new earth," Isaiah declares; John sees that promise fulfilled — a new heaven and a new earth — in the final vision where the Lamb is the light of the city of God.',
-          "The Passover lamb: The lamb's blood spared from death; 'Christ, our Passover, has been sacrificed for us.'",
-          'The blood of the covenant: Moses sprinkled the people with the blood of the covenant at Sinai; at the Last Supper, Jesus took the cup and said, "this is my blood of the new covenant, poured out for many."',
+          "The Passover lamb: The lamb's blood spared from death; 'Christ, our Passover, has been sacrificed in our place.'",
+          'The blood of the covenant: Moses sprinkled the people with the blood of the covenant at Sinai; at the Last Supper, Jesus took the cup and said, "this is my blood of the new covenant, which is poured out for many."',
           'The bronze serpent: Whoever looked at the lifted serpent lived; so the Son of Man was lifted up, that whoever believes in Him may have eternal life.',
-          'The lamb God provided: Abraham said, "God will provide the lamb"; John pointed to Jesus: "Behold the Lamb of God who takes away the sin of the world."',
-          'The manna from heaven: God gave bread from heaven in the wilderness; Jesus said, "I am the bread of life; whoever comes to Me will never hunger."',
-          'The rock that gave water: From the struck rock water flowed for the people; "and the Rock was Christ," from whom living water flows.',
-          'The tabernacle: God dwelt among His people in the tabernacle; "the Word became flesh and dwelt among us."',
+          'The lamb God provided: Abraham said, "God will provide himself the lamb"; John pointed to Jesus: "Behold, the Lamb of God, who takes away the sin of the world!"',
+          'The manna from heaven: God gave bread from heaven in the wilderness; Jesus said, "I am the bread of life. Whoever comes to me will not be hungry."',
+          'The rock that gave water: From the struck rock water flowed for the people; "and the rock was Christ," from whom living water flows.',
+          'The tabernacle: God dwelt among His people in the tabernacle; "the Word became flesh and lived among us."',
           'The Day of Atonement: The high priest entered with blood once a year; Christ entered once for all by His own blood, obtaining eternal redemption.',
           'Melchizedek, priest-king: Melchizedek, king and priest without genealogy, prefigures Christ, a priest forever after his order.',
-          'The firstfruits: The firstfruits of the harvest were offered; "Christ has been raised, the firstfruits of those who have fallen asleep."',
+          'The firstfruits: The firstfruits of the harvest were offered; "Christ has been raised from the dead. He became the first fruit of those who are asleep."',
           'Jonah, three days: As Jonah was three days in the belly of the great fish, so the Son of Man was three days in the heart of the earth.',
-          'The last Adam: The first Adam was made a living soul; "the last Adam was made a quickening spirit." What was lost in one is made alive in Christ.',
+          'The last Adam: The first Adam was made a living soul; "the last Adam became a life-giving spirit." What was lost in one is made alive in Christ.',
           'The temple veil: The veil shut off the Most Holy Place; through His flesh Christ opened "a new and living way" into the presence of God.',
           'The goat that carries away sin: The goat bore all their iniquities into an uninhabited land; so Christ was offered "to bear the sins of many."',
           'The true rest: Joshua gave rest in the land, but not the final one; there remains a rest for the people of God, entered by faith in Jesus.',
