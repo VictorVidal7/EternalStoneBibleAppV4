@@ -49,7 +49,7 @@ describe('R9-801 — la muestra de voz es el literal de Juan 3:16 (RVR1960 / WEB
     ['es-MX', 'RVR1960'],
     ['en-US', 'WEB'],
   ] as const)(
-    '%s: lo que se lee es subcadena exacta de %s',
+    '%s: lo que se lee es subcadena exacta de %s, de palabras enteras',
     async (lang, version) => {
       const {result} = renderHook(() => useVoices());
       await waitFor(() => expect(result.current.isLoading).toBe(false));
@@ -58,10 +58,18 @@ describe('R9-801 — la muestra de voz es el literal de Juan 3:16 (RVR1960 / WEB
       });
       const spoken = (Speech.speak as jest.Mock).mock.calls[0][0] as string;
       expect(spoken.length).toBeGreaterThan(15);
-      expect([spoken, john316(version).includes(spoken)]).toEqual([
+      const text = john316(version);
+      const at = text.indexOf(spoken);
+      expect([spoken, at >= 0]).toEqual([spoken, true]);
+      // revC (S202, V1): «…al mund» no vale; empieza y termina en límite de
+      // palabra del versículo (la letra de al lado, en la base, no es letra).
+      const isLetter = (ch: string | undefined) =>
+        ch !== undefined && /\p{L}/u.test(ch);
+      expect([
         spoken,
-        true,
-      ]);
+        isLetter(text[at - 1]),
+        isLetter(text[at + spoken.length]),
+      ]).toEqual([spoken, false, false]);
     },
   );
 });

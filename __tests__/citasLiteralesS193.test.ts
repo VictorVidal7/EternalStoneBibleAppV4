@@ -2181,10 +2181,11 @@ describe('R9-789 — versículos fijos de la interfaz: el literal de RVR1960 (es
   /**
    * S202 dC7 (A12 de revC5): una frase propia de recordatorio no trae ningún
    * rastro de referencia ni de cita: ni dígitos, ni paréntesis, ni comillas
-   * (el apóstrofo entre letras, «God’s», no es comilla).
+   * (« » “ ” " ‘ ’ ' ‹ ›; el apóstrofo entre letras, «God’s» o «God's», no
+   * es comilla).
    */
   const isOwnPhrase = (body: string) =>
-    !/[\d()«»“”"‘’]/u.test(body.replace(/(?<=\p{L})[’'](?=\p{L})/gu, ''));
+    !/[\d()«»“”"‘’'‹›]/u.test(body.replace(/(?<=\p{L})[’'](?=\p{L})/gu, ''));
   const REMINDERS = [
     ['DEVOTION_REMINDER_COPY', DEVOTION_REMINDER_COPY],
     ['PRAYER_REMINDER_COPY', PRAYER_REMINDER_COPY],
@@ -2326,6 +2327,8 @@ describe('R9-789 — versículos fijos de la interfaz: el literal de RVR1960 (es
       'Venid a mí todos los que estáis trabajados (Mateo 11:28)',
       '«Venid a mí todos los que estáis trabajados», dice el Señor.',
       'Venid a mí todos los que estáis trabajados (Mateo 11).',
+      "'Come to me, all you who are tired', says the Lord.",
+      '‹Ask and you will receive› — Jesus.',
     ]) {
       expect([body, REMINDER_CITE.test(body) || isOwnPhrase(body)]).toEqual([
         body,
@@ -2335,6 +2338,7 @@ describe('R9-789 — versículos fijos de la interfaz: el literal de RVR1960 (es
     expect(
       isOwnPhrase('God’s word is near you. Spend a moment with Him.'),
     ).toBe(true);
+    expect(isOwnPhrase("God's word is near you.")).toBe(true);
   });
 
   /**
@@ -2343,12 +2347,15 @@ describe('R9-789 — versículos fijos de la interfaz: el literal de RVR1960 (es
    * de ese texto una cita: el literal de RVR1960 (es) o WEB (en). El texto
    * pegado es lo que está entre comillas justo antes de la referencia o, sin
    * comillas, la frase que la precede. Un recorte se marca con «...» o «…»:
-   * cada trozo, estricto como arriba y en el orden del versículo. Toda
-   * referencia de estas claves entra: una que no se deja leer hace caer la
-   * prueba. La única salida es la FORMA «(cf. Libro c:v)»: marca una frase
+   * cada trozo, estricto como arriba y en el orden del versículo. Entran las
+   * referencias con «c:v» entre paréntesis, «(… c:v …)», y tras una raya,
+   * «— Libro c:v» (libro de una palabra, con o sin número delante); una de
+   * esas que no se deja leer hace caer la prueba. Una referencia escrita de
+   * otra forma (en letras, sin «c:v») no se ve. La única salida es la FORMA «(cf. Libro c:v)»: marca una frase
    * propia que remite al versículo, no una cita (Victor: «Toda la Escritura
    * habla de Él» es frase propia); su referencia se lee igual y tiene que
-   * existir en la base. Sin el «cf.», la frase cae como cita no literal.
+   * existir en la base. Sin el «cf.», la frase cae como cita no literal. Lo
+   * entrecomillado es cita siempre: con «cf.» también se mide (revC, S202).
    */
   describe('S202 — las referencias pegadas a un texto en el Hilo profético y en «Cristo en este pasaje»', () => {
     const KEYS = (
@@ -2368,20 +2375,25 @@ describe('R9-789 — versículos fijos de la interfaz: el literal de RVR1960 (es
       '”': '“',
       '"': '"',
     };
-    /** Each «(… c:v …)» of a text, with the text pegged to it. */
+    /** Each «(… c:v …)» or «— Libro c:v» of a text, with its pegged text. */
     const pegged = (text: string) =>
-      [...text.matchAll(/ \(([^()]*\d+:\d+[^()]*)\)/gu)].map(m => {
+      [
+        ...text.matchAll(
+          / \(([^()]*\d+:\d+[^()]*)\)| [—–] ?((?:[1-3] )?\p{L}+\.? \d+:\d+)/gu,
+        ),
+      ].map(m => {
+        const ref = m[1] ?? m[2];
         const before = text.slice(0, m.index);
         const close = before[before.length - 1];
         if (OPENER[close]) {
           const open = before.lastIndexOf(OPENER[close], before.length - 2);
-          return {ref: m[1], quote: before.slice(open + 1, -1)};
+          return {ref, quote: before.slice(open + 1, -1), quoted: true};
         }
         // A sentence ends at . ! ? before a space; «...» does not end one.
         const ends = [...before.matchAll(/(?<!\.)[.!?]["”»]?\s+/gu)];
         const last = ends[ends.length - 1];
         const from = last ? (last.index ?? 0) + last[0].length : 0;
-        return {ref: m[1], quote: before.slice(from)};
+        return {ref, quote: before.slice(from), quoted: false};
       });
     /** Every piece of the cut quote, strict and in the verse's order. */
     const literalByPieces = (quote: string, verseText: string) => {
@@ -2401,11 +2413,12 @@ describe('R9-789 — versículos fijos de la interfaz: el literal de RVR1960 (es
         });
     };
     const notLiteral = (lang: 'es' | 'en', text: string) =>
-      pegged(text).filter(({ref, quote}) => {
+      pegged(text).filter(({ref, quote, quoted}) => {
         const cf = ref.match(CF);
         const [b, c, v] = parseRef(cf ? cf[1] : ref);
         const verseText = verse(VERSION[lang], b, c, v);
-        return !cf && !literalByPieces(quote, verseText);
+        // «cf.» exime solo la frase propia: lo entrecomillado es cita siempre.
+        return (quoted || !cf) && !literalByPieces(quote, verseText);
       });
 
     it('control: encuentra Juan 5:39 pegado a su texto en `finishedBody`, en los dos idiomas', () => {
