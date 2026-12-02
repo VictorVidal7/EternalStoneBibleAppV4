@@ -17479,7 +17479,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   (revisor A2); anterior al diff.
   - `app/(tabs)/verse/[book]/[chapter].tsx` (el re-sync de versión del lector).
   - **✅ ARREGLADO en la sesión 200** (`380c95bb`, `fbc76200` y la corrección dL2 `8b50471e`; merge `a2d522fc` en
-    `fix/s200-ola7`; pruebas de LV `0ecf3911` y `4a3f353a`, sin integrar al redactar): el re-sync de versión no
+    `fix/s200-ola7`; pruebas de LV `0ecf3911` y `4a3f353a`, merge `a21abde8`): el re-sync de versión no
     reemplaza una lista que suena, salvo que sea el capítulo entero mostrado (un día de plan), medido por contigüidad:
     todos en el capítulo mostrado, empieza en 1, cada número +1 o +2 (WEB omite Hch 8:37), y el último ≥ el último de
     la versión nueva − 3 (Romanos 14 y 16: la regresión que midió el revisor L con `fbc76200`). Prueba:
@@ -17487,7 +17487,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     las listas cortas pasaban a `{mode:'chapter'}` con la voz en «John 3:28»; cada cláusula de la guarda, quitada,
     tumba su caso (dL2, y los bordes de revL3 en LV). Revisores L y L3: nada bloquea. Vecinos arreglados en la ola, sin
     número: con una lista sonando, el lector marca la fila del versículo que SUENA, y ninguna si no está en este
-    capítulo (L3, `e7ca99b4`, merge `c4d2fb3b`); y el inmersivo abre en esa fila (`580ff25d`, en la rama LV, pendiente del merge). Queda: los falsos
+    capítulo (L3, `e7ca99b4`, merge `c4d2fb3b`); y el inmersivo abre en esa fila (`580ff25d`, merge `a21abde8`). Queda: los falsos
     «capítulo entero» (`R9-783`). En vivo: la voz real con la lista. Detalle: `detail/S200-ola7.md`, dL, dL3 y dLV.
 
 - **`R9-772` (S199, autor dA2 / audio y versificación, la doxología de Romanos — P3) — 🐛 la doxología de Romanos está
@@ -17513,7 +17513,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     Pruebas: `audioColdStartRestoreDoxologyR9772.test.tsx` y `coldStartRestore.test.ts` (sin la pieza, «Expected 14:24,
     Received 16:24» y «Expected 16:27, Received 14:23»; el par WEB 14:24 → RVR1960 16:25). Revisor V: nada bloquea; sus
     dos huecos van en el carril LV (`0ecf3911`, la guarda `movedIndex > 0`; `6f82e0b3`, el salto a un marcador de audio
-    guardado en otra versión, que caía en el versículo 1). **La parte en vivo (carril LV, sin integrar al redactar):**
+    guardado en otra versión, que caía en el versículo 1). **La parte en vivo (carril LV; al redactar, sin integrar):**
     el re-sync de versión del lector y «Continuar escuchando» cargan el capítulo reubicado (`b34426c1`) y la vuelta tras
     un re-sync reubicado vuelve a la versión del lector (dLV2 `404023b4`); rama `worktree-agent-a7f9a4bd0019b15f0`,
     HEAD `4a3f353a`; prueba `readerAudioDoxologyR9772.test.tsx` (13 casos; sin `b34426c1` caen 5; sin `404023b4`,
@@ -17678,8 +17678,8 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   el capítulo.** MEDIDO (revL3, `revL3-probe771.out.txt`, lector y provider reales, RVR1960 → WEB en Juan 3); el autor
   dL los vio por lectura.
   - `app/(tabs)/verse/[book]/[chapter].tsx` (`isWholeChapterList`: «+1 o +2» y «último ≥ último nuevo − 3»). Juan
-    3:1-32, Juan 3:2-36 y 1, 3, …, 31 quedan lista (los dos primeros, con [3:1, 3:4-36], fijados en `0ecf3911`, en la rama
-    LV, pendiente del merge). Listas raras: ningún productor conocido las
+    3:1-32, Juan 3:2-36 y 1, 3, …, 31 quedan lista (los dos primeros, con [3:1, 3:4-36], fijados en `0ecf3911`, merge
+    `a21abde8`). Listas raras: ningún productor conocido las
     arma. La base reemplazaba toda lista.
 
 - **`R9-784` (S200, revisor C, pasada final, F-1 y F-2 / contenido, dos restos de `R9-774` — P3) — 🐛 en

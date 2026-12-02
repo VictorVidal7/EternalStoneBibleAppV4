@@ -583,8 +583,8 @@ aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero el d
 ## De la sesión 200 (la ola 7)
 
 Detalle: `detail/S200-ola7.md`; las líneas, en «No medible en jest» de cada carril (`_scratch/S200-sondas/d*-parcial.md`)
-y en «No miré» de los revisores (`rev*-parcial.md`). En `fix/s200-ola7` (el carril LV, `worktree-agent-a7f9a4bd0019b15f0`,
-HEAD `4a3f353a`, sin integrar al redactar). Nada medido en aparato. Cada línea: qué hacer → qué mirar → qué se espera.
+y en «No miré» de los revisores (`rev*-parcial.md`). En `fix/s200-ola7` (con el carril LV, merge `a21abde8`; `npm run validate`
+verde sobre `d5148976`). Nada medido en aparato. Cada línea: qué hacer → qué mirar → qué se espera.
 Primero lo que cierra la app y lo que pide build nativo.
 
 - **Build nativo (uno limpio sirve para los tres):**
