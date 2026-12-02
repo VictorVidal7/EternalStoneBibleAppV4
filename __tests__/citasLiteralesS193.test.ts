@@ -477,10 +477,6 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
       ['armageddon-megiddo.detail|es|har Meguido', 'transliteración'],
       ['armageddon-megiddo.detail|en|har Megiddo,', 'transliteration'],
       [
-        'armageddon-megiddo.detail|en|Armageddon',
-        'the name; WEB writes “Harmagedon” (doubtful: for Victor)',
-      ],
-      [
         'seventh-day-blessed.detail|es|santo',
         'la palabra estudiada; RVR1960 dice «santificó» (dudoso: para Victor)',
       ],
@@ -496,10 +492,6 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
       ['parakletos.detail|en|called', 'part of the Greek word'],
       ['parakletos.detail|en|Advocate', '«other translations»'],
       ['parakletos.detail|en|Helper.', '«other translations»'],
-      [
-        'parakletos.detail|en|Comforter',
-        'attributed to John 14:26, where WEB says only «Counselor» (doubtful: for Victor)',
-      ],
       ['Joshua.christ|es|Jesús', 'el nombre; Heb 4:8 dice «Josué»'],
       ['Joshua.christ|en|Jesus', 'the name; Heb 4:8 says «Joshua»'],
     ]);
@@ -605,6 +597,52 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
             `${where}|${lang}|${fragment}|${refs.map(r => r.join(':')).join('+')}`,
         );
       expect(notLiteral).toEqual([]);
+    });
+
+    /**
+     * S200, carril dC2b — decisión de Victor (2026-12-01): «Comforter» se va
+     * (WEB Jn 14:26 dice solo «Counselor») y «Armageddon» pasa al literal WEB
+     * de Ap 16:16, «Harmagedon». El español ya era literal (RVR1960
+     * «Consolador», «Armagedón»). Ya no son excepciones: el barrido los mira.
+     */
+    describe.each([
+      ['parakletos', [43, 14, 26], {es: 'Consolador', en: 'Counselor'}],
+      ['armageddon-megiddo', [66, 16, 16], {es: 'Armagedón', en: 'Harmagedon'}],
+    ] as const)(
+      'Datos, `%s`: la palabra entre comillas es la del versículo',
+      (id, ref, word) => {
+        it.each(['es', 'en'] as const)('%s', lang => {
+          const detail = (
+            translations[lang].bibleFacts.items as Record<
+              string,
+              {detail: string}
+            >
+          )[id].detail;
+          const [b, c, v] = ref;
+          expect(verse(VERSION[lang], b, c, v)).toContain(word[lang]);
+          expect(quotedIn(detail)).toContain(word[lang]);
+          const mine = citations().filter(
+            f => f.where === `${id}.detail` && f.lang === lang,
+          );
+          expect(mine.map(f => f.fragment)).toContain(word[lang]);
+          for (const key of NOT_A_CITATION.keys()) {
+            expect(key.startsWith(`${id}.detail|${lang}|${word[lang]}`)).toBe(
+              false,
+            );
+          }
+        });
+      },
+    );
+
+    it('control: inglés, sin «Comforter» ni «Armageddon» entre comillas (KJV y nombre común, no WEB)', () => {
+      const en = translations.en.bibleFacts.items;
+      expect(quotedIn(en.parakletos.detail)).not.toContain('Comforter');
+      expect(en.parakletos.detail).not.toMatch(/Comforter/);
+      expect(quotedIn(en['armageddon-megiddo'].detail)).not.toContain(
+        'Armageddon',
+      );
+      expect(verse('WEB', 43, 14, 26)).not.toMatch(/Comforter/);
+      expect(verse('WEB', 66, 16, 16)).not.toMatch(/Armageddon/);
     });
   });
 });

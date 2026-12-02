@@ -9888,7 +9888,7 @@ export const translations = {
         'armageddon-megiddo': {
           label: 'Armageddon: a real place on the map',
           detail:
-            'Revelation 16:16 explains that "Armageddon" is a Hebrew name — from "har Megiddo," the mount of Megiddo, a real fortress overlooking a major trade and military route, and the site of historic battles like King Josiah\'s death (2 Kings 23:29).',
+            'Revelation 16:16 explains that "Harmagedon" is a Hebrew name — from "har Megiddo," the mount of Megiddo, a real fortress overlooking a major trade and military route, and the site of historic battles like King Josiah\'s death (2 Kings 23:29).',
         },
         'the-omer': {
           label: 'The omer: a daily ration defined by the text itself',
@@ -9923,7 +9923,7 @@ export const translations = {
         parakletos: {
           label: "Paraclete: 'called alongside' to help",
           detail:
-            'παράκλητος (paraklētos), the Greek word behind "Counselor"/"Comforter" in John 14:26, combines "alongside" and "called": someone called to stand beside another person and help — hence other translations render it "Advocate" or "Helper."',
+            'παράκλητος (paraklētos), the Greek word behind "Counselor" in John 14:26, combines "alongside" and "called": someone called to stand beside another person and help — hence other translations render it "Advocate" or "Helper."',
         },
         'casting-lots': {
           label: 'Decisions settled by lot',
