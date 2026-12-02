@@ -664,6 +664,69 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
               why: 'Gal 4:6, the Spirit cries "Abba, Father!" (the old text, already literal); Rom 8:15 says "Abba! Father!"',
             },
           ],
+          [
+            'matthew-28-19|es|yo estoy con vosotros todos los días',
+            {
+              refs: [[40, 28, 20]],
+              why: 'la promesa es Mt 28:20, el versículo que sigue a la tarjeta (28:19)',
+            },
+          ],
+          [
+            'matthew-28-19|en|I am with you always.',
+            {
+              refs: [[40, 28, 20]],
+              why: 'the promise is Matt 28:20, the verse after the card (28:19)',
+            },
+          ],
+          [
+            'deuteronomy-31-8|es|yo estoy con vosotros todos los días',
+            {
+              refs: [[40, 28, 20]],
+              why: 'lo dijo Jesús en Mt 28:20; la tarjeta nombra He 13:5',
+            },
+          ],
+          [
+            'deuteronomy-31-8|en|I am with you always.',
+            {
+              refs: [[40, 28, 20]],
+              why: 'Jesus said it in Matt 28:20; the card names Heb 13:5',
+            },
+          ],
+          [
+            'psalms-103-2|en|Praise the LORD, my soul... who forgives all your sins.',
+            {
+              refs: [[19, 103, 3]],
+              why: 'the second piece is Ps 103:3, the verse after the card (103:2)',
+            },
+          ],
+          [
+            'romans-8-38|es|Ni lo presente, ni lo por venir... nos podrá separar del amor de Dios, que es en Cristo Jesús.',
+            {
+              refs: [[45, 8, 39]],
+              why: 'el segundo trozo es Ro 8:39, el versículo que sigue a la tarjeta (8:38)',
+            },
+          ],
+          [
+            'romans-8-38|en|Nor things present, nor things to come... will be able to separate us from God’s love which is in Christ Jesus.',
+            {
+              refs: [[45, 8, 39]],
+              why: 'the second piece is Rom 8:39, the verse after the card (8:38)',
+            },
+          ],
+          [
+            '1peter-5-6|es|se humilló a sí mismo... por lo cual Dios también le exaltó hasta lo sumo',
+            {
+              refs: [[50, 2, 9]],
+              why: 'el segundo trozo es Fil 2:9, el versículo que sigue al cumplimiento (Fil 2:8)',
+            },
+          ],
+          [
+            '1peter-5-6|en|he humbled himself... Therefore God also highly exalted him.',
+            {
+              refs: [[50, 2, 9]],
+              why: 'the second piece is Phil 2:9, the verse after the fulfillment (Phil 2:8)',
+            },
+          ],
         ]);
       const cited = () =>
         notes().flatMap(note =>
@@ -680,75 +743,15 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
         );
 
       /**
-       * Not clean under the rule (Victor, 2026-12-01): the quote cites a
-       * verse the card does not name, or the version's literal would take
-       * Christ out of the note. Left as they are, for Victor; each one in
-       * the lane's report.
+       * Not clean under the rule (Victor, 2026-12-01), and left for Victor
+       * (S200 dC4 applied the rest: the neighbour verse in `VECINOS`, the
+       * quote marks taken off `jeremiah-33-3`, `colossians-3-15` and the
+       * Heb 12:3 piece of `galatians-6-9`, WEB in English).
        */
       const PARA_VICTOR: ReadonlyMap<string, string> = new Map([
         [
-          'matthew-28-19|es|Yo estoy con vosotros todos los días',
-          'es Mt 28:20; la tarjeta es 28:19 y la nota no nombra 28:20',
-        ],
-        [
-          'matthew-28-19|en|I am with you always.',
-          'Matt 28:20; the card is 28:19 and the note does not name 28:20',
-        ],
-        [
           'psalms-103-2|es|Bendice, alma mía, a Jehová... él es quien perdona todas tus iniquidades.',
-          'el segundo trozo es Sal 103:3, que la nota no nombra',
-        ],
-        [
-          'psalms-103-2|en|Bless the LORD, O my soul... who forgiveth all thine iniquities.',
-          'the second piece is Ps 103:3, not named',
-        ],
-        [
-          'jeremiah-33-3|es|todo lo que pidiereis al Padre en mi nombre, os lo dará',
-          '«os lo dará» es Jn 16:23, no nombrado; Jn 14:13 dice «lo haré»',
-        ],
-        [
-          'jeremiah-33-3|en|whatsoever ye shall ask the Father in my name, he will give it you.',
-          'John 16:23 (KJV), not named; John 14:13 says «I will do it»',
-        ],
-        [
-          'romans-8-38|es|Ni lo presente ni lo por venir... nos podrá separar del amor de Dios, que es en Cristo Jesús.',
-          'el segundo trozo es Ro 8:39, que la nota no nombra',
-        ],
-        [
-          'romans-8-38|en|Neither things present, nor things to come... shall be able to separate us from the love of God, which is in Christ Jesus.',
-          'the second piece is Rom 8:39, not named',
-        ],
-        [
-          'deuteronomy-31-8|es|Yo estoy con vosotros todos los días',
-          'es Mt 28:20; la tarjeta nombra He 13:5, no Mt 28:20',
-        ],
-        [
-          'deuteronomy-31-8|en|I am with you always.',
-          'Matt 28:20; the card names Heb 13:5, not Matt 28:20',
-        ],
-        [
-          'galatians-6-9|es|para que vuestro ánimo no se canse hasta desmayar',
-          'es He 12:3; la tarjeta nombra He 12:2',
-        ],
-        [
-          'galatians-6-9|en|endured the cross... lest you grow weary and lose heart',
-          'the second piece is Heb 12:3; the card names Heb 12:2',
-        ],
-        [
-          'colossians-3-15|es|La paz de Cristo gobierne en vuestros corazones.',
-          'RVR1960 dice «la paz de Dios»: el literal quita a Cristo de la nota',
-        ],
-        [
-          'colossians-3-15|en|Let the peace of Christ rule in your hearts.',
-          'WEB says «the peace of God»: the literal takes Christ out of the note',
-        ],
-        [
-          '1peter-5-6|es|se humilló a sí mismo... por lo cual Dios también le exaltó hasta lo sumo',
-          'el segundo trozo es Fil 2:9; la tarjeta nombra Fil 2:8',
-        ],
-        [
-          '1peter-5-6|en|He humbled Himself... therefore God has highly exalted Him.',
-          'the second piece is Phil 2:9; the card names Phil 2:8',
+          'el segundo trozo es Sal 103:3, pero la base dice «El es quien» (sin tilde): es la pregunta #10 de revC (literal de la base o tilde), para Victor',
         ],
       ]);
 

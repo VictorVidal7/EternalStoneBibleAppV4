@@ -1684,7 +1684,7 @@ export const translations = {
         'matthew-28-6':
           '«No está aquí, pues ha resucitado.» La tumba vacía lo cambia todo: Cristo vive, y en Él la muerte ha sido vencida.',
         'matthew-28-19':
-          'El Señor resucitado envía a hacer discípulos de todas las naciones. Toda la misión de la iglesia brota de su autoridad y de su promesa: «Yo estoy con vosotros todos los días».',
+          'El Señor resucitado envía a hacer discípulos de todas las naciones. Toda la misión de la iglesia brota de su autoridad y de su promesa: «yo estoy con vosotros todos los días».',
         'luke-1-37':
           '«Nada hay imposible para Dios.» Se dijo del nacimiento de Jesús: Dios mismo entró en el mundo como hombre. El Imposible se hizo niño.',
         'luke-19-10':
@@ -1848,7 +1848,7 @@ export const translations = {
         'isaiah-64-8':
           '«Nosotros barro, y tú el que nos formaste.» En Cristo somos nueva creación: el Alfarero rehace en su Hijo lo que el pecado quebró.',
         'jeremiah-33-3':
-          '«Clama a mí, y yo te responderé.» Jesús ensancha esa promesa: «todo lo que pidiereis al Padre en mi nombre, os lo dará».',
+          '«Clama a mí, y yo te responderé.» Jesús ensancha esa promesa: todo lo que pidiereis al Padre en mi nombre, os lo dará.',
         'nahum-1-7':
           '«Jehová es bueno, fortaleza en el día de la angustia.» Esa fortaleza es Cristo, en quien tenemos paz en medio de la aflicción: «yo he vencido al mundo».',
         'matthew-5-14':
@@ -1868,7 +1868,7 @@ export const translations = {
         'romans-8-31':
           '«Si Dios es por nosotros, ¿quién contra nosotros?» La prueba de que Dios está de nuestro lado es que entregó a su propio Hijo por nosotros.',
         'romans-8-38':
-          '«Ni lo presente ni lo por venir... nos podrá separar del amor de Dios, que es en Cristo Jesús.» El amor que nos sostiene no es una idea: tiene nombre, Cristo Jesús.',
+          '«Ni lo presente, ni lo por venir... nos podrá separar del amor de Dios, que es en Cristo Jesús.» El amor que nos sostiene no es una idea: tiene nombre, Cristo Jesús.',
         'romans-12-2':
           '«Transformaos por medio de la renovación de vuestro entendimiento.» Esa transformación es ser conformados a la imagen de su Hijo: llegar a parecernos a Cristo.',
         'romans-15-13':
@@ -1900,7 +1900,7 @@ export const translations = {
         '1john-4-8':
           '«Dios es amor.» No lo sabemos por una definición, sino por un hecho: «en esto se mostró el amor de Dios... en que Dios envió a su Hijo» para que vivamos por Él.',
         'deuteronomy-31-8':
-          '«Jehová va delante de ti; él estará contigo, no te dejará, ni te desamparará.» Esa promesa tiene rostro en Jesús, el Emanuel —Dios con nosotros— que dijo: «Yo estoy con vosotros todos los días».',
+          '«Jehová va delante de ti; él estará contigo, no te dejará, ni te desamparará.» Esa promesa tiene rostro en Jesús, el Emanuel —Dios con nosotros— que dijo: «yo estoy con vosotros todos los días».',
         'nehemiah-8-10':
           '«El gozo de Jehová es vuestra fuerza.» Ese gozo se hizo nuestro en Cristo: «estas cosas os he hablado, para que mi gozo esté en vosotros, y vuestro gozo sea cumplido».',
         'psalms-30-5':
@@ -1934,7 +1934,7 @@ export const translations = {
         '2corinthians-9-7':
           '«Dios ama al dador alegre.» Damos con alegría porque primero recibimos: «¡Gracias a Dios por su don inefable!»: Cristo, el Regalo que lo dio todo.',
         'galatians-6-9':
-          '«No nos cansemos, pues, de hacer bien.» Miramos a Jesús, que sufrió la cruz «para que vuestro ánimo no se canse hasta desmayar»: Él no se cansó de amarnos.',
+          '«No nos cansemos, pues, de hacer bien.» Miramos a Jesús, que sufrió la cruz: Él no se cansó de amarnos.',
         'philippians-4-6':
           '«Por nada estéis afanosos... sean conocidas vuestras peticiones delante de Dios.» Y la paz que entonces guarda el corazón es «en Cristo Jesús»: la oración nos lleva a su paz.',
         'philippians-4-7':
@@ -1942,7 +1942,7 @@ export const translations = {
         'colossians-3-2':
           '«Poned la mira en las cosas de arriba.» Allí está el corazón del creyente, «donde está Cristo sentado a la diestra de Dios».',
         'colossians-3-15':
-          '«La paz de Cristo gobierne en vuestros corazones.» No es una calma cualquiera: es la paz que Él compró y reparte, gobernando como Señor en su pueblo.',
+          'La paz de Cristo gobierne en vuestros corazones. No es una calma cualquiera: es la paz que Él compró y reparte, gobernando como Señor en su pueblo.',
         'colossians-3-23':
           '«Todo lo que hagáis, hacedlo de corazón, como para el Señor.» Porque en realidad servimos a Cristo: hasta el trabajo más sencillo se vuelve adoración a Él.',
         '2timothy-3-16':
@@ -8558,7 +8558,7 @@ export const translations = {
         'psalms-55-22':
           '"Cast your burden on the LORD and he will sustain you." Peter echoes it pointing to Christ: "casting all your worries on him, because he cares for you."',
         'psalms-103-2':
-          '"Bless the LORD, O my soul... who forgiveth all thine iniquities." That full forgiveness reaches us in Christ, in whom we have redemption through His blood.',
+          '"Praise the LORD, my soul... who forgives all your sins." That full forgiveness reaches us in Christ, in whom we have redemption through His blood.',
         'psalms-118-24':
           '"This is the day that the LORD has made." It is the psalm of the stone the builders rejected, become the head of the corner: Christ, the cause of our joy.',
         'psalms-119-105':
@@ -8570,7 +8570,7 @@ export const translations = {
         'isaiah-64-8':
           '"We are the clay and you our potter." In Christ we are a new creation: the Potter remakes in His Son what sin had broken.',
         'jeremiah-33-3':
-          '"Call to me, and I will answer you." Jesus widens that promise: "whatsoever ye shall ask the Father in my name, he will give it you."',
+          '"Call to me, and I will answer you." Jesus widens that promise: whatever you may ask of the Father in my name, he will give it to you.',
         'nahum-1-7':
           '"The LORD is good, a stronghold in the day of trouble." That stronghold is Christ, in whom we have peace amid affliction: "I have overcome the world."',
         'matthew-5-14':
@@ -8590,7 +8590,7 @@ export const translations = {
         'romans-8-31':
           '"If God is for us, who can be against us?" The proof that God is on our side is that He gave His own Son for us.',
         'romans-8-38':
-          '"Neither things present, nor things to come... shall be able to separate us from the love of God, which is in Christ Jesus." The love that holds us is no idea: its name is Christ Jesus.',
+          '"Nor things present, nor things to come... will be able to separate us from God’s love which is in Christ Jesus." The love that holds us is no idea: its name is Christ Jesus.',
         'romans-12-2':
           '"Be transformed by the renewing of your mind." That transformation is being conformed to the image of His Son: growing to look like Christ.',
         'romans-15-13':
@@ -8656,7 +8656,7 @@ export const translations = {
         '2corinthians-9-7':
           '"God loves a cheerful giver." We give cheerfully because we first received: "Now thanks be to God for his unspeakable gift!"—Christ, the Gift who gave all.',
         'galatians-6-9':
-          '"Let’s not be weary in doing good." We look to Jesus, who "endured the cross... lest you grow weary and lose heart": He never tired of loving us.',
+          '"Let’s not be weary in doing good." We look to Jesus, who "endured the cross": He never tired of loving us.',
         'philippians-4-6':
           '"In nothing be anxious... let your requests be made known to God." And the peace that then guards the heart is "in Christ Jesus": prayer brings us to His peace.',
         'philippians-4-7':
@@ -8664,7 +8664,7 @@ export const translations = {
         'colossians-3-2':
           '"Set your mind on the things that are above." There the believer’s heart rests, "where Christ is, seated on the right hand of God."',
         'colossians-3-15':
-          '"Let the peace of Christ rule in your hearts." It is no ordinary calm: it is the peace He bought and shares, ruling as Lord among His people.',
+          'Let the peace of Christ rule in your hearts. It is no ordinary calm: it is the peace He bought and shares, ruling as Lord among His people.',
         'colossians-3-23':
           '"Whatever you do, work heartily, as for the Lord." For in truth we serve Christ: even the humblest work becomes worship offered to Him.',
         '2timothy-3-16':
@@ -8686,7 +8686,7 @@ export const translations = {
         '1peter-4-8':
           '"Love covers a multitude of sins." The love that truly covers sin is Christ’s, who "himself bore our sins in his body on the tree."',
         '1peter-5-6':
-          '"Humble yourselves... that he may exalt you in due time." It is the path Jesus walked first: "He humbled Himself... therefore God has highly exalted Him."',
+          '"Humble yourselves... that he may exalt you in due time." It is the path Jesus walked first: "he humbled himself... Therefore God also highly exalted him."',
         '1peter-5-7':
           '"Casting all your worries on him, because he cares for you." The One who cares for you is Christ, who calls: "Come to me... and I will give you rest."',
         '1john-4-18':
