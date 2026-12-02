@@ -10030,6 +10030,62 @@ describe('R9-124 — un `removed` de la query filtrada no es un borrado', () => 
     });
   }
 
+  // R9-790 (revS2 #2) — la inversa de R9-782: el usuario resuelve keepMine
+  // en el nuevo; el viejo (su arbol sigue montado) tiene que enterarse. Si no,
+  // un keepTheirs alli (sin marca ni cola: la subida salio del nuevo) dejaba
+  // el telefono en «lo suyo» y la nube en «lo mio». 'eco': el eco de la
+  // subida del nuevo llega tambien al viejo antes. 'otraVersion' es el
+  // control: el viejo ya muestra R3, y R3 sigue a la vista alli.
+  for (const caso of ['directo', 'eco', 'otraVersion'] as const) {
+    it(`R9-790 (${caso}): keepMine en el nuevo ${caso === 'otraVersion' ? '(control: el viejo ya en otra copia del otro) no asienta el conflicto del viejo' : 'quita el conflicto del viejo: un keepTheirs alli ya no deja el telefono y la nube distintos'}`, async () => {
+      const uid = `uid-790-${caso}`;
+      const {fx, viejo, nuevo, idxViejo, vaciar} = await dosMotores(uid);
+      if (caso === 'otraVersion') {
+        entregarA(uid, idxViejo, 'doc-c', {
+          value: 'suyo3',
+          updatedAt: Date.now() - 2000,
+        });
+        await settle();
+      }
+      const antes = {viejo: suyaDe(viejo), nuevo: suyaDe(nuevo)};
+      await nuevo.resolveConflict('test__doc-c', 'keepMine');
+      await vaciar();
+      if (caso === 'eco') {
+        entregarA(
+          uid,
+          idxViejo,
+          'doc-c',
+          fx.localStore.get('doc-c') as unknown as Data,
+        );
+        await settle();
+      }
+      const viejoTras = suyaDe(viejo);
+      if (caso !== 'otraVersion') {
+        await viejo.resolveConflict('test__doc-c', 'keepTheirs');
+        await vaciar();
+      }
+
+      // Pre-fix: el viejo seguia mostrando «lo suyo», y su keepTheirs no
+      // subia nada: el telefono en «lo suyo» y la nube en «lo mio».
+      expect({
+        antes, // CONTROL
+        viejoTras,
+        local: fx.localStore.get('doc-c')?.value,
+        nube: await nubeDe(uid, 'doc-c'),
+      }).toEqual({
+        antes: {
+          viejo: [caso === 'otraVersion' ? 'suyo3' : 'lo suyo'],
+          nuevo: ['lo suyo'],
+        },
+        viejoTras: caso === 'otraVersion' ? ['suyo3'] : [],
+        local: 'lo mio',
+        nube: 'lo mio',
+      });
+      viejo.stop();
+      nuevo.stop();
+    });
+  }
+
   // R9-782 (revS2 #4, sonda C) — keepMine en el viejo: su subida reenviada
   // deja en el nuevo la marca de R9-161 (`noteOwnWrite`), y el aviso la
   // borra. Despues, un conflicto NUEVO del mismo doc en el nuevo: keepTheirs

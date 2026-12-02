@@ -600,6 +600,10 @@ let newestQueueReader = 0;
 /** R9-761 — that engine itself: the one an older engine forwards its writes
  *  to (see `SyncEngine.queueWriter`). */
 let newestQueueReaderEngine: SyncEngine | null = null;
+/** R9-790 — the engines whose provider is mounted now (`revive()` adds,
+ *  `dispose()` takes out): the ones a resolved conflict is told to (see
+ *  `settleResolvedElsewhere`). */
+const mountedEngines = new Set<SyncEngine>();
 
 export class SyncEngine {
   /** R9-711 — this engine's place among those created (see `disposed`). */
@@ -1474,6 +1478,8 @@ export class SyncEngine {
   dispose(): void {
     this.stop();
     this.disposed = true;
+    // R9-790 — see `mountedEngines`.
+    mountedEngines.delete(this);
   }
 
   /** R9-711 — the same provider mounted again (Fast Refresh, StrictMode):
@@ -1483,6 +1489,7 @@ export class SyncEngine {
     // R9-761 — see `mounted`.
     this.mounted = true;
     this.noteQueueReader();
+    mountedEngines.add(this);
   }
 
   /** R9-761 — see `mounted`. */
@@ -5650,15 +5657,20 @@ export class SyncEngine {
       void this.saveUnsettled(conflict.collection, uid, isCurrent);
     }
     // R9-782 — and in the newer engine that shows it too (see
-    // `settleResolvedElsewhere`).
-    const writer = this.sameAccountWriter(uid);
-    if (writer) {
-      writer.settleResolvedElsewhere(
-        conflict,
-        choice === 'keepTheirs' && !pushTheirs && resolvedValue.deleted !== true
-          ? updatedAtOf(resolvedValue)
-          : null,
-      );
+    // `settleResolvedElsewhere`). R9-790 — and in an older one, whose tree is
+    // still mounted: resolved in the new tree, the old one kept showing it,
+    // and a keepTheirs there (no mark, nothing queued: the push went from the
+    // new engine) left this phone in «theirs» and the cloud in «mine». Every
+    // engine whose provider is mounted, of the same account (the rule of
+    // `sameAccountWriter`); none unmounted (R9-761).
+    const theirsAt =
+      choice === 'keepTheirs' && !pushTheirs && resolvedValue.deleted !== true
+        ? updatedAtOf(resolvedValue)
+        : null;
+    for (const other of mountedEngines) {
+      if (other !== this && uid !== null && other.uid === uid) {
+        other.settleResolvedElsewhere(conflict, theirsAt);
+      }
     }
 
     // Quota hardening — this doc's timestamp was withheld from the
@@ -5705,6 +5717,8 @@ export class SyncEngine {
    * while it shows the same «theirs» (see below). `theirsAt` — keepTheirs with
    * nothing pushed: «theirs» is in the local store (see `theirsApplied`);
    * the older engine's marks no longer reach the disk (see `mounted`).
+   * R9-790 — the same, the other way: the newer engine resolved it, and
+   * this older one, its tree still mounted, kept showing it.
    */
   private settleResolvedElsewhere(
     resolved: ConflictRecord,
