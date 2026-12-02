@@ -325,6 +325,45 @@ function scheduleRefreshInQueue(
   });
 }
 
+/**
+ * R9-787 (S201) — a refresh that read the switch OFF still clears this type's
+ * leftovers (an ON killed or failed half-way, an older version). The switch
+ * is re-read INSIDE the type's queue: an ON queued ahead of this task has
+ * saved ON by then, so its window is never cancelled here. The raw key is
+ * read (the getters turn a failed read into OFF): an unknown switch neither
+ * cancels nor throws.
+ */
+function cancelInQueueIfOff(type: string, enabledKey: string): Promise<void> {
+  return serializeByType(type, async () => {
+    let raw: string | null;
+    try {
+      raw = await AsyncStorage.getItem(enabledKey);
+    } catch {
+      return;
+    }
+    if (raw !== 'true') await cancelNotificationsByType(type);
+  });
+}
+
+/**
+ * R9-787 (S201) — the ON's schedule, run inside its type's queue task. If it
+ * throws half-way, the reminders it already scheduled are cancelled before
+ * the error goes on: the switch stays OFF (nothing is saved) and nothing of
+ * this type may fire. schedule*Now cancels the type first, so at that point
+ * the type holds only what this attempt scheduled.
+ */
+async function scheduleOrCancelOnFailure(
+  type: string,
+  schedule: () => Promise<number>,
+): Promise<void> {
+  try {
+    await schedule();
+  } catch (err) {
+    await cancelNotificationsByType(type);
+    throw err;
+  }
+}
+
 /** Cancels every scheduled daily-verse notification. */
 export async function cancelDailyVerseNotifications(): Promise<void> {
   await cancelTypeSerialized(DAILY_VERSE_TYPE);
@@ -432,10 +471,13 @@ export async function setDailyVerseEnabled(
     const granted = await requestNotificationPermission();
     if (!granted) return false;
     // R9-770 (S200): ON is saved INSIDE the type's queue, right after its
-    // schedule (a failed schedule still saves nothing). A refresh task queued
-    // behind it starts only once ON is stored: it reads ON, never a stale OFF.
+    // schedule (a failed schedule saves nothing and, R9-787, cancels what it
+    // had scheduled of this type). A refresh task queued behind it starts
+    // only once ON is stored: it reads ON, never a stale OFF.
     await serializeByType(DAILY_VERSE_TYPE, async () => {
-      await scheduleDailyVerseNotificationsNow(opts);
+      await scheduleOrCancelOnFailure(DAILY_VERSE_TYPE, () =>
+        scheduleDailyVerseNotificationsNow(opts),
+      );
       await savePreferences({enabled, hour: opts.hour});
     });
   } else {
@@ -471,7 +513,10 @@ export async function refreshDailyVerseNotifications(
 ): Promise<void> {
   const prefs = await getNotificationPreferences();
   await initNotifications(opts.language);
-  if (!prefs.enabled) return;
+  if (!prefs.enabled) {
+    await cancelInQueueIfOff(DAILY_VERSE_TYPE, ENABLED_KEY);
+    return;
+  }
   if (!(await canScheduleWithoutAsking(DAILY_VERSE_TYPE))) return;
   await scheduleRefreshInQueue(
     DAILY_VERSE_TYPE,
@@ -592,7 +637,9 @@ export async function setMemoryReminderEnabled(
     if (!granted) return false;
     // R9-770 (S200): ON saved inside the queue (see setDailyVerseEnabled).
     await serializeByType(MEMORY_REMINDER_TYPE, async () => {
-      await scheduleMemoryRemindersNow(opts);
+      await scheduleOrCancelOnFailure(MEMORY_REMINDER_TYPE, () =>
+        scheduleMemoryRemindersNow(opts),
+      );
       await saveMemoryReminderPreferences({enabled, hour: opts.hour});
     });
   } else {
@@ -624,7 +671,10 @@ export async function refreshMemoryReminders(
 ): Promise<void> {
   const prefs = await getMemoryReminderPreferences();
   await initNotifications(opts.language);
-  if (!prefs.enabled) return;
+  if (!prefs.enabled) {
+    await cancelInQueueIfOff(MEMORY_REMINDER_TYPE, MEMORY_ENABLED_KEY);
+    return;
+  }
   if (!(await canScheduleWithoutAsking(MEMORY_REMINDER_TYPE))) return;
   await scheduleRefreshInQueue(
     MEMORY_REMINDER_TYPE,
@@ -741,7 +791,9 @@ export async function setPrayerReminderEnabled(
     if (!granted) return false;
     // R9-770 (S200): ON saved inside the queue (see setDailyVerseEnabled).
     await serializeByType(PRAYER_REMINDER_TYPE, async () => {
-      await schedulePrayerRemindersNow(opts);
+      await scheduleOrCancelOnFailure(PRAYER_REMINDER_TYPE, () =>
+        schedulePrayerRemindersNow(opts),
+      );
       await savePrayerReminderPreferences({enabled, hour: opts.hour});
     });
   } else {
@@ -773,7 +825,10 @@ export async function refreshPrayerReminders(
 ): Promise<void> {
   const prefs = await getPrayerReminderPreferences();
   await initNotifications(opts.language);
-  if (!prefs.enabled) return;
+  if (!prefs.enabled) {
+    await cancelInQueueIfOff(PRAYER_REMINDER_TYPE, PRAYER_ENABLED_KEY);
+    return;
+  }
   if (!(await canScheduleWithoutAsking(PRAYER_REMINDER_TYPE))) return;
   await scheduleRefreshInQueue(
     PRAYER_REMINDER_TYPE,
@@ -891,7 +946,9 @@ export async function setDevotionReminderEnabled(
     if (!granted) return false;
     // R9-770 (S200): ON saved inside the queue (see setDailyVerseEnabled).
     await serializeByType(DEVOTION_REMINDER_TYPE, async () => {
-      await scheduleDevotionRemindersNow(opts);
+      await scheduleOrCancelOnFailure(DEVOTION_REMINDER_TYPE, () =>
+        scheduleDevotionRemindersNow(opts),
+      );
       await saveDevotionReminderPreferences({enabled, hour: opts.hour});
     });
   } else {
@@ -923,7 +980,10 @@ export async function refreshDevotionReminders(
 ): Promise<void> {
   const prefs = await getDevotionReminderPreferences();
   await initNotifications(opts.language);
-  if (!prefs.enabled) return;
+  if (!prefs.enabled) {
+    await cancelInQueueIfOff(DEVOTION_REMINDER_TYPE, DEVOTION_ENABLED_KEY);
+    return;
+  }
   if (!(await canScheduleWithoutAsking(DEVOTION_REMINDER_TYPE))) return;
   await scheduleRefreshInQueue(
     DEVOTION_REMINDER_TYPE,
@@ -1058,7 +1118,9 @@ export async function setPropheticReminderEnabled(
     if (!granted) return false;
     // R9-770 (S200): ON saved inside the queue (see setDailyVerseEnabled).
     await serializeByType(PROPHECY_REMINDER_TYPE, async () => {
-      await schedulePropheticRemindersNow(opts);
+      await scheduleOrCancelOnFailure(PROPHECY_REMINDER_TYPE, () =>
+        schedulePropheticRemindersNow(opts),
+      );
       await savePropheticReminderPreferences({enabled, hour: opts.hour});
     });
   } else {
@@ -1090,7 +1152,10 @@ export async function refreshPropheticReminders(
 ): Promise<void> {
   const prefs = await getPropheticReminderPreferences();
   await initNotifications(opts.language);
-  if (!prefs.enabled) return;
+  if (!prefs.enabled) {
+    await cancelInQueueIfOff(PROPHECY_REMINDER_TYPE, PROPHECY_ENABLED_KEY);
+    return;
+  }
   if (!(await canScheduleWithoutAsking(PROPHECY_REMINDER_TYPE))) return;
   await scheduleRefreshInQueue(
     PROPHECY_REMINDER_TYPE,
@@ -1224,7 +1289,9 @@ export async function setSabiasQueReminderEnabled(
     if (!granted) return false;
     // R9-770 (S200): ON saved inside the queue (see setDailyVerseEnabled).
     await serializeByType(SABIAS_QUE_REMINDER_TYPE, async () => {
-      await scheduleSabiasQueRemindersNow(opts);
+      await scheduleOrCancelOnFailure(SABIAS_QUE_REMINDER_TYPE, () =>
+        scheduleSabiasQueRemindersNow(opts),
+      );
       await saveSabiasQueReminderPreferences({enabled, hour: opts.hour});
     });
   } else {
@@ -1256,7 +1323,10 @@ export async function refreshSabiasQueReminders(
 ): Promise<void> {
   const prefs = await getSabiasQueReminderPreferences();
   await initNotifications(opts.language);
-  if (!prefs.enabled) return;
+  if (!prefs.enabled) {
+    await cancelInQueueIfOff(SABIAS_QUE_REMINDER_TYPE, SABIAS_QUE_ENABLED_KEY);
+    return;
+  }
   if (!(await canScheduleWithoutAsking(SABIAS_QUE_REMINDER_TYPE))) return;
   await scheduleRefreshInQueue(
     SABIAS_QUE_REMINDER_TYPE,
