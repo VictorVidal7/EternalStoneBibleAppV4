@@ -18378,6 +18378,162 @@ describe('R9-126 (1) / R9-198 — lo que espera en la cola no sube antes de que 
         engine.stop();
       });
     }
+
+    // revS, G3 — una lápida en cola tampoco sube antes del servidor.
+    it('una lápida en cola durante la caché no pisa N2 del otro', async () => {
+      const uid = 'uid-126-reconexion-g3';
+      const T = Date.now() - HOUR;
+      const {sdk, engine, localStore, N} = await arrancar(uid, T);
+      red(false);
+      sdk.caer();
+      localStore.delete('doc-c');
+      engine.queueDelete('test', 'doc-c', N);
+      await settle();
+      write(uid, {value: 'N2', updatedAt: Date.now() + 60_000});
+      red(true);
+      await empujar(engine);
+      const alVolver = {subidas: mockDocSets.length, ...estado(engine)};
+      sdk.volver();
+      await empujar(engine, 3);
+      const snap = await coll(uid).doc('doc-c').get();
+
+      // Sin la espera, la lápida subía al volver: nube «N (lápida)» sobre N2.
+      expect({
+        alVolver,
+        fin: {subidas: mockDocSets.length, ...estado(engine)},
+        local: localStore.get('doc-c')?.value ?? null,
+        nube: snap.exists
+          ? {
+              value: (snap.data() as Data).value,
+              deleted: (snap.data() as {deleted?: boolean}).deleted === true,
+            }
+          : null,
+        conflictos: conflictos(engine),
+      }).toEqual({
+        alVolver: {subidas: 0, pend: 1, cola: ['test/doc-c=LAPIDA']},
+        fin: {subidas: 0, pend: 0, cola: []},
+        local: 'N2',
+        nube: {value: 'N2', deleted: false},
+        conflictos: [],
+      });
+      engine.stop();
+    });
+
+    // revS, G6 — el proceso muere con W retenida; el otro escribe N2 (el
+    // listener muerto no lo recibe). El proceso nuevo arranca con W en la
+    // cola del disco y no hace ningún `set` antes del servidor.
+    it('el proceso muere con la cola retenida: el siguiente no sube W antes del primer snapshot del servidor', async () => {
+      const uid = 'uid-126-reconexion-g6';
+      const T = Date.now() - HOUR;
+      const {sdk, engine, localStore} = await arrancar(uid, T);
+      red(false);
+      sdk.caer();
+      localStore.set('doc-c', W_(T));
+      engine.queueWrite('test', 'doc-c', W_(T));
+      await settle();
+      red(true);
+      await empujar(engine);
+      const sesion = {subidas: subidas(), ...estado(engine)};
+      const enDisco = (
+        (await AsyncStorage.getItem('@sync_queue_v1')) ?? ''
+      ).includes('doc-c');
+      // Muere (sin stop()). El otro escribe N2; arranca un proceso nuevo.
+      write(uid, N2_(T));
+      await settle();
+      sdk.nuevaSesion();
+      const vistas = entregasAlSubir();
+      const p = proceso(new Map([['doc-c', W_(T)]]));
+      await p.engine.start(uid);
+      await empujar(p.engine, 3);
+      mockSetGate = null;
+
+      expect({
+        sesion,
+        enDisco, // CONTROL: W llegó al disco
+        setsAntesDelServidor: vistas, // ningún `set` en este proceso
+        fin: {subidas: subidas(), ...estado(p.engine)},
+        local: p.localStore.get('doc-c')?.value,
+        nube: await nube(uid),
+        conflictos: conflictos(p.engine),
+      }).toEqual({
+        sesion: {subidas: [], pend: 1, cola: ['test/doc-c=W']},
+        enDisco: true,
+        setsAntesDelServidor: [],
+        fin: {subidas: [], pend: 0, cola: []},
+        local: 'N2',
+        nube: 'N2',
+        conflictos: [],
+      });
+      p.engine.stop();
+      engine.stop();
+    });
+
+    // revS, G7 — un push ya en vuelo cuando llega la caché sale (no hay
+    // vuelta atrás: es la pieza 3 de R9-126); lo escrito después espera.
+    it('con un push en vuelo cuando llega la caché, ese sale y lo escrito después espera al servidor', async () => {
+      const uid = 'uid-126-reconexion-g7';
+      const T = Date.now() - HOUR;
+      const {sdk, engine} = await arrancar(uid, T);
+      let soltar!: () => void;
+      const espera = new Promise<void>(r => (soltar = r));
+      mockSetGate = (_p, id) => (id === 'doc-1' ? espera : undefined);
+      engine.queueWrite('test', 'doc-1', {value: 'uno', updatedAt: T + 1});
+      await settle();
+      sdk.meta(true);
+      engine.queueWrite('test', 'doc-2', {value: 'dos', updatedAt: T + 2});
+      await settle();
+      soltar();
+      await empujar(engine);
+      const conCache = {subidas: subidas(), ...estado(engine)};
+      sdk.meta(false);
+      await empujar(engine);
+      mockSetGate = null;
+
+      expect({
+        conCache,
+        fin: {subidas: subidas(), ...estado(engine)},
+      }).toEqual({
+        conCache: {subidas: ['uno'], pend: 1, cola: ['test/doc-2=dos']},
+        fin: {subidas: ['uno', 'dos'], pend: 0, cola: []},
+      });
+      engine.stop();
+    });
+
+    // revS, F7 — cambio de cuenta con la cola de Ana retenida, y un
+    // «servidor» tardío del listener de Ana: nada de Ana sube en la sesión de
+    // Beto, y lo de Beto sube.
+    it('cambio de cuenta con lo de Ana retenido: nada cruza, ni con un «servidor» tardío del listener de Ana', async () => {
+      const ana = 'uid-126-reconexion-f7-ana';
+      const beto = 'uid-126-reconexion-f7-beto';
+      const T = Date.now() - HOUR;
+      const {sdk, engine, localStore} = await arrancar(ana, T);
+      await yaSincronizado(beto, T - DAY);
+      sdk.meta(true);
+      localStore.set('doc-c', W_(T));
+      engine.queueWrite('test', 'doc-c', W_(T));
+      await empujar(engine);
+      const antes = {subidas: subidas(), ...estado(engine)};
+      engine.stop();
+      await engine.start(beto);
+      await empujar(engine);
+      engine.queueWrite('test', 'doc-b', {value: 'WB', updatedAt: Date.now()});
+      await empujar(engine);
+      sdk.crudo(false, sdk.st.cbs[0]); // el listener de Ana, tarde
+      await empujar(engine);
+
+      expect({
+        antes,
+        sets: mockDocSets.map(s => `${s.path}/${s.id}`),
+        cola: engine.__getQueueForTests().map(q => `${q.uid}:${q.id}`),
+        nubeAna: await nube(ana),
+      }).toEqual({
+        antes: {subidas: [], pend: 1, cola: ['test/doc-c=W']},
+        sets: [`users/${beto}/test/doc-b`],
+        cola: [`${ana}:doc-c`],
+        nubeAna: 'N',
+      });
+      engine.stop();
+    });
   });
 });
 
