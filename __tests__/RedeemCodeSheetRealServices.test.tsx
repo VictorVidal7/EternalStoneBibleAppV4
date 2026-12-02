@@ -678,3 +678,38 @@ describe('R9-651 — el enlace y la relectura del 409 llevan los plazos de R9-67
     expect(onClose).not.toHaveBeenCalled();
   });
 });
+
+// R9-135 P1 (S202, revisor revD, hallazgo 9): el beforeEach arma el arranque
+// raro («P1 no enlazo»). Este caso corre desde el arranque normal: P1 enlaza
+// a ana en frio, y el canje se hace con la cuenta ya enlazada.
+describe('R9-135 P1 — el canje desde el arranque normal (P1 ya enlazo la cuenta)', () => {
+  it('con ana enlazada por P1, el servidor canjea: «¡Código canjeado! Ya tienes todo…», los extras a la vista, la hoja se cierra y RevenueCat sigue en ana', async () => {
+    const entitled: string[] = [];
+    const rc = customers(entitled);
+    (
+      Purchases as unknown as {getAppUserID: jest.Mock}
+    ).getAppUserID.mockImplementation(async () => rc.sdkOn());
+    __resetForTests();
+    __setApiKeyForTests('test-key');
+    setSessionAccount('ana');
+    await linkUser('ana');
+    sdk.logIn.mockClear();
+    await initialize();
+    expect(sdk.logIn.mock.calls).toEqual([['ana']]); // P1, en frio
+    expect(rc.sdkOn()).toBe('ana');
+
+    serverRedeems();
+    const {view, onClose} = mountWithProbe();
+    await flush();
+    expect(premiumOnScreen(view)).toBe('false');
+    entitled.push('ana'); // el servidor le concede el entitlement a ana
+    await submit(view);
+
+    expect(getLastKnownEntitlement()).toBe(true);
+    expect(premiumOnScreen(view)).toBe('true');
+    expect(mockToast.success).toHaveBeenCalledWith(es.redeemCode.successToast);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(sdk.logIn.mock.calls.every(([uid]) => uid === 'ana')).toBe(true);
+    expect(rc.sdkOn()).toBe('ana');
+  });
+});

@@ -493,3 +493,35 @@ describe('R9-651 — un 409 no da nada a quien no lo tiene, ni mueve RevenueCat 
     expect(onClose).not.toHaveBeenCalled();
   });
 });
+
+// R9-135 P1 (S202, revisor revD, hallazgo 9): el beforeEach arma el arranque
+// raro («P1 no enlazo»). Este caso corre desde el arranque normal: P1 enlaza
+// a ana en frio, y el canje se hace con la cuenta ya enlazada.
+describe('R9-135 P1 — el canje desde el arranque normal (P1 ya enlazo la cuenta)', () => {
+  it('celda 01 con ana enlazada por P1: 200, un grant, «¡Código canjeado!…», los extras a la vista, y RevenueCat sigue en ana', async () => {
+    (
+      Purchases as unknown as {getAppUserID: jest.Mock}
+    ).getAppUserID.mockImplementation(async () => sdkOn);
+    __resetForTests();
+    __setApiKeyForTests('test-key');
+    setSessionAccount('ana');
+    await linkUser('ana');
+    sdk.logIn.mockClear();
+    await initialize();
+    expect(sdk.logIn.mock.calls).toEqual([['ana']]); // P1, en frio
+    expect(sdkOn).toBe('ana');
+
+    const {view, onClose} = mount();
+    await flush();
+    await typeCode(view);
+    await tapRedeem(view);
+
+    expect(wire).toEqual(['200 success']);
+    expect(grants).toEqual(['ana']);
+    expect(premiumOnScreen(view)).toBe('true');
+    expect(mockToast.success).toHaveBeenCalledWith(es.redeemCode.successToast);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(sdk.logIn.mock.calls.every(([uid]) => uid === 'ana')).toBe(true);
+    expect(sdkOn).toBe('ana');
+  });
+});
