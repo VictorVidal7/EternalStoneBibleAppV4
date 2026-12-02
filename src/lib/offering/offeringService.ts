@@ -1214,8 +1214,10 @@ export async function restore(): Promise<RestoreOutcome> {
     // One dropped answer is asked for again: the one the store was asked
     // while the SDK itself said it was on a `$RCAnonymousID`, when the logIn
     // that answered meanwhile is the one of the account that asked for this
-    // restore. Nobody left and nobody came in: the reader who asked was
-    // named to RevenueCat for the first time. Left at the drop, the restore
+    // restore: the reader who asked was named to RevenueCat for the first
+    // time. (What is checked is who is in session and whom RevenueCat
+    // answers for when the answer is back, not the way there: ana, beto, ana
+    // during the first call passes too, R9-709.) Left at the drop, the restore
     // of someone who had paid ended as `'error'`, and a tap on a tier while
     // it was still alive went to the store. The picture asked as the
     // anonymous id is still NOT applied (whose it is has not been measured
@@ -1232,6 +1234,22 @@ export async function restore(): Promise<RestoreOutcome> {
     // no new deadline: the second call runs inside the deadline of the first
     // and is the same live restore, so a purchase waits for both; one that
     // never returns holds what a first call that never returns already held.
+    // R9-709 — and the second call waits first for the link of the account
+    // in session (settleSessionLink, the wait of every restore): with ana,
+    // beto, ana during the first call it went out with both logIn requests
+    // still out, and in the SDK it could be asked as beto. Then it checks
+    // the account again: if it is no longer the one that asked, or
+    // RevenueCat answers for someone else (beto's logIn answered and ana's
+    // did not), it is not made (`'error'`). A logIn of that same account
+    // that failed (and its retry) does not stop it: RevenueCat stays on the
+    // account that asked, and taking that failure for a «no» left whoever
+    // had paid with `'error'`, the tiers on screen, and a tap that charged
+    // (measured). Not under the restore's deadline signal: an expired
+    // restore that is still alive
+    // must still ask again (a purchase waiting for it would otherwise go to
+    // the store, X1). A link that never comes back holds this live restore,
+    // as it already holds every purchase (each one ends at its own deadline,
+    // nothing charged).
     const fromStore = async (): Promise<RestoreOutcome> => {
       let sdkWasOn: string | null = null;
       const sameReaderJustNamed = () =>
@@ -1240,6 +1258,10 @@ export async function restore(): Promise<RestoreOutcome> {
         answeredUid === askedBy;
       const info = await keepAsLiveRestore(
         askAgainOnceIf(sameReaderJustNamed, async again => {
+          if (again) {
+            await settleSessionLink(Purchases, new AbortController().signal);
+            if (!sameReaderJustNamed()) return null;
+          }
           const whoWasAsked = customerAskedOn(Purchases);
           const extrasBefore = extrasAnswers;
           const answered = await Purchases.restorePurchases();

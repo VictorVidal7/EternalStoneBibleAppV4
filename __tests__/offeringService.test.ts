@@ -4999,3 +4999,291 @@ describe('R9-684 — una respuesta pedida antes de otra que trajo los extras no 
     await expect(getCachedEntitlement()).resolves.toBe(true);
   });
 });
+
+// ---------------------------------------------------------------------------
+// R9-709 (S193, revisor D3, fila V4): la segunda pregunta del restore (X1)
+// salia sin esperar el enlace. Con ana, beto, ana durante la primera, salia
+// con los dos logIn en vuelo; en el SDK un recibo va al cliente en que esta
+// cuando la tienda lo reporta (R9-593), asi que podia quedar a nombre de beto.
+// ---------------------------------------------------------------------------
+describe('R9-709 — la segunda pregunta del restore espera el enlace de la cuenta en sesion', () => {
+  type Info = {entitlements: {active: Record<string, unknown>; all: object}};
+  const sdk = Purchases as unknown as {
+    logIn: jest.Mock;
+    getCustomerInfo: jest.Mock;
+    getAppUserID: jest.Mock;
+    isAnonymous: jest.Mock;
+    purchasePackage: jest.Mock;
+    restorePurchases: jest.Mock;
+    __reset: () => void;
+  };
+  const active: Info = {
+    entitlements: {
+      active: {[ENTITLEMENT_ID]: {identifier: ENTITLEMENT_ID}},
+      all: {},
+    },
+  };
+  const inactive: Info = {entitlements: {active: {}, all: {}}};
+  const ANON = '$RCAnonymousID:x';
+  const pkg = {identifier: 'o1'} as never;
+  const T = STORE_CALL_TIMEOUT_MS;
+
+  /**
+   * La tienda tiene la ofrenda de quien pago como el anonimo: un restore se
+   * la deja al cliente en que esta el SDK cuando la tienda lo reporta.
+   * `logInsOut` cuenta los logIn que el SDK todavia no contesto.
+   */
+  function world() {
+    const w = {
+      user: ANON,
+      customers: {} as Record<string, Info>,
+      charges: [] as string[],
+      restoredAs: [] as string[],
+      logInsOut: 0,
+      logInsOutWhenAsked: [] as number[],
+    };
+    const info = (id: string) => w.customers[id] ?? inactive;
+    sdk.getAppUserID.mockImplementation(async () => w.user);
+    sdk.isAnonymous.mockImplementation(async () =>
+      w.user.startsWith('$RCAnonymousID'),
+    );
+    sdk.logIn.mockImplementation(async (uid: string) => {
+      w.user = uid;
+      return {customerInfo: info(uid)};
+    });
+    sdk.getCustomerInfo.mockImplementation(async () => info(w.user));
+    sdk.purchasePackage.mockImplementation(async () => {
+      w.charges.push(w.user);
+      w.customers[w.user] = active;
+      return {customerInfo: active};
+    });
+    return w;
+  }
+  type W = ReturnType<typeof world>;
+  /**
+   * Cada restore queda en vuelo; `report()` lo contesta: el recibo queda en
+   * el cliente en que esta el SDK en ese momento.
+   */
+  function restoresHeld(w: W) {
+    const pending: (() => void)[] = [];
+    sdk.restorePurchases.mockImplementation(() => {
+      w.logInsOutWhenAsked.push(w.logInsOut);
+      return new Promise(res =>
+        pending.push(() => {
+          w.restoredAs.push(w.user);
+          w.customers[w.user] = active;
+          res(active);
+        }),
+      );
+    });
+    return {
+      asked: () => sdk.restorePurchases.mock.calls.length,
+      report: () => pending.splice(0).forEach(answer => answer()),
+    };
+  }
+  /** El proximo logIn queda en vuelo hasta `ok()`. */
+  function holdLogIn(w: W) {
+    let ok: () => void = () => undefined;
+    sdk.logIn.mockImplementationOnce((uid: string) => {
+      w.logInsOut += 1;
+      return new Promise(res => {
+        ok = () => {
+          w.logInsOut -= 1;
+          w.user = uid;
+          res({customerInfo: w.customers[uid] ?? inactive});
+        };
+      });
+    });
+    return () => ok();
+  }
+  function track<R>(p: Promise<R>): {value?: R} {
+    const box: {value?: R} = {};
+    void p.then(v => (box.value = v));
+    return box;
+  }
+  const settle = () => new Promise(res => setImmediate(res));
+  /** Frio, SDK anonimo, ana en sesion; su restore sale como el anonimo. */
+  async function anaRestoresOnAnAnonymousSdk() {
+    setSessionAccount('ana');
+    await linkUser('ana');
+    await initialize();
+    expect(sdk.logIn).not.toHaveBeenCalled();
+    return track(restore());
+  }
+
+  beforeEach(async () => {
+    __resetForTests();
+    sdk.__reset();
+    await SecureStore.deleteItemAsync(ENTITLEMENT_CACHE_KEY);
+    await setPendingLinkUid(null);
+    __setApiKeyForTests('test-key');
+  });
+  afterEach(() => {
+    jest.clearAllTimers();
+    jest.useRealTimers();
+  });
+
+  it('ana, beto, ana durante la primera pregunta: la segunda sale cuando contestaron los dos logIn, como ana; beto no se queda con la ofrenda', async () => {
+    const w = world();
+    const store = restoresHeld(w);
+    const r = await anaRestoresOnAnAnonymousSdk();
+    await settle();
+    expect(store.asked()).toBe(1);
+
+    await linkUser('ana'); // el primer logIn: contesta
+    await forgetSessionAccount();
+    const betoAnswers = holdLogIn(w);
+    const linkBeto = linkUser('beto');
+    await settle();
+    setSessionAccount('ana');
+    const anaAnswers = holdLogIn(w);
+    const linkAna = linkUser('ana');
+    await settle();
+
+    // La primera, pedida como el anonimo (la tienda la reporta ya en ana):
+    // se descarta, y toca la segunda.
+    store.report();
+    await settle();
+    await settle();
+    betoAnswers();
+    await linkBeto;
+    await settle();
+    store.report(); // la tienda reporta con el SDK en beto
+    await settle();
+    anaAnswers();
+    await linkAna;
+    await settle();
+    await settle();
+    store.report();
+    await settle();
+    await settle();
+
+    // Antes: la segunda salia con 2 logIn en vuelo, el recibo quedaba en beto
+    // y el restore de ana terminaba en «error».
+    expect(w.logInsOutWhenAsked).toEqual([0, 0]);
+    expect(w.restoredAs).toEqual(['ana', 'ana']);
+    expect(w.customers.beto).toBeUndefined();
+    expect(r.value).toEqual({status: 'restored'});
+    expect(getLastKnownEntitlement()).toBe(true);
+  });
+
+  it('un logIn de ana que FALLA (y su reintento tambien) no frena la segunda pregunta: sale cuando volvio, como ana, y quien pago no queda en los montos', async () => {
+    const w = world();
+    const store = restoresHeld(w);
+    const r = await anaRestoresOnAnAnonymousSdk();
+    await settle();
+    await linkUser('ana');
+    let fail: () => void = () => undefined;
+    sdk.logIn.mockImplementationOnce(() => {
+      w.logInsOut += 1;
+      return new Promise((_res, rej) => {
+        fail = () => {
+          w.logInsOut -= 1;
+          rej(new Error('net'));
+        };
+      });
+    });
+    const linkAna = linkUser('ana'); // un evento de auth mas de ana
+    await settle();
+    // Queda anotado como pendiente y se reintenta una vez (R9-135): falla tambien.
+    sdk.logIn.mockRejectedValueOnce(new Error('net'));
+
+    store.report();
+    await settle();
+    await settle();
+    fail();
+    await linkAna;
+    await settle();
+    await settle();
+    store.report();
+    await settle();
+    await settle();
+
+    // Antes: la segunda salia con ese logIn en vuelo.
+    expect(w.logInsOutWhenAsked).toEqual([0, 0]);
+    expect(sdk.logIn).toHaveBeenCalledTimes(3);
+    expect(w.restoredAs).toEqual(['ana', 'ana']);
+    expect(r.value).toEqual({status: 'restored'});
+    expect(getLastKnownEntitlement()).toBe(true);
+    // Tomar ese fallo por un «no» dejaba «error», los montos, y este toque cobraba.
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({
+      status: 'alreadyOwned',
+    });
+    expect(w.charges).toEqual([]);
+  });
+
+  it('ana, beto, ana donde contesta el logIn de beto y el de ana FALLA (y su reintento): no hay segunda pregunta, «error», y beto no se queda con la ofrenda', async () => {
+    const w = world();
+    const store = restoresHeld(w);
+    const r = await anaRestoresOnAnAnonymousSdk();
+    await settle();
+    await linkUser('ana');
+    await forgetSessionAccount();
+    const betoAnswers = holdLogIn(w);
+    const linkBeto = linkUser('beto');
+    await settle();
+    setSessionAccount('ana');
+    let fail: () => void = () => undefined;
+    sdk.logIn.mockImplementationOnce(() => {
+      w.logInsOut += 1;
+      return new Promise((_res, rej) => {
+        fail = () => {
+          w.logInsOut -= 1;
+          rej(new Error('net'));
+        };
+      });
+    });
+    const linkAna = linkUser('ana');
+    await settle();
+    sdk.logIn.mockRejectedValueOnce(new Error('net')); // el reintento
+
+    store.report(); // la primera, como el anonimo: se descarta
+    await settle();
+    await settle();
+    betoAnswers();
+    await linkBeto;
+    await settle();
+    store.report(); // la tienda reporta con el SDK en beto
+    await settle();
+    fail();
+    await linkAna;
+    await settle();
+    await settle();
+    store.report();
+    await settle();
+    await settle();
+
+    // RevenueCat contesta por beto: preguntar ahora seria restaurar para beto.
+    expect(store.asked()).toBe(1);
+    expect(sdk.logIn).toHaveBeenCalledTimes(4);
+    expect(w.customers.beto).toBeUndefined();
+    expect(r.value).toEqual({status: 'error'});
+  });
+
+  it('el camino 3 — si el enlace que espera NO vuelve: restore() contesta «error» en su plazo, sigue vivo, y una compra espera su plazo sin llamar a la tienda', async () => {
+    const w = world();
+    const store = restoresHeld(w);
+    jest.useFakeTimers();
+    const r = await anaRestoresOnAnAnonymousSdk();
+    await jest.advanceTimersByTimeAsync(0);
+    await linkUser('ana');
+    holdLogIn(w); // nunca contesta
+    void linkUser('ana');
+    await jest.advanceTimersByTimeAsync(0);
+
+    store.report(); // la primera, a los 0 s: la segunda espera el enlace
+    await jest.advanceTimersByTimeAsync(0);
+    expect(store.asked()).toBe(1);
+    await jest.advanceTimersByTimeAsync(T);
+    expect(r.value).toEqual({status: 'error'});
+
+    const b = track(purchaseUnlock(pkg));
+    await jest.advanceTimersByTimeAsync(T - 1);
+    expect(b.value).toBeUndefined();
+    await jest.advanceTimersByTimeAsync(1);
+    expect(b.value).toEqual({status: 'error', message: 'Timed out'});
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    expect(w.charges).toEqual([]);
+    expect(store.asked()).toBe(1);
+  });
+});
