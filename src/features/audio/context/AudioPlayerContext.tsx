@@ -801,6 +801,11 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
           },
           onStopped: () => {
             logger.info('Speech stopped callback', {index});
+            // R9-798 — the stop of a run already replaced (a load, a re-sync,
+            // a skip) lands up to ~1 s late on a slow device: it must not
+            // mark the verse started since as stopped. Pause, stop, load and
+            // backgrounding set their own state when they stop the engine.
+            if (!isCurrentRun()) return;
             setState(prev => ({
               ...prev,
               isPlaying: false,
@@ -936,7 +941,11 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
 
   const togglePlayPause = useCallback(() => {
     const currentState = stateRef.current;
-    if (currentState.isPlaying) {
+    // R9-798 — a verse being started (speak sent, its onStart not back yet:
+    // ~1-2 s on a slow TTS engine, right after every play and version
+    // re-sync) is playing for the toggle: a tap pauses it. It used to call
+    // play() again and restart the same verse.
+    if (currentState.isPlaying || currentState.isLoading) {
       pause();
     } else {
       play();
