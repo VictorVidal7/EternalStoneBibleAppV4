@@ -340,7 +340,9 @@ describe('R9-690 — una nota «unknown» no se vuelve a consultar en cada arran
         .run(),
     );
     ambos(s => notaVieja(s, 'f', 3, 1, 'Amén.'));
-    // Dos que se moverán de lugar (otro capítulo, otro libro) con su cita.
+    // Tres que se moverán de lugar (otro versículo, otro capítulo, otro libro)
+    // con su cita.
+    ambos(s => notaVieja(s, 'j', 1, 8, texto('RVR1960', 1, 9)));
     ambos(s => notaVieja(s, 'h', 1, 7, texto('RVR1960', 2, 7)));
     ambos(s =>
       s.raw
@@ -355,7 +357,7 @@ describe('R9-690 — una nota «unknown» no se vuelve a consultar en cada arran
     expect(await comparar('primer arranque')).toEqual({
       filled: 1,
       tied: 0,
-      unmatched: 8,
+      unmatched: 9,
     });
     nuevo.seen.length = 0;
     await comparar('segundo arranque');
@@ -374,7 +376,12 @@ describe('R9-690 — una nota «unknown» no se vuelve a consultar en cada arran
     );
     expect((await comparar('cita editada en su lugar')).filled).toBe(1);
 
-    // (a) La referencia se mueve con la misma cita: otro capítulo, otro libro.
+    // (a) La referencia se mueve con la misma cita: otro versículo del mismo
+    // capítulo, otro capítulo, otro libro.
+    ambos(s =>
+      s.raw.prepare(`UPDATE notes SET verse = 9 WHERE id = 'j'`).run(),
+    );
+    expect((await comparar('otro versículo')).filled).toBe(1);
     ambos(s =>
       s.raw.prepare(`UPDATE notes SET chapter = 2 WHERE id = 'h'`).run(),
     );
@@ -433,6 +440,39 @@ describe('R9-690 — una nota «unknown» no se vuelve a consultar en cada arran
       tied: 0,
       unmatched: 1,
     });
-    expect(pasos).toHaveLength(11);
+    expect(pasos).toHaveLength(12);
+  });
+
+  it('borrar una nota (removeNote) no deja su marca: el arranque siguiente la quita', async () => {
+    const sqlite = await telefono();
+    sembrarVersiculos(sqlite, ['RVR1960'], 2, 10);
+    notaVieja(sqlite, 'x', 1, 3, 'Mi cita de nadie.');
+    notaVieja(sqlite, 'y', 1, 4, 'Otra de nadie.');
+    const marcas = () =>
+      sqlite.raw
+        .prepare('SELECT id FROM note_version_misses ORDER BY id')
+        .all()
+        .map(r => (r as {id: string}).id);
+
+    let db = await arrancar(sqlite);
+    expect(marcas()).toEqual(['x', 'y']);
+
+    // Se borra una: el arranque siguiente no tiene nada que escribir.
+    await db.removeNote('x');
+    db = await arrancar(sqlite);
+    expect(marcas()).toEqual(['y']);
+
+    // Se borran todas: no queda ninguna marca (ni la cita, ni la referencia).
+    await db.removeNote('y');
+    sqlite.seen.length = 0;
+    await arrancar(sqlite);
+    expect(marcas()).toEqual([]);
+
+    // Y un arranque sin nada que quitar no escribe.
+    sqlite.seen.length = 0;
+    await arrancar(sqlite);
+    expect(
+      sqlite.seen.filter(s => /^\s*DELETE FROM note_version_misses/.test(s)),
+    ).toEqual([]);
   });
 });

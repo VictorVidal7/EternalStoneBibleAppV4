@@ -2294,6 +2294,21 @@ class BibleDatabase {
     return this.withNotesLock(async () => {
       const db = this.getDb();
       const result: NoteVersionFill = {filled: 0, tied: 0, unmatched: 0};
+      // The marks of notes gone (`removeNote`, a restore, a sync delete), or
+      // that have a version now: on every pass, not only when it writes. A
+      // derived cache: deleting it touches no user data. Read first, so a
+      // start with nothing to drop writes nothing.
+      const orphanWhere = `NOT EXISTS (SELECT 1 FROM notes n
+        WHERE n.id = note_version_misses.id AND n.version IS NULL)`;
+      const orphans = await db.getFirstAsync<{found: number}>(
+        `SELECT EXISTS (SELECT 1 FROM note_version_misses
+                        WHERE ${orphanWhere}) AS found`,
+      );
+      if (orphans?.found) {
+        await db.runAsync(
+          `DELETE FROM note_version_misses WHERE ${orphanWhere}`,
+        );
+      }
       const pending = await db.getAllAsync<Note & {missKey: string | null}>(
         `SELECT ${NOTE_COLUMNS},
                 (SELECT data_key FROM note_version_misses m
@@ -2395,12 +2410,6 @@ class BibleDatabase {
               ]),
             );
           }
-          // The marks of notes gone, or that have a version now.
-          await db.runAsync(
-            `DELETE FROM note_version_misses WHERE NOT EXISTS
-             (SELECT 1 FROM notes n
-              WHERE n.id = note_version_misses.id AND n.version IS NULL)`,
-          );
         });
       }
       return result;
