@@ -5008,6 +5008,8 @@ export const translations = {
       sabiasQueReminderEnabled: 'Recordatorio de "¿Sabías qué?" activado',
       sabiasQueReminderDisabled: 'Recordatorio de "¿Sabías qué?" desactivado',
       permissionDeniedTitle: 'Permiso necesario',
+      permissionDeniedReminderMessage:
+        'Para recibir este recordatorio, activa las notificaciones de la app en los ajustes del sistema.',
       permissionDeniedMessage:
         'Para recibir el versículo diario, activa las notificaciones de la app en los ajustes del sistema.',
     },
@@ -11701,6 +11703,8 @@ export const translations = {
       sabiasQueReminderEnabled: '"Did you know?" reminder turned on',
       sabiasQueReminderDisabled: '"Did you know?" reminder turned off',
       permissionDeniedTitle: 'Permission needed',
+      permissionDeniedReminderMessage:
+        'To receive this reminder, enable notifications for the app in your system settings.',
       permissionDeniedMessage:
         'To receive the daily verse, enable notifications for the app in your system settings.',
     },
