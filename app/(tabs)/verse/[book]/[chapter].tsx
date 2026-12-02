@@ -3539,15 +3539,21 @@ export default function VerseReadingScreen() {
                         1.44 to 1.47 paper, sepia, musgo).
                         R9-794 — with a word lit the words of Jesus stay red
                         (the same spans as the body below); the lit word
-                        itself keeps the `text` ink measured above (red on
-                        its tint fell under 4.5:1 on 24 of 40 surfaces). */}
+                        itself keeps the row's own ink, `text`, or
+                        `onHighlight` over a user highlight (red on the
+                        word's tint fell under 4.5:1 on 24 of 40 surfaces).
+                        Over a user highlight no span goes red here: the row
+                        keeps `onHighlight`, as before R9-794 (red on a
+                        swatch measured 1.07 to 2.63:1 on the dark themes). */}
                       <KaraokeText
                         text={verse.text}
                         verseIndex={
                           isBeingRead ? audioState.currentVerseIndex : index
                         }
                         active={isBeingRead}
-                        redLetterSpans={redLetterSpans}
+                        redLetterSpans={
+                          userHighlight ? undefined : redLetterSpans
+                        }
                         redLetterStyle={{color: effectiveColors.redLetter}}
                         wordStyle={
                           userHighlight

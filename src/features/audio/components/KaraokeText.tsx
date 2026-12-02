@@ -3,7 +3,8 @@
  *
  * The Sprint 75 karaoke lit the word being voiced in the IMMERSIVE reader
  * only; this carries it to the regular chapter screen. Renders a verse's text
- * as three runs (before / spoken word / after), subscribing to the engine's
+ * around the spoken word (before / word / after; the before and after parts
+ * cut where `redLetterSpans` start or end, R9-794), subscribing to the engine's
  * word boundaries ITSELF so per-word events re-render exactly one verse —
  * never the provider, never the whole verses.map (the S75 ref-based fan-out
  * taken one level further).

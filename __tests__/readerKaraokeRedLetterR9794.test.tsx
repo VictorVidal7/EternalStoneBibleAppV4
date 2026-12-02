@@ -149,10 +149,16 @@ jest.mock('@context/ToastContext', () => {
   };
   return {useToast: () => value, ToastHost: () => null};
 });
+// The user's highlights of the chapter (verse → swatch), as the highlight
+// service returns them.
+// eslint-disable-next-line no-var
+var mockHighlights: {verse: number; color: string}[] = [];
 jest.mock('@context/ServicesContext', () => {
   const value = {
     achievementService: null,
-    highlightService: null,
+    highlightService: {
+      getHighlightsByChapter: jest.fn(async () => mockHighlights),
+    },
     notifyAchievements: jest.fn(),
   };
   return {useServices: () => value};
@@ -391,10 +397,25 @@ const redBesides = (verse: number, from: number, to: number) =>
 
 const RED = resolveReaderTheme({}, 'system', false).redLetter;
 const SEPIA_RED = resolveReaderTheme({}, 'sepia', false).redLetter;
+const NIGHT = resolveReaderTheme({}, 'night', false);
+const PAPER = resolveReaderTheme({}, 'paper', false);
+const YELLOW = '#FFF59D'; // HighlightColor.YELLOW
+
+/** The ink of the row's verse text (what its unstyled runs inherit). */
+function rowInk(row: Node): string | undefined {
+  const verseText = row.findAll(
+    n =>
+      n.type === 'Text' &&
+      !!StyleSheet.flatten(n.props.style as TextStyle)?.fontSize,
+  )[0];
+  return StyleSheet.flatten(verseText.props.style as TextStyle)?.color as
+    string | undefined;
+}
 
 beforeEach(async () => {
   await AsyncStorage.clear();
   mockWithCompanion = false;
+  mockHighlights = [];
   mockGetChapter.mockClear();
   mockSpeak.mockClear();
   engine = null;
@@ -488,4 +509,46 @@ describe('R9-794 — the words of Jesus keep their red under the karaoke word', 
       r.unmount();
     },
   );
+});
+
+// Over a user highlight the lit row keeps `onHighlight`, as before R9-794:
+// red on a swatch measured 1.07 to 2.63:1 on the dark themes (night red on
+// yellow 2.45), under 4.5:1 on 3 to 6 of the 8 swatches on the light ones
+// (revisor revL2, S202; dL3 probe). The row at rest is not changed here.
+describe('R9-794 — on a user highlight the lit row keeps the highlight ink', () => {
+  it.each([
+    ['night', NIGHT],
+    ['paper', PAPER],
+  ] as const)(
+    '%s: Juan 3:11 highlighted, «De» lit: no red, all in onHighlight',
+    async (theme, palette) => {
+      await AsyncStorage.setItem(
+        '@reader_preferences',
+        JSON.stringify({theme, sepiaGrandfathered: true}),
+      );
+      mockHighlights = [{verse: 11, color: YELLOW}];
+      const r = await voice(11);
+      boundaryAt(0);
+      const row = rowOf(r, textOf(11));
+      expect(litWord(row)).toBe('De');
+      expect(rowInk(row)).toBe(palette.onHighlight);
+      expect(inkIn(row, palette.redLetter)).toBe('');
+      r.unmount();
+    },
+  );
+
+  it('control: night, the same row without a highlight stays red around «De»', async () => {
+    await AsyncStorage.setItem(
+      '@reader_preferences',
+      JSON.stringify({theme: 'night', sepiaGrandfathered: true}),
+    );
+    mockHighlights = [{verse: 12, color: YELLOW}];
+    const r = await voice(11);
+    boundaryAt(0);
+    const row = rowOf(r, textOf(11));
+    expect(litWord(row)).toBe('De');
+    expect(rowInk(row)).toBe(NIGHT.text);
+    expect(inkIn(row, NIGHT.redLetter)).toBe(textOf(11).slice(2));
+    r.unmount();
+  });
 });
