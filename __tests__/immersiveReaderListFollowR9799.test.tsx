@@ -489,4 +489,27 @@ describe('R9-799 — the edges of the list follow', () => {
     expect(immersiveAt(r)).toBe('23 / 35');
     r.unmount();
   });
+
+  // revA #2 (Q3), DECIDED by the orchestrator (S202): with a list, the
+  // immersive's «Siguiente» moves the screen only (the voice is not bound),
+  // and the next spoken verse of this chapter brings it back — what the
+  // reader already does with a list (its auto-scroll to the spoken row).
+  // Pinned so that a change here is made knowingly.
+  it('decided (revA Q3): «Siguiente» twice (18/36), then 3:17 sounds → back to 17/36', async () => {
+    const r = await openJuan3();
+    await playQueue(r, [juan(16), juan(17), rom], 0, 'playlist');
+    await openImmersive(r);
+    fireEvent.press(r.getAllByLabelText(t.verse.nextVerse)[0]);
+    await wait(400);
+    fireEvent.press(r.getAllByLabelText(t.verse.nextVerse)[0]);
+    await wait(400);
+    await settle(r);
+    expect(immersiveAt(r)).toBe('18 / 36');
+    expect(engineRef()).toBe('Juan 3:16');
+
+    await nextVerseSounds(r);
+    expect(engineRef()).toBe('Juan 3:17');
+    expect(immersiveAt(r)).toBe('17 / 36');
+    r.unmount();
+  });
 });
