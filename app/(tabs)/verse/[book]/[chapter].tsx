@@ -195,6 +195,7 @@ export default function VerseReadingScreen() {
     state: audioState,
     isVisible: isAudioVisible,
     verses: audioEngineVerses,
+    queueInfo: audioQueueInfo,
     readerFollowsAudio,
   } = useAudioPlayer();
   const {isPremium} = usePremium();
@@ -1461,6 +1462,10 @@ export default function VerseReadingScreen() {
     ) {
       return;
     }
+    // A LIST is the user's own queue (R9-771): its first verse can be in this
+    // chapter ([Juan 3:16, Romanos 8:28]), which reads as "bound", but loading
+    // the chapter would replace it. Leave a playing list alone.
+    if (audioQueueInfo.mode === 'playlist') return;
     const syncKey = `${displayedLocation?.bookId}/${chapterNum}/${selectedVersion.id}`;
     if (audioVersionResyncRef.current === syncKey) return;
     audioVersionResyncRef.current = syncKey;
@@ -1498,6 +1503,7 @@ export default function VerseReadingScreen() {
     audioState.isPlaying,
     audioState.currentVerseIndex,
     audioEngineVerses,
+    audioQueueInfo,
     chapterNum,
     displayedLocation?.bookId,
     loadAudioChapter,
