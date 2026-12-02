@@ -47,31 +47,38 @@ var mockState: {version: Version; params: {book: string; chapter: string}} = {
   params: {book: 'Juan', chapter: '3'},
 };
 
-// Juan 3: 36 verses in both versions (WEB without `mockWebMissing`, if set).
-// Romanos 14 and 16 as `bible-seed.db` numbers them: RVR1960 1-23 and 1-27,
-// WEB 1-26 and 1-24.
+// Juan 3: 36 verses in both versions (WEB without the `mockWebMissing`
+// numbers: a version that omits verses, as WEB Hechos 8:37 or BSB Marcos
+// 9:44 and 9:46). Romanos 14 and 16 as `bible-seed.db` numbers them:
+// RVR1960 1-23 and 1-27, WEB 1-26 and 1-24.
 // eslint-disable-next-line no-var
-var mockWebMissing: number | null = null;
+var mockWebMissing: number[] = [];
 const ROMANS_LAST: Record<number, Record<string, number>> = {
   14: {RVR1960: 23, WEB: 26},
   16: {RVR1960: 27, WEB: 24},
 };
+/** The verse numbers `version` has in `bookId chapter`. */
+const mockNumbers = (bookId: number, chapter: number, version: string) => {
+  const romans = bookId === 45;
+  const last = romans ? (ROMANS_LAST[chapter]?.[version] ?? 30) : 36;
+  const web = version === 'WEB';
+  return Array.from({length: last}, (_, i) => i + 1).filter(
+    v => !(web && !romans && mockWebMissing.includes(v)),
+  );
+};
 const mockGetChapter = jest.fn(
   async (bookId: number, chapter: number, version: string) => {
     const romans = bookId === 45;
-    const last = romans ? (ROMANS_LAST[chapter]?.[version] ?? 30) : 36;
     const web = version === 'WEB';
-    return Array.from({length: last}, (_, i) => i + 1)
-      .filter(v => !(web && !romans && v === mockWebMissing))
-      .map(v => ({
-        id: v,
-        bookNumber: bookId,
-        book: romans ? (web ? 'Romans' : 'Romanos') : web ? 'John' : 'Juan',
-        chapter,
-        verse: v,
-        text: (web ? 'web ' : 'rvr ') + v,
-        version,
-      }));
+    return mockNumbers(bookId, chapter, version).map(v => ({
+      id: v,
+      bookNumber: bookId,
+      book: romans ? (web ? 'Romans' : 'Romanos') : web ? 'John' : 'Juan',
+      chapter,
+      verse: v,
+      text: (web ? 'web ' : 'rvr ') + v,
+      version,
+    }));
   },
 );
 
@@ -190,6 +197,8 @@ jest.mock('@lib/database', () => ({
   default: {
     initialize: jest.fn(async () => {}),
     getChapter: (b: number, c: number, v: string) => mockGetChapter(b, c, v),
+    getChapterVerseCount: async (b: number, c: number, v: string) =>
+      mockNumbers(b, c, v).length,
     updateReadingProgress: jest.fn(async () => {}),
     getNoteForVerse: jest.fn(async () => null),
     getNotesForChapter: jest.fn(async () => []),
@@ -310,7 +319,7 @@ const engineRef = () => {
 beforeEach(async () => {
   await AsyncStorage.clear();
   mockState = {version: RVR, params: {book: 'Juan', chapter: '3'}};
-  mockWebMissing = null;
+  mockWebMissing = [];
   mockGetChapter.mockClear();
   mockSpeak.mockClear();
   engine = null;
@@ -440,8 +449,8 @@ describe('R9-771 — the version re-sync leaves a playing list alone', () => {
   const refs = () =>
     engine!.verses.map(v => `${v.book} ${v.chapter}:${v.verse}`);
 
-  // Each list below fails exactly ONE clause of "this chapter whole" and
-  // stays a list after the switch (revisor revL, S200).
+  // Each list below is not "this chapter whole" and stays a list after the
+  // switch (revisor revL, S200; the R9-783 ones, revisor revL3).
   it.each([
     ['Juan 3:1-10 (ends far short of the last verse)', run('Juan', 3, 1, 10)],
     ['Juan 3:20-36 (does not start at verse 1)', run('Juan', 3, 20, 36)],
@@ -468,6 +477,31 @@ describe('R9-771 — the version re-sync leaves a playing list alone', () => {
     [
       'Juan 3:1-35 + Hechos 3:36 (same chapter number, another book)',
       [...run('Juan', 3, 1, 35), ...run('Hechos', 3, 36, 36)],
+    ],
+    // R9-783: the contiguity rule ("+1 or +2", "three short of the end")
+    // took these for Juan 3 whole and replaced them with the chapter.
+    ['Juan 3:1-33 (R9-783)', run('Juan', 3, 1, 33)],
+    [
+      'Juan 3:1, 3, …, 35 (R9-783)',
+      run('Juan', 3, 1, 35).filter(v => v.verse % 2 === 1),
+    ],
+    [
+      'Juan 3:1, 3, …, 33 (R9-783)',
+      run('Juan', 3, 1, 33).filter(v => v.verse % 2 === 1),
+    ],
+    [
+      'Juan 3 without 3:10 and 3:20 (R9-783)',
+      run('Juan', 3, 1, 36).filter(v => v.verse !== 10 && v.verse !== 20),
+    ],
+    ['Juan 3:1-35 (one short of the end)', run('Juan', 3, 1, 35)],
+    [
+      'Juan 3:1-35 + Juan 3:35 again (36 entries, one repeated)',
+      [...run('Juan', 3, 1, 35), ...run('Juan', 3, 35, 35)],
+    ],
+    // The borders of 0ecf3911 (and the base rule): alternates to 31.
+    [
+      'Juan 3:1, 3, …, 31',
+      run('Juan', 3, 1, 31).filter(v => v.verse % 2 === 1),
     ],
   ])('%s stays the list', async (_label, list) => {
     const r = await openOn(RVR);
@@ -501,10 +535,33 @@ describe('R9-771 — the version re-sync leaves a playing list alone', () => {
     },
   );
 
+  // A plan day of ANOTHER chapter is not this one, even whole: WEB Romans 14
+  // on 14:24 (the doxology, RVR1960 Romanos 16:25) under a reader of Romanos
+  // 16 that switches to RVR1960 keeps the list (R9-772 lets it reach the
+  // list check; R9-783 keeps the chapter clause).
+  it('a plan day of WEB Romans 14 on 14:24, reader of Romanos 16 to RVR1960: the list stays', async () => {
+    mockState.params = {book: 'Romanos', chapter: '14'};
+    const r = await openOn(WEB);
+    await playList(r, run('Romans', 14, 1, 26), 23);
+    expect(engineRef()).toBe('Romans 14:24');
+    mockState.params = {book: 'Romanos', chapter: '16'};
+    await settle(r);
+    await waitFor(() =>
+      expect(mockGetChapter).toHaveBeenCalledWith(45, 16, 'WEB'),
+    );
+    await settle(r);
+
+    await switchTo(r, RVR);
+    expect(engine!.queueInfo).toEqual({mode: 'playlist', label: 'Día 1'});
+    expect(engine!.state.contentVersionId).toBe('WEB');
+    expect(engineRef()).toBe('Romans 14:24');
+    r.unmount();
+  });
+
   // A version can omit a verse (WEB has no Hechos 8:37 in `bible-seed.db`):
   // a plan day built in WEB jumps a number and is still the chapter whole.
   it('a plan day of Juan 3 built in WEB without 3:20 follows RVR1960', async () => {
-    mockWebMissing = 20;
+    mockWebMissing = [20];
     const r = await openOn(WEB);
     const day = run('John', 3, 1, 36).filter(v => v.verse !== 20);
     await playList(r, day, 24);
@@ -513,6 +570,38 @@ describe('R9-771 — the version re-sync leaves a playing list alone', () => {
     await switchTo(r, RVR);
     expect(engine!.state.contentVersionId).toBe('RVR1960');
     expect(engineRef()).toBe('Juan 3:26');
+    r.unmount();
+  });
+
+  // R9-783: two omissions in one chapter are real (BSB has no Marcos 9:44
+  // nor 9:46, `scripts/build-translation-packs.js`): a plan day built there
+  // is the chapter whole, though its numbers look like "Juan 3 without 3:10
+  // and 3:20" (a list) — only the list's own version can tell.
+  it('a plan day of Juan 3 built in WEB without 3:10 and 3:20 follows RVR1960', async () => {
+    mockWebMissing = [10, 20];
+    const r = await openOn(WEB);
+    const day = run('John', 3, 1, 36).filter(
+      v => v.verse !== 10 && v.verse !== 20,
+    );
+    await playList(r, day, 22);
+    expect(engineRef()).toBe('John 3:25');
+
+    await switchTo(r, RVR);
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
+    expect(engineRef()).toBe('Juan 3:25');
+    r.unmount();
+  });
+
+  // The other way (the real Hechos 8:37 direction): a plan day built in
+  // RVR1960, into a WEB that omits a verse, is still the chapter whole.
+  it('a plan day of Juan 3 built in RVR1960 follows a WEB without 3:20', async () => {
+    mockWebMissing = [20];
+    const r = await openOn(RVR);
+    await playList(r, run('Juan', 3, 1, 36), 25);
+
+    await switchTo(r, WEB);
+    expect(engine!.state.contentVersionId).toBe('WEB');
+    expect(engineRef()).toBe('John 3:26');
     r.unmount();
   });
 });
