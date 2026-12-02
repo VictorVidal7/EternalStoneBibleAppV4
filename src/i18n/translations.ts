@@ -9343,7 +9343,7 @@ export const translations = {
       missingText: 'Verse unavailable',
       finishedTitle: 'Christ, the center of it all',
       finishedBody:
-        'You have walked the thread that unites all of Scripture in Him. Search the Scriptures… they are the ones that testify of Me (John 5:39).',
+        'You have walked the thread that unites all of Scripture in Him. You search the Scriptures, because you think that in them you have eternal life; and these are they which testify about me (John 5:39).',
       whyTitle: 'Why it matters',
       whyBody:
         'That Scripture announced these things centuries beforehand and they were fulfilled in Jesus is no accident: it shows that God rules history and keeps His word. The Lord Himself "explained to them in all the Scriptures the things concerning himself" (Luke 24:27, 44) and invites us to search them, for "these are they which testify about me" (John 5:39). This is not about counting odds, but about humbly worshiping the faithful God who keeps His promises in Christ.',

@@ -2276,4 +2276,102 @@ describe('R9-789 — versículos fijos de la interfaz: el literal de RVR1960 (es
       .map(e => `${e.where}|${e.lang}|${e.quote}`);
     expect(notLiteral).toEqual([]);
   });
+
+  /**
+   * S202, carril dC7 — decisión de Victor (2026-12-02): la regla extendida
+   * queda. En las claves de abajo, cada «(Libro c:v)» pegado a un texto hace
+   * de ese texto una cita: el literal de RVR1960 (es) o WEB (en). El texto
+   * pegado es lo que está entre comillas justo antes de la referencia o, sin
+   * comillas, la frase que la precede. Un recorte se marca con «...» o «…»:
+   * cada trozo, estricto como arriba y en el orden del versículo. Toda
+   * referencia de estas claves entra: una que no se deja leer hace caer la
+   * prueba.
+   */
+  describe('S202 — las referencias pegadas a un texto en el Hilo profético', () => {
+    const KEYS = (
+      lang: 'es' | 'en',
+    ): readonly (readonly [string, string])[] => {
+      const t = translations[lang];
+      return [['prophecies.finishedBody', t.prophecies.finishedBody]];
+    };
+    const OPENER: Readonly<Record<string, string>> = {
+      '»': '«',
+      '”': '“',
+      '"': '"',
+    };
+    /** Each «(… c:v …)» of a text, with the text pegged to it. */
+    const pegged = (text: string) =>
+      [...text.matchAll(/ \(([^()]*\d+:\d+[^()]*)\)/gu)].map(m => {
+        const before = text.slice(0, m.index);
+        const close = before[before.length - 1];
+        if (OPENER[close]) {
+          const open = before.lastIndexOf(OPENER[close], before.length - 2);
+          return {ref: m[1], quote: before.slice(open + 1, -1)};
+        }
+        // A sentence ends at . ! ? before a space; «...» does not end one.
+        const ends = [...before.matchAll(/(?<!\.)[.!?]["”»]?\s+/gu)];
+        const last = ends[ends.length - 1];
+        const from = last ? (last.index ?? 0) + last[0].length : 0;
+        return {ref: m[1], quote: before.slice(from)};
+      });
+    /** Every piece of the cut quote, strict and in the verse's order. */
+    const literalByPieces = (quote: string, verseText: string) => {
+      let from = 0;
+      return quote
+        .split(/\.\.\.|…/u)
+        .map(p => p.trim().replace(/[.,;:]+$/u, ''))
+        .filter(Boolean)
+        .every(p => {
+          if (!strictLiteral(p, verseText)) return false;
+          const at = verseText.includes(p, from)
+            ? verseText.indexOf(p, from)
+            : verseText.indexOf(p.slice(1), from);
+          if (at < from) return false;
+          from = at + 1;
+          return true;
+        });
+    };
+    const notLiteral = (lang: 'es' | 'en', text: string) =>
+      pegged(text).filter(({ref, quote}) => {
+        const [b, c, v] = parseRef(ref);
+        return !literalByPieces(quote, verse(VERSION[lang], b, c, v));
+      });
+
+    it('control: encuentra Juan 5:39 pegado a su texto en `finishedBody`, en los dos idiomas', () => {
+      for (const lang of ['es', 'en'] as const) {
+        const found = KEYS(lang).flatMap(([, text]) => pegged(text));
+        expect(found.map(p => parseRef(p.ref))).toEqual([[43, 5, 39]]);
+        expect(found[0].quote.length).toBeGreaterThan(20);
+      }
+    });
+
+    it('control: el texto viejo en inglés y una palabra cambiada no pasan; el recorte de RVR1960, sí', () => {
+      const en = translations.en.prophecies.finishedBody;
+      expect(notLiteral('en', en)).toEqual([]);
+      expect(
+        notLiteral(
+          'en',
+          'In Him. Search the Scriptures… they are the ones that testify of Me (John 5:39).',
+        ),
+      ).toHaveLength(1);
+      expect(
+        notLiteral('en', en.replace('You search', 'You study')),
+      ).toHaveLength(1);
+      const es = translations.es.prophecies.finishedBody;
+      expect(es).toMatch(/…/u);
+      expect(notLiteral('es', es)).toEqual([]);
+      expect(
+        notLiteral('es', es.replace('dan testimonio', 'dan fe')),
+      ).toHaveLength(1);
+    });
+
+    it('cada referencia pegada a un texto en esas claves: el texto es el literal', () => {
+      const bad = (['es', 'en'] as const).flatMap(lang =>
+        KEYS(lang).flatMap(([where, text]) =>
+          notLiteral(lang, text).map(p => `${where}|${lang}|${p.quote}`),
+        ),
+      );
+      expect(bad).toEqual([]);
+    });
+  });
 });
