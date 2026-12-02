@@ -1558,9 +1558,12 @@ export default function VerseReadingScreen() {
     () => chapterLocationFromVerse(audioEngineVerses[0]),
     [audioEngineVerses],
   );
-  // The engine voices THIS chapter — gates the per-verse "being read"
-  // highlight (and the Sprint 76 karaoke) so an ∞-advanced engine on the
-  // next chapter never lights a phantom verse here.
+  // The engine's queue STARTS in this chapter (its first verse is here). Read
+  // by the version re-sync (with R9-771's list guard) and by the immersive's
+  // "engine narrating elsewhere" test. Not the "being read" row, its karaoke,
+  // the auto-scroll or the audio spotlight: those follow
+  // `audioReaderRowIndex`, since a list ([Juan 3:16, Romanos 8:28]) starts
+  // here without its index being this chapter's row.
   const audioBoundToReader = sameChapterLocation(
     displayedLocation,
     audioEngineLocation,
@@ -1969,6 +1972,7 @@ export default function VerseReadingScreen() {
         audioIsPlaying: audioState.isPlaying,
         isAudioVisible,
         engineVerseIndex: audioState.currentVerseIndex,
+        readerRowIndex: audioReaderRowIndex,
         versionAbbr: selectedVersion.abbreviation,
       }),
     );

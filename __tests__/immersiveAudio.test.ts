@@ -236,6 +236,7 @@ describe('resolveImmersiveOpen (#7 part 2 — engine on a DIFFERENT chapter)', (
       audioIsPlaying: true,
       isAudioVisible: true,
       engineVerseIndex: 2,
+      readerRowIndex: 2,
       versionAbbr: 'RVR1960',
     });
     expect(result.verses).toBe(readerVerses);
@@ -250,6 +251,7 @@ describe('resolveImmersiveOpen (#7 part 2 — engine on a DIFFERENT chapter)', (
       audioIsPlaying: true,
       isAudioVisible: true,
       engineVerseIndex: 3,
+      readerRowIndex: -1,
       versionAbbr: 'RVR1960',
     });
     expect(result.verses).toEqual(
@@ -266,6 +268,7 @@ describe('resolveImmersiveOpen (#7 part 2 — engine on a DIFFERENT chapter)', (
       audioIsPlaying: false,
       isAudioVisible: true,
       engineVerseIndex: 3,
+      readerRowIndex: -1,
       versionAbbr: 'RVR1960',
     });
     expect(result.verses).toBe(readerVerses);
@@ -280,6 +283,7 @@ describe('resolveImmersiveOpen (#7 part 2 — engine on a DIFFERENT chapter)', (
       audioIsPlaying: false,
       isAudioVisible: false,
       engineVerseIndex: 0,
+      readerRowIndex: -1,
       versionAbbr: 'RVR1960',
     });
     expect(result.verses).toBe(readerVerses);
@@ -294,6 +298,7 @@ describe('resolveImmersiveOpen (#7 part 2 — engine on a DIFFERENT chapter)', (
       audioIsPlaying: true,
       isAudioVisible: false,
       engineVerseIndex: 3,
+      readerRowIndex: -1,
       versionAbbr: 'RVR1960',
     });
     expect(result.verses).toBe(readerVerses);
@@ -308,8 +313,57 @@ describe('resolveImmersiveOpen (#7 part 2 — engine on a DIFFERENT chapter)', (
       audioIsPlaying: true,
       isAudioVisible: true,
       engineVerseIndex: 999,
+      readerRowIndex: -1,
       versionAbbr: 'RVR1960',
     });
     expect(result.startIndex).toBe(elsewhereEngineVerses.length - 1);
+  });
+
+  // A LIST that starts here ([Juan 3:1, Romanos 8:28]) reads as bound, but
+  // its index is not this chapter's row (revL3 #1): the reader's row wins.
+  const listEngineVerses = [av('Juan', 3, 1), av('Romanos', 8, 28)];
+
+  it('opens on the reader row, not the engine index, when a list is bound', () => {
+    const result = resolveImmersiveOpen({
+      readerVerses,
+      audioEngineVerses: listEngineVerses,
+      audioBoundToReader: true,
+      audioIsPlaying: true,
+      isAudioVisible: true,
+      engineVerseIndex: 0,
+      readerRowIndex: 2,
+      versionAbbr: 'RVR1960',
+    });
+    expect(result.verses).toBe(readerVerses);
+    expect(result.startIndex).toBe(2);
+  });
+
+  it('opens at the top when the reader marks no row (the list speaks elsewhere)', () => {
+    const result = resolveImmersiveOpen({
+      readerVerses,
+      audioEngineVerses: listEngineVerses,
+      audioBoundToReader: true,
+      audioIsPlaying: true,
+      isAudioVisible: true,
+      engineVerseIndex: 1,
+      readerRowIndex: -1,
+      versionAbbr: 'RVR1960',
+    });
+    expect(result.verses).toBe(readerVerses);
+    expect(result.startIndex).toBe(0);
+  });
+
+  it('clamps a reader row past the end of the reader chapter', () => {
+    const result = resolveImmersiveOpen({
+      readerVerses,
+      audioEngineVerses: readerVerses.map(v => av(v.book, v.chapter, v.verse)),
+      audioBoundToReader: true,
+      audioIsPlaying: true,
+      isAudioVisible: true,
+      engineVerseIndex: 7,
+      readerRowIndex: 7,
+      versionAbbr: 'RVR1960',
+    });
+    expect(result.startIndex).toBe(readerVerses.length - 1);
   });
 });
