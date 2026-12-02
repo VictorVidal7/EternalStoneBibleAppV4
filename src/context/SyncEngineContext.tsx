@@ -94,12 +94,12 @@ export const SyncEngineProvider: React.FC<SyncEngineProviderProps> = ({
       // highlights listeners stayed open for the account, and its queue
       // writes went over the new engine's (see `SyncEngine.dispose`).
       // If the new tree mounted first, its engine is the instance already (set
-      // at its mount; it reads the disk later, in `start()`, once auth has a
-      // user): this one writes nothing more, not even the stamps of a push in
-      // flight, and the instance stays. Before a newer engine exists, this one
-      // still writes the queue (see `SyncEngine.disposed`).
+      // at its mount) and stays. This one still writes the queue until the
+      // newer engine read the disk (in its `start()`, once auth has a user);
+      // after that it writes nothing, and a write that reaches it goes to
+      // that engine (see `SyncEngine.mounted`).
       const superseded = getSyncEngine() !== engine;
-      engine.dispose(superseded);
+      engine.dispose();
       if (!superseded) setSyncEngine(null);
     };
   }, [engine]);

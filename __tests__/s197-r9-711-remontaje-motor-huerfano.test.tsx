@@ -23,8 +23,8 @@ type L = {
   off: boolean;
 };
 const mockListeners: L[] = [];
-// Cada push del motor (doc.set); una prueba puede retenerlo.
-let mockSet: () => Promise<void> = async () => {};
+// Cada push del motor (doc.set, con el id del doc); una prueba puede retenerlo.
+let mockSet: (id: string) => Promise<void> = async () => {};
 jest.mock('../src/lib/sync/firestore', () => {
   const query = (path: string): Record<string, unknown> => {
     const q: Record<string, unknown> = {
@@ -44,7 +44,7 @@ jest.mock('../src/lib/sync/firestore', () => {
       },
       get: async () => ({docs: [], docChanges: () => [], size: 0}),
       doc: (id: string) => ({
-        set: () => mockSet(),
+        set: () => mockSet(id),
         get: async () => ({exists: false, id, data: () => undefined}),
         delete: async () => {},
       }),
@@ -219,9 +219,31 @@ beforeEach(async () => {
   mockCurrentUser = {uid: ANA, isAnonymous: false};
 });
 
+const getItemMock = AsyncStorage.getItem as jest.Mock;
+const realGetItem = getItemMock.getMockImplementation()!;
+
 afterEach(() => {
+  getItemMock.mockImplementation(realGetItem);
   for (const e of engines.splice(0)) e.stop();
 });
+
+/** Retiene la próxima lectura de `key` hasta `release()`. Lee el disco al
+ *  pedirla, como AsyncStorage (corre sus llamadas en orden): una escritura
+ *  posterior no entra en lo que devuelve. */
+function holdNextRead(key: string) {
+  let release!: () => void;
+  const gate = new Promise<void>(r => {
+    release = r;
+  });
+  const state = {issued: false, release: () => release()};
+  getItemMock.mockImplementation((k: string, ...rest: unknown[]) => {
+    const read = realGetItem(k, ...rest) as Promise<string | null>;
+    if (k !== key || state.issued) return read;
+    state.issued = true;
+    return gate.then(() => read);
+  });
+  return state;
+}
 
 /** El primer push queda en vuelo hasta `release()`; los demás no vuelven
  *  nunca (así la cola del motor nuevo se queda en disco). */
@@ -566,7 +588,11 @@ it('R9-761 P1b: una edición que llega al motor del árbol desmontado con el nue
 });
 
 it('R9-761 control: un motor creado y nunca montado (un render que React tiró) no calla al motor vivo, ni aunque lea el disco', async () => {
-  mockSet = () => new Promise<void>(() => {});
+  const pushed: string[] = [];
+  mockSet = id => {
+    pushed.push(id);
+    return new Promise<void>(() => {});
+  };
   const first = render(fullTree());
   await authEvent(mockCurrentUser);
   await settle();
@@ -585,8 +611,204 @@ it('R9-761 control: un motor creado y nunca montado (un render que React tiró) 
     live.queueWrite('favorites', 'fav-viva', {id: 'fav-viva', updatedAt: 8000});
   });
   await settle();
-  expect({instance: getSyncEngine() === live, disk: await queuedIds()}).toEqual(
-    {instance: true, disk: ['fav-viva']},
-  );
+  // R9-761 (S200) — y la sube él: no la reenvía al motor tirado (parado).
+  expect({
+    instance: getSyncEngine() === live,
+    disk: await queuedIds(),
+    pushed: pushed.includes('fav-viva'),
+  }).toEqual({instance: true, disk: ['fav-viva'], pushed: true});
   first.unmount();
+});
+
+it('R9-761 control: el árbol nuevo montado sin sesión (no leyó la cola) no calla al viejo montado: su edición llega al disco y él la sube ya', async () => {
+  const pushed: string[] = [];
+  mockSet = id => {
+    pushed.push(id);
+    return new Promise<void>(() => {});
+  };
+  const first = render(fullTree());
+  await authEvent(mockCurrentUser);
+  await settle();
+  const oldEngine = app.engine!;
+  engines.push(oldEngine);
+  mockAuthListeners.length = 0;
+  mockCurrentUser = null;
+  const second = render(fullTree());
+  await settle();
+  const newEngine = app.engine!;
+  engines.push(newEngine);
+  act(() => {
+    oldEngine.queueWrite('favorites', 'fav-antes', {
+      id: 'fav-antes',
+      updatedAt: 7500,
+    });
+  });
+  await settle();
+  expect({
+    distintos: newEngine !== oldEngine,
+    disk: await queuedIds(),
+    pushed: pushed.includes('fav-antes'),
+  }).toEqual({distintos: true, disk: ['fav-antes'], pushed: true});
+  first.unmount();
+  second.unmount();
+});
+
+// R9-761, el resto (S200, carril Q) — con un motor más nuevo que ya leyó la
+// cola, el viejo no la escribe; lo que le llegaba quedaba en su memoria.
+
+it('R9-761 P1b: una edición que llega al motor del árbol desmontado con el nuevo ya arrancado (leyó el disco) llega al disco y el motor nuevo la sube', async () => {
+  mockSet = () => new Promise<void>(() => {});
+  const first = render(fullTree());
+  await authEvent(mockCurrentUser);
+  await settle();
+  // La pantalla del capítulo: `const engine = getSyncEngine()` y un await.
+  const captured = getSyncEngine()!;
+  engines.push(captured);
+  const {second, newEngine} = await secondTreeQueuesWrite();
+  first.unmount();
+  await settle();
+  act(() => {
+    captured.queueWrite('favorites', 'fav-tarde', {
+      id: 'fav-tarde',
+      updatedAt: 3000,
+    });
+  });
+  await settle();
+  // Pre-fix: disco [fav-nueva], 1 pendiente en el nuevo, y fav-tarde solo en
+  // la memoria del viejo (parado: no la subía nadie). En la cola del nuevo,
+  // su flush la sube (aquí espera el push de fav-nueva, que no vuelve).
+  expect({
+    disk: await queuedIds(),
+    pending: newEngine.getState().pendingWrites,
+  }).toEqual({disk: ['fav-nueva', 'fav-tarde'], pending: 2});
+  second.unmount();
+});
+
+it('R9-761 (revS #1): el árbol nuevo encola, lee la cola y se desmonta con el viejo montado: la edición del viejo llega al disco sin sacar la del nuevo, y el viejo la sube', async () => {
+  const pushed: string[] = [];
+  mockSet = id => {
+    pushed.push(id);
+    return new Promise<void>(() => {});
+  };
+  const first = render(fullTree());
+  await authEvent(mockCurrentUser);
+  await settle();
+  const oldEngine = app.engine!;
+  engines.push(oldEngine);
+  const {second, newEngine} = await secondTreeQueuesWrite();
+  second.unmount();
+  await settle();
+  // MemoryDeckContext: el `engine` de `useSyncEngine()` del árbol viejo.
+  act(() => {
+    oldEngine.queueWrite('favorites', 'fav-del-viejo', {
+      id: 'fav-del-viejo',
+      updatedAt: 9000,
+    });
+  });
+  await settle();
+  // Pre-fix: disco [fav-nueva]: la edición del viejo quedaba en su memoria
+  // (subía con red; sin red, una muerte la perdía).
+  expect({
+    distintos: newEngine !== oldEngine,
+    disk: await queuedIds(),
+    pushedByOld: pushed.filter(id => id === 'fav-del-viejo').length,
+  }).toEqual({
+    distintos: true,
+    disk: ['fav-nueva', 'fav-del-viejo'],
+    pushedByOld: 1,
+  });
+  first.unmount();
+});
+
+it('R9-761: el lector se anota cuando la lectura de la cola SALE: una edición al viejo mientras la lectura del nuevo está en camino llega al disco', async () => {
+  mockSet = () => new Promise<void>(() => {});
+  const first = render(fullTree());
+  await authEvent(mockCurrentUser);
+  await settle();
+  const oldEngine = app.engine!;
+  engines.push(oldEngine);
+  const read = holdNextRead(QUEUE_KEY);
+  const second = render(fullTree());
+  await authEvent(mockCurrentUser);
+  await settle();
+  const newEngine = app.engine!;
+  engines.push(newEngine);
+  const issued = read.issued; // CONTROL: la lectura del nuevo salió
+  act(() => {
+    oldEngine.queueWrite('favorites', 'fav-ventana', {
+      id: 'fav-ventana',
+      updatedAt: 4000,
+    });
+  });
+  await settle();
+  await act(async () => {
+    read.release();
+  });
+  await settle();
+  act(() => {
+    newEngine.queueWrite('favorites', 'fav-despues', {
+      id: 'fav-despues',
+      updatedAt: 5000,
+    });
+  });
+  await settle();
+  // Anotado al VOLVER la lectura, el viejo escribía fav-ventana detrás de
+  // ella (el nuevo no la veía), y la escritura siguiente del nuevo la sacaba.
+  expect({issued, disk: await queuedIds()}).toEqual({
+    issued: true,
+    disk: ['fav-ventana', 'fav-despues'],
+  });
+  first.unmount();
+  second.unmount();
+});
+
+it('R9-761: una edición sin sesión que espera al dueño del almacén mientras el motor nuevo lee la cola llega al disco', async () => {
+  mockSet = () => new Promise<void>(() => {});
+  await AsyncStorage.setItem('@local_store_owner_uid', ANA);
+  // Arranque en frío sin sesión: el motor viejo nunca arrancó.
+  const ana = mockCurrentUser;
+  mockCurrentUser = null;
+  const first = render(fullTree());
+  await settle();
+  const oldEngine = app.engine!;
+  engines.push(oldEngine);
+  mockAuthListeners.length = 0;
+  // El viejo lee el dueño (`loadStoreOwner`) y la escritura espera.
+  const owner = holdNextRead('@local_store_owner_uid:claiming');
+  act(() => {
+    oldEngine.queueWrite('favorites', 'fav-sin-sesion', {
+      id: 'fav-sin-sesion',
+      updatedAt: 6000,
+    });
+    // `queueWrites` (el pliegue de las notas) espera en la misma cadena.
+    oldEngine.queueWrites([
+      {
+        collection: 'favorites',
+        id: 'fav-lote',
+        data: {id: 'fav-lote', updatedAt: 6100},
+      },
+    ]);
+  });
+  await settle();
+  const second = render(fullTree());
+  await authEvent(ana);
+  await settle();
+  const newEngine = app.engine!;
+  engines.push(newEngine);
+  const control = {
+    issued: owner.issued,
+    newUid: newEngine.getActiveUid(),
+    distintos: newEngine !== oldEngine,
+  };
+  await act(async () => {
+    owner.release();
+  });
+  await settle();
+  // Pre-fix: la escritura aplazada entraba en la cola del viejo, callado.
+  expect({control, disk: await queuedIds()}).toEqual({
+    control: {issued: true, newUid: ANA, distintos: true},
+    disk: ['fav-sin-sesion', 'fav-lote'],
+  });
+  first.unmount();
+  second.unmount();
 });
