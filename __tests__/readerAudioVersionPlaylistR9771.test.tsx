@@ -47,18 +47,32 @@ var mockState: {version: Version; params: {book: string; chapter: string}} = {
   params: {book: 'Juan', chapter: '3'},
 };
 
-// Juan 3: 36 verses in both versions.
+// Juan 3: 36 verses in both versions (WEB without `mockWebMissing`, if set).
+// Romanos 14 and 16 as `bible-seed.db` numbers them: RVR1960 1-23 and 1-27,
+// WEB 1-26 and 1-24.
+// eslint-disable-next-line no-var
+var mockWebMissing: number | null = null;
+const ROMANS_LAST: Record<number, Record<string, number>> = {
+  14: {RVR1960: 23, WEB: 26},
+  16: {RVR1960: 27, WEB: 24},
+};
 const mockGetChapter = jest.fn(
-  async (bookId: number, chapter: number, version: string) =>
-    Array.from({length: 36}, (_, i) => i + 1).map(v => ({
-      id: v,
-      bookNumber: bookId,
-      book: version === 'WEB' ? 'John' : 'Juan',
-      chapter,
-      verse: v,
-      text: (version === 'WEB' ? 'web ' : 'rvr ') + v,
-      version,
-    })),
+  async (bookId: number, chapter: number, version: string) => {
+    const romans = bookId === 45;
+    const last = romans ? (ROMANS_LAST[chapter]?.[version] ?? 30) : 36;
+    const web = version === 'WEB';
+    return Array.from({length: last}, (_, i) => i + 1)
+      .filter(v => !(web && !romans && v === mockWebMissing))
+      .map(v => ({
+        id: v,
+        bookNumber: bookId,
+        book: romans ? (web ? 'Romans' : 'Romanos') : web ? 'John' : 'Juan',
+        chapter,
+        verse: v,
+        text: (web ? 'web ' : 'rvr ') + v,
+        version,
+      }));
+  },
 );
 
 jest.mock('expo-speech', () => ({
@@ -260,12 +274,18 @@ async function letItSpeak() {
   });
 }
 
+/** [bookId, chapter] of the chapter on screen (Juan = 43, Romanos = 45). */
+const shown = (): [number, number] => [
+  mockState.params.book === 'Romanos' ? 45 : 43,
+  Number(mockState.params.chapter),
+];
+
 async function openOn(version: Version) {
   mockState.version = version;
   const r = render(tree());
   await settle(r);
   await waitFor(() =>
-    expect(mockGetChapter).toHaveBeenCalledWith(43, 3, version.id),
+    expect(mockGetChapter).toHaveBeenCalledWith(...shown(), version.id),
   );
   await settle(r);
   return r;
@@ -275,7 +295,7 @@ async function switchTo(r: ReturnType<typeof render>, version: Version) {
   mockState.version = version;
   await settle(r);
   await waitFor(() =>
-    expect(mockGetChapter).toHaveBeenCalledWith(43, 3, version.id),
+    expect(mockGetChapter).toHaveBeenCalledWith(...shown(), version.id),
   );
   await settle(r);
   await letItSpeak();
@@ -290,6 +310,7 @@ const engineRef = () => {
 beforeEach(async () => {
   await AsyncStorage.clear();
   mockState = {version: RVR, params: {book: 'Juan', chapter: '3'}};
+  mockWebMissing = null;
   mockGetChapter.mockClear();
   mockSpeak.mockClear();
   engine = null;
@@ -363,7 +384,7 @@ describe('R9-771 — the version re-sync leaves a playing list alone', () => {
     await letItSpeak();
     await settle(r);
     expect(engine!.queueInfo.mode).toBe('playlist');
-    expect(engine!.state.contentVersionId).toBe('RVR1960');
+    expect(engine!.state.contentVersionId).toBe(mockState.version.id);
   }
 
   // A list that IS this chapter whole (a plan day of one reading, `plan/[id]`
@@ -405,6 +426,81 @@ describe('R9-771 — the version re-sync leaves a playing list alone', () => {
       engine!.verses.map(v => `${v.book} ${v.chapter}:${v.verse}`),
     ).toEqual(['Juan 3:16', 'Juan 3:17']);
     expect(engineRef()).toBe('Juan 3:17');
+    r.unmount();
+  });
+
+  /** Verses from..to of `book` `chapter`, as a list queues them. */
+  const run = (book: string, chapter: number, from: number, to: number) =>
+    Array.from({length: to - from + 1}, (_, i) => ({
+      book,
+      chapter,
+      verse: from + i,
+      text: `rvr ${chapter}:${from + i}`,
+    }));
+  const refs = () =>
+    engine!.verses.map(v => `${v.book} ${v.chapter}:${v.verse}`);
+
+  // Each list below fails exactly ONE clause of "this chapter whole" and
+  // stays a list after the switch (revisor revL, S200).
+  it.each([
+    ['Juan 3:1-10 (ends far short of the last verse)', run('Juan', 3, 1, 10)],
+    ['Juan 3:20-36 (does not start at verse 1)', run('Juan', 3, 20, 36)],
+    [
+      '[Juan 3:1, Juan 3:36] (a gap: first and last only)',
+      [...run('Juan', 3, 1, 1), ...run('Juan', 3, 36, 36)],
+    ],
+    [
+      '[Juan 3:1, Juan 4:36] (another chapter)',
+      [...run('Juan', 3, 1, 1), ...run('Juan', 4, 36, 36)],
+    ],
+    [
+      'Juan 3:1-35 + Juan 4:36 (numbers like Juan 3 whole, another chapter)',
+      [...run('Juan', 3, 1, 35), ...run('Juan', 4, 36, 36)],
+    ],
+  ])('%s stays the list', async (_label, list) => {
+    const r = await openOn(RVR);
+    await playList(r, list, 0);
+    const before = refs();
+
+    await switchTo(r, WEB);
+    expect(engine!.queueInfo).toEqual({mode: 'playlist', label: 'Día 1'});
+    expect(refs()).toEqual(before);
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
+    r.unmount();
+  });
+
+  // A plan day whose chapter ends on another number in the new version
+  // (`bible-seed.db`: Romanos 14, RVR1960 1-23 / WEB 1-26; Romanos 16, 1-27 /
+  // 1-24) is still this chapter whole: it follows the version, as in the base.
+  it.each([
+    [14, 23, 'Romans 14:10'],
+    [16, 27, 'Romans 16:10'],
+  ])(
+    'a plan day of Romanos %i (RVR1960 1-%i) follows WEB',
+    async (chapter, last, ref) => {
+      mockState.params = {book: 'Romanos', chapter: String(chapter)};
+      const r = await openOn(RVR);
+      await playList(r, run('Romanos', chapter, 1, last), 9);
+
+      await switchTo(r, WEB);
+      expect(engine!.state.contentVersionId).toBe('WEB');
+      expect(engineRef()).toBe(ref);
+      r.unmount();
+    },
+  );
+
+  // A version can omit a verse (WEB has no Hechos 8:37 in `bible-seed.db`):
+  // a plan day built in WEB jumps a number and is still the chapter whole.
+  it('a plan day of Juan 3 built in WEB without 3:20 follows RVR1960', async () => {
+    mockWebMissing = 20;
+    const r = await openOn(WEB);
+    const day = run('John', 3, 1, 36).filter(v => v.verse !== 20);
+    await playList(r, day, 24);
+    expect(engineRef()).toBe('John 3:26');
+
+    await switchTo(r, RVR);
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
+    expect(engineRef()).toBe('Juan 3:26');
     r.unmount();
   });
 });

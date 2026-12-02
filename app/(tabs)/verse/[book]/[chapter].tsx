@@ -193,6 +193,35 @@ function rgbaTintOver(rgba: string, ground: string): string {
   }
 }
 
+/**
+ * R9-771 — whether a playing LIST is the chapter on screen whole (a plan day
+ * of one reading), so the version re-sync may replace it with the chapter in
+ * the new version: every verse in `location`, starting at verse 1, each
+ * number one or two past the one before (a version can omit a verse: WEB has
+ * no Hechos 8:37 in `bible-seed.db`), and ending no more than three short of
+ * the new version's last verse (`newLastVerse`): the old version's own last
+ * verse is not at hand, and the two can differ (Romanos 14 ends at 23 in
+ * RVR1960 and at 26 in WEB; Romanos 16, at 27 and 24).
+ */
+function isWholeChapterList(
+  list: readonly {book: string; chapter: number; verse: number}[],
+  location: ChapterLocation | null,
+  newLastVerse: number | undefined,
+): boolean {
+  if (!location || newLastVerse === undefined || list[0]?.verse !== 1) {
+    return false;
+  }
+  return (
+    list.every(
+      (v, i) =>
+        sameChapterLocation(chapterLocationFromVerse(v), location) &&
+        (i === 0 ||
+          v.verse - list[i - 1].verse === 1 ||
+          v.verse - list[i - 1].verse === 2),
+    ) && list[list.length - 1].verse >= newLastVerse - 3
+  );
+}
+
 export default function VerseReadingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -1514,17 +1543,13 @@ export default function VerseReadingScreen() {
     // A LIST is the user's own queue (R9-771): its first verse can be in this
     // chapter ([Juan 3:16, Romanos 8:28]), which reads as "bound", but loading
     // the chapter would replace it. Leave a playing list alone, unless it IS
-    // this chapter whole (a plan day of one reading): every verse in this
-    // chapter, from its first verse to its last.
+    // this chapter whole (a plan day of one reading, `isWholeChapterList`).
     if (
       audioQueueInfo.mode === 'playlist' &&
-      !(
-        audioEngineVerses.every(v =>
-          sameChapterLocation(chapterLocationFromVerse(v), displayedLocation),
-        ) &&
-        audioEngineVerses[0]?.verse === verses[0]?.verse &&
-        audioEngineVerses[audioEngineVerses.length - 1]?.verse ===
-          verses[verses.length - 1]?.verse
+      !isWholeChapterList(
+        audioEngineVerses,
+        displayedLocation,
+        verses[verses.length - 1]?.verse,
       )
     ) {
       return;
