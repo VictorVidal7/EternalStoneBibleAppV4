@@ -7,7 +7,7 @@ orquestador). Cinco carriles de arreglo (notificaciones, lector y audio, conteni
 dN3, dL2, dC5, dC6, dD2 y dS2) con `isolation: "worktree"` y un revisor por carril, con rondas de corrección hasta que
 el revisor no bloqueó.
 
-**Resultado:** <!-- conteo: lo completa el orquestador --> Cierran 8 abiertos: `R9-779`, `R9-780`, `R9-782`, `R9-783`,
+**Resultado:** **P1 + P2 = 3** (`R9-126`, `R9-135`, `R9-136`); 26 abiertos de 794. Cierran 8 abiertos: `R9-779`, `R9-780`, `R9-782`, `R9-783`,
 `R9-785`, `R9-684`, `R9-709` (arreglados) y `R9-784` (aceptado por Victor). 8 hallazgos nuevos: 5 P3 arreglados en la
 sesión (`R9-787`..`R9-791`) y 3 P3 abiertos (`R9-792`..`R9-794`). `R9-135`: la compuerta 3B PASÓ en el AVD; sigue
 abierta por las piezas P1 y P2 de la 146 (§5). `R9-707` y `R9-781` no entraron (§4). `R9-764`: lo escribe el
@@ -153,7 +153,19 @@ aparatos reales, así que no lo sube a P1.
 
 ### 2.4 `R9-764`
 
-<!-- R9-764: lo completa el orquestador -->
+**Sesión 201, los N arranques en frío (MEDIDO): ⬇️ a P3 por la regla de Victor («baja a P3 si release da 0»); la
+entrada sigue ABIERTA: el crash no se reprodujo, así que el antes y el después no discriminan.** Builds x86_64 del
+mismo árbol (`097a2e52`): «antes» = el parche revertido en `node_modules` (desvío: no es un build de `388b0abe`; así
+solo cambia el parche), «después» = con el parche; `.cxx` y `build` de screens borrados; `librnscreens.so` distinto
+entre los dos y solo el de después trae `clearListener` (el parche compilado). Conteo de `pullTransaction` en
+`logcat -b crash`: **sin el parche, 0 en 330** (release 200 en un clon de solo lectura de `Pixel_9_Pro`; debug 100
+con el JS cargado verificado en 95; debug 30 en `Pixel_9_Pro_Prueba`, el AVD de la 194f, JS en 30); **con el parche,
+0 en ~300** (release ~185 válidos de 200, debug 100 con JS en 96, y 15 de los agentes de emulador). Una primera
+tanda de debug sin el parche (0 en 100) no cuenta: Metro se colgó a mitad. Los otros cierres vistos son del sistema
+del emulador (Bluetooth, `DeadSystemException`), no de la app. Crashlytics (OK de Victor, solo lectura): 3 eventos
+del SIGSEGV en 30 días, todos de emulador, ninguno de un aparato real. Lo que falta para cerrarla: un control
+positivo (reproducir el crash sin el parche) o un build de diagnóstico con el log de `NativeProxy` (a5, punto 5).
+Salidas: `_scratch/S201-764/`. Detalle: `detail/S201-emulador-ola8.md` §2.4.
 
 **El desvío del build «antes».** El mensaje de la sesión pedía el «antes» de un build de `388b0abe`. No salió de ahí:
 es `main` con el parche revertido en `node_modules` (`_scratch/S201-764/build.sh.txt`: `git apply -R
@@ -170,8 +182,7 @@ y `assembleRelease` con `-PreactNativeArchitectures=x86_64`, y volver a aplicar 
    (5) «only born Son» en `gods-costly-gift` (en); (6) los 40 títulos de parábolas y milagros, e «I Am», sin
    comillas; (7) He 12:2 sin repetir su rótulo; (8) la oración de Luz diaria wisdom[4], sin comillas; (9) los
    recortes, «...». Los «dejar»: `R9-784` F-1 y F-2 (aceptado). El resto de la lista del §5 de la 200 que no está en
-   los 9 («santo», Daniel y Lamentaciones, `hos-13-14`, `james-1-2`, `1peter-3-15`, isa-40-3, `galatians-6-9`) no
-   quedó en las fuentes de la sesión (está en el chat): <!-- dejar: lo completa el orquestador -->
+   los 9 («santo», Daniel y Lamentaciones, `hos-13-14`, `james-1-2`, `1peter-3-15`, isa-40-3, `galatians-6-9`): DEJAR, por decisión de Victor en el chat (2026-12-02, «Todas las recomendadas»): hos-13-14 (ninguna salida literal encaja), james-1-2 («various temptations», el literal WEB), 1peter-3-15, isa-40-3 (la asimetría es/en), «santo» (Gn 2:3), Daniel «es el título», Lamentaciones en frase propia y galatians-6-9 (es) como quedó en la 200.
 2. **3B de `R9-135`: sí**, con una compra de prueba; el reembolso lo hace el orquestador por Chrome (hecho, §2.2).
 3. **Crashlytics, solo lectura: sí** (hecho, §2.3).
 4. **«Más agentes»: sync (`R9-780`, `R9-781`, `R9-782`) y dinero (`R9-684`, `R9-707`, `R9-709`).** Es la
@@ -275,7 +286,7 @@ Del orquestador sobre el informe de su revisor, salvo donde dice «carril de doc
      Scriptures, … these are they which testify about me»; el es es literal por trozos); y «Toda la Escritura habla de
      Él (Lucas 24:27)» (`christConnections.cardSubtitle`, `prophecies.intro`, la intro del plan profético), una
      paráfrasis: Lc 24:27 no lo dice así. Si la regla extendida queda, son las siguientes.
-5. **`R9-764`:** <!-- R9-764: lo completa el orquestador -->
+5. **`R9-764`:** ⬇️ a P3 por la regla de Victor (release sin el parche: 0 en 200); sigue abierto: el crash no se reprodujo en ningún arranque (sin el parche 0 en 330, con el parche 0 en ~300; Crashlytics: solo emuladores), así que el antes y el después no discriminan. Para cerrarlo falta un control positivo o un build de diagnóstico con el log de NativeProxy.
 6. **Con su entrada, para decidir:** `R9-792` (dinero: extras que quedan prestados o a una reembolsada hasta la
    lectura siguiente; no cobra) y `R9-794` (la letra roja con el karaoke: ¿diseño o arreglo?).
 

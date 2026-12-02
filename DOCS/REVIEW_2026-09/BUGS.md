@@ -17357,7 +17357,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - `src/features/study/prepAccount.ts` (~351).
   - **✅ ARREGLADO en la sesión 199** (`dd59395b`; merge `990624ff` en `fix/s199-ola6b`): `migrateLegacyPrep` aplica la regla de `R9-740` (`lastAccountBelievesOwner`) en el mismo `multiGet`. Prueba: `prepLegacyLastAccountR9763.test.ts` (3 y 2 controles): las 3 de c8 caen con `@prep_notes:beto`. Solo con el disco sembrado: el arnés c8 solo no lo produce (deja `@prep_by_account` = '1'). Revisor Mesa: nada bloquea. Detalle: `detail/S199-ola6b.md`, dMesa.
 
-- **`R9-764` (S194f, emulador / arranque nativo, react-native-screens — P2) — 🐛 la app puede cerrarse sola al
+- **`R9-764` (S194f, emulador / arranque nativo, react-native-screens — P3, ⬇️ en la sesión 201) — 🐛 la app puede cerrarse sola al
   arrancar en frío: un SIGSEGV nativo en el hilo `mqt_v_js` (`MountingCoordinator::pullTransaction`), una carrera de
   `react-native-screens` 4.26.2 ya arreglada aguas arriba en 4.28.0.** MEDIDO una vez de dos arranques en frío
   (`_scratch/S194f/logcat-crash1.txt`, 16:04:36Z, unos 2 s tras `Running "main"`); dos veces en la S138 (una con el mismo
@@ -17407,6 +17407,19 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     arranques en frío** (≥100 en debug y ~200 en release, antes y después, más Crashlytics), con un build nativo limpio
     (la caché `.cxx` de `node_modules/react-native-screens` queda vieja). Hasta medirlos sigue P2 provisional, y P1 + P2
     sigue en 4 (el asesor). Detalle: `detail/S200-ola7.md` y `detail/PENDIENTES-EN-VIVO.md`.
+  - **Sesión 201, los N arranques en frío (MEDIDO): ⬇️ a P3 por la regla de Victor («baja a P3 si release da 0»); la
+    entrada sigue ABIERTA: el crash no se reprodujo, así que el antes y el después no discriminan.** Builds x86_64 del
+    mismo árbol (`097a2e52`): «antes» = el parche revertido en `node_modules` (desvío: no es un build de `388b0abe`; así
+    solo cambia el parche), «después» = con el parche; `.cxx` y `build` de screens borrados; `librnscreens.so` distinto
+    entre los dos y solo el de después trae `clearListener` (el parche compilado). Conteo de `pullTransaction` en
+    `logcat -b crash`: **sin el parche, 0 en 330** (release 200 en un clon de solo lectura de `Pixel_9_Pro`; debug 100
+    con el JS cargado verificado en 95; debug 30 en `Pixel_9_Pro_Prueba`, el AVD de la 194f, JS en 30); **con el parche,
+    0 en ~300** (release ~185 válidos de 200, debug 100 con JS en 96, y 15 de los agentes de emulador). Una primera
+    tanda de debug sin el parche (0 en 100) no cuenta: Metro se colgó a mitad. Los otros cierres vistos son del sistema
+    del emulador (Bluetooth, `DeadSystemException`), no de la app. Crashlytics (OK de Victor, solo lectura): 3 eventos
+    del SIGSEGV en 30 días, todos de emulador, ninguno de un aparato real. Lo que falta para cerrarla: un control
+    positivo (reproducir el crash sin el parche) o un build de diagnóstico con el log de `NativeProxy` (a5, punto 5).
+    Salidas: `_scratch/S201-764/`. Detalle: `detail/S201-emulador-ola8.md` §2.4.
 
 - **`R9-765` (S194f, A9 sin el aparato / contenido, citas que no calzan con su versión — P3) — 🐛 cuatro textos entre
   comillas no son el literal de la versión que la app trae, y uno no tiene fuente en el repo.** Leído por A9 contra
