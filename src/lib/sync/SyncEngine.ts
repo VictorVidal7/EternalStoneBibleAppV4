@@ -5702,8 +5702,7 @@ export class SyncEngine {
    * its way in the old tree's screen when the new tree mounted), with the
    * doc held below the floor and put back on disk with its next write of
    * the unsettled set. Settled here as `resolveConflict` settles its own,
-   * whatever «theirs» it shows: both engines hear the same cloud, and the
-   * user answered about the doc. `theirsAt` — keepTheirs with
+   * while it shows the same «theirs» (see below). `theirsAt` — keepTheirs with
    * nothing pushed: «theirs» is in the local store (see `theirsApplied`);
    * the older engine's marks no longer reach the disk (see `mounted`).
    */
@@ -5713,6 +5712,19 @@ export class SyncEngine {
   ): void {
     const shown = this.conflicts.find(c => c.id === resolved.id);
     if (!shown) return;
+    // R9-782 (revS2 #1) — only the same version: a newer copy of the other
+    // device this engine already took (the older one still had it in line,
+    // R9-175) is a choice the user has not made. Settled here, keepMine left
+    // it shown in the old tree or nowhere, and keepTheirs left this phone in
+    // the older «theirs» and the cloud in that copy, with nothing shown. A
+    // copy with the other device's clock behind is just as new: by clock,
+    // not «newer than». The cost: with THIS engine behind (the older one
+    // took the copy first), the conflict it shows stays, as before R9-782.
+    if (
+      updatedAtOf(shown.remoteVersion) !== updatedAtOf(resolved.remoteVersion)
+    ) {
+      return;
+    }
     if (theirsAt !== null) {
       this.theirsApplied.set(
         suppressKey(shown.collection, shown.docId),
