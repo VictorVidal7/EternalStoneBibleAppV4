@@ -606,5 +606,182 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
         );
       expect(notLiteral).toEqual([]);
     });
+
+    /**
+     * S200, carril dC1 — `R9-774`: las notas de «Cristo en este pasaje»
+     * (`christConnections`), en los dos idiomas. Cada nota se empareja con
+     * los versículos de SU tarjeta: el de la tarjeta (`ref`), el que la
+     * tarjeta nombra (`fulfillment`) y los que la nota escribe. La regla de
+     * literal es la del barrido. Aquí la nota NO se parte en oraciones: un
+     * «...» dentro de una cita la partiría. La cita abre la oración si su
+     * comilla es lo primero de la nota o sigue a un fin de oración.
+     */
+    describe('R9-774 — Cristo en este pasaje: toda cita es el literal de un versículo de su tarjeta', () => {
+      const keyRef = (key: string): Ref => {
+        const [name, chapter, verseNumber] = key.split('/');
+        return [
+          getBookByName(name)?.id ?? 0,
+          Number(chapter),
+          Number(verseNumber),
+        ];
+      };
+      const citationsOf = (text: string) =>
+        [
+          ...text.matchAll(
+            /"([^"]+)"|“([^”]+)”|«([^»]+)»|‘([^’]+)’|‹([^›]+)›/g,
+          ),
+        ].map(m => ({
+          fragment: m.slice(1).find(g => g !== undefined) ?? '',
+          opens: /(?:^|[.!?]["”»]?\s+)$/u.test(text.slice(0, m.index)),
+        }));
+      const notes = () =>
+        CHRIST_CONNECTIONS.flatMap(card =>
+          (['es', 'en'] as const).map(lang => {
+            const text = (
+              translations[lang].christConnections.notes as Record<
+                string,
+                string
+              >
+            )[card.id];
+            const anchor = keyRef(card.ref);
+            const refs: Ref[] = [
+              anchor,
+              ...(card.fulfillment ? [keyRef(card.fulfillment)] : []),
+              ...namedVerses(text, anchor[0]),
+            ];
+            return {id: card.id, lang, text, refs};
+          }),
+        );
+      const cited = () =>
+        notes().flatMap(note =>
+          citationsOf(note.text).map(c => ({...note, ...c})),
+        );
+
+      /**
+       * Not clean under the rule (Victor, 2026-12-01): the quote cites a
+       * verse the card does not name, or the version's literal would take
+       * Christ out of the note. Left as they are, for Victor; each one in
+       * the lane's report.
+       */
+      const PARA_VICTOR: ReadonlyMap<string, string> = new Map([
+        [
+          'matthew-28-19|es|Yo estoy con vosotros todos los días',
+          'es Mt 28:20; la tarjeta es 28:19 y la nota no nombra 28:20',
+        ],
+        [
+          'matthew-28-19|en|I am with you always.',
+          'Matt 28:20; the card is 28:19 and the note does not name 28:20',
+        ],
+        [
+          'psalms-103-2|es|Bendice, alma mía, a Jehová... él es quien perdona todas tus iniquidades.',
+          'el segundo trozo es Sal 103:3, que la nota no nombra',
+        ],
+        [
+          'psalms-103-2|en|Bless the LORD, O my soul... who forgiveth all thine iniquities.',
+          'the second piece is Ps 103:3, not named',
+        ],
+        [
+          'jeremiah-33-3|es|todo lo que pidiereis al Padre en mi nombre, os lo dará',
+          '«os lo dará» es Jn 16:23, no nombrado; Jn 14:13 dice «lo haré»',
+        ],
+        [
+          'jeremiah-33-3|en|whatsoever ye shall ask the Father in my name, he will give it you.',
+          'John 16:23 (KJV), not named; John 14:13 says «I will do it»',
+        ],
+        [
+          'romans-8-38|es|Ni lo presente ni lo por venir... nos podrá separar del amor de Dios, que es en Cristo Jesús.',
+          'el segundo trozo es Ro 8:39, que la nota no nombra',
+        ],
+        [
+          'romans-8-38|en|Neither things present, nor things to come... shall be able to separate us from the love of God, which is in Christ Jesus.',
+          'the second piece is Rom 8:39, not named',
+        ],
+        [
+          'deuteronomy-31-8|es|Yo estoy con vosotros todos los días',
+          'es Mt 28:20; la tarjeta nombra He 13:5, no Mt 28:20',
+        ],
+        [
+          'deuteronomy-31-8|en|I am with you always.',
+          'Matt 28:20; the card names Heb 13:5, not Matt 28:20',
+        ],
+        [
+          'galatians-6-9|es|para que vuestro ánimo no se canse hasta desmayar',
+          'es He 12:3; la tarjeta nombra He 12:2',
+        ],
+        [
+          'galatians-6-9|en|endured the cross... lest you grow weary and lose heart',
+          'the second piece is Heb 12:3; the card names Heb 12:2',
+        ],
+        [
+          'colossians-3-15|es|La paz de Cristo gobierne en vuestros corazones.',
+          'RVR1960 dice «la paz de Dios»: el literal quita a Cristo de la nota',
+        ],
+        [
+          'colossians-3-15|en|Let the peace of Christ rule in your hearts.',
+          'WEB says «the peace of God»: the literal takes Christ out of the note',
+        ],
+        [
+          '1peter-5-6|es|se humilló a sí mismo... por lo cual Dios también le exaltó hasta lo sumo',
+          'el segundo trozo es Fil 2:9; la tarjeta nombra Fil 2:8',
+        ],
+        [
+          '1peter-5-6|en|He humbled Himself... therefore God has highly exalted Him.',
+          'the second piece is Phil 2:9; the card names Phil 2:8',
+        ],
+      ]);
+
+      it('control: lee las notas enteras de las dos lenguas, con la cita cortada por «...» entera', () => {
+        const all = cited();
+        for (const lang of ['es', 'en'] as const) {
+          expect(all.filter(c => c.lang === lang).length).toBeGreaterThan(150);
+        }
+        const lam = all.find(
+          c => c.id === 'lamentations-3-23' && c.lang === 'en',
+        );
+        expect(lam?.refs[0]).toEqual([25, 3, 23]);
+        // A sentence cut would split this quote at «... »; read whole, it is one.
+        const note = '"He was here... and he is risen." Then more.';
+        expect(sentences(note).length).toBeGreaterThan(2);
+        expect(citationsOf(note)).toEqual([
+          {fragment: 'He was here... and he is risen.', opens: true},
+        ]);
+        expect(citationsOf('Jesus said: «he aquí»')).toEqual([
+          {fragment: 'he aquí', opens: false},
+        ]);
+      });
+
+      it('control: cada caso para Victor sigue en su nota y sigue sin ser literal (si se arregla, sale de la lista)', () => {
+        const all = cited();
+        for (const key of PARA_VICTOR.keys()) {
+          const found = all.find(
+            c => `${c.id}|${c.lang}|${c.fragment}` === key,
+          );
+          expect([key, found !== undefined]).toEqual([key, true]);
+          if (found) {
+            expect([
+              key,
+              literal(found.lang, found.fragment, found.refs, found.opens),
+            ]).toEqual([key, false]);
+          }
+        }
+      });
+
+      it('cada cita es el literal de RVR1960 (es) o WEB (en) de un versículo de su tarjeta', () => {
+        const notLiteral = cited()
+          .filter(
+            ({id, lang, fragment}) =>
+              !PARA_VICTOR.has(`${id}|${lang}|${fragment}`),
+          )
+          .filter(
+            ({lang, fragment, refs, opens}) =>
+              !literal(lang, fragment, refs, opens),
+          )
+          .map(
+            ({id, lang, fragment, refs}) =>
+              `${id}|${lang}|${fragment}|${refs.map(r => r.join(':')).join('+')}`,
+          );
+        expect(notLiteral).toEqual([]);
+      });
+    });
   });
 });

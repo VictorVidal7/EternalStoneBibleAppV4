@@ -1658,17 +1658,17 @@ export const translations = {
         'genesis-1-1':
           'En el principio Dios creó todo. Y todo fue hecho por medio de su Hijo, la Palabra eterna; sin Él nada de lo que existe llegó a ser.',
         'exodus-15-2':
-          '«El Señor es mi salvación.» El nombre Jesús significa «el Señor salva»: lo que Israel cantó junto al mar se cumple en Cristo, en quien Dios nos rescata para siempre.',
+          '«Jehová... ha sido mi salvación.» El nombre Jesús significa el Señor salva: lo que Israel cantó junto al mar se cumple en Cristo, en quien Dios nos rescata para siempre.',
         'numbers-6-24':
           'La bendición sacerdotal —que el Señor te guarde y te dé paz— se derrama plenamente en Cristo, de cuya plenitud todos recibimos gracia sobre gracia.',
         'psalms-23-1':
-          '«El Señor es mi pastor.» Jesús dijo: «Yo soy el buen pastor», y dio su vida por las ovejas. El Pastor del salmo tiene rostro: es Cristo.',
+          '«Jehová es mi pastor.» Jesús dijo: «Yo soy el buen pastor», y dio su vida por las ovejas. El Pastor del salmo tiene rostro: es Cristo.',
         'psalms-34-18':
-          'Dios está cerca de los quebrantados de corazón. En Jesús, Dios mismo se acercó y llama: «Venid a mí todos los que estáis cansados, y yo os haré descansar».',
+          'Dios está cerca de los quebrantados de corazón. En Jesús, Dios mismo se acercó y llama: «Venid a mí todos los que estáis trabajados y cargados, y yo os haré descansar».',
         'isaiah-9-6':
-          '«Un niño nos ha nacido, hijo nos ha sido dado... Príncipe de paz.» Esta profecía se cumple en el nacimiento de Jesús, el Salvador, Cristo el Señor.',
+          '«Un niño nos es nacido, hijo nos es dado... Príncipe de Paz.» Esta profecía se cumple en el nacimiento de Jesús, el Salvador, Cristo el Señor.',
         'isaiah-12-2':
-          '«Dios es mi salvación.» El profeta espera al Salvador que vendría; ese Salvador es Jesús, cuyo nombre mismo proclama que el Señor salva.',
+          '«Dios es salvación mía.» El profeta espera al Salvador que vendría; ese Salvador es Jesús, cuyo nombre mismo proclama que el Señor salva.',
         'isaiah-40-31':
           'Los que esperan en el Señor renuevan sus fuerzas. Esa fuerza tiene un nombre: Jesús invita a los cansados a venir a Él para hallar descanso.',
         'isaiah-53-5':
@@ -1708,7 +1708,7 @@ export const translations = {
         'john-14-1':
           '«No se turbe vuestro corazón; creéis en Dios, creed también en mí.» Jesús pone la confianza en Él al nivel de la confianza en Dios: descansar en Cristo es descansar en Dios.',
         'john-14-6':
-          '«Yo soy el camino, la verdad y la vida; nadie viene al Padre, sino por mí.» No uno de muchos caminos: Cristo es el único y suficiente camino a Dios.',
+          '«Yo soy el camino, y la verdad, y la vida; nadie viene al Padre, sino por mí.» No uno de muchos caminos: Cristo es el único y suficiente camino a Dios.',
         'john-15-5':
           '«Yo soy la vid, vosotros los pámpanos.» Toda vida y todo fruto vienen de permanecer unidos a Jesús; separados de Él nada podemos hacer.',
         'john-16-33':
@@ -1724,7 +1724,7 @@ export const translations = {
         'romans-6-23':
           '«La paga del pecado es muerte, mas la dádiva de Dios es vida eterna en Cristo Jesús.» Lo que merecíamos lo cambió por lo que Él nos regala.',
         'romans-8-1':
-          '«Ninguna condenación hay para los que están en Cristo Jesús.» En Él, el veredicto sobre el creyente ya no es «culpable», sino «hijo amado».',
+          '«Ninguna condenación hay para los que están en Cristo Jesús.» En Él, el veredicto sobre el creyente ya no es culpable, sino hijo amado.',
         'romans-8-32':
           '«El que no escatimó ni a su propio Hijo... ¿cómo no nos dará también con él todas las cosas?» La cruz es la garantía de toda otra bondad de Dios.',
         'romans-10-9':
@@ -1732,19 +1732,19 @@ export const translations = {
         '2corinthians-5-17':
           '«Si alguno está en Cristo, nueva criatura es.» Unido a Jesús no eres una versión mejorada: eres una creación nueva.',
         '2corinthians-5-21':
-          '«Al que no conoció pecado, lo hizo pecado por nosotros, para que fuéramos hechos justicia de Dios en él.» El gran intercambio: nuestro pecado por su justicia.',
+          '«Al que no conoció pecado, por nosotros lo hizo pecado, para que nosotros fuésemos hechos justicia de Dios en él.» El gran intercambio: nuestro pecado por su justicia.',
         'galatians-2-20':
-          '«Con Cristo estoy juntamente crucificado... y vive Cristo en mí.» La vida cristiana no es imitar a Jesús desde lejos, sino que Él viva en ti por la fe.',
+          '«Con Cristo estoy juntamente crucificado... mas vive Cristo en mí.» La vida cristiana no es imitar a Jesús desde lejos, sino que Él viva en ti por la fe.',
         'galatians-6-14':
           '«Lejos esté de mí gloriarme, sino en la cruz de nuestro Señor Jesucristo.» Lo único digno de jactancia es lo que Cristo hizo por nosotros.',
         'ephesians-1-7':
-          '«En él tenemos redención por su sangre, el perdón de pecados.» El perdón no es barato ni automático: costó la sangre del Hijo.',
+          '«En quien tenemos redención por su sangre, el perdón de pecados.» El perdón no es barato ni automático: costó la sangre del Hijo.',
         'ephesians-2-8':
           '«Por gracia sois salvos por medio de la fe... es don de Dios.» La salvación es regalo, de principio a fin obra de Cristo.',
         'philippians-2-9':
           '«Dios también le exaltó hasta lo sumo, y le dio un nombre que es sobre todo nombre.» El que se humilló hasta la cruz reina hoy como Señor de todo.',
         'philippians-4-19':
-          '«Mi Dios suplirá todo lo que os falta conforme a sus riquezas... en Cristo Jesús.» La provisión de Dios fluye de las riquezas que tenemos en su Hijo.',
+          '«Mi Dios, pues, suplirá todo lo que os falta conforme a sus riquezas en gloria en Cristo Jesús.» La provisión de Dios fluye de las riquezas que tenemos en su Hijo.',
         'colossians-1-16':
           '«Todo fue creado por medio de él y para él.» Jesús no es una criatura más: es el Creador, anterior a todo, y en Él todo subsiste.',
         '1timothy-1-15':
@@ -1752,29 +1752,29 @@ export const translations = {
         'titus-2-11':
           '«La gracia de Dios se ha manifestado para salvación a todos los hombres.» Esa gracia tiene rostro y nombre: apareció en Jesús.',
         'hebrews-7-25':
-          '«Puede salvar perpetuamente a los que por él se acercan a Dios, viviendo siempre para interceder.» Cristo no solo salvó una vez: vive hoy orando por los suyos.',
+          '«Puede también salvar perpetuamente a los que por él se acercan a Dios, viviendo siempre para interceder por ellos.» Cristo no solo salvó una vez: vive hoy orando por los suyos.',
         'hebrews-12-2':
           '«Puestos los ojos en Jesús, el autor y consumador de la fe.» La carrera cristiana se corre mirando a Cristo, no a uno mismo.',
         'hebrews-13-8':
-          '«Jesucristo es el mismo ayer, hoy y por los siglos.» En un mundo que cambia, Él es la roca que no cambia.',
+          '«Jesucristo es el mismo ayer, y hoy, y por los siglos.» En un mundo que cambia, Él es la roca que no cambia.',
         '1peter-1-3':
           '«Nos hizo renacer para una esperanza viva, por la resurrección de Jesucristo.» Nuestra esperanza está viva porque el Señor está vivo.',
         '1peter-2-24':
           '«Llevó él mismo nuestros pecados en su cuerpo sobre el madero.» La profecía de Isaías 53 se cumple aquí: por su herida fuimos curados.',
         '2peter-3-9':
-          '«El Señor es paciente, no queriendo que ninguno perezca, sino que todos procedan al arrepentimiento.» Su demora no es olvido: es misericordia que da tiempo para volver a Cristo.',
+          '«El Señor... es paciente para con nosotros, no queriendo que ninguno perezca, sino que todos procedan al arrepentimiento.» Su demora no es olvido: es misericordia que da tiempo para volver a Cristo.',
         '2peter-3-18':
           '«Creced en la gracia y el conocimiento de nuestro Señor y Salvador Jesucristo.» Esta es la meta de toda la vida cristiana, y el corazón de esta app.',
         '1john-1-9':
-          '«Si confesamos nuestros pecados, él es fiel y justo para perdonarnos.» El perdón es seguro porque descansa en la sangre de Jesús, no en nuestro mérito.',
+          '«Si confesamos nuestros pecados, él es fiel y justo para perdonar nuestros pecados.» El perdón es seguro porque descansa en la sangre de Jesús, no en nuestro mérito.',
         '1john-4-7':
-          '«Amémonos unos a otros, porque el amor es de Dios.» ¿Y dónde se ve ese amor? En que Dios envió a su Hijo unigénito al mundo para que vivamos por él. Amamos porque Él nos amó primero.',
+          '«Amémonos unos a otros; porque el amor es de Dios.» ¿Y dónde se ve ese amor? En que Dios envió a su Hijo unigénito al mundo para que vivamos por él. Amamos porque Él nos amó primero.',
         '1john-4-10':
-          '«No que nosotros hayamos amado a Dios, sino que él nos amó... y envió a su Hijo en propiciación por nuestros pecados.» El amor verdadero empezó en la cruz.',
+          '«No en que nosotros hayamos amado a Dios, sino en que él nos amó a nosotros, y envió a su Hijo en propiciación por nuestros pecados.» El amor verdadero empezó en la cruz.',
         '1john-4-19':
           '«Nosotros le amamos a él, porque él nos amó primero.» Todo amor cristiano es respuesta al amor que Cristo derramó primero.',
         'jude-1-24':
-          '«A aquel que es poderoso para guardaros sin caída, y presentaros... irreprensibles.» Tu perseverancia final no descansa en tu fuerza, sino en Cristo que te sostiene.',
+          '«A aquel que es poderoso para guardaros sin caída, y presentaros sin mancha...» Tu perseverancia final no descansa en tu fuerza, sino en Cristo que te sostiene.',
         'revelation-3-20':
           '«He aquí, yo estoy a la puerta y llamo.» El Señor del universo no fuerza la entrada: busca comunión contigo y espera tu respuesta.',
         'revelation-21-4':
@@ -1782,11 +1782,11 @@ export const translations = {
         'revelation-21-5':
           '«He aquí, yo hago nuevas todas las cosas.» El que venció la muerte tendrá la última palabra: no el fin, sino todo hecho nuevo en Cristo.',
         'isaiah-41-10':
-          '«No temas, porque yo estoy contigo.» La promesa de la presencia de Dios halla su rostro en Jesús, que prometió: «He aquí, yo estoy con vosotros todos los días».',
+          '«No temas, porque yo estoy contigo.» La promesa de la presencia de Dios halla su rostro en Jesús, que prometió: «he aquí yo estoy con vosotros todos los días».',
         'jeremiah-29-11':
           'Dios tiene pensamientos de paz, de darte un futuro y una esperanza. Esa esperanza viva y segura nos es dada en Cristo, resucitado de entre los muertos.',
         'psalms-51-10':
-          '«Crea en mí un corazón limpio.» Lo que David pide, Cristo lo cumple: por su sangre nos acercamos a Dios con el corazón purificado y la conciencia limpia.',
+          '«Crea en mí, oh Dios, un corazón limpio.» Lo que David pide, Cristo lo cumple: por su sangre nos acercamos a Dios con el corazón purificado y la conciencia limpia.',
         'john-14-27':
           '«La paz os dejo, mi paz os doy.» No es una paz cualquiera, sino la paz propia de Cristo, comprada en la cruz; por eso añade: «No se turbe vuestro corazón».',
         'romans-8-28':
@@ -1806,11 +1806,11 @@ export const translations = {
         'isaiah-26-3':
           '«Tú guardarás en completa paz a aquel cuyo pensamiento en ti persevera.» Esa paz tiene nombre: Cristo, que dijo «mi paz os doy».',
         'isaiah-43-2':
-          '«Cuando pases por las aguas, yo estaré contigo.» La presencia prometida es la de Cristo, que asegura: «He aquí, yo estoy con vosotros todos los días».',
+          '«Cuando pases por las aguas, yo estaré contigo.» La presencia prometida es la de Cristo, que asegura: «he aquí yo estoy con vosotros todos los días».',
         'zephaniah-3-17':
           '«Jehová está en medio de ti, poderoso, él salvará.» Dios en medio de su pueblo para salvar: ese es Emanuel, «Dios con nosotros», Jesús.',
         'matthew-28-20':
-          '«He aquí, yo estoy con vosotros todos los días, hasta el fin del mundo.» El Cristo resucitado no nos deja solos: su presencia acompaña cada día.',
+          '«He aquí yo estoy con vosotros todos los días, hasta el fin del mundo.» El Cristo resucitado no nos deja solos: su presencia acompaña cada día.',
         'john-13-34':
           '«Un mandamiento nuevo os doy: Que os améis unos a otros; como yo os he amado.» La medida del amor cristiano es el amor de Cristo, que se entregó por nosotros.',
         'revelation-1-8':
@@ -1820,7 +1820,7 @@ export const translations = {
         'deuteronomy-31-6':
           '«No te dejará, ni te desamparará.» Esa promesa es nuestra en Cristo; por eso Hebreos la repite a los creyentes: el Señor mismo nos acompaña.',
         'joshua-1-9':
-          '«Esfuérzate y sé valiente... porque Jehová tu Dios estará contigo.» El valor no nace de nosotros, sino de su presencia: el Cristo resucitado dice «yo estoy con vosotros todos los días».',
+          '«Mira que te mando que te esfuerces y seas valiente... porque Jehová tu Dios estará contigo.» El valor no nace de nosotros, sino de su presencia: el Cristo resucitado dice «yo estoy con vosotros todos los días».',
         '1samuel-16-7':
           '«Jehová mira el corazón.» Cristo conocía lo que había en el hombre; ante Él no hay máscaras, y aun así nos ama y nos llama.',
         'psalms-18-2':
@@ -1830,7 +1830,7 @@ export const translations = {
         'psalms-28-7':
           '«Jehová es mi fortaleza y mi escudo.» Esa fuerza se nos da en Cristo, que dijo: «todo lo puedo en Cristo que me fortalece».',
         'psalms-46-1':
-          '«Dios es nuestro amparo y fortaleza, nuestro pronto auxilio en las tribulaciones.» Ese amparo se acercó en Jesús, que invita: «Venid a mí... y yo os haré descansar».',
+          '«Dios es nuestro amparo y fortaleza, Nuestro pronto auxilio en las tribulaciones.» Ese amparo se acercó en Jesús, que invita: «Venid a mí... y yo os haré descansar».',
         'psalms-46-10':
           '«Estad quietos, y conoced que yo soy Dios.» El mismo que calma el alma calmó la tormenta con su voz: «Calla, enmudece», dijo Jesús, y todo se aquietó.',
         'psalms-55-22':
@@ -1840,11 +1840,11 @@ export const translations = {
         'psalms-118-24':
           '«Este es el día que hizo Jehová.» Es el salmo de la piedra que desecharon los edificadores y vino a ser cabeza del ángulo: Cristo, motivo de nuestro gozo.',
         'psalms-119-105':
-          '«Lámpara es a mis pies tu palabra, y lumbrera a mi camino.» Esa Palabra se hizo carne: Jesús, la Palabra viva y la luz del mundo, alumbra el camino.',
+          '«Lámpara es a mis pies tu palabra, Y lumbrera a mi camino.» Esa Palabra se hizo carne: Jesús, la Palabra viva y la luz del mundo, alumbra el camino.',
         'psalms-147-3':
-          '«Él sana a los quebrantados de corazón.» Jesús abrió su ministerio con esa promesa: fue ungido para sanar a los quebrantados de corazón.',
+          '«El sana a los quebrantados de corazón.» Jesús abrió su ministerio con esa promesa: fue ungido para sanar a los quebrantados de corazón.',
         'proverbs-3-5':
-          '«Fíate de Jehová de todo tu corazón, y no te apoyes en tu propia prudencia.» Esa confianza halla su descanso en Cristo, el camino seguro al Padre.',
+          '«Fíate de Jehová de todo tu corazón, Y no te apoyes en tu propia prudencia.» Esa confianza halla su descanso en Cristo, el camino seguro al Padre.',
         'isaiah-64-8':
           '«Nosotros barro, y tú el que nos formaste.» En Cristo somos nueva creación: el Alfarero rehace en su Hijo lo que el pecado quebró.',
         'jeremiah-33-3':
@@ -1860,9 +1860,9 @@ export const translations = {
         'matthew-22-37':
           '«Amarás al Señor tu Dios con todo tu corazón.» Solo Uno cumplió perfectamente este mandamiento: Cristo, que ahora nos da su Espíritu para amar.',
         'mark-10-27':
-          '«Para los hombres es imposible, mas para Dios no; porque todas las cosas son posibles para Dios.» La salvación es obra suya de principio a fin, lograda en Cristo.',
+          '«Para los hombres es imposible, mas para Dios, no; porque todas las cosas son posibles para Dios.» La salvación es obra suya de principio a fin, lograda en Cristo.',
         'luke-6-31':
-          '«Haced con los hombres como queréis que ellos hagan con vosotros.» Jesús no solo lo enseñó: lo vivió, entregándose por nosotros cuando nada merecíamos.',
+          '«Como queréis que hagan los hombres con vosotros, así también haced vosotros con ellos.» Jesús no solo lo enseñó: lo vivió, entregándose por nosotros cuando nada merecíamos.',
         'acts-1-8':
           '«Me seréis testigos.» El centro del testimonio cristiano es una Persona: el Cristo resucitado, anunciado hasta lo último de la tierra.',
         'romans-8-31':
@@ -1876,9 +1876,9 @@ export const translations = {
         '1corinthians-10-13':
           '«Dios... dará también juntamente con la tentación la salida.» Esa salida es Cristo, que fue tentado en todo y venció, y socorre a los que son tentados.',
         '1corinthians-13-13':
-          '«Y ahora permanecen la fe, la esperanza y el amor; pero el mayor de ellos es el amor.» Ese amor que todo lo soporta lo vemos en su forma más pura en la cruz de Cristo.',
+          '«Y ahora permanecen la fe, la esperanza y el amor, estos tres; pero el mayor de ellos es el amor.» Ese amor que todo lo soporta lo vemos en su forma más pura en la cruz de Cristo.',
         '2corinthians-4-16':
-          '«El hombre interior no obstante se renueva de día en día.» Esa vida nueva es la vida de Cristo en nosotros, que ni la muerte podrá apagar.',
+          '«Aunque este nuestro hombre exterior se va desgastando, el interior no obstante se renueva de día en día.» Esa vida nueva es la vida de Cristo en nosotros, que ni la muerte podrá apagar.',
         '2corinthians-12-9':
           '«Bástate mi gracia; porque mi poder se perfecciona en la debilidad.» Es la voz de Cristo: su poder reposa sobre los débiles que confían en Él.',
         'galatians-5-22':
@@ -1886,7 +1886,7 @@ export const translations = {
         'ephesians-3-20':
           '«Aquel que es poderoso para hacer todas las cosas mucho más abundantemente.» Ese poder obra en nosotros por Cristo, según su Espíritu que mora en el creyente.',
         'ephesians-4-32':
-          '«Perdonándoos unos a otros, como Dios os perdonó a vosotros en Cristo.» La medida de nuestro perdón es el perdón que recibimos en la cruz.',
+          '«Perdonándoos unos a otros, como Dios también os perdonó a vosotros en Cristo.» La medida de nuestro perdón es el perdón que recibimos en la cruz.',
         'ephesians-6-10':
           '«Fortaleceos en el Señor, y en el poder de su fuerza.» No nos pide fuerza propia, sino la suya: estar firmes en Cristo y en su victoria.',
         'philippians-1-6':
@@ -1900,21 +1900,21 @@ export const translations = {
         '1john-4-8':
           '«Dios es amor.» No lo sabemos por una definición, sino por un hecho: «en esto se mostró el amor de Dios... en que Dios envió a su Hijo» para que vivamos por Él.',
         'deuteronomy-31-8':
-          '«El Señor va delante de ti; él estará contigo, no te dejará, ni te desamparará.» Esa promesa tiene rostro en Jesús, el Emanuel —Dios con nosotros— que dijo: «Yo estoy con vosotros todos los días».',
+          '«Jehová va delante de ti; él estará contigo, no te dejará, ni te desamparará.» Esa promesa tiene rostro en Jesús, el Emanuel —Dios con nosotros— que dijo: «Yo estoy con vosotros todos los días».',
         'nehemiah-8-10':
-          '«El gozo del Señor es vuestra fuerza.» Ese gozo se hizo nuestro en Cristo: «estas cosas os he hablado, para que mi gozo esté en vosotros, y vuestro gozo sea cumplido».',
+          '«El gozo de Jehová es vuestra fuerza.» Ese gozo se hizo nuestro en Cristo: «estas cosas os he hablado, para que mi gozo esté en vosotros, y vuestro gozo sea cumplido».',
         'psalms-30-5':
-          '«Por la noche durará el lloro, y a la mañana vendrá la alegría.» Es la mañana de la resurrección: Jesús prometió que nuestra tristeza se convertiría en gozo que nadie nos quitará.',
+          '«Por la noche durará el lloro, Y a la mañana vendrá la alegría.» Es la mañana de la resurrección: Jesús prometió que nuestra tristeza se convertiría en gozo que nadie nos quitará.',
         'psalms-94-19':
           '«Tus consolaciones alegraban mi alma.» Ese consuelo de Dios tomó cuerpo en Jesús, a quien Simeón abrazó como «la consolación de Israel».',
         'psalms-139-14':
-          '«Formidables y maravillosas son tus obras.» Cada vida fue tejida por medio del Hijo, pues todo fue creado por Él y para Él.',
+          '«Formidables, maravillosas son tus obras.» Cada vida fue tejida por medio del Hijo, pues todo fue creado por Él y para Él.',
         'psalms-145-18':
-          '«Cercano está el Señor a todos los que le invocan.» En Cristo esa cercanía es salvación: «todo aquel que invocare el nombre del Señor, será salvo».',
+          '«Cercano está Jehová a todos los que le invocan.» En Cristo esa cercanía es salvación: «todo aquel que invocare el nombre del Señor, será salvo».',
         'proverbs-3-6':
-          '«Reconócelo en todos tus caminos, y él enderezará tus veredas.» El que endereza nuestro camino es Cristo, hecho por Dios nuestra sabiduría: confiar en Él es andar derecho.',
+          '«Reconócelo en todos tus caminos, Y él enderezará tus veredas.» El que endereza nuestro camino es Cristo, hecho por Dios nuestra sabiduría: confiar en Él es andar derecho.',
         'ecclesiastes-3-1':
-          '«Todo tiene su tiempo.» El tiempo señalado llegó cuando, «venido el cumplimiento del tiempo, Dios envió a su Hijo»: en Cristo la historia halla su sentido.',
+          '«Todo tiene su tiempo.» El tiempo señalado llegó cuando, venido el cumplimiento del tiempo, Dios envió a su Hijo: en Cristo la historia halla su sentido.',
         'isaiah-55-8':
           '«Mis pensamientos no son vuestros pensamientos.» La sabiduría de Dios, tan alta sobre la nuestra, se reveló en Cristo, «sabiduría de Dios» para los que se salvan.',
         'habakkuk-3-19':
@@ -1922,7 +1922,7 @@ export const translations = {
         'matthew-5-16':
           '«Alumbre vuestra luz delante de los hombres.» Solo brillamos porque reflejamos a Aquel que dijo: «Yo soy la luz del mundo»; nuestra luz es Cristo en nosotros.',
         'matthew-7-7':
-          '«Pedid, y se os dará.» Jesús nos enseña a pedir y nos da acceso al Padre: «pedid en mi nombre... para que vuestro gozo sea cumplido».',
+          '«Pedid, y se os dará.» Jesús nos enseña a pedir y nos da acceso al Padre: «...en mi nombre; pedid, y recibiréis, para que vuestro gozo sea cumplido».',
         'romans-12-12':
           '«Gozosos en la esperanza.» Nuestra esperanza no es una idea, sino una Persona: «Cristo en vosotros, la esperanza de gloria».',
         '1corinthians-13-4':
@@ -1934,9 +1934,9 @@ export const translations = {
         '2corinthians-9-7':
           '«Dios ama al dador alegre.» Damos con alegría porque primero recibimos: «¡Gracias a Dios por su don inefable!»: Cristo, el Regalo que lo dio todo.',
         'galatians-6-9':
-          '«No nos cansemos de hacer bien.» Miramos a Jesús, que sufrió la cruz «para que vuestro ánimo no se canse hasta desmayar»: Él no se cansó de amarnos.',
+          '«No nos cansemos, pues, de hacer bien.» Miramos a Jesús, que sufrió la cruz «para que vuestro ánimo no se canse hasta desmayar»: Él no se cansó de amarnos.',
         'philippians-4-6':
-          '«Por nada estéis afanosos... presentad vuestras peticiones.» Y la paz que entonces guarda el corazón es «en Cristo Jesús»: la oración nos lleva a su paz.',
+          '«Por nada estéis afanosos... sean conocidas vuestras peticiones delante de Dios.» Y la paz que entonces guarda el corazón es «en Cristo Jesús»: la oración nos lleva a su paz.',
         'philippians-4-7':
           '«La paz de Dios, que sobrepasa todo entendimiento.» Esa paz tiene un nombre, porque «él es nuestra paz»: Cristo reconcilió lo que estaba separado.',
         'colossians-3-2':
@@ -1964,19 +1964,19 @@ export const translations = {
         '1peter-4-8':
           '«El amor cubrirá multitud de pecados.» El amor que de veras cubre el pecado es el de Cristo, que «llevó él mismo nuestros pecados en su cuerpo sobre el madero».',
         '1peter-5-6':
-          '«Humillaos... para que él os exalte a su debido tiempo.» Es el camino que Jesús recorrió primero: «se humilló a sí mismo... por lo cual Dios también le exaltó hasta lo sumo».',
+          '«Humillaos... para que él os exalte cuando fuere tiempo.» Es el camino que Jesús recorrió primero: «se humilló a sí mismo... por lo cual Dios también le exaltó hasta lo sumo».',
         '1peter-5-7':
           '«Echando toda vuestra ansiedad sobre él, porque él tiene cuidado de vosotros.» El que cuida de ti es Cristo, que llama: «Venid a mí... y yo os haré descansar».',
         '1john-4-18':
-          '«El perfecto amor echa fuera el temor.» Ese amor perfecto es Cristo: «en esto consiste el amor... en que él nos amó, y envió a su Hijo en propiciación por nuestros pecados».',
+          '«El perfecto amor echa fuera el temor.» Ese amor perfecto es Cristo: «en esto consiste el amor... en que él nos amó a nosotros, y envió a su Hijo en propiciación por nuestros pecados».',
         '1john-5-14':
-          '«Si pedimos alguna cosa conforme a su voluntad, él nos oye.» Tenemos esa confianza porque Cristo «vive siempre para interceder» por nosotros ante el Padre.',
+          '«Si pedimos alguna cosa conforme a su voluntad, él nos oye.» Tenemos esa confianza porque Cristo vive siempre para interceder por nosotros ante el Padre.',
         'joshua-24-15':
           '«Yo y mi casa serviremos a Jehová.» El Señor a quien servimos tiene rostro: «a Cristo el Señor servís», dice Pablo; elegirle a Él es servir al Salvador.',
         '1chronicles-16-11':
           '«Buscad a Jehová... buscad su rostro continuamente.» Ese rostro se nos descubrió en Cristo: Dios resplandeció en nuestros corazones «en la faz de Jesucristo».',
         '2chronicles-7-14':
-          '«Si se humillare mi pueblo... yo perdonaré.» El perdón prometido fluye de la cruz: «si confesamos nuestros pecados, él es fiel y justo para perdonar».',
+          '«Si se humillare mi pueblo... y perdonaré sus pecados.» El perdón prometido fluye de la cruz: «si confesamos nuestros pecados, él es fiel y justo para perdonar».',
         'psalms-1-1':
           '«Bienaventurado el varón que no anduvo en consejo de malos.» El único Hombre perfectamente justo es Cristo; en Él, que «no conoció pecado», somos hechos justicia de Dios.',
         'psalms-32-8':
@@ -1984,21 +1984,21 @@ export const translations = {
         'psalms-37-4':
           '«Deléitate asimismo en Jehová.» El mayor deleite es conocerle a Él: Pablo lo estimó todo como pérdida «por la excelencia del conocimiento de Cristo Jesús».',
         'psalms-42-11':
-          '«¿Por qué te abates, oh alma mía? Espera en Dios.» A esa alma cansada Jesús dice: «Venid a mí... y yo os haré descansar»; nuestra esperanza es Él.',
+          '«¿Por qué te abates, oh alma mía, Y por qué te turbas dentro de mí? Espera en Dios.» A esa alma cansada Jesús dice: «Venid a mí... y yo os haré descansar»; nuestra esperanza es Él.',
         'psalms-56-3':
-          '«En el día que temo, yo en ti confío.» La paz que vence el miedo la da Cristo: «mi paz os doy; no se turbe vuestro corazón, ni tenga miedo».',
+          '«En el día que temo, Yo en ti confío.» La paz que vence el miedo la da Cristo: «mi paz os doy... No se turbe vuestro corazón, ni tenga miedo».',
         'psalms-62-1':
-          '«En Dios solamente está acallada mi alma; de él viene mi salvación.» Esa salvación tiene nombre: «en ningún otro hay salvación», sino en Jesús, el único nombre que salva.',
+          '«En Dios solamente está acallada mi alma; De él viene mi salvación.» Esa salvación tiene nombre: «en ningún otro hay salvación», sino en Jesús, el único nombre que salva.',
         'psalms-73-26':
           '«Mi porción es Dios para siempre.» Tener a Dios por porción eterna es tener a Cristo, que dice: «Yo soy la resurrección y la vida».',
         'psalms-90-12':
-          '«Enséñanos a contar nuestros días, que traigamos al corazón sabiduría.» La sabiduría que necesitamos nos «ha sido hecha» en Cristo, «sabiduría de Dios».',
+          '«Enséñanos de tal modo a contar nuestros días, Que traigamos al corazón sabiduría.» La sabiduría que necesitamos nos ha sido hecha en Cristo, sabiduría de Dios.',
         'psalms-91-1':
           '«El que habita al abrigo del Altísimo.» Nuestro escondedero seguro es Cristo: «vuestra vida está escondida con Cristo en Dios».',
         'psalms-100-4':
           '«Entrad por sus puertas con acción de gracias.» Entramos a la presencia del Padre por uno solo: «por medio de él... tenemos entrada... al Padre».',
         'psalms-121-2':
-          '«Mi socorro viene de Jehová, que hizo los cielos y la tierra.» Ese Hacedor es Cristo: «en él fueron creadas todas las cosas»; el Creador mismo es nuestro auxilio.',
+          '«Mi socorro viene de Jehová, Que hizo los cielos y la tierra.» Ese Hacedor es Cristo: «en él fueron creadas todas las cosas»; el Creador mismo es nuestro auxilio.',
         'proverbs-15-1':
           '«La blanda respuesta quita la ira.» La mansedumbre tiene su modelo en Jesús: «aprended de mí, que soy manso y humilde de corazón».',
         'proverbs-17-17':
@@ -2012,31 +2012,31 @@ export const translations = {
         'philippians-4-8':
           '«Todo lo que es verdadero... en esto pensad.» La mente halla descanso al fijarse en Jesús, «puestos los ojos en Jesús, el autor y consumador de la fe».',
         '1thessalonians-5-17':
-          '«Orad sin cesar.» Podemos hacerlo porque Cristo nunca cesa de orar: «vive siempre para interceder» por los que se acercan a Dios por Él.',
+          '«Orad sin cesar.» Podemos hacerlo porque Cristo nunca cesa de orar: vive siempre para interceder por los que se acercan a Dios por Él.',
         '2timothy-1-7':
           '«No nos ha dado Dios espíritu de cobardía, sino de poder, de amor y de dominio propio.» Es el Espíritu que Cristo da: «espíritu de adopción» que clama «¡Abba, Padre!», no de temor.',
         'james-4-7':
           '«Resistid al diablo, y huirá de vosotros.» Resistimos firmes porque Cristo ya venció: «para esto apareció el Hijo de Dios, para deshacer las obras del diablo».',
         '1peter-3-15':
-          '«Santificad a Dios el Señor en vuestros corazones... dad razón de vuestra esperanza.» Esa esperanza es Él mismo en nosotros: «Cristo en vosotros, la esperanza de gloria».',
+          '«Santificad a Dios el Señor en vuestros corazones, y estad siempre preparados para presentar defensa... ante todo el que os demande razón de la esperanza que hay en vosotros.» Esa esperanza es Él mismo en nosotros: «Cristo en vosotros, la esperanza de gloria».',
         'psalms-91-2':
-          '«Mi esperanza y mi castillo; mi Dios, en quien confiaré.» Tenemos a quién huir: «nos acogimos a la esperanza puesta delante», ancla del alma firme y segura en Cristo.',
+          '«Esperanza mía, y castillo mío; Mi Dios, en quien confiaré.» Tenemos a quién huir: «hemos acudido para asirnos de la esperanza puesta delante de nosotros», ancla del alma firme y segura en Cristo.',
         'psalms-103-1':
           '«Bendice, alma mía, a Jehová... bendiga todo mi ser su santo nombre.» El nombre que sobre todo bendecimos es el de Jesús, «un nombre que es sobre todo nombre», ante quien toda rodilla se doblará.',
         'psalms-121-1':
-          '«Alzaré mis ojos a los montes; ¿de dónde vendrá mi socorro?» El socorro tiene nombre: «el Señor es mi ayudador; no temeré», porque Cristo está con los suyos.',
+          '«Alzaré mis ojos a los montes; ¿De dónde vendrá mi socorro?» El socorro tiene nombre: «el Señor es mi ayudador; no temeré», porque Cristo está con los suyos.',
         'psalms-143-8':
           '«Hazme oír por la mañana tu misericordia... el camino por donde ande.» Esa misericordia se mostró en la cruz: «siendo aún pecadores, Cristo murió por nosotros».',
         'proverbs-4-23':
-          '«Guarda tu corazón, porque de él mana la vida.» La fuente de vida que el corazón necesita es Cristo: «de su interior correrán ríos de agua viva», dijo Jesús del Espíritu.',
+          '«Sobre toda cosa guardada, guarda tu corazón; Porque de él mana la vida.» La fuente de vida que el corazón necesita es Cristo: «de su interior correrán ríos de agua viva», dijo Jesús del Espíritu.',
         'proverbs-16-3':
-          '«Encomienda a Jehová tus obras, y tus pensamientos serán afirmados.» Quien afirma y termina la obra es Él: «el que comenzó en vosotros la buena obra, la perfeccionará» hasta el día de Cristo.',
+          '«Encomienda a Jehová tus obras, Y tus pensamientos serán afirmados.» Quien afirma y termina la obra es Él: «el que comenzó en vosotros la buena obra, la perfeccionará» hasta el día de Cristo.',
         'proverbs-22-6':
           '«Instruye al niño en su camino.» El camino en que criamos a los hijos es el del Señor: «criadlos en disciplina y amonestación del Señor», para que conozcan a Cristo.',
         'proverbs-27-17':
-          '«Hierro con hierro se aguza; así el hombre aguza... a su amigo.» Nos afilamos unos a otros para un fin: «crecer en todo en aquel que es la cabeza, esto es, Cristo».',
+          '«Hierro con hierro se aguza; Y así el hombre aguza el rostro de su amigo.» Nos afilamos unos a otros para un fin: «crezcamos en todo en aquel que es la cabeza, esto es, Cristo».',
         'proverbs-31-25':
-          '«Fuerza y honor son su vestidura; y se ríe de lo por venir.» Esa fuerza para mirar el futuro sin temor tiene una fuente: «todo lo puedo en Cristo que me fortalece».',
+          '«Fuerza y honor son su vestidura; Y se ríe de lo por venir.» Esa fuerza para mirar el futuro sin temor tiene una fuente: «todo lo puedo en Cristo que me fortalece».',
         'matthew-6-21':
           '«Donde esté vuestro tesoro, allí estará también vuestro corazón.» El tesoro que ancla el corazón está arriba: «buscad las cosas de arriba, donde está Cristo»; Él es nuestro tesoro.',
         '1corinthians-16-14':
@@ -2048,9 +2048,9 @@ export const translations = {
         '1timothy-4-12':
           '«Sé ejemplo de los creyentes.» Solo lo somos siguiendo al Ejemplo: «Cristo padeció por nosotros, dejándonos ejemplo, para que sigáis sus pisadas».',
         'hebrews-10-23':
-          '«Mantengamos firme la profesión de nuestra esperanza, porque fiel es el que prometió.» Esa fidelidad tiene rostro: «todas las promesas de Dios son en él Sí, y en él Amén».',
+          '«Mantengamos firme, sin fluctuar, la profesión de nuestra esperanza, porque fiel es el que prometió.» Esa fidelidad tiene rostro: «todas las promesas de Dios son en él Sí, y en él Amén».',
         'james-1-2':
-          '«Tened por sumo gozo cuando os halléis en diversas pruebas.» Podemos gozarnos porque la fe probada conduce a la gloria: nos alegramos «aunque ahora... seáis afligidos», con los ojos en Cristo.',
+          '«Tened por sumo gozo cuando os halléis en diversas pruebas.» Podemos gozarnos porque la fe probada conduce a la gloria: nos alegramos «aunque ahora... tengáis que ser afligidos», con los ojos en Cristo.',
       },
     },
     collections: {
@@ -8380,21 +8380,21 @@ export const translations = {
         'genesis-1-1':
           'In the beginning God created everything. And all things were made through His Son, the eternal Word; without Him nothing that exists came to be.',
         'exodus-15-2':
-          '"The LORD is my salvation." The name Jesus means "the LORD saves": what Israel sang by the sea is fulfilled in Christ, in whom God rescues us forever.',
+          '"The LORD... has become my salvation." The name Jesus means the LORD saves: what Israel sang by the sea is fulfilled in Christ, in whom God rescues us forever.',
         'numbers-6-24':
           'The priestly blessing—that the LORD keep you and give you peace—is poured out fully in Christ, of whose fullness we have all received grace upon grace.',
         'psalms-23-1':
           '"The LORD is my shepherd." Jesus said, "I am the good shepherd," and laid down His life for the sheep. The Shepherd of the psalm has a face: He is Christ.',
         'psalms-34-18':
-          'God is near to the brokenhearted. In Jesus, God Himself drew near and calls: "Come to me, all who are weary, and I will give you rest."',
+          'God is near to the brokenhearted. In Jesus, God Himself drew near and calls: "Come to me, all you who labor and are heavily burdened, and I will give you rest."',
         'isaiah-9-6':
-          '"For unto us a child is born, unto us a son is given... Prince of Peace." This prophecy is fulfilled in the birth of Jesus, the Savior, Christ the Lord.',
+          '"For a child is born to us. A son is given to us... Prince of Peace." This prophecy is fulfilled in the birth of Jesus, the Savior, Christ the Lord.',
         'isaiah-12-2':
           '"God is my salvation." The prophet waits for the Savior to come; that Savior is Jesus, whose very name proclaims that the LORD saves.',
         'isaiah-40-31':
           'Those who wait on the LORD renew their strength. That strength has a name: Jesus invites the weary to come to Him and find rest.',
         'isaiah-53-5':
-          '"He was wounded for our transgressions... and by his stripes we are healed." Centuries early, Isaiah described the cross: the suffering Servant is Christ, who bore our sins.',
+          '"He was pierced for our transgressions... and by his wounds we are healed." Centuries early, Isaiah described the cross: the suffering Servant is Christ, who bore our sins.',
         'lamentations-3-22':
           "The LORD's mercies never come to an end. That faithfulness became flesh: grace and truth came through Jesus Christ.",
         'lamentations-3-23':
@@ -8404,17 +8404,17 @@ export const translations = {
         'matthew-11-28':
           'Jesus Himself invites: "Come to me... and I will give you rest." Rest for the soul is not a method but a Person: the Lord who carries what you cannot.',
         'matthew-28-6':
-          '"He is not here, for he is risen." The empty tomb changes everything: Christ is alive, and in Him death has been defeated.',
+          '"He is not here, for he has risen." The empty tomb changes everything: Christ is alive, and in Him death has been defeated.',
         'matthew-28-19':
           'The risen Lord sends us to make disciples of all nations. The whole mission of the church flows from His authority and His promise: "I am with you always."',
         'luke-1-37':
-          '"For with God nothing shall be impossible." It was said of the birth of Jesus: God Himself entered the world as a man. The Impossible became a child.',
+          '"For nothing spoken by God is impossible." It was said of the birth of Jesus: God Himself entered the world as a man. The Impossible became a child.',
         'luke-19-10':
           '"The Son of Man came to seek and to save that which was lost." In one sentence, the mission of Jesus: He came for you.',
         'john-1-1':
           '"In the beginning was the Word, and the Word was with God, and the Word was God." Jesus is no mere prophet: He is the eternal God made man.',
         'john-1-14':
-          '"And the Word was made flesh, and dwelt among us." The infinite God became one of us to save us: this is the heart of the gospel.',
+          '"The Word became flesh and lived among us." The infinite God became one of us to save us: this is the heart of the gospel.',
         'john-3-16':
           'The gospel in one verse: the love of the Father, the gift of the Son, and eternal life for everyone who believes in Jesus.',
         'john-6-35':
@@ -8422,95 +8422,95 @@ export const translations = {
         'john-8-12':
           '"I am the light of the world." In a world in darkness, to follow Jesus is to walk in the light of life.',
         'john-10-10':
-          '"I am come that they might have life, and that they might have it more abundantly." Christ did not come to take your life, but to give it in full.',
+          '"I came that they may have life, and may have it abundantly." Christ did not come to take your life, but to give it in full.',
         'john-10-11':
-          '"I am the good shepherd: the good shepherd giveth his life for the sheep." The Shepherd of the psalms is Jesus, who dies for you to bring you home.',
+          '"I am the good shepherd. The good shepherd lays down his life for the sheep." The Shepherd of the psalms is Jesus, who dies for you to bring you home.',
         'john-11-25':
-          '"I am the resurrection, and the life." At His friend\'s tomb, Jesus offered not a doctrine but His own person as the victory over death.',
+          '"I am the resurrection and the life." At His friend\'s tomb, Jesus offered not a doctrine but His own person as the victory over death.',
         'john-14-1':
-          '"Let not your heart be troubled: ye believe in God, believe also in me." Jesus sets trust in Him on the level of trust in God: to rest in Christ is to rest in God.',
+          '"Don’t let your heart be troubled. Believe in God. Believe also in me." Jesus sets trust in Him on the level of trust in God: to rest in Christ is to rest in God.',
         'john-14-6':
-          '"I am the way, the truth, and the life: no man cometh unto the Father, but by me." Not one of many paths: Christ is the only and sufficient way to God.',
+          '"I am the way, the truth, and the life. No one comes to the Father, except through me." Not one of many paths: Christ is the only and sufficient way to God.',
         'john-15-5':
-          '"I am the vine, ye are the branches." All life and fruit come from abiding in Jesus; apart from Him we can do nothing.',
+          '"I am the vine. You are the branches." All life and fruit come from abiding in Jesus; apart from Him we can do nothing.',
         'john-16-33':
-          '"In the world ye shall have tribulation: but be of good cheer; I have overcome the world." The peace of Christ does not deny pain: it rests in His victory.',
+          '"In the world you have trouble; but cheer up! I have overcome the world." The peace of Christ does not deny pain: it rests in His victory.',
         'acts-4-12':
-          '"Neither is there salvation in any other." There is no other name given among men by which we must be saved: only Jesus.',
+          '"There is salvation in no one else." There is no other name given among men by which we must be saved: only Jesus.',
         'acts-16-31':
-          '"Believe on the Lord Jesus Christ, and thou shalt be saved." Salvation is not earned: it is received by trusting in Christ.',
+          '"Believe in the Lord Jesus Christ, and you will be saved." Salvation is not earned: it is received by trusting in Christ.',
         'romans-5-1':
           'Being justified by faith, we have peace with God through our Lord Jesus Christ. The war is over: the cross made peace.',
         'romans-5-8':
           '"While we were yet sinners, Christ died for us." God\'s love did not wait for us to improve: it was proven at the cross.',
         'romans-6-23':
-          '"The wages of sin is death; but the gift of God is eternal life through Jesus Christ." He traded what we deserved for what He freely gives.',
+          '"The wages of sin is death, but the free gift of God is eternal life in Christ Jesus our Lord." He traded what we deserved for what He freely gives.',
         'romans-8-1':
-          '"There is therefore now no condemnation to them which are in Christ Jesus." In Him, the verdict over the believer is no longer "guilty" but "beloved child."',
+          '"There is therefore now no condemnation to those who are in Christ Jesus." In Him, the verdict over the believer is no longer guilty but beloved child.',
         'romans-8-32':
-          '"He that spared not his own Son... how shall he not with him also freely give us all things?" The cross is the guarantee of every other goodness of God.',
+          '"He who didn’t spare his own Son... how would he not also with him freely give us all things?" The cross is the guarantee of every other goodness of God.',
         'romans-10-9':
-          '"If thou shalt confess with thy mouth the Lord Jesus, and shalt believe... thou shalt be saved." The lordship and resurrection of Christ are the center of saving faith.',
+          '"If you will confess with your mouth that Jesus is Lord and believe... you will be saved." The lordship and resurrection of Christ are the center of saving faith.',
         '2corinthians-5-17':
-          '"If any man be in Christ, he is a new creature." Joined to Jesus, you are not an improved version: you are a new creation.',
+          '"If anyone is in Christ, he is a new creation." Joined to Jesus, you are not an improved version: you are a new creation.',
         '2corinthians-5-21':
-          '"He hath made him to be sin for us... that we might be made the righteousness of God in him." The great exchange: our sin for His righteousness.',
+          '"For him who knew no sin he made to be sin on our behalf, so that in him we might become the righteousness of God." The great exchange: our sin for His righteousness.',
         'galatians-2-20':
-          '"I am crucified with Christ... Christ liveth in me." The Christian life is not imitating Jesus from afar, but Christ living in you by faith.',
+          '"I have been crucified with Christ... Christ lives in me." The Christian life is not imitating Jesus from afar, but Christ living in you by faith.',
         'galatians-6-14':
-          '"God forbid that I should glory, save in the cross of our Lord Jesus Christ." The only thing worth boasting in is what Christ did for us.',
+          '"Far be it from me to boast except in the cross of our Lord Jesus Christ." The only thing worth boasting in is what Christ did for us.',
         'ephesians-1-7':
-          '"In whom we have redemption through his blood, the forgiveness of sins." Forgiveness is neither cheap nor automatic: it cost the blood of the Son.',
+          '"In him we have our redemption through his blood, the forgiveness of our trespasses." Forgiveness is neither cheap nor automatic: it cost the blood of the Son.',
         'ephesians-2-8':
-          '"For by grace are ye saved through faith... it is the gift of God." Salvation is a gift, from start to finish the work of Christ.',
+          '"For by grace you have been saved through faith... it is the gift of God." Salvation is a gift, from start to finish the work of Christ.',
         'philippians-2-9':
-          '"God also hath highly exalted him, and given him a name which is above every name." The One who humbled Himself to the cross now reigns as Lord of all.',
+          '"God also highly exalted him, and gave to him the name which is above every name." The One who humbled Himself to the cross now reigns as Lord of all.',
         'philippians-4-19':
-          '"My God shall supply all your need according to his riches... by Christ Jesus." God\'s provision flows from the riches we have in His Son.',
+          '"My God will supply every need of yours according to his riches in glory in Christ Jesus." God\'s provision flows from the riches we have in His Son.',
         'colossians-1-16':
-          '"All things were created by him, and for him." Jesus is no mere creature: He is the Creator, before all things, and in Him all things hold together.',
+          '"All things have been created through him and for him." Jesus is no mere creature: He is the Creator, before all things, and in Him all things hold together.',
         '1timothy-1-15':
           '"Christ Jesus came into the world to save sinners." A faithful saying, worthy of all acceptance: He came for sinners, and that includes you.',
         'titus-2-11':
-          '"The grace of God that bringeth salvation hath appeared to all men." That grace has a face and a name: it appeared in Jesus.',
+          '"The grace of God has appeared, bringing salvation to all men." That grace has a face and a name: it appeared in Jesus.',
         'hebrews-7-25':
-          '"He is able also to save them to the uttermost... seeing he ever liveth to make intercession." Christ did not just save once: He lives today praying for His own.',
+          '"He is also able to save to the uttermost... seeing that he lives forever to make intercession." Christ did not just save once: He lives today praying for His own.',
         'hebrews-12-2':
-          '"Looking unto Jesus the author and finisher of our faith." The Christian race is run looking to Christ, not to oneself.',
+          '"Looking to Jesus, the author and perfecter of faith." The Christian race is run looking to Christ, not to oneself.',
         'hebrews-13-8':
-          '"Jesus Christ the same yesterday, and to day, and for ever." In a world that changes, He is the rock that does not change.',
+          '"Jesus Christ is the same yesterday, today, and forever." In a world that changes, He is the rock that does not change.',
         '1peter-1-3':
-          '"Begotten us again unto a lively hope by the resurrection of Jesus Christ." Our hope is alive because the Lord is alive.',
+          '"Caused us to be born again to a living hope through the resurrection of Jesus Christ." Our hope is alive because the Lord is alive.',
         '1peter-2-24':
-          '"Who his own self bare our sins in his own body on the tree." The prophecy of Isaiah 53 is fulfilled here: by His stripes we were healed.',
+          '"He himself bore our sins in his body on the tree." The prophecy of Isaiah 53 is fulfilled here: by His stripes we were healed.',
         '2peter-3-9':
-          '"The Lord is... longsuffering, not willing that any should perish, but that all should come to repentance." His delay is not forgetfulness: it is mercy giving time to turn to Christ.',
+          '"The Lord... is patient with us, not wishing that anyone should perish, but that all should come to repentance." His delay is not forgetfulness: it is mercy giving time to turn to Christ.',
         '2peter-3-18':
-          '"Grow in grace, and in the knowledge of our Lord and Saviour Jesus Christ." This is the goal of the whole Christian life—and the heart of this app.',
+          '"Grow in the grace and knowledge of our Lord and Savior Jesus Christ." This is the goal of the whole Christian life—and the heart of this app.',
         '1john-1-9':
-          '"If we confess our sins, he is faithful and just to forgive us." Forgiveness is sure because it rests on the blood of Jesus, not on our merit.',
+          '"If we confess our sins, he is faithful and righteous to forgive us the sins." Forgiveness is sure because it rests on the blood of Jesus, not on our merit.',
         '1john-4-7':
-          '"Let us love one another: for love is of God." And where is that love seen? In that God sent his only Son into the world that we might live through him. We love because He first loved us.',
+          '"Let’s love one another, for love is of God." And where is that love seen? In that God sent his only Son into the world that we might live through him. We love because He first loved us.',
         '1john-4-10':
-          '"Not that we loved God, but that he loved us, and sent his Son to be the propitiation for our sins." True love began at the cross.',
+          '"Not that we loved God, but that he loved us, and sent his Son as the atoning sacrifice for our sins." True love began at the cross.',
         '1john-4-19':
           '"We love him, because he first loved us." All Christian love is a response to the love Christ poured out first.',
         'jude-1-24':
-          '"Unto him that is able to keep you from falling, and to present you faultless..." Your final perseverance rests not on your strength but on Christ who holds you.',
+          '"To him who is able to keep them from stumbling, and to present you faultless..." Your final perseverance rests not on your strength but on Christ who holds you.',
         'revelation-3-20':
-          '"Behold, I stand at the door, and knock." The Lord of the universe does not force His way in: He seeks fellowship with you and waits for your answer.',
+          '"Behold, I stand at the door and knock." The Lord of the universe does not force His way in: He seeks fellowship with you and waits for your answer.',
         'revelation-21-4':
-          '"God shall wipe away all tears... and there shall be no more death." The work of Christ ends here: a new world without pain, forever with Him.',
+          '"He will wipe away every tear from their eyes. Death will be no more." The work of Christ ends here: a new world without pain, forever with Him.',
         'revelation-21-5':
-          '"Behold, I make all things new." The One who conquered death will have the last word: not the end, but everything made new in Christ.',
+          '"Behold, I am making all things new." The One who conquered death will have the last word: not the end, but everything made new in Christ.',
         'isaiah-41-10':
-          '"Fear not, for I am with you." The promise of God\'s presence finds its face in Jesus, who said: "Lo, I am with you always, even unto the end of the world."',
+          '"Don’t you be afraid, for I am with you." The promise of God\'s presence finds its face in Jesus, who said: "Behold, I am with you always, even to the end of the age."',
         'jeremiah-29-11':
           'God has thoughts of peace, to give you a future and a hope. That living, certain hope is given to us in Christ, raised from the dead.',
         'psalms-51-10':
           '"Create in me a clean heart." What David asks, Christ fulfills: by His blood we draw near to God with a purified heart and a cleansed conscience.',
         'john-14-27':
-          '"Peace I leave with you, my peace I give unto you." Not just any peace, but Christ\'s own peace, bought at the cross — so He adds: "Let not your heart be troubled."',
+          '"Peace I leave with you. My peace I give to you." Not just any peace, but Christ\'s own peace, bought at the cross — so He adds: "Don’t let your heart be troubled."',
         'romans-8-28':
           'God works all things together for good for His people, and that good has a goal: to be conformed to the image of His Son. Everything leads us toward Christ.',
         'philippians-4-13':
@@ -8522,257 +8522,257 @@ export const translations = {
         'psalms-27-1':
           '"The LORD is my light and my salvation." What the psalmist confesses, Jesus declares of Himself: "I am the light of the world." In Him there is no one to fear.',
         'psalms-34-8':
-          '"O taste and see that the LORD is good." Peter takes these words and applies them to Christ: "if so be ye have tasted that the Lord is gracious." To taste Him is to know Him.',
+          '"Oh taste and see that the LORD is good." Peter takes these words and applies them to Christ: "if indeed you have tasted that the Lord is gracious." To taste Him is to know Him.',
         'proverbs-18-10':
-          '"The name of the LORD is a strong tower." That saving name is given to us in Jesus, "for there is none other name... whereby we must be saved."',
+          '"The LORD’s name is a strong tower." That saving name is given to us in Jesus, "for there is no other name... by which we must be saved."',
         'isaiah-26-3':
-          '"You will keep him in perfect peace, whose mind is stayed on You." That peace has a name: Christ, who said, "my peace I give unto you."',
+          '"You will keep whoever’s mind is steadfast in perfect peace." That peace has a name: Christ, who said, "my peace I give to you."',
         'isaiah-43-2':
-          '"When you pass through the waters, I will be with you." The promised presence is Christ\'s, who assures us: "Lo, I am with you always."',
+          '"When you pass through the waters, I will be with you." The promised presence is Christ\'s, who assures us: "Behold, I am with you always."',
         'zephaniah-3-17':
-          '"The LORD your God in the midst of you is mighty; He will save." God in the midst of His people to save: that is Immanuel, "God with us," Jesus.',
+          '"The LORD, your God, is among you, a mighty one who will save." God in the midst of His people to save: that is Immanuel, "God with us," Jesus.',
         'matthew-28-20':
-          '"Lo, I am with you always, even unto the end of the world." The risen Christ does not leave us alone: His presence goes with us every single day.',
+          '"Behold, I am with you always, even to the end of the age." The risen Christ does not leave us alone: His presence goes with us every single day.',
         'john-13-34':
-          '"A new commandment I give unto you, That ye love one another; as I have loved you." The measure of Christian love is the love of Christ, who gave Himself for us.',
+          '"A new commandment I give to you, that you love one another. Just as I have loved you." The measure of Christian love is the love of Christ, who gave Himself for us.',
         'revelation-1-8':
-          '"I am Alpha and Omega... which is, and which was, and which is to come." The eternal Lord of the beginning and the end is Jesus, who came and who will return (cf. Rev 22:13).',
+          '"I am the Alpha and the Omega... who is and who was and who is to come." The eternal Lord of the beginning and the end is Jesus, who came and who will return (cf. Rev 22:13).',
         'exodus-14-14':
-          '"The LORD shall fight for you, and ye shall hold your peace." The battle we could not win, Christ won: at the cross He disarmed the powers and triumphed over them.',
+          '"The LORD will fight for you, and you shall be still." The battle we could not win, Christ won: at the cross He disarmed the powers and triumphed over them.',
         'deuteronomy-31-6':
-          '"He will not fail thee, nor forsake thee." That promise is ours in Christ; Hebrews repeats it to believers, for the Lord Himself goes with us.',
+          '"He will not fail you nor forsake you." That promise is ours in Christ; Hebrews repeats it to believers, for the Lord Himself goes with us.',
         'joshua-1-9':
-          '"Be strong and of a good courage... for the LORD thy God is with thee." Courage is not from us but from His presence: the risen Christ says, "I am with you always."',
+          '"Be strong and courageous... for the LORD your God is with you." Courage is not from us but from His presence: the risen Christ says, "I am with you always."',
         '1samuel-16-7':
-          '"The LORD looketh on the heart." Christ knew what was in man; before Him there are no masks, and still He loves us and calls us.',
+          '"The LORD looks at the heart." Christ knew what was in man; before Him there are no masks, and still He loves us and calls us.',
         'psalms-18-2':
-          '"The LORD is my rock, and my fortress." Paul says the rock that followed Israel was Christ: our sure refuge has a face.',
+          '"The LORD is my rock, my fortress." Paul says the rock that followed Israel was Christ: our sure refuge has a face.',
         'psalms-19-1':
           '"The heavens declare the glory of God." And those heavens were made through the Son: in Him all things were created, and everything proclaims His glory.',
         'psalms-28-7':
-          '"The LORD is my strength and my shield." That strength is given to us in Christ, who said, "I can do all things through Christ which strengtheneth me."',
+          '"The LORD is my strength and my shield." That strength is given to us in Christ, who said, "I can do all things through Christ who strengthens me."',
         'psalms-46-1':
-          '"God is our refuge and strength, a very present help in trouble." That refuge drew near in Jesus, who invites: "Come unto me... and I will give you rest."',
+          '"God is our refuge and strength, a very present help in trouble." That refuge drew near in Jesus, who invites: "Come to me... and I will give you rest."',
         'psalms-46-10':
-          '"Be still, and know that I am God." The One who stills the soul stilled the storm with His voice: "Peace, be still," said Jesus, and all grew calm.',
+          '"Be still, and know that I am God." The One who stills the soul stilled the storm with His voice: "Peace! Be still!" said Jesus, and all grew calm.',
         'psalms-55-22':
-          '"Cast thy burden upon the LORD, and he shall sustain thee." Peter echoes it pointing to Christ: "casting all your care upon him; for he careth for you."',
+          '"Cast your burden on the LORD and he will sustain you." Peter echoes it pointing to Christ: "casting all your worries on him, because he cares for you."',
         'psalms-103-2':
           '"Bless the LORD, O my soul... who forgiveth all thine iniquities." That full forgiveness reaches us in Christ, in whom we have redemption through His blood.',
         'psalms-118-24':
-          '"This is the day which the LORD hath made." It is the psalm of the stone the builders rejected, become the head of the corner: Christ, the cause of our joy.',
+          '"This is the day that the LORD has made." It is the psalm of the stone the builders rejected, become the head of the corner: Christ, the cause of our joy.',
         'psalms-119-105':
-          '"Thy word is a lamp unto my feet, and a light unto my path." That Word became flesh: Jesus, the living Word and the light of the world, lights the way.',
+          '"Your word is a lamp to my feet, and a light for my path." That Word became flesh: Jesus, the living Word and the light of the world, lights the way.',
         'psalms-147-3':
-          '"He healeth the broken in heart." Jesus opened His ministry with that promise: He was anointed to heal the brokenhearted.',
+          '"He heals the broken in heart." Jesus opened His ministry with that promise: He was anointed to heal the brokenhearted.',
         'proverbs-3-5':
-          '"Trust in the LORD with all thine heart; and lean not unto thine own understanding." That trust finds its rest in Christ, the sure way to the Father.',
+          '"Trust in the LORD with all your heart, and don’t lean on your own understanding." That trust finds its rest in Christ, the sure way to the Father.',
         'isaiah-64-8':
-          '"We are the clay, and thou our potter." In Christ we are a new creation: the Potter remakes in His Son what sin had broken.',
+          '"We are the clay and you our potter." In Christ we are a new creation: the Potter remakes in His Son what sin had broken.',
         'jeremiah-33-3':
-          '"Call unto me, and I will answer thee." Jesus widens that promise: "whatsoever ye shall ask the Father in my name, he will give it you."',
+          '"Call to me, and I will answer you." Jesus widens that promise: "whatsoever ye shall ask the Father in my name, he will give it you."',
         'nahum-1-7':
-          '"The LORD is good, a strong hold in the day of trouble." That stronghold is Christ, in whom we have peace amid affliction: "I have overcome the world."',
+          '"The LORD is good, a stronghold in the day of trouble." That stronghold is Christ, in whom we have peace amid affliction: "I have overcome the world."',
         'matthew-5-14':
-          '"Ye are the light of the world." We shine only as a reflection of the One who is the Light: "I am the light of the world," said Jesus.',
+          '"You are the light of the world." We shine only as a reflection of the One who is the Light: "I am the light of the world," said Jesus.',
         'matthew-6-33':
-          '"Seek ye first the kingdom of God, and his righteousness." To seek the kingdom is to seek the King: in Christ the kingdom comes, and in Him the righteousness we could not earn is given.',
+          '"Seek first God’s Kingdom and his righteousness." To seek the kingdom is to seek the King: in Christ the kingdom comes, and in Him the righteousness we could not earn is given.',
         'matthew-19-26':
-          '"With men this is impossible; but with God all things are possible." He said it of salvation: what man cannot do, God does in Christ, who came to save the lost.',
+          '"With men this is impossible, but with God all things are possible." He said it of salvation: what man cannot do, God does in Christ, who came to save the lost.',
         'matthew-22-37':
-          '"Thou shalt love the Lord thy God with all thy heart." Only One kept this command perfectly: Christ, who now gives us His Spirit to love.',
+          '"You shall love the Lord your God with all your heart." Only One kept this command perfectly: Christ, who now gives us His Spirit to love.',
         'mark-10-27':
-          '"With men it is impossible, but not with God: for with God all things are possible." Salvation is His work from first to last, accomplished in Christ.',
+          '"With men it is impossible, but not with God, for all things are possible with God." Salvation is His work from first to last, accomplished in Christ.',
         'luke-6-31':
-          '"As ye would that men should do to you, do ye also to them likewise." Jesus not only taught it: He lived it, giving Himself for us when we deserved nothing.',
+          '"As you would like people to do to you, do exactly so to them." Jesus not only taught it: He lived it, giving Himself for us when we deserved nothing.',
         'acts-1-8':
-          '"Ye shall be witnesses unto me." The heart of Christian witness is a Person: the risen Christ, proclaimed to the ends of the earth.',
+          '"You will be witnesses to me." The heart of Christian witness is a Person: the risen Christ, proclaimed to the ends of the earth.',
         'romans-8-31':
-          '"If God be for us, who can be against us?" The proof that God is on our side is that He gave His own Son for us.',
+          '"If God is for us, who can be against us?" The proof that God is on our side is that He gave His own Son for us.',
         'romans-8-38':
           '"Neither things present, nor things to come... shall be able to separate us from the love of God, which is in Christ Jesus." The love that holds us is no idea: its name is Christ Jesus.',
         'romans-12-2':
-          '"Be ye transformed by the renewing of your mind." That transformation is being conformed to the image of His Son: growing to look like Christ.',
+          '"Be transformed by the renewing of your mind." That transformation is being conformed to the image of His Son: growing to look like Christ.',
         'romans-15-13':
-          '"Now the God of hope fill you with all joy and peace in believing." All that hope rests on the risen Christ, our hope of glory.',
+          '"Now may the God of hope fill you with all joy and peace in believing." All that hope rests on the risen Christ, our hope of glory.',
         '1corinthians-10-13':
-          '"God... will with the temptation also make a way to escape." That way of escape is Christ, who was tempted in every way yet overcame, and helps those who are tempted.',
+          '"God... will with the temptation also make the way of escape." That way of escape is Christ, who was tempted in every way yet overcame, and helps those who are tempted.',
         '1corinthians-13-13':
-          '"And now abideth faith, hope, charity... but the greatest of these is charity." That love which bears all things we see in its purest form at the cross of Christ.',
+          '"But now faith, hope, and love remain—these three. The greatest of these is love." That love which bears all things we see in its purest form at the cross of Christ.',
         '2corinthians-4-16':
-          '"The inward man is renewed day by day." That new life is the life of Christ in us, which not even death can put out.',
+          '"Our inward person is renewed day by day." That new life is the life of Christ in us, which not even death can put out.',
         '2corinthians-12-9':
-          '"My grace is sufficient for thee: for my strength is made perfect in weakness." It is the voice of Christ: His power rests upon the weak who trust in Him.',
+          '"My grace is sufficient for you, for my power is made perfect in weakness." It is the voice of Christ: His power rests upon the weak who trust in Him.',
         'galatians-5-22':
           '"The fruit of the Spirit is love, joy, peace..." That fruit is the very character of Christ being formed in those who abide in Him.',
         'ephesians-3-20':
-          '"Him that is able to do exceeding abundantly above all that we ask or think." That power works in us through Christ, by His Spirit dwelling in the believer.',
+          '"Him who is able to do exceedingly abundantly above all that we ask or think." That power works in us through Christ, by His Spirit dwelling in the believer.',
         'ephesians-4-32':
-          '"Forgiving one another, even as God for Christ’s sake hath forgiven you." The measure of our forgiving is the forgiveness we received at the cross.',
+          '"Forgiving each other, just as God also in Christ forgave you." The measure of our forgiving is the forgiveness we received at the cross.',
         'ephesians-6-10':
-          '"Be strong in the Lord, and in the power of his might." He asks not for our own strength but His: to stand firm in Christ and in His victory.',
+          '"Be strong in the Lord and in the strength of his might." He asks not for our own strength but His: to stand firm in Christ and in His victory.',
         'philippians-1-6':
-          '"He which hath begun a good work in you will perform it." Christ is the author and finisher of faith: what He begins, He completes.',
+          '"He who began a good work in you will complete it." Christ is the author and finisher of faith: what He begins, He completes.',
         'hebrews-4-12':
-          '"The word of God is quick, and powerful." The Word that searches the heart is the same that became flesh: Christ, living and mighty to save.',
+          '"The word of God is living and active." The Word that searches the heart is the same that became flesh: Christ, living and mighty to save.',
         'james-1-5':
-          '"If any of you lack wisdom, let him ask of God." And Christ is made unto us wisdom from God: in Him are hidden all the treasures of wisdom.',
+          '"If any of you lacks wisdom, let him ask of God." And Christ is made unto us wisdom from God: in Him are hidden all the treasures of wisdom.',
         '1john-3-1':
-          '"Behold, what manner of love the Father hath bestowed upon us, that we should be called the sons of God." That love was shown by sending His Son, that we might live through Him.',
+          '"See how great a love the Father has given to us, that we should be called children of God!" That love was shown by sending His Son, that we might live through Him.',
         '1john-4-8':
-          '"God is love." We know it not by a definition but by an act: "In this was manifested the love of God... that God sent his only begotten Son" that we might live through Him.',
+          '"God is love." We know it not by a definition but by an act: "By this God’s love was revealed in us, that God has sent his only born Son" that we might live through Him.',
         'deuteronomy-31-8':
-          '"The LORD goes before you; He will be with you, He will not leave you nor forsake you." That promise has a face in Jesus, Immanuel—God with us—who said, "I am with you always."',
+          '"The LORD himself is who goes before you. He will be with you. He will not fail you nor forsake you." That promise has a face in Jesus, Immanuel—God with us—who said, "I am with you always."',
         'nehemiah-8-10':
-          '"The joy of the LORD is your strength." That joy became ours in Christ: "These things I have spoken to you, that my joy may be in you, and your joy may be full."',
+          '"The joy of the LORD is your strength." That joy became ours in Christ: "I have spoken these things to you, that my joy may remain in you, and that your joy may be made full."',
         'psalms-30-5':
-          '"Weeping may endure for a night, but joy comes in the morning." It is resurrection morning: Jesus promised that our sorrow would turn into joy that no one can take away.',
+          '"Weeping may stay for the night, but joy comes in the morning." It is resurrection morning: Jesus promised that our sorrow would turn into joy that no one can take away.',
         'psalms-94-19':
           '"Your comforts delight my soul." That comfort of God took on a body in Jesus, whom Simeon embraced as "the consolation of Israel."',
         'psalms-139-14':
           '"I am fearfully and wonderfully made." Every life was woven through the Son, for all things were created through Him and for Him.',
         'psalms-145-18':
-          '"The LORD is near to all who call upon Him." In Christ that nearness is salvation: "everyone who calls on the name of the Lord will be saved."',
+          '"The LORD is near to all those who call on him." In Christ that nearness is salvation: "Whoever will call on the name of the Lord will be saved."',
         'proverbs-3-6':
-          '"In all your ways acknowledge Him, and He will make your paths straight." The one who straightens our path is Christ, made unto us wisdom from God: to trust Him is to walk straight.',
+          '"In all your ways acknowledge him, and he will make your paths straight." The one who straightens our path is Christ, made unto us wisdom from God: to trust Him is to walk straight.',
         'ecclesiastes-3-1':
-          '"To everything there is a season." The appointed time came when, "in the fullness of time, God sent forth His Son": in Christ history finds its meaning.',
+          '"For everything there is a season." The appointed time came when, in the fullness of time, God sent forth His Son: in Christ history finds its meaning.',
         'isaiah-55-8':
           '"My thoughts are not your thoughts." The wisdom of God, so far above ours, was revealed in Christ, "the wisdom of God" to those who are saved.',
         'habakkuk-3-19':
-          '"The Lord GOD is my strength." That strength has a name: "I can do all things through Christ who strengthens me," the strength that holds us on the heights.',
+          '"GOD, the Lord, is my strength." That strength has a name: "I can do all things through Christ who strengthens me," the strength that holds us on the heights.',
         'matthew-5-16':
           '"Let your light shine before men." We shine only by reflecting the One who said, "I am the light of the world"; our light is Christ within us.',
         'matthew-7-7':
-          '"Ask, and it will be given to you." Jesus teaches us to ask and gives us access to the Father: "ask in my name... that your joy may be full."',
+          '"Ask, and it will be given you." Jesus teaches us to ask and gives us access to the Father: "...in my name. Ask, and you will receive, that your joy may be made full."',
         'romans-12-12':
           '"Rejoicing in hope." Our hope is not an idea but a Person: "Christ in you, the hope of glory."',
         '1corinthians-13-4':
-          '"Love is patient, love is kind." It is the portrait of Christ: put His name where it says "love" and you will see the cross, where He laid down His life for us.',
+          '"Love is patient and is kind." It is the portrait of Christ: put His name where it says "love" and you will see the cross, where He laid down His life for us.',
         '1corinthians-15-58':
-          '"Your labor in the Lord is not in vain." It is not, because Christ is risen, "the firstfruits of those who have fallen asleep": His victory secures ours.',
+          '"Your labor is not in vain in the Lord." It is not, because Christ is risen, "the first fruit of those who are asleep": His victory secures ours.',
         '2corinthians-5-7':
-          '"We walk by faith, not by sight." We walk with our eyes fixed on Jesus, "the author and finisher of faith," even while we do not yet see Him.',
+          '"We walk by faith, not by sight." We walk with our eyes fixed on Jesus, "the author and perfecter of faith," even while we do not yet see Him.',
         '2corinthians-9-7':
-          '"God loves a cheerful giver." We give cheerfully because we first received: "Thanks be to God for His indescribable gift!"—Christ, the Gift who gave all.',
+          '"God loves a cheerful giver." We give cheerfully because we first received: "Now thanks be to God for his unspeakable gift!"—Christ, the Gift who gave all.',
         'galatians-6-9':
-          '"Let us not grow weary in doing good." We look to Jesus, who "endured the cross... lest you grow weary and lose heart": He never tired of loving us.',
+          '"Let’s not be weary in doing good." We look to Jesus, who "endured the cross... lest you grow weary and lose heart": He never tired of loving us.',
         'philippians-4-6':
-          '"Be anxious for nothing... present your requests." And the peace that then guards the heart is "in Christ Jesus": prayer brings us to His peace.',
+          '"In nothing be anxious... let your requests be made known to God." And the peace that then guards the heart is "in Christ Jesus": prayer brings us to His peace.',
         'philippians-4-7':
-          '"The peace of God, which surpasses all understanding." That peace has a name, for "He Himself is our peace": Christ reconciled what was divided.',
+          '"The peace of God, which surpasses all understanding." That peace has a name, for "he is our peace": Christ reconciled what was divided.',
         'colossians-3-2':
-          '"Set your mind on things above." There the believer’s heart rests, "where Christ is, seated at the right hand of God."',
+          '"Set your mind on the things that are above." There the believer’s heart rests, "where Christ is, seated on the right hand of God."',
         'colossians-3-15':
           '"Let the peace of Christ rule in your hearts." It is no ordinary calm: it is the peace He bought and shares, ruling as Lord among His people.',
         'colossians-3-23':
-          '"Whatever you do, do it heartily, as for the Lord." For in truth we serve Christ: even the humblest work becomes worship offered to Him.',
+          '"Whatever you do, work heartily, as for the Lord." For in truth we serve Christ: even the humblest work becomes worship offered to Him.',
         '2timothy-3-16':
-          '"All Scripture is breathed out by God." And all of it speaks of Christ: He Himself said the Scriptures "are they which testify of me."',
+          '"Every Scripture is God-breathed." And all of it speaks of Christ: He Himself said the Scriptures "are they which testify about me."',
         'hebrews-11-1':
-          '"Faith is the assurance of things hoped for." All that faith looks to one alone: Jesus, "the author and finisher of faith," in whom what is hoped for becomes sure.',
+          '"Faith is assurance of things hoped for." All that faith looks to one alone: Jesus, "the author and perfecter of faith," in whom what is hoped for becomes sure.',
         'hebrews-11-6':
-          '"Without faith it is impossible to please God." And we come to God by one road: "I am the way," said Jesus; the faith that pleases the Father rests on the Son.',
+          '"Without faith it is impossible to be well pleasing to him." And we come to God by one road: "I am the way," said Jesus; the faith that pleases the Father rests on the Son.',
         'hebrews-12-1':
-          '"Let us run with endurance the race." The next verse tells us how: "looking unto Jesus," who ran and won before us.',
+          '"Let’s run with perseverance the race." The next verse tells us how: "looking to Jesus," who ran and won before us.',
         'hebrews-13-5':
-          '"I will never leave you nor forsake you." It is the voice of the Lord who became flesh: "I am with you always, even to the end of the age."',
+          '"I will in no way leave you, neither will I in any way forsake you." It is the voice of the Lord who became flesh: "I am with you always, even to the end of the age."',
         'james-1-12':
-          '"He will receive the crown of life." It is the crown Christ promises: "Be faithful unto death, and I will give you the crown of life."',
+          '"He will receive the crown of life." It is the crown Christ promises: "Be faithful to death, and I will give you the crown of life."',
         'james-1-17':
-          '"Every good gift... comes down from above." The Father’s greatest gift is His Son: "God so loved the world that He gave His only begotten Son."',
+          '"Every good gift... is from above." The Father’s greatest gift is His Son: "God so loved the world, that he gave his only born Son."',
         'james-4-8':
-          '"Draw near to God, and He will draw near to you." We can draw near with confidence because Christ opened the way: through His blood we enter "with a true heart."',
+          '"Draw near to God, and he will draw near to you." We can draw near with confidence because Christ opened the way: through His blood we enter "with a true heart."',
         '1peter-4-8':
-          '"Love covers a multitude of sins." The love that truly covers sin is Christ’s, who "Himself bore our sins in His body on the tree."',
+          '"Love covers a multitude of sins." The love that truly covers sin is Christ’s, who "himself bore our sins in his body on the tree."',
         '1peter-5-6':
-          '"Humble yourselves... that He may exalt you in due time." It is the path Jesus walked first: "He humbled Himself... therefore God has highly exalted Him."',
+          '"Humble yourselves... that he may exalt you in due time." It is the path Jesus walked first: "He humbled Himself... therefore God has highly exalted Him."',
         '1peter-5-7':
-          '"Casting all your care upon Him, for He cares for you." The One who cares for you is Christ, who calls: "Come to me... and I will give you rest."',
+          '"Casting all your worries on him, because he cares for you." The One who cares for you is Christ, who calls: "Come to me... and I will give you rest."',
         '1john-4-18':
-          '"Perfect love casts out fear." That perfect love is Christ: "in this is love... that He loved us and sent His Son to be the propitiation for our sins."',
+          '"Perfect love casts out fear." That perfect love is Christ: "in this is love... that he loved us, and sent his Son as the atoning sacrifice for our sins."',
         '1john-5-14':
-          '"If we ask anything according to His will, He hears us." We have that confidence because Christ "ever lives to make intercession" for us before the Father.',
+          '"If we ask anything according to his will, he listens to us." We have that confidence because Christ "lives forever to make intercession" for us before the Father.',
         'joshua-24-15':
           '"As for me and my house, we will serve the LORD." The Lord we serve has a face: "you serve the Lord Christ," says Paul — to choose Him is to serve the Savior.',
         '1chronicles-16-11':
-          '"Seek the LORD... seek his face continually." That face was unveiled in Christ: God shone in our hearts "in the face of Jesus Christ."',
+          '"Seek the LORD... Seek his face forever more." That face was unveiled in Christ: God shone in our hearts "in the face of Jesus Christ."',
         '2chronicles-7-14':
-          '"If my people humble themselves... I will forgive." The promised pardon flows from the cross: "if we confess our sins, he is faithful and just to forgive."',
+          '"If my people who are called by my name will humble themselves... I will hear from heaven, will forgive their sin." The promised pardon flows from the cross: "if we confess our sins, he is faithful and righteous to forgive."',
         'psalms-1-1':
-          '"Blessed is the man who walks not in the counsel of the wicked." The one perfectly righteous Man is Christ; in Him "who knew no sin" we are made the righteousness of God.',
+          '"Blessed is the man who doesn’t walk in the counsel of the wicked." The one perfectly righteous Man is Christ; in Him "who knew no sin" we are made the righteousness of God.',
         'psalms-32-8':
-          '"I will teach you the way you should go." That way is a Person: "I am the way," said Jesus; He himself leads us to the Father.',
+          '"I will instruct you and teach you in the way which you shall go." That way is a Person: "I am the way," said Jesus; He himself leads us to the Father.',
         'psalms-37-4':
-          '"Delight yourself in the LORD." The greatest delight is to know Him: Paul counted all things loss "for the surpassing worth of knowing Christ Jesus."',
+          '"Delight yourself in the LORD." The greatest delight is to know Him: Paul counted all things loss "for the excellency of the knowledge of Christ Jesus."',
         'psalms-42-11':
-          '"Why are you cast down, O my soul? Hope in God." To that weary soul Jesus says, "Come to me... and I will give you rest"; our hope is Him.',
+          '"Why are you in despair, my soul? Why are you disturbed within me? Hope in God!" To that weary soul Jesus says, "Come to me... and I will give you rest"; our hope is Him.',
         'psalms-56-3':
-          '"When I am afraid, I put my trust in you." The peace that conquers fear is Christ\'s: "my peace I give to you; let not your heart be troubled or afraid."',
+          '"When I am afraid, I will put my trust in you." The peace that conquers fear is Christ\'s: "my peace I give to you... Don’t let your heart be troubled, neither let it be fearful."',
         'psalms-62-1':
-          '"For God alone my soul waits; from him comes my salvation." That salvation has a name: "there is salvation in no one else" but Jesus, the only name that saves.',
+          '"My soul rests in God alone. My salvation is from him." That salvation has a name: "there is salvation in no one else" but Jesus, the only name that saves.',
         'psalms-73-26':
-          '"God is my portion forever." To have God as our eternal portion is to have Christ, who says, "I am the resurrection and the life."',
+          '"God is the strength of my heart and my portion forever." To have God as our eternal portion is to have Christ, who says, "I am the resurrection and the life."',
         'psalms-90-12':
-          '"Teach us to number our days, that we may get a heart of wisdom." The wisdom we need has been "made unto us" in Christ, "the wisdom of God."',
+          '"Teach us to count our days, that we may gain a heart of wisdom." The wisdom we need has been "made to us" in Christ, the wisdom of God.',
         'psalms-91-1':
-          '"He who dwells in the shelter of the Most High." Our safe hiding place is Christ: "your life is hidden with Christ in God."',
+          '"He who dwells in the secret place of the Most High." Our safe hiding place is Christ: "your life is hidden with Christ in God."',
         'psalms-100-4':
-          '"Enter his gates with thanksgiving." We enter the Father\'s presence through one alone: "through him... we have access... to the Father."',
+          '"Enter into his gates with thanksgiving." We enter the Father\'s presence through one alone: "through him... have our access... to the Father."',
         'psalms-121-2':
           '"My help comes from the LORD, who made heaven and earth." That Maker is Christ: "by him all things were created"; the Creator himself is our help.',
         'proverbs-15-1':
-          '"A soft answer turns away wrath." Gentleness has its model in Jesus: "learn from me, for I am gentle and lowly in heart."',
+          '"A gentle answer turns away wrath." Gentleness has its model in Jesus: "learn from me, for I am gentle and humble in heart."',
         'proverbs-17-17':
-          '"A friend loves at all times." The Friend who loves to the end is Christ: "greater love has no one than this, that he lay down his life for his friends."',
+          '"A friend loves at all times." The Friend who loves to the end is Christ: "Greater love has no one than this, that someone lay down his life for his friends."',
         'matthew-6-34':
-          '"Do not be anxious about tomorrow." We can lay anxiety down because Another cares for us: "casting all your care on him, for he cares for you."',
+          '"Don’t be anxious for tomorrow." We can lay anxiety down because Another cares for us: "casting all your worries on him, because he cares for you."',
         'mark-11-24':
-          '"Whatever you ask in prayer, believe that you have received it." Jesus opens our access to the Father: "whatever you ask the Father in my name, I will do it."',
+          '"All things whatever you pray and ask for, believe that you have received them." Jesus opens our access to the Father: "Whatever you will ask in my name, I will do it."',
         'mark-12-30':
           '"Love the Lord your God with all your heart." We love like this only because He loved first: "we love him, because he first loved us."',
         'philippians-4-8':
-          '"Whatever is true... think about these things." The mind finds its rest fixed on Jesus, "looking to Jesus, the author and finisher of our faith."',
+          '"Whatever things are true... think about these things." The mind finds its rest fixed on Jesus, "looking to Jesus, the author and perfecter of faith."',
         '1thessalonians-5-17':
-          '"Pray without ceasing." We can, because Christ never ceases to pray: He "ever lives to make intercession" for those who come to God through Him.',
+          '"Pray without ceasing." We can, because Christ never ceases to pray: He "lives forever to make intercession" for those who come to God through Him.',
         '2timothy-1-7':
-          '"God gave us a spirit not of fear, but of power and love and self-control." It is the Spirit Christ gives: "the Spirit of adoption" who cries "Abba, Father," not of fear.',
+          '"God didn’t give us a spirit of fear, but of power, love, and self-control." It is the Spirit Christ gives: "the Spirit of adoption" who cries "Abba! Father!" not of fear.',
         'james-4-7':
-          '"Resist the devil, and he will flee from you." We stand firm because Christ already won: "the Son of God appeared to destroy the works of the devil."',
+          '"Resist the devil, and he will flee from you." We stand firm because Christ already won: "the Son of God was revealed: that he might destroy the works of the devil."',
         '1peter-3-15':
-          '"Honor Christ the Lord as holy... give a reason for the hope that is in you." That hope is Himself in us: "Christ in you, the hope of glory."',
+          '"Sanctify the Lord God in your hearts. Always be ready to give an answer to everyone who asks you a reason concerning the hope that is in you." That hope is Himself in us: "Christ in you, the hope of glory."',
         'psalms-91-2':
-          '"My refuge and my fortress, my God, in whom I trust." We have One to flee to: we have "fled for refuge to lay hold of the hope set before us" — an anchor of the soul, sure and steadfast in Christ.',
+          '"My refuge and my fortress; my God, in whom I trust." We have One to flee to: we have "fled for refuge to take hold of the hope set before us" — an anchor of the soul, sure and steadfast in Christ.',
         'psalms-103-1':
-          '"Bless the LORD, O my soul... bless his holy name." The name we bless above all is Jesus\' — "a name that is above every name," before whom every knee will bow.',
+          '"Praise the LORD, my soul... praise his holy name!" The name we bless above all is Jesus\' — "the name which is above every name," before whom every knee will bow.',
         'psalms-121-1':
-          '"I lift up my eyes to the hills. From where does my help come?" The help has a name: "the Lord is my helper; I will not fear," for Christ is with His own.',
+          '"I will lift up my eyes to the hills. Where does my help come from?" The help has a name: "the Lord is my helper. I will not fear," for Christ is with His own.',
         'psalms-143-8':
-          '"Let me hear of your steadfast love in the morning... the way I should go." That love was shown at the cross: "while we were still sinners, Christ died for us."',
+          '"Cause me to hear your loving kindness in the morning... the way in which I should walk." That love was shown at the cross: "while we were yet sinners, Christ died for us."',
         'proverbs-4-23':
-          '"Keep your heart, for from it flow the springs of life." The spring of life the heart needs is Christ: "out of his heart will flow rivers of living water," Jesus said of the Spirit.',
+          '"Keep your heart with all diligence, for out of it is the wellspring of life." The spring of life the heart needs is Christ: "from within him will flow rivers of living water," Jesus said of the Spirit.',
         'proverbs-16-3':
-          '"Commit your works to the LORD, and your plans will be established." The One who establishes and finishes the work is He: "he who began a good work in you will complete it" at the day of Christ.',
+          '"Commit your deeds to the LORD, and your plans shall succeed." The One who establishes and finishes the work is He: "he who began a good work in you will complete it" at the day of Christ.',
         'proverbs-22-6':
-          '"Train up a child in the way he should go." The way we raise children is the Lord\'s: "bring them up in the discipline and instruction of the Lord," that they may know Christ.',
+          '"Train up a child in the way he should go." The way we raise children is the Lord\'s: "nurture them in the discipline and instruction of the Lord," that they may know Christ.',
         'proverbs-27-17':
-          '"Iron sharpens iron; so one man sharpens another." We sharpen one another toward one end: to "grow up... into him who is the head, Christ."',
+          '"Iron sharpens iron; so a man sharpens his friend’s countenance." We sharpen one another toward one end: to "grow up... into him who is the head, Christ."',
         'proverbs-31-25':
-          '"Strength and dignity are her clothing, and she laughs at the time to come." Such strength to face the future without fear has one source: "I can do all things through Christ who strengthens me."',
+          '"Strength and dignity are her clothing. She laughs at the time to come." Such strength to face the future without fear has one source: "I can do all things through Christ who strengthens me."',
         'matthew-6-21':
           '"Where your treasure is, there your heart will be also." The treasure that anchors the heart is above: "seek the things that are above, where Christ is"; He is our treasure.',
         '1corinthians-16-14':
-          '"Let all that you do be done in love." We love by a new pattern: "love one another; as I have loved you," said Jesus.',
+          '"Let all that you do be done in love." We love by a new pattern: "love one another. Just as I have loved you," said Jesus.',
         '1thessalonians-5-16':
-          '"Rejoice always." The joy that remains is His: "that my joy may be in you, and that your joy may be full."',
+          '"Always rejoice." The joy that remains is His: "that my joy may remain in you, and that your joy may be made full."',
         '1thessalonians-5-18':
-          '"Give thanks in all circumstances." The verse itself roots it in Christ: it is "the will of God in Christ Jesus for you"; in His name we give thanks.',
+          '"In everything give thanks." The verse itself roots it in Christ: it is "the will of God in Christ Jesus toward you"; in His name we give thanks.',
         '1timothy-4-12':
-          '"Be an example to the believers." We are so only by following the Example: "Christ suffered for you, leaving you an example, that you should follow in his steps."',
+          '"Be an example to those who believe." We are so only by following the Example: "Christ also suffered for us, leaving you an example, that you should follow his steps."',
         'hebrews-10-23':
-          '"Hold fast the confession of our hope, for he who promised is faithful." That faithfulness has a face: "all the promises of God find their Yes in him."',
+          '"Let’s hold fast the confession of our hope without wavering; for he who promised is faithful." That faithfulness has a face: "however many are the promises of God, in him is the “Yes.”"',
         'james-1-2':
-          '"Count it all joy when you meet trials." We can rejoice because tested faith leads to glory: we rejoice "though now... grieved by trials," looking to Christ.',
+          '"Count it all joy, my brothers, when you fall into various temptations." We can rejoice because tested faith leads to glory: we rejoice "though now... you have been grieved in various trials," looking to Christ.',
       },
     },
     collections: {
