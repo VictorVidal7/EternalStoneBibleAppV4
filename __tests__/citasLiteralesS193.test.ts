@@ -1472,3 +1472,19 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
     });
   });
 });
+
+/**
+ * S200 (revisor revC #1, orquestador) — Fil 4:13 lo escribió Pablo: la nota
+ * de `psalms-28-7` lo presentaba como dicho por Cristo («que dijo» / "who
+ * said"). Arreglo por resta (con los dos puntos que la resta exige); la cita
+ * sigue siendo el literal.
+ */
+describe('psalms-28-7 — Fil 4:13 no se atribuye a Cristo', () => {
+  it.each(['es', 'en'] as const)('%s', lang => {
+    const note = (
+      translations[lang].christConnections.notes as Record<string, string>
+    )['psalms-28-7'];
+    expect(note).not.toMatch(/que dijo|who said/);
+    expect(note).toMatch(lang === 'es' ? /todo lo puedo/ : /I can do all/);
+  });
+});

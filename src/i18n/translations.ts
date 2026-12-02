@@ -1828,7 +1828,7 @@ export const translations = {
         'psalms-19-1':
           '«Los cielos cuentan la gloria de Dios.» Y esos cielos fueron hechos por medio del Hijo: en Él fueron creadas todas las cosas, y todo proclama su gloria.',
         'psalms-28-7':
-          '«Jehová es mi fortaleza y mi escudo.» Esa fuerza se nos da en Cristo, que dijo: «todo lo puedo en Cristo que me fortalece».',
+          '«Jehová es mi fortaleza y mi escudo.» Esa fuerza se nos da en Cristo: «todo lo puedo en Cristo que me fortalece».',
         'psalms-46-1':
           '«Dios es nuestro amparo y fortaleza, Nuestro pronto auxilio en las tribulaciones.» Ese amparo se acercó en Jesús, que invita: «Venid a mí... y yo os haré descansar».',
         'psalms-46-10':
@@ -8550,7 +8550,7 @@ export const translations = {
         'psalms-19-1':
           '"The heavens declare the glory of God." And those heavens were made through the Son: in Him all things were created, and everything proclaims His glory.',
         'psalms-28-7':
-          '"The LORD is my strength and my shield." That strength is given to us in Christ, who said, "I can do all things through Christ who strengthens me."',
+          '"The LORD is my strength and my shield." That strength is given to us in Christ: "I can do all things through Christ who strengthens me."',
         'psalms-46-1':
           '"God is our refuge and strength, a very present help in trouble." That refuge drew near in Jesus, who invites: "Come to me... and I will give you rest."',
         'psalms-46-10':
