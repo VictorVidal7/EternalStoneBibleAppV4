@@ -19012,5 +19012,118 @@ describe('S199 (R9-705 / R9-255) — la cola sin leer toda la sesión, y el proc
       });
       e.stop();
     });
+
+    it('el retenido soltado con la cola sin leer en una sesión que se detiene no pasa a la lista de la cuenta siguiente', async () => {
+      plazosFalsos();
+      const uid = 'uid-s199-b-stop';
+      const otra = 'uid-s199-b-stop-otra';
+      const T = Date.now() - 3 * HORA;
+      const made = await sembrar(uid, T, [['n1', 'vieja', T - 2 * HORA]]);
+      await AsyncStorage.setItem(
+        unsettledStorageKey('test', uid),
+        JSON.stringify({n1: T - HORA}),
+      );
+      fireRemote(uid, [copia('n1', 'del otro', T - HORA)]);
+      await AsyncStorage.setItem(`@sync_first_push_done:${otra}`, '2');
+      await AsyncStorage.setItem(cursorStorageKey('test', otra), String(T));
+      mockMakeCollection(`users/${otra}/test`);
+      // La cola sin leer en las dos sesiones (es del proceso, no de la cuenta).
+      lecturasDeCola(COLGADA);
+      const e = new SyncEngine();
+      e.register(made.adapter);
+      const arrancar = async (u: string) => {
+        void e.start(u);
+        await drain();
+        await jest.advanceTimersByTimeAsync(START_READ_TIMEOUT_MS);
+        await jest.advanceTimersByTimeAsync(START_RETRY_BASE_DELAY_MS);
+        await drain();
+        await drain();
+      };
+      await arrancar(uid);
+      const enLaPrimera = {
+        local: made.localStore.get('n1')?.value ?? null,
+        retenidos: await retenidos(uid),
+      };
+      e.stop();
+      made.localStore.set('n5', {value: 'mía', updatedAt: Date.now()} as never);
+      await arrancar(otra);
+      // Un conflicto (dentro de 30 s, distinto) retiene un doc de la otra
+      // cuenta: su lista se escribe con la cola todavía sin leer.
+      fireRemote(otra, [copia('n5', 'del otro', Date.now())]);
+      await drain();
+      await drain();
+      expect({
+        enLaPrimera,
+        conflictos: e.__getConflictsForTests().length,
+        otra: Object.keys(JSON.parse((await retenidos(otra)) ?? '{}')),
+      }).toEqual({
+        enLaPrimera: {
+          local: 'del otro',
+          retenidos: JSON.stringify({n1: T - HORA}),
+        },
+        conflictos: 1,
+        // Sin la limpieza en stop(): ['n1', 'n5'], n1 de la cuenta anterior.
+        otra: ['n5'],
+      });
+      e.stop();
+    });
+
+    it.each([
+      [
+        'la copia más vieja que la local primero, la igual después',
+        'vieja-igual',
+        'intermedia',
+        'del otro',
+      ],
+      [
+        'la igual primero, la más vieja que la local después',
+        'igual-vieja',
+        'del otro',
+        'intermedia',
+      ],
+    ])(
+      'dos caídas del mismo doc con la cola sin leer: el piso es la más alta (%s)',
+      async (_t, tag, primera, segunda) => {
+        const uid = `uid-s199-a-pisos-${tag}`;
+        const T = Date.now() - 3 * HORA;
+        // La entrada vieja en disco, y la copia del otro ya aplicada en local
+        // (un proceso anterior murió con la cola sin leer).
+        const made = await sembrar(uid, T, [['n1', 'vieja', T + MIN]]);
+        made.localStore.set('n1', {
+          value: 'del otro',
+          updatedAt: T + 5 * MIN,
+        } as never);
+        // Igual a la local: piso T + 5 min. Más vieja (sobre el cursor y bajo
+        // la entrada): LWW se queda con la local, piso T + 30 s.
+        const copias: Record<string, number> = {
+          'del otro': T + 5 * MIN,
+          intermedia: T + 30 * 1000,
+        };
+        fireRemote(uid, [copia('n1', primera, copias[primera])]);
+        const desde = mockDocSets.length;
+        const {e2, local} = await procesoSiguienteTarde(
+          uid,
+          made.localStore,
+          TARDE,
+          () => fireRemote(uid, [copia('n1', segunda, copias[segunda])]),
+        );
+        expect({
+          nube: await nube(uid, ['n1']),
+          local: local.get('n1')?.value ?? null,
+          subidas: subidasDesde(uid, desde),
+          conflictos: e2.__getConflictsForTests().length,
+          disco: await realGet(QUEUE),
+        }).toEqual({
+          // Con el piso más bajo (T + 30 s), la entrada (T + 1 min) se une y
+          // sube: la nube «vieja».
+          nube: {n1: segunda},
+          local: 'del otro',
+          subidas: [],
+          conflictos: 0,
+          disco: '[]',
+        });
+        e2.stop();
+      },
+    );
   });
 });

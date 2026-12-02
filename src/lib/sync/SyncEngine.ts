@@ -737,7 +737,13 @@ export class SyncEngine {
    * to the local one changes nothing here, so `queueTouched` does not have
    * the doc (a copy applied before the process died, that comes again). The
    * read drops an entry on disk older than this clock, and only that one: a
-   * newer one is an edit of this device still to go up.
+   * newer one is an edit of this device still to go up. Two drops of a doc
+   * keep the higher clock.
+   * Accepted (S199, P3): an older one is not always stale. An entry restored
+   * from an older backup (R9-198), left on disk when the process died, is
+   * dropped without going up when the next process reads the queue late. The
+   * restore is lost; the cloud and the phone stay equal, on the current
+   * version.
    */
   private queueFloors = new Map<string, number>();
   private flushInFlight = false;
