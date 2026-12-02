@@ -9746,6 +9746,121 @@ describe('R9-124 — un `removed` de la query filtrada no es un borrado', () => 
     });
   }
 
+  // R9-782 — los dos arboles montados (el motor viejo y el nuevo), la misma
+  // cuenta: los dos detectan el conflicto, y el usuario lo resuelve en el
+  // viejo. El nuevo (el que lee la pantalla de conflictos) tiene que
+  // enterarse. 'otraCuenta' es el control: el nuevo tiene la sesion de otra
+  // cuenta, con su propio conflicto del mismo doc, que sigue a la vista.
+  for (const eleccion of [
+    'keepMine',
+    'keepTheirs',
+    'merge',
+    'otraCuenta',
+  ] as const) {
+    it(`R9-782: con los dos motores montados, ${eleccion === 'otraCuenta' ? '(control: el nuevo con otra cuenta) el conflicto de la otra cuenta sigue a la vista en el nuevo' : `resolver en el viejo con ${eleccion} quita el conflicto del nuevo, sube una sola vez y no vuelve tras reiniciar`}`, async () => {
+      const uid = `uid-782-${eleccion}`;
+      const otraUid = eleccion === 'otraCuenta' ? `${uid}-beto` : uid;
+      const T = Date.now() - HOUR;
+      const L = {value: 'lo mio', updatedAt: T + 60_000};
+      const R = {value: 'lo suyo', updatedAt: T + 65_000};
+      for (const u of [uid, otraUid]) {
+        await AsyncStorage.setItem(`@sync_first_push_done:${u}`, '2');
+        await AsyncStorage.setItem(cursorStorageKey('test', u), String(T));
+      }
+      const fx = makeAdapter({getMaterialFields: () => ['value']});
+      const viejo = new SyncEngine();
+      viejo.register(fx.adapter);
+      viejo.revive();
+      await viejo.start(uid);
+      await settle();
+      fx.localStore.set('doc-c', L as unknown as SyncEntity<TestEntity>);
+      write(uid, 'doc-c', R);
+      await settle();
+      const nuevo = new SyncEngine();
+      nuevo.register(fx.adapter);
+      nuevo.revive();
+      await nuevo.start(otraUid);
+      await settle();
+      if (eleccion === 'otraCuenta') {
+        write(otraUid, 'doc-c', R);
+        await settle();
+      }
+      const antes = {
+        viejo: viejo.__getConflictsForTests().map(c => c.docId),
+        nuevo: nuevo.__getConflictsForTests().map(c => c.docId),
+      };
+      mockDocSets.length = 0;
+      if (eleccion === 'merge') {
+        await viejo.resolveConflict('test__doc-c', 'merge', {
+          value: 'los dos',
+          updatedAt: T,
+        } as SyncEntity<Record<string, unknown>>);
+      } else {
+        await viejo.resolveConflict(
+          'test__doc-c',
+          eleccion === 'otraCuenta' ? 'keepMine' : eleccion,
+        );
+      }
+      for (let i = 0; i < 3; i++) {
+        await viejo.__flushForTests();
+        await nuevo.__flushForTests();
+        await settle();
+      }
+      const sube = mockDocSets
+        .filter(s => s.id === 'doc-c' && s.path === `users/${uid}/test`)
+        .map(s => (s.data as Data).value);
+      // Lo que la pantalla de conflictos recibe del nuevo.
+      const pantalla = nuevo.getState().conflicts.map(c => c.docId);
+      // Otro conflicto, de otro doc, en la cuenta del nuevo: el nuevo
+      // escribe su conjunto retenido en disco.
+      fx.localStore.set('doc-d', L as unknown as SyncEntity<TestEntity>);
+      write(otraUid, 'doc-d', R);
+      await settle();
+      const despues = {
+        viejo: viejo.__getConflictsForTests().map(c => c.docId),
+        nuevo: nuevo.__getConflictsForTests().map(c => c.docId),
+        pantalla,
+        sube,
+        retenidoNuevo: (await persisted(otraUid)).conflicted,
+      };
+      viejo.stop();
+      nuevo.stop();
+      const otro = await procesoNuevo(otraUid, fx.adapter);
+      const trasReiniciar = {
+        retenido: (await persisted(otraUid)).conflicted,
+        conflictos: otro.__getConflictsForTests().map(c => c.docId),
+      };
+      otro.stop();
+
+      // Pre-fix: el nuevo no se enteraba. Seguia mostrando el conflicto que
+      // el usuario ya habia resuelto en el viejo, retenido bajo el piso, y
+      // con su escritura siguiente del conjunto retenido volvia tras
+      // reiniciar.
+      const queda = eleccion === 'otraCuenta' ? ['doc-c', 'doc-d'] : ['doc-d'];
+      expect({antes, despues, trasReiniciar}).toEqual({
+        antes: {viejo: ['doc-c'], nuevo: ['doc-c']}, // CONTROL
+        despues: {
+          viejo: [],
+          nuevo: queda,
+          pantalla: eleccion === 'otraCuenta' ? ['doc-c'] : [],
+          sube:
+            eleccion === 'keepTheirs'
+              ? []
+              : [eleccion === 'merge' ? 'los dos' : 'lo mio'],
+          retenidoNuevo: queda,
+        },
+        trasReiniciar: {retenido: queda, conflictos: queda},
+      });
+      if (eleccion === 'keepTheirs') {
+        // La marca de «lo suyo» aplicado llega al disco (la escribe el nuevo).
+        expect(
+          JSON.parse((await AsyncStorage.getItem(`@sync_marks:${uid}`)) ?? '{}')
+            .theirs,
+        ).toBeTruthy();
+      }
+    });
+  }
+
   it('R9-194: L1 sube, L2 a 10 s queda en cola sin red, y un proceso nuevo arranca sin red: no aparece «L2 contra L1»', async () => {
     const uid = 'uid-194-proceso';
     const T = Date.now() - HOUR;

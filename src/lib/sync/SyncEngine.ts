@@ -5632,6 +5632,17 @@ export class SyncEngine {
     if (this.releaseHeld(conflict.collection, conflict.docId)) {
       void this.saveUnsettled(conflict.collection, uid, isCurrent);
     }
+    // R9-782 — and in the newer engine that shows it too, by the rule of
+    // `forwardWrites` (see `settleResolvedElsewhere`).
+    const writer = this.queueWriter();
+    if (writer && !writer.disposed && uid !== null && writer.uid === uid) {
+      writer.settleResolvedElsewhere(
+        conflict,
+        choice === 'keepTheirs' && !pushTheirs && resolvedValue.deleted !== true
+          ? updatedAtOf(resolvedValue)
+          : null,
+      );
+    }
 
     // Quota hardening — this doc's timestamp was withheld from the
     // cursor while the conflict was pending (see handleSnapshot); now
@@ -5661,6 +5672,49 @@ export class SyncEngine {
       choice,
       resolvedValue,
     });
+  }
+
+  /**
+   * R9-782 — an older engine (its tree still mounted, the same account)
+   * resolved a conflict this one shows too: both listen to the same cloud,
+   * and both detected it. Its push came here (`forwardWrites`), and the echo
+   * is a copy of this device's own, which settles nothing pending; after a
+   * keepTheirs with nothing to push, nothing comes at all. The conflicts
+   * screen reads this engine (`getSyncEngine`), and kept showing what the
+   * user had already answered, with the doc held below the floor (and put
+   * back on disk with its next write of the unsettled set: after a restart
+   * it showed again). Settled here as `resolveConflict` settles its own,
+   * whatever «theirs» it shows: both engines hear the same cloud, and the
+   * user answered about the doc. `theirsAt` — keepTheirs with
+   * nothing pushed: «theirs» is in the local store (see `theirsApplied`);
+   * the older engine's marks no longer reach the disk (see `mounted`).
+   */
+  private settleResolvedElsewhere(
+    resolved: ConflictRecord,
+    theirsAt: number | null,
+  ): void {
+    const shown = this.conflicts.find(c => c.id === resolved.id);
+    if (!shown) return;
+    if (theirsAt !== null) {
+      this.theirsApplied.set(
+        suppressKey(shown.collection, shown.docId),
+        theirsAt,
+      );
+      this.marksDirty = true;
+      if (!this.queueUnread) void this.persistQueue();
+    }
+    this.conflicts = this.conflicts.filter(c => c.id !== shown.id);
+    this.conflictsWrittenHere.delete(shown.id);
+    this.updateState({conflicts: [...this.conflicts]});
+    this.forgetOwnStamps(shown.collection, shown.docId);
+    if (this.releaseHeld(shown.collection, shown.docId)) {
+      const session = this.flushSession;
+      void this.saveUnsettled(
+        shown.collection,
+        this.uid,
+        () => session === this.flushSession,
+      );
+    }
   }
 
   private async logResolvedConflict(
