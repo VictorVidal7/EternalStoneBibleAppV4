@@ -10265,6 +10265,43 @@ describe('R9-124 — un `removed` de la query filtrada no es un borrado', () => 
     nuevo.stop();
   });
 
+  // R9-790 (revS, n2) — el aviso va a los motores MONTADOS (`mountedEngines`:
+  // `revive()` agrega, `dispose()` saca), no a los arrancados: un `stop()` +
+  // `start()` de la misma cuenta (el parpadeo del arranque en frío, un
+  // re-enganche) no desmonta al nuevo. Si `stop()` lo sacara, el viejo
+  // resolveria y el nuevo seguiria mostrando lo ya contestado.
+  for (const eleccion of ['keepMine', 'keepTheirs'] as const) {
+    it(`R9-790 (revS n2, ${eleccion}): tras stop()+start() del nuevo con la misma cuenta, resolver en el viejo quita el conflicto del nuevo`, async () => {
+      const uid = `uid-790-stopstart-${eleccion}`;
+      const {fx, viejo, nuevo, vaciar} = await dosMotores(uid);
+      nuevo.stop();
+      await nuevo.start(uid);
+      await settle();
+      const trasStart = {viejo: suyaDe(viejo), nuevo: suyaDe(nuevo)};
+      await viejo.resolveConflict('test__doc-c', eleccion);
+      await vaciar();
+
+      // Con el nuevo fuera del conjunto tras su stop(), seguia mostrando «lo
+      // suyo», con el telefono y la nube ya en lo resuelto.
+      const resuelto = eleccion === 'keepMine' ? 'lo mio' : 'lo suyo';
+      expect({
+        trasStart, // CONTROL: los dos lo muestran tras el start()
+        viejo: suyaDe(viejo),
+        nuevo: suyaDe(nuevo),
+        local: fx.localStore.get('doc-c')?.value,
+        nube: await nubeDe(uid, 'doc-c'),
+      }).toEqual({
+        trasStart: {viejo: ['lo suyo'], nuevo: ['lo suyo']},
+        viejo: [],
+        nuevo: [],
+        local: resuelto,
+        nube: resuelto,
+      });
+      viejo.stop();
+      nuevo.stop();
+    });
+  }
+
   // R9-793 — el caso de R9-236 («Fresolve») con los dos motores. Durante el
   // conflicto escribo W3 en el arbol viejo: se reenvia al nuevo, que la sube,
   // y el servidor la toma con el doc en conflicto alli (el sello de W3, en el
