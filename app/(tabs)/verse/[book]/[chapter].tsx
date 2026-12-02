@@ -2617,8 +2617,9 @@ export default function VerseReadingScreen() {
 
   // R9-798 — the reader's play/pause buttons (header and toolbar) read a
   // verse being started (speak sent, onStart not back: ~1-2 s on a slow TTS)
-  // as playing, like the mini player: «Pausa», and a tap pauses. They said
-  // «Escuchar» meanwhile, against the mini's «Pausar audio», and a tap
+  // as playing, like the mini player: «Pausar» (`t.verse.pause`), and a tap
+  // pauses. They said «Audio» (`t.verse.audio`) meanwhile, against the
+  // mini's «Pausar audio», and a tap
   // reloaded the chapter and spoke the same verse again.
   const audioPlayingOrStarting = audioState.isPlaying || audioState.isLoading;
 
