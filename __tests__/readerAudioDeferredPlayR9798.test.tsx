@@ -490,6 +490,21 @@ describe('R9-798 W1 — a tap between a load and the deferred play', () => {
     r.unmount();
   });
 
+  // The guard reads `isPaused` as the user's pause. The late stop of the run
+  // the re-sync replaced also lands as a stop: it must not read as a pause
+  // (dA's `isCurrentRun` guard in `onStopped`, 4c2e804b, keeps it out).
+  it('control: the old run stops late, no tap: the deferred play still resumes once', async () => {
+    const {r, old} = await playingAt(26);
+    await switchTo(r, WEB);
+    act(() => old.onStopped());
+    await settle(r);
+    expect(engine!.state.isPaused).toBe(false);
+
+    await runDeferred();
+    expect(spoken()).toEqual(['web 14:25']);
+    r.unmount();
+  });
+
   it('control: no tap, the deferred play resumes in the new version once', async () => {
     const {r} = await playingAt(3);
     await switchTo(r, WEB);
