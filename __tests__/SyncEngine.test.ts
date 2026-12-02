@@ -10086,6 +10086,45 @@ describe('R9-124 — un `removed` de la query filtrada no es un borrado', () => 
     });
   }
 
+  // R9-790 (revS2 P1, sonda F) — el nuevo retiene doc-c y doc-d; el viejo
+  // solo doc-c (todavia no proceso doc-d). Resuelto doc-c en el nuevo, el
+  // aviso suelta doc-c en el viejo, que no escribe la cola: tampoco el
+  // conjunto retenido (la clave es compartida). Escrito, el suyo pisaba el
+  // del nuevo y doc-d salia del disco.
+  for (const eleccion of ['keepMine', 'keepTheirs'] as const) {
+    it(`R9-790 (revS2 P1, ${eleccion}): el aviso al viejo no pisa en disco el retenido del nuevo: tras reiniciar, el conflicto de doc-d sigue`, async () => {
+      const uid = `uid-790-retenido-${eleccion}`;
+      const {T, fx, viejo, nuevo, vaciar} = await dosMotores(uid);
+      fx.localStore.set('doc-d', {
+        value: 'lo mio d',
+        updatedAt: T + 60_000,
+      } as unknown as SyncEntity<TestEntity>);
+      write(uid, 'doc-d', {value: 'lo suyo d', updatedAt: T + 65_000});
+      await settle();
+      const antes = {
+        viejo: viejo.__getConflictsForTests().map(c => c.docId),
+        nuevo: nuevo.__getConflictsForTests().map(c => c.docId),
+      };
+      await nuevo.resolveConflict('test__doc-c', eleccion);
+      await vaciar();
+      const disco = Object.keys((await persisted(uid)).unsettled);
+      viejo.stop();
+      nuevo.stop();
+      const otro = await procesoNuevo(uid, fx.adapter);
+      const trasReiniciar = otro.__getConflictsForTests().map(c => c.docId);
+      otro.stop();
+
+      // Pre-fix: el viejo escribia su conjunto (vacio) encima: disco [], y
+      // tras reiniciar (con keepMine) doc-d quedaba «lo mio d» aqui y «lo
+      // suyo d» en la nube, sin conflicto.
+      expect({antes, disco, trasReiniciar}).toEqual({
+        antes: {viejo: ['doc-c'], nuevo: ['doc-c', 'doc-d']}, // CONTROL
+        disco: ['doc-d'],
+        trasReiniciar: ['doc-d'],
+      });
+    });
+  }
+
   // R9-782 (revS2 #4, sonda C) — keepMine en el viejo: su subida reenviada
   // deja en el nuevo la marca de R9-161 (`noteOwnWrite`), y el aviso la
   // borra. Despues, un conflicto NUEVO del mismo doc en el nuevo: keepTheirs

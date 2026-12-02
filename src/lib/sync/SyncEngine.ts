@@ -5751,7 +5751,16 @@ export class SyncEngine {
     this.conflictsWrittenHere.delete(shown.id);
     this.updateState({conflicts: [...this.conflicts]});
     this.forgetOwnStamps(shown.collection, shown.docId);
-    if (this.releaseHeld(shown.collection, shown.docId)) {
+    // R9-790 (revS2 P1) — released here, written only by the engine that
+    // writes the queue (the guard of `persistQueue`, see `mounted`). The
+    // unsettled key is shared: written by an older engine told of a
+    // resolution, its own set went over the newer one's, and a doc held only
+    // there (not processed here yet) left the disk; after a restart its
+    // conflict was gone, in silence.
+    if (
+      this.releaseHeld(shown.collection, shown.docId) &&
+      this.queueWriter() === null
+    ) {
       const session = this.flushSession;
       void this.saveUnsettled(
         shown.collection,
