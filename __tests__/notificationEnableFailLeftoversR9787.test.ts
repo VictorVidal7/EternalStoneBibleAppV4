@@ -143,6 +143,15 @@ function seed(type: string, count: number): void {
   }
 }
 
+/**
+ * Lets every task still in a type's queue finish. Not a queued task of the
+ * type: the only exported ones schedule, which would hide a stray cancel.
+ * Each mocked native call waits one tick; 200 is far above a whole window.
+ */
+async function drainQueues(): Promise<void> {
+  for (let i = 0; i < 200; i++) await mockTick();
+}
+
 beforeEach(async () => {
   mockStore.clear();
   mockNextId = 0;
@@ -173,6 +182,9 @@ describe('R9-787 — a failed ON leaves nothing of its type scheduled', () => {
       const second = turnOn();
       await expect(first).rejects.toThrow('native scheduling failed');
       await expect(second).resolves.toBe(true);
+      // Count only once the queue has drained: a cleanup queued behind the
+      // second ON (instead of run inside the failed task) would land after it.
+      await drainQueues();
       expect(await AsyncStorage.getItem(enabledKey)).toBe('true');
       expect(ofType(type).length).toBeGreaterThanOrEqual(13);
     },
