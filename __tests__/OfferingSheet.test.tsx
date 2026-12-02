@@ -1752,3 +1752,107 @@ describe('R9-670 — purchasePackage no vuelve: un «Cerrar» que no suelta la g
     expect(view.queryByLabelText(es.offering.close)).toBeNull();
   });
 });
+
+// R9-684, ronda 2 (revisor revD2b, fila E2, medida con esta hoja): el
+// descarte de la respuesta vieja no puede caer sobre quien la tienda cobro
+// sin activar. ana restaura; con el restore en vuelo entra beto (con extras)
+// y vuelve ana (sin ellos). El contador de respuestas con extras lo movio
+// beto; el restore de ana vuelve sin entitlement y con la compra.
+describe('R9-684 — ana, beto, ana con su restore en vuelo: a quien la tienda cobro sin activar se le dice, y no se le cobra otra vez', () => {
+  const es = require('../src/i18n/translations').translations.es;
+  type Info = {entitlements: {active: Record<string, unknown>; all: object}};
+  const sdk = Purchases as unknown as {
+    logIn: jest.Mock;
+    getCustomerInfo: jest.Mock;
+    getAppUserID: jest.Mock;
+    isAnonymous: jest.Mock;
+    purchasePackage: jest.Mock;
+    restorePurchases: jest.Mock;
+  };
+
+  beforeEach(async () => {
+    __resetForTests();
+    mockPurchases.__reset();
+    mockToast.success.mockClear();
+    mockToast.error.mockClear();
+    mockToast.info.mockClear();
+    await SecureStore.deleteItemAsync(ENTITLEMENT_CACHE_KEY);
+  });
+
+  async function flush() {
+    for (let i = 0; i < 12; i++) {
+      await act(async () => {
+        await new Promise(r => setImmediate(r));
+      });
+    }
+  }
+
+  it('el restore vuelve cobrado-sin-activar: el aviso, sin montos, y nada se cobra', async () => {
+    const w = {
+      user: 'ana',
+      customers: {beto: activeEntitlementInfo} as Record<string, Info>,
+      charges: [] as string[],
+    };
+    const info = (id: string) => w.customers[id] ?? noEntitlementInfo;
+    sdk.getAppUserID.mockImplementation(async () => w.user);
+    sdk.isAnonymous.mockImplementation(async () => false);
+    sdk.logIn.mockImplementation(async (uid: string) => {
+      w.user = uid;
+      return {customerInfo: info(uid)};
+    });
+    sdk.getCustomerInfo.mockImplementation(async () => info(w.user));
+    sdk.purchasePackage.mockImplementation(async () => {
+      w.charges.push(w.user);
+      return {customerInfo: activeEntitlementInfo};
+    });
+    __setApiKeyForTests('test-key');
+    setSessionAccount('ana');
+    await initialize();
+    await linkUser('ana');
+    mockPurchases.__setOfferings({
+      all: {default: {availablePackages: fakePackages}},
+    });
+    const view = renderSheet();
+    await flush();
+    let answer: (i: unknown) => void = () => undefined;
+    sdk.restorePurchases.mockImplementationOnce(
+      () => new Promise(res => (answer = res)),
+    );
+    fireEvent.press(view.getByText(es.offering.restoreLink));
+    await flush();
+
+    await act(async () => {
+      await forgetSessionAccount();
+      setSessionAccount('beto');
+      await linkUser('beto');
+    });
+    await flush();
+    await act(async () => {
+      await forgetSessionAccount();
+      setSessionAccount('ana');
+      await linkUser('ana');
+    });
+    await flush();
+    await act(async () => {
+      answer({
+        ...noEntitlementInfo,
+        nonSubscriptionTransactions: [
+          {
+            transactionIdentifier: 't1',
+            productIdentifier: 'ofrenda_extras_2',
+            purchaseDate: '2026-11-28T00:00:00Z',
+          },
+        ],
+      });
+    });
+    await flush();
+
+    // Con el descarte sin mirar si los extras estan encendidos: «error», los
+    // montos, y un toque cobraba a ana.
+    expect(view.getByText(es.offering.notActivatedTitle)).toBeTruthy();
+    expect(view.queryByText('$0.99')).toBeNull();
+    expect(mockToast.error).not.toHaveBeenCalled();
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    expect(w.charges).toEqual([]);
+  });
+});
