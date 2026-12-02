@@ -1260,11 +1260,14 @@ export async function restore(): Promise<RestoreOutcome> {
     // account that asked, and taking that failure for a «no» left whoever
     // had paid with `'error'`, the tiers on screen, and a tap that charged
     // (measured). Not under the restore's deadline signal: an expired
-    // restore that is still alive
-    // must still ask again (a purchase waiting for it would otherwise go to
-    // the store, X1). A link that never comes back holds this live restore,
-    // as it already holds every purchase (each one ends at its own deadline,
-    // nothing charged).
+    // restore that is still alive must still ask again (a purchase waiting
+    // for it would otherwise go to the store, X1). So a logIn that never
+    // comes back keeps this restore alive until it does (or the process
+    // ends), and every purchase waits for a live restore: each one ends at
+    // its own deadline as an error (`'Timed out'`), nothing charged. That
+    // holds even after the account signs out (the wait already started; a
+    // purchase with nobody in session would otherwise have gone to the store
+    // at once).
     const fromStore = async (): Promise<RestoreOutcome> => {
       let sdkWasOn: string | null = null;
       const sameReaderJustNamed = () =>
