@@ -287,7 +287,11 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
     displayLocation,
     verses,
   ]);
+  // With «Auto» on, its reading timer drives the verse (as before R9-799):
+  // the list's voice must not pull it back. Read here, not in the memo, so
+  // turning «Auto» off does not jump at once: the next spoken verse moves it.
   useEffect(() => {
+    if (autoScroll) return;
     if (listRowIndex >= 0) setCurrentIndex(listRowIndex);
   }, [listRowIndex]);
   useEffect(() => {

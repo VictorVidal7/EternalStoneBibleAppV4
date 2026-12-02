@@ -381,3 +381,70 @@ describe('R9-799 — the immersive follows a list over its chapter', () => {
     r.unmount();
   });
 });
+
+// revA (S202) #1: «Auto» (the immersive's reading timer, 3 s minimum a
+// verse) drives the verse while it is on, as before R9-799.
+describe('R9-799 — «Auto» on: the list does not pull the immersive back', () => {
+  const autoOn = (r: Screen) =>
+    fireEvent.press(r.getByLabelText(t.verse.autoPlay));
+  /**
+   * The controls hide after 3 s: a tap on the screen brings them back (the
+   * full-screen tap layer). «Auto» on reads «Pausar»; the immersive's is the
+   * last one drawn.
+   */
+  const autoOff = async (r: Screen) => {
+    if (!r.queryByLabelText(t.verse.closeImmersive)) {
+      const tapLayer = r.UNSAFE_root.findAll(
+        n =>
+          n.props.activeOpacity === 1 && typeof n.props.onPress === 'function',
+      )[0];
+      fireEvent.press(tapLayer);
+      await settle(r);
+    }
+    const buttons = r.getAllByLabelText(t.verse.pause);
+    fireEvent.press(buttons[buttons.length - 1]);
+  };
+  const autoStep = async (r: Screen) => {
+    await wait(3400);
+    await settle(r);
+  };
+
+  it('revA Q2: «Auto» reaches 18/36; 3:17 sounding leaves it on 18/36 (not back to 17)', async () => {
+    const r = await openJuan3();
+    await playQueue(r, [juan(16), juan(17), rom], 0, 'playlist');
+    await openImmersive(r);
+    expect(immersiveAt(r)).toBe('16 / 36');
+    autoOn(r);
+    await autoStep(r);
+    await autoStep(r);
+    expect(immersiveAt(r)).toBe('18 / 36');
+
+    await nextVerseSounds(r);
+    expect(engineRef()).toBe('Juan 3:17');
+    expect(immersiveAt(r)).toBe('18 / 36');
+    r.unmount();
+  }, 30000);
+
+  // Measured: turning «Auto» off leaves the verse where «Auto» left it (no
+  // jump back to the one sounding); the NEXT spoken verse of the list moves
+  // it, as the follow did before «Auto».
+  it('«Auto» off: no jump back at once; the next verse of the list moves it', async () => {
+    const r = await openJuan3();
+    await playQueue(r, [juan(16), juan(20)], 0, 'playlist');
+    await openImmersive(r);
+    autoOn(r);
+    await autoStep(r);
+    expect(immersiveAt(r)).toBe('17 / 36');
+
+    await autoOff(r);
+    await settle(r);
+    expect(r.getByLabelText(t.verse.autoPlay)).toBeTruthy();
+    expect(engineRef()).toBe('Juan 3:16');
+    expect(immersiveAt(r)).toBe('17 / 36');
+
+    await nextVerseSounds(r);
+    expect(engineRef()).toBe('Juan 3:20');
+    expect(immersiveAt(r)).toBe('20 / 36');
+    r.unmount();
+  }, 30000);
+});
