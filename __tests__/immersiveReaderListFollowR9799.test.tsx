@@ -465,4 +465,28 @@ describe('R9-799 — the edges of the list follow', () => {
     expect(immersiveAt(r)).toBe('17 / 36');
     r.unmount();
   });
+
+  // revA M3: without the `mode !== 'playlist'` guard, a CHAPTER queue that
+  // is not bound (here: 36 verses over a reader of 35, without 3:20; live,
+  // a version with another verse count before the re-sync lands) would be
+  // followed by number. A chapter queue is followed only when bound, by
+  // index (the control above); unbound, the immersive stays.
+  it('revA M3: an unbound CHAPTER queue is not followed by number (stays 23/35)', async () => {
+    mockMissing = 20;
+    const r = await openJuan3();
+    await playQueue(
+      r,
+      Array.from({length: 36}, (_, i) => juan(i + 1)),
+      22,
+      'chapter',
+    );
+    await openImmersive(r);
+    expect(immersiveAt(r)).toBe('23 / 35');
+
+    await nextVerseSounds(r);
+    await nextVerseSounds(r);
+    expect(engineRef()).toBe('Juan 3:25');
+    expect(immersiveAt(r)).toBe('23 / 35');
+    r.unmount();
+  });
 });
