@@ -40,6 +40,13 @@ const WEB: Version = {
   name: 'WEB',
   abbreviation: 'WEB',
 };
+// A third version (numbered like RVR1960 in this mock), for two switches.
+const KJV: Version = {
+  id: 'KJV',
+  language: 'en',
+  name: 'KJV',
+  abbreviation: 'KJV',
+};
 
 // eslint-disable-next-line no-var
 var mockState: {version: Version; params: {book: string; chapter: string}} = {
@@ -790,6 +797,32 @@ describe('R9-771 — the version re-sync leaves a playing list alone', () => {
 
     await switchTo(r, WEB);
     expect(engine!.state.contentVersionId).toBe('WEB');
+    expect(engineRef()).toBe('John 3:16');
+    r.unmount();
+  });
+
+  // Only a read that is still current marks its key as counted (revisor
+  // revL, S202, P9): the read at WEB is held and will succeed, the switch to
+  // KJV cancels it and its own read fails. When the held one lands it must
+  // not mark the key, or the next switch never reads again and the plan day
+  // stays the RVR1960 list for good (their mutation M7).
+  it('a cancelled read that succeeds does not mark the count as landed', async () => {
+    const r = await openOn(RVR);
+    let release = () => {};
+    const held = new Promise<void>(res => {
+      release = res;
+    });
+    mockCountNext = ['fail', 'fail', held, 'fail'];
+    await playList(r, run('Juan', 3, 1, 36), 15);
+    await switchTo(r, WEB);
+    await switchTo(r, KJV);
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
+    release();
+    await settle(r);
+
+    await switchTo(r, WEB);
+    expect(engine!.state.contentVersionId).toBe('WEB');
+    expect(engine!.queueInfo.mode).toBe('chapter');
     expect(engineRef()).toBe('John 3:16');
     r.unmount();
   });
