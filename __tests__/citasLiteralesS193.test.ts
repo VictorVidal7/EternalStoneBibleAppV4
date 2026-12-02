@@ -2241,15 +2241,6 @@ describe('R9-789 — versículos fijos de la interfaz: el literal de RVR1960 (es
     return strictLiteral(e.quote, verse(VERSION[e.lang], b, c, v));
   };
 
-  /**
-   * Fuera del carril (`prayerReminderCopy.ts` no estaba en su lista): Heb
-   * 4:16 recortado sin «pues,» / no es el WEB. Para la sesión que lo tenga.
-   */
-  const PENDING = new Set([
-    'PRAYER_REMINDER_COPY[1]|es',
-    'PRAYER_REMINDER_COPY[1]|en',
-  ]);
-
   it('control: encuentra las once citas de cada idioma, todas con un versículo de la base', () => {
     const all = entries();
     for (const lang of ['es', 'en'] as const) {
@@ -2278,18 +2269,9 @@ describe('R9-789 — versículos fijos de la interfaz: el literal de RVR1960 (es
     expect(strictLiteral('echando Toda vuestra ansiedad', pe)).toBe(false);
   });
 
-  it('control: cada pendiente sigue sin ser literal (si se arregla, sale de la lista)', () => {
-    const all = entries();
-    for (const key of PENDING) {
-      const found = all.filter(e => `${e.where}|${e.lang}` === key);
-      expect([key, found.length]).toEqual([key, 1]);
-      expect([key, literal(found[0])]).toEqual([key, false]);
-    }
-  });
-
+  /** Sin excepciones: He 4:16 (recordatorio de oración) entró en la ronda 2. */
   it('cada versículo fijo de la interfaz es el literal de su referencia', () => {
     const notLiteral = entries()
-      .filter(e => !PENDING.has(`${e.where}|${e.lang}`))
       .filter(e => !literal(e))
       .map(e => `${e.where}|${e.lang}|${e.quote}`);
     expect(notLiteral).toEqual([]);
