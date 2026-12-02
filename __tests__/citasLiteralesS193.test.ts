@@ -1764,83 +1764,207 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
           });
 
         /**
-         * Quoted words that are not a citation: the title of the parable or
-         * the sign the day reads (the plan's own heading), and the plan
-         * name «I Am» (title case). Left as they are; listed for Victor.
+         * The title of the parable or of the sign each day reads: the plan's
+         * own heading, not a citation.
+         *
+         * S201, carril dC5 — decisión de Victor (2026-12-02): los 40 títulos
+         * van SIN comillas (entre comillas va solo el literal; pegado a una
+         * cita real, «Camina sobre el mar.» «Yo soy, no temáis.», el título no
+         * se distinguía), y también «I Am» en el nombre inglés del plan. Las
+         * citas reales vecinas quedan. Ya no hay excepciones: cada cosa entre
+         * comillas de los seis planes es un literal.
          */
-        const TITLES: ReadonlyMap<string, string> = new Map([
-          ...(
-            [
-              ['parables', 0, 'El hijo pródigo.', 'The prodigal son.'],
-              ['parables', 1, 'El buen samaritano.', 'The good Samaritan.'],
-              ['parables', 2, null, 'The sower.'],
-              [
-                'parables',
-                3,
-                'El trigo y la cizaña.',
-                'The wheat and the tares.',
-              ],
-              [
-                'parables',
-                4,
-                'La oveja y la moneda perdidas.',
-                'The lost sheep and coin.',
-              ],
-              [
-                'parables',
-                5,
-                'El siervo que no perdonó.',
-                'The unforgiving servant.',
-              ],
-              ['parables', 6, 'Las diez vírgenes.', 'The ten virgins.'],
-              ['parables', 7, 'Los talentos.', 'The talents.'],
-              [
-                'parables',
-                8,
-                'El fariseo y el publicano.',
-                'The Pharisee and the tax collector.',
-              ],
-              ['parables', 9, 'La gran cena.', 'The great banquet.'],
-              ['miracles', 0, 'Agua en vino.', 'Water into wine.'],
-              ['miracles', 1, 'Calma la tempestad.', 'Calming the storm.'],
-              [
-                'miracles',
-                2,
-                'Alimenta a los cinco mil.',
-                'Feeding the five thousand.',
-              ],
-              ['miracles', 3, 'Camina sobre el mar.', 'Walking on the water.'],
-              ['miracles', 4, 'La hija de Jairo.', 'Jairus’ daughter.'],
-              [
-                'miracles',
-                5,
-                'Sana al ciego de nacimiento.',
-                'Healing the man born blind.',
-              ],
-              [
-                'miracles',
-                6,
-                'El hijo de la viuda de Naín.',
-                'The widow’s son at Nain.',
-              ],
-              ['miracles', 7, 'Sana al paralítico.', 'Healing the paralytic.'],
-              ['miracles', 8, 'Los diez leprosos.', 'The ten lepers.'],
-              ['miracles', 9, 'Resucita a Lázaro.', 'Raising Lazarus.'],
-            ] as const
-          ).flatMap(([plan, i, es, en]) => {
-            const where = `readingPlans.${plan}.context[${i}]`;
-            const out: [string, string][] = [
-              [`${where}|en|${en}`, 'title of the day'],
-            ];
-            // «El sembrador.» is in Mt 13:3 («el sembrador salió»): not listed.
-            if (es) out.push([`${where}|es|${es}`, 'título del día']);
-            return out;
-          }),
+        const TITLES = [
+          ['parables', 0, 'El hijo pródigo.', 'The prodigal son.'],
+          ['parables', 1, 'El buen samaritano.', 'The good Samaritan.'],
+          ['parables', 2, 'El sembrador.', 'The sower.'],
+          ['parables', 3, 'El trigo y la cizaña.', 'The wheat and the tares.'],
           [
-            'readingPlans.iam.name|en|I Am',
-            'plan name, title case (WEB «I am»)',
+            'parables',
+            4,
+            'La oveja y la moneda perdidas.',
+            'The lost sheep and coin.',
           ],
-        ]);
+          [
+            'parables',
+            5,
+            'El siervo que no perdonó.',
+            'The unforgiving servant.',
+          ],
+          ['parables', 6, 'Las diez vírgenes.', 'The ten virgins.'],
+          ['parables', 7, 'Los talentos.', 'The talents.'],
+          [
+            'parables',
+            8,
+            'El fariseo y el publicano.',
+            'The Pharisee and the tax collector.',
+          ],
+          ['parables', 9, 'La gran cena.', 'The great banquet.'],
+          ['miracles', 0, 'Agua en vino.', 'Water into wine.'],
+          ['miracles', 1, 'Calma la tempestad.', 'Calming the storm.'],
+          [
+            'miracles',
+            2,
+            'Alimenta a los cinco mil.',
+            'Feeding the five thousand.',
+          ],
+          ['miracles', 3, 'Camina sobre el mar.', 'Walking on the water.'],
+          ['miracles', 4, 'La hija de Jairo.', 'Jairus’ daughter.'],
+          [
+            'miracles',
+            5,
+            'Sana al ciego de nacimiento.',
+            'Healing the man born blind.',
+          ],
+          [
+            'miracles',
+            6,
+            'El hijo de la viuda de Naín.',
+            'The widow’s son at Nain.',
+          ],
+          ['miracles', 7, 'Sana al paralítico.', 'Healing the paralytic.'],
+          ['miracles', 8, 'Los diez leprosos.', 'The ten lepers.'],
+          ['miracles', 9, 'Resucita a Lázaro.', 'Raising Lazarus.'],
+        ] as const;
+        /** Every line of the six plans: the name and each day's context. */
+        const planLines = () =>
+          (['es', 'en'] as const).flatMap(lang =>
+            PLANS.flatMap(key => {
+              const entry = translations[lang].readingPlans[key] as {
+                name: string;
+                context: readonly string[];
+              };
+              return [
+                {where: `readingPlans.${key}.name`, lang, text: entry.name},
+                ...entry.context.map((text, i) => ({
+                  where: `readingPlans.${key}.context[${i}]`,
+                  lang,
+                  text,
+                })),
+              ];
+            }),
+          );
+
+        it('los 40 títulos de parábolas y milagros abren su línea SIN comillas; las citas reales vecinas quedan', () => {
+          expect(TITLES.length * 2).toBe(40);
+          const lines = planLines();
+          for (const [plan, i, es, en] of TITLES) {
+            for (const [lang, title] of [
+              ['es', es],
+              ['en', en],
+            ] as const) {
+              const where = `readingPlans.${plan}.context[${i}]`;
+              const line = lines.find(
+                l => l.where === where && l.lang === lang,
+              );
+              // The title, with its words, heads the line; no mark before it.
+              expect([where, lang, line?.text.startsWith(`${title} `)]).toEqual(
+                [where, lang, true],
+              );
+              const quoted = quotedAt(line?.text ?? '').map(q => q.fragment);
+              expect([where, lang, quoted.includes(title)]).toEqual([
+                where,
+                lang,
+                false,
+              ]);
+            }
+          }
+          // The two lines that carry a real quote after the title keep it.
+          const kept = planQuotes()
+            .filter(q => q.where.startsWith('readingPlans.miracles.'))
+            .map(q => `${q.where}|${q.lang}`);
+          expect(kept).toEqual([
+            'readingPlans.miracles.context[3]|es',
+            'readingPlans.miracles.context[9]|es',
+            'readingPlans.miracles.context[3]|en',
+            'readingPlans.miracles.context[9]|en',
+          ]);
+        });
+
+        it('el nombre inglés del plan lleva «I Am» sin comillas (no es el literal WEB «I am»); el español cita «Yo soy», literal', () => {
+          const en = translations.en.readingPlans.iam.name;
+          expect(en).toContain('I Am');
+          expect(quotedAt(en)).toEqual([]);
+          expect(en).not.toMatch(/["“”«»]/u);
+          expect(
+            quotedAt(translations.es.readingPlans.iam.name).map(
+              q => q.fragment,
+            ),
+          ).toEqual(['Yo soy']);
+        });
+
+        /**
+         * S201, carril dC5 — decisión de Victor (2026-12-02): He 12:2 repetía
+         * su rótulo («Puestos los ojos en Jesús: «Puestos los ojos en Jesús,
+         * …»»). La cita es lo que el versículo dice a continuación.
+         */
+        it.each([
+          ['es', 'RVR1960'],
+          ['en', 'WEB'],
+        ] as const)(
+          'heroesOfFaith.context[7] (%s): la cita de He 12:2 no repite el rótulo de la línea (%s)',
+          (lang, version) => {
+            const where = 'readingPlans.heroesOfFaith.context[7]';
+            const text =
+              translations[lang].readingPlans.heroesOfFaith.context[7];
+            const mine = planQuotes().filter(
+              q => q.where === where && q.lang === lang,
+            );
+            expect(mine).toHaveLength(1);
+            const [q] = mine;
+            const label = text.slice(0, text.indexOf(':')).toLowerCase();
+            const quote = q.fragment.replace(/[.,;:]+$/u, '');
+            // The verse opens with the words of the label, and goes on with
+            // the quote: nothing of the label is said twice.
+            const v = verse(version, 58, 12, 2);
+            expect(v.toLowerCase().startsWith(`${label}, `)).toBe(true);
+            expect(v.slice(label.length + 2).startsWith(`${quote},`)).toBe(
+              true,
+            );
+            expect(q.fragment.toLowerCase()).not.toContain(label);
+            expect(
+              oneVerseLiteral(lang, q.fragment, [[58, 12, 2]], false),
+            ).toBe(true);
+          },
+        );
+
+        /**
+         * S201, carril dC5 — decisión de Victor (2026-12-02): el recorte se
+         * escribe «...» pegado a la palabra y con un espacio después, como en
+         * «Cristo en este pasaje» y el Hilo profético («Bendice, alma mía, a
+         * Jehová... quien perdona»). La 200 (C3) escribía « … », con espacios
+         * y con la coma de antes.
+         */
+        it('los recortes de los planes se escriben «...», pegados a la palabra: ni «…» ni espacio o puntuación antes', () => {
+          const GOOD = /(?<=[\p{L}\p{N}])\.\.\. (?=\S)/gu;
+          const lines = planLines();
+          for (const {where, lang, text} of lines) {
+            expect([where, lang, text.includes('…')]).toEqual([
+              where,
+              lang,
+              false,
+            ]);
+            expect([where, lang, (text.match(GOOD) ?? []).length]).toEqual([
+              where,
+              lang,
+              (text.match(/\.{3,}/gu) ?? []).length,
+            ]);
+          }
+          // Not vacuous: the cut quotes are there, in both languages.
+          const cut = planQuotes()
+            .filter(q => q.fragment.includes('...'))
+            .map(q => `${q.where}|${q.lang}`);
+          expect(cut).toEqual([
+            'readingPlans.fruitOfSpirit.context[4]|es',
+            'readingPlans.heroesOfFaith.context[1]|es',
+            'readingPlans.heroesOfFaith.context[2]|es',
+            'readingPlans.heroesOfFaith.context[3]|es',
+            'readingPlans.fruitOfSpirit.context[3]|en',
+            'readingPlans.heroesOfFaith.context[1]|en',
+            'readingPlans.heroesOfFaith.context[2]|en',
+            'readingPlans.heroesOfFaith.context[3]|en',
+          ]);
+        });
 
         it('control: cuenta las citas de cada plan y del quiz, en los dos idiomas; «El hilo profético» no entra', () => {
           const quotes = all();
@@ -1849,9 +1973,12 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
               .length;
           // Nombres de Dios: los que la versión no trae van sin comillas
           // (es: nisi, salom, Elyón; en: Elyon); en: «Kindness», también.
-          for (const [lang, names, fruit] of [
-            ['es', 4, 9],
-            ['en', 6, 8],
+          // S201 dC5: los títulos de parábolas y milagros ya no van entre
+          // comillas (parábolas: 0; milagros: las 2 citas reales), ni «I Am»
+          // en el nombre inglés (es: «Yo soy» + 7; en: 7).
+          for (const [lang, iam, names, fruit] of [
+            ['es', 8, 4, 9],
+            ['en', 7, 6, 8],
           ] as const) {
             expect([
               lang,
@@ -1862,7 +1989,7 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
               count(lang, 'readingPlans.fruitOfSpirit.'),
               count(lang, 'readingPlans.heroesOfFaith.'),
               count(lang, 'quiz.'),
-            ]).toEqual([lang, 8, 10, 12, names, fruit, 8, 18]);
+            ]).toEqual([lang, iam, 0, 2, names, fruit, 8, 18]);
           }
           expect(quotes.some(q => q.where.includes('propheticThread'))).toBe(
             false,
@@ -1881,7 +2008,7 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
           expect(
             oneVerseLiteral(
               'es',
-              'Por la fe Noé … preparó el arca',
+              'Por la fe Noé... preparó el arca',
               both,
               true,
             ),
@@ -1889,7 +2016,7 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
           expect(
             oneVerseLiteral(
               'es',
-              'Por la fe Abel … preparó el arca',
+              'Por la fe Abel... preparó el arca',
               both,
               true,
             ),
@@ -1897,7 +2024,7 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
           expect(
             oneVerseLiteral(
               'es',
-              'preparó el arca … Por la fe Noé',
+              'preparó el arca... Por la fe Noé',
               both,
               false,
             ),
@@ -1942,25 +2069,8 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
           }
         });
 
-        it('control: cada título sigue en su línea y sigue sin ser literal (si deja de serlo, sale de la lista)', () => {
-          const quotes = all();
-          for (const key of TITLES.keys()) {
-            const found = quotes.filter(
-              q => `${q.where}|${q.lang}|${q.fragment}` === key,
-            );
-            expect([key, found.length]).toEqual([key, 1]);
-            for (const q of found) {
-              expect([
-                key,
-                oneVerseLiteral(q.lang, q.fragment, q.refs, q.opens),
-              ]).toEqual([key, false]);
-            }
-          }
-        });
-
-        it('cada cita de los seis planes y del quiz es el literal de RVR1960 (es) o WEB (en)', () => {
+        it('cada cita de los seis planes y del quiz es el literal de RVR1960 (es) o WEB (en), sin excepciones', () => {
           const notLiteral = all()
-            .filter(q => !TITLES.has(`${q.where}|${q.lang}|${q.fragment}`))
             .filter(q => !oneVerseLiteral(q.lang, q.fragment, q.refs, q.opens))
             .map(q => `${q.where}|${q.lang}|${q.fragment}`);
           expect(notLiteral).toEqual([]);
