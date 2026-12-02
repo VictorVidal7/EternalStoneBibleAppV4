@@ -9855,7 +9855,7 @@ export const translations = {
         'gods-costly-gift': {
           label: 'The gift that cost everything most precious',
           detail:
-            'When John 3:16 says God "gave" His Son, it is not describing a loan or a simple sending: it is the total surrender of the most valuable thing the Father had, all the way to suffering and death. Calling Jesus the "only born" is not a technicality — it underlines just how much this gift cost God. And there is more: the offer reaches "the world," breaking many first-century Jews\' expectation that the Messiah would come for Israel alone. God\'s love does not stay a feeling: it is proven in a concrete, costly act.',
+            'When John 3:16 says God "gave" His Son, it is not describing a loan or a simple sending: it is the total surrender of the most valuable thing the Father had, all the way to suffering and death. Calling Jesus the "only born Son" is not a technicality — it underlines just how much this gift cost God. And there is more: the offer reaches "the world," breaking many first-century Jews\' expectation that the Messiah would come for Israel alone. God\'s love does not stay a feeling: it is proven in a concrete, costly act.',
         },
         'emmanuel-name': {
           label: 'A name that is already a promise',

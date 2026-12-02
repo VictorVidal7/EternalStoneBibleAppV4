@@ -1000,6 +1000,32 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
     });
 
     /**
+     * S201, carril dC5 — decisión de Victor (2026-12-02): `gods-costly-gift`
+     * (en) decía «Calling Jesus the "only born"», dos palabras sueltas del
+     * versículo, que se leen raro; la cita lleva su nombre, como WEB Juan
+     * 3:16. El español («unigénito») no cambia.
+     */
+    it('Datos, `gods-costly-gift` (en): «only born» va con su nombre, el literal WEB de Juan 3:16', () => {
+      const fact = BIBLE_FACTS.find(f => f.id === 'gods-costly-gift');
+      expect(fact?.ref).toBe('John/3/16');
+      const v = verse('WEB', 43, 3, 16);
+      const quoted = quotedIn(
+        translations.en.bibleFacts.items['gods-costly-gift'].detail,
+      );
+      const born = quoted.filter(f => /only born/u.test(f));
+      expect(born).toHaveLength(1);
+      // The two words and the noun they qualify, capitalized as in the verse.
+      expect(born[0]).toMatch(/^only born \p{Lu}\p{L}+$/u);
+      expect(isLiteral(born[0], v)).toBe(true);
+      expect(quoted).not.toContain('only born');
+
+      expect(
+        quotedIn(translations.es.bibleFacts.items['gods-costly-gift'].detail),
+      ).toContain('unigénito');
+      expect(verse('RVR1960', 43, 3, 16)).toContain('unigénito');
+    });
+
+    /**
      * S200, carril dC2b — `R9-777`: los bloques que el barrido no miraba.
      * Teología, el Hilo profético (y su plan de lectura, que copia sus
      * notas), Orar la Escritura, Luz diaria y Rutas bíblicas; y las citas de
