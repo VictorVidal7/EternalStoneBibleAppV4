@@ -9642,6 +9642,629 @@ describe('R9-124 — un `removed` de la query filtrada no es un borrado', () => 
     });
   }
 
+  // R9-780 — con el conflicto en memoria, R2 (del otro) llega y espera la
+  // cadena; mi escritura W sube y se confirma; al soltarse, R2 pasa a ser
+  // «lo suyo». La nube tiene W, no R2, y keepTheirs tiene que subir R2.
+  // 'edicion': W es una edicion (S200, sonda P1 de revS). 'borrado': W es mi
+  // lapida. 'ackAntes': W se confirma antes de que exista el conflicto
+  // (`recentAcked`), y R1 y R2 esperan las dos. 'despues' es el control: R2
+  // llega una sola vez DESPUES del ack, la nube tiene R2 y keepTheirs no sube
+  // nada.
+  for (const variante of [
+    'edicion',
+    'borrado',
+    'ackAntes',
+    'despues',
+  ] as const) {
+    it(`R9-780 (${variante}): con el conflicto en memoria, keepTheirs contra una copia del otro que espero la cadena mientras mi ${variante === 'borrado' ? 'borrado' : 'edicion'} subia ${variante === 'despues' ? '(control: la copia llega tras el ack) no sube nada' : 'sube «lo suyo»: el telefono y la nube quedan iguales'}`, async () => {
+      const uid = `uid-780-${variante}`;
+      const T = Date.now() - HOUR;
+      const L = {value: 'lo mio', updatedAt: T + 60_000};
+      const R1 = {value: 'lo suyo', updatedAt: T + 65_000};
+      const {engine, localStore, adapter} =
+        variante === 'ackAntes'
+          ? await engineFor(uid, T)
+          : await conflictFor(uid, T, L, R1);
+      // Un doc cuya lectura ocupa la cadena (R9-175).
+      let soltar!: () => void;
+      const gate = new Promise<void>(r => (soltar = r));
+      let gated = true;
+      adapter.getLocal = async id => {
+        if (id === 'docX' && gated) await gate;
+        return localStore.get(id) ?? null;
+      };
+      write(uid, 'docX', {value: 'x', updatedAt: T + 50_000});
+      await flush();
+      const W = {value: 'mio2', updatedAt: T + 210_000};
+      const R2 = {value: 'suyo2', updatedAt: T + 200_000};
+      if (variante === 'ackAntes') {
+        // R1 a 5 s de W: abre el conflicto con la marca de R9-213.
+        write(uid, 'doc-c', {value: 'lo suyo', updatedAt: T + 205_000});
+        await flush();
+      }
+      if (variante !== 'despues') {
+        write(uid, 'doc-c', R2);
+        await flush();
+      }
+      if (variante === 'borrado') {
+        const previo = localStore.get('doc-c')!;
+        localStore.delete('doc-c');
+        engine.queueDelete('test', 'doc-c', previo);
+      } else {
+        localStore.set('doc-c', W as unknown as SyncEntity<TestEntity>);
+        engine.queueWrite('test', 'doc-c', W);
+      }
+      await settle();
+      await engine.__flushForTests();
+      await settle();
+      const subidasW = mockDocSets.filter(s => s.id === 'doc-c').length;
+      if (variante === 'despues') {
+        write(uid, 'doc-c', R2);
+        await flush();
+      }
+      const antesDeSoltar = {
+        cola: engine.__getQueueForTests().map(q => q.id), // CONTROL: W confirmada
+        subidasW, // CONTROL: W subio
+      };
+      gated = false;
+      soltar();
+      await settle();
+      await settle();
+      const suya = suyaDe(engine);
+      await engine.resolveConflict('test__doc-c', 'keepTheirs');
+      await settle();
+      await engine.__flushForTests();
+      await settle();
+
+      // Pre-fix: `conflictsWrittenHere.delete` sin nada en cola. Con W ya
+      // confirmada, keepTheirs creia que la nube tenia R2 y no subia nada:
+      // el telefono en «suyo2» y la nube en «mio2» (o en la lapida).
+      expect({
+        antesDeSoltar,
+        suya,
+        local: localStore.get('doc-c')?.value ?? null,
+        nube: await nubeDe(uid, 'doc-c'),
+        nubeBorrada:
+          (
+            (
+              await mockCollections.get(`users/${uid}/test`)!.doc('doc-c').get()
+            ).data() as {deleted?: boolean} | undefined
+          )?.deleted === true,
+        subidasDespues: mockDocSets
+          .filter(s => s.id === 'doc-c')
+          .slice(subidasW)
+          .map(s => (s.data as Data).value),
+      }).toEqual({
+        antesDeSoltar: {cola: [], subidasW: 1},
+        suya: ['suyo2'],
+        local: 'suyo2',
+        nube: 'suyo2',
+        nubeBorrada: false,
+        subidasDespues: variante === 'despues' ? [] : ['suyo2'],
+      });
+      engine.stop();
+    });
+  }
+
+  // R9-782 — los dos arboles montados (el motor viejo y el nuevo), la misma
+  // cuenta: los dos detectan el conflicto, y el usuario lo resuelve en el
+  // viejo. El nuevo (el que lee la pantalla de conflictos) tiene que
+  // enterarse. 'otraCuenta' es el control: el nuevo tiene la sesion de otra
+  // cuenta, con su propio conflicto del mismo doc, que sigue a la vista.
+  for (const eleccion of [
+    'keepMine',
+    'keepTheirs',
+    'merge',
+    'otraCuenta',
+  ] as const) {
+    it(`R9-782: con los dos motores montados, ${eleccion === 'otraCuenta' ? '(control: el nuevo con otra cuenta) el conflicto de la otra cuenta sigue a la vista en el nuevo' : `resolver en el viejo con ${eleccion} quita el conflicto del nuevo y de su retenido en disco, ${eleccion === 'keepTheirs' ? 'no sube nada' : 'sube una sola vez'}`}`, async () => {
+      const uid = `uid-782-${eleccion}`;
+      const otraUid = eleccion === 'otraCuenta' ? `${uid}-beto` : uid;
+      const T = Date.now() - HOUR;
+      const L = {value: 'lo mio', updatedAt: T + 60_000};
+      const R = {value: 'lo suyo', updatedAt: T + 65_000};
+      for (const u of [uid, otraUid]) {
+        await AsyncStorage.setItem(`@sync_first_push_done:${u}`, '2');
+        await AsyncStorage.setItem(cursorStorageKey('test', u), String(T));
+      }
+      const fx = makeAdapter({getMaterialFields: () => ['value']});
+      const viejo = new SyncEngine();
+      viejo.register(fx.adapter);
+      viejo.revive();
+      await viejo.start(uid);
+      await settle();
+      fx.localStore.set('doc-c', L as unknown as SyncEntity<TestEntity>);
+      write(uid, 'doc-c', R);
+      await settle();
+      const nuevo = new SyncEngine();
+      nuevo.register(fx.adapter);
+      nuevo.revive();
+      await nuevo.start(otraUid);
+      await settle();
+      if (eleccion === 'otraCuenta') {
+        write(otraUid, 'doc-c', R);
+        await settle();
+      }
+      const antes = {
+        viejo: viejo.__getConflictsForTests().map(c => c.docId),
+        nuevo: nuevo.__getConflictsForTests().map(c => c.docId),
+      };
+      mockDocSets.length = 0;
+      if (eleccion === 'merge') {
+        await viejo.resolveConflict('test__doc-c', 'merge', {
+          value: 'los dos',
+          updatedAt: T,
+        } as SyncEntity<Record<string, unknown>>);
+      } else {
+        await viejo.resolveConflict(
+          'test__doc-c',
+          eleccion === 'otraCuenta' ? 'keepMine' : eleccion,
+        );
+      }
+      for (let i = 0; i < 3; i++) {
+        await viejo.__flushForTests();
+        await nuevo.__flushForTests();
+        await settle();
+      }
+      const sube = mockDocSets
+        .filter(s => s.id === 'doc-c' && s.path === `users/${uid}/test`)
+        .map(s => (s.data as Data).value);
+      // Lo que la pantalla de conflictos recibe del nuevo.
+      const pantalla = nuevo.getState().conflicts.map(c => c.docId);
+      // Otro conflicto, de otro doc, en la cuenta del nuevo: el nuevo
+      // escribe su conjunto retenido en disco.
+      fx.localStore.set('doc-d', L as unknown as SyncEntity<TestEntity>);
+      write(otraUid, 'doc-d', R);
+      await settle();
+      const despues = {
+        viejo: viejo.__getConflictsForTests().map(c => c.docId),
+        nuevo: nuevo.__getConflictsForTests().map(c => c.docId),
+        pantalla,
+        sube,
+        retenidoNuevo: (await persisted(otraUid)).conflicted,
+      };
+      viejo.stop();
+      nuevo.stop();
+      const otro = await procesoNuevo(otraUid, fx.adapter);
+      const trasReiniciar = {
+        retenido: (await persisted(otraUid)).conflicted,
+        conflictos: otro.__getConflictsForTests().map(c => c.docId),
+      };
+      otro.stop();
+
+      // Pre-fix: el nuevo no se enteraba. Seguia mostrando el conflicto que
+      // el usuario ya habia resuelto en el viejo, retenido bajo el piso, y
+      // su escritura siguiente del conjunto retenido lo volvia a poner en
+      // disco.
+      const queda = eleccion === 'otraCuenta' ? ['doc-c', 'doc-d'] : ['doc-d'];
+      expect({antes, despues, trasReiniciar}).toEqual({
+        antes: {viejo: ['doc-c'], nuevo: ['doc-c']}, // CONTROL
+        despues: {
+          viejo: [],
+          nuevo: queda,
+          pantalla: eleccion === 'otraCuenta' ? ['doc-c'] : [],
+          sube:
+            eleccion === 'keepTheirs'
+              ? []
+              : [eleccion === 'merge' ? 'los dos' : 'lo mio'],
+          retenidoNuevo: queda,
+        },
+        trasReiniciar: {retenido: queda, conflictos: queda},
+      });
+      if (eleccion === 'keepTheirs') {
+        // La marca de «lo suyo» aplicado llega al disco (la escribe el nuevo).
+        expect(
+          JSON.parse((await AsyncStorage.getItem(`@sync_marks:${uid}`)) ?? '{}')
+            .theirs,
+        ).toBeTruthy();
+      }
+    });
+  }
+
+  // R9-782 — una edicion al viejo con el conflicto pendiente se reenvia al
+  // nuevo, y su marca de R9-161 queda alla. keepTheirs en el viejo tiene que
+  // subir «lo suyo»: la nube tiene la edicion. Con el aviso, el nuevo ya no
+  // muestra el conflicto, y nadie mas lo podia arreglar.
+  it('R9-782: con los dos motores montados, una edicion al viejo con el conflicto pendiente (reenviada al nuevo) y keepTheirs en el viejo: sube «lo suyo», el telefono y la nube quedan iguales', async () => {
+    const uid = 'uid-782-edicion';
+    const T = Date.now() - HOUR;
+    const L = {value: 'lo mio', updatedAt: T + 60_000};
+    const R = {value: 'lo suyo', updatedAt: T + 65_000};
+    await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+    await AsyncStorage.setItem(cursorStorageKey('test', uid), String(T));
+    const fx = makeAdapter({getMaterialFields: () => ['value']});
+    const viejo = new SyncEngine();
+    viejo.register(fx.adapter);
+    viejo.revive();
+    await viejo.start(uid);
+    await settle();
+    fx.localStore.set('doc-c', L as unknown as SyncEntity<TestEntity>);
+    write(uid, 'doc-c', R);
+    await settle();
+    const nuevo = new SyncEngine();
+    nuevo.register(fx.adapter);
+    nuevo.revive();
+    await nuevo.start(uid);
+    await settle();
+    const antes = {
+      viejo: viejo.__getConflictsForTests().map(c => c.docId),
+      nuevo: nuevo.__getConflictsForTests().map(c => c.docId),
+    };
+    const W = {value: 'mio2', updatedAt: T + 300_000};
+    fx.localStore.set('doc-c', W as unknown as SyncEntity<TestEntity>);
+    viejo.queueWrite('test', 'doc-c', W);
+    for (let i = 0; i < 3; i++) {
+      await viejo.__flushForTests();
+      await nuevo.__flushForTests();
+      await settle();
+    }
+    const nubeAntes = await nubeDe(uid, 'doc-c');
+    await viejo.resolveConflict('test__doc-c', 'keepTheirs');
+    for (let i = 0; i < 3; i++) {
+      await viejo.__flushForTests();
+      await nuevo.__flushForTests();
+      await settle();
+    }
+
+    // Pre-fix: el viejo miraba solo su marca y su cola, y la edicion estaba
+    // en las del nuevo: no subia nada, el telefono en «lo suyo» y la nube en
+    // «mio2».
+    expect({
+      antes, // CONTROL
+      nubeAntes, // CONTROL: la edicion subio
+      local: fx.localStore.get('doc-c')?.value,
+      nube: await nubeDe(uid, 'doc-c'),
+      conflictos: nuevo.__getConflictsForTests().map(c => c.docId),
+    }).toEqual({
+      antes: {viejo: ['doc-c'], nuevo: ['doc-c']},
+      nubeAntes: 'mio2',
+      local: 'lo suyo',
+      nube: 'lo suyo',
+      conflictos: [],
+    });
+    viejo.stop();
+    nuevo.stop();
+  });
+
+  /** R9-782 (revS2) — entrega `data` solo al listener `idx` de la ruta (el
+   *  mock: `write` entrega al ultimo, el del motor nuevo). */
+  const entregarA = (uid: string, idx: number, id: string, data: Data) => {
+    const coll = mockCollections.get(`users/${uid}/test`) as unknown as {
+      onSnapshot: jest.Mock;
+    };
+    const args = coll.onSnapshot.mock.calls[idx] as unknown[];
+    const cb = (typeof args[0] === 'function' ? args[0] : args[1]) as (
+      s: unknown,
+    ) => void;
+    const copia = structuredClone(data);
+    const fresh = [
+      {type: 'modified', doc: {id, exists: true, data: () => copia}},
+    ];
+    cb({docChanges: () => fresh, size: fresh.length});
+  };
+
+  /** R9-782 (revS2) — los dos motores montados con la misma cuenta y el
+   *  conflicto L/R1 en los dos. */
+  async function dosMotores(uid: string) {
+    const T = Date.now() - HOUR;
+    const L = {value: 'lo mio', updatedAt: T + 60_000};
+    const R1 = {value: 'lo suyo', updatedAt: T + 65_000};
+    await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+    await AsyncStorage.setItem(cursorStorageKey('test', uid), String(T));
+    const fx = makeAdapter({getMaterialFields: () => ['value']});
+    const viejo = new SyncEngine();
+    viejo.register(fx.adapter);
+    viejo.revive();
+    await viejo.start(uid);
+    await settle();
+    const coll = mockCollections.get(`users/${uid}/test`) as unknown as {
+      onSnapshot: jest.Mock;
+    };
+    const idxViejo = coll.onSnapshot.mock.calls.length - 1;
+    fx.localStore.set('doc-c', L as unknown as SyncEntity<TestEntity>);
+    write(uid, 'doc-c', R1);
+    await settle();
+    const nuevo = new SyncEngine();
+    nuevo.register(fx.adapter);
+    nuevo.revive();
+    await nuevo.start(uid);
+    await settle();
+    const vaciar = async () => {
+      for (let i = 0; i < 3; i++) {
+        await viejo.__flushForTests();
+        await nuevo.__flushForTests();
+        await settle();
+      }
+    };
+    return {T, fx, viejo, nuevo, idxViejo, vaciar};
+  }
+
+  // R9-782 (revS2 #1) — el nuevo ya tomo R3 (del otro) y el viejo todavia
+  // la tiene en la cadena (R9-175): muestra R1. Lo que el usuario contesta en
+  // el viejo es sobre R1; el conflicto de R3 sigue a la vista en el nuevo.
+  // 'atrasado': R3 con el reloj del otro atrasado (mas vieja que R1).
+  // 'tarde': R3 llega despues tambien al viejo.
+  for (const [eleccion, caso] of [
+    ['keepMine', 'nueva'],
+    ['keepTheirs', 'nueva'],
+    ['keepMine', 'tarde'],
+    ['keepMine', 'atrasado'],
+    ['keepTheirs', 'atrasado'],
+  ] as const) {
+    it(`R9-782 (revS2, ${caso}): con el nuevo ya en otra copia del otro, resolver en el viejo con ${eleccion} no asienta el conflicto del nuevo`, async () => {
+      const uid = `uid-782-r3-${eleccion}-${caso}`;
+      const {T, fx, viejo, nuevo, idxViejo, vaciar} = await dosMotores(uid);
+      const R3 = {
+        value: 'suyo3',
+        updatedAt: caso === 'atrasado' ? T + 62_000 : Date.now() - 2000,
+      };
+      write(uid, 'doc-c', R3); // solo el nuevo (el ultimo listener)
+      await settle();
+      const antes = {viejo: suyaDe(viejo), nuevo: suyaDe(nuevo)};
+      await viejo.resolveConflict('test__doc-c', eleccion);
+      await vaciar();
+      if (caso === 'tarde') {
+        entregarA(uid, idxViejo, 'doc-c', R3);
+        await settle();
+        await vaciar();
+      }
+
+      // Pre-fix: el nuevo asentaba su conflicto por el id. keepMine dejaba
+      // R3 solo en el arbol viejo o en ninguno; keepTheirs, el telefono en
+      // «lo suyo» y la nube en R3, sin conflicto a la vista.
+      expect({
+        antes, // CONTROL
+        viejo: suyaDe(viejo),
+        nuevo: suyaDe(nuevo),
+        local: fx.localStore.get('doc-c')?.value,
+        nube: await nubeDe(uid, 'doc-c'),
+      }).toEqual({
+        antes: {viejo: ['lo suyo'], nuevo: ['suyo3']},
+        viejo: caso === 'tarde' ? ['suyo3'] : [],
+        nuevo: ['suyo3'],
+        local: eleccion === 'keepMine' ? 'lo mio' : 'lo suyo',
+        nube: eleccion === 'keepMine' ? 'lo mio' : 'suyo3',
+      });
+      viejo.stop();
+      nuevo.stop();
+    });
+  }
+
+  // R9-790 (revS2 #2) — la inversa de R9-782: el usuario resuelve keepMine
+  // en el nuevo; el viejo (su arbol sigue montado) tiene que enterarse. Si no,
+  // un keepTheirs alli (sin marca ni cola: la subida salio del nuevo) dejaba
+  // el telefono en «lo suyo» y la nube en «lo mio». 'eco': el eco de la
+  // subida del nuevo llega tambien al viejo antes. 'otraVersion' es el
+  // control: el viejo ya muestra R3, y R3 sigue a la vista alli.
+  for (const caso of ['directo', 'eco', 'otraVersion'] as const) {
+    it(`R9-790 (${caso}): keepMine en el nuevo ${caso === 'otraVersion' ? '(control: el viejo ya en otra copia del otro) no asienta el conflicto del viejo' : 'quita el conflicto del viejo: un keepTheirs alli ya no deja el telefono y la nube distintos'}`, async () => {
+      const uid = `uid-790-${caso}`;
+      const {fx, viejo, nuevo, idxViejo, vaciar} = await dosMotores(uid);
+      if (caso === 'otraVersion') {
+        entregarA(uid, idxViejo, 'doc-c', {
+          value: 'suyo3',
+          updatedAt: Date.now() - 2000,
+        });
+        await settle();
+      }
+      const antes = {viejo: suyaDe(viejo), nuevo: suyaDe(nuevo)};
+      await nuevo.resolveConflict('test__doc-c', 'keepMine');
+      await vaciar();
+      if (caso === 'eco') {
+        entregarA(
+          uid,
+          idxViejo,
+          'doc-c',
+          fx.localStore.get('doc-c') as unknown as Data,
+        );
+        await settle();
+      }
+      const viejoTras = suyaDe(viejo);
+      if (caso !== 'otraVersion') {
+        await viejo.resolveConflict('test__doc-c', 'keepTheirs');
+        await vaciar();
+      }
+
+      // Pre-fix: el viejo seguia mostrando «lo suyo», y su keepTheirs no
+      // subia nada: el telefono en «lo suyo» y la nube en «lo mio».
+      expect({
+        antes, // CONTROL
+        viejoTras,
+        local: fx.localStore.get('doc-c')?.value,
+        nube: await nubeDe(uid, 'doc-c'),
+      }).toEqual({
+        antes: {
+          viejo: [caso === 'otraVersion' ? 'suyo3' : 'lo suyo'],
+          nuevo: ['lo suyo'],
+        },
+        viejoTras: caso === 'otraVersion' ? ['suyo3'] : [],
+        local: 'lo mio',
+        nube: 'lo mio',
+      });
+      viejo.stop();
+      nuevo.stop();
+    });
+  }
+
+  // R9-790 (revS2 P1, sonda F) — el nuevo retiene doc-c y doc-d; el viejo
+  // solo doc-c (todavia no proceso doc-d). Resuelto doc-c en el nuevo, el
+  // aviso suelta doc-c en el viejo, que no escribe la cola: tampoco el
+  // conjunto retenido (la clave es compartida). Escrito, el suyo pisaba el
+  // del nuevo y doc-d salia del disco.
+  for (const eleccion of ['keepMine', 'keepTheirs'] as const) {
+    it(`R9-790 (revS2 P1, ${eleccion}): el aviso al viejo no pisa en disco el retenido del nuevo: tras reiniciar, el conflicto de doc-d sigue`, async () => {
+      const uid = `uid-790-retenido-${eleccion}`;
+      const {T, fx, viejo, nuevo, vaciar} = await dosMotores(uid);
+      fx.localStore.set('doc-d', {
+        value: 'lo mio d',
+        updatedAt: T + 60_000,
+      } as unknown as SyncEntity<TestEntity>);
+      write(uid, 'doc-d', {value: 'lo suyo d', updatedAt: T + 65_000});
+      await settle();
+      const antes = {
+        viejo: viejo.__getConflictsForTests().map(c => c.docId),
+        nuevo: nuevo.__getConflictsForTests().map(c => c.docId),
+      };
+      await nuevo.resolveConflict('test__doc-c', eleccion);
+      await vaciar();
+      const disco = Object.keys((await persisted(uid)).unsettled);
+      viejo.stop();
+      nuevo.stop();
+      const otro = await procesoNuevo(uid, fx.adapter);
+      const trasReiniciar = otro.__getConflictsForTests().map(c => c.docId);
+      otro.stop();
+
+      // Pre-fix: el viejo escribia su conjunto (vacio) encima: disco [], y
+      // tras reiniciar (con keepMine) doc-d quedaba «lo mio d» aqui y «lo
+      // suyo d» en la nube, sin conflicto.
+      expect({antes, disco, trasReiniciar}).toEqual({
+        antes: {viejo: ['doc-c'], nuevo: ['doc-c', 'doc-d']}, // CONTROL
+        disco: ['doc-d'],
+        trasReiniciar: ['doc-d'],
+      });
+    });
+  }
+
+  // R9-791 (revS2 P2) — el mismo pisoton desde el `resolveConflict` propio
+  // del viejo. El nuevo muestra otra version de doc-c (R3: no se le asienta)
+  // y retiene tambien doc-d; el viejo resuelve doc-c (R1) con keepMine. El
+  // viejo suelta doc-c en memoria y no escribe el conjunto: el del nuevo
+  // queda en disco. (Con la misma version el nuevo escribe despues y lo
+  // tapa; en 097a2e52 caia igual: `dS2r3-791-base.out.txt`.)
+  it('R9-791 (revS2 P2): keepMine en el viejo, con el nuevo en otra version y otro doc retenido, no pisa en disco el retenido del nuevo: tras reiniciar, el conflicto de doc-d sigue', async () => {
+    const uid = 'uid-791-retenido';
+    const {T, fx, viejo, nuevo, vaciar} = await dosMotores(uid);
+    write(uid, 'doc-c', {value: 'suyo3', updatedAt: Date.now() - 2000});
+    await settle();
+    fx.localStore.set('doc-d', {
+      value: 'lo mio d',
+      updatedAt: T + 60_000,
+    } as unknown as SyncEntity<TestEntity>);
+    write(uid, 'doc-d', {value: 'lo suyo d', updatedAt: T + 65_000});
+    await settle();
+    const antes = {
+      viejo: suyaDe(viejo),
+      nuevo: nuevo.__getConflictsForTests().map(c => c.docId),
+    };
+    await viejo.resolveConflict('test__doc-c', 'keepMine');
+    await vaciar();
+    const disco = Object.keys((await persisted(uid)).unsettled);
+    viejo.stop();
+    nuevo.stop();
+    const otro = await procesoNuevo(uid, fx.adapter);
+    const trasReiniciar = otro.__getConflictsForTests().map(c => c.docId);
+    otro.stop();
+
+    // Pre-fix: el viejo escribia su conjunto (vacio tras soltar doc-c):
+    // disco [], y tras reiniciar doc-d quedaba «lo mio d» aqui y «lo suyo d»
+    // en la nube, sin conflicto.
+    expect({antes, disco, trasReiniciar}).toEqual({
+      antes: {viejo: ['lo suyo'], nuevo: ['doc-c', 'doc-d']}, // CONTROL
+      disco: ['doc-c', 'doc-d'],
+      trasReiniciar: ['doc-d'],
+    });
+  });
+
+  // R9-782 (revS2 #4, sonda C) — keepMine en el viejo: su subida reenviada
+  // deja en el nuevo la marca de R9-161 (`noteOwnWrite`), y el aviso la
+  // borra. Despues, un conflicto NUEVO del mismo doc en el nuevo: keepTheirs
+  // alli no sube nada (la nube ya tiene «lo suyo»).
+  it('R9-782 (revS2): tras resolver en el viejo, un conflicto nuevo del mismo doc en el nuevo no hereda la marca de R9-161: keepTheirs no sube nada', async () => {
+    const uid = 'uid-782-marca';
+    const {fx, viejo, nuevo, vaciar} = await dosMotores(uid);
+    await viejo.resolveConflict('test__doc-c', 'keepMine');
+    await vaciar();
+    const mio = fx.localStore.get('doc-c')!;
+    const R4 = {value: 'suyo4', updatedAt: (mio.updatedAt as number) + 5000};
+    write(uid, 'doc-c', R4);
+    await settle();
+    const conflicto = suyaDe(nuevo);
+    mockDocSets.length = 0;
+    await nuevo.resolveConflict('test__doc-c', 'keepTheirs');
+    await vaciar();
+
+    // Sin borrar la marca en el aviso, keepTheirs subia «suyo4» re-sellada.
+    expect({
+      conflicto, // CONTROL
+      sube: mockDocSets
+        .filter(s => s.id === 'doc-c')
+        .map(s => (s.data as Data).value),
+      local: fx.localStore.get('doc-c')?.value,
+      nube: await nubeDe(uid, 'doc-c'),
+    }).toEqual({conflicto: ['suyo4'], sube: [], local: 'suyo4', nube: 'suyo4'});
+    viejo.stop();
+    nuevo.stop();
+  });
+
+  // R9-782 (revS2 #3, sonda D) — la cola del nuevo sin marca: W no pudo
+  // subir desde el nuevo ANTES de que llegara R; los dos detectan el
+  // conflicto. keepTheirs en el viejo tiene que subir «lo suyo»: W sube
+  // despues.
+  it('R9-782 (revS2): con la escritura del nuevo en su cola desde antes del conflicto, keepTheirs en el viejo sube «lo suyo»: el telefono y la nube quedan iguales', async () => {
+    const uid = 'uid-782-cola';
+    const T = Date.now() - HOUR;
+    await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+    await AsyncStorage.setItem(cursorStorageKey('test', uid), String(T));
+    const fx = makeAdapter({getMaterialFields: () => ['value']});
+    const viejo = new SyncEngine();
+    viejo.register(fx.adapter);
+    viejo.revive();
+    await viejo.start(uid);
+    await settle();
+    const coll = mockCollections.get(`users/${uid}/test`) as unknown as {
+      onSnapshot: jest.Mock;
+    };
+    const idxViejo = coll.onSnapshot.mock.calls.length - 1;
+    const nuevo = new SyncEngine();
+    nuevo.register(fx.adapter);
+    nuevo.revive();
+    await nuevo.start(uid);
+    await settle();
+    const W = {value: 'lo mio', updatedAt: T + 60_000};
+    fx.localStore.set('doc-c', W as unknown as SyncEntity<TestEntity>);
+    mockSetShouldFail = true;
+    nuevo.queueWrite('test', 'doc-c', W);
+    await settle();
+    mockSetShouldFail = false;
+    const R = {value: 'lo suyo', updatedAt: T + 65_000};
+    write(uid, 'doc-c', R);
+    entregarA(uid, idxViejo, 'doc-c', R);
+    await settle();
+    const antes = {
+      viejo: suyaDe(viejo),
+      nuevo: suyaDe(nuevo),
+      colaNuevo: nuevo
+        .__getQueueForTests()
+        .map(q => (q.data as {value?: string}).value),
+    };
+    await viejo.resolveConflict('test__doc-c', 'keepTheirs');
+    const now = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now + 31_000);
+    try {
+      for (let i = 0; i < 3; i++) {
+        await viejo.__flushForTests();
+        await nuevo.__flushForTests();
+        await settle();
+      }
+    } finally {
+      clock.mockRestore();
+    }
+
+    // Sin mirar la cola del nuevo, keepTheirs no subia nada, y W subia
+    // despues: el telefono en «lo suyo» y la nube en «lo mio».
+    expect({
+      antes, // CONTROL
+      local: fx.localStore.get('doc-c')?.value,
+      nube: await nubeDe(uid, 'doc-c'),
+    }).toEqual({
+      antes: {viejo: ['lo suyo'], nuevo: ['lo suyo'], colaNuevo: ['lo mio']},
+      local: 'lo suyo',
+      nube: 'lo suyo',
+    });
+    viejo.stop();
+    nuevo.stop();
+  });
+
   it('R9-194: L1 sube, L2 a 10 s queda en cola sin red, y un proceso nuevo arranca sin red: no aparece «L2 contra L1»', async () => {
     const uid = 'uid-194-proceso';
     const T = Date.now() - HOUR;

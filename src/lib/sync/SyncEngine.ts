@@ -600,6 +600,10 @@ let newestQueueReader = 0;
 /** R9-761 — that engine itself: the one an older engine forwards its writes
  *  to (see `SyncEngine.queueWriter`). */
 let newestQueueReaderEngine: SyncEngine | null = null;
+/** R9-790 — the engines whose provider is mounted now (`revive()` adds,
+ *  `dispose()` takes out): the ones a resolved conflict is told to (see
+ *  `settleResolvedElsewhere`). */
+const mountedEngines = new Set<SyncEngine>();
 
 export class SyncEngine {
   /** R9-711 — this engine's place among those created (see `disposed`). */
@@ -1474,6 +1478,8 @@ export class SyncEngine {
   dispose(): void {
     this.stop();
     this.disposed = true;
+    // R9-790 — see `mountedEngines`.
+    mountedEngines.delete(this);
   }
 
   /** R9-711 — the same provider mounted again (Fast Refresh, StrictMode):
@@ -1483,6 +1489,7 @@ export class SyncEngine {
     // R9-761 — see `mounted`.
     this.mounted = true;
     this.noteQueueReader();
+    mountedEngines.add(this);
   }
 
   /** R9-761 — see `mounted`. */
@@ -1530,6 +1537,16 @@ export class SyncEngine {
     }
     writer.queueEntries(entries);
     return false;
+  }
+
+  /** R9-782 — the newer engine that writes the queue, while it is mounted
+   *  and has the session of `uid` (the rule of `forwardWrites`, with the
+   *  session known). */
+  private sameAccountWriter(uid: string | null): SyncEngine | null {
+    const writer = this.queueWriter();
+    return writer && !writer.disposed && uid !== null && writer.uid === uid
+      ? writer
+      : null;
   }
 
   /**
@@ -4029,7 +4046,20 @@ export class SyncEngine {
         });
         // R9-161 — theirs is the cloud's latest now, unless a write of this
         // device is still queued: that one lands after it.
-        if (!this.hasQueuedWrite(this.uid, adapter.collection, id)) {
+        // R9-780 — or the server took one after this copy ARRIVED: its clock
+        // is still there (`ownStamps`, or `recentAcked` when the ack came
+        // before the conflict), as `noteArrived` retires them when a copy of
+        // the other device arrives. The copy waited in line (R9-175) while
+        // the write went up over it: the cloud holds the write, not «theirs».
+        // Unmarked, keepTheirs left this phone in «theirs» and the cloud in
+        // the write (or the tombstone), in silence.
+        if (
+          !this.hasQueuedWrite(this.uid, adapter.collection, id) &&
+          !this.recentAcked.has(
+            `${this.uid}\u0000${suppressKey(adapter.collection, id)}`,
+          ) &&
+          !this.ownStamps.get(adapter.collection)?.has(id)
+        ) {
           this.conflictsWrittenHere.delete(pending.id);
         }
         return true;
@@ -5537,9 +5567,16 @@ export class SyncEngine {
       // upload. Then theirs is pushed too, re-stamped: the other devices may
       // already hold that newer write, and LWW would ignore theirs with its
       // old date. Otherwise nothing is pushed: the cloud has it.
+      // R9-782 — and in the newer engine: an edit made here while the
+      // conflict waited went to its queue (`forwardWrites`), and its mark
+      // with it (`noteOwnWrite` runs there).
+      const shared = this.sameAccountWriter(uid);
       pushTheirs =
         this.conflictsWrittenHere.has(conflict.id) ||
-        this.hasQueuedWrite(uid, conflict.collection, conflict.docId);
+        this.hasQueuedWrite(uid, conflict.collection, conflict.docId) ||
+        (shared !== null &&
+          (shared.conflictsWrittenHere.has(conflict.id) ||
+            shared.hasQueuedWrite(uid, conflict.collection, conflict.docId)));
       resolvedValue = pushTheirs
         ? {...conflict.remoteVersion, updatedAt: now}
         : conflict.remoteVersion;
@@ -5616,8 +5653,33 @@ export class SyncEngine {
     // below it. Only THIS doc: another pending conflict of the collection
     // stays held, even though the cursor below may jump to "now" (keepMine,
     // merge) — before the unsettled set, that jump buried it.
-    if (this.releaseHeld(conflict.collection, conflict.docId)) {
+    // R9-791 — written only by the engine that writes the queue (see
+    // `settleResolvedElsewhere`): from an older engine, its set went over
+    // the newer one's on the shared key, and a doc held only there left the
+    // disk (its conflict was gone after a restart). That engine writes its
+    // own set when it settles the doc (R9-782), or keeps it held while it
+    // shows another version.
+    if (
+      this.releaseHeld(conflict.collection, conflict.docId) &&
+      this.queueWriter() === null
+    ) {
       void this.saveUnsettled(conflict.collection, uid, isCurrent);
+    }
+    // R9-782 — and in the newer engine that shows it too (see
+    // `settleResolvedElsewhere`). R9-790 — and in an older one, whose tree is
+    // still mounted: resolved in the new tree, the old one kept showing it,
+    // and a keepTheirs there (no mark, nothing queued: the push went from the
+    // new engine) left this phone in «theirs» and the cloud in «mine». Every
+    // engine whose provider is mounted, of the same account (the rule of
+    // `sameAccountWriter`); none unmounted (R9-761).
+    const theirsAt =
+      choice === 'keepTheirs' && !pushTheirs && resolvedValue.deleted !== true
+        ? updatedAtOf(resolvedValue)
+        : null;
+    for (const other of mountedEngines) {
+      if (other !== this && uid !== null && other.uid === uid) {
+        other.settleResolvedElsewhere(conflict, theirsAt);
+      }
     }
 
     // Quota hardening — this doc's timestamp was withheld from the
@@ -5648,6 +5710,73 @@ export class SyncEngine {
       choice,
       resolvedValue,
     });
+  }
+
+  /**
+   * R9-782 — an older engine (its tree still mounted, the same account)
+   * resolved a conflict this one shows too: both listen to the same cloud,
+   * and both detected it. Its push came here (`forwardWrites`), and the echo
+   * is a copy of this device's own, which settles nothing pending; after a
+   * keepTheirs with nothing to push, nothing comes at all. The conflicts
+   * screen of the new tree reads this engine (its provider), and kept
+   * showing what the user had already answered (a resolution that was on
+   * its way in the old tree's screen when the new tree mounted), with the
+   * doc held below the floor and put back on disk with its next write of
+   * the unsettled set. Settled here as `resolveConflict` settles its own,
+   * while it shows the same «theirs» (see below). `theirsAt` — keepTheirs with
+   * nothing pushed: «theirs» is in the local store (see `theirsApplied`);
+   * the older engine's marks no longer reach the disk (see `mounted`).
+   * R9-790 — the same, the other way: the newer engine resolved it, and
+   * this older one, its tree still mounted, kept showing it.
+   */
+  private settleResolvedElsewhere(
+    resolved: ConflictRecord,
+    theirsAt: number | null,
+  ): void {
+    const shown = this.conflicts.find(c => c.id === resolved.id);
+    if (!shown) return;
+    // R9-782 (revS2 #1) — only the same version: a newer copy of the other
+    // device this engine already took (the older one still had it in line,
+    // R9-175) is a choice the user has not made. Settled here, keepMine left
+    // it shown in the old tree or nowhere, and keepTheirs left this phone in
+    // the older «theirs» and the cloud in that copy, with nothing shown. A
+    // copy with the other device's clock behind is just as new: by clock,
+    // not «newer than». The cost: with THIS engine behind (the older one
+    // took the copy first), the conflict it shows stays, as before R9-782.
+    if (
+      updatedAtOf(shown.remoteVersion) !== updatedAtOf(resolved.remoteVersion)
+    ) {
+      return;
+    }
+    if (theirsAt !== null) {
+      this.theirsApplied.set(
+        suppressKey(shown.collection, shown.docId),
+        theirsAt,
+      );
+      this.marksDirty = true;
+      if (!this.queueUnread) void this.persistQueue();
+    }
+    this.conflicts = this.conflicts.filter(c => c.id !== shown.id);
+    this.conflictsWrittenHere.delete(shown.id);
+    this.updateState({conflicts: [...this.conflicts]});
+    this.forgetOwnStamps(shown.collection, shown.docId);
+    // R9-790 (revS2 P1) — released here, written only by the engine that
+    // writes the queue (the guard of `persistQueue`, see `mounted`). The
+    // unsettled key is shared: written by an older engine told of a
+    // resolution, its own set went over the newer one's, and a doc held only
+    // there (not processed here yet) left the disk; after a restart its
+    // conflict was gone, in silence.
+    if (
+      this.releaseHeld(shown.collection, shown.docId) &&
+      this.queueWriter() === null
+    ) {
+      const session = this.flushSession;
+      void this.saveUnsettled(
+        shown.collection,
+        this.uid,
+        () => session === this.flushSession,
+      );
+    }
   }
 
   private async logResolvedConflict(
