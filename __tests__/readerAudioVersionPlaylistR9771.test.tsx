@@ -66,6 +66,12 @@ const mockNumbers = (bookId: number, chapter: number, version: string) => {
     v => !(web && !romans && mockWebMissing.includes(v)),
   );
 };
+// The list's verse count (R9-783): `mockCountGate` holds it back until
+// released; `mockCountFails` makes the read fail.
+// eslint-disable-next-line no-var
+var mockCountGate: Promise<void> | null = null;
+// eslint-disable-next-line no-var
+var mockCountFails = false;
 const mockGetChapter = jest.fn(
   async (bookId: number, chapter: number, version: string) => {
     const romans = bookId === 45;
@@ -197,8 +203,11 @@ jest.mock('@lib/database', () => ({
   default: {
     initialize: jest.fn(async () => {}),
     getChapter: (b: number, c: number, v: string) => mockGetChapter(b, c, v),
-    getChapterVerseCount: async (b: number, c: number, v: string) =>
-      mockNumbers(b, c, v).length,
+    getChapterVerseCount: async (b: number, c: number, v: string) => {
+      if (mockCountGate) await mockCountGate;
+      if (mockCountFails) throw new Error('db down');
+      return mockNumbers(b, c, v).length;
+    },
     updateReadingProgress: jest.fn(async () => {}),
     getNoteForVerse: jest.fn(async () => null),
     getNotesForChapter: jest.fn(async () => []),
@@ -320,6 +329,8 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   mockState = {version: RVR, params: {book: 'Juan', chapter: '3'}};
   mockWebMissing = [];
+  mockCountGate = null;
+  mockCountFails = false;
   mockGetChapter.mockClear();
   mockSpeak.mockClear();
   engine = null;
@@ -602,6 +613,68 @@ describe('R9-771 — the version re-sync leaves a playing list alone', () => {
     await switchTo(r, WEB);
     expect(engine!.state.contentVersionId).toBe('WEB');
     expect(engineRef()).toBe('John 3:26');
+    r.unmount();
+  });
+
+  /** Hold the list's verse count back; the returned function releases it. */
+  const gateCount = () => {
+    let release = () => {};
+    mockCountGate = new Promise<void>(res => {
+      release = res;
+    });
+    return async (r: ReturnType<typeof render>) => {
+      release();
+      mockCountGate = null;
+      await settle(r);
+      await letItSpeak();
+      await settle(r);
+    };
+  };
+
+  // R9-783: the count is read when the list is queued. Until it lands the
+  // list stays a list; when it lands, the re-sync decides again.
+  it('a plan day of Juan 3 whose count is still on its way: a list, then WEB when it lands', async () => {
+    const r = await openOn(RVR);
+    const land = gateCount();
+    await playList(r, run('Juan', 3, 1, 36), 15);
+
+    await switchTo(r, WEB);
+    expect(engine!.queueInfo).toEqual({mode: 'playlist', label: 'Día 1'});
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
+
+    await land(r);
+    expect(engine!.state.contentVersionId).toBe('WEB');
+    expect(engineRef()).toBe('John 3:16');
+    expect(engine!.state.isPlaying).toBe(true);
+    r.unmount();
+  });
+
+  // The count of the list BEFORE never applies to the next one: Romanos
+  // 16:1-27 (27, landed), then Juan 3:1-27 with its count on its way.
+  it('a count of the list before (Romanos 16, 27) does not make Juan 3:1-27 whole', async () => {
+    const r = await openOn(RVR);
+    await playList(r, run('Romanos', 16, 1, 27), 0);
+    const land = gateCount();
+    await playList(r, run('Juan', 3, 1, 27), 0);
+
+    await switchTo(r, WEB);
+    expect(engine!.queueInfo).toEqual({mode: 'playlist', label: 'Día 1'});
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
+    await land(r);
+    expect(engine!.queueInfo).toEqual({mode: 'playlist', label: 'Día 1'});
+    expect(refs()).toEqual(run('Juan', 3, 1, 27).map(v => `Juan 3:${v.verse}`));
+    r.unmount();
+  });
+
+  it('a plan day of Juan 3 whose count fails to load stays the list', async () => {
+    mockCountFails = true;
+    const r = await openOn(RVR);
+    await playList(r, run('Juan', 3, 1, 36), 15);
+
+    await switchTo(r, WEB);
+    expect(engine!.queueInfo).toEqual({mode: 'playlist', label: 'Día 1'});
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
+    expect(engineRef()).toBe('Juan 3:16');
     r.unmount();
   });
 });

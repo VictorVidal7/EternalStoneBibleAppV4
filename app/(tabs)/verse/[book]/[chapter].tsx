@@ -1624,6 +1624,7 @@ export default function VerseReadingScreen() {
     const [bookId, chapter, ...version] = listChapterKey.split('/');
     void (async () => {
       try {
+        await bibleDB.initialize();
         const count = await bibleDB.getChapterVerseCount(
           Number(bookId),
           Number(chapter),
