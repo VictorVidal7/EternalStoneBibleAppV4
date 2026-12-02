@@ -301,28 +301,41 @@ async function canScheduleWithoutAsking(type: string): Promise<boolean> {
  * switch and hour and the OS permission, once:
  * - switch OFF or permission revoked: cancels this type's window, schedules
  *   nothing (returns 0);
- * - permission unknown (the read failed): neither cancels nor schedules;
+ * - switch or permission unknown (the read failed): neither cancels nor
+ *   schedules (R9-788: the getters turn a failed read into OFF, so the switch
+ *   is also read raw; a getter that failed after a raw ON schedules nothing);
  * - otherwise: schedules the window at the hour it has just read.
  * A switch turned OFF after that read is not seen here: set*Enabled(false)
  * saves OFF and only then queues its cancel, behind this task.
  */
 function scheduleRefreshInQueue(
   type: string,
+  enabledKey: string,
   readPrefs: () => Promise<{enabled: boolean; hour: number}>,
   schedule: (hour: number) => Promise<number>,
 ): Promise<number> {
   return serializeByType(type, async () => {
-    const [prefs, granted] = await Promise.all([
+    const [enabled, prefs, granted] = await Promise.all([
+      readEnabledKey(enabledKey),
       readPrefs(),
       getNotificationPermissionGranted(),
     ]);
-    if (!prefs.enabled || granted === false) {
+    if (granted === false || enabled === false) {
       await cancelNotificationsByType(type);
       return 0;
     }
-    if (granted !== true) return 0;
+    if (enabled === null || granted !== true || !prefs.enabled) return 0;
     return schedule(prefs.hour);
   });
+}
+
+/** A type's saved switch, read raw: null when the read itself failed. */
+async function readEnabledKey(enabledKey: string): Promise<boolean | null> {
+  try {
+    return (await AsyncStorage.getItem(enabledKey)) === 'true';
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -520,6 +533,7 @@ export async function refreshDailyVerseNotifications(
   if (!(await canScheduleWithoutAsking(DAILY_VERSE_TYPE))) return;
   await scheduleRefreshInQueue(
     DAILY_VERSE_TYPE,
+    ENABLED_KEY,
     getNotificationPreferences,
     hour => scheduleDailyVerseNotificationsNow({...opts, hour}),
   );
@@ -678,6 +692,7 @@ export async function refreshMemoryReminders(
   if (!(await canScheduleWithoutAsking(MEMORY_REMINDER_TYPE))) return;
   await scheduleRefreshInQueue(
     MEMORY_REMINDER_TYPE,
+    MEMORY_ENABLED_KEY,
     getMemoryReminderPreferences,
     hour => scheduleMemoryRemindersNow({...opts, hour}),
   );
@@ -832,6 +847,7 @@ export async function refreshPrayerReminders(
   if (!(await canScheduleWithoutAsking(PRAYER_REMINDER_TYPE))) return;
   await scheduleRefreshInQueue(
     PRAYER_REMINDER_TYPE,
+    PRAYER_ENABLED_KEY,
     getPrayerReminderPreferences,
     hour => schedulePrayerRemindersNow({...opts, hour}),
   );
@@ -987,6 +1003,7 @@ export async function refreshDevotionReminders(
   if (!(await canScheduleWithoutAsking(DEVOTION_REMINDER_TYPE))) return;
   await scheduleRefreshInQueue(
     DEVOTION_REMINDER_TYPE,
+    DEVOTION_ENABLED_KEY,
     getDevotionReminderPreferences,
     hour => scheduleDevotionRemindersNow({...opts, hour}),
   );
@@ -1159,6 +1176,7 @@ export async function refreshPropheticReminders(
   if (!(await canScheduleWithoutAsking(PROPHECY_REMINDER_TYPE))) return;
   await scheduleRefreshInQueue(
     PROPHECY_REMINDER_TYPE,
+    PROPHECY_ENABLED_KEY,
     getPropheticReminderPreferences,
     hour => schedulePropheticRemindersNow({...opts, hour}),
   );
@@ -1330,6 +1348,7 @@ export async function refreshSabiasQueReminders(
   if (!(await canScheduleWithoutAsking(SABIAS_QUE_REMINDER_TYPE))) return;
   await scheduleRefreshInQueue(
     SABIAS_QUE_REMINDER_TYPE,
+    SABIAS_QUE_ENABLED_KEY,
     getSabiasQueReminderPreferences,
     hour => scheduleSabiasQueRemindersNow({...opts, hour}),
   );

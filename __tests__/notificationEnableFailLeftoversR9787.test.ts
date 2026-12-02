@@ -252,3 +252,39 @@ describe('R9-787 — a refresh with the switch OFF clears that type', () => {
     },
   );
 });
+
+/**
+ * R9-788 (S201, revN2) — the refresh's task re-reads the switch inside the
+ * type's queue (scheduleRefreshInQueue). Through the getter, a failed read
+ * there looked like OFF and cancelled the window of someone with the switch
+ * ON. An unknown switch now neither cancels nor schedules.
+ */
+describe('R9-788 — a refresh whose in-queue read fails keeps an ON window', () => {
+  it.each(TYPES)(
+    '%s: the refresh read ON, the read inside the queue fails: the window stays',
+    async (type, enabledKey, turnOn, refresh) => {
+      await expect(turnOn()).resolves.toBe(true);
+      const before = ofType(type).length;
+      expect(before).toBeGreaterThanOrEqual(13);
+      const getItem = AsyncStorage.getItem as jest.Mock;
+      const realGetItem = getItem.getMockImplementation()!;
+      // The refresh's own read (switch + hour) works; the next ones, inside
+      // the type's queue, fail.
+      let reads = 0;
+      getItem.mockImplementation(async (...args: [string]) => {
+        reads++;
+        if (reads <= 2) return realGetItem(...args);
+        throw new Error('storage read failed');
+      });
+      try {
+        await expect(refresh()).resolves.toBeUndefined();
+        await drainQueues();
+      } finally {
+        getItem.mockImplementation(realGetItem);
+      }
+      expect(reads).toBeGreaterThan(2);
+      expect(await AsyncStorage.getItem(enabledKey)).toBe('true');
+      expect(ofType(type)).toHaveLength(before);
+    },
+  );
+});
