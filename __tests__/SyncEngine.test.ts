@@ -9656,7 +9656,7 @@ describe('R9-124 — un `removed` de la query filtrada no es un borrado', () => 
     'ackAntes',
     'despues',
   ] as const) {
-    it(`R9-780: con el conflicto en memoria, keepTheirs contra una copia del otro que espero la cadena mientras mi ${variante === 'borrado' ? 'borrado' : 'edicion'} subia ${variante === 'despues' ? '(control: la copia llega tras el ack) no sube nada' : 'sube «lo suyo»: el telefono y la nube quedan iguales'}`, async () => {
+    it(`R9-780 (${variante}): con el conflicto en memoria, keepTheirs contra una copia del otro que espero la cadena mientras mi ${variante === 'borrado' ? 'borrado' : 'edicion'} subia ${variante === 'despues' ? '(control: la copia llega tras el ack) no sube nada' : 'sube «lo suyo»: el telefono y la nube quedan iguales'}`, async () => {
       const uid = `uid-780-${variante}`;
       const T = Date.now() - HOUR;
       const L = {value: 'lo mio', updatedAt: T + 60_000};
