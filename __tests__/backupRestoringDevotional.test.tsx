@@ -1254,3 +1254,102 @@ it.each(['multiSet en vuelo', 'turno'] as const)(
   },
   30000,
 );
+
+// R9-284 — dos devocionales apilados; respaldo sin las claves; arriba se
+// VACIA el formulario en la ventana (titulo vacio y sin dias): el borrador
+// se borra, pero la pantalla de abajo no se blanquea (como en la base, que
+// releia un disco sin borrador y no tocaba el formulario). Su « w» guarda
+// su propio formulario.
+it.each(['multiSet en vuelo', 'turno'] as const)(
+  'R9-284: devocional, dos pantallas apiladas, arriba vacia el formulario en la ventana (%s)',
+  async caso => {
+    AS.__INTERNAL_MOCK_STORAGE__[DEVOTIONAL_SAVED_KEY] =
+      serializeSavedDevotionals([entry('PRE-import', '2026-11-01T00:00:00Z')]);
+    AS.__INTERNAL_MOCK_STORAGE__[DEVOTIONAL_DRAFT_KEY] = draft(
+      'Titulo PRE',
+      'nota PRE',
+    );
+    const r = respaldo(false) as unknown as {local: Record<string, string>};
+    r.local = {'@audio_preferences': JSON.stringify({playbackSpeed: 1})};
+    const s = render(
+      <>
+        <DevotionalBuilderScreen />
+        <DevotionalBuilderScreen />
+      </>,
+    );
+    const campo = (i: number) =>
+      s.getAllByPlaceholderText(
+        translations.es.devotionalBuilder.namePlaceholder,
+      )[i];
+    const dias = () =>
+      s.queryAllByLabelText(translations.es.devotionalBuilder.removeDay).length;
+    await vueltas();
+    await espera(700);
+    const g = puerta();
+    let store: Promise<void> | null = null;
+    const turno = jest.spyOn(prepAccount, 'prepMultiSet');
+    if (caso === 'multiSet en vuelo') retenerRespaldo = g.p;
+    else {
+      store = prepAccount.prepWrite(Promise.resolve('@prep_notes'), () => g.p);
+      await vueltas(1);
+    }
+    const imp = importBackup(r as unknown as BackupPayload);
+    if (caso === 'multiSet en vuelo') {
+      for (let i = 0; i < 40 && !respaldoPedido; i++) await tick();
+    } else {
+      for (let i = 0; i < 40 && turno.mock.calls.length === 0; i++)
+        await tick();
+    }
+    turno.mockRestore();
+    traza.push('edita');
+    const diasAntes = dias();
+    await act(async () => {
+      fireEvent.changeText(campo(1), '');
+    });
+    await act(async () => {
+      const b = s.getAllByLabelText(
+        translations.es.devotionalBuilder.removeDay,
+      );
+      fireEvent.press(b[b.length - 1]);
+    });
+    const diasTras = dias();
+    await espera(900);
+    g.abrir();
+    await act(async () => {
+      await store;
+      await imp;
+    });
+    await vueltas(6);
+    await espera(900);
+    const fin = {
+      disco: disco(DEVOTIONAL_DRAFT_KEY),
+      abajo: String(campo(0).props.value),
+      arriba: String(campo(1).props.value),
+      dias: dias(),
+    };
+    await act(async () => {
+      const n = campo(0);
+      fireEvent.changeText(n, n.props.value + ' w');
+    });
+    await vueltas(4);
+    await espera(900);
+    const x = parseDevotionalDraft(disco(DEVOTIONAL_DRAFT_KEY));
+    s.unmount();
+    expect({
+      ventana: traza.filter(p => /^(edita|pide-respaldo)$/.test(p)).join(' > '),
+      diasAntes,
+      diasTras,
+      fin,
+      despues: x ? x.title + '|' + x.days.length : 'null',
+    }).toEqual({
+      // CONTROL: la ventana del caso, y arriba se quito su unico dia.
+      ventana:
+        caso === 'turno' ? 'edita > pide-respaldo' : 'pide-respaldo > edita',
+      diasAntes: 2,
+      diasTras: 1,
+      fin: {disco: null, abajo: 'Titulo PRE', arriba: '', dias: 1},
+      despues: 'Titulo PRE w|1',
+    });
+  },
+  30000,
+);
