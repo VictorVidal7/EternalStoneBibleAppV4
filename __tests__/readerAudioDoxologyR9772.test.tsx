@@ -1,0 +1,519 @@
+/**
+ * R9-772 — the doxology of Romans across a version switch, in the READER: the
+ * live version re-sync and the premium «Continuar escuchando».
+ *
+ * RVR1960 places the doxology at Romanos 16:25-27; WEB, at Romans 14:24-26
+ * (measured over `bible-seed.db`, S200 dV). The reader re-sync and the resume
+ * looked the spoken / saved verse NUMBER up in the chapter on screen
+ * (R9-746): RVR1960 16:25 is not in WEB's Romans 16 (1-24), so the voice
+ * fell on 16:24 — a verse already heard, and the doxology never read. Now a
+ * missing number that `relocatedVerse` maps to another chapter loads that
+ * chapter in the new version (WEB 14:24; back the other way, RVR1960 16:25).
+ *
+ * Lo REAL: the reader screen (its version re-sync effect and
+ * `startAudioPlayback`), AudioPlayerProvider (`loadChapter` tags the live
+ * version, `goToVerse`, `play`), the position store, `relocatedVerse`. Lo
+ * sustituido: expo-speech, the SQLite layer (Romans 14 and 16 numbered as in
+ * `bible-seed.db`), premium (on), the reader's sheets and the contexts this
+ * behaviour does not read. Scaffold: `readerAudioVersionVerseNumberR9746`.
+ */
+import {act, fireEvent, render, waitFor} from '@testing-library/react-native';
+import * as Speech from 'expo-speech';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+type Version = {
+  id: string;
+  language: string;
+  name: string;
+  abbreviation: string;
+};
+
+const RVR: Version = {
+  id: 'RVR1960',
+  language: 'es',
+  name: 'RVR1960',
+  abbreviation: 'RVR1960',
+};
+const WEB: Version = {
+  id: 'WEB',
+  language: 'en',
+  name: 'WEB',
+  abbreviation: 'WEB',
+};
+
+// eslint-disable-next-line no-var
+var mockState: {version: Version; params: {book: string; chapter: string}} = {
+  version: RVR,
+  params: {book: 'Romanos', chapter: '16'},
+};
+
+// Romans 14 and 16 as `bible-seed.db` numbers them: RVR1960 14 = 1-23 and
+// 16 = 1-27; WEB 14 = 1-26 and 16 = 1-24. `mockOldWeb`: a WEB with no
+// doxology anywhere (14 = 1-23), the mapped chapter without the verse.
+// `mockThrowOn`: that chapter fails to load.
+// eslint-disable-next-line no-var
+var mockOldWeb = false;
+// eslint-disable-next-line no-var
+var mockThrowOn: number | null = null;
+// The verse the immersive reader opens on («14:24»), or null.
+// eslint-disable-next-line no-var
+var mockImmersiveAt: string | null = null;
+// Holds WEB Romans 14 back until released (a slow load).
+// eslint-disable-next-line no-var
+var mockGate: Promise<void> | null = null;
+const mockGetChapter = jest.fn(
+  async (bookId: number, chapter: number, version: string) => {
+    if (chapter === mockThrowOn) throw new Error('db down');
+    if (chapter === 14 && version === 'WEB' && mockGate) await mockGate;
+    const web = version === 'WEB';
+    const count =
+      chapter === 14 ? (web && !mockOldWeb ? 26 : 23) : web ? 24 : 27;
+    return Array.from({length: count}, (_, i) => ({
+      id: chapter * 100 + i + 1,
+      bookNumber: bookId,
+      book: web ? 'Romans' : 'Romanos',
+      chapter,
+      verse: i + 1,
+      text: `${web ? 'web' : 'rvr'} ${chapter}:${i + 1}`,
+      version,
+    }));
+  },
+);
+
+jest.mock('expo-speech', () => ({
+  speak: jest.fn(),
+  stop: jest.fn(() => Promise.resolve()),
+  getAvailableVoicesAsync: jest.fn(() => Promise.resolve([])),
+}));
+jest.mock('expo-router', () => {
+  const R = require('react');
+  const router = {push: jest.fn(), replace: jest.fn(), back: jest.fn()};
+  return {
+    useLocalSearchParams: () => mockState.params,
+    useRouter: () => router,
+    useFocusEffect: (cb: () => void) => R.useEffect(() => cb(), [cb]),
+    Stack: {Screen: () => null},
+  };
+});
+jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));
+jest.mock('expo-linear-gradient', () => {
+  const {View} = require('react-native');
+  return {LinearGradient: View};
+});
+jest.mock('react-native-safe-area-context', () => {
+  const insets = {top: 0, bottom: 0, left: 0, right: 0};
+  return {useSafeAreaInsets: () => insets};
+});
+jest.mock('react-native-gesture-handler', () => {
+  const chain: object = new Proxy({}, {get: () => () => chain});
+  return {
+    Gesture: {Pan: () => chain, Tap: () => chain},
+    GestureDetector: ({children}: {children: unknown}) => children,
+  };
+});
+jest.mock('@hooks/useTheme', () => {
+  const value = {
+    colors: new Proxy({}, {get: () => '#888888'}),
+    isDark: false,
+    mode: 'light',
+    gradient: undefined,
+  };
+  return {useTheme: () => value};
+});
+jest.mock('@hooks/useBibleVersion', () => {
+  let cached: {
+    selectedVersion: unknown;
+    setVersion: jest.Mock;
+    availableVersions: unknown[];
+  } | null = null;
+  const get = () => {
+    if (!cached || cached.selectedVersion !== mockState.version) {
+      cached = {
+        selectedVersion: mockState.version,
+        setVersion: jest.fn(),
+        availableVersions: [],
+      };
+    }
+    return cached;
+  };
+  return {useBibleVersion: get, useBibleVersionOptional: get};
+});
+jest.mock('@hooks/useLanguage', () => {
+  const value = {
+    language: 'es',
+    t: require('../src/i18n/translations').translations.es,
+  };
+  return {useLanguage: () => value};
+});
+jest.mock('@hooks/useContextualHint', () => {
+  const value = {visible: false, dismiss: jest.fn()};
+  return {useContextualHint: () => value};
+});
+jest.mock('@hooks/useBackHandlerStep', () => ({useBackHandlerStep: () => {}}));
+jest.mock('@context/ToastContext', () => {
+  const value = {
+    success: jest.fn(),
+    info: jest.fn(),
+    warning: jest.fn(),
+    error: jest.fn(),
+  };
+  return {useToast: () => value, ToastHost: () => null};
+});
+jest.mock('@context/ServicesContext', () => {
+  const value = {
+    achievementService: null,
+    highlightService: null,
+    notifyAchievements: jest.fn(),
+  };
+  return {useServices: () => value};
+});
+jest.mock('@context/FavoritesContext', () => {
+  const value = {
+    favorites: [],
+    addFavorite: jest.fn(),
+    removeFavorite: jest.fn(),
+  };
+  return {useFavorites: () => value};
+});
+jest.mock('@context/ReadingPlanProgressContext', () => {
+  const value = {
+    markChapterRead: jest.fn(async () => []),
+    getPlanDuration: jest.fn(),
+  };
+  return {useReadingPlanProgress: () => value};
+});
+jest.mock('@context/ReadingProgressContext', () => {
+  const value = {progress: {}, updateChapterProgress: jest.fn()};
+  return {useReadingProgress: () => value};
+});
+jest.mock('@context/PremiumContext', () => {
+  const value = {isPremium: true};
+  return {usePremium: () => value, usePremiumOptional: () => value};
+});
+jest.mock('@lib/database', () => ({
+  __esModule: true,
+  default: {
+    initialize: jest.fn(async () => {}),
+    getChapter: (b: number, c: number, v: string) => mockGetChapter(b, c, v),
+    updateReadingProgress: jest.fn(async () => {}),
+    getNoteForVerse: jest.fn(async () => null),
+    getNotesForChapter: jest.fn(async () => []),
+  },
+}));
+jest.mock('@lib/sync', () => ({getSyncEngine: () => null}));
+jest.mock('@components/reading/ImmersiveReader', () => ({
+  ImmersiveReader: (p: {
+    verses: {chapter: number; verse: number}[];
+    startIndex: number;
+  }) => {
+    const v = p.verses[p.startIndex];
+    mockImmersiveAt = v ? `${v.chapter}:${v.verse}` : null;
+    return null;
+  },
+}));
+jest.mock('@components/reading/CrossReferencesSheet', () => ({
+  CrossReferencesSheet: () => null,
+}));
+jest.mock('@components/reading/OriginalLanguagesSheet', () => ({
+  OriginalLanguagesSheet: () => null,
+}));
+jest.mock('@components/reading/ImageShareModal', () => ({
+  ImageShareModal: () => null,
+}));
+jest.mock('@components/reading/NoteEditorModal', () => ({
+  NoteEditorModal: () => null,
+}));
+jest.mock('@components/reading/ReaderPreferencesSheet', () => ({
+  ...jest.requireActual('../src/components/reading/ReaderPreferencesSheet'),
+  ReaderPreferencesSheet: () => null,
+}));
+jest.mock('@components/reading/AlsoInVersionsPanel', () => ({
+  AlsoInVersionsPanel: () => null,
+}));
+jest.mock('@components/hints/ContextualHintBanner', () => ({
+  ContextualHintBanner: () => null,
+}));
+jest.mock('@/features/collections/AddToCollectionSheet', () => ({
+  AddToCollectionSheet: () => null,
+}));
+
+import {ReaderPreferencesProvider} from '../src/context/ReaderPreferencesContext';
+import {
+  AudioPlayerProvider,
+  useAudioPlayer,
+} from '../src/features/audio/context/AudioPlayerContext';
+import {setLastPosition} from '../src/features/audio/lib/playbackPositionStore';
+import {translations} from '../src/i18n/translations';
+import VerseReadingScreen from '../app/(tabs)/verse/[book]/[chapter]';
+
+const t = translations.es;
+const mockSpeak = Speech.speak as jest.Mock;
+
+// eslint-disable-next-line no-var
+var engine: ReturnType<typeof useAudioPlayer> | null = null;
+function EngineProbe() {
+  engine = useAudioPlayer();
+  return null;
+}
+
+const tree = () => (
+  <AudioPlayerProvider>
+    <ReaderPreferencesProvider>
+      <VerseReadingScreen />
+    </ReaderPreferencesProvider>
+    <EngineProbe />
+  </AudioPlayerProvider>
+);
+
+async function settle(r: ReturnType<typeof render>) {
+  for (let i = 0; i < 4; i++) {
+    await act(async () => {
+      r.rerender(tree());
+      await new Promise(res => setTimeout(res, 0));
+    });
+  }
+}
+
+/** Let the delayed play() (100 ms) run, then deliver each utterance's onStart. */
+async function letItSpeak() {
+  await act(async () => {
+    await new Promise(res => setTimeout(res, 150));
+  });
+  for (const c of mockSpeak.mock.calls) {
+    act(() => c[1]?.onStart?.());
+  }
+  await act(async () => {
+    await new Promise(res => setTimeout(res, 150));
+  });
+}
+
+/** Open the reader of Romans (bookId 45) `chapter` in `version`. */
+async function openOn(version: Version, chapter: number) {
+  mockState.version = version;
+  mockState.params = {book: 'Romanos', chapter: String(chapter)};
+  const r = render(tree());
+  await settle(r);
+  await waitFor(() =>
+    expect(mockGetChapter).toHaveBeenCalledWith(45, chapter, version.id),
+  );
+  await settle(r);
+  return r;
+}
+
+async function switchTo(
+  r: ReturnType<typeof render>,
+  version: Version,
+  chapter: number,
+) {
+  mockState.version = version;
+  await settle(r);
+  await waitFor(() =>
+    expect(mockGetChapter).toHaveBeenCalledWith(45, chapter, version.id),
+  );
+  await settle(r);
+  await letItSpeak();
+  await settle(r);
+}
+
+/** Chapter and verse the engine is on now («14:24»): the number alone is 24 either way. */
+const engineAt = () => {
+  const v = engine!.verses[engine!.state.currentVerseIndex];
+  return v ? `${v.chapter}:${v.verse}` : null;
+};
+
+/** «Escuchar» in the reader, then move the voice to `verse` (as the scrubber does). */
+async function listenAndSeek(r: ReturnType<typeof render>, verse: number) {
+  fireEvent.press(r.getByText(t.verse.audio));
+  await letItSpeak();
+  const idx = engine!.verses.findIndex(v => v.verse === verse);
+  act(() => engine!.goToVerse(idx));
+  await letItSpeak();
+  expect(engine!.verses[engine!.state.currentVerseIndex].verse).toBe(verse);
+  expect(engine!.state.isPlaying).toBe(true);
+}
+
+beforeEach(async () => {
+  // The provider persists the position (premium is on): no test may resume
+  // from the one before.
+  await AsyncStorage.clear();
+  mockState = {version: RVR, params: {book: 'Romanos', chapter: '16'}};
+  mockOldWeb = false;
+  mockThrowOn = null;
+  mockImmersiveAt = null;
+  mockGate = null;
+  mockGetChapter.mockClear();
+  mockSpeak.mockClear();
+  engine = null;
+});
+
+describe('R9-772 — the live version re-sync finds the doxology', () => {
+  it('RVR1960 16:25 → WEB: the voice goes on with WEB 14:24, not 16:24', async () => {
+    const r = await openOn(RVR, 16);
+    await listenAndSeek(r, 25);
+
+    await switchTo(r, WEB, 16);
+    await waitFor(() => expect(engineAt()).toBe('14:24'));
+    expect(engine!.state.contentVersionId).toBe('WEB');
+    expect(engine!.verses[0].book).toBe('Romans');
+    expect(engine!.verses).toHaveLength(26);
+    expect(engine!.state.isPlaying).toBe(true);
+    r.unmount();
+  });
+
+  it('WEB 14:24 → RVR1960: the voice goes on with RVR1960 16:25, not 14:23', async () => {
+    const r = await openOn(WEB, 14);
+    await listenAndSeek(r, 24);
+
+    await switchTo(r, RVR, 14);
+    await waitFor(() => expect(engineAt()).toBe('16:25'));
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
+    expect(engine!.verses).toHaveLength(27);
+    r.unmount();
+  });
+
+  // The mapped chapter loads without the verse (a WEB with no doxology at
+  // all) or fails: the old result stands — the last verse of the chapter on
+  // screen — never a "verse -1" in the other chapter.
+  it('mapped chapter without the verse: stays on 16:24, as before', async () => {
+    mockOldWeb = true;
+    const r = await openOn(RVR, 16);
+    await listenAndSeek(r, 25);
+
+    await switchTo(r, WEB, 16);
+    expect(engine!.state.contentVersionId).toBe('WEB');
+    expect(engineAt()).toBe('16:24');
+    r.unmount();
+  });
+
+  // Back to RVR1960 while WEB Romans 14 still loads: the late load must not
+  // put the WEB voice under the RVR1960 text.
+  it('a switch back during the load wins: stays on RVR1960 16:25', async () => {
+    const r = await openOn(RVR, 16);
+    await listenAndSeek(r, 25);
+    let release = () => {};
+    mockGate = new Promise<void>(res => {
+      release = res;
+    });
+
+    mockState.version = WEB;
+    await settle(r);
+    await waitFor(() =>
+      expect(mockGetChapter).toHaveBeenCalledWith(45, 14, 'WEB'),
+    );
+    await switchTo(r, RVR, 16);
+    await act(async () => {
+      release();
+      await new Promise(res => setTimeout(res, 0));
+    });
+    await letItSpeak();
+    await settle(r);
+
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
+    expect(engineAt()).toBe('16:25');
+    r.unmount();
+  });
+
+  it('mapped chapter fails to load: stays on 16:24, as before', async () => {
+    mockThrowOn = 14;
+    const r = await openOn(RVR, 16);
+    await listenAndSeek(r, 25);
+
+    await switchTo(r, WEB, 16);
+    expect(engine!.state.contentVersionId).toBe('WEB');
+    expect(engineAt()).toBe('16:24');
+    r.unmount();
+  });
+});
+
+describe('R9-772 — «Continuar escuchando» finds the doxology', () => {
+  const toastInfo = () =>
+    require('@context/ToastContext').useToast().info as jest.Mock;
+
+  it('saved on RVR1960 16:25, resumed in WEB: 14:24, and the toast says so', async () => {
+    await setLastPosition({
+      book: 'Romanos',
+      chapter: 16,
+      verseIndex: 24,
+      verse: 25,
+      totalVerses: 27,
+      updatedAt: Date.now(),
+    });
+    const r = await openOn(WEB, 16);
+    toastInfo().mockClear();
+    fireEvent.press(r.getByText(t.verse.audio));
+    await letItSpeak();
+    await settle(r);
+
+    await waitFor(() => expect(engineAt()).toBe('14:24'));
+    expect(engine!.state.contentVersionId).toBe('WEB');
+    expect(engine!.state.isPlaying).toBe(true);
+    // The header names the book in the version's language (WEB → "Romans").
+    expect(toastInfo()).toHaveBeenCalledWith(
+      t.audio.resume.toast.replace('{{ref}}', 'Romans 14:24'),
+    );
+    r.unmount();
+  });
+
+  it('saved on WEB 14:24, resumed in RVR1960: 16:25, not 14:23', async () => {
+    await setLastPosition({
+      book: 'Romans',
+      chapter: 14,
+      verseIndex: 23,
+      verse: 24,
+      totalVerses: 26,
+      updatedAt: Date.now(),
+    });
+    const r = await openOn(RVR, 14);
+    fireEvent.press(r.getByText(t.verse.audio));
+    await letItSpeak();
+    await settle(r);
+
+    await waitFor(() => expect(engineAt()).toBe('16:25'));
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
+    r.unmount();
+  });
+
+  // «Abrir el modo inmersivo al escuchar» (Sprint 77) opens on the verse the
+  // engine resumes: the chapter it holds, not Romans 16 at Romans 14's index.
+  it('with auto-immersive on, the immersive opens on WEB 14:24 too', async () => {
+    await AsyncStorage.setItem(
+      '@reader_preferences',
+      JSON.stringify({autoImmersiveOnListen: true}),
+    );
+    await setLastPosition({
+      book: 'Romanos',
+      chapter: 16,
+      verseIndex: 24,
+      verse: 25,
+      totalVerses: 27,
+      updatedAt: Date.now(),
+    });
+    const r = await openOn(WEB, 16);
+    fireEvent.press(r.getByText(t.verse.audio));
+    await letItSpeak();
+    await settle(r);
+
+    await waitFor(() => expect(engineAt()).toBe('14:24'));
+    expect(mockImmersiveAt).toBe('14:24');
+    r.unmount();
+  });
+
+  it('mapped chapter without the verse: resumes on 16:24, as before', async () => {
+    mockOldWeb = true;
+    await setLastPosition({
+      book: 'Romanos',
+      chapter: 16,
+      verseIndex: 24,
+      verse: 25,
+      totalVerses: 27,
+      updatedAt: Date.now(),
+    });
+    const r = await openOn(WEB, 16);
+    fireEvent.press(r.getByText(t.verse.audio));
+    await letItSpeak();
+    await settle(r);
+
+    expect(engineAt()).toBe('16:24');
+    r.unmount();
+  });
+});

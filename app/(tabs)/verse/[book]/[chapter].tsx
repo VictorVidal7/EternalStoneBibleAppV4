@@ -104,6 +104,7 @@ import {
   AudioVerse,
   getLastPosition,
   toAudioVerses,
+  bibleVersesFromAudio,
   chapterLocationFromVerse,
   sameChapterLocation,
   shouldReaderFollowAudio,
@@ -114,6 +115,7 @@ import {
   type ImmersiveOpenState,
 } from '@/features/audio';
 import {verseIndexForNumber} from '@/features/audio/lib/coldStartRestore';
+import {relocatedVerse} from '@/features/audio/lib/verseRelocations';
 import {localizedChapterReference} from '@lib/reading/verseReference';
 import {usePremium} from '@context/PremiumContext';
 import {ContextualHintBanner} from '@components/hints/ContextualHintBanner';
@@ -220,6 +222,45 @@ function isWholeChapterList(
           v.verse - list[i - 1].verse === 2),
     ) && list[list.length - 1].verse >= newLastVerse - 3
   );
+}
+
+/**
+ * R9-772 — where THIS version places a verse number missing from `verses` (a
+ * chapter as this version numbers it), when it is a relocated verse: the
+ * doxology of Romans is 16:25-27 in RVR1960 and 14:24-26 in WEB, so the
+ * verse-number lookup of R9-746 alone falls on the chapter's last verse.
+ * Null when the number is here, unknown, or not relocated.
+ */
+function missingRelocatedVerse(
+  bookId: number | undefined,
+  chapter: number,
+  verseNumber: number | null | undefined,
+  verses: readonly {verse: number}[],
+): {chapter: number; verse: number} | null {
+  if (bookId === undefined || typeof verseNumber !== 'number') return null;
+  if (verses.some(v => v.verse === verseNumber)) return null;
+  return relocatedVerse(bookId, chapter, verseNumber);
+}
+
+/**
+ * Load `moved.chapter` in `versionId` as audio verses, with the index of
+ * `moved.verse` there. Null if the chapter fails to load or lacks the verse
+ * (a pack without the doxology): the caller keeps its same-chapter result.
+ */
+async function loadRelocatedAudio(
+  bookId: number,
+  moved: {chapter: number; verse: number},
+  versionId: string,
+): Promise<{verses: AudioVerse[]; index: number} | null> {
+  try {
+    const other = toAudioVerses(
+      await bibleDB.getChapter(bookId, moved.chapter, versionId),
+    );
+    const index = other.findIndex(v => v.verse === moved.verse);
+    return index >= 0 ? {verses: other, index} : null;
+  } catch {
+    return null;
+  }
 }
 
 export default function VerseReadingScreen() {
@@ -1582,24 +1623,50 @@ export default function VerseReadingScreen() {
     // Keep the verse NUMBER being spoken, not its index (R9-746): the engine
     // still holds the old version's verses, and the new one may number the
     // chapter differently (WEB has no Acts 8:37: index 37 is 8:39 there).
+    const spokenVerse = audioEngineVerses[audioState.currentVerseIndex]?.verse;
     const resumeIndex = verseIndexForNumber(
       newAudioVerses,
-      audioEngineVerses[audioState.currentVerseIndex]?.verse,
+      spokenVerse,
       audioState.currentVerseIndex,
     );
-    logger.info('Re-syncing audio to switched reading version', {
-      from: loadedVersionId,
-      to: selectedVersion.id,
-      resumeIndex,
-      wasPlaying,
-    });
-    loadAudioChapter(newAudioVerses);
-    if (resumeIndex > 0) goToVerse(resumeIndex);
-    // Resume in place only if it was actually narrating; a paused queue stays
-    // paused at the same verse, now ready to resume in the new version.
-    if (wasPlaying) {
-      setTimeout(() => play(), 100);
+    const resync = (queue: AudioVerse[], index: number) => {
+      logger.info('Re-syncing audio to switched reading version', {
+        from: loadedVersionId,
+        to: selectedVersion.id,
+        chapter: queue[0]?.chapter,
+        resumeIndex: index,
+        wasPlaying,
+      });
+      loadAudioChapter(queue);
+      if (index > 0) goToVerse(index);
+      // Resume in place only if it was actually narrating; a paused queue
+      // stays paused at the same verse, now ready to resume in the new version.
+      if (wasPlaying) {
+        setTimeout(() => play(), 100);
+      }
+    };
+    // The spoken verse is in ANOTHER chapter of the new version (R9-772: the
+    // doxology, RVR1960 16:25 is WEB 14:24): load that chapter. The latch
+    // holds until the engine reports the new version, so the effect does not
+    // re-enter meanwhile; a later switch changes `syncKey` and wins.
+    const bookId = displayedLocation?.bookId;
+    const moved = missingRelocatedVerse(
+      bookId,
+      chapterNum,
+      spokenVerse,
+      newAudioVerses,
+    );
+    if (moved && bookId !== undefined) {
+      void loadRelocatedAudio(bookId, moved, selectedVersion.id).then(
+        target => {
+          if (audioVersionResyncRef.current !== syncKey) return;
+          if (target) resync(target.verses, target.index);
+          else resync(newAudioVerses, resumeIndex);
+        },
+      );
+      return;
     }
+    resync(newAudioVerses, resumeIndex);
   }, [
     isAudioVisible,
     audioBoundToReader,
@@ -2188,6 +2255,9 @@ export default function VerseReadingScreen() {
     // Read the saved position BEFORE loadChapter — loading resets the player to
     // verse 0 and the persist effect would overwrite our saved index first.
     let resumeIndex = 0;
+    // The queue to load: this chapter, or the one this version places the
+    // saved verse in (R9-772, below).
+    let queue = audioVerses;
     if (isPremium) {
       const saved = await getLastPosition();
       const savedBookInfo = saved ? getBookByName(saved.book) : null;
@@ -2205,14 +2275,30 @@ export default function VerseReadingScreen() {
           saved.verse,
           saved.verseIndex,
         );
+        // A verse this version places in ANOTHER chapter (R9-772: saved on
+        // RVR1960 16:25, the doxology is WEB 14:24): resume there.
+        const moved = missingRelocatedVerse(
+          bookInfo?.id,
+          chapterNum,
+          saved.verse,
+          audioVerses,
+        );
+        const target =
+          moved && bookInfo
+            ? await loadRelocatedAudio(bookInfo.id, moved, selectedVersion.id)
+            : null;
+        if (target) {
+          queue = target.verses;
+          resumeIndex = target.index;
+        }
       }
     }
 
-    loadAudioChapter(audioVerses);
+    loadAudioChapter(queue);
 
     if (resumeIndex > 0) {
       goToVerse(resumeIndex);
-      const resumeVerse = audioVerses[resumeIndex];
+      const resumeVerse = queue[resumeIndex];
       // Silenced for the auto-resume deep link (below): that path fires with
       // no preceding tap, so the toast's Modal (see the reader-follow-toast
       // fix above) would block whatever control the user is actually trying
@@ -2222,7 +2308,7 @@ export default function VerseReadingScreen() {
         toast.info(
           t.audio.resume.toast.replace(
             '{{ref}}',
-            `${localizedBookName} ${chapterNum}:${resumeVerse.verse}`,
+            `${localizedBookName} ${resumeVerse.chapter}:${resumeVerse.verse}`,
           ),
         );
       }
@@ -2238,7 +2324,17 @@ export default function VerseReadingScreen() {
     // right as audio starts also BINDS it to the engine before the first ∞
     // chapter advance (the S73 follow requires an early bind).
     if (readerPrefs.autoImmersiveOnListen) {
-      openImmersiveOnThisChapter(resumeIndex);
+      if (queue === audioVerses) {
+        openImmersiveOnThisChapter(resumeIndex);
+      } else {
+        // The resume moved to another chapter (R9-772): open on the chapter
+        // the engine holds, not on this one at that chapter's index.
+        setImmersiveOpen({
+          verses: bibleVersesFromAudio(queue, selectedVersion.abbreviation),
+          startIndex: resumeIndex,
+        });
+        setImmersiveModeActive(true);
+      }
     }
   }
 
