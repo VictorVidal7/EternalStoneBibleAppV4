@@ -740,11 +740,10 @@ export class SyncEngine {
    * newer one is an edit of this device still to go up. Two drops of a doc
    * keep the higher clock.
    * Accepted (S199, P3): an older one is not always stale. An entry restored
-   * from an older backup (R9-198) carries that backup's clock; if the process
-   * died with it on disk and not yet in the local store, and the next one
-   * reads the queue late, the copy that comes down (equal to the local one)
-   * drops it without going up. The restore is lost; the cloud and the phone stay
-   * equal, on the current version.
+   * from an older backup (R9-198), left on disk when the process died, is
+   * dropped without going up when the next process reads the queue late. The
+   * restore is lost; the cloud and the phone stay equal, on the current
+   * version.
    */
   private queueFloors = new Map<string, number>();
   private flushInFlight = false;
