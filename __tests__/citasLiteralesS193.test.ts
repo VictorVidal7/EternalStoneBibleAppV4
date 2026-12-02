@@ -2343,9 +2343,11 @@ describe('R9-789 — versículos fijos de la interfaz: el literal de RVR1960 (es
    * de ese texto una cita: el literal de RVR1960 (es) o WEB (en). El texto
    * pegado es lo que está entre comillas justo antes de la referencia o, sin
    * comillas, la frase que la precede. Un recorte se marca con «...» o «…»:
-   * cada trozo, estricto como arriba y en el orden del versículo. Toda
-   * referencia de estas claves entra: una que no se deja leer hace caer la
-   * prueba. La única salida es la FORMA «(cf. Libro c:v)»: marca una frase
+   * cada trozo, estricto como arriba y en el orden del versículo. Entran las
+   * referencias con «c:v» entre paréntesis, «(… c:v …)», y tras una raya,
+   * «— Libro c:v» (libro de una palabra, con o sin número delante); una de
+   * esas que no se deja leer hace caer la prueba. Una referencia escrita de
+   * otra forma (en letras, sin «c:v») no se ve. La única salida es la FORMA «(cf. Libro c:v)»: marca una frase
    * propia que remite al versículo, no una cita (Victor: «Toda la Escritura
    * habla de Él» es frase propia); su referencia se lee igual y tiene que
    * existir en la base. Sin el «cf.», la frase cae como cita no literal. Lo
@@ -2369,20 +2371,25 @@ describe('R9-789 — versículos fijos de la interfaz: el literal de RVR1960 (es
       '”': '“',
       '"': '"',
     };
-    /** Each «(… c:v …)» of a text, with the text pegged to it. */
+    /** Each «(… c:v …)» or «— Libro c:v» of a text, with its pegged text. */
     const pegged = (text: string) =>
-      [...text.matchAll(/ \(([^()]*\d+:\d+[^()]*)\)/gu)].map(m => {
+      [
+        ...text.matchAll(
+          / \(([^()]*\d+:\d+[^()]*)\)| [—–] ?((?:[1-3] )?\p{L}+\.? \d+:\d+)/gu,
+        ),
+      ].map(m => {
+        const ref = m[1] ?? m[2];
         const before = text.slice(0, m.index);
         const close = before[before.length - 1];
         if (OPENER[close]) {
           const open = before.lastIndexOf(OPENER[close], before.length - 2);
-          return {ref: m[1], quote: before.slice(open + 1, -1), quoted: true};
+          return {ref, quote: before.slice(open + 1, -1), quoted: true};
         }
         // A sentence ends at . ! ? before a space; «...» does not end one.
         const ends = [...before.matchAll(/(?<!\.)[.!?]["”»]?\s+/gu)];
         const last = ends[ends.length - 1];
         const from = last ? (last.index ?? 0) + last[0].length : 0;
-        return {ref: m[1], quote: before.slice(from), quoted: false};
+        return {ref, quote: before.slice(from), quoted: false};
       });
     /** Every piece of the cut quote, strict and in the verse's order. */
     const literalByPieces = (quote: string, verseText: string) => {
