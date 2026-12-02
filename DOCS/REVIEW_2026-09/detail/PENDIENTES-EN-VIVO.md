@@ -578,3 +578,54 @@ aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero el d
     Malaquías, las filacterias y las 13 de Datos y «Sobre este libro»), en los dos idiomas.
   - **El quiz (`R9-749`):** añadir una tarjeta durante la ronda → al terminar no sale «repasada».
   - **Licencias (`R9-753`, si Victor elige A o B):** que el APK release lleve los dos módulos (build nativo).
+    (Victor eligió la C en la 200: ver abajo.)
+
+## De la sesión 200 (la ola 7)
+
+Detalle: `detail/S200-ola7.md`; las líneas, en «No medible en jest» de cada carril (`_scratch/S200-sondas/d*-parcial.md`)
+y en «No miré» de los revisores (`rev*-parcial.md`). En `fix/s200-ola7` (el carril LV, `worktree-agent-a7f9a4bd0019b15f0`,
+HEAD `4a3f353a`, sin integrar al redactar). Nada medido en aparato. Cada línea: qué hacer → qué mirar → qué se espera.
+Primero lo que cierra la app y lo que pide build nativo.
+
+- **Build nativo (uno limpio sirve para los tres):**
+  - **`R9-764`, los N arranques en frío (la prueba de regresión del backport #4637):** build nativo limpio (la caché
+    `.cxx` de `node_modules/react-native-screens` queda vieja; tras `npm install`, el `postinstall` aplica
+    `patches/react-native-screens+4.26.2.patch`: los 4 archivos de `node_modules` iguales a los de 4.28.0) → ≥100
+    arranques en frío en debug y ~200 en release (en el AVD, compilar con `-PreactNativeArchitectures=x86_64`), antes y
+    después del parche → ningún tombstone con `MountingCoordinator::pullTransaction` (antes: 1 de 2 en la 194f, 2 en
+    unos 20 en la S138); y Crashlytics sin eventos nuevos del SIGSEGV. Qué basta para cerrar `R9-764` lo decide la regla de
+    severidad de Victor en la entrada.
+  - **`R9-753` (la C):** el APK release ya no lleva `@react-native-community/slider` ni `@react-native-clipboard/clipboard`
+    (el autolinking de Expo enlazaba las `devDependencies` raíz) → ninguno de los dos en el APK; el portapapeles sigue
+    andando (usa `expo-clipboard`).
+  - **`R9-690`, el arranque con 2000 notas «unknown»:** sembrar con `_scratch/S194g/siembra-r690.cjs.txt` y medir cada
+    arranque en frío por separado → el 1.º consulta las 2000 y escribe 13 lotes en `note_version_misses`; el 2.º no
+    consulta ninguna: el tramo de «Creating database tables» a «Database initialized» vuelve a unos 0,3-0,4 s (antes,
+    6,05 s); el log sigue diciendo «2000 left unknown». Después de instalar otra versión, una pasada completa más.
+- **Pierde datos:**
+  - **El motor viejo y el nuevo (`R9-761`):** el orden real de montaje y desmontaje de RN al recrear la Activity (con
+    `font_scale`, como `R9-711` en la 194g) → la edición hecha al recrear llega a la nube, sin subida doble.
+- **Pierde pantalla o avisos:**
+  - **La doxología en la voz (`R9-772`):** escuchar Romanos 16:25 en RVR1960 y cambiar a WEB → la voz sigue en 14:24;
+    volver a RVR1960 → 16:25; cerrar y abrir en frío → el mini reproductor en el versículo reubicado; «Continuar
+    escuchando» desde Inicio y su aviso, igual; el salto a un marcador de audio guardado en RVR1960 16:25 o Hch 8:37 con
+    WEB → 14:24 u 8:38 (el anuncio de accesibilidad todavía nombra el tocado: `R9-785`).
+  - **El lector con una lista sonando (`R9-771`, L3, el inmersivo):** con [Juan 3:16, Romanos 8:28] sonando, cambiar de
+    versión en Juan 3 → la lista sigue; la fila marcada es la que suena (ninguna mientras suena Romanos); el inmersivo
+    abre en esa fila; el karaoke y el auto-scroll con alturas reales de fila.
+  - **El doble toque del devocional (`R9-775`):** dos toques a unos 100 ms en «Crear un devocional» mientras el modal se
+    desliza → una sola pantalla; volver y reabrir → navega.
+  - **El contraste en sepia (`R9-773`):** la fila que se lee en voz alta en sepia, con la versión acompañante (apilada y
+    en columnas) → el enlace y la sigla se leen sobre el tinte dorado.
+  - **Notificaciones (`R9-770`, `R9-778`):** encender un aviso justo al volver a primer plano → queda programado (no true
+    con 0 avisos); con el permiso negado, encender un tipo que no es el Versículo del día → el aviso genérico, no el del
+    versículo.
+  - **Textos y contenido (`R9-774`, `R9-777`, `R9-765`):** las citas cambiadas, en pantalla y en los dos idiomas: las
+    más largas de «Cristo en este pasaje» (2 Co 4:16, 1 P 3:15, Sal 42:11, 2 Cr 7:14), las notas que perdieron las
+    comillas (`colossians-3-15`, `jeremiah-33-3`), Orar la Escritura (Salmos 86, 90, 102 y 142), Datos («Counselor»,
+    «Harmagedon», `gods-costly-gift`, `a-denarius`), el Hilo profético y su plan, y los días de los planes temáticos con
+    «…» (He 11:7, 11:8, 11:17, Stg 5:7, Ef 4:32).
+- **Antes del próximo deploy web** (no en el push): GET de `web.sqlite` publicado en Pages (con `?t=` y
+  `Accept-Encoding: identity`) → su sha256 es el de `web/packs/web-bootstrap.json` (`f5f7e3b8…`, 31098 versículos). La
+  copia local `C:/projects/_pages_pub/packs/web.sqlite` es `21c7e4b9…`, 31095 versículos, sin la doxología: si lo
+  publicado es esa, WEB en la versión web no tiene Ro 14:24-26 y hay que republicar. Junto con la condición de `R9-750`.

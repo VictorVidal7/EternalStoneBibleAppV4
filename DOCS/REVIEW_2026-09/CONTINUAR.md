@@ -244,7 +244,25 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     (`R9-679`, `R9-680`, `R9-686`), los P3 de sync viejos y `R9-764`. **Sigue, en el orden que Victor elija:** la
     sesión de `R9-764` (el backport #4637 con patch-package, build nativo y N arranques, §8) con 3B de `R9-135` en el
     AVD (compra de prueba y reembolso, con su OK); una 194h (lo de los guiones g3 y g4, y lo vivo de la 199 en
-    `detail/PENDIENTES-EN-VIVO.md`); o una ola de los P3 abiertos (los de sync viejos piden su OK).
+    `detail/PENDIENTES-EN-VIVO.md`); o una ola de los P3 abiertos (los de sync viejos piden su OK). (La 200 hizo el
+    backport y la ola de los P3: ítem 11.)
+11. ~~**La 200: la ola 7**~~ Hecha (`detail/S200-ola7.md`; 2026-12-01): Opus `high` con agentes Opus `high` (revisor
+    por carril; Victor pidió más agentes y se abrió una ola extra). Victor contestó la lista de la 199 (§8): `R9-753`
+    C; `R9-774`/`R9-777` sí, con la revisión del asesor; Comforter y Harmagedon sí; Salmos 102/142 sin comillas.
+    **Cierran 11:** `R9-211`, `R9-213`, `R9-761` (Q2 y P1b; el residuo, `R9-781`), `R9-770`, `R9-771`, `R9-773`,
+    `R9-774`, `R9-777`, `R9-778`, `R9-690` (la medida en el AVD, a PENDIENTES) y `R9-753` (pide build nativo). **EN
+    PARTE:** `R9-764` (el backport #4637 con patch-package entró con la condición cumplida; su prueba son los N
+    arranques en frío: sigue P2), `R9-772` (la doxología: el arranque en frío entró; el re-sync, «Continuar escuchando»
+    y la vuelta, en el carril LV, cuyo revisor bloqueó: va una corrección con regla de corte y el orquestador cierra la
+    entrada al integrar) y `R9-775` (el doble toque; queda el enlace profundo sin productor). Abiertos con viñeta: `R9-205` (dirección B,
+    medida primero: §4 del detalle), `R9-203` y `R9-738` (propuesta medida, criterio de aceptación sin decidir). 7
+    nuevos, P3 abiertos (`R9-779`..`R9-785`). **P1 + P2 = 4** (`R9-126`, `R9-135`, `R9-136`, `R9-764`); **32 abiertos
+    de 785**. En `fix/s200-ola7` (al redactar, `cad58cc9` más el carril LV, `worktree-agent-a7f9a4bd0019b15f0`, HEAD
+    `4a3f353a`, que se integra tras su revisor); `npm run validate`, del orquestador; el merge a `main` y el push, con
+    el OK de Victor. **Sigue, en el orden que Victor elija:** una sesión de emulador (los N arranques de `R9-764` con
+    un build nativo limpio, que también saca `R9-753` del APK; `R9-690`; 3B de `R9-135` con su OK; lo vivo de la 199
+    y la 200 en `detail/PENDIENTES-EN-VIVO.md`); `R9-205` por la dirección B, medida primero; o las preguntas de
+    contenido del §5 del detalle. Antes del próximo deploy web: la condición de `R9-750` y el GET de `web.sqlite`.
 
 Lo de abajo es el registro de antes.
 
@@ -1771,20 +1789,34 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
+- **Decidido por delegación en la 200** (reversible; Victor puede cambiarlo): ver `detail/S200-ola7.md` §4 (`R9-205`
+  por la dirección B, medida primero; `R9-761` con la opción (b) de dQ2, sin reenvío al motor desmontado; `R9-738` no
+  entra por la regla de corte; `R9-690` limpia las marcas huérfanas en cada pasada; `R9-775` deja abierto el enlace
+  profundo; `R9-764` sigue P2 hasta los N arranques; `R9-772` queda EN PARTE hasta integrar la corrección de LV; Fil 4:13 por resta con dos puntos; las decisiones de contenido del
+  asesor: Hosanna y «Abba, Father» revertidos, los 16 de dC1 → 1, los recortes #7, #8, #15 y #16; los títulos de los
+  Salmos sin comillas). **Para Victor** (lista entera en el §5 del detalle): el merge y el push; las preguntas de
+  contenido (Josué 1:9 de Luz diaria en inglés, `hos-13-14`, las mayúsculas poéticas y «El» sin tilde con
+  `psalms-103-2`, `james-1-2`, «only born», `1peter-3-15`, isa-40-3, los 40 títulos entre comillas de los planes, He
+  12:2 con su rótulo, Luz diaria wisdom[4], «santo»); `R9-135` (3B y P1/P2, sigue de la 199); antes del próximo deploy
+  web, la condición de `R9-750` y el GET de `web.sqlite`. Informativo: `C15` (sigue de la 199).
+
 - **Decidido por delegación en la 199** (reversible; Victor puede cambiarlo): ver `detail/S199-ola6b.md` §4 (la forma
   de la pila y su costo #2, RP3-R aceptado como `R9-768`, la ronda con corte de revPila2, el cherry-pick de L1R, «Borrar
   todas» gana, L1c S1/S2/S4/H3, «con borrador» gana lo restaurado, D2 de los devocionales apilados, «pueden subirse»,
   el arreglo (b) de las notificaciones, `R9-744` cierra con su límite, `R9-255` pasa a arreglado y `R9-135` queda EN
-  PARTE). **Para Victor** (lista entera en el §5 del detalle): el merge y el push; `R9-753` (A, B o C); `R9-774` y
-  `R9-777` (¿se reescriben las citas no literales?); «Comforter», «Harmagedon», «santo», Daniel; los títulos de los
-  Salmos 102 y 142; el OK para 3B de `R9-135` en el AVD y si las piezas P1 y P2 de la 146 se hacen; antes del próximo
-  deploy web, la condición de `R9-750`. Informativo: por `C15`, Beto se lleva la ofrenda de Ana con un solo nivel.
+  PARTE). **Para Victor** (lista entera en el §5 del detalle): el merge y el push; ~~`R9-753` (A, B o C)~~
+  **CONTESTADO (Victor, 2026-12-01, en la 200): C** (hecho, `990943fc`); ~~`R9-774` y `R9-777` (¿se reescriben las
+  citas no literales?)~~ **CONTESTADO: sí, con la revisión del asesor** (hecho en la 200); ~~«Comforter»,
+  «Harmagedon»~~ **CONTESTADO: sí** (hecho, `26fe3e14`), «santo», Daniel (sin contestar: siguen); ~~los títulos de los
+  Salmos 102 y 142~~ **CONTESTADO: «revisar con advisor y avanzar»** (hecho sin comillas, `63fb2fd8`); el OK para 3B
+  de `R9-135` en el AVD y si las piezas P1 y P2 de la 146 se hacen; antes del próximo deploy web, la condición de
+  `R9-750`. Informativo: por `C15`, Beto se lleva la ofrenda de Ana con un solo nivel.
 
 - **Decidido por delegación en la 197** (reversible; Victor puede cambiarlo): ver `detail/S197-ola6.md` §4
   (`R9-727` radios, `R9-717`, `R9-663` marcas en disco, `R9-692` dueño por disco y `AuthContext`, `R9-735`, `R9-720`,
   `R9-705`, las propuestas de `R9-126` y dónde va `R9-205`). Para Victor, sin urgencia: ~~la severidad de `R9-750`
-  (letra roja web sobre texto viejo: P3 o P2 por fidelidad)~~ (arreglado en la 199: ya no hace falta) y `R9-753` (dos
-  licencias; legal: en la 199, A, B o C).
+  (letra roja web sobre texto viejo: P3 o P2 por fidelidad)~~ (arreglado en la 199: ya no hace falta) y ~~`R9-753`
+  (dos licencias; legal: en la 199, A, B o C)~~ (CONTESTADO en la 200: C, hecho).
 
 - **De la 194g (emulador, 2026-12-01), lo que espera a Victor** (detalle: `detail/S194g-emulador.md`):
   1. ~~**`R9-690`: reabrir o aceptar.**~~ **CONTESTADO (Victor, 2026-12-01): reabrir como P3** (hecho en la 194g). Medido en el aparato: con 2000 notas sin versión y sin coincidencia exacta, cada
@@ -1812,7 +1844,9 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
      lo prueba en seco sobre 4.26.2 y compara los 4 archivos con el tarball de 4.28.0 (lo de D5 son búsquedas web de
      un agente); si no calza, el plan B es (a), subir a 4.28.0 exacta con `expo.install.exclude`. La severidad no se
      toca: **P2 provisional** con la regla de Victor. Los N arranques en frío (debug y release, antes y después) van a
-     esa sesión: son su prueba de regresión.
+     esa sesión: son su prueba de regresión. **En la 200:** entró (b) con la condición cumplida (`bdf49bbd`: aplica
+     limpio sobre 4.26.2 y los 4 archivos quedan byte a byte iguales a 4.28.0); faltan los N arranques en frío en el
+     emulador, y `R9-764` sigue abierto (EN PARTE, P2).
   2. **`R9-135`: el arreglo va por la opción B de D6**: un `restorePurchases()` silencioso dentro de `requestLogIn`,
      solo con las cuatro condiciones juntas (el anónimo tenía extras, el SDK seguía en ese anónimo, el `logIn` no los
      trajo, la cuenta sigue en sesión). Por qué: es la única llamada medida que devuelve los extras en este estado (la
@@ -1828,10 +1862,12 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
      los dos idiomas: cubre los puntos 1 a 4 de arriba; queda `R9-765` (P3) para la sesión de arreglos, con la prueba
      de citas extendida y en rojo primero. **El punto 5** (los títulos de los Salmos 102 y 142) no tiene fuente en el
      repo: no se decide de memoria y **queda para Victor** (confirmar contra una RVR1960 impresa). **En la 199:**
-     `R9-765` arreglado, con un barrido de Datos y «Sobre este libro»; lo que quedó, en `R9-774` y `R9-777`.
+     `R9-765` arreglado, con un barrido de Datos y «Sobre este libro»; lo que quedó, en `R9-774` y `R9-777`. **En la
+     200:** el punto 5, CONTESTADO por Victor («revisar con advisor y avanzar»): los títulos van sin comillas
+     (`63fb2fd8`), así que no hace falta la impresa; `R9-774` y `R9-777`, arreglados.
 
 - **De la 194f (emulador, 2026-12-01), lo que esperaba a Victor** (detalle: `detail/S194f-emulador.md`; los puntos 1 a 3,
-  contestados arriba por delegación, salvo el 5 de las citas):
+  contestados arriba por delegación, salvo el 5 de las citas, que Victor contestó en la 200):
   1. **`R9-764`, el crash nativo al arrancar** (SIGSEGV en `MountingCoordinator::pullTransaction`, hilo `mqt_v_js`;
      1 de 2 arranques en la 194f, y ya pasó en la S138). Victor lo dejó **P2 provisional**: sube a P1 si Crashlytics
      o N arranques en release lo muestran; baja a P3 si release da 0. Es un bug de `react-native-screens` 4.26.2,
@@ -1860,7 +1896,8 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
      4. Datos, las filacterias (Dt 6:8): es «como señal» (RVR1960 «como una señal»); en «as a sign» y «as frontlets»
         (WEB «for a sign» y «for frontlets») (`translations.ts:3236`, `:9938`).
      5. Los títulos de los Salmos 102 y 142 citados en «Orar la Escritura» (`translations.ts:3853`, `:3858`): de
-        memoria, sin fuente en el repo (los títulos no están en la base); a confirmar con una RVR1960 impresa.
+        memoria, sin fuente en el repo (los títulos no están en la base); a confirmar con una RVR1960 impresa. **CONTESTADO
+        (Victor, 2026-12-01, en la 200): «revisar con advisor y avanzar»**: sin comillas (`63fb2fd8`).
   4. ~~**Los reembolsos de las dos compras de prueba y la revocación del código canjeado en la 194f**~~ (hechos por
      Claude el 2026-12-01 en el panel de RevenueCat, a pedido de Victor): el `extras` del código canjeado a las
      16:16Z, revocado («Remove granted entitlement»); las dos compras sandbox de `ofrenda_2` (MXN 49, 16:24Z y

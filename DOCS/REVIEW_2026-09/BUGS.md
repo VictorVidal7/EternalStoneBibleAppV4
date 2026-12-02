@@ -5197,6 +5197,8 @@ respaldo viejo`, sin nada que mostrar.
   - **Arreglo (sin medir):** extender esa guarda a una entrega que no sea `removed` cuando hay
     escritura propia en cola y lo local está ausente.
   - **Triaje 194: absorbe `R9-202`** (con la copia de la nube bajo el piso, `justDropped` deja el doc borrado aquí y vivo en la nube; criterio único: el de `R9-182` en los dos casos). **Destino: espera a las reglas de `R9-136`.** Con las reglas de hoy (solo el uid, sin validación de campos) un rechazo permanente de una lápida no tiene camino, por lectura; cuando se publiquen reglas con validación pasa a tenerlo, y ahí se vuelve a mirar. Detalle: `detail/S194-triaje-p3.md`.
+  - **Sesión 200:** no se tocó; sigue esperando las reglas de `R9-136` (el destino del triaje 194). Ningún carril lo
+    re-midió.
 
 - **`R9-204` (S31, `SyncEngine` / conflictos — P3) — 🐛 tras reiniciar, un conflicto resuelto con
   keepMine vuelve como fantasma mientras su subida no llegó; `R9-183` lo extiende a cualquier
@@ -5228,6 +5230,19 @@ respaldo viejo`, sin nada que mostrar.
   - Es la consecuencia de `R9-38` (lo local que nunca sube) con otro disparador; una reconciliación
     que arregle `R9-38` lo cubre.
   - **S197, carril S5 (medido, sin arreglo):** sigue vivo sobre `515ae411` (al reiniciar: local L2, nube L1, cola vacía) y la reconciliación de `R9-38` no lo cubre. El arreglo no está en el motor: los llamadores escriben lo local antes de `queueWrite` (`FavoritesContext`, `MemoryDeckContext`, el adapter de notas, el camino de subrayados); habría que encolar y esperar la cola en disco antes de escribir lo local (una variante de `queueWrite` que devuelva la promesa, como `queueRestored`). Por lectura, `FavoritesContext` tiene un `await` de logros en medio. Detalle: `detail/S197-ola6.md`, carril S5.
+  - **Sesión 200 — carril Q: medido, no entró.** Sigue vivo (la sonda `dS5-sonda205` de la 197 sobre `7fd56214`: local
+    L2, nube L1, cola vacía). Con el orden decidido en la 197 (la cola en disco y después lo local) y una muerte en
+    medio, editar y el alta convergen; **el borrado no** (nube con la lápida, local con la fila: el eco de mi lápida no
+    se aplica a lo local). Además pide `HighlightService.ts` (los sellos de los subrayados) y `database/index.ts`
+    (`foldVerseNotes` arma filas e ids dentro de su transacción), y reabre `R9-102` (favoritos sube la fila releída).
+    Propuestas: **A** (`queueWriteDurable`/`queueDeleteDurable` como `queueRestored`, los 17 llamadores, los sellos, y
+    decidir el borrado y lo local que falla con la entrada ya en disco) o **B** (una intención en disco antes de lo
+    local —colección, id, borrado y última copia— que el arranque resuelve con `getLocal`; no toca `bibleDB` ni
+    `HighlightService`; sin medir). **Decisión del orquestador** (delegación de diseño de sync; reversible): queda
+    abierta, y la próxima sesión va por **B, medida primero**. Porqué: A deja el borrado sin converger, reabre `R9-102`
+    y toca dos archivos más; B es más chica y no cambia el orden de los llamadores; la decisión de la 197 («en los
+    llamadores») se mantiene en espíritu: la intención la escriben los llamadores. Detalle: `detail/S200-ola7.md`, dQ y
+    §4.
 
 - **`R9-206` (S32, `SyncEngine` / conflictos — P3) — 🐛 con los sellos de `R9-193`, el caso
   `remoteTs === heldAt` de la rama retenida (la (b) de `R9-181`) ya no agregaba nada.** MEDIDO: la
@@ -5398,6 +5413,12 @@ pending.remoteVersion.updatedAt`.
     y ahí es lo correcto.
   - **Arreglo (hipótesis, sin medir):** distinguir mi lápida por `isOwnCopy` y tratar la del otro
     como «su versión» (o, con los dos lados borrados, soltar el conflicto).
+  - **✅ ARREGLADO en la sesión 200** (`37ca274e`; merge `6dd972d4` en `fix/s200-ola7`): sin copia local, una lápida es
+    el eco mío solo si `isOwnCopy`; la del otro suelta el conflicto (los dos borraron: no hay nada que elegir). Prueba:
+    dos casos R9-211 en `SyncEngine.test.ts` ('otro' y el control 'mia'): sin la pieza, 'otro' sigue en conflicto y
+    keepTheirs deja local y nube en «lo suyo». Revisor S: nada bloquea (sus mutaciones M1, M2 y M3 caen; por lectura,
+    sin copia local tras reiniciar no hay rama `pending`, y los `getLocal` lanzan ante un fallo: «sin local = borrado
+    aquí» se sostiene). Detalle: `detail/S200-ola7.md`, dS.
 
 - **`R9-212` (S34, `SyncEngine` / cola — P2) — 🐛 con `@sync_queue_v1` ilegible al hidratar, la
   primera escritura de la cola la reescribe sin las entradas de antes.** MEDIDO en el mock (S34-A1,
@@ -5442,6 +5463,13 @@ pending.remoteVersion.updatedAt`.
   - **Arreglo (hipótesis, sin medir):** al registrar el conflicto, si el reloj de la copia local es
     uno que el servidor ya tomó (`recentAcked`), anotarlo en `conflictsWrittenHere`. Coste: si R se
     escribió DESPUÉS del ack de W2, keepTheirs subiría R re-sellada, una escritura de más.
+  - **✅ ARREGLADO en la sesión 200** (`54f02b85`, merge `6dd972d4`; la prueba `7fd56214`, merge `cad58cc9`; rama
+    `fix/s200-ola7`): la hipótesis de la entrada, solo en la rama de la ventana: un conflicto nuevo con la copia local
+    en `recentAcked` entra en `conflictsWrittenHere`, así que keepTheirs sube «lo suyo». El costo temido no aparece:
+    `noteArrived` retira `recentAcked`. Pruebas: bloque R9-213 de `SyncEngine.test.ts` ('antes' y los controles
+    'despues' y 'una'): sin la pieza, nube «w2» y teléfono «r»; «anotar siempre» tumba 'una' (revS #5: 'despues' no
+    la mataba). Revisores S y Q: nada bloquea. La rama del conflicto en memoria (una copia del otro en la cadena borra
+    la marca de una escritura confirmada): `R9-780`. Detalle: `detail/S200-ola7.md`, dS y dQ.
 
 - **`R9-214` (S34, favoritos / sync — P3) — 🐛 el bulk push de favoritos durante la carga en frío
   sube 0 favoritos y graba el flag `'2'`.** MEDIDO con el provider real (S34-A3, sonda S8).
@@ -13535,6 +13563,10 @@ consumido /verse/John/3 Juan 3:16 visible: false`. Control: del lector a la Mesa
   - **Sesión 194: decidido por Victor (2026-11-29): NO se renumera el pack RV1909.** La pieza de Niños (anclas por versión para Jonás 1:17 a 2:10) va en la ola 5 (C11), con `R9-678`. El resto (`scripturePrayers.ts`, `theology.ts`, `R9-535`, `R9-538` y los cuatro «sin medir») sigue abierto sin ola: solo lo ve quien bajó y eligió RV1909. Detalle: `detail/S194-triaje-p3.md` §9.
   - **✅ ARREGLADO EN PARTE en la sesión 195** (`dbce9999`, rama `fix/s195-ola5`); **la entrada sigue abierta.** La pieza de Niños: anclas por versión para Jonás 1:17, 2:1 y 2:2 en RV1909 (las que usa una escena); la etiqueta de la caja usa los números de RV1909 («Jonás 2:1»; «Jonás 2:2-3; 3:1-2»). Prueba: `kidsStoryVerseBox.test.tsx` (versión simulada): sin la pieza, `jonah-3` «Versículo no disponible» y `jonah-4` el pez; vista roja sin su arreglo (`_scratch/S195-verla-fallar.tsv`). Revisor G: las 3 anclas MEDIDAS contra el pack publicado (`_scratch/S128-sondas-agente-7/S128-a7-jonas.out.txt:16-18`, sha del manifiesto del repo); no se filtran fuera de la caja. Para Victor (§8): la etiqueta con los números de esa edición. **Sigue abierto, sin ola:** `scripturePrayers.ts`, `theology.ts`, `R9-535`, `R9-538` y los «sin medir». En vivo: Jonás de Niños con el pack RV1909 real. Detalle: `detail/S195-ola5.md`, carril C11.
   - **Sesión 199 — la misma familia en el audio:** la doxología de Romanos (`R9-772`).
+  - **Sesión 200 — medido (dV, sobre `bible-seed.db`):** RVR1960 y WEB difieren en 6 capítulos, no solo en Romanos 16
+    (Lc 17:36, Hch 8:37, 15:34 y 24:7 solo en RVR1960; la doxología, en Ro 16:25-27 o en 14:24-26). La «WEB solo Ro 16»
+    de la 128 midió la copia local de `web.sqlite` en `_pages_pub` (31095 versículos), no la base actual. La doxología
+    en el audio: `R9-772` (EN PARTE: el arranque en frío entró; la parte en vivo, pendiente del carril LV).
 
 - **`R9-504` (S128, `A36` / orar la Escritura — P3) — 🐛 el Salmo 51 está en la sección «Salmos que la Escritura
   titula "oración"», y su título no lo dice.** MEDIDO en la 128 (agente 7, re-medido igual en el principal).
@@ -16462,6 +16494,18 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **✅ ARREGLADO EN PARTE en la sesión 197** (era «ARREGLADO»; reabierta en la 194g) (`e42b1553`, rama `fix/s197-ola6`): `fillNoteVersions` lee solo los versículos que `matchQuote` puede mirar (`verse BETWEEN ? AND quoteVerseSpan(...)`, una cota, no un parseo: el resultado no cambia) y junta los UPDATE en UNA `withTransactionAsync` (solo si hay alguno; misma guarda por fila). Sigue una consulta por nota. Cambio de conducta: un relleno cortado ya no deja las primeras filas escritas; el arranque siguiente las hace todas (se ajustó ese caso en `notesQuoteVersionR956.test.ts`). Prueba: `s197-r9-690-relleno-arranque.test.ts` (`BibleDatabase` real sobre `node:sqlite`, el relleno de `882576ae` como referencia: mismo resultado en 18 formas de nota y en 2000 notas): sin la pieza caen los dos casos de 2000, «Expected: 14000, Received: 608000», y el que coincide por «transacciones: 0». Revisor 5: nada bloquea. En vivo: el tiempo en un teléfono no se midió (en `detail/PENDIENTES-EN-VIVO.md`, «De la ola 6»; `PENDIENTES-EN-VIVO.md` lo pedía). Detalle: `detail/S197-ola6.md`, carril E.
   - **Medido en la 194g (en el aparato; NO PASA el «no más lento que antes» en el peor caso):** con 2000 notas sin versión y SIN coincidencia (sembradas en `bible.db`; debug con Metro, AVD x86_64), CADA arranque en frío imprime «📝 Notes: version filled for 0 (0 shared by several versions), 2000 left unknown» y el tramo de «Creating database tables» a «Database initialized» tarda 6,05 s (sin sembrar, 0,3 a 0,4 s); hasta «Services initialized», 11,1 s contra 5,3 a 6,0 s. Las 2000 «unknown» se reintentan en todos los arranques. Ninguna subió a la nube (`@sync_first_push_done` = 'skip'). El caso «coinciden» no se corrió. Detalle: `detail/S194g-emulador.md` §4.
   - **REABIERTO en la sesión 194g** (P3; decisión de Victor del 2026-12-01, tras la medida de arriba): el arreglo de la 197 quita filas leídas pero no el costo de reintentar en CADA arranque las notas que quedan «unknown». Arreglo propuesto (sin escribir): no volver a mirar en cada arranque una nota que ya quedó «unknown» (por ejemplo, una marca por nota o por versión de los datos), con su prueba en rojo primero; medir otra vez en el AVD con `_scratch/S194g/siembra-r690.cjs.txt`.
+  - **✅ ARREGLADO en la sesión 200** (`32890a9b`; la corrección dB2 `9ab1f9b5`; merge `75f7156a` en `fix/s200-ola7`):
+    `fillNoteVersions` recuerda las notas cuya cita no tiene ninguna versión en una tabla aparte, `note_version_misses`
+    (id, libro, capítulo, versículo, cita y la clave `NOTE_FILL_REVISION:MAX(verses.id)`), que no viaja en sync ni en
+    el respaldo; el arranque siguiente no las consulta mientras la clave siga igual (otra versión instalada o una
+    resiembra la mueve; los empates entre idiomas no se marcan). Las marcas de notas borradas se limpian al principio
+    de cada pasada (con un `SELECT EXISTS` antes: sin huérfanas no escribe; decisión del orquestador: es caché local).
+    Prueba: `s200-r9-690-unknown-una-vez.test.ts` (`BibleDatabase` e `initialize` reales sobre `node:sqlite`; el
+    oráculo es el relleno sin memoria): sin la pieza, «Expected: 0, Received: 2000» consultas en el 2.º arranque; sin
+    dB2, «Received: ["x", "y"]» contra «["y"]»; siete mutaciones caen. Revisor B: nada bloquea por corrección (sus #1 a
+    #3 los cerró dB2; #4, `clearAllData` no limpia la tabla, no tiene llamadores). **En vivo** (la compuerta de la
+    194g): el 1.º y el 2.º arranque en el AVD con `_scratch/S194g/siembra-r690.cjs.txt` (antes, 6,05 s). Detalle:
+    `detail/S200-ola7.md`, dB.
 
 - **`R9-691` (S193, carril 5 y revisor N, N-2 / la hoja de nota del lector, el rango — P2, ⬆️ en la sesión 194) — 🐛 con una selección
   16-18, la hoja de nota del lector y su imagen para compartir dicen «Juan 3:16» sobre tres versículos; la pestaña
@@ -17043,6 +17087,15 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     `detail/S197-ola6.md`, carril J y corrección Jx.
   - **Sesión 198 — Jx + Jx2 DESCARTADOS** (revisor Jx, Fable, con el OK de Victor): medido (L2, L2n, L2r) que `e75cc8e7` + `fb638046` pierden una edición sin aviso en una instalación sana (P sube W2 con el doc en conflicto: el reloj va a `ownStamps`, no a `recentAcked`; al reiniciar el conflicto se asienta y `settle` olvida el sello; W2 vuelve y se anota «suya»; el otro escribe sin verla), donde `main` da conflicto; y que Jx2 solo cierra S2d en instalaciones o cuentas nuevas. Entró solo el commit de comentarios (`857182df`, de `0b7711d4`, con el final corregido). Rescate propuesto, sin medir: al olvidar sellos subir `ackedIncomplete` al sello olvidado y exigir `!ownUnread` en la rama. Detalle: `detail/S198-ola6-fin.md`, Jx.
   - **Sesión 199 — la pila** (`R9-255`): con la caída de la entrada vieja, una lectura tardía con empate de relojes da un conflicto falso en una ventana de 30 s (autor de la pila; la misma clase). La edición sube igual. Detalle: `detail/S199-ola6b.md`, la pila.
+  - **Sesión 200 — dS no lo commiteó: no cumple la regla de corte** (sin código). La S2d de rev11 tal cual sigue con 3
+    conflictos falsos: no mata el proceso, hace FALLAR toda escritura de marcas con el proceso vivo, y solo dos salidas
+    la ponen verde (inferir «suya» en la redelivery, que es Jx y pierde W2 en L2; o retener la copia, que deja pisar la
+    del otro sin aviso). **Propuesta medida** (`_scratch/S200-sondas/dS-738-propuesta.patch.txt`, sin prettier ni
+    eslint): la marca de una copia reciente del otro (menos de 10 min) llega a disco ANTES de aplicarla. Igual a HEAD
+    en L2, L2n, L2r y todo revJx; arregla la muerte real (S2dm: 1 falso → 0); S2d sigue en 3; un lote de 20 copias
+    recientes da 21 escrituras de marcas. **Sin decidir:** qué sonda cuenta como aceptación (S2d o S2dm). Hueco por
+    lectura de la propuesta: su guarda del borrado devuelve true con la lápida todavía en cola (`R9-262`). Visto (dS,
+    por lectura): keepTheirs aplica y después marca, la misma ventana. Detalle: `detail/S200-ola7.md`, dS.
 
 - **`R9-739` (S197, revisor 11 y carril SM / cuenta, las claves de sync de una cuenta borrada — P3) — 🐛 al borrar una
   cuenta, sus claves de sync por cuenta quedan en el teléfono y su entrada en la cola queda aparcada para siempre.**
@@ -17167,6 +17220,11 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - Vecino de `R9-554` (el borrador de licencias de Maven y fuentes: `_scratch/S197-sondas/dN3-licencias-borrador.md`).
     **Severidad:** P3 (legal: decide Victor). Detalle: `detail/S197-ola6.md`, carril N3.
   - **Sesión 199 — d753 no entró: paró por la regla legal** (sin código). El generador `scripts/build-third-party-licenses.js` salta las dev, y el autolinking de Expo enlaza las `devDependencies` raíz. `@react-native-community/slider` 5.2.0 se publica sin archivo LICENSE (MIT en su `package.json`); `@react-native-clipboard/clipboard` 1.16.3, MIT (c) Facebook. Ninguno se importa en la app (usa `expo-clipboard`). **Para Victor:** A) el generador incluye las devDependencies nativas (el slider, sin texto, como otros 103); B) pasarlos a `dependencies`; C) quitarlos de `package.json` (sin uso; pide un build nativo). Detalle: `detail/S199-ola6b.md`, d753.
+  - **✅ ARREGLADO en la sesión 200** (`990943fc`, del orquestador, en `fix/s200-ola7`; Victor eligió la C el
+    2026-12-01): `@react-native-community/slider` y `@react-native-clipboard/clipboard` salen de `package.json` (eran
+    `devDependencies` sin un solo import; la app usa `expo-clipboard`). Sin prueba de jest: nadie los importa (`git grep`
+    vacío fuera de `DOCS`). En vivo: que salgan del APK release con un build nativo (PENDIENTES). Detalle:
+    `detail/S200-ola7.md`.
 
 - **`R9-754` (S198, carril P742 / respaldo, `@custom_plans` inusable — P2) — 🐛 un respaldo con `local['@custom_plans']`
   inusable (`[null]`, un plan sin `days` o sin `description`) se importa sin queja y después Inicio y la pantalla del plan
@@ -17239,6 +17297,22 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   (sondas de los revisores S2x y S2xc).
   - `src/lib/sync/SyncEngine.ts` (`persistQueue`, la guarda de `0a0cc2d9`). Reenviar al motor nuevo pide tocar cada
     `queue*`. Quitar `this.disposed &&` cierra Q2 pero callaría al motor vivo con uno creado y nunca montado.
+  - **✅ ARREGLADO en la sesión 200** (dS `52ef154e`, merge `6dd972d4`; dQ `40c45892` y la corrección dQ2 `6ebfd73b`,
+    merge `cad58cc9`; rama `fix/s200-ola7`): Q2 y la ventana antes de la lectura: el motor viejo calla solo si uno MÁS
+    NUEVO se montó (`revive`) y leyó la cola (reemplaza la guarda de `0a0cc2d9`, con la que la ventana previa seguía
+    abierta). P1b: `queueWrite`, `queueDelete` y `queueWrites` del viejo reenvían al motor que escribe la cola solo si
+    ese está montado y no tiene la sesión de otra cuenta, y solo al pedirse la escritura; el que reenvía no se queda con
+    la entrada (sin subida doble). Comentarios de `mounted`, `dispose` y el cleanup del provider, corregidos; fuera
+    `superseded` (revS #4). Pruebas en `s197-r9-711-remontaje-motor-huerfano.test.tsx`: Q2, la ventana previa, P1b, la
+    lectura en camino, la otra cuenta en las dos direcciones, el orden, la subida única y dos controles (el motor tirado
+    y el árbol nuevo sin sesión). Contra la base, Q2 con disco [] y P1b con disco [fav-nueva] y 1 pendiente; contra
+    `40c45892`, la fuga de revQ (`ana-uid:fav-de-beto`) y el orden (6000). Revisores: S, nada bloquea; Q BLOQUEÓ
+    `40c45892` (con un cambio de cuenta, la edición de Beto quedaba en disco con el uid de Ana y el arranque de Ana la
+    subía a su nube: P2 medido, la base no; y el reenvío tardío pisaba W2): dQ2 tomó la opción (b) (§4 del detalle) y
+    los cerró; segunda pasada, nada bloquea (con los dos montados, `resolveConflict` del viejo da una sola subida).
+    Queda, en `R9-781`: el árbol nuevo desmontado con el viejo montado (revS #1) y la escritura aplazada por el dueño.
+    En vivo: el orden real de montaje y desmontaje de RN al recrear la Activity. Detalle: `detail/S200-ola7.md`, dS y
+    dQ.
 
 - **`R9-762` (S198, revisor N6 / identidad, borrar la cuenta con el disco que rechaza las claves — P3) — 🐛 en el
   estado de `R9-741`, Carla borra su cuenta con el disco todavía rechazando las claves: `forgetGoogleAccount` vacía el
@@ -17295,6 +17369,15 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     seco sobre 4.26.2 y lo compare con el tarball de 4.28.0; si no calza, (a) con 4.28.0 exacta. La severidad sigue P2
     provisional. `CONTINUAR.md` §8, «CONTESTADO POR DELEGACIÓN» del 2026-12-01.
   - **Mirado en la 194g (Crashlytics, con el OK de Victor; solo lectura):** el issue SIGSEGV («trying to execute non-executable memory», `libreactnative.so` sin símbolos) tiene 3 eventos y 2 usuarios en 90 días, todos en `Sdk_gphone64_x86_64` (3.2.61 el 10-nov, dos, y 3.2.62 el 1-dic, el de la 194f); ninguno en un aparato real ni en Prueba interna. No sube a P1: sigue P2 provisional. En unos 20 arranques en frío de debug de la 194g no saltó. Detalle: `detail/S194g-emulador.md` §1.
+  - **✅ ARREGLADO EN PARTE en la sesión 200** (`bdf49bbd`, del orquestador, en `fix/s200-ola7`); **la entrada sigue
+    abierta (P2).** Entró (b) con la condición cumplida: el diff de #4637 se volvió a bajar (4 archivos), aplica limpio
+    sobre el tarball de 4.26.2 (`git apply --check` y patch-package 8.0.1, en seco) y deja `NativeProxy.cpp/.h` y
+    `RNSScreenRemovalListener.cpp/.h` byte a byte iguales a los de 4.28.0; ningún otro archivo cambia.
+    `patches/react-native-screens+4.26.2.patch` (LF por `.gitattributes`), `postinstall: patch-package` y patch-package
+    8.0.1 exacta en `devDependencies`; el lockfile: +9 paquetes (patch-package; los −2 son de `R9-753`, `990943fc`). Sin prueba de jest: **la prueba de regresión son los N
+    arranques en frío** (≥100 en debug y ~200 en release, antes y después, más Crashlytics), con un build nativo limpio
+    (la caché `.cxx` de `node_modules/react-native-screens` queda vieja). Hasta medirlos sigue P2 provisional, y P1 + P2
+    sigue en 4 (el asesor). Detalle: `detail/S200-ola7.md` y `detail/PENDIENTES-EN-VIVO.md`.
 
 - **`R9-765` (S194f, A9 sin el aparato / contenido, citas que no calzan con su versión — P3) — 🐛 cuatro textos entre
   comillas no son el literal de la versión que la app trae, y uno no tiene fuente en el repo.** Leído por A9 contra
@@ -17311,6 +17394,13 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     la versión que la app trae, copiado de `bible-seed.db` y comprobado en los dos idiomas; sin redactar texto nuevo.
     La prueba de citas se extiende a estos cuatro y cae primero. El quinto, no se toca sin Victor.
   - **✅ ARREGLADO en la sesión 199** (`3c1c484c`, `1e3efee4`, `48bcac31`, `200a1d77`, `d9c8fded`, `5c959803`, `e0c2c1e2`; merge `978a0d8f` en `fix/s199-ola6b`): los cuatro textos pasan al literal de RVR1960 o WEB, o pierden las comillas (1 Reyes, «más que Salomón»; Lamentaciones, sin comillas; Lucas, «that which was lost»; las filacterias, «atar» sin comillas y «como una señal», «for a sign», «for frontlets»); y el barrido: Lamentaciones 3:23 (en) de «Cristo en este pasaje», 13 citas de Datos y «Sobre este libro», y Malaquías (en) «sun of righteousness» (revisor C2 #1). `citasLiteralesS193.test.ts` compara la subcadena exacta además de las palabras, reconoce ‘…’ y ‹…›, deja cambiar la mayúscula solo si la cita abre la oración, y las excepciones (`NOT_A_CITATION`) llevan su motivo y un control. Rojas: 5 sin `3c1c484c`; las 13 citas sin `200a1d77`; Malaquías sin `d9c8fded`. Revisores C765 y C2: nada bloquea. **Para Victor (sin tocar):** los títulos de los Salmos 102 y 142; «Comforter» (borrar y dejar «Counselor», WEB Jn 14:26); «Armageddon» → «Harmagedon» (literal WEB, Ap 16:16); «santo» (RVR Gn 2:3, «santificó»); Daniel, «es el título» (sin comillas, algo torcido); Lamentaciones (es), citar «Nuevas son cada mañana» en frase propia. Quedan: `R9-774` (`christConnections`) y `R9-777` (el resto de las citas). Detalle: `detail/S199-ola6b.md`, dC765, dC2 y dC3.
+  - **Sesión 200 — lo que quedaba para Victor** (contestó el 2026-12-01): «Comforter» sale y queda «Counselor» solo
+    (WEB Jn 14:26), y «Armageddon» pasa a «Harmagedon» (WEB Ap 16:16) en Datos (`26fe3e14`; merge `7126c845` en
+    `fix/s200-ola7`; sus dos excepciones salen de la prueba; roja: 3 de 38). La etiqueta "Armageddon: a real place on
+    the map" queda (nombre común, sin comillas). Los títulos de los Salmos 102 y 142 (y 86 y 90, el mismo caso) van sin
+    comillas (`63fb2fd8`, `7d504140`; Victor: «revisar con advisor y avanzar»): ya no se afirma un literal, así que no
+    hace falta la RVR1960 impresa. Siguen para Victor: «santo» (Gn 2:3), Daniel «es el título» y Lamentaciones en frase
+    propia. Detalle: `detail/S200-ola7.md`, dC2b.
 
 - **`R9-766` (S199, carriles dM737 y dM737b, revisor M737 / la Mesa tras un cambio de cuenta, los restos de `R9-701` y
   `R9-702` — P3) — 🐛 tras un cambio de cuenta con la Mesa debajo de Ajustes, tres caminos usaban lo de la cuenta que
@@ -17375,12 +17465,30 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - `src/services/NotificationService.ts` (`set*Enabled(true)` y `scheduleRefreshInQueue`). El autor no reordenó el
     ON: guardarlo antes de programar dejaría la preferencia en true sin ventana si programar falla. Muy improbable (por
     lectura, autor dN2). Sin propuesta medida.
+  - **✅ ARREGLADO en la sesión 200** (`d0f72e2b`; merge `b1d59c21` en `fix/s200-ola7`; el archivo real es
+    `src/lib/notifications/NotificationService.ts`): en los 6 `set*Enabled(true)`, programar y guardar el ON van en UNA
+    tarea de la cola del tipo (dentro, la variante `…Now`): ya no depende de un salto de microtarea, y si programar
+    falla no se guarda true. Prueba: bloque R9-770 de `notificationForegroundRefreshR9744.test.tsx` (OFF y ON con un
+    refresh en vuelo, el guardado del ON demorado, 3 compuertas y 6 tipos: 36 casos): sin la pieza, 18 de 36 caen
+    («full: false»); la mutación de la entrada queda verde con el arreglo. Revisor N: nada bloquea (M1, M3, M4 y M5
+    caen); lo que su M2 dejó a la vista, `R9-779`. Detalle: `detail/S200-ola7.md`, dN.
 
 - **`R9-771` (S199, revisor A2 / audio, el re-sync de versión con una lista sonando — P3) — 🐛 con una lista sonando
   ([Juan 3:16, Romanos 8:28], suena la segunda), cambiar de versión en el lector de Juan 3 reemplaza la lista por el
   capítulo: el re-sync no mira `queueInfo` (antes caía en Juan 3:2; con `R9-746`, en Juan 3:28).** POR LECTURA
   (revisor A2); anterior al diff.
   - `app/(tabs)/verse/[book]/[chapter].tsx` (el re-sync de versión del lector).
+  - **✅ ARREGLADO en la sesión 200** (`380c95bb`, `fbc76200` y la corrección dL2 `8b50471e`; merge `a2d522fc` en
+    `fix/s200-ola7`; pruebas de LV `0ecf3911` y `4a3f353a`, sin integrar al redactar): el re-sync de versión no
+    reemplaza una lista que suena, salvo que sea el capítulo entero mostrado (un día de plan), medido por contigüidad:
+    todos en el capítulo mostrado, empieza en 1, cada número +1 o +2 (WEB omite Hch 8:37), y el último ≥ el último de
+    la versión nueva − 3 (Romanos 14 y 16: la regresión que midió el revisor L con `fbc76200`). Prueba:
+    `readerAudioVersionPlaylistR9771.test.tsx` (lector y `AudioPlayerProvider` reales): en la base,
+    las listas cortas pasaban a `{mode:'chapter'}` con la voz en «John 3:28»; cada cláusula de la guarda, quitada,
+    tumba su caso (dL2, y los bordes de revL3 en LV). Revisores L y L3: nada bloquea. Vecinos arreglados en la ola, sin
+    número: con una lista sonando, el lector marca la fila del versículo que SUENA, y ninguna si no está en este
+    capítulo (L3, `e7ca99b4`, merge `c4d2fb3b`); y el inmersivo abre en esa fila (`580ff25d`, en la rama LV, pendiente del merge). Queda: los falsos
+    «capítulo entero» (`R9-783`). En vivo: la voz real con la lista. Detalle: `detail/S200-ola7.md`, dL, dL3 y dLV.
 
 - **`R9-772` (S199, autor dA2 / audio y versificación, la doxología de Romanos — P3) — 🐛 la doxología de Romanos está
   en 16:25-27 en RVR1960 y en 14:24-26 en WEB: al cambiar de versión mientras suena, la búsqueda por número de
@@ -17388,6 +17496,26 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   prueba.
   - `src/features/audio/lib/coldStartRestore.ts` (`verseIndexForNumber`). Familia de `R9-503`; no se armó una tabla de
     versificaciones.
+  - **✅ ARREGLADO EN PARTE en la sesión 200** (dV `53ca4775`, `f1a32ea8`; merge `095e4057` en `fix/s200-ola7`); **la
+    entrada sigue abierta: la parte en vivo, pendiente del revisor de LV** (el orquestador la cierra al integrar). El
+    arranque en frío: `verseRelocations.ts` (Ro 16:25-27 ↔ 14:24-26) se usa en `resolveColdStartRestore` cuando el
+    número guardado falta en el capítulo cargado. Medido (dV, sobre `bible-seed.db` y los `.ts`): RVR1960 31102 y WEB
+    31098 versículos; solo en RVR1960, Lc 17:36, Hch 8:37, 15:34, 24:7 y Ro 16:25-27; solo en WEB, Ro 14:24-26 (corrige
+    a `R9-503`: difieren 6 capítulos; solo la doxología es una reubicación); KJV, BSB, RV1909 y SSE1569 traen 16:25-27.
+    Pruebas: `audioColdStartRestoreDoxologyR9772.test.tsx` y `coldStartRestore.test.ts` (sin la pieza, «Expected 14:24,
+    Received 16:24» y «Expected 16:27, Received 14:23»; el par WEB 14:24 → RVR1960 16:25). Revisor V: nada bloquea; sus
+    dos huecos van en el carril LV (`0ecf3911`, la guarda `movedIndex > 0`; `6f82e0b3`, el salto a un marcador de audio
+    guardado en otra versión, que caía en el versículo 1). **La parte en vivo (carril LV, sin integrar al redactar):**
+    el re-sync de versión del lector y «Continuar escuchando» cargan el capítulo reubicado (`b34426c1`) y la vuelta tras
+    un re-sync reubicado vuelve a la versión del lector (dLV2 `404023b4`); rama `worktree-agent-a7f9a4bd0019b15f0`,
+    HEAD `4a3f353a`; prueba `readerAudioDoxologyR9772.test.tsx` (13 casos; sin `b34426c1` caen 5; sin `404023b4`,
+    «Expected 16:25, Received 14:24» y al revés). **El revisor de LV BLOQUEÓ** (#1, medido): con `404023b4`, si suena WEB
+    Romanos 14 de corrido y el lector está en RVR1960 Romanos 16, al llegar el motor a 14:24 salta solo a 16:25 y se
+    saltea Romanos 15 (al revés, salta a WEB 14:24 con voz en inglés; la base no salta). Va una corrección con regla de
+    corte. Propuesta del revisor: contar «de este capítulo» solo un motor que una vía reubicada dejó ahí (el re-sync,
+    «Continuar escuchando» o el salto a un marcador), o mirarlo solo en la pasada en que cambió la versión. En vivo: la
+    voz con la doxología. Visto (dV): la copia local de `web.sqlite` en `_pages_pub` no trae la doxología y su sha no es
+    el del repo; lo publicado, sin mirar (PENDIENTES). Nuevo: `R9-785`. Detalle: `detail/S200-ola7.md`, dV y dLV.
 
 - **`R9-773` (S199, autor dK2 / lector, el enlace de la fila leída en sepia — P3) — 🐛 en sepia, el enlace y la sigla
   de la versión acompañante de la fila que se lee en voz alta miden 4,4997 sobre el tinte dorado fijo `goldTint08`
@@ -17396,6 +17524,12 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     `staticColors.goldTint08` es un color fijo, y arreglarlo mete el tinte en el cálculo.
   - Por lectura (dK2): el texto de la acompañante apilada usa `textSecondary` sobre la fila seleccionada o «llegaste
     aquí»; sin medir.
+  - **✅ ARREGLADO en la sesión 200** (`e44b5b28`; merge `a2d522fc` en `fix/s200-ola7`): la tinta de la fila leída se
+    elige sobre el tinte dorado compuesto (`rgbaTintOver`, local, con el alfa exacto 0,08) y el texto de la acompañante
+    apilada, sobre cada fila teñida (`textSecondary`, si no `text`); la sepia leída pasa a `primaryDark`. Prueba:
+    `readerHighlightLinkContrast.test.tsx`, «R9-773» (40 superficies, apilada y columnas, control): sin la pieza, el
+    enlace y la sigla en sepia, 4,4979; el texto acompañante, sepia 4,32 y niebla 4,42. Revisor L: nada bloquea. En
+    vivo: el contraste en pantalla. Detalle: `detail/S200-ola7.md`, dL.
 
 - **`R9-774` (S199, autor dC2 / contenido, «Cristo en este pasaje» con citas no literales — P3) — 🐛 `christConnections`
   tiene 281 fragmentos entre comillas que no son literales en los versículos de su tarjeta, en 167 notas (en inglés:
@@ -17404,12 +17538,39 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   KJV», por lectura: KJV no está en la base; sus marcas («-eth», «thou», «unto», «hath», «ye») aparecen en 52 de 281.
   - Incluye glosas y citas de un tercer versículo. Arreglarlo es reescribir la función: **para Victor** (contenido
     bíblico; con la regla de `CONTINUAR.md` §8, lo entrecomillado es el literal de la versión que la app trae).
+  - **✅ ARREGLADO en la sesión 200** (dC1 `afec2efb`, aplicado por el orquestador: el texto vive en `translations.ts`,
+    `christConnections.notes`, que el carril no tenía concedido; dC4 `2317a31b`, `1ad613f6`, `6887722d`, merge
+    `bf6d3c83`; `3faa0c5a`, del orquestador; rama `fix/s200-ola7`; Victor dijo sí el 2026-12-01, con la revisión del
+    asesor): de los 281 fragmentos, 252 pasan al literal de RVR1960 o WEB y 13 pierden las comillas. De los 16 que dC1
+    dejó para Victor decidió el asesor: 9 vecinos aceptados (la prueba los empareja en `VECINOS`), `jeremiah-33-3` y
+    `colossians-3-15` sin comillas, `galatians-6-9` solo con He 12:2 y el inglés en WEB; queda 1 (`psalms-103-2` es).
+    «Abba, Father» vuelve al texto viejo, que ya era literal (Gá 4:6; revC #12). Cuatro recortes, corregidos por
+    sentido (revC #7, #8, #15, #16: `ephesians-1-7`, `matthew-7-7`, `psalms-143-8`, `psalms-100-4`). `psalms-28-7` ya
+    no presenta Fil 4:13 como dicho por Cristo (revC #1: por resta, «, que dijo» / ", who said", con dos puntos).
+    Pruebas en `citasLiteralesS193.test.ts`: el bloque «R9-774» cae con exactamente 265 fragmentos con el texto de la
+    base; `VECINOS` y `PARA_VICTOR`, con control; los cuatro recortes (6 casos), 6 rojas con el texto de dC1; `psalms-28-7`, 2 de 2.
+    Revisor C: nada bloquea (leyó por sentido los 44 recortes con «...» y las 329 filas por cambio de versículo).
+    **Para Victor** (§5 del detalle): `psalms-103-2` (es), que depende de «El» / «Él» (salida por resta propuesta por
+    dC4: «Bendice, alma mía, a Jehová... quien perdona todas tus iniquidades.»); las mayúsculas poéticas de RVR (C1
+    las copia, C2 las baja); `james-1-2` (en, «temptations»); `1peter-3-15` (en, «Sanctify the Lord God»). Nuevo:
+    `R9-784`. Detalle: `detail/S200-ola7.md`, dC1 y dC4.
 
 - **`R9-775` (S199, autor dL1R4 y revisor L1R3 / devocional, dos pantallas apiladas — P3) — 🐛 con dos devocionales
   apilados (doble toque en Funcionalidades o un enlace profundo), lo tecleado en una se pierde al teclear en la otra,
   sin respaldo de por medio.** MEDIDO (sonda `dL1R4-sondaD2`, «sin respaldo»). Igual en la base; fuera de `R9-284`.
   - La raíz: `FunctionalidadesSettings.tsx:76-79` hace `router.push` sin guarda, y `+native-intent.tsx:36` deja pasar la
     ruta (revisor L1R3). No se tocó.
+  - **✅ ARREGLADO EN PARTE en la sesión 200** (`28de8df2`; merge `d8dc4e8f` en `fix/s200-ola7`); **la entrada sigue
+    abierta.** El doble toque: `navigatingRef` en `FunctionalidadesSettings.handlePress` deja una navegación por
+    apertura del modal y se libera al reabrirlo (cubre las tres filas). Prueba: `functionalidadesDevotionalDoubleTap.test.tsx`
+    (`renderRouter`, la pantalla real): sin la pieza, 2 devocionales en la pila; sin la línea que libera, «reabrir» cae.
+    Revisor D: nada bloquea; liberar la guarda al cerrar el modal no cae en jest (el Modal oculto no recibe el segundo
+    toque). **Sigue abierto, medido:** un enlace profundo `eternalbible://features/devotional` con otra pantalla entre
+    medio apila un segundo devocional. Ningún productor lo emite (Funcionalidades es el único camino a la ruta);
+    `dangerouslySingular` en `app/_layout.tsx` lo cierra en la sonda, pero mueve una pantalla del medio al tope (el
+    riesgo de congelar `react-native-screens`, no medible en jest): no se aplica sin productor. **Corrige la entrada:**
+    con el devocional arriba, el enlace no apila (medido); solo con otra pantalla entre medio. Detalle:
+    `detail/S200-ola7.md`, dD.
 
 - **`R9-776` (S199, autor dK y revisor K / lector, los vecinos de `R9-755` y `R9-756` bajo 4,5 — P3) — 🐛 fuera de la
   fila quieta, la tinta no llegaba a 4,5: el texto de la fila seleccionada en `primaryDark` (12 temas oscuros y 2
@@ -17439,11 +17600,106 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - Bloques que el barrido no miró: messianicProphecies, studyConnections, oraciones de la Escritura, sentimientos, Luz
     diaria, viajes y recordatorios (Niños ya tiene `kidsCitasLiteralesS195`). Familia de `R9-527` y `R9-765`. Contenido
     bíblico: cada cambio, con la regla de `CONTINUAR.md` §8 y en los dos idiomas.
+  - **✅ ARREGLADO en la sesión 200** (dC2b `63fb2fd8`, `7d504140`, `c1dcf4de`, merge `7126c845`; dC4 `2317a31b`, merge
+    `bf6d3c83`; dC3 `6cc385d2`, merge `e2d3e362`; rama `fix/s200-ola7`; Victor dijo sí el 2026-12-01, con la revisión
+    del asesor): de unos 115 fragmentos medidos, 58 cambian (54, y 4 en comillas simples del inglés) en Teología, el Hilo profético (y su plan de lectura, atado a las notas por una
+    prueba), Orar la Escritura, Luz diaria, Rutas, Datos y «Sobre este libro»: pasan al literal de RVR1960 o WEB, o
+    pierden las comillas; los títulos de los Salmos 86, 90, 102 y 142 van sin
+    comillas (la base no los trae); de los 6 planes temáticos, 31 de 108 fragmentos (26 al literal, 5 sin comillas); el
+    quiz ya era literal (24). Hosanna vuelve al texto viejo, que ya era literal (Mr 11:9, Jn 12:13; revC #2).
+    Sentimientos, studyConnections y recordatorios no traen citas (0). Pruebas: bloques «R9-777» y «R9-777 (cola)» de
+    `citasLiteralesS193.test.ts`, rojas con `translations.ts` revertido (2 de 49; 1 de 50 con los 4 de comillas
+    simples; 4 de 43 con los 4 títulos; 3 de 58 en la cola; la del plan, aparte). Revisor C (tres pasadas y la final
+    sobre `e2d3e362`): nada bloquea; 366 citas nuevas literales, cada una en el versículo que dice la tabla. **Para
+    Victor** (§5 del detalle): `hos-13-14` (en), Josué 1:9 de Luz diaria (en), «only born», isa-40-3 asimétrico, Luz
+    diaria wisdom[4] «Señor, ¿qué quieres tú?», los 40 títulos entre comillas de los planes (C3-1) y He 12:2 que repite
+    su rótulo (C3-2). Detalle: `detail/S200-ola7.md`, dC2b, dC3 y dC4.
 
 - **`R9-778` (S199, autor dN / notificaciones, el aviso de permiso negado habla del versículo diario — P3) — 🐛
   `permissionDeniedMessage` dice «Para recibir el versículo diario…» y se muestra al encender cualquiera de los 6 tipos
   de aviso.** POR LECTURA (autor dN).
   - `src/i18n/translations.ts` (`permissionDeniedMessage`) y `NotificationsSettings.tsx`.
+  - **✅ ARREGLADO en la sesión 200** (`108782e0`; merge `b1d59c21` en `fix/s200-ola7`): clave nueva
+    `permissionDeniedReminderMessage` (es y en) para los 5 tipos que no son el Versículo del día; el versículo conserva
+    `permissionDeniedMessage`. Prueba: bloque R9-778 de `notificationPermissionRevokedR9745.test.tsx` (la pantalla real,
+    los 5 tipos y el control del versículo): sin la pieza de `NotificationsSettings`, 5 de 5 caen («Received: Para
+    recibir el versículo diario…»). Revisor N: nada bloquea. Detalle: `detail/S200-ola7.md`, dN.
+
+- **`R9-779` (S200, revisor N, M2, y autor dN / notificaciones, el ON que no se guarda si programar falla, sin prueba,
+  y el ON y el OFF solapados — P3) — 🐛 ninguna prueba exige que, si programar falla, el ON no se guarde (lo que afirma
+  el comentario de `R9-770`); y un ON y un OFF solapados del mismo tipo dejan la preferencia en true y 0 avisos.**
+  MEDIDO lo primero (revN, mutación M2: guardar el ON antes de programar, dentro de la tarea: 226 de 226 verdes); POR
+  LECTURA lo segundo (autor dN), anterior al diff.
+  - `src/lib/notifications/NotificationService.ts` (`set*Enabled`). El solape: el OFF guarda false mientras corre la
+    tarea del ON, el ON guarda true después y el cancel del OFF corre detrás. Inalcanzable desde la pantalla (la guarda
+    `busy` por tipo); solo desde código. Igual antes y después de `d0f72e2b`.
+  - **Arreglo propuesto (sin escribir):** una prueba con la programación que lanza (la preferencia queda en false); el
+    solape, nada mientras no tenga camino.
+
+- **`R9-780` (S200, revisor S, #2 y #3 / sync, el conflicto en memoria pierde la marca de una escritura propia
+  confirmada — P3) — 🐛 con un conflicto en memoria, una copia del otro (R2) que espera la cadena mientras W sube y se
+  confirma borra la marca de W al soltarse: keepTheirs deja el teléfono en «suyo2» y la nube en «mio2».** MEDIDO (revS,
+  sonda P1; la P2, la re-entrega de la misma `remoteVersion` tras reiniciar, inyectada, da lo mismo). Igual en la base:
+  es la rama del conflicto en memoria, vecina de `R9-213`; el autor dS la nombró por lectura.
+  - `src/lib/sync/SyncEngine.ts` (~3976-3982 en `52ef154e`: `conflictsWrittenHere.delete` sin nada en cola).
+  - **Arreglo propuesto (revS, sin medir):** no borrar la marca si el `updatedAt` de la copia es el de la versión que
+    ya muestra el conflicto.
+
+- **`R9-781` (S200, revisores S, #1, y Q / sync, el residuo de `R9-761` — P3) — 🐛 si el árbol nuevo monta, lee la
+  cola y se desmonta con el viejo montado, una edición al viejo no llega al disco (queda en su memoria); y una escritura
+  que el viejo aplazó por el dueño queda también solo en su memoria.** MEDIDO (revS: con `52ef154e`, disco [] donde
+  `388b0abe` daba [fav-del-viejo]; con red sube igual, 1 set y 0 pendientes; revQ: `revQ-orden` y `revQ-cuenta` sobre
+  `6ebfd73b`, iguales a la base). Lo primero es una regresión estrecha de `52ef154e`; lo segundo ya era así.
+  - `src/lib/sync/SyncEngine.ts` (`persistQueue` y el reenvío de `queue*`). Se pierde solo sin red y con una muerte del
+    proceso. Improbable: `MainActivity` es `singleTask` y hay un solo provider (`app/_layout.tsx`), así que el árbol
+    nuevo no se desmonta antes que el viejo vivo; en ese estado `getSyncEngine()` ya es null (solo favoritos y Memoria
+    usan el viejo). Por lectura (dQ): lo que el viejo no había escrito cuando el nuevo leyó la cola, igual.
+  - **Por qué no entró:** reenviar al motor desmontado es la opción (a) de revQ, que dejaba una copia doble en disco y
+    una cuenta del emisor que podía estar vieja; se tomó la (b) (`detail/S200-ola7.md` §4).
+
+- **`R9-782` (S200, revisor Q, segunda pasada / sync, un conflicto resuelto en el motor viejo sigue a la vista en el
+  nuevo — P3) — 🐛 con los dos árboles montados y la misma cuenta, resolver un conflicto en el motor viejo sube una
+  vez y deja nube y local bien, pero el motor nuevo lo sigue mostrando.** MEDIDO (revQ2, `revQ2-conflicto.body.txt`;
+  igual en `6dd972d4`, `revQ2-conflicto-base.out.txt`): previo.
+  - `src/lib/sync/SyncEngine.ts` (`resolveConflict` y el reenvío de `queueWrite`). Pide los dos árboles montados a la
+    vez (improbable, como `R9-781`).
+
+- **`R9-783` (S200, autor dL y revisor L3 / lector, listas que se toman por el capítulo entero — P3) — 🐛 la regla de
+  contigüidad de `R9-771` (`isWholeChapterList`) toma por el capítulo entero listas que no lo son: Juan 3:1-33, los
+  alternos desde el 1 (1, 3, …, 35 y 1, 3, …, 33) y Juan 3 sin 3:10 ni 3:20; al cambiar de versión, se reemplazan por
+  el capítulo.** MEDIDO (revL3, `revL3-probe771.out.txt`, lector y provider reales, RVR1960 → WEB en Juan 3); el autor
+  dL los vio por lectura.
+  - `app/(tabs)/verse/[book]/[chapter].tsx` (`isWholeChapterList`: «+1 o +2» y «último ≥ último nuevo − 3»). Juan
+    3:1-32, Juan 3:2-36 y 1, 3, …, 31 quedan lista (los dos primeros, con [3:1, 3:4-36], fijados en `0ecf3911`, en la rama
+    LV, pendiente del merge). Listas raras: ningún productor conocido las
+    arma. La base reemplazaba toda lista.
+
+- **`R9-784` (S200, revisor C, pasada final, F-1 y F-2 / contenido, dos restos de `R9-774` — P3) — 🐛 en
+  `jeremiah-33-3` (en) el texto fuera de comillas pasó de KJV a las palabras de WEB Jn 16:23, sin comillas; y en
+  `1peter-5-6` (es) «...por lo cual Dios también le exaltó» baja la «Por» de RVR tras «...».** MEDIDO (revC: WEB Jn
+  16:23 y la pasada estricta).
+  - `src/i18n/translations.ts`, `christConnections.notes`. F-1: mismo versículo y mismo sentido; es el único cambio de
+    palabras fuera de comillas de la ola (dC4). Opcional: volver a las comillas y aceptar Jn 16:23 en la prueba (como
+    Mt 28:20), también en es («todo cuanto pidiereis…»). F-2: «...Por lo cual», como el inglés del mismo recorte y Sal
+    143:8. Contenido bíblico: con la regla de `CONTINUAR.md` §8.
+
+- **`R9-785` (S200, autor dLV y revisor LV / audio, el marcador y la carga reubicada en vuelo — P3) — 🐛 el anuncio de
+  accesibilidad del salto a un marcador de audio nombra el versículo tocado (Hechos 8:37, Romanos 16:25) aunque la voz
+  vaya a 8:38 o a 14:24; y un cambio a una tercera versión durante la carga del capítulo reubicado deja sonando el texto
+  de la segunda con la etiqueta de la tercera (`contentVersionId`).** El anuncio, POR LECTURA (dLV; el revisor LV: «16:25
+  → 14:24 es el mismo texto; 8:37 → 8:38, desajuste menor»). La tercera versión, MEDIDA (revisor LV #5, sonda D: RVR1960
+  16:25 → WEB, con la carga de Romanos 14 pendiente → KJV con su texto pendiente: suena «WEB 14:24» etiquetado KJV y el
+  cerrojo se libera sin re-sincronizar; con RV1909 sería inglés con voz en español). La abrió `b34426c1` (carril LV).
+  - `src/features/audio/components/AudioQueueSheet.tsx` (el anuncio; dLV lo dejó: nombra lo que se tocó) y
+    `app/(tabs)/verse/[book]/[chapter].tsx` (el `.then` de la carga reubicada, ~1694-1697 en `4a3f353a`). Ventana: una
+    consulta SQLite; dura hasta el próximo cambio de versión o carga. Propuesta (revisor LV): el `.then` mira solo
+    `syncKey`; que mire también que el motor siga en la cola de partida, la versión viva (un ref) y el estado vivo de
+    play.
+  - **En la misma ventana (revisor LV #2 a #4, medidos):** una lista cargada con el lector desmontado durante la carga
+    queda reemplazada por WEB Romanos 14, que habla (sonda C2); pausar durante la carga → al llegar, el re-sync usa el
+    `wasPlaying` capturado y vuelve a hablar (sonda A); cerrar el reproductor con la ✕ durante la carga → la carga
+    tardía lo reabre, sin voz (sonda B). El mismo arreglo. Si la corrección del carril LV los cierra antes del merge,
+    esta viñeta se cierra con ella.
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,
