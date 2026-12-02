@@ -41,6 +41,13 @@ const WEB: Version = {
   abbreviation: 'WEB',
 };
 
+const KJV: Version = {
+  id: 'KJV',
+  language: 'en',
+  name: 'KJV',
+  abbreviation: 'KJV',
+};
+
 // eslint-disable-next-line no-var
 var mockState: {version: Version; params: {book: string; chapter: string}} = {
   version: RVR,
@@ -58,23 +65,31 @@ var mockThrowOn: number | null = null;
 // The verse the immersive reader opens on («14:24»), or null.
 // eslint-disable-next-line no-var
 var mockImmersiveAt: string | null = null;
-// Holds WEB Romans 14 back until released (a slow load).
+// Holds WEB Romans 14 back until released (a slow load); `mockGate2`, KJV
+// Romans 16 (a third version whose text is still on its way).
 // eslint-disable-next-line no-var
 var mockGate: Promise<void> | null = null;
+// eslint-disable-next-line no-var
+var mockGate2: Promise<void> | null = null;
 const mockGetChapter = jest.fn(
   async (bookId: number, chapter: number, version: string) => {
     if (chapter === mockThrowOn) throw new Error('db down');
     if (chapter === 14 && version === 'WEB' && mockGate) await mockGate;
+    if (chapter === 16 && version === 'KJV' && mockGate2) await mockGate2;
     const web = version === 'WEB';
+    const english = web || version === 'KJV';
+    // 1 Corintios (46) 16 is numbered like Romanos 16 here (the book guard).
+    const [en, es] =
+      bookId === 46 ? ['1 Corinthians', '1 Corintios'] : ['Romans', 'Romanos'];
     const count =
       chapter === 14 ? (web && !mockOldWeb ? 26 : 23) : web ? 24 : 27;
     return Array.from({length: count}, (_, i) => ({
       id: chapter * 100 + i + 1,
       bookNumber: bookId,
-      book: web ? 'Romans' : 'Romanos',
+      book: english ? en : es,
       chapter,
       verse: i + 1,
-      text: `${web ? 'web' : 'rvr'} ${chapter}:${i + 1}`,
+      text: `${web ? 'web' : version === 'KJV' ? 'kjv' : 'rvr'} ${chapter}:${i + 1}`,
       version,
     }));
   },
@@ -341,6 +356,7 @@ beforeEach(async () => {
   mockThrowOn = null;
   mockImmersiveAt = null;
   mockGate = null;
+  mockGate2 = null;
   mockGetChapter.mockClear();
   mockSpeak.mockClear();
   engine = null;
@@ -485,6 +501,214 @@ describe('R9-772 — the live version re-sync finds the doxology', () => {
     await switchTo(r, WEB, 16);
     expect(engine!.state.contentVersionId).toBe('WEB');
     expect(engineAt()).toBe('16:24');
+    r.unmount();
+  });
+});
+
+// revLV (S200): the relocated re-sync is a SWITCH, not listening; and its
+// late load applies only to the world it started from.
+describe('R9-772 — the relocated re-sync, its limits (revLV)', () => {
+  /** Listen to Romans `from`:`verse` in `version`, then move the reader to `to`. */
+  async function listenThenRead(
+    version: Version,
+    from: number,
+    verse: number,
+    to: number,
+  ) {
+    const r = await openOn(version, from);
+    await listenAndSeek(r, verse);
+    mockState.params = {book: 'Romanos', chapter: String(to)};
+    await settle(r);
+    await waitFor(() =>
+      expect(mockGetChapter).toHaveBeenCalledWith(45, to, version.id),
+    );
+    await settle(r);
+    return r;
+  }
+
+  async function reach(r: ReturnType<typeof render>, index: number) {
+    act(() => engine!.goToVerse(index));
+    await letItSpeak();
+    await settle(r);
+  }
+
+  // revLV #1 (E): WEB Romans 14 straight through, the reader on Romanos 16
+  // switched to RVR1960 BEFORE 14:24. Reaching 14:24 is listening: it goes
+  // on in WEB (then Romans 15), it does not jump to RVR1960 16:25.
+  it('WEB Romans 14 played through under a RVR1960 Romanos 16 reader stays WEB at 14:24', async () => {
+    const r = await listenThenRead(WEB, 14, 23, 16);
+    await switchTo(r, RVR, 16);
+    expect(engineAt()).toBe('14:23');
+    await reach(r, 23);
+    expect(engineAt()).toBe('14:24');
+    expect(engine!.state.contentVersionId).toBe('WEB');
+    r.unmount();
+  });
+
+  // revLV #1b (E2): the inverse.
+  it('RVR1960 Romanos 16 played through under a WEB Romans 14 reader stays RVR1960 at 16:25', async () => {
+    const r = await listenThenRead(RVR, 16, 24, 14);
+    await switchTo(r, WEB, 14);
+    expect(engineAt()).toBe('16:24');
+    await reach(r, 24);
+    expect(engineAt()).toBe('16:25');
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
+    r.unmount();
+  });
+
+  // revLV #7: only this BOOK's relocation counts. A reader of 1 Corintios 16
+  // (numbered like Romanos 16 here) leaves WEB Romans 14:24 alone.
+  it('a reader of 1 Corintios 16 does not take WEB Romans 14:24 as its 16:25', async () => {
+    const r = await openOn(WEB, 14);
+    await listenAndSeek(r, 24);
+    mockState.params = {book: '1 Corintios', chapter: '16'};
+    await settle(r);
+    await waitFor(() =>
+      expect(mockGetChapter).toHaveBeenCalledWith(46, 16, 'WEB'),
+    );
+    await settle(r);
+
+    mockState.version = RVR;
+    await settle(r);
+    await waitFor(() =>
+      expect(mockGetChapter).toHaveBeenCalledWith(46, 16, 'RVR1960'),
+    );
+    await settle(r);
+    await letItSpeak();
+    expect(engineAt()).toBe('14:24');
+    expect(engine!.verses[0].book).toBe('Romans');
+    expect(engine!.state.contentVersionId).toBe('WEB');
+    r.unmount();
+  });
+
+  // revLV #8: paused, the re-sync to the relocated chapter stays paused.
+  it('paused on RVR1960 16:25 → WEB: WEB 14:24, still paused', async () => {
+    const r = await openOn(RVR, 16);
+    await listenAndSeek(r, 25);
+    await act(async () => {
+      await engine!.pause();
+    });
+    expect(engine!.state.isPlaying).toBe(false);
+    const before = mockSpeak.mock.calls.length;
+
+    await switchTo(r, WEB, 16);
+    await waitFor(() => expect(engineAt()).toBe('14:24'));
+    expect(engine!.state.isPlaying).toBe(false);
+    expect(mockSpeak.mock.calls.length).toBe(before);
+    r.unmount();
+  });
+
+  /** RVR1960 16:25 → WEB with WEB Romans 14 held back; `release` lets it land. */
+  async function gatedSwitch() {
+    const r = await openOn(RVR, 16);
+    await listenAndSeek(r, 25);
+    let release = () => {};
+    mockGate = new Promise<void>(res => {
+      release = res;
+    });
+    mockState.version = WEB;
+    await settle(r);
+    await waitFor(() =>
+      expect(mockGetChapter).toHaveBeenCalledWith(45, 14, 'WEB'),
+    );
+    return {r, release};
+  }
+
+  async function land(release: () => void) {
+    await act(async () => {
+      release();
+      await new Promise(res => setTimeout(res, 0));
+    });
+    await act(async () => {
+      await new Promise(res => setTimeout(res, 200));
+    });
+  }
+
+  // revLV #3 (A): a pause while the relocated chapter loads stays a pause.
+  it('a pause during the load: lands on WEB 14:24, paused, silent', async () => {
+    const {r, release} = await gatedSwitch();
+    await act(async () => {
+      await engine!.pause();
+    });
+    const before = mockSpeak.mock.calls.length;
+    await land(release);
+    await settle(r);
+
+    expect(engineAt()).toBe('14:24');
+    expect(engine!.state.isPlaying).toBe(false);
+    expect(mockSpeak.mock.calls.length).toBe(before);
+    r.unmount();
+  });
+
+  // revLV #4 (B): closing the player while it loads keeps it closed.
+  it('closing the player during the load keeps it closed', async () => {
+    const {r, release} = await gatedSwitch();
+    await act(async () => {
+      await engine!.hidePlayer();
+    });
+    expect(engine!.isVisible).toBe(false);
+    await land(release);
+    await settle(r);
+
+    expect(engine!.isVisible).toBe(false);
+    r.unmount();
+  });
+
+  // revLV #2 (C2): the reader goes away and a list is queued while it loads:
+  // the late load leaves the list alone.
+  it('reader unmounted and a list queued during the load: the list stays', async () => {
+    const {r, release} = await gatedSwitch();
+    await act(async () => {
+      r.rerender(
+        <AudioPlayerProvider>
+          <EngineProbe />
+        </AudioPlayerProvider>,
+      );
+      await new Promise(res => setTimeout(res, 0));
+    });
+    act(() =>
+      engine!.loadChapter(
+        [
+          {book: 'Juan', chapter: 3, verse: 16, text: 'juan 3:16'},
+          {book: 'Juan', chapter: 3, verse: 17, text: 'juan 3:17'},
+        ],
+        {mode: 'playlist', label: 'L'},
+      ),
+    );
+    await land(release);
+
+    expect(engine!.verses.map(v => `${v.book} ${v.verse}`)).toEqual([
+      'Juan 16',
+      'Juan 17',
+    ]);
+    r.unmount();
+  });
+
+  // revLV #5 (D): a third version chosen before its text arrives: the late
+  // WEB load does not land; the voice follows KJV once its text is there.
+  it('a third version during the load: ends on KJV 16:25, not WEB text', async () => {
+    const {r, release} = await gatedSwitch();
+    let release2 = () => {};
+    mockGate2 = new Promise<void>(res => {
+      release2 = res;
+    });
+    mockState.version = KJV;
+    await settle(r);
+    await waitFor(() =>
+      expect(mockGetChapter).toHaveBeenCalledWith(45, 16, 'KJV'),
+    );
+    await land(release);
+    await settle(r);
+    await land(release2);
+    await settle(r);
+    await letItSpeak();
+    await settle(r);
+
+    expect(engine!.state.contentVersionId).toBe('KJV');
+    expect(engineAt()).toBe('16:25');
+    expect(engine!.verses[engine!.state.currentVerseIndex].text).toBe(
+      'kjv 16:25',
+    );
     r.unmount();
   });
 });

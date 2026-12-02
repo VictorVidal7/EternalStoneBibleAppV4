@@ -1600,6 +1600,35 @@ export default function VerseReadingScreen() {
   // restart). The guard ref blocks re-entry during the state-propagation
   // window before the engine reports the new version id.
   const audioVersionResyncRef = useRef<string | null>(null);
+  // R9-772 — a version switch whose new text has not reached the screen yet
+  // (the selected version id), and the last selected version seen.
+  const relocatedSwitchRef = useRef<string | null>(null);
+  const lastSelectedVersionRef = useRef(selectedVersion.id);
+  // The live engine, player and selection, for the relocated load's late
+  // `.then` (R9-772): the effect's closure is the state when it started.
+  const liveAudioRef = useRef({
+    engineVerses: audioEngineVerses,
+    isPlaying: audioState.isPlaying,
+    isVisible: isAudioVisible,
+    versionId: selectedVersion.id,
+  });
+  useEffect(() => {
+    liveAudioRef.current = {
+      engineVerses: audioEngineVerses,
+      isPlaying: audioState.isPlaying,
+      isVisible: isAudioVisible,
+      versionId: selectedVersion.id,
+    };
+  });
+  // Unmounted, the live ref above stops updating: the late load must not
+  // act on it (a list loaded meanwhile would be replaced).
+  const readerMountedRef = useRef(true);
+  useEffect(() => {
+    readerMountedRef.current = true;
+    return () => {
+      readerMountedRef.current = false;
+    };
+  }, []);
   useEffect(() => {
     const loadedVersionId = audioState.contentVersionId;
     // The re-sync landed (the engine reports the version on screen): release
@@ -1609,16 +1638,29 @@ export default function VerseReadingScreen() {
     if (loadedVersionId === selectedVersion.id) {
       audioVersionResyncRef.current = null;
     }
+    if (lastSelectedVersionRef.current !== selectedVersion.id) {
+      lastSelectedVersionRef.current = selectedVersion.id;
+      relocatedSwitchRef.current = selectedVersion.id;
+    }
+    // The first pass with the switched version's text on screen; later passes
+    // are listening, not switching.
+    const switchLanded =
+      relocatedSwitchRef.current === selectedVersion.id &&
+      versesVersionId === selectedVersion.id;
+    if (switchLanded) relocatedSwitchRef.current = null;
     // The engine on the OTHER chapter of a relocated verse counts as this
     // chapter (R9-772, back again): after RVR1960 16:25 → WEB it holds WEB
     // Romans 14:24, which is this Romanos 16:25; without this, switching back
-    // left the WEB voice under the RVR1960 text.
-    const relocatedHere = audioBoundToReader
-      ? null
-      : relocatedIntoChapter(
-          displayedLocation,
-          audioEngineVerses[audioState.currentVerseIndex],
-        );
+    // left the WEB voice under the RVR1960 text. Only in the pass where the
+    // switch lands: WEB Romans 14 played straight through, under a reader of
+    // Romanos 16 in RVR1960, must go on to Romans 15 at 14:24 (revLV #1).
+    const relocatedHere =
+      audioBoundToReader || !switchLanded
+        ? null
+        : relocatedIntoChapter(
+            displayedLocation,
+            audioEngineVerses[audioState.currentVerseIndex],
+          );
     if (
       !shouldResyncAudioToVersion({
         isAudioVisible,
@@ -1663,26 +1705,31 @@ export default function VerseReadingScreen() {
       spokenVerse,
       audioState.currentVerseIndex,
     );
-    const resync = (queue: AudioVerse[], index: number) => {
+    const resync = (queue: AudioVerse[], index: number, playing: boolean) => {
       logger.info('Re-syncing audio to switched reading version', {
         from: loadedVersionId,
         to: selectedVersion.id,
         chapter: queue[0]?.chapter,
         resumeIndex: index,
-        wasPlaying,
+        wasPlaying: playing,
       });
       loadAudioChapter(queue);
       if (index > 0) goToVerse(index);
       // Resume in place only if it was actually narrating; a paused queue
       // stays paused at the same verse, now ready to resume in the new version.
-      if (wasPlaying) {
+      if (playing) {
         setTimeout(() => play(), 100);
       }
     };
     // The spoken verse is in ANOTHER chapter of the new version (R9-772: the
     // doxology, RVR1960 16:25 is WEB 14:24): load that chapter. The latch
     // holds until the engine reports the new version, so the effect does not
-    // re-enter meanwhile; a later switch changes `syncKey` and wins.
+    // re-enter meanwhile. When the load lands, the world may have moved: it
+    // only applies if the latch is still this one, the engine still holds
+    // the queue it started from, the selected version is still this one, the
+    // player is still open and this reader is still mounted; it plays only if
+    // it is playing NOW. Otherwise it releases the latch and the effect
+    // decides again on the live state.
     const bookId = displayedLocation?.bookId;
     const moved = missingRelocatedVerse(
       bookId,
@@ -1691,16 +1738,26 @@ export default function VerseReadingScreen() {
       newAudioVerses,
     );
     if (moved && bookId !== undefined) {
-      void loadRelocatedAudio(bookId, moved, selectedVersion.id).then(
-        target => {
-          if (audioVersionResyncRef.current !== syncKey) return;
-          if (target) resync(target.verses, target.index);
-          else resync(newAudioVerses, resumeIndex);
-        },
-      );
+      const startQueue = audioEngineVerses;
+      const versionId = selectedVersion.id;
+      void loadRelocatedAudio(bookId, moved, versionId).then(target => {
+        if (audioVersionResyncRef.current !== syncKey) return;
+        const live = liveAudioRef.current;
+        if (
+          !readerMountedRef.current ||
+          live.engineVerses !== startQueue ||
+          live.versionId !== versionId ||
+          !live.isVisible
+        ) {
+          audioVersionResyncRef.current = null;
+          return;
+        }
+        if (target) resync(target.verses, target.index, live.isPlaying);
+        else resync(newAudioVerses, resumeIndex, live.isPlaying);
+      });
       return;
     }
-    resync(newAudioVerses, resumeIndex);
+    resync(newAudioVerses, resumeIndex, wasPlaying);
   }, [
     isAudioVisible,
     audioBoundToReader,
