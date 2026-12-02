@@ -1673,17 +1673,66 @@ export default function VerseReadingScreen() {
   const liveAudioRef = useRef({
     engineVerses: audioEngineVerses,
     isPlaying: audioState.isPlaying,
+    isLoading: audioState.isLoading,
+    isPaused: audioState.isPaused,
     isVisible: isAudioVisible,
     versionId: selectedVersion.id,
   });
+  // R9-798 (W1) — the play deferred after a load (100 ms, so loadChapter's
+  // refs settle and play() reads the seeked index). In that window the user
+  // can already tap play (the mini) or play and pause: the deferred play then
+  // restarted the verse already starting, or woke the pause. Once the reader
+  // has rendered the engine holding `queue` (`seen`), it plays only if the
+  // engine still holds it untouched: not playing, not starting, not paused.
+  // Not yet rendered, nothing here can tell, so it plays (as it always did).
+  // One at a time (a second load replaces it: RVR1960 → WEB → KJV) and
+  // cleared at unmount.
+  const deferredPlayRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const deferredQueueRef = useRef<{
+    queue: AudioVerse[];
+    seen: boolean;
+  } | null>(null);
   useEffect(() => {
     liveAudioRef.current = {
       engineVerses: audioEngineVerses,
       isPlaying: audioState.isPlaying,
+      isLoading: audioState.isLoading,
+      isPaused: audioState.isPaused,
       isVisible: isAudioVisible,
       versionId: selectedVersion.id,
     };
+    const pending = deferredQueueRef.current;
+    if (pending && pending.queue === audioEngineVerses) pending.seen = true;
   });
+  useEffect(
+    () => () => {
+      if (deferredPlayRef.current) clearTimeout(deferredPlayRef.current);
+    },
+    [],
+  );
+  const deferPlay = useCallback(
+    (queue: AudioVerse[]) => {
+      if (deferredPlayRef.current) clearTimeout(deferredPlayRef.current);
+      deferredQueueRef.current = {queue, seen: false};
+      deferredPlayRef.current = setTimeout(() => {
+        const pending = deferredQueueRef.current;
+        deferredPlayRef.current = null;
+        deferredQueueRef.current = null;
+        const live = liveAudioRef.current;
+        if (
+          pending?.seen &&
+          (live.engineVerses !== queue ||
+            live.isPlaying ||
+            live.isLoading ||
+            live.isPaused)
+        ) {
+          return;
+        }
+        play();
+      }, 100);
+    },
+    [play],
+  );
   // Unmounted, the live ref above stops updating: the late load must not
   // act on it (a list loaded meanwhile would be replaced).
   const readerMountedRef = useRef(true);
@@ -1765,7 +1814,13 @@ export default function VerseReadingScreen() {
     if (audioVersionResyncRef.current === syncKey) return;
     audioVersionResyncRef.current = syncKey;
 
-    const wasPlaying = audioState.isPlaying;
+    // Playing for the re-sync (R9-798): sounding, starting (`isLoading`, as
+    // the toggle reads it) or with a deferred play still to come (a re-sync
+    // right after «Escuchar» or after another re-sync: RVR1960 → WEB → KJV).
+    const wasPlaying =
+      audioState.isPlaying ||
+      audioState.isLoading ||
+      deferredPlayRef.current !== null;
     const newAudioVerses = toAudioVerses(verses);
     // Keep the verse NUMBER being spoken, not its index (R9-746): the engine
     // still holds the old version's verses, and the new one may number the
@@ -1791,9 +1846,7 @@ export default function VerseReadingScreen() {
       if (index > 0) goToVerse(index);
       // Resume in place only if it was actually narrating; a paused queue
       // stays paused at the same verse, now ready to resume in the new version.
-      if (playing) {
-        setTimeout(() => play(), 100);
-      }
+      if (playing) deferPlay(queue);
     };
     // The spoken verse is in ANOTHER chapter of the new version (R9-772: the
     // doxology, RVR1960 16:25 is WEB 14:24): load that chapter. The latch
@@ -1826,8 +1879,10 @@ export default function VerseReadingScreen() {
           audioVersionResyncRef.current = null;
           return;
         }
-        if (target) resync(target.verses, target.index, live.isPlaying);
-        else resync(newAudioVerses, resumeIndex, live.isPlaying);
+        const playingNow =
+          live.isPlaying || live.isLoading || deferredPlayRef.current !== null;
+        if (target) resync(target.verses, target.index, playingNow);
+        else resync(newAudioVerses, resumeIndex, playingNow);
       });
       return;
     }
@@ -1840,6 +1895,7 @@ export default function VerseReadingScreen() {
     selectedVersion.id,
     audioState.contentVersionId,
     audioState.isPlaying,
+    audioState.isLoading,
     audioState.currentVerseIndex,
     audioEngineVerses,
     audioQueueInfo,
@@ -1848,7 +1904,7 @@ export default function VerseReadingScreen() {
     displayedLocation?.bookId,
     loadAudioChapter,
     goToVerse,
-    play,
+    deferPlay,
   ]);
 
   // Focus mode + audio (Sprint 81): while the engine voices THIS chapter, the
@@ -2176,9 +2232,10 @@ export default function VerseReadingScreen() {
     const startIndex = verses.findIndex(v => v.verse === firstSelectedVerse);
     if (startIndex < 0) return;
     haptics.press();
-    loadAudioChapter(toAudioVerses(verses));
+    const queue = toAudioVerses(verses);
+    loadAudioChapter(queue);
     goToVerse(startIndex);
-    setTimeout(() => play(), 100);
+    deferPlay(queue);
     if (readerPrefs.autoImmersiveOnListen)
       openImmersiveOnThisChapter(startIndex);
     clearSelection();
@@ -2483,9 +2540,8 @@ export default function VerseReadingScreen() {
 
     // Small delay before playing to ensure loading is complete in context
     // (and that the resume index has propagated to the player's state ref).
-    setTimeout(() => {
-      play();
-    }, 100);
+    // R9-798 (W1): not over a tap in that window (`deferPlay`).
+    deferPlay(queue);
 
     // Opt-in "auto-immersive on listen" (Sprint 77): opening the immersive
     // right as audio starts also BINDS it to the engine before the first ∞
