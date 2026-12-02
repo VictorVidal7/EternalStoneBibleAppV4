@@ -174,6 +174,20 @@ describe('R9-772 — cold-start restore follows the doxology of Romans', () => {
     r.unmount();
   });
 
+  it('saved on WEB 14:24, launched with RVR1960: 16:25, not 14:23', async () => {
+    await setLastPosition({
+      book: 'Romans',
+      chapter: 14,
+      verseIndex: 23,
+      verse: 24,
+      totalVerses: 26,
+      updatedAt: Date.now(),
+    });
+    const r = await launchWith('RVR1960', 14);
+    expect(engineAt()).toBe('16:25');
+    r.unmount();
+  });
+
   it('control: saved on RVR1960 16:24 (in both), launched with WEB: 16:24, chapter 14 never loaded', async () => {
     await setLastPosition({
       book: 'Romanos',

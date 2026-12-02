@@ -176,4 +176,28 @@ describe('resolveColdStartRestore', () => {
     expect(target?.index).toBe(3);
     expect(target?.verses[0].book).toBe('Éxodo');
   });
+
+  // R9-772: the relocated chapter failing to load keeps the R9-746 result.
+  it('falls back to the saved chapter when the relocated one throws (Romans 16:25 in WEB)', async () => {
+    const doxology: PlaybackPosition = {
+      book: 'Romanos',
+      chapter: 16,
+      verseIndex: 24,
+      verse: 25,
+      totalVerses: 27,
+      updatedAt: NOW - 30_000,
+    };
+    const target = await resolveColdStartRestore(
+      deps({
+        position: doxology,
+        bookId: 45,
+        getChapter: async (_id, ch) => {
+          if (ch === 14) throw new Error('db down');
+          return makeChapter(24, 'Romans', ch);
+        },
+      }),
+    );
+    expect(target?.verses[0].chapter).toBe(16);
+    expect(target?.verses[target!.index].verse).toBe(24);
+  });
 });
