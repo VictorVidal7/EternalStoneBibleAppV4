@@ -9642,6 +9642,110 @@ describe('R9-124 — un `removed` de la query filtrada no es un borrado', () => 
     });
   }
 
+  // R9-780 — con el conflicto en memoria, R2 (del otro) llega y espera la
+  // cadena; mi escritura W sube y se confirma; al soltarse, R2 pasa a ser
+  // «lo suyo». La nube tiene W, no R2, y keepTheirs tiene que subir R2.
+  // 'edicion': W es una edicion (S200, sonda P1 de revS). 'borrado': W es mi
+  // lapida. 'ackAntes': W se confirma antes de que exista el conflicto
+  // (`recentAcked`), y R1 y R2 esperan las dos. 'despues' es el control: R2
+  // llega una sola vez DESPUES del ack, la nube tiene R2 y keepTheirs no sube
+  // nada.
+  for (const variante of [
+    'edicion',
+    'borrado',
+    'ackAntes',
+    'despues',
+  ] as const) {
+    it(`R9-780: con el conflicto en memoria, keepTheirs contra una copia del otro que espero la cadena mientras mi ${variante === 'borrado' ? 'borrado' : 'edicion'} subia ${variante === 'despues' ? '(control: la copia llega tras el ack) no sube nada' : 'sube «lo suyo»: el telefono y la nube quedan iguales'}`, async () => {
+      const uid = `uid-780-${variante}`;
+      const T = Date.now() - HOUR;
+      const L = {value: 'lo mio', updatedAt: T + 60_000};
+      const R1 = {value: 'lo suyo', updatedAt: T + 65_000};
+      const {engine, localStore, adapter} =
+        variante === 'ackAntes'
+          ? await engineFor(uid, T)
+          : await conflictFor(uid, T, L, R1);
+      // Un doc cuya lectura ocupa la cadena (R9-175).
+      let soltar!: () => void;
+      const gate = new Promise<void>(r => (soltar = r));
+      let gated = true;
+      adapter.getLocal = async id => {
+        if (id === 'docX' && gated) await gate;
+        return localStore.get(id) ?? null;
+      };
+      write(uid, 'docX', {value: 'x', updatedAt: T + 50_000});
+      await flush();
+      const W = {value: 'mio2', updatedAt: T + 210_000};
+      const R2 = {value: 'suyo2', updatedAt: T + 200_000};
+      if (variante === 'ackAntes') {
+        // R1 a 5 s de W: abre el conflicto con la marca de R9-213.
+        write(uid, 'doc-c', {value: 'lo suyo', updatedAt: T + 205_000});
+        await flush();
+      }
+      if (variante !== 'despues') {
+        write(uid, 'doc-c', R2);
+        await flush();
+      }
+      if (variante === 'borrado') {
+        const previo = localStore.get('doc-c')!;
+        localStore.delete('doc-c');
+        engine.queueDelete('test', 'doc-c', previo);
+      } else {
+        localStore.set('doc-c', W as unknown as SyncEntity<TestEntity>);
+        engine.queueWrite('test', 'doc-c', W);
+      }
+      await settle();
+      await engine.__flushForTests();
+      await settle();
+      const subidasW = mockDocSets.filter(s => s.id === 'doc-c').length;
+      if (variante === 'despues') {
+        write(uid, 'doc-c', R2);
+        await flush();
+      }
+      const antesDeSoltar = {
+        cola: engine.__getQueueForTests().map(q => q.id), // CONTROL: W confirmada
+        subidasW, // CONTROL: W subio
+      };
+      gated = false;
+      soltar();
+      await settle();
+      await settle();
+      const suya = suyaDe(engine);
+      await engine.resolveConflict('test__doc-c', 'keepTheirs');
+      await settle();
+      await engine.__flushForTests();
+      await settle();
+
+      // Pre-fix: `conflictsWrittenHere.delete` sin nada en cola. Con W ya
+      // confirmada, keepTheirs creia que la nube tenia R2 y no subia nada:
+      // el telefono en «suyo2» y la nube en «mio2» (o en la lapida).
+      expect({
+        antesDeSoltar,
+        suya,
+        local: localStore.get('doc-c')?.value ?? null,
+        nube: await nubeDe(uid, 'doc-c'),
+        nubeBorrada:
+          (
+            (
+              await mockCollections.get(`users/${uid}/test`)!.doc('doc-c').get()
+            ).data() as {deleted?: boolean} | undefined
+          )?.deleted === true,
+        subidasDespues: mockDocSets
+          .filter(s => s.id === 'doc-c')
+          .slice(subidasW)
+          .map(s => (s.data as Data).value),
+      }).toEqual({
+        antesDeSoltar: {cola: [], subidasW: 1},
+        suya: ['suyo2'],
+        local: 'suyo2',
+        nube: 'suyo2',
+        nubeBorrada: false,
+        subidasDespues: variante === 'despues' ? [] : ['suyo2'],
+      });
+      engine.stop();
+    });
+  }
+
   it('R9-194: L1 sube, L2 a 10 s queda en cola sin red, y un proceso nuevo arranca sin red: no aparece «L2 contra L1»', async () => {
     const uid = 'uid-194-proceso';
     const T = Date.now() - HOUR;

@@ -4029,7 +4029,20 @@ export class SyncEngine {
         });
         // R9-161 — theirs is the cloud's latest now, unless a write of this
         // device is still queued: that one lands after it.
-        if (!this.hasQueuedWrite(this.uid, adapter.collection, id)) {
+        // R9-780 — or the server took one after this copy ARRIVED: its clock
+        // is still there (`ownStamps`, or `recentAcked` when the ack came
+        // before the conflict), as `noteArrived` retires them when a copy of
+        // the other device arrives. The copy waited in line (R9-175) while
+        // the write went up over it: the cloud holds the write, not «theirs».
+        // Unmarked, keepTheirs left this phone in «theirs» and the cloud in
+        // the write (or the tombstone), in silence.
+        if (
+          !this.hasQueuedWrite(this.uid, adapter.collection, id) &&
+          !this.recentAcked.has(
+            `${this.uid}\u0000${suppressKey(adapter.collection, id)}`,
+          ) &&
+          !this.ownStamps.get(adapter.collection)?.has(id)
+        ) {
           this.conflictsWrittenHere.delete(pending.id);
         }
         return true;
