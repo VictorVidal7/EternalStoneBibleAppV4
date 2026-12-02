@@ -1174,3 +1174,83 @@ it.each(['multiSet en vuelo', 'turno'] as const)(
   },
   30000,
 );
+
+// R9-284 — tecla tardia: respaldo sin las claves; « y» en la ventana; la
+// relectura del fin tarda (se retiene) y mientras se teclea « z». Lo
+// retenido («Titulo PRE y») no pisa la tecla posterior al aviso de fin: su
+// autoguardado sigue pendiente y escribe «Titulo PRE y z». (Con lo retenido
+// mostrado en toda pantalla, D2, se perdia « z» si la relectura llegaba
+// antes del autoguardado.)
+it.each(['multiSet en vuelo', 'turno'] as const)(
+  'R9-284: devocional, una tecla entre el aviso de fin y la relectura no se pierde (%s)',
+  async caso => {
+    AS.__INTERNAL_MOCK_STORAGE__[DEVOTIONAL_SAVED_KEY] =
+      serializeSavedDevotionals([entry('PRE-import', '2026-11-01T00:00:00Z')]);
+    AS.__INTERNAL_MOCK_STORAGE__[DEVOTIONAL_DRAFT_KEY] = draft(
+      'Titulo PRE',
+      'nota PRE',
+    );
+    const r = respaldo(false) as unknown as {local: Record<string, string>};
+    r.local = {'@audio_preferences': JSON.stringify({playbackSpeed: 1})};
+    const nombre = (s: ReturnType<typeof render>) =>
+      s.getByPlaceholderText(translations.es.devotionalBuilder.namePlaceholder);
+    const teclea = async (s: ReturnType<typeof render>, extra: string) => {
+      await act(async () => {
+        const n = nombre(s);
+        fireEvent.changeText(n, n.props.value + extra);
+      });
+    };
+    const s1 = render(<DevotionalBuilderScreen />);
+    await vueltas();
+    await espera(700);
+    const g = puerta();
+    let store: Promise<void> | null = null;
+    const turno = jest.spyOn(prepAccount, 'prepMultiSet');
+    if (caso === 'multiSet en vuelo') retenerRespaldo = g.p;
+    else {
+      store = prepAccount.prepWrite(Promise.resolve('@prep_notes'), () => g.p);
+      await vueltas(1);
+    }
+    const imp = importBackup(r as unknown as BackupPayload);
+    if (caso === 'multiSet en vuelo') {
+      for (let i = 0; i < 40 && !respaldoPedido; i++) await tick();
+    } else {
+      for (let i = 0; i < 40 && turno.mock.calls.length === 0; i++)
+        await tick();
+    }
+    turno.mockRestore();
+    traza.push('edita');
+    await teclea(s1, ' y');
+    await espera(900);
+    const lect = puerta();
+    lecturaRetenida = {key: DEVOTIONAL_DRAFT_KEY, p: lect.p};
+    g.abrir();
+    await act(async () => {
+      await store;
+      await imp;
+    });
+    await vueltas(2);
+    await teclea(s1, ' z');
+    await espera(50);
+    lect.abrir();
+    await vueltas(6);
+    await espera(900);
+    const fin = {
+      disco: parseDevotionalDraft(disco(DEVOTIONAL_DRAFT_KEY))?.title ?? 'null',
+      pantalla: String(nombre(s1).props.value),
+    };
+    s1.unmount();
+    expect({
+      ventana: traza.filter(p => /^(edita|pide-respaldo)$/.test(p)).join(' > '),
+      retenida: traza.includes('pide-lectura-retenida'),
+      fin,
+    }).toEqual({
+      // CONTROL: la ventana del caso, y la relectura del fin se retuvo.
+      ventana:
+        caso === 'turno' ? 'edita > pide-respaldo' : 'pide-respaldo > edita',
+      retenida: true,
+      fin: {disco: 'Titulo PRE y z', pantalla: 'Titulo PRE y z'},
+    });
+  },
+  30000,
+);

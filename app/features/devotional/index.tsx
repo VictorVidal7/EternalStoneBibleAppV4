@@ -119,6 +119,8 @@ const devotionalHold: {
 interface DevotionalRelease {
   saved: SavedDevotional[] | null;
   draft: DevotionalDraft | null;
+  // `draft` is the form held, not a restored one.
+  held: boolean;
 }
 
 // The draft key as this app last read (outside a hold) or wrote it: a
@@ -178,7 +180,11 @@ function releaseDevotional(): Promise<DevotionalRelease> {
       devotionalHold.draft = null;
       devotionalHold.release = null;
       if (holding) devotionalHold.ended += 1;
-      const result: DevotionalRelease = {saved: null, draft: null};
+      const result: DevotionalRelease = {
+        saved: null,
+        draft: null,
+        held: false,
+      };
       if (saved.ok) {
         result.saved = shares.reduce(
           (list, bundle) => addSavedDevotional(list, bundle),
@@ -205,7 +211,10 @@ function releaseDevotional(): Promise<DevotionalRelease> {
           writeDraft(skipped);
           // Two screens open (stacked): the other one shows it too, or its
           // next autosave writes its own form over what was typed here.
-          if (isDraftWorthSaving(skipped)) result.draft = skipped;
+          if (isDraftWorthSaving(skipped)) {
+            result.draft = skipped;
+            result.held = true;
+          }
         }
       }
       return result;
@@ -342,9 +351,12 @@ export default function DevotionalBuilderScreen() {
       subscribeBackupRestored(() => {
         if (devotionalHold.on) debouncedSaveDraft.flush();
         else debouncedSaveDraft.cancel();
-        void releaseDevotional().then(({saved, draft}) => {
+        void releaseDevotional().then(({saved, draft, held}) => {
           if (saved) setSavedList(saved);
           if (!draft) return;
+          // R9-284 — the form held does not replace an edit made on this
+          // screen after the end notice (its autosave is still pending).
+          if (held && debouncedSaveDraft.isPending()) return;
           setTitle(draft.title);
           setStartDate(draft.startDate);
           setDays(draft.days);
