@@ -643,7 +643,10 @@ export async function forgetSessionAccount(): Promise<void> {
  * have had the extras. So it links there too, but only once that is known:
  * if nothing has been read yet in this process (lastKnownUnlocked `null`),
  * the customer is read first, and if that read fails it does not link (as
- * before; a later linkUser or the next cold start does, linkSessionAccountAtStart).
+ * before). The next cold start links it after a read
+ * (linkSessionAccountAtStart); a linkUser before that links it WITHOUT one,
+ * so with N and nothing read B does not fire and the extras paid as the
+ * anonymous id stay off until «Restaurar» (as before; revD's H2).
  * Not configured, or no answer from isAnonymous(): nothing. And nothing
  * if the last logIn asked for is already this uid (an auth event for the
  * link did reach linkUser first). Whatever it decides, this uid is now the
@@ -944,8 +947,12 @@ async function retryPendingLink(Purchases: PurchasesStatic): Promise<void> {
  * network and no cache, R9-594) and nothing else answered, it is read once
  * more here; if that fails too, the account is NOT linked in this process
  * (nothing is noted: a logIn on a `$RCAnonymousID` is never noted,
- * notePendingLink). The next cold start tries again, and so does a linkUser
- * of an auth event. With the SDK on another account there is no read: B
+ * notePendingLink). The next cold start tries again, reading first. A
+ * linkUser before that (another auth event, a gift code's relink) links
+ * WITHOUT reading: with nothing read, B does not fire, and with N whoever
+ * paid as the anonymous id is left without the extras until «Restaurar» (as
+ * before P1; the gap stays open on that path, revD's H2). With the SDK on
+ * another account there is no read: B
  * cannot fire there, and a logIn that fails is noted and retried before any
  * purchase (notePendingLink, settleSessionLink).
  *
