@@ -13,7 +13,7 @@
  * more redundant path to the same place. Victor confirmed dropping it.
  */
 
-import {useState} from 'react';
+import {useRef, useState} from 'react';
 import {
   View,
   StyleSheet,
@@ -73,7 +73,15 @@ export default function FunctionalidadesSettings() {
     },
   ];
 
+  // R9-775 (familia de R9-474) — the modal stays tappable while it slides
+  // shut, and `router.push` is a PUSH: a double tap on a row stacked two
+  // screens (two devotionals, whose drafts then overwrote each other). One
+  // navigation per opening of the modal: set on the tap, cleared only when
+  // the entry card opens the modal again — the only way back to these rows.
+  const navigatingRef = useRef(false);
   const handlePress = (route: FunctionalidadRoute) => {
+    if (navigatingRef.current) return;
+    navigatingRef.current = true;
     haptics.tap();
     setModalVisible(false);
     router.push(route);
@@ -144,6 +152,7 @@ export default function FunctionalidadesSettings() {
         ]}
         onPress={() => {
           haptics.tap();
+          navigatingRef.current = false;
           setModalVisible(true);
         }}
         accessibilityRole="button"
