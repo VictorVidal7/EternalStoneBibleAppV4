@@ -1031,3 +1031,69 @@ it.each(['multiSet en vuelo', 'turno'] as const)(
   },
   30000,
 );
+
+// R9-284 (D1 del revisor) — dos devocionales montados; el primero se cierra
+// ANTES del respaldo; el que queda reenvia en la ventana (el respaldo trae
+// los enviados). Cada pantalla se suscribe al aviso de inicio con su propio
+// oyente: si las dos usaran la misma referencia, el conjunto de oyentes la
+// guardaria una vez y el desmontaje de la primera la borraria para la otra,
+// y no habria retencion (en vuelo se perdia RESTAURADO-1; con el turno, el
+// reenvio).
+it.each(['multiSet en vuelo', 'turno'] as const)(
+  'R9-284: devocional, dos pantallas, la primera se cierra antes del respaldo y la otra reenvia (%s)',
+  async caso => {
+    AS.__INTERNAL_MOCK_STORAGE__[DEVOTIONAL_SAVED_KEY] =
+      serializeSavedDevotionals([entry('PRE-import', '2026-11-01T00:00:00Z')]);
+    AS.__INTERNAL_MOCK_STORAGE__[DEVOTIONAL_DRAFT_KEY] = draft(
+      'Titulo PRE',
+      'nota PRE',
+    );
+    const s1 = render(<DevotionalBuilderScreen />);
+    const s2 = render(<DevotionalBuilderScreen />);
+    await vueltas();
+    await espera(700);
+    s1.unmount();
+    const g = puerta();
+    let store: Promise<void> | null = null;
+    const turno = jest.spyOn(prepAccount, 'prepMultiSet');
+    if (caso === 'multiSet en vuelo') retenerRespaldo = g.p;
+    else {
+      store = prepAccount.prepWrite(Promise.resolve('@prep_notes'), () => g.p);
+      await vueltas(1);
+    }
+    const imp = importBackup(respaldo(false));
+    if (caso === 'multiSet en vuelo') {
+      for (let i = 0; i < 40 && !respaldoPedido; i++) await tick();
+    } else {
+      for (let i = 0; i < 40 && turno.mock.calls.length === 0; i++)
+        await tick();
+    }
+    turno.mockRestore();
+    traza.push('edita');
+    await act(async () => {
+      fireEvent.press(
+        s2.getAllByLabelText(translations.es.devotionalBuilder.resend)[0],
+      );
+    });
+    await espera(900);
+    g.abrir();
+    await act(async () => {
+      await store;
+      await imp;
+    });
+    await vueltas(6);
+    await espera(900);
+    const enviados = titulosVuelve();
+    s2.unmount();
+    expect({
+      ventana: traza.filter(p => /^(edita|pide-respaldo)$/.test(p)).join(' > '),
+      enviados,
+    }).toEqual({
+      // CONTROL: la ventana del caso.
+      ventana:
+        caso === 'turno' ? 'edita > pide-respaldo' : 'pide-respaldo > edita',
+      enviados: 'PRE-import*nuevo,RESTAURADO-1',
+    });
+  },
+  30000,
+);

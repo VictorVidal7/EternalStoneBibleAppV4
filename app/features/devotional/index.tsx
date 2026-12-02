@@ -304,7 +304,9 @@ export default function DevotionalBuilderScreen() {
   }, []);
 
   // R9-284 — writes are held while a backup writes (see `devotionalHold`).
-  useEffect(() => subscribeBackupRestoring(holdDevotional), []);
+  // Its own listener per screen: the listener set keeps one shared
+  // reference once, and closing one screen would drop it for the other.
+  useEffect(() => subscribeBackupRestoring(() => holdDevotional()), []);
 
   // Autosave the draft shortly after typing/editing stops — the same
   // debounce-then-flush-on-unmount discipline used for prep notes (Sprint
