@@ -5993,6 +5993,28 @@ describe('R9-135 P1 — initialize() enlaza a la cuenta en sesion (sobre la opci
       expect(getLastKnownEntitlement()).toBe(true);
     });
 
+    // Revisor revD (S202, ronda 2), mutante M4: la sesion y requestedUid se
+    // releen tras la lectura de P2.
+    it('M4 — si la cuenta cierra sesion mientras P2 lee, no se la enlaza: la compra del anonimo que sigue no va a esa cuenta', async () => {
+      const w = world(ANON);
+      sdk.getCustomerInfo.mockRejectedValueOnce(offline);
+      await coldStart(null); // nada leido en este proceso
+      let answerRead: (v: Info) => void = () => undefined;
+      sdk.getCustomerInfo.mockImplementationOnce(
+        () => new Promise<Info>(res => (answerRead = res)),
+      );
+      const link = linkUpgradedUser('qdly');
+      await settle();
+      await forgetSessionAccount(); // sale con la lectura en vuelo
+      answerRead(inactive);
+      await link;
+      await settle();
+
+      await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+      expect(w.charges).toEqual([ANON]);
+      expect(sdk.logIn).not.toHaveBeenCalled();
+    });
+
     it('el hueco: si la lectura de P2 tambien cae, no enlaza (como antes) ni anota nada', async () => {
       const w = world(ANON, {[ANON]: active});
       w.storeHolds = true;
