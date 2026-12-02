@@ -10030,6 +10030,106 @@ describe('R9-124 — un `removed` de la query filtrada no es un borrado', () => 
     });
   }
 
+  // R9-782 (revS2 #4, sonda C) — keepMine en el viejo: su subida reenviada
+  // deja en el nuevo la marca de R9-161 (`noteOwnWrite`), y el aviso la
+  // borra. Despues, un conflicto NUEVO del mismo doc en el nuevo: keepTheirs
+  // alli no sube nada (la nube ya tiene «lo suyo»).
+  it('R9-782 (revS2): tras resolver en el viejo, un conflicto nuevo del mismo doc en el nuevo no hereda la marca de R9-161: keepTheirs no sube nada', async () => {
+    const uid = 'uid-782-marca';
+    const {fx, viejo, nuevo, vaciar} = await dosMotores(uid);
+    await viejo.resolveConflict('test__doc-c', 'keepMine');
+    await vaciar();
+    const mio = fx.localStore.get('doc-c')!;
+    const R4 = {value: 'suyo4', updatedAt: (mio.updatedAt as number) + 5000};
+    write(uid, 'doc-c', R4);
+    await settle();
+    const conflicto = suyaDe(nuevo);
+    mockDocSets.length = 0;
+    await nuevo.resolveConflict('test__doc-c', 'keepTheirs');
+    await vaciar();
+
+    // Sin borrar la marca en el aviso, keepTheirs subia «suyo4» re-sellada.
+    expect({
+      conflicto, // CONTROL
+      sube: mockDocSets
+        .filter(s => s.id === 'doc-c')
+        .map(s => (s.data as Data).value),
+      local: fx.localStore.get('doc-c')?.value,
+      nube: await nubeDe(uid, 'doc-c'),
+    }).toEqual({conflicto: ['suyo4'], sube: [], local: 'suyo4', nube: 'suyo4'});
+    viejo.stop();
+    nuevo.stop();
+  });
+
+  // R9-782 (revS2 #3, sonda D) — la cola del nuevo sin marca: W no pudo
+  // subir desde el nuevo ANTES de que llegara R; los dos detectan el
+  // conflicto. keepTheirs en el viejo tiene que subir «lo suyo»: W sube
+  // despues.
+  it('R9-782 (revS2): con la escritura del nuevo en su cola desde antes del conflicto, keepTheirs en el viejo sube «lo suyo»: el telefono y la nube quedan iguales', async () => {
+    const uid = 'uid-782-cola';
+    const T = Date.now() - HOUR;
+    await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+    await AsyncStorage.setItem(cursorStorageKey('test', uid), String(T));
+    const fx = makeAdapter({getMaterialFields: () => ['value']});
+    const viejo = new SyncEngine();
+    viejo.register(fx.adapter);
+    viejo.revive();
+    await viejo.start(uid);
+    await settle();
+    const coll = mockCollections.get(`users/${uid}/test`) as unknown as {
+      onSnapshot: jest.Mock;
+    };
+    const idxViejo = coll.onSnapshot.mock.calls.length - 1;
+    const nuevo = new SyncEngine();
+    nuevo.register(fx.adapter);
+    nuevo.revive();
+    await nuevo.start(uid);
+    await settle();
+    const W = {value: 'lo mio', updatedAt: T + 60_000};
+    fx.localStore.set('doc-c', W as unknown as SyncEntity<TestEntity>);
+    mockSetShouldFail = true;
+    nuevo.queueWrite('test', 'doc-c', W);
+    await settle();
+    mockSetShouldFail = false;
+    const R = {value: 'lo suyo', updatedAt: T + 65_000};
+    write(uid, 'doc-c', R);
+    entregarA(uid, idxViejo, 'doc-c', R);
+    await settle();
+    const antes = {
+      viejo: suyaDe(viejo),
+      nuevo: suyaDe(nuevo),
+      colaNuevo: nuevo
+        .__getQueueForTests()
+        .map(q => (q.data as {value?: string}).value),
+    };
+    await viejo.resolveConflict('test__doc-c', 'keepTheirs');
+    const now = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now + 31_000);
+    try {
+      for (let i = 0; i < 3; i++) {
+        await viejo.__flushForTests();
+        await nuevo.__flushForTests();
+        await settle();
+      }
+    } finally {
+      clock.mockRestore();
+    }
+
+    // Sin mirar la cola del nuevo, keepTheirs no subia nada, y W subia
+    // despues: el telefono en «lo suyo» y la nube en «lo mio».
+    expect({
+      antes, // CONTROL
+      local: fx.localStore.get('doc-c')?.value,
+      nube: await nubeDe(uid, 'doc-c'),
+    }).toEqual({
+      antes: {viejo: ['lo suyo'], nuevo: ['lo suyo'], colaNuevo: ['lo mio']},
+      local: 'lo suyo',
+      nube: 'lo suyo',
+    });
+    viejo.stop();
+    nuevo.stop();
+  });
+
   it('R9-194: L1 sube, L2 a 10 s queda en cola sin red, y un proceso nuevo arranca sin red: no aparece «L2 contra L1»', async () => {
     const uid = 'uid-194-proceso';
     const T = Date.now() - HOUR;
