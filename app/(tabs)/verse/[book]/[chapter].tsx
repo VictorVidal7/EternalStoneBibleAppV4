@@ -1614,34 +1614,55 @@ export default function VerseReadingScreen() {
     }
     return `${at.bookId}/${at.chapter}/${audioState.contentVersionId}`;
   }, [audioQueueInfo, audioState.contentVersionId, audioEngineVerses]);
+  // `count: null`: the read failed or gave no count (unknown: a list).
   const [listChapterCount, setListChapterCount] = useState<{
     key: string;
-    count: number;
+    count: number | null;
   } | null>(null);
+  // R9-797 — an unknown count is read again, once at once and then each time
+  // what the reader shows changes (a version switch is when the re-sync asks
+  // `isWholeChapterList`); without it one failed read left a plan day of this
+  // chapter as a list for good: its voice stayed in the old version under the
+  // new text. No timer, and no loop: a failure while the reader shows the
+  // same thing does not change this key.
+  const listCountRetry =
+    listChapterCount?.key === listChapterKey && listChapterCount.count === null
+      ? `${displayedLocation?.bookId}/${chapterNum}/${selectedVersion.id}`
+      : null;
+  // The key whose count landed (as the state): a retry flipping back to null
+  // on success does not read it again.
+  const listCountLandedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!listChapterKey) return;
+    if (!listChapterKey || listCountLandedRef.current === listChapterKey) {
+      return;
+    }
     let cancelled = false;
     const [bookId, chapter, ...version] = listChapterKey.split('/');
     void (async () => {
+      let count: number | null = null;
       try {
         await bibleDB.initialize();
-        const count = await bibleDB.getChapterVerseCount(
+        const read = await bibleDB.getChapterVerseCount(
           Number(bookId),
           Number(chapter),
           version.join('/'),
         );
-        if (!cancelled) setListChapterCount({key: listChapterKey, count});
+        if (Number.isInteger(read) && read > 0) count = read;
       } catch {
-        // Unknown: the list stays a list.
+        // Unknown: the list stays a list until the retry above.
+      }
+      if (!cancelled) {
+        listCountLandedRef.current = count === null ? null : listChapterKey;
+        setListChapterCount({key: listChapterKey, count});
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [listChapterKey]);
+  }, [listChapterKey, listCountRetry]);
   const listSourceCount =
     listChapterCount && listChapterCount.key === listChapterKey
-      ? listChapterCount.count
+      ? (listChapterCount.count ?? undefined)
       : undefined;
   // R9-772 — what the reader shows (`displayKey` below) that has not landed
   // yet, and the last one seen (null at mount: a mount lands too).
