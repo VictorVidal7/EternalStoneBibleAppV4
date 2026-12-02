@@ -2615,6 +2615,13 @@ export default function VerseReadingScreen() {
     );
   }
 
+  // R9-798 — the reader's play/pause buttons (header and toolbar) read a
+  // verse being started (speak sent, onStart not back: ~1-2 s on a slow TTS)
+  // as playing, like the mini player: «Pausa», and a tap pauses. They said
+  // «Escuchar» meanwhile, against the mini's «Pausar audio», and a tap
+  // reloaded the chapter and spoke the same verse again.
+  const audioPlayingOrStarting = audioState.isPlaying || audioState.isLoading;
+
   return (
     <>
       {readerStatusBar}
@@ -2627,7 +2634,7 @@ export default function VerseReadingScreen() {
             <View style={styles.headerButtons}>
               <TouchableOpacity
                 onPress={() => {
-                  if (audioState.isPlaying) {
+                  if (audioPlayingOrStarting) {
                     pause();
                   } else {
                     startAudioPlayback();
@@ -2635,16 +2642,16 @@ export default function VerseReadingScreen() {
                 }}
                 style={[
                   styles.headerButton,
-                  audioState.isPlaying && {
+                  audioPlayingOrStarting && {
                     backgroundColor: staticColors.glassWhite20,
                   },
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel={
-                  audioState.isPlaying ? t.verse.pause : t.verse.audio
+                  audioPlayingOrStarting ? t.verse.pause : t.verse.audio
                 }>
                 <Ionicons
-                  name={audioState.isPlaying ? 'pause' : 'play'}
+                  name={audioPlayingOrStarting ? 'pause' : 'play'}
                   size={24}
                   color="#FFFFFF"
                 />
@@ -2783,22 +2790,22 @@ export default function VerseReadingScreen() {
           <TouchableOpacity
             style={[
               styles.toolbarButton,
-              audioState.isPlaying && {
+              audioPlayingOrStarting && {
                 backgroundColor: effectiveColors.primary + '20',
               },
             ]}
             onPress={() => {
-              if (audioState.isPlaying) {
+              if (audioPlayingOrStarting) {
                 pause();
               } else {
                 startAudioPlayback();
               }
             }}>
             <Ionicons
-              name={audioState.isPlaying ? 'pause' : 'play'}
+              name={audioPlayingOrStarting ? 'pause' : 'play'}
               size={22}
               color={
-                audioState.isPlaying
+                audioPlayingOrStarting
                   ? effectiveColors.primary
                   : effectiveColors.text
               }
@@ -2808,7 +2815,7 @@ export default function VerseReadingScreen() {
                 styles.toolbarButtonText,
                 {color: effectiveColors.textSecondary},
               ]}>
-              {audioState.isPlaying ? t.verse.pause : t.verse.audio}
+              {audioPlayingOrStarting ? t.verse.pause : t.verse.audio}
             </Text>
           </TouchableOpacity>
 
