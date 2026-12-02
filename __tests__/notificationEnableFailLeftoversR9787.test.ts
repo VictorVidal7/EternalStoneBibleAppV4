@@ -261,6 +261,78 @@ describe('R9-787 — a refresh with the switch OFF clears that type', () => {
 });
 
 /**
+ * R9-795 (S202, dN4) — a repeated ON (the switch already saved ON) that
+ * failed half-way left the switch ON with nothing scheduled; the next refresh
+ * brought the window back while the screen kept showing OFF (the screen's
+ * real paths: remounted with an ON in flight, or its read at mount failed;
+ * measured in S202-sondas/dN4-sonda-pantalla). A failed ON now saves OFF.
+ * Service level: through the screen, jest fails the test on the toggle
+ * handler's unhandled rejection.
+ */
+describe('R9-795 — a failed repeated ON leaves the switch OFF', () => {
+  it.each(TYPES)(
+    '%s: ON saved, a second ON fails at its call #5: switch not ON, a refresh schedules nothing',
+    async (type, enabledKey, turnOn, refresh) => {
+      await expect(turnOn()).resolves.toBe(true);
+      expect(await AsyncStorage.getItem(enabledKey)).toBe('true');
+      expect(ofType(type).length).toBeGreaterThanOrEqual(13);
+      mockFailOnCall = mockScheduleCalls + 5;
+      await expect(turnOn()).rejects.toThrow('native scheduling failed');
+      expect(await AsyncStorage.getItem(enabledKey)).not.toBe('true');
+      expect(ofType(type)).toHaveLength(0);
+      const calls = mockScheduleCalls;
+      await refresh();
+      await drainQueues();
+      expect(mockScheduleCalls).toBe(calls);
+      expect(ofType(type)).toHaveLength(0);
+    },
+  );
+
+  it.each(TYPES)(
+    '%s: two overlapping ONs, the second fails at its call #5: switch not ON, a refresh schedules nothing',
+    async (type, enabledKey, turnOn, refresh) => {
+      // One whole window of this type, now (13 or 14 by the hour).
+      await turnOn();
+      const windowCalls = mockScheduleCalls;
+      mockStore.clear();
+      mockScheduleCalls = 0;
+      await AsyncStorage.clear();
+      mockFailOnCall = windowCalls + 5;
+      const first = turnOn();
+      const second = turnOn();
+      await expect(first).resolves.toBe(true);
+      await expect(second).rejects.toThrow('native scheduling failed');
+      await drainQueues();
+      expect(await AsyncStorage.getItem(enabledKey)).not.toBe('true');
+      expect(ofType(type)).toHaveLength(0);
+      await refresh();
+      await drainQueues();
+      expect(ofType(type)).toHaveLength(0);
+    },
+  );
+
+  it.each(TYPES)(
+    '%s: the write of OFF also fails: the ON still rejects with its own error and cancels',
+    async (type, enabledKey, turnOn) => {
+      await expect(turnOn()).resolves.toBe(true);
+      mockFailOnCall = mockScheduleCalls + 5;
+      const setItem = AsyncStorage.setItem as jest.Mock;
+      const realSetItem = setItem.getMockImplementation()!;
+      setItem.mockImplementation(async () => {
+        throw new Error('storage write failed');
+      });
+      try {
+        await expect(turnOn()).rejects.toThrow('native scheduling failed');
+      } finally {
+        setItem.mockImplementation(realSetItem);
+      }
+      expect(ofType(type)).toHaveLength(0);
+      expect(await AsyncStorage.getItem(enabledKey)).toBe('true');
+    },
+  );
+});
+
+/**
  * R9-788 (S201, revN2) — the refresh's task re-reads the switch inside the
  * type's queue (scheduleRefreshInQueue). Through the getter, a failed read
  * there looked like OFF and cancelled the window of someone with the switch
