@@ -684,7 +684,14 @@ it('R9-761 P1b: una edición que llega al motor del árbol desmontado con el nue
   second.unmount();
 });
 
-it('R9-761 (revS #1): el árbol nuevo encola, lee la cola y se desmonta con el viejo montado: la edición del viejo llega al disco sin sacar la del nuevo, y el viejo la sube', async () => {
+async function queuedKeys(): Promise<string[]> {
+  const raw = (await AsyncStorage.getItem(QUEUE_KEY)) ?? '[]';
+  return (JSON.parse(raw) as Array<{uid: string; id: string}>).map(
+    q => `${q.uid}:${q.id}`,
+  );
+}
+
+it('R9-761 (revQ): no se reenvía al motor del árbol nuevo ya desmontado: con el viejo pasado a Beto, su edición no queda en disco a nombre de Ana', async () => {
   const pushed: string[] = [];
   mockSet = id => {
     pushed.push(id);
@@ -695,29 +702,188 @@ it('R9-761 (revS #1): el árbol nuevo encola, lee la cola y se desmonta con el v
   await settle();
   const oldEngine = app.engine!;
   engines.push(oldEngine);
-  const {second, newEngine} = await secondTreeQueuesWrite();
+  // El árbol nuevo (Ana) lee la cola y se desmonta: es el lector más nuevo,
+  // parado, con el dueño que leyó en su `start(ANA)`.
+  const {second} = await secondTreeQueuesWrite();
   second.unmount();
   await settle();
-  // MemoryDeckContext: el `engine` de `useSyncEngine()` del árbol viejo.
+  await act(async () => {
+    await app.auth!.signOut();
+  });
+  await authEvent(null);
+  await settle();
+  await AsyncStorage.setItem('@sync_first_push_done:beto-uid', '2');
+  await authEvent({uid: 'beto-uid', isAnonymous: false});
+  await settle();
+  const oldUid = oldEngine.getActiveUid(); // CONTROL
   act(() => {
-    oldEngine.queueWrite('favorites', 'fav-del-viejo', {
-      id: 'fav-del-viejo',
-      updatedAt: 9000,
+    oldEngine.queueWrite('favorites', 'fav-de-beto', {
+      id: 'fav-de-beto',
+      updatedAt: 9500,
     });
   });
   await settle();
-  // Pre-fix: disco [fav-nueva]: la edición del viejo quedaba en su memoria
-  // (subía con red; sin red, una muerte la perdía).
-  expect({
-    distintos: newEngine !== oldEngine,
-    disk: await queuedIds(),
-    pushedByOld: pushed.filter(id => id === 'fav-del-viejo').length,
-  }).toEqual({
-    distintos: true,
-    disk: ['fav-nueva', 'fav-del-viejo'],
-    pushedByOld: 1,
+  const disk = await queuedKeys();
+  const pushedByBeto = pushed.filter(id => id === 'fav-de-beto').length;
+  // Y sin sesión (Beto cerró): el motor desmontado daba la edición al dueño
+  // que leyó en su `start(ANA)`.
+  await act(async () => {
+    await app.auth!.signOut();
+  });
+  await authEvent(null);
+  await settle();
+  act(() => {
+    oldEngine.queueWrite('favorites', 'fav-sin-sesion', {
+      id: 'fav-sin-sesion',
+      updatedAt: 9550,
+    });
+  });
+  await settle();
+  const diskSinSesion = await queuedKeys();
+  first.unmount();
+  await settle();
+  // El arranque siguiente de Ana.
+  pushed.length = 0;
+  mockSet = async id => {
+    pushed.push(id);
+  };
+  const next = new SyncEngine();
+  engines.push(next);
+  await act(async () => {
+    await next.start(ANA);
+  });
+  await settle();
+  // Reenviada al desmontado, quedaba `ana-uid:fav-de-beto` en disco, y el
+  // arranque de Ana la subía a su nube.
+  expect({oldUid, disk, pushedByBeto, diskSinSesion, anaSube: pushed}).toEqual({
+    oldUid: 'beto-uid',
+    disk: ['ana-uid:fav-nueva'],
+    pushedByBeto: 1,
+    diskSinSesion: ['ana-uid:fav-nueva'],
+    anaSube: ['fav-nueva'],
+  });
+});
+
+it('R9-761 (revQ): una edición sin sesión que espera al dueño no se reenvía tarde: no pisa una edición más nueva del mismo doc en el motor nuevo', async () => {
+  mockSet = () => new Promise<void>(() => {});
+  await AsyncStorage.setItem('@local_store_owner_uid', ANA);
+  // Arranque en frío sin sesión: el motor viejo nunca arrancó.
+  const ana = mockCurrentUser;
+  mockCurrentUser = null;
+  const first = render(fullTree());
+  await settle();
+  const oldEngine = app.engine!;
+  engines.push(oldEngine);
+  mockAuthListeners.length = 0;
+  // W1 al viejo: lee el dueño (`loadStoreOwner`) y espera.
+  const owner = holdNextRead('@local_store_owner_uid:claiming');
+  act(() => {
+    oldEngine.queueWrite('favorites', 'fav-x', {id: 'fav-x', updatedAt: 6000});
+  });
+  await settle();
+  const second = render(fullTree());
+  await authEvent(ana);
+  await settle();
+  const newEngine = app.engine!;
+  engines.push(newEngine);
+  // W2, más nueva, al motor nuevo.
+  act(() => {
+    newEngine.queueWrite('favorites', 'fav-x', {id: 'fav-x', updatedAt: 9000});
+  });
+  await settle();
+  const issued = owner.issued; // CONTROL
+  await act(async () => {
+    owner.release();
+  });
+  await settle();
+  const raw = (await AsyncStorage.getItem(QUEUE_KEY)) ?? '[]';
+  const fx = (
+    JSON.parse(raw) as Array<{id: string; data: {updatedAt: number}}>
+  ).filter(q => q.id === 'fav-x');
+  // Reenviada al volver el dueño, W1 reemplazaba a W2 en la cola: 6000.
+  expect({issued, disk: fx.map(q => q.data.updatedAt)}).toEqual({
+    issued: true,
+    disk: [9000],
   });
   first.unmount();
+  second.unmount();
+});
+
+it('R9-761 (revQ): con los dos árboles montados y la misma cuenta, la edición al viejo sube una vez (la sube el nuevo)', async () => {
+  const pushed: string[] = [];
+  mockSet = async id => {
+    pushed.push(id);
+  };
+  const first = render(fullTree());
+  await authEvent(mockCurrentUser);
+  await settle();
+  const oldEngine = app.engine!;
+  engines.push(oldEngine);
+  const second = render(fullTree());
+  await authEvent(mockCurrentUser);
+  await settle();
+  const newEngine = app.engine!;
+  engines.push(newEngine);
+  act(() => {
+    oldEngine.queueWrite('favorites', 'fav-dos', {
+      id: 'fav-dos',
+      updatedAt: 9700,
+    });
+  });
+  await settle();
+  // Reenviada y guardada también en el viejo, subía dos veces.
+  expect({
+    distintos: newEngine !== oldEngine, // CONTROL
+    sube: pushed.filter(id => id === 'fav-dos').length,
+    disk: await queuedIds(),
+  }).toEqual({distintos: true, sube: 1, disk: []});
+  first.unmount();
+  second.unmount();
+});
+
+it('R9-761 (revQ): no se reenvía al motor nuevo montado si el viejo tiene la sesión de otra cuenta', async () => {
+  const pushed: string[] = [];
+  mockSet = id => {
+    pushed.push(id);
+    return new Promise<void>(() => {});
+  };
+  const first = render(fullTree());
+  await authEvent(mockCurrentUser);
+  await settle();
+  const oldEngine = app.engine!;
+  engines.push(oldEngine);
+  // Solo el árbol nuevo oye el arranque con Ana; el viejo, después, el de
+  // Beto.
+  const oldListeners = mockAuthListeners.splice(0);
+  const {second, newEngine} = await secondTreeQueuesWrite();
+  await AsyncStorage.setItem('@sync_first_push_done:beto-uid', '2');
+  await act(async () => {
+    oldListeners.forEach(l => l({uid: 'beto-uid', isAnonymous: false}));
+  });
+  await settle();
+  const control = {
+    oldUid: oldEngine.getActiveUid(),
+    newUid: newEngine.getActiveUid(),
+  };
+  act(() => {
+    oldEngine.queueWrite('favorites', 'fav-de-beto', {
+      id: 'fav-de-beto',
+      updatedAt: 9600,
+    });
+  });
+  await settle();
+  // Reenviada, quedaba en la cola de Ana: `ana-uid:fav-de-beto`.
+  expect({
+    control,
+    disk: await queuedKeys(),
+    pushedByBeto: pushed.filter(id => id === 'fav-de-beto').length,
+  }).toEqual({
+    control: {oldUid: 'beto-uid', newUid: ANA},
+    disk: ['ana-uid:fav-nueva'],
+    pushedByBeto: 1,
+  });
+  first.unmount();
+  second.unmount();
 });
 
 it('R9-761: el lector se anota cuando la lectura de la cola SALE: una edición al viejo mientras la lectura del nuevo está en camino llega al disco', async () => {
@@ -757,57 +923,6 @@ it('R9-761: el lector se anota cuando la lectura de la cola SALE: una edición a
   expect({issued, disk: await queuedIds()}).toEqual({
     issued: true,
     disk: ['fav-ventana', 'fav-despues'],
-  });
-  first.unmount();
-  second.unmount();
-});
-
-it('R9-761: una edición sin sesión que espera al dueño del almacén mientras el motor nuevo lee la cola llega al disco', async () => {
-  mockSet = () => new Promise<void>(() => {});
-  await AsyncStorage.setItem('@local_store_owner_uid', ANA);
-  // Arranque en frío sin sesión: el motor viejo nunca arrancó.
-  const ana = mockCurrentUser;
-  mockCurrentUser = null;
-  const first = render(fullTree());
-  await settle();
-  const oldEngine = app.engine!;
-  engines.push(oldEngine);
-  mockAuthListeners.length = 0;
-  // El viejo lee el dueño (`loadStoreOwner`) y la escritura espera.
-  const owner = holdNextRead('@local_store_owner_uid:claiming');
-  act(() => {
-    oldEngine.queueWrite('favorites', 'fav-sin-sesion', {
-      id: 'fav-sin-sesion',
-      updatedAt: 6000,
-    });
-    // `queueWrites` (el pliegue de las notas) espera en la misma cadena.
-    oldEngine.queueWrites([
-      {
-        collection: 'favorites',
-        id: 'fav-lote',
-        data: {id: 'fav-lote', updatedAt: 6100},
-      },
-    ]);
-  });
-  await settle();
-  const second = render(fullTree());
-  await authEvent(ana);
-  await settle();
-  const newEngine = app.engine!;
-  engines.push(newEngine);
-  const control = {
-    issued: owner.issued,
-    newUid: newEngine.getActiveUid(),
-    distintos: newEngine !== oldEngine,
-  };
-  await act(async () => {
-    owner.release();
-  });
-  await settle();
-  // Pre-fix: la escritura aplazada entraba en la cola del viejo, callado.
-  expect({control, disk: await queuedIds()}).toEqual({
-    control: {issued: true, newUid: ANA, distintos: true},
-    disk: ['fav-sin-sesion', 'fav-lote'],
   });
   first.unmount();
   second.unmount();

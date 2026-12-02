@@ -97,7 +97,7 @@ export const SyncEngineProvider: React.FC<SyncEngineProviderProps> = ({
       // at its mount) and stays. This one still writes the queue until the
       // newer engine read the disk (in its `start()`, once auth has a user);
       // after that it writes nothing, and a write that reaches it goes to
-      // that engine (see `SyncEngine.mounted`).
+      // that engine while it is mounted (see `SyncEngine.mounted`).
       const superseded = getSyncEngine() !== engine;
       engine.dispose();
       if (!superseded) setSyncEngine(null);

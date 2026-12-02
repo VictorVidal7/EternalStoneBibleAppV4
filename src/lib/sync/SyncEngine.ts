@@ -639,11 +639,14 @@ export class SyncEngine {
    * in this engine's memory (P1b). An engine created and never mounted (a
    * render React threw away) neither reads nor stops anyone. A write that
    * reaches this engine after the newer one read the disk goes to that one
-   * (see `forwardWrites`). The limit: what this engine held in memory and had
-   * not written yet when the newer one read the disk (a write of the queue
-   * that waited for an unreadable queue read again) stays in its memory
-   * only; its row is kept on the device, and the cloud gets it when that doc
-   * is written again.
+   * while it is mounted (see `forwardWrites`). The limit: what stays here
+   * then stays in this engine's memory only: a write the newer engine does
+   * not take (its provider unmounted, or this engine has another account's
+   * session), one deferred for the owner of the store, and what this engine
+   * had not written yet when the newer one read the disk (a write of the
+   * queue that waited for an unreadable queue read again). Its row is kept
+   * on the device; the cloud gets it from this engine if it is started and
+   * online, or when that doc is written again.
    */
   private mounted = false;
   private queueReadIssued = false;
@@ -1463,8 +1466,8 @@ export class SyncEngine {
    * (each write was issued as the queue changed); a push of it the server
    * takes late is pushed again by the next engine, the same payload. A write
    * that reaches this engine after the newer one read the disk (a caller that
-   * captured it before an await) goes to that one (see `forwardWrites`); the
-   * limit is in `mounted`. `stop()` writes the own stamps and marks it holds
+   * captured it before an await) goes to that one while it is mounted (see
+   * `forwardWrites`); the limit is in `mounted`. `stop()` writes the own stamps and marks it holds
    * by the same rule: once the newer engine read the disk they are lost, as
    * this write would go over its queue.
    */
@@ -1502,22 +1505,31 @@ export class SyncEngine {
 
   /**
    * R9-761 — a write that reaches this engine once a newer one writes the
-   * queue (see `mounted`) is that engine's: queued there, it goes to disk
-   * with its queue, and up with its flush (a caller that captured this engine
-   * before an await, its provider unmounted or not). Returns whether this
-   * engine keeps the entry too: only while it is mounted and the newer one is
-   * not (its tree mounted, read the disk and unmounted: it holds the entry on
-   * disk, stopped, and this engine, still started, pushes it now). The
-   * pushed entry stays on disk then, and the next start pushes it again, the
-   * same payload.
+   * queue (see `mounted`) is that engine's, while that engine is mounted:
+   * queued there, it goes to disk with its queue and up with its flush (a
+   * caller that captured this engine before an await, its provider unmounted
+   * or not). Not when this engine has a session of another account: the
+   * write is that account's. Not to an engine whose provider unmounted: it
+   * is stopped, and with no session it gives the write to the owner it read
+   * at its last start, maybe another account by now. Returns whether this
+   * engine keeps the write: then it stays in its memory, and goes up only
+   * from there. Only when the write is asked: one deferred for the owner
+   * (see `enqueue`) stays here, its order with the writes of the newer
+   * engine unknown.
    */
   private forwardWrites(
     entries: ReadonlyArray<[string, string, SyncEntity<object>]>,
   ): boolean {
     const writer = this.queueWriter();
-    if (!writer) return true;
+    if (
+      !writer ||
+      writer.disposed ||
+      (this.uid !== null && this.uid !== writer.uid)
+    ) {
+      return true;
+    }
     writer.queueEntries(entries);
-    return writer.disposed && !this.disposed;
+    return false;
   }
 
   /**
@@ -1592,7 +1604,6 @@ export class SyncEngine {
   private queueEntries(
     entries: ReadonlyArray<[string, string, SyncEntity<object>]>,
   ): void {
-    const forwarded = this.queueWriter() !== null;
     if (!this.forwardWrites(entries)) return;
     const uid = this.uid;
     const queuedAt = Date.now();
@@ -1606,9 +1617,7 @@ export class SyncEngine {
     this.ownerChain = this.ownerChain
       .then(async () => {
         const owner = uid ?? (await this.loadStoreOwner());
-        // R9-761 — a newer engine may write the queue by now.
-        const keep = forwarded || this.forwardWrites(entries);
-        if (keep && owner) void this.queueAllFor(owner, entries, queuedAt);
+        if (owner) void this.queueAllFor(owner, entries, queuedAt);
       })
       .catch(err => {
         logger.warn('SyncEngine: writes with no session were not queued', {
@@ -1819,7 +1828,6 @@ export class SyncEngine {
    */
   private enqueue(collection: string, id: string, data: SyncEntity<object>) {
     // R9-761 — see `forwardWrites`.
-    const forwarded = this.queueWriter() !== null;
     if (!this.forwardWrites([[collection, id, data]])) return;
     const uid = this.uid;
     const queuedAt = Date.now();
@@ -1831,9 +1839,7 @@ export class SyncEngine {
     this.ownerChain = this.ownerChain
       .then(async () => {
         const owner = uid ?? (await this.loadStoreOwner());
-        // R9-761 — a newer engine may write the queue by now.
-        const keep = forwarded || this.forwardWrites([[collection, id, data]]);
-        if (keep && owner) this.queueFor(owner, collection, id, data, queuedAt);
+        if (owner) this.queueFor(owner, collection, id, data, queuedAt);
       })
       .catch(err => {
         logger.warn('SyncEngine: a write with no session was not queued', {
