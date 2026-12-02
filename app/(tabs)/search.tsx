@@ -19,7 +19,10 @@ import {LinearGradient} from 'expo-linear-gradient';
 import {useDebouncedCallback} from 'use-debounce';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import bibleDB from '@lib/database';
-import {subscribeBackupRestored} from '@lib/backup/restoreSignal';
+import {
+  subscribeBackupRestored,
+  subscribeBackupRestoring,
+} from '@lib/backup/restoreSignal';
 import {BibleVerse} from '@/types/bible';
 import {useTheme, ThemeColors} from '@hooks/useTheme';
 import {centeredMaxWidth} from '@/styles/responsive';
@@ -53,6 +56,20 @@ const SEARCH_RESULT_LIMIT = 200;
 // Capped at 8 to keep the empty-state screen tidy.
 const SEARCH_HISTORY_KEY = '@bible_search_history';
 const MAX_SEARCH_HISTORY = 8;
+
+/** The stored list, or null if missing or corrupt (a UX nicety, not data). */
+function parseSearchHistory(raw: string | null): string[] | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+    return parsed
+      .filter((x): x is string => typeof x === 'string')
+      .slice(0, MAX_SEARCH_HISTORY);
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Create themed styles for the search screen
@@ -378,59 +395,108 @@ export default function SearchScreen() {
   const loadHistory = useCallback(() => {
     AsyncStorage.getItem(SEARCH_HISTORY_KEY)
       .then(raw => {
-        if (!raw) return;
-        try {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) {
-            setSearchHistory(
-              parsed
-                .filter((x): x is string => typeof x === 'string')
-                .slice(0, MAX_SEARCH_HISTORY),
-            );
-          }
-        } catch {
-          // Ignore corrupted history — it's a UX nicety, not critical data.
-        }
+        const list = parseSearchHistory(raw);
+        if (list) setSearchHistory(list);
       })
       .catch(() => undefined);
   }, []);
   useEffect(() => {
     loadHistory();
   }, [loadHistory]);
-  useEffect(() => subscribeBackupRestored(loadHistory), [loadHistory]);
 
-  const persistHistory = useCallback((next: string[]) => {
-    setSearchHistory(next);
-    AsyncStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(next)).catch(
-      () => undefined,
-    );
-  }, []);
+  // R9-284 — from the moment a backup is about to write until the signal's
+  // re-read lands, no change writes (as the memory deck does, R9-278): the
+  // list held here could run after the backup's `multiSet` and be read back
+  // over the restored one, or (the Mesa has the turn) run before it and be
+  // erased. Each change meanwhile is kept, and laid over what the re-read
+  // finds.
+  const holdingRef = useRef(false);
+  const heldRef = useRef<Array<(list: string[]) => string[]>>([]);
+  useEffect(
+    () =>
+      subscribeBackupRestoring(() => {
+        holdingRef.current = true;
+      }),
+    [],
+  );
+  useEffect(
+    () =>
+      subscribeBackupRestored(() => {
+        if (!holdingRef.current) {
+          loadHistory();
+          return;
+        }
+        AsyncStorage.getItem(SEARCH_HISTORY_KEY)
+          .then(
+            raw => ({ok: true as const, raw}),
+            () => ({ok: false as const, raw: null}),
+          )
+          .then(({ok, raw}) => {
+            holdingRef.current = false;
+            const held = heldRef.current;
+            heldRef.current = [];
+            // An unread disk is not written over: the changes are dropped.
+            if (!ok) return;
+            const read = parseSearchHistory(raw);
+            if (held.length === 0) {
+              if (read) setSearchHistory(read);
+              return;
+            }
+            const next = held.reduce(
+              (list, change) => change(list),
+              read ?? [],
+            );
+            setSearchHistory(next);
+            AsyncStorage.setItem(
+              SEARCH_HISTORY_KEY,
+              JSON.stringify(next),
+            ).catch(() => undefined);
+          });
+      }),
+    [loadHistory],
+  );
 
-  // Add a query to recent searches: dedupe (case-insensitive), trim, MRU order.
-  const recordSearch = useCallback((rawQuery: string) => {
-    const query = rawQuery.trim();
-    if (query.length < 3) return;
+  // Every change to the list goes through here (held during a backup).
+  const applyHistory = useCallback((change: (list: string[]) => string[]) => {
+    const held = holdingRef.current;
+    if (held) heldRef.current.push(change);
     setSearchHistory(prev => {
-      const lower = query.toLowerCase();
-      const filtered = prev.filter(q => q.toLowerCase() !== lower);
-      const next = [query, ...filtered].slice(0, MAX_SEARCH_HISTORY);
-      AsyncStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(next)).catch(
-        () => undefined,
-      );
+      const next = change(prev);
+      if (!held) {
+        AsyncStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(next)).catch(
+          () => undefined,
+        );
+      }
       return next;
     });
   }, []);
 
+  // Add a query to recent searches: dedupe (case-insensitive), trim, MRU order.
+  const recordSearch = useCallback(
+    (rawQuery: string) => {
+      const query = rawQuery.trim();
+      if (query.length < 3) return;
+      const lower = query.toLowerCase();
+      applyHistory(prev =>
+        [query, ...prev.filter(q => q.toLowerCase() !== lower)].slice(
+          0,
+          MAX_SEARCH_HISTORY,
+        ),
+      );
+    },
+    [applyHistory],
+  );
+
   const removeHistoryEntry = useCallback(
     (query: string) => {
-      persistHistory(searchHistory.filter(q => q !== query));
+      applyHistory(prev => prev.filter(q => q !== query));
     },
-    [searchHistory, persistHistory],
+    [applyHistory],
   );
 
   const clearHistory = useCallback(() => {
-    persistHistory([]);
-  }, [persistHistory]);
+    applyHistory(() => []);
+  }, [applyHistory]);
 
   // R9-430 — which search the list belongs to. Each search (typed, or redone
   // for a new version) takes a new id; an answer, or a «Cargar más» page,

@@ -62,7 +62,10 @@ import {reconcileSleepTimer} from '../lib/sleepTimer';
 import {shouldReplayVerse} from '../lib/verseRepeat';
 import {useBibleVersionOptional} from '@hooks/useBibleVersion';
 import {usePremiumOptional} from '../../../context/PremiumContext';
-import {subscribeBackupRestored} from '@lib/backup/restoreSignal';
+import {
+  subscribeBackupRestored,
+  subscribeBackupRestoring,
+} from '@lib/backup/restoreSignal';
 
 // ==================== INITIAL STATE ====================
 
@@ -351,6 +354,15 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
   // R9-607, S167 — the tail of the `savePreferences` queue (see there).
   const prefsSaveQueue = useRef<Promise<void>>(Promise.resolve());
 
+  // R9-284 — from the moment a backup is about to write until its reload
+  // reads the disk, no save writes (as the memory deck does, R9-278). A save
+  // whose read ran before the backup's `multiSet` wrote the object from
+  // before over what was restored (its reload read it back); one with the
+  // Mesa's turn taken ran before it and was erased. Each held save's fields
+  // wait here, and the reload lays them over what it reads.
+  const prefsHoldingRef = useRef(false);
+  const prefsHeldRef = useRef<Partial<AudioPreferences>>({});
+
   useEffect(() => {
     loadPreferences();
   }, []);
@@ -360,6 +372,13 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
   // continuous playback and reader follow in memory until a restart.
   useEffect(
     () => subscribeBackupRestored(() => void loadPreferences(true)),
+    [],
+  );
+  useEffect(
+    () =>
+      subscribeBackupRestoring(() => {
+        prefsHoldingRef.current = true;
+      }),
     [],
   );
 
@@ -421,12 +440,24 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
     };
   }, []);
 
+  // R9-284 — the backup's reload ends the hold: what was saved meanwhile
+  // goes over what it read, on screen and (through the queue) on disk.
+  const releaseHeldPreferences = (): Partial<AudioPreferences> => {
+    prefsHoldingRef.current = false;
+    const held = prefsHeldRef.current;
+    prefsHeldRef.current = {};
+    if (Object.keys(held).length > 0) void savePreferences(held);
+    return held;
+  };
+
   const loadPreferences = async (afterRestore = false) => {
     const seq = prefsPickSeq.current;
     try {
       const stored = await AsyncStorage.getItem(AUDIO_STORAGE_KEYS.preferences);
+      const held = afterRestore ? releaseHeldPreferences() : {};
       if (seq !== prefsPickSeq.current) return;
-      const prefs = readStoredPreferences(stored);
+      const read = readStoredPreferences(stored);
+      const prefs = read ? {...read, ...held} : null;
       if (prefs) {
         // What this device had pinned before the restored file lands.
         const held = stateRef.current;
@@ -511,6 +542,8 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
         }
       }
     } catch (error) {
+      // R9-284 — a reload that could not read still ends the hold.
+      if (afterRestore && prefsHoldingRef.current) releaseHeldPreferences();
       // Defaults already cover a failed load — warn, don't LogBox-toast.
       logger.warn('Error loading audio preferences', {error: String(error)});
     }
@@ -531,6 +564,11 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
         autoAdvanceChapter: true,
       };
 
+      // R9-284 — a backup is writing: the reload decides (see there).
+      if (prefsHoldingRef.current) {
+        prefsHeldRef.current = {...prefsHeldRef.current, ...prefs};
+        return;
+      }
       const updated = {...currentPrefs, ...prefs};
       await AsyncStorage.setItem(
         AUDIO_STORAGE_KEYS.preferences,

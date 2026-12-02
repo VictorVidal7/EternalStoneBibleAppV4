@@ -64,11 +64,8 @@ import {
   PAUSED_SWIPE_FLASH_MS,
   BOOKMARK_PIN_FLASH_MS,
 } from '../lib/miniPlayerGestures';
-import {addAudioBookmark, createAudioBookmark} from '../lib/audioBookmarks';
-import {
-  getAudioBookmarks,
-  saveAudioBookmarks,
-} from '../lib/audioBookmarksStore';
+import {createAudioBookmark} from '../lib/audioBookmarks';
+import {subscribeBackupRestoring} from '@lib/backup/restoreSignal';
 import {shouldPromptForSpainVoice} from '../lib/narrationVoice';
 import {openTtsSettings} from '../lib/openTtsSettings';
 import {
@@ -85,7 +82,11 @@ import {VerseScrubber} from './VerseScrubber';
 import {AudioWaveform} from './AudioWaveform';
 import {AudioSpeedSelector} from './AudioSpeedSelector';
 import {SleepTimerModal} from './SleepTimerModal';
-import {AudioQueueSheet} from './AudioQueueSheet';
+import {
+  AudioQueueSheet,
+  holdAudioBookmarks,
+  pinStoredAudioBookmark,
+} from './AudioQueueSheet';
 import {VoiceSelector} from './VoiceSelector';
 import {FeatureGuideModal} from '@components/FeatureGuideModal';
 import {getFeatureGuideContent} from '@lib/onboarding/featureGuides';
@@ -309,14 +310,16 @@ export const MiniAudioPlayer: React.FC<MiniAudioPlayerProps> = ({
     },
     [],
   );
+  // R9-284 — the pin writes the WHOLE stored list: held like the queue
+  // sheet's taps while a backup writes (one hold for both, `bookmarksHold`).
+  useEffect(() => subscribeBackupRestoring(() => holdAudioBookmarks()), []);
   const handleLongPressBookmark = useCallback(async () => {
     const verse = currentVerse;
     if (!verse) return;
     const created = createAudioBookmark(verse, Date.now());
     if (!created) return;
     haptics.success();
-    const stored = await getAudioBookmarks();
-    await saveAudioBookmarks(addAudioBookmark(stored, created));
+    await pinStoredAudioBookmark(created);
     const info = getBookByName(verse.book);
     const localizedBook = info
       ? language === 'en'
