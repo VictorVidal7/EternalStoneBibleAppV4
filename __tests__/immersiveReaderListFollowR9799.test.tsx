@@ -404,9 +404,17 @@ describe('R9-799 — «Auto» on: the list does not pull the immersive back', ()
     const buttons = r.getAllByLabelText(t.verse.pause);
     fireEvent.press(buttons[buttons.length - 1]);
   };
-  const autoStep = async (r: Screen) => {
-    await wait(3400);
-    await settle(r);
+  /**
+   * Wait for «Auto» to bring the counter to `target` (one step is 3 s plus
+   * the 300 ms transition; under load it runs late, so no fixed wait).
+   */
+  const autoReaches = async (r: Screen, target: string) => {
+    const deadline = Date.now() + 10000;
+    while (immersiveAt(r) !== target && Date.now() < deadline) {
+      await wait(50);
+      await settle(r);
+    }
+    expect(immersiveAt(r)).toBe(target);
   };
 
   it('revA Q2: «Auto» reaches 18/36; 3:17 sounding leaves it on 18/36 (not back to 17)', async () => {
@@ -415,9 +423,8 @@ describe('R9-799 — «Auto» on: the list does not pull the immersive back', ()
     await openImmersive(r);
     expect(immersiveAt(r)).toBe('16 / 36');
     autoOn(r);
-    await autoStep(r);
-    await autoStep(r);
-    expect(immersiveAt(r)).toBe('18 / 36');
+    await autoReaches(r, '17 / 36');
+    await autoReaches(r, '18 / 36');
 
     await nextVerseSounds(r);
     expect(engineRef()).toBe('Juan 3:17');
@@ -433,8 +440,7 @@ describe('R9-799 — «Auto» on: the list does not pull the immersive back', ()
     await playQueue(r, [juan(16), juan(20)], 0, 'playlist');
     await openImmersive(r);
     autoOn(r);
-    await autoStep(r);
-    expect(immersiveAt(r)).toBe('17 / 36');
+    await autoReaches(r, '17 / 36');
 
     await autoOff(r);
     await settle(r);
