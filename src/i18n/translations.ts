@@ -1684,7 +1684,7 @@ export const translations = {
         'matthew-28-6':
           '«No está aquí, pues ha resucitado.» La tumba vacía lo cambia todo: Cristo vive, y en Él la muerte ha sido vencida.',
         'matthew-28-19':
-          'El Señor resucitado envía a hacer discípulos de todas las naciones. Toda la misión de la iglesia brota de su autoridad y de su promesa: «Yo estoy con vosotros todos los días».',
+          'El Señor resucitado envía a hacer discípulos de todas las naciones. Toda la misión de la iglesia brota de su autoridad y de su promesa: «yo estoy con vosotros todos los días».',
         'luke-1-37':
           '«Nada hay imposible para Dios.» Se dijo del nacimiento de Jesús: Dios mismo entró en el mundo como hombre. El Imposible se hizo niño.',
         'luke-19-10':
@@ -1738,7 +1738,7 @@ export const translations = {
         'galatians-6-14':
           '«Lejos esté de mí gloriarme, sino en la cruz de nuestro Señor Jesucristo.» Lo único digno de jactancia es lo que Cristo hizo por nosotros.',
         'ephesians-1-7':
-          '«En quien tenemos redención por su sangre, el perdón de pecados.» El perdón no es barato ni automático: costó la sangre del Hijo.',
+          '«Tenemos redención por su sangre, el perdón de pecados.» El perdón no es barato ni automático: costó la sangre del Hijo.',
         'ephesians-2-8':
           '«Por gracia sois salvos por medio de la fe... es don de Dios.» La salvación es regalo, de principio a fin obra de Cristo.',
         'philippians-2-9':
@@ -1848,7 +1848,7 @@ export const translations = {
         'isaiah-64-8':
           '«Nosotros barro, y tú el que nos formaste.» En Cristo somos nueva creación: el Alfarero rehace en su Hijo lo que el pecado quebró.',
         'jeremiah-33-3':
-          '«Clama a mí, y yo te responderé.» Jesús ensancha esa promesa: «todo lo que pidiereis al Padre en mi nombre, os lo dará».',
+          '«Clama a mí, y yo te responderé.» Jesús ensancha esa promesa: todo lo que pidiereis al Padre en mi nombre, os lo dará.',
         'nahum-1-7':
           '«Jehová es bueno, fortaleza en el día de la angustia.» Esa fortaleza es Cristo, en quien tenemos paz en medio de la aflicción: «yo he vencido al mundo».',
         'matthew-5-14':
@@ -1868,7 +1868,7 @@ export const translations = {
         'romans-8-31':
           '«Si Dios es por nosotros, ¿quién contra nosotros?» La prueba de que Dios está de nuestro lado es que entregó a su propio Hijo por nosotros.',
         'romans-8-38':
-          '«Ni lo presente ni lo por venir... nos podrá separar del amor de Dios, que es en Cristo Jesús.» El amor que nos sostiene no es una idea: tiene nombre, Cristo Jesús.',
+          '«Ni lo presente, ni lo por venir... nos podrá separar del amor de Dios, que es en Cristo Jesús.» El amor que nos sostiene no es una idea: tiene nombre, Cristo Jesús.',
         'romans-12-2':
           '«Transformaos por medio de la renovación de vuestro entendimiento.» Esa transformación es ser conformados a la imagen de su Hijo: llegar a parecernos a Cristo.',
         'romans-15-13':
@@ -1900,7 +1900,7 @@ export const translations = {
         '1john-4-8':
           '«Dios es amor.» No lo sabemos por una definición, sino por un hecho: «en esto se mostró el amor de Dios... en que Dios envió a su Hijo» para que vivamos por Él.',
         'deuteronomy-31-8':
-          '«Jehová va delante de ti; él estará contigo, no te dejará, ni te desamparará.» Esa promesa tiene rostro en Jesús, el Emanuel —Dios con nosotros— que dijo: «Yo estoy con vosotros todos los días».',
+          '«Jehová va delante de ti; él estará contigo, no te dejará, ni te desamparará.» Esa promesa tiene rostro en Jesús, el Emanuel —Dios con nosotros— que dijo: «yo estoy con vosotros todos los días».',
         'nehemiah-8-10':
           '«El gozo de Jehová es vuestra fuerza.» Ese gozo se hizo nuestro en Cristo: «estas cosas os he hablado, para que mi gozo esté en vosotros, y vuestro gozo sea cumplido».',
         'psalms-30-5':
@@ -1922,7 +1922,7 @@ export const translations = {
         'matthew-5-16':
           '«Alumbre vuestra luz delante de los hombres.» Solo brillamos porque reflejamos a Aquel que dijo: «Yo soy la luz del mundo»; nuestra luz es Cristo en nosotros.',
         'matthew-7-7':
-          '«Pedid, y se os dará.» Jesús nos enseña a pedir y nos da acceso al Padre: «...en mi nombre; pedid, y recibiréis, para que vuestro gozo sea cumplido».',
+          '«Pedid, y se os dará.» Jesús nos enseña a pedir y nos da acceso al Padre: «pedid, y recibiréis».',
         'romans-12-12':
           '«Gozosos en la esperanza.» Nuestra esperanza no es una idea, sino una Persona: «Cristo en vosotros, la esperanza de gloria».',
         '1corinthians-13-4':
@@ -1934,7 +1934,7 @@ export const translations = {
         '2corinthians-9-7':
           '«Dios ama al dador alegre.» Damos con alegría porque primero recibimos: «¡Gracias a Dios por su don inefable!»: Cristo, el Regalo que lo dio todo.',
         'galatians-6-9':
-          '«No nos cansemos, pues, de hacer bien.» Miramos a Jesús, que sufrió la cruz «para que vuestro ánimo no se canse hasta desmayar»: Él no se cansó de amarnos.',
+          '«No nos cansemos, pues, de hacer bien.» Miramos a Jesús, que sufrió la cruz: Él no se cansó de amarnos.',
         'philippians-4-6':
           '«Por nada estéis afanosos... sean conocidas vuestras peticiones delante de Dios.» Y la paz que entonces guarda el corazón es «en Cristo Jesús»: la oración nos lleva a su paz.',
         'philippians-4-7':
@@ -1942,7 +1942,7 @@ export const translations = {
         'colossians-3-2':
           '«Poned la mira en las cosas de arriba.» Allí está el corazón del creyente, «donde está Cristo sentado a la diestra de Dios».',
         'colossians-3-15':
-          '«La paz de Cristo gobierne en vuestros corazones.» No es una calma cualquiera: es la paz que Él compró y reparte, gobernando como Señor en su pueblo.',
+          'La paz de Cristo gobierne en vuestros corazones. No es una calma cualquiera: es la paz que Él compró y reparte, gobernando como Señor en su pueblo.',
         'colossians-3-23':
           '«Todo lo que hagáis, hacedlo de corazón, como para el Señor.» Porque en realidad servimos a Cristo: hasta el trabajo más sencillo se vuelve adoración a Él.',
         '2timothy-3-16':
@@ -2026,7 +2026,7 @@ export const translations = {
         'psalms-121-1':
           '«Alzaré mis ojos a los montes; ¿De dónde vendrá mi socorro?» El socorro tiene nombre: «el Señor es mi ayudador; no temeré», porque Cristo está con los suyos.',
         'psalms-143-8':
-          '«Hazme oír por la mañana tu misericordia... el camino por donde ande.» Esa misericordia se mostró en la cruz: «siendo aún pecadores, Cristo murió por nosotros».',
+          '«Hazme oír por la mañana tu misericordia... Hazme saber el camino por donde ande.» Esa misericordia se mostró en la cruz: «siendo aún pecadores, Cristo murió por nosotros».',
         'proverbs-4-23':
           '«Sobre toda cosa guardada, guarda tu corazón; Porque de él mana la vida.» La fuente de vida que el corazón necesita es Cristo: «de su interior correrán ríos de agua viva», dijo Jesús del Espíritu.',
         'proverbs-16-3':
@@ -2846,7 +2846,7 @@ export const translations = {
         },
         'ps-118-26': {
           label: 'Bendito el que viene',
-          note: 'Bendito el que viene en el nombre del Señor; así lo aclamaron al entrar en Jerusalén: «¡Hosanna al Hijo de David!».',
+          note: 'Bendito el que viene en el nombre del Señor; así lo aclamaron al entrar en Jerusalén: «¡Hosanna!».',
         },
         'ps-8-2': {
           label: 'La alabanza de los niños',
@@ -4843,7 +4843,7 @@ export const translations = {
           'Entra montado en pollino: El Rey vendría humilde, montado en un pollino; así entró Jesús a Jerusalén entre aclamaciones.',
           'Mi siervo escogido: He aquí mi siervo, mi escogido en quien mi alma tiene contentamiento; Mateo lo aplica al Señor Jesús, manso y humilde.',
           'Llevó nuestras dolencias: Él llevó nuestras enfermedades y sufrió nuestros dolores; así describe Mateo sus sanidades, anticipo de la cruz.',
-          'La piedra rechazada: La piedra que desecharon los edificadores vino a ser cabeza del ángulo: Cristo, rechazado y exaltado. · Bendito el que viene: Bendito el que viene en el nombre del Señor; así lo aclamaron al entrar en Jerusalén: «¡Hosanna al Hijo de David!».',
+          'La piedra rechazada: La piedra que desecharon los edificadores vino a ser cabeza del ángulo: Cristo, rechazado y exaltado. · Bendito el que viene: Bendito el que viene en el nombre del Señor; así lo aclamaron al entrar en Jerusalén: «¡Hosanna!».',
           'La alabanza de los niños: De la boca de los niños afirmaste la alabanza; Jesús lo recordó cuando los pequeños lo aclamaban en el templo.',
           'La piedra angular preciosa: Dios pone en Sion una piedra probada, angular y preciosa; Pedro y Pablo la reconocen en Cristo, fundamento seguro: «el que creyere en él, no será avergonzado».',
           'El celo por la casa de Dios: «Me consumió el celo de tu casa», dice el salmo; sus discípulos lo recordaron cuando Jesús purificó el templo.',
@@ -8558,7 +8558,7 @@ export const translations = {
         'psalms-55-22':
           '"Cast your burden on the LORD and he will sustain you." Peter echoes it pointing to Christ: "casting all your worries on him, because he cares for you."',
         'psalms-103-2':
-          '"Bless the LORD, O my soul... who forgiveth all thine iniquities." That full forgiveness reaches us in Christ, in whom we have redemption through His blood.',
+          '"Praise the LORD, my soul... who forgives all your sins." That full forgiveness reaches us in Christ, in whom we have redemption through His blood.',
         'psalms-118-24':
           '"This is the day that the LORD has made." It is the psalm of the stone the builders rejected, become the head of the corner: Christ, the cause of our joy.',
         'psalms-119-105':
@@ -8570,7 +8570,7 @@ export const translations = {
         'isaiah-64-8':
           '"We are the clay and you our potter." In Christ we are a new creation: the Potter remakes in His Son what sin had broken.',
         'jeremiah-33-3':
-          '"Call to me, and I will answer you." Jesus widens that promise: "whatsoever ye shall ask the Father in my name, he will give it you."',
+          '"Call to me, and I will answer you." Jesus widens that promise: whatever you may ask of the Father in my name, he will give it to you.',
         'nahum-1-7':
           '"The LORD is good, a stronghold in the day of trouble." That stronghold is Christ, in whom we have peace amid affliction: "I have overcome the world."',
         'matthew-5-14':
@@ -8590,7 +8590,7 @@ export const translations = {
         'romans-8-31':
           '"If God is for us, who can be against us?" The proof that God is on our side is that He gave His own Son for us.',
         'romans-8-38':
-          '"Neither things present, nor things to come... shall be able to separate us from the love of God, which is in Christ Jesus." The love that holds us is no idea: its name is Christ Jesus.',
+          '"Nor things present, nor things to come... will be able to separate us from God’s love which is in Christ Jesus." The love that holds us is no idea: its name is Christ Jesus.',
         'romans-12-2':
           '"Be transformed by the renewing of your mind." That transformation is being conformed to the image of His Son: growing to look like Christ.',
         'romans-15-13':
@@ -8644,7 +8644,7 @@ export const translations = {
         'matthew-5-16':
           '"Let your light shine before men." We shine only by reflecting the One who said, "I am the light of the world"; our light is Christ within us.',
         'matthew-7-7':
-          '"Ask, and it will be given you." Jesus teaches us to ask and gives us access to the Father: "...in my name. Ask, and you will receive, that your joy may be made full."',
+          '"Ask, and it will be given you." Jesus teaches us to ask and gives us access to the Father: "Ask, and you will receive."',
         'romans-12-12':
           '"Rejoicing in hope." Our hope is not an idea but a Person: "Christ in you, the hope of glory."',
         '1corinthians-13-4':
@@ -8656,7 +8656,7 @@ export const translations = {
         '2corinthians-9-7':
           '"God loves a cheerful giver." We give cheerfully because we first received: "Now thanks be to God for his unspeakable gift!"—Christ, the Gift who gave all.',
         'galatians-6-9':
-          '"Let’s not be weary in doing good." We look to Jesus, who "endured the cross... lest you grow weary and lose heart": He never tired of loving us.',
+          '"Let’s not be weary in doing good." We look to Jesus, who "endured the cross": He never tired of loving us.',
         'philippians-4-6':
           '"In nothing be anxious... let your requests be made known to God." And the peace that then guards the heart is "in Christ Jesus": prayer brings us to His peace.',
         'philippians-4-7':
@@ -8664,7 +8664,7 @@ export const translations = {
         'colossians-3-2':
           '"Set your mind on the things that are above." There the believer’s heart rests, "where Christ is, seated on the right hand of God."',
         'colossians-3-15':
-          '"Let the peace of Christ rule in your hearts." It is no ordinary calm: it is the peace He bought and shares, ruling as Lord among His people.',
+          'Let the peace of Christ rule in your hearts. It is no ordinary calm: it is the peace He bought and shares, ruling as Lord among His people.',
         'colossians-3-23':
           '"Whatever you do, work heartily, as for the Lord." For in truth we serve Christ: even the humblest work becomes worship offered to Him.',
         '2timothy-3-16':
@@ -8686,7 +8686,7 @@ export const translations = {
         '1peter-4-8':
           '"Love covers a multitude of sins." The love that truly covers sin is Christ’s, who "himself bore our sins in his body on the tree."',
         '1peter-5-6':
-          '"Humble yourselves... that he may exalt you in due time." It is the path Jesus walked first: "He humbled Himself... therefore God has highly exalted Him."',
+          '"Humble yourselves... that he may exalt you in due time." It is the path Jesus walked first: "he humbled himself... Therefore God also highly exalted him."',
         '1peter-5-7':
           '"Casting all your worries on him, because he cares for you." The One who cares for you is Christ, who calls: "Come to me... and I will give you rest."',
         '1john-4-18':
@@ -8718,7 +8718,7 @@ export const translations = {
         'psalms-91-1':
           '"He who dwells in the secret place of the Most High." Our safe hiding place is Christ: "your life is hidden with Christ in God."',
         'psalms-100-4':
-          '"Enter into his gates with thanksgiving." We enter the Father\'s presence through one alone: "through him... have our access... to the Father."',
+          '"Enter into his gates with thanksgiving." We enter the Father\'s presence through one alone: "through him we both have our access... to the Father."',
         'psalms-121-2':
           '"My help comes from the LORD, who made heaven and earth." That Maker is Christ: "by him all things were created"; the Creator himself is our help.',
         'proverbs-15-1':
@@ -8736,7 +8736,7 @@ export const translations = {
         '1thessalonians-5-17':
           '"Pray without ceasing." We can, because Christ never ceases to pray: He "lives forever to make intercession" for those who come to God through Him.',
         '2timothy-1-7':
-          '"God didn’t give us a spirit of fear, but of power, love, and self-control." It is the Spirit Christ gives: "the Spirit of adoption" who cries "Abba! Father!" not of fear.',
+          '"God didn’t give us a spirit of fear, but of power, love, and self-control." It is the Spirit Christ gives: "the Spirit of adoption" who cries "Abba, Father," not of fear.',
         'james-4-7':
           '"Resist the devil, and he will flee from you." We stand firm because Christ already won: "the Son of God was revealed: that he might destroy the works of the devil."',
         '1peter-3-15':
@@ -8748,7 +8748,7 @@ export const translations = {
         'psalms-121-1':
           '"I will lift up my eyes to the hills. Where does my help come from?" The help has a name: "the Lord is my helper. I will not fear," for Christ is with His own.',
         'psalms-143-8':
-          '"Cause me to hear your loving kindness in the morning... the way in which I should walk." That love was shown at the cross: "while we were yet sinners, Christ died for us."',
+          '"Cause me to hear your loving kindness in the morning... Cause me to know the way in which I should walk." That love was shown at the cross: "while we were yet sinners, Christ died for us."',
         'proverbs-4-23':
           '"Keep your heart with all diligence, for out of it is the wellspring of life." The spring of life the heart needs is Christ: "from within him will flow rivers of living water," Jesus said of the Spirit.',
         'proverbs-16-3':
@@ -9554,7 +9554,7 @@ export const translations = {
         },
         'ps-118-26': {
           label: 'Blessed is He who comes',
-          note: 'Blessed is He who comes in the name of the Lord; so they hailed Him entering Jerusalem: "Hosanna to the son of David!"',
+          note: 'Blessed is He who comes in the name of the Lord; so they hailed Him entering Jerusalem: "Hosanna!"',
         },
         'ps-8-2': {
           label: 'The praise of children',
@@ -11539,7 +11539,7 @@ export const translations = {
           'Riding on a donkey: The King would come humble, riding on a colt; so Jesus entered Jerusalem amid praises.',
           'My chosen servant: Behold My servant, My chosen in whom My soul delights; Matthew applies it to the Lord Jesus, gentle and humble.',
           'He bore our sicknesses: He took up our infirmities and bore our diseases; so Matthew describes His healings, a foretaste of the cross.',
-          'The rejected stone: The stone the builders rejected became the cornerstone: Christ, rejected and exalted. · Blessed is He who comes: Blessed is He who comes in the name of the Lord; so they hailed Him entering Jerusalem: "Hosanna to the son of David!"',
+          'The rejected stone: The stone the builders rejected became the cornerstone: Christ, rejected and exalted. · Blessed is He who comes: Blessed is He who comes in the name of the Lord; so they hailed Him entering Jerusalem: "Hosanna!"',
           'The praise of children: Out of the mouth of children You ordained praise; Jesus recalled it as the little ones acclaimed Him in the temple.',
           'The precious cornerstone: God lays in Zion a tried, precious cornerstone; Peter and Paul find it in Christ, the sure foundation: "he who believes in him will not be disappointed."',
           'Zeal for God\'s house: "The zeal of your house consumes me," says the psalm; His disciples remembered it when Jesus cleansed the temple.',
