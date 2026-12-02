@@ -112,8 +112,10 @@ describe('KaraokeText', () => {
 });
 
 // R9-794 — with a word lit, the red-letter spans stay red (the reader passes
-// the same spans its body paints). Span edges can fall inside a word (after an
-// opening «, before a closing »,): the cut is the span's, not the word's.
+// the same spans its body paints) around the lit word, which keeps the
+// inherited text ink (red on its tint fell under 4.5:1 on 24 of the 40 reading
+// surfaces). Span edges can fall inside a word (after an opening «, before a
+// closing »,): the cut is the span's, not the word's.
 describe('KaraokeText — red-letter spans with a word lit (R9-794)', () => {
   const SAID = 'Y dijo: «Yo soy el camino», y calló.';
   const RED = {color: '#aa0000'} as const;
@@ -165,27 +167,40 @@ describe('KaraokeText — red-letter spans with a word lit (R9-794)', () => {
     expect(out.all).toBe(SAID);
   });
 
-  it('the first word of the span lit («Yo): red inside the lit word too', () => {
+  it('the first word of the span lit («Yo): the rest red, the lit word in the text ink', () => {
     const out = lit([[open, close + 1]], open);
     expect(out.word).toBe('«Yo');
-    expect(out.wordRed).toEqual(['«Yo']);
-    expect(out.red.join('')).toBe('«Yo soy el camino»');
+    expect(out.wordRed).toEqual([]);
+    expect(out.red).toEqual([' soy el camino»']);
     expect(out.all).toBe(SAID);
   });
 
-  it('a span that starts after the opening « and ends before »,: cut inside the word', () => {
+  it('a word inside the span lit (soy): red on both sides of it', () => {
+    const out = lit([[open, close + 1]], SAID.indexOf('soy'));
+    expect(out.word).toBe('soy');
+    expect(out.wordRed).toEqual([]);
+    expect(out.red).toEqual(['«Yo ', ' el camino»']);
+    expect(out.all).toBe(SAID);
+  });
+
+  it('a span that starts after the opening « and ends before »,: cut where the span is', () => {
     const spans: [number, number][] = [[open + 1, close]];
+    const second = lit(spans, SAID.indexOf('soy'));
+    expect(second.red).toEqual(['Yo ', ' el camino']);
+    expect(second.all).toBe(SAID);
+
+    mockListeners.clear();
     const first = lit(spans, open);
     expect(first.word).toBe('«Yo');
-    expect(first.wordRed).toEqual(['Yo']);
-    expect(first.red.join('')).toBe('Yo soy el camino');
+    expect(first.wordRed).toEqual([]);
+    expect(first.red).toEqual([' soy el camino']);
     expect(first.all).toBe(SAID);
 
     mockListeners.clear();
     const last = lit(spans, SAID.indexOf('camino'));
     expect(last.word).toBe('camino»,');
-    expect(last.wordRed).toEqual(['camino']);
-    expect(last.red.join('')).toBe('Yo soy el camino');
+    expect(last.wordRed).toEqual([]);
+    expect(last.red).toEqual(['Yo soy el ']);
     expect(last.all).toBe(SAID);
   });
 

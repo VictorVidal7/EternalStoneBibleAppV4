@@ -7,6 +7,9 @@
  * before the first word boundary, were red. `KaraokeText` with a word lit
  * painted `verse.text` as three plain runs (before / word / after); the
  * reader's red-letter body (its `children`) only showed with no word lit.
+ * Now the red stays around the lit word; the lit word keeps the verse's text
+ * ink under its highlight (red on the word's tint fell under 4.5:1 on 24 of
+ * the 40 reading surfaces: dL3 probe, S202).
  *
  * Lo REAL: the reader screen, `KaraokeText`, AudioPlayerProvider (the word
  * boundary arrives through expo-speech's `onBoundary`, as on the device),
@@ -348,7 +351,12 @@ function inkIn(row: Node, color: string): string {
     .join('|');
 }
 
-/** The lit karaoke word (the underlined run) in the row. */
+/**
+ * The lit karaoke word (the underlined run) in the row, and whether it keeps
+ * the verse's own ink: no colour of its own and no coloured run inside (red
+ * on the word's tint fell under 4.5:1 on 24 of the 40 reading surfaces; the
+ * text ink there is measured by readerHighlightLinkContrast).
+ */
 function litWord(row: Node): string | null {
   const lit = row.findAll(
     n =>
@@ -356,7 +364,13 @@ function litWord(row: Node): string | null {
       StyleSheet.flatten(n.props.style as TextStyle)?.textDecorationLine ===
         'underline',
   );
-  return lit.length ? flat(lit[0]) : null;
+  if (!lit.length) return null;
+  const inked = lit[0].findAll(
+    n =>
+      n.type === 'Text' &&
+      !!StyleSheet.flatten(n.props.style as TextStyle)?.color,
+  );
+  return inked.length ? `${flat(lit[0])} (inked)` : flat(lit[0]);
 }
 
 /** The text the RVR1960 spans of Juan 3:`verse` mark, joined. */
@@ -364,6 +378,16 @@ const spanText = (verse: number) =>
   (getRedLetterSpans('RVR1960', 43, 3, verse) ?? [])
     .map(([s, e]) => textOf(verse).slice(s, e))
     .join('|');
+
+/** The span text of Juan 3:`verse` outside the lit word [from, to). */
+const redBesides = (verse: number, from: number, to: number) =>
+  (getRedLetterSpans('RVR1960', 43, 3, verse) ?? [])
+    .map(
+      ([s, e]) =>
+        textOf(verse).slice(s, Math.max(s, Math.min(e, from))) +
+        textOf(verse).slice(Math.max(s, to), Math.max(e, to)),
+    )
+    .join('');
 
 const RED = resolveReaderTheme({}, 'system', false).redLetter;
 const SEPIA_RED = resolveReaderTheme({}, 'sepia', false).redLetter;
@@ -383,7 +407,7 @@ describe('R9-794 — the words of Jesus keep their red under the karaoke word', 
     expect(textOf(3).startsWith('Respondió Jesús y le dijo: ')).toBe(true);
   });
 
-  it('Juan 3:11 with «De» lit (the device case): the row stays red, «De» lit', async () => {
+  it('Juan 3:11 with «De» lit (the device case): the rest of the row stays red, «De» lit in the text ink', async () => {
     const r = await voice(11);
     const row = rowOf(r, textOf(11));
     // Before the first boundary: the red-letter body, red whole.
@@ -392,7 +416,7 @@ describe('R9-794 — the words of Jesus keep their red under the karaoke word', 
     boundaryAt(0);
     const lit = rowOf(r, textOf(11));
     expect(litWord(lit)).toBe('De');
-    expect(inkIn(lit, RED).replace(/\|/g, '')).toBe(textOf(11));
+    expect(inkIn(lit, RED)).toBe(textOf(11).slice(2));
     r.unmount();
   });
 
@@ -402,7 +426,7 @@ describe('R9-794 — the words of Jesus keep their red under the karaoke word', 
     ['the first red word (De)', 27, 'De'],
     ['a red word inside (cierto,)', 30, 'cierto,'],
   ])(
-    'Juan 3:3 with %s lit: red from «De cierto» to the span end, as at rest',
+    'Juan 3:3 with %s lit: the span stays red around the lit word, as at rest',
     async (_label, at, word) => {
       const r = await voice(3);
       const atRest = inkIn(rowOf(r, textOf(3)), RED);
@@ -411,7 +435,9 @@ describe('R9-794 — the words of Jesus keep their red under the karaoke word', 
       boundaryAt(at);
       const row = rowOf(r, textOf(3));
       expect(litWord(row)).toBe(word);
-      expect(inkIn(row, RED).replace(/\|/g, '')).toBe(spanText(3));
+      expect(inkIn(row, RED).replace(/\|/g, '')).toBe(
+        redBesides(3, at, at + word.length),
+      );
       r.unmount();
     },
   );
@@ -439,7 +465,7 @@ describe('R9-794 — the words of Jesus keep their red under the karaoke word', 
     boundaryAt(0);
     const row = rowOf(r, textOf(11));
     expect(litWord(row)).toBe('De');
-    expect(inkIn(row, SEPIA_RED).replace(/\|/g, '')).toBe(textOf(11));
+    expect(inkIn(row, SEPIA_RED)).toBe(textOf(11).slice(2));
     r.unmount();
   });
 
@@ -458,7 +484,7 @@ describe('R9-794 — the words of Jesus keep their red under the karaoke word', 
       boundaryAt(0);
       const row = rowOf(r, textOf(11));
       expect(litWord(row)).toBe('De');
-      expect(inkIn(row, RED).replace(/\|/g, '')).toBe(textOf(11));
+      expect(inkIn(row, RED)).toBe(textOf(11).slice(2));
       r.unmount();
     },
   );

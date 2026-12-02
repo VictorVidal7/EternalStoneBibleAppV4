@@ -3475,8 +3475,9 @@ export default function VerseReadingScreen() {
                         barely differs from the row (1.22:1 «system» light,
                         1.44 to 1.47 paper, sepia, musgo).
                         R9-794 — with a word lit the words of Jesus stay red
-                        (the same spans as the body below); a lit word of
-                        Jesus keeps its red ink under the usual highlight. */}
+                        (the same spans as the body below); the lit word
+                        itself keeps the `text` ink measured above (red on
+                        its tint fell under 4.5:1 on 24 of 40 surfaces). */}
                       <KaraokeText
                         text={verse.text}
                         verseIndex={

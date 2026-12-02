@@ -40,7 +40,9 @@ interface KaraokeTextProps {
   /**
    * R9-794 — `[start, end)` offsets into `text` (the words of Jesus) painted
    * with `redLetterStyle` while a word is lit, as `children` paints them
-   * otherwise; a lit word inside keeps them under `wordStyle`.
+   * otherwise. The lit word itself keeps the inherited text ink under
+   * `wordStyle`: red on the word's tint fell under 4.5:1 on 24 of the 40
+   * reading surfaces (night 2.95, crepúsculo 2.89); the text ink holds.
    */
   redLetterSpans?: ReadonlyArray<readonly [number, number]>;
   redLetterStyle?: StyleProp<TextStyle>;
@@ -81,8 +83,8 @@ export const KaraokeText: React.FC<KaraokeTextProps> = ({
   }, [active, boundary, verseIndex, text]);
 
   if (!word) return <>{children ?? text}</>;
-  // `text` from `from` to `to`, cut wherever a red-letter span starts or ends
-  // (also inside the lit word), each red piece in `redLetterStyle`.
+  // `text` from `from` to `to`, cut wherever a red-letter span starts or ends,
+  // each red piece in `redLetterStyle`.
   const paint = (from: number, to: number): React.ReactNode[] => {
     const cuts = new Set([from, to]);
     for (const [s, e] of redLetterSpans ?? []) {
@@ -104,7 +106,7 @@ export const KaraokeText: React.FC<KaraokeTextProps> = ({
   return (
     <>
       {paint(0, word.start)}
-      <Text style={wordStyle}>{paint(word.start, word.end)}</Text>
+      <Text style={wordStyle}>{text.slice(word.start, word.end)}</Text>
       {paint(word.end, text.length)}
     </>
   );
