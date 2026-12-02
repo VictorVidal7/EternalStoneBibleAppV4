@@ -549,6 +549,7 @@ export async function initialize(): Promise<void> {
     if ((await readPendingLinkOnce()) !== null) {
       await retryPendingLink(Purchases);
     }
+    await linkSessionAccountAtStart(Purchases);
   } catch (err) {
     logger.error('offeringService: initialize failed', err as Error, {
       component: 'offeringService',
@@ -586,9 +587,8 @@ export async function isBillingAvailable(): Promise<boolean> {
  * the last uid linked here.
  *
  * Until initialize() has configured the SDK — which, on a cold start, is
- * after AuthContext's first call — it does not log in (R9-135, open: that
- * account is not linked on a cold start; initialize() only retries a pending
- * link of the account in session).
+ * after AuthContext's first call — it does not log in; initialize() links
+ * that account at its end (R9-135 P1, linkSessionAccountAtStart).
  */
 export async function linkUser(uid: string | null): Promise<void> {
   if (!uid) return;
@@ -719,12 +719,12 @@ async function keepAsLinkInFlight(
  * tries again), instead of writing to the customer RevenueCat is still on.
  * Before R9-593 a pending link whose retry failed went on to the store.
  *
- * It asks for no logIn of its own (R9-135, open): it waits for one that
- * linkUser, linkUpgradedUser or a retry already asked for, and retries only
- * what notePendingLink noted. So a logIn that failed on a `$RCAnonymousID`
- * (never noted, never retried) stops only the call that waited for it; with
- * nothing in flight and nothing pending this is `true` without asking
- * anything, as for every account that arrived before initialize().
+ * It asks for no logIn of its own: it waits for one that linkUser,
+ * linkUpgradedUser, initialize() (linkSessionAccountAtStart) or a retry
+ * already asked for, and retries only what notePendingLink noted. So a logIn
+ * that failed on a `$RCAnonymousID` (never noted, never retried) stops only
+ * the call that waited for it; with nothing in flight and nothing pending
+ * this is `true` without asking anything.
  *
  * The callers put a deadline on it (R9-655); once `signal` aborts it asks for
  * nothing more.
@@ -905,6 +905,103 @@ async function notePendingLink(
 async function retryPendingLink(Purchases: PurchasesStatic): Promise<void> {
   if (pendingUid === null || pendingUid !== sessionUid) return;
   await logInAs(Purchases, pendingUid);
+}
+
+/**
+ * R9-135 (P1 of the 146, on top of option B; separate branch, S202) — the
+ * account in session at the end of initialize() is linked if the SDK is not
+ * on its uid. On a cold start AuthContext's linkUser comes before the SDK is
+ * configured and does nothing (R9-135), so an account came back with the SDK
+ * on a `$RCAnonymousID` (its purchases on another device never showed; one
+ * made here stayed on that id) or on ANOTHER account (the root of the 151:
+ * the process died with its logIn out, or its logIn and the disk write both
+ * failed, or it signed in where initialize() never configured the SDK): it
+ * saw that account's extras and bought for it.
+ *
+ * From a `$RCAnonymousID` the logIn may not merge (the 194f, 3B: N); option B
+ * (restoreAfterLogIn) brings the extras back, but only if the anonymous id is
+ * KNOWN to have them (lastKnownUnlocked === true). So with the SDK on one,
+ * the customer must have been read first: if initialize()'s read failed (no
+ * network and no cache, R9-594) and nothing else answered, it is read once
+ * more here; if that fails too, the account is NOT linked in this process
+ * (nothing is noted: a logIn on a `$RCAnonymousID` is never noted,
+ * notePendingLink). The next cold start tries again, and so does a linkUser
+ * of an auth event. With the SDK on another account there is no read: B
+ * cannot fire there, and a logIn that fails is noted and retried before any
+ * purchase (notePendingLink, settleSessionLink).
+ *
+ * Nothing is asked when: nobody (or an anonymous user, R9-119) is in session;
+ * a logIn for that account was already asked in this process (a pending
+ * retry just now, or a linkUser that came after configure); the SDK cannot
+ * say who it is on (as before: no link). The session is read again after
+ * every await (R9-589). It is the link in flight from its first await
+ * (R9-667): a purchase or a restore tapped meanwhile waits for it.
+ */
+async function linkSessionAccountAtStart(
+  Purchases: PurchasesStatic,
+): Promise<void> {
+  const uid = sessionUid;
+  if (uid === null || requestedUid === uid) return;
+  await keepAsLinkInFlight(
+    uid,
+    (async () => {
+      try {
+        const sdkUid = await withTimeout(
+          () => Promise.resolve(Purchases.getAppUserID?.()),
+          STORE_CALL_TIMEOUT_MS,
+          'who the SDK is on',
+        );
+        if (typeof sdkUid !== 'string' || sdkUid === '' || sdkUid === uid) {
+          return true;
+        }
+        if (
+          sdkUid.startsWith(ANONYMOUS_ID_PREFIX) &&
+          !(await knownBeforeLinking(Purchases))
+        ) {
+          return true;
+        }
+        if (sessionUid !== uid || requestedUid === uid) return true;
+        return await requestLogIn(Purchases, uid);
+      } catch (err) {
+        logger.warn('offeringService: linking the account at start failed', {
+          component: 'offeringService',
+          action: 'initialize',
+          error: err,
+        });
+        return true;
+      }
+    })(),
+  );
+}
+
+/**
+ * R9-135 (P1, P2) — whether what the SDK's current customer holds is known
+ * (lastKnownUnlocked not `null`), reading it once if it is not. The read
+ * has the guard of initialize()'s first read (R9-587): an answer that came
+ * in while it was out is newer, and it is not applied over it. Never throws.
+ */
+async function knownBeforeLinking(
+  Purchases: PurchasesStatic,
+): Promise<boolean> {
+  if (lastKnownUnlocked !== null) return true;
+  try {
+    await withTimeout(
+      async () => {
+        const answersBefore = newerAnswers;
+        const info = await Purchases.getCustomerInfo();
+        if (newerAnswers === answersBefore) await handleCustomerInfo(info);
+      },
+      STORE_CALL_TIMEOUT_MS,
+      'read before linking',
+    );
+  } catch (err) {
+    logger.warn('offeringService: the read before linking failed', {
+      component: 'offeringService',
+      action: 'linkUser',
+      error: err,
+    });
+  }
+  return lastKnownUnlocked !== null;
 }
 
 /** The 3 one-time "ofrenda" unlock packages, all granting the same entitlement. */

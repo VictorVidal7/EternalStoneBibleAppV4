@@ -1269,10 +1269,15 @@ describe('R9-666 — el restore tardío de la cuenta que salió no le dice «ya 
   it('lo mismo con el SDK en un $RCAnonymousID (quien SÍ pagó, instalación sin enlazar): la foto pedida como anónimo se descarta, la tienda se pregunta otra vez como ana, y el toque en un monto NO llama a la tienda (revisor D2 de la ola 4, X1)', async () => {
     // Arranque en frío: el SDK sigue en su id anónimo; el listener de auth
     // llega antes de initialize() y el logIn de ana no se pide (R9-135).
+    // R9-135 P1 (S202): initialize() la enlaza al terminar; para llegar a
+    // «ana sin enlazar», el SDK no dice en quien esta y P1 no enlaza.
     __resetForTests();
     __setApiKeyForTests('test-key');
     setSessionAccount('ana');
     await linkUser('ana');
+    (
+      Purchases as unknown as {getAppUserID: jest.Mock}
+    ).getAppUserID.mockRejectedValueOnce(new Error('sin respuesta'));
     await initialize();
     expect(sdk.logIn).not.toHaveBeenCalled();
     const sdkId = Purchases as unknown as {getAppUserID: () => Promise<string>};

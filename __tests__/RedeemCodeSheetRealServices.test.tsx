@@ -155,9 +155,14 @@ beforeEach(async () => {
   global.fetch = jest.fn();
   __setApiKeyForTests('test-key');
   // Arranque en frio: el listener de AuthContext llega antes de que el SDK
-  // este configurado, y ese logIn no se pide (R9-135).
+  // este configurado, y ese logIn no se pide (R9-135). R9-135 P1 (S202):
+  // initialize() enlaza a la cuenta en sesion al terminar; para llegar a
+  // «ana sin enlazar», el SDK no dice en quien esta y P1 no enlaza.
   setSessionAccount('ana');
   await linkUser('ana');
+  (
+    Purchases as unknown as {getAppUserID: jest.Mock}
+  ).getAppUserID.mockRejectedValueOnce(new Error('sin respuesta'));
   await initialize();
 });
 afterEach(() => {
