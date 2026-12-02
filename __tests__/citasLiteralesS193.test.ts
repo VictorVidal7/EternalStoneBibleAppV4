@@ -2181,10 +2181,11 @@ describe('R9-789 — versículos fijos de la interfaz: el literal de RVR1960 (es
   /**
    * S202 dC7 (A12 de revC5): una frase propia de recordatorio no trae ningún
    * rastro de referencia ni de cita: ni dígitos, ni paréntesis, ni comillas
-   * (el apóstrofo entre letras, «God’s», no es comilla).
+   * (« » “ ” " ‘ ’ ' ‹ ›; el apóstrofo entre letras, «God’s» o «God's», no
+   * es comilla).
    */
   const isOwnPhrase = (body: string) =>
-    !/[\d()«»“”"‘’]/u.test(body.replace(/(?<=\p{L})[’'](?=\p{L})/gu, ''));
+    !/[\d()«»“”"‘’'‹›]/u.test(body.replace(/(?<=\p{L})[’'](?=\p{L})/gu, ''));
   const REMINDERS = [
     ['DEVOTION_REMINDER_COPY', DEVOTION_REMINDER_COPY],
     ['PRAYER_REMINDER_COPY', PRAYER_REMINDER_COPY],
@@ -2326,6 +2327,8 @@ describe('R9-789 — versículos fijos de la interfaz: el literal de RVR1960 (es
       'Venid a mí todos los que estáis trabajados (Mateo 11:28)',
       '«Venid a mí todos los que estáis trabajados», dice el Señor.',
       'Venid a mí todos los que estáis trabajados (Mateo 11).',
+      "'Come to me, all you who are tired', says the Lord.",
+      '‹Ask and you will receive› — Jesus.',
     ]) {
       expect([body, REMINDER_CITE.test(body) || isOwnPhrase(body)]).toEqual([
         body,
@@ -2335,6 +2338,7 @@ describe('R9-789 — versículos fijos de la interfaz: el literal de RVR1960 (es
     expect(
       isOwnPhrase('God’s word is near you. Spend a moment with Him.'),
     ).toBe(true);
+    expect(isOwnPhrase("God's word is near you.")).toBe(true);
   });
 
   /**
