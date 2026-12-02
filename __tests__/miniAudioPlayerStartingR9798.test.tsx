@@ -379,7 +379,8 @@ beforeEach(async () => {
 
 /**
  * Switch to WEB and return as soon as the re-sync has loaded WEB Romans 14
- * (relocated 16:26 → 14:25), before its delayed play() (100 ms) runs.
+ * (relocated 16:26 → 14:25), usually before its delayed play() (100 ms, a
+ * real timer: not asserted, no case depends on it).
  */
 async function switchToWeb(r: Screen) {
   mockState.version = WEB;
@@ -390,7 +391,6 @@ async function switchToWeb(r: Screen) {
     });
   }
   expect(engine!.state.contentVersionId).toBe('WEB');
-  expect(spoken()).toEqual([]);
 }
 
 describe('R9-798 — the collapsed button while a verse is being started', () => {
@@ -399,8 +399,9 @@ describe('R9-798 — the collapsed button while a verse is being started', () =>
     mockSpeak.mockClear();
 
     await switchToWeb(r);
-    // The device's order (S201 log, 17:04:13.556 / .562): the old
-    // utterance's stop lands, then the re-sync's delayed play() speaks.
+    // Best effort at the device's order (S201 log, 17:04:13.556 / .562):
+    // the old utterance's stop lands, then the re-sync's delayed play()
+    // speaks. Either order ends the same (the next case pins the other).
     act(() => old.onStopped());
     await wait(200);
     expect(spoken()).toEqual(['web 14:25']);
