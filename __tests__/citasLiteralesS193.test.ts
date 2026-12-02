@@ -702,6 +702,14 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
             },
           ],
           [
+            // S201 dC5 (Victor, 2026-12-02): by subtraction, like the English.
+            'psalms-103-2|es|Bendice, alma mía, a Jehová... quien perdona todas tus iniquidades.',
+            {
+              refs: [[19, 103, 3]],
+              why: 'el segundo trozo es Sal 103:3, el versículo que sigue a la tarjeta (103:2)',
+            },
+          ],
+          [
             'romans-8-38|es|Ni lo presente, ni lo por venir... nos podrá separar del amor de Dios, que es en Cristo Jesús.',
             {
               refs: [[45, 8, 39]],
@@ -745,17 +753,30 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
         );
 
       /**
-       * Not clean under the rule (Victor, 2026-12-01), and left for Victor
-       * (S200 dC4 applied the rest: the neighbour verse in `VECINOS`, the
-       * quote marks taken off `jeremiah-33-3`, `colossians-3-15` and the
-       * Heb 12:3 piece of `galatians-6-9`, WEB in English).
+       * S201, carril dC5 — decisión de Victor (2026-12-02): la base escribe
+       * sin tilde el pronombre «Él» cuando abre el verso («El sana», RVR1960
+       * Sal 147:3). Es un defecto de la base: la cita lleva la tilde.
+       *
+       * La tolerancia es SOLO esa, y estrecha: la palabra entera «Él» de la
+       * cita vale por «El» de la base; en español; en esa dirección (una
+       * cita «El» contra una base «Él» no pasa, ni «él» contra «El»). Ninguna
+       * otra tilde, letra o palabra se normaliza: el resto sigue exacto. Las
+       * citas que pasan solo por ella están fijadas abajo, una por una.
+       *
+       * (La lista `PARA_VICTOR` de la 200 quedó vacía y se fue: su único
+       * caso, `psalms-103-2` en español, se arregló por resta y está en
+       * `VECINOS`.)
        */
-      const PARA_VICTOR: ReadonlyMap<string, string> = new Map([
-        [
-          'psalms-103-2|es|Bendice, alma mía, a Jehová... él es quien perdona todas tus iniquidades.',
-          'el segundo trozo es Sal 103:3, pero la base dice «El es quien» (sin tilde): es la pregunta #10 de revC (literal de la base o tilde), para Victor',
-        ],
-      ]);
+      const elSinTilde = (fragment: string) =>
+        fragment.replace(/(?<![\p{L}\p{N}])Él(?![\p{L}\p{N}])/gu, 'El');
+      const literalEl = (
+        lang: 'es' | 'en',
+        fragment: string,
+        refs: readonly Ref[],
+        opens: boolean,
+      ) =>
+        literal(lang, fragment, refs, opens) ||
+        (lang === 'es' && literal(lang, elSinTilde(fragment), refs, opens));
 
       it('control: lee las notas enteras de las dos lenguas, con la cita cortada por «...» entera', () => {
         const all = cited();
@@ -777,20 +798,80 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
         ]);
       });
 
-      it('control: cada caso para Victor sigue en su nota y sigue sin ser literal (si se arregla, sale de la lista)', () => {
-        const all = cited();
-        for (const key of PARA_VICTOR.keys()) {
-          const found = all.find(
-            c => `${c.id}|${c.lang}|${c.fragment}` === key,
-          );
-          expect([key, found !== undefined]).toEqual([key, true]);
-          if (found) {
-            expect([
-              key,
-              literal(found.lang, found.fragment, found.refs, found.opens),
-            ]).toEqual([key, false]);
-          }
-        }
+      it('control: la tolerancia de «Él» es solo esa palabra, en español y en una dirección; lo demás sigue exacto', () => {
+        const heals: readonly Ref[] = [[19, 147, 3]];
+        const forgives: readonly Ref[] = [[19, 103, 3]];
+        // The seed's defect, measured: if the seed is fixed, this says so.
+        expect(verse('RVR1960', 19, 147, 3)).toMatch(/^El sana /u);
+        expect(verse('RVR1960', 19, 103, 3)).toMatch(/^El es quien /u);
+        const quote = 'Él sana a los quebrantados de corazón.';
+        expect(literal('es', quote, heals, true)).toBe(false);
+        expect(literalEl('es', quote, heals, true)).toBe(true);
+        // Nothing else is folded: another accent, another word, lower case.
+        expect(
+          literalEl(
+            'es',
+            'Él sana a los quebrantados de corazon.',
+            heals,
+            true,
+          ),
+        ).toBe(false);
+        expect(
+          literalEl(
+            'es',
+            'Él sána a los quebrantados de corazón.',
+            heals,
+            true,
+          ),
+        ).toBe(false);
+        expect(
+          literalEl(
+            'es',
+            'él es quien perdona todas tus iniquidades',
+            forgives,
+            false,
+          ),
+        ).toBe(false);
+        // One direction: the seed writes «Él es la Roca» (Dt 32:4) with it.
+        const rock: readonly Ref[] = [[5, 32, 4]];
+        expect(verse('RVR1960', 5, 32, 4)).toMatch(/^Él es la Roca/u);
+        expect(literalEl('es', 'Él es la Roca', rock, true)).toBe(true);
+        expect(literalEl('es', 'El es la Roca', rock, true)).toBe(false);
+        // Spanish only.
+        expect(elSinTilde('Él sana y él venda; Élite')).toBe(
+          'El sana y él venda; Élite',
+        );
+        expect(literalEl('en', quote, heals, true)).toBe(false);
+      });
+
+      it('las citas que pasan solo por la tilde de «Él» son estas, y ninguna más', () => {
+        const onlyByEl = cited()
+          .filter(
+            ({lang, fragment, refs, opens}) =>
+              literalEl(lang, fragment, refs, opens) &&
+              !literal(lang, fragment, refs, opens),
+          )
+          .map(({id, lang, fragment}) => `${id}|${lang}|${fragment}`);
+        expect(onlyByEl).toEqual([
+          // Sal 147:3, base «El sana».
+          'psalms-147-3|es|Él sana a los quebrantados de corazón.',
+        ]);
+      });
+
+      /**
+       * S201 dC5 (Victor, 2026-12-02): `psalms-103-2` in Spanish, by
+       * subtraction — the pronoun the seed writes without its accent («El es
+       * quien») leaves the quote; what stays is the literal of Ps 103:2-3.
+       */
+      it('psalms-103-2 (es): la cita va por resta, sin el pronombre, y es el literal de Sal 103:2-3 sin tolerancia', () => {
+        const quotes = cited().filter(
+          c => c.id === 'psalms-103-2' && c.lang === 'es',
+        );
+        expect(quotes).toHaveLength(1);
+        const [q] = quotes;
+        expect(q.fragment).toMatch(/^Bendice, .*\.\.\. quien perdona /u);
+        expect(q.fragment).not.toMatch(/(?<!\p{L})[ÉEé]l(?!\p{L})/u);
+        expect(literal(q.lang, q.fragment, q.refs, q.opens)).toBe(true);
       });
 
       /**
@@ -861,12 +942,8 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
       it('cada cita es el literal de RVR1960 (es) o WEB (en) de un versículo de su tarjeta', () => {
         const notLiteral = cited()
           .filter(
-            ({id, lang, fragment}) =>
-              !PARA_VICTOR.has(`${id}|${lang}|${fragment}`),
-          )
-          .filter(
             ({lang, fragment, refs, opens}) =>
-              !literal(lang, fragment, refs, opens),
+              !literalEl(lang, fragment, refs, opens),
           )
           .map(
             ({id, lang, fragment, refs}) =>
