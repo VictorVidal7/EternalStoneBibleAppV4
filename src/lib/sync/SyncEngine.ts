@@ -5653,7 +5653,16 @@ export class SyncEngine {
     // below it. Only THIS doc: another pending conflict of the collection
     // stays held, even though the cursor below may jump to "now" (keepMine,
     // merge) — before the unsettled set, that jump buried it.
-    if (this.releaseHeld(conflict.collection, conflict.docId)) {
+    // R9-791 — written only by the engine that writes the queue (see
+    // `settleResolvedElsewhere`): from an older engine, its set went over
+    // the newer one's on the shared key, and a doc held only there left the
+    // disk (its conflict was gone after a restart). That engine writes its
+    // own set when it settles the doc (R9-782), or keeps it held while it
+    // shows another version.
+    if (
+      this.releaseHeld(conflict.collection, conflict.docId) &&
+      this.queueWriter() === null
+    ) {
       void this.saveUnsettled(conflict.collection, uid, isCurrent);
     }
     // R9-782 — and in the newer engine that shows it too (see

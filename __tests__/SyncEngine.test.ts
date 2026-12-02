@@ -10125,6 +10125,46 @@ describe('R9-124 — un `removed` de la query filtrada no es un borrado', () => 
     });
   }
 
+  // R9-791 (revS2 P2) — el mismo pisoton desde el `resolveConflict` propio
+  // del viejo. El nuevo muestra otra version de doc-c (R3: no se le asienta)
+  // y retiene tambien doc-d; el viejo resuelve doc-c (R1) con keepMine. El
+  // viejo suelta doc-c en memoria y no escribe el conjunto: el del nuevo
+  // queda en disco. (Con la misma version el nuevo escribe despues y lo
+  // tapa; en 097a2e52 caia igual: `dS2r3-791-base.out.txt`.)
+  it('R9-791 (revS2 P2): keepMine en el viejo, con el nuevo en otra version y otro doc retenido, no pisa en disco el retenido del nuevo: tras reiniciar, el conflicto de doc-d sigue', async () => {
+    const uid = 'uid-791-retenido';
+    const {T, fx, viejo, nuevo, vaciar} = await dosMotores(uid);
+    write(uid, 'doc-c', {value: 'suyo3', updatedAt: Date.now() - 2000});
+    await settle();
+    fx.localStore.set('doc-d', {
+      value: 'lo mio d',
+      updatedAt: T + 60_000,
+    } as unknown as SyncEntity<TestEntity>);
+    write(uid, 'doc-d', {value: 'lo suyo d', updatedAt: T + 65_000});
+    await settle();
+    const antes = {
+      viejo: suyaDe(viejo),
+      nuevo: nuevo.__getConflictsForTests().map(c => c.docId),
+    };
+    await viejo.resolveConflict('test__doc-c', 'keepMine');
+    await vaciar();
+    const disco = Object.keys((await persisted(uid)).unsettled);
+    viejo.stop();
+    nuevo.stop();
+    const otro = await procesoNuevo(uid, fx.adapter);
+    const trasReiniciar = otro.__getConflictsForTests().map(c => c.docId);
+    otro.stop();
+
+    // Pre-fix: el viejo escribia su conjunto (vacio tras soltar doc-c):
+    // disco [], y tras reiniciar doc-d quedaba «lo mio d» aqui y «lo suyo d»
+    // en la nube, sin conflicto.
+    expect({antes, disco, trasReiniciar}).toEqual({
+      antes: {viejo: ['lo suyo'], nuevo: ['doc-c', 'doc-d']}, // CONTROL
+      disco: ['doc-c', 'doc-d'],
+      trasReiniciar: ['doc-d'],
+    });
+  });
+
   // R9-782 (revS2 #4, sonda C) — keepMine en el viejo: su subida reenviada
   // deja en el nuevo la marca de R9-161 (`noteOwnWrite`), y el aviso la
   // borra. Despues, un conflicto NUEVO del mismo doc en el nuevo: keepTheirs
