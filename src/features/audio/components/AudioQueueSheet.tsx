@@ -406,7 +406,14 @@ export const AudioQueueSheet: React.FC<AudioQueueSheetProps> = ({
           play();
         }, 150);
 
-        AccessibilityInfo.announceForAccessibility(bookmarkLabel(bm));
+        // Name the verse the voice goes to, not the pin (R9-785): RVR1960
+        // Romanos 16:25 is WEB Romans 14:24; Hechos 8:37 goes on with 8:38.
+        const landed = audioVerses[Math.max(0, index)];
+        AccessibilityInfo.announceForAccessibility(
+          bookmarkLabel(
+            landed ? {...bm, chapter: landed.chapter, verse: landed.verse} : bm,
+          ),
+        );
       } catch (error) {
         logger.warn('Bookmark jump failed', {error: String(error)});
       }

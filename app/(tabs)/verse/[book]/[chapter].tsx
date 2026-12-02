@@ -198,29 +198,26 @@ function rgbaTintOver(rgba: string, ground: string): string {
 /**
  * R9-771 — whether a playing LIST is the chapter on screen whole (a plan day
  * of one reading), so the version re-sync may replace it with the chapter in
- * the new version: every verse in `location`, starting at verse 1, each
- * number one or two past the one before (a version can omit a verse: WEB has
- * no Hechos 8:37 in `bible-seed.db`), and ending no more than three short of
- * the new version's last verse (`newLastVerse`): the old version's own last
- * verse is not at hand, and the two can differ (Romanos 14 ends at 23 in
- * RVR1960 and at 26 in WEB; Romanos 16, at 27 and 24).
+ * the new version: every verse in `location`, in ascending order, and as many
+ * as the chapter has in the list's OWN version (`sourceCount`). R9-783: the
+ * new version's numbering cannot tell (WEB has no Hechos 8:37, BSB neither
+ * Marcos 9:44 nor 9:46; Romanos 14 ends at 23 in RVR1960 and at 26 in WEB),
+ * and any tolerance took Juan 3:1-33 or Juan 3 without 3:10 and 3:20 for the
+ * chapter.
  */
 function isWholeChapterList(
   list: readonly {book: string; chapter: number; verse: number}[],
   location: ChapterLocation | null,
-  newLastVerse: number | undefined,
+  sourceCount: number | undefined,
 ): boolean {
-  if (!location || newLastVerse === undefined || list[0]?.verse !== 1) {
-    return false;
-  }
+  if (!location || sourceCount === undefined) return false;
   return (
+    list.length === sourceCount &&
     list.every(
       (v, i) =>
         sameChapterLocation(chapterLocationFromVerse(v), location) &&
-        (i === 0 ||
-          v.verse - list[i - 1].verse === 1 ||
-          v.verse - list[i - 1].verse === 2),
-    ) && list[list.length - 1].verse >= newLastVerse - 3
+        (i === 0 || v.verse > list[i - 1].verse),
+    )
   );
 }
 
@@ -1600,6 +1597,52 @@ export default function VerseReadingScreen() {
   // restart). The guard ref blocks re-entry during the state-propagation
   // window before the engine reports the new version id.
   const audioVersionResyncRef = useRef<string | null>(null);
+  // R9-783 — a playing list inside ONE chapter: how many verses that chapter
+  // has in the list's own version (`isWholeChapterList`), read once when the
+  // list is queued, keyed so a stale count never applies.
+  const listChapterKey = useMemo(() => {
+    const at = chapterLocationFromVerse(audioEngineVerses[0]);
+    if (
+      audioQueueInfo?.mode !== 'playlist' ||
+      !audioState.contentVersionId ||
+      !at ||
+      !audioEngineVerses.every(v =>
+        sameChapterLocation(chapterLocationFromVerse(v), at),
+      )
+    ) {
+      return null;
+    }
+    return `${at.bookId}/${at.chapter}/${audioState.contentVersionId}`;
+  }, [audioQueueInfo, audioState.contentVersionId, audioEngineVerses]);
+  const [listChapterCount, setListChapterCount] = useState<{
+    key: string;
+    count: number;
+  } | null>(null);
+  useEffect(() => {
+    if (!listChapterKey) return;
+    let cancelled = false;
+    const [bookId, chapter, ...version] = listChapterKey.split('/');
+    void (async () => {
+      try {
+        await bibleDB.initialize();
+        const count = await bibleDB.getChapterVerseCount(
+          Number(bookId),
+          Number(chapter),
+          version.join('/'),
+        );
+        if (!cancelled) setListChapterCount({key: listChapterKey, count});
+      } catch {
+        // Unknown: the list stays a list.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [listChapterKey]);
+  const listSourceCount =
+    listChapterCount && listChapterCount.key === listChapterKey
+      ? listChapterCount.count
+      : undefined;
   // R9-772 — what the reader shows (`displayKey` below) that has not landed
   // yet, and the last one seen (null at mount: a mount lands too).
   const relocatedLandingRef = useRef<string | null>(null);
@@ -1693,11 +1736,7 @@ export default function VerseReadingScreen() {
     // this chapter whole (a plan day of one reading, `isWholeChapterList`).
     if (
       audioQueueInfo.mode === 'playlist' &&
-      !isWholeChapterList(
-        audioEngineVerses,
-        displayedLocation,
-        verses[verses.length - 1]?.verse,
-      )
+      !isWholeChapterList(audioEngineVerses, displayedLocation, listSourceCount)
     ) {
       return;
     }
@@ -1783,6 +1822,7 @@ export default function VerseReadingScreen() {
     audioState.currentVerseIndex,
     audioEngineVerses,
     audioQueueInfo,
+    listSourceCount,
     chapterNum,
     displayedLocation?.bookId,
     loadAudioChapter,
