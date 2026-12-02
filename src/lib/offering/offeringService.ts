@@ -634,9 +634,17 @@ export async function forgetSessionAccount(): Promise<void> {
  * the account that signed out on this device (R9-119), and the new account's
  * purchases would go to that one.
  *
- * On a `$RCAnonymousID` it does nothing: what logIn does with the purchases
- * made under that id has not been measured on a device (R9-135, open). Not
- * configured, or no answer from isAnonymous(): nothing either. And nothing
+ * On a `$RCAnonymousID` it used to do nothing: what logIn does with the
+ * purchases made under that id was not measured, and a logIn that does not
+ * merge would take them away from whoever paid as the anonymous user. R9-135
+ * (P2 of the 146, S202, separate branch): the 194f measured that it does not
+ * merge when the uid already has an anonymous alias (N), and option B
+ * (restoreAfterLogIn) brings them back when the anonymous id is known to
+ * have had the extras. So it links there too, but only once that is known:
+ * if nothing has been read yet in this process (lastKnownUnlocked `null`),
+ * the customer is read first, and if that read fails it does not link (as
+ * before; a later linkUser or the next cold start does, linkSessionAccountAtStart).
+ * Not configured, or no answer from isAnonymous(): nothing. And nothing
  * if the last logIn asked for is already this uid (an auth event for the
  * link did reach linkUser first). Whatever it decides, this uid is now the
  * account in session (R9-582).
@@ -655,13 +663,24 @@ export async function linkUpgradedUser(uid: string | null): Promise<void> {
   // then had nothing to wait for (settleSessionLink) and went to the store
   // on the customer RevenueCat was still on: charged to the account that
   // left, and the logIn that followed switched the extras off. When no
-  // logIn is made (a `$RCAnonymousID`, or no answer from isAnonymous()) the
-  // mark settles `true`: the store is called as before (R9-135, open).
+  // logIn is made (a `$RCAnonymousID` whose customer could not be read, or no
+  // answer from isAnonymous()) the mark settles `true`: the store is called
+  // as before.
   await keepAsLinkInFlight(
     uid,
     (async () => {
       try {
-        if (await isAnonymous()) return true;
+        // R9-135 (P2, S202): from a `$RCAnonymousID` the account is linked
+        // too, once what that id holds is known (knownBeforeLinking): option
+        // B brings back what a logIn that does not merge leaves behind.
+        if (
+          (await isAnonymous()) &&
+          (!(await knownBeforeLinking(Purchases)) ||
+            sessionUid !== uid ||
+            requestedUid === uid)
+        ) {
+          return true;
+        }
       } catch (err) {
         logger.warn('offeringService: isAnonymous failed before linking', {
           component: 'offeringService',
