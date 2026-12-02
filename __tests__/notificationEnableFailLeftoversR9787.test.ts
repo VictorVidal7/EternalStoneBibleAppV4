@@ -23,6 +23,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 interface StoredNotification {
   identifier: string;
   content: {data: {type: string}};
+  /** Hour of the trigger date (seeded leftovers have none). */
+  hour?: number;
 }
 const mockStore = new Map<string, StoredNotification>();
 let mockNextId = 0;
@@ -38,6 +40,7 @@ jest.mock('expo-notifications', () => ({
   },
   scheduleNotificationAsync: async (arg: {
     content: StoredNotification['content'];
+    trigger: {date: Date};
   }) => {
     await mockTick();
     mockScheduleCalls++;
@@ -45,7 +48,11 @@ jest.mock('expo-notifications', () => ({
       throw new Error('native scheduling failed');
     }
     const identifier = `n${mockNextId++}`;
-    mockStore.set(identifier, {identifier, content: arg.content});
+    mockStore.set(identifier, {
+      identifier,
+      content: arg.content,
+      hour: arg.trigger.date.getHours(),
+    });
     return identifier;
   },
   getAllScheduledNotificationsAsync: async () => {
@@ -285,6 +292,76 @@ describe('R9-788 — a refresh whose in-queue read fails keeps an ON window', ()
       expect(reads).toBeGreaterThan(2);
       expect(await AsyncStorage.getItem(enabledKey)).toBe('true');
       expect(ofType(type)).toHaveLength(before);
+    },
+  );
+
+  // 10 is no type's default hour (8, 19, 20, 8, 8, 12): a window scheduled
+  // at the getter's fallback hour shows up in every type.
+  const SAVED_HOUR = 10;
+  /** [type, raw hour key, turn ON at an hour] */
+  const AT_HOUR: [string, string, (hour: number) => Promise<boolean>][] = [
+    [
+      'daily-verse',
+      '@daily_notifications_hour',
+      hour => setDailyVerseEnabled(true, {...OPTS, hour, version: 'WEB'}),
+    ],
+    [
+      'memory-reminder',
+      '@memory_reminder_hour',
+      hour => setMemoryReminderEnabled(true, {...OPTS, hour}),
+    ],
+    [
+      'prayer-reminder',
+      '@prayer_reminder_hour',
+      hour => setPrayerReminderEnabled(true, {...OPTS, hour}),
+    ],
+    [
+      'devotion-reminder',
+      '@devotion_reminder_hour',
+      hour => setDevotionReminderEnabled(true, {...OPTS, hour}),
+    ],
+    [
+      'prophecy-daily',
+      '@prophecy_reminder_hour',
+      hour => setPropheticReminderEnabled(true, {...OPTS, hour}),
+    ],
+    [
+      'sabias-que-reminder',
+      '@sabias_que_reminder_hour',
+      hour => setSabiasQueReminderEnabled(true, {...OPTS, hour}),
+    ],
+  ];
+
+  it.each(AT_HOUR)(
+    '%s: only the hour read inside the queue fails: nothing is rescheduled at the default hour',
+    async (type, hourKey, turnOnAt) => {
+      await expect(turnOnAt(SAVED_HOUR)).resolves.toBe(true);
+      const before = ofType(type).length;
+      expect(before).toBeGreaterThanOrEqual(13);
+      expect(ofType(type).every(n => n.hour === SAVED_HOUR)).toBe(true);
+      const refresh = TYPES.find(([t]) => t === type)![3];
+      const getItem = AsyncStorage.getItem as jest.Mock;
+      const realGetItem = getItem.getMockImplementation()!;
+      // The refresh's own read works; inside the queue the raw switch reads
+      // ON but the getter's hour read fails (the getter then says OFF at its default hour).
+      let hourReads = 0;
+      getItem.mockImplementation(async (...args: [string]) => {
+        if (args[0] === hourKey && ++hourReads > 1) {
+          throw new Error('storage read failed');
+        }
+        return realGetItem(...args);
+      });
+      try {
+        await expect(refresh()).resolves.toBeUndefined();
+        await drainQueues();
+      } finally {
+        getItem.mockImplementation(realGetItem);
+      }
+      expect(hourReads).toBe(2);
+      expect(ofType(type)).toHaveLength(before);
+      expect(ofType(type).map(n => n.hour)).toEqual(
+        Array(before).fill(SAVED_HOUR),
+      );
     },
   );
 });
