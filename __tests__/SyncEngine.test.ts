@@ -9481,6 +9481,70 @@ describe('R9-124 — un `removed` de la query filtrada no es un borrado', () => 
     engine.stop();
   });
 
+  // R9-211 — con lo local borrado y el conflicto en memoria, la lapida del
+  // OTRO telefono no es el eco de la mia: los dos lo borraron, y no queda
+  // nada que elegir. 'mia' es el control: solo mi lapida, y ahi «lo suyo»
+  // sigue siendo una version viva que keepTheirs aplica.
+  for (const variante of ['otro', 'mia'] as const) {
+    it(`R9-211: borro aqui con el conflicto en memoria y ${variante === 'otro' ? 'el otro tambien lo borra: el conflicto se va y keepTheirs no revive nada' : 'solo sube mi lapida (control): el conflicto sigue y keepTheirs aplica «lo suyo»'}`, async () => {
+      const uid = `uid-211-${variante}`;
+      const T = Date.now() - HOUR;
+      const L = {value: 'lo mio', updatedAt: T + 60_000};
+      const R = {value: 'lo suyo', updatedAt: T + 65_000};
+      const {engine, localStore} = await conflictFor(uid, T, L, R);
+      localStore.delete('doc-c');
+      engine.queueDelete('test', 'doc-c', L);
+      for (let i = 0; i < 2; i++) {
+        await engine.__flushForTests();
+        await settle();
+      }
+      const trasMiLapida = parejas(engine); // CONTROL: mi eco no lo toca
+      if (variante === 'otro') {
+        const suya = {value: 'lo suyo', deleted: true, updatedAt: T + 130_000};
+        await mockCollections.get(`users/${uid}/test`)!.doc('doc-c').set(suya);
+        write(uid, 'doc-c', suya);
+        await settle();
+      }
+      const conflictos = parejas(engine);
+      if (conflictos.length > 0) {
+        await engine.resolveConflict('test__doc-c', 'keepTheirs');
+        await settle();
+        await engine.__flushForTests();
+        await settle();
+      }
+      const snap = await mockCollections
+        .get(`users/${uid}/test`)!
+        .doc('doc-c')
+        .get();
+      const nube = snap.data() as Data;
+
+      // Pre-fix: con `deleted` y sin copia local, la rama del conflicto en
+      // memoria tomaba toda lapida por el eco de la mia: el conflicto seguia
+      // mostrando «lo suyo», y keepTheirs lo revivia aqui y en la nube.
+      expect({
+        trasMiLapida,
+        conflictos,
+        local: localStore.get('doc-c')?.value ?? null,
+        nube: `${nube.value}${nube.deleted ? '(lapida)' : ''}`,
+      }).toEqual(
+        variante === 'otro'
+          ? {
+              trasMiLapida: [['lo mio', 'lo suyo']],
+              conflictos: [],
+              local: null,
+              nube: 'lo suyo(lapida)',
+            }
+          : {
+              trasMiLapida: [['lo mio', 'lo suyo']],
+              conflictos: [['lo mio', 'lo suyo']],
+              local: 'lo suyo',
+              nube: 'lo suyo',
+            },
+      );
+      engine.stop();
+    });
+  }
+
   it('R9-194: L1 sube, L2 a 10 s queda en cola sin red, y un proceso nuevo arranca sin red: no aparece «L2 contra L1»', async () => {
     const uid = 'uid-194-proceso';
     const T = Date.now() - HOUR;

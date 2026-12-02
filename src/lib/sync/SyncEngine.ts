@@ -3914,14 +3914,23 @@ export class SyncEngine {
       // replaced in the queue (it went up first) arrives after the copy is
       // gone. Taken for «theirs», keepTheirs brought back the doc the user
       // deleted, with their old edit.
+      //
+      // R9-211 — and a tombstone with no local copy is the echo of this
+      // device's delete only if it is its own: the other device may have
+      // deleted the doc too. Taken for the echo, the conflict kept showing
+      // «theirs» as the copy they had deleted, and keepTheirs brought it
+      // back here and in the cloud. Both sides deleted it, so there is
+      // nothing left to choose: the conflict goes, as below.
       const theirs = local
         ? updatedAtOf(data) !== updatedAtOf(local) &&
           !this.isOwnCopy(this.uid, adapter.collection, id, data)
-        : !deleted &&
-          data.updatedAt !== pending.remoteVersion.updatedAt &&
+        : (deleted || data.updatedAt !== pending.remoteVersion.updatedAt) &&
           !this.isOwnCopy(this.uid, adapter.collection, id, data);
       if (!theirs) return true;
-      const differing = this.conflictFields(adapter, local, data, deleted);
+      const differing =
+        !local && deleted
+          ? []
+          : this.conflictFields(adapter, local, data, deleted);
       if (differing.length > 0) {
         this.recordConflict({
           ...pending,
