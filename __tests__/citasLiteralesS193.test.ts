@@ -791,6 +791,46 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
         }
       });
 
+      /**
+       * S200 dC4 (revC #7, #8, #15, #16): literal is not enough; the cut has
+       * to keep what the sentence needs. Each case: the quote, and what it
+       * must (or must not) carry.
+       */
+      it.each([
+        // Ef 1:7 abre con un relativo: «En quien», sin antecedente en la nota.
+        ['ephesians-1-7', 'es', /^Tenemos redención/u, /^en quien/iu],
+        // Jn 16:24: «en mi nombre» va con «nada habéis pedido», no con «pedid».
+        ['matthew-7-7', 'es', /^pedid, y recibiréis$/u, /en mi nombre/u],
+        ['matthew-7-7', 'en', /^Ask, and you will receive\.$/u, /in my name/u],
+        // Sal 143:8: el camino se hace «saber», no «oír».
+        [
+          'psalms-143-8',
+          'es',
+          /\.\.\. Hazme saber el camino/u,
+          /\.\.\. el camino/u,
+        ],
+        [
+          'psalms-143-8',
+          'en',
+          /\.\.\. Cause me to know the way/u,
+          /\.\.\. the way/u,
+        ],
+        // Ef 2:18: la cláusula lleva su sujeto, «we both».
+        [
+          'psalms-100-4',
+          'en',
+          /^through him we both have our access/u,
+          /^through him\.\.\./u,
+        ],
+      ] as const)(
+        '%s (%s): el recorte guarda lo que la oración necesita',
+        (id, lang, must, mustNot) => {
+          const quotes = cited().filter(c => c.id === id && c.lang === lang);
+          expect(quotes.some(c => must.test(c.fragment))).toBe(true);
+          expect(quotes.filter(c => mustNot.test(c.fragment))).toEqual([]);
+        },
+      );
+
       it('control: cada versículo vecino hace falta (los de la tarjeta no traen la cita) y la trae', () => {
         const all = cited();
         for (const [key, {refs}] of VECINOS) {

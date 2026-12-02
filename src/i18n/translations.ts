@@ -1738,7 +1738,7 @@ export const translations = {
         'galatians-6-14':
           '«Lejos esté de mí gloriarme, sino en la cruz de nuestro Señor Jesucristo.» Lo único digno de jactancia es lo que Cristo hizo por nosotros.',
         'ephesians-1-7':
-          '«En quien tenemos redención por su sangre, el perdón de pecados.» El perdón no es barato ni automático: costó la sangre del Hijo.',
+          '«Tenemos redención por su sangre, el perdón de pecados.» El perdón no es barato ni automático: costó la sangre del Hijo.',
         'ephesians-2-8':
           '«Por gracia sois salvos por medio de la fe... es don de Dios.» La salvación es regalo, de principio a fin obra de Cristo.',
         'philippians-2-9':
@@ -1922,7 +1922,7 @@ export const translations = {
         'matthew-5-16':
           '«Alumbre vuestra luz delante de los hombres.» Solo brillamos porque reflejamos a Aquel que dijo: «Yo soy la luz del mundo»; nuestra luz es Cristo en nosotros.',
         'matthew-7-7':
-          '«Pedid, y se os dará.» Jesús nos enseña a pedir y nos da acceso al Padre: «...en mi nombre; pedid, y recibiréis, para que vuestro gozo sea cumplido».',
+          '«Pedid, y se os dará.» Jesús nos enseña a pedir y nos da acceso al Padre: «pedid, y recibiréis».',
         'romans-12-12':
           '«Gozosos en la esperanza.» Nuestra esperanza no es una idea, sino una Persona: «Cristo en vosotros, la esperanza de gloria».',
         '1corinthians-13-4':
@@ -2026,7 +2026,7 @@ export const translations = {
         'psalms-121-1':
           '«Alzaré mis ojos a los montes; ¿De dónde vendrá mi socorro?» El socorro tiene nombre: «el Señor es mi ayudador; no temeré», porque Cristo está con los suyos.',
         'psalms-143-8':
-          '«Hazme oír por la mañana tu misericordia... el camino por donde ande.» Esa misericordia se mostró en la cruz: «siendo aún pecadores, Cristo murió por nosotros».',
+          '«Hazme oír por la mañana tu misericordia... Hazme saber el camino por donde ande.» Esa misericordia se mostró en la cruz: «siendo aún pecadores, Cristo murió por nosotros».',
         'proverbs-4-23':
           '«Sobre toda cosa guardada, guarda tu corazón; Porque de él mana la vida.» La fuente de vida que el corazón necesita es Cristo: «de su interior correrán ríos de agua viva», dijo Jesús del Espíritu.',
         'proverbs-16-3':
@@ -8644,7 +8644,7 @@ export const translations = {
         'matthew-5-16':
           '"Let your light shine before men." We shine only by reflecting the One who said, "I am the light of the world"; our light is Christ within us.',
         'matthew-7-7':
-          '"Ask, and it will be given you." Jesus teaches us to ask and gives us access to the Father: "...in my name. Ask, and you will receive, that your joy may be made full."',
+          '"Ask, and it will be given you." Jesus teaches us to ask and gives us access to the Father: "Ask, and you will receive."',
         'romans-12-12':
           '"Rejoicing in hope." Our hope is not an idea but a Person: "Christ in you, the hope of glory."',
         '1corinthians-13-4':
@@ -8718,7 +8718,7 @@ export const translations = {
         'psalms-91-1':
           '"He who dwells in the secret place of the Most High." Our safe hiding place is Christ: "your life is hidden with Christ in God."',
         'psalms-100-4':
-          '"Enter into his gates with thanksgiving." We enter the Father\'s presence through one alone: "through him... have our access... to the Father."',
+          '"Enter into his gates with thanksgiving." We enter the Father\'s presence through one alone: "through him we both have our access... to the Father."',
         'psalms-121-2':
           '"My help comes from the LORD, who made heaven and earth." That Maker is Christ: "by him all things were created"; the Creator himself is our help.',
         'proverbs-15-1':
@@ -8748,7 +8748,7 @@ export const translations = {
         'psalms-121-1':
           '"I will lift up my eyes to the hills. Where does my help come from?" The help has a name: "the Lord is my helper. I will not fear," for Christ is with His own.',
         'psalms-143-8':
-          '"Cause me to hear your loving kindness in the morning... the way in which I should walk." That love was shown at the cross: "while we were yet sinners, Christ died for us."',
+          '"Cause me to hear your loving kindness in the morning... Cause me to know the way in which I should walk." That love was shown at the cross: "while we were yet sinners, Christ died for us."',
         'proverbs-4-23':
           '"Keep your heart with all diligence, for out of it is the wellspring of life." The spring of life the heart needs is Christ: "from within him will flow rivers of living water," Jesus said of the Spirit.',
         'proverbs-16-3':
