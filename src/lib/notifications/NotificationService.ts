@@ -431,8 +431,13 @@ export async function setDailyVerseEnabled(
   if (enabled) {
     const granted = await requestNotificationPermission();
     if (!granted) return false;
-    await scheduleDailyVerseNotifications(opts);
-    await savePreferences({enabled, hour: opts.hour});
+    // R9-770 (S200): ON is saved INSIDE the type's queue, right after its
+    // schedule (a failed schedule still saves nothing). A refresh task queued
+    // behind it starts only once ON is stored: it reads ON, never a stale OFF.
+    await serializeByType(DAILY_VERSE_TYPE, async () => {
+      await scheduleDailyVerseNotificationsNow(opts);
+      await savePreferences({enabled, hour: opts.hour});
+    });
   } else {
     // R9-744 (S199, dN3): OFF is saved BEFORE the cancel is queued. A
     // refresh task that runs after the save reads OFF and cancels; one
@@ -585,8 +590,11 @@ export async function setMemoryReminderEnabled(
   if (enabled) {
     const granted = await requestNotificationPermission();
     if (!granted) return false;
-    await scheduleMemoryReminders(opts);
-    await saveMemoryReminderPreferences({enabled, hour: opts.hour});
+    // R9-770 (S200): ON saved inside the queue (see setDailyVerseEnabled).
+    await serializeByType(MEMORY_REMINDER_TYPE, async () => {
+      await scheduleMemoryRemindersNow(opts);
+      await saveMemoryReminderPreferences({enabled, hour: opts.hour});
+    });
   } else {
     // R9-744 (S199, dN3): OFF is saved BEFORE the cancel is queued. A
     // refresh task that runs after the save reads OFF and cancels; one
@@ -731,8 +739,11 @@ export async function setPrayerReminderEnabled(
   if (enabled) {
     const granted = await requestNotificationPermission();
     if (!granted) return false;
-    await schedulePrayerReminders(opts);
-    await savePrayerReminderPreferences({enabled, hour: opts.hour});
+    // R9-770 (S200): ON saved inside the queue (see setDailyVerseEnabled).
+    await serializeByType(PRAYER_REMINDER_TYPE, async () => {
+      await schedulePrayerRemindersNow(opts);
+      await savePrayerReminderPreferences({enabled, hour: opts.hour});
+    });
   } else {
     // R9-744 (S199, dN3): OFF is saved BEFORE the cancel is queued. A
     // refresh task that runs after the save reads OFF and cancels; one
@@ -878,8 +889,11 @@ export async function setDevotionReminderEnabled(
   if (enabled) {
     const granted = await requestNotificationPermission();
     if (!granted) return false;
-    await scheduleDevotionReminders(opts);
-    await saveDevotionReminderPreferences({enabled, hour: opts.hour});
+    // R9-770 (S200): ON saved inside the queue (see setDailyVerseEnabled).
+    await serializeByType(DEVOTION_REMINDER_TYPE, async () => {
+      await scheduleDevotionRemindersNow(opts);
+      await saveDevotionReminderPreferences({enabled, hour: opts.hour});
+    });
   } else {
     // R9-744 (S199, dN3): OFF is saved BEFORE the cancel is queued. A
     // refresh task that runs after the save reads OFF and cancels; one
@@ -1042,8 +1056,11 @@ export async function setPropheticReminderEnabled(
   if (enabled) {
     const granted = await requestNotificationPermission();
     if (!granted) return false;
-    await schedulePropheticReminders(opts);
-    await savePropheticReminderPreferences({enabled, hour: opts.hour});
+    // R9-770 (S200): ON saved inside the queue (see setDailyVerseEnabled).
+    await serializeByType(PROPHECY_REMINDER_TYPE, async () => {
+      await schedulePropheticRemindersNow(opts);
+      await savePropheticReminderPreferences({enabled, hour: opts.hour});
+    });
   } else {
     // R9-744 (S199, dN3): OFF is saved BEFORE the cancel is queued. A
     // refresh task that runs after the save reads OFF and cancels; one
@@ -1205,8 +1222,11 @@ export async function setSabiasQueReminderEnabled(
   if (enabled) {
     const granted = await requestNotificationPermission();
     if (!granted) return false;
-    await scheduleSabiasQueReminders(opts);
-    await saveSabiasQueReminderPreferences({enabled, hour: opts.hour});
+    // R9-770 (S200): ON saved inside the queue (see setDailyVerseEnabled).
+    await serializeByType(SABIAS_QUE_REMINDER_TYPE, async () => {
+      await scheduleSabiasQueRemindersNow(opts);
+      await saveSabiasQueReminderPreferences({enabled, hour: opts.hour});
+    });
   } else {
     // R9-744 (S199, dN3): OFF is saved BEFORE the cancel is queued. A
     // refresh task that runs after the save reads OFF and cancels; one

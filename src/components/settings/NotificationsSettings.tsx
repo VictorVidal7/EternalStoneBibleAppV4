@@ -236,7 +236,7 @@ export default function NotificationsSettings() {
           language,
         });
         if (value && !ok) {
-          toast.warning(t.notifications.permissionDeniedMessage);
+          toast.warning(t.notifications.permissionDeniedReminderMessage);
           setPrayer(s => ({...s, enabled: false}));
           return;
         }
@@ -287,7 +287,7 @@ export default function NotificationsSettings() {
           language,
         });
         if (value && !ok) {
-          toast.warning(t.notifications.permissionDeniedMessage);
+          toast.warning(t.notifications.permissionDeniedReminderMessage);
           setDevotion(s => ({...s, enabled: false}));
           return;
         }
@@ -338,7 +338,7 @@ export default function NotificationsSettings() {
           language,
         });
         if (value && !ok) {
-          toast.warning(t.notifications.permissionDeniedMessage);
+          toast.warning(t.notifications.permissionDeniedReminderMessage);
           setProphetic(s => ({...s, enabled: false}));
           return;
         }
@@ -389,7 +389,7 @@ export default function NotificationsSettings() {
           language,
         });
         if (value && !ok) {
-          toast.warning(t.notifications.permissionDeniedMessage);
+          toast.warning(t.notifications.permissionDeniedReminderMessage);
           setSabiasQue(s => ({...s, enabled: false}));
           return;
         }
@@ -441,7 +441,7 @@ export default function NotificationsSettings() {
           language,
         });
         if (value && !ok) {
-          toast.warning(t.notifications.permissionDeniedMessage);
+          toast.warning(t.notifications.permissionDeniedReminderMessage);
           setMemory(s => ({...s, enabled: false}));
           return;
         }

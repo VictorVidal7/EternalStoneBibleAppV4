@@ -568,3 +568,45 @@ describe('R9-745 follow-up — the hour toast tells the truth (real Notification
     },
   );
 });
+
+// R9-778 (S200, dN) — the toast for a permission denied when turning a
+// reminder ON said "Para recibir el versículo diario…" for all six types.
+// The daily verse keeps its sentence; the other five say "este recordatorio".
+describe('R9-778 — the permission-denied toast names the right reminder (real NotificationsSettings)', () => {
+  async function openModal(utils: ReturnType<typeof render>) {
+    await settle();
+    fireEvent.press(utils.getByLabelText(t.manageReminders));
+    await settle();
+  }
+
+  it.each(HOUR_ROWS.filter(row => row.type !== 'daily-verse'))(
+    '$type: turned ON and the permission denied -> the generic reminder sentence, not the daily verse',
+    async ({type, key, label}) => {
+      const utils = render(<NotificationsSettings />);
+      await openModal(utils);
+
+      fireEvent(utils.getByLabelText(label), 'valueChange', true);
+      await settle();
+
+      expect(mockRequestPermissionsAsync).toHaveBeenCalledTimes(1);
+      expect(mockToast.warning.mock.calls).toEqual([
+        [t.permissionDeniedReminderMessage],
+      ]);
+      expect(ofType(type)).toHaveLength(0);
+      expect(await mockAsyncStorage.getItem(key)).toBeNull();
+      expect(utils.getByLabelText(label).props.value).toBe(false);
+    },
+  );
+
+  it('control daily-verse: turned ON and the permission denied -> its own sentence', async () => {
+    const utils = render(<NotificationsSettings />);
+    await openModal(utils);
+
+    fireEvent(utils.getByLabelText(t.dailyVerse), 'valueChange', true);
+    await settle();
+
+    expect(mockToast.warning.mock.calls).toEqual([[t.permissionDeniedMessage]]);
+    expect(t.permissionDeniedMessage).toMatch(/versículo/);
+    expect(t.permissionDeniedReminderMessage).not.toMatch(/versículo/);
+  });
+});
