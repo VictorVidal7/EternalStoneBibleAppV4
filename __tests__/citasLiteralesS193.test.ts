@@ -14,8 +14,12 @@ import * as path from 'path';
 
 import {BIBLE_BOOKS, getBookByName} from '../src/constants/bible';
 import {getBookIntro} from '../src/constants/book-intros';
+import {SCRIPTURE_PRAYERS} from '../src/features/prayer/scripturePrayers';
 import {BIBLE_FACTS} from '../src/features/study/bibleFacts';
 import {CHRIST_CONNECTIONS} from '../src/features/study/christConnections';
+import {JOURNEY_STOPS} from '../src/features/study/journeyMaps';
+import {MESSIANIC_PROPHECIES} from '../src/features/study/messianicProphecies';
+import {THEOLOGY_ENTRIES} from '../src/features/study/theology';
 import {translations} from '../src/i18n/translations';
 
 const seed = new DatabaseSync(
@@ -643,6 +647,455 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
       );
       expect(verse('WEB', 43, 14, 26)).not.toMatch(/Comforter/);
       expect(verse('WEB', 66, 16, 16)).not.toMatch(/Armageddon/);
+    });
+
+    /**
+     * S200, carril dC2b — `R9-777`: los bloques que el barrido no miraba.
+     * Teología, el Hilo profético (y su plan de lectura, que copia sus
+     * notas), Orar la Escritura, Luz diaria y Rutas bíblicas; y las citas de
+     * Datos y «Sobre este libro» cuya oración no escribe referencia.
+     *
+     * Cada cita se compara con los versículos de su tarjeta (el ancla, el
+     * cumplimiento, el pasaje que la tarjeta muestra) y con los que el texto
+     * escribe. Una cita sin referencia en «Sobre este libro» se busca en su
+     * libro entero. Lo que viene de otro versículo va en `EXTRA`, con su
+     * motivo y un control.
+     *
+     * Literal aquí, lo del barrido más dos reglas de la prueba de Niños:
+     * el apóstrofo y las comillas curvas de WEB valen rectos, y la mayúscula
+     * con que el versículo abre una palabra (el verso poético de RVR1960:
+     * «Y formases», «Desde el siglo») puede ir en minúscula. Una palabra que
+     * el versículo escribe toda en mayúsculas (LORD, JESÚS) no se toca. La
+     * minúscula del versículo va en mayúscula solo si la cita abre su
+     * oración.
+     */
+    describe('R9-777 — Teología, Hilo profético, Orar la Escritura, Luz diaria, Rutas, y las citas sin referencia de Datos y «Sobre este libro»', () => {
+      const fold = (text: string) =>
+        text.normalize('NFC').replace(/[’‘]/g, "'").replace(/[“”]/g, '"');
+      const isLetter = (ch: string | undefined) =>
+        ch !== undefined && /\p{L}/u.test(ch);
+      /** The verse word starting at `k` is ALL CAPS (LORD, JESÚS). */
+      const allCapsWordAt = (text: string, k: number) => {
+        let end = k;
+        while (end < text.length && isLetter(text[end])) end++;
+        const word = text.slice(k, end);
+        return word.length > 1 && word === word.toUpperCase();
+      };
+      /** `piece` is made of whole words of `verseText`, by the rules above. */
+      const softPieceIn = (
+        piece: string,
+        verseText: string,
+        opens: boolean,
+      ) => {
+        const q = fold(piece);
+        const v = fold(verseText);
+        for (let i = 0; i + q.length <= v.length; i++) {
+          if (isLetter(q[0]) && isLetter(v[i - 1])) continue;
+          if (isLetter(q[q.length - 1]) && isLetter(v[i + q.length])) {
+            continue;
+          }
+          let ok = true;
+          for (let j = 0; j < q.length && ok; j++) {
+            const a = q[j];
+            const b = v[i + j];
+            if (a === b) continue;
+            const wordStart = !isLetter(v[i + j - 1]);
+            // Verse «Y formases», quote «y formases».
+            if (
+              wordStart &&
+              b !== b.toLowerCase() &&
+              a === b.toLowerCase() &&
+              !allCapsWordAt(v, i + j)
+            ) {
+              continue;
+            }
+            // Verse «behold», quote «Behold» at the start of the sentence.
+            if (j === 0 && opens && a !== b && a.toLowerCase() === b) {
+              continue;
+            }
+            ok = false;
+          }
+          if (ok) return true;
+        }
+        return false;
+      };
+      const softLiteral = (
+        lang: 'es' | 'en',
+        fragment: string,
+        refs: readonly Ref[],
+        opens: boolean,
+      ) => {
+        const cited = refs.map(([b, c, v]) => verse(VERSION[lang], b, c, v));
+        return pieces(fragment).every((p, i) =>
+          cited.some(t => softPieceIn(p, t, opens && i === 0)),
+        );
+      };
+      /** The quote's opening mark starts its sentence. */
+      const opensAt = (text: string, index: number) => {
+        const before = text.slice(0, index);
+        return before.trim() === '' || /[.!?]["”»]?\s+$/u.test(before);
+      };
+      const quotedAt = (text: string) =>
+        [
+          ...text.matchAll(
+            /"([^"]+)"|“([^”]+)”|«([^»]+)»|‘([^’]+)’|‹([^›]+)›/g,
+          ),
+        ].map(m => ({
+          fragment: m.slice(1).find(g => g !== undefined) ?? '',
+          index: m.index ?? 0,
+        }));
+      const refKey = (k: string): Ref => {
+        const [b, c, v] = k.split('/');
+        return [getBookByName(b)?.id ?? 0, Number(c), Number(v)];
+      };
+      const wholeBook = (lang: 'es' | 'en', bookId: number): Ref[] =>
+        (
+          seed
+            .prepare(
+              'SELECT chapter, verse FROM verses WHERE version = ? AND book_id = ?',
+            )
+            .all(VERSION[lang], bookId) as {chapter: number; verse: number}[]
+        ).map(r => [bookId, r.chapter, r.verse] as const);
+
+      /** Verses a text cites that are neither its card's nor written in it. */
+      const EXTRA: ReadonlyMap<string, readonly Ref[]> = new Map([
+        // «Jesús lo leyó y dijo»: lo que dijo es Lucas 4:21.
+        ['prophecies.isa-61-1.note', [[42, 4, 21]]],
+        // La frase de la parábola es del dueño en Mateo 20:4 (ancla, 20:2).
+        ['a-denarius-a-days-wage.detail', [[40, 20, 4]]],
+      ]);
+
+      type Src = {
+        where: string;
+        lang: 'es' | 'en';
+        text: string;
+        refs: Ref[];
+      };
+      const sources = (): Src[] => {
+        const out: Src[] = [];
+        for (const lang of ['es', 'en'] as const) {
+          const t = translations[lang];
+          for (const e of THEOLOGY_ENTRIES) {
+            const item = (
+              t.theology.items as Record<
+                string,
+                {body: string; passage: string}
+              >
+            )[e.id];
+            const book = refKey(e.refs[0])[0];
+            out.push({
+              where: `theology.${e.id}.body`,
+              lang,
+              text: item.body,
+              refs: [
+                ...e.refs.map(refKey),
+                ...namedVerses(item.passage, book),
+                ...namedVerses(item.body, book),
+              ],
+            });
+          }
+          const items = t.prophecies.items as Record<
+            string,
+            Record<string, string>
+          >;
+          for (const p of MESSIANIC_PROPHECIES) {
+            const book = refKey(p.prophecy)[0];
+            for (const [field, text] of Object.entries(items[p.id])) {
+              out.push({
+                where: `prophecies.${p.id}.${field}`,
+                lang,
+                text,
+                refs: [
+                  refKey(p.prophecy),
+                  refKey(p.fulfillment),
+                  ...namedVerses(text, book),
+                ],
+              });
+            }
+          }
+          for (const field of [
+            'whyBody',
+            'finishedBody',
+            'sourcesBody',
+          ] as const) {
+            const text = t.prophecies[field];
+            out.push({
+              where: `prophecies.${field}`,
+              lang,
+              text,
+              refs: namedVerses(text, 0),
+            });
+          }
+          const passages = t.scripturePrayer.passages as Record<
+            string,
+            {context: string}
+          >;
+          for (const sp of SCRIPTURE_PRAYERS) {
+            const text = passages[sp.id].context;
+            const book = refKey(sp.refs[0])[0];
+            out.push({
+              where: `scripturePrayer.${sp.id}.context`,
+              lang,
+              text,
+              refs: [...sp.refs.map(refKey), ...namedVerses(text, book)],
+            });
+          }
+          for (const [theme, list] of Object.entries(
+            t.dailyLight.applyByTheme as Record<string, readonly string[]>,
+          )) {
+            list.forEach((text, i) =>
+              out.push({
+                where: `dailyLight.applyByTheme.${theme}[${i}]`,
+                lang,
+                text,
+                refs: namedVerses(text, 0),
+              }),
+            );
+          }
+          const stops = t.journeys.items as Record<
+            string,
+            Record<string, string>
+          >;
+          for (const st of JOURNEY_STOPS) {
+            for (const [field, text] of Object.entries(stops[st.id] ?? {})) {
+              out.push({
+                where: `journeys.${st.id}.${field}`,
+                lang,
+                text,
+                refs: [refKey(st.ref), ...namedVerses(text, refKey(st.ref)[0])],
+              });
+            }
+          }
+          // Datos y «Sobre este libro»: only the sentences with no reference
+          // (the barrido above checks the others).
+          for (const fact of BIBLE_FACTS) {
+            const item = (
+              t.bibleFacts.items as Record<
+                string,
+                {label: string; detail: string}
+              >
+            )[fact.id];
+            for (const field of ['label', 'detail'] as const) {
+              const text = sentences(item[field])
+                .filter(s => namedVerses(s, 0).length === 0)
+                .join(' ');
+              out.push({
+                where: `${fact.id}.${field}`,
+                lang,
+                text,
+                refs: [refKey(fact.ref)],
+              });
+            }
+          }
+          for (const b of BIBLE_BOOKS) {
+            const intro = getBookIntro(b.id, lang);
+            for (const field of ['theme', 'context', 'christ'] as const) {
+              const text = sentences(intro?.[field] ?? '')
+                .filter(s => namedVerses(s, b.id).length === 0)
+                .join(' ');
+              if (quotedIn(text).length === 0) continue;
+              out.push({
+                where: `${b.nameEn}.${field}`,
+                lang,
+                text,
+                refs: wholeBook(lang, b.id),
+              });
+            }
+          }
+        }
+        return out.map(s => ({
+          ...s,
+          refs: [...s.refs, ...(EXTRA.get(s.where) ?? [])],
+        }));
+      };
+      const quotes = () =>
+        sources().flatMap(({where, lang, text, refs}) =>
+          quotedAt(text).map(({fragment, index}) => ({
+            where,
+            lang,
+            fragment,
+            refs,
+            opens: opensAt(text, index),
+          })),
+        );
+
+      /**
+       * Quoted words that are not a citation: a gloss, a name, a label of
+       * the screen, a suggested prayer with no reference. Each one with its
+       * reason; listed for Victor in the lane's report.
+       */
+      const NOT_CITED: ReadonlyMap<string, string> = new Map([
+        ['theology.trinity.body|es|máscaras', 'comillas de distancia'],
+        ['theology.trinity.body|en|masks', 'scare quotes'],
+        ['theology.omnipresence.body|es|un poco', 'comillas de distancia'],
+        ['theology.omnipresence.body|en|a little', 'scare quotes'],
+        ['prophecies.sourcesBody|es|Cumplido en', 'rótulo de la pantalla'],
+        ['prophecies.sourcesBody|es|Citado en el NT', 'rótulo de la pantalla'],
+        ['prophecies.sourcesBody|en|Fulfilled in', 'label of the screen'],
+        ['prophecies.sourcesBody|en|Cited in the NT', 'label of the screen'],
+        [
+          'dailyLight.applyByTheme.wisdom[4]|es|Señor, ¿qué quieres tú?',
+          'oración sugerida, sin referencia (Hch 9:6 dice «¿qué quieres que yo haga?»)',
+        ],
+        [
+          'dailyLight.applyByTheme.wisdom[4]|en|Lord, what do You want?',
+          'suggested prayer, no reference (WEB Acts 9:6 lacks the phrase)',
+        ],
+        [
+          'dailyLight.applyByTheme.grace[6]|es|se la haya ganado',
+          'comillas de distancia',
+        ],
+        ['dailyLight.applyByTheme.grace[6]|en|earned', 'scare quotes'],
+        ['journeys.exodus-jordan.echoNote|es|Josué', 'el nombre'],
+        [
+          'journeys.jesus-jordan.echoNote|es|el Señor salva',
+          'significado del nombre',
+        ],
+        [
+          'dan-to-beersheba.detail|es|de un extremo al otro del país',
+          'sentido del modismo',
+        ],
+        [
+          'dan-to-beersheba.detail|en|from one end of the land to the other',
+          'meaning of the idiom',
+        ],
+        [
+          'seventh-day-blessed.label|es|santo',
+          'la palabra estudiada; RVR1960 dice «santificó» (dudoso: para Victor)',
+        ],
+        ['amen.detail|es|en verdad', 'sentido de la palabra'],
+        ['amen.detail|es|que así sea', 'sentido de la palabra'],
+        ['amen.detail|en|truly', 'meaning of the word'],
+        ['amen.detail|en|so be it,', 'meaning of the word'],
+        ['shalom.label|es|ausencia de guerra', 'sentido que se descarta'],
+        ['shalom.label|en|no conflict', 'meaning set aside'],
+        ['parakletos.label|es|llamado al lado', 'sentido de la palabra griega'],
+        ['joshua-jesus-name.detail|es|Josué', 'el nombre'],
+        ['joshua-jesus-name.detail|es|Jesús', 'el nombre (RVR1960: «JESÚS»)'],
+        [
+          'joshua-jesus-name.detail|es|el Señor salva',
+          'significado del nombre',
+        ],
+        ['joshua-jesus-name.detail|en|Joshua', 'the name'],
+        ['joshua-jesus-name.detail|en|the Lord saves', 'meaning of the name'],
+        ['Job.context|es|justificarse', 'la palabra, no una cita'],
+        ['Job.context|en|justifying', 'the word, not a citation'],
+        ['Jeremiah.theme|es|profeta llorón', 'epíteto'],
+      ]);
+
+      it('control: el barrido nuevo encuentra citas en cada bloque y en los dos idiomas', () => {
+        const all = quotes();
+        for (const lang of ['es', 'en'] as const) {
+          for (const block of [
+            'theology.',
+            'prophecies.',
+            'scripturePrayer.',
+            'dailyLight.',
+          ]) {
+            expect([
+              lang,
+              block,
+              all.some(q => q.lang === lang && q.where.startsWith(block)),
+            ]).toEqual([lang, block, true]);
+          }
+        }
+        expect(all.some(q => q.where.startsWith('journeys.'))).toBe(true);
+        expect(all.some(q => q.where === 'Obadiah.christ')).toBe(true);
+        expect(all.some(q => q.where === 'gods-costly-gift.detail')).toBe(true);
+      });
+
+      it('control: las reglas — LORD no es Lord; el verso poético y el apóstrofo curvo, sí; la mayúscula de apertura, solo al abrir', () => {
+        const isa = verse('WEB', 23, 40, 3);
+        expect(softPieceIn('Prepare the way of the LORD', isa, false)).toBe(
+          true,
+        );
+        expect(softPieceIn('Prepare the way of the Lord', isa, false)).toBe(
+          false,
+        );
+        const ps = verse('RVR1960', 19, 90, 2);
+        expect(ps).toContain('montes Y formases');
+        expect(softPieceIn('los montes y formases la tierra', ps, false)).toBe(
+          true,
+        );
+        expect(isLiteral('los montes y formases la tierra', ps)).toBe(false);
+        const mal = verse('WEB', 39, 3, 6);
+        expect(mal).toContain('don’t change');
+        expect(softPieceIn("I, the LORD, don't change", mal, false)).toBe(true);
+        const isa65 = verse('WEB', 23, 65, 17);
+        expect(isa65).toContain('behold, I create');
+        expect(softPieceIn('Behold, I create', isa65, true)).toBe(true);
+        expect(softPieceIn('Behold, I create', isa65, false)).toBe(false);
+        expect(softPieceIn('atar', verse('RVR1960', 5, 6, 8), false)).toBe(
+          false,
+        );
+      });
+
+      it('control: cada fuente de EXTRA hace falta (la tarjeta no trae la cita) y la trae', () => {
+        const all = quotes();
+        for (const [where, extra] of EXTRA) {
+          const mine = all.filter(q => q.where === where);
+          expect([where, mine.length > 0]).toEqual([where, true]);
+          for (const q of mine) {
+            const own = q.refs.slice(0, q.refs.length - extra.length);
+            expect([
+              where,
+              q.lang,
+              softLiteral(q.lang, q.fragment, own, q.opens),
+            ]).toEqual([where, q.lang, false]);
+            expect([
+              where,
+              q.lang,
+              softLiteral(q.lang, q.fragment, extra, q.opens),
+            ]).toEqual([where, q.lang, true]);
+          }
+        }
+      });
+
+      it('control: cada excepción sigue en su texto y sigue sin ser literal (si se arregla, sale de la lista)', () => {
+        const all = quotes();
+        for (const key of NOT_CITED.keys()) {
+          const found = all.filter(
+            q => `${q.where}|${q.lang}|${q.fragment}` === key,
+          );
+          expect([key, found.length > 0]).toEqual([key, true]);
+          for (const q of found) {
+            expect([
+              key,
+              softLiteral(q.lang, q.fragment, q.refs, q.opens),
+            ]).toEqual([key, false]);
+          }
+        }
+      });
+
+      it('cada cita es el literal de RVR1960 (es) o WEB (en)', () => {
+        const notLiteral = quotes()
+          .filter(q => !NOT_CITED.has(`${q.where}|${q.lang}|${q.fragment}`))
+          .filter(q => !softLiteral(q.lang, q.fragment, q.refs, q.opens))
+          .map(q => `${q.where}|${q.lang}|${q.fragment}`);
+        expect(notLiteral).toEqual([]);
+      });
+
+      it('el plan de lectura «El hilo profético» copia «rótulo: nota» de cada profecía (lo arreglado allí llega al plan)', () => {
+        const chapterOf = (k: string) => k.split('/').slice(0, 2).join('/');
+        for (const lang of ['es', 'en'] as const) {
+          const items = translations[lang].prophecies.items as Record<
+            string,
+            {label: string; note: string}
+          >;
+          const days: string[][] = [];
+          let previous = '';
+          for (const p of MESSIANIC_PROPHECIES) {
+            const pair = `${chapterOf(p.prophecy)}|${chapterOf(p.fulfillment)}`;
+            const line = `${items[p.id].label}: ${items[p.id].note}`;
+            if (pair === previous) days[days.length - 1].push(line);
+            else days.push([line]);
+            previous = pair;
+          }
+          expect(
+            translations[lang].readingPlans.propheticThread.context,
+          ).toEqual(days.map(d => d.join(' · ')));
+        }
+      });
     });
   });
 
