@@ -3850,12 +3850,12 @@ export const translations = {
         'psalm-102': {
           title: 'Salmo 102 — oración del afligido',
           context:
-            'El propio título lo llama «Oración del afligido cuando está angustiado». Su pedido por la restauración de Sion, la iglesia lo ha entendido cumplido en el pueblo de Dios reunido en Cristo, no en la Jerusalén física.',
+            'El propio título lo presenta como oración del afligido en su angustia. Su pedido por la restauración de Sion, la iglesia lo ha entendido cumplido en el pueblo de Dios reunido en Cristo, no en la Jerusalén física.',
         },
         'psalm-142': {
           title: 'Salmo 142 — oración de David en la cueva',
           context:
-            'El propio título lo llama «Oración cuando estaba en la cueva»: David clama a Dios rodeado de peligro y sin ayuda humana.',
+            'El propio título lo presenta como una oración hecha cuando estaba en la cueva: David clama a Dios rodeado de peligro y sin ayuda humana.',
         },
         'nehemiah-prayer': {
           title: 'La oración de Nehemías',
@@ -10552,12 +10552,12 @@ export const translations = {
         'psalm-102': {
           title: 'Psalm 102 — a prayer of the afflicted',
           context:
-            'Its own title calls it "A Prayer of the afflicted, when he is overwhelmed." Its plea for Zion\'s restoration, the church has understood as fulfilled in God\'s people gathered in Christ, not in the physical city of Jerusalem.',
+            "Its own title presents it as a prayer of the afflicted when he is overwhelmed. Its plea for Zion's restoration, the church has understood as fulfilled in God's people gathered in Christ, not in the physical city of Jerusalem.",
         },
         'psalm-142': {
           title: "Psalm 142 — David's prayer in the cave",
           context:
-            'Its own title calls it "A prayer when he was in the cave": David cries out to God, surrounded by danger with no human help.',
+            'Its own title presents it as a prayer made when he was in the cave: David cries out to God, surrounded by danger with no human help.',
         },
         'nehemiah-prayer': {
           title: "Nehemiah's prayer",

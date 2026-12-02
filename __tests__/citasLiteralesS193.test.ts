@@ -645,4 +645,53 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
       expect(verse('WEB', 66, 16, 16)).not.toMatch(/Armageddon/);
     });
   });
+
+  /**
+   * S200, carril dC2b — Orar la Escritura, Salmos 102 y 142: el `context`
+   * citaba entre comillas el título del salmo de memoria. La base no trae
+   * los títulos (ni en el versículo 1 ni aparte), así que no hay literal que
+   * comprobar: el título se nombra sin comillas, con las mismas palabras.
+   */
+  describe('Orar la Escritura, Salmos 102 y 142: el título no va entre comillas (la base no lo trae)', () => {
+    const PSALMS = [
+      ['psalm-102', 102, {es: /afligido/, en: /afflicted/}],
+      ['psalm-142', 142, {es: /cueva/, en: /cave/}],
+    ] as const;
+
+    it('control: el versículo 1 de RVR1960 y de WEB es el cuerpo del salmo, no el título', () => {
+      for (const [, chapter] of PSALMS) {
+        expect(verse('RVR1960', 19, chapter, 1)).not.toMatch(
+          /Oración|afligido|cueva/,
+        );
+        expect(verse('WEB', 19, chapter, 1)).not.toMatch(
+          /A prayer|afflicted|cave/i,
+        );
+      }
+    });
+
+    describe.each(PSALMS)('%s', (id, chapter, words) => {
+      it.each(['es', 'en'] as const)(
+        '%s: nada entre comillas que no sea literal del salmo, y sigue nombrando el título',
+        lang => {
+          const context =
+            translations[lang].scripturePrayer.passages[id].context;
+          const psalm = Array.from({length: 40}, (_, i) => i + 1)
+            .map(v => {
+              try {
+                return verse(VERSION[lang], 19, chapter, v);
+              } catch {
+                return '';
+              }
+            })
+            .join(' ');
+          const notLiteral = quotedIn(context).filter(
+            f => !isLiteral(f, psalm),
+          );
+          expect(notLiteral).toEqual([]);
+          expect(context).toMatch(lang === 'es' ? /título/ : /title/);
+          expect(context).toMatch(words[lang]);
+        },
+      );
+    });
+  });
 });
