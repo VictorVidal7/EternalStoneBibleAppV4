@@ -16424,6 +16424,18 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     no la tomaría: arregla solo el frío, le da `error` a quien la tienda cobró sin activar, y es la clase de `R9-9`.
     Detalle: `detail/S193-ola4.md` §4.
   - **S193, revisor D3** (sobre `6580d191`, el carril 13): la segunda consulta del restore suma un camino al mismo mecanismo: sale antes de un canje y contesta sin extras después, y los apaga (fila V6: HEAD `false`, `3cb94f20` `true`; V6b igual en los tres árboles). No bloquea: se cura en la lectura siguiente. `_scratch/S193-sondas/revD3-parcial.md`. Detalle: `detail/S193-ola4.md`, carril 13.
+  - **✅ ARREGLADO en la sesión 201** (`daa722b4`, la corrección `4ed3829d`; merge `3705ed8b` en `fix/s201-ola8`; el
+    carril de dinero, con el OK de Victor del 2026-12-02 en el chat: «Más agentes» → «Dinero R9-684/707/709»): medido
+    vivo en `097a2e52`, tras la opción B (R y F, en frío y en tibio: la respuesta vieja SIN extras los apaga; V6 y V6b
+    igual). Un contador de respuestas CON extras (suma antes del dedupe; el listener también suma); el restore y la
+    lectura descartan la suya si vuelve SIN extras, el contador se movió y los extras están encendidos
+    (`lastKnownUnlocked === true`). La guarda es la corrección de revD2b #1 (bloqueaba): sin ella, ana, beto y ana con
+    ana cobrada sin activar daba `error`, montos y un toque cobraba (la base: aviso y 0 cobros). Una respuesta CON
+    extras nunca se descarta. Prueba: bloque «R9-684» de `offeringService.test.ts` y la hoja real («R9-684 — ana, beto,
+    ana…» en `OfferingSheet`): sin la pieza caen 6 (`notFound` en vez de `error`, extras `false`); sin la guarda, 2;
+    las mutaciones M1 y M3 de revD2b tumban una cada una. Para la hoja, en esa carrera: `error` en vez de `notFound`, y
+    después «ya desbloqueado» en vez de los montos. Lo que deja la regla (filas C y D, medidas en jest): `R9-792`.
+    Revisor revD2b (dos pasadas): nada bloquea. Detalle: `detail/S201-emulador-ola8.md` §1, dD2.
 
 - **`R9-685` (S193, carril 12 y revisor D2, X3 / dinero, el borde de D7 — P3) — 🐛 si durante la espera el SDK avisa
   la foto del cliente anterior (con extras) y el `logIn` contesta ilegible, a quien no tiene nada se le contesta
@@ -16703,6 +16715,13 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     rechaza. Detalle: `detail/S193-ola4.md`, carril 13.
   - **Medido en la 194f (en parte), con el OK de Victor** (sobre la compra de prueba de `R9-135` 3B, ya restaurada en la cuenta): la pregunta en vivo, sin la carrera. Con el interruptor de desarrollo apagado, la hoja muestra los montos aunque la ofrenda está en la cuenta de Play. MX$49 (el mismo nivel, `ofrenda_2`), a las 16:41:07Z: Play «You already own this item.» → `ProductAlreadyPurchasedError` (ITEM_ALREADY_OWNED) → la hoja restaura sola → «Gracias por sembrar en esta obra». MX$17 (otro nivel): Play abre el pago («MX$17.00», tarjeta de prueba, «1-tap buy»); NO se confirmó (atrás) (`_scratch/S194f/r707-3-otro-nivel.png`). **Respuesta:** Play rechaza el mismo nivel y cobraría otro; el residuo, si se da, cobra solo si la persona toca OTRO monto. La carrera que lleva hasta ahí (la SEGUNDA consulta fallando) no se fuerza sin código: no hay un turno entre las dos consultas, y cortar la red hace rechazar la primera (`_scratch/S194f/a1-forzar.md` §3.2); sigue medida solo en jest. **Sigue como la dejó Victor** (el residuo, aceptado el 2026-11-29). Detalle: `detail/S194f-emulador.md` §1.
   - **✅ ARREGLADO EN PARTE en la sesión 199** (`0da0e210`, con `R9-135`; merge `1794994f` en `fix/s199-ola6b`); **la entrada sigue abierta.** Cierra solo el caso que 3B puso a la vista: tras entrar, una compra de otro nivel durante el parpadeo espera al restore silencioso y da `alreadyOwned`, tienda 0 (T2, T2b y T2c cobraban en la base). El residuo de esta entrada (arranque en frío, la segunda consulta que falla) no cumple la condición (a) y sigue igual; lo fija la prueba «R9-707, LO QUE NO CUBRE». **Un residuo más (revisor R135 #2, medido en jest, sonda S2):** dos `linkUser` superpuestos de la misma cuenta, el listener aplica el «sin extras» antes del primer `logIn` y se toca un monto en esa ventana de milisegundos: el segundo enlace reemplaza a `linkInFlight` y tapa el restore del primero (todavía fuera de `liveRestores`), y se cobra otro nivel. La base cobra igual (no es regresión); pide un doble evento de auth para la misma cuenta, sin medir que Firebase lo dé. Detalle: `detail/S199-ola6b.md`, dR135.
+  - **Sesión 201 (dD2, medido; sigue abierto):** sigue vivo tras la opción B y tras `R9-709` (V1 con los supuestos U
+    y N, la segunda consulta falla o llega ilegible: compra `success`, tienda 1, cobrado a ana; la opción B no dispara
+    porque falta su condición (a)). No entró: la regla candidata («esa compra da `error`») solo corre el cobro un toque.
+    Con ella el toque 1 da `error` y tienda 0, pero el toque 2 cobra a quien pagó: ya no queda restore vivo (matriz de
+    dD2, servicio real en jest). La variante `alreadyOwned` afirmaría la compra desde la foto anónima descartada: sin
+    medir, y es una regla nueva para Victor (`detail/S201-emulador-ola8.md` §5). Sigue como lo dejó Victor el
+    2026-11-29. Sondas: `_scratch/S201-sondas/dD2-707*.txt`.
 
 - **`R9-708` (S193, carril 13 y revisor D3 / dinero, hueco de prueba de `R9-666` — P3) — 🐛 ninguna prueba fija que
   las dos consultas del restore sean UNA sola entrada de `liveRestores`.** MEDIDO (el revisor D3: la mutación D3-M1,
@@ -16725,6 +16744,16 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Severidad:** P3; es dinero. Muy angosto: tres cambios de cuenta dentro de un restore de 30 s.
   - **Arreglo propuesto (sin escribir):** esperar `settleSessionLink` antes de la segunda consulta (suma una espera:
     hay que medirle el camino (3)), o no hacerla si hubo más de un cambio. Detalle: `detail/S193-ola4.md`, carril 13.
+  - **✅ ARREGLADO en la sesión 201** (`dff391ac`, el comentario `607666bd`; merge `3705ed8b` en `fix/s201-ola8`; el
+    mismo OK de Victor del carril de dinero): medido vivo en `097a2e52` (V4: la segunda pregunta sale con dos `logIn`
+    en vuelo, beto y ana). La segunda pregunta del restore espera `settleSessionLink` (con una señal propia que nunca
+    aborta) y vuelve a mirar la cuenta. Ignora el booleano: con él, un `logIn` redundante de ana que fallaba dejaba a
+    quien pagó en `error` y un toque cobraba (medido, U y N). Prueba: bloque «R9-709» (4 casos, con el camino 3): sin
+    la pieza caen 4 (`logIn` en vuelo [0,2] y [0,1]; `restorePurchases` 2 en vez de 1); con la compuerta del booleano
+    cae la (2). Fila B (revD2b, medida con la hoja real): con un `logIn` que no vuelve, tras cerrar sesión cada toque
+    da «Procesando…» 30 s y «No se pudo completar la ofrenda» («Timed out»), 0 cobros, mientras el `logIn` no vuelva;
+    la base cobraba a ana: mejor que la base. revD2b (dos pasadas): 0 cobros en los tres caminos de la hoja; nada
+    bloquea. Detalle: `detail/S201-emulador-ola8.md` §1, dD2.
 
 - **`R9-710` (S193, carril 13 / dinero, lo que la dirección 3 no cubre de `R9-666` — P3) — 🐛 en un arranque en frío,
   con el SDK en OTRA cuenta o sin que el SDK diga en quién está, el restore de quien pagó sigue terminando en
@@ -17643,6 +17672,15 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     `busy` por tipo); solo desde código. Igual antes y después de `d0f72e2b`.
   - **Arreglo propuesto (sin escribir):** una prueba con la programación que lanza (la preferencia queda en false); el
     solape, nada mientras no tenga camino.
+  - **✅ ARREGLADO en la sesión 201** (`985d95b8`; merge `b7baa60c` en `fix/s201-ola8`; solo prueba, producción sin
+    tocar): `notificationEnableScheduleFailsR9779.test.ts`, 24 casos: la programación cae en la llamada 1 y en la 5,
+    en los 6 `set*Enabled` → rechaza, la clave no queda en `"true"` y el getter da false; 6 controles sin fallo; la
+    cola no se traba. Con M2 en los 6 tipos caen 18 de 24; las 7 suites que ya había, con M2, 174 de 174 verdes (nada
+    lo cubría). La parte 2 (el solape), medida y sin camino desde la pantalla: desde código, viva en los 6 tipos (true
+    y 0 avisos); en la pantalla, ON y OFF en dos eventos no pasan (el Switch ya está `disabled`); dentro de un mismo
+    `act` pasan los dos (caso B: si el Switch nativo puede entregar dos cambios sin un render entre medio, no se mide
+    en jest; va a `detail/PENDIENTES-EN-VIVO.md`). Revisor revN2: nada bloquea. Lo nuevo que vio dN2 es `R9-787`.
+    Detalle: `detail/S201-emulador-ola8.md` §1, dN2.
 
 - **`R9-780` (S200, revisor S, #2 y #3 / sync, el conflicto en memoria pierde la marca de una escritura propia
   confirmada — P3) — 🐛 con un conflicto en memoria, una copia del otro (R2) que espera la cadena mientras W sube y se
@@ -17652,6 +17690,14 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - `src/lib/sync/SyncEngine.ts` (~3976-3982 en `52ef154e`: `conflictsWrittenHere.delete` sin nada en cola).
   - **Arreglo propuesto (revS, sin medir):** no borrar la marca si el `updatedAt` de la copia es el de la versión que
     ya muestra el conflicto.
+  - **✅ ARREGLADO en la sesión 201** (`2199bd19`, `0fa5769b`; merge `f6f52653` en `fix/s201-ola8`; el carril de sync,
+    con el OK de Victor del 2026-12-02 en el chat: «Más agentes» → «Sync R9-780/781/782»): medido vivo en `097a2e52`
+    (revS P1: local «suyo2», nube «mio2»; P2, local «lo suyo», nube «mio2»; la variante de borrado deja mi lápida en
+    la nube). La marca del conflicto en memoria no se borra mientras quede un reloj mío confirmado sin retirar
+    (`ownStamps`, o `recentAcked` si el ack fue antes del conflicto). La propuesta de revS no cubría P1 (R2 no es R1).
+    Prueba: `SyncEngine.test.ts`, «R9-780 (edicion / borrado / ackAntes / despues)», con 'despues' de control: sin la
+    pieza, la nube en «mio2» (o la lápida) y 0 subidas; sin `recentAcked` cae 'ackAntes'; sin `ownStamps`, 'edicion'
+    y 'borrado'. Revisor revS2: nada bloquea. Detalle: `detail/S201-emulador-ola8.md` §1, dS2.
 
 - **`R9-781` (S200, revisores S, #1, y Q / sync, el residuo de `R9-761` — P3) — 🐛 si el árbol nuevo monta, lee la
   cola y se desmonta con el viejo montado, una edición al viejo no llega al disco (queda en su memoria); y una escritura
@@ -17664,6 +17710,21 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     usan el viejo). Por lectura (dQ): lo que el viejo no había escrito cuando el nuevo leyó la cola, igual.
   - **Por qué no entró:** reenviar al motor desmontado es la opción (a) de revQ, que dejaba una copia doble en disco y
     una cuenta del emisor que podía estar vieja; se tomó la (b) (`detail/S200-ola7.md` §4).
+  - **Sesión 201 (dS2; no entró, sigue abierto):** medido en `097a2e52` (761-A: disco [] y 1 pendiente; 781-N: disco
+    [fav-nueva] y fav-del-viejo solo en el viejo; revQ orden y cuenta, iguales a la 200). Opciones para (a), con su
+    costo (dS2): **R**, que el viejo montado retome la escritura de la cola releyendo el disco (estimado en 60-100
+    líneas, con reglas nuevas de orden por `updatedAt` y de propiedad de la cola; cierra (a) y, al desmontarse el
+    nuevo, también (b)); **F**, reenviar al desmontado con la cuenta del emisor (la (a) de revQ: vuelve la copia doble
+    en disco; cerrada por `R9-761`); **0**, como está (se pierde solo sin red, con una muerte del proceso y un orden de
+    montaje que `singleTask` no produce). Para (b): **b1**, el reenvío tardío al nuevo montado de la misma cuenta, sin
+    reemplazar una entrada más nueva del mismo doc (cambia «al pedirse la escritura» de `R9-761`; pide orden por
+    `updatedAt`, y un respaldo restaurado trae relojes viejos, `R9-245`); **b2**, el viejo la escribe en disco con la
+    cuenta resuelta (dos escritores de la cola, Q2); **b3**, como está (la sube el viejo si arranca con red; si no, se
+    pierde con la muerte del proceso). **Decisión del orquestador, por la delegación de sync: la opción 0 POR AHORA**,
+    atada a un dato que falta: nadie midió en el aparato que dos motores estén montados a la vez (la línea de `R9-761`
+    con `font_scale` en `detail/PENDIENTES-EN-VIVO.md`); esa medida decide. Medido por revS2 tras `R9-791` (sonda G):
+    con el nuevo tirado y sin red, un conflicto ya contestado vuelve a verse tras reiniciar (visible y recuperable).
+    Detalle: `detail/S201-emulador-ola8.md` §4.
 
 - **`R9-782` (S200, revisor Q, segunda pasada / sync, un conflicto resuelto en el motor viejo sigue a la vista en el
   nuevo — P3) — 🐛 con los dos árboles montados y la misma cuenta, resolver un conflicto en el motor viejo sube una
@@ -17671,6 +17732,18 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   igual en `6dd972d4`, `revQ2-conflicto-base.out.txt`): previo.
   - `src/lib/sync/SyncEngine.ts` (`resolveConflict` y el reenvío de `queueWrite`). Pide los dos árboles montados a la
     vez (improbable, como `R9-781`).
+  - **✅ ARREGLADO en la sesión 201** (`73f286a2`, `2bbaab08`; las correcciones de revS2 `f8f583c7` y `8dba41ca`; merge
+    `f6f52653` en `fix/s201-ola8`; el mismo OK de Victor del carril de sync): medido vivo en `097a2e52`
+    (conflictosNuevo ["doc-c"]). El motor viejo avisa al motor que escribe la cola (montado y de la misma cuenta: la
+    regla de `forwardWrites`) y este asienta el conflicto (`settleResolvedElsewhere`) solo si muestra la misma versión
+    (el mismo `updatedAt`; revS2 #1, bloqueaba: asentar por id perdía el R3 del otro). keepTheirs del viejo mira también
+    la marca y la cola del nuevo (`2bbaab08`: sin eso, `73f286a2` dejaba la nube en «mio2» en la edición reenviada, en
+    silencio). Prueba: `SyncEngine.test.ts`, R9-782 (keepMine, keepTheirs, merge, el control 'otraCuenta', la edición
+    reenviada; «nueva / tarde / atrasado»; las sondas C y D de revS2 como casos, para m8a y m9): sin `73f286a2` el
+    conflicto sigue en el nuevo, en la pantalla y en el retenido del disco; sin la línea de versión caen los 5 de
+    revS2. Costo aceptado (sonda E): con el nuevo atrasado, sigue mostrando R1 hasta procesar R3 (visible y
+    recuperable). Queda sin caso m8b (`R9-793`); la dirección inversa es `R9-790`. Revisor revS2 (tres pasadas): nada
+    bloquea. Detalle: `detail/S201-emulador-ola8.md` §1, dS2.
 
 - **`R9-783` (S200, autor dL y revisor L3 / lector, listas que se toman por el capítulo entero — P3) — 🐛 la regla de
   contigüidad de `R9-771` (`isWholeChapterList`) toma por el capítulo entero listas que no lo son: Juan 3:1-33, los
@@ -17681,6 +17754,17 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     3:1-32, Juan 3:2-36 y 1, 3, …, 31 quedan lista (los dos primeros, con [3:1, 3:4-36], fijados en `0ecf3911`, merge
     `a21abde8`). Listas raras: ningún productor conocido las
     arma. La base reemplazaba toda lista.
+  - **✅ ARREGLADO en la sesión 201** (`06561dd4`; las pruebas `e57d6a69` y `a0c491cd`; merge `6c9ed6fa` en
+    `fix/s201-ola8`): una lista es «el capítulo entero» solo si está en el capítulo mostrado, va ascendente y trae
+    tantos versículos como ese capítulo en SU versión (conteo exacto de `getChapterVerseCount`, leído al encolar, con
+    clave libro/capítulo/versión). Se fueron la tolerancia «+1/+2», el «− 3» y «empieza en 1». Exacta y no numérica:
+    BSB omite Mr 9:44 y 9:46, y un día de plan con esa forma tiene que quedar lista. Prueba:
+    `readerAudioVersionPlaylistR9771.test.tsx` (lector y provider reales): sin la pieza caen 5 («Juan 3:1-33»: se
+    esperaba la lista y llega el capítulo); el conteo pendiente, viejo y fallido (`e57d6a69`); un conteo tardío de la
+    lista anterior no pisa el de la nueva (`a0c491cd`, la mutación M4 de revL2). revL2: réplica SQL del productor
+    real (`plan/[id].tsx`, `handleListenDay`), 2378 capítulos RVR1960/WEB, 0 «no entero»; nada bloquea. Por lectura:
+    si la lectura del conteo falla, no se reintenta hasta otra lista (queda lista; `detail/PENDIENTES-EN-VIVO.md`).
+    Detalle: `detail/S201-emulador-ola8.md` §1, dL2.
 
 - **`R9-784` (S200, revisor C, pasada final, F-1 y F-2 / contenido, dos restos de `R9-774` — P3) — 🐛 en
   `jeremiah-33-3` (en) el texto fuera de comillas pasó de KJV a las palabras de WEB Jn 16:23, sin comillas; y en
@@ -17690,6 +17774,8 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     palabras fuera de comillas de la ola (dC4). Opcional: volver a las comillas y aceptar Jn 16:23 en la prueba (como
     Mt 28:20), también en es («todo cuanto pidiereis…»). F-2: «...Por lo cual», como el inglés del mismo recorte y Sal
     143:8. Contenido bíblico: con la regla de `CONTINUAR.md` §8.
+  - **✅ ACEPTADO en la sesión 201 (Victor, 2026-12-02: F-1 y F-2, «dejar»):** quedan como están. Detalle:
+    `detail/S201-emulador-ola8.md` §3.
 
 - **`R9-785` (S200, autor dLV y revisor LV / audio, el marcador y la carga reubicada en vuelo — P3) — 🐛 el anuncio de
   accesibilidad del salto a un marcador de audio nombra el versículo tocado (Hechos 8:37, Romanos 16:25) aunque la voz
@@ -17714,6 +17800,13 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     anuncio del marcador (por lectura) y por un hueco de prueba: la parte de libro de la guarda de `R9-786` no tiene
     caso (revisor LV, tercera pasada: la mutación «solo el capítulo» sobrevive; el efecto, de Juan 3 a Romanos 3 por
     una referencia cruzada, por lectura).
+  - **✅ ARREGLADO en la sesión 201** (`614e195a`; merge `6c9ed6fa` en `fix/s201-ola8`): el anuncio del salto a un
+    marcador nombra el versículo al que va la voz (el mismo `audioVerses` e índice que `goToVerse`; «libro cap:vers»,
+    sin claves nuevas), y la parte de libro de la guarda de `R9-786` tiene su caso (Romanos 3 → Juan 3 → RVR1960 →
+    Romanos 3). Pruebas: `audioBookmarkJumpVerseNumber.test.tsx`, 6 casos nuevos (es y en): sin la pieza caen 5
+    («Expected Romans 14:24, Received Romans 16:25»); `readerAudioDoxologyR9772.test.tsx`: con la mutación «solo el
+    capítulo», «Juan 3:3» en vez de «Romanos 3:3». revL2: sus mutaciones M5 y M6 caen; nada bloquea. No medible en
+    jest: TalkBack real (`detail/PENDIENTES-EN-VIVO.md`). Detalle: `detail/S201-emulador-ola8.md` §1, dL2.
 
 - **`R9-786` (S200, revisor LV, segunda pasada, sonda K0 / lector, el re-sync de versión con el texto del capítulo
   anterior — P2) — 🐛 suena WEB Romanos 16:3; el lector va a Romanos 15, cambia a RVR1960 y vuelve a 16: el motor
@@ -17726,6 +17819,118 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     `readerAudioDoxologyR9772.test.tsx`, escrito antes del arreglo («Expected 16:3, Received 15:3»). El revisor LV,
     tercera pasada: nada bloquea; la parte de libro de la guarda, sin caso (en `R9-785`). Detalle:
     `detail/S200-ola7.md`, dLV.
+
+- **`R9-787` (S201, autor dN2 / notificaciones, un ON que falla a mitad — P3) — 🐛 un ON cuya programación falla a
+  mitad de la ventana (la llamada 5) no guarda la clave, pero deja 4 avisos programados; y `refresh*` sale con el
+  interruptor en OFF sin cancelar: llegan hasta 4 avisos con el interruptor apagado.** MEDIDO (dN2,
+  `_scratch/S201-sondas/dN2-sonda-residuo.out.txt`, los 6 tipos; tras dos `refresh*` siguen los 4). Previo.
+  - `src/lib/notifications/NotificationService.ts` (`set*Enabled(true)` y `refresh*`: `if (!prefs.enabled) return;`).
+    Se limpiaba solo con un ON y después un OFF.
+  - **✅ ARREGLADO en la sesión 201** (`10247f1c`, la prueba `ab64ce87`; merge `b7baa60c` en `fix/s201-ola8`): (1) el
+    ON que falla cancela su tipo dentro de su tarea de la cola y relanza (afuera borraría la ventana de un 2.º ON
+    encolado detrás); (2) `refresh*` con OFF encola una tarea que relee la clave cruda y cancela si no es `'true'` (con
+    la lectura caída, nada). Prueba: `notificationEnableFailLeftoversR9787.test.ts`, 36 casos: sin la pieza 1 caen 6
+    (quedan 4 avisos); sin la 2, 12; con la lectura hecha afuera de la cola, 12; con la lectura caída tomada por OFF, 6.
+    `ab64ce87` (revN2 #1 y #3): la prueba del 2.º ON drena la cola antes de contar (MD2 cae 6 de 36) y el comentario de
+    `app/_layout.tsx` dice lo que el código hace. Costo (revN2): con todo en OFF, una lectura y un
+    `getAllScheduledNotificationsAsync` por tipo en cada arranque y vuelta (6 por ronda). Revisor revN2 (dos pasadas):
+    nada bloquea. Por lectura: un ON repetido que falla con la clave ya en ON queda en ON con 0 avisos hasta el próximo
+    refresh (la pantalla no ofrece ese camino; `detail/PENDIENTES-EN-VIVO.md`). Detalle:
+    `detail/S201-emulador-ola8.md` §1, dN3.
+
+- **`R9-788` (S201, revisor revN2, #2 / notificaciones, la lectura caída dentro de la cola del refresh — P3) — 🐛 con
+  el tipo en ON, si la lectura de afuera da ON y la de dentro de `scheduleRefreshInQueue` falla, el getter da OFF y la
+  tarea cancela la ventana (13 → 0), en los 6 tipos.** MEDIDO (revN2, P1 en `revN2-sonda-base.out.txt` y
+  `revN2-sonda-rama.out.txt`). Previo: igual en la base y con `R9-787`.
+  - `src/lib/notifications/NotificationService.ts` (`scheduleRefreshInQueue`, la guarda `!prefs.enabled`).
+  - **✅ ARREGLADO en la sesión 201** (`ed10a780`, la prueba `49ddda5e`; merge `b7baa60c` en `fix/s201-ola8`): la tarea
+    lee también la clave cruda (`readEnabledKey`, null si falla): desconocida, ni cancela ni programa; clave en ON con
+    el getter en OFF, no programa. Prueba: describe «R9-788» de la misma suite: sin la pieza caen 6 de 42 (13 → 0).
+    `49ddda5e` pina la guarda `!prefs.enabled` (la mutación R6 de revN2: sin ella, una lectura caída de la HORA movía
+    la ventana a la hora por defecto): caen 6 de 48. revN2, segunda pasada (sonda): P1 13 → 13 (antes 0); P8 13 → 13
+    (la base, 0); P7 queda en 0 igual que la base; el permiso revocado sigue cancelando; un `getItem` más por tipo en ON
+    (24 → 30 por ronda). Nada bloquea. Detalle: `detail/S201-emulador-ola8.md` §1, dN3.
+
+- **`R9-789` (S201, revisor revC5 / contenido, Sal 119:105 y los versículos fijos de la interfaz — P3) — 🐛 Sal 119:105
+  se pinta con su referencia, y con comillas en Inicio, sin ser el literal de la base: en español «y lumbrera»
+  (RVR1960: «Y lumbrera»), en inglés el KJV («Thy word is a lamp unto my feet»); ninguna prueba de citas miraba esas
+  claves.** MEDIDO (revC5, `revC5-barrido-es.out.txt`; la base, con `dC5-v.cjs.txt`). Previo, fuera del carril dC5.
+  - `src/i18n/translations.ts` (`home.footerQuote`, `journey.closingVerse`, `app.loadingVerse`, sin consumidor) y
+    `src/lib/notifications/devotionReminderCopy.ts`. La guarda de mayúsculas de `citasLiteralesS193` solo recorría los
+    bloques de `R9-777`.
+  - **✅ ARREGLADO en la sesión 201** (`51217d51`, `2f18f212`; merge `f7fadf8c` en `fix/s201-ola8`): Sal 119:105 en los
+    4 lugares (es y en) y, del barrido de dC6 por el mismo tipo, 2 Ti 3:16 en (el pie de Ajustes: «Every Scripture»),
+    2 Co 13:14 en (`donation.thankYouVerse`, en la hoja de donación), Mt 4:4 y Jn 8:31 de los recordatorios de
+    devoción (es y en) y He 4:16 del recordatorio de oración (es «pues,», en WEB; `2f18f212`): el literal de RVR1960 /
+    WEB, con la referencia y el formato de afuera iguales. Prueba: describe «R9-789» de `citasLiteralesS193.test.ts`,
+    11 citas por idioma, sin excepciones; estricta (subcadena exacta; el versículo sale de la referencia pintada): con
+    el parche revertido caen 14 entradas; en la ronda 2, las 2 de He 4:16. revC5, segunda pasada: 16 de 17 mutaciones
+    caen (A12: una línea futura con la referencia escrita de otra forma no entra en la guarda; hoy no hay ninguna);
+    nada bloquea. Para Victor (`detail/S201-emulador-ola8.md` §5): la regla extendida a versículos con referencia y
+    sin comillas, `donation.thankYouVerse` y Mt 4:4 (el texto viejo era Lc 4:4; se dejó la referencia a Mateo y se
+    copió su literal; el recordatorio pasa a 94 letras en es y 100 en en). Detalle: `detail/S201-emulador-ola8.md` §1,
+    dC6.
+
+- **`R9-790` (S201, revisor revS2, #2 / sync, la dirección inversa de `R9-782` — P3) — 🐛 con los dos árboles montados
+  y la misma cuenta, keepMine en el motor nuevo y después keepTheirs del mismo conflicto en el viejo, que lo sigue
+  mostrando: el teléfono queda en «lo suyo», la nube en «lo mio» y ningún motor muestra el conflicto.** MEDIDO
+  (revS2, sondas B y B2; igual en `097a2e52`, `2199bd19` y `2bbaab08`). Previo; dS2 lo vio con su sonda vecino (resuelto
+  en el nuevo, el viejo lo sigue mostrando).
+  - `src/lib/sync/SyncEngine.ts` (keepTheirs del viejo). Pide contestar dos veces, en dos árboles.
+  - **✅ ARREGLADO en la sesión 201** (`248bc6ef`, la corrección `b329af08`; merge `f6f52653` en `fix/s201-ola8`): el
+    aviso de resolución va a todo motor montado de la misma cuenta (`mountedEngines`: lo llena `revive()`, lo vacía
+    `dispose()`), con la regla de versión de `R9-782`; no reenvía escrituras ni va a un desmontado o a otra cuenta.
+    `b329af08` (revS2, segunda pasada, P1, bloqueaba): el motor avisado escribía SU conjunto retenido en la clave
+    compartida, encima del del nuevo (disco [] en vez de [doc-d]; tras reiniciar, doc-d divergía en silencio); ahora
+    lo guarda solo si escribe la cola. Pruebas: 3 casos R9-790 (directo, eco, el control otraVersion) y 2 «R9-790
+    (revS2 P1, keepMine / keepTheirs)» (sonda F): sin la pieza, el viejo sigue mostrando «lo suyo» y teléfono y nube
+    divergen; sin la guarda, disco []. Revisor revS2 (tres pasadas): nada bloquea; B y B2 convergen en «lo mio».
+    Detalle: `detail/S201-emulador-ola8.md` §1, dS2.
+
+- **`R9-791` (S201, revisor revS2, segunda pasada, P2 / sync, el pisotón del retenido — P3) — 🐛 con dos motores de la
+  misma cuenta, keepMine en el viejo escribe su conjunto retenido en la clave compartida encima del del nuevo: en
+  disco [] y el conflicto de doc-d se pierde tras reiniciar.** MEDIDO (revS2, sonda F 'viejoKeepMine'; dS2 en la base,
+  `dS2r3-791-base.out.txt`). Previo; en `248bc6ef` lo tapaba el orden.
+  - `src/lib/sync/SyncEngine.ts` (`saveUnsettled` sin guarda en el `resolveConflict` propio).
+  - **✅ ARREGLADO en la sesión 201** (`d3168e92`; merge `f6f52653` en `fix/s201-ola8`): la misma guarda que
+    `b329af08` en el `resolveConflict` propio (guarda el retenido solo si escribe la cola). Prueba: «R9-791 (revS2
+    P2)»: el nuevo en R3 de doc-c y con doc-d; keepMine en el viejo: sin la guarda, disco [] y ningún conflicto tras
+    reiniciar. Con un solo motor la guarda no actúa (revS2: con las guardas invertidas caen 7, cuatro de un solo
+    motor). Costo medido (revS2, sonda G): con el escritor desmontado, el doc resuelto queda retenido en disco hasta el
+    próximo arranque, que lo limpia; sin red, el conflicto ya contestado vuelve a verse (visible y recuperable; con
+    `248bc6ef` se perdía en silencio). Es el límite de `R9-781`. Revisor revS2, tercera pasada: nada bloquea. Detalle:
+    `detail/S201-emulador-ola8.md` §1, dS2.
+
+- **`R9-792` (S201, revisor revD2b / dinero, lo que deja la regla de `R9-684` — P3) — 🐛 con los extras encendidos, una
+  respuesta SIN extras que llega después de que otra CON extras movió el contador se descarta aunque sea la buena: una
+  ofrenda reembolsada conserva los extras, con `error`, hasta el restore siguiente (fila C); y un aviso tardío del
+  listener con la foto de otro cliente deja los extras prestados hasta la lectura siguiente (fila D).** MEDIDO en jest
+  (revD2b, sondas sobre `dff391ac` y `607666bd`: C y D dan `error` y extras `true`; la base, `notFound` y `false`).
+  Lo abrió `daa722b4` (`R9-684`).
+  - `src/lib/offering/offeringService.ts` (`answeredLater`: un contador global, por orden de entrega). El restore
+    siguiente lo cura (fila C2: `notFound`, `false`). No cobra de más (con los extras encendidos la hoja oculta los
+    montos, `R9-577`) ni quita extras a quien pagó (revD2b, segunda pasada). La fila D pide un aviso del listener del
+    SDK real con la foto de otro cliente: no medible en jest (`detail/PENDIENTES-EN-VIVO.md`).
+  - **Severidad:** P3; es dinero: decide Victor. dD2 lo dejó como costo («se equivoca hacia conservar; lo cura la
+    lectura siguiente») y revD2b no lo bloqueó. Detalle: `detail/S201-emulador-ola8.md` §1, dD2.
+
+- **`R9-793` (S201, revisor revS2 / sync, hueco de prueba de `R9-782` — P3) — 🐛 ninguna prueba fija que el motor nuevo
+  olvide los sellos del doc al asentar un conflicto resuelto en el viejo: la mutación m8b sobrevive, también a la
+  sonda C.** MEDIDO (revS2, primera pasada; dS2, ronda 2: «m8b (los sellos), sin caso»). El caso que cubriría es el de
+  `R9-236`, por lectura.
+  - `src/lib/sync/SyncEngine.ts` (`settleResolvedElsewhere`).
+  - **Arreglo propuesto (sin escribir):** un caso que caiga con m8b. Detalle: `detail/S201-emulador-ola8.md` §1, dS2.
+
+- **`R9-794` (S201, agente de emulador emu2 / lector, la letra roja con el karaoke — P3) — 🐛 en la fila que suena,
+  mientras hay una palabra del karaoke encendida, las palabras de Jesús pierden el rojo.** MEDIDO en el aparato (emu2,
+  2026-12-02, 18:01-18:03 UTC, tema sepia: Juan 3:11 en columnas con «De» encendida, 0 píxeles rojos `#8A2E1D` en la
+  fila, `_scratch/S201-sondas/emu2-27-columnas.png`; en la misma pantalla, 3:10 a 3:12 sin sonar van en rojo, y 3:3
+  sonando antes del primer límite de palabra iba en rojo, `emu2-26-audio-b.png`). Puede ser de diseño (la 198 puso el
+  versículo leído en `text`).
+  - `app/(tabs)/verse/[book]/[chapter].tsx` (~3382-3420). Por lectura (emu2): `KaraokeText` activo pinta `verse.text`
+    plano, y el cuerpo con enlaces y letra roja solo vuelve «until a boundary arrives — or when not being read».
+  - Toca la política de letra roja: si es de diseño o se arregla, para Victor. Detalle:
+    `detail/S201-emulador-ola8.md` §2.
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,
@@ -17851,6 +18056,20 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Observado en la 194e:** el appUserID de RevenueCat en disco ya es el uid de la cuenta (en la 192e seguía en `$RCAnonymousID:80d4…`), y el customerInfo cacheado de la cuenta tiene `original_app_user_id` = ese anónimo: un `logIn` de este build corrió y fusionó el id anónimo con la cuenta. El historial del panel de RevenueCat lo fecha: «Created a new alias QdLy…» el 2026-11-30 a las 04:38 UTC, con la cuenta en sesión y ANTES del cierre de sesión de las 04:39 (no lo hizo la reentrada). Sin compra nueva (la de la 192e está reembolsada). **Sigue abierta:** falta la compra como anónimo y el paso a Google. Detalle: `detail/S194e-emulador.md` §4.
   - **Medido en la 194f (en parte), con el OK de Victor** (dos compras de prueba de `ofrenda_2`, MX$49, con la tarjeta de prueba del tester; las dos reembolsadas después en RevenueCat): **3A, el pedido literal, pasa trivialmente:** cerrar sesión, comprar como anónimo («Gracias por sembrar en esta obra», «Extras desbloqueados») y entrar con Google: sin diálogo y los extras siguen, con `.new` = `QdLy…` en todo momento. El SDK nunca salió del uid (RevenueCat no hace `logOut` al cerrar sesión): mide `R9-119`, no esta entrada. **3B, la pregunta abierta: RESULTADO N.** Con la sesión cerrada, borradas las preferencias de RevenueCat (`shared_prefs`, respaldo en `_scratch/S194f/rc-respaldo-3B/`), el SDK arranca en un `$RCAnonymousID`nuevo, sin extras; la compra se hace ahí (16:36Z). «Iniciar sesión con Google» a las 16:37:42Z: sin diálogo, pero **los extras se apagan**: Ajustes «Extras de la app»,`.new`=`QdLy…`, el customerInfo con `extras`vencido (el revocado de`R9-651`); igual tras HOME y en frío (tres lecturas, `_scratch/S194f/rc-prefs-9/10/11`). La compra hecha como anónimo NO se une al `logIn`a un uid que RevenueCat ya conocía. «Restaurar mi ofrenda anterior» los devuelve en menos de 1,5 s («Extras restaurados. ¡Gracias por tu ofrenda!»); logcat:`[RevenueCat WARN] allowSharingPlayStoreAccount is set to false and restorePurchases has been called. This will 'alias' any app user id's sharing the same receipt`; en el panel, `QdLy…` figura como alias del cliente del anónimo desde las 16:39Z (el restore). **Consecuencia** (`detail/S146-arreglos-premium.md`§6, rama N): la raíz (P1) necesita una restauración silenciosa después del`logIn`; P1 y P2 siguen sin entrar. **Por qué N** (D6, `_scratch/S194f/d6-r135-diseno.md`§0, documentación pública de RevenueCat): un`logIn`desde un id anónimo a un uid que ya tiene un alias anónimo no une ni transfiere, sea cual sea el ajuste de transferencias del panel;`QdLy…` tiene el suyo desde la 194e. Pasa en todo segundo aparato o reinstalación, y mientras tanto la hoja ofrece montos y otro nivel cobra (`R9-707`). D6 propone (sin código) un `restorePurchases()`silencioso dentro de`requestLogIn`con cuatro condiciones (el anónimo tenía extras, el SDK seguía en ese anónimo, el`logIn`no los trajo, la cuenta sigue en sesión), con las pruebas T1-T11. **Decidido por delegación de Victor (2026-12-01, consultado con el asesor): va la opción B**, con la compuerta de `CONTINUAR.md` §8 (pruebas en rojo primero, 3B otra vez en el AVD, Victor lo ve antes de publicar); el panel no se toca. **Sigue abierta (P2).** **Sin medir:** el`logIn`a un uid NUEVO para RevenueCat (BLOQUEADO: pide otra cuenta de Google). Detalle:`detail/S194f-emulador.md` §1.
   - **✅ ARREGLADO EN PARTE en la sesión 199** (`0da0e210`, la corrección `85b3a948`; pruebas `dfbf0817`, `e2b1498b`; merge `1794994f` en `fix/s199-ola6b`); **la entrada sigue abierta.** Entró la opción B de D6 (decidida por delegación, `CONTINUAR.md` §8): `restoreAfterLogIn` hace un `restorePurchases()` silencioso dentro de `requestLogIn` solo con las cuatro condiciones juntas (el anónimo tenía extras; el SDK seguía en ese anónimo, leído con `isAnonymous()` en `initialize()` y `answeredUid`; el `logIn` no los trajo; la cuenta sigue en sesión y es la que contestó). Va dentro del enlace en vuelo y de `liveRestores`, con plazo, así que una compra tocada durante el parpadeo espera y no cobra (cierra el caso de 3B de `R9-707`). `85b3a948` es el hallazgo 1 del revisor R135 (Ana, Beto y Ana durante las escrituras de llavero: el restore salía como Beto; medido en jest, imposible a mano). Pruebas: bloque «R9-135 N» de `offeringService.test.ts` (T1-T9, T2b, T2c, T6b, T8b, T9b, «Restaurar durante») y T10/T11 de `AuthContext.test.tsx`: sin producción caen T1, T2 (cobraba: «success»), T2b, T2c, T6, T6b, T7, T10 y «Restaurar durante»; cada condición, quitada, tumba su prueba; T8b cae sin `85b3a948`. Revisor R135: nada bloquea, ningún cobro nuevo. **Sigue abierto:** (1) la compuerta de §8: 3B otra vez en el AVD (una compra de prueba y su reembolso, con el OK de Victor en el momento), y Victor lo ve antes de publicar un build; (2) las piezas P1 y P2 de la 146 (`detail/S146-arreglos-premium.md` §6: enlazar en frío a toda cuenta que llegó antes, y enlazar tras pasar de anónimo a Google), que D6 deja para una rama aparte después de medir B. Para Victor (informativo, dentro de lo aceptado; revisor R135 #4): por `C15`, una instalación nueva ya trae la compra de Play en el anónimo, así que Beto se lleva la ofrenda de Ana con un solo nivel (D6 decía dos). Por lectura: `await startedAnonymous` no tiene plazo (las compras vencen sin cobrar). Detalle: `detail/S199-ola6b.md`, dR135.
+  - **Sesión 201: la compuerta 3B PASÓ** (agente emu2, AVD `Pixel_9_Pro_Prueba`, APK debug de `main` `097a2e52`, la
+    cuenta de Google de prueba; con el OK de Victor). Cerrar sesión, `force-stop`, las preferencias de RevenueCat
+    respaldadas y borradas; en frío, el SDK en un anónimo nuevo (`$RCAnonymousID:ee84db86…`, sin extras). Compra de
+    `ofrenda_1` (MX$17, la tarjeta de prueba) a las 17:55:19Z, pedido `GPA.3330-3671-0644-33797` («Gracias por sembrar
+    en esta obra»). «Iniciar sesión con Google» (`QdLy…`, 17:56:58): sin diálogo, y el restore silencioso se ve en
+    logcat a las 17:57:18 (el WARN `allowSharingPlayStoreAccount is set to false and restorePurchases has been called`
+    y `Purchase history retrieved productIds: [ofrenda_1]`), sin tocar «Restaurar». Los extras siguen tras entrar, tras
+    HOME y en frío (tres lecturas del customerInfo; la del frío, una respuesta nueva del servidor, sin otro restore).
+    En la 194f, el mismo camino daba N (los extras se apagaban). El reembolso, 100 % con «Quitar el derecho de acceso»,
+    a las 18:30:03Z, por el orquestador en Chrome con el OK de Victor («Reembolsado»). **No medido:** el parpadeo en
+    pantalla entre el `logIn` y el restore (~0,1 s en el log), el alias en el panel de RevenueCat, los controles 3A y
+    sin compra, «Restaurar» después, y la línea `restore after logIn failed` (no se buscó). **Sigue abierta** por las
+    piezas P1 y P2 de `detail/S146-arreglos-premium.md` §6: con la opción B no quedan superadas (el análisis y la
+    recomendación, en `detail/S201-emulador-ola8.md` §5). Detalle: `detail/S201-emulador-ola8.md` §2.
 
 - **`R9-136` (S21, reglas Firestore) — 🐛 cualquiera puede agotar la cuota diaria COMPARTIDA de
   Firestore con una cuenta anónima, y eso le corta el sync a todos.** PLAUSIBLE: medirlo exige

@@ -520,11 +520,12 @@ y en «No mirado» de los revisores (`rev*-parcial.md`). En `fix/s199-ola6b` (HE
 aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero el dinero y lo que pierde datos.
 
 - **Dinero (con el OK de Victor en el momento):**
-  - **`R9-135`, 3B otra vez con el arreglo (dR135; compuerta antes de publicar un build):** una compra de prueba como
-    anónimo nuevo (las preferencias de RevenueCat borradas) y entrar con Google → los extras siguen o parpadean unos 2 s
-    como mucho; logcat con el WARN `allowSharingPlayStoreAccount ... restorePurchases` segundos después de entrar y
-    ningún `restore after logIn failed`; `.new` = la cuenta; el alias en el panel desde el momento de entrar; igual tras
-    HOME y en frío. Después, el reembolso.
+  - **`R9-135`, 3B otra vez con el arreglo (dR135; compuerta antes de publicar un build):** ~~una compra de prueba como
+    anónimo nuevo (las preferencias de RevenueCat borradas) y entrar con Google → los extras siguen; logcat con el WARN
+    `allowSharingPlayStoreAccount ... restorePurchases` segundos después de entrar; `.new` = la cuenta; igual tras HOME
+    y en frío. Después, el reembolso.~~ (medido en la 201: PASA; el reembolso, hecho; `detail/S201-emulador-ola8.md`
+    §2.2) Sin medir: el parpadeo de unos 2 s como mucho, ningún `restore after logIn failed` (no se buscó) y el alias en
+    el panel desde el momento de entrar.
   - **Los controles de `R9-135`:** 3A (el SDK ya en la cuenta) y sin compra → ningún WARN de restore al entrar;
     «Restaurar» después → «Extras restaurados» o nada, sin cobro. El brazo con un uid NUEVO para RevenueCat y Ana/Beto
     con la misma cuenta de Play: BLOQUEADOS (no hay otra cuenta de Google).
@@ -580,6 +581,78 @@ aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero el d
   - **Licencias (`R9-753`, si Victor elige A o B):** que el APK release lleve los dos módulos (build nativo).
     (Victor eligió la C en la 200: ver abajo.)
 
+## De la sesión 201 (el emulador y la ola 8)
+
+Detalle: `detail/S201-emulador-ola8.md` (§2, lo medido en el aparato). Las líneas nuevas salen de «No medible en jest»
+de cada carril (`_scratch/S201-sondas/d*-parcial.md`) y de «No miré» de los revisores (`rev*-parcial.md`). En
+`fix/s201-ola8`. Cada línea: qué hacer → qué mirar → qué se espera.
+
+- **Medido en la 201 y PASÓ** (tachado en su línea de la 200 y de la 199): `R9-690` (el 1.º arranque sembrado, 7,94
+  s y 2000 filas en `note_version_misses`; el 2.º, 0,75 s y el 3.º, 0,71 s, contra un control de 0,57 s con el otro
+  emulador cargando; limpio, 0,49 s y las marcas huérfanas borradas; los «13 lotes» no salen en el log); `R9-772` (la
+  ida y vuelta 16:25 ↔ 14:24 sonando y en pausa; el frío con WEB deja el mini reproductor en 14:24, solo con premium;
+  el salto a un marcador RVR1960 16:25 con WEB va a 14:24); `R9-775` (dos toques a 0,6 s de abrir el modal, en un solo
+  `adb shell`: una pantalla; reabrir navega; a 0,3 s el modal todavía no acepta toques); `R9-753` (el portapapeles; el
+  APK sin los dos módulos, con la sonda del carril de docs); `R9-771` (la lista [Juan 3:16, Juan 3:17, Romanos 8:28] de
+  Favoritos sigue al cambiar de versión con el botón de intercambio del lector; la fila marcada es la que suena en
+  Juan); `R9-773` (la sigla 6,51:1 y el texto acompañante 5,04:1 en la apilada; la sigla 6,51:1 y el acompañante
+  8,26:1 en columnas); `R9-135` 3B (los extras siguen tras entrar, tras HOME y en frío; el restore silencioso, en
+  logcat). El SIGSEGV de `R9-764`: 0 en los 15 fríos de emu y emu2 (los N arranques, en el detalle).
+- **NO medido en la 201** (sigue en su línea):
+  - `R9-771`: que el inmersivo abra en la fila que suena (con 3:17 sonando no se distinguió si abrió con el primer
+    toque); ninguna fila marcada mientras suena Romanos (la interfaz va ~1 s atrás); el karaoke y el auto-scroll con
+    alturas reales de fila.
+  - `R9-773`: el enlace (en la fila leída no hubo una referencia enlazada a la vista).
+  - `R9-772`: «Continuar escuchando» desde Inicio y su aviso (el toque reanudó la cola que el frío ya había cargado:
+    no distingue); Hch 8:37 → 8:38.
+  - `R9-770` y `R9-778`; `R9-774`, `R9-777` y `R9-765` en pantalla (se acabó el presupuesto de emu).
+  - `R9-761`: la recreación con `font_scale` con los dos motores montados. Decide `R9-781` (§4 del detalle).
+  - `R9-679` y `R9-680` (piden otra compra que la tienda tarde en contestar, un cambio de cuenta en medio y dos cuentas
+    de Google en el AVD) y `R9-686` (pide un log nativo en `RNPurchasesModule`: código).
+  - De `R9-135`: el parpadeo en pantalla entre el `logIn` y el restore (con una ráfaga de capturas); el alias en el
+    panel desde el momento de entrar; los controles 3A y sin compra; «Restaurar» después; la línea `restore after
+logIn failed`. BLOQUEADOS: el uid nuevo para RevenueCat y la fila 6 de la 146 en la misma sesión (piden una cuenta
+    de Google nueva).
+- **Nuevo de la 201, no medible en jest:**
+  - **Notificaciones (`R9-779`, `R9-787`, `R9-788`):** dos toques muy rápidos al mismo interruptor (ON y OFF sin un
+    render entre medio: el caso B de dN2) → queda en lo último tocado, sin «true con 0 avisos»; que el sistema real no
+    dispare un aviso ya cancelado (la falla a mitad del ON no se provoca en el aparato).
+  - **El lector y el audio (`R9-783`, `R9-785`):** con TalkBack, saltar a un marcador RVR1960 16:25 con WEB → dice
+    «Romans 14:24»; un día de plan BSB de Marcos 9 que cambia a RVR1960 → sigue como lista (los packs no están en el
+    repo).
+  - **Sync (`R9-781`, `R9-782`, `R9-790`, `R9-791`):** el orden real de montaje y desmontaje de RN al recrear la
+    Activity; una resolución empezada en la pantalla del árbol viejo que termina con el nuevo montado.
+  - **Dinero (`R9-684`, `R9-709`, `R9-792`):** si el listener del SDK real entrega la foto vieja sin extras después del
+    `logIn`, o un aviso tardío con la foto de otro cliente (la fila D de `R9-792`); a nombre de quién queda un restore
+    pedido con un `logIn` en vuelo (`R9-593`); si un `logIn` real puede no volver nunca (la fila B de `R9-709`:
+    «Procesando…» 30 s y el error, 0 cobros).
+  - **Contenido (los 9 puntos de dC5 y `R9-789`):** las 40 líneas de parábolas y milagros sin comillas (título y
+    frase), es y en; «The I Am Sayings of Jesus» en la lista de planes; la línea de Luz diaria de Josué 1:9 (en), más
+    larga; «Y lumbrera» en el pie de Inicio, en el cierre de Tu camino y en la carga, en dos renglones; el recordatorio
+    de Mt 4:4 (94 letras en es, 100 en en), plegado y desplegado.
+- **Observaciones (sin entrada; reproducir antes de abrir un id):**
+  - ~1 s tras un re-sync de versión sonando, el botón del mini reproductor dice «Reproducir audio» y un toque reinicia
+    el mismo versículo (emu, 17:04:44 UTC, visto una vez).
+  - El inmersivo no sigue a la voz (abierto en 3:16, siguió en 3:16 sonando 3:17) y «Atrás» no lo cierra al primer
+    toque (emu2; el aparato iba lento).
+  - «Atrás» desde Ajustes a veces vuelve al lector y a veces a la Biblioteca (emu).
+  - En debug, la barra de LogBox («Open debugger to view warnings», el WARN de `ExpoSpeech.getVoices`) tapa la barra de
+    pestañas (emu).
+  - Por lectura: el conteo de `R9-783` que falla no se reintenta hasta otra lista (queda lista; dL2); un ON repetido
+    que falla con la clave ya en ON queda en ON con 0 avisos hasta el próximo refresh (dN3; la pantalla no ofrece ese
+    camino, dN2); si falla el guardado después de programar, el ON rechaza con la ventana entera y la limpia el próximo
+    refresh (dN3); `restoreAfterLogIn` aplica su respuesta sin el chequeo de `R9-684` (dD2; revD2b lo midió igual que
+    la base); el JSDoc de `extrasAnswers` justifica contar antes del dedupe con el listener, y la razón que fija la
+    prueba es otra (revD2b, menor).
+  - `FALLBACK_VERSE` del widget: literal (Jn 3:16), sin guarda (dC6).
+  - El «…» de un carácter dentro de citas fuera de los planes de C3: `prophecies.finishedBody` es, Niños es y en, el
+    quiz es y en (dC5). En Niños es la convención que fija su propia prueba. ¿Se extiende el punto 9?
+  - La guarda de `R9-789` solo toma los recordatorios con la forma «cita (Libro c:v).» (revC5, A12): una línea futura
+    escrita de otra forma no entra y el conteo sigue en 11.
+  - Dos citas dudosas de dC6, medidas y sin número (dependen de la regla extendida de dC6, que decide Victor):
+    `prophecies.finishedBody` (en), Jn 5:39 sin comillas y no literal; «Toda la Escritura habla de Él (Lucas 24:27)»,
+    una paráfrasis. Detalle: `detail/S201-emulador-ola8.md` §5, punto 4.
+
 ## De la sesión 200 (la ola 7)
 
 Detalle: `detail/S200-ola7.md`; las líneas, en «No medible en jest» de cada carril (`_scratch/S200-sondas/d*-parcial.md`)
@@ -595,28 +668,38 @@ Primero lo que cierra la app y lo que pide build nativo.
     después del parche → ningún tombstone con `MountingCoordinator::pullTransaction` (antes: 1 de 2 en la 194f, 2 en
     unos 20 en la S138); y Crashlytics sin eventos nuevos del SIGSEGV. Qué basta para cerrar `R9-764` lo decide la regla de
     severidad de Victor en la entrada.
-  - **`R9-753` (la C):** el APK release ya no lleva `@react-native-community/slider` ni `@react-native-clipboard/clipboard`
+  - ~~**`R9-753` (la C):** el APK release ya no lleva `@react-native-community/slider` ni `@react-native-clipboard/clipboard`
     (el autolinking de Expo enlazaba las `devDependencies` raíz) → ninguno de los dos en el APK; el portapapeles sigue
-    andando (usa `expo-clipboard`).
-  - **`R9-690`, el arranque con 2000 notas «unknown»:** sembrar con `_scratch/S194g/siembra-r690.cjs.txt` y medir cada
+    andando (usa `expo-clipboard`).~~ (medido en la 201: ninguna clase de los dos en los `classes*.dex` de los APK
+    release y debug, sonda del carril de docs; el portapapeles copia y pega, emu; `detail/S201-emulador-ola8.md` §2)
+  - ~~**`R9-690`, el arranque con 2000 notas «unknown»:** sembrar con `_scratch/S194g/siembra-r690.cjs.txt` y medir cada
     arranque en frío por separado → el 1.º consulta las 2000 y escribe 13 lotes en `note_version_misses`; el 2.º no
     consulta ninguna: el tramo de «Creating database tables» a «Database initialized» vuelve a unos 0,3-0,4 s (antes,
-    6,05 s); el log sigue diciendo «2000 left unknown». Después de instalar otra versión, una pasada completa más.
+    6,05 s); el log sigue diciendo «2000 left unknown».~~ (medido en la 201: el 1.º, 7,94 s y 2000 filas; el 2.º, 0,75
+    s y el 3.º, 0,71 s, contra un control de 0,57 s; los «13 lotes» no salen en el log) Después de instalar otra
+    versión, una pasada completa más (sin medir).
 - **Pierde datos:**
   - **El motor viejo y el nuevo (`R9-761`):** el orden real de montaje y desmontaje de RN al recrear la Activity (con
     `font_scale`, como `R9-711` en la 194g) → la edición hecha al recrear llega a la nube, sin subida doble.
 - **Pierde pantalla o avisos:**
-  - **La doxología en la voz (`R9-772`):** escuchar Romanos 16:25 en RVR1960 y cambiar a WEB → la voz sigue en 14:24;
-    volver a RVR1960 → 16:25; cerrar y abrir en frío → el mini reproductor en el versículo reubicado; «Continuar
-    escuchando» desde Inicio y su aviso, igual; el salto a un marcador de audio guardado en RVR1960 16:25 o Hch 8:37 con
-    WEB → 14:24 u 8:38 (el anuncio de accesibilidad todavía nombra el tocado: `R9-785`).
-  - **El lector con una lista sonando (`R9-771`, L3, el inmersivo):** con [Juan 3:16, Romanos 8:28] sonando, cambiar de
-    versión en Juan 3 → la lista sigue; la fila marcada es la que suena (ninguna mientras suena Romanos); el inmersivo
-    abre en esa fila; el karaoke y el auto-scroll con alturas reales de fila.
-  - **El doble toque del devocional (`R9-775`):** dos toques a unos 100 ms en «Crear un devocional» mientras el modal se
-    desliza → una sola pantalla; volver y reabrir → navega.
+  - **La doxología en la voz (`R9-772`):** ~~escuchar Romanos 16:25 en RVR1960 y cambiar a WEB → la voz sigue en 14:24;
+    volver a RVR1960 → 16:25; cerrar y abrir en frío → el mini reproductor en el versículo reubicado~~ (medido en la
+    201, sonando y en pausa; el frío, solo con premium); «Continuar escuchando» desde Inicio y su aviso, igual (sin
+    medir en la 201: no se distinguió del frío); ~~el salto a un marcador de audio guardado en RVR1960 16:25 con WEB →
+    14:24~~ (medido en la 201) o Hch 8:37 con WEB → 8:38 (sin medir). El anuncio de accesibilidad ya nombra el versículo
+    al que va la voz (`R9-785`, arreglado en la 201; TalkBack, sin medir).
+  - **El lector con una lista sonando (`R9-771`, L3, el inmersivo):** ~~con [Juan 3:16, Romanos 8:28] sonando, cambiar
+    de versión en Juan 3 → la lista sigue; la fila marcada es la que suena~~ (medido en la 201 con [Juan 3:16, Juan
+    3:17, Romanos 8:28] de Favoritos y el botón de intercambio del lector: la lista sigue; la fila marcada es la que
+    suena en Juan) (ninguna mientras suena Romanos: sin medir); el inmersivo abre en esa fila (sin medir: no se
+    distinguió); el karaoke y el auto-scroll con alturas reales de fila (sin medir; el karaoke activo pierde la letra
+    roja: `R9-794`).
+  - ~~**El doble toque del devocional (`R9-775`):** dos toques a unos 100 ms en «Crear un devocional» mientras el modal se
+    desliza → una sola pantalla; volver y reabrir → navega.~~ (medido en la 201: dos toques seguidos a 0,6 s de abrir
+    el modal, una pantalla; a 0,3 s el modal todavía no acepta toques; reabrir navega)
   - **El contraste en sepia (`R9-773`):** la fila que se lee en voz alta en sepia, con la versión acompañante (apilada y
-    en columnas) → el enlace y la sigla se leen sobre el tinte dorado.
+    en columnas) → el enlace (sin medir en la 201) y ~~la sigla~~ se leen sobre el tinte dorado (medido en la 201: la
+    sigla 6,51:1 en las dos disposiciones; el texto acompañante 5,04:1 apilada y 8,26:1 en columnas).
   - **Notificaciones (`R9-770`, `R9-778`):** encender un aviso justo al volver a primer plano → queda programado (no true
     con 0 avisos); con el permiso negado, encender un tipo que no es el Versículo del día → el aviso genérico, no el del
     versículo.

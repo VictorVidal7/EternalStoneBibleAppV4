@@ -261,6 +261,21 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     un build nativo limpio, que también saca `R9-753` del APK; `R9-690`; 3B de `R9-135` con su OK; lo vivo de la 199
     y la 200 en `detail/PENDIENTES-EN-VIVO.md`); `R9-205` por la dirección B, medida primero; o las preguntas de
     contenido del §5 del detalle. Antes del próximo deploy web: la condición de `R9-750` y el GET de `web.sqlite`.
+    (La 201 hizo la sesión de emulador y la ola 8: ítem 12.)
+12. ~~**La 201: el emulador y la ola 8**~~ Hecha (`detail/S201-emulador-ola8.md`; 2026-12-02): Opus `high`, con dos
+    agentes de emulador y cinco carriles de arreglo con revisor. Victor contestó cuatro preguntas (§7): el contenido de
+    la 200 («todas las recomendadas»: los 9 puntos, y `R9-784` aceptado), 3B sí, Crashlytics solo lectura, y «Más
+    agentes» para sync y dinero. **En el AVD:** 3B de `R9-135` PASA (el restore silencioso tras entrar; la compra de
+    prueba, reembolsada); pasan `R9-690`, `R9-772` (ida y vuelta, frío y el salto al marcador), `R9-775`, `R9-753` (el
+    portapapeles y el APK), `R9-771` (la lista sigue; la fila marcada es la que suena) y `R9-773` (la sigla y el
+    acompañante); lo no medido, en `detail/PENDIENTES-EN-VIVO.md`. `R9-764`: <!-- R9-764: lo completa el orquestador -->
+    **Cierran 8:** `R9-779`, `R9-780`, `R9-782`, `R9-783`, `R9-785`, `R9-684`, `R9-709` y `R9-784` (aceptado). 8
+    nuevos: `R9-787`..`R9-791` (P3, arreglados en la sesión) y `R9-792`..`R9-794` (P3 abiertos). No entraron `R9-781`
+    (la opción 0 hasta medir los dos motores montados) ni `R9-707` (la regla candidata solo corre el cobro un toque).
+    **P1 + P2** y abiertos: <!-- conteo: lo completa el orquestador --> En `fix/s201-ola8`; el merge a `main` y el
+    push, con el OK de Victor. **Para Victor** (§5 del detalle): las piezas P1 y P2 de `R9-135` (la opción B no las
+    supera), la regla `alreadyOwned` de `R9-707`, lo que dC6 hizo más allá de los 9 puntos (Mt 4:4, la hoja de
+    donación, la regla extendida), `R9-792` (dinero) y `R9-794` (la letra roja con el karaoke).
 
 Lo de abajo es el registro de antes.
 
@@ -723,6 +738,17 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Las cuatro respuestas de Victor del 2026-12-02 (la 201, en el chat).** Detalle: `detail/S201-emulador-ola8.md` §3.
+  1. **Contenido de la 200: «todas las recomendadas».** Los 9 puntos (Josué 1:9 de Luz diaria en inglés, literal WEB;
+     las mayúsculas del verso poético de RVR1960 se copian dentro de la cita; «Él sana» con tilde; `psalms-103-2` por
+     resta; «only born Son»; los 40 títulos de los planes e «I Am» sin comillas; He 12:2 sin repetir el rótulo;
+     wisdom[4] sin comillas; los recortes, «...»), hechos por dC5. Los «dejar»: `R9-784` F-1 y F-2 (aceptado). El resto
+     de la lista de la 200 que no está en los 9 no quedó en las fuentes de la sesión: <!-- dejar: lo completa el orquestador -->
+  2. **3B de `R9-135`: sí**, con una compra de prueba; el reembolso lo hace el orquestador por Chrome (hecho).
+  3. **Crashlytics, solo lectura: sí** (hecho).
+  4. **«Más agentes»: sync (`R9-780`, `R9-781`, `R9-782`) y dinero (`R9-684`, `R9-707`, `R9-709`).** Es la autorización
+     escrita de esos dos carriles en la 201 (el dinero es «nunca por defecto»; para trabajo nuevo de sync, preguntar).
 
 - **Sync en la ola 6 (Victor, 2026-11-30, S197):** la regla del 2026-11-29 («sync no se toca más salvo por un P2 o
   por lo que mida el emulador») se LEVANTÓ para la ola 6 a pedido de Victor («Sí, todos»), con revisor por carril.
@@ -1787,6 +1813,16 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
+- **Decidido por delegación en la 201** (reversible; Victor puede cambiarlo): ver `detail/S201-emulador-ola8.md` §4
+  (`R9-781` con la opción 0 hasta medir en el aparato los dos motores montados; `R9-707` no entra; las decisiones
+  menores de los autores que su revisor aceptó; las filas C y D de revD2b en `R9-792`; las dos citas dudosas de dC6,
+  sin número). **Para Victor** (lista entera en el §5 del detalle): el merge y el push; las piezas P1 y P2 de `R9-135`
+  (la opción B no las supera); la regla `alreadyOwned` de `R9-707`; lo que dC6 hizo más allá de los 9 puntos (la regla
+  extendida a versículos con referencia sin comillas, `donation.thankYouVerse`, Mt 4:4 con su alternativa Lucas 4:4,
+  el recordatorio de 94/100 letras); `R9-764` (<!-- R9-764: lo completa el orquestador -->); `R9-792` y `R9-794`.
+  ~~Los 9 puntos de contenido de la 200, `R9-784` y el OK para 3B~~ **CONTESTADOS (Victor, 2026-12-02)**: §7; el
+  resto de la lista de contenido de la 200: <!-- dejar: lo completa el orquestador -->
+
 - **Decidido por delegación en la 200** (reversible; Victor puede cambiarlo): ver `detail/S200-ola7.md` §4 (`R9-205`
   por la dirección B, medida primero; `R9-761` con la opción (b) de dQ2, sin reenvío al motor desmontado; `R9-738` no
   entra por la regla de corte; `R9-690` limpia las marcas huérfanas en cada pasada; `R9-775` deja abierto el enlace
@@ -1844,7 +1880,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
      toca: **P2 provisional** con la regla de Victor. Los N arranques en frío (debug y release, antes y después) van a
      esa sesión: son su prueba de regresión. **En la 200:** entró (b) con la condición cumplida (`bdf49bbd`: aplica
      limpio sobre 4.26.2 y los 4 archivos quedan byte a byte iguales a 4.28.0); faltan los N arranques en frío en el
-     emulador, y `R9-764` sigue abierto (EN PARTE, P2).
+     emulador, y `R9-764` sigue abierto (EN PARTE, P2). **En la 201:** <!-- R9-764: lo completa el orquestador -->
   2. **`R9-135`: el arreglo va por la opción B de D6**: un `restorePurchases()` silencioso dentro de `requestLogIn`,
      solo con las cuatro condiciones juntas (el anónimo tenía extras, el SDK seguía en ese anónimo, el `logIn` no los
      trajo, la cuenta sigue en sesión). Por qué: es la única llamada medida que devuelve los extras en este estado (la
@@ -1854,7 +1890,11 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
      (`_scratch/S194f/d6-r135-diseno.md`) en rojo primero; después, 3B otra vez en el AVD (una compra de prueba y su
      reembolso, con OK de Victor en el momento); Victor lo ve antes de publicar un build. Las piezas P1 y P2 de la
      146 siguen fuera (no se preguntó por ellas). **En la 199:** el código entró con sus pruebas vistas fallar
-     (`0da0e210`, `85b3a948`); falta 3B en el AVD, y `R9-135` sigue abierto (EN PARTE) también por P1 y P2.
+     (`0da0e210`, `85b3a948`); falta 3B en el AVD, y `R9-135` sigue abierto (EN PARTE) también por P1 y P2. **En la
+     201:** 3B PASÓ en el AVD (la compra como anónimo nuevo y entrar con Google: el restore silencioso en logcat, los
+     extras siguen tras entrar, HOME y frío; reembolsada; `detail/S201-emulador-ola8.md` §2.2). Siguen P1 y P2: la
+     opción B no las supera (la raíz y «otro aparato con otra cuenta de Play» siguen sin extras); la recomendación, en
+     el §5 del detalle.
   3. **Las citas que no calzan: se aplica la regla que ya existe, sin redactar texto nuevo.** Lo que va entre
      comillas lleva el texto literal de la versión que la app trae, copiado de `assets/bible-seed.db` y comprobado en
      los dos idiomas: cubre los puntos 1 a 4 de arriba; queda `R9-765` (P3) para la sesión de arreglos, con la prueba
