@@ -165,6 +165,7 @@ export function __resetForTests(): void {
   linkInFlight = null;
   linkAnswersApplied = 0;
   startedAnonymous = null;
+  extrasAnswers = 0;
   liveRestores.clear();
   listeners.clear();
   apiKey = '';
@@ -331,9 +332,37 @@ const liveRestores = new Set<Promise<void>>();
  */
 let lastKnownUnlocked: boolean | null = null;
 const listeners = new Set<EntitlementListener>();
+/**
+ * R9-684 — how many answers WITH the extras have been handed to
+ * handleCustomerInfo in this process (a logIn, a purchase, a restore, a read,
+ * or the SDK's listener), counted before its dedupe: the listener can apply a
+ * logIn's answer first, and the logIn's own call then changes nothing.
+ * A restore and refreshEntitlement() read it in the same turn as their store
+ * call and again when it answers (answeredLater).
+ */
+let extrasAnswers = 0;
 
 function isEntitlementActive(info: CustomerInfo): boolean {
   return Boolean(info.entitlements.active[ENTITLEMENT_ID]);
+}
+
+/**
+ * R9-684 — whether an answer asked when extrasAnswers was `before` is older
+ * than one that brought the extras: it came back WITHOUT them, and an answer
+ * WITH them was handed over while it was out (a logIn of the same customer
+ * after a redemption, or a purchase on another device). Applied, it switched
+ * those extras off (cache `false`, the tiers back on the sheet) until the
+ * next read. Such an answer is dropped like one of a customer that left
+ * (R9-666: `'error'` for a restore, nothing for a read). Only that
+ * direction: an answer without the extras asked AFTER the last one with them
+ * (a refund, a revocation) is applied as always, and an older answer WITH the
+ * extras is never dropped by this (it could be the newer word of the store:
+ * a receipt posted by a restore while a logIn was being answered), so this
+ * never takes extras away. Called after the customer checks, so the customer
+ * is the same one.
+ */
+function answeredLater(before: number, info: CustomerInfo): boolean {
+  return !isEntitlementActive(info) && extrasAnswers !== before;
 }
 
 /**
@@ -404,6 +433,7 @@ async function hasOfferingPurchase(
 
 async function handleCustomerInfo(info: CustomerInfo): Promise<void> {
   const unlocked = isEntitlementActive(info);
+  if (unlocked) extrasAnswers += 1;
   // R9-9 — deduping was never the problem; taking `false` for a KNOWN state
   // was. The first answer of a process is always a change (`null` !== either
   // boolean), so it always reaches the cache write and the listeners below.
@@ -1211,11 +1241,14 @@ export async function restore(): Promise<RestoreOutcome> {
       const info = await keepAsLiveRestore(
         askAgainOnceIf(sameReaderJustNamed, async again => {
           const whoWasAsked = customerAskedOn(Purchases);
+          const extrasBefore = extrasAnswers;
           const answered = await Purchases.restorePurchases();
           const askedOn = whoWasAsked();
           sdkWasOn = askedOn;
           if (answeredUid !== askedOn) return null;
           if (again && sessionUid !== askedBy) return null;
+          // R9-684 — after the customer checks: never a licence to ask again.
+          if (answeredLater(extrasBefore, answered)) return null;
           newerAnswers += 1;
           await handleCustomerInfo(answered);
           return answered;
@@ -1223,7 +1256,7 @@ export async function restore(): Promise<RestoreOutcome> {
       );
       if (info === null) {
         logger.warn(
-          'offeringService: the account changed during the restore; its answer was dropped',
+          'offeringService: the account changed during the restore, or a newer answer brought the extras; its answer was dropped',
           {component: 'offeringService', action: 'restore'},
         );
         return {status: 'error'};
@@ -1274,6 +1307,9 @@ export async function restore(): Promise<RestoreOutcome> {
  * when the SDK itself says it was on that uid when the read was asked; a
  * first logIn of the process that answers meanwhile with the SDK on another
  * id, on a `$RCAnonymousID`, or not saying, does drop it (customerAskedOn).
+ * R9-684 — except one case: the read came back WITHOUT the extras and an
+ * answer WITH them (that logIn's, for instance) was handed over while it was
+ * out; then it is the older word, and it is not applied (answeredLater).
  *
  * R9-670 — it has the deadline of every store call that shows no store
  * screen: a read that never returned left the redemption sheet spinning
@@ -1289,9 +1325,11 @@ export async function refreshEntitlement(): Promise<void> {
       async () => {
         await Purchases.invalidateCustomerInfoCache();
         const whoWasAsked = customerAskedOn(Purchases);
+        const extrasBefore = extrasAnswers;
         const info = await Purchases.getCustomerInfo();
         const askedOn = whoWasAsked();
         if (answeredUid !== askedOn) return;
+        if (answeredLater(extrasBefore, info)) return; // R9-684
         await handleCustomerInfo(info);
       },
       STORE_CALL_TIMEOUT_MS,

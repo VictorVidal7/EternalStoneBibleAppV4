@@ -4782,3 +4782,220 @@ describe('R9-135 N — la compra del id anonimo vuelve tras un logIn que no une 
     expect(w.charges).toEqual([ANON, 'qdly']);
   });
 });
+
+// ---------------------------------------------------------------------------
+// R9-684 (S193, carril 12 y revisores D2 y D3): una respuesta VIEJA del mismo
+// cliente. Un restore o una lectura pedidos ANTES salen sin extras; mientras
+// estan en vuelo, un logIn del mismo cliente contesta CON ellos (acaba de
+// canjear, o pago en otro aparato). Al contestar, la respuesta vieja apagaba
+// los extras (notFound, cache false) y la hoja volvia a los montos.
+// ---------------------------------------------------------------------------
+describe('R9-684 — una respuesta pedida antes de otra que trajo los extras no los apaga', () => {
+  type Info = {
+    entitlements: {active: Record<string, unknown>; all: object};
+    nonSubscriptionTransactions?: unknown[];
+  };
+  const sdk = Purchases as unknown as {
+    logIn: jest.Mock;
+    getCustomerInfo: jest.Mock;
+    getOfferings: jest.Mock;
+    getAppUserID: jest.Mock;
+    isAnonymous: jest.Mock;
+    restorePurchases: jest.Mock;
+    addCustomerInfoUpdateListener: jest.Mock;
+    __reset: () => void;
+  };
+  const active: Info = {
+    entitlements: {
+      active: {[ENTITLEMENT_ID]: {identifier: ENTITLEMENT_ID}},
+      all: {},
+    },
+  };
+  const inactive: Info = {entitlements: {active: {}, all: {}}};
+  const ANON = '$RCAnonymousID:x';
+
+  /** El SDK arranca en `startAs`; cada cliente tiene lo que dice `customers`. */
+  function world(startAs: string, customers: Record<string, Info> = {}) {
+    const w = {user: startAs, customers: {...customers}};
+    const info = (id: string) => w.customers[id] ?? inactive;
+    sdk.getAppUserID.mockImplementation(async () => w.user);
+    sdk.isAnonymous.mockImplementation(async () =>
+      w.user.startsWith('$RCAnonymousID'),
+    );
+    sdk.logIn.mockImplementation(async (uid: string) => {
+      w.user = uid;
+      return {customerInfo: info(uid)};
+    });
+    sdk.getCustomerInfo.mockImplementation(async () => info(w.user));
+    sdk.restorePurchases.mockImplementation(async () => info(w.user));
+    return w;
+  }
+  /** La proxima llamada queda en vuelo hasta `answer(info)`. */
+  function hold(fn: jest.Mock) {
+    let answer: (info: Info) => void = () => undefined;
+    fn.mockImplementationOnce(() => new Promise(res => (answer = res)));
+    return (info: Info) => answer(info);
+  }
+  function track<R>(p: Promise<R>): {value?: R} {
+    const box: {value?: R} = {};
+    void p.then(v => (box.value = v));
+    return box;
+  }
+  const settle = () => new Promise(res => setImmediate(res));
+  /** Frio: el listener de AuthContext llega antes que el SDK; tibio: ana ya enlazada. */
+  async function anaInSession(warm: boolean) {
+    setSessionAccount('ana');
+    await linkUser('ana');
+    await initialize();
+    if (warm) await linkUser('ana');
+    expect(sdk.logIn).toHaveBeenCalledTimes(warm ? 1 : 0);
+  }
+  const coldAndWarm: [string, boolean][] = [
+    ['en frio (ningun logIn contestado antes)', false],
+    ['en tibio (ana ya enlazada en este proceso)', true],
+  ];
+
+  beforeEach(async () => {
+    __resetForTests();
+    sdk.__reset();
+    await SecureStore.deleteItemAsync(ENTITLEMENT_CACHE_KEY);
+    await setPendingLinkUid(null);
+    __setApiKeyForTests('test-key');
+  });
+
+  describe.each(coldAndWarm)('%s', (_label, warm) => {
+    it('restore en vuelo (sin extras) y un logIn de ana que contesta CON ellos: la respuesta vieja no los apaga («error», como una respuesta descartada)', async () => {
+      const w = world('ana');
+      await anaInSession(warm);
+      const answer = hold(sdk.restorePurchases);
+      const r = track(restore());
+      await settle();
+
+      w.customers.ana = active; // el canje
+      await linkUser('ana');
+      expect(getLastKnownEntitlement()).toBe(true);
+      const seen: boolean[] = [];
+      onEntitlementChange(unlocked => seen.push(unlocked));
+      answer(inactive); // la foto de antes del canje
+      await settle();
+      await settle();
+
+      // Antes: «notFound», los extras y la cache en false.
+      expect(r.value).toEqual({status: 'error'});
+      expect(getLastKnownEntitlement()).toBe(true);
+      await expect(getCachedEntitlement()).resolves.toBe(true);
+      expect(seen).toEqual([]);
+      expect(sdk.getOfferings).not.toHaveBeenCalled();
+    });
+
+    it('refreshEntitlement en vuelo (sin extras) y un logIn de ana que contesta CON ellos: la lectura vieja no los apaga', async () => {
+      const w = world('ana');
+      await anaInSession(warm);
+      const answer = hold(sdk.getCustomerInfo);
+      const refresh = refreshEntitlement();
+      await settle();
+
+      w.customers.ana = active;
+      await linkUser('ana');
+      expect(getLastKnownEntitlement()).toBe(true);
+      answer(inactive);
+      await refresh;
+
+      expect(getLastKnownEntitlement()).toBe(true);
+      await expect(getCachedEntitlement()).resolves.toBe(true);
+    });
+
+    it('CONTROL (el reembolso) — un restore pedido DESPUES del logIn que trajo los extras, y que contesta sin ellos, si los apaga', async () => {
+      const w = world('ana', {ana: active});
+      await anaInSession(warm);
+      await linkUser('ana');
+      expect(getLastKnownEntitlement()).toBe(true);
+
+      delete w.customers.ana; // reembolsada
+      await expect(restore()).resolves.toEqual({status: 'notFound'});
+      expect(getLastKnownEntitlement()).toBe(false);
+      await expect(getCachedEntitlement()).resolves.toBe(false);
+    });
+
+    it('CONTROL (fila N del carril 12) — el logIn contesta SIN extras: el restore que contesta despues se aplica como siempre («notActivated»)', async () => {
+      world('ana');
+      await anaInSession(warm);
+      const answer = hold(sdk.restorePurchases);
+      const r = track(restore());
+      await settle();
+
+      await linkUser('ana');
+      answer({
+        ...inactive,
+        nonSubscriptionTransactions: [
+          {
+            transactionIdentifier: 't1',
+            productIdentifier: 'ofrenda_extras_1',
+            purchaseDate: '2026-11-28T00:00:00Z',
+          },
+        ],
+      });
+      await settle();
+      await settle();
+
+      expect(r.value).toEqual({status: 'notActivated'});
+      expect(getLastKnownEntitlement()).toBe(false);
+    });
+  });
+
+  it('el listener del SDK aplica la respuesta del logIn antes que el propio logIn: la respuesta vieja tampoco apaga los extras', async () => {
+    const w = world('ana');
+    await anaInSession(true);
+    const listener = sdk.addCustomerInfoUpdateListener.mock.calls[0][0] as (
+      info: Info,
+    ) => void;
+    const answer = hold(sdk.restorePurchases);
+    const r = track(restore());
+    await settle();
+
+    w.customers.ana = active;
+    sdk.logIn.mockImplementationOnce(async (uid: string) => {
+      w.user = uid;
+      listener(active); // el SDK avisa antes de que logIn vuelva
+      await settle();
+      return {customerInfo: active};
+    });
+    await linkUser('ana');
+    expect(getLastKnownEntitlement()).toBe(true);
+    answer(inactive);
+    await settle();
+    await settle();
+
+    expect(r.value).toEqual({status: 'error'});
+    expect(getLastKnownEntitlement()).toBe(true);
+    await expect(getCachedEntitlement()).resolves.toBe(true);
+  });
+
+  it('la segunda pregunta del restore (X1, fila V6 del revisor D3) sale antes de un canje y contesta sin extras despues: no los apaga', async () => {
+    const w = world(ANON);
+    setSessionAccount('ana');
+    await linkUser('ana');
+    await initialize();
+    const answer = hold(sdk.restorePurchases);
+    const r = track(restore());
+    await settle();
+    await linkUser('ana'); // el primer logIn, sin extras
+    const answerAgain = hold(sdk.restorePurchases);
+    answer(inactive); // la foto del anonimo: descartada; sale la segunda
+    await settle();
+    await settle();
+    expect(sdk.restorePurchases).toHaveBeenCalledTimes(2);
+
+    w.customers.ana = active; // el canje: linkUser + relectura
+    await linkUser('ana');
+    await refreshEntitlement();
+    expect(getLastKnownEntitlement()).toBe(true);
+    answerAgain(inactive); // la foto de antes del canje
+    await settle();
+    await settle();
+
+    expect(r.value).toEqual({status: 'error'});
+    expect(getLastKnownEntitlement()).toBe(true);
+    await expect(getCachedEntitlement()).resolves.toBe(true);
+  });
+});
