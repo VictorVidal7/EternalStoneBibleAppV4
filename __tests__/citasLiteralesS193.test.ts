@@ -2177,13 +2177,25 @@ describe('R9-789 — versículos fijos de la interfaz: el literal de RVR1960 (es
     return {where, lang, quote: m[1].replace(/\n/g, ' '), ref: m[2]};
   };
   /** «cita (Referencia).» (recordatorios); las líneas sin referencia no. */
+  const REMINDER_CITE = /^(.+) \(([^()]+ \d+:\d+)\)\.$/u;
+  /**
+   * S202 dC7 (A12 de revC5): una frase propia de recordatorio no trae ningún
+   * rastro de referencia ni de cita: ni dígitos, ni paréntesis, ni comillas
+   * (el apóstrofo entre letras, «God’s», no es comilla).
+   */
+  const isOwnPhrase = (body: string) =>
+    !/[\d()«»“”"‘’]/u.test(body.replace(/(?<=\p{L})[’'](?=\p{L})/gu, ''));
+  const REMINDERS = [
+    ['DEVOTION_REMINDER_COPY', DEVOTION_REMINDER_COPY],
+    ['PRAYER_REMINDER_COPY', PRAYER_REMINDER_COPY],
+  ] as const;
   const reminderEntries = (
     file: string,
     lang: 'es' | 'en',
     lines: readonly {body: string}[],
   ): Entry[] =>
     lines.flatMap((line, i) => {
-      const m = line.body.match(/^(.+) \(([^()]+ \d+:\d+)\)\.$/u);
+      const m = line.body.match(REMINDER_CITE);
       return m ? [{where: `${file}[${i}]`, lang, quote: m[1], ref: m[2]}] : [];
     });
 
@@ -2275,6 +2287,54 @@ describe('R9-789 — versículos fijos de la interfaz: el literal de RVR1960 (es
       .filter(e => !literal(e))
       .map(e => `${e.where}|${e.lang}|${e.quote}`);
     expect(notLiteral).toEqual([]);
+  });
+
+  /**
+   * S202, carril dC7 (A12 de revC5): ninguna línea de recordatorio se escapa
+   * en silencio. Cada una es una cita con la forma «cita (Libro c:v).» (y
+   * entra en la prueba de arriba) o una frase propia sin rastro de
+   * referencia; una línea escrita de otra forma cae aquí.
+   */
+  it('cada línea de recordatorio es «cita (Libro c:v).» o una frase propia: ninguna queda fuera de la guarda', () => {
+    const other = REMINDERS.flatMap(([file, copy]) =>
+      (['es', 'en'] as const).flatMap(lang =>
+        copy[lang].flatMap(({body}, i) =>
+          REMINDER_CITE.test(body) || isOwnPhrase(body)
+            ? []
+            : [`${file}[${i}]|${lang}|${body}`],
+        ),
+      ),
+    );
+    expect(other).toEqual([]);
+  });
+
+  it('control: tres citas y tres frases propias por archivo e idioma; una referencia escrita de otra forma no es ninguna de las dos', () => {
+    for (const [file, copy] of REMINDERS) {
+      for (const lang of ['es', 'en'] as const) {
+        const bodies = copy[lang].map(line => line.body);
+        expect([
+          file,
+          lang,
+          bodies.filter(b => REMINDER_CITE.test(b)).length,
+          bodies.filter(isOwnPhrase).length,
+          bodies.length,
+        ]).toEqual([file, lang, 3, 3, 6]);
+      }
+    }
+    for (const body of [
+      'Venid a mí todos los que estáis trabajados — Mateo 11:28',
+      'Venid a mí todos los que estáis trabajados (Mateo 11:28)',
+      '«Venid a mí todos los que estáis trabajados», dice el Señor.',
+      'Venid a mí todos los que estáis trabajados (Mateo 11).',
+    ]) {
+      expect([body, REMINDER_CITE.test(body) || isOwnPhrase(body)]).toEqual([
+        body,
+        false,
+      ]);
+    }
+    expect(
+      isOwnPhrase('God’s word is near you. Spend a moment with Him.'),
+    ).toBe(true);
   });
 
   /**
