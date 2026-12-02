@@ -637,6 +637,7 @@ describe('createSchema (idempotent bootstrap)', () => {
         'verses',
         'verses_fts',
         'notes',
+        'note_version_misses', // R9-690 (S200)
         'reading_progress',
         'favorites',
         'review_events',
