@@ -347,22 +347,37 @@ function isEntitlementActive(info: CustomerInfo): boolean {
 }
 
 /**
- * R9-684 — whether an answer asked when extrasAnswers was `before` is older
- * than one that brought the extras: it came back WITHOUT them, and an answer
- * WITH them was handed over while it was out (a logIn of the same customer
- * after a redemption, or a purchase on another device). Applied, it switched
- * those extras off (cache `false`, the tiers back on the sheet) until the
- * next read. Such an answer is dropped like one of a customer that left
- * (R9-666: `'error'` for a restore, nothing for a read). Only that
- * direction: an answer without the extras asked AFTER the last one with them
- * (a refund, a revocation) is applied as always, and an older answer WITH the
- * extras is never dropped by this (it could be the newer word of the store:
- * a receipt posted by a restore while a logIn was being answered), so this
- * never takes extras away. Called after the customer checks, so the customer
- * is the same one.
+ * R9-684 — whether to drop an answer asked when extrasAnswers was `before`:
+ * it came back WITHOUT the extras, an answer WITH them was handed over while
+ * it was out (a logIn of the same customer after a redemption, or after a
+ * purchase on another device), and the extras are on now. Applied, it
+ * switched them off (cache `false`, the tiers back on the sheet) until the
+ * next read. It is dropped like one of a customer that left (R9-666:
+ * `'error'` for a restore, nothing for a read).
+ *
+ * What it does NOT know, said plainly:
+ * - the order is the order of DELIVERY, not of asking: an answer with the
+ *   extras that was asked earlier (initialize()'s first read, from a cache
+ *   older than a refund) but handed over while this one was out also drops
+ *   it. Then the refunded reader keeps the extras and reads `'error'` until
+ *   the next restore or read, which is applied (nothing is in flight then);
+ * - the counter is not per customer: with ana, beto, ana while this was out
+ *   it can have been moved by beto's answer (the customer checks pass: the
+ *   SDK is on ana again). That is why the extras must be on NOW: if ana's
+ *   own logIn switched them off, nothing is dropped and the answer is
+ *   applied as always (`'notActivated'` to someone the store charged without
+ *   activating, not `'error'` and the tiers).
+ * An answer WITH the extras is never dropped by this (it could be the newer
+ * word of the store: a receipt posted by a restore while a logIn was being
+ * answered), and nothing is dropped while the extras are off, so this never
+ * takes extras away. Called after the customer checks.
  */
 function answeredLater(before: number, info: CustomerInfo): boolean {
-  return !isEntitlementActive(info) && extrasAnswers !== before;
+  return (
+    !isEntitlementActive(info) &&
+    extrasAnswers !== before &&
+    lastKnownUnlocked === true
+  );
 }
 
 /**
@@ -1329,9 +1344,10 @@ export async function restore(): Promise<RestoreOutcome> {
  * when the SDK itself says it was on that uid when the read was asked; a
  * first logIn of the process that answers meanwhile with the SDK on another
  * id, on a `$RCAnonymousID`, or not saying, does drop it (customerAskedOn).
- * R9-684 — except one case: the read came back WITHOUT the extras and an
+ * R9-684 — except one case: the read came back WITHOUT the extras, an
  * answer WITH them (that logIn's, for instance) was handed over while it was
- * out; then it is the older word, and it is not applied (answeredLater).
+ * out, and the extras are on now; then it is not applied (answeredLater,
+ * which decides by the order of delivery, not of asking).
  *
  * R9-670 — it has the deadline of every store call that shows no store
  * screen: a read that never returned left the redemption sheet spinning

@@ -4971,6 +4971,70 @@ describe('R9-684 — una respuesta pedida antes de otra que trajo los extras no 
     await expect(getCachedEntitlement()).resolves.toBe(true);
   });
 
+  // Ronda 2 (revisor revD2b, M3): el criterio de la 146 — una respuesta CON
+  // extras nunca se descarta por esto, aunque llegue despues de otra con extras.
+  it('una respuesta CON extras nunca se descarta: restore en vuelo, logIn de ana CON extras, el restore vuelve CON ellos: «restored»', async () => {
+    const w = world('ana');
+    await anaInSession(true);
+    const answer = hold(sdk.restorePurchases);
+    const r = track(restore());
+    await settle();
+
+    w.customers.ana = active;
+    await linkUser('ana');
+    answer(active);
+    await settle();
+    await settle();
+
+    expect(r.value).toEqual({status: 'restored'});
+    expect(getLastKnownEntitlement()).toBe(true);
+  });
+
+  // Ronda 2 (revisor revD2b, M1): el contador suma ANTES del dedupe. Con los
+  // extras ya encendidos, el logIn que los confirma no cambia nada en
+  // handleCustomerInfo, y aun asi cuenta como la respuesta mas nueva.
+  it('con los extras ya encendidos antes del restore, un logIn que los confirma tambien cuenta: la respuesta vieja sin ellos no los apaga', async () => {
+    world('ana', {ana: active});
+    await anaInSession(true);
+    expect(getLastKnownEntitlement()).toBe(true);
+    const answer = hold(sdk.restorePurchases);
+    const r = track(restore());
+    await settle();
+
+    await linkUser('ana'); // CON extras, igual que antes: el dedupe no cambia nada
+    answer(inactive);
+    await settle();
+    await settle();
+
+    expect(r.value).toEqual({status: 'error'});
+    expect(getLastKnownEntitlement()).toBe(true);
+    await expect(getCachedEntitlement()).resolves.toBe(true);
+  });
+
+  // Ronda 2 (revisor revD2b, fila E): el contador no es por cliente; con
+  // ana, beto, ana lo mueve beto. Si el logIn de ana los apago, la respuesta
+  // de ana se aplica como siempre.
+  it('ana, beto (CON extras), ana (SIN) con el restore de ana en vuelo: la respuesta de ana se aplica, como siempre («notFound»)', async () => {
+    world('ana', {beto: active});
+    await anaInSession(true);
+    const answer = hold(sdk.restorePurchases);
+    const r = track(restore());
+    await settle();
+
+    await forgetSessionAccount();
+    await linkUser('beto');
+    expect(getLastKnownEntitlement()).toBe(true);
+    await forgetSessionAccount();
+    await linkUser('ana');
+    expect(getLastKnownEntitlement()).toBe(false);
+    answer(inactive);
+    await settle();
+    await settle();
+
+    expect(r.value).toEqual({status: 'notFound'});
+    expect(getLastKnownEntitlement()).toBe(false);
+  });
+
   it('la segunda pregunta del restore (X1, fila V6 del revisor D3) sale antes de un canje y contesta sin extras despues: no los apaga', async () => {
     const w = world(ANON);
     setSessionAccount('ana');
