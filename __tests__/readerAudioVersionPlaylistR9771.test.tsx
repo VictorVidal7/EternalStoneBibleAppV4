@@ -457,6 +457,18 @@ describe('R9-771 — the version re-sync leaves a playing list alone', () => {
       'Juan 3:1-35 + Juan 4:36 (numbers like Juan 3 whole, another chapter)',
       [...run('Juan', 3, 1, 35), ...run('Juan', 4, 36, 36)],
     ],
+    // The borders of each clause (revisor revL3, S200 #3): one past the
+    // "three short" end, the start at 2, a jump of three.
+    ['Juan 3:1-32 (ends four short of the last verse)', run('Juan', 3, 1, 32)],
+    ['Juan 3:2-36 (starts at verse 2)', run('Juan', 3, 2, 36)],
+    [
+      '[Juan 3:1, Juan 3:4-36] (a jump of three)',
+      [...run('Juan', 3, 1, 1), ...run('Juan', 3, 4, 36)],
+    ],
+    [
+      'Juan 3:1-35 + Hechos 3:36 (same chapter number, another book)',
+      [...run('Juan', 3, 1, 35), ...run('Hechos', 3, 36, 36)],
+    ],
   ])('%s stays the list', async (_label, list) => {
     const r = await openOn(RVR);
     await playList(r, list, 0);

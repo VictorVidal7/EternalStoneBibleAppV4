@@ -153,7 +153,11 @@ export interface ImmersiveOpenState {
  * stranding on the reader's stale one (previously: "1/58 con su propio Auto",
  * a read-only immersive on the wrong chapter with no connection to what's
  * playing). Otherwise (same chapter, or no active narration elsewhere) it opens
- * on the reader's own chapter, matching the on-screen text/version.
+ * on the reader's own chapter, matching the on-screen text/version, on the row
+ * the reader marks as spoken (`readerRowIndex`, the reader's
+ * `audioReaderRowIndex`), or at the top when it marks none. A LIST bound by
+ * its first verse ([Juan 3:16, Romanos 8:28]) is not this chapter's rows: the
+ * engine index (1) is not Juan 3:2, so the reader's row is the one to trust.
  */
 export function resolveImmersiveOpen(params: {
   readerVerses: BibleVerse[];
@@ -162,6 +166,8 @@ export function resolveImmersiveOpen(params: {
   audioIsPlaying: boolean;
   isAudioVisible: boolean;
   engineVerseIndex: number;
+  /** Row of `readerVerses` the engine speaks now, or -1 (none). */
+  readerRowIndex: number;
   versionAbbr: string;
 }): ImmersiveOpenState {
   const engineActiveElsewhere =
@@ -183,9 +189,9 @@ export function resolveImmersiveOpen(params: {
 
   return {
     verses: params.readerVerses,
-    startIndex: immersiveStartIndex(
-      params.audioBoundToReader,
-      params.engineVerseIndex,
+    // -1 (no row) clamps to 0, the top; an index past the end, to the last.
+    startIndex: clampVerseIndex(
+      params.readerRowIndex,
       params.readerVerses.length,
     ),
   };
