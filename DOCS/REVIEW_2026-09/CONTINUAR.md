@@ -252,13 +252,11 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     **Cierran 11:** `R9-211`, `R9-213`, `R9-761` (Q2 y P1b; el residuo, `R9-781`), `R9-770`, `R9-771`, `R9-773`,
     `R9-774`, `R9-777`, `R9-778`, `R9-690` (la medida en el AVD, a PENDIENTES) y `R9-753` (pide build nativo). **EN
     PARTE:** `R9-764` (el backport #4637 con patch-package entró con la condición cumplida; su prueba son los N
-    arranques en frío: sigue P2), `R9-772` (la doxología: el arranque en frío entró; el re-sync, «Continuar escuchando»
-    y la vuelta, en el carril LV, cuyo revisor bloqueó: va una corrección con regla de corte y el orquestador cierra la
-    entrada al integrar) y `R9-775` (el doble toque; queda el enlace profundo sin productor). Abiertos con viñeta: `R9-205` (dirección B,
-    medida primero: §4 del detalle), `R9-203` y `R9-738` (propuesta medida, criterio de aceptación sin decidir). 7
-    nuevos, P3 abiertos (`R9-779`..`R9-785`). **P1 + P2 = 4** (`R9-126`, `R9-135`, `R9-136`, `R9-764`); **32 abiertos
-    de 785**. En `fix/s200-ola7` (al redactar, `cad58cc9` más el carril LV, `worktree-agent-a7f9a4bd0019b15f0`, HEAD
-    `4a3f353a`, que se integra tras su revisor); `npm run validate`, del orquestador; el merge a `main` y el push, con
+    arranques en frío: sigue P2), `R9-775` (el doble toque; queda el enlace profundo sin productor). Abiertos con viñeta: `R9-205` (dirección B,
+    medida primero: §4 del detalle), `R9-203` y `R9-738` (propuesta medida, criterio de aceptación sin decidir). `R9-772`
+    (la doxología) cierra con el carril LV (merge `a21abde8`, tres pasadas de su revisor). 8 nuevos: 7 P3 abiertos
+    (`R9-779`..`R9-785`) y `R9-786` (P2 previo, arreglado en la sesión). **P1 + P2 = 4** (`R9-126`, `R9-135`,
+    `R9-136`, `R9-764`); **31 abiertos de 786**. En `fix/s200-ola7`; `npm run validate`, del orquestador; el merge a `main` y el push, con
     el OK de Victor. **Sigue, en el orden que Victor elija:** una sesión de emulador (los N arranques de `R9-764` con
     un build nativo limpio, que también saca `R9-753` del APK; `R9-690`; 3B de `R9-135` con su OK; lo vivo de la 199
     y la 200 en `detail/PENDIENTES-EN-VIVO.md`); `R9-205` por la dirección B, medida primero; o las preguntas de
@@ -1792,7 +1790,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 - **Decidido por delegación en la 200** (reversible; Victor puede cambiarlo): ver `detail/S200-ola7.md` §4 (`R9-205`
   por la dirección B, medida primero; `R9-761` con la opción (b) de dQ2, sin reenvío al motor desmontado; `R9-738` no
   entra por la regla de corte; `R9-690` limpia las marcas huérfanas en cada pasada; `R9-775` deja abierto el enlace
-  profundo; `R9-764` sigue P2 hasta los N arranques; `R9-772` queda EN PARTE hasta integrar la corrección de LV; Fil 4:13 por resta con dos puntos; las decisiones de contenido del
+  profundo; `R9-764` sigue P2 hasta los N arranques; `R9-772` cierra con LV (`R9-786`, P2 previo, también); Fil 4:13 por resta con dos puntos; las decisiones de contenido del
   asesor: Hosanna y «Abba, Father» revertidos, los 16 de dC1 → 1, los recortes #7, #8, #15 y #16; los títulos de los
   Salmos sin comillas). **Para Victor** (lista entera en el §5 del detalle): el merge y el push; las preguntas de
   contenido (Josué 1:9 de Luz diaria en inglés, `hos-13-14`, las mayúsculas poéticas y «El» sin tilde con

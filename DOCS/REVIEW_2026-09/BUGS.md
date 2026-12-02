@@ -17496,8 +17496,16 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   prueba.
   - `src/features/audio/lib/coldStartRestore.ts` (`verseIndexForNumber`). Familia de `R9-503`; no se armó una tabla de
     versificaciones.
-  - **✅ ARREGLADO EN PARTE en la sesión 200** (dV `53ca4775`, `f1a32ea8`; merge `095e4057` en `fix/s200-ola7`); **la
-    entrada sigue abierta: la parte en vivo, pendiente del revisor de LV** (el orquestador la cierra al integrar). El
+  - **✅ ARREGLADO en la sesión 200** (dV `53ca4775`, `f1a32ea8`, merge `095e4057`; dLV `b34426c1`, `404023b4`,
+    `8d7227aa`, `bdb2c9a8`, merge `a21abde8` en `fix/s200-ola7`): el arranque en frío (abajo) y la parte en vivo. El
+    re-sync de versión y «Continuar escuchando» cargan el capítulo reubicado; el motor reubicado cuenta como «de este
+    capítulo» solo cuando el lector aterriza (libro, capítulo, versión o montaje nuevos), no escuchando de corrido; la
+    carga tardía mira el cerrojo, la cola, la versión viva, el reproductor abierto y el lector montado. Prueba:
+    `readerAudioDoxologyR9772.test.tsx` (25 casos; las sondas A a K0 del revisor LV como casos). El revisor LV, en tres
+    pasadas: el bloqueo #1 (escuchando Romanos 14 de corrido, en 14:24 saltaba a 16:25) y las carreras #2 a #5,
+    cerrados y medidos; nada bloquea. Nuevo y arreglado en el carril: `R9-786` (P2). En vivo: la voz con la
+    doxología (PENDIENTES). La historia, abajo.
+  - **Arreglado en parte primero** (dV `53ca4775`, `f1a32ea8`; merge `095e4057` en `fix/s200-ola7`). El
     arranque en frío: `verseRelocations.ts` (Ro 16:25-27 ↔ 14:24-26) se usa en `resolveColdStartRestore` cuando el
     número guardado falta en el capítulo cargado. Medido (dV, sobre `bible-seed.db` y los `.ts`): RVR1960 31102 y WEB
     31098 versículos; solo en RVR1960, Lc 17:36, Hch 8:37, 15:34, 24:7 y Ro 16:25-27; solo en WEB, Ro 14:24-26 (corrige
@@ -17700,6 +17708,24 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     `wasPlaying` capturado y vuelve a hablar (sonda A); cerrar el reproductor con la ✕ durante la carga → la carga
     tardía lo reabre, sin voz (sonda B). El mismo arreglo. Si la corrección del carril LV los cierra antes del merge,
     esta viñeta se cierra con ella.
+  - **Sesión 200, dLV3 (`8d7227aa`, merge `a21abde8`):** la tercera versión y los #2 a #4 (la carga en vuelo) quedan
+    arreglados: el `.then` mira el cerrojo, la cola, la versión viva, el reproductor abierto y el lector montado
+    (sondas A, B, C2 y D del revisor LV como casos; su segunda pasada, cerrados). La entrada sigue abierta por el
+    anuncio del marcador (por lectura) y por un hueco de prueba: la parte de libro de la guarda de `R9-786` no tiene
+    caso (revisor LV, tercera pasada: la mutación «solo el capítulo» sobrevive; el efecto, de Juan 3 a Romanos 3 por
+    una referencia cruzada, por lectura).
+
+- **`R9-786` (S200, revisor LV, segunda pasada, sonda K0 / lector, el re-sync de versión con el texto del capítulo
+  anterior — P2) — 🐛 suena WEB Romanos 16:3; el lector va a Romanos 15, cambia a RVR1960 y vuelve a 16: el motor
+  pasa a RVR1960 15:3.** MEDIDO (sonda K0; igual en la base `c4d2fb3b`). Ya existía.
+  - `app/(tabs)/verse/[book]/[chapter].tsx` (el efecto de re-sync de versión): la ruta se reutiliza y hay una pasada
+    con `chapterNum` = 16 y `verses` todavía de RVR1960 15 (`versesVersionId` ya RVR1960): el re-sync carga Romanos 15
+    como si fuera el 16. P2 (revisor LV): la voz salta a otro capítulo sin que el usuario lo pida.
+  - **✅ ARREGLADO en la sesión 200** (dLV4 `0b9dda96`; merge `a21abde8` en `fix/s200-ola7`): el re-sync no corre en
+    una pasada cuyo `verses` no sea el libro y el capítulo mostrados. Prueba: el caso K0 de
+    `readerAudioDoxologyR9772.test.tsx`, escrito antes del arreglo («Expected 16:3, Received 15:3»). El revisor LV,
+    tercera pasada: nada bloquea; la parte de libro de la guarda, sin caso (en `R9-785`). Detalle:
+    `detail/S200-ola7.md`, dLV.
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,
