@@ -23,7 +23,8 @@
     "clean": "rm -rf node_modules && npm install",
     "clean:cache": "npm start -- --clear",
     "version:bump": "node scripts/bump-version.js",
-    "prepare": "husky"
+    "prepare": "husky",
+    "postinstall": "patch-package"
   },
   "dependencies": {
     "@expensify/react-native-live-markdown": "^0.1.335",
@@ -104,6 +105,7 @@
     "jest": "~29.7.0",
     "jest-expo": "~57.0.4",
     "lint-staged": "^16.2.6",
+    "patch-package": "8.0.1",
     "prettier": "^3.6.2",
     "sql.js": "^1.14.1",
     "typescript": "~6.0.3",
