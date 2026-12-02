@@ -1600,10 +1600,10 @@ export default function VerseReadingScreen() {
   // restart). The guard ref blocks re-entry during the state-propagation
   // window before the engine reports the new version id.
   const audioVersionResyncRef = useRef<string | null>(null);
-  // R9-772 — a version switch whose new text has not reached the screen yet
-  // (the selected version id), and the last selected version seen.
-  const relocatedSwitchRef = useRef<string | null>(null);
-  const lastSelectedVersionRef = useRef(selectedVersion.id);
+  // R9-772 — what the reader shows (`displayKey` below) that has not landed
+  // yet, and the last one seen (null at mount: a mount lands too).
+  const relocatedLandingRef = useRef<string | null>(null);
+  const lastDisplayKeyRef = useRef<string | null>(null);
   // The live engine, player and selection, for the relocated load's late
   // `.then` (R9-772): the effect's closure is the state when it started.
   const liveAudioRef = useRef({
@@ -1648,24 +1648,28 @@ export default function VerseReadingScreen() {
     ) {
       return;
     }
-    if (lastSelectedVersionRef.current !== selectedVersion.id) {
-      lastSelectedVersionRef.current = selectedVersion.id;
-      relocatedSwitchRef.current = selectedVersion.id;
+    // What the reader shows (book, chapter, version). A new one — a version
+    // switch, a chapter change, a (re)mount — "lands" in the first pass with
+    // its text on screen; later passes are listening, not arriving.
+    const displayKey = `${displayedLocation?.bookId}/${chapterNum}/${selectedVersion.id}`;
+    if (lastDisplayKeyRef.current !== displayKey) {
+      lastDisplayKeyRef.current = displayKey;
+      relocatedLandingRef.current = displayKey;
     }
-    // The first pass with the switched version's text on screen; later passes
-    // are listening, not switching.
-    const switchLanded =
-      relocatedSwitchRef.current === selectedVersion.id &&
+    const readerLanded =
+      relocatedLandingRef.current === displayKey &&
       versesVersionId === selectedVersion.id;
-    if (switchLanded) relocatedSwitchRef.current = null;
+    if (readerLanded) relocatedLandingRef.current = null;
     // The engine on the OTHER chapter of a relocated verse counts as this
     // chapter (R9-772, back again): after RVR1960 16:25 → WEB it holds WEB
     // Romans 14:24, which is this Romanos 16:25; without this, switching back
     // left the WEB voice under the RVR1960 text. Only in the pass where the
-    // switch lands: WEB Romans 14 played straight through, under a reader of
-    // Romanos 16 in RVR1960, must go on to Romans 15 at 14:24 (revLV #1).
+    // reader lands (a switch here, or arriving at Romanos 16 already switched
+    // elsewhere or remounted, revLV #1 of 8d7227aa): WEB Romans 14 played
+    // straight through, under a reader of Romanos 16 in RVR1960, must go on
+    // to Romans 15 at 14:24 (revLV #1).
     const relocatedHere =
-      audioBoundToReader || !switchLanded
+      audioBoundToReader || !readerLanded
         ? null
         : relocatedIntoChapter(
             displayedLocation,

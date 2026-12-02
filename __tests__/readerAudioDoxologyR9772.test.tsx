@@ -640,6 +640,76 @@ describe('R9-772 — the relocated re-sync, its limits (revLV)', () => {
     r.unmount();
   });
 
+  // revLV dLV4 #2: the same pause, when the relocated chapter comes back
+  // without the verse (a WEB with no doxology): the fallback to the chapter
+  // on screen (16:24) also stays paused.
+  it('a pause during the load, mapped chapter without the verse: 16:24, paused', async () => {
+    mockOldWeb = true;
+    const {r, release} = await gatedSwitch();
+    await act(async () => {
+      await engine!.pause();
+    });
+    const before = mockSpeak.mock.calls.length;
+    await land(release);
+    await settle(r);
+
+    expect(engineAt()).toBe('16:24');
+    expect(engine!.state.contentVersionId).toBe('WEB');
+    expect(engine!.state.isPlaying).toBe(false);
+    expect(mockSpeak.mock.calls.length).toBe(before);
+    r.unmount();
+  });
+
+  // revLV #1 of 8d7227aa (sondas I, J): the version changed while the reader
+  // was elsewhere. Arriving at Romanos 16 lands too, so the engine left on
+  // WEB 14:24 follows RVR1960 to 16:25.
+  it('reader unmounted, RVR1960 chosen, remounted on Romanos 16: RVR1960 16:25', async () => {
+    const r = await openOn(RVR, 16);
+    await listenAndSeek(r, 25);
+    await switchTo(r, WEB, 16);
+    await waitFor(() => expect(engineAt()).toBe('14:24'));
+    await act(async () => {
+      r.rerender(
+        <AudioPlayerProvider>
+          <EngineProbe />
+        </AudioPlayerProvider>,
+      );
+      await new Promise(res => setTimeout(res, 0));
+    });
+    mockState.version = RVR;
+    await settle(r);
+    await letItSpeak();
+    await settle(r);
+
+    await waitFor(() => expect(engineAt()).toBe('16:25'));
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
+    r.unmount();
+  });
+
+  it('reader to Romanos 15, RVR1960 there, back to 16: RVR1960 16:25', async () => {
+    const r = await openOn(RVR, 16);
+    await listenAndSeek(r, 25);
+    await switchTo(r, WEB, 16);
+    await waitFor(() => expect(engineAt()).toBe('14:24'));
+    mockState.params = {book: 'Romanos', chapter: '15'};
+    await settle(r);
+    await waitFor(() =>
+      expect(mockGetChapter).toHaveBeenCalledWith(45, 15, 'WEB'),
+    );
+    await settle(r);
+    await switchTo(r, RVR, 15);
+    // On Romanos 15 the engine (WEB 14:24) is not this chapter: untouched.
+    expect(engineAt()).toBe('14:24');
+
+    mockState.params = {book: 'Romanos', chapter: '16'};
+    await settle(r);
+    await letItSpeak();
+    await settle(r);
+    await waitFor(() => expect(engineAt()).toBe('16:25'));
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
+    r.unmount();
+  });
+
   // revLV #4 (B): closing the player while it loads keeps it closed.
   it('closing the player during the load keeps it closed', async () => {
     const {r, release} = await gatedSwitch();
