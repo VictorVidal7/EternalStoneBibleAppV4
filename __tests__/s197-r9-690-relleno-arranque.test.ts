@@ -291,9 +291,12 @@ const estado = (sqlite: NodeSqlite) =>
     .all()
     .map(r => ({...(r as object)}));
 
-/** Lo que cuesta un relleno: lo que lee de `verses` y cómo escribe. */
+/** Lo que cuesta un relleno: lo que lee de `verses` por nota y cómo escribe.
+ *  (La S200 suma UNA lectura de `MAX(id)` por relleno: no es por nota.) */
 const costo = (sqlite: NodeSqlite) => ({
-  consultasDeVersiculos: sqlite.seen.filter(s => /FROM verses/.test(s)).length,
+  consultasDeVersiculos: sqlite.seen.filter(s =>
+    /FROM verses\s+WHERE book_id/.test(s),
+  ).length,
   updates: sqlite.seen.filter(s => /^\s*UPDATE notes SET version/.test(s))
     .length,
   transacciones: sqlite.seen.filter(s => s === 'BEGIN').length,
@@ -351,10 +354,12 @@ describe('R9-690 — el relleno de versiones del arranque', () => {
     expect(viejo.sqlite.rowsRead).toBeGreaterThan(600_000);
     // Hoy: las 2000 notas pendientes y, por nota, su versículo en las 6.
     expect(nuevo.sqlite.rowsRead).toBe(2000 + 2000 * VERSIONES.length);
+    // S200 (R9-690, la 194g): una transacción, la que recuerda las 2000 para
+    // que el próximo arranque no las vuelva a consultar.
     expect(costo(nuevo.sqlite)).toEqual({
       consultasDeVersiculos: 2000,
       updates: 0,
-      transacciones: 0,
+      transacciones: 1,
     });
   });
 

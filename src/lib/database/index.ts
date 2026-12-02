@@ -424,6 +424,13 @@ function quoteVerseSpan(quote: string, verse: number): number {
   return last;
 }
 
+/**
+ * R9-690 — bump it when what `fillNoteVersions` decides changes without the
+ * verses changing (`matchQuote`, `BIBLE_VERSIONS`, `getBookByName`): every
+ * note it remembers as found in no version is tried again.
+ */
+const NOTE_FILL_REVISION = 1;
+
 class BibleDatabase {
   private db: SQLite.SQLiteDatabase | null = null;
   /**
@@ -667,6 +674,17 @@ class BibleDatabase {
       )
     `);
     await this.ensureNoteQuoteColumns();
+    // R9-690 — the notes `fillNoteVersions` found in no version: see there.
+    await db.runAsync(`
+      CREATE TABLE IF NOT EXISTS note_version_misses (
+        id TEXT PRIMARY KEY,
+        book_name TEXT NOT NULL,
+        chapter INTEGER NOT NULL,
+        verse INTEGER NOT NULL,
+        verse_text TEXT NOT NULL,
+        data_key TEXT NOT NULL
+      )
+    `);
 
     // Tabla reading_progress
     await db.runAsync(`
@@ -2256,21 +2274,55 @@ class BibleDatabase {
    * edit made on another), and nothing is pushed (the fields travel with the
    * note's next write). Each row is one UPDATE that only lands while the row
    * still has that quote and no version: run twice, or cut short and run
-   * again, it ends the same. No flag: a note that arrives later without a
-   * version (an old device, an old backup) is tried on the next start.
+   * again, it ends the same. A note that arrives later without a version
+   * (an old device, an old backup) is tried on the next start.
    *
    * R9-690 — it runs before `initialized`, on every start: each note reads
    * only the verses its quote can name (`quoteVerseSpan`), not the rest of
-   * the chapter in every version, and the UPDATEs go in ONE transaction, not
-   * one commit each.
+   * the chapter in every version, and the writes go in ONE transaction, not
+   * one commit each. A note whose quote NO version has is remembered
+   * (`note_version_misses`: its id, reference and quote, and the verses'
+   * `MAX(id)`) and not read again while all of that is unchanged: a moved
+   * reference or another quote, whoever wrote it, does not match its mark.
+   * `verses.id` is AUTOINCREMENT, so every insert (a version installed, a
+   * re-seed's REPLACE) moves `MAX(id)` and every mark expires. A delete may
+   * not, and needs not: it takes a version away, never gives one. A quote
+   * that SEVERAL languages share (a delete could settle it) is not
+   * remembered. `unmatched` still counts every note left in NULL.
    */
   async fillNoteVersions(): Promise<NoteVersionFill> {
     return this.withNotesLock(async () => {
       const db = this.getDb();
       const result: NoteVersionFill = {filled: 0, tied: 0, unmatched: 0};
-      const pending = await db.getAllAsync<Note>(
-        `SELECT ${NOTE_COLUMNS} FROM notes WHERE version IS NULL ORDER BY rowid`,
+      // The marks of notes gone (`removeNote`, a restore, a sync delete), or
+      // that have a version now: on every pass, not only when it writes. A
+      // derived cache: deleting it touches no user data. Read first, so a
+      // start with nothing to drop writes nothing.
+      const orphanWhere = `NOT EXISTS (SELECT 1 FROM notes n
+        WHERE n.id = note_version_misses.id AND n.version IS NULL)`;
+      const orphans = await db.getFirstAsync<{found: number}>(
+        `SELECT EXISTS (SELECT 1 FROM note_version_misses
+                        WHERE ${orphanWhere}) AS found`,
       );
+      if (orphans?.found) {
+        await db.runAsync(
+          `DELETE FROM note_version_misses WHERE ${orphanWhere}`,
+        );
+      }
+      const pending = await db.getAllAsync<Note & {missKey: string | null}>(
+        `SELECT ${NOTE_COLUMNS},
+                (SELECT data_key FROM note_version_misses m
+                 WHERE m.id = notes.id AND m.book_name = notes.book_name
+                   AND m.chapter = notes.chapter AND m.verse = notes.verse
+                   AND m.verse_text = notes.verse_text) AS missKey
+         FROM notes WHERE version IS NULL ORDER BY rowid`,
+      );
+      if (!pending || pending.length === 0) return result;
+      const last = await db.getFirstAsync<{last: number | null}>(
+        'SELECT MAX(id) AS last FROM verses',
+      );
+      const dataKey = `${NOTE_FILL_REVISION}:${last?.last ?? 0}`;
+      const misses: Note[] = [];
       const found: Array<{
         note: Note;
         matches: Array<{
@@ -2278,7 +2330,11 @@ class BibleDatabase {
           verseEnd: number | null;
         }>;
       }> = [];
-      for (const note of pending ?? []) {
+      for (const note of pending) {
+        if (note.missKey === dataKey) {
+          result.unmatched += 1;
+          continue;
+        }
         const bookId = getBookByName(note.book)?.id;
         const rows =
           bookId === undefined
@@ -2319,11 +2375,12 @@ class BibleDatabase {
           );
         if (!sure) {
           result.unmatched += 1;
+          if (matches.length === 0) misses.push(note);
           continue;
         }
         found.push({note, matches});
       }
-      if (found.length > 0) {
+      if (found.length > 0 || misses.length > 0) {
         await db.withTransactionAsync(async () => {
           for (const {note, matches} of found) {
             const res = await db.runAsync(
@@ -2334,6 +2391,24 @@ class BibleDatabase {
             if (res?.changes === 0) continue;
             result.filled += 1;
             if (matches.length > 1) result.tied += 1;
+          }
+          // Six columns, as `verses`: the same batch keeps under 999 params.
+          const BATCH = BibleDatabase.VERSE_INSERT_BATCH_SIZE;
+          for (let i = 0; i < misses.length; i += BATCH) {
+            const batch = misses.slice(i, i + BATCH);
+            await db.runAsync(
+              `INSERT OR REPLACE INTO note_version_misses
+               (id, book_name, chapter, verse, verse_text, data_key)
+               VALUES ${batch.map(() => '(?, ?, ?, ?, ?, ?)').join(', ')}`,
+              batch.flatMap(n => [
+                n.id,
+                n.book,
+                n.chapter,
+                n.verse,
+                n.text,
+                dataKey,
+              ]),
+            );
           }
         });
       }
