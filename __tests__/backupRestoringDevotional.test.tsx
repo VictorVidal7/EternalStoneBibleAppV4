@@ -1097,3 +1097,80 @@ it.each(['multiSet en vuelo', 'turno'] as const)(
   },
   30000,
 );
+
+// R9-284 (T1 del revisor) — se teclea « x» ANTES de la ventana (el
+// autoguardado lo escribe) y « y» en ella; el respaldo no trae las claves
+// del devocional. La relectura del fin encuentra en disco lo que esta app
+// escribio («Titulo PRE x»): no es un borrador restaurado, y se guarda lo
+// tecleado («x y»). Si writeDraft no anotara lo que escribe, «x» pareceria
+// restaurado y ganaria sobre « y».
+it.each(['multiSet en vuelo', 'turno'] as const)(
+  'R9-284: devocional, teclea antes y en la ventana, respaldo sin las claves (%s)',
+  async caso => {
+    AS.__INTERNAL_MOCK_STORAGE__[DEVOTIONAL_SAVED_KEY] =
+      serializeSavedDevotionals([entry('PRE-import', '2026-11-01T00:00:00Z')]);
+    AS.__INTERNAL_MOCK_STORAGE__[DEVOTIONAL_DRAFT_KEY] = draft(
+      'Titulo PRE',
+      'nota PRE',
+    );
+    const r = respaldo(false) as unknown as {local: Record<string, string>};
+    r.local = {'@audio_preferences': JSON.stringify({playbackSpeed: 1})};
+    const nombre = (s: ReturnType<typeof render>) =>
+      s.getByPlaceholderText(translations.es.devotionalBuilder.namePlaceholder);
+    const teclea = async (s: ReturnType<typeof render>, extra: string) => {
+      await act(async () => {
+        const n = nombre(s);
+        fireEvent.changeText(n, n.props.value + extra);
+      });
+    };
+    const s1 = render(<DevotionalBuilderScreen />);
+    await vueltas();
+    await espera(50);
+    await teclea(s1, ' x');
+    await espera(900);
+    const antes = parseDevotionalDraft(disco(DEVOTIONAL_DRAFT_KEY))?.title;
+    const g = puerta();
+    let store: Promise<void> | null = null;
+    const turno = jest.spyOn(prepAccount, 'prepMultiSet');
+    if (caso === 'multiSet en vuelo') retenerRespaldo = g.p;
+    else {
+      store = prepAccount.prepWrite(Promise.resolve('@prep_notes'), () => g.p);
+      await vueltas(1);
+    }
+    const imp = importBackup(r as unknown as BackupPayload);
+    if (caso === 'multiSet en vuelo') {
+      for (let i = 0; i < 40 && !respaldoPedido; i++) await tick();
+    } else {
+      for (let i = 0; i < 40 && turno.mock.calls.length === 0; i++)
+        await tick();
+    }
+    turno.mockRestore();
+    traza.push('edita');
+    await teclea(s1, ' y');
+    await espera(900);
+    g.abrir();
+    await act(async () => {
+      await store;
+      await imp;
+    });
+    await vueltas(6);
+    await espera(900);
+    const fin = {
+      disco: parseDevotionalDraft(disco(DEVOTIONAL_DRAFT_KEY))?.title ?? 'null',
+      pantalla: String(nombre(s1).props.value),
+    };
+    s1.unmount();
+    expect({
+      ventana: traza.filter(p => /^(edita|pide-respaldo)$/.test(p)).join(' > '),
+      antes,
+      fin,
+    }).toEqual({
+      // CONTROL: la ventana del caso, y « x» llego al disco antes de ella.
+      ventana:
+        caso === 'turno' ? 'edita > pide-respaldo' : 'pide-respaldo > edita',
+      antes: 'Titulo PRE x',
+      fin: {disco: 'Titulo PRE x y', pantalla: 'Titulo PRE x y'},
+    });
+  },
+  30000,
+);
