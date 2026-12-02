@@ -143,6 +143,7 @@ import {
   buildPassageReference,
 } from '@lib/reading/passageReference';
 import {hitSlopToMinTarget} from '@lib/a11y/touchTarget';
+import {parseHexColor} from '@lib/a11y/contrast';
 import {
   firstReadableInk,
   readableAccentInk,
@@ -169,6 +170,28 @@ const SELECTION_BAR_SCROLL_MAX_ATTEMPTS = 10;
 // ground the row's inks are chosen against (R9-756 vecino).
 const SELECTED_ROW_TINT = '26';
 const ARRIVED_ROW_TINT = '1A';
+
+/**
+ * R9-773 — the solid ground of the row being read aloud: its `rgba()` tint
+ * (`staticColors.goldTint08`, the `verseBeingRead` paint) laid over the
+ * reading ground with its own alpha, rounded per channel. `ground` unchanged
+ * if either colour cannot be parsed.
+ */
+function rgbaTintOver(rgba: string, ground: string): string {
+  const m = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/.exec(rgba);
+  if (!m) return ground;
+  try {
+    const g = parseHexColor(ground);
+    const a = Number(m[4]);
+    const mix = (x: string, y: number) =>
+      Math.round(Number(x) * a + y * (1 - a))
+        .toString(16)
+        .padStart(2, '0');
+    return `#${mix(m[1], g.r)}${mix(m[2], g.g)}${mix(m[3], g.b)}`;
+  } catch {
+    return ground;
+  }
+}
 
 export default function VerseReadingScreen() {
   const router = useRouter();
@@ -774,6 +797,32 @@ export default function VerseReadingScreen() {
     arrivedRowGround,
     effectiveColors.text,
   );
+  // R9-773 — the row being read wears `verseBeingRead`'s gold tint (it wins
+  // over the selected and arrived tints): its accent ink is chosen on that
+  // composed ground, not on the bare reading ground. `primary` measured
+  // 4.4979 there in sepia (link and companion label); every other surface
+  // keeps the ink it had.
+  const beingReadRowGround = rgbaTintOver(
+    staticColors.goldTint08,
+    effectiveColors.background,
+  );
+  const beingReadAccentInk = readableAccentInk(
+    effectiveColors,
+    beingReadRowGround,
+  );
+  // R9-773 vecino — the stacked companion's text: `textSecondary`, else
+  // `text`, on each tinted row's ground (same precedence as the row style).
+  // On the selected row `textSecondary` measured 4.32 (sepia) and 4.42
+  // (niebla); on the quiet row it keeps `textSecondary` as before.
+  const companionTextInkOn = (ground: string) =>
+    firstReadableInk(
+      [effectiveColors.textSecondary],
+      ground,
+      effectiveColors.text,
+    );
+  const beingReadCompanionInk = companionTextInkOn(beingReadRowGround);
+  const arrivedCompanionInk = companionTextInkOn(arrivedRowGround);
+  const selectedCompanionInk = companionTextInkOn(selectedRowGround);
 
   // Whether the *reading* surface is dark. Drives the floating selection bar
   // so its `effectiveColors.text` stays legible when the reading theme
@@ -2760,16 +2809,22 @@ export default function VerseReadingScreen() {
               // (1.04-1.13 against a quiet row; revisor K2, S198).
               // R9-756 vecino — the accent ink (number, link, companion
               // label) on THIS row's ground, with the row style's own
-              // precedence: arrived > selected > the reading ground. The row
-              // being read keeps `accentInk`, picked against the reading
-              // ground, not over its fixed gold tint (`goldTint08`).
+              // precedence: being read > arrived > selected > the reading
+              // ground. The row being read: on its gold tint (R9-773).
               const rowAccentInk = isBeingRead
-                ? accentInk
+                ? beingReadAccentInk
                 : isHighlighted
                   ? arrivedAccentInk
                   : isSelected
                     ? selectedAccentInk
                     : accentInk;
+              const rowCompanionTextInk = isBeingRead
+                ? beingReadCompanionInk
+                : isHighlighted
+                  ? arrivedCompanionInk
+                  : isSelected
+                    ? selectedCompanionInk
+                    : effectiveColors.textSecondary;
               const textStyle = {
                 color: userHighlight
                   ? effectiveColors.onHighlight
@@ -3253,7 +3308,7 @@ export default function VerseReadingScreen() {
                                   {
                                     color: userHighlight
                                       ? effectiveColors.onHighlight
-                                      : effectiveColors.textSecondary,
+                                      : rowCompanionTextInk,
                                     fontSize: Math.max(fontSize - 2, 12),
                                     lineHeight:
                                       Math.max(fontSize - 2, 12) * 1.5,
