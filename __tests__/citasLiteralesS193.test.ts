@@ -934,13 +934,19 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
      * libro entero. Lo que viene de otro versículo va en `EXTRA`, con su
      * motivo y un control.
      *
-     * Literal aquí, lo del barrido más dos reglas de la prueba de Niños:
-     * el apóstrofo y las comillas curvas de WEB valen rectos, y la mayúscula
-     * con que el versículo abre una palabra (el verso poético de RVR1960:
-     * «Y formases», «Desde el siglo») puede ir en minúscula. Una palabra que
-     * el versículo escribe toda en mayúsculas (LORD, JESÚS) no se toca. La
-     * minúscula del versículo va en mayúscula solo si la cita abre su
-     * oración.
+     * Literal aquí, lo del barrido más una regla de la prueba de Niños: el
+     * apóstrofo y las comillas curvas de WEB valen rectos. La mayúscula con
+     * que el versículo abre una palabra puede ir en minúscula solo en la
+     * primera letra de un trozo (la cita sigue la frase de la ficha). Una
+     * palabra que el versículo escribe toda en mayúsculas (LORD, JESÚS) no
+     * se toca. La minúscula del versículo va en mayúscula solo si la cita
+     * abre su oración.
+     *
+     * S201, carril dC5 — decisión de Victor (2026-12-02): las mayúsculas del
+     * verso poético de RVR1960 DENTRO de una cita se copian («Y formases»,
+     * «Desde el siglo», «Yo te engendré hoy»): es la regla del literal. La
+     * 200 las aceptaba en minúscula (`midLower`) y fijaba cinco citas; hoy
+     * ninguna cita pasa por bajar una mayúscula interior.
      */
     describe('R9-777 — Teología, Hilo profético, Orar la Escritura, Luz diaria, Rutas, y las citas sin referencia de Datos y «Sobre este libro»', () => {
       const fold = (text: string) =>
@@ -1293,7 +1299,7 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
         expect(all.some(q => q.where === 'gods-costly-gift.detail')).toBe(true);
       });
 
-      it('control: las reglas — LORD no es Lord; el verso poético y el apóstrofo curvo, sí; la mayúscula de apertura, solo al abrir', () => {
+      it('control: las reglas — LORD no es Lord; el apóstrofo curvo, sí; la mayúscula interior del verso poético se copia; la de apertura, solo al abrir', () => {
         const isa = verse('WEB', 23, 40, 3);
         expect(softPieceIn('Prepare the way of the LORD', isa, false)).toBe(
           true,
@@ -1303,9 +1309,13 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
         );
         const ps = verse('RVR1960', 19, 90, 2);
         expect(ps).toContain('montes Y formases');
-        expect(softPieceIn('los montes y formases la tierra', ps, false)).toBe(
-          true,
-        );
+        // S201 dC5: the interior capital is copied; lowered, it is not literal.
+        expect(
+          softPieceIn('los montes Y formases la tierra', ps, false, false),
+        ).toBe(true);
+        expect(
+          softPieceIn('los montes y formases la tierra', ps, false, false),
+        ).toBe(false);
         expect(isLiteral('los montes y formases la tierra', ps)).toBe(false);
         const mal = verse('WEB', 39, 3, 6);
         expect(mal).toContain('don’t change');
@@ -1365,12 +1375,13 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
       });
 
       /**
-       * The lowering rule would also let a quote lower-case «Son» or «Dios»
-       * in the middle of a verse. The quotes that pass ONLY because a
-       * capital inside them was lowered are pinned here, each one read: a
-       * new one shows up in review.
+       * S201, carril dC5 — decisión de Victor (2026-12-02): la mayúscula
+       * interior del verso poético de RVR1960 se copia. Ninguna cita pasa
+       * solo por bajar una mayúscula de adentro (la 200 fijaba aquí cinco:
+       * Sal 90:2, Sal 147:5, Dt 32:4, Sal 2:7 y Sal 102:25). Una nueva sale
+       * en esta lista.
        */
-      it('las citas que pasan solo por bajar una mayúscula interior son estas (verso poético de RVR), y ninguna más', () => {
+      it('ninguna cita pasa solo por bajar una mayúscula interior: las del verso poético de RVR se copian', () => {
         const onlyByLowering = quotes()
           .filter(q => !NOT_CITED.has(`${q.where}|${q.lang}|${q.fragment}`))
           .filter(
@@ -1379,19 +1390,37 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
               !softLiteral(q.lang, q.fragment, q.refs, q.opens, false),
           )
           .map(q => `${q.where}|${q.lang}|${q.fragment}`);
-        expect(onlyByLowering).toEqual([
-          // Sal 90:2 «Y formases», «Desde el siglo».
-          'theology.eternity.body|es|Antes que naciesen los montes y formases la tierra y el mundo, desde el siglo y hasta el siglo, tú eres Dios',
-          // Sal 147:5 «Y su entendimiento».
-          'theology.omniscience.body|es|Grande es el Señor nuestro, y de mucho poder; y su entendimiento es infinito',
-          // Dt 32:4 «Es justo y recto».
-          'theology.justice.body|es|sin ninguna iniquidad en él; es justo y recto',
-          // Sal 2:7 «Yo te engendré hoy».
-          'prophecies.ps-2-7.note|es|Mi hijo eres tú; yo te engendré hoy',
-          // Sal 102:25 «Y los cielos».
-          'prophecies.ps-102-25.note|es|Tú fundaste la tierra, y los cielos son obra de tus manos',
-        ]);
+        expect(onlyByLowering).toEqual([]);
       });
+
+      /**
+       * The five quotes the 200 had pinned: each one still in its text, now
+       * with the capital the verse carries (the word pair is read from the
+       * seed, not pasted: the verse must hold it and the quote must too).
+       */
+      it.each([
+        ['theology.eternity.body', [19, 90, 2], /montes Y formases/u],
+        ['theology.eternity.body', [19, 90, 2], /mundo, Desde el siglo/u],
+        ['theology.omniscience.body', [19, 147, 5], /poder; Y su entend/u],
+        ['theology.justice.body', [5, 32, 4], /en él; Es justo y recto/u],
+        ['prophecies.ps-2-7.note', [19, 2, 7], /eres tú; Yo te engendré/u],
+        ['prophecies.ps-102-25.note', [19, 102, 25], /tierra, Y los cielos/u],
+      ] as const)(
+        '%s (es): la cita lleva la mayúscula interior de RVR1960 %j',
+        (where, [b, c, v], capital) => {
+          expect(verse('RVR1960', b, c, v)).toMatch(capital);
+          const mine = quotes().filter(
+            q => q.where === where && q.lang === 'es',
+          );
+          expect(mine.filter(q => capital.test(q.fragment))).toHaveLength(1);
+          for (const q of mine) {
+            expect([
+              q.fragment,
+              softLiteral(q.lang, q.fragment, q.refs, q.opens, false),
+            ]).toEqual([q.fragment, true]);
+          }
+        },
+      );
 
       /**
        * S201, carril dC5 — decisiones de Victor (2026-12-02) sobre Luz diaria.

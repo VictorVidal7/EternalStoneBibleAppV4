@@ -2802,7 +2802,7 @@ export const translations = {
         },
         'ps-2-7': {
           label: 'Tú eres mi Hijo',
-          note: '«Mi hijo eres tú; yo te engendré hoy»: Pablo lo aplica a la resurrección de Jesús.',
+          note: '«Mi hijo eres tú; Yo te engendré hoy»: Pablo lo aplica a la resurrección de Jesús.',
         },
         'ps-110-1': {
           label: 'Sentado a la diestra',
@@ -2942,7 +2942,7 @@ export const translations = {
         },
         'ps-102-25': {
           label: 'El Creador eterno',
-          note: '«Tú fundaste la tierra, y los cielos son obra de tus manos»; Hebreos dirige estas palabras al Hijo, el mismo ayer, hoy y por los siglos.',
+          note: '«Tú fundaste la tierra, Y los cielos son obra de tus manos»; Hebreos dirige estas palabras al Hijo, el mismo ayer, hoy y por los siglos.',
         },
         'ps-8-6': {
           label: 'Todo bajo sus pies',
@@ -3295,7 +3295,7 @@ export const translations = {
         eternity: {
           title: 'Sin principio ni fin',
           topic: 'La eternidad de Dios',
-          body: 'Dios no tuvo comienzo y no tendrá final: antes de que existiera el mundo, Él ya era, y cuando todo lo creado llegue a su fin, Él seguirá siendo. El salmista lo expresa así: "Antes que naciesen los montes y formases la tierra y el mundo, desde el siglo y hasta el siglo, tú eres Dios". Esto significa que Dios no está atrapado dentro del tiempo como nosotros; Él ve y sostiene toda la historia a la vez, por lo que podemos confiar en sus promesas sin que el paso del tiempo se las impida cumplir.',
+          body: 'Dios no tuvo comienzo y no tendrá final: antes de que existiera el mundo, Él ya era, y cuando todo lo creado llegue a su fin, Él seguirá siendo. El salmista lo expresa así: "Antes que naciesen los montes Y formases la tierra y el mundo, Desde el siglo y hasta el siglo, tú eres Dios". Esto significa que Dios no está atrapado dentro del tiempo como nosotros; Él ve y sostiene toda la historia a la vez, por lo que podemos confiar en sus promesas sin que el paso del tiempo se las impida cumplir.',
           passage: 'Salmos 90:2',
         },
         immutability: {
@@ -3313,7 +3313,7 @@ export const translations = {
         omniscience: {
           title: 'Nada se le escapa',
           topic: 'La omnisciencia',
-          body: 'Dios conoce todas las cosas: el pasado, el presente y el futuro, e incluso los pensamientos más íntimos que nadie más puede ver. El salmo lo resume así: "Grande es el Señor nuestro, y de mucho poder; y su entendimiento es infinito" — su conocimiento no tiene límite ni necesita aprender nada nuevo. Esto puede sonar incómodo cuando pensamos en nuestros errores y secretos, pero también es una fuente enorme de consuelo: Dios entiende perfectamente lo que estamos viviendo, y aun así nos ama.',
+          body: 'Dios conoce todas las cosas: el pasado, el presente y el futuro, e incluso los pensamientos más íntimos que nadie más puede ver. El salmo lo resume así: "Grande es el Señor nuestro, y de mucho poder; Y su entendimiento es infinito" — su conocimiento no tiene límite ni necesita aprender nada nuevo. Esto puede sonar incómodo cuando pensamos en nuestros errores y secretos, pero también es una fuente enorme de consuelo: Dios entiende perfectamente lo que estamos viviendo, y aun así nos ama.',
           passage: 'Salmos 147:5',
         },
         omnipotence: {
@@ -3343,7 +3343,7 @@ export const translations = {
         justice: {
           title: 'La Roca que no tuerce',
           topic: 'La justicia de Dios',
-          body: 'Moisés describe a Dios como una Roca —una imagen de solidez y firmeza— y explica por qué: "todos sus caminos son rectitud", y "sin ninguna iniquidad en él; es justo y recto". Esto significa que Dios nunca juzga por favoritismo, nunca se deja comprar y nunca tuerce lo que es correcto para beneficiar a unos sobre otros. Para quienes han sufrido injusticias en este mundo, esta verdad es un ancla real: al final, todo pasa por las manos de Aquel cuya obra es perfecta.',
+          body: 'Moisés describe a Dios como una Roca —una imagen de solidez y firmeza— y explica por qué: "todos sus caminos son rectitud", y "sin ninguna iniquidad en él; Es justo y recto". Esto significa que Dios nunca juzga por favoritismo, nunca se deja comprar y nunca tuerce lo que es correcto para beneficiar a unos sobre otros. Para quienes han sufrido injusticias en este mundo, esta verdad es un ancla real: al final, todo pasa por las manos de Aquel cuya obra es perfecta.',
           passage: 'Deuteronomio 32:4',
         },
         'mercy-grace': {
@@ -4869,7 +4869,7 @@ export const translations = {
           'El pacto eterno, las misericordias de David: «Haré con vosotros pacto eterno, las misericordias firmes a David», promete Isaías; Pablo lo cita en Antioquía como prueba de que Cristo resucitó para no volver más a corrupción.',
           'No vería corrupción: No dejarías su alma en el Seol ni permitirías que tu Santo viera corrupción: Cristo resucitó al tercer día. · La senda de la vida: Me mostrarás la senda de la vida; Pedro lo proclama cumplido en la resurrección del Señor.',
           'El juramento a David: «Juró Jehová a David... de tu descendencia pondré sobre tu trono»; Pedro recuerda ese juramento en Pentecostés al proclamar que Dios resucitó a Cristo para sentarlo en su trono.',
-          'Tú eres mi Hijo: «Mi hijo eres tú; yo te engendré hoy»: Pablo lo aplica a la resurrección de Jesús.',
+          'Tú eres mi Hijo: «Mi hijo eres tú; Yo te engendré hoy»: Pablo lo aplica a la resurrección de Jesús.',
           'Sentado a la diestra: El Señor dijo a su Señor: «Siéntate a mi diestra»; Cristo ascendió y se sentó a la diestra de Dios.',
           'Subió a lo alto: Subiste a lo alto, llevaste cautiva la cautividad; Cristo ascendió y dio dones a los hombres.',
           'Tu trono es eterno, oh Dios: Tu trono, oh Dios, es eterno y para siempre; Hebreos lo dice del Hijo, Dios y Rey por los siglos.',
@@ -4877,7 +4877,7 @@ export const translations = {
           'El Hijo del Hombre: Vino uno como un Hijo de Hombre y le fue dado dominio eterno; Jesús se llamó así ante el sumo sacerdote.',
           'Invocar el nombre del Señor: «Todo aquel que invocare el nombre de Jehová será salvo», dice Joel; Pablo lo aplica a Cristo, Señor de todos, generoso con cuantos le invocan.',
           'El tabernáculo de David levantado: Dios prometió levantar el caído tabernáculo de David; Santiago ve la promesa cumplida en Cristo resucitado y en los gentiles que buscan al Señor.',
-          'El Creador eterno: «Tú fundaste la tierra, y los cielos son obra de tus manos»; Hebreos dirige estas palabras al Hijo, el mismo ayer, hoy y por los siglos.',
+          'El Creador eterno: «Tú fundaste la tierra, Y los cielos son obra de tus manos»; Hebreos dirige estas palabras al Hijo, el mismo ayer, hoy y por los siglos.',
           'Todo bajo sus pies: Dios sujetó todas las cosas bajo los pies del hombre; Hebreos lo ve cumplido en Jesús, coronado de gloria, a quien todo le será sometido.',
           'La muerte devorada para siempre: «Destruirá a la muerte para siempre», anuncia Isaías; Pablo cita la promesa cumplida cuando lo mortal se vista de inmortalidad: «Sorbida es la muerte en victoria».',
           'Rescatados del poder del Seol: «Oh muerte, yo seré tu muerte», promete Oseas; junto a Isaías 25:8, Pablo retoma el mismo clamor de victoria: «¿Dónde está, oh muerte, tu aguijón?».',
