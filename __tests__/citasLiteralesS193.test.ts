@@ -1220,14 +1220,6 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
         ['prophecies.sourcesBody|en|Fulfilled in', 'label of the screen'],
         ['prophecies.sourcesBody|en|Cited in the NT', 'label of the screen'],
         [
-          'dailyLight.applyByTheme.wisdom[4]|es|Señor, ¿qué quieres tú?',
-          'oración sugerida, sin referencia (Hch 9:6 dice «¿qué quieres que yo haga?»)',
-        ],
-        [
-          'dailyLight.applyByTheme.wisdom[4]|en|Lord, what do You want?',
-          'suggested prayer, no reference (WEB Acts 9:6 lacks the phrase)',
-        ],
-        [
           'dailyLight.applyByTheme.grace[6]|es|se la haya ganado',
           'comillas de distancia',
         ],
@@ -1399,6 +1391,66 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
           // Sal 102:25 «Y los cielos».
           'prophecies.ps-102-25.note|es|Tú fundaste la tierra, y los cielos son obra de tus manos',
         ]);
+      });
+
+      /**
+       * S201, carril dC5 — decisiones de Victor (2026-12-02) sobre Luz diaria.
+       * `courage[4]` (en): lo que se repite va entre comillas y es el literal
+       * WEB de Josué 1:9, recortado; el español sigue sin comillas (RVR1960
+       * 1:9 no trae esa frase para repetir). `wisdom[4]`: la oración sugerida
+       * no es una cita con referencia: va sin comillas, con sus mismas
+       * palabras (ya no es una excepción de `NOT_CITED`).
+       */
+      describe('Luz diaria — Josué 1:9 (en) entre comillas y literal; la oración sugerida de `wisdom[4]`, sin comillas', () => {
+        const line = (lang: 'es' | 'en', theme: string, i: number) =>
+          (
+            translations[lang].dailyLight.applyByTheme as Record<
+              string,
+              readonly string[]
+            >
+          )[theme][i];
+        const JOSHUA_1_9: readonly Ref[] = [[6, 1, 9]];
+
+        it('courage[4] (en): una sola cita, el literal WEB de Jos 1:9 recortado con «...»; el español, sin comillas', () => {
+          const en = line('en', 'courage', 4);
+          expect(en).toContain('(Joshua 1:9)');
+          const fragments = quotedAt(en).map(q => q.fragment);
+          expect(fragments).toHaveLength(1);
+          const [fragment] = fragments;
+          expect(fragment).toMatch(/^Be strong and courageous\.\.\. .* you$/u);
+          expect(pieces(fragment)).toHaveLength(2);
+          // Exact: no capital lowered or raised (LORD stays LORD).
+          expect(softLiteral('en', fragment, JOSHUA_1_9, false, false)).toBe(
+            true,
+          );
+          const v = verse('WEB', 6, 1, 9);
+          const [first, second] = pieces(fragment).map(p => v.indexOf(p));
+          expect(first).toBeGreaterThanOrEqual(0);
+          expect(second).toBeGreaterThan(first);
+
+          const es = line('es', 'courage', 4);
+          expect(es).toContain('(Josué 1:9)');
+          expect(quotedAt(es)).toEqual([]);
+        });
+
+        it.each([
+          ['es', 'Señor, ¿qué quieres tú?'],
+          ['en', 'Lord, what do You want?'],
+        ] as const)(
+          'wisdom[4] (%s): la oración sugerida va sin comillas y con sus palabras',
+          (lang, prayer) => {
+            const text = line(lang, 'wisdom', 4);
+            expect(quotedAt(text)).toEqual([]);
+            expect(text).not.toMatch(/["“”«»]/u);
+            // The line ends with the question; no stray «.» after «?».
+            expect(text.endsWith(`: ${prayer}`)).toBe(true);
+            for (const key of NOT_CITED.keys()) {
+              expect(key.startsWith('dailyLight.applyByTheme.wisdom[4]')).toBe(
+                false,
+              );
+            }
+          },
+        );
       });
 
       it('el plan de lectura «El hilo profético» copia «rótulo: nota» de cada profecía (lo arreglado allí llega al plan)', () => {
