@@ -17907,6 +17907,272 @@ describe('R9-126 (1) / R9-198 — lo que espera en la cola no sube antes de que 
       },
     );
   });
+
+  describe('R9-126 — la reconexión DENTRO de la sesión: tras volver a la caché, la cola espera otra vez al servidor', () => {
+    // Ya en sesión (la cola salió con el primer snapshot del servidor), se cae
+    // la red: el SDK lo dice con un snapshot `fromCache: true`. Edito W; el
+    // otro escribe N2 después. Al volver, el flush de NetInfo subía W antes de
+    // que llegara la entrega de N2: la nube con W, este teléfono y el otro con
+    // N2, en silencio.
+
+    /** El listener del SDK sin red: lo que entregaría queda retenido hasta
+     *  `soltar`; `meta` le manda un snapshot sin cambios con `fromCache`. */
+    function sdkConPausa(uid: string) {
+      const c = coll(uid);
+      const orig = c.onSnapshot.getMockImplementation()!;
+      const st = {
+        pausa: false,
+        retenidas: [] as unknown[],
+        cbs: [] as Array<(s: unknown) => void>,
+      };
+      c.onSnapshot.mockImplementation((...args: unknown[]) => {
+        const i = typeof args[0] === 'function' ? 0 : 1;
+        const real = args[i] as (s: unknown) => void;
+        st.cbs.push(real);
+        const a2 = [...args];
+        a2[i] = (s: unknown) => {
+          if (st.pausa) st.retenidas.push(s);
+          else real(s);
+        };
+        return orig(...a2);
+      });
+      const ultimo = () => st.cbs[st.cbs.length - 1];
+      const meta = (fromCache: boolean, cb = ultimo()) =>
+        cb({docChanges: () => [], size: 0, metadata: {fromCache}});
+      /** Suelta lo retenido al último listener, con `metadata`. */
+      const soltar = (fromCache: boolean) => {
+        st.pausa = false;
+        for (const s of st.retenidas.splice(0)) {
+          ultimo()({...(s as object), metadata: {fromCache}});
+        }
+      };
+      return {st, meta, soltar};
+    }
+    const red = (online: boolean) => {
+      for (const l of [...mockNetListeners]) {
+        l({isConnected: online, isInternetReachable: online});
+      }
+    };
+
+    for (const como of [
+      'N2 con el servidor',
+      'N2 en la caché, después el servidor',
+    ] as const) {
+      it(`el flush de NetInfo no sube W antes de la entrega del servidor (${como}): la nube queda con N2, la del otro`, async () => {
+        const uid = `uid-126-reconexion-${como === 'N2 con el servidor' ? 'a' : 'b'}`;
+        const T = Date.now() - HOUR;
+        await yaSincronizado(uid, T - DAY);
+        const N = {value: 'N: lo que había', updatedAt: T};
+        const sdk = sdkConPausa(uid);
+        write(uid, N);
+        const {engine, localStore} = proceso(new Map([['doc-c', N]]));
+        await engine.start(uid);
+        await settle();
+        red(false);
+        sdk.meta(true);
+        sdk.st.pausa = true;
+        const W = {value: 'W: mío, sin red', updatedAt: T + 60_000};
+        localStore.set('doc-c', W);
+        engine.queueWrite('test', 'doc-c', W);
+        await settle();
+        write(uid, {value: 'N2: del otro, después', updatedAt: T + 180_000});
+        red(true);
+        await settle();
+        await engine.__flushForTests();
+        await settle();
+        const alVolver = subidas();
+        if (como === 'N2 con el servidor') {
+          sdk.soltar(false);
+        } else {
+          sdk.soltar(true);
+          await settle();
+          sdk.meta(false);
+        }
+        await settle();
+        await engine.__flushForTests();
+        await settle();
+
+        // Pre-fix: W subía al volver la red (alVolver [W]), antes de la
+        // entrega: la nube con W, este teléfono con N2.
+        expect({
+          alVolver,
+          local: localStore.get('doc-c')?.value,
+          nube: await nube(uid),
+          cola: engine.__getQueueForTests().map(q => q.id),
+          subidas: subidas(),
+        }).toEqual({
+          alVolver: [],
+          local: 'N2: del otro, después',
+          nube: 'N2: del otro, después',
+          cola: [],
+          subidas: [],
+        });
+        engine.stop();
+      });
+    }
+
+    it('una suelta de la cola que esperaba en la cadena desde antes de la caché no sube W antes del lote siguiente del servidor', async () => {
+      const uid = 'uid-126-reconexion-cadena';
+      const T = Date.now() - HOUR;
+      await yaSincronizado(uid, T - DAY);
+      const sdk = sdkConPausa(uid);
+      const N = {value: 'N', updatedAt: T};
+      write(uid, N);
+      write(uid, {value: 'x', updatedAt: T}, 'doc-x');
+      const {engine, localStore, adapter} = proceso(new Map([['doc-c', N]]));
+      // El primer lote del servidor espera (el getLocal de doc-x), y la suelta
+      // de la cola, detrás de él en la cadena.
+      let abrir!: () => void;
+      const puerta = new Promise<void>(r => (abrir = r));
+      const getLocal = adapter.getLocal.bind(adapter);
+      adapter.getLocal = async id => {
+        if (id === 'doc-x') await puerta;
+        return getLocal(id);
+      };
+      await engine.start(uid);
+      await settle();
+      const W = {value: 'W', updatedAt: T + 60_000};
+      localStore.set('doc-c', W);
+      engine.queueWrite('test', 'doc-c', W);
+      await settle();
+      sdk.meta(true);
+      sdk.st.pausa = true;
+      write(uid, {value: 'N2', updatedAt: T + 180_000});
+      sdk.soltar(false);
+      await flush();
+      abrir();
+      await settle();
+      await engine.__flushForTests();
+      await settle();
+
+      // Sin anular la suelta vieja: corría tras el primer lote, antes del de
+      // N2, y W subía: la nube con W, este teléfono con N2.
+      expect({
+        local: localStore.get('doc-c')?.value,
+        nube: await nube(uid),
+        subidas: subidas(),
+      }).toEqual({local: 'N2', nube: 'N2', subidas: []});
+      engine.stop();
+    });
+
+    it('con los dos árboles montados: lo editado en el viejo (en la cola del nuevo) no sube antes de la entrega del servidor', async () => {
+      const uid = 'uid-126-reconexion-dos';
+      const T = Date.now() - HOUR;
+      await yaSincronizado(uid, T - DAY);
+      const N = {value: 'N', updatedAt: T};
+      write(uid, N);
+      const sdk = sdkConPausa(uid);
+      const fx = makeAdapter({getMaterialFields: () => ['value']});
+      fx.localStore.set('doc-c', N as unknown as SyncEntity<TestEntity>);
+      const viejo = new SyncEngine();
+      viejo.register(fx.adapter);
+      viejo.revive();
+      await viejo.start(uid);
+      await settle();
+      const nuevo = new SyncEngine();
+      nuevo.register(fx.adapter);
+      nuevo.revive();
+      await nuevo.start(uid);
+      await settle();
+      const [cbViejo, cbNuevo] = sdk.st.cbs;
+      red(false);
+      sdk.meta(true, cbViejo);
+      sdk.meta(true, cbNuevo);
+      sdk.st.pausa = true;
+      const W = {value: 'W', updatedAt: T + 60_000};
+      fx.localStore.set('doc-c', W as unknown as SyncEntity<TestEntity>);
+      viejo.queueWrite('test', 'doc-c', W);
+      await settle();
+      const N2 = {value: 'N2', updatedAt: T + 180_000};
+      write(uid, N2);
+      red(true);
+      await settle();
+      await viejo.__flushForTests();
+      await nuevo.__flushForTests();
+      await settle();
+      const alVolver = subidas();
+      sdk.soltar(false); // al último: el nuevo
+      const copia = structuredClone(N2);
+      cbViejo({
+        docChanges: () => [
+          {
+            type: 'modified',
+            doc: {id: 'doc-c', exists: true, data: () => copia},
+          },
+        ],
+        size: 1,
+        metadata: {fromCache: false},
+      });
+      await settle();
+      await viejo.__flushForTests();
+      await nuevo.__flushForTests();
+      await settle();
+
+      expect({
+        colaNuevo: alVolver.length === 0 ? 'esperaba' : 'subió', // CONTROL de la carrera
+        alVolver,
+        local: fx.localStore.get('doc-c')?.value,
+        nube: await nube(uid),
+        subidas: subidas(),
+      }).toEqual({
+        colaNuevo: 'esperaba',
+        alVolver: [],
+        local: 'N2',
+        nube: 'N2',
+        subidas: [],
+      });
+      viejo.stop();
+      nuevo.stop();
+      viejo.dispose();
+      nuevo.dispose();
+    });
+
+    it('sin el servidor la cola espera (pendiente, no se pierde), y sube cuando el servidor vuelve; un error del listener también la suelta', async () => {
+      for (const salida of ['servidor', 'error'] as const) {
+        const uid = `uid-126-reconexion-espera-${salida}`;
+        const T = Date.now() - HOUR;
+        await yaSincronizado(uid, T - DAY);
+        const sdk = sdkConPausa(uid);
+        const {engine, localStore} = proceso();
+        await engine.start(uid);
+        await settle();
+        red(false);
+        sdk.meta(true);
+        const W = {value: `W ${salida}`, updatedAt: T + 60_000};
+        localStore.set('doc-c', W);
+        engine.queueWrite('test', 'doc-c', W);
+        await settle();
+        red(true);
+        await settle();
+        await engine.__flushForTests();
+        await settle();
+        const esperando = {
+          enLinea: engine.getState().isOnline,
+          pendientes: engine.getState().pendingWrites,
+          subidas: subidas(),
+        };
+        if (salida === 'servidor') sdk.meta(false);
+        else coll(uid).__fireError(new Error('unavailable'));
+        await settle();
+        await engine.__flushForTests();
+        await settle();
+
+        expect({
+          salida,
+          esperando,
+          nube: await nube(uid),
+          pendientes: engine.getState().pendingWrites,
+        }).toEqual({
+          salida,
+          esperando: {enLinea: true, pendientes: 1, subidas: []},
+          nube: W.value,
+          pendientes: 0,
+        });
+        engine.stop();
+        mockDocSets.length = 0;
+      }
+    });
+  });
 });
 
 describe('R9-705 — una lectura local del arranque que no vuelve: el arranque queda incompleto y la pide otra vez', () => {
