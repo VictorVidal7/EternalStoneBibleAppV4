@@ -666,6 +666,23 @@ describe('R9-771 — the version re-sync leaves a playing list alone', () => {
     r.unmount();
   });
 
+  // The other way round (revisor revL2, S201): the count of the list
+  // BEFORE (Romanos 16) lands late, after the next list's own (Juan 3, 36).
+  // It must not overwrite it: Juan 3 whole still follows WEB.
+  it('a late count of the list before does not overwrite the next one', async () => {
+    const r = await openOn(RVR);
+    const land = gateCount();
+    await playList(r, run('Romanos', 16, 1, 27), 0);
+    mockCountGate = null;
+    await playList(r, run('Juan', 3, 1, 36), 15);
+    await land(r);
+
+    await switchTo(r, WEB);
+    expect(engine!.state.contentVersionId).toBe('WEB');
+    expect(engineRef()).toBe('John 3:16');
+    r.unmount();
+  });
+
   it('a plan day of Juan 3 whose count fails to load stays the list', async () => {
     mockCountFails = true;
     const r = await openOn(RVR);
