@@ -1652,7 +1652,7 @@ export const translations = {
     },
     christConnections: {
       cardTitle: 'Cristo en este pasaje',
-      cardSubtitle: 'Toda la Escritura habla de Él (Lucas 24:27)',
+      cardSubtitle: 'Toda la Escritura habla de Él (cf. Lucas 24:27)',
       pointsTo: 'Apunta a Cristo',
       notes: {
         'genesis-1-1':
@@ -2585,7 +2585,7 @@ export const translations = {
       title: 'Hilo profético',
       subtitle: 'Cristo en las profecías',
       intro:
-        'Toda la Escritura habla de Él (Lucas 24:27). Recorre, paso a paso, las profecías que anunciaron al Mesías y los pasajes donde se cumplen en el Señor Jesús.',
+        'Toda la Escritura habla de Él (cf. Lucas 24:27). Recorre, paso a paso, las profecías que anunciaron al Mesías y los pasajes donde se cumplen en el Señor Jesús.',
       begin: 'Comenzar',
       prev: 'Anterior',
       next: 'Siguiente',
@@ -2983,7 +2983,7 @@ export const translations = {
         rowDescription:
           'Recorre las profecías mesiánicas del Antiguo Testamento y su cumplimiento en Cristo, paso a paso.',
         intro:
-          'Toda la Escritura da testimonio de Cristo (Lucas 24:27). Este hilo une cada profecía mesiánica con el pasaje del Nuevo Testamento donde se cumple, en el orden de su vida: venida, ministerio, pasión y resurrección.',
+          'Toda la Escritura da testimonio de Cristo (cf. Lucas 24:27). Este hilo une cada profecía mesiánica con el pasaje del Nuevo Testamento donde se cumple, en el orden de su vida: venida, ministerio, pasión y resurrección.',
         s1Title: 'Un paso a la vez',
         s1Body:
           'Cada paso muestra la profecía del Antiguo Testamento, una flecha hacia su cumplimiento en el Nuevo Testamento, y una breve nota — toca cualquiera de los dos pasajes para abrirlo completo en el lector. Usa Anterior/Siguiente o el recorrido narrado para avanzar sin prisa.',
@@ -8372,7 +8372,7 @@ export const translations = {
     },
     christConnections: {
       cardTitle: 'Christ in this passage',
-      cardSubtitle: 'All of Scripture speaks of Him (Luke 24:27)',
+      cardSubtitle: 'All of Scripture speaks of Him (cf. Luke 24:27)',
       pointsTo: 'Points to Christ',
       notes: {
         'genesis-1-1':
@@ -9291,7 +9291,7 @@ export const translations = {
       title: 'Prophetic thread',
       subtitle: 'Christ in the prophecies',
       intro:
-        'All of Scripture speaks of Him (Luke 24:27). Walk, step by step, through the prophecies that foretold the Messiah and the passages where they are fulfilled in the Lord Jesus.',
+        'All of Scripture speaks of Him (cf. Luke 24:27). Walk, step by step, through the prophecies that foretold the Messiah and the passages where they are fulfilled in the Lord Jesus.',
       begin: 'Begin',
       prev: 'Previous',
       next: 'Next',
@@ -9689,7 +9689,7 @@ export const translations = {
         rowDescription:
           'Walk the Old Testament messianic prophecies and their fulfillment in Christ, step by step.',
         intro:
-          'All Scripture testifies of Christ (Luke 24:27). This thread joins each messianic prophecy to the New Testament passage where it is fulfilled, in the order of His life: coming, ministry, passion, and resurrection.',
+          'All Scripture testifies of Christ (cf. Luke 24:27). This thread joins each messianic prophecy to the New Testament passage where it is fulfilled, in the order of His life: coming, ministry, passion, and resurrection.',
         s1Title: 'One step at a time',
         s1Body:
           'Each step shows the Old Testament prophecy, an arrow to its fulfillment in the New Testament, and a brief note — tap either passage to open it in full in the reader. Use Previous/Next or the narrated walkthrough to move at your own pace.',

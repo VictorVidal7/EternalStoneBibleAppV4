@@ -2285,15 +2285,24 @@ describe('R9-789 — versículos fijos de la interfaz: el literal de RVR1960 (es
    * comillas, la frase que la precede. Un recorte se marca con «...» o «…»:
    * cada trozo, estricto como arriba y en el orden del versículo. Toda
    * referencia de estas claves entra: una que no se deja leer hace caer la
-   * prueba.
+   * prueba. La única salida es la FORMA «(cf. Libro c:v)»: marca una frase
+   * propia que remite al versículo, no una cita (Victor: «Toda la Escritura
+   * habla de Él» es frase propia); su referencia se lee igual y tiene que
+   * existir en la base. Sin el «cf.», la frase cae como cita no literal.
    */
-  describe('S202 — las referencias pegadas a un texto en el Hilo profético', () => {
+  describe('S202 — las referencias pegadas a un texto en el Hilo profético y en «Cristo en este pasaje»', () => {
     const KEYS = (
       lang: 'es' | 'en',
     ): readonly (readonly [string, string])[] => {
       const t = translations[lang];
-      return [['prophecies.finishedBody', t.prophecies.finishedBody]];
+      return [
+        ['prophecies.finishedBody', t.prophecies.finishedBody],
+        ['christConnections.cardSubtitle', t.christConnections.cardSubtitle],
+        ['prophecies.intro', t.prophecies.intro],
+        ['prophecies.guide.intro', t.prophecies.guide.intro],
+      ];
     };
+    const CF = /^cf\. (.+)$/u;
     const OPENER: Readonly<Record<string, string>> = {
       '»': '«',
       '”': '“',
@@ -2333,15 +2342,39 @@ describe('R9-789 — versículos fijos de la interfaz: el literal de RVR1960 (es
     };
     const notLiteral = (lang: 'es' | 'en', text: string) =>
       pegged(text).filter(({ref, quote}) => {
-        const [b, c, v] = parseRef(ref);
-        return !literalByPieces(quote, verse(VERSION[lang], b, c, v));
+        const cf = ref.match(CF);
+        const [b, c, v] = parseRef(cf ? cf[1] : ref);
+        const verseText = verse(VERSION[lang], b, c, v);
+        return !cf && !literalByPieces(quote, verseText);
       });
 
     it('control: encuentra Juan 5:39 pegado a su texto en `finishedBody`, en los dos idiomas', () => {
       for (const lang of ['es', 'en'] as const) {
-        const found = KEYS(lang).flatMap(([, text]) => pegged(text));
+        const found = pegged(translations[lang].prophecies.finishedBody);
         expect(found.map(p => parseRef(p.ref))).toEqual([[43, 5, 39]]);
         expect(found[0].quote.length).toBeGreaterThan(20);
+      }
+    });
+
+    it('control: las tres frases propias llevan «cf.» ante Lucas 24:27, y sin el «cf.» caen', () => {
+      for (const lang of ['es', 'en'] as const) {
+        const cfKeys = KEYS(lang).filter(([, text]) =>
+          pegged(text).some(p => CF.test(p.ref)),
+        );
+        expect(cfKeys.map(([where]) => where)).toEqual([
+          'christConnections.cardSubtitle',
+          'prophecies.intro',
+          'prophecies.guide.intro',
+        ]);
+        for (const [where, text] of cfKeys) {
+          const refs = pegged(text).map(p => p.ref.match(CF)?.[1] ?? '');
+          expect([where, refs.map(parseRef)]).toEqual([where, [[42, 24, 27]]]);
+          expect([where, notLiteral(lang, text)]).toEqual([where, []]);
+          expect([
+            where,
+            notLiteral(lang, text.replace('(cf. ', '(')).length,
+          ]).toEqual([where, 1]);
+        }
       }
     });
 
