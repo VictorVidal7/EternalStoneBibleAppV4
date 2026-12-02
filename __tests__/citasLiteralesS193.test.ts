@@ -648,9 +648,35 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
             return {id: card.id, lang, text, refs};
           }),
         );
+      /**
+       * S200, carril dC4: quotes that are the literal of a verse next to the
+       * card's, one the card does not name. Accepted with that verse, each
+       * with its reason; the note does not add the reference. The control
+       * below checks that the card's own verses do not carry the quote and
+       * that the added verse does.
+       */
+      const VECINOS: ReadonlyMap<string, {refs: readonly Ref[]; why: string}> =
+        new Map([
+          [
+            '2timothy-1-7|en|Abba, Father,',
+            {
+              refs: [[48, 4, 6]],
+              why: 'Gal 4:6, the Spirit cries "Abba, Father!" (the old text, already literal); Rom 8:15 says "Abba! Father!"',
+            },
+          ],
+        ]);
       const cited = () =>
         notes().flatMap(note =>
-          citationsOf(note.text).map(c => ({...note, ...c})),
+          citationsOf(note.text).map(c => {
+            const extra =
+              VECINOS.get(`${note.id}|${note.lang}|${c.fragment}`)?.refs ?? [];
+            return {
+              ...note,
+              ...c,
+              own: note.refs,
+              refs: [...note.refs, ...extra],
+            };
+          }),
         );
 
       /**
@@ -758,6 +784,31 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
               key,
               literal(found.lang, found.fragment, found.refs, found.opens),
             ]).toEqual([key, false]);
+          }
+        }
+      });
+
+      it('control: cada versículo vecino hace falta (los de la tarjeta no traen la cita) y la trae', () => {
+        const all = cited();
+        for (const [key, {refs}] of VECINOS) {
+          const found = all.find(
+            c => `${c.id}|${c.lang}|${c.fragment}` === key,
+          );
+          expect([key, found !== undefined]).toEqual([key, true]);
+          if (found) {
+            expect([
+              key,
+              literal(found.lang, found.fragment, found.own, found.opens),
+            ]).toEqual([key, false]);
+            expect([
+              key,
+              literal(
+                found.lang,
+                found.fragment,
+                [...found.own, ...refs],
+                found.opens,
+              ),
+            ]).toEqual([key, true]);
           }
         }
       });
@@ -949,6 +1000,10 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
         ['prophecies.isa-61-1.note', [[42, 4, 21]]],
         // La frase de la parábola es del dueño en Mateo 20:4 (ancla, 20:2).
         ['a-denarius-a-days-wage.detail', [[40, 20, 4]]],
+        // S200 dC4: «¡Hosanna!» / "Hosanna!", sin más, es el clamor de la
+        // entrada en Mr 11:9 (y Jn 12:13); la tarjeta (Mt 21:9) dice
+        // «¡Hosanna al Hijo de David!». Se volvió al texto viejo, ya literal.
+        ['prophecies.ps-118-26.note', [[41, 11, 9]]],
       ]);
 
       type Src = {

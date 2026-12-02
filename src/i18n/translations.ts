@@ -2846,7 +2846,7 @@ export const translations = {
         },
         'ps-118-26': {
           label: 'Bendito el que viene',
-          note: 'Bendito el que viene en el nombre del Señor; así lo aclamaron al entrar en Jerusalén: «¡Hosanna al Hijo de David!».',
+          note: 'Bendito el que viene en el nombre del Señor; así lo aclamaron al entrar en Jerusalén: «¡Hosanna!».',
         },
         'ps-8-2': {
           label: 'La alabanza de los niños',
@@ -4843,7 +4843,7 @@ export const translations = {
           'Entra montado en pollino: El Rey vendría humilde, montado en un pollino; así entró Jesús a Jerusalén entre aclamaciones.',
           'Mi siervo escogido: He aquí mi siervo, mi escogido en quien mi alma tiene contentamiento; Mateo lo aplica al Señor Jesús, manso y humilde.',
           'Llevó nuestras dolencias: Él llevó nuestras enfermedades y sufrió nuestros dolores; así describe Mateo sus sanidades, anticipo de la cruz.',
-          'La piedra rechazada: La piedra que desecharon los edificadores vino a ser cabeza del ángulo: Cristo, rechazado y exaltado. · Bendito el que viene: Bendito el que viene en el nombre del Señor; así lo aclamaron al entrar en Jerusalén: «¡Hosanna al Hijo de David!».',
+          'La piedra rechazada: La piedra que desecharon los edificadores vino a ser cabeza del ángulo: Cristo, rechazado y exaltado. · Bendito el que viene: Bendito el que viene en el nombre del Señor; así lo aclamaron al entrar en Jerusalén: «¡Hosanna!».',
           'La alabanza de los niños: De la boca de los niños afirmaste la alabanza; Jesús lo recordó cuando los pequeños lo aclamaban en el templo.',
           'La piedra angular preciosa: Dios pone en Sion una piedra probada, angular y preciosa; Pedro y Pablo la reconocen en Cristo, fundamento seguro: «el que creyere en él, no será avergonzado».',
           'El celo por la casa de Dios: «Me consumió el celo de tu casa», dice el salmo; sus discípulos lo recordaron cuando Jesús purificó el templo.',
@@ -8736,7 +8736,7 @@ export const translations = {
         '1thessalonians-5-17':
           '"Pray without ceasing." We can, because Christ never ceases to pray: He "lives forever to make intercession" for those who come to God through Him.',
         '2timothy-1-7':
-          '"God didn’t give us a spirit of fear, but of power, love, and self-control." It is the Spirit Christ gives: "the Spirit of adoption" who cries "Abba! Father!" not of fear.',
+          '"God didn’t give us a spirit of fear, but of power, love, and self-control." It is the Spirit Christ gives: "the Spirit of adoption" who cries "Abba, Father," not of fear.',
         'james-4-7':
           '"Resist the devil, and he will flee from you." We stand firm because Christ already won: "the Son of God was revealed: that he might destroy the works of the devil."',
         '1peter-3-15':
@@ -9554,7 +9554,7 @@ export const translations = {
         },
         'ps-118-26': {
           label: 'Blessed is He who comes',
-          note: 'Blessed is He who comes in the name of the Lord; so they hailed Him entering Jerusalem: "Hosanna to the son of David!"',
+          note: 'Blessed is He who comes in the name of the Lord; so they hailed Him entering Jerusalem: "Hosanna!"',
         },
         'ps-8-2': {
           label: 'The praise of children',
@@ -11539,7 +11539,7 @@ export const translations = {
           'Riding on a donkey: The King would come humble, riding on a colt; so Jesus entered Jerusalem amid praises.',
           'My chosen servant: Behold My servant, My chosen in whom My soul delights; Matthew applies it to the Lord Jesus, gentle and humble.',
           'He bore our sicknesses: He took up our infirmities and bore our diseases; so Matthew describes His healings, a foretaste of the cross.',
-          'The rejected stone: The stone the builders rejected became the cornerstone: Christ, rejected and exalted. · Blessed is He who comes: Blessed is He who comes in the name of the Lord; so they hailed Him entering Jerusalem: "Hosanna to the son of David!"',
+          'The rejected stone: The stone the builders rejected became the cornerstone: Christ, rejected and exalted. · Blessed is He who comes: Blessed is He who comes in the name of the Lord; so they hailed Him entering Jerusalem: "Hosanna!"',
           'The praise of children: Out of the mouth of children You ordained praise; Jesus recalled it as the little ones acclaimed Him in the temple.',
           'The precious cornerstone: God lays in Zion a tried, precious cornerstone; Peter and Paul find it in Christ, the sure foundation: "he who believes in him will not be disappointed."',
           'Zeal for God\'s house: "The zeal of your house consumes me," says the psalm; His disciples remembered it when Jesus cleansed the temple.',
