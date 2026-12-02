@@ -6,9 +6,10 @@
  * with no control on screen: (1) premium, listen, X, open the immersive on the
  * SAME chapter and tap Listen — `startListening` skips the load because the
  * chapter is already there; once the immersive closes nothing can stop the
- * voice. (2) The X inside the 100-150 ms window between a caller's
- * `loadChapter` and its delayed `play()` (the reader, favorites, plans…).
- * The fix: `play()` itself shows the player.
+ * voice. The fix: `play()` itself shows the player.
+ * (2) The X inside the 100-150 ms window between a caller's `loadChapter` and
+ * its delayed `play()` (the reader, favorites, plans…): since R9-757 (S199)
+ * that play() stays silent — the X wins, as in R9-426.
  *
  * Real AudioPlayerProvider, PremiumProvider and ImmersiveReader (the S197 W4
  * probe's harness); only expo-speech and the native leaves are mocked.
@@ -209,7 +210,10 @@ describe('R9-743 — play() never speaks with the player hidden', () => {
     r.unmount();
   });
 
-  it('the X inside the load-then-play delay: the delayed play() brings the player back', async () => {
+  // R9-757 (S199) inverted this case: it used to expect the delayed play() to
+  // speak and bring the player back. The X now wins, as in R9-426: a play()
+  // asked for before the X stays silent, and the player stays closed.
+  it('R9-757 — the X inside the load-then-play delay: the delayed play() stays silent and the player closed', async () => {
     const r = render(
       <AudioPlayerProvider>
         <Harness />
@@ -225,6 +229,16 @@ describe('R9-743 — play() never speaks with the player hidden', () => {
     expect(probe!.isVisible).toBe(false);
     await act(async () => {
       await new Promise(res => setTimeout(res, 250));
+    });
+    expect(mockSpeak).not.toHaveBeenCalled();
+    expect(probe!.state.isPlaying).toBe(false);
+    expect(probe!.isVisible).toBe(false);
+
+    // Control: a play asked for after the X (a fresh `play`) still speaks
+    // and brings the player back — the R9-743 guarantee is intact.
+    await act(async () => {
+      probe!.play();
+      await new Promise(res => setTimeout(res, 50));
     });
     expect(mockSpeak).toHaveBeenCalledTimes(1);
     startLastUtterance();

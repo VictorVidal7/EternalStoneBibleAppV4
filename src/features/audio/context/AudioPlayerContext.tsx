@@ -227,6 +227,14 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
   // a new direct start has advanced it since: what is paused in the 50 ms gap
   // between two verses used to sound again.
   const playbackRunRef = useRef(0);
+  // R9-757 — the X's generation. The callers load, then call play() 100-150 ms
+  // later from a setTimeout holding the `play` of that render. Each X bumps
+  // the generation (ref now, state for the next render), and a `play` from a
+  // render before the X stays silent: the X wins, as in R9-426. A play asked
+  // for after the X (the immersive's Listen on the same chapter, R9-743)
+  // holds a fresh `play` and speaks.
+  const closeGenRef = useRef(0);
+  const [closeGen, setCloseGen] = useState(0);
   // Queue identity/options mirrors for the onDone end-of-queue branch (the
   // repeat decision) — updated EAGERLY in their setters, never via effects,
   // so a toggle right before the last verse ends is always honoured.
@@ -867,14 +875,21 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
       return;
     }
 
+    // R9-757 — asked for before the X (a delayed play landing after it): the
+    // X wins and nothing sounds.
+    if (closeGen !== closeGenRef.current) {
+      logger.info('Play asked for before the player was closed: dropped');
+      return;
+    }
+
     // R9-743 — the voice never plays without a control to stop it. The X
     // hides the player but keeps the verses, so a play() that does not load
-    // first (the immersive's Listen on the same chapter, or a delayed play
-    // landing after the X) used to speak with the player hidden.
+    // first (the immersive's Listen on the same chapter) used to speak with
+    // the player hidden.
     setIsVisible(true);
     safeHaptic();
     speakVerseByIndex(currentIdx);
-  }, [speakVerseByIndex, isVisible, safeHaptic]);
+  }, [speakVerseByIndex, isVisible, safeHaptic, closeGen]);
 
   const pause = useCallback(async () => {
     safeHaptic();
@@ -1106,18 +1121,25 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
 
   const hidePlayer = useCallback(async () => {
     setIsVisible(false);
+    // R9-757 — a play() still pending from before the X stays silent.
+    closeGenRef.current++;
+    setCloseGen(closeGenRef.current);
     // R9-571 (S180): collapse through the REF, before stop(). stop() rebuilds
     // the whole state from stateRef.current (the pause/stop pattern) and sets
     // it as an object; a queued `setState(prev => …isExpanded: false)` here was
     // overwritten by it while the ref still said expanded, and the next audio
     // opened the player expanded. stop()'s own write now carries the collapse.
     stateRef.current = {...stateRef.current, isExpanded: false};
+    // R9-747 — "I'm done" includes the sleep timer: left armed, it stopped a
+    // later, unrelated listen at the leftover minutes or its chapter end.
+    // Before stop(), so it cannot fire during the await either.
+    cancelSleepTimer();
     haptics.press();
     await stop();
     // Closing the player is an explicit "I'm done" — drop the saved position so
     // "Continue listening" doesn't resurrect a chapter the user dismissed.
     void clearLastPosition();
-  }, [stop]);
+  }, [stop, cancelSleepTimer]);
 
   // ==================== SLEEP TIMER ====================
 
