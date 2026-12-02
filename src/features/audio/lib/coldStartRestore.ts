@@ -29,6 +29,7 @@ import {
   clampVerseIndex,
 } from './playbackPosition';
 import {toAudioVerses, VerseLike} from './immersiveAudio';
+import {relocatedVerse} from './verseRelocations';
 
 export interface ColdStartRestoreDeps {
   /** Premium gate — resume is premium since Sprint 51; free never restores. */
@@ -123,6 +124,22 @@ export async function resolveColdStartRestore(
 
   const verses = toAudioVerses(raw);
   if (verses.length === 0) return null;
+
+  // A verse the version selected now places in ANOTHER chapter (R9-772: the
+  // doxology of Romans, 16:25-27 in RVR1960, 14:24-26 in WEB). Only when the
+  // saved number is missing here; any failure keeps the result below.
+  if (!verses.some(v => v.verse === pos.verse)) {
+    const moved = relocatedVerse(bookId, pos.chapter, pos.verse);
+    if (moved) {
+      try {
+        const other = toAudioVerses(await getChapter(bookId, moved.chapter));
+        const movedIndex = other.findIndex(v => v.verse === moved.verse);
+        if (movedIndex > 0) return {verses: other, index: movedIndex};
+      } catch {
+        // Fall through to the saved chapter.
+      }
+    }
+  }
 
   // Find the saved verse NUMBER in the freshly loaded chapter (R9-746): the
   // version selected now may number it differently than when it was saved
