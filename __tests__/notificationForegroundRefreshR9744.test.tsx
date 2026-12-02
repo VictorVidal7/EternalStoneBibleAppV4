@@ -718,6 +718,46 @@ describe('R9-744 follow-up — OFF then ON quickly, a refresh in flight', () => 
   );
 });
 
+// R9-770 (S200, dN): the ON must not win by a microtask either. With a
+// refresh in flight, OFF then ON, and the ON's own save landing later than
+// usual (a slower AsyncStorage, or one more `await` before it): the refresh
+// task queued behind the ON read the stale OFF and cancelled the new window,
+// leaving the preference true with 0 reminders. The ON is now saved inside
+// its queue task, so the refresh task starts only after it.
+describe('R9-770 — OFF then ON quickly, a refresh in flight, the ON save lands late', () => {
+  describe.each(['one microtask', '30 ticks'] as const)(
+    'the ON save lands %s later',
+    extra => {
+      describe.each([10, 30, 100])(
+        'the refresh gate answers %i ticks later',
+        ticks => {
+          it.each(SERVICE)(
+            '$type ends ON with a full window',
+            async ({type, key, refresh, off, on}) => {
+              slowFirstPermissionRead(ticks);
+              const pending = refresh();
+              await untilPermissionRead(1);
+              await off();
+              // Armed after the OFF: the next storage write is the ON's save.
+              slowNextStorageWrite(extra);
+              const okOn = await on();
+              await pending;
+              await drain();
+
+              expect({
+                type,
+                okOn,
+                pref: await mockAsyncStorage.getItem(key),
+                full: ofType(type).length >= 13,
+              }).toEqual({type, okOn: true, pref: 'true', full: true});
+            },
+          );
+        },
+      );
+    },
+  );
+});
+
 // revN2 #3: the task re-reads the HOUR too. A new hour chosen while a
 // refresh is in flight (it read the old one) must not be undone by it.
 describe('R9-744 follow-up — a refresh in flight never undoes a new hour', () => {
