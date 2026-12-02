@@ -27,11 +27,11 @@ export const DEVOTION_REMINDER_COPY: Record<
     },
     {
       title: '📖 Tu Luz diaria te espera',
-      body: 'Lámpara es a mis pies tu palabra, y lumbrera a mi camino (Salmos 119:105).',
+      body: 'Lámpara es a mis pies tu palabra, Y lumbrera a mi camino (Salmos 119:105).',
     },
     {
       title: '📖 Alimenta tu alma',
-      body: 'No solo de pan vivirá el hombre, sino de toda palabra de Dios (Mateo 4:4).',
+      body: 'No sólo de pan vivirá el hombre, sino de toda palabra que sale de la boca de Dios (Mateo 4:4).',
     },
     {
       title: '📖 Acércate a Jesús',
@@ -39,7 +39,7 @@ export const DEVOTION_REMINDER_COPY: Record<
     },
     {
       title: '📖 Quédate en su Palabra',
-      body: 'Si permanecéis en mi palabra, seréis verdaderamente mis discípulos (Juan 8:31).',
+      body: 'Si vosotros permaneciereis en mi palabra, seréis verdaderamente mis discípulos (Juan 8:31).',
     },
     {
       title: '📖 Una semilla para hoy',
@@ -53,11 +53,11 @@ export const DEVOTION_REMINDER_COPY: Record<
     },
     {
       title: '📖 Your Daily Light awaits',
-      body: 'Thy word is a lamp unto my feet, and a light unto my path (Psalm 119:105).',
+      body: 'Your word is a lamp to my feet, and a light for my path (Psalm 119:105).',
     },
     {
       title: '📖 Feed your soul',
-      body: 'Man shall not live by bread alone, but by every word of God (Matthew 4:4).',
+      body: 'Man shall not live by bread alone, but by every word that proceeds out of God’s mouth (Matthew 4:4).',
     },
     {
       title: '📖 Draw near to Jesus',
@@ -65,7 +65,7 @@ export const DEVOTION_REMINDER_COPY: Record<
     },
     {
       title: '📖 Abide in His Word',
-      body: 'If ye continue in my word, then are ye my disciples indeed (John 8:31).',
+      body: 'If you remain in my word, then you are truly my disciples (John 8:31).',
     },
     {
       title: '📖 A seed for today',

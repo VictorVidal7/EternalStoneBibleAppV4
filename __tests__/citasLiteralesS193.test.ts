@@ -23,6 +23,8 @@ import {JOURNEY_STOPS} from '../src/features/study/journeyMaps';
 import {MESSIANIC_PROPHECIES} from '../src/features/study/messianicProphecies';
 import {THEOLOGY_ENTRIES} from '../src/features/study/theology';
 import {translations} from '../src/i18n/translations';
+import {DEVOTION_REMINDER_COPY} from '../src/lib/notifications/devotionReminderCopy';
+import {PRAYER_REMINDER_COPY} from '../src/lib/notifications/prayerReminderCopy';
 
 const seed = new DatabaseSync(
   path.join(__dirname, '..', 'assets', 'bible-seed.db'),
@@ -2142,5 +2144,154 @@ describe('psalms-28-7 — Fil 4:13 no se atribuye a Cristo', () => {
     )['psalms-28-7'];
     expect(note).not.toMatch(/que dijo|who said/);
     expect(note).toMatch(lang === 'es' ? /todo lo puedo/ : /I can do all/);
+  });
+});
+
+/**
+ * S201, carril dC6 — `R9-789`: los versículos fijos de la interfaz (carga,
+ * pie de Inicio, cierre de «Tu camino», pie de Ajustes, gracias de la
+ * donación, recordatorios) se presentan como cita con su referencia, así que
+ * llevan el literal de RVR1960 (es) o WEB (en). Sal 119:105 decía «y
+ * lumbrera» (RVR: «Y lumbrera») y, en inglés, el KJV. Aquí la comparación es
+ * ESTRICTA: subcadena exacta, sin bajar mayúsculas interiores. Las únicas
+ * tolerancias: el salto de línea de una cita partida en dos renglones cuenta
+ * como espacio, y la primera letra puede ir en mayúscula (abre la frase). El
+ * versículo sale de la referencia que la pantalla pinta, no de la prueba.
+ */
+describe('R9-789 — versículos fijos de la interfaz: el literal de RVR1960 (es) o WEB (en), con su referencia', () => {
+  const VERSION = {es: 'RVR1960', en: 'WEB'} as const;
+  type Entry = {where: string; lang: 'es' | 'en'; quote: string; ref: string};
+
+  /** "Salmos 119:105" / "Psalm 119:105" → [19, 119, 105]. */
+  const parseRef = (ref: string): readonly [number, number, number] => {
+    const m = ref.trim().match(/^(.+?)\s+(\d+):(\d+)$/u);
+    if (!m) throw new Error(`referencia ilegible: ${ref}`);
+    const book = getBookByName(m[1]) ?? getBookByName(`${m[1]}s`);
+    if (!book) throw new Error(`libro desconocido: ${m[1]}`);
+    return [book.id, Number(m[2]), Number(m[3])];
+  };
+  /** «"cita"\n- Referencia» (carga, pie de Ajustes). */
+  const splitFooter = (where: string, lang: 'es' | 'en', text: string) => {
+    const m = text.match(/^"([^"]+)"\n- (.+)$/u);
+    if (!m) throw new Error(`${where} (${lang}) sin la forma "cita"\\n- ref`);
+    return {where, lang, quote: m[1].replace(/\n/g, ' '), ref: m[2]};
+  };
+  /** «cita (Referencia).» (recordatorios); las líneas sin referencia no. */
+  const reminderEntries = (
+    file: string,
+    lang: 'es' | 'en',
+    lines: readonly {body: string}[],
+  ): Entry[] =>
+    lines.flatMap((line, i) => {
+      const m = line.body.match(/^(.+) \(([^()]+ \d+:\d+)\)\.$/u);
+      return m ? [{where: `${file}[${i}]`, lang, quote: m[1], ref: m[2]}] : [];
+    });
+
+  const entries = (): Entry[] =>
+    (['es', 'en'] as const).flatMap(lang => {
+      const t = translations[lang];
+      const footerQuote = t.home.footerQuote.match(/^"([^"]+)"$/u);
+      return [
+        splitFooter('app.loadingVerse', lang, t.app.loadingVerse),
+        {
+          where: 'home.footerQuote',
+          lang,
+          quote: footerQuote ? footerQuote[1] : t.home.footerQuote,
+          ref: t.home.footerReference.replace(/^—\s*/u, ''),
+        },
+        {
+          where: 'journey.closingVerse',
+          lang,
+          quote: t.journey.closingVerse,
+          ref: t.journey.closingReference,
+        },
+        splitFooter('settings.footerVerse', lang, t.settings.footerVerse),
+        {
+          where: 'donation.thankYouVerse',
+          lang,
+          quote: t.donation.thankYouVerse,
+          ref: t.donation.thankYouVerseRef,
+        },
+        ...reminderEntries(
+          'DEVOTION_REMINDER_COPY',
+          lang,
+          DEVOTION_REMINDER_COPY[lang],
+        ),
+        ...reminderEntries(
+          'PRAYER_REMINDER_COPY',
+          lang,
+          PRAYER_REMINDER_COPY[lang],
+        ),
+      ];
+    });
+
+  const strictLiteral = (quote: string, verseText: string) => {
+    if (verseText.includes(quote)) return true;
+    // Only the first letter may be raised: the line opens with the quote.
+    const at = verseText.indexOf(quote.slice(1));
+    return (
+      at > 0 &&
+      verseText[at - 1] !== quote[0] &&
+      verseText[at - 1].toUpperCase() === quote[0] &&
+      !/\p{L}/u.test(verseText[at - 2] ?? '')
+    );
+  };
+  const literal = (e: Entry) => {
+    const [b, c, v] = parseRef(e.ref);
+    return strictLiteral(e.quote, verse(VERSION[e.lang], b, c, v));
+  };
+
+  /**
+   * Fuera del carril (`prayerReminderCopy.ts` no estaba en su lista): Heb
+   * 4:16 recortado sin «pues,» / no es el WEB. Para la sesión que lo tenga.
+   */
+  const PENDING = new Set([
+    'PRAYER_REMINDER_COPY[1]|es',
+    'PRAYER_REMINDER_COPY[1]|en',
+  ]);
+
+  it('control: encuentra las once citas de cada idioma, todas con un versículo de la base', () => {
+    const all = entries();
+    for (const lang of ['es', 'en'] as const) {
+      expect(all.filter(e => e.lang === lang)).toHaveLength(11);
+    }
+    for (const e of all) {
+      const [b, c, v] = parseRef(e.ref);
+      expect(verse(VERSION[e.lang], b, c, v).length).toBeGreaterThan(0);
+    }
+  });
+
+  it('control: la regla es estricta — «y lumbrera» y el KJV no pasan; la mayúscula de apertura, sí', () => {
+    const es = verse('RVR1960', 19, 119, 105);
+    expect(es).toContain('palabra, Y lumbrera');
+    expect(
+      strictLiteral('Lámpara es a mis pies tu palabra, Y lumbrera', es),
+    ).toBe(true);
+    expect(
+      strictLiteral('Lámpara es a mis pies tu palabra, y lumbrera', es),
+    ).toBe(false);
+    const en = verse('WEB', 19, 119, 105);
+    expect(strictLiteral('Thy word is a lamp unto my feet', en)).toBe(false);
+    const pe = verse('RVR1960', 60, 5, 7);
+    expect(pe.startsWith('echando')).toBe(true);
+    expect(strictLiteral('Echando toda vuestra ansiedad', pe)).toBe(true);
+    expect(strictLiteral('echando Toda vuestra ansiedad', pe)).toBe(false);
+  });
+
+  it('control: cada pendiente sigue sin ser literal (si se arregla, sale de la lista)', () => {
+    const all = entries();
+    for (const key of PENDING) {
+      const found = all.filter(e => `${e.where}|${e.lang}` === key);
+      expect([key, found.length]).toEqual([key, 1]);
+      expect([key, literal(found[0])]).toEqual([key, false]);
+    }
+  });
+
+  it('cada versículo fijo de la interfaz es el literal de su referencia', () => {
+    const notLiteral = entries()
+      .filter(e => !PENDING.has(`${e.where}|${e.lang}`))
+      .filter(e => !literal(e))
+      .map(e => `${e.where}|${e.lang}|${e.quote}`);
+    expect(notLiteral).toEqual([]);
   });
 });

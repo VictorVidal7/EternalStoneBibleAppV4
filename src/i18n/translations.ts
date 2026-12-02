@@ -48,7 +48,7 @@ export const translations = {
       verses: 'versículos',
       preparing: 'Preparando...',
       loadingVerse:
-        '"Lámpara es a mis pies tu palabra,\ny lumbrera a mi camino"\n- Salmos 119:105',
+        '"Lámpara es a mis pies tu palabra,\nY lumbrera a mi camino"\n- Salmos 119:105',
       errorHint:
         'Si el problema persiste, cierra y vuelve a abrir la aplicación.',
       retry: 'Reintentar',
@@ -149,7 +149,7 @@ export const translations = {
       quickAccess: 'Acceso Rápido',
       days: 'días',
       footerQuote:
-        '"Lámpara es a mis pies tu palabra, y lumbrera a mi camino."',
+        '"Lámpara es a mis pies tu palabra, Y lumbrera a mi camino."',
       footerReference: '— Salmos 119:105',
       books: 'libros',
       bibleLibrary: 'Biblioteca Bíblica',
@@ -486,7 +486,7 @@ export const translations = {
       levelLabel: 'Nivel {{level}}',
       pointsLabel: 'puntos',
       finaleTitle: 'Sigue tu camino',
-      closingVerse: 'Lámpara es a mis pies tu palabra, y lumbrera a mi camino.',
+      closingVerse: 'Lámpara es a mis pies tu palabra, Y lumbrera a mi camino.',
       closingReference: 'Salmos 119:105',
       shareCardTitle: 'Mi camino',
       // States
@@ -6781,7 +6781,7 @@ export const translations = {
       verses: 'verses',
       preparing: 'Preparing...',
       loadingVerse:
-        '"Your word is a lamp to my feet\nand a light to my path"\n- Psalm 119:105',
+        '"Your word is a lamp to my feet,\nand a light for my path"\n- Psalm 119:105',
       errorHint: 'If the problem persists, close and reopen the application.',
       retry: 'Retry',
       unexpectedErrorTitle: 'Something went wrong',
@@ -6880,8 +6880,7 @@ export const translations = {
       plansDescription: 'Follow a structured plan to read the Bible',
       quickAccess: 'Quick Access',
       days: 'days',
-      footerQuote:
-        '"Thy word is a lamp unto my feet, and a light unto my path."',
+      footerQuote: '"Your word is a lamp to my feet, and a light for my path."',
       footerReference: '— Psalm 119:105',
       books: 'books',
       bibleLibrary: 'Bible Library',
@@ -7203,8 +7202,7 @@ export const translations = {
       levelLabel: 'Level {{level}}',
       pointsLabel: 'points',
       finaleTitle: 'Keep walking your path',
-      closingVerse:
-        'Thy word is a lamp unto my feet, and a light unto my path.',
+      closingVerse: 'Your word is a lamp to my feet, and a light for my path.',
       closingReference: 'Psalm 119:105',
       shareCardTitle: 'My journey',
       // States
@@ -10987,7 +10985,7 @@ export const translations = {
         "A Bible reading app designed to bring you closer to God's Word.",
       viewGitHub: 'View on GitHub',
       footerText: 'Made with ❤️ for the glory of God',
-      footerVerse: '"All Scripture is God-breathed"\n- 2 Timothy 3:16',
+      footerVerse: '"Every Scripture is God-breathed"\n- 2 Timothy 3:16',
 
       // Zero-backend bug/feedback entry point — a plain `mailto:` link, not
       // a Firestore-backed inbox (standing rule: minimize Firestore sync).
@@ -11366,7 +11364,7 @@ export const translations = {
       thankYouTitle: 'Thank you for your generosity',
       thankYouMessage: 'God sees what is given from the heart.',
       thankYouVerse:
-        'The grace of the Lord Jesus Christ, the love of God, and the fellowship of the Holy Spirit, be with you all. Amen.',
+        'The grace of the Lord Jesus Christ, God’s love, and the fellowship of the Holy Spirit be with you all. Amen.',
       thankYouVerseRef: '2 Corinthians 13:14',
       close: 'Close',
       settingsSectionTitle: 'Donation',
