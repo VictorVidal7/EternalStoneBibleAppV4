@@ -6057,7 +6057,13 @@ describe('R9-135 P1 — initialize() enlaza a la cuenta en sesion (sobre la opci
       fn.mockImplementationOnce(() => new Promise<T>(res => (release = res)));
       return (v: T) => release(v);
     }
-    /** El proximo logIn queda en vuelo: contesta (N: lo que la cuenta tenga) o cae. */
+    /**
+     * El proximo logIn queda en vuelo: contesta (N: lo que la cuenta tenga) o
+     * cae. Al contestar, el aviso del SDK entrega esa misma respuesta ANTES de
+     * que el logIn vuelva (revD2, S203, hallazgo 1): con N llega «sin extras»
+     * y, al volver, lastKnownUnlocked ya es `false`. Sin el aviso, leer esa
+     * bandera al volver en vez del contador (extrasAnswers) pasaba todas.
+     */
     function heldLogIn(w: ReturnType<typeof world>) {
       let answer: () => void = () => undefined;
       let fail: () => void = () => undefined;
@@ -6066,6 +6072,7 @@ describe('R9-135 P1 — initialize() enlaza a la cuenta en sesion (sobre la opci
           new Promise((res, rej) => {
             answer = () => {
               w.user = uid;
+              sdkListener()(w.customers[uid] ?? inactive);
               res({customerInfo: w.customers[uid] ?? inactive});
             };
             fail = () => rej(offline);
