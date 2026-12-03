@@ -581,6 +581,24 @@ aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero el d
   - **Licencias (`R9-753`, si Victor elige A o B):** que el APK release lleve los dos módulos (build nativo).
     (Victor eligió la C en la 200: ver abajo.)
 
+## De la sesión 204 (la ola 10)
+
+Detalle: `detail/S204-ola10.md`. Todo se midió en jest; en el aparato falta:
+
+- **Lector (`R9-803`):** Juan 3:11 (RVR1960, «Palabras de Cristo» encendida) con un resaltado, en noche y en sepia
+  sobre morado (el par más justo, 4.51): sin rojo sobre el color, en reposo, en la fila «llegaste aquí» y en columnas.
+- **Inmersivo (`R9-805`, `R9-817`, `R9-818`):** con una lista sonando, la pausa del inmersivo calla la voz y, al
+  cerrar, el mini muestra la lista en pausa; durante el arranque (1 a 2 s) el botón dice «Escuchando» y un toque
+  pausa; «Avance automático» y la pausa lado a lado en una pantalla angosta; con «Auto» encendido y una lista, los dos
+  «Pausar» juntos. `R9-817` (un toque en los 100 ms tras «Escuchar»: ¿se oye dos veces?) y `R9-818` (abrir el
+  inmersivo con otro capítulo arrancando).
+- **Notificaciones (`R9-806`, `R9-802`, `R9-816`):** que el aviso se vea encima del modal de recordatorios; que el
+  teléfono falle a mitad de una ventana no se provoca a mano (G queda en jest).
+- **Contenido (`R9-808`):** «(cf. …)» en la tarjeta «Para aplicar» de Luz diaria, en es y en.
+- **Dinero (`R9-814`):** solo jest; no se mide en el AVD sin una compra de prueba con el OK de Victor en el momento.
+  Sin medir: si un restore real contesta sin un recibo recién cobrado, y el orden real entre el aviso, el `logIn` y
+  el restore silencioso.
+
 ## De la sesión 203 (emulador y ramas aparte)
 
 Detalle: `detail/S203-emulador-ramas.md`. Lo medido sale de esta lista; queda:

@@ -18160,6 +18160,20 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     y 0, y el refresh trae 13 con el interruptor en OFF), porque el OFF guarda fuera de la cola y la hora encolada lo
     pisa. Alternativa por lectura, sin medir: un contador de escrituras por clave (toca las 6 `save*`). Queda abierto
     (decisión del orquestador, reversible). Detalle: `detail/S202-ola9.md` §1, dN4.
+  - **✅ ARREGLADO en la sesión 204** (`fa2c3159`; merge `095d675b` en `fix/s204-ola10`): un contador por tipo de
+    cambios de hora PENDIENTES. Las 6 `update*Hour` pasan por `changeHour` (lo sube al entrar, guarda ON fuera de la
+    cola como antes, lo baja cuando su programación arranca en la cola o al salir sin programar); el `catch` del ON
+    caído cancela igual, pero no guarda `'false'` si hay un cambio de hora pendiente de su tipo. Prueba
+    `notificationHourDuringEnableR9802.test.ts` (60: 10 casos por 6 tipos, con H3 como control): sin la pieza caen 36
+    («Expected "true", Received "false"»); `revert-pieza` sale 0. Matrices de la 202, re-medidas por revN sobre el
+    árbol unido: solo cambian G y G1 (`'true'`, 13 y 13); H, H2, H3 y C3 a C8 iguales (H3: `'false'` y 0). Dos cambios
+    declarados fuera de G y G1, los dos mejores que la base (revN, medido): G7 (el permiso revocado para la hora: de
+    `'false'` con 0, que no vuelve, a `'true'` con 0, y el refresh trae 13 al volver el permiso) y G6 (la programación
+    de la hora también cae: de `'false'` con 4 huérfanos a `'true'` con 4, y el refresh trae 13). El contador de
+    escrituras por clave (la alternativa de la 202) deja rotos G2 y G2b: medido como mutación. revN: nada bloquea;
+    M1 y M2 caen (42 y 24). **Límite:** el contador queda pegado solo con un `multiSet` que nunca resuelve (un ON que
+    cae después deja `'true'` con 0 hasta el refresh). Las 6 `schedule*` públicas quedan sin llamador en producción.
+    Detalle: `detail/S204-ola10.md`.
 
 - **`R9-803` (S202, revisor revL2, #1, medido también por dL3 / lector, la letra roja sobre un resaltado — P2) — 🐛 en
   reposo, las palabras de Jesús sobre un versículo que el usuario resaltó se pintan en rojo sobre el color del
@@ -18177,6 +18191,15 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Decidido por Victor al cierre de la 202 (2026-12-02): se arregla en la próxima ola.** En un versículo resaltado
     las palabras de Jesús van en `onHighlight` (la tinta legible del resaltado), también en reposo; a sabiendas, ahí
     deja de verse la letra roja. La entrada sigue abierta hasta ese arreglo.
+  - **✅ ARREGLADO en la sesión 204** (`99f90fcf`; prueba `70555f8c`; merge `b5ef0482` en `fix/s204-ola10`): con un
+    resaltado del usuario, el tramo `run.isRedLetter` del cuerpo pinta `onHighlight`; sin resaltado, rojo como antes.
+    Contraste medido en los 11 temas por 8 colores (88 pares; «sistema» en claro y en oscuro, con el control de la
+    paleta oscura): 4.5:1 o más en todos; el más justo, sepia sobre morado, 4.51 (antes: 1.07 a 7.55). Prueba
+    `readerRedLetterOverHighlightR9803.test.tsx` (pantalla y ThemeProvider reales): sin la pieza caen 5 de 8;
+    `revert-pieza` sale 0. revL: nada bloquea; midió «llegaste aquí», columnas y apilado (`onHighlight`); su
+    mutación M3 (`userHighlight && !isHighlighted`) dejaba la suite verde: el caso agregado (`70555f8c`) cae con ella
+    («Expected "#1A1A1A", Received "#EF7A6E"»). La web no tiene resaltados del usuario: el camino no existe. La
+    palabra encendida del karaoke y `R9-804` no se tocaron. No medido: los píxeles en el aparato.
 
 - **`R9-804` (S202, autor dL3 por lectura y revisor revL2 / lector inmersivo, sin letra roja — P3) — 🐛 el inmersivo
   nunca pinta letra roja: Juan 3:11 RVR1960 con «Palabras de Cristo» encendida y premium da 0 tramos rojos, sin audio y
@@ -18195,6 +18218,18 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     (`toggleListen`) lee solo `isPlaying`, así que durante el arranque contradice al mini y al lector (dA, por lectura;
     revL3: tras `R9-798` es el único botón de escuchar que lo hace).
   - Sin arreglo propuesto. Detalle: `detail/S202-ola9.md` §1, dA.
+  - **✅ ARREGLADO en la sesión 204** (`9ac2223e`, `09ff408a`; prueba `8ae4b0ce`; merge `82bf976c` en
+    `fix/s204-ola10`). La conducta, decidida por el orquestador por la delegación de Victor (reversible): el
+    inmersivo hace lo que el lector en el mismo estado. Medido (dI): el lector, con la lista sonando o arrancando,
+    dice «Pausar» y pausa la lista; con la lista en pausa, «Audio» la reemplaza por el capítulo. `9ac2223e`: el
+    play/pausa propio del inmersivo cuenta «arrancando» como sonando (etiqueta, ícono y toque = pausa; antes un toque
+    volvía a hablar el versículo). `09ff408a`: con una lista sonando o arrancando, el «Escuchar» de premium pasa a
+    una pausa («Pausar audio») que solo llama a `pause`; la lista no se reemplaza mientras suena. Prueba
+    `immersiveReaderListPlayingR9805.test.tsx` (17, temporizadores falsos): sin cada pieza caen 3 y 7; `revert-pieza`
+    sale 0 en las dos. «Auto» con una lista no se tocó (`8def1a8d`). Gratis: sin cambio. revI: nada bloquea; (a) y
+    (c) caen; (b), sin exigir `playlist`, no cae: `R9-818`. La pausa nueva no apaga «Auto» (el «Escuchar» viejo sí; el
+    lector tampoco). Vistos y no arreglados: `R9-817`, `R9-818`, `R9-819`; tras pausar la lista en el inmersivo no hay
+    «reanudar»: «Escuchar» la reemplaza, como el lector (fijado con un caso). Detalle: `detail/S204-ola10.md`.
 
 - **`R9-806` (S202, autor dN4 y revisor revN / notificaciones, los manejadores del interruptor — P3) — 🐛 en Ajustes,
   los manejadores del interruptor de `NotificationsSettings` son `try/finally` sin catch: un ON que falla da un rechazo
@@ -18204,6 +18239,17 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     por lectura (revN): tocar ON antes de que llegue la lectura inicial de la pantalla (12 `getItem`) con la clave en
     `'true'`; improbable. Con `R9-795` arreglado, ese camino deja la clave en `'false'` y 0 (base: el refresh traía 13).
   - Sin arreglo escrito. Detalle: `detail/S202-ola9.md` §1, dN4.
+  - **✅ ARREGLADO en la sesión 204** (`b032e57a`, `5857c06c`; comentario `6ca29d4a`; merge `070b35a6` en
+    `fix/s204-ola10`). La conducta, decidida por el orquestador (reversible): los 12 manejadores (6 interruptores, 6
+    horas) atrapan la falla: `logger.error`, UN `toast.warning` (`notifications.enableFailed`, clave nueva: «No se pudo
+    actualizar la notificación. Inténtalo de nuevo.» / «Couldn't update the notification. Please try again.») y la
+    fila relee lo guardado (activado y hora), así que muestra el disco. Prueba
+    `notificationsSettingsToggleFailsR9806.test.tsx` (54, pantalla y servicio reales): sin la pieza caen 36;
+    `revert-pieza` sale 0. revN (con `R9-802`, sobre el árbol unido): nada bloquea; el cruce es coherente (un ON que
+    cae con una hora pendiente: interruptor en ON, igual que el disco, un aviso). Hueco de prueba: nada fija que
+    `busy` se libere después de releer (M4 de revN, 54 de 54 verdes; el código está bien). El 3.er productor de
+    `R9-795` (ON antes de la lectura inicial), medido por dN6: igual que la base (si la lectura al montar llega tarde,
+    pisa la relectura: interruptor en ON, clave `'false'` y 0). Visto y no arreglado: `R9-816`.
 
 - **`R9-807` (S202, revisor revC, #4 / contenido, `prophecies.whyBody` en inglés — P3) — 🐛 dice «and invites us to
   search them, for "these are they…" (John 5:39)»: supone la lectura imperativa de RVR1960 («Escudriñad»); WEB es
@@ -18215,6 +18261,9 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - Contenido: decide Victor. Detalle: `detail/S202-ola9.md` §1, dC7.
   - **Decidido por Victor al cierre de la 202 (2026-12-02): va a la próxima ola como BORRADOR para su aprobación** (la
     frase propia en inglés, sin suponer el imperativo). La entrada sigue abierta.
+  - **Sesión 204:** el borrador está escrito y sin commitear (`_scratch/S204-R9-807-borrador.md`, pegado a Victor en
+    el chat). Recomendada (A): «…(Luke 24:27, 44), and He said of those same Scriptures, "these are they which
+    testify about me" (John 5:39).» La entrada sigue abierta hasta su aprobación.
 
 - **`R9-808` (S202, autor dC7 en su barrido / contenido, Luz diaria con la regla extendida — P3) — 🐛 con la regla
   extendida de `R9-789` (Victor la dejó el 2026-12-02), 7 aplicaciones de `dailyLight.applyByTheme` en voz propia llevan
@@ -18227,6 +18276,12 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     Detalle: `detail/S202-ola9.md` §1, dC7.
   - **Decidido por Victor al cierre de la 202 (2026-12-02): «cf.» en las 7 (es; 6 en en), en la próxima ola.** La
     entrada sigue abierta hasta ese arreglo.
+  - **✅ ARREGLADO en la sesión 204** (`f55b32c0` en `fix/s204-ola10`): «cf.» antepuesto a la referencia en las 13
+    cadenas (7 es, 6 en), con la forma de `R9-789` («(cf. Libro c:v)»); ninguna otra palabra cambia. Medidas contra
+    `assets/bible-seed.db` antes de editar: ninguna era el literal. La guarda (describe «R9-808» en
+    `citasLiteralesS193.test.ts`) cubre todo `applyByTheme`: sin la pieza caen 4 de 95; `revert-pieza` sale 0. revC:
+    nada bloquea; 5 mutaciones caen. Único consumidor: `app/features/daily-light/index.tsx`. Las 19 referencias
+    ilegibles de la entrada viven en otras claves y siguen sin medir.
 
 - **`R9-809` (S202, revisor revD, #5 / dinero, el hueco de la lectura caída por `linkUser` — P3) — 🐛 si caen las dos
   lecturas de `initialize()`, P1 no enlaza; el `linkUser` siguiente (un evento de auth, un canje) enlaza SIN leer, y
@@ -18282,11 +18337,59 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     `F5`, `P2a`, `P2f` y `P2g` sin abrir fila (611/611); `P2i` queda como la base. revD2: no hace falta antes de medir.
   - **Decidido por delegación (2026-12-02, CONTINUAR.md §8): la línea entra en la 204**, con su prueba vista fallar; solo jest, sin otra compra. 5b en el AVD (S203) midió P1 y el restore
     (`anonTenia=true`), no la condición propia de B2, que queda en jest.
+  - **✅ ARREGLADO en la sesión 204** (`7ccd3642`; merge `e411ac46` en `fix/s204-ola10`): el prototipo de revD2,
+    aplicado con `git apply`: 2 líneas en `restoreAfterLogIn` (solo cambia el comentario de cola; comprobado por el
+    orquestador) más el texto de 3 comentarios. Sin segunda revisión: el diff del prototipo vale (CONTINUAR.md §8).
+    La sonda de 75 filas con la línea es idéntica a `revD2-filas-b2r684x` (72 filas; `Q3i` a `Q3k` sin cambio).
+    Contra `5a94a3f3` se mueven `F5`, `P2a`, `P2f`, `P2g` y `P2i`: `P2i` vuelve al resultado de antes de B2 (extras a
+    la vista, prestados; un cobro; se apagan en el frío siguiente), que es el «queda como la base» de arriba. Pruebas
+    en `offeringService.test.ts` (bloque «R9-814»: `P2a`, `P2f`, `F5` y dos controles): sin las 2 líneas caen 3 de
+    300; `revert-pieza` sale 0; tres mutaciones del autor caen. Cambia lo que recibe la hoja en un caso (medido en el
+    servicio): un monto tocado con el restore silencioso vivo, cuando el aviso entrega los extras, da `alreadyOwned`
+    y ningún cobro (antes `success` y un cobro). Solo jest: nada medido en el aparato.
 
 - **`R9-815` (S203, emu1 en el emulador / audio, pausar y volver a «Audio» — P3) — 🐛 con Juan 3:6 o más adelante
   sonando, «Pausar» del lector y otra vez «Audio» arranca en Juan 3:1 («Play button pressed {index:0}») en vez de
   reanudar.** MEDIDO en el aparato (`S203-sondas-emu1/S203-r798c.logcat.txt`). Visible; sin pérdida de datos. Sin
   investigar si es diseño.
+
+- **`R9-816` (S204, autor dN6 / notificaciones, la hora que falla al programar — P3) — 🐛 una hora nueva cuya
+  programación falla a mitad (la llamada 5) deja 4 avisos hasta el próximo refresh, con la clave en ON y la hora
+  nueva; el refresh repone 13.** MEDIDO en los 6 tipos (dN6, `S204-sondas/dN6-sonda.out.txt`; revN, cruce (b): 4
+  avisos a la hora nueva, el chip y el disco coinciden). Previo.
+  - `src/lib/notifications/NotificationService.ts`: las `update*Hour` no usan `scheduleOrCancelOnFailure`. Desde
+    `R9-806` la pantalla avisa y muestra el disco. Sin arreglo escrito.
+
+- **`R9-817` (S204, autor dI / lector inmersivo, la ventana de 100 ms de «Escuchar» — P3) — 🐛 tras «Escuchar» en el
+  inmersivo, antes del play diferido el botón dice «Reproducir audio»; un toque ahí llama otra vez a `startListening`
+  y el versículo se habla dos veces.** MEDIDO en jest (dI, `S204-sondas/dI-sonda-w1b.out.txt`: toque a los 50 ms,
+  «rvr 1» dos veces). Previo; hermano de la W1 de `R9-798`.
+  - `src/components/reading/ImmersiveReader.tsx`, `startListening` (`setTimeout(() => audioPlay(), 100)`). El lector
+    lo resolvió con `deferPlay` (`b5ba30c9`). Que pase en el aparato, por lectura.
+
+- **`R9-818` (S204, revisor revI / lector inmersivo, una cola de otro capítulo arrancando — P3) — 🐛 con una cola
+  `chapter` de OTRO capítulo arrancando (Juan 2) al abrir el inmersivo desde Juan 3, el inmersivo abre en Juan 3 sin
+  estar «bound»: Juan 2 empieza a sonar y sigue «Escuchar», que reemplaza la cola por Juan 3; el lector dice
+  «Pausar».** MEDIDO (revI, `S204-sondas/revI-sonda-p1b-head.out.txt` y `revI-sonda-base.out.txt`: igual en la base).
+  Previo; hermano de `R9-798` (al abrir se lee solo `isPlaying`).
+  - `app/(tabs)/verse/[book]/[chapter].tsx` (~2191, `audioIsPlaying: audioState.isPlaying` hacia
+    `resolveImmersiveOpen`) y `src/components/reading/ImmersiveReader.tsx` (la pausa de `R9-805` exige `playlist`).
+    Si el inmersivo se abre con la cola ya sonando, abre en Juan 2 y queda «bound»: bien. Sin arreglo escrito.
+
+- **`R9-819` (S204, autor dI / lector inmersivo, gratis sin pausa — P3) — 🐛 un usuario gratis con una lista sonando
+  no tiene control de pausa en el inmersivo: solo ve «Avance automático» (el mini está suprimido); tiene que
+  cerrarlo.** MEDIDO en jest (dI, `S204-sondas/dI-sonda-head.out.txt`); con un capítulo «bound» sonando, por lectura.
+  Previo.
+  - `src/components/reading/ImmersiveReader.tsx` (el control de escuchar es de premium, `listening`). Toca qué es de
+    premium: decide Victor.
+
+- **`R9-820` (S204, autor dN2, fila G8 / notificaciones, un ON repetido con la hora en medio — P3) — 🐛 un ON repetido
+  que sale bien, con un cambio de hora en medio, deja la ventana programada a la hora nueva (10) y la hora guardada
+  en la vieja (8); el refresh siguiente vuelve la ventana a las 8: el cambio de hora se pierde.** MEDIDO en el
+  servicio (dN2, `S204-sondas/dN2-extra.test.ts.txt`, fila G8: igual en la base y con `R9-802`). Previo.
+  - `src/lib/notifications/NotificationService.ts` (el ON guarda su `opts.hour` al final de su tarea). Por la
+    pantalla pide lo mismo que G (dos montajes y un toque de hora en menos de un segundo): muy forzado. Sin arreglo
+    escrito.
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,

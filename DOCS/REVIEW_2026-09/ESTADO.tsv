@@ -800,17 +800,22 @@ R9-798	P3	autores dA y dL3, revisores revA y revL3 / audio y lector, el botón d
 R9-799	P3	autor dA y revisores revA y revA2 / lector inmersivo, la voz de una lista	arreglado	18215719	marca de su entrada: «✅ ARREGLADO en la sesión 202 (`18215719`, `8def1a8d`; pruebas `5912f596`, `a5c72922`, `68010f6f`, `ba474fde`; merges `ea63a348` y `38d3f3b6` en `fix/s»
 R9-800	P3	autor dW y revisor revC / widget, el versículo de respaldo sin guarda entera	arreglado	77a903c9	marca de su entrada: «✅ ARREGLADO en la sesión 202 (`77a903c9`, solo prueba; merge `29213b42` en `fix/s202-ola9`): `widgetFallbackVerseLiteralS202.test.ts`, 5 pruebas, con»
 R9-801	P3	autor dW en su barrido y dC7, revisor revC / audio, la muestra de voz	arreglado	53d07427	marca de su entrada: «✅ ARREGLADO en la sesión 202 (`53d07427`, la prueba `0530edf5`; merges `57cbb310` y `bffe7330` en `fix/s202-ola9`): «amó». Prueba: `voiceSampleLiteral»
-R9-802	P3	revisor revN, #1 / notificaciones, el caso G	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-803	P2	revisor revL2, #1, medido también por dL3 / lector, la letra roja sobre un resaltado	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-802	P3	revisor revN, #1 / notificaciones, el caso G	arreglado	fa2c3159	marca de su entrada: «✅ ARREGLADO en la sesión 204 (`fa2c3159`; merge `095d675b` en `fix/s204-ola10`): un contador por tipo de cambios de hora PENDIENTES. Las 6 `update*Hou»
+R9-803	P2	revisor revL2, #1, medido también por dL3 / lector, la letra roja sobre un resaltado	arreglado	99f90fcf	marca de su entrada: «✅ ARREGLADO en la sesión 204 (`99f90fcf`; prueba `70555f8c`; merge `b5ef0482` en `fix/s204-ola10`): con un resaltado del usuario, el tramo `run.isRedL»
 R9-804	P3	autor dL3 por lectura y revisor revL2 / lector inmersivo, sin letra roja	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-805	P3	autor dA y revisores revA y revL3 / lector inmersivo, una lista sonando	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-806	P3	autor dN4 y revisor revN / notificaciones, los manejadores del interruptor	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-805	P3	autor dA y revisores revA y revL3 / lector inmersivo, una lista sonando	arreglado	9ac2223e	marca de su entrada: «✅ ARREGLADO en la sesión 204 (`9ac2223e`, `09ff408a`; prueba `8ae4b0ce`; merge `82bf976c` en `fix/s204-ola10`). La conducta, decidida por el orquestad»
+R9-806	P3	autor dN4 y revisor revN / notificaciones, los manejadores del interruptor	arreglado	b032e57a	marca de su entrada: «✅ ARREGLADO en la sesión 204 (`b032e57a`, `5857c06c`; comentario `6ca29d4a`; merge `070b35a6` en `fix/s204-ola10`). La conducta, decidida por el orque»
 R9-807	P3	revisor revC, #4 / contenido, prophecies.whyBody en inglés	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-808	P3	autor dC7 en su barrido / contenido, Luz diaria con la regla extendida	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-808	P3	autor dC7 en su barrido / contenido, Luz diaria con la regla extendida	arreglado	f55b32c0	marca de su entrada: «✅ ARREGLADO en la sesión 204 (`f55b32c0` en `fix/s204-ola10`): «cf.» antepuesto a la referencia en las 13 cadenas (7 es, 6 en), con la forma de `R9-78»
 R9-809	P3	revisor revD, #5 / dinero, el hueco de la lectura caída por linkUser	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-810	P3	autor dS4, H1, y la compuerta E6 en el emulador / sync, el conflicto falso de la ventana de 30 s al arrancar con la caché	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-811	P3	autor dS4, H2 / sync, LWW con el reloj del otro adelantado	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-812	P3	revisor revS2, #6 / sync, el re-flush tras un push fallido	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-813	P3	revisor revD2, Q3c / dinero, B2 no mira de quién eran los extras	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-814	P3	revisores revD y revD2 / dinero, la fila 5: restoreAfterLogIn sin el chequeo de R9-684, con sus dos puertas por B2	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-814	P3	revisores revD y revD2 / dinero, la fila 5: restoreAfterLogIn sin el chequeo de R9-684, con sus dos puertas por B2	arreglado	7ccd3642	marca de su entrada: «✅ ARREGLADO en la sesión 204 (`7ccd3642`; merge `e411ac46` en `fix/s204-ola10`): el prototipo de revD2, aplicado con `git apply`: 2 líneas en `restore»
 R9-815	P3	emu1 en el emulador / audio, pausar y volver a «Audio»	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-816	P3	autor dN6 / notificaciones, la hora que falla al programar	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-817	P3	autor dI / lector inmersivo, la ventana de 100 ms de «Escuchar»	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-818	P3	revisor revI / lector inmersivo, una cola de otro capítulo arrancando	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-819	P3	autor dI / lector inmersivo, gratis sin pausa	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-820	P3	autor dN2, fila G8 / notificaciones, un ON repetido con la hora en medio	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)

@@ -300,6 +300,14 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     `fix/s203-ramas-aparte` (`e5fb3d00`, `de7bde25`). **Cierra `R9-135`**; 6 nuevos (`R9-810`..`R9-815`, P3). **P1 + P2
     = 3** (`R9-126`, `R9-136`, `R9-803`); 35 abiertos de 815. Merge a `main` y push por la delegación de Victor (§8); `R9-814` (la línea de `R9-684`) entra en la 204. **Sigue la 204** (la ola 10, Fable principal): `R9-803`, `R9-807`
     (borrador), `R9-808`, y lo abierto que no pide decisión (`R9-802`, `R9-805`, `R9-806`).
+15. ~~**La 204: la ola 10**~~ Hecha (`detail/S204-ola10.md`; 2026-12-03): Fable `high` principal; seis carriles (cuatro
+    autores Fable, dos Opus) y cuatro revisores Opus por la Console (8,50 USD; quedan ~10,5). **Cierran** `R9-803` (el
+    P2: las palabras de Jesús en `onHighlight` sobre un resaltado), `R9-802`, `R9-805`, `R9-806`, `R9-808` y `R9-814`
+    (el prototipo de revD2, sin segunda revisión). `R9-807`: borrador escrito, espera a Victor. 5 nuevos
+    (`R9-816`..`R9-820`, P3, previos). **P1 + P2 = 2** (`R9-126`, `R9-136`); 34 abiertos de 820. En `fix/s204-ola10`,
+    `validate` verde (645 suites, 8146 pruebas); el merge a `main` y el push, con el OK de Victor. **Sigue la 205**
+    (`_scratch/S205-PROMPT.md`): el emulador para la ola 10 y una ola 11 corta con los P3 nuevos que no piden decisión
+    (`R9-816`, `R9-817`, `R9-818`, `R9-820`, y `R9-815` si no es diseño).
 
 Lo de abajo es el registro de antes.
 
@@ -1859,6 +1867,15 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **Decidido por delegación en la 204** (reversible; Victor puede cambiarlo): ver `detail/S204-ola10.md` §3 (`R9-805`:
+  el inmersivo hace lo que el lector en el mismo estado, y «arrancando» cuenta como sonando; `R9-806`: tras una falla,
+  un aviso y la fila muestra lo guardado, con el texto de `notifications.enableFailed`; `R9-802`: se aceptan los dos
+  cambios fuera de G y G1 que su revisor midió mejores que la base). **Para Victor** (lista entera en el §5 del
+  detalle): el merge y el push de `fix/s204-ola10`; `R9-807` (el borrador: opción A, B u otra frase); `R9-819` (¿un
+  usuario gratis debería poder pausar desde el inmersivo?); `dailyLight.applyByTheme.courage[4]` en español (se lee
+  como cita y lleva «cf.»; el inglés usa el literal: ¿se igualan?). Siguen de antes: la palabra encendida del karaoke
+  y `R9-804`.
 
 - **Decidido por delegación en la 202** (reversible; Victor puede cambiarlo): ver `detail/S202-ola9.md` §4 (`R9-802`
   queda abierto: el parche rompe H3; la fila encendida con resaltado queda en `onHighlight` y el reposo va a Victor
