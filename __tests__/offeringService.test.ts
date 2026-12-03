@@ -6417,5 +6417,237 @@ describe('R9-135 P1 — initialize() enlaza a la cuenta en sesion (sobre la opci
       expect(getLastKnownEntitlement()).toBe(true);
       expect(w.charges).toEqual([]);
     });
+
+    // -----------------------------------------------------------------------
+    // R9-814 (S204; la quinta fila de revD y las filas P2a, P2f y P2g de
+    // revD2; decidido por delegacion de Victor el 2026-12-02) — la linea de
+    // R9-684 en el restore silencioso (restoreAfterLogIn): su respuesta SIN
+    // extras no se aplica si otra CON extras se entrego mientras estaba en
+    // vuelo y los extras estan encendidos. Antes los apagaba hasta el frio
+    // siguiente, y otro monto cobraba a quien ya los tenia.
+    // Cada caso mide lo que mide la fila: si se ven los extras, el cache, y a
+    // quien se cobra si se toca otro monto. Los CONTROL son verdes con y sin
+    // la linea: fijan lo que NO cambia.
+    // -----------------------------------------------------------------------
+    describe('R9-814 — el restore silencioso contesta sin extras despues de que el aviso los entrego (fila 5)', () => {
+      const anotherTier = {identifier: 'o1'} as never;
+      /**
+       * El proximo restore queda en la tienda. Sin argumento contesta con la
+       * foto del cliente AL PEDIRLO: sin el recibo y sin lo que llego despues.
+       */
+      function heldRestore(w: ReturnType<typeof world>) {
+        let answer: (info?: Info) => void = () => undefined;
+        sdk.restorePurchases.mockImplementationOnce(() => {
+          w.restoredAs.push(w.user);
+          const photo = w.customers[w.user] ?? inactive;
+          return new Promise<Info>(res => {
+            answer = info => res(info ?? photo);
+          });
+        });
+        return (info?: Info) => answer(info);
+      }
+      /**
+       * Lo que se ve al terminar y, como la hoja, un toque en OTRO monto solo
+       * si los montos se ofrecen (con los extras apagados).
+       */
+      async function seenAndAnotherTierTappedIfOffered(
+        w: ReturnType<typeof world>,
+      ) {
+        const extras = getLastKnownEntitlement();
+        const cache = await getCachedEntitlement();
+        if (!extras) await purchaseUnlock(anotherTier);
+        return {extras, cache, charges: w.charges};
+      }
+      /** La cuenta recibe los extras en el servidor (un canje, otro aparato) y el SDK avisa. */
+      async function accountGrantedAndNotified(
+        w: ReturnType<typeof world>,
+        account: string,
+      ) {
+        w.customers[account] = active;
+        sdkListener()(active);
+        await settle();
+        expect(getLastKnownEntitlement()).toBe(true); // CONTROL: entregados en vuelo
+      }
+
+      it('P2a — fila 4, N: el aviso entrega los extras de la cuenta con el restore silencioso en vuelo y el restore contesta sin el recibo: los extras se quedan y otro monto no cobra', async () => {
+        const w = world(ANON);
+        const {init, b, answerBuy, logIn} = await tierTappedDuringFirstRead(
+          w,
+          'qdly',
+        );
+        answerBuy();
+        await settle();
+        expect(b.value).toEqual({status: 'success'});
+        expect(w.charges).toEqual([ANON]); // CONTROL: cobrado al anonimo
+        const answerRestore = heldRestore(w);
+        logIn.answer(); // N: la cuenta contesta SIN lo del anonimo
+        await settle();
+        // CONTROL: el restore silencioso (B2) en la tienda, como la cuenta, y
+        // los extras apagados por el logIn.
+        expect(w.restoredAs).toEqual(['qdly']);
+        expect(getLastKnownEntitlement()).toBe(false);
+
+        await accountGrantedAndNotified(w, 'qdly');
+        answerRestore(); // la foto de la cuenta al pedirlo: sin extras
+        await init;
+        await settle();
+
+        // Antes: aplicada, los apagaba (cache `false`), y el otro monto se
+        // cobraba a la cuenta: dos cobros.
+        await expect(seenAndAnotherTierTappedIfOffered(w)).resolves.toEqual({
+          extras: true,
+          cache: true,
+          charges: [ANON],
+        });
+        expect(w.restoredAs).toEqual(['qdly']);
+        // El arranque siguiente: los extras siguen (la cuenta los tiene).
+        await coldStart('qdly');
+        expect(getLastKnownEntitlement()).toBe(true);
+        expect(w.restoredAs).toEqual(['qdly']);
+      });
+
+      it('P2f — la compra del anonimo vuelve ANTES de pedir el logIn (B de siempre), N: el aviso entrega los extras de la cuenta y el restore silencioso contesta sin el recibo: los extras se quedan y otro monto no cobra', async () => {
+        const w = world(ANON);
+        const answerRead = holdNext<Info>(sdk.getCustomerInfo);
+        const answerBuy = heldPurchase(w);
+        const logIn = heldLogIn(w);
+        const answerRestore = heldRestore(w);
+        __resetForTests();
+        __setApiKeyForTests('test-key');
+        await linkUser('qdly');
+        const init = initialize();
+        await settle();
+        const b = track(purchaseUnlock(pkg));
+        await settle();
+        expect(sdk.purchasePackage).toHaveBeenCalledTimes(1); // CONTROL: en la tienda
+        answerBuy();
+        await settle();
+        expect(b.value).toEqual({status: 'success'});
+        expect(w.charges).toEqual([ANON]); // CONTROL: cobrado al anonimo
+        expect(sdk.logIn).not.toHaveBeenCalled(); // CONTROL: el logIn sin pedir
+        answerRead(inactive); // la foto de antes de la compra (R9-587)
+        await settle();
+        // CONTROL: el logIn se pide con los extras encendidos (B de siempre).
+        expect(sdk.logIn.mock.calls).toEqual([['qdly']]);
+        expect(getLastKnownEntitlement()).toBe(true);
+        logIn.answer(); // N
+        await settle();
+        expect(w.restoredAs).toEqual(['qdly']); // CONTROL: en la tienda
+        expect(getLastKnownEntitlement()).toBe(false);
+
+        await accountGrantedAndNotified(w, 'qdly');
+        answerRestore(); // sin el recibo recien cobrado
+        await init;
+        await settle();
+
+        // Antes (tambien antes de B2): apagados y dos cobros.
+        await expect(seenAndAnotherTierTappedIfOffered(w)).resolves.toEqual({
+          extras: true,
+          cache: true,
+          charges: [ANON],
+        });
+        expect(w.restoredAs).toEqual(['qdly']);
+      });
+
+      it('F5 — el anonimo tenia los extras sin respaldo en la tienda, N: el aviso entrega los de la cuenta con el restore silencioso en vuelo y el restore vuelve sin ellos: se quedan y ningun monto cobra', async () => {
+        const w = world(ANON, {[ANON]: active});
+        const logIn = heldLogIn(w);
+        const answerRestore = heldRestore(w);
+        __resetForTests();
+        __setApiKeyForTests('test-key');
+        await linkUser('qdly');
+        const init = initialize();
+        await settle();
+        expect(sdk.logIn.mock.calls).toEqual([['qdly']]); // CONTROL: en vuelo
+        logIn.answer(); // N
+        await settle();
+        expect(w.restoredAs).toEqual(['qdly']); // CONTROL: en la tienda
+        expect(getLastKnownEntitlement()).toBe(false);
+
+        await accountGrantedAndNotified(w, 'qdly');
+        answerRestore(); // la tienda no tiene nada: sin extras
+        await init;
+        await settle();
+
+        // Antes: apagados, y un monto cobraba a quien ya los tenia.
+        await expect(seenAndAnotherTierTappedIfOffered(w)).resolves.toEqual({
+          extras: true,
+          cache: true,
+          charges: [],
+        });
+      });
+
+      it('CONTROL — un restore silencioso que contesta CON los extras se aplica como antes, aunque otra respuesta con extras llegara mientras estaba en vuelo y esten apagados al volver', async () => {
+        const w = world(ANON);
+        const {init, b, answerBuy, logIn} = await tierTappedDuringFirstRead(
+          w,
+          'qdly',
+        );
+        answerBuy();
+        await settle();
+        expect(b.value).toEqual({status: 'success'});
+        const answerRestore = heldRestore(w);
+        logIn.answer(); // N
+        await settle();
+        expect(w.restoredAs).toEqual(['qdly']); // CONTROL: en la tienda
+
+        // El aviso entrega tarde la foto del anonimo (con extras) y despues
+        // la de la cuenta (sin): el contador se movio y estan apagados.
+        sdkListener()(active);
+        await settle();
+        expect(getLastKnownEntitlement()).toBe(true); // CONTROL
+        sdkListener()(inactive);
+        await settle();
+        expect(getLastKnownEntitlement()).toBe(false); // CONTROL
+        w.customers.qdly = active; // la tienda une el recibo a la cuenta
+        answerRestore(active);
+        await init;
+        await settle();
+
+        // Quien pago los tiene, y nada mas se cobra.
+        await expect(seenAndAnotherTierTappedIfOffered(w)).resolves.toEqual({
+          extras: true,
+          cache: true,
+          charges: [ANON],
+        });
+      });
+
+      it('CONTROL — sin extras y NADIE entrego extras mientras estaba en vuelo: se aplica y los apaga como antes, aunque esten encendidos al volver (la foto del anonimo llego ANTES de pedir el restore)', async () => {
+        const w = world(ANON, {[ANON]: active}); // sin respaldo en la tienda
+        const answerLogIn = holdLogIn(w); // sin aviso: lo aplica el propio logIn
+        const answerRestore = heldRestore(w);
+        __resetForTests();
+        __setApiKeyForTests('test-key');
+        await linkUser('qdly');
+        const init = initialize();
+        await settle();
+        expect(sdk.logIn.mock.calls).toEqual([['qdly']]); // CONTROL: en vuelo
+        expect(getLastKnownEntitlement()).toBe(true);
+        // En cuanto la respuesta del logIn apaga los extras, y antes de que
+        // el restore se pida, el aviso entrega tarde la foto del anonimo.
+        let restoresAskedThen: number | null = null;
+        const stop = onEntitlementChange(unlocked => {
+          if (unlocked || restoresAskedThen !== null) return;
+          restoresAskedThen = sdk.restorePurchases.mock.calls.length;
+          sdkListener()(active);
+        });
+        answerLogIn(); // N
+        await settle();
+        stop();
+        expect(restoresAskedThen).toBe(0); // CONTROL: antes de pedirlo
+        expect(w.restoredAs).toEqual(['qdly']); // CONTROL: en la tienda
+        // CONTROL: encendidos (prestados) con el restore en vuelo.
+        expect(getLastKnownEntitlement()).toBe(true);
+
+        answerRestore(); // la tienda no tiene nada: sin extras
+        await init;
+        await settle();
+
+        // La cuenta no los tiene: es la palabra mas nueva y se aplica.
+        expect(getLastKnownEntitlement()).toBe(false);
+        await expect(getCachedEntitlement()).resolves.toBe(false);
+        expect(w.charges).toEqual([]);
+      });
+    });
   });
 });

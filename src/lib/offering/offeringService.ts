@@ -338,7 +338,8 @@ const listeners = new Set<EntitlementListener>();
  * or the SDK's listener), counted before its dedupe: the listener can apply a
  * logIn's answer first, and the logIn's own call then changes nothing.
  * A restore and refreshEntitlement() read it in the same turn as their store
- * call and again when it answers (answeredLater).
+ * call and again when it answers (answeredLater). R9-814 — so does the silent
+ * restore after a logIn (restoreAfterLogIn).
  * R9-135 (B2) — requestLogIn reads it too: in the same turn as it asks its
  * logIn and again as soon as that is back, before the logIn's own answer is
  * counted. It only asks whether it moved meanwhile (no answeredLater).
@@ -357,6 +358,13 @@ function isEntitlementActive(info: CustomerInfo): boolean {
  * switched them off (cache `false`, the tiers back on the sheet) until the
  * next read. It is dropped like one of a customer that left (R9-666:
  * `'error'` for a restore, nothing for a read).
+ * R9-814 — the silent restore after a logIn (restoreAfterLogIn) asks it too:
+ * there the answer with the extras is, for instance, one the SDK's listener
+ * handed over while that restore was out (the account was granted them on
+ * the server), and the restore answered from before it, without them (built
+ * in probes; not measured on a device). Applied, it left them off until the
+ * next cold start, and another tier charged. Dropped, it says nothing (that
+ * restore never does).
  *
  * What it does NOT know, said plainly:
  * - the order is the order of DELIVERY, not of asking: an answer with the
@@ -369,7 +377,14 @@ function isEntitlementActive(info: CustomerInfo): boolean {
  *   SDK is on ana again). That is why the extras must be on NOW: if ana's
  *   own logIn switched them off, nothing is dropped and the answer is
  *   applied as always (`'notActivated'` to someone the store charged without
- *   activating, not `'error'` and the tiers).
+ *   activating, not `'error'` and the tiers);
+ * - nor whose the answer with the extras was: for the silent restore after
+ *   a logIn it can be the picture of the anonymous id the SDK just left,
+ *   handed over late by the listener. Then the answer dropped was the true
+ *   one, and the extras stay on, lent, until the next cold start's read
+ *   switches them off, with the purchase still on the anonymous id (revD2's
+ *   P2i, built in a probe; where that row ended before B2, which asked no
+ *   restore there).
  * An answer WITH the extras is never dropped by this (it could be the newer
  * word of the store: a receipt posted by a restore while a logIn was being
  * answered), and nothing is dropped while the extras are off, so this never
@@ -864,9 +879,12 @@ async function requestLogIn(
  * «Restaurar» tapped meanwhile waits for it (settleSessionLink), and it is a
  * live restore too (R9-655): with its deadline gone and the store call still
  * out, a purchase still waits. Its answer is applied only while RevenueCat
- * still answers for `uid` (the rule of R9-666). A rejection or the deadline
- * leaves what the logIn said («Restaurar» is still there). Never throws; no
- * text, no pending link.
+ * still answers for `uid` (the rule of R9-666) and, R9-814 (the rule of
+ * R9-684, answeredLater), not when it comes back WITHOUT the extras after an
+ * answer WITH them was handed over while it was out and they are on: it used
+ * to switch them off until the next cold start, and another tier charged. A
+ * rejection or the deadline leaves what the logIn said («Restaurar» is still
+ * there). Never throws; no text, no pending link.
  */
 async function restoreAfterLogIn(
   Purchases: PurchasesStatic,
@@ -881,8 +899,10 @@ async function restoreAfterLogIn(
       () =>
         keepAsLiveRestore(
           (async () => {
+            const extrasBeforeRestore = extrasAnswers;
             const answered = await Purchases.restorePurchases();
             if (answeredUid !== uid) return;
+            if (answeredLater(extrasBeforeRestore, answered)) return; // R9-814 (R9-684)
             newerAnswers += 1;
             await handleCustomerInfo(answered);
           })(),
