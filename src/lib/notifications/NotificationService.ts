@@ -405,6 +405,26 @@ async function scheduleOrCancelOnFailure(
 }
 
 /**
+ * R9-820 (S205) — the save of a good ON, inside its type's queue task. With an
+ * hour change of this type pending (it began saving ON with its hour, and
+ * its schedule comes behind this ON in the queue), only the switch is saved:
+ * the ON's hour, the one the screen showed when it was touched, saved over
+ * the newer one, and the hour change then scheduled its window at the new
+ * hour with the old one saved, until the next refresh moved it back.
+ */
+async function saveOnKeepingPendingHour(
+  type: string,
+  enabledKey: string,
+  saveWithHour: () => Promise<void>,
+): Promise<void> {
+  if (pendingHourChanges.get(type)) {
+    await AsyncStorage.setItem(enabledKey, 'true');
+    return;
+  }
+  await saveWithHour();
+}
+
+/**
  * An hour change (the six update*Hour): saves ON with the new hour OUTSIDE
  * the queue, as before (an OFF that comes later saves over it and wins), and
  * queues its schedule unless the permission says no (R9-745).
@@ -569,7 +589,9 @@ export async function setDailyVerseEnabled(
         ENABLED_KEY,
         async () => {
           await scheduleDailyVerseNotificationsNow(opts);
-          await savePreferences({enabled, hour: opts.hour});
+          await saveOnKeepingPendingHour(DAILY_VERSE_TYPE, ENABLED_KEY, () =>
+            savePreferences({enabled, hour: opts.hour}),
+          );
         },
       );
     });
@@ -736,7 +758,11 @@ export async function setMemoryReminderEnabled(
         MEMORY_ENABLED_KEY,
         async () => {
           await scheduleMemoryRemindersNow(opts);
-          await saveMemoryReminderPreferences({enabled, hour: opts.hour});
+          await saveOnKeepingPendingHour(
+            MEMORY_REMINDER_TYPE,
+            MEMORY_ENABLED_KEY,
+            () => saveMemoryReminderPreferences({enabled, hour: opts.hour}),
+          );
         },
       );
     });
@@ -897,7 +923,11 @@ export async function setPrayerReminderEnabled(
         PRAYER_ENABLED_KEY,
         async () => {
           await schedulePrayerRemindersNow(opts);
-          await savePrayerReminderPreferences({enabled, hour: opts.hour});
+          await saveOnKeepingPendingHour(
+            PRAYER_REMINDER_TYPE,
+            PRAYER_ENABLED_KEY,
+            () => savePrayerReminderPreferences({enabled, hour: opts.hour}),
+          );
         },
       );
     });
@@ -1059,7 +1089,11 @@ export async function setDevotionReminderEnabled(
         DEVOTION_ENABLED_KEY,
         async () => {
           await scheduleDevotionRemindersNow(opts);
-          await saveDevotionReminderPreferences({enabled, hour: opts.hour});
+          await saveOnKeepingPendingHour(
+            DEVOTION_REMINDER_TYPE,
+            DEVOTION_ENABLED_KEY,
+            () => saveDevotionReminderPreferences({enabled, hour: opts.hour}),
+          );
         },
       );
     });
@@ -1238,7 +1272,11 @@ export async function setPropheticReminderEnabled(
         PROPHECY_ENABLED_KEY,
         async () => {
           await schedulePropheticRemindersNow(opts);
-          await savePropheticReminderPreferences({enabled, hour: opts.hour});
+          await saveOnKeepingPendingHour(
+            PROPHECY_REMINDER_TYPE,
+            PROPHECY_ENABLED_KEY,
+            () => savePropheticReminderPreferences({enabled, hour: opts.hour}),
+          );
         },
       );
     });
@@ -1416,7 +1454,11 @@ export async function setSabiasQueReminderEnabled(
         SABIAS_QUE_ENABLED_KEY,
         async () => {
           await scheduleSabiasQueRemindersNow(opts);
-          await saveSabiasQueReminderPreferences({enabled, hour: opts.hour});
+          await saveOnKeepingPendingHour(
+            SABIAS_QUE_REMINDER_TYPE,
+            SABIAS_QUE_ENABLED_KEY,
+            () => saveSabiasQueReminderPreferences({enabled, hour: opts.hour}),
+          );
         },
       );
     });
