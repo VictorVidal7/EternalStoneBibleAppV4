@@ -339,6 +339,9 @@ const listeners = new Set<EntitlementListener>();
  * logIn's answer first, and the logIn's own call then changes nothing.
  * A restore and refreshEntitlement() read it in the same turn as their store
  * call and again when it answers (answeredLater).
+ * R9-135 (B2) — requestLogIn reads it too: in the same turn as it asks its
+ * logIn and again as soon as that is back, before the logIn's own answer is
+ * counted. It only asks whether it moved meanwhile (no answeredLater).
  */
 let extrasAnswers = 0;
 
@@ -549,6 +552,7 @@ export async function initialize(): Promise<void> {
     if ((await readPendingLinkOnce()) !== null) {
       await retryPendingLink(Purchases);
     }
+    await linkSessionAccountAtStart(Purchases);
   } catch (err) {
     logger.error('offeringService: initialize failed', err as Error, {
       component: 'offeringService',
@@ -586,9 +590,8 @@ export async function isBillingAvailable(): Promise<boolean> {
  * the last uid linked here.
  *
  * Until initialize() has configured the SDK — which, on a cold start, is
- * after AuthContext's first call — it does not log in (R9-135, open: that
- * account is not linked on a cold start; initialize() only retries a pending
- * link of the account in session).
+ * after AuthContext's first call — it does not log in; initialize() links
+ * that account at its end (R9-135 P1, linkSessionAccountAtStart).
  */
 export async function linkUser(uid: string | null): Promise<void> {
   if (!uid) return;
@@ -634,9 +637,22 @@ export async function forgetSessionAccount(): Promise<void> {
  * the account that signed out on this device (R9-119), and the new account's
  * purchases would go to that one.
  *
- * On a `$RCAnonymousID` it does nothing: what logIn does with the purchases
- * made under that id has not been measured on a device (R9-135, open). Not
- * configured, or no answer from isAnonymous(): nothing either. And nothing
+ * On a `$RCAnonymousID` it used to do nothing: what logIn does with the
+ * purchases made under that id was not measured, and a logIn that does not
+ * merge would take them away from whoever paid as the anonymous user. R9-135
+ * (P2 of the 146, S202, separate branch): the 194f measured that it does not
+ * merge when the uid already has an anonymous alias (N), and option B
+ * (restoreAfterLogIn) brings them back when the extras were on as the logIn
+ * was asked, or (B2) an answer with them was handed over while it was out
+ * (its condition (a)). So it links there too, but only once what that id
+ * holds is known: if nothing has been read yet in this process
+ * (lastKnownUnlocked `null`), the customer is read first, and if that read
+ * fails it does not link (as before). The next cold start links it after a
+ * read (linkSessionAccountAtStart); a linkUser before that links it WITHOUT
+ * one: with N and nothing read, B fires only if an answer with the extras is
+ * handed over while that logIn is out (B2); otherwise the extras paid as the
+ * anonymous id stay off until «Restaurar» (as before; revD's H2).
+ * Not configured, or no answer from isAnonymous(): nothing. And nothing
  * if the last logIn asked for is already this uid (an auth event for the
  * link did reach linkUser first). Whatever it decides, this uid is now the
  * account in session (R9-582).
@@ -655,13 +671,24 @@ export async function linkUpgradedUser(uid: string | null): Promise<void> {
   // then had nothing to wait for (settleSessionLink) and went to the store
   // on the customer RevenueCat was still on: charged to the account that
   // left, and the logIn that followed switched the extras off. When no
-  // logIn is made (a `$RCAnonymousID`, or no answer from isAnonymous()) the
-  // mark settles `true`: the store is called as before (R9-135, open).
+  // logIn is made (a `$RCAnonymousID` whose customer could not be read, or no
+  // answer from isAnonymous()) the mark settles `true`: the store is called
+  // as before.
   await keepAsLinkInFlight(
     uid,
     (async () => {
       try {
-        if (await isAnonymous()) return true;
+        // R9-135 (P2, S202): from a `$RCAnonymousID` the account is linked
+        // too, once what that id holds is known (knownBeforeLinking): option
+        // B brings back what a logIn that does not merge leaves behind.
+        if (
+          (await isAnonymous()) &&
+          (!(await knownBeforeLinking(Purchases)) ||
+            sessionUid !== uid ||
+            requestedUid === uid)
+        ) {
+          return true;
+        }
       } catch (err) {
         logger.warn('offeringService: isAnonymous failed before linking', {
           component: 'offeringService',
@@ -719,12 +746,12 @@ async function keepAsLinkInFlight(
  * tries again), instead of writing to the customer RevenueCat is still on.
  * Before R9-593 a pending link whose retry failed went on to the store.
  *
- * It asks for no logIn of its own (R9-135, open): it waits for one that
- * linkUser, linkUpgradedUser or a retry already asked for, and retries only
- * what notePendingLink noted. So a logIn that failed on a `$RCAnonymousID`
- * (never noted, never retried) stops only the call that waited for it; with
- * nothing in flight and nothing pending this is `true` without asking
- * anything, as for every account that arrived before initialize().
+ * It asks for no logIn of its own: it waits for one that linkUser,
+ * linkUpgradedUser, initialize() (linkSessionAccountAtStart) or a retry
+ * already asked for, and retries only what notePendingLink noted. So a logIn
+ * that failed on a `$RCAnonymousID` (never noted, never retried) stops only
+ * the call that waited for it; with nothing in flight and nothing pending
+ * this is `true` without asking anything.
  *
  * The callers put a deadline on it (R9-655); once `signal` aborts it asks for
  * nothing more.
@@ -758,10 +785,26 @@ async function requestLogIn(
   // R9-135 (rama N) — read in the same turn as the logIn is asked: the SDK's
   // listener can apply the account's answer before this call resumes.
   const anonHadExtras = lastKnownUnlocked === true;
+  // R9-135 (B2; revD's row 4) — and an answer WITH the extras can be handed
+  // over while this logIn is out, for the id the SDK is still on: a tier
+  // tapped during initialize()'s first read is at the store already, and it
+  // answers now, charged to the anonymous id. With N the logIn then switched
+  // the extras off right after «Gracias», and another tier charged again. So
+  // it counts as «the anonymous id had the extras», whatever handed it over
+  // (a purchase, a «Restaurar», a read, the listener). Nothing looks at whose
+  // that answer was: nobodyMovedIt here and startedAnonymous there
+  // (restoreAfterLogIn's condition (b)) only say that the SDK was still on
+  // the anonymous id it started on until this logIn answered. So the listener
+  // handing over another customer's answer in that window would count too
+  // (revD2's Q3c, built in a probe; not measured on a device). Compared as
+  // soon as the logIn is back, before its own answer is counted.
+  const extrasBefore = extrasAnswers;
   let customerInfo: CustomerInfo;
   let nobodyMovedIt: boolean;
+  let extrasCameMeanwhile: boolean;
   try {
     ({customerInfo} = await Purchases.logIn(uid));
+    extrasCameMeanwhile = extrasAnswers !== extrasBefore;
     newerAnswers += 1;
     nobodyMovedIt = answeredUid === null;
     answeredUid = uid;
@@ -787,7 +830,7 @@ async function requestLogIn(
       error: err,
     });
   }
-  if (anonHadExtras && nobodyMovedIt) {
+  if ((anonHadExtras || extrasCameMeanwhile) && nobodyMovedIt) {
     await restoreAfterLogIn(Purchases, uid, customerInfo);
   }
   return true;
@@ -805,15 +848,17 @@ async function requestLogIn(
  * Decided by delegation of Victor (2026-12-01, option B of D6).
  *
  * Only with the four conditions together; any one missing leaves things as
- * before: (a) the anonymous id had the extras, read when the logIn was asked
- * (requestLogIn); (b) the SDK was still on that anonymous id: it started on
- * one (startedAnonymous) and no logIn had answered before this one; (c) the
- * logIn did not bring the extras; (d) the account is still in session AND
- * RevenueCat still answers for it (answeredUid; the rule of X1: never
- * restore for someone who did not ask). The session alone is not enough: ana,
- * beto, ana while ana's first logIn was writing to disk puts ana back in
- * session with the SDK still on beto, and the restore went out as beto
- * (beto kept the ofrenda, ana saw beto's answer).
+ * before: (a) the extras were on when the logIn was asked, or (B2) an answer
+ * WITH them was handed over while it was out (both read in requestLogIn):
+ * with (b) that is taken as «the anonymous id had the extras», though nothing
+ * looks at whose answer it was; (b) the SDK was still on that anonymous id:
+ * it started on one (startedAnonymous) and no logIn had answered before this
+ * one; (c) the logIn did not bring the extras; (d) the account is still in
+ * session AND RevenueCat still answers for it (answeredUid; the rule of X1:
+ * never restore for someone who did not ask). The session alone is not
+ * enough: ana, beto, ana while ana's first logIn was writing to disk puts ana
+ * back in session with the SDK still on beto, and the restore went out as
+ * beto (beto kept the ofrenda, ana saw beto's answer).
  *
  * It runs inside requestLogIn, so inside the link in flight: a purchase or a
  * «Restaurar» tapped meanwhile waits for it (settleSessionLink), and it is a
@@ -905,6 +950,109 @@ async function notePendingLink(
 async function retryPendingLink(Purchases: PurchasesStatic): Promise<void> {
   if (pendingUid === null || pendingUid !== sessionUid) return;
   await logInAs(Purchases, pendingUid);
+}
+
+/**
+ * R9-135 (P1 of the 146, on top of option B; separate branch, S202) — the
+ * account in session at the end of initialize() is linked if the SDK is not
+ * on its uid. On a cold start AuthContext's linkUser comes before the SDK is
+ * configured and does nothing (R9-135), so an account came back with the SDK
+ * on a `$RCAnonymousID` (its purchases on another device never showed; one
+ * made here stayed on that id) or on ANOTHER account (the root of the 151:
+ * the process died with its logIn out, or its logIn and the disk write both
+ * failed, or it signed in where initialize() never configured the SDK): it
+ * saw that account's extras and bought for it.
+ *
+ * From a `$RCAnonymousID` the logIn may not merge (the 194f, 3B: N); option B
+ * (restoreAfterLogIn) brings the extras back, but only if they were on when
+ * the logIn was asked (lastKnownUnlocked === true) or, B2, an answer with
+ * them was handed over while it was out (its condition (a)). So with the SDK
+ * on one, the customer must have been read first: if initialize()'s read
+ * failed (no network and no cache, R9-594) and nothing else answered, it is
+ * read once more here; if that fails too, the account is NOT linked in this
+ * process (nothing is noted: a logIn on a `$RCAnonymousID` is never noted,
+ * notePendingLink). The next cold start tries again, reading first. A
+ * linkUser before that (another auth event, a gift code's relink) links
+ * WITHOUT reading: with nothing read, B fires only if an answer with the
+ * extras is handed over while that logIn is out (B2); otherwise, with N,
+ * whoever paid as the anonymous id is left without the extras until
+ * «Restaurar» (as before P1; the gap stays open on that path, revD's H2).
+ * With the SDK on another account there is no read: B cannot fire there, and
+ * a logIn that fails is noted and retried before any purchase
+ * (notePendingLink, settleSessionLink).
+ *
+ * Nothing is asked when: nobody (or an anonymous user, R9-119) is in session;
+ * a logIn for that account was already asked in this process (a pending
+ * retry just now, or a linkUser that came after configure); the SDK cannot
+ * say who it is on (as before: no link). The session is read again after
+ * every await (R9-589). It is the link in flight from its first await
+ * (R9-667): a purchase or a restore tapped meanwhile waits for it.
+ */
+async function linkSessionAccountAtStart(
+  Purchases: PurchasesStatic,
+): Promise<void> {
+  const uid = sessionUid;
+  if (uid === null || requestedUid === uid) return;
+  await keepAsLinkInFlight(
+    uid,
+    (async () => {
+      try {
+        const sdkUid = await withTimeout(
+          () => Promise.resolve(Purchases.getAppUserID?.()),
+          STORE_CALL_TIMEOUT_MS,
+          'who the SDK is on',
+        );
+        if (typeof sdkUid !== 'string' || sdkUid === '' || sdkUid === uid) {
+          return true;
+        }
+        if (
+          sdkUid.startsWith(ANONYMOUS_ID_PREFIX) &&
+          !(await knownBeforeLinking(Purchases))
+        ) {
+          return true;
+        }
+        if (sessionUid !== uid || requestedUid === uid) return true;
+        return await requestLogIn(Purchases, uid);
+      } catch (err) {
+        logger.warn('offeringService: linking the account at start failed', {
+          component: 'offeringService',
+          action: 'initialize',
+          error: err,
+        });
+        return true;
+      }
+    })(),
+  );
+}
+
+/**
+ * R9-135 (P1, P2) — whether what the SDK's current customer holds is known
+ * (lastKnownUnlocked not `null`), reading it once if it is not. The read
+ * has the guard of initialize()'s first read (R9-587): an answer that came
+ * in while it was out is newer, and it is not applied over it. Never throws.
+ */
+async function knownBeforeLinking(
+  Purchases: PurchasesStatic,
+): Promise<boolean> {
+  if (lastKnownUnlocked !== null) return true;
+  try {
+    await withTimeout(
+      async () => {
+        const answersBefore = newerAnswers;
+        const info = await Purchases.getCustomerInfo();
+        if (newerAnswers === answersBefore) await handleCustomerInfo(info);
+      },
+      STORE_CALL_TIMEOUT_MS,
+      'read before linking',
+    );
+  } catch (err) {
+    logger.warn('offeringService: the read before linking failed', {
+      component: 'offeringService',
+      action: 'linkUser',
+      error: err,
+    });
+  }
+  return lastKnownUnlocked !== null;
 }
 
 /** The 3 one-time "ofrenda" unlock packages, all granting the same entitlement. */

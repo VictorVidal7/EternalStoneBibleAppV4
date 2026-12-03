@@ -2094,7 +2094,10 @@ describe('R9-580 — una cuenta creada por link tras un cierre de sesion', () =>
     expect(mockLinkWithCredential).toHaveBeenCalledTimes(1);
   });
 
-  it('con RevenueCat en su id anonimo, no se enlaza', async () => {
+  // Antes: «con RevenueCat en su id anonimo, no se enlaza» (ningun logIn).
+  // R9-135 P2 (S202): se enlaza tambien desde un $RCAnonymousID; si el logIn
+  // no une (N), la opcion B devuelve lo que el anonimo tenia.
+  it('R9-135 P2 — con RevenueCat en su id anonimo, la cuenta nueva tambien se enlaza', async () => {
     const ref = await anonymousAfter(
       '$RCAnonymousID:0123456789abcdef0123456789abcdef',
     );
@@ -2107,7 +2110,7 @@ describe('R9-580 — una cuenta creada por link tras un cierre de sesion', () =>
       });
     }
     expect(mockLinkWithCredential).toHaveBeenCalledTimes(1);
-    expect(sdk.logIn).not.toHaveBeenCalled();
+    expect(sdk.logIn.mock.calls).toEqual([['anon-nuevo']]);
   });
 });
 
