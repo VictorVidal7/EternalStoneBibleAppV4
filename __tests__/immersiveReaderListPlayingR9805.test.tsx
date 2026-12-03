@@ -1240,6 +1240,27 @@ describe('R9-821 — «Auto» and a second button side by side fit a 411 dp row'
     r.unmount();
   });
 
+  // Decided (S205, measured by emu3, premium, Juan 3, nothing sounding):
+  // the default «Escuchar» keeps the pair's form, icon over text, as the
+  // pause that takes its place; the row fits (~62 dp tall).
+  it('premium, nothing sounding (the default): «Escuchar» carries the pair’s styles and props', async () => {
+    const r = await openJuan3();
+    await openImmersive(r);
+    const listen = flat(r.getByLabelText(t.audio.immersive.listen));
+    expect(listen.flexDirection).toBe('column');
+    expect(listen.paddingHorizontal).toBe(12);
+    expect(listen.flexShrink ?? 0).toBe(0);
+    const text = r.getByText(t.audio.immersive.listen);
+    expect(text.props.numberOfLines).toBe(1);
+    expect(StyleSheet.flatten(text.props.style).textAlign).toBe('center');
+    // And «Auto» beside it is the pair's «Auto».
+    const autoS = flat(r.getByLabelText(t.verse.autoPlay));
+    expect(autoS.flexDirection).toBe('column');
+    expect(autoS.flexShrink).toBe(1);
+    expect(r.getByText(t.verse.autoPlay).props.numberOfLines).toBe(2);
+    r.unmount();
+  });
+
   it('control: free, nothing sounding: «Auto» alone keeps its row form', async () => {
     mockPremium = {isPremium: false, isLoading: false};
     const r = await openJuan3();
