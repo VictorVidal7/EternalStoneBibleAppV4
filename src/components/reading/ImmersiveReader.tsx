@@ -301,10 +301,11 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
   // sounds, in this chapter or not (the reader does not look either). Once
   // paused it is «Escuchar» again and loads this chapter, as the reader's
   // «Audio» does. Not bound: the scrubber and the karaoke stay off.
+  // R9-818 — whatever the queue: a chapter (another one, or this one in
+  // rows that do not bind) sounding or starting is not replaced either; the
+  // reader's «Pausar» does not look at the queue.
   const listSounding =
-    !audioBound &&
-    audioQueueInfo?.mode === 'playlist' &&
-    (audioState.isPlaying || audioState.isLoading);
+    !audioBound && (audioState.isPlaying || audioState.isLoading);
   useEffect(() => {
     if (!audioBoundOnceRef.current) return;
     if (!shouldFollowAudioChapter(displayLocation, engineLocation)) return;
@@ -330,23 +331,87 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
     language,
   ]);
 
+  // R9-817 — the play deferred after «Escuchar» (100 ms, so loadChapter's
+  // refs settle), as the reader's `deferPlay` (R9-798 W1). In that window
+  // the control already says «Reproducir audio»: a tap ran startListening
+  // again and the verse was spoken twice. One timer at a time (a second
+  // call replaces it), cleared at unmount. Once this surface has rendered
+  // the engine holding `queue` (`seen`), it plays only if the engine still
+  // holds it untouched: not playing, not starting, not paused. Unlike the
+  // reader, a resume does not load first, so a pause there when deferred
+  // is the one being resumed (`resumesPause`), not a tap in the window.
+  const liveAudioRef = useRef({
+    engineVerses: audioVersesLoaded,
+    isPlaying: audioState.isPlaying,
+    isLoading: audioState.isLoading,
+    isPaused: audioState.isPaused,
+  });
+  const deferredPlayRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const deferredQueueRef = useRef<{
+    queue: typeof audioVersesLoaded;
+    seen: boolean;
+    resumesPause: boolean;
+  } | null>(null);
+  useEffect(() => {
+    liveAudioRef.current = {
+      engineVerses: audioVersesLoaded,
+      isPlaying: audioState.isPlaying,
+      isLoading: audioState.isLoading,
+      isPaused: audioState.isPaused,
+    };
+    const pending = deferredQueueRef.current;
+    if (pending && pending.queue === audioVersesLoaded) pending.seen = true;
+  });
+  useEffect(
+    () => () => {
+      if (deferredPlayRef.current) clearTimeout(deferredPlayRef.current);
+    },
+    [],
+  );
+  const deferPlay = useCallback(
+    (queue: typeof audioVersesLoaded, resumesPause: boolean) => {
+      if (deferredPlayRef.current) clearTimeout(deferredPlayRef.current);
+      deferredQueueRef.current = {queue, seen: false, resumesPause};
+      deferredPlayRef.current = setTimeout(() => {
+        const pending = deferredQueueRef.current;
+        deferredPlayRef.current = null;
+        deferredQueueRef.current = null;
+        const live = liveAudioRef.current;
+        if (
+          pending?.seen &&
+          (live.engineVerses !== queue ||
+            live.isPlaying ||
+            live.isLoading ||
+            (live.isPaused && !pending.resumesPause))
+        ) {
+          return;
+        }
+        audioPlay();
+      }, 100);
+    },
+    [audioPlay],
+  );
+
   // Start (or resume) listening from the verse the reader is on.
   const startListening = useCallback(() => {
     haptics.press();
     setAutoScroll(false); // audio-driven advance supersedes the reading timer
     const idx = clampVerseIndex(currentIndex, audioVerses.length);
-    if (
-      !isSameAudioChapter(audioVersesLoaded, audioVerses, {
-        loadedVersionId,
-        candidateVersionId: screenVersionId,
-      })
-    ) {
+    const loads = !isSameAudioChapter(audioVersesLoaded, audioVerses, {
+      loadedVersionId,
+      candidateVersionId: screenVersionId,
+    });
+    if (loads) {
       loadAudioChapter(audioVerses);
     }
     audioGoToVerse(idx);
     // Small delay so loadChapter's state ref propagates before play (mirrors the
     // reader's startAudioPlayback; goToVerse already syncs the ref synchronously).
-    setTimeout(() => audioPlay(), 100);
+    // R9-817: not over a tap in that window (`deferPlay`).
+    deferPlay(
+      loads ? audioVerses : audioVersesLoaded,
+      !loads && audioState.isPaused,
+    );
   }, [
     currentIndex,
     audioVerses,
@@ -355,7 +420,8 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
     screenVersionId,
     loadAudioChapter,
     audioGoToVerse,
-    audioPlay,
+    deferPlay,
+    audioState.isPaused,
   ]);
 
   // R9-805 — the immersive's own play/pause reads a verse being STARTED
@@ -364,6 +430,17 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
   // «Pausar audio», and a tap pauses. It read `isPlaying` alone, so it said
   // «Reproducir audio» meanwhile and a tap spoke the same verse again.
   const listenPlayingOrStarting = audioState.isPlaying || audioState.isLoading;
+  // R9-819 (decided by delegation, 2026-12-03) — a FREE user with anything
+  // sounding or starting (a list or a chapter, bound or not) gets a pause
+  // here: the immersive suppresses the mini player, whose pause is free, so
+  // there was no way to quiet the voice without closing. Only the pause
+  // (`audioPause`): no «Escuchar», no resume, no scrubber, no karaoke, and
+  // paused or stopped no audio control at all, as before.
+  const freePauseOnly = !isPremium && listenPlayingOrStarting;
+  // R9-821 — «Auto» shares the row with a second button (the pause, or the
+  // premium «Escuchar»): the pair layout (styles below), so the row fits a
+  // 411 dp phone. Free with nothing sounding: «Auto» alone, as before.
+  const pairedActions = !listening && (isPremium || freePauseOnly);
   const toggleListen = useCallback(() => {
     if (listenPlayingOrStarting) {
       audioPause();
@@ -966,7 +1043,11 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
             </TouchableOpacity>
 
             {/* Center Controls */}
-            <View style={styles.centerControls}>
+            <View
+              style={[
+                styles.centerControls,
+                pairedActions && styles.centerControlsPair,
+              ]}>
               {listening ? (
                 /* Premium: audio play/pause drives the narration. */
                 <TouchableOpacity
@@ -1002,6 +1083,8 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
                   <TouchableOpacity
                     style={[
                       styles.actionButton,
+                      pairedActions && styles.actionButtonPair,
+                      pairedActions && styles.autoButtonPair,
                       autoScroll && {backgroundColor: accent},
                       autoScrollDeadForFree && styles.actionButtonDisabled,
                     ]}
@@ -1020,18 +1103,26 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
                       color={autoScrollButtonInk}
                     />
                     <Text
+                      numberOfLines={pairedActions ? 2 : undefined}
                       style={[
                         styles.actionButtonText,
+                        pairedActions && styles.actionButtonPairText,
                         {color: autoScrollButtonInk},
                       ]}>
                       {autoScroll ? t.verse.pause : t.verse.autoPlay}
                     </Text>
                   </TouchableOpacity>
 
-                  {/* Premium, a list sounding (R9-805): pause it. */}
-                  {isPremium && listSounding && (
+                  {/* Premium, a list (R9-805) or an unbound chapter
+                      (R9-818) sounding: pause it. Free, anything sounding
+                      (R9-819): the same pause, and only it. */}
+                  {((isPremium && listSounding) || freePauseOnly) && (
                     <TouchableOpacity
-                      style={[styles.actionButton, {backgroundColor: accent}]}
+                      style={[
+                        styles.actionButton,
+                        styles.actionButtonPair,
+                        {backgroundColor: accent},
+                      ]}
                       onPress={() => {
                         audioPause();
                       }}
@@ -1043,8 +1134,10 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
                         color={activeButtonInk}
                       />
                       <Text
+                        numberOfLines={1}
                         style={[
                           styles.actionButtonText,
+                          styles.actionButtonPairText,
                           {color: activeButtonInk},
                         ]}>
                         {t.audio.immersive.listening}
@@ -1055,12 +1148,17 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
                   {/* Premium: start listening with TTS + verse scrubber */}
                   {isPremium && !listSounding && (
                     <TouchableOpacity
-                      style={styles.actionButton}
+                      style={[styles.actionButton, styles.actionButtonPair]}
                       onPress={startListening}
                       accessibilityRole="button"
                       accessibilityLabel={t.audio.immersive.listen}>
                       <Ionicons name="headset" size={22} color="#fff" />
-                      <Text style={styles.actionButtonText}>
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.actionButtonText,
+                          styles.actionButtonPairText,
+                        ]}>
                         {t.audio.immersive.listen}
                       </Text>
                     </TouchableOpacity>
@@ -1290,5 +1388,31 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 14,
     fontWeight: '600',
+  },
+  // R9-821 — two buttons side by side («Auto» and the pause or «Escuchar»):
+  // in the row form they took ~350 dp, with 259 dp left between the two
+  // 56 dp nav buttons on a 411 dp phone (emulator, es: the pause cut to
+  // «Escuchand», the next-verse button pushed off screen). Icon over text
+  // and less side padding; «Auto» (the longer label in es and en) may shrink
+  // and wrap to two lines («Avance / automático»); the other button keeps
+  // its one-word label whole. The pair shrinks inside the row instead of
+  // pushing it out, with a margin from the nav buttons. No text changed.
+  centerControlsPair: {
+    flexShrink: 1,
+    gap: 8,
+    marginHorizontal: 8,
+  },
+  actionButtonPair: {
+    flexDirection: 'column',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 2,
+  },
+  autoButtonPair: {
+    flexShrink: 1,
+  },
+  actionButtonPairText: {
+    textAlign: 'center',
   },
 });
