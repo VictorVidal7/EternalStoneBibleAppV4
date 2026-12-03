@@ -4973,6 +4973,8 @@ export const translations = {
       manageRemindersDesc: 'Versículo del día, oración, profecía y más',
       systemPermissionOff:
         'Las notificaciones de la app están desactivadas en los ajustes del sistema: tus recordatorios no llegarán hasta que las vuelvas a activar.',
+      enableFailed:
+        'No se pudo actualizar la notificación. Inténtalo de nuevo.',
       openSystemSettings: 'Abrir ajustes del sistema',
       dailyVerse: 'Versículo del día',
       dailyVerseDesc: 'Recibe el versículo del día a la hora que elijas',
@@ -11666,6 +11668,7 @@ export const translations = {
       manageRemindersDesc: 'Daily verse, prayer, prophecy, and more',
       systemPermissionOff:
         'Notifications for the app are turned off in your system settings: your reminders will not arrive until you turn them back on.',
+      enableFailed: "Couldn't update the notification. Please try again.",
       openSystemSettings: 'Open system settings',
       dailyVerse: 'Verse of the day',
       dailyVerseDesc: 'Receive the verse of the day at the time you choose',
