@@ -581,20 +581,33 @@ aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero el d
   - **Licencias (`R9-753`, si Victor elige A o B):** que el APK release lleve los dos módulos (build nativo).
     (Victor eligió la C en la 200: ver abajo.)
 
+## De la sesión 205 (el emulador de la ola 10 y la ola 11)
+
+Detalle: `detail/S205-ola11.md` §1 y §6. En el aparato falta:
+
+- **Inmersivo (`R9-817`, `R9-818`, `R9-819`, `R9-821`):** `R9-818` (abrir el inmersivo con otro capítulo
+  arrancando: la ventana de 1 a 2 s no se alcanzó en la 205); `R9-817` con un toque seguro dentro de los 100 ms
+  (dos `input tap` tardan 100 a 300 ms); `R9-819` con un capítulo «bound» sonando desde «Audio» (solo se midió
+  con una lista); `R9-821` en inglés y con letra grande.
+- **Notificaciones (`R9-816`):** una hora que cae a mitad de la ventana (no se provoca a mano sin una falla forzada).
+- **Contenido (`R9-807`):** la frase nueva en la tarjeta «Why it matters» del Hilo profético, en inglés.
+- **Visto y sin entrada (emu3, sin investigar):** llegar a Juan 3 por el enlace con una lista sonando la paró unos
+  3 s después; el interruptor «Extras desbloqueados (solo desarrollo)» apareció apagado tras un arranque en frío.
+
 ## De la sesión 204 (la ola 10)
 
-Detalle: `detail/S204-ola10.md`. Todo se midió en jest; en el aparato falta:
+Detalle: `detail/S204-ola10.md`. Todo se midió en jest; en el aparato falta (lo medido en la 205, tachado):
 
-- **Lector (`R9-803`):** Juan 3:11 (RVR1960, «Palabras de Cristo» encendida) con un resaltado, en noche y en sepia
-  sobre morado (el par más justo, 4.51): sin rojo sobre el color, en reposo, en la fila «llegaste aquí» y en columnas.
-- **Inmersivo (`R9-805`, `R9-817`, `R9-818`):** con una lista sonando, la pausa del inmersivo calla la voz y, al
+- **Lector (`R9-803`):** ~~Juan 3:11 (RVR1960, «Palabras de Cristo» encendida) con un resaltado, en noche y en sepia
+  sobre morado (el par más justo, 4.51): sin rojo sobre el color, en reposo, en la fila «llegaste aquí»~~ (medido en la 205, emu2: se sostiene) y en columnas.
+- **Inmersivo (`R9-805`, `R9-817`, `R9-818`):** ~~con una lista sonando, la pausa del inmersivo calla la voz y, al
   cerrar, el mini muestra la lista en pausa; durante el arranque (1 a 2 s) el botón dice «Escuchando» y un toque
   pausa; «Avance automático» y la pausa lado a lado en una pantalla angosta; con «Auto» encendido y una lista, los dos
-  «Pausar» juntos. `R9-817` (un toque en los 100 ms tras «Escuchar»: ¿se oye dos veces?) y `R9-818` (abrir el
+  «Pausar» juntos.~~ (medido en la 205, emu1; la fila lado a lado no entraba: `R9-821`, arreglado y medido) `R9-817` (un toque en los 100 ms tras «Escuchar»: ¿se oye dos veces?) y `R9-818` (abrir el
   inmersivo con otro capítulo arrancando).
-- **Notificaciones (`R9-806`, `R9-802`, `R9-816`):** que el aviso se vea encima del modal de recordatorios; que el
+- **Notificaciones (`R9-806`, `R9-802`, `R9-816`):** ~~que el aviso se vea encima del modal de recordatorios~~ (medido en la 205 con una falla forzada: se sostiene); que el
   teléfono falle a mitad de una ventana no se provoca a mano (G queda en jest).
-- **Contenido (`R9-808`):** «(cf. …)» en la tarjeta «Para aplicar» de Luz diaria, en es y en.
+- **Contenido (`R9-808`):** «(cf. …)» en la tarjeta «Para aplicar» de Luz diaria, en es y en (no medido en la 205: el 3 de diciembre no la trae).
 - **Dinero (`R9-814`):** solo jest; no se mide en el AVD sin una compra de prueba con el OK de Victor en el momento.
   Sin medir: si un restore real contesta sin un recibo recién cobrado, y el orden real entre el aviso, el `logIn` y
   el restore silencioso.

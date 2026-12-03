@@ -18264,6 +18264,16 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Sesión 204:** el borrador está escrito y sin commitear (`_scratch/S204-R9-807-borrador.md`, pegado a Victor en
     el chat). Recomendada (A): «…(Luke 24:27, 44), and He said of those same Scriptures, "these are they which
     testify about me" (John 5:39).» La entrada sigue abierta hasta su aprobación.
+  - **Decidido por delegación (2026-12-03, CONTINUAR.md §8): la opción A**, aprobada: «…(Luke 24:27, 44), and He said of
+    those same Scriptures, "these are they which testify about me" (John 5:39).» Entra en la 205 con su prueba.
+  - **✅ ARREGLADO en la sesión 205** (`c2bbc688`, en `fix/s205-ola11`): en `prophecies.whyBody` (en), « and invites us
+    to search them, for » pasa a «, and He said of those same Scriptures, »; el español y las demás claves, sin tocar.
+    Control medido (dC, `S205-sondas/dC-807-control.out.txt`): la cadena de la base con el tramo reemplazado es igual
+    a la nueva; el diff toca una sola línea. Prueba propia `s205-r9-807-whyBody-en.test.ts` (4: la frase exacta, las
+    dos citas como subcadenas de WEB leídas de `assets/bible-seed.db`, Jn 5:39 indicativo, el español igual): sin la
+    pieza cae 1 de 4 (la frase); `revert-pieza` sale 0. revC (0,88 USD): nada bloquea; quitar la coma, «he» en
+    minúscula y «testify of me» caen. Su nota: la prueba no fija el resto de la cadena inglesa (lo midió el control
+    una vez); sin entrada, porque congelarla bloquearía ediciones legítimas. Detalle: `detail/S205-ola11.md`.
 
 - **`R9-808` (S202, autor dC7 en su barrido / contenido, Luz diaria con la regla extendida — P3) — 🐛 con la regla
   extendida de `R9-789` (Victor la dejó el 2026-12-02), 7 aplicaciones de `dailyLight.applyByTheme` en voz propia llevan
@@ -18282,6 +18292,10 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     `citasLiteralesS193.test.ts`) cubre todo `applyByTheme`: sin la pieza caen 4 de 95; `revert-pieza` sale 0. revC:
     nada bloquea; 5 mutaciones caen. Único consumidor: `app/features/daily-light/index.tsx`. Las 19 referencias
     ilegibles de la entrada viven en otras claves y siguen sin medir.
+  - **`courage[4]` en español (2026-12-03, por delegación, CONTINUAR.md §8): se deja con «cf.»**; no se iguala al
+    inglés.
+  - **Sesión 205, en el aparato (emu2):** no medido: la Luz diaria del 3 de diciembre («Guía») mostró
+    `guidance[8]`, sin referencia; las de guía con «cf.» son `[2]` y `[4]`. Sigue en `detail/PENDIENTES-EN-VIVO.md`.
 
 - **`R9-809` (S202, revisor revD, #5 / dinero, el hueco de la lectura caída por `linkUser` — P3) — 🐛 si caen las dos
   lecturas de `initialize()`, P1 no enlaza; el `linkUser` siguiente (un evento de auth, un canje) enlaza SIN leer, y
@@ -18352,6 +18366,12 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   sonando, «Pausar» del lector y otra vez «Audio» arranca en Juan 3:1 («Play button pressed {index:0}») en vez de
   reanudar.** MEDIDO en el aparato (`S203-sondas-emu1/S203-r798c.logcat.txt`). Visible; sin pérdida de datos. Sin
   investigar si es diseño.
+  - **✅ ACEPTADO en la sesión 205: es diseño** (medido en el aparato, emu1, `S205-sondas-emu1/r815-gratis.logcat.txt`
+    y `r815-premium.logcat.txt`). Gratis: «Pausar» del lector en 3:10 y otra vez «Audio» → «Play button pressed
+    {index:0}», arranca en 3:1. Premium (extras de desarrollo): lo mismo → `{index:9}`, reanuda en 3:10. Es lo que
+    dice `startAudioPlayback` en `app/(tabs)/verse/[book]/[chapter].tsx` («Premium "Continue listening": resume where
+    the user last was in THIS chapter. Free users always start at verse 1»). El ▶ del mini reanuda en los dos. La 203
+    lo había visto como gratis. Sin código.
 
 - **`R9-816` (S204, autor dN6 / notificaciones, la hora que falla al programar — P3) — 🐛 una hora nueva cuya
   programación falla a mitad (la llamada 5) deja 4 avisos hasta el próximo refresh, con la clave en ON y la hora
@@ -18359,6 +18379,15 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   avisos a la hora nueva, el chip y el disco coinciden). Previo.
   - `src/lib/notifications/NotificationService.ts`: las `update*Hour` no usan `scheduleOrCancelOnFailure`. Desde
     `R9-806` la pantalla avisa y muestra el disco. Sin arreglo escrito.
+  - **✅ ARREGLADO en la sesión 205** (`bfdc4c74`; merge `a52de4fe` en `fix/s205-ola11`): `changeHour` recibe la clave
+    del tipo y corre su programación por `scheduleOrCancelOnFailure`, en su tarea y tras su `settle()`: si cae,
+    cancela y guarda OFF (como el ON caído), salvo otra hora pendiente del tipo; la hora nueva queda guardada (la
+    pantalla la relee y el próximo ON programa a esa hora). Decidido por el orquestador (reversible): OFF y no «vuelve
+    a la hora vieja», porque la ventana vieja ya está cancelada y reprogramarla puede volver a caer. Prueba
+    `notificationHourChangeFailsR9816.test.ts` (36) y un caso de `notificationsSettingsToggleFailsR9806.test.tsx`
+    (el disco ahora es OFF; `busy` se comprueba volviendo a encender): sin la pieza caen 24 de 90; `revert-pieza` sale 0. Matrices de la 204 contra `54f158ed`: G y H3 iguales; cambian C8 (`true, 4; 13` → `false, 0; 0`) y G6 de
+    dN2-extra (`true, 4@10; 13@10` → `false, 0; 0`). revN (2,76 USD): nada bloquea; su mutación (a) cae (6).
+    Detalle: `detail/S205-ola11.md`.
 
 - **`R9-817` (S204, autor dI / lector inmersivo, la ventana de 100 ms de «Escuchar» — P3) — 🐛 tras «Escuchar» en el
   inmersivo, antes del play diferido el botón dice «Reproducir audio»; un toque ahí llama otra vez a `startListening`
@@ -18366,6 +18395,13 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   «rvr 1» dos veces). Previo; hermano de la W1 de `R9-798`.
   - `src/components/reading/ImmersiveReader.tsx`, `startListening` (`setTimeout(() => audioPlay(), 100)`). El lector
     lo resolvió con `deferPlay` (`b5ba30c9`). Que pase en el aparato, por lectura.
+  - **✅ ARREGLADO en la sesión 205** (`f1558d8d`; prueba `f83aa60a`; merge `3fdd6a12` en `fix/s205-ola11`): un
+    `deferPlay` propio en el inmersivo (un solo timer, se limpia al cerrar, con la guardia del lector más
+    `resumesPause`: la guardia copiada tal cual tiraba toda reanudación). Cerrar el inmersivo dentro de los 100 ms
+    cancela el play, como el lector al desmontarse. Prueba: describe `R9-817` de
+    `immersiveReaderListPlayingR9805.test.tsx` (6): sin la pieza caen 3 («rvr 1» dos veces); `revert-pieza` sale 0.
+    revI: nada bloquea; sin `live.isLoading` en la guardia y sin borrar el timer al cerrar caen. En el aparato (emu3):
+    dos toques a «Escuchar», un solo «Attempting»; no se sabe si el segundo cayó dentro de los 100 ms.
 
 - **`R9-818` (S204, revisor revI / lector inmersivo, una cola de otro capítulo arrancando — P3) — 🐛 con una cola
   `chapter` de OTRO capítulo arrancando (Juan 2) al abrir el inmersivo desde Juan 3, el inmersivo abre en Juan 3 sin
@@ -18375,6 +18411,14 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - `app/(tabs)/verse/[book]/[chapter].tsx` (~2191, `audioIsPlaying: audioState.isPlaying` hacia
     `resolveImmersiveOpen`) y `src/components/reading/ImmersiveReader.tsx` (la pausa de `R9-805` exige `playlist`).
     Si el inmersivo se abre con la cola ya sonando, abre en Juan 2 y queda «bound»: bien. Sin arreglo escrito.
+  - **✅ ARREGLADO en la sesión 205** (`751513da`; merge `3fdd6a12` en `fix/s205-ola11`): el llamador
+    (`openImmersiveFollowingAudio`) pasa `isPlaying || isLoading` a `resolveImmersiveOpen` (abre siguiendo al capítulo
+    que arranca y queda «bound»), y `listSounding` del inmersivo ya no exige `playlist`: no «bound», cualquier cola
+    sonando o arrancando recibe la pausa, como el «Pausar» del lector. Prueba: describe `R9-818` (4): sin las piezas
+    caen 3 (no abre en «Juan 2:2» y muestra «Escuchar»); `revert-pieza` sale 0. revI: nada bloquea; un solo llamador
+    de `resolveImmersiveOpen`; su mutación (b) (el llamador con `isPlaying` solo) cae. Con `R9-818`, un gratis que abre
+    con otro capítulo arrancando queda «bound»: ‹ › mueven el índice del motor sin hablar (T24, previo). No medido en
+    el aparato (la ventana de 1 a 2 s no se alcanzó).
 
 - **`R9-819` (S204, autor dI / lector inmersivo, gratis sin pausa — P3) — 🐛 un usuario gratis con una lista sonando
   no tiene control de pausa en el inmersivo: solo ve «Avance automático» (el mini está suprimido); tiene que
@@ -18382,6 +18426,19 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   Previo.
   - `src/components/reading/ImmersiveReader.tsx` (el control de escuchar es de premium, `listening`). Toca qué es de
     premium: decide Victor.
+  - **Decidido por delegación (2026-12-03, CONTINUAR.md §8): sí, solo pausa.** El usuario gratis ve una pausa en el
+    inmersivo mientras algo suena o arranca; nada de premium se abre (sin «Escuchar», sin reanudar, sin scrubber ni
+    karaoke). Entra en la 205.
+  - **✅ ARREGLADO en la sesión 205** (`6223c98e`; merge `3fdd6a12` en `fix/s205-ola11`): `freePauseOnly`: el gratis ve
+    la pausa junto a «Avance automático» mientras algo suena o arranca (lista o capítulo, «bound» o no); el toque llama
+    solo a `audioPause`. En pausa o parado, ningún control de audio; `autoScrollDeadForFree` sin tocar; el premium sin
+    cambio. Prueba: describe `R9-819` (8) y dos casos de `R9-805` que fijaban «gratis: solo Auto»: sin la pieza caen 9;
+    `revert-pieza` sale 0. revI (2,82 USD): **un gratis no puede arrancar ni reanudar audio desde el inmersivo**
+    (sonda: 5 colas por sonando, arrancando y pausado; tras la pausa ›, ‹, «Auto» y 60 s de reloj: 15 de 15 sin un
+    verso hablado); premium en 16 estados, solo cambia lo decidido en `R9-818`. Previo y sin cambio: con el audio
+    «bound» SONANDO, ‹ › del gratis hablan el verso nuevo (T24, como el ‹ › del mini). **Medido en el aparato** (emu3,
+    gratis, lista «Ansioso»): la pausa calla la voz («Speech stopped»), en pausa no queda control de audio, y ›, ›, ‹ y
+    «Auto» no hacen sonar nada. Sin medir: con un capítulo «bound» sonando desde «Audio».
 
 - **`R9-820` (S204, autor dN2, fila G8 / notificaciones, un ON repetido con la hora en medio — P3) — 🐛 un ON repetido
   que sale bien, con un cambio de hora en medio, deja la ventana programada a la hora nueva (10) y la hora guardada
@@ -18390,6 +18447,35 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - `src/lib/notifications/NotificationService.ts` (el ON guarda su `opts.hour` al final de su tarea). Por la
     pantalla pide lo mismo que G (dos montajes y un toque de hora en menos de un segundo): muy forzado. Sin arreglo
     escrito.
+  - **✅ ARREGLADO en la sesión 205** (`cf48e95e` y la ronda 2 `4238965a`; merge `a52de4fe` en `fix/s205-ola11`). La
+    primera forma (el ON no guardaba su hora con una hora pendiente) abría un hueco nuevo, medido por dN y revN
+    (primer ON sin hora guardada y un guardado de hora que tarda y cae: la hora quedaba vacía). La ronda 2 es la forma
+    que midió revN: el ON vuelve a guardar clave y hora, como en la base, y `changeHour` vuelve a guardar SOLO su hora
+    dentro de su tarea en la cola, antes de programar (sin `saveOn`, que pisaría un OFF posterior). Prueba
+    `notificationEnableKeepsNewerHourR9820.test.ts` (42, con el hueco y la variante de revN): sin el diff de
+    `R9-820` caen 18 («Expected "10", Received "8"»); sin la ronda 2 caen las 12 filas del hueco; `revert-pieza` sale
+    0 en las dos. G8: refresh 13@8 → 13@10; G y H3 iguales; las filas GR vuelven a 13. Sin segundo revisor: es el
+    prototipo de revN. Por lectura: una hora encolada delante de un ON lento queda pisada, coherente (ventana y hora a
+    las 8).
+
+- **`R9-821` (S205, emu1 en el emulador / lector inmersivo, «Auto» y la pausa lado a lado — P3) — 🐛 en un teléfono
+  de 1080 px (unos 411 dp, `Medium_Phone`), con el inmersivo no «bound» y una lista arrancando o sonando, la fila
+  «Avance automático» apagado + la pausa («Escuchando») no entra: la pausa ocupa de 750 a 1080 px y se lee
+  «Escuchand», y el botón «Versículo siguiente» (›) sale de la pantalla.** MEDIDO en el aparato (emu1,
+  `S205-sondas-emu1/r805-sidebyside.png` y `S203-race1.xml.txt`). Con «Auto» encendido («Pausar», más corto) entra.
+  Visible; sin pérdida de datos. Lo trae `R9-805` (la pausa de la lista, 204); `R9-819` lo copiaría para el gratis.
+  - `src/components/reading/ImmersiveReader.tsx`, la fila de `centerControls` (el par lado a lado).
+  - **✅ ARREGLADO en la sesión 205** (`8d43ef06`; prueba `5bd5eafb`; merges `3fdd6a12` y `050b1a95` en `fix/s205-ola11`), decidido
+    por el orquestador (solo estilos, reversible): en el par, el ícono va encima del texto, relleno lateral 12,
+    «Avance automático» puede ir en 2 líneas y el par se achica dentro de la fila; lo mismo en el «Escuchar» del
+    premium (tras la pausa ocupa el mismo lugar). Textos y claves sin cambio; sin colores fijos. La prueba (describe
+    `R9-821` de `immersiveReaderListPlayingR9805.test.tsx`) fija los estilos y `numberOfLines` que entrega el render y
+    un modelo de ancho propio (jest no hace layout): sin la pieza caen 3 de 4; `revert-pieza` sale 0. revI: nada
+    bloquea; su mutación «Escuchar» con el estilo de la base sobrevivía: el caso del estado por defecto (`5bd5eafb`)
+    cae con ella. **Medido en el aparato** (emu3, `S205-sondas-emu3/`, español): gratis y premium, «Auto» apagado y
+    encendido, y el estado por defecto (nada sonando): la pausa y «Escuchar» enteros dentro de la pantalla, el ›
+    visible ([881..1028]), sin superposición; la fila por defecto mide ≈62 dp. Sin medir: en inglés y con letra
+    grande. Detalle: `detail/S205-ola11.md`.
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,

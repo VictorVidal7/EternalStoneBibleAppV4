@@ -308,6 +308,15 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     `validate` verde (645 suites, 8146 pruebas); el merge a `main` y el push, con el OK de Victor. **Sigue la 205**
     (`_scratch/S205-PROMPT.md`): el emulador para la ola 10 y una ola 11 corta con los P3 nuevos que no piden decisión
     (`R9-816`, `R9-817`, `R9-818`, `R9-820`, y `R9-815` si no es diseño).
+16. ~~**La 205: el emulador para la ola 10 y la ola 11**~~ Hecha (`detail/S205-ola11.md`; 2026-12-03): Opus `high`
+    principal; tres carriles Opus, tres agentes de emulador Opus y tres revisores Opus por la Console (6,46 USD;
+    quedan ~4,1). En el aparato, la ola 10 se sostiene (`R9-803`, `R9-805`, `R9-806`); `R9-815` es diseño (aceptado);
+    `R9-808` sin medir (el día no lo trae). **Cierran** `R9-807` (opción A, por delegación), `R9-816`, `R9-817`,
+    `R9-818`, `R9-819` (gratis: solo pausa, por delegación), `R9-820` (con la ronda 2 de revN) y `R9-821` (nuevo, del
+    emulador: la fila «Auto» y pausa no entraba en 411 dp; medido arreglado en el aparato). **P1 + P2 = 2** (`R9-126`,
+    `R9-136`); 27 abiertos de 821. En `fix/s205-ola11`; el merge a `main` y el push, con el OK de Victor. **Sigue la
+    206** (`_scratch/S206-PROMPT.md`): una sesión corta de emulador para lo no medido de la 205 y la lista de
+    decisiones de los P3 que quedan (sync, dinero y el karaoke), para Victor.
 
 Lo de abajo es el registro de antes.
 
@@ -1867,6 +1876,30 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **Decidido por el orquestador en la 205** (reversible; Victor puede cambiarlo): ver `detail/S205-ola11.md` §3
+  (`R9-816`: una hora que cae deja el recordatorio en OFF, como el ON caído, con la hora nueva guardada; `R9-815` es
+  diseño, medido: se acepta sin código; `R9-821`: el par «Auto» y pausa con el ícono encima del texto, también el
+  «Escuchar» del premium; `R9-820`: la ronda 2 que midió su revisor). **Para Victor:** el merge y el push de
+  `fix/s205-ola11`. Siguen de antes: la palabra encendida del karaoke, `R9-804` y `R9-810`..`R9-813`.
+
+- **CONTESTADO POR DELEGACIÓN (Victor, 2026-12-03, tras el merge de la 204: «de lo que espera mi respuesta, dejo que
+  respondas tú conforme a lo que mejor convenga»).** Lo decidió el orquestador de la 204 (Fable), revisado con el
+  asesor; Victor puede cambiar cualquiera. Entró en la 205 (`detail/S205-ola11.md`):
+  1. **`R9-807`: la opción A, y deja de ser borrador.** `prophecies.whyBody` en inglés pasa a «…(Luke 24:27, 44), and
+     He said of those same Scriptures, "these are they which testify about me" (John 5:39).» Por qué: A solo quita lo
+     que WEB no dice (la invitación atribuida al versículo) y no agrega nada; las dos citas siguen siendo subcadenas
+     exactas de WEB. B suma una frase de aplicación propia: es generar contenido, y la regla es restar.
+  2. **`R9-819`: sí, pero solo pausa.** Un usuario gratis ve en el inmersivo un control de PAUSA mientras algo suena o
+     arranca (una lista o el capítulo). Por qué: pausar ya es gratis en el mini y en el lector (`togglePlayPause` del
+     mini y el «Pausar» del lector no miran `isPremium`; premium solo limita la velocidad y el scrubber), y el
+     inmersivo suprime el mini, así que el gratis se quedaba sin forma de callar la voz sin cerrar. No abre nada de
+     premium: sin «Escuchar», sin reanudar, sin scrubber y sin karaoke desde el inmersivo; `autoScrollDeadForFree` no
+     se toca.
+  3. **`dailyLight.applyByTheme.courage[4]` en español: se deja como está** («…(cf. Josué 1:9)»). Por qué: Victor ya
+     nombró esa cadena entre las 7 que llevan «cf.» (`R9-808`, 2026-12-02); el literal de RVR1960 de Josué 1:9 no
+     contiene «Esfuérzate y sé valiente», así que igualarla al inglés pediría una redacción nueva u otra referencia:
+     generar, no restar. La asimetría es/en queda, como en `isa-40-3`.
 
 - **Decidido por delegación en la 204** (reversible; Victor puede cambiarlo): ver `detail/S204-ola10.md` §3 (`R9-805`:
   el inmersivo hace lo que el lector en el mismo estado, y «arrancando» cuenta como sonando; `R9-806`: tras una falla,
