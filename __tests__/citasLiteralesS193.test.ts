@@ -1563,7 +1563,8 @@ describe('R9-765 — lo entrecomillado es el literal de la versión que la app t
           expect(second).toBeGreaterThan(first);
 
           const es = line('es', 'courage', 4);
-          expect(es).toContain('(Josué 1:9)');
+          // S204 `R9-808`: own words that point to the verse, so «cf.».
+          expect(es).toContain('(cf. Josué 1:9)');
           expect(quotedAt(es)).toEqual([]);
         });
 
@@ -2478,6 +2479,114 @@ describe('R9-789 — versículos fijos de la interfaz: el literal de RVR1960 (es
         ),
       );
       expect(bad).toEqual([]);
+    });
+
+    /**
+     * S204, carril dC — `R9-808` (Victor, 2026-12-02: «cf.» en las 7): la
+     * misma regla sobre TODO `dailyLight.applyByTheme` (126 aplicaciones por
+     * idioma, el único texto de «Para aplicar» en Luz diaria). Trece en voz
+     * propia remitían a un versículo con «(Libro c:v)» sin ser su literal: 7
+     * en español y 6 en inglés (`courage[4]` en inglés ya era el literal WEB
+     * entre comillas). Ahora llevan «(cf. Libro c:v)», la misma forma de
+     * arriba; la frase no cambió. Una aplicación nueva con la referencia
+     * pegada, sin «cf.» y sin ser el literal, cae aquí.
+     */
+    describe('R9-808 — Luz diaria, «Para aplicar»: la frase propia remite con «(cf. Libro c:v)»; la cita, el literal', () => {
+      const APPLY = (
+        lang: 'es' | 'en',
+      ): readonly (readonly [string, string])[] =>
+        Object.entries(
+          translations[lang].dailyLight.applyByTheme as Record<
+            string,
+            readonly string[]
+          >,
+        ).flatMap(([theme, list]) =>
+          list.map((text, i) => [`${theme}[${i}]`, text] as const),
+        );
+      /** Every pegged reference of `applyByTheme`, in the file's order. */
+      const PEGGED_APPLY = {
+        es: [
+          ['love[8]', 'cf. 1 Juan 3:18'],
+          ['peace[2]', 'Salmos 4:8'],
+          ['strength[4]', 'cf. 2 Corintios 12:9'],
+          ['wisdom[0]', 'cf. Santiago 1:5'],
+          ['courage[4]', 'cf. Josué 1:9'],
+          ['comfort[5]', 'cf. Salmos 56:8'],
+          ['guidance[2]', 'cf. Salmos 119:105'],
+          ['guidance[4]', 'cf. Proverbios 16:9'],
+        ],
+        en: [
+          ['love[8]', 'cf. 1 John 3:18'],
+          ['peace[2]', 'Psalm 4:8'],
+          ['strength[4]', 'cf. 2 Corinthians 12:9'],
+          ['wisdom[0]', 'cf. James 1:5'],
+          ['courage[4]', 'Joshua 1:9'],
+          ['comfort[5]', 'cf. Psalm 56:8'],
+          ['guidance[2]', 'cf. Psalm 119:105'],
+          ['guidance[4]', 'cf. Proverbs 16:9'],
+        ],
+      } as const;
+
+      it('control: ocho referencias pegadas por idioma — 7 (es) y 6 (en) con «cf.» y sin comillas, las otras entre comillas; ninguna escrita de otra forma', () => {
+        for (const lang of ['es', 'en'] as const) {
+          const found = APPLY(lang).flatMap(([where, text]) =>
+            pegged(text).map(p => [where, p.ref, p.quoted] as const),
+          );
+          expect(found.map(([where, ref]) => [where, ref])).toEqual(
+            PEGGED_APPLY[lang],
+          );
+          for (const [where, ref, quoted] of found) {
+            // «cf.» marks the own phrase; a quotation carries no «cf.».
+            expect([where, quoted]).toEqual([where, !CF.test(ref)]);
+            const [b, c, v] = parseRef(ref.match(CF)?.[1] ?? ref);
+            expect(verse(VERSION[lang], b, c, v).length).toBeGreaterThan(0);
+          }
+          expect(found.filter(([, ref]) => CF.test(ref))).toHaveLength(
+            lang === 'es' ? 7 : 6,
+          );
+          // A reference written another way would leave a digit behind.
+          expect(
+            APPLY(lang).filter(
+              ([, text]) => /\d/u.test(text) && pegged(text).length === 0,
+            ),
+          ).toEqual([]);
+        }
+      });
+
+      it('control: sin el «cf.» cada una de las trece cae; lo entrecomillado se mide aunque lleve «cf.»', () => {
+        for (const lang of ['es', 'en'] as const) {
+          const cfLines = APPLY(lang).filter(([, text]) =>
+            text.includes('(cf. '),
+          );
+          expect(cfLines).toHaveLength(lang === 'es' ? 7 : 6);
+          for (const [where, text] of cfLines) {
+            expect([where, notLiteral(lang, text)]).toEqual([where, []]);
+            expect([
+              where,
+              notLiteral(lang, text.replace('(cf. ', '(')).length,
+            ]).toEqual([where, 1]);
+          }
+        }
+        const joshua = translations.en.dailyLight.applyByTheme.courage[4];
+        expect(notLiteral('en', joshua)).toEqual([]);
+        const withCf = joshua.replace('(Joshua', '(cf. Joshua');
+        expect(withCf).toContain('" (cf. Joshua 1:9)');
+        expect(notLiteral('en', withCf)).toEqual([]);
+        expect(
+          notLiteral('en', withCf.replace('courageous', 'brave')),
+        ).toHaveLength(1);
+      });
+
+      it('cada referencia pegada a una aplicación: el texto es el literal, o la frase propia lleva «cf.»', () => {
+        const bad = (['es', 'en'] as const).flatMap(lang =>
+          APPLY(lang).flatMap(([where, text]) =>
+            notLiteral(lang, text).map(
+              p => `${where}|${lang}|(${p.ref})|${p.quote}`,
+            ),
+          ),
+        );
+        expect(bad).toEqual([]);
+      });
     });
   });
 });
