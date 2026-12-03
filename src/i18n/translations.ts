@@ -9348,7 +9348,7 @@ export const translations = {
         'You have walked the thread that unites all of Scripture in Him. "You search the Scriptures... these are they which testify about me" (John 5:39).',
       whyTitle: 'Why it matters',
       whyBody:
-        'That Scripture announced these things centuries beforehand and they were fulfilled in Jesus is no accident: it shows that God rules history and keeps His word. The Lord Himself "explained to them in all the Scriptures the things concerning himself" (Luke 24:27, 44) and invites us to search them, for "these are they which testify about me" (John 5:39). This is not about counting odds, but about humbly worshiping the faithful God who keeps His promises in Christ.',
+        'That Scripture announced these things centuries beforehand and they were fulfilled in Jesus is no accident: it shows that God rules history and keeps His word. The Lord Himself "explained to them in all the Scriptures the things concerning himself" (Luke 24:27, 44), and He said of those same Scriptures, "these are they which testify about me" (John 5:39). This is not about counting odds, but about humbly worshiping the faithful God who keeps His promises in Christ.',
       christHereTitle: 'Christ in this passage',
       quizPlay: 'Play the quiz',
       quizTitle: 'Prophecy and fulfillment',
