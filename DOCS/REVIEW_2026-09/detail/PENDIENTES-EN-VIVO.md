@@ -607,7 +607,7 @@ sección, abajo. Cada línea: qué hacer → qué mirar → qué se espera.
     no reinicia (dA). El orden real del `onStopped` viejo contra el speak nuevo (`Speech stopped callback` contra
     `Attempting to speak`): tras una ✕ o un load, el stop tardío ya no deja `isPaused` en true (dA). W1: tocar el botón
     en el ~1 s entre «Loading new chapter for audio» y «Play button pressed» del re-sync → un solo «Attempting to
-    speak» (hoy, dos; dA). **El residuo:** qué rama de la guarda corre en el aparato (render antes o después del
+    speak» (en la base, dos; dA). **El residuo:** qué rama de la guarda corre en el aparato (render antes o después del
     temporizador de 100 ms); si el temporizador gana, el versículo se lee dos veces, igual que la base (revL3, P5, por
     lectura: React 19.2 y RN 0.86 con la nueva arquitectura). Los botones del lector durante un arranque real lento
     (dL3). Sin mirar (revL3): la carrera entre el restaurador del arranque en frío y «Continuar escuchando»; el orden
@@ -615,8 +615,8 @@ sección, abajo. Cada línea: qué hacer → qué mirar → qué se espera.
   - `R9-799`: con la lista [Juan 3:16, Juan 3:17, Romanos 8:28] sonando, el inmersivo pasa a 3:17 con la voz y se
     queda ahí mientras suena Romanos (dA). «Atrás» con el inmersivo abierto → un toque del botón físico lo cierra (no
     reproducido en jest; en emu2 el aparato iba lento). Sin medir (revA): una lista de otra versión con renumeración
-    real (Ro 16:25 ↔ 14:24) en el inmersivo, por lectura no se mueve; la pausa al pasar a segundo plano durante el
-    arranque.
+    real (Ro 16:25 ↔ 14:24) en el inmersivo: por lectura, sigue por número y no se mueve solo si ese número no está en
+    la pantalla; la pausa al pasar a segundo plano durante el arranque.
 - **Contenido (`R9-789`, `R9-801`):** la muestra de voz en español → el TTS dice «amó» con acento final (dW, dC7);
   «(cf. Lucas 24:27)» en la intro del Hilo profético y en su guía, y cómo lo lee TalkBack (revC); Jn 5:39 (en)
   recortada y entre comillas en la pantalla final del Hilo profético. `christConnections.cardSubtitle` no tiene
@@ -629,7 +629,8 @@ sección, abajo. Cada línea: qué hacer → qué mirar → qué se espera.
   red, el frío siguiente enlaza); el tiempo que P1 agrega al arranque y si `getAppUserID()` contesta antes de que el
   SDK termine de configurarse; el `logIn` de P1 con la red cortada (revD: sin plazo, la compra da «Timed out» a los 30
   s, sin cobrar). BLOQUEADOS: la fila 6 de P2 (una cuenta de Google nueva) y «6 en otro aparato con otra cuenta de
-  Play». Quedan en jest: la raíz 151 real y la fila 4. Sin mirar (revD): la hoja montada durante P1; U con una compra
+  Play». La raíz 151 real (proceso muerto con el `logIn` en vuelo; frío con la otra cuenta en sesión) también va al
+  AVD; la fila 4 queda en jest (no se cronometra a mano). Sin mirar (revD): la hoja montada durante P1; U con una compra
   viva; qué hace RevenueCat con un recibo cuyo dueño es una cuenta (transferir, tomado de D6); web e iOS.
 - **Sync, rama aparte (`R9-126` la reconexión en `fix/s202-r126-reconexion`):** la compuerta E1 a E6 de revS (§2.2 del
   detalle; código temporal con la línea de log `[R126]`): E1 corte largo (el doc y la pantalla en N2, Ajustes
@@ -642,6 +643,10 @@ sección, abajo. Cada línea: qué hacer → qué mirar → qué se espera.
   mock no tiene la cola de mutaciones del SDK), y un push en vuelo al caer (la pieza 3 de `R9-126`, sigue abierta).
   `R9-793` y `R9-790` (solo prueba) no tienen paso de aparato: `R9-793` es de laboratorio (revS).
 - **Observaciones (sin entrada; reproducir antes de abrir un id):**
+  - De las observaciones de la 201 (su sección, abajo, queda como estaba), ya tienen id: el botón del mini tras un
+    re-sync (`R9-798`), el inmersivo que no sigue a la voz (`R9-799`; «Atrás», no reproducido), el conteo de `R9-783`
+    sin reintento (`R9-797`), el ON repetido que falla (`R9-795`), el guardado del ON que falla (`R9-796`) y
+    `FALLBACK_VERSE` sin guarda (`R9-800`); las dos citas dudosas de dC6 se resolvieron dentro de `R9-789`.
   - `update*Hour` y `refresh*` que caen a mitad dejan la clave en ON con 4 avisos (dN4, medido en el servicio; previo:
     dN3 no tocó `schedule*Now`).
   - Dos lecturas fallidas del conteo de `R9-797` con el lector quieto dejan la lista hasta el próximo cambio (dL3,

@@ -18165,10 +18165,11 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   sonando y el inmersivo en su capítulo, el inmersivo no está «bound»: muestra «Auto» y «Escuchar», y «Escuchar»
   reemplaza la lista por el capítulo (cola `chapter`, 36, en Juan 3:16).** MEDIDO (dA, `dA-r799-sonda`, caso
   «neighbour»). Familia de `R9-771`.
-  - `src/components/reading/ImmersiveReader.tsx` (`startListening`, `isSameAudioChapter`). Además, por lectura (dA):
-    «Auto» corre su temporizador con una lista sonando (su guarda mira `audioBound && isPlaying`); y el play/pausa
-    propio del inmersivo (`toggleListen`) lee solo `isPlaying`, así que durante el arranque contradice al mini y al
-    lector (revL3: tras `R9-798` es el único botón de escuchar que lo hace).
+  - `src/components/reading/ImmersiveReader.tsx` (`startListening`, `isSameAudioChapter`). Además: «Auto» corre su
+    temporizador con una lista sonando, porque su guarda mira `audioBound && isPlaying` (dA lo vio por lectura; revA,
+    Q2, y revA2, a a c, lo midieron: el Auto avanza con la lista sonando); y el play/pausa propio del inmersivo
+    (`toggleListen`) lee solo `isPlaying`, así que durante el arranque contradice al mini y al lector (dA, por lectura;
+    revL3: tras `R9-798` es el único botón de escuchar que lo hace).
   - Sin arreglo propuesto. Detalle: `detail/S202-ola9.md` §1, dA.
 
 - **`R9-806` (S202, autor dN4 y revisor revN / notificaciones, los manejadores del interruptor — P3) — 🐛 en Ajustes,
