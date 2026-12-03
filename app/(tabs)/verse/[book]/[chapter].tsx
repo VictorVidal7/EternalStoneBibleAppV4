@@ -3619,9 +3619,20 @@ export default function VerseReadingScreen() {
                                 {run.text}
                               </Text>
                             ) : run.isRedLetter ? (
+                              // R9-803 — over a user highlight the words of
+                              // Jesus take `onHighlight`, like the rest of the
+                              // verse, also at rest (Victor, 2026-12-02): red
+                              // on a swatch measured 1.07 to 2.63:1 on the dark
+                              // themes and under 4.5:1 on 3 to 6 of the 8
+                              // swatches on the light ones. There the red
+                              // letter no longer shows, knowingly.
                               <Text
                                 key={i}
-                                style={{color: effectiveColors.redLetter}}>
+                                style={{
+                                  color: userHighlight
+                                    ? effectiveColors.onHighlight
+                                    : effectiveColors.redLetter,
+                                }}>
                                 {run.text}
                               </Text>
                             ) : (
