@@ -330,23 +330,87 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
     language,
   ]);
 
+  // R9-817 — the play deferred after «Escuchar» (100 ms, so loadChapter's
+  // refs settle), as the reader's `deferPlay` (R9-798 W1). In that window
+  // the control already says «Reproducir audio»: a tap ran startListening
+  // again and the verse was spoken twice. One timer at a time (a second
+  // call replaces it), cleared at unmount. Once this surface has rendered
+  // the engine holding `queue` (`seen`), it plays only if the engine still
+  // holds it untouched: not playing, not starting, not paused. Unlike the
+  // reader, a resume does not load first, so a pause there when deferred
+  // is the one being resumed (`resumesPause`), not a tap in the window.
+  const liveAudioRef = useRef({
+    engineVerses: audioVersesLoaded,
+    isPlaying: audioState.isPlaying,
+    isLoading: audioState.isLoading,
+    isPaused: audioState.isPaused,
+  });
+  const deferredPlayRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const deferredQueueRef = useRef<{
+    queue: typeof audioVersesLoaded;
+    seen: boolean;
+    resumesPause: boolean;
+  } | null>(null);
+  useEffect(() => {
+    liveAudioRef.current = {
+      engineVerses: audioVersesLoaded,
+      isPlaying: audioState.isPlaying,
+      isLoading: audioState.isLoading,
+      isPaused: audioState.isPaused,
+    };
+    const pending = deferredQueueRef.current;
+    if (pending && pending.queue === audioVersesLoaded) pending.seen = true;
+  });
+  useEffect(
+    () => () => {
+      if (deferredPlayRef.current) clearTimeout(deferredPlayRef.current);
+    },
+    [],
+  );
+  const deferPlay = useCallback(
+    (queue: typeof audioVersesLoaded, resumesPause: boolean) => {
+      if (deferredPlayRef.current) clearTimeout(deferredPlayRef.current);
+      deferredQueueRef.current = {queue, seen: false, resumesPause};
+      deferredPlayRef.current = setTimeout(() => {
+        const pending = deferredQueueRef.current;
+        deferredPlayRef.current = null;
+        deferredQueueRef.current = null;
+        const live = liveAudioRef.current;
+        if (
+          pending?.seen &&
+          (live.engineVerses !== queue ||
+            live.isPlaying ||
+            live.isLoading ||
+            (live.isPaused && !pending.resumesPause))
+        ) {
+          return;
+        }
+        audioPlay();
+      }, 100);
+    },
+    [audioPlay],
+  );
+
   // Start (or resume) listening from the verse the reader is on.
   const startListening = useCallback(() => {
     haptics.press();
     setAutoScroll(false); // audio-driven advance supersedes the reading timer
     const idx = clampVerseIndex(currentIndex, audioVerses.length);
-    if (
-      !isSameAudioChapter(audioVersesLoaded, audioVerses, {
-        loadedVersionId,
-        candidateVersionId: screenVersionId,
-      })
-    ) {
+    const loads = !isSameAudioChapter(audioVersesLoaded, audioVerses, {
+      loadedVersionId,
+      candidateVersionId: screenVersionId,
+    });
+    if (loads) {
       loadAudioChapter(audioVerses);
     }
     audioGoToVerse(idx);
     // Small delay so loadChapter's state ref propagates before play (mirrors the
     // reader's startAudioPlayback; goToVerse already syncs the ref synchronously).
-    setTimeout(() => audioPlay(), 100);
+    // R9-817: not over a tap in that window (`deferPlay`).
+    deferPlay(
+      loads ? audioVerses : audioVersesLoaded,
+      !loads && audioState.isPaused,
+    );
   }, [
     currentIndex,
     audioVerses,
@@ -355,7 +419,8 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
     screenVersionId,
     loadAudioChapter,
     audioGoToVerse,
-    audioPlay,
+    deferPlay,
+    audioState.isPaused,
   ]);
 
   // R9-805 — the immersive's own play/pause reads a verse being STARTED

@@ -17,6 +17,9 @@
  * load the chapter (the reader's «Audio», the immersive's «Escuchar»):
  * pinned as decided, unchanged.
  *
+ * S205 (same control, same scaffold): R9-817, the immersive's deferred play
+ * after «Escuchar» does not speak a verse twice (its own describe below).
+ *
  * Lo REAL: the reader screen (its header rendered, its «Inmersivo» button
  * and Modal), ImmersiveReader and AudioPlayerProvider. Lo sustituido:
  * expo-speech (the test delivers onStart), the SQLite layer, premium (a
@@ -466,6 +469,103 @@ describe('R9-805 — the immersive play/pause while a verse is being started', (
     expect(spoken()).toEqual(['rvr 16', 'rvr 16']);
     expect(engineRef()).toBe('Juan 3:16');
     expect(engine!.queueInfo.mode).toBe('chapter');
+    r.unmount();
+  });
+});
+
+// R9-817 — «Escuchar» plays 100 ms later (so loadChapter's refs settle). In
+// that window the immersive is already bound and says «Reproducir audio»: a
+// tap ran startListening again and the verse was spoken twice (dI, S204:
+// «rvr 1» twice). As the reader's `deferPlay` (R9-798 W1): one deferred play,
+// dropped when the engine was touched in the window. The clock moves only
+// when the test says (fake timers), so the order is forced, not raced: the
+// tap lands 50 ms in, and the two deferred plays run 50 ms apart, each with
+// its speak delivered before the next (two plays run in the same tick
+// collapse into one speak through the engine's run guard, R9-426).
+/** Run the deferred plays one at a time: 60 ms, then 60 ms more. */
+const runDeferredPlaysApart = async (r: Screen) => {
+  await settle(r, 60);
+  await settle(r, 60);
+};
+
+describe('R9-817 — the immersive’s deferred play does not speak a verse twice', () => {
+  it('«Escuchar», then a tap on «Reproducir audio» 50 ms in: the verse is spoken once', async () => {
+    const r = await openJuan3();
+    await openImmersive(r);
+    fireEvent.press(r.getByLabelText(t.audio.immersive.listen));
+    await settle(r, 50);
+    // The window: loaded and bound, nothing spoken yet.
+    expect(spoken()).toEqual([]);
+    expect(immersivePlayPause(r)).toBe('play');
+
+    fireEvent.press(r.getByLabelText(t.audio.a11y.play));
+    await runDeferredPlaysApart(r);
+
+    expect(spoken()).toEqual(['rvr 1']);
+    expect(engineRef()).toBe('Juan 3:1');
+    expect(immersivePlayPause(r)).toBe('pause');
+    r.unmount();
+  });
+
+  it('the reader’s own deferred play still to come (auto-immersive on listen): a tap in the immersive in that window, one speak', async () => {
+    await AsyncStorage.setItem(
+      '@reader_preferences',
+      JSON.stringify({autoImmersiveOnListen: true}),
+    );
+    const r = await openJuan3();
+    fireEvent.press(r.getByText(t.verse.audio));
+    // Its play is deferred after an await (the saved position): let it be
+    // scheduled first, then 50 ms in.
+    await settle(r);
+    await settle(r, 50);
+    // The immersive opened by itself, bound to the chapter the reader loaded.
+    expect(r.getByLabelText(t.verse.closeImmersive)).toBeTruthy();
+    expect(spoken()).toEqual([]);
+    expect(immersivePlayPause(r)).toBe('play');
+
+    fireEvent.press(r.getByLabelText(t.audio.a11y.play));
+    await runDeferredPlaysApart(r);
+
+    expect(spoken()).toEqual(['rvr 1']);
+    expect(immersivePlayPause(r)).toBe('pause');
+    r.unmount();
+  });
+
+  it('control: «Escuchar», sounding, «Pausar audio», then «Reproducir audio» resumes (a pause there when deferred is the one resumed)', async () => {
+    const r = await openJuan3();
+    await openImmersive(r);
+    fireEvent.press(r.getByLabelText(t.audio.immersive.listen));
+    await settle(r);
+    await runDeferredPlay(r);
+    act(() => lastCall()[1].onStart());
+    await settle(r);
+    expect(engine!.state.isPlaying).toBe(true);
+
+    fireEvent.press(r.getByLabelText(t.audio.a11y.pause));
+    await settle(r);
+    expect(engine!.state.isPaused).toBe(true);
+    fireEvent.press(r.getByLabelText(t.audio.a11y.play));
+    await settle(r);
+    await runDeferredPlay(r);
+
+    expect(spoken()).toEqual(['rvr 1', 'rvr 1']);
+    expect(engine!.state.isLoading).toBe(true);
+    r.unmount();
+  });
+
+  it('closed inside the window after two taps (as the reader at unmount): no timer left, nothing is spoken', async () => {
+    const r = await openJuan3();
+    await openImmersive(r);
+    fireEvent.press(r.getByLabelText(t.audio.immersive.listen));
+    await settle(r, 50);
+    fireEvent.press(r.getByLabelText(t.audio.a11y.play));
+    await settle(r);
+    fireEvent.press(r.getByLabelText(t.verse.closeImmersive));
+    await settle(r);
+    expect(r.queryByLabelText(t.verse.closeImmersive)).toBeNull();
+    await runDeferredPlaysApart(r);
+
+    expect(spoken()).toEqual([]);
     r.unmount();
   });
 });
