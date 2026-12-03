@@ -2859,10 +2859,16 @@ export class SyncEngine {
    * The same wait as the initial bulk push (`serverSync`), with no deadline
    * either: offline the queue waited already, and the server's snapshot and
    * the ack of a write need the same connection.
+   * R9-126 — and not only for the first snapshot: each time the listener's
+   * view goes back to the cache after the server (a reconnection within the
+   * session), the collection waits again until the server's next snapshot is
+   * applied, for the same reason and with no deadline either (see the
+   * listener in `attachListener`). A flush that had already taken its photo
+   * of the queue asks again before each push.
    * Nothing waits where there is nothing to wait for: a collection with no
    * adapter (an entry goes up by its path, R9-615), or a listener that failed
-   * or could not be attached. Each session waits anew (`stop()` drops the
-   * map).
+   * (it never waits again) or could not be attached. Each session waits anew
+   * (`stop()` drops the map).
    */
   private awaitsServer(collection: string): boolean {
     if (!this.adapters.has(collection)) return false;
@@ -3082,16 +3088,37 @@ export class SyncEngine {
     const sync = newServerSync(this.bulkClocksWanted);
     this.serverSync.get(adapter.collection)?.settle('error');
     this.serverSync.set(adapter.collection, sync);
+    // R9-126 — whether the view is back in the cache after the server, and
+    // how many times it went back (see the listener below).
+    let cached = false;
+    let drops = 0;
     // R9-198 — what this collection has queued may go up (see `awaitsServer`).
-    const caughtUp = () => {
-      if (sync.caughtUp) return;
+    // R9-126 — `at`: the drops when it was queued in the chain. One queued
+    // behind a batch before the view went back to the cache let the queue go
+    // ahead of the server's next batch.
+    const caughtUp = (at = drops) => {
+      if (sync.caughtUp || at !== drops) return;
       sync.caughtUp = true;
       void this.flush();
     };
-    // A listener that failed, or was replaced, delivers nothing more: there is
-    // nothing left to wait for.
+    // A listener that failed, or was replaced, has nothing left to wait for.
+    // R9-126 — that includes a wait for the server after the cache, when
+    // `done` had already settled with the first one. `failed` — and it never
+    // waits again. The SDK delivers nothing more after the error, but a
+    // snapshot can still reach this callback after it (read in the bridge,
+    // not measured on a device: RNFirebase serialises each snapshot apart
+    // and sends the error at once, and JS keeps the subscription). A
+    // `fromCache: true` among those reopened the wait with no `false` left
+    // to close it: what the collection queued from then on stayed there for
+    // the rest of the session (revS2).
+    let failed = false;
+    const release = () => {
+      failed = true;
+      cached = false;
+      caughtUp();
+    };
     void sync.done.then(result => {
-      if (result === 'error') caughtUp();
+      if (result === 'error') release();
     });
     const off = query.onSnapshot(
       // R9-126 option E — with metadata changes the step from the cache to
@@ -3178,7 +3205,38 @@ export class SyncEngine {
           }
           // R9-198 — and only now what this collection has queued goes up:
           // after that batch and after those reads, in the same chain.
-          this.enqueueSnapshot(adapter.collection, async () => caughtUp());
+          const at = drops;
+          this.enqueueSnapshot(adapter.collection, async () => caughtUp(at));
+        } else if (snapshot.metadata?.fromCache === true) {
+          // R9-126 — a reconnection within the session: past the server, the
+          // view went back to the cache. Mostly the connection dropped: when
+          // it came back, the flush of NetInfo pushed what was queued before
+          // the server's snapshot arrived; the SDK showed that write on top
+          // of the cloud's copy and never delivered the newer one of the
+          // other device (the cloud and this phone kept the old edit, the
+          // other phone the new one), as with the first snapshot (R9-198).
+          // So the queue waits for the server again. Told by the SDK, not by
+          // NetInfo: a drop the SDK did not notice raises no new snapshot
+          // from the server, and waiting on one would hold the queue for
+          // nothing. It also comes ONLINE (a doc in limbo, a target reset;
+          // revS): this collection's queue then waits for the `false` that
+          // closes it, and if none comes this session it goes up at the next
+          // start (the queue is on disk), like a start that only sees the
+          // cache. `serverSeen`: the cache a start delivers first is not a
+          // drop (with it, the drop after the server went unnoticed: F9).
+          // `failed`: nor is one that comes after the error (see `release`).
+          if (sync.serverSeen && !cached && !failed) {
+            cached = true;
+            drops += 1;
+            sync.caughtUp = false;
+          }
+        } else if (cached) {
+          // R9-126 — the server again: its batch first, then the queue, in
+          // the same chain (a newer copy of the other device's is applied,
+          // and the older queued write leaves the queue, option C).
+          cached = false;
+          const at = drops;
+          this.enqueueSnapshot(adapter.collection, async () => caughtUp(at));
         }
       },
       err => {
@@ -3216,6 +3274,8 @@ export class SyncEngine {
         // R9-126 option E — a listener that failed delivers nothing more: a
         // bulk push waiting on it takes the collection to its retry list.
         sync.settle('error');
+        // R9-126 — and a queue waiting for the server after the cache goes.
+        release();
       },
     );
     this.unsubs.set(adapter.collection, off);
@@ -6122,6 +6182,17 @@ export class SyncEngine {
         // dissolves. The newer entry is a complete payload of its own, with
         // its own attempts and backoff: it goes in the next flush.
         if (!this.queue.includes(item)) continue;
+        // R9-126 (revS, G8) — nor while its collection waits for the server
+        // (see `awaitsServer`), which it did not when the photo was taken
+        // (`isDue`). Mostly the view went back to the cache while an earlier
+        // push of this photo was in flight: pushed, it landed over the newer
+        // copy of the other device the server had not delivered yet. Or its
+        // adapter was registered during that push, and the new listener has
+        // not applied the server's first snapshot yet (revS2). It stays
+        // queued and goes once that snapshot is applied: the release calls
+        // `flush()` (if this flush is still running then and ends on an
+        // error, with the next one).
+        if (this.awaitsServer(item.collection)) continue;
         try {
           // R9-193 — see `pushing`. Cleared by `stop()`, or once answered.
           this.pushing = item;
