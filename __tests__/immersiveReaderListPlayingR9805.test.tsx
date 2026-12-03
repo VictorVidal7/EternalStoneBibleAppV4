@@ -23,6 +23,8 @@
  * and binds; unbound, any queue sounding gets the pause (two cases mount
  * ImmersiveReader alone, `directMount`). R9-819, a free user gets only the
  * pause while something sounds (the two R9-805 free cases flipped with it).
+ * R9-821, «Auto» and a second button side by side fit a 411 dp row (styles
+ * and the width budget; the layout itself is the emulator's).
  *
  * Lo REAL: the reader screen (its header rendered, its «Inmersivo» button
  * and Modal), ImmersiveReader and AudioPlayerProvider. Lo sustituido:
@@ -34,6 +36,7 @@
  */
 import type {ReactElement} from 'react';
 import {act, fireEvent, render} from '@testing-library/react-native';
+import {StyleSheet} from 'react-native';
 import * as Speech from 'expo-speech';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -1055,6 +1058,152 @@ describe('R9-819 — a free user gets only the pause in the immersive', () => {
     await openImmersive(r);
     expect(immersivePlayPause(r)).toBe('pause');
     expect(scrubber(r)).not.toBeNull();
+    r.unmount();
+  });
+});
+
+// R9-821 — measured on the emulator (S205, emu1, Medium_Phone 1080 px =
+// 411 dp, es): «Avance automático» and the pause («Escuchando») side by
+// side in the row form took ~350 dp; between the two 56 dp nav buttons and
+// the row's 20 dp sides only 259 dp are left. The pause was cut to
+// «Escuchand» and the next-verse button (›) pushed off screen. jest does not
+// lay out: this pins what it can read, the styles and props of the pair,
+// and checks the width budget they give with the label widths measured on
+// the emulator (es: «Avance automático» 121 dp, its widest word 71,
+// «Escuchando» 82; «Escuchar» and en at the same ~7.2 dp per character).
+// The real check is the emulator's: the orchestrator repeats it.
+type Flat = {
+  flexDirection?: string;
+  flexShrink?: number;
+  paddingHorizontal?: number;
+  marginHorizontal?: number;
+  gap?: number;
+  borderRadius?: number;
+};
+const flat = (el: {props: {style?: unknown}}) =>
+  (StyleSheet.flatten(el.props.style as never) ?? {}) as Flat;
+/** The row between the nav buttons on a 411 dp phone. */
+const ROW_BETWEEN_NAV = 411 - 2 * 20 - 2 * 56;
+const ICON = 24;
+const LABEL_DP: Record<string, {whole: number; widestWord: number}> = {
+  'Avance automático': {whole: 121, widestWord: 71},
+  Escuchando: {whole: 82, widestWord: 82},
+  Escuchar: {whole: 58, widestWord: 58},
+  'Auto-scroll': {whole: 79, widestWord: 79},
+  Listening: {whole: 65, widestWord: 65},
+  Listen: {whole: 43, widestWord: 43},
+};
+/** The narrowest a button can be with its style and label. */
+const minWidth = (s: Flat, label: string, lines: number | undefined) => {
+  const pad = 2 * (s.paddingHorizontal ?? 0);
+  const text =
+    s.flexShrink && (lines ?? 0) >= 2
+      ? LABEL_DP[label].widestWord
+      : LABEL_DP[label].whole;
+  return s.flexDirection === 'column'
+    ? pad + Math.max(ICON, text)
+    : pad + ICON + (s.gap ?? 0) + text;
+};
+
+describe('R9-821 — «Auto» and a second button side by side fit a 411 dp row', () => {
+  /**
+   * The pair's container: the nearest ancestor laid out as a row with a gap
+   * that is not a button (the buttons are rounded; the composite above a
+   * button's host view carries the button's own style).
+   */
+  const pairContainer = (el: {parent: unknown}) => {
+    let node = el.parent as {
+      props: {style?: unknown};
+      parent: unknown;
+    } | null;
+    while (node) {
+      const s = flat(node);
+      if (s.flexDirection === 'row' && s.gap != null && s.borderRadius == null)
+        return s;
+      node = node.parent as typeof node;
+    }
+    throw new Error('no pair container');
+  };
+  const expectFits = (
+    r: Screen,
+    second: {a11y: string; text: string; en: string},
+  ) => {
+    const auto = r.getByLabelText(t.verse.autoPlay);
+    const other = r.getByLabelText(second.a11y);
+    const autoText = r.getByText(t.verse.autoPlay);
+    const otherText = r.getByText(second.text);
+    const box = pairContainer(auto);
+    const autoS = flat(auto);
+    const otherS = flat(other);
+    for (const [autoLabel, otherLabel] of [
+      [t.verse.autoPlay, second.text],
+      [translations.en.verse.autoPlay, second.en],
+    ]) {
+      const need =
+        minWidth(autoS, autoLabel, autoText.props.numberOfLines) +
+        (box.gap ?? 0) +
+        minWidth(otherS, otherLabel, otherText.props.numberOfLines) +
+        2 * (box.marginHorizontal ?? 0);
+      expect({autoLabel, need, fits: need <= ROW_BETWEEN_NAV}).toEqual({
+        autoLabel,
+        need,
+        fits: true,
+      });
+    }
+    // The pair shrinks inside the row instead of pushing the › out.
+    expect(box.flexShrink).toBe(1);
+    // «Auto» may shrink and wrap; the other keeps its one word whole.
+    expect(autoS.flexShrink).toBe(1);
+    expect(autoText.props.numberOfLines).toBe(2);
+    expect(otherS.flexShrink ?? 0).toBe(0);
+    expect(otherText.props.numberOfLines).toBe(1);
+  };
+
+  it('premium, a list sounding: «Auto» and the pause («Escuchando») fit', async () => {
+    const r = await openJuan3();
+    await queueIn(r, 'sounding', LIST, 0, 'playlist');
+    await openImmersive(r);
+    expectFits(r, {
+      a11y: t.audio.a11y.pause,
+      text: t.audio.immersive.listening,
+      en: translations.en.audio.immersive.listening,
+    });
+    r.unmount();
+  });
+
+  it('free, a chapter bound and starting: «Auto» and the pause fit', async () => {
+    mockPremium = {isPremium: false, isLoading: false};
+    const r = await openJuan3();
+    await queueIn(r, 'starting', JUAN_3, 15, 'chapter');
+    await openImmersive(r);
+    expectFits(r, {
+      a11y: t.audio.a11y.pause,
+      text: t.audio.immersive.listening,
+      en: translations.en.audio.immersive.listening,
+    });
+    r.unmount();
+  });
+
+  it('premium, nothing sounding: «Auto» and «Escuchar» fit (the same row)', async () => {
+    const r = await openJuan3();
+    await openImmersive(r);
+    expectFits(r, {
+      a11y: t.audio.immersive.listen,
+      text: t.audio.immersive.listen,
+      en: translations.en.audio.immersive.listen,
+    });
+    r.unmount();
+  });
+
+  it('control: free, nothing sounding: «Auto» alone keeps its row form', async () => {
+    mockPremium = {isPremium: false, isLoading: false};
+    const r = await openJuan3();
+    await openImmersive(r);
+    const autoS = flat(r.getByLabelText(t.verse.autoPlay));
+    expect(autoS.flexDirection).toBe('row');
+    expect(autoS.paddingHorizontal).toBe(20);
+    expect(autoS.flexShrink).toBeUndefined();
+    expect(r.getByText(t.verse.autoPlay).props.numberOfLines).toBeUndefined();
     r.unmount();
   });
 });

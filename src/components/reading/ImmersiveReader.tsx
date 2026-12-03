@@ -437,6 +437,10 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
   // (`audioPause`): no «Escuchar», no resume, no scrubber, no karaoke, and
   // paused or stopped no audio control at all, as before.
   const freePauseOnly = !isPremium && listenPlayingOrStarting;
+  // R9-821 — «Auto» shares the row with a second button (the pause, or the
+  // premium «Escuchar»): the pair layout (styles below), so the row fits a
+  // 411 dp phone. Free with nothing sounding: «Auto» alone, as before.
+  const pairedActions = !listening && (isPremium || freePauseOnly);
   const toggleListen = useCallback(() => {
     if (listenPlayingOrStarting) {
       audioPause();
@@ -1039,7 +1043,11 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
             </TouchableOpacity>
 
             {/* Center Controls */}
-            <View style={styles.centerControls}>
+            <View
+              style={[
+                styles.centerControls,
+                pairedActions && styles.centerControlsPair,
+              ]}>
               {listening ? (
                 /* Premium: audio play/pause drives the narration. */
                 <TouchableOpacity
@@ -1075,6 +1083,8 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
                   <TouchableOpacity
                     style={[
                       styles.actionButton,
+                      pairedActions && styles.actionButtonPair,
+                      pairedActions && styles.autoButtonPair,
                       autoScroll && {backgroundColor: accent},
                       autoScrollDeadForFree && styles.actionButtonDisabled,
                     ]}
@@ -1093,8 +1103,10 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
                       color={autoScrollButtonInk}
                     />
                     <Text
+                      numberOfLines={pairedActions ? 2 : undefined}
                       style={[
                         styles.actionButtonText,
+                        pairedActions && styles.actionButtonPairText,
                         {color: autoScrollButtonInk},
                       ]}>
                       {autoScroll ? t.verse.pause : t.verse.autoPlay}
@@ -1106,7 +1118,11 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
                       (R9-819): the same pause, and only it. */}
                   {((isPremium && listSounding) || freePauseOnly) && (
                     <TouchableOpacity
-                      style={[styles.actionButton, {backgroundColor: accent}]}
+                      style={[
+                        styles.actionButton,
+                        styles.actionButtonPair,
+                        {backgroundColor: accent},
+                      ]}
                       onPress={() => {
                         audioPause();
                       }}
@@ -1118,8 +1134,10 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
                         color={activeButtonInk}
                       />
                       <Text
+                        numberOfLines={1}
                         style={[
                           styles.actionButtonText,
+                          styles.actionButtonPairText,
                           {color: activeButtonInk},
                         ]}>
                         {t.audio.immersive.listening}
@@ -1130,12 +1148,17 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
                   {/* Premium: start listening with TTS + verse scrubber */}
                   {isPremium && !listSounding && (
                     <TouchableOpacity
-                      style={styles.actionButton}
+                      style={[styles.actionButton, styles.actionButtonPair]}
                       onPress={startListening}
                       accessibilityRole="button"
                       accessibilityLabel={t.audio.immersive.listen}>
                       <Ionicons name="headset" size={22} color="#fff" />
-                      <Text style={styles.actionButtonText}>
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.actionButtonText,
+                          styles.actionButtonPairText,
+                        ]}>
                         {t.audio.immersive.listen}
                       </Text>
                     </TouchableOpacity>
@@ -1365,5 +1388,31 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 14,
     fontWeight: '600',
+  },
+  // R9-821 — two buttons side by side («Auto» and the pause or «Escuchar»):
+  // in the row form they took ~350 dp, with 259 dp left between the two
+  // 56 dp nav buttons on a 411 dp phone (emulator, es: the pause cut to
+  // «Escuchand», the next-verse button pushed off screen). Icon over text
+  // and less side padding; «Auto» (the longer label in es and en) may shrink
+  // and wrap to two lines («Avance / automático»); the other button keeps
+  // its one-word label whole. The pair shrinks inside the row instead of
+  // pushing it out, with a margin from the nav buttons. No text changed.
+  centerControlsPair: {
+    flexShrink: 1,
+    gap: 8,
+    marginHorizontal: 8,
+  },
+  actionButtonPair: {
+    flexDirection: 'column',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 2,
+  },
+  autoButtonPair: {
+    flexShrink: 1,
+  },
+  actionButtonPairText: {
+    textAlign: 'center',
   },
 });
