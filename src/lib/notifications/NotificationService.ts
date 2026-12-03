@@ -381,6 +381,8 @@ const pendingHourChanges = new Map<string, number>();
  * R9-802 (S204) — with an hour change of this type pending (changeHour), OFF
  * is NOT saved: that change's ON stays, and its window (without the
  * permission, its cancel: R9-745) comes right behind in the queue.
+ * R9-816 (S205) — an hour change runs its schedule through here too
+ * (changeHour).
  */
 async function scheduleOrCancelOnFailure(
   type: string,
@@ -412,9 +414,26 @@ async function scheduleOrCancelOnFailure(
  * the queue; its cleanup (R9-795) saved OFF over this ON, and this window
  * was then scheduled with the switch OFF, until a refresh cancelled it with
  * the screen showing ON. The pending count is what that cleanup reads.
+ * R9-816 (S205) — its schedule runs through scheduleOrCancelOnFailure, as a
+ * failed ON does: a window that fails half-way is cancelled and the switch
+ * saved OFF (unless another hour change of this type is pending: it keeps
+ * its ON and its window comes behind), the new hour stays saved. It left the
+ * first reminders scheduled at the new hour with the switch ON until the next
+ * refresh. Not "back to the old hour": that window is already cancelled
+ * (schedule*Now cancels first), and scheduling it again could fail too. The
+ * change settles BEFORE that cleanup, so it does not count itself as pending.
+ * R9-820 (S205) — inside that task, before the schedule, it saves its hour
+ * again (only the hour, never the switch: an OFF saved after it still wins).
+ * A good ON of this type queued ahead of this task saves its own, older hour
+ * at its end (the hour the screen showed when it was touched), over this one;
+ * the window was then scheduled at the new hour with the old one saved, until
+ * the next refresh moved it back. The window and the saved hour now agree.
  */
 async function changeHour(
   type: string,
+  enabledKey: string,
+  hourKey: string,
+  hour: number,
   saveOn: () => Promise<void>,
   scheduleNow: () => Promise<number>,
 ): Promise<boolean> {
@@ -430,7 +449,10 @@ async function changeHour(
     if (!(await canScheduleWithoutAsking(type))) return false;
     await serializeByType(type, () => {
       settle();
-      return scheduleNow();
+      return scheduleOrCancelOnFailure(type, enabledKey, async () => {
+        await AsyncStorage.setItem(hourKey, String(hour));
+        await scheduleNow();
+      });
     });
     return true;
   } finally {
@@ -577,6 +599,9 @@ export async function setDailyVerseEnabled(
 export function updateDailyVerseHour(opts: ScheduleOptions): Promise<boolean> {
   return changeHour(
     DAILY_VERSE_TYPE,
+    ENABLED_KEY,
+    HOUR_KEY,
+    opts.hour,
     () => savePreferences({enabled: true, hour: opts.hour}),
     () => scheduleDailyVerseNotificationsNow(opts),
   );
@@ -745,6 +770,9 @@ export function updateMemoryReminderHour(
 ): Promise<boolean> {
   return changeHour(
     MEMORY_REMINDER_TYPE,
+    MEMORY_ENABLED_KEY,
+    MEMORY_HOUR_KEY,
+    opts.hour,
     () => saveMemoryReminderPreferences({enabled: true, hour: opts.hour}),
     () => scheduleMemoryRemindersNow(opts),
   );
@@ -905,6 +933,9 @@ export function updatePrayerReminderHour(
 ): Promise<boolean> {
   return changeHour(
     PRAYER_REMINDER_TYPE,
+    PRAYER_ENABLED_KEY,
+    PRAYER_HOUR_KEY,
+    opts.hour,
     () => savePrayerReminderPreferences({enabled: true, hour: opts.hour}),
     () => schedulePrayerRemindersNow(opts),
   );
@@ -1066,6 +1097,9 @@ export function updateDevotionReminderHour(
 ): Promise<boolean> {
   return changeHour(
     DEVOTION_REMINDER_TYPE,
+    DEVOTION_ENABLED_KEY,
+    DEVOTION_HOUR_KEY,
+    opts.hour,
     () => saveDevotionReminderPreferences({enabled: true, hour: opts.hour}),
     () => scheduleDevotionRemindersNow(opts),
   );
@@ -1244,6 +1278,9 @@ export function updatePropheticReminderHour(
 ): Promise<boolean> {
   return changeHour(
     PROPHECY_REMINDER_TYPE,
+    PROPHECY_ENABLED_KEY,
+    PROPHECY_HOUR_KEY,
+    opts.hour,
     () => savePropheticReminderPreferences({enabled: true, hour: opts.hour}),
     () => schedulePropheticRemindersNow(opts),
   );
@@ -1421,6 +1458,9 @@ export function updateSabiasQueReminderHour(
 ): Promise<boolean> {
   return changeHour(
     SABIAS_QUE_REMINDER_TYPE,
+    SABIAS_QUE_ENABLED_KEY,
+    SABIAS_QUE_HOUR_KEY,
+    opts.hour,
     () => saveSabiasQueReminderPreferences({enabled: true, hour: opts.hour}),
     () => scheduleSabiasQueRemindersNow(opts),
   );
