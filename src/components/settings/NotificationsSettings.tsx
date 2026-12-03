@@ -9,7 +9,13 @@
  * consolidation: NotificationService's scheduling logic is untouched.
  */
 
-import {useCallback, useEffect, useState} from 'react';
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import {
   AppState,
   Linking,
@@ -30,6 +36,7 @@ import {staticColors} from '@/styles/designTokens';
 import {useToast} from '@context/ToastContext';
 import {ToastHost} from '@context/ToastLayer';
 import {focusTrapProps} from '@lib/a11y/focusTrap';
+import {logger} from '@lib/utils/logger';
 import NotificationReminderRow from './NotificationReminderRow';
 import {
   getNotificationPermissionGranted,
@@ -163,6 +170,30 @@ export default function NotificationsSettings() {
       sabiasQue.enabled ||
       memory.enabled);
 
+  // R9-806 — a switch or an hour change that failed (the native scheduler or
+  // the storage rejected): logged, ONE warning (never a success toast), and
+  // the row re-reads its saved preference, so it shows what is on the disk
+  // (after R9-787/R9-795 a failed ON is saved OFF), not what was touched.
+  // Awaited in the handler's catch, so its `finally` frees `busy` only once
+  // the row is real. The getters never throw (a failed read is OFF).
+  const showSavedAfterFailure = useCallback(
+    async (
+      err: unknown,
+      action: string,
+      readSaved: () => Promise<{enabled: boolean; hour: number}>,
+      setRow: Dispatch<SetStateAction<ReminderState>>,
+    ) => {
+      logger.error('Notification reminder update failed', err as Error, {
+        component: 'NotificationsSettings',
+        action,
+      });
+      toast.warning(t.notifications.enableFailed);
+      const saved = await readSaved();
+      setRow(s => ({...s, enabled: saved.enabled, hour: saved.hour}));
+    },
+    [toast, t],
+  );
+
   // --- Versículo del día -----------------------------------------------
   const handleDailyVerseToggle = useCallback(
     async (value: boolean) => {
@@ -184,11 +215,26 @@ export default function NotificationsSettings() {
         toast.success(
           value ? t.notifications.enabled : t.notifications.disabled,
         );
+      } catch (err) {
+        await showSavedAfterFailure(
+          err,
+          'dailyVerse.toggle',
+          getNotificationPreferences,
+          setDailyVerse,
+        );
       } finally {
         setDailyVerse(s => ({...s, busy: false}));
       }
     },
-    [dailyVerse.busy, dailyVerse.hour, language, selectedVersion.id, t, toast],
+    [
+      dailyVerse.busy,
+      dailyVerse.hour,
+      language,
+      selectedVersion.id,
+      t,
+      toast,
+      showSavedAfterFailure,
+    ],
   );
 
   const handleDailyVerseHourSelect = useCallback(
@@ -208,6 +254,13 @@ export default function NotificationsSettings() {
           // say "activated"; say why it will not arrive.
           if (scheduled) toast.success(t.notifications.enabled);
           else toast.warning(t.notifications.systemPermissionOff);
+        } catch (err) {
+          await showSavedAfterFailure(
+            err,
+            'dailyVerse.hour',
+            getNotificationPreferences,
+            setDailyVerse,
+          );
         } finally {
           setDailyVerse(s => ({...s, busy: false}));
         }
@@ -221,6 +274,7 @@ export default function NotificationsSettings() {
       selectedVersion.id,
       t,
       toast,
+      showSavedAfterFailure,
     ],
   );
 
@@ -246,11 +300,18 @@ export default function NotificationsSettings() {
             ? t.notifications.prayerReminderEnabled
             : t.notifications.prayerReminderDisabled,
         );
+      } catch (err) {
+        await showSavedAfterFailure(
+          err,
+          'prayer.toggle',
+          getPrayerReminderPreferences,
+          setPrayer,
+        );
       } finally {
         setPrayer(s => ({...s, busy: false}));
       }
     },
-    [prayer.busy, prayer.hour, language, t, toast],
+    [prayer.busy, prayer.hour, language, t, toast, showSavedAfterFailure],
   );
 
   const handlePrayerHourSelect = useCallback(
@@ -267,12 +328,27 @@ export default function NotificationsSettings() {
           });
           if (scheduled) toast.success(t.notifications.prayerReminderEnabled);
           else toast.warning(t.notifications.systemPermissionOff);
+        } catch (err) {
+          await showSavedAfterFailure(
+            err,
+            'prayer.hour',
+            getPrayerReminderPreferences,
+            setPrayer,
+          );
         } finally {
           setPrayer(s => ({...s, busy: false}));
         }
       }
     },
-    [prayer.busy, prayer.hour, prayer.enabled, language, t, toast],
+    [
+      prayer.busy,
+      prayer.hour,
+      prayer.enabled,
+      language,
+      t,
+      toast,
+      showSavedAfterFailure,
+    ],
   );
 
   // --- Tiempo en la Palabra (devoción) ------------------------------------
@@ -297,11 +373,18 @@ export default function NotificationsSettings() {
             ? t.notifications.devotionReminderEnabled
             : t.notifications.devotionReminderDisabled,
         );
+      } catch (err) {
+        await showSavedAfterFailure(
+          err,
+          'devotion.toggle',
+          getDevotionReminderPreferences,
+          setDevotion,
+        );
       } finally {
         setDevotion(s => ({...s, busy: false}));
       }
     },
-    [devotion.busy, devotion.hour, language, t, toast],
+    [devotion.busy, devotion.hour, language, t, toast, showSavedAfterFailure],
   );
 
   const handleDevotionHourSelect = useCallback(
@@ -318,12 +401,27 @@ export default function NotificationsSettings() {
           });
           if (scheduled) toast.success(t.notifications.devotionReminderEnabled);
           else toast.warning(t.notifications.systemPermissionOff);
+        } catch (err) {
+          await showSavedAfterFailure(
+            err,
+            'devotion.hour',
+            getDevotionReminderPreferences,
+            setDevotion,
+          );
         } finally {
           setDevotion(s => ({...s, busy: false}));
         }
       }
     },
-    [devotion.busy, devotion.hour, devotion.enabled, language, t, toast],
+    [
+      devotion.busy,
+      devotion.hour,
+      devotion.enabled,
+      language,
+      t,
+      toast,
+      showSavedAfterFailure,
+    ],
   );
 
   // --- Profecía del día ----------------------------------------------------
@@ -348,11 +446,18 @@ export default function NotificationsSettings() {
             ? t.notifications.prophecyReminderEnabled
             : t.notifications.prophecyReminderDisabled,
         );
+      } catch (err) {
+        await showSavedAfterFailure(
+          err,
+          'prophetic.toggle',
+          getPropheticReminderPreferences,
+          setProphetic,
+        );
       } finally {
         setProphetic(s => ({...s, busy: false}));
       }
     },
-    [prophetic.busy, prophetic.hour, language, t, toast],
+    [prophetic.busy, prophetic.hour, language, t, toast, showSavedAfterFailure],
   );
 
   const handlePropheticHourSelect = useCallback(
@@ -369,12 +474,27 @@ export default function NotificationsSettings() {
           });
           if (scheduled) toast.success(t.notifications.prophecyReminderEnabled);
           else toast.warning(t.notifications.systemPermissionOff);
+        } catch (err) {
+          await showSavedAfterFailure(
+            err,
+            'prophetic.hour',
+            getPropheticReminderPreferences,
+            setProphetic,
+          );
         } finally {
           setProphetic(s => ({...s, busy: false}));
         }
       }
     },
-    [prophetic.busy, prophetic.hour, prophetic.enabled, language, t, toast],
+    [
+      prophetic.busy,
+      prophetic.hour,
+      prophetic.enabled,
+      language,
+      t,
+      toast,
+      showSavedAfterFailure,
+    ],
   );
 
   // --- ¿Sabías qué? --------------------------------------------------------
@@ -399,11 +519,18 @@ export default function NotificationsSettings() {
             ? t.notifications.sabiasQueReminderEnabled
             : t.notifications.sabiasQueReminderDisabled,
         );
+      } catch (err) {
+        await showSavedAfterFailure(
+          err,
+          'sabiasQue.toggle',
+          getSabiasQueReminderPreferences,
+          setSabiasQue,
+        );
       } finally {
         setSabiasQue(s => ({...s, busy: false}));
       }
     },
-    [sabiasQue.busy, sabiasQue.hour, language, t, toast],
+    [sabiasQue.busy, sabiasQue.hour, language, t, toast, showSavedAfterFailure],
   );
 
   const handleSabiasQueHourSelect = useCallback(
@@ -421,12 +548,27 @@ export default function NotificationsSettings() {
           if (scheduled)
             toast.success(t.notifications.sabiasQueReminderEnabled);
           else toast.warning(t.notifications.systemPermissionOff);
+        } catch (err) {
+          await showSavedAfterFailure(
+            err,
+            'sabiasQue.hour',
+            getSabiasQueReminderPreferences,
+            setSabiasQue,
+          );
         } finally {
           setSabiasQue(s => ({...s, busy: false}));
         }
       }
     },
-    [sabiasQue.busy, sabiasQue.hour, sabiasQue.enabled, language, t, toast],
+    [
+      sabiasQue.busy,
+      sabiasQue.hour,
+      sabiasQue.enabled,
+      language,
+      t,
+      toast,
+      showSavedAfterFailure,
+    ],
   );
 
   // --- Memorización (mitad recordatorio) -----------------------------------
@@ -451,11 +593,18 @@ export default function NotificationsSettings() {
             ? t.notifications.memoryReminderEnabled
             : t.notifications.memoryReminderDisabled,
         );
+      } catch (err) {
+        await showSavedAfterFailure(
+          err,
+          'memory.toggle',
+          getMemoryReminderPreferences,
+          setMemory,
+        );
       } finally {
         setMemory(s => ({...s, busy: false}));
       }
     },
-    [memory.busy, memory.hour, language, t, toast],
+    [memory.busy, memory.hour, language, t, toast, showSavedAfterFailure],
   );
 
   const handleMemoryHourSelect = useCallback(
@@ -472,12 +621,27 @@ export default function NotificationsSettings() {
           });
           if (scheduled) toast.success(t.notifications.memoryReminderEnabled);
           else toast.warning(t.notifications.systemPermissionOff);
+        } catch (err) {
+          await showSavedAfterFailure(
+            err,
+            'memory.hour',
+            getMemoryReminderPreferences,
+            setMemory,
+          );
         } finally {
           setMemory(s => ({...s, busy: false}));
         }
       }
     },
-    [memory.busy, memory.hour, memory.enabled, language, t, toast],
+    [
+      memory.busy,
+      memory.hour,
+      memory.enabled,
+      language,
+      t,
+      toast,
+      showSavedAfterFailure,
+    ],
   );
 
   const remindersCard = (
