@@ -96,9 +96,12 @@ const initialSleepTimerState: SleepTimerState = {
 // background pause (R9-426) acts. A link that reaches the app while it is
 // open and in front (singleTask → onNewIntent) makes Android pause and resume
 // the activity 6 to 15 ms apart (measured, S206), and React Native turns that
-// into 'background' then 'active'. Above that gap, with margin; below the
-// 50 ms between two verses, so a real background in that gap still leaves
-// the next verse unsaid where timers run.
+// into 'background' then 'active'. Above that gap, with margin. Where timers
+// run in the background (iOS), a real background is not settled at once: one
+// that lands more than ~10 ms after a verse ends lets the 50 ms continuation
+// ask for the next verse, which this delay then cuts 10 to 35 ms later
+// (measured, S206 revA). On Android the timers freeze with the host, so the
+// next verse is not said there.
 const BACKGROUND_SETTLE_MS = 40;
 
 function hasBackgroundLasted(pending: {since: number} | null): boolean {
