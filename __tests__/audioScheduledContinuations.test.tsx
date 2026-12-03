@@ -438,6 +438,9 @@ describe('R9-426 — the gap between two chapters', () => {
     await startChapter(result, 3, 1);
     act(() => speak.mock.calls.at(-1)?.[1].onStart());
     await act(async () => sendAppState('background'));
+    // A real background lasts: back-to-back is the deep link that pauses
+    // (S206), which no longer pauses (audioBackgroundFlicker.test.tsx).
+    await tick(100);
     await act(async () => sendAppState('active'));
     expect(result.current.state.isPaused).toBe(true);
     await act(async () => result.current.play());
