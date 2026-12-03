@@ -1273,3 +1273,126 @@ describe('R9-821 — «Auto» and a second button side by side fit a 411 dp row'
     r.unmount();
   });
 });
+
+// S206 (R9-821 with large text) — measured on the emulator (emu1,
+// Medium_Phone 1080 px = 411 dp, font_scale 1.3, es, free, Juan 3 sounding):
+// «Avance automático» read «Avance / automát…». «Escuchando» kept its whole
+// width (274 px = 104 dp; 82 dp at 1.0) and left «Auto» 83 dp of text for
+// «automático», which at 1.3 asks ~92. A third line would split the word.
+// The fix: with the pair, «Auto»'s label shrinks its font to fit its two
+// lines (adjustsFontSizeToFit, minimumFontScale 0.75). The same width model
+// as above with the labels at 1.3; a label that adjusts its font counts its
+// widest word at its minimum scale. The real check is the emulator's.
+const FONT_SCALE = 1.3;
+type LabelProps = {
+  numberOfLines?: number;
+  adjustsFontSizeToFit?: boolean;
+  minimumFontScale?: number;
+};
+/** The narrowest a button can be at FONT_SCALE with its style and label. */
+const minWidthAt13 = (s: Flat, label: string, text: LabelProps) => {
+  const fit = text.adjustsFontSizeToFit ? (text.minimumFontScale ?? 1) : 1;
+  const words =
+    s.flexShrink && (text.numberOfLines ?? 0) >= 2
+      ? LABEL_DP[label].widestWord
+      : LABEL_DP[label].whole;
+  const w = words * FONT_SCALE * fit;
+  const pad = 2 * (s.paddingHorizontal ?? 0);
+  return s.flexDirection === 'column'
+    ? pad + Math.max(ICON, w)
+    : pad + ICON + (s.gap ?? 0) + w;
+};
+
+describe('R9-821 at font scale 1.3 — no label of the pair is cut', () => {
+  const pairBox = (el: {parent: unknown}) => {
+    let node = el.parent as {props: {style?: unknown}; parent: unknown} | null;
+    while (node) {
+      const s = flat(node);
+      if (s.flexDirection === 'row' && s.gap != null && s.borderRadius == null)
+        return s;
+      node = node.parent as typeof node;
+    }
+    throw new Error('no pair container');
+  };
+  const expectFitsAt13 = (
+    r: Screen,
+    second: {a11y: string; text: string; en: string},
+  ) => {
+    const auto = r.getByLabelText(t.verse.autoPlay);
+    const autoText = r.getByText(t.verse.autoPlay).props as LabelProps;
+    const otherText = r.getByText(second.text).props as LabelProps;
+    const box = pairBox(auto);
+    const autoS = flat(auto);
+    const otherS = flat(r.getByLabelText(second.a11y));
+    for (const [autoLabel, otherLabel] of [
+      [t.verse.autoPlay, second.text],
+      [translations.en.verse.autoPlay, second.en],
+    ]) {
+      const need = Math.round(
+        minWidthAt13(autoS, autoLabel, autoText) +
+          (box.gap ?? 0) +
+          minWidthAt13(otherS, otherLabel, otherText) +
+          2 * (box.marginHorizontal ?? 0),
+      );
+      expect({autoLabel, need, fits: need <= ROW_BETWEEN_NAV}).toEqual({
+        autoLabel,
+        need,
+        fits: true,
+      });
+    }
+    // «Auto»'s label adjusts its font inside its two lines; the other keeps
+    // its one word whole at full size.
+    expect({
+      lines: autoText.numberOfLines,
+      fit: autoText.adjustsFontSizeToFit,
+      min: autoText.minimumFontScale,
+    }).toEqual({lines: 2, fit: true, min: 0.75});
+    expect(otherText.adjustsFontSizeToFit).toBeUndefined();
+  };
+
+  it('free, a chapter bound and starting (the measured case): «Auto» and «Escuchando» fit', async () => {
+    mockPremium = {isPremium: false, isLoading: false};
+    const r = await openJuan3();
+    await queueIn(r, 'starting', JUAN_3, 15, 'chapter');
+    await openImmersive(r);
+    expectFitsAt13(r, {
+      a11y: t.audio.a11y.pause,
+      text: t.audio.immersive.listening,
+      en: translations.en.audio.immersive.listening,
+    });
+    r.unmount();
+  });
+
+  it('premium, a list sounding: «Auto» and «Escuchando» fit', async () => {
+    const r = await openJuan3();
+    await queueIn(r, 'sounding', LIST, 0, 'playlist');
+    await openImmersive(r);
+    expectFitsAt13(r, {
+      a11y: t.audio.a11y.pause,
+      text: t.audio.immersive.listening,
+      en: translations.en.audio.immersive.listening,
+    });
+    r.unmount();
+  });
+
+  it('premium, nothing sounding: «Auto» and «Escuchar» fit', async () => {
+    const r = await openJuan3();
+    await openImmersive(r);
+    expectFitsAt13(r, {
+      a11y: t.audio.immersive.listen,
+      text: t.audio.immersive.listen,
+      en: translations.en.audio.immersive.listen,
+    });
+    r.unmount();
+  });
+
+  it('control: free, nothing sounding: «Auto» alone keeps its font fixed', async () => {
+    mockPremium = {isPremium: false, isLoading: false};
+    const r = await openJuan3();
+    await openImmersive(r);
+    const text = r.getByText(t.verse.autoPlay).props as LabelProps;
+    expect(text.adjustsFontSizeToFit).toBeUndefined();
+    expect(text.minimumFontScale).toBeUndefined();
+    r.unmount();
+  });
+});
