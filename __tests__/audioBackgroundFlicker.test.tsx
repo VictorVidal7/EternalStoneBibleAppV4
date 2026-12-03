@@ -1,0 +1,258 @@
+/**
+ * Regression — the deep link that pauses (S206, measured on the emulator).
+ *
+ * A link (`eternalbible://...`) that reaches the app while it is open and in
+ * front goes to the singleTask MainActivity through onNewIntent: Android
+ * pauses and resumes the activity 6 to 15 ms apart, and React Native emits
+ * AppState 'background' then 'active'. The background pause (R9-426) acted
+ * on the 'background' alone: it cut the verse being read and left the
+ * narration paused, although the app never left the front.
+ *
+ * Fix: a 'background' arms the pause; an 'active' within a short delay, or
+ * with a verse still sounding, disarms it, and a background that lasts
+ * settles it. Android freezes JS
+ * timers while the host is paused, so a real background is also settled by
+ * the engine's own callbacks (onBoundary, onDone) and by a late 'active'.
+ * The real background pause stays as designed (R9-426, R9-654: their tests
+ * in audioScheduledContinuations.test.tsx stay green).
+ *
+ * The REAL provider; only the DB, the version hook and expo-speech are mocked
+ * (Speech.speak and Speech.stop are the spies of what sounds).
+ */
+import React from 'react';
+import {AppState} from 'react-native';
+import {renderHook, act} from '@testing-library/react-native';
+import * as Speech from 'expo-speech';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  AudioPlayerProvider,
+  useAudioPlayer,
+} from '../src/features/audio/context/AudioPlayerContext';
+import type {AudioVerse} from '../src/features/audio/types/audio';
+
+jest.mock('@lib/database', () => ({
+  __esModule: true,
+  default: {
+    initialize: jest.fn(() => Promise.resolve()),
+    getChapter: jest.fn(() => Promise.resolve([])),
+  },
+}));
+jest.mock('@hooks/useBibleVersion', () => {
+  const version = {id: 'RVR1960', language: 'es'};
+  return {
+    useBibleVersion: () => ({selectedVersion: version}),
+    useBibleVersionOptional: () => ({selectedVersion: version}),
+  };
+});
+jest.mock('expo-speech', () => ({
+  speak: jest.fn(),
+  stop: jest.fn(() => Promise.resolve()),
+  getAvailableVoicesAsync: jest.fn(() => Promise.resolve([])),
+}));
+jest.mock('expo-haptics', () => ({
+  ImpactFeedbackStyle: {Light: 'light', Medium: 'medium', Heavy: 'heavy'},
+  NotificationFeedbackType: {
+    Success: 'success',
+    Warning: 'warning',
+    Error: 'error',
+  },
+  impactAsync: jest.fn(() => Promise.resolve()),
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+}));
+
+type Player = {current: ReturnType<typeof useAudioPlayer>};
+
+const chapter3: AudioVerse[] = Array.from({length: 5}, (_, i) => ({
+  book: 'Juan',
+  chapter: 3,
+  verse: i + 1,
+  text: `Juan 3:${i + 1}`,
+}));
+
+const wrapper = ({children}: {children: React.ReactNode}) => (
+  <AudioPlayerProvider>{children}</AudioPlayerProvider>
+);
+
+const speak = Speech.speak as jest.Mock;
+const stop = Speech.stop as jest.Mock;
+const spokenTexts = () => speak.mock.calls.map(call => call[0]);
+const lastUtterance = () => speak.mock.calls.at(-1)?.[1];
+
+async function tick(ms: number) {
+  await act(async () => {
+    jest.advanceTimersByTime(ms);
+  });
+}
+
+/** Juan 3:1 is sounding; the stops of the start itself are forgotten. */
+async function startSounding(result: Player) {
+  await act(async () => result.current.loadChapter(chapter3));
+  await act(async () => result.current.play());
+  act(() => lastUtterance()?.onStart());
+  expect(result.current.state.isPlaying).toBe(true);
+  stop.mockClear();
+}
+
+function sendAppState(next: string) {
+  const handlers = (AppState.addEventListener as jest.Mock).mock.calls
+    .filter(([type]) => type === 'change')
+    .map(([, handler]) => handler as (s: string) => void);
+  expect(handlers.length).toBeGreaterThan(0);
+  handlers.forEach(handler => handler(next));
+}
+
+/** Android: the host is paused, JS timers do not run, the clock does. */
+function clockMovesTimersFrozen(ms: number) {
+  jest.setSystemTime(Date.now() + ms);
+}
+
+beforeEach(async () => {
+  jest.useFakeTimers();
+  jest.clearAllMocks();
+  await AsyncStorage.clear();
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+describe('the deep link that pauses — background then active in a few ms', () => {
+  it('does not cut the verse nor pause, and the narration goes on', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startSounding(result);
+
+    await act(async () => sendAppState('background'));
+    await tick(15);
+    // A word inside the flicker does not settle it either.
+    act(() => lastUtterance()?.onBoundary({charIndex: 5, charLength: 1}));
+    await act(async () => sendAppState('active'));
+    await tick(500);
+
+    expect(stop).not.toHaveBeenCalled();
+    expect(result.current.state.isPlaying).toBe(true);
+    expect(result.current.state.isPaused).toBe(false);
+
+    // The run survived: the end of Juan 3:1 still brings Juan 3:2.
+    await act(async () => {
+      lastUtterance()?.onDone();
+    });
+    await tick(60);
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:2']);
+  });
+
+  // The link's own event and its navigation sit between 'background' and
+  // 'active' in the JS queue (onPause → onNewIntent → onResume): with a busy
+  // JS thread the two handlers run far more than the settle delay apart,
+  // with no timer and no word from the engine in between.
+  it('a busy JS thread between the two (the link navigates): a verse sounding goes on', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startSounding(result);
+
+    await act(async () => sendAppState('background'));
+    clockMovesTimersFrozen(2000);
+    await act(async () => sendAppState('active'));
+    await tick(500);
+
+    expect(stop).not.toHaveBeenCalled();
+    expect(result.current.state.isPlaying).toBe(true);
+    expect(result.current.state.isPaused).toBe(false);
+    await act(async () => {
+      lastUtterance()?.onDone();
+    });
+    await tick(60);
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:2']);
+  });
+
+  it('a flicker, then a real background: the second one still pauses', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startSounding(result);
+
+    await act(async () => sendAppState('background'));
+    await tick(10);
+    await act(async () => sendAppState('active'));
+    await act(async () => sendAppState('background'));
+    await tick(100);
+
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(result.current.state.isPaused).toBe(true);
+    expect(result.current.state.isPlaying).toBe(false);
+  });
+});
+
+describe('a real background still pauses (R9-426 by design)', () => {
+  it('a background that lasts stops the voice and pauses', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startSounding(result);
+
+    await act(async () => sendAppState('background'));
+    await tick(100);
+
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(result.current.state.isPaused).toBe(true);
+    expect(result.current.state.isPlaying).toBe(false);
+
+    // The end of the stopped utterance drives nothing.
+    await act(async () => {
+      lastUtterance()?.onDone();
+    });
+    await tick(200);
+    expect(spokenTexts()).toEqual(['Juan 3:1']);
+  });
+
+  it('timers frozen (Android): the next word settles it', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startSounding(result);
+
+    await act(async () => sendAppState('background'));
+    clockMovesTimersFrozen(300);
+    act(() => lastUtterance()?.onBoundary({charIndex: 5, charLength: 1}));
+
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(result.current.state.isPaused).toBe(true);
+  });
+
+  it('timers frozen (Android): the end of the verse settles it, no next verse', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startSounding(result);
+
+    await act(async () => sendAppState('background'));
+    clockMovesTimersFrozen(5000);
+    await act(async () => {
+      lastUtterance()?.onDone();
+    });
+
+    expect(result.current.state.isPaused).toBe(true);
+    expect(result.current.state.isPlaying).toBe(false);
+    await tick(200);
+    expect(spokenTexts()).toEqual(['Juan 3:1']);
+  });
+
+  it('timers frozen (Android): the return after a long background settles it first', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startSounding(result);
+    await act(async () => {
+      lastUtterance()?.onDone(); // Juan 3:2 is scheduled, its timer frozen
+    });
+
+    await act(async () => sendAppState('background'));
+    clockMovesTimersFrozen(5000);
+    await act(async () => sendAppState('active'));
+
+    expect(result.current.state.isPaused).toBe(true);
+    expect(result.current.state.isPlaying).toBe(false);
+    await tick(200); // the frozen timers run now
+    expect(spokenTexts()).toEqual(['Juan 3:1']);
+  });
+
+  it('unmounting with a background pending leaves no timer behind', async () => {
+    const {result, unmount} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startSounding(result);
+
+    await act(async () => sendAppState('background'));
+    unmount();
+    await tick(100);
+
+    expect(stop).not.toHaveBeenCalled();
+  });
+});

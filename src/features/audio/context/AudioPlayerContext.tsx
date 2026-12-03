@@ -92,6 +92,19 @@ const initialSleepTimerState: SleepTimerState = {
   mode: null,
 };
 
+// The deep link that pauses — how long a 'background' must last before the
+// background pause (R9-426) acts. A link that reaches the app while it is
+// open and in front (singleTask → onNewIntent) makes Android pause and resume
+// the activity 6 to 15 ms apart (measured, S206), and React Native turns that
+// into 'background' then 'active'. Above that gap, with margin; below the
+// 50 ms between two verses, so a real background in that gap still leaves
+// the next verse unsaid where timers run.
+const BACKGROUND_SETTLE_MS = 40;
+
+function hasBackgroundLasted(pending: {since: number} | null): boolean {
+  return !!pending && Date.now() - pending.since >= BACKGROUND_SETTLE_MS;
+}
+
 // R9-604, S167 — `@audio_preferences` can come from a restored file. Valid
 // JSON that is not an object (`null`, a number, a string, an array) is no
 // saved preferences, not an object to read fields from or spread into. Nor is
@@ -227,6 +240,16 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
   // a new direct start has advanced it since: what is paused in the 50 ms gap
   // between two verses used to sound again.
   const playbackRunRef = useRef(0);
+  // The deep link that pauses — a 'background' the background pause has not
+  // acted on yet (see the AppState effect below): when it came, and the
+  // timer that settles it.
+  const backgroundPendingRef = useRef<{
+    since: number;
+    timer: ReturnType<typeof setTimeout>;
+  } | null>(null);
+  // The run whose utterance is sounding now (between its onStart and its
+  // onDone / onStopped / onError); null in the gap between two verses.
+  const speakingRunRef = useRef<number | null>(null);
   // R9-757 — the X's generation. The callers load, then call play() 100-150 ms
   // later from a setTimeout holding the `play` of that render. Each X bumps
   // the generation (ref now, state for the next render), and a `play` from a
@@ -612,6 +635,38 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
 
   // ==================== PLAYBACK CONTROLS ====================
 
+  // The background pause (R9-426), settled: the next verse, if already
+  // scheduled, stays unsaid, and the voice stops. Called by the pending
+  // background's timer, by 'active' after a long background in the gap
+  // between two verses, and by the
+  // engine's own callbacks (onBoundary, onDone) once the background has
+  // lasted (see the AppState effect below).
+  const settleBackgroundPause = useCallback((by: string) => {
+    const pending = backgroundPendingRef.current;
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    backgroundPendingRef.current = null;
+    if (!stateRef.current.isPlaying) return;
+    logger.info('Background pause settled', {
+      by,
+      afterMs: Date.now() - pending.since,
+    });
+    playbackRunRef.current++;
+    const nextState = {
+      ...stateRef.current,
+      isPlaying: false,
+      isPaused: true,
+      isLoading: false,
+    };
+    stateRef.current = nextState;
+    setState(nextState);
+    Speech.stop().catch(err =>
+      logger.warn('Error stopping speech on background', {
+        error: String(err),
+      }),
+    );
+  }, []);
+
   // Speak a verse by index - uses refs to avoid stale closures
   // `run` is passed only by the engine's own continuations; a direct start
   // (play, next, previous, go to) opens a new run, which disowns any
@@ -697,6 +752,7 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
             logger.info('Speech started callback', {index});
             // R9-426 — a start that lands after a pause must not undo it.
             if (!isCurrentRun()) return;
+            speakingRunRef.current = myRun;
             setState(prev => ({
               ...prev,
               isPlaying: true,
@@ -707,6 +763,7 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
           },
           onDone: () => {
             logger.info('Speech finished normally', {index});
+            if (speakingRunRef.current === myRun) speakingRunRef.current = null;
             // Use refs to get fresh values and auto-advance
             const freshState = stateRef.current;
             const freshVerses = versesRef.current;
@@ -716,6 +773,13 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
             // replaced since drives nothing.
             if (!isCurrentRun()) {
               logger.info('Auto-advance skipped (run replaced)');
+              return;
+            }
+
+            // The deep link that pauses — a background that lasted, and whose
+            // timer froze with the host (Android): it settles here.
+            if (hasBackgroundLasted(backgroundPendingRef.current)) {
+              settleBackgroundPause('onDone');
               return;
             }
 
@@ -801,6 +865,7 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
           },
           onStopped: () => {
             logger.info('Speech stopped callback', {index});
+            if (speakingRunRef.current === myRun) speakingRunRef.current = null;
             // R9-798 — the stop of a run already replaced (a load, a re-sync,
             // a skip) lands up to ~1 s late on a slow device: it must not
             // mark the verse started since as stopped. Pause, stop, load and
@@ -817,6 +882,15 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
           // per-word event never re-renders the provider tree. Engines that
           // don't emit boundaries simply never fire this.
           onBoundary: (ev: {charIndex: number; charLength: number}) => {
+            // The deep link that pauses — a background that lasted stops the
+            // voice at the next word, timer or not (see onDone).
+            if (
+              isCurrentRun() &&
+              hasBackgroundLasted(backgroundPendingRef.current)
+            ) {
+              settleBackgroundPause('onBoundary');
+              return;
+            }
             const listeners = boundaryListenersRef.current;
             if (listeners.size === 0 || typeof ev?.charIndex !== 'number') {
               return;
@@ -829,6 +903,7 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
             listeners.forEach(listener => listener(boundary));
           },
           onError: err => {
+            if (speakingRunRef.current === myRun) speakingRunRef.current = null;
             logger.error(
               'Speech synthesis error callback',
               new Error(String(err)),
@@ -857,7 +932,7 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
         });
       }
     },
-    [cancelSleepTimer, safeHaptic],
+    [cancelSleepTimer, safeHaptic, settleBackgroundPause],
   );
 
   /**
@@ -1292,28 +1367,59 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
   // foreground service (Android) + declared background audio (iOS) PLUS
   // restructuring this JS-chained narration into a native-queued player —
   // out of scope here; this only fixes the misleading "still playing" state.
+  //
+  // The deep link that pauses — not every 'background' is the app leaving.
+  // A link that reaches the app while it is open and in front pauses and
+  // resumes the activity a few ms apart, and the pause used to cut the verse
+  // and stay paused. So a 'background' only arms the pause; an 'active'
+  // within BACKGROUND_SETTLE_MS disarms it (the flicker), and a background
+  // that lasts settles it. Settling is not left to the timer alone: Android
+  // freezes JS timers while the host is paused, so in a real background the
+  // timer only fires on return. The engine's own callbacks still reach JS
+  // there, and settle it at the next word (onBoundary) or at the end of the
+  // verse (onDone); a return after a long background in the gap between two
+  // verses settles it first thing. A return with a verse still sounding does
+  // not, whatever the clock says: the link's own event (and the navigation
+  // it runs) sits between 'background' and 'active' in the JS queue and can
+  // take far longer than BACKGROUND_SETTLE_MS, while a real background that
+  // lasted would have been settled by the verse's next word already.
   useEffect(() => {
     const sub = AppState.addEventListener('change', next => {
+      if (next === 'active') {
+        const pending = backgroundPendingRef.current;
+        if (!pending) return;
+        const sounding = speakingRunRef.current === playbackRunRef.current;
+        if (hasBackgroundLasted(pending) && !sounding) {
+          settleBackgroundPause('active');
+          return;
+        }
+        logger.info('Background pause disarmed (back to the front)', {
+          afterMs: Date.now() - pending.since,
+          sounding,
+        });
+        clearTimeout(pending.timer);
+        backgroundPendingRef.current = null;
+        return;
+      }
       if (next !== 'background') return;
       if (!stateRef.current.isPlaying) return;
-      // R9-426 — the next verse, if already scheduled, stays unsaid.
-      playbackRunRef.current++;
-      const nextState = {
-        ...stateRef.current,
-        isPlaying: false,
-        isPaused: true,
-        isLoading: false,
+      if (backgroundPendingRef.current) return;
+      backgroundPendingRef.current = {
+        since: Date.now(),
+        timer: setTimeout(
+          () => settleBackgroundPause('timer'),
+          BACKGROUND_SETTLE_MS,
+        ),
       };
-      stateRef.current = nextState;
-      setState(nextState);
-      Speech.stop().catch(err =>
-        logger.warn('Error stopping speech on background', {
-          error: String(err),
-        }),
-      );
     });
-    return () => sub.remove();
-  }, []);
+    return () => {
+      sub.remove();
+      if (backgroundPendingRef.current) {
+        clearTimeout(backgroundPendingRef.current.timer);
+        backgroundPendingRef.current = null;
+      }
+    };
+  }, [settleBackgroundPause]);
 
   // Cleanup timers on unmount
   useEffect(() => {
