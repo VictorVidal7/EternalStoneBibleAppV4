@@ -2859,10 +2859,16 @@ export class SyncEngine {
    * The same wait as the initial bulk push (`serverSync`), with no deadline
    * either: offline the queue waited already, and the server's snapshot and
    * the ack of a write need the same connection.
+   * R9-126 — and not only for the first snapshot: each time the listener's
+   * view goes back to the cache after the server (a reconnection within the
+   * session), the collection waits again until the server's next snapshot is
+   * applied, for the same reason and with no deadline either (see the
+   * listener in `attachListener`). A flush that had already taken its photo
+   * of the queue asks again before each push.
    * Nothing waits where there is nothing to wait for: a collection with no
    * adapter (an entry goes up by its path, R9-615), or a listener that failed
-   * or could not be attached. Each session waits anew (`stop()` drops the
-   * map).
+   * (it never waits again) or could not be attached. Each session waits anew
+   * (`stop()` drops the map).
    */
   private awaitsServer(collection: string): boolean {
     if (!this.adapters.has(collection)) return false;
@@ -6177,10 +6183,15 @@ export class SyncEngine {
         // its own attempts and backoff: it goes in the next flush.
         if (!this.queue.includes(item)) continue;
         // R9-126 (revS, G8) — nor while its collection waits for the server
-        // again (see `awaitsServer`): the view went back to the cache while
-        // an earlier push of this photo was in flight. Pushed, it landed
-        // over the newer copy of the other device the server had not
-        // delivered yet. It stays queued and goes when the server is back.
+        // (see `awaitsServer`), which it did not when the photo was taken
+        // (`isDue`). Mostly the view went back to the cache while an earlier
+        // push of this photo was in flight: pushed, it landed over the newer
+        // copy of the other device the server had not delivered yet. Or its
+        // adapter was registered during that push, and the new listener has
+        // not applied the server's first snapshot yet (revS2). It stays
+        // queued and goes once that snapshot is applied: the release calls
+        // `flush()` (if this flush is still running then and ends on an
+        // error, with the next one).
         if (this.awaitsServer(item.collection)) continue;
         try {
           // R9-193 — see `pushing`. Cleared by `stop()`, or once answered.
