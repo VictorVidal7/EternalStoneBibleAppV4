@@ -3095,10 +3095,19 @@ export class SyncEngine {
       sync.caughtUp = true;
       void this.flush();
     };
-    // A listener that failed, or was replaced, delivers nothing more: there is
-    // nothing left to wait for. R9-126 — that includes a wait for the server
-    // after the cache, when `done` had already settled with the first one.
+    // A listener that failed, or was replaced, has nothing left to wait for.
+    // R9-126 — that includes a wait for the server after the cache, when
+    // `done` had already settled with the first one. `failed` — and it never
+    // waits again. The SDK delivers nothing more after the error, but a
+    // snapshot can still reach this callback after it (read in the bridge,
+    // not measured on a device: RNFirebase serialises each snapshot apart
+    // and sends the error at once, and JS keeps the subscription). A
+    // `fromCache: true` among those reopened the wait with no `false` left
+    // to close it: what the collection queued from then on stayed there for
+    // the rest of the session (revS2).
+    let failed = false;
     const release = () => {
+      failed = true;
       cached = false;
       caughtUp();
     };
@@ -3209,7 +3218,8 @@ export class SyncEngine {
           // start (the queue is on disk), like a start that only sees the
           // cache. `serverSeen`: the cache a start delivers first is not a
           // drop (with it, the drop after the server went unnoticed: F9).
-          if (sync.serverSeen && !cached) {
+          // `failed`: nor is one that comes after the error (see `release`).
+          if (sync.serverSeen && !cached && !failed) {
             cached = true;
             drops += 1;
             sync.caughtUp = false;

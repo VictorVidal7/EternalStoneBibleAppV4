@@ -18534,6 +18534,155 @@ describe('R9-126 (1) / R9-198 — lo que espera en la cola no sube antes de que 
       });
       engine.stop();
     });
+
+    // revS2, hallazgo 5 — el listener falla y DESPUÉS le llega un snapshot de
+    // la caché. El SDK no entrega nada tras el error; el puente sí puede (por
+    // lectura de RNFirebase, sin medir en el aparato: uno entregado justo
+    // antes del error cruza tarde, y JS no quita la suscripción). Ese `true`
+    // volvía a bajar la espera de un listener del que ya no llega ningún
+    // `false`: lo escrito después quedaba en cola toda la sesión.
+    const trasElFallo = [
+      'con la espera reabierta, y nada después (control: el error suelta)',
+      'con la espera reabierta, y un `true` tardío',
+      'con la espera reabierta, y el eco de lo soltado en caché',
+      'con la cola libre, y un `true` tardío',
+    ] as const;
+    for (const [i, caso] of trasElFallo.entries()) {
+      it(`un listener que falló no vuelve a retener la cola: ${caso}`, async () => {
+        const reabierta = caso.startsWith('con la espera reabierta');
+        const uid = `uid-126-reconexion-fallo-${i}`;
+        const T = Date.now() - HOUR;
+        const {sdk, engine, localStore} = await arrancar(uid, T);
+        if (reabierta) {
+          sdk.caer();
+          localStore.set('doc-c', W_(T));
+          engine.queueWrite('test', 'doc-c', W_(T));
+          await empujar(engine);
+        }
+        const antes = {subidas: subidas(), ...estado(engine)};
+        // El eco de lo que el error suelta lleva el `fromCache` del estado de
+        // `sdkConEstado`: solo en su caso llega «en caché».
+        if (!caso.includes('el eco')) sdk.st.cache = false;
+        coll(uid).__fireError(new Error('unavailable'));
+        await settle(); // sin `__flushForTests()`: el error suelta solo
+        await settle();
+        const trasElError = {subidas: subidas(), ...estado(engine)};
+        if (caso.includes('`true` tardío')) {
+          sdk.crudo(true);
+          await settle();
+        }
+        engine.queueWrite('test', 'doc-e', {value: 'E', updatedAt: T + 9});
+        await settle();
+        await settle();
+        const sola = {subidas: subidas(), ...estado(engine)};
+        red(false);
+        red(true);
+        await empujar(engine);
+
+        // Sin la marca `failed`: E quedaba en cola (`pend` 1), sola y también
+        // con NetInfo fuera y dentro y el flush a mano.
+        const W = reabierta ? ['W'] : [];
+        expect({
+          antes,
+          trasElError,
+          sola,
+          fin: {subidas: subidas(), ...estado(engine)},
+        }).toEqual({
+          antes: reabierta
+            ? {subidas: [], pend: 1, cola: ['test/doc-c=W']}
+            : {subidas: [], pend: 0, cola: []},
+          trasElError: {subidas: W, pend: 0, cola: []},
+          sola: {subidas: [...W, 'E'], pend: 0, cola: []},
+          fin: {subidas: [...W, 'E'], pend: 0, cola: []},
+        });
+        engine.stop();
+      });
+    }
+
+    // La otra entrada al mismo hueco: el listener falla sin haber visto al
+    // servidor, y los tardíos son un `false` (que marca `serverSeen`) y
+    // después un `true`.
+    it('un listener que falló sin haber visto al servidor tampoco: un `false` y un `true` tardíos no retienen la cola', async () => {
+      const uid = 'uid-126-reconexion-fallo-frio';
+      const T = Date.now() - HOUR;
+      await yaSincronizado(uid, T - DAY);
+      const sdk = sdkConEstado(uid);
+      const {engine} = proceso();
+      mockAttachFromCache = true;
+      await engine.start(uid);
+      await settle();
+      mockAttachFromCache = false;
+      engine.queueWrite('test', 'doc-c', W_(T));
+      await empujar(engine);
+      const frio = {subidas: subidas(), ...estado(engine)};
+      coll(uid).__fireError(new Error('unavailable'));
+      await settle();
+      await settle();
+      const trasElError = {subidas: subidas(), ...estado(engine)};
+      sdk.crudo(false);
+      await settle();
+      sdk.crudo(true);
+      await settle();
+      engine.queueWrite('test', 'doc-e', {value: 'E', updatedAt: T + 9});
+      await settle();
+      await settle();
+      const sola = {subidas: subidas(), ...estado(engine)};
+      red(false);
+      red(true);
+      await empujar(engine);
+
+      // Sin la marca: E quedaba en cola.
+      expect({
+        frio,
+        trasElError,
+        sola,
+        fin: {subidas: subidas(), ...estado(engine)},
+      }).toEqual({
+        frio: {subidas: [], pend: 1, cola: ['test/doc-c=W']},
+        trasElError: {subidas: ['W'], pend: 0, cola: []},
+        sola: {subidas: ['W', 'E'], pend: 0, cola: []},
+        fin: {subidas: ['W', 'E'], pend: 0, cola: []},
+      });
+      engine.stop();
+    });
+
+    // Control (pasa también sin la marca; cae si la marca deja de ser del
+    // listener que falló): el listener de la sesión siguiente retiene y
+    // suelta como siempre.
+    it('la marca es del listener que falló: tras stop() y start(), el nuevo retiene con su caché y suelta con su servidor', async () => {
+      const uid = 'uid-126-reconexion-fallo-nuevo';
+      const T = Date.now() - HOUR;
+      const {sdk, engine, localStore} = await arrancar(uid, T);
+      coll(uid).__fireError(new Error('unavailable'));
+      await settle();
+      engine.stop();
+      sdk.nuevaSesion();
+      await engine.start(uid);
+      await settle();
+      mockDocSets.length = 0;
+      sdk.caer();
+      localStore.set('doc-c', W_(T));
+      engine.queueWrite('test', 'doc-c', W_(T));
+      await empujar(engine);
+      red(false);
+      red(true);
+      await empujar(engine);
+      const retenida = {subidas: subidas(), ...estado(engine)};
+      sdk.volver();
+      await settle(); // sin `__flushForTests()`
+      await settle();
+
+      expect({
+        listeners: sdk.st.cbs.length,
+        retenida,
+        fin: {subidas: subidas(), ...estado(engine)},
+      }).toEqual({
+        listeners: 2,
+        retenida: {subidas: [], pend: 1, cola: ['test/doc-c=W']},
+        fin: {subidas: ['W'], pend: 0, cola: []},
+      });
+      engine.stop();
+    });
   });
 });
 
