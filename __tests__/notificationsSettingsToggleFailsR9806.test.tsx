@@ -16,9 +16,11 @@
  * permission as a mutable value, AsyncStorage (the library's own mock, whose
  * methods can be made to reject), bibleDB answering every verse.
  *
- * Every assertion about what the row shows compares it with the service's own
- * getter, read at assertion time: never a literal, so the test follows any
- * change in what the service saves (R9-802 changes how `update*Hour` saves).
+ * What the row shows is compared with the service's own getter, read at
+ * assertion time, so the test follows a change in what the service saves
+ * (R9-802 changes how `update*Hour` saves). A few cases also pin the saved
+ * value itself (`saved.enabled`, `saved.hour`): they guard the scenario (the
+ * failure left what the case says), not the screen.
  */
 import React from 'react';
 import {act, fireEvent, render} from '@testing-library/react-native';
@@ -417,7 +419,8 @@ describe('R9-806 — a switch turned OFF that fails', () => {
 
 describe('R9-806 — an hour change that fails', () => {
   // The handler shows the new hour before the call: if the save fails, the
-  // disk keeps the old hour and the chip must come back to it.
+  // disk keeps the old hour and the chip must come back to it. Every write
+  // fails (multiSet and setItem), whichever one `update*Hour` uses.
   it.each(ROWS)(
     '$type: the save of the new hour fails -> one warning, no success, the chip shows the saved hour',
     async row => {
@@ -427,6 +430,7 @@ describe('R9-806 — an hour change that fails', () => {
       const before = await row.read();
       expect(before.hour).not.toBe(7);
       failStorage('multiSet');
+      failStorage('setItem');
 
       const outcome = fire(utils.getByLabelText('07:00'), 'press');
       await settle();
