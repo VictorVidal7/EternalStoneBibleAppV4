@@ -1102,8 +1102,14 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
                       size={24}
                       color={autoScrollButtonInk}
                     />
+                    {/* R9-821 (S206, emulator, es, font_scale 1.3): in the
+                        pair «automático» outgrew its line and read
+                        «automát…»; the label shrinks its font to fit its
+                        two lines instead. */}
                     <Text
                       numberOfLines={pairedActions ? 2 : undefined}
+                      adjustsFontSizeToFit={pairedActions || undefined}
+                      minimumFontScale={pairedActions ? 0.75 : undefined}
                       style={[
                         styles.actionButtonText,
                         pairedActions && styles.actionButtonPairText,
