@@ -2970,6 +2970,15 @@ cursor - 5 min)`. Con el cursor avanzado (reintento de `R9-257`, marca `'1'`, un
   - **Decidido por Victor al cierre de la 202 (2026-12-02): la reconexión entra en la 203, tras medir.** Se queda en
     `fix/s202-r126-reconexion`; la 203 le da la segunda pasada de revisor (la forma commiteada, con la línea de G8, no
     la tuvo) y mide la compuerta en el emulador; si pasa, se mergea ahí.
+  - **Sesión 203 (sigue abierto: la pieza 3, el push en vuelo al caer, no está cubierta):** la reconexión dentro de la
+    sesión entra con el merge `de7bde25` en `fix/s203-ramas-aparte` (más la ronda de revS2: `881a6642`, un listener que
+    falló no vuelve a retener la cola; `cf0e0253`, cuatro huecos de prueba; `76cffce5`, comentarios). revS2 (Fable):
+    lista para la compuerta, nada bloquea. **Compuerta de emulador** (`detail/S203-emulador-ramas.md` §2; N2 escrito
+    por REST con el OK de Victor): E1 (corte largo: W no sube, N2 gana, «Sincronizado»), E2, E3 (wifi sin internet:
+    con `main` W pisa N2 a los 50 s de volver internet; con el parche, N2), E4 (`true` en línea: vuelve a los 75 ms),
+    E5 (en segundo plano `true` a los 6 s y `false` 2,8 s después de volver) y E6 con nota nueva: PASAN. Una corrida de
+    E6 falló por `R9-810`, de la base (medido con `main` en el aparato). La fila «un `true` en línea sin `false`» no
+    apareció en ninguna medida.
 
 - **`R9-127` (S21, `SyncEngine` / auth) — 🐛 el `skipNextBulkPush` que arma `deleteAccount` anula
   un «Sí, migrar» de la cuenta SIGUIENTE, para siempre.** CONFIRMADO con sonda.
@@ -17601,6 +17610,9 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     `readerHighlightLinkContrast.test.tsx`, «R9-773» (40 superficies, apilada y columnas, control): sin la pieza, el
     enlace y la sigla en sepia, 4,4979; el texto acompañante, sepia 4,32 y niebla 4,42. Revisor L: nada bloquea. En
     vivo: el contraste en pantalla. Detalle: `detail/S200-ola7.md`, dL.
+  - **Sesión 203 (emu2): no se puede provocar con RVR1960 ni con WEB:** ningún versículo de `assets/bible-seed.db`
+    trae «palabra + espacio + dígitos», lo que `linkifyReferences(verse.text)` pide para enlazar. Haría falta un pack
+    que cite referencias con dígitos.
 
 - **`R9-774` (S199, autor dC2 / contenido, «Cristo en este pasaje» con citas no literales — P3) — 🐛 `christConnections`
   tiene 281 fragmentos entre comillas que no son literales en los versículos de su tarjeta, en 167 notas (en inglés:
@@ -17759,6 +17771,10 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     con `font_scale` en `detail/PENDIENTES-EN-VIVO.md`); esa medida decide. Medido por revS2 tras `R9-791` (sonda G):
     con el nuevo tirado y sin red, un conflicto ya contestado vuelve a verse tras reiniciar (visible y recuperable).
     Detalle: `detail/S201-emulador-ola8.md` §4.
+  - **Sesión 203, el dato que faltaba (medido en el AVD, `main`, log temporal en `revive`/`dispose`):** con
+    `font_scale` 1.1 la Activity se recrea (rootTag 11, mismo proceso) y el motor viejo se desmonta (`montados=0`) 113 ms
+    ANTES de que monte el nuevo (`montados=1`): nunca hubo dos motores montados a la vez. Sostiene la opción 0. La
+    edición hecha al recrear no se midió (un toque falló).
 
 - **`R9-782` (S200, revisor Q, segunda pasada / sync, un conflicto resuelto en el motor viejo sigue a la vista en el
   nuevo — P3) — 🐛 con los dos árboles montados y la misma cuenta, resolver un conflicto en el motor viejo sube una
@@ -18087,6 +18103,9 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     oculta que se reusa). **Residuo (a PENDIENTES):** si el temporizador de 100 ms le gana al render, la guarda no
     actúa y el versículo se lee dos veces, igual que la base (revL3, P5); que eso pase en el aparato es por lectura.
     El botón del inmersivo sigue leyendo solo `isPlaying`: `R9-805`. Detalle: `detail/S202-ola9.md` §1, dA y dL3.
+  - **Sesión 203 (emu1, en el aparato):** «Pausar» en la barra y en el mini mientras arranca la voz, y un toque en el
+    arranque pausa: se sostienen. **El residuo, medido:** tocar el botón del mini en el ~1 s entre «Loading new
+    chapter» y «Play button pressed» da dos «Attempting to speak» del mismo versículo a 3 ms; se oye una vez.
 
 - **`R9-799` (S202, autor dA y revisores revA y revA2 / lector inmersivo, la voz de una lista — P3) — 🐛 con una lista
   sonando cuyo versículo está en el capítulo del inmersivo, el inmersivo no sigue a la voz: abierto en 3:16, sigue en
@@ -18218,6 +18237,58 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - `src/lib/offering/offeringService.ts` (~593-600, `linkUser`). Solo con N (un uid que ya tiene alias anónimo). En
     la rama aparte, `66aafed5` corrigió los dos comentarios que lo presentaban como reintento seguro (revD #10).
   - Dinero: decide Victor. Detalle: `detail/S202-ola9.md` §2.1.
+
+- **`R9-810` (S203, autor dS4, H1, y la compuerta E6 en el emulador / sync, el conflicto falso de la ventana de 30 s al
+  arrancar con la caché — P3) — 🐛 una edición hecha aquí sin red a menos de 30 s del sello de la copia del otro que este
+  teléfono ya había aplicado, con el proceso muerto antes de subirla: el arranque en frío entrega primero la caché (esa
+  copia), la rama de la ventana de `applyRemoteChangeNow` la toma como «suya» y registra un conflicto; el servidor trae
+  la copia más nueva del otro (N2), solo refresca «suyo», y el flush sube W igual (un conflicto nunca frena el push,
+  `R9-161`/`R9-199`): la nube queda en W sobre N2.** MEDIDO en jest (dS4: filas A, A2, A3, E, E2, G2, E6, iguales en
+  `e8ff7c85` y en la rama de la reconexión) y en el aparato: la compuerta E6 (rama de la reconexión, nota Juan 3:16)
+  y la misma secuencia con `main` (E6ebase, bundle `e8ff7c85` verificado con un log, nota Juan 3:20: conflicto dos
+  veces, push de W, nube W sobre N2; `detail/S203-emulador-ramas.md` §2). Previo: la reconexión de `R9-126` no
+  participa. La marca que sabía que la copia era del otro
+  (`theirsApplied`) la borra la propia edición (`queueFor`); la copia vuelve porque el piso es cursor − 5 min.
+  - `src/lib/sync/SyncEngine.ts`, rama de la ventana de `applyRemoteChangeNow` (~4241-4281 en la rama).
+  - Solo, no pierde nada visible: W sube y Ajustes muestra un conflicto contra un texto ya pisado. Con el otro
+    escribiendo otra vez y un reinicio sin elegir (`R9-252`), la nube queda en W y el otro con N2 (por lectura).
+  - Dirección medida, no revisada: `dS4-prototipo.patch.txt` (la entrada de la cola lleva el reloj de la copia sobre
+    la que se editó; una entrega con ese reloj, con esa escritura en cola, se ignora). 460/460 y 185/185.
+  - Para la compuerta: cada paso con una nota nueva, o más de 215 s entre el PATCH de un paso y la W del siguiente.
+
+- **`R9-811` (S203, autor dS4, H2 / sync, LWW con el reloj del otro adelantado — P3) — 🐛 con el reloj del otro aparato
+  más de 30 s adelantado, una edición hecha aquí encima de su copia pierde contra esa MISMA copia al reiniciar: LWW la
+  aplica desde la caché y saca la edición de la cola.** MEDIDO en jest (dS4, filas B, C, G; iguales en la base). Es
+  LWW por reloj; lo nuevo es que gana la copia que el usuario ya había editado. Visto en el aparato en E6p2 y E6b
+  (pasaron por esto, no por la espera).
+
+- **`R9-812` (S203, revisor revS2, #6 / sync, el re-flush tras un push fallido — P3) — 🐛 el `fromCache: false` llega con
+  un push de OTRA colección en vuelo y ese push falla: no hay re-flush, y lo retenido por la espera sale con el tick de
+  60 s.** MEDIDO en jest (revS2, S2-falla). Misma clase que la base (un push fallido espera al tick).
+
+- **`R9-813` (S203, revisor revD2, Q3c / dinero, B2 no mira de quién eran los extras — P3) — 🐛 si el aviso del SDK
+  entregara la foto de OTRA cuenta con el SDK en un anónimo mientras el `logIn` está en vuelo, B2 haría el restore
+  silencioso sin compra ni toque, y transferiría.** Por construcción en la sonda de revD2; NO medido en el aparato.
+  Rama `fix/s202-r9135-p1p2` (`bfafbbd5`); el comentario de B2 (`639bcfc3`) lo nombra.
+
+- **`R9-814` (S203, revisores revD y revD2 / dinero, la fila 5: `restoreAfterLogIn` sin el chequeo de `R9-684`, con sus dos
+  puertas por B2 — P3) — 🐛 con N, un restore silencioso que contesta sin el recibo después de que el aviso entregó
+  extras deja los extras apagados hasta el frío siguiente, y otro monto cobra (la quinta fila de revD; la base la tiene
+  con el recibo fresco, `P2f`). B2 le abre dos puertas: `P2a` (el orden de la fila 4 más un otorgamiento del servidor
+  en el segundo del restore) y `P2i`: fila 4 con N: tras el
+  `logIn`, el aviso entrega tarde la foto del anónimo y el restore contesta sin el recibo: la base deja los extras a
+  la vista (prestados, se apagan en el frío siguiente) y un cobro; con B2, apagados, y otro monto cobra.** MEDIDO en la
+  sonda de revD2 (`P2a`, `P2i`; las dos piden N y que el restore conteste sin lo que la tienda tiene).
+  - `src/lib/offering/offeringService.ts`, `restoreAfterLogIn`. La línea de `R9-684` (tomar `extrasAnswers` antes de
+    `restorePurchases()` y descartar con `answeredLater`; 2 líneas, prototipo de revD2 medido y revertido) cierra
+    `F5`, `P2a`, `P2f` y `P2g` sin abrir fila (611/611); `P2i` queda como la base. revD2: no hace falta antes de medir.
+  - Dinero: decide Victor (entra con su prueba, o se acepta). 5b en el AVD (S203) midió P1 y el restore
+    (`anonTenia=true`), no la condición propia de B2, que queda en jest.
+
+- **`R9-815` (S203, emu1 en el emulador / audio, pausar y volver a «Audio» — P3) — 🐛 con Juan 3:6 o más adelante
+  sonando, «Pausar» del lector y otra vez «Audio» arranca en Juan 3:1 («Play button pressed {index:0}») en vez de
+  reanudar.** MEDIDO en el aparato (`S203-sondas-emu1/S203-r798c.logcat.txt`). Visible; sin pérdida de datos. Sin
+  investigar si es diseño.
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,
@@ -18377,6 +18448,16 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Decidido por Victor al cierre de la 202 (2026-12-02): solo el prototipo B2** (3 líneas, la fila 4 en su variante
     anónima) entra a `fix/s202-r9135-p1p2` antes de medir en el AVD; el prototipo A no: la fila 2 queda como residuo
     aceptado (el mismo que hoy en caliente). La fila 1 se acepta (regla de `R9-119`).
+  - **✅ ARREGLADO en la sesión 203** (P1 `46a08bc0` y P2 `557b63cb` de la 202, con su ronda 2 `28807d14`, `90aa5e41`,
+    `04a2d2f2`, `66aafed5`; B2 `bfafbbd5`, la fila 4 en su variante anónima, lo que Victor decidió; la ronda 2 de revD2
+    `5816728b`, `a4ee2ec0`, `639bcfc3`, pruebas y comentarios; merge `e5fb3d00` en `fix/s203-ramas-aparte`; el merge a
+    `main`, con el OK de Victor). revD2 (Fable): cambia una sola fila de las 54 de revD, la 24 (base: dos cobros y
+    extras apagados; B2: un cobro, restore como la cuenta, extras); ningún camino nuevo cobra. **Medido en el AVD con la
+    cuenta de prueba** (`detail/S203-emulador-ramas.md` §3): el hueco (caché de RevenueCat borrado y sin red: P1 lee,
+    cae y no enlaza; el frío siguiente con red enlaza en 1,4 s) y 5b con N en frío (compra de prueba como anónimo con
+    `main`, reembolsada: con P1+B2 el `logIn` vuelve sin extras y el restore silencioso del primer segundo contesta en
+    1,6 s con ellos; el anónimo queda alias de la cuenta; el parpadeo dura 1,7 s). Residuos: las filas 1 y 2, aceptadas
+    por Victor (2026-12-02); la 3, previa; la 5 con sus puertas por B2, `R9-814` (decide Victor); `R9-813`; `R9-809`.
 
 - **`R9-136` (S21, reglas Firestore) — 🐛 cualquiera puede agotar la cuota diaria COMPARTIDA de
   Firestore con una cuenta anónima, y eso le corta el sync a todos.** PLAUSIBLE: medirlo exige

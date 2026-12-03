@@ -51,3 +51,6 @@ de ofrenda en el emulador.
 Desde la 192 (`R9-4`): `firebase.json` tiene la sección `firestore`, así que un `firebase deploy` sin `--only` publica
 también las reglas. Desplegar siempre con `--only` (hosting o functions). Nada del dinero de la ola 3 se publica sin
 mirar la hoja de ofrenda en el emulador con la cuenta de prueba (`R9-135`).
+
+Desde la 203 (`R9-126`): ningún build con la reconexión se publica sin repetir en el AVD de prueba la compuerta
+E1 a E6 de `detail/S203-emulador-ramas.md` §2 (log `[R126]` temporal; cada paso con una nota nueva).

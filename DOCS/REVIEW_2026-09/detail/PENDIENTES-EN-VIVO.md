@@ -581,6 +581,25 @@ aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero el d
   - **Licencias (`R9-753`, si Victor elige A o B):** que el APK release lleve los dos módulos (build nativo).
     (Victor eligió la C en la 200: ver abajo.)
 
+## De la sesión 203 (emulador y ramas aparte)
+
+Detalle: `detail/S203-emulador-ramas.md`. Lo medido sale de esta lista; queda:
+
+- **Sync (`R9-126`, `R9-810`, `R9-811`, `R9-812`):** E4 con un respaldo chico restaurado con cuenta; un `true` en
+  línea sin `false` después (no apareció en E1..E6); E3 puro (cortar el 443 sin pasar por `net=false`: pide root o
+  el firewall del host como administrador); la edición hecha al recrear la Activity con `font_scale` (`R9-761`: el
+  orden de montaje ya está medido); el otro teléfono tras `R9-810` (el mock tiene un solo aparato); una línea de log
+  en `recordConflict` (`local.updatedAt`, `remote.updatedAt`, si el lote venía de caché) separaría `R9-810` de
+  `R9-811` en el aparato. Para repetir la compuerta: cada paso con una nota nueva, o más de 215 s entre el PATCH de un
+  paso y la W del siguiente.
+- **Dinero (`R9-135`, `R9-813`, `R9-814`):** el `logIn` de P1 con la red cortada (revD #6); la condición propia de B2
+  en el aparato (el orden aviso, compra y `logIn`; no se cronometra a mano); `R9-813` (no medido); la fila 6 de P2
+  (pide una cuenta de Google nueva).
+- **UI:** `R9-777` y `R9-765` en pantalla; `R9-774` en inglés (con WEB como versión); `R9-773` (pide un pack que cite
+  referencias con dígitos); `R9-770` con el refresh en vuelo (la medida real es la de jest); `R9-815` (¿diseño?).
+- **Visto y sin entrada:** con WEB, la tarjeta «Continuar escuchando» nombra «Romans 16:25» y la voz va a 14:24 (emu3,
+  por lectura es a propósito); «Atrás» con el inmersivo abierto tarda 1,5 a 3,5 s con audio sonando (emu1).
+
 ## De la sesión 202 (la ola 9)
 
 Detalle: `detail/S202-ola9.md`. Las líneas nuevas salen de «No medible en jest» de cada carril

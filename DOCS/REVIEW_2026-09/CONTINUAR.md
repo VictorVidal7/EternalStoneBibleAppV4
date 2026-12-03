@@ -292,6 +292,15 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     reconexión; A y B2 de dinero; `R9-803`; la palabra encendida del karaoke; `R9-804`, `R9-807`, `R9-808`); una sesión
     de emulador (lo NO medido de la 201 y de la 202 en `detail/PENDIENTES-EN-VIVO.md`, la compuerta E1 a E6 de la
     reconexión si entra, y P1/P2 en el AVD con una compra de prueba y el OK de Victor).
+14. ~~**La 203: el emulador y las dos ramas aparte**~~ Hecha (`detail/S203-emulador-ramas.md`; 2026-12-02): Opus `high`
+    principal; Fable en los autores y revisores de dinero y sync (lo pidió Victor: «lo que convenga con Fable»), Opus
+    en el emulador. Dinero: B2 (`bfafbbd5`) y la ronda de revD2; el hueco y 5b con N en frío pasan en el AVD (compra de
+    prueba reembolsada; parpadeo 1,7 s). Reconexión: la ronda de revS2 (`881a6642` y dos más) y la compuerta E1 a E6
+    pasan; la falla de una corrida de E6 es de la base (`R9-810`, medida con `main`). Unidas en
+    `fix/s203-ramas-aparte` (`e5fb3d00`, `de7bde25`). **Cierra `R9-135`**; 6 nuevos (`R9-810`..`R9-815`, P3). **P1 + P2
+    = 3** (`R9-126`, `R9-136`, `R9-803`); 35 abiertos de 815. El merge a `main` y el push, con el OK de Victor; espera
+    su decisión `R9-814` (la línea de `R9-684`). **Sigue la 204** (la ola 10, Fable principal): `R9-803`, `R9-807`
+    (borrador), `R9-808`, y lo abierto que no pide decisión (`R9-802`, `R9-805`, `R9-806`).
 
 Lo de abajo es el registro de antes.
 
