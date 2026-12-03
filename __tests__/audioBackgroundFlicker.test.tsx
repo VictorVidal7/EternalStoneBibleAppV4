@@ -124,6 +124,8 @@ describe('the deep link that pauses — background then active in a few ms', () 
 
     await act(async () => sendAppState('background'));
     await tick(15);
+    // A word inside the flicker does not settle it either.
+    act(() => lastUtterance()?.onBoundary({charIndex: 5, charLength: 1}));
     await act(async () => sendAppState('active'));
     await tick(500);
 
