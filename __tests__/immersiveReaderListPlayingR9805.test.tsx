@@ -19,6 +19,9 @@
  *
  * S205 (same control, same scaffold): R9-817, the immersive's deferred play
  * after «Escuchar» does not speak a verse twice (its own describe below).
+ * R9-818, another chapter starting when the immersive opens: it follows it
+ * and binds; unbound, any queue sounding gets the pause (two cases mount
+ * ImmersiveReader alone, `directMount`).
  *
  * Lo REAL: the reader screen (its header rendered, its «Inmersivo» button
  * and Modal), ImmersiveReader and AudioPlayerProvider. Lo sustituido:
@@ -28,6 +31,7 @@
  * immersive's 100 ms deferred play and its 3 s timers run only when the test
  * moves the clock): no wait races a real timer.
  */
+import type {ReactElement} from 'react';
 import {act, fireEvent, render} from '@testing-library/react-native';
 import * as Speech from 'expo-speech';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -229,6 +233,7 @@ import {
   useAudioPlayer,
 } from '../src/features/audio/context/AudioPlayerContext';
 import {translations} from '../src/i18n/translations';
+import {ImmersiveReader} from '../src/components/reading/ImmersiveReader';
 import VerseReadingScreen from '../app/(tabs)/verse/[book]/[chapter]';
 
 const t = translations.es;
@@ -241,10 +246,14 @@ function EngineProbe() {
   return null;
 }
 
+// R9-818 (its direct cases): when set, the tree mounts this in place of the
+// reader screen, under the same providers (null: the engine alone).
+let directMount: (() => ReactElement | null) | null = null;
+
 const tree = () => (
   <AudioPlayerProvider>
     <ReaderPreferencesProvider>
-      <VerseReadingScreen />
+      {directMount ? directMount() : <VerseReadingScreen />}
     </ReaderPreferencesProvider>
     <EngineProbe />
   </AudioPlayerProvider>
@@ -394,6 +403,7 @@ beforeEach(async () => {
   mockGetChapter.mockClear();
   mockSpeak.mockClear();
   engine = null;
+  directMount = null;
 });
 afterEach(() => {
   jest.useRealTimers();
@@ -790,4 +800,102 @@ describe('R9-805 — the reference: the reader’s buttons with a list', () => {
     expect(spoken()).toEqual(['rvr 16', 'rvr 1']);
     r.unmount();
   });
+});
+
+// R9-818 — a chapter queue of ANOTHER chapter (Juan 2) being started when
+// the immersive opens from Juan 3: the reader says «Pausar». The immersive
+// opened on Juan 3, unbound, and offered «Escuchar» (its tap replaced the
+// queue with Juan 3), because the opening read `isPlaying` alone (revI,
+// S204). Opened with Juan 2 already sounding it followed it and bound: now
+// starting is the same. And whatever the queue, unbound and sounding or
+// starting, the immersive offers the pause, not «Escuchar».
+const juan2 = (verse: number) => ({
+  book: 'Juan',
+  chapter: 2,
+  verse,
+  text: `j2 ${verse}`,
+});
+const JUAN_2 = Array.from({length: 25}, (_, i) => juan2(i + 1));
+const scrubber = (r: Screen) => r.queryByLabelText(t.audio.scrub.a11yLabel);
+
+describe('R9-818 — another chapter starting when the immersive opens', () => {
+  for (const phase of ['starting', 'sounding'] as const) {
+    it(`Juan 2 ${phase}, opened from Juan 3: the immersive follows it to Juan 2:2 and binds; «Pausar audio», no «Escuchar»; a tap pauses Juan 2`, async () => {
+      const r = await openJuan3();
+      await queueIn(r, phase, JUAN_2, 1, 'chapter');
+      await openImmersive(r);
+
+      expect(readerToolbar(r)).toBe('pause');
+      // On Juan 2:2, bound: the scrubber, not the static «N / 36».
+      expect(r.getAllByText('Juan 2:2').length).toBeGreaterThan(0);
+      expect(scrubber(r)).not.toBeNull();
+      expect(immersiveAt(r)).toBeNull();
+      expect(count(r, t.audio.immersive.listen)).toBe(0);
+      expect(immersivePlayPause(r)).toBe('pause');
+
+      if (phase === 'starting') {
+        // Its onStart lands: still bound, still the pause.
+        act(() => lastCall()[1].onStart());
+        await settle(r);
+        expect(scrubber(r)).not.toBeNull();
+        expect(immersivePlayPause(r)).toBe('pause');
+      }
+
+      pressImmersivePlayPause(r);
+      await settle(r);
+      await runDeferredPlay(r);
+      expect(engine!.state.isPaused).toBe(true);
+      expect(engine!.queueInfo.mode).toBe('chapter');
+      expect(engine!.verses).toHaveLength(25);
+      expect(engineRef()).toBe('Juan 2:2');
+      expect(spoken()).toEqual(['j2 2']);
+      r.unmount();
+    });
+  }
+
+  // The immersive's own condition, mounted alone with the real engine: Juan
+  // 3 on screen, a chapter queue it does not bind to (Juan 2) sounding or
+  // starting. The reader's «Pausar» does not look at the queue; neither
+  // does the immersive any more (it required a list).
+  const JUAN_3_ROWS = Array.from({length: 36}, (_, i) => ({
+    id: i + 1,
+    bookNumber: 43,
+    book: 'Juan',
+    chapter: 3,
+    verse: i + 1,
+    text: `rvr ${i + 1}`,
+    version: 'RVR1960',
+  }));
+  const onClose = jest.fn();
+  for (const phase of ['sounding', 'starting'] as const) {
+    it(`mounted alone, Juan 2 ${phase} and Juan 3 on screen (unbound): «Pausar audio» in place of «Escuchar»; a tap pauses Juan 2, not replaced`, async () => {
+      directMount = () => null;
+      const r = render(tree());
+      await settle(r);
+      await queueIn(r, phase, JUAN_2, 1, 'chapter');
+      directMount = () => (
+        <ImmersiveReader verses={JUAN_3_ROWS} onClose={onClose} />
+      );
+      await settle(r);
+
+      expect(r.getByLabelText(t.verse.closeImmersive)).toBeTruthy();
+      expect(scrubber(r)).toBeNull();
+      expect(immersiveAt(r)).toBe('1 / 36');
+      expect(count(r, t.audio.immersive.listen)).toBe(0);
+      expect(immersivePlayPause(r)).toBe('pause');
+
+      pressImmersivePlayPause(r);
+      await settle(r);
+      await runDeferredPlay(r);
+      expect(engine!.state.isPaused).toBe(true);
+      expect(engine!.queueInfo.mode).toBe('chapter');
+      expect(engine!.verses).toHaveLength(25);
+      expect(engineRef()).toBe('Juan 2:2');
+      expect(spoken()).toEqual(['j2 2']);
+      // Paused: «Escuchar» again (it loads Juan 3), as with a list paused.
+      expect(immersivePlayPause(r)).toBe('none');
+      expect(count(r, t.audio.immersive.listen)).toBe(1);
+      r.unmount();
+    });
+  }
 });

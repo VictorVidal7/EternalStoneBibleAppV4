@@ -301,10 +301,11 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
   // sounds, in this chapter or not (the reader does not look either). Once
   // paused it is «Escuchar» again and loads this chapter, as the reader's
   // «Audio» does. Not bound: the scrubber and the karaoke stay off.
+  // R9-818 — whatever the queue: a chapter (another one, or this one in
+  // rows that do not bind) sounding or starting is not replaced either; the
+  // reader's «Pausar» does not look at the queue.
   const listSounding =
-    !audioBound &&
-    audioQueueInfo?.mode === 'playlist' &&
-    (audioState.isPlaying || audioState.isLoading);
+    !audioBound && (audioState.isPlaying || audioState.isLoading);
   useEffect(() => {
     if (!audioBoundOnceRef.current) return;
     if (!shouldFollowAudioChapter(displayLocation, engineLocation)) return;
@@ -1093,7 +1094,8 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
                     </Text>
                   </TouchableOpacity>
 
-                  {/* Premium, a list sounding (R9-805): pause it. */}
+                  {/* Premium, a list (R9-805) or an unbound chapter
+                      (R9-818) sounding: pause it. */}
                   {isPremium && listSounding && (
                     <TouchableOpacity
                       style={[styles.actionButton, {backgroundColor: accent}]}

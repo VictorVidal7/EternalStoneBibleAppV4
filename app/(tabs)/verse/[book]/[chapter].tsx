@@ -2181,14 +2181,18 @@ export default function VerseReadingScreen() {
 
   // Open Immersive from a MANUAL tap (#7): snapshot wherever the audio engine
   // actually is right now, even if it has silently diverged onto a different
-  // chapter (continuous playback) — see resolveImmersiveOpen.
+  // chapter (continuous playback) — see resolveImmersiveOpen. R9-818: a
+  // verse being STARTED there (speak sent, onStart not back) counts as
+  // playing, as this reader's «Pausar» reads it (R9-798): the immersive
+  // opens on that chapter and binds, as when it already sounds. It read
+  // `isPlaying` alone, opened here unbound and offered «Escuchar».
   function openImmersiveFollowingAudio() {
     setImmersiveOpen(
       resolveImmersiveOpen({
         readerVerses: verses,
         audioEngineVerses,
         audioBoundToReader,
-        audioIsPlaying: audioState.isPlaying,
+        audioIsPlaying: audioState.isPlaying || audioState.isLoading,
         isAudioVisible,
         engineVerseIndex: audioState.currentVerseIndex,
         readerRowIndex: audioReaderRowIndex,
