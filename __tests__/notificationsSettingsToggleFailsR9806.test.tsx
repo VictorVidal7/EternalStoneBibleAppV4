@@ -447,7 +447,7 @@ describe('R9-806 — an hour change that fails', () => {
   );
 
   it.each(ROWS)(
-    '$type: the new hour fails to schedule mid-window -> one warning, no success, the row shows the disk, busy released',
+    '$type: the new hour fails to schedule mid-window -> one warning, no success, the row shows the disk (OFF, R9-816), busy released',
     async row => {
       await mockAsyncStorage.setItem(row.key, 'true');
       const utils = render(<NotificationsSettings />);
@@ -462,15 +462,18 @@ describe('R9-806 — an hour change that fails', () => {
       expect(mockToast.warning.mock.calls).toEqual([[t.enableFailed]]);
       expect(mockToast.success).not.toHaveBeenCalled();
       const saved = await expectRowShowsDisk(utils, row);
+      // R9-816 (S205): the half window is cancelled and the switch saved
+      // OFF, as a failed ON; the new hour stays saved.
+      expect(saved).toEqual({enabled: false, hour: 7});
+      expect(ofType(row.type)).toBe(0);
 
-      // busy was released: another hour goes through and says so.
+      // busy was released: the switch turns ON again, at the saved hour.
       mockFailOnCall = 0;
-      const other = saved.hour === 18 ? '21:00' : '18:00';
-      const second = fire(utils.getByLabelText(other), 'press');
+      const second = fire(utils.getByLabelText(row.label), 'valueChange', true);
       await settle();
       expect(await second).toBe('resolved');
       expect(mockToast.success.mock.calls).toEqual([[row.onToast]]);
-      expect(selectedHours(utils)).toEqual([other]);
+      expect(selectedHours(utils)).toEqual(['07:00']);
       utils.unmount();
     },
   );
