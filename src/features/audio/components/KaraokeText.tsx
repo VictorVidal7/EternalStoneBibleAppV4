@@ -3,7 +3,8 @@
  *
  * The Sprint 75 karaoke lit the word being voiced in the IMMERSIVE reader
  * only; this carries it to the regular chapter screen. Renders a verse's text
- * as three runs (before / spoken word / after), subscribing to the engine's
+ * around the spoken word (before / word / after; the before and after parts
+ * cut where `redLetterSpans` start or end, R9-794), subscribing to the engine's
  * word boundaries ITSELF so per-word events re-render exactly one verse —
  * never the provider, never the whole verses.map (the S75 ref-based fan-out
  * taken one level further).
@@ -37,6 +38,15 @@ interface KaraokeTextProps {
   wordStyle: StyleProp<TextStyle>;
   /** Fallback body while no word is lit (the reader's linkified segments). */
   children?: React.ReactNode;
+  /**
+   * R9-794 — `[start, end)` offsets into `text` (the words of Jesus) painted
+   * with `redLetterStyle` while a word is lit, as `children` paints them
+   * otherwise. The lit word itself keeps the inherited text ink under
+   * `wordStyle`: red on the word's tint fell under 4.5:1 on 24 of the 40
+   * reading surfaces (night 2.95, crepúsculo 2.89); the text ink holds.
+   */
+  redLetterSpans?: ReadonlyArray<readonly [number, number]>;
+  redLetterStyle?: StyleProp<TextStyle>;
 }
 
 export const KaraokeText: React.FC<KaraokeTextProps> = ({
@@ -45,6 +55,8 @@ export const KaraokeText: React.FC<KaraokeTextProps> = ({
   active,
   wordStyle,
   children,
+  redLetterSpans,
+  redLetterStyle,
 }) => {
   const {subscribeToBoundary} = useAudioPlayer();
   const [boundary, setBoundary] = useState<SpeechBoundary | null>(null);
@@ -72,11 +84,31 @@ export const KaraokeText: React.FC<KaraokeTextProps> = ({
   }, [active, boundary, verseIndex, text]);
 
   if (!word) return <>{children ?? text}</>;
+  // `text` from `from` to `to`, cut wherever a red-letter span starts or ends,
+  // each red piece in `redLetterStyle`.
+  const paint = (from: number, to: number): React.ReactNode[] => {
+    const cuts = new Set([from, to]);
+    for (const [s, e] of redLetterSpans ?? []) {
+      if (s > from && s < to) cuts.add(s);
+      if (e > from && e < to) cuts.add(e);
+    }
+    const at = [...cuts].sort((a, b) => a - b);
+    return at.slice(0, -1).map((start, i) => {
+      const piece = text.slice(start, at[i + 1]);
+      return redLetterSpans?.some(([s, e]) => s <= start && start < e) ? (
+        <Text key={start} style={redLetterStyle}>
+          {piece}
+        </Text>
+      ) : (
+        piece
+      );
+    });
+  };
   return (
     <>
-      {text.slice(0, word.start)}
+      {paint(0, word.start)}
       <Text style={wordStyle}>{text.slice(word.start, word.end)}</Text>
-      {text.slice(word.end)}
+      {paint(word.end, text.length)}
     </>
   );
 };

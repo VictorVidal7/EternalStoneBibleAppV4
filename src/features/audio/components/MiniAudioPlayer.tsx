@@ -585,6 +585,9 @@ export const MiniAudioPlayer: React.FC<MiniAudioPlayerProps> = ({
   // Resuming makes the paused-swipe confirmation moot — drop it immediately
   // instead of letting the timeout run out (Sprint 77).
   const showSwipeFlash = pausedSwipeFlash && !state.isPlaying;
+  // R9-798 — the collapsed button: a verse being started reads as playing
+  // (pause icon and label), and `togglePlayPause` pauses it.
+  const playingOrStarting = state.isPlaying || state.isLoading;
   const canGoPrevious = state.currentVerseIndex > 0;
   const canGoNext = state.currentVerseIndex < verses.length - 1;
   // "Up next" peek — only while continuous playback is ON and a next chapter
@@ -658,12 +661,12 @@ export const MiniAudioPlayer: React.FC<MiniAudioPlayerProps> = ({
                   hitSlop={MINI_PLAY_HIT_SLOP}
                   accessibilityRole="button"
                   accessibilityLabel={
-                    state.isPlaying ? t.audio.a11y.pause : t.audio.a11y.play
+                    playingOrStarting ? t.audio.a11y.pause : t.audio.a11y.play
                   }
-                  accessibilityState={{selected: state.isPlaying}}>
+                  accessibilityState={{selected: playingOrStarting}}>
                   <Ionicons
                     name={
-                      state.isPlaying ? AUDIO_ICONS.pause : AUDIO_ICONS.play
+                      playingOrStarting ? AUDIO_ICONS.pause : AUDIO_ICONS.play
                     }
                     size={16}
                     color={colors.onPrimary}

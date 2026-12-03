@@ -40,6 +40,13 @@ const WEB: Version = {
   name: 'WEB',
   abbreviation: 'WEB',
 };
+// A third version (numbered like RVR1960 in this mock), for two switches.
+const KJV: Version = {
+  id: 'KJV',
+  language: 'en',
+  name: 'KJV',
+  abbreviation: 'KJV',
+};
 
 // eslint-disable-next-line no-var
 var mockState: {version: Version; params: {book: string; chapter: string}} = {
@@ -67,11 +74,17 @@ const mockNumbers = (bookId: number, chapter: number, version: string) => {
   );
 };
 // The list's verse count (R9-783): `mockCountGate` holds it back until
-// released; `mockCountFails` makes the read fail.
+// released; `mockCountFails` makes the read fail. R9-797: `mockCountNext`
+// scripts the next reads, one entry each ('fail' throws, 'zero' gives 0, a
+// promise holds that read back), and `mockCountCalls` counts them.
 // eslint-disable-next-line no-var
 var mockCountGate: Promise<void> | null = null;
 // eslint-disable-next-line no-var
 var mockCountFails = false;
+// eslint-disable-next-line no-var
+var mockCountNext: ('fail' | 'zero' | Promise<void>)[] = [];
+// eslint-disable-next-line no-var
+var mockCountCalls = 0;
 const mockGetChapter = jest.fn(
   async (bookId: number, chapter: number, version: string) => {
     const romans = bookId === 45;
@@ -204,8 +217,12 @@ jest.mock('@lib/database', () => ({
     initialize: jest.fn(async () => {}),
     getChapter: (b: number, c: number, v: string) => mockGetChapter(b, c, v),
     getChapterVerseCount: async (b: number, c: number, v: string) => {
+      mockCountCalls++;
+      const step = mockCountNext.shift();
       if (mockCountGate) await mockCountGate;
-      if (mockCountFails) throw new Error('db down');
+      if (step instanceof Promise) await step;
+      if (mockCountFails || step === 'fail') throw new Error('db down');
+      if (step === 'zero') return 0;
       return mockNumbers(b, c, v).length;
     },
     updateReadingProgress: jest.fn(async () => {}),
@@ -331,6 +348,8 @@ beforeEach(async () => {
   mockWebMissing = [];
   mockCountGate = null;
   mockCountFails = false;
+  mockCountNext = [];
+  mockCountCalls = 0;
   mockGetChapter.mockClear();
   mockSpeak.mockClear();
   engine = null;
@@ -692,6 +711,119 @@ describe('R9-771 — the version re-sync leaves a playing list alone', () => {
     expect(engine!.queueInfo).toEqual({mode: 'playlist', label: 'Día 1'});
     expect(engine!.state.contentVersionId).toBe('RVR1960');
     expect(engineRef()).toBe('Juan 3:16');
+    r.unmount();
+  });
+
+  // R9-797: one failed read (or one that gives no count) left the count
+  // unknown until another list, and the plan day of Juan 3 stayed a list: on
+  // the switch the voice went on in RVR1960 under the WEB text. It is read
+  // again once at once, then each time what the reader shows changes; once
+  // it lands, not again (`reads`).
+  it.each([
+    ['fails once (read again at once)', ['fail'] as const, 2],
+    ['fails twice (read again at the switch)', ['fail', 'fail'] as const, 3],
+    [
+      'gives 0 twice (no count; read again at the switch)',
+      ['zero', 'zero'] as const,
+      3,
+    ],
+  ])(
+    'a plan day of Juan 3 whose count %s follows WEB',
+    async (_label, steps, reads) => {
+      const r = await openOn(RVR);
+      mockCountNext = [...steps];
+      await playList(r, run('Juan', 3, 1, 36), 15);
+
+      await switchTo(r, WEB);
+      expect(engine!.state.contentVersionId).toBe('WEB');
+      expect(engine!.queueInfo.mode).toBe('chapter');
+      expect(engineRef()).toBe('John 3:16');
+      expect(engine!.state.isPlaying).toBe(true);
+      expect(mockCountCalls).toBe(reads);
+      r.unmount();
+    },
+  );
+
+  // The read that heals can be the reader ARRIVING at the chapter: Juan 3
+  // queued under a reader of Romanos 16, every read fails until the reader,
+  // already in WEB, goes to Juan 3.
+  it('a plan day of Juan 3 queued under Romanos 16: its count, read again in Juan 3, follows WEB', async () => {
+    mockState.params = {book: 'Romanos', chapter: '16'};
+    const r = await openOn(RVR);
+    mockCountNext = ['fail', 'fail', 'fail'];
+    await playList(r, run('Juan', 3, 1, 36), 15);
+    await switchTo(r, WEB);
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
+    expect(mockCountCalls).toBe(3);
+
+    mockState.params = {book: 'Juan', chapter: '3'};
+    await switchTo(r, WEB);
+    expect(engine!.state.contentVersionId).toBe('WEB');
+    expect(engineRef()).toBe('John 3:16');
+    r.unmount();
+  });
+
+  // No loop: a read that always fails is read once more at once and once per
+  // switch, and the list stays the list.
+  it('a count that always fails: once at once, once per switch, and the list stays', async () => {
+    mockCountFails = true;
+    const r = await openOn(RVR);
+    await playList(r, run('Juan', 3, 1, 36), 15);
+    expect(mockCountCalls).toBe(2);
+    await switchTo(r, WEB);
+    await switchTo(r, RVR);
+    await switchTo(r, WEB);
+    await settle(r);
+    expect(mockCountCalls).toBe(5);
+    expect(engine!.queueInfo).toEqual({mode: 'playlist', label: 'Día 1'});
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
+    r.unmount();
+  });
+
+  // The a0c491cd guard holds for the retry too: the read again of the list
+  // before (Romanos 16) lands after the next list's own (Juan 3, 36).
+  it('a late retry of the list before does not overwrite the next one', async () => {
+    const r = await openOn(RVR);
+    let release = () => {};
+    const held = new Promise<void>(res => {
+      release = res;
+    });
+    mockCountNext = ['fail', held];
+    await playList(r, run('Romanos', 16, 1, 27), 0);
+    expect(mockCountCalls).toBe(2);
+    await playList(r, run('Juan', 3, 1, 36), 15);
+    release();
+    await settle(r);
+
+    await switchTo(r, WEB);
+    expect(engine!.state.contentVersionId).toBe('WEB');
+    expect(engineRef()).toBe('John 3:16');
+    r.unmount();
+  });
+
+  // Only a read that is still current marks its key as counted (revisor
+  // revL, S202, P9): the read at WEB is held and will succeed, the switch to
+  // KJV cancels it and its own read fails. When the held one lands it must
+  // not mark the key, or the next switch never reads again and the plan day
+  // stays the RVR1960 list for good (their mutation M7).
+  it('a cancelled read that succeeds does not mark the count as landed', async () => {
+    const r = await openOn(RVR);
+    let release = () => {};
+    const held = new Promise<void>(res => {
+      release = res;
+    });
+    mockCountNext = ['fail', 'fail', held, 'fail'];
+    await playList(r, run('Juan', 3, 1, 36), 15);
+    await switchTo(r, WEB);
+    await switchTo(r, KJV);
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
+    release();
+    await settle(r);
+
+    await switchTo(r, WEB);
+    expect(engine!.state.contentVersionId).toBe('WEB');
+    expect(engine!.queueInfo.mode).toBe('chapter');
+    expect(engineRef()).toBe('John 3:16');
     r.unmount();
   });
 });

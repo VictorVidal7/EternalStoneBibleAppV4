@@ -1614,34 +1614,55 @@ export default function VerseReadingScreen() {
     }
     return `${at.bookId}/${at.chapter}/${audioState.contentVersionId}`;
   }, [audioQueueInfo, audioState.contentVersionId, audioEngineVerses]);
+  // `count: null`: the read failed or gave no count (unknown: a list).
   const [listChapterCount, setListChapterCount] = useState<{
     key: string;
-    count: number;
+    count: number | null;
   } | null>(null);
+  // R9-797 — an unknown count is read again, once at once and then each time
+  // what the reader shows changes (a version switch is when the re-sync asks
+  // `isWholeChapterList`); without it one failed read left a plan day of this
+  // chapter as a list for good: its voice stayed in the old version under the
+  // new text. No timer, and no loop: a failure while the reader shows the
+  // same thing does not change this key.
+  const listCountRetry =
+    listChapterCount?.key === listChapterKey && listChapterCount.count === null
+      ? `${displayedLocation?.bookId}/${chapterNum}/${selectedVersion.id}`
+      : null;
+  // The key whose count landed (as the state): a retry flipping back to null
+  // on success does not read it again.
+  const listCountLandedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!listChapterKey) return;
+    if (!listChapterKey || listCountLandedRef.current === listChapterKey) {
+      return;
+    }
     let cancelled = false;
     const [bookId, chapter, ...version] = listChapterKey.split('/');
     void (async () => {
+      let count: number | null = null;
       try {
         await bibleDB.initialize();
-        const count = await bibleDB.getChapterVerseCount(
+        const read = await bibleDB.getChapterVerseCount(
           Number(bookId),
           Number(chapter),
           version.join('/'),
         );
-        if (!cancelled) setListChapterCount({key: listChapterKey, count});
+        if (Number.isInteger(read) && read > 0) count = read;
       } catch {
-        // Unknown: the list stays a list.
+        // Unknown: the list stays a list until the retry above.
+      }
+      if (!cancelled) {
+        listCountLandedRef.current = count === null ? null : listChapterKey;
+        setListChapterCount({key: listChapterKey, count});
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [listChapterKey]);
+  }, [listChapterKey, listCountRetry]);
   const listSourceCount =
     listChapterCount && listChapterCount.key === listChapterKey
-      ? listChapterCount.count
+      ? (listChapterCount.count ?? undefined)
       : undefined;
   // R9-772 — what the reader shows (`displayKey` below) that has not landed
   // yet, and the last one seen (null at mount: a mount lands too).
@@ -1652,17 +1673,66 @@ export default function VerseReadingScreen() {
   const liveAudioRef = useRef({
     engineVerses: audioEngineVerses,
     isPlaying: audioState.isPlaying,
+    isLoading: audioState.isLoading,
+    isPaused: audioState.isPaused,
     isVisible: isAudioVisible,
     versionId: selectedVersion.id,
   });
+  // R9-798 (W1) — the play deferred after a load (100 ms, so loadChapter's
+  // refs settle and play() reads the seeked index). In that window the user
+  // can already tap play (the mini) or play and pause: the deferred play then
+  // restarted the verse already starting, or woke the pause. Once the reader
+  // has rendered the engine holding `queue` (`seen`), it plays only if the
+  // engine still holds it untouched: not playing, not starting, not paused.
+  // Not yet rendered, nothing here can tell, so it plays (as it always did).
+  // One at a time (a second load replaces it: RVR1960 → WEB → KJV) and
+  // cleared at unmount.
+  const deferredPlayRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const deferredQueueRef = useRef<{
+    queue: AudioVerse[];
+    seen: boolean;
+  } | null>(null);
   useEffect(() => {
     liveAudioRef.current = {
       engineVerses: audioEngineVerses,
       isPlaying: audioState.isPlaying,
+      isLoading: audioState.isLoading,
+      isPaused: audioState.isPaused,
       isVisible: isAudioVisible,
       versionId: selectedVersion.id,
     };
+    const pending = deferredQueueRef.current;
+    if (pending && pending.queue === audioEngineVerses) pending.seen = true;
   });
+  useEffect(
+    () => () => {
+      if (deferredPlayRef.current) clearTimeout(deferredPlayRef.current);
+    },
+    [],
+  );
+  const deferPlay = useCallback(
+    (queue: AudioVerse[]) => {
+      if (deferredPlayRef.current) clearTimeout(deferredPlayRef.current);
+      deferredQueueRef.current = {queue, seen: false};
+      deferredPlayRef.current = setTimeout(() => {
+        const pending = deferredQueueRef.current;
+        deferredPlayRef.current = null;
+        deferredQueueRef.current = null;
+        const live = liveAudioRef.current;
+        if (
+          pending?.seen &&
+          (live.engineVerses !== queue ||
+            live.isPlaying ||
+            live.isLoading ||
+            live.isPaused)
+        ) {
+          return;
+        }
+        play();
+      }, 100);
+    },
+    [play],
+  );
   // Unmounted, the live ref above stops updating: the late load must not
   // act on it (a list loaded meanwhile would be replaced).
   const readerMountedRef = useRef(true);
@@ -1744,7 +1814,13 @@ export default function VerseReadingScreen() {
     if (audioVersionResyncRef.current === syncKey) return;
     audioVersionResyncRef.current = syncKey;
 
-    const wasPlaying = audioState.isPlaying;
+    // Playing for the re-sync (R9-798): sounding, starting (`isLoading`, as
+    // the toggle reads it) or with a deferred play still to come (a re-sync
+    // right after «Escuchar» or after another re-sync: RVR1960 → WEB → KJV).
+    const wasPlaying =
+      audioState.isPlaying ||
+      audioState.isLoading ||
+      deferredPlayRef.current !== null;
     const newAudioVerses = toAudioVerses(verses);
     // Keep the verse NUMBER being spoken, not its index (R9-746): the engine
     // still holds the old version's verses, and the new one may number the
@@ -1770,9 +1846,7 @@ export default function VerseReadingScreen() {
       if (index > 0) goToVerse(index);
       // Resume in place only if it was actually narrating; a paused queue
       // stays paused at the same verse, now ready to resume in the new version.
-      if (playing) {
-        setTimeout(() => play(), 100);
-      }
+      if (playing) deferPlay(queue);
     };
     // The spoken verse is in ANOTHER chapter of the new version (R9-772: the
     // doxology, RVR1960 16:25 is WEB 14:24): load that chapter. The latch
@@ -1805,8 +1879,10 @@ export default function VerseReadingScreen() {
           audioVersionResyncRef.current = null;
           return;
         }
-        if (target) resync(target.verses, target.index, live.isPlaying);
-        else resync(newAudioVerses, resumeIndex, live.isPlaying);
+        const playingNow =
+          live.isPlaying || live.isLoading || deferredPlayRef.current !== null;
+        if (target) resync(target.verses, target.index, playingNow);
+        else resync(newAudioVerses, resumeIndex, playingNow);
       });
       return;
     }
@@ -1819,6 +1895,7 @@ export default function VerseReadingScreen() {
     selectedVersion.id,
     audioState.contentVersionId,
     audioState.isPlaying,
+    audioState.isLoading,
     audioState.currentVerseIndex,
     audioEngineVerses,
     audioQueueInfo,
@@ -1827,7 +1904,7 @@ export default function VerseReadingScreen() {
     displayedLocation?.bookId,
     loadAudioChapter,
     goToVerse,
-    play,
+    deferPlay,
   ]);
 
   // Focus mode + audio (Sprint 81): while the engine voices THIS chapter, the
@@ -2155,9 +2232,10 @@ export default function VerseReadingScreen() {
     const startIndex = verses.findIndex(v => v.verse === firstSelectedVerse);
     if (startIndex < 0) return;
     haptics.press();
-    loadAudioChapter(toAudioVerses(verses));
+    const queue = toAudioVerses(verses);
+    loadAudioChapter(queue);
     goToVerse(startIndex);
-    setTimeout(() => play(), 100);
+    deferPlay(queue);
     if (readerPrefs.autoImmersiveOnListen)
       openImmersiveOnThisChapter(startIndex);
     clearSelection();
@@ -2462,9 +2540,8 @@ export default function VerseReadingScreen() {
 
     // Small delay before playing to ensure loading is complete in context
     // (and that the resume index has propagated to the player's state ref).
-    setTimeout(() => {
-      play();
-    }, 100);
+    // R9-798 (W1): not over a tap in that window (`deferPlay`).
+    deferPlay(queue);
 
     // Opt-in "auto-immersive on listen" (Sprint 77): opening the immersive
     // right as audio starts also BINDS it to the engine before the first ∞
@@ -2538,6 +2615,14 @@ export default function VerseReadingScreen() {
     );
   }
 
+  // R9-798 — the reader's play/pause buttons (header and toolbar) read a
+  // verse being started (speak sent, onStart not back: ~1-2 s on a slow TTS)
+  // as playing, like the mini player: «Pausar» (`t.verse.pause`), and a tap
+  // pauses. They said «Audio» (`t.verse.audio`) meanwhile, against the
+  // mini's «Pausar audio», and a tap
+  // reloaded the chapter and spoke the same verse again.
+  const audioPlayingOrStarting = audioState.isPlaying || audioState.isLoading;
+
   return (
     <>
       {readerStatusBar}
@@ -2550,7 +2635,7 @@ export default function VerseReadingScreen() {
             <View style={styles.headerButtons}>
               <TouchableOpacity
                 onPress={() => {
-                  if (audioState.isPlaying) {
+                  if (audioPlayingOrStarting) {
                     pause();
                   } else {
                     startAudioPlayback();
@@ -2558,16 +2643,16 @@ export default function VerseReadingScreen() {
                 }}
                 style={[
                   styles.headerButton,
-                  audioState.isPlaying && {
+                  audioPlayingOrStarting && {
                     backgroundColor: staticColors.glassWhite20,
                   },
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel={
-                  audioState.isPlaying ? t.verse.pause : t.verse.audio
+                  audioPlayingOrStarting ? t.verse.pause : t.verse.audio
                 }>
                 <Ionicons
-                  name={audioState.isPlaying ? 'pause' : 'play'}
+                  name={audioPlayingOrStarting ? 'pause' : 'play'}
                   size={24}
                   color="#FFFFFF"
                 />
@@ -2706,22 +2791,22 @@ export default function VerseReadingScreen() {
           <TouchableOpacity
             style={[
               styles.toolbarButton,
-              audioState.isPlaying && {
+              audioPlayingOrStarting && {
                 backgroundColor: effectiveColors.primary + '20',
               },
             ]}
             onPress={() => {
-              if (audioState.isPlaying) {
+              if (audioPlayingOrStarting) {
                 pause();
               } else {
                 startAudioPlayback();
               }
             }}>
             <Ionicons
-              name={audioState.isPlaying ? 'pause' : 'play'}
+              name={audioPlayingOrStarting ? 'pause' : 'play'}
               size={22}
               color={
-                audioState.isPlaying
+                audioPlayingOrStarting
                   ? effectiveColors.primary
                   : effectiveColors.text
               }
@@ -2731,7 +2816,7 @@ export default function VerseReadingScreen() {
                 styles.toolbarButtonText,
                 {color: effectiveColors.textSecondary},
               ]}>
-              {audioState.isPlaying ? t.verse.pause : t.verse.audio}
+              {audioPlayingOrStarting ? t.verse.pause : t.verse.audio}
             </Text>
           </TouchableOpacity>
 
@@ -3076,6 +3161,19 @@ export default function VerseReadingScreen() {
               const isBeingRead =
                 audioState.isPlaying && audioReaderRowIndex === index;
               const userHighlight = verseHighlights.get(verse.verse);
+              // The words of Jesus in this verse (red-letter versions, with
+              // «Palabras de Cristo» on): the body below and, with a word
+              // lit, the karaoke (R9-794) paint the same spans red.
+              const redLetterSpans =
+                readerPrefs.redLetterWords &&
+                hasRedLetterData(selectedVersion.id)
+                  ? getRedLetterSpans(
+                      selectedVersion.id,
+                      verse.bookNumber,
+                      chapterNum,
+                      verse.verse,
+                    )
+                  : undefined;
 
               // Right-edge anti-clip reserve, derived SOLELY from fontSize so the
               // now-playing and idle verse measure identically (no playback
@@ -3439,13 +3537,25 @@ export default function VerseReadingScreen() {
                         sits under the verse's `text` ink, 4.5:1 or more) and
                         is underlined too: on light reading grounds the tint
                         barely differs from the row (1.22:1 «system» light,
-                        1.44 to 1.47 paper, sepia, musgo). */}
+                        1.44 to 1.47 paper, sepia, musgo).
+                        R9-794 — with a word lit the words of Jesus stay red
+                        (the same spans as the body below); the lit word
+                        itself keeps the row's own ink, `text`, or
+                        `onHighlight` over a user highlight (red on the
+                        word's tint fell under 4.5:1 on 24 of 40 surfaces).
+                        Over a user highlight no span goes red here: the row
+                        keeps `onHighlight`, as before R9-794 (red on a
+                        swatch measured 1.07 to 2.63:1 on the dark themes). */}
                       <KaraokeText
                         text={verse.text}
                         verseIndex={
                           isBeingRead ? audioState.currentVerseIndex : index
                         }
                         active={isBeingRead}
+                        redLetterSpans={
+                          userHighlight ? undefined : redLetterSpans
+                        }
+                        redLetterStyle={{color: effectiveColors.redLetter}}
                         wordStyle={
                           userHighlight
                             ? styles.karaokeWordOverHighlight
@@ -3468,16 +3578,6 @@ export default function VerseReadingScreen() {
                           own rule), so only the non-link runs ever paint red. */}
                         {(() => {
                           const segments = linkifyReferences(verse.text);
-                          const redLetterSpans =
-                            readerPrefs.redLetterWords &&
-                            hasRedLetterData(selectedVersion.id)
-                              ? getRedLetterSpans(
-                                  selectedVersion.id,
-                                  verse.bookNumber,
-                                  chapterNum,
-                                  verse.verse,
-                                )
-                              : undefined;
                           if (
                             segments.length === 1 &&
                             !segments[0].ref &&

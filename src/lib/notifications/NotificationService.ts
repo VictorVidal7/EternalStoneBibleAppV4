@@ -361,18 +361,32 @@ function cancelInQueueIfOff(type: string, enabledKey: string): Promise<void> {
 /**
  * R9-787 (S201) — the ON's schedule, run inside its type's queue task. If it
  * throws half-way, the reminders it already scheduled are cancelled before
- * the error goes on: the switch stays OFF (nothing is saved) and nothing of
- * this type may fire. schedule*Now cancels the type first, so at that point
- * the type holds only what this attempt scheduled.
+ * the error goes on: nothing of this type may fire. schedule*Now cancels the
+ * type first, so at that point the type holds only what this attempt
+ * scheduled (an earlier window is already gone).
+ * R9-795 (S202) — the switch is then saved OFF, so it matches what is
+ * scheduled: a repeated ON (the switch already saved ON: a screen remounted
+ * with an ON in flight, or whose read failed) left ON with nothing scheduled,
+ * and the next refresh brought the window back with the screen showing OFF.
+ * A failed write of OFF is swallowed; the caller still sees the first error.
+ * R9-796 (S202) — the ON's save of ON runs inside the same try: a save that
+ * failed after a whole window was scheduled left that window with the switch
+ * not saved ON, until the next refresh.
  */
 async function scheduleOrCancelOnFailure(
   type: string,
-  schedule: () => Promise<number>,
+  enabledKey: string,
+  scheduleAndSave: () => Promise<void>,
 ): Promise<void> {
   try {
-    await schedule();
+    await scheduleAndSave();
   } catch (err) {
     await cancelNotificationsByType(type);
+    try {
+      await AsyncStorage.setItem(enabledKey, 'false');
+    } catch {
+      // The switch keeps its old value; the next refresh follows it.
+    }
     throw err;
   }
 }
@@ -484,14 +498,20 @@ export async function setDailyVerseEnabled(
     const granted = await requestNotificationPermission();
     if (!granted) return false;
     // R9-770 (S200): ON is saved INSIDE the type's queue, right after its
-    // schedule (a failed schedule saves nothing and, R9-787, cancels what it
-    // had scheduled of this type). A refresh task queued behind it starts
-    // only once ON is stored: it reads ON, never a stale OFF.
+    // schedule. If the schedule or (R9-796) the save fails, it cancels this
+    // type (R9-787) and saves OFF (R9-795); if that write of OFF fails too,
+    // the switch keeps its old value (ON after an earlier ON). A refresh task
+    // queued behind it starts only once ON is stored: it reads ON, never a
+    // stale OFF.
     await serializeByType(DAILY_VERSE_TYPE, async () => {
-      await scheduleOrCancelOnFailure(DAILY_VERSE_TYPE, () =>
-        scheduleDailyVerseNotificationsNow(opts),
+      await scheduleOrCancelOnFailure(
+        DAILY_VERSE_TYPE,
+        ENABLED_KEY,
+        async () => {
+          await scheduleDailyVerseNotificationsNow(opts);
+          await savePreferences({enabled, hour: opts.hour});
+        },
       );
-      await savePreferences({enabled, hour: opts.hour});
     });
   } else {
     // R9-744 (S199, dN3): OFF is saved BEFORE the cancel is queued. A
@@ -651,10 +671,14 @@ export async function setMemoryReminderEnabled(
     if (!granted) return false;
     // R9-770 (S200): ON saved inside the queue (see setDailyVerseEnabled).
     await serializeByType(MEMORY_REMINDER_TYPE, async () => {
-      await scheduleOrCancelOnFailure(MEMORY_REMINDER_TYPE, () =>
-        scheduleMemoryRemindersNow(opts),
+      await scheduleOrCancelOnFailure(
+        MEMORY_REMINDER_TYPE,
+        MEMORY_ENABLED_KEY,
+        async () => {
+          await scheduleMemoryRemindersNow(opts);
+          await saveMemoryReminderPreferences({enabled, hour: opts.hour});
+        },
       );
-      await saveMemoryReminderPreferences({enabled, hour: opts.hour});
     });
   } else {
     // R9-744 (S199, dN3): OFF is saved BEFORE the cancel is queued. A
@@ -806,10 +830,14 @@ export async function setPrayerReminderEnabled(
     if (!granted) return false;
     // R9-770 (S200): ON saved inside the queue (see setDailyVerseEnabled).
     await serializeByType(PRAYER_REMINDER_TYPE, async () => {
-      await scheduleOrCancelOnFailure(PRAYER_REMINDER_TYPE, () =>
-        schedulePrayerRemindersNow(opts),
+      await scheduleOrCancelOnFailure(
+        PRAYER_REMINDER_TYPE,
+        PRAYER_ENABLED_KEY,
+        async () => {
+          await schedulePrayerRemindersNow(opts);
+          await savePrayerReminderPreferences({enabled, hour: opts.hour});
+        },
       );
-      await savePrayerReminderPreferences({enabled, hour: opts.hour});
     });
   } else {
     // R9-744 (S199, dN3): OFF is saved BEFORE the cancel is queued. A
@@ -962,10 +990,14 @@ export async function setDevotionReminderEnabled(
     if (!granted) return false;
     // R9-770 (S200): ON saved inside the queue (see setDailyVerseEnabled).
     await serializeByType(DEVOTION_REMINDER_TYPE, async () => {
-      await scheduleOrCancelOnFailure(DEVOTION_REMINDER_TYPE, () =>
-        scheduleDevotionRemindersNow(opts),
+      await scheduleOrCancelOnFailure(
+        DEVOTION_REMINDER_TYPE,
+        DEVOTION_ENABLED_KEY,
+        async () => {
+          await scheduleDevotionRemindersNow(opts);
+          await saveDevotionReminderPreferences({enabled, hour: opts.hour});
+        },
       );
-      await saveDevotionReminderPreferences({enabled, hour: opts.hour});
     });
   } else {
     // R9-744 (S199, dN3): OFF is saved BEFORE the cancel is queued. A
@@ -1135,10 +1167,14 @@ export async function setPropheticReminderEnabled(
     if (!granted) return false;
     // R9-770 (S200): ON saved inside the queue (see setDailyVerseEnabled).
     await serializeByType(PROPHECY_REMINDER_TYPE, async () => {
-      await scheduleOrCancelOnFailure(PROPHECY_REMINDER_TYPE, () =>
-        schedulePropheticRemindersNow(opts),
+      await scheduleOrCancelOnFailure(
+        PROPHECY_REMINDER_TYPE,
+        PROPHECY_ENABLED_KEY,
+        async () => {
+          await schedulePropheticRemindersNow(opts);
+          await savePropheticReminderPreferences({enabled, hour: opts.hour});
+        },
       );
-      await savePropheticReminderPreferences({enabled, hour: opts.hour});
     });
   } else {
     // R9-744 (S199, dN3): OFF is saved BEFORE the cancel is queued. A
@@ -1307,10 +1343,14 @@ export async function setSabiasQueReminderEnabled(
     if (!granted) return false;
     // R9-770 (S200): ON saved inside the queue (see setDailyVerseEnabled).
     await serializeByType(SABIAS_QUE_REMINDER_TYPE, async () => {
-      await scheduleOrCancelOnFailure(SABIAS_QUE_REMINDER_TYPE, () =>
-        scheduleSabiasQueRemindersNow(opts),
+      await scheduleOrCancelOnFailure(
+        SABIAS_QUE_REMINDER_TYPE,
+        SABIAS_QUE_ENABLED_KEY,
+        async () => {
+          await scheduleSabiasQueRemindersNow(opts);
+          await saveSabiasQueReminderPreferences({enabled, hour: opts.hour});
+        },
       );
-      await saveSabiasQueReminderPreferences({enabled, hour: opts.hour});
     });
   } else {
     // R9-744 (S199, dN3): OFF is saved BEFORE the cancel is queued. A
