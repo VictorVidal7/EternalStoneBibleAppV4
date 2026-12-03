@@ -53,6 +53,7 @@ import {
   bibleVersesFromAudio,
   clampVerseIndex,
   chapterLocationFromVerse,
+  sameChapterLocation,
   shouldFollowAudioChapter,
   tokenizeForKaraoke,
   activeTokenIndex,
@@ -125,6 +126,7 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
     pause: audioPause,
     setSuppressed,
     subscribeToBoundary,
+    queueInfo: audioQueueInfo,
   } = useAudioPlayer();
 
   // Internal copy of the chapter on screen. Starts at the host reader's chapter
@@ -259,6 +261,39 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
     () => chapterLocationFromVerse(audioVersesLoaded[0]),
     [audioVersesLoaded],
   );
+
+  // R9-799 — a LIST playing over this chapter ([Juan 3:16, Juan 3:17,
+  // Romanos 8:28] with Juan 3 on screen) is not bound: its rows are not this
+  // chapter's, so the follow above never ran and the immersive stayed on 3:16
+  // while 3:17 sounded. Follow the spoken verse by its NUMBER, only when it
+  // is in this chapter (as the reader's `audioReaderRowIndex`); a verse
+  // elsewhere (Romanos 8:28) leaves the one on screen. Binding, the scrubber
+  // and the karaoke stay off for a list. (`?.`: suites that mock the player
+  // carry no `queueInfo`.)
+  const listRowIndex = useMemo(() => {
+    if (audioBound || audioQueueInfo?.mode !== 'playlist') return -1;
+    const spoken = audioVersesLoaded[boundIndex];
+    if (
+      !sameChapterLocation(displayLocation, chapterLocationFromVerse(spoken))
+    ) {
+      return -1;
+    }
+    return verses.findIndex(v => v.verse === spoken.verse);
+  }, [
+    audioBound,
+    audioQueueInfo,
+    audioVersesLoaded,
+    boundIndex,
+    displayLocation,
+    verses,
+  ]);
+  // With «Auto» on, its reading timer drives the verse (as before R9-799):
+  // the list's voice must not pull it back. Read here, not in the memo, so
+  // turning «Auto» off does not jump at once: the next spoken verse moves it.
+  useEffect(() => {
+    if (autoScroll) return;
+    if (listRowIndex >= 0) setCurrentIndex(listRowIndex);
+  }, [listRowIndex]);
   useEffect(() => {
     if (!audioBoundOnceRef.current) return;
     if (!shouldFollowAudioChapter(displayLocation, engineLocation)) return;

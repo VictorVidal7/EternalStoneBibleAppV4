@@ -110,7 +110,7 @@ export const useVoices = (): UseVoicesReturn => {
     const previewText =
       text ||
       (voice.language.startsWith('es')
-        ? 'Porque de tal manera amo Dios al mundo'
+        ? 'Porque de tal manera amó Dios al mundo'
         : 'For God so loved the world');
 
     await Speech.stop();
