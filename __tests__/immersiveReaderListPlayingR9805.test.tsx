@@ -8,6 +8,15 @@
  * play/pause read `isPlaying` alone, said «Reproducir audio» and a tap spoke
  * the same verse again.
  *
+ * Piece 2 (a list sounding): with a list (Favoritos [Juan 3:16, Juan 3:17,
+ * Romanos 8:28]) sounding or starting, the reader's header and toolbar say
+ * «Pausar» and a tap pauses the list (measured, S204: the «reader» cases
+ * below). The immersive, never bound to a list, offered «Escuchar», and its
+ * tap replaced the list with the chapter (queue `chapter`, 36, Juan 3:16).
+ * Now it says «Pausar audio» and pauses the list. With the list PAUSED both
+ * load the chapter (the reader's «Audio», the immersive's «Escuchar»):
+ * pinned as decided, unchanged.
+ *
  * Lo REAL: the reader screen (its header rendered, its «Inmersivo» button
  * and Modal), ImmersiveReader and AudioPlayerProvider. Lo sustituido:
  * expo-speech (the test delivers onStart), the SQLite layer, premium (a
@@ -272,6 +281,17 @@ const engineRef = () => {
   return v ? `${v.book} ${v.chapter}:${v.verse}` : null;
 };
 
+/** The immersive's static progress, «16 / 36» (null: closed, or bound). */
+const immersiveAt = (r: Screen) => {
+  const progress = r.UNSAFE_root.findAll(
+    x =>
+      String(x.type) === 'Text' &&
+      Array.isArray(x.props.children) &&
+      x.props.children[1] === ' / ',
+  );
+  return progress.length > 0 ? progress[0].props.children.join('') : null;
+};
+
 async function openJuan3() {
   const r = render(tree());
   for (let i = 0; i < 10 && mockGetChapter.mock.calls.length === 0; i++) {
@@ -446,6 +466,179 @@ describe('R9-805 — the immersive play/pause while a verse is being started', (
     expect(spoken()).toEqual(['rvr 16', 'rvr 16']);
     expect(engineRef()).toBe('Juan 3:16');
     expect(engine!.queueInfo.mode).toBe('chapter');
+    r.unmount();
+  });
+});
+
+const rom = {book: 'Romanos', chapter: 8, verse: 28, text: 'rvr 8:28'};
+const LIST = [juan(16), juan(17), rom];
+
+/** The immersive's listen control with a list: «Pausar audio» or «Escuchar». */
+const pressListControl = (r: Screen) =>
+  fireEvent.press(
+    r.queryAllByLabelText(t.audio.a11y.pause)[0] ??
+      r.getByLabelText(t.audio.immersive.listen),
+  );
+/** The list is still the queue, on `ref`, and nothing new was spoken. */
+const expectListIntact = (ref: string, text: string) => {
+  expect(engine!.queueInfo.mode).toBe('playlist');
+  expect(engine!.verses).toHaveLength(3);
+  expect(engineRef()).toBe(ref);
+  expect(spoken()).toEqual([text]);
+};
+
+describe('R9-805 — a list sounding: the immersive pauses it, as the reader does', () => {
+  for (const phase of ['sounding', 'starting'] as const) {
+    it(`the list ${phase}: «Pausar audio» / «Escuchando» in place of «Escuchar»; «Auto» stays; not bound`, async () => {
+      const r = await openJuan3();
+      await queueIn(r, phase, LIST, 0, 'playlist');
+      await openImmersive(r);
+
+      // The reader, behind the immersive, in this same state.
+      expect(readerToolbar(r)).toBe('pause');
+      expect(readerHeader(r)).toBe('pause');
+
+      expect(count(r, t.audio.immersive.listen)).toBe(0);
+      expect(immersivePlayPause(r)).toBe('pause');
+      expect(r.queryAllByText(t.audio.immersive.listening)).toHaveLength(1);
+      // «Auto» (decided in S202, 8def1a8d) is untouched: there, and enabled.
+      const auto = r.getByLabelText(t.verse.autoPlay);
+      expect(auto.props.accessibilityState).toEqual({disabled: false});
+      // Not bound: the static progress, no scrubber.
+      expect(r.queryByLabelText(t.audio.scrub.a11yLabel)).toBeNull();
+      expect(immersiveAt(r)).toBe('16 / 36');
+      r.unmount();
+    });
+
+    it(`the list ${phase}: a tap pauses the LIST (not replaced by the chapter); then «Escuchar» is back`, async () => {
+      const r = await openJuan3();
+      await queueIn(r, phase, LIST, 0, 'playlist');
+      await openImmersive(r);
+
+      pressListControl(r);
+      await settle(r);
+      await runDeferredPlay(r);
+
+      expectListIntact('Juan 3:16', 'rvr 16');
+      expect(engine!.state.isPaused).toBe(true);
+      expect(engine!.state.isPlaying).toBe(false);
+      expect(engine!.state.isLoading).toBe(false);
+      expect(immersivePlayPause(r)).toBe('none');
+      expect(count(r, t.audio.immersive.listen)).toBe(1);
+      expect(readerToolbar(r)).toBe('listen');
+      r.unmount();
+    });
+  }
+
+  // The reader does not look at which chapter the sounding verse is in:
+  // neither does the immersive (a list is never replaced while it sounds).
+  it('the list sounding a verse of ANOTHER chapter (Romanos 8:28): «Pausar audio» too, and a tap pauses it', async () => {
+    const r = await openJuan3();
+    await queueIn(r, 'sounding', LIST, 2, 'playlist');
+    await openImmersive(r);
+    expect(readerToolbar(r)).toBe('pause');
+    expect(count(r, t.audio.immersive.listen)).toBe(0);
+    expect(immersivePlayPause(r)).toBe('pause');
+
+    pressListControl(r);
+    await settle(r);
+    await runDeferredPlay(r);
+    expectListIntact('Romanos 8:28', 'rvr 8:28');
+    expect(engine!.state.isPaused).toBe(true);
+    r.unmount();
+  });
+
+  // DECIDED (S204, the orchestrator): the immersive does what the reader does
+  // in the same state. With the list PAUSED the reader's «Audio» loads the
+  // chapter (the case below), so the immersive's «Escuchar» loads it too,
+  // from the verse on screen. Unchanged; pinned so a change is made knowingly.
+  it('decided: the list PAUSED → «Escuchar», and its tap loads the chapter from the verse on screen', async () => {
+    const r = await openJuan3();
+    await queueIn(r, 'paused', LIST, 0, 'playlist');
+    await openImmersive(r);
+    expect(readerToolbar(r)).toBe('listen');
+    expect(immersivePlayPause(r)).toBe('none');
+    expect(count(r, t.audio.immersive.listen)).toBe(1);
+
+    fireEvent.press(r.getByLabelText(t.audio.immersive.listen));
+    await settle(r);
+    await runDeferredPlay(r);
+    expect(engine!.queueInfo.mode).toBe('chapter');
+    expect(engine!.verses).toHaveLength(36);
+    expect(engineRef()).toBe('Juan 3:16');
+    expect(spoken()).toEqual(['rvr 16', 'rvr 16']);
+    r.unmount();
+  });
+
+  // Free: no listen control in the immersive (it is premium's), as before.
+  for (const phase of ['sounding', 'starting'] as const) {
+    it(`control, free: the list ${phase} → only «Auto», enabled (no «Escuchar», no pause)`, async () => {
+      mockPremium = {isPremium: false, isLoading: false};
+      const r = await openJuan3();
+      await queueIn(r, phase, LIST, 0, 'playlist');
+      await openImmersive(r);
+      expect(count(r, t.audio.immersive.listen)).toBe(0);
+      expect(immersivePlayPause(r)).toBe('none');
+      const auto = r.getByLabelText(t.verse.autoPlay);
+      expect(auto.props.accessibilityState).toEqual({disabled: false});
+      expectListIntact('Juan 3:16', 'rvr 16');
+      r.unmount();
+    });
+  }
+});
+
+// The reference (measured in S204, dI-sonda): what the READER's own buttons
+// do with a list, the immersive closed. Controls: if the reader changes
+// here, the immersive's cases above are the ones to revisit.
+describe('R9-805 — the reference: the reader’s buttons with a list', () => {
+  const pressToolbar = (r: Screen) =>
+    fireEvent.press(
+      r.queryAllByText(t.verse.pause)[0] ?? r.getByText(t.verse.audio),
+    );
+  const pressHeader = (r: Screen) =>
+    fireEvent.press(
+      r.queryAllByLabelText(t.verse.pause)[0] ??
+        r.getByLabelText(t.verse.audio),
+    );
+
+  it('the list sounding: «Pausar» on both; the toolbar pauses the list', async () => {
+    const r = await openJuan3();
+    await queueIn(r, 'sounding', LIST, 0, 'playlist');
+    expect(readerToolbar(r)).toBe('pause');
+    expect(readerHeader(r)).toBe('pause');
+    pressToolbar(r);
+    await settle(r);
+    await runDeferredPlay(r);
+    expectListIntact('Juan 3:16', 'rvr 16');
+    expect(engine!.state.isPaused).toBe(true);
+    r.unmount();
+  });
+
+  it('the list starting: «Pausar» on both; the header button pauses the list', async () => {
+    const r = await openJuan3();
+    await queueIn(r, 'starting', LIST, 0, 'playlist');
+    expect(readerToolbar(r)).toBe('pause');
+    expect(readerHeader(r)).toBe('pause');
+    pressHeader(r);
+    await settle(r);
+    await runDeferredPlay(r);
+    expectListIntact('Juan 3:16', 'rvr 16');
+    expect(engine!.state.isPaused).toBe(true);
+    r.unmount();
+  });
+
+  it('the list paused: «Audio» on both; a tap loads the chapter (36, from Juan 3:1)', async () => {
+    const r = await openJuan3();
+    await queueIn(r, 'paused', LIST, 0, 'playlist');
+    expect(readerToolbar(r)).toBe('listen');
+    expect(readerHeader(r)).toBe('listen');
+    pressToolbar(r);
+    await settle(r);
+    await runDeferredPlay(r);
+    expect(engine!.queueInfo.mode).toBe('chapter');
+    expect(engine!.verses).toHaveLength(36);
+    expect(engineRef()).toBe('Juan 3:1');
+    expect(spoken()).toEqual(['rvr 16', 'rvr 1']);
     r.unmount();
   });
 });
