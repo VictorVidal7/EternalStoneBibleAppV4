@@ -548,6 +548,55 @@ describe('R9-805 — a list sounding: the immersive pauses it, as the reader doe
     r.unmount();
   });
 
+  // Between two verses (the onDone of one delivered, the engine's 50 ms
+  // before it sends the next): the list still sounds for the control, so
+  // «Escuchar» does not come back for a moment at every verse.
+  it('between two verses of the list: still «Pausar audio»; a tap there pauses and the next verse is not spoken', async () => {
+    const r = await openJuan3();
+    await queueIn(r, 'sounding', LIST, 0, 'playlist');
+    await openImmersive(r);
+
+    act(() => lastCall()[1].onDone());
+    await settle(r);
+    expect(spoken()).toEqual(['rvr 16']);
+    expect(count(r, t.audio.immersive.listen)).toBe(0);
+    expect(immersivePlayPause(r)).toBe('pause');
+
+    pressListControl(r);
+    await settle(r);
+    await runDeferredPlay(r);
+    expectListIntact('Juan 3:16', 'rvr 16');
+    expect(engine!.state.isPaused).toBe(true);
+    r.unmount();
+  });
+
+  it('the next verse of the list being sent and sounding (3:17): «Pausar audio» throughout; the list ENDED: «Escuchar» again, as the reader says «Audio»', async () => {
+    const r = await openJuan3();
+    await queueIn(r, 'sounding', [juan(16), juan(17)], 0, 'playlist');
+    await openImmersive(r);
+
+    act(() => lastCall()[1].onDone());
+    await settle(r, 60);
+    expect(spoken()).toEqual(['rvr 16', 'rvr 17']);
+    expect(count(r, t.audio.immersive.listen)).toBe(0);
+    expect(immersivePlayPause(r)).toBe('pause');
+    act(() => lastCall()[1].onStart());
+    await settle(r);
+    expect(engineRef()).toBe('Juan 3:17');
+    expect(count(r, t.audio.immersive.listen)).toBe(0);
+    expect(immersivePlayPause(r)).toBe('pause');
+
+    // The last verse of the list ends: nothing sounds any more.
+    act(() => lastCall()[1].onDone());
+    await settle(r, 60);
+    expect(spoken()).toEqual(['rvr 16', 'rvr 17']);
+    expect(engine!.state.isPlaying).toBe(false);
+    expect(readerToolbar(r)).toBe('listen');
+    expect(immersivePlayPause(r)).toBe('none');
+    expect(count(r, t.audio.immersive.listen)).toBe(1);
+    r.unmount();
+  });
+
   // DECIDED (S204, the orchestrator): the immersive does what the reader does
   // in the same state. With the list PAUSED the reader's «Audio» loads the
   // chapter (the case below), so the immersive's «Escuchar» loads it too,
