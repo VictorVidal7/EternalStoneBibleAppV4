@@ -2967,6 +2967,9 @@ cursor - 5 min)`. Con el cursor avanzado (reintento de `R9-257`, marca `'1'`, un
     puente RNFB 26.2.0; Android sin leer) recomienda que entre, con compuerta de emulador antes de PUBLICAR un build
     (pasos E1 a E6); la variante del plazo, prototipada, no (reabre el wifi sin internet, V5, y el servidor a los
     45 s). **Decide Victor:** entra con compuerta o espera al emulador. Detalle: `detail/S202-ola9.md` §2.2.
+  - **Decidido por Victor al cierre de la 202 (2026-12-02): la reconexión entra en la 203, tras medir.** Se queda en
+    `fix/s202-r126-reconexion`; la 203 le da la segunda pasada de revisor (la forma commiteada, con la línea de G8, no
+    la tuvo) y mide la compuerta en el emulador; si pasa, se mergea ahí.
 
 - **`R9-127` (S21, `SyncEngine` / auth) — 🐛 el `skipNextBulkPush` que arma `deleteAccount` anula
   un «Sí, migrar» de la cuenta SIGUIENTE, para siempre.** CONFIRMADO con sonda.
@@ -18153,6 +18156,9 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     `R9-794`). No medido: el tema «sistema» oscuro.
   - **Severidad:** P2 propuesto por revL2. Toca cómo se ve la letra roja sobre un versículo resaltado: decide Victor.
     Detalle: `detail/S202-ola9.md` §1, dL3.
+  - **Decidido por Victor al cierre de la 202 (2026-12-02): se arregla en la próxima ola.** En un versículo resaltado
+    las palabras de Jesús van en `onHighlight` (la tinta legible del resaltado), también en reposo; a sabiendas, ahí
+    deja de verse la letra roja. La entrada sigue abierta hasta ese arreglo.
 
 - **`R9-804` (S202, autor dL3 por lectura y revisor revL2 / lector inmersivo, sin letra roja — P3) — 🐛 el inmersivo
   nunca pinta letra roja: Juan 3:11 RVR1960 con «Palabras de Cristo» encendida y premium da 0 tramos rojos, sin audio y
@@ -18189,6 +18195,8 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     la misma pantalla con la cita indicativa de `prophecies.finishedBody` (`R9-789`). El español (~2643, «nos invita a
     escudriñarlas») concuerda con RVR1960.
   - Contenido: decide Victor. Detalle: `detail/S202-ola9.md` §1, dC7.
+  - **Decidido por Victor al cierre de la 202 (2026-12-02): va a la próxima ola como BORRADOR para su aprobación** (la
+    frase propia en inglés, sin suponer el imperativo). La entrada sigue abierta.
 
 - **`R9-808` (S202, autor dC7 en su barrido / contenido, Luz diaria con la regla extendida — P3) — 🐛 con la regla
   extendida de `R9-789` (Victor la dejó el 2026-12-02), 7 aplicaciones de `dailyLight.applyByTheme` en voz propia llevan
@@ -18199,6 +18207,8 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     16:9); en: las mismas menos courage[4], ya literal WEB (dC5). No se tocaron. `bibleFacts` y el quiz no son citas.
   - Contenido: decide Victor (¿«cf.» en las 7, o el literal?). Las 19 referencias ilegibles quedan sin medir.
     Detalle: `detail/S202-ola9.md` §1, dC7.
+  - **Decidido por Victor al cierre de la 202 (2026-12-02): «cf.» en las 7 (es; 6 en en), en la próxima ola.** La
+    entrada sigue abierta hasta ese arreglo.
 
 - **`R9-809` (S202, revisor revD, #5 / dinero, el hueco de la lectura caída por `linkUser` — P3) — 🐛 si caen las dos
   lecturas de `initialize()`, P1 no enlaza; el `linkUser` siguiente (un evento de auth, un canje) enlaza SIN leer, y
@@ -18364,6 +18374,9 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     (194e). P1 y P2 nunca corrieron en un aparato. Veredicto de revD: lista para medirse en el aparato; no lista para
     publicarse sin decidir antes las filas 2 y 4. **Falta:** que Victor decida A y B2 (antes de medir: tocan lo que
     se mide) y medir en el AVD. Nuevo: `R9-809`. Detalle: `detail/S202-ola9.md` §2.1.
+  - **Decidido por Victor al cierre de la 202 (2026-12-02): solo el prototipo B2** (3 líneas, la fila 4 en su variante
+    anónima) entra a `fix/s202-r9135-p1p2` antes de medir en el AVD; el prototipo A no: la fila 2 queda como residuo
+    aceptado (el mismo que hoy en caliente). La fila 1 se acepta (regla de `R9-119`).
 
 - **`R9-136` (S21, reglas Firestore) — 🐛 cualquiera puede agotar la cuota diaria COMPARTIDA de
   Firestore con una cuenta anónima, y eso le corta el sync a todos.** PLAUSIBLE: medirlo exige

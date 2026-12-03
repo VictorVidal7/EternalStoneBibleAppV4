@@ -770,6 +770,13 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   - Además, a mitad de la sesión: **los revisores pueden ir por el crédito de la Console** (100 USD promocionales,
     `claude --bare -p` con `_scratch/S202-sdk.sh.txt`), y el orquestador creó la llave en el navegador con su OK
     (`~/.claude/essb-console-key.txt`, 30 días).
+  - **Al cierre de la 202 (2026-12-02, una pregunta con cuatro ítems):** merge y push de `fix/s202-ola9`, sí. **La
+    reconexión de `R9-126` entra en la 203, tras medir** (segunda pasada de revisor sobre la forma commiteada y la
+    compuerta de emulador; rama `fix/s202-r126-reconexion`). **Dinero, `R9-135`: solo el prototipo B2** entra a
+    `fix/s202-r9135-p1p2` antes de medir en el AVD; el A no (la fila 2 queda como residuo aceptado). **Para la próxima
+    ola: `R9-803`** (sobre un resaltado, las palabras de Jesús en `onHighlight`, también en reposo) **y el contenido**
+    (`R9-808`, «cf.» en las 7 aplicaciones de Luz diaria; `R9-807`, borrador de `whyBody` en inglés para su
+    aprobación). La palabra encendida del karaoke y `R9-804` NO se marcaron: quedan abiertos, sin tocar.
 
 - **Las cuatro respuestas de Victor del 2026-12-02 (la 201, en el chat).** Detalle: `detail/S201-emulador-ola8.md` §3.
   1. **Contenido de la 200: «todas las recomendadas».** Los 9 puntos (Josué 1:9 de Luz diaria en inglés, literal WEB;
@@ -1849,7 +1856,10 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   queda abierto: el parche rompe H3; la fila encendida con resaltado queda en `onHighlight` y el reposo va a Victor
   como `R9-803`; la palabra encendida con la tinta del texto; «Siguiente» ×2 en el inmersivo como conducta decidida;
   Jn 5:39 (en) recortada y entre comillas; la reconexión de `R9-126` no entra hasta medir, y revS lo contradice; las
-  decisiones menores de los autores que su revisor aceptó). **Para Victor** (lista entera en el §5 del detalle): el
+  decisiones menores de los autores que su revisor aceptó). **CONTESTADO al cierre de la 202 (§7):** el merge, la
+  reconexión (en la 203, tras medir), dinero (solo B2), `R9-803` y el contenido (`R9-807`, `R9-808`) para la próxima
+  ola. **Siguen abiertos para Victor:** la palabra encendida del karaoke (tinta del texto, o rojo con solo subrayado) y
+  `R9-804` (el inmersivo sin letra roja). **Lo que se le llevó** (lista entera en el §5 del detalle): el
   merge y el push de `fix/s202-ola9`; la reconexión de `R9-126` (entra con compuerta de emulador antes de publicar, o
   espera al emulador); dinero, `R9-135`: A (fila 2) y B2 (fila 4) antes de medir P1/P2 en el AVD (con `R9-809` al
   lado); `R9-803` (la letra roja sobre un resaltado, P2 propuesto); la palabra encendida del karaoke (tinta del texto,
