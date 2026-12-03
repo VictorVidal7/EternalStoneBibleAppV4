@@ -21,7 +21,8 @@
  * after «Escuchar» does not speak a verse twice (its own describe below).
  * R9-818, another chapter starting when the immersive opens: it follows it
  * and binds; unbound, any queue sounding gets the pause (two cases mount
- * ImmersiveReader alone, `directMount`).
+ * ImmersiveReader alone, `directMount`). R9-819, a free user gets only the
+ * pause while something sounds (the two R9-805 free cases flipped with it).
  *
  * Lo REAL: the reader screen (its header rendered, its «Inmersivo» button
  * and Modal), ImmersiveReader and AudioPlayerProvider. Lo sustituido:
@@ -729,15 +730,18 @@ describe('R9-805 — a list sounding: the immersive pauses it, as the reader doe
     r.unmount();
   });
 
-  // Free: no listen control in the immersive (it is premium's), as before.
+  // Free: no «Escuchar» in the immersive (it is premium's), as before. Since
+  // R9-819 (S205, decided by delegation) a free user gets the PAUSE while
+  // something sounds: this case said «no pause» until then. Its tap: the
+  // R9-819 describe below.
   for (const phase of ['sounding', 'starting'] as const) {
-    it(`control, free: the list ${phase} → only «Auto», enabled (no «Escuchar», no pause)`, async () => {
+    it(`free: the list ${phase} → «Auto», enabled, and the pause (R9-819); no «Escuchar»`, async () => {
       mockPremium = {isPremium: false, isLoading: false};
       const r = await openJuan3();
       await queueIn(r, phase, LIST, 0, 'playlist');
       await openImmersive(r);
       expect(count(r, t.audio.immersive.listen)).toBe(0);
-      expect(immersivePlayPause(r)).toBe('none');
+      expect(immersivePlayPause(r)).toBe('pause');
       const auto = r.getByLabelText(t.verse.autoPlay);
       expect(auto.props.accessibilityState).toEqual({disabled: false});
       expectListIntact('Juan 3:16', 'rvr 16');
@@ -898,4 +902,159 @@ describe('R9-818 — another chapter starting when the immersive opens', () => {
       r.unmount();
     });
   }
+
+  // The same, free (R9-819): the pause, and paused no control at all.
+  for (const phase of ['sounding', 'starting'] as const) {
+    it(`free, mounted alone, Juan 2 ${phase} and Juan 3 on screen (unbound): the pause; its tap only pauses; then no audio control`, async () => {
+      mockPremium = {isPremium: false, isLoading: false};
+      directMount = () => null;
+      const r = render(tree());
+      await settle(r);
+      await queueIn(r, phase, JUAN_2, 1, 'chapter');
+      directMount = () => (
+        <ImmersiveReader verses={JUAN_3_ROWS} onClose={onClose} />
+      );
+      await settle(r);
+      expect(count(r, t.audio.immersive.listen)).toBe(0);
+      expect(immersivePlayPause(r)).toBe('pause');
+
+      pressImmersivePlayPause(r);
+      await settle(r);
+      await runDeferredPlay(r);
+      expect(engine!.state.isPaused).toBe(true);
+      expect(engine!.verses).toHaveLength(25);
+      expect(engineRef()).toBe('Juan 2:2');
+      expect(spoken()).toEqual(['j2 2']);
+      expect(immersivePlayPause(r)).toBe('none');
+      expect(count(r, t.audio.immersive.listen)).toBe(0);
+      r.unmount();
+    });
+  }
+});
+
+// R9-819 — DECIDED by delegation (2026-12-03, CONTINUAR.md §8): a FREE user
+// sees a PAUSE in the immersive while something sounds or starts (a list or
+// a chapter, bound or not); the immersive suppresses the mini player, whose
+// pause is free, so there was no way to quiet the voice without closing (dI,
+// S204: only «Avance automático»). The tap only pauses: nothing is played,
+// loaded or sought (no speak after the clock passes the 100 ms, the queue
+// and the verse unchanged). Nothing else opens: no «Escuchar», no resume
+// («Reproducir audio»), no scrubber; paused, no audio control at all.
+// «Avance automático» (`autoScrollDeadForFree`) is untouched.
+describe('R9-819 — a free user gets only the pause in the immersive', () => {
+  const free = () => {
+    mockPremium = {isPremium: false, isLoading: false};
+  };
+  /** After the tap: paused, and nothing played, loaded or sought. */
+  const expectOnlyPaused = (
+    mode: 'playlist' | 'chapter',
+    n: number,
+    ref: string,
+    text: string,
+  ) => {
+    expect(engine!.state.isPaused).toBe(true);
+    expect(engine!.state.isPlaying).toBe(false);
+    expect(engine!.state.isLoading).toBe(false);
+    expect(engine!.queueInfo.mode).toBe(mode);
+    expect(engine!.verses).toHaveLength(n);
+    expect(engineRef()).toBe(ref);
+    expect(spoken()).toEqual([text]);
+  };
+  /** No audio control of any kind: no pause, no play, no «Escuchar». */
+  const expectNoAudioControl = (r: Screen) => {
+    expect(immersivePlayPause(r)).toBe('none');
+    expect(count(r, t.audio.immersive.listen)).toBe(0);
+    expect(r.queryAllByText(t.audio.immersive.listening)).toHaveLength(0);
+    expect(r.queryAllByText(t.audio.immersive.paused)).toHaveLength(0);
+    expect(scrubber(r)).toBeNull();
+  };
+
+  for (const phase of ['sounding', 'starting'] as const) {
+    it(`free, a list ${phase}: «Pausar audio» / «Escuchando»; its tap only pauses the list; then no audio control`, async () => {
+      free();
+      const r = await openJuan3();
+      await queueIn(r, phase, LIST, 0, 'playlist');
+      await openImmersive(r);
+      expect(immersivePlayPause(r)).toBe('pause');
+      expect(r.queryAllByText(t.audio.immersive.listening)).toHaveLength(1);
+      expect(count(r, t.audio.immersive.listen)).toBe(0);
+      expect(scrubber(r)).toBeNull();
+
+      pressImmersivePlayPause(r);
+      await settle(r);
+      await runDeferredPlay(r);
+      expectOnlyPaused('playlist', 3, 'Juan 3:16', 'rvr 16');
+      expectNoAudioControl(r);
+      // «Auto» there, enabled (nothing bound).
+      const auto = r.getByLabelText(t.verse.autoPlay);
+      expect(auto.props.accessibilityState).toEqual({disabled: false});
+      r.unmount();
+    });
+
+    it(`free, this chapter bound and ${phase}: the pause, no scrubber; «Auto» as before; its tap only pauses; then no audio control`, async () => {
+      free();
+      const r = await openJuan3();
+      await queueIn(r, phase, JUAN_3, 15, 'chapter');
+      await openImmersive(r);
+      expect(immersivePlayPause(r)).toBe('pause');
+      expect(count(r, t.audio.immersive.listen)).toBe(0);
+      expect(scrubber(r)).toBeNull();
+      expect(immersiveAt(r)).toBe('16 / 36');
+      // `autoScrollDeadForFree` unchanged: disabled while it sounds bound.
+      const auto = r.getByLabelText(t.verse.autoPlay);
+      expect(auto.props.accessibilityState).toEqual({
+        disabled: phase === 'sounding',
+      });
+
+      pressImmersivePlayPause(r);
+      await settle(r);
+      await runDeferredPlay(r);
+      expectOnlyPaused('chapter', 36, 'Juan 3:16', 'rvr 16');
+      expectNoAudioControl(r);
+      r.unmount();
+    });
+  }
+
+  it('free, another chapter starting (Juan 2) opened from Juan 3: follows it (R9-818), the pause, its tap only pauses', async () => {
+    free();
+    const r = await openJuan3();
+    await queueIn(r, 'starting', JUAN_2, 1, 'chapter');
+    await openImmersive(r);
+    expect(r.getAllByText('Juan 2:2').length).toBeGreaterThan(0);
+    expect(immersivePlayPause(r)).toBe('pause');
+    expect(scrubber(r)).toBeNull();
+
+    pressImmersivePlayPause(r);
+    await settle(r);
+    await runDeferredPlay(r);
+    expectOnlyPaused('chapter', 25, 'Juan 2:2', 'j2 2');
+    expectNoAudioControl(r);
+    r.unmount();
+  });
+
+  for (const mode of ['playlist', 'chapter'] as const) {
+    it(`free, ${mode === 'playlist' ? 'a list' : 'this chapter'} PAUSED: no audio control (no «Escuchar», no resume), as before`, async () => {
+      free();
+      const r = await openJuan3();
+      await queueIn(
+        r,
+        'paused',
+        mode === 'playlist' ? LIST : JUAN_3,
+        mode === 'playlist' ? 0 : 15,
+        mode,
+      );
+      await openImmersive(r);
+      expectNoAudioControl(r);
+      r.unmount();
+    });
+  }
+
+  it('control, premium unchanged: this chapter bound and sounding → its play/pause and the scrubber', async () => {
+    const r = await openJuan3();
+    await queueIn(r, 'sounding', JUAN_3, 15, 'chapter');
+    await openImmersive(r);
+    expect(immersivePlayPause(r)).toBe('pause');
+    expect(scrubber(r)).not.toBeNull();
+    r.unmount();
+  });
 });

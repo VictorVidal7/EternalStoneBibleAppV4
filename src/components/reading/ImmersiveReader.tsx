@@ -430,6 +430,13 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
   // «Pausar audio», and a tap pauses. It read `isPlaying` alone, so it said
   // «Reproducir audio» meanwhile and a tap spoke the same verse again.
   const listenPlayingOrStarting = audioState.isPlaying || audioState.isLoading;
+  // R9-819 (decided by delegation, 2026-12-03) — a FREE user with anything
+  // sounding or starting (a list or a chapter, bound or not) gets a pause
+  // here: the immersive suppresses the mini player, whose pause is free, so
+  // there was no way to quiet the voice without closing. Only the pause
+  // (`audioPause`): no «Escuchar», no resume, no scrubber, no karaoke, and
+  // paused or stopped no audio control at all, as before.
+  const freePauseOnly = !isPremium && listenPlayingOrStarting;
   const toggleListen = useCallback(() => {
     if (listenPlayingOrStarting) {
       audioPause();
@@ -1095,8 +1102,9 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
                   </TouchableOpacity>
 
                   {/* Premium, a list (R9-805) or an unbound chapter
-                      (R9-818) sounding: pause it. */}
-                  {isPremium && listSounding && (
+                      (R9-818) sounding: pause it. Free, anything sounding
+                      (R9-819): the same pause, and only it. */}
+                  {((isPremium && listSounding) || freePauseOnly) && (
                     <TouchableOpacity
                       style={[styles.actionButton, {backgroundColor: accent}]}
                       onPress={() => {
