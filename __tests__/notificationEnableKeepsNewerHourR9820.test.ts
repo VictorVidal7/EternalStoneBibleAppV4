@@ -7,13 +7,18 @@
  * the saved hour at the old one (8), and the next refresh moved the window
  * back to 8, so the hour change was lost.
  *
- * Now, with an hour change of its type pending (R9-802's count), the ON saves
- * only the switch: the newer hour stays, and a refresh keeps the window there.
+ * Now the hour change saves its hour again (only the hour) inside its own
+ * task, right before its schedule: the window and the saved hour agree, and a
+ * refresh keeps the window there. The ON still saves its switch and its hour.
+ * (Round 2: the first fix, an ON that skipped its hour while an hour change
+ * was pending, lost the ON's hour when that change then gave up: its save
+ * failed late. Those rows are pinned below.)
  *
  * Pinned next to it, as controls: a lone ON saves its hour; an ON after an
  * hour change that has finished saves its own hour (the last one wins); an
  * hour change pending in ANOTHER type does not stop this type's ON from
- * saving its hour.
+ * saving its hour; an hour change whose save fails late, while an ON is in
+ * flight, leaves the ON's hour saved with its window.
  *
  * Real producer: the real NotificationService. Only the boundaries are
  * simulated, as in notificationHourDuringEnableR9802: expo-notifications as a
@@ -313,6 +318,58 @@ describe('R9-820 — controls: an ON with no hour change of its type pending sav
       await drainQueues();
       await expectOnWithWindowAt(r, 8);
       await expectOnWithWindowAt(other, NEW_HOUR);
+    },
+  );
+});
+
+/**
+ * The next hour change's save (a multiSet) is slower than a whole window and
+ * then fails: the change gives up while the ON is in flight.
+ */
+function failNextSaveLate(): void {
+  (AsyncStorage.multiSet as jest.Mock).mockImplementationOnce(async () => {
+    for (let i = 0; i < 60; i++) await mockTick();
+    throw new Error('multiSet failed');
+  });
+}
+
+describe('R9-820 — controls: an hour change that gives up late leaves the ON’s hour with its window', () => {
+  it.each(ROWS)(
+    '%s: no hour saved; a first ON at 08 in flight; the hour change’s save fails late: ON with the window and the saved hour at 08',
+    async (_type, r) => {
+      const on = outcome(r.turn(true));
+      while (calls(r.type) < 2) await mockTick();
+      failNextSaveLate();
+      const hourChange = outcome(r.changeHour(NEW_HOUR));
+
+      expect(await on).toBe('resolved(true)');
+      expect(await hourChange).toBe('rejected(multiSet failed)');
+      await drainQueues();
+      await expectOnWithWindowAt(r, 8);
+
+      await r.refresh();
+      await drainQueues();
+      await expectOnWithWindowAt(r, 8);
+    },
+  );
+
+  it.each(ROWS)(
+    '%s: the hour saved at 09; an ON at 08 (a screen that still shows 08) in flight; the hour change’s save fails late: ON at 08',
+    async (_type, r) => {
+      await AsyncStorage.setItem(r.hourKey, '9');
+      const on = outcome(r.turn(true));
+      while (calls(r.type) < 2) await mockTick();
+      failNextSaveLate();
+      const hourChange = outcome(r.changeHour(NEW_HOUR));
+
+      expect(await on).toBe('resolved(true)');
+      expect(await hourChange).toBe('rejected(multiSet failed)');
+      await drainQueues();
+      await expectOnWithWindowAt(r, 8);
+
+      await r.refresh();
+      await drainQueues();
+      await expectOnWithWindowAt(r, 8);
     },
   );
 });
