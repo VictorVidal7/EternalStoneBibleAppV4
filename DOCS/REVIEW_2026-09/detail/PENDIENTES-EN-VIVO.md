@@ -607,6 +607,7 @@ Detalle: `detail/S202-ola9.md`. Las líneas nuevas salen de «No medible en jest
 el dinero y la reconexión, que viven en sus ramas aparte. La 202 no usó el emulador: lo NO medido de la 201 sigue en su
 sección, abajo. Cada línea: qué hacer → qué mirar → qué se espera.
 
+- **Medido en la 203** (`detail/S203-emulador-ramas.md` §2 a §4; no repetir): la compuerta E1 a E6 de la reconexión, el hueco y 5b del dinero, y de esta lista `R9-794` (sepia), `R9-798`, `R9-799` y `R9-789`.
 - **Notificaciones (`R9-795`, `R9-796`, `R9-802`, `R9-806`):** que el teléfono falle a mitad de una ventana, o que
   falle el `multiSet` del ON (no se provoca en el aparato; los caminos R y L de `R9-795` piden además esa falla) → la
   clave queda en OFF y 0 avisos, también tras el refresh (dN4). Un ON que falla desde Ajustes → hoy, rechazo no
@@ -700,6 +701,7 @@ de cada carril (`_scratch/S201-sondas/d*-parcial.md`) y de «No miré» de los r
   8,26:1 en columnas); `R9-135` 3B (los extras siguen tras entrar, tras HOME y en frío; el restore silencioso, en
   logcat). El SIGSEGV de `R9-764`: 0 en los 15 fríos de emu y emu2 (los N arranques, en el detalle).
 - **NO medido en la 201** (sigue en su línea):
+  - **Medido en la 203** (`detail/S203-emulador-ramas.md` §4; no repetir): `R9-799`, `R9-771`, `R9-798` (el residuo W1, medido), `R9-794` en sepia, `R9-789`, `R9-772`, `R9-778`, `R9-770`, `R9-774` en español y el orden de montaje de `R9-761`; `R9-773` no se puede provocar. Quedan `R9-777`, `R9-765` y `R9-774` en inglés.
   - `R9-771`: que el inmersivo abra en la fila que suena (con 3:17 sonando no se distinguió si abrió con el primer
     toque); ninguna fila marcada mientras suena Romanos (la interfaz va ~1 s atrás); el karaoke y el auto-scroll con
     alturas reales de fila.

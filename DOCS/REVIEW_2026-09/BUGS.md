@@ -2977,8 +2977,7 @@ cursor - 5 min)`. Con el cursor avanzado (reintento de `R9-257`, marca `'1'`, un
     por REST con el OK de Victor): E1 (corte largo: W no sube, N2 gana, «Sincronizado»), E2, E3 (wifi sin internet:
     con `main` W pisa N2 a los 50 s de volver internet; con el parche, N2), E4 (`true` en línea: vuelve a los 75 ms),
     E5 (en segundo plano `true` a los 6 s y `false` 2,8 s después de volver) y E6 con nota nueva: PASAN. Una corrida de
-    E6 falló por `R9-810`, de la base (medido con `main` en el aparato). La fila «un `true` en línea sin `false`» no
-    apareció en ninguna medida.
+    E6 falló por `R9-810`, de la base (medido con `main` en el aparato; decide Victor si la compuerta cuenta como pasada). En E5 hubo un `true` en línea sin `false`: en segundo plano, 10 min, cerrado al volver al frente; nada se escribió en ese rato.
 
 - **`R9-127` (S21, `SyncEngine` / auth) — 🐛 el `skipNextBulkPush` que arma `deleteAccount` anula
   un «Sí, migrar» de la cuenta SIGUIENTE, para siempre.** CONFIRMADO con sonda.
@@ -18246,8 +18245,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   `R9-161`/`R9-199`): la nube queda en W sobre N2.** MEDIDO en jest (dS4: filas A, A2, A3, E, E2, G2, E6, iguales en
   `e8ff7c85` y en la rama de la reconexión) y en el aparato: la compuerta E6 (rama de la reconexión, nota Juan 3:16)
   y la misma secuencia con `main` (E6ebase, bundle `e8ff7c85` verificado con un log, nota Juan 3:20: conflicto dos
-  veces, push de W, nube W sobre N2; `detail/S203-emulador-ramas.md` §2). Previo: la reconexión de `R9-126` no
-  participa. La marca que sabía que la copia era del otro
+  veces, push de W, nube W sobre N2; `detail/S203-emulador-ramas.md` §2). Previo: el código de la reconexión de `R9-126` no está en el camino, pero tras un corte la reconexión deja esta precondición más seguido que la base (dS4, fila A5: siempre termina con la copia del otro aplicada; la base, solo si el snapshot le gana a NetInfo). La marca que sabía que la copia era del otro
   (`theirsApplied`) la borra la propia edición (`queueFor`); la copia vuelve porque el piso es cursor − 5 min.
   - `src/lib/sync/SyncEngine.ts`, rama de la ventana de `applyRemoteChangeNow` (~4241-4281 en la rama).
   - Solo, no pierde nada visible: W sube y Ajustes muestra un conflicto contra un texto ya pisado. Con el otro

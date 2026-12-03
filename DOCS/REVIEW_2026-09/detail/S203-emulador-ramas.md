@@ -6,7 +6,7 @@ dinero y sync con Fable; el emulador y la UI con Opus.
 
 **Resultado:** las dos ramas aparte, medidas y unidas sobre `main` (merges `e5fb3d00` y `de7bde25`). Con el merge,
 **P1 + P2 = 3** (`R9-126`, `R9-136`, `R9-803`): cierra `R9-135` (P1 y P2 sobre B, con B2). 6 hallazgos nuevos
-(`R9-810`..`R9-815`, P3, abiertos): **35 abiertos de 815**. La compuerta de la reconexión pasó; la falla de una
+(`R9-810`..`R9-815`, P3, abiertos): **35 abiertos de 815**. La compuerta de la reconexión pasó salvo una corrida de E6 (decide Victor si cuenta, §7); esa falla de una
 corrida de E6 es de la base (`R9-810`, medida con `main` en el aparato). El merge a `main` y el push, con el OK de
 Victor.
 
@@ -55,7 +55,8 @@ Victor.
 
 Criterio de revS: falla si un `cache=true` posterior al servidor no trae `cache=false` en 60 s con una escritura
 confirmada en ese rato. Bitácora con los milisegundos: `_scratch/S203-sondas/e-bitacora.txt`; log:
-`logcat-r126.txt`.
+`logcat-r126.txt`. El parche: E1 a E4 sobre `2d2ee0d0`; E5 y E6c sobre `76cffce5` (con `881a6642`; el log de E5
+muestra `caughtUp=false` en el `cache=false` que sigue al `true`: la guarda sigue funcionando).
 
 | paso                          | base (`main`)                                                            | parche                                                                                                                                                 |
 | ----------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -76,8 +77,15 @@ confirmada en ese rato. Bitácora con los milisegundos: `_scratch/S203-sondas/e-
   verificado `[BUNDLE] e8ff7c85`, nota Juan 3:20, W a +11 s del sello de N): conflicto dos veces, push de W, nube W.
   Es `R9-810` (P3), de la base. Las corridas E6p2, E6b y E6base pasaron por LWW de la copia vieja (`R9-811`), no por
   la espera: no midieron la compuerta; E6c (nota nueva, W 87 s después de la original) sí.
+- **La reconexión y `R9-810`:** el código del parche no está en el camino del conflicto, pero dS4 (fila A5) midió que
+  tras una reconexión el parche SIEMPRE termina con la copia del otro aplicada, mientras que la base solo cuando el
+  snapshot le gana a NetInfo (si no, sube W en el mismo E1, que es `R9-126`). O sea: tras un corte, el parche deja al
+  teléfono en la precondición de `R9-810` más seguido que la base.
+- **E5 sí dio un `true` en línea sin `false`:** en segundo plano las 4 colecciones quedaron en `cache=true net=true`
+  10 minutos, y solo volver al frente lo cerró. Nada se escribió en ese rato: si la base confirma una escritura ahí,
+  no está medido. Con el parche, una escritura retenida sube al volver (2,8 s) o en el arranque siguiente.
 - Quedan conflictos de prueba en Ajustes de la cuenta de prueba (notas Juan 3:20 y 3:21).
-- **No medido:** E4 con un respaldo restaurado con cuenta; la fila «un `true` en línea sin `false`» no apareció.
+- **No medido:** E4 con un respaldo restaurado con cuenta; una escritura hecha con la app en segundo plano (E5).
 
 ## 3. Dinero (`R9-135`) en el AVD
 
@@ -125,9 +133,6 @@ extras; no medido en el aparato), `R9-814` (dinero, la fila 5 con sus dos puerta
 
 ## 6. Decidido por delegación (reversible)
 
-- **La compuerta pasa** con la falla de E6 atribuida a la base: porqué, la misma secuencia con `main` y el bundle
-  verificado da el mismo resultado (§2), y dS4 la reproduce igual en los dos motores. Victor decidió (2026-12-02) que
-  la reconexión entra si pasa la compuerta.
 - **`R9-135` se marca arreglado** con el merge: las filas 1 y 2 las aceptó Victor; la 3 es previa; la 5 y sus puertas
   por B2 pasan a `R9-814`, que decide Victor.
 - **`R9-126` sigue abierto:** la pieza 3 (el push en vuelo al caer) no está cubierta.
@@ -136,7 +141,13 @@ extras; no medido en el aparato), `R9-814` (dinero, la fila 5 con sus dos puerta
 
 ## 7. Para Victor
 
-1. **Merge a `main` y push** de `fix/s203-ramas-aparte` (las dos ramas medidas y la compuerta). Con el merge, P1 + P2 = 3.
-2. **`R9-814`:** ¿entra la línea de `R9-684` en `restoreAfterLogIn` (2 líneas con su prueba; cierra la fila 5 y una
+1. **La compuerta tuvo una falla (E6, una corrida de cuatro): ¿cuenta como pasada?** La falla es de la base
+   (`R9-810`): la misma secuencia con `main` y el bundle verificado da lo mismo, y dS4 la reproduce igual en los dos
+   motores. Pero tras un corte el parche deja la precondición de `R9-810` más seguido que la base (§2), y en E5 hubo
+   un `true` en línea sin `false` (en segundo plano) sin escritura que lo pruebe. Tu regla: con una compuerta caída,
+   la rama queda como está; por eso lo decidís vos.
+2. **Merge a `main` y push** de `fix/s203-ramas-aparte` (las dos ramas medidas). En `main` hoy P1 + P2 = 4; con el
+   merge, 3.
+3. **`R9-814`:** ¿entra la línea de `R9-684` en `restoreAfterLogIn` (2 líneas con su prueba; cierra la fila 5 y una
    de sus puertas por B2; revD2: no hace falta antes de medir), o se acepta? La compra de prueba ya se gastó:
    re-medirla con la línea pide otra compra, o aceptarla solo con jest.
