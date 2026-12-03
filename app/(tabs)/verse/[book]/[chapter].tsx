@@ -3163,7 +3163,8 @@ export default function VerseReadingScreen() {
               const userHighlight = verseHighlights.get(verse.verse);
               // The words of Jesus in this verse (red-letter versions, with
               // «Palabras de Cristo» on): the body below and, with a word
-              // lit, the karaoke (R9-794) paint the same spans red.
+              // lit, the karaoke (R9-794) paint the same spans red; over a
+              // user highlight, in `onHighlight` (R9-803).
               const redLetterSpans =
                 readerPrefs.redLetterWords &&
                 hasRedLetterData(selectedVersion.id)

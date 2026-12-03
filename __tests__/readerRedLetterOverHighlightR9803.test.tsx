@@ -60,9 +60,8 @@ jest.mock('expo-speech', () => ({
 jest.mock('expo-router', () => {
   const R = require('react');
   const router = {push: jest.fn(), replace: jest.fn(), back: jest.fn()};
-  const params = {book: 'Juan', chapter: '3'};
   return {
-    useLocalSearchParams: () => params,
+    useLocalSearchParams: () => mockParams,
     useRouter: () => router,
     useFocusEffect: (cb: () => void) => R.useEffect(() => cb(), [cb]),
     Stack: {Screen: () => null},
@@ -124,6 +123,8 @@ jest.mock('@context/ToastContext', () => {
 // service returns them.
 // eslint-disable-next-line no-var
 var mockHighlights: {verse: number; color: string}[] = [];
+// eslint-disable-next-line no-var
+var mockParams: Record<string, string> = {book: 'Juan', chapter: '3'};
 jest.mock('@context/ServicesContext', () => {
   const value = {
     achievementService: null,
@@ -412,6 +413,7 @@ beforeEach(async () => {
   jest.useFakeTimers();
   await AsyncStorage.clear();
   mockHighlights = [];
+  mockParams = {book: 'Juan', chapter: '3'};
   mockGetChapter.mockClear();
   mockSpeak.mockClear();
   engine = null;
@@ -473,6 +475,22 @@ describe('R9-803 — the words of Jesus over a user highlight, at rest', () => {
     expect(rowOf(r, 10).props.accessibilityState).toEqual({selected: true});
     expect(spanInks(r, 10)).toBe(allIn(10, NIGHT.onHighlight));
     r.unmount();
+  });
+
+  // revL (S204), M3: `userHighlight && !isHighlighted` left the suite green.
+  it('the «you arrived here» row (?verse=11) highlighted: onHighlight; arrived without a highlight (?verse=3), still red', async () => {
+    mockParams = {book: 'Juan', chapter: '3', verse: '11'};
+    mockHighlights = HL;
+    const r = await open({theme: 'night'});
+    expect(groundOf(r, 11)).toBe(HighlightColor.PURPLE);
+    expect(spanInks(r, 11)).toBe(allIn(11, NIGHT.onHighlight));
+    expect(inkIn(rowOf(r, 11), NIGHT.redLetter)).toBe('');
+    r.unmount();
+
+    mockParams = {book: 'Juan', chapter: '3', verse: '3'};
+    const r2 = await open({theme: 'night'});
+    expect(inkIn(rowOf(r2, 3), NIGHT.redLetter)).toBe(spanText(3));
+    r2.unmount();
   });
 
   it('«Palabras de Cristo» off: nothing red, highlighted or not', async () => {
