@@ -4666,6 +4666,34 @@ describe('R9-135 N — la compra del id anonimo vuelve tras un logIn que no une 
     expect(getLastKnownEntitlement()).toBe(false);
   });
 
+  // Revisor revD2 (S203), hallazgo 3 (su mutante mu2 y la fila Q3i de su
+  // sonda). «Nadie movio el SDK» es «ningun logIn habia contestado antes», no
+  // «el que contesto antes era este mismo uid»: aflojada a eso no caia ninguna
+  // prueba, y un segundo logIn de la misma cuenta, ya sin los extras que la
+  // app seguia creyendo, restauraba solo. Con un recibo de otra cuenta en la
+  // misma cuenta de Play, ese restore se lo pasa a qdly.
+  it('T3c — el mismo uid otra vez: qdly ya enlazada CON extras (del servidor), los pierde sin aviso y llega otro linkUser(qdly): ningun restore, y el recibo de otra cuenta en la misma cuenta de Play no pasa a qdly', async () => {
+    const w = world(ANON, {qdly: active});
+    w.storeHolds = true; // el recibo de otra cuenta, en la cuenta de Play del aparato
+    await initialize();
+    await linkUser('qdly');
+    expect(w.restoredAs).toEqual([]); // CONTROL: el anonimo no tenia nada
+    // qdly pierde los extras en el servidor (un reembolso, una promo que
+    // vence) y el aviso no llega: la app sigue creyendo que los tiene.
+    delete w.customers.qdly;
+    expect(getLastKnownEntitlement()).toBe(true); // CONTROL: (a) se cumple al pedir
+
+    await linkUser('qdly'); // otro evento de auth, o el relink de un canje
+    await settle();
+
+    // CONTROL: el segundo logIn salio, y contesto SIN extras (c).
+    expect(sdk.logIn.mock.calls).toEqual([['qdly'], ['qdly']]);
+    expect(w.restoredAs).toEqual([]); // aflojada: ['qdly']
+    expect(w.customers.qdly).toBeUndefined(); // qdly no se quedo ese recibo
+    expect(getLastKnownEntitlement()).toBe(false);
+    expect(w.charges).toEqual([]);
+  });
+
   it('T4 — CONTROL: el anonimo SIN extras y el logIn SIN extras: ningun restore', async () => {
     const w = world(ANON);
     w.storeHolds = true;
