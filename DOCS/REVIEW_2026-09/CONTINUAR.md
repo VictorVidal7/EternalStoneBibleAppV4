@@ -296,10 +296,9 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     principal; Fable en los autores y revisores de dinero y sync (lo pidió Victor: «lo que convenga con Fable»), Opus
     en el emulador. Dinero: B2 (`bfafbbd5`) y la ronda de revD2; el hueco y 5b con N en frío pasan en el AVD (compra de
     prueba reembolsada; parpadeo 1,7 s). Reconexión: la ronda de revS2 (`881a6642` y dos más) y la compuerta E1 a E6
-    pasan salvo una corrida de E6, que falló por `R9-810` (de la base, medido con `main`; decide Victor si cuenta). Unidas en
+    pasan salvo una corrida de E6, que falló por `R9-810` (de la base, medido con `main`; cuenta como pasada por delegación, §8). Unidas en
     `fix/s203-ramas-aparte` (`e5fb3d00`, `de7bde25`). **Cierra `R9-135`**; 6 nuevos (`R9-810`..`R9-815`, P3). **P1 + P2
-    = 3** (`R9-126`, `R9-136`, `R9-803`); 35 abiertos de 815. El merge a `main` y el push, con el OK de Victor; espera
-    su decisión `R9-814` (la línea de `R9-684`). **Sigue la 204** (la ola 10, Fable principal): `R9-803`, `R9-807`
+    = 3** (`R9-126`, `R9-136`, `R9-803`); 35 abiertos de 815. Merge a `main` y push por la delegación de Victor (§8); `R9-814` (la línea de `R9-684`) entra en la 204. **Sigue la 204** (la ola 10, Fable principal): `R9-803`, `R9-807`
     (borrador), `R9-808`, y lo abierto que no pide decisión (`R9-802`, `R9-805`, `R9-806`).
 
 Lo de abajo es el registro de antes.
@@ -1932,6 +1931,23 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   5. **Tres observaciones sin entrada:** a 2,0 la cabecera del lector parte «Siguient/e»; un deep link en caliente a
      veces cae en la pantalla actual al primer intento; tras el salto del reloj y el reimport, Inicio mostró la racha
      en 1 día y «Continuar Leyendo» en Juan 2:1. ¿Se reproducen en una sesión que las mire, o se dejan?
+
+- **CONTESTADO POR DELEGACIÓN (Victor, 2026-12-02, al cerrar la 203: «de lo que me preguntas, lo dejo a la mejor
+  consideración del advisor»).** Lo decidió el asesor; Victor puede cambiar cualquiera (el merge se puede revertir):
+  1. **La compuerta de la reconexión (`R9-126`) cuenta como pasada.** Por qué: la falla de una corrida de E6 no dice
+     nada del parche (la misma secuencia con `main` y el bundle verificado da lo mismo; dS4 da filas iguales en los
+     dos motores; E6c con nota nueva pasó). Que tras un corte el parche deje la precondición de `R9-810` más seguido es
+     el parche haciendo lo suyo (aplicó la copia del otro); en esa misma situación la base pierde N2 (E3 con `main`).
+     El `true` en segundo plano de E5 no es la fila dañina (nadie edita con la app en segundo plano, la cola está en
+     disco y el `false` llegó 2,8 s tras volver). Lo no medido bloquea PUBLICAR, no el merge: dos pasos más en la
+     compuerta de `detail/S203-emulador-ramas.md` §2.
+  2. **Merge a `main` y push de `fix/s203-ramas-aparte`.** Solo este merge y este push: nada se publica.
+  3. **`R9-814`: la línea de `R9-684` en `restoreAfterLogIn` entra, en la 204** (no en este merge). Por qué entra:
+     cierra un cobro doble que la base también tiene (`P2f`), es la guarda que `R9-684` ya aplica a los otros dos
+     llamadores, y solo puede descartar una respuesta que vuelve SIN extras (el camino que 5b midió no cambia). Por qué
+     no ahora: es código de dinero sin revisar y la rama ya está validada; B2 sin la línea ya es mejor que la base
+     (balance de revD2). Cómo: el prototipo medido de revD2, con su prueba vista fallar; si lo commiteado es igual al
+     prototipo, ese diff vale por la segunda revisión (como `881a6642`); solo jest, sin otra compra.
 
 - **CONTESTADO POR DELEGACIÓN (Victor, 2026-12-01, al cerrar la 194f: «de lo que me toca decidir lo dejo a tu mejor
   consideración, hay que consultarlo con advisor»).** Consultado con el asesor. Victor puede cambiar cualquiera; nada

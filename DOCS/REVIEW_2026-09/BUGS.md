@@ -2977,7 +2977,7 @@ cursor - 5 min)`. Con el cursor avanzado (reintento de `R9-257`, marca `'1'`, un
     por REST con el OK de Victor): E1 (corte largo: W no sube, N2 gana, «Sincronizado»), E2, E3 (wifi sin internet:
     con `main` W pisa N2 a los 50 s de volver internet; con el parche, N2), E4 (`true` en línea: vuelve a los 75 ms),
     E5 (en segundo plano `true` a los 6 s y `false` 2,8 s después de volver) y E6 con nota nueva: PASAN. Una corrida de
-    E6 falló por `R9-810`, de la base (medido con `main` en el aparato; decide Victor si la compuerta cuenta como pasada). En E5 hubo un `true` en línea sin `false`: en segundo plano, 10 min, cerrado al volver al frente; nada se escribió en ese rato.
+    E6 falló por `R9-810`, de la base (medido con `main` en el aparato; contestado por delegación al cierre de la 203: la compuerta cuenta como pasada, CONTINUAR.md §8). En E5 hubo un `true` en línea sin `false`: en segundo plano, 10 min, cerrado al volver al frente; nada se escribió en ese rato.
 
 - **`R9-127` (S21, `SyncEngine` / auth) — 🐛 el `skipNextBulkPush` que arma `deleteAccount` anula
   un «Sí, migrar» de la cuenta SIGUIENTE, para siempre.** CONFIRMADO con sonda.
@@ -18280,7 +18280,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - `src/lib/offering/offeringService.ts`, `restoreAfterLogIn`. La línea de `R9-684` (tomar `extrasAnswers` antes de
     `restorePurchases()` y descartar con `answeredLater`; 2 líneas, prototipo de revD2 medido y revertido) cierra
     `F5`, `P2a`, `P2f` y `P2g` sin abrir fila (611/611); `P2i` queda como la base. revD2: no hace falta antes de medir.
-  - Dinero: decide Victor (entra con su prueba, o se acepta). 5b en el AVD (S203) midió P1 y el restore
+  - **Decidido por delegación (2026-12-02, CONTINUAR.md §8): la línea entra en la 204**, con su prueba vista fallar; solo jest, sin otra compra. 5b en el AVD (S203) midió P1 y el restore
     (`anonTenia=true`), no la condición propia de B2, que queda en jest.
 
 - **`R9-815` (S203, emu1 en el emulador / audio, pausar y volver a «Audio» — P3) — 🐛 con Juan 3:6 o más adelante
