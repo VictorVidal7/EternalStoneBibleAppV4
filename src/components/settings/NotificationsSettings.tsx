@@ -173,7 +173,8 @@ export default function NotificationsSettings() {
   // R9-806 — a switch or an hour change that failed (the native scheduler or
   // the storage rejected): logged, ONE warning (never a success toast), and
   // the row re-reads its saved preference, so it shows what is on the disk
-  // (after R9-787/R9-795 a failed ON is saved OFF), not what was touched.
+  // (after R9-787/R9-795 a failed ON is saved OFF; with an hour change of
+  // its type pending it stays ON, R9-802), not what was touched.
   // Awaited in the handler's catch, so its `finally` frees `busy` only once
   // the row is real. The getters never throw (a failed read is OFF).
   const showSavedAfterFailure = useCallback(
