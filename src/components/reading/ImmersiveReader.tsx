@@ -294,6 +294,17 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
     if (autoScroll) return;
     if (listRowIndex >= 0) setCurrentIndex(listRowIndex);
   }, [listRowIndex]);
+  // R9-805 — a LIST sounding (or being started) is the user's queue
+  // (R9-771): the listen control pauses it, as the reader's header and
+  // toolbar buttons do in this state, instead of offering «Escuchar», whose
+  // tap replaced the list with this chapter. Whatever verse of the list
+  // sounds, in this chapter or not (the reader does not look either). Once
+  // paused it is «Escuchar» again and loads this chapter, as the reader's
+  // «Audio» does. Not bound: the scrubber and the karaoke stay off.
+  const listSounding =
+    !audioBound &&
+    audioQueueInfo?.mode === 'playlist' &&
+    (audioState.isPlaying || audioState.isLoading);
   useEffect(() => {
     if (!audioBoundOnceRef.current) return;
     if (!shouldFollowAudioChapter(displayLocation, engineLocation)) return;
@@ -347,13 +358,19 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
     audioPlay,
   ]);
 
+  // R9-805 — the immersive's own play/pause reads a verse being STARTED
+  // (speak sent, its onStart not back: ~1-2 s on a slow TTS engine) as
+  // playing, like the mini player and the reader's buttons (R9-798):
+  // «Pausar audio», and a tap pauses. It read `isPlaying` alone, so it said
+  // «Reproducir audio» meanwhile and a tap spoke the same verse again.
+  const listenPlayingOrStarting = audioState.isPlaying || audioState.isLoading;
   const toggleListen = useCallback(() => {
-    if (audioState.isPlaying) {
+    if (listenPlayingOrStarting) {
       audioPause();
     } else {
       startListening();
     }
-  }, [audioState.isPlaying, audioPause, startListening]);
+  }, [listenPlayingOrStarting, audioPause, startListening]);
 
   const handleScrubberSeek = useCallback(
     (index: number) => {
@@ -957,18 +974,18 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
                   onPress={toggleListen}
                   accessibilityRole="button"
                   accessibilityLabel={
-                    audioState.isPlaying
+                    listenPlayingOrStarting
                       ? t.audio.a11y.pause
                       : t.audio.a11y.play
                   }>
                   <Ionicons
-                    name={audioState.isPlaying ? 'pause' : 'play'}
+                    name={listenPlayingOrStarting ? 'pause' : 'play'}
                     size={24}
                     color={activeButtonInk}
                   />
                   <Text
                     style={[styles.actionButtonText, {color: activeButtonInk}]}>
-                    {audioState.isPlaying
+                    {listenPlayingOrStarting
                       ? t.audio.immersive.listening
                       : t.audio.immersive.paused}
                   </Text>
@@ -1011,8 +1028,32 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
                     </Text>
                   </TouchableOpacity>
 
+                  {/* Premium, a list sounding (R9-805): pause it. */}
+                  {isPremium && listSounding && (
+                    <TouchableOpacity
+                      style={[styles.actionButton, {backgroundColor: accent}]}
+                      onPress={() => {
+                        audioPause();
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={t.audio.a11y.pause}>
+                      <Ionicons
+                        name="pause"
+                        size={24}
+                        color={activeButtonInk}
+                      />
+                      <Text
+                        style={[
+                          styles.actionButtonText,
+                          {color: activeButtonInk},
+                        ]}>
+                        {t.audio.immersive.listening}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+
                   {/* Premium: start listening with TTS + verse scrubber */}
-                  {isPremium && (
+                  {isPremium && !listSounding && (
                     <TouchableOpacity
                       style={styles.actionButton}
                       onPress={startListening}
