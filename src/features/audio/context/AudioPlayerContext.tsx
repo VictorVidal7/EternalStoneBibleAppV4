@@ -247,6 +247,9 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
     since: number;
     timer: ReturnType<typeof setTimeout>;
   } | null>(null);
+  // The run whose utterance is sounding now (between its onStart and its
+  // onDone / onStopped / onError); null in the gap between two verses.
+  const speakingRunRef = useRef<number | null>(null);
   // R9-757 — the X's generation. The callers load, then call play() 100-150 ms
   // later from a setTimeout holding the `play` of that render. Each X bumps
   // the generation (ref now, state for the next render), and a `play` from a
@@ -634,15 +637,20 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
 
   // The background pause (R9-426), settled: the next verse, if already
   // scheduled, stays unsaid, and the voice stops. Called by the pending
-  // background's timer, by 'active' after a long background, and by the
+  // background's timer, by 'active' after a long background in the gap
+  // between two verses, and by the
   // engine's own callbacks (onBoundary, onDone) once the background has
   // lasted (see the AppState effect below).
-  const settleBackgroundPause = useCallback(() => {
+  const settleBackgroundPause = useCallback((by: string) => {
     const pending = backgroundPendingRef.current;
     if (!pending) return;
     clearTimeout(pending.timer);
     backgroundPendingRef.current = null;
     if (!stateRef.current.isPlaying) return;
+    logger.info('Background pause settled', {
+      by,
+      afterMs: Date.now() - pending.since,
+    });
     playbackRunRef.current++;
     const nextState = {
       ...stateRef.current,
@@ -744,6 +752,7 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
             logger.info('Speech started callback', {index});
             // R9-426 — a start that lands after a pause must not undo it.
             if (!isCurrentRun()) return;
+            speakingRunRef.current = myRun;
             setState(prev => ({
               ...prev,
               isPlaying: true,
@@ -754,6 +763,7 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
           },
           onDone: () => {
             logger.info('Speech finished normally', {index});
+            if (speakingRunRef.current === myRun) speakingRunRef.current = null;
             // Use refs to get fresh values and auto-advance
             const freshState = stateRef.current;
             const freshVerses = versesRef.current;
@@ -769,7 +779,7 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
             // The deep link that pauses — a background that lasted, and whose
             // timer froze with the host (Android): it settles here.
             if (hasBackgroundLasted(backgroundPendingRef.current)) {
-              settleBackgroundPause();
+              settleBackgroundPause('onDone');
               return;
             }
 
@@ -855,6 +865,7 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
           },
           onStopped: () => {
             logger.info('Speech stopped callback', {index});
+            if (speakingRunRef.current === myRun) speakingRunRef.current = null;
             // R9-798 — the stop of a run already replaced (a load, a re-sync,
             // a skip) lands up to ~1 s late on a slow device: it must not
             // mark the verse started since as stopped. Pause, stop, load and
@@ -877,7 +888,7 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
               isCurrentRun() &&
               hasBackgroundLasted(backgroundPendingRef.current)
             ) {
-              settleBackgroundPause();
+              settleBackgroundPause('onBoundary');
               return;
             }
             const listeners = boundaryListenersRef.current;
@@ -892,6 +903,7 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
             listeners.forEach(listener => listener(boundary));
           },
           onError: err => {
+            if (speakingRunRef.current === myRun) speakingRunRef.current = null;
             logger.error(
               'Speech synthesis error callback',
               new Error(String(err)),
@@ -1365,16 +1377,26 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
   // freezes JS timers while the host is paused, so in a real background the
   // timer only fires on return. The engine's own callbacks still reach JS
   // there, and settle it at the next word (onBoundary) or at the end of the
-  // verse (onDone); a return after a long background settles it first thing.
+  // verse (onDone); a return after a long background in the gap between two
+  // verses settles it first thing. A return with a verse still sounding does
+  // not, whatever the clock says: the link's own event (and the navigation
+  // it runs) sits between 'background' and 'active' in the JS queue and can
+  // take far longer than BACKGROUND_SETTLE_MS, while a real background that
+  // lasted would have been settled by the verse's next word already.
   useEffect(() => {
     const sub = AppState.addEventListener('change', next => {
       if (next === 'active') {
         const pending = backgroundPendingRef.current;
         if (!pending) return;
-        if (hasBackgroundLasted(pending)) {
-          settleBackgroundPause();
+        const sounding = speakingRunRef.current === playbackRunRef.current;
+        if (hasBackgroundLasted(pending) && !sounding) {
+          settleBackgroundPause('active');
           return;
         }
+        logger.info('Background pause disarmed (back to the front)', {
+          afterMs: Date.now() - pending.since,
+          sounding,
+        });
         clearTimeout(pending.timer);
         backgroundPendingRef.current = null;
         return;
@@ -1384,7 +1406,10 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
       if (backgroundPendingRef.current) return;
       backgroundPendingRef.current = {
         since: Date.now(),
-        timer: setTimeout(settleBackgroundPause, BACKGROUND_SETTLE_MS),
+        timer: setTimeout(
+          () => settleBackgroundPause('timer'),
+          BACKGROUND_SETTLE_MS,
+        ),
       };
     });
     return () => {

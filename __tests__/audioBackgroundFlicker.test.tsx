@@ -8,8 +8,9 @@
  * on the 'background' alone: it cut the verse being read and left the
  * narration paused, although the app never left the front.
  *
- * Fix: a 'background' arms the pause; an 'active' within a short delay
- * disarms it, and a background that lasts settles it. Android freezes JS
+ * Fix: a 'background' arms the pause; an 'active' within a short delay, or
+ * with a verse still sounding, disarms it, and a background that lasts
+ * settles it. Android freezes JS
  * timers while the host is paused, so a real background is also settled by
  * the engine's own callbacks (onBoundary, onDone) and by a late 'active'.
  * The real background pause stays as designed (R9-426, R9-654: their tests
@@ -131,6 +132,29 @@ describe('the deep link that pauses — background then active in a few ms', () 
     expect(result.current.state.isPaused).toBe(false);
 
     // The run survived: the end of Juan 3:1 still brings Juan 3:2.
+    await act(async () => {
+      lastUtterance()?.onDone();
+    });
+    await tick(60);
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:2']);
+  });
+
+  // The link's own event and its navigation sit between 'background' and
+  // 'active' in the JS queue (onPause → onNewIntent → onResume): with a busy
+  // JS thread the two handlers run far more than the settle delay apart,
+  // with no timer and no word from the engine in between.
+  it('a busy JS thread between the two (the link navigates): a verse sounding goes on', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startSounding(result);
+
+    await act(async () => sendAppState('background'));
+    clockMovesTimersFrozen(2000);
+    await act(async () => sendAppState('active'));
+    await tick(500);
+
+    expect(stop).not.toHaveBeenCalled();
+    expect(result.current.state.isPlaying).toBe(true);
+    expect(result.current.state.isPaused).toBe(false);
     await act(async () => {
       lastUtterance()?.onDone();
     });
