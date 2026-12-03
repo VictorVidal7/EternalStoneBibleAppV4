@@ -275,7 +275,23 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     **P1 + P2 = 3** (`R9-126`, `R9-135`, `R9-136`); 26 abiertos de 794. En `fix/s201-ola8`; el merge a `main` y el
     push, con el OK de Victor. **Para Victor** (§5 del detalle): las piezas P1 y P2 de `R9-135` (la opción B no las
     supera), la regla `alreadyOwned` de `R9-707`, lo que dC6 hizo más allá de los 9 puntos (Mt 4:4, la hoja de
-    donación, la regla extendida), `R9-792` (dinero) y `R9-794` (la letra roja con el karaoke).
+    donación, la regla extendida), `R9-792` (dinero) y `R9-794` (la letra roja con el karaoke). (La 202 hizo la ola
+    9: ítem 13.)
+13. ~~**La 202: la ola 9**~~ Hecha (`detail/S202-ola9.md`; 2026-12-02): Fable `high` principal, siete autores Opus
+    `high` en worktree y un revisor por carril (revN por el Max; los otros ocho por el crédito de la Console con
+    `claude --bare -p`, 58,58 USD). Victor contestó la lista de la 201 (§7): `R9-135` P1 y P2 en rama aparte; Mt 4:4
+    como quedó; la regla extendida queda y se arreglan las dos dudosas; `R9-794` y el sync nuevo entran; `R9-792` y
+    `R9-707` aceptados. **Cierran 4:** `R9-793`, `R9-794`, `R9-792` y `R9-707`. 15 nuevos: `R9-795`..`R9-801` (P3,
+    arreglados en la sesión; `R9-798` con un residuo a PENDIENTES) y `R9-802`..`R9-809` (abiertos; `R9-803` es P2
+    propuesto: la letra roja sobre un resaltado). **P1 + P2 = 4** (`R9-126`, `R9-135`, `R9-136`, `R9-803`); 30
+    abiertos de 809. En `fix/s202-ola9` (10 merges sobre `ed8261a4`); el merge a `main` y el push, con el OK de Victor.
+    **Aparte, sin mergear:** el dinero (`fix/s202-r9135-p1p2` = `66aafed5`; revD: lista para medirse en el aparato, no
+    para publicarse sin decidir las filas 2 y 4) y la reconexión de `R9-126` (`fix/s202-r126-reconexion` = `30cbafdd`;
+    revS: entra con compuerta de emulador antes de publicar; el orquestador: espera al emulador). El emulador (paso 3
+    del mensaje) no se hizo. **Sigue, en el orden que Victor elija:** contestar el §5 del detalle (el merge; la
+    reconexión; A y B2 de dinero; `R9-803`; la palabra encendida del karaoke; `R9-804`, `R9-807`, `R9-808`); una sesión
+    de emulador (lo NO medido de la 201 y de la 202 en `detail/PENDIENTES-EN-VIVO.md`, la compuerta E1 a E6 de la
+    reconexión si entra, y P1/P2 en el AVD con una compra de prueba y el OK de Victor).
 
 Lo de abajo es el registro de antes.
 
@@ -738,6 +754,22 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Las respuestas de Victor del 2026-12-02 (la 202, una pregunta con cuatro ítems).** Detalle:
+  `detail/S202-ola9.md` §3.
+  1. **`R9-135` P1 y P2: «Rama aparte».** Sobre la opción B, en su rama, con revisor Fable; cambian a sabiendas las
+     pruebas «no se enlaza»; el hueco de la primera lectura caída: P1 lee antes de enlazar. NO entra a `main` con la
+     ola: merge aparte, después de medirla en el AVD (hecho en `fix/s202-r9135-p1p2`).
+  2. **Mt 4:4: «Mateo, como quedó».**
+  3. **La regla extendida de dC6 (versículos con referencia y sin comillas, también literales) queda, y las dos
+     dudosas se arreglan:** Jn 5:39 (en) al literal WEB (quedó recortada y entre comillas, como el español); «Toda la
+     Escritura habla de Él» queda frase propia con «cf. Lucas 24:27», es y en (hecho por dC7).
+  4. **Entran `R9-794` (arreglar la letra roja con el karaoke) y el sync nuevo** (`R9-793`, solo prueba; la pieza de
+     reconexión de `R9-126`, con revisor Fable). **`R9-792`: aceptado. `R9-707`: sigue aceptado como el 2026-11-29**
+     (la regla `alreadyOwned` no se prueba).
+  - Además, a mitad de la sesión: **los revisores pueden ir por el crédito de la Console** (100 USD promocionales,
+    `claude --bare -p` con `_scratch/S202-sdk.sh.txt`), y el orquestador creó la llave en el navegador con su OK
+    (`~/.claude/essb-console-key.txt`, 30 días).
 
 - **Las cuatro respuestas de Victor del 2026-12-02 (la 201, en el chat).** Detalle: `detail/S201-emulador-ola8.md` §3.
   1. **Contenido de la 200: «todas las recomendadas».** Los 9 puntos (Josué 1:9 de Luz diaria en inglés, literal WEB;
@@ -1812,6 +1844,19 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **Decidido por delegación en la 202** (reversible; Victor puede cambiarlo): ver `detail/S202-ola9.md` §4 (`R9-802`
+  queda abierto: el parche rompe H3; la fila encendida con resaltado queda en `onHighlight` y el reposo va a Victor
+  como `R9-803`; la palabra encendida con la tinta del texto; «Siguiente» ×2 en el inmersivo como conducta decidida;
+  Jn 5:39 (en) recortada y entre comillas; la reconexión de `R9-126` no entra hasta medir, y revS lo contradice; las
+  decisiones menores de los autores que su revisor aceptó). **Para Victor** (lista entera en el §5 del detalle): el
+  merge y el push de `fix/s202-ola9`; la reconexión de `R9-126` (entra con compuerta de emulador antes de publicar, o
+  espera al emulador); dinero, `R9-135`: A (fila 2) y B2 (fila 4) antes de medir P1/P2 en el AVD (con `R9-809` al
+  lado); `R9-803` (la letra roja sobre un resaltado, P2 propuesto); la palabra encendida del karaoke (tinta del texto,
+  o rojo con solo subrayado); `R9-804` (el inmersivo sin letra roja); `R9-807` (`prophecies.whyBody` en inglés);
+  `R9-808` (Luz diaria con la regla extendida). De la lista de la 201 quedan **CONTESTADOS (Victor, 2026-12-02)**, en
+  el §7: las piezas P1 y P2 de `R9-135`, la regla `alreadyOwned` de `R9-707`, lo que dC6 hizo más allá de los 9 puntos
+  (Mt 4:4 y la regla extendida con sus dos dudosas), `R9-792` y `R9-794`.
 
 - **Decidido por delegación en la 201** (reversible; Victor puede cambiarlo): ver `detail/S201-emulador-ola8.md` §4
   (`R9-781` con la opción 0 hasta medir en el aparato los dos motores montados; `R9-707` no entra; las decisiones
