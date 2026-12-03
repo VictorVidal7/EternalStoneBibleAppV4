@@ -339,6 +339,9 @@ const listeners = new Set<EntitlementListener>();
  * logIn's answer first, and the logIn's own call then changes nothing.
  * A restore and refreshEntitlement() read it in the same turn as their store
  * call and again when it answers (answeredLater).
+ * R9-135 (B2) — requestLogIn reads it too: in the same turn as it asks its
+ * logIn and again as soon as that is back, before the logIn's own answer is
+ * counted. It only asks whether it moved meanwhile (no answeredLater).
  */
 let extrasAnswers = 0;
 
@@ -639,13 +642,15 @@ export async function forgetSessionAccount(): Promise<void> {
  * merge would take them away from whoever paid as the anonymous user. R9-135
  * (P2 of the 146, S202, separate branch): the 194f measured that it does not
  * merge when the uid already has an anonymous alias (N), and option B
- * (restoreAfterLogIn) brings them back when the anonymous id is known to
- * have had the extras. So it links there too, but only once that is known:
- * if nothing has been read yet in this process (lastKnownUnlocked `null`),
- * the customer is read first, and if that read fails it does not link (as
- * before). The next cold start links it after a read
- * (linkSessionAccountAtStart); a linkUser before that links it WITHOUT one,
- * so with N and nothing read B does not fire and the extras paid as the
+ * (restoreAfterLogIn) brings them back when the extras were on as the logIn
+ * was asked, or (B2) an answer with them was handed over while it was out
+ * (its condition (a)). So it links there too, but only once what that id
+ * holds is known: if nothing has been read yet in this process
+ * (lastKnownUnlocked `null`), the customer is read first, and if that read
+ * fails it does not link (as before). The next cold start links it after a
+ * read (linkSessionAccountAtStart); a linkUser before that links it WITHOUT
+ * one: with N and nothing read, B fires only if an answer with the extras is
+ * handed over while that logIn is out (B2); otherwise the extras paid as the
  * anonymous id stay off until «Restaurar» (as before; revD's H2).
  * Not configured, or no answer from isAnonymous(): nothing. And nothing
  * if the last logIn asked for is already this uid (an auth event for the
@@ -786,9 +791,13 @@ async function requestLogIn(
   // answers now, charged to the anonymous id. With N the logIn then switched
   // the extras off right after «Gracias», and another tier charged again. So
   // it counts as «the anonymous id had the extras», whatever handed it over
-  // (a purchase, a «Restaurar», a read, the listener): whose they were is
-  // still restoreAfterLogIn's to check. Compared as soon as the logIn is
-  // back, before its own answer is counted.
+  // (a purchase, a «Restaurar», a read, the listener). Nothing looks at whose
+  // that answer was: nobodyMovedIt here and startedAnonymous there
+  // (restoreAfterLogIn's condition (b)) only say that the SDK was still on
+  // the anonymous id it started on until this logIn answered. So the listener
+  // handing over another customer's answer in that window would count too
+  // (revD2's Q3c, built in a probe; not measured on a device). Compared as
+  // soon as the logIn is back, before its own answer is counted.
   const extrasBefore = extrasAnswers;
   let customerInfo: CustomerInfo;
   let nobodyMovedIt: boolean;
@@ -839,15 +848,17 @@ async function requestLogIn(
  * Decided by delegation of Victor (2026-12-01, option B of D6).
  *
  * Only with the four conditions together; any one missing leaves things as
- * before: (a) the anonymous id had the extras, read when the logIn was asked
- * (requestLogIn); (b) the SDK was still on that anonymous id: it started on
- * one (startedAnonymous) and no logIn had answered before this one; (c) the
- * logIn did not bring the extras; (d) the account is still in session AND
- * RevenueCat still answers for it (answeredUid; the rule of X1: never
- * restore for someone who did not ask). The session alone is not enough: ana,
- * beto, ana while ana's first logIn was writing to disk puts ana back in
- * session with the SDK still on beto, and the restore went out as beto
- * (beto kept the ofrenda, ana saw beto's answer).
+ * before: (a) the extras were on when the logIn was asked, or (B2) an answer
+ * WITH them was handed over while it was out (both read in requestLogIn):
+ * with (b) that is taken as «the anonymous id had the extras», though nothing
+ * looks at whose answer it was; (b) the SDK was still on that anonymous id:
+ * it started on one (startedAnonymous) and no logIn had answered before this
+ * one; (c) the logIn did not bring the extras; (d) the account is still in
+ * session AND RevenueCat still answers for it (answeredUid; the rule of X1:
+ * never restore for someone who did not ask). The session alone is not
+ * enough: ana, beto, ana while ana's first logIn was writing to disk puts ana
+ * back in session with the SDK still on beto, and the restore went out as
+ * beto (beto kept the ofrenda, ana saw beto's answer).
  *
  * It runs inside requestLogIn, so inside the link in flight: a purchase or a
  * «Restaurar» tapped meanwhile waits for it (settleSessionLink), and it is a
@@ -953,20 +964,22 @@ async function retryPendingLink(Purchases: PurchasesStatic): Promise<void> {
  * saw that account's extras and bought for it.
  *
  * From a `$RCAnonymousID` the logIn may not merge (the 194f, 3B: N); option B
- * (restoreAfterLogIn) brings the extras back, but only if the anonymous id is
- * KNOWN to have them (lastKnownUnlocked === true). So with the SDK on one,
- * the customer must have been read first: if initialize()'s read failed (no
- * network and no cache, R9-594) and nothing else answered, it is read once
- * more here; if that fails too, the account is NOT linked in this process
- * (nothing is noted: a logIn on a `$RCAnonymousID` is never noted,
+ * (restoreAfterLogIn) brings the extras back, but only if they were on when
+ * the logIn was asked (lastKnownUnlocked === true) or, B2, an answer with
+ * them was handed over while it was out (its condition (a)). So with the SDK
+ * on one, the customer must have been read first: if initialize()'s read
+ * failed (no network and no cache, R9-594) and nothing else answered, it is
+ * read once more here; if that fails too, the account is NOT linked in this
+ * process (nothing is noted: a logIn on a `$RCAnonymousID` is never noted,
  * notePendingLink). The next cold start tries again, reading first. A
  * linkUser before that (another auth event, a gift code's relink) links
- * WITHOUT reading: with nothing read, B does not fire, and with N whoever
- * paid as the anonymous id is left without the extras until «Restaurar» (as
- * before P1; the gap stays open on that path, revD's H2). With the SDK on
- * another account there is no read: B
- * cannot fire there, and a logIn that fails is noted and retried before any
- * purchase (notePendingLink, settleSessionLink).
+ * WITHOUT reading: with nothing read, B fires only if an answer with the
+ * extras is handed over while that logIn is out (B2); otherwise, with N,
+ * whoever paid as the anonymous id is left without the extras until
+ * «Restaurar» (as before P1; the gap stays open on that path, revD's H2).
+ * With the SDK on another account there is no read: B cannot fire there, and
+ * a logIn that fails is noted and retried before any purchase
+ * (notePendingLink, settleSessionLink).
  *
  * Nothing is asked when: nobody (or an anonymous user, R9-119) is in session;
  * a logIn for that account was already asked in this process (a pending
