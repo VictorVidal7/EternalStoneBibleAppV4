@@ -6035,4 +6035,352 @@ describe('R9-135 P1 — initialize() enlaza a la cuenta en sesion (sobre la opci
       expect(getLastKnownEntitlement()).toBe(true);
     });
   });
+
+  // -------------------------------------------------------------------------
+  // R9-135 B2 (S203; la fila 4 de revD, decidido por Victor el 2026-12-02) —
+  // una respuesta CON los extras entregada mientras el logIn esta en vuelo
+  // cuenta como «el anonimo tenia extras»: al pedirlo todavia no se sabia.
+  // Cada caso mide a quien se cobro, como quien se restauro y si se ven los
+  // extras. Los CONTROL son verdes con y sin B2: fijan lo que B2 NO cambia.
+  // -------------------------------------------------------------------------
+  describe('B2 — los extras entregados con el logIn en vuelo (fila 4 de revD)', () => {
+    /** El aviso del SDK de este proceso (addCustomerInfoUpdateListener). */
+    const sdkListener = () =>
+      (
+        Purchases as unknown as {addCustomerInfoUpdateListener: jest.Mock}
+      ).addCustomerInfoUpdateListener.mock.calls.slice(-1)[0][0] as (
+        info: Info,
+      ) => void;
+    /** El proximo `fn` queda en vuelo hasta `release(valor)`. */
+    function holdNext<T>(fn: jest.Mock) {
+      let release: (v: T) => void = () => undefined;
+      fn.mockImplementationOnce(() => new Promise<T>(res => (release = res)));
+      return (v: T) => release(v);
+    }
+    /** El proximo logIn queda en vuelo: contesta (N: lo que la cuenta tenga) o cae. */
+    function heldLogIn(w: ReturnType<typeof world>) {
+      let answer: () => void = () => undefined;
+      let fail: () => void = () => undefined;
+      sdk.logIn.mockImplementationOnce(
+        (uid: string) =>
+          new Promise((res, rej) => {
+            answer = () => {
+              w.user = uid;
+              res({customerInfo: w.customers[uid] ?? inactive});
+            };
+            fail = () => rej(offline);
+          }),
+      );
+      return {answer: () => answer(), fail: () => fail()};
+    }
+    /** La proxima compra queda en la tienda; al volver se cobra a quien este el SDK ENTONCES. */
+    function heldPurchase(w: ReturnType<typeof world>) {
+      let answer: () => void = () => undefined;
+      sdk.purchasePackage.mockImplementationOnce(
+        () =>
+          new Promise(res => {
+            answer = () => {
+              w.charges.push(w.user);
+              w.storeHolds = true;
+              w.customers[w.user] = active;
+              res({customerInfo: active});
+            };
+          }),
+      );
+      return () => answer();
+    }
+    /**
+     * La fila 4 hasta el logIn en vuelo: `account` en sesion, un monto tocado
+     * durante la primera lectura de initialize() (nada en vuelo: va a la
+     * tienda), la lectura vuelve y P1 pide el logIn, que no contesta todavia.
+     */
+    async function tierTappedDuringFirstRead(
+      w: ReturnType<typeof world>,
+      account: string,
+    ) {
+      const startedOn = w.user;
+      const answerRead = holdNext<Info>(sdk.getCustomerInfo);
+      const answerBuy = heldPurchase(w);
+      const logIn = heldLogIn(w);
+      __resetForTests();
+      __setApiKeyForTests('test-key');
+      await linkUser(account);
+      const init = initialize();
+      await settle();
+      const b = track(purchaseUnlock(pkg));
+      await settle();
+      expect(sdk.purchasePackage).toHaveBeenCalledTimes(1); // CONTROL: en la tienda
+      answerRead(w.customers[startedOn] ?? inactive);
+      await settle();
+      // CONTROL: el logIn pedido y en vuelo, la compra sin volver.
+      expect(sdk.logIn.mock.calls).toEqual([[account]]);
+      expect(w.user).toBe(startedOn);
+      expect(b.value).toBeUndefined();
+      return {init, b, answerBuy, logIn};
+    }
+
+    it('fila 4, N: el monto tocado en la primera lectura se cobra al anonimo con el logIn de P1 en vuelo; el restore silencioso sale como la cuenta y los extras se quedan', async () => {
+      const w = world(ANON);
+      const {init, b, answerBuy, logIn} = await tierTappedDuringFirstRead(
+        w,
+        'qdly',
+      );
+
+      answerBuy();
+      await settle();
+      // CONTROL: cobrado al anonimo, «Gracias», con el logIn todavia en vuelo.
+      expect(b.value).toEqual({status: 'success'});
+      expect(w.charges).toEqual([ANON]);
+      expect(w.user).toBe(ANON);
+      expect(getLastKnownEntitlement()).toBe(true);
+
+      logIn.answer(); // N: la cuenta contesta SIN lo del anonimo
+      await init;
+      await settle();
+
+      // Antes: ningun restore (al pedir el logIn el anonimo no tenia nada),
+      // los extras apagados tras «Gracias», y otro monto cobraba otra vez.
+      expect(w.restoredAs).toEqual(['qdly']);
+      expect(getLastKnownEntitlement()).toBe(true);
+      await expect(getCachedEntitlement()).resolves.toBe(true);
+      expect(w.charges).toEqual([ANON]);
+      // El arranque siguiente: ni logIn ni restore, y los extras siguen.
+      sdk.logIn.mockClear();
+      await coldStart('qdly');
+      expect(sdk.logIn).not.toHaveBeenCalled();
+      expect(w.restoredAs).toEqual(['qdly']);
+      expect(getLastKnownEntitlement()).toBe(true);
+    });
+
+    it('CONTROL — fila 4, U: el logIn trae lo del anonimo; ningun restore (guarda c), aunque los extras llegaron en vuelo', async () => {
+      const w = world(ANON);
+      const {init, b, answerBuy, logIn} = await tierTappedDuringFirstRead(
+        w,
+        'qdly',
+      );
+      answerBuy();
+      await settle();
+      expect(b.value).toEqual({status: 'success'});
+      expect(getLastKnownEntitlement()).toBe(true); // CONTROL: en vuelo
+
+      w.customers.qdly = active; // U: el logIn une
+      logIn.answer();
+      await init;
+      await settle();
+
+      expect(w.restoredAs).toEqual([]);
+      expect(getLastKnownEntitlement()).toBe(true);
+      expect(w.charges).toEqual([ANON]);
+    });
+
+    it('CONTROL — el aviso entrega con el logIn en vuelo la respuesta CON extras de la propia cuenta (ya los tenia): ningun restore', async () => {
+      const w = world(ANON, {qdly: active});
+      const logIn = heldLogIn(w);
+      __resetForTests();
+      __setApiKeyForTests('test-key');
+      await linkUser('qdly');
+      const init = initialize();
+      await settle();
+      expect(sdk.logIn.mock.calls).toEqual([['qdly']]); // CONTROL: en vuelo
+      expect(getLastKnownEntitlement()).toBe(false);
+
+      sdkListener()(active); // el SDK avisa antes de que logIn vuelva
+      await settle();
+      expect(getLastKnownEntitlement()).toBe(true); // CONTROL: entregado en vuelo
+      expect(w.user).toBe(ANON);
+      logIn.answer();
+      await init;
+      await settle();
+
+      expect(w.restoredAs).toEqual([]);
+      expect(getLastKnownEntitlement()).toBe(true);
+      expect(w.charges).toEqual([]);
+    });
+
+    it('CONTROL — la raiz de la 151 (el SDK en ana, beto en sesion): la compra cobrada a ana con el logIn de beto en vuelo NO se restaura para beto (B2 no la cierra)', async () => {
+      const w = world('ana');
+      const {init, b, answerBuy, logIn} = await tierTappedDuringFirstRead(
+        w,
+        'beto',
+      );
+      answerBuy();
+      await settle();
+      expect(b.value).toEqual({status: 'success'});
+      expect(w.charges).toEqual(['ana']); // CONTROL: cobrado a ana, en vuelo
+      expect(getLastKnownEntitlement()).toBe(true);
+
+      logIn.answer();
+      await init;
+      await settle();
+
+      // Nunca restaurar para quien no pidio (guarda b: no empezo en un
+      // anonimo). Un restore como beto le TRANSFERIRIA lo de ana (fila 1).
+      expect(w.restoredAs).toEqual([]);
+      expect(w.user).toBe('beto');
+      expect(getLastKnownEntitlement()).toBe(false);
+      expect(w.charges).toEqual(['ana']);
+    });
+
+    it('otro logIn contesto antes (ana, luego beto): los extras entregados con el logIn de beto en vuelo no restauran como beto', async () => {
+      const w = world(ANON);
+      await coldStart(null);
+      const anaLogIn = heldLogIn(w);
+      const betoLogIn = heldLogIn(w);
+      const linkAna = linkUser('ana');
+      const linkBeto = linkUser('beto');
+      await settle();
+      expect(sdk.logIn.mock.calls).toEqual([['ana'], ['beto']]); // CONTROL
+
+      anaLogIn.answer();
+      await linkAna;
+      await settle();
+      expect(w.user).toBe('ana');
+      // ana tiene la ofrenda (otro aparato) y el aviso la entrega, con el
+      // logIn de beto todavia en vuelo.
+      w.customers.ana = active;
+      sdkListener()(active);
+      await settle();
+      expect(getLastKnownEntitlement()).toBe(true); // CONTROL: entregado en vuelo
+      betoLogIn.answer();
+      await linkBeto;
+      await settle();
+
+      // El SDK ya no estaba en el anonimo: esos extras eran de ana.
+      expect(w.restoredAs).toEqual([]);
+      expect(w.user).toBe('beto');
+      expect(getLastKnownEntitlement()).toBe(false);
+      expect(w.charges).toEqual([]);
+    });
+
+    it('CONTROL — el logIn de P1 cae con la compra ya cobrada al anonimo: nada cambia (sin restore, los extras a la vista, nada anotado)', async () => {
+      const w = world(ANON);
+      const {init, b, answerBuy, logIn} = await tierTappedDuringFirstRead(
+        w,
+        'qdly',
+      );
+      answerBuy();
+      await settle();
+      expect(b.value).toEqual({status: 'success'});
+
+      logIn.fail();
+      await init;
+      await settle();
+
+      expect(w.restoredAs).toEqual([]);
+      expect(w.user).toBe(ANON);
+      expect(getLastKnownEntitlement()).toBe(true);
+      expect(w.charges).toEqual([ANON]);
+      await expect(getPendingLinkUid()).resolves.toBeNull();
+    });
+
+    it('CONTROL — la cuenta cierra sesion con el logIn de P1 en vuelo y la compra ya cobrada al anonimo: no se restaura para quien ya no esta (guarda d)', async () => {
+      const w = world(ANON);
+      const {init, b, answerBuy, logIn} = await tierTappedDuringFirstRead(
+        w,
+        'qdly',
+      );
+      answerBuy();
+      await settle();
+      expect(b.value).toEqual({status: 'success'});
+      expect(getLastKnownEntitlement()).toBe(true); // CONTROL: entregado en vuelo
+
+      await forgetSessionAccount(); // sale con el logIn en vuelo
+      logIn.answer();
+      await init;
+      await settle();
+
+      expect(sdk.logIn.mock.calls).toEqual([['qdly']]);
+      expect(w.user).toBe('qdly');
+      expect(w.restoredAs).toEqual([]);
+      expect(w.charges).toEqual([ANON]);
+    });
+
+    it('P2, N: la compra del anonimo vuelve con el logIn de linkUpgradedUser en vuelo; el restore silencioso sale como la cuenta y los extras se quedan', async () => {
+      const w = world(ANON);
+      await coldStart(null);
+      const answerBuy = heldPurchase(w);
+      const b = track(purchaseUnlock(pkg));
+      await settle();
+      expect(sdk.purchasePackage).toHaveBeenCalledTimes(1); // CONTROL: en la tienda
+      const logIn = heldLogIn(w);
+      const link = linkUpgradedUser('qdly');
+      await settle();
+      expect(sdk.logIn.mock.calls).toEqual([['qdly']]); // CONTROL: en vuelo
+
+      answerBuy();
+      await settle();
+      expect(b.value).toEqual({status: 'success'});
+      expect(w.charges).toEqual([ANON]); // CONTROL: cobrado al anonimo
+      expect(getLastKnownEntitlement()).toBe(true);
+      logIn.answer();
+      await link;
+      await settle();
+
+      // Antes: sin restore y los extras apagados tras «Gracias».
+      expect(w.restoredAs).toEqual(['qdly']);
+      expect(getLastKnownEntitlement()).toBe(true);
+      expect(w.charges).toEqual([ANON]);
+    });
+
+    it('«Restaurar» tocado en la primera lectura y contestado (como el anonimo) con el logIn de P1 en vuelo, N: el restore silencioso lo trae a la cuenta', async () => {
+      const w = world(ANON);
+      w.storeHolds = true; // la cuenta de Play del aparato tiene una ofrenda
+      const answerRead = holdNext<Info>(sdk.getCustomerInfo);
+      const answerRestore = holdNext<Info>(sdk.restorePurchases);
+      const logIn = heldLogIn(w);
+      __resetForTests();
+      __setApiKeyForTests('test-key');
+      await linkUser('qdly');
+      const init = initialize();
+      await settle();
+      const r = track(restore());
+      await settle();
+      expect(sdk.restorePurchases).toHaveBeenCalledTimes(1); // CONTROL: en la tienda
+      answerRead(inactive);
+      await settle();
+      expect(sdk.logIn.mock.calls).toEqual([['qdly']]); // CONTROL: en vuelo
+
+      w.customers[ANON] = active; // la tienda se lo da al anonimo
+      answerRestore(active);
+      await settle();
+      expect(r.value).toEqual({status: 'restored'});
+      expect(getLastKnownEntitlement()).toBe(true); // CONTROL: entregado en vuelo
+      logIn.answer();
+      await init;
+      await settle();
+
+      // Antes: «restaurado» y, al contestar el logIn, los extras apagados.
+      expect(w.restoredAs).toEqual(['qdly']);
+      expect(getLastKnownEntitlement()).toBe(true);
+      expect(w.charges).toEqual([]);
+    });
+
+    it('la primera lectura entrega los extras del anonimo con el logIn de un linkUser ya en vuelo (el evento de auth tras configure), N: el restore silencioso los trae', async () => {
+      const w = boughtUnderTheAnonymousId(false);
+      const answerRead = holdNext<Info>(sdk.getCustomerInfo);
+      const logIn = heldLogIn(w);
+      __resetForTests();
+      __setApiKeyForTests('test-key');
+      const init = initialize();
+      await settle();
+      const link = linkUser('qdly'); // pide el logIn con NADA leido
+      await settle();
+      expect(sdk.logIn.mock.calls).toEqual([['qdly']]); // CONTROL: en vuelo
+      expect(getLastKnownEntitlement()).toBe(false);
+
+      answerRead(active);
+      await init;
+      await settle();
+      expect(getLastKnownEntitlement()).toBe(true); // CONTROL: entregado en vuelo
+      expect(w.user).toBe(ANON);
+      logIn.answer();
+      await link;
+      await settle();
+
+      // Antes: al pedir el logIn no se sabia nada del anonimo; sin restore.
+      expect(w.restoredAs).toEqual(['qdly']);
+      expect(getLastKnownEntitlement()).toBe(true);
+      expect(w.charges).toEqual([]);
+    });
+  });
 });

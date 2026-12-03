@@ -780,10 +780,22 @@ async function requestLogIn(
   // R9-135 (rama N) — read in the same turn as the logIn is asked: the SDK's
   // listener can apply the account's answer before this call resumes.
   const anonHadExtras = lastKnownUnlocked === true;
+  // R9-135 (B2; revD's row 4) — and an answer WITH the extras can be handed
+  // over while this logIn is out, for the id the SDK is still on: a tier
+  // tapped during initialize()'s first read is at the store already, and it
+  // answers now, charged to the anonymous id. With N the logIn then switched
+  // the extras off right after «Gracias», and another tier charged again. So
+  // it counts as «the anonymous id had the extras», whatever handed it over
+  // (a purchase, a «Restaurar», a read, the listener): whose they were is
+  // still restoreAfterLogIn's to check. Compared as soon as the logIn is
+  // back, before its own answer is counted.
+  const extrasBefore = extrasAnswers;
   let customerInfo: CustomerInfo;
   let nobodyMovedIt: boolean;
+  let extrasCameMeanwhile: boolean;
   try {
     ({customerInfo} = await Purchases.logIn(uid));
+    extrasCameMeanwhile = extrasAnswers !== extrasBefore;
     newerAnswers += 1;
     nobodyMovedIt = answeredUid === null;
     answeredUid = uid;
@@ -809,7 +821,7 @@ async function requestLogIn(
       error: err,
     });
   }
-  if (anonHadExtras && nobodyMovedIt) {
+  if ((anonHadExtras || extrasCameMeanwhile) && nobodyMovedIt) {
     await restoreAfterLogIn(Purchases, uid, customerInfo);
   }
   return true;
