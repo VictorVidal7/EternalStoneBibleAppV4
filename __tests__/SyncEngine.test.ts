@@ -18150,6 +18150,79 @@ describe('R9-126 (1) / R9-198 — lo que espera en la cola no sube antes de que 
       engine.stop();
     });
 
+    // revS2, S4 — la OTRA suelta: la del servidor que vuelve tras la caché
+    // también espera en la cadena detrás de su lote, y aquí la segunda caída
+    // llega antes de que corra. La de arriba solo fija la ficha de la suelta
+    // del primer servidor: sin la ficha en esta, pasaba todo.
+    it('dos caídas: la suelta del servidor que volvió, en la cadena desde antes de la segunda caché, no sube W antes del lote siguiente', async () => {
+      const uid = 'uid-126-reconexion-s4';
+      const T = Date.now() - HOUR;
+      await yaSincronizado(uid, T - DAY);
+      const sdk = sdkConPausa(uid);
+      const N = {value: 'N', updatedAt: T};
+      write(uid, N);
+      const {engine, localStore, adapter} = proceso(new Map([['doc-c', N]]));
+      let abrir!: () => void;
+      const puerta = new Promise<void>(r => (abrir = r));
+      const getLocal = adapter.getLocal.bind(adapter);
+      let frenar = false;
+      let frenadas = 0;
+      adapter.getLocal = async id => {
+        if (frenar && id === 'doc-x') {
+          frenadas += 1;
+          await puerta;
+        }
+        return getLocal(id);
+      };
+      await engine.start(uid);
+      await settle(); // el primer servidor: la cola libre
+      mockDocSets.length = 0;
+      sdk.meta(true); // la primera caída
+      const W = {value: 'W', updatedAt: T + 60_000};
+      localStore.set('doc-c', W);
+      engine.queueWrite('test', 'doc-c', W);
+      await settle();
+      const caida1 = subidas();
+      frenar = true;
+      sdk.st.pausa = true;
+      write(uid, {value: 'x', updatedAt: T + 10}, 'doc-x');
+      sdk.soltar(false); // el servidor, con un lote que espera; la suelta, detrás
+      await flush();
+      sdk.meta(true); // la segunda caída
+      sdk.st.pausa = true;
+      write(uid, {value: 'N2', updatedAt: T + 180_000});
+      abrir();
+      await settle();
+      await engine.__flushForTests();
+      await settle();
+      const trasAbrir = subidas();
+      sdk.soltar(false); // N2, del servidor
+      await settle();
+      await engine.__flushForTests();
+      await settle();
+
+      // Sin la ficha en esa suelta: corría tras el lote de doc-x, ya en la
+      // segunda caché, y W subía (`trasAbrir` [W]): nube W sobre N2.
+      expect({
+        frenadas, // CONTROL: el lote de doc-x esperó
+        caida1,
+        trasAbrir,
+        local: localStore.get('doc-c')?.value,
+        nube: await nube(uid),
+        subidas: subidas(),
+        cola: engine.__getQueueForTests().map(q => q.id),
+      }).toEqual({
+        frenadas: 1,
+        caida1: [],
+        trasAbrir: [],
+        local: 'N2',
+        nube: 'N2',
+        subidas: [],
+        cola: [],
+      });
+      engine.stop();
+    });
+
     it('con los dos árboles montados: lo editado en el viejo (en la cola del nuevo) no sube antes de la entrega del servidor', async () => {
       const uid = 'uid-126-reconexion-dos';
       const T = Date.now() - HOUR;
@@ -18379,6 +18452,100 @@ describe('R9-126 (1) / R9-198 — lo que espera en la cola no sube antes de que 
       });
     }
 
+    // revS2, S9 — lo mismo SIN el flush a mano. `empujar` llama a
+    // `__flushForTests()` tras el ack y tras el `false`, y con él pasaban un
+    // `return` en lugar del `continue` del bucle (el resto de la foto
+    // esperaba al tick de 60 s) y una suelta del servidor que no llamara a
+    // `flush()` (lo retenido, igual).
+    it('un lote ya fotografiado cuando llega la caché, sin flush a mano: las otras colecciones suben solas tras el ack, y lo retenido sube solo con el servidor', async () => {
+      const uid = 'uid-126-reconexion-s9';
+      const T = Date.now() - HOUR;
+      const {sdk, engine, localStore} = await arrancar(uid, T);
+      let soltar!: () => void;
+      const espera = new Promise<void>(res => (soltar = res));
+      mockSetGate = (_p, id) => (id === 'doc-1' ? espera : undefined);
+      red(false);
+      engine.queueWrite('test', 'doc-1', {value: 'uno', updatedAt: T + 1});
+      localStore.set('doc-c', W_(T));
+      engine.queueWrite('test', 'doc-c', W_(T));
+      engine.queueWrite('otra', 'doc-o', {value: 'WO', updatedAt: T + 2});
+      engine.queueWrite('sinadapter', 'doc-s', {value: 'WS', updatedAt: T + 3});
+      await settle();
+      red(true); // la foto: [doc-1, doc-c, doc-o, doc-s]; doc-1 en vuelo
+      await settle();
+      sdk.caer();
+      await settle();
+      soltar();
+      await settle(); // sin `__flushForTests()`
+      await settle();
+      const trasElAck = {subidas: subidas(), ...estado(engine)};
+      const enDisco = (
+        JSON.parse((await AsyncStorage.getItem('@sync_queue_v1')) ?? '[]') as {
+          id: string;
+        }[]
+      ).map(q => q.id);
+      sdk.volver();
+      await settle(); // sin `__flushForTests()`
+      await settle();
+      mockSetGate = null;
+
+      expect({
+        trasElAck,
+        enDisco,
+        fin: {subidas: subidas(), ...estado(engine)},
+      }).toEqual({
+        trasElAck: {
+          subidas: ['uno', 'WO', 'WS'],
+          pend: 1,
+          cola: ['test/doc-c=W'],
+        },
+        enDisco: ['doc-c'],
+        fin: {subidas: ['uno', 'WO', 'WS', 'W'], pend: 0, cola: []},
+      });
+      engine.stop();
+    });
+
+    // revS2, S10 — el push en vuelo al llegar la caché es de OTRA colección.
+    // En las de arriba es de la misma: mirar la colección del primero de la
+    // foto (y no la de cada entrada) las pasaba, y aquí sube W sobre N2.
+    it('un lote ya fotografiado cuando llega la caché, con el push en vuelo de OTRA colección: lo de la colección en caché no sube hasta el servidor', async () => {
+      const uid = 'uid-126-reconexion-s10';
+      const T = Date.now() - HOUR;
+      const {sdk, engine, localStore} = await arrancar(uid, T);
+      let soltar!: () => void;
+      const espera = new Promise<void>(res => (soltar = res));
+      mockSetGate = (_p, id) => (id === 'doc-o' ? espera : undefined);
+      red(false);
+      engine.queueWrite('otra', 'doc-o', {value: 'WO', updatedAt: T + 2});
+      localStore.set('doc-c', W_(T));
+      engine.queueWrite('test', 'doc-c', W_(T));
+      await settle();
+      red(true); // la foto: [doc-o, doc-c]; doc-o en vuelo
+      await settle();
+      sdk.caer();
+      write(uid, N2_(T));
+      await settle();
+      soltar();
+      await empujar(engine);
+      const trasElAck = {subidas: subidas(), ...estado(engine)};
+      sdk.volver();
+      await empujar(engine);
+      mockSetGate = null;
+
+      expect({
+        trasElAck,
+        fin: {subidas: subidas(), ...estado(engine)},
+        local: localStore.get('doc-c')?.value,
+        nube: await nube(uid),
+      }).toEqual({
+        trasElAck: {subidas: ['WO'], pend: 1, cola: ['test/doc-c=W']},
+        fin: {subidas: ['WO'], pend: 0, cola: []},
+        local: 'N2',
+        nube: 'N2',
+      });
+      engine.stop();
+    });
+
     // revS, G3 — una lápida en cola tampoco sube antes del servidor.
     it('una lápida en cola durante la caché no pisa N2 del otro', async () => {
       const uid = 'uid-126-reconexion-g3';
@@ -18531,6 +18698,54 @@ describe('R9-126 (1) / R9-198 — lo que espera en la cola no sube antes de que 
         sets: [`users/${beto}/test/doc-b`],
         cola: [`${ana}:doc-c`],
         nubeAna: 'N',
+      });
+      engine.stop();
+    });
+
+    // revS2, S3b — lo mismo con Beto SOLO en caché. En la de arriba Beto ya
+    // está al día y el «servidor» tardío de Ana no fija nada: una suelta que
+    // escribiera en el `sync` del mapa (el de Beto) y no en el de su cierre
+    // (el de Ana) la pasaba. Aquí soltaría la cola de Beto antes de su
+    // servidor.
+    it('cambio de cuenta con Beto solo en caché: el «servidor» tardío del listener de Ana no suelta lo de Beto, que sube con su servidor', async () => {
+      const ana = 'uid-126-reconexion-s3b-ana';
+      const beto = 'uid-126-reconexion-s3b-beto';
+      const T = Date.now() - HOUR;
+      const {sdk, engine, localStore} = await arrancar(ana, T);
+      await yaSincronizado(beto, T - DAY);
+      sdk.meta(true);
+      localStore.set('doc-c', W_(T));
+      engine.queueWrite('test', 'doc-c', W_(T));
+      await empujar(engine);
+      engine.stop();
+      mockAttachFromCache = true;
+      await engine.start(beto);
+      await empujar(engine);
+      engine.queueWrite('test', 'doc-b', {value: 'WB', updatedAt: Date.now()});
+      await empujar(engine);
+      const betoEnCache = mockDocSets.map(s => `${s.path}/${s.id}`);
+      sdk.crudo(false, sdk.st.cbs[0]); // el listener de Ana, tarde
+      await empujar(engine);
+      red(false);
+      red(true);
+      await empujar(engine);
+      const tardio = mockDocSets.map(s => `${s.path}/${s.id}`);
+      mockAttachFromCache = false;
+      coll(beto).__fireMetadataSync(); // el servidor de Beto
+      await settle();
+      await settle();
+
+      // Con la suelta escribiendo por el mapa: `tardio` ya traía doc-b.
+      expect({
+        betoEnCache,
+        tardio,
+        fin: mockDocSets.map(s => `${s.path}/${s.id}`),
+        cola: engine.__getQueueForTests().map(q => `${q.uid}:${q.id}`),
+      }).toEqual({
+        betoEnCache: [],
+        tardio: [],
+        fin: [`users/${beto}/test/doc-b`],
+        cola: [`${ana}:doc-c`],
       });
       engine.stop();
     });
