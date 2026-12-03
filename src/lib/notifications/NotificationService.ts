@@ -359,6 +359,12 @@ function cancelInQueueIfOff(type: string, enabledKey: string): Promise<void> {
 }
 
 /**
+ * R9-802 (S204) — per type, the hour changes that have begun to save ON and
+ * whose schedule has not started in the type's queue yet.
+ */
+const pendingHourChanges = new Map<string, number>();
+
+/**
  * R9-787 (S201) — the ON's schedule, run inside its type's queue task. If it
  * throws half-way, the reminders it already scheduled are cancelled before
  * the error goes on: nothing of this type may fire. schedule*Now cancels the
@@ -372,6 +378,9 @@ function cancelInQueueIfOff(type: string, enabledKey: string): Promise<void> {
  * R9-796 (S202) — the ON's save of ON runs inside the same try: a save that
  * failed after a whole window was scheduled left that window with the switch
  * not saved ON, until the next refresh.
+ * R9-802 (S204) — with an hour change of this type pending (changeHour), OFF
+ * is NOT saved: that change's ON stays, and its window (without the
+ * permission, its cancel: R9-745) comes right behind in the queue.
  */
 async function scheduleOrCancelOnFailure(
   type: string,
@@ -382,12 +391,50 @@ async function scheduleOrCancelOnFailure(
     await scheduleAndSave();
   } catch (err) {
     await cancelNotificationsByType(type);
-    try {
-      await AsyncStorage.setItem(enabledKey, 'false');
-    } catch {
-      // The switch keeps its old value; the next refresh follows it.
+    if (!pendingHourChanges.get(type)) {
+      try {
+        await AsyncStorage.setItem(enabledKey, 'false');
+      } catch {
+        // The switch keeps its old value; the next refresh follows it.
+      }
     }
     throw err;
+  }
+}
+
+/**
+ * An hour change (the six update*Hour): saves ON with the new hour OUTSIDE
+ * the queue, as before (an OFF that comes later saves over it and wins), and
+ * queues its schedule unless the permission says no (R9-745).
+ * R9-802 (S204) — from its first line until its schedule STARTS in the queue
+ * (or until it gives up: no permission, a failed save) the change counts as
+ * pending. An ON of the same type that fails in that span is ahead of it in
+ * the queue; its cleanup (R9-795) saved OFF over this ON, and this window
+ * was then scheduled with the switch OFF, until a refresh cancelled it with
+ * the screen showing ON. The pending count is what that cleanup reads.
+ */
+async function changeHour(
+  type: string,
+  saveOn: () => Promise<void>,
+  scheduleNow: () => Promise<number>,
+): Promise<boolean> {
+  let pending = true;
+  const settle = () => {
+    if (!pending) return;
+    pending = false;
+    pendingHourChanges.set(type, (pendingHourChanges.get(type) ?? 1) - 1);
+  };
+  pendingHourChanges.set(type, (pendingHourChanges.get(type) ?? 0) + 1);
+  try {
+    await saveOn();
+    if (!(await canScheduleWithoutAsking(type))) return false;
+    await serializeByType(type, () => {
+      settle();
+      return scheduleNow();
+    });
+    return true;
+  } finally {
+    settle();
   }
 }
 
@@ -527,13 +574,12 @@ export async function setDailyVerseEnabled(
  * Updates the reminder hour and reschedules if enabled. Resolves false when
  * nothing was scheduled (R9-745: no permission; the hour is still saved).
  */
-export async function updateDailyVerseHour(
-  opts: ScheduleOptions,
-): Promise<boolean> {
-  await savePreferences({enabled: true, hour: opts.hour});
-  if (!(await canScheduleWithoutAsking(DAILY_VERSE_TYPE))) return false;
-  await scheduleDailyVerseNotifications(opts);
-  return true;
+export function updateDailyVerseHour(opts: ScheduleOptions): Promise<boolean> {
+  return changeHour(
+    DAILY_VERSE_TYPE,
+    () => savePreferences({enabled: true, hour: opts.hour}),
+    () => scheduleDailyVerseNotificationsNow(opts),
+  );
 }
 
 /**
@@ -694,13 +740,14 @@ export async function setMemoryReminderEnabled(
  * Updates the reminder hour and reschedules if enabled. Resolves false when
  * nothing was scheduled (R9-745: no permission; the hour is still saved).
  */
-export async function updateMemoryReminderHour(
+export function updateMemoryReminderHour(
   opts: MemoryReminderOptions,
 ): Promise<boolean> {
-  await saveMemoryReminderPreferences({enabled: true, hour: opts.hour});
-  if (!(await canScheduleWithoutAsking(MEMORY_REMINDER_TYPE))) return false;
-  await scheduleMemoryReminders(opts);
-  return true;
+  return changeHour(
+    MEMORY_REMINDER_TYPE,
+    () => saveMemoryReminderPreferences({enabled: true, hour: opts.hour}),
+    () => scheduleMemoryRemindersNow(opts),
+  );
 }
 
 /** Called on app launch: top up the rolling window if the reminder is on. */
@@ -853,13 +900,14 @@ export async function setPrayerReminderEnabled(
  * Updates the reminder hour and reschedules if enabled. Resolves false when
  * nothing was scheduled (R9-745: no permission; the hour is still saved).
  */
-export async function updatePrayerReminderHour(
+export function updatePrayerReminderHour(
   opts: PrayerReminderOptions,
 ): Promise<boolean> {
-  await savePrayerReminderPreferences({enabled: true, hour: opts.hour});
-  if (!(await canScheduleWithoutAsking(PRAYER_REMINDER_TYPE))) return false;
-  await schedulePrayerReminders(opts);
-  return true;
+  return changeHour(
+    PRAYER_REMINDER_TYPE,
+    () => savePrayerReminderPreferences({enabled: true, hour: opts.hour}),
+    () => schedulePrayerRemindersNow(opts),
+  );
 }
 
 /** Called on app launch: top up the rolling window if the reminder is on. */
@@ -1013,13 +1061,14 @@ export async function setDevotionReminderEnabled(
  * Updates the reminder hour and reschedules if enabled. Resolves false when
  * nothing was scheduled (R9-745: no permission; the hour is still saved).
  */
-export async function updateDevotionReminderHour(
+export function updateDevotionReminderHour(
   opts: DevotionReminderOptions,
 ): Promise<boolean> {
-  await saveDevotionReminderPreferences({enabled: true, hour: opts.hour});
-  if (!(await canScheduleWithoutAsking(DEVOTION_REMINDER_TYPE))) return false;
-  await scheduleDevotionReminders(opts);
-  return true;
+  return changeHour(
+    DEVOTION_REMINDER_TYPE,
+    () => saveDevotionReminderPreferences({enabled: true, hour: opts.hour}),
+    () => scheduleDevotionRemindersNow(opts),
+  );
 }
 
 /** Called on app launch: top up the rolling window if the reminder is on. */
@@ -1190,13 +1239,14 @@ export async function setPropheticReminderEnabled(
  * Updates the reminder hour and reschedules if enabled. Resolves false when
  * nothing was scheduled (R9-745: no permission; the hour is still saved).
  */
-export async function updatePropheticReminderHour(
+export function updatePropheticReminderHour(
   opts: PropheticReminderOptions,
 ): Promise<boolean> {
-  await savePropheticReminderPreferences({enabled: true, hour: opts.hour});
-  if (!(await canScheduleWithoutAsking(PROPHECY_REMINDER_TYPE))) return false;
-  await schedulePropheticReminders(opts);
-  return true;
+  return changeHour(
+    PROPHECY_REMINDER_TYPE,
+    () => savePropheticReminderPreferences({enabled: true, hour: opts.hour}),
+    () => schedulePropheticRemindersNow(opts),
+  );
 }
 
 /** Called on app launch: top up the rolling window if the reminder is on. */
@@ -1366,13 +1416,14 @@ export async function setSabiasQueReminderEnabled(
  * Updates the reminder hour and reschedules if enabled. Resolves false when
  * nothing was scheduled (R9-745: no permission; the hour is still saved).
  */
-export async function updateSabiasQueReminderHour(
+export function updateSabiasQueReminderHour(
   opts: SabiasQueReminderOptions,
 ): Promise<boolean> {
-  await saveSabiasQueReminderPreferences({enabled: true, hour: opts.hour});
-  if (!(await canScheduleWithoutAsking(SABIAS_QUE_REMINDER_TYPE))) return false;
-  await scheduleSabiasQueReminders(opts);
-  return true;
+  return changeHour(
+    SABIAS_QUE_REMINDER_TYPE,
+    () => saveSabiasQueReminderPreferences({enabled: true, hour: opts.hour}),
+    () => scheduleSabiasQueRemindersNow(opts),
+  );
 }
 
 /** Called on app launch: top up the rolling window if the reminder is on. */
