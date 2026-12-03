@@ -567,6 +567,51 @@ describe('R9-817 — the immersive’s deferred play does not speak a verse twic
     r.unmount();
   });
 
+  // The reader's other two guard cases (readerAudioDeferredPlayR9798), here:
+  // the engine touched in the window from outside the immersive.
+  it('another queue loaded in the window (a list): the deferred play does not start it', async () => {
+    const r = await openJuan3();
+    await openImmersive(r);
+    fireEvent.press(r.getByLabelText(t.audio.immersive.listen));
+    await settle(r, 50);
+    act(() =>
+      engine!.loadChapter([juan(16), juan(17)], {
+        mode: 'playlist',
+        label: 'Favoritos',
+      }),
+    );
+    await settle(r);
+    await runDeferredPlaysApart(r);
+
+    expect(spoken()).toEqual([]);
+    expect(engine!.queueInfo.mode).toBe('playlist');
+    expect(engine!.state.isPlaying).toBe(false);
+    expect(engine!.state.isLoading).toBe(false);
+    r.unmount();
+  });
+
+  it('play then pause in the window: the deferred play does not wake the pause', async () => {
+    const r = await openJuan3();
+    await openImmersive(r);
+    fireEvent.press(r.getByLabelText(t.audio.immersive.listen));
+    await settle(r, 50);
+    act(() => {
+      engine!.play();
+    });
+    await settle(r);
+    expect(spoken()).toEqual(['rvr 1']);
+    await act(async () => {
+      await engine!.pause();
+    });
+    await settle(r);
+    expect(engine!.state.isPaused).toBe(true);
+    await runDeferredPlaysApart(r);
+
+    expect(spoken()).toEqual(['rvr 1']);
+    expect(engine!.state.isPaused).toBe(true);
+    r.unmount();
+  });
+
   it('closed inside the window after two taps (as the reader at unmount): no timer left, nothing is spoken', async () => {
     const r = await openJuan3();
     await openImmersive(r);
