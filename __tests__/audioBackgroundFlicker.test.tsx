@@ -8,11 +8,13 @@
  * on the 'background' alone: it cut the verse being read and left the
  * narration paused, although the app never left the front.
  *
- * Fix: a 'background' arms the pause; an 'active' within a short delay, or
- * with a verse still sounding, disarms it, and a background that lasts
- * settles it. Android freezes JS
- * timers while the host is paused, so a real background is also settled by
- * the engine's own callbacks (onBoundary, onDone) and by a late 'active'.
+ * Fix: decided by the order of the JS queue, not by the clock (the link's
+ * navigation sits between the two events, 850 to 1600 ms on the emulator).
+ * While the engine holds an utterance (asked for or sounding), 'background'
+ * arms the pause, 'active' always disarms it, and the engine's next callback
+ * that finds it armed settles it (a real background: Android freezes JS
+ * timers with the host, the engine's callbacks still come). In the gap where
+ * nothing is asked of the engine, 'background' pauses at once, as before.
  * The real background pause stays as designed (R9-426, R9-654: their tests
  * in audioScheduledContinuations.test.tsx stay green).
  *
@@ -124,8 +126,6 @@ describe('the deep link that pauses — background then active in a few ms', () 
 
     await act(async () => sendAppState('background'));
     await tick(15);
-    // A word inside the flicker does not settle it either.
-    act(() => lastUtterance()?.onBoundary({charIndex: 5, charLength: 1}));
     await act(async () => sendAppState('active'));
     await tick(500);
 
@@ -164,6 +164,34 @@ describe('the deep link that pauses — background then active in a few ms', () 
     expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:2']);
   });
 
+  // emu7: the next verse is asked for and the voice takes ~1 s to start; a
+  // link in that second found «nothing sounding» and paused.
+  it('the link lands while the next verse is asked for and not started yet: it goes on', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startSounding(result);
+    await act(async () => {
+      lastUtterance()?.onDone();
+    });
+    await tick(60); // Juan 3:2 is asked for; its onStart has not come
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:2']);
+    stop.mockClear();
+
+    await act(async () => sendAppState('background'));
+    clockMovesTimersFrozen(1600);
+    await act(async () => sendAppState('active'));
+    act(() => lastUtterance()?.onStart());
+    await tick(500);
+
+    expect(stop).not.toHaveBeenCalled();
+    expect(result.current.state.isPlaying).toBe(true);
+    expect(result.current.state.isPaused).toBe(false);
+    await act(async () => {
+      lastUtterance()?.onDone();
+    });
+    await tick(60);
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:2', 'Juan 3:3']);
+  });
+
   it('a flicker, then a real background: the second one still pauses', async () => {
     const {result} = renderHook(() => useAudioPlayer(), {wrapper});
     await startSounding(result);
@@ -200,12 +228,12 @@ describe('a real background still pauses (R9-426 by design)', () => {
     expect(spokenTexts()).toEqual(['Juan 3:1']);
   });
 
+  // No time passes: what settles it is the word coming before 'active'.
   it('timers frozen (Android): the next word settles it', async () => {
     const {result} = renderHook(() => useAudioPlayer(), {wrapper});
     await startSounding(result);
 
     await act(async () => sendAppState('background'));
-    clockMovesTimersFrozen(300);
     act(() => lastUtterance()?.onBoundary({charIndex: 5, charLength: 1}));
 
     expect(stop).toHaveBeenCalledTimes(1);
@@ -228,7 +256,7 @@ describe('a real background still pauses (R9-426 by design)', () => {
     expect(spokenTexts()).toEqual(['Juan 3:1']);
   });
 
-  it('timers frozen (Android): the return after a long background settles it first', async () => {
+  it('timers frozen (Android): before the next verse is asked for, background pauses at once, as before', async () => {
     const {result} = renderHook(() => useAudioPlayer(), {wrapper});
     await startSounding(result);
     await act(async () => {
@@ -236,6 +264,8 @@ describe('a real background still pauses (R9-426 by design)', () => {
     });
 
     await act(async () => sendAppState('background'));
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(result.current.state.isPaused).toBe(true);
     clockMovesTimersFrozen(5000);
     await act(async () => sendAppState('active'));
 
@@ -243,6 +273,25 @@ describe('a real background still pauses (R9-426 by design)', () => {
     expect(result.current.state.isPlaying).toBe(false);
     await tick(200); // the frozen timers run now
     expect(spokenTexts()).toEqual(['Juan 3:1']);
+  });
+
+  // emu7: HOME while the next verse was asked for — it sounded ~0.75 s with
+  // the app away (the base stopped it at once). Its start settles it now.
+  it('timers frozen (Android): HOME while the next verse is asked for — its start settles it', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startSounding(result);
+    await act(async () => {
+      lastUtterance()?.onDone();
+    });
+    await tick(60); // Juan 3:2 is asked for; its onStart has not come
+    stop.mockClear();
+
+    await act(async () => sendAppState('background'));
+    act(() => lastUtterance()?.onStart());
+
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(result.current.state.isPaused).toBe(true);
+    expect(result.current.state.isPlaying).toBe(false);
   });
 
   it('unmounting with a background pending leaves no timer behind', async () => {
