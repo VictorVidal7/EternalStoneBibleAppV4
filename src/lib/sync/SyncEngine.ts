@@ -405,6 +405,15 @@ function ownOf(entry: PendingWrite): number[] {
     : [];
 }
 
+/** R9-810 — the clock an entry carries in `PendingWrite.over`, if it is one
+ *  (whatever else the disk held in its place is no clock). */
+function overOf(entry: PendingWrite): number | undefined {
+  const {over} = entry;
+  return typeof over === 'number' && Number.isFinite(over) && over > 0
+    ? over
+    : undefined;
+}
+
 /** R9-193 — `stamps` plus `ts`, without repeats, the newest `MAX_OWN_STAMPS`. */
 function withStamp(stamps: readonly number[], ts: unknown): number[] {
   if (typeof ts !== 'number' || !Number.isFinite(ts) || ts <= 0) {
@@ -1006,6 +1015,22 @@ export class SyncEngine {
    * `MAX_MARKS`, another account's) it still takes for its own, and asks.
    */
   private theirsApplied = new Map<string, number>();
+  /**
+   * R9-810 — per `suppressKey`, the clock of the copy of the other device
+   * this SESSION knows to be in the local store: one it applied by LWW, or
+   * one whose mark (`theirsApplied`) a delivery of the doc found the local
+   * copy carrying (`applyRemoteChangeNow`). The only marks an edit takes as
+   * `PendingWrite.over` (see `queueFor`). A mark alone is not enough for
+   * that: the window only compares it with the local copy's clock, so one
+   * that names a copy the store does not hold does nothing there, but as
+   * «the copy the user edited» it made the engine ignore that copy when it
+   * came, a new write of the other device, under the edit (a mark written
+   * ahead of its apply, R9-738: read from disk after the process died in
+   * between, or still in memory while that write is on its way). After a
+   * restart the copy an edit can meet again is delivered first, and seen.
+   * In memory only, and the session's (`stop()` drops it).
+   */
+  private marksSeen = new Map<string, number>();
   /** R9-663 — the account whose marks on disk `theirsApplied` and
    *  `recentAcked` hold (`loadMarks`); none until then, and the marks are not
    *  written: written then, they replaced the ones on disk. */
@@ -1424,6 +1449,7 @@ export class SyncEngine {
     // R9-663 — and what this session applied of the other device's (written
     // above; the next `start()` of the account loads it again).
     this.theirsApplied.clear();
+    this.marksSeen.clear();
     // Quota hardening — drop the in-memory cursor cache so a later
     // start() (same uid signing back in, or a DIFFERENT uid on the same
     // device) always re-derives cursors from AsyncStorage (uid-scoped
@@ -1879,10 +1905,33 @@ export class SyncEngine {
     if (uid === this.uid) this.noteOwnWrite(collection, id);
     // R9-663 — the local copy is this device's from here on. On disk with the
     // entry, in the write of the queue below.
+    // R9-810 — and the clock of the copy this write replaces goes with the
+    // entry (see `PendingWrite.over`): the mark was all that knew it. The
+    // session's account only: the marks in memory are its own. And only a
+    // mark whose copy this session applied or saw in the local store (see
+    // `marksSeen`): any other may not be the copy the user edited.
+    const mark =
+      uid === this.uid
+        ? this.theirsApplied.get(suppressKey(collection, id))
+        : undefined;
+    const over =
+      mark !== undefined &&
+      this.marksSeen.get(suppressKey(collection, id)) === mark
+        ? mark
+        : undefined;
+    this.marksSeen.delete(suppressKey(collection, id));
     if (this.theirsApplied.delete(suppressKey(collection, id))) {
       this.marksDirty = true;
     }
-    this.upsertQueueEntry({uid, collection, id, data, queuedAt, attempts: 0});
+    this.upsertQueueEntry({
+      uid,
+      collection,
+      id,
+      data,
+      queuedAt,
+      attempts: 0,
+      ...(over !== undefined && over > 0 ? {over} : {}),
+    });
     // R9-38 — written once the queue on disk is read (R9-254): with no
     // session yet, nothing else asks for that read.
     if (!this.queueHydrated) {
@@ -2896,9 +2945,15 @@ export class SyncEngine {
       // Replace existing pending write — newer wins. R9-193 — carrying the
       // clocks of the ones it replaces (see `PendingWrite.own`).
       const prev = this.queue[idx];
+      // R9-810 — and `over`, when the new one brings none: it was made on
+      // top of the write it replaces, itself made on top of that copy.
+      const prevOver = overOf(prev);
       this.queue[idx] = {
         ...entry,
         own: withStamp(ownOf(prev), updatedAtOf(prev.data)),
+        ...(overOf(entry) === undefined && prevOver !== undefined
+          ? {over: prevOver}
+          : {}),
       };
     } else {
       // R9-194 — see `recentAcked`: the last write the server took.
@@ -4208,6 +4263,48 @@ export class SyncEngine {
       }
     }
 
+    // R9-810 — the mark names the local copy: seen (see `marksSeen`), and an
+    // edit made from here on takes its clock. A mark read from disk gets
+    // here with the first delivery of its copy.
+    if (
+      local &&
+      this.theirsApplied.get(suppressKey(adapter.collection, id)) ===
+        updatedAtOf(local)
+    ) {
+      this.marksSeen.set(
+        suppressKey(adapter.collection, id),
+        updatedAtOf(local),
+      );
+    }
+
+    // R9-810 / R9-811 — the copy of the other device the queued write was
+    // made on top of (see `PendingWrite.over`), delivered again: after a
+    // restart the SDK's cache still holds it, and the floor is the cursor
+    // minus the margin. This device had it applied and the user replaced it
+    // knowingly, so its clock decides nothing a second time. Within 30 s of
+    // the edit it showed «mine» against a text the user had just written
+    // over, and the edit went up anyway, over whatever the other device wrote
+    // next (the conflict in memory only refreshed «theirs», R9-160); with the
+    // other device's clock more than 30 s ahead, LWW applied it over the edit
+    // and took the edit out of the queue. Left alone, the server's snapshot
+    // decides against what the cloud holds now: a later write of the other
+    // device has another clock, and is a conflict or LWW as before. By the
+    // entry, not by the mark: the edit dropped the mark (`queueFor`).
+    // With no local copy (the write is a delete) the copy is held, like the
+    // one a queued tombstone wins over by clock above (R9-262). Not while the
+    // local store still holds that very copy (the write is queued and never
+    // reached the store: a restore that died before its commit, R9-668):
+    // nothing replaced it here, and it is decided as before (R9-255 below).
+    if (
+      data &&
+      !deleted &&
+      queuedHere &&
+      overOf(queuedHere) === updatedAtOf(data) &&
+      (!local || updatedAtOf(local) !== updatedAtOf(data))
+    ) {
+      return local !== null;
+    }
+
     if (local && data) {
       const localTs = typeof local.updatedAt === 'number' ? local.updatedAt : 0;
       const remoteTs = typeof data.updatedAt === 'number' ? data.updatedAt : 0;
@@ -4422,6 +4519,8 @@ export class SyncEngine {
       ) {
         this.theirsApplied.set(key, updatedAtOf(data));
         this.marksDirty = true;
+        // R9-810 — and applied here: see `marksSeen`.
+        this.marksSeen.set(key, updatedAtOf(data));
       } else if (this.theirsApplied.delete(key)) {
         this.marksDirty = true;
       }
