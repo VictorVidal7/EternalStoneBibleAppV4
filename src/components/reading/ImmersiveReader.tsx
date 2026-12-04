@@ -47,6 +47,7 @@ import {
   hasRedLetterData,
 } from '../../lib/reading/redLetterText';
 import {resolveReaderTheme} from '../../styles/readerThemes';
+import {firstReadableInk} from '../../styles/readableInk';
 import {focusTrapProps, a11yHiddenProps} from '../../lib/a11y/focusTrap';
 import {hitSlopToMinTarget} from '../../lib/a11y/touchTarget';
 import {useScreenReaderListener} from '../../hooks/useScreenReaderListener';
@@ -577,12 +578,13 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
 
   // R9-804 — the words of Jesus, as the reader paints them: «Palabras de
   // Cristo» on and a version with red-letter data (no premium gate, as the
-  // reader). The text on screen is always the selected version's (the host's
+  // reader). The text on screen is the selected version's (the host's
   // verses, or a chapter the advancer loaded in it). The ink is the reader's
-  // red for a DARK surface, the one this surface always is (its body ink is
-  // the dark-surface `#f1f5f9`); under High Contrast, that palette's own red.
-  // The theme's light-surface reds (paper, sepia…) reach 3:1 on none of the
-  // 64 gradient centres; this one on 34. The lit word keeps its gold.
+  // red for a DARK surface (this surface's body ink is the dark-surface
+  // `#f1f5f9`); under High Contrast, that palette's own red. It is painted
+  // only where it reads on the whole gradient (`redLetterReadable`, below):
+  // on most day gradients no palette red reaches 3:1, and there the words of
+  // Jesus keep the body ink, as before. The lit word keeps its gold.
   const redLetterSpans =
     readerPrefs.redLetterWords &&
     currentVerse &&
@@ -599,12 +601,25 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
     isHighContrast ? 'high-contrast' : 'system',
     true,
   ).redLetter;
+  // The red only where it reads: 4.5:1 (the verse is 16-32 dp, regular: never
+  // WCAG large text) against EVERY stop of the gradient. A long verse at
+  // 32 dp covers most of the screen, so the worst point under the text can be
+  // any stop. Where it does not reach it, the plain text, as before (S207,
+  // decided by delegation from Victor). Called at render time
+  // (`getBackgroundGradient` is declared below).
+  const redLetterReadable = (): boolean =>
+    getBackgroundGradient().every(
+      stop => firstReadableInk([redLetterInk], stop, '') === redLetterInk,
+    );
   // `currentVerse.text` from `from` to `to`, cut wherever a red-letter span
   // starts or ends, each red piece in `redLetterInk` (color only: no glyph
-  // advance changes, Sprint 80). No spans: the plain slice, as before.
+  // advance changes, Sprint 80). No spans, or a red that does not read: the
+  // plain slice, as before.
   const paintVerse = (from: number, to: number): React.ReactNode => {
     const text = currentVerse.text;
-    if (!redLetterSpans?.length) return text.slice(from, to);
+    if (!redLetterSpans?.length || !redLetterReadable()) {
+      return text.slice(from, to);
+    }
     const cuts = new Set([from, to]);
     for (const [s, e] of redLetterSpans) {
       if (s > from && s < to) cuts.add(s);

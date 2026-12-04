@@ -4,9 +4,12 @@
  * S207: B, respect the option). Same data (`getRedLetterSpans`) and the same
  * condition as the reader: the option on and a version with red-letter data,
  * no premium gate. The ink is the reader's dark-surface red (the immersive
- * surface is always dark: its body ink is `#f1f5f9`), under High Contrast that
- * palette's own red. With a karaoke word lit, the red stays around it and the
- * lit word keeps its gold (the karaoke look is left as it is: decision A).
+ * body ink is the dark-surface `#f1f5f9`), under High Contrast that palette's
+ * own red, and only where it reaches 4.5:1 against EVERY stop of the
+ * gradient (S207, by delegation from Victor): on a day gradient the verse is
+ * the plain string of before. The suite runs on Medianoche night unless a
+ * case says otherwise. With a karaoke word lit, the red stays around it and
+ * the lit word keeps its gold (the karaoke look is left as it is: decision A).
  *
  * Base `9604b3c1` (revL2's probe, S202): Juan 3:11 RVR1960, option on and
  * premium, 0 red runs without audio and 0 with a word lit.
@@ -69,14 +72,27 @@ jest.mock(
 
 jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));
 
-const mockTheme = {isDark: true};
+const mockTheme: {isDark: boolean; gradient: {colors: string[]} | undefined} = {
+  isDark: true,
+  gradient: undefined,
+};
 jest.mock('@hooks/useTheme', () => ({
   useTheme: () => ({
     colors: {background: '#000000', primary: '#6366f1'},
     isDark: mockTheme.isDark,
-    gradient: undefined,
+    gradient: mockTheme.gradient,
   }),
 }));
+// The real gradients of the color themes (the module itself is mocked above).
+const {colorThemes} = jest.requireActual('../src/hooks/useTheme') as {
+  colorThemes: Record<
+    string,
+    {gradients: Record<string, {colors: readonly string[]}>}
+  >;
+};
+const gradientOf = (theme: string, time: string) => ({
+  colors: [...colorThemes[theme].gradients[time].colors],
+});
 
 jest.mock('@hooks/useLanguage', () => ({
   useLanguage: () => ({
@@ -235,6 +251,8 @@ async function renderLit() {
 beforeEach(() => {
   (Speech.speak as jest.Mock).mockClear();
   mockTheme.isDark = true;
+  // Medianoche (the default theme) at night: the red reads on every stop.
+  mockTheme.gradient = gradientOf('midnight', 'night');
   mockVersion.id = 'RVR1960';
   mockPrefs.theme = 'system';
   mockPrefs.redLetterWords = true;
@@ -297,6 +315,59 @@ describe('R9-804 — the immersive paints the words of Jesus in red', () => {
     expect(redRuns(r.UNSAFE_root).map((x: {text: string}) => x.text)).toEqual(
       spans.map(([s, e]) => v.text.slice(s, e)),
     );
+    r.unmount();
+  });
+
+  it('a span that ends mid-verse (Ap 1:8): the narrator after it is not red', async () => {
+    const ap1 = RVR1960_DATA.filter(v => v.book_id === 66 && v.chapter === 1);
+    const ap = ap1.map(v => ({
+      id: v.verse,
+      book: 'Apocalipsis',
+      bookNumber: 66,
+      chapter: 1,
+      verse: v.verse,
+      text: v.text,
+      version: 'RVR1960',
+    }));
+    const idx = ap.findIndex(v => v.verse === 8);
+    const v = ap[idx];
+    const spans = getRedLetterSpans('RVR1960', 66, 1, 8)!;
+    // The data: a span ends before the next one starts (narrator between).
+    expect(spans.length).toBeGreaterThanOrEqual(2);
+    expect(spans[0][1]).toBeLessThan(spans[1][0]);
+    const r = render(
+      <AudioPlayerProvider>
+        <ImmersiveReader verses={ap} onClose={jest.fn()} startIndex={idx} />
+      </AudioPlayerProvider>,
+    );
+    await settle();
+    expect(redRuns(r.UNSAFE_root).map((x: {text: string}) => x.text)).toEqual(
+      spans.map(([s, e]) => v.text.slice(s, e)),
+    );
+    r.unmount();
+  });
+
+  it('a day gradient (Océano mañana): the red does not read, the plain string as before', async () => {
+    mockTheme.gradient = gradientOf('ocean', 'morning');
+    const r = renderQuiet();
+    await settle();
+    expect(redRuns(r.UNSAFE_root)).toEqual([]);
+    expect(r.getByText(text11).props.children).toBe(text11);
+    r.unmount();
+  });
+
+  it('the border: Océano night (5.07 on its lightest stop) keeps the red; Medianoche morning (3.79 on #334155) does not', async () => {
+    mockTheme.gradient = gradientOf('ocean', 'night');
+    let r = renderQuiet();
+    await settle();
+    expect(redRuns(r.UNSAFE_root)).toEqual([
+      {text: text11, color: LEGACY_RED_LETTER_DARK},
+    ]);
+    r.unmount();
+    mockTheme.gradient = gradientOf('midnight', 'morning');
+    r = renderQuiet();
+    await settle();
+    expect(redRuns(r.UNSAFE_root)).toEqual([]);
     r.unmount();
   });
 
