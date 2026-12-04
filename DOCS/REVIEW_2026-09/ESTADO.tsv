@@ -820,3 +820,7 @@ R9-818	P3	revisor revI / lector inmersivo, una cola de otro capítulo arrancando
 R9-819	P3	autor dI / lector inmersivo, gratis sin pausa	arreglado	6223c98e	marca de su entrada: «✅ ARREGLADO en la sesión 205 (`6223c98e`; merge `3fdd6a12` en `fix/s205-ola11`): `freePauseOnly`: el gratis ve la pausa junto a «Avance automático» mi»
 R9-820	P3	autor dN2, fila G8 / notificaciones, un ON repetido con la hora en medio	arreglado	cf48e95e	marca de su entrada: «✅ ARREGLADO en la sesión 205 (`cf48e95e` y la ronda 2 `4238965a`; merge `a52de4fe` en `fix/s205-ola11`). La primera forma (el ON no guardaba su hora c»
 R9-821	P3	emu1 en el emulador / lector inmersivo, «Auto» y la pausa lado a lado	arreglado	8d43ef06	marca de su entrada: «✅ ARREGLADO en la sesión 205 (`8d43ef06`; prueba `5bd5eafb`; merges `3fdd6a12` y `050b1a95` en `fix/s205-ola11`), decidido por el orquestador (solo es»
+R9-822	P3	emu2 y emu3 en el emulador / audio, el enlace que pausa	arreglado	c8283358	marca de su entrada: «✅ ARREGLADO en la sesión 206 (carril dA, dos rondas; `c8283358`, `7f43e2e5`, `4a099f52`, `39114e9b`, `b1f17589`, `db943d40`, que van juntos; merges `2»
+R9-823	P3	revisor revB / audio, la pausa armada y un play nuevo fuera	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-824	P3	revisor revB / audio, HOME antes del primer onStart	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-825	P3	autor dA por lectura / audio, el enlace en el hueco entre capítulos	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)

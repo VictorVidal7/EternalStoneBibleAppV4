@@ -18200,6 +18200,9 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     mutación M3 (`userHighlight && !isHighlighted`) dejaba la suite verde: el caso agregado (`70555f8c`) cae con ella
     («Expected "#1A1A1A", Received "#EF7A6E"»). La web no tiene resaltados del usuario: el camino no existe. La
     palabra encendida del karaoke y `R9-804` no se tocaron. No medido: los píxeles en el aparato.
+  - **Medido en columnas en la sesión 206** (emu4, `S206-sondas-emu4/`, «Doble» con WEB): noche, sepia (tinta
+    `#4a3b28` exacta) y Océano, sin rojo sobre el resaltado en ninguna columna; el control sin resaltar, rojo. Se
+    sostiene.
 
 - **`R9-804` (S202, autor dL3 por lectura y revisor revL2 / lector inmersivo, sin letra roja — P3) — 🐛 el inmersivo
   nunca pinta letra roja: Juan 3:11 RVR1960 con «Palabras de Cristo» encendida y premium da 0 tramos rojos, sin audio y
@@ -18274,6 +18277,8 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     pieza cae 1 de 4 (la frase); `revert-pieza` sale 0. revC (0,88 USD): nada bloquea; quitar la coma, «he» en
     minúscula y «testify of me» caen. Su nota: la prueba no fija el resto de la cadena inglesa (lo midió el control
     una vez); sin entrada, porque congelarla bloquearía ediciones legítimas. Detalle: `detail/S205-ola11.md`.
+  - **Medido en el aparato en la sesión 206** (emu4, `S206-sondas-emu4/`): la tarjeta «Why it matters» del Hilo
+    profético en inglés trae el texto exacto de `translations.ts` (469 caracteres). Se sostiene.
 
 - **`R9-808` (S202, autor dC7 en su barrido / contenido, Luz diaria con la regla extendida — P3) — 🐛 con la regla
   extendida de `R9-789` (Victor la dejó el 2026-12-02), 7 aplicaciones de `dailyLight.applyByTheme` en voz propia llevan
@@ -18388,6 +18393,10 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     (el disco ahora es OFF; `busy` se comprueba volviendo a encender): sin la pieza caen 24 de 90; `revert-pieza` sale 0. Matrices de la 204 contra `54f158ed`: G y H3 iguales; cambian C8 (`true, 4; 13` → `false, 0; 0`) y G6 de
     dN2-extra (`true, 4@10; 13@10` → `false, 0; 0`). revN (2,76 USD): nada bloquea; su mutación (a) cae (6).
     Detalle: `detail/S205-ola11.md`.
+  - **Medido en el aparato en la sesión 206** (emu5, `S206-sondas-emu5/`, con un `throw` temporal sin commitear en
+    `changeHour`): versículo diario y oración: la fila queda en OFF, el aviso sale encima del modal, en disco la clave
+    en `'false'` y la hora nueva; los avisos del tipo bajan a 0 y el otro tipo no se toca; el ON siguiente programa
+    13 a la hora nueva. Se sostiene.
 
 - **`R9-817` (S204, autor dI / lector inmersivo, la ventana de 100 ms de «Escuchar» — P3) — 🐛 tras «Escuchar» en el
   inmersivo, antes del play diferido el botón dice «Reproducir audio»; un toque ahí llama otra vez a `startListening`
@@ -18402,6 +18411,9 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     `immersiveReaderListPlayingR9805.test.tsx` (6): sin la pieza caen 3 («rvr 1» dos veces); `revert-pieza` sale 0.
     revI: nada bloquea; sin `live.isLoading` en la guardia y sin borrar el timer al cerrar caen. En el aparato (emu3):
     dos toques a «Escuchar», un solo «Attempting»; no se sabe si el segundo cayó dentro de los 100 ms.
+  - **Medido en el aparato en la sesión 206** (emu3, `S206-sondas-emu3/`): dos toques a «Escuchar» separados por 25
+    a 191 ms (un solo `adb shell`), cuatro veces: un solo «Attempting index 0»; el segundo toque tampoco pausa. Se
+    sostiene.
 
 - **`R9-818` (S204, revisor revI / lector inmersivo, una cola de otro capítulo arrancando — P3) — 🐛 con una cola
   `chapter` de OTRO capítulo arrancando (Juan 2) al abrir el inmersivo desde Juan 3, el inmersivo abre en Juan 3 sin
@@ -18419,6 +18431,9 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     de `resolveImmersiveOpen`; su mutación (b) (el llamador con `isPlaying` solo) cae. Con `R9-818`, un gratis que abre
     con otro capítulo arrancando queda «bound»: ‹ › mueven el índice del motor sin hablar (T24, previo). No medido en
     el aparato (la ventana de 1 a 2 s no se alcanzó).
+  - **No alcanzable en el AVD (sesión 206, emu2, `S206-sondas-emu2/`):** la ventana entre «Loading new chapter for
+    audio» y «Play button pressed» dura ~0,5 s y un toque a «Inmersivo» que cae en la carga se pierde; queda medido
+    solo en jest.
 
 - **`R9-819` (S204, autor dI / lector inmersivo, gratis sin pausa — P3) — 🐛 un usuario gratis con una lista sonando
   no tiene control de pausa en el inmersivo: solo ve «Avance automático» (el mini está suprimido); tiene que
@@ -18439,6 +18454,9 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     «bound» SONANDO, ‹ › del gratis hablan el verso nuevo (T24, como el ‹ › del mini). **Medido en el aparato** (emu3,
     gratis, lista «Ansioso»): la pausa calla la voz («Speech stopped»), en pausa no queda control de audio, y ›, ›, ‹ y
     «Auto» no hacen sonar nada. Sin medir: con un capítulo «bound» sonando desde «Audio».
+  - **Medido en el aparato en la sesión 206** (emu2, `S206-sondas-emu2/`): gratis, Juan 2 sonando desde «Audio»
+    («bound»), el inmersivo abre en Juan 2; la pausa calla; en pausa no hay control de audio y ‹ › y «Auto» no
+    arrancan nada (0 «Attempting» en 9 s). Se sostiene.
 
 - **`R9-820` (S204, autor dN2, fila G8 / notificaciones, un ON repetido con la hora en medio — P3) — 🐛 un ON repetido
   que sale bien, con un cambio de hora en medio, deja la ventana programada a la hora nueva (10) y la hora guardada
@@ -18476,6 +18494,66 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     encendido, y el estado por defecto (nada sonando): la pausa y «Escuchar» enteros dentro de la pantalla, el ›
     visible ([881..1028]), sin superposición; la fila por defecto mide ≈62 dp. Sin medir: en inglés y con letra
     grande. Detalle: `detail/S205-ola11.md`.
+  - **✅ ARREGLADO en la sesión 206** (letra grande; carril dI2, dos rondas: `44e8743f` y `b8923b4c`; merges
+    `620bc898` y `3ed40c50` en `fix/s206-ola12`): el emulador de la 206 (emu1) lo midió fallando en español con
+    `font_scale` 1.3, gratis: «Avance / automát…» (la pausa «Escuchando» se lleva 337 px; la etiqueta, 83 dp). La
+    ronda 1 (`adjustsFontSizeToFit`) falló en el aparato (emu6: partía la palabra, «Avance a / utomático», y achicaba
+    la etiqueta a 1.0). La ronda 2, decidida por el orquestador (reversible): en el par, la etiqueta de «Auto» lleva
+    `maxFontSizeMultiplier` 1.1 (deja de crecer a 1.1× la escala del sistema); a 1.0 nada cambia. Prueba: describe
+    «R9-821 at font scale 1.3» de `immersiveReaderListPlayingR9805.test.tsx`: sin la pieza caen 3 de 4
+    (`revert-pieza` 0 en la ronda 1; la ronda 2 con `git apply -R`). **Medido en el aparato** (emu8,
+    `S206-sondas-emu8/`): español 1.3 gratis «Avance / automático» entero; español 1.0 igual que la 205; español 1.3
+    premium e inglés 1.3 enteros. En inglés 1.0 y 1.3 ya entraba antes (emu1). A 1.5 se lee «automá…» (fuera de lo
+    pedido; acotar también la pausa sería una decisión de accesibilidad). Detalle: `detail/S206-emulador.md`.
+
+- **`R9-822` (S206, emu2 y emu3 en el emulador / audio, el enlace que pausa — P3) — 🐛 con audio TTS sonando (una
+  lista o un capítulo), cualquier enlace `eternalbible://...` que llega con la app abierta y al frente pausa el audio
+  a los 1,5 a 2,4 s, a mitad de versículo.** MEDIDO en el aparato (emu3, `S206-sondas-emu3/`; visto en la 205 por
+  emu3 sin entrada): `MainActivity` es `singleTask`, el enlace llega por `onNewIntent`; Android hace `wm_on_paused` y
+  `wm_on_resume` con 6 a 15 ms entre sí (sin `onStop`); RN emite 'background' y enseguida 'active', y el efecto de
+  AppState de `AudioPlayerContext.tsx` hacía `Speech.stop()` y dejaba pausa. Pasa con `verse/...`, `features/facts`
+  y `features/feelings/...`; navegar dentro de la app no lo dispara. Queda en pausa en el mismo versículo y ▶ sigue:
+  visible, sin pérdida de datos. No es `R9-771` (el re-sync de versión no corre: lectura del agente de código).
+  - `src/features/audio/context/AudioPlayerContext.tsx`, el efecto de AppState (la pausa del segundo plano de
+    `R9-426` y `R9-654`, que es diseño).
+  - **✅ ARREGLADO en la sesión 206** (carril dA, dos rondas; `c8283358`, `7f43e2e5`, `4a099f52`, `39114e9b`,
+    `b1f17589`, `db943d40`, que van juntos; merges `2b002c0f` y `c064b440` en `fix/s206-ola12`), decidido por el
+    orquestador (reversible): el motor de voz cuenta como ocupado desde el pedido (`Speech.speak`) hasta onDone,
+    onStopped u onError; con el motor ocupado, 'background' ARMA la pausa, 'active' la desarma y el siguiente
+    callback del motor (onStart, onBoundary, onDone) que la encuentra armada la asienta; con el motor libre,
+    'background' asienta en el acto, como antes. Sin reloj: el `afterMs` de un enlace (850 a 1770 ms medidos) pasa
+    el de un HOME con vuelta real. Logs «Background pause disarmed / settled {by, afterMs, engineBusy}». La ronda 1
+    (con un plazo de 40 ms) falló en el aparato (emu7: un enlace en el ~1 s entre pedir el versículo siguiente y su
+    onStart seguía pausando, 3 de 3 dirigidos; HOME en ese hueco dejaba sonar el siguiente ~0,75 s). Prueba
+    `audioBackgroundFlicker.test.tsx`, cada pieza vista fallar sin ella (`revert-pieza` 0 en `c8283358` y
+    `7f43e2e5`; rondas 2 en `dA-r2a-roja` y `dA-r2b-roja`); el control de `R9-654` de
+    `audioScheduledContinuations.test.tsx` lleva 100 ms entre 'background' y 'active' (sin ellos era el parpadeo:
+    revA, nada cambia de lo que prueba). revA (ronda 1, 2,10 USD) y revB (ronda 2, 1,08 USD): nada bloquea.
+    **Medido en el aparato** (emu9, `S206-sondas-emu9/`): 6 de 6 enlaces dirigidos al hueco siguen sonando; HOME a
+    mitad de versículo calla en la palabra siguiente (51 a 564 ms); HOME con el siguiente pedido, 0 ms de audio
+    fuera; HOME y volver a 1,5 s queda en pausa; pantalla apagada calla. **Lo que cambia del diseño de `R9-426`**
+    (decidido por el orquestador, reversible): en Android el corte llega en la palabra siguiente, no en el acto; HOME
+    y volver antes de la palabra siguiente (menos de ~0,5 s) sigue sonando; con un motor sin eventos de palabra el
+    versículo termina fuera. Restos: un enlace en el hueco libre (~50 a 70 ms por versículo) pausa, como antes; un
+    callback emitido dentro de la ventana nativa (4 a 7 ms) asienta. Detalle: `detail/S206-emulador.md`.
+
+- **`R9-823` (S206, revisor revB / audio, la pausa armada y un play nuevo fuera — P3) — 🐛 con la pausa del segundo
+  plano armada (`R9-822`), `stop()` y después `play()` todavía fuera: el onStart asienta, pero
+  `settleBackgroundPause` sale sin `Speech.stop` porque `isPlaying` es false; suena un versículo fuera con el estado
+  «parado».** MEDIDO en jest (revB, sonda P3b, `S206-sondas/revB-sonda.test.tsx.txt`). En la base seguía todo el
+  capítulo: el audio mejora, el estado queda desfasado. Raro (quién llama a `play()` estando fuera, sin medir).
+  - `src/features/audio/context/AudioPlayerContext.tsx`, `settleBackgroundPause` (~:645, ~:755).
+
+- **`R9-824` (S206, revisor revB / audio, HOME antes del primer onStart — P3) — 🐛 HOME antes del onStart del primer
+  versículo tras `play()`: `isPlaying` sigue en false, la pausa nunca se arma ni se asienta; en Android el versículo
+  suena entero fuera (en iOS sigue el capítulo).** MEDIDO en jest (revB, sonda P1), idéntico en `35f63859`: previo.
+  - `src/features/audio/context/AudioPlayerContext.tsx`, el efecto de AppState (~:1401).
+
+- **`R9-825` (S206, autor dA por lectura / audio, el enlace en el hueco entre capítulos — P3) — 🐛
+  `AudioChapterAdvancer` marca `backgrounded = true` con cualquier 'background'; un enlace (`R9-822`) que cae en el
+  hueco entre dos capítulos hace que se pierda el avance al capítulo siguiente.** Por lectura (dA y revB), sin
+  medir.
+  - `src/features/audio/components/AudioChapterAdvancer.tsx:150-151`.
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,

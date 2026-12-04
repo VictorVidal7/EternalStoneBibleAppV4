@@ -317,6 +317,14 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     `R9-136`); 27 abiertos de 821. En `fix/s205-ola11`; el merge a `main` y el push, con el OK de Victor. **Sigue la
     206** (`_scratch/S206-PROMPT.md`): una sesión corta de emulador para lo no medido de la 205 y la lista de
     decisiones de los P3 que quedan (sync, dinero y el karaoke), para Victor.
+17. ~~**La 206: el emulador para lo no medido de la 205**~~ Hecha (`detail/S206-emulador.md`; 2026-12-03/04): Opus
+    `medium` principal; 9 agentes de emulador, 2 carriles (dos rondas cada uno), lectura de código y la lista de
+    decisiones (Opus `high`); revA y revB por la Console (3,18 USD; quedan ~0,9). En el aparato se sostienen
+    `R9-803` (columnas), `R9-807` (en), `R9-816`, `R9-817` y `R9-819`; `R9-818` no se alcanza en el AVD. **Cierran**
+    `R9-822` (nuevo: un enlace con la app al frente pausaba el audio; cambia el diseño de `R9-426`, §8) y `R9-821`
+    otra vez (con letra grande). Nuevos abiertos `R9-823` a `R9-825` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 30
+    abiertos de 825. En `fix/s206-ola12`; el merge y el push, con el OK de Victor. La lista de decisiones:
+    `_scratch/S206-decisiones.md` (sus respuestas, en §7 cuando lleguen). **Sigue la 207** (`_scratch/S207-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -1876,6 +1884,13 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **Decidido por el orquestador en la 206** (reversible; Victor puede cambiarlo): ver `detail/S206-emulador.md` §3.
+  `R9-822`: un enlace con la app al frente ya no pausa el audio, y por eso la pausa del segundo plano real (`R9-426`)
+  llega en la palabra siguiente (no en el acto), y HOME y volver en menos de ~0,5 s sigue sonando. `R9-821`: la
+  etiqueta «Auto» del par deja de crecer a 1.1× la escala. **Para Victor:** el merge y el push de `fix/s206-ola12`, y
+  la lista de decisiones de `_scratch/S206-decisiones.md` (12 ítems: `R9-810`..`R9-813`, `R9-809`, el karaoke,
+  `R9-804`, `R9-205`, `R9-738`, `R9-520`, `R9-503`, `R9-764`).
 
 - **Decidido por el orquestador en la 205** (reversible; Victor puede cambiarlo): ver `detail/S205-ola11.md` §3
   (`R9-816`: una hora que cae deja el recordatorio en OFF, como el ON caído, con la hora nueva guardada; `R9-815` es
