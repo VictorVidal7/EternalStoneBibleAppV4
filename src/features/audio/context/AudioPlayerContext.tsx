@@ -642,11 +642,15 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
     if (!pending) return;
     clearTimeout(pending.timer);
     backgroundPendingRef.current = null;
-    if (!stateRef.current.isPlaying) return;
+    // R9-823 — an utterance asked for while armed (a stop() and a new play()
+    // still outside) sounds with isPlaying false until its onStart: it is
+    // stopped too, not left to sound outside with the state "stopped".
+    const engineBusy = engineRunRef.current === playbackRunRef.current;
+    if (!stateRef.current.isPlaying && !engineBusy) return;
     logger.info('Background pause settled', {
       by,
       afterMs: Date.now() - pending.since,
-      engineBusy: engineRunRef.current === playbackRunRef.current,
+      engineBusy,
     });
     playbackRunRef.current++;
     const nextState = {

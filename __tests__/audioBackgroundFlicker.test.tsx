@@ -305,3 +305,32 @@ describe('a real background still pauses (R9-426 by design)', () => {
     expect(stop).not.toHaveBeenCalled();
   });
 });
+
+// R9-823 (S206 revB, P3b) — with the pause armed, a stop() and a new play()
+// still outside: the new verse sounds with isPlaying false until its onStart,
+// and the settle bailed out on isPlaying alone. One verse sounded outside with
+// the state "stopped".
+describe('R9-823 — the pause armed, then stop() and play() still outside', () => {
+  it('the new verse is stopped as it starts, and the state says paused', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startSounding(result);
+
+    await act(async () => sendAppState('background')); // armed: engine busy
+    await act(async () => result.current.stop());
+    await act(async () => result.current.play());
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:1']);
+    stop.mockClear();
+
+    act(() => lastUtterance()?.onStart());
+
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(result.current.state.isPaused).toBe(true);
+    expect(result.current.state.isPlaying).toBe(false);
+    expect(result.current.state.isLoading).toBe(false);
+    await act(async () => {
+      lastUtterance()?.onDone();
+    });
+    await tick(200);
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:1']);
+  });
+});
