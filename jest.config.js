@@ -20,6 +20,13 @@ process.env.NODE_ENV = 'test';
 
 module.exports = {
   preset: 'jest-expo',
+  // Cap local workers at 8. Jest's default is (logical cores - 1) = 31 on the
+  // dev machine, which peaks at ~27 GB of RAM for no gain: the suite's wall
+  // time is bounded by its slowest file (backupRestoringDevotional, ~113 s),
+  // so 31, 16, 12 and 8 workers all finish in 114-118 s, while 8 peaks at
+  // ~13 GB (measured 2026-12-04, 655 suites). A `--maxWorkers=N` CLI flag
+  // (test:ci, agent runs) still overrides this.
+  maxWorkers: 8,
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   // Never scan Claude Code's internal worktree storage — orphaned agent
   // worktrees under .claude/ carry stale copies of these very test files and
