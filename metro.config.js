@@ -2,9 +2,24 @@
 
 const config = getDefaultConfig(__dirname);
 
-// Block corrupted directory created during build
+// EXTEND Expo's default blockList, do not replace it: assigning a new array
+// here dropped Expo's own entries (`__tests__`, `.expo/types`, ...), so Metro
+// mapped and watched the test files too. Metro tests these patterns against
+// ABSOLUTE paths with the platform's separator, hence `[\\/]` (the entry
+// below was written with `/` only and never matched on Windows).
+const escapeRegExp = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const underRoot = dirs =>
+  new RegExp(
+    `^${escapeRegExp(__dirname)}[\\\\/](?:${dirs.map(escapeRegExp).join('|')})[\\\\/].*$`,
+  );
 config.resolver.blockList = [
-  /node_modules\/\.expo-modules-core-[^/]*\/android\/build\/.*/,
+  ...[].concat(config.resolver.blockList || []),
+  // Block corrupted directory created during build
+  /node_modules[\\/]\.expo-modules-core-[^\\/]*[\\/]android[\\/]build[\\/].*/,
+  // Not app code: the review docs (tens of thousands of files, rewritten all
+  // day by the review sessions), Claude Code's worktrees (whole copies of
+  // this repo) and jest's coverage report. Nothing under them is imported.
+  underRoot(['DOCS', '.claude', 'coverage']),
 ];
 
 config.resolver.assetExts.push('db', 'sqlite');

@@ -232,17 +232,46 @@ const tree = () => (
 );
 type Screen = ReturnType<typeof render>;
 
+// Fake clock: the waits below advance it instead of sleeping on the real one.
+// After advancing, ONE real macrotask is yielded (`setImmediate` is not faked)
+// so the promise chains drain as they did under the real timers. Only
+// `setTimeout`/`setInterval` and `Date` are faked. A real `setTimeout(r, 0)`
+// lasts 1 ms nominally in Node: a 0 advances 1.
+const avanzaReloj = async (ms: number) => {
+  await jest.advanceTimersByTimeAsync(Math.max(1, ms));
+  await new Promise<void>(res => setImmediate(res));
+};
+beforeEach(() => {
+  jest.useFakeTimers({
+    doNotFake: [
+      'setImmediate',
+      'clearImmediate',
+      'nextTick',
+      'queueMicrotask',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'requestIdleCallback',
+      'cancelIdleCallback',
+      'performance',
+      'hrtime',
+    ],
+  });
+});
+afterEach(() => {
+  jest.useRealTimers();
+});
+
 async function settle(r: Screen) {
   for (let i = 0; i < 4; i++) {
     await act(async () => {
       r.rerender(tree());
-      await new Promise(res => setTimeout(res, 0));
+      await avanzaReloj(0);
     });
   }
 }
 const wait = (ms: number) =>
   act(async () => {
-    await new Promise(res => setTimeout(res, ms));
+    await avanzaReloj(ms);
   });
 const lastCall = () => mockSpeak.mock.calls[mockSpeak.mock.calls.length - 1];
 

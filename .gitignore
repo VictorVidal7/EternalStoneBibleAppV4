@@ -106,3 +106,6 @@ assets/logo-original.jpg
 # justo lo que el protocolo de la revisión pide (un corte a media sesión nunca debe
 # dejar el árbol sucio). Ver DOCS/REVIEW_2026-09/REVIEW_PROMPT.md §1 y §6.
 DOCS/REVIEW_2026-09/_scratch/
+
+# Caches of lint, format:check and type-check (one per checkout)
+.cache/
