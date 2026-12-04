@@ -305,3 +305,139 @@ describe('a real background still pauses (R9-426 by design)', () => {
     expect(stop).not.toHaveBeenCalled();
   });
 });
+
+// R9-823 (S206 revB, P3b) — with the pause armed, a stop() and a new play()
+// still outside: the new verse sounds with isPlaying false until its onStart,
+// and the settle bailed out on isPlaying alone. One verse sounded outside with
+// the state "stopped".
+describe('R9-823 — the pause armed, then stop() and play() still outside', () => {
+  it('the new verse is stopped as it starts, and the state says paused', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startSounding(result);
+
+    await act(async () => sendAppState('background')); // armed: engine busy
+    await act(async () => result.current.stop());
+    await act(async () => result.current.play());
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:1']);
+    stop.mockClear();
+
+    act(() => lastUtterance()?.onStart());
+
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(result.current.state.isPaused).toBe(true);
+    expect(result.current.state.isPlaying).toBe(false);
+    expect(result.current.state.isLoading).toBe(false);
+    await act(async () => {
+      lastUtterance()?.onDone();
+    });
+    await tick(200);
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:1']);
+  });
+
+  // Busy means an utterance of the CURRENT run: the stopped one still sits in
+  // the engine until its onStopped (late on a slow device) and must not turn
+  // the stop into a pause when the fallback timer settles (revA, S207).
+  it('armed, stop() outside, the timer runs (iOS): it stays stopped', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startSounding(result);
+
+    await act(async () => sendAppState('background')); // armed: engine busy
+    await act(async () => result.current.stop());
+    stop.mockClear();
+    await tick(100);
+
+    expect(stop).not.toHaveBeenCalled();
+    expect(result.current.state.isPaused).toBe(false);
+    expect(result.current.state.isPlaying).toBe(false);
+  });
+});
+
+// R9-824 (S206 revB, P1) — HOME before the onStart of the first verse after
+// play(): isPlaying is still false, so the pause was never armed; on Android
+// the verse sounded whole outside (on iOS the chapter went on). The engine
+// holds the request: it arms, as for any verse asked for (R9-822).
+describe('R9-824 — HOME before the first verse after play() has started', () => {
+  /** play() asked Juan 3:1 of the engine; its onStart has not come. */
+  async function askFirstVerse(result: Player) {
+    await act(async () => result.current.loadChapter(chapter3));
+    await act(async () => result.current.play());
+    expect(spokenTexts()).toEqual(['Juan 3:1']);
+    expect(result.current.state.isPlaying).toBe(false);
+    stop.mockClear();
+  }
+
+  it('timers frozen (Android): its start settles it, nothing goes on', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await askFirstVerse(result);
+
+    await act(async () => sendAppState('background'));
+    clockMovesTimersFrozen(800);
+    act(() => lastUtterance()?.onStart());
+
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(result.current.state.isPaused).toBe(true);
+    expect(result.current.state.isPlaying).toBe(false);
+    expect(result.current.state.isLoading).toBe(false);
+    await act(async () => {
+      lastUtterance()?.onDone();
+    });
+    await tick(200);
+    expect(spokenTexts()).toEqual(['Juan 3:1']);
+  });
+
+  it('timers running (iOS): the fallback timer settles it; a late start is ignored', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await askFirstVerse(result);
+
+    await act(async () => sendAppState('background'));
+    await tick(100);
+
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(result.current.state.isPaused).toBe(true);
+    expect(result.current.state.isLoading).toBe(false);
+    act(() => lastUtterance()?.onStart());
+    expect(result.current.state.isPlaying).toBe(false);
+    await act(async () => {
+      lastUtterance()?.onDone();
+    });
+    await tick(200);
+    expect(spokenTexts()).toEqual(['Juan 3:1']);
+  });
+
+  it('a link in that same second (background, then active) still does not pause', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await askFirstVerse(result);
+
+    await act(async () => sendAppState('background'));
+    clockMovesTimersFrozen(1600);
+    await act(async () => sendAppState('active'));
+    act(() => lastUtterance()?.onStart());
+    await tick(500);
+
+    expect(stop).not.toHaveBeenCalled();
+    expect(result.current.state.isPlaying).toBe(true);
+    expect(result.current.state.isPaused).toBe(false);
+    await act(async () => {
+      lastUtterance()?.onDone();
+    });
+    await tick(60);
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:2']);
+  });
+
+  it('a start that threw holds nothing: HOME after it neither stops nor pauses', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await act(async () => result.current.loadChapter(chapter3));
+    speak.mockImplementationOnce(() => {
+      throw new Error('engine gone');
+    });
+    await act(async () => result.current.play());
+    expect(result.current.state.isPlaying).toBe(false);
+    stop.mockClear();
+
+    await act(async () => sendAppState('background'));
+    await tick(100);
+
+    expect(stop).not.toHaveBeenCalled();
+    expect(result.current.state.isPaused).toBe(false);
+  });
+});

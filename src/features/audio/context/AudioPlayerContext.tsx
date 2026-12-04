@@ -642,11 +642,15 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
     if (!pending) return;
     clearTimeout(pending.timer);
     backgroundPendingRef.current = null;
-    if (!stateRef.current.isPlaying) return;
+    // R9-823 — an utterance asked for while armed (a stop() and a new play()
+    // still outside) sounds with isPlaying false until its onStart: it is
+    // stopped too, not left to sound outside with the state "stopped".
+    const engineBusy = engineRunRef.current === playbackRunRef.current;
+    if (!stateRef.current.isPlaying && !engineBusy) return;
     logger.info('Background pause settled', {
       by,
       afterMs: Date.now() - pending.since,
-      engineBusy: engineRunRef.current === playbackRunRef.current,
+      engineBusy,
     });
     playbackRunRef.current++;
     const nextState = {
@@ -921,6 +925,9 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
           },
         });
       } catch (error) {
+        // R9-824 — a request that threw holds nothing: it must not read as
+        // busy (a later 'background' would arm and pause a failed start).
+        if (engineRunRef.current === myRun) engineRunRef.current = null;
         logger.error('Critical error in speakVerseByIndex', error as Error, {
           index,
           action: 'Speech.speak',
@@ -1398,7 +1405,14 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
         return;
       }
       if (next !== 'background') return;
-      if (!stateRef.current.isPlaying) return;
+      // R9-824 — the first verse after play() is asked for and not started
+      // yet (isPlaying stays false until its onStart): it arms too.
+      if (
+        !stateRef.current.isPlaying &&
+        engineRunRef.current !== playbackRunRef.current
+      ) {
+        return;
+      }
       if (backgroundPendingRef.current) return;
       backgroundPendingRef.current = {
         since: Date.now(),
