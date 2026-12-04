@@ -34,3 +34,4 @@ functions
 
 # Vercel serverless fallback for gift-code redemption — same reasoning as functions/.
 vercel
+.cache
