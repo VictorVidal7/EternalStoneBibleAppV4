@@ -127,3 +127,29 @@ export function getScripturePrayerById(
 ): ScripturePrayerPassage | undefined {
   return SCRIPTURE_PRAYERS.find(p => p.id === id);
 }
+
+/**
+ * R9-503 — a passage's refs as numbered by a version with its own
+ * versification. The catalog keeps the canonical numbers (KJV/RVR1960). The
+ * published RV1909 pack numbers Jonah its own way: its Jonah 1 has 16 verses,
+ * its 2:1 is the fish and the prayer runs from its 2:2 («Y oró Jonás…») to its
+ * 2:10 («…La salvación pertenece á Jehová», which in that edition also carries
+ * the fish casting Jonah out). Same verse count, so a verse's index (and the
+ * prayer written for it) does not move. Measured against the pack whose sha256
+ * is the one in `web/packs/versions.json` (S128 agent 7,
+ * `S128-a7-jonas.out.txt`; S207 `dC-medir.out.txt`). Only the passage Victor
+ * decided (2026-12-03); the pack is NOT renumbered.
+ */
+const PRAYER_REFS_BY_VERSION: Readonly<
+  Record<string, Readonly<Record<string, readonly PrayerRefKey[]>>>
+> = {
+  RV1909: {'jonah-prayer': range('Jonah', 2, 2, 10)},
+};
+
+/** The refs to ask `versionId` for, so each step shows the verse prayed. */
+export function prayerRefsForVersion(
+  passage: ScripturePrayerPassage,
+  versionId: string,
+): readonly PrayerRefKey[] {
+  return PRAYER_REFS_BY_VERSION[versionId]?.[passage.id] ?? passage.refs;
+}

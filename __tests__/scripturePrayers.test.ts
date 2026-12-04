@@ -9,6 +9,7 @@ import {
   SCRIPTURE_PRAYER_CATEGORY_ORDER,
   getScripturePrayersByCategory,
   getScripturePrayerById,
+  prayerRefsForVersion,
   type ScripturePrayerCategory,
 } from '../src/features/prayer/scripturePrayers';
 import {parseChristRef} from '../src/features/study/christConnections';
@@ -159,5 +160,36 @@ describe('getScripturePrayersByCategory / getScripturePrayerById', () => {
   it('finds a known passage by id and returns undefined for an unknown one', () => {
     expect(getScripturePrayerById('lords-prayer')?.category).toBe('jesus');
     expect(getScripturePrayerById('not-a-real-id')).toBeUndefined();
+  });
+});
+
+/**
+ * R9-503 — the published RV1909 pack numbers Jonah its own way (its 2:1 is the
+ * fish; the prayer is its 2:2-10). Measured on the pack whose sha256 is the one
+ * in `web/packs/versions.json` (S207 `dC-medir.out.txt`). The walk screen asks
+ * each version for `prayerRefsForVersion(...)`; see the S207 dC probe.
+ */
+describe('scripturePrayers — refs per version (R9-503)', () => {
+  const jonah = getScripturePrayerById('jonah-prayer')!;
+
+  it('RV1909: Jonah’s prayer is its 2:2-10, the same 9 steps', () => {
+    const refs = prayerRefsForVersion(jonah, 'RV1909');
+    expect(refs).toEqual(Array.from({length: 9}, (_, k) => `Jonah/2/${k + 2}`));
+    expect(refs.length).toBe(jonah.refs.length);
+  });
+
+  it('only that passage changes, and only in RV1909', () => {
+    for (const versionId of ['RVR1960', 'KJV', 'BSB', 'WEB', 'SSE1569']) {
+      for (const p of SCRIPTURE_PRAYERS) {
+        expect(prayerRefsForVersion(p, versionId)).toBe(p.refs);
+      }
+    }
+    const changed = SCRIPTURE_PRAYERS.filter(
+      p => prayerRefsForVersion(p, 'RV1909') !== p.refs,
+    ).map(p => p.id);
+    expect(changed).toEqual(['jonah-prayer']);
+    expect(jonah.refs).toEqual(
+      Array.from({length: 9}, (_, k) => `Jonah/2/${k + 1}`),
+    );
   });
 });
