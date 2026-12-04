@@ -200,3 +200,26 @@ export function getTheologyEntryById(id: string): TheologyEntry | null {
 export function getPublishedTheologyEntries(): readonly TheologyEntry[] {
   return THEOLOGY_ENTRIES.filter(e => !e.draft);
 }
+
+/**
+ * R9-503 — anchor refs as numbered by a version with its own versification.
+ * The catalog keeps the canonical numbers (KJV/RVR1960). The published RV1909
+ * pack ends 2 Corinthians 13 at verse 13: its 13:12 joins the holy kiss and
+ * «Todos los santos os saludan», so the Trinitarian blessing is its 13:13 and
+ * 13:14 does not exist. Measured against the pack whose sha256 is the one in
+ * `web/packs/versions.json` (S131 `S130-versif`; S207 `dC-medir.out.txt`).
+ * Only the anchor Victor decided (2026-12-03); the pack is NOT renumbered.
+ */
+const THEOLOGY_REF_BY_VERSION: Readonly<
+  Record<string, Readonly<Record<TheologyRefKey, TheologyRefKey>>>
+> = {
+  RV1909: {'2 Corinthians/13/14': '2 Corinthians/13/13'},
+};
+
+/** The ref to ask `versionId` for, so the reader opens the verse cited. */
+export function theologyRefForVersion(
+  ref: TheologyRefKey,
+  versionId: string,
+): TheologyRefKey {
+  return THEOLOGY_REF_BY_VERSION[versionId]?.[ref] ?? ref;
+}

@@ -46,7 +46,10 @@ import {ConfirmDialog} from '@components/ui/ConfirmDialog';
 import bibleDB from '@lib/database';
 import {getBookByName} from '@/constants/bible';
 import {parseChristRef} from '@/features/study/christConnections';
-import {getScripturePrayerById} from '@/features/prayer/scripturePrayers';
+import {
+  getScripturePrayerById,
+  prayerRefsForVersion,
+} from '@/features/prayer/scripturePrayers';
 import {
   PRAYER_DETAIL_MAX,
   splitPrayerDetail,
@@ -123,7 +126,12 @@ export default function ScripturePrayerWalkScreen() {
 
   React.useEffect(() => {
     if (!passage) return;
-    const ref = phase >= 0 && phase < total ? passage.refs[phase] : null;
+    // R9-503 — each step asks the selected version for its own number of the
+    // verse prayed (RV1909: Jonah's prayer is its 2:2-10).
+    const ref =
+      phase >= 0 && phase < total
+        ? prayerRefsForVersion(passage, selectedVersion.id)[phase]
+        : null;
     if (!ref) return;
     let cancelled = false;
     setStatus('loading');
@@ -175,11 +183,13 @@ export default function ScripturePrayerWalkScreen() {
     ? (gradient.headerColors as readonly [string, string, ...string[]])
     : [colors.primary, colors.primaryDark];
 
+  // R9-503 — the refs as the selected version numbers them (same count).
+  const refs = prayerRefsForVersion(passage, selectedVersion.id);
   const writtenNotes = Object.entries(notes)
     .filter(([, text]) => text.trim().length > 0)
     .map(([index, text]) => ({
       index: Number(index),
-      ref: passage.refs[Number(index)],
+      ref: refs[Number(index)],
       text: text.trim(),
     }));
   const unsavedNotes = writtenNotes.filter(n => savedNotes[n.index] !== n.text);
@@ -236,7 +246,7 @@ export default function ScripturePrayerWalkScreen() {
         .map(Number)
         .sort((a, b) => a - b)
         .map(index => {
-          const ref = passage.refs[index];
+          const ref = refs[index];
           return `${localizedRef(ref)?.reference ?? ref}: ${toSave[index]}`;
         }),
     );

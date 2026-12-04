@@ -35,12 +35,14 @@ import {LinearGradient} from 'expo-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useTheme} from '@hooks/useTheme';
 import {useLanguage} from '@hooks/useLanguage';
+import {useBibleVersion} from '@hooks/useBibleVersion';
 import {haptics} from '@lib/haptics';
 import {AppText} from '@components/ui/AppText';
 import {getBookByName} from '@/constants/bible';
 import {parseChristRef} from '@/features/study/christConnections';
 import {
   getPublishedTheologyEntries,
+  theologyRefForVersion,
   type TheologyEntry,
 } from '@/features/study/theology';
 import {
@@ -62,6 +64,7 @@ export default function TheologyScreen() {
   const insets = useSafeAreaInsets();
   const {colors, gradient, highContrast} = useTheme();
   const {t, language} = useLanguage();
+  const {selectedVersion} = useBibleVersion();
   const tt = t.theology;
   const items = tt.items as Record<string, TheologyItem>;
 
@@ -82,7 +85,11 @@ export default function TheologyScreen() {
 
   const openInReader = useCallback(
     (entry: TheologyEntry) => {
-      const primary = entry.refs[0];
+      // R9-503 — the reader opens the selected version: ask it for its own
+      // number of the cited verse (RV1909 has the blessing at 2 Co 13:13).
+      const primary = entry.refs[0]
+        ? theologyRefForVersion(entry.refs[0], selectedVersion.id)
+        : undefined;
       const parsed = primary ? parseChristRef(primary) : null;
       if (!parsed) return;
       const book = getBookByName(parsed.book);
@@ -93,8 +100,25 @@ export default function TheologyScreen() {
         `/verse/${display}/${parsed.chapter}?verse=${parsed.verse}` as never,
       );
     },
-    [router, language],
+    [router, language, selectedVersion.id],
   );
+
+  // R9-503 — the chip names the verse the reader opens: where the selected
+  // version numbers the anchor its own way (RV1909: 2 Co 13:13), the chip's
+  // «capítulo:versículo» follows it. Every other label stays as written.
+  const passageLabel = (entry: TheologyEntry, label: string) => {
+    const ref = entry.refs[0];
+    if (!ref) return label;
+    const mapped = theologyRefForVersion(ref, selectedVersion.id);
+    if (mapped === ref) return label;
+    const from = parseChristRef(ref);
+    const to = parseChristRef(mapped);
+    if (!from || !to) return label;
+    return label.replace(
+      `${from.chapter}:${from.verse}`,
+      `${to.chapter}:${to.verse}`,
+    );
+  };
 
   const headerGradient: readonly [string, string, ...string[]] = highContrast
     ? (gradient.headerColors as readonly [string, string, ...string[]])
@@ -210,7 +234,7 @@ export default function TheologyScreen() {
                             {color: colors.primary},
                           ]}
                           numberOfLines={2}>
-                          {item.passage}
+                          {passageLabel(entry, item.passage)}
                         </AppText>
                       </View>
                       <TouchableOpacity
