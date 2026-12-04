@@ -147,10 +147,39 @@ function Picker() {
   return null;
 }
 
+// Fake clock: the waits below advance it instead of sleeping on the real one.
+// After advancing, ONE real macrotask is yielded (`setImmediate` is not faked)
+// so the promise chains drain as they did under the real timers. Only
+// `setTimeout`/`setInterval` and `Date` are faked. A real `setTimeout(r, 0)`
+// lasts 1 ms nominally in Node: a 0 advances 1.
+const avanzaReloj = async (ms: number) => {
+  await jest.advanceTimersByTimeAsync(Math.max(1, ms));
+  await new Promise<void>(res => setImmediate(res));
+};
+beforeEach(() => {
+  jest.useFakeTimers({
+    doNotFake: [
+      'setImmediate',
+      'clearImmediate',
+      'nextTick',
+      'queueMicrotask',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'requestIdleCallback',
+      'cancelIdleCallback',
+      'performance',
+      'hrtime',
+    ],
+  });
+});
+afterEach(() => {
+  jest.useRealTimers();
+});
+
 async function settle(turns = 20) {
   for (let i = 0; i < turns; i++) {
     await act(async () => {
-      await new Promise(r => setTimeout(r, 0));
+      await avanzaReloj(0);
     });
   }
 }
@@ -309,7 +338,7 @@ describe('R9-558 — the Mesa follows the reader version, not the disk key', () 
       );
     });
     await act(async () => {
-      await new Promise(r => setTimeout(r, 900));
+      await avanzaReloj(900);
     });
     await settle();
     const storedA = await getPrepNotes(keyA);

@@ -136,6 +136,35 @@ const traza: string[] = [];
 // La proxima lectura de esta clave falla (una vez).
 let falla: string | null = null;
 
+// Fake clock: the waits below advance it instead of sleeping on the real one.
+// After advancing, ONE real macrotask is yielded (`setImmediate` is not faked)
+// so the promise chains drain as they did under the real timers. Only
+// `setTimeout`/`setInterval` and `Date` are faked. A real `setTimeout(r, 0)`
+// lasts 1 ms nominally in Node: a 0 advances 1.
+const avanzaReloj = async (ms: number) => {
+  await jest.advanceTimersByTimeAsync(Math.max(1, ms));
+  await new Promise<void>(res => setImmediate(res));
+};
+beforeEach(() => {
+  jest.useFakeTimers({
+    doNotFake: [
+      'setImmediate',
+      'clearImmediate',
+      'nextTick',
+      'queueMicrotask',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'requestIdleCallback',
+      'cancelIdleCallback',
+      'performance',
+      'hrtime',
+    ],
+  });
+});
+afterEach(() => {
+  jest.useRealTimers();
+});
+
 beforeAll(() => {
   AS.multiGet.mockImplementation((keys: string[], cb?: unknown) => {
     if (falla && keys.includes(falla)) {
@@ -195,7 +224,7 @@ function respaldo(): BackupPayload {
 }
 const tick = () =>
   act(async () => {
-    await new Promise(r => setTimeout(r, 0));
+    await avanzaReloj(0);
   });
 const vueltas = async (n = 4) => {
   for (let i = 0; i < n; i++) await tick();
@@ -224,7 +253,7 @@ afterEach(() => cleanup());
 
 const espera = (ms: number) =>
   act(async () => {
-    await new Promise(r => setTimeout(r, ms));
+    await avanzaReloj(ms);
   });
 it.each(['control', 'multiSet en vuelo', 'turno'] as const)(
   'R9-284: lo restaurado y lo buscado durante el respaldo (%s)',
