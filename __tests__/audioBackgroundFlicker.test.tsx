@@ -333,6 +333,23 @@ describe('R9-823 — the pause armed, then stop() and play() still outside', () 
     await tick(200);
     expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:1']);
   });
+
+  // Busy means an utterance of the CURRENT run: the stopped one still sits in
+  // the engine until its onStopped (late on a slow device) and must not turn
+  // the stop into a pause when the fallback timer settles (revA, S207).
+  it('armed, stop() outside, the timer runs (iOS): it stays stopped', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startSounding(result);
+
+    await act(async () => sendAppState('background')); // armed: engine busy
+    await act(async () => result.current.stop());
+    stop.mockClear();
+    await tick(100);
+
+    expect(stop).not.toHaveBeenCalled();
+    expect(result.current.state.isPaused).toBe(false);
+    expect(result.current.state.isPlaying).toBe(false);
+  });
 });
 
 // R9-824 (S206 revB, P1) — HOME before the onStart of the first verse after
