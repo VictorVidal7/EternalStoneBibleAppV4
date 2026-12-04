@@ -275,6 +275,25 @@ describe('a real background still pauses (R9-426 by design)', () => {
     expect(spokenTexts()).toEqual(['Juan 3:1']);
   });
 
+  // emu7: HOME while the next verse was asked for — it sounded ~0.75 s with
+  // the app away (the base stopped it at once). Its start settles it now.
+  it('timers frozen (Android): HOME while the next verse is asked for — its start settles it', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startSounding(result);
+    await act(async () => {
+      lastUtterance()?.onDone();
+    });
+    await tick(60); // Juan 3:2 is asked for; its onStart has not come
+    stop.mockClear();
+
+    await act(async () => sendAppState('background'));
+    act(() => lastUtterance()?.onStart());
+
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(result.current.state.isPaused).toBe(true);
+    expect(result.current.state.isPlaying).toBe(false);
+  });
+
   it('unmounting with a background pending leaves no timer behind', async () => {
     const {result, unmount} = renderHook(() => useAudioPlayer(), {wrapper});
     await startSounding(result);

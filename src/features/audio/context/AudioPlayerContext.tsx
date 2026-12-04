@@ -750,6 +750,12 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
             logger.info('Speech started callback', {index});
             // R9-426 — a start that lands after a pause must not undo it.
             if (!isCurrentRun()) return;
+            // The deep link that pauses — a verse asked for before a real
+            // background starts in it: stop it as it starts (see onDone).
+            if (backgroundPendingRef.current) {
+              settleBackgroundPause('onStart');
+              return;
+            }
             setState(prev => ({
               ...prev,
               isPlaying: true,
@@ -1371,8 +1377,9 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
   // HOME and back. The order of the queue can. So, while the engine holds an
   // utterance (asked for or sounding), a 'background' only arms the pause;
   // 'active' always disarms it; and the engine's next callback that finds it
-  // still armed (onBoundary, onDone) settles it — in a real background those
-  // callbacks still reach JS, while a link's 'active' is queued before them.
+  // still armed (onStart, onBoundary, onDone) settles it — in a real
+  // background those callbacks still reach JS, while a link's 'active' is
+  // queued before them.
   // The fallback timer settles it where timers run (iOS); Android freezes
   // them with the host. In the gap where nothing is asked of the engine (the
   // 50 ms before the next verse) no callback would come, so 'background'
