@@ -1950,7 +1950,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   detalle): el merge y el push de `fix/s204-ola10`; `R9-807` (el borrador: opción A, B u otra frase); `R9-819` (¿un
   usuario gratis debería poder pausar desde el inmersivo?); `dailyLight.applyByTheme.courage[4]` en español (se lee
   como cita y lleva «cf.»; el inglés usa el literal: ¿se igualan?). Siguen de antes: la palabra encendida del karaoke
-  y `R9-804`.
+  y `R9-804`. **CONTESTADO en la 207 (2026-12-03):** el karaoke se deja como está (A) y `R9-804` respeta la opción (B); ver §7, «Decidido por Victor en la 206».
 
 - **Decidido por delegación en la 202** (reversible; Victor puede cambiarlo): ver `detail/S202-ola9.md` §4 (`R9-802`
   queda abierto: el parche rompe H3; la fila encendida con resaltado queda en `onHighlight` y el reposo va a Victor
@@ -1964,7 +1964,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   espera al emulador); dinero, `R9-135`: A (fila 2) y B2 (fila 4) antes de medir P1/P2 en el AVD (con `R9-809` al
   lado); `R9-803` (la letra roja sobre un resaltado, P2 propuesto); la palabra encendida del karaoke (tinta del texto,
   o rojo con solo subrayado); `R9-804` (el inmersivo sin letra roja); `R9-807` (`prophecies.whyBody` en inglés);
-  `R9-808` (Luz diaria con la regla extendida). De la lista de la 201 quedan **CONTESTADOS (Victor, 2026-12-02)**, en
+  `R9-808` (Luz diaria con la regla extendida). **CONTESTADO en la 207 (2026-12-03):** el karaoke se deja como está (A) y `R9-804` respeta la opción (B); ver §7, «Decidido por Victor en la 206». De la lista de la 201 quedan **CONTESTADOS (Victor, 2026-12-02)**, en
   el §7: las piezas P1 y P2 de `R9-135`, la regla `alreadyOwned` de `R9-707`, lo que dC6 hizo más allá de los 9 puntos
   (Mt 4:4 y la regla extendida con sus dos dudosas), `R9-792` y `R9-794`.
 
