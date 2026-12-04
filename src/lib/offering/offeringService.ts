@@ -166,6 +166,8 @@ export function __resetForTests(): void {
   linkAnswersApplied = 0;
   startedAnonymous = null;
   extrasAnswers = 0;
+  sdkCustomer = null;
+  sdkCustomerExtrasAnswers = 0;
   liveRestores.clear();
   listeners.clear();
   apiKey = '';
@@ -339,12 +341,38 @@ const listeners = new Set<EntitlementListener>();
  * logIn's answer first, and the logIn's own call then changes nothing.
  * A restore and refreshEntitlement() read it in the same turn as their store
  * call and again when it answers (answeredLater). R9-814 — so does the silent
- * restore after a logIn (restoreAfterLogIn).
- * R9-135 (B2) — requestLogIn reads it too: in the same turn as it asks its
- * logIn and again as soon as that is back, before the logIn's own answer is
- * counted. It only asks whether it moved meanwhile (no answeredLater).
+ * restore after a logIn (restoreAfterLogIn). Whose each answer was is not
+ * looked at here; B2 has its own count (sdkCustomerExtrasAnswers, R9-813).
  */
 let extrasAnswers = 0;
+/**
+ * R9-813 — the RevenueCat customer the last answer to a call of THIS service
+ * was the picture of (customerOf: a read, a purchase, a restore, a logIn; not
+ * the SDK's listener), or `null` if that answer did not say. The SDK answers
+ * a call for the customer it is on, so while the SDK has not left the id it
+ * started on (requestLogIn's nobodyMovedIt) this names that id's customer.
+ * Only B2 reads it, through sdkCustomerExtrasAnswers.
+ */
+let sdkCustomer: string | null = null;
+/**
+ * R9-135 (B2), R9-813 — the answers WITH the extras handed to
+ * handleCustomerInfo that are known to be the picture of the customer the SDK
+ * was on, counted like extrasAnswers (before the dedupe):
+ * - every answer to a call of this service (a read, a purchase, a restore, a
+ *   logIn): the SDK answers its calls for the customer it is on;
+ * - one handed over by the SDK's listener only when it names the customer
+ *   the last of those answers named (sdkCustomer). The listener does not say
+ *   whose picture it hands over: one that names another customer, or none,
+ *   or that comes before any call of this service was answered, is not
+ *   counted. It used to be (revD2's Q3c, built in a probe, not measured on a
+ *   device): the picture of ANOTHER account handed over with a logIn out
+ *   made B2 restore in silence, and that restore moved the other account's
+ *   offering to the one coming in.
+ * requestLogIn reads it in the same turn as it asks its logIn and again as
+ * soon as that is back, before the logIn's own answer is counted. It only
+ * asks whether it moved meanwhile (no answeredLater).
+ */
+let sdkCustomerExtrasAnswers = 0;
 
 function isEntitlementActive(info: CustomerInfo): boolean {
   return Boolean(info.entitlements.active[ENTITLEMENT_ID]);
@@ -464,9 +492,37 @@ async function hasOfferingPurchase(
   return transactions.some(tx => !donationIds.includes(tx.productIdentifier));
 }
 
-async function handleCustomerInfo(info: CustomerInfo): Promise<void> {
+/**
+ * R9-813 — the RevenueCat customer `info` is the picture of: its
+ * `originalAppUserId` (one per customer, whichever of its ids it was asked
+ * by; seen on a device: a new `$RCAnonymousID` carries its own, 194f 3B, and
+ * one RevenueCat joined to an older customer carries that one's, S115), or
+ * `null` if it carries none. Two pictures with the same one are of the same
+ * customer; with two different ones, or without one, that is not known.
+ */
+function customerOf(info: CustomerInfo): string | null {
+  const id: unknown = info.originalAppUserId;
+  return typeof id === 'string' && id !== '' ? id : null;
+}
+
+/**
+ * Applies an answer of RevenueCat. `fromListener`: handed over by the SDK's
+ * listener, not by a call of this service (R9-813: sdkCustomerExtrasAnswers).
+ */
+async function handleCustomerInfo(
+  info: CustomerInfo,
+  fromListener = false,
+): Promise<void> {
   const unlocked = isEntitlementActive(info);
-  if (unlocked) extrasAnswers += 1;
+  const customer = customerOf(info);
+  if (!fromListener) sdkCustomer = customer;
+  if (unlocked) {
+    extrasAnswers += 1;
+    // R9-813 — never `null === null`: a picture that names nobody is nobody's.
+    if (!fromListener || (customer !== null && customer === sdkCustomer)) {
+      sdkCustomerExtrasAnswers += 1;
+    }
+  }
   // R9-9 — deduping was never the problem; taking `false` for a KNOWN state
   // was. The first answer of a process is always a change (`null` !== either
   // boolean), so it always reaches the cache write and the listeners below.
@@ -530,7 +586,7 @@ export async function initialize(): Promise<void> {
       startedAnonymous = Promise.resolve(false);
     }
     Purchases.addCustomerInfoUpdateListener(info => {
-      handleCustomerInfo(info).catch(err =>
+      handleCustomerInfo(info, true).catch(err =>
         logger.warn('offeringService: handling customerInfo update failed', {
           component: 'offeringService',
           error: err,
@@ -805,21 +861,22 @@ async function requestLogIn(
   // tapped during initialize()'s first read is at the store already, and it
   // answers now, charged to the anonymous id. With N the logIn then switched
   // the extras off right after «Gracias», and another tier charged again. So
-  // it counts as «the anonymous id had the extras», whatever handed it over
-  // (a purchase, a «Restaurar», a read, the listener). Nothing looks at whose
-  // that answer was: nobodyMovedIt here and startedAnonymous there
-  // (restoreAfterLogIn's condition (b)) only say that the SDK was still on
-  // the anonymous id it started on until this logIn answered. So the listener
-  // handing over another customer's answer in that window would count too
-  // (revD2's Q3c, built in a probe; not measured on a device). Compared as
-  // soon as the logIn is back, before its own answer is counted.
-  const extrasBefore = extrasAnswers;
+  // it counts as «the anonymous id had the extras». R9-813 — only an answer
+  // known to be that id's (sdkCustomerExtrasAnswers): one to a call of this
+  // service (a purchase, a «Restaurar», a read: nobodyMovedIt here and
+  // startedAnonymous there, restoreAfterLogIn's condition (b), say that the
+  // SDK was still on the anonymous id it started on until this logIn
+  // answered), or one the listener handed over naming the customer those
+  // calls were answered for. The listener handing over another customer's
+  // picture in that window does not count (revD2's Q3c). Compared as soon as
+  // the logIn is back, before its own answer is counted.
+  const extrasBefore = sdkCustomerExtrasAnswers;
   let customerInfo: CustomerInfo;
   let nobodyMovedIt: boolean;
   let extrasCameMeanwhile: boolean;
   try {
     ({customerInfo} = await Purchases.logIn(uid));
-    extrasCameMeanwhile = extrasAnswers !== extrasBefore;
+    extrasCameMeanwhile = sdkCustomerExtrasAnswers !== extrasBefore;
     newerAnswers += 1;
     nobodyMovedIt = answeredUid === null;
     answeredUid = uid;
@@ -864,9 +921,9 @@ async function requestLogIn(
  *
  * Only with the four conditions together; any one missing leaves things as
  * before: (a) the extras were on when the logIn was asked, or (B2) an answer
- * WITH them was handed over while it was out (both read in requestLogIn):
- * with (b) that is taken as «the anonymous id had the extras», though nothing
- * looks at whose answer it was; (b) the SDK was still on that anonymous id:
+ * WITH them, known to be that id's (R9-813: sdkCustomerExtrasAnswers), was
+ * handed over while it was out (both read in requestLogIn): with (b) that is
+ * «the anonymous id had the extras»; (b) the SDK was still on that anonymous id:
  * it started on one (startedAnonymous) and no logIn had answered before this
  * one; (c) the logIn did not bring the extras; (d) the account is still in
  * session AND RevenueCat still answers for it (answeredUid; the rule of X1:
