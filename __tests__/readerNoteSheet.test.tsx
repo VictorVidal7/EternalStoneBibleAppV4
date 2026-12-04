@@ -74,6 +74,7 @@ jest.mock('../src/lib/sync', () => {
   const engine = {
     queueWrite: (...a: unknown[]) => mockQueueWrite(...a),
     queueDelete: (...a: unknown[]) => mockQueueDelete(...a),
+    intend: jest.fn(async () => undefined),
   };
   return {getSyncEngine: () => engine};
 });
@@ -530,6 +531,69 @@ describe('R9-565 — a link to another book with the sheet open', () => {
     // ...so its header says so: not «Salmos 3:1».
     expect(r.queryByText('Salmos 3:1')).toBeNull();
     expect(r.getByText('Juan 3:1')).toBeTruthy();
+    r.unmount();
+  });
+});
+
+/**
+ * R9-205 — the reader asks the sync engine for its intention BEFORE each
+ * write of a note, and waits for it (see `SyncEngine.intend`). The add and
+ * the edit against the real SQLite are in `notesTabGapReferenceR9712`.
+ */
+describe('R9-205 — the intention before the reader writes a note', () => {
+  const intend = () =>
+    (
+      jest.requireMock('../src/lib/sync') as {
+        getSyncEngine: () => {intend: jest.Mock};
+      }
+    ).getSyncEngine().intend;
+  beforeEach(() => {
+    intend().mockReset();
+    intend().mockImplementation(async () => undefined);
+  });
+
+  it('deleting from the sheet: asked with the id and the delete, before the row is removed', async () => {
+    mockStored = STORED;
+    const r = await openNoteSheet();
+    fireEvent.press(r.getByLabelText(t.notes.deleteNote));
+    await settle(5);
+    expect(intend()).not.toHaveBeenCalled();
+    fireEvent.press(r.getByText(t.delete));
+    await settle();
+
+    expect(intend().mock.calls).toEqual([['notes', 'n1', true]]);
+    expect(intend().mock.invocationCallOrder[0]).toBeLessThan(
+      mockRemoveNote.mock.invocationCallOrder[0],
+    );
+    r.unmount();
+  });
+
+  it('an edit waits for its intention: nothing is written until it is back', async () => {
+    let back: () => void = () => undefined;
+    intend().mockImplementation(
+      () =>
+        new Promise<void>(resolve => {
+          back = resolve;
+        }),
+    );
+    mockStored = STORED;
+    const r = await openNoteSheet();
+    fireEvent.changeText(
+      r.getByDisplayValue('nota guardada'),
+      'nota guardada y más',
+    );
+    await settle(5);
+    fireEvent.press(r.getByText(t.notes.saveNote));
+    await settle();
+    expect(intend().mock.calls).toEqual([['notes', 'n1']]);
+    expect(mockUpdateNote).not.toHaveBeenCalled();
+
+    await act(async () => {
+      back();
+    });
+    await settle();
+    expect(mockUpdateNote).toHaveBeenCalledWith('n1', 'nota guardada y más');
+    expect(mockQueueWrite).toHaveBeenCalledTimes(1);
     r.unmount();
   });
 });

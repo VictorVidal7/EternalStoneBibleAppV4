@@ -42,7 +42,11 @@ jest.mock('../src/lib/database', () => {
   return {...actual, __esModule: true, default: instance, bibleDB: instance};
 });
 jest.mock('../src/lib/sync', () => {
-  const engine = {queueWrite: jest.fn(), queueDelete: jest.fn()};
+  const engine = {
+    queueWrite: jest.fn(),
+    queueDelete: jest.fn(),
+    intend: jest.fn(async () => undefined),
+  };
   return {getSyncEngine: () => engine};
 });
 jest.mock('expo-router', () => {
@@ -487,6 +491,88 @@ describe('R9-712 — a quote that does not say its verses for certain: as before
     await storeNote({text: `16. ${RVR[16]}`, version: 'RVR1960', verseEnd: 18});
     const r = await openTab();
     expect(r.getByText('Juan 3:16-18')).toBeTruthy();
+    r.unmount();
+  });
+});
+
+/**
+ * R9-205 — the reader and the Notes tab ask the sync engine for its intention
+ * BEFORE each write of a note (see `SyncEngine.intend`), with the id the row
+ * has, or will have: `addNote` keys the row on the verse (R9-51), so the id of
+ * a new note is known before the write. Real reader, real tab, real SQLite;
+ * the engine is this suite's spy.
+ */
+describe('R9-205 — the intention before each write of a note', () => {
+  const engine = () =>
+    (
+      jest.requireMock('../src/lib/sync') as {
+        getSyncEngine: () => {
+          intend: jest.Mock;
+          queueWrite: jest.Mock;
+          queueDelete: jest.Mock;
+        };
+      }
+    ).getSyncEngine();
+  const noteRows = () =>
+    sqlite.raw.prepare('SELECT id, note FROM notes').all() as {
+      id: string;
+      note: string;
+    }[];
+  /** What the table held when each intention was asked. */
+  const asked: Array<{args: unknown[]; rows: string[]}> = [];
+  beforeEach(() => {
+    asked.length = 0;
+    engine().queueWrite.mockClear();
+    engine().queueDelete.mockClear();
+    engine().intend.mockImplementation(async (...args: unknown[]) => {
+      asked.push({args, rows: noteRows().map(n => `${n.id}|${n.note}`)});
+    });
+  });
+  afterAll(() => {
+    engine().intend.mockImplementation(async () => undefined);
+  });
+
+  it('the reader, a new note: asked with the id the row then gets, with no row yet', async () => {
+    await writeNote([16], 'Una nota nueva.');
+
+    const [row] = noteRows();
+    expect(asked).toEqual([{args: ['notes', row.id], rows: []}]);
+    expect(engine().queueWrite.mock.calls[0].slice(0, 2)).toEqual([
+      'notes',
+      row.id,
+    ]);
+  });
+
+  it('the reader, an edited note: asked with its id, while the row still has the old text', async () => {
+    await writeNote([16], 'Primera.');
+    asked.length = 0;
+    await writeNote([16], 'Segunda.');
+
+    const [row] = noteRows();
+    expect(row.note).toBe('Segunda.');
+    expect(asked).toEqual([
+      {args: ['notes', row.id], rows: [`${row.id}|Primera.`]},
+    ]);
+  });
+
+  it('the Notes tab deletes: asked with the id and the delete, while the row is still there', async () => {
+    await storeNote({text: RVR[16]});
+    const [row] = noteRows();
+    const r = await openTab();
+    fireEvent.press(r.getByLabelText(t.delete));
+    await settle(5);
+    expect(asked).toEqual([]);
+    fireEvent.press(r.getByText(t.delete));
+    await settle();
+
+    expect(noteRows()).toEqual([]);
+    expect(asked).toEqual([
+      {args: ['notes', row.id, true], rows: [`${row.id}|Una nota.`]},
+    ]);
+    expect(engine().queueDelete.mock.calls[0].slice(0, 2)).toEqual([
+      'notes',
+      row.id,
+    ]);
     r.unmount();
   });
 });

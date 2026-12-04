@@ -83,6 +83,8 @@ import {
 import {setSyncEngine, type SyncEngine} from '../src/lib/sync';
 
 const queueWrite = jest.fn();
+// R9-205 — the provider awaits it before each write of a row.
+const intend = jest.fn(async () => undefined);
 const queueDelete = jest.fn();
 
 let captured: FavoritesContextType | null = null;
@@ -116,7 +118,7 @@ beforeEach(() => {
   mockTrackBookmark.mockClear();
   queueWrite.mockReset();
   queueDelete.mockReset();
-  setSyncEngine({queueWrite, queueDelete} as unknown as SyncEngine);
+  setSyncEngine({queueWrite, queueDelete, intend} as unknown as SyncEngine);
 });
 
 afterEach(() => {

@@ -45,6 +45,7 @@ jest.mock('../src/lib/sync', () => ({
   ...jest.requireActual('../src/lib/sync'),
   getSyncEngine: () => ({
     queueWrite: (_c: string, _id: string, d: unknown) => mockQueued.push(d),
+    intend: jest.fn(async () => undefined),
   }),
 }));
 

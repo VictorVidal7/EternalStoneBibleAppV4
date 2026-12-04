@@ -71,6 +71,8 @@ const EXCLUDED: Record<string, string> = {
   '@sync_dropped_': 'motor de sync',
   '@sync_first_push_done:': 'motor de sync',
   '@sync_first_push_retry:': 'motor de sync',
+  // R9-205: lo que este teléfono iba a escribir y todavía no está en la cola.
+  '@sync_intents_v1': 'motor de sync',
   // R9-663: de qué aparato es cada copia; de este teléfono y su sesión.
   '@sync_marks:': 'motor de sync',
   '@sync_own_': 'motor de sync',

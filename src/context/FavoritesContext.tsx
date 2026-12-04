@@ -409,6 +409,8 @@ export const FavoritesProvider: FC<{children: ReactNode}> = ({children}) => {
         updatedAt: Date.now(),
       };
 
+      // R9-205 — see `SyncEngine.intend`.
+      await getSyncEngine()?.intend('favorites', favorite.id);
       await bibleDB.addFavorite(favorite);
       if (achievementService) {
         try {
@@ -453,6 +455,8 @@ export const FavoritesProvider: FC<{children: ReactNode}> = ({children}) => {
       // Firestore carries the verse identity (useful for S43 conflict
       // UI and so the other device can show "X removed Genesis 1:1").
       const lastKnown = favoritesRef.current.find(f => f.id === id);
+      // R9-205 — see `SyncEngine.intend`.
+      await getSyncEngine()?.intend('favorites', id, true);
       await bibleDB.removeFavorite(id);
       setFavorites(prev => prev.filter(f => f.id !== id));
       getSyncEngine()?.queueDelete(
@@ -487,6 +491,8 @@ export const FavoritesProvider: FC<{children: ReactNode}> = ({children}) => {
         updatedAt: Date.now(),
       };
 
+      // R9-205 — see `SyncEngine.intend`.
+      await getSyncEngine()?.intend('favorites', id);
       await bibleDB.updateFavorite(id, updatedData);
 
       setFavorites(prev =>

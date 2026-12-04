@@ -45,6 +45,7 @@ import bibleDB from '@lib/database';
 import {logger} from '@lib/utils/logger';
 import {getSyncEngine} from '@lib/sync';
 import {buildNoteRemotePayload} from '@lib/sync/adapters/notes';
+import {verseNoteId} from '@lib/notes/verseNoteKey';
 import {getBookByName, canonicalBookName} from '@/constants/bible';
 import {recordTodayDevotion} from '@/features/study/devotionLogStore';
 import {useAudioPlayer} from '@/features/audio';
@@ -288,6 +289,8 @@ export default function LectioScreen() {
         let savedNote;
         if (existing) {
           const composed = composeNoteWithPrayer(existing.note, block);
+          // R9-205 — see `SyncEngine.intend`.
+          await getSyncEngine()?.intend('notes', existing.id);
           await bibleDB.updateNote(existing.id, composed);
           savedId = existing.id;
           savedNote = {
@@ -309,6 +312,12 @@ export default function LectioScreen() {
             // effect reads it with this same id).
             version: selectedVersion.id,
           };
+          // R9-205 — see `SyncEngine.intend`. The id `addNote` gives the
+          // row is the verse's (R9-51), so it is known before the write.
+          await getSyncEngine()?.intend(
+            'notes',
+            verseNoteId(canonical, chapterNum, verseNum),
+          );
           savedId = await bibleDB.addNote(noteToAdd);
           savedNote = {id: savedId, ...noteToAdd};
           // A lectio prayer that creates a NEW note counts toward the note

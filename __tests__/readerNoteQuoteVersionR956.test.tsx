@@ -37,6 +37,7 @@ jest.mock('../src/lib/sync', () => {
   const engine = {
     queueWrite: (...a: unknown[]) => mockQueueWrite(...a),
     queueDelete: jest.fn(),
+    intend: jest.fn(async () => undefined),
   };
   return {getSyncEngine: () => engine};
 });

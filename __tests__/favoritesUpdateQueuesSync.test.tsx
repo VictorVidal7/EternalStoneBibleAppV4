@@ -129,6 +129,8 @@ import {
 import {setSyncEngine, type SyncEngine} from '../src/lib/sync';
 
 const queueWrite = jest.fn();
+// R9-205 — the provider awaits it before each write of a row.
+const intend = jest.fn(async () => undefined);
 const queueDelete = jest.fn();
 
 let captured: FavoritesContextType | null = null;
@@ -179,7 +181,7 @@ beforeEach(() => {
     createdAt: 1000,
     updatedAt: 1000,
   });
-  setSyncEngine({queueWrite, queueDelete} as unknown as SyncEngine);
+  setSyncEngine({queueWrite, queueDelete, intend} as unknown as SyncEngine);
 });
 
 // El render de una prueba no puede pisar el `captured` de la siguiente.

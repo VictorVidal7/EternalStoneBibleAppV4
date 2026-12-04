@@ -105,8 +105,13 @@ jest.mock('@/features/study/devotionLogStore', () => ({
   recordTodayDevotion: jest.fn(async () => undefined),
 }));
 const mockQueueWrite = jest.fn();
+// R9-205 — the screen awaits it before each write of the note.
+const mockIntend = jest.fn(async (..._args: unknown[]) => undefined);
 jest.mock('@lib/sync', () => ({
-  getSyncEngine: () => ({queueWrite: mockQueueWrite}),
+  getSyncEngine: () => ({
+    queueWrite: mockQueueWrite,
+    intend: (...args: unknown[]) => mockIntend(...args),
+  }),
 }));
 jest.mock('@lib/utils/logger', () => ({
   logger: {error: jest.fn(), info: jest.fn(), warn: jest.fn()},
@@ -272,6 +277,58 @@ describe('R9-56 — the note a lectio prayer creates says its version', () => {
     ]);
     expect(notes()[0].note).toContain('Written in English.');
     expect(notes()[0].note).toContain(PRAYER);
+    screen.unmount();
+  });
+});
+
+/**
+ * R9-205 — the screen asks the sync engine for its intention BEFORE it writes
+ * the note (see `SyncEngine.intend`), with the id the row has or will have:
+ * `addNote` keys the row on the verse (R9-51), so the id of a new note is
+ * known before the write. Real screen, real SQLite; the engine is this
+ * suite's spy.
+ */
+describe('R9-205 — the intention before the write of the prayer’s note', () => {
+  /** What the table held when the intention was asked. */
+  const asked: Array<{args: unknown[]; rows: string[]}> = [];
+  beforeEach(() => {
+    asked.length = 0;
+    mockIntend.mockImplementation(async (...args: unknown[]) => {
+      asked.push({args, rows: notes().map(n => `${n.id}|${n.note}`)});
+      return undefined;
+    });
+  });
+  afterAll(() => {
+    mockIntend.mockImplementation(async () => undefined);
+  });
+
+  it('a new note: asked with the id `addNote` then gives the row, with no row yet', async () => {
+    const screen = await prayAndFinish();
+
+    const [row] = notes();
+    expect(asked).toEqual([{args: ['notes', row.id], rows: []}]);
+    expect(mockQueueWrite.mock.calls[0].slice(0, 2)).toEqual(['notes', row.id]);
+    screen.unmount();
+  });
+
+  it('a prayer added to a note: asked with its id, while the row still has the old text', async () => {
+    await bibleDB.addNote({
+      book: 'John',
+      chapter: 3,
+      verse: 16,
+      text: KJV_316,
+      note: 'Written in English.',
+      createdAt: '2026-11-01T00:00:00.000Z',
+      updatedAt: '2026-11-01T00:00:00.000Z',
+      version: 'KJV',
+    });
+    const screen = await prayAndFinish();
+
+    const [row] = notes();
+    expect(row.note).toContain(PRAYER);
+    expect(asked).toEqual([
+      {args: ['notes', row.id], rows: [`${row.id}|Written in English.`]},
+    ]);
     screen.unmount();
   });
 });
