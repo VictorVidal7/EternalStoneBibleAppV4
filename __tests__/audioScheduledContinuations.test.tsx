@@ -417,7 +417,7 @@ describe('R9-426 — the gap between two chapters', () => {
 
   // R9-654 — the app may already be in the background when the advancer's
   // listener starts (the 'change' event came before it): the initial state
-  // counts too. Mutation: `let backgrounded = false` → «Juan 4:1» sounds.
+  // counts too. Mutation: `let backgroundArmed = false` → «Juan 4:1» sounds.
   it('R9-654 — the app already in the background at the chapter end keeps it silent', async () => {
     const {result} = renderHook(() => useAudioPlayer(), {wrapper});
     await startChapter(result, 3, 1);
@@ -447,5 +447,80 @@ describe('R9-426 — the gap between two chapters', () => {
     await endCurrentVerse('Juan 3:1');
     for (let i = 0; i < 4; i++) await tick(100);
     expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:1', 'Juan 4:1']);
+  });
+});
+
+// R9-825 — a deep link with the app in front sends 'background' and 'active'
+// back to back (R9-822). In the chapter gap it used to drop the advance like
+// a real background. While the next chapter is read from the DB, the order of
+// the queue tells them apart: 'active' before the read comes back is the link.
+describe('R9-825 — the deep link in the chapter gap', () => {
+  function holdNextChapter() {
+    const held = {release: () => undefined as void};
+    mockGetChapter.mockImplementation(
+      (_bookId: number, chapter: number) =>
+        new Promise(res => {
+          held.release = () => res(chapterOf(chapter));
+        }),
+    );
+    return held;
+  }
+
+  it('a link while the next chapter is read from the DB: the next chapter still plays', async () => {
+    const held = holdNextChapter();
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startChapter(result, 3, 1);
+    await endCurrentVerse('Juan 3:1');
+    await tick(10);
+    expect(mockGetChapter).toHaveBeenCalledTimes(1);
+    await act(async () => sendAppState('background'));
+    await act(async () => sendAppState('active'));
+    await act(async () => held.release());
+    for (let i = 0; i < 4; i++) await tick(100);
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 4:1']);
+  });
+
+  it('control: a link, then a real background, while the DB is read: silent', async () => {
+    const held = holdNextChapter();
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startChapter(result, 3, 1);
+    await endCurrentVerse('Juan 3:1');
+    await tick(10);
+    await act(async () => sendAppState('background'));
+    await act(async () => sendAppState('active'));
+    await act(async () => sendAppState('background'));
+    await act(async () => held.release());
+    for (let i = 0; i < 4; i++) await tick(100);
+    expect(spokenTexts()).toEqual(['Juan 3:1']);
+    expect(result.current.verses[0]?.text).toBe('Juan 3:1');
+  });
+
+  it('control: the read comes back while still in the background, then back to the front: silent', async () => {
+    const held = holdNextChapter();
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startChapter(result, 3, 1);
+    await endCurrentVerse('Juan 3:1');
+    await tick(10);
+    await act(async () => sendAppState('background'));
+    await act(async () => held.release());
+    await act(async () => sendAppState('active'));
+    for (let i = 0; i < 4; i++) await tick(100);
+    expect(spokenTexts()).toEqual(['Juan 3:1']);
+    expect(result.current.verses[0]?.text).toBe('Juan 3:1');
+  });
+
+  // Not fixed, on purpose: once the next chapter is loaded the play waits on
+  // a timer, and Android freezes timers with the host. A real HOME there,
+  // back later, reads exactly like this: 'background', 'active', the timer.
+  // It stays silent, as before (R9-654); a link here still drops the advance.
+  it('control: background then active in the 150 ms before play: silent, as before', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startChapter(result, 3, 1);
+    await endCurrentVerse('Juan 3:1');
+    expect(result.current.verses[0]?.text).toBe('Juan 4:1');
+    await act(async () => sendAppState('background'));
+    await act(async () => sendAppState('active'));
+    for (let i = 0; i < 4; i++) await tick(100);
+    expect(spokenTexts()).toEqual(['Juan 3:1']);
   });
 });
