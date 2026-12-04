@@ -153,6 +153,18 @@ export interface PendingWrite {
    * Optional: older entries have none.
    */
   own?: number[];
+  /**
+   * R9-810 / R9-811 — the `updatedAt` of the copy of the OTHER device this
+   * write was made on top of: the one in the local store when the user edited
+   * (or deleted) the doc, taken from the mark that edit drops (`theirsApplied`
+   * in the engine). While the entry waits, a delivery of that very copy (a
+   * restart: the SDK's cache still holds it, and the floor is the cursor
+   * minus the margin) is neither a conflict nor a newer copy for LWW: this
+   * device already had it, and the write replaced it knowingly. A re-edit
+   * keeps it. Any other copy of the other device is decided as before.
+   * Optional: older entries have none, and are decided as before too.
+   */
+  over?: number;
 }
 
 /** Snapshot of the engine state, surfaced to UI consumers. */
