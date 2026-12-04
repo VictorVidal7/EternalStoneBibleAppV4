@@ -103,6 +103,23 @@ export default function TheologyScreen() {
     [router, language, selectedVersion.id],
   );
 
+  // R9-503 — the chip names the verse the reader opens: where the selected
+  // version numbers the anchor its own way (RV1909: 2 Co 13:13), the chip's
+  // «capítulo:versículo» follows it. Every other label stays as written.
+  const passageLabel = (entry: TheologyEntry, label: string) => {
+    const ref = entry.refs[0];
+    if (!ref) return label;
+    const mapped = theologyRefForVersion(ref, selectedVersion.id);
+    if (mapped === ref) return label;
+    const from = parseChristRef(ref);
+    const to = parseChristRef(mapped);
+    if (!from || !to) return label;
+    return label.replace(
+      `${from.chapter}:${from.verse}`,
+      `${to.chapter}:${to.verse}`,
+    );
+  };
+
   const headerGradient: readonly [string, string, ...string[]] = highContrast
     ? (gradient.headerColors as readonly [string, string, ...string[]])
     : [colors.primary, colors.primaryDark];
@@ -217,7 +234,7 @@ export default function TheologyScreen() {
                             {color: colors.primary},
                           ]}
                           numberOfLines={2}>
-                          {item.passage}
+                          {passageLabel(entry, item.passage)}
                         </AppText>
                       </View>
                       <TouchableOpacity

@@ -138,6 +138,34 @@ describe('R9-503 — «La Trinidad» opens the blessing in the version read', ()
     },
   );
 
+  it.each([
+    ['es', 'RV1909', '2 Corintios 13:13'],
+    ['en', 'RV1909', '2 Corinthians 13:13'],
+    ['es', 'RVR1960', '2 Corintios 13:14'],
+    ['en', 'KJV', '2 Corinthians 13:14'],
+    ['es', 'SSE1569', '2 Corintios 13:14'],
+    ['en', 'WEB', '2 Corinthians 13:14'],
+  ] as const)(
+    'the chip names the verse the reader opens (%s, %s): %s',
+    (lang, versionId, chip) => {
+      openTrinityInReader(lang, versionId);
+      expect(screen.getByText(chip)).toBeTruthy();
+    },
+  );
+
+  it('RV1909: every other chip stays as written', () => {
+    openTrinityInReader('es', 'RV1909');
+    const items = mockTranslations.es.theology.items;
+    for (const entry of THEOLOGY_ENTRIES) {
+      if (entry.draft || entry.id === 'trinity' || !items[entry.id]) continue;
+      fireEvent.press(screen.getByLabelText(items[entry.id].title));
+      expect(
+        screen.getAllByText(items[entry.id].passage).length,
+      ).toBeGreaterThan(0);
+    }
+    expect(screen.queryByText('2 Corintios 13:14')).toBeNull();
+  });
+
   it('control: in RVR1960 and WEB 13:14 is the blessing', () => {
     expect(readerVerse('RVR1960', 14)).toMatch(BLESSING);
     expect(readerVerse('WEB', 14)).toMatch(/The grace of the Lord Jesus/);
