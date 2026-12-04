@@ -61,8 +61,21 @@ jobs:
         run: npm run format:check
 
   test:
-    name: Run Tests
+    # The suite runs split in two jobs (`jest --shard=N/2`), each on its own
+    # runner and with the same `test:ci` config as before (2 workers,
+    # coverage). Measured on 2026-12-04: one job took 331-362 s and bounded
+    # the whole run (335-366 s); split in two, the slower half took 253 s and
+    # the run 256 s. Raising `--maxWorkers` to 4 on the single job did NOT
+    # help (the tests step took 313 s against 275-298 s with 2), although the
+    # runner has 4 cores and 16 GB. Coverage is now per half: nothing uploads
+    # it or reads a threshold from it (R9-118, below).
+    name: Run Tests (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
+    strategy:
+      # One half failing must not cancel the other: both report.
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -86,7 +99,7 @@ jobs:
       # `fail_ci_if_error: false` again. It does NOT see the same step without
       # that line (the action's default is false): that one is on the reviewer.
       - name: Run tests with coverage
-        run: npm run test:ci
+        run: npm run test:ci -- --shard=${{ matrix.shard }}/2
 
   # R9-5: this job REPORTS; it does not gate. Both checks carry
   # `continue-on-error`, so it is green on every run: `npm outdated` exits 1
