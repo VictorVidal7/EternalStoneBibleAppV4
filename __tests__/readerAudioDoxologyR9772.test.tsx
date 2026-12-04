@@ -285,11 +285,42 @@ const tree = () => (
   </AudioPlayerProvider>
 );
 
+// Fake clock (see the first `beforeEach`): the waits advance it instead of
+// sleeping. After advancing, ONE real macrotask is yielded (`setImmediate` is
+// not faked) so the promise chains drain as they did under the real timers.
+// 1 ms is the nominal length of a real `setTimeout(res, 0)` in Node.
+const macrotask = () => new Promise<void>(res => setImmediate(res));
+const avanza = async (ms: number) => {
+  await jest.advanceTimersByTimeAsync(ms);
+  await macrotask();
+};
+beforeEach(() => {
+  // `letItSpeak` slept 2 x 150 ms of real clock per call, and `waitFor`
+  // polled on it. Only `setTimeout`/`setInterval` and `Date` are faked.
+  jest.useFakeTimers({
+    doNotFake: [
+      'setImmediate',
+      'clearImmediate',
+      'nextTick',
+      'queueMicrotask',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'requestIdleCallback',
+      'cancelIdleCallback',
+      'performance',
+      'hrtime',
+    ],
+  });
+});
+afterEach(() => {
+  jest.useRealTimers();
+});
+
 async function settle(r: ReturnType<typeof render>) {
   for (let i = 0; i < 4; i++) {
     await act(async () => {
       r.rerender(tree());
-      await new Promise(res => setTimeout(res, 0));
+      await avanza(1);
     });
   }
 }
@@ -297,13 +328,13 @@ async function settle(r: ReturnType<typeof render>) {
 /** Let the delayed play() (100 ms) run, then deliver each utterance's onStart. */
 async function letItSpeak() {
   await act(async () => {
-    await new Promise(res => setTimeout(res, 150));
+    await avanza(150);
   });
   for (const c of mockSpeak.mock.calls) {
     act(() => c[1]?.onStart?.());
   }
   await act(async () => {
-    await new Promise(res => setTimeout(res, 150));
+    await avanza(150);
   });
 }
 
@@ -488,7 +519,7 @@ describe('R9-772 — the live version re-sync finds the doxology', () => {
     await switchTo(r, RVR, 16);
     await act(async () => {
       release();
-      await new Promise(res => setTimeout(res, 0));
+      await avanza(1);
     });
     await letItSpeak();
     await settle(r);
@@ -622,10 +653,10 @@ describe('R9-772 — the relocated re-sync, its limits (revLV)', () => {
   async function land(release: () => void) {
     await act(async () => {
       release();
-      await new Promise(res => setTimeout(res, 0));
+      await avanza(1);
     });
     await act(async () => {
-      await new Promise(res => setTimeout(res, 200));
+      await avanza(200);
     });
   }
 
@@ -679,7 +710,7 @@ describe('R9-772 — the relocated re-sync, its limits (revLV)', () => {
           <EngineProbe />
         </AudioPlayerProvider>,
       );
-      await new Promise(res => setTimeout(res, 0));
+      await avanza(1);
     });
     mockState.version = RVR;
     await settle(r);
@@ -739,7 +770,7 @@ describe('R9-772 — the relocated re-sync, its limits (revLV)', () => {
           <EngineProbe />
         </AudioPlayerProvider>,
       );
-      await new Promise(res => setTimeout(res, 0));
+      await avanza(1);
     });
     act(() =>
       engine!.loadChapter(
