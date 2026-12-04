@@ -13505,6 +13505,82 @@ describe('R9-124 — un `removed` de la query filtrada no es un borrado', () => 
     },
   );
 
+  // El caso común: el otro ya había editado el doc, y su copia de antes está
+  // aplicada y marcada (revisor S de la 207).
+  it('R9-738: el doc ya tenía la marca de una copia ANTERIOR del otro: la pendiente de la copia nueva es la que va a disco, y tras morir al aplicarla la segunda del otro entra por LWW', async () => {
+    const uid = 'uid-738-marca-previa';
+    const T = Date.now() - HOUR;
+    const {engine, localStore, adapter} = await engineFor(uid, T);
+    localStore.set('doc-m', {
+      value: 'N',
+      updatedAt: T - DAY,
+    } as unknown as SyncEntity<TestEntity>);
+    // N1 del otro, de hace 20 min: se aplica y se marca con su lote.
+    const N1 = {value: 'N1: del otro', updatedAt: Date.now() - 20 * 60_000};
+    write(uid, 'doc-m', N1);
+    await settle();
+    await settle();
+    const antes = {
+      local: valorDe(localStore, 'doc-m'),
+      marcas: await marcasEnDisco(uid),
+    };
+    const W = {value: 'W: del otro', updatedAt: Date.now()};
+    const W2 = {value: 'W2: del otro', updatedAt: W.updatedAt + 5_000};
+    const aplicar = adapter.applyRemoteUpsert.bind(adapter);
+    const c = caida();
+    let p2: SyncEngine | null = null;
+    try {
+      // La muerte: W entra en la tienda local, y desde ahí nada llega a disco.
+      adapter.applyRemoteUpsert = async (id, data) => {
+        await aplicar(id, data);
+        c.morir();
+      };
+      write(uid, 'doc-m', W);
+      await settle();
+      const alMorir = {
+        murio: c.murio(),
+        local: valorDe(localStore, 'doc-m'),
+        marcas: await marcasEnDisco(uid),
+      };
+      adapter.applyRemoteUpsert = aplicar;
+      c.revivir();
+      p2 = new SyncEngine();
+      p2.register(adapter);
+      await p2.start(uid);
+      await settle();
+      write(uid, 'doc-m', W2);
+      await settle();
+
+      // Si en el JSON gana la marca vieja del doc (la de N1) sobre la
+      // pendiente: al morir el disco dice N1, y la segunda da [W, W2].
+      expect({
+        antes,
+        alMorir,
+        conflictos: parejas(p2),
+        local: valorDe(localStore, 'doc-m'),
+      }).toEqual({
+        // CONTROL: N1 estaba aplicada y marcada en disco.
+        antes: {
+          local: N1.value,
+          marcas: {'test\u0000doc-m': N1.updatedAt},
+        },
+        alMorir: {
+          murio: true,
+          local: W.value,
+          marcas: {'test\u0000doc-m': W.updatedAt},
+        },
+        conflictos: [],
+        local: W2.value,
+      });
+    } finally {
+      adapter.applyRemoteUpsert = aplicar;
+      c.revivir();
+      engine.stop();
+      p2?.stop();
+      await settle();
+    }
+  });
+
   it('R9-738: el proceso muere con la marca ya en disco y ANTES de aplicar: esa marca no hace nada; la copia vuelve, se aplica, y la segunda del otro entra por LWW', async () => {
     const uid = 'uid-738-muere-antes';
     const T = Date.now() - HOUR;
