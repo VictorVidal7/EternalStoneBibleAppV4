@@ -101,6 +101,17 @@ const FLUSH_INTERVAL_MS = 60000;
  * LWW handles them correctly.
  */
 const CONFLICT_WINDOW_MS = 30000;
+/**
+ * R9-738 — a copy of the other device whose clock is this close to now has
+ * its mark (`theirsApplied`) written to disk BEFORE it is applied (see
+ * `applyRemoteChangeNow`). The write the window would ask about carries a
+ * clock within `CONFLICT_WINDOW_MS` of this copy's: with a copy this recent
+ * it can still be on its way; the margin covers a clock that runs behind or
+ * ahead. An older one is marked with its batch, as before: a first download
+ * does not write the marks once per doc. (Not covered: two writes the other
+ * device made offline and pushed later than this.)
+ */
+const MARK_FIRST_MS = 10 * 60_000;
 
 /**
  * Sprint 49 — hard cap on how many resolved-conflict docs
@@ -1038,6 +1049,15 @@ export class SyncEngine {
   /** R9-663 — the marks changed since they were last written. */
   private marksDirty = false;
   /**
+   * R9-738 — per `suppressKey`, the `updatedAt` of a copy of the other device
+   * that is about to be applied (see `applyRemoteChangeNow`): on disk in the
+   * place of the doc's mark, from before the apply until it is done, and
+   * never in `theirsApplied`. Until the copy is in the local store that map
+   * still says whose the LOCAL copy is: an edit made here in between is made
+   * over that copy, not over this one.
+   */
+  private marksPending = new Map<string, number>();
+  /**
    * R9-182 — the writes the flush just dropped after MAX_RETRY_ATTEMPTS
    * rejections, as `uid` + `suppressKey` → the dropped payload's `updatedAt`,
    * until their doc's next delivery that is not that payload's own echo.
@@ -1450,6 +1470,7 @@ export class SyncEngine {
     // above; the next `start()` of the account loads it again).
     this.theirsApplied.clear();
     this.marksSeen.clear();
+    this.marksPending.clear();
     // Quota hardening — drop the in-memory cursor cache so a later
     // start() (same uid signing back in, or a DIFFERENT uid on the same
     // device) always re-derives cursors from AsyncStorage (uid-scoped
@@ -2723,7 +2744,11 @@ export class SyncEngine {
       pairs.push([
         marksStorageKey(uid),
         JSON.stringify({
-          theirs: newestMarks([...this.theirsApplied]),
+          // R9-738 — a copy about to be applied takes the place of its doc's
+          // mark on disk (see `marksPending`).
+          theirs: newestMarks([
+            ...new Map([...this.theirsApplied, ...this.marksPending]),
+          ]),
           acked: newestMarks(acked),
         }),
       ]);
@@ -3952,7 +3977,9 @@ export class SyncEngine {
       // process that ends before then loses them: a copy still above the
       // query floor comes again and goes out by LWW (same clock) without
       // being noted, and the next write of the other device within 30 s is
-      // asked about (a false conflict, not a lost one; R9-738, open).
+      // asked about (a false conflict, not a lost one). R9-738 — the mark of
+      // a recent copy is on disk before its apply (`MARK_FIRST_MS`); this is
+      // what is left: an older copy, or that write failed or was not issued.
       // S198 (R9-595) — and the queue without a write dropped for a copy the
       // cloud deleted (see `queueDrops`).
       if (
@@ -4069,6 +4096,7 @@ export class SyncEngine {
     change: RemoteChange<Record<string, unknown>>,
     isCurrent: () => boolean,
     ownQueued: boolean,
+    markedOver?: SyncEntity<Record<string, unknown>> | null,
   ): Promise<boolean> {
     const {id, data, deleted} = change;
     let local: SyncEntity<Record<string, unknown>> | null;
@@ -4093,6 +4121,19 @@ export class SyncEngine {
     // and after a `stop()` both would happen in the next account's session:
     // the conflict would be theirs to see and to resolve into their cloud.
     if (!isCurrent()) return false;
+    // R9-738 — the user deleted the doc while its mark went to disk (see
+    // below), and that delete already went up: the cloud holds it, over the
+    // copy. Applied, the copy came back on this phone only. With the
+    // tombstone still in the queue the copy is not settled here: it goes on
+    // like one that arrives after the delete, and is held while the tombstone
+    // waits (R9-256, R9-262) or comes in if it is the newer one.
+    if (
+      markedOver &&
+      !local &&
+      !this.hasQueuedWrite(this.uid, adapter.collection, id)
+    ) {
+      return true;
+    }
 
     // R9-160 — while its conflict waits for the user, a doc takes nothing from
     // the remote side. A later change of the other device (outside the 30 s
@@ -4470,6 +4511,62 @@ export class SyncEngine {
         // LWW: local is at least as fresh, ignore the remote change. (R9-255
         // — a queued write older than this copy left the queue above.)
         return true;
+      }
+    }
+
+    // R9-738 — the mark of a recent copy of the other device (see
+    // `theirsApplied` and `MARK_FIRST_MS`) reaches disk BEFORE the copy is
+    // applied. Written with its batch, after the apply, a process that died in
+    // between had the copy in the local store and no mark on disk; its next
+    // delivery has the local copy's clock and goes out by LWW without one (a
+    // copy of the same clock tells nothing of whose it is, and taking it for
+    // the other device's lost an edit of this one: Jx, S198), and the other
+    // device's next write within 30 s was asked about: a false conflict. Dead
+    // after this write and before the apply, the mark names a clock the local
+    // copy does not have, and it does nothing. Only disk gets it before the
+    // apply (`marksPending`): in memory the doc's mark stays the local
+    // copy's, for the decisions above and for an edit made here meanwhile.
+    // The local copy is read again after the write and everything above
+    // decided again: the user may have edited or deleted the doc meanwhile.
+    // A write that fails or is not issued (the own stamps not read, an engine
+    // that no longer writes) applies the copy as before; so does a session
+    // with the queue or the marks not read.
+    if (
+      markedOver === undefined &&
+      data &&
+      !deleted &&
+      (!local || updatedAtOf(local) !== updatedAtOf(data)) &&
+      Math.abs(updatedAtOf(data) - Date.now()) < MARK_FIRST_MS &&
+      this.queueHydrated &&
+      !this.queueUnread &&
+      this.uid !== null &&
+      this.marksUid === this.uid &&
+      this.theirsApplied.get(suppressKey(adapter.collection, id)) !==
+        updatedAtOf(data) &&
+      !this.isOwnCopy(this.uid, adapter.collection, id, data)
+    ) {
+      const key = suppressKey(adapter.collection, id);
+      this.marksPending.set(key, updatedAtOf(data));
+      this.marksDirty = true;
+      try {
+        await this.persistQueue();
+        if (!isCurrent()) return false;
+        return await this.applyRemoteChangeNow(
+          adapter,
+          change,
+          isCurrent,
+          ownQueued,
+          local,
+        );
+      } finally {
+        // Applied, the mark is in `theirsApplied`; not applied (a conflict,
+        // an edit or a delete made here), disk goes back to what memory says
+        // with the next write. After a `stop()` both maps are the next
+        // session's.
+        if (isCurrent()) {
+          this.marksPending.delete(key);
+          this.marksDirty = true;
+        }
       }
     }
 

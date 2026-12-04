@@ -13333,6 +13333,597 @@ describe('R9-124 — un `removed` de la query filtrada no es un borrado', () => 
     });
   });
 
+  // ---- R9-738 — la marca de una copia RECIENTE del otro llega a disco ANTES
+  // de aplicarla ----
+  // La marca («esta copia local es del otro», R9-663) se escribía con su lote,
+  // DESPUÉS de aplicar. Un proceso que moría en el medio dejaba la copia en la
+  // tienda y ninguna marca en disco: la misma copia volvía con el reloj de lo
+  // local y salía por LWW sin anotarse, y la escritura siguiente del otro a
+  // menos de 30 s se preguntaba, con «lo mío» = un texto que este teléfono
+  // nunca escribió. Ahora la marca de una copia de menos de 10 min se escribe
+  // antes, y lo local se lee otra vez después de esa escritura.
+
+  /** R9-738 — las marcas «del otro» de la cuenta, como están en disco. */
+  const marcasEnDisco = async (uid: string) => {
+    const raw = await AsyncStorage.getItem(`@sync_marks:${uid}`);
+    return raw === null
+      ? null
+      : (JSON.parse(raw) as {theirs: Record<string, number>}).theirs;
+  };
+
+  /** R9-738 — `doc-m` en la nube, con « (borrada)» si es una lápida. */
+  const nubeM = async (uid: string) => {
+    const snap = await mockCollections
+      .get(`users/${uid}/test`)!
+      .doc('doc-m')
+      .get();
+    if (!snap.exists) return null;
+    const data = snap.data() as Data & {deleted?: boolean};
+    return `${data.value}${data.deleted ? ' (borrada)' : ''}`;
+  };
+
+  /** R9-738 — la primera escritura de las marcas (la de antes de aplicar) no
+   *  termina hasta `soltar()`, y las que vienen detrás esperan su turno, como
+   *  en el disco real (AsyncStorage escribe de a una, en orden; en el mock,
+   *  `setItem` pasa por `multiSet`). `restaurar()` en un `finally`. */
+  function marcaEnEspera() {
+    type Pairs = Array<[string, string]>;
+    const store = AsyncStorage as unknown as {multiSet: jest.Mock};
+    const real = store.multiSet.getMockImplementation()!;
+    let soltar!: () => void;
+    const puerta = new Promise<void>(resolve => (soltar = resolve));
+    let retenida = false;
+    let turno: Promise<unknown> = Promise.resolve();
+    store.multiSet.mockImplementation((pairs: Pairs, cb?: unknown) => {
+      if (!retenida && pairs.some(([k]) => k.startsWith('@sync_marks:'))) {
+        retenida = true;
+        turno = puerta;
+      }
+      const escrita = turno.then(() => real(pairs, cb));
+      turno = escrita.catch(() => undefined);
+      return escrita;
+    });
+    return {
+      retenida: () => retenida,
+      soltar,
+      restaurar: () => {
+        store.multiSet.mockImplementation(real);
+        soltar();
+      },
+    };
+  }
+
+  /** R9-738 — un teléfono con N (vieja, ya sincronizada) en `doc-m`, y la
+   *  copia W del otro, de ahora, con su marca esperando el disco. */
+  async function copiaConLaMarcaEnEspera(uid: string) {
+    const T = Date.now() - HOUR;
+    const made = await engineFor(uid, T);
+    const N = {value: 'N', updatedAt: T - DAY};
+    made.localStore.set('doc-m', N as unknown as SyncEntity<TestEntity>);
+    const espera = marcaEnEspera();
+    const W = {value: 'W: del otro', updatedAt: Date.now()};
+    write(uid, 'doc-m', W);
+    await settle();
+    // CONTROL de cada caso: la escritura espera, y W todavía no se aplicó. En
+    // memoria el doc no dice «del otro» hasta que W esté en la tienda: lo que
+    // hay ahí es N, y una edición hecha ahora se hace sobre N.
+    const enEspera = {
+      retenida: espera.retenida(),
+      local: valorDe(made.localStore, 'doc-m'),
+      delOtroEnMemoria:
+        (
+          made.engine as unknown as {theirsApplied: Map<string, number>}
+        ).theirsApplied.get('test\u0000doc-m') ?? null,
+    };
+    return {...made, N, W, espera, enEspera};
+  }
+
+  it.each([
+    [
+      'de ahora: su marca ya estaba en disco, y la segunda entra por LWW',
+      0,
+      {marcada: true, conflictos: [], local: 'W2: del otro'},
+    ],
+    [
+      'de hace 11 min (CONTROL del límite: se marca con su lote, como antes, y la segunda se pregunta)',
+      11 * 60_000,
+      {
+        marcada: false,
+        conflictos: [['W: del otro', 'W2: del otro']],
+        local: 'W: del otro',
+      },
+    ],
+  ])(
+    'R9-738: el proceso muere justo al aplicar una copia del otro %s',
+    async (_titulo, edad, esperado) => {
+      const uid = `uid-738-muere-${edad}`;
+      const T = Date.now() - HOUR;
+      const {engine, localStore, adapter} = await engineFor(uid, T);
+      localStore.set('doc-m', {
+        value: 'N',
+        updatedAt: T - DAY,
+      } as unknown as SyncEntity<TestEntity>);
+      const W = {value: 'W: del otro', updatedAt: Date.now() - edad};
+      const W2 = {value: 'W2: del otro', updatedAt: W.updatedAt + 5_000};
+      const aplicar = adapter.applyRemoteUpsert.bind(adapter);
+      const c = caida();
+      let p2: SyncEngine | null = null;
+      try {
+        // La muerte: la fila entra en la tienda local, y desde ahí ninguna
+        // escritura de AsyncStorage llega a disco. Lo escrito antes, sí.
+        adapter.applyRemoteUpsert = async (id, data) => {
+          await aplicar(id, data);
+          c.morir();
+        };
+        write(uid, 'doc-m', W);
+        await settle();
+        const alMorir = {
+          murio: c.murio(),
+          local: valorDe(localStore, 'doc-m'),
+          marcas: await marcasEnDisco(uid),
+        };
+        adapter.applyRemoteUpsert = aplicar;
+        c.revivir();
+        const entregasAntes = mockDelivered.length;
+        p2 = new SyncEngine();
+        p2.register(adapter);
+        await p2.start(uid);
+        await settle();
+        // CONTROL: la misma copia vuelve al enganchar (el cursor no la pasó).
+        const vuelve = mockDelivered
+          .slice(entregasAntes)
+          .filter(d => d.id === 'doc-m')
+          .map(d => d.via);
+        // El otro escribe otra vez, a los 5 s.
+        write(uid, 'doc-m', W2);
+        await settle();
+
+        // Sin la marca antes de aplicar: `marcas: null` al morir, y la segunda
+        // daba [W, W2], con lo local en W.
+        expect({
+          alMorir,
+          vuelve,
+          conflictos: parejas(p2),
+          local: valorDe(localStore, 'doc-m'),
+        }).toEqual({
+          alMorir: {
+            murio: true,
+            local: W.value,
+            marcas: esperado.marcada ? {'test\u0000doc-m': W.updatedAt} : null,
+          },
+          vuelve: ['attach'],
+          conflictos: esperado.conflictos,
+          local: esperado.local,
+        });
+      } finally {
+        adapter.applyRemoteUpsert = aplicar;
+        c.revivir();
+        engine.stop();
+        p2?.stop();
+        await settle();
+      }
+    },
+  );
+
+  // El caso común: el otro ya había editado el doc, y su copia de antes está
+  // aplicada y marcada (revisor S de la 207).
+  it('R9-738: el doc ya tenía la marca de una copia ANTERIOR del otro: la pendiente de la copia nueva es la que va a disco, y tras morir al aplicarla la segunda del otro entra por LWW', async () => {
+    const uid = 'uid-738-marca-previa';
+    const T = Date.now() - HOUR;
+    const {engine, localStore, adapter} = await engineFor(uid, T);
+    localStore.set('doc-m', {
+      value: 'N',
+      updatedAt: T - DAY,
+    } as unknown as SyncEntity<TestEntity>);
+    // N1 del otro, de hace 20 min: se aplica y se marca con su lote.
+    const N1 = {value: 'N1: del otro', updatedAt: Date.now() - 20 * 60_000};
+    write(uid, 'doc-m', N1);
+    await settle();
+    await settle();
+    const antes = {
+      local: valorDe(localStore, 'doc-m'),
+      marcas: await marcasEnDisco(uid),
+    };
+    const W = {value: 'W: del otro', updatedAt: Date.now()};
+    const W2 = {value: 'W2: del otro', updatedAt: W.updatedAt + 5_000};
+    const aplicar = adapter.applyRemoteUpsert.bind(adapter);
+    const c = caida();
+    let p2: SyncEngine | null = null;
+    try {
+      // La muerte: W entra en la tienda local, y desde ahí nada llega a disco.
+      adapter.applyRemoteUpsert = async (id, data) => {
+        await aplicar(id, data);
+        c.morir();
+      };
+      write(uid, 'doc-m', W);
+      await settle();
+      const alMorir = {
+        murio: c.murio(),
+        local: valorDe(localStore, 'doc-m'),
+        marcas: await marcasEnDisco(uid),
+      };
+      adapter.applyRemoteUpsert = aplicar;
+      c.revivir();
+      p2 = new SyncEngine();
+      p2.register(adapter);
+      await p2.start(uid);
+      await settle();
+      write(uid, 'doc-m', W2);
+      await settle();
+
+      // Si en el JSON gana la marca vieja del doc (la de N1) sobre la
+      // pendiente: al morir el disco dice N1, y la segunda da [W, W2].
+      expect({
+        antes,
+        alMorir,
+        conflictos: parejas(p2),
+        local: valorDe(localStore, 'doc-m'),
+      }).toEqual({
+        // CONTROL: N1 estaba aplicada y marcada en disco.
+        antes: {
+          local: N1.value,
+          marcas: {'test\u0000doc-m': N1.updatedAt},
+        },
+        alMorir: {
+          murio: true,
+          local: W.value,
+          marcas: {'test\u0000doc-m': W.updatedAt},
+        },
+        conflictos: [],
+        local: W2.value,
+      });
+    } finally {
+      adapter.applyRemoteUpsert = aplicar;
+      c.revivir();
+      engine.stop();
+      p2?.stop();
+      await settle();
+    }
+  });
+
+  it('R9-738: el proceso muere con la marca ya en disco y ANTES de aplicar: esa marca no hace nada; la copia vuelve, se aplica, y la segunda del otro entra por LWW', async () => {
+    const uid = 'uid-738-muere-antes';
+    const T = Date.now() - HOUR;
+    const {engine, localStore, adapter} = await engineFor(uid, T);
+    localStore.set('doc-m', {
+      value: 'N',
+      updatedAt: T - DAY,
+    } as unknown as SyncEntity<TestEntity>);
+    const W = {value: 'W: del otro', updatedAt: Date.now()};
+    const W2 = {value: 'W2: del otro', updatedAt: W.updatedAt + 5_000};
+    const aplicar = adapter.applyRemoteUpsert.bind(adapter);
+    const c = caida();
+    let p2: SyncEngine | null = null;
+    try {
+      c.morirTras(pairs => pairs.some(([k]) => k.startsWith('@sync_marks:')));
+      // Muerto, tampoco escribe en la tienda local.
+      adapter.applyRemoteUpsert = async (id, data) => {
+        if (!c.murio()) await aplicar(id, data);
+      };
+      write(uid, 'doc-m', W);
+      await settle();
+      const alMorir = {
+        murio: c.murio(),
+        local: valorDe(localStore, 'doc-m'),
+        marcas: await marcasEnDisco(uid),
+      };
+      adapter.applyRemoteUpsert = aplicar;
+      c.revivir();
+      p2 = new SyncEngine();
+      p2.register(adapter);
+      await p2.start(uid);
+      await settle();
+      const alVolver = {
+        local: valorDe(localStore, 'doc-m'),
+        conflictos: parejas(p2),
+      };
+      write(uid, 'doc-m', W2);
+      await settle();
+
+      expect({
+        alMorir,
+        alVolver,
+        conflictos: parejas(p2),
+        local: valorDe(localStore, 'doc-m'),
+      }).toEqual({
+        // CONTROL: murió con la marca de W en disco y N en la tienda.
+        alMorir: {
+          murio: true,
+          local: 'N',
+          marcas: {'test\u0000doc-m': W.updatedAt},
+        },
+        alVolver: {local: W.value, conflictos: []},
+        conflictos: [],
+        local: W2.value,
+      });
+    } finally {
+      adapter.applyRemoteUpsert = aplicar;
+      c.revivir();
+      engine.stop();
+      p2?.stop();
+      await settle();
+    }
+  });
+
+  it.each([
+    ['con red', true],
+    ['SIN RED (queda en cola)', false],
+  ])(
+    'R9-738: mientras la marca espera el disco edito el doc AQUÍ, %s: mi edición queda y se pregunta contra la copia del otro; no la pisa, ni sube sobre ella sin preguntar',
+    async (_titulo, conRed) => {
+      const uid = `uid-738-edito-${conRed}`;
+      const {engine, localStore, W, espera, enEspera} =
+        await copiaConLaMarcaEnEspera(uid);
+      try {
+        if (!conRed) engine.__setOnlineForTests(false);
+        const E = {value: 'E: lo edité yo', updatedAt: Date.now() + 1};
+        localStore.set('doc-m', E as unknown as SyncEntity<TestEntity>);
+        engine.queueWrite('test', 'doc-m', E);
+        await settle();
+        espera.soltar();
+        await settle();
+        await settle();
+        // `sobre`: el reloj de la copia del otro sobre la que se editó, que
+        // la entrada de la cola lleva desde R9-810 (otro carril de la 207).
+        // Aquí ninguno: se editó sobre N. Con la marca de W ya en memoria
+        // durante la espera, la entrada decía W, la copia W se daba por vista
+        // y E subía sobre ella sin preguntar (medido con los dos carriles
+        // unidos, carril xS de la 207, I1).
+        const alSoltar = {
+          conflictos: parejas(engine),
+          local: valorDe(localStore, 'doc-m'),
+          cola: engine
+            .__getQueueForTests()
+            .filter(q => q.uid === uid)
+            .map(q => [
+              (q.data as Data).value,
+              (q as unknown as {over?: number}).over ?? null,
+            ]),
+        };
+        engine.__setOnlineForTests(true);
+        await settle();
+        await engine.__flushForTests();
+        await settle();
+
+        // Sin leer lo local otra vez tras la escritura, W pisaba E en la tienda.
+        expect({
+          enEspera,
+          alSoltar,
+          local: valorDe(localStore, 'doc-m'),
+          conflictos: parejas(engine),
+          nube: await nubeM(uid),
+          marcas: await marcasEnDisco(uid),
+        }).toEqual({
+          enEspera: {retenida: true, local: 'N', delOtroEnMemoria: null},
+          alSoltar: {
+            conflictos: [[E.value, W.value]],
+            local: E.value,
+            cola: conRed ? [] : [[E.value, null]],
+          },
+          local: E.value,
+          conflictos: [[E.value, W.value]],
+          nube: E.value,
+          marcas: {},
+        });
+      } finally {
+        espera.restaurar();
+        engine.stop();
+        await settle();
+      }
+    },
+  );
+
+  it('R9-738: mientras la marca espera el disco borro el doc y la lápida SUBE: la copia del otro no resucita la fila aquí', async () => {
+    const uid = 'uid-738-borro';
+    const {engine, localStore, N, espera, enEspera} =
+      await copiaConLaMarcaEnEspera(uid);
+    try {
+      localStore.delete('doc-m');
+      engine.queueDelete('test', 'doc-m', N);
+      await settle();
+      await engine.__flushForTests();
+      await settle();
+      const antesDeSoltar = {
+        cola: engine.__getQueueForTests().filter(q => q.uid === uid).length,
+        nube: await nubeM(uid),
+      };
+      espera.soltar();
+      await settle();
+      await settle();
+
+      // Sin la guarda, W entraba sin LWW (no hay copia local): la fila volvía
+      // aquí con la nube borrada.
+      expect({
+        enEspera,
+        antesDeSoltar,
+        local: valorDe(localStore, 'doc-m') ?? null,
+        nube: await nubeM(uid),
+        conflictos: parejas(engine),
+        retenido: (await persisted(uid)).unsettled,
+      }).toEqual({
+        enEspera: {retenida: true, local: 'N', delOtroEnMemoria: null},
+        // CONTROL: la lápida ya había subido, y nada del doc quedaba en cola.
+        antesDeSoltar: {cola: 0, nube: 'N (borrada)'},
+        local: null,
+        nube: 'N (borrada)',
+        conflictos: [],
+        retenido: {},
+      });
+    } finally {
+      espera.restaurar();
+      engine.stop();
+      await settle();
+    }
+  });
+
+  it('R9-738 (el hueco de R9-262): mientras la marca espera el disco borro el doc SIN RED: con la lápida en cola la copia queda RETENIDA, no asentada; rechazada la lápida para siempre, la copia vuelve aquí, como en la nube', async () => {
+    const uid = 'uid-738-borro-sin-red';
+    const {engine, localStore, adapter, N, W, espera, enEspera} =
+      await copiaConLaMarcaEnEspera(uid);
+    let p2: SyncEngine | null = null;
+    let reloj: jest.SpyInstance | null = null;
+    try {
+      engine.__setOnlineForTests(false);
+      localStore.delete('doc-m');
+      engine.queueDelete('test', 'doc-m', N);
+      await settle();
+      espera.soltar();
+      await settle();
+      await settle();
+      const alSoltar = {
+        cola: engine
+          .__getQueueForTests()
+          .filter(q => q.uid === uid)
+          .map(q => q.id),
+        local: valorDe(localStore, 'doc-m') ?? null,
+        retenido: (await persisted(uid)).unsettled,
+      };
+      // Pasan 6 min, y otro doc mueve el cursor: el piso de la query (el
+      // cursor menos 5 min) queda por encima de W. Asentada, W ya no vuelve
+      // en ningún enganche.
+      const luego = W.updatedAt + 6 * 60_000;
+      reloj = jest.spyOn(Date, 'now').mockReturnValue(luego);
+      write(uid, 'doc-z', {value: 'z', updatedAt: luego});
+      await settle();
+      await settle();
+      engine.stop();
+      await settle();
+      espera.restaurar();
+      p2 = await procesoNuevo(uid, adapter);
+      const wEnLaQuery = floorOf(uid) <= W.updatedAt;
+      // La lápida, en su último intento: el servidor la rechaza y se descarta.
+      for (const q of p2.__getQueueForTests()) {
+        if (q.uid !== uid) continue;
+        (q as {attempts: number}).attempts = 7;
+        (q as {lastAttemptAt?: number}).lastAttemptAt = 0;
+      }
+      mockSetShouldFail = true;
+      p2.__setOnlineForTests(true);
+      await settle();
+      await p2.__flushForTests();
+      await settle();
+      mockSetShouldFail = false;
+
+      // Con la guarda de la propuesta de la 200 (asentar siempre que la fila
+      // ya no está): `retenido: {}` al soltar, W fuera de la query, y al final
+      // lo local nulo con la nube en W, para siempre.
+      expect({
+        enEspera,
+        alSoltar,
+        wEnLaQuery,
+        tras: {
+          avisos: p2.getState().droppedWrites,
+          local: valorDe(localStore, 'doc-m') ?? null,
+          nube: await nubeM(uid),
+          retenido: (await persisted(uid)).unsettled,
+        },
+      }).toEqual({
+        enEspera: {retenida: true, local: 'N', delOtroEnMemoria: null},
+        alSoltar: {
+          cola: ['doc-m'], // CONTROL: la lápida espera en cola
+          local: null,
+          retenido: {'doc-m': W.updatedAt},
+        },
+        wEnLaQuery: true,
+        tras: {
+          avisos: 1, // CONTROL: el último rechazo la descartó
+          local: W.value,
+          nube: W.value,
+          retenido: {},
+        },
+      });
+    } finally {
+      reloj?.mockRestore();
+      mockSetShouldFail = false;
+      espera.restaurar();
+      engine.stop();
+      p2?.stop();
+      await settle();
+    }
+  });
+
+  it('R9-738: mientras la marca espera el disco, `stop()` y entra otra cuenta: la copia no se aplica ni se pregunta en la sesión de la otra, y su marca no pasa a las marcas de la otra', async () => {
+    const uid = 'uid-738-ana';
+    const otra = 'uid-738-beto';
+    await AsyncStorage.setItem(`@sync_first_push_done:${otra}`, '2');
+    const {engine, localStore, remoteUpsertCalls, espera, enEspera} =
+      await copiaConLaMarcaEnEspera(uid);
+    try {
+      engine.stop();
+      const arranque = engine.start(otra);
+      await settle();
+      espera.soltar();
+      await arranque;
+      await settle();
+      await settle();
+      // La otra cuenta recibe una copia reciente de OTRO doc: escribe sus
+      // marcas, y en ellas solo va la suya.
+      const B = {value: 'b: de Beto', updatedAt: Date.now()};
+      write(otra, 'doc-b', B);
+      await settle();
+      await settle();
+
+      expect({
+        enEspera,
+        cuenta: engine.getState().isActive,
+        local: valorDe(localStore, 'doc-m'),
+        aplicadas: remoteUpsertCalls.map(c => c.id),
+        conflictos: parejas(engine),
+        marcasDeLaOtra: await marcasEnDisco(otra),
+      }).toEqual({
+        enEspera: {retenida: true, local: 'N', delOtroEnMemoria: null},
+        cuenta: true, // CONTROL: la otra cuenta entró
+        local: 'N',
+        aplicadas: ['doc-b'],
+        conflictos: [],
+        marcasDeLaOtra: {'test\u0000doc-b': B.updatedAt},
+      });
+    } finally {
+      espera.restaurar();
+      engine.stop();
+      await settle();
+    }
+  });
+
+  it('R9-738, el coste: un lote de 20 copias recientes del otro escribe las marcas 21 veces (una por copia, antes de aplicarla, y la del lote); 20 viejas, una sola', async () => {
+    const medir = async (uid: string, base: number) => {
+      const {engine, localStore} = await engineFor(uid, Date.now() - 2 * HOUR);
+      const store = AsyncStorage as unknown as {multiSet: jest.Mock};
+      const desde = store.multiSet.mock.calls.length;
+      fireRemote(
+        uid,
+        Array.from({length: 20}, (_, i) => ({
+          type: 'modified',
+          doc: {
+            id: `d${i}`,
+            exists: true,
+            data: () => ({value: `v${i}`, updatedAt: base + i}),
+          },
+        })),
+      );
+      for (let i = 0; i < 4; i++) await settle();
+      const escriturasDeMarcas = store.multiSet.mock.calls
+        .slice(desde)
+        .filter(([pairs]) =>
+          (pairs as Array<[string, string]>).some(([k]) =>
+            k.startsWith('@sync_marks:'),
+          ),
+        ).length;
+      const aplicadas = localStore.size;
+      engine.stop();
+      await settle();
+      return {aplicadas, escriturasDeMarcas};
+    };
+
+    expect({
+      recientes: await medir('uid-738-coste-recientes', Date.now()),
+      viejas: await medir('uid-738-coste-viejas', Date.now() - HOUR),
+    }).toEqual({
+      recientes: {aplicadas: 20, escriturasDeMarcas: 21},
+      viejas: {aplicadas: 20, escriturasDeMarcas: 1},
+    });
+  });
+
   it('R9-254: una edicion hecha mientras se hidrata la cola no la reescribe sin las entradas de disco, y no sale de memoria: con la lectura sana, fallida una vez o fallida hasta rendirse', async () => {
     const T = Date.now() - HOUR;
     /** `doc-q` espera en disco; `doc-w` se escribe sin red con la lectura de
@@ -17542,6 +18133,74 @@ describe('R9-126 (1) / R9-198 — lo que espera en la cola no sube antes de que 
         conflictos: conflictos(engine),
       }).toEqual({subidas: [W.value], local: W.value, conflictos: []});
       engine.stop();
+    });
+
+    it('R9-738: esa copia PROPIA, de ahora, no se anota «del otro» en disco antes de aplicarla: el proceso muere al aplicarla, y lo que el otro escribe a menos de 30 s se pregunta, con lo mío', async () => {
+      const uid = 'uid-738-propia';
+      const T = Date.now() - HOUR;
+      await yaSincronizado(uid, T);
+      const W = {value: 'W: lo restauré yo', updatedAt: Date.now()};
+      const O = {value: 'O: del otro', updatedAt: W.updatedAt + 5_000};
+      await colaEnDisco(uid, W);
+      const p1 = proceso();
+      // La muerte: la fila entra en el almacén, y desde ahí ninguna escritura
+      // de AsyncStorage llega a disco.
+      const disco = AsyncStorage as unknown as {
+        multiSet: jest.Mock;
+        multiRemove: jest.Mock;
+      };
+      const realSet = disco.multiSet.getMockImplementation()!;
+      const realRemove = disco.multiRemove.getMockImplementation()!;
+      let muerto = false;
+      disco.multiSet.mockImplementation((pairs: unknown, cb?: unknown) =>
+        muerto ? Promise.resolve(null) : realSet(pairs, cb),
+      );
+      disco.multiRemove.mockImplementation((keys: unknown, cb?: unknown) =>
+        muerto ? Promise.resolve(null) : realRemove(keys, cb),
+      );
+      const aplicar = p1.adapter.applyRemoteUpsert.bind(p1.adapter);
+      p1.adapter.applyRemoteUpsert = async (id, data) => {
+        await aplicar(id, data);
+        muerto = true;
+      };
+      let p2: ReturnType<typeof proceso> | null = null;
+      try {
+        await p1.engine.start(uid);
+        await settle();
+        const marcas = await AsyncStorage.getItem(`@sync_marks:${uid}`);
+        const alMorir = {
+          muerto,
+          local: p1.localStore.get('doc-c')?.value ?? null,
+          delOtro: marcas
+            ? (JSON.parse(marcas) as {theirs: Record<string, number>}).theirs
+            : {},
+        };
+        disco.multiSet.mockImplementation(realSet);
+        disco.multiRemove.mockImplementation(realRemove);
+        p2 = proceso(p1.localStore);
+        await p2.engine.start(uid);
+        await settle();
+        write(uid, O);
+        await settle();
+
+        // Sin mirar de quién es la copia, la escritura previa dejaba en disco
+        // «del otro» una copia de este teléfono (`delOtro` con su reloj).
+        expect({
+          alMorir,
+          conflictos: conflictos(p2.engine),
+          local: p2.localStore.get('doc-c')?.value,
+        }).toEqual({
+          alMorir: {muerto: true, local: W.value, delOtro: {}},
+          conflictos: [[W.value, O.value]],
+          local: W.value,
+        });
+      } finally {
+        disco.multiSet.mockImplementation(realSet);
+        disco.multiRemove.mockImplementation(realRemove);
+        p1.engine.stop();
+        p2?.engine.stop();
+        await settle();
+      }
     });
 
     it('CONTROL — el caso de siempre: el eco de una edición que el almacén YA tiene no se vuelve a aplicar, ni el de un borrado', async () => {
