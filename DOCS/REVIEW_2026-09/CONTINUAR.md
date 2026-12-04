@@ -325,6 +325,13 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     otra vez (con letra grande). Nuevos abiertos `R9-823` a `R9-825` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 30
     abiertos de 825. En `fix/s206-ola12`; el merge y el push, con el OK de Victor. La lista de decisiones:
     `_scratch/S206-decisiones.md` (sus respuestas, en §7 cuando lleguen). **Sigue la 207** (`_scratch/S207-PROMPT.md`).
+18. ~~**La 207 (y la 207b): la ola 12**~~ Hecha (`detail/S207-ola12.md`; 2026-12-03/04): la 207 cortada por el límite
+    con 10 ramas; la 207b (Opus `high`, pocos agentes: dM2v, revS2 y revM3 Fable, emu1 y emu2) las cerró. **Cierran**
+    `R9-205`, `R9-503`, `R9-738`, `R9-804` (en el aparato, 9 de 9), `R9-809` (con la variante: la venta sin leer ni
+    enlazar se niega sin cobrar, §8), `R9-810`, `R9-811`, `R9-813`, `R9-823` y `R9-824` (en el aparato, 4 de 4);
+    aceptados `R9-812`, `R9-520` y `R9-764`; `R9-825` EN PARTE. Nuevos `R9-826` a `R9-845` (P3). **P1 + P2 = 2**
+    (`R9-126`, `R9-136`); 37 abiertos de 845. En `fix/s207-ola12`; el merge y el push, con el OK de Victor. **Sigue
+    la 208** (`_scratch/S208-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -813,6 +820,19 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   12. **`R9-764`: A, aceptar con el parche.** Sin código; se reabre si Crashlytics vuelve.
   - Además, en la 207: **`R9-823`, `R9-824` y `R9-825` entran en la 207** (arreglar). El merge y el push de
     `fix/s206-ola12` se hicieron con su OK el 2026-12-03.
+
+- **Por delegación de Victor al advisor (la 207, 2026-12-03; reversibles; solo estas, no regla permanente).** Victor:
+  «lo que me toca decidir lo dejo a consideración del advisor»; el OK del merge sigue siendo suyo. Fuente:
+  `_scratch/S207-decisiones-victor.md`. Aplicadas en la 207b (`detail/S207-ola12.md` §2).
+  1. **`R9-804`, la tinta:** rojo solo donde llega al umbral contra todo el degradado bajo el texto; donde no, la
+     tinta del texto; sin colores nuevos. Medido en el aparato antes del merge.
+  2. **La B de `R9-135` (condición (a) `anonHadExtras`):** no se toca en la 207; P3 abierto (`R9-832`). Si entra, rama
+     aparte con la compuerta del AVD.
+  3. **El límite de `R9-813`:** aceptado porque ninguna compra queda apagada sin camino de vuelta (`R9-831`).
+  4. **`R9-825`:** entra EN PARTE y la entrada queda abierta.
+  5. **`R9-503`:** los 2 lugares cierran la entrada; lo demás de la familia, sin hacer por decisión.
+  6. **`R9-809`, la variante de revM2** (de la 207b, con la misma delegación): entra como commit aparte (`19df99eb`)
+     porque pasó una ronda de revisión (revM3). Conducta nueva de dinero (§8).
 
 - **Las respuestas de Victor del 2026-12-02 (la 202, una pregunta con cuatro ítems).** Detalle:
   `detail/S202-ola9.md` §3.
@@ -1910,6 +1930,11 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **De la 207** (ver `detail/S207-ola12.md` §3). **Para Victor:** el merge y el push de `fix/s207-ola12`. **Conducta
+  nueva de dinero (`R9-809`, `19df99eb`): la venta se niega, sin cobrar, si no se pudo leer ni enlazar; se quita
+  revirtiendo un commit.** Opcional: que «Restaurar» reintente el enlace como la compra (hoy, sin enlazar, da
+  `notFound` con la red de vuelta; tocar un monto sí restaura).
 
 - **Decidido por el orquestador en la 206** (reversible; Victor puede cambiarlo): ver `detail/S206-emulador.md` §3.
   `R9-822`: un enlace con la app al frente ya no pausa el audio, y por eso la pausa del segundo plano real (`R9-426`)

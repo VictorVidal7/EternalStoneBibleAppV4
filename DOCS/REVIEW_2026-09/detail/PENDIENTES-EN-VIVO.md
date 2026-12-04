@@ -581,13 +581,26 @@ aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero el d
   - **Licencias (`R9-753`, si Victor elige A o B):** que el APK release lleve los dos módulos (build nativo).
     (Victor eligió la C en la 200: ver abajo.)
 
+## De la sesión 207 (la ola 12)
+
+Detalle: `detail/S207-ola12.md` §5. En el aparato falta:
+
+- **Audio (`R9-823`, `R9-825`, `R9-826`):** `R9-823` en iOS (en Android nada llama a `play()` con la app fuera);
+  `R9-825`: volver con la lectura del capítulo siguiente todavía pendiente (por el código suena al frente); `R9-826`:
+  un enlace cuyo onStart cae en la ventana nativa del primer pedido.
+- **Sync (`R9-205`):** la latencia de la intención en un aparato (cada edición espera una lectura y una escritura;
+  lo peor, 3 s una vez) y la muerte real entre SQLite y AsyncStorage. Pide la cuenta de prueba.
+- **Dinero (`R9-809`):** la venta negada en la hoja de ofrenda («No se pudo completar la ofrenda»), con la cuenta de
+  prueba; si el SDK real tira una lectura con el logIn pasando.
+
 ## De la sesión 206 (el emulador de lo no medido de la 205; `R9-821` y `R9-822`)
 
 Detalle: `detail/S206-emulador.md` §1 y §6. En el aparato falta:
 
 - **Audio (`R9-822`, `R9-825`):** un enlace con audio sonando llegado por el widget o por un aviso tocado con la
-  app al frente (log «Background pause disarmed»); iOS (no se espera el parpadeo); un enlace en el hueco entre dos
-  capítulos (`R9-825`: ¿se pierde el avance?).
+  app al frente (log «Background pause disarmed»); iOS (no se espera el parpadeo); ~~un enlace en el hueco entre dos
+  capítulos (`R9-825`: ¿se pierde el avance?)~~ (medido en la 207, emu2: en la lectura avanza; temprano en el
+  temporizador se pierde).
 - **Inmersivo (`R9-821`):** iOS; `font_scale` 1.5 se corta («automá…»: fuera de lo pedido).
 - **Notificaciones (`R9-816`):** los otros 4 tipos (Tiempo en la Palabra, Profecía, Dato del día, Repaso).
 

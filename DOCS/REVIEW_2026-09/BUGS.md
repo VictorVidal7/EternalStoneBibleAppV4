@@ -5269,6 +5269,16 @@ respaldo viejo`, sin nada que mostrar.
     y toca dos archivos más; B es más chica y no cambia el orden de los llamadores; la decisión de la 197 («en los
     llamadores») se mantiene en espíritu: la intención la escriben los llamadores. Detalle: `detail/S200-ola7.md`, dQ y
     §4.
+  - **✅ ARREGLADO en la sesión 207** (dirección B, decidida por Victor en la 207; carril dS3: `7260528c` el motor y
+    `ffcc4fe1` los llamadores; merge `a26ab46c` en `fix/s207-ola12`): una intención en disco (`@sync_intents_v1`:
+    cuenta, colección, id, borrado, reloj de la copia anterior) ANTES de lo local; el arranque la resuelve con
+    `getLocal` antes de enganchar el listener. Cubre favoritos, subrayados y notas (los 6 sitios de notas,
+    concedidos). Pruebas: `s207-r9-205-intencion-motor.test.ts` (30) y `s207-r9-205-intencion-llamadores.test.tsx`;
+    sin la resolución al enganchar caen 18 (en la unión, el orquestador), sin la intención de la edición de
+    favoritos, 1. revS2 (Fable, sobre la unión real `8184be34` con `R9-810` y `R9-738`): nada bloquea; 65 suites
+    1390/1390. Quedan sin intención el mazo sin sesión y el pliegue de notas (`R9-844`), y P3 nuevos `R9-839` a
+    `R9-843`. No medible en jest: la latencia real de la espera (tope 3 s) y la ventana entre SQLite y AsyncStorage.
+    Detalle: `detail/S207-ola12.md`.
 
 - **`R9-206` (S32, `SyncEngine` / conflictos — P3) — 🐛 con los sellos de `R9-193`, el caso
   `remoteTs === heldAt` de la rama retenida (la (b) de `R9-181`) ya no agregaba nada.** MEDIDO: la
@@ -13593,6 +13603,12 @@ consumido /verse/John/3 Juan 3:16 visible: false`. Control: del lector a la Mesa
     (Lc 17:36, Hch 8:37, 15:34 y 24:7 solo en RVR1960; la doxología, en Ro 16:25-27 o en 14:24-26). La «WEB solo Ro 16»
     de la 128 midió la copia local de `web.sqlite` en `_pages_pub` (31095 versículos), no la base actual. La doxología
     en el audio: `R9-772` (EN PARTE: el arranque en frío entró; la parte en vivo, pendiente del carril LV).
+  - **✅ ARREGLADO en la sesión 207** (los 2 lugares, decidido por Victor en la 207; carril dC: `590f4af2`,
+    `0a7a074b` y `1297f380`; merge `86278050`): con RV1909, «La Trinidad» abre y rotula 2 Corintios 13:13 y «La
+    oración de Jonás» pide Jonás 2:2-10 (marcas por versión: `theologyRefForVersion`, `prayerRefsForVersion`). Pruebas
+    con la pantalla real: `theologyOpenInReaderVersion.test.tsx` y `scripturePrayerJonahVersion.test.tsx`, cada pieza
+    vista fallar sin ella. revC: nada bloquea. El resto de la familia queda sin hacer por decisión. P3 nuevo previo:
+    `R9-830` (orden de hooks).
 
 - **`R9-504` (S128, `A36` / orar la Escritura — P3) — 🐛 el Salmo 51 está en la sección «Salmos que la Escritura
   titula "oración"», y su título no lo dice.** MEDIDO en la 128 (agente 7, re-medido igual en el principal).
@@ -17157,6 +17173,13 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     recientes da 21 escrituras de marcas. **Sin decidir:** qué sonda cuenta como aceptación (S2d o S2dm). Hueco por
     lectura de la propuesta: su guarda del borrado devuelve true con la lápida todavía en cola (`R9-262`). Visto (dS,
     por lectura): keepTheirs aplica y después marca, la misma ventana. Detalle: `detail/S200-ola7.md`, dS.
+  - **✅ ARREGLADO en la sesión 207** (decidido por Victor en la 207: el cierre real y unir; carril dS2: `3f597c53` y
+    la prueba `6e85b3bf`; merge `9dc80d70`): la marca de una copia del otro de menos de 10 min va a disco ANTES de
+    aplicarla (`marksPending`, unida en `persistQueue`), y el hueco del borrado (`R9-262`) se cerró antes: la guarda
+    asienta solo sin escritura del doc en cola. 10 casos en `SyncEngine.test.ts`: sin la producción caen 8; la
+    prueba de `6e85b3bf` (la marca previa del otro no gana a la pendiente) cae al invertir la unión (orquestador, en
+    la unión). revS y revS2: nada bloquea. `stop()` limpia `marksSeen` y `marksPending` (conflicto de texto con
+    `R9-810`, las dos líneas).
 
 - **`R9-739` (S197, revisor 11 y carril SM / cuenta, las claves de sync de una cuenta borrada — P3) — 🐛 al borrar una
   cuenta, sus claves de sync por cuenta quedan en el teléfono y su entrada en la cola queda aparcada para siempre.**
@@ -18216,6 +18239,15 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   grep sin `redLetter`). Previo.
   - `src/components/reading/ImmersiveReader.tsx` (su propio karaoke; `KaraokeText` solo lo usa el lector nativo).
   - Es de diseño o se arregla: decide Victor. Detalle: `detail/S202-ola9.md` §1, dL3.
+  - **✅ ARREGLADO en la sesión 207** (B, decidido por Victor: respetar la opción; la regla de la tinta, por
+    delegación de Victor al advisor; carril dL: `ba4ebe2c` y la ronda 2 `0be56d52`; merge `db2dc41d`): con «Palabras
+    de Cristo» encendida, el inmersivo pinta de rojo las palabras de Jesús solo donde el rojo llega a 4.5:1 contra
+    todas las paradas del degradado bajo el texto; donde no, la tinta del texto; sin colores nuevos (rojo en 10 de 64
+    fondos, margen mínimo 5.07). `immersiveReaderRedLetterR9804.test.tsx`; la regla y el corte vistos fallar sin su
+    pieza. revL: la ronda 2 es su diff. **Medido en el aparato** (emu1, `S207-sondas-emu1/`, Juan 3 con RVR1960, la
+    hora por zona horaria): sin rojo en Atardecer, Aurora, Turquesa y Medianoche de mañana; con rojo en Océano de
+    noche y Medianoche de tarde; apagada, 0 píxeles rojos; alto contraste `#FF7A5C`; el lector normal sigue la
+    preferencia. Coincide con la predicción de las 64 combinaciones. Se sostiene.
 
 - **`R9-805` (S202, autor dA y revisores revA y revL3 / lector inmersivo, una lista sonando — P3) — 🐛 con una lista
   sonando y el inmersivo en su capítulo, el inmersivo no está «bound»: muestra «Auto» y «Escuchar», y «Escuchar»
@@ -18316,6 +18348,14 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - `src/lib/offering/offeringService.ts` (~593-600, `linkUser`). Solo con N (un uid que ya tiene alias anónimo). En
     la rama aparte, `66aafed5` corrigió los dos comentarios que lo presentaban como reintento seguro (revD #10).
   - Dinero: decide Victor. Detalle: `detail/S202-ola9.md` §2.1.
+  - **✅ ARREGLADO en la sesión 207** (A, decidido por Victor: leer siempre antes de enlazar; carril dM2 `f99a2b7b` y
+    la variante de revM2, carril dM2v `19df99eb`; merge en `fix/s207-ola12`): `linkUser`, con nada leído y el SDK en
+    el `$RCAnonymousID` de arranque, lee antes del logIn, también en los siguientes. **Conducta nueva de dinero**
+    (`19df99eb`, aparte: se quita revirtiendo ese commit): si no se pudo leer ni enlazar, la venta se niega, sin
+    cobrar («No se pudo completar la ofrenda»); sin la variante, esa ventana cobraba al anónimo (filas H1c2, N1,
+    G2b). Pruebas: bloque «R9-809» de `offeringService.test.ts` y `RedeemCodeSheetRealServices.test.tsx`; sin la
+    variante caen 5 por el cobro al anónimo (orquestador). revM2 y revM3 (Fable): nada bloquea; 17 suites 680/680 en
+    la unión con `R9-813`. P3 nuevos: `R9-833` a `R9-837`.
 
 - **`R9-810` (S203, autor dS4, H1, y la compuerta E6 en el emulador / sync, el conflicto falso de la ventana de 30 s al
   arrancar con la caché — P3) — 🐛 una edición hecha aquí sin red a menos de 30 s del sello de la copia del otro que este
@@ -18333,12 +18373,21 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - Dirección medida, no revisada: `dS4-prototipo.patch.txt` (la entrada de la cola lleva el reloj de la copia sobre
     la que se editó; una entrega con ese reloj, con esa escritura en cola, se ignora). 460/460 y 185/185.
   - Para la compuerta: cada paso con una nota nueva, o más de 215 s entre el PATCH de un paso y la W del siguiente.
+  - **✅ ARREGLADO en la sesión 207** (A, decidido por Victor; carril dS1: `fa5b8419`, con `R9-811`; merge
+    `8bba62cc`): la entrada de la cola lleva el reloj de la copia del otro sobre la que se editó (`over`); una entrega
+    con ese reloj, con esa escritura en cola, no se decide otra vez. `s207-r9-810-copia-editada.test.ts`: sin la
+    producción, conflicto o pérdida en las filas E, A, G. revS: nada bloquea. Sin cubrir: la edición rescatada de una
+    intención de `R9-205` (`R9-839`) y tres piezas sin prueba (`R9-838`).
 
 - **`R9-811` (S203, autor dS4, H2 / sync, LWW con el reloj del otro adelantado — P3) — 🐛 con el reloj del otro aparato
   más de 30 s adelantado, una edición hecha aquí encima de su copia pierde contra esa MISMA copia al reiniciar: LWW la
   aplica desde la caché y saca la edición de la cola.** MEDIDO en jest (dS4, filas B, C, G; iguales en la base). Es
   LWW por reloj; lo nuevo es que gana la copia que el usuario ya había editado. Visto en el aparato en E6p2 y E6b
   (pasaron por esto, no por la espera).
+  - **✅ ARREGLADO en la sesión 207** (B, con `R9-810`, el mismo commit `fa5b8419`; merge `8bba62cc`): la copia
+    editada, con el reloj del otro adelantado, ya no pisa la edición ni la saca de la cola; cubre el borrado. Bloque
+    «R9-811» de `s207-r9-810-copia-editada.test.ts`: sin la pieza, local en N1 y la cola vacía. Mismo resto que
+    `R9-810` (`R9-839`).
 
 - **`R9-812` (S203, revisor revS2, #6 / sync, el re-flush tras un push fallido — P3) — 🐛 el `fromCache: false` llega con
   un push de OTRA colección en vuelo y ese push falla: no hay re-flush, y lo retenido por la espera sale con el tick de
@@ -18350,6 +18399,11 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   entregara la foto de OTRA cuenta con el SDK en un anónimo mientras el `logIn` está en vuelo, B2 haría el restore
   silencioso sin compra ni toque, y transferiría.** Por construcción en la sonda de revD2; NO medido en el aparato.
   Rama `fix/s202-r9135-p1p2` (`bfafbbd5`); el comentario de B2 (`639bcfc3`) lo nombra.
+  - **✅ ARREGLADO en la sesión 207** (A, guardar, decidido por Victor; carril dM1: `aba068e4`; merge `20e0108f`): B2
+    hace el restore silencioso solo con los extras del cliente en que estaba el SDK (`sdkCustomerExtrasAnswers`); la
+    foto de otra cuenta por el aviso ya no lo dispara. Bloque «R9-813» de `offeringService.test.ts` (8 casos;
+    mutaciones m1 a m6 caen). revM1 y revM3: nada bloquea; el límite (`R9-831`) aceptado por la condición de la
+    decisión 3: ninguna compra queda apagada sin camino de vuelta. P3 previo: `R9-832`.
 
 - **`R9-814` (S203, revisores revD y revD2 / dinero, la fila 5: `restoreAfterLogIn` sin el chequeo de `R9-684`, con sus dos
   puertas por B2 — P3) — 🐛 con N, un restore silencioso que contesta sin el recibo después de que el aviso entregó
@@ -18551,17 +18605,168 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   «parado».** MEDIDO en jest (revB, sonda P3b, `S206-sondas/revB-sonda.test.tsx.txt`). En la base seguía todo el
   capítulo: el audio mejora, el estado queda desfasado. Raro (quién llama a `play()` estando fuera, sin medir).
   - `src/features/audio/context/AudioPlayerContext.tsx`, `settleBackgroundPause` (~:645, ~:755).
+  - **✅ ARREGLADO en la sesión 207** (carril dA: `7da09c85` y la prueba de la guarda `b8f9ac47`; merge `ba8a3c10`):
+    con la pausa armada y un `play()` nuevo fuera, el onStart la asienta y para la voz. `audioBackgroundFlicker.test.tsx`;
+    revert de la pieza rojo (orquestador). revA: nada bloquea. P3 nuevo: `R9-827` (falta la prueba de «la corrida
+    actual»). **No medible en Android** (emu2): nada llama a `play()` con la app fuera (el botón, y el avanzador tras un
+    `setTimeout` que Android congela fuera); queda para iOS.
 
 - **`R9-824` (S206, revisor revB / audio, HOME antes del primer onStart — P3) — 🐛 HOME antes del onStart del primer
   versículo tras `play()`: `isPlaying` sigue en false, la pausa nunca se arma ni se asienta; en Android el versículo
   suena entero fuera (en iOS sigue el capítulo).** MEDIDO en jest (revB, sonda P1), idéntico en `35f63859`: previo.
   - `src/features/audio/context/AudioPlayerContext.tsx`, el efecto de AppState (~:1401).
+  - **✅ ARREGLADO en la sesión 207** (carril dA: `2022455e`; merge `ba8a3c10`): HOME antes del onStart del primer
+    versículo arma también con el motor ocupado; el onStart asienta. Revert de la pieza rojo (orquestador). revA: nada
+    bloquea. Su mensaje llama «no medible» a Q2: se mide en jest (`R9-828`). P3 nuevo: `R9-826` (el enlace en el
+    primer pedido pausa). **Medido en el aparato** (emu2, `S207-sondas-emu2/r824-dir*`, Salmos 118): HOME antes del
+    onStart, 4 de 4: el onStart asienta la pausa (69 a 151 ms) y el TTS calla 16 a 26 ms después; al volver, en pausa
+    en 118:1. Regresión: HOME a mitad de versículo pausa y ▶ reanuda en el mismo versículo. Se sostiene.
 
 - **`R9-825` (S206, autor dA por lectura / audio, el enlace en el hueco entre capítulos — P3) — 🐛
   `AudioChapterAdvancer` marca `backgrounded = true` con cualquier 'background'; un enlace (`R9-822`) que cae en el
   hueco entre dos capítulos hace que se pierda el avance al capítulo siguiente.** Por lectura (dA y revB), sin
   medir.
   - `src/features/audio/components/AudioChapterAdvancer.tsx:150-151`.
+  - **EN PARTE en la sesión 207** (decisión 4 del advisor: manda revA2, no bloquea; carril dA2: `95a22816`; merge
+    `b6b72ba5`): durante la lectura de la base del capítulo siguiente, 'background' arma, 'active' desarma, y la
+    lectura que vuelve armada asienta. Bloque «R9-825» de `audioScheduledContinuations.test.tsx`; sin la pieza cae
+    «a link while the next chapter is read from the DB». **Sigue abierta:** el enlace que cae temprano en el temporizador de 150 ms pierde el avance (`R9-654` no se toca).
+    **Medido en el aparato** (emu2, `S207-sondas-emu2/`, Salmos 117 a 118): en la lectura de la base, 2 de 2
+    enlaces avanzan (la lectura se estira de 8 ms a ~1,9 s con el enlace encima); en el temporizador, el enlace a +1 a
+    +106 ms pierde el avance 4 de 4 («Auto-advance play dropped»), a +217 a +622 ms avanza 3 de 3. La ventana de
+    «Auto-advancing» a «Play button pressed» en el AVD: 0,87 a 1,24 s (mediana ~1,04 s; no 807 ms como se anotó en la
+    207). HOME durante la lectura: «Auto-advance dropped» y al volver queda callado. Volver con la lectura todavía
+    pendiente no se pudo provocar (la lectura dura 8 a 110 ms); por el código, 'active' desarma y avanza sonando al
+    frente: sin medir.
+
+- **`R9-826` (S207, revisor revA / audio, el enlace en el primer pedido pausa — P3) — 🐛 tras `2022455e` (`R9-824`),
+  un enlace llegado con el primer pedido de `play()`, cuyo onStart cae en la ventana nativa (antes del 'active'),
+  pausa; la base seguía sonando.** MEDIDO en jest (revA, sonda A6: 1 `stop`, `isPaused` true; base: 0 `stop`,
+  suena). Resto de `R9-822` (el callback dentro de la ventana nativa de 4 a 7 ms), ahora también en el primer
+  onStart. El mensaje de `2022455e` lo llama «no medible»: se mide en jest.
+  - `src/features/audio/context/AudioPlayerContext.tsx:1410-1415`.
+
+- **`R9-827` (S207, revisor revA / audio, falta prueba de «la corrida actual» — P3) — 🐛 ninguna prueba fija el «de
+  la corrida actual» de `settleBackgroundPause` (`7da09c85`, `R9-823`): cambiado a `engineRunRef !== null`, las 35
+  pruebas de `audioBackgroundFlicker` y `audioScheduledContinuations` siguen verdes.** MEDIDO (revA, mutación MQ;
+  solo cae su sonda B1). Arreglo: sumar B1 (sonando, 'background', `stop()`, tick de 100 ms → sigue parado).
+  - `src/features/audio/context/AudioPlayerContext.tsx:648`.
+
+- **`R9-828` (S207, autor dA / audio, HOME mientras `play()` espera el `Speech.stop` previo — P3) — 🐛 HOME en la
+  ida y vuelta al puente del `Speech.stop` previo, antes del pedido: la pausa no se arma, el versículo suena fuera e
+  `isPlaying` queda true.** MEDIDO en jest (dA, Q2), igual en la base: previo. Ventana de pocos ms. El mensaje de
+  `2022455e` la llama «no medible» y de «microsegundos»: se mide en jest y dura la ida y vuelta al puente.
+  - `src/features/audio/context/AudioPlayerContext.tsx`, `play()`.
+
+- **`R9-829` (S207, autor dA / audio, motor sin onStart: `isLoading` queda true — P3) — 🐛 con un motor que no emite
+  onStart y la pausa armada, onDone limpia `engineRunRef` antes de asentar: queda `isLoading` true.** MEDIDO en jest
+  (dA, Q3, `S207-sondas/dA-sonda-base.out.txt`), igual en la base: previo.
+  - `src/features/audio/context/AudioPlayerContext.tsx`, `settleBackgroundPause` y el onDone.
+
+- **`R9-830` (S207, revisor revC / oración con la Escritura, orden de hooks — P3) — 🐛 si `passageId` cambia con la
+  pantalla montada, React lanza «Rendered more/fewer hooks» (crash): hay un `return` temprano antes de
+  `useBackHandlerStep`.** MEDIDO en jest en la base y en la rama (revC, `revC-sonda.test.tsx.txt`, A1/A2): previo
+  y latente (hoy ninguna navegación cambia el parámetro con la pantalla montada, por lectura). `R9-503` no lo empeora.
+  - `app/features/prayer/scripture/[passageId].tsx:173` (el `return`) y `:210` (`useBackHandlerStep`).
+
+- **`R9-831` (S207, revisor revM1 / dinero, el límite de `R9-813` — P3) — 🐛 el aviso de RevenueCat llega con el
+  logIn en vuelo y ninguna llamada propia contestó: con `aba068e4` la compra queda en `success` con los extras
+  encendidos y se apagan en el frío siguiente (fila PC); la base restauraba sola.** MEDIDO en jest (revM1; revM2 y
+  revM3 sobre la unión con `R9-809`: PD, PE y X2 restauran solas, PC igual). «Restaurar» lo trae (medido): ninguna
+  compra queda apagada sin camino de vuelta, que es la condición con que se aceptó (decisión 3 del advisor, 207).
+  - `src/lib/offering/offeringService.ts`, B2 (`sdkCustomerExtrasAnswers`).
+
+- **`R9-832` (S207, revisor revM1 / dinero, la B de `R9-135` por un orden real — P3) — 🐛 condición (a)
+  `anonHadExtras`: reinstalar con la cuenta de Play de ana; sin sesión, «Restaurar» pasa la compra de ana al anónimo;
+  después entra beto: restore silencioso como beto y la ofrenda pasa a beto.** MEDIDO en jest (revM1, V2; PF por
+  construcción), igual en la base y en el arreglo: previo. Decidido por delegación (207): no se toca en la 207; si
+  entra, rama aparte con la compuerta del AVD.
+  - `src/lib/offering/offeringService.ts:858` (`anonHadExtras`).
+
+- **`R9-833` (S207, revisor revM2 / dinero, el canje reintentado dice «ya fue canjeado» — P3) — 🐛 un canje cuya
+  lectura del relink cae, y el reintento con las lecturas todavía caídas: la segunda vez dice «Este código ya fue
+  canjeado antes» a quien lo canjeó.** MEDIDO en jest (revM2, N2; la base daba `alreadyPremiumToast` y cerraba). Solo
+  texto, sin dinero: el servidor concedió a la cuenta y el frío siguiente lo muestra. La variante `19df99eb` no lo
+  cambia.
+  - `src/components/settings/RedeemCodeSheet.tsx:190-212`.
+
+- **`R9-834` (S207, autor dM2v / dinero, P1 no anota el enlace sin leer — P3) — 🐛 cuando P1
+  (`linkSessionAccountAtStart`) no enlaza porque la lectura cayó, no anota `unreadLinkUid`: en un frío sin
+  `linkUser` posterior la compra no reintenta el enlace.** Por lectura (dM2v; el opcional sin medir de revM2). Hueco
+  de la base, no de `R9-809`.
+  - `src/lib/offering/offeringService.ts`, `linkSessionAccountAtStart`.
+
+- **`R9-835` (S207, revisor revM3 / dinero, `isAnonymous()` que no contesta — P3) — 🐛 con nada leído e
+  `isAnonymous()` sin contestar, `linkUser` queda en vuelo sin plazo: «Restaurar» y la compra dan `error` cada 30 s,
+  también tras otro evento de auth; la base restauraba ahí.** MEDIDO en jest (revM3, Q1). En frío la base ya se
+  trababa igual (Q1f, `:992`). Nada se cobra.
+  - `src/lib/offering/offeringService.ts:683` (`f99a2b7b`).
+
+- **`R9-836` (S207, revisor revM3 / dinero, faltan pruebas de `retryUnreadLink` y del cruce con `R9-813` — P3) — 🐛
+  tres guardas de `retryUnreadLink` (releer la sesión, mirar la sesión, retirar el aviso) y el cruce de `R9-809` con
+  `R9-813` (la lectura antes de enlazar nombra al cliente) no tienen prueba: las mutaciones Y1, Y2, Y3 y Z1 dejan
+  las 348 pruebas verdes.** MEDIDO (revM3). El código está bien. Las pruebas T1 a T4 están escritas y medidas (verdes
+  en la unión, rojas con su mutación): `_scratch/S207-sondas/revM3-pruebas.test.ts.txt`; falta pasarlas por
+  prettier, eslint y tsc y commitearlas.
+  - `src/lib/offering/offeringService.ts:876`, `:881`, `:1158`.
+
+- **`R9-837` (S207, revisores revM2 y revM3 / dinero, comentarios falsos — P3) — 🐛 cuatro comentarios dicen otra
+  cosa que el código:** el docstring de `linkUser` (~:639, «says «not confirmed» … until then»: el reintento dice «ya
+  fue canjeado», `R9-833`); `:841` («never noted, never retried»: con el aviso la compra lo reintenta); B2 en la
+  unión (`:793`, `:1141`: tras `R9-813` solo cuenta la respuesta del mismo cliente); `giftCodeService.ts:236-241` y
+  `:249` («initialize() logs in only to retry a pending link», «near-guaranteed retry»: falso desde P1). Por lectura.
+  - `src/lib/offering/offeringService.ts`, `src/lib/offering/giftCodeService.ts`.
+
+- **`R9-838` (S207, revisor revS / sync, faltan pruebas de `R9-810` — P3) — 🐛 tres piezas de `fa5b8419` sin
+  prueba: la guarda que ASIENTA con copia local (`return local !== null` → `return false` pasa todo: rJ), la guarda
+  de la cuenta en `queueFor` (m5, también en la batería de 849) y `marksSeen.clear()` en `stop()` (sS).** MEDIDO
+  (revS, las tres mutaciones viven). Sin pérdida de datos: rJ retendría y la copia vuelve; m5 y sS piden el mismo
+  reloj del mismo doc en dos cuentas.
+  - `src/lib/sync/SyncEngine.ts` (`applyRemoteChangeNow`, `queueFor`, `stop()`).
+
+- **`R9-839` (S207, revisor revS2 / sync, la edición rescatada de una intención no lleva `over` — P3) — 🐛 edición E
+  sobre una copia N2 del otro; muerte antes de la cola; al reiniciar, la entrada rescatada (`R9-205`) sale sin
+  `over` (`R9-810`): E a menos de 30 s de N2 da un conflicto falso; con el reloj del otro adelantado 120 s, N2 pisa E
+  sin aviso.** MEDIDO en la unión `8184be34` (revS2, sondas I y N); igual con el motor de `9604b3c1`: no empeora. El
+  control sin muerte lleva `over` y E sobrevive. El mensaje de `7260528c` («así toma el `over`») no se cumple en ese
+  camino. Arreglo posible, sin medir: `over` = `intent.before` si coincide con la marca.
+  - `src/lib/sync/SyncEngine.ts:1949` y `:2438` (unión).
+
+- **`R9-840` (S207, revisor revS2 / sync, alta y borrado unidos en una intención — P3) — 🐛 alta de X; el borrado
+  llega mientras la cola del alta va al disco; su intención se une (`before: null`, `deleted: true`); muerte tras
+  borrar la fila: al reiniciar no sube la lápida, la cola sube X y la fila vuelve.** MEDIDO en jest (revS2, sonda
+  J); el alcance real (dos toques dentro de un `multiSet`, más la muerte) por lectura.
+  - `src/lib/sync/intents.ts:104` y `:182`.
+
+- **`R9-841` (S207, revisor revS2 / sync, la unión de dos intenciones sin prueba — P3) — 🐛 tres mutaciones de la
+  unión de intenciones del mismo doc viven (`forget` sin el chequeo de identidad; la unida toma el reloj nuevo; la
+  unida olvida el borrado pedido) y cada una reabre `R9-205`.** MEDIDO (revS2, Md, Mh, Mi). Las pruebas M1 a M3
+  están escritas: `_scratch/S207-sondas/revS2-sondaM.body.txt`.
+  - `src/lib/sync/intents.ts:182`, `:183` y `:223`.
+
+- **`R9-842` (S207, revisor revS2 / sync, la primera lectura de las intenciones pasado el tope — P3) — 🐛 si la
+  primera lectura de `@sync_intents_v1` vuelve pasados los 3 s del tope, la intención llega a disco después de
+  encolada su escritura y queda huérfana (se resuelve como una edición sin red).** MEDIDO en jest (revS2, sonda Ha).
+  Dos comentarios no se cumplen: `SyncEngine.ts:2288` (ese camino) y `:2367` («nothing awaited»: el primer attach de
+  cada proceso espera esa lectura; colgada, el listener no engancha, sonda L).
+  - `src/lib/sync/SyncEngine.ts:2339-2340`, `:2367`; `src/lib/sync/intents.ts:173`.
+
+- **`R9-843` (S207, revisor revS2 / sync, el orden de los toques con el disco colgado — P3) — 🐛 con un disco que
+  tarda más de 3 s, los toques 1 (t=0) y 2 (t=0,2 s) esperan y el 3 (t=3 s) no: el `intend` del 3 vuelve antes que
+  el del 2.** MEDIDO el orden (revS2, sonda K); que la fila del 2 pise la del 3, por lectura.
+  - `src/lib/sync/SyncEngine.ts:2282`.
+
+- **`R9-844` (S207, autor dS3 / sync, lo que `R9-205` no cubre — P3) — 🐛 la intención cubre favoritos, subrayados y
+  notas; quedan sin ella el mazo de memoria sin sesión (`MemoryDeckContext`: con sesión el mazo se escribe después
+  del `multiSet` de la cola) y el pliegue de notas (`pushNotesFold`: sus ids salen de la transacción).** Por lectura
+  (dS3; revS2 no lo midió). Una muerte entre el pliegue y la cola deja las filas plegadas sin subir.
+  - `src/context/MemoryDeckContext.tsx`; `src/lib/sync/adapters/notes.ts` (`pushNotesFold`) y `src/lib/database/index.ts` (`foldVerseNotes`).
+
+- **`R9-845` (S207, emulador emu2 / audio, «Audio» y salir antes de ~1 s: al volver suena solo — P3) — 🐛 el lector
+  retrasa el `play()` ~1 s con un `setTimeout`; un HOME en ese segundo lo congela y, al volver, el `play()` corre y
+  suena al frente sin un toque nuevo.** MEDIDO en el aparato (emu2, `S207-sondas-emu2/r824-rafaga1.*`: pedido a los
+  18,065 s, corrió a los 28,653 s, al volver). Fuera no suena nada. No pierde datos.
+  - El lector (`app/(tabs)/verse/[book]/[chapter].tsx`), el arranque del audio con retardo.
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,
