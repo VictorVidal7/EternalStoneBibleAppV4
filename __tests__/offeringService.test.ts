@@ -6269,7 +6269,11 @@ describe('R9-135 P1 — initialize() enlaza a la cuenta en sesion (sobre la opci
       expect(w.charges).toEqual(['qdly']);
     });
 
-    it('pieza — …y no espera al enlace de OTRA cuenta: con ana todavia leyendo, la lectura de beto cae y su monto va a la tienda como antes, sin quedar esperando a ana', async () => {
+    // R9-809 variante (S207b): antes, este monto se cobraba al anonimo con
+    // beto sin enlazar. Ahora la compra relee antes de cobrar; la lectura
+    // sigue caida y la venta se niega sin cobrar (no por el plazo: no espera
+    // a ana).
+    it('pieza — …y no espera al enlace de OTRA cuenta: con ana todavia leyendo, la lectura de beto cae; su monto relee, cae otra vez y se niega sin cobrar (no queda esperando a ana)', async () => {
       const w = world(ANON);
       readsDown();
       await coldStart(null);
@@ -6283,8 +6287,122 @@ describe('R9-135 P1 — initialize() enlaza a la cuenta en sesion (sobre la opci
 
       expect(beto.value).toBe('fin');
       expect(sdk.logIn).not.toHaveBeenCalled();
-      await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
-      expect(w.charges).toEqual([ANON]);
+      const out = await purchaseUnlock(pkg);
+      expect(w.charges).toEqual([]);
+      expect(out).toEqual({status: 'error', message: 'Account link failed'});
+      expect(sdk.logIn).not.toHaveBeenCalled();
+    });
+
+    // R9-809 variante (S207b; filas H1c2, N1, N6, H1f de dM2 y revM2): un
+    // linkUser que no enlazo porque su lectura cayo deja a la cuenta sin
+    // enlazar con el SDK en el anonimo. Sin la variante, el monto siguiente
+    // se cobraba a ese anonimo (a quien ya tenia los extras en la cuenta, o
+    // ya los habia pagado como el anonimo). Ahora la compra lee y enlaza antes
+    // de cobrar; si no puede, se niega sin cobrar.
+    it.each([
+      [
+        'H1c2 (el evento de auth en caliente)',
+        async () => {
+          await coldStart(null);
+          setSessionAccount('qdly');
+        },
+      ],
+      [
+        'N1 (P1 no enlazo y el relink de un canje)',
+        async () => {
+          await coldStart('qdly');
+          expect(sdk.logIn).not.toHaveBeenCalled(); // CONTROL: P1 no enlazo
+        },
+      ],
+    ])(
+      '%s — la lectura del linkUser cae donde el logIn pasaria; la red vuelve y toca un monto: la compra lee y enlaza antes, y la cuenta ya tenia los extras: «alreadyOwned», nada cobrado al anonimo',
+      async (_label, start) => {
+        const w = world(ANON, {qdly: active}); // extras de otro aparato o de un regalo
+        readsDown();
+        await start();
+        await linkUser('qdly');
+        expect(sdk.logIn).not.toHaveBeenCalled(); // CONTROL: no enlazo
+        expect(w.user).toBe(ANON);
+        readsUp(w);
+        const readsBefore = sdk.getCustomerInfo.mock.calls.length;
+
+        const out = await purchaseUnlock(pkg);
+
+        // Antes: {status: 'success'} y w.charges = [ANON].
+        expect(w.charges).toEqual([]);
+        expect(out).toEqual({status: 'alreadyOwned'});
+        expect(sdk.logIn.mock.calls).toEqual([['qdly']]);
+        expect(w.user).toBe('qdly');
+        expect(getLastKnownEntitlement()).toBe(true);
+        // La compra leyo (el anonimo) antes de pedir el logIn.
+        expect(
+          sdk.getCustomerInfo.mock.invocationCallOrder[readsBefore],
+        ).toBeLessThan(sdk.logIn.mock.invocationCallOrder[0]);
+        // Lo que hace la hoja con «alreadyOwned»: restaura, como la cuenta.
+        await expect(restore()).resolves.toEqual({status: 'restored'});
+        expect(w.restoredAs).toEqual(['qdly']);
+        expect(w.charges).toEqual([]);
+      },
+    );
+
+    it('N6 — lo mismo con el logIn caido: el 1er toque se niega sin cobrar, el 2o tambien (vuelve a intentar enlazar), y el 3o con red enlaza: «alreadyOwned», nada cobrado', async () => {
+      const w = world(ANON, {qdly: active});
+      readsDown();
+      await coldStart(null);
+      setSessionAccount('qdly');
+      await linkUser('qdly');
+      expect(sdk.logIn).not.toHaveBeenCalled(); // CONTROL: no enlazo
+      readsUp(w);
+      const logInOk = sdk.logIn.getMockImplementation();
+      sdk.logIn.mockImplementation(async () => {
+        throw offline;
+      });
+
+      const linkFailed = {status: 'error', message: 'Account link failed'};
+      // Antes: el 1er toque cobraba al anonimo ({status: 'success'}).
+      const first = await purchaseUnlock(pkg);
+      expect(w.charges).toEqual([]);
+      expect(first).toEqual(linkFailed);
+      expect(sdk.logIn).toHaveBeenCalledTimes(1);
+      // Con el aviso borrado al reintentar (la v1 de revM2), este cobraba.
+      const second = await purchaseUnlock(pkg);
+      expect(w.charges).toEqual([]);
+      expect(second).toEqual(linkFailed);
+      expect(sdk.logIn).toHaveBeenCalledTimes(2);
+      expect(w.user).toBe(ANON);
+
+      sdk.logIn.mockImplementation(logInOk);
+      await expect(purchaseUnlock(pkg)).resolves.toEqual({
+        status: 'alreadyOwned',
+      });
+      expect(w.charges).toEqual([]);
+      expect(w.user).toBe('qdly');
+      expect(getLastKnownEntitlement()).toBe(true);
+      // La hoja restaura: como la cuenta, no como el anonimo.
+      await expect(restore()).resolves.toEqual({status: 'restored'});
+      expect(w.restoredAs).toEqual(['qdly']);
+      expect(w.charges).toEqual([]);
+    });
+
+    it('H1f — compro como el anonimo (N), la cache dice extras; la lectura del linkUser cae y SIGUE caida: el monto tocado relee, cae y se niega sin cobrar (ni al anonimo que ya pago)', async () => {
+      const w = boughtUnderTheAnonymousId(false);
+      await SecureStore.setItemAsync(ENTITLEMENT_CACHE_KEY, 'true'); // de un proceso anterior
+      readsDown();
+      await coldStart(null);
+      setSessionAccount('qdly');
+      await linkUser('qdly');
+      expect(sdk.logIn).not.toHaveBeenCalled(); // CONTROL: no enlazo
+      const readsBefore = sdk.getCustomerInfo.mock.calls.length;
+
+      const out = await purchaseUnlock(pkg);
+
+      // Antes: {status: 'success'} y w.charges = [ANON] (un 2o pago).
+      expect(w.charges).toEqual([]);
+      expect(out).toEqual({status: 'error', message: 'Account link failed'});
+      expect(sdk.getCustomerInfo.mock.calls.length).toBe(readsBefore + 1);
+      expect(sdk.logIn).not.toHaveBeenCalled();
+      expect(w.user).toBe(ANON);
+      await expect(getCachedEntitlement()).resolves.toBe(true);
     });
 
     // LO QUE NO CUBRE: la cuenta queda anotada (requestedUid) aunque la

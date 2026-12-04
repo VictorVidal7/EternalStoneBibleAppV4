@@ -166,6 +166,7 @@ export function __resetForTests(): void {
   linkAnswersApplied = 0;
   startedAnonymous = null;
   extrasAnswers = 0;
+  unreadLinkUid = null;
   liveRestores.clear();
   listeners.clear();
   apiKey = '';
@@ -295,6 +296,13 @@ function customerAskedOn(Purchases: PurchasesStatic): () => string | null {
  * R9-809 — so is linkUser's while it reads the customer before its logIn.
  */
 let linkInFlight: {uid: string; done: Promise<boolean>} | null = null;
+/**
+ * revM2 (variante) — the account whose linkUser asked no logIn because the
+ * read before it failed (R9-809). Memory only. A purchase reads and links
+ * it before calling the store (retryUnreadLink); if that read fails again,
+ * nothing is charged.
+ */
+let unreadLinkUid: string | null = null;
 /**
  * R9-667 — how many logIn answers of this process were APPLIED (answered,
  * and their CustomerInfo read: one that could not be read said nothing about
@@ -626,7 +634,9 @@ export async function isBillingAvailable(): Promise<boolean> {
  * logIn is asked in this call. Nothing is noted then (a `$RCAnonymousID` is
  * never noted, notePendingLink): the SDK stays on the anonymous id, as when
  * the logIn itself fails there, and the next linkUser or the next cold
- * start tries again, reading first. So a redemption whose re-link could not
+ * start tries again, reading first. So does the next purchase, before the
+ * store is called (unreadLinkUid, retryUnreadLink): if it cannot read and
+ * link, it charges nothing. So a redemption whose re-link could not
  * read says «not confirmed» (RedeemCodeSheet) until then: the grant is the
  * account's on the server either way.
  *
@@ -655,9 +665,10 @@ export async function linkUser(uid: string | null): Promise<void> {
   requestedUid = uid;
   // In flight from this turn (R9-667): a purchase or a restore tapped while
   // this reads waits for the read and for the logIn. It settles `true` when
-  // no logIn is asked: the store is called as before. With something read,
-  // or a logIn answered, nothing is awaited before requestLogIn: the logIn
-  // goes out in this same turn.
+  // no logIn is asked: a restore calls the store as before; a purchase, if
+  // the read failed, reads and links first (retryUnreadLink). With something
+  // read, or a logIn answered, nothing is awaited before requestLogIn: the
+  // logIn goes out in this same turn.
   // Only the last link in flight is waited for (linkInFlight), and this one
   // can end with no logIn of its own while an earlier one of this account is
   // still reading or has its logIn out (two auth events, and only this
@@ -669,10 +680,13 @@ export async function linkUser(uid: string | null): Promise<void> {
       if (
         lastKnownUnlocked === null &&
         answeredUid === null &&
-        (await startedAnonymous) &&
-        (!(await knownBeforeLinking(Purchases)) || sessionUid !== uid)
+        (await startedAnonymous)
       ) {
-        return earlier !== null && earlier.uid === uid ? earlier.done : true;
+        const known = await knownBeforeLinking(Purchases);
+        if (!known || sessionUid !== uid) {
+          if (!known && sessionUid === uid) unreadLinkUid = uid;
+          return earlier !== null && earlier.uid === uid ? earlier.done : true;
+        }
       }
       return requestLogIn(Purchases, uid);
     })(),
@@ -849,6 +863,28 @@ async function settleSessionLink(
     return logInAs(Purchases, pendingUid);
   }
   return failedUid === null || failedUid !== sessionUid;
+}
+
+/**
+ * revM2 (variante) — a linkUser of the account in session asked no logIn
+ * because its read failed, and the SDK is still on the anonymous id it
+ * started on: read now, and link if the read answers. `false` if the read
+ * fails again (the caller charges nothing). Session read after the read.
+ */
+async function retryUnreadLink(Purchases: PurchasesStatic): Promise<boolean> {
+  const uid = unreadLinkUid;
+  if (uid === null || uid !== sessionUid || answeredUid !== null) return true;
+  return keepAsLinkInFlight(
+    uid,
+    (async () => {
+      if (!(await knownBeforeLinking(Purchases))) return false;
+      if (sessionUid !== uid) return false;
+      // Not cleared here: a logIn that fails on a `$RCAnonymousID` is never
+      // noted, so the next purchase must try again. Once a logIn answers,
+      // answeredUid retires this.
+      return requestLogIn(Purchases, uid);
+    })(),
+  );
 }
 
 /** `true` if RevenueCat answered for `uid`; never rejects. */
@@ -1265,6 +1301,8 @@ export async function purchaseUnlock(
         const wasUnlocked = lastKnownUnlocked === true;
         const appliedBefore = linkAnswersApplied;
         if (!(await settleSessionLink(Purchases, signal))) return 'notLinked';
+        if (signal.aborted) return 'notLinked';
+        if (!(await retryUnreadLink(Purchases))) return 'notLinked';
         const linkSaidSo = linkAnswersApplied !== appliedBefore;
         if (lastKnownUnlocked === true && (!wasUnlocked || linkSaidSo)) {
           return 'unlocked';
