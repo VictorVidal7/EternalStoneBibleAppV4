@@ -6649,5 +6649,183 @@ describe('R9-135 P1 — initialize() enlaza a la cuenta en sesion (sobre la opci
         expect(w.charges).toEqual([]);
       });
     });
+
+    // -----------------------------------------------------------------------
+    // R9-813 (S207; la fila Q3c de revD2; decidido por Victor el 2026-12-03:
+    // «B2 hace el restore silencioso solo si los extras son de ESTA cuenta»)
+    // — una respuesta CON extras entregada con el logIn en vuelo cuenta para
+    // B2 solo si se sabe que es del cliente en que estaba el SDK (el anonimo
+    // de este aparato, que ese logIn vuelve la cuenta): la de una llamada del
+    // propio servicio, o una del aviso que nombra (originalAppUserId) al
+    // mismo cliente que esas llamadas. Antes contaba cualquiera: la foto de
+    // OTRA cuenta entregada por el aviso hacia el restore silencioso, y ese
+    // restore le pasaba a la cuenta que entra la ofrenda de la otra.
+    // Las fotos llevan aqui lo que lleva el SDK real: de que cliente son.
+    // Los CONTROL son verdes con y sin el arreglo: lo que NO cambia.
+    // -----------------------------------------------------------------------
+    describe('R9-813 — los extras que el aviso entrega con el logIn en vuelo cuentan solo si son del cliente en que estaba el SDK', () => {
+      /** Otro `$RCAnonymousID`: el de otro aparato, o el de antes de reinstalar. */
+      const OLD_ANON = '$RCAnonymousID:0a0a';
+      /** La foto de un cliente de RevenueCat, que dice de quien es (o no lo dice). */
+      const of = (originalAppUserId: string | undefined, info: Info) =>
+        (originalAppUserId === undefined
+          ? {...info}
+          : {...info, originalAppUserId}) as Info;
+      const holdsExtras = (w: ReturnType<typeof world>, id: string) =>
+        Boolean(
+          (w.customers[id] ?? inactive).entitlements.active[ENTITLEMENT_ID],
+        );
+      /**
+       * En frio con `qdly` en sesion y el SDK en el anonimo: la primera
+       * lectura contesta `firstRead` (sin extras) y el logIn de P1 queda en
+       * vuelo.
+       */
+      async function p1LogInOutAfterFirstRead(
+        w: ReturnType<typeof world>,
+        firstRead: Info,
+      ) {
+        w.customers[ANON] = firstRead;
+        w.customers.qdly = of('qdly', inactive);
+        const logIn = heldLogIn(w);
+        __resetForTests();
+        __setApiKeyForTests('test-key');
+        await linkUser('qdly');
+        const init = initialize();
+        await settle();
+        expect(sdk.logIn.mock.calls).toEqual([['qdly']]); // CONTROL: en vuelo
+        expect(w.user).toBe(ANON);
+        expect(getLastKnownEntitlement()).toBe(false);
+        return {init, logIn};
+      }
+
+      it.each([
+        ['la foto dice que es de ana', ANON, 'ana'],
+        [
+          'la foto dice otro $RCAnonymousID (ana pago primero como anonimo en otro aparato)',
+          ANON,
+          OLD_ANON,
+        ],
+        ['la foto no dice de quien es', ANON, undefined],
+        [
+          'ni la foto ni la lectura del arranque dicen de quien son (la sonda de revD2)',
+          undefined,
+          undefined,
+        ],
+      ])(
+        'Q3c — el aviso entrega con el logIn de P1 en vuelo la foto CON extras de OTRA cuenta, el SDK en un anonimo sin nada y la ofrenda de ana en la cuenta de Play (%s): ni restore ni transferencia',
+        async (_label, readSays, photoSays) => {
+          const w = world(ANON, {ana: of('ana', active)});
+          w.storeHolds = true; // la ofrenda de ana, en la cuenta de Play del aparato
+          const {init, logIn} = await p1LogInOutAfterFirstRead(
+            w,
+            of(readSays, inactive),
+          );
+
+          sdkListener()(of(photoSays, active)); // la foto de ana
+          await settle();
+          // CONTROL: entregada en vuelo (a la vista, prestados), el SDK en el anonimo.
+          expect(getLastKnownEntitlement()).toBe(true);
+          expect(w.user).toBe(ANON);
+          logIn.answer(); // N: la cuenta contesta sin extras
+          await init;
+          await settle();
+
+          // Antes: restoredAs ['qdly'] (sin compra ni toque), y la ofrenda
+          // de ana pasaba a qdly.
+          expect(w.restoredAs).toEqual([]);
+          expect(holdsExtras(w, 'qdly')).toBe(false);
+          expect(holdsExtras(w, 'ana')).toBe(true);
+          expect(w.user).toBe('qdly');
+          expect(getLastKnownEntitlement()).toBe(false);
+          await expect(getCachedEntitlement()).resolves.toBe(false);
+          expect(w.charges).toEqual([]);
+        },
+      );
+
+      it('CONTROL — fila 4, N, con las fotos como las da el SDK: la compra legitima del anonimo de este aparato (el aviso la entrega y la compra vuelve, con el logIn de P1 en vuelo) SIGUE restaurandose sola como la cuenta', async () => {
+        const w = world(ANON);
+        w.customers[ANON] = of(ANON, inactive);
+        w.customers.qdly = of('qdly', inactive);
+        const {init, b, answerBuy, logIn} = await tierTappedDuringFirstRead(
+          w,
+          'qdly',
+        );
+
+        sdkListener()(of(ANON, active)); // el SDK avisa de la compra...
+        answerBuy(); // ...y la compra vuelve
+        await settle();
+        expect(b.value).toEqual({status: 'success'});
+        expect(w.charges).toEqual([ANON]); // CONTROL: cobrado al anonimo
+        expect(w.user).toBe(ANON);
+        logIn.answer(); // N: el aviso y el logIn, con la foto de la cuenta, sin extras
+        await init;
+        await settle();
+
+        expect(w.restoredAs).toEqual(['qdly']);
+        expect(holdsExtras(w, 'qdly')).toBe(true);
+        expect(getLastKnownEntitlement()).toBe(true);
+        await expect(getCachedEntitlement()).resolves.toBe(true);
+        expect(w.charges).toEqual([ANON]);
+      });
+
+      it.each([
+        ['un anonimo nuevo (194f, 3B)', ANON],
+        [
+          'un anonimo que RevenueCat unio a un cliente anterior (reinstalar, S115)',
+          OLD_ANON,
+        ],
+      ])(
+        'CONTROL — solo el aviso entrega, con el logIn de P1 en vuelo, la foto CON extras del anonimo de este aparato (la lectura del arranque era vieja; %s), N: nombra al cliente de esa lectura y el restore silencioso los trae',
+        async (_label, anonCustomer) => {
+          const w = world(ANON);
+          w.storeHolds = true; // la ofrenda del anonimo, en la cuenta de Play
+          const {init, logIn} = await p1LogInOutAfterFirstRead(
+            w,
+            of(anonCustomer, inactive),
+          );
+
+          w.customers[ANON] = of(anonCustomer, active);
+          sdkListener()(of(anonCustomer, active)); // el SDK se pone al dia y avisa
+          await settle();
+          expect(getLastKnownEntitlement()).toBe(true); // CONTROL: entregada en vuelo
+          expect(w.user).toBe(ANON);
+          logIn.answer(); // N
+          await init;
+          await settle();
+
+          expect(w.restoredAs).toEqual(['qdly']);
+          expect(holdsExtras(w, 'qdly')).toBe(true);
+          expect(getLastKnownEntitlement()).toBe(true);
+          expect(w.charges).toEqual([]);
+        },
+      );
+
+      it('el limite — ninguna llamada propia dijo de que cliente era su respuesta (un SDK sin originalAppUserId) y solo el aviso entrega la foto del anonimo: no cuenta, sin restore; «Restaurar» la trae', async () => {
+        const w = world(ANON);
+        w.storeHolds = true; // la ofrenda del anonimo, en la cuenta de Play
+        const {init, logIn} = await p1LogInOutAfterFirstRead(
+          w,
+          of(undefined, inactive),
+        );
+
+        w.customers[ANON] = of(ANON, active);
+        sdkListener()(of(ANON, active));
+        await settle();
+        expect(getLastKnownEntitlement()).toBe(true); // CONTROL: entregada en vuelo
+        logIn.answer(); // N
+        await init;
+        await settle();
+
+        // Antes: restoredAs ['qdly'] y los extras encendidos. No se sabe de
+        // quien era esa foto: queda como una fila 4 de antes de B2.
+        expect(w.restoredAs).toEqual([]);
+        expect(getLastKnownEntitlement()).toBe(false);
+        expect(w.charges).toEqual([]);
+        await expect(restore()).resolves.toEqual({status: 'restored'});
+        expect(w.restoredAs).toEqual(['qdly']);
+        expect(getLastKnownEntitlement()).toBe(true);
+        expect(w.charges).toEqual([]);
+      });
+    });
   });
 });
