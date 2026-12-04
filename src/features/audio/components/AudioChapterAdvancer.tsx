@@ -145,10 +145,28 @@ export const AudioChapterAdvancer: React.FC = () => {
     // at a chapter end nothing is: the advance used to load and play the
     // next chapter unseen. Mid-verse, backgrounding pauses and stays paused
     // on return; here the advance is dropped, the same way.
-    let backgrounded = AppState.currentState === 'background';
+    // R9-825 — not every 'background' is the app leaving: a deep link with
+    // the app in front sends 'background' and 'active' back to back (R9-822),
+    // and used to drop the advance. The same order of the JS queue that tells
+    // them apart in the engine tells them apart here, without a clock. While
+    // the DB read is pending, 'background' only arms; 'active' disarms; the
+    // read coming back still armed settles it (in a real background that
+    // native reply still reaches JS; a link's 'active' is queued before it
+    // when the read comes back after the activity resumed — one that comes
+    // back inside the link's few native ms still settles, as in R9-822).
+    // Once the next chapter is loaded, the play waits on a timer, which
+    // Android freezes with the host: a real HOME there would also read as
+    // 'background' then 'active' then the timer, so 'background' settles at
+    // once, as before.
+    let playScheduled = false;
+    let backgrounded = false;
+    let backgroundArmed = AppState.currentState === 'background';
     let listening = true;
     const appStateSub = AppState.addEventListener('change', next => {
-      if (next === 'background') backgrounded = true;
+      if (next === 'active') backgroundArmed = false;
+      if (next !== 'background') return;
+      if (playScheduled) backgrounded = true;
+      else backgroundArmed = true;
     });
     const stopListening = () => {
       if (!listening) return;
@@ -180,7 +198,6 @@ export const AudioChapterAdvancer: React.FC = () => {
       );
     };
     let cancelled = false;
-    let playScheduled = false;
     void (async () => {
       try {
         await bibleDB.initialize();
@@ -201,6 +218,8 @@ export const AudioChapterAdvancer: React.FC = () => {
           );
         }
         if (cancelled || raw.length === 0) return;
+        // R9-825 — the read came back with a 'background' still unanswered.
+        if (backgroundArmed) backgrounded = true;
         // Closed, paused or replaced while the DB read ran: loadChapter would
         // reopen the player (and the play below would start it).
         if (userSteppedIn() || !stillOnFinishedChapter()) {
