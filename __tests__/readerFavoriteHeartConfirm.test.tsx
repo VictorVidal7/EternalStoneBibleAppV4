@@ -65,6 +65,7 @@ jest.mock('../src/lib/sync', () => {
   const engine = {
     queueWrite: jest.fn(),
     queueDelete: (...a: unknown[]) => mockQueueDelete(...a),
+    intend: jest.fn(async () => undefined),
   };
   return {
     ...jest.requireActual('../src/lib/sync'),

@@ -40,6 +40,7 @@ import {
 import {Highlight, HighlightColor} from '@lib/highlights';
 import {getSyncEngine} from '@lib/sync';
 import {buildNoteRemotePayload} from '@lib/sync/adapters/notes';
+import {verseNoteId} from '@lib/notes/verseNoteKey';
 import {buildHighlightRemotePayload} from '@lib/sync/adapters/highlights';
 import {useTheme} from '@hooks/useTheme';
 import {useBibleVersion} from '@hooks/useBibleVersion';
@@ -1278,6 +1279,8 @@ export default function VerseReadingScreen() {
       let savedNoteId: string | null = null;
       let savedNote: typeof existingNote = null;
       if (existingNote) {
+        // R9-205 — see `SyncEngine.intend`.
+        await getSyncEngine()?.intend('notes', existingNote.id);
         await bibleDB.updateNote(existingNote.id, noteText.trim());
         savedNoteId = existingNote.id;
         savedNote = {
@@ -1302,6 +1305,12 @@ export default function VerseReadingScreen() {
           version: selectedVerseForNote.version ?? null,
           verseEnd: selectedVerseForNote.verseEnd ?? null,
         };
+        // R9-205 — see `SyncEngine.intend`. The id `addNote` gives the row
+        // is the verse's (R9-51), so it is known before the write.
+        await getSyncEngine()?.intend(
+          'notes',
+          verseNoteId(noteToAdd.book, noteToAdd.chapter, noteToAdd.verse),
+        );
         savedNoteId = await bibleDB.addNote(noteToAdd);
         savedNote = {id: savedNoteId, ...noteToAdd};
         // First-note / notes_50 used to unlock only on the NEXT reading event
@@ -1341,6 +1350,8 @@ export default function VerseReadingScreen() {
     if (!target) return;
     haptics.tap();
     try {
+      // R9-205 — see `SyncEngine.intend`.
+      await getSyncEngine()?.intend('notes', target.id, true);
       await bibleDB.removeNote(target.id);
       getSyncEngine()?.queueDelete(
         'notes',

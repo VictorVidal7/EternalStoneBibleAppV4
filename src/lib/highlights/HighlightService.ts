@@ -5,6 +5,7 @@
 
 import {BibleDatabase} from '../database';
 import {Highlight, HighlightColor, HighlightCategory} from './index';
+import {getSyncEngine} from '../sync/instance';
 
 export class HighlightService {
   private db: BibleDatabase;
@@ -84,6 +85,8 @@ export class HighlightService {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
 
+    // R9-205 — see `SyncEngine.intend`.
+    await getSyncEngine()?.intend('highlights', verseId);
     await this.db.executeSql(sql, [
       id,
       verseId,
@@ -151,6 +154,8 @@ export class HighlightService {
     const sql = `UPDATE highlights SET ${fields.join(', ')} WHERE verse_id = ?`;
     values.push(verseId);
 
+    // R9-205 — see `SyncEngine.intend`.
+    await getSyncEngine()?.intend('highlights', verseId);
     await this.db.executeSql(sql, values);
 
     return {
@@ -171,6 +176,8 @@ export class HighlightService {
    */
   async removeHighlight(verseId: string): Promise<void> {
     const sql = 'DELETE FROM highlights WHERE verse_id = ?';
+    // R9-205 — see `SyncEngine.intend`.
+    await getSyncEngine()?.intend('highlights', verseId, true);
     await this.db.executeSql(sql, [verseId]);
   }
 

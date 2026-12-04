@@ -41,7 +41,12 @@ type Row = {
 
 const mockRows = new Map<string, Row>();
 /** The sync engine: only what was queued is looked at (R9-717). */
-const mockEngine = {queueWrite: jest.fn(), queueDelete: jest.fn()};
+const mockEngine = {
+  queueWrite: jest.fn(),
+  queueDelete: jest.fn(),
+  // R9-205 — the provider awaits it before each write of a row.
+  intend: jest.fn(async () => undefined),
+};
 const mockCopy = (r: Row): Row => ({...r, tags: [...r.tags]});
 const mockHeld: Array<{run: () => void; fail: () => void}> = [];
 const mockHold = {current: false};
@@ -183,7 +188,19 @@ async function openSheet() {
   return r;
 }
 
+/**
+ * R9-205 — the provider awaits the sync engine's intention before it writes
+ * the row, so a tap's write is issued a few turns after the tap. Whatever
+ * touches the held writes (or changes `mockHold`) right after a tap waits
+ * for them to be issued first. The taps themselves are still made in the same
+ * turn: «two taps before the first write comes back» is what it was.
+ */
+async function issued() {
+  await settle();
+}
+
 async function releaseAll(how: 'run' | 'fail' = 'run') {
+  await issued();
   while (mockHeld.length > 0) {
     const next = mockHeld.shift()!;
     await act(async () => {
@@ -295,6 +312,7 @@ describe('R9-519 (revisor B) — the last-sent list lets go once its write is ba
   /** Runs the held write and, in the same act (one React batch), reloads the
    * table with `remote` as f0's tags. */
   async function writeBackWithRemoteChange(remote: string[]) {
+    await issued();
     await act(async () => {
       mockHeld.shift()!.run();
       mockRows.get('f0')!.tags = [...remote];
@@ -354,6 +372,7 @@ describe('R9-519 (revisor B) — the last-sent list lets go once its write is ba
     fireEvent.press(r.getByLabelText('Consuelo'));
     fireEvent.press(r.getByLabelText('Promesas'));
     // Only the first write comes back; the screen renders ["Consuelo"].
+    await issued();
     await act(async () => {
       mockHeld.shift()!.run();
     });
@@ -372,9 +391,11 @@ describe('R9-519 (revisor B) — the last-sent list lets go once its write is ba
     mockHold.current = true;
     fireEvent.press(r.getByLabelText('Consuelo'));
     const promesas = r.getByLabelText('Promesas');
+    await issued();
     mockHold.current = false;
     // Inside one act nothing renders: the write comes back (the provider's
     // promise resolves) and the user taps on the screen of before.
+    await issued();
     await act(async () => {
       mockHeld.shift()!.run();
       for (let i = 0; i < 10; i++) await Promise.resolve();
@@ -411,6 +432,7 @@ describe('R9-519 (revisor J) — the forced render and a failed write in the mid
     // The write lands, but the provider's read after it is held: its state
     // shows the write, its promise (the sheet's then) has not resolved.
     mockHoldGet.current = true;
+    await issued();
     await act(async () => {
       mockHeld.shift()!.run();
     });
@@ -447,6 +469,7 @@ describe('R9-519 (revisor J) — the forced render and a failed write in the mid
     fireEvent.press(r.getByLabelText('Consuelo'));
     fireEvent.press(r.getByLabelText('Promesas'));
     // The first write fails; the second is still in flight.
+    await issued();
     await act(async () => {
       mockHeld.shift()!.fail();
     });

@@ -90,6 +90,8 @@ export default function NotesScreen() {
     // Snapshot the note so the tombstone payload pushed to
     // Firestore carries verse identity (Sprint 42).
     const last = notes.find(n => n.id === id);
+    // R9-205 — see `SyncEngine.intend`.
+    await getSyncEngine()?.intend('notes', id, true);
     await bibleDB.removeNote(id);
     getSyncEngine()?.queueDelete(
       'notes',

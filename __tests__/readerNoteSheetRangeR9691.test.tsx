@@ -35,7 +35,11 @@ jest.mock('../src/lib/database', () => {
   return {...actual, __esModule: true, default: instance, bibleDB: instance};
 });
 jest.mock('../src/lib/sync', () => {
-  const engine = {queueWrite: jest.fn(), queueDelete: jest.fn()};
+  const engine = {
+    queueWrite: jest.fn(),
+    queueDelete: jest.fn(),
+    intend: jest.fn(async () => undefined),
+  };
   return {getSyncEngine: () => engine};
 });
 

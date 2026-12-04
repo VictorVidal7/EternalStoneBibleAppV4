@@ -106,7 +106,10 @@ jest.mock('@/features/study/devotionLogStore', () => ({
 }));
 const mockQueueWrite = jest.fn();
 jest.mock('@lib/sync', () => ({
-  getSyncEngine: () => ({queueWrite: mockQueueWrite}),
+  getSyncEngine: () => ({
+    queueWrite: mockQueueWrite,
+    intend: jest.fn(async () => undefined),
+  }),
 }));
 jest.mock('@lib/sync/adapters/notes', () => ({
   buildNoteRemotePayload: (n: unknown) => n,
