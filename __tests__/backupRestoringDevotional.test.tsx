@@ -211,9 +211,20 @@ function respaldo(conBorrador = true): BackupPayload {
     },
   } as unknown as BackupPayload;
 }
+// Reloj falso (ver el `beforeEach`): las esperas avanzan el reloj en vez de
+// dormir. Tras avanzar se cede UNA macrotarea real (`setImmediate` no se
+// falsea) para que las cadenas de promesas largas (`cola`, `prepWrite`,
+// `importBackup`) terminen de drenarse, como pasaba con el `setTimeout` real.
+const macrotarea = () => new Promise<void>(r => setImmediate(r));
+const avanza = async (ms: number) => {
+  await jest.advanceTimersByTimeAsync(ms);
+  await macrotarea();
+};
+// El tick avanza 1 ms, el plazo NOMINAL de un `setTimeout(r, 0)` de Node. El
+// real duraba mas (hasta ~16 ms por tick en Windows): aqui el reloj es exacto.
 const tick = () =>
   act(async () => {
-    await new Promise(r => setTimeout(r, 0));
+    await avanza(1);
   });
 const vueltas = async (n = 4) => {
   for (let i = 0; i < n; i++) await tick();
@@ -226,6 +237,25 @@ const puerta = () => {
 const disco = (k: string) => AS.__INTERNAL_MOCK_STORAGE__[k] ?? null;
 
 beforeEach(async () => {
+  // El archivo dormia ~90 veces 900 ms de reloj real (el autoguardado del
+  // borrador es un `useDebouncedCallback` de 600 ms) y tardaba ~110 s. Se
+  // falsean `setTimeout`/`setInterval` y `Date` (use-debounce mide el plazo
+  // con `Date.now()`), y nada mas: microtareas, `nextTick` y `setImmediate`
+  // siguen siendo los reales.
+  jest.useFakeTimers({
+    doNotFake: [
+      'setImmediate',
+      'clearImmediate',
+      'nextTick',
+      'queueMicrotask',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'requestIdleCallback',
+      'cancelIdleCallback',
+      'performance',
+      'hrtime',
+    ],
+  });
   cleanup();
   cola = Promise.resolve();
   retenerRespaldo = null;
@@ -237,11 +267,14 @@ beforeEach(async () => {
   setAchievementServiceInstance(null);
   await AsyncStorage.clear();
 });
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  jest.useRealTimers();
+});
 
 const espera = (ms: number) =>
   act(async () => {
-    await new Promise(r => setTimeout(r, ms));
+    await avanza(ms);
   });
 beforeEach(() => {
   jest.spyOn(Share, 'share').mockResolvedValue({action: 'sharedAction'});
