@@ -1279,24 +1279,27 @@ describe('R9-821 — «Auto» and a second button side by side fit a 411 dp row'
 // «Avance automático» read «Avance / automát…». «Escuchando» kept its whole
 // width (274 px = 104 dp; 82 dp at 1.0) and left «Auto» 83 dp of text for
 // «automático», which at 1.3 asks ~92. A third line would split the word.
-// The fix: with the pair, «Auto»'s label shrinks its font to fit its two
-// lines (adjustsFontSizeToFit, minimumFontScale 0.75). The same width model
-// as above with the labels at 1.3; a label that adjusts its font counts its
-// widest word at its minimum scale. The real check is the emulator's.
+// Round 1 (adjustsFontSizeToFit) failed on the emulator (emu6): Android
+// split the word («Avance a / utomático»), the split text fit 2 lines and
+// nothing shrank; at 1.0 the label shrank to ONE line (~0.84), unlike S205.
+// The fix: with the pair, «Auto»'s label stops growing with the system
+// scale at 1.1 (maxFontSizeMultiplier): ≤ 78 dp for «automático», in 83.
+// At 1.0 nothing changes. The same width model as above, the labels at 1.3
+// capped by their maxFontSizeMultiplier. The real check is the emulator's.
 const FONT_SCALE = 1.3;
 type LabelProps = {
   numberOfLines?: number;
   adjustsFontSizeToFit?: boolean;
-  minimumFontScale?: number;
+  maxFontSizeMultiplier?: number;
 };
 /** The narrowest a button can be at FONT_SCALE with its style and label. */
 const minWidthAt13 = (s: Flat, label: string, text: LabelProps) => {
-  const fit = text.adjustsFontSizeToFit ? (text.minimumFontScale ?? 1) : 1;
+  const scale = Math.min(FONT_SCALE, text.maxFontSizeMultiplier || FONT_SCALE);
   const words =
     s.flexShrink && (text.numberOfLines ?? 0) >= 2
       ? LABEL_DP[label].widestWord
       : LABEL_DP[label].whole;
-  const w = words * FONT_SCALE * fit;
+  const w = words * scale;
   const pad = 2 * (s.paddingHorizontal ?? 0);
   return s.flexDirection === 'column'
     ? pad + Math.max(ICON, w)
@@ -1340,13 +1343,14 @@ describe('R9-821 at font scale 1.3 — no label of the pair is cut', () => {
         fits: true,
       });
     }
-    // «Auto»'s label adjusts its font inside its two lines; the other keeps
-    // its one word whole at full size.
+    // «Auto»'s label: two lines, growth capped at 1.1, its font never
+    // adjusted (that changed 1.0). The other keeps the full system scale.
     expect({
       lines: autoText.numberOfLines,
+      max: autoText.maxFontSizeMultiplier,
       fit: autoText.adjustsFontSizeToFit,
-      min: autoText.minimumFontScale,
-    }).toEqual({lines: 2, fit: true, min: 0.75});
+    }).toEqual({lines: 2, max: 1.1, fit: undefined});
+    expect(otherText.maxFontSizeMultiplier).toBeUndefined();
     expect(otherText.adjustsFontSizeToFit).toBeUndefined();
   };
 
@@ -1386,13 +1390,13 @@ describe('R9-821 at font scale 1.3 — no label of the pair is cut', () => {
     r.unmount();
   });
 
-  it('control: free, nothing sounding: «Auto» alone keeps its font fixed', async () => {
+  it('control: free, nothing sounding: «Auto» alone keeps the full system scale', async () => {
     mockPremium = {isPremium: false, isLoading: false};
     const r = await openJuan3();
     await openImmersive(r);
     const text = r.getByText(t.verse.autoPlay).props as LabelProps;
+    expect(text.maxFontSizeMultiplier).toBeUndefined();
     expect(text.adjustsFontSizeToFit).toBeUndefined();
-    expect(text.minimumFontScale).toBeUndefined();
     r.unmount();
   });
 });
