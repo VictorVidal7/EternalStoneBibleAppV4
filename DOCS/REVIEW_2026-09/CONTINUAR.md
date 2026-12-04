@@ -329,8 +329,8 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     con 10 ramas; la 207b (Opus `high`, pocos agentes: dM2v, revS2 y revM3 Fable, emu1 y emu2) las cerró. **Cierran**
     `R9-205`, `R9-503`, `R9-738`, `R9-804` (en el aparato, 9 de 9), `R9-809` (con la variante: la venta sin leer ni
     enlazar se niega sin cobrar, §8), `R9-810`, `R9-811`, `R9-813`, `R9-823` y `R9-824` (en el aparato, 4 de 4);
-    aceptados `R9-812`, `R9-520` y `R9-764`; `R9-825` EN PARTE. Nuevos `R9-826` a `R9-845` (P3). **P1 + P2 = 2**
-    (`R9-126`, `R9-136`); 37 abiertos de 845. En `fix/s207-ola12`; el merge y el push, con el OK de Victor. **Sigue
+    aceptados `R9-812`, `R9-520` y `R9-764`; `R9-825` EN PARTE. Nuevos `R9-826` a `R9-845` (P3; `R9-827` ya cerrado). **P1 + P2
+    = 2** (`R9-126`, `R9-136`); 36 abiertos de 845. En `fix/s207-ola12`; el merge y el push, con el OK de Victor. **Sigue
     la 208** (`_scratch/S208-PROMPT.md`).
 
 Lo de abajo es el registro de antes.

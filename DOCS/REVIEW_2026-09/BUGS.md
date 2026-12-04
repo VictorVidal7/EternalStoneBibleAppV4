@@ -18376,7 +18376,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **✅ ARREGLADO en la sesión 207** (A, decidido por Victor; carril dS1: `fa5b8419`, con `R9-811`; merge
     `8bba62cc`): la entrada de la cola lleva el reloj de la copia del otro sobre la que se editó (`over`); una entrega
     con ese reloj, con esa escritura en cola, no se decide otra vez. `s207-r9-810-copia-editada.test.ts`: sin la
-    producción, conflicto o pérdida en las filas E, A, G. revS: nada bloquea. Sin cubrir: la edición rescatada de una
+    producción, conflictos `[W / N1]` en las filas E, E6, A, A2, A3, E2, G2, E3 y E5, y en la re-edición. revS: nada bloquea. Sin cubrir: la edición rescatada de una
     intención de `R9-205` (`R9-839`) y tres piezas sin prueba (`R9-838`).
 
 - **`R9-811` (S203, autor dS4, H2 / sync, LWW con el reloj del otro adelantado — P3) — 🐛 con el reloj del otro aparato
@@ -18607,8 +18607,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - `src/features/audio/context/AudioPlayerContext.tsx`, `settleBackgroundPause` (~:645, ~:755).
   - **✅ ARREGLADO en la sesión 207** (carril dA: `7da09c85` y la prueba de la guarda `b8f9ac47`; merge `ba8a3c10`):
     con la pausa armada y un `play()` nuevo fuera, el onStart la asienta y para la voz. `audioBackgroundFlicker.test.tsx`;
-    revert de la pieza rojo (orquestador). revA: nada bloquea. P3 nuevo: `R9-827` (falta la prueba de «la corrida
-    actual»). **No medible en Android** (emu2): nada llama a `play()` con la app fuera (el botón, y el avanzador tras un
+    revert de la pieza rojo (orquestador). revA: nada bloquea; su hueco de prueba (`R9-827`) lo cierra `b8f9ac47`. **No medible en Android** (emu2): nada llama a `play()` con la app fuera (el botón, y el avanzador tras un
     `setTimeout` que Android congela fuera); queda para iOS.
 
 - **`R9-824` (S206, revisor revB / audio, HOME antes del primer onStart — P3) — 🐛 HOME antes del onStart del primer
@@ -18651,6 +18650,10 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   pruebas de `audioBackgroundFlicker` y `audioScheduledContinuations` siguen verdes.** MEDIDO (revA, mutación MQ;
   solo cae su sonda B1). Arreglo: sumar B1 (sonando, 'background', `stop()`, tick de 100 ms → sigue parado).
   - `src/features/audio/context/AudioPlayerContext.tsx:648`.
+  - **✅ ARREGLADO en la sesión 207** (`b8f9ac47`, carril dA, «la guarda de la corrida actual», merge `ba8a3c10`):
+    la prueba llegó después del informe de revA. Medido por el orquestador en la 207b: con la mutación MQ
+    (`engineRunRef.current !== null` en `:648`) cae 1 de 40 en `audioBackgroundFlicker` y
+    `audioScheduledContinuations`.
 
 - **`R9-828` (S207, autor dA / audio, HOME mientras `play()` espera el `Speech.stop` previo — P3) — 🐛 HOME en la
   ida y vuelta al puente del `Speech.stop` previo, antes del pedido: la pausa no se arma, el versículo suena fuera e

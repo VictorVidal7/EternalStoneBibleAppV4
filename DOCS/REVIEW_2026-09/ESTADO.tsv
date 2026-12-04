@@ -825,7 +825,7 @@ R9-823	P3	revisor revB / audio, la pausa armada y un play nuevo fuera	arreglado	
 R9-824	P3	revisor revB / audio, HOME antes del primer onStart	arreglado	2022455e	marca de su entrada: «✅ ARREGLADO en la sesión 207 (carril dA: `2022455e`; merge `ba8a3c10`): HOME antes del onStart del primer versículo arma también con el motor ocupado;»
 R9-825	P3	autor dA por lectura / audio, el enlace en el hueco entre capítulos	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-826	P3	revisor revA / audio, el enlace en el primer pedido pausa	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-827	P3	revisor revA / audio, falta prueba de «la corrida actual»	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-827	P3	revisor revA / audio, falta prueba de «la corrida actual»	arreglado	b8f9ac47	marca de su entrada: «✅ ARREGLADO en la sesión 207 (`b8f9ac47`, carril dA, «la guarda de la corrida actual», merge `ba8a3c10`): la prueba llegó después del informe de revA.»
 R9-828	P3	autor dA / audio, HOME mientras play() espera el Speech.stop previo	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-829	P3	autor dA / audio, motor sin onStart: isLoading queda true	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-830	P3	revisor revC / oración con la Escritura, orden de hooks	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
