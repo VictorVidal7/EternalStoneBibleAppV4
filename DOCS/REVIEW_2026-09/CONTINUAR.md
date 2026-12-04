@@ -788,6 +788,32 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
 
+- **Decidido por Victor en la 206** (contestado en el chat de la 207, 2026-12-03: «Todas las recomendadas», una
+  pregunta con los 12 ítems de `_scratch/S206-decisiones.md`). Manda sobre la entrada de `BUGS.md`. Fuente:
+  `_scratch/S207-decisiones-victor.md`.
+  1. **`R9-810`: A, arreglar.** La idea ya probada en jest (`_scratch/S203-sondas/dS4-prototipo.patch.txt`): la
+     entrada de la cola lleva el reloj de la copia editada; una entrega con ese reloj y esa escritura en cola se ignora.
+  2. **`R9-811`: B, con `R9-810`.** El mismo dato (el reloj de la copia editada) cierra también la LWW contra la copia
+     que el usuario ya editó.
+  3. **`R9-812`: A, aceptar.** Sin código: la demora de hasta 60 s no pierde nada.
+  4. **`R9-813`: A, guardar.** B2 hace el restore silencioso solo si los extras son de ESTA cuenta.
+  5. **`R9-809`: A, leer siempre antes de enlazar.** También en los `linkUser` siguientes (evento de auth, canje), no
+     solo en el camino de P1.
+  6. **La palabra encendida del karaoke (sin id): A, dejar como está.** Medida en 40 combinaciones; sin código. Ya no
+     es una pregunta abierta.
+  7. **`R9-804`: B, respetar la opción.** El inmersivo pinta letra roja cuando «Palabras de Cristo» está encendida,
+     con los colores del tema (sin colores fijos).
+  8. **`R9-205`: A, hacerla, medida primero.** La dirección B de la 200: una intención en disco antes de lo local
+     (colección, id, borrado, última copia) que el arranque resuelve con `getLocal`; medir la sonda primero.
+  9. **`R9-738`: A, dar por bueno con el cierre real y unir.** La aceptación es la muerte real (S2dm), no S2d; unir
+     `_scratch/S200-sondas/dS-738-propuesta.patch.txt`, cerrando ANTES el hueco del borrado (`R9-262`).
+  10. **`R9-520`: A, aceptar.** Sin código; L2c no se toca.
+  11. **`R9-503`: A, marcas por versión en esos 2 lugares.** `scripturePrayers.ts` (Jonás 2) y `theology.ts` (2 Co
+      13:14), con la referencia correcta para RV1909; nada más de la familia.
+  12. **`R9-764`: A, aceptar con el parche.** Sin código; se reabre si Crashlytics vuelve.
+  - Además, en la 207: **`R9-823`, `R9-824` y `R9-825` entran en la 207** (arreglar). El merge y el push de
+    `fix/s206-ola12` se hicieron con su OK el 2026-12-03.
+
 - **Las respuestas de Victor del 2026-12-02 (la 202, una pregunta con cuatro ítems).** Detalle:
   `detail/S202-ola9.md` §3.
   1. **`R9-135` P1 y P2: «Rama aparte».** Sobre la opción B, en su rama, con revisor Fable; cambian a sabiendas las
@@ -1888,15 +1914,16 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 - **Decidido por el orquestador en la 206** (reversible; Victor puede cambiarlo): ver `detail/S206-emulador.md` §3.
   `R9-822`: un enlace con la app al frente ya no pausa el audio, y por eso la pausa del segundo plano real (`R9-426`)
   llega en la palabra siguiente (no en el acto), y HOME y volver en menos de ~0,5 s sigue sonando. `R9-821`: la
-  etiqueta «Auto» del par deja de crecer a 1.1× la escala. **Para Victor:** el merge y el push de `fix/s206-ola12`, y
-  la lista de decisiones de `_scratch/S206-decisiones.md` (12 ítems: `R9-810`..`R9-813`, `R9-809`, el karaoke,
-  `R9-804`, `R9-205`, `R9-738`, `R9-520`, `R9-503`, `R9-764`).
+  etiqueta «Auto» del par deja de crecer a 1.1× la escala. **CONTESTADO en la 207 (2026-12-03):** el merge y el push
+  de `fix/s206-ola12`, hechos con su OK; la lista de `_scratch/S206-decisiones.md` (12 ítems), contestada: ver §7,
+  «Decidido por Victor en la 206».
 
 - **Decidido por el orquestador en la 205** (reversible; Victor puede cambiarlo): ver `detail/S205-ola11.md` §3
   (`R9-816`: una hora que cae deja el recordatorio en OFF, como el ON caído, con la hora nueva guardada; `R9-815` es
   diseño, medido: se acepta sin código; `R9-821`: el par «Auto» y pausa con el ícono encima del texto, también el
   «Escuchar» del premium; `R9-820`: la ronda 2 que midió su revisor). **Para Victor:** el merge y el push de
   `fix/s205-ola11`. Siguen de antes: la palabra encendida del karaoke, `R9-804` y `R9-810`..`R9-813`.
+  **CONTESTADO en la 207 (2026-12-03):** los de antes, en la lista de la 206 (§7, «Decidido por Victor en la 206»).
 
 - **CONTESTADO POR DELEGACIÓN (Victor, 2026-12-03, tras el merge de la 204: «de lo que espera mi respuesta, dejo que
   respondas tú conforme a lo que mejor convenga»).** Lo decidió el orquestador de la 204 (Fable), revisado con el

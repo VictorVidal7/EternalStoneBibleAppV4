@@ -13818,6 +13818,9 @@ el widget dice Romanos 8:38; el inicio, Romanos 10:9`; control (prueba 3): el í
     `corazon=true yaEs=false filas=["Juan_3_16/[\"Promesas\"]","John_3_16/[]"]`; control: una fila.
   - **S197, carriles L2 y L2x (sin merge):** el pliegue canónico de favoritos está en la rama `worktree-agent-aef7264791d27b7c7` (L2 `3f33f893` + L2x hasta `1edf625c`: lápida del doc fundido, sin «ahora» si el UPDATE no cambió filas, colecciones sin mayúsculas, orden determinista, cola de pliegues). El revisor 15 bloqueó L2 (el doc viejo quedaba vivo en la nube y resucitaba un borrado); L2x lo corrige pero **no tiene revisor: no entró.** Por lectura: `applyRemoteNote` (notas) funde ids viejos sin lápida, posible mismo bug. Detalle: `detail/S197-ola6.md`, carril L2.
   - **Sesión 198 — L2c no entró, por decisión del orquestador** (rama `worktree-agent-abae27ed8830982c8`, `d1b3ce3c`, trae `main`): el pliegue ya no abre transacción (el BEGIN anidado que deshacía `insertVerses`/`importBackup` quedó cerrado, medido) y relee la fila antes de encolar; su revisor no bloqueó, pero midió seis ventanas angostas NUEVAS (`main` no pliega): un ROLLBACK ajeno entre el UPDATE y el DELETE pierde la colección de X; una colección agregada a Y durante el pliegue se pierde; un import a caballo borra la Y importada; una relectura fallida deja un fantasma; una muerte tras los DELETE resucita Y; y la carga sin transacción no tiene prueba. Para la próxima: serializar el pliegue con las escrituras de favoritos (como `notesChain`, `R9-51`), borrar Y solo si X conserva lo plegado, la prueba de la carga, y el emulador (lista en `_scratch/S198-sondas/revL2c-parcial.md` §4). Detalle: `detail/S198-ola6-fin.md`, L2c.
+  - **✅ ACEPTADO en la sesión 207 por Victor** (2026-12-03, lista de la 206, opción A): sin código. Es un duplicado
+    vacío que sale solo de respaldos viejos (con la clave vieja); L2c no se toca (el NO al arreglo grande sigue).
+    `CONTINUAR.md` §7, «Decidido por Victor en la 206».
 
 - **`R9-521` (S129, `A39` / Datos bíblicos — P3) — 🐛 los datos ya abiertos no siguen a la versión.** MEDIDO con
   sonda en la 129 (agente 8; el 6 lo vio sin medir; re-medido igual en el principal). Familia de `R9-430`/`R9-486`.
@@ -17449,6 +17452,9 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     del SIGSEGV en 30 días, todos de emulador, ninguno de un aparato real. Lo que falta para cerrarla: un control
     positivo (reproducir el crash sin el parche) o un build de diagnóstico con el log de `NativeProxy` (a5, punto 5).
     Salidas: `_scratch/S201-764/`. Detalle: `detail/S201-emulador-ola8.md` §2.4.
+  - **✅ ACEPTADO en la sesión 207 por Victor** (2026-12-03, lista de la 206, opción A): aceptado con el parche de la
+    200 (el backport de #4637), sin código nuevo. Se reabre si Crashlytics vuelve a mostrar el SIGSEGV en
+    `pullTransaction`. `CONTINUAR.md` §7, «Decidido por Victor en la 206».
 
 - **`R9-765` (S194f, A9 sin el aparato / contenido, citas que no calzan con su versión — P3) — 🐛 cuatro textos entre
   comillas no son el literal de la versión que la app trae, y uno no tiene fuente en el repo.** Leído por A9 contra
@@ -18337,6 +18343,8 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
 - **`R9-812` (S203, revisor revS2, #6 / sync, el re-flush tras un push fallido — P3) — 🐛 el `fromCache: false` llega con
   un push de OTRA colección en vuelo y ese push falla: no hay re-flush, y lo retenido por la espera sale con el tick de
   60 s.** MEDIDO en jest (revS2, S2-falla). Misma clase que la base (un push fallido espera al tick).
+  - **✅ ACEPTADO en la sesión 207 por Victor** (2026-12-03, lista de la 206, opción A): sin código. La demora de
+    hasta 60 s no pierde nada: lo retenido sale con el tick. `CONTINUAR.md` §7, «Decidido por Victor en la 206».
 
 - **`R9-813` (S203, revisor revD2, Q3c / dinero, B2 no mira de quién eran los extras — P3) — 🐛 si el aviso del SDK
   entregara la foto de OTRA cuenta con el SDK en un anónimo mientras el `logIn` está en vuelo, B2 haría el restore
