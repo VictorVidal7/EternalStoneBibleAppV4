@@ -209,7 +209,13 @@ function readPendingLinkOnce(): Promise<string | null> {
   });
   return pendingLinkRead;
 }
-/** The uid of the last logIn this process asked RevenueCat for. */
+/**
+ * The uid of the last logIn this process asked RevenueCat for. R9-809 — or
+ * the one linkUser noted before reading the customer first. It stays noted
+ * when that read fails and no logIn is asked, as it does after a logIn that
+ * failed: initialize() and linkUpgradedUser then leave that account alone
+ * for the rest of the process, and only another linkUser tries again.
+ */
 let requestedUid: string | null = null;
 /**
  * R9-666 — the customer RevenueCat answers for, as far as this process
@@ -286,6 +292,7 @@ function customerAskedOn(Purchases: PurchasesStatic): () => string | null {
  * then. A purchase and a restore wait for it (settleSessionLink).
  * R9-667 — linkUpgradedUser's is in flight from before it asks
  * isAnonymous(), and settles `true` when it ends up asking for no logIn.
+ * R9-809 — so is linkUser's while it reads the customer before its logIn.
  */
 let linkInFlight: {uid: string; done: Promise<boolean>} | null = null;
 /**
@@ -607,6 +614,28 @@ export async function isBillingAvailable(): Promise<boolean> {
  * Until initialize() has configured the SDK — which, on a cold start, is
  * after AuthContext's first call — it does not log in; initialize() links
  * that account at its end (R9-135 P1, linkSessionAccountAtStart).
+ *
+ * R9-809 (decided by Victor, 2026-12-03: always read before linking) — with
+ * nothing read in this process (initialize()'s reads failed, or its first
+ * one is still out) and the SDK still on the `$RCAnonymousID` it started on,
+ * it used to log in without knowing what that id held: with a logIn that
+ * does not merge (N) option B did not fire, the extras paid as the anonymous
+ * id went off until «Restaurar», and another tier charged. The rule of P1
+ * is now the rule here: the customer is read first (knownBeforeLinking); if
+ * that read fails, or the account left the session meanwhile (R9-589), no
+ * logIn is asked in this call. Nothing is noted then (a `$RCAnonymousID` is
+ * never noted, notePendingLink): the SDK stays on the anonymous id, as when
+ * the logIn itself fails there, and the next linkUser or the next cold
+ * start tries again, reading first. So a redemption whose re-link could not
+ * read says «not confirmed» (RedeemCodeSheet) until then: the grant is the
+ * account's on the server either way.
+ *
+ * Only there. With something already read, or a logIn already answered in
+ * this process (the SDK is on an account), the logIn is asked in the same
+ * turn, as before. Nor is anything read when the SDK did not start on a
+ * `$RCAnonymousID`, or could not say (startedAnonymous): the logIn is asked
+ * as soon as that is known. B cannot fire then, and holding the logIn back
+ * would leave the account that came in buying for the one that left.
  */
 export async function linkUser(uid: string | null): Promise<void> {
   if (!uid) return;
@@ -614,7 +643,40 @@ export async function linkUser(uid: string | null): Promise<void> {
   if (!configured) return;
   const Purchases = getPurchases();
   if (!Purchases) return;
-  await logInAs(Purchases, uid);
+  // R9-809 — noted in this turn, read or no read, as when the logIn was
+  // asked at once: initialize() (linkSessionAccountAtStart) and
+  // linkUpgradedUser leave this account to the call that came first. Without
+  // it, one of them starting while this reads became the link in flight,
+  // settled at once on seeing this logIn asked, and a tier tapped then did
+  // not wait for it (R9-593). It stays noted if the read below fails: an
+  // auth event that came during initialize()'s first read and could not
+  // read is not linked by initialize() either in this process (the SDK
+  // stays on the anonymous id; the next linkUser or cold start links).
+  requestedUid = uid;
+  // In flight from this turn (R9-667): a purchase or a restore tapped while
+  // this reads waits for the read and for the logIn. It settles `true` when
+  // no logIn is asked: the store is called as before. With something read,
+  // or a logIn answered, nothing is awaited before requestLogIn: the logIn
+  // goes out in this same turn.
+  // Only the last link in flight is waited for (linkInFlight), and this one
+  // can end with no logIn of its own while an earlier one of this account is
+  // still reading or has its logIn out (two auth events, and only this
+  // read failed): then it settles with that one, not before it.
+  const earlier = linkInFlight;
+  await keepAsLinkInFlight(
+    uid,
+    (async () => {
+      if (
+        lastKnownUnlocked === null &&
+        answeredUid === null &&
+        (await startedAnonymous) &&
+        (!(await knownBeforeLinking(Purchases)) || sessionUid !== uid)
+      ) {
+        return earlier !== null && earlier.uid === uid ? earlier.done : true;
+      }
+      return requestLogIn(Purchases, uid);
+    })(),
+  );
 }
 
 /**
@@ -663,10 +725,8 @@ export async function forgetSessionAccount(): Promise<void> {
  * holds is known: if nothing has been read yet in this process
  * (lastKnownUnlocked `null`), the customer is read first, and if that read
  * fails it does not link (as before). The next cold start links it after a
- * read (linkSessionAccountAtStart); a linkUser before that links it WITHOUT
- * one: with N and nothing read, B fires only if an answer with the extras is
- * handed over while that logIn is out (B2); otherwise the extras paid as the
- * anonymous id stay off until «Restaurar» (as before; revD's H2).
+ * read (linkSessionAccountAtStart); so does a linkUser before that, which
+ * reads first too (R9-809; it used to link WITHOUT a read: revD's H2).
  * Not configured, or no answer from isAnonymous(): nothing. And nothing
  * if the last logIn asked for is already this uid (an auth event for the
  * link did reach linkUser first). Whatever it decides, this uid is now the
@@ -991,12 +1051,11 @@ async function retryPendingLink(Purchases: PurchasesStatic): Promise<void> {
  * failed (no network and no cache, R9-594) and nothing else answered, it is
  * read once more here; if that fails too, the account is NOT linked in this
  * process (nothing is noted: a logIn on a `$RCAnonymousID` is never noted,
- * notePendingLink). The next cold start tries again, reading first. A
- * linkUser before that (another auth event, a gift code's relink) links
- * WITHOUT reading: with nothing read, B fires only if an answer with the
- * extras is handed over while that logIn is out (B2); otherwise, with N,
- * whoever paid as the anonymous id is left without the extras until
- * «Restaurar» (as before P1; the gap stays open on that path, revD's H2).
+ * notePendingLink). The next cold start tries again, reading first. So
+ * does a linkUser before that (another auth event, a gift code's relink):
+ * R9-809 — it reads first too, and does not link if that read fails (it
+ * used to link WITHOUT reading, and with N whoever paid as the anonymous id
+ * was left without the extras until «Restaurar»: revD's H2).
  * With the SDK on another account there is no read: B cannot fire there, and
  * a logIn that fails is noted and retried before any purchase
  * (notePendingLink, settleSessionLink).

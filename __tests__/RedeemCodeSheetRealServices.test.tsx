@@ -713,3 +713,117 @@ describe('R9-135 P1 — el canje desde el arranque normal (P1 ya enlazo la cuent
     expect(rc.sdkOn()).toBe('ana');
   });
 });
+
+// R9-809 (S207; decidido por Victor el 2026-12-03: leer SIEMPRE antes de
+// enlazar) — el relink del canje es un linkUser. Con nada leido en el proceso
+// (las dos lecturas del arranque cayeron, P1 no enlazo) y el SDK en su
+// anonimo, ahora lee antes de enlazar, y si esa lectura cae NO enlaza. Lo que
+// recibe la hoja, de punta a punta: el canje no se pierde (el servidor lo
+// concedio a la cuenta) y hay camino de vuelta sin comprar.
+describe('R9-809 — el canje tras un arranque en que RevenueCat no contesto ninguna lectura', () => {
+  const ANON = '$RCAnonymousID:mock';
+  /** Arranque en frio con ana y las lecturas caidas: P1 no enlaza. */
+  async function coldStartWithReadsDown(rc: {sdkOn: () => string}) {
+    (
+      Purchases as unknown as {getAppUserID: jest.Mock}
+    ).getAppUserID.mockImplementation(async () => rc.sdkOn());
+    sdk.getCustomerInfo.mockImplementation(async () => {
+      throw {code: '10', message: 'network'};
+    });
+    __resetForTests();
+    __setApiKeyForTests('test-key');
+    setSessionAccount('ana');
+    await linkUser('ana');
+    sdk.logIn.mockClear();
+    await initialize();
+    expect(sdk.logIn).not.toHaveBeenCalled(); // CONTROL: P1 no enlazo
+    expect(rc.sdkOn()).toBe(ANON);
+  }
+  const readsUp = (rc: {sdkOn: () => string}, entitled: string[]) =>
+    sdk.getCustomerInfo.mockImplementation(async () =>
+      entitled.includes(rc.sdkOn()) ? active : inactive,
+    );
+
+  it('la red volvio: el relink LEE y despues enlaza a ana; «¡Código canjeado! Ya tienes todo…», los extras a la vista y la hoja se cierra', async () => {
+    const entitled: string[] = [];
+    const rc = customers(entitled);
+    await coldStartWithReadsDown(rc);
+    readsUp(rc, entitled);
+    serverRedeems();
+    const {view, onClose} = mountWithProbe();
+    await flush();
+    entitled.push('ana'); // el servidor le concede el entitlement a ana
+    const readsBefore = sdk.getCustomerInfo.mock.calls.length;
+    await submit(view);
+
+    expect(sdk.logIn.mock.calls).toEqual([['ana']]);
+    // Antes: el logIn salia sin ninguna lectura previa.
+    expect(
+      sdk.getCustomerInfo.mock.invocationCallOrder[readsBefore],
+    ).toBeLessThan(sdk.logIn.mock.invocationCallOrder[0]);
+    expect(premiumOnScreen(view)).toBe('true');
+    expect(mockToast.success).toHaveBeenCalledWith(es.redeemCode.successToast);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('la lectura del relink TAMBIEN cae: no enlaza, la hoja dice lo que sabe («…todavía no pudimos confirmar…») y sigue abierta con el codigo; «Canjear» otra vez con la red de vuelta enlaza por el 409 y los extras quedan a la vista', async () => {
+    const entitled: string[] = [];
+    const rc = customers(entitled);
+    await coldStartWithReadsDown(rc);
+    serverRedeems();
+    const {view, onClose} = mountWithProbe();
+    await flush();
+    entitled.push('ana');
+    await submit(view);
+
+    // Antes: el logIn salia sin leer y la hoja decia «¡Código canjeado!…».
+    // Igual que cuando el logIn mismo falla (R9-670): nada se pierde.
+    expect(sdk.logIn).not.toHaveBeenCalled();
+    expect(rc.sdkOn()).toBe(ANON);
+    expect(mockToast.info).toHaveBeenCalledWith(
+      es.redeemCode.notConfirmedToast,
+    );
+    expect(mockToast.success).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(codeInField(view)).toBe('ABCD-2345');
+    expect(premiumOnScreen(view)).toBe('false');
+
+    // El camino de vuelta, sin comprar: el mismo codigo otra vez.
+    readsUp(rc, entitled);
+    serverSaysAlreadyRedeemed();
+    fireEvent.press(view.getByLabelText(es.redeemCode.submitLabel));
+    await flush();
+
+    expect(sdk.logIn.mock.calls).toEqual([['ana']]);
+    expect(rc.sdkOn()).toBe('ana');
+    expect(premiumOnScreen(view)).toBe('true');
+    expect(mockToast.info).toHaveBeenLastCalledWith(
+      es.redeemCode.alreadyPremiumToast,
+    );
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('…y sin reintentar: el arranque en frio siguiente, con red, enlaza a ana (P1) y los extras del canje aparecen', async () => {
+    const entitled: string[] = [];
+    const rc = customers(entitled);
+    await coldStartWithReadsDown(rc);
+    serverRedeems();
+    const {view} = mountWithProbe();
+    await flush();
+    entitled.push('ana');
+    await submit(view);
+    expect(sdk.logIn).not.toHaveBeenCalled(); // CONTROL: sin enlazar
+    expect(getLastKnownEntitlement()).toBe(false);
+
+    readsUp(rc, entitled);
+    __resetForTests();
+    __setApiKeyForTests('test-key');
+    setSessionAccount('ana');
+    await linkUser('ana');
+    await initialize();
+
+    expect(sdk.logIn.mock.calls).toEqual([['ana']]);
+    expect(rc.sdkOn()).toBe('ana');
+    expect(getLastKnownEntitlement()).toBe(true);
+  });
+});
