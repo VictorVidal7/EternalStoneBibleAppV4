@@ -47,6 +47,7 @@ import {
   storeOwnerAccount,
 } from './localStoreOwner';
 import {LAST_ACCOUNT_KEY, lastAccountBelievesOwner} from './lastAccount';
+import {IntentLog, settleIntent, type WriteIntent} from './intents';
 import type {
   ConflictChoice,
   ConflictRecord,
@@ -221,6 +222,9 @@ function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
  */
 export const START_READ_TIMEOUT_MS = 10 * 1000;
 export const START_RETRY_BASE_DELAY_MS = 2 * 1000;
+/** R9-205 — how long a caller's local write waits for its intention (see
+ *  `SyncEngine.intend`): past it the edit goes on without one, as before. */
+export const INTENT_TIMEOUT_MS = 3 * 1000;
 export const START_RETRY_MAX_DELAY_MS = 60 * 1000;
 
 const CURSOR_STORAGE_PREFIX = '@sync_cursor_';
@@ -616,6 +620,11 @@ export class SyncEngine {
   /** Sprint 47 — periodic safety-net flush timer (see FLUSH_INTERVAL_MS). */
   private flushTimer: ReturnType<typeof setInterval> | null = null;
   private uid: string | null = null;
+  /** R9-205 — see `intend`. */
+  private intents = new IntentLog();
+  /** R9-205 — the intentions that passed their deadline and are not back
+   *  yet (see `intend`). */
+  private intentsLate = 0;
   /**
    * R9-711 — set by `dispose()` (its `SyncEngineProvider` unmounted: the
    * Activity is recreated and the app mounts again in the same JS process,
@@ -2023,6 +2032,9 @@ export class SyncEngine {
             perCollection.some(prefix => key.startsWith(prefix))),
       );
       if (keys.length > 0) await AsyncStorage.multiRemove(keys);
+      // R9-205 — and its intentions (see `intend`).
+      await this.intents.load();
+      await this.intents.dropUnless(intent => intent.uid !== uid);
     } catch (err) {
       logger.warn('SyncEngine: could not forget a deleted account', {
         component: 'SyncEngine',
@@ -2176,6 +2188,218 @@ export class SyncEngine {
   }
 
   /**
+   * R9-205 — a caller is about to write a row of the local store, and will
+   * queue it after (`queueWrite`, `queueDelete`). The row and the queue are
+   * two stores with two commits: a process that ended between them left the
+   * edit on this phone only, for good (nothing sends up a row with no entry:
+   * the bulk push runs once per account). Queued first, the payload would not
+   * be the row's (R9-102; the stamps the store gives), and a delete did not
+   * converge (S200). So the caller awaits this BEFORE its write: an intention
+   * goes to disk (the doc, the clock of the copy it has now, whether it is a
+   * delete; no payload), and leaves once the queue that holds the entry is on
+   * disk (`persistQueue`). One that outlives its process is settled by the
+   * next start of its account with the row itself (`resolveIntents`).
+   *
+   * Never throws, and never holds the edit past `INTENT_TIMEOUT_MS`: without
+   * its intention the write goes on as it did before. And only one edit
+   * waits that long: while the one that passed its deadline is not back, the
+   * next ones do not wait at all (AsyncStorage runs its calls in order, so
+   * theirs would not come back before). Nothing with no account to queue
+   * for, or with an owner that cannot be known (R9-664).
+   */
+  async intend(collection: string, id: string, deleted = false): Promise<void> {
+    if (this.isSuppressed(collection, id)) return;
+    if (this.intentsLate > 0) return;
+    const gate = {open: true};
+    const noted = this.noteIntent(collection, id, deleted, gate);
+    try {
+      await withDeadline(noted, INTENT_TIMEOUT_MS);
+    } catch (err) {
+      // A late one would wait for a write already queued.
+      gate.open = false;
+      if (err instanceof Error && err.name === DEADLINE_ERROR_NAME) {
+        this.intentsLate += 1;
+        void noted
+          .catch(() => undefined)
+          .finally(() => {
+            this.intentsLate -= 1;
+          });
+      }
+      logger.warn('SyncEngine: a write goes on without its intention', {
+        component: 'SyncEngine',
+        collection,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  private async noteIntent(
+    collection: string,
+    id: string,
+    deleted: boolean,
+    gate: {open: boolean},
+  ): Promise<void> {
+    // R9-761 — with the write that follows (see `forwardWrites`): to the
+    // engine that writes the queue, or nowhere when this one keeps the write
+    // in memory (it writes no queue to remove the intention with).
+    const writer = this.queueWriter();
+    if (writer) {
+      if (writer.disposed || (this.uid !== null && this.uid !== writer.uid)) {
+        return;
+      }
+      return writer.noteIntent(collection, id, deleted, gate);
+    }
+    // Nothing with no account to queue for: nothing is read either, as
+    // before (the write that follows is not queued).
+    const uid = this.uid ?? (await this.loadStoreOwner());
+    if (!uid || uid === HELD_WRITES_ACCOUNT) return;
+    // The queue on disk first, as the write that follows asks (`queueFor`):
+    // from that read on this engine is the one that writes both keys.
+    await this.hydrateQueue();
+    let before: number | null | undefined;
+    const adapter = this.adapters.get(collection);
+    if (adapter) {
+      try {
+        const local = await adapter.getLocal(id);
+        before = local ? updatedAtOf(local) : null;
+      } catch {
+        // Unknown: the row decides alone (see `settleIntent`).
+      }
+    }
+    if (!gate.open || this.queueWriter() !== null) return;
+    await this.intents.add({
+      uid,
+      collection,
+      id,
+      deleted,
+      before,
+      at: Date.now(),
+    });
+  }
+
+  /**
+   * R9-205 — `uid` starts, and `adapter`'s listener is about to attach: the
+   * intentions of this account for its collection that outlived their
+   * process are settled with the row (`settleIntent`), and the entry the
+   * queue is missing joins it as the caller's would have: the row as it is
+   * now, or a tombstone with the clock of the intention. Before the listener,
+   * so the entry is there when the cloud's copy arrives, as an edit made
+   * offline is. An intention of another account is dropped, never settled:
+   * the local store is this account's from here on (`localStoreOwner`), and
+   * the row it would read is no longer that account's to send. One whose row
+   * could not be read waits for the next start. Never throws, and never
+   * holds the attach past the deadline of a read of the start.
+   */
+  private resolveIntents(
+    adapter: AnyAdapter,
+    uid: string,
+  ): Promise<void> | null {
+    // The common start: nothing awaited (the turns of the attach as before).
+    if (this.intents.none()) return null;
+    const run = {on: true};
+    return withDeadline(
+      this.settleIntents(adapter, uid, run),
+      START_READ_TIMEOUT_MS,
+    ).catch(err => {
+      run.on = false;
+      logger.warn('SyncEngine: could not settle the write intentions', {
+        component: 'SyncEngine',
+        collection: adapter.collection,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    });
+  }
+
+  private async settleIntents(
+    adapter: AnyAdapter,
+    uid: string,
+    run: {on: boolean},
+  ): Promise<void> {
+    await this.intents.load();
+    if (this.intents.all().length === 0) return;
+    // The queue and the marks first, as `readAtStart` reads them: an adapter
+    // registered while the start still reads attaches before they are back,
+    // and the entry made here asks both (what the queue already holds; whose
+    // the local copy is, R9-663).
+    await this.hydrateQueue();
+    if (this.uid === uid && this.marksUid !== uid) await this.loadMarks(uid);
+    if (this.uid !== uid || !run.on || this.queueWriter() !== null) return;
+    await this.intents.dropUnless(intent => intent.uid === uid);
+    const settled: WriteIntent[] = [];
+    for (const intent of this.intents.all()) {
+      // One with a write still on its way is this process's: its caller
+      // queues it.
+      if (intent.collection !== adapter.collection || intent.live) continue;
+      let local: SyncEntity<unknown> | null;
+      try {
+        local = await adapter.getLocal(intent.id);
+      } catch {
+        continue;
+      }
+      if (
+        this.uid !== uid ||
+        !run.on ||
+        this.intents.get(uid, intent.collection, intent.id) !== intent ||
+        intent.live
+      ) {
+        continue;
+      }
+      const queued = this.queue.find(
+        q =>
+          q.uid === uid &&
+          q.collection === intent.collection &&
+          q.id === intent.id,
+      );
+      // R9-663 — a row with the clock of its mark is the other device's copy,
+      // applied here: the process ended before the intention heard of it
+      // (`rebaseIntent`), and sent up it went as this device's.
+      const theirs =
+        local !== null &&
+        this.theirsApplied.get(suppressKey(intent.collection, intent.id)) ===
+          updatedAtOf(local);
+      const missing = theirs ? null : settleIntent(intent, local, queued);
+      if (missing === null) {
+        settled.push(intent);
+        continue;
+      }
+      // Its entry joins the queue: the intention leaves with that write of
+      // the queue, as any other (`persistQueue`).
+      intent.pending = 1;
+      this.enqueue(
+        intent.collection,
+        intent.id,
+        missing === 'write' && local
+          ? writeEntity(local)
+          : {updatedAt: intent.at, deleted: true, deletedAt: intent.at},
+      );
+    }
+    for (const intent of settled) intent.pending = 0;
+    await this.intents.forget(settled);
+  }
+
+  /**
+   * R9-205 — a copy of the cloud was applied over a doc with an intention
+   * waiting (its write failed, or has not landed yet): the row is the cloud's
+   * now, and the intention compares with that copy from here on. Left as it
+   * was, the next start took the cloud's copy for the edit that never went
+   * up, and sent it back as this device's.
+   */
+  private rebaseIntent(collection: string, id: string): Promise<void> | null {
+    const uid = this.uid;
+    const intent = uid ? this.intents.get(uid, collection, id) : undefined;
+    const adapter = this.adapters.get(collection);
+    if (!intent || !adapter) return null;
+    return (async () => {
+      try {
+        const local = await adapter.getLocal(id);
+        await this.intents.rebase(intent, local ? updatedAtOf(local) : null);
+      } catch {
+        // The row could not be read: the intention stays as it was.
+      }
+    })();
+  }
+
+  /**
    * Wrap an adapter mutation of ONE doc so the engine knows to ignore any
    * `queueWrite`/`queueDelete` for that same doc the adapter triggers as a
    * side effect. Used internally by applyRemoteChange so a remote pull
@@ -2193,13 +2417,20 @@ export class SyncEngine {
       this.queueTouched.add(`${this.uid}\u0000${key}`);
     }
     this.suppressedDocs.set(key, (this.suppressedDocs.get(key) ?? 0) + 1);
+    let result: T;
     try {
-      return await fn();
+      result = await fn();
     } finally {
       const depth = (this.suppressedDocs.get(key) ?? 1) - 1;
       if (depth > 0) this.suppressedDocs.set(key, depth);
       else this.suppressedDocs.delete(key);
     }
+    // R9-205 — see `rebaseIntent`. Past the suppression (an edit of the doc
+    // made meanwhile is the user's), and with no intention of the doc
+    // nothing is awaited.
+    const rebased = this.rebaseIntent(collection, id);
+    if (rebased) await rebased;
+    return result;
   }
 
   private isSuppressed(collection: string, id: string): boolean {
@@ -2682,6 +2913,8 @@ export class SyncEngine {
     }
     const session = this.flushSession;
     const drops = this.queueDrops;
+    // R9-205 — the intentions whose entry is in this write (see `intend`).
+    const covered = this.intents.covered();
     try {
       // Removing an emptied set needs no care: it only ever loses stamps
       // nothing needs any more.
@@ -2692,6 +2925,7 @@ export class SyncEngine {
           : Promise.resolve(),
       ]);
       const wroteQueue = pairs.some(([key]) => key === QUEUE_STORAGE_KEY);
+      if (wroteQueue && covered.length > 0) void this.intents.forget(covered);
       // S198 (R9-595) — see `queueDrops`. Only this session's.
       if (wroteQueue && session === this.flushSession) {
         this.queueDropsOnDisk = Math.max(this.queueDropsOnDisk, drops);
@@ -2876,6 +3110,8 @@ export class SyncEngine {
   }
 
   private upsertQueueEntry(entry: PendingWrite): void {
+    // R9-205 — see `intend`.
+    this.intents.noteQueued(entry.uid, entry.collection, entry.id);
     // R9-22 — the dedupe key includes the uid. Two accounts on one phone can
     // legitimately hold a pending write for the SAME (collection, id): the
     // memoryCards id is the verseKey and the highlights id is the verseId,
@@ -3026,6 +3262,9 @@ export class SyncEngine {
       adapter.collection,
       uidAtAttach,
     );
+    // R9-205 — before a copy of the cloud can change a row (see `intend`).
+    const settling = this.resolveIntents(adapter, uidAtAttach);
+    if (settling) await settling;
     // stop() (sign-out/deleteAccount, or a uid change) can land while the
     // AsyncStorage reads above are in flight. Attaching anyway would put a
     // live listener into `unsubs` for an engine that's supposed to be
