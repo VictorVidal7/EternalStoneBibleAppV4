@@ -42,6 +42,11 @@ import {
 import {useReaderPreferences} from '../../context/ReaderPreferencesContext';
 import {resolveTypeface, immersiveLineHeight} from '../../lib/reader/typefaces';
 import {immersiveHighContrastColors} from '../../lib/reading/immersiveTheme';
+import {
+  getRedLetterSpans,
+  hasRedLetterData,
+} from '../../lib/reading/redLetterText';
+import {resolveReaderTheme} from '../../styles/readerThemes';
 import {focusTrapProps, a11yHiddenProps} from '../../lib/a11y/focusTrap';
 import {hitSlopToMinTarget} from '../../lib/a11y/touchTarget';
 import {useScreenReaderListener} from '../../hooks/useScreenReaderListener';
@@ -570,6 +575,54 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
     currentVerse,
   ]);
 
+  // R9-804 — the words of Jesus, as the reader paints them: «Palabras de
+  // Cristo» on and a version with red-letter data (no premium gate, as the
+  // reader). The text on screen is always the selected version's (the host's
+  // verses, or a chapter the advancer loaded in it). The ink is the reader's
+  // red for a DARK surface, the one this surface always is (its body ink is
+  // the dark-surface `#f1f5f9`); under High Contrast, that palette's own red.
+  // The theme's light-surface reds (paper, sepia…) reach 3:1 on none of the
+  // 64 gradient centres; this one on 34. The lit word keeps its gold.
+  const redLetterSpans =
+    readerPrefs.redLetterWords &&
+    currentVerse &&
+    hasRedLetterData(selectedVersion.id)
+      ? getRedLetterSpans(
+          selectedVersion.id,
+          currentVerse.bookNumber,
+          currentVerse.chapter,
+          currentVerse.verse,
+        )
+      : undefined;
+  const redLetterInk = resolveReaderTheme(
+    colors,
+    isHighContrast ? 'high-contrast' : 'system',
+    true,
+  ).redLetter;
+  // `currentVerse.text` from `from` to `to`, cut wherever a red-letter span
+  // starts or ends, each red piece in `redLetterInk` (color only: no glyph
+  // advance changes, Sprint 80). No spans: the plain slice, as before.
+  const paintVerse = (from: number, to: number): React.ReactNode => {
+    const text = currentVerse.text;
+    if (!redLetterSpans?.length) return text.slice(from, to);
+    const cuts = new Set([from, to]);
+    for (const [s, e] of redLetterSpans) {
+      if (s > from && s < to) cuts.add(s);
+      if (e > from && e < to) cuts.add(e);
+    }
+    const at = [...cuts].sort((a, b) => a - b);
+    return at.slice(0, -1).map((start, i) => {
+      const piece = text.slice(start, at[i + 1]);
+      return redLetterSpans.some(([s, e]) => s <= start && start < e) ? (
+        <Text key={start} style={{color: redLetterInk}}>
+          {piece}
+        </Text>
+      ) : (
+        piece
+      );
+    });
+  };
+
   // Auto-hide controls after 3 seconds — but NOT while a screen reader is on:
   // the Close button lives in this overlay, so hiding it would trap an SR user
   // inside the focus-trapped surface with no reachable way out.
@@ -845,9 +898,11 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
                 textShadowColor: 'rgba(0,0,0,0.5)',
               },
             ]}>
+            {/* R9-804 — the words of Jesus in red around the lit word (cut
+                by `paintVerse`); the lit word itself keeps its gold. */}
             {karaokeWord ? (
               <>
-                {currentVerse.text.slice(0, karaokeWord.start)}
+                {paintVerse(0, karaokeWord.start)}
                 <Text
                   style={{
                     color: isHighContrast ? hcColors.accent : '#fbbf24',
@@ -856,10 +911,10 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({
                   }}>
                   {currentVerse.text.slice(karaokeWord.start, karaokeWord.end)}
                 </Text>
-                {currentVerse.text.slice(karaokeWord.end)}
+                {paintVerse(karaokeWord.end, currentVerse.text.length)}
               </>
             ) : (
-              currentVerse.text
+              paintVerse(0, currentVerse.text.length)
             )}
           </Text>
 
