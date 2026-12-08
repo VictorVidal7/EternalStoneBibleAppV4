@@ -581,6 +581,10 @@ aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero el d
   - **Licencias (`R9-753`, si Victor elige A o B):** que el APK release lleve los dos módulos (build nativo).
     (Victor eligió la C en la 200: ver abajo.)
 
+## De la sesión 208 (la ola 13 chica)
+
+Nada nuevo: solo pruebas y comentarios (`detail/S208-ola13.md` §5).
+
 ## De la sesión 207 (la ola 12)
 
 Detalle: `detail/S207-ola12.md` §5. En el aparato falta:

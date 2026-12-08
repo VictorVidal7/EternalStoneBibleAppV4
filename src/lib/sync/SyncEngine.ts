@@ -2285,7 +2285,14 @@ export class SyncEngine {
     try {
       await withDeadline(noted, INTENT_TIMEOUT_MS);
     } catch (err) {
-      // A late one would wait for a write already queued.
+      // A late one would wait for a write already queued: closed, the gate
+      // keeps `noteIntent` from adding it. Not once it is in
+      // `IntentLog.add`: the first read of the intentions in this process
+      // (`load`) is awaited in there, and one back after the deadline still
+      // writes it, after the write it names was queued. Made in this
+      // process (`live`), it stays on disk through it, its starts included;
+      // the start of its account in a later process settles it with the
+      // row, as an edit made offline: the row is queued again (R9-842).
       gate.open = false;
       if (err instanceof Error && err.name === DEADLINE_ERROR_NAME) {
         this.intentsLate += 1;
@@ -2364,7 +2371,11 @@ export class SyncEngine {
     adapter: AnyAdapter,
     uid: string,
   ): Promise<void> | null {
-    // The common start: nothing awaited (the turns of the attach as before).
+    // Nothing awaited once this process read the key and found none (the
+    // turns of the attach as before). Until that read is back, every attach
+    // awaits it (`settleIntents`, `IntentLog.load`; one that failed is asked
+    // again by the next), up to the deadline below: a read that hangs holds
+    // the listener that long (R9-842).
     if (this.intents.none()) return null;
     const run = {on: true};
     return withDeadline(

@@ -18712,6 +18712,11 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   en la unión, rojas con su mutación): `_scratch/S207-sondas/revM3-pruebas.test.ts.txt`; falta pasarlas por
   prettier, eslint y tsc y commitearlas.
   - `src/lib/offering/offeringService.ts:876`, `:881`, `:1158`.
+  - **✅ ARREGLADO en la sesión 208** (carril d1: `41e4b061`; merge `27c6a32e` en `fix/s208-ola13`): T1 a T4 de
+    revM3, en `offeringService.test.ts` (describe «R9-836 — las guardas de retryUnreadLink» dentro de R9-809, y «T4
+    (R9-836)» en R9-813). Cada una cae con su mutación, reaplicada sobre la producción actual: Y1 tumba T3, Y2 tumba
+    T1 y T2, Y3 tumba T1, Z1 tumba T4. Sin mutación, 331/331. La producción no cambia. Salidas:
+    `_scratch/S208-sondas/d1-mut-*.out.txt`. Detalle: `detail/S208-ola13.md`.
 
 - **`R9-837` (S207, revisores revM2 y revM3 / dinero, comentarios falsos — P3) — 🐛 cuatro comentarios dicen otra
   cosa que el código:** el docstring de `linkUser` (~:639, «says «not confirmed» … until then»: el reintento dice «ya
@@ -18719,6 +18724,10 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   unión (`:793`, `:1141`: tras `R9-813` solo cuenta la respuesta del mismo cliente); `giftCodeService.ts:236-241` y
   `:249` («initialize() logs in only to retry a pending link», «near-guaranteed retry»: falso desde P1). Por lectura.
   - `src/lib/offering/offeringService.ts`, `src/lib/offering/giftCodeService.ts`.
+  - **✅ ARREGLADO en la sesión 208** (carril d1: `2f8d30aa`; merge `27c6a32e`): los comentarios de `linkUser`,
+    `settleSessionLink`, B2 (los dos sitios, con `sdkCustomerExtrasAnswers`) y el re-link de `redeemGiftCode` dicen
+    lo que el código hace hoy. Solo comentarios: transpilados sin ellos, los dos archivos son idénticos a
+    `a6d9733f` (`_scratch/S208-sondas/d1-solo-comentarios.cjs.txt`).
 
 - **`R9-838` (S207, revisor revS / sync, faltan pruebas de `R9-810` — P3) — 🐛 tres piezas de `fa5b8419` sin
   prueba: la guarda que ASIENTA con copia local (`return local !== null` → `return false` pasa todo: rJ), la guarda
@@ -18726,6 +18735,10 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   (revS, las tres mutaciones viven). Sin pérdida de datos: rJ retendría y la copia vuelve; m5 y sS piden el mismo
   reloj del mismo doc en dos cuentas.
   - `src/lib/sync/SyncEngine.ts` (`applyRemoteChangeNow`, `queueFor`, `stop()`).
+  - **✅ ARREGLADO en la sesión 208** (carril d2: `e229c883`; merge `e7d45542`): bloque «R9-838» de
+    `s207-r9-810-copia-editada.test.ts`, una prueba por pieza. rJ: el doc queda retenido en vez de vacío. m5: la
+    entrada de la cuenta A lleva `over` con el reloj de N1. sS: la de la cuenta B, igual. Cada una cae sola con su
+    mutación; sin mutación, 30/30. La producción no cambia. Visto al escribir m5: `R9-846`.
 
 - **`R9-839` (S207, revisor revS2 / sync, la edición rescatada de una intención no lleva `over` — P3) — 🐛 edición E
   sobre una copia N2 del otro; muerte antes de la cola; al reiniciar, la entrada rescatada (`R9-205`) sale sin
@@ -18746,6 +18759,10 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   unida olvida el borrado pedido) y cada una reabre `R9-205`.** MEDIDO (revS2, Md, Mh, Mi). Las pruebas M1 a M3
   están escritas: `_scratch/S207-sondas/revS2-sondaM.body.txt`.
   - `src/lib/sync/intents.ts:182`, `:183` y `:223`.
+  - **✅ ARREGLADO en la sesión 208** (carril d2: `c7ede939`; merge `e7d45542`): M1 a M3 de revS2, bloque «R9-841» de
+    `s207-r9-205-intencion-motor.test.ts`. Md tumba M1 (sube L2, no L3); Mh tumba M2 y M3; Mi tumba M3 (queda
+    «escribir», sin lápida). Sin mutación, 33/33. M4 de la sonda no entró: no detecta ninguna mutación. La producción
+    no cambia.
 
 - **`R9-842` (S207, revisor revS2 / sync, la primera lectura de las intenciones pasado el tope — P3) — 🐛 si la
   primera lectura de `@sync_intents_v1` vuelve pasados los 3 s del tope, la intención llega a disco después de
@@ -18753,6 +18770,11 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   Dos comentarios no se cumplen: `SyncEngine.ts:2288` (ese camino) y `:2367` («nothing awaited»: el primer attach de
   cada proceso espera esa lectura; colgada, el listener no engancha, sonda L).
   - `src/lib/sync/SyncEngine.ts:2339-2340`, `:2367`; `src/lib/sync/intents.ts:173`.
+  - **✅ ARREGLADO EN PARTE en la sesión 208** (carril d2: `aff8e0a1`; merge `e7d45542`): los dos comentarios (el
+    `catch` de `intend` y `resolveIntents`) dicen lo que el código hace hoy, re-medido en la base con las sondas Ha,
+    Hb y L (`_scratch/S208-sondas/d2-sonda*-base.out.txt`). Solo comentarios. Sigue abierta la conducta: la intención
+    que llega a disco pasado el tope queda huérfana (se resuelve como una edición sin red) y una lectura colgada
+    retiene el listener hasta el tope. Sin decisión todavía; `intents.ts:173` no se tocó.
 
 - **`R9-843` (S207, revisor revS2 / sync, el orden de los toques con el disco colgado — P3) — 🐛 con un disco que
   tarda más de 3 s, los toques 1 (t=0) y 2 (t=0,2 s) esperan y el 3 (t=3 s) no: el `intend` del 3 vuelve antes que
@@ -18770,6 +18792,13 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   suena al frente sin un toque nuevo.** MEDIDO en el aparato (emu2, `S207-sondas-emu2/r824-rafaga1.*`: pedido a los
   18,065 s, corrió a los 28,653 s, al volver). Fuera no suena nada. No pierde datos.
   - El lector (`app/(tabs)/verse/[book]/[chapter].tsx`), el arranque del audio con retardo.
+
+- **`R9-846` (S208, autor d2 / sync, `queueFor` borra la marca de la sesión con una entrada de otra cuenta — P3) — 🐛
+  `queueFor` borra `theirsApplied` y `marksSeen` del doc aunque la entrada sea de otra cuenta; solo la lectura de la
+  marca mira `uid === this.uid`.** Por lectura (d2, al escribir la prueba m5 de `R9-838`), sin medir. Mismo caso
+  raro que m5: una escritura que espera al dueño mientras cambia la sesión. Efecto posible: la cuenta en sesión
+  pierde la marca de una copia del otro y la decide otra vez.
+  - `src/lib/sync/SyncEngine.ts`, `queueFor`.
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,

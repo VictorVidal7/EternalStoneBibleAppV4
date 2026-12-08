@@ -552,6 +552,7 @@ import {
   unsettledStorageKey,
 } from '../src/lib/sync/SyncEngine';
 import {__resetFirestoreCacheForTests} from '../src/lib/sync/firestore';
+import {STORE_CLAIM_KEY} from '../src/lib/sync/localStoreOwner';
 import {__resetNetInfoCacheForTests} from '../src/lib/sync/netinfo';
 import {logger} from '../src/lib/utils/logger';
 import type {
@@ -1426,6 +1427,145 @@ describe('R9-810 / R9-811 — la copia del otro sobre la que se edito, entregada
         nube: rel(N1),
         retenidos: {'doc-c': N1.updatedAt},
       });
+    });
+  });
+
+  // R9-838 — las tres piezas de `fa5b8419` que ninguna prueba veía (revS,
+  // S207: las mutaciones rJ, m5 y sS vivían).
+  describe('R9-838 — las piezas de R9-810 sin prueba', () => {
+    /** Una cuenta con su cursor, y N0 en la nube (sin `enLaNube`, nada:
+     *  ninguna entrega de doc-c); nada de la primera subida. */
+    async function cuenta(uid: string, N0: Data, enLaNube = true) {
+      await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+      await AsyncStorage.setItem(
+        cursorStorageKey('test', uid),
+        String(N0.updatedAt),
+      );
+      if (enLaNube) write(uid, N0);
+      else coll(uid);
+    }
+    /** Lo que la cola de disco tiene de `doc-c`: cuenta, copia y `over`. */
+    const docEnDisco = async () =>
+      (await colaEnDisco())
+        .filter(e => e.id === 'doc-c')
+        .map(e => [e.uid, rel(e.data as Data), e.over]);
+
+    it('con copia local, la entrega de la copia editada se ASIENTA (no queda retenida): fila E', async () => {
+      const uid = 'uid-838-asienta';
+      const {p1, N1, tW} = await hastaMorir(uid, {adelanto: 0, hueco: 10_000});
+      const W = `W@+${tW - T0}`;
+      const p2 = await arrancar(uid, p1);
+      // CONTROL: la cache entregó N1 y se ignoró (R9-810).
+      expect(await foto(uid, p2)).toEqual({
+        conflictos: [],
+        local: W,
+        cola: [W],
+        subidas: [],
+        nube: rel(N1),
+      });
+      // La copia local es la edición: nada que esperar de N1. Retenida
+      // (como con un borrado en cola), cada enganche la volvería a leer.
+      expect(await retenidos(uid)).toEqual({});
+    });
+
+    it('una escritura que espera al dueño y sale cuando ya es OTRA la sesión no toma el reloj de la copia que esa sesión aplicó', async () => {
+      const A = 'uid-838-cuenta-a';
+      const B = 'uid-838-cuenta-b';
+      const N0 = {value: 'N0', updatedAt: T0 - 10 * 60_000};
+      await cuenta(A, N0);
+      await cuenta(B, N0);
+      const p = proceso(new Map([['doc-c', N0]]));
+      // La lectura del dueño de la tienda queda en vuelo: una escritura sin
+      // sesión espera en la cadena del dueño, y las siguientes detrás.
+      const getItem = AsyncStorage.getItem as unknown as jest.Mock;
+      const real = getItem.getMockImplementation()!;
+      let soltar: () => void = () => undefined;
+      const retenida = new Promise<void>(r => {
+        soltar = r;
+      });
+      getItem.mockImplementation(async (key: string, ...rest: unknown[]) => {
+        if (key === STORE_CLAIM_KEY) await retenida;
+        return (real as (...a: unknown[]) => unknown)(key, ...rest);
+      });
+      try {
+        const X = {value: 'X', updatedAt: T0};
+        p.engine.queueWrite('test', 'otro', X);
+        await settle();
+        // La sesión de A arranca; su edición de doc-c espera detrás.
+        await p.engine.start(A);
+        await settle();
+        ahora = T0 + PATCH;
+        const W = {value: 'W', updatedAt: ahora};
+        p.localStore.set('doc-c', W);
+        p.engine.queueWrite('test', 'doc-c', W);
+        await settle();
+        // A sale y entra B, que aplica N1 del otro aparato.
+        p.engine.stop();
+        await settle();
+        await p.engine.start(B);
+        await settle();
+        meta(B, false);
+        await settle();
+        ahora += 1_000;
+        const N1 = {value: 'N1', updatedAt: ahora + 120_000};
+        write(B, N1);
+        await settle();
+        // CONTROL: B aplicó N1 (su marca, vista en esta sesión).
+        expect(rel(p.localStore.get('doc-c'))).toBe(rel(N1));
+        red(false);
+        meta(B, true);
+        await settle();
+        soltar();
+        await settle();
+        // La edición de A entra a la cola, de A, sin el reloj de N1: las
+        // marcas en memoria son de B.
+        expect(await docEnDisco()).toEqual([[A, rel(W), undefined]]);
+      } finally {
+        soltar();
+        getItem.mockImplementation(real);
+      }
+    });
+
+    it('stop() olvida las copias vistas: la sesión siguiente, con la marca de ese mismo reloj en disco y la copia sin ver, edita sin `over`', async () => {
+      const A = 'uid-838-visto-a';
+      const B = 'uid-838-visto-b';
+      const N0 = {value: 'N0', updatedAt: T0 - 10 * 60_000};
+      await cuenta(A, N0);
+      // Sin doc-c en la nube de B: una entrega suya con la copia local igual
+      // a la marca la daría por vista, con razón.
+      await cuenta(B, N0, false);
+      ahora = T0 + PATCH;
+      const N1 = {value: 'N1', updatedAt: ahora};
+      // B tiene en disco la marca de una copia con el MISMO reloj del mismo
+      // doc (lo improbable que pide esta pieza).
+      await AsyncStorage.setItem(
+        `@sync_marks:${B}`,
+        JSON.stringify({theirs: {'test\u0000doc-c': N1.updatedAt}, acked: {}}),
+      );
+      const p = proceso(new Map([['doc-c', N0]]));
+      await p.engine.start(A);
+      await settle();
+      meta(A, false);
+      await settle();
+      write(A, N1);
+      await settle();
+      // CONTROL: A aplicó N1 (y la vio).
+      expect(rel(p.localStore.get('doc-c'))).toBe(rel(N1));
+      // El mismo motor: A sale y entra B, que no recibe doc-c.
+      p.engine.stop();
+      await settle();
+      await p.engine.start(B);
+      await settle();
+      red(false);
+      meta(B, true);
+      await settle();
+      ahora += 5_000;
+      const W = {value: 'W', updatedAt: ahora};
+      p.localStore.set('doc-c', W);
+      p.engine.queueWrite('test', 'doc-c', W);
+      await settle();
+      // Lo visto en la sesión de A no cuenta para B.
+      expect(await docEnDisco()).toEqual([[B, rel(W), undefined]]);
     });
   });
 });

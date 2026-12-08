@@ -330,8 +330,12 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     `R9-205`, `R9-503`, `R9-738`, `R9-804` (en el aparato, 9 de 9), `R9-809` (con la variante: la venta sin leer ni
     enlazar se niega sin cobrar, §8), `R9-810`, `R9-811`, `R9-813`, `R9-823` y `R9-824` (en el aparato, 4 de 4);
     aceptados `R9-812`, `R9-520` y `R9-764`; `R9-825` EN PARTE. Nuevos `R9-826` a `R9-845` (P3; `R9-827` ya cerrado). **P1 + P2
-    = 2** (`R9-126`, `R9-136`); 36 abiertos de 845. En `fix/s207-ola12`; el merge y el push, con el OK de Victor. **Sigue
-    la 208** (`_scratch/S208-PROMPT.md`).
+    = 2** (`R9-126`, `R9-136`); 36 abiertos de 845. En `main` (`f6912c80`, CI verde). ~~**Sigue la 208**~~.
+19. ~~**La 208: la ola 13 chica**~~ Hecha (`detail/S208-ola13.md`; 2026-12-07): dos agentes Opus (dinero y sync), solo
+    pruebas y comentarios. **Cierran** `R9-836`, `R9-837`, `R9-838` y `R9-841`; `R9-842` EN PARTE (los comentarios; la
+    conducta sigue abierta). Nuevo `R9-846` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 33 abiertos de 846. En
+    `fix/s208-ola13` (`validate` verde, 655 suites, 8442 pruebas); el merge y el push, con el OK de Victor. **Sigue la
+    209** (`_scratch/S209-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
