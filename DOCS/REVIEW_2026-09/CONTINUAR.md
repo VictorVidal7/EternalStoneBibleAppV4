@@ -352,7 +352,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     y uno de dinero; uno Opus de audio) y cinco revisores, cada uno con su ronda 2. **Cierran** `R9-843` (Victor:
     arreglar), `R9-852`, `R9-853`, `R9-854` y `R9-855`; `R9-857` EN PARTE (la (a)). Nuevos `R9-859` a `R9-871`
     (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 34 abiertos de 871. La conducta de dinero nueva y lo decidido por el
-    orquestador, en la §8. En `fix/s211-ola16` (`validate` verde); el merge y el push, con el OK de Victor.
+    orquestador, en la §8. En `fix/s211-ola16` (`validate` verde, 666 suites, 8595 pruebas); el merge y el push, con el OK de Victor.
     **Sigue la 212** (`_scratch/S212-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
