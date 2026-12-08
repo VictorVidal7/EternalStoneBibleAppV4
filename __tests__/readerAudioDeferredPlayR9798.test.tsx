@@ -725,4 +725,57 @@ describe('R9-845 — «Escuchar», then the app leaves before the deferred play'
     expect(miniLabel(r)).toBe('play');
     r.unmount();
   });
+
+  // R9-850 (S210, d5a) — the relocated re-sync awaits the other chapter
+  // before it defers the play: a HOME during that load must count too.
+  // Android freezes the JS timers with the host, the background pause's
+  // 40 ms settle included: here it is held until 'active' clears it.
+  it('HOME while the relocated re-sync loads the other chapter, back: silent', async () => {
+    const {r, old} = await playingAt(26);
+    const original = mockGetChapter.getMockImplementation()!;
+    let release: () => void = () => undefined;
+    mockGetChapter.mockImplementation(async (b, c, v) => {
+      if (c === 14 && v === 'WEB') {
+        await new Promise<void>(res => (release = res));
+      }
+      return original(b, c, v);
+    });
+    mockState.version = WEB;
+    const loadsWeb14 = () =>
+      mockGetChapter.mock.calls.some(([, c, v]) => c === 14 && v === 'WEB');
+    for (let i = 0; i < 200 && !loadsWeb14(); i++) {
+      await act(async () => {
+        r.rerender(tree());
+        await new Promise(res => realSetTimeout(res, 2));
+      });
+    }
+    expect(loadsWeb14()).toBe(true);
+    expect(deferred.size).toBe(0);
+
+    const timer = global.setTimeout as unknown as jest.Mock;
+    const unfrozen = timer.getMockImplementation()!;
+    timer.mockImplementation(
+      (fn: () => void, ms?: number, ...rest: unknown[]) =>
+        ms === 40 ? 800001 : unfrozen(fn, ms, ...rest),
+    );
+    sendAppState('background');
+    await act(async () => release());
+    expect(deferred.size).toBe(1);
+    expect(engine!.state.contentVersionId).toBe('WEB');
+    sendAppState('active');
+    timer.mockImplementation(unfrozen);
+    mockGetChapter.mockImplementation(original);
+    act(() => old.onStopped());
+    await settle(r);
+    await runDeferred();
+    await settle(r);
+
+    expect(spoken()).toEqual([]);
+    expect(engineAt()).toBe('14:25');
+    expect(miniLabel(r)).toBe('play');
+    pressMini(r);
+    await wait(20);
+    expect(spoken()).toEqual(['web 14:25']);
+    r.unmount();
+  });
 });
