@@ -757,7 +757,10 @@ export async function isBillingAvailable(): Promise<boolean> {
  * deadline (`'error'` every 30 s). When the deadline runs out, no logIn is
  * asked (it is not known whether there is something to read first) and
  * nothing is charged: the link in flight settles `false`, so a purchase or
- * a «Restaurar» that waited for it ends as `'error'` without the store, and
+ * a «Restaurar» that waited for it ends as `'error'` without the store,
+ * while that account is still in session (if it signed out meanwhile, what
+ * waited goes to the store as with nobody in session, for the customer the
+ * SDK is on: the rule of settleSessionLink, measured in a probe), and
  * the same notice as for a failed read is left (unreadLinkUid). While the
  * SDK stays silent, the next purchase is refused at once, with no read, no
  * logIn and no store (retryUnreadLink); once it says, however late, the
@@ -796,9 +799,10 @@ export async function linkUser(uid: string | null): Promise<void> {
   // no logIn is asked: a restore calls the store as before; a purchase, if
   // the read failed, reads and links first (retryUnreadLink). Except when
   // the SDK did not say in time whether it started anonymous (R9-835):
-  // `false`, and what waited ends without the store. With something
-  // read, or a logIn answered, nothing is awaited before requestLogIn: the
-  // logIn goes out in this same turn.
+  // `false`, and what waited ends without the store while this account is
+  // still in session (if it left meanwhile, the store is called as with
+  // nobody in session). With something read, or a logIn answered, nothing
+  // is awaited before requestLogIn: the logIn goes out in this same turn.
   // Only the last link in flight is waited for (linkInFlight), and this one
   // can end with no logIn of its own while an earlier one of this account is
   // still reading or has its logIn out (two auth events, and only this
@@ -811,7 +815,8 @@ export async function linkUser(uid: string | null): Promise<void> {
         const anonymous = await startedAnonymousInTime();
         if (anonymous === null) {
           // R9-835 — the SDK did not say in time: no logIn, and `false`,
-          // so whatever waited for this link ends without the store.
+          // so whatever waited for this link ends without the store, while
+          // this account is still in session (settleSessionLink).
           if (sessionUid === uid) unreadLinkUid = uid;
           return false;
         }
