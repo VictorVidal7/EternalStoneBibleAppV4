@@ -39,6 +39,7 @@ import {staticColors} from '../../../styles/designTokens';
 import {focusTrapProps} from '@lib/a11y/focusTrap';
 import {getBookByName} from '@/constants/bible';
 import {useAudioPlayer} from '../context/AudioPlayerContext';
+import {useAppBackgroundCount} from '../hooks/useAppBackgroundCount';
 import {toAudioVerses} from '../lib/immersiveAudio';
 import {verseIndexForNumber} from '../lib/coldStartRestore';
 import {relocatedVerse} from '../lib/verseRelocations';
@@ -187,6 +188,7 @@ export const AudioQueueSheet: React.FC<AudioQueueSheetProps> = ({
     setQueueShuffle,
     setQueueRepeat,
   } = useAudioPlayer();
+  const backgroundCount = useAppBackgroundCount();
   const tQueue = t.audio.queue;
   // Book/chapter titles in the queue follow the reading version's language.
   const lang = selectedVersion.language === 'es' ? 'es' : 'en';
@@ -354,6 +356,9 @@ export const AudioQueueSheet: React.FC<AudioQueueSheetProps> = ({
   // same-tick play() resumes at the pin, not at verse 1.
   const handleBookmarkJump = (bm: AudioBookmark) => {
     haptics.press();
+    // R9-851 — the ask: a 'background' from here on drops the play (the
+    // pin is still sought: ▶ starts there).
+    const askedAt = backgroundCount.current;
     onClose();
     void (async () => {
       try {
@@ -403,7 +408,7 @@ export const AudioQueueSheet: React.FC<AudioQueueSheetProps> = ({
         loadChapter(audioVerses);
         setTimeout(() => {
           goToVerse(Math.max(0, index));
-          play();
+          if (backgroundCount.current === askedAt) play();
         }, 150);
 
         // Name the verse the voice goes to, not the pin (R9-785): RVR1960
@@ -435,6 +440,8 @@ export const AudioQueueSheet: React.FC<AudioQueueSheetProps> = ({
 
   const handleJump = (target: ChapterLocation) => {
     haptics.press();
+    // R9-851 — the ask: a 'background' from here on drops the play.
+    const askedAt = backgroundCount.current;
     onClose();
     // Same orchestration as AudioChapterAdvancer's natural boundary crossing:
     // load the target chapter in the live version, then play after the engine's
@@ -456,7 +463,9 @@ export const AudioQueueSheet: React.FC<AudioQueueSheetProps> = ({
         });
 
         loadChapter(toAudioVerses(raw));
-        setTimeout(() => play(), 150);
+        setTimeout(() => {
+          if (backgroundCount.current === askedAt) play();
+        }, 150);
 
         const title = localizedChapterTitle(target, lang);
         if (title) {

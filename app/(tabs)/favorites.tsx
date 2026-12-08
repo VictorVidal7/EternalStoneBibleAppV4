@@ -23,6 +23,7 @@ import {getBookByName} from '@/constants/bible';
 import {buildVerseKey} from '@lib/memory/srs';
 import {useBibleVersion} from '@hooks/useBibleVersion';
 import {buildVersePlaylist, useAudioPlayer} from '@/features/audio';
+import {useAppBackgroundCount} from '@/features/audio/hooks/useAppBackgroundCount';
 import bibleDB from '@lib/database';
 
 export default function FavoritesScreen() {
@@ -43,6 +44,7 @@ export default function FavoritesScreen() {
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const {selectedVersion} = useBibleVersion();
   const {loadChapter, play} = useAudioPlayer();
+  const backgroundCount = useAppBackgroundCount();
   const headerGradient = useMemo(
     () =>
       (gradient?.headerColors
@@ -133,6 +135,8 @@ export default function FavoritesScreen() {
   async function handleListenAll() {
     if (favorites.length === 0) return;
     haptics.press();
+    // R9-851 — the ask: a 'background' from here on drops the play.
+    const askedAt = backgroundCount.current;
     try {
       await bibleDB.initialize();
       const resolved = await Promise.all(
@@ -159,7 +163,9 @@ export default function FavoritesScreen() {
         label: t.favorites.playlistLabel,
       });
       // Let loadChapter's eager refs settle before play (the engine idiom).
-      setTimeout(() => play(), 150);
+      setTimeout(() => {
+        if (backgroundCount.current === askedAt) play();
+      }, 150);
       toast.success(
         t.audio.queue.playlistQueued
           .replace('{{label}}', t.favorites.playlistLabel)

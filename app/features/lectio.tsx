@@ -49,6 +49,7 @@ import {verseNoteId} from '@lib/notes/verseNoteKey';
 import {getBookByName, canonicalBookName} from '@/constants/bible';
 import {recordTodayDevotion} from '@/features/study/devotionLogStore';
 import {useAudioPlayer} from '@/features/audio';
+import {useAppBackgroundCount} from '@/features/audio/hooks/useAppBackgroundCount';
 import {ImageShareModal} from '@components/reading/ImageShareModal';
 import {
   LECTIO_STEPS,
@@ -78,6 +79,7 @@ export default function LectioScreen() {
   const {selectedVersion} = useBibleVersion();
   const {addCard, hasCard} = useMemoryDeck();
   const {loadChapter, play} = useAudioPlayer();
+  const backgroundCount = useAppBackgroundCount();
   const {width: windowWidth} = useWindowDimensions();
   const tl = t.lectio;
 
@@ -228,8 +230,21 @@ export default function LectioScreen() {
       ],
       {mode: 'playlist', label: tl.title},
     );
-    setTimeout(() => play(), 150);
-  }, [verseText, params.book, chapterNum, verseNum, loadChapter, play, tl]);
+    // R9-851 — a 'background' since the tap drops the play.
+    const askedAt = backgroundCount.current;
+    setTimeout(() => {
+      if (backgroundCount.current === askedAt) play();
+    }, 150);
+  }, [
+    verseText,
+    params.book,
+    chapterNum,
+    verseNum,
+    loadChapter,
+    play,
+    tl,
+    backgroundCount,
+  ]);
 
   // Memorize the verse (Sprint 83): the finale's closing step of the guided
   // arc. Adds it to the SRS deck (de-duped by verse key — a no-op if already
