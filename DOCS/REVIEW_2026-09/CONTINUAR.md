@@ -1978,7 +1978,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     acepta (el disco tiene que tardar más de 3 s)?
   - **Decidido por el orquestador (reversible):** `R9-840` se quitó (el revisor lo bloqueó: la lápida rescatada borra
     un doc vivo de otro aparato con el reloj atrasado o el listener caído; es lo mismo que una lápida sin red); «Ir a
-    Ajustes» de prep (`R9-848`) queda como está; en `R9-847` y `R9-850`, los costos aceptados de la marca.
+    Ajustes» de prep (`R9-848`) queda como está, y d7 SÍ arregló insignias y el recorrido vacío (`87f86787`; cambia el atrás desde Logros: ya no reabre insignias; se quita revirtiendo ese commit); en `R9-847` y `R9-850`, los costos aceptados de la marca.
 
 - **De la 207** (ver `detail/S207-ola12.md` §3). **Para Victor:** el merge y el push de `fix/s207-ola12`. **Conducta
   nueva de dinero (`R9-809`, `19df99eb`): la venta se niega, sin cobrar, si no se pudo leer ni enlazar; se quita
