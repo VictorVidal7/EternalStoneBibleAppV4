@@ -24,11 +24,7 @@ import {
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {AppText as Text} from '@components/ui/AppText';
 import {Ionicons} from '@expo/vector-icons';
-import {useRouter} from 'expo-router';
-// Internal (expo-router has no `exports` map): a press-time read of the live
-// stack without a hook that re-renders on every navigation. Same read as
-// `app/+native-intent.tsx` (R9-775).
-import {store} from 'expo-router/build/global-state/store';
+import {useNavigationContainerRef, useRouter} from 'expo-router';
 import {haptics} from '@lib/haptics';
 import {useTheme} from '@hooks/useTheme';
 import {useLanguage} from '@hooks/useLanguage';
@@ -60,6 +56,9 @@ export default function FunctionalidadesSettings() {
   const {colors, isDark} = useTheme();
   const {t} = useLanguage();
   const router = useRouter();
+  // R9-775 — the root stack, read at tap time (a ref: no re-render on every
+  // navigation).
+  const navRef = useNavigationContainerRef();
   const insets = useSafeAreaInsets();
   const [modalVisible, setModalVisible] = useState(false);
 
@@ -103,7 +102,9 @@ export default function FunctionalidadesSettings() {
     // builder. Pop back to the open one instead (a plain pop).
     if (
       route === '/features/devotional' &&
-      devotionalBelowTop(store.state as StackNode | undefined)
+      devotionalBelowTop(
+        navRef.current?.getRootState() as StackNode | undefined,
+      )
     ) {
       router.dismissTo(route);
       return;
