@@ -253,7 +253,7 @@ R9-251	P3	SyncEngine / guardas	arreglado	a79dcbe	su entrada: «✅ Cerrado en la
 R9-252	P3	SyncEngine / conflictos	aceptado	5a2c377	su entrada: «✅ Cerrado en la sesión 46 por decisión de Victor: ACEPTADO (`5a2c377`, solo un comentario)»
 R9-253	P3	SyncEngine / comentario	arreglado	05e089e	su entrada: «✅ Cerrado en la sesión 48 (`05e089e`, solo el comentario)»
 R9-254	P3	SyncEngine / cola	arreglado	e97cd95	marca de su entrada: «✅ ARREGLADO en la sesión 51 (`e97cd95`, rama `fix/s51-arreglos-s50`), con `R9-115`. En vez de hacer esperar a `queueWrite`, `persistQueue` no escribe»
-R9-255	P3	SyncEngine / cola	arreglado	65fb9adc	marca de su entrada: «✅ ARREGLADO en la sesión 199, la clase (`cbda94cd`, `503ce7d4`, `65fb9adc`, `c6d2c610`; pruebas `82d577e2`, `ada390fe`; comentarios `12d0c776`, `ff460»
+R9-255	P3	SyncEngine / cola	aceptado	6d834c5	marca de su entrada: «✅ ACEPTADO en la sesión 51 (`6d834c5`, solo el comentario de `queueUnread`), con el porqué escrito donde ocurre (como `R9-252`). - La variante sin red»
 R9-256	P2	SyncEngine / borrados	arreglado	88fb219	marca de su entrada: «✅ ARREGLADO en la sesión 51 (`88fb219`, rama `fix/s51-arreglos-s50`). Sin copia local y con una lápida de esta cuenta en cola, la copia que llega se c»
 R9-257	P3	favoritos / sync	arreglado	ec5bc70	marca de su entrada: «✅ ARREGLADO en la sesión 51 (`ec5bc70`, rama `fix/s51-arreglos-s50`), con un cambio sobre la hipótesis. Omitir el flag haría que el `start()` siguient»
 R9-258	P3	SyncEngine / comentarios de R9-212	arreglado	6d834c5	marca de su entrada: «✅ ARREGLADO en la sesión 51 (`6d834c5`, solo comentarios). Cada afirmación nueva tiene su medición. `queueUnread`: la relectura que se rinde puede ser»
@@ -834,13 +834,14 @@ R9-832	P3	revisor revM1 / dinero, la B de R9-135 por un orden real	abierto		sin 
 R9-833	P3	revisor revM2 / dinero, el canje reintentado dice «ya fue canjeado»	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-834	P3	autor dM2v / dinero, P1 no anota el enlace sin leer	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-835	P3	revisor revM3 / dinero, isAnonymous() que no contesta	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-836	P3	revisor revM3 / dinero, faltan pruebas de retryUnreadLink y del cruce con R9-813	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-837	P3	revisores revM2 y revM3 / dinero, comentarios falsos	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-838	P3	revisor revS / sync, faltan pruebas de R9-810	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-836	P3	revisor revM3 / dinero, faltan pruebas de retryUnreadLink y del cruce con R9-813	arreglado	41e4b061	marca de su entrada: «✅ ARREGLADO en la sesión 208 (carril d1: `41e4b061`; merge `27c6a32e` en `fix/s208-ola13`): T1 a T4 de revM3, en `offeringService.test.ts` (describe «»
+R9-837	P3	revisores revM2 y revM3 / dinero, comentarios falsos	arreglado	2f8d30aa	marca de su entrada: «✅ ARREGLADO en la sesión 208 (carril d1: `2f8d30aa`; merge `27c6a32e`): los comentarios de `linkUser`, `settleSessionLink`, B2 (los dos sitios, con `s»
+R9-838	P3	revisor revS / sync, faltan pruebas de R9-810	arreglado	e229c883	marca de su entrada: «✅ ARREGLADO en la sesión 208 (carril d2: `e229c883`; merge `e7d45542`): bloque «R9-838» de `s207-r9-810-copia-editada.test.ts`, una prueba por pieza.»
 R9-839	P3	revisor revS2 / sync, la edición rescatada de una intención no lleva over	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-840	P3	revisor revS2 / sync, alta y borrado unidos en una intención	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-841	P3	revisor revS2 / sync, la unión de dos intenciones sin prueba	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-841	P3	revisor revS2 / sync, la unión de dos intenciones sin prueba	arreglado	c7ede939	marca de su entrada: «✅ ARREGLADO en la sesión 208 (carril d2: `c7ede939`; merge `e7d45542`): M1 a M3 de revS2, bloque «R9-841» de `s207-r9-205-intencion-motor.test.ts`. Md»
 R9-842	P3	revisor revS2 / sync, la primera lectura de las intenciones pasado el tope	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-843	P3	revisor revS2 / sync, el orden de los toques con el disco colgado	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-844	P3	autor dS3 / sync, lo que R9-205 no cubre	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-845	P3	emulador emu2 / audio, «Audio» y salir antes de ~1 s: al volver suena solo	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-846	P3	autor d2 / sync, queueFor borra la marca de la sesión con una entrada de otra cuenta	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
