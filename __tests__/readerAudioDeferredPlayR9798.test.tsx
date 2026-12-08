@@ -795,4 +795,181 @@ describe('R9-845 — «Escuchar», then the app leaves before the deferred play'
     expect(miniLabel(r)).toBe('play');
     r.unmount();
   });
+
+  // R9-852 (S210, rev5a sondas G y H) — the re-sync waits for the reader's
+  // OWN text in the new version (`versesVersionId`): a HOME during that first
+  // load was not counted (the ask was taken when it landed) and the play
+  // sounded on the way back. The ask is the switch. The 40 ms settle of the
+  // background pause is held, as Android freezes it with the host.
+  // `web14Fails`: the relocated branch falls back to this chapter.
+  async function homeWhileOwnTextLoads(verse: number, web14Fails = false) {
+    const {r, old} = await playingAt(verse);
+    const original = mockGetChapter.getMockImplementation()!;
+    let release: () => void = () => undefined;
+    mockGetChapter.mockImplementation(async (b, c, v) => {
+      if (c === 16 && v === 'WEB') {
+        await new Promise<void>(res => (release = res));
+      }
+      if (c === 14 && v === 'WEB' && web14Fails) {
+        throw new Error('chapter unavailable');
+      }
+      return original(b, c, v);
+    });
+    mockState.version = WEB;
+    const loadsWeb16 = () =>
+      mockGetChapter.mock.calls.some(([, c, v]) => c === 16 && v === 'WEB');
+    for (let i = 0; i < 200 && !loadsWeb16(); i++) {
+      await act(async () => {
+        r.rerender(tree());
+        await new Promise(res => realSetTimeout(res, 2));
+      });
+    }
+    expect(loadsWeb16()).toBe(true);
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
+
+    const timer = global.setTimeout as unknown as jest.Mock;
+    const unfrozen = timer.getMockImplementation()!;
+    timer.mockImplementation(
+      (fn: () => void, ms?: number, ...rest: unknown[]) =>
+        ms === 40 ? 800001 : unfrozen(fn, ms, ...rest),
+    );
+    sendAppState('background');
+    await act(async () => release());
+    for (let i = 0; i < 200 && engine!.state.contentVersionId !== 'WEB'; i++) {
+      await act(async () => {
+        r.rerender(tree());
+        await new Promise(res => realSetTimeout(res, 2));
+      });
+    }
+    expect(engine!.state.contentVersionId).toBe('WEB');
+    expect(deferred.size).toBe(1);
+    sendAppState('active');
+    timer.mockImplementation(unfrozen);
+    mockGetChapter.mockImplementation(original);
+    act(() => old.onStopped());
+    await settle(r);
+    await runDeferred();
+    await settle(r);
+    return r;
+  }
+
+  it('R9-852: HOME while the reader loads its text in the new version (16:3), back: silent', async () => {
+    const r = await homeWhileOwnTextLoads(3);
+
+    expect(spoken()).toEqual([]);
+    expect(engineAt()).toBe('16:3');
+    expect(miniLabel(r)).toBe('play');
+    pressMini(r);
+    await wait(20);
+    expect(spoken()).toEqual(['web 16:3']);
+    r.unmount();
+  });
+
+  it('R9-852: the same, relocated (16:26 → WEB 14:25), back: silent', async () => {
+    const r = await homeWhileOwnTextLoads(26);
+
+    expect(spoken()).toEqual([]);
+    expect(engineAt()).toBe('14:25');
+    expect(miniLabel(r)).toBe('play');
+    pressMini(r);
+    await wait(20);
+    expect(spoken()).toEqual(['web 14:25']);
+    r.unmount();
+  });
+
+  it('R9-852: relocated, the other chapter fails to load (this chapter instead): silent', async () => {
+    const r = await homeWhileOwnTextLoads(26, true);
+
+    expect(spoken()).toEqual([]);
+    expect(engineAt()).toBe('16:24');
+    expect(miniLabel(r)).toBe('play');
+    r.unmount();
+  });
+
+  // The ask is the switch, not before: a HOME and back before it (P), or a
+  // link's 'background' before the switch it makes (L), still play.
+  async function switchAfter(
+    beforeSwitch: () => void,
+    afterSwitch: () => void,
+  ) {
+    const {r, old} = await playingAt(3);
+    beforeSwitch();
+    mockState.version = WEB;
+    await act(async () => {
+      r.rerender(tree());
+      await new Promise(res => realSetTimeout(res, 0));
+    });
+    afterSwitch();
+    await switchTo(r, WEB);
+    act(() => old.onStopped());
+    await settle(r);
+    await runDeferred();
+    await settle(r);
+    expect(spoken()).toEqual(['web 16:3']);
+    r.unmount();
+  }
+
+  it('R9-852 control: HOME and back before the switch: it resumes once', async () => {
+    await switchAfter(
+      () => {
+        sendAppState('background');
+        sendAppState('active');
+      },
+      () => undefined,
+    );
+  });
+
+  it('R9-852 control: a link’s background, the switch, then active: it resumes once', async () => {
+    await switchAfter(
+      () => sendAppState('background'),
+      () => sendAppState('active'),
+    );
+  });
+
+  // Single use (rev1 Q1 and Q1b, S211): the switch is made in ANOTHER
+  // chapter, where the reader lands with no re-sync (the engine is on 16);
+  // HOME and back; then the reader arrives at the engine's chapter and that
+  // landing re-syncs (R9-772's path). The switch's ask was used up at the
+  // first landing and must not count here: it resumes, as before R9-852.
+  async function switchElsewhereThenArrive(verse: number, at: number) {
+    const {r, old} = await playingAt(verse);
+    const loaded = (c: number, v: string) =>
+      mockGetChapter.mock.calls.some(([, cc, vv]) => cc === c && vv === v);
+    const until = async (done: () => boolean) => {
+      for (let i = 0; i < 200 && !done(); i++) {
+        await act(async () => {
+          r.rerender(tree());
+          await new Promise(res => realSetTimeout(res, 2));
+        });
+      }
+      expect(done()).toBe(true);
+      await settle(r);
+    };
+    mockState.params = {book: 'Romanos', chapter: String(at)};
+    await until(() => loaded(at, 'RVR1960'));
+    mockState.version = WEB;
+    await until(() => loaded(at, 'WEB'));
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
+    sendAppState('background');
+    sendAppState('active');
+    mockState.params = {book: 'Romanos', chapter: '16'};
+    await until(() => engine!.state.contentVersionId === 'WEB');
+    act(() => old.onStopped());
+    await settle(r);
+    await runDeferred();
+    await settle(r);
+    return r;
+  }
+
+  it('R9-852 single use: switch at 14, HOME and back, arrive at 16 (16:3): it resumes once', async () => {
+    const r = await switchElsewhereThenArrive(3, 14);
+    expect(spoken()).toEqual(['web 16:3']);
+    r.unmount();
+  });
+
+  it('R9-852 single use: switch at 15, HOME and back, arrive at 16 (16:26 → WEB 14:25): it resumes once', async () => {
+    const r = await switchElsewhereThenArrive(26, 15);
+    expect(spoken()).toEqual(['web 14:25']);
+    r.unmount();
+  });
 });
