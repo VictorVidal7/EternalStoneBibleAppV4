@@ -1918,12 +1918,36 @@ export class SyncEngine {
       this.queueFor(uid, collection, id, data, queuedAt, madeOver);
       return;
     }
+    // R9-854 — the clock of the copy this write replaces, by the rule of
+    // `queueFor`, read now: the session it is made in knows it, and that one
+    // may be over when the entry joins the queue (a `stop()` while it
+    // waited: the entry is not the session's then, or the marks in memory
+    // are another start's). It joined with no `over`, and the copy,
+    // delivered again when the account came back, was a conflict with the
+    // edit, or went over it with the other device's clock ahead. With the
+    // session still on, `queueFor` decides, as before.
+    const session = this.flushSession;
+    const key = suppressKey(collection, id);
+    const mark = uid ? this.theirsApplied.get(key) : undefined;
+    const overNow =
+      mark !== undefined &&
+      (this.marksSeen.get(key) === mark || madeOver === mark)
+        ? mark
+        : undefined;
     this.ownerWaiting += 1;
     this.ownerChain = this.ownerChain
       .then(async () => {
         const owner = uid ?? (await this.loadStoreOwner());
         if (owner) {
-          this.queueFor(owner, collection, id, data, queuedAt, madeOver);
+          this.queueFor(
+            owner,
+            collection,
+            id,
+            data,
+            queuedAt,
+            madeOver,
+            this.flushSession !== session ? overNow : undefined,
+          );
         }
       })
       .catch(err => {
@@ -1944,6 +1968,7 @@ export class SyncEngine {
     data: SyncEntity<object>,
     queuedAt: number,
     madeOver?: number,
+    overThen?: number,
   ): void {
     if (uid === this.uid) this.noteOwnWrite(collection, id);
     // R9-663 — the local copy is this device's from here on. On disk with the
@@ -1957,16 +1982,20 @@ export class SyncEngine {
     // (`madeOver`: the `before` of an intention that outlived its process,
     // see `settleIntents`). That process read the copy in the local store;
     // this one cannot see it there: the row is the edit now.
+    // R9-854 — or the one read by this rule when the write was made, in a
+    // session that ended while it waited for the owner (`overThen`, see
+    // `enqueue`): the marks in memory now are not the ones it was made under.
     const mark =
       uid === this.uid
         ? this.theirsApplied.get(suppressKey(collection, id))
         : undefined;
     const over =
-      mark !== undefined &&
+      overThen ??
+      (mark !== undefined &&
       (this.marksSeen.get(suppressKey(collection, id)) === mark ||
         madeOver === mark)
         ? mark
-        : undefined;
+        : undefined);
     // R9-846 — the session's account only, as the read above: an entry of
     // another account (a write that waited for the owner while the session
     // changed) is no edit of the copy these marks name. Dropped by it, the
