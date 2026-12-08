@@ -995,6 +995,23 @@ describe('R9-843 — el turno es de cada doc, y nada más', () => {
     expect(turnsHeld()).toBe(0);
   });
 
+  it('detrás de uno que se saltó el disco y espera su turno: el cuarto (que también se lo salta) vuelve después de los dos', async () => {
+    await seedHighlights();
+    await startReader();
+    diskOfIntents('hung');
+    const back = await timeline([
+      tap(0, 't1', 'highlights', VID),
+      tap(200, 't2', 'highlights', VID),
+      // Both find one past its deadline and ask the disk for nothing: t3
+      // waits for t2, and t4 for t3 (whose own wait is already over).
+      tap(INTENT_TIMEOUT_MS, 't3', 'highlights', VID),
+      tap(INTENT_TIMEOUT_MS + 100, 't4', 'highlights', VID),
+    ]);
+    expect(back).toEqual(['t1@3000', 't2@3200', 't3@3200', 't4@3200']);
+    expect(intentWritesAsked()).toEqual([0, 200]);
+    expect(turnsHeld()).toBe(0);
+  });
+
   it('pasado el plazo y sin nadie esperando, el toque siguiente al mismo doc no espera nada', async () => {
     await seedHighlights();
     await startReader();
@@ -1023,6 +1040,36 @@ describe('R9-843 — el turno es de cada doc, y nada más', () => {
       tap(INTENT_TIMEOUT_MS, 't3', 'highlights', VID),
     ]);
     expect(back).toEqual(['stop@1000', 't1@3000', 't2@3200', 't3@3200']);
+    expect(turnsHeld()).toBe(0);
+  });
+
+  it('la cuenta cambia con un toque esperando: el turno es del doc (la tienda es la misma), y el toque de la otra cuenta vuelve después', async () => {
+    const OTHER = 'uid-r9-843-otra';
+    await seedHighlights();
+    await AsyncStorage.setItem(`@sync_first_push_done:${OTHER}`, '2');
+    await AsyncStorage.setItem(
+      cursorStorageKey('highlights', OTHER),
+      String(Date.now()),
+    );
+    await startReader();
+    diskOfIntents('hung');
+    let session: string | null = null;
+    const back = await timeline([
+      tap(0, 't1', 'highlights', VID),
+      tap(200, 't2', 'highlights', VID),
+      {
+        at: 1000,
+        name: 'otra cuenta',
+        run: async () => {
+          engine.stop();
+          await engine.start(OTHER);
+          session = await engine.queueAccount();
+        },
+      },
+      tap(INTENT_TIMEOUT_MS, 't3', 'highlights', VID),
+    ]);
+    expect(session).toBe(OTHER);
+    expect(back).toEqual(['otra cuenta@1000', 't1@3000', 't2@3200', 't3@3200']);
     expect(turnsHeld()).toBe(0);
   });
 
