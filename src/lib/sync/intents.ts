@@ -87,13 +87,23 @@ function parseIntents(raw: string | null): WriteIntent[] {
  * What the row says about an intention whose process ended: the entry the
  * queue is missing, or `null` when it misses none.
  *
- *  - the row has the clock it had (`before`): the write never landed;
+ *  - the row is there with the clock it had (`before`): the write never
+ *    landed;
  *  - the row is there with another clock: that copy goes up, unless the
  *    queue already holds it (the process ended after the queue was written,
  *    before the intention was removed);
  *  - the row is gone and a delete was asked: the tombstone goes up, with the
  *    clock of the intention, unless the queue already holds one. Never a
  *    tombstone nobody asked for.
+ *
+ * R9-840 — no row now does not say «never landed», even with none before
+ * (`before: null`). The delete of a row just added joins the intention of
+ * the add while that one still waits (`IntentLog.add` keeps its `before`),
+ * and there is no row either once both writes landed: read as «never
+ * landed», the add (queued, or already up) was not taken back, and the row
+ * returned with the next start. So a missing row is the third case alone:
+ * the tombstone that was asked for, as the caller queues it without looking
+ * at the row.
  */
 export function settleIntent(
   intent: WriteIntent,
@@ -101,7 +111,9 @@ export function settleIntent(
   queued: PendingWrite | undefined,
 ): 'write' | 'delete' | null {
   const now = local ? clockOf(local) : null;
-  if (intent.before !== undefined && now === intent.before) return null;
+  if (local && intent.before !== undefined && now === intent.before) {
+    return null;
+  }
   if (local) {
     return queued && !queued.data.deleted && clockOf(queued.data) === now
       ? null
