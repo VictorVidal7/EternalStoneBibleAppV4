@@ -635,4 +635,28 @@ describe('R9-829 — an engine without onStart, the pause armed, then onDone', (
     expect(spokenTexts()).toEqual(['Juan 3:1']);
     expect(result.current.state.isLoading).toBe(false);
   });
+
+  // Only the CURRENT run's onDone settles (revA C7, S209): the late end of
+  // a verse already replaced (by «next») must not settle a link's pause.
+  it('the late onDone of a replaced verse, with a link armed: it goes on', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startSounding(result);
+    const first = lastUtterance();
+    await act(async () => result.current.nextVerse());
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:2']);
+    stop.mockClear();
+
+    await act(async () => sendAppState('background'));
+    clockMovesTimersFrozen(800);
+    await act(async () => {
+      first?.onDone();
+    });
+    await act(async () => sendAppState('active'));
+    act(() => lastUtterance()?.onStart());
+    await tick(500);
+
+    expect(stop).not.toHaveBeenCalled();
+    expect(result.current.state.isPlaying).toBe(true);
+    expect(result.current.state.isPaused).toBe(false);
+  });
 });
