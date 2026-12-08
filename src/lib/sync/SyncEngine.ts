@@ -1898,9 +1898,12 @@ export class SyncEngine {
    * queue in the order they were made. Joined first, a newer edit of the same
    * doc in the session could go up and leave the queue before the older one
    * joined it, and that one went up over it.
-   * R9-839 — `madeOver`: see `queueFor`. Not for a write that waits here: it
-   * joins the queue after the listener attached, and the copy it was made
-   * on top of, delivered again, was decided without it, as before.
+   * R9-839 — `madeOver`: see `queueFor`.
+   * R9-853 — for a write that waits here too: `settleIntents` holds its
+   * listener until that entry joined, up to the start-read deadline. Left
+   * out (it joined after the listener then, and the copy it was made on top
+   * of, delivered again, was decided without it), the entry that now joins
+   * first had no `over`.
    */
   private enqueue(
     collection: string,
@@ -1916,11 +1919,37 @@ export class SyncEngine {
       this.queueFor(uid, collection, id, data, queuedAt, madeOver);
       return;
     }
+    // R9-854 — the clock of the copy this write replaces, by the rule of
+    // `queueFor`, read now: the session it is made in knows it, and that one
+    // may be over when the entry joins the queue (a `stop()` while it
+    // waited: the entry is not the session's then, or the marks in memory
+    // are another start's). It joined with no `over`, and the copy,
+    // delivered again when the account came back, was a conflict with the
+    // edit, or went over it with the other device's clock ahead. With the
+    // session still on, `queueFor` decides, as before.
+    const session = this.flushSession;
+    const key = suppressKey(collection, id);
+    const mark = uid ? this.theirsApplied.get(key) : undefined;
+    const overNow =
+      mark !== undefined &&
+      (this.marksSeen.get(key) === mark || madeOver === mark)
+        ? mark
+        : undefined;
     this.ownerWaiting += 1;
     this.ownerChain = this.ownerChain
       .then(async () => {
         const owner = uid ?? (await this.loadStoreOwner());
-        if (owner) this.queueFor(owner, collection, id, data, queuedAt);
+        if (owner) {
+          this.queueFor(
+            owner,
+            collection,
+            id,
+            data,
+            queuedAt,
+            madeOver,
+            this.flushSession !== session ? overNow : undefined,
+          );
+        }
       })
       .catch(err => {
         logger.warn('SyncEngine: a write with no session was not queued', {
@@ -1940,6 +1969,7 @@ export class SyncEngine {
     data: SyncEntity<object>,
     queuedAt: number,
     madeOver?: number,
+    overThen?: number,
   ): void {
     if (uid === this.uid) this.noteOwnWrite(collection, id);
     // R9-663 — the local copy is this device's from here on. On disk with the
@@ -1953,16 +1983,20 @@ export class SyncEngine {
     // (`madeOver`: the `before` of an intention that outlived its process,
     // see `settleIntents`). That process read the copy in the local store;
     // this one cannot see it there: the row is the edit now.
+    // R9-854 — or the one read by this rule when the write was made, in a
+    // session that ended while it waited for the owner (`overThen`, see
+    // `enqueue`): the marks in memory now are not the ones it was made under.
     const mark =
       uid === this.uid
         ? this.theirsApplied.get(suppressKey(collection, id))
         : undefined;
     const over =
-      mark !== undefined &&
+      overThen ??
+      (mark !== undefined &&
       (this.marksSeen.get(suppressKey(collection, id)) === mark ||
         madeOver === mark)
         ? mark
-        : undefined;
+        : undefined);
     // R9-846 — the session's account only, as the read above: an entry of
     // another account (a write that waited for the owner while the session
     // changed) is no edit of the copy these marks name. Dropped by it, the
@@ -2428,6 +2462,7 @@ export class SyncEngine {
     if (this.uid !== uid || !run.on || this.queueWriter() !== null) return;
     await this.intents.dropUnless(intent => intent.uid === uid);
     const settled: WriteIntent[] = [];
+    let behind: Promise<void> | null = null;
     for (const intent of this.intents.all()) {
       // One with a write still on its way is this process's: its caller
       // queues it.
@@ -2471,6 +2506,7 @@ export class SyncEngine {
       // is still there (the process ended before the entry that drops it),
       // but no delivery of this session saw the row carrying it.
       intent.pending = 1;
+      const waiting = this.ownerWaiting;
       this.enqueue(
         intent.collection,
         intent.id,
@@ -2479,9 +2515,18 @@ export class SyncEngine {
           : {updatedAt: intent.at, deleted: true, deletedAt: intent.at},
         typeof intent.before === 'number' ? intent.before : undefined,
       );
+      if (this.ownerWaiting > waiting) behind = this.ownerChain;
     }
     for (const intent of settled) intent.pending = 0;
     await this.intents.forget(settled);
+    // R9-853 — an entry that waits behind a write still reading the owner
+    // (see `enqueue`) joins the queue before the listener too: the caller
+    // attaches once this returns. Not awaited, the copy the edit was made on
+    // top of was delivered with no entry to say so: a conflict of the edit
+    // with it, or, with the other device's clock ahead, the copy over the row
+    // and the edit read before it sent up after. No longer than the deadline
+    // of `resolveIntents`: past it the entry joins late, as it did.
+    if (behind) await behind;
   }
 
   /**
