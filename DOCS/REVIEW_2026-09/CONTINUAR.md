@@ -340,8 +340,14 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     `R9-830` y `R9-845`; `R9-831` aceptado (la marca que faltaba). `R9-826` y `R9-825` no entraron (chocan con lo
     decidido). Nuevos `R9-847` a `R9-851` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 32 abiertos de 851. La lista
     para Victor (sync, dinero y los dos de audio): `_scratch/S209-lista-victor.md`; no se aplica nada sin sus
-    respuestas. En `fix/s209-ola14` (`validate` verde, 657 suites, 8469 pruebas); el merge y el push, con el OK de Victor. **Sigue la 210**
-    (`_scratch/S210-PROMPT.md`).
+    respuestas. En `fix/s209-ola14` (`validate` verde, 657 suites, 8469 pruebas); el merge y el push, con el OK de Victor. ~~**Sigue la 210**~~.
+21. ~~**La 210: la ola 15**~~ Hecha (`detail/S210-ola15.md`; 2026-12-07 y 08): las respuestas de la 209 por
+    delegación al advisor y los P3 tranquilos; ocho carriles (dos Fable: sync y dinero) y siete revisores.
+    **Cierran** `R9-834`, `R9-835`, `R9-839`, `R9-846`, `R9-847`, `R9-848`, `R9-849`, `R9-850` y `R9-851`;
+    aceptados `R9-825` (el resto), `R9-826`, `R9-833` y `R9-842`. `R9-840` se intentó y se quitó (sigue abierto).
+    Nuevos `R9-852` a `R9-858` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 26 abiertos de 858. Pregunta nueva `R9-843`
+    y la conducta de dinero en la §8. En `fix/s210-ola15` (VALIDATE_FINAL); el merge y el push, con el OK de Victor.
+    **Sigue la 211** (`_scratch/S211-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -1955,6 +1961,24 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **De la 210** (ver `detail/S210-ola15.md` §2). **Para Victor:** el merge y el push de `fix/s210-ola15`.
+  - **Conducta nueva de dinero (`R9-835`, `R9-834`; por delegación, decisiones 6 y 7):** `linkUser` espera
+    `isAnonymous()` como mucho 30 s; al vencer no enlaza ni cobra, y mientras el SDK siga mudo la venta de esa cuenta
+    se niega al momento (sin leer, sin logIn, sin tienda); cuando contesta, la venta siguiente lee, enlaza y cobra a la
+    cuenta. En un frío con las dos lecturas caídas y la cuenta en sesión, la venta lee y enlaza antes de cobrar, o se
+    niega (la base cobraba al anónimo). «Restaurar», el restore silencioso y `notePendingLink`, como antes. **No se
+    publica sin mirar la hoja de ofrenda en el emulador.** Se quita revirtiendo `350ba398`, `c5f59790` y `3db5f543`.
+  - **A sabiendas (P3 abiertos):** `R9-856` (tras el plazo, «Restaurar» restaura como la cuenta que recordaba el SDK
+    y quien entró ve esos extras; sin cobro) y `R9-858` (si la cuenta cierra sesión durante la espera, al vencer el
+    monto sale como el anónimo, como ya pasa en la base con la lectura previa).
+  - **Pregunta nueva, `R9-843` (sync, pérdida de datos medida):** con la clave de las intenciones colgada más de 3 s
+    y tres toques seguidos, se pierde la última edición (la nota vuelve a la segunda) o gana un borrado anterior (un
+    subrayado borrado vuelve, o un cambio de color queda borrado). ¿Se arregla (en sync, con revisor Fable) o se
+    acepta (el disco tiene que tardar más de 3 s)?
+  - **Decidido por el orquestador (reversible):** `R9-840` se quitó (el revisor lo bloqueó: la lápida rescatada borra
+    un doc vivo de otro aparato con el reloj atrasado o el listener caído; es lo mismo que una lápida sin red); «Ir a
+    Ajustes» de prep (`R9-848`) queda como está; en `R9-847` y `R9-850`, los costos aceptados de la marca.
 
 - **De la 207** (ver `detail/S207-ola12.md` §3). **Para Victor:** el merge y el push de `fix/s207-ola12`. **Conducta
   nueva de dinero (`R9-809`, `19df99eb`): la venta se niega, sin cobrar, si no se pudo leer ni enlazar; se quita

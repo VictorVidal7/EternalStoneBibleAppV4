@@ -18746,12 +18746,32 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   `linkUser` posterior la compra no reintenta el enlace.** Por lectura (dM2v; el opcional sin medir de revM2). Hueco
   de la base, no de `R9-809`.
   - `src/lib/offering/offeringService.ts`, `linkSessionAccountAtStart`.
+  - **✅ ARREGLADO en la sesión 210** (carril d2, Fable: `c5f59790`; merge `f927fa4a` en `fix/s210-ola15`): SE
+    REPRODUJO (filas P1a, P1b, P1c, P1e: `cobros=[$RCAnonymousID]`, 0 lecturas, 0 logIn). Por delegación (decisión 7):
+    P1 deja el aviso `unreadLinkUid` cuando su lectura cae y la cuenta sigue en sesión; la compra siguiente lee y
+    enlaza antes de la tienda, o no cobra. Bloque «R9-834» dentro de R9-809 en `offeringService.test.ts` (4 casos,
+    servicio real; M9, que fijaba el cobro al anónimo, cambiada a la vista): sin la pieza caen 4. Revisor revM
+    (Fable), dos rondas: nada bloquea. Conducta de dinero nueva: §8. Nada se publica sin mirar la hoja de ofrenda en el
+    emulador. Detalle: `detail/S210-ola15.md`.
 
 - **`R9-835` (S207, revisor revM3 / dinero, `isAnonymous()` que no contesta — P3) — 🐛 con nada leído e
   `isAnonymous()` sin contestar, `linkUser` queda en vuelo sin plazo: «Restaurar» y la compra dan `error` cada 30 s,
   también tras otro evento de auth; la base restauraba ahí.** MEDIDO en jest (revM3, Q1). En frío la base ya se
   trababa igual (Q1f, `:992`). Nada se cobra.
   - `src/lib/offering/offeringService.ts:683` (`f99a2b7b`).
+  - **✅ ARREGLADO en la sesión 210** (carril d2, Fable: `350ba398` y la ronda 2 `3db5f543`, que manda; comentarios
+    `1ebaf37c`; merge `f927fa4a` en `fix/s210-ola15`): por delegación (decisión 6: un plazo; al vencer, no enlazar y no
+    cobrar). `linkUser` espera `isAnonymous()` como mucho 30 s (`STORE_CALL_TIMEOUT_MS`); al vencer, sin logIn, el
+    enlace en vuelo dice `false` y queda el aviso; mientras el SDK siga mudo, la venta de esa cuenta se niega al
+    momento, sin leer, sin logIn y sin tienda; cuando contesta, aunque sea tarde, la venta siguiente lee, enlaza y
+    cobra a la cuenta. El restore silencioso (B) y `notePendingLink` quedan como la base. Bloque «R9-835» dentro de
+    R9-809 en `offeringService.test.ts` (12 casos, servicio real): sobre la base, Q1 y el «Restaurar» en espera
+    quedaban en vuelo sin fin; sobre la ronda 1, 8 rojas (H1/H2 cobraban a la cuenta que salió; RB1/RB2/T3 salían
+    solos a la tienda). Revisor revM (Fable): la ronda 1 bloqueó por esos dos (el orquestador eligió su alternativa
+    f3, la decisión al pie de la letra); la ronda 2, nada bloquea. Restos: `R9-856` («Restaurar» como la cuenta que
+    recordaba el SDK), `R9-858` (la cuenta que cierra sesión durante la espera: al vencer, el monto sale como el
+    anónimo, como en la base). Conducta de dinero: §8. Nada se publica sin mirar la hoja de ofrenda en el emulador.
+    Detalle: `detail/S210-ola15.md`.
 
 - **`R9-836` (S207, revisor revM3 / dinero, faltan pruebas de `retryUnreadLink` y del cruce con `R9-813` — P3) — 🐛
   tres guardas de `retryUnreadLink` (releer la sesión, mirar la sesión, retirar el aviso) y el cruce de `R9-809` con
@@ -19014,6 +19034,13 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   espera `isAnonymous()` sin plazo.** (a) y (b) MEDIDOS en jest en la base (revM, d2); (c) por lectura. Igual en la
   base y en la 210.
   - `src/lib/offering/offeringService.ts`: P1 (`linkSessionAccountAtStart`), `notePendingLink`, `linkUpgradedUser`.
+
+- **`R9-858` (S210, revisor revM ronda 2 / dinero, cerrar sesión durante el plazo de `R9-835` — P3) — 🐛 qdly en
+  sesión toca un monto a los 5 s y cierra sesión a los 10: al vencer el plazo, ese monto sale a la tienda como el
+  anónimo; lo mismo un «Restaurar» (la base: `Timed out`, sin tienda).** MEDIDO en jest (revM, U6 y U6r). La base hace
+  lo mismo al vencer el plazo de la lectura previa (controles U6c y U6rc): es la regla de la base, la cuenta que salió
+  no frena. Medido solo con un cierre de sesión explícito. A la §8 junto con `R9-856`.
+  - `src/lib/offering/offeringService.ts` (`linkUser`, el vencimiento; `retryUnreadLink`).
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,

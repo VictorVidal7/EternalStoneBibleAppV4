@@ -832,8 +832,8 @@ R9-830	P3	revisor revC / oración con la Escritura, orden de hooks	arreglado	960
 R9-831	P3	revisor revM1 / dinero, el límite de R9-813	aceptado	sesión 209	marca de su entrada: «✅ ACEPTADO en la sesión 209 (la marca que faltaba): aceptado por delegación en la 207 (CONTINUAR §7, punto 3 de la delegación al advisor): «Restaurar»»
 R9-832	P3	revisor revM1 / dinero, la B de R9-135 por un orden real	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-833	P3	revisor revM2 / dinero, el canje reintentado dice «ya fue canjeado»	aceptado	sesión 210	marca de su entrada: «✅ ACEPTADO en la sesión 210 (por delegación de Victor al advisor, 2026-12-07, `_scratch/S209-decisiones-victor.md` punto 9; reversible; CONTINUAR §7):»
-R9-834	P3	autor dM2v / dinero, P1 no anota el enlace sin leer	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-835	P3	revisor revM3 / dinero, isAnonymous() que no contesta	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-834	P3	autor dM2v / dinero, P1 no anota el enlace sin leer	arreglado	c5f59790	marca de su entrada: «✅ ARREGLADO en la sesión 210 (carril d2, Fable: `c5f59790`; merge `f927fa4a` en `fix/s210-ola15`): SE REPRODUJO (filas P1a, P1b, P1c, P1e: `cobros=[$R»
+R9-835	P3	revisor revM3 / dinero, isAnonymous() que no contesta	arreglado	350ba398	marca de su entrada: «✅ ARREGLADO en la sesión 210 (carril d2, Fable: `350ba398` y la ronda 2 `3db5f543`, que manda; comentarios `1ebaf37c`; merge `f927fa4a` en `fix/s210-o»
 R9-836	P3	revisor revM3 / dinero, faltan pruebas de retryUnreadLink y del cruce con R9-813	arreglado	41e4b061	marca de su entrada: «✅ ARREGLADO en la sesión 208 (carril d1: `41e4b061`; merge `27c6a32e` en `fix/s208-ola13`): T1 a T4 de revM3, en `offeringService.test.ts` (describe «»
 R9-837	P3	revisores revM2 y revM3 / dinero, comentarios falsos	arreglado	2f8d30aa	marca de su entrada: «✅ ARREGLADO en la sesión 208 (carril d1: `2f8d30aa`; merge `27c6a32e`): los comentarios de `linkUser`, `settleSessionLink`, B2 (los dos sitios, con `s»
 R9-838	P3	revisor revS / sync, faltan pruebas de R9-810	arreglado	e229c883	marca de su entrada: «✅ ARREGLADO en la sesión 208 (carril d2: `e229c883`; merge `e7d45542`): bloque «R9-838» de `s207-r9-810-copia-editada.test.ts`, una prueba por pieza.»
@@ -856,3 +856,4 @@ R9-854	P3	revisor revS / sync, la edición que espera al dueño y entra tras sto
 R9-855	P3	revisor revS / sync, tres mutaciones viven	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-856	P3	revisor revM / dinero, «Restaurar» tras el plazo de R9-835	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-857	P3	revisor revM y autor d2 / dinero, huecos previos del enlace	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-858	P3	revisor revM ronda 2 / dinero, cerrar sesión durante el plazo de R9-835	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
