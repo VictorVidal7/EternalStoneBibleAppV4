@@ -1963,9 +1963,16 @@ export class SyncEngine {
         madeOver === mark)
         ? mark
         : undefined;
-    this.marksSeen.delete(suppressKey(collection, id));
-    if (this.theirsApplied.delete(suppressKey(collection, id))) {
-      this.marksDirty = true;
+    // R9-846 — the session's account only, as the read above: an entry of
+    // another account (a write that waited for the owner while the session
+    // changed) is no edit of the copy these marks name. Dropped by it, the
+    // next write of the other device within 30 s was a conflict of two
+    // copies of that device.
+    if (uid === this.uid) {
+      this.marksSeen.delete(suppressKey(collection, id));
+      if (this.theirsApplied.delete(suppressKey(collection, id))) {
+        this.marksDirty = true;
+      }
     }
     this.upsertQueueEntry({
       uid,
