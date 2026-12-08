@@ -18652,7 +18652,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     frente: sin medir.
   - **Visto en la sesión 209** (carril d1): sigue vivo en jest («Juan 4:1» queda cargado y no suena). No entró: el
     control «background then active in the 150 ms before play: silent» es el propio bug, y hacer que 'active' borre
-    `backgrounded` hace sonar solo el capítulo siguiente al volver (lo que prohíbe `R9-654`, decisión 4 de la 207).
+    `backgrounded` hace sonar solo el capítulo siguiente al volver (lo que prohíbe `R9-654`; decisión 4 de la 207, por delegación).
     Va a la lista para Victor (`_scratch/S209-lista-victor.md`, A5).
 
 - **`R9-826` (S207, revisor revA / audio, el enlace en el primer pedido pausa — P3) — 🐛 tras `2022455e` (`R9-824`),

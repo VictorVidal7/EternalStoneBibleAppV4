@@ -1946,6 +1946,13 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   revirtiendo un commit.** Opcional: que «Restaurar» reintente el enlace como la compra (hoy, sin enlazar, da
   `notFound` con la red de vuelta; tocar un monto sí restaura).
 
+- **Decidido por el orquestador en la 209** (reversible; Victor puede cambiarlo): ver `detail/S209-ola14.md` §2.
+  `R9-828`: con HOME en la ida y vuelta del `Speech.stop`, next, previous o tocar un versículo piden el versículo y
+  lo paran en su onStart (antes pausaban en el acto; sale como mucho el arranque, 16 a 26 ms); un enlace en esa
+  ventana ya no pausa. `R9-775`: `+native-intent` lee la pila con el store interno de expo-router, sin medir en
+  Metro: compuerta antes de cualquier build (PENDIENTES). **Para Victor:** el merge y el push de `fix/s209-ola14`
+  y la lista de `_scratch/S209-lista-victor.md`.
+
 - **Decidido por el orquestador en la 206** (reversible; Victor puede cambiarlo): ver `detail/S206-emulador.md` §3.
   `R9-822`: un enlace con la app al frente ya no pausa el audio, y por eso la pausa del segundo plano real (`R9-426`)
   llega en la palabra siguiente (no en el acto), y HOME y volver en menos de ~0,5 s sigue sonando. `R9-821`: la
