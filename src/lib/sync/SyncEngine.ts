@@ -645,6 +645,9 @@ export class SyncEngine {
   /** R9-205 — the intentions that passed their deadline and are not back
    *  yet (see `intend`). */
   private intentsLate = 0;
+  /** R9-843 — the last `intend` of each doc that is not back yet: the next
+   *  one of that doc comes back after it (see `intend`). */
+  private intentTurns = new Map<string, Promise<void>>();
   /**
    * R9-711 — set by `dispose()` (its `SyncEngineProvider` unmounted: the
    * Activity is recreated and the app mounts again in the same JS process,
@@ -2294,12 +2297,43 @@ export class SyncEngine {
    * Never throws, and never holds the edit past `INTENT_TIMEOUT_MS`: without
    * its intention the write goes on as it did before. And only one edit
    * waits that long: while the one that passed its deadline is not back, the
-   * next ones do not wait at all (AsyncStorage runs its calls in order, so
-   * theirs would not come back before). Nothing with no account to queue
-   * for, or with an owner that cannot be known (R9-664).
+   * next ones do not wait for the disk at all (AsyncStorage runs its calls
+   * in order, so theirs would not come back before). Nothing with no account
+   * to queue for, or with an owner that cannot be known (R9-664).
+   *
+   * R9-843 — and the calls for one doc come back in the order they were
+   * made: each caller writes its row as soon as this is back, so the order
+   * of the answers is the order of the rows. An edit made while another had
+   * passed its deadline did not wait, and came back before an earlier edit
+   * of the same doc still inside its own deadline: that one wrote its row
+   * last, over the newer one (the last edit lost, and the clock went back;
+   * or a delete won over the edit made after it, or was undone by the one
+   * made before it). So one that would come back first waits for the
+   * earlier ones of its doc, each with its own deadline: never past
+   * `INTENT_TIMEOUT_MS` from its own call, as before. Only the answer
+   * waits: the intention is noted, or skipped, at the call. Another doc
+   * does not wait. Not ordered here: two engines (the turns are this
+   * one's), and a write made inside a remote apply (it never waited).
    */
-  async intend(collection: string, id: string, deleted = false): Promise<void> {
-    if (this.isSuppressed(collection, id)) return;
+  intend(collection: string, id: string, deleted = false): Promise<void> {
+    if (this.isSuppressed(collection, id)) return Promise.resolve();
+    const key = suppressKey(collection, id);
+    const earlier = this.intentTurns.get(key);
+    const own = this.awaitIntent(collection, id, deleted);
+    const turn = earlier ? earlier.then(() => own) : own;
+    this.intentTurns.set(key, turn);
+    void turn.then(() => {
+      if (this.intentTurns.get(key) === turn) this.intentTurns.delete(key);
+    });
+    return turn;
+  }
+
+  /** The wait of one `intend`, with its deadline. Never rejects. */
+  private async awaitIntent(
+    collection: string,
+    id: string,
+    deleted: boolean,
+  ): Promise<void> {
     if (this.intentsLate > 0) return;
     const gate = {open: true};
     const noted = this.noteIntent(collection, id, deleted, gate);
