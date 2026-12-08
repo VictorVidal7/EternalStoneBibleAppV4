@@ -1568,4 +1568,137 @@ describe('R9-810 / R9-811 — la copia del otro sobre la que se edito, entregada
       expect(await docEnDisco()).toEqual([[B, rel(W), undefined]]);
     });
   });
+
+  // R9-846 — la escena de m5 (R9-838), mirada desde la cuenta en sesión: la
+  // entrada de A, al entrar a la cola, borraba la marca que B tenía de ese
+  // mismo doc (en memoria y, con la cola, en disco).
+  describe('R9-846 — una entrada de otra cuenta no borra la marca de la sesión', () => {
+    /**
+     * Una escritura de A (W, de doc-c) espera al dueño; A sale y entra B,
+     * que aplica N1 del otro aparato en doc-c; entonces la de A entra a la
+     * cola. `sigue` corre ahí, con B en sesión.
+     */
+    async function conLaEntradaDeA(
+      serie: string,
+      sigue: (c: {
+        B: string;
+        p: Proceso;
+        N1: Data;
+        marcaTrasLaCola: number | null;
+      }) => Promise<void>,
+    ) {
+      const A = `uid-846-${serie}-a`;
+      const B = `uid-846-${serie}-b`;
+      const N0 = {value: 'N0', updatedAt: T0 - 10 * 60_000};
+      for (const uid of [A, B]) {
+        await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+        await AsyncStorage.setItem(
+          cursorStorageKey('test', uid),
+          String(N0.updatedAt),
+        );
+        write(uid, N0);
+      }
+      const p = proceso(new Map([['doc-c', N0]]));
+      /** La marca de doc-c en el disco de B, relativa a `T0`. */
+      const marcaDeB = async () => {
+        const raw = await AsyncStorage.getItem(`@sync_marks:${B}`);
+        const theirs = raw
+          ? (JSON.parse(raw) as {theirs?: Record<string, number>}).theirs
+          : undefined;
+        const ts = theirs?.['test\u0000doc-c'];
+        return ts === undefined ? null : ts - T0;
+      };
+      // La lectura del dueño de la tienda queda en vuelo: una escritura sin
+      // sesión espera en la cadena del dueño, y las siguientes detrás.
+      const getItem = AsyncStorage.getItem as unknown as jest.Mock;
+      const real = getItem.getMockImplementation()!;
+      let soltar: () => void = () => undefined;
+      const retenida = new Promise<void>(r => {
+        soltar = r;
+      });
+      getItem.mockImplementation(async (key: string, ...rest: unknown[]) => {
+        if (key === STORE_CLAIM_KEY) await retenida;
+        return (real as (...a: unknown[]) => unknown)(key, ...rest);
+      });
+      try {
+        p.engine.queueWrite('test', 'otro', {value: 'X', updatedAt: T0});
+        await settle();
+        // La sesión de A arranca; su edición de doc-c espera detrás.
+        await p.engine.start(A);
+        await settle();
+        ahora = T0 + PATCH;
+        const W = {value: 'W', updatedAt: ahora};
+        p.localStore.set('doc-c', W);
+        p.engine.queueWrite('test', 'doc-c', W);
+        await settle();
+        // A sale y entra B, que aplica N1 del otro aparato.
+        p.engine.stop();
+        await settle();
+        await p.engine.start(B);
+        await settle();
+        meta(B, false);
+        await settle();
+        ahora += 1_000;
+        const N1 = {value: 'N1', updatedAt: ahora + 120_000};
+        write(B, N1);
+        await settle();
+        // CONTROL: B aplicó N1, y su marca está en disco.
+        expect(rel(p.localStore.get('doc-c'))).toBe(rel(N1));
+        expect(await marcaDeB()).toBe(N1.updatedAt - T0);
+        soltar();
+        await settle();
+        // CONTROL: la edición de A entró a la cola, de A.
+        expect(
+          (await colaEnDisco())
+            .filter(e => e.id === 'doc-c')
+            .map(e => [e.uid, rel(e.data as Data)]),
+        ).toEqual([[A, rel(W)]]);
+        await sigue({B, p, N1, marcaTrasLaCola: await marcaDeB()});
+      } finally {
+        soltar();
+        getItem.mockImplementation(real);
+      }
+    }
+
+    it('la marca de la copia que B aplicó sigue (también en disco): la escritura siguiente del otro, a 5 s, baja sin conflicto', async () => {
+      await conLaEntradaDeA('n2', async ({B, p, N1, marcaTrasLaCola}) => {
+        // El otro aparato de B escribe otra vez, a 5 s de N1: la copia local
+        // es la suya, no una edición de aquí. Sin la marca era un conflicto
+        // N1 / N2, las dos del otro.
+        ahora += 2_000;
+        const N2 = {value: 'N2', updatedAt: N1.updatedAt + 5_000};
+        write(B, N2);
+        await settle();
+        expect({
+          marcaTrasLaCola,
+          conflictos: p.engine
+            .__getConflictsForTests()
+            .map(c => `${rel(c.localVersion)} / ${rel(c.remoteVersion)}`),
+          local: rel(p.localStore.get('doc-c')),
+        }).toEqual({
+          marcaTrasLaCola: N1.updatedAt - T0,
+          conflictos: [],
+          local: rel(N2),
+        });
+      });
+    });
+
+    it('y B sigue sabiendo que vio esa copia: su edición de doc-c, sin red, lleva el reloj de N1', async () => {
+      await conLaEntradaDeA('w', async ({B, p, N1}) => {
+        red(false);
+        meta(B, true);
+        await settle();
+        ahora += 5_000;
+        const E = {value: 'E', updatedAt: ahora};
+        p.localStore.set('doc-c', E);
+        p.engine.queueWrite('test', 'doc-c', E);
+        await settle();
+        expect(
+          (await colaEnDisco())
+            .filter(e => e.id === 'doc-c' && e.uid === B)
+            .map(e => [rel(e.data as Data), e.over]),
+        ).toEqual([[rel(E), N1.updatedAt]]);
+      });
+    });
+  });
 });

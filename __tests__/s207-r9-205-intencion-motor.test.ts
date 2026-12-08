@@ -1569,6 +1569,445 @@ describe('R9-841 — la unión de dos intenciones del mismo doc', () => {
   });
 });
 
+/**
+ * R9-839 — la edición rescatada de una intención y la copia del otro sobre
+ * la que se hizo (R9-810, R9-811).
+ *
+ * E se edita sobre N2, una copia del otro aparato que esta sesión aplicó. El
+ * proceso muere entre la fila y la cola: la entrada que habría llevado el
+ * reloj de N2 (`PendingWrite.over`) no llega al disco, y la marca de N2
+ * tampoco se va. El arranque siguiente rescata la fila (R9-205), pero su
+ * sesión no vio la fila con la marca (`marksSeen` es de la sesión): la
+ * entrada salía sin `over`, y la caché, que entrega N2 otra vez, daba un
+ * conflicto falso (E a menos de 30 s de N2) o pisaba E sin aviso (el reloj
+ * del otro adelantado). Ahora el reloj de la copia editada es el `before` de
+ * la intención, si es el de la marca. Sondas I y N de revS2 (S207).
+ */
+describe('R9-839 — la entrada rescatada lleva el reloj de la copia editada', () => {
+  const conflictos = (e: SyncEngine) =>
+    e
+      .__getConflictsForTests()
+      .map(
+        c => `${String(c.localVersion.value)}/${String(c.remoteVersion.value)}`,
+      );
+  /** La entrada de `doc` en la cola de disco: su copia y su `over`. */
+  const docEnCola = async () =>
+    (
+      JSON.parse(
+        (await AsyncStorage.getItem('@sync_queue_v1')) ?? '[]',
+      ) as Array<{
+        id: string;
+        over?: number;
+        data: {value?: string; deleted?: boolean};
+      }>
+    )
+      .filter(q => q.id === 'doc')
+      .map(q => [q.data.deleted ? 'lapida' : q.data.value, q.over]);
+  /** La subida de `doc` queda en vuelo (su entrada sigue en la cola) hasta
+   *  que se suelta. */
+  function subidaRetenida() {
+    let abrir: () => void = () => undefined;
+    const puerta = new Promise<void>(r => {
+      abrir = r;
+    });
+    mockSetGate = (_path, id) => (id === 'doc' ? puerta : undefined);
+    return () => {
+      mockSetGate = null;
+      abrir();
+    };
+  }
+
+  /**
+   * N2 del otro aplicada; sin red, la intención, la fila (E, o el borrado) y
+   * la muerte antes de la cola; el arranque siguiente, con el adaptador
+   * registrado antes del arranque o con él todavía leyendo (como favoritos).
+   */
+  async function rescata(
+    uid: string,
+    o: {
+      registro: 'antes' | 'tarde';
+      /** El reloj de N2, desde el cursor de la cuenta (5 min atrás). */
+      n2: number;
+      /** El reloj de E, desde el de N2; `null`: se borra la fila. */
+      dt: number | null;
+    },
+  ) {
+    const T = Date.now() - 5 * 60 * 1000;
+    await seedAccount(uid, T);
+    const f = makeAdapter({getMaterialFields: () => ['value'] as const});
+    const engine = new SyncEngine();
+    engine.register(f.adapter);
+    await engine.start(uid);
+    const N2 = {value: 'N2', updatedAt: T + o.n2};
+    fireRemote(uid, [
+      {type: 'modified', doc: {id: 'doc', exists: true, data: () => N2}},
+    ]);
+    await settle();
+    // CONTROL: N2 está en la tienda, con su marca en disco.
+    expect(f.localStore.get('doc')?.value).toBe('N2');
+    expect(await AsyncStorage.getItem(`@sync_marks:${uid}`)).toContain(
+      String(N2.updatedAt),
+    );
+    engine.__setOnlineForTests(false);
+    const proc = makeProcess();
+    await engine.intend('test', 'doc', o.dt === null);
+    if (o.dt === null) {
+      f.localStore.delete('doc');
+      proc.dies();
+      engine.queueDelete('test', 'doc', N2);
+    } else {
+      const E = {value: 'E', updatedAt: N2.updatedAt + o.dt};
+      f.localStore.set('doc', E as unknown as SyncEntity<TestEntity>);
+      proc.dies();
+      engine.queueWrite('test', 'doc', E);
+    }
+    await settle();
+    engine.stop();
+    await settle();
+    proc.restarts();
+    const antes = mockDocSets.length;
+    const soltar = subidaRetenida();
+    const otro = new SyncEngine();
+    if (o.registro === 'antes') {
+      otro.register(f.adapter);
+      await otro.start(uid);
+    } else {
+      const p = otro.start(uid);
+      otro.register(f.adapter);
+      await p;
+    }
+    await settle();
+    const trasArranque = {
+      cola: await docEnCola(),
+      conflictos: conflictos(otro),
+      local: (f.localStore.get('doc')?.value ?? null) as Seen,
+    };
+    soltar();
+    await goOnline(otro);
+    const out = {
+      trasArranque,
+      conflictos: conflictos(otro),
+      local: (f.localStore.get('doc')?.value ?? null) as Seen,
+      nube: await cloudOf(uid),
+      subidas: pushesOf(uid, antes),
+    };
+    otro.stop();
+    return {out, N2};
+  }
+
+  for (const registro of ['antes', 'tarde'] as const) {
+    it(`E a 5 s de N2 (registro ${registro}): la caché entrega N2 otra vez y no hay conflicto; E sube`, async () => {
+      const {out, N2} = await rescata(`uid-839-5s-${registro}`, {
+        registro,
+        n2: 60_000,
+        dt: 5_000,
+      });
+      // Sin el reloj en la entrada: un conflicto E/N2 (R9-810).
+      expect(out).toEqual({
+        trasArranque: {
+          cola: [['E', N2.updatedAt]],
+          conflictos: [],
+          local: 'E',
+        },
+        conflictos: [],
+        local: 'E',
+        nube: 'E',
+        subidas: ['E'],
+      });
+    });
+
+    it(`el reloj del otro adelantado, E 120 s «antes» que N2 (registro ${registro}): N2 no pisa E; E sube`, async () => {
+      const {out, N2} = await rescata(`uid-839-120s-${registro}`, {
+        registro,
+        n2: 240_000,
+        dt: -120_000,
+      });
+      // Sin el reloj en la entrada: N2 gana por LWW, la fila vuelve a N2 y
+      // nada sube (R9-811): E perdida, sin aviso.
+      expect(out).toEqual({
+        trasArranque: {
+          cola: [['E', N2.updatedAt]],
+          conflictos: [],
+          local: 'E',
+        },
+        conflictos: [],
+        local: 'E',
+        nube: 'E',
+        subidas: ['E'],
+      });
+    });
+  }
+
+  it('un BORRADO sobre N2, con el reloj del otro adelantado: la lápida rescatada lleva el reloj de N2, la caché no revive la fila y la lápida sube', async () => {
+    const {out, N2} = await rescata('uid-839-borrado', {
+      registro: 'antes',
+      // 2 min por delante de este aparato: más nueva que la lápida, cuyo
+      // reloj es el de la intención.
+      n2: 7 * 60_000,
+      dt: null,
+    });
+    expect(out).toEqual({
+      trasArranque: {
+        cola: [['lapida', N2.updatedAt]],
+        conflictos: [],
+        local: null,
+      },
+      conflictos: [],
+      local: null,
+      nube: 'lapida',
+      subidas: ['lapida'],
+    });
+  });
+
+  it('la edición rescatada sobre una copia PROPIA no lleva reloj ajeno', async () => {
+    const uid = 'uid-839-propia';
+    const T = Date.now() - 60 * 60 * 1000;
+    await seedAccount(uid, T);
+    const f = makeAdapter();
+    const engine = new SyncEngine();
+    engine.register(f.adapter);
+    await engine.start(uid);
+    seedCloud(uid, T);
+    await settle();
+    const L1 = {value: 'L1', updatedAt: T + 60_000};
+    f.localStore.set('doc', L1 as unknown as SyncEntity<TestEntity>);
+    engine.queueWrite('test', 'doc', L1);
+    await settle();
+    await goOnline(engine);
+    engine.__setOnlineForTests(false);
+    const proc = makeProcess();
+    await engine.intend('test', 'doc');
+    const L2 = {value: 'L2', updatedAt: T + 120_000};
+    f.localStore.set('doc', L2 as unknown as SyncEntity<TestEntity>);
+    proc.dies();
+    engine.queueWrite('test', 'doc', L2);
+    await settle();
+    engine.stop();
+    await settle();
+    proc.restarts();
+    const soltar = subidaRetenida();
+    const otro = new SyncEngine();
+    otro.register(f.adapter);
+    await otro.start(uid);
+    await settle();
+    // El `before` de la intención es el reloj de L1, que no es de nadie más.
+    expect(await docEnCola()).toEqual([['L2', undefined]]);
+    soltar();
+    otro.stop();
+  });
+
+  it('una marca en disco de OTRO reloj que el de la fila editada (escrita antes de su apply, R9-738) no es «la copia editada»: sin `over`', async () => {
+    const uid = 'uid-839-otra-marca';
+    const T = Date.now() - 60 * 60 * 1000;
+    await seedAccount(uid, T);
+    const f = makeAdapter();
+    const L1 = {value: 'L1', updatedAt: T + 60_000};
+    f.localStore.set('doc', L1 as unknown as SyncEntity<TestEntity>);
+    // La marca de una copia N que nunca llegó a la tienda.
+    const N = {value: 'N', updatedAt: T + 90_000};
+    await AsyncStorage.setItem(
+      `@sync_marks:${uid}`,
+      JSON.stringify({theirs: {'test\u0000doc': N.updatedAt}, acked: {}}),
+    );
+    const engine = new SyncEngine();
+    engine.register(f.adapter);
+    await engine.start(uid);
+    await settle();
+    engine.__setOnlineForTests(false);
+    const proc = makeProcess();
+    await engine.intend('test', 'doc');
+    // CONTROL: la intención guarda el reloj de la fila, no el de la marca.
+    expect(JSON.parse((await intentsOnDisk())!)[0].before).toBe(L1.updatedAt);
+    const E = {value: 'E', updatedAt: T + 120_000};
+    f.localStore.set('doc', E as unknown as SyncEntity<TestEntity>);
+    proc.dies();
+    engine.queueWrite('test', 'doc', E);
+    await settle();
+    engine.stop();
+    await settle();
+    proc.restarts();
+    // CONTROL: la marca de N sigue en disco para el arranque siguiente.
+    expect(await AsyncStorage.getItem(`@sync_marks:${uid}`)).toContain(
+      String(N.updatedAt),
+    );
+    const soltar = subidaRetenida();
+    const otro = new SyncEngine();
+    otro.register(f.adapter);
+    await otro.start(uid);
+    await settle();
+    // Ni el reloj de la marca ni el de la fila de antes: N, cuando llegue,
+    // se decide como cualquier copia del otro.
+    expect(await docEnCola()).toEqual([['E', undefined]]);
+    soltar();
+    otro.stop();
+  });
+});
+
+/**
+ * R9-840 — alta y borrado unidos en una intención.
+ *
+ * Alta de X; su borrado llega mientras la cola del alta va al disco, y su
+ * intención se une a la del alta, que guarda el reloj de antes de las dos:
+ * `before: null`, con `deleted: true`. El proceso muere tras borrar la fila,
+ * antes de la cola del borrado. Al reiniciar no hay fila, como antes del
+ * alta: se leía «la escritura no llegó», la lápida no subía, y X (en la cola
+ * de disco, o ya en la nube) volvía a la tienda. Sondas J de revS2 (S207) y
+ * J2 de d1 (S210).
+ */
+describe('R9-840 — alta y borrado unidos en una intención', () => {
+  /**
+   * El alta de X y, con su cola todavía yendo al disco, la intención del
+   * borrado (unida). `colaDelAlta`: 'llega' (y con `red`, X sube y se
+   * confirma) o 'nunca' (el proceso muere con ella retenida). `borraFila`:
+   * si la fila se borró antes de morir.
+   */
+  async function altaYBorrado(
+    uid: string,
+    o: {red: boolean; colaDelAlta: 'llega' | 'nunca'; borraFila: boolean},
+  ) {
+    const T = Date.now() - 60 * 60 * 1000;
+    await seedAccount(uid, T);
+    const f = makeAdapter();
+    const engine = new SyncEngine();
+    engine.register(f.adapter);
+    await engine.start(uid);
+    seedCloud(uid, T);
+    await settle();
+    if (o.red) await goOnline(engine);
+    else engine.__setOnlineForTests(false);
+    const proc = makeProcess();
+    // El multiSet de la cola queda retenido hasta `soltar()`.
+    const base = store.multiSet.getMockImplementation()!;
+    let soltar: () => void = () => undefined;
+    const retenida = new Promise<void>(r => {
+      soltar = r;
+    });
+    store.multiSet.mockImplementation(
+      async (pairs: unknown, ...rest: unknown[]) => {
+        const esCola =
+          Array.isArray(pairs) &&
+          pairs.some(p => Array.isArray(p) && p[0] === '@sync_queue_v1');
+        if (esCola) await retenida;
+        return (base as (...a: unknown[]) => unknown)(pairs, ...rest);
+      },
+    );
+    await engine.intend('test', 'doc');
+    const X = {value: 'X', updatedAt: T + 60_000};
+    f.localStore.set('doc', X as unknown as SyncEntity<TestEntity>);
+    engine.queueWrite('test', 'doc', X);
+    const p2 = engine.intend('test', 'doc', true);
+    await settle();
+    if (o.colaDelAlta === 'llega') {
+      soltar();
+      await settle();
+    }
+    await p2;
+    await drain();
+    await settle();
+    const antesDeBorrar = {
+      intencion: (
+        JSON.parse((await intentsOnDisk()) ?? '[]') as Array<{
+          before?: number | null;
+          deleted: boolean;
+        }>
+      ).map(i => [i.before, i.deleted]),
+      cola: JSON.parse(
+        (await AsyncStorage.getItem('@sync_queue_v1')) ?? '[]',
+      ).map((q: {data: {value?: string}}) => q.data.value) as Seen[],
+      nube: await cloudOf(uid),
+    };
+    // El proceso muerto no sube nada más.
+    engine.__setOnlineForTests(false);
+    if (o.borraFila) f.localStore.delete('doc');
+    proc.dies();
+    soltar();
+    if (o.borraFila) engine.queueDelete('test', 'doc', X);
+    await settle();
+    engine.stop();
+    await settle();
+    proc.restarts();
+    const antes = mockDocSets.length;
+    const otro = new SyncEngine();
+    otro.register(f.adapter);
+    await otro.start(uid);
+    await settle();
+    await goOnline(otro);
+    const out = {
+      antesDeBorrar,
+      local: (f.localStore.get('doc')?.value ?? null) as Seen,
+      nube: await cloudOf(uid),
+      subidas: pushesOf(uid, antes),
+      intencion: await intentsOnDisk(),
+    };
+    otro.stop();
+    return out;
+  }
+
+  it('sin red, con X en la cola de disco: la lápida sube en su lugar y la fila no vuelve', async () => {
+    expect(
+      await altaYBorrado('uid-840-cola', {
+        red: false,
+        colaDelAlta: 'llega',
+        borraFila: true,
+      }),
+    ).toEqual({
+      antesDeBorrar: {intencion: [[null, true]], cola: ['X'], nube: null},
+      local: null,
+      nube: 'lapida',
+      subidas: ['lapida'],
+      intencion: null,
+    });
+  });
+
+  it('con red, X ya subió y salió de la cola: la lápida sube igual y la fila no vuelve con la primera entrega', async () => {
+    expect(
+      await altaYBorrado('uid-840-nube', {
+        red: true,
+        colaDelAlta: 'llega',
+        borraFila: true,
+      }),
+    ).toEqual({
+      antesDeBorrar: {intencion: [[null, true]], cola: [], nube: 'X'},
+      local: null,
+      nube: 'lapida',
+      subidas: ['lapida'],
+      intencion: null,
+    });
+  });
+
+  it('la cola del alta no llegó nunca al disco: sube una lápida de un doc que la nube no tuvo (se pidió borrar), y nada vuelve', async () => {
+    expect(
+      await altaYBorrado('uid-840-nunca', {
+        red: false,
+        colaDelAlta: 'nunca',
+        borraFila: true,
+      }),
+    ).toEqual({
+      antesDeBorrar: {intencion: [[null, true]], cola: [], nube: null},
+      local: null,
+      nube: 'lapida',
+      subidas: ['lapida'],
+      intencion: null,
+    });
+  });
+
+  it('muere antes de borrar la fila: X sigue en la tienda y sube; ninguna lápida', async () => {
+    expect(
+      await altaYBorrado('uid-840-fila', {
+        red: false,
+        colaDelAlta: 'llega',
+        borraFila: false,
+      }),
+    ).toEqual({
+      antesDeBorrar: {intencion: [[null, true]], cola: ['X'], nube: null},
+      local: 'X',
+      nube: 'X',
+      subidas: ['X'],
+      intencion: null,
+    });
+  });
+});
+
 describe('R9-205 — settleIntent: lo que la fila dice de una intención', () => {
   const intent = (over: Partial<WriteIntent> = {}): WriteIntent => ({
     uid: 'u',
@@ -1628,6 +2067,17 @@ describe('R9-205 — settleIntent: lo que la fila dice de una intención', () =>
       ),
     ).toBeNull();
     expect(settleIntent(intent(), null, undefined)).toBeNull();
+  });
+
+  it('R9-840 — sin fila antes, sin fila ahora y un borrado pedido (alta y borrado unidos): lápida, haya o no una escritura en la cola', () => {
+    const unida = intent({before: null, deleted: true});
+    expect(settleIntent(unida, null, undefined)).toBe('delete');
+    expect(settleIntent(unida, null, queued({updatedAt: 20}))).toBe('delete');
+    expect(
+      settleIntent(unida, null, queued({updatedAt: 60, deleted: true})),
+    ).toBeNull();
+    // Sin borrado pedido, el alta que no llegó sigue sin dejar nada.
+    expect(settleIntent(intent({before: null}), null, undefined)).toBeNull();
   });
 
   it('sin el reloj de antes (no se pudo leer): la fila decide sola', () => {
