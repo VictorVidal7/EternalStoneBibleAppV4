@@ -243,9 +243,10 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
     since: number;
     timer: ReturnType<typeof setTimeout>;
   } | null>(null);
-  // The run whose utterance the engine holds now: from the Speech.speak
-  // request (the voice may take ~1 s to start) to its onDone / onStopped /
-  // onError. Not the current run in the gap before the next request.
+  // The run whose utterance the engine holds now: from the Speech.stop
+  // before the Speech.speak request (R9-828; the voice may take ~1 s to
+  // start) to its onDone / onStopped / onError. Not the current run in the
+  // gap before the next request.
   const engineRunRef = useRef<number | null>(null);
   // R9-757 — the X's generation. The callers load, then call play() 100-150 ms
   // later from a setTimeout holding the `play` of that render. Each X bumps
@@ -737,6 +738,11 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
       setState(prev => ({...prev, isLoading: true, currentVerseIndex: index}));
 
       try {
+        // R9-828 — the engine counts as busy from the stop that clears it for
+        // this request: a 'background' in that round trip to the bridge arms
+        // the pause (the utterance asked for next settles it), not let the
+        // first verse sound outside with isPlaying true.
+        engineRunRef.current = myRun;
         // First ensure we are not already speaking
         await Speech.stop().catch((err: any) =>
           logger.warn('Error in Speech.stop', {error: String(err)}),
@@ -744,7 +750,6 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
         // R9-426 — paused (or replaced) while the engine was being stopped.
         if (!isCurrentRun()) return;
 
-        engineRunRef.current = myRun;
         await Speech.speak(textToSpeak, {
           language,
           voice: voiceId,
@@ -770,6 +775,16 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
           },
           onDone: () => {
             logger.info('Speech finished normally', {index});
+            // The deep link that pauses — still in the background (armed,
+            // and its timer frozen with the host on Android): settle here.
+            // R9-829 — before the engine is released: an engine that sent no
+            // onStart left isPlaying false, and a settle with the engine free
+            // too bailed out, leaving isLoading true.
+            if (isCurrentRun() && backgroundPendingRef.current) {
+              settleBackgroundPause('onDone');
+              if (engineRunRef.current === myRun) engineRunRef.current = null;
+              return;
+            }
             if (engineRunRef.current === myRun) engineRunRef.current = null;
             // Use refs to get fresh values and auto-advance
             const freshState = stateRef.current;
@@ -780,13 +795,6 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
             // replaced since drives nothing.
             if (!isCurrentRun()) {
               logger.info('Auto-advance skipped (run replaced)');
-              return;
-            }
-
-            // The deep link that pauses — still in the background (armed,
-            // and its timer frozen with the host on Android): settle here.
-            if (backgroundPendingRef.current) {
-              settleBackgroundPause('onDone');
               return;
             }
 
