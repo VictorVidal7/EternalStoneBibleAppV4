@@ -1898,14 +1898,22 @@ export class SyncEngine {
    * queue in the order they were made. Joined first, a newer edit of the same
    * doc in the session could go up and leave the queue before the older one
    * joined it, and that one went up over it.
+   * R9-839 — `madeOver`: see `queueFor`. Not for a write that waits here: it
+   * joins the queue after the listener attached, and the copy it was made
+   * on top of, delivered again, was decided without it, as before.
    */
-  private enqueue(collection: string, id: string, data: SyncEntity<object>) {
+  private enqueue(
+    collection: string,
+    id: string,
+    data: SyncEntity<object>,
+    madeOver?: number,
+  ) {
     // R9-761 — see `forwardWrites`.
     if (!this.forwardWrites([[collection, id, data]])) return;
     const uid = this.uid;
     const queuedAt = Date.now();
     if (uid && this.ownerWaiting === 0) {
-      this.queueFor(uid, collection, id, data, queuedAt);
+      this.queueFor(uid, collection, id, data, queuedAt, madeOver);
       return;
     }
     this.ownerWaiting += 1;
@@ -1931,6 +1939,7 @@ export class SyncEngine {
     id: string,
     data: SyncEntity<object>,
     queuedAt: number,
+    madeOver?: number,
   ): void {
     if (uid === this.uid) this.noteOwnWrite(collection, id);
     // R9-663 — the local copy is this device's from here on. On disk with the
@@ -1940,13 +1949,18 @@ export class SyncEngine {
     // session's account only: the marks in memory are its own. And only a
     // mark whose copy this session applied or saw in the local store (see
     // `marksSeen`): any other may not be the copy the user edited.
+    // R9-839 — or one the row carried when the write was announced
+    // (`madeOver`: the `before` of an intention that outlived its process,
+    // see `settleIntents`). That process read the copy in the local store;
+    // this one cannot see it there: the row is the edit now.
     const mark =
       uid === this.uid
         ? this.theirsApplied.get(suppressKey(collection, id))
         : undefined;
     const over =
       mark !== undefined &&
-      this.marksSeen.get(suppressKey(collection, id)) === mark
+      (this.marksSeen.get(suppressKey(collection, id)) === mark ||
+        madeOver === mark)
         ? mark
         : undefined;
     this.marksSeen.delete(suppressKey(collection, id));
@@ -2445,6 +2459,10 @@ export class SyncEngine {
       }
       // Its entry joins the queue: the intention leaves with that write of
       // the queue, as any other (`persistQueue`).
+      // R9-839 — with the clock of the copy it was made on top of, as the
+      // caller's entry would have taken it (R9-810): the mark of that copy
+      // is still there (the process ended before the entry that drops it),
+      // but no delivery of this session saw the row carrying it.
       intent.pending = 1;
       this.enqueue(
         intent.collection,
@@ -2452,6 +2470,7 @@ export class SyncEngine {
         missing === 'write' && local
           ? writeEntity(local)
           : {updatedAt: intent.at, deleted: true, deletedAt: intent.at},
+        typeof intent.before === 'number' ? intent.before : undefined,
       );
     }
     for (const intent of settled) intent.pending = 0;
