@@ -18795,12 +18795,28 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   control sin muerte lleva `over` y E sobrevive. El mensaje de `7260528c` («así toma el `over`») no se cumple en ese
   camino. Arreglo posible, sin medir: `over` = `intent.before` si coincide con la marca.
   - `src/lib/sync/SyncEngine.ts:1949` y `:2438` (unión).
+  - **✅ ARREGLADO en la sesión 210** (carril d1, Fable: `2cc10b29`; merge `9b2ee5a0` en `fix/s210-ola15`): con la
+    dirección decidida por delegación (`over` = `intent.before` si coincide con la marca): `settleIntents` pasa el
+    `before` como `madeOver`, y `queueFor` lo toma como `over` solo si es el reloj de la marca de la sesión; vale
+    también para la lápida rescatada. El rescate que espera en la cadena del dueño no lo lleva (como la base; ver
+    `R9-853`). Bloque «R9-839» de `s207-r9-205-intencion-motor.test.ts` (7 casos, motor real): sin la pieza caen los
+    5 positivos (conflicto E/N2; local N2 y nube N2; la fila borrada vuelve). Revisor revS (Fable): nada bloquea;
+    ninguna falsa supresión en 14 casos (rescate = vivo). Detalle: `detail/S210-ola15.md`.
 
 - **`R9-840` (S207, revisor revS2 / sync, alta y borrado unidos en una intención — P3) — 🐛 alta de X; el borrado
   llega mientras la cola del alta va al disco; su intención se une (`before: null`, `deleted: true`); muerte tras
   borrar la fila: al reiniciar no sube la lápida, la cola sube X y la fila vuelve.** MEDIDO en jest (revS2, sonda
   J); el alcance real (dos toques dentro de un `multiSet`, más la muerte) por lectura.
   - `src/lib/sync/intents.ts:104` y `:182`.
+  - **Intentado en la sesión 210 y QUITADO; sigue abierto** (carril d1: `cff4aaf3`, revertido en `7463b58e` sobre
+    `fix/s210-ola15`): en `settleIntent`, sin fila y con borrado pedido, subía la lápida. Re-medido vivo (sondas J,
+    J2). El revisor revS (Fable) lo bloqueó: la lápida rescatada (reloj `intent.at`) borra en la nube un doc VIVO que
+    otro aparato escribió con A apagado, (a) con el reloj del otro atrasado (`<= intent.at`; también con un id natural
+    como el versículo de un subrayado) y (b) con el listener del arranque caído antes del primer snapshot, aunque el
+    doc sea más nuevo; antes ese doc vivía. Es lo mismo que hace una lápida encolada sin red (paridad medida, 12
+    pares; la clase de `R9-256` y `R9-266`), pero la delegación manda: si el revisor bloquea, se quita
+    (`_scratch/S209-decisiones-victor.md`, punto 2). Sondas: `_scratch/S210-sondas/revS-840-*`. Detalle:
+    `detail/S210-ola15.md`.
 
 - **`R9-841` (S207, revisor revS2 / sync, la unión de dos intenciones sin prueba — P3) — 🐛 tres mutaciones de la
   unión de intenciones del mismo doc viven (`forget` sin el chequeo de identidad; la unida toma el reloj nuevo; la
@@ -18823,17 +18839,35 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     Hb y L (`_scratch/S208-sondas/d2-sonda*-base.out.txt`). Solo comentarios. Sigue abierta la conducta: la intención
     que llega a disco pasado el tope queda huérfana (se resuelve como una edición sin red) y una lectura colgada
     retiene el listener hasta el tope. Sin decisión todavía; `intents.ts:173` no se tocó.
+  - **✅ ACEPTADO en la sesión 210** (la conducta; por delegación de Victor al advisor, 2026-12-07,
+    `_scratch/S209-decisiones-victor.md` punto 4; reversible; CONTINUAR §7): la marca va con `R9-839` mergeado
+    (`2cc10b29`, merge `9b2ee5a0` en `fix/s210-ola15`). La intención que llega a disco pasado el tope se resuelve como
+    una edición sin red. Victor puede cambiarlo.
 
 - **`R9-843` (S207, revisor revS2 / sync, el orden de los toques con el disco colgado — P3) — 🐛 con un disco que
   tarda más de 3 s, los toques 1 (t=0) y 2 (t=0,2 s) esperan y el 3 (t=3 s) no: el `intend` del 3 vuelve antes que
   el del 2.** MEDIDO el orden (revS2, sonda K); que la fila del 2 pise la del 3, por lectura.
   - `src/lib/sync/SyncEngine.ts:2282`.
+  - **Medido en la sesión 210 (carril d1, solo sonda, productores reales; `_scratch/S210-sondas/d1-r843-sondaK2.out.txt`):
+    se pierden datos → pregunta nueva para Victor (la delegación no cubre el arreglo).** Con la clave de las
+    intenciones colgada más de 3 s y toques a 0, 0,2 y 3 s: favoritos, tres ediciones de la nota: queda `toque2` en
+    pantalla, tienda y nube, la tercera edición se pierde sin aviso y el reloj retrocede a 200 ms; subrayados, el 2
+    borra y el 3 cambia el color: queda BORRADO con lápida; el 2 cambia el color y el 3 borra: el subrayado borrado
+    VUELVE. Ninguna fila se pierde sin que el usuario pidiera borrarla: se pierde la última edición o gana un borrado
+    anterior. Notas del lector (`saveNote`), misma forma por lectura. No medible: que el disco del aparato tarde más
+    de 3 s con esa clave.
 
 - **`R9-844` (S207, autor dS3 / sync, lo que `R9-205` no cubre — P3) — 🐛 la intención cubre favoritos, subrayados y
   notas; quedan sin ella el mazo de memoria sin sesión (`MemoryDeckContext`: con sesión el mazo se escribe después
   del `multiSet` de la cola) y el pliegue de notas (`pushNotesFold`: sus ids salen de la transacción).** Por lectura
   (dS3; revS2 no lo midió). Una muerte entre el pliegue y la cola deja las filas plegadas sin subir.
   - `src/context/MemoryDeckContext.tsx`; `src/lib/sync/adapters/notes.ts` (`pushNotesFold`) y `src/lib/database/index.ts` (`foldVerseNotes`).
+  - **Medido en la sesión 210 (carril d1, solo sondas; `_scratch/S210-sondas/d1-r844-sonda*.out.txt`): no pierde
+    filas; sigue abierto.** Pliegue (SQLite real): ninguna fila ni palabra se pierde; se pierde el lote (la fila
+    plegada y las lápidas de los dos ids viejos): la nube sigue con los docs viejos vivos, y si el usuario borra esa
+    nota y un doc viejo se reentrega, la nota vuelve con el texto viejo (medido). Mazo (provider y motor reales): sin
+    sesión el orden mazo/cola depende del `act`; mazo primero, muerte y baja: la lápida se pierde y la tarjeta vuelve
+    si la nube la reentrega (medido); con sesión converge con el eco.
 
 - **`R9-845` (S207, emulador emu2 / audio, «Audio» y salir antes de ~1 s: al volver suena solo — P3) — 🐛 el lector
   retrasa el `play()` ~1 s con un `setTimeout`; un HOME en ese segundo lo congela y, al volver, el `play()` corre y
@@ -18853,6 +18887,13 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   raro que m5: una escritura que espera al dueño mientras cambia la sesión. Efecto posible: la cuenta en sesión
   pierde la marca de una copia del otro y la decide otra vez.
   - `src/lib/sync/SyncEngine.ts`, `queueFor`.
+  - **✅ ARREGLADO en la sesión 210** (carril d1, Fable: `3c533a2e`; merge `9b2ee5a0` en `fix/s210-ola15`): SE
+    REPRODUJO (la entrada de A borraba la marca de B, en memoria y en disco). `queueFor` borra `theirsApplied` y
+    `marksSeen` solo si la entrada es de la sesión (`uid === this.uid`, la guarda de la lectura). Bloque «R9-846» de
+    `s207-r9-810-copia-editada.test.ts` (2 casos, motor real): sin la pieza, marca `null`, conflicto «N1 / N2» y la
+    edición de B sin `over`. Revisor revS (Fable): nada bloquea; ninguna marca vieja de A decide mal al volver
+    (`stop()` limpia los mapas; `loadMarks` no carga la de disco con una entrada en la cola). Detalle:
+    `detail/S210-ola15.md`.
 
 - **`R9-847` (S209, autor d2 / oración con la Escritura, el estado del pasaje anterior — P3) — 🐛 si `passageId`
   cambia con la pantalla montada, la nota, `savedNotes` y `savedEntries` del pasaje A se quedan con el B: guardar
@@ -18861,6 +18902,15 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   latente (hoy ninguna navegación cambia el parámetro con la pantalla montada, por lectura). Arreglo posible: `key`
   por `passageId`, o reiniciar el estado al cambiar el id.
   - `app/features/prayer/scripture/[passageId].tsx`.
+  - **✅ ARREGLADO en la sesión 210** (carril d3: `4bb00c62`, prueba reforzada `d2b69192`; merge `3d564825` en
+    `fix/s210-ola15`): el `export default` monta el paseo con `key={passageId}`; cada cambio de id monta un paseo
+    nuevo (B arranca en su intro). Prueba: `scripturePrayerWalkPassageIdChange.test.tsx` (`renderRouter` y
+    `router.setParams`, diario real): sin la pieza, la caja de B trae «nota de jonas» y la entrada de Jonás queda
+    reescrita bajo «Salmo 142»; con la mutación M3 del revisor (sin reiniciar `savedNotes`) cae el caso 2. Revisor
+    rev3: nada bloquea. **Costo aceptado por el orquestador (reversible):** una nota sin guardar de A se pierde sin
+    el diálogo de `R9-500` si el id cambia con la pantalla montada (la base la mezclaba con B y la devolvía al volver
+    a A); latente, nada llama `setParams` ahí. Con la `key`, las pruebas de `R9-830` ya no detectan un revert de su
+    pieza (defensa redundante). Detalle: `detail/S210-ola15.md`.
 
 - **`R9-848` (S209, autor d3 / navegación, el segundo `(tabs)` — P3) — 🐛 un `router.push('/(tabs)/...')` desde una
   pantalla de la pila raíz apila un segundo `(tabs)` encima, en vez de volver al de abajo.** MEDIDO en jest (d3:
@@ -18868,16 +18918,44 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   lectura: «ir a Ajustes» de prep y la colección de insignias. Con `R9-775` la fila de Funcionalidades ya no apila
   otro devocional desde ahí, pero la raíz sigue.
   - `app/features/prep/index.tsx:1259`, `src/screens/BadgeCollectionScreen.tsx:263`.
+  - **✅ ARREGLADO en la sesión 210** (medido y propuesto por d6; carril d7: `87f86787`; merge `182bc873` en
+    `fix/s210-ola15`): «Ver todos los logros» de insignias y el estado vacío de «Tu camino» (`journey/index.tsx`,
+    `replace('/(tabs)/bible')`, productor nuevo medido por d6) pasan a `router.dismissTo(...)`: un solo `(tabs)`.
+    Pruebas: `badgeCollectionAchievementsDismissTo.test.tsx`, `journeyEmptyCtaDismissTo.test.tsx` (`renderRouter`,
+    pantallas reales): sin cada pieza, pila `["(tabs)","features/badges","(tabs)"]` y `["(tabs)","(tabs)"]`. Revisor
+    rev7: nada bloquea (sin `(tabs)` debajo, `dismissTo` reemplaza). Cambia el atrás: desde Logros → «Mis títulos» →
+    «Ver todos», atrás ya no reabre insignias (sigue el historial de pestañas). **«Ir a Ajustes» de prep queda como
+    está, por decisión del orquestador (reversible; §8):** la Mesa está hecha para esperar debajo de Ajustes, y
+    `dismissTo` la cerraría y rompería 7 pruebas de `prepTableScreenAccountChange`. La clase de `push` a
+    `/verse|chapter|plan` desde pantallas raíz también apila (medido en uno) y parece buscada: no se toca. Detalle:
+    `detail/S210-ola15.md`.
 
 - **`R9-849` (S209, autor d1 / audio, motor sin onStart sin segundo plano — P3) — 🐛 con un motor que no emite
   onStart y sin pausa armada (o con un enlace, A9 de revA), `isLoading` queda true y no avanza.** MEDIDO en jest
   (d1). `R9-829` cubre solo el caso con la pausa armada. El AVD no tiene un motor así: sin medir en el aparato.
   - `src/features/audio/context/AudioPlayerContext.tsx`, el onDone.
+  - **✅ ARREGLADO en la sesión 210** (carril d4: `c15c1de5`; merge `0313508a` en `fix/s210-ola15`): si `isLoading`
+    sigue true, el onDone de la corrida actual pone lo que pondría onStart (escritura ansiosa del ref) y sigue. Bloque
+    «R9-849» de `audioBackgroundFlicker.test.tsx` (5 casos, provider real): sin la pieza caen 4. Revisor rev4: nada
+    bloquea; con el motor normal nada cambia, y con el sin onStart nada suena en segundo plano ni al volver (`R9-654`,
+    sondas S2 a S8). Nota del revisor: el motor normal también entra si onStart y onDone llegan en el mismo lote
+    (`stateRef` va por efecto pasivo); la base quedaba «sonando» callada y ahora sigue: mejora. Con ese motor, la
+    lectura continua puede pasar al capítulo siguiente (antes paraba en el v. 1). Sin medir en el aparato (el AVD no
+    tiene un motor sin onStart). Detalle: `detail/S210-ola15.md`.
 
 - **`R9-850` (S209, autor d1 / audio, la rama reubicada del re-sync — P3) — 🐛 el re-sync de versión del lector
   espera `loadRelocatedAudio` antes de `deferPlay`: un 'background' durante esa espera no cuenta y el play diferido
   puede sonar al volver.** Por lectura (d1, al escribir `R9-845`), sin medir.
   - `app/(tabs)/verse/[book]/[chapter].tsx`, el re-sync de versión.
+  - **✅ ARREGLADO en la sesión 210** (carril d5a: `b3bb40be`, comentario `312af57d`, prueba `b39dd363`; merge
+    `bcb453ae` en `fix/s210-ola15`): medido antes (RVR1960 Ro 16:26 → WEB, reubica a 14:25; HOME durante la carga de
+    WEB 14: sonaba al volver); el re-sync reubicado toma `askedAt` antes de `loadRelocatedAudio` y `resync` lo pasa a
+    `deferPlay` (patrón de `R9-845`). Bloque «R9-845» de `readerAudioDeferredPlayR9798.test.tsx`: sin la pieza cae
+    con `["web 14:25"]`; la rama sin target, con la mutación M2 del revisor. Revisor rev5a: nada bloquea; el bug solo
+    existe en Android y si la carga aterriza antes de la palabra siguiente. **Costo aceptado por el orquestador
+    (reversible), como el «Resto» de `R9-845`:** HOME y vuelta (o un enlace) antes de que aterrice la carga: la base
+    reanudaba en la versión nueva; ahora queda callado con ▶ (ventana de una lectura SQLite). Queda aparte `R9-852`
+    (la primera carga). Detalle: `detail/S210-ola15.md`.
 
 - **`R9-851` (S209, autor d1 / audio, siete pantallas con `setTimeout(play, 150)` — P3) — 🐛 cargan la cola y llaman
   `setTimeout(() => play(), 150)` sin mirar el segundo plano: la misma clase que `R9-845` (salir dentro de esa
@@ -18885,6 +18963,57 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - `app/(tabs)/favorites.tsx:162`, `app/(tabs)/plan/[id].tsx:251`, `app/features/collections/[name].tsx:160`,
     `app/features/feelings/[feeling].tsx:242`, `app/features/lectio.tsx:231`, `app/features/themes/[theme].tsx:261`,
     `src/features/audio/components/AudioQueueSheet.tsx:459`.
+  - **✅ ARREGLADO en la sesión 210** (carril d5b: `31a1d42b`, pruebas `e3ea475d` y `e17fe403`; merge `c0656669` en
+    `fix/s210-ola15`): medido antes (tema y sentimiento: HOME a 8-10 ms del toque, `Speech.speak` 1 al volver). Hook
+    nuevo `src/features/audio/hooks/useAppBackgroundCount.ts`; en las 7 pantallas el play de los 150 ms cae si hubo
+    un 'background' desde el toque (la cuenta se lee en el toque, antes de los `await`); en la hoja, también el salto
+    a marcador (mantiene `goToVerse`: ▶ arranca en el pin). Pruebas: `listenAllBackgroundR9851.test.tsx`,
+    `audioQueueSheetBackgroundR9851.test.tsx` (reloj falso), `screenListenBackgroundR9851.test.tsx`: cada pantalla
+    probada cae sin su guardia. `plan/[id].tsx` sin prueba propia (pide tres contextos). Revisor rev5b: nada
+    bloquea; la unión de los tres carriles de audio, 108 suites verdes. Resto: un enlace dentro de la ventana deja
+    caer el play (tocar ▶); por lectura, una pantalla desmontada dentro de la ventana deja de contar. Detalle:
+    `detail/S210-ola15.md`.
+
+- **`R9-852` (S210, revisor rev5a / audio, la primera carga del re-sync de versión — P3) — 🐛 cambio de versión y
+  HOME mientras el lector carga SU texto nuevo: al volver suena (`web 16:3`, `web 14:25`).** MEDIDO en jest (rev5a,
+  sondas G y H), igual en la base y con `R9-850`, en la rama del mismo capítulo y en la reubicada: la marca se toma
+  cuando aterriza el texto nuevo (el efecto espera `versesVersionId`, `chapterNavigation.ts:248`), no al cambiar.
+  Misma clase que `R9-845` y `R9-850`. Solo Android, si la carga aterriza antes de la palabra siguiente.
+  - `app/(tabs)/verse/[book]/[chapter].tsx`, el efecto del re-sync de versión.
+
+- **`R9-853` (S210, autor d1 / sync, el rescate diferido entra a la cola después del listener — P3) — 🐛 una
+  escritura sin sesión que espera la lectura del dueño cuando arranca la cuenta: la entrada rescatada entra a la cola
+  DESPUÉS del listener; E a +5 s de N2 da un conflicto falso, y con el reloj del otro adelantado N2 se aplica sobre E
+  y después sube E (local N2, nube E).** MEDIDO en jest (d1), igual en la base y con `R9-839` (que deja ese camino
+  sin `over` a propósito). Previo.
+  - `src/lib/sync/SyncEngine.ts`, `enqueue` (cadena del dueño) desde `settleIntents`.
+
+- **`R9-854` (S210, revisor revS / sync, la edición que espera al dueño y entra tras `stop()` — P3) — 🐛 edición W
+  sobre N1 del otro, en sesión, que espera al dueño y entra a la cola después de `stop()`: sale sin `over`; al volver
+  A, conflicto falso W/N1 (a 5 s), y con el reloj del otro 180 s adelantado N1 pisa W, nada sube y no hay aviso.**
+  MEDIDO en jest (revS, `revS-846-A-vuelve` con `espera=true`), igual sin la guarda de `R9-846`: previo. Mismo caso
+  raro que m5 de `R9-838` y que `R9-853`.
+  - `src/lib/sync/SyncEngine.ts:1923` (la rama diferida de `enqueue`).
+
+- **`R9-855` (S210, revisor revS / sync, tres mutaciones viven — P3) — 🐛 sin prueba: (R3) la rama diferida de
+  `enqueue` pasando `madeOver` (`2cc10b29` la deja sin él a propósito); (K3) borrar la marca en `queueFor` sin
+  `marksDirty`; (Q5) la intención unida que toma el `at` de la PRIMERA y no el del borrado.** MEDIDO (revS: las tres
+  dejan las 24 suites de sync verdes, 772/772). R3, impacto bajo por lectura; K3 y Q5, previos.
+  - `src/lib/sync/SyncEngine.ts:1923`, `:1973-1974`; `src/lib/sync/intents.ts:192-194`.
+
+- **`R9-856` (S210, revisor revM / dinero, «Restaurar» tras el plazo de `R9-835` — P3) — 🐛 el SDK recordaba a ana
+  y nada se leyó; entra beto con el SDK mudo y vence el plazo: «Restaurar» restaura como ana y beto ve sus extras (la
+  base daba `error`).** MEDIDO en jest (revM, RS1; control RS1c restaura como beto). Sin cobro: el monto siguiente
+  enlaza a beto. Viene del plazo decidido (sale igual con la ronda 2).
+  - `src/lib/offering/offeringService.ts`, `restore()` (no mira el aviso `unreadLinkUid`).
+
+- **`R9-857` (S210, revisor revM y autor d2 / dinero, huecos previos del enlace — P3) — 🐛 tres caminos previos: (a)
+  P1 sale sin aviso si `getAppUserID()` no contesta o rechaza, y el monto va al anónimo con la cuenta en sesión (la
+  prueba M8 lo fija, `charges = [ANON]`); (b) `notePendingLink` con `isAnonymous()` que RECHAZA no anota y el monto
+  siguiente se cobra a la cuenta que salió (Q1u-r: `cobros=[ana, ana]` con beto en sesión); (c) `linkUpgradedUser`
+  espera `isAnonymous()` sin plazo.** (a) y (b) MEDIDOS en jest en la base (revM, d2); (c) por lectura. Igual en la
+  base y en la 210.
+  - `src/lib/offering/offeringService.ts`: P1 (`linkSessionAccountAtStart`), `notePendingLink`, `linkUpgradedUser`.
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,

@@ -581,6 +581,22 @@ aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero el d
   - **Licencias (`R9-753`, si Victor elige A o B):** que el APK release lleve los dos módulos (build nativo).
     (Victor eligió la C en la 200: ver abajo.)
 
+## De la sesión 210 (la ola 15)
+
+Detalle: `detail/S210-ola15.md` §4. En el aparato falta:
+
+- **`R9-850`:** Romanos 16:26 sonando en RVR1960 → cambiar a WEB → HOME durante la carga de Romanos 14 → al volver,
+  silencio y ▶ (la ventana es una lectura de SQLite).
+- **`R9-851`:** «Escuchar» en un tema, un sentimiento, favoritos, un plan, una colección, lectio o la hoja de la cola,
+  y HOME antes de 150 ms → al volver, callado; que Android congele el timer con la app.
+- **`R9-849`:** un motor real sin onStart (el AVD no tiene ninguno): cada versículo mostraría «iniciando» hasta su
+  onDone y la lectura sigue.
+- **`R9-848`:** insignias → «Ver todos los logros» y el estado vacío de «Tu camino»: el pop de varias pantallas de
+  `dismissTo` con react-native-screens (animación, foco) y si el segundo atrás desde Inicio sale de la app.
+- **`R9-843`:** que el disco del aparato tarde más de 3 s con la clave de las intenciones (la sonda lo cuelga a mano).
+- **Dinero (`R9-834`, `R9-835`):** la hoja de ofrenda con la cuenta de prueba y el SDK callado (ver
+  `detail/S210-ola15.md` §2); nada se publica sin mirarla en el emulador.
+
 ## De la sesión 209 (la ola 14)
 
 Detalle: `detail/S209-ola14.md` §4. En el aparato falta:

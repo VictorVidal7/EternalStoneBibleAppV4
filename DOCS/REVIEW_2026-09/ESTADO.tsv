@@ -837,16 +837,22 @@ R9-835	P3	revisor revM3 / dinero, isAnonymous() que no contesta	abierto		sin mar
 R9-836	P3	revisor revM3 / dinero, faltan pruebas de retryUnreadLink y del cruce con R9-813	arreglado	41e4b061	marca de su entrada: «✅ ARREGLADO en la sesión 208 (carril d1: `41e4b061`; merge `27c6a32e` en `fix/s208-ola13`): T1 a T4 de revM3, en `offeringService.test.ts` (describe «»
 R9-837	P3	revisores revM2 y revM3 / dinero, comentarios falsos	arreglado	2f8d30aa	marca de su entrada: «✅ ARREGLADO en la sesión 208 (carril d1: `2f8d30aa`; merge `27c6a32e`): los comentarios de `linkUser`, `settleSessionLink`, B2 (los dos sitios, con `s»
 R9-838	P3	revisor revS / sync, faltan pruebas de R9-810	arreglado	e229c883	marca de su entrada: «✅ ARREGLADO en la sesión 208 (carril d2: `e229c883`; merge `e7d45542`): bloque «R9-838» de `s207-r9-810-copia-editada.test.ts`, una prueba por pieza.»
-R9-839	P3	revisor revS2 / sync, la edición rescatada de una intención no lleva over	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-839	P3	revisor revS2 / sync, la edición rescatada de una intención no lleva over	arreglado	2cc10b29	marca de su entrada: «✅ ARREGLADO en la sesión 210 (carril d1, Fable: `2cc10b29`; merge `9b2ee5a0` en `fix/s210-ola15`): con la dirección decidida por delegación (`over` =»
 R9-840	P3	revisor revS2 / sync, alta y borrado unidos en una intención	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-841	P3	revisor revS2 / sync, la unión de dos intenciones sin prueba	arreglado	c7ede939	marca de su entrada: «✅ ARREGLADO en la sesión 208 (carril d2: `c7ede939`; merge `e7d45542`): M1 a M3 de revS2, bloque «R9-841» de `s207-r9-205-intencion-motor.test.ts`. Md»
-R9-842	P3	revisor revS2 / sync, la primera lectura de las intenciones pasado el tope	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-842	P3	revisor revS2 / sync, la primera lectura de las intenciones pasado el tope	aceptado	2cc10b29	marca de su entrada: «✅ ACEPTADO en la sesión 210 (la conducta; por delegación de Victor al advisor, 2026-12-07, `_scratch/S209-decisiones-victor.md` punto 4; reversible; C»
 R9-843	P3	revisor revS2 / sync, el orden de los toques con el disco colgado	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-844	P3	autor dS3 / sync, lo que R9-205 no cubre	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-845	P3	emulador emu2 / audio, «Audio» y salir antes de ~1 s: al volver suena solo	arreglado	fe3356bc	marca de su entrada: «✅ ARREGLADO en la sesión 209 (carril d1: `fe3356bc`, prueba `eeb5cc0d`; merge `940227fe`): el lector cuenta los 'background'; el play diferido cae si»
-R9-846	P3	autor d2 / sync, queueFor borra la marca de la sesión con una entrada de otra cuenta	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-847	P3	autor d2 / oración con la Escritura, el estado del pasaje anterior	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-848	P3	autor d3 / navegación, el segundo (tabs)	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-849	P3	autor d1 / audio, motor sin onStart sin segundo plano	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-850	P3	autor d1 / audio, la rama reubicada del re-sync	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-851	P3	autor d1 / audio, siete pantallas con setTimeout(play, 150)	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-846	P3	autor d2 / sync, queueFor borra la marca de la sesión con una entrada de otra cuenta	arreglado	3c533a2e	marca de su entrada: «✅ ARREGLADO en la sesión 210 (carril d1, Fable: `3c533a2e`; merge `9b2ee5a0` en `fix/s210-ola15`): SE REPRODUJO (la entrada de A borraba la marca de B»
+R9-847	P3	autor d2 / oración con la Escritura, el estado del pasaje anterior	arreglado	4bb00c62	marca de su entrada: «✅ ARREGLADO en la sesión 210 (carril d3: `4bb00c62`, prueba reforzada `d2b69192`; merge `3d564825` en `fix/s210-ola15`): el `export default` monta el»
+R9-848	P3	autor d3 / navegación, el segundo (tabs)	arreglado	87f86787	marca de su entrada: «✅ ARREGLADO en la sesión 210 (medido y propuesto por d6; carril d7: `87f86787`; merge `182bc873` en `fix/s210-ola15`): «Ver todos los logros» de insig»
+R9-849	P3	autor d1 / audio, motor sin onStart sin segundo plano	arreglado	c15c1de5	marca de su entrada: «✅ ARREGLADO en la sesión 210 (carril d4: `c15c1de5`; merge `0313508a` en `fix/s210-ola15`): si `isLoading` sigue true, el onDone de la corrida actual»
+R9-850	P3	autor d1 / audio, la rama reubicada del re-sync	arreglado	b3bb40be	marca de su entrada: «✅ ARREGLADO en la sesión 210 (carril d5a: `b3bb40be`, comentario `312af57d`, prueba `b39dd363`; merge `bcb453ae` en `fix/s210-ola15`): medido antes (R»
+R9-851	P3	autor d1 / audio, siete pantallas con setTimeout(play, 150)	arreglado	31a1d42b	marca de su entrada: «✅ ARREGLADO en la sesión 210 (carril d5b: `31a1d42b`, pruebas `e3ea475d` y `e17fe403`; merge `c0656669` en `fix/s210-ola15`): medido antes (tema y sen»
+R9-852	P3	revisor rev5a / audio, la primera carga del re-sync de versión	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-853	P3	autor d1 / sync, el rescate diferido entra a la cola después del listener	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-854	P3	revisor revS / sync, la edición que espera al dueño y entra tras stop()	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-855	P3	revisor revS / sync, tres mutaciones viven	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-856	P3	revisor revM / dinero, «Restaurar» tras el plazo de R9-835	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-857	P3	revisor revM y autor d2 / dinero, huecos previos del enlace	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
