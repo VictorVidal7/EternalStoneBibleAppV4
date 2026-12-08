@@ -68,7 +68,15 @@ type LoadStatus = 'loading' | 'ready' | 'error';
  *  («1 Tesalonicenses 3:13: »). */
 const VERSE_PRAYER_MAX = PRAYER_DETAIL_MAX - 40;
 
-export default function ScripturePrayerWalkScreen() {
+// R9-847 — one walk per passage: if `passageId` changes with the screen
+// mounted, the key mounts a fresh walk, so A's prayers, step and journal
+// entries never carry over to B (a save in flight lands on the old one).
+export default function ScripturePrayerWalkRoute() {
+  const {passageId} = useLocalSearchParams<{passageId?: string}>();
+  return <ScripturePrayerWalkScreen key={passageId ?? ''} />;
+}
+
+function ScripturePrayerWalkScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const {colors, gradient, highContrast} = useTheme();

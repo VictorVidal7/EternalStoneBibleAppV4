@@ -13,7 +13,7 @@
 import {Text, BackHandler} from 'react-native';
 import {Stack, router} from 'expo-router';
 import {renderRouter, screen} from 'expo-router/testing-library';
-import {act, fireEvent} from '@testing-library/react-native';
+import {act, fireEvent, waitFor} from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 jest.mock('expo-linking', () => ({
@@ -213,5 +213,114 @@ describe('R9-830 — passageId changes with the walk screen mounted', () => {
     pressSystemBack();
     expect(await screen.findByText('home')).toBeTruthy();
     expect(r.getPathname()).toBe('/');
+  });
+});
+
+/**
+ * R9-847 — the walk's state (the prayers written, `savedNotes`,
+ * `savedEntries`, the step) outlived a `passageId` change with the screen
+ * mounted: passage B showed A's prayer in its box, and saving in B rewrote
+ * A's journal entry with B's title and A's prayer mixed in. Latent (no
+ * navigation changes the param today), measured by d2 in S209 (probe A4).
+ */
+const PSALM_TITLE = ts.passages['psalm-142'].title as string;
+const KEY = '@prayer_requests_v1';
+
+async function journal(): Promise<{title: string; detail: string}[]> {
+  return JSON.parse((await AsyncStorage.getItem(KEY)) ?? '[]');
+}
+
+/** Next / finish until the end of the walk, then save. */
+async function finishAndSave(times: number) {
+  while (!screen.queryByText(ts.saveJournalButton)) {
+    await act(async () => {
+      fireEvent.press(
+        screen.queryByText(ts.next) ?? screen.getByText(ts.finish),
+      );
+    });
+  }
+  await act(async () => {
+    fireEvent.press(screen.getByText(ts.saveJournalButton));
+  });
+  await waitFor(() => expect(mockToast.success).toHaveBeenCalledTimes(times));
+}
+
+/** To a prayer box of the passage on screen, however it got there: «begin»
+ *  if the intro shows, else the system back steps until a box shows. */
+async function toAPrayerBox() {
+  for (let i = 0; i < 20; i++) {
+    if (screen.queryByPlaceholderText(ts.yourPrayerPlaceholder)) return;
+    const begin = screen.queryByText(ts.begin);
+    if (begin) {
+      await act(async () => {
+        fireEvent.press(begin);
+      });
+    } else {
+      pressSystemBack();
+    }
+    await act(async () => {});
+  }
+}
+
+describe('R9-847 — passageId changes: the walk starts anew', () => {
+  beforeEach(() => mockToast.success.mockClear());
+
+  it("a prayer written in Jonah, then psalm-142: B's box does not bring A's prayer", async () => {
+    await openWalk('jonah-prayer');
+    await act(async () => {
+      fireEvent.press(await screen.findByText(ts.begin));
+    });
+    fireEvent.changeText(
+      await screen.findByPlaceholderText(ts.yourPrayerPlaceholder),
+      'nota de jonas',
+    );
+    // Control: the prayer is in A's box.
+    expect(screen.queryByDisplayValue('nota de jonas')).toBeTruthy();
+
+    await setPassage('psalm-142');
+    expect(await screen.findByText(PSALM_TITLE)).toBeTruthy();
+    // The leak first: no box keeps A's prayer.
+    const boxes = screen.queryAllByPlaceholderText(ts.yourPrayerPlaceholder);
+    expect(boxes.map(b => b.props.value)).not.toContain('nota de jonas');
+    // B starts at its own intro.
+    expect(screen.getByText(ts.begin)).toBeTruthy();
+    expect(hookErrors()).toEqual([]);
+  });
+
+  it("saved in Jonah, then psalm-142 and saved: A's entry stays, B's has only B's prayer", async () => {
+    await openWalk('jonah-prayer');
+    await act(async () => {
+      fireEvent.press(await screen.findByText(ts.begin));
+    });
+    fireEvent.changeText(
+      await screen.findByPlaceholderText(ts.yourPrayerPlaceholder),
+      'oracion de jonas',
+    );
+    await finishAndSave(1);
+    const before = await journal();
+    // Control: A is in the journal, once.
+    expect(before).toHaveLength(1);
+    expect(before[0].title).toBe(TITLE);
+
+    await setPassage('psalm-142');
+    expect(await screen.findByText(PSALM_TITLE)).toBeTruthy();
+    await toAPrayerBox();
+    fireEvent.changeText(
+      screen.getByPlaceholderText(ts.yourPrayerPlaceholder),
+      'oracion del salmo',
+    );
+    await finishAndSave(2);
+
+    const after = await journal();
+    // A's entry is left as it was saved, not rewritten under B's title.
+    expect(after.find(e => e.title === TITLE)).toEqual(
+      expect.objectContaining({title: TITLE, detail: before[0].detail}),
+    );
+    const psalm = after.filter(e => e.title === PSALM_TITLE);
+    expect(psalm).toHaveLength(1);
+    expect(psalm[0].detail).toContain('oracion del salmo');
+    expect(psalm[0].detail).not.toContain('oracion de jonas');
+    expect(after).toHaveLength(2);
+    expect(hookErrors()).toEqual([]);
   });
 });
