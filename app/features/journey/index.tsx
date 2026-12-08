@@ -786,7 +786,9 @@ export default function JourneyScreen() {
             {j.emptyBody}
           </Text>
           <Pressable
-            onPress={() => router.replace('/(tabs)/bible')}
+            // R9-848 — `dismissTo`: a `replace` from the root stack swapped
+            // this screen for a second `(tabs)` above the first.
+            onPress={() => router.dismissTo('/(tabs)/bible')}
             accessibilityRole="button"
             accessibilityLabel={j.emptyCta}
             style={[styles.ctaButton, {backgroundColor: colors.primary}]}>
