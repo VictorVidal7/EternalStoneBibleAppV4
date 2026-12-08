@@ -350,8 +350,8 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     En `main` desde la 211 (`32287acc`, CI verde, run `48164830569`). ~~**Sigue la 211**~~.
 22. ~~**La 211: la ola 16**~~ Hecha (`detail/S211-ola16.md`; 2026-12-08): cinco carriles (cuatro Fable: tres de sync
     y uno de dinero; uno Opus de audio) y cinco revisores, cada uno con su ronda 2. **Cierran** `R9-843` (Victor:
-    arreglar), `R9-852`, `R9-853`, `R9-854` y `R9-855`; `R9-857` EN PARTE (la (a)). Nuevos `R9-859` a `R9-871`
-    (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 34 abiertos de 871. La conducta de dinero nueva y lo decidido por el
+    arreglar), `R9-852`, `R9-853`, `R9-854` y `R9-855`; `R9-857` EN PARTE (la (a)). Nuevos `R9-859` a `R9-872`
+    (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 35 abiertos de 872. La conducta de dinero nueva y lo decidido por el
     orquestador, en la §8. En `fix/s211-ola16` (`validate` verde, 666 suites, 8595 pruebas); el merge y el push, con el OK de Victor.
     **Sigue la 212** (`_scratch/S212-PROMPT.md`).
 
@@ -1985,8 +1985,8 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     la ventana del reintento de una compra que cae da `error` sin tienda (K7). **No se publica sin mirar la hoja de
     ofrenda en el emulador.** Se quita revirtiendo `40fc6bd6` y `2554d73f`.
   - **Decidido por el orquestador (reversible):** `R9-853` entra aunque toca `settleIntents` (salía de «local a esa
-    rama»): con un rescate diferido, el listener espera a la entrada hasta 10 s; sin él, nada cambia (medido). Se
-    quita revirtiendo `6f01bc49`. Costos aceptados: `R9-852` lleva el callado con ▶ de `R9-850` a todo cambio de
+    rama»): con un rescate diferido, el listener espera a la entrada hasta 10 s; sin él, nada cambia (medido). Reversible, pero
+    no sale con `git revert 6f01bc49` (conflicto con `R9-854`); se quita a mano sobre la punta con `_scratch/S211-quitar-853.cjs.txt` (la espera y `madeOver` en la rama diferida), más la variable `behind` (tsc) y el bloque «R9-853» con los casos P1 de la prueba: ensayado el 2026-12-08, caen solo esos 8 de `s211-r9-853-854-diferida` y las otras 665 suites quedan verdes (`_scratch/S211-quitar-853.out.txt`); R3 vuelve a vivir sin prueba. Costos aceptados: `R9-852` lleva el callado con ▶ de `R9-850` a todo cambio de
     versión con audio; `R9-843`, los toques del mismo doc con el disco mudo esperan al anterior (menos de 3 s).
   - **Preguntas nuevas (dinero, P3):** `R9-869` (`getAppUserID()` vacío: ¿se deja el aviso también ahí, sabiendo que
     es la misma rama de «el SDK ya está en la cuenta»?) y `R9-870` (¿el reintento vuelve a preguntar en quién está

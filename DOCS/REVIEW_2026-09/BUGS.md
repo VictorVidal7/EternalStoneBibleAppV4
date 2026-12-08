@@ -19040,7 +19040,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   raro que m5 de `R9-838` y que `R9-853`.
   - `src/lib/sync/SyncEngine.ts:1923` (la rama diferida de `enqueue`).
   - **✅ ARREGLADO en la sesión 211** (carril d3, Fable: `2f10cbc8`, pruebas `5f4ea995`; merge `433ca1a1` en
-    `fix/s211-ola16`): medido antes (sonda `revS3-846-A-vuelve`, `espera=true`); la rama diferida lee al escribir el
+    `fix/s211-ola16`): medido antes (sonda `revS-846-A-vuelve` de la 210, `espera=true`); la rama diferida lee al escribir el
     `over` que daría `queueFor` y la sesión (`flushSession`); si hubo un `stop()`, `queueFor` recibe ese `overThen`.
     Con la sesión abierta, decide como antes. Bloque «R9-854»: sin la pieza caen 6; P1 y B2 de revS3 (B2, pasar
     `overThen` siempre, perdía W2 tras reiniciar), con sus casos. Revisor revS3: nada bloquea. Queda aparte el lote
@@ -19166,6 +19166,15 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   lanza sincrónicamente, el timer queda armado y a los 30 s rechaza un `TimeoutError` sin dueño (rechazo no
   manejado).** MEDIDO en jest (d4, A3). No afecta el cobro.
   - `src/lib/utils/withTimeout.ts:39`.
+
+- **`R9-872` (S211, revisor revS5b / sync, las pruebas de la ronda 2 de `R9-843` — P3) — 🐛 sin prueba: (X4) la
+  limpieza del turno que, al rechazar, no mira identidad (un toque hecho entre el rechazo del anterior y la vuelta
+  del siguiente vuelve antes: el orden roto de `R9-843`); (X9) tras un anterior que rechazó, el rechazo propio se
+  traga. Además, `sinDueño: []` de la prueba no mide nada (el listener de `unhandledRejection` no recibe el evento
+  en jest; lo mide jest al fallar la prueba).** MEDIDO (revS5b: X4 y X9 dejan las 72 pruebas verdes; sus sondas P1 y
+  P2 las matan, en `_scratch/S211-sondas/revS5b-sonda.body.txt`). El código está bien; hoy nada hace rechazar a
+  `awaitIntent`.
+  - `__tests__/s211-r9-843-orden-toques.test.tsx` (~:1134, ~:1190-1221); `src/lib/sync/SyncEngine.ts`, `intend`.
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,

@@ -852,7 +852,7 @@ R9-850	P3	autor d1 / audio, la rama reubicada del re-sync	arreglado	b3bb40be	mar
 R9-851	P3	autor d1 / audio, siete pantallas con setTimeout(play, 150)	arreglado	31a1d42b	marca de su entrada: «✅ ARREGLADO en la sesión 210 (carril d5b: `31a1d42b`, pruebas `e3ea475d` y `e17fe403`; merge `c0656669` en `fix/s210-ola15`): medido antes (tema y sen»
 R9-852	P3	revisor rev5a / audio, la primera carga del re-sync de versión	arreglado	6c9ce70f	marca de su entrada: «✅ ARREGLADO en la sesión 211 (carril d1, Opus: `6c9ce70f`, prueba `40b092b0`; merge `ed56649e` en `fix/s211-ola16`): medido antes (sondas G y H de rev»
 R9-853	P3	autor d1 / sync, el rescate diferido entra a la cola después del listener	arreglado	6f01bc49	marca de su entrada: «✅ ARREGLADO en la sesión 211 (carril d3, Fable: `6f01bc49`, pruebas `5f4ea995`; merge `433ca1a1` en `fix/s211-ola16`): medido antes (sondas D y D2); l»
-R9-854	P3	revisor revS / sync, la edición que espera al dueño y entra tras stop()	arreglado	2f10cbc8	marca de su entrada: «✅ ARREGLADO en la sesión 211 (carril d3, Fable: `2f10cbc8`, pruebas `5f4ea995`; merge `433ca1a1` en `fix/s211-ola16`): medido antes (sonda `revS3-846-»
+R9-854	P3	revisor revS / sync, la edición que espera al dueño y entra tras stop()	arreglado	2f10cbc8	marca de su entrada: «✅ ARREGLADO en la sesión 211 (carril d3, Fable: `2f10cbc8`, pruebas `5f4ea995`; merge `433ca1a1` en `fix/s211-ola16`): medido antes (sonda `revS-846-A»
 R9-855	P3	revisor revS / sync, tres mutaciones viven	arreglado	2bdaa609	marca de su entrada: «✅ ARREGLADO en la sesión 211 (solo pruebas; producción no cambia): K3 y Q5, carril d2 (Fable: `2bdaa609`, `1279a2a6`, `229c1ef0`; merge `ed48792e`), `»
 R9-856	P3	revisor revM / dinero, «Restaurar» tras el plazo de R9-835	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-857	P3	revisor revM y autor d2 / dinero, huecos previos del enlace	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
@@ -870,3 +870,4 @@ R9-868	P3	autor d5 / lector, la hoja de la nota sin guarda de «guardando»	abie
 R9-869	P3	autor d4 / dinero, getAppUserID() contesta vacío	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-870	P3	revisor revM / dinero, el reintento no vuelve a preguntar en quién está el SDK	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-871	P3	autor d4 / utilidades, withTimeout con un run que lanza en el acto	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-872	P3	revisor revS5b / sync, las pruebas de la ronda 2 de R9-843	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
