@@ -1864,7 +1864,12 @@ export default function VerseReadingScreen() {
       spokenVerse,
       audioState.currentVerseIndex,
     );
-    const resync = (queue: AudioVerse[], index: number, playing: boolean) => {
+    const resync = (
+      queue: AudioVerse[],
+      index: number,
+      playing: boolean,
+      askedAt?: number,
+    ) => {
       logger.info('Re-syncing audio to switched reading version', {
         from: loadedVersionId,
         to: selectedVersion.id,
@@ -1876,7 +1881,7 @@ export default function VerseReadingScreen() {
       if (index > 0) goToVerse(index);
       // Resume in place only if it was actually narrating; a paused queue
       // stays paused at the same verse, now ready to resume in the new version.
-      if (playing) deferPlay(queue);
+      if (playing) deferPlay(queue, askedAt);
     };
     // The spoken verse is in ANOTHER chapter of the new version (R9-772: the
     // doxology, RVR1960 16:25 is WEB 14:24): load that chapter. The latch
@@ -1897,6 +1902,12 @@ export default function VerseReadingScreen() {
     if (moved && bookId !== undefined) {
       const startQueue = audioEngineVerses;
       const versionId = selectedVersion.id;
+      // R9-850 — counted here, before the OTHER chapter loads, not when it
+      // lands: a 'background' during that load drops the deferred play
+      // (R9-845). This runs once the reader's own text in the new version
+      // has landed (the effect waits for `versesVersionId`), not at the
+      // switch: a 'background' during that first load is not counted.
+      const askedAt = backgroundCountRef.current;
       void loadRelocatedAudio(bookId, moved, versionId).then(target => {
         if (audioVersionResyncRef.current !== syncKey) return;
         const live = liveAudioRef.current;
@@ -1911,8 +1922,8 @@ export default function VerseReadingScreen() {
         }
         const playingNow =
           live.isPlaying || live.isLoading || deferredPlayRef.current !== null;
-        if (target) resync(target.verses, target.index, playingNow);
-        else resync(newAudioVerses, resumeIndex, playingNow);
+        if (target) resync(target.verses, target.index, playingNow, askedAt);
+        else resync(newAudioVerses, resumeIndex, playingNow, askedAt);
       });
       return;
     }
