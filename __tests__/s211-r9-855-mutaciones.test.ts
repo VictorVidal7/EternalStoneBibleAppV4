@@ -8,8 +8,15 @@
  *   con el reloj de antes de la edición, y cualquier copia de la nube
  *   posterior a ese reloj (la propia edición, si llegó a subir) le gana: la
  *   fila que el usuario borró vuelve.
+ * - K3 (`SyncEngine.ts`, `queueFor`): la edición borra la marca de la copia
+ *   del otro (R9-663) de la memoria, pero sin `marksDirty`: el borrado no
+ *   llega al disco con la entrada de esa edición. Si la entrada deja la cola
+ *   (o no se puede leer) sin que nada más escriba las marcas, el arranque
+ *   siguiente toma la marca vieja, y una edición que no movió el reloj pasa
+ *   por «la copia del otro»: la escritura siguiente del otro a menos de 30 s
+ *   la pisa por LWW, sin preguntar.
  *
- * R3 (la rama diferida de `enqueue` sin `madeOver`) no va aquí: aquí toda
+ * R3(la rama diferida de `enqueue` sin `madeOver`) no va aquí: aquí toda
  * escritura se hace en sesión y con nada esperando al dueño.
  *
  * «El proceso muere»: desde ese punto ninguna escritura de AsyncStorage
@@ -916,4 +923,181 @@ describe('R9-855 (Q5) — un borrado que se une a la intención de una edición:
       await settle();
     },
   );
+});
+
+// ============ K3 — el borrado de la marca llega al disco ============
+describe('R9-855 (K3) — la edición que borra la marca de la copia del otro la borra también del DISCO', () => {
+  // La marca («esta copia local es del otro», R9-663) sale de la memoria con
+  // la edición hecha aquí, y del disco en la misma escritura que la entrada
+  // de esa edición (`persistQueue`). Si se queda en disco (K3), casi siempre
+  // algo lo tapa: mientras la entrada sigue en la cola, `loadMarks` no toma
+  // la marca; y el ack de la entrada escribe las marcas otra vez. En estos
+  // dos caminos nada lo tapa, y la edición no movió el reloj (la marca solo
+  // decide si la fila lleva SU reloj): el arranque siguiente toma la marca
+  // vieja y la edición pasa por «la copia del otro».
+
+  /** Las marcas «del otro» que hay en disco, con su reloj relativo a `T0`. */
+  const marcasEnDisco = async (uid: string): Promise<string[]> => {
+    const raw = await AsyncStorage.getItem(`@sync_marks:${uid}`);
+    const theirs = (
+      raw ? (JSON.parse(raw) as {theirs?: Record<string, number>}) : {}
+    ).theirs;
+    return Object.entries(theirs ?? {}).map(
+      ([k, v]) => `${k.split('\u0000')[1]}@${v - T0}`,
+    );
+  };
+  /** Cada conflicto pendiente: «lo mío» / «lo suyo». */
+  const conflictos = (engine: SyncEngine) =>
+    engine
+      .__getConflictsForTests()
+      .map(c => `${rel(c.localVersion)} / ${rel(c.remoteVersion)}`);
+
+  /** El otro aparato escribe N (reloj `T0`), y este la baja y la aplica: la
+   *  copia local es del otro, y su marca está en disco. */
+  async function bajaN(uid: string) {
+    await cuenta(uid);
+    const f = makeAdapter({getMaterialFields: () => ['value']});
+    const engine = new SyncEngine();
+    engine.register(f.adapter);
+    ahora = T0 - 60_000;
+    await engine.start(uid);
+    await settle();
+    ahora = T0;
+    escribeElOtro(uid, 'doc', {value: 'N', updatedAt: T0});
+    await settle();
+    const trasN = {
+      local: rel(f.localStore.get('doc')),
+      marcas: await marcasEnDisco(uid),
+    };
+    return {f, engine, trasN};
+  }
+
+  /** Sin red, el usuario edita AQUÍ la copia del otro, sin mover el reloj:
+   *  la entrada queda en la cola de disco. */
+  async function editaSinRed(
+    uid: string,
+    f: ReturnType<typeof makeAdapter>,
+    engine: SyncEngine,
+  ) {
+    engine.__setOnlineForTests(false);
+    ahora = T0 + 2000;
+    const L = {value: 'L', updatedAt: T0};
+    f.localStore.set('doc', L as SyncEntity<TestEntity>);
+    engine.queueWrite('test', 'doc', L);
+    await settle();
+    return {marcas: await marcasEnDisco(uid), cola: await colaEnDisco()};
+  }
+
+  it('la edición sube con su doc en conflicto (ese ack no escribe las marcas); tras un reinicio, el otro escribe a menos de 30 s: es conflicto, con lo mío', async () => {
+    const uid = 'uid-855-k3-conflicto';
+    const {f, engine, trasN} = await bajaN(uid);
+    const trasEditar = await editaSinRed(uid, f, engine);
+    // El otro escribe N2 a 5 s de la edición: conflicto, con lo mío.
+    escribeElOtro(uid, 'doc', {value: 'N2', updatedAt: T0 + 5000});
+    await settle();
+    const conflictoAntes = conflictos(engine);
+    // Vuelve la red y la edición sube, con su doc en conflicto: el ack anota
+    // su reloj en los sellos propios (R9-193), no en las marcas, y la cola
+    // va al disco sin ellas.
+    await conRed(engine);
+    const trasSubir = {
+      cola: await colaEnDisco(),
+      nube: await nubeDe(uid),
+      marcas: await marcasEnDisco(uid),
+    };
+    engine.stop();
+    await settle();
+
+    // Otro proceso; el otro aparato escribe N3, a 9 s de la edición.
+    ahora = T0 + 20_000;
+    const otro = new SyncEngine();
+    otro.register(f.adapter);
+    await otro.start(uid);
+    await settle();
+    escribeElOtro(uid, 'doc', {value: 'N3', updatedAt: T0 + 9000});
+    await settle();
+
+    // Con la marca de N todavía en disco (K3): este arranque la toma, L (el
+    // mismo reloj) pasa por la copia del otro, y N3 entra por LWW encima de
+    // la edición, sin conflicto.
+    expect({
+      trasN,
+      trasEditar,
+      conflictoAntes,
+      trasSubir,
+      conflictos: conflictos(otro),
+      local: rel(f.localStore.get('doc')),
+    }).toEqual({
+      // CONTROL: N se aplicó, y su marca llegó al disco.
+      trasN: {local: 'N@0', marcas: ['doc@0']},
+      // La marca sale del disco en la escritura que lleva la entrada.
+      trasEditar: {marcas: [], cola: ['L@0']},
+      conflictoAntes: ['L@0 / N2@5000'], // CONTROL
+      // CONTROL: la entrada dejó la cola porque subió.
+      trasSubir: {cola: [], nube: 'L@0', marcas: []},
+      conflictos: ['L@0 / N3@9000'],
+      local: 'L@0',
+    });
+    otro.stop();
+    await settle();
+  });
+
+  it('la cola no se puede leer al arrancar (la entrada de la edición no está en memoria); el otro escribe a menos de 30 s: es conflicto, con lo mío', async () => {
+    const uid = 'uid-855-k3-cola-ilegible';
+    const {f, engine, trasN} = await bajaN(uid);
+    const trasEditar = await editaSinRed(uid, f, engine);
+    engine.stop();
+    await settle();
+
+    // Otro proceso, sin red: la lectura de la cola falla, y la de nuevo
+    // también (R9-212). Las marcas se leen con la cola de memoria vacía:
+    // nada dice ahí que el doc tiene una edición de este aparato esperando.
+    const getItemMock = AsyncStorage.getItem as unknown as jest.Mock;
+    const realGet = getItemMock.getMockImplementation()!;
+    let fallidas = 0;
+    getItemMock.mockImplementation(async (k: string, ...rest: unknown[]) => {
+      if (k === '@sync_queue_v1') {
+        fallidas += 1;
+        throw new Error('ilegible');
+      }
+      return realGet(k, ...rest);
+    });
+    const otro = new SyncEngine();
+    let colaAlArrancar: Array<string | null>;
+    try {
+      ahora = T0 + 20_000;
+      otro.register(f.adapter);
+      await otro.start(uid);
+      otro.__setOnlineForTests(false);
+      await settle();
+      colaAlArrancar = otro.__getQueueForTests().map(q => rel(q.data));
+      // El otro aparato escribe N2, a 5 s de la edición.
+      escribeElOtro(uid, 'doc', {value: 'N2', updatedAt: T0 + 5000});
+      await settle();
+    } finally {
+      getItemMock.mockImplementation(realGet);
+    }
+
+    // Con la marca de N todavía en disco (K3): este arranque la toma, L (el
+    // mismo reloj) pasa por la copia del otro, y N2 entra por LWW encima de
+    // la edición, sin conflicto; la entrada de L, cuando la cola se lea, es
+    // más vieja que esa copia y no sube.
+    expect({
+      trasN,
+      trasEditar,
+      colaSinLeer: fallidas >= 2 && colaAlArrancar.length === 0,
+      conflictos: conflictos(otro),
+      local: rel(f.localStore.get('doc')),
+    }).toEqual({
+      // CONTROL: N se aplicó, y su marca llegó al disco.
+      trasN: {local: 'N@0', marcas: ['doc@0']},
+      // La marca sale del disco en la escritura que lleva la entrada.
+      trasEditar: {marcas: [], cola: ['L@0']},
+      colaSinLeer: true, // CONTROL
+      conflictos: ['L@0 / N2@5000'],
+      local: 'L@0',
+    });
+    otro.stop();
+    await settle();
+  });
 });
