@@ -24,7 +24,9 @@
  */
 import {router, type NativeIntent} from 'expo-router';
 // Internal (expo-router has no `exports` map): the only hook-free read of the
-// live stack. If it ever moves, the try/catch below falls back to the raw path.
+// live stack. If this module path moves in an expo-router upgrade, Metro and
+// jest fail to bundle (a static import: the try/catch cannot catch that); the
+// try/catch below only covers a renamed or undefined `store` export.
 import {store} from 'expo-router/build/global-state/store';
 import {extractSharedLinkPayload} from '@lib/together';
 
