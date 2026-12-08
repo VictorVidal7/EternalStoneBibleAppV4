@@ -441,3 +441,109 @@ describe('R9-824 — HOME before the first verse after play() has started', () =
     expect(result.current.state.isPaused).toBe(false);
   });
 });
+
+// R9-828 (S207 dA, Q2) — HOME while play() waits on the Speech.stop that
+// clears the engine before the request: the engine did not count as busy
+// yet and isPlaying was false, so 'background' did nothing; the verse then
+// sounded outside with isPlaying true. The engine counts as busy from that
+// stop now: 'background' arms, the request's onStart settles.
+describe('R9-828 — HOME while play() waits on the Speech.stop before the request', () => {
+  /** The next Speech.stop does not answer until the test releases it. */
+  function holdStop() {
+    const held = {release: () => undefined as void};
+    stop.mockImplementationOnce(
+      () => new Promise<void>(res => (held.release = () => res())),
+    );
+    return held;
+  }
+
+  it('timers frozen (Android): the start of the verse settles it, nothing goes on', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await act(async () => result.current.loadChapter(chapter3));
+    const held = holdStop();
+    await act(async () => result.current.play());
+    expect(spokenTexts()).toEqual([]);
+    stop.mockClear();
+
+    await act(async () => sendAppState('background'));
+    clockMovesTimersFrozen(30);
+    await act(async () => held.release());
+    act(() => lastUtterance()?.onStart());
+
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(result.current.state.isPaused).toBe(true);
+    expect(result.current.state.isPlaying).toBe(false);
+    expect(result.current.state.isLoading).toBe(false);
+    await act(async () => {
+      lastUtterance()?.onDone();
+    });
+    await tick(200);
+    expect(spokenTexts()).toEqual(['Juan 3:1']);
+  });
+
+  it('timers running (iOS): the fallback timer settles it, the verse is never asked for', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await act(async () => result.current.loadChapter(chapter3));
+    const held = holdStop();
+    await act(async () => result.current.play());
+    stop.mockClear();
+
+    await act(async () => sendAppState('background'));
+    await tick(100);
+    await act(async () => held.release());
+
+    expect(spokenTexts()).toEqual([]);
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(result.current.state.isPaused).toBe(true);
+    expect(result.current.state.isLoading).toBe(false);
+  });
+
+  // What changes for a direct start while a verse sounds (next, previous, a
+  // tap on a verse): HOME in that round trip settled at once; now the new
+  // verse is asked for and stopped as it starts — the same pause.
+  it('control: sounding, «next», HOME in its round trip: the new verse is stopped as it starts', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startSounding(result);
+    const held = holdStop();
+    await act(async () => result.current.nextVerse());
+    stop.mockClear();
+
+    await act(async () => sendAppState('background'));
+    clockMovesTimersFrozen(30);
+    await act(async () => held.release());
+    act(() => lastUtterance()?.onStart());
+
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(result.current.state.isPaused).toBe(true);
+    expect(result.current.state.currentVerseIndex).toBe(1);
+    await act(async () => {
+      lastUtterance()?.onDone();
+    });
+    await tick(200);
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:2']);
+  });
+
+  // A link there used to pause (it settled at once); now 'active' disarms.
+  it('control: sounding, «next», a link in its round trip: it goes on', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startSounding(result);
+    const held = holdStop();
+    await act(async () => result.current.nextVerse());
+    stop.mockClear();
+
+    await act(async () => sendAppState('background'));
+    clockMovesTimersFrozen(1600);
+    await act(async () => sendAppState('active'));
+    await act(async () => held.release());
+    act(() => lastUtterance()?.onStart());
+    await tick(500);
+
+    expect(stop).not.toHaveBeenCalled();
+    expect(result.current.state.isPlaying).toBe(true);
+    await act(async () => {
+      lastUtterance()?.onDone();
+    });
+    await tick(60);
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:2', 'Juan 3:3']);
+  });
+});
