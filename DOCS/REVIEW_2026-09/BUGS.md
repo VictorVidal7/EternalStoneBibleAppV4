@@ -17682,6 +17682,16 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     riesgo de congelar `react-native-screens`, no medible en jest): no se aplica sin productor. **Corrige la entrada:**
     con el devocional arriba, el enlace no apila (medido); solo con otra pantalla entre medio. Detalle:
     `detail/S200-ola7.md`, dD.
+  - **✅ ARREGLADO en la sesión 209** (carril d3: `9daba1a0`, `c00bce86`, `22f8af0f`, `d403d8c9`; merge `6ceba172` en
+    `fix/s209-ola14`): con un devocional en la pila y otra pantalla encima, el enlace en caliente
+    `eternalbible://features/devotional` (URL exacta, no `devotional-shared`) hace `router.dismissTo` y devuelve
+    `null` en `app/+native-intent.tsx`; la fila de Funcionalidades hace lo mismo en vez de `router.push`. Un pop
+    normal, no `dangerouslySingular`. `+native-intent` lee la pila con el store INTERNO de expo-router (no hay hook
+    legal ahí); Funcionalidades, con la API pública (`useNavigationContainerRef().current.getRootState()`). Pruebas:
+    `devotionalDeepLinkStack.test.tsx` (nueva) y `functionalidadesDevotionalDoubleTap.test.tsx` (+2), con
+    `renderRouter`. Revert por pieza del orquestador sobre la unión: sin `+native-intent`, 3 rojas; sin el cambio
+    entero de Funcionalidades, 1 roja. Revisor revC: nada bloquea; sus tres pedidos entraron. Visto: `R9-848`. No
+    medible en jest: que Metro resuelva el import interno en el build y el pop en el aparato (PENDIENTES).
 
 - **`R9-776` (S199, autor dK y revisor K / lector, los vecinos de `R9-755` y `R9-756` bajo 4,5 — P3) — 🐛 fuera de la
   fila quieta, la tinta no llegaba a 4,5: el texto de la fila seleccionada en `primaryDark` (12 temas oscuros y 2
@@ -18598,6 +18608,9 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     y volver antes de la palabra siguiente (menos de ~0,5 s) sigue sonando; con un motor sin eventos de palabra el
     versículo termina fuera. Restos: un enlace en el hueco libre (~50 a 70 ms por versículo) pausa, como antes; un
     callback emitido dentro de la ventana nativa (4 a 7 ms) asienta. Detalle: `detail/S206-emulador.md`.
+  - **Nota de la sesión 209** (`R9-828`, `5c7755a1`): el motor cuenta como ocupado desde el `Speech.stop` previo al
+    pedido, no desde `Speech.speak`. HOME en esa ida y vuelta deja salir el arranque del versículo siguiente (16 a
+    26 ms, medido en `R9-824`) antes de pararlo en su onStart; un enlace en esa ventana ya no pausa.
 
 - **`R9-823` (S206, revisor revB / audio, la pausa armada y un play nuevo fuera — P3) — 🐛 con la pausa del segundo
   plano armada (`R9-822`), `stop()` y después `play()` todavía fuera: el onStart asienta, pero
@@ -18637,6 +18650,10 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     207). HOME durante la lectura: «Auto-advance dropped» y al volver queda callado. Volver con la lectura todavía
     pendiente no se pudo provocar (la lectura dura 8 a 110 ms); por el código, 'active' desarma y avanza sonando al
     frente: sin medir.
+  - **Visto en la sesión 209** (carril d1): sigue vivo en jest («Juan 4:1» queda cargado y no suena). No entró: el
+    control «background then active in the 150 ms before play: silent» es el propio bug, y hacer que 'active' borre
+    `backgrounded` hace sonar solo el capítulo siguiente al volver (lo que prohíbe `R9-654`; decisión 4 de la 207, por delegación).
+    Va a la lista para Victor (`_scratch/S209-lista-victor.md`, A5).
 
 - **`R9-826` (S207, revisor revA / audio, el enlace en el primer pedido pausa — P3) — 🐛 tras `2022455e` (`R9-824`),
   un enlace llegado con el primer pedido de `play()`, cuyo onStart cae en la ventana nativa (antes del 'active'),
@@ -18644,6 +18661,9 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   suena). Resto de `R9-822` (el callback dentro de la ventana nativa de 4 a 7 ms), ahora también en el primer
   onStart. El mensaje de `2022455e` lo llama «no medible»: se mide en jest.
   - `src/features/audio/context/AudioPlayerContext.tsx:1410-1415`.
+  - **Visto en la sesión 209** (carril d1): sigue vivo (A6: 1 `stop`, `isPaused` true). No entró: no asentar en el
+    primer onStart tumba tres pruebas fijadas (`R9-823`, `R9-824`, `R9-828`); un reloj choca con el «sin reloj» de
+    la 206. Va a la lista para Victor (`_scratch/S209-lista-victor.md`, A5).
 
 - **`R9-827` (S207, revisor revA / audio, falta prueba de «la corrida actual» — P3) — 🐛 ninguna prueba fija el «de
   la corrida actual» de `settleBackgroundPause` (`7da09c85`, `R9-823`): cambiado a `engineRunRef !== null`, las 35
@@ -18660,17 +18680,31 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   `isPlaying` queda true.** MEDIDO en jest (dA, Q2), igual en la base: previo. Ventana de pocos ms. El mensaje de
   `2022455e` la llama «no medible» y de «microsegundos»: se mide en jest y dura la ida y vuelta al puente.
   - `src/features/audio/context/AudioPlayerContext.tsx`, `play()`.
+  - **✅ ARREGLADO en la sesión 209** (carril d1: `5c7755a1`, pruebas `91da8474`; merge `940227fe`): el motor cuenta
+    como ocupado desde el `Speech.stop` previo al pedido; HOME en esa ida y vuelta arma la pausa y el onStart la
+    asienta. Bloque «R9-828» de `audioBackgroundFlicker.test.tsx` (4 casos) y la continuación (C1, C2 de revA).
+    Revert por pieza del orquestador sobre la unión: 6 rojas. Cambia: next, previous o tocar un versículo con HOME en
+    la ida y vuelta piden el versículo y lo paran en su onStart; un enlace en esa ventana ya no pausa (ver `R9-822`).
 
 - **`R9-829` (S207, autor dA / audio, motor sin onStart: `isLoading` queda true — P3) — 🐛 con un motor que no emite
   onStart y la pausa armada, onDone limpia `engineRunRef` antes de asentar: queda `isLoading` true.** MEDIDO en jest
   (dA, Q3, `S207-sondas/dA-sonda-base.out.txt`), igual en la base: previo.
   - `src/features/audio/context/AudioPlayerContext.tsx`, `settleBackgroundPause` y el onDone.
+  - **✅ ARREGLADO en la sesión 209** (carril d1: `07601332`, prueba `0d0cd0a9`; merge `940227fe`): con la pausa
+    armada, el onDone de un motor sin onStart asienta la pausa antes de soltar el motor, y solo el del versículo en
+    curso (`isCurrentRun()`). Bloque «R9-829» de `audioBackgroundFlicker.test.tsx` y C7 de revA. Revert por pieza del
+    orquestador: 1 roja. Solo el caso armado: el motor sin onStart sin segundo plano es `R9-849`.
 
 - **`R9-830` (S207, revisor revC / oración con la Escritura, orden de hooks — P3) — 🐛 si `passageId` cambia con la
   pantalla montada, React lanza «Rendered more/fewer hooks» (crash): hay un `return` temprano antes de
   `useBackHandlerStep`.** MEDIDO en jest en la base y en la rama (revC, `revC-sonda.test.tsx.txt`, A1/A2): previo
   y latente (hoy ninguna navegación cambia el parámetro con la pantalla montada, por lectura). `R9-503` no lo empeora.
   - `app/features/prayer/scripture/[passageId].tsx:173` (el `return`) y `:210` (`useBackHandlerStep`).
+  - **✅ ARREGLADO en la sesión 209** (carril d2: `96069cba`, prueba `9e737fd7`; merge `bebab4ec`): `useBackHandlerStep`
+    va antes del `return` de pasaje desconocido; `refs` lleva guarda; sin pasaje, el atrás devuelve `false` y sale.
+    `scripturePrayerWalkPassageIdChange.test.tsx` (4 casos, `renderRouter` y `router.setParams`; el 4.º, pedido por
+    revB, fija la guarda antes del paso de fase). Revert por pieza del orquestador sobre la unión: 4 rojas con
+    «Rendered more/fewer hooks». Revisor revB: nada bloquea. Visto: `R9-847`.
 
 - **`R9-831` (S207, revisor revM1 / dinero, el límite de `R9-813` — P3) — 🐛 el aviso de RevenueCat llega con el
   logIn en vuelo y ninguna llamada propia contestó: con `aba068e4` la compra queda en `success` con los extras
@@ -18678,6 +18712,8 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   revM3 sobre la unión con `R9-809`: PD, PE y X2 restauran solas, PC igual). «Restaurar» lo trae (medido): ninguna
   compra queda apagada sin camino de vuelta, que es la condición con que se aceptó (decisión 3 del advisor, 207).
   - `src/lib/offering/offeringService.ts`, B2 (`sdkCustomerExtrasAnswers`).
+  - **✅ ACEPTADO en la sesión 209** (la marca que faltaba): aceptado por delegación en la 207 (CONTINUAR §7, punto 3
+    de la delegación al advisor): «Restaurar» lo trae, medido; ninguna compra queda apagada sin camino de vuelta.
 
 - **`R9-832` (S207, revisor revM1 / dinero, la B de `R9-135` por un orden real — P3) — 🐛 condición (a)
   `anonHadExtras`: reinstalar con la cuenta de Play de ana; sin sesión, «Restaurar» pasa la compra de ana al anónimo;
@@ -18792,6 +18828,12 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   suena al frente sin un toque nuevo.** MEDIDO en el aparato (emu2, `S207-sondas-emu2/r824-rafaga1.*`: pedido a los
   18,065 s, corrió a los 28,653 s, al volver). Fuera no suena nada. No pierde datos.
   - El lector (`app/(tabs)/verse/[book]/[chapter].tsx`), el arranque del audio con retardo.
+  - **✅ ARREGLADO en la sesión 209** (carril d1: `fe3356bc`, prueba `eeb5cc0d`; merge `940227fe`): el lector cuenta
+    los 'background'; el play diferido cae si hubo uno desde el pedido (marcado al entrar a «Escuchar», antes de
+    `getLastPosition`; en el re-sync y en «Escuchar desde aquí», al llamar a `deferPlay`), y al caer limpia lo
+    pendiente. Bloque «R9-845» de `readerAudioDeferredPlayR9798.test.tsx` (3 casos y R1 de revA). Revert por pieza del
+    orquestador: 3 rojas. Resto: un enlace dentro de ese segundo, después del toque, también deja caer el play (hay
+    que tocar ▶). En el aparato, sin medir (PENDIENTES).
 
 - **`R9-846` (S208, autor d2 / sync, `queueFor` borra la marca de la sesión con una entrada de otra cuenta — P3) — 🐛
   `queueFor` borra `theirsApplied` y `marksSeen` del doc aunque la entrada sea de otra cuenta; solo la lectura de la
@@ -18799,6 +18841,38 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   raro que m5: una escritura que espera al dueño mientras cambia la sesión. Efecto posible: la cuenta en sesión
   pierde la marca de una copia del otro y la decide otra vez.
   - `src/lib/sync/SyncEngine.ts`, `queueFor`.
+
+- **`R9-847` (S209, autor d2 / oración con la Escritura, el estado del pasaje anterior — P3) — 🐛 si `passageId`
+  cambia con la pantalla montada, la nota, `savedNotes` y `savedEntries` del pasaje A se quedan con el B: guardar
+  mezclaría las notas de A bajo el título de B.** MEDIDO en jest (d2, sonda A4: Jonás con una nota, luego
+  `psalm-142`; se ve «Salmos 142:1» y la caja trae «nota de jonas»), igual en la base y con `R9-830`: previo y
+  latente (hoy ninguna navegación cambia el parámetro con la pantalla montada, por lectura). Arreglo posible: `key`
+  por `passageId`, o reiniciar el estado al cambiar el id.
+  - `app/features/prayer/scripture/[passageId].tsx`.
+
+- **`R9-848` (S209, autor d3 / navegación, el segundo `(tabs)` — P3) — 🐛 un `router.push('/(tabs)/...')` desde una
+  pantalla de la pila raíz apila un segundo `(tabs)` encima, en vez de volver al de abajo.** MEDIDO en jest (d3:
+  `/(tabs)/settings` en `devotionalDeepLinkStack.test.tsx` y `/settings` en la sonda `d3-sonda2`). Productores, por
+  lectura: «ir a Ajustes» de prep y la colección de insignias. Con `R9-775` la fila de Funcionalidades ya no apila
+  otro devocional desde ahí, pero la raíz sigue.
+  - `app/features/prep/index.tsx:1259`, `src/screens/BadgeCollectionScreen.tsx:263`.
+
+- **`R9-849` (S209, autor d1 / audio, motor sin onStart sin segundo plano — P3) — 🐛 con un motor que no emite
+  onStart y sin pausa armada (o con un enlace, A9 de revA), `isLoading` queda true y no avanza.** MEDIDO en jest
+  (d1). `R9-829` cubre solo el caso con la pausa armada. El AVD no tiene un motor así: sin medir en el aparato.
+  - `src/features/audio/context/AudioPlayerContext.tsx`, el onDone.
+
+- **`R9-850` (S209, autor d1 / audio, la rama reubicada del re-sync — P3) — 🐛 el re-sync de versión del lector
+  espera `loadRelocatedAudio` antes de `deferPlay`: un 'background' durante esa espera no cuenta y el play diferido
+  puede sonar al volver.** Por lectura (d1, al escribir `R9-845`), sin medir.
+  - `app/(tabs)/verse/[book]/[chapter].tsx`, el re-sync de versión.
+
+- **`R9-851` (S209, autor d1 / audio, siete pantallas con `setTimeout(play, 150)` — P3) — 🐛 cargan la cola y llaman
+  `setTimeout(() => play(), 150)` sin mirar el segundo plano: la misma clase que `R9-845` (salir dentro de esa
+  ventana y que suene al volver).** Por lectura (d1), sin medir.
+  - `app/(tabs)/favorites.tsx:162`, `app/(tabs)/plan/[id].tsx:251`, `app/features/collections/[name].tsx:160`,
+    `app/features/feelings/[feeling].tsx:242`, `app/features/lectio.tsx:231`, `app/features/themes/[theme].tsx:261`,
+    `src/features/audio/components/AudioQueueSheet.tsx:459`.
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,

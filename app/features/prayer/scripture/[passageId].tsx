@@ -170,21 +170,12 @@ export default function ScripturePrayerWalkScreen() {
     }
   }, [phase, total]);
 
-  if (!passage || !passageMeta) {
-    return (
-      <View style={[styles.container, {backgroundColor: colors.background}]}>
-        <ThemedStatusBar />
-        <Stack.Screen options={{headerShown: false}} />
-      </View>
-    );
-  }
-
   const headerGradient: readonly [string, string, ...string[]] = highContrast
     ? (gradient.headerColors as readonly [string, string, ...string[]])
     : [colors.primary, colors.primaryDark];
 
   // R9-503 — the refs as the selected version numbers them (same count).
-  const refs = prayerRefsForVersion(passage, selectedVersion.id);
+  const refs = passage ? prayerRefsForVersion(passage, selectedVersion.id) : [];
   const writtenNotes = Object.entries(notes)
     .filter(([, text]) => text.trim().length > 0)
     .map(([index, text]) => ({
@@ -207,7 +198,11 @@ export default function ScripturePrayerWalkScreen() {
   // Hardware back: retreat one phase (the UI is forward-only, but back
   // should still step, not exit the whole prayer straight to whatever
   // route is behind it).
+  // R9-830 — called before the unknown-passage return below, so the hook
+  // count does not change if `passageId` changes with the screen mounted.
+  // On the blank screen there is no step nor dialog to show: back leaves.
   useBackHandlerStep(() => {
+    if (!passage || !passageMeta) return false;
     if (phase > -1) {
       setPhase(p => p - 1);
       return true;
@@ -218,6 +213,15 @@ export default function ScripturePrayerWalkScreen() {
     }
     return false;
   });
+
+  if (!passage || !passageMeta) {
+    return (
+      <View style={[styles.container, {backgroundColor: colors.background}]}>
+        <ThemedStatusBar />
+        <Stack.Screen options={{headerShown: false}} />
+      </View>
+    );
+  }
 
   // R9-500 — the header arrow leaves the walk; with prayers not yet in the
   // journal it asks first (the system back retreats a verse instead).

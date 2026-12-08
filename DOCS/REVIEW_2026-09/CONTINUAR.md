@@ -334,8 +334,14 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
 19. ~~**La 208: la ola 13 chica**~~ Hecha (`detail/S208-ola13.md`; 2026-12-07): dos agentes Opus (dinero y sync), solo
     pruebas y comentarios. **Cierran** `R9-836`, `R9-837`, `R9-838` y `R9-841`; `R9-842` EN PARTE (los comentarios; la
     conducta sigue abierta). Nuevo `R9-846` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 33 abiertos de 846. En
-    `fix/s208-ola13` (`validate` verde, 655 suites, 8442 pruebas); el merge y el push, con el OK de Victor. **Sigue la
-    209** (`_scratch/S209-PROMPT.md`).
+    `fix/s208-ola13` (`validate` verde, 655 suites, 8442 pruebas); en `main` (`b0eda7aa`). ~~**Sigue la 209**~~.
+20. ~~**La 209: la ola 14**~~ Hecha (`detail/S209-ola14.md`; 2026-12-07): tres carriles Opus de código (audio,
+    `R9-830`, `R9-775`), uno de solo lectura y tres revisores Opus. **Cierran** `R9-775`, `R9-828`, `R9-829`,
+    `R9-830` y `R9-845`; `R9-831` aceptado (la marca que faltaba). `R9-826` y `R9-825` no entraron (chocan con lo
+    decidido). Nuevos `R9-847` a `R9-851` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 32 abiertos de 851. La lista
+    para Victor (sync, dinero y los dos de audio): `_scratch/S209-lista-victor.md`; no se aplica nada sin sus
+    respuestas. En `fix/s209-ola14` (`validate` verde, 657 suites, 8469 pruebas); el merge y el push, con el OK de Victor. **Sigue la 210**
+    (`_scratch/S210-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -1939,6 +1945,13 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   nueva de dinero (`R9-809`, `19df99eb`): la venta se niega, sin cobrar, si no se pudo leer ni enlazar; se quita
   revirtiendo un commit.** Opcional: que «Restaurar» reintente el enlace como la compra (hoy, sin enlazar, da
   `notFound` con la red de vuelta; tocar un monto sí restaura).
+
+- **Decidido por el orquestador en la 209** (reversible; Victor puede cambiarlo): ver `detail/S209-ola14.md` §2.
+  `R9-828`: con HOME en la ida y vuelta del `Speech.stop`, next, previous o tocar un versículo piden el versículo y
+  lo paran en su onStart (antes pausaban en el acto; sale como mucho el arranque, 16 a 26 ms); un enlace en esa
+  ventana ya no pausa. `R9-775`: `+native-intent` lee la pila con el store interno de expo-router, sin medir en
+  Metro: compuerta antes de cualquier build (PENDIENTES). **Para Victor:** el merge y el push de `fix/s209-ola14`
+  y la lista de `_scratch/S209-lista-victor.md`.
 
 - **Decidido por el orquestador en la 206** (reversible; Victor puede cambiarlo): ver `detail/S206-emulador.md` §3.
   `R9-822`: un enlace con la app al frente ya no pausa el audio, y por eso la pausa del segundo plano real (`R9-426`)

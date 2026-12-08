@@ -581,6 +581,19 @@ aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero el d
   - **Licencias (`R9-753`, si Victor elige A o B):** que el APK release lleve los dos módulos (build nativo).
     (Victor eligió la C en la 200: ver abajo.)
 
+## De la sesión 209 (la ola 14)
+
+Detalle: `detail/S209-ola14.md` §4. En el aparato falta:
+
+- **`R9-775`:** con un devocional abierto y together encima, `adb shell am start -d eternalbible://features/devotional`
+  → la pila → vuelve al devocional abierto (pop), sin un segundo devocional. Y que el build arranque: Metro resuelve
+  el import interno `expo-router/build/global-state/store` de `app/+native-intent.tsx`.
+- **`R9-775`, la cadena:** prep → «ir a Ajustes» → Funcionalidades → devocional → vuelve al devocional de abajo.
+- **`R9-845`:** «Audio» en el lector y HOME antes de ~1 s → al volver → en pausa, sin sonar; ▶ suena.
+- **`R9-828`:** HOME durante la ida y vuelta del `Speech.stop` (pocos ms) → el audio que sale fuera → como mucho el
+  arranque del versículo siguiente (16 a 26 ms).
+- **`R9-829`:** un motor real sin onStart (el AVD no tiene ninguno) → `isLoading` no queda colgado.
+
 ## De la sesión 208 (la ola 13 chica)
 
 Nada nuevo: solo pruebas y comentarios (`detail/S208-ola13.md` §5).

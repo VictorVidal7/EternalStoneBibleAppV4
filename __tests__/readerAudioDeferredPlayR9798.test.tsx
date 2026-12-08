@@ -14,10 +14,12 @@
  * sustituido: expo-speech (the test delivers onStart and onStopped), the
  * SQLite layer (Romans 14 and 16 as in `bible-seed.db`), premium (on), the
  * reader's sheets, the mini player's heavy children and the contexts this
- * behaviour does not read. Scaffold: dA's probe (`readerAudioDoxologyR9772`
+ * behaviour does not read; `getLastPosition` goes through a spy that calls
+ * the real store unless a test holds the read (R9-845). Scaffold: dA's probe (`readerAudioDoxologyR9772`
  * + `miniAudioPlayerCloseRealProvider`).
  */
 import {act, fireEvent, render, waitFor} from '@testing-library/react-native';
+import {AppState} from 'react-native';
 import * as Speech from 'expo-speech';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -606,6 +608,121 @@ describe('R9-798 W1 — a tap between a load and the deferred play', () => {
     await runDeferred();
     expect(spoken()).toEqual([]);
     expect(engine!.queueInfo.mode).toBe('playlist');
+    r.unmount();
+  });
+});
+
+// R9-845 (S207, emu2 on the device) — «Escuchar» and HOME within the second
+// before the deferred play: Android froze the reader's timer with the host,
+// and on the way back the play ran and the chapter sounded with no new tap.
+// The play is dropped if a 'background' came since the ask; the ask is the
+// tap, before the saved position is read (most of that second).
+const mockGetLastPosition = jest.fn();
+jest.mock('../src/features/audio/lib/playbackPositionStore', () => {
+  const actual = jest.requireActual(
+    '../src/features/audio/lib/playbackPositionStore',
+  );
+  return {
+    ...actual,
+    getLastPosition: (...args: unknown[]) => mockGetLastPosition(...args),
+  };
+});
+// Every test of this file reads the real store unless it holds the read.
+beforeEach(() => {
+  mockGetLastPosition.mockImplementation(
+    jest.requireActual('../src/features/audio/lib/playbackPositionStore')
+      .getLastPosition,
+  );
+});
+
+describe('R9-845 — «Escuchar», then the app leaves before the deferred play', () => {
+  /** The AppState handlers of the trees mounted in THIS test. */
+  function sendAppState(next: string) {
+    const handlers = (AppState.addEventListener as jest.Mock).mock.calls
+      .filter(([type]) => type === 'change')
+      .map(([, handler]) => handler as (s: string) => void);
+    expect(handlers.length).toBeGreaterThan(0);
+    act(() => handlers.forEach(handler => handler(next)));
+  }
+
+  beforeEach(() => {
+    (AppState.addEventListener as jest.Mock).mockClear();
+  });
+
+  it('HOME inside the deferred window, back, the timer runs: silent until a tap', async () => {
+    const r = await openRomanos16();
+    fireEvent.press(r.getByText(t.verse.audio));
+    await settle(r);
+    expect(deferred.size).toBe(1);
+
+    sendAppState('background');
+    sendAppState('active');
+    await runDeferred();
+    await settle(r);
+
+    expect(spoken()).toEqual([]);
+    expect(miniLabel(r)).toBe('play');
+    pressMini(r);
+    await wait(20);
+    expect(spoken()).toEqual(['rvr 16:1']);
+    r.unmount();
+  });
+
+  it('HOME while the saved position is read, back: silent', async () => {
+    let release: (value: null) => void = () => undefined;
+    mockGetLastPosition.mockImplementation(
+      () => new Promise(res => (release = res as (value: null) => void)),
+    );
+    const r = await openRomanos16();
+    fireEvent.press(r.getByText(t.verse.audio));
+    await wait(10);
+    expect(deferred.size).toBe(0);
+
+    sendAppState('background');
+    sendAppState('active');
+    await act(async () => release(null));
+    await settle(r);
+    expect(deferred.size).toBe(1);
+    await runDeferred();
+
+    expect(spoken()).toEqual([]);
+    r.unmount();
+  });
+
+  // A deep link with the app in front: its own navigation runs between its
+  // 'background' and its 'active' (R9-822), and may start the audio there
+  // (?audioResume=1). An ask made after the 'background' still plays.
+  it('control: the ask lands between a link’s background and active: it plays once', async () => {
+    const r = await openRomanos16();
+    sendAppState('background');
+    fireEvent.press(r.getByText(t.verse.audio));
+    await settle(r);
+    sendAppState('active');
+    expect(deferred.size).toBe(1);
+    await runDeferred();
+
+    expect(spoken()).toEqual(['rvr 16:1']);
+    r.unmount();
+  });
+
+  // A dropped play leaves nothing pending (revA R1, S209): the version
+  // re-sync reads a pending deferred play as «playing» and would resume it.
+  it('a dropped play, then a version switch: still silent', async () => {
+    const r = await openRomanos16();
+    fireEvent.press(r.getByText(t.verse.audio));
+    await settle(r);
+    sendAppState('background');
+    sendAppState('active');
+    await runDeferred();
+    await settle(r);
+    expect(spoken()).toEqual([]);
+
+    await switchTo(r, WEB);
+    await runDeferred();
+    await settle(r);
+
+    expect(spoken()).toEqual([]);
+    expect(miniLabel(r)).toBe('play');
     r.unmount();
   });
 });

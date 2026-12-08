@@ -13,6 +13,7 @@ import {
   NativeScrollEvent,
   Animated,
   StatusBar,
+  AppState,
 } from 'react-native';
 import {useState, useEffect, useRef, useMemo, useCallback} from 'react';
 import {
@@ -1721,14 +1722,32 @@ export default function VerseReadingScreen() {
     },
     [],
   );
+  // R9-845 — the app left between the ask («Escuchar») and the deferred
+  // play: Android froze the timer with the host, and the play ran on the
+  // way back, sounding with no new tap (iOS ran it outside). Every
+  // 'background' is counted; a play whose ask saw an older count is dropped,
+  // as the chapter advance drops its own (R9-654). Counted, not read from
+  // AppState.currentState: a deep link's own navigation runs between its
+  // 'background' and its 'active', and an ask made there still plays.
+  const backgroundCountRef = useRef(0);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', next => {
+      if (next === 'background') backgroundCountRef.current++;
+    });
+    return () => sub.remove();
+  }, []);
   const deferPlay = useCallback(
-    (queue: AudioVerse[]) => {
+    (queue: AudioVerse[], askedAt = backgroundCountRef.current) => {
       if (deferredPlayRef.current) clearTimeout(deferredPlayRef.current);
       deferredQueueRef.current = {queue, seen: false};
       deferredPlayRef.current = setTimeout(() => {
         const pending = deferredQueueRef.current;
         deferredPlayRef.current = null;
         deferredQueueRef.current = null;
+        if (backgroundCountRef.current !== askedAt) {
+          logger.info('Deferred audio play dropped: the app left since');
+          return;
+        }
         const live = liveAudioRef.current;
         if (
           pending?.seen &&
@@ -2474,6 +2493,9 @@ export default function VerseReadingScreen() {
   async function startAudioPlayback(options?: {announceResume?: boolean}) {
     const announceResume = options?.announceResume ?? true;
     if (verses.length === 0) return;
+    // R9-845 — the ask: a 'background' from here on (the saved position and
+    // the relocated chapter are read first) drops the deferred play.
+    const askedAt = backgroundCountRef.current;
 
     try {
       haptics.press();
@@ -2556,7 +2578,7 @@ export default function VerseReadingScreen() {
     // Small delay before playing to ensure loading is complete in context
     // (and that the resume index has propagated to the player's state ref).
     // R9-798 (W1): not over a tap in that window (`deferPlay`).
-    deferPlay(queue);
+    deferPlay(queue, askedAt);
 
     // Opt-in "auto-immersive on listen" (Sprint 77): opening the immersive
     // right as audio starts also BINDS it to the engine before the first ∞
