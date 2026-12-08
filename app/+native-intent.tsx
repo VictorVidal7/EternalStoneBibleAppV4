@@ -14,22 +14,59 @@
  * would (the join screen already forwards `study` bundles to their viewer, so
  * one route covers every bundle type). Every other URL — notably the
  * `eternalbible://` scheme links Expo Router already routes natively — passes
- * through untouched.
+ * through untouched, except a runtime link to the devotional while one is
+ * already open under another screen (R9-775, below).
  *
  * Per the Expo Router docs a throw here can crash the app, so the logic is
  * wrapped defensively (it also never throws by construction).
  *
  * Para la gloria de Dios Todopoderoso ✨
  */
-import type {NativeIntent} from 'expo-router';
+import {router, type NativeIntent} from 'expo-router';
+// Internal (expo-router has no `exports` map): the only hook-free read of the
+// live stack. If it ever moves, the try/catch below falls back to the raw path.
+import {store} from 'expo-router/build/global-state/store';
 import {extractSharedLinkPayload} from '@lib/together';
+
+const DEVOTIONAL_ROUTE = 'features/devotional/index';
+
+/** `eternalbible://features/devotional` (exact: not `devotional-shared`). */
+function isDevotionalLink(path: string): boolean {
+  const bare = path
+    .replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
+    .replace(/[?#].*$/, '')
+    .replace(/^\/+|\/+$/g, '');
+  return bare === 'features/devotional' || bare === DEVOTIONAL_ROUTE;
+}
+
+type StackNode = {routes?: {name: string; state?: StackNode}[]};
+
+/** True when a devotional sits in a stack with another screen above it. */
+function devotionalBelowTop(state: StackNode | undefined): boolean {
+  const routes = state?.routes ?? [];
+  const at = routes.findIndex(r => r.name === DEVOTIONAL_ROUTE);
+  if (at !== -1) return at < routes.length - 1;
+  return routes.some(r => devotionalBelowTop(r.state));
+}
 
 export const redirectSystemPath: NonNullable<
   NativeIntent['redirectSystemPath']
-> = ({path}) => {
+> = ({path, initial}) => {
   try {
     const payload = extractSharedLinkPayload(path);
     if (payload) return `/features/together?d=${payload}`;
+    // R9-775 — a runtime `eternalbible://features/devotional` with another
+    // screen above an open devotional is a NAVIGATE that pushes a second
+    // builder: two drafts that overwrite each other. Pop back to the open one
+    // instead (a plain pop: no screen moves, unlike `dangerouslySingular`).
+    if (
+      !initial &&
+      isDevotionalLink(path) &&
+      devotionalBelowTop(store.state as StackNode | undefined)
+    ) {
+      router.dismissTo('/features/devotional');
+      return null;
+    }
   } catch {
     // Never let URL handling crash the launch — fall through to the raw path.
   }

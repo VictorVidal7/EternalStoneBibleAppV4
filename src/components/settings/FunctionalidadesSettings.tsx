@@ -25,6 +25,10 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {AppText as Text} from '@components/ui/AppText';
 import {Ionicons} from '@expo/vector-icons';
 import {useRouter} from 'expo-router';
+// Internal (expo-router has no `exports` map): a press-time read of the live
+// stack without a hook that re-renders on every navigation. Same read as
+// `app/+native-intent.tsx` (R9-775).
+import {store} from 'expo-router/build/global-state/store';
 import {haptics} from '@lib/haptics';
 import {useTheme} from '@hooks/useTheme';
 import {useLanguage} from '@hooks/useLanguage';
@@ -33,6 +37,16 @@ import {staticColors} from '@/styles/designTokens';
 
 type FunctionalidadRoute =
   '/features/together' | '/features/devotional' | '/features/widgets';
+
+type StackNode = {routes?: {name: string; state?: StackNode}[]};
+
+/** True when a devotional sits in a stack with another screen above it. */
+function devotionalBelowTop(state: StackNode | undefined): boolean {
+  const routes = state?.routes ?? [];
+  const at = routes.findIndex(r => r.name === 'features/devotional/index');
+  if (at !== -1) return at < routes.length - 1;
+  return routes.some(r => devotionalBelowTop(r.state));
+}
 
 interface FunctionalidadItem {
   id: string;
@@ -84,6 +98,16 @@ export default function FunctionalidadesSettings() {
     navigatingRef.current = true;
     haptics.tap();
     setModalVisible(false);
+    // R9-775 — a screen that pushes a tab (prep's «go to settings») leaves a
+    // second `(tabs)` above an open devotional: a push here stacked a second
+    // builder. Pop back to the open one instead (a plain pop).
+    if (
+      route === '/features/devotional' &&
+      devotionalBelowTop(store.state as StackNode | undefined)
+    ) {
+      router.dismissTo(route);
+      return;
+    }
     router.push(route);
   };
 
