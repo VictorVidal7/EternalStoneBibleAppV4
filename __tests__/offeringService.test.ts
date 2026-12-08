@@ -6765,6 +6765,73 @@ describe('R9-135 P1 — initialize() enlaza a la cuenta en sesion (sobre la opci
         },
       );
 
+      // revM (S211), K1 — la guarda `sessionUid === uid` del aviso es
+      // portante: sin ella P1, al vencer, pisaba con la cuenta que salio el
+      // aviso que la que entro acababa de dejar, y el monto de esta iba a
+      // la tienda sin enlazar ({status: 'success'}, w.charges = [ANON]).
+      it('K1 — con P1 esperando al SDK sale qdly y entra beto, cuya lectura cae (su aviso); al vencer, P1 no pisa ese aviso: el monto de beto se niega sin cobrar, y con la red de vuelta se cobra a beto', async () => {
+        const w = world(ANON);
+        readsDown();
+        const init = await coldStartNotKnowingWho(
+          'qdly',
+          'no contesta',
+          10_000,
+        );
+        expect(init.value).toBeUndefined(); // CONTROL: P1 en vuelo
+        await forgetSessionAccount();
+        setSessionAccount('beto');
+        await linkUser('beto');
+        expect(sdk.logIn).not.toHaveBeenCalled(); // CONTROL: beto sin enlazar
+        await jest.advanceTimersByTimeAsync(20_000); // vence P1 (qdly)
+        expect(init.value).toBe('done');
+
+        await expect(purchaseUnlock(pkg)).resolves.toEqual(linkFailed);
+        expect(w.charges).toEqual([]);
+        expect(sdk.purchasePackage).not.toHaveBeenCalled();
+        expect(sdk.logIn).not.toHaveBeenCalled();
+
+        readsUp(w);
+        await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+        expect(sdk.logIn.mock.calls).toEqual([['beto']]);
+        expect(w.charges).toEqual(['beto']);
+      });
+
+      // revM (S211), K15 — lo mismo para la guarda gemela, la del aviso de
+      // R9-834 (la lectura de P1): getAppUserID() contesta y es esa lectura
+      // la que queda en vuelo hasta su plazo.
+      it('K15 (R9-834) — con la lectura de P1 en vuelo sale qdly y entra beto, cuya lectura cae (su aviso); al vencer, P1 no pisa ese aviso: el monto de beto se niega sin cobrar, y con la red de vuelta se cobra a beto', async () => {
+        const w = world(ANON);
+        readsDown();
+        sdk.getCustomerInfo
+          .mockRejectedValueOnce(offline) // la primera de initialize()
+          .mockImplementationOnce(() => new Promise(() => {})); // la de P1
+        jest.useFakeTimers({
+          doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'],
+        });
+        __resetForTests();
+        __setApiKeyForTests('test-key');
+        await linkUser('qdly');
+        const init = track(initialize().then(() => 'done'));
+        await jest.advanceTimersByTimeAsync(10_000);
+        expect(init.value).toBeUndefined(); // CONTROL: la lectura de P1 en vuelo
+        await forgetSessionAccount();
+        setSessionAccount('beto');
+        await linkUser('beto');
+        expect(sdk.logIn).not.toHaveBeenCalled(); // CONTROL: beto sin enlazar
+        await jest.advanceTimersByTimeAsync(20_000); // vence la lectura de P1
+        expect(init.value).toBe('done');
+
+        await expect(purchaseUnlock(pkg)).resolves.toEqual(linkFailed);
+        expect(w.charges).toEqual([]);
+        expect(sdk.purchasePackage).not.toHaveBeenCalled();
+        expect(sdk.logIn).not.toHaveBeenCalled();
+
+        readsUp(w);
+        await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+        expect(sdk.logIn.mock.calls).toEqual([['beto']]);
+        expect(w.charges).toEqual(['beto']);
+      });
+
       it('el anonimo sin cuenta no cambia: P1 ni pregunta, y el monto va a la tienda como siempre', async () => {
         const w = world(ANON);
         sdk.getAppUserID.mockRejectedValue(new Error('native'));

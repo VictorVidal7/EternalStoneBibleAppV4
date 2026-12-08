@@ -308,9 +308,9 @@ let linkInFlight: {uid: string; done: Promise<boolean>} | null = null;
  * time whether it started anonymous; R9-834 — or that initialize() did not
  * link at its end because that read failed (P1); R9-857 (a) — or because
  * the SDK did not say who it is on (getAppUserID() rejected, or did not
- * answer in time: P1 again). Memory only. A purchase
- * reads and links it before calling the store (retryUnreadLink); if that
- * read fails again, or the SDK still has not said whether it started
+ * answer in time: P1 again). Memory only. A purchase reads, if nothing was
+ * read yet, and links it before calling the store (retryUnreadLink); if
+ * that read fails again, or the SDK still has not said whether it started
  * anonymous (R9-835), nothing is charged. Never cleared: a logIn that
  * answered retires it (answeredUid).
  */
@@ -1022,8 +1022,10 @@ async function settleSessionLink(
  * fails again (the caller charges nothing). Session read after the read.
  * R9-857 (a) — the same when P1 could not ask the SDK who it is on: that id
  * can then be a `$RCAnonymousID`, another account or this very account, and
- * it is read and the logIn asked all the same (a logIn that fails away from
- * a `$RCAnonymousID` is noted and retried as always, notePendingLink).
+ * the logIn is asked all the same, after a read only if nothing was read
+ * yet (P1's first read may have answered: then there is no read here). A
+ * logIn that fails away from a `$RCAnonymousID` is noted and retried as
+ * always (notePendingLink).
  *
  * R9-835 — `false` at once, with no read and no logIn, while the SDK has
  * not said whether it started anonymous (startedAnonymousSaid): the sale is
@@ -1279,10 +1281,11 @@ async function retryPendingLink(Purchases: PurchasesStatic): Promise<void> {
  * linked here then, as before, but a tier tapped afterwards went to the
  * store on whoever the SDK was on, with the account in session: charged to
  * the anonymous id, or to the account that left (both measured). Now that
- * purchase reads and links first, or charges nothing. Until a read answers
- * that also refuses the sale when the SDK was on this account all along,
- * or on another one (where P1, had it known, links without reading): it is
- * not known here which. «Restaurar» does not look at the notice, as there.
+ * purchase links first, reading before that if nothing was read yet, or
+ * charges nothing. With nothing read, until a read answers, that also
+ * refuses the sale when the SDK was on this account all along, or on
+ * another one (where P1, had it known, links without reading): it is not
+ * known here which. «Restaurar» does not look at the notice, as there.
  * With the SDK on another account there is no read: B cannot fire there, and
  * a logIn that fails is noted and retried before any purchase
  * (notePendingLink, settleSessionLink).
@@ -1330,7 +1333,11 @@ async function linkSessionAccountAtStart(
         });
         // R9-857 (a) — getAppUserID() rejected or ran out of time: the
         // notice of R9-834. Still `true`: a «Restaurar» that waited for
-        // this goes to the store as before.
+        // this goes to the store as before. Only while this account is
+        // still in session, here as there: another account that came in
+        // meanwhile may have left its own notice, and writing this one
+        // over it sent that account's tier to the store unlinked (revM's
+        // K1 and K15).
         if (sessionUid === uid) unreadLinkUid = uid;
         return true;
       }
