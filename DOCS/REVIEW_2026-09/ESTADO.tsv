@@ -773,7 +773,7 @@ R9-771	P3	revisor A2 / audio, el re-sync de versión con una lista sonando	arreg
 R9-772	P3	autor dA2 / audio y versificación, la doxología de Romanos	arreglado	53ca4775	marca de su entrada: «✅ ARREGLADO en la sesión 200 (dV `53ca4775`, `f1a32ea8`, merge `095e4057`; dLV `b34426c1`, `404023b4`, `8d7227aa`, `bdb2c9a8`, merge `a21abde8` en `fi»
 R9-773	P3	autor dK2 / lector, el enlace de la fila leída en sepia	arreglado	e44b5b28	marca de su entrada: «✅ ARREGLADO en la sesión 200 (`e44b5b28`; merge `a2d522fc` en `fix/s200-ola7`): la tinta de la fila leída se elige sobre el tinte dorado compuesto (`r»
 R9-774	P3	autor dC2 / contenido, «Cristo en este pasaje» con citas no literales	arreglado	afec2efb	marca de su entrada: «✅ ARREGLADO en la sesión 200 (dC1 `afec2efb`, aplicado por el orquestador: el texto vive en `translations.ts`, `christConnections.notes`, que el carri»
-R9-775	P3	autor dL1R4 y revisor L1R3 / devocional, dos pantallas apiladas	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-775	P3	autor dL1R4 y revisor L1R3 / devocional, dos pantallas apiladas	arreglado	9daba1a0	marca de su entrada: «✅ ARREGLADO en la sesión 209 (carril d3: `9daba1a0`, `c00bce86`, `22f8af0f`, `d403d8c9`; merge `6ceba172` en `fix/s209-ola14`): con un devocional en l»
 R9-776	P3	autor dK y revisor K / lector, los vecinos de R9-755 y R9-756 bajo 4,5	arreglado	5305df37	marca de su entrada: «✅ ARREGLADO en la sesión 199 (`5305df37`, `409b7b0c`, `71072246`, `3f5b1ef9`; retoque del orquestador `57de3248`; merge `fca5669b` en `fix/s199-ola6b`»
 R9-777	P3	autor dC2 y revisor C2 / contenido, las citas que el barrido de R9-765 no cubre	arreglado	63fb2fd8	marca de su entrada: «✅ ARREGLADO en la sesión 200 (dC2b `63fb2fd8`, `7d504140`, `c1dcf4de`, merge `7126c845`; dC4 `2317a31b`, merge `bf6d3c83`; dC3 `6cc385d2`, merge `e2d3»
 R9-778	P3	autor dN / notificaciones, el aviso de permiso negado habla del versículo diario	arreglado	108782e0	marca de su entrada: «✅ ARREGLADO en la sesión 200 (`108782e0`; merge `b1d59c21` en `fix/s200-ola7`): clave nueva `permissionDeniedReminderMessage` (es y en) para los 5 tip»
@@ -826,10 +826,10 @@ R9-824	P3	revisor revB / audio, HOME antes del primer onStart	arreglado	2022455e
 R9-825	P3	autor dA por lectura / audio, el enlace en el hueco entre capítulos	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-826	P3	revisor revA / audio, el enlace en el primer pedido pausa	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-827	P3	revisor revA / audio, falta prueba de «la corrida actual»	arreglado	b8f9ac47	marca de su entrada: «✅ ARREGLADO en la sesión 207 (`b8f9ac47`, carril dA, «la guarda de la corrida actual», merge `ba8a3c10`): la prueba llegó después del informe de revA.»
-R9-828	P3	autor dA / audio, HOME mientras play() espera el Speech.stop previo	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-829	P3	autor dA / audio, motor sin onStart: isLoading queda true	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-830	P3	revisor revC / oración con la Escritura, orden de hooks	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-831	P3	revisor revM1 / dinero, el límite de R9-813	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-828	P3	autor dA / audio, HOME mientras play() espera el Speech.stop previo	arreglado	5c7755a1	marca de su entrada: «✅ ARREGLADO en la sesión 209 (carril d1: `5c7755a1`, pruebas `91da8474`; merge `940227fe`): el motor cuenta como ocupado desde el `Speech.stop` previo»
+R9-829	P3	autor dA / audio, motor sin onStart: isLoading queda true	arreglado	07601332	marca de su entrada: «✅ ARREGLADO en la sesión 209 (carril d1: `07601332`, prueba `0d0cd0a9`; merge `940227fe`): con la pausa armada, el onDone de un motor sin onStart asie»
+R9-830	P3	revisor revC / oración con la Escritura, orden de hooks	arreglado	96069cba	marca de su entrada: «✅ ARREGLADO en la sesión 209 (carril d2: `96069cba`, prueba `9e737fd7`; merge `bebab4ec`): `useBackHandlerStep` va antes del `return` de pasaje descon»
+R9-831	P3	revisor revM1 / dinero, el límite de R9-813	aceptado	sesión 209	marca de su entrada: «✅ ACEPTADO en la sesión 209 (la marca que faltaba): aceptado por delegación en la 207 (CONTINUAR §7, punto 3 de la delegación al advisor): «Restaurar»»
 R9-832	P3	revisor revM1 / dinero, la B de R9-135 por un orden real	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-833	P3	revisor revM2 / dinero, el canje reintentado dice «ya fue canjeado»	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-834	P3	autor dM2v / dinero, P1 no anota el enlace sin leer	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
@@ -843,5 +843,10 @@ R9-841	P3	revisor revS2 / sync, la unión de dos intenciones sin prueba	arreglad
 R9-842	P3	revisor revS2 / sync, la primera lectura de las intenciones pasado el tope	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-843	P3	revisor revS2 / sync, el orden de los toques con el disco colgado	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-844	P3	autor dS3 / sync, lo que R9-205 no cubre	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-845	P3	emulador emu2 / audio, «Audio» y salir antes de ~1 s: al volver suena solo	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-845	P3	emulador emu2 / audio, «Audio» y salir antes de ~1 s: al volver suena solo	arreglado	fe3356bc	marca de su entrada: «✅ ARREGLADO en la sesión 209 (carril d1: `fe3356bc`, prueba `eeb5cc0d`; merge `940227fe`): el lector cuenta los 'background'; el play diferido cae si»
 R9-846	P3	autor d2 / sync, queueFor borra la marca de la sesión con una entrada de otra cuenta	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-847	P3	autor d2 / oración con la Escritura, el estado del pasaje anterior	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-848	P3	autor d3 / navegación, el segundo (tabs)	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-849	P3	autor d1 / audio, motor sin onStart sin segundo plano	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-850	P3	autor d1 / audio, la rama reubicada del re-sync	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-851	P3	autor d1 / audio, siete pantallas con setTimeout(play, 150)	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)

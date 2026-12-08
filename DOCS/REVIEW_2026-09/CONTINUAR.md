@@ -334,8 +334,14 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
 19. ~~**La 208: la ola 13 chica**~~ Hecha (`detail/S208-ola13.md`; 2026-12-07): dos agentes Opus (dinero y sync), solo
     pruebas y comentarios. **Cierran** `R9-836`, `R9-837`, `R9-838` y `R9-841`; `R9-842` EN PARTE (los comentarios; la
     conducta sigue abierta). Nuevo `R9-846` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 33 abiertos de 846. En
-    `fix/s208-ola13` (`validate` verde, 655 suites, 8442 pruebas); el merge y el push, con el OK de Victor. **Sigue la
-    209** (`_scratch/S209-PROMPT.md`).
+    `fix/s208-ola13` (`validate` verde, 655 suites, 8442 pruebas); en `main` (`b0eda7aa`). ~~**Sigue la 209**~~.
+20. ~~**La 209: la ola 14**~~ Hecha (`detail/S209-ola14.md`; 2026-12-07): tres carriles Opus de código (audio,
+    `R9-830`, `R9-775`), uno de solo lectura y tres revisores Opus. **Cierran** `R9-775`, `R9-828`, `R9-829`,
+    `R9-830` y `R9-845`; `R9-831` aceptado (la marca que faltaba). `R9-826` y `R9-825` no entraron (chocan con lo
+    decidido). Nuevos `R9-847` a `R9-851` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 32 abiertos de 851. La lista
+    para Victor (sync, dinero y los dos de audio): `_scratch/S209-lista-victor.md`; no se aplica nada sin sus
+    respuestas. En `fix/s209-ola14`; el merge y el push, con el OK de Victor. **Sigue la 210**
+    (`_scratch/S210-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
