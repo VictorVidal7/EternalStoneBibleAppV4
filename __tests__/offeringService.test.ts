@@ -5891,13 +5891,16 @@ describe('R9-135 P1 — initialize() enlaza a la cuenta en sesion (sobre la opci
       await linkUser('qdly');
       const init = track(initialize().then(() => 'done'));
       await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS);
+      expect(init.value).toBe('done');
+      expect(sdk.logIn).not.toHaveBeenCalled();
 
       const b = track(purchaseUnlock(pkg));
       await jest.advanceTimersByTimeAsync(0);
       expect(b.value).toEqual({status: 'success'});
-      expect(init.value).toBe('done');
-      expect(sdk.logIn).not.toHaveBeenCalled();
-      expect(w.charges).toEqual([ANON]);
+      // R9-834 — P1 dejo el aviso: la compra lee y enlaza antes de cobrar.
+      // Antes iba a la tienda sin logIn: w.charges = [ANON].
+      expect(sdk.logIn.mock.calls).toEqual([['qdly']]);
+      expect(w.charges).toEqual(['qdly']);
     });
 
     it('M11 — si el logIn de P1 cae, la compra que lo esperaba NO cobra (R9-593); la siguiente cobra como hoy, al anonimo', async () => {
@@ -6474,6 +6477,81 @@ describe('R9-135 P1 — initialize() enlaza a la cuenta en sesion (sobre la opci
         expect(w.charges).toEqual(['qdly']);
         expect(sdk.logIn).toHaveBeenCalledTimes(1);
         expect(sdk.getCustomerInfo.mock.calls.length).toBe(reads);
+      });
+    });
+
+    // R9-834 (dM2v; por delegacion, 2026-12-07: medir y, si se reproduce,
+    // arreglar con el aviso) — P1 no enlazaba cuando su lectura caia y no
+    // dejaba el aviso: en un frio SIN linkUser posterior, el monto iba a la
+    // tienda sin leer ni enlazar (las filas N1 de arriba tienen ese linkUser).
+    describe('R9-834 — P1 deja el aviso de «sin enlazar» cuando su lectura cae', () => {
+      it.each([
+        [
+          'la cuenta ya tenia los extras (otro aparato, un regalo): «alreadyOwned», nada cobrado',
+          {qdly: active},
+          {status: 'alreadyOwned'},
+          [],
+        ],
+        [
+          'la cuenta no los tenia: se cobra a la cuenta, no al anonimo',
+          {},
+          {status: 'success'},
+          ['qdly'],
+        ],
+      ])(
+        'frio con la cuenta en sesion, caen las dos lecturas (P1 no enlaza) y no hay otro linkUser; la red vuelve y toca un monto: la compra lee y enlaza antes — %s',
+        async (_label, customers, outcome, charges) => {
+          const w = world(ANON, customers);
+          readsDown();
+          await coldStart('qdly');
+          expect(sdk.logIn).not.toHaveBeenCalled(); // CONTROL: P1 no enlazo
+          expect(w.user).toBe(ANON);
+          readsUp(w);
+          const readsBefore = sdk.getCustomerInfo.mock.calls.length;
+
+          const out = await purchaseUnlock(pkg);
+
+          // Antes: {status: 'success'} y w.charges = [ANON], sin lectura ni logIn.
+          expect(out).toEqual(outcome);
+          expect(w.charges).toEqual(charges);
+          expect(sdk.logIn.mock.calls).toEqual([['qdly']]);
+          expect(w.user).toBe('qdly');
+          expect(
+            sdk.getCustomerInfo.mock.invocationCallOrder[readsBefore],
+          ).toBeLessThan(sdk.logIn.mock.invocationCallOrder[0]);
+          expect(getLastKnownEntitlement()).toBe(true);
+        },
+      );
+
+      it('las lecturas SIGUEN caidas y el anonimo ya habia pagado (N, la cache dice extras): el monto relee, cae y se niega sin cobrar', async () => {
+        const w = boughtUnderTheAnonymousId(false);
+        await SecureStore.setItemAsync(ENTITLEMENT_CACHE_KEY, 'true'); // de un proceso anterior
+        readsDown();
+        await coldStart('qdly');
+        expect(sdk.logIn).not.toHaveBeenCalled(); // CONTROL: P1 no enlazo
+        const readsBefore = sdk.getCustomerInfo.mock.calls.length;
+
+        const out = await purchaseUnlock(pkg);
+
+        // Antes: {status: 'success'} y w.charges = [ANON] (un 2o pago).
+        expect(w.charges).toEqual([]);
+        expect(out).toEqual({status: 'error', message: 'Account link failed'});
+        expect(sdk.getCustomerInfo.mock.calls.length).toBe(readsBefore + 1);
+        expect(sdk.logIn).not.toHaveBeenCalled();
+        expect(w.user).toBe(ANON);
+        await expect(getCachedEntitlement()).resolves.toBe(true);
+        await expect(getPendingLinkUid()).resolves.toBeNull();
+      });
+
+      it('«Restaurar» no cambia: tras esa lectura caida llama a la tienda como antes (como el anonimo), sin logIn', async () => {
+        const w = boughtUnderTheAnonymousId(false);
+        readsDown();
+        await coldStart('qdly');
+
+        await expect(restore()).resolves.toEqual({status: 'restored'});
+        expect(w.restoredAs).toEqual([ANON]);
+        expect(sdk.logIn).not.toHaveBeenCalled();
+        expect(w.charges).toEqual([]);
       });
     });
 

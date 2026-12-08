@@ -304,7 +304,8 @@ let linkInFlight: {uid: string; done: Promise<boolean>} | null = null;
 /**
  * revM2 (variante) — the account whose linkUser asked no logIn because the
  * read before it failed (R9-809), or, R9-835, because the SDK did not say in
- * time whether it started anonymous. Memory only. A purchase reads and links
+ * time whether it started anonymous; R9-834 — or that initialize() did not
+ * link at its end because that read failed (P1). Memory only. A purchase reads and links
  * it before calling the store (retryUnreadLink); if that read fails again,
  * nothing is charged.
  */
@@ -959,8 +960,9 @@ async function keepAsLinkInFlight(
  * that failed on a `$RCAnonymousID` (never noted) is not retried here and
  * stops only the call that waited for it; with nothing in flight and nothing
  * pending this is `true` without asking anything. A purchase then asks it
- * again, after this, only when that account's linkUser left the notice of a
- * failed read (unreadLinkUid, retryUnreadLink); a restore does not.
+ * again, after this, only when that account's linkUser, or P1 (R9-834), left
+ * the notice of a failed read (unreadLinkUid, retryUnreadLink); a restore
+ * does not.
  *
  * The callers put a deadline on it (R9-655); once `signal` aborts it asks for
  * nothing more.
@@ -987,8 +989,9 @@ async function settleSessionLink(
 
 /**
  * revM2 (variante) — a linkUser of the account in session asked no logIn
- * because its read failed, and the SDK is still on the anonymous id it
- * started on: read now, and link if the read answers. `false` if the read
+ * because its read failed (or P1 did not, R9-834; or the SDK did not say in
+ * time whether it started anonymous, R9-835), and the SDK is still on the id
+ * it started on: read now, and link if the read answers. `false` if the read
  * fails again (the caller charges nothing). Session read after the read.
  */
 async function retryUnreadLink(Purchases: PurchasesStatic): Promise<boolean> {
@@ -1232,6 +1235,13 @@ async function retryPendingLink(Purchases: PurchasesStatic): Promise<void> {
  * R9-809 — it reads first too, and does not link if that read fails (it
  * used to link WITHOUT reading, and with N whoever paid as the anonymous id
  * was left without the extras until «Restaurar»: revD's H2).
+ * R9-834 — and so does the next purchase, before the store is called: the
+ * notice linkUser leaves for a failed read is left here too (unreadLinkUid,
+ * retryUnreadLink), if the account is still in session. Without it, on a
+ * cold start with no linkUser afterwards, a tier tapped went to the store
+ * with no read and no logIn, charged to the anonymous id (measured), also
+ * for an account that already had the extras. If it cannot read and link,
+ * it charges nothing. Memory only, as there: nothing on disk.
  * With the SDK on another account there is no read: B cannot fire there, and
  * a logIn that fails is noted and retried before any purchase
  * (notePendingLink, settleSessionLink).
@@ -1264,6 +1274,7 @@ async function linkSessionAccountAtStart(
           sdkUid.startsWith(ANONYMOUS_ID_PREFIX) &&
           !(await knownBeforeLinking(Purchases))
         ) {
+          if (sessionUid === uid) unreadLinkUid = uid; // R9-834
           return true;
         }
         if (sessionUid !== uid || requestedUid === uid) return true;
