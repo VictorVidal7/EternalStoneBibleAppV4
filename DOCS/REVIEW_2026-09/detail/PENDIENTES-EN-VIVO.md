@@ -581,6 +581,21 @@ aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero el d
   - **Licencias (`R9-753`, si Victor elige A o B):** que el APK release lleve los dos módulos (build nativo).
     (Victor eligió la C en la 200: ver abajo.)
 
+## De la sesión 211 (la ola 16)
+
+Detalle: `detail/S211-ola16.md` §2. En el aparato falta:
+
+- **`R9-852`:** Romanos 16:3 sonando en RVR1960 → cambiar a WEB → HOME durante la carga de WEB 16 → al volver,
+  silencio y ▶ (antes sonaba). Lo mismo con 16:26 (reubica a 14:25).
+- **`R9-843`:** con el disco lento, tres toques seguidos sobre la misma nota, favorito o subrayado → queda el último;
+  la espera real en pantalla del toque siguiente (menos de 3 s); que SQLite ejecute en orden dos sentencias enviadas
+  a microtareas de distancia.
+- **`R9-853`, `R9-854`:** cuánto dura de verdad la lectura del dueño con una escritura sin sesión justo antes del
+  arranque, y cuánto suma la espera al enganche en un frío real.
+- **Dinero (`R9-857` (a)):** si `getAppUserID()` puede rechazar o colgarse en el aparato; la hoja de ofrenda en ese
+  frío (el error al tocar un monto sin red, el cobro a la cuenta con red); un logIn de la cuenta sobre sí misma
+  (I1). Nada se publica sin mirarla en el emulador.
+
 ## De la sesión 210 (la ola 15)
 
 Detalle: `detail/S210-ola15.md` §4. En el aparato falta:

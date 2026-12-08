@@ -347,7 +347,13 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     aceptados `R9-825` (el resto), `R9-826`, `R9-833` y `R9-842`. `R9-840` se intentó y se quitó (sigue abierto).
     Nuevos `R9-852` a `R9-858` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 26 abiertos de 858. Pregunta nueva `R9-843`
     y la conducta de dinero en la §8. En `fix/s210-ola15` (`validate` verde, 662 suites, 8523 pruebas); el merge y el push, con el OK de Victor.
-    **Sigue la 211** (`_scratch/S211-PROMPT.md`).
+    En `main` desde la 211 (`32287acc`, CI verde, run `48164830569`). ~~**Sigue la 211**~~.
+22. ~~**La 211: la ola 16**~~ Hecha (`detail/S211-ola16.md`; 2026-12-08): cinco carriles (cuatro Fable: tres de sync
+    y uno de dinero; uno Opus de audio) y cinco revisores, cada uno con su ronda 2. **Cierran** `R9-843` (Victor:
+    arreglar), `R9-852`, `R9-853`, `R9-854` y `R9-855`; `R9-857` EN PARTE (la (a)). Nuevos `R9-859` a `R9-871`
+    (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 34 abiertos de 871. La conducta de dinero nueva y lo decidido por el
+    orquestador, en la §8. En `fix/s211-ola16` (`validate` verde); el merge y el push, con el OK de Victor.
+    **Sigue la 212** (`_scratch/S212-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -810,6 +816,12 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Decidido por Victor en la 211** (en el chat de la 211, 2026-12-08, AskUserQuestion; fuente:
+  `_scratch/S211-decisiones-victor.md`). Manda sobre la entrada de `BUGS.md`.
+  1. **El merge y el push de `fix/s210-ola15`: sí.** Hecho (`main` = `32287acc`, CI verde). Cubre la conducta de
+     dinero de la 210 (`R9-835`, `R9-834`).
+  2. **`R9-843`: arreglar** (sync, autor y revisor Fable, solo jest). Hecho en la 211 (carril d5).
 
 - **Decidido por Victor en la 206** (contestado en el chat de la 207, 2026-12-03: «Todas las recomendadas», una
   pregunta con los 12 ítems de `_scratch/S206-decisiones.md`). Manda sobre la entrada de `BUGS.md`. Fuente:
@@ -1962,7 +1974,26 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
-- **De la 210** (ver `detail/S210-ola15.md` §2). **Para Victor:** el merge y el push de `fix/s210-ola15`.
+- **De la 211** (ver `detail/S211-ola16.md` §2). **Para Victor:** el merge y el push de `fix/s211-ola16`.
+  - **Conducta nueva de dinero (`R9-857` (a); la regla de `R9-834`, delegación de la 209):** en un frío con la
+    cuenta en sesión y `getAppUserID()` que rechaza o no contesta en 30 s, P1 deja el aviso: el monto siguiente
+    lee (si nada se leyó) y enlaza antes de cobrar, o se niega sin cobrar (la base cobraba al anónimo, o a la cuenta
+    que salió). Negativas nuevas donde la base cobraba bien, todas con el SDK ya en la cuenta: lecturas caídas (I2;
+    K3, ver `R9-870`), `isAnonymous()` mudo hasta que conteste o llegue un evento de auth (K4), y el logIn de más
+    caído, que queda anotado y se reintenta (K9). Sigue yendo al anónimo, como en la base, un monto tocado antes de
+    vencer P1 tras un `linkUser` cuyo logIn cayó (K13), o con la sesión que pasó por `null` (K2). «Restaurar» en
+    la ventana del reintento de una compra que cae da `error` sin tienda (K7). **No se publica sin mirar la hoja de
+    ofrenda en el emulador.** Se quita revirtiendo `40fc6bd6` y `2554d73f`.
+  - **Decidido por el orquestador (reversible):** `R9-853` entra aunque toca `settleIntents` (salía de «local a esa
+    rama»): con un rescate diferido, el listener espera a la entrada hasta 10 s; sin él, nada cambia (medido). Se
+    quita revirtiendo `6f01bc49`. Costos aceptados: `R9-852` lleva el callado con ▶ de `R9-850` a todo cambio de
+    versión con audio; `R9-843`, los toques del mismo doc con el disco mudo esperan al anterior (menos de 3 s).
+  - **Preguntas nuevas (dinero, P3):** `R9-869` (`getAppUserID()` vacío: ¿se deja el aviso también ahí, sabiendo que
+    es la misma rama de «el SDK ya está en la cuenta»?) y `R9-870` (¿el reintento vuelve a preguntar en quién está
+    el SDK?). Siguen `R9-856`, `R9-858` y (b) y (c) de `R9-857`.
+
+- **De la 210** (ver `detail/S210-ola15.md` §2). **CONTESTADO en la 211 (2026-12-08):** el merge y el push de
+  `fix/s210-ola15`, hechos con su OK; `R9-843`, arreglar (§7, «Decidido por Victor en la 211»).
   - **Conducta nueva de dinero (`R9-835`, `R9-834`; por delegación, decisiones 6 y 7):** `linkUser` espera
     `isAnonymous()` como mucho 30 s; al vencer no enlaza ni cobra, y mientras el SDK siga mudo la venta de esa cuenta
     se niega al momento (sin leer, sin logIn, sin tienda); cuando contesta, la venta siguiente lee, enlaza y cobra a la
@@ -1972,7 +2003,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   - **A sabiendas (P3 abiertos):** `R9-856` (tras el plazo, «Restaurar» restaura como la cuenta que recordaba el SDK
     y quien entró ve esos extras; sin cobro) y `R9-858` (si la cuenta cierra sesión durante la espera, al vencer el
     monto sale como el anónimo, como ya pasa en la base con la lectura previa).
-  - **Pregunta nueva, `R9-843` (sync, pérdida de datos medida):** con la clave de las intenciones colgada más de 3 s
+  - **Pregunta nueva, `R9-843` (sync, pérdida de datos medida; CONTESTADA en la 211: arreglar, hecho):** con la clave de las intenciones colgada más de 3 s
     y tres toques seguidos, se pierde la última edición (la nota vuelve a la segunda) o gana un borrado anterior (un
     subrayado borrado vuelve, o un cambio de color queda borrado). ¿Se arregla (en sync, con revisor Fable) o se
     acepta (el disco tiene que tardar más de 3 s)?
