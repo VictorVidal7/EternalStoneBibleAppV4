@@ -1398,6 +1398,177 @@ describe('R9-205 — la intención nunca retiene la edición', () => {
   });
 });
 
+/**
+ * R9-841 — dos ediciones seguidas del mismo doc: la segunda intención se une
+ * a la primera, todavía esperando (`IntentLog.add`). La unida guarda el reloj
+ * de la primera (la copia de antes de todo lo que no está en la cola de
+ * disco), suma el borrado pedido por cualquiera de las dos, y no se va con la
+ * escritura de la cola de la primera (`forget` mira que sea la misma). Las
+ * pruebas son las de la sonda M de revS2 (S207).
+ */
+describe('R9-841 — la unión de dos intenciones del mismo doc', () => {
+  /** El multiSet de la cola queda retenido hasta `soltar()`. */
+  function colaLenta() {
+    const base = store.multiSet.getMockImplementation()!;
+    let soltar: () => void = () => undefined;
+    const retenida = new Promise<void>(r => {
+      soltar = r;
+    });
+    const estado = {retener: true};
+    store.multiSet.mockImplementation(
+      async (pairs: unknown, ...rest: unknown[]) => {
+        const esCola =
+          Array.isArray(pairs) &&
+          pairs.some(p => Array.isArray(p) && p[0] === '@sync_queue_v1');
+        if (estado.retener && esCola) await retenida;
+        return (base as (...a: unknown[]) => unknown)(pairs, ...rest);
+      },
+    );
+    return {
+      soltar: () => {
+        estado.retener = false;
+        soltar();
+      },
+    };
+  }
+
+  /** L1 subió; sin red desde aquí. */
+  async function arranca(uid: string) {
+    const T = Date.now() - 60 * 60 * 1000;
+    await seedAccount(uid, T);
+    const f = makeAdapter();
+    const engine = new SyncEngine();
+    engine.register(f.adapter);
+    await engine.start(uid);
+    seedCloud(uid, T);
+    await settle();
+    const L1 = {value: 'L1', updatedAt: T + 60_000};
+    f.localStore.set('doc', L1 as unknown as SyncEntity<TestEntity>);
+    engine.queueWrite('test', 'doc', L1);
+    await settle();
+    await goOnline(engine);
+    engine.__setOnlineForTests(false);
+    return {T, f, engine, L1};
+  }
+
+  /** El proceso murió: lo que quedó en disco, y lo que hace el arranque
+   *  siguiente con red. */
+  async function reinicia(
+    uid: string,
+    f: ReturnType<typeof makeAdapter>,
+    engine: SyncEngine,
+    proc: ReturnType<typeof makeProcess>,
+  ) {
+    await settle();
+    engine.stop();
+    await settle();
+    proc.restarts();
+    const intencion = await intentsOnDisk();
+    const alMorir = {
+      intencion: intencion
+        ? (JSON.parse(intencion) as Array<{deleted: boolean}>).map(i =>
+            i.deleted ? 'borrar' : 'escribir',
+          )
+        : null,
+      cola: JSON.parse(
+        (await AsyncStorage.getItem('@sync_queue_v1')) ?? '[]',
+      ).map((q: {data: {value?: string; deleted?: boolean}}) =>
+        q.data.deleted ? 'lapida' : q.data.value,
+      ) as Seen[],
+      local: (f.localStore.get('doc')?.value ?? null) as Seen,
+    };
+    const antes = mockDocSets.length;
+    const otro = new SyncEngine();
+    otro.register(f.adapter);
+    await otro.start(uid);
+    await settle();
+    await goOnline(otro);
+    const out = {
+      alMorir,
+      local: (f.localStore.get('doc')?.value ?? null) as Seen,
+      nube: await cloudOf(uid),
+      subidas: pushesOf(uid, antes),
+      intencion: await intentsOnDisk(),
+    };
+    otro.stop();
+    return out;
+  }
+
+  it('la segunda edición se une mientras la cola de la primera va al disco; muere tras su fila: sube la última (L3)', async () => {
+    const uid = 'uid-841-m1';
+    const {T, f, engine} = await arranca(uid);
+    const proc = makeProcess();
+    const cola = colaLenta();
+    await engine.intend('test', 'doc');
+    const L2 = {value: 'L2', updatedAt: T + 120_000};
+    f.localStore.set('doc', L2 as unknown as SyncEntity<TestEntity>);
+    engine.queueWrite('test', 'doc', L2);
+    const p2 = engine.intend('test', 'doc');
+    await settle();
+    cola.soltar();
+    await settle();
+    await p2;
+    const L3 = {value: 'L3', updatedAt: T + 180_000};
+    f.localStore.set('doc', L3 as unknown as SyncEntity<TestEntity>);
+    proc.dies();
+    engine.queueWrite('test', 'doc', L3);
+    // Sin el chequeo de identidad en `forget`: la cola de L2 se lleva la
+    // intención unida, sube L2 y aquí queda L3 (R9-205 otra vez).
+    expect(await reinicia(uid, f, engine, proc)).toEqual({
+      alMorir: {intencion: ['escribir'], cola: ['L2'], local: 'L3'},
+      local: 'L3',
+      nube: 'L3',
+      subidas: ['L3'],
+      intencion: null,
+    });
+  });
+
+  it('la segunda intención se une; muere antes de la segunda fila, con la cola de la primera sin llegar: sube la fila (L2)', async () => {
+    const uid = 'uid-841-m2';
+    const {T, f, engine} = await arranca(uid);
+    const proc = makeProcess();
+    const cola = colaLenta();
+    await engine.intend('test', 'doc');
+    const L2 = {value: 'L2', updatedAt: T + 120_000};
+    f.localStore.set('doc', L2 as unknown as SyncEntity<TestEntity>);
+    engine.queueWrite('test', 'doc', L2);
+    await engine.intend('test', 'doc');
+    proc.dies();
+    cola.soltar();
+    // Con el reloj de la segunda en la unida (el de L2): la fila «no
+    // cambió», nada sube y la nube se queda en L1.
+    expect(await reinicia(uid, f, engine, proc)).toEqual({
+      alMorir: {intencion: ['escribir'], cola: [], local: 'L2'},
+      local: 'L2',
+      nube: 'L2',
+      subidas: ['L2'],
+      intencion: null,
+    });
+  });
+
+  it('un borrado y otra intención unida; muere antes de la fila nueva, con la cola del borrado sin llegar: sube la lápida', async () => {
+    const uid = 'uid-841-m3';
+    const {f, engine, L1} = await arranca(uid);
+    const proc = makeProcess();
+    const cola = colaLenta();
+    await engine.intend('test', 'doc', true);
+    f.localStore.delete('doc');
+    engine.queueDelete('test', 'doc', L1);
+    await engine.intend('test', 'doc');
+    proc.dies();
+    cola.soltar();
+    // Si la unida olvida el borrado pedido: sin lápida, y la primera
+    // entrega trae L1 de vuelta a la tienda.
+    expect(await reinicia(uid, f, engine, proc)).toEqual({
+      alMorir: {intencion: ['borrar'], cola: [], local: null},
+      local: null,
+      nube: 'lapida',
+      subidas: ['lapida'],
+      intencion: null,
+    });
+  });
+});
+
 describe('R9-205 — settleIntent: lo que la fila dice de una intención', () => {
   const intent = (over: Partial<WriteIntent> = {}): WriteIntent => ({
     uid: 'u',
