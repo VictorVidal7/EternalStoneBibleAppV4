@@ -16,8 +16,8 @@
  *   por «la copia del otro»: la escritura siguiente del otro a menos de 30 s
  *   la pisa por LWW, sin preguntar.
  *
- * R3(la rama diferida de `enqueue` sin `madeOver`) no va aquí: aquí toda
- * escritura se hace en sesión y con nada esperando al dueño.
+ * R3: lo lleva d3 (`R9-853`). Aquí toda escritura se hace en sesión y con
+ * nada esperando al dueño.
  *
  * «El proceso muere»: desde ese punto ninguna escritura de AsyncStorage
  * llega (`makeProcess`), después `stop()`, un motor NUEVO y `start()`. La
@@ -932,7 +932,7 @@ describe('R9-855 (K3) — la edición que borra la marca de la copia del otro la
   // de esa edición (`persistQueue`). Si se queda en disco (K3), casi siempre
   // algo lo tapa: mientras la entrada sigue en la cola, `loadMarks` no toma
   // la marca; y el ack de la entrada escribe las marcas otra vez. En estos
-  // dos caminos nada lo tapa, y la edición no movió el reloj (la marca solo
+  // caminos nada lo tapa, y la edición no movió el reloj (la marca solo
   // decide si la fila lleva SU reloj): el arranque siguiente toma la marca
   // vieja y la edición pasa por «la copia del otro».
 
@@ -1033,7 +1033,10 @@ describe('R9-855 (K3) — la edición que borra la marca de la copia del otro la
       // La marca sale del disco en la escritura que lleva la entrada.
       trasEditar: {marcas: [], cola: ['L@0']},
       conflictoAntes: ['L@0 / N2@5000'], // CONTROL
-      // CONTROL: la entrada dejó la cola porque subió.
+      // CONTROL: la entrada dejó la cola porque subió. Un conflicto no frena
+      // el push (R9-161, R9-810), y L queda en la nube encima de N2; por eso
+      // el arranque siguiente ya no trae el conflicto L/N2 (R9-252,
+      // aceptado). Este caso descansa en las dos cosas; los otros, no.
       trasSubir: {cola: [], nube: 'L@0', marcas: []},
       conflictos: ['L@0 / N3@9000'],
       local: 'L@0',
@@ -1098,6 +1101,94 @@ describe('R9-855 (K3) — la edición que borra la marca de la copia del otro la
       local: 'L@0',
     });
     otro.stop();
+    await settle();
+  });
+
+  // revS2 (S211) — en los dos casos de arriba la sesión que edita VIO la
+  // marca (aplicó N): la entrada lleva `over` (R9-810). Con `marksDirty`
+  // solo cuando hay `over`, los dos quedaban verdes. Aquí la marca se lee
+  // del disco y la edición llega antes del primer snapshot: ninguna entrega
+  // de esta sesión la vio, y la entrada va sin `over`.
+  it('la marca leída del disco y no vista (edición en un proceso nuevo, antes del primer snapshot): también sale del disco con la entrada; tras otro arranque con la cola ilegible, el otro escribe a menos de 30 s: es conflicto, con lo mío', async () => {
+    const uid = 'uid-855-k3-no-vista';
+    const {f, engine, trasN} = await bajaN(uid);
+    engine.stop();
+    await settle();
+
+    // Proceso 2: lee la marca del disco, y el usuario edita antes de que el
+    // listener entregue nada.
+    ahora = T0 + 1000;
+    const dos = new SyncEngine();
+    dos.register(f.adapter);
+    const entregadas = mockDelivered.length;
+    await dos.start(uid);
+    const entregasAntesDeEditar = mockDelivered.length - entregadas;
+    const trasEditar = await editaSinRed(uid, f, dos);
+    const enCola = dos
+      .__getQueueForTests()
+      .map(q => ({copia: rel(q.data), over: q.over ?? null}));
+    // El proceso 2 muere: su `stop()` ya no escribe nada.
+    const proc = makeProcess();
+    proc.dies();
+    dos.stop();
+    await settle();
+    proc.restarts();
+    const trasMorir = await marcasEnDisco(uid);
+
+    // Proceso 3, sin red: la cola no se puede leer (como el caso anterior).
+    const getItemMock = AsyncStorage.getItem as unknown as jest.Mock;
+    const realGet = getItemMock.getMockImplementation()!;
+    let fallidas = 0;
+    getItemMock.mockImplementation(async (k: string, ...rest: unknown[]) => {
+      if (k === '@sync_queue_v1') {
+        fallidas += 1;
+        throw new Error('ilegible');
+      }
+      return realGet(k, ...rest);
+    });
+    const tres = new SyncEngine();
+    let colaAlArrancar: Array<string | null>;
+    try {
+      ahora = T0 + 20_000;
+      tres.register(f.adapter);
+      await tres.start(uid);
+      tres.__setOnlineForTests(false);
+      await settle();
+      colaAlArrancar = tres.__getQueueForTests().map(q => rel(q.data));
+      // El otro aparato escribe N2, a 5 s de la edición.
+      escribeElOtro(uid, 'doc', {value: 'N2', updatedAt: T0 + 5000});
+      await settle();
+    } finally {
+      getItemMock.mockImplementation(realGet);
+    }
+
+    // Con la marca de N todavía en disco (K3, o `marksDirty` solo con
+    // `over`): el proceso 3 la toma, L (el mismo reloj) pasa por la copia
+    // del otro, y N2 entra por LWW encima de la edición, sin conflicto.
+    expect({
+      trasN,
+      entregasAntesDeEditar,
+      enCola,
+      trasEditar,
+      trasMorir,
+      colaSinLeer: fallidas >= 2 && colaAlArrancar.length === 0,
+      conflictos: conflictos(tres),
+      local: rel(f.localStore.get('doc')),
+    }).toEqual({
+      // CONTROL: N se aplicó, y su marca llegó al disco.
+      trasN: {local: 'N@0', marcas: ['doc@0']},
+      // CONTROL: el proceso 2 no recibió ninguna entrega antes de la
+      // edición, y su entrada va sin `over`: la marca no fue vista.
+      entregasAntesDeEditar: 0,
+      enCola: [{copia: 'L@0', over: null}],
+      // La marca sale del disco en la escritura que lleva la entrada.
+      trasEditar: {marcas: [], cola: ['L@0']},
+      trasMorir: [],
+      colaSinLeer: true, // CONTROL
+      conflictos: ['L@0 / N2@5000'],
+      local: 'L@0',
+    });
+    tres.stop();
     await settle();
   });
 });
