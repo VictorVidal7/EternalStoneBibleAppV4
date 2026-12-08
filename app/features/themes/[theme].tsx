@@ -38,6 +38,7 @@ import {christLangForVersion} from '@/features/study/christConnections';
 import {getTheme, parseThemeRef} from '@/features/study/themes';
 import type {ThemeRefKey} from '@/features/study/themes';
 import {buildVersePlaylist, useAudioPlayer} from '@/features/audio';
+import {useAppBackgroundCount} from '@/features/audio/hooks/useAppBackgroundCount';
 import {useToast} from '@context/ToastContext';
 import {logger} from '@lib/utils/logger';
 import {
@@ -174,6 +175,7 @@ export default function ThemeDetailScreen() {
 
   const params = useLocalSearchParams<{theme?: string}>();
   const {loadChapter, play} = useAudioPlayer();
+  const backgroundCount = useAppBackgroundCount();
   const toast = useToast();
   const theme = useMemo(() => getTheme(params.theme), [params.theme]);
   const localized = theme
@@ -258,13 +260,17 @@ export default function ThemeDetailScreen() {
     });
     loadChapter(playlist, {mode: 'playlist', label: name});
     // Let loadChapter's eager refs settle before play (the engine idiom).
-    setTimeout(() => play(), 150);
+    // R9-851 — a 'background' since the tap drops the play.
+    const askedAt = backgroundCount.current;
+    setTimeout(() => {
+      if (backgroundCount.current === askedAt) play();
+    }, 150);
     toast.success(
       t.audio.queue.playlistQueued
         .replace('{{label}}', name)
         .replace('{{n}}', String(playlist.length)),
     );
-  }, [rows, theme?.id, name, loadChapter, play, toast, t]);
+  }, [rows, theme?.id, name, loadChapter, play, toast, t, backgroundCount]);
 
   const accent = theme?.accent ?? colors.primary;
   const headerGradient: readonly [string, string, ...string[]] = highContrast

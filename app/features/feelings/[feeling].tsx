@@ -43,6 +43,7 @@ import {recordTodayFeeling} from '@/features/study/feelingsLogStore';
 import {parseThemeRef} from '@/features/study/themes';
 import type {ThemeRefKey} from '@/features/study/themes';
 import {buildVersePlaylist, useAudioPlayer} from '@/features/audio';
+import {useAppBackgroundCount} from '@/features/audio/hooks/useAppBackgroundCount';
 import {useToast} from '@context/ToastContext';
 import {logger} from '@lib/utils/logger';
 import {
@@ -134,6 +135,7 @@ export default function FeelingDetailScreen() {
 
   const params = useLocalSearchParams<{feeling?: string}>();
   const {loadChapter, play} = useAudioPlayer();
+  const backgroundCount = useAppBackgroundCount();
   const toast = useToast();
   const feeling = useMemo(() => getFeeling(params.feeling), [params.feeling]);
   const localized = feeling
@@ -239,13 +241,17 @@ export default function FeelingDetailScreen() {
     });
     loadChapter(playlist, {mode: 'playlist', label: name});
     // Let loadChapter's eager refs settle before play (the engine idiom).
-    setTimeout(() => play(), 150);
+    // R9-851 — a 'background' since the tap drops the play.
+    const askedAt = backgroundCount.current;
+    setTimeout(() => {
+      if (backgroundCount.current === askedAt) play();
+    }, 150);
     toast.success(
       t.audio.queue.playlistQueued
         .replace('{{label}}', name)
         .replace('{{n}}', String(playlist.length)),
     );
-  }, [rows, feeling?.id, name, loadChapter, play, toast, t]);
+  }, [rows, feeling?.id, name, loadChapter, play, toast, t, backgroundCount]);
 
   const accent = feeling?.accent ?? colors.primary;
   const headerGradient: readonly [string, string, ...string[]] = highContrast

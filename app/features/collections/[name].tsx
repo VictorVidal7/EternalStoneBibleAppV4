@@ -31,6 +31,7 @@ import {useFavorites} from '@context/FavoritesContext';
 import {useToast} from '@context/ToastContext';
 import {useBibleVersion} from '@hooks/useBibleVersion';
 import {buildVersePlaylist, useAudioPlayer} from '@/features/audio';
+import {useAppBackgroundCount} from '@/features/audio/hooks/useAppBackgroundCount';
 import bibleDB from '@lib/database';
 import {logger} from '@lib/utils/logger';
 import {
@@ -59,6 +60,7 @@ export default function CollectionDetailScreen() {
   const toast = useToast();
   const {selectedVersion} = useBibleVersion();
   const {loadChapter, play} = useAudioPlayer();
+  const backgroundCount = useAppBackgroundCount();
 
   // expo-router already hands the param over DECODED (the list encodes it);
   // decoding it again threw URIError on a «%» in the name (R9-467).
@@ -132,6 +134,8 @@ export default function CollectionDetailScreen() {
   const handleListen = useCallback(async () => {
     if (verses.length === 0) return;
     haptics.press();
+    // R9-851 — the ask: a 'background' from here on drops the play.
+    const askedAt = backgroundCount.current;
     try {
       await bibleDB.initialize();
       const resolved = await Promise.all(
@@ -157,7 +161,9 @@ export default function CollectionDetailScreen() {
         count: playlist.length,
       });
       loadChapter(playlist, {mode: 'playlist', label: name});
-      setTimeout(() => play(), 150);
+      setTimeout(() => {
+        if (backgroundCount.current === askedAt) play();
+      }, 150);
       toast.success(
         t.audio.queue.playlistQueued
           .replace('{{label}}', name)
@@ -169,7 +175,16 @@ export default function CollectionDetailScreen() {
         action: 'handleListen',
       });
     }
-  }, [verses, name, selectedVersion.id, loadChapter, play, toast, t]);
+  }, [
+    verses,
+    name,
+    selectedVersion.id,
+    loadChapter,
+    play,
+    toast,
+    t,
+    backgroundCount,
+  ]);
 
   const headerGradient: readonly [string, string, ...string[]] = highContrast
     ? (gradient.headerColors as readonly [string, string, ...string[]])

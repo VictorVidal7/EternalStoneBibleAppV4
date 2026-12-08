@@ -45,6 +45,7 @@ import {ToastHost} from '@context/ToastLayer';
 import {useBibleVersion} from '@hooks/useBibleVersion';
 import {useReadingPlanProgress} from '@context/ReadingPlanProgressContext';
 import {useAudioPlayer, toAudioVerses} from '@/features/audio';
+import {useAppBackgroundCount} from '@/features/audio/hooks/useAppBackgroundCount';
 import bibleDB from '@lib/database';
 import {logger} from '@lib/utils/logger';
 import {focusTrapProps} from '@lib/a11y/focusTrap';
@@ -74,6 +75,7 @@ export default function ReadingPlanDetailScreen() {
   const toast = useToast();
   const {selectedVersion} = useBibleVersion();
   const {loadChapter, play} = useAudioPlayer();
+  const backgroundCount = useAppBackgroundCount();
   const {
     getCompletedDays,
     isDayComplete,
@@ -225,6 +227,8 @@ export default function ReadingPlanDetailScreen() {
     async (day: ReadingPlanDay, planName: string) => {
       if (!plan) return;
       haptics.press();
+      // R9-851 — the ask: a 'background' from here on drops the play.
+      const askedAt = backgroundCount.current;
       try {
         await bibleDB.initialize();
         const chapters = await Promise.all(
@@ -248,7 +252,9 @@ export default function ReadingPlanDetailScreen() {
           verses: playlist.length,
         });
         loadChapter(playlist, {mode: 'playlist', label});
-        setTimeout(() => play(), 150);
+        setTimeout(() => {
+          if (backgroundCount.current === askedAt) play();
+        }, 150);
         toast.success(
           t.audio.queue.playlistQueued
             .replace('{{label}}', label)
@@ -261,7 +267,7 @@ export default function ReadingPlanDetailScreen() {
         });
       }
     },
-    [plan, selectedVersion.id, loadChapter, play, toast, t],
+    [plan, selectedVersion.id, loadChapter, play, toast, t, backgroundCount],
   );
 
   if (!plan) {
