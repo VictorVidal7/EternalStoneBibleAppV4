@@ -340,7 +340,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     `R9-830` y `R9-845`; `R9-831` aceptado (la marca que faltaba). `R9-826` y `R9-825` no entraron (chocan con lo
     decidido). Nuevos `R9-847` a `R9-851` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 32 abiertos de 851. La lista
     para Victor (sync, dinero y los dos de audio): `_scratch/S209-lista-victor.md`; no se aplica nada sin sus
-    respuestas. En `fix/s209-ola14`; el merge y el push, con el OK de Victor. **Sigue la 210**
+    respuestas. En `fix/s209-ola14` (`validate` verde, 657 suites, 8469 pruebas); el merge y el push, con el OK de Victor. **Sigue la 210**
     (`_scratch/S210-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
