@@ -704,4 +704,25 @@ describe('R9-845 — «Escuchar», then the app leaves before the deferred play'
     expect(spoken()).toEqual(['rvr 16:1']);
     r.unmount();
   });
+
+  // A dropped play leaves nothing pending (revA R1, S209): the version
+  // re-sync reads a pending deferred play as «playing» and would resume it.
+  it('a dropped play, then a version switch: still silent', async () => {
+    const r = await openRomanos16();
+    fireEvent.press(r.getByText(t.verse.audio));
+    await settle(r);
+    sendAppState('background');
+    sendAppState('active');
+    await runDeferred();
+    await settle(r);
+    expect(spoken()).toEqual([]);
+
+    await switchTo(r, WEB);
+    await runDeferred();
+    await settle(r);
+
+    expect(spoken()).toEqual([]);
+    expect(miniLabel(r)).toBe('play');
+    r.unmount();
+  });
 });
