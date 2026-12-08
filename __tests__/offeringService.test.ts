@@ -5868,14 +5868,17 @@ describe('R9-135 P1 — initialize() enlaza a la cuenta en sesion (sobre la opci
       await linkUser('qdly');
       const init = track(initialize().then(() => 'done'));
       await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS);
+      expect(sdk.logIn).not.toHaveBeenCalled(); // P1 desiste sin enlazar
 
       // Sin plazo, la compra esperaria a P1 para siempre (y venceria sola).
       const b = track(purchaseUnlock(pkg));
       await jest.advanceTimersByTimeAsync(0);
       expect(b.value).toEqual({status: 'success'});
       expect(init.value).toBe('done');
-      expect(sdk.logIn).not.toHaveBeenCalled();
-      expect(w.charges).toEqual([ANON]);
+      // R9-857 (a) — P1 dejo el aviso: la compra lee y enlaza antes de cobrar.
+      // Antes iba a la tienda sin logIn, con qdly en sesion: w.charges = [ANON].
+      expect(sdk.logIn.mock.calls).toEqual([['qdly']]);
+      expect(w.charges).toEqual(['qdly']);
     });
 
     it('M9 — la lectura previa tiene plazo: si no contesta, a los 30 s P1 desiste (sin enlazar) y una compra ya no espera', async () => {
@@ -6553,6 +6556,290 @@ describe('R9-135 P1 — initialize() enlaza a la cuenta en sesion (sobre la opci
         expect(sdk.logIn).not.toHaveBeenCalled();
         expect(w.charges).toEqual([]);
       });
+    });
+
+    // R9-857 (a) (revM y d2, S210; la regla de R9-834, por la misma
+    // delegacion) — P1 tampoco dejaba el aviso cuando el SDK no decia en
+    // quien estaba (getAppUserID() rechaza, o no contesta y vence su plazo):
+    // con la cuenta en sesion, el monto iba a la tienda sin leer ni enlazar,
+    // por quien estuviera el SDK (el anonimo, o la cuenta que salio).
+    describe('R9-857 (a) — P1 deja el aviso cuando el SDK no dice en quien esta', () => {
+      afterEach(() => {
+        jest.clearAllTimers();
+        jest.useRealTimers();
+      });
+      type How = 'rechaza' | 'no contesta';
+      /**
+       * Un frio con `account` en sesion y un getAppUserID() que rechaza o no
+       * contesta nunca; el reloj (falso) avanza `ms`: a los 30 s vence el
+       * plazo de P1.
+       */
+      async function coldStartNotKnowingWho(
+        account: string,
+        how: How,
+        ms = STORE_CALL_TIMEOUT_MS,
+      ) {
+        if (how === 'rechaza') {
+          sdk.getAppUserID.mockRejectedValue(new Error('native'));
+        } else {
+          sdk.getAppUserID.mockImplementation(() => new Promise(() => {}));
+        }
+        jest.useFakeTimers({
+          doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'],
+        });
+        __resetForTests();
+        __setApiKeyForTests('test-key');
+        await linkUser(account);
+        const init = track(initialize().then(() => 'done'));
+        await jest.advanceTimersByTimeAsync(ms);
+        return init;
+      }
+      const linkFailed = {status: 'error', message: 'Account link failed'};
+
+      it.each([
+        [
+          'rechaza',
+          'la cuenta ya tenia los extras (otro aparato, un regalo): «alreadyOwned», nada cobrado',
+          {qdly: active},
+          {status: 'alreadyOwned'},
+          [],
+        ],
+        [
+          'rechaza',
+          'la cuenta no los tenia: se cobra a la cuenta, no al anonimo',
+          {},
+          {status: 'success'},
+          ['qdly'],
+        ],
+        [
+          'no contesta',
+          'la cuenta ya tenia los extras (otro aparato, un regalo): «alreadyOwned», nada cobrado',
+          {qdly: active},
+          {status: 'alreadyOwned'},
+          [],
+        ],
+        [
+          'no contesta',
+          'la cuenta no los tenia: se cobra a la cuenta, no al anonimo',
+          {},
+          {status: 'success'},
+          ['qdly'],
+        ],
+      ] as [How, string, Record<string, Info>, object, string[]][])(
+        'frio con la cuenta en sesion y getAppUserID() %s (P1 no enlaza); toca un monto: la compra lee y enlaza antes — %s',
+        async (how, _label, customers, outcome, charges) => {
+          const w = world(ANON, customers);
+          const init = await coldStartNotKnowingWho('qdly', how);
+          expect(init.value).toBe('done');
+          expect(sdk.logIn).not.toHaveBeenCalled(); // CONTROL: P1 no enlazo
+          expect(w.user).toBe(ANON);
+
+          const out = await purchaseUnlock(pkg);
+
+          // Antes: {status: 'success'} y w.charges = [ANON], sin logIn.
+          expect(out).toEqual(outcome);
+          expect(w.charges).toEqual(charges);
+          expect(sdk.logIn.mock.calls).toEqual([['qdly']]);
+          expect(w.user).toBe('qdly');
+        },
+      );
+
+      it('el SDK estaba en OTRA cuenta (ana, la que salio) y beto en sesion: el monto se cobra a beto, no a ana', async () => {
+        const w = world('ana');
+        await coldStartNotKnowingWho('beto', 'rechaza');
+        expect(sdk.logIn).not.toHaveBeenCalled(); // CONTROL: P1 no enlazo
+
+        await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+
+        // Antes: w.charges = ['ana'], sin logIn.
+        expect(w.charges).toEqual(['beto']);
+        expect(sdk.logIn.mock.calls).toEqual([['beto']]);
+      });
+
+      it('el SDK en OTRA cuenta (ana) y el logIn del reintento cae: beto queda anotado como siempre (notePendingLink) y nada se cobra; el monto siguiente reintenta y se cobra a beto', async () => {
+        const w = world('ana');
+        sdk.logIn.mockRejectedValueOnce(offline);
+        await coldStartNotKnowingWho('beto', 'rechaza');
+
+        // Antes: {status: 'success'} y w.charges = ['ana'], sin logIn.
+        await expect(purchaseUnlock(pkg)).resolves.toEqual(linkFailed);
+        expect(w.charges).toEqual([]);
+        await expect(getPendingLinkUid()).resolves.toBe('beto');
+
+        await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+        expect(sdk.logIn.mock.calls).toEqual([['beto'], ['beto']]);
+        expect(w.charges).toEqual(['beto']);
+        await expect(getPendingLinkUid()).resolves.toBeNull();
+      });
+
+      it('un monto tocado con P1 todavia esperando al SDK: espera; al vencer el plazo de P1 lee, enlaza y se cobra a la cuenta', async () => {
+        const w = world(ANON);
+        const init = await coldStartNotKnowingWho('qdly', 'no contesta', 5_000);
+        expect(init.value).toBeUndefined(); // CONTROL: P1 en vuelo
+
+        const tap = track(purchaseUnlock(pkg));
+        await jest.advanceTimersByTimeAsync(24_000);
+        expect(tap.value).toBeUndefined();
+        expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+        await jest.advanceTimersByTimeAsync(1_000);
+        // Antes: a los 30 s salia a la tienda como el anonimo.
+        expect(tap.value).toEqual({status: 'success'});
+        expect(sdk.logIn.mock.calls).toEqual([['qdly']]);
+        expect(w.charges).toEqual(['qdly']);
+      });
+
+      it('las lecturas tambien caidas (nada leido): el monto relee, cae y se niega sin cobrar; con la red de vuelta, el siguiente lee, enlaza y se cobra a la cuenta', async () => {
+        const w = world(ANON);
+        readsDown();
+        await coldStartNotKnowingWho('qdly', 'rechaza');
+        const readsBefore = sdk.getCustomerInfo.mock.calls.length;
+
+        // Antes: {status: 'success'} y w.charges = [ANON].
+        await expect(purchaseUnlock(pkg)).resolves.toEqual(linkFailed);
+        expect(sdk.getCustomerInfo.mock.calls.length).toBe(readsBefore + 1);
+        expect(sdk.logIn).not.toHaveBeenCalled();
+        expect(sdk.purchasePackage).not.toHaveBeenCalled();
+        await expect(getPendingLinkUid()).resolves.toBeNull();
+
+        readsUp(w);
+        await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+        expect(sdk.logIn.mock.calls).toEqual([['qdly']]);
+        expect(w.charges).toEqual(['qdly']);
+      });
+
+      it('el logIn del reintento cae (en el anonimo no se anota): el monto se niega sin cobrar; cuando vuelve, el siguiente se cobra a la cuenta', async () => {
+        const w = world(ANON);
+        sdk.logIn.mockRejectedValueOnce(offline);
+        await coldStartNotKnowingWho('qdly', 'rechaza');
+
+        // Antes: {status: 'success'} y w.charges = [ANON], sin logIn.
+        await expect(purchaseUnlock(pkg)).resolves.toEqual(linkFailed);
+        expect(sdk.logIn.mock.calls).toEqual([['qdly']]);
+        expect(sdk.purchasePackage).not.toHaveBeenCalled();
+        await expect(getPendingLinkUid()).resolves.toBeNull();
+
+        await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+        expect(sdk.logIn.mock.calls).toEqual([['qdly'], ['qdly']]);
+        expect(w.charges).toEqual(['qdly']);
+      });
+
+      it('con el SDK mudo (R9-835: isAnonymous() no contesta) el monto se niega al momento, sin leer ni enlazar; cuando contesta, el siguiente lee, enlaza y se cobra a la cuenta', async () => {
+        const w = world(ANON);
+        let answer: (v: boolean) => void = () => undefined;
+        sdk.isAnonymous.mockImplementation(
+          () => new Promise<boolean>(res => (answer = res)),
+        );
+        await coldStartNotKnowingWho('qdly', 'rechaza');
+        const reads = sdk.getCustomerInfo.mock.calls.length;
+
+        // Antes: {status: 'success'} y w.charges = [ANON].
+        await expect(purchaseUnlock(pkg)).resolves.toEqual(linkFailed);
+        expect(sdk.getCustomerInfo.mock.calls.length).toBe(reads);
+        expect(sdk.logIn).not.toHaveBeenCalled();
+        expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+        answer(true);
+        await settle();
+        await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+        expect(sdk.logIn.mock.calls).toEqual([['qdly']]);
+        expect(w.charges).toEqual(['qdly']);
+      });
+
+      it.each([
+        ['rechaza', 'despues de que P1 desistio'],
+        ['no contesta', 'con P1 todavia esperando al SDK'],
+      ] as [How, string][])(
+        'la cuenta que cerro sesion no frena (getAppUserID() %s; sale %s): sin nadie en sesion el monto va a la tienda como siempre, sin logIn',
+        async how => {
+          const w = world(ANON);
+          await coldStartNotKnowingWho('qdly', how, 10_000);
+          await forgetSessionAccount();
+          await jest.advanceTimersByTimeAsync(20_000);
+
+          await expect(purchaseUnlock(pkg)).resolves.toEqual({
+            status: 'success',
+          });
+          expect(w.charges).toEqual([ANON]);
+          expect(sdk.logIn).not.toHaveBeenCalled();
+        },
+      );
+
+      it('el anonimo sin cuenta no cambia: P1 ni pregunta, y el monto va a la tienda como siempre', async () => {
+        const w = world(ANON);
+        sdk.getAppUserID.mockRejectedValue(new Error('native'));
+        await coldStart(null);
+
+        await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+        expect(w.charges).toEqual([ANON]);
+        expect(sdk.getAppUserID).not.toHaveBeenCalled();
+        expect(sdk.logIn).not.toHaveBeenCalled();
+      });
+
+      it('«Restaurar» no cambia: llama a la tienda como antes (como el anonimo), sin logIn', async () => {
+        const w = boughtUnderTheAnonymousId(false);
+        await coldStartNotKnowingWho('qdly', 'rechaza');
+
+        await expect(restore()).resolves.toEqual({status: 'restored'});
+        expect(w.restoredAs).toEqual([ANON]);
+        expect(sdk.logIn).not.toHaveBeenCalled();
+        expect(w.charges).toEqual([]);
+      });
+
+      it('un «Restaurar» tocado con P1 todavia esperando al SDK: al vencer el plazo de P1 llama a la tienda como antes (no «error»)', async () => {
+        const w = boughtUnderTheAnonymousId(false);
+        await coldStartNotKnowingWho('qdly', 'no contesta', 5_000);
+
+        const r = track(restore());
+        await jest.advanceTimersByTimeAsync(24_000);
+        expect(r.value).toBeUndefined();
+        expect(w.restoredAs).toEqual([]);
+
+        await jest.advanceTimersByTimeAsync(1_000);
+        expect(r.value).toEqual({status: 'restored'});
+        expect(w.restoredAs).toEqual([ANON]);
+        expect(sdk.logIn).not.toHaveBeenCalled();
+      });
+
+      // LO QUE CUESTA: sin saber en quien esta el SDK no se distingue «ya
+      // esta en esta cuenta» de «esta en el anonimo»: tambien ahi se lee
+      // antes, y con las lecturas caidas la venta se niega (antes cobraba, a
+      // la cuenta correcta).
+      it('LO QUE CUESTA — el SDK ya estaba en la cuenta: con las lecturas caidas el monto se niega (antes se cobraba a la cuenta); con la red de vuelta pide un logIn de mas y se cobra a la cuenta', async () => {
+        const w = world('qdly');
+        readsDown();
+        await coldStartNotKnowingWho('qdly', 'rechaza');
+
+        await expect(purchaseUnlock(pkg)).resolves.toEqual(linkFailed);
+        expect(w.charges).toEqual([]);
+        expect(sdk.logIn).not.toHaveBeenCalled();
+
+        readsUp(w);
+        await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+        expect(sdk.logIn.mock.calls).toEqual([['qdly']]);
+        expect(w.charges).toEqual(['qdly']);
+      });
+
+      // LO QUE NO CUBRE (hallazgo nuevo, sin decidir): un getAppUserID() que
+      // CONTESTA algo que no es un id no deja aviso. Fija lo que pasa hoy, no
+      // lo que deberia.
+      it.each([
+        ['undefined', undefined],
+        ['«»', ''],
+      ])(
+        'LO QUE NO CUBRE — getAppUserID() contesta %s: P1 no enlaza y no deja aviso; el monto va a la tienda como antes, por el anonimo',
+        async (_label, answer) => {
+          const w = world(ANON);
+          sdk.getAppUserID.mockImplementation(async () => answer);
+          await coldStart('qdly');
+
+          await expect(purchaseUnlock(pkg)).resolves.toEqual({
+            status: 'success',
+          });
+          expect(w.charges).toEqual([ANON]);
+          expect(sdk.logIn).not.toHaveBeenCalled();
+        },
+      );
     });
 
     // R9-835 (revM3, Q1; por delegacion, 2026-12-07: un plazo, y al vencer
