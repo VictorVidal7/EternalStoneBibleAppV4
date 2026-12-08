@@ -165,6 +165,7 @@ export function __resetForTests(): void {
   linkInFlight = null;
   linkAnswersApplied = 0;
   startedAnonymous = null;
+  startedAnonymousSaid = false;
   extrasAnswers = 0;
   sdkCustomer = null;
   sdkCustomerExtrasAnswers = 0;
@@ -305,9 +306,11 @@ let linkInFlight: {uid: string; done: Promise<boolean>} | null = null;
  * revM2 (variante) — the account whose linkUser asked no logIn because the
  * read before it failed (R9-809), or, R9-835, because the SDK did not say in
  * time whether it started anonymous; R9-834 — or that initialize() did not
- * link at its end because that read failed (P1). Memory only. A purchase reads and links
- * it before calling the store (retryUnreadLink); if that read fails again,
- * nothing is charged.
+ * link at its end because that read failed (P1). Memory only. A purchase
+ * reads and links it before calling the store (retryUnreadLink); if that
+ * read fails again, or the SDK still has not said whether it started
+ * anonymous (R9-835), nothing is charged. Never cleared: a logIn that
+ * answered retires it (answeredUid).
  */
 let unreadLinkUid: string | null = null;
 /**
@@ -329,14 +332,21 @@ let linkAnswersApplied = 0;
  */
 let startedAnonymous: Promise<boolean> | null = null;
 /**
+ * R9-835 — whether startedAnonymous has settled: the SDK said whether it
+ * started anonymous, or could not say (`false`). While it has not, the
+ * retry of an unread link neither reads nor links (retryUnreadLink).
+ */
+let startedAnonymousSaid = false;
+/**
  * R9-835 — startedAnonymous, waited for no longer than a store call that
  * shows no store screen (STORE_CALL_TIMEOUT_MS, the deadline P1 puts on the
  * SDK's other word about itself, getAppUserID). `null` if the SDK has not
- * said by then. An isAnonymous() that never answered left whoever waited
- * for it in flight for the whole process, and a link in flight holds every
- * purchase and every «Restaurar» until their own deadline (`'error'` every
- * 30 s, nothing charged; revM3's Q1). One deadline per call: a later call
- * asks again, and an answer that came late is read then. Never rejects.
+ * said by then. Only linkUser waits through this: with nothing read and an
+ * isAnonymous() that never answered it stayed in flight for the whole
+ * process, and a link in flight holds every purchase and every «Restaurar»
+ * until their own deadline (`'error'` every 30 s, nothing charged; revM3's
+ * Q1). One deadline per call: a later call asks again, and an answer that
+ * came late is read then. Never rejects.
  */
 async function startedAnonymousInTime(): Promise<boolean | null> {
   try {
@@ -634,6 +644,11 @@ export async function initialize(): Promise<void> {
     } catch {
       startedAnonymous = Promise.resolve(false);
     }
+    // R9-835 — noted when it settles, late or not (retryUnreadLink).
+    const asked = startedAnonymous;
+    void asked.then(() => {
+      if (startedAnonymous === asked) startedAnonymousSaid = true;
+    });
     Purchases.addCustomerInfoUpdateListener(info => {
       handleCustomerInfo(info, true).catch(err =>
         logger.warn('offeringService: handling customerInfo update failed', {
@@ -743,10 +758,15 @@ export async function isBillingAvailable(): Promise<boolean> {
  * asked (it is not known whether there is something to read first) and
  * nothing is charged: the link in flight settles `false`, so a purchase or
  * a «Restaurar» that waited for it ends as `'error'` without the store, and
- * the same notice as for a failed read is left (unreadLinkUid): the next
- * purchase reads and links before the store, or charges nothing. A
- * «Restaurar» tapped after that calls the store as before, for the customer
- * the SDK is on.
+ * the same notice as for a failed read is left (unreadLinkUid). While the
+ * SDK stays silent, the next purchase is refused at once, with no read, no
+ * logIn and no store (retryUnreadLink); once it says, however late, the
+ * next purchase reads and links before the store, or charges nothing, and
+ * the next linkUser links as always. A «Restaurar» tapped after the
+ * deadline calls the store as before, for the customer the SDK is on (if
+ * that is another account, its extras show until the account in session is
+ * linked: revM's RS1, open). The other waits for that word of the SDK keep
+ * no deadline (restoreAfterLogIn, notePendingLink, linkUpgradedUser).
  *
  * Only there. With something already read, or a logIn already answered in
  * this process (the SDK is on an account), the logIn is asked in the same
@@ -993,10 +1013,20 @@ async function settleSessionLink(
  * time whether it started anonymous, R9-835), and the SDK is still on the id
  * it started on: read now, and link if the read answers. `false` if the read
  * fails again (the caller charges nothing). Session read after the read.
+ *
+ * R9-835 — `false` at once, with no read and no logIn, while the SDK has
+ * not said whether it started anonymous (startedAnonymousSaid): the sale is
+ * refused there and then, and the store is not called. A logIn asked then
+ * can end on two waits for that same word that have no deadline (the silent
+ * restore after it, restoreAfterLogIn; notePendingLink if it fails), and
+ * giving those up at a deadline charged, in probes, the tier that had
+ * waited, or the account that left (S210, revM: RB1, RB2, T3, H1, H2). Once
+ * the SDK says, however late, the next purchase reads and links as above.
  */
 async function retryUnreadLink(Purchases: PurchasesStatic): Promise<boolean> {
   const uid = unreadLinkUid;
   if (uid === null || uid !== sessionUid || answeredUid !== null) return true;
+  if (!startedAnonymousSaid) return false;
   return keepAsLinkInFlight(
     uid,
     (async () => {
@@ -1087,10 +1117,10 @@ async function requestLogIn(
  * WITH them, known to be that id's (R9-813: sdkCustomerExtrasAnswers), was
  * handed over while it was out (both read in requestLogIn): with (b) that is
  * «the anonymous id had the extras»; (b) the SDK was still on that anonymous id:
- * it started on one (startedAnonymous; R9-835: if the SDK does not say so in
- * time, it is not known, and nothing is restored: this wait used to have no
- * deadline, and held the link in flight) and no logIn had answered before
- * this one; (c) the logIn did not bring the extras; (d) the account is still in
+ * it started on one (startedAnonymous: waited for with no deadline, so an
+ * isAnonymous() that never answers keeps this logIn's link in flight, and
+ * whatever waits for it ends at its own deadline, nothing charged: revM3's
+ * Q1f, left as it was) and no logIn had answered before this one; (c) the logIn did not bring the extras; (d) the account is still in
  * session AND RevenueCat still answers for it (answeredUid; the rule of X1:
  * never restore for someone who did not ask). The session alone is not
  * enough: ana, beto, ana while ana's first logIn was writing to disk puts ana
@@ -1115,7 +1145,7 @@ async function restoreAfterLogIn(
 ): Promise<void> {
   try {
     if (isEntitlementActive(customerInfo)) return;
-    if ((await startedAnonymousInTime()) !== true) return; // R9-835
+    if (!(await (startedAnonymous ?? Promise.resolve(false)))) return;
     if (sessionUid !== uid || answeredUid !== uid) return;
     await withTimeout(
       () =>
@@ -1170,23 +1200,13 @@ async function notePendingLink(
   // sign-out while its logIn was out). Both checked after the await, so what
   // happened meanwhile counts too.
   try {
-    if (!Purchases.isAnonymous) return;
-    const isAnonymous = Purchases.isAnonymous.bind(Purchases);
-    // R9-835 — with this account's notice of an unread link in place, the
-    // next purchase reads and links again before the store, whatever is
-    // noted here (retryUnreadLink). So the SDK's word is then waited for no
-    // longer than a store call, and one that does not come is one that
-    // rejected: nothing noted. Without that notice the wait is as before:
-    // ended with nothing noted, the next purchase went to the store on the
-    // customer the SDK was still on (measured in a probe).
-    const anonymous = await (unreadLinkUid === uid
-      ? withTimeout(
-          () => isAnonymous(),
-          STORE_CALL_TIMEOUT_MS,
-          'whether the SDK is anonymous',
-        )
-      : isAnonymous());
-    if (anonymous) return;
+    // No deadline on this isAnonymous(), on purpose: one that never answers
+    // keeps this logIn's link in flight, and the purchases that wait for it
+    // end at their own deadline, nothing charged. Given up at a deadline
+    // with nothing noted, the next purchase went to the store on the
+    // customer the SDK was still on, the account that left (measured in
+    // probes, S210: d2's Q1u and Q1v, revM's H1 and H2).
+    if (!Purchases.isAnonymous || (await Purchases.isAnonymous())) return;
     if (requestedUid !== uid) return;
     if (sessionUid !== uid) return;
     pendingUid = uid;
