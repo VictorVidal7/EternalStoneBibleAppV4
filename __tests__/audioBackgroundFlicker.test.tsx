@@ -546,6 +546,68 @@ describe('R9-828 — HOME while play() waits on the Speech.stop before the reque
     await tick(60);
     expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:2', 'Juan 3:3']);
   });
+
+  /** Juan 3:1 ends; the continuation to Juan 3:2 waits on its Speech.stop. */
+  async function continuationInStopRoundTrip(result: Player) {
+    await startSounding(result);
+    const held = holdStop();
+    await act(async () => {
+      lastUtterance()?.onDone();
+    });
+    await tick(60); // the 50 ms continuation ran; its Speech.stop is held
+    expect(spokenTexts()).toEqual(['Juan 3:1']);
+    expect(stop).toHaveBeenCalledTimes(1);
+    stop.mockClear();
+    return held;
+  }
+
+  // The continuation (the next verse of the same run) counts as busy from
+  // its stop too (revA, S209): a link there goes on, as mid-verse.
+  it('the continuation: a link in its stop round trip goes on', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    const held = await continuationInStopRoundTrip(result);
+
+    await act(async () => sendAppState('background'));
+    clockMovesTimersFrozen(1600);
+    await act(async () => sendAppState('active'));
+    await act(async () => held.release());
+    act(() => lastUtterance()?.onStart());
+    await tick(500);
+
+    expect(stop).not.toHaveBeenCalled();
+    expect(result.current.state.isPlaying).toBe(true);
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:2']);
+    await act(async () => {
+      lastUtterance()?.onDone();
+    });
+    await tick(60);
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:2', 'Juan 3:3']);
+  });
+
+  it('the continuation, timers frozen (Android): HOME in its round trip — asked, stopped as it starts, paused at 3:2', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    const held = await continuationInStopRoundTrip(result);
+
+    await act(async () => sendAppState('background'));
+    clockMovesTimersFrozen(30);
+    await act(async () => held.release());
+    act(() => lastUtterance()?.onStart());
+
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(result.current.state.isPaused).toBe(true);
+    expect(result.current.state.isPlaying).toBe(false);
+    expect(result.current.state.isLoading).toBe(false);
+    expect(result.current.state.currentVerseIndex).toBe(1);
+    await act(async () => {
+      lastUtterance()?.onDone();
+    });
+    await tick(200);
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:2']);
+    await act(async () => sendAppState('active'));
+    await tick(200);
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:2']);
+    expect(result.current.state.isPaused).toBe(true);
+  });
 });
 
 // R9-829 (S207 dA, Q3) — an engine that sends no onStart (isPlaying stays
