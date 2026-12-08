@@ -257,10 +257,11 @@ export const BadgeCollectionScreen: React.FC<BadgeCollectionScreenProps> = ({
         {/* Cross-link back to the Achievements tab. Badges/titles share the
             same user_stats milestones as the 35 achievements; this bridges
             the two gamification surfaces instead of leaving them isolated
-            (Sprint 92). */}
+            (Sprint 92). R9-848 — `dismissTo`, not `push`: this screen sits
+            on the root stack, and a push stacked a second `(tabs)` on top. */}
         <TouchableOpacity
           style={styles.achievementsLink}
-          onPress={() => router.push('/(tabs)/achievements')}
+          onPress={() => router.dismissTo('/(tabs)/achievements')}
           accessibilityRole="button"
           accessibilityLabel={t.badgeSystem.viewAllAchievementsA11y}>
           <Ionicons name="trophy-outline" size={16} color={colors.primary} />
