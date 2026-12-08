@@ -1898,9 +1898,11 @@ export class SyncEngine {
    * queue in the order they were made. Joined first, a newer edit of the same
    * doc in the session could go up and leave the queue before the older one
    * joined it, and that one went up over it.
-   * R9-839 — `madeOver`: see `queueFor`. Not for a write that waits here: it
-   * joins the queue after the listener attached, and the copy it was made
-   * on top of, delivered again, was decided without it, as before.
+   * R9-839 — `madeOver`: see `queueFor`.
+   * R9-853 — for a write that waits here too: `settleIntents` holds its
+   * listener until that entry joined. Left out (it joined after the listener
+   * then, and the copy it was made on top of, delivered again, was decided
+   * without it), the entry that now joins first had no `over`.
    */
   private enqueue(
     collection: string,
@@ -1920,7 +1922,9 @@ export class SyncEngine {
     this.ownerChain = this.ownerChain
       .then(async () => {
         const owner = uid ?? (await this.loadStoreOwner());
-        if (owner) this.queueFor(owner, collection, id, data, queuedAt);
+        if (owner) {
+          this.queueFor(owner, collection, id, data, queuedAt, madeOver);
+        }
       })
       .catch(err => {
         logger.warn('SyncEngine: a write with no session was not queued', {
@@ -2428,6 +2432,7 @@ export class SyncEngine {
     if (this.uid !== uid || !run.on || this.queueWriter() !== null) return;
     await this.intents.dropUnless(intent => intent.uid === uid);
     const settled: WriteIntent[] = [];
+    let behind: Promise<void> | null = null;
     for (const intent of this.intents.all()) {
       // One with a write still on its way is this process's: its caller
       // queues it.
@@ -2471,6 +2476,7 @@ export class SyncEngine {
       // is still there (the process ended before the entry that drops it),
       // but no delivery of this session saw the row carrying it.
       intent.pending = 1;
+      const waiting = this.ownerWaiting;
       this.enqueue(
         intent.collection,
         intent.id,
@@ -2479,9 +2485,18 @@ export class SyncEngine {
           : {updatedAt: intent.at, deleted: true, deletedAt: intent.at},
         typeof intent.before === 'number' ? intent.before : undefined,
       );
+      if (this.ownerWaiting > waiting) behind = this.ownerChain;
     }
     for (const intent of settled) intent.pending = 0;
     await this.intents.forget(settled);
+    // R9-853 — an entry that waits behind a write still reading the owner
+    // (see `enqueue`) joins the queue before the listener too: the caller
+    // attaches once this returns. Not awaited, the copy the edit was made on
+    // top of was delivered with no entry to say so: a conflict of the edit
+    // with it, or, with the other device's clock ahead, the copy over the row
+    // and the edit read before it sent up after. No longer than the deadline
+    // of `resolveIntents`: past it the entry joins late, as it did.
+    if (behind) await behind;
   }
 
   /**
