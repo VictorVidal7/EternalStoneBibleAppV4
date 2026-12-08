@@ -128,4 +128,50 @@ describe('R9-775 — Funcionalidades opens one devotional', () => {
     await drain();
     expect(rootStack(r)).toEqual(['(tabs)', DEV]);
   });
+
+  // A devotional already open lower in the stack: a screen above it that
+  // pushes a tab (prep's «go to settings» is `router.push('/(tabs)/settings')`,
+  // reachable from a study-shared link) leaves a second `(tabs)` on top, and
+  // the row pushed a second devotional over it.
+  test('a devotional open lower in the stack: the row pops back to it, no second one', async () => {
+    const r = renderRouter(routes(), {initialUrl: '/settings'});
+    await openModal();
+    await act(async () => fireEvent.press(devRow()));
+    await drain();
+    await act(async () => router.push('/features/together'));
+    await drain();
+    await act(async () => router.push('/(tabs)/settings' as never));
+    await drain();
+    expect(rootStack(r)).toEqual([
+      '(tabs)',
+      DEV,
+      'features/together/index',
+      '(tabs)',
+    ]);
+    await openModal();
+    await act(async () => fireEvent.press(devRow()));
+    await drain();
+    expect(rootStack(r).filter(n => n === DEV)).toHaveLength(1);
+    expect(rootStack(r)).toEqual(['(tabs)', DEV]);
+  });
+
+  test('the other rows still push over an open devotional', async () => {
+    const r = renderRouter(routes(), {initialUrl: '/settings'});
+    await openModal();
+    await act(async () => fireEvent.press(devRow()));
+    await drain();
+    await act(async () => router.push('/(tabs)/settings' as never));
+    await drain();
+    await openModal();
+    await act(async () =>
+      fireEvent.press(screen.getByLabelText(es.together.enterCode)),
+    );
+    await drain();
+    expect(rootStack(r)).toEqual([
+      '(tabs)',
+      DEV,
+      '(tabs)',
+      'features/together/index',
+    ]);
+  });
 });

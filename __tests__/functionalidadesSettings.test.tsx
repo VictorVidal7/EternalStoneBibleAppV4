@@ -45,8 +45,11 @@ jest.mock('react-native-safe-area-context', () => ({
 // R9-159 — ONE object, like the real `useRouter()`: a fresh one per render
 // rebuilds every callback that lists `router` and hides a missing dependency.
 const mockRouter = {push: mockPush};
+// R9-775 — the root stack read at tap time; here no navigator is mounted.
+const mockNavRef = {current: null};
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
+  useNavigationContainerRef: () => mockNavRef,
 }));
 
 const ts = translations.es.settingsV51;
