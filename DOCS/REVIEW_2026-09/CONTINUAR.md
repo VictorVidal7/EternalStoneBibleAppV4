@@ -352,8 +352,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     y uno de dinero; uno Opus de audio) y cinco revisores, cada uno con su ronda 2. **Cierran** `R9-843` (Victor:
     arreglar), `R9-852`, `R9-853`, `R9-854` y `R9-855`; `R9-857` EN PARTE (la (a)). Nuevos `R9-859` a `R9-872`
     (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 35 abiertos de 872. La conducta de dinero nueva y lo decidido por el
-    orquestador, en la §8. En `fix/s211-ola16` (`validate` verde, 666 suites, 8595 pruebas); el merge y el push, con el OK de Victor.
-    **Sigue la 212** (`_scratch/S212-PROMPT.md`).
+    orquestador, en la §8. En `fix/s211-ola16` (`validate` verde, 666 suites, 8595 pruebas); en `main` con su OK. **Sigue la 212** (`_scratch/S212-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -822,6 +821,10 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   1. **El merge y el push de `fix/s210-ola15`: sí.** Hecho (`main` = `32287acc`, CI verde). Cubre la conducta de
      dinero de la 210 (`R9-835`, `R9-834`).
   2. **`R9-843`: arreglar** (sync, autor y revisor Fable, solo jest). Hecho en la 211 (carril d5).
+  3. **El merge y el push de `fix/s211-ola16`: sí** (al cierre de la 211). Cubre la conducta de dinero de `R9-857`
+     (a) y `R9-853` (§8, «De la 211»).
+  4. **`R9-869` y `R9-870`: arreglar las dos** (dinero; en la 212, autor Opus y revisor Fable por la cuota de Fable
+     hasta el 2026-12-14).
 
 - **Decidido por Victor en la 206** (contestado en el chat de la 207, 2026-12-03: «Todas las recomendadas», una
   pregunta con los 12 ítems de `_scratch/S206-decisiones.md`). Manda sobre la entrada de `BUGS.md`. Fuente:
@@ -1974,7 +1977,8 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
-- **De la 211** (ver `detail/S211-ola16.md` §2). **Para Victor:** el merge y el push de `fix/s211-ola16`.
+- **De la 211** (ver `detail/S211-ola16.md` §2). **CONTESTADO al cierre de la 211:** el merge y el push de
+  `fix/s211-ola16`, hechos con su OK; `R9-869` y `R9-870`, arreglar (§7).
   - **Conducta nueva de dinero (`R9-857` (a); la regla de `R9-834`, delegación de la 209):** en un frío con la
     cuenta en sesión y `getAppUserID()` que rechaza o no contesta en 30 s, P1 deja el aviso: el monto siguiente
     lee (si nada se leyó) y enlaza antes de cobrar, o se niega sin cobrar (la base cobraba al anónimo, o a la cuenta

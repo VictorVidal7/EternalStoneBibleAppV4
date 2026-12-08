@@ -19155,12 +19155,14 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   A5), igual en la base. Misma familia que `R9-857` (a), pero esa rama es también la de «el SDK ya está en la
   cuenta»: pide decidir.
   - `src/lib/offering/offeringService.ts`, `linkSessionAccountAtStart`, la rama `typeof sdkUid !== 'string'`.
+  - **Decidido por Victor al cierre de la 211 (2026-12-08): se arregla** (en la 212).
 
 - **`R9-870` (S211, revisor revM / dinero, el reintento no vuelve a preguntar en quién está el SDK — P3) — 🐛
   `getAppUserID()` rechaza UNA vez y las lecturas siguen caídas: tras `R9-857` (a), cada venta se niega; el
   reintento no vuelve a preguntar en quién está el SDK (con el SDK ya en la cuenta, la base cobraba bien).** MEDIDO en
   jest (revM, K3). Sale cuando vuelven las lecturas.
   - `src/lib/offering/offeringService.ts`, `retryUnreadLink`.
+  - **Decidido por Victor al cierre de la 211 (2026-12-08): se arregla** (en la 212).
 
 - **`R9-871` (S211, autor d4 / utilidades, `withTimeout` con un `run` que lanza en el acto — P3) — 🐛 si `run`
   lanza sincrónicamente, el timer queda armado y a los 30 s rechaza un `TimeoutError` sin dueño (rechazo no
