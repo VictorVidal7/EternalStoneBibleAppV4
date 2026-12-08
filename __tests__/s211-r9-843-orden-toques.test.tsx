@@ -1098,4 +1098,130 @@ describe('R9-843 — el turno es de cada doc, y nada más', () => {
     expect(rowAt200).toBe(false);
     expect(back).toEqual(['apply@200', 't1@3000']);
   });
+
+  it('lo que cuesta: 25 toques al mismo doc cada 250 ms; los 11 hechos con otro esperando su plazo vuelven juntos, ninguno pasa de 3 s, y después nadie espera', async () => {
+    await seedHighlights();
+    await startReader();
+    diskOfIntents('hung');
+    const taps = Array.from({length: 25}, (_, i) =>
+      tap(i * 250, `t${i + 1}`, 'highlights', VID),
+    );
+    const back = await timeline(taps);
+    const waited = back.map((b, i) => {
+      const [name, at] = b.split('@');
+      return {name, waited: Number(at) - taps[i].at};
+    });
+    // In the order of the taps, all of them.
+    expect(waited.map(w => w.name)).toEqual(taps.map(t => t.name));
+    expect({
+      // t1 to t12 (0 to 2,75 s) ask the disk, and wait their 3 s each.
+      conElDisco: waited.slice(0, 12).map(w => w.waited),
+      // t13 to t23 (3 s to 5,5 s) skip the disk, and wait for t12 (5,75 s).
+      trasElPlazo: waited.slice(12, 23).map(w => w.waited),
+      // t24 and t25 (5,75 s and 6 s): nobody of the doc waits any more.
+      alFinal: waited.slice(23).map(w => w.waited),
+    }).toEqual({
+      conElDisco: Array.from({length: 12}, () => INTENT_TIMEOUT_MS),
+      trasElPlazo: [
+        2750, 2500, 2250, 2000, 1750, 1500, 1250, 1000, 750, 500, 250,
+      ],
+      alFinal: [0, 0],
+    });
+    expect(intentWritesAsked()).toHaveLength(12);
+    expect(turnsHeld()).toBe(0);
+  });
+
+  it('si una espera RECHAZARA (forzado: el aviso del plazo tira): rechaza solo para su llamador; los siguientes del doc vuelven en orden y el turno se va', async () => {
+    await seedHighlights();
+    await startReader();
+    diskOfIntents('hung');
+    const warn = logger.warn as unknown as jest.Mock;
+    const broken = () => {
+      throw new Error('aviso roto');
+    };
+    try {
+      const back = await timeline([
+        tap(0, 't1', 'highlights', VID),
+        // The only one of its doc: nobody after it takes its turn away.
+        tap(100, 'solo', 'highlights', VID2),
+        tap(200, 't2', 'highlights', VID),
+        {
+          // The next two warnings are the ones of the deadlines of t1
+          // (3000) and of `solo` (3100).
+          at: 2950,
+          name: 'avisos rotos',
+          run: async () => {
+            warn.mockImplementationOnce(broken).mockImplementationOnce(broken);
+          },
+        },
+        tap(3500, 't3', 'highlights', VID),
+        tap(8000, 't4', 'highlights', VID),
+        tap(8000, 'otro doc', 'highlights', 'Juan:3:18'),
+      ]);
+      // With the turn chained on the fulfilled side only, t2, t3 and t4
+      // rejected too, for good; and a turn that rejected never left.
+      expect({vuelven: back, turnos: turnsHeld()}).toEqual({
+        vuelven: [
+          'avisos rotos@2950',
+          't1 FALLÓ: Error: aviso roto',
+          'solo FALLÓ: Error: aviso roto',
+          't2@3200',
+          't3@3500',
+          't4@8000',
+          'otro doc@8000',
+        ],
+        turnos: 0,
+      });
+    } finally {
+      warn.mockReset();
+      warn.mockImplementation(() => {});
+    }
+  });
+
+  it('si rechazara ANTES de que vuelva el anterior (forzado): su llamador lo sabe en su turno, y mientras tanto no queda un rechazo sin dueño', async () => {
+    await seedHighlights();
+    await startReader();
+    diskOfIntents('hung');
+    const warn = logger.warn as unknown as jest.Mock;
+    const note = jest.spyOn(
+      engine as unknown as {noteIntent: () => Promise<void>},
+      'noteIntent',
+    );
+    const unhandled: string[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(String(reason));
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      const back = await timeline([
+        tap(0, 't1', 'highlights', VID),
+        {
+          at: 200,
+          name: 't2',
+          run: () => {
+            // Its intention cannot be noted, and the warning of that throws:
+            // the wait of t2 rejects at once, with t1 still waiting.
+            note.mockImplementationOnce(() =>
+              Promise.reject(new Error('lectura rota')),
+            );
+            warn.mockImplementationOnce(() => {
+              throw new Error('aviso roto');
+            });
+            return engine.intend('highlights', VID);
+          },
+        },
+        tap(3500, 't3', 'highlights', VID),
+      ]);
+      expect({vuelven: back, sinDueño: unhandled, turnos: turnsHeld()}).toEqual(
+        {
+          vuelven: ['t1@3000', 't2 FALLÓ: Error: aviso roto', 't3@3500'],
+          sinDueño: [],
+          turnos: 0,
+        },
+      );
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+      note.mockRestore();
+      warn.mockReset();
+      warn.mockImplementation(() => {});
+    }
+  });
 });

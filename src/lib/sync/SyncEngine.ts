@@ -2295,11 +2295,11 @@ export class SyncEngine {
    * next start of its account with the row itself (`resolveIntents`).
    *
    * Never throws, and never holds the edit past `INTENT_TIMEOUT_MS`: without
-   * its intention the write goes on as it did before. And only one edit
-   * waits that long: while the one that passed its deadline is not back, the
-   * next ones do not wait for the disk at all (AsyncStorage runs its calls
-   * in order, so theirs would not come back before). Nothing with no account
-   * to queue for, or with an owner that cannot be known (R9-664).
+   * its intention the write goes on as it did before. While one that passed
+   * its deadline is not back, the next ones do not wait for the disk at all
+   * (AsyncStorage runs its calls in order, so theirs would not come back
+   * before): they wait only for their turn (R9-843, below). Nothing with no
+   * account to queue for, or with an owner that cannot be known (R9-664).
    *
    * R9-843 — and the calls for one doc come back in the order they were
    * made: each caller writes its row as soon as this is back, so the order
@@ -2314,21 +2314,39 @@ export class SyncEngine {
    * waits: the intention is noted, or skipped, at the call. Another doc
    * does not wait. Not ordered here: two engines (the turns are this
    * one's), and a write made inside a remote apply (it never waited).
+   * What it costs: not one edit only waits now. With the disk silent, every
+   * edit of a doc made while an earlier one of that doc is inside its
+   * deadline waits for it, the ones that skip the disk too: 25 edits of one
+   * doc 250 ms apart, and the 11 made from 3 s to 5,5 s come back together
+   * at 5,75 s (the first of them waited 2,75 s). An edit of a doc with none
+   * waiting does not wait.
+   * A wait that rejected (none does: see `awaitIntent`) rejects for its own
+   * caller only, as before the turns: the next ones of the doc go on, in
+   * order, and its turn leaves all the same.
    */
   intend(collection: string, id: string, deleted = false): Promise<void> {
     if (this.isSuppressed(collection, id)) return Promise.resolve();
     const key = suppressKey(collection, id);
     const earlier = this.intentTurns.get(key);
     const own = this.awaitIntent(collection, id, deleted);
-    const turn = earlier ? earlier.then(() => own) : own;
+    let turn = own;
+    if (earlier) {
+      const after = () => own;
+      turn = earlier.then(after, after);
+      // Its own caller hears of it once the earlier ones are back: until
+      // then nobody listens, and a rejection would count as unhandled.
+      void own.catch(() => undefined);
+    }
     this.intentTurns.set(key, turn);
-    void turn.then(() => {
+    const leave = () => {
       if (this.intentTurns.get(key) === turn) this.intentTurns.delete(key);
-    });
+    };
+    void turn.then(leave, leave);
     return turn;
   }
 
-  /** The wait of one `intend`, with its deadline. Never rejects. */
+  /** The wait of one `intend`, with its deadline. Nothing in it rejects
+   *  (a failed or late write of the intention is logged, not thrown). */
   private async awaitIntent(
     collection: string,
     id: string,
