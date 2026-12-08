@@ -1900,9 +1900,10 @@ export class SyncEngine {
    * joined it, and that one went up over it.
    * R9-839 — `madeOver`: see `queueFor`.
    * R9-853 — for a write that waits here too: `settleIntents` holds its
-   * listener until that entry joined. Left out (it joined after the listener
-   * then, and the copy it was made on top of, delivered again, was decided
-   * without it), the entry that now joins first had no `over`.
+   * listener until that entry joined, up to the start-read deadline. Left
+   * out (it joined after the listener then, and the copy it was made on top
+   * of, delivered again, was decided without it), the entry that now joins
+   * first had no `over`.
    */
   private enqueue(
     collection: string,

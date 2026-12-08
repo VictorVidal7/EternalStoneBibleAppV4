@@ -825,10 +825,21 @@ describe('R9-853 — la entrada rescatada que espera al dueño entra a la cola a
    * `otroDoc`: el proceso muere con una segunda edición, de `doc-d`, igual.
    * `plazos`: los temporizadores de ese arranque son falsos (los plazos de
    * sus lecturas se adelantan a mano).
+   * `sinFila`: el proceso muere tras la intención, ANTES de la fila: al
+   * reiniciar la intención se asienta sola (la fila tiene el reloj de
+   * antes) y no hay entrada que rescatar: nada espera detrás del dueño.
+   * `enganches2()`: cuántas veces enganchó OTRA colección (`test2`), que
+   * el proceso nuevo registra también.
    */
   async function conElRescateEsperando(
     serie: string,
-    o: {adelanto: number; borra?: boolean; otroDoc?: boolean; plazos?: boolean},
+    o: {
+      adelanto: number;
+      borra?: boolean;
+      otroDoc?: boolean;
+      plazos?: boolean;
+      sinFila?: boolean;
+    },
     sigue: (c: {
       uid: string;
       p2: Proceso;
@@ -836,6 +847,7 @@ describe('R9-853 — la entrada rescatada que espera al dueño entra a la cola a
       E: Data;
       arranque: Promise<void>;
       antes: number;
+      enganches2: () => number;
       soltar: () => void;
     }) => Promise<void>,
   ) {
@@ -857,16 +869,20 @@ describe('R9-853 — la entrada rescatada que espera al dueño entra a la cola a
     const E = {value: 'E', updatedAt: ahora};
     const disco = elDisco();
     await p1.engine.intend('test', 'doc-c', o.borra === true);
-    if (o.borra) p1.localStore.delete('doc-c');
-    else p1.localStore.set('doc-c', E);
+    if (!o.sinFila) {
+      if (o.borra) p1.localStore.delete('doc-c');
+      else p1.localStore.set('doc-c', E);
+    }
     const F = {value: 'F', updatedAt: ahora};
     if (o.otroDoc) {
       await p1.engine.intend('test', 'doc-d');
       p1.localStore.set('doc-d', F);
     }
     disco.muere();
-    if (o.borra) p1.engine.queueDelete('test', 'doc-c', N2);
-    else p1.engine.queueWrite('test', 'doc-c', E);
+    if (!o.sinFila) {
+      if (o.borra) p1.engine.queueDelete('test', 'doc-c', N2);
+      else p1.engine.queueWrite('test', 'doc-c', E);
+    }
     if (o.otroDoc) p1.engine.queueWrite('test', 'doc-d', F);
     await settle();
     p1.engine.stop();
@@ -878,6 +894,10 @@ describe('R9-853 — la entrada rescatada que espera al dueño entra a la cola a
 
     ahora += 60_000;
     const p2 = proceso(new Map(p1.localStore));
+    p2.engine.register(makeAdapter({collection: 'test2'}).adapter);
+    const enganches2 = () =>
+      mockCollections.get(`users/${uid}/test2`)?.onSnapshot.mock.calls.length ??
+      0;
     const dueno = retenerAlDueno();
     try {
       p2.engine.queueWrite('test', 'otro', {value: 'X', updatedAt: ahora});
@@ -892,7 +912,16 @@ describe('R9-853 — la entrada rescatada que espera al dueño entra a la cola a
       }
       const arranque = p2.engine.start(uid);
       await settle();
-      await sigue({uid, p2, N2, E, arranque, antes, soltar: dueno.soltar});
+      await sigue({
+        uid,
+        p2,
+        N2,
+        E,
+        arranque,
+        antes,
+        enganches2,
+        soltar: dueno.soltar,
+      });
     } finally {
       jest.useRealTimers();
       mockAttachFromCache = false;
@@ -1046,6 +1075,124 @@ describe('R9-853 — la entrada rescatada que espera al dueño entra a la cola a
           'otro',
         ]);
         expect(enganches(uid) - antes).toBe(1);
+      },
+    );
+  });
+
+  // El control (revS3, S211): la espera es SOLO por una entrada rescatada
+  // que quedó detrás del dueño. Una espera cada vez que alguien lee al
+  // dueño dejaba todas las colecciones sin listener mientras durara.
+  it('sin entrada rescatada esperando (la intención se asienta sola), el listener NO espera la lectura del dueño: enganchan esa colección y las demás', async () => {
+    await conElRescateEsperando(
+      'asentada',
+      {adelanto: 0, sinFila: true},
+      async ({uid, p2, N2, arranque, antes, enganches2, soltar}) => {
+        // Con la lectura del dueño todavía en vuelo.
+        expect({
+          test: enganches(uid) - antes,
+          test2: enganches2(),
+          cola: p2.engine.__getQueueForTests().map(q => q.id),
+        }).toEqual({test: 1, test2: 1, cola: []});
+        soltar();
+        await arranque;
+        await settle();
+        expect({
+          test: enganches(uid) - antes,
+          test2: enganches2(),
+          enDisco: await docEnDisco(),
+          intencion: await AsyncStorage.getItem(INTENTS_STORAGE_KEY),
+          ...(await foto(uid, p2)),
+        }).toEqual({
+          test: 1,
+          test2: 1,
+          enDisco: [],
+          intencion: null,
+          conflictos: [],
+          local: rel(N2),
+          subidas: [],
+          nube: rel(N2),
+        });
+      },
+    );
+  });
+
+  // El cruce con R9-854 (revS3, S211): la sesión termina MIENTRAS la
+  // entrada rescatada espera al dueño. El reloj de la copia editada se lee
+  // al rescatar (`madeOver` contra la marca, que la sesión no vio en la
+  // tienda: la fila ya es la edición) y viaja con la entrada.
+  describe.each([
+    ['E a 5 s de N2 (era un conflicto falso E / N2)', 0],
+    ['el reloj del otro adelantado (N2 pisaba E, y nada subía)', 125_000],
+  ])('y un stop() mientras espera — %s', (_nombre, adelanto) => {
+    it.each([
+      ['la cuenta sale y nadie entra', false],
+      ['la cuenta sale y entra B', true],
+    ])(
+      '%s: ningún listener de la sesión que terminó; la entrada sale con el reloj de N2; al volver la cuenta, sin conflicto, y E sube',
+      async (_caso, conB) => {
+        await conElRescateEsperando(
+          `stop-${adelanto}-${String(conB)}`,
+          {adelanto},
+          async ({uid, p2, N2, E, arranque, antes, soltar}) => {
+            const B = `${uid}-b`;
+            p2.engine.stop();
+            await settle();
+            let arranqueB: Promise<void> | null = null;
+            if (conB) {
+              await cuenta(B, {value: 'N0', updatedAt: T0 - 10 * 60_000});
+              arranqueB = p2.engine.start(B);
+              await settle();
+            }
+            soltar();
+            await arranque;
+            if (arranqueB) await arranqueB;
+            await settle();
+            const trasLaLectura = {
+              enganches: enganches(uid) - antes,
+              enDisco: await docEnDisco(),
+              ...(await foto(uid, p2)),
+            };
+            // La cuenta vuelve: la caché del SDK entrega N2 otra vez.
+            p2.engine.stop();
+            await settle();
+            ahora += 2_000;
+            mockAttachFromCache = true;
+            await p2.engine.start(uid);
+            await settle();
+            const alVolver = {
+              enganches: enganches(uid) - antes,
+              ...(await foto(uid, p2)),
+            };
+            await servidor(uid, p2);
+            expect({
+              trasLaLectura,
+              alVolver,
+              final: await foto(uid, p2),
+            }).toEqual({
+              trasLaLectura: {
+                enganches: 0,
+                enDisco: [[uid, rel(E), N2.updatedAt]],
+                conflictos: [],
+                local: rel(E),
+                subidas: [],
+                nube: rel(N2),
+              },
+              alVolver: {
+                enganches: 1,
+                conflictos: [],
+                local: rel(E),
+                subidas: [],
+                nube: rel(N2),
+              },
+              final: {
+                conflictos: [],
+                local: rel(E),
+                subidas: [rel(E)],
+                nube: rel(E),
+              },
+            });
+          },
+        );
       },
     );
   });
@@ -1264,4 +1411,75 @@ describe('R9-854 — la edición que espera al dueño y entra a la cola tras un 
       },
     );
   });
+
+  // Por qué el reloj leído al escribir vale SOLO tras un `stop()` (revS3,
+  // S211): con la sesión abierta, la copia que la fila tiene al entrar a la
+  // cola puede ser otra. Pasado siempre, la entrada salía con el reloj de
+  // N1, la edición siguiente lo heredaba, y la copia que de verdad se editó
+  // (N3), entregada otra vez, pisaba esa edición sin aviso.
+  it.each([
+    ['relojes en hora', 0],
+    ['el reloj del otro 180 s adelantado', 180_000],
+  ])(
+    'con la sesión abierta, otra copia del otro (N3) se aplica mientras W espera, y el usuario la edita (W2) — %s: W2 lleva el reloj de N3; al reiniciar, N3 no la pisa, y W2 sube',
+    async (_nombre, adelanto) => {
+      await conLaEdicionEsperando(
+        `n3-${adelanto}`,
+        {adelanto},
+        async ({A, p, N1, W, soltar}) => {
+          // N3, más nueva que la fila W por reloj: se aplica por LWW.
+          const N3 = {
+            value: 'N3',
+            updatedAt: Math.max(N1.updatedAt, W.updatedAt) + 300_000,
+          };
+          write(A, N3);
+          await settle();
+          // CONTROL: la fila es N3; W sigue esperando.
+          expect(rel(p.localStore.get('doc-c'))).toBe(rel(N3));
+          expect(await docEnDisco()).toEqual([]);
+          soltar();
+          await settle();
+          const trasLaLectura = await docEnDisco();
+          // El usuario edita lo que ve (N3).
+          ahora += 5_000;
+          const W2 = {value: 'W2', updatedAt: ahora};
+          p.localStore.set('doc-c', W2);
+          p.engine.queueWrite('test', 'doc-c', W2);
+          await settle();
+          const trasW2 = await docEnDisco();
+          // Reinicio: la caché del SDK entrega N3 otra vez.
+          p.engine.stop();
+          await settle();
+          ahora += 2_000;
+          mockAttachFromCache = true;
+          await p.engine.start(A);
+          await settle();
+          const alVolver = await foto(A, p);
+          await servidor(A, p);
+          expect({
+            trasLaLectura,
+            trasW2,
+            alVolver,
+            final: await foto(A, p),
+          }).toEqual({
+            // Decide `queueFor`, con la copia que la sesión ve en la tienda.
+            trasLaLectura: [[A, rel(W), N3.updatedAt]],
+            trasW2: [[A, rel(W2), N3.updatedAt]],
+            alVolver: {
+              conflictos: [],
+              local: rel(W2),
+              subidas: [],
+              nube: rel(N3),
+            },
+            final: {
+              conflictos: [],
+              local: rel(W2),
+              subidas: [rel(W2)],
+              nube: rel(W2),
+            },
+          });
+        },
+      );
+    },
+  );
 });
