@@ -660,3 +660,125 @@ describe('R9-829 — an engine without onStart, the pause armed, then onDone', (
     expect(result.current.state.isPaused).toBe(false);
   });
 });
+
+// R9-849 (S209 d1) — the same engine without onStart, the pause NOT armed (no
+// background at all, or a link's 'active' that disarmed it, A9 of revA): its
+// onDone found isPlaying false and skipped the advance as «paused or
+// stopped»; isLoading stayed true and the narration stopped at the first
+// verse. The current run's onDone now does what the missing onStart would
+// have done, then goes on as usual.
+describe('R9-849 — an engine without onStart, the pause not armed, then onDone', () => {
+  it('no background: each onDone goes on to the next verse, and isLoading is cleared', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await act(async () => result.current.loadChapter(chapter3));
+    await act(async () => result.current.play());
+    expect(result.current.state.isLoading).toBe(true);
+    const endsBefore = result.current.state.chapterEndCount;
+
+    await act(async () => {
+      lastUtterance()?.onDone();
+    });
+    expect(result.current.state.isLoading).toBe(false);
+    expect(result.current.state.isPlaying).toBe(true);
+    await tick(60);
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:2']);
+    expect(result.current.state.currentVerseIndex).toBe(1);
+
+    for (let i = 0; i < 4; i++) {
+      await act(async () => {
+        lastUtterance()?.onDone();
+      });
+      await tick(60);
+    }
+    expect(spokenTexts()).toEqual(chapter3.map(v => v.text));
+    expect(result.current.state.isLoading).toBe(false);
+    expect(result.current.state.isPlaying).toBe(false);
+    expect(result.current.state.isPaused).toBe(false);
+    // The end of the chapter is signalled (continuous playback can go on).
+    expect(result.current.state.chapterEndCount).toBe(endsBefore + 1);
+  });
+
+  it('a resume after a pause: its onDone goes on too, and it is no longer paused', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await act(async () => result.current.loadChapter(chapter3));
+    await act(async () => result.current.play());
+    await act(async () => {
+      lastUtterance()?.onDone();
+    });
+    await tick(60);
+    await act(async () => result.current.pause());
+    expect(result.current.state.isPaused).toBe(true);
+
+    await act(async () => result.current.play());
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:2', 'Juan 3:2']);
+    await act(async () => {
+      lastUtterance()?.onDone();
+    });
+    expect(result.current.state.isPaused).toBe(false);
+    expect(result.current.state.isLoading).toBe(false);
+    await tick(60);
+    expect(spokenTexts()).toEqual([
+      'Juan 3:1',
+      'Juan 3:2',
+      'Juan 3:2',
+      'Juan 3:3',
+    ]);
+  });
+
+  it('HOME right after its onDone (the gap before the next verse): it pauses at once', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await act(async () => result.current.loadChapter(chapter3));
+    await act(async () => result.current.play());
+    stop.mockClear();
+
+    await act(async () => {
+      lastUtterance()?.onDone();
+      sendAppState('background');
+    });
+    await tick(200);
+
+    expect(spokenTexts()).toEqual(['Juan 3:1']);
+    expect(result.current.state.isPaused).toBe(true);
+    expect(result.current.state.isPlaying).toBe(false);
+    expect(result.current.state.isLoading).toBe(false);
+  });
+
+  // Only the CURRENT run's onDone stands in for the missing onStart: the late
+  // end of a verse already replaced (by «next») must not mark the new one,
+  // still being asked for, as started.
+  it('the late onDone of a replaced verse: the new one stays loading', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await startSounding(result);
+    const first = lastUtterance();
+    await act(async () => result.current.nextVerse());
+    expect(result.current.state.isLoading).toBe(true);
+
+    await act(async () => {
+      first?.onDone();
+    });
+    expect(result.current.state.isLoading).toBe(true);
+    await tick(60);
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:2']);
+  });
+
+  it('a link (background, then active) before its onDone: it goes on', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await act(async () => result.current.loadChapter(chapter3));
+    await act(async () => result.current.play());
+    stop.mockClear();
+
+    await act(async () => sendAppState('background'));
+    clockMovesTimersFrozen(900);
+    await act(async () => sendAppState('active'));
+    expect(stop).not.toHaveBeenCalled();
+    await act(async () => {
+      lastUtterance()?.onDone();
+    });
+    expect(result.current.state.isLoading).toBe(false);
+    expect(result.current.state.isPlaying).toBe(true);
+    expect(result.current.state.isPaused).toBe(false);
+    await tick(60);
+
+    expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:2']);
+  });
+});

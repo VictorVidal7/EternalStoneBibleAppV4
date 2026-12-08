@@ -787,7 +787,7 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
             }
             if (engineRunRef.current === myRun) engineRunRef.current = null;
             // Use refs to get fresh values and auto-advance
-            const freshState = stateRef.current;
+            let freshState = stateRef.current;
             const freshVerses = versesRef.current;
             const freshSleepTimer = sleepTimerStateRef.current;
 
@@ -796,6 +796,21 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
             if (!isCurrentRun()) {
               logger.info('Auto-advance skipped (run replaced)');
               return;
+            }
+
+            // R9-849 — an engine that sent no onStart (the pause not armed):
+            // this onDone is the only sign the verse sounded. Do what onStart
+            // would have done (eagerly: a 'background' in the 50 ms gap reads
+            // the ref), then go on as usual. It used to read as «stopped».
+            if (freshState.isLoading) {
+              freshState = {
+                ...freshState,
+                isPlaying: true,
+                isPaused: false,
+                isLoading: false,
+              };
+              stateRef.current = freshState;
+              setState(freshState);
             }
 
             // Don't auto-advance if paused or not playing
