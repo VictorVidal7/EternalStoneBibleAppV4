@@ -831,6 +831,21 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   - Además, en la 207: **`R9-823`, `R9-824` y `R9-825` entran en la 207** (arreglar). El merge y el push de
     `fix/s206-ola12` se hicieron con su OK el 2026-12-03.
 
+- **Por delegación de Victor al advisor (la 209, 2026-12-07; reversibles; solo estas, no regla permanente).** Victor:
+  «Y respecto a todo lo que depende de mi respuesta, favor de consultarlo con advisor». Contesta la lista
+  `_scratch/S209-lista-victor.md`. Fuente: `_scratch/S209-decisiones-victor.md`. Aplicadas en la 210
+  (`detail/S210-ola15.md`). Su «ok» del mismo día cubrió el merge y el push de `fix/s209-ola14`, nada más.
+  1. **Sync, un carril con autor y revisor Fable, solo jest:** `R9-839` se arregla (`over` = `intent.before` si
+     coincide con la marca); `R9-840`, en commit propio después, y si el revisor lo bloquea o sale de `intents.ts`, se
+     quita y queda abierto; `R9-846` se mide, y se arregla solo si se reproduce y cabe en `queueFor` (si no, se acepta
+     con la sonda); `R9-842` (la conducta) se acepta, con la marca recién con `R9-839` mergeado; `R9-843` y `R9-844`,
+     solo sondas: si alguna pierde filas, es una pregunta nueva para Victor (esta delegación no cubre esos arreglos).
+  2. **Dinero:** `R9-835` se arregla con un plazo (al vencer, no enlazar y no cobrar, con una prueba que lo fija;
+     conducta de dinero: §8); `R9-834` se mide y, si se reproduce, se arregla con `unreadLinkUid`; `R9-832` queda
+     abierto y sin tocar (pide una compra de prueba en el AVD con la cuenta de Victor: su OK y su presencia);
+     `R9-833` se acepta, sin texto nuevo.
+  3. **Audio:** `R9-826` se acepta como resto de `R9-822`; `R9-825`, el resto aceptado.
+
 - **Por delegación de Victor al advisor (la 207, 2026-12-03; reversibles; solo estas, no regla permanente).** Victor:
   «lo que me toca decidir lo dejo a consideración del advisor»; el OK del merge sigue siendo suyo. Fuente:
   `_scratch/S207-decisiones-victor.md`. Aplicadas en la 207b (`detail/S207-ola12.md` §2).

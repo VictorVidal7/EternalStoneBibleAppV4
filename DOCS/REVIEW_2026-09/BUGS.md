@@ -18654,6 +18654,11 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     control «background then active in the 150 ms before play: silent» es el propio bug, y hacer que 'active' borre
     `backgrounded` hace sonar solo el capítulo siguiente al volver (lo que prohíbe `R9-654`; decisión 4 de la 207, por delegación).
     Va a la lista para Victor (`_scratch/S209-lista-victor.md`, A5).
+  - **✅ ACEPTADO en la sesión 210** (el resto; por delegación de Victor al advisor, 2026-12-07,
+    `_scratch/S209-decisiones-victor.md` punto 11; reversible; CONTINUAR §7): la parte de la lectura de la base
+    quedó arreglada en la 207 (`95a22816`); se acepta lo que queda, el enlace a +1 a +106 ms dentro del temporizador
+    de 150 ms que pierde el avance (medido en el aparato). Arreglarlo hace sonar solo el capítulo siguiente al
+    volver, lo que prohíbe `R9-654`. Victor puede cambiarlo.
 
 - **`R9-826` (S207, revisor revA / audio, el enlace en el primer pedido pausa — P3) — 🐛 tras `2022455e` (`R9-824`),
   un enlace llegado con el primer pedido de `play()`, cuyo onStart cae en la ventana nativa (antes del 'active'),
@@ -18664,6 +18669,10 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Visto en la sesión 209** (carril d1): sigue vivo (A6: 1 `stop`, `isPaused` true). No entró: no asentar en el
     primer onStart tumba tres pruebas fijadas (`R9-823`, `R9-824`, `R9-828`); un reloj choca con el «sin reloj» de
     la 206. Va a la lista para Victor (`_scratch/S209-lista-victor.md`, A5).
+  - **✅ ACEPTADO en la sesión 210** (por delegación de Victor al advisor, 2026-12-07,
+    `_scratch/S209-decisiones-victor.md` punto 10; reversible; CONTINUAR §7): aceptado como resto de `R9-822` (el
+    callback dentro de la ventana nativa de 4 a 7 ms). Los dos caminos medidos en la 209 tumban pruebas fijadas o
+    chocan con el «sin reloj» de la 206. Victor puede cambiarlo.
 
 - **`R9-827` (S207, revisor revA / audio, falta prueba de «la corrida actual» — P3) — 🐛 ninguna prueba fija el «de
   la corrida actual» de `settleBackgroundPause` (`7da09c85`, `R9-823`): cambiado a `engineRunRef !== null`, las 35
@@ -18728,6 +18737,9 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   texto, sin dinero: el servidor concedió a la cuenta y el frío siguiente lo muestra. La variante `19df99eb` no lo
   cambia.
   - `src/components/settings/RedeemCodeSheet.tsx:190-212`.
+  - **✅ ACEPTADO en la sesión 210** (por delegación de Victor al advisor, 2026-12-07,
+    `_scratch/S209-decisiones-victor.md` punto 9; reversible; CONTINUAR §7): sin texto nuevo. Solo texto, sin
+    dinero: el servidor concedió a la cuenta y el frío siguiente lo muestra. Victor puede cambiarlo.
 
 - **`R9-834` (S207, autor dM2v / dinero, P1 no anota el enlace sin leer — P3) — 🐛 cuando P1
   (`linkSessionAccountAtStart`) no enlaza porque la lectura cayó, no anota `unreadLinkUid`: en un frío sin
