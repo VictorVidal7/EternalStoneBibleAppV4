@@ -346,7 +346,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     **Cierran** `R9-834`, `R9-835`, `R9-839`, `R9-846`, `R9-847`, `R9-848`, `R9-849`, `R9-850` y `R9-851`;
     aceptados `R9-825` (el resto), `R9-826`, `R9-833` y `R9-842`. `R9-840` se intentó y se quitó (sigue abierto).
     Nuevos `R9-852` a `R9-858` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 26 abiertos de 858. Pregunta nueva `R9-843`
-    y la conducta de dinero en la §8. En `fix/s210-ola15` (VALIDATE_FINAL); el merge y el push, con el OK de Victor.
+    y la conducta de dinero en la §8. En `fix/s210-ola15` (`validate` verde, 662 suites, 8523 pruebas); el merge y el push, con el OK de Victor.
     **Sigue la 211** (`_scratch/S211-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
