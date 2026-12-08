@@ -195,4 +195,23 @@ describe('R9-830 — passageId changes with the walk screen mounted', () => {
     expect(await screen.findByText('home')).toBeTruthy();
     expect(r.getPathname()).toBe('/');
   });
+
+  it('on a verse, then unknown: ONE system back leaves the blank screen', async () => {
+    // The guard goes before the step back: with a verse open (phase > -1)
+    // the back would otherwise retreat a step the blank screen does not show.
+    const r = await openWalk('jonah-prayer');
+    await act(async () => {
+      fireEvent.press(await screen.findByText(ts.begin));
+    });
+    // Control: the walk is on a verse, not on the intro.
+    expect(screen.queryByText(ts.begin)).toBeNull();
+
+    await setPassage('nope');
+    expect(hookErrors()).toEqual([]);
+    expect(screen.queryByText(TITLE)).toBeNull();
+
+    pressSystemBack();
+    expect(await screen.findByText('home')).toBeTruthy();
+    expect(r.getPathname()).toBe('/');
+  });
 });
