@@ -160,6 +160,24 @@ const engineAt = () => {
   return v ? `${v.chapter}:${v.verse}` : null;
 };
 
+/** Settles the jump's async read without moving the (fake) clock. */
+const flush = () =>
+  act(async () => {
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+  });
+
+/** Past the sheet's 150 ms play timer, on the fake clock. */
+const pastThePlay = async () => {
+  act(() => {
+    jest.advanceTimersByTime(400);
+  });
+  await flush();
+};
+
+afterEach(() => {
+  jest.useRealTimers();
+});
+
 beforeEach(async () => {
   jest.clearAllMocks();
   await AsyncStorage.clear();
@@ -176,14 +194,18 @@ describe('R9-851 — a queue jump, then the app leaves before the play', () => {
     screen.unmount();
   });
 
+  // Fake timers once the sheet is open: the 150 ms timer is armed and only
+  // runs when the test moves the clock, so a slow machine cannot run it
+  // before the HOME (rev5b, S210).
   it('an upcoming chapter, HOME inside the 150 ms, back: silent', async () => {
     const screen = await openOnRomans16();
+    jest.useFakeTimers();
     fireEvent.press(screen.getByLabelText('1 Corinthians 1'));
-    await wait(30);
+    await flush();
     expect(engineAt()).toBe('1:1');
     sendAppState('background');
     sendAppState('active');
-    await wait(400);
+    await pastThePlay();
     expect(spoken()).toEqual([]);
     screen.unmount();
   });
@@ -216,15 +238,16 @@ describe('R9-851 — a queue jump, then the app leaves before the play', () => {
 
   it('a bookmark, HOME inside the 150 ms, back: silent, and ▶ starts at the pin', async () => {
     const screen = await openWithPin();
+    jest.useFakeTimers();
     fireEvent.press(screen.getByLabelText('Romans 16:3'));
-    await wait(30);
+    await flush();
     sendAppState('background');
     sendAppState('active');
-    await wait(400);
+    await pastThePlay();
     expect(spoken()).toEqual([]);
     expect(engineAt()).toBe('16:3');
     act(() => engine!.play());
-    await wait(30);
+    await flush();
     expect(spoken()).toEqual(['web 16:3']);
     screen.unmount();
   });
