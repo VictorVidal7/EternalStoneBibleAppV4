@@ -1902,8 +1902,11 @@ export default function VerseReadingScreen() {
     if (moved && bookId !== undefined) {
       const startQueue = audioEngineVerses;
       const versionId = selectedVersion.id;
-      // R9-850 — the ask is the switch, not the load landing: a 'background'
-      // while the other chapter loads drops the deferred play (R9-845).
+      // R9-850 — counted here, before the OTHER chapter loads, not when it
+      // lands: a 'background' during that load drops the deferred play
+      // (R9-845). This runs once the reader's own text in the new version
+      // has landed (the effect waits for `versesVersionId`), not at the
+      // switch: a 'background' during that first load is not counted.
       const askedAt = backgroundCountRef.current;
       void loadRelocatedAudio(bookId, moved, versionId).then(target => {
         if (audioVersionResyncRef.current !== syncKey) return;
