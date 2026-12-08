@@ -296,11 +296,15 @@ function customerAskedOn(Purchases: PurchasesStatic): () => string | null {
  * R9-667 — linkUpgradedUser's is in flight from before it asks
  * isAnonymous(), and settles `true` when it ends up asking for no logIn.
  * R9-809 — so is linkUser's while it reads the customer before its logIn.
+ * R9-835 — and while it waits for the SDK to say whether it started
+ * anonymous; if that does not come in time it settles `false`, with no
+ * logIn asked (startedAnonymousInTime).
  */
 let linkInFlight: {uid: string; done: Promise<boolean>} | null = null;
 /**
  * revM2 (variante) — the account whose linkUser asked no logIn because the
- * read before it failed (R9-809). Memory only. A purchase reads and links
+ * read before it failed (R9-809), or, R9-835, because the SDK did not say in
+ * time whether it started anonymous. Memory only. A purchase reads and links
  * it before calling the store (retryUnreadLink); if that read fails again,
  * nothing is charged.
  */
@@ -323,6 +327,35 @@ let linkAnswersApplied = 0;
  * initialize() asks.
  */
 let startedAnonymous: Promise<boolean> | null = null;
+/**
+ * R9-835 — startedAnonymous, waited for no longer than a store call that
+ * shows no store screen (STORE_CALL_TIMEOUT_MS, the deadline P1 puts on the
+ * SDK's other word about itself, getAppUserID). `null` if the SDK has not
+ * said by then. An isAnonymous() that never answered left whoever waited
+ * for it in flight for the whole process, and a link in flight holds every
+ * purchase and every «Restaurar» until their own deadline (`'error'` every
+ * 30 s, nothing charged; revM3's Q1). One deadline per call: a later call
+ * asks again, and an answer that came late is read then. Never rejects.
+ */
+async function startedAnonymousInTime(): Promise<boolean | null> {
+  try {
+    return await withTimeout(
+      async () => (await startedAnonymous) === true,
+      STORE_CALL_TIMEOUT_MS,
+      'whether the SDK started anonymous',
+    );
+  } catch (err) {
+    logger.warn(
+      'offeringService: the SDK did not say whether it is anonymous',
+      {
+        component: 'offeringService',
+        action: 'linkUser',
+        error: err,
+      },
+    );
+    return null;
+  }
+}
 /**
  * R9-655 — the store calls of restore() that have not come back, each as a
  * promise that settles (never rejects) when its call is done with, answer
@@ -700,6 +733,20 @@ export async function isBillingAvailable(): Promise<boolean> {
  * logIn is asked; when it answers, the sheet says the extras are on and
  * closes. The grant is the account's on the server either way.
  *
+ * R9-835 (by delegation, 2026-12-07) — the SDK's word on whether it started
+ * on a `$RCAnonymousID` is waited for with a deadline
+ * (startedAnonymousInTime): with nothing read and an isAnonymous() that
+ * never answered, this call stayed in flight for the whole process, and
+ * every purchase and every «Restaurar» of the account ended at its own
+ * deadline (`'error'` every 30 s). When the deadline runs out, no logIn is
+ * asked (it is not known whether there is something to read first) and
+ * nothing is charged: the link in flight settles `false`, so a purchase or
+ * a «Restaurar» that waited for it ends as `'error'` without the store, and
+ * the same notice as for a failed read is left (unreadLinkUid): the next
+ * purchase reads and links before the store, or charges nothing. A
+ * «Restaurar» tapped after that calls the store as before, for the customer
+ * the SDK is on.
+ *
  * Only there. With something already read, or a logIn already answered in
  * this process (the SDK is on an account), the logIn is asked in the same
  * turn, as before. Nor is anything read when the SDK did not start on a
@@ -726,7 +773,9 @@ export async function linkUser(uid: string | null): Promise<void> {
   // In flight from this turn (R9-667): a purchase or a restore tapped while
   // this reads waits for the read and for the logIn. It settles `true` when
   // no logIn is asked: a restore calls the store as before; a purchase, if
-  // the read failed, reads and links first (retryUnreadLink). With something
+  // the read failed, reads and links first (retryUnreadLink). Except when
+  // the SDK did not say in time whether it started anonymous (R9-835):
+  // `false`, and what waited ends without the store. With something
   // read, or a logIn answered, nothing is awaited before requestLogIn: the
   // logIn goes out in this same turn.
   // Only the last link in flight is waited for (linkInFlight), and this one
@@ -737,15 +786,22 @@ export async function linkUser(uid: string | null): Promise<void> {
   await keepAsLinkInFlight(
     uid,
     (async () => {
-      if (
-        lastKnownUnlocked === null &&
-        answeredUid === null &&
-        (await startedAnonymous)
-      ) {
-        const known = await knownBeforeLinking(Purchases);
-        if (!known || sessionUid !== uid) {
-          if (!known && sessionUid === uid) unreadLinkUid = uid;
-          return earlier !== null && earlier.uid === uid ? earlier.done : true;
+      if (lastKnownUnlocked === null && answeredUid === null) {
+        const anonymous = await startedAnonymousInTime();
+        if (anonymous === null) {
+          // R9-835 — the SDK did not say in time: no logIn, and `false`,
+          // so whatever waited for this link ends without the store.
+          if (sessionUid === uid) unreadLinkUid = uid;
+          return false;
+        }
+        if (anonymous) {
+          const known = await knownBeforeLinking(Purchases);
+          if (!known || sessionUid !== uid) {
+            if (!known && sessionUid === uid) unreadLinkUid = uid;
+            return earlier !== null && earlier.uid === uid
+              ? earlier.done
+              : true;
+          }
         }
       }
       return requestLogIn(Purchases, uid);
@@ -891,7 +947,8 @@ async function keepAsLinkInFlight(
  *   meanwhile, R9-589): a logIn of an account that left is not waited for;
  * - a link noted as pending for the account in session (R9-135) gets its one
  *   more try, as before.
- * `false` if, after that, the last logIn of the account in session failed:
+ * `false` if, after that, the last logIn of the account in session failed
+ * (or, R9-835, its linkUser gave up waiting for the SDK without asking one):
  * the caller then neither charges nor restores (`'error'`, and the reader
  * tries again), instead of writing to the customer RevenueCat is still on.
  * Before R9-593 a pending link whose retry failed went on to the store.
@@ -1027,8 +1084,10 @@ async function requestLogIn(
  * WITH them, known to be that id's (R9-813: sdkCustomerExtrasAnswers), was
  * handed over while it was out (both read in requestLogIn): with (b) that is
  * «the anonymous id had the extras»; (b) the SDK was still on that anonymous id:
- * it started on one (startedAnonymous) and no logIn had answered before this
- * one; (c) the logIn did not bring the extras; (d) the account is still in
+ * it started on one (startedAnonymous; R9-835: if the SDK does not say so in
+ * time, it is not known, and nothing is restored: this wait used to have no
+ * deadline, and held the link in flight) and no logIn had answered before
+ * this one; (c) the logIn did not bring the extras; (d) the account is still in
  * session AND RevenueCat still answers for it (answeredUid; the rule of X1:
  * never restore for someone who did not ask). The session alone is not
  * enough: ana, beto, ana while ana's first logIn was writing to disk puts ana
@@ -1053,7 +1112,7 @@ async function restoreAfterLogIn(
 ): Promise<void> {
   try {
     if (isEntitlementActive(customerInfo)) return;
-    if (!(await (startedAnonymous ?? Promise.resolve(false)))) return;
+    if ((await startedAnonymousInTime()) !== true) return; // R9-835
     if (sessionUid !== uid || answeredUid !== uid) return;
     await withTimeout(
       () =>
@@ -1108,7 +1167,23 @@ async function notePendingLink(
   // sign-out while its logIn was out). Both checked after the await, so what
   // happened meanwhile counts too.
   try {
-    if (!Purchases.isAnonymous || (await Purchases.isAnonymous())) return;
+    if (!Purchases.isAnonymous) return;
+    const isAnonymous = Purchases.isAnonymous.bind(Purchases);
+    // R9-835 — with this account's notice of an unread link in place, the
+    // next purchase reads and links again before the store, whatever is
+    // noted here (retryUnreadLink). So the SDK's word is then waited for no
+    // longer than a store call, and one that does not come is one that
+    // rejected: nothing noted. Without that notice the wait is as before:
+    // ended with nothing noted, the next purchase went to the store on the
+    // customer the SDK was still on (measured in a probe).
+    const anonymous = await (unreadLinkUid === uid
+      ? withTimeout(
+          () => isAnonymous(),
+          STORE_CALL_TIMEOUT_MS,
+          'whether the SDK is anonymous',
+        )
+      : isAnonymous());
+    if (anonymous) return;
     if (requestedUid !== uid) return;
     if (sessionUid !== uid) return;
     pendingUid = uid;

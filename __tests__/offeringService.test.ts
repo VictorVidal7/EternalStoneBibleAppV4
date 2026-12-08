@@ -6477,6 +6477,199 @@ describe('R9-135 P1 — initialize() enlaza a la cuenta en sesion (sobre la opci
       });
     });
 
+    // R9-835 (revM3, Q1; por delegacion, 2026-12-07: un plazo, y al vencer
+    // ni enlazar ni cobrar) — con nada leido, linkUser esperaba SIN plazo a
+    // que el SDK dijera si arranco en un anonimo: con un isAnonymous() que no
+    // contesta quedaba en vuelo todo el proceso, y cada monto y cada
+    // «Restaurar» vencian a los 30 s. El plazo es STORE_CALL_TIMEOUT_MS.
+    describe('R9-835 — isAnonymous() no contesta: la espera tiene plazo', () => {
+      afterEach(() => {
+        jest.clearAllTimers();
+        jest.useRealTimers();
+      });
+      const fakeTimers = () =>
+        jest.useFakeTimers({
+          doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'],
+        });
+      /**
+       * isAnonymous() no contesta (se suelta a mano) y la lectura del
+       * arranque cayo: nada leido. La red vuelve y entra qdly.
+       */
+      async function silentSdk(w: ReturnType<typeof world>) {
+        let answer: (v: boolean) => void = () => undefined;
+        sdk.isAnonymous.mockImplementation(
+          () => new Promise<boolean>(res => (answer = res)),
+        );
+        readsDown();
+        await coldStart(null);
+        expect(sdk.getCustomerInfo).toHaveBeenCalledTimes(1); // CONTROL: nada leido
+        readsUp(w);
+        setSessionAccount('qdly');
+        fakeTimers();
+        return (v: boolean) => answer(v);
+      }
+      const linkFailed = {status: 'error', message: 'Account link failed'};
+
+      it('al vencer, linkUser termina SIN logIn y el monto que lo esperaba NO se cobra (con la red de vuelta); la respuesta tardia no dispara nada y el evento de auth siguiente lee y enlaza', async () => {
+        const w = world(ANON);
+        const answerLate = await silentSdk(w);
+
+        const link = track(linkUser('qdly').then(() => 'done'));
+        await jest.advanceTimersByTimeAsync(1_000);
+        const tap = track(purchaseUnlock(pkg));
+        await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS - 1_001);
+        expect(link.value).toBeUndefined(); // CONTROL: en vuelo hasta el plazo
+        expect(tap.value).toBeUndefined();
+
+        await jest.advanceTimersByTimeAsync(1);
+        // Antes: linkUser en vuelo para siempre; el monto, 'Timed out' a sus 30 s.
+        expect(link.value).toBe('done');
+        expect(tap.value).toEqual(linkFailed);
+        expect(sdk.logIn).not.toHaveBeenCalled();
+        expect(sdk.purchasePackage).not.toHaveBeenCalled();
+        expect(w.charges).toEqual([]);
+        expect(w.user).toBe(ANON);
+        expect(sdk.getCustomerInfo).toHaveBeenCalledTimes(1);
+
+        // El SDK contesta tarde: la llamada vencida no pide nada.
+        answerLate(true);
+        await jest.advanceTimersByTimeAsync(0);
+        await settle();
+        expect(sdk.logIn).not.toHaveBeenCalled();
+        expect(sdk.purchasePackage).not.toHaveBeenCalled();
+        expect(sdk.getCustomerInfo).toHaveBeenCalledTimes(1);
+        // La llamada siguiente si lo lee: como siempre, lee y enlaza.
+        await linkUser('qdly');
+        expect(sdk.logIn.mock.calls).toEqual([['qdly']]);
+        expect(sdk.getCustomerInfo).toHaveBeenCalledTimes(2);
+        expect(sdk.getCustomerInfo.mock.invocationCallOrder[1]).toBeLessThan(
+          sdk.logIn.mock.invocationCallOrder[0],
+        );
+        expect(w.charges).toEqual([]);
+      });
+
+      it('un «Restaurar» que esperaba ese enlace da «error» una vez, sin llamar a la tienda; el siguiente la llama', async () => {
+        const w = world(ANON);
+        await silentSdk(w);
+
+        void linkUser('qdly');
+        await jest.advanceTimersByTimeAsync(1_000);
+        const r = track(restore());
+        await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS - 1_000);
+
+        expect(r.value).toEqual({status: 'error'});
+        expect(w.restoredAs).toEqual([]);
+        expect(sdk.logIn).not.toHaveBeenCalled();
+        // Antes: 'error' a los 30 s, cada vez.
+        const again = track(restore());
+        await jest.advanceTimersByTimeAsync(0);
+        expect(again.value).toEqual({status: 'notFound'});
+        expect(w.restoredAs).toEqual([ANON]);
+      });
+
+      it('queda el aviso de «sin enlazar»: el monto siguiente lee y enlaza antes de cobrar; con las lecturas caidas se niega sin cobrar, y con red se cobra a la cuenta', async () => {
+        const w = world(ANON);
+        await silentSdk(w);
+        readsDown();
+        void linkUser('qdly');
+        await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS);
+        expect(sdk.logIn).not.toHaveBeenCalled(); // CONTROL: vencio sin enlazar
+
+        // Sin el aviso: {status: 'success'} y w.charges = [ANON].
+        const first = track(purchaseUnlock(pkg));
+        await jest.advanceTimersByTimeAsync(0);
+        expect(first.value).toEqual(linkFailed);
+        expect(w.charges).toEqual([]);
+        expect(sdk.logIn).not.toHaveBeenCalled();
+
+        readsUp(w);
+        const second = track(purchaseUnlock(pkg));
+        await jest.advanceTimersByTimeAsync(0);
+        expect(second.value).toEqual({status: 'success'});
+        expect(w.charges).toEqual(['qdly']);
+        expect(sdk.logIn.mock.calls).toEqual([['qdly']]);
+      });
+
+      // Las otras dos esperas a las que ese aviso lleva (el reintento de la
+      // compra pide un logIn): sin plazo en ellas, el enlace volvia a quedar
+      // en vuelo para siempre por otra puerta.
+      it('el restore silencioso tras el logIn (B) tampoco espera sin plazo: en frio, con la compra en el anonimo (N), initialize() termina al plazo SIN restaurar solo; «Restaurar» la trae', async () => {
+        const w = boughtUnderTheAnonymousId(false);
+        sdk.isAnonymous.mockImplementation(() => new Promise(() => undefined));
+        fakeTimers();
+        __resetForTests();
+        __setApiKeyForTests('test-key');
+        await linkUser('qdly');
+        const init = track(initialize().then(() => 'done'));
+        await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS - 1);
+        expect(sdk.logIn.mock.calls).toEqual([['qdly']]); // CONTROL: P1 enlazo (N)
+        expect(init.value).toBeUndefined();
+
+        await jest.advanceTimersByTimeAsync(1);
+        // Antes: initialize() en vuelo para siempre y «Restaurar» 'error' (Q1f).
+        expect(init.value).toBe('done');
+        // No se sabe si el SDK arranco en un anonimo: no restaura por su cuenta.
+        expect(w.restoredAs).toEqual([]);
+        expect(getLastKnownEntitlement()).toBe(false);
+        const r = track(restore());
+        await jest.advanceTimersByTimeAsync(0);
+        expect(r.value).toEqual({status: 'restored'});
+        expect(w.restoredAs).toEqual(['qdly']);
+        expect(w.charges).toEqual([]);
+      });
+
+      it('el logIn del reintento de la compra rechaza y el SDK sigue sin contestar: ese enlace tampoco queda en vuelo; nada se anota, y el monto siguiente, con el logIn bien, enlaza y se cobra a la cuenta', async () => {
+        const w = world(ANON);
+        await silentSdk(w);
+        void linkUser('qdly');
+        await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS);
+        const logInOk = sdk.logIn.getMockImplementation();
+        sdk.logIn.mockImplementation(async () => {
+          throw offline;
+        });
+
+        const first = track(purchaseUnlock(pkg));
+        await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS);
+        expect(first.value).toEqual({status: 'error', message: 'Timed out'});
+        expect(sdk.logIn).toHaveBeenCalledTimes(1);
+        expect(w.charges).toEqual([]);
+        await expect(getPendingLinkUid()).resolves.toBeNull();
+
+        // Antes: ese enlace quedaba en vuelo y este monto vencia a los 30 s.
+        sdk.logIn.mockImplementation(logInOk);
+        const second = track(purchaseUnlock(pkg));
+        await jest.advanceTimersByTimeAsync(0);
+        expect(second.value).toEqual({status: 'success'});
+        expect(sdk.logIn).toHaveBeenCalledTimes(2);
+        expect(w.charges).toEqual(['qdly']);
+      });
+
+      // Fija lo que pasa hoy, no lo que deberia: SIN el aviso, la espera de
+      // notePendingLink sigue sin plazo. Con plazo y sin anotar nada, el
+      // monto siguiente iba a la tienda en la cuenta que salio (medido:
+      // {status: 'success'} y w.charges = ['ana']); anotar sin saber es una
+      // decision de dinero que nadie tomo.
+      it('LO QUE NO CUBRE — el SDK en ana, entra beto, su logIn rechaza y el SDK no dice si es anonimo: ese enlace sigue en vuelo; los montos vencen sin cobrar a ana', async () => {
+        const w = world('ana', {ana: active});
+        await coldStart(null);
+        sdk.isAnonymous.mockImplementation(() => new Promise(() => undefined));
+        sdk.logIn.mockImplementation(async () => {
+          throw offline;
+        });
+        setSessionAccount('beto');
+        fakeTimers();
+        void linkUser('beto');
+        await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS);
+
+        const tap = track(purchaseUnlock(pkg));
+        await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS);
+        expect(tap.value).toEqual({status: 'error', message: 'Timed out'});
+        expect(sdk.purchasePackage).not.toHaveBeenCalled();
+        expect(w.charges).toEqual([]);
+        expect(w.restoredAs).toEqual([]);
+      });
+    });
+
     // LO QUE NO CUBRE: la cuenta queda anotada (requestedUid) aunque la
     // lectura de linkUser caiga, asi que P1 tampoco la enlaza en ese proceso.
     // Nada se apaga ni se cobra solo; enlaza el linkUser o el frio siguiente.
