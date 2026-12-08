@@ -925,4 +925,51 @@ describe('R9-845 — «Escuchar», then the app leaves before the deferred play'
       () => sendAppState('active'),
     );
   });
+
+  // Single use (rev1 Q1 and Q1b, S211): the switch is made in ANOTHER
+  // chapter, where the reader lands with no re-sync (the engine is on 16);
+  // HOME and back; then the reader arrives at the engine's chapter and that
+  // landing re-syncs (R9-772's path). The switch's ask was used up at the
+  // first landing and must not count here: it resumes, as before R9-852.
+  async function switchElsewhereThenArrive(verse: number, at: number) {
+    const {r, old} = await playingAt(verse);
+    const loaded = (c: number, v: string) =>
+      mockGetChapter.mock.calls.some(([, cc, vv]) => cc === c && vv === v);
+    const until = async (done: () => boolean) => {
+      for (let i = 0; i < 200 && !done(); i++) {
+        await act(async () => {
+          r.rerender(tree());
+          await new Promise(res => realSetTimeout(res, 2));
+        });
+      }
+      expect(done()).toBe(true);
+      await settle(r);
+    };
+    mockState.params = {book: 'Romanos', chapter: String(at)};
+    await until(() => loaded(at, 'RVR1960'));
+    mockState.version = WEB;
+    await until(() => loaded(at, 'WEB'));
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
+    sendAppState('background');
+    sendAppState('active');
+    mockState.params = {book: 'Romanos', chapter: '16'};
+    await until(() => engine!.state.contentVersionId === 'WEB');
+    act(() => old.onStopped());
+    await settle(r);
+    await runDeferred();
+    await settle(r);
+    return r;
+  }
+
+  it('R9-852 single use: switch at 14, HOME and back, arrive at 16 (16:3): it resumes once', async () => {
+    const r = await switchElsewhereThenArrive(3, 14);
+    expect(spoken()).toEqual(['web 16:3']);
+    r.unmount();
+  });
+
+  it('R9-852 single use: switch at 15, HOME and back, arrive at 16 (16:26 → WEB 14:25): it resumes once', async () => {
+    const r = await switchElsewhereThenArrive(26, 15);
+    expect(spoken()).toEqual(['web 14:25']);
+    r.unmount();
+  });
 });
