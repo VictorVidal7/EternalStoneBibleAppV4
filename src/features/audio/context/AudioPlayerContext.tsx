@@ -775,6 +775,16 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
           },
           onDone: () => {
             logger.info('Speech finished normally', {index});
+            // The deep link that pauses — still in the background (armed,
+            // and its timer frozen with the host on Android): settle here.
+            // R9-829 — before the engine is released: an engine that sent no
+            // onStart left isPlaying false, and a settle with the engine free
+            // too bailed out, leaving isLoading true.
+            if (isCurrentRun() && backgroundPendingRef.current) {
+              settleBackgroundPause('onDone');
+              if (engineRunRef.current === myRun) engineRunRef.current = null;
+              return;
+            }
             if (engineRunRef.current === myRun) engineRunRef.current = null;
             // Use refs to get fresh values and auto-advance
             const freshState = stateRef.current;
@@ -785,13 +795,6 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
             // replaced since drives nothing.
             if (!isCurrentRun()) {
               logger.info('Auto-advance skipped (run replaced)');
-              return;
-            }
-
-            // The deep link that pauses — still in the background (armed,
-            // and its timer frozen with the host on Android): settle here.
-            if (backgroundPendingRef.current) {
-              settleBackgroundPause('onDone');
               return;
             }
 

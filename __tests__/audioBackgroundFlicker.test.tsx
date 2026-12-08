@@ -547,3 +547,30 @@ describe('R9-828 — HOME while play() waits on the Speech.stop before the reque
     expect(spokenTexts()).toEqual(['Juan 3:1', 'Juan 3:2', 'Juan 3:3']);
   });
 });
+
+// R9-829 (S207 dA, Q3) — an engine that sends no onStart (isPlaying stays
+// false) with the pause armed: onDone released the engine before it settled,
+// so the settle found nothing busy nor playing and bailed out; isLoading
+// stayed true. It settles before the engine is released now.
+describe('R9-829 — an engine without onStart, the pause armed, then onDone', () => {
+  it('timers frozen (Android): onDone settles it, isLoading is cleared, nothing goes on', async () => {
+    const {result} = renderHook(() => useAudioPlayer(), {wrapper});
+    await act(async () => result.current.loadChapter(chapter3));
+    await act(async () => result.current.play());
+    expect(result.current.state.isLoading).toBe(true);
+    stop.mockClear();
+
+    await act(async () => sendAppState('background'));
+    clockMovesTimersFrozen(800);
+    await act(async () => {
+      lastUtterance()?.onDone();
+    });
+
+    expect(result.current.state.isLoading).toBe(false);
+    expect(result.current.state.isPaused).toBe(true);
+    expect(result.current.state.isPlaying).toBe(false);
+    await tick(200);
+    expect(spokenTexts()).toEqual(['Juan 3:1']);
+    expect(result.current.state.isLoading).toBe(false);
+  });
+});
