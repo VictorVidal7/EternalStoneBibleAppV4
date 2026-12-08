@@ -6405,6 +6405,78 @@ describe('R9-135 P1 — initialize() enlaza a la cuenta en sesion (sobre la opci
       await expect(getCachedEntitlement()).resolves.toBe(true);
     });
 
+    // R9-836 (revM3, S207b) — las tres guardas de retryUnreadLink no tenian
+    // prueba: sin ellas (mutaciones Y1, Y2, Y3) las demas seguian verdes.
+    // T1 y T2 caen sin releer la sesion tras la lectura del reintento (Y2);
+    // T1 cae tambien sin mirar si la cuenta del aviso esta en sesion (Y3);
+    // T3 cae si un logIn contestado no retira el aviso (Y1).
+    describe('R9-836 — las guardas de retryUnreadLink', () => {
+      /** qdly en sesion, el SDK en el anonimo: su linkUser no enlazo porque la lectura cayo. */
+      async function unlinkedAfterAFailedRead() {
+        const w = world(ANON);
+        readsDown();
+        await coldStart(null);
+        setSessionAccount('qdly');
+        await linkUser('qdly');
+        expect(sdk.logIn).not.toHaveBeenCalled(); // CONTROL: no enlazo
+        return w;
+      }
+      const linkFailed = {status: 'error', message: 'Account link failed'};
+
+      it('T1 — la cuenta cierra sesion durante la lectura del reintento: ni logIn ni cobro; despues, sin nadie en sesion, el monto va a la tienda como siempre', async () => {
+        const w = await unlinkedAfterAFailedRead();
+        const read = heldRead(w);
+        const tap = track(purchaseUnlock(pkg));
+        await settle();
+        await forgetSessionAccount();
+        read.answer();
+        await settle();
+
+        expect(w.charges).toEqual([]);
+        expect(tap.value).toEqual(linkFailed);
+        expect(sdk.logIn).not.toHaveBeenCalled();
+        readsUp(w);
+        await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+        expect(w.charges).toEqual([ANON]);
+        expect(sdk.logIn).not.toHaveBeenCalled();
+      });
+
+      it('T2 — entra beto durante la lectura del reintento: ningun logIn de qdly y nada cobrado; el monto siguiente se cobra a beto', async () => {
+        const w = await unlinkedAfterAFailedRead();
+        const read = heldRead(w);
+        const tap = track(purchaseUnlock(pkg));
+        await settle();
+        setSessionAccount('beto');
+        const readBeto = heldRead(w);
+        const l = linkUser('beto');
+        await settle();
+        read.answer();
+        await settle();
+
+        expect(w.charges).toEqual([]);
+        expect(tap.value).toEqual(linkFailed);
+        readBeto.answer();
+        await l;
+        expect(sdk.logIn.mock.calls).toEqual([['beto']]);
+        readsUp(w);
+        await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+        expect(w.charges).toEqual(['beto']);
+      });
+
+      it('T3 — el aviso se retira: otro evento de auth enlaza con red, y el monto siguiente no lee ni pide otro logIn', async () => {
+        const w = await unlinkedAfterAFailedRead();
+        readsUp(w);
+        await linkUser('qdly');
+        expect(sdk.logIn.mock.calls).toEqual([['qdly']]);
+        const reads = sdk.getCustomerInfo.mock.calls.length;
+
+        await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+        expect(w.charges).toEqual(['qdly']);
+        expect(sdk.logIn).toHaveBeenCalledTimes(1);
+        expect(sdk.getCustomerInfo.mock.calls.length).toBe(reads);
+      });
+    });
+
     // LO QUE NO CUBRE: la cuenta queda anotada (requestedUid) aunque la
     // lectura de linkUser caiga, asi que P1 tampoco la enlaza en ese proceso.
     // Nada se apaga ni se cobra solo; enlaza el linkUser o el frio siguiente.
@@ -7330,6 +7402,38 @@ describe('R9-135 P1 — initialize() enlaza a la cuenta en sesion (sobre la opci
         expect(w.restoredAs).toEqual(['qdly']);
         expect(getLastKnownEntitlement()).toBe(true);
         expect(w.charges).toEqual([]);
+      });
+
+      // R9-836 (revM3, S207b) — el cruce de R9-809 con R9-813 no tenia
+      // prueba: si la lectura antes de enlazar entra como si fuera del aviso
+      // (sin nombrar al cliente: mutacion Z1), B2 no cuenta los extras que el
+      // aviso entrega despues y las demas seguian verdes.
+      it('T4 (R9-836) — el cruce con R9-809: la lectura del reintento nombra al cliente; el aviso entrega los extras del anonimo con el logIn del reintento en vuelo: B2 cuenta, restaura como la cuenta, «alreadyOwned», nada cobrado', async () => {
+        const w = world(ANON);
+        w.storeHolds = true;
+        w.customers[ANON] = of(ANON, active);
+        w.customers.qdly = of('qdly', inactive);
+        sdk.getCustomerInfo.mockImplementation(async () => {
+          throw offline; // RevenueCat no contesta lecturas
+        });
+        await coldStart(null);
+        setSessionAccount('qdly');
+        await linkUser('qdly');
+        expect(sdk.logIn).not.toHaveBeenCalled(); // CONTROL: no enlazo
+        sdk.getCustomerInfo.mockResolvedValueOnce(of(ANON, inactive)); // una foto vieja, sin extras
+        const logIn = heldLogIn(w);
+        const tap = track(purchaseUnlock(pkg));
+        await settle();
+        expect(sdk.logIn.mock.calls).toEqual([['qdly']]); // CONTROL: en vuelo
+        sdkListener()(of(ANON, active));
+        await settle();
+        logIn.answer();
+        await settle();
+
+        expect(w.charges).toEqual([]);
+        expect(tap.value).toEqual({status: 'alreadyOwned'});
+        expect(w.restoredAs).toEqual(['qdly']);
+        expect(getLastKnownEntitlement()).toBe(true);
       });
     });
   });

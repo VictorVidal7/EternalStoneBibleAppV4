@@ -235,22 +235,23 @@ export async function redeemGiftCode(code: string): Promise<RedeemOutcome> {
     // cold start, AuthContext's onAuthStateChanged can call
     // offeringService.linkUser(uid) BEFORE offeringService.initialize()
     // has finished configuring the RevenueCat SDK (while `!configured`,
-    // linkUser only notes the uid as the account in session — and
-    // initialize() logs in only to retry a pending link, R9-135),
-    // so the local RevenueCat SDK session can
-    // end up bound to its own anonymous id instead of this Firebase uid.
+    // linkUser only notes the uid as the account in session). initialize()
+    // links that account at its end (R9-135 P1, linkSessionAccountAtStart),
+    // but not always: from the SDK's own anonymous id it reads the customer
+    // first and does not link if that read fails, and its logIn can fail.
+    // So the local RevenueCat SDK session can still be bound to its own
+    // anonymous id instead of this Firebase uid.
     // The Cloud Function just granted the entitlement to `uid` specifically
     // (see functions/src/index.ts; on an «already redeemed» it granted it
     // earlier, if this account is the one that redeemed, R9-651) — if the
     // local SDK session isn't ALSO
     // bound to `uid`, the caller's refreshEntitlement() would read back a
-    // different RevenueCat customer that never received the grant. By now
-    // (user navigated to Settings and redeemed a code), offeringService has
-    // almost certainly finished initializing, so this is a near-guaranteed
-    // retry that self-heals the gap for exactly the case that matters here.
-    // Not fixed at the root (AuthContext.tsx / offeringService.ts's own
-    // init-ordering) — that's out of this feature's scope; see the
-    // gift-code-redemption report.
+    // different RevenueCat customer that never received the grant. This
+    // re-link is one more try, not a sure one: with nothing read and no
+    // logIn answered in this process, on the anonymous id the SDK started
+    // on, linkUser reads first too (R9-809) and asks no logIn if that read
+    // fails. The caller's refresh then does not see the extras, and the
+    // sheet says only what is known (RedeemCodeSheet).
     //
     // R9-592 — only while the account that asked is still the one in
     // session, read again now: the session can change while the server

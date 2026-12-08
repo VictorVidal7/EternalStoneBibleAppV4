@@ -692,9 +692,13 @@ export async function isBillingAvailable(): Promise<boolean> {
  * the logIn itself fails there, and the next linkUser or the next cold
  * start tries again, reading first. So does the next purchase, before the
  * store is called (unreadLinkUid, retryUnreadLink): if it cannot read and
- * link, it charges nothing. So a redemption whose re-link could not
- * read says «not confirmed» (RedeemCodeSheet) until then: the grant is the
- * account's on the server either way.
+ * link, it charges nothing. So a redemption whose re-link could not read
+ * says «not confirmed» (RedeemCodeSheet) and the sheet stays open; the same
+ * code typed again while reads still fail gets the server's «already
+ * redeemed», and the sheet says so to the account that did redeem it
+ * (R9-833). Once a read answers (that retry's re-link reads first too), the
+ * logIn is asked; when it answers, the sheet says the extras are on and
+ * closes. The grant is the account's on the server either way.
  *
  * Only there. With something already read, or a logIn already answered in
  * this process (the SDK is on an account), the logIn is asked in the same
@@ -790,8 +794,9 @@ export async function forgetSessionAccount(): Promise<void> {
  * (P2 of the 146, S202, separate branch): the 194f measured that it does not
  * merge when the uid already has an anonymous alias (N), and option B
  * (restoreAfterLogIn) brings them back when the extras were on as the logIn
- * was asked, or (B2) an answer with them was handed over while it was out
- * (its condition (a)). So it links there too, but only once what that id
+ * was asked, or (B2) an answer with them, known to be that id's (R9-813:
+ * sdkCustomerExtrasAnswers), was handed over while it was out (its
+ * condition (a)). So it links there too, but only once what that id
  * holds is known: if nothing has been read yet in this process
  * (lastKnownUnlocked `null`), the customer is read first, and if that read
  * fails it does not link (as before). The next cold start links it after a
@@ -894,9 +899,11 @@ async function keepAsLinkInFlight(
  * It asks for no logIn of its own: it waits for one that linkUser,
  * linkUpgradedUser, initialize() (linkSessionAccountAtStart) or a retry
  * already asked for, and retries only what notePendingLink noted. So a logIn
- * that failed on a `$RCAnonymousID` (never noted, never retried) stops only
- * the call that waited for it; with nothing in flight and nothing pending
- * this is `true` without asking anything.
+ * that failed on a `$RCAnonymousID` (never noted) is not retried here and
+ * stops only the call that waited for it; with nothing in flight and nothing
+ * pending this is `true` without asking anything. A purchase then asks it
+ * again, after this, only when that account's linkUser left the notice of a
+ * failed read (unreadLinkUid, retryUnreadLink); a restore does not.
  *
  * The callers put a deadline on it (R9-655); once `signal` aborts it asks for
  * nothing more.
@@ -1139,7 +1146,8 @@ async function retryPendingLink(Purchases: PurchasesStatic): Promise<void> {
  * From a `$RCAnonymousID` the logIn may not merge (the 194f, 3B: N); option B
  * (restoreAfterLogIn) brings the extras back, but only if they were on when
  * the logIn was asked (lastKnownUnlocked === true) or, B2, an answer with
- * them was handed over while it was out (its condition (a)). So with the SDK
+ * them, known to be that id's (R9-813: sdkCustomerExtrasAnswers), was handed
+ * over while it was out (its condition (a)). So with the SDK
  * on one, the customer must have been read first: if initialize()'s read
  * failed (no network and no cache, R9-594) and nothing else answered, it is
  * read once more here; if that fails too, the account is NOT linked in this
