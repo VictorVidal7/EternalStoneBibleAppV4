@@ -305,6 +305,14 @@ describe('R9-847 — passageId changes: the walk starts anew', () => {
     await setPassage('psalm-142');
     expect(await screen.findByText(PSALM_TITLE)).toBeTruthy();
     await toAPrayerBox();
+    // B's prayer goes on another verse than A's (index 0): on the same one it
+    // would overwrite a `savedNotes` kept from A and hide it.
+    if (screen.queryByText('Salmos 142:1')) {
+      await act(async () => {
+        fireEvent.press(screen.getByText(ts.next));
+      });
+      expect(await screen.findByText('Salmos 142:2')).toBeTruthy();
+    }
     fireEvent.changeText(
       screen.getByPlaceholderText(ts.yourPrayerPlaceholder),
       'oracion del salmo',
