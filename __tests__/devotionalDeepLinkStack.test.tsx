@@ -154,12 +154,22 @@ describe('R9-775 — the devotional deep link opens one devotional', () => {
 });
 
 describe('R9-775 — the hook alone', () => {
-  test('cold start passes the devotional link through untouched', () => {
-    expect(
-      redirectSystemPath({
+  test('cold start passes the devotional link through untouched', async () => {
+    // Its own stack (a devotional with together above it), so `initial` is
+    // the only thing that keeps the hook from popping, whatever ran before.
+    const r = renderRouter(routes(), {initialUrl: '/settings'});
+    await link('eternalbible://features/devotional');
+    await link('eternalbible://features/together');
+    expect(rootStack(r)).toEqual(['(tabs)', DEV, TOGETHER]);
+    let out: string | null | undefined;
+    await act(async () => {
+      out = await redirectSystemPath({
         path: 'eternalbible://features/devotional',
         initial: true,
-      }),
-    ).toBe('eternalbible://features/devotional');
+      });
+    });
+    await drain();
+    expect(out).toBe('eternalbible://features/devotional');
+    expect(rootStack(r)).toEqual(['(tabs)', DEV, TOGETHER]);
   });
 });
