@@ -1065,3 +1065,112 @@ describe('R9-896 — una copia de la nube más nueva que la escritura que espera
     },
   );
 });
+
+// ============ R9-896 (ronda 3) — Z3, Z5 y Z6 de revS2 ============
+
+/** Habla el servidor: lo que hay en cola sube. */
+async function enLinea(A: string, p: Proceso) {
+  red(true);
+  meta(A, false);
+  for (let i = 0; i < 3; i++) {
+    await settle();
+    await p.engine.__flushForTests();
+  }
+  await settle();
+}
+
+/**
+ * Z5/Z6 de revS2: E1 escrita; un segundo `intend` se une; N3 se aplica y la
+ * fila E2 del usuario aterriza antes de la lectura de `rebaseIntent` (el
+ * `before` pasa a ser el reloj de E2, con la marca de la copia). Después las
+ * dos `queueWrite`, que esperan al dueño, en el orden dado.
+ */
+async function filaDelUsuarioEnElRebase(serie: string, e2Primero: boolean) {
+  let r: Record<string, unknown> = {};
+  await conLaSesion(serie, {adelanto: 0}, async ({A, p, soltar}) => {
+    const E1 = {value: 'E1', updatedAt: ahora};
+    await p.engine.intend('test', 'doc-c');
+    p.localStore.set('doc-c', {...E1});
+    ahora += 500;
+    const E2 = {value: 'E2', updatedAt: ahora};
+    await p.engine.intend('test', 'doc-c');
+    const realApply = p.adapter.applyRemoteUpsert;
+    p.adapter.applyRemoteUpsert = async (
+      id: string,
+      d: SyncEntity<TestEntity>,
+    ) => {
+      await realApply(id, d);
+      if (id === 'doc-c' && (d as unknown as Data).value === 'N3') {
+        p.localStore.set('doc-c', {...E2});
+      }
+    };
+    ahora += 1_500;
+    escribe(A, 'doc-c', {value: 'N3', updatedAt: ahora + 300_000});
+    await settle();
+    p.adapter.applyRemoteUpsert = realApply;
+    const trasN3 = {
+      fila: rel(p.localStore.get('doc-c')),
+      intencion: await intencionDe(A),
+    };
+    const orden = e2Primero ? [E2, E1] : [E1, E2];
+    for (const e of orden) p.engine.queueWrite('test', 'doc-c', {...e});
+    await settle();
+    soltar();
+    await settle();
+    await enLinea(A, p);
+    const f = await fotoC(A, p);
+    r = {trasN3, local: f.local, nube: f.nube, subidasDeA: f.subidas};
+  });
+  return r;
+}
+
+describe('R9-896 (ronda 3) — solo cae la escritura más vieja que la copia, y solo en la sesión en que se hizo', () => {
+  it.each([
+    ['E1 y después E2 (Z5 de revS2; igual que la base)', 's2z5', false],
+    ['E2 y después E1 (Z6 de revS2; la base subía E1)', 's2z6', true],
+  ] as const)(
+    'la fila E2 del usuario aterriza antes de la lectura del rebase (`before` = E2); las dos escrituras esperan al dueño, %s: E2 sube, E1 no',
+    async (_caso, serie, e2Primero) => {
+      const r = await filaDelUsuarioEnElRebase(`896-${serie}`, e2Primero);
+      expect(r).toEqual({
+        // CONTROL: la fila es E2 y la intención compara con E2.
+        trasN3: {
+          fila: 'E2@+65500',
+          intencion: [{borrado: false, antes: 65500, sello: 'sin'}],
+        },
+        local: 'E2@+65500',
+        nube: 'E2@+65500',
+        subidasDeA: ['E2@+65500'],
+      });
+    },
+  );
+
+  it('Z3 de revS2 — E espera al dueño y N3 la gana; stop y start de la MISMA cuenta antes de su turno: E entra, como la base (la lectura de la fila es de otra sesión)', async () => {
+    let r: Record<string, unknown> = {};
+    await conLaSesion('896-s2z3', {adelanto: 0}, async ({A, p, soltar}) => {
+      const E = {value: 'E', updatedAt: ahora};
+      await p.engine.intend('test', 'doc-c');
+      p.localStore.set('doc-c', {...E});
+      ahora += 2_000;
+      escribe(A, 'doc-c', {value: 'N3', updatedAt: ahora + 300_000});
+      await settle();
+      p.engine.queueWrite('test', 'doc-c', {...E});
+      await settle();
+      p.engine.stop();
+      await settle();
+      const arranque = p.engine.start(A);
+      await settle();
+      soltar();
+      await arranque;
+      await settle();
+      await enLinea(A, p);
+      const f = await fotoC(A, p);
+      r = {local: f.local, nube: f.nube, subidasDeA: f.subidas};
+    });
+    expect(r).toEqual({
+      local: 'N3@+367000',
+      nube: 'E@+65000',
+      subidasDeA: ['E@+65000'],
+    });
+  });
+});

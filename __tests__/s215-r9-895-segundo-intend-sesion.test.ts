@@ -1106,3 +1106,49 @@ describe('R9-895 (ronda 2) — el sello `null` de un borrado lo conserva otro bo
     });
   });
 });
+
+// ============ R9-895 (ronda 3) — Y1c de revS2 ============
+
+describe('R9-895 (ronda 3) — un borrado que se une a una edición sellada conserva su sello numérico', () => {
+  it('Y1c de revS2 — E1 espera al dueño y sella; un borrado se une y el proceso muere antes de borrar la fila; B a tiempo; vuelve A: E1, la fila sellada, sube (la base la perdía: nube N1)', async () => {
+    const realGet = lecturaReal();
+    let r: Record<string, unknown> = {};
+    await conLaSesion('895-y1c', {adelanto: 0}, async ({A, B, p}) => {
+      const E1 = {value: 'E1', updatedAt: ahora};
+      await p.engine.intend('test', 'doc-c');
+      p.localStore.set('doc-c', {...E1});
+      p.engine.queueWrite('test', 'doc-c', {...E1});
+      await settle();
+      ahora += 1_000;
+      await p.engine.intend('test', 'doc-c', true);
+      await settle();
+      const unida = await intencionDe(A);
+      p.engine.stop();
+      await settle();
+      await p.engine.start(B);
+      await settle();
+      meta(B, false);
+      await settle();
+      const conB = await intencionDe(A);
+      await muereYArranca(A, p, realGet);
+      const f = await fotoC(A, p);
+      r = {
+        unida,
+        conB,
+        local: f.local,
+        nube: f.nube,
+        subidasDeA: f.subidas,
+        subidasDeB: subidasDe(B, 'doc-c'),
+      };
+    });
+    expect(r).toEqual({
+      // El borrado que se une conserva el sello numérico de E1.
+      unida: [{borrado: true, antes: 60000, sello: 65000}],
+      conB: [{borrado: true, antes: 60000, sello: 65000, nota: true}],
+      local: 'E1@+65000',
+      nube: 'E1@+65000',
+      subidasDeA: ['E1@+65000'],
+      subidasDeB: [],
+    });
+  });
+});

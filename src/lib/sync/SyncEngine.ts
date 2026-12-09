@@ -2065,7 +2065,8 @@ export class SyncEngine {
     // wrote, as for an entry `settleIntents` rebuilds: until the entry is in
     // the queue on disk, the intention is all there is of it, and a start of
     // another account meanwhile dropped one with no `rescued` (one that
-    // joins a sealed one keeps that seal, see `IntentLog.add`): a process that
+    // joins a sealed one keeps that seal, but an edit not a delete's `null`,
+    // see `IntentLog.add`): a process that
     // ended then lost the edit. Kept by that start (`keepFor`), the next
     // start of this account sends the row only if it is still that one: a
     // copy of the other account on it does not go up. Only for the write its

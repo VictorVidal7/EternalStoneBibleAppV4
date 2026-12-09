@@ -58,7 +58,8 @@ export interface WriteIntent {
    * by a copy with the clock of `before`: that is the copy the write was
    * made on, and the write it holds still stands.
    * R9-895 — kept by one that joins it (`IntentLog.add`), until the seal of
-   * that write, if it waits for the owner (`SyncEngine.enqueue`).
+   * that write, if it waits for the owner (`SyncEngine.enqueue`); a delete's
+   * `null` only by another delete, not by an edit (see there).
    */
   rescued?: number | null;
   /**
