@@ -860,7 +860,7 @@ describe('R9-843 — subrayados: el borrado y el color, con el disco colgado', (
     });
   });
 
-  it('el 2 BORRA y el 3 cambia el color: el borrado se escribe primero y gana el color del 3 (quedaba borrado)', async () => {
+  it('el 2 BORRA y el 3 cambia el color con `updateHighlight`: el borrado se escribe primero, y la edición, sin fila, rechaza (S214, R9-891: antes revivía por el eco)', async () => {
     await seedHighlights();
     const apply = await startReader();
     diskOfIntents('hung');
@@ -884,26 +884,41 @@ describe('R9-843 — subrayados: el borrado y el color, con el disco colgado', (
     // entry goes up after the tombstone; the row comes back with the echo.
     // The cloud's clock goes back those 200 ms (tombstone 3200, colour
     // 3000): that clock is the service's, not the engine's.
+    // S214 (R9-891) — this models the reader before R9-866, which coloured
+    // with `updateHighlight`; it colours with `setHighlightColor` now (an
+    // upsert: a colour after a delete is covered in
+    // `s212-r9-866-reloj-subrayado`). Only the gallery calls
+    // `updateHighlight`, to edit the note and the category of a highlight
+    // that is there: it reads the row in the verse's step, once its turn is
+    // back, and with none it rejects (R9-415: the gallery says it could not
+    // save, and keeps the draft). What this pinned was that revival: the
+    // payload of an UPDATE that found no row went up after the tombstone,
+    // and only the echo brought the row back to the store (with a gallery
+    // edit, offline, the cloud alone kept it: R9-891).
     expect({
       filas: mockRowLog.slice(1),
       vuelven: back,
       ...highlightSeen(),
     }).toEqual({
-      filas: [`${VID} borrado`, `${VID}=${HighlightColor.GREEN}`],
-      vuelven: ['toque1@3000', 'toque2@3200', 'toque3@3200'],
-      tienda: HighlightColor.GREEN,
-      nube: HighlightColor.GREEN,
+      filas: [`${VID} borrado`],
+      vuelven: [
+        'toque1@3000',
+        'toque2@3200',
+        `toque3 FALLÓ: Error: Highlight not found for verse: ${VID}`,
+      ],
+      tienda: null,
+      nube: 'lápida',
     });
 
     await restartReader();
     expect({...highlightSeen(), cola: await queueOnDisk()}).toEqual({
-      tienda: HighlightColor.GREEN,
-      nube: HighlightColor.GREEN,
+      tienda: null,
+      nube: 'lápida',
       cola: [],
     });
   });
 
-  it('lo mismo SIN RED y con el proceso reiniciado: la cola lleva lo último de cada orden, y al volver la red los dos lados quedan iguales', async () => {
+  it('lo mismo SIN RED y con el proceso reiniciado: la cola lleva la lápida en los dos órdenes (S214, R9-891: la edición sin fila rechaza), y al volver la red los dos lados quedan iguales', async () => {
     for (const order of ['color, borrado', 'borrado, color'] as const) {
       mockHighlights.clear();
       mockServer.clear();
@@ -938,17 +953,18 @@ describe('R9-843 — subrayados: el borrado y el color, con el disco colgado', (
       const queued = (
         (await queueOnDisk()) as Array<{id: string; data: {deleted?: boolean}}>
       ).filter(q => q.id === VID);
+      // S214 (R9-891) — «borrado, color»: the colour by `updateHighlight`
+      // finds no row and rejects (see the test above); the tombstone stays.
       expect({order, cola: queued.map(q => q.data.deleted === true)}).toEqual({
         order,
-        cola: [order === 'color, borrado'],
+        cola: [true],
       });
 
       await restartReader();
-      const end = order === 'color, borrado' ? null : HighlightColor.GREEN;
       expect({order, ...highlightSeen(), cola: await queueOnDisk()}).toEqual({
         order,
-        tienda: end,
-        nube: end ?? 'lápida',
+        tienda: null,
+        nube: 'lápida',
         cola: [],
       });
     }

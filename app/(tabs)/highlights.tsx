@@ -257,12 +257,24 @@ export default function HighlightsScreen() {
     // rejection used to escape the press handler: no toast, the editor stayed
     // open, and Cancel, the only way out, dropped what was typed. The editor
     // stays open with the draft, and the reader is told.
+    // R9-891 — queued inside the verse's step of the service (`queue`), so
+    // a tap of the reader on the same verse queues before it or after it,
+    // never in between; with the colour of the row as it is then.
     let saved: Awaited<ReturnType<typeof highlightService.updateHighlight>>;
     try {
-      saved = await highlightService.updateHighlight(editing.verseId, {
-        note: note || null,
-        category: categoryDraft ?? null,
-      });
+      saved = await highlightService.updateHighlight(
+        editing.verseId,
+        {
+          note: note || null,
+          category: categoryDraft ?? null,
+        },
+        written =>
+          getSyncEngine()?.queueWrite(
+            'highlights',
+            editing.verseId,
+            buildHighlightRemotePayload({...editing, ...written}),
+          ),
+      );
     } catch (err) {
       logger.warn('Error saving highlight', {
         component: 'HighlightsScreen',
@@ -276,11 +288,6 @@ export default function HighlightsScreen() {
     const updated: HighlightItem = {...editing, ...saved};
     setItems(prev =>
       prev.map(i => (i.verseId === editing.verseId ? updated : i)),
-    );
-    getSyncEngine()?.queueWrite(
-      'highlights',
-      editing.verseId,
-      buildHighlightRemotePayload(updated),
     );
     setEditing(null);
     toast.success(t.highlights.saved);
