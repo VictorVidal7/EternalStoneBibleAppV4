@@ -2036,21 +2036,7 @@ export class SyncEngine {
     if (!this.forwardWrites([[collection, id, data]])) return;
     const uid = this.uid;
     const queuedAt = Date.now();
-    // R9-896 — a copy of the cloud newer than this write was applied on the
-    // row after its `intend` (`copied`; `before` is that copy's clock): the
-    // write lost to it by LWW. Queued before the copy came, it left the queue
-    // (`dropQueuedOlderThan`); joined now, it went up over the copy this
-    // phone shows. Unless its caller wrote the row after the copy: the row,
-    // read in the owner chain (the writes behind wait for it), says which.
-    const intent = uid ? this.intents.get(uid, collection, id) : undefined;
-    const beatenBy =
-      intent?.live &&
-      intent.copied &&
-      typeof intent.before === 'number' &&
-      intent.before > updatedAtOf(data)
-        ? intent.before
-        : undefined;
-    if (uid && this.ownerWaiting === 0 && beatenBy === undefined) {
+    if (uid && this.ownerWaiting === 0) {
       this.queueFor(uid, collection, id, data, queuedAt, madeOver);
       return;
     }
@@ -2086,27 +2072,41 @@ export class SyncEngine {
     // intention announced (`live`, `pending`), and not once a copy of the
     // cloud was applied since (`copied`): the row may be that copy then (a
     // delete written before it came), and the tombstone went up over it.
+    const intent = uid ? this.intents.get(uid, collection, id) : undefined;
     if (intent?.live && intent.pending > 0 && !intent.copied) {
       void this.intents.rescue(
         intent,
         data.deleted === true ? null : updatedAtOf(data),
       );
     }
+    // R9-896 — a copy of the cloud newer than this write was applied on the
+    // row after its `intend` (`copied`; `before` is that copy's clock): the
+    // write lost to it by LWW. Queued before the copy came, it left the queue
+    // (`dropQueuedOlderThan`); joined after its wait, it went up over the
+    // copy this phone shows. Unless its caller wrote the row after the copy:
+    // the row, read now, says which. Not awaited: one not back by this
+    // write's turn counts as not beaten, as before (it holds no write).
+    const row = {beaten: false};
+    if (
+      intent?.live &&
+      intent.copied &&
+      typeof intent.before === 'number' &&
+      intent.before > updatedAtOf(data)
+    ) {
+      void this.rowHasClock(collection, id, intent.before).then(b => {
+        row.beaten = b;
+      });
+    }
     this.ownerWaiting += 1;
     this.ownerChain = this.ownerChain
       .then(async () => {
         const owner = uid ?? (await this.loadStoreOwner());
-        // R9-896 — see `beatenBy`.
-        const beaten =
-          beatenBy !== undefined &&
-          this.flushSession === session &&
-          (await this.rowHasClock(collection, id, beatenBy));
         if (waiting) this.waitingWrites.delete(waiting);
-        // R9-864 — see `lostWhileWaiting`.
+        // R9-864 — see `lostWhileWaiting`. R9-896 — see `row`.
         if (
           uid &&
           this.flushSession === session &&
-          (beaten ||
+          (row.beaten ||
             this.lostWhileWaiting(collection, id, data, mark, madeOver))
         ) {
           this.intents.noteQueued(uid, collection, id);

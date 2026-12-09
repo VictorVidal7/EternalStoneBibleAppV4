@@ -1,14 +1,16 @@
 /**
  * R9-896 (S215) — O4 de revS1 (S214): A pide el borrado (`intend`) y borra
  * la fila; llega N3 del otro aparato, MÁS NUEVA que la lápida, y se aplica
- * sobre la fila vacía ANTES del `queueDelete`. Sin otra cuenta ni muerte,
- * la lápida vieja (+67000) subía sobre N3 (+367000): este teléfono en N3, la
- * nube en el borrado, y la edición del otro aparato perdida. Igual con una
- * edición en vez del borrado, y por el camino directo (sin esperar al
- * dueño). Encolada antes de la copia, la escritura salía de la cola
- * (`dropQueuedOlderThan`); ahora tampoco entra si la fila sigue siendo esa
- * copia (`enqueue`, `beatenBy`). Si el llamador escribió la fila DESPUÉS de
- * la copia, la escritura entra, como en la base.
+ * sobre la fila vacía ANTES del `queueDelete`, que espera al dueño. Sin otra
+ * cuenta ni muerte, la lápida vieja (+67000) subía sobre N3 (+367000): este
+ * teléfono en N3, la nube en el borrado, y la edición del otro aparato
+ * perdida. Igual con una edición en vez del borrado. Encolada antes de la
+ * copia, la escritura salía de la cola (`dropQueuedOlderThan`); ahora
+ * tampoco entra si la fila sigue siendo esa copia (`enqueue`, `row`). Si el
+ * llamador escribió la fila DESPUÉS de la copia, la escritura entra, como en
+ * la base. La fila se lee al encolar, sin esperarla: una lectura colgada no
+ * retiene ninguna escritura (ronda 2, H1 de revS1). Por el camino directo
+ * (sin esperar al dueño) queda como la base: HUECO conocido.
  *
  * El arnés (Firestore, `conLaSesion`, `intencionDe`) es una copia del de
  * `s214-r9-880-rebase-sesion` (sin tocar ese archivo), contra el motor real.
@@ -893,12 +895,21 @@ const intencionDe = async (A: string) =>
  * A pide la escritura (`intend`; con `borrado`, un borrado) y escribe la
  * fila; llega N3, más nueva, y se aplica; después `queueDelete` o
  * `queueWrite`. Con `tarde`, el llamador escribe la fila DESPUÉS de aplicada
- * N3. Con `sinEspera`, la escritura no espera al dueño. Sin B ni muerte: se
- * suelta la lectura del dueño y habla el servidor.
+ * N3. Con `sinEspera`, la escritura no espera al dueño. `lectura`: desde el
+ * `queueDelete`/`queueWrite`, la lectura de la fila de doc-c falla
+ * (`'falla'`) o queda colgada (`'cuelga'`); con `otroDoc`, una edición de
+ * doc-e entra detrás. Sin B ni muerte: se suelta la lectura del dueño y
+ * habla el servidor.
  */
 async function copiaAntesDeEncolar(
   serie: string,
-  o: {borrado: boolean; sinEspera?: boolean; tarde?: boolean},
+  o: {
+    borrado: boolean;
+    sinEspera?: boolean;
+    tarde?: boolean;
+    lectura?: 'falla' | 'cuelga';
+    otroDoc?: boolean;
+  },
 ) {
   let r: Record<string, unknown> = {};
   await conLaSesion(
@@ -921,9 +932,24 @@ async function copiaAntesDeEncolar(
         fila: rel(p.localStore.get('doc-c')),
         intencion: await intencionDe(A),
       };
+      const real = p.adapter.getLocal.bind(p.adapter);
+      if (o.lectura) {
+        p.adapter.getLocal = async (id: string) => {
+          if (id === 'doc-c') {
+            if (o.lectura === 'falla') throw new Error('lectura fallida');
+            await new Promise<void>(() => undefined);
+          }
+          return real(id);
+        };
+      }
       if (o.borrado) p.engine.queueDelete('test', 'doc-c', N1);
       else p.engine.queueWrite('test', 'doc-c', {...E});
       await settle();
+      if (o.otroDoc) {
+        ahora += 1_000;
+        p.engine.queueWrite('test', 'doc-e', {value: 'Z', updatedAt: ahora});
+        await settle();
+      }
       soltar();
       await settle();
       red(true);
@@ -933,6 +959,7 @@ async function copiaAntesDeEncolar(
         await p.engine.__flushForTests();
       }
       await settle();
+      p.adapter.getLocal = real;
       const f = await fotoC(A, p);
       r = {
         trasN3,
@@ -940,89 +967,100 @@ async function copiaAntesDeEncolar(
         nube: f.nube,
         subidasDeA: f.subidas,
         conflictos: f.conflictos,
+        intencion: await intencionDe(A),
+        ...(o.otroDoc ? {nubeE: await nubeDe(A, 'doc-e')} : {}),
       };
     },
   );
   return r;
 }
 
-describe('R9-896 — una copia de la nube más nueva que la escritura, aplicada sobre la fila entre su `intend` y su entrada a la cola, gana: la escritura vieja no sube sobre ella', () => {
-  it.each([
-    ['el borrado espera al dueño (O4 de revS1)', 'o4', {borrado: true}],
-    ['el borrado entra directo', 'o4i', {borrado: true, sinEspera: true}],
-  ] as const)(
-    'A pide el borrado y borra la fila; N3 se aplica antes de `queueDelete`; %s: N3 queda en la fila y en la nube (antes: la lápida +67000 subía sobre N3)',
-    async (_caso, serie, o) => {
-      const r = await copiaAntesDeEncolar(`896-${serie}`, o);
-      expect(r).toEqual({
-        // CONTROL: N3 se aplicó sobre la fila borrada y la intención
-        // compara con N3, con la marca de la copia (sin sello).
-        trasN3: {
-          fila: 'N3@+367000',
-          intencion: [{borrado: true, antes: 367000, sello: 'sin'}],
-        },
-        local: 'N3@+367000',
-        nube: 'N3@+367000',
-        subidasDeA: [],
-        conflictos: [],
-      });
-    },
-  );
+describe('R9-896 — una copia de la nube más nueva que la escritura que espera al dueño, aplicada sobre la fila entre su `intend` y su entrada a la cola, gana: la escritura vieja no sube sobre ella', () => {
+  it('O4 de revS1 — A pide el borrado y borra la fila; N3 se aplica antes de `queueDelete`, que espera al dueño: N3 queda en la fila y en la nube, y la intención se asienta (antes: la lápida +67000 subía sobre N3)', async () => {
+    const r = await copiaAntesDeEncolar('896-o4', {borrado: true});
+    expect(r).toEqual({
+      // CONTROL: N3 se aplicó sobre la fila borrada y la intención compara
+      // con N3, con la marca de la copia (sin sello).
+      trasN3: {
+        fila: 'N3@+367000',
+        intencion: [{borrado: true, antes: 367000, sello: 'sin'}],
+      },
+      local: 'N3@+367000',
+      nube: 'N3@+367000',
+      subidasDeA: [],
+      conflictos: [],
+      // La descartada asienta su intención (como si hubiera entrado).
+      intencion: [],
+    });
+  });
+
+  it('A edita (E +65000) y N3 se aplica sobre la fila antes de `queueWrite`, que espera al dueño: N3 queda en la fila y en la nube (antes: E subía sobre N3)', async () => {
+    const r = await copiaAntesDeEncolar('896-w4', {borrado: false});
+    expect(r).toEqual({
+      trasN3: {
+        fila: 'N3@+367000',
+        intencion: [{borrado: false, antes: 367000, sello: 'sin'}],
+      },
+      local: 'N3@+367000',
+      nube: 'N3@+367000',
+      subidasDeA: [],
+      conflictos: [],
+      intencion: [],
+    });
+  });
+
+  it('CONTROL — la lectura de la fila colgada no retiene nada: la edición de doc-e, detrás, entra y sube; el borrado entra como en la base', async () => {
+    const r = await copiaAntesDeEncolar('896-cuelga', {
+      borrado: true,
+      lectura: 'cuelga',
+      otroDoc: true,
+    });
+    expect({nube: r.nube, nubeE: r.nubeE}).toEqual({
+      nube: 'borrado@+67000',
+      nubeE: 'Z@+68000',
+    });
+  });
+
+  it('CONTROL — la lectura de la fila falla: el borrado entra como en la base', async () => {
+    const r = await copiaAntesDeEncolar('896-falla', {
+      borrado: true,
+      lectura: 'falla',
+    });
+    expect({local: r.local, nube: r.nube, subidasDeA: r.subidasDeA}).toEqual({
+      local: 'N3@+367000',
+      nube: 'borrado@+67000',
+      subidasDeA: ['borrado@+67000'],
+    });
+  });
 
   it.each([
-    ['la edición espera al dueño', 'w4', {borrado: false}],
-    ['la edición entra directa', 'w4i', {borrado: false, sinEspera: true}],
+    ['el borrado', 'o4t', {borrado: true, tarde: true}],
+    ['la edición', 'w4t', {borrado: false, tarde: true}],
   ] as const)(
-    'A edita (E +65000) y N3 se aplica sobre la fila antes de `queueWrite`; %s: N3 queda en la fila y en la nube (antes: E subía sobre N3)',
+    'CONTROL — N3 se aplica y DESPUÉS el llamador escribe la fila (%s): la escritura sube (la fila ya no es N3; igual que la base)',
     async (_caso, serie, o) => {
       const r = await copiaAntesDeEncolar(`896-${serie}`, o);
-      expect(r).toEqual({
-        trasN3: {
-          fila: 'N3@+367000',
-          intencion: [{borrado: false, antes: 367000, sello: 'sin'}],
-        },
-        local: 'N3@+367000',
-        nube: 'N3@+367000',
-        subidasDeA: [],
-        conflictos: [],
-      });
-    },
-  );
-
-  it.each([
-    ['el borrado, esperando al dueño', 'o4t', {borrado: true, tarde: true}],
-    [
-      'el borrado, directo',
-      'o4ti',
-      {borrado: true, tarde: true, sinEspera: true},
-    ],
-  ] as const)(
-    'CONTROL — N3 se aplica y DESPUÉS el llamador borra la fila; %s: la lápida sube (la fila ya no es N3; igual que la base)',
-    async (_caso, serie, o) => {
-      const r = await copiaAntesDeEncolar(`896-${serie}`, o);
+      const E = o.borrado ? 'borrado@+67000' : 'E@+65000';
       expect({local: r.local, nube: r.nube, subidasDeA: r.subidasDeA}).toEqual({
-        local: null,
-        nube: 'borrado@+67000',
-        subidasDeA: ['borrado@+67000'],
+        local: o.borrado ? null : E,
+        nube: E,
+        subidasDeA: [E],
       });
     },
   );
 
   it.each([
-    ['la edición, esperando al dueño', 'w4t', {borrado: false, tarde: true}],
-    [
-      'la edición, directa',
-      'w4ti',
-      {borrado: false, tarde: true, sinEspera: true},
-    ],
+    ['el borrado', 'o4i', {borrado: true, sinEspera: true}],
+    ['la edición', 'w4i', {borrado: false, sinEspera: true}],
   ] as const)(
-    'CONTROL — N3 se aplica y DESPUÉS el llamador escribe E en la fila; %s: E sube (la fila ya no es N3; igual que la base)',
+    'HUECO conocido, igual que la base: por el camino directo (sin esperar al dueño), %s sube sobre N3',
     async (_caso, serie, o) => {
       const r = await copiaAntesDeEncolar(`896-${serie}`, o);
+      const E = o.borrado ? 'borrado@+67000' : 'E@+65000';
       expect({local: r.local, nube: r.nube, subidasDeA: r.subidasDeA}).toEqual({
-        local: 'E@+65000',
-        nube: 'E@+65000',
-        subidasDeA: ['E@+65000'],
+        local: 'N3@+367000',
+        nube: E,
+        subidasDeA: [E],
       });
     },
   );
