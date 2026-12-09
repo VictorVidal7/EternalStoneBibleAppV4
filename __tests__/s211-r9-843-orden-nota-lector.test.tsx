@@ -3,7 +3,7 @@
  * survives a disk that does not answer.
  *
  * `saveNote` awaits `SyncEngine.intend` and writes the row as soon as it is
- * back (R9-205), and the sheet has no «saving» guard. With the key of the
+ * back (R9-205), and the sheet had no «saving» guard. With the key of the
  * intentions hung: the first save (t=0) waits its 3 s; a second one (t=2,9 s,
  * the sheet still open) waits its own, until 5,9 s; the sheet closes when
  * the first is back (3 s); the user opens it again and saves a third time
@@ -12,6 +12,11 @@
  * was lost with no notice. Now the `intend` of one doc come back in the order
  * they were called (the engine's side and the other callers:
  * `s211-r9-843-orden-toques.test.tsx`).
+ *
+ * R9-868 (S212): the sheet now saves one at a time (`saveNote` waits for the
+ * save running): the second save waits for the first in the reader, and the
+ * order no longer rests on the engine's turn here (that stays fixed in
+ * `s211-r9-843-orden-toques.test.tsx`; the guard: `s212-r9-868-nota-guardando`).
  *
  * Lo REAL: the whole reader screen (`saveNote`), `NoteEditorModal` and the
  * `SyncEngine`. Lo sustituido: the SQLite layer (a fake with ONE note, whose
@@ -408,8 +413,9 @@ describe('R9-843 — la nota del lector, con el disco colgado', () => {
     expect(noteModal(r)).toBeDefined();
     await save('toque2');
     await advance(100);
-    // The first is back at its deadline, and the sheet closes.
-    expect(mockWritten).toEqual(['toque1']);
+    // The first is back at its deadline, and the sheet closes. The second
+    // waited for it in the reader (R9-868) and follows it at once.
+    expect(mockWritten).toEqual(['toque1', 'toque2']);
     expect(noteModal(r)).toBeUndefined();
 
     await advance(1000);
@@ -433,15 +439,17 @@ describe('R9-843 — la nota del lector, con el disco colgado', () => {
 
     // The finding: the third was written at 4 s, before the second (5,9 s):
     // `toque1`, `toque3`, `toque2`, and the note said `toque2`. Now the
-    // third waits for the second: less than its own 3 s.
+    // third waits for the second: less than its own 3 s. Since R9-868 the
+    // second waits for the first in the reader (back at 3 s), so the third,
+    // at 4 s, has no one to wait for.
     expect({
       escritasALos4s: at4s,
       escritasALos5899ms: before5900,
       escritas: mockWritten,
       nota: mockStored?.note,
     }).toEqual({
-      escritasALos4s: ['toque1'],
-      escritasALos5899ms: ['toque1'],
+      escritasALos4s: ['toque1', 'toque2', 'toque3'],
+      escritasALos5899ms: ['toque1', 'toque2', 'toque3'],
       escritas: ['toque1', 'toque2', 'toque3'],
       nota: 'toque3',
     });

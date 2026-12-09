@@ -405,6 +405,8 @@ export default function VerseReadingScreen() {
   // the real value once `onLayout` has actually fired.
   const selectionBarHeightRef = useRef(0);
   const [noteModalVisible, setNoteModalVisible] = useState(false);
+  // The note save running, if any (R9-868, `saveNote`).
+  const noteSaveRef = useRef<Promise<void> | null>(null);
   const [imageModalVisible, setImageModalVisible] = useState(false);
   const [crossRefsVisible, setCrossRefsVisible] = useState(false);
   const [crossRefsVerse, setCrossRefsVerse] = useState<number | null>(null);
@@ -1270,12 +1272,23 @@ export default function VerseReadingScreen() {
 
     haptics.tap();
 
+    // R9-868 — one save at a time: with a slow disk the sheet stays open
+    // during `intend` (up to 3 s), and a second «Guardar» ran beside the
+    // first (the same text twice; a new note, two `addNote`). A save made
+    // meanwhile waits for the one running, and writes only if its text
+    // differs from the stored one by then: an edit still lands.
+    const earlier = noteSaveRef.current;
+    let release = () => {};
+    const mine = new Promise<void>(resolve => (release = resolve));
+    noteSaveRef.current = mine;
     try {
+      if (earlier) await earlier;
       const existingNote = await bibleDB.getNoteForVerse(
         selectedVerseForNote.book,
         selectedVerseForNote.chapter,
         selectedVerseForNote.verse,
       );
+      if (earlier && existingNote?.note === noteText.trim()) return;
 
       let savedNoteId: string | null = null;
       let savedNote: typeof existingNote = null;
@@ -1340,6 +1353,9 @@ export default function VerseReadingScreen() {
         action: 'saveNote',
       });
       toast.error(t.notes.saveError);
+    } finally {
+      if (noteSaveRef.current === mine) noteSaveRef.current = null;
+      release();
     }
   }
 
