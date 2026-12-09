@@ -370,7 +370,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     midieron), autores nuevos desde parches (d2b, d4b, d5b), un revisor por carril y sus rondas; todos Opus `high`.
     **Cierran** `R9-880`, `R9-888` (Victor: «Entrar el parche C»), `R9-889`, `R9-890`, `R9-891` (la galería entra en
     la cadena por versículo), `R9-892` y `R9-894`; aceptado por Victor `R9-893`. Nuevos `R9-895` a `R9-902` (P3).
-    **P1 + P2 = 2** (`R9-126`, `R9-136`); 30 abiertos de 902. Validate verde sobre `88703720` (698 suites, 8931 pruebas, lint 0 errores y 93 avisos). En `fix/s214-ola19`; el merge y el push, con su OK.
+    **P1 + P2 = 2** (`R9-126`, `R9-136`); 30 abiertos de 902. Validate verde sobre `88703720` (698 suites, 8931 pruebas, lint 0 errores y 93 avisos). En `main` con su OK (`79cbc3e5`, CI verde, run `48404377101`).
     **Sigue la 215** (`_scratch/S215-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
@@ -845,6 +845,7 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
      para siempre: «Timed out» a los 30 s, nada mal cobrado, el segundo toque cobra).
   4. **Los requisitos de Google Play del 2027-02-15 (R8/DEX y memoria P90):** los hace el principal con Fable de
      asesor; un agente Fable solo si es muy necesario (§9).
+  5. **El merge y el push de `fix/s214-ola19`: sí** (AskUserQuestion al cierre): en `main` como `79cbc3e5`, CI verde.
 
 - **Decidido por Victor en la 213** (en el chat de la 213, 2026-12-08 y 09; fuente: `_scratch/S213-decisiones-victor.md`).
   Manda sobre la entrada de `BUGS.md`.
@@ -2036,8 +2037,8 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 - **De la 214** (ver `detail/S214-ola19.md` §2). **CONTESTADO en la 214:** `R9-888` (parche C y su resto) y `R9-893`
   (§7).
-  - **El merge y el push de `fix/s214-ola19`:** pregunta abierta al cierre. Conducta de dinero nueva: la de
-    `R9-888`, decidida por Victor.
+  - **El merge y el push de `fix/s214-ola19`:** sí (§7); en `main` como `79cbc3e5`, CI verde (run `48404377101`).
+    Conducta de dinero nueva: la de `R9-888`, decidida por Victor, medida solo en jest.
   - **Decidido por el orquestador (reversible):** `R9-880` entra con la marca `copied` (nunca peor que la base);
     la galería entra en la cadena por versículo (`R9-891`; revierte la exclusión de la 212) y, con un paso del lector
     colgado, «Guardar» en la galería no responde (la regla de `R9-866`); la carrera de `getAppUserID()` en `R9-888`;
