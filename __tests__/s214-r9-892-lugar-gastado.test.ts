@@ -184,4 +184,36 @@ describe('R9-892 — a spent place of the verse chain runs the step in a new one
       turns: 0,
     });
   });
+
+  it('a delete in a new place (the hold released), then a colour tapped after it: the colour waits for the delete', async () => {
+    // The new place is the step's own: a place given up before the step
+    // runs lets a colour tapped after the delete in first.
+    const {service, table, turns} = makeService();
+    const queued: string[] = [];
+    const hold = service.holdVerseTurn(VID);
+    hold.release();
+    const removal = service.clearHighlight(
+      VID,
+      removed => queued.push(`delete ${removed ? removed.color : 'null'}`),
+      hold,
+    );
+    const colour = service.setHighlightColor(
+      VID,
+      'John',
+      3,
+      16,
+      HighlightColor.GREEN,
+      saved => queued.push(`colour ${saved.color}`),
+    );
+    const ok = await settled(Promise.all([removal, colour]));
+    expect({ok, queued, row: table.get(VID)?.color, turns: turns()}).toEqual({
+      ok: true,
+      queued: [
+        `delete ${HighlightColor.YELLOW}`,
+        `colour ${HighlightColor.GREEN}`,
+      ],
+      row: HighlightColor.GREEN,
+      turns: 0,
+    });
+  });
 });
