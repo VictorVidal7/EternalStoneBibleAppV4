@@ -530,6 +530,14 @@ export const FavoritesProvider: FC<{children: ReactNode}> = ({children}) => {
         const known = latestFavorites.current.find(f => f.id === id);
         written = known ? {...known, ...updatedData} : null;
       }
+      // R9-867 — no row: the favorite was deleted while this edit waited
+      // (its delete went first, R9-843), so the UPDATE touched nothing and
+      // the edit is lost. Resolving said it was saved; the callers now show
+      // their «could not save» (decided by Victor in session 213: block and
+      // tell). Not when the read failed: then the row may well be there.
+      if (!written && !readFailed) {
+        throw new Error('Favorite not found: it was deleted before the edit');
+      }
       try {
         if (written) {
           getSyncEngine()?.queueWrite(

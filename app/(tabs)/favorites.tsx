@@ -73,6 +73,20 @@ export default function FavoritesScreen() {
     }, []),
   );
 
+  // R9-875 — the favorite under the collections sheet left the list (its
+  // delete landed while the sheet was open: from another screen, another
+  // device, or the slow-disk wait). The sheet stayed open with every chip
+  // off and doing nothing. Close it; adjusted while rendering, so the dead
+  // sheet is never painted. A chip tapped during the wait says it was not
+  // saved (R9-867).
+  if (
+    collectionsFor !== null &&
+    !loading &&
+    !favorites.some(f => f.id === collectionsFor)
+  ) {
+    setCollectionsFor(null);
+  }
+
   function handleDelete(id: string) {
     setDeleteTargetId(id);
   }
@@ -89,10 +103,41 @@ export default function FavoritesScreen() {
     ? `${t.favorites.deleteMessage} ${deleteLosses}`
     : t.favorites.deleteMessage;
 
+  // R9-874 — the favorites whose delete is in flight. With a slow disk the
+  // delete waits up to 3 s with the dialog still up, and «Cancelar» (or
+  // back) cannot stop it any more: it closed the dialog as if it had, and
+  // then the «removed» toast came. Until the delete is back the dialog stays:
+  // «Cancelar» says the delete goes on, and a second «Eliminar» does nothing.
+  // Decided in session 213 by the fix lane, in the spirit of Victor's choice
+  // for R9-867 («Bloquear + avisar»; his decision for favorites is that
+  // `updateFavorite` rejects without a row and the screen says so).
+  const deletingIds = useRef(new Set<string>());
+
   async function confirmDelete() {
     if (!deleteTargetId) return;
-    await removeFavorite(deleteTargetId);
+    const id = deleteTargetId;
+    if (deletingIds.current.has(id)) return;
+    deletingIds.current.add(id);
+    try {
+      await removeFavorite(id);
+    } catch {
+      // The provider logged it. The dialog stays, free again (`finally`):
+      // «Eliminar» retries, «Cancelar» closes. It used to be an unhandled
+      // rejection with no word on screen.
+      toast.error(t.favorites.removeError);
+      return;
+    } finally {
+      deletingIds.current.delete(id);
+    }
     toast.success(t.favorites.removedSuccessfully);
+    setDeleteTargetId(null);
+  }
+
+  function cancelDelete() {
+    if (deleteTargetId && deletingIds.current.has(deleteTargetId)) {
+      toast.info(t.favorites.removeInProgress);
+      return;
+    }
     setDeleteTargetId(null);
   }
 
@@ -378,7 +423,7 @@ export default function FavoritesScreen() {
         confirmLabel={t.delete}
         cancelLabel={t.cancel}
         onConfirm={() => void confirmDelete()}
-        onCancel={() => setDeleteTargetId(null)}
+        onCancel={cancelDelete}
         destructive
       />
     </View>

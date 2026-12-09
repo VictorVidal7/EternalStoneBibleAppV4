@@ -296,10 +296,17 @@ describe('R9-102 — editar un favorito encola su subida', () => {
     // Control, y no discrimina contra R9-102 a proposito: el arreglo no puede
     // subir un favorito fantasma (borrado en otro dispositivo, o en otra
     // pestaña) que la nube ya tiene como lapida.
+    // R9-867 (S213, decidido por Victor: «Bloquear + avisar») — y rechaza,
+    // para que la pantalla diga que el cambio no se guardo.
     await mountAndSettle();
+    let outcome = 'pending';
     await act(async () => {
-      await captured!.updateFavorite('no-existe', {tags: ['x']});
+      await captured!.updateFavorite('no-existe', {tags: ['x']}).then(
+        () => (outcome = 'resolved'),
+        () => (outcome = 'rejected'),
+      );
     });
+    expect(outcome).toBe('rejected');
     expect(queueWrite).not.toHaveBeenCalled();
   });
 });
