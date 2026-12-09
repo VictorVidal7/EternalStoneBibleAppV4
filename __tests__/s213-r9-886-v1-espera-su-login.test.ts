@@ -8,6 +8,12 @@
  * logIn de V1 afuera restauraba como ana con beto en sesion (la fila Va-held
  * de revM3). Aqui el logIn queda en la mano hasta que la prueba lo suelta.
  *
+ * Ronda 2 (revM de la 213): la espera se mira con temporizadores falsos hasta
+ * STORE_CALL_TIMEOUT_MS - 1, no solo unas vueltas de setImmediate: una espera
+ * que se suelta por un temporizador (MB, ME de revM) quedaba verde a veces.
+ * Y pasado el plazo, con el logIn todavia afuera: «Restaurar» da error y el
+ * monto «Timed out», nada a ana (R1/R2 de R9-887, aceptado por Victor).
+ *
  * Servicio real; el SDK simulado solo en su frontera (el arnes de
  * s212-r9-869-sdk-vacio.test.ts, con el logIn retenido de la sonda de revM3).
  */
@@ -21,6 +27,7 @@ import {
   restore,
   __resetForTests,
   __setApiKeyForTests,
+  STORE_CALL_TIMEOUT_MS,
 } from '../src/lib/offering/offeringService';
 import {ENTITLEMENT_CACHE_KEY} from '../src/lib/offering/entitlementCache';
 import {setPendingLinkUid} from '../src/lib/offering/pendingLink';
@@ -109,6 +116,21 @@ describe.each([
 ])(
   'R9-886 — getAppUserID() contesta %s y V1 pide el logIn de beto',
   (_tag, answer) => {
+    // Los plazos (withTimeout) en falso; setImmediate real, para settle().
+    beforeEach(() => {
+      jest.useFakeTimers({
+        doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'],
+      });
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+    /** Avanza el reloj falso `ms` y deja correr lo que eso suelte. */
+    async function elapse(ms: number) {
+      jest.advanceTimersByTime(ms);
+      await settle();
+    }
+
     /** SDK en ana (que ya pago), beto en sesion; P1 pide el logIn de beto (V1) y queda afuera. */
     async function startWithV1LogInOut() {
       const w = world('ana', {ana: active});
@@ -132,6 +154,10 @@ describe.each([
       // Con N9: restoredAs = ['ana'] y «restored» ya, con beto en sesion.
       expect(w.restoredAs).toEqual([]);
       expect(r.v).toBeUndefined();
+      // Hasta el borde del plazo, sigue esperando (MB, ME: soltaban antes).
+      await elapse(STORE_CALL_TIMEOUT_MS - 1);
+      expect(w.restoredAs).toEqual([]);
+      expect(r.v).toBeUndefined();
 
       w.held.slice().forEach(h => h.go());
       await settle();
@@ -150,12 +176,50 @@ describe.each([
       await settle();
       expect(p.v).toBeUndefined();
       expect(sdk.purchasePackage).not.toHaveBeenCalled();
+      await elapse(STORE_CALL_TIMEOUT_MS - 1);
+      expect(p.v).toBeUndefined();
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
 
       w.held.slice().forEach(h => h.go());
       await settle();
       expect(p.v).toEqual({status: 'success'});
       expect(w.charges).toEqual(['beto']);
       expect(logIns()).toEqual(['beto']);
+    });
+
+    // R1/R2 de R9-887 (aceptado): un logIn de V1 que no vuelve en el plazo
+    // deja «Restaurar» en error y el monto en «Timed out»; nunca a ana.
+    it('pasado el plazo con el logIn de V1 afuera: «Restaurar» da error, nada como ana', async () => {
+      const w = await startWithV1LogInOut();
+
+      const r = track(restore());
+      await settle();
+      await elapse(STORE_CALL_TIMEOUT_MS - 1);
+      expect(w.restoredAs).toEqual([]);
+      expect(r.v).toBeUndefined();
+      await elapse(2);
+      expect(r.v).toEqual({status: 'error'});
+      expect(w.restoredAs).toEqual([]);
+
+      w.held.slice().forEach(h => h.go()); // vuelve tarde
+      await settle();
+      expect(w.restoredAs).toEqual([]);
+    });
+
+    it('pasado el plazo con el logIn de V1 afuera: el monto da «Timed out», nada cobrado', async () => {
+      const w = await startWithV1LogInOut();
+
+      const p = track(purchaseUnlock(pkg));
+      await settle();
+      await elapse(STORE_CALL_TIMEOUT_MS - 1);
+      expect(p.v).toBeUndefined();
+      await elapse(2);
+      expect(p.v).toEqual({status: 'error', message: 'Timed out'});
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+      w.held.slice().forEach(h => h.go()); // vuelve tarde
+      await settle();
+      expect(w.charges).toEqual([]);
     });
   },
 );
