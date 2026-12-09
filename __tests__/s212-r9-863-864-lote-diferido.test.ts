@@ -1452,7 +1452,7 @@ describe('R9-864 — la edición que espera al dueño, con una copia más nueva 
     });
   });
 
-  it('un BORRADO que espera, con una copia del otro MÁS VIEJA que la lápida aplicada encima: la lápida entra y sube, y al reiniciar la fila vuelve a borrarse (como con la lápida en cola)', async () => {
+  it('un BORRADO que espera, con una copia del otro MÁS VIEJA que la lápida que llega encima: no se aplica (R9-879), la lápida entra y sube, y tras reiniciar la fila sigue borrada (como con la lápida en cola)', async () => {
     await conLaSesion(
       '864-lapida',
       {adelanto: 0},
@@ -1461,13 +1461,14 @@ describe('R9-864 — la edición que espera al dueño, con una copia más nueva 
         p.engine.queueDelete('test', 'doc-c', N1);
         await settle();
         expect(await enDisco()).toEqual([]);
-        // Escrita antes del borrado (o con el reloj del otro atrasado): sin la
-        // lápida en cola, nada la retiene y revive la fila.
+        // Escrita antes del borrado (o con el reloj del otro atrasado): la
+        // lápida que espera la retiene, como en cola (R9-879; antes revivía
+        // la fila hasta reiniciar).
         ahora += 2_000;
         const N3 = {value: 'N3', updatedAt: ahora - 4_000};
         escribe(A, 'doc-c', N3);
         await settle();
-        expect(rel(p.localStore.get('doc-c'))).toBe(rel(N3));
+        expect(rel(p.localStore.get('doc-c'))).toBeNull();
         soltar();
         await settle();
         const trasLaLectura = (await enDisco()).map(e => e.slice(0, 3));
