@@ -166,6 +166,7 @@ export function __resetForTests(): void {
   linkAnswersApplied = 0;
   startedAnonymous = null;
   startedAnonymousSaid = false;
+  startedOnAccountSaid = false;
   extrasAnswers = 0;
   sdkCustomer = null;
   sdkCustomerExtrasAnswers = 0;
@@ -348,6 +349,13 @@ let startedAnonymous: Promise<boolean> | null = null;
  * retry of an unread link neither reads nor links (retryUnreadLink).
  */
 let startedAnonymousSaid = false;
+/**
+ * R9-869 (V1, decided by Victor, 2026-12-08) — `true` once isAnonymous()
+ * ANSWERED `false` (not a rejection, not a silence): the SDK did not start on
+ * a `$RCAnonymousID`. P1 then asks for the logIn of the account in session
+ * even when getAppUserID() answered no id (linkSessionAccountAtStart).
+ */
+let startedOnAccountSaid = false;
 /**
  * R9-835 — startedAnonymous, waited for no longer than a store call that
  * shows no store screen (STORE_CALL_TIMEOUT_MS, the deadline P1 puts on the
@@ -649,7 +657,10 @@ export async function initialize(): Promise<void> {
     // throw must not skip the listener and the first read below.
     try {
       startedAnonymous = Promise.resolve(Purchases.isAnonymous?.()).then(
-        v => v === true,
+        v => {
+          if (v === false) startedOnAccountSaid = true; // R9-869 (V1)
+          return v === true;
+        },
         () => false,
       );
     } catch {
@@ -1386,9 +1397,11 @@ async function retryPendingLink(Purchases: PurchasesStatic): Promise<void> {
  * a logIn for that account was already asked in this process (a pending
  * retry just now, or a linkUser that came after configure); the SDK cannot
  * say who it is on (no link, as before; with the notice of R9-857 (a) when
- * it rejected or ran out of time, and without it when it answered something
- * that is not an id: `undefined`, `''`). The session is read again after
- * every await (R9-589). It is the link in flight from its first await
+ * it rejected or ran out of time, and, R9-869, also when it answered
+ * something that is not an id: `undefined`, `''`; R9-869 V1: with that
+ * empty answer, if isAnonymous() answered «not anonymous», the logIn of the
+ * account in session is asked all the same). The session is read again
+ * after every await (R9-589). It is the link in flight from its first await
  * (R9-667): a purchase or a restore tapped meanwhile waits for it.
  */
 async function linkSessionAccountAtStart(
@@ -1405,9 +1418,25 @@ async function linkSessionAccountAtStart(
           STORE_CALL_TIMEOUT_MS,
           'who the SDK is on',
         );
-        if (typeof sdkUid !== 'string' || sdkUid === '' || sdkUid === uid) {
+        if (typeof sdkUid !== 'string' || sdkUid === '') {
+          // R9-869 (decided by Victor, 2026-12-08) — an answer that is not
+          // an id says nothing either: the notice of R9-857 (a).
+          if (sessionUid === uid) unreadLinkUid = uid; // R9-869
+          // R9-869 (V1) — but if isAnonymous() answered that the SDK did not
+          // start on a `$RCAnonymousID`, there is nothing to read first: the
+          // logIn of the account in session is asked, as with the SDK on
+          // another account. Not on a rejection or a silence (E8: refused
+          // until it answers, through the notice).
+          if (
+            startedOnAccountSaid &&
+            sessionUid === uid &&
+            requestedUid !== uid
+          ) {
+            return await requestLogIn(Purchases, uid);
+          }
           return true;
         }
+        if (sdkUid === uid) return true;
         if (
           sdkUid.startsWith(ANONYMOUS_ID_PREFIX) &&
           !(await knownBeforeLinking(Purchases))

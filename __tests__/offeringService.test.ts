@@ -6887,14 +6887,15 @@ describe('R9-135 P1 — initialize() enlaza a la cuenta en sesion (sobre la opci
         expect(w.charges).toEqual(['qdly']);
       });
 
-      // LO QUE NO CUBRE (hallazgo nuevo, sin decidir): un getAppUserID() que
-      // CONTESTA algo que no es un id no deja aviso. Fija lo que pasa hoy, no
-      // lo que deberia.
+      // R9-869 (S212, decidido por Victor): un getAppUserID() que CONTESTA
+      // algo que no es un id tambien deja el aviso. Antes no lo dejaba y el
+      // monto iba a la tienda por el anonimo (w.charges = [ANON], sin logIn).
+      // Mas casos en s212-r9-870-reintento-pregunta.test.ts.
       it.each([
         ['undefined', undefined],
         ['«»', ''],
       ])(
-        'LO QUE NO CUBRE — getAppUserID() contesta %s: P1 no enlaza y no deja aviso; el monto va a la tienda como antes, por el anonimo',
+        'R9-869 — getAppUserID() contesta %s: P1 no enlaza pero deja el aviso; el monto enlaza antes y se cobra a la cuenta',
         async (_label, answer) => {
           const w = world(ANON);
           sdk.getAppUserID.mockImplementation(async () => answer);
@@ -6903,8 +6904,8 @@ describe('R9-135 P1 — initialize() enlaza a la cuenta en sesion (sobre la opci
           await expect(purchaseUnlock(pkg)).resolves.toEqual({
             status: 'success',
           });
-          expect(w.charges).toEqual([ANON]);
-          expect(sdk.logIn).not.toHaveBeenCalled();
+          expect(w.charges).toEqual(['qdly']);
+          expect(sdk.logIn.mock.calls).toEqual([['qdly']]);
         },
       );
     });

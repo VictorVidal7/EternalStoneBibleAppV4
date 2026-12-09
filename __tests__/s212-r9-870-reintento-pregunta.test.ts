@@ -618,3 +618,138 @@ describe('P1 con un getAppUserID() que LANZA en el acto, siempre', () => {
     expect(sdk.logIn).not.toHaveBeenCalled();
   });
 });
+
+// R9-869 (d4, S211, A4 y A5) — un getAppUserID() que CONTESTA algo que no es
+// un id (`undefined`, `''`) tampoco dice en quien esta el SDK: P1 deja el
+// aviso de R9-857 (a). Antes salia sin aviso y el monto iba a la tienda por
+// quien estuviera el SDK (el anonimo, o la cuenta que salio).
+describe.each([
+  ['undefined', undefined],
+  ['«»', ''],
+])('R9-869 — getAppUserID() contesta %s: P1 deja el aviso', (_tag, answer) => {
+  const sdkSays = () => sdk.getAppUserID.mockImplementation(async () => answer);
+
+  it('el SDK en el anonimo: el monto enlaza antes y se cobra a la cuenta, no al anonimo', async () => {
+    const w = world(ANON);
+    sdkSays();
+    await coldStart('qdly');
+    expect(sdk.logIn).not.toHaveBeenCalled(); // CONTROL: P1 no enlazo
+
+    // Antes: w.charges = [ANON], sin logIn.
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+    expect(w.charges).toEqual(['qdly']);
+    expect(sdk.logIn.mock.calls).toEqual([['qdly']]);
+  });
+
+  it('el SDK en OTRA cuenta (ana) y beto en sesion: se cobra a beto, no a ana', async () => {
+    const w = world('ana');
+    sdkSays();
+    await coldStart('beto');
+
+    // Antes: w.charges = ['ana'], sin logIn.
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+    expect(w.charges).toEqual(['beto']);
+    expect(sdk.logIn.mock.calls).toEqual([['beto']]);
+  });
+
+  it('el anonimo ya pago (N): «alreadyOwned», nada cobrado, y B restaura como la cuenta', async () => {
+    const w = world(ANON, {[ANON]: active});
+    w.storeHolds = true;
+    sdkSays();
+    await coldStart('qdly');
+
+    // Antes: {status: 'success'} y w.charges = [ANON] (otra vez).
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({
+      status: 'alreadyOwned',
+    });
+    expect(w.charges).toEqual([]);
+    expect(w.restoredAs).toEqual(['qdly']);
+  });
+
+  it('las lecturas caidas: se niega sin cobrar; con la red de vuelta lee, enlaza y se cobra a la cuenta', async () => {
+    const w = world(ANON);
+    sdkSays();
+    readsDown();
+    await coldStart('qdly');
+
+    // Antes: w.charges = [ANON].
+    await expect(purchaseUnlock(pkg)).resolves.toEqual(linkFailed);
+    expect(w.charges).toEqual([]);
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+    readsUp(w);
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+    expect(sdk.logIn.mock.calls).toEqual([['qdly']]);
+    expect(w.charges).toEqual(['qdly']);
+  });
+
+  it('la guarda de la sesion: si qdly sale y entra beto (su lectura cae: su aviso) antes de que P1 oiga la respuesta, P1 no pisa ese aviso y el monto de beto no va al anonimo', async () => {
+    const w = world(ANON);
+    readsDown();
+    let answerP1: (v: unknown) => void = () => undefined;
+    sdk.getAppUserID.mockImplementationOnce(
+      () => new Promise(res => (answerP1 = res)),
+    );
+    __resetForTests();
+    __setApiKeyForTests('test-key');
+    await linkUser('qdly');
+    const init = track(initialize().then(() => 'done'));
+    await settle();
+    expect(sdk.getAppUserID).toHaveBeenCalledTimes(1); // CONTROL: P1 pregunta
+    await forgetSessionAccount();
+    setSessionAccount('beto');
+    await linkUser('beto');
+    answerP1(answer);
+    await settle();
+    expect(init.value).toBe('done');
+
+    await expect(purchaseUnlock(pkg)).resolves.toEqual(linkFailed);
+    expect(w.charges).toEqual([]);
+    expect(sdk.logIn).not.toHaveBeenCalled();
+  });
+
+  // R9-869 V1 (decidida por Victor, S212): sin el id, isAnonymous() que
+  // contesto «no anonimo» basta para no leer: P1 pide el logIn de la cuenta.
+  // Antes de V1 esto era «LO QUE CUESTA»: con las lecturas caidas se negaba.
+  it('V1 — el SDK ya estaba en la cuenta, lecturas caidas: P1 pide un logIn de mas y el monto se cobra a la cuenta, como antes de R9-869', async () => {
+    const w = world('qdly');
+    sdkSays();
+    readsDown();
+    await coldStart('qdly');
+    expect(sdk.logIn.mock.calls).toEqual([['qdly']]); // P1 pidio el logIn
+
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+    expect(w.charges).toEqual(['qdly']);
+
+    readsUp(w);
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+    expect(sdk.logIn.mock.calls).toEqual([['qdly']]);
+    expect(w.charges).toEqual(['qdly', 'qdly']);
+  });
+
+  it('nada cambia sin nadie en sesion, tras cerrar sesion, ni en «Restaurar»', async () => {
+    const w = world(ANON, {[ANON]: active});
+    w.storeHolds = true;
+    sdkSays();
+    await coldStart('qdly');
+    await expect(restore()).resolves.toEqual({status: 'restored'});
+    expect(w.restoredAs).toEqual([ANON]);
+
+    await forgetSessionAccount();
+    w.customers = {};
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+    expect(w.charges).toEqual([ANON]);
+    expect(sdk.logIn).not.toHaveBeenCalled();
+  });
+});
+
+it('R9-869, CONTROL — el SDK dice la cuenta: ni aviso ni logIn de mas, tambien con las lecturas caidas', async () => {
+  const w = world('qdly');
+  readsDown();
+  await coldStart('qdly');
+
+  await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+  expect(w.charges).toEqual(['qdly']);
+  expect(sdk.logIn).not.toHaveBeenCalled();
+  expect(sdk.getAppUserID).toHaveBeenCalledTimes(1);
+});
