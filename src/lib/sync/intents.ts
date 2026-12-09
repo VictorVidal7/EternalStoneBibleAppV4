@@ -57,6 +57,8 @@ export interface WriteIntent {
    * another account, and its tombstone went up over that newer copy. Not
    * by a copy with the clock of `before`: that is the copy the write was
    * made on, and the write it holds still stands.
+   * R9-895 — kept by one that joins it (`IntentLog.add`), until the seal of
+   * that write, if it waits for the owner (`SyncEngine.enqueue`).
    */
   rescued?: number | null;
   /**
@@ -261,6 +263,11 @@ export class IntentLog {
             live: true,
             // R9-880 — see `copied`.
             ...(prev.copied ? {copied: true as const} : {}),
+            // R9-895 — the seal stays until this write's own (`enqueue`):
+            // dropped, a start of another account in between dropped the
+            // intention, and a process that ended lost the sealed write.
+            // Not the note (`kept`): this account writes the row now.
+            ...(prev.rescued !== undefined ? {rescued: prev.rescued} : {}),
           }
         : {...intent, pending: 1, live: true},
     );

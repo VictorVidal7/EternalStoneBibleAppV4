@@ -1132,8 +1132,9 @@ describe('R9-880 — una escritura de A que espera al dueño sella su fila en la
     });
     const uid = r.uid as string;
     expect(r).toMatchObject({
-      // CONTROL: el sello no llegó al disco.
-      trasEncolar: [[uid, 'doc-c', false, 126000]],
+      // CONTROL: el sello no llegó al disco (queda el del rescate, que la
+      // unida conserva: R9-895).
+      trasEncolar: [[uid, 'doc-c', false, 126000, 65000]],
       conB: [[uid, 'doc-c', false, 126000, 126000, 'otra']],
       nube: 'E2@+126000',
       subidasDeA: ['E2@+126000'],
