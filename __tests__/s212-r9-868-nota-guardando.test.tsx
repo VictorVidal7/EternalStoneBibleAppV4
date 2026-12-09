@@ -770,6 +770,114 @@ describe('R9-867 (notas), R9-868, R9-876 — la hoja de la nota del lector, rete
     r.unmount();
   });
 
+  /** The X (and «Descartar», when the draft changed). */
+  const closeWithX = async (r: R) => {
+    fireEvent.press(r.getByLabelText(t.close));
+    await settle();
+    if (r.queryByText(t.notes.discardConfirm)) {
+      fireEvent.press(r.getByText(t.notes.discardConfirm));
+      await settle();
+    }
+  };
+
+  // rev1 of S213, H1 (its probe S2): «Guardar» A, the X, the sheet again and
+  // «Guardar» B (held). A lands: it closed the sheet AND let go B's hold, so
+  // the sheet opened again was free while B ran and «Borrar» got in. Now a
+  // write that lands lets go only its own hold.
+  it('ronda 3 (H1) — A aterriza mientras B (hoja reabierta) corre: cierra la hoja, B sigue reteniendo; la papelera no entra', async () => {
+    mockStored = {...STORED};
+    const order = trackOrder();
+    const r = await openNoteSheet();
+    hangTheDisk();
+
+    await type(r, 'A');
+    await pressSave(r);
+    await advance(500);
+    await closeWithX(r);
+    await reopen(r);
+    await type(r, 'B');
+    await pressSave(r);
+    expect(saveLabel(r).props.children).toBe(t.notes.saving);
+    await advance(2600);
+    // A is back: the sheet closes; opened again, B still holds it.
+    expect(noteModal(r)).toBeUndefined();
+    await reopen(r);
+    expect(saveLabel(r).props.children).toBe(t.notes.saving);
+    expect(stateOf(deleteButton(r))).toEqual({disabled: true});
+    expect(input(r).props.editable).toBe(false);
+    await pressDelete(r);
+    await finish();
+
+    expect({
+      orden: order,
+      fila: storedNote(),
+      errores: toasts().error.mock.calls,
+    }).toEqual({
+      orden: ['update A', 'queueWrite A', 'update B', 'queueWrite B'],
+      fila: 'B',
+      errores: [],
+    });
+    expect(mockRemoveNote).not.toHaveBeenCalled();
+    r.unmount();
+  });
+
+  // rev1 of S213, H3 (its probe S1): the hold is a token. A FAILS after its
+  // wait while B (the sheet opened again) runs: A lets go only its own hold,
+  // B still holds the sheet.
+  it('ronda 3 (H3) — A falla tras la espera mientras B (hoja reabierta) corre: B sigue reteniendo', async () => {
+    mockStored = {...STORED};
+    mockUpdateNote.mockImplementation(async (_id: string, text: string) => {
+      if (text === 'A') throw new Error('disco A');
+      mockWritten.push(text);
+      if (mockStored) mockStored = {...mockStored, note: text};
+    });
+    const r = await openNoteSheet();
+    hangTheDisk();
+
+    await type(r, 'A');
+    await pressSave(r);
+    await advance(500);
+    await closeWithX(r);
+    await reopen(r);
+    await type(r, 'B');
+    await pressSave(r);
+    expect(saveLabel(r).props.children).toBe(t.notes.saving);
+    await advance(2600);
+    expect(toasts().error.mock.calls).toEqual([[t.notes.saveError]]);
+    expect(mockWritten).toEqual([]);
+    expect(noteModal(r)).toBeDefined();
+    expect(saveLabel(r).props.children).toBe(t.notes.saving);
+    expect(stateOf(saveLabel(r))).toEqual({disabled: true, busy: true});
+    await finish();
+
+    expect(mockWritten).toEqual(['B']);
+    r.unmount();
+  });
+
+  // rev1 of S213, H4 (its probe S6): two taps in the same frame, before the
+  // sheet draws the hold. The ref answers them, not the state (still the
+  // last render's): one writes, the other is told to wait.
+  it('ronda 3 (H4) — dos «Guardar» en el mismo cuadro: uno escribe, el otro recibe «espera»', async () => {
+    mockStored = {...STORED};
+    const r = await openNoteSheet();
+    hangTheDisk();
+
+    await type(r, 'A');
+    const props = r.UNSAFE_getByType(NoteEditorModal).props as {
+      onSave: () => void;
+    };
+    await act(async () => {
+      props.onSave();
+      props.onSave();
+    });
+    await settle();
+    expect(toasts().info.mock.calls).toEqual([[t.notes.busyWait]]);
+    await finish();
+
+    expect(mockWritten).toEqual(['A']);
+    r.unmount();
+  });
+
   it('control: con el disco sano, dos guardados seguidos (la hoja reabierta): se escriben los dos', async () => {
     mockStored = {...STORED};
     const r = await openNoteSheet();

@@ -436,6 +436,16 @@ describe('R9-843 — la nota del lector, con el disco colgado', () => {
 
     await advance(1000);
     // The user opens the sheet of the same note again, and saves once more.
+    // Since rev1 of S213 (H1) the first, landing, lets go only its own hold:
+    // the sheet opened again is still held by the second («Guardando…»);
+    // the X lets it go (the path the orchestrator left open), and the third
+    // save is made in the sheet opened once more, still at 4 s.
+    await reopen();
+    expect(noteModal(r)).toBeDefined();
+    expect(r.queryByText(t.notes.saving)).not.toBeNull();
+    fireEvent.press(r.getByLabelText(t.close));
+    await settle(5);
+    expect(noteModal(r)).toBeUndefined();
     await reopen();
     expect(noteModal(r)).toBeDefined();
     await save('toque3');
