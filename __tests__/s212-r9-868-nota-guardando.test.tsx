@@ -784,7 +784,7 @@ describe('R9-867 (notas), R9-868, R9-876 — la hoja de la nota del lector, rete
   // «Guardar» B (held). A lands: it closed the sheet AND let go B's hold, so
   // the sheet opened again was free while B ran and «Borrar» got in. Now a
   // write that lands lets go only its own hold.
-  it('ronda 3 (H1) — A aterriza mientras B (hoja reabierta) corre: cierra la hoja, B sigue reteniendo; la papelera no entra', async () => {
+  it('ronda 3 (H1) — A aterriza mientras B (hoja reabierta) corre: la hoja sigue abierta, B sigue reteniendo; la papelera no entra', async () => {
     mockStored = {...STORED};
     const order = trackOrder();
     const r = await openNoteSheet();
@@ -799,9 +799,9 @@ describe('R9-867 (notas), R9-868, R9-876 — la hoja de la nota del lector, rete
     await pressSave(r);
     expect(saveLabel(r).props.children).toBe(t.notes.saving);
     await advance(2600);
-    // A is back: the sheet closes; opened again, B still holds it.
-    expect(noteModal(r)).toBeUndefined();
-    await reopen(r);
+    // A is back: the sheet B runs in stays open (R9-901, S215: it closed
+    // it), and B still holds it.
+    expect(noteModal(r)).toBeDefined();
     expect(saveLabel(r).props.children).toBe(t.notes.saving);
     expect(stateOf(deleteButton(r))).toEqual({disabled: true});
     expect(input(r).props.editable).toBe(false);

@@ -1306,9 +1306,10 @@ export default function VerseReadingScreen() {
   // (`busyLabel`; else the draft typed or carried meanwhile was lost), the
   // label says «Eliminando…» for a delete, and the hold is let go when the
   // write ends (done or failed) and when the X or the back close the sheet.
-  // A write that lands closes the sheet but lets go only its OWN hold
-  // (rev1, S213 H1): a save tapped in the sheet opened again keeps holding
-  // it. Left open on purpose (the orchestrator):
+  // A write that lands lets go only its OWN hold (rev1, S213 H1): a save
+  // tapped in the sheet opened again keeps holding it. A save that lands
+  // closes the sheet only while it still holds it (R9-901, S215); a delete
+  // that lands still closes it. Left open on purpose (the orchestrator):
   // «Borrar», the X, the sheet again and «Guardar» runs, and shows the save
   // error of the missing row; it says so, it is not lost with no word.
   function holdNoteSheet(kind: 'save' | 'delete'): object | null {
@@ -1433,9 +1434,16 @@ export default function VerseReadingScreen() {
         );
       }
 
+      // R9-901 — close and empty the sheet only while it is still the one
+      // this save was tapped in (it still holds it). The X lets go of the
+      // hold: a sheet opened again since then, with a draft typed or a save
+      // of its own running, was closed and emptied when this save landed.
+      const ownSheet = noteWriteRef.current === hold;
       releaseNoteSheet(hold);
-      setNoteModalVisible(false);
-      setNoteText('');
+      if (ownSheet) {
+        setNoteModalVisible(false);
+        setNoteText('');
+      }
       toast.success(t.notes.saved);
     } catch (err) {
       logger.error('Error saving note', err as Error, {
