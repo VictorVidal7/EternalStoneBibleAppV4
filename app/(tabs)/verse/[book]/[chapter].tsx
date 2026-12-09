@@ -405,6 +405,8 @@ export default function VerseReadingScreen() {
   // the real value once `onLayout` has actually fired.
   const selectionBarHeightRef = useRef(0);
   const [noteModalVisible, setNoteModalVisible] = useState(false);
+  // The last note save asked (verse and text) while it runs, R9-868.
+  const lastNoteSaveRef = useRef<string | null>(null);
   const [imageModalVisible, setImageModalVisible] = useState(false);
   const [crossRefsVisible, setCrossRefsVisible] = useState(false);
   const [crossRefsVerse, setCrossRefsVerse] = useState<number | null>(null);
@@ -1267,6 +1269,15 @@ export default function VerseReadingScreen() {
 
   async function saveNote() {
     if (!selectedVerseForNote || !noteText.trim()) return;
+    // R9-868 — with a slow disk the sheet stays open during `intend` (up to
+    // 3 s): a second «Guardar» of the SAME text on the same verse, while the
+    // last save asked is that one and still runs, is dropped (it wrote the
+    // note twice; a new note, two `addNote`). Any other save goes on at the
+    // tap, as before: its `intend` keeps the order of the taps (R9-843; a
+    // save made to wait would land after a «Borrar» tapped meanwhile).
+    const saveKey = `${selectedVerseForNote.book}/${selectedVerseForNote.chapter}/${selectedVerseForNote.verse}/${noteText.trim()}`;
+    if (lastNoteSaveRef.current === saveKey) return;
+    lastNoteSaveRef.current = saveKey;
 
     haptics.tap();
 
@@ -1340,6 +1351,8 @@ export default function VerseReadingScreen() {
         action: 'saveNote',
       });
       toast.error(t.notes.saveError);
+    } finally {
+      if (lastNoteSaveRef.current === saveKey) lastNoteSaveRef.current = null;
     }
   }
 
@@ -1739,20 +1752,24 @@ export default function VerseReadingScreen() {
   // R9-852 — the ask of a version re-sync is the switch, not the landing of
   // the reader's own text in the new version (the re-sync waits for it):
   // a 'background' during that first load drops the deferred play too.
-  // Single use: the pass where the reader lands takes it or clears it.
+  // R9-859 — or the chapter change that loads the new version (switched in
+  // 14, where nothing re-syncs, then back to the engine's 16): the latest of
+  // the two is the ask. Not at mount. Single use: the pass where the reader
+  // lands takes it or clears it.
   const versionSwitchAskRef = useRef<{
-    versionId: string;
+    key: string;
     askedAt: number;
   } | null>(null);
-  const lastSelectedVersionRef = useRef(selectedVersion.id);
+  const readerAskKey = `${displayedLocation?.bookId}/${chapterNum}/${selectedVersion.id}`;
+  const lastReaderAskKeyRef = useRef(readerAskKey);
   useEffect(() => {
-    if (lastSelectedVersionRef.current === selectedVersion.id) return;
-    lastSelectedVersionRef.current = selectedVersion.id;
+    if (lastReaderAskKeyRef.current === readerAskKey) return;
+    lastReaderAskKeyRef.current = readerAskKey;
     versionSwitchAskRef.current = {
-      versionId: selectedVersion.id,
+      key: readerAskKey,
       askedAt: backgroundCountRef.current,
     };
-  }, [selectedVersion.id]);
+  }, [readerAskKey]);
   const deferPlay = useCallback(
     (queue: AudioVerse[], askedAt = backgroundCountRef.current) => {
       if (deferredPlayRef.current) clearTimeout(deferredPlayRef.current);
@@ -1820,13 +1837,14 @@ export default function VerseReadingScreen() {
       relocatedLandingRef.current === displayKey &&
       versesVersionId === selectedVersion.id;
     if (readerLanded) relocatedLandingRef.current = null;
-    // R9-852 — the switch's ask, only in this pass (a re-sync later, e.g. on
-    // an auto-advance into this chapter, counts from its own pass).
+    // R9-852 / R9-859 — the ask of the switch or the chapter change, only in
+    // this pass (a re-sync later, e.g. on an auto-advance into this chapter,
+    // counts from its own pass).
     let switchAskedAt: number | undefined;
     if (readerLanded) {
       const ask = versionSwitchAskRef.current;
       versionSwitchAskRef.current = null;
-      if (ask?.versionId === selectedVersion.id) switchAskedAt = ask.askedAt;
+      if (ask?.key === displayKey) switchAskedAt = ask.askedAt;
     }
     // The engine on the OTHER chapter of a relocated verse counts as this
     // chapter (R9-772, back again): after RVR1960 16:25 → WEB it holds WEB
@@ -1929,7 +1947,8 @@ export default function VerseReadingScreen() {
       const versionId = selectedVersion.id;
       // R9-850 — counted before the OTHER chapter loads, not when it lands:
       // a 'background' during that load drops the deferred play (R9-845).
-      // From the switch itself when this pass is its landing (R9-852).
+      // From the switch or the chapter change itself when this pass is its
+      // landing (R9-852, R9-859).
       const askedAt = switchAskedAt ?? backgroundCountRef.current;
       void loadRelocatedAudio(bookId, moved, versionId).then(target => {
         if (audioVersionResyncRef.current !== syncKey) return;
