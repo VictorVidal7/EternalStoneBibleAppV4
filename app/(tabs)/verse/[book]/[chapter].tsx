@@ -413,6 +413,9 @@ export default function VerseReadingScreen() {
   const [noteWriting, setNoteWriting] = useState<'save' | 'delete' | null>(
     null,
   );
+  // R9-890 — the new notes being added right now, by their verse's id: a
+  // promise that settles once that save is over (see `saveNote`).
+  const newNoteAddRef = useRef(new Map<string, Promise<void>>());
   const [imageModalVisible, setImageModalVisible] = useState(false);
   const [crossRefsVisible, setCrossRefsVisible] = useState(false);
   const [crossRefsVerse, setCrossRefsVerse] = useState<number | null>(null);
@@ -437,6 +440,26 @@ export default function VerseReadingScreen() {
         : null,
     [collectionVerseId, favorites],
   );
+  // R9-889 — once the sheet was shown, its favorite leaving the list (a
+  // delete that landed while it was open: the heart's slow-disk wait,
+  // another screen, another device) hid it but kept `collectionVerseId`:
+  // when the verse became a favorite again, the sheet opened by itself.
+  // Clear the target then. Only after it was shown for that verse: before,
+  // the favorite may still be on its way (created on demand). Adjusted
+  // while rendering, as R9-875 does in the Favorites tab.
+  const [collectionShownFor, setCollectionShownFor] = useState<string | null>(
+    null,
+  );
+  if (collectionVerseId === null) {
+    if (collectionShownFor !== null) setCollectionShownFor(null);
+  } else if (collectionFavoriteId !== null) {
+    if (collectionShownFor !== collectionVerseId) {
+      setCollectionShownFor(collectionVerseId);
+    }
+  } else if (collectionShownFor === collectionVerseId) {
+    setCollectionVerseId(null);
+    setCollectionShownFor(null);
+  }
   // Selection-toolbar overflow ("Más"): study-mode actions that don't
   // need to live in the top-level 4×2 grid.
   const [showOverflow, setShowOverflow] = useState(false);
@@ -1316,12 +1339,41 @@ export default function VerseReadingScreen() {
 
     haptics.tap();
 
+    // R9-890 — this save's mark while it adds a new note, and its settler.
+    let adding: Promise<void> | null = null;
+    let addingId = '';
+    let addingOver = () => {};
     try {
-      const existingNote = await bibleDB.getNoteForVerse(
+      // The id `addNote` gives the row is the verse's (R9-51).
+      const noteId = verseNoteId(
+        canonicalBookName(selectedVerseForNote.book),
+        selectedVerseForNote.chapter,
+        selectedVerseForNote.verse,
+      );
+      let existingNote = await bibleDB.getNoteForVerse(
         selectedVerseForNote.book,
         selectedVerseForNote.chapter,
         selectedVerseForNote.verse,
       );
+      // R9-890 — a new note by the path of the X: «Guardar», the X, the
+      // sheet again and «Guardar» during the wait read the table before the
+      // first add landed, and added again (refused by the key on a device:
+      // the second text was lost, with the error). With no row while a new
+      // note of this verse is being added, wait for that save and read
+      // again: the row it left is updated. Only then: saves are not queued
+      // in general (R9-868, S212: that put a write after the tombstone).
+      // Looked up again after each read: when that add failed, another
+      // waiting save may have started its own.
+      while (!existingNote) {
+        const inFlight = newNoteAddRef.current.get(noteId);
+        if (!inFlight) break;
+        await inFlight;
+        existingNote = await bibleDB.getNoteForVerse(
+          selectedVerseForNote.book,
+          selectedVerseForNote.chapter,
+          selectedVerseForNote.verse,
+        );
+      }
 
       let savedNoteId: string | null = null;
       let savedNote: typeof existingNote = null;
@@ -1352,12 +1404,16 @@ export default function VerseReadingScreen() {
           version: selectedVerseForNote.version ?? null,
           verseEnd: selectedVerseForNote.verseEnd ?? null,
         };
+        // R9-890 — marked before the intention: a save of this verse that
+        // finds no row meanwhile waits until this one is over.
+        adding = new Promise<void>(resolve => {
+          addingOver = resolve;
+        });
+        addingId = noteId;
+        newNoteAddRef.current.set(noteId, adding);
         // R9-205 — see `SyncEngine.intend`. The id `addNote` gives the row
         // is the verse's (R9-51), so it is known before the write.
-        await getSyncEngine()?.intend(
-          'notes',
-          verseNoteId(noteToAdd.book, noteToAdd.chapter, noteToAdd.verse),
-        );
+        await getSyncEngine()?.intend('notes', noteId);
         savedNoteId = await bibleDB.addNote(noteToAdd);
         savedNote = {id: savedNoteId, ...noteToAdd};
         // First-note / notes_50 used to unlock only on the NEXT reading event
@@ -1389,6 +1445,14 @@ export default function VerseReadingScreen() {
       toast.error(t.notes.saveError);
     } finally {
       releaseNoteSheet(hold);
+      // R9-890 — over (landed, its write queued, or failed): a save waiting
+      // on it reads the table again.
+      if (adding) {
+        if (newNoteAddRef.current.get(addingId) === adding) {
+          newNoteAddRef.current.delete(addingId);
+        }
+        addingOver();
+      }
     }
   }
 
