@@ -127,24 +127,64 @@ export class HighlightService {
    * Returns the updated highlight so the caller can hand the exact same
    * entity — with the `updated_at` this method actually wrote, not a second
    * `Date.now()` — straight to `queueWrite`.
+   *
+   * R9-891 — the gallery's edit runs in the verse's step (`inVerseTurn`), as
+   * the reader's taps do, and hands what it wrote to `queue` inside it. It
+   * read the row before `intend`, whose turn may wait for an earlier tap of
+   * the verse in the reader, and queued after it was back, outside the
+   * chain: what it did not set (the colour) came from the row before that
+   * tap, and went up with this call's clock over the reader's newer one
+   * (the store kept the reader's colour, the cloud the old one, with the
+   * same clock, for good); after a ✕ tapped first, the UPDATE found no row
+   * and the payload revived the highlight in the cloud only; and a reader's
+   * step could queue between this one's read and its `queueWrite`. Now
+   * `intend` is asked at the call and the place taken at the call; the row
+   * is read in the step, once the earlier steps of the verse are done and
+   * the turn is back: what the call did not set comes from that row, and
+   * with none it rejects, as before. An UPDATE that changed no row (a delete
+   * outside the chain, the sync adapter's, ran in between) rejects too: its
+   * payload would revive the highlight in the cloud only. The row is not
+   * read again after the UPDATE: that read answered after a delete outside
+   * the chain had queued, and the edit queued after the tombstone (measured
+   * with `s211-r9-843-orden-toques`). There is no deadline, as in every step
+   * of the chain: a statement of an earlier step that never comes back
+   * holds this one too.
    */
-  async updateHighlight(
+  updateHighlight(
     verseId: string,
     updates: {
       color?: HighlightColor;
       category?: HighlightCategory | null;
       note?: string | null;
     },
+    queue?: (saved: Highlight) => void,
+  ): Promise<Highlight> {
+    // R9-205 — see `SyncEngine.intend`. R9-866 — the clock is taken once it
+    // is back: taken at the call, an edit that waited for its turn (R9-843)
+    // went up with a clock older than the delete before it. A turn that
+    // rejects early: see `setHighlightColor`.
+    const turn = getSyncEngine()?.intend('highlights', verseId);
+    void turn?.catch(() => undefined);
+    return this.inVerseTurn(verseId, async () => {
+      await turn;
+      return this.updateInTurn(verseId, updates, queue);
+    });
+  }
+
+  /** R9-891 — the step of `updateHighlight`, in the verse's turn. */
+  private async updateInTurn(
+    verseId: string,
+    updates: {
+      color?: HighlightColor;
+      category?: HighlightCategory | null;
+      note?: string | null;
+    },
+    queue?: (saved: Highlight) => void,
   ): Promise<Highlight> {
     const existing = await this.getHighlightByVerse(verseId);
     if (!existing) {
       throw new Error(`Highlight not found for verse: ${verseId}`);
     }
-
-    // R9-205 — see `SyncEngine.intend`. R9-866 — the clock is taken once it
-    // is back: taken at the call, an edit that waited for its turn (R9-843)
-    // went up with a clock older than the delete before it.
-    await getSyncEngine()?.intend('highlights', verseId);
     const now = Date.now();
     const fields: string[] = [];
     const values: any[] = [];
@@ -168,9 +208,12 @@ export class HighlightService {
     const sql = `UPDATE highlights SET ${fields.join(', ')} WHERE verse_id = ?`;
     values.push(verseId);
 
-    await this.db.executeSql(sql, values);
+    const result = await this.db.executeSql(sql, values);
+    if ((result as {changes?: number} | undefined)?.changes === 0) {
+      throw new Error(`Highlight not found for verse: ${verseId}`);
+    }
 
-    return {
+    const saved: Highlight = {
       ...existing,
       color: updates.color ?? existing.color,
       category:
@@ -181,12 +224,14 @@ export class HighlightService {
         updates.note === undefined ? existing.note : updates.note || undefined,
       updatedAt: now,
     };
+    queue?.(saved);
+    return saved;
   }
 
   /**
    * R9-866 (round 2) — the step of each verse that is not done yet (see
    * `inVerseTurn`). Only the reader's taps go through it: `setHighlightColor`
-   * and `clearHighlight`.
+   * and `clearHighlight`; and the gallery's edit, `updateHighlight` (R9-891).
    */
   private verseTurns = new Map<string, Promise<void>>();
 
