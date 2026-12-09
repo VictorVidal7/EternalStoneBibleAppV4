@@ -944,6 +944,9 @@ describe('R9-899 — a Save of the gallery that rejects takes its intention back
     await until(INTENT_TIMEOUT_MS + 200);
     // CONTROL: the edit rejected.
     expect(res).toEqual([`rechaza: Highlight not found for verse: ${VID}`]);
+    // R9-880 — the tombstone was applied over the write still announced
+    // (`copied`); taken back, the mark goes with it (revG #2).
+    expect(copiedHere()).toBe(false);
     await svc.setHighlightColor(VID, 'John', 3, 1, HighlightColor.GREEN, queue);
     await settle();
     await until(2 * INTENT_TIMEOUT_MS + 400);
@@ -1010,6 +1013,25 @@ describe('R9-899 — the withdraw takes back only the write of its own call', ()
     expect(pendingHere()).toBe(1);
     own.withdraw();
     expect(pendingHere()).toBe(0);
+  });
+
+  it('a Save that did write takes nothing back: another write of the doc stays announced', async () => {
+    // revG #1 — the withdraw is only for an edit that wrote nothing; one
+    // whose UPDATE changed the row is the write its intention announced.
+    const svc = require('@context/ServicesContext').useServices()
+      .highlightService;
+    const {buildHighlightRemotePayload} = jest.requireActual(
+      '../src/lib/sync/adapters/highlights',
+    );
+    const queue = (w: object) =>
+      engine.queueWrite('highlights', VID, buildHighlightRemotePayload(w));
+    await engine.intend('highlights', VID);
+    await settle(10);
+    // CONTROL: the other write is announced, not queued.
+    expect(pendingHere()).toBe(1);
+    await svc.updateHighlight(VID, {note: 'nota', category: null}, queue);
+    await settle(10);
+    expect(pendingHere()).toBe(1);
   });
 
   it('noted late (the first read of the intentions hangs past the deadline), taken back before: nothing stays announced', async () => {
