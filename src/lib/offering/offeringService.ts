@@ -165,6 +165,8 @@ export function __resetForTests(): void {
   logInsOut = 0;
   answeredUid = null;
   linkInFlight = null;
+  startLinkDecided = null;
+  decideStartLink = null;
   linkAnswersApplied = 0;
   startedAnonymous = null;
   startedAnonymousSaid = false;
@@ -315,6 +317,16 @@ function customerAskedOn(Purchases: PurchasesStatic): () => string | null {
  * logIn asked (startedAnonymousInTime).
  */
 let linkInFlight: {uid: string; done: Promise<boolean>} | null = null;
+/**
+ * R9-888 — set while initialize() runs its first read (and the pending
+ * retry) after configuring the SDK: an account that came before configure
+ * has no link in flight yet, and a purchase or a restore tapped then went
+ * to the store on the customer the SDK was on (another account's).
+ * settleSessionLink waits for it; it settles when the start link is in
+ * flight or decided, or initialize() ends.
+ */
+let startLinkDecided: Promise<void> | null = null;
+let decideStartLink: (() => void) | null = null;
 /**
  * revM2 (variante) — the account whose linkUser asked no logIn because the
  * read before it failed (R9-809), or, R9-835, because the SDK did not say in
@@ -664,6 +676,12 @@ export async function initialize(): Promise<void> {
     });
     Purchases.configure({apiKey});
     configured = true;
+    // R9-888 — from here a purchase or a restore can be tapped (the sheet
+    // only looks at `configured`), but the start link of the account in
+    // session is not in flight until linkSessionAccountAtStart below.
+    startLinkDecided = new Promise<void>(res => {
+      decideStartLink = res;
+    });
     // R9-135 (rama N) — asked once, never waited for here; a synchronous
     // throw must not skip the listener and the first read below.
     try {
@@ -720,13 +738,26 @@ export async function initialize(): Promise<void> {
     if ((await readPendingLinkOnce()) !== null) {
       await retryPendingLink(Purchases);
     }
-    await linkSessionAccountAtStart(Purchases);
+    // R9-888 — its link is in flight from this turn (or it decided there
+    // is none): what waited for the decision can now wait for that link.
+    const atStart = linkSessionAccountAtStart(Purchases);
+    endStartLinkWait();
+    await atStart;
   } catch (err) {
     logger.error('offeringService: initialize failed', err as Error, {
       component: 'offeringService',
       action: 'initialize',
     });
+  } finally {
+    endStartLinkWait();
   }
+}
+
+/** R9-888 — releases what waits for initialize()'s start link. */
+function endStartLinkWait(): void {
+  decideStartLink?.();
+  decideStartLink = null;
+  startLinkDecided = null;
 }
 
 /** Whether Play Billing is actually usable right now (false on a sideloaded APK). */
@@ -1018,7 +1049,11 @@ async function keepAsLinkInFlight(
  * already asked for, and retries only what notePendingLink noted. So a logIn
  * that failed on a `$RCAnonymousID` (never noted) is not retried here and
  * stops only the call that waited for it; with nothing in flight and nothing
- * pending this is `true` without asking anything. A purchase then asks it
+ * pending this is `true` without asking anything, except (R9-888) while
+ * initialize() has not decided the start link of an account in session that
+ * came before configure: then it asks getAppUserID() and, unless the SDK
+ * names that account or a `$RCAnonymousID` before the decision, waits for
+ * it inside the deadline. A purchase then asks it
  * again, after this, only when that account's linkUser, or P1 (R9-834,
  * R9-857), left the notice of a failed read (unreadLinkUid,
  * retryUnreadLink); a restore does not.
@@ -1034,6 +1069,51 @@ async function settleSessionLink(
   // waiting for initialize() (its getCustomerInfo() can still be out).
   await readPendingLinkOnce();
   if (signal.aborted) return false;
+  // R9-888 — an account in session that came before configure has no link
+  // in flight until initialize()'s first read (no deadline) is done: a
+  // purchase or a restore asked meanwhile went to the store on the customer
+  // the SDK was on: another account's. So, unless the SDK says it is on
+  // that account already (P1 asks nothing then either) or on a
+  // `$RCAnonymousID` (revD's row 4: B2, decided by Victor on 2026-12-02),
+  // wait for initialize() to decide the start link, inside the caller's
+  // deadline. An answer that is not an id (V1) waits too. Not when its
+  // logIn was already asked (a linkUser after configure) or its own pending
+  // link is retried below.
+  if (
+    startLinkDecided !== null &&
+    sessionUid !== null &&
+    requestedUid !== sessionUid &&
+    pendingUid !== sessionUid
+  ) {
+    const uid = sessionUid;
+    const decided = startLinkDecided;
+    const said = (async () => {
+      try {
+        const sdkUid = await Purchases.getAppUserID?.();
+        return (
+          typeof sdkUid === 'string' &&
+          (sdkUid === uid || sdkUid.startsWith(ANONYMOUS_ID_PREFIX))
+        );
+      } catch {
+        return false;
+      }
+    })();
+    // R9-888 (round 2, revM's H2) — the question races the decision: once
+    // initialize() has decided the start link, this goes on as before
+    // (waiting below for the link in flight), however long the SDK takes
+    // to answer.
+    const first = await Promise.race([
+      said.then(onIt => (onIt ? 'onIt' : 'notOnIt')),
+      decided.then(() => 'decided' as const),
+    ]);
+    if (signal.aborted) return false;
+    const noWait =
+      first === 'decided' || (first === 'onIt' && sessionUid === uid);
+    if (!noWait && startLinkDecided !== null) {
+      await startLinkDecided;
+      if (signal.aborted) return false;
+    }
+  }
   let failedUid: string | null = null;
   while (linkInFlight !== null && linkInFlight.uid === sessionUid) {
     const {uid, done} = linkInFlight;
