@@ -842,150 +842,207 @@ describe('R9-877 — el rescate sin marca al encolar: la copia editada, entregad
    * escritura sin sesión de OTRO doc espera la lectura del dueño, retenida:
    * la entrada rescatada de `doc-c` espera detrás, sin marca al encolar y
    * con `madeOver` = N2 (el `before` de la intención). Pasa el plazo de
-   * `resolveIntents`: el listener engancha sin ella, y la caché entrega N2
-   * otra vez; por LWW (N2 más nuevo que E) se aplica sobre la fila E, y su
-   * marca es ahora la de N2, vista. Recién entonces vuelve la lectura del
-   * dueño y la entrada pide entrar.
+   * `resolveIntents`: el listener engancha sin ella, y la caché entrega lo
+   * que hay en la nube: N2 otra vez o, con `N3`, otra copia del otro escrita
+   * mientras este aparato estaba apagado. Las dos son más nuevas que E: por
+   * LWW se aplican sobre la fila E, y la marca del doc es ahora la suya,
+   * vista. Recién entonces vuelve la lectura del dueño y la entrada pide
+   * entrar.
    */
-  it.each([
-    ['la lectura de las marcas falla', 'falla' as const],
-    ['las marcas del disco no son JSON', 'noJson' as const],
-  ])(
-    '%s: la entrada entra con el reloj de N2 y E sube (no es una copia más nueva que llegó mientras esperaba)',
-    async (_nombre, sinMarca) => {
-      const uid = `uid-877-${sinMarca}`;
-      const N0 = {value: 'N0', updatedAt: T0 - 10 * 60_000};
-      await cuenta(uid, N0);
-      const p1 = proceso(new Map([['doc-c', N0]]));
-      await p1.engine.start(uid);
-      await settle();
-      ahora = T0 + PATCH;
-      const N2 = {value: 'N2', updatedAt: ahora + 125_000};
-      write(uid, N2);
-      await settle();
-      // CONTROL: N2 bajó y se aplicó, y su marca está en el disco.
-      expect(rel(p1.localStore.get('doc-c'))).toBe(rel(N2));
-      expect(
-        Object.values(
-          JSON.parse((await AsyncStorage.getItem(clavesDeMarcas(uid)))!)
-            .theirs as Record<string, number>,
-        ),
-      ).toEqual([N2.updatedAt]);
-      red(false);
-      await settle();
-      ahora += 5_000;
-      const E = {value: 'E', updatedAt: ahora};
-      const disco = elDisco();
-      await p1.engine.intend('test', 'doc-c', false);
-      p1.localStore.set('doc-c', E);
-      disco.muere();
-      p1.engine.queueWrite('test', 'doc-c', E);
-      await settle();
-      p1.engine.stop();
-      await settle();
-      disco.revive();
-      // CONTROL: la cola no llegó al disco; la intención sí, sobre N2.
-      expect(await docEnDisco()).toEqual([]);
-      expect(
-        JSON.parse((await AsyncStorage.getItem(INTENTS_STORAGE_KEY))!).map(
-          (i: {id: string; before: unknown}) => [i.id, i.before],
-        ),
-      ).toEqual([['doc-c', N2.updatedAt]]);
+  async function elRescateSinMarca(
+    sinMarca: 'falla' | 'noJson',
+    serie: string,
+    conN3: boolean,
+  ) {
+    const uid = `uid-877-${serie}-${sinMarca}`;
+    const N0 = {value: 'N0', updatedAt: T0 - 10 * 60_000};
+    await cuenta(uid, N0);
+    const p1 = proceso(new Map([['doc-c', N0]]));
+    await p1.engine.start(uid);
+    await settle();
+    ahora = T0 + PATCH;
+    const N2 = {value: 'N2', updatedAt: ahora + 125_000};
+    write(uid, N2);
+    await settle();
+    // CONTROL: N2 bajó y se aplicó, y su marca está en el disco.
+    expect(rel(p1.localStore.get('doc-c'))).toBe(rel(N2));
+    expect(
+      Object.values(
+        JSON.parse((await AsyncStorage.getItem(clavesDeMarcas(uid)))!)
+          .theirs as Record<string, number>,
+      ),
+    ).toEqual([N2.updatedAt]);
+    red(false);
+    await settle();
+    ahora += 5_000;
+    const E = {value: 'E', updatedAt: ahora};
+    const disco = elDisco();
+    await p1.engine.intend('test', 'doc-c', false);
+    p1.localStore.set('doc-c', E);
+    disco.muere();
+    p1.engine.queueWrite('test', 'doc-c', E);
+    await settle();
+    p1.engine.stop();
+    await settle();
+    disco.revive();
+    // CONTROL: la cola no llegó al disco; la intención sí, sobre N2.
+    expect(await docEnDisco()).toEqual([]);
+    expect(
+      JSON.parse((await AsyncStorage.getItem(INTENTS_STORAGE_KEY))!).map(
+        (i: {id: string; before: unknown}) => [i.id, i.before],
+      ),
+    ).toEqual([['doc-c', N2.updatedAt]]);
 
-      ahora += 60_000;
-      if (sinMarca === 'noJson') {
-        await AsyncStorage.setItem(clavesDeMarcas(uid), '{no es json');
-      }
-      const p2 = proceso(new Map(p1.localStore));
-      const dueno = retenerAlDueno();
-      const conDueno = store.getItem.getMockImplementation()!;
-      let lecturasDeMarcas = 0;
-      store.getItem.mockImplementation(
-        async (key: string, ...rest: unknown[]) => {
-          if (key === clavesDeMarcas(uid)) {
-            lecturasDeMarcas += 1;
-            if (sinMarca === 'falla') throw new Error('marcas ilegibles');
-          }
-          return (conDueno as (...a: unknown[]) => unknown)(key, ...rest);
-        },
-      );
-      try {
-        p2.engine.queueWrite('test', 'otro', {value: 'X', updatedAt: ahora});
-        await settle();
-        const antes = enganches(uid);
-        // Un arranque en frío: la caché del SDK entrega N2 otra vez.
-        mockAttachFromCache = true;
-        jest.useFakeTimers({
-          doNotFake: ['Date', 'setImmediate', 'nextTick', 'queueMicrotask'],
-        });
-        const arranque = p2.engine.start(uid);
-        await settle();
-        // Con la lectura del dueño en vuelo: la entrada espera, el listener
-        // también (R9-853).
-        const conLaLecturaEnVuelo = {
-          enganches: enganches(uid) - antes,
-          cola: p2.engine.__getQueueForTests().map(q => q.id),
-        };
-        jest.advanceTimersByTime(START_READ_TIMEOUT_MS);
-        await settle();
-        // Pasado el plazo: el listener engancha sin la entrada, y la caché
-        // entrega N2, que por LWW pisa la fila E.
-        const trasElPlazo = {
-          enganches: enganches(uid) - antes,
-          cola: p2.engine.__getQueueForTests().map(q => q.id),
-          local: rel(p2.localStore.get('doc-c')),
-        };
-        jest.advanceTimersByTime(START_RETRY_BASE_DELAY_MS);
-        await settle();
-        await arranque;
-        dueno.soltar();
-        await settle();
-        // La fila no se mira desde aquí: pasado el plazo queda en N2 con E en
-        // la nube (el residuo de R9-853, «como la base»); no es de esta guarda.
-        const sinFila = async () => {
-          const {local: _fila, ...resto} = await foto(uid, p2);
-          return resto;
-        };
-        const trasLaLectura = {
-          enDisco: await docEnDisco(),
-          ...(await sinFila()),
-        };
-        jest.useRealTimers();
-        await servidor(uid, p2);
-        expect({
+    // Con el aparato apagado, el otro escribe N3 (sin listener: solo la nube).
+    const N3 = {value: 'N3', updatedAt: N2.updatedAt + 10_000};
+    if (conN3) write(uid, N3);
+    ahora += 60_000;
+    if (sinMarca === 'noJson') {
+      await AsyncStorage.setItem(clavesDeMarcas(uid), '{no es json');
+    }
+    const p2 = proceso(new Map(p1.localStore));
+    const dueno = retenerAlDueno();
+    const conDueno = store.getItem.getMockImplementation()!;
+    let lecturasDeMarcas = 0;
+    store.getItem.mockImplementation(
+      async (key: string, ...rest: unknown[]) => {
+        if (key === clavesDeMarcas(uid)) {
+          lecturasDeMarcas += 1;
+          if (sinMarca === 'falla') throw new Error('marcas ilegibles');
+        }
+        return (conDueno as (...a: unknown[]) => unknown)(key, ...rest);
+      },
+    );
+    try {
+      p2.engine.queueWrite('test', 'otro', {value: 'X', updatedAt: ahora});
+      await settle();
+      const antes = enganches(uid);
+      // Un arranque en frío: la caché del SDK entrega la copia de la nube.
+      mockAttachFromCache = true;
+      jest.useFakeTimers({
+        doNotFake: ['Date', 'setImmediate', 'nextTick', 'queueMicrotask'],
+      });
+      const arranque = p2.engine.start(uid);
+      await settle();
+      // Con la lectura del dueño en vuelo: la entrada espera, el listener
+      // también (R9-853).
+      const conLaLecturaEnVuelo = {
+        enganches: enganches(uid) - antes,
+        cola: p2.engine.__getQueueForTests().map(q => q.id),
+      };
+      jest.advanceTimersByTime(START_READ_TIMEOUT_MS);
+      await settle();
+      // Pasado el plazo: el listener engancha sin la entrada, y la caché
+      // entrega su copia, que por LWW pisa la fila E.
+      const trasElPlazo = {
+        enganches: enganches(uid) - antes,
+        cola: p2.engine.__getQueueForTests().map(q => q.id),
+        local: rel(p2.localStore.get('doc-c')),
+      };
+      jest.advanceTimersByTime(START_RETRY_BASE_DELAY_MS);
+      await settle();
+      await arranque;
+      dueno.soltar();
+      await settle();
+      const trasLaLectura = {
+        enDisco: await docEnDisco(),
+        ...(await foto(uid, p2)),
+      };
+      jest.useRealTimers();
+      await servidor(uid, p2);
+      return {
+        uid,
+        N2,
+        N3,
+        E,
+        visto: {
           lecturasDeMarcas: lecturasDeMarcas > 0,
           conLaLecturaEnVuelo,
           trasElPlazo,
           trasLaLectura,
-          final: await sinFila(),
+          final: await foto(uid, p2),
           intencion: await AsyncStorage.getItem(INTENTS_STORAGE_KEY),
-        }).toEqual({
-          // CONTROL: el arranque fue a leer las marcas y no tomó ninguna.
-          lecturasDeMarcas: true,
-          conLaLecturaEnVuelo: {enganches: 0, cola: []},
-          // CONTROL: el caso. El listener enganchó sin la entrada, y N2,
-          // entregada otra vez, pisó la fila E por LWW: la marca del doc es
-          // ahora la de N2, vista, y N2 es más nueva que E. Pero N2 es la
-          // copia que E editó (`madeOver`), no una que llegó mientras E
-          // esperaba (R9-864).
-          trasElPlazo: {enganches: 1, cola: [], local: rel(N2)},
-          // La entrada entra, con el reloj de la copia editada. Sin la guarda
-          // `mark !== madeOver` se descartaba: `enDisco` vacío, y E perdida
-          // sin aviso (nube N2, nada sube).
-          trasLaLectura: {
-            enDisco: [[uid, rel(E), N2.updatedAt]],
-            conflictos: [],
-            subidas: [],
-            nube: rel(N2),
-          },
-          final: {conflictos: [], subidas: [rel(E)], nube: rel(E)},
-          intencion: null,
-        });
-      } finally {
-        jest.useRealTimers();
-        mockAttachFromCache = false;
-        dueno.restaurar();
-      }
+        },
+      };
+    } finally {
+      jest.useRealTimers();
+      mockAttachFromCache = false;
+      dueno.restaurar();
+    }
+  }
+
+  /** Sin la fila: pasado el plazo, con E en la cola, queda en N2 con E en la
+   *  nube (el residuo de R9-853, según `BUGS.md` «como la base»); no es de
+   *  esta guarda. */
+  const sinFila = <T extends {local: unknown}>({local: _fila, ...resto}: T) =>
+    resto;
+
+  it.each([
+    ['la lectura de las marcas falla', 'falla' as const],
+    ['las marcas del disco no son JSON', 'noJson' as const],
+  ])(
+    '%s: la caché entrega N2 (la copia editada): la entrada entra con el reloj de N2 y E sube',
+    async (_nombre, sinMarca) => {
+      const {uid, N2, E, visto} = await elRescateSinMarca(
+        sinMarca,
+        'n2',
+        false,
+      );
+      expect({
+        ...visto,
+        trasLaLectura: sinFila(visto.trasLaLectura),
+        final: sinFila(visto.final),
+      }).toEqual({
+        // CONTROL: el arranque fue a leer las marcas (falla, o no es JSON).
+        lecturasDeMarcas: true,
+        conLaLecturaEnVuelo: {enganches: 0, cola: []},
+        // CONTROL: el caso. El listener enganchó sin la entrada, y N2,
+        // entregada otra vez, pisó la fila E por LWW: la marca del doc es
+        // ahora la de N2, vista, y N2 es más nueva que E. Pero N2 es la copia
+        // que E editó (`madeOver`), no una que llegó mientras E esperaba
+        // (R9-864).
+        trasElPlazo: {enganches: 1, cola: [], local: rel(N2)},
+        // La entrada entra, con el reloj de la copia editada. Sin la guarda
+        // `mark !== madeOver` se descartaba: `enDisco` vacío, y E perdida sin
+        // aviso (nube N2, nada sube).
+        trasLaLectura: {
+          enDisco: [[uid, rel(E), N2.updatedAt]],
+          conflictos: [],
+          subidas: [],
+          nube: rel(N2),
+        },
+        final: {conflictos: [], subidas: [rel(E)], nube: rel(E)},
+        intencion: null,
+      });
+    },
+  );
+
+  // El otro lado de la guarda: `madeOver` exime solo a la copia editada. Otra
+  // copia, más nueva que E, aplicada mientras la entrada esperaba, la deja
+  // fuera, como a cualquier escritura que espera (R9-864).
+  it.each([
+    ['la lectura de las marcas falla', 'falla' as const],
+    ['las marcas del disco no son JSON', 'noJson' as const],
+  ])(
+    '%s: la caché entrega N3 (otra copia, más nueva que E): la entrada no entra, nada sube y la intención queda asentada',
+    async (_nombre, sinMarca) => {
+      const {N3, visto} = await elRescateSinMarca(sinMarca, 'n3', true);
+      expect(visto).toEqual({
+        lecturasDeMarcas: true,
+        conLaLecturaEnVuelo: {enganches: 0, cola: []},
+        trasElPlazo: {enganches: 1, cola: [], local: rel(N3)},
+        // Con una guarda que eximiera a todo rescate (`madeOver` definido),
+        // E entraba con el reloj de N3 y subía sobre ella.
+        trasLaLectura: {
+          enDisco: [],
+          conflictos: [],
+          local: rel(N3),
+          subidas: [],
+          nube: rel(N3),
+        },
+        final: {conflictos: [], local: rel(N3), subidas: [], nube: rel(N3)},
+        intencion: null,
+      });
     },
   );
 });
