@@ -1362,6 +1362,10 @@ export default function VerseReadingScreen() {
   async function deleteNote() {
     const target = editingNote;
     if (!target) return;
+    // R9-876 — a «Guardar» after this «Borrar» is a new ask, also with the
+    // same text: let the guard of R9-868 go, or that tap was dropped with no
+    // word (the base showed the save error of `updateNote` without the row).
+    lastNoteSaveRef.current = null;
     haptics.tap();
     try {
       // R9-205 — see `SyncEngine.intend`.

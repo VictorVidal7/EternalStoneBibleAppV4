@@ -661,4 +661,68 @@ describe('R9-868 — la hoja de la nota del lector, un guardado a la vez', () =>
     expect(noteModal(r)).toBeUndefined();
     r.unmount();
   });
+
+  // R9-876 (rev1 of S212, its N1) — «Guardar» A, «Borrar», «Guardar» A again
+  // during the wait: the guard of R9-868 dropped the third tap with no word
+  // (the same text, and A still the last save asked). The «Borrar» lets the
+  // guard go, so the third tap runs as in the base: its `updateNote` finds no
+  // row (the real one throws) and the sheet shows the save error. The note
+  // ends deleted, as before.
+  it('R9-876 — «A», «Borrar» y otra vez «A» durante la espera: el tercer toque avisa el error', async () => {
+    mockStored = {...STORED};
+    const order: string[] = [];
+    mockUpdateNote.mockImplementation(async (_id: string, text: string) => {
+      if (!mockStored) {
+        order.push(`update ${text} SIN FILA`);
+        throw new Error('updateNote: no note');
+      }
+      order.push(`update ${text}`);
+      mockWritten.push(text);
+      mockStored = {...mockStored, note: text};
+    });
+    mockRemoveNote.mockImplementation(async () => {
+      order.push('remove');
+      mockStored = null;
+    });
+    jest
+      .spyOn(engine, 'queueWrite')
+      .mockImplementation((_c: string, _id: string, p: unknown) => {
+        order.push(`queueWrite ${(p as {note?: string}).note}`);
+      });
+    jest.spyOn(engine, 'queueDelete').mockImplementation(() => {
+      order.push('queueDelete');
+    });
+    toastError().mockClear();
+    const r = await openNoteSheet();
+    hangTheDisk();
+
+    await type(r, 'A');
+    await pressSave(r);
+    await advance(1000);
+    fireEvent.press(r.getByLabelText(t.notes.deleteNote));
+    await settle();
+    fireEvent.press(r.getByText(t.delete));
+    await settle();
+    await advance(500);
+    expect(noteModal(r)).toBeDefined();
+    await pressSave(r);
+    await finish();
+
+    expect({
+      orden: order,
+      fila: storedNote(),
+      errores: toastError().mock.calls,
+    }).toEqual({
+      orden: [
+        'update A',
+        'queueWrite A',
+        'remove',
+        'queueDelete',
+        'update A SIN FILA',
+      ],
+      fila: undefined,
+      errores: [[t.notes.saveError]],
+    });
+    r.unmount();
+  });
 });
