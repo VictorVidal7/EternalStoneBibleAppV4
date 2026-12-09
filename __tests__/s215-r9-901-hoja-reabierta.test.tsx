@@ -704,4 +704,30 @@ describe('R9-901, round 2 (revL) — the sheet opened again and left untouched; 
     expect(toasts().error).not.toHaveBeenCalled();
     r.unmount();
   });
+
+  it('the delete that lands lets go only its own hold: «Borrar» waits, the X, the sheet again, «Guardar» B; the delete lands, B still holds the sheet', async () => {
+    storeNote(1, 'vieja');
+    const r = await openNoteSheet();
+    mockAddHold.held = true;
+    await pressDelete(r);
+    await pressClose(r);
+    await reopen(r);
+    await type(r, 'B');
+    await pressSave(r);
+    expect(r.getByText(t.notes.saving)).toBeTruthy();
+
+    // The delete lands (it closes the sheet, as it did); opened again, B
+    // still holds it.
+    await releaseFirstWrite();
+    expect(row()).toBeUndefined();
+    await reopen(r);
+    expect(r.getByText(t.notes.saving)).toBeTruthy();
+    expect(r.queryByText(t.notes.saveNote)).toBeNull();
+
+    // B lands with no row: the path left open in the 213, with its word.
+    await releaseWrites();
+    expect(mockOrder).toEqual(['remove', 'update B SIN FILA']);
+    expect(toasts().error.mock.calls).toEqual([[t.notes.saveError]]);
+    r.unmount();
+  });
 });

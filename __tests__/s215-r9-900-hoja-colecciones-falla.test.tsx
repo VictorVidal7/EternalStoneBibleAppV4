@@ -361,6 +361,14 @@ async function releaseFirstFailing(verse: number) {
   mockFailAdd.verses = new Set();
 }
 
+/** The toasts of the screen (the mock hands back one object). */
+const toasts = () =>
+  (
+    require('@context/ToastContext') as {
+      useToast: () => {success: jest.Mock};
+    }
+  ).useToast();
+
 /** Taps verse `n` (selects it, or drops it from the selection). */
 async function tapVerse(r: R, n: number) {
   fireEvent.press(r.getAllByHintText(t.verse.verseA11yHint)[n - 1]);
@@ -439,6 +447,7 @@ describe('R9-900 — the reader collections sheet when the favorite on its way f
     expect(isFav(1)).toBe(false);
     // The first failure leaves a heart beside verse 1 (it is not a
     // favorite): its tap saves the favorite.
+    toasts().success.mockClear();
     mockGate.held = true;
     fireEvent.press(r.getByLabelText(t.verse.removeFavorite));
     await settle();
@@ -450,10 +459,28 @@ describe('R9-900 — the reader collections sheet when the favorite on its way f
     await releaseFailing(1);
     expect(isFav(1)).toBe(false);
     expect(sheetUp(r)).toBe(false);
+    // The heart's save failed: no «Agregado a favoritos» (revL, S215).
+    expect(toasts().success).not.toHaveBeenCalled();
 
     await favoriteFromBar(r, 1);
     expect(isFav(1)).toBe(true);
     expect(sheetUp(r)).toBe(false);
+    r.unmount();
+  });
+
+  it('control: «Agregar a favoritos» on verses 1 and 2, the save of verse 1 fails: it stops there (verse 2 not saved, no heart, the selection stays)', async () => {
+    const r = await mountReader();
+    await select(r, 1);
+    await tapVerse(r, 2);
+    mockFailAdd.verses = new Set([1]);
+    fireEvent.press(r.getByText(t.verse.addFavorite));
+    await settle();
+    mockFailAdd.verses = new Set();
+
+    expect(isFav(1)).toBe(false);
+    expect(isFav(2)).toBe(false);
+    expect(r.queryAllByLabelText(t.verse.removeFavorite)).toHaveLength(0);
+    expect(r.queryByLabelText(t.verse.moreActions)).not.toBeNull();
     r.unmount();
   });
 
