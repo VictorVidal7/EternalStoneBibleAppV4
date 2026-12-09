@@ -161,6 +161,8 @@ export function __resetForTests(): void {
   pendingLinkRead = null;
   newerAnswers = 0;
   requestedUid = null;
+  linkAsks = 0;
+  logInsOut = 0;
   answeredUid = null;
   linkInFlight = null;
   linkAnswersApplied = 0;
@@ -223,6 +225,15 @@ function readPendingLinkOnce(): Promise<string | null> {
  * for the rest of the process, and only another linkUser tries again.
  */
 let requestedUid: string | null = null;
+/**
+ * R9-870 (round 3, revM3's A6) — how many times this process wrote
+ * `requestedUid` (linkUser before its read, and every logIn asked), and how
+ * many logIn calls are out with no answer yet (one that failed is answered).
+ * The retry of an unread link compares the first before and after it asks
+ * the SDK, and needs the second at zero (sdkSaysItIsOn).
+ */
+let linkAsks = 0;
+let logInsOut = 0;
 /**
  * R9-666 — the customer RevenueCat answers for, as far as this process
  * knows: the uid of the last logIn that ANSWERED (one that failed moved
@@ -816,6 +827,7 @@ export async function linkUser(uid: string | null): Promise<void> {
   // read is not linked by initialize() either in this process (the SDK
   // stays on the anonymous id; the next linkUser or cold start links).
   requestedUid = uid;
+  linkAsks += 1; // R9-870 (round 3)
   // In flight from this turn (R9-667): a purchase or a restore tapped while
   // this reads waits for the read and for the logIn. It settles `true` when
   // no logIn is asked: a restore calls the store as before; a purchase, if
@@ -1069,15 +1081,16 @@ async function retryUnreadLink(Purchases: PurchasesStatic): Promise<boolean> {
   const uid = unreadLinkUid;
   if (uid === null || uid !== sessionUid || answeredUid !== null) return true;
   if (!startedAnonymousSaid) return false;
-  // R9-870 (round 2) — the last logIn asked for as this retry starts: a
-  // linkUser that comes while it reads or asks moves it.
-  const askedBefore = requestedUid;
+  // R9-870 (round 2; round 3: counted, not the uid) — the links asked for
+  // as this retry starts: a linkUser that comes while it reads or asks
+  // moves the count.
+  const asksBefore = linkAsks;
   return keepAsLinkInFlight(
     uid,
     (async () => {
       if (!(await knownBeforeLinking(Purchases))) {
         // R9-870 — before refusing, the SDK is asked again who it is on.
-        return sdkSaysItIsOn(Purchases, uid, askedBefore);
+        return sdkSaysItIsOn(Purchases, uid, asksBefore);
       }
       if (sessionUid !== uid) return false;
       // Not cleared here: a logIn that fails on a `$RCAnonymousID` is never
@@ -1120,17 +1133,23 @@ function askWhoTheSdkIsOn(
  * every sale; once it answers, however late, the next sale asks. Never
  * rejects.
  *
- * R9-870 (round 2, revM2's A1 and A5) — nor if a logIn was asked meanwhile
- * (`requestedUid` is no longer `askedBefore`, the one noted as the retry
- * started): an account that came in while the retry read or asked, even
- * this same one again, has its logIn out, and the old answer «on `uid`»
- * let the store be called with it out (charged to whoever answers first,
- * R9-593). Refused as before; the next sale waits for that logIn.
+ * R9-870 (round 2, revM2's A1 and A5) — nor if a logIn was asked meanwhile:
+ * an account that came in while the retry read or asked, even this same one
+ * again, has its logIn out, and the old answer «on `uid`» let the store be
+ * called with it out (charged to whoever answers first, R9-593). Refused as
+ * before; the next sale waits for that logIn.
+ * R9-870 (round 3, revM3's A6) — told by the count of links asked
+ * (`linkAsks` is no longer `asksBefore`, the count as the retry started),
+ * not by the uid of the last one: when that uid was already `uid` (its logIn
+ * failed and was not noted), beto and then `uid` coming in brought it back
+ * to `uid`, and the old answer called the store with both logIn calls out
+ * (main refused). And not with any logIn still out (`logInsOut`), one asked
+ * before the retry started included.
  */
 async function sdkSaysItIsOn(
   Purchases: PurchasesStatic,
   uid: string,
-  askedBefore: string | null,
+  asksBefore: number,
 ): Promise<boolean> {
   if (whoAsksOut.size > 0) return false;
   try {
@@ -1143,7 +1162,8 @@ async function sdkSaysItIsOn(
       sdkUid === uid &&
       sessionUid === uid &&
       (answeredUid === null || answeredUid === uid) &&
-      requestedUid === askedBefore
+      linkAsks === asksBefore &&
+      logInsOut === 0
     );
   } catch (err) {
     logger.warn('offeringService: the SDK did not say who it is on', {
@@ -1161,6 +1181,7 @@ async function requestLogIn(
   uid: string,
 ): Promise<boolean> {
   requestedUid = uid;
+  linkAsks += 1; // R9-870 (round 3)
   // R9-135 (rama N) — read in the same turn as the logIn is asked: the SDK's
   // listener can apply the account's answer before this call resumes.
   const anonHadExtras = lastKnownUnlocked === true;
@@ -1183,7 +1204,12 @@ async function requestLogIn(
   let nobodyMovedIt: boolean;
   let extrasCameMeanwhile: boolean;
   try {
-    ({customerInfo} = await Purchases.logIn(uid));
+    logInsOut += 1; // R9-870 (round 3)
+    try {
+      ({customerInfo} = await Purchases.logIn(uid));
+    } finally {
+      logInsOut -= 1;
+    }
     extrasCameMeanwhile = sdkCustomerExtrasAnswers !== extrasBefore;
     newerAnswers += 1;
     nobodyMovedIt = answeredUid === null;

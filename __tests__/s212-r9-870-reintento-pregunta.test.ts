@@ -18,6 +18,7 @@ import {
   ENTITLEMENT_ID,
   initialize,
   linkUser,
+  linkUpgradedUser,
   purchaseUnlock,
   restore,
   setSessionAccount,
@@ -569,6 +570,231 @@ describe('R9-870 (ronda 2) — un logIn pedido mientras el reintento lee o pregu
     expect(r.value).toEqual({status: 'restored'});
     expect(w.restoredAs).toEqual(['qdly']);
     expect(w.charges).toEqual([]);
+  });
+});
+
+// Ronda 3 (revM3, S212): la guarda de la ronda 2 comparaba el uid del ultimo
+// logIn pedido. Si ese uid YA era qdly al empezar el reintento (su logIn se
+// pidio y cayo sin anotarse), beto y despues qdly entraban mientras se
+// preguntaba, el uid volvia a qdly y la respuesta vieja «qdly» llamaba a la
+// tienda con los dos logIn afuera (R9-593: podia ir a beto). `main` negaba.
+describe('R9-870 (ronda 3) — el ultimo logIn pedido ya era de la cuenta al empezar el reintento', () => {
+  /** Entran beto y despues qdly, con sus logIn en la mano. */
+  async function betoThenQdlyComeIn(w: ReturnType<typeof world>) {
+    w.holdLogIns = true;
+    void linkUser('beto');
+    await settle();
+    void linkUser('qdly');
+    await settle();
+    expect(w.held.map(h => h.uid)).toEqual(['beto', 'qdly']); // CONTROL
+  }
+
+  it('A6 — el logIn de qdly cayo sin anotarse (isAnonymous() rechaza); beto y qdly entran mientras se pregunta: la respuesta vieja «qdly» no cobra; contestados, el monto siguiente cobra a qdly', async () => {
+    const w = world('qdly');
+    readsDown();
+    await coldStartAfterOneRejection('qdly');
+    sdk.logIn.mockImplementationOnce(() => Promise.reject(offline));
+    sdk.isAnonymous.mockImplementation(async () => {
+      throw new Error('native');
+    });
+    await linkUser('qdly');
+    expect(sdk.logIn.mock.calls).toEqual([['qdly']]); // CONTROL: cayo
+    await expect(getPendingLinkUid()).resolves.toBeNull(); // CONTROL
+    let answer: (v: string) => void = () => undefined;
+    sdk.getAppUserID.mockImplementationOnce(
+      () => new Promise<string>(res => (answer = res)),
+    );
+
+    const tap = track(purchaseUnlock(pkg));
+    await settle();
+    expect(sdk.getAppUserID).toHaveBeenCalledTimes(2); // CONTROL: pregunta en vuelo
+    await betoThenQdlyComeIn(w);
+    answer('qdly');
+    await settle();
+
+    // Antes (ronda 2): success, cobrado a qdly con beto y qdly afuera.
+    expect(tap.value).toEqual(linkFailed);
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+    w.held.slice().forEach(h => h.go());
+    await settle();
+    w.holdLogIns = false;
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+    expect(w.charges).toEqual(['qdly']);
+  });
+
+  it('A6b (por R9-835) — isAnonymous() no contesta a tiempo al linkUser(qdly) y despues dice «no anonimo»; beto y qdly entran mientras se pregunta: no cobra', async () => {
+    const w = world('qdly');
+    readsDown();
+    let say: (v: boolean) => void = () => undefined;
+    sdk.isAnonymous.mockImplementation(
+      () => new Promise<boolean>(res => (say = res)),
+    );
+    jest.useFakeTimers({
+      doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'],
+    });
+    __resetForTests();
+    __setApiKeyForTests('test-key');
+    setSessionAccount(null);
+    await initialize();
+    const link = track(linkUser('qdly').then(() => 'ok'));
+    await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS);
+    expect(link.value).toBe('ok'); // CONTROL: vencio sin logIn
+    expect(sdk.logIn).not.toHaveBeenCalled();
+    say(false);
+    await settle();
+    let answer: (v: string) => void = () => undefined;
+    sdk.getAppUserID.mockImplementationOnce(
+      () => new Promise<string>(res => (answer = res)),
+    );
+
+    const tap = track(purchaseUnlock(pkg));
+    await settle();
+    expect(sdk.getAppUserID).toHaveBeenCalledTimes(1); // CONTROL: pregunta en vuelo
+    await betoThenQdlyComeIn(w);
+    answer('qdly');
+    await settle();
+
+    // Antes (ronda 2): success, cobrado a qdly con beto y qdly afuera.
+    expect(tap.value).toEqual(linkFailed);
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    w.held.slice().forEach(h => h.go());
+    await settle();
+    expect(w.charges).toEqual([]);
+  });
+
+  it.each([
+    ['undefined', undefined],
+    ['«»', ''],
+  ])(
+    'A6-V1 (P1 contesta %s) — el logIn de V1 cae sin anotarse; beto y qdly entran mientras se pregunta: no cobra',
+    async (_tag, empty) => {
+      const w = world('qdly');
+      sdk.getAppUserID.mockImplementationOnce(async () => empty);
+      readsDown();
+      let n = 0;
+      sdk.isAnonymous.mockImplementation(async () => {
+        n += 1;
+        if (n === 1) return false;
+        throw new Error('native');
+      });
+      sdk.logIn.mockImplementationOnce(() => Promise.reject(offline));
+      await coldStart('qdly');
+      expect(sdk.logIn.mock.calls).toEqual([['qdly']]); // CONTROL: V1 pidio y cayo
+      await expect(getPendingLinkUid()).resolves.toBeNull(); // CONTROL
+      let answer: (v: string) => void = () => undefined;
+      sdk.getAppUserID.mockImplementationOnce(
+        () => new Promise<string>(res => (answer = res)),
+      );
+
+      const tap = track(purchaseUnlock(pkg));
+      await settle();
+      expect(sdk.getAppUserID).toHaveBeenCalledTimes(2); // CONTROL: pregunta en vuelo
+      await betoThenQdlyComeIn(w);
+      answer('qdly');
+      await settle();
+
+      // Antes (ronda 2): success, cobrado a qdly con beto y qdly afuera.
+      expect(tap.value).toEqual(linkFailed);
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+      w.held.slice().forEach(h => h.go());
+      await settle();
+      expect(w.charges).toEqual([]);
+    },
+  );
+
+  it('A6c — beto y qdly entran en el MISMO turno en que el SDK contesta «qdly» (sus logIn todavia sin pedir): no cobra', async () => {
+    const w = world('qdly');
+    readsDown();
+    await coldStartAfterOneRejection('qdly');
+    sdk.logIn.mockImplementationOnce(() => Promise.reject(offline));
+    sdk.isAnonymous.mockImplementation(async () => {
+      throw new Error('native');
+    });
+    await linkUser('qdly');
+    let answer: (v: string) => void = () => undefined;
+    sdk.getAppUserID.mockImplementationOnce(
+      () => new Promise<string>(res => (answer = res)),
+    );
+
+    const tap = track(purchaseUnlock(pkg));
+    await settle();
+    expect(sdk.getAppUserID).toHaveBeenCalledTimes(2); // CONTROL: pregunta en vuelo
+    w.holdLogIns = true;
+    void linkUser('beto');
+    void linkUser('qdly');
+    answer('qdly');
+    await settle();
+
+    expect(tap.value).toEqual(linkFailed);
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    w.held.slice().forEach(h => h.go());
+    await settle();
+    expect(w.charges).toEqual([]);
+  });
+
+  it('A6d — mientras se pregunta, el logIn de beto (linkUpgradedUser) se pide y cae, y qdly vuelve con setSessionAccount solo: no cobra (un logIn se pidio)', async () => {
+    const w = world('qdly');
+    readsDown();
+    await coldStartAfterOneRejection('qdly');
+    let answer: (v: string) => void = () => undefined;
+    sdk.getAppUserID.mockImplementationOnce(
+      () => new Promise<string>(res => (answer = res)),
+    );
+
+    const tap = track(purchaseUnlock(pkg));
+    await settle();
+    expect(sdk.getAppUserID).toHaveBeenCalledTimes(2); // CONTROL: pregunta en vuelo
+    sdk.logIn.mockImplementationOnce(() => Promise.reject(offline));
+    await linkUpgradedUser('beto');
+    expect(sdk.logIn.mock.calls).toEqual([['beto']]); // CONTROL: pedido y caido
+    setSessionAccount('qdly');
+    answer('qdly');
+    await settle();
+
+    expect(tap.value).toEqual(linkFailed);
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    expect(w.charges).toEqual([]);
+  });
+
+  it('A7 — un logIn de beto ya estaba afuera al empezar el reintento (qdly vuelve con setSessionAccount solo): la respuesta «qdly» no cobra', async () => {
+    const w = world('qdly');
+    readsDown();
+    await coldStartAfterOneRejection('qdly');
+    w.holdLogIns = true;
+    void linkUser('beto');
+    await settle();
+    expect(w.held.map(h => h.uid)).toEqual(['beto']); // CONTROL
+    setSessionAccount('qdly');
+
+    const tap = track(purchaseUnlock(pkg));
+    await settle();
+    expect(sdk.getAppUserID).toHaveBeenCalledTimes(2); // CONTROL: si pregunto
+
+    // Sin la cuenta de logIn afuera: success, cobrado a qdly con beto afuera.
+    expect(tap.value).toEqual(linkFailed);
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    w.held.slice().forEach(h => h.go());
+    await settle();
+    expect(w.charges).toEqual([]);
+  });
+
+  it('A6-V1, CONTROL — sin nadie que entre se sigue cobrando a qdly, como `main`', async () => {
+    const w = world('qdly');
+    sdk.getAppUserID.mockImplementationOnce(async () => undefined);
+    readsDown();
+    let n = 0;
+    sdk.isAnonymous.mockImplementation(async () => {
+      n += 1;
+      if (n === 1) return false;
+      throw new Error('native');
+    });
+    sdk.logIn.mockImplementationOnce(() => Promise.reject(offline));
+    await coldStart('qdly');
+
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+    expect(w.charges).toEqual(['qdly']);
+    expect(sdk.logIn.mock.calls).toEqual([['qdly']]);
   });
 });
 
