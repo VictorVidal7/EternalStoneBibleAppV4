@@ -2560,32 +2560,59 @@ describe('R9-594 — la ventana del arranque: comprar y restaurar leen el pendie
     await expect(getPendingLinkUid()).resolves.toBe('beto');
   });
 
-  it('CONTROL — getCustomerInfo no vuelve NUNCA y no hay pendiente: la compra cobra normal, sin pedir ningun logIn', async () => {
-    await coldStartWithFirstReadOut(null, 'beto');
-    const chargedAs = storeCalledAs(sdk.purchasePackage, {
-      customerInfo: active,
+  // R9-888 (S214, parche C, decidido por Victor) — beto llego antes de
+  // configurar y el SDK sigue en ana: hasta que initialize() ponga en vuelo
+  // el enlace de beto, comprar y restaurar lo esperan dentro de su plazo.
+  // Antes estas dos cobraban y restauraban como ana (lo que fijaba el bug).
+  it('R9-888 — getCustomerInfo no vuelve NUNCA y no hay pendiente: la compra no va a la tienda como ana; a los 30 s, «Timed out», sin pedir ningun logIn', async () => {
+    jest.useFakeTimers({
+      doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'],
     });
+    try {
+      await coldStartWithFirstReadOut(null, 'beto');
+      const bought: {value?: unknown} = {};
+      void purchaseUnlock(pkg).then(v => (bought.value = v));
 
-    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+      await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS - 1);
+      expect(bought.value).toBeUndefined();
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+      await jest.advanceTimersByTimeAsync(1);
 
-    expect(chargedAs()).toBe('ana');
-    expect(sdk.logIn).not.toHaveBeenCalled();
+      expect(bought.value).toEqual({status: 'error', message: 'Timed out'});
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+      expect(sdk.logIn).not.toHaveBeenCalled();
+    } finally {
+      jest.clearAllTimers();
+      jest.useRealTimers();
+    }
   });
 
-  it('CONTROL — el pendiente del disco es de OTRA cuenta que la de la sesion: comprar y restaurar como hoy, sin logIn', async () => {
-    await coldStartWithFirstReadOut('carla', 'beto');
-    const chargedAs = storeCalledAs(sdk.purchasePackage, {
-      customerInfo: active,
+  it('R9-888 — el pendiente del disco es de OTRA cuenta que la de la sesion, la lectura sin volver: ni compra ni restaura como ana; a los 30 s, «Timed out» y error, sin logIn', async () => {
+    jest.useFakeTimers({
+      doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'],
     });
-    const restoredAs = storeCalledAs(sdk.restorePurchases, active);
+    try {
+      await coldStartWithFirstReadOut('carla', 'beto');
+      const bought: {value?: unknown} = {};
+      const restored: {value?: unknown} = {};
+      void purchaseUnlock(pkg).then(v => (bought.value = v));
+      void restore().then(v => (restored.value = v));
 
-    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
-    await expect(restore()).resolves.toEqual({status: 'restored'});
+      await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS - 1);
+      expect(bought.value).toBeUndefined();
+      expect(restored.value).toBeUndefined();
+      await jest.advanceTimersByTimeAsync(1);
 
-    expect(chargedAs()).toBe('ana');
-    expect(restoredAs()).toBe('ana');
-    expect(sdk.logIn).not.toHaveBeenCalled();
-    await expect(getPendingLinkUid()).resolves.toBe('carla');
+      expect(bought.value).toEqual({status: 'error', message: 'Timed out'});
+      expect(restored.value).toEqual({status: 'error'});
+      expect(sdk.purchasePackage).not.toHaveBeenCalled();
+      expect(sdk.restorePurchases).not.toHaveBeenCalled();
+      expect(sdk.logIn).not.toHaveBeenCalled();
+      await expect(getPendingLinkUid()).resolves.toBe('carla');
+    } finally {
+      jest.clearAllTimers();
+      jest.useRealTimers();
+    }
   });
 
   it('el disco se lee UNA vez por proceso, compartida: la compra, el restore y el final de initialize() no lo releen', async () => {
@@ -7582,28 +7609,44 @@ describe('R9-135 P1 — initialize() enlaza a la cuenta en sesion (sobre la opci
       expect(w.charges).toEqual([]);
     });
 
-    it('CONTROL — la raiz de la 151 (el SDK en ana, beto en sesion): la compra cobrada a ana con el logIn de beto en vuelo NO se restaura para beto (B2 no la cierra)', async () => {
+    it('la raiz de la 151 (el SDK en ana, beto en sesion), R9-888: el monto tocado en la primera lectura ya no se cobra a ana; espera el logIn de beto, se cobra a beto y no se restaura nada', async () => {
+      // Antes (B2 no la cerraba) la compra iba a la tienda como ana con la
+      // lectura afuera. Desde R9-888 (S214, parche C, decidido por Victor)
+      // espera a que initialize() ponga en vuelo el enlace de beto.
       const w = world('ana');
-      const {init, b, answerBuy, logIn} = await tierTappedDuringFirstRead(
-        w,
-        'beto',
-      );
-      answerBuy();
+      const answerRead = holdNext<Info>(sdk.getCustomerInfo);
+      const answerBuy = heldPurchase(w);
+      const logIn = heldLogIn(w);
+      __resetForTests();
+      __setApiKeyForTests('test-key');
+      await linkUser('beto');
+      const init = initialize();
       await settle();
-      expect(b.value).toEqual({status: 'success'});
-      expect(w.charges).toEqual(['ana']); // CONTROL: cobrado a ana, en vuelo
-      expect(getLastKnownEntitlement()).toBe(true);
+      const b = track(purchaseUnlock(pkg));
+      await settle();
+      expect(sdk.purchasePackage).not.toHaveBeenCalled(); // la lectura afuera
+
+      answerRead(inactive);
+      await settle();
+      expect(sdk.logIn.mock.calls).toEqual([['beto']]);
+      expect(sdk.purchasePackage).not.toHaveBeenCalled(); // el logIn en vuelo
+      expect(b.value).toBeUndefined();
 
       logIn.answer();
       await init;
       await settle();
+      expect(sdk.purchasePackage).toHaveBeenCalledTimes(1);
+      answerBuy();
+      await settle();
 
-      // Nunca restaurar para quien no pidio (guarda b: no empezo en un
-      // anonimo). Un restore como beto le TRANSFERIRIA lo de ana (fila 1).
+      expect(b.value).toEqual({status: 'success'});
+      expect(w.charges).toEqual(['beto']);
+      // Sin restore: aca no llegan extras con el logIn en vuelo, asi que esta
+      // prueba ya no pasa por la guarda (b) de B2; esa la fija B2g en
+      // s214-r9-888-primera-lectura.test.tsx.
       expect(w.restoredAs).toEqual([]);
       expect(w.user).toBe('beto');
-      expect(getLastKnownEntitlement()).toBe(false);
-      expect(w.charges).toEqual(['ana']);
+      expect(getLastKnownEntitlement()).toBe(true);
     });
 
     it('otro logIn contesto antes (ana, luego beto): los extras entregados con el logIn de beto en vuelo no restauran como beto', async () => {
