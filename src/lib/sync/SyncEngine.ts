@@ -1817,12 +1817,12 @@ export class SyncEngine {
           // was in flight): put back, it went up again (see `landed`).
           this.queue.splice(i, 1);
           // R9-861 — the restore's entry dropped the doc's mark (`queueFor`),
-          // and the row it was for was never written: the local copy is
-          // still the other device's. The mark goes back, with the entry's
-          // withdrawal to disk, in the session that had it and only if
-          // nothing marked the doc since. Left out, the next write of the
-          // other device within 30 s showed its previous copy as «mine», and
-          // the next edit here went without its `over` (R9-810).
+          // and the restore's row was never written. The mark goes back,
+          // with the entry's withdrawal to disk, in the session that had it
+          // and only if nothing marked the doc since. Left out, the next
+          // write of the other device within 30 s showed its previous copy
+          // as «mine», and the next edit here went without its `over`
+          // (R9-810).
           if (
             !replaced &&
             mark &&
