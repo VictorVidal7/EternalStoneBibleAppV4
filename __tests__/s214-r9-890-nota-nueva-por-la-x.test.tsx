@@ -585,6 +585,58 @@ describe('R9-890 — a new note by the path of the X: the second save waits for 
     r.unmount();
   });
 
+  it('a new note of another verse in between: nueva2 of verse 1 still waits for the add of verse 1', async () => {
+    const r = await openNoteSheet();
+    mockAddHold.held = true;
+    await type(r, 'verso1');
+    await pressSave(r);
+    await pressClose(r);
+    await reopen(r, 2);
+    await type(r, 'verso2');
+    await pressSave(r);
+    await pressClose(r);
+    await reopen(r, 1);
+    await type(r, 'nueva2');
+    await pressSave(r);
+    // Only the two adds: nueva2 waits for the one of verse 1.
+    expect(mockAddNote).toHaveBeenCalledTimes(2);
+
+    await releaseAdds();
+    expect(mockOrder).toEqual(['add verso1', 'add verso2', 'update nueva2']);
+    expect(row(1)).toBe('nueva2');
+    expect(row(2)).toBe('verso2');
+    expect(toasts().error).not.toHaveBeenCalled();
+    r.unmount();
+  });
+
+  it('the first add FAILS with nueva2 and nueva3 waiting: nueva2 adds, nueva3 waits for it and updates; nueva3 stays', async () => {
+    const r = await openNoteSheet();
+    mockAddHold.held = true;
+    mockAddFailOnce.current = true;
+    await type(r, 'nueva1');
+    await pressSave(r);
+    await pressClose(r);
+    await reopen(r);
+    await type(r, 'nueva2');
+    await pressSave(r);
+    await pressClose(r);
+    await reopen(r);
+    await type(r, 'nueva3');
+    await pressSave(r);
+    expect(mockAddNote).toHaveBeenCalledTimes(1);
+
+    await releaseAdds();
+    expect(mockOrder).toEqual([
+      'add nueva1 FALLA',
+      'add nueva2',
+      'update nueva3',
+    ]);
+    expect(row()).toBe('nueva3');
+    expect(cloud).toEqual(['write nueva2', 'write nueva3']);
+    expect(toasts().error).toHaveBeenCalledTimes(1);
+    r.unmount();
+  });
+
   it('control: a new note of ANOTHER verse does not wait for the add in flight', async () => {
     const r = await openNoteSheet();
     mockAddHold.held = true;

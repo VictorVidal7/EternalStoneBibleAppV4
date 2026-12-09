@@ -413,9 +413,9 @@ export default function VerseReadingScreen() {
   const [noteWriting, setNoteWriting] = useState<'save' | 'delete' | null>(
     null,
   );
-  // R9-890 — the new note being added right now (its verse's id) and a
+  // R9-890 — the new notes being added right now, by their verse's id: a
   // promise that settles once that save is over (see `saveNote`).
-  const newNoteAddRef = useRef<{id: string; over: Promise<void>} | null>(null);
+  const newNoteAddRef = useRef(new Map<string, Promise<void>>());
   const [imageModalVisible, setImageModalVisible] = useState(false);
   const [crossRefsVisible, setCrossRefsVisible] = useState(false);
   const [crossRefsVerse, setCrossRefsVerse] = useState<number | null>(null);
@@ -1340,7 +1340,8 @@ export default function VerseReadingScreen() {
     haptics.tap();
 
     // R9-890 — this save's mark while it adds a new note, and its settler.
-    let adding: {id: string; over: Promise<void>} | null = null;
+    let adding: Promise<void> | null = null;
+    let addingId = '';
     let addingOver = () => {};
     try {
       // The id `addNote` gives the row is the verse's (R9-51).
@@ -1361,9 +1362,12 @@ export default function VerseReadingScreen() {
       // note of this verse is being added, wait for that save and read
       // again: the row it left is updated. Only then: saves are not queued
       // in general (R9-868, S212: that put a write after the tombstone).
-      const inFlight = newNoteAddRef.current;
-      if (!existingNote && inFlight && inFlight.id === noteId) {
-        await inFlight.over;
+      // Looked up again after each read: when that add failed, another
+      // waiting save may have started its own.
+      while (!existingNote) {
+        const inFlight = newNoteAddRef.current.get(noteId);
+        if (!inFlight) break;
+        await inFlight;
         existingNote = await bibleDB.getNoteForVerse(
           selectedVerseForNote.book,
           selectedVerseForNote.chapter,
@@ -1402,13 +1406,11 @@ export default function VerseReadingScreen() {
         };
         // R9-890 — marked before the intention: a save of this verse that
         // finds no row meanwhile waits until this one is over.
-        adding = {
-          id: noteId,
-          over: new Promise<void>(resolve => {
-            addingOver = resolve;
-          }),
-        };
-        newNoteAddRef.current = adding;
+        adding = new Promise<void>(resolve => {
+          addingOver = resolve;
+        });
+        addingId = noteId;
+        newNoteAddRef.current.set(noteId, adding);
         // R9-205 — see `SyncEngine.intend`. The id `addNote` gives the row
         // is the verse's (R9-51), so it is known before the write.
         await getSyncEngine()?.intend('notes', noteId);
@@ -1446,7 +1448,9 @@ export default function VerseReadingScreen() {
       // R9-890 — over (landed, its write queued, or failed): a save waiting
       // on it reads the table again.
       if (adding) {
-        if (newNoteAddRef.current === adding) newNoteAddRef.current = null;
+        if (newNoteAddRef.current.get(addingId) === adding) {
+          newNoteAddRef.current.delete(addingId);
+        }
         addingOver();
       }
     }
