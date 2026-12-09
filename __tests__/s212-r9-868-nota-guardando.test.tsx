@@ -2,9 +2,11 @@
  * R9-868 — the note sheet of the reader admits a second «Guardar» during the
  * wait of a slow disk (`saveNote` awaits `SyncEngine.intend`, up to 3 s, and
  * the sheet stays open): a second save ran beside the first. The same text
- * was written twice; a new note was added twice (two `addNote`). Now one save
- * at a time: a save made meanwhile waits for the one running and writes only
- * if its text differs from the stored one by then (an edit still lands).
+ * was written twice; a new note was added twice (two `addNote`). Now a second
+ * «Guardar» of the same text on the same verse, while that save is the last
+ * one asked and still runs, is dropped. Any other save goes on at the tap, as
+ * before: an edit made during the wait still lands, and a «Borrar» tapped
+ * after it still wins (R9-843: the `intend` stay in the order of the taps).
  *
  * Lo REAL: the whole reader screen (`saveNote`), `NoteEditorModal` and the
  * `SyncEngine`. Lo sustituido: the SQLite layer (a fake with ONE note, whose
@@ -473,20 +475,80 @@ describe('R9-868 — la hoja de la nota del lector, un guardado a la vez', () =>
     r.unmount();
   });
 
-  it('nota nueva, el segundo «Guardar» con otro texto durante la espera: un `addNote` y queda el segundo', async () => {
-    mockStored = null;
+  // Only the LAST save asked counts as «the same»: back to the first text
+  // after another one is a new edit, and it ends stored.
+  it('control: «A», «B» y otra vez «A» durante la espera: queda «A»', async () => {
+    mockStored = {...STORED};
     const r = await openNoteSheet();
     hangTheDisk();
 
-    await type(r, 'nueva1');
+    await type(r, 'A');
     await pressSave(r);
-    await advance(INTENT_TIMEOUT_MS - 100);
-    await type(r, 'nueva2');
+    await advance(1000);
+    await type(r, 'B');
+    await pressSave(r);
+    await advance(1000);
+    await type(r, 'A');
     await pressSave(r);
     await finish();
 
-    expect(mockAddNote).toHaveBeenCalledTimes(1);
-    expect(storedNote()).toBe('nueva2');
+    expect({escritas: mockWritten, nota: storedNote()}).toEqual({
+      escritas: ['A', 'B', 'A'],
+      nota: 'A',
+    });
+    r.unmount();
+  });
+
+  // The guard must not move a save behind a «Borrar» tapped after it: a save
+  // made to wait for the one running called its `intend` late, after the
+  // delete's, and its write went out after the tombstone (measured on a
+  // first version of this fix: A, delete, B).
+  it('control: «A», «B» y «Borrar» durante la espera: se escriben en ese orden y queda borrada', async () => {
+    mockStored = {...STORED};
+    const order: string[] = [];
+    mockUpdateNote.mockImplementation(async (_id: string, text: string) => {
+      order.push(`update ${text}`);
+      mockWritten.push(text);
+      if (mockStored) mockStored = {...mockStored, note: text};
+    });
+    mockRemoveNote.mockImplementation(async () => {
+      order.push('remove');
+      mockStored = null;
+    });
+    jest
+      .spyOn(engine, 'queueWrite')
+      .mockImplementation((_c: string, _id: string, p: unknown) => {
+        order.push(`queueWrite ${(p as {note?: string}).note}`);
+      });
+    jest.spyOn(engine, 'queueDelete').mockImplementation(() => {
+      order.push('queueDelete');
+    });
+    const r = await openNoteSheet();
+    hangTheDisk();
+
+    await type(r, 'A');
+    await pressSave(r);
+    await advance(1000);
+    await type(r, 'B');
+    await pressSave(r);
+    await advance(1000);
+    fireEvent.press(r.getByLabelText(t.notes.deleteNote));
+    await settle();
+    fireEvent.press(r.getByText(t.delete));
+    await settle();
+    await finish();
+
+    expect({orden: order, fila: storedNote()}).toEqual({
+      orden: [
+        'update A',
+        'queueWrite A',
+        'update B',
+        'queueWrite B',
+        'remove',
+        'queueDelete',
+      ],
+      fila: undefined,
+    });
     r.unmount();
   });
 
