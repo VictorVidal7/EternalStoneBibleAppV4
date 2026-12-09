@@ -868,3 +868,51 @@ describe('R9-891 — the gallery and the reader with the disk of the intentions 
     });
   });
 });
+
+describe('R9-891 (round 2) — the gallery’s edit and a delete outside the chain', () => {
+  // The sync adapter's delete (`removeHighlight`, a tombstone of the other
+  // device) does not wait for the verse's chain. One that lands between the
+  // step's read and its UPDATE leaves the UPDATE with no row: queued, the
+  // edit revived the highlight over the newer tombstone (the cloud's clock
+  // went back). The edit rejects instead (`changes === 0`).
+  it('the gallery saves, a newer tombstone of the other device lands at once: deleted in both, and the edit rejects', async () => {
+    const svc = require('@context/ServicesContext').useServices()
+      .highlightService;
+    const {buildHighlightRemotePayload} = jest.requireActual(
+      '../src/lib/sync/adapters/highlights',
+    );
+    startClock();
+    const res: string[] = [];
+    void svc
+      .updateHighlight(
+        VID,
+        {note: 'nota galería', category: null},
+        (w: object) =>
+          engine.queueWrite('highlights', VID, buildHighlightRemotePayload(w)),
+      )
+      .then(
+        () => res.push('guardado'),
+        (e: Error) => res.push('rechaza: ' + e.message),
+      );
+    const tomb = {verseId: VID, deleted: true, updatedAt: Date.now() + 1};
+    mockServer.set(DOC, tomb);
+    mockListeners.get(`users/${UID}/highlights`)?.(
+      mockSnapshot([{id: VID, data: tomb}]),
+    );
+    await settle();
+    await until(INTENT_TIMEOUT_MS + 200);
+    await stopClock();
+    await settle(60);
+    engine.stop();
+    engine = new SyncEngine();
+    setSyncEngine(engine);
+    engine.register(highlightsSyncAdapter);
+    await engine.start(UID);
+    await settle(80);
+    expect({...snap(), res}).toEqual({
+      tienda: null,
+      nube: 'lápida reloj=1',
+      res: [`rechaza: Highlight not found for verse: ${VID}`],
+    });
+  });
+});
