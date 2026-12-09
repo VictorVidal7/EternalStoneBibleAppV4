@@ -7,6 +7,16 @@ import {BibleDatabase} from '../database';
 import {Highlight, HighlightColor, HighlightCategory} from './index';
 import {getSyncEngine} from '../sync/instance';
 
+/** R9-885 — a verse's place in its chain, taken at a tap (`holdVerseTurn`). */
+export interface VerseTurnHold {
+  readonly verseId: string;
+  /** Runs `step` in the held place (for `clearHighlight`); once the place
+   *  is used or released, in a new place, as any tap. */
+  run(step: () => Promise<void>): Promise<void>;
+  /** Gives the place up, unused. Nothing once it is used. */
+  release(): void;
+}
+
 export class HighlightService {
   private db: BibleDatabase;
 
@@ -192,8 +202,8 @@ export class HighlightService {
    * the user removed came back, here and in the cloud. Now the second step
    * starts once the first one queued: the queue gets them in the order of the
    * calls to this service, however long each one takes. (A caller that reads
-   * before it calls, as the reader's ✕ that first checks for a note, calls a
-   * few trips after its tap.) Another verse does not wait.
+   * before it calls, as the reader's ✕ that first checks for a note, takes
+   * its place at its tap: `holdVerseTurn`.) Another verse does not wait.
    */
   private inVerseTurn<T>(verseId: string, step: () => Promise<T>): Promise<T> {
     const earlier = this.verseTurns.get(verseId);
@@ -209,6 +219,44 @@ export class HighlightService {
       }
     });
     return run;
+  }
+
+  /**
+   * R9-885 — the reader's ✕ reads the rows of its selection (a note or a
+   * category asks first, R9-562) before it calls `clearHighlight`: a colour
+   * tapped during those reads took its place in the verse's chain first, and
+   * the ✕, tapped before it, removed it. So the ✕ takes its place at its
+   * tap: a `clearHighlight` given this hold runs in that place, once the
+   * earlier steps of the verse are done; `release` gives the place up (the
+   * confirm opens, or a read failed). Until one of the two, a later tap of
+   * the verse waits (there is no deadline, as in `inVerseTurn`): the caller
+   * releases it in every path (after the `clearHighlight` it does nothing).
+   */
+  holdVerseTurn(verseId: string): VerseTurnHold {
+    let choose!: (step: (() => Promise<void>) | null) => void;
+    const chosen = new Promise<(() => Promise<void>) | null>(resolve => {
+      choose = resolve;
+    });
+    const held = this.inVerseTurn(verseId, async () => {
+      const step = await chosen;
+      if (step) await step();
+    });
+    // Its caller hears of a rejection through `run`; released, nobody does.
+    void held.catch(() => undefined);
+    let open = true;
+    return {
+      verseId,
+      run: step => {
+        if (!open) return this.inVerseTurn(verseId, step);
+        open = false;
+        choose(step);
+        return held;
+      },
+      release: () => {
+        open = false;
+        choose(null);
+      },
+    };
   }
 
   /**
@@ -281,21 +329,27 @@ export class HighlightService {
    * before the wait, while an earlier colour of the verse was not written
    * yet. Not for the sync adapter: its delete applies the cloud's copy, and
    * does not wait for the reader's taps (`removeHighlight`).
+   * R9-885 — with the `hold` of the verse (`holdVerseTurn`), the step runs
+   * in the place the hold took at the ✕'s tap.
    */
   clearHighlight(
     verseId: string,
     queue: (removed: Highlight | null) => void,
+    hold?: VerseTurnHold,
   ): Promise<void> {
     const turn = getSyncEngine()?.intend('highlights', verseId, true);
     void turn?.catch(() => undefined);
-    return this.inVerseTurn(verseId, async () => {
+    const step = async () => {
       await turn;
       const removed = await this.getHighlightByVerse(verseId);
       await this.db.executeSql('DELETE FROM highlights WHERE verse_id = ?', [
         verseId,
       ]);
       queue(removed);
-    });
+    };
+    return hold?.verseId === verseId
+      ? hold.run(step)
+      : this.inVerseTurn(verseId, step);
   }
 
   /**

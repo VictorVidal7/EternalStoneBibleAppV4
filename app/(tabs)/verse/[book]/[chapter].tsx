@@ -39,6 +39,7 @@ import {
   mergeRedLetterSpans,
 } from '@lib/reading/redLetterText';
 import {Highlight, HighlightColor} from '@lib/highlights';
+import type {VerseTurnHold} from '@lib/highlights/HighlightService';
 import {getSyncEngine} from '@lib/sync';
 import {buildNoteRemotePayload} from '@lib/sync/adapters/notes';
 import {verseNoteId} from '@lib/notes/verseNoteKey';
@@ -2093,6 +2094,17 @@ export default function VerseReadingScreen() {
   // name what goes with it; a bare colour still goes in one tap.
   async function requestRemoveHighlight() {
     if (!highlightService || selectedVerses.size === 0) return;
+    // R9-885 — each verse's place in its chain is taken at the tap, before
+    // the reads: a colour tapped during them goes after the removal. Given
+    // up before the confirm opens: no place waits on it.
+    const holds = new Map<number, VerseTurnHold>();
+    for (const num of selectedVerses) {
+      holds.set(
+        num,
+        highlightService.holdVerseTurn(`${canonicalBook}:${chapterNum}:${num}`),
+      );
+    }
+    const releaseHolds = () => holds.forEach(hold => hold.release());
     const lossy: Highlight[] = [];
     try {
       for (const num of selectedVerses) {
@@ -2102,15 +2114,21 @@ export default function VerseReadingScreen() {
         if (row && (row.note?.trim() || row.category)) lossy.push(row);
       }
     } catch (err) {
+      releaseHolds();
       logger.error('Error reading highlights before removal', err as Error, {
         component: 'VerseReadingScreen',
       });
       return;
     }
     if (lossy.length === 0) {
-      await handleApplyHighlight(null);
+      try {
+        await handleApplyHighlight(null, holds);
+      } finally {
+        releaseHolds();
+      }
       return;
     }
+    releaseHolds();
     let message: string;
     if (lossy.length > 1) {
       message = t.highlights.deleteLosesMany.replace(
@@ -2143,7 +2161,11 @@ export default function VerseReadingScreen() {
   }
 
   // Apply or remove a highlight color on the selected verses
-  async function handleApplyHighlight(color: HighlightColor | null) {
+  // R9-885 — `holds`: the places the ✕ took at its tap, per verse.
+  async function handleApplyHighlight(
+    color: HighlightColor | null,
+    holds?: Map<number, VerseTurnHold>,
+  ) {
     if (!highlightService || selectedVerses.size === 0) return;
     haptics.tap();
     const nums = Array.from(selectedVerses);
@@ -2160,12 +2182,15 @@ export default function VerseReadingScreen() {
           // removing it, so the tombstone can carry the verse identity to
           // other devices. R9-866 (round 2) — and queues it in the verse's
           // step: a colour tapped just before is queued first.
-          await highlightService.clearHighlight(verseId, existing =>
-            engine?.queueDelete(
-              'highlights',
-              verseId,
-              existing ? buildHighlightRemotePayload(existing) : undefined,
-            ),
+          await highlightService.clearHighlight(
+            verseId,
+            existing =>
+              engine?.queueDelete(
+                'highlights',
+                verseId,
+                existing ? buildHighlightRemotePayload(existing) : undefined,
+              ),
+            holds?.get(num),
           );
           next.delete(num);
         } else {
