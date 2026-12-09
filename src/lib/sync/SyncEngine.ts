@@ -1689,11 +1689,29 @@ export class SyncEngine {
     }
     // R9-38 — as `enqueue`: one turn of the owner chain for the whole batch,
     // behind the writes already waiting for the owner.
+    // R9-863 — and, as there (R9-854), the clock of the copy each entry
+    // replaces, read now by the rule of `queueFor`, for a batch that joins
+    // after a `stop()`.
+    const session = this.flushSession;
+    const overNow = entries.map(([collection, id]) => {
+      const key = suppressKey(collection, id);
+      const mark = uid ? this.theirsApplied.get(key) : undefined;
+      return mark !== undefined && this.marksSeen.get(key) === mark
+        ? mark
+        : undefined;
+    });
     this.ownerWaiting += 1;
     this.ownerChain = this.ownerChain
       .then(async () => {
         const owner = uid ?? (await this.loadStoreOwner());
-        if (owner) void this.queueAllFor(owner, entries, queuedAt);
+        if (owner) {
+          void this.queueAllFor(
+            owner,
+            entries,
+            queuedAt,
+            this.flushSession !== session ? overNow : undefined,
+          );
+        }
       })
       .catch(err => {
         logger.warn('SyncEngine: writes with no session were not queued', {
@@ -1706,18 +1724,28 @@ export class SyncEngine {
       });
   }
 
-  /** Resolves to whether that write of the queue reached the disk (R9-668). */
+  /** Resolves to whether that write of the queue reached the disk (R9-668).
+   *  R9-863 — `overThen`: each entry's, in order (see `queueEntries`). */
   private queueAllFor(
     uid: string,
     entries: ReadonlyArray<[string, string, SyncEntity<object>]>,
     queuedAt: number,
+    overThen?: ReadonlyArray<number | undefined>,
   ): Promise<boolean> {
     this.batching += 1;
     let persisted: Promise<boolean>;
     try {
-      for (const [collection, id, data] of entries) {
-        this.queueFor(uid, collection, id, data, queuedAt);
-      }
+      entries.forEach(([collection, id, data], i) => {
+        this.queueFor(
+          uid,
+          collection,
+          id,
+          data,
+          queuedAt,
+          undefined,
+          overThen?.[i],
+        );
+      });
     } finally {
       // Whatever got in goes to disk, even if one entry threw.
       this.batching -= 1;
