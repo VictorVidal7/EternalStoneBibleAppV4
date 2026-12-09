@@ -131,6 +131,10 @@ export class HighlightService {
       throw new Error(`Highlight not found for verse: ${verseId}`);
     }
 
+    // R9-205 — see `SyncEngine.intend`. R9-866 — the clock is taken once it
+    // is back: taken at the call, an edit that waited for its turn (R9-843)
+    // went up with a clock older than the delete before it.
+    await getSyncEngine()?.intend('highlights', verseId);
     const now = Date.now();
     const fields: string[] = [];
     const values: any[] = [];
@@ -154,8 +158,6 @@ export class HighlightService {
     const sql = `UPDATE highlights SET ${fields.join(', ')} WHERE verse_id = ?`;
     values.push(verseId);
 
-    // R9-205 — see `SyncEngine.intend`.
-    await getSyncEngine()?.intend('highlights', verseId);
     await this.db.executeSql(sql, values);
 
     return {
@@ -169,6 +171,131 @@ export class HighlightService {
         updates.note === undefined ? existing.note : updates.note || undefined,
       updatedAt: now,
     };
+  }
+
+  /**
+   * R9-866 (round 2) — the step of each verse that is not done yet (see
+   * `inVerseTurn`). Only the reader's taps go through it: `setHighlightColor`
+   * and `clearHighlight`.
+   */
+  private verseTurns = new Map<string, Promise<void>>();
+
+  /**
+   * R9-866 (round 2) — runs `step` once the earlier step of the same verse is
+   * done, rejected or not. A tap's step writes its row, reads it and queues it
+   * (`queueWrite`, `queueDelete`); the queue keeps the LAST call of a doc. The
+   * steps of two taps used to run side by side, and which one queued last
+   * depended on how many trips to native each one made (expo-sqlite sends a
+   * statement in several, and a read with a row in more than a write): a
+   * colour and a delete tapped right after it, with their turns back together
+   * (R9-843), queued the delete first and the colour after it. The highlight
+   * the user removed came back, here and in the cloud. Now the second step
+   * starts once the first one queued: the queue gets them in the order of the
+   * calls to this service, however long each one takes. (A caller that reads
+   * before it calls, as the reader's ✕ that first checks for a note, calls a
+   * few trips after its tap.) Another verse does not wait.
+   */
+  private inVerseTurn<T>(verseId: string, step: () => Promise<T>): Promise<T> {
+    const earlier = this.verseTurns.get(verseId);
+    const run = earlier ? earlier.then(step) : step();
+    const done = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.verseTurns.set(verseId, done);
+    void done.then(() => {
+      if (this.verseTurns.get(verseId) === done) {
+        this.verseTurns.delete(verseId);
+      }
+    });
+    return run;
+  }
+
+  /**
+   * R9-866 — colours a verse: updates the colour of its highlight or, with
+   * none, creates one. The reader read the row and chose `updateHighlight`
+   * or `addHighlight` BEFORE `intend`, whose turn (R9-843) may wait for an
+   * earlier tap of the same verse: after a delete, the UPDATE found no row
+   * (no highlight in the store until the cloud's echo) and its clock, taken
+   * at the tap, went up older than the tombstone. Here the clock is taken
+   * once `intend` is back, and ONE statement decides on the row as it is
+   * then: an upsert on the UNIQUE `verse_id` that changes only the colour
+   * and the clock of a row that is there (R9-44: its category, note and
+   * created_at stay).
+   * R9-866 (round 2) — `intend` is asked at the call, as before, so its
+   * deadline counts from this call (the reader colours its verses one by one,
+   * with `await`: the second verse calls, and asks, once the first is done);
+   * the rest is the verse's step (`inVerseTurn`). The row
+   * is read once the upsert is back: sent together, native may run the read
+   * first (a pool of threads), and the row read was the one before the tap.
+   * `queue` gets that row, inside the step, so the next tap of the verse is
+   * queued after it. Resolves with the row, or `null` if it is gone (nothing
+   * is queued then).
+   * R9-866 (round 3) — the turn is awaited only in that step: one that
+   * rejected while an earlier step of the verse was running counted as an
+   * unhandled rejection. It is marked as handled at the call; its caller
+   * still hears of it, in its step.
+   */
+  setHighlightColor(
+    verseId: string,
+    bookId: string,
+    chapter: number,
+    verse: number,
+    color: HighlightColor,
+    queue: (saved: Highlight) => void,
+  ): Promise<Highlight | null> {
+    const turn = getSyncEngine()?.intend('highlights', verseId);
+    void turn?.catch(() => undefined);
+    return this.inVerseTurn(verseId, async () => {
+      await turn;
+      const now = Date.now();
+      const sql = `
+      INSERT INTO highlights
+      (id, verse_id, book_id, chapter, verse, color, category, note, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)
+      ON CONFLICT(verse_id) DO UPDATE SET color = excluded.color, updated_at = excluded.updated_at
+    `;
+      await this.db.executeSql(sql, [
+        `highlight_${verseId}_${now}`,
+        verseId,
+        bookId,
+        chapter,
+        verse,
+        color,
+        now,
+        now,
+      ]);
+      const row = await this.getHighlightByVerse(verseId);
+      if (row) queue(row);
+      return row;
+    });
+  }
+
+  /**
+   * R9-866 (round 2) — the reader's delete of a highlight, in the verse's
+   * step (see `inVerseTurn`): `intend` is asked at the call (a turn that
+   * rejects early: see `setHighlightColor`); once the earlier
+   * step of the verse is done and the turn is back, the row is read (the
+   * tombstone carries the verse's identity to other devices), deleted, and
+   * handed to `queue` (`null` if there was none). The read used to be made
+   * before the wait, while an earlier colour of the verse was not written
+   * yet. Not for the sync adapter: its delete applies the cloud's copy, and
+   * does not wait for the reader's taps (`removeHighlight`).
+   */
+  clearHighlight(
+    verseId: string,
+    queue: (removed: Highlight | null) => void,
+  ): Promise<void> {
+    const turn = getSyncEngine()?.intend('highlights', verseId, true);
+    void turn?.catch(() => undefined);
+    return this.inVerseTurn(verseId, async () => {
+      await turn;
+      const removed = await this.getHighlightByVerse(verseId);
+      await this.db.executeSql('DELETE FROM highlights WHERE verse_id = ?', [
+        verseId,
+      ]);
+      queue(removed);
+    });
   }
 
   /**

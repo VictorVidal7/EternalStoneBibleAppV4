@@ -2156,16 +2156,18 @@ export default function VerseReadingScreen() {
         // and nav paths (Sprint 58).
         const verseId = `${canonicalBook}:${chapterNum}:${num}`;
         if (color === null) {
-          // Snapshot the current highlight (if any) before removing so
-          // the tombstone can carry the verse identity to other devices.
-          const existing = await highlightService.getHighlightByVerse(verseId);
-          await highlightService.removeHighlight(verseId);
-          next.delete(num);
-          engine?.queueDelete(
-            'highlights',
-            verseId,
-            existing ? buildHighlightRemotePayload(existing) : undefined,
+          // The service snapshots the current highlight (if any) before
+          // removing it, so the tombstone can carry the verse identity to
+          // other devices. R9-866 (round 2) — and queues it in the verse's
+          // step: a colour tapped just before is queued first.
+          await highlightService.clearHighlight(verseId, existing =>
+            engine?.queueDelete(
+              'highlights',
+              verseId,
+              existing ? buildHighlightRemotePayload(existing) : undefined,
+            ),
           );
+          next.delete(num);
         } else {
           // R9-44 — recoloring a verse that ALREADY has a highlight must not
           // touch the category/note the reader wrote on it (nor reset its
@@ -2174,22 +2176,25 @@ export default function VerseReadingScreen() {
           // colour wrote NULL over both columns — silently, with no prompt,
           // from a picker that doesn't even show that the verse has a note.
           // An existing highlight gets a colour-only UPDATE instead.
-          const existing = await highlightService.getHighlightByVerse(verseId);
-          const saved = existing
-            ? await highlightService.updateHighlight(verseId, {color})
-            : await highlightService.addHighlight(
-                verseId,
-                canonicalBook,
-                chapterNum,
-                num,
-                color,
-              );
-          next.set(num, color);
-          engine?.queueWrite(
-            'highlights',
+          // R9-866 — and «update or create» is decided after the wait for
+          // its turn (R9-843), not before: read here, a delete tapped just
+          // before still had its row, and the UPDATE found none.
+          // R9-866 (round 2) — queued inside the verse's step, so a delete
+          // tapped right after is queued after it.
+          const saved = await highlightService.setHighlightColor(
             verseId,
-            buildHighlightRemotePayload(saved),
+            canonicalBook,
+            chapterNum,
+            num,
+            color,
+            row =>
+              engine?.queueWrite(
+                'highlights',
+                verseId,
+                buildHighlightRemotePayload(row),
+              ),
           );
+          if (saved) next.set(num, color);
         }
       }
       setVerseHighlights(next);
