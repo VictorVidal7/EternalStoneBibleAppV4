@@ -30,7 +30,10 @@ export interface WriteIntent {
    * queue on disk.
    */
   before?: number | null;
-  /** When it was made: the clock of the tombstone, if it comes to one. */
+  /** When it was made: the clock of the tombstone, if it comes to one. One
+   *  that joins another takes its own, unless it asks no delete and the
+   *  other did: then the clock of that delete stays (R9-860), the one its
+   *  caller queued the tombstone with. */
   at: number;
   /** In memory only: the writes announced whose entry has not joined the
    *  queue yet. Read from disk it is 1: that process ended before. */
@@ -181,6 +184,10 @@ export class IntentLog {
             ...intent,
             before: prev.before,
             deleted: prev.deleted || intent.deleted,
+            // R9-860 — an edit joining a delete: the tombstone, if the row
+            // is gone at the next start, is that delete's (the edit's row
+            // never landed), with its clock.
+            at: prev.deleted && !intent.deleted ? prev.at : intent.at,
             pending: prev.pending + 1,
             live: true,
           }
