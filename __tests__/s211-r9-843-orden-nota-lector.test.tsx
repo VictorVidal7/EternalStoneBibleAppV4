@@ -3,10 +3,12 @@
  * survives a disk that does not answer.
  *
  * `saveNote` awaits `SyncEngine.intend` and writes the row as soon as it is
- * back (R9-205), and the sheet has no «saving» guard. With the key of the
- * intentions hung: the first save (t=0) waits its 3 s; a second one (t=2,9 s,
- * the sheet still open) waits its own, until 5,9 s; the sheet closes when
- * the first is back (3 s); the user opens it again and saves a third time
+ * back (R9-205). With the key of the intentions hung: the first save (t=0)
+ * waits its 3 s; a second one (t=2,9 s) waits its own, until 5,9 s (since
+ * R9-867, decided by Victor in the 213, the sheet is held while a save runs:
+ * the second is made in the sheet closed and opened again, which lets the
+ * hold go, the agent's choice in S213); the sheet closes when the first is
+ * back (3 s); the user opens it again and saves a third time
  * (t=4 s), which did not wait at all (one was past its deadline). The third
  * text was written at 4 s and the second at 5,9 s, over it: the last edit
  * was lost with no notice. Now the `intend` of one doc come back in the order
@@ -401,10 +403,30 @@ describe('R9-843 — la nota del lector, con el disco colgado', () => {
       await settle();
     };
 
+    /** Selects verse 1 again (when the selection went) and taps «Nota». */
+    const reopen = async () => {
+      if (!r.queryByText(t.notes.note)) {
+        fireEvent.press(
+          r.UNSAFE_getAllByProps({accessibilityHint: t.verse.verseA11yHint})[0],
+        );
+        await settle(5);
+      }
+      fireEvent.press(r.getByText(t.notes.note));
+      await settle();
+    };
+
     await save('toque1');
     await advance(INTENT_TIMEOUT_MS - 100);
-    // Nothing written yet, and the sheet is still there: a second save.
+    // Nothing written yet, and the sheet is still there, held (R9-867): the
+    // X, «Descartar», the sheet again, and a second save.
     expect(mockWritten).toEqual([]);
+    expect(noteModal(r)).toBeDefined();
+    fireEvent.press(r.getByLabelText(t.close));
+    await settle(5);
+    fireEvent.press(r.getByText(t.notes.discardConfirm));
+    await settle(5);
+    expect(noteModal(r)).toBeUndefined();
+    await reopen();
     expect(noteModal(r)).toBeDefined();
     await save('toque2');
     await advance(100);
@@ -414,14 +436,17 @@ describe('R9-843 — la nota del lector, con el disco colgado', () => {
 
     await advance(1000);
     // The user opens the sheet of the same note again, and saves once more.
-    if (!r.queryByText(t.notes.note)) {
-      fireEvent.press(
-        r.UNSAFE_getAllByProps({accessibilityHint: t.verse.verseA11yHint})[0],
-      );
-      await settle(5);
-    }
-    fireEvent.press(r.getByText(t.notes.note));
-    await settle();
+    // Since rev1 of S213 (H1) the first, landing, lets go only its own hold:
+    // the sheet opened again is still held by the second («Guardando…»);
+    // the X lets it go (the path the orchestrator left open), and the third
+    // save is made in the sheet opened once more, still at 4 s.
+    await reopen();
+    expect(noteModal(r)).toBeDefined();
+    expect(r.queryByText(t.notes.saving)).not.toBeNull();
+    fireEvent.press(r.getByLabelText(t.close));
+    await settle(5);
+    expect(noteModal(r)).toBeUndefined();
+    await reopen();
     expect(noteModal(r)).toBeDefined();
     await save('toque3');
     const at4s = [...mockWritten];

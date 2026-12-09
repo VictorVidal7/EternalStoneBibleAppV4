@@ -98,6 +98,14 @@ export interface NoteEditorModalProps {
    * already has a stored note; without it there is no delete action (R9-57).
    */
   onDelete?: () => void;
+  /**
+   * R9-867 (notas), R9-876 — a save or a delete of this note is still
+   * running (a slow disk): the sheet holds «Guardar» and the delete (Victor,
+   * S213: «Bloquear + avisar»), and also the field and the chips, which save
+   * first (the agent's choice, S213 d3); the save button says this label.
+   * The X and the back still close. Unset: the sheet is free.
+   */
+  busyLabel?: string;
 }
 
 export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
@@ -111,6 +119,7 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
   onJump,
   initialValue = '',
   onDelete,
+  busyLabel,
 }) => {
   const {colors} = useTheme();
   const {t} = useLanguage();
@@ -122,6 +131,7 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
   const bookLang: 'es' | 'en' = selectedVersion.language === 'es' ? 'es' : 'en';
   const {width: screenWidth} = useWindowDimensions();
   const trimmed = value.trim();
+  const busy = !!busyLabel;
   // Share-as-image (Sprint 70): a designer card of the verse + this note.
   const [shareVisible, setShareVisible] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -258,8 +268,11 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
               {onDelete ? (
                 <TouchableOpacity
                   onPress={() => setConfirmDelete(true)}
+                  disabled={busy}
+                  style={busy ? styles.held : undefined}
                   accessibilityRole="button"
-                  accessibilityLabel={t.notes.deleteNote}>
+                  accessibilityLabel={t.notes.deleteNote}
+                  accessibilityState={{disabled: busy}}>
                   <Ionicons
                     name="trash-outline"
                     size={22}
@@ -298,6 +311,7 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
             placeholderTextColor={colors.textTertiary}
             value={value}
             onChangeText={onChangeText}
+            editable={!busy}
             multiline
             autoFocus
             textAlignVertical="top"
@@ -325,12 +339,15 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
                     key={rv.key}
                     style={[
                       styles.chip,
+                      busy ? styles.held : null,
                       {
                         borderColor: colors.primary,
                         backgroundColor: colors.primary + '14',
                       },
                     ]}
                     onPress={() => handleOpenReference(rv)}
+                    disabled={busy}
+                    accessibilityState={{disabled: busy}}
                     accessibilityRole="button"
                     accessibilityLabel={formatReferencedVerseLabel(
                       rv,
@@ -355,7 +372,8 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
             style={[
               styles.saveButton,
               {
-                backgroundColor: trimmed ? colors.success : colors.textTertiary,
+                backgroundColor:
+                  trimmed && !busy ? colors.success : colors.textTertiary,
               },
             ]}
             // R9-672 — like the chip (R9-564): an unchanged draft (trimmed,
@@ -363,9 +381,11 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
             // writing; saving it rewrote the note with a new updatedAt and,
             // with an account, a sync write that could beat a real edit.
             onPress={trimmed !== initialValue.trim() ? onSave : onClose}
-            disabled={!trimmed}>
+            disabled={!trimmed || busy}
+            accessibilityRole="button"
+            accessibilityState={{disabled: !trimmed || busy, busy}}>
             <Text style={[styles.saveButtonText, {color: colors.onPrimary}]}>
-              {t.notes.saveNote}
+              {busyLabel ?? t.notes.saveNote}
             </Text>
           </TouchableOpacity>
         </View>
@@ -418,6 +438,8 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
 };
 
 const styles = StyleSheet.create({
+  // A control held while the note's write runs (R9-867).
+  held: {opacity: 0.4},
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',
