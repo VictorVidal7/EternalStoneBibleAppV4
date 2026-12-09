@@ -1714,10 +1714,13 @@ export class SyncEngine {
         }
         // R9-864 — see `lostWhileWaiting`.
         const kept = uid
-          ? entries.filter(
-              ([collection, id, data], i) =>
-                !this.lostWhileWaiting(collection, id, data, marksThen[i]),
-            )
+          ? entries.filter(([collection, id, data], i) => {
+              if (!this.lostWhileWaiting(collection, id, data, marksThen[i])) {
+                return true;
+              }
+              this.intents.noteQueued(uid, collection, id);
+              return false;
+            })
           : entries;
         if (kept.length > 0) void this.queueAllFor(owner, kept, queuedAt);
       })
@@ -1984,6 +1987,7 @@ export class SyncEngine {
           this.flushSession === session &&
           this.lostWhileWaiting(collection, id, data, mark, madeOver)
         ) {
+          this.intents.noteQueued(uid, collection, id);
           return;
         }
         if (owner) {
@@ -2021,6 +2025,10 @@ export class SyncEngine {
    * copy, the cloud in the edit, in silence. So it does not join. Only in
    * the session it was made in: after a `stop()` the marks are another
    * session's (R9-854).
+   * Its intention (R9-205) is settled by the caller as if it had joined (the
+   * queued write would have, before LWW dropped it): left waiting for an
+   * entry, it stayed on disk, and the next start queued the row again (a
+   * later edit of the doc went up twice).
    */
   private lostWhileWaiting(
     collection: string,

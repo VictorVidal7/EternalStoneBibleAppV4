@@ -1267,6 +1267,76 @@ describe('R9-864 — la edición que espera al dueño, con una copia más nueva 
     );
   });
 
+  // Ronda 2 (revS3b, H1) — la intención R9-205 de la edición que no entra
+  // quedaba con una escritura anunciada sin entrada (`pending` 1): seguía en
+  // disco tras la subida de W2, y el arranque siguiente volvía a encolar W2.
+  it.each([
+    ['una escritura (`queueWrite`)', false],
+    ['el lote (`queueWrites`)', true],
+  ])(
+    '%s: la intención de W, que no entra, queda asentada; W2 encima de N3 sube UNA vez, también tras reiniciar (subía dos)',
+    async (_caso, lote) => {
+      await conLaSesion(
+        `864-intencion-${String(lote)}`,
+        {adelanto: 0},
+        async ({A, p, N1, soltar}) => {
+          const edita = async (d: Data) => {
+            await p.engine.intend('test', 'doc-c');
+            p.localStore.set('doc-c', d);
+            if (lote) {
+              p.engine.queueWrites([
+                {collection: 'test', id: 'doc-c', data: d},
+              ]);
+            } else {
+              p.engine.queueWrite('test', 'doc-c', d);
+            }
+            await settle();
+          };
+          const W = {value: 'W', updatedAt: ahora};
+          await edita(W);
+          await llegaN3(A, p, N1, W);
+          soltar();
+          await settle();
+          // CONTROL: W no entró.
+          expect(await enDisco()).toEqual([]);
+          ahora += 5_000;
+          const W2 = {value: 'W2', updatedAt: ahora};
+          await edita(W2);
+          await servidor(A, p);
+          const antes = {
+            foto: await fotoC(A, p),
+            intencion: await AsyncStorage.getItem('@sync_intents_v1'),
+          };
+          // Otro proceso, con la tienda de este.
+          p.engine.stop();
+          await settle();
+          ahora += 60_000;
+          const p2 = proceso(new Map(p.localStore));
+          mockAttachFromCache = true;
+          await p2.engine.start(A);
+          await settle();
+          await servidor(A, p2);
+          const una = {
+            conflictos: [],
+            local: rel(W2),
+            nube: rel(W2),
+            subidas: [rel(W2)],
+          };
+          expect({
+            antes,
+            despues: {
+              foto: await fotoC(A, p2),
+              intencion: await AsyncStorage.getItem('@sync_intents_v1'),
+            },
+          }).toEqual({
+            antes: {foto: una, intencion: null},
+            despues: {foto: una, intencion: null},
+          });
+        },
+      );
+    },
+  );
+
   it('dos ediciones del mismo doc esperando, sin N3: la segunda no se toma por perdida; queda una entrada, con el reloj de N1', async () => {
     await conLaEdicionEsperando(
       '864-dos',
