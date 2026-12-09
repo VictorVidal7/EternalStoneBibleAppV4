@@ -2522,11 +2522,15 @@ export class SyncEngine {
     // it removes the intention (`persistQueue`), the intention is all there
     // is of it on disk. Kept, and noted so (`kept`): never settled here, the
     // next start of its account does, and sends the row only if it is still
-    // the one rescued. Past the deadline too (`!run.on`): this account's
-    // listener attaches all the same, and its copy of the doc may land on
-    // that row.
-    await this.intents.keepFor(uid);
+    // the one rescued. Not past the deadline (`!run.on`, round 3): nothing
+    // leaves and nothing is noted, as before R9-865. This account's listener
+    // attached meanwhile, and the disk cannot tell whether this account's
+    // copy landed on the row or the row is still the other account's edit:
+    // dropping or noting would lose that edit. A known gap, as before: a
+    // copy of this account that did land goes up to the other account at
+    // its next start.
     if (!run.on) return;
+    await this.intents.keepFor(uid);
     const settled: WriteIntent[] = [];
     let behind: Promise<void> | null = null;
     for (const intent of this.intents.all()) {

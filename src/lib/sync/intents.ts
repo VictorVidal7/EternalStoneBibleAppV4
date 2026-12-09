@@ -53,12 +53,14 @@ export interface WriteIntent {
    * R9-865 (round 2) — a start of another account kept it after that rescue
    * (`IntentLog.keepFor`): the store was that account's meanwhile, and the
    * next start of its own account sends the row only if it is still the one
-   * rescued (`settleIntent`). Absent, the row is this account's still: an
-   * edit made on top of the rescue whose intention never reached disk is the
-   * row, and it goes up as any other. A new rescue drops it. A note that
+   * rescued (`settleIntent`). Absent, the row goes up as any other: an edit
+   * made on top of the rescue whose intention never reached disk is the row.
+   * A new rescue drops it. Absent too when a start of another account went
+   * past its deadline (the read of the list, the queue or the marks, see
+   * `SyncEngine.settleIntents`: it notes nothing then), or when the note
    * never reached disk (the disk refused that write, and nothing wrote the
-   * list again before the process ended) reads as absent: the copy that
-   * account applied on the row goes up here, as it did before R9-865.
+   * list again before the process ended): the copy that account applied on
+   * the row goes up here, as it did before R9-865.
    */
   kept?: true;
 }
@@ -126,9 +128,15 @@ function parseIntents(raw: string | null): WriteIntent[] {
  * start of another account then kept (`kept`) sends nothing if the row is
  * not that one any more: that account had the store meanwhile (its copy of
  * the doc, applied or written here), and it is not this account's to send.
- * Not without `kept`: then no other account had the store since, and a row
- * that is another one is this account's edit on top of the rescue (its
- * intention, joined, never reached disk): it goes up.
+ * Not without `kept`: the row goes up, as before R9-865. Most often no other
+ * account had the store since, and a row that is another one is this
+ * account's edit on top of the rescue (its intention, joined, never reached
+ * disk). But not always: a start of another account notes nothing once past
+ * its deadline (the read of the list, the queue or the marks, see
+ * `SyncEngine.settleIntents`), nor when the disk
+ * refused the write of the note and nothing wrote the list again before the
+ * process ended. Then a copy of that account applied on the row goes up
+ * here too: a known gap, as it was before R9-865.
  */
 export function settleIntent(
   intent: WriteIntent,

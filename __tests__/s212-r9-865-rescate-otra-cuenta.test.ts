@@ -1607,11 +1607,15 @@ describe('R9-865 (ronda 2) — el chequeo de la marca solo si el arranque de otr
     });
   });
 
-  it('el arranque de B NO termina a tiempo (la lectura de las intenciones pasa el plazo) y B baja su copia de doc-c; la lectura vuelve después: la nota llega igual y nada de B sube a A', async () => {
+  // Ronda 3 (criterio «nunca peor que la base»): pasado el plazo del arranque
+  // de B, nada sale ni se anota, como en la base. Anotar ahí perdía la
+  // edición de A que la fila guardaba si B no tocó doc-c (sonda S3b de
+  // revS4c, abajo): el disco no distingue los dos casos.
+  it('HUECO conocido, igual que la base: el arranque de B NO termina a tiempo (la lectura de las intenciones pasa el plazo) y B baja su copia de doc-c; la lectura vuelve después: sin nota, y la copia de B sube a A', async () => {
     await conElRescateEsperando(
       'r2-plazo',
       {adelanto: 0},
-      async ({uid, p2, N2, arranque, soltar}) => {
+      async ({uid, p2, arranque, soltar}) => {
         const B = `${uid}-b`;
         // El proceso del rescate muere sin que B arranque.
         const disco = elDisco();
@@ -1664,12 +1668,12 @@ describe('R9-865 (ronda 2) — el chequeo de la marca solo si el arranque de otr
           // CONTROL: el listener de B enganchó pasado el plazo y su copia
           // quedó en la fila antes de que la lectura volviera.
           filaConB: rel(deB),
-          // La nota, escrita al volver la lectura (sin ella, la copia de B
-          // subía a A: la intención sin nota manda la fila; en la base
-          // también, la intención no salía pasado el plazo).
-          conB: [[uid, 'doc-c', false, 65000, 65000, 'otra']],
-          subidasDeA: [],
-          nubeDeA: rel(N2),
+          // Sin nota: pasado el plazo el arranque de B no toca las
+          // intenciones (en la base tampoco salía). La intención sin nota
+          // manda la fila, que es la copia de B: sube a A, como en la base.
+          conB: [[uid, 'doc-c', false, 65000, 65000]],
+          subidasDeA: [rel(deB)],
+          nubeDeA: rel(deB),
           intencion: [],
         });
       },
@@ -1757,7 +1761,9 @@ describe('R9-865 (ronda 2) — el chequeo de la marca solo si el arranque de otr
     },
   );
 
-  it('una intención de A SIN marca, con el arranque de B pasado el plazo y su copia de doc-c bajada: sale igual cuando vuelve la lectura, y nada de B sube a A (en la base se quedaba)', async () => {
+  // Ronda 3: sacarla pasado el plazo perdía la edición de A si B no tocó
+  // doc-c (sonda S1b de revS4c, abajo).
+  it('HUECO conocido, igual que la base: una intención de A SIN marca, con el arranque de B pasado el plazo y su copia de doc-c bajada: se queda, y la copia de B sube a A', async () => {
     const A = 'uid-865-r2-sin-marca';
     const B = `${A}-b`;
     await AsyncStorage.setItem(
@@ -1811,16 +1817,156 @@ describe('R9-865 (ronda 2) — el chequeo de la marca solo si el arranque de otr
         // CONTROL: el listener de B enganchó pasado el plazo y su copia
         // quedó en la fila antes de que la lectura volviera.
         filaConB: rel(deB),
-        // Sale al volver la lectura (la base la dejaba: pasado el plazo no
-        // sacaba nada, y al volver A la copia de B subía a A).
-        conB: [],
-        subidasDeA: [],
-        nubeDeA: rel(N0),
+        // Se queda (pasado el plazo no sale nada, como en la base), y al
+        // volver A la copia de B sube a A.
+        conB: [[A, 'doc-c', false, -5000]],
+        subidasDeA: [rel(deB)],
+        nubeDeA: rel(deB),
       });
     } finally {
       jest.useRealTimers();
       lectura.soltar();
     }
+  });
+});
+
+/** Una intención de A en disco (con la marca `marca`, o sin ella), la fila
+ *  `fila` en la tienda; B (sin doc-c en su nube: no toca la fila) arranca y
+ *  la lectura de las intenciones pasa el plazo; vuelve; muere el proceso;
+ *  vuelve A (sondas S1b y S3b de revS4c). */
+async function pasadoElPlazoSinTocar(
+  A: string,
+  marca: number | undefined,
+  fila: Data,
+) {
+  const B = `${A}-b`;
+  await AsyncStorage.setItem(
+    INTENTS_STORAGE_KEY,
+    JSON.stringify([
+      {
+        uid: A,
+        collection: 'test',
+        id: 'doc-c',
+        deleted: false,
+        before: N0.updatedAt,
+        at: T0 - 6_000,
+        ...(marca === undefined ? {} : {rescued: marca}),
+      },
+    ]),
+  );
+  await cuenta(A, N0);
+  await cuentaSinDoc(B);
+  const p = proceso(new Map([['doc-c', {...fila}]]));
+  const lectura = retenerLasIntenciones();
+  try {
+    jest.useFakeTimers({
+      doNotFake: ['Date', 'setImmediate', 'nextTick', 'queueMicrotask'],
+    });
+    const arranqueB = p.engine.start(B);
+    await settle();
+    jest.advanceTimersByTime(START_READ_TIMEOUT_MS);
+    await settle();
+    jest.advanceTimersByTime(START_RETRY_BASE_DELAY_MS);
+    await settle();
+    await arranqueB;
+    lectura.soltar();
+    await settle();
+  } finally {
+    jest.useRealTimers();
+    lectura.soltar();
+  }
+  const filaConB = rel(p.localStore.get('doc-c'));
+  const conB = await intencionesEnDisco();
+  p.engine.stop();
+  await settle();
+  ahora += 60_000;
+  const r = await vuelveA(A, p.localStore);
+  return {
+    filaConB,
+    conB,
+    subidasDeA: r.subidasDeA,
+    nubeDeA: r.f.nube,
+    intencion: r.intencion.filter(i => i[0] === A),
+  };
+}
+
+describe('R9-865 (ronda 3) — nunca peor que la base: pasado el plazo del arranque de otra cuenta, nada sale ni se anota', () => {
+  const E = {value: 'E', updatedAt: T0 - 5_000};
+  const E2 = {value: 'E2', updatedAt: T0 - 2_000};
+
+  it('S1b: intención de A SIN marca, B pasado el plazo y sin tocar doc-c; vuelve A: la edición de A sube (como en la base)', async () => {
+    const A = 'uid-865-r3-s1b';
+    expect(await pasadoElPlazoSinTocar(A, undefined, E)).toEqual({
+      // CONTROL: B no tocó la fila.
+      filaConB: rel(E),
+      // Se queda: pasado el plazo el arranque de B no saca nada.
+      conB: [[A, 'doc-c', false, -6000]],
+      subidasDeA: [rel(E)],
+      nubeDeA: rel(E),
+      intencion: [],
+    });
+  });
+
+  it('S3b: marca E y fila E2 de A (su unida no llegó al disco), B pasado el plazo y sin tocar doc-c; vuelve A: E2 sube (como en la base)', async () => {
+    const A = 'uid-865-r3-s3b';
+    expect(await pasadoElPlazoSinTocar(A, E.updatedAt, E2)).toEqual({
+      // CONTROL: B no tocó la fila.
+      filaConB: rel(E2),
+      // Sin nota: pasado el plazo el arranque de B no anota nada.
+      conB: [[A, 'doc-c', false, -6000, -5000]],
+      subidasDeA: [rel(E2)],
+      nubeDeA: rel(E2),
+      intencion: [],
+    });
+  });
+
+  // Sonda S10a de revS4c: el `keepFor` va después de la guarda de cuenta. Si
+  // corriera antes, el arranque tardío de B (otra cuenta ya en sesión) sacaría
+  // la intención de A, que está en sesión en el mismo proceso.
+  it('S10a: B arranca y la lectura de las intenciones se retiene; B sale y entra A en el mismo proceso; vuelve la lectura: la edición de A sube', async () => {
+    const A = 'uid-865-r3-s10a';
+    const B = `${A}-b`;
+    const E1 = {value: 'E', updatedAt: T0 - 5_000};
+    await AsyncStorage.setItem(
+      INTENTS_STORAGE_KEY,
+      JSON.stringify([
+        {
+          uid: A,
+          collection: 'test',
+          id: 'doc-c',
+          deleted: false,
+          before: N0.updatedAt,
+          at: T0 - 6_000,
+        },
+      ]),
+    );
+    await cuenta(A, N0);
+    await cuentaSinDoc(B);
+    const p = proceso(new Map([['doc-c', {...E1}]]));
+    const lectura = retenerLasIntenciones();
+    const arranqueB = p.engine.start(B);
+    await settle();
+    p.engine.stop();
+    await settle();
+    mockAttachFromCache = true;
+    const arranqueA = p.engine.start(A);
+    await settle();
+    lectura.soltar();
+    await settle();
+    await arranqueB;
+    await arranqueA;
+    await settle();
+    await servidor(A, p);
+    const f = await foto(A, p);
+    expect({
+      subidasDeA: f.subidas,
+      nubeDeA: f.nube,
+      intencion: await intencionesEnDisco(),
+    }).toEqual({
+      subidasDeA: [rel(E1)],
+      nubeDeA: rel(E1),
+      intencion: [],
+    });
   });
 });
 
