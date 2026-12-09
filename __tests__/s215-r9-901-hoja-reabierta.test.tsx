@@ -4,7 +4,11 @@
  * landed, it closed the sheet opened again and emptied its field. The
  * draft was lost with no word. Now a save that lands closes the sheet and
  * empties it only while the sheet is still the one it was tapped in (its
- * hold is still the sheet's: the X lets it go).
+ * hold is still the sheet's: the X lets it go). Round 2 (revL, S215): a
+ * sheet opened again on that verse and left untouched is brought up to
+ * what was saved (it showed the note from before, and an edit wrote over
+ * the save with no word); and the delete that lands lets go only its own
+ * hold.
  *
  * Left as they are (decided): the X lets go of the hold (the orchestrator,
  * S213); while a write runs the open sheet lets neither save nor delete
@@ -13,8 +17,8 @@
  *
  * Lo REAL: the whole reader screen (`saveNote`, `deleteNote`),
  * `NoteEditorModal` and the `SyncEngine`. Lo sustituido: the SQLite layer
- * (a fake notes table keyed by verse whose `addNote` and `updateNote` can
- * be held: a slow write), Firestore, NetInfo, the reader's other sheets and
+ * (a fake notes table keyed by verse whose `addNote`, `updateNote` and
+ * `removeNote` can be held: a slow write), Firestore, NetInfo, the reader's other sheets and
  * the contexts this does not read (the harness of
  * `s214-r9-890-nota-nueva-por-la-x.test.tsx`).
  */
@@ -94,10 +98,12 @@ jest.mock('../src/lib/database', () => {
     getReadingProgress: jest.fn(async () => null),
     getFavorites: jest.fn(async () => []),
     getNotes: jest.fn(async () => []),
-    getNoteForVerse: jest.fn(
-      async (_b: string, _c: number, verse: number) =>
-        mockNotes.get(verse) ?? null,
-    ),
+    // A copy, as a read of the real table hands back (the row object is
+    // changed in place by `updateNote` below).
+    getNoteForVerse: jest.fn(async (_b: string, _c: number, verse: number) => {
+      const n = mockNotes.get(verse);
+      return n ? {...n} : null;
+    }),
     updateNote: jest.fn(async (id: string, text: string) => {
       if (mockAddHold.held) {
         await new Promise<void>(res => mockAddHold.waiters.push(res));
@@ -112,6 +118,9 @@ jest.mock('../src/lib/database', () => {
     }),
     addNote: (...a: unknown[]) => mockAddNote(...a),
     removeNote: jest.fn(async (id: string) => {
+      if (mockAddHold.held) {
+        await new Promise<void>(res => mockAddHold.waiters.push(res));
+      }
       for (const [v, n] of mockNotes) {
         if (n.id === id) mockNotes.delete(v);
       }
@@ -583,6 +592,115 @@ describe('R9-901 — the save that lands does not close the sheet opened again',
       [t.notes.saved],
       [t.notes.saved],
     ]);
+    expect(toasts().error).not.toHaveBeenCalled();
+    r.unmount();
+  });
+});
+
+/** The trash and, when it opens, the confirm's «Eliminar». */
+const pressDelete = async (r: R) => {
+  fireEvent.press(r.getByLabelText(t.notes.deleteNote));
+  await settle();
+  if (r.queryByText(t.notes.deleteTitle)) {
+    fireEvent.press(r.getByText(t.delete));
+    await settle();
+  }
+};
+/** Only the OLDEST held write answers. */
+const releaseFirstWrite = async () => {
+  mockAddHold.waiters.shift()?.();
+  await settle();
+};
+
+describe('R9-901, round 2 (revL) — the sheet opened again and left untouched; the delete that lands', () => {
+  it('a stored note: «Guardar» A waits, the X, the sheet again untouched: A lands, the sheet shows A; edited and saved, it updates over A', async () => {
+    storeNote(1, 'vieja');
+    const r = await openNoteSheet();
+    mockAddHold.held = true;
+    await type(r, 'A');
+    await pressSave(r);
+    await pressClose(r);
+    await reopen(r);
+    expect(input(r).props.value).toBe('vieja');
+
+    await releaseWrites();
+    expect(row()).toBe('A');
+    expect(noteModal(r)).toBeDefined();
+    expect(input(r).props.value).toBe('A');
+
+    await type(r, 'A y mas');
+    await pressSave(r);
+    expect(mockOrder).toEqual(['update A', 'update A y mas']);
+    expect(row()).toBe('A y mas');
+    expect(noteModal(r)).toBeUndefined();
+    expect(toasts().error).not.toHaveBeenCalled();
+    r.unmount();
+  });
+
+  it('a new note: «Guardar» nueva1 waits, the X, the sheet again untouched: nueva1 lands, the sheet shows it and offers «Borrar»', async () => {
+    const r = await openNoteSheet();
+    mockAddHold.held = true;
+    await type(r, 'nueva1');
+    await pressSave(r);
+    await pressClose(r);
+    await reopen(r);
+    expect(input(r).props.value).toBe('');
+    expect(r.queryByLabelText(t.notes.deleteNote)).toBeNull();
+
+    await releaseWrites();
+    expect(row()).toBe('nueva1');
+    expect(noteModal(r)).toBeDefined();
+    expect(input(r).props.value).toBe('nueva1');
+    expect(r.queryByLabelText(t.notes.deleteNote)).not.toBeNull();
+
+    // Untouched: the X closes with no question.
+    fireEvent.press(r.getByLabelText(t.close));
+    await settle();
+    expect(r.queryByText(t.notes.discardConfirm)).toBeNull();
+    expect(noteModal(r)).toBeUndefined();
+    r.unmount();
+  });
+
+  it('control: the sheet opened again on ANOTHER verse, untouched: the save of verse 1 lands, that sheet stays empty, with no «Borrar»', async () => {
+    storeNote(1, 'vieja');
+    const r = await openNoteSheet();
+    mockAddHold.held = true;
+    await type(r, 'A');
+    await pressSave(r);
+    await pressClose(r);
+    await reopen(r, 2);
+    expect(input(r).props.value).toBe('');
+
+    await releaseWrites();
+    expect(row(1)).toBe('A');
+    expect(noteModal(r)).toBeDefined();
+    expect(input(r).props.value).toBe('');
+    expect(r.queryByLabelText(t.notes.deleteNote)).toBeNull();
+    r.unmount();
+  });
+
+  it('control: the sheet opened again holds a delete of its own when A lands: it keeps «Eliminando…»; the delete closes it', async () => {
+    storeNote(1, 'vieja');
+    const r = await openNoteSheet();
+    mockAddHold.held = true;
+    await type(r, 'A');
+    await pressSave(r);
+    await pressClose(r);
+    await reopen(r);
+    await pressDelete(r);
+    expect(r.getByText(t.notes.deleting)).toBeTruthy();
+
+    await releaseFirstWrite();
+    expect(row()).toBe('A');
+    expect(noteModal(r)).toBeDefined();
+    expect(r.getByText(t.notes.deleting)).toBeTruthy();
+    // Held by its delete: not brought up to A.
+    expect(input(r).props.value).toBe('vieja');
+
+    await releaseWrites();
+    expect(mockOrder).toEqual(['update A', 'remove']);
+    expect(row()).toBeUndefined();
+    expect(noteModal(r)).toBeUndefined();
     expect(toasts().error).not.toHaveBeenCalled();
     r.unmount();
   });

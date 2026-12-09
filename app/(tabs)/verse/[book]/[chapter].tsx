@@ -471,6 +471,21 @@ export default function VerseReadingScreen() {
   // baseline the sheet compares the draft with before discarding, and its id
   // is what the sheet's delete removes (R9-57).
   const [editingNote, setEditingNote] = useState<Note | null>(null);
+  // R9-901 — the note sheet as it is now, kept fresh during render (as
+  // `selectedVersesRef`): a save that lands reads it to bring a sheet opened
+  // again, still untouched, up to what it saved.
+  const noteSheetNowRef = useRef({
+    visible: noteModalVisible,
+    verse: selectedVerseForNote,
+    text: noteText,
+    editing: editingNote,
+  });
+  noteSheetNowRef.current = {
+    visible: noteModalVisible,
+    verse: selectedVerseForNote,
+    text: noteText,
+    editing: editingNote,
+  };
   // The note sheet's header names the book of the verse the note is on, in
   // the reading version's language (same rule as `localizedBookName`).
   const noteBookInfo = selectedVerseForNote
@@ -1443,6 +1458,26 @@ export default function VerseReadingScreen() {
       if (ownSheet) {
         setNoteModalVisible(false);
         setNoteText('');
+      } else if (savedNote && noteWriteRef.current === null) {
+        // A sheet opened again on this verse and left untouched (its text is
+        // still the one it read when it opened) showed the note from before
+        // this save and, edited, wrote over it with no word (revL, S215).
+        // Bring it up to what was saved: its text, and its row («Borrar»
+        // for a note that was new). A touched draft stays as it is.
+        const now = noteSheetNowRef.current;
+        if (
+          now.visible &&
+          now.verse &&
+          verseNoteId(
+            canonicalBookName(now.verse.book),
+            now.verse.chapter,
+            now.verse.verse,
+          ) === noteId &&
+          now.text === (now.editing?.note ?? '')
+        ) {
+          setNoteText(savedNote.note);
+          setEditingNote(savedNote);
+        }
       }
       toast.success(t.notes.saved);
     } catch (err) {
