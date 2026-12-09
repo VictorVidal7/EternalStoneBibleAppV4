@@ -1817,7 +1817,11 @@ export class SyncEngine {
       ]);
     }
     const queuedAt = Date.now();
-    const taken: Array<{mine: PendingWrite; replaced?: PendingWrite}> = [];
+    const taken: Array<{
+      mine: PendingWrite;
+      replaced?: PendingWrite;
+      mark?: {session: number; theirs: number; seen?: number};
+    }> = [];
     let holding = false;
     const release = (): void => {
       if (!holding) return;
@@ -1827,7 +1831,7 @@ export class SyncEngine {
     };
     const withdraw = async (collection?: string): Promise<void> => {
       let changed = false;
-      for (const {mine, replaced} of taken) {
+      for (const {mine, replaced, mark} of taken) {
         if (collection !== undefined && mine.collection !== collection) {
           continue;
         }
@@ -1851,6 +1855,27 @@ export class SyncEngine {
           // Nothing waited there; or what did went up meanwhile (its push
           // was in flight): put back, it went up again (see `landed`).
           this.queue.splice(i, 1);
+          // R9-861 — the restore's entry dropped the doc's mark (`queueFor`),
+          // and the restore's row was never written. The mark goes back,
+          // with the entry's withdrawal to disk, in the session that had it
+          // and only if nothing marked the doc since. Left out, the next
+          // write of the other device within 30 s showed its previous copy
+          // as «mine», and the next edit here went without its `over`
+          // (R9-810).
+          if (
+            !replaced &&
+            mark &&
+            mark.session === this.flushSession &&
+            mine.uid === this.uid &&
+            this.marksUid === this.uid
+          ) {
+            const key = suppressKey(mine.collection, mine.id);
+            if (!this.theirsApplied.has(key)) {
+              this.theirsApplied.set(key, mark.theirs);
+              if (mark.seen !== undefined) this.marksSeen.set(key, mark.seen);
+              this.marksDirty = true;
+            }
+          }
         } else if (live.attempts === 0) {
           // The same object: a push of it still in flight finds it.
           this.queue[i] = replaced;
@@ -1890,6 +1915,16 @@ export class SyncEngine {
       }
       if (entries.length === 0) return;
       const before = entries.map(([collection, id]) => slot(collection, id));
+      // R9-861 — the marks the entries are about to drop (see `withdraw`).
+      const session = this.flushSession;
+      const marks = entries.map(([collection, id]) => {
+        if (account !== this.uid) return undefined;
+        const key = suppressKey(collection, id);
+        const theirs = this.theirsApplied.get(key);
+        return theirs === undefined
+          ? undefined
+          : {session, theirs, seen: this.marksSeen.get(key)};
+      });
       this.pushesHeld += 1;
       holding = true;
       try {
@@ -1898,7 +1933,7 @@ export class SyncEngine {
         entries.forEach(([collection, id], i) => {
           const mine = slot(collection, id);
           if (mine && mine !== before[i]) {
-            taken.push({mine, replaced: before[i]});
+            taken.push({mine, replaced: before[i], mark: marks[i]});
           }
         });
       }
