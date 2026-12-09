@@ -4844,6 +4844,23 @@ export class SyncEngine {
     // write lands after the read copy: nothing is applied (R9-176).
     if (ownQueued && !local) return true;
 
+    // R9-903 — nor a tombstone of this device's own (its echo, the server
+    // took it) with no local copy: the delete is done here already. Applied,
+    // its DELETE could land after a colour tapped right after the ✕, written
+    // between the read of the local copy above and this apply: the new row
+    // went, and the colour, read back gone (or queued inside the apply), was
+    // never queued. Lost here and in the cloud. Only its own: a tombstone of
+    // the other device still goes on, and drops an older write of this one
+    // still queued (R9-126 option C).
+    if (
+      data &&
+      deleted &&
+      !local &&
+      this.isOwnCopy(this.uid, adapter.collection, id, data)
+    ) {
+      return true;
+    }
+
     // R9-245 — nor, while a write of this device to the doc waits in the
     // queue, a copy of its own: that write lands after it, like the one a read
     // finds (R9-176). The branches below take a copy newer than the local one
