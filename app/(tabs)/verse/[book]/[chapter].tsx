@@ -1837,8 +1837,9 @@ export default function VerseReadingScreen() {
       relocatedLandingRef.current === displayKey &&
       versesVersionId === selectedVersion.id;
     if (readerLanded) relocatedLandingRef.current = null;
-    // R9-852 — the switch's ask, only in this pass (a re-sync later, e.g. on
-    // an auto-advance into this chapter, counts from its own pass).
+    // R9-852 / R9-859 — the ask of the switch or the chapter change, only in
+    // this pass (a re-sync later, e.g. on an auto-advance into this chapter,
+    // counts from its own pass).
     let switchAskedAt: number | undefined;
     if (readerLanded) {
       const ask = versionSwitchAskRef.current;
@@ -1946,7 +1947,8 @@ export default function VerseReadingScreen() {
       const versionId = selectedVersion.id;
       // R9-850 — counted before the OTHER chapter loads, not when it lands:
       // a 'background' during that load drops the deferred play (R9-845).
-      // From the switch itself when this pass is its landing (R9-852).
+      // From the switch or the chapter change itself when this pass is its
+      // landing (R9-852, R9-859).
       const askedAt = switchAskedAt ?? backgroundCountRef.current;
       void loadRelocatedAudio(bookId, moved, versionId).then(target => {
         if (audioVersionResyncRef.current !== syncKey) return;
