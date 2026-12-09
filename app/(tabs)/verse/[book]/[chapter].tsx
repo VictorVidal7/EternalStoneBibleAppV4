@@ -1739,20 +1739,24 @@ export default function VerseReadingScreen() {
   // R9-852 — the ask of a version re-sync is the switch, not the landing of
   // the reader's own text in the new version (the re-sync waits for it):
   // a 'background' during that first load drops the deferred play too.
-  // Single use: the pass where the reader lands takes it or clears it.
+  // R9-859 — or the chapter change that loads the new version (switched in
+  // 14, where nothing re-syncs, then back to the engine's 16): the latest of
+  // the two is the ask. Not at mount. Single use: the pass where the reader
+  // lands takes it or clears it.
   const versionSwitchAskRef = useRef<{
-    versionId: string;
+    key: string;
     askedAt: number;
   } | null>(null);
-  const lastSelectedVersionRef = useRef(selectedVersion.id);
+  const readerAskKey = `${displayedLocation?.bookId}/${chapterNum}/${selectedVersion.id}`;
+  const lastReaderAskKeyRef = useRef(readerAskKey);
   useEffect(() => {
-    if (lastSelectedVersionRef.current === selectedVersion.id) return;
-    lastSelectedVersionRef.current = selectedVersion.id;
+    if (lastReaderAskKeyRef.current === readerAskKey) return;
+    lastReaderAskKeyRef.current = readerAskKey;
     versionSwitchAskRef.current = {
-      versionId: selectedVersion.id,
+      key: readerAskKey,
       askedAt: backgroundCountRef.current,
     };
-  }, [selectedVersion.id]);
+  }, [readerAskKey]);
   const deferPlay = useCallback(
     (queue: AudioVerse[], askedAt = backgroundCountRef.current) => {
       if (deferredPlayRef.current) clearTimeout(deferredPlayRef.current);
@@ -1826,7 +1830,7 @@ export default function VerseReadingScreen() {
     if (readerLanded) {
       const ask = versionSwitchAskRef.current;
       versionSwitchAskRef.current = null;
-      if (ask?.versionId === selectedVersion.id) switchAskedAt = ask.askedAt;
+      if (ask?.key === displayKey) switchAskedAt = ask.askedAt;
     }
     // The engine on the OTHER chapter of a relocated verse counts as this
     // chapter (R9-772, back again): after RVR1960 16:25 → WEB it holds WEB
