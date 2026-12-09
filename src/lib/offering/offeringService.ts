@@ -161,15 +161,19 @@ export function __resetForTests(): void {
   pendingLinkRead = null;
   newerAnswers = 0;
   requestedUid = null;
+  linkAsks = 0;
+  logInsOut = 0;
   answeredUid = null;
   linkInFlight = null;
   linkAnswersApplied = 0;
   startedAnonymous = null;
   startedAnonymousSaid = false;
+  startedOnAccountSaid = false;
   extrasAnswers = 0;
   sdkCustomer = null;
   sdkCustomerExtrasAnswers = 0;
   unreadLinkUid = null;
+  whoAsksOut.clear();
   liveRestores.clear();
   listeners.clear();
   apiKey = '';
@@ -221,6 +225,15 @@ function readPendingLinkOnce(): Promise<string | null> {
  * for the rest of the process, and only another linkUser tries again.
  */
 let requestedUid: string | null = null;
+/**
+ * R9-870 (round 3, revM3's A6) — how many times this process wrote
+ * `requestedUid` (linkUser before its read, and every logIn asked), and how
+ * many logIn calls are out with no answer yet (one that failed is answered).
+ * The retry of an unread link compares the first before and after it asks
+ * the SDK, and needs the second at zero (sdkSaysItIsOn).
+ */
+let linkAsks = 0;
+let logInsOut = 0;
 /**
  * R9-666 — the customer RevenueCat answers for, as far as this process
  * knows: the uid of the last logIn that ANSWERED (one that failed moved
@@ -311,10 +324,18 @@ let linkInFlight: {uid: string; done: Promise<boolean>} | null = null;
  * answer in time: P1 again). Memory only. A purchase reads, if nothing was
  * read yet, and links it before calling the store (retryUnreadLink); if
  * that read fails again, or the SDK still has not said whether it started
- * anonymous (R9-835), nothing is charged. Never cleared: a logIn that
- * answered retires it (answeredUid).
+ * anonymous (R9-835), nothing is charged (R9-870: unless, after that read
+ * failed, the SDK asked again says it is on this account). Never cleared:
+ * a logIn that answered retires it (answeredUid).
  */
 let unreadLinkUid: string | null = null;
+/**
+ * R9-870 — the getAppUserID() calls of P1 and of the retry of an unread link
+ * that have not settled yet (askWhoTheSdkIsOn). While one is out, the retry
+ * does not ask again (sdkSaysItIsOn): an SDK that did not answer that
+ * question once is not waited for again on every sale.
+ */
+const whoAsksOut = new Set<Promise<unknown>>();
 /**
  * R9-667 — how many logIn answers of this process were APPLIED (answered,
  * and their CustomerInfo read: one that could not be read said nothing about
@@ -339,6 +360,13 @@ let startedAnonymous: Promise<boolean> | null = null;
  * retry of an unread link neither reads nor links (retryUnreadLink).
  */
 let startedAnonymousSaid = false;
+/**
+ * R9-869 (V1, decided by Victor, 2026-12-08) — `true` once isAnonymous()
+ * ANSWERED `false` (not a rejection, not a silence): the SDK did not start on
+ * a `$RCAnonymousID`. P1 then asks for the logIn of the account in session
+ * even when getAppUserID() answered no id (linkSessionAccountAtStart).
+ */
+let startedOnAccountSaid = false;
 /**
  * R9-835 — startedAnonymous, waited for no longer than a store call that
  * shows no store screen (STORE_CALL_TIMEOUT_MS, the deadline P1 puts on the
@@ -640,7 +668,10 @@ export async function initialize(): Promise<void> {
     // throw must not skip the listener and the first read below.
     try {
       startedAnonymous = Promise.resolve(Purchases.isAnonymous?.()).then(
-        v => v === true,
+        v => {
+          if (v === false) startedOnAccountSaid = true; // R9-869 (V1)
+          return v === true;
+        },
         () => false,
       );
     } catch {
@@ -796,6 +827,7 @@ export async function linkUser(uid: string | null): Promise<void> {
   // read is not linked by initialize() either in this process (the SDK
   // stays on the anonymous id; the next linkUser or cold start links).
   requestedUid = uid;
+  linkAsks += 1; // R9-870 (round 3)
   // In flight from this turn (R9-667): a purchase or a restore tapped while
   // this reads waits for the read and for the logIn. It settles `true` when
   // no logIn is asked: a restore calls the store as before; a purchase, if
@@ -1035,15 +1067,31 @@ async function settleSessionLink(
  * giving those up at a deadline charged, in probes, the tier that had
  * waited, or the account that left (S210, revM: RB1, RB2, T3, H1, H2). Once
  * the SDK says, however late, the next purchase reads and links as above.
+ *
+ * R9-870 (decided by Victor, 2026-12-08) — when that read fails, the SDK is
+ * asked again who it is on (sdkSaysItIsOn) before the sale is refused: a
+ * getAppUserID() that rejected once in P1 left the notice, and with the
+ * reads still down every sale was refused, also with the SDK already on
+ * this account (revM's K3; the base charged it, rightly). If it now says
+ * this account, the store is called with no logIn, as P1 would have left
+ * it; anything else is refused, as before (another account is not linked
+ * here without a read).
  */
 async function retryUnreadLink(Purchases: PurchasesStatic): Promise<boolean> {
   const uid = unreadLinkUid;
   if (uid === null || uid !== sessionUid || answeredUid !== null) return true;
   if (!startedAnonymousSaid) return false;
+  // R9-870 (round 2; round 3: counted, not the uid) — the links asked for
+  // as this retry starts: a linkUser that comes while it reads or asks
+  // moves the count.
+  const asksBefore = linkAsks;
   return keepAsLinkInFlight(
     uid,
     (async () => {
-      if (!(await knownBeforeLinking(Purchases))) return false;
+      if (!(await knownBeforeLinking(Purchases))) {
+        // R9-870 — before refusing, the SDK is asked again who it is on.
+        return sdkSaysItIsOn(Purchases, uid, asksBefore);
+      }
       if (sessionUid !== uid) return false;
       // Not cleared here: a logIn that fails on a `$RCAnonymousID` is never
       // noted, so the next purchase must try again. Once a logIn answers,
@@ -1053,12 +1101,87 @@ async function retryUnreadLink(Purchases: PurchasesStatic): Promise<boolean> {
   );
 }
 
+/**
+ * R9-870 — the SDK's getAppUserID(), counted in whoAsksOut until it settles.
+ * A synchronous throw is a rejection.
+ */
+function askWhoTheSdkIsOn(
+  Purchases: PurchasesStatic,
+): Promise<string | undefined> {
+  let asked: Promise<string | undefined>;
+  try {
+    asked = Promise.resolve(Purchases.getAppUserID?.());
+  } catch (err) {
+    return Promise.reject(err);
+  }
+  whoAsksOut.add(asked);
+  const settled = () => {
+    whoAsksOut.delete(asked);
+  };
+  void asked.then(settled, settled);
+  return asked;
+}
+
+/**
+ * R9-870 — whether the SDK says, now, that it is on `uid` (getAppUserID(),
+ * with P1's deadline), with `uid` still in session and no logIn of another
+ * account answered meanwhile. Only that lets the store be called: an answer
+ * that names a `$RCAnonymousID` or another account, an empty one, a
+ * rejection or the deadline are `false`, as before. Not asked (`false` at
+ * once, as before) while an earlier getAppUserID() of P1 or of this retry
+ * has not settled: the SDK that did not answer is not waited for again on
+ * every sale; once it answers, however late, the next sale asks. Never
+ * rejects.
+ *
+ * R9-870 (round 2, revM2's A1 and A5) — nor if a logIn was asked meanwhile:
+ * an account that came in while the retry read or asked, even this same one
+ * again, has its logIn out, and the old answer «on `uid`» let the store be
+ * called with it out (charged to whoever answers first, R9-593). Refused as
+ * before; the next sale waits for that logIn.
+ * R9-870 (round 3, revM3's A6) — told by the count of links asked
+ * (`linkAsks` is no longer `asksBefore`, the count as the retry started),
+ * not by the uid of the last one: when that uid was already `uid` (its logIn
+ * failed and was not noted), beto and then `uid` coming in brought it back
+ * to `uid`, and the old answer called the store with both logIn calls out
+ * (main refused). And not with any logIn still out (`logInsOut`), one asked
+ * before the retry started included.
+ */
+async function sdkSaysItIsOn(
+  Purchases: PurchasesStatic,
+  uid: string,
+  asksBefore: number,
+): Promise<boolean> {
+  if (whoAsksOut.size > 0) return false;
+  try {
+    const sdkUid = await withTimeout(
+      () => askWhoTheSdkIsOn(Purchases),
+      STORE_CALL_TIMEOUT_MS,
+      'who the SDK is on',
+    );
+    return (
+      sdkUid === uid &&
+      sessionUid === uid &&
+      (answeredUid === null || answeredUid === uid) &&
+      linkAsks === asksBefore &&
+      logInsOut === 0
+    );
+  } catch (err) {
+    logger.warn('offeringService: the SDK did not say who it is on', {
+      component: 'offeringService',
+      action: 'purchaseUnlock',
+      error: err,
+    });
+    return false;
+  }
+}
+
 /** `true` if RevenueCat answered for `uid`; never rejects. */
 async function requestLogIn(
   Purchases: PurchasesStatic,
   uid: string,
 ): Promise<boolean> {
   requestedUid = uid;
+  linkAsks += 1; // R9-870 (round 3)
   // R9-135 (rama N) — read in the same turn as the logIn is asked: the SDK's
   // listener can apply the account's answer before this call resumes.
   const anonHadExtras = lastKnownUnlocked === true;
@@ -1081,7 +1204,12 @@ async function requestLogIn(
   let nobodyMovedIt: boolean;
   let extrasCameMeanwhile: boolean;
   try {
-    ({customerInfo} = await Purchases.logIn(uid));
+    logInsOut += 1; // R9-870 (round 3)
+    try {
+      ({customerInfo} = await Purchases.logIn(uid));
+    } finally {
+      logInsOut -= 1;
+    }
     extrasCameMeanwhile = sdkCustomerExtrasAnswers !== extrasBefore;
     newerAnswers += 1;
     nobodyMovedIt = answeredUid === null;
@@ -1285,7 +1413,8 @@ async function retryPendingLink(Purchases: PurchasesStatic): Promise<void> {
  * charges nothing. With nothing read, until a read answers, that also
  * refuses the sale when the SDK was on this account all along, or on
  * another one (where P1, had it known, links without reading): it is not
- * known here which. «Restaurar» does not look at the notice, as there.
+ * known here which (R9-870: unless the SDK, asked again by that purchase,
+ * then says this account). «Restaurar» does not look at the notice, as there.
  * With the SDK on another account there is no read: B cannot fire there, and
  * a logIn that fails is noted and retried before any purchase
  * (notePendingLink, settleSessionLink).
@@ -1294,9 +1423,11 @@ async function retryPendingLink(Purchases: PurchasesStatic): Promise<void> {
  * a logIn for that account was already asked in this process (a pending
  * retry just now, or a linkUser that came after configure); the SDK cannot
  * say who it is on (no link, as before; with the notice of R9-857 (a) when
- * it rejected or ran out of time, and without it when it answered something
- * that is not an id: `undefined`, `''`). The session is read again after
- * every await (R9-589). It is the link in flight from its first await
+ * it rejected or ran out of time, and, R9-869, also when it answered
+ * something that is not an id: `undefined`, `''`; R9-869 V1: with that
+ * empty answer, if isAnonymous() answered «not anonymous», the logIn of the
+ * account in session is asked all the same). The session is read again
+ * after every await (R9-589). It is the link in flight from its first await
  * (R9-667): a purchase or a restore tapped meanwhile waits for it.
  */
 async function linkSessionAccountAtStart(
@@ -1309,13 +1440,35 @@ async function linkSessionAccountAtStart(
     (async () => {
       try {
         const sdkUid = await withTimeout(
-          () => Promise.resolve(Purchases.getAppUserID?.()),
+          () => askWhoTheSdkIsOn(Purchases),
           STORE_CALL_TIMEOUT_MS,
           'who the SDK is on',
         );
-        if (typeof sdkUid !== 'string' || sdkUid === '' || sdkUid === uid) {
+        if (typeof sdkUid !== 'string' || sdkUid === '') {
+          // R9-869 (decided by Victor, 2026-12-08) — an answer that is not
+          // an id says nothing either: the notice of R9-857 (a).
+          if (sessionUid === uid) unreadLinkUid = uid; // R9-869
+          // R9-869 (V1) — but if isAnonymous() answered that the SDK did not
+          // start on a `$RCAnonymousID`, there is nothing to read first: the
+          // logIn of the account in session is asked, as with the SDK on
+          // another account. Not on a rejection or a silence: only the
+          // notice is left, and the next sale reads and links first
+          // (retryUnreadLink); while the reads are down it is refused (C5),
+          // unless the SDK, asked again, then names this account (R9-870).
+          // With a silence (E8) every sale is refused at once until the SDK
+          // says (R9-835); once it says «not anonymous» this does not run
+          // again, so with the reads still down the sales stay refused on
+          // the same terms (E8r).
+          if (
+            startedOnAccountSaid &&
+            sessionUid === uid &&
+            requestedUid !== uid
+          ) {
+            return await requestLogIn(Purchases, uid);
+          }
           return true;
         }
+        if (sdkUid === uid) return true;
         if (
           sdkUid.startsWith(ANONYMOUS_ID_PREFIX) &&
           !(await knownBeforeLinking(Purchases))
