@@ -2512,12 +2512,21 @@ export class SyncEngine {
     await this.hydrateQueue();
     if (this.uid === uid && this.marksUid !== uid) await this.loadMarks(uid);
     if (this.uid !== uid || !run.on || this.queueWriter() !== null) return;
-    await this.intents.dropUnless(intent => intent.uid === uid);
+    // R9-865 — but not one whose entry a start of its own account rebuilt
+    // from the row (`rescued`): that entry may still wait to join the queue
+    // (behind the owner, see `enqueue`), and until the write of the queue
+    // that holds it removes the intention (`persistQueue`), the intention is
+    // all there is of it on disk. Never settled here: the next start of its
+    // account does, and sends the row only if it is still the one read then.
+    await this.intents.dropUnless(
+      intent => intent.uid === uid || intent.rescued !== undefined,
+    );
     const settled: WriteIntent[] = [];
     let behind: Promise<void> | null = null;
     for (const intent of this.intents.all()) {
       // One with a write still on its way is this process's: its caller
-      // queues it.
+      // queues it. (One of another account kept above is skipped by the
+      // check after the read: `get(uid, ...)` never returns it.)
       if (intent.collection !== adapter.collection || intent.live) continue;
       let local: SyncEntity<unknown> | null;
       try {
@@ -2558,6 +2567,11 @@ export class SyncEngine {
       // is still there (the process ended before the entry that drops it),
       // but no delivery of this session saw the row carrying it.
       intent.pending = 1;
+      // R9-865 — the row this entry is, on disk with the intention.
+      void this.intents.rescue(
+        intent,
+        missing === 'write' && local ? updatedAtOf(local) : null,
+      );
       const waiting = this.ownerWaiting;
       this.enqueue(
         intent.collection,

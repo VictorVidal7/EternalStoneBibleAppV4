@@ -41,6 +41,15 @@ export interface WriteIntent {
   /** In memory only: made (or joined) in this process, so its caller queues
    *  it; one read from disk has nobody left to. */
   live: boolean;
+  /**
+   * R9-865 — a start of its account rebuilt its entry from the row
+   * (`SyncEngine.settleIntents`): the clock of that row, `null` when there
+   * was none (the entry is its tombstone). Absent until then. On disk too: a
+   * start of another account keeps it (its entry may not be in the queue on
+   * disk yet), and the next start of its account sends the row only if it is
+   * still that one (`settleIntent`).
+   */
+  rescued?: number | null;
 }
 
 /** A doc's LWW clock, 0 when it carries none (as the engine reads it). */
@@ -80,6 +89,9 @@ function parseIntents(raw: string | null): WriteIntent[] {
         at: typeof e.at === 'number' ? e.at : Date.now(),
         pending: 1,
         live: false,
+        ...(typeof e.rescued === 'number' || e.rescued === null
+          ? {rescued: e.rescued}
+          : {}),
       });
     }
   }
@@ -97,6 +109,11 @@ function parseIntents(raw: string | null): WriteIntent[] {
  *  - the row is gone and a delete was asked: the tombstone goes up, with the
  *    clock of the intention, unless the queue already holds one. Never a
  *    tombstone nobody asked for.
+ *
+ * R9-865 — one a start already rebuilt an entry from (`rescued`) sends
+ * nothing if the row is not that one any more: another account had the
+ * store meanwhile (its copy of the doc, applied or written here), and it is
+ * not this account's to send.
  */
 export function settleIntent(
   intent: WriteIntent,
@@ -104,6 +121,7 @@ export function settleIntent(
   queued: PendingWrite | undefined,
 ): 'write' | 'delete' | null {
   const now = local ? clockOf(local) : null;
+  if (intent.rescued !== undefined && now !== intent.rescued) return null;
   if (intent.before !== undefined && now === intent.before) return null;
   if (local) {
     return queued && !queued.data.deleted && clockOf(queued.data) === now
@@ -172,7 +190,9 @@ export class IntentLog {
   }
 
   /** Resolves once the intention is on disk (or could not be written). */
-  async add(intent: Omit<WriteIntent, 'pending' | 'live'>): Promise<void> {
+  async add(
+    intent: Omit<WriteIntent, 'pending' | 'live' | 'rescued'>,
+  ): Promise<void> {
     await this.load();
     if (!this.known) return;
     const key = keyOf(intent.uid, intent.collection, intent.id);
@@ -242,6 +262,14 @@ export class IntentLog {
     if (this.items.get(key) !== intent || intent.before === before) return;
     intent.before = before;
     await this.write();
+  }
+
+  /** R9-865 — a start rebuilt the entry of `intent` from the row, whose
+   *  clock was `row` (`null`: none): see `rescued`. The write of the list is
+   *  issued in this turn, before that entry's. */
+  rescue(intent: WriteIntent, row: number | null): Promise<void> {
+    intent.rescued = row;
+    return this.write();
   }
 
   /** Drop every intention `keep` says no to. */
