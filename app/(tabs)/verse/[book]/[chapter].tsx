@@ -2468,6 +2468,30 @@ export default function VerseReadingScreen() {
     clearSelection();
   }
 
+  // R9-900 — a favorite save of the reader, and what its failure leaves.
+  // «Agregar a colección» on a verse whose save was still running set the
+  // target and waited for the favorite (the provider skips a save in
+  // flight); when that save failed, the target stayed set with the sheet
+  // never shown, and the sheet opened by itself the next time the verse
+  // became a favorite. Nothing is on its way any more: drop that target.
+  // The failure used to reject out of the press handler (nothing caught it,
+  // nothing told the user); the provider logs it. `false` stops the caller
+  // where the throw stopped it.
+  async function addFavoriteFromReader(verse: BibleVerse): Promise<boolean> {
+    try {
+      await addFavorite(verse, 'other', 5);
+      return true;
+    } catch {
+      const verseId = favoriteVerseId(
+        canonicalBookName(verse.book),
+        verse.chapter,
+        verse.verse,
+      );
+      setCollectionVerseId(current => (current === verseId ? null : current));
+      return false;
+    }
+  }
+
   // Favorite selected verses (save individually for indicators)
   async function handleFavoriteSelected() {
     if (selectedVerses.size === 0) return;
@@ -2479,7 +2503,7 @@ export default function VerseReadingScreen() {
       .filter(Boolean) as BibleVerse[];
 
     for (const verse of selectedVersesData) {
-      await addFavorite(verse, 'other', 5);
+      if (!(await addFavoriteFromReader(verse))) return;
     }
 
     setFavoritedVerses(prev => {
@@ -2510,7 +2534,7 @@ export default function VerseReadingScreen() {
       verse.verse,
     );
     if (!favorites.some(f => f.verseId === verseId)) {
-      await addFavorite(verse, 'other', 5);
+      if (!(await addFavoriteFromReader(verse))) return;
       setFavoritedVerses(prev => new Set(prev).add(firstNum));
     }
 
@@ -2546,7 +2570,7 @@ export default function VerseReadingScreen() {
       await removeFavorite(existingFav.id);
       toast.info(t.verse.removedFromFavorites || 'Eliminado de favoritos');
     } else {
-      await addFavorite(verseObj, 'other', 5);
+      if (!(await addFavoriteFromReader(verseObj))) return;
       toast.success(t.verse.addedToFavorites || 'Agregado a favoritos');
     }
   }
