@@ -77,10 +77,20 @@ export function withStallTimeout<T>(
     }, ms);
   };
   progress();
-  return Promise.race([run(controller.signal, progress), deadline]).finally(
-    () => {
-      settled = true;
-      clearTimeout(timer);
-    },
-  );
+  // R9-873 — the same hole as R9-871: a `run` that throws on the spot still
+  // throws on the spot, but must not leave the clock armed (nor let a
+  // `progress()` it kept re-arm it), or `deadline` rejects with nobody
+  // listening when `ms` runs out.
+  let pending: Promise<T>;
+  try {
+    pending = run(controller.signal, progress);
+  } catch (error) {
+    settled = true;
+    clearTimeout(timer);
+    throw error;
+  }
+  return Promise.race([pending, deadline]).finally(() => {
+    settled = true;
+    clearTimeout(timer);
+  });
 }
