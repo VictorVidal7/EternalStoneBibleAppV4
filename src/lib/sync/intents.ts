@@ -46,10 +46,21 @@ export interface WriteIntent {
    * (`SyncEngine.settleIntents`): the clock of that row, `null` when there
    * was none (the entry is its tombstone). Absent until then. On disk too: a
    * start of another account keeps it (its entry may not be in the queue on
-   * disk yet), and the next start of its account sends the row only if it is
-   * still that one (`settleIntent`).
+   * disk yet), and notes that it did (`kept`).
    */
   rescued?: number | null;
+  /**
+   * R9-865 (round 2) — a start of another account kept it after that rescue
+   * (`IntentLog.keepFor`): the store was that account's meanwhile, and the
+   * next start of its own account sends the row only if it is still the one
+   * rescued (`settleIntent`). Absent, the row is this account's still: an
+   * edit made on top of the rescue whose intention never reached disk is the
+   * row, and it goes up as any other. A new rescue drops it. A note that
+   * never reached disk (the disk refused that write, and nothing wrote the
+   * list again before the process ended) reads as absent: the copy that
+   * account applied on the row goes up here, as it did before R9-865.
+   */
+  kept?: true;
 }
 
 /** A doc's LWW clock, 0 when it carries none (as the engine reads it). */
@@ -92,6 +103,7 @@ function parseIntents(raw: string | null): WriteIntent[] {
         ...(typeof e.rescued === 'number' || e.rescued === null
           ? {rescued: e.rescued}
           : {}),
+        ...(e.kept === true ? {kept: true as const} : {}),
       });
     }
   }
@@ -110,10 +122,13 @@ function parseIntents(raw: string | null): WriteIntent[] {
  *    clock of the intention, unless the queue already holds one. Never a
  *    tombstone nobody asked for.
  *
- * R9-865 — one a start already rebuilt an entry from (`rescued`) sends
- * nothing if the row is not that one any more: another account had the
- * store meanwhile (its copy of the doc, applied or written here), and it is
- * not this account's to send.
+ * R9-865 — one a start already rebuilt an entry from (`rescued`) and a
+ * start of another account then kept (`kept`) sends nothing if the row is
+ * not that one any more: that account had the store meanwhile (its copy of
+ * the doc, applied or written here), and it is not this account's to send.
+ * Not without `kept`: then no other account had the store since, and a row
+ * that is another one is this account's edit on top of the rescue (its
+ * intention, joined, never reached disk): it goes up.
  */
 export function settleIntent(
   intent: WriteIntent,
@@ -121,7 +136,7 @@ export function settleIntent(
   queued: PendingWrite | undefined,
 ): 'write' | 'delete' | null {
   const now = local ? clockOf(local) : null;
-  if (intent.rescued !== undefined && now !== intent.rescued) return null;
+  if (intent.kept === true && now !== intent.rescued) return null;
   if (intent.before !== undefined && now === intent.before) return null;
   if (local) {
     return queued && !queued.data.deleted && clockOf(queued.data) === now
@@ -191,7 +206,7 @@ export class IntentLog {
 
   /** Resolves once the intention is on disk (or could not be written). */
   async add(
-    intent: Omit<WriteIntent, 'pending' | 'live' | 'rescued'>,
+    intent: Omit<WriteIntent, 'pending' | 'live' | 'rescued' | 'kept'>,
   ): Promise<void> {
     await this.load();
     if (!this.known) return;
@@ -266,10 +281,26 @@ export class IntentLog {
 
   /** R9-865 — a start rebuilt the entry of `intent` from the row, whose
    *  clock was `row` (`null`: none): see `rescued`. The write of the list is
-   *  issued in this turn, before that entry's. */
+   *  issued in this turn, before that entry's. The note of a start of
+   *  another account (`kept`) goes: the row was read by this one now. */
   rescue(intent: WriteIntent, row: number | null): Promise<void> {
     intent.rescued = row;
+    delete intent.kept;
     return this.write();
+  }
+
+  /** R9-865 — a start of `uid`: another account's intentions leave, but
+   *  those whose entry a start of their own account rebuilt (`rescued`):
+   *  those stay, noted (`kept`), in the same write. */
+  async keepFor(uid: string): Promise<void> {
+    let changed = false;
+    for (const [key, intent] of this.items) {
+      if (intent.uid === uid || intent.kept) continue;
+      if (intent.rescued === undefined) this.items.delete(key);
+      else intent.kept = true;
+      changed = true;
+    }
+    if (changed) await this.write();
   }
 
   /** Drop every intention `keep` says no to. */

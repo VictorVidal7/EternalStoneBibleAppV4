@@ -6,6 +6,11 @@
  * perdía la edición. La intención de una entrada rescatada sigue ahora en
  * disco hasta la escritura de la cola que tiene esa entrada.
  *
+ * Ronda 2 (revS4b): el chequeo de la marca (`rescued`) vale solo si el
+ * arranque de otra cuenta la conservó y lo anotó (`kept`). Sin otra cuenta,
+ * una edición de A sobre el rescate cuya intención unida no llegó al disco
+ * se perdía sin aviso; ahora sube, como en la base.
+ *
  * «El proceso muere»: desde ese punto ninguna escritura de AsyncStorage
  * llega; después `stop()`, un motor NUEVO y `start()`. La tienda del
  * adaptador de prueba es el lado SQLite: lo escrito ahí queda.
@@ -547,9 +552,18 @@ jest.mock('@react-native-community/netinfo', () => ({
 }));
 
 // Imports AFTER jest.mock so the lazy require captures the mock module.
-import {SyncEngine, cursorStorageKey} from '../src/lib/sync/SyncEngine';
+import {
+  START_READ_TIMEOUT_MS,
+  START_RETRY_BASE_DELAY_MS,
+  SyncEngine,
+  cursorStorageKey,
+} from '../src/lib/sync/SyncEngine';
 import {__resetFirestoreCacheForTests} from '../src/lib/sync/firestore';
-import {INTENTS_STORAGE_KEY} from '../src/lib/sync/intents';
+import {
+  INTENTS_STORAGE_KEY,
+  IntentLog,
+  settleIntent,
+} from '../src/lib/sync/intents';
 import {STORE_CLAIM_KEY} from '../src/lib/sync/localStoreOwner';
 import {__resetNetInfoCacheForTests} from '../src/lib/sync/netinfo';
 import {logger} from '../src/lib/utils/logger';
@@ -932,7 +946,8 @@ async function servidor(uid: string, p: Proceso) {
 }
 
 /** Las intenciones en disco: cuenta, doc, borrado pedido, reloj (de `T0`) y,
- *  si un arranque ya rescató su entrada, el reloj de esa fila (`rescued`). */
+ *  si un arranque ya rescató su entrada, el reloj de esa fila (`rescued`);
+ *  `'otra'` si después el arranque de otra cuenta la conservó (`kept`). */
 const intencionesEnDisco = async () =>
   (
     JSON.parse(
@@ -943,6 +958,7 @@ const intencionesEnDisco = async () =>
       deleted: boolean;
       at: number;
       rescued?: number | null;
+      kept?: boolean;
     }>
   ).map(i => [
     i.uid,
@@ -952,6 +968,7 @@ const intencionesEnDisco = async () =>
     ...(i.rescued === undefined
       ? []
       : [i.rescued === null ? null : i.rescued - T0]),
+    ...(i.kept === true ? ['otra'] : []),
   ]);
 
 async function conRed(engine: SyncEngine): Promise<void> {
@@ -999,6 +1016,7 @@ describe('R9-865 — arranca otra cuenta con la entrada rescatada de A esperando
             false,
             E.updatedAt - T0,
             E.updatedAt - T0,
+            'otra',
           ];
           p2.engine.stop();
           await settle();
@@ -1102,7 +1120,7 @@ describe('R9-865 — arranca otra cuenta con la entrada rescatada de A esperando
           intencion: await intencionesEnDisco(),
         }).toEqual({
           conBArrancando: [
-            [uid, 'doc-c', false, E.updatedAt - T0, E.updatedAt - T0],
+            [uid, 'doc-c', false, E.updatedAt - T0, E.updatedAt - T0, 'otra'],
           ],
           // La entrada de A, con el reloj de N2, en la cola de A.
           enDisco: [[uid, rel(E), N2.updatedAt]],
@@ -1183,7 +1201,14 @@ describe('R9-865 — arranca otra cuenta con la entrada rescatada de A esperando
             alMorir: {
               local: rel(deB),
               intencionDeA: [
-                [uid, 'doc-c', false, E.updatedAt - T0, E.updatedAt - T0],
+                [
+                  uid,
+                  'doc-c',
+                  false,
+                  E.updatedAt - T0,
+                  E.updatedAt - T0,
+                  'otra',
+                ],
               ],
             },
             // Sin la marca, la copia de B subía a la cuenta de A.
@@ -1252,7 +1277,14 @@ describe('R9-865 — arranca otra cuenta con la entrada rescatada de A esperando
           await p3.engine.start(uid);
           await settle();
           await servidor(uid, p3);
-          const conLaMarca = [uid, 'doc-c', true, expect.any(Number), null];
+          const conLaMarca = [
+            uid,
+            'doc-c',
+            true,
+            expect.any(Number),
+            null,
+            'otra',
+          ];
           expect({
             conBArrancando,
             alMorir,
@@ -1316,5 +1348,568 @@ describe('R9-865 — arranca otra cuenta con la entrada rescatada de A esperando
         s => s.path === `users/${B}/test` && s.id === 'doc-c',
       ).length,
     }).toEqual({intencion: [], cola: [], subidasDeA: 0, subidasDeB: 0});
+  });
+});
+
+// ============ R9-865 (ronda 2) — la marca vale solo si otra cuenta pasó ============
+
+/** El disco rechaza la PRIMERA escritura de las intenciones desde aquí (un
+ *  `setItem`, o el `removeItem` de una lista vacía). */
+function rechazaUnaEscrituraDeIntenciones(): () => void {
+  const reales = {
+    setItem: store.setItem.getMockImplementation()!,
+    removeItem: store.removeItem.getMockImplementation()!,
+  };
+  let una = true;
+  for (const m of ['setItem', 'removeItem'] as const) {
+    store[m].mockImplementation((k: string, ...r: unknown[]) => {
+      if (una && k === INTENTS_STORAGE_KEY) {
+        una = false;
+        return Promise.reject(new Error('disco'));
+      }
+      return (reales[m] as (...a: unknown[]) => unknown)(k, ...r);
+    });
+  }
+  return () => {
+    for (const m of ['setItem', 'removeItem'] as const) {
+      store[m].mockImplementation(reales[m] as (...a: unknown[]) => unknown);
+    }
+  };
+}
+
+/** La lectura de las intenciones (la primera de un proceso) queda en vuelo
+ *  hasta `soltar()`. */
+function retenerLasIntenciones() {
+  const getItem = AsyncStorage.getItem as unknown as jest.Mock;
+  const real = getItem.getMockImplementation()!;
+  let suelta: () => void = () => undefined;
+  const retenida = new Promise<void>(r => {
+    suelta = r;
+  });
+  getItem.mockImplementation(async (key: string, ...rest: unknown[]) => {
+    if (key === INTENTS_STORAGE_KEY) await retenida;
+    return (real as (...a: unknown[]) => unknown)(key, ...rest);
+  });
+  return {
+    soltar: () => {
+      suelta();
+      getItem.mockImplementation(real);
+    },
+  };
+}
+
+/** El proceso nuevo de A: arranca, el servidor habla, y lo que se ve. */
+async function vuelveA(
+  uid: string,
+  local: Map<string, SyncEntity<TestEntity>>,
+) {
+  const p = proceso(new Map(local));
+  mockAttachFromCache = true;
+  await p.engine.start(uid);
+  await settle();
+  await servidor(uid, p);
+  const f = await foto(uid, p);
+  return {
+    f: {local: f.local, nube: f.nube, conflictos: f.conflictos},
+    subidasDeA: f.subidas,
+    intencion: await intencionesEnDisco(),
+  };
+}
+
+describe('R9-865 (ronda 2) — el chequeo de la marca solo si el arranque de otra cuenta conservó la intención (`kept`): sin otra cuenta, una edición de A sobre el rescate sube', () => {
+  it('sin B: A edita doc-c otra vez tras el rescate (se une) y muere antes de la cola; vuelve A: E2 sube (sonda P4 de revS4b)', async () => {
+    await conElRescateEsperando(
+      'r2-p4',
+      {adelanto: 0},
+      async ({uid, p2, arranque, soltar}) => {
+        ahora += 1_000;
+        const E2 = {value: 'E2', updatedAt: ahora};
+        const intento = p2.engine.intend('test', 'doc-c');
+        await settle();
+        p2.localStore.set('doc-c', {...E2});
+        const disco = elDisco();
+        disco.muere();
+        p2.engine.queueWrite('test', 'doc-c', {...E2});
+        await intento;
+        soltar();
+        await arranque;
+        await settle();
+        p2.engine.stop();
+        await settle();
+        disco.revive();
+        const alMorir = {
+          intencion: await intencionesEnDisco(),
+          cola: await docEnDisco(),
+        };
+        ahora += 60_000;
+        expect({alMorir, ...(await vuelveA(uid, p2.localStore))}).toEqual({
+          // La unida, sin la marca del rescate (la fila pasa a ser E2).
+          alMorir: {intencion: [[uid, 'doc-c', false, 126000]], cola: []},
+          f: {local: rel(E2), nube: rel(E2), conflictos: []},
+          subidasDeA: [rel(E2)],
+          intencion: [],
+        });
+      },
+    );
+  });
+
+  it.each([
+    ['el disco rechaza la escritura de la intención unida', true],
+    ['CONTROL: la escritura llega', false],
+  ])(
+    'sin B: A edita doc-c otra vez tras el rescate; %s; muere antes de la cola; vuelve A: E2 sube a A (sonda P5 de revS4b; antes, con la marca en disco, se perdía sin aviso)',
+    async (_caso, rechaza) => {
+      await conElRescateEsperando(
+        `r2-p5-${String(rechaza)}`,
+        {adelanto: 0},
+        async ({uid, p2, arranque, soltar}) => {
+          ahora += 1_000;
+          const E2 = {value: 'E2', updatedAt: ahora};
+          const restaurar = rechaza
+            ? rechazaUnaEscrituraDeIntenciones()
+            : () => undefined;
+          await p2.engine.intend('test', 'doc-c');
+          restaurar();
+          const trasUnion = await intencionesEnDisco();
+          p2.localStore.set('doc-c', {...E2});
+          const disco = elDisco();
+          disco.muere();
+          p2.engine.queueWrite('test', 'doc-c', {...E2});
+          soltar();
+          await arranque;
+          await settle();
+          p2.engine.stop();
+          await settle();
+          disco.revive();
+          ahora += 60_000;
+          expect({
+            trasUnion,
+            ...(await vuelveA(uid, p2.localStore)),
+          }).toEqual({
+            // CONTROL: rechazada, en disco queda la intención con la marca
+            // del rescate (E, +65000); si no, la unida sin marca.
+            trasUnion: rechaza
+              ? [[uid, 'doc-c', false, 65000, 65000]]
+              : [[uid, 'doc-c', false, 126000]],
+            // Antes, rechazada: local E2, nube N2, nada subía.
+            f: {local: rel(E2), nube: rel(E2), conflictos: []},
+            subidasDeA: [rel(E2)],
+            intencion: [],
+          });
+        },
+      );
+    },
+  );
+
+  it('B pasa y vuelve A en el mismo proceso (rescata otra vez: la nota se va); A edita, el disco rechaza la unida, muere; vuelve A: E2 sube', async () => {
+    await conElRescateEsperando(
+      'r2-vuelve',
+      {adelanto: 0},
+      async ({uid, p2, arranque, soltar}) => {
+        const B = `${uid}-b`;
+        p2.engine.stop();
+        await settle();
+        await cuenta(B, N0);
+        const arranqueB = p2.engine.start(B);
+        await settle();
+        const conB = await intencionesEnDisco();
+        p2.engine.stop();
+        await settle();
+        const arranqueA2 = p2.engine.start(uid);
+        await settle();
+        const conA2 = await intencionesEnDisco();
+        ahora += 1_000;
+        const E2 = {value: 'E2', updatedAt: ahora};
+        const restaurar = rechazaUnaEscrituraDeIntenciones();
+        await p2.engine.intend('test', 'doc-c');
+        restaurar();
+        p2.localStore.set('doc-c', {...E2});
+        const disco = elDisco();
+        disco.muere();
+        p2.engine.queueWrite('test', 'doc-c', {...E2});
+        soltar();
+        await arranque;
+        await arranqueB;
+        await arranqueA2;
+        await settle();
+        p2.engine.stop();
+        await settle();
+        disco.revive();
+        const alMorir = await intencionesEnDisco();
+        ahora += 60_000;
+        expect({
+          conB,
+          conA2,
+          alMorir,
+          ...(await vuelveA(uid, p2.localStore)),
+        }).toEqual({
+          // B la conserva y la nota; A, al rescatarla otra vez (la fila es
+          // la misma), la deja sin nota.
+          conB: [[uid, 'doc-c', false, 65000, 65000, 'otra']],
+          conA2: [[uid, 'doc-c', false, 65000, 65000]],
+          alMorir: [[uid, 'doc-c', false, 65000, 65000]],
+          f: {local: rel(E2), nube: rel(E2), conflictos: []},
+          subidasDeA: [rel(E2)],
+          intencion: [],
+        });
+      },
+    );
+  });
+
+  it('un borrado y una edición unidos, rescatados con fila; arranca B (la conserva) y borra la fila; vuelve A: la lápida NO sube a A', async () => {
+    const A = 'uid-865-r2-lapida';
+    const B = `${A}-b`;
+    const E = {value: 'E', updatedAt: T0 - 5_000};
+    await AsyncStorage.setItem(
+      INTENTS_STORAGE_KEY,
+      JSON.stringify([
+        {
+          uid: A,
+          collection: 'test',
+          id: 'doc-c',
+          deleted: true,
+          before: N0.updatedAt,
+          at: T0 - 6_000,
+          rescued: E.updatedAt,
+        },
+      ]),
+    );
+    await cuenta(A, N0);
+    await cuenta(B, N0);
+    const p = proceso(new Map([['doc-c', {...E}]]));
+    await p.engine.start(B);
+    await settle();
+    const conB = await intencionesEnDisco();
+    ahora += 1_000;
+    await p.engine.intend('test', 'doc-c', true);
+    const fila = p.localStore.get('doc-c');
+    p.localStore.delete('doc-c');
+    p.engine.queueDelete('test', 'doc-c', fila);
+    await settle();
+    p.engine.stop();
+    await settle();
+    const intencionDeA = (await intencionesEnDisco()).filter(i => i[0] === A);
+    ahora += 60_000;
+    const r = await vuelveA(A, p.localStore);
+    expect({
+      conB,
+      intencionDeA,
+      subidasDeA: r.subidasDeA,
+      nubeDeA: r.f.nube,
+      intencion: r.intencion.filter(i => i[0] === A),
+    }).toEqual({
+      conB: [[A, 'doc-c', true, -6000, -5000, 'otra']],
+      // CONTROL: la fila ya no está; la intención de A pidió un borrado.
+      intencionDeA: [[A, 'doc-c', true, -6000, -5000, 'otra']],
+      subidasDeA: [],
+      nubeDeA: rel(N0),
+      intencion: [],
+    });
+  });
+
+  it('el arranque de B NO termina a tiempo (la lectura de las intenciones pasa el plazo) y B baja su copia de doc-c; la lectura vuelve después: la nota llega igual y nada de B sube a A', async () => {
+    await conElRescateEsperando(
+      'r2-plazo',
+      {adelanto: 0},
+      async ({uid, p2, N2, arranque, soltar}) => {
+        const B = `${uid}-b`;
+        // El proceso del rescate muere sin que B arranque.
+        const disco = elDisco();
+        disco.muere();
+        soltar();
+        await arranque;
+        await settle();
+        p2.engine.stop();
+        await settle();
+        disco.revive();
+        const alMorir = await intencionesEnDisco();
+
+        // Proceso nuevo: B primero, con su copia de doc-c en su nube.
+        ahora += 60_000;
+        const deB = {value: 'deB', updatedAt: ahora - 1_000};
+        await cuenta(B, N0);
+        write(B, deB);
+        const lectura = retenerLasIntenciones();
+        const p3 = proceso(new Map(p2.localStore));
+        jest.useFakeTimers({
+          doNotFake: ['Date', 'setImmediate', 'nextTick', 'queueMicrotask'],
+        });
+        const arranqueB = p3.engine.start(B);
+        await settle();
+        jest.advanceTimersByTime(START_READ_TIMEOUT_MS);
+        await settle();
+        // El arranque termina con su reintento.
+        jest.advanceTimersByTime(START_RETRY_BASE_DELAY_MS);
+        await settle();
+        await arranqueB;
+        const filaConB = rel(p3.localStore.get('doc-c'));
+        lectura.soltar();
+        await settle();
+        jest.useRealTimers();
+        const conB = (await intencionesEnDisco()).filter(i => i[0] === uid);
+        p3.engine.stop();
+        await settle();
+
+        ahora += 60_000;
+        const r = await vuelveA(uid, p3.localStore);
+        expect({
+          alMorir,
+          filaConB,
+          conB,
+          subidasDeA: r.subidasDeA,
+          nubeDeA: r.f.nube,
+          intencion: r.intencion.filter(i => i[0] === uid),
+        }).toEqual({
+          alMorir: [[uid, 'doc-c', false, 65000, 65000]],
+          // CONTROL: el listener de B enganchó pasado el plazo y su copia
+          // quedó en la fila antes de que la lectura volviera.
+          filaConB: rel(deB),
+          // La nota, escrita al volver la lectura (sin ella, la copia de B
+          // subía a A: la intención sin nota manda la fila; en la base
+          // también, la intención no salía pasado el plazo).
+          conB: [[uid, 'doc-c', false, 65000, 65000, 'otra']],
+          subidasDeA: [],
+          nubeDeA: rel(N2),
+          intencion: [],
+        });
+      },
+    );
+  });
+
+  // El hueco que queda (medido, igual en la base `41ac963a`): si el disco
+  // rechaza la escritura de la nota y nada más escribe las intenciones antes
+  // de morir, la intención de A queda sin nota, y la copia que B bajó sube a
+  // A. Con una edición de B, su intención lleva la nota al disco.
+  it.each([
+    ['B edita doc-c: su intención lleva la nota; nada de B sube a A', 'edita'],
+    [
+      'HUECO conocido, igual que en la base: B baja su copia y nada más escribe las intenciones; la copia de B sube a A',
+      'baja',
+    ],
+  ] as const)(
+    'el disco rechaza la escritura de las intenciones del arranque de B; muere; vuelve A — %s',
+    async (_caso, como) => {
+      await conElRescateEsperando(
+        `r2-rechazaB-${como}`,
+        {adelanto: 0},
+        async ({uid, p2, N2, arranque, soltar}) => {
+          const B = `${uid}-b`;
+          const deB = {value: 'deB', updatedAt: ahora - 1_000};
+          p2.engine.stop();
+          await settle();
+          await cuenta(B, N0);
+          if (como === 'baja') write(B, deB);
+          const restaurar = rechazaUnaEscrituraDeIntenciones();
+          const arranqueB = p2.engine.start(B);
+          await settle();
+          restaurar();
+          const conB = await intencionesEnDisco();
+          const disco = elDisco();
+          if (como === 'edita') {
+            ahora += 1_000;
+            Object.assign(deB, {updatedAt: ahora});
+            const intento = p2.engine.intend('test', 'doc-c');
+            await settle();
+            p2.localStore.set('doc-c', {...deB});
+            disco.muere();
+            p2.engine.queueWrite('test', 'doc-c', {...deB});
+            await intento;
+          } else {
+            disco.muere();
+          }
+          soltar();
+          await arranque;
+          await arranqueB;
+          await settle();
+          p2.engine.stop();
+          await settle();
+          disco.revive();
+          const alMorir = (await intencionesEnDisco()).filter(
+            i => i[0] === uid,
+          );
+          ahora += 60_000;
+          const r = await vuelveA(uid, p2.localStore);
+          expect({
+            conB,
+            alMorir,
+            local: r.f.local,
+            subidasDeA: r.subidasDeA,
+            nubeDeA: r.f.nube,
+          }).toEqual({
+            // CONTROL: la escritura del arranque de B no llegó (sin nota).
+            conB: [[uid, 'doc-c', false, 65000, 65000]],
+            alMorir: [
+              [
+                uid,
+                'doc-c',
+                false,
+                65000,
+                65000,
+                ...(como === 'edita' ? ['otra'] : []),
+              ],
+            ],
+            local: rel(deB),
+            subidasDeA: como === 'edita' ? [] : [rel(deB)],
+            nubeDeA: como === 'edita' ? rel(N2) : rel(deB),
+          });
+        },
+      );
+    },
+  );
+});
+
+describe('R9-865 (ronda 2) — `IntentLog` y `settleIntent` con la nota', () => {
+  const base = {
+    uid: 'a',
+    collection: 'test',
+    id: 'doc',
+    deleted: false,
+    before: 100 as number | null,
+    at: 150,
+    pending: 1,
+    live: false,
+  };
+  const enDisco = async () =>
+    JSON.parse((await AsyncStorage.getItem(INTENTS_STORAGE_KEY)) ?? '[]');
+
+  it('`settleIntent`: con marca y sin nota, una fila con otro reloj sube; con la nota, nada; con la nota y la fila rescatada, sube', () => {
+    expect([
+      settleIntent({...base, rescued: 200}, {updatedAt: 300}, undefined),
+      settleIntent(
+        {...base, rescued: 200, kept: true},
+        {updatedAt: 300},
+        undefined,
+      ),
+      settleIntent({...base, rescued: 200, kept: true}, null, undefined),
+      settleIntent(
+        {...base, deleted: true, rescued: 200, kept: true},
+        null,
+        undefined,
+      ),
+      settleIntent(
+        {...base, rescued: 200, kept: true},
+        {updatedAt: 200},
+        undefined,
+      ),
+      settleIntent(
+        {...base, deleted: true, rescued: null, kept: true},
+        null,
+        undefined,
+      ),
+    ]).toEqual(['write', null, null, null, 'write', 'delete']);
+  });
+
+  it('`keepFor`: la de otra cuenta sin marca sale; la de otra con marca queda con la nota; la propia, igual; una sola escritura', async () => {
+    await AsyncStorage.setItem(
+      INTENTS_STORAGE_KEY,
+      JSON.stringify([
+        {uid: 'a', collection: 'test', id: 'x', deleted: false, at: 1},
+        {
+          uid: 'a',
+          collection: 'test',
+          id: 'y',
+          deleted: false,
+          at: 2,
+          rescued: 5,
+        },
+        {uid: 'b', collection: 'test', id: 'z', deleted: false, at: 3},
+      ]),
+    );
+    const log = new IntentLog();
+    await log.load();
+    store.setItem.mockClear();
+    await log.keepFor('b');
+    const escrituras = store.setItem.mock.calls.filter(
+      c => c[0] === INTENTS_STORAGE_KEY,
+    ).length;
+    await log.keepFor('b');
+    expect({
+      escrituras,
+      otraVez: store.setItem.mock.calls.filter(
+        c => c[0] === INTENTS_STORAGE_KEY,
+      ).length,
+      disco: await enDisco(),
+    }).toEqual({
+      escrituras: 1,
+      // Ya anotada: nada que escribir.
+      otraVez: 1,
+      disco: [
+        {
+          uid: 'a',
+          collection: 'test',
+          id: 'y',
+          deleted: false,
+          at: 2,
+          rescued: 5,
+          kept: true,
+        },
+        {uid: 'b', collection: 'test', id: 'z', deleted: false, at: 3},
+      ],
+    });
+  });
+
+  it('`add` que se une a una con marca y nota las deja sin ninguna; `rescue` deja la marca nueva sin nota; leída del disco, la nota sigue', async () => {
+    await AsyncStorage.setItem(
+      INTENTS_STORAGE_KEY,
+      JSON.stringify([
+        {
+          uid: 'a',
+          collection: 'test',
+          id: 'y',
+          deleted: false,
+          before: 1,
+          at: 2,
+          rescued: 5,
+          kept: true,
+        },
+        {
+          uid: 'a',
+          collection: 'test',
+          id: 'w',
+          deleted: false,
+          before: 1,
+          at: 2,
+          rescued: 6,
+          kept: true,
+        },
+      ]),
+    );
+    const log = new IntentLog();
+    await log.load();
+    const leida = {...log.get('a', 'test', 'w')};
+    await log.add({
+      uid: 'a',
+      collection: 'test',
+      id: 'y',
+      deleted: false,
+      before: 9,
+      at: 7,
+    });
+    await log.rescue(log.get('a', 'test', 'w')!, 8);
+    expect({
+      leida: [leida.rescued, leida.kept],
+      disco: await enDisco(),
+    }).toEqual({
+      leida: [6, true],
+      disco: [
+        {
+          uid: 'a',
+          collection: 'test',
+          id: 'y',
+          deleted: false,
+          before: 1,
+          at: 7,
+        },
+        {
+          uid: 'a',
+          collection: 'test',
+          id: 'w',
+          deleted: false,
+          before: 1,
+          at: 2,
+          rescued: 8,
+        },
+      ],
+    });
   });
 });

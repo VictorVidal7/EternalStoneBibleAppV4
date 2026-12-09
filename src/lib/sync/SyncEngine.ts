@@ -2468,11 +2468,14 @@ export class SyncEngine {
    * queue is missing joins it as the caller's would have: the row as it is
    * now, or a tombstone with the clock of the intention. Before the listener,
    * so the entry is there when the cloud's copy arrives, as an edit made
-   * offline is. An intention of another account is dropped, never settled:
-   * the local store is this account's from here on (`localStoreOwner`), and
-   * the row it would read is no longer that account's to send. One whose row
-   * could not be read waits for the next start. Never throws, and never
-   * holds the attach past the deadline of a read of the start.
+   * offline is. An intention of another account is never settled here: the
+   * local store is this account's from here on (`localStoreOwner`), and the
+   * row it would read is no longer that account's to send. It is dropped,
+   * but for one whose entry a start of its own account rebuilt (R9-865,
+   * `IntentLog.keepFor`): that one stays, for the next start of its account
+   * to settle. One whose row could not be read waits for the next start.
+   * Never throws, and never holds the attach past the deadline of a read of
+   * the start.
    */
   private resolveIntents(
     adapter: AnyAdapter,
@@ -2511,16 +2514,19 @@ export class SyncEngine {
     // the local copy is, R9-663).
     await this.hydrateQueue();
     if (this.uid === uid && this.marksUid !== uid) await this.loadMarks(uid);
-    if (this.uid !== uid || !run.on || this.queueWriter() !== null) return;
-    // R9-865 — but not one whose entry a start of its own account rebuilt
-    // from the row (`rescued`): that entry may still wait to join the queue
-    // (behind the owner, see `enqueue`), and until the write of the queue
-    // that holds it removes the intention (`persistQueue`), the intention is
-    // all there is of it on disk. Never settled here: the next start of its
-    // account does, and sends the row only if it is still the one read then.
-    await this.intents.dropUnless(
-      intent => intent.uid === uid || intent.rescued !== undefined,
-    );
+    if (this.uid !== uid || this.queueWriter() !== null) return;
+    // Another account's intentions leave (see `resolveIntents`). R9-865 —
+    // but not one whose entry a start of its own account rebuilt from the
+    // row (`rescued`): that entry may still wait to join the queue (behind
+    // the owner, see `enqueue`), and until the write of the queue that holds
+    // it removes the intention (`persistQueue`), the intention is all there
+    // is of it on disk. Kept, and noted so (`kept`): never settled here, the
+    // next start of its account does, and sends the row only if it is still
+    // the one rescued. Past the deadline too (`!run.on`): this account's
+    // listener attaches all the same, and its copy of the doc may land on
+    // that row.
+    await this.intents.keepFor(uid);
+    if (!run.on) return;
     const settled: WriteIntent[] = [];
     let behind: Promise<void> | null = null;
     for (const intent of this.intents.all()) {
