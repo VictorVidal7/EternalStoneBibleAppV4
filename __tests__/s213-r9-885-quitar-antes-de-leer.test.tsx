@@ -660,17 +660,20 @@ describe('R9-885 — el ✕ toma su lugar en la cadena del versículo al tocarlo
     });
   }
 
-  it('dos versículos seleccionados: el ✕ y el verde enseguida: los dos quedan verdes', async () => {
-    const VID2 = 'John:3:2';
-    mockTable.set(VID2, {
-      ...mockTable.get(VID)!,
-      id: `highlight_${VID2}_1`,
-      verse_id: VID2,
-      verse: 2,
-    });
+  /** Yellow on each of `verses` of Juan 3, all selected, the picker open. */
+  async function openOn(verses: number[]) {
+    for (const n of verses.slice(1)) {
+      const vid = `John:3:${n}`;
+      mockTable.set(vid, {
+        ...mockTable.get(VID)!,
+        id: `highlight_${vid}_1`,
+        verse_id: vid,
+        verse: n,
+      });
+    }
     const r = render(<ChapterReader />);
     await settle();
-    for (const n of [1, 2]) {
+    for (const n of verses) {
       fireEvent.press(
         r.getByLabelText(
           t.verse.verseA11yLabel
@@ -682,15 +685,56 @@ describe('R9-885 — el ✕ toma su lugar en la cadena del versículo al tocarlo
     }
     fireEvent.press(r.getByText(t.verse.highlight));
     await settle(5);
-    pressRemove(r);
-    pressGreen(r);
-    await settle(120);
-    expect({
-      v1: mockTable.get(VID)?.color ?? null,
-      v2: mockTable.get(VID2)?.color ?? null,
-    }).toEqual({v1: GREEN, v2: GREEN});
-    r.unmount();
+    return r;
+  }
+  /** Each verse in the store and in the cloud: «V» green, «-» none. */
+  const stateOf = (verses: number[]) => ({
+    tienda: verses
+      .map(n => {
+        const row = mockTable.get(`John:3:${n}`);
+        return row ? (row.color === GREEN ? 'V' : 'A') : '-';
+      })
+      .join(''),
+    nube: verses
+      .map(n => {
+        const doc = mockServer.get(`users/${UID}/highlights/John:3:${n}`);
+        return !doc || doc.deleted ? '-' : doc.color === GREEN ? 'V' : 'A';
+      })
+      .join(''),
   });
+
+  for (const verses of [
+    [1, 2],
+    [1, 2, 3],
+  ]) {
+    for (const trips of [0, 3, 6]) {
+      it(`${verses.length} versículos: el ✕ y el verde ${trips} idas después: todos verdes`, async () => {
+        const r = await openOn(verses);
+        pressRemove(r);
+        for (let i = 0; i < trips; i++) await trip();
+        pressGreen(r);
+        await settle(150);
+        const all = 'V'.repeat(verses.length);
+        expect(stateOf(verses)).toEqual({tienda: all, nube: all});
+        r.unmount();
+      });
+
+      // R9-885 (round 2) — the ✕ took the place of EVERY verse at its tap:
+      // a colour tapped before it, still on the first verse, had not reached
+      // the next ones, and the ✕ got ahead of it there: the first verse
+      // removed, the rest green, after a last tap that was the ✕.
+      it(`${verses.length} versículos: el verde y el ✕ ${trips} idas después: todos borrados`, async () => {
+        const r = await openOn(verses);
+        pressGreen(r);
+        for (let i = 0; i < trips; i++) await trip();
+        pressRemove(r);
+        await settle(150);
+        const none = '-'.repeat(verses.length);
+        expect(stateOf(verses)).toEqual({tienda: none, nube: none});
+        r.unmount();
+      });
+    }
+  }
 
   it('guarda: con nota, el confirm abierto no retiene el versículo: un verde tocado mientras se aplica', async () => {
     mockTable.get(VID)!.note = 'mi nota';

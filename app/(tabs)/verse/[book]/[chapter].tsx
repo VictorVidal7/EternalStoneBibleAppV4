@@ -2094,16 +2094,22 @@ export default function VerseReadingScreen() {
   // name what goes with it; a bare colour still goes in one tap.
   async function requestRemoveHighlight() {
     if (!highlightService || selectedVerses.size === 0) return;
-    // R9-885 — each verse's place in its chain is taken at the tap, before
-    // the reads: a colour tapped during them goes after the removal. Given
-    // up before the confirm opens: no place waits on it.
-    const holds = new Map<number, VerseTurnHold>();
-    for (const num of selectedVerses) {
-      holds.set(
-        num,
-        highlightService.holdVerseTurn(`${canonicalBook}:${chapterNum}:${num}`),
-      );
-    }
+    // R9-885 — the first verse's place in its chain is taken at the tap,
+    // before the reads: a colour tapped during them waits there, and reaches
+    // each next verse after the removal did (both walk the selection in the
+    // same order). Only the first: a colour tapped BEFORE the ✕, still on
+    // the first verse, has not reached the next ones yet, and the removal
+    // got ahead of it there (the first verse removed, the rest coloured).
+    // Given up before the confirm opens: no place waits on it.
+    const [first] = selectedVerses;
+    const holds = new Map<number, VerseTurnHold>([
+      [
+        first,
+        highlightService.holdVerseTurn(
+          `${canonicalBook}:${chapterNum}:${first}`,
+        ),
+      ],
+    ]);
     const releaseHolds = () => holds.forEach(hold => hold.release());
     const lossy: Highlight[] = [];
     try {
