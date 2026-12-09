@@ -266,8 +266,13 @@ export class IntentLog {
             // R9-895 — the seal stays until this write's own (`enqueue`):
             // dropped, a start of another account in between dropped the
             // intention, and a process that ended lost the sealed write.
-            // Not the note (`kept`): this account writes the row now.
-            ...(prev.rescued !== undefined ? {rescued: prev.rescued} : {}),
+            // Not the note (`kept`): this account writes the row now. Nor a
+            // delete's `null` for an edit: its row, once written, is gone
+            // again only if another account removes it, and that matched.
+            ...(prev.rescued !== undefined &&
+            (prev.rescued !== null || intent.deleted)
+              ? {rescued: prev.rescued}
+              : {}),
           }
         : {...intent, pending: 1, live: true},
     );

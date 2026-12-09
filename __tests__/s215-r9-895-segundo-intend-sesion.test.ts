@@ -1015,3 +1015,94 @@ describe('R9-895 — un segundo `intend` del mismo doc tras el sello de la escri
     });
   });
 });
+
+// ============ R9-895 (ronda 2) — el sello `null` de un borrado ============
+
+/**
+ * A borra doc-c (el borrado espera al dueño y sella `null`). Un segundo
+ * `intend` del mismo doc se une: con `borra`, otro borrado; si no, una
+ * edición que vuelve a crear la fila (E3, con `fila`). Sale A y arranca B a
+ * tiempo; con `bBorra`, B pide y hace el borrado de la fila. El proceso
+ * muere con todo esperando; vuelve A. (N1c de revS1, S215.)
+ */
+async function selloNulo(
+  serie: string,
+  o: {borra: boolean; fila?: boolean; bBorra?: boolean},
+) {
+  const realGet = lecturaReal();
+  let r: Record<string, unknown> = {};
+  await conLaSesion(serie, {adelanto: 0}, async ({A, B, p, N1}) => {
+    await p.engine.intend('test', 'doc-c', true);
+    p.localStore.delete('doc-c');
+    p.engine.queueDelete('test', 'doc-c', N1);
+    await settle();
+    ahora += 1_000;
+    const E3 = {value: 'E3', updatedAt: ahora};
+    await p.engine.intend('test', 'doc-c', o.borra);
+    await settle();
+    if (o.fila) p.localStore.set('doc-c', {...E3});
+    await settle();
+    const unida = await intencionDe(A);
+    p.engine.stop();
+    await settle();
+    await p.engine.start(B);
+    await settle();
+    meta(B, false);
+    await settle();
+    if (o.bBorra) {
+      await p.engine.intend('test', 'doc-c', true);
+      p.localStore.delete('doc-c');
+      p.engine.queueDelete('test', 'doc-c');
+      await settle();
+    }
+    const conB = await intencionDe(A);
+    await muereYArranca(A, p, realGet);
+    const f = await fotoC(A, p);
+    r = {
+      unida,
+      conB,
+      local: f.local,
+      nube: f.nube,
+      subidasDeA: f.subidas,
+      subidasDeB: subidasDe(B, 'doc-c'),
+    };
+  });
+  return r;
+}
+
+describe('R9-895 (ronda 2) — el sello `null` de un borrado lo conserva otro borrado que se une, no una edición', () => {
+  it('N1c de revS1 — una edición se une al borrado sellado y escribe su fila E3; B a tiempo borra la fila; muere; vuelve A: la lápida vieja de A NO sube (nube N1, como la base)', async () => {
+    const r = await selloNulo('895-n1c', {
+      borra: false,
+      fila: true,
+      bBorra: true,
+    });
+    expect(r).toEqual({
+      // La unida no hereda el `null` (con él, la fila vacía bajo B
+      // coincidía y subía `borrado@+65000`).
+      unida: [{borrado: true, antes: 60000, sello: 'sin'}],
+      conB: [],
+      local: 'N1@+60000',
+      nube: 'N1@+60000',
+      subidasDeA: [],
+      subidasDeB: [],
+    });
+  });
+
+  it('un segundo borrado se une al borrado sellado; B a tiempo baja su copia y la borra; muere; vuelve A: el borrado de A sube (antes se perdía: nube N1)', async () => {
+    const r = await selloNulo('895-dos-borrados', {
+      borra: true,
+      bBorra: true,
+    });
+    expect(r).toEqual({
+      // La unida conserva el `null`: B la conserva con la nota.
+      unida: [{borrado: true, antes: 60000, sello: null}],
+      conB: [{borrado: true, antes: 60000, sello: null, nota: true}],
+      // Con el reloj del segundo borrado (el `at` de la unida).
+      local: null,
+      nube: 'borrado@+66000',
+      subidasDeA: ['borrado@+66000'],
+      subidasDeB: [],
+    });
+  });
+});
