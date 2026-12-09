@@ -1,20 +1,27 @@
 /**
- * R9-868 — the note sheet of the reader admits a second «Guardar» during the
- * wait of a slow disk (`saveNote` awaits `SyncEngine.intend`, up to 3 s, and
- * the sheet stays open): a second save ran beside the first. The same text
- * was written twice; a new note was added twice (two `addNote`). Now a second
- * «Guardar» of the same text on the same verse, while that save is the last
- * one asked and still runs, is dropped. Any other save goes on at the tap, as
- * before: an edit made during the wait still lands, and a «Borrar» tapped
- * after it still wins (R9-843: the `intend` stay in the order of the taps).
+ * R9-868 — the note sheet of the reader admitted a second «Guardar» during
+ * the wait of a slow disk (`saveNote` awaits `SyncEngine.intend`, up to 3 s,
+ * and the sheet stays open): a second save ran beside the first. The same
+ * text was written twice; a new note was added twice (two `addNote`).
+ * R9-867 (notas) — «Borrar» and, during its wait, «Guardar»: `updateNote`
+ * found no row, the edit was lost with the save error. R9-876 — «Guardar» A,
+ * «Borrar», «Guardar» A: the guard of R9-868 dropped the third tap with no
+ * word. Decided by Victor in the 213 («Bloquear + avisar»): while a save or
+ * a delete of the note runs, the sheet lets neither delete nor save, and a
+ * tap that gets through is told to wait. The agent's choices on top (S213,
+ * d3): the field and the chips are held too, the label says «Guardando…» or
+ * «Eliminando…», and the hold is let go when the write ends (done or failed)
+ * and when the sheet closes. Left open by the orchestrator's decision:
+ * «Borrar», the X, the sheet again and «Guardar» shows the save error.
  *
- * Lo REAL: the whole reader screen (`saveNote`), `NoteEditorModal` and the
- * `SyncEngine`. Lo sustituido: the SQLite layer (a fake with ONE note, whose
- * `updateNote` keeps the order of the texts and whose `addNote` keeps the
- * row), Firestore (nothing arrives, every write is accepted), NetInfo, the
- * reader's other sheets and the contexts this behaviour does not read (the
- * harness of `s211-r9-843-orden-nota-lector.test.tsx`; the probe: d5's
- * `d5-sondaNota`, S211).
+ * Lo REAL: the whole reader screen (`saveNote`, `deleteNote`),
+ * `NoteEditorModal` and the `SyncEngine`. Lo sustituido: the SQLite layer (a
+ * fake with ONE note, whose `updateNote` keeps the order of the texts and
+ * whose `addNote` keeps the row), Firestore (nothing arrives, every write is
+ * accepted), NetInfo, the reader's other sheets and the contexts this
+ * behaviour does not read (the harness of
+ * `s211-r9-843-orden-nota-lector.test.tsx`; the probe: d5's `d5-sondaNota`,
+ * S211).
  */
 import {act, fireEvent, render} from '@testing-library/react-native';
 import {Modal} from 'react-native';
@@ -280,6 +287,7 @@ import {INTENT_TIMEOUT_MS, SyncEngine} from '../src/lib/sync/SyncEngine';
 import {INTENTS_STORAGE_KEY} from '../src/lib/sync/intents';
 import {logger} from '../src/lib/utils/logger';
 import ChapterReader from '../app/(tabs)/verse/[book]/[chapter]';
+import {NoteEditorModal} from '../src/components/reading/NoteEditorModal';
 
 jest.spyOn(logger, 'info').mockImplementation(() => {});
 jest.spyOn(logger, 'warn').mockImplementation(() => {});
@@ -330,6 +338,14 @@ function noteModal(r: ReturnType<typeof render>) {
   );
 }
 
+/** The toasts of the screen (the mock hands back one object). */
+const toasts = () =>
+  (
+    require('@context/ToastContext') as {
+      useToast: () => {info: jest.Mock; error: jest.Mock; success: jest.Mock};
+    }
+  ).useToast();
+
 beforeEach(() => {
   mockStored = null;
   mockWritten = [];
@@ -374,7 +390,24 @@ afterEach(() => {
   mockEngine = null;
 });
 
-describe('R9-868 — la hoja de la nota del lector, un guardado a la vez', () => {
+describe('R9-867 (notas), R9-868, R9-876 — la hoja de la nota del lector, retenida mientras escribe', () => {
+  type R = ReturnType<typeof render>;
+  type Node = {props: Record<string, unknown>; parent: Node | null};
+
+  // The fakes of the table go back to their plain selves (a test that orders
+  // the writes replaces them).
+  beforeEach(() => {
+    mockUpdateNote.mockImplementation(async (_id: string, text: string) => {
+      mockWritten.push(text);
+      if (mockStored) mockStored = {...mockStored, note: text};
+    });
+    mockRemoveNote.mockImplementation(async () => undefined);
+    const toast = toasts();
+    toast.info.mockClear();
+    toast.error.mockClear();
+    toast.success.mockClear();
+  });
+
   /** The key of the intentions does not answer; the clock is fake. */
   function hangTheDisk() {
     const realSet = disk.setItem.getMockImplementation()!;
@@ -388,14 +421,57 @@ describe('R9-868 — la hoja de la nota del lector, un guardado a la vez', () =>
       doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'],
     });
   }
-  const input = (r: ReturnType<typeof render>) =>
+  /** The key of the intentions REJECTS (a disk that fails, at once). */
+  function rejectingDisk() {
+    const realSet = disk.setItem.getMockImplementation()!;
+    restoreDisk = () => disk.setItem.mockImplementation(realSet);
+    disk.setItem.mockImplementation((key: unknown, ...rest: unknown[]) =>
+      key === INTENTS_STORAGE_KEY
+        ? Promise.reject(new Error('disco lleno'))
+        : (realSet as (...a: unknown[]) => unknown)(key, ...rest),
+    );
+  }
+  const input = (r: R) =>
     r.UNSAFE_getAllByProps({placeholder: t.notes.placeholder})[0];
-  const type = async (r: ReturnType<typeof render>, text: string) => {
+  const type = async (r: R, text: string) => {
     fireEvent.changeText(input(r), text);
     await settle(5);
   };
-  const pressSave = async (r: ReturnType<typeof render>) => {
-    fireEvent.press(r.getByText(t.notes.saveNote));
+  /** The save button's text now: «Guardar Nota», «Guardando…» or «Eliminando…». */
+  const saveLabel = (r: R) =>
+    r.queryByText(t.notes.saveNote) ??
+    r.queryByText(t.notes.saving) ??
+    r.getByText(t.notes.deleting);
+  /** The touchable around a node: the one that carries its state. */
+  const stateOf = (node: unknown) => {
+    let n = node as Node | null;
+    while (n && !n.props.accessibilityState) n = n.parent;
+    return n?.props.accessibilityState as
+      {disabled?: boolean; busy?: boolean} | undefined;
+  };
+  const pressSave = async (r: R) => {
+    fireEvent.press(saveLabel(r));
+    await settle();
+  };
+  const deleteButton = (r: R) => r.getByLabelText(t.notes.deleteNote);
+  /** The trash and, when it opens, the confirm's «Eliminar». */
+  const pressDelete = async (r: R) => {
+    fireEvent.press(deleteButton(r));
+    await settle();
+    if (r.queryByText(t.notes.deleteTitle)) {
+      fireEvent.press(r.getByText(t.delete));
+      await settle();
+    }
+  };
+  /** Selects verse 1 again (when the selection went) and taps «Nota». */
+  const reopen = async (r: R) => {
+    if (!r.queryByText(t.notes.note)) {
+      fireEvent.press(
+        r.UNSAFE_getAllByProps({accessibilityHint: t.verse.verseA11yHint})[0],
+      );
+      await settle(5);
+    }
+    fireEvent.press(r.getByText(t.notes.note));
     await settle();
   };
   const advance = async (ms: number) => {
@@ -412,264 +488,9 @@ describe('R9-868 — la hoja de la nota del lector, un guardado a la vez', () =>
     jest.useRealTimers();
     await settle();
   };
-
-  it('nota guardada: «Guardar» dos veces con el mismo texto durante la espera: se escribe una vez', async () => {
-    mockStored = {...STORED};
-    const r = await openNoteSheet();
-    hangTheDisk();
-
-    await type(r, 'toque1');
-    await pressSave(r);
-    await advance(INTENT_TIMEOUT_MS - 100);
-    expect(mockWritten).toEqual([]);
-    expect(noteModal(r)).toBeDefined();
-    await pressSave(r);
-    await finish();
-
-    expect({escritas: mockWritten, nota: mockStored?.note}).toEqual({
-      escritas: ['toque1'],
-      nota: 'toque1',
-    });
-    expect(noteModal(r)).toBeUndefined();
-    r.unmount();
-  });
-
-  it('nota nueva: «Guardar» dos veces durante la espera: un solo `addNote`', async () => {
-    mockStored = null;
-    const r = await openNoteSheet();
-    hangTheDisk();
-
-    await type(r, 'nueva');
-    await pressSave(r);
-    await advance(INTENT_TIMEOUT_MS - 100);
-    expect(mockAddNote).not.toHaveBeenCalled();
-    expect(noteModal(r)).toBeDefined();
-    await pressSave(r);
-    await finish();
-
-    expect(mockAddNote).toHaveBeenCalledTimes(1);
-    expect(mockWritten).toEqual([]);
-    expect(storedNote()).toBe('nueva');
-    r.unmount();
-  });
-
-  // The guard must not lose an edit: a second «Guardar» with ANOTHER text
-  // during the wait still ends stored, in order (R9-843).
-  it('control: el segundo «Guardar» con otro texto durante la espera: queda el segundo', async () => {
-    mockStored = {...STORED};
-    const r = await openNoteSheet();
-    hangTheDisk();
-
-    await type(r, 'toque1');
-    await pressSave(r);
-    await advance(INTENT_TIMEOUT_MS - 100);
-    await type(r, 'toque2');
-    await pressSave(r);
-    await finish();
-
-    expect({escritas: mockWritten, nota: mockStored?.note}).toEqual({
-      escritas: ['toque1', 'toque2'],
-      nota: 'toque2',
-    });
-    expect(noteModal(r)).toBeUndefined();
-    r.unmount();
-  });
-
-  // Only the LAST save asked counts as «the same»: back to the first text
-  // after another one is a new edit, and it ends stored.
-  it('control: «A», «B» y otra vez «A» durante la espera: queda «A»', async () => {
-    mockStored = {...STORED};
-    const r = await openNoteSheet();
-    hangTheDisk();
-
-    await type(r, 'A');
-    await pressSave(r);
-    await advance(1000);
-    await type(r, 'B');
-    await pressSave(r);
-    await advance(1000);
-    await type(r, 'A');
-    await pressSave(r);
-    await finish();
-
-    expect({escritas: mockWritten, nota: storedNote()}).toEqual({
-      escritas: ['A', 'B', 'A'],
-      nota: 'A',
-    });
-    r.unmount();
-  });
-
-  // The guard must not move a save behind a «Borrar» tapped after it: a save
-  // made to wait for the one running called its `intend` late, after the
-  // delete's, and its write went out after the tombstone (measured on a
-  // first version of this fix: A, delete, B).
-  it('control: «A», «B» y «Borrar» durante la espera: se escriben en ese orden y queda borrada', async () => {
-    mockStored = {...STORED};
-    const order: string[] = [];
-    mockUpdateNote.mockImplementation(async (_id: string, text: string) => {
-      order.push(`update ${text}`);
-      mockWritten.push(text);
-      if (mockStored) mockStored = {...mockStored, note: text};
-    });
-    mockRemoveNote.mockImplementation(async () => {
-      order.push('remove');
-      mockStored = null;
-    });
-    jest
-      .spyOn(engine, 'queueWrite')
-      .mockImplementation((_c: string, _id: string, p: unknown) => {
-        order.push(`queueWrite ${(p as {note?: string}).note}`);
-      });
-    jest.spyOn(engine, 'queueDelete').mockImplementation(() => {
-      order.push('queueDelete');
-    });
-    const r = await openNoteSheet();
-    hangTheDisk();
-
-    await type(r, 'A');
-    await pressSave(r);
-    await advance(1000);
-    await type(r, 'B');
-    await pressSave(r);
-    await advance(1000);
-    fireEvent.press(r.getByLabelText(t.notes.deleteNote));
-    await settle();
-    fireEvent.press(r.getByText(t.delete));
-    await settle();
-    await finish();
-
-    expect({orden: order, fila: storedNote()}).toEqual({
-      orden: [
-        'update A',
-        'queueWrite A',
-        'update B',
-        'queueWrite B',
-        'remove',
-        'queueDelete',
-      ],
-      fila: undefined,
-    });
-    r.unmount();
-  });
-
-  // The chip saves the draft and leaves at once (`NoteEditorModal`): during
-  // the wait of a first «Guardar», the edit it carries still lands.
-  it('control: «Guardar» y, durante la espera, el chip de una cita con otro texto: queda el del chip', async () => {
-    mockStored = {...STORED};
-    const r = await openNoteSheet();
-    hangTheDisk();
-
-    await type(r, 'toque1');
-    await pressSave(r);
-    await advance(INTENT_TIMEOUT_MS - 100);
-    await type(r, 'como dice Romanos 8:28');
-    fireEvent.press(r.getByText('Romanos 8:28'));
-    await settle();
-    await finish();
-
-    expect(mockRouterPush).toHaveBeenCalled();
-    expect({escritas: mockWritten, nota: mockStored?.note}).toEqual({
-      escritas: ['toque1', 'como dice Romanos 8:28'],
-      nota: 'como dice Romanos 8:28',
-    });
-    r.unmount();
-  });
-
-  it('control: con el disco sano, dos guardados seguidos (la hoja reabierta): se escriben los dos', async () => {
-    mockStored = {...STORED};
-    const r = await openNoteSheet();
-
-    await type(r, 'uno');
-    await pressSave(r);
-    expect(mockWritten).toEqual(['uno']);
-    expect(noteModal(r)).toBeUndefined();
-    if (!r.queryByText(t.notes.note)) {
-      fireEvent.press(
-        r.UNSAFE_getAllByProps({accessibilityHint: t.verse.verseA11yHint})[0],
-      );
-      await settle(5);
-    }
-    fireEvent.press(r.getByText(t.notes.note));
-    await settle();
-    await type(r, 'dos');
-    await pressSave(r);
-
-    expect({escritas: mockWritten, nota: mockStored?.note}).toEqual({
-      escritas: ['uno', 'dos'],
-      nota: 'dos',
-    });
-    r.unmount();
-  });
-
-  // The guard is let go when a save ends, also when it FAILS (rev1 of S212,
-  // its N2 and N3): the sheet stays open with the error, and «Guardar» again
-  // with the same text writes it. A guard kept after the failure dropped
-  // that retry with no word.
-  const toastError = () =>
-    (
-      require('@context/ToastContext') as {
-        useToast: () => {error: jest.Mock};
-      }
-    ).useToast().error;
-
-  it('control: un guardado que FALLA (`updateNote` rechaza) y otra vez el mismo texto: se escribe', async () => {
-    mockStored = {...STORED};
-    mockUpdateNote.mockImplementationOnce(async () => {
-      throw new Error('disco');
-    });
-    toastError().mockClear();
-    const r = await openNoteSheet();
-
-    await type(r, 'reintento');
-    await pressSave(r);
-    expect(mockUpdateNote).toHaveBeenCalledTimes(1);
-    expect(mockWritten).toEqual([]);
-    expect(toastError()).toHaveBeenCalledTimes(1);
-    expect(noteModal(r)).toBeDefined();
-    await pressSave(r);
-
-    expect({escritas: mockWritten, nota: storedNote()}).toEqual({
-      escritas: ['reintento'],
-      nota: 'reintento',
-    });
-    expect(noteModal(r)).toBeUndefined();
-    r.unmount();
-  });
-
-  it('control: un guardado que FALLA (`getNoteForVerse` rechaza) y otra vez el mismo texto: se escribe', async () => {
-    mockStored = {...STORED};
-    const db = require('../src/lib/database').default as {
-      getNoteForVerse: jest.Mock;
-    };
-    const r = await openNoteSheet();
-    db.getNoteForVerse.mockImplementationOnce(async () => {
-      throw new Error('lectura');
-    });
-    toastError().mockClear();
-
-    await type(r, 'reintento');
-    await pressSave(r);
-    expect(mockUpdateNote).not.toHaveBeenCalled();
-    expect(toastError()).toHaveBeenCalledTimes(1);
-    expect(noteModal(r)).toBeDefined();
-    await pressSave(r);
-
-    expect({escritas: mockWritten, nota: storedNote()}).toEqual({
-      escritas: ['reintento'],
-      nota: 'reintento',
-    });
-    expect(noteModal(r)).toBeUndefined();
-    r.unmount();
-  });
-
-  // R9-876 (rev1 of S212, its N1) — «Guardar» A, «Borrar», «Guardar» A again
-  // during the wait: the guard of R9-868 dropped the third tap with no word
-  // (the same text, and A still the last save asked). The «Borrar» lets the
-  // guard go, so the third tap runs as in the base: its `updateNote` finds no
-  // row (the real one throws) and the sheet shows the save error. The note
-  // ends deleted, as before.
-  it('R9-876 — «A», «Borrar» y otra vez «A» durante la espera: el tercer toque avisa el error', async () => {
-    mockStored = {...STORED};
+  /** The table and the engine, in the order they were reached; `updateNote`
+   *  throws without the row, as the real one. */
+  function trackOrder() {
     const order: string[] = [];
     mockUpdateNote.mockImplementation(async (_id: string, text: string) => {
       if (!mockStored) {
@@ -692,37 +513,380 @@ describe('R9-868 — la hoja de la nota del lector, un guardado a la vez', () =>
     jest.spyOn(engine, 'queueDelete').mockImplementation(() => {
       order.push('queueDelete');
     });
-    toastError().mockClear();
+    return order;
+  }
+
+  it('R9-868 — nota guardada: durante la espera «Guardar» queda retenido («Guardando…»): se escribe una vez', async () => {
+    mockStored = {...STORED};
     const r = await openNoteSheet();
     hangTheDisk();
 
-    await type(r, 'A');
+    await type(r, 'toque1');
+    await pressSave(r);
+    await advance(INTENT_TIMEOUT_MS - 100);
+    expect(mockWritten).toEqual([]);
+    expect(noteModal(r)).toBeDefined();
+    expect(saveLabel(r).props.children).toBe(t.notes.saving);
+    expect(stateOf(saveLabel(r))).toEqual({disabled: true, busy: true});
+    expect(stateOf(deleteButton(r))).toEqual({disabled: true});
+    expect(input(r).props.editable).toBe(false);
+    await pressSave(r);
+    await finish();
+
+    expect({escritas: mockWritten, nota: mockStored?.note}).toEqual({
+      escritas: ['toque1'],
+      nota: 'toque1',
+    });
+    expect(noteModal(r)).toBeUndefined();
+    r.unmount();
+  });
+
+  it('R9-868 — nota nueva: «Guardar» otra vez durante la espera: un solo `addNote`', async () => {
+    mockStored = null;
+    const r = await openNoteSheet();
+    hangTheDisk();
+
+    await type(r, 'nueva');
+    await pressSave(r);
+    await advance(INTENT_TIMEOUT_MS - 100);
+    expect(mockAddNote).not.toHaveBeenCalled();
+    expect(stateOf(saveLabel(r))).toEqual({disabled: true, busy: true});
+    await pressSave(r);
+    await finish();
+
+    expect(mockAddNote).toHaveBeenCalledTimes(1);
+    expect(mockWritten).toEqual([]);
+    expect(storedNote()).toBe('nueva');
+    r.unmount();
+  });
+
+  // The open half of R9-868 (d1, S212): a second «Guardar» of ANOTHER text on
+  // a new note gave two `addNote`. The field is held too: no other text.
+  it('R9-868 — nota nueva: durante la espera no se escribe otro texto: un solo `addNote`', async () => {
+    mockStored = null;
+    const r = await openNoteSheet();
+    hangTheDisk();
+
+    await type(r, 'nueva1');
     await pressSave(r);
     await advance(1000);
-    fireEvent.press(r.getByLabelText(t.notes.deleteNote));
-    await settle();
-    fireEvent.press(r.getByText(t.delete));
-    await settle();
+    expect(input(r).props.editable).toBe(false);
+    await type(r, 'nueva2');
+    await pressSave(r);
+    await finish();
+
+    expect(mockAddNote).toHaveBeenCalledTimes(1);
+    expect(storedNote()).toBe('nueva1');
+    r.unmount();
+  });
+
+  // R9-867 (notas): «Borrar» and, during its wait, a new text and «Guardar».
+  // The save ran after the delete, `updateNote` found no row: the edit lost,
+  // with the save error. Now the sheet holds both («Eliminando…»).
+  it('R9-867 (notas) — «Borrar» y, durante la espera, otro texto y «Guardar»: retenido; queda borrada, sin error', async () => {
+    mockStored = {...STORED};
+    const order = trackOrder();
+    const r = await openNoteSheet();
+    hangTheDisk();
+
+    await pressDelete(r);
     await advance(500);
     expect(noteModal(r)).toBeDefined();
+    expect(saveLabel(r).props.children).toBe(t.notes.deleting);
+    expect(stateOf(saveLabel(r))).toEqual({disabled: true, busy: true});
+    expect(input(r).props.editable).toBe(false);
+    await type(r, 'texto nuevo');
     await pressSave(r);
     await finish();
 
     expect({
       orden: order,
       fila: storedNote(),
-      errores: toastError().mock.calls,
+      errores: toasts().error.mock.calls,
+      exitos: toasts().success.mock.calls,
     }).toEqual({
-      orden: [
-        'update A',
-        'queueWrite A',
-        'remove',
-        'queueDelete',
-        'update A SIN FILA',
-      ],
+      orden: ['remove', 'queueDelete'],
+      fila: undefined,
+      errores: [],
+      exitos: [[t.notes.deleted]],
+    });
+    expect(noteModal(r)).toBeUndefined();
+    r.unmount();
+  });
+
+  // R9-876 (rev1 of S212, its N1): «Guardar» A, «Borrar», «Guardar» A again
+  // during the wait: the third tap was dropped with no word. Now the trash
+  // is held while A runs: the order cannot happen.
+  it('R9-876 — «Guardar» A y, durante la espera, la papelera: retenida; queda A, nada se pierde callado', async () => {
+    mockStored = {...STORED};
+    const order = trackOrder();
+    const r = await openNoteSheet();
+    hangTheDisk();
+
+    await type(r, 'A');
+    await pressSave(r);
+    await advance(1000);
+    expect(stateOf(deleteButton(r))).toEqual({disabled: true});
+    fireEvent.press(deleteButton(r));
+    await settle();
+    expect(r.queryByText(t.notes.deleteTitle)).toBeNull();
+    await finish();
+
+    expect({
+      orden: order,
+      fila: storedNote(),
+      errores: toasts().error.mock.calls,
+    }).toEqual({
+      orden: ['update A', 'queueWrite A'],
+      fila: 'A',
+      errores: [],
+    });
+    expect(noteModal(r)).toBeUndefined();
+    r.unmount();
+  });
+
+  // A tap in the same frame as the first (before the sheet draws the hold)
+  // reaches the screen: it is told to wait, and writes nothing.
+  it('avisar — un toque que llega antes de que la hoja se retenga recibe «espera» y no escribe', async () => {
+    mockStored = {...STORED};
+    const r = await openNoteSheet();
+    hangTheDisk();
+
+    await type(r, 'A');
+    await pressSave(r);
+    await advance(500);
+    const props = r.UNSAFE_getByType(NoteEditorModal).props as {
+      onSave: () => void;
+      onDelete?: () => void;
+    };
+    await act(async () => {
+      props.onSave();
+      props.onDelete?.();
+    });
+    await settle();
+    expect(toasts().info.mock.calls).toEqual([
+      [t.notes.busyWait],
+      [t.notes.busyWait],
+    ]);
+    await finish();
+
+    expect({escritas: mockWritten, nota: storedNote()}).toEqual({
+      escritas: ['A'],
+      nota: 'A',
+    });
+    expect(mockRemoveNote).not.toHaveBeenCalled();
+    r.unmount();
+  });
+
+  // The chip saves the draft and leaves (`NoteEditorModal`): held too, or it
+  // would leave with an edit the hold refused.
+  it('el chip de una cita durante la espera: retenido; no navega, queda lo guardado', async () => {
+    mockStored = {...STORED};
+    const r = await openNoteSheet();
+    hangTheDisk();
+
+    await type(r, 'como dice Romanos 8:28');
+    await pressSave(r);
+    await advance(500);
+    const chip = r.getByText('Romanos 8:28');
+    expect(stateOf(chip)).toEqual({disabled: true});
+    fireEvent.press(chip);
+    await settle();
+    expect(mockRouterPush).not.toHaveBeenCalled();
+    await finish();
+
+    expect({escritas: mockWritten, nota: storedNote()}).toEqual({
+      escritas: ['como dice Romanos 8:28'],
+      nota: 'como dice Romanos 8:28',
+    });
+    r.unmount();
+  });
+
+  // Let go when the sheet closes: the X (and «Descartar») during the wait,
+  // and the sheet opened again is free; its save lands after the first, in
+  // the order of the taps (R9-843).
+  it('se suelta al cerrar la hoja: la X durante la espera y la hoja reabierta guarda, en orden', async () => {
+    mockStored = {...STORED};
+    const r = await openNoteSheet();
+    hangTheDisk();
+
+    await type(r, 'A');
+    await pressSave(r);
+    await advance(500);
+    fireEvent.press(r.getByLabelText(t.close));
+    await settle();
+    if (r.queryByText(t.notes.discardConfirm)) {
+      fireEvent.press(r.getByText(t.notes.discardConfirm));
+      await settle();
+    }
+    expect(noteModal(r)).toBeUndefined();
+    await reopen(r);
+    expect(noteModal(r)).toBeDefined();
+    await type(r, 'B');
+    expect(saveLabel(r).props.children).toBe(t.notes.saveNote);
+    expect(stateOf(saveLabel(r))).toEqual({disabled: false, busy: false});
+    expect(input(r).props.editable).toBe(true);
+    await pressSave(r);
+    await finish();
+
+    expect({escritas: mockWritten, nota: storedNote()}).toEqual({
+      escritas: ['A', 'B'],
+      nota: 'B',
+    });
+    r.unmount();
+  });
+
+  // Left open by the orchestrator's decision (S213): «Borrar», the X during
+  // its wait, the sheet again and a new text. That save is not held: it lands
+  // after the delete, with no row, and SAYS so (the save error). The order of
+  // R9-867 stays reachable through the X; it is not lost with no word.
+  it('abierto por decisión del orquestador: «Borrar», la X, la hoja otra vez y «Guardar»: sin fila, avisa el error (no callado)', async () => {
+    mockStored = {...STORED};
+    const order = trackOrder();
+    const r = await openNoteSheet();
+    hangTheDisk();
+
+    await pressDelete(r);
+    await advance(500);
+    fireEvent.press(r.getByLabelText(t.close));
+    await settle();
+    expect(noteModal(r)).toBeUndefined();
+    await reopen(r);
+    expect(noteModal(r)).toBeDefined();
+    expectFree(r);
+    await type(r, 'texto nuevo');
+    await pressSave(r);
+    await finish();
+
+    expect({
+      orden: order,
+      fila: storedNote(),
+      errores: toasts().error.mock.calls,
+    }).toEqual({
+      orden: ['remove', 'queueDelete', 'update texto nuevo SIN FILA'],
       fila: undefined,
       errores: [[t.notes.saveError]],
     });
+    r.unmount();
+  });
+
+  it('control: con el disco sano, dos guardados seguidos (la hoja reabierta): se escriben los dos', async () => {
+    mockStored = {...STORED};
+    const r = await openNoteSheet();
+
+    await type(r, 'uno');
+    await pressSave(r);
+    expect(mockWritten).toEqual(['uno']);
+    expect(noteModal(r)).toBeUndefined();
+    await reopen(r);
+    await type(r, 'dos');
+    await pressSave(r);
+
+    expect({escritas: mockWritten, nota: mockStored?.note}).toEqual({
+      escritas: ['uno', 'dos'],
+      nota: 'dos',
+    });
+    r.unmount();
+  });
+
+  // Let go when a save ends, also when it FAILS (rev1 of S212, its N2 and
+  // N3): the sheet stays open with the error, free, and «Guardar» again with
+  // the same text writes it.
+  /** The sheet is free: «Guardar Nota» enabled, the trash and the field too. */
+  const expectFree = (r: R) => {
+    expect(saveLabel(r).props.children).toBe(t.notes.saveNote);
+    expect(stateOf(saveLabel(r))).toEqual({disabled: false, busy: false});
+    expect(stateOf(deleteButton(r))).toEqual({disabled: false});
+    expect(input(r).props.editable).toBe(true);
+  };
+
+  it('se suelta con el error: un guardado que FALLA (`updateNote` rechaza) y otra vez el mismo texto: se escribe', async () => {
+    mockStored = {...STORED};
+    mockUpdateNote.mockImplementationOnce(async () => {
+      throw new Error('disco');
+    });
+    const r = await openNoteSheet();
+
+    await type(r, 'reintento');
+    await pressSave(r);
+    expect(mockUpdateNote).toHaveBeenCalledTimes(1);
+    expect(mockWritten).toEqual([]);
+    expect(toasts().error).toHaveBeenCalledTimes(1);
+    expect(noteModal(r)).toBeDefined();
+    expectFree(r);
+    await pressSave(r);
+
+    expect({escritas: mockWritten, nota: storedNote()}).toEqual({
+      escritas: ['reintento'],
+      nota: 'reintento',
+    });
+    expect(noteModal(r)).toBeUndefined();
+    r.unmount();
+  });
+
+  it('se suelta con el error: un guardado que FALLA (`getNoteForVerse` rechaza) y otra vez el mismo texto: se escribe', async () => {
+    mockStored = {...STORED};
+    const db = require('../src/lib/database').default as {
+      getNoteForVerse: jest.Mock;
+    };
+    const r = await openNoteSheet();
+    db.getNoteForVerse.mockImplementationOnce(async () => {
+      throw new Error('lectura');
+    });
+
+    await type(r, 'reintento');
+    await pressSave(r);
+    expect(mockUpdateNote).not.toHaveBeenCalled();
+    expect(toasts().error).toHaveBeenCalledTimes(1);
+    expect(noteModal(r)).toBeDefined();
+    expectFree(r);
+    await pressSave(r);
+
+    expect({escritas: mockWritten, nota: storedNote()}).toEqual({
+      escritas: ['reintento'],
+      nota: 'reintento',
+    });
+    expect(noteModal(r)).toBeUndefined();
+    r.unmount();
+  });
+
+  it('se suelta con el error: un borrado que FALLA (`removeNote` rechaza): la hoja libre, y borrar otra vez borra', async () => {
+    mockStored = {...STORED};
+    mockRemoveNote.mockImplementationOnce(async () => {
+      throw new Error('disco');
+    });
+    const r = await openNoteSheet();
+
+    await pressDelete(r);
+    expect(toasts().error.mock.calls).toEqual([[t.notes.deleteError]]);
+    expect(noteModal(r)).toBeDefined();
+    expectFree(r);
+    await pressDelete(r);
+
+    expect(mockRemoveNote).toHaveBeenCalledTimes(2);
+    expect(noteModal(r)).toBeUndefined();
+    r.unmount();
+  });
+
+  // The disk of the intentions that REJECTS: `intend` never throws (the
+  // write goes on without its intention); the save and the delete land, and
+  // the sheet is let go.
+  it('el disco que rechaza: el guardado aterriza y la hoja reabierta queda libre; el borrado también', async () => {
+    mockStored = {...STORED};
+    rejectingDisk();
+    const r = await openNoteSheet();
+
+    await type(r, 'A');
+    await pressSave(r);
+    expect(mockWritten).toEqual(['A']);
+    expect(noteModal(r)).toBeUndefined();
+    await reopen(r);
+    expectFree(r);
+    await pressDelete(r);
+
+    expect(mockRemoveNote).toHaveBeenCalledTimes(1);
+    expect(toasts().error).not.toHaveBeenCalled();
+    expect(noteModal(r)).toBeUndefined();
     r.unmount();
   });
 });

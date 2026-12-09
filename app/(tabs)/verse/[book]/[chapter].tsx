@@ -405,8 +405,13 @@ export default function VerseReadingScreen() {
   // the real value once `onLayout` has actually fired.
   const selectionBarHeightRef = useRef(0);
   const [noteModalVisible, setNoteModalVisible] = useState(false);
-  // The last note save asked (verse and text) while it runs, R9-868.
-  const lastNoteSaveRef = useRef<string | null>(null);
+  // R9-867 (notas), R9-868, R9-876 — the note write running (a save or a
+  // delete, its own token) holds the note sheet until it ends or the sheet
+  // closes; the state draws the hold, the ref answers a tap of the same frame.
+  const noteWriteRef = useRef<object | null>(null);
+  const [noteWriting, setNoteWriting] = useState<'save' | 'delete' | null>(
+    null,
+  );
   const [imageModalVisible, setImageModalVisible] = useState(false);
   const [crossRefsVisible, setCrossRefsVisible] = useState(false);
   const [crossRefsVerse, setCrossRefsVerse] = useState<number | null>(null);
@@ -1267,17 +1272,43 @@ export default function VerseReadingScreen() {
     }
   }
 
+  // R9-867 (notas), R9-868, R9-876 — with a slow disk the sheet stays open
+  // during `intend` (up to 3 s): a second «Guardar» wrote the note twice (a
+  // new note, two `addNote`), and a «Guardar» after a «Borrar» lost the edit
+  // to the missing row. Decided by Victor in the 213 («Bloquear + avisar»):
+  // while a save or a delete of the note runs, the sheet lets neither delete
+  // nor save, and a tap that gets through is told to wait. The agent's
+  // choices on top (S213, d3): the field and the chips are held too
+  // (`busyLabel`; else the draft typed or carried meanwhile was lost), the
+  // label says «Eliminando…» for a delete, and the hold is let go when the
+  // write ends (done or failed) and whenever the sheet closes (the X, the
+  // back, or a write that lands). Left open on purpose (the orchestrator):
+  // «Borrar», the X, the sheet again and «Guardar» runs, and shows the save
+  // error of the missing row; it says so, it is not lost with no word.
+  function holdNoteSheet(kind: 'save' | 'delete'): object | null {
+    if (noteWriteRef.current) {
+      toast.info(t.notes.busyWait);
+      return null;
+    }
+    const hold = {};
+    noteWriteRef.current = hold;
+    setNoteWriting(kind);
+    return hold;
+  }
+  function releaseNoteSheet(hold?: object) {
+    if (hold && noteWriteRef.current !== hold) return;
+    noteWriteRef.current = null;
+    setNoteWriting(null);
+  }
+  function closeNoteSheet() {
+    releaseNoteSheet();
+    setNoteModalVisible(false);
+  }
+
   async function saveNote() {
     if (!selectedVerseForNote || !noteText.trim()) return;
-    // R9-868 — with a slow disk the sheet stays open during `intend` (up to
-    // 3 s): a second «Guardar» of the SAME text on the same verse, while the
-    // last save asked is that one and still runs, is dropped (it wrote the
-    // note twice; a new note, two `addNote`). Any other save goes on at the
-    // tap, as before: its `intend` keeps the order of the taps (R9-843; a
-    // save made to wait would land after a «Borrar» tapped meanwhile).
-    const saveKey = `${selectedVerseForNote.book}/${selectedVerseForNote.chapter}/${selectedVerseForNote.verse}/${noteText.trim()}`;
-    if (lastNoteSaveRef.current === saveKey) return;
-    lastNoteSaveRef.current = saveKey;
+    const hold = holdNoteSheet('save');
+    if (!hold) return;
 
     haptics.tap();
 
@@ -1342,7 +1373,7 @@ export default function VerseReadingScreen() {
         );
       }
 
-      setNoteModalVisible(false);
+      closeNoteSheet();
       setNoteText('');
       toast.success(t.notes.saved);
     } catch (err) {
@@ -1352,7 +1383,7 @@ export default function VerseReadingScreen() {
       });
       toast.error(t.notes.saveError);
     } finally {
-      if (lastNoteSaveRef.current === saveKey) lastNoteSaveRef.current = null;
+      releaseNoteSheet(hold);
     }
   }
 
@@ -1362,10 +1393,8 @@ export default function VerseReadingScreen() {
   async function deleteNote() {
     const target = editingNote;
     if (!target) return;
-    // R9-876 — a «Guardar» after this «Borrar» is a new ask, also with the
-    // same text: let the guard of R9-868 go, or that tap was dropped with no
-    // word (the base showed the save error of `updateNote` without the row).
-    lastNoteSaveRef.current = null;
+    const hold = holdNoteSheet('delete');
+    if (!hold) return;
     haptics.tap();
     try {
       // R9-205 — see `SyncEngine.intend`.
@@ -1376,7 +1405,7 @@ export default function VerseReadingScreen() {
         target.id,
         buildNoteRemotePayload(target),
       );
-      setNoteModalVisible(false);
+      closeNoteSheet();
       setNoteText('');
       setEditingNote(null);
       toast.success(t.notes.deleted);
@@ -1386,6 +1415,8 @@ export default function VerseReadingScreen() {
         action: 'deleteNote',
       });
       toast.error(t.notes.deleteError);
+    } finally {
+      releaseNoteSheet(hold);
     }
   }
 
@@ -4483,9 +4514,16 @@ export default function VerseReadingScreen() {
           value={noteText}
           onChangeText={setNoteText}
           onSave={saveNote}
-          onClose={() => setNoteModalVisible(false)}
+          onClose={closeNoteSheet}
           initialValue={editingNote?.note ?? ''}
           onDelete={editingNote ? () => void deleteNote() : undefined}
+          busyLabel={
+            noteWriting === 'save'
+              ? t.notes.saving
+              : noteWriting === 'delete'
+                ? t.notes.deleting
+                : undefined
+          }
           onJump={() =>
             jumpStackRef.current.push({
               book,
