@@ -1412,11 +1412,13 @@ describe('R9-854 — la edición que espera al dueño y entra a la cola tras un 
     );
   });
 
-  // Por qué el reloj leído al escribir vale SOLO tras un `stop()` (revS3,
-  // S211): con la sesión abierta, la copia que la fila tiene al entrar a la
-  // cola puede ser otra. Pasado siempre, la entrada salía con el reloj de
-  // N1, la edición siguiente lo heredaba, y la copia que de verdad se editó
-  // (N3), entregada otra vez, pisaba esa edición sin aviso.
+  // Con la sesión abierta, N3 se aplica sobre la fila mientras W espera, y
+  // el usuario edita N3 (W2): W2 sale con el reloj de N3, y N3, entregada
+  // otra vez al reiniciar, no la pisa. Desde R9-864 (S212) W no entra a la
+  // cola, así que esta prueba ya NO mide que el reloj leído al escribir
+  // valga solo tras un `stop()` (revS3, S211; la mutación B2 la deja verde):
+  // el caso donde pasarlo con la sesión abierta dañaba era este, y W ya no
+  // entra (por lectura, revS3b, S212).
   it.each([
     ['relojes en hora', 0],
     ['el reloj del otro 180 s adelantado', 180_000],
@@ -1462,8 +1464,10 @@ describe('R9-854 — la edición que espera al dueño y entra a la cola tras un 
             alVolver,
             final: await foto(A, p),
           }).toEqual({
-            // Decide `queueFor`, con la copia que la sesión ve en la tienda.
-            trasLaLectura: [[A, rel(W), N3.updatedAt]],
+            // W perdió contra N3 por LWW mientras esperaba: no entra (R9-864,
+            // S212; era `[[A, W, N3]]`, y sin W2 subía W sobre N3). La marca
+            // de N3 sigue, y W2 la toma.
+            trasLaLectura: [],
             trasW2: [[A, rel(W2), N3.updatedAt]],
             alVolver: {
               conflictos: [],

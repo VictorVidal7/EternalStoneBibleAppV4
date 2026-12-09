@@ -1689,11 +1689,40 @@ export class SyncEngine {
     }
     // R9-38 — as `enqueue`: one turn of the owner chain for the whole batch,
     // behind the writes already waiting for the owner.
+    // R9-863 — and, as there (R9-854), the clock of the copy each entry
+    // replaces, read now by the rule of `queueFor`, for a batch that joins
+    // after a `stop()`.
+    const session = this.flushSession;
+    const marksThen = entries.map(([collection, id]) =>
+      uid ? this.theirsApplied.get(suppressKey(collection, id)) : undefined,
+    );
+    const overNow = entries.map(([collection, id], i) => {
+      const mark = marksThen[i];
+      return mark !== undefined &&
+        this.marksSeen.get(suppressKey(collection, id)) === mark
+        ? mark
+        : undefined;
+    });
     this.ownerWaiting += 1;
     this.ownerChain = this.ownerChain
       .then(async () => {
         const owner = uid ?? (await this.loadStoreOwner());
-        if (owner) void this.queueAllFor(owner, entries, queuedAt);
+        if (!owner) return;
+        if (this.flushSession !== session) {
+          void this.queueAllFor(owner, entries, queuedAt, overNow);
+          return;
+        }
+        // R9-864 — see `lostWhileWaiting`.
+        const kept = uid
+          ? entries.filter(([collection, id, data], i) => {
+              if (!this.lostWhileWaiting(collection, id, data, marksThen[i])) {
+                return true;
+              }
+              this.intents.noteQueued(uid, collection, id);
+              return false;
+            })
+          : entries;
+        if (kept.length > 0) void this.queueAllFor(owner, kept, queuedAt);
       })
       .catch(err => {
         logger.warn('SyncEngine: writes with no session were not queued', {
@@ -1706,18 +1735,28 @@ export class SyncEngine {
       });
   }
 
-  /** Resolves to whether that write of the queue reached the disk (R9-668). */
+  /** Resolves to whether that write of the queue reached the disk (R9-668).
+   *  R9-863 — `overThen`: each entry's, in order (see `queueEntries`). */
   private queueAllFor(
     uid: string,
     entries: ReadonlyArray<[string, string, SyncEntity<object>]>,
     queuedAt: number,
+    overThen?: ReadonlyArray<number | undefined>,
   ): Promise<boolean> {
     this.batching += 1;
     let persisted: Promise<boolean>;
     try {
-      for (const [collection, id, data] of entries) {
-        this.queueFor(uid, collection, id, data, queuedAt);
-      }
+      entries.forEach(([collection, id, data], i) => {
+        this.queueFor(
+          uid,
+          collection,
+          id,
+          data,
+          queuedAt,
+          undefined,
+          overThen?.[i],
+        );
+      });
     } finally {
       // Whatever got in goes to disk, even if one entry threw.
       this.batching -= 1;
@@ -1942,6 +1981,15 @@ export class SyncEngine {
     this.ownerChain = this.ownerChain
       .then(async () => {
         const owner = uid ?? (await this.loadStoreOwner());
+        // R9-864 — see `lostWhileWaiting`.
+        if (
+          uid &&
+          this.flushSession === session &&
+          this.lostWhileWaiting(collection, id, data, mark, madeOver)
+        ) {
+          this.intents.noteQueued(uid, collection, id);
+          return;
+        }
         if (owner) {
           this.queueFor(
             owner,
@@ -1963,6 +2011,41 @@ export class SyncEngine {
       .finally(() => {
         this.ownerWaiting -= 1;
       });
+  }
+
+  /**
+   * R9-864 — a write of the session that waited for the owner (`enqueue`,
+   * `queueEntries`) lost while it waited: a copy of the other device newer
+   * than the write was applied over its row by LWW. The doc's mark names
+   * that copy now, not the one the write was made over (`markThen`, or
+   * `madeOver`), and the session applied it or saw it in the local store
+   * (`marksSeen`). Queued, the write would have left the queue then
+   * (`dropQueuedOlderThan`, R9-126 option C). Joined after, it went up over
+   * that copy, and `queueFor` dropped the copy's mark: this phone in the
+   * copy, the cloud in the edit, in silence. So it does not join. Only in
+   * the session it was made in: after a `stop()` the marks are another
+   * session's (R9-854).
+   * Its intention (R9-205) is settled by the caller as if it had joined (the
+   * queued write would have, before LWW dropped it): left waiting for an
+   * entry, it stayed on disk, and the next start queued the row again (a
+   * later edit of the doc went up twice).
+   */
+  private lostWhileWaiting(
+    collection: string,
+    id: string,
+    data: SyncEntity<object>,
+    markThen: number | undefined,
+    madeOver?: number,
+  ): boolean {
+    const key = suppressKey(collection, id);
+    const mark = this.theirsApplied.get(key);
+    return (
+      mark !== undefined &&
+      mark !== markThen &&
+      mark !== madeOver &&
+      this.marksSeen.get(key) === mark &&
+      mark > updatedAtOf(data)
+    );
   }
 
   private queueFor(
