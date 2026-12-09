@@ -358,7 +358,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     Victor, revisores de sync y dinero en Opus `high`). **Cierran** `R9-859`, `R9-860`, `R9-861`, `R9-863`, `R9-864`,
     `R9-865`, `R9-866`, `R9-869` (V1, Victor), `R9-870`, `R9-871` y `R9-872`; `R9-868` EN PARTE. Nuevos `R9-873` a
     `R9-887` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 39 abiertos de 887. Lo decidido por el orquestador y lo que
-    espera a Victor, en la §8. En `fix/s212-ola17`; el merge y el push, con su OK. **Sigue la 213** (`_scratch/S213-PROMPT.md`).
+    espera a Victor, en la §8. En `fix/s212-ola17` (`validate` verde, 679 suites, 8794 pruebas); el merge y el push, con su OK. **Sigue la 213** (`_scratch/S213-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
