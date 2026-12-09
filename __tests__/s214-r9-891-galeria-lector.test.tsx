@@ -709,7 +709,7 @@ async function scenario(
   first: Act,
   second: Act,
   gap: number,
-  opts: {hang?: boolean; trips?: number} = {},
+  opts: {hang?: boolean; trips?: number; confirm?: boolean} = {},
 ) {
   const {r, g} = await openBoth();
   const toast = require('@context/ToastContext').useToast();
@@ -773,6 +773,12 @@ async function scenario(
   }
   await until(INTENT_TIMEOUT_MS);
   await until(gap + INTENT_TIMEOUT_MS + 200);
+  if (opts.confirm) {
+    // S215 (R9-898) — the ✕ asked: the note goes with the highlight.
+    fireEvent.press(within(r.getByTestId('lector')).getByText(t.delete));
+    await settle();
+    await until(gap + INTENT_TIMEOUT_MS + 400);
+  }
   await stopClock();
   await settle(60);
   engine.stop();
@@ -840,12 +846,26 @@ describe('R9-891 — the gallery and the reader with the disk of the intentions 
   // gallery's step reads, writes and queues in the verse's chain: a step
   // run outside it (even reading the row again after its UPDATE) queued
   // against the reader's in the order of the trips, not of the taps.
-  it('the gallery saves, the ✕ in the reader at once (disk hung): deleted in both', async () => {
+  it('the gallery saves, the ✕ in the reader at once (disk hung): the ✕ asks for the note, and confirmed, deleted in both', async () => {
     // Outside the chain: the store kept «amarillo, nota» and the cloud the
-    // tombstone, with the same clock, for good.
-    expect(await scenario('galería guarda', '✕', 0, {trips: 0})).toEqual({
+    // tombstone, with the same clock, for good. S215 (R9-898) — the ✕ reads
+    // the note once the gallery's edit ahead of it is done, and asks.
+    expect(
+      await scenario('galería guarda', '✕', 0, {trips: 0, confirm: true}),
+    ).toEqual({
       tienda: null,
-      nube: `lápida reloj=${INTENT_TIMEOUT_MS}`,
+      nube: `lápida reloj=${INTENT_TIMEOUT_MS + 200}`,
+      saveError: false,
+    });
+  });
+
+  it('the gallery saves, a colour in the reader at once (disk hung): the colour and the note in both', async () => {
+    // S215 — the guard the case above lost with R9-898 (the ✕ waits for the
+    // gallery's edit and asks): outside the chain, the store kept «amarillo,
+    // nota» and the cloud «verde» without the note, with the same clock.
+    expect(await scenario('galería guarda', 'verde', 0, {trips: 0})).toEqual({
+      tienda: `verde nota=nota galería reloj=${INTENT_TIMEOUT_MS}`,
+      nube: `verde nota=nota galería reloj=${INTENT_TIMEOUT_MS}`,
       saveError: false,
     });
   });

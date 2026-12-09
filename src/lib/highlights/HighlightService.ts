@@ -10,6 +10,11 @@ import {getSyncEngine} from '../sync/instance';
 /** R9-885 — a verse's place in its chain, taken at a tap (`holdVerseTurn`). */
 export interface VerseTurnHold {
   readonly verseId: string;
+  /** R9-898 — with a gallery edit of the verse ahead of the hold (`updateHighlight`,
+   *  the one step that writes a note or a category): resolves once those
+   *  are done, so a read made after it sees what they wrote. Absent with
+   *  none. */
+  readonly ready?: Promise<void>;
   /** Runs `step` in the held place (for `clearHighlight`); once the place
    *  is used or released, in a new place, as any tap. */
   run(step: () => Promise<void>): Promise<void>;
@@ -164,13 +169,30 @@ export class HighlightService {
     // R9-205 — see `SyncEngine.intend`. R9-866 — the clock is taken once it
     // is back: taken at the call, an edit that waited for its turn (R9-843)
     // went up with a clock older than the delete before it. A turn that
-    // rejects early: see `setHighlightColor`.
-    const turn = getSyncEngine()?.intend('highlights', verseId);
+    // rejects early: see `setHighlightColor`. R9-899 — an edit that
+    // rejects with no row (below) takes its intention back (`withdraw`).
+    const intent = getSyncEngine()?.intendOrWithdraw('highlights', verseId);
+    const turn = intent?.turn;
     void turn?.catch(() => undefined);
-    return this.inVerseTurn(verseId, async () => {
+    const run = this.inVerseTurn(verseId, async () => {
       await turn;
-      return this.updateInTurn(verseId, updates, queue);
+      return this.updateInTurn(verseId, updates, queue, intent?.withdraw);
     });
+    // R9-898 — see `VerseTurnHold.ready`.
+    const done = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    const ahead = this.editsAhead.get(verseId) ?? new Set<Promise<void>>();
+    this.editsAhead.set(verseId, ahead);
+    ahead.add(done);
+    void done.then(() => {
+      ahead.delete(done);
+      if (ahead.size === 0 && this.editsAhead.get(verseId) === ahead) {
+        this.editsAhead.delete(verseId);
+      }
+    });
+    return run;
   }
 
   /** R9-891 — the step of `updateHighlight`, in the verse's turn. */
@@ -182,9 +204,13 @@ export class HighlightService {
       note?: string | null;
     },
     queue?: (saved: Highlight) => void,
+    withdraw?: () => void,
   ): Promise<Highlight> {
     const existing = await this.getHighlightByVerse(verseId);
     if (!existing) {
+      // R9-899 — nothing was written: the write its intention announced
+      // will not come.
+      withdraw?.();
       throw new Error(`Highlight not found for verse: ${verseId}`);
     }
     const now = Date.now();
@@ -224,6 +250,7 @@ export class HighlightService {
 
     const result = await this.db.executeSql(sql, values);
     if ((result as {changes?: number} | undefined)?.changes === 0) {
+      withdraw?.();
       throw new Error(`Highlight not found for verse: ${verseId}`);
     }
 
@@ -248,6 +275,10 @@ export class HighlightService {
    * and `clearHighlight`; and the gallery's edit, `updateHighlight` (R9-891).
    */
   private verseTurns = new Map<string, Promise<void>>();
+
+  /** R9-898 — the gallery's edits of each verse not done yet
+   *  (`updateHighlight`): see `VerseTurnHold.ready`. */
+  private editsAhead = new Map<string, Set<Promise<void>>>();
 
   /**
    * R9-866 (round 2) — runs `step` once the earlier step of the same verse is
@@ -292,6 +323,11 @@ export class HighlightService {
    * releases it in every path (after the `clearHighlight` it does nothing).
    */
   holdVerseTurn(verseId: string): VerseTurnHold {
+    const ahead = this.editsAhead.get(verseId);
+    const ready =
+      ahead && ahead.size > 0
+        ? Promise.all([...ahead]).then(() => undefined)
+        : undefined;
     let choose!: (step: (() => Promise<void>) | null) => void;
     const chosen = new Promise<(() => Promise<void>) | null>(resolve => {
       choose = resolve;
@@ -305,6 +341,7 @@ export class HighlightService {
     let open = true;
     return {
       verseId,
+      ready,
       run: step => {
         if (!open) return this.inVerseTurn(verseId, step);
         open = false;

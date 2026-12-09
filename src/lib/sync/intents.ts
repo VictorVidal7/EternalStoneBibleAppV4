@@ -187,6 +187,10 @@ export class IntentLog {
    *  list in memory lacks the intentions of the process before). */
   private known = false;
   private reading: Promise<void> | null = null;
+  /** R9-899 — the line of each intention made in this process: the same
+   *  token through its joins, a new one once it left and was made again
+   *  (see `withdraw`). */
+  private lines = new WeakMap<WriteIntent, object>();
 
   /** One read per process; one that failed is asked again by the next call. */
   load(): Promise<void> {
@@ -238,12 +242,17 @@ export class IntentLog {
     }
   }
 
-  /** Resolves once the intention is on disk (or could not be written). */
+  /** Resolves once the intention is on disk (or could not be written).
+   *  R9-899 — `onAdded` runs once it is in the list in memory (its write
+   *  counts in `pending` from then on), before the disk, with the intention
+   *  it joined or made (for `withdraw`): not when the list could not be
+   *  read. */
   async add(
     intent: Omit<
       WriteIntent,
       'pending' | 'live' | 'rescued' | 'kept' | 'copied'
     >,
+    onAdded?: (added: WriteIntent) => void,
   ): Promise<void> {
     await this.load();
     if (!this.known) return;
@@ -277,7 +286,24 @@ export class IntentLog {
           }
         : {...intent, pending: 1, live: true},
     );
+    const added = this.items.get(key)!;
+    // R9-899 — see `withdraw`.
+    this.lines.set(added, (prev && this.lines.get(prev)) ?? {});
+    onAdded?.(added);
     await this.write();
+  }
+
+  /** R9-899 — the write `added` announced will not come (its caller wrote
+   *  nothing): as its entry joining the queue (`noteQueued`), but only while
+   *  the doc's intention is still that one, or one that joined it since
+   *  (each join is a new object, `add`). Not one made anew after it left
+   *  (a start of another account dropped it, `keepFor`): that one announces
+   *  other writes. */
+  withdraw(added: WriteIntent): void {
+    const now = this.items.get(keyOf(added.uid, added.collection, added.id));
+    if (now && this.lines.get(now) === this.lines.get(added)) {
+      this.noteQueued(added.uid, added.collection, added.id);
+    }
   }
 
   get(uid: string, collection: string, id: string): WriteIntent | undefined {
