@@ -36,9 +36,17 @@ export function withTimeout<T>(
       reject(new TimeoutError(label, ms));
     }, ms);
   });
-  return Promise.race([run(controller.signal), deadline]).finally(() =>
-    clearTimeout(timer),
-  );
+  // R9-871 — a `run` that throws on the spot still throws on the spot, but
+  // must not leave the clock armed: it would reject `deadline` with nobody
+  // listening (an unhandled rejection) when `ms` runs out.
+  let pending: Promise<T>;
+  try {
+    pending = run(controller.signal);
+  } catch (error) {
+    clearTimeout(timer);
+    throw error;
+  }
+  return Promise.race([pending, deadline]).finally(() => clearTimeout(timer));
 }
 
 /**
