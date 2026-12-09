@@ -1053,6 +1053,64 @@ describe('R9-863 — el lote (`queueWrites`) que espera al dueño y entra a la c
       },
     );
   });
+
+  // Ronda 2 (revS3b, H2) — la regla de `queueFor` que el lote copia: solo
+  // la marca de una copia que la sesión aplicó o vio en la tienda (R9-738).
+  it('una marca que la sesión no vio (leída de disco; la fila es N0) no sale como el reloj de la copia editada: tras el stop() la entrada no lleva `over`, y N1, al llegar, es un conflicto con W', async () => {
+    const A = 'uid-212-863-sin-ver-a';
+    const N0 = {value: 'N0', updatedAt: T0 - 10 * 60_000};
+    await cuenta(A, N0);
+    // La marca de N1 está en disco, pero la fila es N0: la sesión nunca vio
+    // la copia que esa marca nombra.
+    const N1 = {value: 'N1', updatedAt: T0 + PATCH};
+    await AsyncStorage.setItem(
+      `@sync_marks:${A}`,
+      JSON.stringify({theirs: {'test\u0000doc-c': N1.updatedAt}, acked: {}}),
+    );
+    const p = proceso(new Map([['doc-c', N0]]));
+    const dueno = retenerAlDueno();
+    try {
+      p.engine.queueWrite('test', 'otro', {value: 'X', updatedAt: T0});
+      await settle();
+      await p.engine.start(A);
+      await settle();
+      meta(A, false);
+      await settle();
+      ahora = T0 + PATCH;
+      red(false);
+      meta(A, true);
+      await settle();
+      ahora += 5_000;
+      const W = {value: 'W', updatedAt: ahora};
+      p.localStore.set('doc-c', W);
+      p.engine.queueWrites([{collection: 'test', id: 'doc-c', data: W}]);
+      await settle();
+      p.engine.stop();
+      await settle();
+      dueno.soltar();
+      await settle();
+      const trasLaLectura = await enDisco();
+      // A vuelve, y llega N1 (la copia de la marca), a 5 s de W.
+      await vuelve(A, p);
+      escribe(A, 'doc-c', N1);
+      await settle();
+      expect({
+        trasLaLectura,
+        alLlegarN1: {
+          conflictos: p.engine
+            .__getConflictsForTests()
+            .map(c => `${rel(c.localVersion)} / ${rel(c.remoteVersion)}`),
+          local: rel(p.localStore.get('doc-c')),
+        },
+      }).toEqual({
+        trasLaLectura: [[A, 'doc-c', rel(W), undefined]],
+        alLlegarN1: {conflictos: [`${rel(W)} / ${rel(N1)}`], local: rel(W)},
+      });
+    } finally {
+      mockAttachFromCache = false;
+      dueno.restaurar();
+    }
+  });
 });
 
 // ============ R9-864 — una copia más nueva aplicada mientras la escritura espera ============
