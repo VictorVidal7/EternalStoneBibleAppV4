@@ -106,9 +106,11 @@ export default function FavoritesScreen() {
   // R9-874 — the favorites whose delete is in flight. With a slow disk the
   // delete waits up to 3 s with the dialog still up, and «Cancelar» (or
   // back) cannot stop it any more: it closed the dialog as if it had, and
-  // then the «removed» toast came. Until the delete is back the dialog stays
-  // (decided by Victor in session 213, R9-867: block and tell): «Cancelar»
-  // says the delete goes on, and a second «Eliminar» does nothing.
+  // then the «removed» toast came. Until the delete is back the dialog stays:
+  // «Cancelar» says the delete goes on, and a second «Eliminar» does nothing.
+  // Decided in session 213 by the fix lane, in the spirit of Victor's choice
+  // for R9-867 («Bloquear + avisar»; his decision for favorites is that
+  // `updateFavorite` rejects without a row and the screen says so).
   const deletingIds = useRef(new Set<string>());
 
   async function confirmDelete() {
@@ -118,6 +120,12 @@ export default function FavoritesScreen() {
     deletingIds.current.add(id);
     try {
       await removeFavorite(id);
+    } catch {
+      // The provider logged it. The dialog stays, free again (`finally`):
+      // «Eliminar» retries, «Cancelar» closes. It used to be an unhandled
+      // rejection with no word on screen.
+      toast.error(t.favorites.removeError);
+      return;
     } finally {
       deletingIds.current.delete(id);
     }

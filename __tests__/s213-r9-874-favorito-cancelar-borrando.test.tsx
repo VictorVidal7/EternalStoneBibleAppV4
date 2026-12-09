@@ -3,8 +3,12 @@
  * waits up to 3 s with the confirm dialog still up. «Cancelar» closed it as
  * if the delete had stopped, the delete went on, and then the toast said
  * «Favorito eliminado exitosamente». A second «Eliminar» deleted again.
- * Decided by Victor in session 213 (R9-867, «Bloquear + avisar»): until the
- * delete is back the dialog stays; «Cancelar» says the delete goes on.
+ * Until the delete is back the dialog stays; «Cancelar» says the delete goes
+ * on. Decided in session 213 by the lane (with the orchestrator's leave),
+ * in the spirit of Victor's choice for R9-867 («Bloquear + avisar»); what
+ * Victor decided for favorites is only that `updateFavorite` rejects
+ * without a row and the screen says so. A delete that FAILS lets go of the
+ * dialog again (the `finally`, round 2).
  *
  * Lo REAL: the Favorites tab, `ConfirmDialog`, `AddToCollectionSheet`, the
  * `FavoritesProvider`, the `SyncEngine` (with `intend`). Sustituido: SQLite
@@ -34,6 +38,8 @@ type Row = {
   createdAt: number;
   updatedAt: number;
 };
+// Round 2 — how many next SQLite deletes fail.
+const mockFail = {n: 0};
 const mockRows = new Map<string, Row>();
 const mockCopy = (r: Row): Row => ({...r, tags: [...r.tags]});
 const mockRowLog: string[] = [];
@@ -69,6 +75,11 @@ jest.mock('../src/lib/database', () => {
       }
     }),
     removeFavorite: jest.fn(async (id: string) => {
+      if (mockFail.n > 0) {
+        mockFail.n--;
+        mockRowLog.push(`${id} falla`);
+        throw new Error('disco');
+      }
       mockRowLog.push(`${id} borrado`);
       mockRows.delete(id);
     }),
@@ -352,6 +363,7 @@ async function mount(opts: {hung: boolean}) {
 
 const inProgress = `info: ${t.favorites.removeInProgress}`;
 const removed = `success: ${t.favorites.removedSuccessfully}`;
+const failed = `error: ${t.favorites.removeError}`;
 const tombstones = () =>
   mockPushes.filter(p => p.key === `${FAVS}/fav-1` && p.data.deleted === true);
 
@@ -417,5 +429,44 @@ describe('R9-874 — «Cancelar» while the favorite is being deleted', () => {
     expect(rowsManage(r)).toHaveLength(2);
     expect(mockRowLog).toEqual([]);
     expect(mockToastLog).toEqual([]);
+  });
+});
+
+describe('R9-874 round 2 — a delete that fails lets go of the dialog', () => {
+  beforeEach(() => {
+    mockFail.n = 0;
+  });
+  const failOnce = async () => {
+    const m = await mount({hung: false});
+    mockFail.n = 1;
+    await m.openDialog();
+    await m.confirm();
+    jest.useRealTimers();
+    await act(async () => {
+      await settle(20);
+    });
+    return m;
+  };
+
+  it('after the failure «Eliminar» tries again and deletes', async () => {
+    const {r, confirm, dialogUp} = await failOnce();
+    expect(dialogUp()).toBe(true);
+    expect(mockToastLog).toEqual([failed]);
+    await confirm();
+    await act(async () => {
+      await settle(20);
+    });
+    expect(mockRowLog).toEqual(['fav-1 falla', 'fav-1 borrado']);
+    expect(dialogUp()).toBe(false);
+    expect(rowsManage(r)).toHaveLength(1);
+    expect(mockToastLog).toEqual([failed, removed]);
+  });
+
+  it('after the failure «Cancelar» closes, with no «being removed» notice', async () => {
+    const {r, press, dialogUp} = await failOnce();
+    await press(r.getByLabelText(t.cancel));
+    expect(dialogUp()).toBe(false);
+    expect(mockToastLog).toEqual([failed]);
+    expect(rowsManage(r)).toHaveLength(2);
   });
 });
