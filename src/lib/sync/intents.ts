@@ -30,7 +30,10 @@ export interface WriteIntent {
    * queue on disk.
    */
   before?: number | null;
-  /** When it was made: the clock of the tombstone, if it comes to one. */
+  /** When it was made: the clock of the tombstone, if it comes to one. One
+   *  that joins another takes its own, unless it asks no delete and the
+   *  other did: then the clock of that delete stays (R9-860), the one its
+   *  caller queued the tombstone with. */
   at: number;
   /** In memory only: the writes announced whose entry has not joined the
    *  queue yet. Read from disk it is 1: that process ended before. */
@@ -38,6 +41,28 @@ export interface WriteIntent {
   /** In memory only: made (or joined) in this process, so its caller queues
    *  it; one read from disk has nobody left to. */
   live: boolean;
+  /**
+   * R9-865 — a start of its account rebuilt its entry from the row
+   * (`SyncEngine.settleIntents`): the clock of that row, `null` when there
+   * was none (the entry is its tombstone). Absent until then. On disk too: a
+   * start of another account keeps it (its entry may not be in the queue on
+   * disk yet), and notes that it did (`kept`).
+   */
+  rescued?: number | null;
+  /**
+   * R9-865 (round 2) — a start of another account kept it after that rescue
+   * (`IntentLog.keepFor`): the store was that account's meanwhile, and the
+   * next start of its own account sends the row only if it is still the one
+   * rescued (`settleIntent`). Absent, the row goes up as any other: an edit
+   * made on top of the rescue whose intention never reached disk is the row.
+   * A new rescue drops it. Absent too when a start of another account went
+   * past its deadline (the read of the list, the queue or the marks, see
+   * `SyncEngine.settleIntents`: it notes nothing then), or when the note
+   * never reached disk (the disk refused that write, and nothing wrote the
+   * list again before the process ended): the copy that account applied on
+   * the row goes up here, as it did before R9-865.
+   */
+  kept?: true;
 }
 
 /** A doc's LWW clock, 0 when it carries none (as the engine reads it). */
@@ -77,6 +102,10 @@ function parseIntents(raw: string | null): WriteIntent[] {
         at: typeof e.at === 'number' ? e.at : Date.now(),
         pending: 1,
         live: false,
+        ...(typeof e.rescued === 'number' || e.rescued === null
+          ? {rescued: e.rescued}
+          : {}),
+        ...(e.kept === true ? {kept: true as const} : {}),
       });
     }
   }
@@ -94,6 +123,20 @@ function parseIntents(raw: string | null): WriteIntent[] {
  *  - the row is gone and a delete was asked: the tombstone goes up, with the
  *    clock of the intention, unless the queue already holds one. Never a
  *    tombstone nobody asked for.
+ *
+ * R9-865 — one a start already rebuilt an entry from (`rescued`) and a
+ * start of another account then kept (`kept`) sends nothing if the row is
+ * not that one any more: that account had the store meanwhile (its copy of
+ * the doc, applied or written here), and it is not this account's to send.
+ * Not without `kept`: the row goes up, as before R9-865. Most often no other
+ * account had the store since, and a row that is another one is this
+ * account's edit on top of the rescue (its intention, joined, never reached
+ * disk). But not always: a start of another account notes nothing once past
+ * its deadline (the read of the list, the queue or the marks, see
+ * `SyncEngine.settleIntents`), nor when the disk
+ * refused the write of the note and nothing wrote the list again before the
+ * process ended. Then a copy of that account applied on the row goes up
+ * here too: a known gap, as it was before R9-865.
  */
 export function settleIntent(
   intent: WriteIntent,
@@ -101,6 +144,7 @@ export function settleIntent(
   queued: PendingWrite | undefined,
 ): 'write' | 'delete' | null {
   const now = local ? clockOf(local) : null;
+  if (intent.kept === true && now !== intent.rescued) return null;
   if (intent.before !== undefined && now === intent.before) return null;
   if (local) {
     return queued && !queued.data.deleted && clockOf(queued.data) === now
@@ -169,7 +213,9 @@ export class IntentLog {
   }
 
   /** Resolves once the intention is on disk (or could not be written). */
-  async add(intent: Omit<WriteIntent, 'pending' | 'live'>): Promise<void> {
+  async add(
+    intent: Omit<WriteIntent, 'pending' | 'live' | 'rescued' | 'kept'>,
+  ): Promise<void> {
     await this.load();
     if (!this.known) return;
     const key = keyOf(intent.uid, intent.collection, intent.id);
@@ -181,6 +227,10 @@ export class IntentLog {
             ...intent,
             before: prev.before,
             deleted: prev.deleted || intent.deleted,
+            // R9-860 — an edit joining a delete: the tombstone, if the row
+            // is gone at the next start, is that delete's (the edit's row
+            // never landed), with its clock.
+            at: prev.deleted && !intent.deleted ? prev.at : intent.at,
             pending: prev.pending + 1,
             live: true,
           }
@@ -235,6 +285,30 @@ export class IntentLog {
     if (this.items.get(key) !== intent || intent.before === before) return;
     intent.before = before;
     await this.write();
+  }
+
+  /** R9-865 — a start rebuilt the entry of `intent` from the row, whose
+   *  clock was `row` (`null`: none): see `rescued`. The write of the list is
+   *  issued in this turn, before that entry's. The note of a start of
+   *  another account (`kept`) goes: the row was read by this one now. */
+  rescue(intent: WriteIntent, row: number | null): Promise<void> {
+    intent.rescued = row;
+    delete intent.kept;
+    return this.write();
+  }
+
+  /** R9-865 — a start of `uid`: another account's intentions leave, but
+   *  those whose entry a start of their own account rebuilt (`rescued`):
+   *  those stay, noted (`kept`), in the same write. */
+  async keepFor(uid: string): Promise<void> {
+    let changed = false;
+    for (const [key, intent] of this.items) {
+      if (intent.uid === uid || intent.kept) continue;
+      if (intent.rescued === undefined) this.items.delete(key);
+      else intent.kept = true;
+      changed = true;
+    }
+    if (changed) await this.write();
   }
 
   /** Drop every intention `keep` says no to. */

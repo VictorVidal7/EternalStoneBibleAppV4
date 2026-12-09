@@ -2586,11 +2586,14 @@ export class SyncEngine {
    * queue is missing joins it as the caller's would have: the row as it is
    * now, or a tombstone with the clock of the intention. Before the listener,
    * so the entry is there when the cloud's copy arrives, as an edit made
-   * offline is. An intention of another account is dropped, never settled:
-   * the local store is this account's from here on (`localStoreOwner`), and
-   * the row it would read is no longer that account's to send. One whose row
-   * could not be read waits for the next start. Never throws, and never
-   * holds the attach past the deadline of a read of the start.
+   * offline is. An intention of another account is never settled here: the
+   * local store is this account's from here on (`localStoreOwner`), and the
+   * row it would read is no longer that account's to send. It is dropped,
+   * but for one whose entry a start of its own account rebuilt (R9-865,
+   * `IntentLog.keepFor`): that one stays, for the next start of its account
+   * to settle. One whose row could not be read waits for the next start.
+   * Never throws, and never holds the attach past the deadline of a read of
+   * the start.
    */
   private resolveIntents(
     adapter: AnyAdapter,
@@ -2629,13 +2632,29 @@ export class SyncEngine {
     // the local copy is, R9-663).
     await this.hydrateQueue();
     if (this.uid === uid && this.marksUid !== uid) await this.loadMarks(uid);
-    if (this.uid !== uid || !run.on || this.queueWriter() !== null) return;
-    await this.intents.dropUnless(intent => intent.uid === uid);
+    if (this.uid !== uid || this.queueWriter() !== null) return;
+    // Another account's intentions leave (see `resolveIntents`). R9-865 —
+    // but not one whose entry a start of its own account rebuilt from the
+    // row (`rescued`): that entry may still wait to join the queue (behind
+    // the owner, see `enqueue`), and until the write of the queue that holds
+    // it removes the intention (`persistQueue`), the intention is all there
+    // is of it on disk. Kept, and noted so (`kept`): never settled here, the
+    // next start of its account does, and sends the row only if it is still
+    // the one rescued. Not past the deadline (`!run.on`, round 3): nothing
+    // leaves and nothing is noted, as before R9-865. This account's listener
+    // attached meanwhile, and the disk cannot tell whether this account's
+    // copy landed on the row or the row is still the other account's edit:
+    // dropping or noting would lose that edit. A known gap, as before: a
+    // copy of this account that did land goes up to the other account at
+    // its next start.
+    if (!run.on) return;
+    await this.intents.keepFor(uid);
     const settled: WriteIntent[] = [];
     let behind: Promise<void> | null = null;
     for (const intent of this.intents.all()) {
       // One with a write still on its way is this process's: its caller
-      // queues it.
+      // queues it. (One of another account kept above is skipped by the
+      // check after the read: `get(uid, ...)` never returns it.)
       if (intent.collection !== adapter.collection || intent.live) continue;
       let local: SyncEntity<unknown> | null;
       try {
@@ -2676,6 +2695,11 @@ export class SyncEngine {
       // is still there (the process ended before the entry that drops it),
       // but no delivery of this session saw the row carrying it.
       intent.pending = 1;
+      // R9-865 — the row this entry is, on disk with the intention.
+      void this.intents.rescue(
+        intent,
+        missing === 'write' && local ? updatedAtOf(local) : null,
+      );
       const waiting = this.ownerWaiting;
       this.enqueue(
         intent.collection,
