@@ -11,10 +11,17 @@
  * El caso que la distingue: un rescate (R9-205) que espera al dueño SIN marca
  * al encolar (la de la copia editada no se pudo leer del disco), pasado el
  * plazo de `resolveIntents` (R9-853: el listener engancha sin la entrada) y
- * con la copia editada entregada otra vez por la caché: con el reloj del otro
- * adelantado, LWW la aplica sobre la fila de la edición, y su marca es la de
- * la copia editada. No es una copia nueva: la edición entra con su `over` y
- * sube. Sin la guarda se descartaba y la edición se perdía sin aviso.
+ * con la copia editada entregada otra vez por la caché del SDK (la bajó el
+ * proceso anterior): con el reloj del otro adelantado, LWW la aplica sobre la
+ * fila de la edición, y su marca es la de la copia editada. No es una copia
+ * nueva: la edición entra con su `over` y sube (la fila queda en la copia
+ * editada: el residuo de R9-853). Sin la guarda se descartaba y la edición se
+ * perdía sin aviso.
+ *
+ * El otro lado: otra copia del otro (N3), más nueva que E, aplicada sobre la
+ * fila mientras la entrada esperaba, la deja fuera (R9-864). Con N3 más nueva
+ * que N2, y con N3 más vieja que N2: una guarda por reloj (`mark > madeOver`)
+ * en vez de por identidad dejaba entrar a E en el segundo.
  *
  * «Esperar al dueño» aquí: la lectura de `STORE_CLAIM_KEY` queda retenida a
  * mano, con una escritura sin sesión de OTRO doc delante. En el aparato esa
@@ -785,7 +792,7 @@ function retenerAlDueno() {
 }
 
 // ============ R9-877 — el rescate sin marca y la copia editada tras el plazo ============
-describe('R9-877 — el rescate sin marca al encolar: la copia editada, entregada otra vez tras el plazo, no se lleva la edición', () => {
+describe('R9-877 — el rescate sin marca al encolar: la copia editada, entregada otra vez tras el plazo: la edición sube (la fila queda en esa copia, residuo de R9-853)', () => {
   const store = AsyncStorage as unknown as {
     multiSet: jest.Mock;
     setItem: jest.Mock;
@@ -842,17 +849,23 @@ describe('R9-877 — el rescate sin marca al encolar: la copia editada, entregad
    * escritura sin sesión de OTRO doc espera la lectura del dueño, retenida:
    * la entrada rescatada de `doc-c` espera detrás, sin marca al encolar y
    * con `madeOver` = N2 (el `before` de la intención). Pasa el plazo de
-   * `resolveIntents`: el listener engancha sin ella, y la caché entrega lo
-   * que hay en la nube: N2 otra vez o, con `N3`, otra copia del otro escrita
-   * mientras este aparato estaba apagado. Las dos son más nuevas que E: por
-   * LWW se aplican sobre la fila E, y la marca del doc es ahora la suya,
-   * vista. Recién entonces vuelve la lectura del dueño y la entrada pide
-   * entrar.
+   * `resolveIntents`: el listener engancha sin ella. Lo que pisa la fila E
+   * por LWW, según `n3`:
+   * - `'ninguna'`: la caché del SDK entrega N2 otra vez (la bajó p1).
+   * - `'servidor'`: igual, y después el servidor entrega N3 (N2 + 10 s),
+   *   otra copia del otro, que pisa a su vez la fila N2.
+   * - `'primeraVieja'`: con el aparato apagado el otro escribe N3 (N2 − 30 s,
+   *   el reloj del otro corregido: más vieja que N2, más nueva que E). La
+   *   caché del SDK ya no tiene `doc-c` (la desalojó, o se borró): el primer
+   *   snapshot llega del servidor, con N3. Con la caché, N2 llegaba antes y
+   *   N3, más vieja, no se aplicaba.
+   * La marca del doc es ahora la de esa copia, vista. Recién entonces vuelve
+   * la lectura del dueño y la entrada pide entrar.
    */
   async function elRescateSinMarca(
     sinMarca: 'falla' | 'noJson',
     serie: string,
-    conN3: boolean,
+    n3: 'ninguna' | 'servidor' | 'primeraVieja',
   ) {
     const uid = `uid-877-${serie}-${sinMarca}`;
     const N0 = {value: 'N0', updatedAt: T0 - 10 * 60_000};
@@ -893,9 +906,14 @@ describe('R9-877 — el rescate sin marca al encolar: la copia editada, entregad
       ),
     ).toEqual([['doc-c', N2.updatedAt]]);
 
-    // Con el aparato apagado, el otro escribe N3 (sin listener: solo la nube).
-    const N3 = {value: 'N3', updatedAt: N2.updatedAt + 10_000};
-    if (conN3) write(uid, N3);
+    const N3 = {
+      value: 'N3',
+      updatedAt: N2.updatedAt + (n3 === 'primeraVieja' ? -30_000 : 10_000),
+    };
+    // CONTROL: N3 es más nueva que E (en los dos sentidos respecto de N2).
+    expect(N3.updatedAt).toBeGreaterThan(E.updatedAt);
+    // Con el aparato apagado (sin listener: solo la nube).
+    if (n3 === 'primeraVieja') write(uid, N3);
     ahora += 60_000;
     if (sinMarca === 'noJson') {
       await AsyncStorage.setItem(clavesDeMarcas(uid), '{no es json');
@@ -917,8 +935,10 @@ describe('R9-877 — el rescate sin marca al encolar: la copia editada, entregad
       p2.engine.queueWrite('test', 'otro', {value: 'X', updatedAt: ahora});
       await settle();
       const antes = enganches(uid);
-      // Un arranque en frío: la caché del SDK entrega la copia de la nube.
-      mockAttachFromCache = true;
+      // Un arranque en frío: el primer snapshot viene de la caché del SDK
+      // (N2), o del servidor si la caché no tiene el doc (N3). El arnés
+      // entrega lo que hay en la nube; esto solo marca de dónde.
+      mockAttachFromCache = n3 !== 'primeraVieja';
       jest.useFakeTimers({
         doNotFake: ['Date', 'setImmediate', 'nextTick', 'queueMicrotask'],
       });
@@ -932,8 +952,12 @@ describe('R9-877 — el rescate sin marca al encolar: la copia editada, entregad
       };
       jest.advanceTimersByTime(START_READ_TIMEOUT_MS);
       await settle();
-      // Pasado el plazo: el listener engancha sin la entrada, y la caché
-      // entrega su copia, que por LWW pisa la fila E.
+      // Pasado el plazo: el listener engancha sin la entrada, y su primer
+      // snapshot pisa la fila E por LWW. Con `'servidor'`, N3 llega después.
+      if (n3 === 'servidor') {
+        write(uid, N3);
+        await settle();
+      }
       const trasElPlazo = {
         enganches: enganches(uid) - antes,
         cola: p2.engine.__getQueueForTests().map(q => q.id),
@@ -986,7 +1010,7 @@ describe('R9-877 — el rescate sin marca al encolar: la copia editada, entregad
       const {uid, N2, E, visto} = await elRescateSinMarca(
         sinMarca,
         'n2',
-        false,
+        'ninguna',
       );
       expect({
         ...visto,
@@ -1020,13 +1044,33 @@ describe('R9-877 — el rescate sin marca al encolar: la copia editada, entregad
   // El otro lado de la guarda: `madeOver` exime solo a la copia editada. Otra
   // copia, más nueva que E, aplicada mientras la entrada esperaba, la deja
   // fuera, como a cualquier escritura que espera (R9-864).
+  // Con N3 más vieja que N2, una guarda por reloj (`madeOver === undefined ||
+  // mark > madeOver`) en vez de por identidad dejaba entrar a E.
   it.each([
-    ['la lectura de las marcas falla', 'falla' as const],
-    ['las marcas del disco no son JSON', 'noJson' as const],
+    [
+      'la lectura de las marcas falla; el servidor entrega N3 (N2 + 10 s) tras el plazo',
+      'falla' as const,
+      'servidor' as const,
+    ],
+    [
+      'las marcas del disco no son JSON; el servidor entrega N3 (N2 + 10 s) tras el plazo',
+      'noJson' as const,
+      'servidor' as const,
+    ],
+    [
+      'la lectura de las marcas falla; sin el doc en la caché, el primer snapshot trae N3 (N2 − 30 s)',
+      'falla' as const,
+      'primeraVieja' as const,
+    ],
+    [
+      'las marcas del disco no son JSON; sin el doc en la caché, el primer snapshot trae N3 (N2 − 30 s)',
+      'noJson' as const,
+      'primeraVieja' as const,
+    ],
   ])(
-    '%s: la caché entrega N3 (otra copia, más nueva que E): la entrada no entra, nada sube y la intención queda asentada',
-    async (_nombre, sinMarca) => {
-      const {N3, visto} = await elRescateSinMarca(sinMarca, 'n3', true);
+    '%s: N3 es otra copia, más nueva que E: la entrada no entra, nada sube y la intención queda asentada',
+    async (_nombre, sinMarca, n3) => {
+      const {N3, visto} = await elRescateSinMarca(sinMarca, `n3-${n3}`, n3);
       expect(visto).toEqual({
         lecturasDeMarcas: true,
         conLaLecturaEnVuelo: {enganches: 0, cola: []},
