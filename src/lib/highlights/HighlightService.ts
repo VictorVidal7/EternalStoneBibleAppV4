@@ -277,8 +277,8 @@ export class HighlightService {
    * is read once the upsert is back: sent together, native may run the read
    * first (a pool of threads), and the row read was the one before the tap.
    * `queue` gets that row, inside the step, so the next tap of the verse is
-   * queued after it. Resolves with the row, or `null` if it is gone (nothing
-   * is queued then).
+   * queued after it. Resolves with what it queued, or `null` if the row is
+   * gone (nothing is queued then).
    * R9-866 (round 3) — the turn is awaited only in that step: one that
    * rejected while an earlier step of the verse was running counted as an
    * unhandled rejection. It is marked as handled at the call; its caller
@@ -314,8 +314,25 @@ export class HighlightService {
         now,
       ]);
       const row = await this.getHighlightByVerse(verseId);
-      if (row) queue(row);
-      return row;
+      // R9-884 — a copy of the cloud the sync adapter applied between the
+      // upsert and this read (it read the row before the tap, so LWW let
+      // it in) is not this tap's row: its clock is older than the tap's.
+      // Queued, it went up as this device's edit, with the other device's
+      // clock, and the newer tap was lost (the reader painted it all the
+      // same). The tap is queued instead, with its colour and its clock
+      // over what the row holds now (a note the copy brought stays); its
+      // echo, newer than the copy, brings the store to it. (Queued while
+      // the apply still runs, the engine drops it, as any write of the doc
+      // made inside a remote apply: as it did before R9-866.) A row as new
+      // as the tap or newer is queued as it is, as before; and with the
+      // row gone nothing is queued, as before: the clock of the delete
+      // that took it is not known here, and over a newer one the tap would
+      // revive the highlight with a clock older than the cloud's.
+      if (!row) return null;
+      const saved: Highlight =
+        row.updatedAt < now ? {...row, color, updatedAt: now} : row;
+      queue(saved);
+      return saved;
     });
   }
 
