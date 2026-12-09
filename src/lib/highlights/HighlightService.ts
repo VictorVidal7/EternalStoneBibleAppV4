@@ -118,7 +118,9 @@ export class HighlightService {
    *
    * Tri-state per field (R9-50): `undefined` means "leave this column
    * alone", `null` (or `''` for the note) means "the user CLEARED it —
-   * write NULL". Before this distinction existed the caller had no way to
+   * write NULL". R9-904 — but for the colour: one not passed is written
+   * with the colour read in the step (see `updateInTurn`); the category
+   * and the note not passed are left alone. Before this distinction existed the caller had no way to
    * express a clear at all: the editor mapped an emptied field to
    * `undefined`, the `!== undefined` guard dropped it from the `SET`, and
    * removing a highlight's note was a complete no-op that still toasted
@@ -200,6 +202,18 @@ export class HighlightService {
     if (updates.note !== undefined) {
       fields.push('note = ?');
       values.push(updates.note || null);
+    }
+    // A copy of the cloud the sync adapter applied between the read above
+    // and this UPDATE (it does not wait for the verse's chain) changed the
+    // colour of the row under this edit: the store kept the copy's colour
+    // and the cloud got the one read here, with the same clock, for good.
+    // R9-904 — the colour read goes in the row too, so the row's colour,
+    // note, category and clock are what is queued (the gallery sets the note
+    // and the category): the edit wins those, as when the copy lands just
+    // after the UPDATE.
+    if (updates.color === undefined) {
+      fields.push('color = ?');
+      values.push(existing.color);
     }
 
     fields.push('updated_at = ?');
