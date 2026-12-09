@@ -370,7 +370,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     midieron), autores nuevos desde parches (d2b, d4b, d5b), un revisor por carril y sus rondas; todos Opus `high`.
     **Cierran** `R9-880`, `R9-888` (Victor: «Entrar el parche C»), `R9-889`, `R9-890`, `R9-891` (la galería entra en
     la cadena por versículo), `R9-892` y `R9-894`; aceptado por Victor `R9-893`. Nuevos `R9-895` a `R9-902` (P3).
-    **P1 + P2 = 2** (`R9-126`, `R9-136`); 30 abiertos de 902. En `fix/s214-ola19`; el merge y el push, con su OK.
+    **P1 + P2 = 2** (`R9-126`, `R9-136`); 30 abiertos de 902. Validate verde sobre `88703720` (698 suites, 8931 pruebas, lint 0 errores y 93 avisos). En `fix/s214-ola19`; el merge y el push, con su OK.
     **Sigue la 215** (`_scratch/S215-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
