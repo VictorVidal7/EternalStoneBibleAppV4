@@ -1693,10 +1693,13 @@ export class SyncEngine {
     // replaces, read now by the rule of `queueFor`, for a batch that joins
     // after a `stop()`.
     const session = this.flushSession;
-    const overNow = entries.map(([collection, id]) => {
-      const key = suppressKey(collection, id);
-      const mark = uid ? this.theirsApplied.get(key) : undefined;
-      return mark !== undefined && this.marksSeen.get(key) === mark
+    const marksThen = entries.map(([collection, id]) =>
+      uid ? this.theirsApplied.get(suppressKey(collection, id)) : undefined,
+    );
+    const overNow = entries.map(([collection, id], i) => {
+      const mark = marksThen[i];
+      return mark !== undefined &&
+        this.marksSeen.get(suppressKey(collection, id)) === mark
         ? mark
         : undefined;
     });
@@ -1704,14 +1707,19 @@ export class SyncEngine {
     this.ownerChain = this.ownerChain
       .then(async () => {
         const owner = uid ?? (await this.loadStoreOwner());
-        if (owner) {
-          void this.queueAllFor(
-            owner,
-            entries,
-            queuedAt,
-            this.flushSession !== session ? overNow : undefined,
-          );
+        if (!owner) return;
+        if (this.flushSession !== session) {
+          void this.queueAllFor(owner, entries, queuedAt, overNow);
+          return;
         }
+        // R9-864 — see `lostWhileWaiting`.
+        const kept = uid
+          ? entries.filter(
+              ([collection, id, data], i) =>
+                !this.lostWhileWaiting(collection, id, data, marksThen[i]),
+            )
+          : entries;
+        if (kept.length > 0) void this.queueAllFor(owner, kept, queuedAt);
       })
       .catch(err => {
         logger.warn('SyncEngine: writes with no session were not queued', {
@@ -1970,6 +1978,14 @@ export class SyncEngine {
     this.ownerChain = this.ownerChain
       .then(async () => {
         const owner = uid ?? (await this.loadStoreOwner());
+        // R9-864 — see `lostWhileWaiting`.
+        if (
+          uid &&
+          this.flushSession === session &&
+          this.lostWhileWaiting(collection, id, data, mark, madeOver)
+        ) {
+          return;
+        }
         if (owner) {
           this.queueFor(
             owner,
@@ -1991,6 +2007,37 @@ export class SyncEngine {
       .finally(() => {
         this.ownerWaiting -= 1;
       });
+  }
+
+  /**
+   * R9-864 — a write of the session that waited for the owner (`enqueue`,
+   * `queueEntries`) lost while it waited: a copy of the other device newer
+   * than the write was applied over its row by LWW. The doc's mark names
+   * that copy now, not the one the write was made over (`markThen`, or
+   * `madeOver`), and the session applied it or saw it in the local store
+   * (`marksSeen`). Queued, the write would have left the queue then
+   * (`dropQueuedOlderThan`, R9-126 option C). Joined after, it went up over
+   * that copy, and `queueFor` dropped the copy's mark: this phone in the
+   * copy, the cloud in the edit, in silence. So it does not join. Only in
+   * the session it was made in: after a `stop()` the marks are another
+   * session's (R9-854).
+   */
+  private lostWhileWaiting(
+    collection: string,
+    id: string,
+    data: SyncEntity<object>,
+    markThen: number | undefined,
+    madeOver?: number,
+  ): boolean {
+    const key = suppressKey(collection, id);
+    const mark = this.theirsApplied.get(key);
+    return (
+      mark !== undefined &&
+      mark !== markThen &&
+      mark !== madeOver &&
+      this.marksSeen.get(key) === mark &&
+      mark > updatedAtOf(data)
+    );
   }
 
   private queueFor(

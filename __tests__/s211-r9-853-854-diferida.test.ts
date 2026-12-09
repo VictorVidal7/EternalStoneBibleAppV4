@@ -1462,8 +1462,10 @@ describe('R9-854 — la edición que espera al dueño y entra a la cola tras un 
             alVolver,
             final: await foto(A, p),
           }).toEqual({
-            // Decide `queueFor`, con la copia que la sesión ve en la tienda.
-            trasLaLectura: [[A, rel(W), N3.updatedAt]],
+            // W perdió contra N3 por LWW mientras esperaba: no entra (R9-864,
+            // S212; era `[[A, W, N3]]`, y sin W2 subía W sobre N3). La marca
+            // de N3 sigue, y W2 la toma.
+            trasLaLectura: [],
             trasW2: [[A, rel(W2), N3.updatedAt]],
             alVolver: {
               conflictos: [],

@@ -1054,3 +1054,381 @@ describe('R9-863 — el lote (`queueWrites`) que espera al dueño y entra a la c
     );
   });
 });
+
+// ============ R9-864 — una copia más nueva aplicada mientras la escritura espera ============
+describe('R9-864 — la edición que espera al dueño, con una copia más nueva del otro aplicada encima mientras espera, no entra a la cola', () => {
+  /** El usuario edita `doc-c` (W, encima de N1) con `queueWrite`, o con
+   *  `queueWrites` (`lote`); con la sesión de la prueba esperando al dueño,
+   *  la edición espera. `sigue` corre ahí. */
+  async function conLaEdicionEsperando(
+    serie: string,
+    o: {adelanto: number; lote: boolean; sinEspera?: boolean},
+    sigue: (c: {
+      A: string;
+      p: Proceso;
+      N1: Data;
+      W: Data;
+      soltar: () => void;
+    }) => Promise<void>,
+  ) {
+    await conLaSesion(serie, o, async c => {
+      const W = {value: 'W', updatedAt: ahora};
+      c.p.localStore.set('doc-c', W);
+      if (o.lote) {
+        c.p.engine.queueWrites([{collection: 'test', id: 'doc-c', data: W}]);
+      } else {
+        c.p.engine.queueWrite('test', 'doc-c', W);
+      }
+      await settle();
+      // CONTROL: la edición espera (o, sin espera, ya está en la cola).
+      expect(await enDisco()).toEqual(
+        o.sinEspera ? [[c.A, 'doc-c', rel(W), c.N1.updatedAt]] : [],
+      );
+      await sigue({A: c.A, p: c.p, N1: c.N1, W, soltar: c.soltar});
+    });
+  }
+
+  /** N3 del otro, 5 min más nueva que la fila W: se aplica por LWW. */
+  async function llegaN3(A: string, p: Proceso, N1: Data, W: Data) {
+    ahora += 2_000;
+    const N3 = {
+      value: 'N3',
+      updatedAt: Math.max(N1.updatedAt, W.updatedAt) + 300_000,
+    };
+    escribe(A, 'doc-c', N3);
+    await settle();
+    // CONTROL: la fila es N3.
+    expect(rel(p.localStore.get('doc-c'))).toBe(rel(N3));
+    return N3;
+  }
+
+  /** Lo que se ve de `doc-c`. */
+  const fotoC = async (A: string, p: Proceso) => ({
+    conflictos: p.engine
+      .__getConflictsForTests()
+      .map(c => `${rel(c.localVersion)} / ${rel(c.remoteVersion)}`),
+    local: rel(p.localStore.get('doc-c')),
+    nube: await nubeDe(A, 'doc-c'),
+    subidas: subidasDe(A, 'doc-c'),
+  });
+
+  describe.each([
+    ['relojes en hora', 0],
+    ['el reloj del otro 180 s adelantado', 180_000],
+  ])('%s', (_nombre, adelanto) => {
+    it.each([
+      ['una escritura (`queueWrite`)', false],
+      ['el lote (`queueWrites`)', true],
+    ])(
+      '%s: W perdió contra N3 por LWW mientras esperaba; no entra a la cola, la marca de N3 sigue, y nada sube (era local N3, nube W)',
+      async (_caso, lote) => {
+        await conLaEdicionEsperando(
+          `864-${adelanto}-${String(lote)}`,
+          {adelanto, lote},
+          async ({A, p, N1, W, soltar}) => {
+            const N3 = await llegaN3(A, p, N1, W);
+            soltar();
+            await settle();
+            const trasLaLectura = {
+              cola: await enDisco(),
+              marca: await marcaDe(A, 'doc-c'),
+            };
+            await servidor(A, p);
+            const final = await fotoC(A, p);
+            // Y un reinicio no la trae de vuelta.
+            p.engine.stop();
+            await settle();
+            await vuelve(A, p);
+            await servidor(A, p);
+            expect({
+              trasLaLectura,
+              final,
+              trasReiniciar: await fotoC(A, p),
+            }).toEqual({
+              trasLaLectura: {cola: [], marca: N3.updatedAt},
+              final: {
+                conflictos: [],
+                local: rel(N3),
+                nube: rel(N3),
+                subidas: [],
+              },
+              trasReiniciar: {
+                conflictos: [],
+                local: rel(N3),
+                nube: rel(N3),
+                subidas: [],
+              },
+            });
+          },
+        );
+      },
+    );
+
+    it('sin N3, la copia editada (N1) no la saca, aunque su reloj vaya por delante de W (R9-811): W entra con el reloj de N1 y sube', async () => {
+      await conLaEdicionEsperando(
+        `864-${adelanto}-sin-n3`,
+        {adelanto, lote: false},
+        async ({A, p, N1, W, soltar}) => {
+          soltar();
+          await settle();
+          const trasLaLectura = await enDisco();
+          await servidor(A, p);
+          expect({trasLaLectura, final: await fotoC(A, p)}).toEqual({
+            trasLaLectura: [[A, 'doc-c', rel(W), N1.updatedAt]],
+            final: {
+              conflictos: [],
+              local: rel(W),
+              nube: rel(W),
+              subidas: [rel(W)],
+            },
+          });
+        },
+      );
+    });
+  });
+
+  it('es lo que pasa cuando W no espera: en cola, N3 la saca por LWW (R9-126, opción C)', async () => {
+    await conLaEdicionEsperando(
+      '864-sin-espera',
+      {adelanto: 0, lote: false, sinEspera: true},
+      async ({A, p, N1, W}) => {
+        const N3 = await llegaN3(A, p, N1, W);
+        const trasN3 = {
+          cola: await enDisco(),
+          marca: await marcaDe(A, 'doc-c'),
+        };
+        await servidor(A, p);
+        expect({trasN3, final: await fotoC(A, p)}).toEqual({
+          trasN3: {cola: [], marca: N3.updatedAt},
+          final: {conflictos: [], local: rel(N3), nube: rel(N3), subidas: []},
+        });
+      },
+    );
+  });
+
+  it('N3 a menos de 30 s de W es un conflicto y no se aplica: W entra con el reloj de N1, como antes, y sube', async () => {
+    await conLaEdicionEsperando(
+      '864-ventana',
+      {adelanto: 0, lote: false},
+      async ({A, p, N1, W, soltar}) => {
+        ahora += 2_000;
+        const N3 = {value: 'N3', updatedAt: W.updatedAt + 2_000};
+        escribe(A, 'doc-c', N3);
+        await settle();
+        const trasN3 = await fotoC(A, p);
+        soltar();
+        await settle();
+        const trasLaLectura = await enDisco();
+        await servidor(A, p);
+        expect({trasN3, trasLaLectura, final: await fotoC(A, p)}).toEqual({
+          trasN3: {
+            conflictos: [`${rel(W)} / ${rel(N3)}`],
+            local: rel(W),
+            nube: rel(N3),
+            subidas: [],
+          },
+          trasLaLectura: [[A, 'doc-c', rel(W), N1.updatedAt]],
+          final: {
+            conflictos: [`${rel(W)} / ${rel(N3)}`],
+            local: rel(W),
+            nube: rel(W),
+            subidas: [rel(W)],
+          },
+        });
+      },
+    );
+  });
+
+  it('el usuario edita N3 (W2) con la lectura todavía en vuelo: W no entra, W2 entra con el reloj de N3 y sube', async () => {
+    await conLaEdicionEsperando(
+      '864-w2',
+      {adelanto: 0, lote: false},
+      async ({A, p, N1, W, soltar}) => {
+        const N3 = await llegaN3(A, p, N1, W);
+        ahora += 5_000;
+        const W2 = {value: 'W2', updatedAt: ahora};
+        p.localStore.set('doc-c', W2);
+        p.engine.queueWrite('test', 'doc-c', W2);
+        await settle();
+        soltar();
+        await settle();
+        const trasLaLectura = await enDisco();
+        await servidor(A, p);
+        expect({trasLaLectura, final: await fotoC(A, p)}).toEqual({
+          trasLaLectura: [[A, 'doc-c', rel(W2), N3.updatedAt]],
+          final: {
+            conflictos: [],
+            local: rel(W2),
+            nube: rel(W2),
+            subidas: [rel(W2)],
+          },
+        });
+      },
+    );
+  });
+
+  it('dos ediciones del mismo doc esperando, sin N3: la segunda no se toma por perdida; queda una entrada, con el reloj de N1', async () => {
+    await conLaEdicionEsperando(
+      '864-dos',
+      {adelanto: 0, lote: false},
+      async ({A, p, N1, soltar}) => {
+        ahora += 3_000;
+        const W2 = {value: 'W2', updatedAt: ahora};
+        p.localStore.set('doc-c', W2);
+        p.engine.queueWrite('test', 'doc-c', W2);
+        await settle();
+        soltar();
+        await settle();
+        const trasLaLectura = await enDisco();
+        await servidor(A, p);
+        expect({trasLaLectura, final: await fotoC(A, p)}).toEqual({
+          trasLaLectura: [[A, 'doc-c', rel(W2), N1.updatedAt]],
+          final: {
+            conflictos: [],
+            local: rel(W2),
+            nube: rel(W2),
+            subidas: [rel(W2)],
+          },
+        });
+      },
+    );
+  });
+
+  it('una edición de una copia PROPIA (sin marca) que espera, y N3 del otro más nueva encima: tampoco entra', async () => {
+    await conLaSesion('864-propia', {adelanto: 0}, async ({A, p, soltar}) => {
+      const D = {value: 'D', updatedAt: ahora};
+      p.localStore.set('doc-d', D);
+      p.engine.queueWrite('test', 'doc-d', D);
+      await settle();
+      expect(await enDisco()).toEqual([]);
+      ahora += 2_000;
+      const N3 = {value: 'N3', updatedAt: D.updatedAt + 300_000};
+      escribe(A, 'doc-d', N3);
+      await settle();
+      expect(rel(p.localStore.get('doc-d'))).toBe(rel(N3));
+      soltar();
+      await settle();
+      const trasLaLectura = await enDisco();
+      await servidor(A, p);
+      expect({
+        trasLaLectura,
+        final: {
+          local: rel(p.localStore.get('doc-d')),
+          nube: await nubeDe(A, 'doc-d'),
+          subidas: subidasDe(A, 'doc-d'),
+        },
+      }).toEqual({
+        trasLaLectura: [],
+        final: {local: rel(N3), nube: rel(N3), subidas: []},
+      });
+    });
+  });
+
+  it('un BORRADO que espera, con una copia del otro MÁS VIEJA que la lápida aplicada encima: la lápida entra y sube, y al reiniciar la fila vuelve a borrarse (como con la lápida en cola)', async () => {
+    await conLaSesion(
+      '864-lapida',
+      {adelanto: 0},
+      async ({A, p, N1, soltar}) => {
+        p.localStore.delete('doc-c');
+        p.engine.queueDelete('test', 'doc-c', N1);
+        await settle();
+        expect(await enDisco()).toEqual([]);
+        // Escrita antes del borrado (o con el reloj del otro atrasado): sin la
+        // lápida en cola, nada la retiene y revive la fila.
+        ahora += 2_000;
+        const N3 = {value: 'N3', updatedAt: ahora - 4_000};
+        escribe(A, 'doc-c', N3);
+        await settle();
+        expect(rel(p.localStore.get('doc-c'))).toBe(rel(N3));
+        soltar();
+        await settle();
+        const trasLaLectura = (await enDisco()).map(e => e.slice(0, 3));
+        await servidor(A, p);
+        const nubeFinal = await nubeDe(A, 'doc-c');
+        p.engine.stop();
+        await settle();
+        await vuelve(A, p);
+        await servidor(A, p);
+        expect({
+          trasLaLectura,
+          nubeFinal,
+          trasReiniciar: await fotoC(A, p),
+        }).toEqual({
+          trasLaLectura: [[A, 'doc-c', 'borrado@+65000']],
+          nubeFinal: 'borrado@+65000',
+          trasReiniciar: {
+            conflictos: [],
+            local: null,
+            nube: 'borrado@+65000',
+            subidas: ['borrado@+65000'],
+          },
+        });
+      },
+    );
+  });
+
+  it('tras un stop() las marcas son de otra sesión: una copia de B más nueva que W, aplicada mientras la edición de A espera, no la saca; entra con el reloj de N1 (R9-854)', async () => {
+    await conLaEdicionEsperando(
+      '864-otra-sesion',
+      {adelanto: 0, lote: false},
+      async ({A, p, N1, W, soltar}) => {
+        const B = A.replace(/-a$/, '-b');
+        escribe(B, 'doc-c', {value: 'NB', updatedAt: W.updatedAt + 300_000});
+        p.engine.stop();
+        await settle();
+        await p.engine.start(B);
+        await settle();
+        meta(B, false);
+        await settle();
+        // CONTROL: la sesión de B aplicó su copia.
+        expect(rel(p.localStore.get('doc-c'))).toBe(
+          `NB@+${W.updatedAt + 300_000 - T0}`,
+        );
+        soltar();
+        await settle();
+        expect(
+          (await enDisco()).filter(e => e[0] === A && e[1] === 'doc-c'),
+        ).toEqual([[A, 'doc-c', rel(W), N1.updatedAt]]);
+      },
+    );
+  });
+
+  it('una marca que el arranque lee de disco DESPUÉS de la escritura, de una copia que la sesión no vio, no la saca aunque vaya por delante de W: W entra', async () => {
+    const A = 'uid-212-864-disco-a';
+    const N0 = {value: 'N0', updatedAt: T0 - 10 * 60_000};
+    await cuenta(A, N0);
+    // N1 (el otro, 180 s adelantado) se aplicó en un proceso anterior: su
+    // marca está en disco, y la fila es N1.
+    const N1 = {value: 'N1', updatedAt: T0 + PATCH + 180_000};
+    await AsyncStorage.setItem(
+      `@sync_marks:${A}`,
+      JSON.stringify({theirs: {'test\u0000doc-c': N1.updatedAt}, acked: {}}),
+    );
+    const p = proceso(new Map([['doc-c', N1]]));
+    const dueno = retenerAlDueno();
+    try {
+      p.engine.queueWrite('test', 'otro', {value: 'X', updatedAt: T0});
+      await settle();
+      ahora = T0 + PATCH;
+      // El arranque empieza (la sesión ya es de A) y el usuario edita antes
+      // de que lea las marcas. La caché habla primero: nada sube todavía.
+      mockAttachFromCache = true;
+      const arranque = p.engine.start(A);
+      const W = {value: 'W', updatedAt: ahora};
+      p.localStore.set('doc-c', W);
+      p.engine.queueWrite('test', 'doc-c', W);
+      await arranque;
+      await settle();
+      // CONTROL: la marca de N1 está en memoria ahora (sale en disco con la
+      // escritura siguiente de las marcas), y W espera.
+      expect(await enDisco()).toEqual([]);
+      dueno.soltar();
+      await settle();
+      // Entra, sin `over`: la sesión no vio esa copia en la tienda (R9-738).
+      expect(await enDisco()).toEqual([[A, 'doc-c', rel(W), undefined]]);
+    } finally {
+      mockAttachFromCache = false;
+      dueno.restaurar();
+    }
+  });
+});
