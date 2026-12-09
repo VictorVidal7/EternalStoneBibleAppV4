@@ -131,6 +131,10 @@ export class HighlightService {
       throw new Error(`Highlight not found for verse: ${verseId}`);
     }
 
+    // R9-205 — see `SyncEngine.intend`. R9-866 — the clock is taken once it
+    // is back: taken at the call, an edit that waited for its turn (R9-843)
+    // went up with a clock older than the delete before it.
+    await getSyncEngine()?.intend('highlights', verseId);
     const now = Date.now();
     const fields: string[] = [];
     const values: any[] = [];
@@ -154,8 +158,6 @@ export class HighlightService {
     const sql = `UPDATE highlights SET ${fields.join(', ')} WHERE verse_id = ?`;
     values.push(verseId);
 
-    // R9-205 — see `SyncEngine.intend`.
-    await getSyncEngine()?.intend('highlights', verseId);
     await this.db.executeSql(sql, values);
 
     return {
@@ -169,6 +171,52 @@ export class HighlightService {
         updates.note === undefined ? existing.note : updates.note || undefined,
       updatedAt: now,
     };
+  }
+
+  /**
+   * R9-866 — colours a verse: updates the colour of its highlight or, with
+   * none, creates one. The reader read the row and chose `updateHighlight`
+   * or `addHighlight` BEFORE `intend`, whose turn (R9-843) may wait for an
+   * earlier tap of the same verse: after a delete, the UPDATE found no row
+   * (no highlight in the store until the cloud's echo) and its clock, taken
+   * at the tap, went up older than the tombstone. Here the clock is taken
+   * once `intend` is back, and ONE statement decides on the row as it is
+   * then: an upsert on the UNIQUE `verse_id` that changes only the colour
+   * and the clock of a row that is there (R9-44: its category, note and
+   * created_at stay). Nothing is awaited between `intend` and the statement,
+   * nor between it and the read of the row, sent right behind it: the order
+   * of the rows is the order of the taps (R9-843). Resolves with the row as
+   * the statement left it, or `null` if it is gone (nothing to queue then).
+   */
+  async setHighlightColor(
+    verseId: string,
+    bookId: string,
+    chapter: number,
+    verse: number,
+    color: HighlightColor,
+  ): Promise<Highlight | null> {
+    await getSyncEngine()?.intend('highlights', verseId);
+    const now = Date.now();
+    const sql = `
+      INSERT INTO highlights
+      (id, verse_id, book_id, chapter, verse, color, category, note, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)
+      ON CONFLICT(verse_id) DO UPDATE SET color = excluded.color, updated_at = excluded.updated_at
+    `;
+    const [, row] = await Promise.all([
+      this.db.executeSql(sql, [
+        `highlight_${verseId}_${now}`,
+        verseId,
+        bookId,
+        chapter,
+        verse,
+        color,
+        now,
+        now,
+      ]),
+      this.getHighlightByVerse(verseId),
+    ]);
+    return row;
   }
 
   /**

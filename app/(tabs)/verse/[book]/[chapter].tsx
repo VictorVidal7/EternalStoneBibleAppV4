@@ -2155,22 +2155,24 @@ export default function VerseReadingScreen() {
           // colour wrote NULL over both columns — silently, with no prompt,
           // from a picker that doesn't even show that the verse has a note.
           // An existing highlight gets a colour-only UPDATE instead.
-          const existing = await highlightService.getHighlightByVerse(verseId);
-          const saved = existing
-            ? await highlightService.updateHighlight(verseId, {color})
-            : await highlightService.addHighlight(
-                verseId,
-                canonicalBook,
-                chapterNum,
-                num,
-                color,
-              );
-          next.set(num, color);
-          engine?.queueWrite(
-            'highlights',
+          // R9-866 — and «update or create» is decided after the wait for
+          // its turn (R9-843), not before: read here, a delete tapped just
+          // before still had its row, and the UPDATE found none.
+          const saved = await highlightService.setHighlightColor(
             verseId,
-            buildHighlightRemotePayload(saved),
+            canonicalBook,
+            chapterNum,
+            num,
+            color,
           );
+          if (saved) {
+            next.set(num, color);
+            engine?.queueWrite(
+              'highlights',
+              verseId,
+              buildHighlightRemotePayload(saved),
+            );
+          }
         }
       }
       setVerseHighlights(next);
