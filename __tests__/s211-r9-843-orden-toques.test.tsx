@@ -1213,7 +1213,8 @@ describe('R9-843 — el turno es de cada doc, y nada más', () => {
         const then = watched.then.bind(watched);
         Object.defineProperty(watched, 'then', {
           value: (...h: Parameters<typeof then>) => {
-            heard = true;
+            // only a then with a rejection handler owns the rejection
+            if (typeof h[1] === 'function') heard = true;
             return then(...h);
           },
         });
