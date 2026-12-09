@@ -73,6 +73,20 @@ export default function FavoritesScreen() {
     }, []),
   );
 
+  // R9-875 — the favorite under the collections sheet left the list (its
+  // delete landed while the sheet was open: from another screen, another
+  // device, or the slow-disk wait). The sheet stayed open with every chip
+  // off and doing nothing. Close it; adjusted while rendering, so the dead
+  // sheet is never painted. A chip tapped during the wait says it was not
+  // saved (R9-867).
+  if (
+    collectionsFor !== null &&
+    !loading &&
+    !favorites.some(f => f.id === collectionsFor)
+  ) {
+    setCollectionsFor(null);
+  }
+
   function handleDelete(id: string) {
     setDeleteTargetId(id);
   }
