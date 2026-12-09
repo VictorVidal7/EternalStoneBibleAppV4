@@ -965,6 +965,21 @@ async function conRed(engine: SyncEngine): Promise<void> {
 
 const N0 = {value: 'N0', updatedAt: T0 - 10 * 60_000};
 
+/** Una cuenta con su cursor y SIN `doc-c` en la nube: otro doc la llena. */
+async function cuentaSinDoc(uid: string) {
+  await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+  await AsyncStorage.setItem(
+    cursorStorageKey('test', uid),
+    String(N0.updatedAt),
+  );
+  coll(uid).__fire([
+    {
+      type: 'modified',
+      doc: {id: 'semilla', exists: true, data: () => ({...N0, value: 's'})},
+    },
+  ]);
+}
+
 // ============ R9-865 — otra cuenta arranca con el rescate esperando ============
 describe('R9-865 — arranca otra cuenta con la entrada rescatada de A esperando al dueño: la intención de A sigue en disco hasta que la entrada está en la cola de A', () => {
   it.each([
@@ -1174,6 +1189,97 @@ describe('R9-865 — arranca otra cuenta con la entrada rescatada de A esperando
             // Sin la marca, la copia de B subía a la cuenta de A.
             subidasDeA: [],
             nubeDeA: rel(N2),
+            intencionDeA: [],
+          });
+        },
+      );
+    },
+  );
+
+  // La lápida rescatada: su marca es `null` (no había fila).
+  it.each([
+    ['B no tiene doc-c: la lápida de A sube a A', false],
+    [
+      'B baja de su nube una copia de doc-c sobre la fila borrada: nada de B sube a A',
+      true,
+    ],
+  ])(
+    'un borrado rescatado; muere con B arrancando; en el proceso nuevo B primero y después A — %s',
+    async (_caso, bTieneDoc) => {
+      await conElRescateEsperando(
+        `lapida-${String(bTieneDoc)}`,
+        {adelanto: 0, borra: true},
+        async ({uid, p2, N2, arranque, soltar}) => {
+          const B = `${uid}-b`;
+          const deB = {value: 'deB', updatedAt: ahora - 1_000};
+          /** Sin el sello (el de la lápida es el de la intención). */
+          const cual = (r: unknown) =>
+            r === null ? null : String(r).split('@')[0];
+          p2.engine.stop();
+          await settle();
+          await cuentaSinDoc(B);
+          if (bTieneDoc) write(B, deB);
+          const arranqueB = p2.engine.start(B);
+          await settle();
+          const conBArrancando = await intencionesEnDisco();
+          const disco = elDisco();
+          disco.muere();
+          soltar();
+          await arranque;
+          await arranqueB;
+          await settle();
+          p2.engine.stop();
+          await settle();
+          disco.revive();
+          const alMorir = {
+            local: rel(p2.localStore.get('doc-c')),
+            intencionDeA: (await intencionesEnDisco()).filter(
+              i => i[0] === uid,
+            ),
+          };
+
+          ahora += 60_000;
+          const p3 = proceso(new Map(p2.localStore));
+          await p3.engine.start(B);
+          await settle();
+          await conRed(p3.engine);
+          const conBOtraVez = (await intencionesEnDisco()).filter(
+            i => i[0] === uid,
+          );
+          p3.engine.stop();
+          await settle();
+          mockAttachFromCache = true;
+          await p3.engine.start(uid);
+          await settle();
+          await servidor(uid, p3);
+          const conLaMarca = [uid, 'doc-c', true, expect.any(Number), null];
+          expect({
+            conBArrancando,
+            alMorir,
+            conBOtraVez,
+            subidasDeA: mockDocSets
+              .filter(s => s.path === `users/${uid}/test` && s.id === 'doc-c')
+              .map(s => cual(rel(s.data as Data))),
+            nubeDeA: cual(await nube(uid)),
+            subidasDeB: mockDocSets.filter(
+              s => s.path === `users/${B}/test` && s.id === 'doc-c',
+            ).length,
+            intencionDeA: (await intencionesEnDisco()).filter(
+              i => i[0] === uid,
+            ),
+          }).toEqual({
+            conBArrancando: [conLaMarca],
+            alMorir: {
+              // CONTROL: con la copia de B, la fila borrada ya no está vacía.
+              local: bTieneDoc ? rel(deB) : null,
+              intencionDeA: [conLaMarca],
+            },
+            conBOtraVez: [conLaMarca],
+            // Sin copia de B, la lápida sube a A. Con ella, sin la marca la
+            // fila de B (la intención pidió borrar, pero hay fila) subía a A.
+            subidasDeA: bTieneDoc ? [] : ['borrado'],
+            nubeDeA: bTieneDoc ? cual(rel(N2)) : 'borrado',
+            subidasDeB: 0,
             intencionDeA: [],
           });
         },
