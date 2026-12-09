@@ -110,9 +110,21 @@ function track<R>(p: Promise<R>): {value?: R} {
 const settle = async () => {
   for (let i = 0; i < 10; i++) await new Promise(r => setImmediate(r));
 };
-/** Frio con `account` en sesion; el getAppUserID() de P1 rechaza UNA vez. */
-async function coldStartAfterOneRejection(account: string) {
-  sdk.getAppUserID.mockRejectedValueOnce(new Error('native'));
+/**
+ * Frio con `account` en sesion; el getAppUserID() de P1 rechaza UNA vez (o,
+ * `'lanza'`, lanza en el acto, sincronico, UNA vez).
+ */
+async function coldStartAfterOneRejection(
+  account: string,
+  how: 'rechaza' | 'lanza' = 'rechaza',
+) {
+  if (how === 'rechaza') {
+    sdk.getAppUserID.mockRejectedValueOnce(new Error('native'));
+  } else {
+    sdk.getAppUserID.mockImplementationOnce(() => {
+      throw new Error('native');
+    });
+  }
   await coldStart(account);
   expect(sdk.logIn).not.toHaveBeenCalled(); // CONTROL: P1 no enlazo
   expect(sdk.getAppUserID).toHaveBeenCalledTimes(1);
@@ -142,6 +154,18 @@ describe('R9-870 — el reintento vuelve a preguntar en quien esta el SDK antes 
     expect(sdk.logIn).not.toHaveBeenCalled();
     expect(sdk.getAppUserID).toHaveBeenCalledTimes(2);
     await expect(getPendingLinkUid()).resolves.toBeNull();
+  });
+
+  it('K3, con el getAppUserID() de P1 que LANZA en el acto (una vez): lo mismo, se cobra a la cuenta, sin logIn', async () => {
+    const w = world('qdly');
+    readsDown();
+    await coldStartAfterOneRejection('qdly', 'lanza');
+
+    // Antes: linkFailed.
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+    expect(w.charges).toEqual(['qdly']);
+    expect(sdk.logIn).not.toHaveBeenCalled();
+    expect(sdk.getAppUserID).toHaveBeenCalledTimes(2);
   });
 
   it('el SDK dice el anonimo: se niega como antes, sin logIn y sin tienda; con la red de vuelta lee, enlaza y cobra a la cuenta', async () => {
@@ -186,6 +210,13 @@ describe('R9-870 — el reintento vuelve a preguntar en quien esta el SDK antes 
       () => sdk.getAppUserID.mockImplementation(async () => undefined),
     ],
     ['contesta «»', () => sdk.getAppUserID.mockImplementation(async () => '')],
+    [
+      'lanza en el acto',
+      () =>
+        sdk.getAppUserID.mockImplementation(() => {
+          throw new Error('native');
+        }),
+    ],
   ])(
     'la segunda pregunta tampoco dice la cuenta (%s): se niega como antes, sin cobrar',
     async (_label, breakIt) => {
@@ -345,6 +376,53 @@ describe('R9-870 — el reintento vuelve a preguntar en quien esta el SDK antes 
     expect(w.charges).toEqual(['qdly']);
     expect(r.value).toEqual({status: 'restored'});
     expect(w.restoredAs).toEqual(['qdly']);
+    expect(sdk.logIn).not.toHaveBeenCalled();
+  });
+});
+
+// Pedido por el revisor de d2 (S212): ninguna prueba cubria P1 con un
+// getAppUserID() que LANZA en el acto (sincronico), solo uno que rechaza.
+// Fija la conducta de hoy (la de R9-857 (a)): es un rechazo, P1 no enlaza y
+// deja el aviso. Sin contar timers (R9-871 cambia withTimeout).
+describe('P1 con un getAppUserID() que LANZA en el acto, siempre', () => {
+  const throwing = () =>
+    sdk.getAppUserID.mockImplementation(() => {
+      throw new Error('native');
+    });
+
+  it('el SDK en el anonimo: initialize() termina sin logIn; el monto enlaza antes y se cobra a la cuenta', async () => {
+    const w = world(ANON);
+    throwing();
+    await coldStart('qdly');
+    expect(sdk.logIn).not.toHaveBeenCalled(); // P1 no enlazo
+
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+    expect(w.charges).toEqual(['qdly']);
+    expect(sdk.logIn.mock.calls).toEqual([['qdly']]);
+  });
+
+  it('el SDK en la cuenta y las lecturas caidas: se niega sin cobrar (la segunda pregunta tambien lanza); con la red de vuelta se cobra a la cuenta', async () => {
+    const w = world('qdly');
+    throwing();
+    readsDown();
+    await coldStart('qdly');
+
+    await expect(purchaseUnlock(pkg)).resolves.toEqual(linkFailed);
+    expect(w.charges).toEqual([]);
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+    readsUp(w);
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+    expect(w.charges).toEqual(['qdly']);
+  });
+
+  it('«Restaurar» no espera a P1 ni lo mira: restaura como el anonimo, como antes', async () => {
+    const w = world(ANON, {[ANON]: active});
+    w.storeHolds = true;
+    throwing();
+    await coldStart('qdly');
+    await expect(restore()).resolves.toEqual({status: 'restored'});
+    expect(w.restoredAs).toEqual([ANON]);
     expect(sdk.logIn).not.toHaveBeenCalled();
   });
 });
