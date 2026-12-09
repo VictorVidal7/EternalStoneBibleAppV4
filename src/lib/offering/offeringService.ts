@@ -1451,8 +1451,12 @@ async function linkSessionAccountAtStart(
           // R9-869 (V1) — but if isAnonymous() answered that the SDK did not
           // start on a `$RCAnonymousID`, there is nothing to read first: the
           // logIn of the account in session is asked, as with the SDK on
-          // another account. Not on a rejection or a silence (E8: refused
-          // until it answers, through the notice).
+          // another account. Not on a rejection or a silence: only the
+          // notice is left, and the next sale reads and links first
+          // (retryUnreadLink), refused while the reads are down (C5). With
+          // a silence (E8) every sale is refused at once until the SDK says
+          // (R9-835); once it says «not anonymous» this does not run again,
+          // so with the reads still down the sales stay refused (E8r).
           if (
             startedOnAccountSaid &&
             sessionUid === uid &&

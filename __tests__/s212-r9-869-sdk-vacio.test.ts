@@ -9,7 +9,8 @@
  * isAnonymous() contesto «no anonimo» de verdad (no un rechazo), P1 pide el
  * logIn de la cuenta en sesion, la regla que P1 ya usa con el SDK en otra
  * cuenta. Nunca se cobra al anonimo ni a otra cuenta; con isAnonymous()
- * mudo se niega hasta que conteste (E8).
+ * mudo se niega hasta que conteste y una lectura pase (E8; con las lecturas
+ * caidas sigue negando despues de que contesta: E8r, para Victor).
  *
  * Las filas son las de revM2 (E1 a E10, E16, C1, C1b, C2, C5;
  * `revM2-filas-var.out.txt` y `revM2-sonda-var.out.txt` de la 212). Servicio
@@ -342,5 +343,71 @@ describe.each([
     await expect(restore()).resolves.toEqual({status: 'restored'});
     expect(w.restoredAs).toEqual(['beto']);
     expect(logIns()).toEqual(['beto']);
+  });
+
+  // revM3 (S212): el aviso tiene que quedar TAMBIEN cuando V1 pide el logIn.
+  // Si ese logIn cae y notePendingLink no lo anota (isAnonymous() rechaza la
+  // segunda vez), sin el aviso el monto iba a la tienda con el SDK en ana y
+  // beto en sesion: cobrado a ana (mutacion MB, que dejaba todo verde).
+  /** isAnonymous() dice «no anonimo» en initialize() y rechaza despues. */
+  function notAnonymousThenRejects() {
+    let n = 0;
+    sdk.isAnonymous.mockImplementation(async () => {
+      n += 1;
+      if (n === 1) return false;
+      throw new Error('native');
+    });
+  }
+
+  it('Vb — el SDK en ana, beto en sesion, lecturas caidas; el logIn de V1 cae sin anotarse: se niega, nada a ana', async () => {
+    const w = world('ana', {ana: active});
+    w.storeHolds = true;
+    sdkSays();
+    readsDown();
+    notAnonymousThenRejects();
+    sdk.logIn.mockImplementationOnce(() => Promise.reject(offline));
+    await coldStart('beto');
+    expect(logIns()).toEqual(['beto']); // CONTROL: V1 pidio y cayo
+    expect(sdk.isAnonymous).toHaveBeenCalledTimes(2); // CONTROL: no anoto
+    await expect(getPendingLinkUid()).resolves.toBeNull();
+
+    // Sin el aviso (MB): success, cobrado a ana con beto en sesion.
+    await expect(purchaseUnlock(pkg)).resolves.toEqual(linkFailed);
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    expect(w.charges).toEqual([]);
+  });
+
+  it('Vc — igual con las lecturas bien: el monto lee, enlaza a beto y se cobra a beto, no a ana', async () => {
+    const w = world('ana');
+    sdkSays();
+    notAnonymousThenRejects();
+    sdk.logIn.mockImplementationOnce(() => Promise.reject(offline));
+    await coldStart('beto');
+    expect(logIns()).toEqual(['beto']); // CONTROL: V1 pidio y cayo
+    expect(sdk.isAnonymous).toHaveBeenCalledTimes(2); // CONTROL: no anoto
+
+    // Sin el aviso (MB): cobrado a ana, sin otro logIn.
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+    expect(w.charges).toEqual(['beto']);
+    expect(logIns()).toEqual(['beto', 'beto']);
+  });
+
+  // revM3 (S212): V1 solo con un «no anonimo» DICHO (`false`). Un SDK que
+  // contesta `undefined` no dijo nada: con el anonimo que ya pago y las
+  // lecturas caidas, `v !== true` (mutacion MA) pedia el logIn a ciegas y
+  // cobraba otra vez a la cuenta.
+  it('Vf — el SDK en el anonimo que ya pago, isAnonymous() contesta undefined, lecturas caidas: se niega, sin logIn a ciegas ni cobro', async () => {
+    const w = world(ANON, {[ANON]: active});
+    w.storeHolds = true;
+    sdkSays();
+    readsDown();
+    sdk.isAnonymous.mockImplementation(async () => undefined);
+    await coldStart('qdly');
+    expect(sdk.isAnonymous).toHaveBeenCalled(); // CONTROL: se pregunto
+
+    // Con `v !== true`: logIn de qdly y cobrado a qdly otra vez.
+    await expect(purchaseUnlock(pkg)).resolves.toEqual(linkFailed);
+    expect(sdk.logIn).not.toHaveBeenCalled();
+    expect(w.charges).toEqual([]);
   });
 });
