@@ -1113,6 +1113,136 @@ describe('R9-879 — el borrado que espera al dueño retiene la copia del otro q
     });
   });
 
+  // Ronda 2 (revisor revS5): tres piezas del arreglo que ninguna prueba de
+  // arriba fijaba.
+
+  it.each([
+    ['una escritura (`queueDelete`)', false],
+    ['el lote (`queueWrites`)', true],
+  ])(
+    '%s: la lápida que ya entró a la cola deja de esperar; subida, una copia del otro escrita después en la nube, con su reloj por detrás de la lápida, se aplica como en la base',
+    async (_n, lote) => {
+      await conElBorradoEsperando(
+        `879-limpia-${String(lote)}`,
+        {lote},
+        async ({A, p, soltar}) => {
+          soltar();
+          await settle();
+          await servidor(A, p);
+          const trasSubir = await fotoC(A, p);
+          ahora += 3_000;
+          const NO = {value: 'NO', updatedAt: T0 + 64_900};
+          const entregadas = () =>
+            mockDelivered.filter(d => d.id === 'doc-c' && d.via === 'fire')
+              .length;
+          const antes = entregadas();
+          escribe(A, 'doc-c', NO);
+          await settle();
+          // CONTROL: el listener entregó NO.
+          expect(entregadas()).toBe(antes + 1);
+          // Si la lápida siguiera anotada como que espera, retendría NO:
+          // local null con la nube en NO.
+          expect({trasSubir, trasNO: await fotoC(A, p)}).toEqual({
+            trasSubir: {
+              conflictos: [],
+              local: null,
+              nube: 'borrado@+65000',
+              subidas: ['borrado@+65000'],
+              cola: [],
+            },
+            trasNO: {
+              conflictos: [],
+              local: rel(NO),
+              nube: rel(NO),
+              subidas: ['borrado@+65000'],
+              cola: [],
+            },
+          });
+        },
+      );
+    },
+  );
+
+  it('N3 con el MISMO reloj que la lápida que espera: la lápida gana el empate (como R9-256 en cola) y la fila sigue borrada, también tras reiniciar', async () => {
+    await conElBorradoEsperando('879-empate', {}, async ({A, p, soltar}) => {
+      ahora += 2_000;
+      const N3 = {value: 'N3', updatedAt: T0 + 65_000};
+      escribe(A, 'doc-c', N3);
+      await settle();
+      const trasN3 = rel(p.localStore.get('doc-c'));
+      soltar();
+      await settle();
+      await servidor(A, p);
+      const final = await fotoC(A, p);
+      await reinicia(A, p);
+      const borrado = {
+        conflictos: [],
+        local: null,
+        nube: 'borrado@+65000',
+        subidas: ['borrado@+65000'],
+        cola: [],
+      };
+      // Aplicada, el eco de la lápida perdía después por LWW contra N3:
+      // local N3 y la nube borrada, también tras reiniciar.
+      expect({trasN3, final, trasReiniciar: await fotoC(A, p)}).toEqual({
+        trasN3: null,
+        final: borrado,
+        trasReiniciar: borrado,
+      });
+    });
+  });
+
+  it('solo una LÁPIDA que espera retiene: con la lápida y una recreación W2 esperando, un borrado L del otro y N3 vieja encima, W2 entra y sube y la fila es W2', async () => {
+    await conElBorradoEsperando(
+      '879-solo-lapidas',
+      {},
+      async ({A, p, soltar}) => {
+        ahora += 1_000;
+        const W2 = {value: 'W2', updatedAt: ahora};
+        p.localStore.set('doc-c', W2);
+        p.engine.queueWrite('test', 'doc-c', W2);
+        await settle();
+        ahora += 1_000;
+        escribe(A, 'doc-c', {value: 'L', updatedAt: ahora, deleted: true});
+        await settle();
+        const trasL = rel(p.localStore.get('doc-c'));
+        ahora += 1_000;
+        const N3 = {value: 'N3', updatedAt: T0 + 63_000};
+        escribe(A, 'doc-c', N3);
+        await settle();
+        const trasN3 = rel(p.localStore.get('doc-c'));
+        soltar();
+        await settle();
+        const trasLaLectura = await enDisco();
+        await servidor(A, p);
+        const final = await fotoC(A, p);
+        await reinicia(A, p);
+        const conW2 = {
+          conflictos: [],
+          local: rel(W2),
+          nube: rel(W2),
+          subidas: [rel(W2)],
+          cola: [],
+        };
+        // Si W2 (que no es lápida) también retuviera, la fila quedaba en null
+        // con la nube en W2 hasta reiniciar.
+        expect({
+          trasL,
+          trasN3,
+          trasLaLectura,
+          final,
+          trasReiniciar: await fotoC(A, p),
+        }).toEqual({
+          trasL: null,
+          trasN3: null,
+          trasLaLectura: [[A, 'doc-c', rel(W2), undefined]],
+          final: conW2,
+          trasReiniciar: conW2,
+        });
+      },
+    );
+  });
+
   it('HUECO conocido, igual que la base: tras un stop() y start() de la MISMA cuenta, N3 llega en la sesión nueva y revive la fila hasta reiniciar', async () => {
     await conElBorradoEsperando('879-misma', {}, async ({A, p, soltar}) => {
       p.engine.stop();
