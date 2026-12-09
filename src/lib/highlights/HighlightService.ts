@@ -164,12 +164,14 @@ export class HighlightService {
     // R9-205 — see `SyncEngine.intend`. R9-866 — the clock is taken once it
     // is back: taken at the call, an edit that waited for its turn (R9-843)
     // went up with a clock older than the delete before it. A turn that
-    // rejects early: see `setHighlightColor`.
-    const turn = getSyncEngine()?.intend('highlights', verseId);
+    // rejects early: see `setHighlightColor`. R9-899 — an edit that
+    // rejects with no row (below) takes its intention back (`withdraw`).
+    const intent = getSyncEngine()?.intendOrWithdraw('highlights', verseId);
+    const turn = intent?.turn;
     void turn?.catch(() => undefined);
     return this.inVerseTurn(verseId, async () => {
       await turn;
-      return this.updateInTurn(verseId, updates, queue);
+      return this.updateInTurn(verseId, updates, queue, intent?.withdraw);
     });
   }
 
@@ -182,9 +184,13 @@ export class HighlightService {
       note?: string | null;
     },
     queue?: (saved: Highlight) => void,
+    withdraw?: () => void,
   ): Promise<Highlight> {
     const existing = await this.getHighlightByVerse(verseId);
     if (!existing) {
+      // R9-899 — nothing was written: the write its intention announced
+      // will not come.
+      withdraw?.();
       throw new Error(`Highlight not found for verse: ${verseId}`);
     }
     const now = Date.now();
@@ -224,6 +230,7 @@ export class HighlightService {
 
     const result = await this.db.executeSql(sql, values);
     if ((result as {changes?: number} | undefined)?.changes === 0) {
+      withdraw?.();
       throw new Error(`Highlight not found for verse: ${verseId}`);
     }
 

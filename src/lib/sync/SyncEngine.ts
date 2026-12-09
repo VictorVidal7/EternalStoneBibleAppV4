@@ -615,6 +615,16 @@ function newServerSync(withClocks: boolean): ServerSync {
   };
 }
 
+/** The gate of one `intend` (see `awaitIntent`). R9-899 — and, for
+ *  `intendOrWithdraw`, the log its write was announced in and the intention
+ *  it joined or made there, once noted, and whether its caller took it
+ *  back. */
+interface IntentGate {
+  open: boolean;
+  withdrawn?: boolean;
+  noted?: {intents: IntentLog; added: WriteIntent};
+}
+
 /** R9-668 — what `SyncEngine.queueRestored` queued for a backup restore. */
 export interface QueuedRestore {
   /** Take the entries back (the ones of `collection`, or all of them): each
@@ -2606,10 +2616,51 @@ export class SyncEngine {
    * order, and its turn leaves all the same.
    */
   intend(collection: string, id: string, deleted = false): Promise<void> {
+    return this.intendWith(collection, id, deleted, {open: true});
+  }
+
+  /**
+   * R9-899 — `intend`, for a caller that may find, once its turn is back,
+   * that it writes nothing (the gallery's edit of a highlight whose row is
+   * gone): `withdraw` takes back the write this call announced, as its
+   * entry joining the queue would (`IntentLog.withdraw`). Left announced,
+   * the intention never came down to no write pending in this process: it
+   * stayed on disk, a copy of the cloud applied on the doc marked it
+   * (`copied`) for good, and the next start sent the row again. Only the
+   * write of this call: one noted late (past the deadline, already in
+   * `IntentLog.add`) is taken back once noted; one not noted, nothing.
+   * Never for a write that may have reached the row: the intention is there
+   * for that one.
+   */
+  intendOrWithdraw(
+    collection: string,
+    id: string,
+    deleted = false,
+  ): {turn: Promise<void>; withdraw: () => void} {
+    const gate: IntentGate = {open: true};
+    const turn = this.intendWith(collection, id, deleted, gate);
+    return {
+      turn,
+      withdraw: () => {
+        gate.open = false;
+        gate.withdrawn = true;
+        const noted = gate.noted;
+        gate.noted = undefined;
+        noted?.intents.withdraw(noted.added);
+      },
+    };
+  }
+
+  private intendWith(
+    collection: string,
+    id: string,
+    deleted: boolean,
+    gate: IntentGate,
+  ): Promise<void> {
     if (this.isSuppressed(collection, id)) return Promise.resolve();
     const key = suppressKey(collection, id);
     const earlier = this.intentTurns.get(key);
-    const own = this.awaitIntent(collection, id, deleted);
+    const own = this.awaitIntent(collection, id, deleted, gate);
     let turn = own;
     if (earlier) {
       const after = () => own;
@@ -2632,9 +2683,9 @@ export class SyncEngine {
     collection: string,
     id: string,
     deleted: boolean,
+    gate: IntentGate,
   ): Promise<void> {
     if (this.intentsLate > 0) return;
-    const gate = {open: true};
     const noted = this.noteIntent(collection, id, deleted, gate);
     try {
       await withDeadline(noted, INTENT_TIMEOUT_MS);
@@ -2668,7 +2719,7 @@ export class SyncEngine {
     collection: string,
     id: string,
     deleted: boolean,
-    gate: {open: boolean},
+    gate: IntentGate,
   ): Promise<void> {
     // R9-761 — with the write that follows (see `forwardWrites`): to the
     // engine that writes the queue, or nowhere when this one keeps the write
@@ -2698,14 +2749,21 @@ export class SyncEngine {
       }
     }
     if (!gate.open || this.queueWriter() !== null) return;
-    await this.intents.add({
-      uid,
-      collection,
-      id,
-      deleted,
-      before,
-      at: Date.now(),
-    });
+    await this.intents.add(
+      {
+        uid,
+        collection,
+        id,
+        deleted,
+        before,
+        at: Date.now(),
+      },
+      // R9-899 — see `intendOrWithdraw`.
+      added => {
+        if (gate.withdrawn) this.intents.withdraw(added);
+        else gate.noted = {intents: this.intents, added};
+      },
+    );
   }
 
   /**
