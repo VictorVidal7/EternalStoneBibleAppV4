@@ -1888,22 +1888,35 @@ export class SyncEngine {
           this.queue.splice(i, 1);
           // R9-861 — the restore's entry dropped the doc's mark (`queueFor`),
           // and the restore's row was never written. The mark goes back,
-          // with the entry's withdrawal to disk, in the session that had it
-          // and only if nothing marked the doc since. Left out, the next
-          // write of the other device within 30 s showed its previous copy
-          // as «mine», and the next edit here went without its `over`
-          // (R9-810).
+          // with the entry's withdrawal to disk, while the account that had
+          // it is the session's (its marks read) and only if nothing marked
+          // the doc since. Left out, the next write of the other device
+          // within 30 s showed its previous copy as «mine», and the next
+          // edit here went without its `over` (R9-810).
+          // R9-883 — in a later session of the same account too (a `stop()`
+          // and a `start()` in between, maybe another account's session
+          // between them): its marks on disk lacked this one only because
+          // the restore's entry dropped it, so it goes back as if read from
+          // there (`loadMarks`), not as seen: `marksSeen` is the session's,
+          // and the local copy may be another one by now (that account's).
+          // Left out, the false conflict of R9-861 came back after the
+          // restart. With no session (or another account's) it does not go
+          // back, as before.
           if (
             !replaced &&
             mark &&
-            mark.session === this.flushSession &&
             mine.uid === this.uid &&
             this.marksUid === this.uid
           ) {
             const key = suppressKey(mine.collection, mine.id);
             if (!this.theirsApplied.has(key)) {
               this.theirsApplied.set(key, mark.theirs);
-              if (mark.seen !== undefined) this.marksSeen.set(key, mark.seen);
+              if (
+                mark.seen !== undefined &&
+                mark.session === this.flushSession
+              ) {
+                this.marksSeen.set(key, mark.seen);
+              }
               this.marksDirty = true;
             }
           }
