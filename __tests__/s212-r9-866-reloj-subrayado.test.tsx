@@ -11,18 +11,28 @@
  * SQLite decides with the state after the wait. `updateHighlight` takes its
  * clock after `intend` too.
  *
+ * R9-866 (round 2) — the colour read its row right behind the upsert, with
+ * no await: a delete tapped after it, with the two turns back together,
+ * made fewer trips to native and was queued FIRST; the queue kept the colour
+ * and the highlight removed came back. And native may run that read before
+ * the upsert: the row read was the one before the tap. Now each tap of a
+ * verse is one step (write, read, queue) that starts once the earlier one
+ * of that verse queued, and the read waits for the upsert.
+ *
  * Lo REAL: the whole reader screen (`handleApplyHighlight`, its picker), the
  * `HighlightService` and the highlights adapter, the `SyncEngine` and React.
- * Lo sustituido: SQLite (the `highlights` table in memory; every statement
- * runs and answers one macrotask later, in the order it was SENT, as
- * expo-sqlite serialises them), Firestore (a collection's listener, `set`
- * with merge and its echo; every `set` is kept, in order), NetInfo, and the
- * reader's other sheets and contexts (the harness of
+ * Lo sustituido: SQLite (the `highlights` table in memory; each statement is
+ * sent in the trips to native expo-sqlite makes: a write three, a read five
+ * with a row and three with none; one trip per macrotask, oldest first, or a
+ * pending read first with `mockReadsFirst`), Firestore (a collection's
+ * listener, `set` with merge and its echo; every `set` is kept, in order),
+ * NetInfo, and the reader's other sheets and contexts (the harness of
  * `s211-r9-843-orden-nota-lector.test.tsx`).
  *
  * Not measurable here: that the phone's disk takes more than 3 s with that
- * key (the test hangs it by hand), and SQLite's upsert itself (the fake
- * table plays `INSERT … ON CONFLICT(verse_id) DO UPDATE`).
+ * key (the test hangs it by hand), SQLite's upsert itself (the fake table
+ * plays `INSERT … ON CONFLICT(verse_id) DO UPDATE`), and how long a trip
+ * takes on the phone (the count of trips is read from expo-sqlite's code).
  */
 import {act, fireEvent, render} from '@testing-library/react-native';
 
@@ -135,10 +145,77 @@ function mockRunSql(sql: string, p: unknown[]): unknown {
   throw new Error('sentencia no prevista en la prueba: ' + s);
 }
 
+/** R9-866 (round 2) — a pending read runs before a pending write (native's
+ *  pool of threads may run them in either order). */
+// eslint-disable-next-line no-var
+var mockReadsFirst = false;
+// eslint-disable-next-line no-var
+var mockDraining = false;
+type MockTrip = (() => void) & {read?: boolean};
+
+function mockPushTrip(trip: MockTrip) {
+  mockJobs.push(trip);
+  if (!mockDraining) {
+    mockDraining = true;
+    setImmediate(mockDrainSql);
+  }
+}
+
+/** One trip to native per macrotask, oldest first (or a read's, see
+ *  `mockReadsFirst`). */
 function mockDrainSql() {
-  const job = mockJobs.shift();
-  job?.();
-  if (mockJobs.length > 0) setImmediate(mockDrainSql);
+  mockDraining = false;
+  let at = 0;
+  if (mockReadsFirst) {
+    const read = (mockJobs as MockTrip[]).findIndex(j => j.read);
+    if (read >= 0) at = read;
+  }
+  const [trip] = mockJobs.splice(at, 1);
+  trip?.();
+  if (mockJobs.length > 0 && !mockDraining) {
+    mockDraining = true;
+    setImmediate(mockDrainSql);
+  }
+}
+
+/**
+ * A statement as expo-sqlite 57 sends it: one trip to native after another.
+ * `runAsync` is three (prepare, run, finalize); `getAllAsync` five with a
+ * row (prepare, run, column names, the rows, finalize), three with none. The
+ * statement runs on its second trip and answers after its last.
+ */
+function mockExecuteSql(sql: string, p: unknown[]): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const isRead = sql.trim().toUpperCase().startsWith('SELECT');
+    let result: {rows?: {length: number}} | undefined;
+    let error: unknown;
+    let failed = false;
+    const noop = () => undefined;
+    const trips: Array<() => void> = [];
+    const run = () => {
+      try {
+        result = mockRunSql(sql, p) as typeof result;
+      } catch (e) {
+        failed = true;
+        error = e;
+      }
+      if (isRead && !failed && (result?.rows?.length ?? 0) > 0) {
+        trips.splice(2, 0, noop, noop);
+      }
+    };
+    trips.push(noop, run, () => (failed ? reject(error) : resolve(result)));
+    let i = 0;
+    const next = () => {
+      const own = trips[i++];
+      const trip: MockTrip = () => {
+        own();
+        if (i < trips.length) next();
+      };
+      trip.read = isRead && own === run;
+      mockPushTrip(trip);
+    };
+    next();
+  });
 }
 
 jest.mock('../src/lib/database', () => {
@@ -158,18 +235,9 @@ jest.mock('../src/lib/database', () => {
     getFavorites: jest.fn(async () => []),
     getNotes: jest.fn(async () => []),
     getNoteForVerse: jest.fn(async () => null),
-    // One statement at a time, in the order sent, each one macrotask later.
-    executeSql: (sql: string, p: unknown[] = []) =>
-      new Promise((resolve, reject) => {
-        mockJobs.push(() => {
-          try {
-            resolve(mockRunSql(sql, p));
-          } catch (e) {
-            reject(e);
-          }
-        });
-        if (mockJobs.length === 1) setImmediate(mockDrainSql);
-      }),
+    // Trips to native, counted as expo-sqlite makes them (see
+    // `mockExecuteSql`).
+    executeSql: (sql: string, p: unknown[] = []) => mockExecuteSql(sql, p),
   };
   return {__esModule: true, default: db, bibleDB: db};
 });
@@ -556,6 +624,8 @@ beforeEach(async () => {
   mockTable.clear();
   mockRan.length = 0;
   mockJobs.length = 0;
+  mockDraining = false;
+  mockReadsFirst = false;
   mockServer.clear();
   mockPushes.length = 0;
   mockListeners.clear();
@@ -713,9 +783,8 @@ describe('R9-866 — el orden de R9-843 sigue igual, con el lector real', () => 
     await tapRemove(r);
     await until(INTENT_TIMEOUT_MS + 200);
     await stopClock();
-    // Both come back at 3200, microtasks apart: the colour's statement (and
-    // the read of its row) were sent before the delete, so the delete runs
-    // last and its tombstone goes up last.
+    // Both come back at 3200, microtasks apart: the delete's step starts
+    // once the colour's step queued, so its tombstone goes up last.
     expect({
       filas: mockRan,
       relojesDeLaNube: pushedClocks(),
@@ -805,5 +874,175 @@ describe('R9-866 — el servicio: el reloj es el de la vuelta de `intend`', () =
       fila: INTENT_TIMEOUT_MS,
       nota: 'nota',
     });
+  });
+});
+
+describe('R9-866 (ronda 2) — el orden de la cola no depende de las idas a nativo, con el lector real', () => {
+  const BLUE = HighlightColor.BLUE;
+  const tapBlue = async (r: ReturnType<typeof render>) => {
+    fireEvent.press(
+      r.getByLabelText(
+        t.verse.highlightInColor.replace(
+          '{{color}}',
+          t.verse.highlightColorNames.blue,
+        ),
+      ),
+    );
+    await settle();
+  };
+  /** What the reader queued for `VID`, in order (the queue keeps the last). */
+  function spyQueue(): string[] {
+    const calls: string[] = [];
+    const write = engine.queueWrite.bind(engine);
+    const remove = engine.queueDelete.bind(engine);
+    jest
+      .spyOn(engine, 'queueWrite')
+      .mockImplementation((c: string, id: string, data: object) => {
+        if (id === VID) {
+          calls.push(`write ${String((data as {color: string}).color)}`);
+        }
+        write(c, id, data);
+      });
+    jest
+      .spyOn(engine, 'queueDelete')
+      .mockImplementation((c: string, id: string, data?: object) => {
+        if (id === VID) {
+          calls.push(
+            `delete ${data ? String((data as {color: string}).color) : 'sin payload'}`,
+          );
+        }
+        remove(c, id, data);
+      });
+    return calls;
+  }
+  /** `first` at 200 ms and `second` at 3000, with the key of the intentions
+   *  hung and another doc past its deadline: both turns come back at 3200,
+   *  microtasks apart. */
+  async function together(
+    first: (r: ReturnType<typeof render>) => Promise<void>,
+    second: (r: ReturnType<typeof render>) => Promise<void>,
+  ) {
+    const r = await openPicker();
+    const cola = spyQueue();
+    hangIntents();
+    startClock();
+    void engine.intend('favorites', 'otro-doc');
+    await settle(5);
+    await until(200);
+    await first(r);
+    await until(INTENT_TIMEOUT_MS);
+    await second(r);
+    await until(INTENT_TIMEOUT_MS + 200);
+    await stopClock();
+    const clocks = pushedClocks();
+    r.unmount();
+    return {cola, nuncaVuelveAtras: neverBack(clocks), ...seen()};
+  }
+
+  it('X1: el verde y el ✕ con los turnos juntos (amarillo antes): la cola recibe el verde y DESPUÉS el borrado; queda borrado', async () => {
+    // It was: the delete (three trips) answered before the read behind the
+    // upsert (five): the queue got the delete, then the green; the green
+    // stayed here and in the cloud.
+    expect(await together(tapGreen, tapRemove)).toEqual({
+      cola: [`write ${GREEN}`, `delete ${GREEN}`],
+      nuncaVuelveAtras: true,
+      tienda: null,
+      nube: 'lápida',
+    });
+  });
+
+  it('X3b: lo mismo sin subrayado antes: queda borrado, y la lápida lleva el verso', async () => {
+    mockTable.clear();
+    mockServer.clear();
+    // It was: `delete sin payload`, then `write verde`: the green stayed.
+    expect(await together(tapGreen, tapRemove)).toEqual({
+      cola: [`write ${GREEN}`, `delete ${GREEN}`],
+      nuncaVuelveAtras: true,
+      tienda: null,
+      nube: 'lápida',
+    });
+  });
+
+  it('X2: el ✕ y el verde con los turnos juntos: queda verde (guarda)', async () => {
+    expect(await together(tapRemove, tapGreen)).toEqual({
+      cola: [`delete ${HighlightColor.YELLOW}`, `write ${GREEN}`],
+      nuncaVuelveAtras: true,
+      tienda: GREEN,
+      nube: GREEN,
+    });
+  });
+
+  it('X3: el verde y el azul con los turnos juntos: queda azul (guarda)', async () => {
+    expect(await together(tapGreen, tapBlue)).toEqual({
+      cola: [`write ${GREEN}`, `write ${BLUE}`],
+      nuncaVuelveAtras: true,
+      tienda: BLUE,
+      nube: BLUE,
+    });
+  });
+
+  it('X6: lo mismo sin subrayado antes: queda azul (guarda)', async () => {
+    mockTable.clear();
+    mockServer.clear();
+    expect(await together(tapGreen, tapBlue)).toEqual({
+      cola: [`write ${GREEN}`, `write ${BLUE}`],
+      nuncaVuelveAtras: true,
+      tienda: BLUE,
+      nube: BLUE,
+    });
+  });
+
+  it('X4: nativo corre la lectura antes que el upsert, un versículo sin subrayado: el verde se encola, sube y se pinta', async () => {
+    mockTable.clear();
+    mockServer.clear();
+    const r = await openPicker();
+    const cola = spyQueue();
+    mockReadsFirst = true;
+    await tapGreen(r);
+    await settle(30);
+    mockReadsFirst = false;
+    // It was: the read found no row yet: nothing queued, nothing painted,
+    // and a green row on this phone only.
+    expect({
+      cola,
+      ...seen(),
+      pinta: JSON.stringify(r.toJSON()).includes(GREEN),
+    }).toEqual({
+      cola: [`write ${GREEN}`],
+      tienda: GREEN,
+      nube: GREEN,
+      pinta: true,
+    });
+    r.unmount();
+  });
+
+  it('X5: lo mismo con un amarillo con nota y categoría: sube el verde con su nota y el reloj de la fila', async () => {
+    mockTable.set(VID, {
+      ...mockTable.get(VID)!,
+      note: 'lo que escribí',
+      category: 'promise',
+    });
+    const r = await openPicker();
+    const cola = spyQueue();
+    mockReadsFirst = true;
+    await tapGreen(r);
+    await settle(30);
+    mockReadsFirst = false;
+    const cloud = mockServer.get(DOC)!;
+    // It was: the yellow went up, with the clock of an hour ago.
+    expect({
+      cola,
+      ...seen(),
+      nota: cloud.note,
+      relojDeLaNubeIgualAlDeLaFila:
+        cloud.updatedAt === mockTable.get(VID)?.updated_at,
+    }).toEqual({
+      cola: [`write ${GREEN}`],
+      tienda: GREEN,
+      nube: GREEN,
+      nota: 'lo que escribí',
+      relojDeLaNubeIgualAlDeLaFila: true,
+    });
+    r.unmount();
   });
 });
