@@ -2263,6 +2263,12 @@ export default function VerseReadingScreen() {
     const releaseHolds = () => holds.forEach(hold => hold.release());
     const lossy: Highlight[] = [];
     try {
+      // R9-898 — a note or a category the gallery is saving on the first
+      // verse (its edit, ahead of this place in the chain) is read once
+      // written: read before, the removal saw none and went ahead without
+      // asking, over what was just saved. With none ahead, nothing waits.
+      const ahead = holds.get(first)?.ready;
+      if (ahead) await ahead;
       for (const num of selectedVerses) {
         const row = await highlightService.getHighlightByVerse(
           `${canonicalBook}:${chapterNum}:${num}`,
