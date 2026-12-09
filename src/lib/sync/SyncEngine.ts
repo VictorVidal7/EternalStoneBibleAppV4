@@ -2064,8 +2064,9 @@ export class SyncEngine {
     // now (`rescued`, `null` for a delete), taken for the row its caller
     // wrote, as for an entry `settleIntents` rebuilds: until the entry is in
     // the queue on disk, the intention is all there is of it, and a start of
-    // another account meanwhile dropped one with no `rescued` (an edit
-    // joined to a rescue has none, see `IntentLog.add`): a process that
+    // another account meanwhile dropped one with no `rescued` (one that
+    // joins a sealed one keeps that seal, but an edit not a delete's `null`,
+    // see `IntentLog.add`): a process that
     // ended then lost the edit. Kept by that start (`keepFor`), the next
     // start of this account sends the row only if it is still that one: a
     // copy of the other account on it does not go up. Only for the write its
@@ -2079,16 +2080,35 @@ export class SyncEngine {
         data.deleted === true ? null : updatedAtOf(data),
       );
     }
+    // R9-896 — a copy of the cloud newer than this write was applied on the
+    // row after its `intend` (`copied`; `before` is that copy's clock): the
+    // write lost to it by LWW. Queued before the copy came, it left the queue
+    // (`dropQueuedOlderThan`); joined after its wait, it went up over the
+    // copy this phone shows. Unless its caller wrote the row after the copy:
+    // the row, read now, says which. Not awaited: one not back by this
+    // write's turn counts as not beaten, as before (it holds no write).
+    const row = {beaten: false};
+    if (
+      intent?.live &&
+      intent.copied &&
+      typeof intent.before === 'number' &&
+      intent.before > updatedAtOf(data)
+    ) {
+      void this.rowHasClock(collection, id, intent.before).then(b => {
+        row.beaten = b;
+      });
+    }
     this.ownerWaiting += 1;
     this.ownerChain = this.ownerChain
       .then(async () => {
         const owner = uid ?? (await this.loadStoreOwner());
         if (waiting) this.waitingWrites.delete(waiting);
-        // R9-864 — see `lostWhileWaiting`.
+        // R9-864 — see `lostWhileWaiting`. R9-896 — see `row`.
         if (
           uid &&
           this.flushSession === session &&
-          this.lostWhileWaiting(collection, id, data, mark, madeOver)
+          (row.beaten ||
+            this.lostWhileWaiting(collection, id, data, mark, madeOver))
         ) {
           this.intents.noteQueued(uid, collection, id);
           return;
@@ -2115,6 +2135,21 @@ export class SyncEngine {
         if (waiting) this.waitingWrites.delete(waiting);
         this.ownerWaiting -= 1;
       });
+  }
+
+  /** R9-896 — the row of the doc carries `clock` (one that cannot be read:
+   *  no). */
+  private async rowHasClock(
+    collection: string,
+    id: string,
+    clock: number,
+  ): Promise<boolean> {
+    try {
+      const local = await this.adapters.get(collection)?.getLocal(id);
+      return !!local && updatedAtOf(local) === clock;
+    } catch {
+      return false;
+    }
   }
 
   /** R9-879 — see `waitingWrites`. */

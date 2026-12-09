@@ -1443,8 +1443,12 @@ describe('R9-865 (ronda 2) — el chequeo de la marca solo si el arranque de otr
         };
         ahora += 60_000;
         expect({alMorir, ...(await vuelveA(uid, p2.localStore))}).toEqual({
-          // La unida, sin la marca del rescate (la fila pasa a ser E2).
-          alMorir: {intencion: [[uid, 'doc-c', false, 126000]], cola: []},
+          // La unida, con la marca del rescate (R9-895) y sin la nota: sin
+          // otra cuenta en medio, la fila E2 sube igual.
+          alMorir: {
+            intencion: [[uid, 'doc-c', false, 126000, 65000]],
+            cola: [],
+          },
           f: {local: rel(E2), nube: rel(E2), conflictos: []},
           subidasDeA: [rel(E2)],
           intencion: [],
@@ -1487,10 +1491,11 @@ describe('R9-865 (ronda 2) — el chequeo de la marca solo si el arranque de otr
             ...(await vuelveA(uid, p2.localStore)),
           }).toEqual({
             // CONTROL: rechazada, en disco queda la intención con la marca
-            // del rescate (E, +65000); si no, la unida sin marca.
+            // del rescate (E, +65000); si no, la unida, con esa marca
+            // (R9-895) y sin nota.
             trasUnion: rechaza
               ? [[uid, 'doc-c', false, 65000, 65000]]
-              : [[uid, 'doc-c', false, 126000]],
+              : [[uid, 'doc-c', false, 126000, 65000]],
             // Antes, rechazada: local E2, nube N2, nada subía.
             f: {local: rel(E2), nube: rel(E2), conflictos: []},
             subidasDeA: [rel(E2)],
@@ -2060,7 +2065,7 @@ describe('R9-865 (ronda 2) — `IntentLog` y `settleIntent` con la nota', () => 
     });
   });
 
-  it('`add` que se une a una con marca y nota las deja sin ninguna; `rescue` deja la marca nueva sin nota; leída del disco, la nota sigue', async () => {
+  it('`add` que se une a una con marca y nota deja la marca sin la nota (R9-895); `rescue` deja la marca nueva sin nota; leída del disco, la nota sigue', async () => {
     await AsyncStorage.setItem(
       INTENTS_STORAGE_KEY,
       JSON.stringify([
@@ -2111,6 +2116,9 @@ describe('R9-865 (ronda 2) — `IntentLog` y `settleIntent` con la nota', () => 
           deleted: false,
           before: 1,
           at: 7,
+          // R9-895 — la marca queda hasta el sello de su propia escritura;
+          // la nota no: la fila la escribe esta cuenta ahora.
+          rescued: 5,
         },
         {
           uid: 'a',
