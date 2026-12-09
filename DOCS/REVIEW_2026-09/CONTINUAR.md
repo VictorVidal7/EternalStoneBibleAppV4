@@ -376,7 +376,8 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     midieron), autores nuevos desde parches (d4b, d2c), un revisor por carril y sus rondas; todos Opus `high`.
     **Cierran** `R9-895`, `R9-896`, `R9-898`, `R9-899`, `R9-900`, `R9-901` y `R9-902` (no se reproduce); aceptado
     por Victor `R9-897`. Nuevos `R9-903` y `R9-904` (arreglados) y `R9-905` a `R9-912` (P3). **P1 + P2 = 2**
-    (`R9-126`, `R9-136`); 30 abiertos de 912. VALIDATE_215
+    (`R9-126`, `R9-136`); 30 abiertos de 912. Validate verde sobre `d0c0bf7b` (707 suites, 9000
+    pruebas, lint 0 errores y 93 avisos). Merge y push: esperan el OK de Victor.
     **Sigue la 216** (`_scratch/S216-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
