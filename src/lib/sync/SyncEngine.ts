@@ -483,6 +483,16 @@ interface HeldDoc {
   reread?: boolean;
 }
 
+/** R9-879 — one write of a session waiting for the owner (see
+ *  `SyncEngine.waitingWrites`). */
+interface WaitingWrite {
+  uid: string;
+  session: number;
+  collection: string;
+  id: string;
+  data: SyncEntity<object>;
+}
+
 const APPLY_FAILS_STORAGE_PREFIX = '@sync_applyfail_';
 
 /**
@@ -702,6 +712,16 @@ export class SyncEngine {
    *  `enqueue`), and how many. */
   private ownerChain: Promise<void> = Promise.resolve();
   private ownerWaiting = 0;
+  /**
+   * R9-879 — the writes of a session that wait in `ownerChain` (`enqueue`,
+   * `queueEntries`), until they join the queue. A copy of the other device
+   * that comes down meanwhile meets no entry: queued, a tombstone of this
+   * device's held a copy no newer than itself (R9-256). Applied, the copy
+   * came in over the delete, this phone showing it until a restart while the
+   * cloud had the delete. Only the session's account, in the session the
+   * write was made in (after a `stop()`, see R9-854).
+   */
+  private waitingWrites = new Set<WaitingWrite>();
   /** R9-664 — set by `adoptHeldWrites`: the account whose `start()` takes
    *  what waits under `HELD_WRITES_ACCOUNT` (`uid: null` is a sign-in still
    *  in flight, as in `skipNextBulkPush`). */
@@ -1703,10 +1723,20 @@ export class SyncEngine {
         ? mark
         : undefined;
     });
+    // R9-879 — see `waitingWrites`.
+    const waiting = uid
+      ? entries.map(([collection, id, data]) =>
+          this.noteWaiting(uid, session, collection, id, data),
+        )
+      : [];
+    const unwait = (): void => {
+      for (const w of waiting) this.waitingWrites.delete(w);
+    };
     this.ownerWaiting += 1;
     this.ownerChain = this.ownerChain
       .then(async () => {
         const owner = uid ?? (await this.loadStoreOwner());
+        unwait();
         if (!owner) return;
         if (this.flushSession !== session) {
           void this.queueAllFor(owner, entries, queuedAt, overNow);
@@ -1731,6 +1761,7 @@ export class SyncEngine {
         });
       })
       .finally(() => {
+        unwait();
         this.ownerWaiting -= 1;
       });
   }
@@ -2012,10 +2043,15 @@ export class SyncEngine {
       (this.marksSeen.get(key) === mark || madeOver === mark)
         ? mark
         : undefined;
+    // R9-879 — see `waitingWrites`.
+    const waiting = uid
+      ? this.noteWaiting(uid, session, collection, id, data)
+      : undefined;
     this.ownerWaiting += 1;
     this.ownerChain = this.ownerChain
       .then(async () => {
         const owner = uid ?? (await this.loadStoreOwner());
+        if (waiting) this.waitingWrites.delete(waiting);
         // R9-864 — see `lostWhileWaiting`.
         if (
           uid &&
@@ -2044,8 +2080,34 @@ export class SyncEngine {
         });
       })
       .finally(() => {
+        if (waiting) this.waitingWrites.delete(waiting);
         this.ownerWaiting -= 1;
       });
+  }
+
+  /** R9-879 — see `waitingWrites`. */
+  private noteWaiting(
+    uid: string,
+    session: number,
+    collection: string,
+    id: string,
+    data: SyncEntity<object>,
+  ): WaitingWrite {
+    const w: WaitingWrite = {uid, session, collection, id, data};
+    this.waitingWrites.add(w);
+    return w;
+  }
+
+  /** R9-879 — the writes of the session's account to the doc that
+   *  wait for the owner, in the session they were made in. */
+  private waitingFor(collection: string, id: string): WaitingWrite[] {
+    return [...this.waitingWrites].filter(
+      w =>
+        w.uid === this.uid &&
+        w.session === this.flushSession &&
+        w.collection === collection &&
+        w.id === id,
+    );
   }
 
   /**
@@ -4802,10 +4864,13 @@ export class SyncEngine {
           q.collection === adapter.collection &&
           q.id === id,
       );
+      // R9-879 — or one that waits for the owner (see `waitingWrites`).
+      const holds = (w: {data: object}) =>
+        (w.data as {deleted?: unknown}).deleted === true &&
+        updatedAtOf(data) <= updatedAtOf(w.data);
       if (
-        queued &&
-        (queued.data as {deleted?: unknown}).deleted === true &&
-        updatedAtOf(data) <= updatedAtOf(queued.data)
+        (queued && holds(queued)) ||
+        this.waitingFor(adapter.collection, id).some(holds)
       ) {
         // R9-262 — held, not settled: settled, the cursor moved past the copy,
         // and if the server then rejected the tombstone for good, the last
