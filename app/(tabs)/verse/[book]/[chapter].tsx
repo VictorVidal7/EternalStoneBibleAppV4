@@ -437,6 +437,26 @@ export default function VerseReadingScreen() {
         : null,
     [collectionVerseId, favorites],
   );
+  // R9-889 — once the sheet was shown, its favorite leaving the list (a
+  // delete that landed while it was open: the heart's slow-disk wait,
+  // another screen, another device) hid it but kept `collectionVerseId`:
+  // when the verse became a favorite again, the sheet opened by itself.
+  // Clear the target then. Only after it was shown for that verse: before,
+  // the favorite may still be on its way (created on demand). Adjusted
+  // while rendering, as R9-875 does in the Favorites tab.
+  const [collectionShownFor, setCollectionShownFor] = useState<string | null>(
+    null,
+  );
+  if (collectionVerseId === null) {
+    if (collectionShownFor !== null) setCollectionShownFor(null);
+  } else if (collectionFavoriteId !== null) {
+    if (collectionShownFor !== collectionVerseId) {
+      setCollectionShownFor(collectionVerseId);
+    }
+  } else if (collectionShownFor === collectionVerseId) {
+    setCollectionVerseId(null);
+    setCollectionShownFor(null);
+  }
   // Selection-toolbar overflow ("Más"): study-mode actions that don't
   // need to live in the top-level 4×2 grid.
   const [showOverflow, setShowOverflow] = useState(false);
