@@ -1756,6 +1756,72 @@ describe('R9-865 (ronda 2) — el chequeo de la marca solo si el arranque de otr
       );
     },
   );
+
+  it('una intención de A SIN marca, con el arranque de B pasado el plazo y su copia de doc-c bajada: sale igual cuando vuelve la lectura, y nada de B sube a A (en la base se quedaba)', async () => {
+    const A = 'uid-865-r2-sin-marca';
+    const B = `${A}-b`;
+    await AsyncStorage.setItem(
+      INTENTS_STORAGE_KEY,
+      JSON.stringify([
+        {
+          uid: A,
+          collection: 'test',
+          id: 'doc-c',
+          deleted: false,
+          before: N0.updatedAt,
+          at: T0 - 5_000,
+        },
+      ]),
+    );
+    await cuenta(A, N0);
+    // Fuera de la ventana de 30 s con la fila: LWW, sin conflicto.
+    const deB = {value: 'deB', updatedAt: T0 + 40_000};
+    await cuenta(B, N0);
+    write(B, deB);
+    const lectura = retenerLasIntenciones();
+    const p = proceso(
+      new Map([['doc-c', {value: 'E', updatedAt: T0 - 5_000}]]),
+    );
+    try {
+      jest.useFakeTimers({
+        doNotFake: ['Date', 'setImmediate', 'nextTick', 'queueMicrotask'],
+      });
+      const arranqueB = p.engine.start(B);
+      await settle();
+      jest.advanceTimersByTime(START_READ_TIMEOUT_MS);
+      await settle();
+      jest.advanceTimersByTime(START_RETRY_BASE_DELAY_MS);
+      await settle();
+      await arranqueB;
+      const filaConB = rel(p.localStore.get('doc-c'));
+      lectura.soltar();
+      await settle();
+      jest.useRealTimers();
+      const conB = await intencionesEnDisco();
+      p.engine.stop();
+      await settle();
+      ahora += 60_000;
+      const r = await vuelveA(A, p.localStore);
+      expect({
+        filaConB,
+        conB,
+        subidasDeA: r.subidasDeA,
+        nubeDeA: r.f.nube,
+      }).toEqual({
+        // CONTROL: el listener de B enganchó pasado el plazo y su copia
+        // quedó en la fila antes de que la lectura volviera.
+        filaConB: rel(deB),
+        // Sale al volver la lectura (la base la dejaba: pasado el plazo no
+        // sacaba nada, y al volver A la copia de B subía a A).
+        conB: [],
+        subidasDeA: [],
+        nubeDeA: rel(N0),
+      });
+    } finally {
+      jest.useRealTimers();
+      lectura.soltar();
+    }
+  });
 });
 
 describe('R9-865 (ronda 2) — `IntentLog` y `settleIntent` con la nota', () => {
