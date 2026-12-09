@@ -430,20 +430,22 @@ describe('R9-843 — la nota del lector, con el disco colgado', () => {
     expect(noteModal(r)).toBeDefined();
     await save('toque2');
     await advance(100);
-    // The first is back at its deadline, and the sheet closes.
+    // The first is back at its deadline: the sheet the second runs in stays
+    // open (R9-901, S215: the first, landing, closed it).
     expect(mockWritten).toEqual(['toque1']);
-    expect(noteModal(r)).toBeUndefined();
+    expect(noteModal(r)).toBeDefined();
 
     await advance(1000);
-    // The user opens the sheet of the same note again, and saves once more.
-    // Since rev1 of S213 (H1) the first, landing, lets go only its own hold:
-    // the sheet opened again is still held by the second («Guardando…»);
-    // the X lets it go (the path the orchestrator left open), and the third
-    // save is made in the sheet opened once more, still at 4 s.
-    await reopen();
-    expect(noteModal(r)).toBeDefined();
+    // The user saves once more. Since rev1 of S213 (H1) the first, landing,
+    // lets go only its own hold: the sheet is still held by the second
+    // («Guardando…»); the X lets it go (the path the orchestrator left
+    // open), and the third save is made in the sheet opened once more,
+    // still at 4 s.
     expect(r.queryByText(t.notes.saving)).not.toBeNull();
     fireEvent.press(r.getByLabelText(t.close));
+    await settle(5);
+    // Its draft (`toque2`) is not the stored note: the sheet asks.
+    fireEvent.press(r.getByText(t.notes.discardConfirm));
     await settle(5);
     expect(noteModal(r)).toBeUndefined();
     await reopen();

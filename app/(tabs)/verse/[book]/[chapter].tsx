@@ -471,6 +471,20 @@ export default function VerseReadingScreen() {
   // baseline the sheet compares the draft with before discarding, and its id
   // is what the sheet's delete removes (R9-57).
   const [editingNote, setEditingNote] = useState<Note | null>(null);
+  // R9-901 — the note sheet as it is now: a save that lands reads it to bring
+  // a sheet opened again, still untouched, up to what it saved. Written
+  // where the state is set (`noteSheetNow`), not during render (revL2,
+  // S215): the sheet's read and the save could both answer before a render,
+  // and a key typed could be missed until the next one.
+  const noteSheetNowRef = useRef<{
+    visible: boolean;
+    verse: typeof selectedVerseForNote;
+    text: string;
+    editing: Note | null;
+  }>({visible: false, verse: null, text: '', editing: null});
+  const noteSheetNow = (next: Partial<typeof noteSheetNowRef.current>) => {
+    noteSheetNowRef.current = {...noteSheetNowRef.current, ...next};
+  };
   // The note sheet's header names the book of the verse the note is on, in
   // the reading version's language (same rule as `localizedBookName`).
   const noteBookInfo = selectedVerseForNote
@@ -1306,9 +1320,10 @@ export default function VerseReadingScreen() {
   // (`busyLabel`; else the draft typed or carried meanwhile was lost), the
   // label says «Eliminando…» for a delete, and the hold is let go when the
   // write ends (done or failed) and when the X or the back close the sheet.
-  // A write that lands closes the sheet but lets go only its OWN hold
-  // (rev1, S213 H1): a save tapped in the sheet opened again keeps holding
-  // it. Left open on purpose (the orchestrator):
+  // A write that lands lets go only its OWN hold (rev1, S213 H1): a save
+  // tapped in the sheet opened again keeps holding it. A save that lands
+  // closes the sheet only while it still holds it (R9-901, S215); a delete
+  // that lands still closes it. Left open on purpose (the orchestrator):
   // «Borrar», the X, the sheet again and «Guardar» runs, and shows the save
   // error of the missing row; it says so, it is not lost with no word.
   function holdNoteSheet(kind: 'save' | 'delete'): object | null {
@@ -1329,6 +1344,7 @@ export default function VerseReadingScreen() {
   /** The X and the back: let go whatever holds the sheet, and close it. */
   function closeNoteSheet() {
     releaseNoteSheet();
+    noteSheetNow({visible: false});
     setNoteModalVisible(false);
   }
 
@@ -1433,9 +1449,38 @@ export default function VerseReadingScreen() {
         );
       }
 
+      // R9-901 — close and empty the sheet only while it is still the one
+      // this save was tapped in (it still holds it). The X lets go of the
+      // hold: a sheet opened again since then, with a draft typed or a save
+      // of its own running, was closed and emptied when this save landed.
+      const ownSheet = noteWriteRef.current === hold;
       releaseNoteSheet(hold);
-      setNoteModalVisible(false);
-      setNoteText('');
+      if (ownSheet) {
+        setNoteModalVisible(false);
+        setNoteText('');
+        noteSheetNow({visible: false, text: ''});
+      } else if (savedNote && noteWriteRef.current === null) {
+        // A sheet opened again on this verse and left untouched (its text is
+        // still the one it read when it opened) showed the note from before
+        // this save and, edited, wrote over it with no word (revL, S215).
+        // Bring it up to what was saved: its text, and its row («Borrar»
+        // for a note that was new). A touched draft stays as it is.
+        const now = noteSheetNowRef.current;
+        if (
+          now.visible &&
+          now.verse &&
+          verseNoteId(
+            canonicalBookName(now.verse.book),
+            now.verse.chapter,
+            now.verse.verse,
+          ) === noteId &&
+          now.text === (now.editing?.note ?? '')
+        ) {
+          setNoteText(savedNote.note);
+          setEditingNote(savedNote);
+          noteSheetNow({text: savedNote.note, editing: savedNote});
+        }
+      }
       toast.success(t.notes.saved);
     } catch (err) {
       logger.error('Error saving note', err as Error, {
@@ -1478,6 +1523,7 @@ export default function VerseReadingScreen() {
       setNoteModalVisible(false);
       setNoteText('');
       setEditingNote(null);
+      noteSheetNow({visible: false, text: '', editing: null});
       toast.success(t.notes.deleted);
     } catch (err) {
       logger.error('Error deleting note', err as Error, {
@@ -2468,6 +2514,30 @@ export default function VerseReadingScreen() {
     clearSelection();
   }
 
+  // R9-900 — a favorite save of the reader, and what its failure leaves.
+  // «Agregar a colección» on a verse whose save was still running set the
+  // target and waited for the favorite (the provider skips a save in
+  // flight); when that save failed, the target stayed set with the sheet
+  // never shown, and the sheet opened by itself the next time the verse
+  // became a favorite. Nothing is on its way any more: drop that target.
+  // The failure used to reject out of the press handler (nothing caught it,
+  // nothing told the user); the provider logs it. `false` stops the caller
+  // where the throw stopped it.
+  async function addFavoriteFromReader(verse: BibleVerse): Promise<boolean> {
+    try {
+      await addFavorite(verse, 'other', 5);
+      return true;
+    } catch {
+      const verseId = favoriteVerseId(
+        canonicalBookName(verse.book),
+        verse.chapter,
+        verse.verse,
+      );
+      setCollectionVerseId(current => (current === verseId ? null : current));
+      return false;
+    }
+  }
+
   // Favorite selected verses (save individually for indicators)
   async function handleFavoriteSelected() {
     if (selectedVerses.size === 0) return;
@@ -2479,7 +2549,7 @@ export default function VerseReadingScreen() {
       .filter(Boolean) as BibleVerse[];
 
     for (const verse of selectedVersesData) {
-      await addFavorite(verse, 'other', 5);
+      if (!(await addFavoriteFromReader(verse))) return;
     }
 
     setFavoritedVerses(prev => {
@@ -2510,7 +2580,7 @@ export default function VerseReadingScreen() {
       verse.verse,
     );
     if (!favorites.some(f => f.verseId === verseId)) {
-      await addFavorite(verse, 'other', 5);
+      if (!(await addFavoriteFromReader(verse))) return;
       setFavoritedVerses(prev => new Set(prev).add(firstNum));
     }
 
@@ -2546,7 +2616,7 @@ export default function VerseReadingScreen() {
       await removeFavorite(existingFav.id);
       toast.info(t.verse.removedFromFavorites || 'Eliminado de favoritos');
     } else {
-      await addFavorite(verseObj, 'other', 5);
+      if (!(await addFavoriteFromReader(verseObj))) return;
       toast.success(t.verse.addedToFavorites || 'Agregado a favoritos');
     }
   }
@@ -2581,14 +2651,15 @@ export default function VerseReadingScreen() {
       selectedVersesData.length > 1 &&
       lastVerse.verse - firstVerse.verse === selectedVersesData.length - 1;
 
-    setSelectedVerseForNote({
+    const noteVerse = {
       ...firstVerse,
       text: joinedText, // Temporary override for display in modal
       verseEnd: isRun ? lastVerse.verse : null,
       // R9-691 — the verses whose text the sheet shows: its header and the
       // shared image name all of them («16-18», or «16,18» with a gap).
       verseNums: selectedVersesData.map(v => v.verse),
-    });
+    };
+    setSelectedVerseForNote(noteVerse);
 
     if (existingNote) {
       setNoteText(existingNote.note);
@@ -2598,6 +2669,12 @@ export default function VerseReadingScreen() {
     setEditingNote(existingNote);
 
     setNoteModalVisible(true);
+    noteSheetNow({
+      visible: true,
+      verse: noteVerse,
+      text: existingNote ? existingNote.note : '',
+      editing: existingNote,
+    });
     clearSelection();
   }
 
@@ -4612,7 +4689,10 @@ export default function VerseReadingScreen() {
           }
           verseText={selectedVerseForNote?.text ?? ''}
           value={noteText}
-          onChangeText={setNoteText}
+          onChangeText={text => {
+            noteSheetNow({text});
+            setNoteText(text);
+          }}
           onSave={saveNote}
           onClose={closeNoteSheet}
           initialValue={editingNote?.note ?? ''}
