@@ -19499,7 +19499,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     espera solo con una cuenta en sesión, sin su logIn pedido, sin pendiente propio y con `getAppUserID()` que no la
     nombra ni nombra a un anónimo, con el plazo de 30 s de quien llama. La pregunta a `getAppUserID()` compite con el
     aviso (H2 de revM; decisión del orquestador). `__tests__/s214-r9-888-primera-lectura.test.tsx` (13): sin la pieza
-    caen 6; G4, X1 y R3 caen en sus filas. Reescritas 3 de `offeringService.test.ts` que fijaban el bug. Revisores revM
+    caen 8 (11 con las 3 reescritas); G4, X1 y R3 caen en sus filas. Reescritas 3 de `offeringService.test.ts` que fijaban el bug. Revisores revM
     y revM2 (Opus `high`): nada cobra a la cuenta equivocada donde la base acertaba. **Costo aceptado por Victor:** un
     «Timed out» si una llamada del SDK cuelga más de 30 s, también `getAppUserID()` (A1: el SDK ya en la cuenta; el
     segundo toque cobra; Victor, 214: «Sí, incluido»). Pariente sin arreglar: `R9-897` (la donación).
@@ -19541,7 +19541,7 @@ por-la-x.test.tsx` (9): sin el arreglo caen 6. Revisor revL (Opus): nada bloquea
     en la llamada; en el paso lee la fila (sin fila rechaza), hace el UPDATE (`changes === 0` rechaza) y encola.
     Matrices de 75 y 32 casos: nunca peor que la base (la propuesta P1, releer tras el UPDATE, dejaba 5 peores). G1 y
     G2 convergen. Reescritas 2 expectativas de `s211-r9-843-orden-toques` (modelaban el lector anterior a `R9-866`).
-    `__tests__/s214-r9-891-galeria-lector.test.tsx` (lector y galería reales): sin la pieza caen 6 de 10. **Aceptado
+    `__tests__/s214-r9-891-galeria-lector.test.tsx` (lector y galería reales): sin la pieza caen 7 de 11 (9 con las 2 reescritas). **Aceptado
     por el orquestador:** si un paso del lector cuelga para siempre, «Guardar» en la galería no responde (medido; la
     misma regla de `R9-866`, sin plazo). Revisor revG (Opus): nada bloquea; su hallazgo es `R9-899`. Vistos: `R9-898`.
 
@@ -19560,7 +19560,7 @@ por-la-x.test.tsx` (9): sin el arreglo caen 6. Revisor revL (Opus): nada bloquea
   parche de `R9-878`, que no entró.
   - `src/lib/sync/SyncEngine.ts`, la rama diferida de `enqueue`.
   - **✅ ACEPTADO en la sesión 214: decidido por Victor en la 214** (AskUserQuestion, «Aceptar como está»): dos
-    borrados, nada se pierde. d4 midió vivo y propuso `WaitingWrite.lost` (d4b `75fd91c8`, no mergeado): revS4 lo
+    borrados, nada se pierde. d4 midió vivo y propuso `WaitingWrite.lost` (d4b, no mergeado; el parche en `_scratch/S214-sondas/d4-R9-893.patch.txt`): revS4 lo
     bloqueó por H1 (una escritura del doc que espera fuera de la sesión deja revivir una fila borrada).
 
 - **`R9-894` (S213, autor d5 / sync, `dropQueuedOlderThan` después de un `stop()` durante la aplicación — P3) — 🐛
