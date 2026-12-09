@@ -4711,6 +4711,9 @@ export class SyncEngine {
     markedOver?: SyncEntity<Record<string, unknown>> | null,
   ): Promise<boolean> {
     const {id, data, deleted} = change;
+    // R9-894 — the account this change is applied for (see the drop at the
+    // end).
+    const account = this.uid;
     let local: SyncEntity<Record<string, unknown>> | null;
     try {
       local = (await adapter.getLocal(id)) as SyncEntity<
@@ -5237,7 +5240,12 @@ export class SyncEngine {
         this.marksDirty = true;
       }
     }
-    if (data) {
+    // R9-894 — only while the account is still the one the change was
+    // applied for: a `stop()` and another account's `start()` during the
+    // apply above, and the drop took out that account's entry of the doc
+    // (the queue keeps every account's), an edit that never went up. The
+    // same account again (a new session) drops its own, as before.
+    if (data && this.uid === account) {
       this.dropQueuedOlderThan(adapter.collection, id, data);
     }
     return true;
