@@ -701,9 +701,10 @@ describe('R9-866 — el lector: «el 2 borra y el 3 colorea», con el disco colg
       elRelojDeLaNubeNuncaVuelveAtras: neverBack(pushedClocks()),
       ...seen(),
     }).toEqual({
-      // The second delete is the echo of its own tombstone (the adapter's
-      // `removeHighlight`), before the green.
-      filas: [`${VID} borrado`, `${VID} borrado`, `${VID}=${GREEN}`],
+      // S215 (R9-903) — the echo of its own tombstone, with no row here,
+      // runs no second delete (the adapter's `removeHighlight`): here it ran
+      // before the green; landing after it, it took the green row.
+      filas: [`${VID} borrado`, `${VID}=${GREEN}`],
       relojesDeLaNube: [INTENT_TIMEOUT_MS, INTENT_TIMEOUT_MS + 200],
       elRelojDeLaNubeNuncaVuelveAtras: true,
       tienda: GREEN,
@@ -760,8 +761,9 @@ describe('R9-866 — el orden de R9-843 sigue igual, con el lector real', () => 
       relojesDeLaNube: pushedClocks(),
       ...seen(),
     }).toEqual({
-      // The last delete is the echo of its own tombstone.
-      filas: [`${VID}=${GREEN}`, `${VID} borrado`, `${VID} borrado`],
+      // S215 (R9-903) — the echo of its own tombstone, with no row here,
+      // runs no second delete.
+      filas: [`${VID}=${GREEN}`, `${VID} borrado`],
       relojesDeLaNube: [INTENT_TIMEOUT_MS, INTENT_TIMEOUT_MS + 200],
       tienda: null,
       nube: 'lápida',
@@ -790,7 +792,8 @@ describe('R9-866 — el orden de R9-843 sigue igual, con el lector real', () => 
       relojesDeLaNube: pushedClocks(),
       ...seen(),
     }).toEqual({
-      filas: [`${VID}=${GREEN}`, `${VID} borrado`, `${VID} borrado`],
+      // S215 (R9-903) — no second delete from its own tombstone's echo.
+      filas: [`${VID}=${GREEN}`, `${VID} borrado`],
       relojesDeLaNube: [INTENT_TIMEOUT_MS + 200, INTENT_TIMEOUT_MS + 200],
       tienda: null,
       nube: 'lápida',
