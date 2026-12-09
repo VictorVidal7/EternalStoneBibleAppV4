@@ -581,6 +581,25 @@ aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero el d
   - **Licencias (`R9-753`, si Victor elige A o B):** que el APK release lleve los dos módulos (build nativo).
     (Victor eligió la C en la 200: ver abajo.)
 
+## De la sesión 213 (la ola 18)
+
+Detalle: `detail/S213-ola18.md` §2. En el aparato falta:
+
+- **`R9-867` notas / `R9-876`:** cómo se ven «Guardando…», «Eliminando…» y la opacidad 0.4 de la papelera y los chips
+  (claro, oscuro, alto contraste); que TalkBack anuncie «deshabilitado» y «ocupado»; el disco lento real (los 3 s de
+  `intend`).
+- **`R9-874` / `R9-875` (favoritos):** que el diálogo tape la lista (RNTL deja tocar detrás); el toast sobre el
+  diálogo abierto; el cierre con fundido de la hoja de colecciones; los botones del diálogo se ven activos mientras
+  bloquea (haría falta `ConfirmDialog.tsx`).
+- **`R9-885`:** tocar ✕ y enseguida un color con 1 a 3 versículos (debe quedar el color); un color y enseguida ✕ con 2
+  o 3 versículos (deben quedar todos borrados); el ancho de la ventana en ms (una ida a nativo).
+- **`R9-884`:** el orden real del pool nativo entre la escritura del adaptador y el paso del toque.
+- **`R9-879` / `R9-877`:** la lectura del dueño colgada (en el aparato dura milisegundos); marcas ilegibles en el
+  disco real; la muerte real del proceso (en jest, `stop()` y un motor nuevo).
+- **`R9-883`:** el `multiSet` parcial de AsyncStorage (la marca y la cola juntas).
+- **`R9-886`:** que el SDK real cambie de usuario solo cuando contesta el logIn (por lectura de `purchases` 10.16.1).
+- **`R9-873`:** el `unhandledRejection` en la web (jest no lo ve; se midió el timer y el signal).
+
 ## De la sesión 212 (la ola 17)
 
 Detalle: `detail/S212-ola17.md` §2. En el aparato falta:

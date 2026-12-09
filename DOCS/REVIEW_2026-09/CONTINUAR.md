@@ -358,7 +358,14 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     Victor, revisores de sync y dinero en Opus `high`). **Cierran** `R9-859`, `R9-860`, `R9-861`, `R9-863`, `R9-864`,
     `R9-865`, `R9-866`, `R9-869` (V1, Victor), `R9-870`, `R9-871` y `R9-872`; `R9-868` EN PARTE. Nuevos `R9-873` a
     `R9-887` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 39 abiertos de 887, y 36 tras aceptar Victor `R9-862`, `R9-881` y `R9-887`. Lo decidido por el orquestador y lo que
-    espera a Victor, en la §8. En `fix/s212-ola17` (`validate` verde, 679 suites, 8794 pruebas); el merge y el push, con su OK. **Sigue la 213** (`_scratch/S213-PROMPT.md`).
+    espera a Victor, en la §8. En `fix/s212-ola17` (`validate` verde, 679 suites, 8794 pruebas); en `main` con su OK (`c4e1ce7f`, CI verde, run `48233122931`). ~~**Sigue la 213**~~.
+24. ~~**La 213: la ola 18**~~ Hecha (`detail/S213-ola18.md`; 2026-12-08 y 09): ocho carriles (seis autores Opus y dos
+    que midieron sync, con d5b y d6b desde sus parches), un revisor por carril y sus rondas; a mitad, Victor pidió no
+    lanzar más agentes. **Cierran** `R9-867` (Victor: «Bloquear + avisar»), `R9-868`, `R9-873`, `R9-874`, `R9-875`,
+    `R9-876`, `R9-877`, `R9-879`, `R9-885` y `R9-886`; `R9-884` EN PARTE; aceptados por Victor `R9-878`, `R9-882` y
+    el resto de `R9-883` (arreglada la misma cuenta). `R9-880` NO entra (revS6 lo bloqueó). Nuevos `R9-888` a `R9-894`
+    (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 30 abiertos de 894. En `fix/s213-ola18`; el merge y el push, con su
+    OK. **Sigue la 214** (`_scratch/S214-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -821,6 +828,16 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Decidido por Victor en la 213** (en el chat de la 213, 2026-12-08 y 09; fuente: `_scratch/S213-decisiones-victor.md`).
+  Manda sobre la entrada de `BUGS.md`.
+  1. **`R9-867`: «Bloquear + avisar»** (AskUserQuestion). Notas: la hoja no deja borrar ni guardar mientras otro
+     guardado espera. Favoritos: `updateFavorite` rechaza sin fila y la pantalla avisa. Hecho en la 213 (d2, d3).
+  2. **Sin más agentes en la 213** (2026-12-09): los que estaban en vuelo terminaron; lo que pidan va a la 214. Es un
+     pedido de esa sesión, no una regla fija.
+  3. **`R9-878`: aceptar como está** (gana la edición que esperaba y el dato revive; nada del usuario se pierde).
+  4. **`R9-882`: aceptar** (inalcanzable desde la interfaz).
+  5. **`R9-883`, el resto: aceptar** (el `withdraw` sin sesión queda como la base).
 
 - **Decidido por Victor en la 212** (en el chat de la 212, 2026-12-08; fuente: `_scratch/S212-decisiones-victor.md`).
   Manda sobre la entrada de `BUGS.md`.
@@ -1998,7 +2015,18 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
-- **De la 212** (ver `detail/S212-ola17.md` §2). **CONTESTADO al cierre de la 212:** el merge y el push, sí; `R9-887`, `R9-881` y `R9-862`, aceptados (§7). Sigue abierta `R9-867`.
+- **De la 213** (ver `detail/S213-ola18.md` §2). **CONTESTADO en la 213:** `R9-867`, `R9-878`, `R9-882` y el resto de
+  `R9-883` (§7).
+  - **El merge y el push de `fix/s213-ola18`:** pregunta abierta al cierre. Ninguna conducta de dinero nueva
+    (`R9-886` son solo pruebas).
+  - **Decidido por el orquestador (reversible):** `R9-879` y la misma cuenta de `R9-883` se arreglan (nunca peor que
+    la base); `R9-880` no entra (revS6 midió C5 peor que la base; se mide en la 214 la propuesta de revS6); el
+    bloqueo del diálogo de `R9-874` (decidido por el carril, no por Victor); el camino de la X de la nota queda con
+    aviso; `R9-884` acepta la pregunta de conflicto del otro aparato; la galería sigue fuera de la cadena (`R9-891`).
+  - **Preguntas nuevas (P3):** ninguna por ahora. `R9-888` es de dinero: se mide en la 214 antes de proponer.
+  - Siguen `R9-856`, `R9-858` y (b) y (c) de `R9-857`; `R9-840`, `R9-844` y `R9-832` (compra de prueba en el AVD).
+
+- **De la 212** (ver `detail/S212-ola17.md` §2). **CONTESTADO al cierre de la 212:** el merge y el push, sí; `R9-887`, `R9-881` y `R9-862`, aceptados (§7). `R9-867`, contestado en la 213 (§7).
   - **Conducta de dinero nueva (`R9-869` V1, decidida; `R9-870`, decidido arreglar):** el reintento del aviso vuelve
     a preguntar en quién está el SDK y cobra a la cuenta si lo dice y no se pidió ningún logIn mientras tanto (K3,
     K7 ahora cobran o restauran a la cuenta); en la rama vacía, nada al anónimo ni a otra cuenta (E1 a E4, E9, E10,
