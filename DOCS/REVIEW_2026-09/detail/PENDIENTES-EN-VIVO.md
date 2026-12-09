@@ -596,6 +596,9 @@ Detalle: `detail/S215-ola20.md` §2. En el aparato falta:
   que la lectura de la fila vuelva antes del turno de la escritura (si no, queda como la base); el reloj del otro
   aparato adelantado.
 - **`R9-904`:** cuántas idas hay de verdad entre la lectura del paso de la galería y su UPDATE.
+- **`R9-899`:** el sello de `R9-880` en el mismo proceso tras una fuga de la intención (d2c no lo pudo armar en jest;
+  por lectura, con `copied` limpio `enqueue` vuelve a sellar).
+- **`R9-897` (aceptado):** a qué id anota el SDK real el recibo de una donación hecha en la ventana del enlace.
 
 ## De la sesión 214 (la ola 19)
 

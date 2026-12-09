@@ -19581,7 +19581,8 @@ por-la-x.test.tsx` (9): sin el arreglo caen 6. Revisor revL (Opus): nada bloquea
   - **✅ ARREGLADO en la sesión 215** (carril d1, Opus: `5c39c161`, ronda 2 `4dd2659d`, ronda 3 `082439d4`; merge
     `2a052c69` en `fix/s215-ola20`): `IntentLog.add`, al unirse, la intención conserva el sello (`rescued`) de la
     otra, salvo un `null` cuando quien se une no es un borrado (H2 de revS1: heredar el `null` subía una lápida vieja
-    en N1c donde la base dejaba N1). Mejoran S2, X3, la primera edición tras un rescate y «dos borrados unidos» (Y1c);
+    en N1c donde la base dejaba N1). Mejoran S2, X3, la primera edición tras un rescate, «dos borrados unidos» (ronda 2) e Y1c (un borrado que se une a la
+    edición sellada; ronda 3);
     N1b queda como la base. Tabla de `R9-865` sin cambios de resultado (3 aserciones de `s212-r9-865` y 1 de
     `s213-r9-880` cambian solo la forma en disco). `__tests__/s215-r9-895-segundo-intend-sesion.test.ts` y
     `s215-r9-895-segundo-intend-rescate.test.ts`. Revisores revS1 (bloqueó H2) y revS2 (nada bloquea; pidió Y1c).
