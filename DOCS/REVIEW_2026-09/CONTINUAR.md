@@ -364,8 +364,8 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     lanzar más agentes. **Cierran** `R9-867` (Victor: «Bloquear + avisar»), `R9-868`, `R9-873`, `R9-874`, `R9-875`,
     `R9-876`, `R9-877`, `R9-879`, `R9-885` y `R9-886`; `R9-884` EN PARTE; aceptados por Victor `R9-878`, `R9-882` y
     el resto de `R9-883` (arreglada la misma cuenta). `R9-880` NO entra (revS6 lo bloqueó). Nuevos `R9-888` a `R9-894`
-    (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 30 abiertos de 894. En `fix/s213-ola18`; el merge y el push, con su
-    OK. **Sigue la 214** (`_scratch/S214-PROMPT.md`).
+    (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 30 abiertos de 894. Validate verde sobre `df918b6a` (689 suites, 8870
+    pruebas, lint 0 errores y 93 avisos). En `fix/s213-ola18`; el merge y el push, con su OK. **Sigue la 214** (`_scratch/S214-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
