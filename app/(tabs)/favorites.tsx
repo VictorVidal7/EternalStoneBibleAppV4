@@ -89,10 +89,33 @@ export default function FavoritesScreen() {
     ? `${t.favorites.deleteMessage} ${deleteLosses}`
     : t.favorites.deleteMessage;
 
+  // R9-874 — the favorites whose delete is in flight. With a slow disk the
+  // delete waits up to 3 s with the dialog still up, and «Cancelar» (or
+  // back) cannot stop it any more: it closed the dialog as if it had, and
+  // then the «removed» toast came. Until the delete is back the dialog stays
+  // (decided by Victor in session 213, R9-867: block and tell): «Cancelar»
+  // says the delete goes on, and a second «Eliminar» does nothing.
+  const deletingIds = useRef(new Set<string>());
+
   async function confirmDelete() {
     if (!deleteTargetId) return;
-    await removeFavorite(deleteTargetId);
+    const id = deleteTargetId;
+    if (deletingIds.current.has(id)) return;
+    deletingIds.current.add(id);
+    try {
+      await removeFavorite(id);
+    } finally {
+      deletingIds.current.delete(id);
+    }
     toast.success(t.favorites.removedSuccessfully);
+    setDeleteTargetId(null);
+  }
+
+  function cancelDelete() {
+    if (deleteTargetId && deletingIds.current.has(deleteTargetId)) {
+      toast.info(t.favorites.removeInProgress);
+      return;
+    }
     setDeleteTargetId(null);
   }
 
@@ -378,7 +401,7 @@ export default function FavoritesScreen() {
         confirmLabel={t.delete}
         cancelLabel={t.cancel}
         onConfirm={() => void confirmDelete()}
-        onCancel={() => setDeleteTargetId(null)}
+        onCancel={cancelDelete}
         destructive
       />
     </View>
