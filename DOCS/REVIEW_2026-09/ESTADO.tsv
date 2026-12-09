@@ -860,7 +860,7 @@ R9-858	P3	revisor revM ronda 2 / dinero, cerrar sesión durante el plazo de R9-8
 R9-859	P3	revisor rev1 / audio, el cambio de versión hecho en otro capítulo	arreglado	3328b57c	marca de su entrada: «✅ ARREGLADO en la sesión 212 (carril d1, Opus: `3328b57c`, comentarios `f6fa15d9`, control de rev1 `127806e7`; merge `4f546a64` en `fix/s212-ola17`):»
 R9-860	P3	revisor revS2 / sync, la lápida rescatada de un borrado al que se unió una edición	arreglado	bc91a6e5	marca de su entrada: «✅ ARREGLADO en la sesión 212 (carril d4, Opus: `bc91a6e5`; merge `008ca72a` en `fix/s212-ola17`): en `IntentLog.add`, una edición que se une a un borr»
 R9-861	P3	autor d2 / sync, queueRestored + withdraw no devuelve la marca	arreglado	2ada2e87	marca de su entrada: «✅ ARREGLADO en la sesión 212 (decidido por el orquestador, técnico y reversible; medido y propuesto por d5, arreglado por d5b, Opus: `2ada2e87`, prueb»
-R9-862	P3	autor d2 / sync, la cola ilegible al arrancar	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-862	P3	autor d2 / sync, la cola ilegible al arrancar	aceptado	sesión 212	marca de su entrada: «✅ ACEPTADO en la sesión 212: decidido por Victor al cierre de la 212 (AskUserQuestion, «Aceptar»; `_scratch/S212-decisiones-victor.md`): dos lecturas»
 R9-863	P3	autor d3 / sync, el lote tiene el hueco de R9-854	arreglado	1bdd7b7c	marca de su entrada: «✅ ARREGLADO en la sesión 212 (carril d3, Opus: `1bdd7b7c`, prueba de revS3b `963a833f`; merge `d3e3e08c` en `fix/s212-ola17`): el lote diferido lee el»
 R9-864	P3	autor d3 / sync, una copia más nueva aplicada mientras la escritura espera	arreglado	a48f374e	marca de su entrada: «✅ ARREGLADO en la sesión 212 (carril d3, Opus: `a48f374e`, ronda 2 de revS3b `16cb46db`; merge `d3e3e08c`): una entrada diferida que perdió por LWW co»
 R9-865	P3	revisor revS3 / sync, arranca otra cuenta con el rescate esperando	arreglado	dc311c3b	marca de su entrada: «✅ ARREGLADO en la sesión 212 (carril d4, Opus: `dc311c3b`, `445feb25`; ronda 2 `14e10098`, `020c80d5`; ronda 3 `d13e343d`; merge `008ca72a` en `fix/s2»
@@ -879,10 +879,10 @@ R9-877	P3	revisor revS3b / sync, madeOver en lostWhileWaiting sin prueba	abierto
 R9-878	P3	autor d3 / sync, un borrado remoto aplicado mientras W espera al dueño	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-879	P3	autor d3 / sync, un borrado en cola con una copia más vieja aplicada encima	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-880	P3	revisor revS4b / sync, la edición tras el rescate pierde la marca	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-881	P3	autor d4b y revisor revS4c / sync, la copia de otra cuenta sube a A	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-881	P3	autor d4b y revisor revS4c / sync, la copia de otra cuenta sube a A	aceptado	sesión 212	marca de su entrada: «✅ ACEPTADO en la sesión 212: decidido por Victor al cierre de la 212 (AskUserQuestion, «Aceptar como la base»): queda como en la base (nunca peor que»
 R9-882	P3	revisor revS5x / sync, dos restauraciones solapadas	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-883	P3	revisor revS5x / sync, la marca de R9-861 no vuelve tras stop/start	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-884	P3	revisor revH3 / subrayados, una copia remota entre el upsert y la lectura	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-885	P3	autor d6b / subrayados, el ✕ que lee antes de entrar a la cadena	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-886	P3	revisor revM4 / dinero, V1 que no espera su logIn, sin prueba	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-887	P3	revisores revM3 y revM4 / dinero, negativas nuevas del aviso de R9-869 y de V1	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-887	P3	revisores revM3 y revM4 / dinero, negativas nuevas del aviso de R9-869 y de V1	aceptado	sesión 212	marca de su entrada: «✅ ACEPTADO en la sesión 212: decidido por Victor al cierre de la 212 (AskUserQuestion, «Aceptar las negativas»): ante la duda se niega sin cobrar; con»

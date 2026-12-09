@@ -357,7 +357,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     midió `R9-867`), un revisor por carril y las rondas que pidieron (Fable cortado por el límite de 5 h; con el OK de
     Victor, revisores de sync y dinero en Opus `high`). **Cierran** `R9-859`, `R9-860`, `R9-861`, `R9-863`, `R9-864`,
     `R9-865`, `R9-866`, `R9-869` (V1, Victor), `R9-870`, `R9-871` y `R9-872`; `R9-868` EN PARTE. Nuevos `R9-873` a
-    `R9-887` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 39 abiertos de 887. Lo decidido por el orquestador y lo que
+    `R9-887` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 39 abiertos de 887, y 36 tras aceptar Victor `R9-862`, `R9-881` y `R9-887`. Lo decidido por el orquestador y lo que
     espera a Victor, en la §8. En `fix/s212-ola17` (`validate` verde, 679 suites, 8794 pruebas); el merge y el push, con su OK. **Sigue la 213** (`_scratch/S213-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
@@ -832,6 +832,10 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
      cuenta en sesión. Nunca cobra al anónimo ni a otra cuenta; niega E8 (`isAnonymous()` mudo) hasta que conteste;
      si el logIn cae dos veces, «Restaurar» da error. Hecho en la 212 (`0b09d425`), con revisor. Las negativas que
      aparecieron después (E8r y otras) no estaban en la pregunta: `R9-887`, §8.
+  3. **El merge y el push de `fix/s212-ola17`: sí** (al cierre de la 212). Cubre la conducta de dinero de `R9-869` V1 y `R9-870` (§8, «De la 212»).
+  4. **`R9-887`: aceptar las negativas** (ante la duda se niega sin cobrar; con la red de vuelta, cobra a la cuenta).
+  5. **`R9-881`: aceptar como la base** (nunca peor que la base).
+  6. **`R9-862`: aceptar.**
 
 - **Decidido por Victor en la 211** (en el chat de la 211, 2026-12-08, AskUserQuestion; fuente:
   `_scratch/S211-decisiones-victor.md`). Manda sobre la entrada de `BUGS.md`.
@@ -1994,7 +1998,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
-- **De la 212** (ver `detail/S212-ola17.md` §2). **Para Victor:** el merge y el push de `fix/s212-ola17`.
+- **De la 212** (ver `detail/S212-ola17.md` §2). **CONTESTADO al cierre de la 212:** el merge y el push, sí; `R9-887`, `R9-881` y `R9-862`, aceptados (§7). Sigue abierta `R9-867`.
   - **Conducta de dinero nueva (`R9-869` V1, decidida; `R9-870`, decidido arreglar):** el reintento del aviso vuelve
     a preguntar en quién está el SDK y cobra a la cuenta si lo dice y no se pidió ningún logIn mientras tanto (K3,
     K7 ahora cobran o restauran a la cuenta); en la rama vacía, nada al anónimo ni a otra cuenta (E1 a E4, E9, E10,

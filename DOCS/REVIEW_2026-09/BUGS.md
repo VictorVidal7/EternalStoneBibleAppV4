@@ -19141,6 +19141,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     en `joinUnreadQueue`: suelta el conflicto que el `over` de la entrada explica). Recomendación de d5 y del
     orquestador: **aceptarlo** (dos lecturas fallidas; «lo mío» es lo que el usuario escribió; ninguna elección
     diverge; si la cola nunca se lee, el conflicto es la única vía para que L suba). No se arregló: a la §8.
+  - **✅ ACEPTADO en la sesión 212: decidido por Victor al cierre de la 212** (AskUserQuestion, «Aceptar»; `_scratch/S212-decisiones-victor.md`): dos lecturas fallidas de la cola; el conflicto es la vía segura si la cola nunca se lee; no se pierde nada.
 
 - **`R9-863` (S211, autor d3 / sync, el lote tiene el hueco de `R9-854` — P3) — 🐛 `queueWrites` en sesión que espera
   al dueño y entra a la cola tras `stop()` sale sin `over`: conflicto falso W/N1, o N1 pisa W sin aviso.** MEDIDO en
@@ -19338,6 +19339,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   ningún escritor produce) hace que A no suba E (se cierra leyendo `kept` solo con `rescued` en `parseIntents`).
   Muy raro (disco que rechaza o proceso que muere en la ventana); cruza cuentas: a la §8.
   - `src/lib/sync/SyncEngine.ts`, `settleIntents`; `src/lib/sync/intents.ts`.
+  - **✅ ACEPTADO en la sesión 212: decidido por Victor al cierre de la 212** (AskUserQuestion, «Aceptar como la base»): queda como en la base (nunca peor que la base); evitarlo haría que A pierda su edición en el caso espejo.
 
 - **`R9-882` (S212, revisor revS5x / sync, dos restauraciones solapadas — P3) — 🐛 con `R9-861` y `R9-864` juntos:
   una edición E 1 s detrás de N espera al dueño y lee «sin marca»; `withdraw` devuelve N y `lostWhileWaiting` la toma
@@ -19378,6 +19380,7 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   «Restaurar» con error; solo jest).** MEDIDO en jest (revM3, revM4, d7b, d7c). Nunca cobra a otra cuenta ni al
   anónimo con una cuenta en sesión. Las decididas por Victor (E8 primer monto, C1/C1b) no están acá. Para Victor (§8).
   - `src/lib/offering/offeringService.ts` (~:1450, ~:1166, ~:1467, ~:723).
+  - **✅ ACEPTADO en la sesión 212: decidido por Victor al cierre de la 212** (AskUserQuestion, «Aceptar las negativas»): ante la duda se niega sin cobrar; con la red de vuelta, cobra a la cuenta. Nunca a otra cuenta ni al anónimo con una cuenta en sesión.
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,
