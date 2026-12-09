@@ -9,8 +9,10 @@
  * isAnonymous() contesto «no anonimo» de verdad (no un rechazo), P1 pide el
  * logIn de la cuenta en sesion, la regla que P1 ya usa con el SDK en otra
  * cuenta. Nunca se cobra al anonimo ni a otra cuenta; con isAnonymous()
- * mudo se niega hasta que conteste y una lectura pase (E8; con las lecturas
- * caidas sigue negando despues de que contesta: E8r, para Victor).
+ * mudo se niega hasta que conteste y una lectura pase, o hasta que el SDK,
+ * preguntado otra vez, diga la cuenta (R9-870) (E8; con las lecturas caidas
+ * y el SDK que sigue sin decir un id, niega despues de que contesta: E8r,
+ * para Victor).
  *
  * Las filas son las de revM2 (E1 a E10, E16, C1, C1b, C2, C5;
  * `revM2-filas-var.out.txt` y `revM2-sonda-var.out.txt` de la 212). Servicio

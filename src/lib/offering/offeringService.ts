@@ -1453,10 +1453,12 @@ async function linkSessionAccountAtStart(
           // logIn of the account in session is asked, as with the SDK on
           // another account. Not on a rejection or a silence: only the
           // notice is left, and the next sale reads and links first
-          // (retryUnreadLink), refused while the reads are down (C5). With
-          // a silence (E8) every sale is refused at once until the SDK says
-          // (R9-835); once it says «not anonymous» this does not run again,
-          // so with the reads still down the sales stay refused (E8r).
+          // (retryUnreadLink); while the reads are down it is refused (C5),
+          // unless the SDK, asked again, then names this account (R9-870).
+          // With a silence (E8) every sale is refused at once until the SDK
+          // says (R9-835); once it says «not anonymous» this does not run
+          // again, so with the reads still down the sales stay refused on
+          // the same terms (E8r).
           if (
             startedOnAccountSaid &&
             sessionUid === uid &&
