@@ -365,7 +365,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     `R9-876`, `R9-877`, `R9-879`, `R9-885` y `R9-886`; `R9-884` EN PARTE; aceptados por Victor `R9-878`, `R9-882` y
     el resto de `R9-883` (arreglada la misma cuenta). `R9-880` NO entra (revS6 lo bloqueó). Nuevos `R9-888` a `R9-894`
     (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 30 abiertos de 894. Validate verde sobre `df918b6a` (689 suites, 8870
-    pruebas, lint 0 errores y 93 avisos). En `fix/s213-ola18`; el merge y el push, con su OK. **Sigue la 214** (`_scratch/S214-PROMPT.md`).
+    pruebas, lint 0 errores y 93 avisos). En `main` con su OK (`363d4cde`, CI verde, run `48377537386`). **Sigue la 214** (`_scratch/S214-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -838,6 +838,8 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   3. **`R9-878`: aceptar como está** (gana la edición que esperaba y el dato revive; nada del usuario se pierde).
   4. **`R9-882`: aceptar** (inalcanzable desde la interfaz).
   5. **`R9-883`, el resto: aceptar** (el `withdraw` sin sesión queda como la base).
+  6. **El merge y el push de `fix/s213-ola18`: sí** (AskUserQuestion, en la 213b, 2026-12-09). En `main` como
+     `363d4cde`, CI verde (run `48377537386`).
 
 - **Decidido por Victor en la 212** (en el chat de la 212, 2026-12-08; fuente: `_scratch/S212-decisiones-victor.md`).
   Manda sobre la entrada de `BUGS.md`.
@@ -2016,9 +2018,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
 - **De la 213** (ver `detail/S213-ola18.md` §2). **CONTESTADO en la 213:** `R9-867`, `R9-878`, `R9-882` y el resto de
-  `R9-883` (§7).
-  - **El merge y el push de `fix/s213-ola18`:** pregunta abierta al cierre. Ninguna conducta de dinero nueva
-    (`R9-886` son solo pruebas).
+  `R9-883` (§7); el merge y el push, sí (§7, en la 213b).
   - **Decidido por el orquestador (reversible):** `R9-879` y la misma cuenta de `R9-883` se arreglan (nunca peor que
     la base); `R9-880` no entra (revS6 midió C5 peor que la base; se mide en la 214 la propuesta de revS6); el
     bloqueo del diálogo de `R9-874` (decidido por el carril, no por Victor); el camino de la X de la nota queda con
