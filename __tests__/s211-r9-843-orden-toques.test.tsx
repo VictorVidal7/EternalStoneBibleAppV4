@@ -1187,9 +1187,44 @@ describe('R9-843 — el turno es de cada doc, y nada más', () => {
       engine as unknown as {noteIntent: () => Promise<void>},
       'noteIntent',
     );
-    const unhandled: string[] = [];
-    const onUnhandled = (reason: unknown) => unhandled.push(String(reason));
-    process.on('unhandledRejection', onUnhandled);
+    // Without an owner. A `process.on('unhandledRejection')` of a test never
+    // hears it in this jest (S211 revS5b; R9-872): jest fails the test on
+    // its own, and an empty list of that listener passed with or without
+    // owner. So what is watched is the wait `intend` gets (`awaitIntent`):
+    // the real one, behind a promise that settles as it does and tells
+    // whether anybody listened to it (`then`, which `catch` calls) by the
+    // turn after it rejected, as Node tells. The watch itself listens to the
+    // real one only, never to the promise `intend` holds.
+    const sinDueño: string[] = [];
+    type Wait = (...a: unknown[]) => Promise<void>;
+    const realWait = (
+      engine as unknown as {awaitIntent: Wait}
+    ).awaitIntent.bind(engine);
+    const wait = jest
+      .spyOn(engine as unknown as {awaitIntent: Wait}, 'awaitIntent')
+      .mockImplementation((...a: unknown[]) => {
+        let heard = false;
+        let pass!: () => void;
+        let fail!: (e: unknown) => void;
+        const watched = new Promise<void>((resolve, reject) => {
+          pass = resolve;
+          fail = reject;
+        });
+        const then = watched.then.bind(watched);
+        Object.defineProperty(watched, 'then', {
+          value: (...h: Parameters<typeof then>) => {
+            heard = true;
+            return then(...h);
+          },
+        });
+        realWait(...a).then(pass, (e: unknown) => {
+          fail(e);
+          setImmediate(() => {
+            if (!heard) sinDueño.push(String(e));
+          });
+        });
+        return watched;
+      });
     try {
       const back = await timeline([
         tap(0, 't1', 'highlights', VID),
@@ -1210,15 +1245,13 @@ describe('R9-843 — el turno es de cada doc, y nada más', () => {
         },
         tap(3500, 't3', 'highlights', VID),
       ]);
-      expect({vuelven: back, sinDueño: unhandled, turnos: turnsHeld()}).toEqual(
-        {
-          vuelven: ['t1@3000', 't2 FALLÓ: Error: aviso roto', 't3@3500'],
-          sinDueño: [],
-          turnos: 0,
-        },
-      );
+      expect({vuelven: back, sinDueño, turnos: turnsHeld()}).toEqual({
+        vuelven: ['t1@3000', 't2 FALLÓ: Error: aviso roto', 't3@3500'],
+        sinDueño: [],
+        turnos: 0,
+      });
     } finally {
-      process.off('unhandledRejection', onUnhandled);
+      wait.mockRestore();
       note.mockRestore();
       warn.mockReset();
       warn.mockImplementation(() => {});
