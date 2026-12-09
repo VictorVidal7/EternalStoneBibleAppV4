@@ -2060,6 +2060,25 @@ export class SyncEngine {
     const waiting = uid
       ? this.noteWaiting(uid, session, collection, id, data)
       : undefined;
+    // R9-880 — the clock of the copy this entry queues goes on its intention
+    // now (`rescued`, `null` for a delete), taken for the row its caller
+    // wrote, as for an entry `settleIntents` rebuilds: until the entry is in
+    // the queue on disk, the intention is all there is of it, and a start of
+    // another account meanwhile dropped one with no `rescued` (an edit
+    // joined to a rescue has none, see `IntentLog.add`): a process that
+    // ended then lost the edit. Kept by that start (`keepFor`), the next
+    // start of this account sends the row only if it is still that one: a
+    // copy of the other account on it does not go up. Only for the write its
+    // intention announced (`live`, `pending`), and not once a copy of the
+    // cloud was applied since (`copied`): the row may be that copy then (a
+    // delete written before it came), and the tombstone went up over it.
+    const intent = uid ? this.intents.get(uid, collection, id) : undefined;
+    if (intent?.live && intent.pending > 0 && !intent.copied) {
+      void this.intents.rescue(
+        intent,
+        data.deleted === true ? null : updatedAtOf(data),
+      );
+    }
     this.ownerWaiting += 1;
     this.ownerChain = this.ownerChain
       .then(async () => {
@@ -2666,7 +2685,8 @@ export class SyncEngine {
    * row it would read is no longer that account's to send. It is dropped,
    * but for one whose entry a start of its own account rebuilt (R9-865,
    * `IntentLog.keepFor`): that one stays, for the next start of its account
-   * to settle. One whose row could not be read waits for the next start.
+   * to settle; so does one whose write waited for the owner (R9-880, see
+   * `enqueue`). One whose row could not be read waits for the next start.
    * Never throws, and never holds the attach past the deadline of a read of
    * the start.
    */
@@ -2715,8 +2735,10 @@ export class SyncEngine {
     // it removes the intention (`persistQueue`), the intention is all there
     // is of it on disk. Kept, and noted so (`kept`): never settled here, the
     // next start of its account does, and sends the row only if it is still
-    // the one rescued. Not past the deadline (`!run.on`, round 3): nothing
-    // leaves and nothing is noted, as before R9-865. This account's listener
+    // the one rescued. R9-880 — the same for a write of that account that
+    // waited for the owner (`enqueue` notes the clock of its copy so). Not
+    // past the deadline (`!run.on`, round 3): nothing leaves and nothing is
+    // noted, as before R9-865. This account's listener
     // attached meanwhile, and the disk cannot tell whether this account's
     // copy landed on the row or the row is still the other account's edit:
     // dropping or noting would lose that edit. A known gap, as before: a
