@@ -295,10 +295,12 @@ function EngineProbe() {
   engine = useAudioPlayer();
   return null;
 }
+/** False: the reader is off screen (another tab); the player stays. */
+let readerShown = true;
 const tree = () => (
   <AudioPlayerProvider>
     <ReaderPreferencesProvider>
-      <VerseReadingScreen />
+      {readerShown ? <VerseReadingScreen /> : null}
     </ReaderPreferencesProvider>
     <MiniAudioPlayer />
     <EngineProbe />
@@ -355,6 +357,7 @@ beforeEach(async () => {
   mockGetChapter.mockClear();
   mockSpeak.mockClear();
   engine = null;
+  readerShown = true;
 });
 
 // The reader's deferred plays (its only 100 ms timers), held until the test
@@ -574,6 +577,49 @@ describe('R9-859 — switched in another chapter, then back to the engine’s', 
     expect(engine!.state.contentVersionId).toBe('RVR1960');
     mockState.params = {book: 'Romanos', chapter: '16'};
     await landAndRun(r, old);
+
+    expect(spoken()).toEqual(['web 16:3']);
+    r.unmount();
+  });
+
+  // No mark at mount (d1's decision): the reader opened with the player on
+  // another version re-syncs at its first landing, and that re-sync counts
+  // from its own pass, as before R9-859. HOME during that first load, back:
+  // it resumes, as in the base (rev1 of S212, its M4: a mark born at mount
+  // dropped this play).
+  it('R9-859 control: no mark at mount — reader reopened in WEB, HOME during its first load, back: it resumes once', async () => {
+    const {r, old} = await playingAt(3);
+    readerShown = false;
+    await settle(r);
+    expect(engine!.state.contentVersionId).toBe('RVR1960');
+    mockState.version = WEB;
+    const timer = global.setTimeout as unknown as jest.Mock;
+    const unfrozen = timer.getMockImplementation()!;
+    const original = mockGetChapter.getMockImplementation()!;
+    let release: () => void = () => undefined;
+    mockGetChapter.mockImplementation(async (b, c, v) => {
+      if (c === 16 && v === 'WEB') {
+        await new Promise<void>(res => (release = res));
+      }
+      return original(b, c, v);
+    });
+    readerShown = true;
+    await until(r, () => loaded(16, 'WEB'));
+    timer.mockImplementation(
+      (fn: () => void, ms?: number, ...rest: unknown[]) =>
+        ms === 40 ? 800001 : unfrozen(fn, ms, ...rest),
+    );
+    sendAppState('background');
+    await act(async () => release());
+    mockGetChapter.mockImplementation(original);
+    await until(r, () => engine!.state.contentVersionId === 'WEB');
+    expect(deferred.size).toBe(1);
+    sendAppState('active');
+    timer.mockImplementation(unfrozen);
+    act(() => old.onStopped());
+    await settle(r);
+    await runDeferred();
+    await settle(r);
 
     expect(spoken()).toEqual(['web 16:3']);
     r.unmount();

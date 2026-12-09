@@ -600,4 +600,65 @@ describe('R9-868 — la hoja de la nota del lector, un guardado a la vez', () =>
     });
     r.unmount();
   });
+
+  // The guard is let go when a save ends, also when it FAILS (rev1 of S212,
+  // its N2 and N3): the sheet stays open with the error, and «Guardar» again
+  // with the same text writes it. A guard kept after the failure dropped
+  // that retry with no word.
+  const toastError = () =>
+    (
+      require('@context/ToastContext') as {
+        useToast: () => {error: jest.Mock};
+      }
+    ).useToast().error;
+
+  it('control: un guardado que FALLA (`updateNote` rechaza) y otra vez el mismo texto: se escribe', async () => {
+    mockStored = {...STORED};
+    mockUpdateNote.mockImplementationOnce(async () => {
+      throw new Error('disco');
+    });
+    toastError().mockClear();
+    const r = await openNoteSheet();
+
+    await type(r, 'reintento');
+    await pressSave(r);
+    expect(mockUpdateNote).toHaveBeenCalledTimes(1);
+    expect(mockWritten).toEqual([]);
+    expect(toastError()).toHaveBeenCalledTimes(1);
+    expect(noteModal(r)).toBeDefined();
+    await pressSave(r);
+
+    expect({escritas: mockWritten, nota: storedNote()}).toEqual({
+      escritas: ['reintento'],
+      nota: 'reintento',
+    });
+    expect(noteModal(r)).toBeUndefined();
+    r.unmount();
+  });
+
+  it('control: un guardado que FALLA (`getNoteForVerse` rechaza) y otra vez el mismo texto: se escribe', async () => {
+    mockStored = {...STORED};
+    const db = require('../src/lib/database').default as {
+      getNoteForVerse: jest.Mock;
+    };
+    const r = await openNoteSheet();
+    db.getNoteForVerse.mockImplementationOnce(async () => {
+      throw new Error('lectura');
+    });
+    toastError().mockClear();
+
+    await type(r, 'reintento');
+    await pressSave(r);
+    expect(mockUpdateNote).not.toHaveBeenCalled();
+    expect(toastError()).toHaveBeenCalledTimes(1);
+    expect(noteModal(r)).toBeDefined();
+    await pressSave(r);
+
+    expect({escritas: mockWritten, nota: storedNote()}).toEqual({
+      escritas: ['reintento'],
+      nota: 'reintento',
+    });
+    expect(noteModal(r)).toBeUndefined();
+    r.unmount();
+  });
 });
