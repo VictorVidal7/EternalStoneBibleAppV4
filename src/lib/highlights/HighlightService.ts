@@ -222,13 +222,19 @@ export class HighlightService {
    * then: an upsert on the UNIQUE `verse_id` that changes only the colour
    * and the clock of a row that is there (R9-44: its category, note and
    * created_at stay).
-   * R9-866 (round 2) — `intend` is asked at the call (its deadline counts from
-   * the tap, as before); the rest is the verse's step (`inVerseTurn`). The row
+   * R9-866 (round 2) — `intend` is asked at the call, as before, so its
+   * deadline counts from this call (the reader colours its verses one by one,
+   * with `await`: the second verse calls, and asks, once the first is done);
+   * the rest is the verse's step (`inVerseTurn`). The row
    * is read once the upsert is back: sent together, native may run the read
    * first (a pool of threads), and the row read was the one before the tap.
    * `queue` gets that row, inside the step, so the next tap of the verse is
    * queued after it. Resolves with the row, or `null` if it is gone (nothing
    * is queued then).
+   * R9-866 (round 3) — the turn is awaited only in that step: one that
+   * rejected while an earlier step of the verse was running counted as an
+   * unhandled rejection. It is marked as handled at the call; its caller
+   * still hears of it, in its step.
    */
   setHighlightColor(
     verseId: string,
@@ -239,6 +245,7 @@ export class HighlightService {
     queue: (saved: Highlight) => void,
   ): Promise<Highlight | null> {
     const turn = getSyncEngine()?.intend('highlights', verseId);
+    void turn?.catch(() => undefined);
     return this.inVerseTurn(verseId, async () => {
       await turn;
       const now = Date.now();
@@ -266,7 +273,8 @@ export class HighlightService {
 
   /**
    * R9-866 (round 2) — the reader's delete of a highlight, in the verse's
-   * step (see `inVerseTurn`): `intend` is asked at the call; once the earlier
+   * step (see `inVerseTurn`): `intend` is asked at the call (a turn that
+   * rejects early: see `setHighlightColor`); once the earlier
    * step of the verse is done and the turn is back, the row is read (the
    * tombstone carries the verse's identity to other devices), deleted, and
    * handed to `queue` (`null` if there was none). The read used to be made
@@ -279,6 +287,7 @@ export class HighlightService {
     queue: (removed: Highlight | null) => void,
   ): Promise<void> {
     const turn = getSyncEngine()?.intend('highlights', verseId, true);
+    void turn?.catch(() => undefined);
     return this.inVerseTurn(verseId, async () => {
       await turn;
       const removed = await this.getHighlightByVerse(verseId);
