@@ -352,7 +352,13 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     y uno de dinero; uno Opus de audio) y cinco revisores, cada uno con su ronda 2. **Cierran** `R9-843` (Victor:
     arreglar), `R9-852`, `R9-853`, `R9-854` y `R9-855`; `R9-857` EN PARTE (la (a)). Nuevos `R9-859` a `R9-872`
     (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 35 abiertos de 872. La conducta de dinero nueva y lo decidido por el
-    orquestador, en la §8. En `fix/s211-ola16` (`validate` verde, 666 suites, 8595 pruebas); en `main` con su OK. **Sigue la 212** (`_scratch/S212-PROMPT.md`).
+    orquestador, en la §8. En `fix/s211-ola16` (`validate` verde, 666 suites, 8595 pruebas); en `main` con su OK. ~~**Sigue la 212**~~.
+23. ~~**La 212: la ola 17**~~ Hecha (`detail/S212-ola17.md`; 2026-12-08): nueve carriles (ocho autores Opus y uno que
+    midió `R9-867`), un revisor por carril y las rondas que pidieron (Fable cortado por el límite de 5 h; con el OK de
+    Victor, revisores de sync y dinero en Opus `high`). **Cierran** `R9-859`, `R9-860`, `R9-861`, `R9-863`, `R9-864`,
+    `R9-865`, `R9-866`, `R9-869` (V1, Victor), `R9-870`, `R9-871` y `R9-872`; `R9-868` EN PARTE. Nuevos `R9-873` a
+    `R9-887` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 39 abiertos de 887. Lo decidido por el orquestador y lo que
+    espera a Victor, en la §8. En `fix/s212-ola17`; el merge y el push, con su OK. **Sigue la 213** (`_scratch/S213-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -815,6 +821,17 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Decidido por Victor en la 212** (en el chat de la 212, 2026-12-08; fuente: `_scratch/S212-decisiones-victor.md`).
+  Manda sobre la entrada de `BUGS.md`.
+  1. **Revisores tras el corte por límite de uso: Opus `high`.** Los revisores Fable de sync y dinero que cortó el
+     límite de 5 h se relanzaron con Opus `high` («sí por favor»). Fable como asesor de un subagente no se puede
+     elegir. Rige para lo que quede de esta tanda (hasta el 2026-12-14).
+  2. **`R9-869`: la variante V1** (AskUserQuestion, «Variante V1 (Recommended)»): en la rama vacía de
+     `getAppUserID()` queda el aviso y, si `isAnonymous()` contestó «no anónimo» de verdad, P1 pide el logIn de la
+     cuenta en sesión. Nunca cobra al anónimo ni a otra cuenta; niega E8 (`isAnonymous()` mudo) hasta que conteste;
+     si el logIn cae dos veces, «Restaurar» da error. Hecho en la 212 (`0b09d425`), con revisor. Las negativas que
+     aparecieron después (E8r y otras) no estaban en la pregunta: `R9-887`, §8.
 
 - **Decidido por Victor en la 211** (en el chat de la 211, 2026-12-08, AskUserQuestion; fuente:
   `_scratch/S211-decisiones-victor.md`). Manda sobre la entrada de `BUGS.md`.
@@ -1976,6 +1993,31 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **De la 212** (ver `detail/S212-ola17.md` §2). **Para Victor:** el merge y el push de `fix/s212-ola17`.
+  - **Conducta de dinero nueva (`R9-869` V1, decidida; `R9-870`, decidido arreglar):** el reintento del aviso vuelve
+    a preguntar en quién está el SDK y cobra a la cuenta si lo dice y no se pidió ningún logIn mientras tanto (K3,
+    K7 ahora cobran o restauran a la cuenta); en la rama vacía, nada al anónimo ni a otra cuenta (E1 a E4, E9, E10,
+    E16, C2, C5, Va, Vb, Vc, Vf ahora bien). **Negativas nuevas frente a `main` (`R9-887`, pregunta):** E8r y X1 (con
+    las lecturas caídas, se niega hasta que vuelve la red aunque `isAnonymous()` ya contestó), Vg, A6-V1, H5, R1/R2
+    (un logIn que nunca contesta). Nunca se cobra a otra cuenta. ¿Se aceptan, o se busca que E8r/X1 cobren cuando
+    `isAnonymous()` contesta? **No se publica sin mirar la hoja de ofrenda en el emulador.** Se quita revirtiendo
+    `be0e2529`, `0b09d425`, `5a266b4c` y `4d2566ed` (y sus pruebas).
+  - **Decidido por el orquestador (reversible):**
+    - `R9-861` se arregla (devuelve una marca local, no sube nada nuevo); `R9-862` no (se recomienda aceptarlo).
+    - `R9-865`, «nunca peor que la base»: a tiempo, la intención rescatada de A sobrevive al arranque de otra cuenta
+      con la nota `kept`; pasado el plazo, la conducta de la base. Tabla en `detail/S212-ola17.md` §2.
+    - `R9-866`: una cadena por versículo en `HighlightService` (sin plazo: un SQL colgado frena solo ese versículo).
+    - `R9-870` ronda 3: A6 cerrado en la dirección conservadora (negar como `main`).
+  - **Preguntas nuevas (P3):**
+    - `R9-862`: ¿se acepta? (dos lecturas fallidas de la cola; «lo mío» es lo que el usuario escribió).
+    - `R9-867`: ¿aceptar, bloquear el orden (notas) o que `updateFavorite` rechace sin fila? (solo con el disco
+      colgado más de 3 s).
+    - `R9-881` (cruza cuentas, previo): pasado el plazo del arranque de otra cuenta, o con el disco que rechaza su
+      escritura, la copia de B sube a A; ninguna variante evita a la vez esa fuga y la pérdida del espejo. ¿Se acepta
+      como la base, o se prefiere perder la edición de A (d4b) antes que subir la copia de B?
+    - `R9-887`: arriba.
+  - Siguen `R9-856`, `R9-858` y (b) y (c) de `R9-857`.
 
 - **De la 211** (ver `detail/S211-ola16.md` §2). **CONTESTADO al cierre de la 211:** el merge y el push de
   `fix/s211-ola16`, hechos con su OK; `R9-869` y `R9-870`, arreglar (§7).

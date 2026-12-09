@@ -857,17 +857,32 @@ R9-855	P3	revisor revS / sync, tres mutaciones viven	arreglado	2bdaa609	marca de
 R9-856	P3	revisor revM / dinero, «Restaurar» tras el plazo de R9-835	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-857	P3	revisor revM y autor d2 / dinero, huecos previos del enlace	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-858	P3	revisor revM ronda 2 / dinero, cerrar sesión durante el plazo de R9-835	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-859	P3	revisor rev1 / audio, el cambio de versión hecho en otro capítulo	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-860	P3	revisor revS2 / sync, la lápida rescatada de un borrado al que se unió una edición	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-861	P3	autor d2 / sync, queueRestored + withdraw no devuelve la marca	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-859	P3	revisor rev1 / audio, el cambio de versión hecho en otro capítulo	arreglado	3328b57c	marca de su entrada: «✅ ARREGLADO en la sesión 212 (carril d1, Opus: `3328b57c`, comentarios `f6fa15d9`, control de rev1 `127806e7`; merge `4f546a64` en `fix/s212-ola17`):»
+R9-860	P3	revisor revS2 / sync, la lápida rescatada de un borrado al que se unió una edición	arreglado	bc91a6e5	marca de su entrada: «✅ ARREGLADO en la sesión 212 (carril d4, Opus: `bc91a6e5`; merge `008ca72a` en `fix/s212-ola17`): en `IntentLog.add`, una edición que se une a un borr»
+R9-861	P3	autor d2 / sync, queueRestored + withdraw no devuelve la marca	arreglado	2ada2e87	marca de su entrada: «✅ ARREGLADO en la sesión 212 (decidido por el orquestador, técnico y reversible; medido y propuesto por d5, arreglado por d5b, Opus: `2ada2e87`, prueb»
 R9-862	P3	autor d2 / sync, la cola ilegible al arrancar	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-863	P3	autor d3 / sync, el lote tiene el hueco de R9-854	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-864	P3	autor d3 / sync, una copia más nueva aplicada mientras la escritura espera	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-865	P3	revisor revS3 / sync, arranca otra cuenta con el rescate esperando	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-866	P3	autor d5 / subrayados, «el 2 borra y el 3 colorea»	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-863	P3	autor d3 / sync, el lote tiene el hueco de R9-854	arreglado	1bdd7b7c	marca de su entrada: «✅ ARREGLADO en la sesión 212 (carril d3, Opus: `1bdd7b7c`, prueba de revS3b `963a833f`; merge `d3e3e08c` en `fix/s212-ola17`): el lote diferido lee el»
+R9-864	P3	autor d3 / sync, una copia más nueva aplicada mientras la escritura espera	arreglado	a48f374e	marca de su entrada: «✅ ARREGLADO en la sesión 212 (carril d3, Opus: `a48f374e`, ronda 2 de revS3b `16cb46db`; merge `d3e3e08c`): una entrada diferida que perdió por LWW co»
+R9-865	P3	revisor revS3 / sync, arranca otra cuenta con el rescate esperando	arreglado	dc311c3b	marca de su entrada: «✅ ARREGLADO en la sesión 212 (carril d4, Opus: `dc311c3b`, `445feb25`; ronda 2 `14e10098`, `020c80d5`; ronda 3 `d13e343d`; merge `008ca72a` en `fix/s2»
+R9-866	P3	autor d5 / subrayados, «el 2 borra y el 3 colorea»	arreglado	4bc5305a	marca de su entrada: «✅ ARREGLADO en la sesión 212 (carril d6, Opus: `4bc5305a`; ronda 2 `9051a149`; ronda 3 `326cfb32`; merge `5d8e34c7` en `fix/s212-ola17`). `HighlightSe»
 R9-867	P3	autor d5 / favoritos y notas, un borrado seguido de una edición	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-868	P3	autor d5 / lector, la hoja de la nota sin guarda de «guardando»	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-869	P3	autor d4 / dinero, getAppUserID() contesta vacío	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-870	P3	revisor revM / dinero, el reintento no vuelve a preguntar en quién está el SDK	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-871	P3	autor d4 / utilidades, withTimeout con un run que lanza en el acto	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-872	P3	revisor revS5b / sync, las pruebas de la ronda 2 de R9-843	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-869	P3	autor d4 / dinero, getAppUserID() contesta vacío	arreglado	0b09d425	marca de su entrada: «✅ ARREGLADO en la sesión 212 con la variante V1, decidida por Victor en el chat de la 212 (AskUserQuestion; `_scratch/S212-decisiones-victor.md`). Car»
+R9-870	P3	revisor revM / dinero, el reintento no vuelve a preguntar en quién está el SDK	arreglado	4d2566ed	marca de su entrada: «✅ ARREGLADO en la sesión 212 (decidido por Victor al cierre de la 211; carril d7, Opus: `4d2566ed`, pruebas `41af1d5a`; ronda 2 `5a266b4c`; ronda 3 `b»
+R9-871	P3	autor d4 / utilidades, withTimeout con un run que lanza en el acto	arreglado	632fd244	marca de su entrada: «✅ ARREGLADO en la sesión 212 (carril d2, Opus: `632fd244`; merge `1bb149e5` en `fix/s212-ola17`): la llamada a `run` va en un `try`; el `catch` limpia»
+R9-872	P3	revisor revS5b / sync, las pruebas de la ronda 2 de R9-843	arreglado	cda9237a	marca de su entrada: «✅ ARREGLADO en la sesión 212 (carril d8, Opus, solo pruebas: `cda9237a`; espía estricto del orquestador `bf3175b6`; merge `be8bfd98` en `fix/s212-ola1»
+R9-873	P3	autor d2 / utilidades, withStallTimeout con un run que lanza en el acto	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-874	P3	autor d9 / favoritos, «Cancelar» tras «Eliminar»	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-875	P3	autor d9 / favoritos, la hoja de colecciones sobre un favorito borrado	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-876	P3	revisor rev1 / lector, «A», «Borrar», «A» durante la espera	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-877	P3	revisor revS3b / sync, madeOver en lostWhileWaiting sin prueba	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-878	P3	autor d3 / sync, un borrado remoto aplicado mientras W espera al dueño	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-879	P3	autor d3 / sync, un borrado en cola con una copia más vieja aplicada encima	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-880	P3	revisor revS4b / sync, la edición tras el rescate pierde la marca	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-881	P3	autor d4b y revisor revS4c / sync, la copia de otra cuenta sube a A	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-882	P3	revisor revS5x / sync, dos restauraciones solapadas	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-883	P3	revisor revS5x / sync, la marca de R9-861 no vuelve tras stop/start	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-884	P3	revisor revH3 / subrayados, una copia remota entre el upsert y la lectura	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-885	P3	autor d6b / subrayados, el ✕ que lee antes de entrar a la cadena	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-886	P3	revisor revM4 / dinero, V1 que no espera su logIn, sin prueba	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-887	P3	revisores revM3 y revM4 / dinero, negativas nuevas del aviso de R9-869 y de V1	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)

@@ -581,6 +581,23 @@ aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero el d
   - **Licencias (`R9-753`, si Victor elige A o B):** que el APK release lleve los dos módulos (build nativo).
     (Victor eligió la C en la 200: ver abajo.)
 
+## De la sesión 212 (la ola 17)
+
+Detalle: `detail/S212-ola17.md` §2. En el aparato falta:
+
+- **`R9-859`:** Romanos 14 sonando en RVR1960 → cambiar a WEB → ir al 16 → HOME durante la carga de WEB 16 → al
+  volver, silencio y ▶ (antes sonaba `web 16:3`).
+- **`R9-868`:** con el disco lento, dos toques de «Guardar» con el mismo texto en la hoja de la nota → una sola
+  escritura y un solo «Guardado».
+- **`R9-866`:** colorear y enseguida borrar el mismo versículo (y al revés), con el selector abierto → queda lo último
+  tocado, también en la nube; recolorear uno con nota y categoría las conserva. El orden real de expo-sqlite en
+  Android (`Dispatchers.IO`) y la duración de una ida a nativo no se miden en jest.
+- **`R9-865`, `R9-861`, `R9-863`, `R9-864`:** el orden real en AsyncStorage entre la nota `kept`/la marca y la cola;
+  cuánto dura la lectura del dueño con una edición en sesión; una restauración que falla con otro aparato editando.
+- **Dinero (`R9-869` V1, `R9-870`):** si el `getAppUserID()` real puede contestar vacío o rechazar y contestar
+  después; si `isAnonymous()` contesta antes que el `getAppUserID()` de P1 (si no, queda el aviso y se niega); la
+  negativa a los 30 s de K3e en la hoja de ofrenda. **Nada se publica sin mirar la hoja de ofrenda en el emulador.**
+
 ## De la sesión 211 (la ola 16)
 
 Detalle: `detail/S211-ola16.md` §2. En el aparato falta:
