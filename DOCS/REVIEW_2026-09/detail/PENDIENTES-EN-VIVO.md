@@ -581,6 +581,22 @@ aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero el d
   - **Licencias (`R9-753`, si Victor elige A o B):** que el APK release lleve los dos módulos (build nativo).
     (Victor eligió la C en la 200: ver abajo.)
 
+## De la sesión 215 (la ola 20)
+
+Detalle: `detail/S215-ola20.md` §2. En el aparato falta:
+
+- **`R9-898`:** guardar una nota en la galería y tocar enseguida el ✕ del lector, con el disco lento: tiene que
+  preguntar.
+- **`R9-901`:** el teclado y el foco de la hoja reabierta cuando aterriza el guardado y le cambia el texto; la ventana
+  de una lectura y un guardado sin render en medio con el disco y el renderizador reales.
+- **`R9-900`:** el fundido de la hoja de colecciones tras un alta que falla.
+- **`R9-903`:** con 3 versículos y el selector abierto, ✕ y enseguida verde: tiene que quedar verde (cuánto tarda el
+  ack frente a una cadena de snapshots ocupada; el orden del SDK nativo en iOS no se leyó).
+- **`R9-895` / `R9-896`:** el orden real en SQLite entre la escritura del llamador y una copia remota del mismo doc;
+  que la lectura de la fila vuelva antes del turno de la escritura (si no, queda como la base); el reloj del otro
+  aparato adelantado.
+- **`R9-904`:** cuántas idas hay de verdad entre la lectura del paso de la galería y su UPDATE.
+
 ## De la sesión 214 (la ola 19)
 
 Detalle: `detail/S214-ola19.md` §2. En el aparato falta:

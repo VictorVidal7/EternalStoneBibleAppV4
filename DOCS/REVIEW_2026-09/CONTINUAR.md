@@ -371,7 +371,13 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     **Cierran** `R9-880`, `R9-888` (Victor: «Entrar el parche C»), `R9-889`, `R9-890`, `R9-891` (la galería entra en
     la cadena por versículo), `R9-892` y `R9-894`; aceptado por Victor `R9-893`. Nuevos `R9-895` a `R9-902` (P3).
     **P1 + P2 = 2** (`R9-126`, `R9-136`); 30 abiertos de 902. Validate verde sobre `88703720` (698 suites, 8931 pruebas, lint 0 errores y 93 avisos). En `main` con su OK (`79cbc3e5`, CI verde, run `48404377101`).
-    **Sigue la 215** (`_scratch/S215-PROMPT.md`).
+    ~~**Sigue la 215**~~.
+26. ~~**La 215: la ola 20**~~ Hecha (`detail/S215-ola20.md`; 2026-12-09): cinco carriles (tres autores y dos que
+    midieron), autores nuevos desde parches (d4b, d2c), un revisor por carril y sus rondas; todos Opus `high`.
+    **Cierran** `R9-895`, `R9-896`, `R9-898`, `R9-899`, `R9-900`, `R9-901` y `R9-902` (no se reproduce); aceptado
+    por Victor `R9-897`. Nuevos `R9-903` y `R9-904` (arreglados) y `R9-905` a `R9-912` (P3). **P1 + P2 = 2**
+    (`R9-126`, `R9-136`); 30 abiertos de 912. VALIDATE_215
+    **Sigue la 216** (`_scratch/S216-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -834,6 +840,12 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Decidido por Victor en la 215** (en el chat de la 215, 2026-12-09; fuente: `_scratch/S215-decisiones-victor.md`).
+  Manda sobre la entrada de `BUGS.md`.
+  1. **`R9-897`: aceptar como está** (AskUserQuestion, «Aceptar como está (Recommended)»): una donación hecha
+     mientras la app enlaza la cuenta queda anotada en RevenueCat a la cuenta anterior; un cobro, sin extras, la app
+     no guarda donaciones. Las opciones A y B de d5 quedan en `_scratch/S215-sondas/d5-R9-897-*.patch.txt`.
 
 - **Decidido por Victor en la 214** (en el chat de la 214, 2026-12-09; fuente: `_scratch/S214-decisiones-victor.md`).
   Manda sobre la entrada de `BUGS.md`.
@@ -2034,6 +2046,17 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **De la 215** (ver `detail/S215-ola20.md` §2). **CONTESTADO en la 215:** `R9-897`, aceptado (§7).
+  - **El merge y el push de `fix/s215-ola20`:** pendiente de su OK.
+  - **Decidido por el orquestador (reversible):** `R9-902` se cierra como no reproducible (artefacto del reloj de
+    jest) y su gemelo vivo entra como `R9-903`; `R9-899` entra con una API nueva en sync (`intendOrWithdraw`, ~65
+    líneas; se quita revirtiendo `8d0483d7`); en `R9-895` el `null` de un borrado no pasa a una edición (N1b vuelve
+    a la base); en `R9-896` la lectura de la fila no ocupa la cadena y el camino directo queda como la base
+    (`R9-911`); en `R9-901` la hoja reabierta y sin tocar se pone al día con lo guardado; `R9-904`, la edición de la
+    galería gana el doc entero; `R9-907` no bloquea `R9-903`.
+  - **Preguntas nuevas (P3):** ninguna.
+  - Siguen `R9-856`, `R9-858` y (b) y (c) de `R9-857`; `R9-840`, `R9-844` y `R9-832` (compra de prueba en el AVD).
 
 - **De la 214** (ver `detail/S214-ola19.md` §2). **CONTESTADO en la 214:** `R9-888` (parche C y su resto) y `R9-893`
   (§7).
