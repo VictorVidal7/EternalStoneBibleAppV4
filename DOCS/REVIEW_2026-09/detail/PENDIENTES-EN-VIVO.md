@@ -581,6 +581,21 @@ aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero el d
   - **Licencias (`R9-753`, si Victor elige A o B):** que el APK release lleve los dos módulos (build nativo).
     (Victor eligió la C en la 200: ver abajo.)
 
+## De la sesión 214 (la ola 19)
+
+Detalle: `detail/S214-ola19.md` §2. En el aparato falta:
+
+- **`R9-891`:** verde en el lector y, antes de 3 s, una nota guardada en la galería con el disco lento: la nube
+  verde con la nota; cuánto dura una ida a nativo (de eso dependen los casos apretados); si expo-sqlite serializa
+  (con una sentencia colgada, la galería ya se frenaba antes; con la cadena, «Guardar» no responde: aceptado).
+- **`R9-890`:** el orden real de las lecturas de SQLite; con el primer INSERT colgado, la hoja reabierta dice
+  «Guardando…» y queda retenida hasta la X; los dos avisos «guardada».
+- **`R9-889`:** el fundido de la hoja de colecciones.
+- **`R9-888`:** si la primera `getCustomerInfo()` sigue afuera cuando la hoja ya muestra montos (el orden frente a
+  `getOfferings()`, con y sin caché); cuánto tarda en frío; si `getAppUserID()` puede colgarse (A1).
+- **`R9-880` / `R9-894`:** el orden real en disco del sello, la nota de `keepFor` y la cola; un `stop()` y otra
+  cuenta dentro de los milisegundos de un `applyRemoteDelete`.
+
 ## De la sesión 213 (la ola 18)
 
 Detalle: `detail/S213-ola18.md` §2. En el aparato falta:

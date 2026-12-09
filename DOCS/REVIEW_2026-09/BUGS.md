@@ -19389,6 +19389,17 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     parte: en `rebase`, `if (intent.rescued !== undefined) intent.rescued = before;` (C5 vuelve a N3). Además, un
     segundo `intend` del mismo doc entre el sello y su `queueWrite` deja una intención sin `rescued` (igual que la
     base). Sigue en la 214 (`_scratch/S213-sondas/d6-*`, `revS6-*`).
+  - **✅ ARREGLADO en la sesión 214** (carril d1, Opus: `510513d5`; merge `4b692dd7` en `fix/s214-ola19`). Parte del
+    `8b17d274` de d6b (pieza 1: la escritura que espera al dueño sella en la intención el reloj de la copia encolada,
+    `updatedAtOf(data)`). Suma la pieza 2 (`IntentLog.rebase` mueve también `rescued`, la propuesta de revS6; no en la
+    vuelta temprana) y la pieza 3 (la marca `copied`, solo en memoria: con una copia aplicada entre el `intend` y su
+    `queueWrite`, `enqueue` no sella, como la base). Medido en 4 árboles: nunca peor que la base en 62 sondas más las
+    22 de revS1. C5 y O1 quedan como la base; mejoran P2, C4, X4, X5, X2 y Q2 (estos dos cierran un hueco de `R9-865`).
+    `__tests__/s214-r9-880-rebase-sesion.test.ts`, `s214-r9-880-rebase-rescate.test.ts` y
+    `s213-r9-880-escritura-diferida-sella.test.ts`: sin la pieza 2 caen C5, C5b y X2; sin la 3, O1 y O5; sin la 1, P2
+    y tres más. Revisor revS1 (Opus `high`): bloqueó O1 en la ronda 1; nada bloquea en la 2; la 3 sumó O5 (mutante
+    C1). Lo que queda: `R9-895` (el segundo `intend` tras el sello) y `R9-896` (O4, previo). Detalle:
+    `detail/S214-ola19.md`.
 
 - **`R9-881` (S212, autor d4b y revisor revS4c / sync, la copia de otra cuenta sube a A — P3) — 🐛 pasado el plazo
   del arranque de B (o con la escritura de intenciones de B rechazada por el disco), B baja su copia del doc que A
@@ -19481,12 +19492,27 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   (`R9-135`, la variante anónima, `detail/S202-ola9.md`). Sin medir si la interfaz deja tocar un monto tan temprano
   (`initializeOffering` corre en el arranque, `app/_layout.tsx:350`).
   - `src/lib/offering/offeringService.ts` (~:696-723).
+  - **✅ ARREGLADO en la sesión 214: decidido por Victor en la 214** (AskUserQuestion, «Entrar el parche C»). Carril d5
+    midió y d5b aplicó (Opus: `d0e9a5bb`; merge `1d1e4fb6`): la hoja SÍ dejaba tocar un monto y «Restaurar» durante la
+    primera lectura (`configured` se pone antes de `getCustomerInfo()`). Parche C: `initialize()` crea el aviso
+    `startLinkDecided`, que se suelta cuando P1 deja su enlace en vuelo (o en `finally`); `settleSessionLink` lo
+    espera solo con una cuenta en sesión, sin su logIn pedido, sin pendiente propio y con `getAppUserID()` que no la
+    nombra ni nombra a un anónimo, con el plazo de 30 s de quien llama. La pregunta a `getAppUserID()` compite con el
+    aviso (H2 de revM; decisión del orquestador). `__tests__/s214-r9-888-primera-lectura.test.tsx` (13): sin la pieza
+    caen 6; G4, X1 y R3 caen en sus filas. Reescritas 3 de `offeringService.test.ts` que fijaban el bug. Revisores revM
+    y revM2 (Opus `high`): nada cobra a la cuenta equivocada donde la base acertaba. **Costo aceptado por Victor:** un
+    «Timed out» si una llamada del SDK cuelga más de 30 s, también `getAppUserID()` (A1: el SDK ya en la cuenta; el
+    segundo toque cobra; Victor, 214: «Sí, incluido»). Pariente sin arreglar: `R9-897` (la donación).
 
 - **`R9-889` (S213, revisor revF / lector, la hoja de colecciones tras borrarse el favorito — P3) — 🐛 en el lector,
   la hoja de colecciones se oculta al borrarse su favorito pero `collectionVerseId` queda puesto: si el versículo
   vuelve a ser favorito, la hoja se reabre sola.** Por lectura (revF); previo a la 213. Pariente de `R9-875` (la
   pestaña de favoritos, arreglado).
   - `app/(tabs)/verse/[book]/[chapter].tsx` (~:427-433, ~:2382; el único `null`, ~:4458).
+  - **✅ ARREGLADO en la sesión 214** (carril d3, Opus: `b987964b`; merge `735c0b84`): medido vivo; el lector limpia
+    `collectionVerseId` cuando la hoja ya se mostró y su favorito sale (limpiar antes rompía el favorito creado a
+    pedido, medido). `__tests__/s214-r9-889-hoja-colecciones-lector.test.tsx`: sin la pieza la hoja reaparece tras
+    «Agregar a favoritos». Revisor revL: nada bloquea. Resto por lectura: `R9-900`.
 
 - **`R9-890` (S213, revisor rev1 / lector, una nota nueva guardada dos veces por el camino de la X — P3) — 🐛 nota
   nueva: «Guardar» nueva1, la X, reabrir, «Guardar» nueva2 durante la espera: dos `addNote`.** MEDIDO en jest (rev1,
@@ -19494,6 +19520,11 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   sale `saveError`: nueva2 se pierde con aviso. Igual en la base. Es lo que queda de `R9-868` con la hoja retenida
   (`R9-867`): la X suelta la retención por decisión del orquestador.
   - `app/(tabs)/verse/[book]/[chapter].tsx` (~:1316, `getNoteForVerse` se lee antes del `intend`).
+  - **✅ ARREGLADO en la sesión 214** (carril d3, Opus: `664ffb3e`, ronda 2 `47392984`; merge `735c0b84`): sin fila y
+    con un alta en vuelo del mismo versículo, el segundo «Guardar» espera, relee y hace `update` (marcas por versículo
+    en un Map). El camino de la X no cambia (decisión del orquestador de la 213). `__tests__/s214-r9-890-nota-nueva-
+por-la-x.test.tsx` (9): sin el arreglo caen 6. Revisor revL (Opus): nada bloquea; «Borrar» en medio deja add,
+    update y remove en orden. En el aparato, si el primer INSERT no vuelve, la hoja reabierta queda retenida hasta la X.
 
 - **`R9-891` (S213, autor d7 y revisor revH / subrayados, la galería y el lector con el disco lento — P3) — 🐛 con
   el disco de las intenciones colgado, «verde» en el lector y una nota guardada desde la galería a 200 o 1000 ms:
@@ -19503,23 +19534,91 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   viejo. Además (d7, eco por lectura): ✕ en el lector y la galería edita la nota: tienda «amarillo, nota», nube con
   lápida. La galería está fuera de la cadena por versículo por la decisión de la 212 (§2).
   - `app/(tabs)/highlights.tsx` (~~:276-284); `src/lib/highlights/HighlightService.ts` (~~:129).
+  - **✅ ARREGLADO en la sesión 214** (carril d2 midió, d2b arregló; Opus: `6b89ad68`, ronda 2 `26f0c0ec`; merge
+    `c390ed7c`). Corrección de la entrada (d2, medido con la galería real): en G2 la tienda queda vacía, la nube con el
+    subrayado revivido y la galería avisa «guardado». **Decisión del orquestador (reversible):** la galería entra en
+    la cadena por versículo (revierte la exclusión de alcance de la 212): `updateHighlight` toma `intend` y el lugar
+    en la llamada; en el paso lee la fila (sin fila rechaza), hace el UPDATE (`changes === 0` rechaza) y encola.
+    Matrices de 75 y 32 casos: nunca peor que la base (la propuesta P1, releer tras el UPDATE, dejaba 5 peores). G1 y
+    G2 convergen. Reescritas 2 expectativas de `s211-r9-843-orden-toques` (modelaban el lector anterior a `R9-866`).
+    `__tests__/s214-r9-891-galeria-lector.test.tsx` (lector y galería reales): sin la pieza caen 6 de 10. **Aceptado
+    por el orquestador:** si un paso del lector cuelga para siempre, «Guardar» en la galería no responde (medido; la
+    misma regla de `R9-866`, sin plazo). Revisor revG (Opus): nada bloquea; su hallazgo es `R9-899`. Vistos: `R9-898`.
 
 - **`R9-892` (S213, revisor revH / subrayados, la rama del lugar gastado sin prueba — P3) — 🐛 sin prueba: la rama
   `if (!open)` de `run` (un lugar de la cadena ya usado o soltado corre en uno nuevo) puede mutarse para no correr el
   paso y quedan verdes 56 de 56 en 5 suites; el borrado se perdería.** MEDIDO (revH, M7). Hoy el lector nunca pasa un
   lugar gastado. El código está bien.
   - `src/lib/highlights/HighlightService.ts` (~:250).
+  - **✅ ARREGLADO en la sesión 214** (carril d2, Opus: `4adcbe1e`, ronda 2 `de64ffd5`; merge `0fb0eec8`): solo prueba,
+    `__tests__/s214-r9-892-lugar-gastado.test.ts` (4, servicio real). M7 tumba 4 de 4; M8, 3; el H3 de revH (soltar el
+    lugar antes del paso) cae en el caso 4. Revisor revH: nada bloquea.
 
 - **`R9-893` (S213, autor d5 / sync, una lápida propia que espera sube sobre una más nueva del otro — P3) — 🐛 una
   lápida propia que espera al dueño sube encima de una lápida más nueva del otro aparato y el reloj de la nube
   retrocede.** MEDIDO en jest (d5, caso C2, en la base). No se pierde nada (los dos son borrados). Lo cerraba el
   parche de `R9-878`, que no entró.
   - `src/lib/sync/SyncEngine.ts`, la rama diferida de `enqueue`.
+  - **✅ ACEPTADO en la sesión 214: decidido por Victor en la 214** (AskUserQuestion, «Aceptar como está»): dos
+    borrados, nada se pierde. d4 midió vivo y propuso `WaitingWrite.lost` (d4b `75fd91c8`, no mergeado): revS4 lo
+    bloqueó por H1 (una escritura del doc que espera fuera de la sesión deja revivir una fila borrada).
 
 - **`R9-894` (S213, autor d5 / sync, `dropQueuedOlderThan` después de un `stop()` durante la aplicación — P3) — 🐛
   con un `stop()` y el arranque de otra cuenta mientras se aplica una lápida remota, `dropQueuedOlderThan` podría
   sacar de la cola una entrada de la otra cuenta.** Por lectura (d5), sin medir; muy improbable.
   - `src/lib/sync/SyncEngine.ts`, `dropQueuedOlderThan`.
+  - **✅ ARREGLADO en la sesión 214** (carril d4 midió, d4b aplicó; Opus: `e86cf398`, en la integración por cherry-pick
+    `558b455e`): el drop del final de `applyRemoteChangeNow` corre solo si la cuenta sigue siendo la misma. Medido
+    vivo: la escritura de B en cola salía sin subir. `__tests__/s214-r9-894-drop-otra-cuenta.test.ts`: sin la pieza cae
+    «stop() y start(B)». Revisor revS4: nada bloquea (A→B→A medido igual que la base).
+
+- **`R9-895` (S214, autor d1 / sync, un segundo `intend` tras el sello y antes de su `queueWrite` — P3) — 🐛 la
+  escritura que espera al dueño quedó sellada; un segundo `intend` del mismo doc antes de su `queueWrite` crea una
+  intención sin sello; si B arranca a tiempo la saca, y al morir el proceso E2 se pierde.** MEDIDO en jest (d1,
+  sondas S2 y X3), igual en la base. La primera edición tras un rescate de `settleIntents` tiene el mismo hueco (por
+  lectura). Arreglarlo cambia `add` al unirse, que fija `s212-r9-865` (~:2063). Resto de `R9-880`.
+  - `src/lib/sync/intents.ts` (`add`); `src/lib/sync/SyncEngine.ts` (`enqueue`).
+
+- **`R9-896` (S214, revisor revS1 / sync, la lápida que espera sube sobre una copia más nueva aplicada antes de su
+  `queueDelete` — P3) — 🐛 A pide el borrado y borra la fila; llega N3, más nueva, y se aplica antes del
+  `queueDelete`; sin otra cuenta ni muerte, la lápida vieja (+67000) sube sobre N3 (+367000).** MEDIDO en jest
+  (revS1, caso O4), igual en la base. Pierde la edición del otro aparato. Con B en medio y la muerte (O1) lo protege la
+  marca `copied` de `R9-880`.
+  - `src/lib/sync/SyncEngine.ts` (`queueFor`, `enqueue`).
+
+- **`R9-897` (S214, autor d5 / dinero, la donación no espera el enlace de la sesión — P3) — 🐛 `purchaseDonation` no
+  pasa por `settleSessionLink`: una donación durante la primera lectura de `initialize()` queda en el cliente donde
+  está el SDK (la cuenta anterior).** Por lectura (d5, d5b, revM2). No da extras. Pariente de `R9-888`.
+  - `src/lib/offering/offeringService.ts` (~:1728).
+
+- **`R9-898` (S214, autor d2b / subrayados, el ✕ del lector lee la nota antes de su turno — P3) — 🐛 si la galería
+  guarda una nota del mismo versículo mientras el ✕ del lector espera su turno, el ✕ borra sin preguntar por la nota
+  nueva.** MEDIDO en jest (d2b, «galería guarda y ✕» a 5 idas con el disco sano; la base igual a 0 y 2 idas).
+  Converge y sigue el orden de los toques. Cerrarlo toca el lector.
+  - `app/(tabs)/verse/[book]/[chapter].tsx` (`requestRemoveHighlight`).
+
+- **`R9-899` (S214, revisor revG / subrayados, un «Guardar» de la galería que rechaza deja su intención abierta — P3) —
+  🐛 «Guardar» rechaza (sin fila, `R9-415`) pero su `intend` ya se pidió en la llamada y no baja a `pending` 0; si
+  después se colorea el versículo, el arranque siguiente vuelve a subir la fila con los mismos datos y el mismo
+  reloj.** MEDIDO en jest (revG, con motor y adaptador reales). Subida de más, sin pérdida. Viene de `R9-891`.
+  - `src/lib/highlights/HighlightService.ts` (~~:166); `src/lib/sync/intents.ts` (~~:234, ~:259).
+
+- **`R9-900` (S214, autor d3 / lector, el favorito en vuelo que falla deja la hoja de colecciones pendiente — P3) — 🐛
+  si falla el guardado del favorito creado a pedido, `collectionVerseId` queda puesto sin que la hoja se haya
+  mostrado: la hoja se abriría sola cuando el versículo vuelva a ser favorito.** Por lectura (d3), previo. Resto de
+  `R9-889`.
+  - `app/(tabs)/verse/[book]/[chapter].tsx`.
+
+- **`R9-901` (S214, autor d3 / lector, el guardado que aterriza cierra la hoja reabierta — P3) — 🐛 «Guardar», la X,
+  reabrir la hoja y escribir otro texto: cuando el primer guardado aterriza, cierra la hoja reabierta y le borra el
+  texto.** Por lectura (d3 en la 213 y en la 214), previo.
+  - `app/(tabs)/verse/[book]/[chapter].tsx` (`saveNote`, el cierre al aterrizar).
+
+- **`R9-902` (S214, autor d2 / sync, el eco de la escritura propia recrea una fila borrada — P3) — 🐛 con dos toques
+  muy seguidos (color y ✕), el eco de la escritura propia llega después del borrado y recrea la fila en la tienda.**
+  MEDIDO en jest (d2, casos apretados, en la base); posible artefacto del falso (d7 lo había visto así en la 213). Es
+  del motor.
+  - `src/lib/sync/SyncEngine.ts` (aplicación del eco propio).
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,

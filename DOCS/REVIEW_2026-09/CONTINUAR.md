@@ -365,7 +365,13 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     `R9-876`, `R9-877`, `R9-879`, `R9-885` y `R9-886`; `R9-884` EN PARTE; aceptados por Victor `R9-878`, `R9-882` y
     el resto de `R9-883` (arreglada la misma cuenta). `R9-880` NO entra (revS6 lo bloqueó). Nuevos `R9-888` a `R9-894`
     (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 30 abiertos de 894. Validate verde sobre `df918b6a` (689 suites, 8870
-    pruebas, lint 0 errores y 93 avisos). En `main` con su OK (`363d4cde`, CI verde, run `48377537386`). **Sigue la 214** (`_scratch/S214-PROMPT.md`).
+    pruebas, lint 0 errores y 93 avisos). En `main` con su OK (`363d4cde`, CI verde, run `48377537386`). ~~**Sigue la 214**~~.
+25. ~~**La 214: la ola 19**~~ Hecha (`detail/S214-ola19.md`; 2026-12-09): cinco carriles (tres autores y dos que
+    midieron), autores nuevos desde parches (d2b, d4b, d5b), un revisor por carril y sus rondas; todos Opus `high`.
+    **Cierran** `R9-880`, `R9-888` (Victor: «Entrar el parche C»), `R9-889`, `R9-890`, `R9-891` (la galería entra en
+    la cadena por versículo), `R9-892` y `R9-894`; aceptado por Victor `R9-893`. Nuevos `R9-895` a `R9-902` (P3).
+    **P1 + P2 = 2** (`R9-126`, `R9-136`); 30 abiertos de 902. En `fix/s214-ola19`; el merge y el push, con su OK.
+    **Sigue la 215** (`_scratch/S215-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -828,6 +834,17 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Decidido por Victor en la 214** (en el chat de la 214, 2026-12-09; fuente: `_scratch/S214-decisiones-victor.md`).
+  Manda sobre la entrada de `BUGS.md`.
+  1. **`R9-888`: «Entrar el parche C»** (AskUserQuestion): el monto y «Restaurar» esperan a que se decida el enlace
+     de la sesión durante la primera lectura de `initialize()`, con el plazo de 30 s de quien llama. Costo aceptado:
+     un «Timed out» si una llamada del SDK cuelga más de 30 s. Hecho en la 214 (d5b).
+  2. **`R9-893`: aceptar como está** (dos borrados, nada se pierde; no se suma código a sync por un P3).
+  3. **`R9-888`, el resto (A1): incluido en el costo aceptado** (el SDK ya en la cuenta y `getAppUserID()` colgada
+     para siempre: «Timed out» a los 30 s, nada mal cobrado, el segundo toque cobra).
+  4. **Los requisitos de Google Play del 2027-02-15 (R8/DEX y memoria P90):** los hace el principal con Fable de
+     asesor; un agente Fable solo si es muy necesario (§9).
 
 - **Decidido por Victor en la 213** (en el chat de la 213, 2026-12-08 y 09; fuente: `_scratch/S213-decisiones-victor.md`).
   Manda sobre la entrada de `BUGS.md`.
@@ -2017,6 +2034,18 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
+- **De la 214** (ver `detail/S214-ola19.md` §2). **CONTESTADO en la 214:** `R9-888` (parche C y su resto) y `R9-893`
+  (§7).
+  - **El merge y el push de `fix/s214-ola19`:** pregunta abierta al cierre. Conducta de dinero nueva: la de
+    `R9-888`, decidida por Victor.
+  - **Decidido por el orquestador (reversible):** `R9-880` entra con la marca `copied` (nunca peor que la base);
+    la galería entra en la cadena por versículo (`R9-891`; revierte la exclusión de la 212) y, con un paso del lector
+    colgado, «Guardar» en la galería no responde (la regla de `R9-866`); la carrera de `getAppUserID()` en `R9-888`;
+    `R9-894` entra sin `R9-893`.
+  - **Preguntas nuevas (P3):** `R9-897` es de dinero (la donación no espera el enlace; no da extras): medir antes de
+    proponer.
+  - Siguen `R9-856`, `R9-858` y (b) y (c) de `R9-857`; `R9-840`, `R9-844` y `R9-832` (compra de prueba en el AVD).
+
 - **De la 213** (ver `detail/S213-ola18.md` §2). **CONTESTADO en la 213:** `R9-867`, `R9-878`, `R9-882` y el resto de
   `R9-883` (§7); el merge y el push, sí (§7, en la 213b).
   - **Decidido por el orquestador (reversible):** `R9-879` y la misma cuenta de `R9-883` se arreglan (nunca peor que
@@ -2490,6 +2519,14 @@ get-app-links` en una instalación de Play (`R9-550`) y `R9-136` (los dos sin me
     **La 189 aprobó la dirección (§7);** desde el 2026-11-27, los pasos van por la autorización durable (§7, punto 3).
 
 ## 9. Abierto, sin relación con la revisión
+
+**Requisitos de Google Play con plazo 2027-02-15** (correo del 2026-12-09, reenviado por Victor en la 214): las
+apps con más de 10 MB de DEX necesitan 25 % de cobertura de R8 (el último bundle, `app-release.aab` del 2026-09-02,
+tiene unos 63 MB de DEX y R8 apagado: `android.enableMinifyInReleaseBuilds` sin poner, `build.gradle:69`), y la
+memoria (RSS anónima + swap y bitmaps) bajo el P90 de Android vitals. **Encargo de Victor:** los dos los hace el
+principal con Fable de asesor; un agente Fable solo si es muy necesario. Encender R8 con `expo-build-properties`,
+las reglas que falten (RevenueCat, Firebase, Reanimated, SQLite), build release y recorrido en el AVD. Los sellos de
+gobierno (la otra novedad del correo) no aplican.
 
 De `essb-master-backlog` — **no** son hallazgos de esta revisión, no los registres como
 tales: lanzamiento público en Play Store (Track 2, bloqueado por la puerta de Google de 12
