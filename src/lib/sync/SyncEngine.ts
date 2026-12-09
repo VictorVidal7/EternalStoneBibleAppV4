@@ -2036,7 +2036,21 @@ export class SyncEngine {
     if (!this.forwardWrites([[collection, id, data]])) return;
     const uid = this.uid;
     const queuedAt = Date.now();
-    if (uid && this.ownerWaiting === 0) {
+    // R9-896 — a copy of the cloud newer than this write was applied on the
+    // row after its `intend` (`copied`; `before` is that copy's clock): the
+    // write lost to it by LWW. Queued before the copy came, it left the queue
+    // (`dropQueuedOlderThan`); joined now, it went up over the copy this
+    // phone shows. Unless its caller wrote the row after the copy: the row,
+    // read in the owner chain (the writes behind wait for it), says which.
+    const intent = uid ? this.intents.get(uid, collection, id) : undefined;
+    const beatenBy =
+      intent?.live &&
+      intent.copied &&
+      typeof intent.before === 'number' &&
+      intent.before > updatedAtOf(data)
+        ? intent.before
+        : undefined;
+    if (uid && this.ownerWaiting === 0 && beatenBy === undefined) {
       this.queueFor(uid, collection, id, data, queuedAt, madeOver);
       return;
     }
@@ -2072,7 +2086,6 @@ export class SyncEngine {
     // intention announced (`live`, `pending`), and not once a copy of the
     // cloud was applied since (`copied`): the row may be that copy then (a
     // delete written before it came), and the tombstone went up over it.
-    const intent = uid ? this.intents.get(uid, collection, id) : undefined;
     if (intent?.live && intent.pending > 0 && !intent.copied) {
       void this.intents.rescue(
         intent,
@@ -2083,12 +2096,18 @@ export class SyncEngine {
     this.ownerChain = this.ownerChain
       .then(async () => {
         const owner = uid ?? (await this.loadStoreOwner());
+        // R9-896 — see `beatenBy`.
+        const beaten =
+          beatenBy !== undefined &&
+          this.flushSession === session &&
+          (await this.rowHasClock(collection, id, beatenBy));
         if (waiting) this.waitingWrites.delete(waiting);
         // R9-864 — see `lostWhileWaiting`.
         if (
           uid &&
           this.flushSession === session &&
-          this.lostWhileWaiting(collection, id, data, mark, madeOver)
+          (beaten ||
+            this.lostWhileWaiting(collection, id, data, mark, madeOver))
         ) {
           this.intents.noteQueued(uid, collection, id);
           return;
@@ -2115,6 +2134,21 @@ export class SyncEngine {
         if (waiting) this.waitingWrites.delete(waiting);
         this.ownerWaiting -= 1;
       });
+  }
+
+  /** R9-896 — the row of the doc carries `clock` (one that cannot be read:
+   *  no). */
+  private async rowHasClock(
+    collection: string,
+    id: string,
+    clock: number,
+  ): Promise<boolean> {
+    try {
+      const local = await this.adapters.get(collection)?.getLocal(id);
+      return !!local && updatedAtOf(local) === clock;
+    } catch {
+      return false;
+    }
   }
 
   /** R9-879 — see `waitingWrites`. */
