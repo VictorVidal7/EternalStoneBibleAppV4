@@ -47,8 +47,28 @@ export interface WriteIntent {
    * was none (the entry is its tombstone). Absent until then. On disk too: a
    * start of another account keeps it (its entry may not be in the queue on
    * disk yet), and notes that it did (`kept`).
+   * R9-880 — also a write of this process that waits for the owner
+   * (`SyncEngine.enqueue`): the clock of the copy it queues (`null` for a
+   * delete), taken for the row its caller wrote; not when a copy of the
+   * cloud was applied since its intention (`copied`). Either way, a copy of
+   * the cloud applied on the row afterwards moves it with `before`
+   * (`rebase`): the row it held is not there any more. Left as it was, a
+   * delete's `null` matched a row gone later under
+   * another account, and its tombstone went up over that newer copy. Not
+   * by a copy with the clock of `before`: that is the copy the write was
+   * made on, and the write it holds still stands.
    */
   rescued?: number | null;
+  /**
+   * R9-880 — in memory only: a copy of the cloud was applied on the row
+   * (`rebase`) while a write it announced had not joined the queue. The row
+   * its caller wrote may be under that copy or over it (a delete written
+   * before the copy came leaves the copy as the row): a write that waits
+   * for the owner seals nothing then (`SyncEngine.enqueue`), as before
+   * R9-880. Kept by one that joins it; gone once every write announced
+   * joined the queue.
+   */
+  copied?: true;
   /**
    * R9-865 (round 2) — a start of another account kept it after that rescue
    * (`IntentLog.keepFor`): the store was that account's meanwhile, and the
@@ -137,6 +157,9 @@ function parseIntents(raw: string | null): WriteIntent[] {
  * refused the write of the note and nothing wrote the list again before the
  * process ended. Then a copy of that account applied on the row goes up
  * here too: a known gap, as it was before R9-865.
+ * R9-880 — the same for one whose write waited for the owner (`rescued`
+ * holds the clock of the copy that write queued, or of the copy applied on
+ * the row since: see there).
  */
 export function settleIntent(
   intent: WriteIntent,
@@ -196,7 +219,7 @@ export class IntentLog {
   private async write(): Promise<void> {
     if (!this.known) return;
     const list = [...this.items.values()].map(
-      ({pending: _pending, live: _live, ...intent}) => intent,
+      ({pending: _pending, live: _live, copied: _copied, ...intent}) => intent,
     );
     try {
       if (list.length === 0) {
@@ -214,7 +237,10 @@ export class IntentLog {
 
   /** Resolves once the intention is on disk (or could not be written). */
   async add(
-    intent: Omit<WriteIntent, 'pending' | 'live' | 'rescued' | 'kept'>,
+    intent: Omit<
+      WriteIntent,
+      'pending' | 'live' | 'rescued' | 'kept' | 'copied'
+    >,
   ): Promise<void> {
     await this.load();
     if (!this.known) return;
@@ -233,6 +259,8 @@ export class IntentLog {
             at: prev.deleted && !intent.deleted ? prev.at : intent.at,
             pending: prev.pending + 1,
             live: true,
+            // R9-880 — see `copied`.
+            ...(prev.copied ? {copied: true as const} : {}),
           }
         : {...intent, pending: 1, live: true},
     );
@@ -257,6 +285,8 @@ export class IntentLog {
   noteQueued(uid: string, collection: string, id: string): void {
     const intent = this.items.get(keyOf(uid, collection, id));
     if (intent && intent.pending > 0) intent.pending -= 1;
+    // R9-880 — see `copied`.
+    if (intent && intent.pending === 0) delete intent.copied;
   }
 
   /** The ones whose every announced write has its entry in the queue. */
@@ -279,18 +309,25 @@ export class IntentLog {
   }
 
   /** The local copy of the doc is another one now (a copy of the cloud was
-   *  applied): the intention compares with that one from here on. */
+   *  applied): the intention compares with that one from here on.
+   *  R9-880 — its `rescued` too, when it has one, but not when the copy is
+   *  the one `before` already names (see there). A write announced and not
+   *  queued yet notes the copy (`copied`). */
   async rebase(intent: WriteIntent, before: number | null): Promise<void> {
     const key = keyOf(intent.uid, intent.collection, intent.id);
     if (this.items.get(key) !== intent || intent.before === before) return;
     intent.before = before;
+    if (intent.rescued !== undefined) intent.rescued = before;
+    if (intent.pending > 0) intent.copied = true;
     await this.write();
   }
 
   /** R9-865 — a start rebuilt the entry of `intent` from the row, whose
    *  clock was `row` (`null`: none): see `rescued`. The write of the list is
    *  issued in this turn, before that entry's. The note of a start of
-   *  another account (`kept`) goes: the row was read by this one now. */
+   *  another account (`kept`) goes: the row was read by this one now.
+   *  R9-880 — also for a write of this process that waits for the owner
+   *  (`SyncEngine.enqueue`), with the clock of the copy it queues. */
   rescue(intent: WriteIntent, row: number | null): Promise<void> {
     intent.rescued = row;
     delete intent.kept;
@@ -299,7 +336,8 @@ export class IntentLog {
 
   /** R9-865 — a start of `uid`: another account's intentions leave, but
    *  those whose entry a start of their own account rebuilt (`rescued`):
-   *  those stay, noted (`kept`), in the same write. */
+   *  those stay, noted (`kept`), in the same write. R9-880 — so do those
+   *  whose write waited for the owner (`rescued` too, see there). */
   async keepFor(uid: string): Promise<void> {
     let changed = false;
     for (const [key, intent] of this.items) {
