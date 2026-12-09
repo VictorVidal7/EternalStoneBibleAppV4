@@ -52,6 +52,13 @@ var mockAddHold: {held: boolean; waiters: Array<() => void>} = {
 /** The next `addNote` fails (a disk error), once. */
 // eslint-disable-next-line no-var
 var mockAddFailOnce = {current: false};
+/** While `held`, every `getNoteForVerse` (the sheet's read when it opens)
+ * waits for its waiter to be called. */
+// eslint-disable-next-line no-var
+var mockReadHold: {held: boolean; waiters: Array<() => void>} = {
+  held: false,
+  waiters: [],
+};
 // eslint-disable-next-line no-var
 var mockAddNote: jest.Mock;
 // eslint-disable-next-line no-var
@@ -88,7 +95,7 @@ jest.mock('../src/lib/database', () => {
     initialize: jest.fn(async () => undefined),
     getChapter: jest.fn(async (_b: number, ch: number) =>
       [1, 2, 3].map(v => ({
-        book: 'Juan',
+        book: mockParams.book,
         chapter: ch,
         verse: v,
         text: `texto ${ch}:${v}`,
@@ -100,9 +107,14 @@ jest.mock('../src/lib/database', () => {
     getNotes: jest.fn(async () => []),
     // A copy, as a read of the real table hands back (the row object is
     // changed in place by `updateNote` below).
-    getNoteForVerse: jest.fn(async (_b: string, _c: number, verse: number) => {
+    getNoteForVerse: jest.fn(async (b: string, _c: number, verse: number) => {
+      if (mockReadHold.held) {
+        await new Promise<void>(res => mockReadHold.waiters.push(res));
+      }
+      // The notes of the test are all on John 3: another book has none.
+      const {canonicalBookName} = jest.requireActual('../src/constants/bible');
       const n = mockNotes.get(verse);
-      return n ? {...n} : null;
+      return n && canonicalBookName(b) === n.book ? {...n} : null;
     }),
     updateNote: jest.fn(async (id: string, text: string) => {
       if (mockAddHold.held) {
@@ -380,6 +392,8 @@ beforeEach(async () => {
   mockAddHold.held = false;
   mockAddHold.waiters = [];
   mockAddFailOnce.current = false;
+  mockReadHold.held = false;
+  mockReadHold.waiters = [];
   mockAddNote.mockClear();
   mockRouterPush.mockClear();
   mockParams = {book: 'Juan', chapter: '3'};
@@ -728,6 +742,105 @@ describe('R9-901, round 2 (revL) — the sheet opened again and left untouched; 
     await releaseWrites();
     expect(mockOrder).toEqual(['remove', 'update B SIN FILA']);
     expect(toasts().error.mock.calls).toEqual([[t.notes.saveError]]);
+    r.unmount();
+  });
+});
+
+describe('R9-901, round 3 (revL2) — what the landing sees of the sheet, and what it brings up', () => {
+  /** «Guardar» A on the stored note «vieja» (slow write), then the X. */
+  const saveAThenClose = async (r: R) => {
+    mockAddHold.held = true;
+    await type(r, 'A');
+    await pressSave(r);
+    await pressClose(r);
+  };
+
+  it('the sheet’s read and the write of A answer with no render in between: the sheet shows A', async () => {
+    storeNote(1, 'vieja');
+    const r = await openNoteSheet();
+    await saveAThenClose(r);
+    mockReadHold.held = true;
+    await reopen(r);
+    expect(mockReadHold.waiters).toHaveLength(1);
+
+    // One act: the read lands (the sheet opens on «vieja»), then A lands.
+    await act(async () => {
+      mockReadHold.held = false;
+      mockReadHold.waiters.splice(0).forEach(go => go());
+      mockAddHold.held = false;
+      mockAddHold.waiters.splice(0).forEach(go => go());
+      for (let i = 0; i < 40; i++) await Promise.resolve();
+    });
+    await settle();
+    expect(row()).toBe('A');
+    expect(noteModal(r)).toBeDefined();
+    expect(input(r).props.value).toBe('A');
+    r.unmount();
+  });
+
+  it('a key typed and A landing with no render in between: the key stays', async () => {
+    storeNote(1, 'vieja');
+    const r = await openNoteSheet();
+    await saveAThenClose(r);
+    await reopen(r);
+    expect(input(r).props.value).toBe('vieja');
+
+    await act(async () => {
+      input(r).props.onChangeText('vieja B');
+      mockAddHold.held = false;
+      mockAddHold.waiters.splice(0).forEach(go => go());
+      for (let i = 0; i < 40; i++) await Promise.resolve();
+    });
+    await settle();
+    expect(row()).toBe('A');
+    expect(input(r).props.value).toBe('vieja B');
+    r.unmount();
+  });
+
+  it('a stored note brought up to A: the X closes with no question', async () => {
+    storeNote(1, 'vieja');
+    const r = await openNoteSheet();
+    await saveAThenClose(r);
+    await reopen(r);
+    await releaseWrites();
+    expect(input(r).props.value).toBe('A');
+
+    fireEvent.press(r.getByLabelText(t.close));
+    await settle();
+    expect(r.queryByText(t.notes.discardConfirm)).toBeNull();
+    expect(noteModal(r)).toBeUndefined();
+    r.unmount();
+  });
+
+  it('a stored note brought up to A: «Guardar» with no change writes nothing again', async () => {
+    storeNote(1, 'vieja');
+    const r = await openNoteSheet();
+    await saveAThenClose(r);
+    await reopen(r);
+    await releaseWrites();
+
+    fireEvent.press(r.getByText(t.notes.saveNote));
+    await settle();
+    expect(mockOrder).toEqual(['update A']);
+    expect(noteModal(r)).toBeUndefined();
+    r.unmount();
+  });
+
+  it('control: the sheet opened again on ANOTHER book, same chapter and verse, untouched: the save of Juan 3:1 lands, that sheet stays empty, with no «Borrar»', async () => {
+    storeNote(1, 'vieja');
+    const r = await openNoteSheet();
+    await saveAThenClose(r);
+    mockParams = {book: 'Romanos', chapter: '3'};
+    r.rerender(<ChapterReader />);
+    await settle();
+    await reopen(r, 1);
+    expect(input(r).props.value).toBe('');
+
+    await releaseWrites();
+    expect(row()).toBe('A');
+    expect(noteModal(r)).toBeDefined();
+    expect(input(r).props.value).toBe('');
+    expect(r.queryByLabelText(t.notes.deleteNote)).toBeNull();
     r.unmount();
   });
 });

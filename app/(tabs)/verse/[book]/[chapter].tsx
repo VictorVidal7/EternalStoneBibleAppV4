@@ -471,20 +471,19 @@ export default function VerseReadingScreen() {
   // baseline the sheet compares the draft with before discarding, and its id
   // is what the sheet's delete removes (R9-57).
   const [editingNote, setEditingNote] = useState<Note | null>(null);
-  // R9-901 — the note sheet as it is now, kept fresh during render (as
-  // `selectedVersesRef`): a save that lands reads it to bring a sheet opened
-  // again, still untouched, up to what it saved.
-  const noteSheetNowRef = useRef({
-    visible: noteModalVisible,
-    verse: selectedVerseForNote,
-    text: noteText,
-    editing: editingNote,
-  });
-  noteSheetNowRef.current = {
-    visible: noteModalVisible,
-    verse: selectedVerseForNote,
-    text: noteText,
-    editing: editingNote,
+  // R9-901 — the note sheet as it is now: a save that lands reads it to bring
+  // a sheet opened again, still untouched, up to what it saved. Written
+  // where the state is set (`noteSheetNow`), not during render (revL2,
+  // S215): the sheet's read and the save could both answer before a render,
+  // and a key typed could be missed until the next one.
+  const noteSheetNowRef = useRef<{
+    visible: boolean;
+    verse: typeof selectedVerseForNote;
+    text: string;
+    editing: Note | null;
+  }>({visible: false, verse: null, text: '', editing: null});
+  const noteSheetNow = (next: Partial<typeof noteSheetNowRef.current>) => {
+    noteSheetNowRef.current = {...noteSheetNowRef.current, ...next};
   };
   // The note sheet's header names the book of the verse the note is on, in
   // the reading version's language (same rule as `localizedBookName`).
@@ -1345,6 +1344,7 @@ export default function VerseReadingScreen() {
   /** The X and the back: let go whatever holds the sheet, and close it. */
   function closeNoteSheet() {
     releaseNoteSheet();
+    noteSheetNow({visible: false});
     setNoteModalVisible(false);
   }
 
@@ -1458,6 +1458,7 @@ export default function VerseReadingScreen() {
       if (ownSheet) {
         setNoteModalVisible(false);
         setNoteText('');
+        noteSheetNow({visible: false, text: ''});
       } else if (savedNote && noteWriteRef.current === null) {
         // A sheet opened again on this verse and left untouched (its text is
         // still the one it read when it opened) showed the note from before
@@ -1477,6 +1478,7 @@ export default function VerseReadingScreen() {
         ) {
           setNoteText(savedNote.note);
           setEditingNote(savedNote);
+          noteSheetNow({text: savedNote.note, editing: savedNote});
         }
       }
       toast.success(t.notes.saved);
@@ -1521,6 +1523,7 @@ export default function VerseReadingScreen() {
       setNoteModalVisible(false);
       setNoteText('');
       setEditingNote(null);
+      noteSheetNow({visible: false, text: '', editing: null});
       toast.success(t.notes.deleted);
     } catch (err) {
       logger.error('Error deleting note', err as Error, {
@@ -2648,14 +2651,15 @@ export default function VerseReadingScreen() {
       selectedVersesData.length > 1 &&
       lastVerse.verse - firstVerse.verse === selectedVersesData.length - 1;
 
-    setSelectedVerseForNote({
+    const noteVerse = {
       ...firstVerse,
       text: joinedText, // Temporary override for display in modal
       verseEnd: isRun ? lastVerse.verse : null,
       // R9-691 — the verses whose text the sheet shows: its header and the
       // shared image name all of them («16-18», or «16,18» with a gap).
       verseNums: selectedVersesData.map(v => v.verse),
-    });
+    };
+    setSelectedVerseForNote(noteVerse);
 
     if (existingNote) {
       setNoteText(existingNote.note);
@@ -2665,6 +2669,12 @@ export default function VerseReadingScreen() {
     setEditingNote(existingNote);
 
     setNoteModalVisible(true);
+    noteSheetNow({
+      visible: true,
+      verse: noteVerse,
+      text: existingNote ? existingNote.note : '',
+      editing: existingNote,
+    });
     clearSelection();
   }
 
@@ -4679,7 +4689,10 @@ export default function VerseReadingScreen() {
           }
           verseText={selectedVerseForNote?.text ?? ''}
           value={noteText}
-          onChangeText={setNoteText}
+          onChangeText={text => {
+            noteSheetNow({text});
+            setNoteText(text);
+          }}
           onSave={saveNote}
           onClose={closeNoteSheet}
           initialValue={editingNote?.note ?? ''}
