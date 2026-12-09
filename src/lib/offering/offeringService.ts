@@ -1058,12 +1058,15 @@ async function retryUnreadLink(Purchases: PurchasesStatic): Promise<boolean> {
   const uid = unreadLinkUid;
   if (uid === null || uid !== sessionUid || answeredUid !== null) return true;
   if (!startedAnonymousSaid) return false;
+  // R9-870 (round 2) — the last logIn asked for as this retry starts: a
+  // linkUser that comes while it reads or asks moves it.
+  const askedBefore = requestedUid;
   return keepAsLinkInFlight(
     uid,
     (async () => {
       if (!(await knownBeforeLinking(Purchases))) {
         // R9-870 — before refusing, the SDK is asked again who it is on.
-        return sdkSaysItIsOn(Purchases, uid);
+        return sdkSaysItIsOn(Purchases, uid, askedBefore);
       }
       if (sessionUid !== uid) return false;
       // Not cleared here: a logIn that fails on a `$RCAnonymousID` is never
@@ -1105,10 +1108,18 @@ function askWhoTheSdkIsOn(
  * has not settled: the SDK that did not answer is not waited for again on
  * every sale; once it answers, however late, the next sale asks. Never
  * rejects.
+ *
+ * R9-870 (round 2, revM2's A1 and A5) — nor if a logIn was asked meanwhile
+ * (`requestedUid` is no longer `askedBefore`, the one noted as the retry
+ * started): an account that came in while the retry read or asked, even
+ * this same one again, has its logIn out, and the old answer «on `uid`»
+ * let the store be called with it out (charged to whoever answers first,
+ * R9-593). Refused as before; the next sale waits for that logIn.
  */
 async function sdkSaysItIsOn(
   Purchases: PurchasesStatic,
   uid: string,
+  askedBefore: string | null,
 ): Promise<boolean> {
   if (whoAsksOut.size > 0) return false;
   try {
@@ -1120,7 +1131,8 @@ async function sdkSaysItIsOn(
     return (
       sdkUid === uid &&
       sessionUid === uid &&
-      (answeredUid === null || answeredUid === uid)
+      (answeredUid === null || answeredUid === uid) &&
+      requestedUid === askedBefore
     );
   } catch (err) {
     logger.warn('offeringService: the SDK did not say who it is on', {

@@ -61,15 +61,31 @@ function world(startAs: string, customers: Record<string, Info> = {}) {
     storeHolds: false,
     charges: [] as string[],
     restoredAs: [] as string[],
+    /** Ronda 2: con `holdLogIns`, cada logIn queda en `held` hasta go(). */
+    holdLogIns: false,
+    held: [] as {uid: string; go: () => void}[],
   };
   const info = (id: string) => w.customers[id] ?? inactive;
   sdk.getAppUserID.mockImplementation(async () => w.user);
   sdk.isAnonymous.mockImplementation(async () =>
     w.user.startsWith('$RCAnonymousID'),
   );
-  sdk.logIn.mockImplementation(async (uid: string) => {
-    w.user = uid;
-    return {customerInfo: info(uid)};
+  sdk.logIn.mockImplementation((uid: string) => {
+    if (!w.holdLogIns) {
+      w.user = uid;
+      return Promise.resolve({customerInfo: info(uid)});
+    }
+    return new Promise(res => {
+      const h = {
+        uid,
+        go: () => {
+          w.held.splice(w.held.indexOf(h), 1);
+          w.user = uid;
+          res({customerInfo: info(uid)});
+        },
+      };
+      w.held.push(h);
+    });
   });
   sdk.getCustomerInfo.mockImplementation(async () => info(w.user));
   sdk.purchasePackage.mockImplementation(async () => {
@@ -377,6 +393,182 @@ describe('R9-870 — el reintento vuelve a preguntar en quien esta el SDK antes 
     expect(r.value).toEqual({status: 'restored'});
     expect(w.restoredAs).toEqual(['qdly']);
     expect(sdk.logIn).not.toHaveBeenCalled();
+  });
+});
+
+// Ronda 2 (revM2, S212): un linkUser que entra mientras el reintento lee o
+// vuelve a preguntar deja su logIn afuera; la respuesta vieja «qdly» no
+// puede llamar a la tienda con ese logIn sin contestar (R9-593).
+describe('R9-870 (ronda 2) — un logIn pedido mientras el reintento lee o pregunta', () => {
+  /** K3 con la segunda pregunta en la mano: devuelve con que contestarla. */
+  async function k3WithHeldQuestion() {
+    readsDown();
+    await coldStartAfterOneRejection('qdly');
+    let answer: (v: string) => void = () => undefined;
+    sdk.getAppUserID.mockImplementationOnce(
+      () => new Promise<string>(res => (answer = res)),
+    );
+    return (v: string) => answer(v);
+  }
+
+  it('A1 — entran beto y despues qdly (logIn sin contestar) mientras se pregunta: la respuesta vieja «qdly» no cobra; contestados los logIn, el monto siguiente cobra a qdly', async () => {
+    const w = world('qdly');
+    const answer = await k3WithHeldQuestion();
+
+    const tap = track(purchaseUnlock(pkg));
+    await settle();
+    expect(sdk.getAppUserID).toHaveBeenCalledTimes(2); // CONTROL: pregunta en vuelo
+    w.holdLogIns = true;
+    void linkUser('beto');
+    await settle();
+    void linkUser('qdly');
+    await settle();
+    expect(w.held.map(h => h.uid)).toEqual(['beto', 'qdly']); // CONTROL
+    answer('qdly');
+    await settle();
+
+    // Antes (870 ronda 1): success, cobrado a qdly con beto y qdly afuera.
+    expect(tap.value).toEqual(linkFailed);
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+    w.held.slice().forEach(h => h.go());
+    await settle();
+    w.holdLogIns = false;
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+    expect(w.charges).toEqual(['qdly']);
+  });
+
+  it('A5 — entran beto y despues qdly mientras LEE el reintento (la lectura cae despues): no cobra', async () => {
+    const w = world('qdly');
+    readsDown();
+    await coldStartAfterOneRejection('qdly');
+    let fail: () => void = () => undefined;
+    sdk.getCustomerInfo.mockImplementationOnce(
+      () => new Promise((_res, rej) => (fail = () => rej(offline))),
+    );
+
+    const tap = track(purchaseUnlock(pkg));
+    await settle();
+    expect(sdk.getAppUserID).toHaveBeenCalledTimes(1); // CONTROL: todavia lee
+    w.holdLogIns = true;
+    void linkUser('beto');
+    await settle();
+    void linkUser('qdly');
+    await settle();
+    expect(w.held.map(h => h.uid)).toEqual(['beto', 'qdly']); // CONTROL
+    fail();
+    await settle();
+
+    // Antes (870 ronda 1): success, cobrado a qdly con beto y qdly afuera.
+    expect(tap.value).toEqual(linkFailed);
+    expect(sdk.getAppUserID).toHaveBeenCalledTimes(2); // CONTROL: si pregunto
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    expect(w.charges).toEqual([]);
+  });
+
+  it('A2 (lo que cuesta) — otro linkUser de qdly mientras se pregunta: tambien se niega, como la base; contestado su logIn, el monto siguiente cobra a qdly', async () => {
+    const w = world('qdly');
+    const answer = await k3WithHeldQuestion();
+
+    const tap = track(purchaseUnlock(pkg));
+    await settle();
+    w.holdLogIns = true;
+    void linkUser('qdly');
+    await settle();
+    expect(w.held.map(h => h.uid)).toEqual(['qdly']); // CONTROL
+    answer('qdly');
+    await settle();
+
+    // Antes (870 ronda 1): success, cobrado a qdly con su logIn afuera.
+    expect(tap.value).toEqual(linkFailed);
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+
+    w.held.slice().forEach(h => h.go());
+    await settle();
+    await expect(purchaseUnlock(pkg)).resolves.toEqual({status: 'success'});
+    expect(w.charges).toEqual(['qdly']);
+  });
+
+  it('A1b — igual que A1, pero el logIn de beto contesta antes que la respuesta vieja: no cobra (ya negaba)', async () => {
+    const w = world('qdly');
+    const answer = await k3WithHeldQuestion();
+
+    const tap = track(purchaseUnlock(pkg));
+    await settle();
+    w.holdLogIns = true;
+    void linkUser('beto');
+    await settle();
+    void linkUser('qdly');
+    await settle();
+    w.held[0].go(); // beto contesta
+    await settle();
+    answer('qdly');
+    await settle();
+
+    expect(tap.value).toEqual(linkFailed);
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    w.held.slice().forEach(h => h.go());
+    await settle();
+    expect(w.charges).toEqual([]);
+  });
+
+  it('A3 — entra beto (logIn sin contestar) mientras se pregunta: no cobra (ya negaba)', async () => {
+    const w = world('qdly');
+    const answer = await k3WithHeldQuestion();
+
+    const tap = track(purchaseUnlock(pkg));
+    await settle();
+    w.holdLogIns = true;
+    void linkUser('beto');
+    await settle();
+    answer('qdly');
+    await settle();
+
+    expect(tap.value).toEqual(linkFailed);
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    w.held.slice().forEach(h => h.go());
+    await settle();
+    expect(w.charges).toEqual([]);
+  });
+
+  it('A4 — la cuenta cierra sesion mientras se pregunta: no cobra (ya negaba)', async () => {
+    const w = world('qdly');
+    const answer = await k3WithHeldQuestion();
+
+    const tap = track(purchaseUnlock(pkg));
+    await settle();
+    await forgetSessionAccount();
+    answer('qdly');
+    await settle();
+
+    expect(tap.value).toEqual(linkFailed);
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+    expect(w.charges).toEqual([]);
+  });
+
+  // revM2, hallazgo 3: sin el plazo propio de la segunda pregunta, el monto
+  // igual vence a los 30 s, pero el enlace queda en vuelo para siempre y
+  // «Restaurar» lo espera hasta su propio plazo.
+  it('B2 — K3e (la segunda pregunta no contesta): «Restaurar» tocado a los 31 s restaura como qdly', async () => {
+    const w = world('qdly', {qdly: active});
+    w.storeHolds = true;
+    readsDown();
+    await coldStartAfterOneRejection('qdly');
+    sdk.getAppUserID.mockImplementation(() => new Promise(() => {}));
+    jest.useFakeTimers({
+      doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'],
+    });
+
+    const tap = track(purchaseUnlock(pkg));
+    await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS + 1_000);
+    expect(tap.value).toEqual({status: 'error', message: 'Timed out'}); // CONTROL
+    const r = track(restore());
+    await jest.advanceTimersByTimeAsync(STORE_CALL_TIMEOUT_MS * 2 + 1_000);
+
+    // Sin el plazo de la segunda pregunta: {status: 'error'}, sin tienda.
+    expect(r.value).toEqual({status: 'restored'});
+    expect(w.restoredAs).toEqual(['qdly']);
+    expect(w.charges).toEqual([]);
   });
 });
 
