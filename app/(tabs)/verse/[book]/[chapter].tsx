@@ -413,6 +413,9 @@ export default function VerseReadingScreen() {
   const [noteWriting, setNoteWriting] = useState<'save' | 'delete' | null>(
     null,
   );
+  // R9-890 — the new note being added right now (its verse's id) and a
+  // promise that settles once that save is over (see `saveNote`).
+  const newNoteAddRef = useRef<{id: string; over: Promise<void>} | null>(null);
   const [imageModalVisible, setImageModalVisible] = useState(false);
   const [crossRefsVisible, setCrossRefsVisible] = useState(false);
   const [crossRefsVerse, setCrossRefsVerse] = useState<number | null>(null);
@@ -1336,12 +1339,37 @@ export default function VerseReadingScreen() {
 
     haptics.tap();
 
+    // R9-890 — this save's mark while it adds a new note, and its settler.
+    let adding: {id: string; over: Promise<void>} | null = null;
+    let addingOver = () => {};
     try {
-      const existingNote = await bibleDB.getNoteForVerse(
+      // The id `addNote` gives the row is the verse's (R9-51).
+      const noteId = verseNoteId(
+        canonicalBookName(selectedVerseForNote.book),
+        selectedVerseForNote.chapter,
+        selectedVerseForNote.verse,
+      );
+      let existingNote = await bibleDB.getNoteForVerse(
         selectedVerseForNote.book,
         selectedVerseForNote.chapter,
         selectedVerseForNote.verse,
       );
+      // R9-890 — a new note by the path of the X: «Guardar», the X, the
+      // sheet again and «Guardar» during the wait read the table before the
+      // first add landed, and added again (refused by the key on a device:
+      // the second text was lost, with the error). With no row while a new
+      // note of this verse is being added, wait for that save and read
+      // again: the row it left is updated. Only then: saves are not queued
+      // in general (R9-868, S212: that put a write after the tombstone).
+      const inFlight = newNoteAddRef.current;
+      if (!existingNote && inFlight && inFlight.id === noteId) {
+        await inFlight.over;
+        existingNote = await bibleDB.getNoteForVerse(
+          selectedVerseForNote.book,
+          selectedVerseForNote.chapter,
+          selectedVerseForNote.verse,
+        );
+      }
 
       let savedNoteId: string | null = null;
       let savedNote: typeof existingNote = null;
@@ -1372,12 +1400,18 @@ export default function VerseReadingScreen() {
           version: selectedVerseForNote.version ?? null,
           verseEnd: selectedVerseForNote.verseEnd ?? null,
         };
+        // R9-890 — marked before the intention: a save of this verse that
+        // finds no row meanwhile waits until this one is over.
+        adding = {
+          id: noteId,
+          over: new Promise<void>(resolve => {
+            addingOver = resolve;
+          }),
+        };
+        newNoteAddRef.current = adding;
         // R9-205 — see `SyncEngine.intend`. The id `addNote` gives the row
         // is the verse's (R9-51), so it is known before the write.
-        await getSyncEngine()?.intend(
-          'notes',
-          verseNoteId(noteToAdd.book, noteToAdd.chapter, noteToAdd.verse),
-        );
+        await getSyncEngine()?.intend('notes', noteId);
         savedNoteId = await bibleDB.addNote(noteToAdd);
         savedNote = {id: savedNoteId, ...noteToAdd};
         // First-note / notes_50 used to unlock only on the NEXT reading event
@@ -1409,6 +1443,12 @@ export default function VerseReadingScreen() {
       toast.error(t.notes.saveError);
     } finally {
       releaseNoteSheet(hold);
+      // R9-890 — over (landed, its write queued, or failed): a save waiting
+      // on it reads the table again.
+      if (adding) {
+        if (newNoteAddRef.current === adding) newNoteAddRef.current = null;
+        addingOver();
+      }
     }
   }
 
