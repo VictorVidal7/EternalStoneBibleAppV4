@@ -769,8 +769,10 @@ describe('R9-905 — a copy with another created_at lands inside the gallery’s
     expect(out.saveError).toBe(false);
   });
 
-  // Guard (green with and without the fix): once the UPDATE ran before the
-  // copy was read, the copy (older than the edit) does not go in.
+  // Guard (green with and without the fix): the copy lands after the UPDATE
+  // and does go in (blue, created_at 4242, measured by revH); the echo of
+  // the edit itself then overwrites it, so store and cloud converge on the
+  // edit, as in the base.
   it('the copy 5 trips after Save: the created_at read, in both', async () => {
     const out = await saveThenCopy(5);
     expect(out.tienda).toMatch(/^amarillo nota=nota galería reloj=\d+$/);
