@@ -178,7 +178,11 @@ describe('R9-44 — why the reader must not recolour via addHighlight', () => {
     expect(update.sql).toContain('color = ?');
     expect(update.sql).not.toContain('note = ?');
     expect(update.sql).not.toContain('category = ?');
-    expect(update.sql).not.toContain('created_at');
+    // R9-905 — created_at is written, but with the row's own (1000).
+    const cols = update.sql
+      .replace(/^UPDATE highlights SET (.+) WHERE verse_id = \?$/, '$1')
+      .split(', ');
+    expect(update.params[cols.indexOf('created_at = ?')]).toBe(1000);
     // No INSERT OR REPLACE anywhere — that was the mechanism that wrote NULL
     // over both columns via the UNIQUE(verse_id) constraint.
     expect(sqls.some(s => s.sql.includes('INSERT OR REPLACE'))).toBe(false);

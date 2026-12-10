@@ -136,12 +136,18 @@ jest.mock('../src/lib/database', () => ({
         });
         return {changes: 1};
       }
-      if (s.startsWith('UPDATE highlights SET color = ?, updated_at = ?')) {
-        mockRowLog.push(`${String(p[2])}=${String(p[0])}`);
-        const row = mockHighlights.get(p[2] as string);
+      // R9-905 — `updateHighlight` writes the created_at it read, too.
+      if (
+        s.startsWith(
+          'UPDATE highlights SET color = ?, created_at = ?, updated_at = ?',
+        )
+      ) {
+        mockRowLog.push(`${String(p[3])}=${String(p[0])}`);
+        const row = mockHighlights.get(p[3] as string);
         if (row) {
           row.color = p[0] as string;
-          row.updated_at = p[1] as number;
+          row.created_at = p[1] as number;
+          row.updated_at = p[2] as number;
         }
         return {changes: row ? 1 : 0};
       }
