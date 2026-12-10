@@ -383,7 +383,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     primero, un revisor por carril y sus rondas; todos Opus `high`. **Cierran** `R9-905`, `R9-906`, `R9-907`,
     `R9-908` (el orden «retiro y después arranque»), `R9-909` y `R9-910`; `R9-911` EN PARTE; `R9-912` intentado dos
     veces y retirado (abierto; pregunta en la §8). Nuevos `R9-913` a `R9-916` (P3). **P1 + P2 = 2** (`R9-126`,
-    `R9-136`); 28 abiertos de 916. VALIDATE_216. **Merge: espera el OK de Victor.**
+    `R9-136`); 28 abiertos de 916. Validate verde sobre `07d4de08` (715 suites, 9076 pruebas, lint 0 errores y 93 avisos). **Merge: espera el OK de Victor.** **Sigue la 217** (`_scratch/S217-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
