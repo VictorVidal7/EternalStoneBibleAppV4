@@ -125,7 +125,8 @@ export class HighlightService {
    * alone", `null` (or `''` for the note) means "the user CLEARED it —
    * write NULL". R9-904 — but for the colour: one not passed is written
    * with the colour read in the step (see `updateInTurn`); the category
-   * and the note not passed are left alone. Before this distinction existed the caller had no way to
+   * and the note not passed are left alone. R9-905 — `created_at` is
+   * written too, always with the one read in the step. Before this distinction existed the caller had no way to
    * express a clear at all: the editor mapped an emptied field to
    * `undefined`, the `!== undefined` guard dropped it from the `SET`, and
    * removing a highlight's note was a complete no-op that still toasted
@@ -241,6 +242,11 @@ export class HighlightService {
       fields.push('color = ?');
       values.push(existing.color);
     }
+    // R9-905 — the same with the creation date: such a copy with another
+    // `created_at` left the store with the copy's and the cloud with the one
+    // read here (`saved` below carries it). The one read goes in the row too.
+    fields.push('created_at = ?');
+    values.push(existing.createdAt);
 
     fields.push('updated_at = ?');
     values.push(now);
