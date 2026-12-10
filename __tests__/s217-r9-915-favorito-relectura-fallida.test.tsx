@@ -161,6 +161,7 @@ import {
 import {setSyncEngine, type SyncEngine} from '../src/lib/sync';
 
 const getFavorites = bibleDB.getFavorites as jest.Mock;
+const queueWrite = jest.fn();
 
 let captured: FavoritesContextType | null = null;
 function Capture() {
@@ -264,8 +265,9 @@ beforeEach(() => {
   mockTrack.hold = false;
   mockTrack.release = [];
   getFavorites.mockClear();
+  queueWrite.mockReset();
   setSyncEngine({
-    queueWrite: jest.fn(),
+    queueWrite,
     queueDelete: jest.fn(),
     intend: jest.fn(async () => undefined),
   } as unknown as SyncEngine);
@@ -317,7 +319,7 @@ describe('R9-915 — the read again fails: the good read and the changes that cr
     expect(onScreen()).toEqual(inSqlite());
   });
 
-  it('two crossings, the third read fails: replays from the second good read', async () => {
+  it('two crossings, the third read fails: the favorite deleted meanwhile stays gone', async () => {
     await mountWithHeldRead([john316, john317]);
     await remoteUpsert('r1');
     mockRead.holdNext = true;
@@ -330,6 +332,59 @@ describe('R9-915 — the read again fails: the good read and the changes that cr
     expect(getFavorites).toHaveBeenCalledTimes(3);
     expect(onScreen()).toEqual(['John_3_16', 'Psalms_23_r1']);
     expect(onScreen()).toEqual(inSqlite());
+  });
+
+  it('a row written behind between the first and second read: replays from the second (last) good read', async () => {
+    await mountWithHeldRead([john316]);
+    mockRows.set(john317.id, {...john317});
+    await remoteUpsert('r1');
+    mockRead.holdNext = true;
+    await releaseRead();
+    await heldReadCalled();
+    await remoteUpsert('r2');
+    await releaseAndFailReadAgain();
+    expect(getFavorites).toHaveBeenCalledTimes(3);
+    expect(onScreen()).toEqual([
+      'John_3_16',
+      'John_3_17',
+      'Psalms_23_r1',
+      'Psalms_23_r2',
+    ]);
+    expect(onScreen()).toEqual(inSqlite());
+  });
+
+  it('a change already in the last good read is not replayed: a row deleted behind does not come back', async () => {
+    await mountWithHeldRead([john316]);
+    await remoteUpsert('r1');
+    // Deleted behind the provider before the second read (an import).
+    mockRows.delete('r1');
+    mockRead.holdNext = true;
+    await releaseRead();
+    await heldReadCalled();
+    await remoteUpsert('r2');
+    await releaseAndFailReadAgain();
+    expect(onScreen()).toEqual(['John_3_16', 'Psalms_23_r2']);
+    expect(onScreen()).toEqual(inSqlite());
+  });
+
+  it('after the fallback, an edit whose read for sync fails is still queued', async () => {
+    await mountWithHeldRead([john316]);
+    await remoteUpsert('r1');
+    await releaseAndFailReadAgain();
+    // `updateFavorite` then builds the payload from the list it keeps aside
+    // (`latestFavorites`): the fallback has to set it too.
+    queueWrite.mockClear();
+    (bibleDB.getFavoriteById as jest.Mock).mockRejectedValueOnce(
+      new Error('SQLITE_BUSY'),
+    );
+    await act(async () => {
+      await captured!.updateFavorite('fav_a', {tags: ['Paz']});
+    });
+    expect(queueWrite).toHaveBeenCalledWith(
+      'favorites',
+      'fav_a',
+      expect.objectContaining({tags: ['Paz']}),
+    );
   });
 
   it('changes cross the read that fails too: they are replayed as well', async () => {
