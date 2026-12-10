@@ -856,6 +856,13 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
 
+- **Decidido por Victor en la 218** (en el chat de la 218, 2026-12-10; fuente: `_scratch/S218-decisiones-victor.md`).
+  Manda sobre la entrada de `BUGS.md`.
+  1. **El merge y el push de `fix/s218-ola23`: sí** (AskUserQuestion al cierre, informado de que solo cambia el lector,
+     `[chapter].tsx` +17/−2, y de que tras una carga fallida el lector queda sin filas, también en un cambio de versión).
+  2. **Borrar `worktree-agent-ac7457733c9dfffd6`** (d6b de la 213; `R9-880` ya en `main` desde la 214): sí. La de
+     `R9-520` (`worktree-agent-abae27ed8830982c8`) se queda.
+
 - **Decidido por Victor en la 217** (en el chat de la 217, 2026-12-09; fuente: `_scratch/S217-decisiones-victor.md`).
   Manda sobre la entrada de `BUGS.md`.
   1. **`R9-913` y `R9-917`: aceptar como hueco** (AskUserQuestion, «Aceptar como hueco (Recommended)»): como
@@ -2081,7 +2088,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
-- **De la 218** (ver `detail/S218-ola23.md` §2). **Sin contestar.**
+- **De la 218** (ver `detail/S218-ola23.md` §2). **CONTESTADO en la 218:** el merge y el borrado de la rama de la 213 (§7).
   - **El merge y el push de `fix/s218-ola23`.** Producción: solo el lector, `[chapter].tsx` +17/−2 (`R9-918` y un
     comentario). Sync, dinero y `translations.ts` sin cambios.
   - **Decidido por el autor o el orquestador (reversible):** tras una carga fallida el lector queda sin filas
