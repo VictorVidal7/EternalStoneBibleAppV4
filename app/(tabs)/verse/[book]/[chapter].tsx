@@ -973,6 +973,14 @@ export default function VerseReadingScreen() {
   const loadIdRef = useRef(0);
   // The chapter (`book/chapter`) this screen last wrote to `reading_progress`.
   const progressWrittenForRef = useRef<string | null>(null);
+  // R9-928 — the latest arrival scroll; an older one's retries stop.
+  const arrivalScrollRef = useRef(0);
+  // R9-928 — the route the arrival effect below last saw.
+  const arrivalRouteRef = useRef<{
+    book: string;
+    chapter: string;
+    verse: string | undefined;
+  } | null>(null);
 
   useEffect(() => {
     loadChapter();
@@ -991,6 +999,22 @@ export default function VerseReadingScreen() {
     setCrossRefsVisible(false);
     setOriginalsVisible(false);
   }, [book, chapter, selectedVersion.id]);
+
+  // R9-928 — a new `?verse` in the chapter already open (a search result or
+  // a link pushed from another tab) does what the arrival in loadChapter
+  // does: jump to that verse and light it in Focus, without a reload. A new
+  // book or chapter is left to loadChapter, so it jumps only once.
+  useEffect(() => {
+    const prev = arrivalRouteRef.current;
+    arrivalRouteRef.current = {book, chapter, verse: highlightVerse};
+    if (!prev || prev.book !== book || prev.chapter !== chapter) return;
+    if (!highlightVerse || prev.verse === highlightVerse) return;
+    const verseNum = parseInt(highlightVerse);
+    if (Number.isNaN(verseNum)) return;
+    setArrivalFocusVerse(verseNum);
+    const loadId = loadIdRef.current;
+    scrollToArrivalVerse(verseNum, () => loadIdRef.current !== loadId);
+  }, [book, chapter, highlightVerse]);
 
   useEffect(() => {
     const currentChapterFavorites = favorites
@@ -1155,6 +1179,58 @@ export default function VerseReadingScreen() {
     };
   }, [progress, canonicalBook, achievementService, notifyAchievements]);
 
+  // Scroll to an arrival verse and pulse it (R9-928: shared by a chapter
+  // load and by a new `?verse` in the chapter already open). `superseded`
+  // says whether the load that asked for it is no longer current.
+  function scrollToArrivalVerse(verseNum: number, superseded: () => boolean) {
+    const mine = ++arrivalScrollRef.current;
+    let attempts = 0;
+    const tryScroll = () => {
+      // Another chapter loaded during the retries: its rows answer
+      // here, and this verse is not where the reader asked to go.
+      if (superseded()) return;
+      // R9-928 — a newer arrival (another verse tapped) took over.
+      if (arrivalScrollRef.current !== mine) return;
+      const offset = verseOffsetsRef.current.get(verseNum);
+      if (offset != null && scrollViewRef.current) {
+        scrollViewRef.current.scrollTo({
+          y: Math.max(offset - 120, 0),
+          animated: true,
+        });
+        // Arrival pulse (see `arrivalPulseAnim` above). The `scrollTo`
+        // above is itself animated and takes a couple hundred ms to
+        // settle, so starting the pulse's decay immediately (as a
+        // first attempt here did) finished the flash before the verse
+        // was even on screen for any real-distance jump. Instead: wait
+        // out roughly the scroll's settle time, then a short ramp-in
+        // (so the flash itself reads as a fade, not a hard on-edge)
+        // followed by a slightly longer fade-out. Skipped entirely
+        // under reduced motion — the static `isHighlighted` tint alone
+        // still marks the destination verse instantly.
+        if (!reduceMotion) {
+          arrivalPulseAnim.setValue(0);
+          Animated.sequence([
+            Animated.delay(220),
+            Animated.timing(arrivalPulseAnim, {
+              toValue: 1,
+              duration: 140,
+              useNativeDriver: true,
+            }),
+            Animated.timing(arrivalPulseAnim, {
+              toValue: 0,
+              duration: 340,
+              useNativeDriver: true,
+            }),
+          ]).start();
+        }
+      } else if (attempts < 10) {
+        attempts += 1;
+        setTimeout(tryScroll, 120);
+      }
+    };
+    setTimeout(tryScroll, 250);
+  }
+
   async function loadChapter() {
     const myLoadId = ++loadIdRef.current;
     // R9-918 — only the load still current touches the screen: a slow one
@@ -1276,49 +1352,7 @@ export default function VerseReadingScreen() {
                 // Best-effort — the arrival tint still works without the chip.
               });
           }
-          let attempts = 0;
-          const tryScroll = () => {
-            // Another chapter loaded during the retries: its rows answer
-            // here, and this verse is not where the reader asked to go.
-            if (superseded()) return;
-            const offset = verseOffsetsRef.current.get(verseNum);
-            if (offset != null && scrollViewRef.current) {
-              scrollViewRef.current.scrollTo({
-                y: Math.max(offset - 120, 0),
-                animated: true,
-              });
-              // Arrival pulse (see `arrivalPulseAnim` above). The `scrollTo`
-              // above is itself animated and takes a couple hundred ms to
-              // settle, so starting the pulse's decay immediately (as a
-              // first attempt here did) finished the flash before the verse
-              // was even on screen for any real-distance jump. Instead: wait
-              // out roughly the scroll's settle time, then a short ramp-in
-              // (so the flash itself reads as a fade, not a hard on-edge)
-              // followed by a slightly longer fade-out. Skipped entirely
-              // under reduced motion — the static `isHighlighted` tint alone
-              // still marks the destination verse instantly.
-              if (!reduceMotion) {
-                arrivalPulseAnim.setValue(0);
-                Animated.sequence([
-                  Animated.delay(220),
-                  Animated.timing(arrivalPulseAnim, {
-                    toValue: 1,
-                    duration: 140,
-                    useNativeDriver: true,
-                  }),
-                  Animated.timing(arrivalPulseAnim, {
-                    toValue: 0,
-                    duration: 340,
-                    useNativeDriver: true,
-                  }),
-                ]).start();
-              }
-            } else if (attempts < 10) {
-              attempts += 1;
-              setTimeout(tryScroll, 120);
-            }
-          };
-          setTimeout(tryScroll, 250);
+          scrollToArrivalVerse(verseNum, superseded);
         }
       }
     } catch (error) {
