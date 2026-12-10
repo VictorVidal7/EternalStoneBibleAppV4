@@ -910,7 +910,7 @@ R9-908	P3	autor d2c / sync, un borrado sellado pierde el sello cuando se une una
 R9-909	P3	autor d3 / lector, «Agregar a colección» con un guardado en vuelo pone el corazón sin guardar	arreglado	87fdd7c8	marca de su entrada: «✅ ARREGLADO en la sesión 216 (carril d3, Opus: `87fdd7c8`; merge `3f19b784`): «Agregar a colección» ya no hace `setFavoritedVerses`; el corazón sale d»
 R9-910	P3	autor d3 / lector, el borrado de nota que aterriza cierra la hoja reabierta	arreglado	1a92f189	marca de su entrada: «✅ ARREGLADO en la sesión 216 (carril d3, Opus: `1a92f189`, ronda 2 `668c8aa9`; merge `3f19b784`): `deleteNote` cierra la hoja solo si todavía la retie»
 R9-911	P3	autor d1 / sync, la escritura directa vieja sube sobre una copia más nueva	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
-R9-912	P3	autor d1 / sync, una copia entre before y el borrado deja fila y nube distintas	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-912	P3	autor d1 / sync, una copia entre before y el borrado deja fila y nube distintas	aceptado	sesión 216	marca de su entrada: «✅ ACEPTADO en la sesión 216 — Decidido por Victor (AskUserQuestion, «Aceptar como está (Recommended)», 2026-12-09): como `R9-893`, ventana rara y no s»
 R9-913	P3	revisor revS2 / sync, el resto de R9-908: otra cuenta arranca con la galería todavía en su turno	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-914	P3	autor d3 / lector, el gemelo de R9-909 por la barra	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-915	P3	revisor revF / favoritos, la relectura que falla tras un cruce remoto	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)

@@ -19795,9 +19795,12 @@ por-la-x.test.tsx` (9): sin el arreglo caen 6. Revisor revL (Opus): nada bloquea
     borrado»): borrar la fila local abrió R22, R23, R24 y R31, peores que la base (revS1). Ninguna entró. Un arreglo
     nunca-peor pide un DELETE condicional a la fila en `HighlightService` y los contextos de favoritos y tarjetas
     (otro carril); aun así quedan R25/R26 (copia más nueva durante el borrado). Evidencia:
-    `_scratch/S216-sondas/orq-912-*`, `revS1-fix2.patch.txt`, `revS1-casos-r2.ts.txt`. Decisión abierta para Victor
-    (`CONTINUAR.md` §8). Mismo hueco, medido e igual a la base: un borrado tras una edición del doc ya en cola (D08,
-    D10, D12, D14), V20 (stop/start antes de su turno) y V04.
+    `_scratch/S216-sondas/orq-912-*`, `revS1-fix2.patch.txt`, `revS1-casos-r2.ts.txt`. Mismo hueco, medido e igual
+    a la base: un borrado tras una edición del doc ya en cola (D08, D10, D12, D14), V20 (stop/start antes de su
+    turno) y V04.
+  - **✅ ACEPTADO en la sesión 216 — Decidido por Victor** (AskUserQuestion, «Aceptar como está (Recommended)»,
+    2026-12-09): como `R9-893`, ventana rara y no se suma más código a sync por un P3. Queda fijado como HUECO de la
+    base en `__tests__/s216-r9-912-borrado-con-copia-vieja.test.ts` (`d0dc554c`).
 
 - **`R9-913` (S216, revisor revS2 / sync, el resto de `R9-908`: otra cuenta arranca con la galería todavía en su turno
   — P3) — 🐛 un borrado espera al dueño y sella `null`; una edición de la galería se une; antes de que la galería se

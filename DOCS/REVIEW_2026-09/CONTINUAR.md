@@ -382,8 +382,8 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
 27. ~~**La 216: la ola 21**~~ Hecha (`detail/S216-ola21.md`; 2026-12-09): cinco carriles, todos autores que midieron
     primero, un revisor por carril y sus rondas; todos Opus `high`. **Cierran** `R9-905`, `R9-906`, `R9-907`,
     `R9-908` (el orden «retiro y después arranque»), `R9-909` y `R9-910`; `R9-911` EN PARTE; `R9-912` intentado dos
-    veces y retirado (abierto; pregunta en la §8). Nuevos `R9-913` a `R9-916` (P3). **P1 + P2 = 2** (`R9-126`,
-    `R9-136`); 28 abiertos de 916. Validate verde sobre `07d4de08` (715 suites, 9076 pruebas, lint 0 errores y 93 avisos). **Merge: espera el OK de Victor.** **Sigue la 217** (`_scratch/S217-PROMPT.md`).
+    veces y retirado, aceptado por Victor. Nuevos `R9-913` a `R9-916` (P3). **P1 + P2 = 2** (`R9-126`,
+    `R9-136`); 27 abiertos de 916. Validate verde sobre `07d4de08` (715 suites, 9076 pruebas, lint 0 errores y 93 avisos). En `main` con su OK (MERGE_216). **Sigue la 217** (`_scratch/S217-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -846,6 +846,14 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Decidido por Victor en la 216** (en el chat de la 216, 2026-12-09; fuente: `_scratch/S216-decisiones-victor.md`).
+  Manda sobre la entrada de `BUGS.md`.
+  1. **`R9-912`: aceptar como está** (AskUserQuestion, «Aceptar como está (Recommended)»): como `R9-893`, no se suma
+     más código a sync por un P3; queda como HUECO de la base. Los dos intentos de la 216, en
+     `_scratch/S216-sondas/orq-912-*`.
+  2. **El merge y el push de `fix/s216-ola21`: sí** (AskUserQuestion al cierre, informado de SyncEngine +98/−1 e
+     intents +29/−1).
 
 - **Decidido por Victor en la 215** (en el chat de la 215, 2026-12-09; fuente: `_scratch/S215-decisiones-victor.md`).
   Manda sobre la entrada de `BUGS.md`.
@@ -2055,18 +2063,15 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
-- **De la 216** (ver `detail/S216-ola21.md` §2).
-  - **El merge y el push de `fix/s216-ola21`:** esperan su OK. Producción: `SyncEngine.ts` +98/−1 (`R9-911`, ~87
+- **De la 216** (ver `detail/S216-ola21.md` §2). **CONTESTADO en la 216:** `R9-912`, aceptado, y el merge (§7).
+  - **El merge y el push de `fix/s216-ola21`:** sí (§7). Producción: `SyncEngine.ts` +98/−1 (`R9-911`, ~87
     con comentarios; `R9-906`, ~11), `intents.ts` +29/−1 (`R9-908`), el lector +33/−7, favoritos +24/−4 y
     subrayados +7/−1.
   - **Decidido por el orquestador (reversible):** `R9-912` sale de la ola (dos intentos: el primero hacía ganar a la
     copia sobre el borrado del usuario; el segundo, «gana el borrado», perdía escrituras del usuario durante el
     borrado de la fila); `R9-911` entra EN PARTE sin retener la entrada; en `R9-910` (P4) el «Guardar» tras el
     borrado lento deja B con el aviso; `R9-905`, gana el `created_at` leído; `R9-907` relee la carga sin tope.
-  - **Pregunta nueva (P3): `R9-912`.** ¿Aceptarlo como está (la base: fila con la copia, nube borrada, en una
-    ventana rara) o un arreglo entre carriles (un DELETE condicional a la fila en `HighlightService` y los contextos
-    de favoritos y tarjetas, más código en sync; aun así quedan R25/R26)? Recomendación del orquestador: aceptar,
-    como `R9-893`.
+  - **Pregunta nueva (P3): `R9-912`.** Contestada: aceptado (§7).
   - Siguen `R9-856`, `R9-858` y (b) y (c) de `R9-857`; `R9-840`, `R9-844` y `R9-832` (compra de prueba en el AVD).
 
 - **De la 215** (ver `detail/S215-ola20.md` §2). **CONTESTADO en la 215:** `R9-897`, aceptado, y el merge (§7).
