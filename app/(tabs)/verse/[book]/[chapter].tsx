@@ -1155,6 +1155,11 @@ export default function VerseReadingScreen() {
 
   async function loadChapter() {
     const myLoadId = ++loadIdRef.current;
+    // R9-918 — only the load still current touches the screen: a slow one
+    // overtaken by a later chapter or version landed its rows (and its
+    // reading progress) under the new route, or dropped its spinner.
+    const superseded = () => loadIdRef.current !== myLoadId;
+    let rowsSet = false;
     try {
       setLoading(true);
       setOriginalWordChip(null);
@@ -1185,6 +1190,7 @@ export default function VerseReadingScreen() {
         chapterNum,
         selectedVersion.id,
       );
+      if (superseded()) return;
       logger.info('Chapter loaded successfully', {
         component: 'VerseReadingScreen',
         action: 'loadChapter',
@@ -1211,6 +1217,7 @@ export default function VerseReadingScreen() {
       lastScrollYRef.current = 0;
       setVerses(chapterVerses);
       setVersesVersionId(selectedVersion.id);
+      rowsSet = true;
 
       // Update reading progress — once per chapter opened. A reload of the
       // SAME chapter (a version change: by hand, or restored from a backup,
@@ -1223,6 +1230,7 @@ export default function VerseReadingScreen() {
       ) {
         progressWrittenForRef.current = progressKey;
         await bibleDB.updateReadingProgress(book, chapterNum, 1);
+        if (superseded()) return;
       }
 
       // The side-by-side companion chapter is loaded by its own effect (which
@@ -1306,6 +1314,12 @@ export default function VerseReadingScreen() {
         book,
         chapter: chapterNum,
       });
+      if (superseded()) return;
+      // R9-918 — no rows of another chapter (or version) under this route:
+      // copying cited them as this one, and this chapter's hearts sat on
+      // them. The screen shows what an empty chapter shows (the header, no
+      // rows). A failed progress write keeps the rows this load already set.
+      if (!rowsSet) setVerses([]);
       setLoading(false);
     }
   }
