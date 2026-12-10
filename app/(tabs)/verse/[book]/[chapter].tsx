@@ -1167,6 +1167,11 @@ export default function VerseReadingScreen() {
       setOriginalWordChip(null);
       setOriginalWordChipDismissed(false);
       setOriginalWordPopoverOpen(false);
+      // S220 — the Focus arrival verse (#15) belongs to the chapter it was
+      // arrived at: this tab screen stays mounted across `router.replace`, so
+      // it lit verse N of every next chapter. This load sets it again below
+      // when the route asks for `?verse=N`.
+      setArrivalFocusVerse(null);
       logger.info('Loading chapter', {
         component: 'VerseReadingScreen',
         action: 'loadChapter',
