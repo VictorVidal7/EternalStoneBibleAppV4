@@ -175,8 +175,18 @@ export const FavoritesProvider: FC<{children: ReactNode}> = ({children}) => {
       typeof next === 'function' ? next(latestFavorites.current) : next;
     setFavoritesState(next);
   }).current;
+  // R9-915 — while a load is in flight, each change with its count, so a load
+  // whose read again fails can replay onto its last good read the changes
+  // that crossed it (see the catch of `loadFavorites`). `loadsApplied` counts
+  // the loads that set the list.
+  const loadsInFlight = useRef(0);
+  const changesDuringLoad = useRef<[number, SetStateAction<Favorite[]>][]>([]);
+  const loadsApplied = useRef(0);
   const setFavorites = useRef((next: SetStateAction<Favorite[]>) => {
     changeCount.current += 1;
+    if (loadsInFlight.current > 0) {
+      changesDuringLoad.current.push([changeCount.current, next]);
+    }
     applyFavorites(next);
   }).current;
   const [loading, setLoading] = useState(true);
@@ -353,6 +363,10 @@ export const FavoritesProvider: FC<{children: ReactNode}> = ({children}) => {
    * Carga los favoritos desde la base de datos
    */
   async function loadFavorites(): Promise<void> {
+    loadsInFlight.current += 1;
+    const appliedBefore = loadsApplied.current;
+    let good: Favorite[] | null = null;
+    let goodSeen = 0;
     try {
       await bibleDB.initialize();
       // R9-907 — a change applied while the read was in flight may be
@@ -363,7 +377,10 @@ export const FavoritesProvider: FC<{children: ReactNode}> = ({children}) => {
       do {
         seen = changeCount.current;
         data = await bibleDB.getFavorites();
+        good = data;
+        goodSeen = seen;
       } while (seen !== changeCount.current);
+      loadsApplied.current += 1;
       applyFavorites(data);
       setLoading(false);
 
@@ -375,7 +392,26 @@ export const FavoritesProvider: FC<{children: ReactNode}> = ({children}) => {
       logger.error('Error loading favorites', error as Error, {
         component: 'FavoritesContext',
       });
+      // R9-915 — a read again failed after a good read: the list it left
+      // lacked that read (a favorite with its row and no heart). The good
+      // read plus the changes that crossed it is the list. Sound because
+      // every `setFavorites` writes its row first and passes an updater that
+      // gives the same list applied twice (the add filters its id). Not if
+      // another load set the list meanwhile: its read may be newer.
+      if (good && loadsApplied.current === appliedBefore) {
+        let list: Favorite[] = good;
+        for (const [count, next] of changesDuringLoad.current) {
+          if (count > goodSeen) {
+            list = typeof next === 'function' ? next(list) : next;
+          }
+        }
+        loadsApplied.current += 1;
+        applyFavorites(list);
+      }
       setLoading(false);
+    } finally {
+      loadsInFlight.current -= 1;
+      if (loadsInFlight.current === 0) changesDuringLoad.current = [];
     }
   }
 
