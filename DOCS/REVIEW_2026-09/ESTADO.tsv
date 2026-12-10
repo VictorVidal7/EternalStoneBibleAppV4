@@ -921,3 +921,4 @@ R9-919	P3	autor d1 y revisor revL / lector, un libro que no existe en la ruta	ar
 R9-920	P3	autor d1 / lector, el salto de llegada a un versículo	arreglado	2330aefa	marca de su entrada: «✅ ARREGLADO en la sesión 219 (carril d1, Opus: `2330aefa`; ronda 2 del orquestador `b561ff9a`, solo prueba; merge `d529fc6e` en `fix/s219-ola24`): `if»
 R9-921	P3	autor d2a / importación de un respaldo, sin cuenta en sesión	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-922	P3	autor d2a / favoritos, dos cargas sin orden	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-923	P3	autor d2a / favoritos, una lápida de otro aparato sobre un favorito sin fila	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)

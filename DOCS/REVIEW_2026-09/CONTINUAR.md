@@ -395,8 +395,8 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     ~~**Sigue la 219**~~.
 30. ~~**La 219: la ola 24**~~ Hecha (`detail/S219-ola24.md`; 2026-12-10): un autor que arregló (d1) y dos que midieron
     sin arreglar (d2a, d2b), los tres Opus `high`; el revisor de d1 en Claude Duet (decisión de Victor 1, §7), con
-    una ronda del orquestador. **Cierran** `R9-919` y `R9-920` (nuevo). Nuevos abiertos `R9-921` y `R9-922` (P3).
-    **P1 + P2 = 2** (`R9-126`, `R9-136`); 25 abiertos de 922. Validate verde sobre `d251d9de` (721 suites, 9123 pruebas, lint 0 errores y 93 avisos). Merge y push: esperan el
+    una ronda del orquestador. **Cierran** `R9-919` y `R9-920` (nuevo). Nuevos abiertos `R9-921`, `R9-922` y `R9-923`
+    (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 26 abiertos de 923. Validate verde sobre `d251d9de` (721 suites, 9123 pruebas, lint 0 errores y 93 avisos). Merge y push: esperan el
     OK de Victor.
     **Sigue la 220** (`_scratch/S220-PROMPT.md`).
 
@@ -2110,8 +2110,8 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `R9-912`, `R9-913` y `R9-917` (no se suma código a sync por un P3).
   - **Claude Duet como revisor de las olas siguientes** (el crédito vence el 2027-01-08).
   - **Decidido por el autor o el orquestador (reversible):** «Libro no encontrado» sin botón de volver; `R9-920` se
-    numera y entra arreglado; `R9-922` queda para la 220 con el candidato de d2a; cinco «sin número» medidos como
-    «no es bug».
+    numera y entra arreglado; `R9-922` y `R9-923` quedan para la 220 con el candidato de d2a; cuatro «sin número» medidos
+    como «no es bug».
   - Siguen `R9-856`, `R9-858` y (b) y (c) de `R9-857`; `R9-840`, `R9-844` y `R9-832` (compra de prueba en el AVD).
 
 - **De la 218** (ver `detail/S218-ola23.md` §2). **CONTESTADO en la 218:** el merge y el borrado de la rama de la 213 (§7).

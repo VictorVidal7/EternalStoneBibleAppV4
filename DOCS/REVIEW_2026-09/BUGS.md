@@ -19948,7 +19948,7 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
 
 - **`R9-922` (S219, autor d2a / favoritos, dos cargas sin orden — P3) — 🐛 dos cargas de favoritos solapadas con una
   importación por medio: decide la que leyó antes, y Favoritos muestra la lista de antes de importar hasta la carga
-  siguiente.** MEDIDO en jest (d2a, `d2a-cargas.test.tsx.txt` M02, M06 y M11), igual en la base (`b0787b30`,
+  siguiente.** MEDIDO en jest (d2a, `d2a-cargas.test.tsx.txt` M02, M06 y M11; re-corrido por el orquestador), igual en la base (`b0787b30`,
   `019bf196`). Junta dos «sin número»: el F5b de revF en la 216 (el camino del éxito, sin fallos) y el H6 de revF en
   la 217 (la guarda del `catch` de `R9-915`, con una o dos relecturas fallando). Las dos necesitan que la lectura
   pedida antes de importar llegue después de las escrituras de la importación, y eso jest no lo decide: si
@@ -19956,7 +19956,18 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   importación). Nada se pierde en disco ni en la nube. Un candidato de d2a (~8 líneas en `loadFavorites`, «gana la
   carga que empezó más tarde») no entró: deja M01 a M12 como deben, 29 de favoritos verdes, y en 52 filas viejas 49
   iguales y 3 mejores; no cura F3.
-  - `src/contexts/FavoritesContext.tsx` (`loadFavorites`).
+  - `src/context/FavoritesContext.tsx` (`loadFavorites`).
+
+- **`R9-923` (S219, autor d2a / favoritos, una lápida de otro aparato sobre un favorito sin fila — P3) — 🐛 desde
+  `R9-906`, un favorito que la pantalla todavía muestra sin fila en SQLite ya no se va cuando llega la lápida de otro
+  aparato.** MEDIDO en jest (d2a, `d2a-lapida.test.tsx.txt` X1a a X1e, con el provider y el motor reales; re-corrido
+  por el orquestador). El fantasma sale de una carga vieja (`R9-922`, o F3: una lectura fallida tras importar); antes
+  de `R9-906` la lápida ajena llegaba a `applyRemoteDelete` y lo quitaba (con la cláusula de 906 desactivada, se va).
+  Ahora queda hasta la próxima carga (el foco de la pestaña lo cura, X1b). Si el usuario lo edita, ve «no se pudo
+  guardar» (`R9-867`) pero la pantalla muestra el cambio (X1c); si le quita el corazón, se va y sube una lápida de más
+  sobre un doc ya borrado: una escritura facturada extra (X1d). La fila, la cola y la nube quedan iguales con y sin
+  `R9-906`. El arreglo iría en el origen del fantasma (`loadFavorites`), no en el motor.
+  - `src/context/FavoritesContext.tsx` (`loadFavorites`); `src/lib/sync/SyncEngine.ts` (la guarda de `R9-906`).
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,
