@@ -489,6 +489,20 @@ describe('the arrival scroll of a load another one overtook', () => {
     r.unmount();
   });
 
+  it('Juan 3?verse=2 lands; Siguiente to Juan 4 before the first try: Juan 4 is not scrolled to verse 2', async () => {
+    mockParams.verse = '2';
+    const r = await mountReader();
+    // Siguiente at once, before the first try (250 ms after the landing).
+    delete mockParams.verse;
+    await goToChapter(r, 4);
+    expect(rows(r)).toEqual(chapterRows(4));
+    layOutRows(r);
+    scrollTo.mockClear();
+    await wait(600);
+    expect(scrollTo).not.toHaveBeenCalled();
+    r.unmount();
+  });
+
   it('control: Juan 3?verse=2, the version switch during the retries: the new load still scrolls to verse 2', async () => {
     mockParams.verse = '2';
     const r = await mountReader();
