@@ -402,7 +402,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     favoritos, d2 midió los «sin número») y un revisor Opus (revA); Claude Duet como autor de `R9-924`, para medir y
     para el borrador de Play (decisión de Victor 2, §7). **Cierra** `R9-924` (nuevo). `R9-922` y `R9-923`, aceptados
     como hueco (decisión de Victor 3). Nuevos abiertos `R9-925`, `R9-926` y `R9-927` (P3). **P1 + P2 = 2** (`R9-126`,
-    `R9-136`); 26 abiertos de 927. Validate: PENDIENTE_VALIDATE. Merge y push: esperan el OK de Victor.
+    `R9-136`); 26 abiertos de 927. Validate: verde (722 suites, 9129 pruebas; 93 avisos). Merge y push: esperan el OK de Victor.
     **Sigue la 221** (`_scratch/S221-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
