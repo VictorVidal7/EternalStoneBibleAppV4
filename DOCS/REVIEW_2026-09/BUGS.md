@@ -19809,6 +19809,16 @@ por-la-x.test.tsx` (9): sin el arreglo caen 6. Revisor revL (Opus): nada bloquea
   base. `R9-908` cubre solo el orden «retiro y después arranque»; una prueba de `s216-r9-908` fija este orden, y
   cerrarlo la da vuelta. También igual a la base: dos ediciones unidas y retiradas no devuelven el sello.
   - `src/lib/sync/intents.ts` (`keepFor`, `withdraw`).
+  - **Sesión 217: intentado y no entró; sigue abierto** (carril d1, Opus; solo prueba `531a988e`, ronda 2
+    `4a8cdddb`; merge `b95c7e5f` en `fix/s217-ola22`). El candidato (10 líneas en `keepFor`,
+    `_scratch/S217-sondas/d1-913-candidato.patch.txt`) cerraba X1 (este orden) y X7, pero abría X13 y X14, peores
+    que la base (la copia más nueva de la cuenta B subía a la nube de A al volver A en el mismo proceso y morir).
+    Por la lección de `R9-912` no hubo segunda ronda. `__tests__/s217-r9-913-galeria-en-su-turno-hueco.test.ts` lo
+    fija como HUECO de la base (nube N2; verde junto a `s216-r9-908`, cae con el candidato). Revisor revS1: nada
+    bloquea; encontró una variante solo en `intents.ts` (V1 = candidato + V0, que cambia el join de `add`) que lo
+    cierra sin abrir X13/X14, ninguna fila peor en 39 filas y el barrido d4; cambia `add` (`R9-895`): pregunta para
+    Victor en `CONTINUAR.md` §8 (`_scratch/S217-sondas/revS1-v0.patch.txt`, `revS1-v1.patch.txt`). Sigue igual a la
+    base: dos ediciones unidas y retiradas no devuelven el sello (X11). Detalle: `detail/S217-ola22.md`.
 
 - **`R9-914` (S216, autor d3 / lector, el gemelo de `R9-909` por la barra — P3) — 🐛 con el guardado del favorito en
   vuelo, «Agregar a favoritos» de la barra otra vez hace `setFavoritedVerses` aunque el provider salteó el alta; si
@@ -19816,12 +19826,30 @@ por-la-x.test.tsx` (9): sin el arreglo caen 6. Revisor revL (Opus): nada bloquea
   favorito (sonda D).** MEDIDO en jest (d3), vivo en `fix/s216-ola21`. Arreglarlo (la misma línea en
   `handleFavoriteSelected`) deja sin entrada al caso del corazón de `R9-900`: hay que reubicarlo.
   - `app/(tabs)/verse/[book]/[chapter].tsx` (`handleFavoriteSelected`, `handleToggleSingleFavorite`).
+  - **✅ ARREGLADO en la sesión 217** (carril d3, Opus: `870254d9`, ronda 2 `156fc3ad`; merge `827538e2` en
+    `fix/s217-ola22`): «Agregar a favoritos» de la barra ya no hace `setFavoritedVerses` (el corazón sale del efecto
+    sobre `favorites`, como `R9-909`), y el corazón sin favorito detrás ya no guarda nada (antes guardaba uno con el
+    rótulo «Quitar de favoritos»; decisión del autor, reversible, revisada). El corazón fantasma seguía alcanzable
+    sin la barra (camino H: la carga de un capítulo falla y quedan las filas del anterior, `R9-918`). El caso del
+    corazón de `s215-r9-900` se retiró: su camino ya no existe; la limpieza de `addFavoriteFromReader` sigue cubierta
+    (M1, M3, P1, P2 de la 215 y L-a a L-d de revL caen). `__tests__/s217-r9-914-corazon-de-la-barra.test.tsx` (6).
+    Revisor revL: nada bloquea; ningún corazón sobre un favorito real deja de encontrarse (libros localizados,
+    formato del id). Detalle: `detail/S217-ola22.md`.
 
 - **`R9-915` (S216, revisor revF / favoritos, la relectura que falla tras un cruce remoto — P3) — 🐛 la carga inicial
   lee bien, un cambio remoto la cruza y la relectura de `R9-907` falla: queda en pantalla solo lo del cambio remoto
   (`fav_a` tiene fila y no corazón).** MEDIDO en jest (revF, F6). La base perdía el cambio remoto en su lugar (no es
   peor; cambia qué se pierde). Raro: exige una relectura que falle. Sin arreglo barato nunca peor (d5).
   - `src/context/FavoritesContext.tsx` (`loadFavorites`).
+  - **✅ ARREGLADO en la sesión 217** (carril d4, Opus: `686cc0c8`, pruebas `a0de7e4b` y ronda 2 `3b638bec`; merge
+    `dea8760e`): si la relectura de `R9-907` falla tras una lectura buena, se pone esa lectura más los cambios que la
+    cruzaron (registrados en el envoltorio `setFavorites` solo mientras hay una carga en vuelo), salvo que otra carga
+    ya haya puesto la lista. Más ancho que F6: en 15 escenas medidas (G1 a G15) la lista queda igual a las filas; la
+    base perdía un favorito o dejaba un fantasma en 10. Poner solo la lectura buena (C1) dejaba fantasmas y quedó
+    descartado. `__tests__/s217-r9-915-favorito-relectura-fallida.test.tsx` (15). Revisor revF: nada bloquea; pidió
+    fijar «la última lectura buena» y el filtro por número (H7, H8) y `latestFavorites` (ronda 2). Igual a la base:
+    dos cargas retenidas con una importación por detrás y las dos relecturas fallando (H6). Por lectura: con una
+    lectura colgada para siempre el registro crece (la base ya quedaba en `loading`).
 
 - **`R9-916` (S216, autor d2 / sync, una lápida propia vieja en cola y una ajena más nueva se llevan un color tocado
   — P3) — 🐛 sin red queda en cola la lápida propia vieja; llega la lápida de otro aparato, más nueva; un color
@@ -19829,6 +19857,33 @@ por-la-x.test.tsx` (9): sin el arreglo caen 6. Revisor revL (Opus): nada bloquea
   escritura propia del doc en cola). También igual a la base: con el borrado propio esperando al dueño y una lápida
   ajena más nueva, la lápida propia vieja sube encima (solo cambia el reloj de la lápida en la nube).
   - `src/lib/sync/SyncEngine.ts` (`applyRemoteChangeNow`).
+  - **✅ ARREGLADO en la sesión 217** (carril d2, Opus: `d8cacc86`, ronda 2 `997508a7`; merge `b934b6ba`): en
+    `applyRemoteChangeNow`, tras la guarda de `R9-906`, una lápida de otro aparato sin fila local, con una LÁPIDA
+    propia del doc en cola, la cola leída y la intención del doc sin fila (o ninguna), ya no llama al DELETE del
+    adaptador: saca la lápida propia si es más vieja (`dropQueuedOlderThan`) en el mismo turno y queda asentada. El
+    color tocado en la ventana queda aquí y en la nube. Nunca peor en 2869 filas (21 campos mejoran, 0 peores) y el
+    barrido de d4/revS4 (1152 celdas, 0 MAL). `__tests__/s217-r9-916-lapida-propia-en-cola-y-ajena.test.ts` (11).
+    Revisor revS2: nada bloquea (favoritos con el provider real, `stop`/`start`, relojes empatados). Siguen igual a
+    la base: un verde ya encolado antes de la ajena más nueva se borra (LWW), y con el borrado propio esperando al
+    dueño la lápida propia vieja sube encima (solo el reloj de la lápida; otra función, `enqueue`).
+
+- **`R9-917` (S217, autor d1 y revisor revS1 / sync, la copia de otra cuenta sube a la nube al volver sin reiniciar —
+  P3) — 🐛 una escritura de A queda sellada y conservada (espera del dueño o rescate); se entra con B, que trae una
+  copia más nueva del mismo doc; se vuelve a A sin reiniciar y una edición de A se une a esa intención: el join le
+  quita `kept` y guarda el `before` viejo; el proceso muere: la fila local (la copia de B) sube a `users/A/...`.**
+  MEDIDO en jest (d1 X0 y X18; revS1 R0, R2, R3, R6, R7, R12 a R14), igual en la base. Exige el mismo id de doc en
+  las dos cuentas (subrayados: `verseId`) y la copia de B más nueva; sin fallos de disco ni galería, la muerte tiene
+  que caer en milisegundos. Pariente de `R9-881` (aceptado P3 por Victor en la 212). La variante V0 de revS1 (solo
+  `add`) lo cierra sin filas peores; cambia `R9-895`: pregunta en `CONTINUAR.md` §8.
+  - `src/lib/sync/intents.ts` (`add`, el join sobre una intención `kept`).
+
+- **`R9-918` (S217, autor d3 / lector, la carga fallida de un capítulo deja las filas del anterior — P3) — 🐛 al pasar
+  de un capítulo a otro, si la carga del nuevo falla, la pantalla sigue mostrando los versículos del capítulo
+  anterior bajo la ruta nueva; los corazones salen en filas que no son favoritas.** MEDIDO en jest (d3, camino H),
+  igual en la base. El `catch` de `loadChapter` no limpia `verses`. Desde `R9-914` tocar ese corazón no hace nada,
+  pero se sigue viendo. Por lectura: `setVerses` no mira `loadIdRef`; una carga vieja que aterrice tarde daría lo
+  mismo.
+  - `app/(tabs)/verse/[book]/[chapter].tsx` (`loadChapter`).
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,

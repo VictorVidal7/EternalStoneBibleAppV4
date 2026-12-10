@@ -383,7 +383,12 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     primero, un revisor por carril y sus rondas; todos Opus `high`. **Cierran** `R9-905`, `R9-906`, `R9-907`,
     `R9-908` (el orden «retiro y después arranque»), `R9-909` y `R9-910`; `R9-911` EN PARTE; `R9-912` intentado dos
     veces y retirado, aceptado por Victor. Nuevos `R9-913` a `R9-916` (P3). **P1 + P2 = 2** (`R9-126`,
-    `R9-136`); 27 abiertos de 916. Validate verde sobre `07d4de08` (715 suites, 9076 pruebas, lint 0 errores y 93 avisos). En `main` con su OK (`bdfad020`, CI verde, run `48464220157`: 358 + 357 suites, 4377 + 4699 pruebas y 1 omitida). **Sigue la 217** (`_scratch/S217-PROMPT.md`).
+    `R9-136`); 27 abiertos de 916. Validate verde sobre `07d4de08` (715 suites, 9076 pruebas, lint 0 errores y 93 avisos). En `main` con su OK (`bdfad020`, CI verde, run `48464220157`: 358 + 357 suites, 4377 + 4699 pruebas y 1 omitida). ~~**Sigue la 217**~~.
+28. ~~**La 217: la ola 22**~~ Hecha (`detail/S217-ola22.md`; 2026-12-09): cuatro carriles, todos autores que midieron
+    primero, un revisor por carril y sus rondas; todos Opus `high`. **Cierran** `R9-914`, `R9-915` y `R9-916`;
+    `R9-913` intentado y no entró (HUECO de la base; la variante V1 de revS1, pregunta en la §8). Nuevos `R9-917` y
+    `R9-918` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 26 abiertos de 918. Validate: PENDIENTE_VALIDATE.
+    Merge y push: esperan el OK de Victor. **Sigue la 218** (`_scratch/S218-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -2062,6 +2067,20 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **De la 217** (ver `detail/S217-ola22.md` §2). **Sin contestar.**
+  - **El merge y el push de `fix/s217-ola22`.** Producción: `SyncEngine.ts` +29 (`R9-916`, solo
+    `applyRemoteChangeNow`), `FavoritesContext.tsx` +36 (`R9-915`), el lector +12/−12 (`R9-914`). `intents.ts` sin
+    cambios.
+  - **Decidido por el orquestador (reversible):** `R9-913` no entra (el candidato abría X13 y X14, peores que la
+    base; lección de `R9-912`) y queda como HUECO de la base; `R9-917` se numera P3 (como `R9-881`); en `R9-914`
+    el corazón sin favorito ya no guarda nada y el caso del corazón de `s215-r9-900` se retira; `R9-915` entra con
+    ≈20 líneas (nunca peor, revF lo juzgó proporcionado).
+  - **Pregunta nueva (P3): `R9-913` y `R9-917`.** ¿Se aceptan como HUECO de la base (como `R9-912` y `R9-881`), o
+    entra en una ola la variante V1 de revS1 (V0 cambia el join de `add` sobre una intención `kept`, `R9-895`;
+    cierra los dos, ninguna fila peor en 39 filas y el barrido d4; tumba por forma `s212-r9-865` y `s215-r9-895`
+    N1c, y los dos HUECOS)? Parches: `_scratch/S217-sondas/revS1-v0.patch.txt`, `revS1-v1.patch.txt`.
+  - Siguen `R9-856`, `R9-858` y (b) y (c) de `R9-857`; `R9-840`, `R9-844` y `R9-832` (compra de prueba en el AVD).
 
 - **De la 216** (ver `detail/S216-ola21.md` §2). **CONTESTADO en la 216:** `R9-912`, aceptado, y el merge (§7).
   - **El merge y el push de `fix/s216-ola21`:** sí (§7); en `main` como `bdfad020`, CI verde (run `48464220157`). Producción: `SyncEngine.ts` +98/−1 (`R9-911`, ~87

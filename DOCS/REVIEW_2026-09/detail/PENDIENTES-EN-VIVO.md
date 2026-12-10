@@ -581,6 +581,19 @@ aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero el d
   - **Licencias (`R9-753`, si Victor elige A o B):** que el APK release lleve los dos módulos (build nativo).
     (Victor eligió la C en la 200: ver abajo.)
 
+## De la sesión 217 (la ola 22)
+
+Detalle: `detail/S217-ola22.md` §2. En el aparato falta:
+
+- **`R9-916`:** con dos aparatos, borrar un subrayado sin red en uno y también en el otro; en el primero, tocar un
+  color justo cuando baja la lápida ajena: el color tiene que quedar aquí y en la nube.
+- **`R9-914`:** el corazón aparece cuando aterriza el alta, no al tocar «Agregar a favoritos» de la barra; con la
+  carga de un capítulo fallida (`R9-918`), tocar el corazón solo vibra y no guarda.
+- **`R9-915`:** si expo-sqlite puede fallar una lectura de favoritos justo después de otra buena en la misma
+  conexión.
+- **`R9-913`:** borrar un subrayado con la sesión esperando al dueño, abrir la galería sobre él, cambiar de cuenta
+  antes de que la galería termine, matar la app y volver a A (queda como la base: el borrado se pierde).
+
 ## De la sesión 216 (la ola 21)
 
 Detalle: `detail/S216-ola21.md` §2. En el aparato falta:
