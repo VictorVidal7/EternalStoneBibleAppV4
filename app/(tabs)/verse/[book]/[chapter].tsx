@@ -1322,8 +1322,11 @@ export default function VerseReadingScreen() {
   // write ends (done or failed) and when the X or the back close the sheet.
   // A write that lands lets go only its OWN hold (rev1, S213 H1): a save
   // tapped in the sheet opened again keeps holding it. A save that lands
-  // closes the sheet only while it still holds it (R9-901, S215); so does a
-  // delete that lands (R9-910, S216). Left open on purpose (the orchestrator):
+  // closes the sheet only while it still holds it (R9-901, S215). A delete
+  // that lands closes it while it still holds it, and also a sheet opened
+  // again on the note deleted, held by nothing and left untouched (it shows
+  // a note that is gone); a draft there stays (R9-910, S216). Left open on
+  // purpose (the orchestrator):
   // «Borrar», the X, the sheet again and «Guardar» runs, and shows the save
   // error of the missing row; it says so, it is not lost with no word.
   function holdNoteSheet(kind: 'save' | 'delete'): object | null {
