@@ -2585,9 +2585,12 @@ export default function VerseReadingScreen() {
       verse.chapter,
       verse.verse,
     );
+    // R9-909 — the heart beside the verse comes from the favorites list (the
+    // effect on `favorites`), not from here: with the verse's save still in
+    // flight the provider skips this one and resolves, and a heart set here
+    // stayed after that save failed («Quitar de favoritos» on no favorite).
     if (!favorites.some(f => f.verseId === verseId)) {
       if (!(await addFavoriteFromReader(verse))) return;
-      setFavoritedVerses(prev => new Set(prev).add(firstNum));
     }
 
     setCollectionVerseId(verseId);
