@@ -581,6 +581,23 @@ aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero el d
   - **Licencias (`R9-753`, si Victor elige A o B):** que el APK release lleve los dos módulos (build nativo).
     (Victor eligió la C en la 200: ver abajo.)
 
+## De la sesión 216 (la ola 21)
+
+Detalle: `detail/S216-ola21.md` §2. En el aparato falta:
+
+- **`R9-906`:** con dos aparatos, borrar un subrayado en uno y tocar un color en el mismo versículo del otro justo
+  cuando baja la lápida: tiene que quedar el color.
+- **`R9-908`:** en la galería, guardar sobre un subrayado borrado con la sesión esperando al dueño, cambiar de cuenta
+  y matar la app: al volver, el borrado tiene que subir.
+- **`R9-911`:** si la lectura SQLite de la fila vuelve antes del push con un flush en vuelo; el estado «esperando al
+  servidor» (sin medir).
+- **`R9-909`:** el corazón aparece cuando aterriza el alta, no al tocar «Agregar a colección».
+- **`R9-910`:** el toast «Nota eliminada» sobre una hoja que sigue abierta con su borrador; el teclado y el foco de la
+  hoja reabierta cuando aterriza el borrado.
+- **`R9-907`:** si expo-sqlite deja que una lectura emitida antes del DELETE termine después; cuánto dura el blanco
+  de `loading` durante el primer pull.
+- **`R9-905`:** cuántas idas hay de verdad entre la lectura del paso de la galería y el UPDATE.
+
 ## De la sesión 215 (la ola 20)
 
 Detalle: `detail/S215-ola20.md` §2. En el aparato falta:

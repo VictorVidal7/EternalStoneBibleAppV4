@@ -378,7 +378,12 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     por Victor `R9-897`. Nuevos `R9-903` y `R9-904` (arreglados) y `R9-905` a `R9-912` (P3). **P1 + P2 = 2**
     (`R9-126`, `R9-136`); 30 abiertos de 912. Validate verde sobre `d0c0bf7b` (707 suites, 9000
     pruebas, lint 0 errores y 93 avisos). En `main` con su OK (`3dc17b82`, CI verde, run `48435743299`).
-    **Sigue la 216** (`_scratch/S216-PROMPT.md`).
+    ~~**Sigue la 216**~~.
+27. ~~**La 216: la ola 21**~~ Hecha (`detail/S216-ola21.md`; 2026-12-09): cinco carriles, todos autores que midieron
+    primero, un revisor por carril y sus rondas; todos Opus `high`. **Cierran** `R9-905`, `R9-906`, `R9-907`,
+    `R9-908` (el orden «retiro y después arranque»), `R9-909` y `R9-910`; `R9-911` EN PARTE; `R9-912` intentado dos
+    veces y retirado (abierto; pregunta en la §8). Nuevos `R9-913` a `R9-916` (P3). **P1 + P2 = 2** (`R9-126`,
+    `R9-136`); 28 abiertos de 916. VALIDATE_216. **Merge: espera el OK de Victor.**
 
 Lo de abajo es el registro de antes.
 
@@ -2049,6 +2054,20 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **De la 216** (ver `detail/S216-ola21.md` §2).
+  - **El merge y el push de `fix/s216-ola21`:** esperan su OK. Producción: `SyncEngine.ts` +98/−1 (`R9-911`, ~87
+    con comentarios; `R9-906`, ~11), `intents.ts` +29/−1 (`R9-908`), el lector +33/−7, favoritos +24/−4 y
+    subrayados +7/−1.
+  - **Decidido por el orquestador (reversible):** `R9-912` sale de la ola (dos intentos: el primero hacía ganar a la
+    copia sobre el borrado del usuario; el segundo, «gana el borrado», perdía escrituras del usuario durante el
+    borrado de la fila); `R9-911` entra EN PARTE sin retener la entrada; en `R9-910` (P4) el «Guardar» tras el
+    borrado lento deja B con el aviso; `R9-905`, gana el `created_at` leído; `R9-907` relee la carga sin tope.
+  - **Pregunta nueva (P3): `R9-912`.** ¿Aceptarlo como está (la base: fila con la copia, nube borrada, en una
+    ventana rara) o un arreglo entre carriles (un DELETE condicional a la fila en `HighlightService` y los contextos
+    de favoritos y tarjetas, más código en sync; aun así quedan R25/R26)? Recomendación del orquestador: aceptar,
+    como `R9-893`.
+  - Siguen `R9-856`, `R9-858` y (b) y (c) de `R9-857`; `R9-840`, `R9-844` y `R9-832` (compra de prueba en el AVD).
 
 - **De la 215** (ver `detail/S215-ola20.md` §2). **CONTESTADO en la 215:** `R9-897`, aceptado, y el merge (§7).
   - **El merge y el push de `fix/s215-ola20`:** sí (§7); en `main` como `3dc17b82`, CI verde (run `48435743299`).

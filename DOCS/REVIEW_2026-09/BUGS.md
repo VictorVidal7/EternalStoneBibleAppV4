@@ -19698,6 +19698,13 @@ por-la-x.test.tsx` (9): sin el arreglo caen 6. Revisor revL (Opus): nada bloquea
   `created_at` de la copia y en la nube el leído.** MEDIDO en jest (revH, sonda A), igual en la base. Solo la fecha de
   creación; color, nota, categoría y reloj coinciden.
   - `src/lib/highlights/HighlightService.ts` (`updateInTurn`).
+  - **✅ ARREGLADO en la sesión 216** (carril d4, Opus: `e76d0ba0`, ronda 2 `eebe6681`; merge `62a0ab90` en
+    `fix/s216-ola21`): `updateInTurn` escribe siempre `created_at` = el leído en el paso, también con color; fila y
+    nube quedan iguales (la edición de la galería gana el doc entero, como `R9-904`). Una copia vieja que entra tras
+    el UPDATE la pisa el eco de la propia edición (converge, igual que la base). Cambia la forma del UPDATE con solo
+    color (`color = ?, created_at = ?, updated_at = ?`): mocks de `s207-r9-205` y `s211-r9-843` y la aserción de
+    `R9-44` en `highlightServiceTriState`. `__tests__/s216-r9-905-galeria-copia-fecha-de-creacion.test.tsx` (5).
+    Revisor revH: nada bloquea. Detalle: `detail/S216-ola21.md`.
 
 - **`R9-906` (S215, autor d4b / sync, la lápida de otro aparato sin fila local se lleva un color tocado en la ventana
   — P3) — 🐛 llega una lápida de otro aparato y no hay fila local; un color tocado en esa ventana cae antes del DELETE
@@ -19705,12 +19712,26 @@ por-la-x.test.tsx` (9): sin el arreglo caen 6. Revisor revL (Opus): nada bloquea
   reiniciar.** MEDIDO en jest (d4b, caso C2-fila), igual en la base. Si el color ya estaba encolado antes del DELETE,
   converge. Ensanchar la guarda de `R9-903` a lápidas ajenas no sirve tal cual (sube la lápida propia vieja).
   - `src/lib/sync/SyncEngine.ts` (`applyRemoteChangeNow`).
+  - **✅ ARREGLADO en la sesión 216** (carril d2, Opus: `b12dfe37`, ronda 2 `d87e2853`; merge `e0c5f0d7`): la
+    guarda de `R9-903` tampoco aplica una lápida de otro aparato sin fila local si la cola está leída, no hay
+    escritura propia del doc en cola y la intención del doc, si existe, se hizo sin fila (`before` null). C2-fila
+    queda verde aquí y en la nube; barrido de d4/revS4 idéntico a la base. Un control de `R9-103` en
+    `SyncEngine.test.ts` siembra la fila. `__tests__/s216-r9-906-lapida-ajena-sin-fila.test.ts` (9). Revisor revS2:
+    nada bloquea (pidió Y1, Y4, N5 y el comentario: ronda 2).
 
 - **`R9-907` (S215, revisor revS4 / favoritos, corazón fantasma con una carga en vuelo durante `removeFavorite` — P3)
   — 🐛 si `loadFavorites` o `refreshFavorites` está en vuelo durante `removeFavorite`, queda en pantalla el corazón
   de un favorito ya quitado.** Por lectura (revS4), previo. El DELETE del eco propio lo curaba solo en la ventana rara
   de `R9-903`; con esa guarda ya no. Solo pantalla.
   - `src/context/FavoritesContext.tsx` (~:318, ~:347-351, ~:460-461).
+  - **✅ ARREGLADO en la sesión 216** (carril d5, Opus: `e395be29`, ronda 2 `b0787b30`; merge `f3e69660`):
+    MEDIDO vivo y más ancho que la entrada (no solo pantalla: un alta durante la carga perdía el corazón y un segundo
+    toque duplicaba fila y `queueWrite`; una edición durante el refresh volvía a las etiquetas viejas). Un contador
+    de cambios sube dentro de `setFavorites`; `loadFavorites` relee mientras un cambio cruce su lectura (escribe por
+    `applyFavorites`, sin subir el contador); el alta quita su id antes de ponerlo primero (revF: la relectura
+    agravaba el id duplicado tras `await trackBookmark()`, que también cierra en la base). Costo: una ráfaga remota
+    en el arranque deja Favoritos en `loading` mientras dure. `__tests__/s216-r9-907-favorito-carga-en-vuelo.test.tsx`
+    (12). Revisor revF. El resto F6 es `R9-915`.
 
 - **`R9-908` (S215, autor d2c / sync, un borrado sellado pierde el sello cuando se une una edición de la galería que
   rechaza — P3) — 🐛 un borrado espera al dueño y sella `null`; una edición de la galería se une y rechaza: el join le
@@ -19718,6 +19739,12 @@ por-la-x.test.tsx` (9): sin el arreglo caen 6. Revisor revL (Opus): nada bloquea
   y el proceso muere antes de la cola, al volver A el borrado se pierde (nube N2).** MEDIDO en jest (d2c, sonda
   D2C-NULO), igual en la base. Arreglo posible: que `withdraw` devuelva el sello que quitó su join.
   - `src/lib/sync/intents.ts` (`add`, `withdraw`).
+  - **✅ ARREGLADO en la sesión 216, para el orden «retiro y después arranca otra cuenta»** (carril d2, Opus:
+    `ef0fe968`; merge `e0c5f0d7`): `IntentLog.add` anota el sello `null` que quitó el join de una edición
+    (`dropped`, en memoria); `withdraw` lo devuelve y escribe la lista si la intención sigue siendo la de ese join,
+    nadie la selló y queda escritura fuera de la cola; `rebase` lo mueve. D2C-NULO «retirada» pasa de N2 a la
+    lápida en la nube. `__tests__/s216-r9-908-retiro-devuelve-el-sello.test.ts` (9). Revisor revS2: nada bloquea. El
+    orden inverso (otra cuenta arranca con la galería todavía en su turno) es `R9-913`.
 
 - **`R9-909` (S215, autor d3 / lector, «Agregar a colección» con un guardado en vuelo pone el corazón sin guardar —
   P3) — 🐛 con un guardado del favorito en vuelo, «Agregar a colección» hace `setFavoritedVerses` sin guardar; si el
@@ -19725,12 +19752,23 @@ por-la-x.test.tsx` (9): sin el arreglo caen 6. Revisor revL (Opus): nada bloquea
   `_scratch/S215-sondas/d3-900-corazon.out.txt`), previo. Arreglarlo le quita al caso del corazón de `R9-900` su única
   entrada.
   - `app/(tabs)/verse/[book]/[chapter].tsx`.
+  - **✅ ARREGLADO en la sesión 216** (carril d3, Opus: `87fdd7c8`; merge `3f19b784`): «Agregar a colección» ya no
+    hace `setFavoritedVerses`; el corazón sale del efecto sobre `favorites`. El caso del corazón de `R9-900` cambia de
+    entrada («Agregar a favoritos» dos veces con el guardado en vuelo) y sigue cayendo con sus mutaciones.
+    `__tests__/s216-r9-909-corazon-sin-guardar.test.tsx` (5). Revisor revL: nada bloquea. El gemelo de la barra es
+    `R9-914`.
 
 - **`R9-910` (S215, autor d3 / lector, el borrado de nota que aterriza cierra la hoja reabierta — P3) — 🐛 «Borrar»
   lento, la X, reabrir la hoja y escribir B: cuando el borrado aterriza, cierra la hoja reabierta y B se pierde sin
   aviso.** MEDIDO en jest (d3, `_scratch/S215-sondas/d3-901-borrado-base.out.txt` y `-fix`), previo. Es el camino de la
   X que el orquestador dejó igual en la 213; el pariente del guardado es `R9-901`.
   - `app/(tabs)/verse/[book]/[chapter].tsx` (`removeNote`, el cierre al aterrizar).
+  - **✅ ARREGLADO en la sesión 216** (carril d3, Opus: `1a92f189`, ronda 2 `668c8aa9`; merge `3f19b784`):
+    `deleteNote` cierra la hoja solo si todavía la retiene, o si es la reabierta sobre la nota borrada sin tocar y
+    sin retención; con un borrador, el borrador queda y la hoja suelta la fila. «Borrar» lento, X, reabrir,
+    «Guardar» B: B queda con el aviso y un segundo «Guardar» la agrega (decisión del orquestador, reversible; no
+    choca con `R9-867`). Nunca peor en las sondas de d3, revL y revL2; el atrás de Android mejora.
+    `__tests__/s216-r9-910-borrado-hoja-reabierta.test.tsx` (11); 1 caso de `s215-r9-901` reescrito. Revisor revL.
 
 - **`R9-911` (S215, autor d1 / sync, la escritura directa vieja sube sobre una copia más nueva — P3) — 🐛 el camino
   directo de `enqueue` (sin espera del dueño): una copia más nueva aplicada antes de encolar no gana a la escritura
@@ -19739,12 +19777,55 @@ por-la-x.test.tsx` (9): sin el arreglo caen 6. Revisor revL (Opus): nada bloquea
   porque una lectura colgada retenía otras escrituras. Propuesta de d1 (~35 líneas, no hecha): leer la fila fuera de la
   cadena y que una entrada más nueva del mismo doc reemplace a la que espera.
   - `src/lib/sync/SyncEngine.ts` (`enqueue`).
+  - **✅ ARREGLADO EN PARTE en la sesión 216** (carril d1, Opus: `6e3264e8`, prueba `d0dc554c`; merge
+    `42988cb7`); **la entrada sigue abierta.** Camino directo: la entrada entra a la cola y se lee la fila
+    sin esperar; si la fila sigue siendo la copia y la entrada no subió ni está en vuelo, sale de la cola (por
+    identidad) y vuelve la marca de la copia. Cubre sin red y con un flush en vuelo. **Sigue abierto:** en línea y al
+    día (el caso común) `flush` llega a `set` en el mismo turno y la escritura vieja sube, como la base (HUECO
+    fijado); «esperando al servidor», sin medir. Una variante que retenía la entrada quedaba peor (lectura colgada,
+    I06, I07). Revisor revS1: nada bloquea.
 
 - **`R9-912` (S215, autor d1 / sync, una copia entre `before` y el borrado deja fila y nube distintas — P3) — 🐛 A
   borra; llega N3, más vieja que el borrado pero más nueva que el `before` de la intención: se aplica (fila N3) y
   después sube la lápida (nube borrada): la fila y la nube quedan distintas.** MEDIDO en jest (d1, O4v), igual en la
   base.
   - `src/lib/sync/SyncEngine.ts` (`enqueue`, `applyRemoteChangeNow`).
+  - **Sesión 216: intentado y retirado; sigue abierto** (carril d1). Ronda 1 (`555e3047`): ganaba la copia (el
+    borrado del usuario no llegaba a la nube en 14 filas; contra `R9-256`). Ronda 2 (`b82ae2e9`, «gana el
+    borrado»): borrar la fila local abrió R22, R23, R24 y R31, peores que la base (revS1). Ninguna entró. Un arreglo
+    nunca-peor pide un DELETE condicional a la fila en `HighlightService` y los contextos de favoritos y tarjetas
+    (otro carril); aun así quedan R25/R26 (copia más nueva durante el borrado). Evidencia:
+    `_scratch/S216-sondas/orq-912-*`, `revS1-fix2.patch.txt`, `revS1-casos-r2.ts.txt`. Decisión abierta para Victor
+    (`CONTINUAR.md` §8). Mismo hueco, medido e igual a la base: un borrado tras una edición del doc ya en cola (D08,
+    D10, D12, D14), V20 (stop/start antes de su turno) y V04.
+
+- **`R9-913` (S216, revisor revS2 / sync, el resto de `R9-908`: otra cuenta arranca con la galería todavía en su turno
+  — P3) — 🐛 un borrado espera al dueño y sella `null`; una edición de la galería se une; antes de que la galería se
+  retire arranca otra cuenta sin el doc y `keepFor` saca la intención sin sello; el proceso muere: al volver A el
+  borrado se pierde (nube N2).** MEDIDO en jest (revS2, sonda bAntes y la fila «abierta» de D2C-NULO), igual en la
+  base. `R9-908` cubre solo el orden «retiro y después arranque»; una prueba de `s216-r9-908` fija este orden, y
+  cerrarlo la da vuelta. También igual a la base: dos ediciones unidas y retiradas no devuelven el sello.
+  - `src/lib/sync/intents.ts` (`keepFor`, `withdraw`).
+
+- **`R9-914` (S216, autor d3 / lector, el gemelo de `R9-909` por la barra — P3) — 🐛 con el guardado del favorito en
+  vuelo, «Agregar a favoritos» de la barra otra vez hace `setFavoritedVerses` aunque el provider salteó el alta; si
+  el guardado falla, queda el corazón «Quitar de favoritos» sin favorito. Tocar ese corazón fantasma guarda un
+  favorito (sonda D).** MEDIDO en jest (d3), vivo en `fix/s216-ola21`. Arreglarlo (la misma línea en
+  `handleFavoriteSelected`) deja sin entrada al caso del corazón de `R9-900`: hay que reubicarlo.
+  - `app/(tabs)/verse/[book]/[chapter].tsx` (`handleFavoriteSelected`, `handleToggleSingleFavorite`).
+
+- **`R9-915` (S216, revisor revF / favoritos, la relectura que falla tras un cruce remoto — P3) — 🐛 la carga inicial
+  lee bien, un cambio remoto la cruza y la relectura de `R9-907` falla: queda en pantalla solo lo del cambio remoto
+  (`fav_a` tiene fila y no corazón).** MEDIDO en jest (revF, F6). La base perdía el cambio remoto en su lugar (no es
+  peor; cambia qué se pierde). Raro: exige una relectura que falle. Sin arreglo barato nunca peor (d5).
+  - `src/context/FavoritesContext.tsx` (`loadFavorites`).
+
+- **`R9-916` (S216, autor d2 / sync, una lápida propia vieja en cola y una ajena más nueva se llevan un color tocado
+  — P3) — 🐛 sin red queda en cola la lápida propia vieja; llega la lápida de otro aparato, más nueva; un color
+  tocado en esa ventana se pierde.** MEDIDO en jest (d2), igual en la base; la guarda de `R9-906` no lo toma (hay
+  escritura propia del doc en cola). También igual a la base: con el borrado propio esperando al dueño y una lápida
+  ajena más nueva, la lápida propia vieja sube encima (solo cambia el reloj de la lápida en la nube).
+  - `src/lib/sync/SyncEngine.ts` (`applyRemoteChangeNow`).
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,
