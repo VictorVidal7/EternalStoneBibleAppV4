@@ -191,6 +191,10 @@ export class IntentLog {
    *  token through its joins, a new one once it left and was made again
    *  (see `withdraw`). */
   private lines = new WeakMap<WriteIntent, object>();
+  /** R9-908 — the seal a join dropped (a delete's `null` an edit joined,
+   *  see `add`), by the intention that join made: moved by a copy as the
+   *  seal would be (`rebase`), given back if that edit is withdrawn. */
+  private dropped = new WeakMap<WriteIntent, number | null>();
 
   /** One read per process; one that failed is asked again by the next call. */
   load(): Promise<void> {
@@ -289,6 +293,10 @@ export class IntentLog {
     const added = this.items.get(key)!;
     // R9-899 — see `withdraw`.
     this.lines.set(added, (prev && this.lines.get(prev)) ?? {});
+    // R9-908 — see `dropped`.
+    if (prev?.rescued === null && !intent.deleted) {
+      this.dropped.set(added, null);
+    }
     onAdded?.(added);
     await this.write();
   }
@@ -298,11 +306,29 @@ export class IntentLog {
    *  the doc's intention is still that one, or one that joined it since
    *  (each join is a new object, `add`). Not one made anew after it left
    *  (a start of another account dropped it, `keepFor`): that one announces
-   *  other writes. */
+   *  other writes.
+   *  R9-908 — the seal its own join dropped comes back, while the doc's
+   *  intention is still the one that join made, nothing sealed it since,
+   *  and a write it announced is still not in the queue (`dropped`): the
+   *  edit that dropped it wrote no row. Left dropped, a start of another
+   *  account dropped the intention (`keepFor`), and a process that ended
+   *  before the delete joined the queue lost it. With every write in the
+   *  queue, no seal: the queue holds the delete, as without the edit. */
   withdraw(added: WriteIntent): void {
     const now = this.items.get(keyOf(added.uid, added.collection, added.id));
     if (now && this.lines.get(now) === this.lines.get(added)) {
       this.noteQueued(added.uid, added.collection, added.id);
+      const seal = this.dropped.get(added);
+      this.dropped.delete(added);
+      if (
+        now === added &&
+        now.pending > 0 &&
+        now.rescued === undefined &&
+        seal !== undefined
+      ) {
+        now.rescued = seal;
+        void this.write();
+      }
     }
   }
 
@@ -357,6 +383,8 @@ export class IntentLog {
     if (this.items.get(key) !== intent || intent.before === before) return;
     intent.before = before;
     if (intent.rescued !== undefined) intent.rescued = before;
+    // R9-908 — see `dropped`.
+    else if (this.dropped.has(intent)) this.dropped.set(intent, before);
     if (intent.pending > 0) intent.copied = true;
     await this.write();
   }
