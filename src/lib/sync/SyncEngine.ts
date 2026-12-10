@@ -5050,6 +5050,35 @@ export class SyncEngine {
     ) {
       return true;
     }
+    // R9-916 — and with a tombstone of this device queued for the doc (the ✕
+    // offline), on the same terms, there is still nothing here to delete:
+    // only that tombstone to drop if older, as below (R9-126 option C), in
+    // this same turn. Applied, its DELETE took a colour tapped in that window,
+    // as above. A live write of this device queued still goes on. No mark to
+    // drop either: the entry is this account's, so `queueFor` took the doc's
+    // mark when it queued it in this account's session. One queued while
+    // another account was signed in (R9-846) may leave it; with no row it
+    // names nothing here, and the next write of the doc takes it.
+    const queuedMine =
+      data && deleted && !local
+        ? this.queue.find(
+            q =>
+              q.uid === this.uid &&
+              q.collection === adapter.collection &&
+              q.id === id,
+          )
+        : undefined;
+    if (
+      data &&
+      queuedMine &&
+      (queuedMine.data as {deleted?: unknown}).deleted === true &&
+      this.queueHydrated &&
+      !this.queueUnread &&
+      (!announced || announced.before === null)
+    ) {
+      this.dropQueuedOlderThan(adapter.collection, id, data);
+      return true;
+    }
 
     // R9-245 — nor, while a write of this device to the doc waits in the
     // queue, a copy of its own: that write lands after it, like the one a read
