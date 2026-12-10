@@ -1271,6 +1271,9 @@ export default function VerseReadingScreen() {
           }
           let attempts = 0;
           const tryScroll = () => {
+            // Another chapter loaded during the retries: its rows answer
+            // here, and this verse is not where the reader asked to go.
+            if (superseded()) return;
             const offset = verseOffsetsRef.current.get(verseNum);
             if (offset != null && scrollViewRef.current) {
               scrollViewRef.current.scrollTo({

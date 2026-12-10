@@ -7,13 +7,20 @@
  * forever. Now that exit leaves no rows, and the screen says the book was not
  * found (`t.bible.bookNotFound`, the chapter list's own words).
  *
+ * Also (S219, no number): arriving at a verse (`?verse=2`), the load retries
+ * its scroll for up to ~1.45 s until that row lays out. A chapter loaded
+ * meanwhile (Siguiente) answered those retries with ITS rows: Juan 4 was
+ * scrolled to its verse 2. Now a superseded load scrolls no more.
+ *
  * Lo REAL: the whole reader screen and the `FavoritesProvider`. Lo sustituido:
  * the harness of `s218-r9-918-carga-del-capitulo.test.tsx` (the bible SQLite
  * layer, the sync engine, the version hook, expo-router with its params
- * changed by hand, the reader's other sheets, the contexts this doesn't read).
+ * changed by hand, the reader's other sheets, the contexts this doesn't read);
+ * the rows' layout is fired by hand and `ScrollView.prototype.scrollTo` is the
+ * jest mock (as in `readerAudioPlaylistSpokenRow.test.tsx`).
  */
-import {act, render} from '@testing-library/react-native';
-import {ActivityIndicator} from 'react-native';
+import {act, fireEvent, render} from '@testing-library/react-native';
+import {ActivityIndicator, ScrollView} from 'react-native';
 
 type FavRow = {
   id: string;
@@ -427,6 +434,64 @@ describe('R9-919 — a book the reader does not know', () => {
     expect(spinning(r)).toBe(false);
     expect(r.queryByText(t.bible.bookNotFound)).toBeNull();
     expect(rows(r)).toEqual(chapterRows(5));
+    r.unmount();
+  });
+});
+
+const scrollTo = (ScrollView as unknown as {prototype: {scrollTo: jest.Mock}})
+  .prototype.scrollTo;
+
+/** Each verse row reports its top: verse n at n * 100. */
+function layOutRows(r: R) {
+  r.queryAllByHintText(t.verse.verseA11yHint).forEach((node, i) => {
+    fireEvent(node, 'layout', {
+      nativeEvent: {layout: {x: 0, y: (i + 1) * 100, width: 400, height: 80}},
+    });
+  });
+}
+
+/** Verse 2 at y 200, scrolled to 120 above it. */
+const toVerse2 = {y: 80, animated: true};
+
+describe('the arrival scroll of a load another one overtook', () => {
+  it('control: Juan 3?verse=2 lands and its rows lay out: the reader scrolls to verse 2', async () => {
+    mockParams.verse = '2';
+    const r = await mountReader();
+    layOutRows(r);
+    scrollTo.mockClear();
+    await wait(600);
+    expect(scrollTo.mock.calls).toEqual([[toVerse2]]);
+    r.unmount();
+  });
+
+  it('Juan 3?verse=2 lands before its rows lay out; Siguiente to Juan 4 during the retries: Juan 4 is not scrolled to verse 2', async () => {
+    mockParams.verse = '2';
+    const r = await mountReader();
+    await wait(300);
+    // Siguiente: the route has no verse any more (navigateChapter).
+    delete mockParams.verse;
+    await goToChapter(r, 4);
+    expect(rows(r)).toEqual(chapterRows(4));
+    layOutRows(r);
+    scrollTo.mockClear();
+    await wait(600);
+    // The base scrolled Juan 4 to its verse 2 here.
+    expect(scrollTo).not.toHaveBeenCalled();
+    r.unmount();
+  });
+
+  it('control: Juan 3?verse=2, the version switch during the retries: the new load still scrolls to verse 2', async () => {
+    mockParams.verse = '2';
+    const r = await mountReader();
+    await wait(300);
+    mockVersion.id = 'KJV';
+    r.rerender(tree());
+    await settle();
+    expect(rows(r)).toEqual(chapterRows(3, 'KJV'));
+    layOutRows(r);
+    scrollTo.mockClear();
+    await wait(600);
+    expect(scrollTo).toHaveBeenCalledWith(toVerse2);
     r.unmount();
   });
 });
