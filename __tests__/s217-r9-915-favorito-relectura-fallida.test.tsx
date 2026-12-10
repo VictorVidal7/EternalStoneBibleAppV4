@@ -411,4 +411,20 @@ describe('R9-915 — controls (the same in the base)', () => {
     await releaseAndFailReadAgain(load);
     expect(onScreen()).toEqual(['John_3_16', 'Psalms_23_r1']);
   });
+
+  it('another load fails while one is held: the change that crossed is still replayed', async () => {
+    mockRows.set(john316.id, {...john316});
+    mount();
+    await waitFor(() => expect(captured?.loading).toBe(false));
+    const {load} = await startHeldRefresh();
+    await remoteUpsert('r1');
+    // A second load whose only read fails ends first.
+    mockRead.failNext = true;
+    await act(async () => {
+      await captured!.refreshFavorites();
+    });
+    await releaseAndFailReadAgain(load);
+    expect(onScreen()).toEqual(['John_3_16', 'Psalms_23_r1']);
+    expect(onScreen()).toEqual(inSqlite());
+  });
 });
