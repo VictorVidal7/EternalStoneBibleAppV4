@@ -386,9 +386,9 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     `R9-136`); 27 abiertos de 916. Validate verde sobre `07d4de08` (715 suites, 9076 pruebas, lint 0 errores y 93 avisos). En `main` con su OK (`bdfad020`, CI verde, run `48464220157`: 358 + 357 suites, 4377 + 4699 pruebas y 1 omitida). ~~**Sigue la 217**~~.
 28. ~~**La 217: la ola 22**~~ Hecha (`detail/S217-ola22.md`; 2026-12-09): cuatro carriles, todos autores que midieron
     primero, un revisor por carril y sus rondas; todos Opus `high`. **Cierran** `R9-914`, `R9-915` y `R9-916`;
-    `R9-913` intentado y no entró (HUECO de la base; la variante V1 de revS1, pregunta en la §8). Nuevos `R9-917` y
-    `R9-918` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 26 abiertos de 918. Validate verde sobre `0dc36e10` (719 suites, 9108 pruebas, lint 0 errores y 93 avisos).
-    Merge y push: esperan el OK de Victor. **Sigue la 218** (`_scratch/S218-PROMPT.md`).
+    `R9-913` intentado y no entró; Victor lo aceptó como HUECO de la base, y también el nuevo `R9-917`. Nuevo abierto
+    `R9-918` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 24 abiertos de 918. Validate verde sobre `0dc36e10` (719 suites, 9108 pruebas, lint 0 errores y 93 avisos).
+    Merge y push con su OK: ver la §7. **Sigue la 218** (`_scratch/S218-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -851,6 +851,14 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Decidido por Victor en la 217** (en el chat de la 217, 2026-12-09; fuente: `_scratch/S217-decisiones-victor.md`).
+  Manda sobre la entrada de `BUGS.md`.
+  1. **`R9-913` y `R9-917`: aceptar como hueco** (AskUserQuestion, «Aceptar como hueco (Recommended)»): como
+     `R9-912` y `R9-881`, no se suma más código a sync por un P3 de ventana de milisegundos. Las variantes V0 y V1 de
+     revS1, sin entrar, en `_scratch/S217-sondas/revS1-v0.patch.txt` y `revS1-v1.patch.txt`.
+  2. **El merge y el push de `fix/s217-ola22`: sí** (AskUserQuestion al cierre, informado de `SyncEngine.ts` +29,
+     favoritos +36, el lector +12/−12 y del corazón sin favorito que ya no guarda).
 
 - **Decidido por Victor en la 216** (en el chat de la 216, 2026-12-09; fuente: `_scratch/S216-decisiones-victor.md`).
   Manda sobre la entrada de `BUGS.md`.
@@ -2068,15 +2076,15 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
-- **De la 217** (ver `detail/S217-ola22.md` §2). **Sin contestar.**
-  - **El merge y el push de `fix/s217-ola22`.** Producción: `SyncEngine.ts` +29 (`R9-916`, solo
+- **De la 217** (ver `detail/S217-ola22.md` §2). **CONTESTADO en la 217:** `R9-913` y `R9-917`, aceptados, y el merge (§7).
+  - **El merge y el push de `fix/s217-ola22`:** sí (§7). Producción: `SyncEngine.ts` +29 (`R9-916`, solo
     `applyRemoteChangeNow`), `FavoritesContext.tsx` +36 (`R9-915`), el lector +12/−12 (`R9-914`). `intents.ts` sin
     cambios.
   - **Decidido por el orquestador (reversible):** `R9-913` no entra (el candidato abría X13 y X14, peores que la
     base; lección de `R9-912`) y queda como HUECO de la base; `R9-917` se numera P3 (como `R9-881`); en `R9-914`
     el corazón sin favorito ya no guarda nada y el caso del corazón de `s215-r9-900` se retira; `R9-915` entra con
     ≈20 líneas (nunca peor, revF lo juzgó proporcionado).
-  - **Pregunta nueva (P3): `R9-913` y `R9-917`.** ¿Se aceptan como HUECO de la base (como `R9-912` y `R9-881`), o
+  - **Pregunta nueva (P3): `R9-913` y `R9-917`.** Contestada: aceptados como hueco (§7). ¿Se aceptan como HUECO de la base (como `R9-912` y `R9-881`), o
     entra en una ola la variante V1 de revS1 (V0 cambia el join de `add` sobre una intención `kept`, `R9-895`;
     cierra los dos, ninguna fila peor en 39 filas y el barrido d4 (la batería de d1 con V0 o V1 NO se corrió: falta
     antes de entrar); tumba por forma `s212-r9-865` y `s215-r9-895` N1c, y los dos HUECOS)? `R9-917` es dato de una

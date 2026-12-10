@@ -19819,6 +19819,10 @@ por-la-x.test.tsx` (9): sin el arreglo caen 6. Revisor revL (Opus): nada bloquea
     cierra sin abrir X13/X14, ninguna fila peor en 39 filas y el barrido d4; cambia `add` (`R9-895`): pregunta para
     Victor en `CONTINUAR.md` §8 (`_scratch/S217-sondas/revS1-v0.patch.txt`, `revS1-v1.patch.txt`). Sigue igual a la
     base: dos ediciones unidas y retiradas no devuelven el sello (X11). Detalle: `detail/S217-ola22.md`.
+  - **✅ ACEPTADO en la sesión 217 — Decidido por Victor** (AskUserQuestion, «Aceptar como hueco (Recommended)»,
+    2026-12-09): como `R9-912` y `R9-881`, no se suma más código a sync por un P3 de ventana de milisegundos. Queda
+    fijado como HUECO de la base en `s217-r9-913-galeria-en-su-turno-hueco`. La variante V1 de revS1, sin entrar:
+    `_scratch/S217-sondas/revS1-v1.patch.txt`.
 
 - **`R9-914` (S216, autor d3 / lector, el gemelo de `R9-909` por la barra — P3) — 🐛 con el guardado del favorito en
   vuelo, «Agregar a favoritos» de la barra otra vez hace `setFavoritedVerses` aunque el provider salteó el alta; si
@@ -19876,6 +19880,9 @@ por-la-x.test.tsx` (9): sin el arreglo caen 6. Revisor revL (Opus): nada bloquea
   que caer en milisegundos. Pariente de `R9-881` (aceptado P3 por Victor en la 212). La variante V0 de revS1 (solo
   `add`) lo cierra sin filas peores; cambia `R9-895`: pregunta en `CONTINUAR.md` §8.
   - `src/lib/sync/intents.ts` (`add`, el join sobre una intención `kept`).
+  - **✅ ACEPTADO en la sesión 217 — Decidido por Victor** (AskUserQuestion, «Aceptar como hueco (Recommended)»,
+    2026-12-09): como `R9-881`, ventana de milisegundos con dos cuentas y el mismo versículo; no se suma código a
+    sync por un P3. La variante V0 de revS1, sin entrar: `_scratch/S217-sondas/revS1-v0.patch.txt`.
 
 - **`R9-918` (S217, autor d3 / lector, la carga fallida de un capítulo deja las filas del anterior — P3) — 🐛 al pasar
   de un capítulo a otro, si la carga del nuevo falla, la pantalla sigue mostrando los versículos del capítulo
