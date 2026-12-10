@@ -975,6 +975,10 @@ export default function VerseReadingScreen() {
   const progressWrittenForRef = useRef<string | null>(null);
   // R9-928 — the latest arrival scroll; an older one's retries stop.
   const arrivalScrollRef = useRef(0);
+  // R9-929 — the reader dragged away from this route's arrival verse. A
+  // reload of the same route (a version change) then leaves the arrival
+  // alone; a new route (book, chapter or `?verse`) clears it.
+  const arrivalDismissedRef = useRef(false);
   // R9-928 — the route the arrival effect below last saw.
   const arrivalRouteRef = useRef<{
     book: string;
@@ -1007,6 +1011,7 @@ export default function VerseReadingScreen() {
   useEffect(() => {
     const prev = arrivalRouteRef.current;
     arrivalRouteRef.current = {book, chapter, verse: highlightVerse};
+    arrivalDismissedRef.current = false;
     if (!prev || prev.book !== book || prev.chapter !== chapter) return;
     if (!highlightVerse || prev.verse === highlightVerse) return;
     const verseNum = parseInt(highlightVerse);
@@ -1332,7 +1337,9 @@ export default function VerseReadingScreen() {
       if (highlightVerse) {
         const verseNum = parseInt(highlightVerse as string);
         if (!Number.isNaN(verseNum)) {
-          setArrivalFocusVerse(verseNum);
+          // R9-929 — not after a drag on this same route (a version change).
+          const dismissed = arrivalDismissedRef.current;
+          if (!dismissed) setArrivalFocusVerse(verseNum);
           if (arrivalStrongs) {
             getVerseOriginal(book, chapterNum, verseNum)
               .then(words => {
@@ -1352,7 +1359,7 @@ export default function VerseReadingScreen() {
                 // Best-effort — the arrival tint still works without the chip.
               });
           }
-          scrollToArrivalVerse(verseNum, superseded);
+          if (!dismissed) scrollToArrivalVerse(verseNum, superseded);
         }
       }
     } catch (error) {
@@ -3568,7 +3575,10 @@ export default function VerseReadingScreen() {
             ]}
             onScroll={handleScroll}
             scrollEventThrottle={16}
-            onScrollBeginDrag={() => setArrivalFocusVerse(null)}
+            onScrollBeginDrag={() => {
+              arrivalDismissedRef.current = true;
+              setArrivalFocusVerse(null);
+            }}
             onScrollEndDrag={persistChapterProgress}
             onMomentumScrollEnd={persistChapterProgress}
             onLayout={e => {
