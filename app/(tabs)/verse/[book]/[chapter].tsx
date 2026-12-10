@@ -2432,7 +2432,12 @@ export default function VerseReadingScreen() {
                 buildHighlightRemotePayload(row),
               ),
           );
-          if (saved) next.set(num, color);
+          // R9-884 — paint what was saved, not the tap: the row handed back
+          // can be a newer copy of another device (its colour), and with no
+          // row (a remote delete took it) nothing is painted. A rejection
+          // (the write failed) leaves the paint as it was (the catch).
+          if (saved) next.set(num, saved.color);
+          else next.delete(num);
         }
       }
       setVerseHighlights(next);
