@@ -4947,12 +4947,13 @@ export class SyncEngine {
     // still queued (R9-126 option C).
     // R9-906 — and the other device's goes on only with a write of this one
     // to the doc in the queue, with the queue not read yet (one may wait on
-    // the disk: `queueTouched`), or with an intention of the doc made over a
-    // row (the apply moves it to no row, `rebaseIntent`: a delete that
-    // waits for the owner, its process ended, then sent nothing over this
-    // newer tombstone). With none, there is nothing here for it to delete,
-    // drop or move, but a colour tapped in that window, as above (its
-    // queueing fell inside the apply): lost here and in the cloud.
+    // the disk: `queueTouched`), or with an intention of the doc not made
+    // with no row: made over one, or with the row not read (the apply moves
+    // it to no row, `rebaseIntent`: a delete that waits for the owner, its
+    // process ended, then sent nothing over this newer tombstone). With
+    // none, there is nothing here for it to delete, drop or move, but a
+    // colour tapped in that window, as above (its queueing fell inside the
+    // apply): lost here and in the cloud.
     const announced = this.uid
       ? this.intents.get(this.uid, adapter.collection, id)
       : undefined;

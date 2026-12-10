@@ -553,8 +553,36 @@ describe('R9-906 — la lápida de otro aparato, sin fila aquí, ya no se lleva 
     }
   });
 
-  it('control: un borrado propio pedido (intención hecha sobre la fila), la fila ya borrada y la ajena antes de `queueDelete`: se aplica como antes y la intención pasa a «sin fila» (si el proceso muere ahí, el arranque no sube la lápida vieja)', async () => {
-    await engine.intend('highlights', VID, true);
+  /** Una intención propia del versículo (`intend`, con `borrado` un
+   *  borrado); `filaAlPedir`: la fila está cuando se pide (si no, ya no
+   *  estaba); `sinLeer`: la lectura de la fila del `intend` falla (`before`
+   *  queda sin leer). Después la fila ya no está y llega la lápida ajena,
+   *  antes del `queueDelete`/`queueWrite`. */
+  async function intencionYLapidaAjena(o: {
+    borrado: boolean;
+    filaAlPedir: boolean;
+    sinLeer?: boolean;
+  }) {
+    if (!o.filaAlPedir) mockTable.delete(VID);
+    const wrapped = highlightsSyncAdapter.getLocal;
+    if (o.sinLeer) {
+      highlightsSyncAdapter.getLocal = async () => {
+        throw new Error('lectura fallida');
+      };
+    }
+    try {
+      await engine.intend('highlights', VID, o.borrado);
+    } finally {
+      highlightsSyncAdapter.getLocal = wrapped;
+    }
+    const intents = (
+      engine as unknown as {
+        intents: {
+          get: (u: string, c: string, i: string) => WriteIntent | undefined;
+        };
+      }
+    ).intents;
+    const alPedir = intents.get(UID, 'highlights', VID)?.before;
     mockTable.delete(VID);
     const later = mockNow + 5000;
     const theirs = {
@@ -569,18 +597,112 @@ describe('R9-906 — la lápida de otro aparato, sin fila aquí, ya no se lleva 
       mockSnapshot([{id: VID, data: {...theirs}}]),
     );
     await settle();
-    const intent = (
-      engine as unknown as {
-        intents: {
-          get: (u: string, c: string, i: string) => WriteIntent | undefined;
-        };
-      }
-    ).intents.get(UID, 'highlights', VID);
-    expect({
+    const intent = intents.get(UID, 'highlights', VID);
+    return {
+      alPedir: typeof alPedir === 'number' ? 'reloj' : alPedir,
       aplico: mockTrace.includes('el motor aplica una lápida'),
       antes: intent?.before,
       siMuere: intent ? settleIntent(intent, null, undefined) : 'sin',
-    }).toEqual({aplico: true, antes: null, siMuere: null});
+    };
+  }
+
+  it('control: un borrado propio pedido (intención hecha sobre la fila), la fila ya borrada y la ajena antes de `queueDelete`: se aplica como antes y la intención pasa a «sin fila» (si el proceso muere ahí, el arranque no sube la lápida vieja)', async () => {
+    expect(
+      await intencionYLapidaAjena({borrado: true, filaAlPedir: true}),
+    ).toEqual({alPedir: 'reloj', aplico: true, antes: null, siMuere: null});
+  });
+
+  it('control (revS2): un borrado pedido con la fila SIN LEER (`before` sin leer): se aplica como antes y la intención pasa a «sin fila»', async () => {
+    expect(
+      await intencionYLapidaAjena({
+        borrado: true,
+        filaAlPedir: true,
+        sinLeer: true,
+      }),
+    ).toEqual({alPedir: undefined, aplico: true, antes: null, siMuere: null});
+  });
+
+  it('control (revS2): una EDICIÓN pedida sobre la fila (no un borrado), la fila ya no está: se aplica como antes y la intención pasa a «sin fila»', async () => {
+    expect(
+      await intencionYLapidaAjena({borrado: false, filaAlPedir: true}),
+    ).toEqual({alPedir: 'reloj', aplico: true, antes: null, siMuere: null});
+  });
+
+  it('(revS2) un BORRADO pedido sin fila (`before` null, como la del color): no se aplica; nada que mover', async () => {
+    expect(
+      await intencionYLapidaAjena({borrado: true, filaAlPedir: false}),
+    ).toEqual({alPedir: null, aplico: false, antes: null, siMuere: null});
+  });
+
+  it('control (revS2): un adaptador registrado mientras el arranque lee la cola (colgada) engancha antes de leerla; la ajena se aplica como antes y, al leerla, la lápida propia vieja no sube', async () => {
+    // The ✕ offline: its tombstone T waits in the queue on disk.
+    engine.__setOnlineForTests(false);
+    await pressX();
+    await settle();
+    engine.stop();
+    setSyncEngine(null);
+    // The next process: the read of the queue hangs until `soltar`.
+    const getItem = AsyncStorage.getItem as unknown as jest.Mock;
+    const realGetItem = getItem.getMockImplementation()!;
+    let soltar: () => void = () => undefined;
+    const retenida = new Promise<void>(r => {
+      soltar = r;
+    });
+    getItem.mockImplementation(async (k: string) => {
+      if (k === '@sync_queue_v1') {
+        const foto = realGetItem(k);
+        await retenida;
+        return foto;
+      }
+      return realGetItem(k);
+    });
+    try {
+      engine = new SyncEngine();
+      setSyncEngine(engine);
+      const arranque = engine.start(UID);
+      await settle();
+      // Registered while the start still reads: the listener attaches
+      // (`settleIntents` has no intention to wait the queue for).
+      engine.register(highlightsSyncAdapter);
+      await settle();
+      const enganchado = mockListeners.has(`users/${UID}/highlights`);
+      const later = mockNow + 5000;
+      const theirs = {
+        ...mockServer.get(DOC)!,
+        deleted: true,
+        deletedAt: later,
+        updatedAt: later,
+      };
+      mockServer.set(DOC, theirs);
+      mockTrace.length = 0;
+      mockListeners.get(`users/${UID}/highlights`)?.(
+        mockSnapshot([{id: VID, data: {...theirs}}]),
+      );
+      await settle();
+      const aplico = mockTrace.includes('el motor aplica una lápida');
+      soltar();
+      await arranque;
+      await settle();
+      await engine.__flushForTests();
+      await settle();
+      expect({
+        enganchado,
+        aplico,
+        ...seen(),
+        relojDeLaNube: mockServer.get(DOC)?.updatedAt,
+        cola: engine.__getQueueForTests().length,
+      }).toEqual({
+        enganchado: true,
+        aplico: true,
+        tienda: null,
+        nube: 'lápida',
+        relojDeLaNube: later,
+        cola: 0,
+      });
+    } finally {
+      soltar();
+      getItem.mockImplementation(realGetItem);
+    }
   });
 
   it('control: la lápida ajena sola, sin fila aquí: borrado aquí y en la nube', async () => {
