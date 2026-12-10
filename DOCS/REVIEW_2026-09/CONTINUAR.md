@@ -2078,8 +2078,9 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     ≈20 líneas (nunca peor, revF lo juzgó proporcionado).
   - **Pregunta nueva (P3): `R9-913` y `R9-917`.** ¿Se aceptan como HUECO de la base (como `R9-912` y `R9-881`), o
     entra en una ola la variante V1 de revS1 (V0 cambia el join de `add` sobre una intención `kept`, `R9-895`;
-    cierra los dos, ninguna fila peor en 39 filas y el barrido d4; tumba por forma `s212-r9-865` y `s215-r9-895`
-    N1c, y los dos HUECOS)? Parches: `_scratch/S217-sondas/revS1-v0.patch.txt`, `revS1-v1.patch.txt`.
+    cierra los dos, ninguna fila peor en 39 filas y el barrido d4 (la batería de d1 con V0 o V1 NO se corrió: falta
+    antes de entrar); tumba por forma `s212-r9-865` y `s215-r9-895` N1c, y los dos HUECOS)? `R9-917` es dato de una
+    cuenta escrito en la nube de otra. Parches: `_scratch/S217-sondas/revS1-v0.patch.txt`, `revS1-v1.patch.txt`.
   - Siguen `R9-856`, `R9-858` y (b) y (c) de `R9-857`; `R9-840`, `R9-844` y `R9-832` (compra de prueba en el AVD).
 
 - **De la 216** (ver `detail/S216-ola21.md` §2). **CONTESTADO en la 216:** `R9-912`, aceptado, y el merge (§7).
