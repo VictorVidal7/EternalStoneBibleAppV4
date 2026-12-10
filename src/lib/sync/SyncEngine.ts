@@ -2047,6 +2047,25 @@ export class SyncEngine {
     const uid = this.uid;
     const queuedAt = Date.now();
     if (uid && this.ownerWaiting === 0) {
+      // R9-911 — the rule of R9-896 (see `row` below) on this path too.
+      const intent = this.intents.get(uid, collection, id);
+      if (
+        intent?.live &&
+        intent.copied &&
+        typeof intent.before === 'number' &&
+        intent.before > updatedAtOf(data)
+      ) {
+        this.queueChecked(
+          uid,
+          collection,
+          id,
+          data,
+          queuedAt,
+          intent.before,
+          madeOver,
+        );
+        return;
+      }
       this.queueFor(uid, collection, id, data, queuedAt, madeOver);
       return;
     }
@@ -2160,6 +2179,68 @@ export class SyncEngine {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * R9-911 — a write of the session that does not wait for the owner, made
+   * before a copy of the cloud newer than itself that was applied on its row
+   * (`copied`, `copy`): it joins the queue as any, and the row is read. Still
+   * that copy, the write lost by LWW, as R9-896 says: if it has not gone up
+   * yet, it leaves the queue (as `dropQueuedOlderThan` takes one queued
+   * before the copy), the copy's mark comes back (dropped by `queueFor`),
+   * and its intention stays settled. Pushed, it went up over the copy this
+   * phone shows. Nothing waits for the read: one not back before the push
+   * (online, the flush pushes at once) leaves the write as before. Only for
+   * a doc with no entry of its own yet and the queue read: the entry is
+   * this write alone.
+   */
+  private queueChecked(
+    uid: string,
+    collection: string,
+    id: string,
+    data: SyncEntity<object>,
+    queuedAt: number,
+    copy: number,
+    madeOver?: number,
+  ): void {
+    const same = (q: PendingWrite) =>
+      q.uid === uid && q.collection === collection && q.id === id;
+    if (!this.queueHydrated || this.queueUnread || this.queue.some(same)) {
+      this.queueFor(uid, collection, id, data, queuedAt, madeOver);
+      return;
+    }
+    const key = suppressKey(collection, id);
+    const mark = this.theirsApplied.get(key);
+    const seen = this.marksSeen.get(key);
+    const session = this.flushSession;
+    const read = this.rowHasClock(collection, id, copy);
+    this.queueFor(uid, collection, id, data, queuedAt, madeOver);
+    const entry = this.queue.find(same);
+    if (!entry) return;
+    void read.then(beaten => {
+      const at = this.queue.indexOf(entry);
+      if (
+        !beaten ||
+        at < 0 ||
+        this.pushing === entry ||
+        this.landed.has(entry) ||
+        this.uid !== uid ||
+        this.flushSession !== session ||
+        this.queueUnread
+      ) {
+        return;
+      }
+      this.queue.splice(at, 1);
+      if (mark !== undefined && !this.theirsApplied.has(key)) {
+        this.theirsApplied.set(key, mark);
+        this.marksDirty = true;
+        if (seen !== undefined && !this.marksSeen.has(key)) {
+          this.marksSeen.set(key, seen);
+        }
+      }
+      this.updateState({pendingWrites: this.pendingForActiveUid()});
+      void this.persistQueue();
+    });
   }
 
   /** R9-879 — see `waitingWrites`. */
