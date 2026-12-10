@@ -23,10 +23,11 @@
  * three macrotasks later and only then does the `set` resolve; the ack
  * raises a metadata-only snapshot, which `docChanges()` leaves out); NetInfo.
  *
- * The guard takes only this device's own tombstones: one of the other
- * device, with no row here, still drops an older tombstone of this one
- * waiting in the queue (a control below; without `isOwnCopy` the own one went
- * up and took the cloud's clock back).
+ * The guard takes this device's own tombstones, and the other device's when
+ * there is nothing here to delete, drop or move (R9-906). One of the other
+ * device, with no row here and an older tombstone of this one waiting in the
+ * queue, drops that one without a DELETE (R9-916; a control below; without
+ * `isOwnCopy` the own one went up and took the cloud's clock back).
  *
  * Not measurable here: how long the native trips and the server's ack take on
  * a phone (the window), and how often the snapshot chain is busy past the
@@ -514,7 +515,8 @@ describe('R9-903 — el eco de la lápida propia, después de un color tocado en
     await pressX();
     await settle();
     // The other device deleted it later; its tombstone comes down. Not this
-    // device's own: applied by LWW, it drops the older one queued here.
+    // device's own: with no row here, it drops the older one queued here
+    // without a DELETE (R9-916).
     const later = mockNow + 5000;
     const theirs = {
       ...mockServer.get(DOC)!,
