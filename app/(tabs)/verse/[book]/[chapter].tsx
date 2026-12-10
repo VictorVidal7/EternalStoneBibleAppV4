@@ -2663,8 +2663,9 @@ export default function VerseReadingScreen() {
     // R9-914 — no favorite behind the heart: it mounts only on a verse
     // number of this chapter's favorites and reads «Quitar de favoritos»,
     // so a tap here must not save one. It used to (a heart left over by a
-    // failed save; still, the rows of the last chapter under the hearts of
-    // a chapter whose load failed).
+    // failed save; until R9-918, the rows of the last chapter under the
+    // hearts of a chapter whose load failed). No known path reaches it now:
+    // kept as a defence.
   }
 
   // Add note to selected verses (joined)
