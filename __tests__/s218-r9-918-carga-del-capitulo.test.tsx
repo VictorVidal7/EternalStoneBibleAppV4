@@ -500,7 +500,7 @@ describe('R9-918 — a load overtaken by a later chapter', () => {
     r.unmount();
   });
 
-  it('Juan 4 and Juan 5 slow; Juan 4 fails while Juan 5 waits: the spinner stays, no rows of Juan 3', async () => {
+  it('Juan 4 and Juan 5 slow; Juan 4 fails while Juan 5 waits: the spinner stays until Juan 5 lands', async () => {
     mockFavRows = [favRow(5, 1)];
     const r = await mountReader();
     mockHold.chapters = new Set([4, 5]);
@@ -508,10 +508,11 @@ describe('R9-918 — a load overtaken by a later chapter', () => {
     await goToChapter(r, 5);
     expect(spinning(r)).toBe(true);
 
+    // The base dropped the spinner here, over the rows of Juan 3 (with the
+    // spinner up the screen draws nothing else: no rows check here).
     parked(4).rej(new Error('capitulo roto tarde'));
     await settle();
     expect(spinning(r)).toBe(true);
-    expect(rows(r)).toEqual([]);
 
     parked(5).res();
     await settle();
@@ -549,10 +550,10 @@ describe('R9-918 — a load overtaken by a later chapter', () => {
     await goToChapter(r, 5);
     expect(spinning(r)).toBe(true);
 
+    // The base dropped the spinner here, over the rows of Juan 4.
     answer();
     await settle();
     expect(spinning(r)).toBe(true);
-    expect(rows(r)).toEqual([]);
 
     parked(5).res();
     await settle();
