@@ -402,7 +402,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     favoritos, d2 midió los «sin número») y un revisor Opus (revA); Claude Duet como autor de `R9-924`, para medir y
     para el borrador de Play (decisión de Victor 2, §7). **Cierra** `R9-924` (nuevo). `R9-922` y `R9-923`, aceptados
     como hueco (decisión de Victor 3). Nuevos abiertos `R9-925`, `R9-926` y `R9-927` (P3). **P1 + P2 = 2** (`R9-126`,
-    `R9-136`); 26 abiertos de 927. Validate: verde (722 suites, 9129 pruebas; 93 avisos). Merge y push: esperan el OK de Victor.
+    `R9-136`); 26 abiertos de 927. Validate: verde (722 suites, 9129 pruebas; 93 avisos). Merge y push con el OK de Victor: `d87005fc`, CI verde, run `48658009585`.
     **Sigue la 221** (`_scratch/S221-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
@@ -877,6 +877,8 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
      (d) el borrador de Play 2027-02-15. Hecho: `R9-924` por Duet; mediciones y borrador en `detail/S220-ola25.md`.
   3. **`R9-922` y `R9-923`: sacar y aceptar como hueco** (AskUserQuestion, «Sacar y aceptar hueco (Recommended)»):
      las tres variantes medidas dejan alguna celda peor que la base; como `R9-912`, `R9-913` y `R9-921`.
+  4. **El merge y el push de `fix/s220-ola25`: sí** (AskUserQuestion al cierre, informado de `[chapter].tsx` +5,
+     autor Claude Duet, verificado acá): en `main` como `d87005fc`, CI verde (run `48658009585`).
 
 - **Decidido por Victor en la 219** (en el chat de la 219, 2026-12-10; fuente: `_scratch/S219-decisiones-victor.md`).
   Manda sobre la entrada de `BUGS.md`.
@@ -2125,7 +2127,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
-- **De la 220** (ver `detail/S220-ola25.md` §2).
+- **De la 220** (ver `detail/S220-ola25.md` §2). **CONTESTADO en la 220:** el merge (§7).
   - **El merge y el push de `fix/s220-ola25`.** Producción: solo el lector, `[chapter].tsx` +5 (`R9-924`: una línea
     y su comentario; autor Claude Duet, verificado acá). Sync, dinero, favoritos y `translations.ts` sin cambios.
   - **Decidido por el autor o el orquestador (reversible):** la pieza de d1 no entra (una celda peor que la base);
