@@ -383,7 +383,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     primero, un revisor por carril y sus rondas; todos Opus `high`. **Cierran** `R9-905`, `R9-906`, `R9-907`,
     `R9-908` (el orden «retiro y después arranque»), `R9-909` y `R9-910`; `R9-911` EN PARTE; `R9-912` intentado dos
     veces y retirado, aceptado por Victor. Nuevos `R9-913` a `R9-916` (P3). **P1 + P2 = 2** (`R9-126`,
-    `R9-136`); 27 abiertos de 916. Validate verde sobre `07d4de08` (715 suites, 9076 pruebas, lint 0 errores y 93 avisos). En `main` con su OK (MERGE_216). **Sigue la 217** (`_scratch/S217-PROMPT.md`).
+    `R9-136`); 27 abiertos de 916. Validate verde sobre `07d4de08` (715 suites, 9076 pruebas, lint 0 errores y 93 avisos). En `main` con su OK (`bdfad020`, CI verde, run `48464220157`: 358 + 357 suites, 4377 + 4699 pruebas y 1 omitida). **Sigue la 217** (`_scratch/S217-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -2064,7 +2064,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
 - **De la 216** (ver `detail/S216-ola21.md` §2). **CONTESTADO en la 216:** `R9-912`, aceptado, y el merge (§7).
-  - **El merge y el push de `fix/s216-ola21`:** sí (§7). Producción: `SyncEngine.ts` +98/−1 (`R9-911`, ~87
+  - **El merge y el push de `fix/s216-ola21`:** sí (§7); en `main` como `bdfad020`, CI verde (run `48464220157`). Producción: `SyncEngine.ts` +98/−1 (`R9-911`, ~87
     con comentarios; `R9-906`, ~11), `intents.ts` +29/−1 (`R9-908`), el lector +33/−7, favoritos +24/−4 y
     subrayados +7/−1.
   - **Decidido por el orquestador (reversible):** `R9-912` sale de la ola (dos intentos: el primero hacía ganar a la
