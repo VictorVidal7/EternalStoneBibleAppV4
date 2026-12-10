@@ -2581,12 +2581,10 @@ export default function VerseReadingScreen() {
       if (!(await addFavoriteFromReader(verse))) return;
     }
 
-    setFavoritedVerses(prev => {
-      const next = new Set(prev);
-      sortedNums.forEach(n => next.add(n));
-      return next;
-    });
-
+    // R9-914 — the hearts come from the favorites list (the effect on
+    // `favorites`), as in R9-909: a verse whose save was still in flight is
+    // skipped by the provider, and a heart set here stayed after that save
+    // failed («Quitar de favoritos» on no favorite; its tap saved one).
     clearSelection();
   }
 
@@ -2647,10 +2645,11 @@ export default function VerseReadingScreen() {
       }
       await removeFavorite(existingFav.id);
       toast.info(t.verse.removedFromFavorites || 'Eliminado de favoritos');
-    } else {
-      if (!(await addFavoriteFromReader(verseObj))) return;
-      toast.success(t.verse.addedToFavorites || 'Agregado a favoritos');
     }
+    // R9-914 — no favorite behind the heart: it mounts only on a favorite
+    // and reads «Quitar de favoritos», so a tap here must not save one. It
+    // used to (a heart left over by a failed save; still, the rows of the
+    // last chapter under the hearts of a chapter whose load failed).
   }
 
   // Add note to selected verses (joined)

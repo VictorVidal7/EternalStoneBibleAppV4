@@ -361,14 +361,6 @@ async function releaseFirstFailing(verse: number) {
   mockFailAdd.verses = new Set();
 }
 
-/** The toasts of the screen (the mock hands back one object). */
-const toasts = () =>
-  (
-    require('@context/ToastContext') as {
-      useToast: () => {success: jest.Mock};
-    }
-  ).useToast();
-
 /** Taps verse `n` (selects it, or drops it from the selection). */
 async function tapVerse(r: R, n: number) {
   fireEvent.press(r.getAllByHintText(t.verse.verseA11yHint)[n - 1]);
@@ -439,39 +431,12 @@ describe('R9-900 — the reader collections sheet when the favorite on its way f
     r.unmount();
   });
 
-  it('the heart beside the verse (left by a failed save) saves, waits, «Agregar a colección» waits for it, it fails: favorited again later, the sheet stays closed', async () => {
-    const r = await mountReader();
-    // «Agregar a favoritos» twice while the first save waits (the second
-    // finds it in flight and sets the heart itself); the save fails. Before
-    // S216 the entry was «Agregar a colección» on the save in flight: R9-909
-    // took that heart away.
-    await favoriteFromBarHeld(r, 1);
-    fireEvent.press(r.getByText(t.verse.addFavorite));
-    await settle();
-    await releaseFailing(1);
-    expect(isFav(1)).toBe(false);
-    // The failure leaves a heart beside verse 1 (it is not a favorite): its
-    // tap saves the favorite.
-    toasts().success.mockClear();
-    mockGate.held = true;
-    fireEvent.press(r.getByLabelText(t.verse.removeFavorite));
-    await settle();
-    expect(mockGate.waiters).toHaveLength(1);
-    await select(r, 1);
-    await addToCollectionNow(r);
-    expect(sheetUp(r)).toBe(false);
-
-    await releaseFailing(1);
-    expect(isFav(1)).toBe(false);
-    expect(sheetUp(r)).toBe(false);
-    // The heart's save failed: no «Agregado a favoritos» (revL, S215).
-    expect(toasts().success).not.toHaveBeenCalled();
-
-    await favoriteFromBar(r, 1);
-    expect(isFav(1)).toBe(true);
-    expect(sheetUp(r)).toBe(false);
-    r.unmount();
-  });
+  // The case «the heart beside the verse (left by a failed save) saves»
+  // left with R9-914 (S217): the heart beside a verse no longer saves a
+  // favorite (it reads «Quitar de favoritos»), so the reader saves only from
+  // the selection bar and «Agregar a colección», both covered above. A tap
+  // on a heart with no favorite behind it saving nothing:
+  // `s217-r9-914-corazon-de-la-barra.test.tsx`.
 
   it('control: «Agregar a favoritos» on verses 1 and 2, the save of verse 1 fails: it stops there (verse 2 not saved, no heart, the selection stays)', async () => {
     const r = await mountReader();
