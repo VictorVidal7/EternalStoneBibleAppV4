@@ -965,12 +965,6 @@ async function cuentaSinDoc(uid: string) {
     },
   ]);
 }
-/**
- * El borrado de A espera al dueño (el rescate retiene la cadena) y sella con
- * `null`. Después, con `retira`, una edición de la galería del doc se une y
- * se retira (sin fila: no escribe nada). Arranca B sin el doc; el disco
- * muere antes de que la cola de A tenga la entrada; vuelve A.
- */
 
 /**
  * El borrado de A espera al dueño y sella con `null`; la galería se une y
