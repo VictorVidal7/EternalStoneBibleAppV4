@@ -581,6 +581,16 @@ aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero el d
   - **Licencias (`R9-753`, si Victor elige A o B):** que el APK release lleve los dos módulos (build nativo).
     (Victor eligió la C en la 200: ver abajo.)
 
+## De la sesión 218 (la ola 23)
+
+Detalle: `detail/S218-ola23.md` §2. En el aparato falta:
+
+- **`R9-918`:** cómo se ve el lector vacío tras un fallo real de SQLite al cambiar de capítulo o de versión (la
+  cabecera con Anterior y Siguiente, sin filas ni corazones); pasar rápido de capítulo con el disco lento: quedan
+  las filas del último, sin parpadeo de las del anterior.
+- **`R9-918`, por lectura:** `verseOffsetsRef`, `lastScrollYRef` y el scroll a `highlightVerse` necesitan `onLayout`;
+  una carga superada durante los reintentos de `tryScroll` (hasta ~1,45 s) aún puede desplazar el capítulo nuevo.
+
 ## De la sesión 217 (la ola 22)
 
 Detalle: `detail/S217-ola22.md` §2. En el aparato falta:

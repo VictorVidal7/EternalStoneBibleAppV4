@@ -19891,6 +19891,28 @@ por-la-x.test.tsx` (9): sin el arreglo caen 6. Revisor revL (Opus): nada bloquea
   pero se sigue viendo. Por lectura: `setVerses` no mira `loadIdRef`; una carga vieja que aterrice tarde daría lo
   mismo.
   - `app/(tabs)/verse/[book]/[chapter].tsx` (`loadChapter`).
+  - **✅ ARREGLADO en la sesión 218** (carril d1, Opus: `912c7968`, ronda 2 `58152242`; merge `28f0a063` en
+    `fix/s218-ola23`; comentario de `R9-914` corregido en `c941d149`): en `loadChapter` solo la carga vigente toca la
+    pantalla (tres guardas: tras `getChapter`, tras `updateReadingProgress` y al entrar al `catch`), y si la vigente
+    falla sin haber puesto sus filas, `verses = []` (lo que pinta un capítulo vacío: la cabecera con Anterior y
+    Siguiente). Medido en la base, además de la entrada: copiar citaba «texto 3:1» como Juan 4:1; a los 5 s se
+    marcaba leído el capítulo fallido; una carga vieja que aterrizaba tarde dejaba sus filas y su progreso bajo la
+    ruta nueva (y tocar su corazón BORRABA el favorito real del otro capítulo, revL); el spinner se apagaba mientras
+    cargaba el capítulo nuevo. Decisión del autor (reversible, revisada): un cambio de versión fallido en el mismo
+    capítulo también vacía (copiar citaba el texto viejo con el nombre de la versión nueva).
+    `__tests__/s218-r9-918-carga-del-capitulo.test.tsx` (9); el caso H de `s217-r9-914` se retiró (sus filas y
+    corazones pasaron al caso A; el archivo queda con 5). La pieza 2 de `R9-914` queda como defensa sin entrada
+    conocida (revL: cinco caminos con la pieza revertida, ninguno guarda). Revisor revL: nada bloquea; seis mutantes
+    propios caen; pidió quitar una aserción vacía bajo el spinner (ronda 2). Detalle: `detail/S218-ola23.md`.
+
+- **`R9-919` (S218, autor d1 y revisor revL / lector, un libro que no existe en la ruta — P3) — 🐛 con un libro
+  desconocido en la ruta (un deep link roto), el lector queda con el spinner para siempre y, a los 5 s, el
+  temporizador marca leído «LibroQueNoExiste 3» con las filas del capítulo anterior.** MEDIDO en jest (d1; revL Q6),
+  igual en la base y con `R9-918`. La pantalla dibuja el spinner mientras falte `bookInfo` (`if (!bookInfo ||
+loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar `verses`: el temporizador
+  (`trackChapterCompleted`, `trackVersesRead(3)`, `markChapterRead`) ve filas. Solo se llega por un enlace roto. El
+  arreglo propuesto por d1 es una línea en esa salida (`setVerses([])`); no entró en la 218 (no es una carga vieja).
+  - `app/(tabs)/verse/[book]/[chapter].tsx` (`loadChapter`, la salida `!bookInfo`; el temporizador de lectura).
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,

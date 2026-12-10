@@ -388,7 +388,11 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     primero, un revisor por carril y sus rondas; todos Opus `high`. **Cierran** `R9-914`, `R9-915` y `R9-916`;
     `R9-913` intentado y no entró; Victor lo aceptó como HUECO de la base, y también el nuevo `R9-917`. Nuevo abierto
     `R9-918` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 24 abiertos de 918. Validate verde sobre `0dc36e10` (719 suites, 9108 pruebas, lint 0 errores y 93 avisos).
-    En `main` con su OK (`54dc39e5`, CI verde, run `48476618966`: 360 + 359 suites, 4389 + 4719 pruebas y 1 omitida). **Sigue la 218** (`_scratch/S218-PROMPT.md`).
+    En `main` con su OK (`54dc39e5`, CI verde, run `48476618966`: 360 + 359 suites, 4389 + 4719 pruebas y 1 omitida). ~~**Sigue la 218**~~.
+29. ~~**La 218: la ola 23**~~ Hecha (`detail/S218-ola23.md`; 2026-12-09): un carril, un autor que midió primero y su
+    revisor con una ronda; los dos Opus `high`. **Cierra** `R9-918`. Nuevo abierto `R9-919` (P3). **P1 + P2 = 2**
+    (`R9-126`, `R9-136`); 24 abiertos de 919. Validate: PENDIENTE_VALIDATE. Merge y push: esperan el OK de Victor.
+    **Sigue la 219** (`_scratch/S219-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -2076,6 +2080,14 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **De la 218** (ver `detail/S218-ola23.md` §2). **Sin contestar.**
+  - **El merge y el push de `fix/s218-ola23`.** Producción: solo el lector, `[chapter].tsx` +17/−2 (`R9-918` y un
+    comentario). Sync, dinero y `translations.ts` sin cambios.
+  - **Decidido por el autor o el orquestador (reversible):** tras una carga fallida el lector queda sin filas
+    (también en un cambio de versión fallido del mismo capítulo); el caso H de `s217-r9-914` se retira; `R9-919` se
+    numera P3 y queda para la 219.
+  - Siguen `R9-856`, `R9-858` y (b) y (c) de `R9-857`; `R9-840`, `R9-844` y `R9-832` (compra de prueba en el AVD).
 
 - **De la 217** (ver `detail/S217-ola22.md` §2). **CONTESTADO en la 217:** `R9-913` y `R9-917`, aceptados, y el merge (§7).
   - **El merge y el push de `fix/s217-ola22`:** sí (§7). Producción: `SyncEngine.ts` +29 (`R9-916`, solo
