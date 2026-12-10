@@ -391,7 +391,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     En `main` con su OK (`54dc39e5`, CI verde, run `48476618966`: 360 + 359 suites, 4389 + 4719 pruebas y 1 omitida). ~~**Sigue la 218**~~.
 29. ~~**La 218: la ola 23**~~ Hecha (`detail/S218-ola23.md`; 2026-12-09): un carril, un autor que midió primero y su
     revisor con una ronda; los dos Opus `high`. **Cierra** `R9-918`. Nuevo abierto `R9-919` (P3). **P1 + P2 = 2**
-    (`R9-126`, `R9-136`); 24 abiertos de 919. Validate: PENDIENTE_VALIDATE. Merge y push: esperan el OK de Victor.
+    (`R9-126`, `R9-136`); 24 abiertos de 919. Validate verde sobre `b97ee2ba` (720 suites, 9116 pruebas, lint 0 errores y 93 avisos). Merge y push: esperan el OK de Victor.
     **Sigue la 219** (`_scratch/S219-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
