@@ -1322,8 +1322,11 @@ export default function VerseReadingScreen() {
   // write ends (done or failed) and when the X or the back close the sheet.
   // A write that lands lets go only its OWN hold (rev1, S213 H1): a save
   // tapped in the sheet opened again keeps holding it. A save that lands
-  // closes the sheet only while it still holds it (R9-901, S215); a delete
-  // that lands still closes it. Left open on purpose (the orchestrator):
+  // closes the sheet only while it still holds it (R9-901, S215). A delete
+  // that lands closes it while it still holds it, and also a sheet opened
+  // again on the note deleted, held by nothing and left untouched (it shows
+  // a note that is gone); a draft there stays (R9-910, S216). Left open on
+  // purpose (the orchestrator):
   // «Borrar», the X, the sheet again and «Guardar» runs, and shows the save
   // error of the missing row; it says so, it is not lost with no word.
   function holdNoteSheet(kind: 'save' | 'delete'): object | null {
@@ -1519,11 +1522,31 @@ export default function VerseReadingScreen() {
         target.id,
         buildNoteRemotePayload(target),
       );
+      // R9-910 — close and empty the sheet only while it is still the one
+      // this delete was tapped in (it still holds it), as `saveNote` does
+      // (R9-901). The X lets go of the hold: a sheet opened again since then
+      // was closed and emptied when this delete landed, a draft typed there
+      // lost with no word. A sheet opened again on the note deleted (read
+      // before the delete landed): held by nothing and left untouched, it
+      // closes as before (it shows a note that is gone); else its draft
+      // stays and it lets go of that row (no «Borrar»; a save adds a note).
+      const ownDelete = noteWriteRef.current === hold;
       releaseNoteSheet(hold);
-      setNoteModalVisible(false);
-      setNoteText('');
-      setEditingNote(null);
-      noteSheetNow({visible: false, text: '', editing: null});
+      const now = noteSheetNowRef.current;
+      const onDeleted = now.visible && now.editing?.id === target.id;
+      const untouched =
+        onDeleted &&
+        noteWriteRef.current === null &&
+        now.text === (now.editing?.note ?? '');
+      if (ownDelete || untouched) {
+        setNoteModalVisible(false);
+        setNoteText('');
+        setEditingNote(null);
+        noteSheetNow({visible: false, text: '', editing: null});
+      } else if (onDeleted) {
+        setEditingNote(null);
+        noteSheetNow({editing: null});
+      }
       toast.success(t.notes.deleted);
     } catch (err) {
       logger.error('Error deleting note', err as Error, {
@@ -2585,9 +2608,12 @@ export default function VerseReadingScreen() {
       verse.chapter,
       verse.verse,
     );
+    // R9-909 — the heart beside the verse comes from the favorites list (the
+    // effect on `favorites`), not from here: with the verse's save still in
+    // flight the provider skips this one and resolves, and a heart set here
+    // stayed after that save failed («Quitar de favoritos» on no favorite).
     if (!favorites.some(f => f.verseId === verseId)) {
       if (!(await addFavoriteFromReader(verse))) return;
-      setFavoritedVerses(prev => new Set(prev).add(firstNum));
     }
 
     setCollectionVerseId(verseId);

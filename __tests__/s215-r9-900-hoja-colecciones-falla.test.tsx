@@ -441,12 +441,17 @@ describe('R9-900 — the reader collections sheet when the favorite on its way f
 
   it('the heart beside the verse (left by a failed save) saves, waits, «Agregar a colección» waits for it, it fails: favorited again later, the sheet stays closed', async () => {
     const r = await mountReader();
+    // «Agregar a favoritos» twice while the first save waits (the second
+    // finds it in flight and sets the heart itself); the save fails. Before
+    // S216 the entry was «Agregar a colección» on the save in flight: R9-909
+    // took that heart away.
     await favoriteFromBarHeld(r, 1);
-    await addToCollectionNow(r);
+    fireEvent.press(r.getByText(t.verse.addFavorite));
+    await settle();
     await releaseFailing(1);
     expect(isFav(1)).toBe(false);
-    // The first failure leaves a heart beside verse 1 (it is not a
-    // favorite): its tap saves the favorite.
+    // The failure leaves a heart beside verse 1 (it is not a favorite): its
+    // tap saves the favorite.
     toasts().success.mockClear();
     mockGate.held = true;
     fireEvent.press(r.getByLabelText(t.verse.removeFavorite));

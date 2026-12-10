@@ -730,11 +730,13 @@ describe('R9-901, round 2 (revL) — the sheet opened again and left untouched; 
     await pressSave(r);
     expect(r.getByText(t.notes.saving)).toBeTruthy();
 
-    // The delete lands (it closes the sheet, as it did); opened again, B
-    // still holds it.
+    // The delete lands: B still holds the sheet. Since R9-910 (S216) the
+    // delete no longer closes a sheet it does not hold: it stays up with B
+    // (before, it closed and was opened again here).
     await releaseFirstWrite();
     expect(row()).toBeUndefined();
-    await reopen(r);
+    expect(noteModal(r)).toBeDefined();
+    expect(input(r).props.value).toBe('B');
     expect(r.getByText(t.notes.saving)).toBeTruthy();
     expect(r.queryByText(t.notes.saveNote)).toBeNull();
 
