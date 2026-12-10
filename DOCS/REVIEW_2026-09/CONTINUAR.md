@@ -388,7 +388,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     primero, un revisor por carril y sus rondas; todos Opus `high`. **Cierran** `R9-914`, `R9-915` y `R9-916`;
     `R9-913` intentado y no entró; Victor lo aceptó como HUECO de la base, y también el nuevo `R9-917`. Nuevo abierto
     `R9-918` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 24 abiertos de 918. Validate verde sobre `0dc36e10` (719 suites, 9108 pruebas, lint 0 errores y 93 avisos).
-    Merge y push con su OK: ver la §7. **Sigue la 218** (`_scratch/S218-PROMPT.md`).
+    En `main` con su OK (`54dc39e5`, CI verde, run `48476618966`: 360 + 359 suites, 4389 + 4719 pruebas y 1 omitida). **Sigue la 218** (`_scratch/S218-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -858,7 +858,8 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
      `R9-912` y `R9-881`, no se suma más código a sync por un P3 de ventana de milisegundos. Las variantes V0 y V1 de
      revS1, sin entrar, en `_scratch/S217-sondas/revS1-v0.patch.txt` y `revS1-v1.patch.txt`.
   2. **El merge y el push de `fix/s217-ola22`: sí** (AskUserQuestion al cierre, informado de `SyncEngine.ts` +29,
-     favoritos +36, el lector +12/−12 y del corazón sin favorito que ya no guarda).
+     favoritos +36, el lector +12/−12 y del corazón sin favorito que ya no guarda): en `main` como `54dc39e5`, CI verde
+     (run `48476618966`).
 
 - **Decidido por Victor en la 216** (en el chat de la 216, 2026-12-09; fuente: `_scratch/S216-decisiones-victor.md`).
   Manda sobre la entrada de `BUGS.md`.
