@@ -377,7 +377,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     **Cierran** `R9-895`, `R9-896`, `R9-898`, `R9-899`, `R9-900`, `R9-901` y `R9-902` (no se reproduce); aceptado
     por Victor `R9-897`. Nuevos `R9-903` y `R9-904` (arreglados) y `R9-905` a `R9-912` (P3). **P1 + P2 = 2**
     (`R9-126`, `R9-136`); 30 abiertos de 912. Validate verde sobre `d0c0bf7b` (707 suites, 9000
-    pruebas, lint 0 errores y 93 avisos). Merge y push: esperan el OK de Victor.
+    pruebas, lint 0 errores y 93 avisos). En `main` con su OK (`3dc17b82`, CI verde, run `48435743299`).
     **Sigue la 216** (`_scratch/S216-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
@@ -847,6 +847,8 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   1. **`R9-897`: aceptar como está** (AskUserQuestion, «Aceptar como está (Recommended)»): una donación hecha
      mientras la app enlaza la cuenta queda anotada en RevenueCat a la cuenta anterior; un cobro, sin extras, la app
      no guarda donaciones. Las opciones A y B de d5 quedan en `_scratch/S215-sondas/d5-R9-897-*.patch.txt`.
+  2. **El merge y el push de `fix/s215-ola20`: sí** (AskUserQuestion al cierre, informado de las ~65 líneas de
+     `R9-899` en sync y de que `57c169b6` lo revisó el orquestador): en `main` como `3dc17b82`, CI verde.
 
 - **Decidido por Victor en la 214** (en el chat de la 214, 2026-12-09; fuente: `_scratch/S214-decisiones-victor.md`).
   Manda sobre la entrada de `BUGS.md`.
@@ -2048,8 +2050,8 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
-- **De la 215** (ver `detail/S215-ola20.md` §2). **CONTESTADO en la 215:** `R9-897`, aceptado (§7).
-  - **El merge y el push de `fix/s215-ola20`:** pendiente de su OK.
+- **De la 215** (ver `detail/S215-ola20.md` §2). **CONTESTADO en la 215:** `R9-897`, aceptado, y el merge (§7).
+  - **El merge y el push de `fix/s215-ola20`:** sí (§7); en `main` como `3dc17b82`, CI verde (run `48435743299`).
   - **Decidido por el orquestador (reversible):** `R9-902` se cierra como no reproducible (artefacto del reloj de
     jest) y su gemelo vivo entra como `R9-903`; `R9-899` entra con una API nueva en sync (`intendOrWithdraw`, ~65
     líneas; se quita revirtiendo `8d0483d7`); en `R9-895` el `null` de un borrado no pasa a una edición (N1b vuelve
