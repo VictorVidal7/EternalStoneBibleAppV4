@@ -914,6 +914,8 @@ const marcaEnDisco = async (A: string) =>
  * - `editaSobreN3`: después, A edita la fila (E5) y la encola.
  * - `enLinea`: la red vuelve y habla el servidor ANTES de la llamada a la
  *   cola (la escritura sube en el acto).
+ * - `enVuelo`: igual, pero un flush está en vuelo (la subida de una edición
+ *   de doc-e, retenida) cuando la escritura entra.
  */
 async function directa(
   serie: string,
@@ -925,6 +927,7 @@ async function directa(
     segunda?: boolean;
     editaSobreN3?: boolean;
     enLinea?: boolean;
+    enVuelo?: boolean;
   },
 ) {
   let r: Record<string, unknown> = {};
@@ -968,9 +971,20 @@ async function directa(
           return real(id);
         };
       }
-      if (o.enLinea) {
+      if (o.enLinea || o.enVuelo) {
         red(true);
         meta(A, false);
+        await settle();
+      }
+      let sueltaE: () => void = () => undefined;
+      if (o.enVuelo) {
+        const subidaE = new Promise<void>(res => {
+          sueltaE = res;
+        });
+        mockSetGate = (_path: string, id: string) =>
+          id === 'doc-e' ? subidaE : undefined;
+        ahora += 500;
+        p.engine.queueWrite('test', 'doc-e', {value: 'Y', updatedAt: ahora});
         await settle();
       }
       if (o.borrado) p.engine.queueDelete('test', 'doc-c', N1);
@@ -997,6 +1011,8 @@ async function directa(
         cola: (await enDisco()).filter(e => e[1] === 'doc-c'),
         marca: await marcaEnDisco(A),
       };
+      sueltaE();
+      await settle();
       let colaTrasE5: unknown;
       if (o.editaSobreN3) {
         ahora += 1_000;
@@ -1146,6 +1162,105 @@ describe('R9-911 — por el camino directo (sin esperar al dueño), una copia m�
         local: 'N3@+367000',
         nube: vieja,
         subidasDeA: [vieja],
+      });
+    },
+  );
+});
+
+// ============ R9-911 — dos escrituras anunciadas, y un flush en vuelo ============
+
+/**
+ * Z5 de revS2 por el camino directo: E1 escrita; un segundo `intend` se une;
+ * N3 se aplica y la fila E2 del usuario aterriza antes de la lectura del
+ * rebase (`before` = E2). Después `queueWrite(E1)` (más vieja que `before`:
+ * se lee la fila) y `queueWrite(E2)`, que la reemplaza en la cola. Con
+ * `e2Primero`, al revés (Z6 de revS2).
+ */
+async function z5Directa(serie: string, e2Primero = false) {
+  let r: Record<string, unknown> = {};
+  await conLaSesion(serie, {adelanto: 0, sinEspera: true}, async ({A, p}) => {
+    const E1 = {value: 'E1', updatedAt: ahora};
+    await p.engine.intend('test', 'doc-c');
+    p.localStore.set('doc-c', {...E1});
+    ahora += 500;
+    const E2 = {value: 'E2', updatedAt: ahora};
+    await p.engine.intend('test', 'doc-c');
+    const realApply = p.adapter.applyRemoteUpsert;
+    p.adapter.applyRemoteUpsert = async (
+      id: string,
+      d: SyncEntity<TestEntity>,
+    ) => {
+      await realApply(id, d);
+      if (id === 'doc-c' && (d as unknown as Data).value === 'N3') {
+        p.localStore.set('doc-c', {...E2});
+      }
+    };
+    ahora += 1_500;
+    escribe(A, 'doc-c', {value: 'N3', updatedAt: ahora + 300_000});
+    await settle();
+    p.adapter.applyRemoteUpsert = realApply;
+    const trasN3 = {
+      fila: rel(p.localStore.get('doc-c')),
+      intencion: await intencionDe(A),
+    };
+    for (const e of e2Primero ? [E2, E1] : [E1, E2]) {
+      p.engine.queueWrite('test', 'doc-c', {...e});
+    }
+    await settle();
+    red(true);
+    meta(A, false);
+    for (let i = 0; i < 3; i++) {
+      await settle();
+      await p.engine.__flushForTests();
+    }
+    await settle();
+    const f = await fotoC(A, p);
+    r = {trasN3, local: f.local, nube: f.nube, subidasDeA: f.subidas};
+  });
+  return r;
+}
+
+describe('R9-911 (2) — la lectura solo saca la entrada que la pidió, y cubre un flush en vuelo', () => {
+  it('Z5 de revS2 por el camino directo — E1 lee la fila (E2, el `before`) mientras E2 ya la reemplazó en la cola: E2 sube y queda (igual que la base; sacar la entrada por clave dejaba la nube en N3)', async () => {
+    const r = await z5Directa('911-z5i');
+    expect(r).toEqual({
+      // CONTROL: la fila es E2 y la intención compara con E2.
+      trasN3: {
+        fila: 'E2@+65500',
+        intencion: [{borrado: false, antes: 65500, sello: 'sin'}],
+      },
+      local: 'E2@+65500',
+      nube: 'E2@+65500',
+      subidasDeA: ['E2@+65500'],
+    });
+  });
+
+  it('Z6 de revS2 por el camino directo (D04) — E2 entra y después E1: con una entrada del doc ya en la cola no se lee la fila, y E1 la reemplaza y sube (igual que la base; sacar la entrada fusionada dejaba la nube en N3)', async () => {
+    const r = await z5Directa('911-z6i', true);
+    expect({local: r.local, nube: r.nube, subidasDeA: r.subidasDeA}).toEqual({
+      local: 'E2@+65500',
+      nube: 'E1@+65000',
+      subidasDeA: ['E1@+65000'],
+    });
+  });
+
+  it.each([
+    ['el borrado', 'o4f', true],
+    ['la edición', 'w4f', false],
+  ] as const)(
+    'en línea con un flush en vuelo (la subida de doc-e, retenida), %s entra directa y la fila sigue siendo N3: sale de la cola antes de su turno; N3 queda en la fila y en la nube (antes: la escritura vieja subía)',
+    async (_caso, serie, borrado) => {
+      const r = await directa(`911-${serie}`, {borrado, enVuelo: true});
+      expect({
+        sinRed: r.sinRed,
+        local: r.local,
+        nube: r.nube,
+        subidasDeA: r.subidasDeA,
+      }).toEqual({
+        sinRed: {cola: [], marca: [367000]},
+        local: 'N3@+367000',
+        nube: 'N3@+367000',
+        subidasDeA: [],
       });
     },
   );
