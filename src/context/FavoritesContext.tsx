@@ -438,7 +438,11 @@ export const FavoritesProvider: FC<{children: ReactNode}> = ({children}) => {
           });
         }
       }
-      setFavorites(prev => [favorite, ...prev]);
+      // R9-907 — a load that ended during `trackBookmark` already has it.
+      setFavorites(prev => [
+        favorite,
+        ...prev.filter(f => f.id !== favorite.id),
+      ]);
       savedAwaitingRender.current.push(verseId);
       savingVerseId = null;
       getSyncEngine()?.queueWrite(
