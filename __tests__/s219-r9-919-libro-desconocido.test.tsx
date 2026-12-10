@@ -436,6 +436,15 @@ describe('R9-919 — a book the reader does not know', () => {
     expect(rows(r)).toEqual(chapterRows(5));
     r.unmount();
   });
+
+  it('a cold open on an unknown book (a broken link): no spinner, it says the book was not found', async () => {
+    mockParams.book = 'LibroQueNoExiste';
+    const r = await mountReader();
+    // The base spun forever, with no word.
+    expect(spinning(r)).toBe(false);
+    expect(r.getByText(t.bible.bookNotFound)).toBeTruthy();
+    r.unmount();
+  });
 });
 
 const scrollTo = (ScrollView as unknown as {prototype: {scrollTo: jest.Mock}})
