@@ -10,7 +10,8 @@
  * llamador escribió la fila DESPUÉS de la copia, la escritura entra, como en
  * la base. La fila se lee al encolar, sin esperarla: una lectura colgada no
  * retiene ninguna escritura (ronda 2, H1 de revS1). Por el camino directo
- * (sin esperar al dueño) queda como la base: HUECO conocido.
+ * (sin esperar al dueño) lo cubre R9-911 (S216) mientras la escritura no
+ * subió: ver `s216-r9-911-escritura-directa-vieja`.
  *
  * El arnés (Firestore, `conLaSesion`, `intencionDe`) es una copia del de
  * `s214-r9-880-rebase-sesion` (sin tocar ese archivo), contra el motor real.
@@ -1049,18 +1050,25 @@ describe('R9-896 — una copia de la nube más nueva que la escritura que espera
     },
   );
 
+  // Era el HUECO conocido (la escritura vieja subía sobre N3); desde R9-911
+  // (S216) sale de la cola si no subió todavía (aquí, sin red).
   it.each([
     ['el borrado', 'o4i', {borrado: true, sinEspera: true}],
     ['la edición', 'w4i', {borrado: false, sinEspera: true}],
   ] as const)(
-    'HUECO conocido, igual que la base: por el camino directo (sin esperar al dueño), %s sube sobre N3',
+    'R9-911 — por el camino directo (sin esperar al dueño), %s no sube sobre N3: N3 queda en la fila y en la nube (antes: la escritura vieja subía)',
     async (_caso, serie, o) => {
       const r = await copiaAntesDeEncolar(`896-${serie}`, o);
-      const E = o.borrado ? 'borrado@+67000' : 'E@+65000';
-      expect({local: r.local, nube: r.nube, subidasDeA: r.subidasDeA}).toEqual({
+      expect({
+        local: r.local,
+        nube: r.nube,
+        subidasDeA: r.subidasDeA,
+        intencion: r.intencion,
+      }).toEqual({
         local: 'N3@+367000',
-        nube: E,
-        subidasDeA: [E],
+        nube: 'N3@+367000',
+        subidasDeA: [],
+        intencion: [],
       });
     },
   );
