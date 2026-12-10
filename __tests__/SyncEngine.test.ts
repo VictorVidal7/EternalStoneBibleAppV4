@@ -3995,7 +3995,7 @@ describe('R9-103 — la supresion de ecos es por DOC, no global', () => {
     // seguir sin rebotar a la nube lo que acaba de bajar.
     const engine = new SyncEngine();
     const applied: string[] = [];
-    const {adapter} = makeAdapter({
+    const {adapter, localStore} = makeAdapter({
       async applyRemoteUpsert(id, data) {
         await Promise.resolve();
         applied.push(id);
@@ -4010,6 +4010,9 @@ describe('R9-103 — la supresion de ecos es por DOC, no global', () => {
     engine.register(adapter);
     await engine.start('uid');
     await settle();
+    // R9-906 — a row here for the tombstone to delete: with none (and
+    // nothing of this device queued) it is not applied any more.
+    localStore.set('eco-borrado', {value: 'x', updatedAt: 1000} as never);
 
     fireRemote([
       {id: 'eco-upsert', data: {value: 'remoto', updatedAt: 2000}},
