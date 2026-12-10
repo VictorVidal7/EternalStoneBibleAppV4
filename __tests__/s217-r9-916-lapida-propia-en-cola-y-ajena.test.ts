@@ -517,6 +517,32 @@ describe('R9-916 — una lápida propia vieja en cola y una ajena más nueva ya 
     });
   });
 
+  it('(revS2) la ajena queda ASENTADA, no retenida: el cursor pasa de ella (no se vuelve a pedir en el próximo enganche)', async () => {
+    const key = cursorStorageKey('highlights', UID);
+    const antes = Number(await AsyncStorage.getItem(key));
+    engine.__setOnlineForTests(false);
+    await pressX();
+    await settle();
+    const r = mockNow - 1;
+    const theirs = {
+      ...mockServer.get(DOC)!,
+      deleted: true,
+      deletedAt: r,
+      updatedAt: r,
+    };
+    mockServer.set(DOC, theirs);
+    mockTrace.length = 0;
+    mockListeners.get(`users/${UID}/highlights`)?.(
+      mockSnapshot([{id: VID, data: {...theirs}}]),
+    );
+    await settle();
+    expect({
+      aplico: mockTrace.includes('el motor aplica una lápida'),
+      cursorAntes: antes < r,
+      cursor: Number(await AsyncStorage.getItem(key)),
+    }).toEqual({aplico: false, cursorAntes: true, cursor: r});
+  });
+
   it('igual a la base (visto, no arreglado): con el verde ya ENCOLADO antes de la ajena (reemplazó a la lápida propia en la cola), la ajena, más nueva por reloj, se aplica y saca el verde: borrado aquí y en la nube', async () => {
     expect(
       await propiaEnColaYAjena({adelanto: 5000, verde: 'encolado'}),

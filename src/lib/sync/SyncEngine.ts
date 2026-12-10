@@ -5054,8 +5054,11 @@ export class SyncEngine {
     // offline), on the same terms, there is still nothing here to delete:
     // only that tombstone to drop if older, as below (R9-126 option C), in
     // this same turn. Applied, its DELETE took a colour tapped in that window,
-    // as above. A live write of this device queued still goes on. (The mark
-    // went when the tombstone was queued, `queueFor`.)
+    // as above. A live write of this device queued still goes on. No mark to
+    // drop either: the entry is this account's, so `queueFor` took the doc's
+    // mark when it queued it in this account's session. One queued while
+    // another account was signed in (R9-846) may leave it; with no row it
+    // names nothing here, and the next write of the doc takes it.
     const queuedMine =
       data && deleted && !local
         ? this.queue.find(
