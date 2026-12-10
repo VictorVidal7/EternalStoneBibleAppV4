@@ -964,10 +964,12 @@ export default function VerseReadingScreen() {
 
   const scrollViewRef = useRef<ScrollView>(null);
   const startTimeRef = useRef<number>(Date.now());
-  // Guards the original-word chip fetch below against a fast chapter-nav:
-  // without it, a slow-resolving lookup from a PREVIOUS chapter can land
-  // after the next loadChapter() already reset the chip, showing "this
-  // word means X" on a verse where it doesn't apply.
+  // Each loadChapter() takes a number; only the latest touches the screen
+  // (R9-918: rows, progress, spinner, error; R9-920: the arrival scroll).
+  // It also guards the original-word chip fetch below against a fast
+  // chapter-nav: without it, a slow-resolving lookup from a PREVIOUS chapter
+  // can land after the next loadChapter() already reset the chip, showing
+  // "this word means X" on a verse where it doesn't apply.
   const loadIdRef = useRef(0);
   // The chapter (`book/chapter`) this screen last wrote to `reading_progress`.
   const progressWrittenForRef = useRef<string | null>(null);
