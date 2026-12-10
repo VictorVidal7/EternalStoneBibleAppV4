@@ -19945,6 +19945,9 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   arreglo propuesto por d2a (retener lo restaurado como `HELD_WRITES_ACCOUNT`, como `R9-664`) toca `BackupService` y
   la identidad: decisión de sync, fuera de la 219. Vecinos: `R9-126` B, `R9-668`, `R9-664`, `R9-38`.
   - `src/services/BackupService.ts` (`importBackup` sin cuenta); `src/lib/sync/**` (`queueRestored`, `queueAccount`).
+  - **✅ ACEPTADO en la sesión 219 — Decidido por Victor** (AskUserQuestion, «Aceptar como hueco (Recommended)»,
+    2026-12-10): como `R9-912`, `R9-913` y `R9-917`, no se suma código a sync por un P3. La propuesta de d2a (retener
+    lo restaurado como `HELD_WRITES_ACCOUNT`, como `R9-664`), sin entrar, en `_scratch/S219-sondas/d2a-parcial.md`.
 
 - **`R9-922` (S219, autor d2a / favoritos, dos cargas sin orden — P3) — 🐛 dos cargas de favoritos solapadas con una
   importación por medio: decide la que leyó antes, y Favoritos muestra la lista de antes de importar hasta la carga

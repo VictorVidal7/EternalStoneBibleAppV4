@@ -396,7 +396,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
 30. ~~**La 219: la ola 24**~~ Hecha (`detail/S219-ola24.md`; 2026-12-10): un autor que arregló (d1) y dos que midieron
     sin arreglar (d2a, d2b), los tres Opus `high`; el revisor de d1 en Claude Duet (decisión de Victor 1, §7), con
     una ronda del orquestador. **Cierran** `R9-919` y `R9-920` (nuevo). Nuevos abiertos `R9-921`, `R9-922` y `R9-923`
-    (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 26 abiertos de 923. Validate verde sobre `d251d9de` (721 suites, 9123 pruebas, lint 0 errores y 93 avisos). Merge y push: esperan el
+    (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 25 abiertos de 923 (`R9-921`, aceptado por Victor como hueco). Validate verde sobre `d251d9de` (721 suites, 9123 pruebas, lint 0 errores y 93 avisos). Merge y push: esperan el
     OK de Victor.
     **Sigue la 220** (`_scratch/S220-PROMPT.md`).
 
@@ -868,6 +868,14 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
      (Recommended)»), informado de que el límite semanal del plan estaba en 87% y de que el crédito de Duet cubre sus
      tareas, no las sesiones de Claude Code que Duet arranca. Hecho: nada bloquea, un hallazgo re-verificado (§2 de
      `detail/S219-ola24.md`).
+  2. **El merge y el push de `fix/s219-ola24`: sí** (AskUserQuestion al cierre, informado de `[chapter].tsx` +32/−5,
+     de «Libro no encontrado» sin botón de volver y del revisor Duet sin modelo visible).
+  3. **`R9-921`: aceptar como hueco** (AskUserQuestion, «Aceptar como hueco (Recommended)»): como `R9-912`, `R9-913` y
+     `R9-917`, no se suma código a sync por un P3.
+  4. **Claude Duet como revisor de las olas siguientes, salvo sync y dinero** (AskUserQuestion, «Sí, en lo que no sea
+     sync/dinero (Recommended)»): el orquestador arma el bundle de git (no zip; modelo: `_scratch/S219-duet/`) y las
+     instrucciones, Victor los pega en Duet y trae el informe, el orquestador lo re-verifica. Sync y dinero siguen con
+     revisor en terminal. El crédito vence el 2027-01-08 y no cubre las sesiones de Claude Code que Duet arranca.
 
 - **Decidido por Victor en la 218** (en el chat de la 218, 2026-12-10; fuente: `_scratch/S218-decisiones-victor.md`).
   Manda sobre la entrada de `BUGS.md`.
@@ -2101,7 +2109,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
-- **De la 219** (ver `detail/S219-ola24.md` §2). **Sin contestar.**
+- **De la 219** (ver `detail/S219-ola24.md` §2). **CONTESTADO en la 219:** el merge, `R9-921` aceptado y Duet como revisor salvo sync y dinero (§7).
   - **El merge y el push de `fix/s219-ola24`.** Producción: solo el lector, `[chapter].tsx` +32/−5 (`R9-919`,
     `R9-920` y un comentario); además, el comentario de una prueba (`s215-r9-903`). Sync, dinero y `translations.ts`
     sin cambios.
