@@ -387,7 +387,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
 28. ~~**La 217: la ola 22**~~ Hecha (`detail/S217-ola22.md`; 2026-12-09): cuatro carriles, todos autores que midieron
     primero, un revisor por carril y sus rondas; todos Opus `high`. **Cierran** `R9-914`, `R9-915` y `R9-916`;
     `R9-913` intentado y no entró (HUECO de la base; la variante V1 de revS1, pregunta en la §8). Nuevos `R9-917` y
-    `R9-918` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 26 abiertos de 918. Validate: PENDIENTE_VALIDATE.
+    `R9-918` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 26 abiertos de 918. Validate verde sobre `0dc36e10` (719 suites, 9108 pruebas, lint 0 errores y 93 avisos).
     Merge y push: esperan el OK de Victor. **Sigue la 218** (`_scratch/S218-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
