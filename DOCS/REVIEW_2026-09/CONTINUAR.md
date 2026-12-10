@@ -397,7 +397,13 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     sin arreglar (d2a, d2b), los tres Opus `high`; el revisor de d1 en Claude Duet (decisión de Victor 1, §7), con
     una ronda del orquestador. **Cierran** `R9-919` y `R9-920` (nuevo). Nuevos abiertos `R9-921`, `R9-922` y `R9-923`
     (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 25 abiertos de 923 (`R9-921`, aceptado por Victor como hueco). Validate verde sobre `d251d9de` (721 suites, 9123 pruebas, lint 0 errores y 93 avisos). En `main` con su OK (`689646b9`, CI verde, run `48635864524`: 361 + 360 suites, 4395 + 4727 pruebas y 1 omitida).
-    **Sigue la 220** (`_scratch/S220-PROMPT.md`).
+    ~~**Sigue la 220**~~.
+31. ~~**La 220: la ola 25**~~ Hecha (`detail/S220-ola25.md`; 2026-12-10): dos autores Opus `high` (d1 arregló
+    favoritos, d2 midió los «sin número») y un revisor Opus (revA); Claude Duet como autor de `R9-924`, para medir y
+    para el borrador de Play (decisión de Victor 2, §7). **Cierra** `R9-924` (nuevo). `R9-922` y `R9-923`, aceptados
+    como hueco (decisión de Victor 3). Nuevos abiertos `R9-925`, `R9-926` y `R9-927` (P3). **P1 + P2 = 2** (`R9-126`,
+    `R9-136`); 26 abiertos de 927. Validate: PENDIENTE_VALIDATE. Merge y push: esperan el OK de Victor.
+    **Sigue la 221** (`_scratch/S221-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -860,6 +866,17 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Decidido por Victor en la 220** (en el chat de la 220, 2026-12-10; fuente: `_scratch/S220-decisiones-victor.md`).
+  Manda sobre la entrada de `BUGS.md`.
+  1. **Agentes: 2 autores + revisor** (AskUserQuestion, «2 autores + revisor (Recommended)»), preguntado por el
+     límite del plan (87% semanal al mediodía de la 219).
+  2. **Claude Duet en la 220: las cuatro opciones** (AskUserQuestion, multiSelect, tras consultar al asesor): (a) 2.º
+     revisor de d1 (se cayó: la pieza de d1 no entró); (b) Duet como AUTOR en el lector, en lo que no sea sync ni
+     dinero (amplía la 4 de la 219: vuelve un parche, revert por pieza y revisión acá); (c) medir huecos y abiertos;
+     (d) el borrador de Play 2027-02-15. Hecho: `R9-924` por Duet; mediciones y borrador en `detail/S220-ola25.md`.
+  3. **`R9-922` y `R9-923`: sacar y aceptar como hueco** (AskUserQuestion, «Sacar y aceptar hueco (Recommended)»):
+     las tres variantes medidas dejan alguna celda peor que la base; como `R9-912`, `R9-913` y `R9-921`.
 
 - **Decidido por Victor en la 219** (en el chat de la 219, 2026-12-10; fuente: `_scratch/S219-decisiones-victor.md`).
   Manda sobre la entrada de `BUGS.md`.
@@ -2107,6 +2124,14 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **De la 220** (ver `detail/S220-ola25.md` §2).
+  - **El merge y el push de `fix/s220-ola25`.** Producción: solo el lector, `[chapter].tsx` +5 (`R9-924`: una línea
+    y su comentario; autor Claude Duet, verificado acá). Sync, dinero, favoritos y `translations.ts` sin cambios.
+  - **Decidido por el autor o el orquestador (reversible):** la pieza de d1 no entra (una celda peor que la base);
+    X1c sin número propio (en `R9-923`); el residuo de `R9-884` en su entrada; `R9-925` a `R9-927` numerados sin
+    entrar (sync o subrayados P3); `queueRestored` sin `forwardWrites`, `couldNotFind`, los nombres de los packs y el
+    lector web medidos como «no es bug»; Foco revisado por el orquestador.
 
 - **De la 219** (ver `detail/S219-ola24.md` §2). **CONTESTADO en la 219:** el merge, `R9-921` aceptado y Duet como revisor salvo sync y dinero (§7).
   - **El merge y el push de `fix/s219-ola24`.** Producción: solo el lector, `[chapter].tsx` +32/−5 (`R9-919`,

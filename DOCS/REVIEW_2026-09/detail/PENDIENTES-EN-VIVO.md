@@ -581,6 +581,18 @@ aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero el d
   - **Licencias (`R9-753`, si Victor elige A o B):** que el APK release lleve los dos módulos (build nativo).
     (Victor eligió la C en la 200: ver abajo.)
 
+## De la sesión 220 (la ola 25)
+
+Detalle: `detail/S220-ola25.md` §2. En el aparato falta:
+
+- **`R9-924`:** en Foco, llegar a un versículo desde la búsqueda y pasar a Siguiente y a Anterior: el capítulo nuevo
+  sin el versículo viejo encendido; y que la llegada siga encendiendo el versículo pedido. Si el deslizamiento de
+  capítulo (Pan) dispara `onScrollBeginDrag`, el hueco ya era menor en el aparato.
+- **`R9-925`:** el ancho real de la ventana entre `queueRestored` y el commit en expo-sqlite, y si un segundo árbol
+  puede montar ahí.
+- **`R9-926`:** el orden real entre el arranque del motor y `migrateCanonicalBookKeys`.
+- **`R9-922` (aceptado):** el orden en que expo-sqlite ejecuta dos lecturas solapadas (decidía su severidad).
+
 ## De la sesión 219 (la ola 24)
 
 Detalle: `detail/S219-ola24.md` §2. En el aparato falta:

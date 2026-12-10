@@ -19451,6 +19451,14 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     revH (Opus): nada bloquea; nunca peor que la base. **Queda:** una copia más nueva que el toque se encola como
     propia (como antes); con una lápida remota en la ventana, el toque se pierde; con el apply remoto en vuelo, el
     motor tira el toque (igual en la base).
+  - **Re-medido en la sesión 220** (Claude Duet, Opus 5.5, decisión de Victor 2c de la 220; sonda re-corrida por el
+    orquestador, `_scratch/S220-orq-884.out.txt`): los tres residuos siguen vivos con el servicio y el motor reales.
+    (a) Una copia remota más nueva que el toque se encola tal cual y el lector pinta el color del TOQUE (verde) mientras
+    la tienda y la nube quedan con la remota (azul); al volver a abrir, azul. (b) Con una lápida remota en la ventana
+    no queda fila ni cola y el lector sigue pintando el color de antes hasta volver a abrir. (c) Con la aplicación
+    remota en vuelo, el motor descarta el toque encolado (tienda y nube azules; pinta verde). Nuevo de la 220: el
+    lector pinta `color` y no lo guardado (`[chapter].tsx`, cerca de la 2430). Propuesta de Duet, sin entrar: pintar
+    lo guardado y, sin fila, quitar la pintura. Sigue EN PARTE. Detalle: `detail/S220-ola25.md`.
 
 - **`R9-885` (S212, autor d6b / subrayados, el ✕ que lee antes de entrar a la cadena — P3) — 🐛 el ✕ del lector lee
   filas en `handleRemoveHighlightRequest` (el aviso de nota o categoría) antes de llamar al servicio: un color tocado
@@ -19960,6 +19968,16 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   carga que empezó más tarde») no entró: deja M01 a M12 como deben, 29 de favoritos verdes, y en 52 filas viejas 49
   iguales y 3 mejores; no cura F3.
   - `src/context/FavoritesContext.tsx` (`loadFavorites`).
+  - **✅ ACEPTADO en la sesión 220 — Decidido por Victor** (AskUserQuestion, «Sacar y aceptar hueco (Recommended)»,
+    2026-12-10): como `R9-912`, `R9-913` y `R9-921`, queda como HUECO de la base. Ninguna variante deja todas las
+    celdas iguales o mejores que la base: el sello por LECTURA de d1 (`4cd8c059`, sin entrar) cura M02, M06, M11, P3,
+    P3b, P5 y X1f pero empeora P1 y P1e (revisor revA, re-corrido por el orquestador: la base deja `["fav_b"]`, la
+    rama `["fav_a"]`); el sello por CARGA (el candidato de d2a de la 219) empeora N1 y N2; «la importación cruza
+    lecturas» (sube `changeCount` antes de cargar) empeora P1e. Los casos peores piden una lectura que toma su foto
+    tarde: expo-sqlite 57 no ejecuta en el orden de pedido (`getAllAsync` = prepare, execute, getAll y finalize;
+    Android `CoroutineScope(Dispatchers.IO)`, iOS cola `.concurrent`; comprobado con grep). Nada se pierde en disco ni
+    en la nube; la carga siguiente lo cura. Parche sin entrar: `_scratch/S220-sondas/d1-rama-4cd8c059-7b8a35ca.patch.txt`;
+    celdas: `d1-parcial.md`, `revA-parcial.md`. Detalle: `detail/S220-ola25.md`.
 
 - **`R9-923` (S219, autor d2a / favoritos, una lápida de otro aparato sobre un favorito sin fila — P3) — 🐛 desde
   `R9-906`, un favorito que la pantalla todavía muestra sin fila en SQLite ya no se va cuando llega la lápida de otro
@@ -19971,6 +19989,58 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   sobre un doc ya borrado: una escritura facturada extra (X1d). La fila, la cola y la nube quedan iguales con y sin
   `R9-906`. El arreglo iría en el origen del fantasma (`loadFavorites`), no en el motor.
   - `src/context/FavoritesContext.tsx` (`loadFavorites`); `src/lib/sync/SyncEngine.ts` (la guarda de `R9-906`).
+  - **✅ ACEPTADO en la sesión 220 — Decidido por Victor** (con `R9-922`, la misma pregunta): su arreglo era la pieza
+    de `R9-922`, que no entró. Medido en la 220 (d1): en X1a a X1e el fantasma nace de F3 (una sola lectura fallida
+    tras importar), que ningún orden de lecturas cura; el de dos cargas (celda X1f) sí se curaba con el sello por
+    lectura. X1c (editar el fantasma: el chip cambia y sale «No se pudo guardar el cambio») re-medido en la 220 (d2,
+    `d2-x1c.test.tsx.txt` C1 y C1b; con fila y la escritura fallando, la pantalla queda bien, C2): sin número propio.
+    El comentario de `src/features/collections/AddToCollectionSheet.tsx:151` («The chip stays as it was») es falso con
+    un fantasma. Detalle: `detail/S220-ola25.md`.
+
+- **`R9-924` (S220, autor d2 / lector, el versículo de llegada del modo Foco — P3) — 🐛 en Foco, el versículo de
+  llegada (`?verse=N`) queda encendido en cada capítulo siguiente: tras Siguiente o Anterior, el versículo N del
+  capítulo nuevo le gana al del centro hasta el primer arrastre.** MEDIDO en jest (d2, `d2-foco.test.tsx.txt` F1 a
+  F3, con `renderRouter` y el lector real; re-corrido por el orquestador). El lector es una pantalla de pestaña:
+  `router.replace` deja montada la misma instancia, y `arrivalFocusVerse` solo se limpiaba con un arrastre o con el
+  avance del audio. También latente: llegar sin Foco, cambiar de capítulo y encenderlo enciende el versículo N. Era
+  el «sin número» de la §3 de `detail/S219-ola24.md` (d1 de la 219, por lectura).
+  - `app/(tabs)/verse/[book]/[chapter].tsx` (`arrivalFocusVerse`, `loadChapter`).
+  - **✅ ARREGLADO en la sesión 220** (autor: Claude Duet, Opus 5.5, decisión de Victor 2b de la 220: `b2be7880` en
+    `fix/s220-ola25`): `setArrivalFocusVerse(null)` al empezar `loadChapter`, antes del primer `await`; la llegada con
+    `?verse=N` lo vuelve a poner al final de la misma carga, después del último `superseded()`.
+    `__tests__/s220-foco-llegada-capitulo.test.tsx` (6 casos). Revert por pieza del orquestador: sin la línea caen F1,
+    F2 y F3 (en Juan 2 quedan v1 y v3 a 0,32 y el v2 a 1); pasan la llegada y los dos controles. Vecinos: 62 suites
+    del lector, 542 pruebas verdes. Revisión: el orquestador (carril chico, sin sync ni dinero). Detalle:
+    `detail/S220-ola25.md`.
+
+- **`R9-925` (S220, autor d2 / sync, un motor nuevo dentro de la ventana de una restauración — P3) — 🐛 si un motor
+  nuevo arranca entre `queueRestored` y el commit de la importación, lee del disco lo restaurado y lo sube enseguida:
+  si el commit falla, la app dice «falló» y lo restaurado igual sube (y el eco lo baja a la fila local); con dos
+  árboles montados, sube dos veces.** MEDIDO en jest (d2, `d2-restored.test.ts.txt` Q2, Q2e y Q2c, con el motor real;
+  re-corrido por el orquestador). La retención de las subidas (`pushesHeld`) es de un solo motor; `release` y
+  `withdraw` van al motor viejo. Solo medido con la misma cuenta y con sesión en los dos motores. El caso pedido
+  («`queueRestored` sin `forwardWrites`») no es bug: Q1 y Q1b no dejan nada en disco ni en los motores. Propuesta de
+  d2, sin entrar: que la retención, `release` y `withdraw` vayan al motor que escribe la cola, o que `queueRestored`
+  rechace si hay un motor más nuevo montado. Sync P3: no entra en la 220 (lección de `R9-912` y `R9-913`).
+  - `src/lib/sync/SyncEngine.ts` (`queueRestored`, `pushesHeld`); `src/services/BackupService.ts` (`importBackup`).
+
+- **`R9-926` (S220, autor d2 / subrayados, la migración canónica cruzada con una copia remota — P3) — 🐛 una copia
+  remota no canónica de un subrayado («Génesis:1:1») que llega entre el SELECT y el UPDATE de
+  `migrateCanonicalBookKeys` deja la fila con «Génesis», y el lector (que busca `book_id = 'Genesis'`) no la muestra;
+  la bandera de la migración queda puesta y no se reintenta.** MEDIDO con el cruce forzado (d2, `d2-migra.test.ts.txt`
+  M1; re-corrido por el orquestador). Por lectura, el cruce es posible al arrancar: `ServicesProvider` pinta a sus
+  hijos sin esperar la migración y el motor arranca con el usuario de auth. Solo con datos anteriores al Sprint 58.
+  Corrige una afirmación de la 219 (d2b): «las lecturas canonizan al vuelo» es falso para subrayados.
+  - `src/context/ServicesContext.tsx` (`migrateCanonicalBookKeys`); `src/lib/database/index.ts` (el SELECT y el
+    UPDATE por id); `src/lib/sync/adapters/highlights.ts` (`applyRemoteUpsert`).
+
+- **`R9-927` (S220, autor d2 / subrayados, una copia remota no canónica después de migrar — P3) — 🐛 el adaptador de
+  subrayados guarda `verseId` y `bookId` tal como llegan: una copia remota no canónica que llega DESPUÉS de la
+  migración crea una segunda fila del mismo versículo, y el lector sigue mostrando la vieja.** MEDIDO (d2,
+  `d2-migra.test.ts.txt` M1c; re-corrido por el orquestador). Gemelo en subrayados de `R9-145` (notas) y `R9-520`
+  (favoritos). Solo con datos anteriores al Sprint 58 en otro aparato. Propuesta de d2, sin entrar: canonicalizar
+  `verseId` y `bookId` en `applyRemoteUpsert` (curaría también `R9-926`).
+  - `src/lib/sync/adapters/highlights.ts` (`applyRemoteUpsert`).
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,
