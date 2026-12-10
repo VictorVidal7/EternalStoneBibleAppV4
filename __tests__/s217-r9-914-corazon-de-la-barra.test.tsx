@@ -6,17 +6,16 @@
  * save failed, the verse kept the heart («Quitar de favoritos») with no
  * favorite, and its tap SAVED one. Now the hearts come only from the
  * favorites list (as R9-909 did for «Agregar a colección»), and a tap on a
- * heart with no favorite behind it saves nothing. That heart is still
- * reachable another way: the rows of the last chapter stay under the hearts of
- * a chapter whose load failed (a new finding, not fixed here).
+ * heart with no favorite behind it saves nothing. The other way to that
+ * heart (the rows of the last chapter under the hearts of a chapter whose
+ * load failed) was R9-918, closed in the 218; no way is known now.
  *
  * Lo REAL: the whole reader screen and the `FavoritesProvider` (over an
  * in-memory `favorites` table whose insert can be made to fail). Lo
- * sustituido: the bible SQLite layer (its `getChapter` can fail for one
- * chapter), the sync engine (a spy whose `intend` can be held: the slow
- * disk), expo-router (its params change by hand: the route instance is reused
- * across chapters), the reader's other sheets, and the contexts this does not
- * read (the harness of `s215-r9-900-hoja-colecciones-falla.test.tsx`).
+ * sustituido: the bible SQLite layer, the sync engine (a spy whose `intend`
+ * can be held: the slow disk), expo-router, the reader's other sheets, and
+ * the contexts this does not read (the harness of
+ * `s215-r9-900-hoja-colecciones-falla.test.tsx`).
  */
 import {act, fireEvent, render} from '@testing-library/react-native';
 
@@ -44,12 +43,9 @@ var mockGate: {held: boolean; waiters: Array<() => void>} = {
   waiters: [],
 };
 
-/** The route params; a test changes the chapter and re-renders. */
+/** The route params. */
 // eslint-disable-next-line no-var
 var mockParams = {book: 'Juan', chapter: '3'};
-/** The chapter whose `getChapter` rejects (0: none). */
-// eslint-disable-next-line no-var
-var mockFailChapter = {n: 0};
 
 /** The verses whose favorites insert rejects (a full disk). */
 // eslint-disable-next-line no-var
@@ -58,15 +54,14 @@ var mockFailAdd = {verses: new Set<number>()};
 jest.mock('../src/lib/database', () => {
   const db = {
     initialize: jest.fn(async () => undefined),
-    getChapter: jest.fn(async (_b: number, ch: number) => {
-      if (ch === mockFailChapter.n) throw new Error('capitulo roto');
-      return [1, 2, 3].map(v => ({
+    getChapter: jest.fn(async (_b: number, ch: number) =>
+      [1, 2, 3].map(v => ({
         book: 'Juan',
         chapter: ch,
         verse: v,
         text: `texto ${ch}:${v}`,
-      }));
-    }),
+      })),
+    ),
     updateReadingProgress: jest.fn(async () => undefined),
     getReadingProgress: jest.fn(async () => null),
     // The `favorites` table, what the real FavoritesProvider reads and writes.
@@ -353,9 +348,6 @@ async function tapVerse(r: R, n: number) {
 /** The hearts beside the verses («Quitar de favoritos»). */
 const hearts = (r: R) => r.queryAllByLabelText(t.verse.removeFavorite).length;
 
-/** The favorites saved (canonical `verseId`s). */
-const savedIds = () => mockFavRows.map(f => f.verseId).sort();
-
 /** A favorite row of Juan `chapter`:`verse`, already saved. */
 function favRow(chapter: number, verse: number): FavRow {
   const book = canonicalBookName('Juan');
@@ -373,22 +365,6 @@ function favRow(chapter: number, verse: number): FavRow {
     updatedAt: 1,
   };
 }
-
-/** The reader moves to Juan `chapter` (the same route instance). */
-async function goToChapter(r: R, chapter: number) {
-  mockParams.chapter = String(chapter);
-  r.rerender(
-    <FavoritesProvider>
-      <ChapterReader />
-    </FavoritesProvider>,
-  );
-  await settle();
-}
-
-afterEach(() => {
-  mockParams.chapter = '3';
-  mockFailChapter.n = 0;
-});
 
 describe('R9-914 — «Agregar a favoritos» of the bar with the favorite save in flight', () => {
   it('the bar twice while the first save waits, the save fails: no heart beside the verse', async () => {
@@ -449,27 +425,13 @@ describe('R9-914 — «Agregar a favoritos» of the bar with the favorite save i
   });
 });
 
-describe('R9-914 — a heart with no favorite behind it (camino H)', () => {
-  it('Juan 4:1 is a favorite; the load of Juan 4 fails, the rows of Juan 3 stay under its heart: the tap saves nothing', async () => {
-    mockFavRows = [favRow(4, 1)];
-    const r = await mountReader();
-    expect(hearts(r)).toBe(0);
-
-    mockFailChapter.n = 4;
-    await goToChapter(r, 4);
-    // The heart of Juan 4:1 sits on the row of Juan 3:1 (a new finding).
-    const firstRow = r.getAllByHintText(t.verse.verseA11yHint)[0];
-    expect(firstRow.props.accessibilityLabel).toContain('texto 3:1');
-    expect(hearts(r)).toBe(1);
-
-    toasts().success.mockClear();
-    fireEvent.press(r.getByLabelText(t.verse.removeFavorite));
-    await settle();
-    expect(savedIds()).toEqual([favRow(4, 1).verseId]);
-    expect(toasts().success).not.toHaveBeenCalled();
-    r.unmount();
-  });
-
+describe('R9-914 — the heart beside a verse', () => {
+  // The case «camino H» (the load of Juan 4 failed and the rows of Juan 3
+  // stayed under the heart of Juan 4:1; its tap must save nothing) was
+  // retired in the 218: R9-918 closed that way (the failed load leaves no
+  // rows; `s218-r9-918-carga-del-capitulo.test.tsx`, which holds its rows and
+  // hearts checks), and no other way to a heart with no favorite behind it
+  // is known.
   it('control: the heart of a favorite (Juan 3:1) tapped: the favorite goes', async () => {
     mockFavRows = [favRow(3, 1)];
     const r = await mountReader();
