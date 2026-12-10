@@ -19913,6 +19913,50 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   (`trackChapterCompleted`, `trackVersesRead(3)`, `markChapterRead`) ve filas. Solo se llega por un enlace roto. El
   arreglo propuesto por d1 es una línea en esa salida (`setVerses([])`); no entró en la 218 (no es una carga vieja).
   - `app/(tabs)/verse/[book]/[chapter].tsx` (`loadChapter`, la salida `!bookInfo`; el temporizador de lectura).
+  - **✅ ARREGLADO en la sesión 219** (carril d1, Opus: `a045a936`, prueba en frío `ed3b61ef`; merge `d529fc6e` en
+    `fix/s219-ola24`): en la salida `!bookInfo` de `loadChapter`, `verses = []` (el temporizador ya no ve filas), y
+    sin `bookInfo` la pantalla dice «Libro no encontrado» (`t.bible.bookNotFound`, clave que ya existía) en vez del
+    spinner eterno; con `loading` sigue el spinner. Sin botón de volver (un deep link en frío no tiene historial;
+    `t.bible.back` existe si se quiere). `__tests__/s219-r9-919-libro-desconocido.test.tsx` (temporizador con control
+    en Juan 5, la vista tras Juan 3, la apertura en frío). Revisor: Claude Duet (decisión de Victor 1 de la 219), nada
+    bloquea; `bookInfo` sale de `getBookByName`, síncrono: sin destello. Detalle: `detail/S219-ola24.md`.
+
+- **`R9-920` (S219, autor d1 / lector, el salto de llegada a un versículo — P3) — 🐛 al llegar con `?verse=N`, una
+  carga de otro capítulo durante los reintentos de `tryScroll` (hasta ~1,45 s) lleva el capítulo nuevo al versículo
+  viejo.** MEDIDO en jest (d1, `d1-sonda-base.out.txt`, caso T): Juan 3?verse=2 aterriza antes de que se maqueten sus
+  filas; se pasa a Juan 4 y este recibe `scrollTo({y: 80})`, el versículo 2 de Juan 3. Era el «sin número» de la §3
+  de `detail/S218-ola23.md` (d1 de la 218, por lectura). En el teléfono la ventana es mucho menor (las filas se
+  maquetan antes del primer intento, a los 250 ms). Cosmético: un salto a un versículo que nadie pidió.
+  - `app/(tabs)/verse/[book]/[chapter].tsx` (`loadChapter`, `tryScroll`).
+  - **✅ ARREGLADO en la sesión 219** (carril d1, Opus: `2330aefa`; ronda 2 del orquestador `b561ff9a`, solo
+    prueba; merge `d529fc6e` en `fix/s219-ola24`): `if (superseded()) return;` al inicio de `tryScroll`. La guarda
+    también corta tras un cambio de versión (la carga nueva programa su propio salto; control). Tres casos en
+    `s219-r9-919-libro-desconocido.test.tsx`: Siguiente durante los reintentos, Siguiente antes del primer intento
+    (lo pidió el revisor Duet: con la guarda solo en los reintentos todo quedaba verde) y el control de versión.
+    Detalle: `detail/S219-ola24.md`.
+
+- **`R9-921` (S219, autor d2a / importación de un respaldo, sin cuenta en sesión — P3) — 🐛 los favoritos importados
+  sin sesión, después de borrar la cuenta dueña del aparato, nunca suben a la nube de otra cuenta que ya hizo aquí su
+  primera subida (bulk push).** MEDIDO en jest (d2a, `d2a-import.test.tsx.txt` E4, E4b y E4c, con el provider y el
+  motor reales; re-corrido por el orquestador, 7 de 7). Tras borrar la cuenta (las claves `(deleted)`),
+  `queueAccount()` da `null` y la importación no encola nada (mismo proceso y proceso siguiente); entra la cuenta C,
+  que ya hizo su bulk push, y su nube queda sin el favorito. Si el usuario lo edita a mano, sí sube (control E5). Con
+  sesión (E1), con dueño (E2) o sin dueño y sin bulk push hecho (E3) sube. Por lectura, «Migrar» tampoco lo sube. El
+  arreglo propuesto por d2a (retener lo restaurado como `HELD_WRITES_ACCOUNT`, como `R9-664`) toca `BackupService` y
+  la identidad: decisión de sync, fuera de la 219. Vecinos: `R9-126` B, `R9-668`, `R9-664`, `R9-38`.
+  - `src/services/BackupService.ts` (`importBackup` sin cuenta); `src/lib/sync/**` (`queueRestored`, `queueAccount`).
+
+- **`R9-922` (S219, autor d2a / favoritos, dos cargas sin orden — P3) — 🐛 dos cargas de favoritos solapadas con una
+  importación por medio: decide la que leyó antes, y Favoritos muestra la lista de antes de importar hasta la carga
+  siguiente.** MEDIDO en jest (d2a, `d2a-cargas.test.tsx.txt` M02, M06 y M11), igual en la base (`b0787b30`,
+  `019bf196`). Junta dos «sin número»: el F5b de revF en la 216 (el camino del éxito, sin fallos) y el H6 de revF en
+  la 217 (la guarda del `catch` de `R9-915`, con una o dos relecturas fallando). Las dos necesitan que la lectura
+  pedida antes de importar llegue después de las escrituras de la importación, y eso jest no lo decide: si
+  expo-sqlite entrega en orden (celdas F1 a F5), solo queda F3 (falla la primera lectura de la carga que dispara la
+  importación). Nada se pierde en disco ni en la nube. Un candidato de d2a (~8 líneas en `loadFavorites`, «gana la
+  carga que empezó más tarde») no entró: deja M01 a M12 como deben, 29 de favoritos verdes, y en 52 filas viejas 49
+  iguales y 3 mejores; no cura F3.
+  - `src/contexts/FavoritesContext.tsx` (`loadFavorites`).
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,

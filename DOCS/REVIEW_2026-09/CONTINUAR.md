@@ -392,7 +392,13 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
 29. ~~**La 218: la ola 23**~~ Hecha (`detail/S218-ola23.md`; 2026-12-09): un carril, un autor que midió primero y su
     revisor con una ronda; los dos Opus `high`. **Cierra** `R9-918`. Nuevo abierto `R9-919` (P3). **P1 + P2 = 2**
     (`R9-126`, `R9-136`); 24 abiertos de 919. Validate verde sobre `b97ee2ba` (720 suites, 9116 pruebas, lint 0 errores y 93 avisos). En `main` con su OK (`11a42f66`, CI verde, run `48490518795`: 360 + 360 suites, 4389 + 4727 pruebas y 1 omitida).
-    **Sigue la 219** (`_scratch/S219-PROMPT.md`).
+    ~~**Sigue la 219**~~.
+30. ~~**La 219: la ola 24**~~ Hecha (`detail/S219-ola24.md`; 2026-12-10): un autor que arregló (d1) y dos que midieron
+    sin arreglar (d2a, d2b), los tres Opus `high`; el revisor de d1 en Claude Duet (decisión de Victor 1, §7), con
+    una ronda del orquestador. **Cierran** `R9-919` y `R9-920` (nuevo). Nuevos abiertos `R9-921` y `R9-922` (P3).
+    **P1 + P2 = 2** (`R9-126`, `R9-136`); 25 abiertos de 922. Validate: PENDIENTE_VALIDATE. Merge y push: esperan el
+    OK de Victor.
+    **Sigue la 220** (`_scratch/S220-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -855,6 +861,13 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Decidido por Victor en la 219** (en el chat de la 219, 2026-12-10; fuente: `_scratch/S219-decisiones-victor.md`).
+  Manda sobre la entrada de `BUGS.md`.
+  1. **Claude Duet: probar la revisión de d1 (`R9-919`) en Duet** (AskUserQuestion, «Sí, probar con d1
+     (Recommended)»), informado de que el límite semanal del plan estaba en 87% y de que el crédito de Duet cubre sus
+     tareas, no las sesiones de Claude Code que Duet arranca. Hecho: nada bloquea, un hallazgo re-verificado (§2 de
+     `detail/S219-ola24.md`).
 
 - **Decidido por Victor en la 218** (en el chat de la 218, 2026-12-10; fuente: `_scratch/S218-decisiones-victor.md`).
   Manda sobre la entrada de `BUGS.md`.
@@ -2087,6 +2100,19 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **De la 219** (ver `detail/S219-ola24.md` §2). **Sin contestar.**
+  - **El merge y el push de `fix/s219-ola24`.** Producción: solo el lector, `[chapter].tsx` +32/−5 (`R9-919`,
+    `R9-920` y un comentario); además, el comentario de una prueba (`s215-r9-903`). Sync, dinero y `translations.ts`
+    sin cambios.
+  - **`R9-921`** (lo importado sin sesión tras borrar la cuenta dueña no sube a otra cuenta con bulk push hecho; P3):
+    el arreglo toca `BackupService` y la identidad. Recomendación del orquestador: aceptarlo como hueco, como
+    `R9-912`, `R9-913` y `R9-917` (no se suma código a sync por un P3).
+  - **Claude Duet como revisor de las olas siguientes** (el crédito vence el 2027-01-08).
+  - **Decidido por el autor o el orquestador (reversible):** «Libro no encontrado» sin botón de volver; `R9-920` se
+    numera y entra arreglado; `R9-922` queda para la 220 con el candidato de d2a; cinco «sin número» medidos como
+    «no es bug».
+  - Siguen `R9-856`, `R9-858` y (b) y (c) de `R9-857`; `R9-840`, `R9-844` y `R9-832` (compra de prueba en el AVD).
 
 - **De la 218** (ver `detail/S218-ola23.md` §2). **CONTESTADO en la 218:** el merge y el borrado de la rama de la 213 (§7).
   - **El merge y el push de `fix/s218-ola23`.** Producción: solo el lector, `[chapter].tsx` +17/−2 (`R9-918` y un

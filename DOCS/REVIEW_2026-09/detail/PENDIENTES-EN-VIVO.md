@@ -581,6 +581,17 @@ aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero el d
   - **Licencias (`R9-753`, si Victor elige A o B):** que el APK release lleve los dos módulos (build nativo).
     (Victor eligió la C en la 200: ver abajo.)
 
+## De la sesión 219 (la ola 24)
+
+Detalle: `detail/S219-ola24.md` §2. En el aparato falta:
+
+- **`R9-919`:** cómo se ve «Libro no encontrado» al abrir un enlace roto (`eternalbible://verse/LibroQueNoExiste/3`),
+  en frío y desde un capítulo abierto; que el atrás del sistema salga.
+- **`R9-920`:** con el disco lento, llegar a un versículo y pasar enseguida a Siguiente: el capítulo nuevo queda
+  arriba, sin saltar al versículo viejo (en el teléfono la ventana es mucho menor que en jest).
+- **`R9-922`:** si expo-sqlite puede entregar una lectura pedida antes después de las escrituras de una importación
+  (decide la severidad).
+
 ## De la sesión 218 (la ola 23)
 
 Detalle: `detail/S218-ola23.md` §2. En el aparato falta:
