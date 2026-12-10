@@ -1179,6 +1179,10 @@ export default function VerseReadingScreen() {
           action: 'loadChapter',
           book,
         });
+        // R9-919 — no rows of the chapter left before under a book that
+        // doesn't exist (a broken link): 5 s later the reading timer marked
+        // «that book, chapter N» read with them.
+        setVerses([]);
         setLoading(false);
         return;
       }
@@ -1267,6 +1271,9 @@ export default function VerseReadingScreen() {
           }
           let attempts = 0;
           const tryScroll = () => {
+            // Another chapter loaded during the retries: its rows answer
+            // here, and this verse is not where the reader asked to go.
+            if (superseded()) return;
             const offset = verseOffsetsRef.current.get(verseNum);
             if (offset != null && scrollViewRef.current) {
               scrollViewRef.current.scrollTo({
@@ -2956,7 +2963,25 @@ export default function VerseReadingScreen() {
     <StatusBar barStyle={readerIsDark ? 'light-content' : 'dark-content'} />
   ) : null;
 
-  if (!bookInfo || loading) {
+  // R9-919 — a book the route doesn't know (a broken link) has no chapter to
+  // load: the spinner turned forever. Say so, with the words the chapter list
+  // already uses for it (no new text).
+  if (!bookInfo) {
+    return (
+      <View
+        style={[
+          styles.loadingContainer,
+          {backgroundColor: effectiveColors.background},
+        ]}>
+        {readerStatusBar}
+        <Text style={{color: effectiveColors.text}}>
+          {t.bible.bookNotFound}
+        </Text>
+      </View>
+    );
+  }
+
+  if (loading) {
     return (
       <View
         style={[
