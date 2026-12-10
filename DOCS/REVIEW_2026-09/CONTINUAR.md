@@ -396,8 +396,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
 30. ~~**La 219: la ola 24**~~ Hecha (`detail/S219-ola24.md`; 2026-12-10): un autor que arregló (d1) y dos que midieron
     sin arreglar (d2a, d2b), los tres Opus `high`; el revisor de d1 en Claude Duet (decisión de Victor 1, §7), con
     una ronda del orquestador. **Cierran** `R9-919` y `R9-920` (nuevo). Nuevos abiertos `R9-921`, `R9-922` y `R9-923`
-    (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 25 abiertos de 923 (`R9-921`, aceptado por Victor como hueco). Validate verde sobre `d251d9de` (721 suites, 9123 pruebas, lint 0 errores y 93 avisos). Merge y push: esperan el
-    OK de Victor.
+    (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 25 abiertos de 923 (`R9-921`, aceptado por Victor como hueco). Validate verde sobre `d251d9de` (721 suites, 9123 pruebas, lint 0 errores y 93 avisos). En `main` con su OK (`689646b9`, CI verde, run `48635864524`: 361 + 360 suites, 4395 + 4727 pruebas y 1 omitida).
     **Sigue la 220** (`_scratch/S220-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
