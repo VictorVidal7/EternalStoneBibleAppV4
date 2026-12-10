@@ -4945,11 +4945,26 @@ export class SyncEngine {
     // never queued. Lost here and in the cloud. Only its own: a tombstone of
     // the other device still goes on, and drops an older write of this one
     // still queued (R9-126 option C).
+    // R9-906 — and the other device's goes on only with a write of this one
+    // to the doc in the queue, with the queue not read yet (one may wait on
+    // the disk: `queueTouched`), or with an intention of the doc made over a
+    // row (the apply moves it to no row, `rebaseIntent`: a delete that
+    // waits for the owner, its process ended, then sent nothing over this
+    // newer tombstone). With none, there is nothing here for it to delete,
+    // drop or move, but a colour tapped in that window, as above (its
+    // queueing fell inside the apply): lost here and in the cloud.
+    const announced = this.uid
+      ? this.intents.get(this.uid, adapter.collection, id)
+      : undefined;
     if (
       data &&
       deleted &&
       !local &&
-      this.isOwnCopy(this.uid, adapter.collection, id, data)
+      (this.isOwnCopy(this.uid, adapter.collection, id, data) ||
+        (this.queueHydrated &&
+          !this.queueUnread &&
+          !this.hasQueuedWrite(this.uid, adapter.collection, id) &&
+          (!announced || announced.before === null)))
     ) {
       return true;
     }
