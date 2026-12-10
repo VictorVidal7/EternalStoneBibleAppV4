@@ -166,10 +166,18 @@ export const FavoritesProvider: FC<{children: ReactNode}> = ({children}) => {
   // and no favorite removed since. Only `updateFavorite` reads it, when the
   // read of SQLite for sync fails.
   const latestFavorites = useRef<Favorite[]>([]);
-  const setFavorites = useRef((next: SetStateAction<Favorite[]>) => {
+  // R9-907 — bumped by every change to the list made after its row was
+  // written (add, remove, edit, a remote change), never by a load. A load
+  // whose read crossed one re-reads, see `loadFavorites`.
+  const changeCount = useRef(0);
+  const applyFavorites = useRef((next: SetStateAction<Favorite[]>) => {
     latestFavorites.current =
       typeof next === 'function' ? next(latestFavorites.current) : next;
     setFavoritesState(next);
+  }).current;
+  const setFavorites = useRef((next: SetStateAction<Favorite[]>) => {
+    changeCount.current += 1;
+    applyFavorites(next);
   }).current;
   const [loading, setLoading] = useState(true);
   const {achievementService} = useServices();
@@ -347,8 +355,16 @@ export const FavoritesProvider: FC<{children: ReactNode}> = ({children}) => {
   async function loadFavorites(): Promise<void> {
     try {
       await bibleDB.initialize();
-      const data = await bibleDB.getFavorites();
-      setFavorites(data);
+      // R9-907 — a change applied while the read was in flight may be
+      // missing from it (a removed favorite came back on screen, a new one
+      // or an edit vanished): read again until no change crossed the read.
+      let seen: number;
+      let data: Favorite[];
+      do {
+        seen = changeCount.current;
+        data = await bibleDB.getFavorites();
+      } while (seen !== changeCount.current);
+      applyFavorites(data);
       setLoading(false);
 
       logger.info('Favorites loaded successfully', {
