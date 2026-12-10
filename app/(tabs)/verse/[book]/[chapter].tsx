@@ -2581,12 +2581,10 @@ export default function VerseReadingScreen() {
       if (!(await addFavoriteFromReader(verse))) return;
     }
 
-    setFavoritedVerses(prev => {
-      const next = new Set(prev);
-      sortedNums.forEach(n => next.add(n));
-      return next;
-    });
-
+    // R9-914 — the hearts come from the favorites list (the effect on
+    // `favorites`), as in R9-909: a verse whose save was still in flight is
+    // skipped by the provider, and a heart set here stayed after that save
+    // failed («Quitar de favoritos» on no favorite; its tap saved one).
     clearSelection();
   }
 
@@ -2621,7 +2619,7 @@ export default function VerseReadingScreen() {
     clearSelection();
   }
 
-  // Toggle favorite for a single verse (when clicking the heart icon)
+  // The heart beside a verse: removes its favorite (it never saves one)
   async function handleToggleSingleFavorite(verseObj: BibleVerse) {
     haptics.press();
 
@@ -2647,10 +2645,12 @@ export default function VerseReadingScreen() {
       }
       await removeFavorite(existingFav.id);
       toast.info(t.verse.removedFromFavorites || 'Eliminado de favoritos');
-    } else {
-      if (!(await addFavoriteFromReader(verseObj))) return;
-      toast.success(t.verse.addedToFavorites || 'Agregado a favoritos');
     }
+    // R9-914 — no favorite behind the heart: it mounts only on a verse
+    // number of this chapter's favorites and reads «Quitar de favoritos»,
+    // so a tap here must not save one. It used to (a heart left over by a
+    // failed save; still, the rows of the last chapter under the hearts of
+    // a chapter whose load failed).
   }
 
   // Add note to selected verses (joined)
@@ -4164,8 +4164,8 @@ export default function VerseReadingScreen() {
                     unreachable (there's no per-verse control to ADD a
                     favorite — that only exists via long-press → selection →
                     the toolbar's heart-outline button). Kept as a ternary
-                    anyway to match the reference pattern and stay correct if
-                    that guard ever changes. */}
+                    to match the reference pattern; its tap only removes
+                    (R9-914: with no favorite behind it, it does nothing). */}
                   {isFavorited && (
                     <TouchableOpacity
                       onPress={() => handleToggleSingleFavorite(verse)}
