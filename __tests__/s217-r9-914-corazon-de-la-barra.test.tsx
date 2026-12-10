@@ -449,7 +449,7 @@ describe('R9-914 — «Agregar a favoritos» of the bar with the favorite save i
   });
 });
 
-describe('R9-914 — a heart with no favorite behind it (sonda D)', () => {
+describe('R9-914 — a heart with no favorite behind it (camino H)', () => {
   it('Juan 4:1 is a favorite; the load of Juan 4 fails, the rows of Juan 3 stay under its heart: the tap saves nothing', async () => {
     mockFavRows = [favRow(4, 1)];
     const r = await mountReader();
