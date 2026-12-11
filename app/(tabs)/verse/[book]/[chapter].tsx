@@ -979,11 +979,14 @@ export default function VerseReadingScreen() {
   // reload of the same route (a version change) then leaves the arrival
   // alone; a new route (book, chapter or `?verse`) clears it.
   const arrivalDismissedRef = useRef(false);
-  // R9-928 — the route the arrival effect below last saw.
+  // R9-928 — the route the arrival effect below last saw. R9-930: a chapter
+  // load reads its arrival (`?verse`, `?strongs`) here when it lands, not from
+  // the render that started it, so a `?verse` pushed meanwhile wins.
   const arrivalRouteRef = useRef<{
     book: string;
     chapter: string;
     verse: string | undefined;
+    strongs: string | undefined;
   } | null>(null);
 
   useEffect(() => {
@@ -1010,7 +1013,12 @@ export default function VerseReadingScreen() {
   // book or chapter is left to loadChapter, so it jumps only once.
   useEffect(() => {
     const prev = arrivalRouteRef.current;
-    arrivalRouteRef.current = {book, chapter, verse: highlightVerse};
+    arrivalRouteRef.current = {
+      book,
+      chapter,
+      verse: highlightVerse,
+      strongs: arrivalStrongs,
+    };
     arrivalDismissedRef.current = false;
     if (!prev || prev.book !== book || prev.chapter !== chapter) return;
     if (!highlightVerse || prev.verse === highlightVerse) return;
@@ -1019,7 +1027,7 @@ export default function VerseReadingScreen() {
     setArrivalFocusVerse(verseNum);
     const loadId = loadIdRef.current;
     scrollToArrivalVerse(verseNum, () => loadIdRef.current !== loadId);
-  }, [book, chapter, highlightVerse]);
+  }, [book, chapter, highlightVerse, arrivalStrongs]);
 
   useEffect(() => {
     const currentChapterFavorites = favorites
@@ -1334,17 +1342,20 @@ export default function VerseReadingScreen() {
       // Scroll to the highlighted verse (e.g. when arriving from search).
       // Verse offsets are filled in by each row's onLayout, so retry a few
       // times until the target verse has reported its position.
-      if (highlightVerse) {
-        const verseNum = parseInt(highlightVerse as string);
+      // R9-930 — the route as it is now, not as this load's render saw it.
+      const arrivalVerse = arrivalRouteRef.current?.verse;
+      const arrivalWord = arrivalRouteRef.current?.strongs;
+      if (arrivalVerse) {
+        const verseNum = parseInt(arrivalVerse);
         if (!Number.isNaN(verseNum)) {
           // R9-929 — not after a drag on this same route (a version change).
           const dismissed = arrivalDismissedRef.current;
           if (!dismissed) setArrivalFocusVerse(verseNum);
-          if (arrivalStrongs) {
+          if (arrivalWord) {
             getVerseOriginal(book, chapterNum, verseNum)
               .then(words => {
                 if (loadIdRef.current !== myLoadId) return;
-                const match = findWordByStrongs(words, arrivalStrongs);
+                const match = findWordByStrongs(words, arrivalWord);
                 if (!match) return;
                 setOriginalWordChip({
                   verse: verseNum,
