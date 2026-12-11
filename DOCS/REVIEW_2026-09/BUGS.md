@@ -20050,8 +20050,8 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
     que cruza el camino. Revert por pieza del orquestador: caen 3 de 16. Revisor revA (Opus, dos rondas): lector y nube
     nunca peores que la base; en M1/R7b, tras una reentrega, la galería tiene dos filas iguales y el inicio cuenta 2
     donde la base tenía una fila invisible en el lector: **aceptado — Decidido por Victor** (decisión 4 de la 221).
-    **Queda:** un aparato nuevo o reinstalado cuya nube solo tiene el doc «Génesis» sigue con la fila invisible (celda
-    P11, igual que la base); un aparato ya atascado en el estado de `R9-926` no se cura; las mutaciones MH (el UPDATE
+    **Queda:** un aparato nuevo o reinstalado cuya nube solo tiene el doc «Génesis», y un aparato ya atascado en el
+    estado de `R9-926`, siguen con la fila invisible (igual que la base): numerado aparte, `R9-934`; las mutaciones MH (el UPDATE
     con 0 cambios devuelve «hecho») y MK (`COALESCE` de la nota) sobreviven a las pruebas. Detalle:
     `detail/S221-ola26.md`.
 
@@ -20101,14 +20101,14 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
 
 - **`R9-930` (S221, Claude Duet como autor / lector, un `?verse` nuevo mientras carga el mismo capítulo — P3) — 🐛 si
   `?verse` cambia mientras ese mismo capítulo todavía carga, gana el versículo viejo: salta al viejo y Foco lo
-  enciende; el tinte sí queda en el nuevo.** MEDIDO por Duet (sonda, `Juan/3?verse=2` → `?verse=16` con Juan 3
-  cargando), sin re-correr. `loadChapter` lee el `highlightVerse` de su propio render.
+  enciende; el tinte sí queda en el nuevo.** MEDIDO por Duet y re-medido por el orquestador (`_scratch/S221-orq-930.cjs.txt`, salidas
+  `S221-orq-930-base.out.txt` y `-punta.out.txt`): igual en la base (`6c37e3e8`) y con `R9-928`; ya estaba. `loadChapter` lee el `highlightVerse` de su propio render.
   - `app/(tabs)/verse/[book]/[chapter].tsx` (`loadChapter`, la llegada).
 
 - **`R9-931` (S221, Claude Duet como autor / lector, quitar `?verse` en el mismo capítulo — P3) — 🐛 navegar de
-  `Juan/3?verse=16` a `Juan/3` quita el tinte pero deja encendido en Foco el versículo anterior.** MEDIDO por Duet
-  (sonda), sin re-correr.
-  - `app/(tabs)/verse/[book]/[chapter].tsx` (el efecto de llegada de `R9-928`).
+  `Juan/3?verse=16` a `Juan/3` quita el tinte pero deja encendido en Foco el versículo anterior.** MEDIDO por Duet y
+  re-medido por el orquestador (la misma sonda que `R9-930`): igual en la base (`6c37e3e8`) y con `R9-928`.
+  - `app/(tabs)/verse/[book]/[chapter].tsx` (`loadChapter`, el efecto de llegada de `R9-928`).
 
 - **`R9-932` (S221, el orquestador al revisar `R9-928` / lector, el chip de la palabra original en el mismo capítulo —
   P3) — 🐛 el estudio de palabras navega con `?verse=N&strongs=…`; si el versículo es del capítulo abierto, el efecto
@@ -20123,6 +20123,16 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   re-vio en su tabla): no depende de la carrera. Solo con datos anteriores al Sprint 58. Fuera de la pieza de `R9-926`
   (tiene id canónico).
   - `src/lib/sync/adapters/highlights.ts` (`getLocal`); `src/lib/database/index.ts` (`migrateCanonicalBookKeys`).
+
+- **`R9-934` (S221, autor d1 y revisor revA / subrayados, una fila «Génesis» que la migración ya no renombra — P3) — 🐛
+  una fila de subrayado «Génesis:1:1» que aparece DESPUÉS de la migración canónica (aparato nuevo o reinstalado cuya
+  nube solo tiene el doc viejo «Génesis»), o que quedó así por `R9-926` antes de su arreglo, no se renombra nunca (la
+  bandera ya está puesta) y el lector, que busca `book_id` exacto, no la muestra; la galería sí.** MEDIDO en jest
+  (d1, celda P11; revA la re-corrió: igual en la base y con `R9-926`). Era el «Queda» de `R9-926`. Sin fila
+  canónica no es `R9-927`. Opción por medir: que el lector lea por nombre canónico (cubre este y el atascado sin tocar
+  el motor; con dos filas del mismo versículo hay que definir cuál gana).
+  - `src/lib/highlights/HighlightService.ts` (`getHighlightsByChapter`); `src/lib/database/index.ts`
+    (`migrateCanonicalBookKeys`); `src/lib/sync/adapters/highlights.ts`.
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,
