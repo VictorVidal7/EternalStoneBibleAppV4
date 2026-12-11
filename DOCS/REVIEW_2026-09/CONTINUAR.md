@@ -406,11 +406,11 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     ~~**Sigue la 221**~~.
 32. ~~**La 221: la ola 26**~~ Hecha (`detail/S221-ola26.md`; 2026-12-10): un autor Opus `high` de sync (d1) y su
     revisor Opus (revA, dos rondas); Claude Duet como autor de la parte del lector de `R9-884`, de `R9-928` y de
-    `R9-929`, para medir y como lectura extra del diff de sync, en curso (decisiones de Victor 2 y 3, §7). **Cierran** `R9-926`,
-    `R9-928` (P2, nuevo) y `R9-929` (nuevo); `R9-884` sigue EN PARTE con el lector arreglado. `R9-927`, intentado sin
-    entrar (§8). Nuevos abiertos `R9-930` a `R9-934` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 27 abiertos de 934 (tras aceptar `R9-927`, `R9-933` y `R9-934`, decisión 6). La lectura
-    extra de Duet del diff de sync (`_scratch/S221-duet3/`), EN CURSO al cerrar los docs.
-    Validate verde (726 suites, 9165 pruebas; lint 0 errores y 93 avisos). Merge y push: esperan el OK de Victor.
+    `R9-929`, para medir y como lectura extra del diff de sync (decisiones de Victor 2 y 3, §7). **Cierran** `R9-928` (P2,
+    nuevo) y `R9-929` (nuevo); `R9-884` sigue EN PARTE con el lector arreglado. `R9-927`, intentado sin
+    entrar (§8). Nuevos abiertos `R9-930` a `R9-934` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 27 abiertos de 934 (tras aceptar `R9-927`, `R9-933` y `R9-934`, decisión 6). `R9-926` entró y se revirtió (`dcd2532b`): la lectura
+    extra de Duet midió una celda peor sin red; aceptado por delegación (§7). Producción: solo el lector.
+    Validate verde (725 suites, 9155 pruebas; lint 0 errores y 93 avisos). Merge y push: esperan el OK de Victor.
     **Sigue la 222** (`_scratch/S222-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
@@ -894,11 +894,15 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   4. **`R9-926` entra solo, con el duplicado en la galería aceptado** (AskUserQuestion, «Entra la mitad
      (Recommended)»): la toma de la canónica (`R9-927`) quedó fuera por celdas peores; con A sola, tras una reentrega
      la galería muestra dos filas iguales y el inicio cuenta 2 donde la base tenía una fila invisible en el lector.
+     **Superada por la 7.**
   5. **El criterio de «terminado»** (AskUserQuestion, «Sí, adoptarlo (Recommended)», tras revisarlo con el asesor a
      pedido de Victor: «avanzar más rápido sin perder eficacia»): ver CONTINUAR §5, la primera viñeta. La 222 es la
      sesión de decisión, sin agentes; Duet sigue de autor en el lector en paralelo.
   6. **Subrayados anteriores al Sprint 58 en la nube: solo Victor y testers** (AskUserQuestion, «Solo yo y testers»;
      el Sprint 58 es `ad782e24`, 2026-06-01): `R9-927`, `R9-933` y `R9-934` pasan a Aceptado.
+  7. **`R9-926` sale de la ola y se acepta — Decidido por delegación** (Victor: «consultar con advisor y que decida
+     por mí por favor estimado»; decidió el asesor): la lectura extra de Duet midió X1s y X2s, una celda peor que la
+     base sin red. Revert `dcd2532b`. Reversible (`_scratch/S221-pieza-A.patch.txt`).
 
 - **Decidido por Victor en la 220** (en el chat de la 220, 2026-12-10; fuente: `_scratch/S220-decisiones-victor.md`).
   Manda sobre la entrada de `BUGS.md`.
@@ -2162,8 +2166,8 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 - **De la 221** (ver `detail/S221-ola26.md` §2 y §4).
   - **El merge y el push de `fix/s221-ola26`.** Producción: el lector, `[chapter].tsx` (`R9-884`, `R9-928`, `R9-929`;
-    autor Claude Duet, verificado acá), y `src/lib/sync/adapters/highlights.ts` +43 (`R9-926`, revisado por revA en
-    dos rondas). `SyncEngine.ts`, dinero, favoritos y `translations.ts` sin cambios.
+    autor Claude Duet, verificado acá). Sync (`R9-926`, revertido), `SyncEngine.ts`, dinero, favoritos y
+    `translations.ts` sin cambios.
   - **CONTESTADO en la 221 (decisión 6, §7): `R9-927`, `R9-933` y `R9-934` aceptados.** Lo de abajo queda como registro.
   - **`R9-927`** (la copia «Génesis» después de migrar duplica la fila; P3): dos variantes dejaron celdas peores que
     la base (§4 del detalle); cerrarlo pide una API del motor (la cola en disco sin leer, `theirsApplied` del id
@@ -2171,8 +2175,8 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SyncEngine.ts` (desde el 2026-12-14, autor y revisor Fable); o que el LECTOR lea por nombre canónico (las dos
     variantes atacaron la escritura; cubriría también `R9-934` sin tocar el motor, pero con dos filas del mismo
     versículo hay que definir cuál gana). La 222 mide esa lectura; la recomendación queda en suspenso hasta esa medida.
-  - **Decidido por el autor o el orquestador (reversible):** `R9-928` P2; el comportamiento de `R9-929`; `R9-926` como
-    un commit con el diff neto; los carriles de Duet revisados por el orquestador; `R9-930` a `R9-933` numerados sin
+  - **Decidido por el autor o el orquestador (reversible):** `R9-928` P2; el comportamiento de `R9-929`; `R9-926` sacado
+    por delegación (§7, 7); los carriles de Duet revisados por el orquestador; `R9-930` a `R9-933` numerados sin
     entrar.
   - Siguen `R9-856`, `R9-858` y (b) y (c) de `R9-857`; `R9-840`, `R9-844` y `R9-832` (compra de prueba en el AVD);
     `R9-925` (sync P3, sin carril).

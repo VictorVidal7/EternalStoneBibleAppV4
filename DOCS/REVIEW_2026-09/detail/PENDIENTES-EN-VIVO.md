@@ -591,8 +591,6 @@ Detalle: `detail/S221-ola26.md` §2. En el aparato falta:
   al versículo.
 - **`R9-884` (el lector):** un toque de color con otro aparato cambiando el mismo versículo a la vez: el lector pinta lo
   guardado (pide dos aparatos; ventana de milisegundos).
-- **`R9-926`:** el orden real entre el arranque del motor y `migrateCanonicalBookKeys`, y un aparato con datos
-  anteriores al Sprint 58 y un doc «Génesis» en la nube (sigue de la 220).
 
 ## De la sesión 220 (la ola 25)
 

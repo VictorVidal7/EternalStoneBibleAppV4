@@ -20042,17 +20042,16 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   Corrige una afirmación de la 219 (d2b): «las lecturas canonizan al vuelo» es falso para subrayados.
   - `src/context/ServicesContext.tsx` (`migrateCanonicalBookKeys`); `src/lib/database/index.ts` (el SELECT y el
     UPDATE por id); `src/lib/sync/adapters/highlights.ts` (`applyRemoteUpsert`).
-  - **✅ ARREGLADO en la sesión 221** (`bd41d9f6`, rama `fix/s221-ola26`; autor d1, Opus, en dos rondas; el commit es
-    el diff neto de su commit A `45909e40`): una copia de id no canónico con fila bajo su id la actualiza EN SU LUGAR,
-    por su id (`SELECT id … WHERE verse_id`, luego UPDATE por id), así la migración, que renombra por id, la sigue
-    encontrando. Sin fila bajo su id, como antes. `getLocal` y `SyncEngine.ts` sin cambios.
-    `__tests__/s221-r9-926-subrayado-copia-no-canonica.test.ts`; `s154a3-highlightsApply` con «Salmos:23:1» y un caso
-    que cruza el camino. Revert por pieza del orquestador: caen 3 de 16. Revisor revA (Opus, dos rondas): lector y nube
-    nunca peores que la base; en M1/R7b, tras una reentrega, la galería tiene dos filas iguales y el inicio cuenta 2
-    donde la base tenía una fila invisible en el lector: **aceptado — Decidido por Victor** (decisión 4 de la 221).
-    **Queda:** un aparato nuevo o reinstalado cuya nube solo tiene el doc «Génesis», y un aparato ya atascado en el
-    estado de `R9-926`, siguen con la fila invisible (igual que la base): numerado aparte, `R9-934`; las mutaciones MH (el UPDATE
-    con 0 cambios devuelve «hecho») y MK (`COALESCE` de la nota) sobreviven a las pruebas. Detalle:
+  - **Intentado en la sesión 221 y REVERTIDO** (`bd41d9f6`, revertido por `dcd2532b` en `fix/s221-ola26`; autor d1,
+    Opus, dos rondas; revisor revA, Opus): la copia «Génesis» con fila bajo su id la actualizaba EN SU LUGAR, por su id.
+    revA no la bloqueó, pero la lectura extra de Claude Duet (tarea 3 de la 221; re-corrida por el orquestador,
+    `_scratch/S221-orq-rev3-*.out.txt`) midió X1s y X2s: SIN RED, con la migración renombrando la fila entre la lectura
+    de la copia y su UPDATE, un toque de color o una nota nueva quedan tapados por la copia vieja hasta que vuelve la
+    red; la base los conserva. Opción sin medir: la guarda de reloj de Duet (`WHERE id = ? AND updated_at <= ?`).
+    Parche: `_scratch/S221-pieza-A.patch.txt`.
+  - **✅ ACEPTADO en la sesión 221 — Decidido por delegación** (Victor: «consultar con advisor y que decida por mí por
+    favor estimado», 2026-12-10; decidió el asesor): como `R9-927`, `R9-933` y `R9-934`, solo pasa con subrayados
+    anteriores al Sprint 58 en la nube, que solo tienen Victor y los testers (decisión 6). Reversible. Detalle:
     `detail/S221-ola26.md`.
 
 - **`R9-927` (S220, autor d2 / subrayados, una copia remota no canónica después de migrar — P3) — 🐛 el adaptador de
@@ -20132,7 +20131,7 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
 
 - **`R9-934` (S221, autor d1 y revisor revA / subrayados, una fila «Génesis» que la migración ya no renombra — P3) — 🐛
   una fila de subrayado «Génesis:1:1» que aparece DESPUÉS de la migración canónica (aparato nuevo o reinstalado cuya
-  nube solo tiene el doc viejo «Génesis»), o que quedó así por `R9-926` antes de su arreglo, no se renombra nunca (la
+  nube solo tiene el doc viejo «Génesis»), o que quedó así por `R9-926` (aceptado, sin arreglo), no se renombra nunca (la
   bandera ya está puesta) y el lector, que busca `book_id` exacto, no la muestra; la galería sí.** MEDIDO en jest
   (d1, celda P11; revA la re-corrió: igual en la base y con `R9-926`). Era el «Queda» de `R9-926`. Sin fila
   canónica no es `R9-927`. Opción por medir: que el lector lea por nombre canónico (cubre este y el atascado sin tocar

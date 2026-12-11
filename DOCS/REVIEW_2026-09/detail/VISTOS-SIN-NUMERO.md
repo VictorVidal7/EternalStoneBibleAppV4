@@ -13,4 +13,3 @@ toda pérdida de datos y lo de camino común (P2 o más). Nada de esto bloquea e
 - Lector: el audio que apaga el versículo de llegada no marca `arrivalDismissedRef` (`R9-929`); un cambio de versión
   después podría volver a la llegada (Duet, sin medir).
 - Lector: el mismo `?verse` empujado dos veces no salta (la ruta no cambia; Duet, medido).
-- Subrayados: las mutaciones MH y MK sobreviven a las pruebas de `R9-926` (revA, medido; la pieza es correcta).
