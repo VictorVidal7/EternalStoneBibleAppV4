@@ -410,7 +410,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     nuevo) y `R9-929` (nuevo); `R9-884` sigue EN PARTE con el lector arreglado. `R9-927`, intentado sin
     entrar (§8). Nuevos abiertos `R9-930` a `R9-934` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 27 abiertos de 934 (tras aceptar `R9-927`, `R9-933` y `R9-934`, decisión 6). `R9-926` entró y se revirtió (`dcd2532b`): la lectura
     extra de Duet midió una celda peor sin red; aceptado por delegación (§7). Producción: solo el lector.
-    Validate verde (725 suites, 9155 pruebas; lint 0 errores y 93 avisos). Merge y push: esperan el OK de Victor.
+    Validate verde (725 suites, 9155 pruebas; lint 0 errores y 93 avisos). Merge y push con el OK de Victor: `c3f9f4cd`, CI verde, run `48692916072` (363 + 362 suites, 4406 + 4748 pruebas y 1 omitida).
     **Sigue la 222** (`_scratch/S222-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
@@ -2164,7 +2164,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
-- **De la 221** (ver `detail/S221-ola26.md` §2 y §4).
+- **De la 221** (ver `detail/S221-ola26.md` §2 y §4). **CONTESTADO en la 221:** el merge, y `R9-926`, `R9-927`, `R9-933` y `R9-934` aceptados (§7).
   - **El merge y el push de `fix/s221-ola26`.** Producción: el lector, `[chapter].tsx` (`R9-884`, `R9-928`, `R9-929`;
     autor Claude Duet, verificado acá). Sync (`R9-926`, revertido), `SyncEngine.ts`, dinero, favoritos y
     `translations.ts` sin cambios.
