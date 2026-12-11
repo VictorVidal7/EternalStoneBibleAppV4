@@ -1021,7 +1021,13 @@ export default function VerseReadingScreen() {
     };
     arrivalDismissedRef.current = false;
     if (!prev || prev.book !== book || prev.chapter !== chapter) return;
-    if (!highlightVerse || prev.verse === highlightVerse) return;
+    if (prev.verse === highlightVerse) return;
+    // R9-931 — `?verse` gone from the chapter open: Focus lets the arrival
+    // verse go (as after a drag), with no jump or reload.
+    if (!highlightVerse) {
+      setArrivalFocusVerse(null);
+      return;
+    }
     const verseNum = parseInt(highlightVerse);
     if (Number.isNaN(verseNum)) return;
     setArrivalFocusVerse(verseNum);
