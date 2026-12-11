@@ -437,7 +437,8 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     62,9 MB a 25,4 MB (−59,6 %) con `-dontoptimize`; arranque, lector y sync (inicio de sesión nuevo) bien en el AVD.
     `R9-554` sigue EN PARTE (`➡️ LANZAMIENTO`). **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0».
     Validate verde sobre `6ecda05f` (730 suites, 9184 pruebas; lint 0 errores y 93 avisos).
-    **Sigue la 225** (`_scratch/S225-PROMPT.md`).
+    En `main` con el OK de Victor: `fc41fd53` (ff, push), CI verde (run 48723816570, 365 + 365 suites); rama borrada.
+    **Sigue la 225** (`_scratch/S225-PROMPT.md`; con Claude Duet en paralelo: §1b del prompt).
 
 Lo de abajo es el registro de antes.
 
@@ -2225,8 +2226,8 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
-- **De la 224** (ver `detail/S224-gradle.md`).
-  - **Para Victor:** el merge y el push de `fix/s224-gradle`. Producción: `app/features/third-party-licenses.tsx`
+- **De la 224** (ver `detail/S224-gradle.md`). **CONTESTADO en la 224:** el merge (`fc41fd53`, CI verde).
+  - ~~**Para Victor:** el merge y el push de `fix/s224-gradle`.~~ Producción: `app/features/third-party-licenses.tsx`
     (suma la lista de Android), el dato nuevo `src/data/androidLicenses.json` (1,1 MB, se carga solo al abrir la
     pantalla) y `scopeNote` en `translations.ts`. Sync, dinero y el build sin cambios (R8 se midió con `-P`, nada
     versionado).
