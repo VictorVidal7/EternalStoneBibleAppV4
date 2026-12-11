@@ -59,6 +59,10 @@ const list = require('../src/data/thirdPartyLicenses.json') as {
   texts: Record<string, string>;
 };
 
+const fonts = require('../src/data/iconFontLicenses.json') as {
+  packages: unknown[];
+};
+
 const tl = translations.es.thirdPartyLicenses;
 const Home = () => <Text>HOME</Text>;
 
@@ -99,7 +103,11 @@ describe('Third-party licenses screen', () => {
     expect(tl.scopeNote).toMatch(/Android/);
     expect(
       screen.getByText(
-        tl.countLabel.replace('{{count}}', String(list.packages.length)),
+        tl.countLabel.replace(
+          '{{count}}',
+          // R9-554 (fuentes): the icon fonts are listed too.
+          String(list.packages.length + fonts.packages.length),
+        ),
       ),
     ).toBeTruthy();
   });

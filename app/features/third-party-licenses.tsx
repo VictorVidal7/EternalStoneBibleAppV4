@@ -11,6 +11,13 @@
  * not claim to be complete — the native Android libraries (Maven) are not
  * in the list yet, and the line at the top says so.
  *
+ * R9-554 (fuentes) — the icon fonts the app ships through
+ * `@expo/vector-icons` carry no license text in the package (its LICENSE
+ * files are the MIT of the code). Entypo+ and Font Awesome come from a
+ * separate, hand-copied file, `src/data/iconFontLicenses.json` (same shape;
+ * texts copied verbatim from their sources), listed FIRST, before the
+ * generated packages. Entypo+ has no version: its rows show the name alone.
+ *
  * Two steps in one route: the searchable list, and one package's texts.
  * Android back (useBackHandlerStep) and the header arrow close the texts
  * first, then leave the screen.
@@ -60,10 +67,19 @@ type LicenseList = {
 let cachedList: LicenseList | null = null;
 function loadList(): LicenseList {
   if (!cachedList) {
-    cachedList = require('../../src/data/thirdPartyLicenses.json');
+    const generated: LicenseList = require('../../src/data/thirdPartyLicenses.json');
+    const fonts: LicenseList = require('../../src/data/iconFontLicenses.json');
+    cachedList = {
+      packages: [...fonts.packages, ...generated.packages],
+      texts: {...generated.texts, ...fonts.texts},
+    };
   }
-  return cachedList as LicenseList;
+  return cachedList;
 }
+
+/** Name and version; the name alone when there is no version (Entypo+). */
+const nameVersion = (p: ThirdPartyPackage) =>
+  p.version ? `${p.name} ${p.version}` : p.name;
 
 export default function ThirdPartyLicensesScreen() {
   const router = useRouter();
@@ -178,7 +194,7 @@ export default function ThirdPartyLicensesScreen() {
             scaleRole="display"
             style={styles.headerTitle}
             accessibilityRole="header">
-            {selected ? `${selected.name} ${selected.version}` : tl.title}
+            {selected ? nameVersion(selected) : tl.title}
           </AppText>
         </LinearGradient>
 
@@ -260,7 +276,7 @@ export default function ThirdPartyLicensesScreen() {
                   ]}
                   onPress={() => setSelected(item)}
                   accessibilityRole="button"
-                  accessibilityLabel={`${item.name} ${item.version}, ${licenseLabel(item)}${hasText ? '' : `, ${tl.noText}`}`}
+                  accessibilityLabel={`${nameVersion(item)}, ${licenseLabel(item)}${hasText ? '' : `, ${tl.noText}`}`}
                   accessibilityHint={tl.openHint}>
                   <View style={styles.rowMain}>
                     <AppText
@@ -271,7 +287,9 @@ export default function ThirdPartyLicensesScreen() {
                     <AppText
                       scaleRole="compact"
                       style={[styles.rowMeta, {color: colors.textSecondary}]}>
-                      {`${item.version} · ${licenseLabel(item)}`}
+                      {item.version
+                        ? `${item.version} · ${licenseLabel(item)}`
+                        : licenseLabel(item)}
                       {hasText ? '' : ` · ${tl.noText}`}
                     </AppText>
                   </View>
