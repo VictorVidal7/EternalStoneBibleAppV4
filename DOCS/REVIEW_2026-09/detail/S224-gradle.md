@@ -73,3 +73,36 @@ vuelve el debug del 2026-12-02). Logs y capturas: `_scratch/S224-r8/` (`logcat-*
    widget, notificaciones, enlaces. Subir `mapping.txt` a Play con el AAB (los informes de fallos vienen ofuscados).
 3. Medir aparte `proguard-android-optimize.txt` (sin `-dontoptimize`) y `shrinkResources`.
 4. Memoria: el P90 sale de Android vitals; en el AVD, `dumpsys meminfo` en un recorrido fijo antes y después.
+
+## 3. `R9-554`, Maven/Android (`e0d04ffe`)
+
+**El grafo.** El bloque `<package>` (el classpath de EMPAQUETADO, no el de compilación) de
+`android/app/build/intermediates/incremental/lintVitalAnalyzeRelease/release-artifact-dependencies.xml`. Gradle no lo
+reescribió en el build de hoy (la tarea quedó al día: es del 2026-12-02), así que se cotejó con
+`./gradlew :app:dependencies --configuration releaseRuntimeClasspath` de hoy (`_scratch/S224-lic/deps-hoy.txt`): las
+268 coordenadas están; las diferencias son de forma (módulos KMP que se resuelven a su variante `-android`/`-jvm`,
+BOMs, y la sustitución `com.facebook.react:hermes-android` → `com.facebook.hermes:hermes-android`). Los 21 módulos
+nativos locales (`:@@:`) son paquetes npm y ya están en la lista JS (el generador falla si uno falta). Los dos
+`devDependencies` que la 197 vio compilados (slider y clipboard) ya no están en el grafo.
+
+**Las licencias.** Gradle no guarda los `.pom` en su caché (0 de 929 artefactos): el generador los baja con `--fetch`
+de los mismos repositorios (Google Maven, Maven Central, JitPack) a `node_modules/.cache/android-licenses/poms`, o los
+lee del `local-maven-repo` de Expo. Las 268 tienen licencia en su pom (8 por un pom padre: `licenseFrom`), copiada
+literal y con su `<url>` (`licenseUrl`).
+
+**Los textos, solo de archivos.** (1) los del `.aar`/`.jar` (y sus jars anidados); (2) si no hay, los del paquete npm
+dueño del `local-maven-repo`; (3) si no hay y la licencia es Apache 2.0, el texto de Apache 2.0 copiado de una
+biblioteca del grafo (`LICENSE.txt (Apache License 2.0, copia de androidx.activity:activity-compose:1.11.0)`).
+El `third_party_licenses.txt` de los SDK de Google (hasta 868 KB cada uno, 8,8 MB en total) se parte por los offsets
+de su `.json` y va a «Aviso», un bloque por texto distinto con los nombres de los componentes: son las licencias de lo
+que el SDK trae, no sus condiciones. Un `LICENSE` idéntico byte a byte a ese `.txt` no se repite. El JSON pesa 1,1 MB.
+
+**Resultado (medido en el JSON):** 268 bibliotecas; 203 con texto de licencia; 41 MIT/BSD/Go sin archivo de texto
+(Fresco 24, React Native, Hermes, Yoga, RevenueCat 3, Expo router y ui, protobuf, re2j, bolts, avif, brotli, pika,
+infer, animal-sniffer, datastore-protobuf); 24 con condiciones propias que no son de código abierto (Google 23:
+`Android Software Development Kit License`, `Play Core…`, `Play Integrity…`; Amazon 1: `Program Materials License`),
+nombradas, sin texto. **No cubre** el código C/C++ que viaja dentro de los `.so` de React Native.
+
+**Prueba:** `__tests__/s224-r9-554-maven.test.tsx` (10 casos: el bloque `<package>`, los dos nombres de autolinking,
+el pom padre, el corte por bytes, la consistencia del JSON, los avisos de Google en «Aviso», y la pantalla). Revert
+por pieza de la pantalla: caen 3 (el conteo, `androidx.core:core` y `play-services-base`); `git diff` vacío.

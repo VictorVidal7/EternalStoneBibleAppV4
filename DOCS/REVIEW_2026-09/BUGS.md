@@ -14523,6 +14523,19 @@ false, textoDelVersiculo: false, categoriaCruda: true`) y `_scratch/S135-sondas-
   - **➡️ LANZAMIENTO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «De acuerdo (Recommended)»,
     2026-12-10): antes de salir de la Prueba interna, las licencias de Maven/Android y la atribución de Entypo y Font
     Awesome. Lista: `detail/LANZAMIENTO.md`.
+  - **✅ ARREGLADO EN PARTE en la sesión 224** (`e0d04ffe`, rama `fix/s224-gradle`); **la entrada sigue abierta
+    (`➡️ LANZAMIENTO`).** Las 268 bibliotecas Maven del classpath de empaquetado del release (el que resuelve Gradle;
+    cotejado con `:app:dependencies --configuration releaseRuntimeClasspath` de hoy) al final de «Licencias de
+    terceros», desde `src/data/androidLicenses.json` (`scripts/build-android-licenses.js`). Las 268 con licencia
+    de su pom (8 por un pom padre), copiada literal, con su URL; 203 con texto de licencia de un archivo (el
+    `.aar`/`.jar`, el paquete npm de su `local-maven-repo` o la copia de Apache 2.0 de una biblioteca del mismo grafo).
+    `scopeNote` nuevo en los dos idiomas. Los 21 módulos nativos locales ya están en la lista JS. Sin la pantalla
+    caen 3 de 10 casos de `s224-r9-554-maven` (revert por pieza). **Lo que falta** (`detail/S224-gradle.md` §3): 41
+    bibliotecas con licencia MIT, BSD o Go sin archivo de texto (Fresco 24, React Native, Hermes, Yoga, RevenueCat 3,
+    Expo router y ui, protobuf, y otras); 23 SDK de Google y 1 de Amazon con condiciones propias que no son de código
+    abierto (solo el nombre; los avisos de sus componentes, sí); 11 fuentes de iconos sin texto; el código C/C++ que
+    trae React Native dentro de sus `.so` no está cubierto por la lista de Maven. (El mensaje de `e0d04ffe` dice «43
+    sin archivo; 22 SDK»: mal contado; lo bueno es esto, medido en el JSON.)
 
 - **`R9-555` (S136, de paso desde `B10` para `B9` / fuentes de íconos — P3) — 🐛 el AAB lleva las 19 familias de
   `@expo/vector-icons` y la app usa dos: 2,4 MB de fuentes que nunca se dibujan.** MEDIDO en el AAB de vc74.

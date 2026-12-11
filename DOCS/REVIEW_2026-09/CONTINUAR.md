@@ -428,7 +428,15 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     «Licencias de terceros», textos byte a byte de la fuente oficial). `R9-1` MEDIDO sin commit: el fix a secas no
     cambia nada (ERESOLVE) y al bundle solo entra `decode-uri-component` (high). `R9-1` y `R9-554` siguen
     `➡️ LANZAMIENTO`. **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0». Validate verde (729 suites, 9174 pruebas; lint 0 errores y 93 avisos; la 884 pasó a la primera).
-    **Sigue la 224** (`_scratch/S224-PROMPT.md`).
+    ~~**Sigue la 224**~~ (`_scratch/S224-PROMPT.md`). Mergeada al arrancar la 224 con el OK de Victor: `969c6979`,
+    CI verde (run 48717122574, 365 + 364 suites).
+35. ~~**La 224: Gradle y emulador**~~ Hecha (`detail/S224-gradle.md`; 2026-12-10, jueves, con el OK de Victor para no
+    esperar al lunes): sin agentes; Opus `high`, Fable de asesor. Rama `fix/s224-gradle`: `3dfc4eee` y `812791a0`
+    (docs: decisiones y R8), `e0d04ffe` (`R9-554` Maven: 268 bibliotecas en «Licencias de terceros», generador
+    `scripts/build-android-licenses.js`, `scopeNote` nuevo). `R9-1` ACEPTADO (Victor). **R8 medido:** DEX de
+    62,9 MB a 25,4 MB (−59,6 %) con `-dontoptimize`; arranque, lector y sync (inicio de sesión nuevo) bien en el AVD.
+    `R9-554` sigue EN PARTE (`➡️ LANZAMIENTO`). **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0».
+    **Sigue la 225** (`_scratch/S225-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -2216,7 +2224,23 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
-- **De la 223** (ver `detail/S223-duet.md`).
+- **De la 224** (ver `detail/S224-gradle.md`).
+  - **Para Victor:** el merge y el push de `fix/s224-gradle`. Producción: `app/features/third-party-licenses.tsx`
+    (suma la lista de Android), el dato nuevo `src/data/androidLicenses.json` (1,1 MB, se carga solo al abrir la
+    pantalla) y `scopeNote` en `translations.ts`. Sync, dinero y el build sin cambios (R8 se midió con `-P`, nada
+    versionado).
+  - **`R9-554`, lo que falta:** (a) 41 bibliotecas MIT/BSD/Go sin texto en el artefacto (Fresco 24, React Native,
+    Hermes, RevenueCat 3…): ¿bajar el `LICENSE` de su repositorio en la versión exacta, byte a byte y con sha256,
+    como se hizo con las fuentes? (b) El subtítulo «Software de código abierto» sobre 24 filas de condiciones propias
+    (Google 23, Amazon 1): ¿se deja, o pasa a «Licencias y avisos»? (c) Las 11 fuentes de iconos sin texto.
+  - **Decidido por el autor (reversible):** `scopeNote` dice además que algunas bibliotecas de Google y de Amazon
+    tienen condiciones propias que no son de código abierto. La copia del texto de Apache 2.0 de una biblioteca del
+    mismo grafo para las que no lo traen (dice de cuál). Los avisos de Google, en «Aviso», agrupados por texto. Se
+    quita revirtiendo `e0d04ffe`.
+  - **R8:** el plan (`detail/S224-gradle.md` §2.2) pide un recorrido completo con R8 que incluye el dinero: la compra
+    de prueba con la cuenta de prueba necesita su OK.
+
+- **De la 223** (ver `detail/S223-duet.md`). **CONTESTADO en la 224:** el merge, `scopeNote` y `R9-1` (§7).
   - **Para Victor:** el merge y el push de `fix/s223-duet`. Producción: `app/features/third-party-licenses.tsx` y el
     dato nuevo `src/data/iconFontLicenses.json` (autor Claude Duet, revisado por el orquestador: textos byte a byte,
     revert por pieza, vecinos); una prueba (`s221-r9-884`). Sync, dinero y `translations.ts` sin cambios.
