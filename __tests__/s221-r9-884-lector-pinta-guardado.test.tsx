@@ -594,9 +594,40 @@ function mockRunHooked(sql: string, p: unknown[]): unknown {
   const out = mockRunSql(sql, p);
   const s = sql.replace(/\s+/g, ' ').trim();
   if (s.startsWith('INSERT INTO highlights') && s.endsWith(UPSERT_TAIL)) {
+    mockClockTapped?.();
     mockUpsertRan.splice(0).forEach(release => release());
   }
   return out;
+}
+
+/** Called when the tap's upsert has run (`pinClock`). */
+// eslint-disable-next-line no-var
+var mockClockTapped: (() => void) | null = null;
+let clockSpy: jest.SpyInstance | null = null;
+
+/**
+ * The cases below set the copy at `t0 + ahead` and compare it with the clock
+ * the tap takes (`setHighlightColor`, just before its upsert). On the real
+ * clock the run between the two (the cloud's snapshot, the settles, the
+ * tap) took more than 5 ms on a loaded machine, and the +5 ms copy was no
+ * longer newer than the tap. So from `t0` on `Date.now` reads `t0 + 1`
+ * (frozen) until the tap's upsert runs; from then on it moves with the real
+ * clock, from `t0 + 2`. The tap lands 1 ms after `t0`, before `t0 + ahead`
+ * (`ahead > 1`) or after it (`ahead < 0`), however long the run takes; the
+ * writes after the tap keep their own, later clocks. Restored in
+ * `afterEach`.
+ */
+function pinClock(t0: number) {
+  const realNow = Date.now.bind(Date);
+  let tappedAt: number | null = null;
+  mockClockTapped = () => {
+    if (tappedAt === null) tappedAt = realNow();
+  };
+  clockSpy = jest
+    .spyOn(Date, 'now')
+    .mockImplementation(() =>
+      tappedAt === null ? t0 + 1 : t0 + 1 + Math.max(1, realNow() - tappedAt),
+    );
 }
 
 // eslint-disable-next-line no-var
@@ -671,6 +702,7 @@ async function copyBetweenUpsertAndRead(
 ) {
   const r = await openPicker();
   const t0 = Date.now();
+  pinClock(t0);
   const cola = spyQueue(t0);
   const REMOTE = t0 + ahead;
   const data =
@@ -748,6 +780,9 @@ async function copyBetweenUpsertAndRead(
 }
 
 afterEach(() => {
+  clockSpy?.mockRestore();
+  clockSpy = null;
+  mockClockTapped = null;
   mockHold = null;
   mockUpsertRan.length = 0;
   mockSlow = false;
