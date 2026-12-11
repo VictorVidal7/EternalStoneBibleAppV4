@@ -82,24 +82,6 @@ jest.mock('../src/lib/database', () => ({
         mockRows.delete(p[0] as string);
         return {changes: 1};
       }
-      // S221 (R9-926) — the adapter's read and in-place UPDATE (by id) for a
-      // copy whose id is not canonical («Salmos:23:1») with its row here.
-      if (s.startsWith('SELECT id FROM highlights WHERE verse_id')) {
-        const row = mockRows.get(p[0] as string);
-        const arr = row ? [{id: row.id}] : [];
-        return {rows: {_array: arr, length: arr.length}};
-      }
-      if (s.startsWith('UPDATE highlights SET color = ?, category = ?')) {
-        const row = [...mockRows.values()].find(r => r.id === p[5]);
-        if (row) {
-          row.color = p[0] as string;
-          row.category = (p[1] as string | null) ?? null;
-          row.note = (p[2] as string | null) ?? null;
-          row.created_at = p[3] as number;
-          row.updated_at = p[4] as number;
-        }
-        return {changes: row ? 1 : 0};
-      }
       if (s.startsWith('SELECT * FROM highlights WHERE verse_id')) {
         const row = mockRows.get(p[0] as string);
         const arr = row ? [{...row}] : [];
@@ -353,39 +335,6 @@ describe('S154 — el adaptador de subrayados no miente cuando la base falla', (
     await expect(highlightsSyncAdapter.applyRemoteDelete(VID)).rejects.toThrow(
       /database is locked/,
     );
-  });
-
-  // S221 (R9-926) — «Salmos:23:1» is not canonical: with its row here, the
-  // copy updates that row in place, by its id. That write, too, rejects when
-  // it fails, and keeps the remote clocks when it lands.
-  it('R9-128: el UPDATE en su lugar (id no canónico con su fila) rechaza si falla, y deja los relojes remotos si no', async () => {
-    mockRows.set(VID, row('lo mio', 4000));
-    mockFail = /^UPDATE highlights SET color/;
-    await expect(
-      highlightsSyncAdapter.applyRemoteUpsert(
-        VID,
-        remote('lo suyo', 5000) as never,
-      ),
-    ).rejects.toThrow(/database is locked/);
-    expect(mockRows.get(VID)?.note).toBe('lo mio');
-    mockFail = null;
-    await expect(
-      highlightsSyncAdapter.applyRemoteUpsert(
-        VID,
-        remote('lo suyo', 5000) as never,
-      ),
-    ).resolves.toBeUndefined();
-    expect({
-      id: mockRows.get(VID)?.id,
-      nota: mockRows.get(VID)?.note,
-      actualizado: mockRows.get(VID)?.updated_at,
-      replace: mockSql.some(s => s.startsWith('INSERT OR REPLACE')),
-    }).toEqual({
-      id: `highlight_${VID}_1`,
-      nota: 'lo suyo',
-      actualizado: 5000,
-      replace: false,
-    });
   });
 
   it('R9-132: getLocal lanza si la lectura falla, y da null solo si no hay fila', async () => {

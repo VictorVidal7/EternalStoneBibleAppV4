@@ -21,7 +21,6 @@
  * devices).
  */
 
-import {canonicalBookName} from '@/constants/bible';
 import bibleDB from '@lib/database';
 import {HighlightService} from '@lib/highlights/HighlightService';
 import {
@@ -48,47 +47,6 @@ let _service: HighlightService | null = null;
 function getService(): HighlightService {
   if (!_service) _service = new HighlightService(bibleDB);
   return _service;
-}
-
-// R9-926 — a doc written before Sprint 58 is keyed by the book's Spanish name
-// («Génesis:1:1»). Its row here may be waiting for `migrateCanonicalBookKeys`,
-// which reads the rows and then renames each one BY ITS ID. The REPLACE below
-// gives the row a new id: landing between that read and that UPDATE, the
-// UPDATE found nothing and the row stayed «Génesis», which the reader (it asks
-// for the canonical book) never showed, with the migration's flag set for good.
-// Such a copy updates its row in place, by its id, so the migration still
-// renames it whichever runs first (expo-sqlite does not run statements in the
-// order sent). With no row under its id it is written as before. The engine
-// reads and decides by the doc's own id (`getLocal` is untouched).
-const VERSE_ID = /^(.+):(\d+):(\d+)$/;
-
-/** Returns `false` when the copy is to be written as before. */
-async function updateNonCanonicalInPlace(
-  verseId: string,
-  data: SyncEntity<RemoteHighlight>,
-): Promise<boolean> {
-  const m = VERSE_ID.exec(verseId);
-  if (!m || canonicalBookName(m[1]) === m[1]) return false;
-  const res = await bibleDB.executeSql(
-    'SELECT id FROM highlights WHERE verse_id = ? LIMIT 1',
-    [verseId],
-  );
-  const own = (res.rows._array as Array<{id: string}>)[0];
-  if (!own) return false;
-  const done = await bibleDB.executeSql(
-    `UPDATE highlights SET color = ?, category = ?, note = ?, created_at = ?, updated_at = ?
-     WHERE id = ?`,
-    [
-      data.color,
-      data.category || null,
-      data.note || null,
-      data.createdAt,
-      data.updatedAt,
-      own.id,
-    ],
-  );
-  // Gone meanwhile (deleted here): written as before.
-  return Boolean(done?.changes);
 }
 
 // Sprint 78 — a highlight without a category/note carried `undefined` here,
@@ -140,7 +98,6 @@ export const highlightsSyncAdapter: SyncAdapter<RemoteHighlight> = {
       await bibleDB.initialize();
       const service = getService();
       await service.initialize();
-      if (await updateNonCanonicalInPlace(verseId, data)) return;
       // One INSERT OR REPLACE keyed on the UNIQUE verse_id, with the remote
       // timestamps in it. `addHighlight` stamps the row with Date.now(), and
       // the UPDATE that put the remote ones back was a second statement: when
