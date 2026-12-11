@@ -436,6 +436,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     `scripts/build-android-licenses.js`, `scopeNote` nuevo). `R9-1` ACEPTADO (Victor). **R8 medido:** DEX de
     62,9 MB a 25,4 MB (−59,6 %) con `-dontoptimize`; arranque, lector y sync (inicio de sesión nuevo) bien en el AVD.
     `R9-554` sigue EN PARTE (`➡️ LANZAMIENTO`). **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0».
+    Validate verde sobre `6ecda05f` (730 suites, 9184 pruebas; lint 0 errores y 93 avisos).
     **Sigue la 225** (`_scratch/S225-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
