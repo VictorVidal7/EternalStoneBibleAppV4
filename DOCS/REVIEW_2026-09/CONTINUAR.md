@@ -419,8 +419,8 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     validador muestra la etiqueta y «sin etiqueta». Claude Duet, autor del lector (`R9-930` a `R9-932`): los tres ARREGLADOS (`c7434ffe`, `1711a06c`, `587e6c93`; revert por pieza y vecinos del
     orquestador). **«Sin etiqueta: 0»: la revisión está terminada por el criterio de la 221.**
     **P1 + P2 = 2** (`R9-126`, `R9-136`: Lanzamiento); 11 abiertos y 2 sin verificar de 934, todos con etiqueta (8 Lanzamiento, 5 En vivo). Validate: tsc, lint (0 errores, 93 avisos) y formato verdes; jest, la 1.ª corrida roja por
-    `s221-r9-884` (+5 ms, reloj real; sola 3 de 3), la 2.ª verde (728 suites, 9171 pruebas). Merge y push:
-    esperan el OK de Victor.
+    `s221-r9-884` (+5 ms, reloj real; sola 3 de 3), la 2.ª verde (728 suites, 9171 pruebas). Merge y push con el OK de
+    Victor: `89450922`, CI verde, run `48707223360` (364 + 364 suites, 4410 + 4760 pruebas y 1 omitida).
     **Sigue la 223** (`_scratch/S223-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
@@ -911,6 +911,13 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
      Reversible. Para revertir: en la rama del link la ventana es un viaje de red (`updateProfile`), no milisegundos.
      **Supera la de 2026-10-13 («queda PENDIENTE»).**
   7. **Claude Duet autor de `R9-930`, `R9-931` y `R9-932`** (AskUserQuestion, «Lo lanzo ahora (Recommended)»).
+  8. **El merge y el push de `fix/s222-ola27`: sí** (AskUserQuestion, «Sí, merge y push (Recommended)», informado de
+     `[chapter].tsx` +68/−24 de Duet, de la conducta nueva del autor y de la prueba intermitente): `89450922`, CI verde
+     (run `48707223360`).
+  9. **Hasta el lunes 2026-12-14 por la tarde, todo lo que se pueda a Duet** (al elegir la 223: «me estoy acercando al
+     límite semanal … las próximas sesiones sean para ir entregando trabajo a Duet, todo lo que se pueda, y ya el lunes
+     en la tarde … continuar la dinámica normal»). Sin agentes de Claude Code hasta entonces; R8 y lo que pide build o
+     AVD espera al lunes (Duet no compila Android).
 
 - **Decidido por Victor en la 221** (en el chat de la 221, 2026-12-10; fuente: `_scratch/S221-orq-notas.md`).
   Manda sobre la entrada de `BUGS.md`.
@@ -2195,7 +2202,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
 - **De la 222** (ver `detail/S222-decision.md`). **CONTESTADO en la 222:** las etiquetas de los 26 abiertos que no son
-  del lector (§7).
+  del lector, el merge y la 223 con Duet (§7).
   - **Para Victor:** el merge y el push de `fix/s222-ola27`. Solo docs y el validador (`tools/validar-estado.cjs.txt`:
     la etiqueta y «sin etiqueta»), y en producción solo el lector: `[chapter].tsx` +68/−24 de Claude Duet (`R9-930`,
     `R9-931`, `R9-932`), revisado por el orquestador. Sync, `SyncEngine.ts`, dinero y `translations.ts` sin cambios.
