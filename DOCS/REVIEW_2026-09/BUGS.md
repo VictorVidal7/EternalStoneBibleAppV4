@@ -14512,6 +14512,14 @@ false, textoDelVersiculo: false, categoriaCruda: true`) y `_scratch/S135-sondas-
     Maven) y mostrarla en Ajustes → Acerca de. Detalle: `detail/B10-licencias.md`.
   - **✅ ARREGLADO EN PARTE en la sesión 192** (`fde84e69`, `39d76448` y `f04777e0`, rama `fix/s192-ola3`); **la entrada sigue abierta.** La lista GENERADA de licencias de los paquetes JS de producción (713 paquetes, 684 KB, entra al bundle), la pantalla «Licencias de terceros» (`/features/third-party-licenses`) y el enlace desde Ajustes. La pantalla no afirma estar completa. **Sigue abierto:** Maven/Android (99, pide Gradle), las fuentes de iconos de `R9-555` (Entypo y Font Awesome, sin texto en el paquete), los 103 paquetes sin texto, y la nota de alcance (`scopeNote`, texto legal redactado por defecto; calla las fuentes de iconos): la ve Victor (§8). Revisor J. Detalle: `detail/S192-ola3.md`, carril 24.
   - **Sesión 194: `scopeNote` APROBADA por Victor como está (2026-11-29).** Sigue abierta por lo que falta antes de salir de la Prueba interna: Maven/Android (pide Gradle) y la atribución de Entypo (CC BY-SA 4.0) y Font Awesome (OFL 1.1), copiada de la fuente oficial. Detalle: `detail/S194-triaje-p3.md` §9.
+  - **✅ ARREGLADO EN PARTE en la sesión 223** (`a3f79ee9`, rama `fix/s223-duet`; autor Claude Duet, revisado acá);
+    **la entrada sigue abierta.** Entypo+ (CC BY-SA 4.0) y Font Awesome 4.7.0, Free 5.15.3 y Free 6.6.0 (OFL 1.1) en
+    las primeras filas de «Licencias de terceros», desde `src/data/iconFontLicenses.json` (a mano, aparte del
+    generado). Los siete textos, iguales byte a byte a los bajados de la fuente oficial (URL y sha256:
+    `_scratch/S223-duet/fuentes/FUENTES.md`). Sin la pantalla caen 2 de 3 casos de
+    `s223-r9-554-fuentes-iconos`. **Sigue abierto (`➡️ LANZAMIENTO`):** Maven/Android (pide Gradle). Visto: las otras
+    11 fuentes de iconos tampoco traen texto, y `scopeNote` («generada a partir de sus dependencias») ya no dice lo de
+    las fuentes copiadas a mano (§8).
   - **➡️ LANZAMIENTO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «De acuerdo (Recommended)»,
     2026-12-10): antes de salir de la Prueba interna, las licencias de Maven/Android y la atribución de Entypo y Font
     Awesome. Lista: `detail/LANZAMIENTO.md`.
@@ -21634,6 +21642,13 @@ memory` a los ~63 s y 8,1 GB. Bajo el mock de AsyncStorage es un bucle de MICROT
   **➡️ LANZAMIENTO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «De acuerdo (Recommended)»,
   2026-12-10): no bloquea; antes de salir de la Prueba interna, `npm audit fix` a secas (nunca `--force`) y medir qué
   entra a producción. Lista: `detail/LANZAMIENTO.md`.
+  **Sesión 223: MEDIDO, sin cambio posible a secas** (Claude Duet; re-medido acá). `npm audit fix` sale con código 1
+  sin mensaje (npm 10.9: un ERESOLVE, `jest-expo` 57.0.6 pide `@react-native/jest-preset` ^0.86.3 y hay 0.86.2); el
+  lock no cambia. `--omit=dev`: **64 (3 critical, 34 high, 27 moderate)**, pero por el source map de `expo export`
+  solo **`decode-uri-component` (high, DoS con `%` mal formado) entra al bundle con aviso propio**, vía `query-string`
+  ← `expo-router`; arreglarlo pide `expo-router` 58 (mayor). Los otros 11 que entran heredan avisos de paquetes que
+  no entran (CLI, metro, ws, SDK web de Firebase). Tabla: `detail/S223-duet.md` §2. **Sigue `➡️ LANZAMIENTO`:** la
+  subida a `expo-router` 58 (o un `overrides` de `decode-uri-component`) es decisión de Victor (§8).
 
 ---
 

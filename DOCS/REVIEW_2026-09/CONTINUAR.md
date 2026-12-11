@@ -421,7 +421,14 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     **P1 + P2 = 2** (`R9-126`, `R9-136`: Lanzamiento); 11 abiertos y 2 sin verificar de 934, todos con etiqueta (8 Lanzamiento, 5 En vivo). Validate: tsc, lint (0 errores, 93 avisos) y formato verdes; jest, la 1.ª corrida roja por
     `s221-r9-884` (+5 ms, reloj real; sola 3 de 3), la 2.ª verde (728 suites, 9171 pruebas). Merge y push con el OK de
     Victor: `89450922`, CI verde, run `48707223360` (364 + 364 suites, 4410 + 4760 pruebas y 1 omitida).
-    **Sigue la 223** (`_scratch/S223-PROMPT.md`).
+    ~~**Sigue la 223**~~.
+34. ~~**La 223: paquete de Claude Duet**~~ Hecha (`detail/S223-duet.md`; 2026-12-10/11): sin agentes; Opus `medium`, Fable
+    de asesor una vez. Rama `fix/s223-duet`: `226c851e` (la prueba intermitente `s221-r9-884`: `Date.now` clavado
+    hasta el toque; los mismos cuatro rojos sin `6c37e3e8`) y `a3f79ee9` (`R9-554`: Entypo+ y Font Awesome 4/5/6 en
+    «Licencias de terceros», textos byte a byte de la fuente oficial). `R9-1` MEDIDO sin commit: el fix a secas no
+    cambia nada (ERESOLVE) y al bundle solo entra `decode-uri-component` (high). `R9-1` y `R9-554` siguen
+    `➡️ LANZAMIENTO`. **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0». Validate verde (729 suites, 9174 pruebas; lint 0 errores y 93 avisos; la 884 pasó a la primera).
+    **Sigue la 224** (`_scratch/S224-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -2200,6 +2207,18 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **De la 223** (ver `detail/S223-duet.md`).
+  - **Para Victor:** el merge y el push de `fix/s223-duet`. Producción: `app/features/third-party-licenses.tsx` y el
+    dato nuevo `src/data/iconFontLicenses.json` (autor Claude Duet, revisado por el orquestador: textos byte a byte,
+    revert por pieza, vecinos); una prueba (`s221-r9-884`). Sync, dinero y `translations.ts` sin cambios.
+  - **`scopeNote`** (aprobada en la 194): ahora la lista trae también las fuentes de iconos copiadas a mano, y la nota
+    dice «generada a partir de sus dependencias». ¿Se deja o se le agrega una frase? (el texto, en los dos idiomas).
+  - **`R9-1`:** lo único vulnerable que entra al bundle es `decode-uri-component` (high, DoS con `%` mal formado, vía
+    `expo-router` → `query-string`). Opciones: subir `expo-router` a 58 (mayor, con build y AVD), un `overrides`
+    del paquete (medir que `query-string` lo acepte), o aceptarlo hasta la próxima subida de Expo.
+  - **Decidido por el autor (reversible):** las fuentes PRIMERO en la lista; Entypo+ sin versión; textos con su salto
+    final (byte a byte). Se quita revirtiendo `a3f79ee9`.
 
 - **De la 222** (ver `detail/S222-decision.md`). **CONTESTADO en la 222:** las etiquetas de los 26 abiertos que no son
   del lector, el merge y la 223 con Duet (§7).
