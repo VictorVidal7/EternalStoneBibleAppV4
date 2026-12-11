@@ -1032,6 +1032,19 @@ export default function VerseReadingScreen() {
     if (Number.isNaN(verseNum)) return;
     setArrivalFocusVerse(verseNum);
     const loadId = loadIdRef.current;
+    // R9-932 — the original-word chip too (word-study's `?strongs=`), reset
+    // as loadChapter resets it. A later chapter load or route drops it.
+    setOriginalWordChip(null);
+    setOriginalWordChipDismissed(false);
+    setOriginalWordPopoverOpen(false);
+    if (arrivalStrongs) {
+      const route = arrivalRouteRef.current;
+      showOriginalWordChip(
+        verseNum,
+        arrivalStrongs,
+        () => loadIdRef.current !== loadId || arrivalRouteRef.current !== route,
+      );
+    }
     scrollToArrivalVerse(verseNum, () => loadIdRef.current !== loadId);
   }, [book, chapter, highlightVerse, arrivalStrongs]);
 
@@ -1250,6 +1263,30 @@ export default function VerseReadingScreen() {
     setTimeout(tryScroll, 250);
   }
 
+  // The original-word chip of an arrival verse (R9-932: shared by a chapter
+  // load and by a new `?verse` in the chapter already open). `superseded`
+  // says whether the arrival that asked for it is no longer current.
+  function showOriginalWordChip(
+    verseNum: number,
+    strongs: string,
+    superseded: () => boolean,
+  ) {
+    getVerseOriginal(book, chapterNum, verseNum)
+      .then(words => {
+        if (superseded()) return;
+        const match = findWordByStrongs(words, strongs);
+        if (!match) return;
+        setOriginalWordChip({
+          verse: verseNum,
+          word: match.word,
+          gloss: pickGloss(match, glossLanguage(language, selectedVersion.id)),
+        });
+      })
+      .catch(() => {
+        // Best-effort — the arrival tint still works without the chip.
+      });
+  }
+
   async function loadChapter() {
     const myLoadId = ++loadIdRef.current;
     // R9-918 — only the load still current touches the screen: a slow one
@@ -1349,8 +1386,9 @@ export default function VerseReadingScreen() {
       // Verse offsets are filled in by each row's onLayout, so retry a few
       // times until the target verse has reported its position.
       // R9-930 — the route as it is now, not as this load's render saw it.
-      const arrivalVerse = arrivalRouteRef.current?.verse;
-      const arrivalWord = arrivalRouteRef.current?.strongs;
+      const route = arrivalRouteRef.current;
+      const arrivalVerse = route?.verse;
+      const arrivalWord = route?.strongs;
       if (arrivalVerse) {
         const verseNum = parseInt(arrivalVerse);
         if (!Number.isNaN(verseNum)) {
@@ -1358,23 +1396,12 @@ export default function VerseReadingScreen() {
           const dismissed = arrivalDismissedRef.current;
           if (!dismissed) setArrivalFocusVerse(verseNum);
           if (arrivalWord) {
-            getVerseOriginal(book, chapterNum, verseNum)
-              .then(words => {
-                if (loadIdRef.current !== myLoadId) return;
-                const match = findWordByStrongs(words, arrivalWord);
-                if (!match) return;
-                setOriginalWordChip({
-                  verse: verseNum,
-                  word: match.word,
-                  gloss: pickGloss(
-                    match,
-                    glossLanguage(language, selectedVersion.id),
-                  ),
-                });
-              })
-              .catch(() => {
-                // Best-effort — the arrival tint still works without the chip.
-              });
+            // R9-932 — nor after a new `?verse` in this chapter (its own chip).
+            showOriginalWordChip(
+              verseNum,
+              arrivalWord,
+              () => superseded() || arrivalRouteRef.current !== route,
+            );
           }
           if (!dismissed) scrollToArrivalVerse(verseNum, superseded);
         }
