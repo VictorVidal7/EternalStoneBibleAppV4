@@ -40,3 +40,36 @@ prebuild. Los artefactos viejos quedaron aparte (`_scratch/S224-r8/viejo/`).
   bibliotecas (RevenueCat, Firebase, Reanimated, Worklets, Expo, Glide) llegan como reglas de consumidor; la única
   regla propia es la de Reanimated en `android/app/proguard-rules.pro`, que **no está en git**: el plan tiene que
   llevar las reglas por `expo-build-properties` o un config plugin, no a mano.
+
+### 2.1 El recorrido en el AVD (`Pixel_9_Pro_Prueba`, emulator-5554, cuenta de prueba)
+
+Antes: snapshot `s224-antes` (tenía el debug del 2026-12-02, firma de depuración). `install -r` del release lo rechazó
+(`INSTALL_FAILED_UPDATE_INCOMPATIBLE`: el release firma con la llave de subida), así que se desinstaló. Al final se
+volvió al snapshot (un `snapshot load` en caliente dejó el AVD «offline»; arrancado en frío con `-snapshot s224-antes`,
+vuelve el debug del 2026-12-02). Logs y capturas: `_scratch/S224-r8/` (`logcat-*.txt`, `meminfo-*.txt`, `a*.png`,
+`b*.png`).
+
+| paso                                                             | control, sin R8                                                                                         | con R8 (`install -r` sobre el control, mismos datos)                                                        |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| arranque                                                         | onboarding de 5 pasos completo, inicio con el versículo del día                                         | arranque en frío: 1847, 2152 y 1988 ms (`am start -W`); el primero tras instalar, 3313                      |
+| lector                                                           | Hebreos 10 con su barra (Audio, Inmersivo, Foco, Doble, Aa)                                             | Hebreos 10, igual                                                                                           |
+| sync                                                             | inicio de sesión con Google (`signInWithCredential:onComplete:success`), «Sincronizado hace un momento» | **cerrar sesión e iniciar de nuevo**: `success`, «Sincronizado hace un momento»                             |
+| memoria (`dumpsys meminfo`, en Ajustes tras el inicio de sesión) | TOTAL PSS 343 988 KB (Dalvik 33 692)                                                                    | TOTAL PSS 319 168 KB (Dalvik 17 856)                                                                        |
+| logcat de la app                                                 | 0 `FATAL`/`ClassNotFound`/`NoSuchMethod`/`NoSuchField`                                                  | 0 de la app (pid 7303); 2 `NoSuchMethodException: hdeu.getScopes` de procesos de Play services (7901, 7792) |
+
+- El arranque del control no se midió igual (un solo `am start` tras instalar, 612 ms, con el onboarding): **no hay
+  comparación de arranque**. La memoria es una foto de un momento, no el P90 de Play.
+- **Sin medir con R8:** el dinero (hoja de ofrenda y compra; pide el OK de Victor), el audio, los packs, un push de
+  sync (solo se vio la bajada tras el inicio de sesión), el widget y las notificaciones. Se miran antes de publicar
+  un build con R8.
+- El inicio de sesión con Google funciona con la llave de SUBIDA instalada a mano (el SHA-1 está registrado).
+
+### 2.2 El plan (para antes del 2027-02-15)
+
+1. Encender R8 en `app.json` con `expo-build-properties` (`android.enableMinifyInReleaseBuilds: true`), no en
+   `gradle.properties` (lo genera el prebuild). La regla de Reanimated de `proguard-rules.pro` pasa a
+   `extraProguardRules` del mismo plugin (o se comprueba que la regla de consumidor de Reanimated ya la cubre).
+2. Recorrido completo en el AVD con un release con R8: dinero (con el OK de Victor), audio, packs, sync con push,
+   widget, notificaciones, enlaces. Subir `mapping.txt` a Play con el AAB (los informes de fallos vienen ofuscados).
+3. Medir aparte `proguard-android-optimize.txt` (sin `-dontoptimize`) y `shrinkResources`.
+4. Memoria: el P90 sale de Android vitals; en el AVD, `dumpsys meminfo` en un recorrido fijo antes y después.
