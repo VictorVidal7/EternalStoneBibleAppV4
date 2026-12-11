@@ -581,6 +581,17 @@ aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero el d
   - **Licencias (`R9-753`, si Victor elige A o B):** que el APK release lleve los dos módulos (build nativo).
     (Victor eligió la C en la 200: ver abajo.)
 
+## De la sesión 222 (la sesión de decisión)
+
+Detalle: `detail/S222-decision.md`. Las entradas `📱 EN VIVO en la sesión 222` (las otras recetas ya están abajo):
+
+- **`R9-832` (dinero; con Victor presente y su OK):** compra de prueba en el AVD con licencia de prueba (sin dinero
+  real). Reinstalar con la cuenta de Play de ana; sin sesión, «Restaurar» (la compra pasa al anónimo); entrar como
+  beto: ver si el restore silencioso le pasa la ofrenda (condición (a) `anonHadExtras`, `offeringService.ts:858`).
+  Medir también si «Restaurar» devuelve la compra a ana (sin medir en `R9-679`, `R9-857` (b) y `R9-858`).
+- `R9-284`, `R9-633`, `R9-177` y `R9-240`: sus recetas, en las secciones de abajo (el respaldo con todo lo que
+  retiene; el panel trabado: `uiautomator dump` y ráfaga; el hilo nativo único; el orden ack/copia ajena).
+
 ## De la sesión 221 (la ola 26)
 
 Detalle: `detail/S221-ola26.md` §2. En el aparato falta:

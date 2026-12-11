@@ -411,7 +411,15 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     entrar (§8). Nuevos abiertos `R9-930` a `R9-934` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 27 abiertos de 934 (tras aceptar `R9-927`, `R9-933` y `R9-934`, decisión 6). `R9-926` entró y se revirtió (`dcd2532b`): la lectura
     extra de Duet midió una celda peor sin red; aceptado por delegación (§7). Producción: solo el lector.
     Validate verde (725 suites, 9155 pruebas; lint 0 errores y 93 avisos). Merge y push con el OK de Victor: `c3f9f4cd`, CI verde, run `48692916072` (363 + 362 suites, 4406 + 4748 pruebas y 1 omitida).
-    **Sigue la 222** (`_scratch/S222-PROMPT.md`).
+    ~~**Sigue la 222**~~.
+33. ~~**La 222: la sesión de decisión**~~ Hecha (`detail/S222-decision.md`; 2026-12-10): sin agentes; Opus `high` con
+    Fable de asesor. Cada abierto que no es del lector, a una etiqueta (decisiones de Victor 1 a 6, §7): **Aceptado** 13
+    (`R9-781`, `R9-840`, `R9-844`, `R9-911`, `R9-925`, `R9-884`, `R9-679`, `R9-680`, `R9-686`, `R9-856`, `R9-857`,
+    `R9-858`, y `R9-330` por delegación); **Lanzamiento** 8 + Play (`detail/LANZAMIENTO.md`); **En vivo** 5. El
+    validador muestra la etiqueta y «sin etiqueta». Claude Duet, autor del lector (`R9-930` a `R9-932`): DUET_ESTADO.
+    **P1 + P2 = 2** (`R9-126`, `R9-136`: Lanzamiento); ABIERTOS_ESTADO. Validate: PENDIENTE_VALIDATE. Merge y push:
+    esperan el OK de Victor.
+    **Sigue la 223** (`_scratch/S223-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -881,6 +889,26 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Decidido por Victor en la 222** (en el chat de la 222, 2026-12-10; fuente: `_scratch/S222-decisiones-victor.md`).
+  Manda sobre la entrada de `BUGS.md`. Sesión de decisión, sin agentes; la tabla se revisó con el asesor.
+  1. **Sync, los seis P3 angostos, Aceptado** (AskUserQuestion, «Aceptar los seis (Recommended)»; informado de que
+     `R9-781`, `R9-911` y `R9-884` son pérdida de datos): `R9-781`, `R9-840`, `R9-844`, `R9-911`, `R9-925`, `R9-884`.
+  2. **Dinero que paga sin recibir en su cuenta, Aceptado** (AskUserQuestion, «Aceptar los tres (Recommended)»;
+     informado de que la recuperación con «Restaurar» está sin medir): `R9-679`, `R9-857` (b), `R9-858`.
+  3. **Dinero sin cobro, Aceptado; `R9-832`, En vivo** (AskUserQuestion, «Aceptar los cuatro; 832 En vivo
+     (Recommended)»): `R9-680`, `R9-686`, `R9-856`, `R9-857` (c).
+  4. **Las marcas** (AskUserQuestion, «Así, sin etiqueta = 0 (Recommended)»): `➡️ LANZAMIENTO en la sesión N` o
+     `📱 EN VIVO en la sesión N` en la entrada; el estado sigue `abierto` en `ESTADO.tsv`; el validador muestra la
+     etiqueta y cuenta «sin etiqueta» (tiene que dar 0 para terminar).
+  5. **Lanzamiento y En vivo** (AskUserQuestion, «De acuerdo (Recommended)»): Lanzamiento `R9-136`, `R9-126` (piezas 3
+     y 4 con las reglas; la 2, aceptada como hueco), `R9-530`, `R9-203`, `R9-550`, `R9-551`, `R9-554`, `R9-1` y Play
+     2027-02-15 (`detail/LANZAMIENTO.md`); En vivo `R9-832`, `R9-284`, `R9-633`, `R9-177`, `R9-240`.
+  6. **`R9-330`, Aceptado — Decidido por delegación** (Victor: «consultar con advisor y que decida por favor»; decidió
+     el asesor): manda el criterio de la 221; no borra nada, la 199 lo mejoró, el ciclo de la Mesa está cerrado.
+     Reversible. Para revertir: en la rama del link la ventana es un viaje de red (`updateProfile`), no milisegundos.
+     **Supera la de 2026-10-13 («queda PENDIENTE»).**
+  7. **Claude Duet autor de `R9-930`, `R9-931` y `R9-932`** (AskUserQuestion, «Lo lanzo ahora (Recommended)»).
 
 - **Decidido por Victor en la 221** (en el chat de la 221, 2026-12-10; fuente: `_scratch/S221-orq-notas.md`).
   Manda sobre la entrada de `BUGS.md`.
@@ -1569,7 +1597,7 @@ b54ac0fa:src/lib/offering/giftCodeService.ts`) contra el handler NUEVO da lo mis
     Victor):** `A41` y `A42` cerradas (🐛); dos nuevos (`R9-527`, `R9-528`, P3), ninguno P0, más notas a `R9-503` y
     `R9-525`. **Lo siguiente:** `A43` y `A44` (la 132, `_scratch/S132-PROMPT.md`). Detalle:
     `detail/A41-teologia-diccionario.md` y `detail/A42-sermones-share-faith.md`.
-- **`R9-330` queda PENDIENTE, decidido el 2026-10-13 (tras la sesión 95), con la recomendación de
+- **Superada en la 222 (§7, la 6: `R9-330` Aceptado por delegación).** **`R9-330` queda PENDIENTE, decidido el 2026-10-13 (tras la sesión 95), con la recomendación de
   Claude («sigamos tu recomendación»).** Es la edición pedida sin cuenta detrás de la adopción, que
   queda partida entre dos Mesas. Hay un diseño por entrada medido como prototipo (`porEntradaAuto`,
   agente 3 de la 95). Es parcial: cubre notas y autoevaluación, no series ni ilustraciones, y deja
@@ -2163,6 +2191,13 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **De la 222** (ver `detail/S222-decision.md`). **CONTESTADO en la 222:** las etiquetas de los 26 abiertos que no son
+  del lector (§7).
+  - **Para Victor:** el merge y el push de `fix/s222-ola27`. Solo docs y el validador (`tools/validar-estado.cjs.txt`:
+    la etiqueta y «sin etiqueta»), más lo que traiga Duet del lector.
+  - Lo que queda está en `detail/LANZAMIENTO.md` (con fecha: Play 2027-02-15) y en `detail/PENDIENTES-EN-VIVO.md` (la
+    sesión de emulador: `R9-832` con Victor presente, `R9-284`, `R9-633`, `R9-177`, `R9-240`).
 
 - **De la 221** (ver `detail/S221-ola26.md` §2 y §4). **CONTESTADO en la 221:** el merge, y `R9-926`, `R9-927`, `R9-933` y `R9-934` aceptados (§7).
   - **El merge y el push de `fix/s221-ola26`.** Producción: el lector, `[chapter].tsx` (`R9-884`, `R9-928`, `R9-929`;

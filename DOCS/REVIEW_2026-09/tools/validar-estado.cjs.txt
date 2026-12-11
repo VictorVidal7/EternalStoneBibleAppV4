@@ -3,7 +3,9 @@
 //   - cada `R9-N` de BUGS.md tiene su fila, y cada fila su entrada (ERROR si no; sale con 1);
 //   - AVISO si la fila dice una cosa y la entrada otra: la severidad, o el estado contra la marca de cierre
 //     (`✅ ARREGLADO|CERRADO|RESUELTO|IMPLEMENTADO|ACEPTADO|DECIDIDO|PUBLICADO`, sin «EN PARTE», o el titulo tachado);
-//   - con --corto no imprime la lista de abiertos.
+//   - con --corto no imprime la lista de abiertos;
+//   - S222: la etiqueta del criterio de «terminado» (`➡️ LANZAMIENTO en la sesión N` o `📱 EN VIVO en la sesión N`)
+//     sale en la lista; «sin etiqueta: N» cuenta los abiertos y sin verificar que no la tienen (no es aviso).
 // Nacio en la sesion 142; vive aqui desde la 143. Lleva `.txt` para que eslint, prettier y jest no lo tomen.
 const fs = require('fs');
 const path = require('path');
@@ -15,6 +17,7 @@ const CAB = /^- \*\*(?:~~)?`R9-(\d+)`/;
 const MARCA = /✅ (ARREGLADO|CERRADO|RESUELTO|IMPLEMENTADO|ACEPTADO|DECIDIDO|PUBLICADO)(?! EN PARTE)/;
 const ESTADOS = ['abierto', 'sin-verificar', 'arreglado', 'aceptado', 'no-aplica'];
 const CERRADOS = new Set(['arreglado', 'aceptado', 'no-aplica']);
+const ETIQUETAS = [['lanzamiento', /➡️ LANZAMIENTO en la sesi[oó]n \d+/], ['en vivo', /📱 EN VIVO en la sesi[oó]n \d+/]];
 
 // --- BUGS.md
 const L = fs.readFileSync(path.join(dir, 'BUGS.md'), 'utf8').split(/\r?\n/);
@@ -51,6 +54,8 @@ for (const e of E.values()) {
   const sv = /—\s*(P[0-3])\b/.exec(par);
   e.sev = sv ? sv[1] : e.seccion === 'otra' ? 'aviso' : e.seccion;
   e.cerrado = body.some(x => MARCA.test(x)) || /^- \*\*~~/.test(L[e.ini]);
+  const et = ETIQUETAS.find(([, re]) => body.some(x => re.test(x)));
+  e.etiqueta = et ? et[0] : '';
 }
 
 // --- ESTADO.tsv
@@ -97,8 +102,15 @@ if (!corto) {
   for (const est of ['abierto', 'sin-verificar']) {
     const g = filas.filter(f => f.estado === est);
     console.log('\n' + est.toUpperCase() + ' (' + g.length + '):');
-    for (const sv of SEVS) for (const f of g.filter(x => x.sev === sv)) console.log('  ' + sv + '  R9-' + String(f.id).padEnd(4) + ' ' + f.area.slice(0, 90));
+    for (const sv of SEVS) for (const f of g.filter(x => x.sev === sv)) {
+      const et = E.get(f.id) ? E.get(f.id).etiqueta : '';
+      console.log('  ' + sv + '  R9-' + String(f.id).padEnd(4) + ' ' + (et ? '[' + et + '] ' : '') + f.area.slice(0, 90));
+    }
   }
+}
+{
+  const sin = filas.filter(f => (f.estado === 'abierto' || f.estado === 'sin-verificar') && !(E.get(f.id) && E.get(f.id).etiqueta));
+  console.log('\nsin etiqueta: ' + sin.length + (sin.length ? ' (' + sin.map(f => 'R9-' + f.id).join(' ') + ')' : ''));
 }
 console.log('');
 for (const a of avisos) console.log('AVISO  ' + a);

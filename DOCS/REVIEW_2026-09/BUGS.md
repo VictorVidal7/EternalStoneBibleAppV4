@@ -2978,6 +2978,11 @@ cursor - 5 min)`. Con el cursor avanzado (reintento de `R9-257`, marca `'1'`, un
     con `main` W pisa N2 a los 50 s de volver internet; con el parche, N2), E4 (`true` en línea: vuelve a los 75 ms),
     E5 (en segundo plano `true` a los 6 s y `false` 2,8 s después de volver) y E6 con nota nueva: PASAN. Una corrida de
     E6 falló por `R9-810`, de la base (medido con `main` en el aparato; contestado por delegación al cierre de la 203: la compuerta cuenta como pasada, CONTINUAR.md §8). En E5 hubo un `true` en línea sin `false`: en segundo plano, 10 min, cerrado al volver al frente; nada se escribió en ese rato.
+  - **➡️ LANZAMIENTO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «De acuerdo (Recommended)»,
+    2026-12-10): las piezas (3) (un push en vuelo al caer la red) y (4) (sin LWW en las reglas) viajan con las reglas
+    de `R9-136`; la pieza (2) (el reloj del otro aparato adelantado más de 30 s) se acepta como hueco, con esta línea.
+    Antes de publicar un build con la reconexión: la compuerta E1 a E8 (`RECETAS.md`, «Publicar»). Lista:
+    `detail/LANZAMIENTO.md`.
 
 - **`R9-127` (S21, `SyncEngine` / auth) — 🐛 el `skipNextBulkPush` que arma `deleteAccount` anula
   un «Sí, migrar» de la cuenta SIGUIENTE, para siempre.** CONFIRMADO con sonda.
@@ -4567,6 +4572,8 @@ colección, id)` (`:1787`), no aplicar la respuesta a ese doc, y mantener la ló
   la lectura colgada sigue ocupando el ejecutor. Medido en el mock (sonda Q3a): una escritura de
   otro doc no sube ni antes ni después del plazo, ni tras `stop()` + `start()` de la misma cuenta.
   Ver `R9-186`.
+  - **📱 EN VIVO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «De acuerdo (Recommended)», 2026-12-10):
+    medir en nativo una lectura colgada del `removed` (`detail/PENDIENTES-EN-VIVO.md`).
 
 - **`R9-178` (S27, `SyncEngine` / conflictos — P3) — 🐛 si el usuario resuelve con `keepMine` o
   `merge` durante la lectura del `removed`, la respuesta se aplica como si el conflicto no hubiera
@@ -5225,6 +5232,9 @@ respaldo viejo`, sin nada que mostrar.
   - **Triaje 194: absorbe `R9-202`** (con la copia de la nube bajo el piso, `justDropped` deja el doc borrado aquí y vivo en la nube; criterio único: el de `R9-182` en los dos casos). **Destino: espera a las reglas de `R9-136`.** Con las reglas de hoy (solo el uid, sin validación de campos) un rechazo permanente de una lápida no tiene camino, por lectura; cuando se publiquen reglas con validación pasa a tenerlo, y ahí se vuelve a mirar. Detalle: `detail/S194-triaje-p3.md`.
   - **Sesión 200:** no se tocó; sigue esperando las reglas de `R9-136` (el destino del triaje 194). Ningún carril lo
     re-midió.
+  - **➡️ LANZAMIENTO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «De acuerdo (Recommended)»,
+    2026-12-10): hoy no puede pasar (las reglas solo miran el uid); se vuelve a mirar antes de publicar reglas con
+    validación (`firestore.rules.draft`). Lista: `detail/LANZAMIENTO.md`.
 
 - **`R9-204` (S31, `SyncEngine` / conflictos — P3) — 🐛 tras reiniciar, un conflicto resuelto con
   keepMine vuelve como fantasma mientras su subida no llegó; `R9-183` lo extiende a cualquier
@@ -6274,6 +6284,8 @@ pending.remoteVersion.updatedAt`.
     subida reemplazada llegue antes que una copia ajena (`R9-242`); si no, el ack vuelve a dejar
     [W1] en el `own`, como en `recentAcked`.
   - **Triaje 194: absorbe `R9-201`.** Si la reversión llega ANTES que el rechazo, la llave de `R9-182` queda armada y se traga un borrado de verdad posterior; el comentario de `droppedAwaitingRevert` («only a take-back cut short by `stop()` leaves a key armed») es falso. Se mide con el orden rechazo/reversión de esta entrada. Detalle: `detail/S194-triaje-p3.md`.
+  - **📱 EN VIVO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «De acuerdo (Recommended)», 2026-12-10):
+    medir en nativo el orden entre el ack del `set` y la copia del otro (`detail/PENDIENTES-EN-VIVO.md`).
 
 - **`R9-241` (S40, pruebas / contrato de `firestore.ts` — P3) — 🐛 el veredicto de la llegada
   (`ownArrived`, `R9-220`/`R9-222`) depende de que `change.doc.data()` devuelva el MISMO objeto en el
@@ -7709,6 +7721,8 @@ get#3:Mark/1/1`. CONTROL: con el respaldo pedido después de la salida, `Mark/9/
   - **S197, carril L1 (sin merge):** los tres providers (progreso, planes, preferencias) retienen sus escrituras hasta que la recarga lee (rama `worktree-agent-a1b716e4ad9c2b613`, `0ff7a927`, `ce0bbef4`, `1ac8c425`). **El revisor 18 lo BLOQUEÓ:** editar en la ventana un plan que el respaldo trae pierde sus días restaurados (con el turno de la Mesa, peor que la base). Falta: poner sobre la entrada restaurada solo el delta de días (también `markChapterRead`), con prueba de un plan existente, la prueba de la guarda del máximo en progreso y tres comentarios. Otros suscriptores del aviso de fin (favoritos, planes propios, Juntos, accesibilidad, tema, idioma, versión, dual, audio) sin medir. Detalle: `detail/S197-ola6.md`, carril L1.
   - **Sesión 198 — la corrección L1c no entró** (rama `worktree-agent-afa7d48c6bb3c5b4a`, `18813456`, trae `main`): cerró lo que bloqueó el revisor 18 (el delta de días, medido también con el turno de la Mesa), pero su revisor BLOQUEÓ por H1 (memoria y respaldo con duraciones distintas + un día marcado en la ventana → sello de completado falso; arreglo: si la duración restaurada difiere gana la restaurada) y H2 (respaldo sin el plan, `[]` o `multiSet` que rechaza + borrar o reiniciar en la ventana → el plan vuelve; arreglo: `restoredWins` solo si la entrada leída difiere de la de antes). H3 (decide el orquestador): `restartPlan` en la ventana pierde capítulos leídos restaurados. Otra rama de la 197 sin informe: `worktree-agent-a4c2271932e1bee66` (`cb83b838`, sobre `1ac8c425`: audio, búsqueda y devocional retienen durante el respaldo). Sigue esperando al emulador (`CONTINUAR.md` §8). Detalle: `detail/S198-ola6-fin.md`, L1c.
   - **✅ ARREGLADO EN PARTE en la sesión 199** (rama `fix/s199-ola6b`); **la entrada sigue abierta: espera al emulador** (la ventana real del `multiSet` con el SerialExecutor de Android; todo lo de abajo es jest con el modelo serie). **L1c** (planes, progreso y preferencias): la cadena de la 197 (`0ff7a927`, `ce0bbef4`, `1ac8c425`, `56a82fdf`, `d651484a`, `4970f9a4`, `18813456`) con dL1c2 (`4af4f6d3` H1, `75ea91cd` H2, `de1fd33e` H3 y H4, `9629e065`, `2d7d4748`), dL1c3 (`e693733f` S1, `e79e677f` S5, `2f05e40b` S2, `10cb59dd`, pruebas `99878a6b`, `516fdc85`, `83237d41`, `c96c3bdf`, `a08144f9`) y dL1c4 (`ff8c099e`); merges `574be0fa` y `00df20c4`: con otra duración restaurada (en días efectivos) gana la restaurada, sin sello; si la recarga lee la entrada de antes de la ventana (el disco al llegar la señal), queda la editada; un reinicio en la ventana veta sus bajas si gana la restaurada; las marcas cuentan netas. **L1R** (reproductor, cola, barra, búsqueda y devocional): `ea2eb02d`, `29a6fe48`, `66c8069e`, `8e8d827c` con dL1R2 (`2f02c7ef`, `b6be4104`, `4eaf73a4` —el pin de la barra, N1 del revisor L1R, que no retenía: P3 de la misma clase—, `61953acd`, `640da4d5`, `27bcb9ed`), dL1R3 (`f573d45c`, la retención de módulo del devocional; `f0ab0828`, `2b58ac49`) y dL1R4 (`f2bf7001` D2, `b49ead7c` D1, `ab9c70d4`, `505d9eb9`, `a7c2cea7`); merge `e6996b6b`. Las listas de quién retiene (`restoreSignal.ts`, `BackupService.ts`, `backupRestoreSignal.test.ts`): `f8c37855`. Cada pieza, vista fallar con su revert o su mutación. Lo que bloquearon los revisores (L1c2 S1; L1R N0, N2, N2b; L1R2 V1; L1R3 D2) se cerró antes del merge. Decidido por el orquestador: «Borrar todas» en la ventana gana (N4); con un borrador restaurado y una tecla en vuelo, gana lo restaurado (regla de `R9-30`). Quedan, por diseño o igual que la base: un `toggleDay` tras `changePlanDuration` en la ventana se pierde (`restoredWins` pegajoso; medido); con el `multiSet` en vuelo, lo tecleado en un devocional recién abierto antes de su carga lo reemplaza la carga (medido, igual que la base); el reproductor con dos campos en vuelo muestra el restaurado (el disco, bien; no peor); dos devocionales apilados sin respaldo: `R9-775`. Detalle: `detail/S199-ola6b.md`, L1c y L1R.
+  - **📱 EN VIVO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «De acuerdo (Recommended)», 2026-12-10):
+    la ventana real del `multiSet` en el AVD (`detail/PENDIENTES-EN-VIVO.md`, el respaldo con todo lo que retiene).
 
 - **`R9-285` (S63, memoria / pantalla — P3) — 🐛 con el mazo sin leer, el aviso de
   `handleAddVerses` cuenta como nuevos versículos que ya están en el disco.** POR LECTURA (agente 1
@@ -9523,6 +9537,11 @@ R9-292`). El JS emitido sin comentarios es igual al de `e4d7e3a`, y su control c
     `CONTINUAR.md`). Escrito en la 96.
   - Sesión 192 (por delegación de Victor, `_scratch/S192c-decisiones-E.md` §2): **sigue abierta, sin arreglo ahora**. No se acepta (toca A(1)); no se arregla hoy (ventana de milisegundos, no borra nada, el arreglo medido es parcial y toca el turno de la Mesa, unos 11 llamadores). Deja de contar como «espera a Victor»: se retoma si la adopción gana un paso de red entre la unión y `setPrepAccount`.
   - **✅ ARREGLADO EN PARTE en la sesión 199** (`6e5915c4`, la corrección `64460c55`; pruebas `d1acbef8`, `6904754b`; comentarios `49f94ccd`, `d65f4d72`; merge `990624ff` en `fix/s199-ola6b`; se abrió con el OK de Victor a los grupos que pedían permiso); **la entrada sigue abierta.** Lo escrito «sin cuenta» detrás de la unión va a la cuenta que adoptó la Mesa si esa unión vació la clave (por clave; el momento se toma en `prepKey`), y solo a la unión inmediatamente siguiente a su pedido (`last.join === taken.joins + 1`: el hallazgo 1 del revisor Mesa, medido; Ana adopta y sale, Beto adopta con el turno retenido, y la nota de Ana caía en `@prep_notes:beto`). Prueba: `prepAccountAdoptWindowR9330.test.ts` (7 de 9 rojas sin `6e5915c4`; la sonda A, sin `64460c55`; los controles B y «con R9-275», con las mutaciones M2 y M5). Los comentarios que daban a `R9-275` como único desvío (cabecera de `prepAccount.ts`, `prepKey`, `waiting`, `prepWrite` y los cuatro stores), corregidos. **Sigue abierto, medido:** una unión que deja una entrada no vacía la clave (la edición de otra entrada que sí se movió sigue partida); lo pedido tras la unión y antes de `setPrepAccount(uid)` sigue partido (en la rama del link hay un `updateProfile` de red en esa ventana). Por lectura: `prepMultiSet` (la restauración) tras una adopción no se desvía. Detalle: `detail/S199-ola6b.md`, dMesa.
+  - **✅ ACEPTADO en la sesión 222 — Decidido por delegación** (Victor: «consultar con advisor y que decida por
+    favor»; decidió el asesor): el criterio de la 221 manda; no borra nada (la entrada queda partida), no es camino
+    común, la 199 lo mejoró y el ciclo de la Mesa está cerrado. Dato para revertir: en la rama del link hay un
+    `updateProfile` de red entre la unión y `setPrepAccount(uid)`, así que ahí la ventana es un viaje de red, no
+    milisegundos (la condición que la 192 ponía para retomarlo). Reversible.
 
 - **`R9-331` (S94, Mesa / `R9-314` — P3) — 🐛 un segundo `setPrepAccount` que llega mientras el
   primero espera la migración o la devolución suelta las claves en el acto, antes de que terminen:
@@ -14022,6 +14041,9 @@ shared?d=…`): «John 3:16 “Porque de tal manera amó Dios…”»; el mismo 
     limpieza del lado del servidor al borrarse el usuario (necesita Blaze, o un cron en Vercel con el Admin SDK);
     (c) aceptarlo y decirlo. Va con `R9-4`: cualquier cambio de reglas pide tenerlas en el repo.
   - Sesión 192 (por delegación de Victor, `_scratch/S192c-decisiones-E.md` §5): **sigue abierta y viaja con `R9-136`**: se decide el día que se publiquen reglas. No se acepta (el diálogo promete «se borrará tu contenido en la nube»: A(2)); cerrarla suelta pide una marca con un `get` facturado en cada escritura de todos, o un cron con permisos de borrado. Deja de contar como espera aparte.
+  - **➡️ LANZAMIENTO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «De acuerdo (Recommended)»,
+    2026-12-10): se decide el día que se publiquen las reglas de `R9-136` (marca de borrado, limpieza del servidor o
+    cambiar el texto del diálogo). Lista: `detail/LANZAMIENTO.md`.
 
 - **`R9-531` (S134, `A43` / Mi lectura, la semana y el ánimo — P3) — 🐛 la tarjeta «Mi semana en la Palabra» que se
   comparte dice «1 versículos oídos» y pone los números sin separador de miles; la tendencia emocional dice «+1
@@ -14417,6 +14439,8 @@ false, textoDelVersiculo: false, categoriaCruda: true`) y `_scratch/S135-sondas-
     Victor). Detalle: `detail/B6-permisos-android.md`.
   - **✅ ARREGLADO EN PARTE en la sesión 192** (`2ceacb13`, rama `fix/s192-ola3`); **la entrada sigue abierta.** `assetlinks.json` declara la huella de Play App Signing y la de subida, y quita la de debug pública (huellas comprobadas contra S136). **Sigue abierto:** Victor confirma en Play Console (Integridad de la app) que `3ac22403…` es el SHA-256 de Play App Signing, y recién entonces se despliega a Pages (sesión de emulador, S192e). Revisor J. Detalle: `detail/S192-ola3.md`, carril 23.
   - **Medido en la 192e** (emulador, APK debug vc74): Victor confirmó en Play Console (Firma de apps) que `3A:C2:24:03…` es la huella de Play App Signing, y `assetlinks.json` quedó DESPLEGADO a Pages (`96ea24b`; el vivo tenía solo la huella de debug pública `FA:C6…`). **Sigue abierta:** falta `adb shell pm get-app-links` en una instalación de Play. Detalle: `detail/S192e-emulador.md` §1.
+  - **➡️ LANZAMIENTO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «De acuerdo (Recommended)»,
+    2026-12-10): `adb shell pm get-app-links` en la primera instalación desde Play. Lista: `detail/LANZAMIENTO.md`.
 
 - **`R9-551` (S136, `B6` / Firebase, cliente OAuth de Android — P3) — 🐛 el proyecto de Firebase de producción acepta
   como cliente OAuth de Android el certificado de debug público de la plantilla.** El registro, MEDIDO en la 136 (GET a
@@ -14435,6 +14459,9 @@ false, textoDelVersiculo: false, categoriaCruda: true`) y `_scratch/S135-sondas-
     `google-services.json` (lista 1 de los 4 hashes). Detalle: `detail/B6-permisos-android.md`.
   - **Medido en la 192e** (emulador, APK debug vc74): SHA-1 de la llave propia (`76:C3…8C`) registrado en Firebase; el inicio de sesión con Google funciona con el APK firmado con ella. Falta borrar `5e8f…`: el diálogo quedó abierto en Chrome, espera el toque de Victor (§8). La llave vive solo en `android/app/debug.keystore` (ignorado; copia en `keystores/essb-debug.jks`): un `expo prebuild --clean` vuelve a la de la plantilla. Detalle: `detail/S192e-emulador.md` §1.
   - **Triaje 194:** `5e8f…` ya no está en Firebase (193d), pero `google-services.json:21` (trackeado) la sigue declarando, y nadie miró el cliente OAuth de Android en Google Cloud. Espera a la consola, con Victor, en la S194e. Detalle: `detail/S194-triaje-p3.md`.
+  - **➡️ LANZAMIENTO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «De acuerdo (Recommended)»,
+    2026-12-10): mirar con Victor el cliente OAuth de Android en Google Cloud y volver a bajar `google-services.json`
+    sin `5e8f…`. Lista: `detail/LANZAMIENTO.md`.
 
 - **`R9-552` (S136, `B8` / el splash — P3) — 🐛 el `splash` de `app.json` ya no lo lee el SDK 57 y vc74 se publicó
   con el splash de la plantilla de Expo (una rejilla gris con círculos sobre blanco).** MEDIDO por archivos en la
@@ -14485,6 +14512,9 @@ false, textoDelVersiculo: false, categoriaCruda: true`) y `_scratch/S135-sondas-
     Maven) y mostrarla en Ajustes → Acerca de. Detalle: `detail/B10-licencias.md`.
   - **✅ ARREGLADO EN PARTE en la sesión 192** (`fde84e69`, `39d76448` y `f04777e0`, rama `fix/s192-ola3`); **la entrada sigue abierta.** La lista GENERADA de licencias de los paquetes JS de producción (713 paquetes, 684 KB, entra al bundle), la pantalla «Licencias de terceros» (`/features/third-party-licenses`) y el enlace desde Ajustes. La pantalla no afirma estar completa. **Sigue abierto:** Maven/Android (99, pide Gradle), las fuentes de iconos de `R9-555` (Entypo y Font Awesome, sin texto en el paquete), los 103 paquetes sin texto, y la nota de alcance (`scopeNote`, texto legal redactado por defecto; calla las fuentes de iconos): la ve Victor (§8). Revisor J. Detalle: `detail/S192-ola3.md`, carril 24.
   - **Sesión 194: `scopeNote` APROBADA por Victor como está (2026-11-29).** Sigue abierta por lo que falta antes de salir de la Prueba interna: Maven/Android (pide Gradle) y la atribución de Entypo (CC BY-SA 4.0) y Font Awesome (OFL 1.1), copiada de la fuente oficial. Detalle: `detail/S194-triaje-p3.md` §9.
+  - **➡️ LANZAMIENTO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «De acuerdo (Recommended)»,
+    2026-12-10): antes de salir de la Prueba interna, las licencias de Maven/Android y la atribución de Entypo y Font
+    Awesome. Lista: `detail/LANZAMIENTO.md`.
 
 - **`R9-555` (S136, de paso desde `B10` para `B9` / fuentes de íconos — P3) — 🐛 el AAB lleva las 19 familias de
   `@expo/vector-icons` y la app usa dos: 2,4 MB de fuentes que nunca se dibujan.** MEDIDO en el AAB de vc74.
@@ -15822,6 +15852,8 @@ cuenta borrada deja de ser la duena…` depende del orden de las pruebas.** MEDI
     `R9-427`): sin reproducir no mide nada.
   - **Si vuelve a verse:** capturar el árbol (`uiautomator dump`) y una ráfaga, y probar el control antes de tocar
     nada. Detalle: `detail/S181-revision-del-diff-s180.md` §5.1, §6.1 y §7.1.
+  - **📱 EN VIVO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «De acuerdo (Recommended)», 2026-12-10):
+    si vuelve a verse, `uiautomator dump` y una ráfaga antes de tocar nada.
 
 - **`R9-634` (S181, reproductor flotante / temporizador de sueño — P3) — 🐛 con un temporizador por modo («Fin del
   capítulo», «Fin del libro»), la pastilla de la luna dice «0m».** VISTO en vivo tres veces en la 181. De antes de
@@ -16412,6 +16444,10 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Arreglo propuesto (sin escribir):** se decide con la cuenta de prueba de `R9-135`, en el emulador. Callar el
     toast si la cuenta cambió es seguro y no alcanza (Beto sigue con los extras; Ana, sin ellos hasta restaurar);
     descartar la respuesta de una compra cobrada es peor que el defecto. Detalle: `detail/S193-ola4.md` §4.
+  - **✅ ACEPTADO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «Aceptar los tres (Recommended)»,
+    2026-12-10; peor caso dicho en cobros: Ana paga y queda sin extras, Beto los ve; que «Restaurar» se los devuelva a
+    Ana está SIN MEDIR): pide que la tienda cuelgue la compra (la 194g no pudo provocarlo) y un cambio de cuenta en ese
+    rato, en el mismo teléfono.
 
 - **`R9-680` (S193, revisor D, D5 / dinero, el aviso guardado de la hoja de ofrenda — P3) — 🐛 el aviso guardado saluda
   a la cuenta siguiente: con Beto ya en sesión, la compra de Ana contesta «pago pendiente» y Beto recibe el toast y,
@@ -16423,6 +16459,8 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Severidad:** P3 (revisor D); no hay cobro. Es un texto de pago dicho a otra cuenta: decide Victor. Sin arreglar
     en esta ola (delegación del 2026-11-29, punto 1).
   - **Arreglo propuesto:** ninguno escrito; se decide con `R9-679`, en el emulador. Detalle: `detail/S193-ola4.md` §4.
+  - **✅ ACEPTADO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «Aceptar los cuatro; 832 En vivo
+    (Recommended)», 2026-12-10): sin cobro; un texto de pago pendiente dicho una vez a la cuenta siguiente.
 
 - **`R9-681` (S193, carril 11 y revisor D, D6 / canje, el 409 que llega antes del `logIn` de la cuenta que entra — P3)
   — 🐛 Ana toca «Canjear», sale y entra Beto, y el 409 llega antes que el `logIn` de Beto: la hoja relee, el SDK
@@ -16504,6 +16542,9 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   - **Severidad:** P3 (revisor D2).
   - **Arreglo propuesto (sin escribir):** anotarlo en `PENDIENTES-EN-VIVO.md` y revisarlo en cada subida de
     `react-native-purchases`; decirlo en el comentario de `customerAskedOn`. Detalle: `detail/S193-ola4.md` §4.
+  - **✅ ACEPTADO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «Aceptar los cuatro; 832 En vivo
+    (Recommended)», 2026-12-10): sin cobro; nunca peor que `4a6dbd3b`. La línea: revisar el orden nativo de
+    `getAppUserID()` en cada subida de `react-native-purchases` (`detail/PENDIENTES-EN-VIVO.md`).
 
 - **`R9-687` (S193, carril 1 y revisor I, I-3 / identidad, lo retenido con la cola ilegible — P3) — 🐛 con la cola
   ilegible en el `start()` de X y leída después, lo retenido entra y no se suelta en toda la sesión de X; si X sale y
@@ -17813,6 +17854,9 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     `font_scale` 1.1 la Activity se recrea (rootTag 11, mismo proceso) y el motor viejo se desmonta (`montados=0`) 113 ms
     ANTES de que monte el nuevo (`montados=1`): nunca hubo dos motores montados a la vez. Sostiene la opción 0. La
     edición hecha al recrear no se midió (un toque falló).
+  - **✅ ACEPTADO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «Aceptar los seis (Recommended)»,
+    2026-12-10; informado de que es pérdida de datos): sin red y con muerte del proceso; la premisa (dos motores
+    montados a la vez) no ocurre en el aparato (medido en la 203). Hueco: la opción 0 de la 201.
 
 - **`R9-782` (S200, revisor Q, segunda pasada / sync, un conflicto resuelto en el motor viejo sigue a la vista en el
   nuevo — P3) — 🐛 con los dos árboles montados y la misma cuenta, resolver un conflicto en el motor viejo sube una
@@ -18730,6 +18774,8 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   construcción), igual en la base y en el arreglo: previo. Decidido por delegación (207): no se toca en la 207; si
   entra, rama aparte con la compuerta del AVD.
   - `src/lib/offering/offeringService.ts:858` (`anonHadExtras`).
+  - **📱 EN VIVO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «Aceptar los cuatro; 832 En vivo
+    (Recommended)», 2026-12-10): compra de prueba en el AVD, con Victor presente (`detail/PENDIENTES-EN-VIVO.md`).
 
 - **`R9-833` (S207, revisor revM2 / dinero, el canje reintentado dice «ya fue canjeado» — P3) — 🐛 un canje cuya
   lectura del relink cae, y el reintento con las lecturas todavía caídas: la segunda vez dice «Este código ya fue
@@ -18837,6 +18883,9 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     pares; la clase de `R9-256` y `R9-266`), pero la delegación manda: si el revisor bloquea, se quita
     (`_scratch/S209-decisiones-victor.md`, punto 2). Sondas: `_scratch/S210-sondas/revS-840-*`. Detalle:
     `detail/S210-ola15.md`.
+  - **✅ ACEPTADO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «Aceptar los seis (Recommended)»,
+    2026-12-10): dos toques dentro de un `multiSet` más una muerte del proceso; la fila borrada vuelve, nada se
+    pierde; el arreglo medido en la 210 borraba un doc vivo de otro aparato.
 
 - **`R9-841` (S207, revisor revS2 / sync, la unión de dos intenciones sin prueba — P3) — 🐛 tres mutaciones de la
   unión de intenciones del mismo doc viven (`forget` sin el chequeo de identidad; la unida toma el reloj nuevo; la
@@ -18898,6 +18947,9 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     nota y un doc viejo se reentrega, la nota vuelve con el texto viejo (medido). Mazo (provider y motor reales): sin
     sesión el orden mazo/cola depende del `act`; mazo primero, muerte y baja: la lápida se pierde y la tarjeta vuelve
     si la nube la reentrega (medido); con sesión converge con el eco.
+  - **✅ ACEPTADO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «Aceptar los seis (Recommended)»,
+    2026-12-10): una muerte entre el pliegue (o el mazo sin sesión) y la cola; una nota o tarjeta borrada puede volver
+    si la nube reentrega el doc viejo; ninguna fila se pierde (medido en la 210).
 
 - **`R9-845` (S207, emulador emu2 / audio, «Audio» y salir antes de ~1 s: al volver suena solo — P3) — 🐛 el lector
   retrasa el `play()` ~1 s con un `setTimeout`; un HOME en ese segundo lo congela y, al volver, el `play()` corre y
@@ -19063,6 +19115,9 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   base daba `error`).** MEDIDO en jest (revM, RS1; control RS1c restaura como beto). Sin cobro: el monto siguiente
   enlaza a beto. Viene del plazo decidido (sale igual con la ronda 2).
   - `src/lib/offering/offeringService.ts`, `restore()` (no mira el aviso `unreadLinkUid`).
+  - **✅ ACEPTADO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «Aceptar los cuatro; 832 En vivo
+    (Recommended)», 2026-12-10): sin cobro; tras el plazo, «Restaurar» restaura como la cuenta que recordaba el SDK y
+    quien entró ve esos extras.
 
 - **`R9-857` (S210, revisor revM y autor d2 / dinero, huecos previos del enlace — P3) — 🐛 tres caminos previos: (a)
   P1 sale sin aviso si `getAppUserID()` no contesta o rechaza, y el monto va al anónimo con la cuenta en sesión (la
@@ -19079,6 +19134,10 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     (y K15 la gemela de `R9-834`), pedidas por revM. Revisor revM (Fable): nada bloquea. **Conducta de dinero nueva:
     §8, «De la 211».** Vistos (sin arreglar): J3 y J2 (familia de (b)); F2 (familia de `R9-856`); `R9-869`,
     `R9-870`, `R9-871`.
+  - **✅ ACEPTADO en la sesión 222 — Decidido por Victor** (AskUserQuestion: (b) «Aceptar los tres (Recommended)» y
+    (c) «Aceptar los cuatro; 832 En vivo (Recommended)», 2026-12-10). (b), dicho en cobros: con `isAnonymous()` que
+    rechaza, el monto siguiente de quien entró se acredita a la cuenta que salió; que «Restaurar» lo devuelva está SIN
+    MEDIR. (c): una espera sin plazo, sin cobro (por lectura).
 
 - **`R9-858` (S210, revisor revM ronda 2 / dinero, cerrar sesión durante el plazo de `R9-835` — P3) — 🐛 qdly en
   sesión toca un monto a los 5 s y cierra sesión a los 10: al vencer el plazo, ese monto sale a la tienda como el
@@ -19086,6 +19145,9 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
   lo mismo al vencer el plazo de la lectura previa (controles U6c y U6rc): es la regla de la base, la cuenta que salió
   no frena. Medido solo con un cierre de sesión explícito. A la §8 junto con `R9-856`.
   - `src/lib/offering/offeringService.ts` (`linkUser`, el vencimiento; `retryUnreadLink`).
+  - **✅ ACEPTADO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «Aceptar los tres (Recommended)»,
+    2026-12-10): igual que la base (controles U6c y U6rc); el monto va al anónimo del aparato; que «Restaurar» lo
+    lleve a la cuenta está SIN MEDIR.
 
 - **`R9-859` (S211, revisor rev1 / audio, el cambio de versión hecho en otro capítulo — P3) — 🐛 cambiar de versión
   en el capítulo 14, ir al 16 y HOME mientras carga WEB 16: al volver suena `web 16:3`.** MEDIDO en jest (rev1, Q5),
@@ -19468,6 +19530,10 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     (`app/(tabs)/highlights.tsx`): en (c) muestra azul mientras el lector pinta verde hasta reabrirlo (medido por Duet).
     **Sigue EN PARTE:** (b) y (c) pierden el toque (el motor lo descarta dentro de la aplicación remota del doc,
     `SyncEngine.ts` `queueWrite`), y (a) encola la copia como propia. Detalle: `detail/S221-ola26.md`.
+  - **✅ ACEPTADO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «Aceptar los seis (Recommended)»,
+    2026-12-10; informado de que es pérdida de datos): el resto ((b) y (c) pierden el color tocado; (a) encola la
+    copia como propia) pide otro aparato que cambie el mismo versículo en los mismos milisegundos; el lector ya pinta
+    lo guardado (221).
 
 - **`R9-885` (S212, autor d6b / subrayados, el ✕ que lee antes de entrar a la cadena — P3) — 🐛 el ✕ del lector lee
   filas en `handleRemoveHighlightRequest` (el aviso de nota o categoría) antes de llamar al servicio: un color tocado
@@ -19801,6 +19867,10 @@ por-la-x.test.tsx` (9): sin el arreglo caen 6. Revisor revL (Opus): nada bloquea
     día (el caso común) `flush` llega a `set` en el mismo turno y la escritura vieja sube, como la base (HUECO
     fijado); «esperando al servidor», sin medir. Una variante que retenía la entrada quedaba peor (lectura colgada,
     I06, I07). Revisor revS1: nada bloquea.
+  - **✅ ACEPTADO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «Aceptar los seis (Recommended)»,
+    2026-12-10; informado de que es pérdida de datos): el resto en línea (una edición más nueva de otro aparato que
+    llega entre el toque y el encolado queda pisada en la nube) es igual que la base; la variante que retenía era peor.
+    Hueco fijado en `s215-r9-896-copia-antes-de-encolar`.
 
 - **`R9-912` (S215, autor d1 / sync, una copia entre `before` y el borrado deja fila y nube distintas — P3) — 🐛 A
   borra; llega N3, más vieja que el borrado pero más nueva que el `before` de la intención: se aplica (fila N3) y
@@ -20032,6 +20102,9 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   d2, sin entrar: que la retención, `release` y `withdraw` vayan al motor que escribe la cola, o que `queueRestored`
   rechace si hay un motor más nuevo montado. Sync P3: no entra en la 220 (lección de `R9-912` y `R9-913`).
   - `src/lib/sync/SyncEngine.ts` (`queueRestored`, `pushesHeld`); `src/services/BackupService.ts` (`importBackup`).
+  - **✅ ACEPTADO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «Aceptar los seis (Recommended)»,
+    2026-12-10): pide un motor nuevo dentro de la ventana de una restauración y un commit que falle; lo que sube es el
+    propio respaldo del usuario.
 
 - **`R9-926` (S220, autor d2 / subrayados, la migración canónica cruzada con una copia remota — P3) — 🐛 una copia
   remota no canónica de un subrayado («Génesis:1:1») que llega entre el SELECT y el UPDATE de
@@ -20345,6 +20418,9 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   - **Sesión 189 (decidido por delegación de Victor, 2026-11-26: «De acuerdo a las 6 … qué advisor decida»; Victor puede cambiarlo): dirección aprobada** (el borrador de la 169 §4, con App Check primero en monitoreo). Sigue abierto: cada paso en vivo pide el OK de Victor, como dice la entrada. No se fusiona con `R9-4` (aquel cierra pronto; este, al lanzar). El borrador en el repo va después de `R9-4`, en el carril 13, y ningún agente despliega.
   - **✅ ARREGLADO EN PARTE en la sesión 192** (`2464f5c7`, rama `fix/s192-ola3`); **la entrada sigue abierta.** Solo el borrador de reglas más estrictas, `firestore.rules.draft`, que `firebase.json` NO apunta; sin publicar. App Check no entra (la app no trae `@react-native-firebase/app-check`: pide `package.json` y build nativo). `R9-530` viaja con esta. Revisor C. Detalle: `detail/S192-ola3.md`, carril 13.
   - **Medido en la 194g (A):** como anónimo (tras cerrar sesión), una nota y un resaltado en Juan 3:18 → la cola del disco tiene las dos entradas con el uid del dueño (`QdLy…`), ninguna del anónimo; 0 líneas `SyncEngine` o `permission-denied` desde el cierre (`memoryStats` no se ejercitó: no se hizo ninguna tarjeta ni repaso, ni favorito); al volver a entrar, la nota sube a la nube del dueño (`R9-38`, por diseño). El uid anónimo no se pudo leer sin tocar el token (el archivo de Firebase Auth lo guarda codificado), así que la nube del anónimo no se leyó. B, C y D siguen bloqueados. **Sigue abierta.** Detalle: `detail/S194g-emulador.md` §6.
+  - **➡️ LANZAMIENTO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «De acuerdo (Recommended)»,
+    2026-12-10): bloquea la salida pública. App Check (monitoreo, luego «Enforce») y las reglas del borrador, cada
+    paso con el OK de Victor. Lista: `detail/LANZAMIENTO.md`.
 
 - **`R9-137` (S21, prueba de sync) — 🐛 el dedupe por uid de `upsertQueueEntry` (pieza de
   `R9-22`) no lo vigila ninguna prueba.** CONFIRMADO por revert y sonda. Quitar
@@ -21539,6 +21615,9 @@ memory` a los ~63 s y 8,1 GB. Bajo el mock de AsyncStorage es un bucle de MICROT
   `query-string` 8+.
   **⚠️ Sesión 21:** hoy `npm audit --package-lock-only` da **14 vulnerabilidades (11 moderate, 3 high)**, no las 8 (1 high) del 2026-09-03. Las nuevas son todas de tooling, cobertura o build (`js-yaml`, `@xmldom/xmldom`, `hono`, `morgan`, `stream-json`, `csv-parse`), ninguna entra al bundle, así que el veredicto de `B1` se sostiene. `--force` sigue siendo la trampa.
   **⚠️ Sesión 178:** `npm audit --audit-level=moderate` da hoy **62 (1 low, 30 moderate, 29 high, 2 critical)**, y con `--omit=dev` 28 (7 moderate, 20 high, 1 critical; en Expo eso sigue contando el CLI y el servidor de desarrollo). Sale 1 en todos los niveles, también `critical`. No se midió qué entra al bundle. Por eso `R9-5` se arregló renombrando el job y no haciéndolo bloquear: la remediación (`npm audit fix` a secas, nunca `--force`) es una sesión propia.
+  **➡️ LANZAMIENTO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «De acuerdo (Recommended)»,
+  2026-12-10): no bloquea; antes de salir de la Prueba interna, `npm audit fix` a secas (nunca `--force`) y medir qué
+  entra a producción. Lista: `detail/LANZAMIENTO.md`.
 
 ---
 
