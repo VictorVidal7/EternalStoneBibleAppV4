@@ -253,7 +253,7 @@ R9-251	P3	SyncEngine / guardas	arreglado	a79dcbe	su entrada: «✅ Cerrado en la
 R9-252	P3	SyncEngine / conflictos	aceptado	5a2c377	su entrada: «✅ Cerrado en la sesión 46 por decisión de Victor: ACEPTADO (`5a2c377`, solo un comentario)»
 R9-253	P3	SyncEngine / comentario	arreglado	05e089e	su entrada: «✅ Cerrado en la sesión 48 (`05e089e`, solo el comentario)»
 R9-254	P3	SyncEngine / cola	arreglado	e97cd95	marca de su entrada: «✅ ARREGLADO en la sesión 51 (`e97cd95`, rama `fix/s51-arreglos-s50`), con `R9-115`. En vez de hacer esperar a `queueWrite`, `persistQueue` no escribe»
-R9-255	P3	SyncEngine / cola	aceptado	6d834c5	marca de su entrada: «✅ ACEPTADO en la sesión 51 (`6d834c5`, solo el comentario de `queueUnread`), con el porqué escrito donde ocurre (como `R9-252`). - La variante sin red»
+R9-255	P3	SyncEngine / cola	arreglado	65fb9adc	marca de su entrada: «✅ ARREGLADO en la sesión 199, la clase (`cbda94cd`, `503ce7d4`, `65fb9adc`, `c6d2c610`; pruebas `82d577e2`, `ada390fe`; comentarios `12d0c776`, `ff460»
 R9-256	P2	SyncEngine / borrados	arreglado	88fb219	marca de su entrada: «✅ ARREGLADO en la sesión 51 (`88fb219`, rama `fix/s51-arreglos-s50`). Sin copia local y con una lápida de esta cuenta en cola, la copia que llega se c»
 R9-257	P3	favoritos / sync	arreglado	ec5bc70	marca de su entrada: «✅ ARREGLADO en la sesión 51 (`ec5bc70`, rama `fix/s51-arreglos-s50`), con un cambio sobre la hipótesis. Omitir el flag haría que el `start()` siguient»
 R9-258	P3	SyncEngine / comentarios de R9-212	arreglado	6d834c5	marca de su entrada: «✅ ARREGLADO en la sesión 51 (`6d834c5`, solo comentarios). Cada afirmación nueva tiene su medición. `queueUnread`: la relectura que se rinde puede ser»

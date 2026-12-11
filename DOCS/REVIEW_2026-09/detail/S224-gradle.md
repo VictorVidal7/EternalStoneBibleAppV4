@@ -32,7 +32,7 @@ prebuild. Los artefactos viejos quedaron aparte (`_scratch/S224-r8/viejo/`).
 "proguard-android.txt")`). Encoge y ofusca; no optimiza. Cambiarlo a `proguard-android-optimize.txt` es un paso del
   plan, con su propia medida.
 - **Sin clases faltantes** (no hay `missing_rules.txt`; con AGP 8 una clase faltante hace fallar el build).
-- **683 avisos de R8**, todos «Expected stack map table…» o «Invalid stack map table…» en
+- **704 avisos de R8** (`grep -c "R8:"`: 683 en Amazon y 21 en `play-services-auth`), todos «Expected stack map table…» o «Invalid stack map table…» en
   `amazon-appstore-sdk-3.0.5.jar` y `play-services-auth-21.5.0`: «In later version of R8, the method may be assumed
   not reachable». Informativos hoy; los de `play-services-auth` caen en las clases de identidad (inicio de sesión con
   Google), por eso el recorrido del AVD hace un inicio de sesión nuevo.
@@ -63,6 +63,11 @@ vuelve el debug del 2026-12-02). Logs y capturas: `_scratch/S224-r8/` (`logcat-*
   sync (solo se vio la bajada tras el inicio de sesión), el widget y las notificaciones. Se miran antes de publicar
   un build con R8.
 - El inicio de sesión con Google funciona con la llave de SUBIDA instalada a mano (el SHA-1 está registrado).
+- **La cuenta:** `vic7vidal7@…`, uid `QdLygjn7MEPGDGBQWgxAIxgrBbw2`, la cuenta de Google de PRUEBA (tester de licencias;
+  `detail/S194e-emulador.md`). Lo que pudo subir a la nube: con una instalación nueva (sin favoritos, notas ni
+  resaltados locales) y «Ya hay datos en tu cuenta» resuelto por el motor, a lo sumo la posición de lectura y
+  preferencias del onboarding (idioma español, RVR1960, tema por defecto). El snapshot no deshace la nube; no se
+  leyó Firestore para confirmarlo.
 
 ### 2.2 El plan (para antes del 2027-02-15)
 
@@ -102,6 +107,18 @@ que el SDK trae, no sus condiciones. Un `LICENSE` idéntico byte a byte a ese `.
 infer, animal-sniffer, datastore-protobuf); 24 con condiciones propias que no son de código abierto (Google 23:
 `Android Software Development Kit License`, `Play Core…`, `Play Integrity…`; Amazon 1: `Program Materials License`),
 nombradas, sin texto. **No cubre** el código C/C++ que viaja dentro de los `.so` de React Native.
+
+**La receta, probada:** `node scripts/build-android-licenses.js --fetch --poms <carpeta vacía> --out <tmp>` bajó 252
+poms y dio un JSON idéntico byte a byte al del commit. **Sin compuerta automática:** el JSON no se puede recalcular en
+jest (pide `android/` y la caché de Gradle); queda como compuerta en `detail/LANZAMIENTO.md` (regenerar tras cambiar
+una dependencia nativa).
+
+**En el dispositivo** (AVD Prueba, el debug del 2026-12-02 con el JS de Metro de esta rama): «985 componentes» (4 +
+713 + 268) y el `scopeNote` nuevo; `com.google.firebase:firebase-auth` (19 bloques, uno de 331 KB) abre en ~4 s y se
+desplaza hasta abajo sin ANR ni caída, pero `gfxinfo` dio un percentil 99 de GPU de 4950 ms (algún cuadro de ~5 s,
+probablemente al pintar el bloque gigante): partir los bloques largos o virtualizarlos es una mejora posible, no
+medida en release. `androidx.core:core` muestra su `LICENSE.txt`; `com.facebook.fresco:fresco`, «MIT · Sin texto en el
+paquete». Capturas: `_scratch/S224-r8/c*.png`.
 
 **Prueba:** `__tests__/s224-r9-554-maven.test.tsx` (10 casos: el bloque `<package>`, los dos nombres de autolinking,
 el pom padre, el corte por bytes, la consistencia del JSON, los avisos de Google en «Aviso», y la pantalla). Revert

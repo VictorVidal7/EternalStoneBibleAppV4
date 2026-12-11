@@ -37,6 +37,8 @@ Hitos:
 - La hoja de ofrenda en el emulador con la cuenta de prueba (`R9-135`; las conductas de dinero de la 207, la 210 y la
   211, §8).
 - La compuerta E1 a E8 de `R9-126` (`detail/S203-emulador-ramas.md` §2) con todo build que lleve la reconexión.
+- Tras cambiar una dependencia nativa: `assembleRelease` y `node scripts/build-android-licenses.js --fetch`
+  (`src/data/androidLicenses.json` no tiene compuerta en jest; `R9-554`, la 224).
 - `firebase deploy` siempre con `--only` (hosting o functions): sin él publica también las reglas (`R9-4`).
 - Lo que sigue en `detail/PENDIENTES-EN-VIVO.md` (las entradas `📱 EN VIVO`: `R9-832`, `R9-284`, `R9-633`, `R9-177`,
   `R9-240`).
