@@ -21649,6 +21649,11 @@ memory` a los ~63 s y 8,1 GB. Bajo el mock de AsyncStorage es un bucle de MICROT
   ← `expo-router`; arreglarlo pide `expo-router` 58 (mayor). Los otros 11 que entran heredan avisos de paquetes que
   no entran (CLI, metro, ws, SDK web de Firebase). Tabla: `detail/S223-duet.md` §2. **Sigue `➡️ LANZAMIENTO`:** la
   subida a `expo-router` 58 (o un `overrides` de `decode-uri-component`) es decisión de Victor (§8).
+  **✅ ACEPTADO en la sesión 224 — Decidido por Victor** (AskUserQuestion, «Aceptarlo hasta Expo 58 (Recommended)»,
+  2026-12-10; informado de que el `overrides` a secas rompe: `decode-uri-component` 0.5.1, el arreglo, es solo ESM
+  (`"type": "module"`, `exports.default`) y `query-string` 7.1.3 hace `require('decode-uri-component')` y lo llama
+  como función, `node_modules/query-string/index.js:3`). Riesgo aceptado: un cuelgue local con una ruta o un enlace
+  con `%` mal formado. Se va con la subida de Expo (y `expo-router` 58). La regla de siempre sigue: nunca `--force`.
 
 ---
 

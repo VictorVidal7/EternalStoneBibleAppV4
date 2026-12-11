@@ -29,7 +29,7 @@ Hitos:
 | `R9-550`       | `adb shell pm get-app-links com.eternalstonebible.app` en una instalación de Play (el archivo ya está desplegado, 192e)                                                                         | Victor instala; el principal lee     | H3     | No: sin verificar, el enlace pasa por el navegador     |
 | `R9-551`       | El cliente OAuth de Android en Google Cloud; volver a bajar `google-services.json` sin `5e8f…` (`:21`)                                                                                          | Victor en la consola; el principal   | H1     | No                                                     |
 | `R9-554`       | Licencias de Maven/Android (pide Gradle). Entypo y Font Awesome: hechos en la 223 (`a3f79ee9`); 11 fuentes de iconos más sin texto; `scopeNote` (§8)                                            | el principal                         | H1     | Sí: cada copia distribuida la incumple                 |
-| `R9-1` (aviso) | Medido en la 223: el fix a secas no cambia nada (ERESOLVE); al bundle solo entra `decode-uri-component` (high); pide `expo-router` 58 o un `overrides` (§8)                                     | el principal                         | H1     | No                                                     |
+| `R9-1` (aviso) | ✅ Aceptado en la 224 (Victor): `decode-uri-component` (high) se va con la subida a Expo 58; el `overrides` a secas rompe (0.5.1 es solo ESM)                                                   | —                                    | —      | No                                                     |
 
 ## Compuertas antes de publicar un build (de `RECETAS.md`, «Publicar»)
 

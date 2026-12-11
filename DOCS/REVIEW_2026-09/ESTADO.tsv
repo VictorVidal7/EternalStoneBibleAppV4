@@ -1,5 +1,5 @@
 id	severidad	área	estado	cierre	evidencia
-R9-1	aviso	remediación de vulns	abierto		no es un bug: es la advertencia permanente de que `npm audit fix --force` rompería la app (regla fija de cada sesión); `npm audit` no se volvió a correr
+R9-1	aviso	remediación de vulns	aceptado	sesión 224	marca de su entrada: «✅ ACEPTADO en la sesión 224 — Decidido por Victor (AskUserQuestion, «Aceptarlo hasta Expo 58 (Recommended)», 2026-12-10; informado de que el `override»
 R9-2	P2	.gitignore	arreglado	324d98a8	marca de su entrada: «✅ ARREGLADO en la sesión 178 (`324d98a8`, rama `fix/s178`): `.gitignore` pasa a `.env*`. Medido antes: ningún archivo versionado ni en el historial se»
 R9-3	P3	limpieza	aceptado	sesión 194	marca de su entrada: «✅ ACEPTADO en la sesión 194 (triaje de los P3, orquestador; `CONTINUAR.md` §7, «Cómo se baja de acá a cero»): B, limpieza sin daño al usuario (no-A, r»
 R9-4	P2	proceso	arreglado	d5a976e8	marca de su entrada: «✅ ARREGLADO en la sesión 192 (`d5a976e8`, rama `fix/s192-ola3`): las reglas vivas de Firestore, versionadas tal cual. Pruebas: `firestoreRules.test.ts»
@@ -253,7 +253,7 @@ R9-251	P3	SyncEngine / guardas	arreglado	a79dcbe	su entrada: «✅ Cerrado en la
 R9-252	P3	SyncEngine / conflictos	aceptado	5a2c377	su entrada: «✅ Cerrado en la sesión 46 por decisión de Victor: ACEPTADO (`5a2c377`, solo un comentario)»
 R9-253	P3	SyncEngine / comentario	arreglado	05e089e	su entrada: «✅ Cerrado en la sesión 48 (`05e089e`, solo el comentario)»
 R9-254	P3	SyncEngine / cola	arreglado	e97cd95	marca de su entrada: «✅ ARREGLADO en la sesión 51 (`e97cd95`, rama `fix/s51-arreglos-s50`), con `R9-115`. En vez de hacer esperar a `queueWrite`, `persistQueue` no escribe»
-R9-255	P3	SyncEngine / cola	arreglado	65fb9adc	marca de su entrada: «✅ ARREGLADO en la sesión 199, la clase (`cbda94cd`, `503ce7d4`, `65fb9adc`, `c6d2c610`; pruebas `82d577e2`, `ada390fe`; comentarios `12d0c776`, `ff460»
+R9-255	P3	SyncEngine / cola	aceptado	6d834c5	marca de su entrada: «✅ ACEPTADO en la sesión 51 (`6d834c5`, solo el comentario de `queueUnread`), con el porqué escrito donde ocurre (como `R9-252`). - La variante sin red»
 R9-256	P2	SyncEngine / borrados	arreglado	88fb219	marca de su entrada: «✅ ARREGLADO en la sesión 51 (`88fb219`, rama `fix/s51-arreglos-s50`). Sin copia local y con una lápida de esta cuenta en cola, la copia que llega se c»
 R9-257	P3	favoritos / sync	arreglado	ec5bc70	marca de su entrada: «✅ ARREGLADO en la sesión 51 (`ec5bc70`, rama `fix/s51-arreglos-s50`), con un cambio sobre la hipótesis. Omitir el flag haría que el `start()` siguient»
 R9-258	P3	SyncEngine / comentarios de R9-212	arreglado	6d834c5	marca de su entrada: «✅ ARREGLADO en la sesión 51 (`6d834c5`, solo comentarios). Cada afirmación nueva tiene su medición. `queueUnread`: la relectura que se rinde puede ser»

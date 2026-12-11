@@ -899,6 +899,14 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
 
+- **Decidido por Victor en la 224** (en el chat de la 224, 2026-12-10; AskUserQuestion). Manda sobre `BUGS.md`.
+  1. **El merge de la 223** («Merge + push ahora (Recommended)»): `main` = `969c6979`, CI verde (run 48717122574,
+     365 + 364 suites). Y arrancar la 224 el jueves 2026-12-10, sin esperar al lunes («Sí, arrancar hoy»).
+  2. **`scopeNote`** («Agregar la frase (Recommended)»): una frase por las fuentes de iconos, en los dos idiomas;
+     la de los nativos de Android se reescribe al entrar la lista de Maven.
+  3. **`R9-1`** («Aceptarlo hasta Expo 58 (Recommended)»): aceptado; se va con la subida de Expo. El `overrides` a
+     secas rompe (0.5.1 es solo ESM y `query-string` 7 lo pide con `require`).
+
 - **Decidido por Victor en la 222** (en el chat de la 222, 2026-12-10; fuente: `_scratch/S222-decisiones-victor.md`).
   Manda sobre la entrada de `BUGS.md`. Sesión de decisión, sin agentes; la tabla se revisó con el asesor.
   1. **Sync, los seis P3 angostos, Aceptado** (AskUserQuestion, «Aceptar los seis (Recommended)»; informado de que
