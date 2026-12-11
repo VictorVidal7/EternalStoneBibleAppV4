@@ -581,6 +581,19 @@ aparato. Cada línea: qué hacer → qué mirar → qué se espera. Primero el d
   - **Licencias (`R9-753`, si Victor elige A o B):** que el APK release lleve los dos módulos (build nativo).
     (Victor eligió la C en la 200: ver abajo.)
 
+## De la sesión 221 (la ola 26)
+
+Detalle: `detail/S221-ola26.md` §2. En el aparato falta:
+
+- **`R9-928`:** con Juan 3 abierto, ir a la búsqueda (o a favoritos, notas, la galería) y tocar Juan 3:16: salta al
+  v16, con el pulso, y en Foco lo enciende. El scroll real y el pulso no se miden en jest.
+- **`R9-929`:** llegar a un versículo, desplazarse y cambiar de versión: no vuelve a saltar. Sin desplazarse, vuelve
+  al versículo.
+- **`R9-884` (el lector):** un toque de color con otro aparato cambiando el mismo versículo a la vez: el lector pinta lo
+  guardado (pide dos aparatos; ventana de milisegundos).
+- **`R9-926`:** el orden real entre el arranque del motor y `migrateCanonicalBookKeys`, y un aparato con datos
+  anteriores al Sprint 58 y un doc «Génesis» en la nube (sigue de la 220).
+
 ## De la sesión 220 (la ola 25)
 
 Detalle: `detail/S220-ola25.md` §2. En el aparato falta:

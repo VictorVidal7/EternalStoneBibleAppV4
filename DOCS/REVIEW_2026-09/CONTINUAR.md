@@ -403,7 +403,14 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     para el borrador de Play (decisión de Victor 2, §7). **Cierra** `R9-924` (nuevo). `R9-922` y `R9-923`, aceptados
     como hueco (decisión de Victor 3). Nuevos abiertos `R9-925`, `R9-926` y `R9-927` (P3). **P1 + P2 = 2** (`R9-126`,
     `R9-136`); 26 abiertos de 927. Validate: verde (722 suites, 9129 pruebas; 93 avisos). Merge y push con el OK de Victor: `d87005fc`, CI verde, run `48658009585`.
-    **Sigue la 221** (`_scratch/S221-PROMPT.md`).
+    ~~**Sigue la 221**~~.
+32. ~~**La 221: la ola 26**~~ Hecha (`detail/S221-ola26.md`; 2026-12-10): un autor Opus `high` de sync (d1) y su
+    revisor Opus (revA, dos rondas); Claude Duet como autor de la parte del lector de `R9-884`, de `R9-928` y de
+    `R9-929`, para medir y como lectura extra del diff de sync (decisiones de Victor 2 y 3, §7). **Cierran** `R9-926`,
+    `R9-928` (P2, nuevo) y `R9-929` (nuevo); `R9-884` sigue EN PARTE con el lector arreglado. `R9-927`, intentado sin
+    entrar (§8). Nuevos abiertos `R9-930` a `R9-933` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 29 abiertos de 933.
+    Validate verde (726 suites, 9165 pruebas; lint 0 errores y 93 avisos). Merge y push: esperan el OK de Victor.
+    **Sigue la 222** (`_scratch/S222-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -866,6 +873,19 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Decidido por Victor en la 221** (en el chat de la 221, 2026-12-10; fuente: `_scratch/S221-orq-notas.md`).
+  Manda sobre la entrada de `BUGS.md`.
+  1. **Límite del plan: 90% semanal** (AskUserQuestion, «Marca 90%»): un autor Opus `high` (sync) y su revisor; nada
+     más en terminal.
+  2. **Claude Duet, además de autor de la parte del lector de `R9-884`** (AskUserQuestion, multiSelect, las tres):
+     medir los dos «por lectura» del lector de la 220 §3; medir en la base los vecinos de `R9-926`/`R9-927`; una
+     lectura extra del diff de sync (no cuenta como revisor de sync).
+  3. **Duet AUTOR de `R9-928` (P2) y `R9-929`** (AskUserQuestion, «Autor de los dos (Recommended)»): un clon, dos
+     commits. Hecho: `1e358be5`, `1123f94f`.
+  4. **`R9-926` entra solo, con el duplicado en la galería aceptado** (AskUserQuestion, «Entra la mitad
+     (Recommended)»): la toma de la canónica (`R9-927`) quedó fuera por celdas peores; con A sola, tras una reentrega
+     la galería muestra dos filas iguales y el inicio cuenta 2 donde la base tenía una fila invisible en el lector.
 
 - **Decidido por Victor en la 220** (en el chat de la 220, 2026-12-10; fuente: `_scratch/S220-decisiones-victor.md`).
   Manda sobre la entrada de `BUGS.md`.
@@ -2126,6 +2146,21 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **De la 221** (ver `detail/S221-ola26.md` §2 y §4).
+  - **El merge y el push de `fix/s221-ola26`.** Producción: el lector, `[chapter].tsx` (`R9-884`, `R9-928`, `R9-929`;
+    autor Claude Duet, verificado acá), y `src/lib/sync/adapters/highlights.ts` +43 (`R9-926`, revisado por revA en
+    dos rondas). `SyncEngine.ts`, dinero, favoritos y `translations.ts` sin cambios.
+  - **`R9-927`** (la copia «Génesis» después de migrar duplica la fila; P3): dos variantes dejaron celdas peores que
+    la base (§4 del detalle); cerrarlo pide una API del motor (la cola en disco sin leer, `theirsApplied` del id
+    canónico). Opciones: aceptarlo como hueco (como `R9-912`, `R9-913`, `R9-921`), o una ola de sync que toque
+    `SyncEngine.ts` (desde el 2026-12-14, autor y revisor Fable). Recomendación del orquestador: aceptarlo como hueco
+    (datos anteriores al Sprint 58, P3).
+  - **Decidido por el autor o el orquestador (reversible):** `R9-928` P2; el comportamiento de `R9-929`; `R9-926` como
+    un commit con el diff neto; los carriles de Duet revisados por el orquestador; `R9-930` a `R9-933` numerados sin
+    entrar.
+  - Siguen `R9-856`, `R9-858` y (b) y (c) de `R9-857`; `R9-840`, `R9-844` y `R9-832` (compra de prueba en el AVD);
+    `R9-925` (sync P3, sin carril).
 
 - **De la 220** (ver `detail/S220-ola25.md` §2). **CONTESTADO en la 220:** el merge (§7).
   - **El merge y el push de `fix/s220-ola25`.** Producción: solo el lector, `[chapter].tsx` +5 (`R9-924`: una línea

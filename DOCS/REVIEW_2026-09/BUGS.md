@@ -19459,6 +19459,15 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     remota en vuelo, el motor descarta el toque encolado (tienda y nube azules; pinta verde). Nuevo de la 220: el
     lector pinta `color` y no lo guardado (`[chapter].tsx`, cerca de la 2430). Propuesta de Duet, sin entrar: pintar
     lo guardado y, sin fila, quitar la pintura. Sigue EN PARTE. Detalle: `detail/S220-ola25.md`.
+  - **La parte del lector, ARREGLADA en la sesión 221** (autor: Claude Duet, Opus 5.5, pedido en el prompt de la 221:
+    `6c37e3e8` en `fix/s221-ola26`): el lector pinta `saved.color` (la fila que devolvió `setHighlightColor`) y, con
+    `null` (la fila ya no está), quita la pintura; un rechazo deja la pintura como estaba.
+    `__tests__/s221-r9-884-lector-pinta-guardado.test.tsx` (8 casos). Revert por pieza del orquestador: sin la línea
+    caen (a) +60 s, (a) +5 ms y las dos lápidas de (b); pasan el control, (c) y las dos guardas. Vecinos: 84 suites,
+    725 pruebas verdes. Revisión: el orquestador (lector, sin sync ni dinero). La galería lee la tienda en cada foco
+    (`app/(tabs)/highlights.tsx`): en (c) muestra azul mientras el lector pinta verde hasta reabrirlo (medido por Duet).
+    **Sigue EN PARTE:** (b) y (c) pierden el toque (el motor lo descarta dentro de la aplicación remota del doc,
+    `SyncEngine.ts` `queueWrite`), y (a) encola la copia como propia. Detalle: `detail/S221-ola26.md`.
 
 - **`R9-885` (S212, autor d6b / subrayados, el ✕ que lee antes de entrar a la cadena — P3) — 🐛 el ✕ del lector lee
   filas en `handleRemoveHighlightRequest` (el aviso de nota o categoría) antes de llamar al servicio: un color tocado
@@ -20033,6 +20042,18 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   Corrige una afirmación de la 219 (d2b): «las lecturas canonizan al vuelo» es falso para subrayados.
   - `src/context/ServicesContext.tsx` (`migrateCanonicalBookKeys`); `src/lib/database/index.ts` (el SELECT y el
     UPDATE por id); `src/lib/sync/adapters/highlights.ts` (`applyRemoteUpsert`).
+  - **✅ ARREGLADO en la sesión 221** (`bd41d9f6`, rama `fix/s221-ola26`; autor d1, Opus, en dos rondas; el commit es
+    el diff neto de su commit A `45909e40`): una copia de id no canónico con fila bajo su id la actualiza EN SU LUGAR,
+    por su id (`SELECT id … WHERE verse_id`, luego UPDATE por id), así la migración, que renombra por id, la sigue
+    encontrando. Sin fila bajo su id, como antes. `getLocal` y `SyncEngine.ts` sin cambios.
+    `__tests__/s221-r9-926-subrayado-copia-no-canonica.test.ts`; `s154a3-highlightsApply` con «Salmos:23:1» y un caso
+    que cruza el camino. Revert por pieza del orquestador: caen 3 de 16. Revisor revA (Opus, dos rondas): lector y nube
+    nunca peores que la base; en M1/R7b, tras una reentrega, la galería tiene dos filas iguales y el inicio cuenta 2
+    donde la base tenía una fila invisible en el lector: **aceptado — Decidido por Victor** (decisión 4 de la 221).
+    **Queda:** un aparato nuevo o reinstalado cuya nube solo tiene el doc «Génesis» sigue con la fila invisible (celda
+    P11, igual que la base); un aparato ya atascado en el estado de `R9-926` no se cura; las mutaciones MH (el UPDATE
+    con 0 cambios devuelve «hecho») y MK (`COALESCE` de la nota) sobreviven a las pruebas. Detalle:
+    `detail/S221-ola26.md`.
 
 - **`R9-927` (S220, autor d2 / subrayados, una copia remota no canónica después de migrar — P3) — 🐛 el adaptador de
   subrayados guarda `verseId` y `bookId` tal como llegan: una copia remota no canónica que llega DESPUÉS de la
@@ -20041,6 +20062,67 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   (favoritos). Solo con datos anteriores al Sprint 58 en otro aparato. Propuesta de d2, sin entrar: canonicalizar
   `verseId` y `bookId` en `applyRemoteUpsert` (curaría también `R9-926`).
   - `src/lib/sync/adapters/highlights.ts` (`applyRemoteUpsert`).
+  - **Intentado en la sesión 221, sin entrar** (d1, Opus, dos rondas; revisor revA, Opus): la toma de la fila canónica
+    deja celdas peores que la base en las dos variantes. Ronda 1 (`25fee4ba`, REPLACE tras una guarda del motor): un
+    borrado entre la lectura y el REPLACE resucita (R1c), un toque en vuelo se ve como la copia (R1a) o se pierde
+    (R1b), una nota local se borra (R4). Ronda 2 (`293f7ad3`, UPDATE condicional por id y `updated_at`): una canónica
+    ajena a ±10 s tras la toma levanta un conflicto con «mía» = la copia ajena (R8), y al arrancar `pendingWrites` no
+    cuenta la cola en disco sin leer (R9). Cerrarlo pide una API del motor (la cola sin leer, `theirsApplied` del id
+    canónico): `SyncEngine.ts` no se tocó. Parches sin entrar: `_scratch/S221-sondas/d1-pieza-B.patch.txt`; celdas:
+    `d1-parcial.md`, `revA-parcial.md`. Pregunta a Victor en CONTINUAR §8. Sigue ABIERTO.
+
+- **`R9-928` (S221, Claude Duet al medir / lector, tocar un versículo del capítulo abierto — P2) — 🐛 con un capítulo
+  abierto, navegar a un versículo de ESE mismo capítulo (desde la búsqueda, favoritos, notas, la galería de
+  subrayados, el inicio, colecciones, estudio: más de 30 pantallas) no salta: la pantalla no se mueve, el versículo se
+  tiñe fuera de vista y en Foco queda encendido el de antes.** MEDIDO en jest (Duet, `duet-ruta-verso` 1a a 1e, con
+  `renderRouter` y el lector real; re-corrido por el orquestador, que agregó las celdas 1f y 1g: también sin `?verse`
+  previo, la lectura normal; `_scratch/S221-orq-1f.out.txt`). El lector es una pantalla de pestaña: un `push` a otra
+  ruta del lector deja montada la misma instancia, y el efecto que llama a `loadChapter` no depende de `verse`.
+  Severidad del orquestador: P2 por el camino común (decisión 3 de Victor de la 221: Duet autor).
+  - `app/(tabs)/verse/[book]/[chapter].tsx` (el efecto de `loadChapter`, la llegada en `loadChapter`).
+  - **✅ ARREGLADO en la sesión 221** (autor: Claude Duet, Opus 5.5: `1e358be5` en `fix/s221-ola26`): un efecto
+    sobre `[book, chapter, highlightVerse]` que, con el mismo libro y capítulo y un `?verse` nuevo, pone
+    `arrivalFocusVerse` y salta sin recargar; un capítulo nuevo se deja a `loadChapter` (un solo salto). El salto y el
+    pulso pasan a `scrollToArrivalVerse`, con una ficha que detiene los reintentos de un salto anterior.
+    `__tests__/s221-r9-928-mismo-capitulo.test.tsx` (10 casos). Revert por pieza del orquestador: caen 7 de 10 (saltos
+    `[]`); pasan capítulo y versículo juntos, la carga superada y el mismo `?verse` dos veces (sin nada que observar).
+    Vecinos sobre la unión: 95 suites, 876 pruebas verdes. Revisión: el orquestador. Detalle: `detail/S221-ola26.md`.
+
+- **`R9-929` (S221, Claude Duet al medir / lector, un cambio de versión revive la llegada — P3) — 🐛 llegar con
+  `?verse=N`, arrastrar (el arrastre limpia el versículo de llegada a propósito) y cambiar de versión: el lector recarga,
+  vuelve a saltar al versículo N y lo enciende en Foco; el usuario pierde su lugar.** MEDIDO en jest (Duet,
+  `duet-ruta-verso` 2a a 2c; re-corrido por el orquestador).
+  - `app/(tabs)/verse/[book]/[chapter].tsx` (`loadChapter`, `onScrollBeginDrag`).
+  - **✅ ARREGLADO en la sesión 221** (autor: Claude Duet: `1123f94f` en `fix/s221-ola26`; comportamiento decidido por
+    el orquestador: tras un arrastre no se revive; sin arrastre, como antes): `arrivalDismissedRef` se pone con el
+    arrastre y lo limpia cualquier ruta nueva; `loadChapter` no pone la llegada ni salta mientras valga.
+    `__tests__/s221-r9-929-version-llegada.test.tsx` (8 casos). Revert por pieza del orquestador: caen 2a, 2c y «dos
+    cambios de versión». Revisión: el orquestador. Detalle: `detail/S221-ola26.md`.
+
+- **`R9-930` (S221, Claude Duet como autor / lector, un `?verse` nuevo mientras carga el mismo capítulo — P3) — 🐛 si
+  `?verse` cambia mientras ese mismo capítulo todavía carga, gana el versículo viejo: salta al viejo y Foco lo
+  enciende; el tinte sí queda en el nuevo.** MEDIDO por Duet (sonda, `Juan/3?verse=2` → `?verse=16` con Juan 3
+  cargando), sin re-correr. `loadChapter` lee el `highlightVerse` de su propio render.
+  - `app/(tabs)/verse/[book]/[chapter].tsx` (`loadChapter`, la llegada).
+
+- **`R9-931` (S221, Claude Duet como autor / lector, quitar `?verse` en el mismo capítulo — P3) — 🐛 navegar de
+  `Juan/3?verse=16` a `Juan/3` quita el tinte pero deja encendido en Foco el versículo anterior.** MEDIDO por Duet
+  (sonda), sin re-correr.
+  - `app/(tabs)/verse/[book]/[chapter].tsx` (el efecto de llegada de `R9-928`).
+
+- **`R9-932` (S221, el orquestador al revisar `R9-928` / lector, el chip de la palabra original en el mismo capítulo —
+  P3) — 🐛 el estudio de palabras navega con `?verse=N&strongs=…`; si el versículo es del capítulo abierto, el efecto
+  nuevo de `R9-928` salta pero no muestra el chip de la palabra original, que solo pone `loadChapter`
+  (`arrivalStrongs`).** POR LECTURA, sin medir.
+  - `app/(tabs)/verse/[book]/[chapter].tsx` (`arrivalStrongs`, el efecto de llegada); `app/(tabs)/features/word-study.tsx`.
+
+- **`R9-933` (S220 d2, numerado en la S221 / subrayados, una copia canónica vieja antes de migrar — P3) — 🐛 una copia
+  remota CANÓNICA («Genesis:1:1») más vieja que la fila local «Génesis:1:1» todavía sin migrar entra sin LWW
+  (`getLocal('Genesis:1:1')` da `null`), y después el UPDATE de la migración choca con el UNIQUE y borra la fila local
+  más nueva.** MEDIDO en jest (d2 de la 220, `_scratch/S220-sondas/d2-migra.test.ts.txt` M2 y M2d; d1 de la 221 lo
+  re-vio en su tabla): no depende de la carrera. Solo con datos anteriores al Sprint 58. Fuera de la pieza de `R9-926`
+  (tiene id canónico).
+  - `src/lib/sync/adapters/highlights.ts` (`getLocal`); `src/lib/database/index.ts` (`migrateCanonicalBookKeys`).
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,
