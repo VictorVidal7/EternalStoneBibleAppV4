@@ -591,6 +591,9 @@ Detalle: `detail/S222-decision.md`. Las entradas `📱 EN VIVO en la sesión 222
   Medir también si «Restaurar» devuelve la compra a ana (sin medir en `R9-679`, `R9-857` (b) y `R9-858`).
 - `R9-284`, `R9-633`, `R9-177` y `R9-240`: sus recetas, en las secciones de abajo (el respaldo con todo lo que
   retiene; el panel trabado: `uiautomator dump` y ráfaga; el hilo nativo único; el orden ack/copia ajena).
+- **Lector (`R9-930` a `R9-932`, Duet):** tocar dos resultados de búsqueda seguidos mientras carga un capítulo: queda
+  en el segundo; quitar `?verse` apaga el Foco de llegada; desde el estudio de palabras a un versículo del capítulo
+  abierto sale el chip de la palabra original. El scroll real y el pulso no se miden en jest.
 
 ## De la sesión 221 (la ola 26)
 

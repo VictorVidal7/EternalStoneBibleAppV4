@@ -416,8 +416,9 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     Fable de asesor. Cada abierto que no es del lector, a una etiqueta (decisiones de Victor 1 a 6, §7): **Aceptado** 13
     (`R9-781`, `R9-840`, `R9-844`, `R9-911`, `R9-925`, `R9-884`, `R9-679`, `R9-680`, `R9-686`, `R9-856`, `R9-857`,
     `R9-858`, y `R9-330` por delegación); **Lanzamiento** 8 + Play (`detail/LANZAMIENTO.md`); **En vivo** 5. El
-    validador muestra la etiqueta y «sin etiqueta». Claude Duet, autor del lector (`R9-930` a `R9-932`): DUET_ESTADO.
-    **P1 + P2 = 2** (`R9-126`, `R9-136`: Lanzamiento); ABIERTOS_ESTADO. Validate: PENDIENTE_VALIDATE. Merge y push:
+    validador muestra la etiqueta y «sin etiqueta». Claude Duet, autor del lector (`R9-930` a `R9-932`): los tres ARREGLADOS (`c7434ffe`, `1711a06c`, `587e6c93`; revert por pieza y vecinos del
+    orquestador). **«Sin etiqueta: 0»: la revisión está terminada por el criterio de la 221.**
+    **P1 + P2 = 2** (`R9-126`, `R9-136`: Lanzamiento); 11 abiertos y 2 sin verificar de 934, todos con etiqueta (8 Lanzamiento, 5 En vivo). Validate: PENDIENTE_VALIDATE. Merge y push:
     esperan el OK de Victor.
     **Sigue la 223** (`_scratch/S223-PROMPT.md`).
 
@@ -2195,7 +2196,8 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 - **De la 222** (ver `detail/S222-decision.md`). **CONTESTADO en la 222:** las etiquetas de los 26 abiertos que no son
   del lector (§7).
   - **Para Victor:** el merge y el push de `fix/s222-ola27`. Solo docs y el validador (`tools/validar-estado.cjs.txt`:
-    la etiqueta y «sin etiqueta»), más lo que traiga Duet del lector.
+    la etiqueta y «sin etiqueta»), y en producción solo el lector: `[chapter].tsx` +68/−24 de Claude Duet (`R9-930`,
+    `R9-931`, `R9-932`), revisado por el orquestador. Sync, `SyncEngine.ts`, dinero y `translations.ts` sin cambios.
   - Lo que queda está en `detail/LANZAMIENTO.md` (con fecha: Play 2027-02-15) y en `detail/PENDIENTES-EN-VIVO.md` (la
     sesión de emulador: `R9-832` con Victor presente, `R9-284`, `R9-633`, `R9-177`, `R9-240`).
 

@@ -20179,17 +20179,33 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   enciende; el tinte sí queda en el nuevo.** MEDIDO por Duet y re-medido por el orquestador (`_scratch/S221-orq-930.cjs.txt`, salidas
   `S221-orq-930-base.out.txt` y `-punta.out.txt`): igual en la base (`6c37e3e8`) y con `R9-928`; ya estaba. `loadChapter` lee el `highlightVerse` de su propio render.
   - `app/(tabs)/verse/[book]/[chapter].tsx` (`loadChapter`, la llegada).
+  - **✅ ARREGLADO en la sesión 222** (`c7434ffe`, rama `fix/s222-ola27`; autor: Claude Duet, Opus 5.5, decisión de
+    Victor 7): la llegada de `loadChapter` lee `?verse` y `?strongs` de `arrivalRouteRef` cuando la carga termina, no
+    del render que la empezó; el efecto de llegada guarda también `strongs`. `__tests__/s222-r9-930-carga-verse.test.tsx`
+    (6 casos). Revert por pieza del orquestador: caen 4 (el caso medido, el tercer `?verse`, el `?verse` quitado y el
+    chip); pasan el control y `R9-929`. Vecinos: 68 suites, 584 pruebas verdes. Revisión: el orquestador (lector).
 
 - **`R9-931` (S221, Claude Duet como autor / lector, quitar `?verse` en el mismo capítulo — P3) — 🐛 navegar de
   `Juan/3?verse=16` a `Juan/3` quita el tinte pero deja encendido en Foco el versículo anterior.** MEDIDO por Duet y
   re-medido por el orquestador (la misma sonda que `R9-930`): igual en la base (`6c37e3e8`) y con `R9-928`.
   - `app/(tabs)/verse/[book]/[chapter].tsx` (`loadChapter`, el efecto de llegada de `R9-928`).
+  - **✅ ARREGLADO en la sesión 222** (`1711a06c`, rama `fix/s222-ola27`; autor: Claude Duet, Opus 5.5): quitar
+    `?verse` en el capítulo abierto suelta el versículo de llegada en Foco (`setArrivalFocusVerse(null)`, como un
+    arrastre), sin saltar ni recargar. `__tests__/s222-r9-931-quitar-verse.test.tsx` (4 casos). Revert por pieza del
+    orquestador: caen 2 (el caso medido y «igual que tras un arrastre»); pasan `?verse=16` → `?verse=16` y el capítulo
+    nuevo. El chip anterior se queda (como en la base): `detail/VISTOS-SIN-NUMERO.md`.
 
 - **`R9-932` (S221, el orquestador al revisar `R9-928` / lector, el chip de la palabra original en el mismo capítulo —
   P3) — 🐛 el estudio de palabras navega con `?verse=N&strongs=…`; si el versículo es del capítulo abierto, el efecto
   nuevo de `R9-928` salta pero no muestra el chip de la palabra original, que solo pone `loadChapter`
   (`arrivalStrongs`).** POR LECTURA, sin medir.
   - `app/(tabs)/verse/[book]/[chapter].tsx` (`arrivalStrongs`, el efecto de llegada); `app/(tabs)/features/word-study.tsx`.
+  - **✅ ARREGLADO en la sesión 222** (`587e6c93`, rama `fix/s222-ola27`; autor: Claude Duet, Opus 5.5): medido antes
+    (Juan 3 abierto, `?verse=16&strongs=G25`: salta, sin chip; desde Juan 1 sale). El efecto de llegada reinicia el chip
+    como la carga y lo busca con `?strongs` (`showOriginalWordChip`, compartida con `loadChapter`); las dos búsquedas
+    se descartan si cambió la carga o la ruta. `__tests__/s222-r9-932-chip-mismo-capitulo.test.tsx` (6 casos). Revert
+    por pieza del orquestador: caen 4 (el caso medido, de un chip a otro, sin `?strongs` y la búsqueda tardía de la
+    carga); pasan el control y la búsqueda tardía del efecto (la base no busca).
 
 - **`R9-933` (S220 d2, numerado en la S221 / subrayados, una copia canónica vieja antes de migrar — P3) — 🐛 una copia
   remota CANÓNICA («Genesis:1:1») más vieja que la fila local «Génesis:1:1» todavía sin migrar entra sin LWW

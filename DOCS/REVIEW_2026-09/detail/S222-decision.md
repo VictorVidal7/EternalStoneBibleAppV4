@@ -50,9 +50,16 @@ Script: `_scratch/S222-marcar.cjs.txt` (26 entradas). La fila de `R9-255` se res
 
 Paquete: `_scratch/S222-duet/`, con la base `4a16a0d9` anonimizada, sin `DOCS/` ni `google-services.json`, más
 `TAREA-UNICA.md`, `INSTRUCCIONES-autor-llegada2.md` y la sonda `sonda-930-931.cjs.txt`. Lo lanzó Victor (decisión 7).
-**En curso.**
+
+Volvieron tres commits (`git am` limpio sobre `64f29572`): `c7434ffe` (`R9-930`), `1711a06c` (`R9-931`) y `587e6c93`
+(`R9-932`, medido primero: se reproduce). Producción: solo `[chapter].tsx`. Revisión del orquestador (lector, sin
+sync ni dinero): el parche entero; `loadChapter` siempre espera (`bibleDB.initialize`) antes de leer la ref, así que el
+efecto de llegada ya la escribió. Revert por pieza (`_scratch/S222-orq-revert-*.out.txt`): caen 4 de 6, 2 de 4 y 4 de
+6, con los controles verdes. Vecinos: 68 suites, 584 pruebas verdes. Lo que Duet vio sin arreglar, a
+`detail/VISTOS-SIN-NUMERO.md`.
 
 ## 5. Estado
 
-**P1 + P2 = 2** (`R9-126`, `R9-136`: los dos en Lanzamiento). Quedan 14 abiertos y 2 sin verificar, de 934. Por
-etiqueta: 8 de Lanzamiento, 5 En vivo y 3 sin etiqueta (`R9-930` a `R9-932`, con Duet).
+**P1 + P2 = 2** (`R9-126`, `R9-136`: los dos en Lanzamiento). Por
+etiqueta: 8 de Lanzamiento y 5 En vivo. `R9-930` a `R9-932` cerraron con Duet. **«Sin etiqueta: 0»: la revisión
+está terminada por el criterio de la 221.** Quedan 11 abiertos y 2 sin verificar de 934.
