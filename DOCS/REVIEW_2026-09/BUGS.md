@@ -20070,6 +20070,9 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
     cuenta la cola en disco sin leer (R9). Cerrarlo pide una API del motor (la cola sin leer, `theirsApplied` del id
     canónico): `SyncEngine.ts` no se tocó. Parches sin entrar: `_scratch/S221-sondas/d1-pieza-B.patch.txt`; celdas:
     `d1-parcial.md`, `revA-parcial.md`. Pregunta a Victor en CONTINUAR §8. Sigue ABIERTO.
+  - **✅ ACEPTADO en la sesión 221 — Decidido por Victor** (AskUserQuestion, «Solo yo y testers», 2026-12-10): solo
+    pasa con subrayados anteriores al Sprint 58 (`ad782e24`, 2026-06-01) en la nube, y esos solo los tienen Victor y
+    los testers de la Prueba interna. Las dos variantes medidas quedan sin entrar (parches en `_scratch/S221-sondas/`). Detalle: `detail/S221-ola26.md`.
 
 - **`R9-928` (S221, Claude Duet al medir / lector, tocar un versículo del capítulo abierto — P2) — 🐛 con un capítulo
   abierto, navegar a un versículo de ESE mismo capítulo (desde la búsqueda, favoritos, notas, la galería de
@@ -20123,6 +20126,9 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   re-vio en su tabla): no depende de la carrera. Solo con datos anteriores al Sprint 58. Fuera de la pieza de `R9-926`
   (tiene id canónico).
   - `src/lib/sync/adapters/highlights.ts` (`getLocal`); `src/lib/database/index.ts` (`migrateCanonicalBookKeys`).
+  - **✅ ACEPTADO en la sesión 221 — Decidido por Victor** (AskUserQuestion, «Solo yo y testers», 2026-12-10): solo
+    pasa con subrayados anteriores al Sprint 58 (`ad782e24`, 2026-06-01) en la nube, y esos solo los tienen Victor y
+    los testers de la Prueba interna. Medido en la 220 (d2, M2 y M2d); sin arreglo. Detalle: `detail/S221-ola26.md`.
 
 - **`R9-934` (S221, autor d1 y revisor revA / subrayados, una fila «Génesis» que la migración ya no renombra — P3) — 🐛
   una fila de subrayado «Génesis:1:1» que aparece DESPUÉS de la migración canónica (aparato nuevo o reinstalado cuya
@@ -20133,6 +20139,9 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   el motor; con dos filas del mismo versículo hay que definir cuál gana).
   - `src/lib/highlights/HighlightService.ts` (`getHighlightsByChapter`); `src/lib/database/index.ts`
     (`migrateCanonicalBookKeys`); `src/lib/sync/adapters/highlights.ts`.
+  - **✅ ACEPTADO en la sesión 221 — Decidido por Victor** (AskUserQuestion, «Solo yo y testers», 2026-12-10): solo
+    pasa con subrayados anteriores al Sprint 58 (`ad782e24`, 2026-06-01) en la nube, y esos solo los tienen Victor y
+    los testers de la Prueba interna. La lectura por nombre canónico queda como opción no medida. Detalle: `detail/S221-ola26.md`.
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,

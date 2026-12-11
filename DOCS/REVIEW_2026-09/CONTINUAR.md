@@ -408,7 +408,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     revisor Opus (revA, dos rondas); Claude Duet como autor de la parte del lector de `R9-884`, de `R9-928` y de
     `R9-929`, para medir y como lectura extra del diff de sync, en curso (decisiones de Victor 2 y 3, §7). **Cierran** `R9-926`,
     `R9-928` (P2, nuevo) y `R9-929` (nuevo); `R9-884` sigue EN PARTE con el lector arreglado. `R9-927`, intentado sin
-    entrar (§8). Nuevos abiertos `R9-930` a `R9-934` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 30 abiertos de 934. La lectura
+    entrar (§8). Nuevos abiertos `R9-930` a `R9-934` (P3). **P1 + P2 = 2** (`R9-126`, `R9-136`); 27 abiertos de 934 (tras aceptar `R9-927`, `R9-933` y `R9-934`, decisión 6). La lectura
     extra de Duet del diff de sync (`_scratch/S221-duet3/`), EN CURSO al cerrar los docs.
     Validate verde (726 suites, 9165 pruebas; lint 0 errores y 93 avisos). Merge y push: esperan el OK de Victor.
     **Sigue la 222** (`_scratch/S222-PROMPT.md`).
@@ -724,6 +724,13 @@ Las 301 reglas completas, cada una con la sesión y el hallazgo que la pagó, es
 cual en la 143, tres de la 145, cuatro de la 146, cuatro de la 147, una de la 148, una de la 149, una de la 150, una de la 151, una de la 152, una de la 153, una de la 155, una de la 156, una de la 157, dos de la 158, dos de la 159 y dos de la 160). Ninguna se retiró. Antes de una tarea, buscá ahí las de su tema con `grep -n`. Este es el resumen, por
 tema:
 
+- **Terminar (decisión de Victor 5 de la 221, manda sobre lo demás).** La meta es publicar, no cero abiertos. La
+  revisión cierra cuando cada abierto es **Aceptado** (hueco con su línea), **Lanzamiento** (sale a una lista con
+  fecha: App Check, enlaces de Android, OAuth, licencias, Play) o **En vivo** (sesión de emulador). Un P3 de ventana
+  angosta en sync o dinero NO recibe carril de agentes: se lee y va a la decisión de Victor con su peor caso. Un P3
+  visto de pasada NO se numera: va a `detail/VISTOS-SIN-NUMERO.md`. Se numera (y se atiende) solo: lo que el propio
+  arreglo empeora, toda pérdida de datos, y lo de camino común (P2 o más; así salió `R9-928`). «Nunca peor que la
+  base» y la prueba vista fallar sin el arreglo NO cambian.
 - **Alcance y permisos.** Se hace lo que pide el mensaje de la sesión y nada más. Un mensaje de Victor a mitad de
   turno va al frente. No se mergea ni se pushea sin su OK. Nunca `npm audit fix --force`. La nube no es una opción.
   Los agentes los pide Victor: con `isolation: "worktree"` en todos, 3 o 4 a la vez, con los «ya reportado» por
@@ -887,6 +894,11 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   4. **`R9-926` entra solo, con el duplicado en la galería aceptado** (AskUserQuestion, «Entra la mitad
      (Recommended)»): la toma de la canónica (`R9-927`) quedó fuera por celdas peores; con A sola, tras una reentrega
      la galería muestra dos filas iguales y el inicio cuenta 2 donde la base tenía una fila invisible en el lector.
+  5. **El criterio de «terminado»** (AskUserQuestion, «Sí, adoptarlo (Recommended)», tras revisarlo con el asesor a
+     pedido de Victor: «avanzar más rápido sin perder eficacia»): ver CONTINUAR §5, la primera viñeta. La 222 es la
+     sesión de decisión, sin agentes; Duet sigue de autor en el lector en paralelo.
+  6. **Subrayados anteriores al Sprint 58 en la nube: solo Victor y testers** (AskUserQuestion, «Solo yo y testers»;
+     el Sprint 58 es `ad782e24`, 2026-06-01): `R9-927`, `R9-933` y `R9-934` pasan a Aceptado.
 
 - **Decidido por Victor en la 220** (en el chat de la 220, 2026-12-10; fuente: `_scratch/S220-decisiones-victor.md`).
   Manda sobre la entrada de `BUGS.md`.
@@ -2152,6 +2164,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   - **El merge y el push de `fix/s221-ola26`.** Producción: el lector, `[chapter].tsx` (`R9-884`, `R9-928`, `R9-929`;
     autor Claude Duet, verificado acá), y `src/lib/sync/adapters/highlights.ts` +43 (`R9-926`, revisado por revA en
     dos rondas). `SyncEngine.ts`, dinero, favoritos y `translations.ts` sin cambios.
+  - **CONTESTADO en la 221 (decisión 6, §7): `R9-927`, `R9-933` y `R9-934` aceptados.** Lo de abajo queda como registro.
   - **`R9-927`** (la copia «Génesis» después de migrar duplica la fila; P3): dos variantes dejaron celdas peores que
     la base (§4 del detalle); cerrarlo pide una API del motor (la cola en disco sin leer, `theirsApplied` del id
     canónico). Opciones: aceptarlo como hueco (como `R9-912`, `R9-913`, `R9-921`); una ola de sync que toque
