@@ -4123,7 +4123,7 @@ export const translations = {
       title: 'Licencias de terceros',
       subtitle: 'Software de código abierto',
       scopeNote:
-        'Esta es la lista de los componentes de JavaScript que usa la app, generada a partir de sus dependencias, con la licencia que declara cada uno y el texto que trae. Los componentes nativos de Android se suman después.',
+        'Esta es la lista de los componentes que usa la app, con la licencia que declara cada uno y el texto que trae: los de JavaScript, generada a partir de sus dependencias, y las bibliotecas nativas de Android, a partir de lo que resuelve el build. Las fuentes de iconos se agregaron aparte, con el texto de licencia que publica cada una. Algunas bibliotecas de Google y de Amazon tienen condiciones propias, que no son de código abierto: se indica su nombre.',
       searchPlaceholder: 'Buscar por nombre o licencia',
       countLabel: '{{count}} componentes',
       countLabelOne: '1 componente',
@@ -10829,7 +10829,7 @@ export const translations = {
       title: 'Third-party licenses',
       subtitle: 'Open-source software',
       scopeNote:
-        'This is the list of the JavaScript components the app uses, generated from its dependencies, with the license each one declares and the text it includes. The native Android components will be added later.',
+        'This is the list of the components the app uses, with the license each one declares and the text it includes: the JavaScript ones, generated from its dependencies, and the native Android libraries, from what the build resolves. The icon fonts were added separately, with the license text each one publishes. Some Google and Amazon libraries have their own terms, which are not open source: their name is shown.',
       searchPlaceholder: 'Search by name or license',
       countLabel: '{{count}} components',
       countLabelOne: '1 component',

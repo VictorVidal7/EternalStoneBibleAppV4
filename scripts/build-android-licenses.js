@@ -1,0 +1,535 @@
+/**
+ * build-android-licenses — writes `src/data/androidLicenses.json`, the native
+ * Android half of the «Licencias de terceros» screen (R9-554).
+ *
+ * What it lists: the Maven libraries of the PACKAGING classpath of the
+ * release build, as Gradle resolved them — the `<package>` block of
+ * `android/app/build/intermediates/incremental/lintVitalAnalyzeRelease/
+ * release-artifact-dependencies.xml` (written by `assembleRelease`; the
+ * `<compile>` block is NOT what goes into the APK). The local native modules
+ * (`:@@:<npm-package>`) are the code of npm packages: they are already in
+ * `thirdPartyLicenses.json`, and the script fails if one is not.
+ *
+ * For each library: `group:artifact`, version, and the license NAME(S) its
+ * pom declares, copied literally (several are joined with « / »). When the
+ * pom has no `<licenses>`, its `<parent>` chain is followed, and
+ * `licenseFrom` names the pom that declared it. The pom comes from the
+ * module's `local-maven-repo` in `node_modules` (Expo) or from a cache of
+ * poms downloaded from the same repositories Gradle uses (`--fetch`; Gradle
+ * itself keeps no pom files in its cache). A library whose pom can't be read
+ * gets `license: null` (the screen says «Licencia no declarada»).
+ *
+ * The TEXTS, only from files, never from memory:
+ *  1. the library's own `LICENSE*`/`NOTICE*`/`COPYING*` entries inside its
+ *     `.aar`/`.jar` (and the jars nested in an `.aar`). Google's
+ *     `third_party_licenses.txt` is split by the offsets of its `.json` into
+ *     the licenses of the components the SDK BUNDLES: they go to
+ *     `noticeTexts`, one block per distinct text naming its components (they
+ *     are not the SDK's own terms, which only the pom names: `licenseUrl`);
+ *  2. if none, and its pom is in an npm package's `local-maven-repo`, that
+ *     package's root license files (same project, same release);
+ *  3. if none, and the declared license is Apache 2.0, the Apache License 2.0
+ *     text copied from a library of this same graph that ships it (the
+ *     license text is the same for every project: the file name says where
+ *     the copy comes from);
+ *  4. otherwise nothing: the screen says «sin texto en el paquete».
+ *
+ * Regenerate after a native dependency changes (an `assembleRelease` first):
+ *   node scripts/build-android-licenses.js --fetch
+ * Options: --deps <xml> --poms <dir> --gradle-cache <dir> --out <file> --fetch
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const zlib = require('zlib');
+const https = require('https');
+const {normalizeText} = require('./build-third-party-licenses');
+
+const ROOT = path.resolve(__dirname, '..');
+const REPOS = [
+  'https://dl.google.com/dl/android/maven2/',
+  'https://repo1.maven.org/maven2/',
+  'https://www.jitpack.io/',
+];
+const TEXT_RE =
+  /(^|\/)((licen[cs]e|notice|copying)([-._][^/]*)?|third_party_licenses(\.[a-z]+)?)$/i;
+const NOT_TEXT_RE = /\.(class|kotlin_module|xml|so|dex|json)$/i;
+const LICENSE_FILE = /^((un)?licen[cs]e|copying)([-._].*)?$/i;
+const NOTICE_FILE = /^notice([-._].*)?$/i;
+const APACHE2_NAME = /apache.*2(\.0)?\b|^apache-2(\.0)?$/i;
+const APACHE2_TEXT =
+  /^\s*Apache License\s+Version 2\.0, January 2004[\s\S]*END OF TERMS AND CONDITIONS/;
+
+/** The packaging classpath: Maven coordinates and local modules (pure). */
+function parseDependencies(xml) {
+  const start = xml.indexOf('<package');
+  if (start < 0) throw new Error('no <package> block in the dependencies XML');
+  const block = xml.slice(start, xml.indexOf('</package>', start));
+  const names = new Set();
+  const roots = block.match(/roots="([^"]*)"/);
+  if (roots) roots[1].split(',').forEach(n => n && names.add(n));
+  for (const m of block.matchAll(/\sname="([^"]*)"/g)) names.add(m[1]);
+  const maven = new Set();
+  const local = new Set();
+  for (const n of names) {
+    if (n.startsWith(':@@:')) local.add(n.slice(4).replace(/::release$/, ''));
+    else maven.add(n.replace(/@(aar|jar)$/, '').replace(/:release$/, ''));
+  }
+  const sort = s => [...s].sort();
+  return {maven: sort(maven), local: sort(local)};
+}
+
+/**
+ * The npm package of a local module's Gradle project name, among `npmNames`.
+ * React Native's autolinking names `@scope/pkg` as `scope_pkg`
+ * (`react-native-firebase_app`); Expo's, as `scope-pkg` (`expo-log-box` is
+ * `@expo/log-box`). Null when no package matches.
+ */
+function localModuleToNpm(name, npmNames) {
+  const candidates = [name];
+  const i = name.indexOf('_');
+  if (i >= 0) candidates.push('@' + name.slice(0, i) + '/' + name.slice(i + 1));
+  const direct = candidates.find(c => npmNames.has(c));
+  if (direct) return direct;
+  for (const n of npmNames) {
+    if (n.startsWith('@') && n.slice(1).replace('/', '-') === name) return n;
+  }
+  return null;
+}
+
+const tag = (x, t) => {
+  const m = x.match(new RegExp('<' + t + '>\\s*([\\s\\S]*?)\\s*</' + t + '>'));
+  return m ? m[1].trim() : null;
+};
+
+/** The `<license>`s of a pom, `{name, url}` (pure). */
+function pomLicenses(pom) {
+  const noComments = pom.replace(/<!--[\s\S]*?-->/g, '');
+  const block = noComments.match(/<licenses>([\s\S]*?)<\/licenses>/);
+  if (!block) return [];
+  return [...block[1].matchAll(/<license>([\s\S]*?)<\/license>/g)]
+    .map(m => ({name: tag(m[1], 'name'), url: tag(m[1], 'url')}))
+    .filter(l => l.name);
+}
+
+function pomParent(pom) {
+  const p = pom
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .match(/<parent>([\s\S]*?)<\/parent>/);
+  if (!p) return null;
+  const g = tag(p[1], 'groupId');
+  const a = tag(p[1], 'artifactId');
+  const v = tag(p[1], 'version');
+  return g && a && v ? `${g}:${a}:${v}` : null;
+}
+
+/**
+ * The license of `coord`, following the parent chain (pure: `readPom` is
+ * injected). Returns {license, licenseFrom} — licenseFrom is null when the
+ * library's own pom declares it.
+ */
+function resolveLicense(coord, readPom) {
+  let current = coord;
+  for (let depth = 0; current && depth < 8; depth++) {
+    const pom = readPom(current);
+    if (pom == null)
+      return {license: null, licenseFrom: null, missing: current};
+    const lics = pomLicenses(pom);
+    if (lics.length > 0) {
+      const urls = lics.map(l => l.url).filter(Boolean);
+      return {
+        license: lics.map(l => l.name).join(' / '),
+        licenseUrl: urls.length > 0 ? urls.join(' ') : null,
+        licenseFrom: depth === 0 ? null : current,
+      };
+    }
+    current = pomParent(pom);
+  }
+  return {license: null, licenseFrom: null};
+}
+
+// --- a minimal zip reader (central directory), enough for .aar/.jar ---
+function zipEntries(buf) {
+  let e = buf.length - 22;
+  while (e >= 0 && buf.readUInt32LE(e) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('not a zip file');
+  const count = buf.readUInt16LE(e + 10);
+  let off = buf.readUInt32LE(e + 16);
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const method = buf.readUInt16LE(off + 10);
+    const csize = buf.readUInt32LE(off + 20);
+    const nlen = buf.readUInt16LE(off + 28);
+    const xlen = buf.readUInt16LE(off + 30);
+    const clen = buf.readUInt16LE(off + 32);
+    const lho = buf.readUInt32LE(off + 42);
+    const name = buf.toString('utf8', off + 46, off + 46 + nlen);
+    off += 46 + nlen + xlen + clen;
+    out.push({
+      name,
+      read() {
+        const ln = buf.readUInt16LE(lho + 26);
+        const lx = buf.readUInt16LE(lho + 28);
+        const data = buf.subarray(
+          lho + 30 + ln + lx,
+          lho + 30 + ln + lx + csize,
+        );
+        return method === 0 ? data : zlib.inflateRawSync(data);
+      },
+    });
+  }
+  return out;
+}
+
+/**
+ * Splits Google's `third_party_licenses.txt` by the byte offsets of its
+ * `third_party_licenses.json` ({"<component>": {start, length}}), pure.
+ * Each piece is the license of a component bundled INSIDE that SDK.
+ */
+function splitThirdPartyLicenses(txtBuf, index) {
+  return Object.entries(index)
+    .map(([component, {start, length}]) => ({
+      component,
+      text: normalizeText(
+        txtBuf.subarray(start, start + length).toString('utf8'),
+      ),
+    }))
+    .filter(x => x.text);
+}
+
+/**
+ * License/notice texts inside an archive, nested jars included. Entries with
+ * `component` are the pieces of a `third_party_licenses.txt` (notices of
+ * what the SDK bundles); a `LICENSE` byte-identical to that `.txt` is the
+ * same file twice and is dropped.
+ */
+function archiveTexts(buf, prefix = '') {
+  const found = [];
+  const entries = zipEntries(buf).filter(en => !en.name.endsWith('/'));
+  const byName = new Map(entries.map(en => [en.name, en]));
+  const handled = new Set();
+  for (const en of entries) {
+    const m = en.name.match(/^(.*?)third_party_licenses\.txt$/);
+    const json = m && byName.get(m[1] + 'third_party_licenses.json');
+    if (!json) continue;
+    const raw = en.read();
+    handled.add(en.name);
+    for (const other of entries) {
+      if (
+        /(^|\/)licen[cs]e(\.txt)?$/i.test(other.name) &&
+        other.read().equals(raw)
+      ) {
+        handled.add(other.name);
+      }
+    }
+    for (const piece of splitThirdPartyLicenses(
+      raw,
+      JSON.parse(json.read().toString('utf8')),
+    )) {
+      found.push({file: prefix + en.name, ...piece});
+    }
+  }
+  for (const en of entries) {
+    if (handled.has(en.name)) continue;
+    if (/\.jar$/i.test(en.name)) {
+      found.push(...archiveTexts(en.read(), prefix + en.name + '!/'));
+    } else if (TEXT_RE.test(en.name) && !NOT_TEXT_RE.test(en.name)) {
+      const text = normalizeText(en.read().toString('utf8'));
+      if (text) found.push({file: prefix + en.name, text});
+    }
+  }
+  return found.sort(
+    (a, b) =>
+      (a.file < b.file ? -1 : a.file > b.file ? 1 : 0) ||
+      ((a.component || '') < (b.component || '') ? -1 : 1),
+  );
+}
+
+function localMavenRepos(nodeModules) {
+  const out = [];
+  for (const a of fs.readdirSync(nodeModules)) {
+    const dirs = a.startsWith('@')
+      ? fs
+          .readdirSync(path.join(nodeModules, a))
+          .map(b => path.join(nodeModules, a, b))
+      : [path.join(nodeModules, a)];
+    for (const d of dirs) {
+      const repo = path.join(d, 'local-maven-repo');
+      if (fs.existsSync(repo)) out.push({pkgDir: d, repo});
+    }
+  }
+  return out;
+}
+
+const mavenRel = (g, a, v) => `${g.replace(/\./g, '/')}/${a}/${v}/`;
+
+function get(url) {
+  return new Promise(resolve => {
+    https
+      .get(url, {headers: {'User-Agent': 'license-list-generator'}}, r => {
+        if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location) {
+          r.resume();
+          resolve(get(new URL(r.headers.location, url).href));
+          return;
+        }
+        if (r.statusCode !== 200) {
+          r.resume();
+          resolve(null);
+          return;
+        }
+        const chunks = [];
+        r.on('data', d => chunks.push(d));
+        r.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+      })
+      .on('error', () => resolve(null));
+  });
+}
+
+function makePomReader({repos, pomDir}) {
+  const cacheFile = coord =>
+    path.join(pomDir, coord.replace(/:/g, '__') + '.pom');
+  const read = coord => {
+    const [g, a, v] = coord.split(':');
+    for (const {repo, pkgDir} of repos) {
+      const f = path.join(repo, mavenRel(g, a, v), `${a}-${v}.pom`);
+      if (fs.existsSync(f)) return {text: fs.readFileSync(f, 'utf8'), pkgDir};
+    }
+    const f = cacheFile(coord);
+    return fs.existsSync(f)
+      ? {text: fs.readFileSync(f, 'utf8'), pkgDir: null}
+      : null;
+  };
+  /** Downloads the pom of `coord` and of its parents into `pomDir`. */
+  const fetchChain = async coord => {
+    let current = coord;
+    for (let depth = 0; current && depth < 8; depth++) {
+      let pom = read(current);
+      if (!pom) {
+        const [g, a, v] = current.split(':');
+        for (const base of REPOS) {
+          const text = await get(base + mavenRel(g, a, v) + `${a}-${v}.pom`);
+          if (text && text.includes('<project')) {
+            fs.mkdirSync(pomDir, {recursive: true});
+            fs.writeFileSync(cacheFile(current), text);
+            pom = {text};
+            break;
+          }
+        }
+      }
+      if (!pom || pomLicenses(pom.text).length > 0) return;
+      current = pomParent(pom.text);
+    }
+  };
+  return {read, fetchChain};
+}
+
+/** The .aar/.jar of `coord`: a module's local-maven-repo, else Gradle's cache (release over debug). */
+function findArtifact(coord, {repos, gradleCache}) {
+  const [g, a, v] = coord.split(':');
+  for (const {repo} of repos) {
+    for (const ext of ['aar', 'jar']) {
+      const f = path.join(repo, mavenRel(g, a, v), `${a}-${v}.${ext}`);
+      if (fs.existsSync(f)) return f;
+    }
+  }
+  const dir = path.join(gradleCache, g, a, v);
+  if (!fs.existsSync(dir)) return null;
+  const files = [];
+  for (const h of fs.readdirSync(dir)) {
+    for (const f of fs.readdirSync(path.join(dir, h))) {
+      if (/\.(aar|jar)$/.test(f) && !/-(sources|javadoc)\.jar$/.test(f)) {
+        files.push(path.join(dir, h, f));
+      }
+    }
+  }
+  const release = files.filter(f => !/-debug\.aar$/.test(f));
+  const pick = release.length > 0 ? release : files;
+  if (pick.length > 1)
+    throw new Error(`${coord}: more than one artifact (${pick.join(', ')})`);
+  return pick[0] || null;
+}
+
+function packageFiles(pkgDir, re) {
+  return fs
+    .readdirSync(pkgDir, {withFileTypes: true})
+    .filter(f => f.isFile() && re.test(f.name))
+    .map(f => f.name)
+    .sort()
+    .map(file => ({
+      file,
+      text: normalizeText(fs.readFileSync(path.join(pkgDir, file), 'utf8')),
+    }))
+    .filter(x => x.text);
+}
+
+async function buildAndroidLicenseList(opts) {
+  const {maven, local} = parseDependencies(fs.readFileSync(opts.deps, 'utf8'));
+  const jsList = JSON.parse(fs.readFileSync(opts.jsList, 'utf8'));
+  const jsNames = new Set(jsList.packages.map(p => p.name));
+  const notInJs = local.filter(n => !localModuleToNpm(n, jsNames));
+  if (notInJs.length > 0) {
+    throw new Error(
+      'local native modules missing from thirdPartyLicenses.json: ' +
+        notInJs.join(', '),
+    );
+  }
+  const repos = localMavenRepos(opts.nodeModules);
+  const poms = makePomReader({repos, pomDir: opts.pomDir});
+  if (opts.fetch) for (const c of maven) await poms.fetchChain(c);
+
+  const textsOf = new Map(); // coord -> own archive texts
+  const missing = [];
+  for (const c of maven) {
+    const f = findArtifact(c, {repos, gradleCache: opts.gradleCache});
+    if (!f) missing.push(c + ': no .aar/.jar in Gradle cache');
+    textsOf.set(c, f ? archiveTexts(fs.readFileSync(f)) : []);
+  }
+  // The Apache License 2.0 text, from the first library (by name) that ships it.
+  let apache = null;
+  for (const c of maven) {
+    const t = textsOf
+      .get(c)
+      .find(x => !x.component && APACHE2_TEXT.test(x.text));
+    if (t) {
+      apache = {
+        file: `${t.file.split('/').pop()} (Apache License 2.0, copia de ${c})`,
+        text: t.text,
+      };
+      break;
+    }
+  }
+
+  const texts = {};
+  const {createHash} = require('crypto');
+  const keep = ({file, text}) => {
+    const hash = createHash('sha256').update(text).digest('hex').slice(0, 12);
+    texts[hash] = text;
+    return {file, hash};
+  };
+  const packages = maven.map(coord => {
+    const [g, a, v] = coord.split(':');
+    const res = resolveLicense(coord, c => {
+      const p = poms.read(c);
+      return p ? p.text : null;
+    });
+    if (res.missing) missing.push(res.missing + ': no pom (run with --fetch)');
+    const own = textsOf.get(coord);
+    const isNotice = x => /(^|\/)notice[^/]*$/i.test(x.file);
+    let lic = own.filter(x => !x.component && !isNotice(x));
+    let notices = own.filter(x => !x.component && isNotice(x));
+    // The pieces of third_party_licenses.txt, one block per distinct text,
+    // labelled with every component that carries it.
+    const groups = new Map();
+    for (const x of own.filter(y => y.component)) {
+      const g = groups.get(x.text) || {
+        file: x.file,
+        text: x.text,
+        components: [],
+      };
+      g.components.push(x.component);
+      groups.set(x.text, g);
+    }
+    for (const g of groups.values()) {
+      notices.push({
+        file: `${g.file.split('/').pop()} · ${g.components.join(', ')}`,
+        text: g.text,
+      });
+    }
+    const pom = poms.read(coord);
+    if (lic.length === 0 && pom && pom.pkgDir) {
+      lic = packageFiles(pom.pkgDir, LICENSE_FILE).map(x => ({
+        file: `${path.relative(opts.nodeModules, pom.pkgDir).split(path.sep).join('/')}/${x.file}`,
+        text: x.text,
+      }));
+      if (notices.length === 0) {
+        notices = packageFiles(pom.pkgDir, NOTICE_FILE);
+      }
+    }
+    if (
+      lic.length === 0 &&
+      apache &&
+      res.license &&
+      APACHE2_NAME.test(res.license)
+    ) {
+      lic = [apache];
+    }
+    const entry = {
+      name: `${g}:${a}`,
+      version: v,
+      license: res.license,
+      licenseTexts: lic.map(keep),
+      noticeTexts: notices.map(keep),
+    };
+    if (res.licenseUrl) entry.licenseUrl = res.licenseUrl;
+    if (res.licenseFrom) entry.licenseFrom = res.licenseFrom;
+    return entry;
+  });
+  if (missing.length > 0)
+    throw new Error('cannot list:\n' + missing.join('\n'));
+  const sortedTexts = {};
+  for (const k of Object.keys(texts).sort()) sortedTexts[k] = texts[k];
+  return {
+    source: 'release-artifact-dependencies.xml (<package>), poms, .aar/.jar',
+    scope:
+      'Maven libraries of the release packaging classpath; local native modules (' +
+      local.length +
+      ') are npm packages already in thirdPartyLicenses.json',
+    packages,
+    texts: sortedTexts,
+  };
+}
+
+function parseArgs(argv) {
+  const opts = {
+    deps: path.join(
+      ROOT,
+      'android/app/build/intermediates/incremental/lintVitalAnalyzeRelease/release-artifact-dependencies.xml',
+    ),
+    pomDir: path.join(ROOT, 'node_modules/.cache/android-licenses/poms'),
+    gradleCache: path.join(os.homedir(), '.gradle/caches/modules-2/files-2.1'),
+    nodeModules: path.join(ROOT, 'node_modules'),
+    jsList: path.join(ROOT, 'src/data/thirdPartyLicenses.json'),
+    out: path.join(ROOT, 'src/data/androidLicenses.json'),
+    fetch: false,
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const k = argv[i];
+    if (k === '--fetch') opts.fetch = true;
+    else if (k === '--deps') opts.deps = path.resolve(argv[++i]);
+    else if (k === '--poms') opts.pomDir = path.resolve(argv[++i]);
+    else if (k === '--gradle-cache') opts.gradleCache = path.resolve(argv[++i]);
+    else if (k === '--out') opts.out = path.resolve(argv[++i]);
+    else throw new Error('unknown option ' + k);
+  }
+  return opts;
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  const list = await buildAndroidLicenseList(opts);
+  const json = JSON.stringify(list, null, 2) + '\n';
+  fs.writeFileSync(opts.out, json);
+  const withText = list.packages.filter(p => p.licenseTexts.length > 0).length;
+  console.log(
+    `${list.packages.length} libraries · ${withText} with license text · ` +
+      `${list.packages.length - withText} without · ` +
+      `${Object.keys(list.texts).length} distinct texts · ` +
+      `${Buffer.byteLength(json)} bytes -> ${path.relative(ROOT, opts.out)}`,
+  );
+}
+
+module.exports = {
+  parseDependencies,
+  localModuleToNpm,
+  pomLicenses,
+  resolveLicense,
+  archiveTexts,
+  splitThirdPartyLicenses,
+};
+
+if (require.main === module) {
+  main().catch(e => {
+    console.error(e.message);
+    process.exit(1);
+  });
+}

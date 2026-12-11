@@ -4,8 +4,8 @@
  * root layout has it), reading the real generated list
  * (`src/data/thirdPartyLicenses.json`).
  *
- * What it must do: say honestly what the list is (the JavaScript components;
- * the native Android ones come later), list every package with its declared
+ * What it must do: say honestly what the list is (the JavaScript components,
+ * the native Android libraries and the icon fonts), list every package with its declared
  * license, find one by name, open its license text on tap, mark the ones with
  * no text in the package as such, and close the text with Android back
  * before leaving the screen.
@@ -62,6 +62,9 @@ const list = require('../src/data/thirdPartyLicenses.json') as {
 const fonts = require('../src/data/iconFontLicenses.json') as {
   packages: unknown[];
 };
+const android = require('../src/data/androidLicenses.json') as {
+  packages: unknown[];
+};
 
 const tl = translations.es.thirdPartyLicenses;
 const Home = () => <Text>HOME</Text>;
@@ -106,7 +109,12 @@ describe('Third-party licenses screen', () => {
         tl.countLabel.replace(
           '{{count}}',
           // R9-554 (fuentes): the icon fonts are listed too.
-          String(list.packages.length + fonts.packages.length),
+          // R9-554 (Maven): and the native Android libraries.
+          String(
+            list.packages.length +
+              fonts.packages.length +
+              android.packages.length,
+          ),
         ),
       ),
     ).toBeTruthy();
