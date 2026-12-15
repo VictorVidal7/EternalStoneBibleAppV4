@@ -763,3 +763,28 @@ describe('S225e·3 — solo ?strongs cambia con el mismo ?verse', () => {
     expect(await chip()).toBe('ἠγάπησεν · amó');
   }, 60000);
 });
+
+describe('S225e·4 (R9-931) — quitar ?verse del capítulo abierto quita el chip', () => {
+  it('Juan/3?verse=16&strongs=G25 → Juan/3: sin chip, sin salto ni recarga', async () => {
+    const r = await open('/verse/Juan/3?verse=16&strongs=G25');
+    const before = await snapshot(r);
+    expect(await chip()).toBe('ἠγάπησεν · amó');
+    scrolls = [];
+    await go('/verse/Juan/3');
+    const s = await snapshot(r);
+    expect(s.ruta).toBe('/verse/Juan/3');
+    expect(s.cargas).toBe(before.cargas);
+    expect(s.saltos).toEqual([]);
+    expect(s.tenido).toEqual([]);
+    expect(await chip()).toBeNull();
+  }, 60000);
+
+  it('la búsqueda del chip vuelve tarde, tras quitar ?verse: no lo pinta', async () => {
+    const slow = deferOriginals();
+    await open('/verse/Juan/3?verse=16&strongs=G25');
+    await go('/verse/Juan/3');
+    slow.release();
+    await settle(20);
+    expect(await chip()).toBeNull();
+  }, 60000);
+});

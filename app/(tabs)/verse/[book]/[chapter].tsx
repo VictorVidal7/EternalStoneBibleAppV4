@@ -1062,6 +1062,10 @@ export default function VerseReadingScreen() {
     // verse go (as after a drag), with no jump or reload.
     if (!highlightVerse) {
       setArrivalFocusVerse(null);
+      // S225e — and its original-word chip, as a load without `?verse` does.
+      setOriginalWordChip(null);
+      setOriginalWordChipDismissed(false);
+      setOriginalWordPopoverOpen(false);
       return;
     }
     const verseNum = parseInt(highlightVerse);
