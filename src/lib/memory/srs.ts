@@ -20,6 +20,8 @@
  * Para la gloria de Dios Todopoderoso ✨
  */
 
+import {nextUpdatedAt} from '../sync/timeUtils';
+
 /** Memorization mastery levels. Box 5 = "owned"; Box 1 = "fresh / hard". */
 export type SrsBox = 1 | 2 | 3 | 4 | 5;
 
@@ -205,7 +207,14 @@ export function applyReview(
     lastReviewedAt: now.toISOString(),
     reviewCount: card.reviewCount + 1,
     lapseCount: (card.lapseCount ?? 0) + (grade === 'again' ? 1 : 0),
-    updatedAt: now.getTime(),
+    // R9-126 (S230) — the sync clock of the review comes after the one of the
+    // card it replaces (`nextUpdatedAt`): `now`, unless the card's clock is
+    // not behind it (another device wrote it with its clock ahead, or this
+    // device's went back). With `now` alone such a review carried an older
+    // clock than the copy it replaced: the other device ignored it, and the
+    // server's LWW rule would refuse it. `dueAt` and `lastReviewedAt` are
+    // the schedule, and stay at the real `now`.
+    updatedAt: nextUpdatedAt(card.updatedAt, now.getTime()),
   };
 }
 
