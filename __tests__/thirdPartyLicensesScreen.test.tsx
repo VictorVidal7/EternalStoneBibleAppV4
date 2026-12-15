@@ -327,6 +327,9 @@ describe('Third-party licenses screen', () => {
         // protobuf (repackaged by datastore); deduced: cppblog.
         origin:
           /el del componente, o el del código del que proviene o se deduce que proviene/,
+        // data: a third source, not a repository (S229 reviewer B1): the
+        // Apache 2.0 text copied from another library, only to Apache ones.
+        copy: /en algunas licencias Apache 2\.0, de la copia que trae otra biblioteca/,
         // B3: a package's own text names no origin; the others do.
         title: /Si el texto no es del paquete, su título dice de dónde sale/,
         // data: rows without their license text (a notice only, or nothing).
@@ -340,6 +343,7 @@ describe('Third-party licenses screen', () => {
         fonts: /The icon fonts were added by hand/,
         origin:
           /the component’s own, or that of the code it comes from or is deduced to come from/,
+        copy: /for some Apache 2\.0 licenses, from the copy another library carries/,
         title:
           /If a text is not from the package, its title says where it comes from/,
         noText: /If a component lacks its license text, its row says so/,
@@ -398,6 +402,17 @@ describe('Third-party licenses screen', () => {
       parent: android.packages.some(p => p.licenseFrom),
       // licenseUndeclared: an npm package that declares no license.
       undeclared: list.packages.some(p => p.license === null),
+      // copy: there are copies of another library's text, and every one of
+      // them is given to a package whose license is an Apache one.
+      apacheCopy: (() => {
+        const copied = android.packages.filter(p =>
+          p.licenseTexts.some(r => / copia de /.test(r.file)),
+        );
+        return (
+          copied.length > 0 &&
+          copied.every(p => /apache/i.test(p.license ?? ''))
+        );
+      })(),
       // noText: a notice but not the license text («solo aviso»)…
       noticeOnly: android.packages.some(
         p => p.licenseTexts.length === 0 && p.noticeTexts.length > 0,
@@ -410,6 +425,7 @@ describe('Third-party licenses screen', () => {
       fromNpm: true,
       parent: true,
       undeclared: true,
+      apacheCopy: true,
       noticeOnly: true,
       noneNpm: true,
       noneAndroid: true,
