@@ -59,6 +59,7 @@ import {
   spacing,
   staticColors,
 } from '@/styles/designTokens';
+import {MIN_TOUCH_TARGET} from '@lib/a11y/touchTarget';
 
 type TextRef = {file: string; hash: string};
 type ThirdPartyPackage = {
@@ -218,6 +219,7 @@ export default function ThirdPartyLicensesScreen() {
               onPress={() => {
                 Linking.openURL(url).catch(() => undefined);
               }}
+              style={styles.linkTarget}
               accessibilityRole="link"
               accessibilityLabel={`${tl.termsLabel} ${url}`}
               accessibilityHint={tl.openLinkHint}>
@@ -498,6 +500,9 @@ const styles = StyleSheet.create({
   sourceLine: {fontSize: fontSizes.sm},
   sourceUrl: {fontSize: fontSizes.sm, paddingVertical: 2},
   link: {textDecorationLine: 'underline'},
+  // The repo's minimum touch target (src/lib/a11y/touchTarget.ts): the link
+  // text alone is ~23 dp tall.
+  linkTarget: {minHeight: MIN_TOUCH_TARGET, justifyContent: 'center'},
   noText: {fontSize: fontSizes.base, lineHeight: 22},
   textBlock: {
     padding: spacing.md,

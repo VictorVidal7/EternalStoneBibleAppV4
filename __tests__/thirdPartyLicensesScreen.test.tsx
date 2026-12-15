@@ -10,7 +10,8 @@
  * no text in the package as such, and close the text with Android back
  * before leaving the screen.
  */
-import {Text, BackHandler, Linking} from 'react-native';
+import {Text, BackHandler, Linking, StyleSheet} from 'react-native';
+import {MIN_TOUCH_TARGET} from '@lib/a11y/touchTarget';
 import {Stack, router} from 'expo-router';
 import {
   renderRouter,
@@ -261,6 +262,52 @@ describe('Third-party licenses screen', () => {
       ).toBeTruthy();
     } finally {
       openSpy.mockRestore();
+    }
+  });
+
+  it('splits a field with two URLs (Glide): each one its own line, neither a link', () => {
+    const glide = android.packages.find(
+      p => p.name === 'com.github.bumptech.glide:glide',
+    )!;
+    const urls = glide.licenseUrl!.split(' ');
+    expect(urls).toHaveLength(2);
+    renderApp();
+    search(glide.name);
+    fireEvent.press(
+      screen.getByLabelText(`${glide.name} ${glide.version}, ${glide.license}`),
+    );
+    for (const url of urls) {
+      expect(screen.getByText(url)).toBeTruthy();
+      expect(screen.queryByLabelText(`${tl.termsLabel} ${url}`)).toBeNull();
+    }
+    expect(screen.queryByText(glide.licenseUrl!)).toBeNull();
+  });
+
+  it('gives the terms link the minimum touch target (48 dp)', () => {
+    const terms = android.packages.find(
+      p => p.name === 'com.amazon.device:amazon-appstore-sdk',
+    )!;
+    renderApp();
+    search(terms.name);
+    fireEvent.press(
+      screen.getByLabelText(
+        `${terms.name} ${terms.version}, ${terms.license}, ${tl.noText}`,
+      ),
+    );
+    const link = screen.getByLabelText(`${tl.termsLabel} ${terms.licenseUrl}`);
+    expect(
+      StyleSheet.flatten(link.props.style).minHeight,
+    ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
+  });
+
+  it('says where the texts come from, in both languages (H4)', () => {
+    for (const lang of ['es', 'en'] as const) {
+      const note = translations[lang].thirdPartyLicenses.scopeNote;
+      // The C/C++ inside the .so is listed too.
+      expect(note).toMatch(/C\/C\+\+/);
+      // 121 texts are copies of Apache 2.0, others come from the repository.
+      expect(note).toMatch(/Apache 2\.0/);
+      expect(note).not.toMatch(/el texto que trae|the text it includes/);
     }
   });
 

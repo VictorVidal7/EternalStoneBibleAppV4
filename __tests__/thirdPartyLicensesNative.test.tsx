@@ -64,6 +64,15 @@ jest.mock('../src/data/androidLicenses.json', () => ({
       nativeIn: ['libfakec.so'],
     },
     {
+      name: 'test.fake:native-dollar',
+      version: '1.0.0',
+      license: 'MIT',
+      licenseTexts: [{file: 'LICENSE', hash: 'fakehash0001'}],
+      noticeTexts: [],
+      nativeIn: ['libfaked.so'],
+      nativeFrom: "odd $& and $1 and $$ and $' in the data",
+    },
+    {
       name: 'test.fake:native-none',
       version: '1.0.0',
       license: 'MIT',
@@ -119,6 +128,20 @@ describe('Third-party licenses — native code (nativeIn, nativeFrom)', () => {
     openPackage('es', 'test.fake:native-libs');
     expect(
       screen.getByText('Código C/C++ incluido en libfakec.so'),
+    ).toBeTruthy();
+  });
+
+  it('keeps a $ in the data as it is (no replacement patterns)', () => {
+    openPackage('es', 'test.fake:native-dollar');
+    const tl = translations.es.thirdPartyLicenses;
+    expect(
+      screen.getByText(
+        tl.nativeInFrom
+          .split('{{libs}}')
+          .join('libfaked.so')
+          .split('{{from}}')
+          .join("odd $& and $1 and $$ and $' in the data"),
+      ),
     ).toBeTruthy();
   });
 
