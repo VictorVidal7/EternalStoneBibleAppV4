@@ -733,14 +733,23 @@ async function recorrer(): Promise<void> {
 // ---- medir ------------------------------------------------------------------
 
 const borrador = fs.readFileSync(path.join(ROOT, NEW_RULES), 'utf8');
-/** Los topes de `optStr(d, 'k', n)` del borrador. */
+/**
+ * Los topes de `strOk(d, 'k', n, top)` del borrador. Hasta 2d976f31 la
+ * función se llamaba `optStr(d, 'k', n)`: con el nombre nuevo esta expresión
+ * no encontraba nada, TOPES quedaba `{}` y los controles de abajo escribían
+ * `texto(NaN)` (= ''), que pasa. La prueba «el parser encontró…» lo ata.
+ */
 const TOPES: Record<string, number> = Object.fromEntries(
-  [...borrador.matchAll(/optStr\(d, '(\w+)', (\d+)\)/g)].map(m => [
+  [...borrador.matchAll(/strOk\(d, '(\w+)', (\d+), top\)/g)].map(m => [
     m[1],
     Number(m[2]),
   ]),
 );
 const TOPE_TAGS = Number(/d\.tags\.size\(\) <= (\d+)/.exec(borrador)![1]);
+/** Los caracteres de todas las etiquetas juntas (desde 2d976f31). */
+const TOPE_TAGS_CHARS = Number(
+  /d\.tags\.join\(''\)\.size\(\) <= (\d+)/.exec(borrador)![1],
+);
 const TOPE_ENTIDAD = Number(/d\.size\(\) <= (\d+)/.exec(borrador)![1]);
 const TOPE_OTROS = Number(
   /'memoryStats'[\s\S]*?request\.resource\.data\.size\(\) <= (\d+)/.exec(
@@ -762,6 +771,8 @@ type Medida = {
   conTope: Array<[string, number, number]>;
   sinTope: string[];
   tags: number | null;
+  /** Los caracteres de todas las etiquetas juntas. */
+  tagsChars: number | null;
   bytes: number;
 };
 function medir(p: string, d: Record<string, unknown>): Medida {
@@ -779,6 +790,7 @@ function medir(p: string, d: Record<string, unknown>): Medida {
     conTope,
     sinTope: sinTope.sort(),
     tags: Array.isArray(d.tags) ? d.tags.length : null,
+    tagsChars: Array.isArray(d.tags) ? d.tags.join('').length : null,
     bytes: Buffer.byteLength(JSON.stringify(d), 'utf8'),
   };
 }
@@ -790,6 +802,8 @@ function porQue(p: string, d: Record<string, unknown>): string[] {
   for (const [k, n, t] of m.conTope) if (n > t) out.push(`${k}: ${n} > ${t}`);
   if (m.tags !== null && m.tags > TOPE_TAGS)
     out.push(`tags: ${m.tags} > ${TOPE_TAGS}`);
+  if (m.tagsChars !== null && m.tagsChars > TOPE_TAGS_CHARS)
+    out.push(`tags: ${m.tagsChars} caracteres > ${TOPE_TAGS_CHARS}`);
   return out;
 }
 
@@ -994,6 +1008,31 @@ describe('R9-136: el borrador con los payloads reales de la app', () => {
       }
     });
 
+    it('el parser encontró los topes del borrador (si no, los controles no controlan nada)', () => {
+      expect(Object.keys(TOPES).sort()).toEqual([
+        'book',
+        'bookName',
+        'category',
+        'note',
+        'text',
+        'verseId',
+        'verseKey',
+      ]);
+      for (const n of [
+        ...Object.values(TOPES),
+        TOPE_TAGS,
+        TOPE_TAGS_CHARS,
+        TOPE_ENTIDAD,
+        TOPE_OTROS,
+      ]) {
+        expect(n).toBeGreaterThan(0);
+      }
+    });
+
+    // Cayó con 2d976f31 por el parser (TOPES vacío: `texto(NaN)` = ''), no
+    // por `kept`: las tres escrituras son creates sobre un uid nuevo. Con el
+    // parser arreglado pasa igual que antes; se agrega el tope de caracteres
+    // de las etiquetas.
     it('uno más del tope en note, text y tags se rechaza (el borde es el borde)', async () => {
       const nota = extremoDe('notes');
       const fav = extremoDe('favorites');
@@ -1017,6 +1056,50 @@ describe('R9-136: el borrador con los payloads reales de la app', () => {
             {...fav.data, tags: [...(fav.data.tags as string[]), 'una más']},
             {merge: true},
           ),
+      );
+      // Los caracteres: las etiquetas del extremo, la última estirada hasta
+      // pasar el total por uno.
+      const tags = [...(fav.data.tags as string[])];
+      const faltan = TOPE_TAGS_CHARS - tags.join('').length;
+      expect(faltan).toBeGreaterThan(0);
+      tags[tags.length - 1] += texto(faltan + 1);
+      await assertFails(
+        db.doc(ruta(fav)).set({...fav.data, tags}, {merge: true}),
+      );
+      tags[tags.length - 1] = tags[tags.length - 1].slice(0, -1);
+      await assertSucceeds(
+        db.doc(ruta(fav)).set({...fav.data, tags}, {merge: true}),
+      );
+    });
+
+    // Lo que leía el orquestador en la falla de arriba, como control aparte:
+    // en un UPDATE el tope mira lo que la escritura cambia (`kept`).
+    it('un update: el extremo en la nube y uno más del tope encima se rechaza; el mismo payload fuera de tope sobre sí mismo pasa', async () => {
+      const nota = extremoDe('notes');
+      const ruta = nota.path.replace(`users/${UID}/`, 'users/kept/');
+      const db = env.authenticatedContext('kept').firestore();
+      const sembrar = async (data: Record<string, unknown>) =>
+        env.withSecurityRulesDisabled(async ctx => {
+          await ctx.firestore().doc(ruta).set(data);
+        });
+      const reloj = (nota.data.updatedAt as number) + 1;
+      await sembrar(nota.data);
+      await assertFails(
+        db
+          .doc(ruta)
+          .set(
+            {...nota.data, note: texto(TOPES.note + 1), updatedAt: reloj},
+            {merge: true},
+          ),
+      );
+      // Un doc de antes de estas reglas, ya fuera de tope: su mismo payload
+      // (la lápida de queueDelete lleva la copia local) pasa.
+      const fuera = {...nota.data, note: texto(TOPES.note + 1)};
+      await sembrar(fuera);
+      await assertSucceeds(
+        db
+          .doc(ruta)
+          .set({...fuera, updatedAt: reloj, deleted: true}, {merge: true}),
       );
     });
 
@@ -1066,7 +1149,7 @@ describe('R9-136: el borrador con los payloads reales de la app', () => {
         .join(', ');
       filas.push(
         `${clave} | ${m.campos}/${m.tope} (margen ${m.tope - m.campos}) | ` +
-          `${largos || '-'}${m.tags !== null ? ` | tags ${m.tags}/${TOPE_TAGS}` : ''} | ` +
+          `${largos || '-'}${m.tags !== null ? ` | tags ${m.tags}/${TOPE_TAGS}, ${m.tagsChars}/${TOPE_TAGS_CHARS} caracteres` : ''} | ` +
           `~${Math.round(m.bytes / 1024)} KiB | ${n} escrituras`,
       );
       const c = clave.split(' | ')[0];
