@@ -30,7 +30,7 @@
   "cpufeatures@ndk-r27b": {
     "name": "cpufeatures",
     "version": "ndk-r27b",
-    "license": "BSD-2-Clause AND Apache-2.0",
+    "license": "BSD-2-Clause",
     "in": ["libavif_android.so"],
     "from": "org.aomedia.avif.android:avif 1.1.1.14d8e3c4 (NDK r27 = 27.0.12077973)",
     "files": [
@@ -40,12 +40,6 @@
         "sha256": "4102cd5ae35cbdeb0638c350966185e028ea9da863859f70e231c3cb273118d1",
         "lines": [1, 27],
         "sourceSha256": "1b8a88eb7d3a5437d17e12475539398d3e1c5eef13d85941679841254af0a8f5",
-        "note": "googlesource ?format=TEXT responde en base64: se guarda decodificado (base64 -d); sha256 de lo decodificado"
-      },
-      {
-        "url": "https://android.googlesource.com/platform/ndk/+/0bc34bb24c55108cb127dd2a3cafc59cfbc524b9/sources/android/cpufeatures/NOTICE?format=TEXT",
-        "file": "googlesource-platform-ndk-0bc34bb2-sources-android-cpufeatures-NOTICE.txt",
-        "sha256": "c870d52f42a8f93023b99a85fe68d02637d6b04e5f35bbcd7f98759adb4e4d49",
         "note": "googlesource ?format=TEXT responde en base64: se guarda decodificado (base64 -d); sha256 de lo decodificado"
       }
     ]

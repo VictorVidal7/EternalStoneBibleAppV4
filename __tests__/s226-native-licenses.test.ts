@@ -172,12 +172,13 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
     expect(MANIFEST['dav1d@1.4.3']).toBeUndefined();
     expect(MANIFEST['dav1d-x86inc@1.4.3']).toBeUndefined();
     const cpu = entry('cpufeatures@ndk-r27b');
-    expect(cpu.license).toBe('BSD-2-Clause AND Apache-2.0');
+    // S227: Android.mk builds only cpu-features.c and .h, both under the
+    // BSD-2 of AOSP; the NOTICE was the one of the root of platform/ndk.
+    expect(cpu.license).toBe('BSD-2-Clause');
     // Not libstatic-webp.so: its v7a binary carries no cpu-features (S226 ARM agent).
     expect(cpu.in).toEqual(['libavif_android.so']);
     expect(names('cpufeatures@ndk-r27b')).toEqual([
       'sources/android/cpufeatures/cpu-features.c, líneas 1-27 (platform/ndk 0bc34bb2)',
-      'sources/android/cpufeatures/NOTICE (platform/ndk 0bc34bb2)',
     ]);
   });
 
