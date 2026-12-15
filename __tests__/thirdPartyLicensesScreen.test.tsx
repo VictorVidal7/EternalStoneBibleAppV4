@@ -67,6 +67,8 @@ const android = require('../src/data/androidLicenses.json') as {
   packages: ((typeof list.packages)[number] & {
     licenseUrl?: string;
     licenseFrom?: string;
+    nativeIn?: string[];
+    nativeFrom?: string;
   })[];
   texts: Record<string, string>;
 };
@@ -301,9 +303,19 @@ describe('Third-party licenses screen', () => {
   });
 
   it('says where the texts come from, in both languages (H4)', () => {
-    // S227 (Duet N B6, S227-E): what the note says, true for today's data.
+    // S227 (Duet N B6, S227-E); S229 (Duet P M3, B1, B2, B4).
+    // Two kinds of checks. The regexes pin the WORDING of each clause, in
+    // both languages. The clauses marked «data» are also checked against the
+    // lists at the end. `files`, `otherProject`, `repackages` and `derives`
+    // pin only the wording: if those texts leave the lists, this stays green.
     const says = {
       es: {
+        // data: the C/C++ is in .so files, some of them of npm packages
+        // (sqlite in libexpo-sqlite.so), not only in Android libraries.
+        soFiles:
+          /el código C\/C\+\+ de terceros que va dentro de los archivos \.so de la app/,
+        // data: some Maven libraries take the license from their parent pom.
+        parent: /la que declara cada componente \(o su paquete padre\)/,
         // The C/C++ licenses are read from its files, not declared.
         files: /en el código C\/C\+\+, la que indican sus archivos/,
         // icu (mini_chromium), divsufsort (zstd), boost-context (hermes).
@@ -312,36 +324,79 @@ describe('Third-party licenses screen', () => {
         repackages: /reempaqueta/,
         // threadsafequeue: the BSD-2 of cppblog, a deduced origin.
         derives: /se deduce que deriva/,
-        noText: /si un componente no tiene texto, se indica en su fila/,
+        // data: rows without their license text (a notice only, or nothing).
+        noText:
+          /si un componente no trae el texto de su licencia, su fila lo indica/,
       },
       en: {
+        soFiles: /the third-party C\/C\+\+ code inside the app’s \.so files/,
+        parent: /the one each component \(or its parent package\) declares/,
         files: /for the C\/C\+\+ code, the one its files indicate/,
         otherProject: /another project that carries the copy that is compiled/,
         repackages: /repackages/,
         derives: /is deduced to derive from/,
-        noText: /if a component has no text, its row says so/,
+        noText: /if a component lacks its license text, its row says so/,
       },
     };
+    const wrong = [
+      /el texto que trae|the text it includes/,
+      // Not every repository text is of the project at that same version.
+      /esa misma versión|that same version/,
+      // The C/C++ is not only inside the Android libraries (S229, M3).
+      /dentro de ellas|inside them/,
+      // AAR and JAR are not «native»: that word is for the C/C++.
+      /bibliotecas nativas|native Android libraries/,
+    ];
+    // Every miss at once, so a revert shows all that falls, not the first.
+    const misses: string[] = [];
     for (const lang of ['es', 'en'] as const) {
       const note = translations[lang].thirdPartyLicenses.scopeNote;
-      // The C/C++ inside the .so is listed too.
-      expect(note).toMatch(/C\/C\+\+/);
       // 121 texts are copies of Apache 2.0, others come from a repository.
-      expect(note).toMatch(/Apache 2\.0/);
-      expect(note).not.toMatch(/el texto que trae|the text it includes/);
-      for (const re of Object.values(says[lang])) expect(note).toMatch(re);
-      // Not every repository text is of the project at that same version.
-      expect(note).not.toMatch(/esa misma versión|that same version/);
+      for (const [key, re] of Object.entries({
+        ...says[lang],
+        apache: /Apache 2\.0/,
+      })) {
+        if (!re.test(note)) misses.push(`${lang} lacks ${key}`);
+      }
+      for (const re of wrong) {
+        if (re.test(note)) misses.push(`${lang} says ${re}`);
+      }
     }
-    // What it describes is in the data: components without any text, in
-    // both lists, and C/C++ components.
-    const noText = (p: (typeof list.packages)[number]) =>
+    expect(misses).toEqual([]);
+
+    // What the clauses marked «data» describe, in the lists.
+    const native = android.packages.filter(p => p.nativeIn);
+    const npmIds = new Set(list.packages.map(p => `${p.name} ${p.version}`));
+    const none = (p: (typeof list.packages)[number]) =>
       p.licenseTexts.length === 0 && p.noticeTexts.length === 0;
-    expect(list.packages.some(noText)).toBe(true);
-    expect(android.packages.some(noText)).toBe(true);
-    expect(
-      android.packages.some(p => (p as {nativeIn?: string[]}).nativeIn),
-    ).toBe(true);
+    expect({
+      // soFiles: every C/C++ component is inside .so files, and only those.
+      soOnly:
+        native.length > 0 &&
+        native.every(
+          p =>
+            (p.nativeIn ?? []).length > 0 &&
+            (p.nativeIn ?? []).every(f => /\.so$/.test(f)),
+        ),
+      // soFiles: and some of those .so come from an npm package of the list.
+      fromNpm: native.some(p => npmIds.has(p.nativeFrom ?? '')),
+      // parent: a license taken from the parent package.
+      parent: android.packages.some(p => p.licenseFrom),
+      // noText: a notice but not the license text («solo aviso»)…
+      noticeOnly: android.packages.some(
+        p => p.licenseTexts.length === 0 && p.noticeTexts.length > 0,
+      ),
+      // …and no text at all, in both lists.
+      noneNpm: list.packages.some(none),
+      noneAndroid: android.packages.some(none),
+    }).toEqual({
+      soOnly: true,
+      fromNpm: true,
+      parent: true,
+      noticeOnly: true,
+      noneNpm: true,
+      noneAndroid: true,
+    });
   });
 
   it('says so when nothing matches', () => {
