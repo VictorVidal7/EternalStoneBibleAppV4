@@ -1394,6 +1394,248 @@ describe('R9-126 (S230) — negada, esperando explicacion: la copia mas nueva de
   });
 });
 
+/** d2: W y N bajo el piso (W < N < piso), con el listener VIVO: ni el eco
+ *  ni el take-back llegan, y nada entrega N. */
+async function wYNBajoElPiso(uid: string) {
+  const T = Date.now() - 5 * MIN;
+  const tel = await telefono(uid, T);
+  const g = enVuelo('doc');
+  editar(tel.engine, tel, 'doc', copia('W', T - 20 * MIN));
+  await settle();
+  otro(uid, 'doc', copia('N', T - 10 * MIN));
+  await settle();
+  g.soltar();
+  await settle(30);
+  return {...tel, T, uid};
+}
+
+describe('R9-126 (S230) — negada y nada la explica: UNA lectura del doc antes del primer reintento', () => {
+  it('d2: W y N bajo el piso, el listener no entrega nada: la lectura trae N, que entra por LWW, y la entrada sale sin aviso', async () => {
+    const r = await wYNBajoElPiso('u-d2');
+    // Tras la negacion: como cualquier push fallido, y todavia sin lectura.
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'W',
+      nube: 'N',
+      cola: [{id: 'doc', v: 'W', attempts: 1, espera: true}],
+      entregas: [],
+      lecturas: 0,
+    });
+    await reintentar(r.engine, 1);
+    const esperado = {
+      local: 'N',
+      nube: 'N',
+      cola: [],
+      conflictos: [],
+      droppedWrites: 0,
+      lastError: null,
+      aplicados: ['N'],
+      lecturas: 1,
+    };
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
+    await reintentar(r.engine, 7);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
+    expect(sets(r.uid)).toEqual({ok: 0, vieja: 1, otra: 0});
+    r.engine.stop();
+  });
+
+  it('e: el listener murio y no llega ninguna entrega: la lectura trae N', async () => {
+    const uid = 'u-e';
+    const T = Date.now() - 5 * MIN;
+    const tel = await telefono(uid, T);
+    const g = enVuelo('doc');
+    editar(tel.engine, tel, 'doc', copia('W', T + 60_000));
+    await settle();
+    coll(uid).__kill(new Error('unavailable'));
+    otro(uid, 'doc', copia('N', T + 120_000));
+    await settle();
+    g.soltar();
+    await settle(30);
+    expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+      local: 'W',
+      cola: [{id: 'doc', v: 'W', attempts: 1, espera: true}],
+      lecturas: 0,
+    });
+    await reintentar(tel.engine, 8);
+    expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+      local: 'N',
+      nube: 'N',
+      cola: [],
+      conflictos: [],
+      droppedWrites: 0,
+      aplicados: ['N'],
+      lecturas: 1,
+    });
+    expect(sets(uid)).toEqual({ok: 0, vieja: 1, otra: 0});
+    tel.engine.stop();
+  });
+
+  it('d2 con N DENTRO de la ventana de W: la lectura deja el conflicto «mio / suyo» y la entrada sale', async () => {
+    const uid = 'u-d2-ventana';
+    const T = Date.now() - 5 * MIN;
+    const tel = await telefono(uid, T);
+    const g = enVuelo('doc');
+    editar(tel.engine, tel, 'doc', copia('W', T - 20 * MIN));
+    await settle();
+    otro(uid, 'doc', copia('N', T - 20 * MIN + 10_000));
+    await settle();
+    g.soltar();
+    await settle(30);
+    await reintentar(tel.engine, 8);
+    expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+      local: 'W',
+      nube: 'N',
+      cola: [],
+      conflictos: ['doc: mio=W suyo=N'],
+      droppedWrites: 0,
+      lecturas: 1,
+    });
+    expect(sets(uid)).toEqual({ok: 0, vieja: 1, otra: 0});
+    tel.engine.stop();
+  });
+
+  it('mientras se lee, el resto del lote sube: la lectura no corta el flush', async () => {
+    const r = await wYNBajoElPiso('u-d2-lote');
+    r.engine.__setOnlineForTests(false);
+    editar(r.engine, r, 'otro-doc', copia('Z', r.T + 61_000));
+    await settle();
+    r.engine.__setOnlineForTests(true);
+    await settle();
+    // El flush de la red: `doc` espera su backoff, `otro-doc` sube.
+    expect(ver(coll(r.uid).__cloud('otro-doc'))).toBe('Z');
+    editar(r.engine, r, 'tercero', copia('Y', r.T + 62_000));
+    r.engine.__setOnlineForTests(false);
+    await settle();
+    r.engine.__setOnlineForTests(true);
+    await reintentar(r.engine, 1);
+    expect(ver(coll(r.uid).__cloud('tercero'))).toBe('Y');
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'N',
+      cola: [],
+      lecturas: 1,
+    });
+    r.engine.stop();
+  });
+
+  it('la lectura FALLA: nada cambia, y la entrada sigue por R9-33 (ocho negadas y el aviso); no se vuelve a leer', async () => {
+    const r = await wYNBajoElPiso('u-d2-falla');
+    mockGetShouldFail = true;
+    await reintentar(r.engine, 1);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'W',
+      cola: [{id: 'doc', v: 'W', attempts: 2, espera: true}],
+      lecturas: 1,
+    });
+    mockGetShouldFail = false;
+    await reintentar(r.engine, 6);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'W',
+      nube: 'N',
+      cola: [],
+      droppedWrites: 1,
+      lecturas: 1,
+    });
+    expect(sets(r.uid)).toEqual({ok: 0, vieja: 8, otra: 0});
+    r.engine.stop();
+  });
+
+  it('la lectura no vuelve en su plazo: cuenta como fallida, y la entrada se reintenta', async () => {
+    const r = await wYNBajoElPiso('u-d2-plazo');
+    r.engine.__setLookupTimeoutForTests(20);
+    let abrir!: () => void;
+    const puerta = new Promise<void>(res => (abrir = res));
+    mockGetGate = (_p, id) => (id === 'doc' ? puerta : undefined);
+    // La espera de la entrada ya paso (el reloj, una hora adelante) durante
+    // toda la fila: `reintentar` lo devuelve al terminar.
+    const spy = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + HOUR);
+    try {
+      await r.engine.__flushForTests();
+      await settle();
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+        cola: [{id: 'doc', v: 'W', attempts: 1}],
+        sets: ['doc@-1200:negada-vieja'],
+        lecturas: 1,
+      });
+      await new Promise(res => setTimeout(res, 60));
+      // El plazo vencio: la entrada vuelve a estar en turno. Su `set()` sale
+      // detras de la lectura, que sigue ocupando el ejecutor (R9-177).
+      abrir();
+      await settle(30);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'W',
+      cola: [{id: 'doc', v: 'W', attempts: 2, espera: true}],
+      droppedWrites: 0,
+      lecturas: 1,
+    });
+    expect(sets(r.uid)).toEqual({ok: 0, vieja: 2, otra: 0});
+    r.engine.stop();
+  });
+
+  it.each([
+    ['i, otra causa', false],
+    ['h4 (R9-203), una lapida por otra causa', true],
+  ] as const)(
+    '%s: la lectura no encuentra nada mas nuevo; UNA sola en las ocho negadas, y despues como antes',
+    async (_fila, esLapida) => {
+      const r = await telefonoConC0(`u-otra-${esLapida}`);
+      mockDenyOther = (_p, id) => id === 'doc';
+      if (esLapida) borrar(r.engine, r, 'doc', r.T + 60_000);
+      else editar(r.engine, r, 'doc', copia('W', r.T + 60_000));
+      await settle(30);
+      expect(foto(r.engine, r, r.uid, 'doc', r.T).lecturas).toBe(0);
+      await reintentar(r.engine, 7);
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+        local: esLapida ? 'C0' : 'W',
+        nube: 'C0',
+        cola: [],
+        droppedWrites: 1,
+        lecturas: 1,
+      });
+      expect(sets(r.uid)).toEqual({ok: 0, vieja: 0, otra: 8});
+      r.engine.stop();
+    },
+  );
+
+  it('R9-243: mi respaldo, mas viejo que MI copia de la nube, negado: una copia propia no lo explica; sigue por R9-33 y no pasa a ganar', async () => {
+    const r = await telefonoConC0('u-243');
+    const W1 = copia('W1 mio', r.T + 60_000);
+    editar(r.engine, r, 'doc', W1);
+    await settle(30);
+    expect(ver(coll(r.uid).__cloud('doc'))).toBe('W1 mio');
+    // importBackup: lo local y la cola con el reloj del archivo.
+    editar(r.engine, r, 'doc', copia('mi respaldo', r.T - 2 * MIN));
+    await settle(30);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'mi respaldo',
+      nube: 'W1 mio',
+      cola: [{id: 'doc', v: 'mi respaldo', attempts: 1, espera: true}],
+      droppedWrites: 0,
+    });
+    await reintentar(r.engine, 6);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'mi respaldo',
+      nube: 'W1 mio',
+      cola: [{id: 'doc', v: 'mi respaldo', attempts: 7}],
+      droppedWrites: 0,
+    });
+    await reintentar(r.engine, 1);
+    const f = foto(r.engine, r, r.uid, 'doc', r.T);
+    expect(f).toMatchObject({
+      nube: 'W1 mio',
+      cola: [],
+      conflictos: [],
+      droppedWrites: 1,
+      lecturas: 1,
+    });
+    expect(sets(r.uid)).toEqual({ok: 1, vieja: 8, otra: 0});
+    // Lo que queda aqui al rendirse, MEDIDO: ver el informe de la S230.
+    expect(f.local).toBe('W1 mio');
+    r.engine.stop();
+  });
+});
+
 /** Un telefono con C0 (de antes, sobre el piso) en la nube y aqui. */
 async function telefonoConC0(uid: string) {
   const T = Date.now() - 5 * MIN;

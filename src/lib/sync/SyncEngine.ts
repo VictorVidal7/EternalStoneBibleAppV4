@@ -1161,11 +1161,19 @@ export class SyncEngine {
    * the entry is denied once more, and marked again. A mark whose entry left
    * the queue, or was replaced by a newer edit, names nothing (it is read
    * against the entry's clock) and goes with the doc's next mark.
+   *
+   * `read` / `reading` — the one read of the doc this payload gets when no
+   * delivery explained its denial (see `readDenied`): asked for, and still
+   * on its way.
    */
-  private deniedWaiting = new Map<string, {at: number}>();
-  /** R9-126 (S230) — a flush was asked for while one was running, by a
-   *  denial that got its explanation (`settleDenied`): the one running asks
-   *  again at its tail, even though it ended on that denial. */
+  private deniedWaiting = new Map<
+    string,
+    {at: number; read: boolean; reading: boolean}
+  >();
+  /** R9-126 (S230) — a flush was asked for while one was running (see
+   *  `askFlush`), by a denial that got its explanation (`settleDenied`) or
+   *  whose read is back (`readDenied`): the one running asks again at its
+   *  tail, even if it ended on an error. */
   private flushAgain = false;
   /**
    * R9-247 — per collection, the floor of the query its listener is attached
@@ -3654,6 +3662,14 @@ export class SyncEngine {
     // R9-595 — nor one older than a copy of the cloud this device could not
     // apply (see `applyFails`).
     if (this.losesToUnapplied(entry)) return false;
+    // R9-126 (S230) — nor while the read of its denial is on its way (see
+    // `readDenied`): the flush skips it until then, and counted as due here
+    // the tail of that flush asked again at once, for as long as the read
+    // took.
+    const denied = this.deniedWaiting.get(
+      `${entry.uid}\u0000${suppressKey(entry.collection, entry.id)}`,
+    );
+    if (denied?.reading && denied.at === updatedAtOf(entry.data)) return false;
     return now >= (entry.lastAttemptAt ?? 0) + retryDelayMs(entry.attempts);
   }
 
@@ -5622,19 +5638,133 @@ export class SyncEngine {
       this.deniedWaiting.delete(key);
       return;
     }
+    if (!this.explainsDenial(entry, copy)) return;
+    this.deniedWaiting.delete(key);
+    this.dropQueuedOlderThan(collection, id, copy);
+    // The rest of the batch.
+    this.askFlush();
+  }
+
+  /** R9-126 (S230) — whether `copy`, a copy of the cloud of `entry`'s doc,
+   *  is why the server denied `entry` (see `settleDenied`). */
+  private explainsDenial(
+    entry: PendingWrite,
+    copy: Record<string, unknown>,
+  ): boolean {
+    return (
+      updatedAtOf(copy) > updatedAtOf(entry.data) &&
+      overOf(entry) !== updatedAtOf(copy) &&
+      !this.isOwnCopy(entry.uid, entry.collection, entry.id, copy)
+    );
+  }
+
+  /** R9-126 (S230) — a flush, now or, with one running (the one a denial
+   *  ended may still be writing the queue), at its tail: see `flushAgain`. */
+  private askFlush(): void {
+    if (this.flushInFlight) this.flushAgain = true;
+    else void this.flush();
+  }
+
+  /**
+   * R9-126 (S230) — the server denied `item` (`deniedWaiting`) and no
+   * delivery explained it by its first retry: the listener is down, or the
+   * newer copy of the other device is below the floor of its query (a backup
+   * queued here with the clock of its file, against a copy the other device
+   * wrote later and still before the floor). Nothing ever brought that copy:
+   * eight denied `set()`, the «change lost» notice, and this phone with the
+   * old version against the cloud's new one, for good.
+   *
+   * So the doc is read, ONCE per denied payload, before that first retry
+   * (not at the denial: with the rejection first, its take-back is usually
+   * the explanation, a beat later, and the read would be billed for
+   * nothing). A copy that explains the denial (`explainsDenial`) goes
+   * through the listener's own path, in the collection's chain (R9-175):
+   * `settleDenied` takes the entry out, and LWW or the 30 s window decide
+   * the rest. Anything else (no doc, an older copy, one of this device's
+   * own, a read that fails or runs out of time) says the denial has another
+   * cause: nothing is done here, and the entry is retried as before (R9-33).
+   *
+   * The read is the wrapper's `get()`, with its default source: the server
+   * when the SDK is connected, its cache otherwise (the wrapper has no way
+   * to ask for the server only). A cached copy of the other device newer
+   * than the payload still explains the denial under LWW rules (the cloud's
+   * clock only moves forward); a stale or missing one explains nothing, and
+   * the entry goes on as before. Not awaited by the flush, with the same
+   * deadline as the read of a `removed` (R9-175): on RNFirebase it shares one
+   * executor with the writes (R9-177, R9-186), so the pushes issued
+   * meanwhile go out behind it.
+   */
+  private async readDenied(
+    firestoreFn: FirestoreFn,
+    item: PendingWrite,
+    session: number,
+  ): Promise<void> {
+    const adapter = this.adapters.get(item.collection);
+    if (!adapter) return;
+    const collectionRef = firestoreFn().collection(
+      `users/${item.uid}/${item.collection}`,
+    );
+    const lookup = (docId: string) => collectionRef.doc(docId).get();
+    let copy: Record<string, unknown> | undefined;
+    try {
+      const snap = await withDeadline(
+        lookup(toDocId(item.id)),
+        this.lookupTimeoutMs,
+      );
+      copy = snap.exists ? snap.data() : undefined;
+    } catch (err) {
+      logger.warn(
+        'SyncEngine: could not read the doc of a denied write — retried ' +
+          'as any failed push',
+        {
+          component: 'SyncEngine',
+          collection: item.collection,
+          id: item.id,
+          error: err instanceof Error ? err.message : String(err),
+        },
+      );
+      return;
+    }
+    // R9-153 — the read is an `await` like any other.
+    if (session !== this.flushSession) return;
+    // Still the payload that waits (a newer edit may have replaced it during
+    // the read: that one is not denied), and explained by this copy.
+    const entry = this.queue.find(
+      q =>
+        q.uid === item.uid &&
+        q.collection === item.collection &&
+        q.id === item.id,
+    );
     if (
-      updatedAtOf(copy) <= denied.at ||
-      overOf(entry) === updatedAtOf(copy) ||
-      this.isOwnCopy(this.uid, collection, id, copy)
+      !copy ||
+      !entry ||
+      updatedAtOf(entry.data) !== updatedAtOf(item.data) ||
+      !this.explainsDenial(entry, copy)
     ) {
       return;
     }
-    this.deniedWaiting.delete(key);
-    this.dropQueuedOlderThan(collection, id, copy);
-    // The rest of the batch. A flush still running (the one the denial
-    // ended, writing the queue) asks again itself: see `flushAgain`.
-    if (this.flushInFlight) this.flushAgain = true;
-    else void this.flush();
+    const found = copy;
+    const change: DocumentChange = {
+      type: 'modified',
+      doc: {id: toDocId(item.id), exists: true, data: () => found},
+    };
+    // As the listener does with a delivery (see `noteArrived`).
+    this.noteArrived(item.uid, item.collection, change);
+    await new Promise<void>(resolve => {
+      this.enqueueSnapshot(item.collection, async () => {
+        try {
+          await this.handleSnapshot(
+            adapter,
+            [change],
+            lookup,
+            session,
+            item.uid,
+          );
+        } finally {
+          resolve();
+        }
+      });
+    });
   }
 
   // ---------- private: sync cursor (quota hardening) ----------
@@ -7362,6 +7492,23 @@ export class SyncEngine {
         // `flush()` (if this flush is still running then and ends on an
         // error, with the next one).
         if (this.awaitsServer(item.collection)) continue;
+        // R9-126 (S230) — the server denied this payload and no delivery
+        // explained it since: ONE read of its doc before this first retry
+        // (see `readDenied`). The entry is skipped meanwhile (`isDue`), and
+        // the rest of the batch goes on. When the read is back the entry is
+        // gone (explained), or due again: a flush is asked for either way,
+        // and that one pushes it, as before.
+        const deniedKey = `${item.uid}\u0000${suppressKey(item.collection, item.id)}`;
+        const denied = this.deniedWaiting.get(deniedKey);
+        if (denied && denied.at === updatedAtOf(item.data) && !denied.read) {
+          denied.read = true;
+          denied.reading = true;
+          void this.readDenied(fn, item, session).finally(() => {
+            denied.reading = false;
+            if (isCurrent()) this.askFlush();
+          });
+          continue;
+        }
         try {
           // R9-193 — see `pushing`. Cleared by `stop()`, or once answered.
           this.pushing = item;
@@ -7375,9 +7522,7 @@ export class SyncEngine {
           this.landed.add(item);
           // R9-126 (S230) — taken: whatever was denied of this doc before
           // waits for no explanation (see `deniedWaiting`).
-          this.deniedWaiting.delete(
-            `${item.uid}\u0000${suppressKey(item.collection, item.id)}`,
-          );
+          this.deniedWaiting.delete(deniedKey);
           // Success — drop this entry, but only if it is STILL the entry we
           // just pushed.
           //
@@ -7497,9 +7642,16 @@ export class SyncEngine {
           // denial takes it out of the queue when it comes (`settleDenied`;
           // with the rejection first, its take-back is that copy, a beat
           // later). Until then it is a failed push like any other, below.
-          const deniedKey = `${item.uid}\u0000${suppressKey(item.collection, item.id)}`;
+          // Its one read (see `readDenied`) is per payload: a second denial
+          // of the same one finds it spent.
           if (isDenied(err)) {
-            this.deniedWaiting.set(deniedKey, {at: updatedAtOf(item.data)});
+            const at = updatedAtOf(item.data);
+            const prev = this.deniedWaiting.get(deniedKey);
+            this.deniedWaiting.set(deniedKey, {
+              at,
+              read: prev?.at === at && prev.read,
+              reading: false,
+            });
           }
           erroredOut = true;
           if (idx >= 0) {
