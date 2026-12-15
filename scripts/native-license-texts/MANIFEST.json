@@ -117,13 +117,6 @@
         "sha256": "ef7a44e93fbae3cd0b2acee3b84b13bf33ec9f0c068449faf3a534af1dc61db6",
         "lines": [2, 3],
         "sourceSha256": "13fd00a152f85890d14f73def3c2abb4ddf0e0760db98c817eabfa4d1cd9f9ac"
-      },
-      {
-        "url": "https://raw.githubusercontent.com/videolan/dav1d/2355eeb8f254a1c34dbb0241be5c70cdf6ed46d1/src/arm/64/mc_dotprod.S",
-        "file": "videolan-dav1d-2355eeb8-src-arm-64-mc_dotprod.S-L2-5.txt",
-        "sha256": "aebcb6349afdc1e31d8b0d4ff50800bb51660d4fc96f568a3a1c62d73bcd2dac",
-        "lines": [2, 5],
-        "sourceSha256": "de2222ec5ed5fdfa1317ce9fbbad31402b77d0ede510d84aa389d4bfa8a0618f"
       }
     ]
   },

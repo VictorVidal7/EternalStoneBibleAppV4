@@ -186,6 +186,8 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
     expect(Object.keys(MANIFEST).filter(k => /x86inc/.test(k))).toEqual([]);
     // dav1d's ARM asm: the BSD-2 of COPYING with other copyright lines; the
     // fewest files whose lines cover the 14 distinct ones of the 40 sources.
+    // S227: not mc_dotprod.S (its 4 lines of 2024): all of it is inside
+    // #if HAVE_DOTPROD, and the ARM .so have no SDOT/UDOT/USDOT (S227-C).
     const D = '(videolan/dav1d 2355eeb8)';
     expect(names('dav1d@1.4.2-15-g2355eeb')).toEqual([
       `COPYING ${D}`,
@@ -195,7 +197,6 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
       `src/arm/32/ipred.S, líneas 2-4 ${D}`,
       `src/arm/64/msac.S, líneas 2-3 ${D}`,
       `src/arm/64/refmvs.S, líneas 2-3 ${D}`,
-      `src/arm/64/mc_dotprod.S, líneas 2-5 ${D}`,
     ]);
     // libjpeg-turbo: LICENSE.md only links the zlib License of the Neon
     // SIMD; its text comes from the header of a Neon source.
