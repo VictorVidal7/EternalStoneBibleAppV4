@@ -51,10 +51,22 @@
  *     no text, and the script says so on the console (the manifest is stale);
  *  5. otherwise nothing: the screen says «sin texto en el paquete».
  *
+ * The C/C++ of third parties compiled INTO the app's `.so` (S226i): each
+ * component of `scripts/native-license-texts/MANIFEST.json` (keyed
+ * `<name>@<version>`: `{name, version, license (SPDX), in: [".so", …],
+ * from: "<artifact and version that brings the .so>", files: [...]}`) is one
+ * more package of the list, with `nativeIn` (the `.so` it is compiled into)
+ * and `nativeFrom`, and its texts in the same `texts`. The texts are the
+ * project's own files, downloaded from raw.githubusercontent.com at the tag
+ * or commit of THAT version, checked by sha256 with the same function as
+ * rule 4. A component whose text could not be downloaded there is listed
+ * with its license and no text (`files: []`). Code of the artifact itself
+ * (fbjni, yoga inside React Native, …) is not repeated: it is already here.
+ *
  * Regenerate after a native dependency changes (an `assembleRelease` first):
  *   node scripts/build-android-licenses.js --fetch
  * Options: --deps <xml> --poms <dir> --gradle-cache <dir> --out <file>
- *          --license-texts <dir> --fetch
+ *          --license-texts <dir> --native-texts <dir> --fetch
  */
 const fs = require('fs');
 const os = require('os');
@@ -461,6 +473,45 @@ function localMavenOwner(coord, repos) {
   return null;
 }
 
+/**
+ * The C/C++ components of the native manifest (S226i), checked: the key is
+ * `<name>@<version>`, `license` and `from` are strings, `in` lists `.so`
+ * files, and `files` is a list (empty when no text was verified). Each file
+ * goes through `manifestTexts` (sha256 or fail).
+ */
+function readNativeComponents(dir) {
+  const manifest = readLicenseManifest(dir);
+  const readFile = file => fs.readFileSync(path.join(dir, file));
+  const str = x => typeof x === 'string' && x.length > 0;
+  return Object.entries(manifest).map(([key, e]) => {
+    const bad = why => new Error(`native-license-texts: ${key}: ${why}`);
+    if (!e || !str(e.name) || !str(e.version))
+      throw bad('needs name and version');
+    if (key !== `${e.name}@${e.version}`)
+      throw bad('the key is not <name>@<version>');
+    if (!str(e.license)) throw bad('needs license (SPDX)');
+    if (!str(e.from))
+      throw bad('needs from (the artifact that brings the .so)');
+    if (
+      !Array.isArray(e.in) ||
+      e.in.length === 0 ||
+      !e.in.every(x => str(x) && x.endsWith('.so'))
+    ) {
+      throw bad('needs in, a list of .so');
+    }
+    if (!Array.isArray(e.files))
+      throw bad('needs files (an empty list when there is no text)');
+    return {
+      name: e.name,
+      version: e.version,
+      license: e.license,
+      texts: manifestTexts(e.name, e.version, manifest, readFile),
+      in: e.in,
+      from: e.from,
+    };
+  });
+}
+
 async function buildAndroidLicenseList(opts) {
   const deps = parseDependencies(fs.readFileSync(opts.deps, 'utf8'));
   const {local} = deps;
@@ -580,6 +631,19 @@ async function buildAndroidLicenseList(opts) {
   });
   if (missing.length > 0)
     throw new Error('cannot list:\n' + missing.join('\n'));
+  // The C/C++ of third parties inside the .so (S226i).
+  const native = opts.nativeTexts ? readNativeComponents(opts.nativeTexts) : [];
+  for (const c of native) {
+    packages.push({
+      name: c.name,
+      version: c.version,
+      license: c.license,
+      licenseTexts: c.texts.map(keep),
+      noticeTexts: [],
+      nativeIn: c.in,
+      nativeFrom: c.from,
+    });
+  }
   if (stale.length > 0) {
     console.warn(
       'android-license-texts/MANIFEST.json has another version of (left without text):\n' +
@@ -595,7 +659,12 @@ async function buildAndroidLicenseList(opts) {
       local.length +
       ') and Expo modules of a local-maven-repo (' +
       fromNpm.length +
-      ') are npm packages already in thirdPartyLicenses.json with the same version, not listed here',
+      ') are npm packages already in thirdPartyLicenses.json with the same version, not listed here' +
+      (native.length > 0
+        ? '; plus ' +
+          native.length +
+          ' C/C++ components compiled into the .so (nativeIn, nativeFrom)'
+        : ''),
     packages,
     texts: sortedTexts,
   };
@@ -612,6 +681,7 @@ function parseArgs(argv) {
     nodeModules: path.join(ROOT, 'node_modules'),
     jsList: path.join(ROOT, 'src/data/thirdPartyLicenses.json'),
     licenseTexts: path.join(ROOT, 'scripts/android-license-texts'),
+    nativeTexts: path.join(ROOT, 'scripts/native-license-texts'),
     out: path.join(ROOT, 'src/data/androidLicenses.json'),
     fetch: false,
   };
@@ -624,6 +694,7 @@ function parseArgs(argv) {
     else if (k === '--out') opts.out = path.resolve(argv[++i]);
     else if (k === '--license-texts')
       opts.licenseTexts = path.resolve(argv[++i]);
+    else if (k === '--native-texts') opts.nativeTexts = path.resolve(argv[++i]);
     else throw new Error('unknown option ' + k);
   }
   return opts;
@@ -654,6 +725,7 @@ module.exports = {
   splitThirdPartyLicenses,
   manifestTexts,
   manifestLabel,
+  readNativeComponents,
   buildAndroidLicenseList,
 };
 

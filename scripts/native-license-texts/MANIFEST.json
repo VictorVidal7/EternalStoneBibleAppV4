@@ -1,0 +1,442 @@
+{
+  "boost-context@1.86.0": {
+    "name": "boost-context",
+    "version": "1.86.0",
+    "license": "BSL-1.0",
+    "in": [
+      "libhermesvm.so"
+    ],
+    "from": "com.facebook.hermes:hermes-android 250829098.0.16",
+    "files": [
+      {
+        "url": "https://raw.githubusercontent.com/facebook/hermes/hermes-v250829098.0.16/external/boost/boost_1_86_0/LICENSE_1_0.txt",
+        "file": "facebook-hermes-hermes-v250829098.0.16-external-boost-boost_1_86_0-LICENSE_1_0.txt",
+        "sha256": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566"
+      }
+    ]
+  },
+  "boost@1.83.0": {
+    "name": "boost",
+    "version": "1.83.0",
+    "license": "BSL-1.0",
+    "in": [
+      "libreactnative.so",
+      "libjsi.so"
+    ],
+    "from": "com.facebook.react:react-android 0.86.2",
+    "files": [
+      {
+        "url": "https://raw.githubusercontent.com/boostorg/boost/boost-1.83.0/LICENSE_1_0.txt",
+        "file": "boostorg-boost-boost-1.83.0-LICENSE_1_0.txt",
+        "sha256": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566"
+      }
+    ]
+  },
+  "crashpad@21a20ef8": {
+    "name": "crashpad",
+    "version": "21a20ef8",
+    "license": "Apache-2.0",
+    "in": [
+      "libcrashlytics-common.so",
+      "libcrashlytics.so"
+    ],
+    "from": "com.google.firebase:firebase-crashlytics-ndk 20.1.0",
+    "files": [
+      {
+        "url": "https://raw.githubusercontent.com/chromium/crashpad/21a20ef8adf3949de8dd65758a16f83aab344b3c/LICENSE",
+        "file": "chromium-crashpad-21a20ef8-LICENSE.txt",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  "dav1d-x86inc@1.4.3": {
+    "name": "dav1d-x86inc",
+    "version": "1.4.3",
+    "license": "ISC",
+    "in": [
+      "libavif_android.so"
+    ],
+    "from": "org.aomedia.avif.android:avif 1.1.1.14d8e3c4",
+    "files": []
+  },
+  "dav1d@1.4.3": {
+    "name": "dav1d",
+    "version": "1.4.3",
+    "license": "BSD-2-Clause",
+    "in": [
+      "libavif_android.so"
+    ],
+    "from": "org.aomedia.avif.android:avif 1.1.1.14d8e3c4",
+    "files": [
+      {
+        "url": "https://raw.githubusercontent.com/videolan/dav1d/1.4.3/COPYING",
+        "file": "videolan-dav1d-1.4.3-COPYING.txt",
+        "sha256": "b327887de263238deaa80c34cdd2ff3e0ba1d35db585ce14a37ce3e74ee389e9"
+      }
+    ]
+  },
+  "divsufsort@1dbc2e09": {
+    "name": "divsufsort",
+    "version": "1dbc2e09",
+    "license": "MIT",
+    "in": [
+      "libzstd-kmp.so"
+    ],
+    "from": "com.squareup.zstd:zstd-kmp-android 0.4.0",
+    "files": []
+  },
+  "double-conversion@1.1.6": {
+    "name": "double-conversion",
+    "version": "1.1.6",
+    "license": "BSD-3-Clause",
+    "in": [
+      "libreactnative.so",
+      "libjsi.so"
+    ],
+    "from": "com.facebook.react:react-android 0.86.2",
+    "files": [
+      {
+        "url": "https://raw.githubusercontent.com/google/double-conversion/v1.1.6/LICENSE",
+        "file": "google-double-conversion-v1.1.6-LICENSE.txt",
+        "sha256": "4af93c12062c58058378de2397dc1c92bbff9ddfb1d583a01c84127557ce97ca"
+      }
+    ]
+  },
+  "dtoa@netlib-2016-01-18": {
+    "name": "dtoa",
+    "version": "netlib-2016-01-18",
+    "license": "dtoa",
+    "in": [
+      "libhermesvm.so"
+    ],
+    "from": "com.facebook.hermes:hermes-android 250829098.0.16",
+    "files": []
+  },
+  "fast_float@8.0.0": {
+    "name": "fast_float",
+    "version": "8.0.0",
+    "license": "Apache-2.0 OR BSL-1.0 OR MIT",
+    "in": [
+      "libreactnative.so",
+      "libjsi.so"
+    ],
+    "from": "com.facebook.react:react-android 0.86.2",
+    "files": [
+      {
+        "url": "https://raw.githubusercontent.com/fastfloat/fast_float/v8.0.0/LICENSE-APACHE",
+        "file": "fastfloat-fast_float-v8.0.0-LICENSE-APACHE.txt",
+        "sha256": "097a889aa954d04e088b790b10a4014d6189561d0a6013935a73ce3d4ddaaf06"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/fastfloat/fast_float/v8.0.0/LICENSE-BOOST",
+        "file": "fastfloat-fast_float-v8.0.0-LICENSE-BOOST.txt",
+        "sha256": "8d8291caf1cee26d23acf3eb67c9f9a2d58f1c681b16a4fbe8cbfb9e3c0b5a9b"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/fastfloat/fast_float/v8.0.0/LICENSE-MIT",
+        "file": "fastfloat-fast_float-v8.0.0-LICENSE-MIT.txt",
+        "sha256": "e562f3f974ced7e69dd1db77b820b36bcf8f30377f1aa105723fba449c53c4e6"
+      }
+    ]
+  },
+  "fmt@12.1.0": {
+    "name": "fmt",
+    "version": "12.1.0",
+    "license": "MIT",
+    "in": [
+      "libreactnative.so",
+      "libjsi.so"
+    ],
+    "from": "com.facebook.react:react-android 0.86.2",
+    "files": [
+      {
+        "url": "https://raw.githubusercontent.com/fmtlib/fmt/12.1.0/LICENSE",
+        "file": "fmtlib-fmt-12.1.0-LICENSE.txt",
+        "sha256": "07580f2a3b35709ce703d523f447b242f6dfec7582a8c0df102c7fa2849375f8"
+      }
+    ]
+  },
+  "folly@2024.11.18.00": {
+    "name": "folly",
+    "version": "2024.11.18.00",
+    "license": "Apache-2.0",
+    "in": [
+      "libreactnative.so",
+      "libjsi.so"
+    ],
+    "from": "com.facebook.react:react-android 0.86.2",
+    "files": [
+      {
+        "url": "https://raw.githubusercontent.com/facebook/folly/v2024.11.18.00/LICENSE",
+        "file": "facebook-folly-v2024.11.18.00-LICENSE.txt",
+        "sha256": "2206c00af7013581ae0d7c8c8a0089f02fab621913daac019b32336bd4d1e1db"
+      }
+    ]
+  },
+  "giflib@5.2.1": {
+    "name": "giflib",
+    "version": "5.2.1",
+    "license": "MIT",
+    "in": [
+      "libgifimage.so"
+    ],
+    "from": "com.facebook.fresco:animated-gif 3.6.0",
+    "files": []
+  },
+  "glog@0.3.5": {
+    "name": "glog",
+    "version": "0.3.5",
+    "license": "BSD-3-Clause",
+    "in": [
+      "libreactnative.so",
+      "libjsi.so"
+    ],
+    "from": "com.facebook.react:react-android 0.86.2",
+    "files": [
+      {
+        "url": "https://raw.githubusercontent.com/google/glog/v0.3.5/COPYING",
+        "file": "google-glog-v0.3.5-COPYING.txt",
+        "sha256": "0fc497129c5c69ff6f22da6933c7e4aaef082fde8437fd57680c2780100772a4"
+      }
+    ]
+  },
+  "hermes-regex@hermes-v250829098.0.16": {
+    "name": "hermes-regex",
+    "version": "hermes-v250829098.0.16",
+    "license": "MIT OR NCSA",
+    "in": [
+      "libhermesvm.so"
+    ],
+    "from": "com.facebook.hermes:hermes-android 250829098.0.16",
+    "files": [
+      {
+        "url": "https://raw.githubusercontent.com/facebook/hermes/hermes-v250829098.0.16/include/hermes/Regex/LICENSE.TXT",
+        "file": "facebook-hermes-hermes-v250829098.0.16-include-hermes-Regex-LICENSE.TXT.txt",
+        "sha256": "c1938c0e9e90639d1e8f5a7f6bebaab83a3642e0ee44295a4c69934686d0bda8"
+      }
+    ]
+  },
+  "icu@60": {
+    "name": "icu",
+    "version": "60",
+    "license": "Unicode-DFS-2016 AND ICU",
+    "in": [
+      "libcrashlytics-common.so"
+    ],
+    "from": "com.google.firebase:firebase-crashlytics-ndk 20.1.0",
+    "files": [
+      {
+        "url": "https://raw.githubusercontent.com/chromium/mini_chromium/7477036e238e54f220bed206f71036db8064dd34/base/third_party/icu/LICENSE",
+        "file": "chromium-mini_chromium-7477036e-base-third_party-icu-LICENSE.txt",
+        "sha256": "5d85142a5609ad177a2d7a2e7cae060b886b8b42f25c5b9803cf0cb5ee04ad2f"
+      }
+    ]
+  },
+  "libc++@d8003a45": {
+    "name": "libc++",
+    "version": "d8003a45",
+    "license": "Apache-2.0 WITH LLVM-exception AND (MIT OR NCSA)",
+    "in": [
+      "libc++_shared.so"
+    ],
+    "from": "com.facebook.fbjni:fbjni 0.7.0 (NDK 27.1.12297006)",
+    "files": [
+      {
+        "url": "https://raw.githubusercontent.com/llvm/llvm-project/d8003a456d14a3deb8054cdaa529ffbf02d9b262/libcxx/LICENSE.TXT",
+        "file": "llvm-llvm-project-d8003a45-libcxx-LICENSE.TXT.txt",
+        "sha256": "539dd7aed86e8a4f12cbdd0e6c50c189c7d74847e4fecc64ce2c6ee3a01da38b"
+      }
+    ]
+  },
+  "libjpeg-turbo@2.1.5.1": {
+    "name": "libjpeg-turbo",
+    "version": "2.1.5.1",
+    "license": "IJG AND BSD-3-Clause AND Zlib",
+    "in": [
+      "libnative-imagetranscoder.so"
+    ],
+    "from": "com.facebook.fresco:nativeimagetranscoder 3.6.0",
+    "files": [
+      {
+        "url": "https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/2.1.5.1/LICENSE.md",
+        "file": "libjpeg-turbo-libjpeg-turbo-2.1.5.1-LICENSE.md.txt",
+        "sha256": "60c756742db3ad1913304e8b13f0e86e22e51adb50cc0b3333c163f7e45ceec1"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/2.1.5.1/README.ijg",
+        "file": "libjpeg-turbo-libjpeg-turbo-2.1.5.1-README.ijg.txt",
+        "sha256": "4b7b9f8c03bb8d60270dfd12684e70ab21e4abfd27e73905cd1a7c4cae6f5cdb"
+      }
+    ]
+  },
+  "libwebp@1.3.2": {
+    "name": "libwebp",
+    "version": "1.3.2",
+    "license": "BSD-3-Clause",
+    "in": [
+      "libstatic-webp.so"
+    ],
+    "from": "com.facebook.fresco:webpsupport 3.6.0",
+    "files": [
+      {
+        "url": "https://raw.githubusercontent.com/webmproject/libwebp/v1.3.2/COPYING",
+        "file": "webmproject-libwebp-v1.3.2-COPYING.txt",
+        "sha256": "5aec868f669e384a22372a4e8a1a6cd7d44c64cd451f960ca69cc170d1e13acf"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/webmproject/libwebp/v1.3.2/PATENTS",
+        "file": "webmproject-libwebp-v1.3.2-PATENTS.txt",
+        "sha256": "cc3273e0694ea5896145e0677699b53471b03ea43021ddc50e7923fbb9f5023c"
+      }
+    ]
+  },
+  "libyuv@464c51a0": {
+    "name": "libyuv",
+    "version": "464c51a0",
+    "license": "BSD-3-Clause",
+    "in": [
+      "libavif_android.so"
+    ],
+    "from": "org.aomedia.avif.android:avif 1.1.1.14d8e3c4",
+    "files": []
+  },
+  "llvh-convertutf@c179d7b0": {
+    "name": "llvh-convertutf",
+    "version": "c179d7b0",
+    "license": "LicenseRef-Unicode-ConvertUTF",
+    "in": [
+      "libhermesvm.so"
+    ],
+    "from": "com.facebook.hermes:hermes-android 250829098.0.16",
+    "files": []
+  },
+  "llvh-md5@c179d7b0": {
+    "name": "llvh-md5",
+    "version": "c179d7b0",
+    "license": "LicenseRef-MD5-Peslyak",
+    "in": [
+      "libhermesvm.so"
+    ],
+    "from": "com.facebook.hermes:hermes-android 250829098.0.16",
+    "files": []
+  },
+  "llvh-regex@c179d7b0": {
+    "name": "llvh-regex",
+    "version": "c179d7b0",
+    "license": "BSD-3-Clause",
+    "in": [
+      "libhermesvm.so"
+    ],
+    "from": "com.facebook.hermes:hermes-android 250829098.0.16",
+    "files": []
+  },
+  "llvh-regstrlcpy@c179d7b0": {
+    "name": "llvh-regstrlcpy",
+    "version": "c179d7b0",
+    "license": "ISC",
+    "in": [
+      "libhermesvm.so"
+    ],
+    "from": "com.facebook.hermes:hermes-android 250829098.0.16",
+    "files": []
+  },
+  "llvh@c179d7b0": {
+    "name": "llvh",
+    "version": "c179d7b0",
+    "license": "Apache-2.0 WITH LLVM-exception AND NCSA",
+    "in": [
+      "libhermesvm.so"
+    ],
+    "from": "com.facebook.hermes:hermes-android 250829098.0.16",
+    "files": [
+      {
+        "url": "https://raw.githubusercontent.com/facebook/hermes/hermes-v250829098.0.16/external/llvh/LICENSE.txt",
+        "file": "facebook-hermes-hermes-v250829098.0.16-external-llvh-LICENSE.txt",
+        "sha256": "8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/facebook/hermes/hermes-v250829098.0.16/external/llvh/include/llvh/Support/LICENSE.TXT",
+        "file": "facebook-hermes-hermes-v250829098.0.16-external-llvh-include-llvh-Support-LICENSE.TXT.txt",
+        "sha256": "a012d664e4e01df52a65b2eeafdfb8aeb856fec0e6c372265d01b0109c3f5e2a"
+      }
+    ]
+  },
+  "lss@ed31caa6": {
+    "name": "lss",
+    "version": "ed31caa6",
+    "license": "BSD-3-Clause",
+    "in": [
+      "libcrashlytics-common.so"
+    ],
+    "from": "com.google.firebase:firebase-crashlytics-ndk 20.1.0",
+    "files": []
+  },
+  "mini_chromium@7477036e": {
+    "name": "mini_chromium",
+    "version": "7477036e",
+    "license": "BSD-3-Clause",
+    "in": [
+      "libcrashlytics-common.so"
+    ],
+    "from": "com.google.firebase:firebase-crashlytics-ndk 20.1.0",
+    "files": [
+      {
+        "url": "https://raw.githubusercontent.com/chromium/mini_chromium/7477036e238e54f220bed206f71036db8064dd34/LICENSE",
+        "file": "chromium-mini_chromium-7477036e-LICENSE.txt",
+        "sha256": "12bbc9942399b4014dac7584f3df08afb966ab92157e21e47e6a05db13c04ae0"
+      }
+    ]
+  },
+  "sqlite@3.50.3": {
+    "name": "sqlite",
+    "version": "3.50.3",
+    "license": "blessing",
+    "in": [
+      "libexpo-sqlite.so"
+    ],
+    "from": "expo-sqlite 57.0.1",
+    "files": []
+  },
+  "threadsafequeue@worklets-0.10.1": {
+    "name": "threadsafequeue",
+    "version": "worklets-0.10.1",
+    "license": "BSD-2-Clause",
+    "in": [
+      "libworklets.so"
+    ],
+    "from": "react-native-worklets 0.10.1",
+    "files": []
+  },
+  "zip@f72dce22": {
+    "name": "zip",
+    "version": "f72dce22",
+    "license": "Unlicense",
+    "in": [
+      "libhermesvm.so"
+    ],
+    "from": "com.facebook.hermes:hermes-android 250829098.0.16",
+    "files": [
+      {
+        "url": "https://raw.githubusercontent.com/facebook/hermes/hermes-v250829098.0.16/external/zip/UNLICENSE",
+        "file": "facebook-hermes-hermes-v250829098.0.16-external-zip-UNLICENSE.txt",
+        "sha256": "6a872e74952f8f332fc8eec087bf08ada61c4ef5cab5266de3a6dfb3e0ee309e"
+      }
+    ]
+  },
+  "zstd@1dbc2e09": {
+    "name": "zstd",
+    "version": "1dbc2e09",
+    "license": "BSD-3-Clause",
+    "in": [
+      "libzstd-kmp.so"
+    ],
+    "from": "com.squareup.zstd:zstd-kmp-android 0.4.0",
+    "files": [
+      {
+        "url": "https://raw.githubusercontent.com/facebook/zstd/1dbc2e09084e843f6c0dcc2d0791610015c50979/LICENSE",
+        "file": "facebook-zstd-1dbc2e09-LICENSE.txt",
+        "sha256": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8"
+      }
+    ]
+  }
+}
