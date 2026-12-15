@@ -7637,6 +7637,36 @@ export class SyncEngine {
           ) {
             continue;
           }
+          // R9-126 (S230) — or the explanation is already on screen: the
+          // take-back came before the rejection, INSIDE the 30 s window, so
+          // it raised the conflict instead of being applied; option C did
+          // not run and the entry still waits. «Theirs» is that copy of the
+          // other device, newer than the denied payload: the entry leaves
+          // now, as `settleDenied` takes it when the copy comes after the
+          // denial. Left to that path, no delivery was left to come: the
+          // entry kept its attempt, its wait and `lastError` until the read
+          // of its first retry (a billed read for a copy already here), and
+          // keepTheirs, finding it queued, pushed «theirs» back over itself.
+          // The same after a restart: the take-back of the `set()` the
+          // previous process left in the SDK raises the conflict, and then
+          // this process's push of the entry is denied.
+          const shown =
+            idx >= 0 && isDenied(err)
+              ? this.conflicts.find(
+                  c => c.collection === item.collection && c.docId === item.id,
+                )
+              : undefined;
+          if (
+            shown &&
+            this.explainsDenial(this.queue[idx], shown.remoteVersion)
+          ) {
+            this.dropQueuedOlderThan(
+              item.collection,
+              item.id,
+              shown.remoteVersion,
+            );
+            continue;
+          }
           // R9-126 (S230) — denied, and still the entry that waits: marked
           // (see `deniedWaiting`), so the copy of the cloud that explains the
           // denial takes it out of the queue when it comes (`settleDenied`;

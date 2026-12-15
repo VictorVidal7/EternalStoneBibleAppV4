@@ -1394,6 +1394,114 @@ describe('R9-126 (S230) — negada, esperando explicacion: la copia mas nueva de
   });
 });
 
+describe('R9-126 (S230) — negada con la explicacion ya en pantalla: el conflicto que levanto el take-back', () => {
+  it('b (el take-back antes que el rechazo): N DENTRO de la ventana levanto el conflicto con W todavia en cola; al llegar el rechazo la entrada sale en el acto, sin `lastError`, sin lectura y sin aviso', async () => {
+    const uid = 'u-b2';
+    const T = Date.now() - 5 * MIN;
+    const tel = await telefono(uid, T);
+    const errores = erroresDe(tel.engine);
+    const g = enVuelo('doc');
+    editar(tel.engine, tel, 'doc', copia('W', T + 60_000));
+    await settle();
+    otro(uid, 'doc', copia('N', T + 70_000));
+    await settle();
+    mockRevertFirst = true;
+    g.soltar();
+    await settle(30);
+    const esperado = {
+      local: 'W',
+      nube: 'N',
+      cola: [],
+      conflictos: ['doc: mio=W suyo=N'],
+      droppedWrites: 0,
+      pendingWrites: 0,
+      lastError: null,
+      lecturas: 0,
+    };
+    expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject(esperado);
+    expect(errores).toEqual([]);
+    await reintentar(tel.engine, 8);
+    expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject(esperado);
+    expect(sets(uid)).toEqual({ok: 0, vieja: 1, otra: 0});
+    tel.engine.stop();
+  });
+
+  it.each([
+    ['keepMine', 'W', {ok: 1, vieja: 1, otra: 0}],
+    ['keepTheirs', 'N', {ok: 0, vieja: 1, otra: 0}],
+  ] as const)(
+    'b (el take-back antes que el rechazo) + %s: queda %s aqui y en la nube',
+    async (eleccion, queda, subidas) => {
+      const r = await wEnVueloYN({
+        uid: `u-b2-${eleccion}`,
+        dN: 10,
+        primeroTakeBack: true,
+      });
+      await r.engine.resolveConflict('test__doc', eleccion);
+      await settle(30);
+      await reintentar(r.engine, 2);
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+        local: queda,
+        nube: queda,
+        cola: [],
+        conflictos: [],
+        droppedWrites: 0,
+        lastError: null,
+      });
+      expect(sets(r.uid)).toEqual(subidas);
+      r.engine.stop();
+    },
+  );
+
+  it.each(ORDENES)(
+    'reinicio con N DENTRO de la ventana: el take-back del `set()` del proceso anterior levanta el conflicto; el push de este proceso se niega (%s) y la entrada sale, sin aviso',
+    async (_orden, primeroTakeBack) => {
+      const uid = `u-r2-${primeroTakeBack}`;
+      const T = Date.now() - 5 * MIN;
+      const tel = await telefono(uid, T);
+      const g = enVuelo('doc');
+      editar(tel.engine, tel, 'doc', copia('W', T + 60_000));
+      await settle();
+      otro(uid, 'doc', copia('N', T + 70_000));
+      await settle();
+      tel.engine.stop();
+      await settle();
+      // El proceso nuevo: su cola espera al servidor (R9-126 (1)).
+      mockAttachFromCache = true;
+      const otra = new SyncEngine();
+      otra.register(tel.adapter);
+      await otra.start(uid);
+      await settle();
+      expect(foto(otra, tel, uid, 'doc', T)).toMatchObject({
+        cola: [{id: 'doc', v: 'W', attempts: 0}],
+        conflictos: [],
+        sets: ['doc@60:en-vuelo'],
+      });
+      const errores = erroresDe(otra);
+      // El take-back del `set()` anterior es la primera entrega del servidor
+      // en este proceso: levanta el conflicto y suelta la cola, y el push de
+      // este proceso sale en seguida y se niega.
+      mockRevertFirst = primeroTakeBack;
+      g.soltar();
+      await settle(30);
+      await reintentar(otra, 8);
+      expect(foto(otra, tel, uid, 'doc', T)).toMatchObject({
+        local: 'W',
+        nube: 'N',
+        cola: [],
+        conflictos: ['doc: mio=W suyo=N'],
+        droppedWrites: 0,
+        lastError: null,
+        lecturas: 0,
+      });
+      expect(errores).toEqual([]);
+      // El `set()` del proceso anterior y el de este: ninguno mas.
+      expect(sets(uid)).toEqual({ok: 0, vieja: 2, otra: 0});
+      otra.stop();
+    },
+  );
+});
+
 /** d2: W y N bajo el piso (W < N < piso), con el listener VIVO: ni el eco
  *  ni el take-back llegan, y nada entrega N. */
 async function wYNBajoElPiso(uid: string) {
