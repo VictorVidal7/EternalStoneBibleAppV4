@@ -4196,11 +4196,11 @@
     },
     {
       "name": "cpufeatures",
-      "version": "ndk-r27b",
+      "version": "ndk-r27",
       "license": "BSD-2-Clause",
       "licenseTexts": [
         {
-          "file": "sources/android/cpufeatures/cpu-features.c, líneas 1-27 (platform/ndk 0bc34bb2)",
+          "file": "sources/android/cpufeatures/cpu-features.c, líneas 1-27 (platform/ndk 9652d012)",
           "hash": "6b78feaa023a"
         }
       ],
