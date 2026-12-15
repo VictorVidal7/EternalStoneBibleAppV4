@@ -40,6 +40,7 @@ import {
 } from './firestore';
 import {getNetInfo, isStateOnline} from './netinfo';
 import {deepNullifyUndefined} from './sanitize';
+import {nextUpdatedAt} from './timeUtils';
 import {
   HELD_WRITES_ACCOUNT,
   LOCAL_STORE_OWNER_KEY,
@@ -187,12 +188,24 @@ function writeEntity(data: object): SyncEntity<object> {
   };
 }
 
-/** What `queueDelete` and a `deleted` entry of `queueWrites` queue. */
-function tombstoneEntity(lastKnownData?: object): SyncEntity<object> {
+/**
+ * What `queueDelete` and a `deleted` entry of `queueWrites` queue.
+ *
+ * R9-126 (S230) — `stamp`: the tombstone's `updatedAt`, when its caller
+ * knows the clock of the copy the delete replaces (`queueDelete`, see
+ * there). Without one it is this device's clock, as it always was: the
+ * `deleted` entries of a batch (`queueWrites`, `queueRestored`: the old ids
+ * a fold of the notes replaced) name no copy. `deletedAt` is the time of the
+ * delete, not a clock to compare: always this device's.
+ */
+function tombstoneEntity(
+  lastKnownData?: object,
+  stamp?: number,
+): SyncEntity<object> {
   const base = (lastKnownData as Record<string, unknown> | undefined) ?? {};
   return {
     ...base,
-    updatedAt: Date.now(),
+    updatedAt: stamp ?? Date.now(),
     deleted: true,
     deletedAt: Date.now(),
   };
@@ -2070,7 +2083,87 @@ export class SyncEngine {
    */
   queueDelete(collection: string, id: string, lastKnownData?: object): void {
     if (this.isSuppressed(collection, id)) return;
-    this.enqueue(collection, id, tombstoneEntity(lastKnownData));
+    // R9-126 (S230) — a delete the user makes NOW comes after the copy it
+    // removes, and its clock has to say so (`nextUpdatedAt`): this device's,
+    // unless the newest clock known of the doc is not behind it (the other
+    // device's clock runs ahead). Stamped with `Date.now()` alone, the
+    // tombstone was older than that copy: the other device ignored it, and
+    // with LWW in the rules the server denies it, the copy comes back as
+    // the explanation (`settleDenied`), and the doc the user deleted is
+    // there again, here and everywhere.
+    this.enqueue(
+      collection,
+      id,
+      tombstoneEntity(
+        lastKnownData,
+        nextUpdatedAt(this.newestClockOf(collection, id, lastKnownData)),
+      ),
+    );
+  }
+
+  /**
+   * R9-126 (S230) — the newest clock this engine knows of the doc, for the
+   * stamp of something the user does to it now (`queueDelete`,
+   * `resolveConflict`); 0 when it knows none.
+   *
+   * Not `lastKnownData` alone: what a caller passes is the copy its screen
+   * held, which can be older than the row (a copy of the cloud applied with
+   * the screen open) or missing. So also everything the engine holds of the
+   * doc: the clock of the row when the write was announced (`intend`, read
+   * from the local store right before every delete), the copy of the other
+   * device applied here (`theirsApplied`), what waits in the queue or for
+   * the owner (with `over` and `own`), what the server took last
+   * (`recentAcked`, `ownStamps`), and both sides of its conflict, if one
+   * waits: the delete lands over «theirs» whichever clock runs ahead, as it
+   * did with this device's ahead, and the conflict stays for the user.
+   */
+  private newestClockOf(
+    collection: string,
+    id: string,
+    lastKnownData?: object,
+  ): number {
+    const key = suppressKey(collection, id);
+    const clocks = [updatedAtOf(lastKnownData ?? {})];
+    // With no session, the account the write will be queued for, if it is
+    // known by now (see `loadStoreOwner`).
+    const uid = this.uid ?? this.storeOwner ?? null;
+    if (uid !== null) {
+      const before = this.intents.get(uid, collection, id)?.before;
+      if (typeof before === 'number') clocks.push(before);
+      const queued = this.queue.find(
+        q => q.uid === uid && q.collection === collection && q.id === id,
+      );
+      if (queued) {
+        clocks.push(
+          updatedAtOf(queued.data),
+          overOf(queued) ?? 0,
+          ...ownOf(queued),
+        );
+      }
+      for (const w of this.waitingWrites) {
+        if (w.uid === uid && w.collection === collection && w.id === id) {
+          clocks.push(updatedAtOf(w.data));
+        }
+      }
+      clocks.push(...(this.recentAcked.get(`${uid}\u0000${key}`) ?? []));
+    }
+    // The session's own (cleared, or another account's, with no session).
+    if (this.uid !== null) {
+      clocks.push(this.theirsApplied.get(key) ?? 0);
+      if (this.ownStampsUid.get(collection) === this.uid) {
+        clocks.push(...(this.ownStamps.get(collection)?.get(id) ?? []));
+      }
+      const conflict = this.conflicts.find(
+        c => c.collection === collection && c.docId === id,
+      );
+      if (conflict) {
+        clocks.push(
+          updatedAtOf(conflict.localVersion),
+          updatedAtOf(conflict.remoteVersion),
+        );
+      }
+    }
+    return Math.max(...clocks);
   }
 
   /**

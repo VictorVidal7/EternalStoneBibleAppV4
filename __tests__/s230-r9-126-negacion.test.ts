@@ -1930,3 +1930,149 @@ describe('R9-126 (S230) — un error SIN `code` sigue por el camino de antes (R9
     tel.engine.stop();
   });
 });
+
+/** El reloj de un doc, aqui o en la nube. */
+const reloj = (d: unknown): number | null => {
+  const v = (d as Data | undefined | null)?.updatedAt;
+  return typeof v === 'number' ? v : null;
+};
+
+/** Un telefono que ya aplico Nfut, la copia del otro con el reloj 10 min
+ *  ADELANTADO. `FUT`: ese reloj. */
+async function telefonoConNfut(uid: string) {
+  const T = Date.now();
+  const tel = await telefono(uid, T - 5 * MIN);
+  const FUT = T + 10 * MIN;
+  otro(uid, 'doc', copia('Nfut', FUT));
+  await settle(30);
+  expect(ver(tel.localStore.get('doc'))).toBe('Nfut');
+  return {...tel, T, FUT, uid};
+}
+
+describe('R9-126 (S230) — el sello de la lapida de un borrado hecho ahora', () => {
+  it('sobre una copia del otro con el reloj +10 min: la lapida lleva un reloj MAYOR que el de la copia, sube, y el doc no vuelve', async () => {
+    const r = await telefonoConNfut('u-s-lap');
+    const last = r.localStore.get('doc');
+    r.localStore.delete('doc');
+    r.engine.queueDelete('test', 'doc', last);
+    await settle(30);
+    await reintentar(r.engine, 2);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: null,
+      nube: 'LAPIDA(Nfut)',
+      cola: [],
+      conflictos: [],
+      droppedWrites: 0,
+      lastError: null,
+    });
+    expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
+    expect(sets(r.uid)).toEqual({ok: 1, vieja: 0, otra: 0});
+    r.engine.stop();
+  });
+
+  it.each([
+    ['viejo (la copia que tenia la pantalla)', true],
+    ['ausente', false],
+  ] as const)(
+    'con el `lastKnown` %s y la copia del otro aplicada en esta sesion: el reloj base sale de la marca del motor, no del llamador',
+    async (_caso, conViejo) => {
+      const r = await telefonoConNfut(`u-s-lap-marca-${conViejo}`);
+      r.localStore.delete('doc');
+      r.engine.queueDelete(
+        'test',
+        'doc',
+        conViejo ? copia('C0', r.T - MIN) : undefined,
+      );
+      await settle(30);
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+        local: null,
+        cola: [],
+        droppedWrites: 0,
+      });
+      expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
+      expect((coll(r.uid).__cloud('doc') as Data).deleted).toBe(true);
+      expect(sets(r.uid)).toEqual({ok: 1, vieja: 0, otra: 0});
+      r.engine.stop();
+    },
+  );
+
+  it.each([
+    ['viejo', true],
+    ['ausente', false],
+  ] as const)(
+    'con el `lastKnown` %s y la fila local con el reloj +10 min de un proceso anterior (el motor no tiene marca del doc): el reloj base sale de la intencion (`intend`), que leyo la fila',
+    async (_caso, conViejo) => {
+      const uid = `u-s-lap-intend-${conViejo}`;
+      const T = Date.now();
+      const FUT = T + 10 * MIN;
+      // La nube y la fila local ya tienen Nfut: nada que aplicar al
+      // enganchar (el mismo reloj), y ninguna marca en esta sesion.
+      otro(uid, 'doc', copia('Nfut', FUT));
+      const f0 = makeAdapter({getMaterialFields: () => ['value']});
+      f0.localStore.set(
+        'doc',
+        copia('Nfut', FUT) as unknown as SyncEntity<TestEntity>,
+      );
+      const tel = await telefono(uid, T - 5 * MIN, f0);
+      expect(tel.remoteUpsertCalls).toEqual([]);
+      // Como los llamadores: la intencion antes de borrar la fila.
+      await tel.engine.intend('test', 'doc', true);
+      tel.localStore.delete('doc');
+      tel.engine.queueDelete(
+        'test',
+        'doc',
+        conViejo ? copia('C0', T - MIN) : undefined,
+      );
+      await settle(30);
+      expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+        local: null,
+        cola: [],
+        droppedWrites: 0,
+      });
+      expect(reloj(coll(uid).__cloud('doc'))).toBe(FUT + 1);
+      expect((coll(uid).__cloud('doc') as Data).deleted).toBe(true);
+      expect(sets(uid)).toEqual({ok: 1, vieja: 0, otra: 0});
+      tel.engine.stop();
+    },
+  );
+
+  it('con un reinicio en el medio: la lapida espera sin red con su reloj; al volver, la copia +10 min llega otra vez y NO revive el doc; la lapida sube', async () => {
+    const r = await telefonoConNfut('u-s-lap-reinicio');
+    r.engine.__setOnlineForTests(false);
+    const last = r.localStore.get('doc');
+    r.localStore.delete('doc');
+    r.engine.queueDelete('test', 'doc', last);
+    await settle();
+    expect(
+      r.engine.__getQueueForTests().map(q => reloj(q.data) === r.FUT + 1),
+    ).toEqual([true]);
+    r.engine.stop();
+    await settle();
+    const otra = new SyncEngine();
+    otra.register(r.adapter);
+    await otra.start(r.uid);
+    await settle(30);
+    expect(foto(otra, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: null,
+      nube: 'LAPIDA(Nfut)',
+      cola: [],
+      droppedWrites: 0,
+    });
+    expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
+    otra.stop();
+  });
+
+  it('una lapida de lote (`queueWrites`, el pliegue de notas: `data: {}`) no nombra ninguna copia: lleva el reloj de ahora, como antes', async () => {
+    const r = await telefonoConNfut('u-s-lap-lote');
+    r.engine.__setOnlineForTests(false);
+    const antes = Date.now();
+    r.engine.queueWrites([
+      {collection: 'test', id: 'id-viejo', data: {}, deleted: true},
+    ]);
+    await settle();
+    const t = reloj(r.engine.__getQueueForTests()[0].data) as number;
+    expect(t).toBeGreaterThanOrEqual(antes);
+    expect(t).toBeLessThanOrEqual(Date.now());
+    r.engine.stop();
+  });
+});
