@@ -218,14 +218,21 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
       'libcrashlytics-common.so',
       'libcrashlytics-handler.so',
       'libcrashlytics.so',
+      'libavif_android.so',
     ]);
     // libavif_android.so links it statically too (no NEEDED, libc++abi
-    // inside) but was built with NDK r25c (clang-r450784d1, llvm-project
-    // 4c603efb), another libc++: its own entry, LICENSE.TXT at that commit.
-    expect(entry('libc++@4c603efb').in).toEqual(['libavif_android.so']);
-    expect(names('libc++@4c603efb')).toEqual([
-      'libcxx/LICENSE.TXT (llvm/llvm-project 4c603efb)',
-    ]);
+    // inside). S227-C: its .note.android.ident says NDK r27 (12077973), not
+    // r25c, so it is this libc++, not the one of llvm-project 4c603efb.
+    expect(entry('libc++@d8003a45').from).toContain(
+      'org.aomedia.avif.android:avif 1.1.1.14d8e3c4 (static, NDK r27',
+    );
+    expect(MANIFEST['libc++@4c603efb']).toBeUndefined();
+    // Nor cpufeatures (the same libavif_android.so): no from says r25c.
+    expect(
+      Object.entries(MANIFEST)
+        .filter(([, e]) => /r25c/.test(e.from))
+        .map(([k, e]) => [k, e.from]),
+    ).toEqual([]);
   });
 
   it('gives the generator one text per file, checked', () => {
