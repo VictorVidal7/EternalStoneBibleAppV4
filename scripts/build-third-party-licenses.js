@@ -117,7 +117,10 @@ function hashText(text) {
  * `p/<project>/code/ci/<ref>/tree/<file>` one (S226n2); else the URL's last
  * path segment and host. With `lines` (`[first, last]`, a cut of the file,
  * S226n2) the file name is followed by `, líneas first-last`:
- * `dtoa.c, líneas 1-18 (facebook/hermes hermes-v250829098.0.16)`.
+ * `external/dtoa/dtoa.c, líneas 1-18 (facebook/hermes hermes-v250829098.0.16)`.
+ * A file below the repo root keeps its path (S226n2: icu's
+ * `base/third_party/icu/LICENSE` and mini_chromium's `LICENSE` would
+ * otherwise read the same, and the screen keys the texts by this label).
  */
 function manifestLabel(url, lines) {
   const short = ref => (/^[0-9a-f]{40}$/.test(ref) ? ref.slice(0, 8) : ref);
@@ -135,13 +138,13 @@ function manifestLabel(url, lines) {
       ? u.pathname.match(/^\/p\/([^/]+)\/code\/ci\/([^/]+)\/tree\/(.+)$/)
       : null;
   if (gh) {
-    file = gh[4].split('/').pop();
+    file = gh[4];
     where = `${gh[1]}/${gh[2]} ${short(gh[3])}`;
   } else if (gs) {
-    file = gs[3].split('/').pop();
+    file = gs[3];
     where = `${gs[1]} ${short(gs[2])}`;
   } else if (sf) {
-    file = sf[3].split('/').pop();
+    file = sf[3];
     where = `${sf[1]} ${short(sf[2])}`;
   }
   const cut = lines ? `, líneas ${lines[0]}-${lines[1]}` : '';

@@ -124,27 +124,29 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
       expect([k, e.files.length > 0]).toEqual([k, true]);
     const H = 'facebook/hermes hermes-v250829098.0.16';
     expect(names('dtoa@netlib-2016-01-18')).toEqual([
-      `dtoa.c, líneas 1-18 (${H})`,
-      `g_fmt.c, líneas 1-18 (${H})`,
+      `external/dtoa/dtoa.c, líneas 1-18 (${H})`,
+      `external/dtoa/g_fmt.c, líneas 1-18 (${H})`,
     ]);
     expect(names('llvh-convertutf@c179d7b0')).toEqual([
-      `ConvertUTF.cpp, líneas 9-29 (${H})`,
+      `external/llvh/lib/Support/ConvertUTF.cpp, líneas 9-29 (${H})`,
     ]);
-    expect(names('llvh-md5@c179d7b0')).toEqual([`MD5.cpp, líneas 1-38 (${H})`]);
+    expect(names('llvh-md5@c179d7b0')).toEqual([
+      `external/llvh/lib/Support/MD5.cpp, líneas 1-38 (${H})`,
+    ]);
     expect(names('llvh-regex@c179d7b0')).toEqual([
-      `regcomp.c, líneas 1-36 (${H})`,
+      `external/llvh/lib/Support/regcomp.c, líneas 1-36 (${H})`,
     ]);
     expect(names('llvh-regstrlcpy@c179d7b0')).toEqual([
-      `regstrlcpy.c, líneas 1-17 (${H})`,
+      `external/llvh/lib/Support/regstrlcpy.c, líneas 1-17 (${H})`,
     ]);
     expect(names('divsufsort@1dbc2e09')).toEqual([
-      'divsufsort.c, líneas 1-25 (facebook/zstd 1dbc2e09)',
+      'lib/dictBuilder/divsufsort.c, líneas 1-25 (facebook/zstd 1dbc2e09)',
     ]);
     expect(names('threadsafequeue@worklets-0.10.1')).toEqual([
-      'ThreadSafeQueue.h, líneas 10-14 (software-mansion/react-native-reanimated worklets-0.10.1)',
+      'packages/react-native-worklets/Common/cpp/worklets/Tools/ThreadSafeQueue.h, líneas 10-14 (software-mansion/react-native-reanimated worklets-0.10.1)',
     ]);
     expect(names('sqlite@3.50.3')).toEqual([
-      'sqlite.h.in, líneas 1-10 (sqlite/sqlite version-3.50.3)',
+      'src/sqlite.h.in, líneas 1-10 (sqlite/sqlite version-3.50.3)',
     ]);
     expect(MANIFEST['sqlite@3.50.3'].license).toBe('blessing');
     expect(names('giflib@5.2.1')).toEqual([
@@ -170,14 +172,14 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
       'COPYING (videolan/dav1d 2355eeb8)',
     ]);
     expect(names('dav1d-x86inc@1.4.2-15-g2355eeb')).toEqual([
-      'x86inc.asm, líneas 1-22 (videolan/dav1d 2355eeb8)',
+      'src/ext/x86/x86inc.asm, líneas 1-22 (videolan/dav1d 2355eeb8)',
     ]);
     const cpu = MANIFEST['cpufeatures@ndk-r27b'];
     expect(cpu.license).toBe('BSD-2-Clause AND Apache-2.0');
     expect(cpu.in).toEqual(['libavif_android.so', 'libstatic-webp.so']);
     expect(names('cpufeatures@ndk-r27b')).toEqual([
-      'cpu-features.c, líneas 1-27 (platform/ndk 0bc34bb2)',
-      'NOTICE (platform/ndk 0bc34bb2)',
+      'sources/android/cpufeatures/cpu-features.c, líneas 1-27 (platform/ndk 0bc34bb2)',
+      'sources/android/cpufeatures/NOTICE (platform/ndk 0bc34bb2)',
     ]);
     // The zlib part (the Neon SIMD of the ARM builds) is in LICENSE.md.
     expect(MANIFEST['libjpeg-turbo@2.1.5.1'].license).toMatch(/\bZlib\b/);

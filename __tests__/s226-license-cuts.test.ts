@@ -57,7 +57,7 @@ describe('R9-554 (S226n2) — a manifest file that is a cut of a source', () => 
     );
     expect(t).toEqual([
       {
-        file: 'x.c, líneas 2-4 (owner/clib 01234567)',
+        file: 'src/x.c, líneas 2-4 (owner/clib 01234567)',
         text: '* Copyright (c) 1998 Someone\n *\n * Permission granted.',
       },
     ]);
@@ -110,7 +110,7 @@ describe('R9-554 (S226n2) — a manifest file that is a cut of a source', () => 
   });
 
   it('keeps a file without lines as before', () => {
-    expect(manifestLabel(URL_C)).toBe('x.c (owner/clib 01234567)');
+    expect(manifestLabel(URL_C)).toBe('src/x.c (owner/clib 01234567)');
   });
 });
 
@@ -126,7 +126,9 @@ describe('R9-554 (S226n2) — labels for googlesource and sourceforge', () => {
         'https://android.googlesource.com/platform/ndk/+/0bc34bb24c55108cb127dd2a3cafc59cfbc524b9/sources/android/cpufeatures/cpu-features.c?format=TEXT',
         [1, 27],
       ),
-    ).toBe('cpu-features.c, líneas 1-27 (platform/ndk 0bc34bb2)');
+    ).toBe(
+      'sources/android/cpufeatures/cpu-features.c, líneas 1-27 (platform/ndk 0bc34bb2)',
+    );
     expect(
       manifestLabel(
         'https://sourceforge.net/p/giflib/code/ci/5.2.1/tree/COPYING?format=raw',
@@ -135,5 +137,57 @@ describe('R9-554 (S226n2) — labels for googlesource and sourceforge', () => {
     expect(manifestLabel('https://www.example.org/a/copyright.html')).toBe(
       'copyright.html (www.example.org)',
     );
+  });
+});
+
+describe('R9-554 (S226n2) — a label below the repo root keeps its path', () => {
+  const DIRS = [
+    'native-license-texts',
+    'npm-license-texts',
+    'android-license-texts',
+  ];
+  type F = {url: string; lines?: [number, number]};
+  const {
+    manifestFiles: filesOf,
+  } = require('../scripts/build-third-party-licenses');
+  const manifest = (d: string) =>
+    JSON.parse(
+      require('fs').readFileSync(
+        require('path').join(__dirname, '../scripts', d, 'MANIFEST.json'),
+        'utf8',
+      ),
+    ) as Record<string, Record<string, unknown>>;
+
+  it('tells icu from mini_chromium, and hermes-regex from llvh', () => {
+    expect(
+      manifestLabel(
+        'https://raw.githubusercontent.com/chromium/mini_chromium/7477036e238e54f220bed206f71036db8064dd34/base/third_party/icu/LICENSE',
+      ),
+    ).toBe('base/third_party/icu/LICENSE (chromium/mini_chromium 7477036e)');
+    const n = manifest('native-license-texts');
+    const labels = (k: string) =>
+      (filesOf(k, n[k]) as F[]).map(f => manifestLabel(f.url, f.lines));
+    expect(labels('icu@60')).not.toEqual(labels('mini_chromium@7477036e'));
+    expect(labels('hermes-regex@hermes-v250829098.0.16')).toEqual([
+      'include/hermes/Regex/LICENSE.TXT (facebook/hermes hermes-v250829098.0.16)',
+    ]);
+    expect(labels('llvh@c179d7b0')[1]).toBe(
+      'external/llvh/include/llvh/Support/LICENSE.TXT (facebook/hermes hermes-v250829098.0.16)',
+    );
+  });
+
+  it('gives no entry of any manifest two equal labels, and keeps the root ones as they were', () => {
+    const all = new Map<string, string>();
+    for (const d of DIRS) {
+      for (const [k, e] of Object.entries(manifest(d))) {
+        const ls = (filesOf(k, e) as F[]).map(f =>
+          manifestLabel(f.url, f.lines),
+        );
+        expect([d, k, new Set(ls).size]).toEqual([d, k, ls.length]);
+        ls.forEach(l => all.set(l, k));
+      }
+    }
+    // A root file: just its name, as before S226n2.
+    expect(all.get('LICENSE (facebook/zstd 1dbc2e09)')).toBe('zstd@1dbc2e09');
   });
 });
