@@ -365,15 +365,16 @@ describe.each([
 });
 
 /**
- * What the app does that the DRAFT would refuse: a doc the cloud already holds
- * over a cap (written under the live rules, before the draft is published).
- * With `{merge: true}` the rules see the MERGED doc, so no push to it passes,
- * not even a bare tombstone: the queue retries and drops it after 8 tries
- * (R9-33). Only a plain `delete()` (account deletion) clears it. And a long
- * note (> 200 000 characters: the UI has no maxLength) is refused from the
- * start.
+ * A doc the cloud already holds over a cap (written under the live rules,
+ * before the draft is published). With `{merge: true}` the rules see the
+ * MERGED doc, so the over-cap field is in every push to it. Since 2d976f31 a
+ * cap looks only at what the write CHANGES (`kept` in the draft): the
+ * tombstone and an edit of another field pass; growing the field does not
+ * (rules-tests/kept.rules.test.ts, field by field). What the draft still
+ * refuses of the app: a long note (> 200 000 characters: the UI has no
+ * maxLength) from the start.
  */
-describe('what the draft refuses of the app (a doc over a cap)', () => {
+describe('a doc over a cap, with the draft', () => {
   let live: RulesTestEnvironment;
   let draft: RulesTestEnvironment;
   const path = `users/${UID}/notes/note_1`;
@@ -401,24 +402,35 @@ describe('what the draft refuses of the app (a doc over a cap)', () => {
     await assertFails(ctx(draft).doc(path).set(big, {merge: true}));
   });
 
-  it('a legacy note over the cap: no tombstone passes, an edit that shortens it does', async () => {
+  // Until 2d976f31 this test said "no tombstone passes" and asserted
+  // assertFails for both tombstones on the draft: the merged doc kept the
+  // 250 000 characters, and the cap looked at the whole doc. That was the
+  // defect (the delete never reached the other devices; the queue dropped it
+  // after 8 tries). With `kept` the cap looks only at what the write changes,
+  // so both tombstones pass now, ON PURPOSE.
+  it('a legacy note over the cap: both tombstones pass, and an edit that shortens it', async () => {
     const legacy = written({...note, note: 'x'.repeat(250_000)}, NOW - DAY);
-    for (const env of [live, draft]) await seed(env, {[path]: legacy});
     const bare = tombstone(undefined);
     const edit = written({...note, note: 'corta'}, NOW + 10);
-    await assertSucceeds(ctx(live).doc(path).set(bare, {merge: true}));
-    await seed(live, {[path]: legacy});
-    await assertSucceeds(ctx(live).doc(path).set(edit, {merge: true}));
-    // The draft: the merged doc keeps the 250 000 characters in the bare
-    // tombstone; the edit replaces `note`, so it passes.
-    await assertFails(ctx(draft).doc(path).set(bare, {merge: true}));
-    // queueDelete sends the local copy, which carries the same note.
-    await assertFails(
-      ctx(draft).doc(path).set(tombstone(legacy), {merge: true}),
-    );
-    await assertSucceeds(ctx(draft).doc(path).set(edit, {merge: true}));
-    // A plain delete (deleteAccountData) still clears it.
-    await seed(draft, {[path]: legacy});
-    await assertSucceeds(ctx(draft).doc(path).delete());
+    // Each push on its own copy of the legacy doc: a passing tombstone moves
+    // the cloud's clock past the edit's.
+    for (const env of [live, draft]) {
+      // The intent path and the notes fold: no copy, the merged doc keeps
+      // the 250 000 characters unchanged.
+      await seed(env, {[path]: legacy});
+      await assertSucceeds(ctx(env).doc(path).set(bare, {merge: true}));
+      // queueDelete sends the local copy, which carries the same note.
+      await seed(env, {[path]: legacy});
+      await assertSucceeds(
+        ctx(env).doc(path).set(tombstone(legacy), {merge: true}),
+      );
+      expect((await stored(env, path))?.deleted).toBe(true);
+      // The edit replaces `note` with one inside the cap.
+      await seed(env, {[path]: legacy});
+      await assertSucceeds(ctx(env).doc(path).set(edit, {merge: true}));
+      // A plain delete (deleteAccountData) clears it too.
+      await seed(env, {[path]: legacy});
+      await assertSucceeds(ctx(env).doc(path).delete());
+    }
   });
 });
