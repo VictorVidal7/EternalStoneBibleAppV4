@@ -26,6 +26,7 @@ const {
   buildAndroidLicenseList,
   readNativeComponents,
   manifestLabel,
+  nativeFromMissing,
 } = require('../scripts/build-android-licenses');
 
 type Ref = {file: string; hash: string};
@@ -421,5 +422,67 @@ describe('R9-554 (S226i) — the generator adds the C/C++ of the .so', () => {
       ]).toEqual([e.name, e.in, e.from, e.files.length]);
     }
     expect(list.packages).toHaveLength(1 + Object.keys(MANIFEST).length);
+  });
+});
+
+describe('R9-554 (S226n2) — a native component whose from left the build', () => {
+  it('finds the artifact and version of each part of from, Maven or npm', () => {
+    const maven = new Set(['a.b:lib:1.0', 'c.d:other:2.0']);
+    const npm = new Set(['expo-sqlite@57.0.1']);
+    expect(nativeFromMissing('a.b:lib 1.0', maven, npm)).toEqual([]);
+    expect(
+      nativeFromMissing(
+        'a.b:lib 1.0 (NDK 27.1.12297006); c.d:other 2.0 (static); expo-sqlite 57.0.1',
+        maven,
+        npm,
+      ),
+    ).toEqual([]);
+    expect(
+      nativeFromMissing(
+        'a.b:lib 1.1; c.d:other 2.0 (static); expo-sqlite 58.0.0; nothing',
+        maven,
+        npm,
+      ),
+    ).toEqual(['a.b:lib 1.1', 'expo-sqlite 58.0.0', 'nothing']);
+  });
+
+  it('the generator warns, and still lists the component', async () => {
+    // jest.setup.js already spies console.warn (spyOn returns that spy):
+    // count the calls made here, and leave its implementation alone.
+    const warn = jest.spyOn(console, 'warn');
+    const ours = (from: number) => warn.mock.calls.slice(from).map(c => c[0]);
+    let n = warn.mock.calls.length;
+    const ok = await run(COMPONENTS);
+    expect(ours(n)).toEqual([]);
+    n = warn.mock.calls.length;
+    const list = await run({
+      'clib@2.1': {...COMPONENTS['clib@2.1'], from: 'a.b:lib 0.9 (static)'},
+    });
+    expect(ours(n)).toEqual([
+      'native-license-texts/MANIFEST.json: from (artifact and version) not in this build, the component may be stale:\n' +
+        'clib@2.1: a.b:lib 0.9 (static)',
+    ]);
+    expect(list.packages.map(x => x.name)).toEqual(
+      ok.packages.map(x => x.name).filter(x => x !== 'nolib'),
+    );
+  });
+
+  it('the committed manifest names artifacts of the committed lists', () => {
+    const read = (f: string) =>
+      JSON.parse(
+        fs.readFileSync(path.join(__dirname, '../src/data', f), 'utf8'),
+      ) as {packages: Pkg[]};
+    const maven = new Set(
+      read('androidLicenses.json')
+        .packages.filter(x => !x.nativeIn)
+        .map(x => `${x.name}:${x.version}`),
+    );
+    const npm = new Set(
+      read('thirdPartyLicenses.json').packages.map(
+        x => `${x.name}@${x.version}`,
+      ),
+    );
+    for (const [k, e] of Object.entries(MANIFEST))
+      expect([k, nativeFromMissing(e.from, maven, npm)]).toEqual([k, []]);
   });
 });

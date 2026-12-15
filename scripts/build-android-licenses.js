@@ -512,6 +512,28 @@ function readNativeComponents(dir) {
   });
 }
 
+/**
+ * The parts of a native component's `from` that the build no longer has
+ * (S226n2). `from` is one or more `<artifact> <version>[ (note)]` joined
+ * by `; `; a Maven artifact (`group:name`) must be in `maven` (the
+ * `group:name:version` of the resolved graph) and an npm package in
+ * `npm` (`name@version` of the JS list). After an upgrade of React Native,
+ * Hermes, Fresco… the component's version would be stale: the generator
+ * says so, like rule 4 does for its manifest.
+ */
+function nativeFromMissing(from, maven, npm) {
+  return from
+    .split('; ')
+    .map(part => part.trim())
+    .filter(part => {
+      const m = part.match(/^(\S+) (\S+)/);
+      if (!m) return true;
+      return m[1].includes(':')
+        ? !maven.has(`${m[1]}:${m[2]}`)
+        : !npm.has(`${m[1]}@${m[2]}`);
+    });
+}
+
 async function buildAndroidLicenseList(opts) {
   const deps = parseDependencies(fs.readFileSync(opts.deps, 'utf8'));
   const {local} = deps;
@@ -633,7 +655,15 @@ async function buildAndroidLicenseList(opts) {
     throw new Error('cannot list:\n' + missing.join('\n'));
   // The C/C++ of third parties inside the .so (S226i).
   const native = opts.nativeTexts ? readNativeComponents(opts.nativeTexts) : [];
+  const nativeStale = [];
   for (const c of native) {
+    for (const part of nativeFromMissing(
+      c.from,
+      new Set(deps.maven),
+      jsListed,
+    )) {
+      nativeStale.push(`${c.name}@${c.version}: ${part}`);
+    }
     packages.push({
       name: c.name,
       version: c.version,
@@ -643,6 +673,12 @@ async function buildAndroidLicenseList(opts) {
       nativeIn: c.in,
       nativeFrom: c.from,
     });
+  }
+  if (nativeStale.length > 0) {
+    console.warn(
+      'native-license-texts/MANIFEST.json: from (artifact and version) not in this build, the component may be stale:\n' +
+        nativeStale.join('\n'),
+    );
   }
   if (stale.length > 0) {
     console.warn(
@@ -726,6 +762,7 @@ module.exports = {
   manifestTexts,
   manifestLabel,
   readNativeComponents,
+  nativeFromMissing,
   buildAndroidLicenseList,
 };
 
