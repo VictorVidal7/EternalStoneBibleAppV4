@@ -417,6 +417,21 @@ describe('R9-554 (S226i) — the generator adds the C/C++ of the .so', () => {
     ).rejects.toThrow('needs files');
   });
 
+  it('S227: fails on an in that is not a .so, and on no license or no from', async () => {
+    await expect(
+      run({'clib@2.1': {...COMPONENTS['clib@2.1'], in: ['libone.so', 'x.a']}}),
+    ).rejects.toThrow('clib@2.1: needs in, a list of .so');
+    await expect(
+      run({'clib@2.1': {...COMPONENTS['clib@2.1'], license: undefined}}),
+    ).rejects.toThrow('clib@2.1: needs license (SPDX)');
+    await expect(
+      run({'clib@2.1': {...COMPONENTS['clib@2.1'], license: ''}}),
+    ).rejects.toThrow('clib@2.1: needs license (SPDX)');
+    await expect(
+      run({'clib@2.1': {...COMPONENTS['clib@2.1'], from: undefined}}),
+    ).rejects.toThrow('clib@2.1: needs from');
+  });
+
   it('takes the committed manifest whole: every component, with its .so', async () => {
     const list = await run(undefined, DIR);
     for (const e of Object.values(MANIFEST)) {
