@@ -7,7 +7,8 @@
  * installed packages (regenerate with `node scripts/build-third-party-licenses.js`;
  * `__tests__/thirdPartyLicensesList.test.ts` fails when it goes stale). The
  * screen says only what was measured: each package's declared license and
- * the license/NOTICE text it carries, or «sin texto en el paquete». It does
+ * the license/NOTICE text it carries: «solo aviso» when it carries a notice
+ * but not its own license text, «sin texto en el paquete» when neither. It does
  * not claim more than it lists, and the line at the top says what it covers.
  *
  * R9-554 (fuentes) — the icon fonts the app ships through
@@ -84,6 +85,17 @@ function loadList(): LicenseList {
   return cachedList;
 }
 
+/**
+ * What a package carries (H5): the text of its own license; no license text
+ * but a notice (Google's SDKs ship `third_party_licenses.txt`, the licenses
+ * of the components they bundle); or nothing at all.
+ */
+type TextKind = 'license' | 'notice' | 'none';
+const textKind = (p: ThirdPartyPackage): TextKind => {
+  if (p.licenseTexts.length > 0) return 'license';
+  return p.noticeTexts.length > 0 ? 'notice' : 'none';
+};
+
 /** Name and version; the name alone when there is no version (Entypo+). */
 const nameVersion = (p: ThirdPartyPackage) =>
   p.version ? `${p.name} ${p.version}` : p.name;
@@ -142,12 +154,20 @@ export default function ThirdPartyLicensesScreen() {
   const licenseLabel = (p: ThirdPartyPackage) =>
     p.license ?? tl.licenseUndeclared;
 
+  /** The row's note after the license: nothing, «solo aviso» or «sin texto». */
+  const kindNote = (p: ThirdPartyPackage) => {
+    const kind = textKind(p);
+    if (kind === 'license') return null;
+    return kind === 'notice' ? tl.noticeOnly : tl.noText;
+  };
+
   const renderTexts = (p: ThirdPartyPackage) => {
     const blocks = [
       ...p.licenseTexts.map(ref => ({ref, notice: false})),
       ...p.noticeTexts.map(ref => ({ref, notice: true})),
     ];
-    if (blocks.length === 0) {
+    const kind = textKind(p);
+    if (kind === 'none') {
       return (
         <AppText
           scaleRole="body"
@@ -156,26 +176,38 @@ export default function ThirdPartyLicensesScreen() {
         </AppText>
       );
     }
-    return blocks.map(({ref, notice}) => (
-      <View
-        key={(notice ? 'n:' : 'l:') + ref.file}
-        style={[
-          styles.textBlock,
-          {backgroundColor: colors.card, borderColor: colors.border},
-        ]}>
+    const intro =
+      kind === 'notice' ? (
         <AppText
-          scaleRole="compact"
-          style={[styles.fileName, {color: colors.textSecondary}]}>
-          {notice ? `${tl.noticeHeading} · ${ref.file}` : ref.file}
-        </AppText>
-        <AppText
+          key="notice-only"
           scaleRole="body"
-          selectable
-          style={[styles.licenseText, {color: colors.text}]}>
-          {list.texts[ref.hash]}
+          style={[styles.noText, {color: colors.textSecondary}]}>
+          {tl.noticeOnlyDetail}
         </AppText>
-      </View>
-    ));
+      ) : null;
+    return [
+      intro,
+      ...blocks.map(({ref, notice}) => (
+        <View
+          key={(notice ? 'n:' : 'l:') + ref.file}
+          style={[
+            styles.textBlock,
+            {backgroundColor: colors.card, borderColor: colors.border},
+          ]}>
+          <AppText
+            scaleRole="compact"
+            style={[styles.fileName, {color: colors.textSecondary}]}>
+            {notice ? `${tl.noticeHeading} · ${ref.file}` : ref.file}
+          </AppText>
+          <AppText
+            scaleRole="body"
+            selectable
+            style={[styles.licenseText, {color: colors.text}]}>
+            {list.texts[ref.hash]}
+          </AppText>
+        </View>
+      )),
+    ];
   };
 
   return (
@@ -274,7 +306,7 @@ export default function ThirdPartyLicensesScreen() {
               </AppText>
             }
             renderItem={({item}) => {
-              const hasText = item.licenseTexts.length > 0;
+              const note = kindNote(item);
               return (
                 <TouchableOpacity
                   style={[
@@ -283,7 +315,7 @@ export default function ThirdPartyLicensesScreen() {
                   ]}
                   onPress={() => setSelected(item)}
                   accessibilityRole="button"
-                  accessibilityLabel={`${nameVersion(item)}, ${licenseLabel(item)}${hasText ? '' : `, ${tl.noText}`}`}
+                  accessibilityLabel={`${nameVersion(item)}, ${licenseLabel(item)}${note ? `, ${note}` : ''}`}
                   accessibilityHint={tl.openHint}>
                   <View style={styles.rowMain}>
                     <AppText
@@ -297,7 +329,7 @@ export default function ThirdPartyLicensesScreen() {
                       {item.version
                         ? `${item.version} · ${licenseLabel(item)}`
                         : licenseLabel(item)}
-                      {hasText ? '' : ` · ${tl.noText}`}
+                      {note ? ` · ${note}` : ''}
                     </AppText>
                   </View>
                   <Ionicons

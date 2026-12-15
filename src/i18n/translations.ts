@@ -4132,6 +4132,9 @@ export const translations = {
       noText: 'sin texto en el paquete',
       noTextDetail:
         'Sin texto en el paquete: el paquete instalado no trae un archivo con el texto de su licencia.',
+      noticeOnly: 'solo aviso',
+      noticeOnlyDetail:
+        'Solo aviso: el paquete instalado trae un aviso, que se muestra abajo, pero no el texto de su propia licencia.',
       noticeHeading: 'Aviso',
       openHint: 'Muestra el texto de la licencia',
     },
@@ -10838,6 +10841,9 @@ export const translations = {
       noText: 'no text in the package',
       noTextDetail:
         'No text in the package: the installed package does not include a file with its license text.',
+      noticeOnly: 'notice only',
+      noticeOnlyDetail:
+        'Notice only: the installed package includes a notice, shown below, but not the text of its own license.',
       noticeHeading: 'Notice',
       openHint: 'Shows the license text',
     },

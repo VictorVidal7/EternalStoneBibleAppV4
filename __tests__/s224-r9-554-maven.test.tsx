@@ -87,9 +87,15 @@ function renderApp() {
   act(() => router.push('/features/third-party-licenses'));
 }
 
+// H5 (Tarea K): a package with a notice but no license text of its own is
+// «solo aviso», not «sin texto en el paquete».
 const rowLabel = (p: Pkg) =>
   `${p.name} ${p.version}, ${p.license ?? tl.licenseUndeclared}` +
-  (p.licenseTexts.length > 0 ? '' : `, ${tl.noText}`);
+  (p.licenseTexts.length > 0
+    ? ''
+    : p.noticeTexts.length > 0
+      ? `, ${tl.noticeOnly}`
+      : `, ${tl.noText}`);
 
 describe('R9-554 (Maven) — the generator', () => {
   it('reads only the <package> block (what goes into the APK)', () => {

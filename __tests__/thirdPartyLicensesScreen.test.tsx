@@ -63,7 +63,8 @@ const fonts = require('../src/data/iconFontLicenses.json') as {
   packages: unknown[];
 };
 const android = require('../src/data/androidLicenses.json') as {
-  packages: unknown[];
+  packages: (typeof list.packages)[number][];
+  texts: Record<string, string>;
 };
 
 const tl = translations.es.thirdPartyLicenses;
@@ -155,6 +156,52 @@ describe('Third-party licenses screen', () => {
     const label = `${pkg!.name} ${pkg!.version}, ${pkg!.license ?? tl.licenseUndeclared}, ${tl.noText}`;
     fireEvent.press(screen.getByLabelText(label));
     expect(screen.getByText(tl.noTextDetail)).toBeTruthy();
+  });
+
+  // H5 (revisión B): a Google SDK carries no license text of its own, but
+  // carries `third_party_licenses.txt` as a notice. Its row said «sin texto
+  // en el paquete» while its detail showed the notice; now the row, its
+  // label and the detail say «solo aviso», and «sin texto» stays for the
+  // packages that carry nothing.
+  it('tells «con texto», «solo aviso» and «sin texto» apart', () => {
+    const noticeOnly = android.packages.find(
+      p => p.name === 'com.google.android.gms:play-services-base',
+    )!;
+    expect(noticeOnly.licenseTexts).toHaveLength(0);
+    expect(noticeOnly.noticeTexts.length).toBeGreaterThan(0);
+    renderApp();
+    search(noticeOnly.name);
+    const base = `${noticeOnly.name} ${noticeOnly.version}, ${noticeOnly.license}`;
+    expect(screen.queryByLabelText(`${base}, ${tl.noText}`)).toBeNull();
+    // (play-services-basement matches the search too: same version, same kind.)
+    expect(
+      screen.getAllByText(
+        `${noticeOnly.version} · ${noticeOnly.license} · ${tl.noticeOnly}`,
+      ).length,
+    ).toBeGreaterThan(0);
+    fireEvent.press(screen.getByLabelText(`${base}, ${tl.noticeOnly}`));
+    expect(screen.getByText(tl.noticeOnlyDetail)).toBeTruthy();
+    expect(screen.queryByText(tl.noTextDetail)).toBeNull();
+    expect(
+      screen.getByText(android.texts[noticeOnly.noticeTexts[0].hash]),
+    ).toBeTruthy();
+
+    // A package with nothing at all keeps «sin texto en el paquete».
+    act(() => {
+      pressAndroidBack(backSpy);
+    });
+    const none = android.packages.find(
+      p => p.name === 'com.amazon.device:amazon-appstore-sdk',
+    )!;
+    expect(none.licenseTexts.length + none.noticeTexts.length).toBe(0);
+    search(none.name);
+    fireEvent.press(
+      screen.getByLabelText(
+        `${none.name} ${none.version}, ${none.license}, ${tl.noText}`,
+      ),
+    );
+    expect(screen.getByText(tl.noTextDetail)).toBeTruthy();
+    expect(screen.queryByText(tl.noticeOnlyDetail)).toBeNull();
   });
 
   it('says so when nothing matches', () => {
