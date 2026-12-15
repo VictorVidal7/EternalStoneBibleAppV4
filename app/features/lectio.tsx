@@ -306,12 +306,15 @@ export default function LectioScreen() {
           const composed = composeNoteWithPrayer(existing.note, block);
           // R9-205 — see `SyncEngine.intend`.
           await getSyncEngine()?.intend('notes', existing.id);
-          await bibleDB.updateNote(existing.id, composed);
+          // R9-126 (S230) — the payload carries the clock the row got (the
+          // one after the copy this edit replaces, see `updateNote`), not a
+          // second `new Date()`: the row and the cloud keep one clock.
+          const writtenAt = await bibleDB.updateNote(existing.id, composed);
           savedId = existing.id;
           savedNote = {
             ...existing,
             note: composed,
-            updatedAt: new Date().toISOString(),
+            updatedAt: writtenAt,
           };
         } else {
           const now = new Date().toISOString();

@@ -28,7 +28,7 @@ import {
 } from './nativeSeedAssets';
 import {sanitizeFtsQuery} from '../search/sanitizeFtsQuery';
 // By file, not through the sync barrel: the sync adapters import this module.
-import {nextUpdatedAt} from '../sync/timeUtils';
+import {millisToIso, nextUpdatedAt, toMillis} from '../sync/timeUtils';
 
 /** An outgoing cross-reference row (the verse a focus verse points TO). */
 export interface CrossRefOut {
@@ -2479,19 +2479,34 @@ class BibleDatabase {
    * R9-51 — rejects when no row has that id: the fold (`foldVerseNotes`) can
    * re-key the note a screen just read, and an UPDATE of 0 rows used to say
    * «saved» for an edit that landed nowhere.
+   *
+   * R9-126 (S230) — resolves with the `updated_at` it wrote, for the sync
+   * payload: the caller used to stamp its payload with a second `new Date()`,
+   * so the row and the cloud never had the same clock. And that clock is the
+   * one that comes after the row's (`nextUpdatedAt`), read here, inside the
+   * lock the sync adapter's write waits for: with «now» alone, an edit over a
+   * copy another device wrote with its clock ahead (or made after this
+   * device's clock went back) carried an older clock than the copy it
+   * replaced. The other device ignored it, and the server's LWW rule would
+   * refuse it.
    */
-  async updateNote(id: string, noteText: string): Promise<void> {
+  async updateNote(id: string, noteText: string): Promise<string> {
     return this.withNotesLock(async () => {
       const db = this.getDb();
-      const now = new Date().toISOString();
+      const row = await db.getFirstAsync<{updatedAt: string}>(
+        'SELECT updated_at as updatedAt FROM notes WHERE id = ?',
+        [id],
+      );
+      const stamp = millisToIso(nextUpdatedAt(toMillis(row?.updatedAt)));
 
       const res = await db.runAsync(
         'UPDATE notes SET note = ?, updated_at = ? WHERE id = ?',
-        [noteText, now, id],
+        [noteText, stamp, id],
       );
       if (res?.changes === 0) {
         throw new Error(`updateNote: no note with id ${id}`);
       }
+      return stamp;
     });
   }
 

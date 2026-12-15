@@ -1552,12 +1552,18 @@ export default function VerseReadingScreen() {
       if (existingNote) {
         // R9-205 — see `SyncEngine.intend`.
         await getSyncEngine()?.intend('notes', existingNote.id);
-        await bibleDB.updateNote(existingNote.id, noteText.trim());
+        // R9-126 (S230) — the payload carries the clock the row got (the one
+        // after the copy this edit replaces, see `updateNote`), not a second
+        // `new Date()`: the row and the cloud keep one clock.
+        const writtenAt = await bibleDB.updateNote(
+          existingNote.id,
+          noteText.trim(),
+        );
         savedNoteId = existingNote.id;
         savedNote = {
           ...existingNote,
           note: noteText.trim(),
-          updatedAt: new Date().toISOString(),
+          updatedAt: writtenAt,
         };
       } else {
         const now = new Date().toISOString();
