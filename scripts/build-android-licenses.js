@@ -61,8 +61,8 @@
  * and `nativeFrom`, and its texts in the same `texts`. Each text was
  * downloaded once, outside this script, from a repository at a fixed tag
  * or commit (`url`: GitHub, googlesource or sourceforge), and is kept in
- * that folder; the script only checks each `file` by sha256 with the same
- * function as rule 4. That repository is the component's own, or
+ * that folder; the script only checks each `file` by sha256 (and a cut by
+ * its line count) with the same function as rule 4. That repository is the component's own, or
  * that of another project that carries the copy that is compiled (hermes,
  * mini_chromium, zstd), or that of the code it is deduced to derive from;
  * its tag or commit is not always the one of the component's `version`. A

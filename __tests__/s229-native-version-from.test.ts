@@ -30,6 +30,16 @@ const NDK_TAG_COMMIT: Record<string, string> = {
   'ndk-r27b': '0bc34bb24c55108cb127dd2a3cafc59cfbc524b9',
 };
 
+/**
+ * The build number of each release (`Pkg.Revision` of `source.properties` of
+ * the NDK installed under the Android SDK, S229). Duet R B1: a from saying
+ * «NDK r27b = 27.0.12077973» is coherent with the version r27b and false.
+ */
+const NDK_BUILD: Record<string, string> = {
+  'ndk-r27': '27.0.12077973',
+  'ndk-r27b': '27.1.12297006',
+};
+
 const fromNdk = Object.entries(MANIFEST).filter(([, e]) =>
   /^ndk-r\d+[a-z]?$/.test(e.version),
 );
@@ -48,6 +58,17 @@ describe('R9-554 (S229) — an NDK component matches the NDK of its from', () =>
         return {k, version: e.version.replace(/^ndk-/, ''), said};
       })
       .filter(({version, said}) => said.length !== 1 || said[0] !== version);
+    expect(wrong).toEqual([]);
+  });
+
+  it('gives in its from, if any, the build number of that release', () => {
+    const wrong = fromNdk
+      .map(([k, e]) => ({
+        k,
+        build: NDK_BUILD[e.version],
+        said: [...e.from.matchAll(/\b(\d+\.\d+\.\d{7,})\b/g)].map(m => m[1]),
+      }))
+      .filter(({build, said}) => !build || said.some(b => b !== build));
     expect(wrong).toEqual([]);
   });
 
