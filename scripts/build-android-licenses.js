@@ -32,11 +32,20 @@
  *     text copied from a library of this same graph that ships it (the
  *     license text is the same for every project: the file name says where
  *     the copy comes from);
- *  4. otherwise nothing: the screen says «sin texto en el paquete».
+ *  4. if none, and its `group:artifact` is in
+ *     `scripts/android-license-texts/MANIFEST.json` WITH THE SAME version,
+ *     the text downloaded once from the library's own repository at that
+ *     version's tag or commit (`url`), kept byte for byte in that folder
+ *     (`file`). Its sha256 is checked first, and a mismatch is an error. The
+ *     file name says where it comes from: `LICENSE (facebook/fresco v3.6.0)`.
+ *     A library of the manifest whose version in the graph is another keeps
+ *     no text, and the script says so on the console (the manifest is stale);
+ *  5. otherwise nothing: the screen says «sin texto en el paquete».
  *
  * Regenerate after a native dependency changes (an `assembleRelease` first):
  *   node scripts/build-android-licenses.js --fetch
- * Options: --deps <xml> --poms <dir> --gradle-cache <dir> --out <file> --fetch
+ * Options: --deps <xml> --poms <dir> --gradle-cache <dir> --out <file>
+ *          --license-texts <dir> --fetch
  */
 const fs = require('fs');
 const os = require('os');
@@ -349,6 +358,56 @@ function findArtifact(coord, {repos, gradleCache}) {
   return pick[0] || null;
 }
 
+/**
+ * `LICENSE (owner/repo ref)` for a raw.githubusercontent.com URL (a commit is
+ * shortened to 8 characters); else the URL's last path segment and host.
+ */
+function manifestLabel(url) {
+  const m = url.match(
+    /^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/,
+  );
+  if (!m) {
+    const u = new URL(url);
+    return `${u.pathname.split('/').pop()} (${u.host})`;
+  }
+  const ref = /^[0-9a-f]{40}$/.test(m[3]) ? m[3].slice(0, 8) : m[3];
+  return `${m[4].split('/').pop()} (${m[1]}/${m[2]} ${ref})`;
+}
+
+/** The manifest of downloaded texts (`{}` when the folder has none). */
+function readLicenseManifest(dir) {
+  const f = path.join(dir, 'MANIFEST.json');
+  return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {};
+}
+
+/**
+ * Rule 4: the downloaded text of `name` (`group:artifact`) at `version`, or
+ * null. `readFile(file)` returns the file's bytes (injected). Throws when the
+ * bytes don't have the manifest's sha256; returns {stale} when the manifest
+ * has the library at another version.
+ */
+function manifestText(name, version, manifest, readFile) {
+  const m = Object.prototype.hasOwnProperty.call(manifest, name)
+    ? manifest[name]
+    : null;
+  if (!m) return null;
+  if (m.version !== version) return {stale: m.version};
+  const bytes = readFile(m.file);
+  const sha = require('crypto')
+    .createHash('sha256')
+    .update(bytes)
+    .digest('hex');
+  if (sha !== m.sha256) {
+    throw new Error(
+      `${name}: ${m.file} has sha256 ${sha}, the manifest says ${m.sha256}`,
+    );
+  }
+  return {
+    file: manifestLabel(m.url),
+    text: normalizeText(bytes.toString('utf8')),
+  };
+}
+
 function packageFiles(pkgDir, re) {
   return fs
     .readdirSync(pkgDir, {withFileTypes: true})
@@ -374,6 +433,9 @@ async function buildAndroidLicenseList(opts) {
     );
   }
   const repos = localMavenRepos(opts.nodeModules);
+  const manifest = readLicenseManifest(opts.licenseTexts);
+  const readText = file => fs.readFileSync(path.join(opts.licenseTexts, file));
+  const stale = [];
   const poms = makePomReader({repos, pomDir: opts.pomDir});
   if (opts.fetch) for (const c of maven) await poms.fetchChain(c);
 
@@ -453,6 +515,11 @@ async function buildAndroidLicenseList(opts) {
     ) {
       lic = [apache];
     }
+    if (lic.length === 0) {
+      const t = manifestText(`${g}:${a}`, v, manifest, readText);
+      if (t && t.stale) stale.push(`${coord} (manifest: ${t.stale})`);
+      else if (t) lic = [t];
+    }
     const entry = {
       name: `${g}:${a}`,
       version: v,
@@ -466,6 +533,12 @@ async function buildAndroidLicenseList(opts) {
   });
   if (missing.length > 0)
     throw new Error('cannot list:\n' + missing.join('\n'));
+  if (stale.length > 0) {
+    console.warn(
+      'android-license-texts/MANIFEST.json has another version of (left without text):\n' +
+        stale.join('\n'),
+    );
+  }
   const sortedTexts = {};
   for (const k of Object.keys(texts).sort()) sortedTexts[k] = texts[k];
   return {
@@ -489,6 +562,7 @@ function parseArgs(argv) {
     gradleCache: path.join(os.homedir(), '.gradle/caches/modules-2/files-2.1'),
     nodeModules: path.join(ROOT, 'node_modules'),
     jsList: path.join(ROOT, 'src/data/thirdPartyLicenses.json'),
+    licenseTexts: path.join(ROOT, 'scripts/android-license-texts'),
     out: path.join(ROOT, 'src/data/androidLicenses.json'),
     fetch: false,
   };
@@ -499,6 +573,8 @@ function parseArgs(argv) {
     else if (k === '--poms') opts.pomDir = path.resolve(argv[++i]);
     else if (k === '--gradle-cache') opts.gradleCache = path.resolve(argv[++i]);
     else if (k === '--out') opts.out = path.resolve(argv[++i]);
+    else if (k === '--license-texts')
+      opts.licenseTexts = path.resolve(argv[++i]);
     else throw new Error('unknown option ' + k);
   }
   return opts;
@@ -525,6 +601,9 @@ module.exports = {
   resolveLicense,
   archiveTexts,
   splitThirdPartyLicenses,
+  manifestText,
+  manifestLabel,
+  buildAndroidLicenseList,
 };
 
 if (require.main === module) {

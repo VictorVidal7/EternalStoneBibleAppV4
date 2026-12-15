@@ -1,0 +1,236 @@
+{
+  "com.facebook.fresco:animated-base": {
+    "version": "3.6.0",
+    "url": "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/LICENSE",
+    "file": "facebook-fresco-v3.6.0-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.fresco:animated-drawable": {
+    "version": "3.6.0",
+    "url": "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/LICENSE",
+    "file": "facebook-fresco-v3.6.0-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.fresco:animated-gif": {
+    "version": "3.6.0",
+    "url": "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/LICENSE",
+    "file": "facebook-fresco-v3.6.0-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.fresco:drawee": {
+    "version": "3.6.0",
+    "url": "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/LICENSE",
+    "file": "facebook-fresco-v3.6.0-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.fresco:fbcore": {
+    "version": "3.6.0",
+    "url": "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/LICENSE",
+    "file": "facebook-fresco-v3.6.0-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.fresco:fresco": {
+    "version": "3.6.0",
+    "url": "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/LICENSE",
+    "file": "facebook-fresco-v3.6.0-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.fresco:imagepipeline": {
+    "version": "3.6.0",
+    "url": "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/LICENSE",
+    "file": "facebook-fresco-v3.6.0-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.fresco:imagepipeline-base": {
+    "version": "3.6.0",
+    "url": "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/LICENSE",
+    "file": "facebook-fresco-v3.6.0-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.fresco:imagepipeline-native": {
+    "version": "3.6.0",
+    "url": "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/LICENSE",
+    "file": "facebook-fresco-v3.6.0-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.fresco:imagepipeline-okhttp3": {
+    "version": "3.6.0",
+    "url": "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/LICENSE",
+    "file": "facebook-fresco-v3.6.0-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.fresco:memory-type-ashmem": {
+    "version": "3.6.0",
+    "url": "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/LICENSE",
+    "file": "facebook-fresco-v3.6.0-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.fresco:memory-type-java": {
+    "version": "3.6.0",
+    "url": "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/LICENSE",
+    "file": "facebook-fresco-v3.6.0-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.fresco:memory-type-native": {
+    "version": "3.6.0",
+    "url": "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/LICENSE",
+    "file": "facebook-fresco-v3.6.0-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.fresco:middleware": {
+    "version": "3.6.0",
+    "url": "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/LICENSE",
+    "file": "facebook-fresco-v3.6.0-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.fresco:nativeimagefilters": {
+    "version": "3.6.0",
+    "url": "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/LICENSE",
+    "file": "facebook-fresco-v3.6.0-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.fresco:nativeimagetranscoder": {
+    "version": "3.6.0",
+    "url": "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/LICENSE",
+    "file": "facebook-fresco-v3.6.0-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.fresco:soloader": {
+    "version": "3.6.0",
+    "url": "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/LICENSE",
+    "file": "facebook-fresco-v3.6.0-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.fresco:ui-common": {
+    "version": "3.6.0",
+    "url": "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/LICENSE",
+    "file": "facebook-fresco-v3.6.0-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.fresco:ui-core": {
+    "version": "3.6.0",
+    "url": "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/LICENSE",
+    "file": "facebook-fresco-v3.6.0-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.fresco:urimod": {
+    "version": "3.6.0",
+    "url": "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/LICENSE",
+    "file": "facebook-fresco-v3.6.0-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.fresco:vito-options": {
+    "version": "3.6.0",
+    "url": "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/LICENSE",
+    "file": "facebook-fresco-v3.6.0-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.fresco:vito-renderer": {
+    "version": "3.6.0",
+    "url": "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/LICENSE",
+    "file": "facebook-fresco-v3.6.0-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.fresco:vito-source": {
+    "version": "3.6.0",
+    "url": "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/LICENSE",
+    "file": "facebook-fresco-v3.6.0-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.fresco:webpsupport": {
+    "version": "3.6.0",
+    "url": "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/LICENSE",
+    "file": "facebook-fresco-v3.6.0-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.hermes:hermes-android": {
+    "version": "250829098.0.16",
+    "url": "https://raw.githubusercontent.com/facebook/hermes/hermes-v250829098.0.16/LICENSE",
+    "file": "facebook-hermes-v250829098.0.16-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.infer.annotation:infer-annotation": {
+    "version": "0.18.0",
+    "url": "https://raw.githubusercontent.com/facebook/infer/infer-annotation-0.18.0/LICENSE",
+    "file": "facebook-infer-annotation-0.18.0-LICENSE.txt",
+    "sha256": "52412d7bc7ce4157ea628bbaacb8829e0a9cb3c58f57f99176126bc8cf2bfc85"
+  },
+  "com.facebook.react:react-android": {
+    "version": "0.86.2",
+    "url": "https://raw.githubusercontent.com/facebook/react-native/v0.86.2/LICENSE",
+    "file": "facebook-react-native-v0.86.2-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "com.facebook.yoga:proguard-annotations": {
+    "version": "1.19.0",
+    "url": "https://raw.githubusercontent.com/facebook/yoga/v1.19.0/LICENSE",
+    "file": "facebook-yoga-v1.19.0-LICENSE.txt",
+    "sha256": "52412d7bc7ce4157ea628bbaacb8829e0a9cb3c58f57f99176126bc8cf2bfc85"
+  },
+  "com.google.protobuf:protobuf-javalite": {
+    "version": "3.25.5",
+    "url": "https://raw.githubusercontent.com/protocolbuffers/protobuf/v3.25.5/LICENSE",
+    "file": "protocolbuffers-protobuf-v3.25.5-LICENSE.txt",
+    "sha256": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d"
+  },
+  "com.google.re2j:re2j": {
+    "version": "1.6",
+    "url": "https://raw.githubusercontent.com/google/re2j/re2j-1.6/LICENSE",
+    "file": "google-re2j-1.6-LICENSE.txt",
+    "sha256": "26a6133577cc8e48d7c002ac4d4a554786e7c0e1732e10f2db205e5e494c411b"
+  },
+  "com.parse.bolts:bolts-tasks": {
+    "version": "1.4.0",
+    "url": "https://raw.githubusercontent.com/BoltsFramework/Bolts-Android/1.4.0/LICENSE",
+    "file": "BoltsFramework-Bolts-Android-1.4.0-LICENSE.txt",
+    "sha256": "9e69750c616877af2dec86f961a53e39324c3655e25b1d6ceed06e9661ec072b"
+  },
+  "com.revenuecat.purchases:purchases": {
+    "version": "10.16.1",
+    "url": "https://raw.githubusercontent.com/RevenueCat/purchases-android/10.16.1/LICENSE",
+    "file": "RevenueCat-purchases-android-10.16.1-LICENSE.txt",
+    "sha256": "9faf71b90e66087e350718c8b2f9390589603eea7a32bb8dfe6ba19a6a9b8fb1"
+  },
+  "com.revenuecat.purchases:purchases-hybrid-common": {
+    "version": "18.30.0",
+    "url": "https://raw.githubusercontent.com/RevenueCat/purchases-hybrid-common/18.30.0/LICENSE",
+    "file": "RevenueCat-purchases-hybrid-common-18.30.0-LICENSE.txt",
+    "sha256": "77e57f8a31eb21899940135b8f3acba2b0fc1825cc07db66e7b63b2f936f35ff"
+  },
+  "com.revenuecat.purchases:purchases-store-amazon": {
+    "version": "10.16.1",
+    "url": "https://raw.githubusercontent.com/RevenueCat/purchases-android/10.16.1/LICENSE",
+    "file": "RevenueCat-purchases-android-10.16.1-LICENSE.txt",
+    "sha256": "9faf71b90e66087e350718c8b2f9390589603eea7a32bb8dfe6ba19a6a9b8fb1"
+  },
+  "expo.modules.router:expo.modules.router": {
+    "version": "57.0.12",
+    "url": "https://raw.githubusercontent.com/expo/expo/9a08ef16f8abc1788dec0014612be5eeb5dc03af/LICENSE",
+    "file": "expo-expo-9a08ef16-LICENSE.txt",
+    "sha256": "fb3ca4a837f5779e83cef89b78253a8949cfb9429c340309f62d0465ec6610b4"
+  },
+  "expo.modules.ui:expo.modules.ui": {
+    "version": "57.0.10",
+    "url": "https://raw.githubusercontent.com/expo/expo/9a08ef16f8abc1788dec0014612be5eeb5dc03af/LICENSE",
+    "file": "expo-expo-9a08ef16-LICENSE.txt",
+    "sha256": "fb3ca4a837f5779e83cef89b78253a8949cfb9429c340309f62d0465ec6610b4"
+  },
+  "io.github.lukmccall.pika:pika-api": {
+    "version": "0.3.2",
+    "url": "https://raw.githubusercontent.com/lukmccall/pika/v0.3.2/LICENSE.txt",
+    "file": "lukmccall-pika-v0.3.2-LICENSE.txt",
+    "sha256": "921f777d6cb71423f5a0cd8f1a0847f087b97da62e4d48ffe63e3add13f50af5"
+  },
+  "org.aomedia.avif.android:avif": {
+    "version": "1.1.1.14d8e3c4",
+    "url": "https://raw.githubusercontent.com/AOMediaCodec/libavif/14d8e3c4b8d74158ec96b4684e663fcea9cf5fb6/LICENSE",
+    "file": "AOMediaCodec-libavif-14d8e3c4-LICENSE.txt",
+    "sha256": "165abf92cc04b39e80d29cadea7a6a7e8fddf59407d4ad2616507a7ebe8216f9"
+  },
+  "org.codehaus.mojo:animal-sniffer-annotations": {
+    "version": "1.23",
+    "url": "https://raw.githubusercontent.com/mojohaus/animal-sniffer/1.23/LICENSE",
+    "file": "mojohaus-animal-sniffer-1.23-LICENSE.txt",
+    "sha256": "0d17e86dbd1f3504cfa311e67827e1569ad27bbfff29cc405194e4a2549e9df8"
+  }
+}
