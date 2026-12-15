@@ -301,14 +301,47 @@ describe('Third-party licenses screen', () => {
   });
 
   it('says where the texts come from, in both languages (H4)', () => {
+    // S227 (Duet N B6, S227-E): what the note says, true for today's data.
+    const says = {
+      es: {
+        // The C/C++ licenses are read from its files, not declared.
+        files: /en el código C\/C\+\+, la que indican sus archivos/,
+        // icu (mini_chromium), divsufsort (zstd), boost-context (hermes).
+        otherProject: /otro proyecto que trae la copia que se compila/,
+        // datastore-preferences-external-protobuf: the LICENSE of protobuf.
+        repackages: /reempaqueta/,
+        // threadsafequeue: the BSD-2 of cppblog, a deduced origin.
+        derives: /se deduce que deriva/,
+        noText: /si un componente no tiene texto, se indica en su fila/,
+      },
+      en: {
+        files: /for the C\/C\+\+ code, the one its files indicate/,
+        otherProject: /another project that carries the copy that is compiled/,
+        repackages: /repackages/,
+        derives: /is deduced to derive from/,
+        noText: /if a component has no text, its row says so/,
+      },
+    };
     for (const lang of ['es', 'en'] as const) {
       const note = translations[lang].thirdPartyLicenses.scopeNote;
       // The C/C++ inside the .so is listed too.
       expect(note).toMatch(/C\/C\+\+/);
-      // 121 texts are copies of Apache 2.0, others come from the repository.
+      // 121 texts are copies of Apache 2.0, others come from a repository.
       expect(note).toMatch(/Apache 2\.0/);
       expect(note).not.toMatch(/el texto que trae|the text it includes/);
+      for (const re of Object.values(says[lang])) expect(note).toMatch(re);
+      // Not every repository text is of the project at that same version.
+      expect(note).not.toMatch(/esa misma versión|that same version/);
     }
+    // What it describes is in the data: components without any text, in
+    // both lists, and C/C++ components.
+    const noText = (p: (typeof list.packages)[number]) =>
+      p.licenseTexts.length === 0 && p.noticeTexts.length === 0;
+    expect(list.packages.some(noText)).toBe(true);
+    expect(android.packages.some(noText)).toBe(true);
+    expect(
+      android.packages.some(p => (p as {nativeIn?: string[]}).nativeIn),
+    ).toBe(true);
   });
 
   it('says so when nothing matches', () => {
