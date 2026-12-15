@@ -167,6 +167,42 @@
     "file": "facebook-yoga-v1.19.0-LICENSE.txt",
     "sha256": "52412d7bc7ce4157ea628bbaacb8829e0a9cb3c58f57f99176126bc8cf2bfc85"
   },
+  "com.github.bumptech.glide:annotations": {
+    "version": "5.0.5",
+    "url": "https://raw.githubusercontent.com/bumptech/glide/v5.0.5/LICENSE",
+    "file": "bumptech-glide-v5.0.5-LICENSE.txt",
+    "sha256": "52973598be02761fb153f9c237f6c6706841d666611bc1c5fd18edfdcb3d47fa"
+  },
+  "com.github.bumptech.glide:avif-integration": {
+    "version": "5.0.5",
+    "url": "https://raw.githubusercontent.com/bumptech/glide/v5.0.5/LICENSE",
+    "file": "bumptech-glide-v5.0.5-LICENSE.txt",
+    "sha256": "52973598be02761fb153f9c237f6c6706841d666611bc1c5fd18edfdcb3d47fa"
+  },
+  "com.github.bumptech.glide:disklrucache": {
+    "version": "5.0.5",
+    "url": "https://raw.githubusercontent.com/bumptech/glide/v5.0.5/LICENSE",
+    "file": "bumptech-glide-v5.0.5-LICENSE.txt",
+    "sha256": "52973598be02761fb153f9c237f6c6706841d666611bc1c5fd18edfdcb3d47fa"
+  },
+  "com.github.bumptech.glide:gifdecoder": {
+    "version": "5.0.5",
+    "url": "https://raw.githubusercontent.com/bumptech/glide/v5.0.5/LICENSE",
+    "file": "bumptech-glide-v5.0.5-LICENSE.txt",
+    "sha256": "52973598be02761fb153f9c237f6c6706841d666611bc1c5fd18edfdcb3d47fa"
+  },
+  "com.github.bumptech.glide:glide": {
+    "version": "5.0.5",
+    "url": "https://raw.githubusercontent.com/bumptech/glide/v5.0.5/LICENSE",
+    "file": "bumptech-glide-v5.0.5-LICENSE.txt",
+    "sha256": "52973598be02761fb153f9c237f6c6706841d666611bc1c5fd18edfdcb3d47fa"
+  },
+  "com.github.bumptech.glide:okhttp3-integration": {
+    "version": "5.0.5",
+    "url": "https://raw.githubusercontent.com/bumptech/glide/v5.0.5/LICENSE",
+    "file": "bumptech-glide-v5.0.5-LICENSE.txt",
+    "sha256": "52973598be02761fb153f9c237f6c6706841d666611bc1c5fd18edfdcb3d47fa"
+  },
   "com.google.protobuf:protobuf-javalite": {
     "version": "3.25.5",
     "url": "https://raw.githubusercontent.com/protocolbuffers/protobuf/v3.25.5/LICENSE",

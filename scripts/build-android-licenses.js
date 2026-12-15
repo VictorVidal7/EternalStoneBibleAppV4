@@ -28,7 +28,8 @@
  *     are not the SDK's own terms, which only the pom names: `licenseUrl`);
  *  2. if none, and its pom is in an npm package's `local-maven-repo`, that
  *     package's root license files (same project, same release);
- *  3. if none, and the declared license is Apache 2.0, the Apache License 2.0
+ *  3. if none, and the declared license is Apache 2.0 and nothing else
+ *     (not «BSD / Apache», not «Apache 1.1 / GPL v2»), the Apache License 2.0
  *     text copied from a library of this same graph that ships it (the
  *     license text is the same for every project: the file name says where
  *     the copy comes from);
@@ -65,9 +66,30 @@ const TEXT_RE =
 const NOT_TEXT_RE = /\.(class|kotlin_module|xml|so|dex|json)$/i;
 const LICENSE_FILE = /^((un)?licen[cs]e|copying)([-._].*)?$/i;
 const NOTICE_FILE = /^notice([-._].*)?$/i;
-const APACHE2_NAME = /apache.*2(\.0)?\b|^apache-2(\.0)?$/i;
+// One name of the Apache License 2.0 and nothing else («Apache-2.0», «ASL
+// 2.0», «The Apache Software License, Version 2.0»…), after `apache2Words`.
+const APACHE2_NAME =
+  /^(the )?(apache( software)?( license)?|asl) (version |v)?2(\.0)?$/;
 const APACHE2_TEXT =
   /^\s*Apache License\s+Version 2\.0, January 2004[\s\S]*END OF TERMS AND CONDITIONS/;
+
+const apache2Words = name =>
+  name
+    .toLowerCase()
+    .replace(/[,()\-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/**
+ * Whether a declared license is the Apache License 2.0 alone (pure). Several
+ * names joined with « / » count only if every one is Apache 2.0: «Simplified
+ * BSD License / Apache License, Version 2.0» or «Apache License, Version 1.1 /
+ * GNU General Public License v2» are not.
+ */
+function isApache2Only(license) {
+  if (!license) return false;
+  return license.split(' / ').every(n => APACHE2_NAME.test(apache2Words(n)));
+}
 
 /** The packaging classpath: Maven coordinates and local modules (pure). */
 function parseDependencies(xml) {
@@ -507,12 +529,7 @@ async function buildAndroidLicenseList(opts) {
         notices = packageFiles(pom.pkgDir, NOTICE_FILE);
       }
     }
-    if (
-      lic.length === 0 &&
-      apache &&
-      res.license &&
-      APACHE2_NAME.test(res.license)
-    ) {
+    if (lic.length === 0 && apache && isApache2Only(res.license)) {
       lic = [apache];
     }
     if (lic.length === 0) {
@@ -599,6 +616,7 @@ module.exports = {
   localModuleToNpm,
   pomLicenses,
   resolveLicense,
+  isApache2Only,
   archiveTexts,
   splitThirdPartyLicenses,
   manifestText,
