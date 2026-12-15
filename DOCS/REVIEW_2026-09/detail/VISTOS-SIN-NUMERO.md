@@ -45,3 +45,15 @@ toda pérdida de datos y lo de camino común (P2 o más). Nada de esto bloquea e
   pierde la sangría de su primera línea en la app (C1); el «30» de `scope` sin prueba (revisor E).
 - Build: no se generan símbolos nativos para Play ni para Crashlytics NDK (`debugSymbolLevel`; Duet O, 2.6).
 - Build: `node_modules/.cache` desapareció entre la 226 y la 227 (el caché de POMs): la regeneración pidió `--fetch`.
+
+## De la sesión 228
+
+- Dinero: el `PaymentPendingError` de «Restaurar» de la 227 es el 7651 del backend de RevenueCat (una compra
+  reembolsada sin retiro que Google sigue entregando), no un pago pendiente; la app dice «revisa tu conexión»
+  (`offeringService.ts:2015-2020`, `restore()` no mira el código) y lo repite en cada «Restaurar», porque el SDK
+  solo informa la última compra por fecha (`detail/S228-dinero-y-decisiones.md` §2).
+- Dinero: RevenueCat no vio los reembolsos de Play de la 228 (donación y `ofrenda_2`) a los ~2 min; el «Refund» del
+  panel sí; la donación de la 228 sigue en RevenueCat como compra sin reembolso (sin derecho).
+- Build: `android:allowBackup="true"` sin `dataExtractionRules` ni `fullBackupContent`: Android respalda SQLite,
+  AsyncStorage y la configuración local; INFERIDO que un teléfono nuevo recibe la sesión de Firebase y el dueño del
+  almacén local (agente de Zero Tap; se mide con `bmgr`).

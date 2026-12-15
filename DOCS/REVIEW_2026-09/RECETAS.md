@@ -59,6 +59,10 @@ INCRUSTA: buscar el `<init>` en `mapping.txt`/DEX. Agentes: apuntarlos a copias 
   `git checkout --detach <sha>`; un junction a `node_modules` se quita con `rmdir`, nunca `rm -rf`. A Duet NUNCA
   `android/app/build.gradle` (lleva la contraseña del keystore). Una ofrenda de prueba se reembolsa CON «Quitar el
   derecho de acceso» (después Play ya no lo ofrece).
+- Desde la 228: `s225-antes` ya NO carga («incompatible version»): el AVD arranca en frío con su userdata y
+  `-no-snapshot-save` no protege nada. RevenueCat no ve los reembolsos de Play: un reembolso de prueba lleva también
+  el «Refund» del panel de RevenueCat (que no hace soltar a Google un pedido ya reembolsado). El código 20 de
+  «Restaurar» con texto del servidor en `underlyingErrorMessage` es el 7651 del backend, no un pago pendiente.
 
 ## Publicar
 

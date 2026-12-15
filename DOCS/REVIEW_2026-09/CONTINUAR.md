@@ -472,6 +472,15 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     ⚠️ La contraseña del keystore de subida salió a Duet en un adjunto (§8). **P1 + P2 = 2**; «sin etiqueta: 0». Validate verde
     sobre `d4a52fb7` (743 suites, 9346 pruebas; lint 0 errores y 95 avisos).
     **Sigue la 228** (`_scratch/S228-PROMPT.md`).
+39. ~~**La 228: el dinero con R8 optimizado, el código 20 y las decisiones de la 227**~~ Hecha
+    (`detail/S228-dinero-y-decisiones.md`; 2026-12-15): Opus `high`, Fable de asesor; 3 agentes de solo lectura
+    (código 20 Fable; AGP y Zero Tap Opus) y Duet P (revisora de la 227) y Q (lectora). P: 3 medios sostenidos acá (cpufeatures r27 contra r27b; su NOTICE Apache-2.0 era el de SU carpeta; la scopeNote omite el C/C++ de .so de npm): el merge espera a la 229. Rama
+    sin código nuevo (solo docs). Dinero con optimizado MEDIDO: donación (compra, consumo, cancelación, reembolso),
+    compra de `ofrenda_2`, derecho, arranque en frío, restauración automática; 0 errores R8. El código 20 de
+    «Restaurar» es el 7651 del backend (la `ofrenda_1` del 15/12 que Google sigue entregando), no un pago pendiente;
+    «Restaurar» con éxito sin medir (pide otra cuenta Google; no es de R8). Victor: el merge espera a Duet P; R8: mirar
+    Android vitals primero; Zero Tap: control el 2027-02-01. **P1 + P2 = 2**; «sin etiqueta: 0».
+    **Sigue la 229** (`_scratch/S229-PROMPT.md`: M1 a M3 de Duet P y el merge).
 
 Lo de abajo es el registro de antes.
 
@@ -941,6 +950,14 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Decidido por Victor en la 228** (en el chat de la 228, 2026-12-15; AskUserQuestion). Manda sobre `BUGS.md`.
+  1. **Merge (226 + 227):** «Esperar a Duet P»: merge y push recién con el informe de P re-verificado.
+  2. **R8 8.12.14 < 8.12.19:** «Mirar Android vitals primero» (DEX code optimization del release de prueba interna;
+     si pasa el 25 %, se espera a RN 0.87).
+  3. **Zero Tap Sign-In:** «Control el 2027-02-01» (si Firebase no lo sacó, ruta B propia).
+  4. **«Restaurar» con éxito:** «lo que mejor convenga, consultar con advisor» → no hace falta otra cuenta para la
+     228; y «Sí, ofrenda_2 MX$49» (compra de prueba, reembolso con retiro y el «Refund» de RevenueCat): hechos.
 
 - **Decidido por Victor en la 227** (en el chat de la 227, 2026-12-15; AskUserQuestion). Manda sobre `BUGS.md`.
   1. **Duet:** «N y O».
@@ -2288,24 +2305,30 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
+- **De la 228** (ver `detail/S228-dinero-y-decisiones.md`).
+  - **Duet P y Q volvieron** (`detail/S228-dinero-y-decisiones.md` §8): la 229 arregla M1, M2 y M3 de P en
+    `fix/s227-licencias`; Victor ve la `scopeNote` final; después UN merge y push.
+  - **Para Victor:** Play Console → Android vitals → DEX code optimization del release de prueba interna (el número
+    que decide R8 8.12.22 o esperar a RN 0.87).
+  - ⚠️ **Sin respuesta:** ¿se borró el adjunto `android-app-build.gradle.txt` de Duet y se cambió la contraseña del
+    keystore de subida (en su terminal, fuera del chat)?
+  - **«Restaurar» con éxito** sin medir: una segunda cuenta Google en el AVD (la agrega Victor) cuando quiera.
+  - **RevenueCat no recibe los reembolsos de Play** (¿faltan las notificaciones en tiempo real de Google en el
+    proyecto? sin verificar): decidir si se configuran antes de publicar.
+  - **El AVD** quedó apagado con el APK de la 227 instalado (anónimo, sin extras); `s225-antes` ya no carga.
+
 - **De la 227** (ver `detail/S227-integracion.md`).
   - ⚠️ **La contraseña del keystore de subida** salió a Duet (adjunto `android-app-build.gradle.txt` de la tarea O,
     copia del `build.gradle` generado). Para Victor: borrar ese adjunto en Duet y cambiar la contraseña en SU terminal,
     fuera del chat, con copia del `.jks` antes (y `keystore.properties`).
   - **Para Victor:** UN merge y push de `fix/s227-licencias` (lleva la 226 adentro): producción = lo de la 226 (§ «De la
     226») más los manifiestos y datos de licencias y la `scopeNote` nueva (agente F, `3d11d1f2` y `7bc12d0b`: Victor la ve antes del merge; texto en `detail/S227-integracion.md` §8).
-  - **R8 8.12.14 < 8.12.19:** Android vitals ignora `r8.json` y estima la ofuscación con heurísticas para el requisito
-    del 2027-02-15. ¿Se sube AGP a 8.12.3+ (build nativo, otra vuelta de AVD) o se mide primero con `android analyze`
-    sobre un AAB?
-  - **Zero Tap Sign-In (abril 2027):** requisito nuevo de Play; ¿cuándo se empieza?
-  - **Pendiente con su OK ya dado:** la donación de prueba (y su reembolso). **Quitar los extras en RevenueCat, EN
-    ESPERA** (doble check del asesor): «Restaurar» dio `PaymentPendingError` desde un anónimo SIN extras, así que
-    quitarlos probablemente no lo destraba; primero averiguar en solo lectura qué pago ve Play como pendiente; si no
-    sirve, una segunda cuenta Google. Y el mensaje «revisa tu conexión» ante un pago pendiente (dinero; VISTOS).
+  - ~~**R8 8.12.14 < 8.12.19**~~ y ~~**Zero Tap Sign-In**~~: decididos en la 228 (§7).
+  - ~~**La donación de prueba** y **quitar los extras en RevenueCat**~~: hechos en la 228 (el «Refund» del panel quitó
+    los extras; no destrabó «Restaurar»: el 7651 del backend, `detail/S228-dinero-y-decisiones.md` §2-3).
   - **Decidido por mí (reversible):** cpufeatures como `BSD-2-Clause` con la cabecera de `cpu-features.c` (el NOTICE
     era el de la raíz del NDK).
-  - **El AVD** quedó apagado con el APK de CONTROL de la 225 (`app-release-conR8.apk`) instalado; el snapshot
-    `s225-antes` intacto.
+  - ~~**El AVD** quedó apagado con el APK de CONTROL de la 225~~ (la 228 reinstaló el de la 227).
 
 - **De la 226** (ver `detail/S226-keep.md`).
   - **Para Victor:** el merge y el push de `fix/s226-keep`. Producción: `app.json` (7 reglas `-keep`,
