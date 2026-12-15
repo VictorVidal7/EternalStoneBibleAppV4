@@ -453,12 +453,14 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     En `main` con el OK de Victor: `4a7f80e8` (ff, push), CI verde (run 49453874223, 369 + 368 suites); rama borrada.
     **Sigue la 226** (`_scratch/S226-PROMPT.md`: integrar D, G y H; las decisiones de §8).
 37. ~~**La 226: las reglas `-keep` de optimize y los textos del C/C++ de los `.so`**~~ Hecha
-    (`detail/S226-keep.md`; 2026-12-14): Opus `high`, Fable de asesor; 9 agentes (uno Fable) y Claude Duet I, K, M y N.
+    (`detail/S226-keep.md`; 2026-12-14): Opus `high`, Fable de asesor; 9 agentes (uno Fable) y Claude Duet I, K y M (la N, revisora, preparada sin cargar al cierre).
     Rama `fix/s226-keep`: 7 reglas `-keep` y `shrinkResources` en `app.json` (`5e73f1a6`, `8a6219c1`); el ícono de la
     notificación (`2d03a128`, `R9-935` nuevo y arreglado); `R9-554`: Duet I y K, los 31 componentes C/C++ con texto,
     H4 a H6, `androidLicenses.json` regenerado (`a84599d9` a `59a4b708`). AVD: una notificación llegando (primera
     vez; `cmd alarm set-time` sin root), widget, lector, audio, enlace, sync, licencias; 0 errores. Reembolso de la
     compra de prueba hecho en Play Console a pedido de Victor. **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0».
+    Validate verde sobre `50f954ee` (742 suites, 9340 pruebas; lint 0 errores y 95 avisos). Los 48 textos del manifiesto
+    nativo re-bajados acá contra su URL (`_scratch/S226-reverificar.cjs.txt`): 48 de 48.
     **Sigue la 227** (`_scratch/S227-PROMPT.md`: la revisión de Duet N y lo que queda de R8).
 
 Lo de abajo es el registro de antes.
@@ -2275,6 +2277,17 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     $0.99» (MXN 17, sin el prefijo «Test»). ¿Se reembolsan?
   - **`R9-554`:** 2 Maven sin versión fijable (`datastore-preferences-external-protobuf` 1.1.7, `brotli dec` 0.1.2):
     ¿quedan sin texto, como los 20 npm?
+  - **`R9-554`, textos que solo nombran la licencia:** el NOTICE de `cpufeatures` remite a la Apache-2.0 y la
+    cabecera de ThreadSafeQueue solo nombra la BSD-2 (el LICENSE de `juanchopanza/cppblog` está, sin usar, en el
+    informe del agente). Quizá sobra `mc_dotprod.S` en dav1d. La libc++ estática se verificó en x86_64 (ARM por el
+    agente L2).
+  - **Decidido por mí (reversible):** los recortes de cabecera (`lines`, `sourceSha256`; a la pregunta de Duet I),
+    zstd como BSD (Duet I), libyuv con el commit `679e851f` (1895, la del binario; mismo texto en todo el rango), las
+    dos reglas «cinturón» (`UnexpectedException`, `SQLiteErrorException`), el ícono con la «ES» del logo (Victor eligió
+    «silueta del libro»: el logo no tiene libro; confirmarlo con el merge), y R2 de la D fuera (asesor).
+  - **El AVD** quedó con el release de la 226 instalado, el widget y el permiso de notificaciones (se apagó sin
+    volver a `s225-antes`; el snapshot sigue intacto: arrancar con `-snapshot s225-antes`).
+  - **Todo se midió en un APK x86_64**, no en el AAB ARM que se publica.
   - **Sigue sin medir con R8:** «Restaurar» desde la hoja y la compra con optimizado (la cuenta de prueba tiene los
     extras; pide quitar el acceso del pedido reembolsado o una cuenta sin extras).
 

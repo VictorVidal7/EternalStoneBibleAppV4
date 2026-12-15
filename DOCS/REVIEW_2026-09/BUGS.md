@@ -14557,13 +14557,15 @@ false, textoDelVersiculo: false, categoriaCruda: true`) y `_scratch/S135-sondas-
     (manifiesto `scripts/native-license-texts/`: el C/C++ de terceros de los `.so`, con `nativeIn` y `nativeFrom`).
     Un agente completó los 12 sin texto (`5d522a1d` a `a91959f9`: recortes exactos de cabecera con `lines` y
     `sourceSha256`, rótulos con su ruta, solo lo que llevan los `.so` ARM, libc++ estática, aviso de manifiesto
-    viejo) y `000d5c9a`; los 31 componentes con texto. Autor Claude Duet (K): H5 (`903397c1`, «solo aviso»), H6
+    viejo) y `000d5c9a`; los 31 componentes con texto (dos solo nombran su licencia: el NOTICE de `cpufeatures` y la
+    cabecera de ThreadSafeQueue). Autor Claude Duet (K): H5 (`903397c1`, «solo aviso»), H6
     (`c467476b`, `licenseUrl` como enlace solo `https:`, `licenseFrom`) y `bf709f41` (`nativeIn`); `fc249672`: H4
     (la `scopeNote`), el enlace a 48 dp y las pruebas que pidió su revisor. `59a4b708`: `androidLicenses.json`
     regenerado (274, 248 con texto, 102 textos; solo cambia Bolts). Re-verificado: 51 sha256 del informe D (agente
     L1), las 27 URL de I (revisor), cada prueba cae sin su pieza; en el AVD, 1002 componentes. **Sigue abierto:** 2
     Maven sin versión fijable (`datastore-preferences-external-protobuf` 1.1.7, `brotli dec` 0.1.2); los 20 npm sin
-    fuente quedan sin texto (decisión de Victor en la 226). Detalle: `detail/S226-keep.md` §5.
+    fuente quedan sin texto (decisión de Victor en la 226); los dos textos que solo nombran la licencia (§8). Detalle:
+    `detail/S226-keep.md` §5.
 
 - **`R9-555` (S136, de paso desde `B10` para `B9` / fuentes de íconos — P3) — 🐛 el AAB lleva las 19 familias de
   `@expo/vector-icons` y la app usa dos: 2,4 MB de fuentes que nunca se dibujan.** MEDIDO en el AAB de vc74.
