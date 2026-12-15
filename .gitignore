@@ -109,3 +109,6 @@ DOCS/REVIEW_2026-09/_scratch/
 
 # Caches of lint, format:check and type-check (one per checkout)
 .cache/
+
+# Firestore emulator (npm run test:rules)
+firestore-debug.log
