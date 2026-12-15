@@ -1,14 +1,21 @@
-// BORRADOR de reglas más estrictas para R9-136 (el de DOCS/REVIEW_2026-09/detail/S169-tanda-v4.md §4).
-// NO publicado, NO probado en el emulador. firebase.json NO apunta acá: apunta a firestore.rules, que son
-// las reglas VIVAS (R9-4). Publicar esto es el paso 5 de aquel §4: va después de App Check (pasos 2 a 4),
-// con el emulador de reglas y con el OK de Victor. Al publicarlo, este texto pasa a firestore.rules.
-// __tests__/firestoreRules.test.ts ata la lista de colecciones a USER_DATA_COLLECTIONS
-// (src/lib/sync/deleteAccountData.ts): una colección nueva que falte acá perdería sus subidas.
-// Base: las reglas vivas de detail/B4 (ruleset 4c122e10, 2026-05-28) + lista de colecciones + topes.
+// Reglas más estrictas para R9-136 (la cuota compartida) y R9-126 piezas (3) y (4) (LWW en el servidor).
+// NO publicadas. firebase.json NO apunta acá: apunta a firestore.rules, que son las reglas VIVAS (R9-4).
+// Probadas en el emulador de Firestore: `npm run test:rules` (rules-tests/, sesión 230).
+// Publicarlas es el paso 5 de DOCS/REVIEW_2026-09/detail/S169-tanda-v4.md §4: después de App Check, con las
+// compuertas de detail/LANZAMIENTO.md (H2) y con el OK de Victor. Al publicarlas, este texto pasa a firestore.rules.
+//
+// Qué cierran y qué no (medido, detail/S230-reglas-lww.md):
+// - Cierran: colecciones que la app no usa, niveles anidados, el doc users/{uid} mismo, los campos conocidos
+//   fuera de tope, y una escritura con `updatedAt` más viejo que el de la nube.
+// - NO cierran el tamaño de un doc: sin lista cerrada de campos, un campo no listado lleva hasta 1 MiB. Ni la
+//   frecuencia. Eso es de App Check.
+//
 // Cada tope es generoso a propósito: una escritura rechazada da permission-denied, la cola reintenta y
 // DESCARTA tras 8 intentos (R9-33): un tope corto pierde datos del usuario en silencio.
 // NO se usa keys().hasOnly(): pushOne escribe con {merge: true} para no borrar campos de una versión
 // MÁS NUEVA de la app (SyncEngine.ts pushOne); una lista cerrada de campos rompería esa promesa.
+// rules-tests/ ata la lista de colecciones a USER_DATA_COLLECTIONS (src/lib/sync/deleteAccountData.ts) y a lo
+// que la app escribe de verdad: una colección o un campo nuevos que falten acá hacen caer una prueba.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -18,14 +25,9 @@ service cloud.firestore {
     }
 
     // Hoy ningún acceso ocurre como anónimo (S133, por lectura). Va en una función aparte y SIN usar
-    // todavía: se activa DESPUÉS de medir el token tras linkWithCredential (riesgo (d) del informe).
+    // todavía: se activa DESPUÉS de medir el token tras linkWithCredential en un aparato.
     function notAnonymous() {
       return request.auth.token.firebase.sign_in_provider != 'anonymous';
-    }
-
-    // Un campo de texto opcional: ausente, null, o string de hasta n caracteres.
-    function optStr(d, k, n) {
-      return !(k in d) || d[k] == null || (d[k] is string && d[k].size() <= n);
     }
 
     function syncedCollection(c) {
@@ -36,18 +38,69 @@ service cloud.firestore {
       return syncedCollection(c) || c in ['memoryStats', 'conflicts', 'bookmarks'];
     }
 
+    // El campo queda como la nube ya lo tiene. Con {merge: true} la regla ve el doc YA fusionado: un doc
+    // que superó un tope antes de estas reglas no admitiría ni su lápida, y el borrado no llegaría nunca a
+    // los otros aparatos. Un tope mira solo lo que esta escritura cambia.
+    function kept(d, k) {
+      return resource != null && (k in resource.data) && (k in d) && resource.data[k] == d[k];
+    }
+
+    // Un campo de texto opcional: ausente, null, o string de hasta n caracteres (unidades UTF-16, como
+    // `.length` en JS). `top`: el doc es el de primer nivel (vale `kept`); lo anidado en `conflicts`, no.
+    function strOk(d, k, n, top) {
+      return !(k in d) || d[k] == null || (d[k] is string && d[k].size() <= n) || (top && kept(d, k));
+    }
+
+    // Hasta 200 etiquetas, y 40 000 caracteres entre todas: la cantidad sola dejaba 200 de 5 000.
+    function tagsOk(d, top) {
+      return !('tags' in d) || d.tags == null
+        || (top && kept(d, 'tags'))
+        || (d.tags is list && d.tags.size() <= 200 && d.tags.join('').size() <= 40000);
+    }
+
     // Tope común de toda entidad sincronizada. Los tombstones (deleted: true) llevan la última copia
-    // conocida (queueDelete), así que pasan por el mismo tope.
-    function entityOk(d) {
-      return d.size() <= 64
-        && optStr(d, 'text', 100000)     // texto del versículo (favoritos, notas, tarjetas)
-        && optStr(d, 'note', 200000)     // nota del usuario: sin maxLength en la UI
-        && optStr(d, 'verseId', 500)
-        && optStr(d, 'verseKey', 500)
-        && optStr(d, 'bookName', 500)
-        && optStr(d, 'book', 500)
-        && optStr(d, 'category', 500)
-        && (!('tags' in d) || d.tags == null || (d.tags is list && d.tags.size() <= 200));
+    // conocida (queueDelete), así que pasan por el mismo tope. Hasta 64 campos, o no más de los que el doc
+    // de la nube ya tiene.
+    function entityOk(d, top) {
+      return (d.size() <= 64 || (top && resource != null && d.size() <= resource.data.size()))
+        && strOk(d, 'text', 100000, top)     // texto del versículo (favoritos, notas, tarjetas)
+        && strOk(d, 'note', 200000, top)     // nota del usuario: sin maxLength en la UI
+        && strOk(d, 'verseId', 500, top)
+        && strOk(d, 'verseKey', 500, top)
+        && strOk(d, 'bookName', 500, top)
+        && strOk(d, 'book', 500, top)
+        && strOk(d, 'category', 500, top)
+        && tagsOk(d, top);
+    }
+
+    // R9-126 (4): gana el `updatedAt` más nuevo, también en el servidor. Una escritura más vieja que la
+    // copia de la nube se niega; con el mismo reloj pasa (el reintento de un push cuyo ack se perdió).
+    // - Toda escritura trae `updatedAt` numérico: sin eso, un request sin reloj (o con null, o un string)
+    //   pasaba sobre un doc con reloj y lo dejaba sin él, y después pasaba la vieja.
+    // - Un doc de la nube sin reloj numérico (de una versión vieja) no bloquea: cualquier escritura con
+    //   reloj lo deja bajo LWW.
+    // - Solo en create y update: en un delete `request.resource` es null.
+    // - Sin tope contra `request.time`: un aparato con el reloj adelantado perdería TODAS sus subidas. El
+    //   cliente sella cada edición por encima de la copia que reemplaza (`nextUpdatedAt`).
+    function lwwOk() {
+      return ('updatedAt' in request.resource.data)
+        && request.resource.data.updatedAt is number
+        && (resource == null
+            || !('updatedAt' in resource.data)
+            || !(resource.data.updatedAt is number)
+            || request.resource.data.updatedAt >= resource.data.updatedAt);
+    }
+
+    // `conflicts` anida entidades enteras: cada una pasa por los topes de una entidad.
+    function nestedOk(d, k) {
+      return !(k in d) || d[k] == null || (d[k] is map && entityOk(d[k], false));
+    }
+
+    function conflictOk(d) {
+      return d.size() <= 32
+        && nestedOk(d, 'localVersion')
+        && nestedOk(d, 'remoteVersion')
+        && nestedOk(d, 'resolvedValue');
     }
 
     // Un solo nivel bajo users/{uid}: la app no usa subcolecciones anidadas (hoy {collection=**}).
@@ -56,15 +109,15 @@ service cloud.firestore {
 
       // set(..., {merge: true}) es create o update según exista: los dos con el mismo tope.
       allow create, update: if signedInOwner(uid) && (
-           (syncedCollection(collection) && entityOk(request.resource.data))
+           (syncedCollection(collection) && entityOk(request.resource.data, true) && lwwOk())
         || (collection == 'memoryStats' && docId == 'summary'
               && request.resource.data.size() <= 32)
-        // conflicts anida entidades enteras (localVersion/remoteVersion/resolvedValue): solo se acota
-        // el primer nivel; lo anidado lo acota el 1 MiB de Firestore.
-        || (collection == 'conflicts' && request.resource.data.size() <= 32)
+        || (collection == 'conflicts' && conflictOk(request.resource.data))
       );
       // 'bookmarks' NO admite create/update: la app actual solo lo lee y lo borra
       // (retiredBookmarksMigration.ts; deleteAccountData.ts).
+      // 'memoryStats' y 'conflicts' quedan FUERA de la LWW: el resumen es un set() total que se recalcula,
+      // y un registro de conflicto no lleva `updatedAt`.
     }
 
     // Todo lo demás (incluida la raíz `giftCodes`, solo Admin SDK) cae en default-deny.
