@@ -719,3 +719,47 @@ describe('S225e·2 — el mismo ?verse empujado otra vez', () => {
     expect(await chip()).toBe('ἠγάπησεν · amó');
   }, 60000);
 });
+
+describe('S225e·3 — solo ?strongs cambia con el mismo ?verse', () => {
+  it('Juan/3?verse=16&strongs=G25 → &strongs=G2889: el chip pasa a «mundo», sin salto ni recarga', async () => {
+    const r = await open('/verse/Juan/3?verse=16&strongs=G25');
+    const before = await snapshot(r);
+    expect(await chip()).toBe('ἠγάπησεν · amó');
+    scrolls = [];
+    await go('/verse/Juan/3?verse=16&strongs=G2889');
+    const s = await snapshot(r);
+    expect(s.cargas).toBe(before.cargas);
+    expect(s.montajes).toBe(1);
+    expect(s.saltos).toEqual([]);
+    expect(s.tenido).toEqual(['3:16']);
+    expect(await chip()).toBe('κόσμον · mundo');
+  }, 60000);
+
+  it('?strongs quitado con el mismo ?verse: el chip se va', async () => {
+    const r = await open('/verse/Juan/3?verse=16&strongs=G25');
+    expect(await chip()).toBe('ἠγάπησεν · amó');
+    scrolls = [];
+    await go('/verse/Juan/3?verse=16');
+    expect((await snapshot(r)).saltos).toEqual([]);
+    expect(await chip()).toBeNull();
+  }, 60000);
+
+  it('?strongs puesto con el mismo ?verse (Juan/3?verse=16 → &strongs=G25): sale el chip', async () => {
+    const r = await open('/verse/Juan/3?verse=16');
+    expect(await chip()).toBeNull();
+    scrolls = [];
+    await go('/verse/Juan/3?verse=16&strongs=G25');
+    expect((await snapshot(r)).saltos).toEqual([]);
+    expect(await chip()).toBe('ἠγάπησεν · amó');
+  }, 60000);
+
+  it('la búsqueda del chip vuelve tarde, tras otro ?strongs: pinta solo el último', async () => {
+    await open('/verse/Juan/3?verse=16');
+    const slow = deferOriginals();
+    await go('/verse/Juan/3?verse=16&strongs=G2889');
+    await go('/verse/Juan/3?verse=16&strongs=G25');
+    slow.release();
+    await settle(20);
+    expect(await chip()).toBe('ἠγάπησεν · amó');
+  }, 60000);
+});

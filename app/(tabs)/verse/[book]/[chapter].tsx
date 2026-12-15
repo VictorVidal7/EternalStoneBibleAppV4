@@ -1038,7 +1038,26 @@ export default function VerseReadingScreen() {
     if (!prev || prev.book !== book || prev.chapter !== chapter) return;
     // S225e — the same `?verse` opened again (a new `routeParams`) after the
     // reader left it (R9-929) arrives again; while it is still there, no.
-    if (prev.verse === highlightVerse && !(dismissed && highlightVerse)) return;
+    if (prev.verse === highlightVerse && !(dismissed && highlightVerse)) {
+      // S225e — only `?strongs` changed on the same `?verse`: the chip follows
+      // it (reset as below), with no jump.
+      const verseNum = parseInt(highlightVerse ?? '');
+      if (prev.strongs === arrivalStrongs || Number.isNaN(verseNum)) return;
+      setOriginalWordChip(null);
+      setOriginalWordChipDismissed(false);
+      setOriginalWordPopoverOpen(false);
+      if (arrivalStrongs) {
+        const loadId = loadIdRef.current;
+        const route = arrivalRouteRef.current;
+        showOriginalWordChip(
+          verseNum,
+          arrivalStrongs,
+          () =>
+            loadIdRef.current !== loadId || arrivalRouteRef.current !== route,
+        );
+      }
+      return;
+    }
     // R9-931 — `?verse` gone from the chapter open: Focus lets the arrival
     // verse go (as after a drag), with no jump or reload.
     if (!highlightVerse) {
