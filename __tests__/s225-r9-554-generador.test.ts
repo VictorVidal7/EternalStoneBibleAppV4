@@ -330,3 +330,74 @@ describe('R9-554 (S225f) — H3: the Apache copy ends at END OF TERMS AND CONDIT
     expect(gen.apache2LicenseOnly(APACHE)).toBe(APACHE);
   });
 });
+
+describe('R9-554 (S225f) — H7: the Expo modules of a local-maven-repo are not listed twice', () => {
+  const sqlite: LocalModule = {
+    npm: 'expo-sqlite',
+    npmVersion: '57.0.1',
+    coord: 'host.exp.exponent:expo.modules.sqlite:57.0.1',
+  };
+  const webview: LocalModule = {
+    npm: '@expo/dom-webview',
+    npmVersion: '57.0.1',
+    coord: 'expo.modules.webview:expo.modules.webview:57.0.1',
+  };
+
+  it('leaves them out when their npm package is in the JS list with the same version, and the scope says so', async () => {
+    const list = await run({
+      libs: [APACHE_SRC],
+      localMaven: [sqlite, webview],
+      js: [
+        {name: 'expo-sqlite', version: '57.0.1'},
+        {name: '@expo/dom-webview', version: '57.0.1'},
+      ],
+    });
+    expect(list.packages.map(p => p.name)).toEqual(['a.src:apache-src']);
+    expect(list.scope).toBe(
+      'Maven libraries of the release packaging classpath; local native modules (0) and Expo modules of a local-maven-repo (2) are npm packages already in thirdPartyLicenses.json with the same version, not listed here',
+    );
+  });
+
+  it('fails when the npm package is not in the JS list', async () => {
+    await expect(
+      run({libs: [APACHE_SRC], localMaven: [sqlite], js: []}),
+    ).rejects.toThrow(
+      'local-maven-repo modules whose npm package is not in thirdPartyLicenses.json with the same version: host.exp.exponent:expo.modules.sqlite:57.0.1 (npm expo-sqlite@57.0.1)',
+    );
+  });
+
+  it('fails when the JS list has the npm package at another version', async () => {
+    await expect(
+      run({
+        libs: [APACHE_SRC],
+        localMaven: [sqlite],
+        js: [{name: 'expo-sqlite', version: '57.0.0'}],
+      }),
+    ).rejects.toThrow(
+      /expo\.modules\.sqlite:57\.0\.1 \(npm expo-sqlite@57\.0\.1\)/,
+    );
+  });
+
+  it('fails when the module and its npm package have different versions', async () => {
+    await expect(
+      run({
+        libs: [APACHE_SRC],
+        localMaven: [{...sqlite, npmVersion: '57.0.2'}],
+        js: [{name: 'expo-sqlite', version: '57.0.2'}],
+      }),
+    ).rejects.toThrow(
+      /expo\.modules\.sqlite:57\.0\.1 \(npm expo-sqlite@57\.0\.2\)/,
+    );
+  });
+
+  it('has none of the 25 in the manifest of downloaded texts', () => {
+    const manifest = JSON.parse(
+      fs.readFileSync(path.join(REAL_TEXTS, 'MANIFEST.json'), 'utf8'),
+    );
+    expect(
+      Object.keys(manifest).filter(n =>
+        /^(host\.exp\.exponent|expo\.modules\.)/.test(n),
+      ),
+    ).toEqual([]);
+  });
+});

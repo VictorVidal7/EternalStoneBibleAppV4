@@ -8,13 +8,16 @@
  * release-artifact-dependencies.xml` (written by `assembleRelease`; the
  * `<compile>` block is NOT what goes into the APK). The local native modules
  * (`:@@:<npm-package>`) are the code of npm packages: they are already in
- * `thirdPartyLicenses.json`, and the script fails if one is not.
+ * `thirdPartyLicenses.json`, and the script fails if one is not. So are the
+ * Expo modules that Gradle takes from a `local-maven-repo` inside an npm
+ * package (`host.exp.exponent:expo.modules.sqlite` is `expo-sqlite`): they
+ * are not listed here, and the script fails unless that package is in
+ * `thirdPartyLicenses.json` with the same version as the module.
  *
  * For each library: `group:artifact`, version, and the license NAME(S) its
  * pom declares, copied literally (several are joined with « / »). When the
  * pom has no `<licenses>`, its `<parent>` chain is followed, and
- * `licenseFrom` names the pom that declared it. The pom comes from the
- * module's `local-maven-repo` in `node_modules` (Expo) or from a cache of
+ * `licenseFrom` names the pom that declared it. The pom comes from a cache of
  * poms downloaded from the same repositories Gradle uses (`--fetch`; Gradle
  * itself keeps no pom files in its cache). A library whose pom can't be read
  * gets `license: null` (the screen says «Licencia no declarada»).
@@ -26,8 +29,8 @@
  *     the licenses of the components the SDK BUNDLES: they go to
  *     `noticeTexts`, one block per distinct text naming its components (they
  *     are not the SDK's own terms, which only the pom names: `licenseUrl`);
- *  2. if none, and its pom is in an npm package's `local-maven-repo`, that
- *     package's root license files (same project, same release);
+ *  2. (none since S225f: the modules of a `local-maven-repo`, which took
+ *     their npm package's root license files, are no longer listed);
  *  3. if none, and the declared license is Apache 2.0 and nothing else
  *     (not «BSD / Apache», not «Apache 1.1 / GPL v2»), the Apache License 2.0
  *     text copied from a library of this same graph that ships it, only up to
@@ -64,8 +67,6 @@ const REPOS = [
 const TEXT_RE =
   /(^|\/)((licen[cs]e|notice|copying)([-._][^/]*)?|third_party_licenses(\.[a-z]+)?)$/i;
 const NOT_TEXT_RE = /\.(class|kotlin_module|xml|so|dex|json)$/i;
-const LICENSE_FILE = /^((un)?licen[cs]e|copying)([-._].*)?$/i;
-const NOTICE_FILE = /^notice([-._].*)?$/i;
 // One name of the Apache License 2.0 and nothing else («Apache-2.0», «ASL
 // 2.0», «The Apache Software License, Version 2.0»…), after `apache2Words`.
 const APACHE2_NAME =
@@ -443,21 +444,26 @@ function manifestText(name, version, manifest, readFile) {
   };
 }
 
-function packageFiles(pkgDir, re) {
-  return fs
-    .readdirSync(pkgDir, {withFileTypes: true})
-    .filter(f => f.isFile() && re.test(f.name))
-    .map(f => f.name)
-    .sort()
-    .map(file => ({
-      file,
-      text: normalizeText(fs.readFileSync(path.join(pkgDir, file), 'utf8')),
-    }))
-    .filter(x => x.text);
+/**
+ * The npm package (`{name, version}` of its package.json) whose
+ * `local-maven-repo` has the pom of `coord`, or null.
+ */
+function localMavenOwner(coord, repos) {
+  const [g, a, v] = coord.split(':');
+  for (const {repo, pkgDir} of repos) {
+    if (fs.existsSync(path.join(repo, mavenRel(g, a, v), `${a}-${v}.pom`))) {
+      const {name, version} = JSON.parse(
+        fs.readFileSync(path.join(pkgDir, 'package.json'), 'utf8'),
+      );
+      return {name, version};
+    }
+  }
+  return null;
 }
 
 async function buildAndroidLicenseList(opts) {
-  const {maven, local} = parseDependencies(fs.readFileSync(opts.deps, 'utf8'));
+  const deps = parseDependencies(fs.readFileSync(opts.deps, 'utf8'));
+  const {local} = deps;
   const jsList = JSON.parse(fs.readFileSync(opts.jsList, 'utf8'));
   const jsNames = new Set(jsList.packages.map(p => p.name));
   const notInJs = local.filter(n => !localModuleToNpm(n, jsNames));
@@ -468,6 +474,27 @@ async function buildAndroidLicenseList(opts) {
     );
   }
   const repos = localMavenRepos(opts.nodeModules);
+  // The Expo modules of a local-maven-repo: the native half of an npm package
+  // that the JS list already has, with the same version.
+  const jsListed = new Set(jsList.packages.map(p => `${p.name}@${p.version}`));
+  const fromNpm = [];
+  const notSameVersion = [];
+  for (const c of deps.maven) {
+    const owner = localMavenOwner(c, repos);
+    if (!owner) continue;
+    const v = c.split(':')[2];
+    if (owner.version !== v || !jsListed.has(`${owner.name}@${v}`)) {
+      notSameVersion.push(`${c} (npm ${owner.name}@${owner.version})`);
+    }
+    fromNpm.push(c);
+  }
+  if (notSameVersion.length > 0) {
+    throw new Error(
+      'local-maven-repo modules whose npm package is not in thirdPartyLicenses.json with the same version: ' +
+        notSameVersion.join(', '),
+    );
+  }
+  const maven = deps.maven.filter(c => !fromNpm.includes(c));
   const manifest = readLicenseManifest(opts.licenseTexts);
   const readText = file => fs.readFileSync(path.join(opts.licenseTexts, file));
   const stale = [];
@@ -513,7 +540,7 @@ async function buildAndroidLicenseList(opts) {
     const own = textsOf.get(coord);
     const isNotice = x => /(^|\/)notice[^/]*$/i.test(x.file);
     let lic = own.filter(x => !x.component && !isNotice(x));
-    let notices = own.filter(x => !x.component && isNotice(x));
+    const notices = own.filter(x => !x.component && isNotice(x));
     // The pieces of third_party_licenses.txt, one block per distinct text,
     // labelled with every component that carries it.
     const groups = new Map();
@@ -531,16 +558,6 @@ async function buildAndroidLicenseList(opts) {
         file: `${g.file.split('/').pop()} · ${g.components.join(', ')}`,
         text: g.text,
       });
-    }
-    const pom = poms.read(coord);
-    if (lic.length === 0 && pom && pom.pkgDir) {
-      lic = packageFiles(pom.pkgDir, LICENSE_FILE).map(x => ({
-        file: `${path.relative(opts.nodeModules, pom.pkgDir).split(path.sep).join('/')}/${x.file}`,
-        text: x.text,
-      }));
-      if (notices.length === 0) {
-        notices = packageFiles(pom.pkgDir, NOTICE_FILE);
-      }
     }
     if (lic.length === 0 && apache && isApache2Only(res.license)) {
       lic = [apache];
@@ -576,7 +593,9 @@ async function buildAndroidLicenseList(opts) {
     scope:
       'Maven libraries of the release packaging classpath; local native modules (' +
       local.length +
-      ') are npm packages already in thirdPartyLicenses.json',
+      ') and Expo modules of a local-maven-repo (' +
+      fromNpm.length +
+      ') are npm packages already in thirdPartyLicenses.json with the same version, not listed here',
     packages,
     texts: sortedTexts,
   };
