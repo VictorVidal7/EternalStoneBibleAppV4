@@ -16,7 +16,7 @@ import {
   type RulesTestContext,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import {LIVE_RULES, rulesEnv, seed, stored} from './harness';
+import {LIVE_RULES, NEW_RULES, rulesEnv, seed, stored} from './harness';
 
 type Db = ReturnType<RulesTestContext['firestore']>;
 type Data = Record<string, unknown>;
@@ -630,4 +630,52 @@ describe('F3 — a write that waited without network, and a newer copy in the cl
       }
     }, 120000);
   });
+});
+
+/**
+ * S230, lane R — piece (3) again, against the FILE `firestore.rules.draft`
+ * (its `lwwOk` is the strict variant: the request must carry a clock). The
+ * scenes above use a text of their own (wave 1) and stay as they were.
+ */
+describe('F3 — the same scenes against firestore.rules.draft', () => {
+  let draft: RulesTestEnvironment;
+
+  beforeAll(async () => {
+    draft = await rulesEnv('f3-pending-draft', {file: NEW_RULES});
+  });
+  afterAll(async () => {
+    await draft.cleanup();
+  });
+
+  it('W is denied: the promise rejects, the cloud keeps N, and A ends on N', async () => {
+    const runs = await repeat('draft', draft, {
+      floor: 0,
+      base: {d1: BASE},
+      writes: [{label: 'W', doc: 'd1', data: W}],
+      other: [{doc: 'd1', data: N}],
+    });
+    for (const run of runs) {
+      expect(run.settled).toEqual({W: DENIED});
+      expect(run.cloud.d1).toEqual(N);
+      expect(run.view.d1).toEqual(N);
+      expect(run.clean).toBe(true);
+    }
+  }, 120000);
+
+  it('two pending on the same doc, W old and W2 newer than N: W is denied and W2 still goes up', async () => {
+    const runs = await repeat('draft-two-same', draft, {
+      floor: 0,
+      base: {d1: BASE},
+      writes: [
+        {label: 'W', doc: 'd1', data: W},
+        {label: 'W2', doc: 'd1', data: {note: 'W2', updatedAt: 4000}},
+      ],
+      other: [{doc: 'd1', data: N}],
+    });
+    for (const run of runs) {
+      expect(run.settled).toEqual({W: DENIED, W2: 'ok'});
+      expect(run.cloud.d1).toEqual({note: 'W2', updatedAt: 4000, extra: 'b'});
+      expect(run.view.d1).toEqual(run.cloud.d1);
+    }
+  }, 120000);
 });
