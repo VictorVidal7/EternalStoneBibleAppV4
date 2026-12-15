@@ -450,6 +450,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     errores. `R9-554` sigue EN PARTE (`➡️ LANZAMIENTO`). **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0».
     Duet D, G y H devueltas e integradas (§8 del detalle): el 25 % de Play es por métrica; 82 de 103 npm con texto.
     Validate verde sobre `94be2c6d`, con la H (737 suites, 9297 pruebas; lint 0 errores).
+    En `main` con el OK de Victor: `4a7f80e8` (ff, push), CI verde (run 49453874223, 369 + 368 suites); rama borrada.
     **Sigue la 226** (`_scratch/S226-PROMPT.md`: integrar D, G y H; las decisiones de §8).
 
 Lo de abajo es el registro de antes.
@@ -2248,7 +2249,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
 - **De la 225** (ver `detail/S225-r8.md` §7).
-  - **Para Victor:** el merge y el push de `fix/s225-r8`. Producción: `app.json` (R8 y el plugin optimize),
+  - ~~**Para Victor:** el merge y el push de `fix/s225-r8`.~~ **CONTESTADO:** en `main` (`4a7f80e8`, CI verde). Producción: `app.json` (R8 y el plugin optimize),
     `plugins/` (`with-r8-optimize.js` nuevo; `with-verse-widget.js` en dos idiomas), el lector
     (`app/(tabs)/verse/[book]/[chapter].tsx`, 4 arreglos de Duet), `translations.ts` (el subtítulo), los datos de
     licencias y su generador. Sync y dinero sin cambios de código.
