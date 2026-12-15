@@ -59,7 +59,13 @@ const path = require('path');
 const zlib = require('zlib');
 const {TextDecoder} = require('util');
 const https = require('https');
-const {normalizeText} = require('./build-third-party-licenses');
+// Rule 4 is the same function as the npm list's manifest (S225h).
+const {
+  normalizeText,
+  manifestText,
+  manifestLabel,
+  readLicenseManifest,
+} = require('./build-third-party-licenses');
 
 const ROOT = path.resolve(__dirname, '..');
 const REPOS = [
@@ -433,56 +439,6 @@ function findArtifact(coord, {repos, gradleCache}) {
   if (pick.length > 1)
     throw new Error(`${coord}: more than one artifact (${pick.join(', ')})`);
   return pick[0] || null;
-}
-
-/**
- * `LICENSE (owner/repo ref)` for a raw.githubusercontent.com URL (a commit is
- * shortened to 8 characters); else the URL's last path segment and host.
- */
-function manifestLabel(url) {
-  const m = url.match(
-    /^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/,
-  );
-  if (!m) {
-    const u = new URL(url);
-    return `${u.pathname.split('/').pop()} (${u.host})`;
-  }
-  const ref = /^[0-9a-f]{40}$/.test(m[3]) ? m[3].slice(0, 8) : m[3];
-  return `${m[4].split('/').pop()} (${m[1]}/${m[2]} ${ref})`;
-}
-
-/** The manifest of downloaded texts (`{}` when the folder has none). */
-function readLicenseManifest(dir) {
-  const f = path.join(dir, 'MANIFEST.json');
-  return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {};
-}
-
-/**
- * Rule 4: the downloaded text of `name` (`group:artifact`) at `version`, or
- * null. `readFile(file)` returns the file's bytes (injected). Throws when the
- * bytes don't have the manifest's sha256; returns {stale} when the manifest
- * has the library at another version.
- */
-function manifestText(name, version, manifest, readFile) {
-  const m = Object.prototype.hasOwnProperty.call(manifest, name)
-    ? manifest[name]
-    : null;
-  if (!m) return null;
-  if (m.version !== version) return {stale: m.version};
-  const bytes = readFile(m.file);
-  const sha = require('crypto')
-    .createHash('sha256')
-    .update(bytes)
-    .digest('hex');
-  if (sha !== m.sha256) {
-    throw new Error(
-      `${name}: ${m.file} has sha256 ${sha}, the manifest says ${m.sha256}`,
-    );
-  }
-  return {
-    file: manifestLabel(m.url),
-    text: normalizeText(bytes.toString('utf8')),
-  };
 }
 
 /**

@@ -1,0 +1,14 @@
+{
+  "@expo/ui": {
+    "version": "57.0.10",
+    "url": "https://raw.githubusercontent.com/expo/expo/9a08ef16f8abc1788dec0014612be5eeb5dc03af/LICENSE",
+    "file": "expo-expo-9a08ef16-LICENSE.txt",
+    "sha256": "fb3ca4a837f5779e83cef89b78253a8949cfb9429c340309f62d0465ec6610b4"
+  },
+  "expo-router": {
+    "version": "57.0.12",
+    "url": "https://raw.githubusercontent.com/expo/expo/9a08ef16f8abc1788dec0014612be5eeb5dc03af/LICENSE",
+    "file": "expo-expo-9a08ef16-LICENSE.txt",
+    "sha256": "fb3ca4a837f5779e83cef89b78253a8949cfb9429c340309f62d0465ec6610b4"
+  }
+}

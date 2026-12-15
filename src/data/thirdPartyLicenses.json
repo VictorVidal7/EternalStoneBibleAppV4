@@ -1423,7 +1423,12 @@
       "name": "@expo/ui",
       "version": "57.0.10",
       "license": "MIT",
-      "licenseTexts": [],
+      "licenseTexts": [
+        {
+          "file": "LICENSE (expo/expo 9a08ef16)",
+          "hash": "371567d5d899"
+        }
+      ],
       "noticeTexts": []
     },
     {
@@ -4372,7 +4377,12 @@
       "name": "expo-router",
       "version": "57.0.12",
       "license": "MIT",
-      "licenseTexts": [],
+      "licenseTexts": [
+        {
+          "file": "LICENSE (expo/expo 9a08ef16)",
+          "hash": "371567d5d899"
+        }
+      ],
       "noticeTexts": []
     },
     {

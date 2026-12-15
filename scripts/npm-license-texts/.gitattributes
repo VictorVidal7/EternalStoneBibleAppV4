@@ -1,0 +1,3 @@
+# Texts downloaded from a URL, kept BYTE FOR BYTE: their sha256 is checked
+# against MANIFEST.json, so git must never normalize their line endings.
+*.txt -text

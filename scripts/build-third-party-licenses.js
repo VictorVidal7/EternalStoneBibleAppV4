@@ -19,8 +19,21 @@
  * keyed by a short sha256 of the text, so the JSON doesn't carry 700 copies
  * of the same Apache-2.0. A package with no such file keeps its declared
  * license and an empty `licenseTexts` (the screen says «sin texto en el
- * paquete»). Nothing is written from memory: what is not in the package is
- * not in the list.
+ * paquete»), unless the manifest below has it.
+ *
+ * The manifest (S225h, the same rule as rule 4 of build-android-licenses.js):
+ * a package with NO license file of its own takes the text listed for it in
+ * `scripts/npm-license-texts/MANIFEST.json` WITH THE SAME version — the
+ * repository's LICENSE downloaded once from the commit (`gitHead`) or tag
+ * npm records for that version (`url`), kept byte for byte in that folder
+ * (`file`). Its sha256 is checked first, and a mismatch is an error. The
+ * file name says where it comes from: `LICENSE (react/metro b71015ef)`. A
+ * package of the manifest whose version in the lockfile is another keeps no
+ * text, and the script says so on the console (the manifest is stale). The
+ * key is the package name; a package the lockfile has in two versions has
+ * one key per version, `<name>@<version>`. A package's own file always wins.
+ * Nothing is written from memory: what is neither in the package nor
+ * downloaded at its version is not in the list.
  *
  * NOT covered here (the screen says so): the native Android libraries
  * (Maven/Gradle), which need a Gradle run to be listed.
@@ -28,6 +41,7 @@
  * Regenerate after any change to `package-lock.json` (and an `npm ci`):
  *   node scripts/build-third-party-licenses.js
  * Options: --lock <package-lock.json> --node-modules <dir> --out <file>
+ *          --license-texts <dir with MANIFEST.json>
  * The gate test `__tests__/thirdPartyLicensesList.test.ts` fails when the
  * committed list no longer matches the lockfile.
  */
@@ -93,6 +107,55 @@ function hashText(text) {
   return crypto.createHash('sha256').update(text).digest('hex').slice(0, 12);
 }
 
+/**
+ * `LICENSE (owner/repo ref)` for a raw.githubusercontent.com URL (a commit is
+ * shortened to 8 characters); else the URL's last path segment and host.
+ */
+function manifestLabel(url) {
+  const m = url.match(
+    /^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/,
+  );
+  if (!m) {
+    const u = new URL(url);
+    return `${u.pathname.split('/').pop()} (${u.host})`;
+  }
+  const ref = /^[0-9a-f]{40}$/.test(m[3]) ? m[3].slice(0, 8) : m[3];
+  return `${m[4].split('/').pop()} (${m[1]}/${m[2]} ${ref})`;
+}
+
+/** The manifest of downloaded texts (`{}` when the folder has none). */
+function readLicenseManifest(dir) {
+  const f = path.join(dir, 'MANIFEST.json');
+  return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {};
+}
+
+/**
+ * The downloaded text of `name` at `version`, or null. The entry is
+ * `<name>@<version>` when the manifest has that key (a package present in two
+ * versions), else `<name>`. `readFile(file)` returns the file's bytes
+ * (injected). Throws when the bytes don't have the manifest's sha256; returns
+ * {stale} when the manifest has the package at another version. Shared with
+ * build-android-licenses.js (its rule 4).
+ */
+function manifestText(name, version, manifest, readFile) {
+  const own = k =>
+    Object.prototype.hasOwnProperty.call(manifest, k) ? manifest[k] : null;
+  const m = own(name + '@' + version) || own(name);
+  if (!m) return null;
+  if (m.version !== version) return {stale: m.version};
+  const bytes = readFile(m.file);
+  const sha = crypto.createHash('sha256').update(bytes).digest('hex');
+  if (sha !== m.sha256) {
+    throw new Error(
+      `${name}: ${m.file} has sha256 ${sha}, the manifest says ${m.sha256}`,
+    );
+  }
+  return {
+    file: manifestLabel(m.url),
+    text: normalizeText(bytes.toString('utf8')),
+  };
+}
+
 /** The license and notice files in a package's root folder, read and normalized. */
 function readPackageTexts(pkgDir) {
   let files;
@@ -122,7 +185,10 @@ function readPackageTexts(pkgDir) {
   return {version, licenses: pick(LICENSE_FILE), notices: pick(NOTICE_FILE)};
 }
 
-function buildLicenseList({lock, nodeModulesParent}) {
+function buildLicenseList({lock, nodeModulesParent, licenseTexts}) {
+  const manifest = licenseTexts ? readLicenseManifest(licenseTexts) : {};
+  const readText = file => fs.readFileSync(path.join(licenseTexts, file));
+  const stale = [];
   const texts = {};
   const keep = ({file, text}) => {
     const hash = hashText(text);
@@ -137,11 +203,18 @@ function buildLicenseList({lock, nodeModulesParent}) {
       problems.push(
         `${p.lockPath}: installed ${found.version}, lockfile ${p.version}`,
       );
+    let licenses = found ? found.licenses : [];
+    if (found && licenses.length === 0) {
+      const t = manifestText(p.name, p.version, manifest, readText);
+      if (t && t.stale)
+        stale.push(`${p.name}@${p.version} (manifest: ${t.stale})`);
+      else if (t) licenses = [t];
+    }
     return {
       name: p.name,
       version: p.version,
       license: p.license,
-      licenseTexts: found ? found.licenses.map(keep) : [],
+      licenseTexts: licenses.map(keep),
       noticeTexts: found ? found.notices.map(keep) : [],
     };
   });
@@ -150,6 +223,12 @@ function buildLicenseList({lock, nodeModulesParent}) {
     throw new Error(
       'node_modules does not match package-lock.json (run `npm ci`):\n' +
         problems.join('\n'),
+    );
+  }
+  if (stale.length > 0) {
+    console.warn(
+      'npm-license-texts/MANIFEST.json has another version of (left without text):\n' +
+        stale.join('\n'),
     );
   }
   const sortedTexts = {};
@@ -167,6 +246,7 @@ function parseArgs(argv) {
     lock: path.join(ROOT, 'package-lock.json'),
     nodeModulesParent: ROOT,
     out: path.join(ROOT, 'src', 'data', 'thirdPartyLicenses.json'),
+    licenseTexts: path.join(ROOT, 'scripts', 'npm-license-texts'),
   };
   for (let i = 0; i < argv.length; i += 2) {
     const v = argv[i + 1];
@@ -174,6 +254,7 @@ function parseArgs(argv) {
     else if (argv[i] === '--node-modules')
       opts.nodeModulesParent = path.dirname(path.resolve(v));
     else if (argv[i] === '--out') opts.out = path.resolve(v);
+    else if (argv[i] === '--license-texts') opts.licenseTexts = path.resolve(v);
     else throw new Error('unknown option ' + argv[i]);
   }
   return opts;
@@ -185,6 +266,7 @@ function main() {
   const list = buildLicenseList({
     lock,
     nodeModulesParent: opts.nodeModulesParent,
+    licenseTexts: opts.licenseTexts,
   });
   const json = JSON.stringify(list, null, 2) + '\n';
   fs.writeFileSync(opts.out, json);
@@ -197,6 +279,13 @@ function main() {
   );
 }
 
-module.exports = {listProductionPackages, buildLicenseList, normalizeText};
+module.exports = {
+  listProductionPackages,
+  buildLicenseList,
+  normalizeText,
+  manifestText,
+  manifestLabel,
+  readLicenseManifest,
+};
 
 if (require.main === module) main();
