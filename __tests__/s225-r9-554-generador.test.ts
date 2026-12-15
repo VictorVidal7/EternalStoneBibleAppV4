@@ -401,3 +401,169 @@ describe('R9-554 (S225f) — H7: the Expo modules of a local-maven-repo are not 
     ).toEqual([]);
   });
 });
+
+describe('R9-554 (S225f) — H9: a <parent> cycle or a chain of more than 8 poms is an error', () => {
+  /** `n` poms g:p0:1 -> g:p1:1 -> …, the last one with `lastLicense`. */
+  const chain = (n: number, lastLicense: string | null) => {
+    const poms: Record<string, string> = {};
+    for (let i = 0; i < n; i++) {
+      poms[`g:p${i}:1`] = pom(
+        i === n - 1 ? lastLicense : null,
+        i === n - 1 ? undefined : `g:p${i + 1}:1`,
+      );
+    }
+    return poms;
+  };
+  const resolve = (poms: Record<string, string>) =>
+    gen.resolveLicense('g:p0:1', (c: string) => poms[c] ?? null);
+
+  it('follows a chain of 8 poms (pure)', () => {
+    expect(resolve(chain(8, 'MIT'))).toEqual({
+      license: 'MIT',
+      licenseUrl: null,
+      licenseFrom: 'g:p7:1',
+    });
+  });
+
+  it('fails on a chain of more than 8 poms, even if the 9th declares a license (pure)', () => {
+    expect(() => resolve(chain(9, 'MIT'))).toThrow(
+      'g:p0:1: more than 8 poms in its <parent> chain (g:p0:1 -> g:p1:1 -> g:p2:1 -> g:p3:1 -> g:p4:1 -> g:p5:1 -> g:p6:1 -> g:p7:1 -> g:p8:1)',
+    );
+  });
+
+  it('fails on a <parent> cycle (pure)', () => {
+    const poms = {'g:p0:1': pom(null, 'g:p1:1'), 'g:p1:1': pom(null, 'g:p0:1')};
+    expect(() => resolve(poms)).toThrow(
+      'g:p0:1: <parent> cycle (g:p0:1 -> g:p1:1 -> g:p0:1)',
+    );
+  });
+
+  it('keeps license null only for a chain that ends with no <licenses> (pure)', () => {
+    expect(resolve(chain(3, null))).toEqual({license: null, licenseFrom: null});
+  });
+
+  it('makes the generator fail on a cycle instead of listing «Licencia no declarada»', async () => {
+    await expect(
+      run({
+        libs: [
+          {
+            coord: 'c.loop:child:1.0',
+            license: null,
+            parent: 'c.loop:parent:1.0',
+          },
+        ],
+        poms: {'c.loop:parent:1.0': pom(null, 'c.loop:child:1.0')},
+      }),
+    ).rejects.toThrow('c.loop:child:1.0: <parent> cycle');
+  });
+
+  it('says in the header that an unreadable pom fails and only an undeclared chain gives null', () => {
+    const src = fs.readFileSync(
+      path.join(__dirname, '../scripts/build-android-licenses.js'),
+      'utf8',
+    );
+    const header = src.slice(0, src.indexOf('*/'));
+    expect(header).not.toMatch(
+      /whose pom can't be read\s+\*\s+gets `license: null`/,
+    );
+    expect(header).toMatch(
+      /A pom that can't be found[\s\S]*makes the script fail/,
+    );
+  });
+});
+
+describe('R9-554 (S225f) — H10: impossible offsets in third_party_licenses.json are an error', () => {
+  const buf = Buffer.from('Año uno\nDos\n', 'utf8'); // 13 bytes; «ñ» is 2
+
+  it('splits by bytes when the offsets are right (control)', () => {
+    expect(
+      gen.splitThirdPartyLicenses(buf, {
+        A: {start: 0, length: 9},
+        B: {start: 9, length: 4},
+      }),
+    ).toEqual([
+      {component: 'A', text: 'Año uno'},
+      {component: 'B', text: 'Dos'},
+    ]);
+  });
+
+  it.each([
+    ['past the end', {start: 9, length: 999}],
+    ['a negative start', {start: -4, length: 4}],
+    ['a negative length', {start: 4, length: -1}],
+    ['no length', {start: 0}],
+    ['no start', {length: 3}],
+    ['not whole numbers', {start: 0.5, length: 3}],
+    ['strings', {start: '0', length: '3'}],
+  ])('fails on %s', (_what, offsets) => {
+    expect(() => gen.splitThirdPartyLicenses(buf, {A: offsets})).toThrow(
+      /^impossible offsets: third_party_licenses\.json: «A»/,
+    );
+  });
+
+  it('fails on offsets that cut a UTF-8 character', () => {
+    expect(() =>
+      gen.splitThirdPartyLicenses(buf, {A: {start: 0, length: 2}}),
+    ).toThrow(/^offsets that cut a UTF-8 character: /);
+  });
+
+  it('makes the generator fail on a Google SDK with a bad .json', async () => {
+    await expect(
+      run({
+        libs: [
+          {
+            coord: 'g.sdk:bad:1.0',
+            license: 'Android Software Development Kit License',
+            files: {
+              'third_party_licenses.txt': 'Short',
+              'third_party_licenses.json': JSON.stringify({
+                X: {start: 0, length: 50},
+              }),
+            },
+          },
+        ],
+      }),
+    ).rejects.toThrow(/impossible offsets: .*«X»/);
+  });
+});
+
+describe('R9-554 (S225f) — H12: images and binaries are not license texts', () => {
+  const PNG = Buffer.from([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13,
+  ]);
+
+  it.each([
+    'res/drawable/notice_icon.png',
+    'res/drawable/license_badge.jpg',
+    'res/drawable/license.webp',
+    'res/raw/notice.gif',
+    'com/x/License.class',
+    'jni/arm64-v8a/liblicense.so',
+  ])('does not take %s as a text', async name => {
+    const list = await run({
+      libs: [
+        {
+          coord: 'b.bin:icons:1.0',
+          files: {
+            'META-INF/LICENSE': 'MIT License\n\nCopyright (c) B',
+            [name]: PNG,
+          },
+        },
+      ],
+    });
+    const p = pkg(list, 'b.bin:icons');
+    expect([...p.licenseTexts, ...p.noticeTexts].map(r => r.file)).toEqual([
+      'META-INF/LICENSE',
+    ]);
+  });
+
+  it('fails on a file named like a license text that is binary', async () => {
+    await expect(
+      run({
+        libs: [{coord: 'b.bin:raw:1.0', files: {'res/raw/notice_data': PNG}}],
+      }),
+    ).rejects.toThrow(
+      'res/raw/notice_data: named like a license text, but binary (NUL bytes)',
+    );
+  });
+});

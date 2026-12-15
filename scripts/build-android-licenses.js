@@ -19,8 +19,10 @@
  * pom has no `<licenses>`, its `<parent>` chain is followed, and
  * `licenseFrom` names the pom that declared it. The pom comes from a cache of
  * poms downloaded from the same repositories Gradle uses (`--fetch`; Gradle
- * itself keeps no pom files in its cache). A library whose pom can't be read
- * gets `license: null` (the screen says «Licencia no declarada»).
+ * itself keeps no pom files in its cache). A pom that can't be found (the
+ * library's or a parent's) makes the script fail; so does a `<parent>` cycle
+ * or a chain of more than 8 poms. Only a chain that ends with no `<licenses>`
+ * gives `license: null` (the screen says «Licencia no declarada»).
  *
  * The TEXTS, only from files, never from memory:
  *  1. the library's own `LICENSE*`/`NOTICE*`/`COPYING*` entries inside its
@@ -55,6 +57,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
+const {TextDecoder} = require('util');
 const https = require('https');
 const {normalizeText} = require('./build-third-party-licenses');
 
@@ -66,7 +69,9 @@ const REPOS = [
 ];
 const TEXT_RE =
   /(^|\/)((licen[cs]e|notice|copying)([-._][^/]*)?|third_party_licenses(\.[a-z]+)?)$/i;
-const NOT_TEXT_RE = /\.(class|kotlin_module|xml|so|dex|json)$/i;
+const NOT_TEXT_RE =
+  /\.(class|kotlin_module|xml|so|dex|json|png|jpe?g|webp|gif|bmp|ico|svg|heic|avif|ttf|otf|woff2?|arsc|bin|mp3|ogg|wav|zip)$/i;
+const MAX_POM_CHAIN = 8;
 // One name of the Apache License 2.0 and nothing else («Apache-2.0», «ASL
 // 2.0», «The Apache Software License, Version 2.0»…), after `apache2Words`.
 const APACHE2_NAME =
@@ -171,11 +176,24 @@ function pomParent(pom) {
 /**
  * The license of `coord`, following the parent chain (pure: `readPom` is
  * injected). Returns {license, licenseFrom} — licenseFrom is null when the
- * library's own pom declares it.
+ * library's own pom declares it — or {missing} when a pom can't be found.
+ * Throws on a `<parent>` cycle or a chain of more than 8 poms.
  */
 function resolveLicense(coord, readPom) {
   let current = coord;
-  for (let depth = 0; current && depth < 8; depth++) {
+  const seen = [];
+  for (let depth = 0; current; depth++) {
+    if (seen.includes(current)) {
+      throw new Error(
+        `${coord}: <parent> cycle (${[...seen, current].join(' -> ')})`,
+      );
+    }
+    if (depth === MAX_POM_CHAIN) {
+      throw new Error(
+        `${coord}: more than ${MAX_POM_CHAIN} poms in its <parent> chain (${seen.join(' -> ')} -> ${current})`,
+      );
+    }
+    seen.push(current);
     const pom = readPom(current);
     if (pom == null)
       return {license: null, licenseFrom: null, missing: current};
@@ -229,16 +247,33 @@ function zipEntries(buf) {
 /**
  * Splits Google's `third_party_licenses.txt` by the byte offsets of its
  * `third_party_licenses.json` ({"<component>": {start, length}}), pure.
- * Each piece is the license of a component bundled INSIDE that SDK.
+ * Each piece is the license of a component bundled INSIDE that SDK. Offsets
+ * that can't be right (missing, negative, not whole numbers, past the end of
+ * the file, or cutting a UTF-8 character) are an error.
  */
 function splitThirdPartyLicenses(txtBuf, index) {
+  const utf8 = new TextDecoder('utf-8', {fatal: true});
   return Object.entries(index)
-    .map(([component, {start, length}]) => ({
-      component,
-      text: normalizeText(
-        txtBuf.subarray(start, start + length).toString('utf8'),
-      ),
-    }))
+    .map(([component, offsets]) => {
+      const {start, length} = offsets || {};
+      const where = `third_party_licenses.json: «${component}» (start ${start}, length ${length}) in a ${txtBuf.length}-byte third_party_licenses.txt`;
+      if (
+        !Number.isSafeInteger(start) ||
+        !Number.isSafeInteger(length) ||
+        start < 0 ||
+        length < 0 ||
+        start + length > txtBuf.length
+      ) {
+        throw new Error(`impossible offsets: ${where}`);
+      }
+      let raw;
+      try {
+        raw = utf8.decode(txtBuf.subarray(start, start + length));
+      } catch {
+        throw new Error(`offsets that cut a UTF-8 character: ${where}`);
+      }
+      return {component, text: normalizeText(raw)};
+    })
     .filter(x => x.text);
 }
 
@@ -279,7 +314,13 @@ function archiveTexts(buf, prefix = '') {
     if (/\.jar$/i.test(en.name)) {
       found.push(...archiveTexts(en.read(), prefix + en.name + '!/'));
     } else if (TEXT_RE.test(en.name) && !NOT_TEXT_RE.test(en.name)) {
-      const text = normalizeText(en.read().toString('utf8'));
+      const raw = en.read();
+      if (raw.includes(0)) {
+        throw new Error(
+          `${prefix + en.name}: named like a license text, but binary (NUL bytes)`,
+        );
+      }
+      const text = normalizeText(raw.toString('utf8'));
       if (text) found.push({file: prefix + en.name, text});
     }
   }
@@ -347,7 +388,7 @@ function makePomReader({repos, pomDir}) {
   /** Downloads the pom of `coord` and of its parents into `pomDir`. */
   const fetchChain = async coord => {
     let current = coord;
-    for (let depth = 0; current && depth < 8; depth++) {
+    for (let depth = 0; current && depth < MAX_POM_CHAIN; depth++) {
       let pom = read(current);
       if (!pom) {
         const [g, a, v] = current.split(':');
