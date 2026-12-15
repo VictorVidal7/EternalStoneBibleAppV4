@@ -108,9 +108,12 @@ acá**:
   27.0.12077973» (`MANIFEST.json:30-35`); r27b es 27.1. La prueba `s226-native-licenses.test.ts:177-186` fija el
   rótulo viejo.
 - **M2:** la 227 quitó el NOTICE Apache-2.0 de cpufeatures diciendo que «era el de la raíz de `platform/ndk`». Medido
-  acá (googlesource sí se alcanza): `sources/android/cpufeatures/` tiene SU PROPIO `NOTICE` (blob `d6c09229`), con
-  los mismos 577 bytes que el de la raíz (sha256 `c870d52f…`). La justificación era falsa; la dirección segura es
-  volver a `BSD-2-Clause AND Apache-2.0` con el NOTICE (deshace la decisión reversible de la 227).
+  acá (googlesource sí se alcanza), en `0bc34bb2`: `sources/android/cpufeatures/` tiene SU PROPIO `NOTICE` (blob
+  `d6c09229`), byte a byte igual al de la raíz (577 bytes, sha256 `c870d52f…`); `Android.mk` compila SOLO
+  `cpu-features.c`, y `cpu-features.c` y `cpu-features.h` llevan cabecera BSD-2 (AOSP 2010). Las dos cosas
+  son ciertas: el NOTICE está en la carpeta (la frase de la 227 es inexacta) y lo que se compila es BSD-2. **M2 queda
+  abierto para la 229:** o se queda `BSD-2-Clause` con esta evidencia escrita en el `note` y el comentario
+  corregido, o vuelve el NOTICE por cautela (`BSD-2-Clause AND Apache-2.0`).
 - **M3:** la `scopeNote` dice que el C/C++ va «dentro de» las bibliotecas de Android, pero `sqlite@3.50.3` (de
   `expo-sqlite`) y `threadsafequeue@worklets-0.10.1` (de `react-native-worklets`) van en `.so` de paquetes npm
   (`MANIFEST.json:488-509`). Propuesta de P (con jest verde): ES «…las bibliotecas de Android, a partir de lo que
@@ -124,9 +127,15 @@ libc++ `d8003a45` de avif es deducida. Y 9341 pruebas contra las 9346 de la 227 
 
 **Duet Q (lectora; `_scratch/S228-duetQ/respuesta-q/`):** coincide con los agentes en A (AGP 8.12.0, R8 8.12.14;
 sin r8.json leído, Play estima; recomienda `android analyze` primero y luego AGP 8.12.3+ por plugin) y en B (abril
-2027, Google solo no basta, el costo grande es el servidor WebAuthn). Diferencia: Q no menciona el soporte nativo de
-Firebase «Q1 2027» que el agente citó de dos páginas de Google.
+2027, Google solo no basta, el costo grande es el servidor WebAuthn). Diferencia: Q dice que Firebase Auth no lo trae y que no encontró
+página oficial de Firebase sobre passkeys o Restore Credentials (`informe-s228q.md:26, :249, :309`); la cita del
+agente («targeting Q1 2027», de dos páginas de Google) queda DUDOSA hasta verla. No cambia la fecha de control.
 
 **Consecuencia:** el merge espera a la 229: arreglar M1, M2 y M3 (y los bajos que convengan) en
 `fix/s227-licencias`, con sus pruebas vistas fallar, regenerar `androidLicenses.json`, validate, y Victor ve la
 `scopeNote` final.
+
+## 9. Cierre
+
+Validate verde sobre `af9258c4` (743 suites, 9346 pruebas; lint 0 errores y 95 avisos; prettier limpio), sin
+worktrees ni AVD. El commit de docs que sigue solo toca docs.

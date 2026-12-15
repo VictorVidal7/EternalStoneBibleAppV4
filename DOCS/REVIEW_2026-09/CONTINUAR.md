@@ -474,7 +474,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     **Sigue la 228** (`_scratch/S228-PROMPT.md`).
 39. ~~**La 228: el dinero con R8 optimizado, el código 20 y las decisiones de la 227**~~ Hecha
     (`detail/S228-dinero-y-decisiones.md`; 2026-12-15): Opus `high`, Fable de asesor; 3 agentes de solo lectura
-    (código 20 Fable; AGP y Zero Tap Opus) y Duet P (revisora de la 227) y Q (lectora). P: 3 medios sostenidos acá (cpufeatures r27 contra r27b; su NOTICE Apache-2.0 era el de SU carpeta; la scopeNote omite el C/C++ de .so de npm): el merge espera a la 229. Rama
+    (código 20 Fable; AGP y Zero Tap Opus) y Duet P (revisora de la 227) y Q (lectora). P: 3 medios sostenidos acá (cpufeatures r27 contra r27b; su NOTICE Apache-2.0 está en SU carpeta, aunque lo compilado es BSD-2; la scopeNote omite el C/C++ de .so de npm): el merge espera a la 229. Rama
     sin código nuevo (solo docs). Dinero con optimizado MEDIDO: donación (compra, consumo, cancelación, reembolso),
     compra de `ofrenda_2`, derecho, arranque en frío, restauración automática; 0 errores R8. El código 20 de
     «Restaurar» es el 7651 del backend (la `ofrenda_1` del 15/12 que Google sigue entregando), no un pago pendiente;
