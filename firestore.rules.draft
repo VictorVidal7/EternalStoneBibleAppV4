@@ -15,7 +15,8 @@
 // NO se usa keys().hasOnly(): pushOne escribe con {merge: true} para no borrar campos de una versión
 // MÁS NUEVA de la app (SyncEngine.ts pushOne); una lista cerrada de campos rompería esa promesa.
 // rules-tests/ ata la lista de colecciones a USER_DATA_COLLECTIONS (src/lib/sync/deleteAccountData.ts) y a lo
-// que la app escribe de verdad: una colección o un campo nuevos que falten acá hacen caer una prueba.
+// que la app escribe de verdad (payloadsReales): una colección nueva, o un payload real que estas reglas
+// nieguen, hacen caer una prueba. Ojo: `npm run test:rules` pide el emulador y NO corre en el CI.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -47,8 +48,12 @@ service cloud.firestore {
 
     // Un campo de texto opcional: ausente, null, o string de hasta n caracteres (unidades UTF-16, como
     // `.length` en JS). `top`: el doc es el de primer nivel (vale `kept`); lo anidado en `conflicts`, no.
+    // Un texto de la nube que ya estaba fuera de tope también se puede ACORTAR, aunque siga fuera.
     function strOk(d, k, n, top) {
-      return !(k in d) || d[k] == null || (d[k] is string && d[k].size() <= n) || (top && kept(d, k));
+      return !(k in d) || d[k] == null || (d[k] is string && d[k].size() <= n)
+        || (top && kept(d, k))
+        || (top && resource != null && (k in resource.data) && resource.data[k] is string
+            && d[k] is string && d[k].size() < resource.data[k].size());
     }
 
     // Hasta 200 etiquetas, y 40 000 caracteres entre todas: la cantidad sola dejaba 200 de 5 000.
@@ -78,19 +83,26 @@ service cloud.firestore {
 
     // R9-126 (4): gana el `updatedAt` más nuevo, también en el servidor. Una escritura más vieja que la
     // copia de la nube se niega; con el mismo reloj pasa (el reintento de un push cuyo ack se perdió).
-    // - Toda escritura trae `updatedAt` numérico: sin eso, un request sin reloj (o con null, o un string)
-    //   pasaba sobre un doc con reloj y lo dejaba sin él, y después pasaba la vieja.
-    // - Un doc de la nube sin reloj numérico (de una versión vieja) no bloquea: cualquier escritura con
-    //   reloj lo deja bajo LWW.
+    // - El doc que QUEDA (ya fusionado) trae un reloj sano: sin eso, un request con `updatedAt` null o
+    //   string pasaba sobre un doc con reloj y lo dejaba sin él, y después pasaba la vieja. Un update que
+    //   no manda reloj hereda el de la nube y pasa (la app no lo hace: sube el payload entero).
+    // - Reloj sano: un número de milisegundos entre 0 y 1e14 (año 5138). NaN, Infinity o 1e308 son
+    //   `number` y dejaban el doc sin poder escribirse nunca más (revA, medido).
+    // - Un doc de la nube sin reloj sano (de una versión vieja, o ya envenenado) no bloquea: cualquier
+    //   escritura con reloj lo deja bajo LWW.
     // - Solo en create y update: en un delete `request.resource` es null.
     // - Sin tope contra `request.time`: un aparato con el reloj adelantado perdería TODAS sus subidas. El
     //   cliente sella cada edición por encima de la copia que reemplaza (`nextUpdatedAt`).
+    function saneClock(t) {
+      return t is number && t >= 0 && t < 100000000000000;
+    }
+
     function lwwOk() {
       return ('updatedAt' in request.resource.data)
-        && request.resource.data.updatedAt is number
+        && saneClock(request.resource.data.updatedAt)
         && (resource == null
             || !('updatedAt' in resource.data)
-            || !(resource.data.updatedAt is number)
+            || !saneClock(resource.data.updatedAt)
             || request.resource.data.updatedAt >= resource.data.updatedAt);
     }
 

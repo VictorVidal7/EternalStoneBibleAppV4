@@ -139,6 +139,17 @@ async function main() {
       }
       await sleep(200);
     }
+    // Somebody listens on the port: is it OUR emulator? Two runs started at
+    // once can pick the same free port; the JVM that loses the bind exits,
+    // and its run went on against the other one's emulator, where each
+    // loaded its rules over the other's (revA, H2: both ended green).
+    await sleep(1000);
+    if (exited) {
+      console.error(
+        'Another process took port ' + port + ' first: run the tests again.',
+      );
+      return 2;
+    }
     const run = spawnSync(
       process.execPath,
       [
@@ -151,7 +162,12 @@ async function main() {
         cwd: ROOT,
         stdio: 'inherit',
         windowsHide: true,
-        env: {...process.env, FIRESTORE_EMULATOR_HOST: HOST + ':' + port},
+        env: {
+          ...process.env,
+          FIRESTORE_EMULATOR_HOST: HOST + ':' + port,
+          // Part of every project id of the run (rules-tests/harness.ts).
+          RULES_RUN_ID: String(process.pid),
+        },
       },
     );
     return run.status === null ? 1 : run.status;

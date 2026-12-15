@@ -58,6 +58,7 @@ function emulator(): {host: string; port: number} {
 // of the first without a word, and a test "against the live rules" would run
 // against the other ones (Duet D1-5).
 const usedNames = new Set<string>();
+const RUN = process.env.RULES_RUN_ID ? '-' + process.env.RULES_RUN_ID : '';
 
 export async function rulesEnv(
   name: string,
@@ -72,7 +73,9 @@ export async function rulesEnv(
       ? rules.text
       : fs.readFileSync(path.join(ROOT, rules.file), 'utf8');
   return initializeTestEnvironment({
-    projectId: 'demo-essb-' + name,
+    // With the run's id (scripts/test-rules.cjs): two runs that end up on one
+    // emulator do not load their rules over each other's (revA, H2).
+    projectId: 'demo-essb-' + name + RUN,
     firestore: {rules: text, ...emulator()},
   });
 }
