@@ -449,6 +449,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     367 ms), lector, audio, pack, enlace, widget, sync con push, compra de prueba MX$17, licencias en release; 0
     errores. `R9-554` sigue EN PARTE (`➡️ LANZAMIENTO`). **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0».
     En curso en Duet al cierre: D (lector), G (revisor del informe), H (103 npm sin texto).
+    Validate verde sobre `346649ca` (736 suites, 9288 pruebas).
     **Sigue la 226** (`_scratch/S226-PROMPT.md`: integrar D, G y H; las decisiones de §8).
 
 Lo de abajo es el registro de antes.
