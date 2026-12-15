@@ -449,7 +449,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     367 ms), lector, audio, pack, enlace, widget, sync con push, compra de prueba MX$17, licencias en release; 0
     errores. `R9-554` sigue EN PARTE (`➡️ LANZAMIENTO`). **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0».
     Duet D, G y H devueltas e integradas (§8 del detalle): el 25 % de Play es por métrica; 82 de 103 npm con texto.
-    Validate verde sobre `346649ca` (736 suites, 9288 pruebas).
+    Validate verde sobre `94be2c6d`, con la H (737 suites, 9297 pruebas; lint 0 errores).
     **Sigue la 226** (`_scratch/S226-PROMPT.md`: integrar D, G y H; las decisiones de §8).
 
 Lo de abajo es el registro de antes.
