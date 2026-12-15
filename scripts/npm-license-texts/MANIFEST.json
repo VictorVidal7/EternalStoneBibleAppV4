@@ -1,14 +1,494 @@
 {
+  "@expo/plist": {
+    "version": "0.5.4",
+    "url": "https://raw.githubusercontent.com/expo/expo/bb1d4bd298e5bcaff86b04aabca7c56659e57138/LICENSE",
+    "file": "expo-expo-bb1d4bd2-LICENSE.txt",
+    "sha256": "fb3ca4a837f5779e83cef89b78253a8949cfb9429c340309f62d0465ec6610b4"
+  },
   "@expo/ui": {
     "version": "57.0.10",
     "url": "https://raw.githubusercontent.com/expo/expo/9a08ef16f8abc1788dec0014612be5eeb5dc03af/LICENSE",
     "file": "expo-expo-9a08ef16-LICENSE.txt",
     "sha256": "fb3ca4a837f5779e83cef89b78253a8949cfb9429c340309f62d0465ec6610b4"
   },
+  "@firebase/ai": {
+    "version": "2.14.0",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/analytics": {
+    "version": "0.10.23",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/analytics-compat": {
+    "version": "0.2.29",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/analytics-types": {
+    "version": "0.8.4",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/1adfd640e779ee0d89e62404c6823ca9f5a80ec0/LICENSE",
+    "file": "firebase-firebase-js-sdk-1adfd640-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/app": {
+    "version": "0.16.0",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/app-check": {
+    "version": "0.13.0",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/app-check-compat": {
+    "version": "0.4.6",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/app-check-interop-types": {
+    "version": "0.3.4",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/1adfd640e779ee0d89e62404c6823ca9f5a80ec0/LICENSE",
+    "file": "firebase-firebase-js-sdk-1adfd640-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/app-check-types": {
+    "version": "0.5.4",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/1adfd640e779ee0d89e62404c6823ca9f5a80ec0/LICENSE",
+    "file": "firebase-firebase-js-sdk-1adfd640-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/app-compat": {
+    "version": "0.5.16",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/app-types": {
+    "version": "0.9.5",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/1adfd640e779ee0d89e62404c6823ca9f5a80ec0/LICENSE",
+    "file": "firebase-firebase-js-sdk-1adfd640-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/auth": {
+    "version": "1.13.4",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/auth-compat": {
+    "version": "0.6.9",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/auth-interop-types": {
+    "version": "0.2.5",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/1adfd640e779ee0d89e62404c6823ca9f5a80ec0/LICENSE",
+    "file": "firebase-firebase-js-sdk-1adfd640-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/auth-types": {
+    "version": "0.13.1",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/1adfd640e779ee0d89e62404c6823ca9f5a80ec0/LICENSE",
+    "file": "firebase-firebase-js-sdk-1adfd640-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/component": {
+    "version": "0.7.4",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/data-connect": {
+    "version": "0.7.2",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/database": {
+    "version": "1.1.4",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/database-compat": {
+    "version": "2.1.5",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/database-types": {
+    "version": "1.0.21",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/firestore": {
+    "version": "4.17.0",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/firestore-compat": {
+    "version": "0.4.12",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/firestore-types": {
+    "version": "3.0.4",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/1adfd640e779ee0d89e62404c6823ca9f5a80ec0/LICENSE",
+    "file": "firebase-firebase-js-sdk-1adfd640-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/functions": {
+    "version": "0.13.6",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/functions-compat": {
+    "version": "0.4.6",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/functions-types": {
+    "version": "0.6.4",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/1adfd640e779ee0d89e62404c6823ca9f5a80ec0/LICENSE",
+    "file": "firebase-firebase-js-sdk-1adfd640-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/installations": {
+    "version": "0.6.23",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/installations-compat": {
+    "version": "0.2.23",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/installations-types": {
+    "version": "0.5.4",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/1adfd640e779ee0d89e62404c6823ca9f5a80ec0/LICENSE",
+    "file": "firebase-firebase-js-sdk-1adfd640-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/logger": {
+    "version": "0.5.1",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/1adfd640e779ee0d89e62404c6823ca9f5a80ec0/LICENSE",
+    "file": "firebase-firebase-js-sdk-1adfd640-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/messaging": {
+    "version": "0.13.1",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/messaging-compat": {
+    "version": "0.2.28",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/messaging-interop-types": {
+    "version": "0.2.5",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/62a4653ac78b62c1e9452a64459d020e62f553ac/LICENSE",
+    "file": "firebase-firebase-js-sdk-62a4653a-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/performance": {
+    "version": "0.7.13",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/performance-compat": {
+    "version": "0.2.26",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/performance-types": {
+    "version": "0.2.4",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/1adfd640e779ee0d89e62404c6823ca9f5a80ec0/LICENSE",
+    "file": "firebase-firebase-js-sdk-1adfd640-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/remote-config": {
+    "version": "0.9.1",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/remote-config-compat": {
+    "version": "0.2.28",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/remote-config-types": {
+    "version": "0.5.1",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/1adfd640e779ee0d89e62404c6823ca9f5a80ec0/LICENSE",
+    "file": "firebase-firebase-js-sdk-1adfd640-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/storage": {
+    "version": "0.14.4",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/storage-compat": {
+    "version": "0.4.4",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/storage-types": {
+    "version": "0.8.4",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/1adfd640e779ee0d89e62404c6823ca9f5a80ec0/LICENSE",
+    "file": "firebase-firebase-js-sdk-1adfd640-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/util": {
+    "version": "1.15.2",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@firebase/webchannel-wrapper": {
+    "version": "1.0.6",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/1adfd640e779ee0d89e62404c6823ca9f5a80ec0/LICENSE",
+    "file": "firebase-firebase-js-sdk-1adfd640-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "@react-native/assets-registry": {
+    "version": "0.86.2",
+    "url": "https://raw.githubusercontent.com/react/react-native/501fac4cf8f13e6fa729b32bf3d5feccbfc9b587/LICENSE",
+    "file": "react-react-native-501fac4c-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "@react-native/babel-plugin-codegen": {
+    "version": "0.86.2",
+    "url": "https://raw.githubusercontent.com/react/react-native/501fac4cf8f13e6fa729b32bf3d5feccbfc9b587/LICENSE",
+    "file": "react-react-native-501fac4c-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "@react-native/babel-preset": {
+    "version": "0.86.2",
+    "url": "https://raw.githubusercontent.com/react/react-native/501fac4cf8f13e6fa729b32bf3d5feccbfc9b587/LICENSE",
+    "file": "react-react-native-501fac4c-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "@react-native/codegen": {
+    "version": "0.86.2",
+    "url": "https://raw.githubusercontent.com/react/react-native/501fac4cf8f13e6fa729b32bf3d5feccbfc9b587/LICENSE",
+    "file": "react-react-native-501fac4c-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "@react-native/community-cli-plugin": {
+    "version": "0.86.2",
+    "url": "https://raw.githubusercontent.com/react/react-native/501fac4cf8f13e6fa729b32bf3d5feccbfc9b587/LICENSE",
+    "file": "react-react-native-501fac4c-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "@react-native/debugger-shell": {
+    "version": "0.86.2",
+    "url": "https://raw.githubusercontent.com/react/react-native/501fac4cf8f13e6fa729b32bf3d5feccbfc9b587/LICENSE",
+    "file": "react-react-native-501fac4c-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "@react-native/dev-middleware": {
+    "version": "0.86.2",
+    "url": "https://raw.githubusercontent.com/react/react-native/501fac4cf8f13e6fa729b32bf3d5feccbfc9b587/LICENSE",
+    "file": "react-react-native-501fac4c-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "@react-native/gradle-plugin": {
+    "version": "0.86.2",
+    "url": "https://raw.githubusercontent.com/react/react-native/501fac4cf8f13e6fa729b32bf3d5feccbfc9b587/LICENSE",
+    "file": "react-react-native-501fac4c-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "@react-native/js-polyfills": {
+    "version": "0.86.2",
+    "url": "https://raw.githubusercontent.com/react/react-native/501fac4cf8f13e6fa729b32bf3d5feccbfc9b587/LICENSE",
+    "file": "react-react-native-501fac4c-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "@react-native/metro-babel-transformer": {
+    "version": "0.86.2",
+    "url": "https://raw.githubusercontent.com/react/react-native/501fac4cf8f13e6fa729b32bf3d5feccbfc9b587/LICENSE",
+    "file": "react-react-native-501fac4c-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "@react-native/metro-config": {
+    "version": "0.86.2",
+    "url": "https://raw.githubusercontent.com/react/react-native/501fac4cf8f13e6fa729b32bf3d5feccbfc9b587/LICENSE",
+    "file": "react-react-native-501fac4c-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "@react-native/normalize-colors@0.74.89": {
+    "version": "0.74.89",
+    "url": "https://raw.githubusercontent.com/facebook/react-native/a2066d730d933126bbf7055f4e47c575936e62f3/LICENSE",
+    "file": "facebook-react-native-a2066d73-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "@react-native/normalize-colors@0.86.2": {
+    "version": "0.86.2",
+    "url": "https://raw.githubusercontent.com/react/react-native/501fac4cf8f13e6fa729b32bf3d5feccbfc9b587/LICENSE",
+    "file": "react-react-native-501fac4c-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "@react-native/virtualized-lists": {
+    "version": "0.86.2",
+    "url": "https://raw.githubusercontent.com/react/react-native/501fac4cf8f13e6fa729b32bf3d5feccbfc9b587/LICENSE",
+    "file": "react-react-native-501fac4c-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "@revenuecat/purchases-js-hybrid-mappings": {
+    "version": "18.30.0",
+    "url": "https://raw.githubusercontent.com/RevenueCat/purchases-hybrid-common/6d458ed016e885b8ce9e5f2a1fb43fe634601c8c/LICENSE",
+    "file": "RevenueCat-purchases-hybrid-common-6d458ed0-LICENSE.txt",
+    "sha256": "77e57f8a31eb21899940135b8f3acba2b0fc1825cc07db66e7b63b2f936f35ff"
+  },
+  "@revenuecat/purchases-typescript-internal": {
+    "version": "18.30.0",
+    "url": "https://raw.githubusercontent.com/RevenueCat/purchases-hybrid-common/6d458ed016e885b8ce9e5f2a1fb43fe634601c8c/LICENSE",
+    "file": "RevenueCat-purchases-hybrid-common-6d458ed0-LICENSE.txt",
+    "sha256": "77e57f8a31eb21899940135b8f3acba2b0fc1825cc07db66e7b63b2f936f35ff"
+  },
+  "babel-plugin-react-compiler": {
+    "version": "1.0.0",
+    "url": "https://raw.githubusercontent.com/facebook/react/5c15c1cd3442f28044217703b5625f98c40042ee/LICENSE",
+    "file": "facebook-react-5c15c1cd-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
   "expo-router": {
     "version": "57.0.12",
     "url": "https://raw.githubusercontent.com/expo/expo/9a08ef16f8abc1788dec0014612be5eeb5dc03af/LICENSE",
     "file": "expo-expo-9a08ef16-LICENSE.txt",
     "sha256": "fb3ca4a837f5779e83cef89b78253a8949cfb9429c340309f62d0465ec6610b4"
+  },
+  "firebase": {
+    "version": "12.17.0",
+    "url": "https://raw.githubusercontent.com/firebase/firebase-js-sdk/d459c97683afcf62892c005f489ffdb27972c9a4/LICENSE",
+    "file": "firebase-firebase-js-sdk-d459c976-LICENSE.txt",
+    "sha256": "065e45b5674f9bf76670496e5472611b3fbd87fbeaf99336725430a9909cb687"
+  },
+  "hermes-compiler": {
+    "version": "250829098.0.16",
+    "url": "https://raw.githubusercontent.com/facebook/hermes/90f23852efcd361315688e2904d2446707fa274c/LICENSE",
+    "file": "facebook-hermes-90f23852-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "metro": {
+    "version": "0.84.5",
+    "url": "https://raw.githubusercontent.com/react/metro/b71015ef83904e7086342ddb72205b7242dcd129/LICENSE",
+    "file": "react-metro-b71015ef-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "metro-babel-transformer": {
+    "version": "0.84.5",
+    "url": "https://raw.githubusercontent.com/react/metro/b71015ef83904e7086342ddb72205b7242dcd129/LICENSE",
+    "file": "react-metro-b71015ef-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "metro-cache": {
+    "version": "0.84.5",
+    "url": "https://raw.githubusercontent.com/react/metro/b71015ef83904e7086342ddb72205b7242dcd129/LICENSE",
+    "file": "react-metro-b71015ef-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "metro-cache-key": {
+    "version": "0.84.5",
+    "url": "https://raw.githubusercontent.com/react/metro/b71015ef83904e7086342ddb72205b7242dcd129/LICENSE",
+    "file": "react-metro-b71015ef-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "metro-config": {
+    "version": "0.84.5",
+    "url": "https://raw.githubusercontent.com/react/metro/b71015ef83904e7086342ddb72205b7242dcd129/LICENSE",
+    "file": "react-metro-b71015ef-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "metro-core": {
+    "version": "0.84.5",
+    "url": "https://raw.githubusercontent.com/react/metro/b71015ef83904e7086342ddb72205b7242dcd129/LICENSE",
+    "file": "react-metro-b71015ef-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "metro-file-map": {
+    "version": "0.84.5",
+    "url": "https://raw.githubusercontent.com/react/metro/b71015ef83904e7086342ddb72205b7242dcd129/LICENSE",
+    "file": "react-metro-b71015ef-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "metro-minify-terser": {
+    "version": "0.84.5",
+    "url": "https://raw.githubusercontent.com/react/metro/b71015ef83904e7086342ddb72205b7242dcd129/LICENSE",
+    "file": "react-metro-b71015ef-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "metro-resolver": {
+    "version": "0.84.5",
+    "url": "https://raw.githubusercontent.com/react/metro/b71015ef83904e7086342ddb72205b7242dcd129/LICENSE",
+    "file": "react-metro-b71015ef-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "metro-runtime": {
+    "version": "0.84.5",
+    "url": "https://raw.githubusercontent.com/react/metro/b71015ef83904e7086342ddb72205b7242dcd129/LICENSE",
+    "file": "react-metro-b71015ef-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "metro-source-map": {
+    "version": "0.84.5",
+    "url": "https://raw.githubusercontent.com/react/metro/b71015ef83904e7086342ddb72205b7242dcd129/LICENSE",
+    "file": "react-metro-b71015ef-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "metro-symbolicate": {
+    "version": "0.84.5",
+    "url": "https://raw.githubusercontent.com/react/metro/b71015ef83904e7086342ddb72205b7242dcd129/LICENSE",
+    "file": "react-metro-b71015ef-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "metro-transform-plugins": {
+    "version": "0.84.5",
+    "url": "https://raw.githubusercontent.com/react/metro/b71015ef83904e7086342ddb72205b7242dcd129/LICENSE",
+    "file": "react-metro-b71015ef-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "metro-transform-worker": {
+    "version": "0.84.5",
+    "url": "https://raw.githubusercontent.com/react/metro/b71015ef83904e7086342ddb72205b7242dcd129/LICENSE",
+    "file": "react-metro-b71015ef-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "ob1": {
+    "version": "0.84.5",
+    "url": "https://raw.githubusercontent.com/react/metro/b71015ef83904e7086342ddb72205b7242dcd129/LICENSE",
+    "file": "react-metro-b71015ef-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "react-devtools-core": {
+    "version": "6.1.5",
+    "url": "https://raw.githubusercontent.com/facebook/react/5d87cd224452c68d09bef99656b6261e9772a210/LICENSE",
+    "file": "facebook-react-5d87cd22-LICENSE.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
   }
 }
