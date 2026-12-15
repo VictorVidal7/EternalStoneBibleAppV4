@@ -23,8 +23,18 @@ export const ROOT = path.join(__dirname, '..');
 
 /** The rules the console enforces today (R9-4). */
 export const LIVE_RULES = 'firestore.rules';
-/** The stricter rules of R9-136 / R9-126. Not deployed. */
-export const NEW_RULES = 'firestore.rules.draft';
+/**
+ * The stricter rules of R9-136 / R9-126. Not deployed.
+ *
+ * RULES_DRAFT_MUTANT (a path from the repo root) replaces them for a
+ * MUTATION run only: the draft with one clause taken out, to see that some
+ * test falls (S230). Never set it for a normal run.
+ */
+export const NEW_RULES =
+  process.env.RULES_DRAFT_MUTANT || 'firestore.rules.draft';
+if (process.env.RULES_DRAFT_MUTANT) {
+  console.warn('rules-tests: NEW_RULES is the mutant ' + NEW_RULES);
+}
 
 function emulator(): {host: string; port: number} {
   const at = process.env.FIRESTORE_EMULATOR_HOST;
