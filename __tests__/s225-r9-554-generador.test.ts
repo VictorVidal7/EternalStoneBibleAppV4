@@ -567,3 +567,115 @@ describe('R9-554 (S225f) — H12: images and binaries are not license texts', ()
     );
   });
 });
+
+describe('R9-554 (S225f) — H8: the rules the screen tests cannot see', () => {
+  const SDK = 'Android Software Development Kit License';
+  const A = 'Copyright 2020 X and Y\n\nPermission is hereby granted (MIT).';
+  const B = 'Component Z, another license. Año 2021.';
+  const TXT = Buffer.from(`${A}\n${A}\n${B}\n`, 'utf8');
+  const a = Buffer.byteLength(`${A}\n`);
+  const INDEX = JSON.stringify({
+    X: {start: 0, length: a},
+    Y: {start: a, length: a},
+    Z: {start: 2 * a, length: Buffer.byteLength(`${B}\n`)},
+  });
+  const googleSdk = (extra: Record<string, string | Buffer> = {}): Lib => ({
+    coord: 'g.sdk:sdk:1.0',
+    license: SDK,
+    files: {
+      'third_party_licenses.txt': TXT,
+      'third_party_licenses.json': INDEX,
+      ...extra,
+    },
+  });
+
+  it('fails when a local native module (:@@:) is not in the JS list (M4)', async () => {
+    await expect(
+      run({libs: [APACHE_SRC], local: ['not-in-npm'], js: []}),
+    ).rejects.toThrow(
+      'local native modules missing from thirdPartyLicenses.json: not-in-npm',
+    );
+    const list = await run({
+      libs: [APACHE_SRC],
+      local: ['in-npm'],
+      js: [{name: 'in-npm', version: '1.0.0'}],
+    });
+    expect(list.scope).toMatch(/local native modules \(1\)/);
+  });
+
+  it("groups Google's bundled notices by text, naming every component (M12)", async () => {
+    const list = await run({libs: [googleSdk()]});
+    expect(texts(list, pkg(list, 'g.sdk:sdk').noticeTexts)).toEqual([
+      {file: 'third_party_licenses.txt · X, Y', text: A},
+      {file: 'third_party_licenses.txt · Z', text: B},
+    ]);
+  });
+
+  it("keeps the bundled notices out of the SDK's own license (M16)", async () => {
+    const list = await run({libs: [googleSdk()]});
+    const p = pkg(list, 'g.sdk:sdk');
+    expect(p.license).toBe(SDK);
+    expect(p.licenseTexts).toEqual([]);
+  });
+
+  it('drops a LICENSE that is the same file as third_party_licenses.txt (M13)', async () => {
+    const list = await run({libs: [googleSdk({LICENSE: TXT})]});
+    const p = pkg(list, 'g.sdk:sdk');
+    expect(p.licenseTexts).toEqual([]);
+    expect(p.noticeTexts.map(r => r.file)).toEqual([
+      'third_party_licenses.txt · X, Y',
+      'third_party_licenses.txt · Z',
+    ]);
+  });
+
+  it('keeps a LICENSE that differs from third_party_licenses.txt (control)', async () => {
+    const list = await run({
+      libs: [googleSdk({LICENSE: 'Own terms of the SDK'})],
+    });
+    expect(
+      texts(list, pkg(list, 'g.sdk:sdk').licenseTexts).map(t => t.text),
+    ).toEqual(['Own terms of the SDK']);
+  });
+
+  it('copies only a real Apache 2.0 text: not a NOTICE nor an Apache 1.1 that comes first (M15)', async () => {
+    const list = await run({
+      libs: [
+        {
+          coord: 'a.aaa:apache11:1.0',
+          license: 'Apache-2.0',
+          files: {
+            'META-INF/LICENSE':
+              'The Apache Software License, Version 1.1\n\nCopyright (c) 2000',
+          },
+        },
+        {
+          coord: 'a.bbb:notice-only:1.0',
+          license: 'Apache-2.0',
+          files: {'META-INF/NOTICE': 'This product includes software from B.'},
+        },
+        {...APACHE_SRC, coord: 'a.ccc:real:1.0'},
+        {coord: 'z.dst:plain:1.0', license: 'Apache-2.0'},
+      ],
+    });
+    expect(texts(list, pkg(list, 'z.dst:plain').licenseTexts)).toEqual([
+      {
+        file: 'LICENSE.txt (Apache License 2.0, copia de a.ccc:real:1.0)',
+        text: APACHE,
+      },
+    ]);
+  });
+
+  it('gives no copy to a library that declares no license or another one (M14)', async () => {
+    const list = await run({
+      libs: [
+        APACHE_SRC,
+        {coord: 'n.none:undeclared:1.0', license: null},
+        {coord: 'n.mit:mit:1.0', license: 'MIT License'},
+        {coord: 'n.sdk:sdk:1.0', license: SDK},
+      ],
+    });
+    for (const n of ['n.none:undeclared', 'n.mit:mit', 'n.sdk:sdk']) {
+      expect([n, pkg(list, n).licenseTexts]).toEqual([n, []]);
+    }
+  });
+});
