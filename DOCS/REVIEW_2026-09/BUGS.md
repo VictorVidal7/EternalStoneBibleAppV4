@@ -14584,7 +14584,7 @@ false, textoDelVersiculo: false, categoriaCruda: true`) y `_scratch/S135-sondas-
     versión, build y commit contra su `from`; M2 (`f0562a64`): sigue `BSD-2-Clause` (lo compilado es BSD-2; el NOTICE
     Apache-2.0 de la carpeta, escrito en el `note`; Fable a ciegas, revisor local y Duet R lo sostienen); M3 y bajos:
     la `scopeNote` conciliada entre un agente y Duet S, con los arreglos de dos revisores (`3f7f2452` a `85034975`),
-    H4 atada a los datos. Los 2 Maven propietarios sin texto se muestran con su nombre y su página: es lo que piden.
+    H4 atada a los datos. Los 2 Maven propietarios quedan sin texto, con su nombre y su página (las 24 propietarias tienen `licenseUrl`), y la nota lo dice.
     Validate verde (744 suites, 9350 pruebas). Detalle: `detail/S229-licencias-merge.md`.
 
 - **`R9-555` (S136, de paso desde `B10` para `B9` / fuentes de íconos — P3) — 🐛 el AAB lleva las 19 familias de

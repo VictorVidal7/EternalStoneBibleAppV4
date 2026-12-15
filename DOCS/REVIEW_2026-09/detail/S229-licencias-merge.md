@@ -15,7 +15,7 @@ M2 a ciegas, Fable; revisor, Opus). No más, porque todo lo demás choca en los 
 ## 2. M1: cpufeatures es el del NDK r27 (`48a86c62`)
 
 - **Medido en la 229:** `git ls-remote https://android.googlesource.com/platform/ndk` da `refs/tags/ndk-r27^{}` =
-  `9652d012` (`ndk-r27b^{}` = `0bc34bb2`). La consulta de la 228 volvió vacía por el filtro, no por falta del tag.
+  `9652d012` (`ndk-r27b^{}` = `0bc34bb2`). El tag existe (la consulta de la 228 volvió vacía; la causa no se midió).
 - **Archivos:** en `9652d012`, `cpu-features.c` (`1b8a88eb`), `.h` (`f4989fab`), `NOTICE` (`c870d52f`) y
   `Android.mk` (`31b87682`) son byte a byte los de r27b y los del NDK 27.0.12077973 instalado (y del 27.1). El
   recorte 1-27 sigue en `4102cd5a`.
