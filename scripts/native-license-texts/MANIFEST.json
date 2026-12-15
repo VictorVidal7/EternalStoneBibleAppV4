@@ -295,6 +295,20 @@
       }
     ]
   },
+  "libc++@4c603efb": {
+    "name": "libc++",
+    "version": "4c603efb",
+    "license": "Apache-2.0 WITH LLVM-exception AND (MIT OR NCSA)",
+    "in": ["libavif_android.so"],
+    "from": "org.aomedia.avif.android:avif 1.1.1.14d8e3c4 (static, NDK r25c = clang-r450784d1, llvm-project 4c603efb)",
+    "files": [
+      {
+        "url": "https://raw.githubusercontent.com/llvm/llvm-project/4c603efb0cca074e9238af8b4106c30add4418f6/libcxx/LICENSE.TXT",
+        "file": "llvm-llvm-project-4c603efb-libcxx-LICENSE.TXT.txt",
+        "sha256": "539dd7aed86e8a4f12cbdd0e6c50c189c7d74847e4fecc64ce2c6ee3a01da38b"
+      }
+    ]
+  },
   "libc++@d8003a45": {
     "name": "libc++",
     "version": "d8003a45",

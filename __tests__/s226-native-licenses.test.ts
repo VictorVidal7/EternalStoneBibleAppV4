@@ -217,11 +217,19 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
       'libcrashlytics-handler.so',
       'libcrashlytics.so',
     ]);
+    // libavif_android.so links it statically too (no NEEDED, libc++abi
+    // inside) but was built with NDK r25c (clang-r450784d1, llvm-project
+    // 4c603efb), another libc++: its own entry, LICENSE.TXT at that commit.
+    expect(MANIFEST['libc++@4c603efb'].in).toEqual(['libavif_android.so']);
+    expect(names('libc++@4c603efb')).toEqual([
+      'libcxx/LICENSE.TXT (llvm/llvm-project 4c603efb)',
+    ]);
   });
 
   it('gives the generator one text per file, checked', () => {
     const native = readNativeComponents(DIR) as {
       name: string;
+      version: string;
       texts: {file: string; text: string}[];
     }[];
     expect(native.map(c => c.name).sort()).toEqual(
@@ -230,7 +238,7 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
         .sort(),
     );
     for (const c of native) {
-      const e = Object.values(MANIFEST).find(x => x.name === c.name)!;
+      const e = MANIFEST[`${c.name}@${c.version}`];
       expect([c.name, c.texts.map(t => t.file)]).toEqual([
         c.name,
         e.files.map(f => manifestLabel(f.url, f.lines)),
