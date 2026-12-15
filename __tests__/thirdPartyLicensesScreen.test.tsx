@@ -63,6 +63,9 @@ const list = require('../src/data/thirdPartyLicenses.json') as {
 const fonts = require('../src/data/iconFontLicenses.json') as {
   packages: unknown[];
 };
+const {isApache2Only} = require('../scripts/build-android-licenses') as {
+  isApache2Only: (license: string | null | undefined) => boolean;
+};
 const android = require('../src/data/androidLicenses.json') as {
   packages: ((typeof list.packages)[number] & {
     licenseUrl?: string;
@@ -307,8 +310,9 @@ describe('Third-party licenses screen', () => {
     // of Duet S, reconciled with the agent's).
     // Two kinds of checks. The regexes pin the WORDING of each clause, in
     // both languages. The clauses marked «data» are also checked against the
-    // lists at the end. `files`, `fonts`, `origin` and `title` pin only the
-    // wording: if those cases leave the lists, this stays green.
+    // lists at the end. `files`, `fonts`, `origin`, `header`, `title` and
+    // `proprietary` pin only the wording: if those cases leave the lists,
+    // this stays green.
     const says = {
       es: {
         // data: the C/C++ is compiled into the app (.so files), some of it
@@ -330,11 +334,18 @@ describe('Third-party licenses screen', () => {
         // data: a third source, not a repository (S229 reviewer B1): the
         // Apache 2.0 text copied from another library, only to Apache ones.
         copy: /en algunas licencias Apache 2\.0, de la copia que trae otra biblioteca/,
-        // B3: a package's own text names no origin; the others do.
-        title: /Si el texto no es del paquete, su título dice de dónde sale/,
+        // Duet R M-a: a cut of a header is sometimes the whole license
+        // (cpufeatures, dtoa…), sometimes only a copyright (sqlite, dav1d…).
+        header: /A veces es la cabecera de un archivo de código/,
+        // B3: a package's own text names no origin; the others do. Not the
+        // icon fonts (7 of their texts name none): said in the clause (Duet R).
+        title:
+          /Fuera de las fuentes de iconos, si el texto no es del paquete, su título dice de dónde sale/,
         // data: rows without their license text (a notice only, or nothing).
         noText:
           /Si a un componente le falta el texto de su licencia, su fila lo indica/,
+        // The 24 Google and Amazon terms (Duet R B3).
+        proprietary: /condiciones propias, que no son de código abierto/,
       },
       en: {
         compiled: /the C\/C\+\+ code compiled into it/,
@@ -344,9 +355,11 @@ describe('Third-party licenses screen', () => {
         origin:
           /the component’s own, or that of the code it comes from or is deduced to come from/,
         copy: /for some Apache 2\.0 licenses, from the copy another library carries/,
+        header: /Sometimes it is the header of a source file/,
         title:
-          /If a text is not from the package, its title says where it comes from/,
+          /Except for the icon fonts, if a text is not from the package, its title says where it comes from/,
         noText: /If a component lacks its license text, its row says so/,
+        proprietary: /their own terms, which are not open source/,
       },
     };
     const wrong = [
@@ -359,6 +372,8 @@ describe('Third-party licenses screen', () => {
       /bibliotecas nativas|native Android libraries/,
       // B3: a package's own text does not say «del paquete».
       /Cada texto dice de dónde viene|Each text says where it comes from/,
+      // Duet R M-a: not every cut is «only a notice».
+      /solo el aviso de un archivo|only the notice in a source file/,
     ];
     // Every miss at once, so a revert shows all that falls, not the first.
     const misses: string[] = [];
@@ -410,7 +425,8 @@ describe('Third-party licenses screen', () => {
         );
         return (
           copied.length > 0 &&
-          copied.every(p => /apache/i.test(p.license ?? ''))
+          // The generator's own rule 3 (Duet R B4: not «Apache 1.1»).
+          copied.every(p => isApache2Only(p.license))
         );
       })(),
       // noText: a notice but not the license text («solo aviso»)…
