@@ -7478,7 +7478,18 @@ export class SyncEngine {
           // denial of one write says nothing of the next (before, the rest of
           // the batch waited for another flush). The edit that replaced it is
           // new work, and goes up at the tail of this flush.
-          if (isDenied(err) && (idx < 0 || this.queue[idx] !== item)) {
+          // «Replaced» by its clock, not by its object alone (R9-11): what
+          // holds the slot with the denied payload's clock is that payload
+          // for the rules, whatever put it there (the same row queued twice,
+          // a restore that puts an entry back). Taken for a newer edit, it
+          // went up again at once, uncounted, and was denied again: with
+          // the slot filled anew on every push, with nothing to stop it.
+          if (
+            isDenied(err) &&
+            (idx < 0 ||
+              (this.queue[idx] !== item &&
+                updatedAtOf(this.queue[idx].data) !== updatedAtOf(item.data)))
+          ) {
             continue;
           }
           // R9-126 (S230) — denied, and still the entry that waits: marked

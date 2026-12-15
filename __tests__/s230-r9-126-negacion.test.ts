@@ -1182,6 +1182,24 @@ describe('R9-126 (S230) — negada y YA explicada: la entrada salio de la cola o
     },
   );
 
+  it('la misma fila encolada OTRA vez durante el push (otro objeto, el mismo reloj) no es una re-edicion: la negacion cuenta su intento y su espera, y no vuelve a subir en el acto', async () => {
+    const r = await telefonoConC0('u-misma');
+    mockDenyOther = (_p, id) => id === 'doc';
+    const g = enVuelo('doc');
+    const W = copia('W', r.T + 60_000);
+    editar(r.engine, r, 'doc', W);
+    await settle();
+    editar(r.engine, r, 'doc', {...W});
+    await settle();
+    g.soltar();
+    await settle(30);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      cola: [{id: 'doc', v: 'W', attempts: 1, espera: true}],
+      sets: ['doc@60:negada-otra'],
+    });
+    r.engine.stop();
+  });
+
   it('j (el take-back antes que el rechazo): la primera entrada del lote, negada y ya fuera de la cola, no corta el lote: la segunda sube en ese flush', async () => {
     const uid = 'u-j-tb';
     const T = Date.now() - 5 * MIN;
@@ -1293,6 +1311,51 @@ describe('R9-126 (S230) — negada, esperando explicacion: la copia mas nueva de
       sets: ['doc@60:negada-vieja', 'otro-doc@61:ok'],
     });
     expect(ver(coll(uid).__cloud('otro-doc'))).toBe('Z');
+    tel.engine.stop();
+  });
+
+  it('j, con el flush que la negacion corto todavia escribiendo la cola cuando llega la explicacion: ese flush vuelve a pedir al terminar, y la segunda entrada sube', async () => {
+    const uid = 'u-j-lento';
+    const T = Date.now() - 5 * MIN;
+    const tel = await telefono(uid, T);
+    tel.engine.__setOnlineForTests(false);
+    editar(tel.engine, tel, 'doc', copia('W', T + 60_000));
+    editar(tel.engine, tel, 'otro-doc', copia('Z', T + 61_000));
+    await settle();
+    const g = enVuelo('doc');
+    tel.engine.__setOnlineForTests(true);
+    await settle();
+    otro(uid, 'doc', copia('N', T + 70_000));
+    await settle();
+    // Desde aqui, la cola tarda en llegar al disco.
+    let abrir!: () => void;
+    const puerta = new Promise<void>(r => (abrir = r));
+    // `multiSet` ya es un `jest.fn` (el mock de AsyncStorage): se le cambia
+    // la implementacion y se le devuelve la suya, sin `spyOn`.
+    const multiSet = AsyncStorage.multiSet as unknown as jest.Mock;
+    const real = multiSet.getMockImplementation() as (
+      pairs: unknown,
+    ) => Promise<void>;
+    multiSet.mockImplementation(async (pairs: unknown) => {
+      await puerta;
+      return real(pairs);
+    });
+    try {
+      g.soltar();
+      await settle(30);
+      // CONTROL: la explicacion llego (la entrada salio) con el flush aun
+      // en curso, y `otro-doc` no subio todavia.
+      expect(tel.engine.__getQueueForTests().map(q => q.id)).toEqual([
+        'otro-doc',
+      ]);
+      expect(coll(uid).__cloud('otro-doc')).toBeUndefined();
+      abrir();
+      await settle(30);
+    } finally {
+      multiSet.mockImplementation(real);
+    }
+    expect(ver(coll(uid).__cloud('otro-doc'))).toBe('Z');
+    expect(tel.engine.__getQueueForTests()).toEqual([]);
     tel.engine.stop();
   });
 
