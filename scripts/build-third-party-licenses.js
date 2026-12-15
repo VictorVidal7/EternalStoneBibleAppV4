@@ -112,18 +112,40 @@ function hashText(text) {
 
 /**
  * `LICENSE (owner/repo ref)` for a raw.githubusercontent.com URL (a commit is
- * shortened to 8 characters); else the URL's last path segment and host.
+ * shortened to 8 characters); `LICENSE (repo/path ref)` for a googlesource
+ * `+/<ref>/<file>` URL and `COPYING (project ref)` for a sourceforge
+ * `p/<project>/code/ci/<ref>/tree/<file>` one (S226n2); else the URL's last
+ * path segment and host. With `lines` (`[first, last]`, a cut of the file,
+ * S226n2) the file name is followed by `, líneas first-last`:
+ * `dtoa.c, líneas 1-18 (facebook/hermes hermes-v250829098.0.16)`.
  */
-function manifestLabel(url) {
-  const m = url.match(
+function manifestLabel(url, lines) {
+  const short = ref => (/^[0-9a-f]{40}$/.test(ref) ? ref.slice(0, 8) : ref);
+  const u = new URL(url);
+  let file = u.pathname.split('/').pop();
+  let where = u.host;
+  const gh = url.match(
     /^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/,
   );
-  if (!m) {
-    const u = new URL(url);
-    return `${u.pathname.split('/').pop()} (${u.host})`;
+  const gs = u.host.endsWith('.googlesource.com')
+    ? u.pathname.match(/^\/(.+)\/\+\/([^/]+)\/(.+)$/)
+    : null;
+  const sf =
+    u.host === 'sourceforge.net'
+      ? u.pathname.match(/^\/p\/([^/]+)\/code\/ci\/([^/]+)\/tree\/(.+)$/)
+      : null;
+  if (gh) {
+    file = gh[4].split('/').pop();
+    where = `${gh[1]}/${gh[2]} ${short(gh[3])}`;
+  } else if (gs) {
+    file = gs[3].split('/').pop();
+    where = `${gs[1]} ${short(gs[2])}`;
+  } else if (sf) {
+    file = sf[3].split('/').pop();
+    where = `${sf[1]} ${short(sf[2])}`;
   }
-  const ref = /^[0-9a-f]{40}$/.test(m[3]) ? m[3].slice(0, 8) : m[3];
-  return `${m[4].split('/').pop()} (${m[1]}/${m[2]} ${ref})`;
+  const cut = lines ? `, líneas ${lines[0]}-${lines[1]}` : '';
+  return `${file}${cut} (${where})`;
 }
 
 /** The manifest of downloaded texts (`{}` when the folder has none). */
@@ -137,6 +159,13 @@ function readLicenseManifest(dir) {
  * (`[{url, file, sha256}, …]`, S226i), or the one `{url, file, sha256}` of the
  * older format. An entry with both, or a file without its three strings, is
  * an error.
+ *
+ * A file may be an exact CUT of the downloaded source (S226n2: a license
+ * that lives only in the header of a source file): `lines: [first, last]`
+ * (1-based, inclusive) and `sourceSha256`, the sha256 of the whole download,
+ * so the cut can be checked again with curl. `file` then holds exactly those
+ * lines, each with its `\n`, and `sha256` is the cut's. Both keys or neither;
+ * `lines` two integers 1 <= first <= last; `sourceSha256` 64 hex digits.
  */
 function manifestFiles(name, m) {
   const single = ['url', 'file', 'sha256'].some(k => k in m);
@@ -152,6 +181,33 @@ function manifestFiles(name, m) {
   for (const f of files) {
     if (!f || ['url', 'file', 'sha256'].some(k => typeof f[k] !== 'string')) {
       throw new Error(`${name}: a manifest file needs url, file and sha256`);
+    }
+    if ('lines' in f !== 'sourceSha256' in f) {
+      throw new Error(
+        `${name}: ${f.file}: a cut needs both lines and sourceSha256`,
+      );
+    }
+    if ('lines' in f) {
+      const l = f.lines;
+      if (
+        !Array.isArray(l) ||
+        l.length !== 2 ||
+        !l.every(Number.isInteger) ||
+        l[0] < 1 ||
+        l[0] > l[1]
+      ) {
+        throw new Error(
+          `${name}: ${f.file}: lines must be [first, last], 1 <= first <= last`,
+        );
+      }
+      if (
+        typeof f.sourceSha256 !== 'string' ||
+        !/^[0-9a-f]{64}$/.test(f.sourceSha256)
+      ) {
+        throw new Error(
+          `${name}: ${f.file}: sourceSha256 must be 64 hex digits`,
+        );
+      }
     }
   }
   return files;
@@ -183,8 +239,18 @@ function manifestTexts(name, version, manifest, readFile) {
         `${name}: ${f.file} has sha256 ${sha}, the manifest says ${f.sha256}`,
       );
     }
+    if (f.lines) {
+      // A cut holds exactly last-first+1 lines, each ending in \n.
+      const s = bytes.toString('utf8');
+      const n = f.lines[1] - f.lines[0] + 1;
+      if (!s.endsWith('\n') || s.split('\n').length - 1 !== n) {
+        throw new Error(
+          `${name}: ${f.file} is not lines ${f.lines[0]}-${f.lines[1]} (${n} lines)`,
+        );
+      }
+    }
     return {
-      file: manifestLabel(f.url),
+      file: manifestLabel(f.url, f.lines),
       text: normalizeText(bytes.toString('utf8')),
     };
   });
