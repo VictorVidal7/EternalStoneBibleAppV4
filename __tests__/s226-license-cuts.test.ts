@@ -190,4 +190,25 @@ describe('R9-554 (S226n2) — a label below the repo root keeps its path', () =>
     // A root file: just its name, as before S226n2.
     expect(all.get('LICENSE (facebook/zstd 1dbc2e09)')).toBe('zstd@1dbc2e09');
   });
+
+  it('S227: gives two different sources two different labels, across the entries of all manifests', () => {
+    // The bug of S226n2 was BETWEEN entries (icu@60 and mini_chromium, both
+    // «LICENSE (chromium/mini_chromium 7477036e)»). Entries may share a
+    // label only when they share the source (Fresco's 15 artifacts, one
+    // LICENSE at v3.6.0).
+    const sources = new Map<string, Set<string>>();
+    for (const d of DIRS) {
+      for (const [k, e] of Object.entries(manifest(d))) {
+        for (const f of filesOf(k, e) as F[]) {
+          const l = manifestLabel(f.url, f.lines);
+          const s = sources.get(l) ?? new Set<string>();
+          s.add(`${f.url} ${f.lines ?? ''}`);
+          sources.set(l, s);
+        }
+      }
+    }
+    expect(sources.size).toBeGreaterThan(0);
+    const shared = [...sources].filter(([, s]) => s.size > 1);
+    expect(shared.map(([l, s]) => [l, [...s]])).toEqual([]);
+  });
 });
