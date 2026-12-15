@@ -1,4 +1,11 @@
 {
+  "androidx.datastore:datastore-preferences-external-protobuf": {
+    "version": "1.1.7",
+    "url": "https://raw.githubusercontent.com/protocolbuffers/protobuf/9fff46d7327c699ef970769d5c9fd0e44df08fc7/LICENSE",
+    "file": "protocolbuffers-protobuf-9fff46d7-LICENSE.txt",
+    "sha256": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d",
+    "note": "protobuf-javalite 4.28.2 reempaquetado por androidx (S227-C: RuntimeVersion.class 4.28.2; sus 523 clases sin prefijo, idénticas a las de protobuf-javalite:4.28.2): el LICENSE de protobuf en el tag v28.2 (9fff46d7)"
+  },
   "com.facebook.fresco:animated-base": {
     "version": "3.6.0",
     "url": "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/LICENSE",
@@ -259,6 +266,13 @@
     "url": "https://raw.githubusercontent.com/AOMediaCodec/libavif/14d8e3c4b8d74158ec96b4684e663fcea9cf5fb6/LICENSE",
     "file": "AOMediaCodec-libavif-14d8e3c4-LICENSE.txt",
     "sha256": "165abf92cc04b39e80d29cadea7a6a7e8fddf59407d4ad2616507a7ebe8216f9"
+  },
+  "org.brotli:dec": {
+    "version": "0.1.2",
+    "url": "https://raw.githubusercontent.com/google/brotli/4363f2d74b8af198f78b08e10cd0b3ead48af590/LICENSE",
+    "file": "google-brotli-4363f2d7-LICENSE.txt",
+    "sha256": "3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94",
+    "note": "sin tag 0.1.2 en google/brotli: commit fijado por identidad de fuentes (S227-C: los 15 .java del -sources.jar iguales a los de 4363f2d7, 2017-05-07; los vecinos, 14/15 y 13/15)"
   },
   "org.codehaus.mojo:animal-sniffer-annotations": {
     "version": "1.23",

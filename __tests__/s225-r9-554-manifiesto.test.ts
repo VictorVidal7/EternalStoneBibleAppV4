@@ -293,6 +293,33 @@ describe('R9-554 (S225) — the committed manifest', () => {
     ]);
   });
 
+  it('S227: gives the protobuf repackaged by datastore and brotli dec their LICENSE, at the commit of their code', () => {
+    const labels = (name: string, version: string) => {
+      const e = manifest[name];
+      expect([name, e?.version]).toEqual([name, version]);
+      return filesOf(e).map(f => [manifestLabel(f.url), f.sha256]);
+    };
+    // protobuf-javalite 4.28.2 inside it: tag v28.2.
+    expect(
+      labels(
+        'androidx.datastore:datastore-preferences-external-protobuf',
+        '1.1.7',
+      ),
+    ).toEqual([
+      [
+        'LICENSE (protocolbuffers/protobuf 9fff46d7)',
+        '6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d',
+      ],
+    ]);
+    // No tag 0.1.2: the commit whose 15 .java are those of the -sources.jar.
+    expect(labels('org.brotli:dec', '0.1.2')).toEqual([
+      [
+        'LICENSE (google/brotli 4363f2d7)',
+        '3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94',
+      ],
+    ]);
+  });
+
   it('pins the version each library has in the committed list', () => {
     const versions = new Map(
       android.packages.map(p => [p.name, p.version] as const),
