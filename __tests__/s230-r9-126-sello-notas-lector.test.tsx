@@ -264,27 +264,6 @@ async function settle(turns = 30) {
   }
 }
 
-/** Mounts the reader on Juan 3, selects those verses, and writes a note. */
-async function writeNote(verseNumbers: number[], text: string) {
-  const r = render(<ChapterReader />);
-  await settle();
-  for (const n of verseNumbers) {
-    // The hint is on the row and on what wraps it: several nodes per verse.
-    const rows = r.UNSAFE_getAllByProps({
-      accessibilityHint: t.verse.verseA11yHint,
-    });
-    fireEvent.press(rows[(n - 1) * (rows.length / RVR.length)]);
-    await settle(5);
-  }
-  fireEvent.press(r.getByText(t.notes.note));
-  await settle();
-  fireEvent.changeText(r.getByPlaceholderText(t.notes.placeholder), text);
-  await settle(5);
-  fireEvent.press(r.getByText(t.notes.saveNote));
-  await settle();
-  return r;
-}
-
 beforeEach(async () => {
   mockQueueWrite.mockClear();
   mockVersion = {
