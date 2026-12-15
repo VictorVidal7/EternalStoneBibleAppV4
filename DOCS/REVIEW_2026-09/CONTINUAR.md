@@ -452,6 +452,14 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     Validate verde sobre `94be2c6d`, con la H (737 suites, 9297 pruebas; lint 0 errores).
     En `main` con el OK de Victor: `4a7f80e8` (ff, push), CI verde (run 49453874223, 369 + 368 suites); rama borrada.
     **Sigue la 226** (`_scratch/S226-PROMPT.md`: integrar D, G y H; las decisiones de §8).
+37. ~~**La 226: las reglas `-keep` de optimize y los textos del C/C++ de los `.so`**~~ Hecha
+    (`detail/S226-keep.md`; 2026-12-14): Opus `high`, Fable de asesor; 9 agentes (uno Fable) y Claude Duet I, K, M y N.
+    Rama `fix/s226-keep`: 7 reglas `-keep` y `shrinkResources` en `app.json` (`5e73f1a6`, `8a6219c1`); el ícono de la
+    notificación (`2d03a128`, `R9-935` nuevo y arreglado); `R9-554`: Duet I y K, los 31 componentes C/C++ con texto,
+    H4 a H6, `androidLicenses.json` regenerado (`a84599d9` a `59a4b708`). AVD: una notificación llegando (primera
+    vez; `cmd alarm set-time` sin root), widget, lector, audio, enlace, sync, licencias; 0 errores. Reembolso de la
+    compra de prueba hecho en Play Console a pedido de Victor. **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0».
+    **Sigue la 227** (`_scratch/S227-PROMPT.md`: la revisión de Duet N y lo que queda de R8).
 
 Lo de abajo es el registro de antes.
 
@@ -922,14 +930,24 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
 
-- **Decidido por Victor en la 225** (en el chat de la 225, 2026-12-14; AskUserQuestion). Manda sobre `BUGS.md`.
-  1. **`R9-554` (a)** («Sí, bajarlos (Recommended)»): el LICENSE de su repo en la versión exacta, byte a byte con
+- **Decidido por Victor en la 226** (en el chat de la 226, 2026-12-14; AskUserQuestion). Manda sobre `BUGS.md`.
+  1. **Optimize se queda** («Queda + regla keep (Recommended)»), con la regla de `mHybridData`.
+  2. **Build y pantalla de licencias:** «Si se puede todo, de una vez todo», revisado con el asesor: `shrinkResources`,
+     el mapeo a Crashlytics se deja, las reglas `-keep`, Bolts `PATENTS`, H4, H5, H6 y `fb-dotslash`. R2 de la D
+     (`TaskInterface`) NO: solo el inspector de depuración.
+  3. **Los 20 npm sin fuente en la versión exacta** («Dejar sin texto (Recommended)»).
+  4. **El reembolso** («Favor de proceder con el reembolso tú»): hecho en Play Console, sin quitar el acceso.
+  5. **El ícono de la notificación** («Silueta del libro (Recommended)»; salió la «ES» del logo, que no es un libro).
+  6. **Agentes «los que hagan falta»** (tras un video sobre las reglas de prompting de Anthropic): reemplaza
+     «muchísimos»; memoria `essb-agentes-y-duet-al-maximo`.
+
+  7. **`R9-554` (a)** («Sí, bajarlos (Recommended)»): el LICENSE de su repo en la versión exacta, byte a byte con
      sha256; Duet busca las URLs y el principal los re-baja con `curl`.
-  2. **`R9-554` (b)** («Licencias y avisos» (Recommended)): el subtítulo de la pantalla, en los dos idiomas.
-  3. **`R9-554` (c)** («Sí, en la misma tarea (Recommended)»): las 11 fuentes de iconos.
-  4. **La compra de prueba con R8** («Sí, compra de prueba»): una, en el AVD con la cuenta de prueba.
-  5. **Duet extra** (multiselección): C/C++ de los `.so`, el plugin «optimize», el rótulo del widget, revisar lo de
-     hoy, y «Si hay más, de una vez por favor, consultar con advisor».
+  8. **`R9-554` (b)** («Licencias y avisos» (Recommended)): el subtítulo de la pantalla, en los dos idiomas.
+  9. **`R9-554` (c)** («Sí, en la misma tarea (Recommended)»): las 11 fuentes de iconos.
+  10. **La compra de prueba con R8** («Sí, compra de prueba»): una, en el AVD con la cuenta de prueba.
+  11. **Duet extra** (multiselección): C/C++ de los `.so`, el plugin «optimize», el rótulo del widget, revisar lo de
+      hoy, y «Si hay más, de una vez por favor, consultar con advisor».
 
 - **Decidido por Victor en la 224** (en el chat de la 224, 2026-12-10; AskUserQuestion). Manda sobre `BUGS.md`.
   1. **El merge de la 223** («Merge + push ahora (Recommended)»): `main` = `969c6979`, CI verde (run 48717122574,
@@ -2248,7 +2266,19 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
-- **De la 225** (ver `detail/S225-r8.md` §7).
+- **De la 226** (ver `detail/S226-keep.md`).
+  - **Para Victor:** el merge y el push de `fix/s226-keep`. Producción: `app.json` (7 reglas `-keep`,
+    `shrinkResources`, el ícono de la notificación), `assets/notification-icon.png`, la pantalla de licencias y sus
+    textos (`translations.ts`: la `scopeNote` nueva, abajo en el detalle §5), los datos de licencias y sus
+    generadores. Sync y dinero sin cambios de código.
+  - **Play Console:** dos pedidos «Procesado» del 20/8/2026 sin tocar: «Test: Donación $1.99» (MXN 34) y «Ofrenda
+    $0.99» (MXN 17, sin el prefijo «Test»). ¿Se reembolsan?
+  - **`R9-554`:** 2 Maven sin versión fijable (`datastore-preferences-external-protobuf` 1.1.7, `brotli dec` 0.1.2):
+    ¿quedan sin texto, como los 20 npm?
+  - **Sigue sin medir con R8:** «Restaurar» desde la hoja y la compra con optimizado (la cuenta de prueba tiene los
+    extras; pide quitar el acceso del pedido reembolsado o una cuenta sin extras).
+
+- **De la 225** (ver `detail/S225-r8.md` §7). **CONTESTADO en la 226** (§7, «Decidido por Victor en la 226»).
   - ~~**Para Victor:** el merge y el push de `fix/s225-r8`.~~ **CONTESTADO:** en `main` (`4a7f80e8`, CI verde). Producción: `app.json` (R8 y el plugin optimize),
     `plugins/` (`with-r8-optimize.js` nuevo; `with-verse-widget.js` en dos idiomas), el lector
     (`app/(tabs)/verse/[book]/[chapter].tsx`, 4 arreglos de Duet), `translations.ts` (el subtítulo), los datos de

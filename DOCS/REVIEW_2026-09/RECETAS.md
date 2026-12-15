@@ -48,6 +48,12 @@ Prebuild (225): `npx expo prebuild --platform android --no-install` vacía `andr
 carpetas de build (`tar --exclude=...`), y después restaurar `app/debug.keystore` y `debug.keystore.plantilla` y
 comparar con `diff -r`. Builds de release locales con `-x uploadCrashlyticsMappingFileRelease` (si no, suben el mapeo
 a Crashlytics). Medidas: `_scratch/S225-medir.sh.txt` (`frio` iguala el dexopt; `mem`, `gfx`, `log-start`/`log-check`).
+Desde la 226: logcat continuo desde ANTES del primer arranque (`adb logcat -v threadtime > archivo &`, sin
+`logcat -c`) y `_scratch/S226-logapp.sh.txt` (todas las pids de la app, errores de R8 y recursos, ANR). Una
+notificación sin esperar: `adb shell cmd alarm set-time <ms>` (funciona sin root; la ventana es inexacta, +1 h: ir
+al final de la ventana) y devolver la hora real con `set-time $(( $(date +%s) * 1000 ))`. `usage.txt` no ve lo que R8
+INCRUSTA: buscar el `<init>` en `mapping.txt`/DEX. Agentes: apuntarlos a copias en `_scratch` (un rebuild vacía
+`android/app/build/outputs`) y cerrar cada encargo con «¿qué te estorbó?».
 
 ## Publicar
 

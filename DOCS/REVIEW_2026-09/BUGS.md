@@ -14551,6 +14551,19 @@ false, textoDelVersiculo: false, categoriaCruda: true`) y `_scratch/S135-sondas-
     paquetes npm sin texto (Duet, tarea H: 82 de 103 con texto, verificados con `curl`); el C/C++ de los `.so`
     (Duet, tarea D, en curso); los textos de la pantalla que la B marcó (H4, H5, H6: Victor, §8); el `PATENTS` de
     Bolts (Victor). Detalle: `detail/S225-r8.md` §4 a §6.
+  - **✅ ARREGLADO EN PARTE en la sesión 226** (rama `fix/s226-keep`; decisiones de Victor de la 226: «si se puede
+    todo, de una vez todo», con el asesor); **la entrada sigue abierta (`➡️ LANZAMIENTO`).** Autor Claude Duet (I):
+    `a84599d9` (varios archivos por entrada: `fb-dotslash` MIT + Apache, Bolts con su `PATENTS`) y `dff6d37c`
+    (manifiesto `scripts/native-license-texts/`: el C/C++ de terceros de los `.so`, con `nativeIn` y `nativeFrom`).
+    Un agente completó los 12 sin texto (`5d522a1d` a `a91959f9`: recortes exactos de cabecera con `lines` y
+    `sourceSha256`, rótulos con su ruta, solo lo que llevan los `.so` ARM, libc++ estática, aviso de manifiesto
+    viejo) y `000d5c9a`; los 31 componentes con texto. Autor Claude Duet (K): H5 (`903397c1`, «solo aviso»), H6
+    (`c467476b`, `licenseUrl` como enlace solo `https:`, `licenseFrom`) y `bf709f41` (`nativeIn`); `fc249672`: H4
+    (la `scopeNote`), el enlace a 48 dp y las pruebas que pidió su revisor. `59a4b708`: `androidLicenses.json`
+    regenerado (274, 248 con texto, 102 textos; solo cambia Bolts). Re-verificado: 51 sha256 del informe D (agente
+    L1), las 27 URL de I (revisor), cada prueba cae sin su pieza; en el AVD, 1002 componentes. **Sigue abierto:** 2
+    Maven sin versión fijable (`datastore-preferences-external-protobuf` 1.1.7, `brotli dec` 0.1.2); los 20 npm sin
+    fuente quedan sin texto (decisión de Victor en la 226). Detalle: `detail/S226-keep.md` §5.
 
 - **`R9-555` (S136, de paso desde `B10` para `B9` / fuentes de íconos — P3) — 🐛 el AAB lleva las 19 familias de
   `@expo/vector-icons` y la app usa dos: 2,4 MB de fuentes que nunca se dibujan.** MEDIDO en el AAB de vc74.
@@ -20267,6 +20280,17 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
     pasa con subrayados anteriores al Sprint 58 (`ad782e24`, 2026-06-01) en la nube, y esos solo los tienen Victor y
     los testers de la Prueba interna. La lectura por nombre canónico queda como opción no medida. Detalle: `detail/S221-ola26.md`.
 
+- **`R9-935` (S226, el principal en el recorrido del AVD / notificaciones, el ícono chico — P3) — 🐛 el ícono
+  chico de las notificaciones se veía como un cuadro blanco: `expo-notifications` usaba `assets/icon.png`, el ícono
+  de la app a color y sin transparencia, y Android pinta el ícono chico solo con el canal alfa.** MEDIDO en el AVD (la
+  primera notificación que se vio llegar: «Versículo del día» con `cmd alarm set-time`); el PNG generado es RGB, igual
+  byte a byte que en la 225 (no es R8).
+  - `app.json` (`expo-notifications` → `icon`); `assets/notification-icon.png`.
+  - **✅ ARREGLADO en la sesión 226** (`2d03a128`, rama `fix/s226-keep`; Victor eligió «Silueta» en la 226):
+    `assets/notification-icon.png`, las letras «ES» del ícono, blancas sobre transparente (96×96; script en
+    `_scratch/S226-icono/`). `__tests__/s226-notification-icon.test.ts` decodifica el PNG: canal alfa, mayormente
+    transparente, blanco donde se dibuja, y no es el ícono de la app; 2 de 2 caen con el ícono viejo. En el AVD
+    (build3, día siguiente): «Hebreos 13:5» con la «ES» sobre el círculo.
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,
   que nunca se numeró ni se decidió. `adapters/highlights.ts:77-92` hace `catch → return null`,
