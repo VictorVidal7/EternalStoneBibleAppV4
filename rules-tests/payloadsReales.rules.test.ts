@@ -47,9 +47,9 @@
  *   (`AddToCollectionSheet`), pero la UI no limita CUÁNTAS. Se toma el tope
  *   del borrador (200) como extremo: también es el borde.
  *
- * Correr: `node scripts/test-rules.cjs` (desde un worktree bajo `.claude/`,
- * con `--testMatch "**\/rules-tests/payloadsReales.rules.test.ts"`: el glob
- * de `jest.rules.config.js` no encuentra nada en esa ruta en Windows).
+ * Correr: `node scripts/test-rules.cjs rules-tests/payloadsReales`, también
+ * desde un worktree bajo `.claude/`: el glob de `jest.rules.config.js` ya no
+ * está anclado en <rootDir> y encuentra el archivo tal cual.
  */
 import * as fs from 'fs';
 import * as path from 'path';

@@ -295,10 +295,15 @@ describe('closed by the draft (the live rules allow it)', () => {
     await expectRules(env => ref(env).delete(), BOTH_ALLOW);
   });
 
-  it('memoryStats: a doc id other than summary; summary over 32 fields', async () => {
+  it('memoryStats: a doc id other than summary; summary over 32 fields (32 pass)', async () => {
     await expectRules(
       env => asAna(env).doc(`users/${UID}/memoryStats/otro`).set({x: 1}),
       CLOSED,
+    );
+    await expectRules(
+      env =>
+        asAna(env).doc(`users/${UID}/memoryStats/summary`).set(fields(32, 1)),
+      BOTH_ALLOW,
     );
     await expectRules(
       env =>
@@ -307,7 +312,11 @@ describe('closed by the draft (the live rules allow it)', () => {
     );
   });
 
-  it('conflicts over 32 fields', async () => {
+  it('conflicts over 32 fields (32 pass)', async () => {
+    await expectRules(
+      env => asAna(env).doc(`users/${UID}/conflicts/c0`).set(fields(32, 1)),
+      BOTH_ALLOW,
+    );
     await expectRules(
       env => asAna(env).doc(`users/${UID}/conflicts/c1`).set(fields(33, 1)),
       CLOSED,
@@ -370,6 +379,22 @@ describe('closed by the draft (the live rules allow it)', () => {
         asAna(env)
           .doc(`users/${UID}/conflicts/c2`)
           .set({id: 'c2', localVersion: fields(65, 1)}),
+      CLOSED,
+    );
+  });
+
+  // Nor does the shortening of an over-cap text (revA H4): a nested note
+  // shorter than the note at the first level of the cloud record is still
+  // over the cap.
+  it('conflicts: a nested note shorter than the first-level note of the cloud record is still over the cap', async () => {
+    await both({
+      [`users/${UID}/conflicts/c1`]: {id: 'c1', note: 'x'.repeat(250_000)},
+    });
+    await expectRules(
+      env =>
+        asAna(env)
+          .doc(`users/${UID}/conflicts/c1`)
+          .set({id: 'c1', localVersion: {note: 'x'.repeat(240_000)}}),
       CLOSED,
     );
   });

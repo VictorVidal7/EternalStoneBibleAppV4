@@ -236,6 +236,49 @@ describe('a cloud doc without a numeric clock (an older version of the app)', ()
   );
 });
 
+/**
+ * `saneClock` (revA H1): a clock is a number from 0 up to, not including,
+ * 1e14 (year 5138). NaN, Infinity or 1e308 are `number` too: before it, one
+ * of them in the cloud left the doc unwritable for good (only delete() got it
+ * out). The web SDK writes them as they are.
+ */
+describe('a sane clock: a number in [0, 1e14)', () => {
+  it.each([
+    ['NaN', NaN],
+    ['Infinity', Infinity],
+    ['-Infinity', -Infinity],
+    ['-1', -1],
+    ['1e308', 1e308],
+    ['1e14', 1e14],
+  ])('a create with updatedAt %s is denied', async (_label, clock) => {
+    await expectRules(merge(fresh(), {note: 'x', updatedAt: clock}), CLOSED);
+  });
+
+  it('the edges pass: 0 and 99 999 999 999 999', async () => {
+    await expectRules(merge(fresh(), {note: 'x', updatedAt: 0}), BOTH_ALLOW);
+    await expectRules(
+      merge(fresh(), {note: 'x', updatedAt: 99_999_999_999_999}),
+      BOTH_ALLOW,
+    );
+  });
+
+  it.each([
+    ['NaN', NaN],
+    ['Infinity', Infinity],
+    ['1e308', 1e308],
+  ])(
+    'a cloud doc poisoned with %s does not block a write with a sane clock, and then it is under LWW',
+    async (_label, clock) => {
+      const p = fresh();
+      await both({[p]: {note: 'cloud', updatedAt: clock}});
+      expect((await stored(draft, p))?.updatedAt).toBe(clock);
+      await expectRules(merge(p, {note: 'w', updatedAt: BIG}), BOTH_ALLOW);
+      await expectRules(merge(p, {note: 'old', updatedAt: BIG - 1}), CLOSED);
+      expect(await stored(draft, p)).toEqual({note: 'w', updatedAt: BIG});
+    },
+  );
+});
+
 describe('delete', () => {
   it('a real delete() is not under the LWW; a re-create with an old clock then passes', async () => {
     const p = fresh();

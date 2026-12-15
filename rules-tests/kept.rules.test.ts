@@ -7,8 +7,9 @@
  *
  * For each capped field, and for the 64-field count: a doc over the cap
  * (seeded past the rules) takes its tombstone, an edit of another field, a
- * rewrite that keeps the value and one that brings it inside the cap; it
- * does NOT take a longer value, nor another value of the same length. A
+ * rewrite that keeps the value and one that brings it inside the cap (a
+ * text, also one that only shortens it); it does NOT take a longer value,
+ * nor another value of the same length. A
  * create has no `kept`: over the cap it is denied. Each case asserts both
  * rulesets (the live ones allow all of it).
  *
@@ -114,11 +115,20 @@ const BARE_TOMBSTONE = {updatedAt: T + 1, deleted: true, deletedAt: T + 1};
 
 /**
  * The cases of one over-cap value: `over` (in the cloud), `longer`,
- * `other` (same size, different), `inside` (within the cap).
+ * `other` (same size, different), `inside` (within the cap) and, for a text,
+ * `shorter` (shorter than `over`, still over the cap: `strOk` lets a text
+ * the cloud holds over its cap be SHORTENED, revA H4; `tagsOk` has no such
+ * clause).
  */
 async function legacyCases(
   k: string,
-  v: {over: unknown; longer: unknown; other: unknown; inside: unknown},
+  v: {
+    over: unknown;
+    longer: unknown;
+    other: unknown;
+    inside: unknown;
+    shorter?: unknown;
+  },
 ): Promise<void> {
   const legacy = doc({[k]: v.over});
   await overLegacy(legacy, merge(BARE_TOMBSTONE), BOTH_ALLOW);
@@ -134,6 +144,19 @@ async function legacyCases(
     merge({[k]: v.inside, updatedAt: T + 1}),
     BOTH_ALLOW,
   );
+  if (v.shorter !== undefined) {
+    await overLegacy(
+      legacy,
+      merge({[k]: v.shorter, updatedAt: T + 1}),
+      BOTH_ALLOW,
+    );
+    // The tombstone with the local copy, edited shorter offline.
+    await overLegacy(
+      legacy,
+      merge({...legacy, ...BARE_TOMBSTONE, [k]: v.shorter}),
+      BOTH_ALLOW,
+    );
+  }
 }
 
 describe.each(CAPS.map(([k, cap]) => [k, cap]))(
@@ -151,10 +174,52 @@ describe.each(CAPS.map(([k, cap]) => [k, cap]))(
         longer: 'x'.repeat(cap + 11),
         other: 'y'.repeat(cap + 10),
         inside: 'x'.repeat(cap),
+        shorter: 'x'.repeat(cap + 5),
       });
     });
   },
 );
+
+// The shortening clause compares two TEXTS: a list in the request, or in the
+// cloud, has a size() too, and without `is string` on each side it would pass
+// as "shorter". One field of 500 stands for all (the clause is the same).
+it('shortening is between texts: a list is not a shorter value, nor a longer cloud value', async () => {
+  await overLegacy(
+    doc({category: 'x'.repeat(510)}),
+    merge({category: ['x'], updatedAt: T + 1}),
+    CLOSED,
+  );
+  await overLegacy(
+    doc({category: Array(510).fill('x')}),
+    merge({category: 'x'.repeat(505), updatedAt: T + 1}),
+    CLOSED,
+  );
+});
+
+describe('a note of 250 000 characters in the cloud (revA H4)', () => {
+  const legacy = doc({note: 'x'.repeat(250_000)});
+
+  it('shortened to 240 000 (still over 200 000) passes', async () => {
+    await overLegacy(
+      legacy,
+      merge({...legacy, note: 'x'.repeat(240_000), updatedAt: T + 1}),
+      BOTH_ALLOW,
+    );
+  });
+
+  it('250 001 is denied, and so is another text of the same 250 000', async () => {
+    await overLegacy(
+      legacy,
+      merge({...legacy, note: 'x'.repeat(250_001), updatedAt: T + 1}),
+      CLOSED,
+    );
+    await overLegacy(
+      legacy,
+      merge({...legacy, note: 'y'.repeat(250_000), updatedAt: T + 1}),
+      CLOSED,
+    );
+  });
+});
 
 describe('tags (200 elements, 40 000 characters among them)', () => {
   it('create: null passes; 201 elements or 40 001 characters are denied', async () => {
@@ -225,5 +290,43 @@ describe('the 64-field count', () => {
     await overLegacy(legacy, merge(BARE_TOMBSTONE), BOTH_ALLOW);
     await overLegacy(legacy, merge({...BARE_TOMBSTONE, nuevo: 1}), CLOSED);
     await overLegacy(legacy, merge({nuevo: 1, updatedAt: T + 1}), CLOSED);
+  });
+
+  // The cases below are revA's (S230): each one is the request that tells
+  // the draft from a mutant the suite let through. All pass both rulesets.
+  const bare = (count: number): Data =>
+    Object.fromEntries(Array.from({length: count}, (_, i) => [`f${i}`, i]));
+
+  // `updatedAt` in the list of keys a tombstone may add: a doc with no clock
+  // at all (and no deleted/deletedAt) gets all three from its tombstone.
+  it('a doc of 70 fields with NO clock takes its bare tombstone (it adds updatedAt too)', async () => {
+    await overLegacy(bare(70), merge(BARE_TOMBSTONE), BOTH_ALLOW);
+  });
+
+  // `addedKeys`, not `affectedKeys`: what a write CHANGES in a field that
+  // was there already is not a new key.
+  it('a doc of 69 fields + clock takes a tombstone that also changes a field it had', async () => {
+    await overLegacy(
+      {...bare(69), updatedAt: T},
+      merge({...BARE_TOMBSTONE, f0: 99}),
+      BOTH_ALLOW,
+    );
+  });
+
+  // `d.size() <= resource.data.size()`: a set() WITHOUT merge replaces the
+  // doc; with a new field it is not a tombstone, and passes while it is not
+  // wider than the cloud's (<=, not <: as wide passes too).
+  it('a set() without merge, with a new field, over a doc of 70: 66 and 70 fields pass', async () => {
+    const legacy = {...bare(69), updatedAt: T};
+    await overLegacy(
+      legacy,
+      replace({...bare(64), nuevo: 1, updatedAt: T + 1}),
+      BOTH_ALLOW,
+    );
+    await overLegacy(
+      legacy,
+      replace({...bare(68), nuevo: 1, updatedAt: T + 1}),
+      BOTH_ALLOW,
+    );
   });
 });
