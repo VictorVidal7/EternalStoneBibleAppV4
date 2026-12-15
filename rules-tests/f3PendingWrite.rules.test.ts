@@ -452,6 +452,61 @@ describe('F3 — a write that waited without network, and a newer copy in the cl
       }
     }, 120000);
 
+    it('the doc is in the query of A and W is under its floor (a restored backup)', async () => {
+      const inView = {note: 'base', updatedAt: 6000};
+      const restored = {note: 'W', updatedAt: 3000};
+      const alone = await repeat('lww-floor-in-view', lww, {
+        floor: 5000,
+        base: {d1: inView},
+        writes: [{label: 'W', doc: 'd1', data: restored}],
+        other: [],
+      });
+      const newer = {note: 'N7', updatedAt: 7000, extra: 'b'};
+      const withN = await repeat('lww-floor-in-view-N', lww, {
+        floor: 5000,
+        base: {d1: inView},
+        writes: [{label: 'W', doc: 'd1', data: restored}],
+        other: [{doc: 'd1', data: newer}],
+      });
+      for (const run of [...alone, ...withN]) {
+        expect(run.settled).toEqual({W: DENIED});
+        // The 'removed' comes when W is written LOCALLY (it takes the doc
+        // out of A's own query), with the network still off...
+        expect(
+          run.events.indexOf('snap(cache=T,pend=F)[removed d1=base@6000]'),
+        ).toBeGreaterThan(-1);
+        expect(run.online.some(e => e.includes('removed'))).toBe(false);
+        // ...and the take-back is an 'added', after the rejection.
+        expect(at(run, 'W REJECTED')).toBeLessThan(
+          run.online.lastIndexOf(lastSnap(run)),
+        );
+      }
+      for (const run of alone) {
+        expect(run.cloud.d1).toEqual(inView);
+        expect(run.view.d1).toEqual(inView);
+        expect(lastSnap(run)).toBe('snap(cache=F,pend=F)[added d1=base@6000]');
+      }
+      for (const run of withN) {
+        expect(run.cloud.d1).toEqual(newer);
+        expect(run.view.d1).toEqual(newer);
+        expect(lastSnap(run)).toBe('snap(cache=F,pend=F)[added d1=N7@7000+b]');
+      }
+    }, 120000);
+
+    it('LIVE rules, the same restored backup: W goes up and the doc leaves the query of A', async () => {
+      const runs = await repeat('live-floor-in-view', live, {
+        floor: 5000,
+        base: {d1: {note: 'base', updatedAt: 6000}},
+        writes: [{label: 'W', doc: 'd1', data: {note: 'W', updatedAt: 3000}}],
+        other: [],
+      });
+      for (const run of runs) {
+        expect(run.settled).toEqual({W: 'ok'});
+        expect(run.cloud.d1).toEqual({note: 'W', updatedAt: 3000});
+        expect(run.view).toEqual({});
+      }
+    }, 120000);
+
     it('two pending on the SAME doc, W old and W2 newer than N: W is denied and W2 still goes up', async () => {
       const runs = await repeat('lww-two-same', lww, {
         floor: 0,

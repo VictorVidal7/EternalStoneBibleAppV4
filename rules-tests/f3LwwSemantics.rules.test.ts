@@ -518,7 +518,23 @@ describe('F3 — the LWW rule, case by case (emulator, web SDK)', () => {
         ),
       ).toBe('ok');
       const after = Date.now();
-      const ts = (await stored(env, p))!.ts as {toMillis(): number};
+      const ts = (await stored(env, p))!.ts as {
+        toMillis(): number;
+        nanoseconds: number;
+      };
+      if (process.env.F3_TRACE) {
+        process.stdout.write(
+          '\nF3 request.time: nanoseconds=' +
+            ts.nanoseconds +
+            ', ' +
+            (ts.toMillis() - before) +
+            ' ms after the client clock, ' +
+            (after - ts.toMillis()) +
+            ' ms before the answer\n',
+        );
+      }
+      // Whole milliseconds: no microseconds in the stored server timestamp.
+      expect(ts.nanoseconds % 1000000).toBe(0);
       expect(ts.toMillis()).toBeGreaterThanOrEqual(before);
       expect(ts.toMillis()).toBeLessThanOrEqual(after);
       expect(await outcome(db.doc(probe('millisIsInt')).set({v: 1}))).toBe(
