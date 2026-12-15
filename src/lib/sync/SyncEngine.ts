@@ -2117,11 +2117,14 @@ export class SyncEngine {
    * waits: the delete lands over «theirs» whichever clock runs ahead, as it
    * did with this device's ahead, and the conflict stays for the user.
    *
-   * But never a copy of the cloud applied on the row AFTER the write was
-   * announced (`WriteIntent.copied`, R9-880): the user did not act on that
-   * one. Its clock is in the intention (`rebase`) and in the doc's mark by
-   * then, and stamped over it the write always won; whether it lost to that
-   * copy is for the row to say (R9-896, R9-911), by the clock it had before.
+   * But not, from the intention or the mark, a copy of the cloud applied on
+   * the row AFTER the write was announced (`WriteIntent.copied`, R9-880): the
+   * user did not act on that one. Its clock is in the intention (`rebase`)
+   * and in the doc's mark by then, and stamped over it the write always won;
+   * whether it lost to that copy is for the row to say (R9-896, R9-911), by
+   * the clock it had before. `lastKnownData` is not held to this: a caller
+   * that reads the row after its turn (`HighlightService.clearHighlight`)
+   * passes that copy, and its delete is stamped over it (revB, S9-a).
    */
   private newestClockOf(
     collection: string,
