@@ -15,13 +15,24 @@ import {
   StatusBar,
   AppState,
 } from 'react-native';
-import {useState, useEffect, useRef, useMemo, useCallback} from 'react';
+import {
+  useState,
+  useEffect,
+  useRef,
+  useMemo,
+  useCallback,
+  useContext,
+} from 'react';
 import {
   useLocalSearchParams,
   useRouter,
   useFocusEffect,
   Stack,
 } from 'expo-router';
+// Internal (expo-router has no `exports` map; as in `app/+native-intent.tsx`):
+// the route's own params object, which `useLocalSearchParams` copies on every
+// render (S225e, below).
+import {LocalRouteParamsContext} from 'expo-router/build/Route';
 import {Ionicons} from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import {haptics} from '@lib/haptics';
@@ -979,6 +990,9 @@ export default function VerseReadingScreen() {
   // reload of the same route (a version change) then leaves the arrival
   // alone; a new route (book, chapter or `?verse`) clears it.
   const arrivalDismissedRef = useRef(false);
+  // S225e — this route's params object: a new one with the same values is
+  // the same link pushed (or navigated to) again.
+  const routeParams = useContext(LocalRouteParamsContext);
   // R9-928 — the route the arrival effect below last saw. R9-930: a chapter
   // load reads its arrival (`?verse`, `?strongs`) here when it lands, not from
   // the render that started it, so a `?verse` pushed meanwhile wins.
@@ -1013,6 +1027,7 @@ export default function VerseReadingScreen() {
   // book or chapter is left to loadChapter, so it jumps only once.
   useEffect(() => {
     const prev = arrivalRouteRef.current;
+    const dismissed = arrivalDismissedRef.current;
     arrivalRouteRef.current = {
       book,
       chapter,
@@ -1021,7 +1036,9 @@ export default function VerseReadingScreen() {
     };
     arrivalDismissedRef.current = false;
     if (!prev || prev.book !== book || prev.chapter !== chapter) return;
-    if (prev.verse === highlightVerse) return;
+    // S225e — the same `?verse` opened again (a new `routeParams`) after the
+    // reader left it (R9-929) arrives again; while it is still there, no.
+    if (prev.verse === highlightVerse && !(dismissed && highlightVerse)) return;
     // R9-931 — `?verse` gone from the chapter open: Focus lets the arrival
     // verse go (as after a drag), with no jump or reload.
     if (!highlightVerse) {
@@ -1046,7 +1063,7 @@ export default function VerseReadingScreen() {
       );
     }
     scrollToArrivalVerse(verseNum, () => loadIdRef.current !== loadId);
-  }, [book, chapter, highlightVerse, arrivalStrongs]);
+  }, [book, chapter, highlightVerse, arrivalStrongs, routeParams]);
 
   useEffect(() => {
     const currentChapterFavorites = favorites

@@ -632,3 +632,90 @@ describe('S225e·1 (R9-929) — el audio que suelta la llegada la da por descart
     expect(s.saltos).toEqual([16]);
   }, 60000);
 });
+
+describe('S225e·2 — el mismo ?verse empujado otra vez', () => {
+  it('tras un arrastre, push del mismo Juan/3?verse=16: vuelve a 3:16, sin recargar', async () => {
+    const r = await open('/verse/Juan/3?verse=16');
+    await turnFocusOn();
+    await drag();
+    const dragged = await snapshot(r);
+    expect(dragged.focoEncendido).not.toEqual(['3:16']);
+    scrolls = [];
+    await go('/verse/Juan/3?verse=16');
+    const s = await snapshot(r);
+    expect(s.ruta).toBe('/verse/Juan/3?verse=16');
+    expect(s.montajes).toBe(1);
+    expect(s.cargas).toBe(dragged.cargas);
+    expect(s.saltos).toEqual([16]);
+    expect(s.focoEncendido).toEqual(['3:16']);
+  }, 60000);
+
+  it('tras un arrastre, el mismo enlace abierto desde otra pestaña (navigate): vuelve a 3:16', async () => {
+    const r = await open('/verse/Juan/3?verse=16');
+    await turnFocusOn();
+    await drag();
+    await act(async () => {
+      router.navigate('/' as never);
+    });
+    await settle(60);
+    scrolls = [];
+    await go('/verse/Juan/3?verse=16', 'navigate');
+    const s = await snapshot(r);
+    expect(s.ruta).toBe('/verse/Juan/3?verse=16');
+    expect(s.saltos).toEqual([16]);
+    expect(s.focoEncendido).toEqual(['3:16']);
+  }, 60000);
+
+  it('control: tras un arrastre, ir a otra pestaña y volver con «atrás» no salta', async () => {
+    const r = await open('/verse/Juan/3?verse=16');
+    await turnFocusOn();
+    await drag();
+    const dragged = await snapshot(r);
+    scrolls = [];
+    await act(async () => {
+      router.push('/' as never);
+    });
+    await settle(60);
+    await act(async () => {
+      router.back();
+    });
+    await settle(60);
+    await waitRetries();
+    const s = await snapshot(r);
+    expect(s.ruta).toBe('/verse/Juan/3?verse=16');
+    expect(s.cargas).toBe(dragged.cargas);
+    expect(s.saltos).toEqual([]);
+    expect(s.focoEncendido).toEqual(dragged.focoEncendido);
+  }, 60000);
+
+  it('tras volver por el mismo enlace, el arrastre y el cambio de versión siguen como R9-929', async () => {
+    const r = await open('/verse/Juan/3?verse=16');
+    await turnFocusOn();
+    await drag();
+    await go('/verse/Juan/3?verse=16');
+    // Sin arrastre después: el cambio de versión vuelve a 3:16.
+    scrolls = [];
+    await changeVersion('NVI');
+    let s = await snapshot(r);
+    expect(s.saltos).toEqual([16]);
+    expect(s.focoEncendido).toEqual(['3:16']);
+    // Otro arrastre y otro cambio: ya no vuelve.
+    await drag();
+    const dragged = await snapshot(r);
+    scrolls = [];
+    await changeVersion('LBLA');
+    s = await snapshot(r);
+    expect(s.saltos).toEqual([]);
+    expect(s.focoEncendido).toEqual(dragged.focoEncendido);
+  }, 60000);
+
+  it('con ?strongs: tras un arrastre, el mismo enlace otra vez vuelve y deja el chip', async () => {
+    const r = await open('/verse/Juan/3?verse=16&strongs=G25');
+    expect(await chip()).toBe('ἠγάπησεν · amó');
+    await drag();
+    scrolls = [];
+    await go('/verse/Juan/3?verse=16&strongs=G25');
+    expect((await snapshot(r)).saltos).toEqual([16]);
+    expect(await chip()).toBe('ἠγάπησεν · amó');
+  }, 60000);
+});

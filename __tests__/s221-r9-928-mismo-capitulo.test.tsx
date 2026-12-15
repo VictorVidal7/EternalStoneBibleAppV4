@@ -583,13 +583,12 @@ describe('R9-928 — otro ?verse en el capítulo abierto', () => {
     expect(s.focoEncendido).toEqual(['3:9']);
   }, 60000);
 
-  it('el mismo ?verse empujado dos veces (tras un arrastre): medido', async () => {
-    // MEDIDO, sin forzarlo: empujar otra vez `Juan/3?verse=16` con esa
-    // misma ruta abierta no cambia la ruta ni sus parámetros, así que el
-    // lector no ve nada nuevo. Resultado: ningún salto, y el Foco sigue en
-    // el versículo al que llevó el arrastre (aquí 3:1), no en 3:16. Para
-    // volver a saltar haría falta que la búsqueda mande algo que cambie
-    // (por ejemplo un parámetro de aviso); eso queda fuera de R9-928.
+  it('el mismo ?verse empujado dos veces (tras un arrastre): vuelve (S225e)', async () => {
+    // MEDIDO en R9-928: empujar otra vez `Juan/3?verse=16` con esa misma
+    // ruta abierta no cambiaba la ruta ni sus valores, y el lector no saltaba
+    // (el Foco seguía donde lo dejó el arrastre). S225e: el objeto de
+    // parámetros sí es nuevo; tras un arrastre, el mismo enlace vuelve a
+    // llevar a 3:16. Sin arrastre, nada cambia (R9-931).
     const r = await open('/verse/Juan/3?verse=16');
     await turnFocusOn();
     await drag();
@@ -600,7 +599,7 @@ describe('R9-928 — otro ?verse en el capítulo abierto', () => {
     expect(s.ruta).toBe('/verse/Juan/3?verse=16');
     expect(s.montajes).toBe(1);
     expect(s.cargas).toBe(dragged.cargas);
-    expect(s.saltos).toEqual([]);
-    expect(s.focoEncendido).toEqual(dragged.focoEncendido);
+    expect(s.saltos).toEqual([16]);
+    expect(s.focoEncendido).toEqual(['3:16']);
   }, 60000);
 });
