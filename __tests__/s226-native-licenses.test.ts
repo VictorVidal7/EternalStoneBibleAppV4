@@ -10,6 +10,12 @@
  * sha256, comes from raw.githubusercontent.com, and nothing on disk is
  * unlisted. The second runs the generator whole over fixtures (the real list
  * needs `android/` and Gradle, which are not in git).
+ *
+ * S226n2: every component has a text. A license that lives only in a source
+ * header is the exact cut of it (`lines`, `sourceSha256`) at the version;
+ * googlesource (base64, stored decoded) and sourceforge are allowed hosts;
+ * libyuv is keyed by the LIBYUV_VERSION of the binary (1895) and dav1d by its
+ * `dav1d_version()` (1.4.2-15-g2355eeb); cpufeatures of the NDK is added.
  */
 import {createHash} from 'crypto';
 import fs from 'fs';
@@ -33,7 +39,14 @@ type Pkg = {
   nativeFrom?: string;
 };
 type List = {packages: Pkg[]; texts: Record<string, string>};
-type File = {url: string; file: string; sha256: string};
+type File = {
+  url: string;
+  file: string;
+  sha256: string;
+  lines?: [number, number];
+  sourceSha256?: string;
+  note?: string;
+};
 type Native = {
   name: string;
   version: string;
@@ -66,16 +79,23 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
     }
   });
 
-  it('has every file with the sha256 it lists, only raw GitHub URLs, and no file unlisted', () => {
+  it('has every file with the sha256 it lists, from the project at its version, and no file unlisted', () => {
     const listed = new Set<string>();
     for (const [key, e] of Object.entries(MANIFEST)) {
       for (const f of e.files) {
         listed.add(f.file);
         const bytes = fs.readFileSync(path.join(DIR, f.file));
         expect([key, f.file, sha256(bytes)]).toEqual([key, f.file, f.sha256]);
-        expect(f.url).toMatch(
-          /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/[^/]+\/.+/,
-        );
+        // Raw GitHub, or (S226n2) googlesource and sourceforge at a ref.
+        expect([key, f.url]).toEqual([
+          key,
+          expect.stringMatching(
+            /^https:\/\/(raw\.githubusercontent\.com\/[^/]+\/[^/]+\/[^/]+\/.+|(chromium|android)\.googlesource\.com\/.+\/\+\/[0-9a-f]{40}\/.+\?format=TEXT|sourceforge\.net\/p\/[^/]+\/code\/ci\/[^/]+\/tree\/.+\?format=raw)$/,
+          ),
+        ]);
+        // googlesource answers base64: the file is the DECODED bytes.
+        if (f.url.endsWith('?format=TEXT'))
+          expect([key, f.note]).toEqual([key, expect.stringMatching(/base64/)]);
         // Never the SPDX template (gap 12 of informe s225d).
         expect(f.url).not.toMatch(/spdx\/license-list-data/);
       }
@@ -84,9 +104,9 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
     expect(onDisk.sort()).toEqual([...listed].sort());
   });
 
-  it('keeps the choices of the task: libwebp with PATENTS, zstd under BSD, SQLite and the blocked hosts without text', () => {
+  it('keeps the choices of the task: libwebp with PATENTS, zstd under BSD', () => {
     const names = (k: string) =>
-      MANIFEST[k].files.map(f => manifestLabel(f.url));
+      MANIFEST[k].files.map(f => manifestLabel(f.url, f.lines));
     expect(names('libwebp@1.3.2')).toEqual([
       'COPYING (webmproject/libwebp v1.3.2)',
       'PATENTS (webmproject/libwebp v1.3.2)',
@@ -95,10 +115,72 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
     expect(names('zstd@1dbc2e09')).toEqual([
       'LICENSE (facebook/zstd 1dbc2e09)',
     ]);
+  });
+
+  it('S226n2: every component has a text; the header-only ones, the cut of their notice at the exact version', () => {
+    const names = (k: string) =>
+      MANIFEST[k].files.map(f => manifestLabel(f.url, f.lines));
+    for (const [k, e] of Object.entries(MANIFEST))
+      expect([k, e.files.length > 0]).toEqual([k, true]);
+    const H = 'facebook/hermes hermes-v250829098.0.16';
+    expect(names('dtoa@netlib-2016-01-18')).toEqual([
+      `dtoa.c, líneas 1-18 (${H})`,
+      `g_fmt.c, líneas 1-18 (${H})`,
+    ]);
+    expect(names('llvh-convertutf@c179d7b0')).toEqual([
+      `ConvertUTF.cpp, líneas 9-29 (${H})`,
+    ]);
+    expect(names('llvh-md5@c179d7b0')).toEqual([`MD5.cpp, líneas 1-38 (${H})`]);
+    expect(names('llvh-regex@c179d7b0')).toEqual([
+      `regcomp.c, líneas 1-36 (${H})`,
+    ]);
+    expect(names('llvh-regstrlcpy@c179d7b0')).toEqual([
+      `regstrlcpy.c, líneas 1-17 (${H})`,
+    ]);
+    expect(names('divsufsort@1dbc2e09')).toEqual([
+      'divsufsort.c, líneas 1-25 (facebook/zstd 1dbc2e09)',
+    ]);
+    expect(names('threadsafequeue@worklets-0.10.1')).toEqual([
+      'ThreadSafeQueue.h, líneas 10-14 (software-mansion/react-native-reanimated worklets-0.10.1)',
+    ]);
+    expect(names('sqlite@3.50.3')).toEqual([
+      'sqlite.h.in, líneas 1-10 (sqlite/sqlite version-3.50.3)',
+    ]);
     expect(MANIFEST['sqlite@3.50.3'].license).toBe('blessing');
-    for (const k of ['sqlite@3.50.3', 'libyuv@464c51a0', 'lss@ed31caa6']) {
-      expect([k, MANIFEST[k].files]).toEqual([k, []]);
-    }
+    expect(names('giflib@5.2.1')).toEqual([
+      'COPYING (giflib 5.2.1)',
+      'openbsd-reallocarray.c, líneas 1-4 (giflib 5.2.1)',
+    ]);
+    expect(names('lss@ed31caa6')).toEqual([
+      'LICENSE (linux-syscall-support ed31caa6)',
+    ]);
+  });
+
+  it('S226n2: libyuv is the 1895 of the binary, dav1d the 1.4.2-15-g2355eeb of the binary, and cpufeatures is listed', () => {
+    const names = (k: string) =>
+      MANIFEST[k].files.map(f => manifestLabel(f.url, f.lines));
+    expect(MANIFEST['libyuv@464c51a0']).toBeUndefined();
+    expect(names('libyuv@1895')).toEqual([
+      'LICENSE (libyuv/libyuv 679e851f)',
+      'PATENTS (libyuv/libyuv 679e851f)',
+    ]);
+    expect(MANIFEST['dav1d@1.4.3']).toBeUndefined();
+    expect(MANIFEST['dav1d-x86inc@1.4.3']).toBeUndefined();
+    expect(names('dav1d@1.4.2-15-g2355eeb')).toEqual([
+      'COPYING (videolan/dav1d 2355eeb8)',
+    ]);
+    expect(names('dav1d-x86inc@1.4.2-15-g2355eeb')).toEqual([
+      'x86inc.asm, líneas 1-22 (videolan/dav1d 2355eeb8)',
+    ]);
+    const cpu = MANIFEST['cpufeatures@ndk-r27b'];
+    expect(cpu.license).toBe('BSD-2-Clause AND Apache-2.0');
+    expect(cpu.in).toEqual(['libavif_android.so', 'libstatic-webp.so']);
+    expect(names('cpufeatures@ndk-r27b')).toEqual([
+      'cpu-features.c, líneas 1-27 (platform/ndk 0bc34bb2)',
+      'NOTICE (platform/ndk 0bc34bb2)',
+    ]);
+    // The zlib part (the Neon SIMD of the ARM builds) is in LICENSE.md.
+    expect(MANIFEST['libjpeg-turbo@2.1.5.1'].license).toMatch(/\bZlib\b/);
   });
 
   it('gives the generator one text per file, checked', () => {
@@ -115,7 +197,7 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
       const e = Object.values(MANIFEST).find(x => x.name === c.name)!;
       expect([c.name, c.texts.map(t => t.file)]).toEqual([
         c.name,
-        e.files.map(f => manifestLabel(f.url)),
+        e.files.map(f => manifestLabel(f.url, f.lines)),
       ]);
     }
   });
