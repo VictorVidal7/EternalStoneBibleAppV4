@@ -303,39 +303,46 @@ describe('Third-party licenses screen', () => {
   });
 
   it('says where the texts come from, in both languages (H4)', () => {
-    // S227 (Duet N B6, S227-E); S229 (Duet P M3, B1, B2, B4).
+    // S227 (Duet N B6, S227-E); S229 (Duet P M3, B1, B2, B3, B4; the wording
+    // of Duet S, reconciled with the agent's).
     // Two kinds of checks. The regexes pin the WORDING of each clause, in
     // both languages. The clauses marked «data» are also checked against the
-    // lists at the end. `files`, `otherProject`, `repackages` and `derives`
-    // pin only the wording: if those texts leave the lists, this stays green.
+    // lists at the end. `files`, `fonts`, `origin` and `title` pin only the
+    // wording: if those cases leave the lists, this stays green.
     const says = {
       es: {
-        // data: the C/C++ is in .so files, some of them of npm packages
-        // (sqlite in libexpo-sqlite.so), not only in Android libraries.
-        soFiles:
-          /el código C\/C\+\+ de terceros que va dentro de los archivos \.so de la app/,
+        // data: the C/C++ is compiled into the app (.so files), some of it
+        // with npm packages (sqlite in libexpo-sqlite.so), not only inside
+        // Android libraries.
+        compiled: /el código C\/C\+\+ compilado en ella/,
         // data: some Maven libraries take the license from their parent pom.
         parent: /la que declara cada componente \(o su paquete padre\)/,
         // The C/C++ licenses are read from its files, not declared.
         files: /en el código C\/C\+\+, la que indican sus archivos/,
-        // icu (mini_chromium), divsufsort (zstd), boost-context (hermes).
-        otherProject: /otro proyecto que trae la copia que se compila/,
-        // datastore-preferences-external-protobuf: the LICENSE of protobuf.
-        repackages: /reempaqueta/,
-        // threadsafequeue: the BSD-2 of cppblog, a deduced origin.
-        derives: /se deduce que deriva/,
+        // The icon fonts: copied by hand (7 of their texts name no origin),
+        // so they go BEFORE «En lo demás» and the clause about titles.
+        fonts: /Las fuentes de iconos se agregaron a mano/,
+        // The component's repository, or that of the code it comes from:
+        // icu (mini_chromium), divsufsort (zstd), boost-context (hermes),
+        // protobuf (repackaged by datastore); deduced: cppblog.
+        origin:
+          /el del componente, o el del código del que proviene o se deduce que proviene/,
+        // B3: a package's own text names no origin; the others do.
+        title: /Si el texto no es del paquete, su título dice de dónde sale/,
         // data: rows without their license text (a notice only, or nothing).
         noText:
-          /si un componente no trae el texto de su licencia, su fila lo indica/,
+          /Si a un componente le falta el texto de su licencia, su fila lo indica/,
       },
       en: {
-        soFiles: /the third-party C\/C\+\+ code inside the app’s \.so files/,
+        compiled: /the C\/C\+\+ code compiled into it/,
         parent: /the one each component \(or its parent package\) declares/,
         files: /for the C\/C\+\+ code, the one its files indicate/,
-        otherProject: /another project that carries the copy that is compiled/,
-        repackages: /repackages/,
-        derives: /is deduced to derive from/,
-        noText: /if a component lacks its license text, its row says so/,
+        fonts: /The icon fonts were added by hand/,
+        origin:
+          /the component’s own, or that of the code it comes from or is deduced to come from/,
+        title:
+          /If a text is not from the package, its title says where it comes from/,
+        noText: /If a component lacks its license text, its row says so/,
       },
     };
     const wrong = [
@@ -346,11 +353,18 @@ describe('Third-party licenses screen', () => {
       /dentro de ellas|inside them/,
       // AAR and JAR are not «native»: that word is for the C/C++.
       /bibliotecas nativas|native Android libraries/,
+      // B3: a package's own text does not say «del paquete».
+      /Cada texto dice de dónde viene|Each text says where it comes from/,
     ];
     // Every miss at once, so a revert shows all that falls, not the first.
     const misses: string[] = [];
     for (const lang of ['es', 'en'] as const) {
       const note = translations[lang].thirdPartyLicenses.scopeNote;
+      // data: the note quotes the label of a package without a license.
+      if (
+        !note.includes(translations[lang].thirdPartyLicenses.licenseUndeclared)
+      )
+        misses.push(`${lang} lacks licenseUndeclared`);
       // 121 texts are copies of Apache 2.0, others come from a repository.
       for (const [key, re] of Object.entries({
         ...says[lang],
@@ -370,7 +384,7 @@ describe('Third-party licenses screen', () => {
     const none = (p: (typeof list.packages)[number]) =>
       p.licenseTexts.length === 0 && p.noticeTexts.length === 0;
     expect({
-      // soFiles: every C/C++ component is inside .so files, and only those.
+      // compiled: every C/C++ component is inside .so files, and only those.
       soOnly:
         native.length > 0 &&
         native.every(
@@ -378,10 +392,12 @@ describe('Third-party licenses screen', () => {
             (p.nativeIn ?? []).length > 0 &&
             (p.nativeIn ?? []).every(f => /\.so$/.test(f)),
         ),
-      // soFiles: and some of those .so come from an npm package of the list.
+      // compiled: and some of those .so come from an npm package of the list.
       fromNpm: native.some(p => npmIds.has(p.nativeFrom ?? '')),
       // parent: a license taken from the parent package.
       parent: android.packages.some(p => p.licenseFrom),
+      // licenseUndeclared: an npm package that declares no license.
+      undeclared: list.packages.some(p => p.license === null),
       // noText: a notice but not the license text («solo aviso»)…
       noticeOnly: android.packages.some(
         p => p.licenseTexts.length === 0 && p.noticeTexts.length > 0,
@@ -393,6 +409,7 @@ describe('Third-party licenses screen', () => {
       soOnly: true,
       fromNpm: true,
       parent: true,
+      undeclared: true,
       noticeOnly: true,
       noneNpm: true,
       noneAndroid: true,
