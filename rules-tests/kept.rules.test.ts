@@ -1,0 +1,226 @@
+/**
+ * R9-136 — `kept` in `firestore.rules.draft`: a cap looks only at what a
+ * write CHANGES. With `{merge: true}` the rules see the merged doc, so a doc
+ * the cloud already holds over a cap (written under the live rules) carries
+ * that field into every push; without `kept`, not even its tombstone would
+ * pass, and the delete would never reach the other devices.
+ *
+ * For each capped field, and for the 64-field count: a doc over the cap
+ * (seeded past the rules) takes its tombstone, an edit of another field, a
+ * rewrite that keeps the value and one that brings it inside the cap; it
+ * does NOT take a longer value, nor another value of the same length. A
+ * create has no `kept`: over the cap it is denied. Each case asserts both
+ * rulesets (the live ones allow all of it).
+ *
+ * The caps are written here, not read from the draft: a cap changed by
+ * mistake makes these fall.
+ */
+import {
+  type RulesTestEnvironment,
+  assertFails,
+  assertSucceeds,
+} from '@firebase/rules-unit-testing';
+import {LIVE_RULES, NEW_RULES, rulesEnv, seed} from './harness';
+
+type Db = ReturnType<
+  ReturnType<RulesTestEnvironment['authenticatedContext']>['firestore']
+>;
+type Data = Record<string, unknown>;
+type Answer = 'allows' | 'denies';
+
+const UID = 'ana';
+const T = 1_765_000_000_000;
+
+const CLOSED = {live: 'allows', draft: 'denies'} as const;
+const BOTH_ALLOW = {live: 'allows', draft: 'allows'} as const;
+
+/** `strOk(d, k, n, top)` of the draft: field → cap in characters. */
+const CAPS = [
+  ['text', 100_000],
+  ['note', 200_000],
+  ['verseId', 500],
+  ['verseKey', 500],
+  ['bookName', 500],
+  ['book', 500],
+  ['category', 500],
+] as const;
+
+let live: RulesTestEnvironment;
+let draft: RulesTestEnvironment;
+let n = 0;
+const fresh = (): string => `users/${UID}/notes/k${++n}`;
+const asAna = (env: RulesTestEnvironment): Db =>
+  env.authenticatedContext(UID).firestore();
+
+beforeAll(async () => {
+  live = await rulesEnv('r-kept-live', {file: LIVE_RULES});
+  draft = await rulesEnv('r-kept-draft', {file: NEW_RULES});
+});
+afterAll(async () => {
+  await live.cleanup();
+  await draft.cleanup();
+});
+
+async function expectRules(
+  request: (db: Db) => Promise<unknown>,
+  answers: {live: Answer; draft: Answer},
+): Promise<void> {
+  for (const [name, env] of [
+    ['live', live],
+    ['draft', draft],
+  ] as const) {
+    const pending = request(asAna(env));
+    try {
+      if (answers[name] === 'allows') await assertSucceeds(pending);
+      else await assertFails(pending);
+    } catch (err) {
+      throw new Error(`${name} rules, expected it ${answers[name]}: ${err}`);
+    }
+  }
+}
+
+/** A doc as the app leaves it in the cloud, with `extra` over it. */
+const doc = (extra: Data, at = T): Data => ({
+  chapter: 3,
+  updatedAt: at,
+  deleted: false,
+  deletedAt: null,
+  ...extra,
+});
+
+/**
+ * `request` against a FRESH copy of `legacy` (seeded in both rulesets), so
+ * every case starts from the same cloud.
+ */
+async function overLegacy(
+  legacy: Data,
+  request: (p: string) => (db: Db) => Promise<unknown>,
+  answers: {live: Answer; draft: Answer},
+): Promise<void> {
+  const p = fresh();
+  await seed(live, {[p]: legacy});
+  await seed(draft, {[p]: legacy});
+  await expectRules(request(p), answers);
+}
+
+const merge = (data: Data) => (p: string) => (db: Db) =>
+  db.doc(p).set(data, {merge: true});
+const replace = (data: Data) => (p: string) => (db: Db) => db.doc(p).set(data);
+const create = (data: Data) => (db: Db) =>
+  db.doc(fresh()).set(data, {merge: true});
+
+/** What queueDelete sends with no copy (the intent path, the notes fold). */
+const BARE_TOMBSTONE = {updatedAt: T + 1, deleted: true, deletedAt: T + 1};
+
+/**
+ * The cases of one over-cap value: `over` (in the cloud), `longer`,
+ * `other` (same size, different), `inside` (within the cap).
+ */
+async function legacyCases(
+  k: string,
+  v: {over: unknown; longer: unknown; other: unknown; inside: unknown},
+): Promise<void> {
+  const legacy = doc({[k]: v.over});
+  await overLegacy(legacy, merge(BARE_TOMBSTONE), BOTH_ALLOW);
+  // queueDelete with the local copy: the same value.
+  await overLegacy(legacy, merge({...legacy, ...BARE_TOMBSTONE}), BOTH_ALLOW);
+  await overLegacy(legacy, merge({chapter: 4, updatedAt: T + 1}), BOTH_ALLOW);
+  // A set() without merge that keeps the value.
+  await overLegacy(legacy, replace({...legacy, updatedAt: T + 1}), BOTH_ALLOW);
+  await overLegacy(legacy, merge({[k]: v.longer, updatedAt: T + 1}), CLOSED);
+  await overLegacy(legacy, merge({[k]: v.other, updatedAt: T + 1}), CLOSED);
+  await overLegacy(
+    legacy,
+    merge({[k]: v.inside, updatedAt: T + 1}),
+    BOTH_ALLOW,
+  );
+}
+
+describe.each(CAPS.map(([k, cap]) => [k, cap]))(
+  '%s (cap %d characters)',
+  (k, cap) => {
+    it('create: at the cap and null pass; one over is denied (no `kept` on a create)', async () => {
+      await expectRules(create(doc({[k]: 'x'.repeat(cap)})), BOTH_ALLOW);
+      await expectRules(create(doc({[k]: null})), BOTH_ALLOW);
+      await expectRules(create(doc({[k]: 'x'.repeat(cap + 1)})), CLOSED);
+    });
+
+    it('a doc already over the cap: tombstone, other edits and shortening pass; growing or changing it does not', async () => {
+      await legacyCases(k, {
+        over: 'x'.repeat(cap + 10),
+        longer: 'x'.repeat(cap + 11),
+        other: 'y'.repeat(cap + 10),
+        inside: 'x'.repeat(cap),
+      });
+    });
+  },
+);
+
+describe('tags (200 elements, 40 000 characters among them)', () => {
+  it('create: null passes; 201 elements or 40 001 characters are denied', async () => {
+    await expectRules(create(doc({tags: null})), BOTH_ALLOW);
+    await expectRules(create(doc({tags: Array(201).fill('t')})), CLOSED);
+    await expectRules(create(doc({tags: ['x'.repeat(40_001)]})), CLOSED);
+  });
+
+  it('a doc already over the count', async () => {
+    await legacyCases('tags', {
+      over: Array(201).fill('t'),
+      longer: Array(202).fill('t'),
+      other: Array(201).fill('u'),
+      inside: Array(200).fill('t'),
+    });
+  });
+
+  it('a doc already over the characters (200 × 4 700)', async () => {
+    await legacyCases('tags', {
+      over: Array(200).fill('x'.repeat(4_700)),
+      longer: Array(200).fill('x'.repeat(4_701)),
+      other: Array(200).fill('y'.repeat(4_700)),
+      inside: ['corta'],
+    });
+  });
+});
+
+describe('the 64-field count', () => {
+  /** `count` fields in all, the app's own included. */
+  const wide = (count: number): Data => {
+    const base = doc({});
+    const rest = count - Object.keys(base).length;
+    return {
+      ...base,
+      ...Object.fromEntries(Array.from({length: rest}, (_, i) => [`f${i}`, i])),
+    };
+  };
+
+  it('create: 64 pass, 65 do not', async () => {
+    await expectRules(create(wide(64)), BOTH_ALLOW);
+    await expectRules(create(wide(65)), CLOSED);
+  });
+
+  it('a doc already over the count (70, with deleted/deletedAt): tombstone, edits, a narrower rewrite pass; a new field does not', async () => {
+    const legacy = wide(70);
+    expect(Object.keys(legacy)).toHaveLength(70);
+    await overLegacy(legacy, merge(BARE_TOMBSTONE), BOTH_ALLOW);
+    await overLegacy(legacy, merge({f0: 99, updatedAt: T + 1}), BOTH_ALLOW);
+    await overLegacy(
+      legacy,
+      replace({...legacy, updatedAt: T + 1}),
+      BOTH_ALLOW,
+    );
+    await overLegacy(legacy, replace(wide(64)), BOTH_ALLOW);
+    await overLegacy(legacy, merge({nuevo: 1, updatedAt: T + 1}), CLOSED);
+  });
+
+  // FINDING (S230, lane R): `d.size() <= resource.data.size()` counts the
+  // keys a tombstone ADDS. A doc over 64 fields that lacks `deleted` /
+  // `deletedAt` does not take its tombstone. Every doc the app pushes has
+  // both (writeEntity), so it takes a doc written from outside the app;
+  // pinned here so a change in the draft shows up.
+  it('a doc over the count WITHOUT deleted/deletedAt does not take its tombstone (pinned)', async () => {
+    const legacy = Object.fromEntries(
+      Array.from({length: 69}, (_, i) => [`f${i}`, i]),
+    );
+    await overLegacy({...legacy, updatedAt: T}, merge(BARE_TOMBSTONE), CLOSED);
+  });
+});
