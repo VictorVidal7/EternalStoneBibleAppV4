@@ -448,7 +448,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     `98b5d9a3`), `d99693af`. DEX 62,9 → 25,4 → 17,9 MB. Recorrido con R8 en el AVD: arranque A/B igualado (356 contra
     367 ms), lector, audio, pack, enlace, widget, sync con push, compra de prueba MX$17, licencias en release; 0
     errores. `R9-554` sigue EN PARTE (`➡️ LANZAMIENTO`). **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0».
-    En curso en Duet al cierre: D (lector), G (revisor del informe), H (103 npm sin texto).
+    Duet D, G y H devueltas e integradas (§8 del detalle): el 25 % de Play es por métrica; 82 de 103 npm con texto.
     Validate verde sobre `346649ca` (736 suites, 9288 pruebas).
     **Sigue la 226** (`_scratch/S226-PROMPT.md`: integrar D, G y H; las decisiones de §8).
 

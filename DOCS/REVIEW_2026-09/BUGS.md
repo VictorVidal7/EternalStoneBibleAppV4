@@ -14547,8 +14547,8 @@ false, textoDelVersiculo: false, categoriaCruda: true`) y `_scratch/S135-sondas-
     (BSD + Apache) mostraban solo la copia de Apache y que 25 módulos de Expo salían dos veces: arreglado por Duet
     (tarea F, `ef0934c7` a `cb22eecb`; Glide con su LICENSE de v5.0.5, verificado con `curl`), más robustez y
     pruebas que ven las reglas. JSON regenerado acá: `f6eee1fd` y `d99693af` (243 bibliotecas, 217 con texto).
-    **Sigue abierto:** 2 sin versión fijable (`datastore-preferences-external-protobuf` 1.1.7, `brotli dec` 0.1.2); los
-    103 paquetes npm sin texto, con `expo-router` y `@expo/ui` (Duet, tarea H, en curso); el C/C++ de los `.so`
+    **Sigue abierto:** 2 sin versión fijable (`datastore-preferences-external-protobuf` 1.1.7, `brotli dec` 0.1.2); 21
+    paquetes npm sin texto (Duet, tarea H: 82 de 103 con texto, verificados con `curl`); el C/C++ de los `.so`
     (Duet, tarea D, en curso); los textos de la pantalla que la B marcó (H4, H5, H6: Victor, §8); el `PATENTS` de
     Bolts (Victor). Detalle: `detail/S225-r8.md` §4 a §6.
 
