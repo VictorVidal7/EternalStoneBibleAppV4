@@ -175,8 +175,12 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
     expect(MANIFEST['dav1d@1.4.3']).toBeUndefined();
     expect(MANIFEST['dav1d-x86inc@1.4.3']).toBeUndefined();
     const cpu = entry('cpufeatures@ndk-r27');
-    // S227: Android.mk builds only cpu-features.c and .h, both under the
-    // BSD-2 of AOSP; the NOTICE was the one of the root of platform/ndk.
+    // S229 (M2 of Duet P): the only C source of the folder is cpu-features.c
+    // (with cpu-features.h); lines 1-27 of both are the same BSD-2 header of
+    // AOSP 2010. The folder also has its OWN NOTICE (Apache-2.0, byte for
+    // byte the one of the root), which the NDK packages as the module's
+    // notice; it is not shown: nothing under Apache is compiled (note of the
+    // manifest entry).
     expect(cpu.license).toBe('BSD-2-Clause');
     // Not libstatic-webp.so: its v7a binary carries no cpu-features (S226 ARM agent).
     expect(cpu.in).toEqual(['libavif_android.so']);

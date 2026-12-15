@@ -40,7 +40,7 @@
         "sha256": "4102cd5ae35cbdeb0638c350966185e028ea9da863859f70e231c3cb273118d1",
         "lines": [1, 27],
         "sourceSha256": "1b8a88eb7d3a5437d17e12475539398d3e1c5eef13d85941679841254af0a8f5",
-        "note": "googlesource ?format=TEXT responde en base64: se guarda decodificado (base64 -d); sha256 de lo decodificado"
+        "note": "googlesource ?format=TEXT responde en base64: se guarda decodificado (base64 -d); sha256 de lo decodificado. S229 (M2 de Duet P): la carpeta sources/android/cpufeatures/ de 9652d012 trae tambien un NOTICE propio (Apache-2.0, blob d6c09229, 577 bytes, igual byte a byte al de la raiz); el NDK lo empaqueta como aviso del modulo (PackageModule.default_notice_path, ndk/builds.py:378-379; CpuFeatures no define otro, ndk/checkbuild.py:1064-1067). No se muestra: el unico fuente C de la carpeta es cpu-features.c (con cpu-features.h), y los dos llevan la cabecera BSD-2 de AOSP 2010 que se recorta aqui."
       }
     ]
   },
