@@ -64,22 +64,6 @@
       }
     ]
   },
-  "dav1d-x86inc@1.4.2-15-g2355eeb": {
-    "name": "dav1d-x86inc",
-    "version": "1.4.2-15-g2355eeb",
-    "license": "ISC",
-    "in": ["libavif_android.so"],
-    "from": "org.aomedia.avif.android:avif 1.1.1.14d8e3c4",
-    "files": [
-      {
-        "url": "https://raw.githubusercontent.com/videolan/dav1d/2355eeb8f254a1c34dbb0241be5c70cdf6ed46d1/src/ext/x86/x86inc.asm",
-        "file": "videolan-dav1d-2355eeb8-src-ext-x86-x86inc.asm-L1-22.txt",
-        "sha256": "28e1d08c3aab06bb2a0bf15365261cf8b371fe1ba8c4427b351e57429dd80e06",
-        "lines": [1, 22],
-        "sourceSha256": "14d75eaebe68c92890f5f03ce6ebdf4b8b15f2ccf0a8061c2f8459715d960b26"
-      }
-    ]
-  },
   "dav1d@1.4.2-15-g2355eeb": {
     "name": "dav1d",
     "version": "1.4.2-15-g2355eeb",
@@ -91,6 +75,55 @@
         "url": "https://raw.githubusercontent.com/videolan/dav1d/2355eeb8f254a1c34dbb0241be5c70cdf6ed46d1/COPYING",
         "file": "videolan-dav1d-2355eeb8-COPYING.txt",
         "sha256": "b327887de263238deaa80c34cdd2ff3e0ba1d35db585ce14a37ce3e74ee389e9"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/videolan/dav1d/2355eeb8f254a1c34dbb0241be5c70cdf6ed46d1/src/arm/64/util.S",
+        "file": "videolan-dav1d-2355eeb8-src-arm-64-util.S-L2-4.txt",
+        "sha256": "57d8cfbbc17b5f84145ca1ec408f72aa8565506789930c5eff153f8abecee15d",
+        "lines": [2, 4],
+        "sourceSha256": "582acd8e2b74a1e824df3a72440058913ae9f60c759d1c02add8ade44dbea91d"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/videolan/dav1d/2355eeb8f254a1c34dbb0241be5c70cdf6ed46d1/src/arm/64/mc.S",
+        "file": "videolan-dav1d-2355eeb8-src-arm-64-mc.S-L2-4.txt",
+        "sha256": "7e65625950708bb46d650d4847762bdc890c2b02ad9d27b1558a6b3a830ee155",
+        "lines": [2, 4],
+        "sourceSha256": "b09295eaf1c8f5ec51f4bf6cc400d7703edc19f4799b6f6c32d873dde3755bfc"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/videolan/dav1d/2355eeb8f254a1c34dbb0241be5c70cdf6ed46d1/src/arm/64/itx.S",
+        "file": "videolan-dav1d-2355eeb8-src-arm-64-itx.S-L2-3.txt",
+        "sha256": "f376a5f85443e5fdccadf695641695b6c3fa6fed914d150ae51bfccdab634c49",
+        "lines": [2, 3],
+        "sourceSha256": "708f04b8911f167dcb0df96e232aad3efbe334d3b55122ef8163a1b91ca0bf67"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/videolan/dav1d/2355eeb8f254a1c34dbb0241be5c70cdf6ed46d1/src/arm/32/ipred.S",
+        "file": "videolan-dav1d-2355eeb8-src-arm-32-ipred.S-L2-4.txt",
+        "sha256": "64b447bd0050209d2797ba8afc878c254a51db3c0d426d5c80317a796f87eb1a",
+        "lines": [2, 4],
+        "sourceSha256": "b240ce0aa0872bd7392c424db88ce995a12efe969faff602925b7405d0095edd"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/videolan/dav1d/2355eeb8f254a1c34dbb0241be5c70cdf6ed46d1/src/arm/64/msac.S",
+        "file": "videolan-dav1d-2355eeb8-src-arm-64-msac.S-L2-3.txt",
+        "sha256": "57a1a4dd2245af42e45538768f68800166e850a5f054f60fd17df8bb84b6108f",
+        "lines": [2, 3],
+        "sourceSha256": "bf1f18880439a3a2f9ef5d0e6099c9b65b6d97952f14f41034d3890f0055c77e"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/videolan/dav1d/2355eeb8f254a1c34dbb0241be5c70cdf6ed46d1/src/arm/64/refmvs.S",
+        "file": "videolan-dav1d-2355eeb8-src-arm-64-refmvs.S-L2-3.txt",
+        "sha256": "ef7a44e93fbae3cd0b2acee3b84b13bf33ec9f0c068449faf3a534af1dc61db6",
+        "lines": [2, 3],
+        "sourceSha256": "13fd00a152f85890d14f73def3c2abb4ddf0e0760db98c817eabfa4d1cd9f9ac"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/videolan/dav1d/2355eeb8f254a1c34dbb0241be5c70cdf6ed46d1/src/arm/64/mc_dotprod.S",
+        "file": "videolan-dav1d-2355eeb8-src-arm-64-mc_dotprod.S-L2-5.txt",
+        "sha256": "aebcb6349afdc1e31d8b0d4ff50800bb51660d4fc96f568a3a1c62d73bcd2dac",
+        "lines": [2, 5],
+        "sourceSha256": "de2222ec5ed5fdfa1317ce9fbbad31402b77d0ede510d84aa389d4bfa8a0618f"
       }
     ]
   },
@@ -266,8 +299,18 @@
     "name": "libc++",
     "version": "d8003a45",
     "license": "Apache-2.0 WITH LLVM-exception AND (MIT OR NCSA)",
-    "in": ["libc++_shared.so"],
-    "from": "com.facebook.fbjni:fbjni 0.7.0 (NDK 27.1.12297006)",
+    "in": [
+      "libc++_shared.so",
+      "libanimation-decoder-gif.so",
+      "libgifimage.so",
+      "libnative-imagetranscoder.so",
+      "libstatic-webp.so",
+      "libzstd-kmp.so",
+      "libcrashlytics-common.so",
+      "libcrashlytics-handler.so",
+      "libcrashlytics.so"
+    ],
+    "from": "com.facebook.fbjni:fbjni 0.7.0 (NDK 27.1.12297006); com.github.penfeizhou.android.animation:gif 3.0.5 (static); com.facebook.fresco:animated-gif 3.6.0 (static); com.facebook.fresco:nativeimagetranscoder 3.6.0 (static); com.facebook.fresco:webpsupport 3.6.0 (static); com.squareup.zstd:zstd-kmp-android 0.4.0 (static); com.google.firebase:firebase-crashlytics-ndk 20.1.0 (static)",
     "files": [
       {
         "url": "https://raw.githubusercontent.com/llvm/llvm-project/d8003a456d14a3deb8054cdaa529ffbf02d9b262/libcxx/LICENSE.TXT",
@@ -292,6 +335,13 @@
         "url": "https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/2.1.5.1/README.ijg",
         "file": "libjpeg-turbo-libjpeg-turbo-2.1.5.1-README.ijg.txt",
         "sha256": "4b7b9f8c03bb8d60270dfd12684e70ab21e4abfd27e73905cd1a7c4cae6f5cdb"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/2.1.5.1/simd/arm/jccolor-neon.c",
+        "file": "libjpeg-turbo-libjpeg-turbo-2.1.5.1-simd-arm-jccolor-neon.c-L1-22.txt",
+        "sha256": "3a3f1c938c919ef38a07b84db1ca903e84d214f51688f0d48f4357600cf0eb2a",
+        "lines": [1, 22],
+        "sourceSha256": "e178e54696268011ad9ec809cc4ee59597b8ed46b6d6c9d516de94ec31acff50"
       }
     ]
   },

@@ -168,12 +168,6 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
     ]);
     expect(MANIFEST['dav1d@1.4.3']).toBeUndefined();
     expect(MANIFEST['dav1d-x86inc@1.4.3']).toBeUndefined();
-    expect(names('dav1d@1.4.2-15-g2355eeb')).toEqual([
-      'COPYING (videolan/dav1d 2355eeb8)',
-    ]);
-    expect(names('dav1d-x86inc@1.4.2-15-g2355eeb')).toEqual([
-      'src/ext/x86/x86inc.asm, líneas 1-22 (videolan/dav1d 2355eeb8)',
-    ]);
     const cpu = MANIFEST['cpufeatures@ndk-r27b'];
     expect(cpu.license).toBe('BSD-2-Clause AND Apache-2.0');
     expect(cpu.in).toEqual(['libavif_android.so', 'libstatic-webp.so']);
@@ -181,8 +175,47 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
       'sources/android/cpufeatures/cpu-features.c, líneas 1-27 (platform/ndk 0bc34bb2)',
       'sources/android/cpufeatures/NOTICE (platform/ndk 0bc34bb2)',
     ]);
-    // The zlib part (the Neon SIMD of the ARM builds) is in LICENSE.md.
+  });
+
+  it('S226n2: only what the ARM .so carry (the app ships armeabi-v7a and arm64-v8a)', () => {
+    const names = (k: string) =>
+      MANIFEST[k].files.map(f => manifestLabel(f.url, f.lines));
+    // x86inc.asm (ISC) is x86 only: out.
+    expect(Object.keys(MANIFEST).filter(k => /x86inc/.test(k))).toEqual([]);
+    // dav1d's ARM asm: the BSD-2 of COPYING with other copyright lines; the
+    // fewest files whose lines cover the 14 distinct ones of the 40 sources.
+    const D = '(videolan/dav1d 2355eeb8)';
+    expect(names('dav1d@1.4.2-15-g2355eeb')).toEqual([
+      `COPYING ${D}`,
+      `src/arm/64/util.S, líneas 2-4 ${D}`,
+      `src/arm/64/mc.S, líneas 2-4 ${D}`,
+      `src/arm/64/itx.S, líneas 2-3 ${D}`,
+      `src/arm/32/ipred.S, líneas 2-4 ${D}`,
+      `src/arm/64/msac.S, líneas 2-3 ${D}`,
+      `src/arm/64/refmvs.S, líneas 2-3 ${D}`,
+      `src/arm/64/mc_dotprod.S, líneas 2-5 ${D}`,
+    ]);
+    // libjpeg-turbo: LICENSE.md only links the zlib License of the Neon
+    // SIMD; its text comes from the header of a Neon source.
     expect(MANIFEST['libjpeg-turbo@2.1.5.1'].license).toMatch(/\bZlib\b/);
+    expect(names('libjpeg-turbo@2.1.5.1')).toEqual([
+      'LICENSE.md (libjpeg-turbo/libjpeg-turbo 2.1.5.1)',
+      'README.ijg (libjpeg-turbo/libjpeg-turbo 2.1.5.1)',
+      'simd/arm/jccolor-neon.c, líneas 1-22 (libjpeg-turbo/libjpeg-turbo 2.1.5.1)',
+    ]);
+    // libc++ also linked statically (no NEEDED libc++_shared.so; libc++abi
+    // inside; llvm-project d8003a45 in the .comment of each).
+    expect(MANIFEST['libc++@d8003a45'].in).toEqual([
+      'libc++_shared.so',
+      'libanimation-decoder-gif.so',
+      'libgifimage.so',
+      'libnative-imagetranscoder.so',
+      'libstatic-webp.so',
+      'libzstd-kmp.so',
+      'libcrashlytics-common.so',
+      'libcrashlytics-handler.so',
+      'libcrashlytics.so',
+    ]);
   });
 
   it('gives the generator one text per file, checked', () => {
