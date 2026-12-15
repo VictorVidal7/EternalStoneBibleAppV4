@@ -17,6 +17,11 @@
  *     queued entry (writeEntity / tombstoneEntity, :179-199, and the bare
  *     tombstone of an intent, :2980). Queued for favorites, notes,
  *     highlights, memoryCards; nothing queues reviewEvents any more.
+ *     Who queues: the screens and contexts (favoriteToRemote, noteToRemote,
+ *     highlightToRemote, cardToRemote), the initial bulk push
+ *     (SyncEngine.ts:7095-7128, `pullAllLocal` of the same builders plus
+ *     `deleted: false`), and a backup restore (BackupService.ts:1302-1389,
+ *     the same fields after its `coerce*`, and `{}` tombstones of the fold).
  *   SyncEngine.ts:5992-5997, :6020 reviewEvents cleanup: where updatedAt <
  *     cutoff, orderBy updatedAt asc, limit 200, get; delete of each doc.
  *   SyncEngine.ts:6907-6910       conflicts/{id}: set (no merge) of a

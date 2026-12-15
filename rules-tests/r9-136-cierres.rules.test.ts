@@ -8,7 +8,9 @@
  *                 the old rule);
  *   HOLE        — both allow: the draft does not close it (documented here,
  *                 so a stricter draft shows up as a failing test to update);
- *   was closed  — both deny already.
+ *   was closed  — both deny already;
+ *   both allow  — not a hole: the side of a cap that should pass, or what the
+ *                 app does.
  *
  * Rules do not limit how OFTEN: 20 000 small valid writes, or listing a
  * listed collection all day, pass both rulesets. That is App Check's, not
@@ -78,6 +80,7 @@ async function expectRules(
 const CLOSED = {live: 'allows', draft: 'denies'} as const;
 const HOLE = {live: 'allows', draft: 'allows'} as const;
 const WAS_CLOSED = {live: 'denies', draft: 'denies'} as const;
+const BOTH_ALLOW = HOLE;
 
 /** `n` fields, `f0`..`f{n-1}`, each `value`. */
 function fields(n: number, value: unknown): Record<string, unknown> {
@@ -164,9 +167,9 @@ describe('closed by the draft (the live rules allow it)', () => {
   it('the exact caps: text 100 000 / 100 001, note 200 000 / 200 001', async () => {
     const put = (data: object) => (env: RulesTestEnvironment) =>
       notes(asAna(env)).doc('n1').set(data, {merge: true});
-    await expectRules(put({...note, text: 'x'.repeat(100_000)}), HOLE);
+    await expectRules(put({...note, text: 'x'.repeat(100_000)}), BOTH_ALLOW);
     await expectRules(put({...note, text: 'x'.repeat(100_001)}), CLOSED);
-    await expectRules(put({...note, note: 'x'.repeat(200_000)}), HOLE);
+    await expectRules(put({...note, note: 'x'.repeat(200_000)}), BOTH_ALLOW);
     await expectRules(put({...note, note: 'x'.repeat(200_001)}), CLOSED);
   });
 
@@ -183,7 +186,7 @@ describe('closed by the draft (the live rules allow it)', () => {
   it('more than 64 fields (64 pass), also by a merge over a stored doc', async () => {
     await expectRules(
       env => notes(asAna(env)).doc('n64').set(fields(64, 1)),
-      HOLE,
+      BOTH_ALLOW,
     );
     await expectRules(
       env => notes(asAna(env)).doc('n65').set(fields(65, 1)),
@@ -207,7 +210,7 @@ describe('closed by the draft (the live rules allow it)', () => {
         asAna(env)
           .doc(`users/${UID}/favorites/f1`)
           .set({...note, tags: tags(200)}, {merge: true}),
-      HOLE,
+      BOTH_ALLOW,
     );
     await expectRules(
       env =>
@@ -224,7 +227,7 @@ describe('closed by the draft (the live rules allow it)', () => {
     await expectRules(env => ref(env).set({label: 'x'}), CLOSED);
     await both({[`users/${UID}/bookmarks/b1`]: {label: 'x'}});
     await expectRules(env => ref(env).set({label: 'y'}, {merge: true}), CLOSED);
-    await expectRules(env => ref(env).delete(), HOLE);
+    await expectRules(env => ref(env).delete(), BOTH_ALLOW);
   });
 
   it('memoryStats: a doc id other than summary; summary over 32 fields', async () => {
