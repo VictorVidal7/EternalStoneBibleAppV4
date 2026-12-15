@@ -69,6 +69,17 @@ const fonts = require('../src/data/iconFontLicenses.json') as {
  *  - fa-5-copyright.txt: name ID 0 of FontAwesome5_*.ttf.
  *  - fa-6.6.0-LICENSE.txt: https://raw.githubusercontent.com/FortAwesome/Font-Awesome/6.6.0/LICENSE.txt
  *  - OFL.txt: https://openfontlicense.org/documents/OFL.txt from line 7.
+ * S225 (downloaded on 2026-12-15, each at the version of its .ttf; the file
+ * name says from which repository and tag or commit, all under
+ * https://raw.githubusercontent.com/<owner>/<repo>/<ref>/<file>):
+ *  - ant-design/ant-design-icons 038764e4…: gitHead of @ant-design/icons-svg 4.4.2.
+ *  - outpunk/evil-icons 0ab46b9f…: gitHead of evil-icons 1.10.1.
+ *  - zurb/foundation-icon-fonts afed0035…: the repository has no license
+ *    file; the text is the header comment of foundation-icons.css (its first
+ *    five lines, byte for byte), the only place that names its license.
+ *  - google/material-design-icons f7bd4f25…: the commit react-native-vector-icons
+ *    downloaded MaterialIcons-Regular.ttf from (byte-identical); it is also
+ *    the Apache License 2.0 text that the Material Design Icons license names.
  */
 const SHA256: Record<string, string> = {
   'OFL.txt': 'fb755fa3280d1d215a20df2e64fe6a0f75f8208439b11671978214aae60d2997',
@@ -82,6 +93,28 @@ const SHA256: Record<string, string> = {
     'e779748dfe75e84f974df3c7bc07f842011a100159158b0f1f49b2f2a5a515cb',
   'fa-6.6.0-LICENSE.txt':
     '9b914eae88817d63b576eab5aafde7068c7a1abae125d7cdfb034f1da43a9afc',
+  'LICENSE (ant-design/ant-design-icons 038764e4)':
+    '5d367fb0a07340571542eb4ee8eb1add62d37b71bad6786a57c2e9a86bf76c70',
+  'LICENSE.txt (outpunk/evil-icons 0ab46b9f)':
+    '0b1eeb63a858bcbe125c97776711f85347e11661ea58ef3476a753726e18f2b7',
+  'LICENSE (feathericons/feather v4.29.2)':
+    '308028e93fcf84972523cdf6e616f73168546b4953895f516d01287f16fe7bee',
+  'LICENSE (kenangundogan/fontisto v3.0.4)':
+    '5a4e7aff65f0b7cb83c0f9b52a9f675a33fb57764e1ecd8f1a706bb4d9ecc6b0',
+  'foundation-icons.css, aviso (zurb/foundation-icon-fonts afed0035)':
+    '7600fbfff144ed35b866c783aa2496b7a8e9d85475cd130fe9d932ec9f8c4700',
+  'LICENSE (ionic-team/ionicons v8.0.8)':
+    'c89dabc60b2e4e1a04b33bd7010b5a56bb4725ffe8c00d793a5ae009fbbfebd8',
+  'LICENSE (Templarian/MaterialDesign-Webfont v7.4.47)':
+    '3bae6305bcaa6d10219b999f65c342034c2d40b1c0e8567fa08605e73ccba829',
+  'LICENSE (google/material-design-icons f7bd4f25)':
+    '58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd',
+  'LICENSE (primer/octicons v19.15.3)':
+    '3d8b9d9254e7aa7517ed5abc8df3a4bc230081a613e8e872fb6558e8759c9040',
+  'LICENSE.md (thesabbir/simple-line-icons 2.4.1)':
+    '976d947830960c57ad2b3c697dc4c835260876553356e257a3cb023620e4f457',
+  'LICENSE (samcollins/css-social-buttons v1.1.1)':
+    '317b844d63da54f5a3ee85cf72766e11ed3e51be935b484a19e93171c5f2da15',
 };
 
 /** Each font: its row's label, and its texts in the order shown. */
@@ -107,6 +140,66 @@ const EXPECTED = [
     files: ['fa-6.6.0-LICENSE.txt'],
   },
 ];
+
+/** S225: the eleven fonts added after those four, in the order of the JSON. */
+const S225 = (
+  [
+    [
+      'Ant Design Icons',
+      '4.4.2',
+      'MIT',
+      ['LICENSE (ant-design/ant-design-icons 038764e4)'],
+    ],
+    [
+      'Evil Icons',
+      '1.10.1',
+      'MIT',
+      ['LICENSE.txt (outpunk/evil-icons 0ab46b9f)'],
+    ],
+    ['Feather', '4.29.2', 'MIT', ['LICENSE (feathericons/feather v4.29.2)']],
+    ['Fontisto', '3.0.4', 'MIT', ['LICENSE (kenangundogan/fontisto v3.0.4)']],
+    [
+      'Foundation Icons',
+      '3.0',
+      'MIT',
+      ['foundation-icons.css, aviso (zurb/foundation-icon-fonts afed0035)'],
+    ],
+    ['Ionicons', '8.0.8', 'MIT', ['LICENSE (ionic-team/ionicons v8.0.8)']],
+    [
+      'Material Design Icons',
+      '7.4.47',
+      'Apache-2.0',
+      [
+        'LICENSE (Templarian/MaterialDesign-Webfont v7.4.47)',
+        'LICENSE (google/material-design-icons f7bd4f25)',
+      ],
+    ],
+    [
+      'Material Icons',
+      '1.017',
+      'Apache-2.0',
+      ['LICENSE (google/material-design-icons f7bd4f25)'],
+    ],
+    ['Octicons', '19.15.3', 'MIT', ['LICENSE (primer/octicons v19.15.3)']],
+    [
+      'Simple Line Icons',
+      '2.4.1',
+      'MIT',
+      ['LICENSE.md (thesabbir/simple-line-icons 2.4.1)'],
+    ],
+    [
+      'Zocial',
+      '1.1.1',
+      'MIT',
+      ['LICENSE (samcollins/css-social-buttons v1.1.1)'],
+    ],
+  ] as const
+).map(([name, version, license, files]) => ({
+  query: name,
+  label: `${name} ${version}, ${license}`,
+  title: `${name} ${version}`,
+  files: [...files],
+}));
 
 const tl = translations.es.thirdPartyLicenses;
 const Home = () => <Text>HOME</Text>;
@@ -134,7 +227,7 @@ const sha256 = (text: string) =>
 describe('R9-554 (fuentes) — Entypo+ y Font Awesome en «Licencias de terceros»', () => {
   it('the JSON holds each source text byte for byte', () => {
     expect(fonts.packages.map(p => p.licenseTexts.map(r => r.file))).toEqual(
-      EXPECTED.map(e => e.files),
+      [...EXPECTED, ...S225].map(e => e.files),
     );
     for (const p of fonts.packages) {
       for (const ref of p.licenseTexts) {
@@ -148,9 +241,11 @@ describe('R9-554 (fuentes) — Entypo+ y Font Awesome en «Licencias de terceros
     }
   });
 
-  it.each([
+  type Font = {label: string; title: string; files: string[]};
+  it.each<[string, Font[]]>([
     ['Entypo', EXPECTED.slice(0, 1)],
     ['Font Awesome', EXPECTED.slice(1)],
+    ...S225.map((e): [string, Font[]] => [e.query, [e]]),
   ])('finds «%s», opens each one and shows its texts', (query, fontsFound) => {
     for (const font of fontsFound) {
       renderApp();
