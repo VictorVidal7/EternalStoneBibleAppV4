@@ -183,24 +183,89 @@ describe('closed by the draft (the live rules allow it)', () => {
     );
   });
 
+  // Until 2d976f31 the payloads had no `updatedAt`: since then the draft
+  // denies that by `lwwOk` alone, so "64 pass" failed and "65 do not" passed
+  // for the wrong reason. A writer adds the clock for free: here it is one of
+  // the 64, and each deny has a passing twin one field shorter.
   it('more than 64 fields (64 pass), also by a merge over a stored doc', async () => {
     await expectRules(
-      env => notes(asAna(env)).doc('n64').set(fields(64, 1)),
+      env =>
+        notes(asAna(env))
+          .doc('n64')
+          .set({...fields(63, 1), updatedAt: NOW}),
       BOTH_ALLOW,
     );
     await expectRules(
-      env => notes(asAna(env)).doc('n65').set(fields(65, 1)),
+      env =>
+        notes(asAna(env))
+          .doc('n65')
+          .set({...fields(64, 1), updatedAt: NOW}),
       CLOSED,
     );
     // `request.resource.data` is the MERGED doc: 60 stored + 5 sent = 65.
-    await both({[`users/${UID}/notes/m`]: fields(60, 1)});
+    // The stored doc has no clock (it does not block: see lww.rules.test).
+    await both({
+      [`users/${UID}/notes/m`]: fields(60, 1),
+      [`users/${UID}/notes/m4`]: fields(60, 1),
+    });
+    await expectRules(
+      env =>
+        notes(asAna(env))
+          .doc('m4')
+          .set({g0: 1, g1: 1, g2: 1, updatedAt: NOW}, {merge: true}),
+      BOTH_ALLOW,
+    );
     await expectRules(
       env =>
         notes(asAna(env))
           .doc('m')
-          .set({g0: 1, g1: 1, g2: 1, g3: 1, g4: 1}, {merge: true}),
+          .set({g0: 1, g1: 1, g2: 1, g3: 1, updatedAt: NOW}, {merge: true}),
       CLOSED,
     );
+  });
+
+  // Until 2d976f31 this was a HOLE (200 × 4 700 characters, both allow):
+  // the count was the only cap on tags. The draft adds 40 000 characters
+  // among all of them. The emulator's message for this deny lists
+  // "evaluation error at L111:32" for 'create' and 'update' and then
+  // "false for 'create'": measured, the error entries show up on any deny
+  // whose evaluation reaches `resource` (here through `kept`, after the
+  // join), even `allow write: if resource != null` on a create; the verdict
+  // is the last entry. A join of 940 000 characters evaluates fine.
+  it('tags: near 1 MiB within the count (200 × 4 700 characters)', async () => {
+    await expectRules(
+      env =>
+        asAna(env)
+          .doc(`users/${UID}/favorites/f1`)
+          .set({...note, tags: Array(200).fill('x'.repeat(4_700))}),
+      CLOSED,
+    );
+  });
+
+  it('tags: 40 000 characters among all of them pass, 40 001 do not', async () => {
+    const put = (tags: string[]) => (env: RulesTestEnvironment) =>
+      asAna(env)
+        .doc(`users/${UID}/favorites/f1`)
+        .set({...note, tags}, {merge: true});
+    await expectRules(put(Array(200).fill('x'.repeat(200))), BOTH_ALLOW);
+    await expectRules(
+      put([...Array(199).fill('x'.repeat(200)), 'x'.repeat(201)]),
+      CLOSED,
+    );
+    // One tag alone is held to the same total.
+    await expectRules(put(['x'.repeat(40_000)]), BOTH_ALLOW);
+    await expectRules(put(['x'.repeat(40_001)]), CLOSED);
+  });
+
+  it('tags of another type: a string, a map inside (numbers join as text, and pass)', async () => {
+    const put = (tags: unknown) => (env: RulesTestEnvironment) =>
+      asAna(env)
+        .doc(`users/${UID}/favorites/f1`)
+        .set({...note, tags}, {merge: true});
+    await expectRules(put('x'.repeat(NEAR_MIB)), CLOSED);
+    // `join` of a map is an evaluation error: a deny.
+    await expectRules(put([{s: 'x'.repeat(NEAR_MIB)}]), CLOSED);
+    await expectRules(put([1, 2, 3]), BOTH_ALLOW);
   });
 
   it('tags: 200 pass, 201 do not', async () => {
@@ -248,6 +313,66 @@ describe('closed by the draft (the live rules allow it)', () => {
       CLOSED,
     );
   });
+
+  // Until 2d976f31 the first case was a HOLE ("only the first level is
+  // capped"): the draft now holds each nested version to the caps of an
+  // entity (`nestedOk`). What stays open is in the HOLES below.
+  it('conflicts: a capped field of each nested version, near 1 MiB; a version that is not a map', async () => {
+    const put = (data: object) => (env: RulesTestEnvironment) =>
+      asAna(env).doc(`users/${UID}/conflicts/c1`).set(data);
+    for (const k of ['localVersion', 'remoteVersion', 'resolvedValue']) {
+      await expectRules(
+        put({id: 'c1', [k]: {note: 'x'.repeat(NEAR_MIB)}}),
+        CLOSED,
+      );
+      // Its twin inside the cap passes.
+      await expectRules(put({id: 'c1', [k]: {note: 'corta'}}), BOTH_ALLOW);
+    }
+    await expectRules(
+      put({id: 'c1', localVersion: ['x'.repeat(NEAR_MIB)]}),
+      CLOSED,
+    );
+    // A version may be absent or null (`nestedOk`).
+    await expectRules(
+      put({id: 'c1', localVersion: {note: 'a'}, resolvedValue: null}),
+      BOTH_ALLOW,
+    );
+  });
+
+  // `top` is false for a nested version: `kept` (which compares with the
+  // first level of the cloud doc) does not apply to it. Seen only with a
+  // stored conflict that already holds, at its first level, the same
+  // over-cap value (or more fields than the nested version): a scene built
+  // past the rules, to pin the clause.
+  it('conflicts: `kept` and the field count of the cloud doc do not count for a nested version', async () => {
+    const big = 'x'.repeat(200_001);
+    const tags = Array(201).fill('t');
+    await both({
+      [`users/${UID}/conflicts/c1`]: {id: 'c1', note: big, tags},
+      [`users/${UID}/conflicts/c2`]: {id: 'c2', ...fields(70, 1)},
+    });
+    await expectRules(
+      env =>
+        asAna(env)
+          .doc(`users/${UID}/conflicts/c1`)
+          .set({id: 'c1', note: big, localVersion: {note: big}}),
+      CLOSED,
+    );
+    await expectRules(
+      env =>
+        asAna(env)
+          .doc(`users/${UID}/conflicts/c1`)
+          .set({id: 'c1', tags, localVersion: {tags}}),
+      CLOSED,
+    );
+    await expectRules(
+      env =>
+        asAna(env)
+          .doc(`users/${UID}/conflicts/c2`)
+          .set({id: 'c2', localVersion: fields(65, 1)}),
+      CLOSED,
+    );
+  });
 });
 
 /**
@@ -266,12 +391,15 @@ describe('NOT closed by the draft (both allow)', () => {
     );
   });
 
-  it('HOLE: near 1 MiB in 64 fields not listed (each 14 000 characters)', async () => {
+  // Until 2d976f31: 64 fields of 14 000, no `updatedAt` (denied now by
+  // `lwwOk` alone, not by a cap). With the clock as the 64th field, 63 of
+  // 15 000 characters: still a hole.
+  it('HOLE: near 1 MiB in 63 fields not listed (each 15 000 characters) + the clock', async () => {
     await expectRules(
       env =>
         notes(asAna(env))
           .doc('n1')
-          .set(fields(64, 'x'.repeat(14_000))),
+          .set({...fields(63, 'x'.repeat(15_000)), updatedAt: NOW}),
       HOLE,
     );
   });
@@ -289,16 +417,6 @@ describe('NOT closed by the draft (both allow)', () => {
         notes(asAna(env))
           .doc('n2')
           .set({...note, lista: ['x'.repeat(NEAR_MIB)]}),
-      HOLE,
-    );
-  });
-
-  it('HOLE: tags within the count, each one long (200 × 4 700 characters)', async () => {
-    await expectRules(
-      env =>
-        asAna(env)
-          .doc(`users/${UID}/favorites/f1`)
-          .set({...note, tags: Array(200).fill('x'.repeat(4_700))}),
       HOLE,
     );
   });
@@ -328,12 +446,22 @@ describe('NOT closed by the draft (both allow)', () => {
     );
   });
 
-  it('HOLE: conflicts near 1 MiB nested (the draft says so: only the first level is capped)', async () => {
+  // Until 2d976f31 the HOLE was a capped field nested (`localVersion.note`):
+  // closed now (see "conflicts: a capped field of each nested version").
+  // What stays open: a field NOT listed, nested or at the first level.
+  it('HOLE: conflicts near 1 MiB in a field not listed, nested or not', async () => {
     await expectRules(
       env =>
         asAna(env)
           .doc(`users/${UID}/conflicts/c1`)
-          .set({id: 'c1', localVersion: {note: 'x'.repeat(NEAR_MIB)}}),
+          .set({id: 'c1', localVersion: {junk: 'x'.repeat(NEAR_MIB)}}),
+      HOLE,
+    );
+    await expectRules(
+      env =>
+        asAna(env)
+          .doc(`users/${UID}/conflicts/c2`)
+          .set({id: 'c2', junk: 'x'.repeat(NEAR_MIB)}),
       HOLE,
     );
   });
