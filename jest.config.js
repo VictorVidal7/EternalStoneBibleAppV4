@@ -33,7 +33,13 @@ module.exports = {
   // worktrees under .claude/ carry stale copies of these very test files and
   // duplicate manual mocks, which otherwise break the suite with haste-map
   // collisions. This keeps the gate robust even if a worktree is left behind.
-  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/.claude/'],
+  // rules-tests/ needs the Firestore emulator: `npm run test:rules`
+  // (jest.rules.config.js).
+  testPathIgnorePatterns: [
+    '/node_modules/',
+    '<rootDir>/.claude/',
+    '<rootDir>/rules-tests/',
+  ],
   modulePathIgnorePatterns: ['<rootDir>/.claude/'],
   transformIgnorePatterns: [
     'node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@unimodules/.*|unimodules|sentry-expo|native-base|react-native-svg|@sentry/.*|@shopify/flash-list|standard-navigation)',
