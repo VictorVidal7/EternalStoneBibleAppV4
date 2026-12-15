@@ -4137,6 +4137,9 @@ export const translations = {
         'Solo aviso: el paquete instalado trae un aviso, que se muestra abajo, pero no el texto de su propia licencia.',
       noticeHeading: 'Aviso',
       openHint: 'Muestra el texto de la licencia',
+      licenseFrom: 'Licencia declarada en {{from}}',
+      termsLabel: 'Condiciones de la licencia:',
+      openLinkHint: 'Abre la página en el navegador',
     },
 
     // Settings Screen
@@ -10846,6 +10849,9 @@ export const translations = {
         'Notice only: the installed package includes a notice, shown below, but not the text of its own license.',
       noticeHeading: 'Notice',
       openHint: 'Shows the license text',
+      licenseFrom: 'License declared in {{from}}',
+      termsLabel: 'License terms:',
+      openLinkHint: 'Opens the page in the browser',
     },
 
     // Settings Screen

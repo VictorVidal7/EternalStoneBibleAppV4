@@ -23,7 +23,9 @@
  * `scripts/build-android-licenses.js` from the classpath Gradle resolved,
  * the poms and the .aar/.jar files). Names are `group:artifact`. Google's
  * SDKs carry their own terms (named, no text) and, as notices, the licenses
- * of the components they bundle.
+ * of the components they bundle. The detail shows the pom's license URL
+ * (a link only when it is `https:`) and, when a parent pom declared the
+ * license, which one (`licenseFrom`).
  *
  * Two steps in one route: the searchable list, and one package's texts.
  * Android back (useBackHandlerStep) and the header arrow close the texts
@@ -35,6 +37,7 @@ import {useCallback, useMemo, useState} from 'react';
 import {
   View,
   FlatList,
+  Linking,
   ScrollView,
   TextInput,
   TouchableOpacity,
@@ -63,6 +66,10 @@ type ThirdPartyPackage = {
   license: string | null;
   licenseTexts: TextRef[];
   noticeTexts: TextRef[];
+  /** The pom's <url>s, space-separated (Android only). */
+  licenseUrl?: string | null;
+  /** The parent pom that declared the license, when not the package's own. */
+  licenseFrom?: string | null;
 };
 type LicenseList = {
   packages: ThirdPartyPackage[];
@@ -95,6 +102,15 @@ const textKind = (p: ThirdPartyPackage): TextKind => {
   if (p.licenseTexts.length > 0) return 'license';
   return p.noticeTexts.length > 0 ? 'notice' : 'none';
 };
+
+/**
+ * The license's URLs (H6). `licenseUrl` joins a pom's <url>s with spaces
+ * (Glide declares two). Only `https:` ones become links that open the
+ * browser; any other (`http:`) is shown as plain text.
+ */
+const licenseUrls = (p: ThirdPartyPackage) =>
+  (p.licenseUrl ?? '').split(/\s+/).filter(u => u.length > 0);
+const isLink = (url: string) => /^https:\/\/\S+$/i.test(url);
 
 /** Name and version; the name alone when there is no version (Entypo+). */
 const nameVersion = (p: ThirdPartyPackage) =>
@@ -159,6 +175,60 @@ export default function ThirdPartyLicensesScreen() {
     const kind = textKind(p);
     if (kind === 'license') return null;
     return kind === 'notice' ? tl.noticeOnly : tl.noText;
+  };
+
+  /** Where the license was declared and where its terms can be read (H6). */
+  const renderSource = (p: ThirdPartyPackage) => {
+    const urls = licenseUrls(p);
+    if (!p.licenseFrom && urls.length === 0) return null;
+    return (
+      <View style={styles.source}>
+        {p.licenseFrom ? (
+          <AppText
+            scaleRole="compact"
+            style={[styles.sourceLine, {color: colors.textSecondary}]}>
+            {tl.licenseFrom.replace('{{from}}', p.licenseFrom)}
+          </AppText>
+        ) : null}
+        {urls.length > 0 ? (
+          <AppText
+            scaleRole="compact"
+            style={[styles.sourceLine, {color: colors.textSecondary}]}>
+            {tl.termsLabel}
+          </AppText>
+        ) : null}
+        {urls.map(url =>
+          isLink(url) ? (
+            <TouchableOpacity
+              key={url}
+              onPress={() => {
+                Linking.openURL(url).catch(() => undefined);
+              }}
+              accessibilityRole="link"
+              accessibilityLabel={`${tl.termsLabel} ${url}`}
+              accessibilityHint={tl.openLinkHint}>
+              <AppText
+                scaleRole="compact"
+                style={[
+                  styles.sourceUrl,
+                  styles.link,
+                  {color: colors.primary},
+                ]}>
+                {url}
+              </AppText>
+            </TouchableOpacity>
+          ) : (
+            <AppText
+              key={url}
+              scaleRole="compact"
+              selectable
+              style={[styles.sourceUrl, {color: colors.text}]}>
+              {url}
+            </AppText>
+          ),
+        )}
+      </View>
+    );
   };
 
   const renderTexts = (p: ThirdPartyPackage) => {
@@ -247,6 +317,7 @@ export default function ThirdPartyLicensesScreen() {
             <AppText style={[styles.detailLicense, {color: colors.text}]}>
               {licenseLabel(selected)}
             </AppText>
+            {renderSource(selected)}
             {renderTexts(selected)}
           </ScrollView>
         ) : (
@@ -392,6 +463,10 @@ const styles = StyleSheet.create({
   rowName: {fontSize: fontSizes.base, fontWeight: '600'},
   rowMeta: {fontSize: fontSizes.sm, marginTop: 2},
   detailLicense: {fontSize: fontSizes.lg, fontWeight: '700'},
+  source: {gap: spacing.xs},
+  sourceLine: {fontSize: fontSizes.sm},
+  sourceUrl: {fontSize: fontSizes.sm, paddingVertical: 2},
+  link: {textDecorationLine: 'underline'},
   noText: {fontSize: fontSizes.base, lineHeight: 22},
   textBlock: {
     padding: spacing.md,

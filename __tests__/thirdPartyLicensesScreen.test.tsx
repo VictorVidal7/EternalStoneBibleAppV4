@@ -10,7 +10,7 @@
  * no text in the package as such, and close the text with Android back
  * before leaving the screen.
  */
-import {Text, BackHandler} from 'react-native';
+import {Text, BackHandler, Linking} from 'react-native';
 import {Stack, router} from 'expo-router';
 import {
   renderRouter,
@@ -63,7 +63,10 @@ const fonts = require('../src/data/iconFontLicenses.json') as {
   packages: unknown[];
 };
 const android = require('../src/data/androidLicenses.json') as {
-  packages: (typeof list.packages)[number][];
+  packages: ((typeof list.packages)[number] & {
+    licenseUrl?: string;
+    licenseFrom?: string;
+  })[];
   texts: Record<string, string>;
 };
 
@@ -202,6 +205,63 @@ describe('Third-party licenses screen', () => {
     );
     expect(screen.getByText(tl.noTextDetail)).toBeTruthy();
     expect(screen.queryByText(tl.noticeOnlyDetail)).toBeNull();
+  });
+
+  // H6 (revisión B): `licenseUrl` and `licenseFrom` were in the JSON and
+  // nowhere on screen, so Google's and Amazon's own terms were named but
+  // could not be read. The detail now shows the URL (a link that opens the
+  // browser only for `https:`) and the pom that declared the license.
+  it('shows the license URL as a link (https only) and where it was declared', () => {
+    const openSpy = jest
+      .spyOn(Linking, 'openURL')
+      .mockImplementation(async () => true);
+    try {
+      const terms = android.packages.find(
+        p => p.name === 'com.amazon.device:amazon-appstore-sdk',
+      )!;
+      expect(terms.licenseUrl).toMatch(/^https:/);
+      renderApp();
+      search(terms.name);
+      fireEvent.press(
+        screen.getByLabelText(
+          `${terms.name} ${terms.version}, ${terms.license}, ${tl.noText}`,
+        ),
+      );
+      expect(screen.getByText(tl.termsLabel)).toBeTruthy();
+      fireEvent.press(
+        screen.getByLabelText(`${tl.termsLabel} ${terms.licenseUrl}`),
+      );
+      expect(openSpy).toHaveBeenCalledWith(terms.licenseUrl);
+      act(() => {
+        pressAndroidBack(backSpy);
+      });
+
+      // An `http:` URL is text, not a link; a parent pom is named.
+      const guava = android.packages.find(
+        p => p.name === 'com.google.guava:guava',
+      )!;
+      expect(guava.licenseUrl).toMatch(/^http:/);
+      expect(guava.licenseFrom).toBeTruthy();
+      search(guava.name);
+      fireEvent.press(
+        screen.getByLabelText(
+          `${guava.name} ${guava.version}, ${guava.license}`,
+        ),
+      );
+      expect(screen.getByText(guava.licenseUrl!)).toBeTruthy();
+      expect(
+        screen.queryByLabelText(`${tl.termsLabel} ${guava.licenseUrl}`),
+      ).toBeNull();
+      fireEvent.press(screen.getByText(guava.licenseUrl!));
+      expect(openSpy).toHaveBeenCalledTimes(1);
+      expect(
+        screen.getByText(
+          tl.licenseFrom.replace('{{from}}', guava.licenseFrom!),
+        ),
+      ).toBeTruthy();
+    } finally {
+      openSpy.mockRestore();
+    }
   });
 
   it('says so when nothing matches', () => {
