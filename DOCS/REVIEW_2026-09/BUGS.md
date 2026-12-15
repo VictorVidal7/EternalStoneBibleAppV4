@@ -14536,6 +14536,21 @@ false, textoDelVersiculo: false, categoriaCruda: true`) y `_scratch/S135-sondas-
     abierto (solo el nombre; los avisos de sus componentes, sí); 11 fuentes de iconos sin texto; el código C/C++ que
     trae React Native dentro de sus `.so` no está cubierto por la lista de Maven. (El mensaje de `e0d04ffe` dice «43
     sin archivo; 22 SDK»: mal contado; lo bueno es esto, medido en el JSON.)
+  - **✅ ARREGLADO EN PARTE en la sesión 225** (rama `fix/s225-r8`; decisiones de Victor (a), (b) y (c) de la 225);
+    **la entrada sigue abierta (`➡️ LANZAMIENTO`).** (b) `6a76ba7c`: el subtítulo dice «Licencias y avisos» /
+    «Licenses and notices» (24 filas no son de código abierto). (a) autor Claude Duet, `e2c15b61`: la regla 4 del
+    generador (manifiesto `scripts/android-license-texts/MANIFEST.json`: misma versión + sha256 o falla) con el
+    LICENSE del repo en el tag o commit exacto de 39 de las 41 (Fresco, React Native, Hermes, Yoga, RevenueCat…). (c)
+    `7e3db8f8`: las 11 fuentes de iconos que faltaban, con su versión fijada por el blob de git de cada `.ttf`. Los
+    textos, re-bajados acá con `curl` (HTTP 200, el sha256 del manifiesto) y coincidentes con un agente independiente.
+    La revisión de `e0d04ffe` (Duet, tarea B; H2 y H7 re-verificados en el JSON) encontró que las 6 de Glide
+    (BSD + Apache) mostraban solo la copia de Apache y que 25 módulos de Expo salían dos veces: arreglado por Duet
+    (tarea F, `ef0934c7` a `cb22eecb`; Glide con su LICENSE de v5.0.5, verificado con `curl`), más robustez y
+    pruebas que ven las reglas. JSON regenerado acá: `f6eee1fd` y `d99693af` (243 bibliotecas, 217 con texto).
+    **Sigue abierto:** 2 sin versión fijable (`datastore-preferences-external-protobuf` 1.1.7, `brotli dec` 0.1.2); los
+    103 paquetes npm sin texto, con `expo-router` y `@expo/ui` (Duet, tarea H, en curso); el C/C++ de los `.so`
+    (Duet, tarea D, en curso); los textos de la pantalla que la B marcó (H4, H5, H6: Victor, §8); el `PATENTS` de
+    Bolts (Victor). Detalle: `detail/S225-r8.md` §4 a §6.
 
 - **`R9-555` (S136, de paso desde `B10` para `B9` / fuentes de íconos — P3) — 🐛 el AAB lleva las 19 familias de
   `@expo/vector-icons` y la app usa dos: 2,4 MB de fuentes que nunca se dibujan.** MEDIDO en el AAB de vc74.

@@ -22,3 +22,14 @@ toda pérdida de datos y lo de camino común (P2 o más). Nada de esto bloquea e
   Duet, por lectura; como en la base).
 - Prueba: `s221-r9-884-lector-pinta-guardado.test.tsx`, el caso de +5 ms depende del reloj real y a veces cae en la
   corrida grande (Duet: 4 de 7 corridas en la base; sola pasa siempre).
+
+## De la sesión 225
+
+- Arreglados por Claude Duet (tarea E; `e75c7e8f`, `62921753`, `18e8ebb7`, `98b5d9a3`): las cuatro de la llegada de
+  arriba (el audio y `arrivalDismissedRef`, el mismo `?verse` dos veces, solo `?strongs`, quitar `?verse`).
+- Widget: el rótulo «VERSO DEL DÍA» salía en español con el teléfono en inglés (visto en el AVD); arreglado por Duet
+  (tarea C, `052afc30`), medido en el AVD.
+- Privacidad: en release, react-native-firebase escribe en logcat el perfil del usuario (correo, foto, uid) con
+  `D Auth: addAuthStateListener:eventBody` (medido en el AVD; desde Android 4.1 otras apps no leen el logcat).
+- Build: `npx expo prebuild` SIN `--clean` igual vacía `android/`; con un daemon de Gradle vivo falla a medio borrar
+  (`EBUSY`). Receta en `RECETAS.md` (Emulador).

@@ -440,6 +440,17 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     En `main` con el OK de Victor: `fc41fd53` (ff, push), CI verde (run 48723816570, 365 + 365 suites); rama borrada.
     **Sigue la 225** (`_scratch/S225-PROMPT.md`; con Claude Duet en paralelo: §1b del prompt).
 
+36. ~~**La 225: R8 encendido y el recorrido completo**~~ Hecha (`detail/S225-r8.md`; 2026-12-14): Opus `high`, Fable
+    de asesor; 4 agentes (riesgos de R8, dinero con R8 en Fable, scripts de medida, URLs de licencias) y Claude Duet
+    con ocho tareas (A a H; Victor las cargó a mano: Chrome no abre `claude.ai/duet`). Rama `fix/s225-r8`:
+    `6a76ba7c` (subtítulo), `db980aab` (R8 en `app.json`), A (`e2c15b61`, `7e3db8f8`), `f6eee1fd`, F (`ef0934c7`
+    a `cb22eecb`), C (`acf96190` R8 optimizado por plugin, `052afc30` rótulo del widget), E (`e75c7e8f` a
+    `98b5d9a3`), `d99693af`. DEX 62,9 → 25,4 → 17,9 MB. Recorrido con R8 en el AVD: arranque A/B igualado (356 contra
+    367 ms), lector, audio, pack, enlace, widget, sync con push, compra de prueba MX$17, licencias en release; 0
+    errores. `R9-554` sigue EN PARTE (`➡️ LANZAMIENTO`). **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0».
+    En curso en Duet al cierre: D (lector), G (revisor del informe), H (103 npm sin texto).
+    **Sigue la 226** (`_scratch/S226-PROMPT.md`: integrar D, G y H; las decisiones de §8).
+
 Lo de abajo es el registro de antes.
 
 **Qué queda:** `node DOCS/REVIEW_2026-09/tools/validar-estado.cjs.txt`. Al cierre de la 142: 274 abiertos de 573
@@ -908,6 +919,15 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Decidido por Victor en la 225** (en el chat de la 225, 2026-12-14; AskUserQuestion). Manda sobre `BUGS.md`.
+  1. **`R9-554` (a)** («Sí, bajarlos (Recommended)»): el LICENSE de su repo en la versión exacta, byte a byte con
+     sha256; Duet busca las URLs y el principal los re-baja con `curl`.
+  2. **`R9-554` (b)** («Licencias y avisos» (Recommended)): el subtítulo de la pantalla, en los dos idiomas.
+  3. **`R9-554` (c)** («Sí, en la misma tarea (Recommended)»): las 11 fuentes de iconos.
+  4. **La compra de prueba con R8** («Sí, compra de prueba»): una, en el AVD con la cuenta de prueba.
+  5. **Duet extra** (multiselección): C/C++ de los `.so`, el plugin «optimize», el rótulo del widget, revisar lo de
+     hoy, y «Si hay más, de una vez por favor, consultar con advisor».
 
 - **Decidido por Victor en la 224** (en el chat de la 224, 2026-12-10; AskUserQuestion). Manda sobre `BUGS.md`.
   1. **El merge de la 223** («Merge + push ahora (Recommended)»): `main` = `969c6979`, CI verde (run 48717122574,
@@ -2225,6 +2245,23 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **De la 225** (ver `detail/S225-r8.md` §7).
+  - **Para Victor:** el merge y el push de `fix/s225-r8`. Producción: `app.json` (R8 y el plugin optimize),
+    `plugins/` (`with-r8-optimize.js` nuevo; `with-verse-widget.js` en dos idiomas), el lector
+    (`app/(tabs)/verse/[book]/[chapter].tsx`, 4 arreglos de Duet), `translations.ts` (el subtítulo), los datos de
+    licencias y su generador. Sync y dinero sin cambios de código.
+  - **Reembolsar la compra de prueba** (MX$17, cuenta de prueba) en Play Console.
+  - **Optimize**: ¿se queda en el merge (`acf96190`) o espera el recorrido con dinero (pide el reembolso o el OK para
+    una donación de prueba)?
+  - **`shrinkResources`**: −324 KB, sin roturas vistas: ¿se enciende?
+  - **El mapeo a Crashlytics** en cada build con R8: ¿se deja?
+  - **Pantalla de licencias** (Duet B: H4, H5, H6): la `scopeNote` dice «el texto que trae» y 121 son copias de
+    Apache 2.0; los SDK de Google con avisos dicen «sin texto en el paquete»; `licenseUrl` no se muestra.
+  - **Bolts `PATENTS`**, y **dos reglas `-keep`** propuestas (constructores que llama C++, hoy inalcanzables).
+  - **Decidido por el autor (reversible):** la F sacó `expo-router` y `@expo/ui` del manifiesto de Android (quedan sin
+    texto en la lista JS hasta la tarea H). La E cambió el caso «medido» de `s221-r9-928` a «vuelve». El rótulo del
+    widget en inglés: «VERSE OF THE DAY».
 
 - **De la 224** (ver `detail/S224-gradle.md`). **CONTESTADO en la 224:** el merge (`fc41fd53`, CI verde).
   - ~~**Para Victor:** el merge y el push de `fix/s224-gradle`.~~ Producción: `app/features/third-party-licenses.tsx`

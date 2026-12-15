@@ -43,6 +43,12 @@ APK debug en un AVD, nunca el teléfono de Victor; no más de 2 emuladores. Ayud
 ojo; rutas con `eternalbible://`; el estado real se lee del disco (`leer`); un toast, con `burst` antes del toque.
 La receta larga: la memoria `reference_essb-device-testing-and-automation`.
 
+Prebuild (225): `npx expo prebuild --platform android --no-install` vacía `android/` aunque no lleve
+`--clean`. Antes: `./gradlew --stop` (un daemon vivo deja `android/` a medio borrar con `EBUSY`), una copia sin
+carpetas de build (`tar --exclude=...`), y después restaurar `app/debug.keystore` y `debug.keystore.plantilla` y
+comparar con `diff -r`. Builds de release locales con `-x uploadCrashlyticsMappingFileRelease` (si no, suben el mapeo
+a Crashlytics). Medidas: `_scratch/S225-medir.sh.txt` (`frio` iguala el dexopt; `mem`, `gfx`, `log-start`/`log-check`).
+
 ## Publicar
 
 Desde la 191: nada con los plazos de `R9-620` sin desplegar antes `vercel/gift-code-redeem` (§7, autorización durable) y mirar la hoja
