@@ -2296,6 +2296,9 @@ export default function VerseReadingScreen() {
       arrivalFocusVerse !== null &&
       audioState.currentVerseIndex !== prevAudioVerseIndexRef.current
     ) {
+      // R9-929 — as a drag does: a reload of this route (a version change)
+      // then leaves the arrival alone.
+      arrivalDismissedRef.current = true;
       setArrivalFocusVerse(null);
     }
     prevAudioVerseIndexRef.current = audioState.currentVerseIndex;
