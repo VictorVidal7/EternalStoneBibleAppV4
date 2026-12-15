@@ -43,10 +43,20 @@ function emulator(): {host: string; port: number} {
  * apart from every other environment of the run: lowercase letters, digits
  * and dashes.
  */
+// The emulator keeps one ruleset per project id, and the id comes from the
+// name alone: a second environment with the same name would replace the rules
+// of the first without a word, and a test "against the live rules" would run
+// against the other ones (Duet D1-5).
+const usedNames = new Set<string>();
+
 export async function rulesEnv(
   name: string,
   rules: {file: string} | {text: string},
 ): Promise<RulesTestEnvironment> {
+  if (usedNames.has(name)) {
+    throw new Error('rulesEnv: name already used in this file: ' + name);
+  }
+  usedNames.add(name);
   const text =
     'text' in rules
       ? rules.text

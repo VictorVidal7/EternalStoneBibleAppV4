@@ -112,10 +112,12 @@ async function main() {
   const stop = () => {
     if (!exited) emulator.kill();
   };
-  process.once('SIGINT', () => {
-    stop();
-    process.exit(130);
-  });
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.once(signal, () => {
+      stop();
+      process.exit(130);
+    });
+  }
 
   try {
     const deadline = Date.now() + 60000;
