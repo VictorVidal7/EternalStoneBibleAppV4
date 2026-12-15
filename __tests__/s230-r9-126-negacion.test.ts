@@ -1211,6 +1211,126 @@ describe('R9-126 (S230) — negada y YA explicada: la entrada salio de la cola o
   });
 });
 
+describe('R9-126 (S230) — negada, esperando explicacion: la copia mas nueva del otro la saca de la cola', () => {
+  it('b (el rechazo antes que el take-back): N DENTRO de la ventana: queda el conflicto «mio / suyo» y la entrada sale, sin aviso; ningun `set()` mas en ocho esperas', async () => {
+    const r = await wEnVueloYN({uid: 'u-b1', dN: 10});
+    const esperado = {
+      local: 'W',
+      nube: 'N',
+      cola: [],
+      conflictos: ['doc: mio=W suyo=N'],
+      droppedWrites: 0,
+      pendingWrites: 0,
+      lastError: null,
+      aplicados: [],
+    };
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
+    await reintentar(r.engine, 8);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
+    expect(sets(r.uid)).toEqual({ok: 0, vieja: 1, otra: 0});
+    r.engine.stop();
+  });
+
+  it('b + keepMine: lo elegido vuelve a subir, con un reloj nuevo, y la nube lo toma', async () => {
+    const r = await wEnVueloYN({uid: 'u-b3', dN: 10});
+    await r.engine.resolveConflict('test__doc', 'keepMine');
+    await settle(30);
+    await reintentar(r.engine, 2);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'W',
+      nube: 'W',
+      cola: [],
+      conflictos: [],
+      droppedWrites: 0,
+      lastError: null,
+    });
+    expect(sets(r.uid)).toEqual({ok: 1, vieja: 1, otra: 0});
+    r.engine.stop();
+  });
+
+  it('b + keepTheirs: N entra aqui y nada sube (la nube ya la tiene)', async () => {
+    const r = await wEnVueloYN({uid: 'u-b4', dN: 10});
+    await r.engine.resolveConflict('test__doc', 'keepTheirs');
+    await settle(30);
+    await reintentar(r.engine, 2);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'N',
+      nube: 'N',
+      cola: [],
+      conflictos: [],
+      droppedWrites: 0,
+      lastError: null,
+    });
+    expect(r.localStore.get('doc')?.updatedAt).toBe(r.T + 70_000);
+    expect(sets(r.uid)).toEqual({ok: 0, vieja: 1, otra: 0});
+    r.engine.stop();
+  });
+
+  it('j (el rechazo antes que el take-back): la explicacion pide un flush, y la segunda entrada del lote sube sin esperar otro', async () => {
+    const uid = 'u-j-rz';
+    const T = Date.now() - 5 * MIN;
+    const tel = await telefono(uid, T);
+    tel.engine.__setOnlineForTests(false);
+    editar(tel.engine, tel, 'doc', copia('W', T + 60_000));
+    editar(tel.engine, tel, 'otro-doc', copia('Z', T + 61_000));
+    await settle();
+    const g = enVuelo('doc');
+    tel.engine.__setOnlineForTests(true);
+    await settle();
+    // Dentro de la ventana: la opcion C no corre (hay conflicto), y sin la
+    // pieza la entrada seguia en la cola con su espera.
+    otro(uid, 'doc', copia('N', T + 70_000));
+    await settle();
+    g.soltar();
+    await settle(30);
+    expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+      local: 'W',
+      nube: 'N',
+      cola: [],
+      conflictos: ['doc: mio=W suyo=N'],
+      droppedWrites: 0,
+      lastError: null,
+      sets: ['doc@60:negada-vieja', 'otro-doc@61:ok'],
+    });
+    expect(ver(coll(uid).__cloud('otro-doc'))).toBe('Z');
+    tel.engine.stop();
+  });
+
+  it('k: negada por la MISMA copia sobre la que se hizo (`over`, el reloj del otro adelantado y la edicion sellada con el de ahora): no cuenta como explicada; sigue por R9-33 y se pierde CON aviso, no en silencio', async () => {
+    const uid = 'u-k';
+    const T = Date.now();
+    const tel = await telefono(uid, T - 5 * MIN);
+    otro(uid, 'doc', copia('Nfut', T + 9 * MIN));
+    await settle(30);
+    expect(ver(tel.localStore.get('doc'))).toBe('Nfut');
+    // Una edicion con el sello de antes (`Date.now()`): una entrada que quedo
+    // en la cola de la version anterior, o un llamador sin `nextUpdatedAt`.
+    editar(tel.engine, tel, 'doc', copia('W', Date.now()));
+    await settle(30);
+    expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+      local: 'W',
+      nube: 'Nfut',
+      cola: [{id: 'doc', v: 'W', attempts: 1, espera: true, over: 540}],
+      droppedWrites: 0,
+    });
+    await reintentar(tel.engine, 6);
+    expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+      local: 'W',
+      cola: [{id: 'doc', v: 'W', attempts: 7}],
+      droppedWrites: 0,
+    });
+    await reintentar(tel.engine, 1);
+    expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+      local: 'Nfut',
+      nube: 'Nfut',
+      cola: [],
+      droppedWrites: 1,
+    });
+    expect(sets(uid)).toEqual({ok: 0, vieja: 8, otra: 0});
+    tel.engine.stop();
+  });
+});
+
 /** Un telefono con C0 (de antes, sobre el piso) en la nube y aqui. */
 async function telefonoConC0(uid: string) {
   const T = Date.now() - 5 * MIN;

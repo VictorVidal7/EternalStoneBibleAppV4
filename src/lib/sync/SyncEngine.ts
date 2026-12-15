@@ -1149,6 +1149,25 @@ export class SyncEngine {
    */
   private rejectedAwaitingRevert = new Map<string, number>();
   /**
+   * R9-126 (S230) — the queued writes the server DENIED (`isDenied`) that
+   * still wait in the queue, as `uid` + `suppressKey` → the denied payload's
+   * `updatedAt`. With LWW in the rules, a write older than the cloud's copy
+   * is denied for good, and the answer does not say why: the cloud's copy
+   * does, when it comes (`settleDenied`). Retried meanwhile as any failed
+   * push (R9-33): the denial may have another cause (the size cap, the
+   * token), and then nothing ever explains it.
+   *
+   * In memory only, and the session's: `stop()` clears it. After a restart
+   * the entry is denied once more, and marked again. A mark whose entry left
+   * the queue, or was replaced by a newer edit, names nothing (it is read
+   * against the entry's clock) and goes with the doc's next mark.
+   */
+  private deniedWaiting = new Map<string, {at: number}>();
+  /** R9-126 (S230) — a flush was asked for while one was running, by a
+   *  denial that got its explanation (`settleDenied`): the one running asks
+   *  again at its tail, even though it ended on that denial. */
+  private flushAgain = false;
+  /**
    * R9-247 — per collection, the floor of the query its listener is attached
    * with (0 for the unfiltered fallback: nothing leaves that query but a
    * delete). A take-back that leaves the query went back to a copy below it,
@@ -1486,6 +1505,9 @@ export class SyncEngine {
       this.netUnsub = null;
     }
     this.stopPeriodicFlush();
+    // R9-126 (S230) — see `deniedWaiting`.
+    this.deniedWaiting.clear();
+    this.flushAgain = false;
     // R9-193 — the write being pushed may be taken by the server after this
     // `stop()`: its ack no longer notes its stamps (the session is over), and
     // its entry still leaves the queue (R9-104). Noted now, as if taken; if it
@@ -4932,6 +4954,10 @@ export class SyncEngine {
     // and after a `stop()` both would happen in the next account's session:
     // the conflict would be theirs to see and to resolve into their cloud.
     if (!isCurrent()) return false;
+    // R9-126 (S230) — before anything below looks at the queue: a write of
+    // this doc the server denied, and this copy is why (see `settleDenied`).
+    // The entry leaves, and what follows decides as with nothing queued.
+    if (data) this.settleDenied(adapter.collection, id, data);
     // R9-738 — the user deleted the doc while its mark went to disk (see
     // below), and that delete already went up: the cloud holds it, over the
     // copy. Applied, the copy came back on this phone only. With the
@@ -5545,6 +5571,70 @@ export class SyncEngine {
     // them later, and drops this doc's (`queueTouched`, set by the apply; for
     // the drop of R9-255 with no apply, `queueFloors`).
     if (!this.queueUnread) void this.persistQueue();
+  }
+
+  /**
+   * R9-126 (S230) — «denied for old». The server denied the queued write of
+   * this doc (`deniedWaiting`), and `copy` is a copy of the OTHER device
+   * newer than the denied payload (a tombstone counts): with LWW in the
+   * rules that is the reason, and no retry will ever land. The entry lost to
+   * that copy, as one LWW applies over (option C), and leaves the queue the
+   * same way: with no notice of a lost change, because the newer version won
+   * and nothing was thrown away. Then a flush is asked for: the denial had
+   * cut its batch short (R9-33).
+   *
+   * Before, option C ran only when LWW APPLIED the copy. Inside the 30 s
+   * window the copy raises the conflict instead, and the entry stayed: eight
+   * denied `set()` in about an hour, each one cutting the batch, and then a
+   * false «change lost» notice, with the conflict still on screen.
+   *
+   * Called where a copy of the cloud is about to be decided
+   * (`applyRemoteChangeNow`), before anything there looks at the queue: what
+   * follows decides as with nothing queued. LWW takes the copy; or, inside
+   * the window, the conflict «mine / theirs» stays, and it is a real one
+   * (keepMine pushes the choice again, with a new clock; keepTheirs has
+   * nothing to push).
+   *
+   * Not explained, and left as it was (R9-33):
+   * - a copy of this device's own (`isOwnCopy`): a backup of the user's older
+   *   than their own copy in the cloud does not start to win, nor to lose in
+   *   silence (R9-243, R9-245);
+   * - the very copy the write was made on top of (`PendingWrite.over`): the
+   *   user replaced it knowingly, and only the other device's clock, ahead of
+   *   this one's, made the edit «older» (an edit stamped before
+   *   `nextUpdatedAt`: an entry the previous version left queued). Nothing
+   *   newer won there: dropped here, LWW then took the copy over the edit
+   *   without a word. It goes on to its eight attempts, and its notice.
+   */
+  private settleDenied(
+    collection: string,
+    id: string,
+    copy: Record<string, unknown>,
+  ): void {
+    const key = `${this.uid}\u0000${suppressKey(collection, id)}`;
+    const denied = this.deniedWaiting.get(key);
+    if (denied === undefined) return;
+    const entry = this.queue.find(
+      q => q.uid === this.uid && q.collection === collection && q.id === id,
+    );
+    if (!entry || updatedAtOf(entry.data) !== denied.at) {
+      // The entry left, or a newer edit took its place: see `deniedWaiting`.
+      this.deniedWaiting.delete(key);
+      return;
+    }
+    if (
+      updatedAtOf(copy) <= denied.at ||
+      overOf(entry) === updatedAtOf(copy) ||
+      this.isOwnCopy(this.uid, collection, id, copy)
+    ) {
+      return;
+    }
+    this.deniedWaiting.delete(key);
+    this.dropQueuedOlderThan(collection, id, copy);
+    // The rest of the batch. A flush still running (the one the denial
+    // ended, writing the queue) asks again itself: see `flushAgain`.
+    if (this.flushInFlight) this.flushAgain = true;
+    else void this.flush();
   }
 
   // ---------- private: sync cursor (quota hardening) ----------
@@ -7223,6 +7313,8 @@ export class SyncEngine {
     if (!fn) return;
 
     this.flushInFlight = true;
+    // R9-126 (S230) — see `flushAgain`: asked for from here on.
+    this.flushAgain = false;
     // R9-104 — the session this flush belongs to. Every `await` below can come
     // back after `stop()`; from then on `isCurrent()` is false for good.
     const session = this.flushSession;
@@ -7281,6 +7373,11 @@ export class SyncEngine {
           // R9-668 — see `landed`. Here, whoever holds the slot by now and
           // whichever session this is: the cloud has this write either way.
           this.landed.add(item);
+          // R9-126 (S230) — taken: whatever was denied of this doc before
+          // waits for no explanation (see `deniedWaiting`).
+          this.deniedWaiting.delete(
+            `${item.uid}\u0000${suppressKey(item.collection, item.id)}`,
+          );
           // Success — drop this entry, but only if it is STILL the entry we
           // just pushed.
           //
@@ -7384,6 +7481,15 @@ export class SyncEngine {
           if (isDenied(err) && (idx < 0 || this.queue[idx] !== item)) {
             continue;
           }
+          // R9-126 (S230) — denied, and still the entry that waits: marked
+          // (see `deniedWaiting`), so the copy of the cloud that explains the
+          // denial takes it out of the queue when it comes (`settleDenied`;
+          // with the rejection first, its take-back is that copy, a beat
+          // later). Until then it is a failed push like any other, below.
+          const deniedKey = `${item.uid}\u0000${suppressKey(item.collection, item.id)}`;
+          if (isDenied(err)) {
+            this.deniedWaiting.set(deniedKey, {at: updatedAtOf(item.data)});
+          }
           erroredOut = true;
           if (idx >= 0) {
             // R9-34 — spread the entry as it is in the queue RIGHT NOW, not
@@ -7411,6 +7517,8 @@ export class SyncEngine {
                 },
               );
               this.queue.splice(idx, 1);
+              // R9-126 (S230) — given up: no explanation is waited for.
+              this.deniedWaiting.delete(deniedKey);
               // R9-182 — its take-back is on its way.
               this.droppedAwaitingRevert.set(
                 `${item.uid}\u0000${suppressKey(item.collection, item.id)}`,
@@ -7459,8 +7567,15 @@ export class SyncEngine {
     // out its retry backoff is pending but not flushable; counting it here
     // would re-enter flush() immediately, find nothing to do, and come
     // straight back — a hot spin for as long as the backoff lasts.
+    //
+    // R9-126 (S230) — after an error too, when the denial that ended the loop
+    // got its explanation while this flush was still writing the queue (see
+    // `flushAgain`): the denied entry is gone, and what waited behind it is
+    // due. Once per explanation, so no spin either.
+    const again = isCurrent() && this.flushAgain;
+    if (again) this.flushAgain = false;
     if (
-      !erroredOut &&
+      (!erroredOut || again) &&
       this.flushableCount() > 0 &&
       this.uid &&
       this.state.isOnline
