@@ -589,7 +589,9 @@ async function recorrer(): Promise<void> {
     );
   });
   for (let i = 0; i < 100 && !(mazo?.hydrated && favs && !favs.loading); i++) {
-    await act(vuelta);
+    await act(async () => {
+      await vuelta();
+    });
   }
   if (!mazo.hydrated || favs.loading)
     throw new Error('los providers no cargaron');
