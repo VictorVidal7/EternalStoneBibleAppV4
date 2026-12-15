@@ -217,9 +217,18 @@
   },
   "com.parse.bolts:bolts-tasks": {
     "version": "1.4.0",
-    "url": "https://raw.githubusercontent.com/BoltsFramework/Bolts-Android/1.4.0/LICENSE",
-    "file": "BoltsFramework-Bolts-Android-1.4.0-LICENSE.txt",
-    "sha256": "9e69750c616877af2dec86f961a53e39324c3655e25b1d6ceed06e9661ec072b"
+    "files": [
+      {
+        "url": "https://raw.githubusercontent.com/BoltsFramework/Bolts-Android/1.4.0/LICENSE",
+        "file": "BoltsFramework-Bolts-Android-1.4.0-LICENSE.txt",
+        "sha256": "9e69750c616877af2dec86f961a53e39324c3655e25b1d6ceed06e9661ec072b"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/BoltsFramework/Bolts-Android/1.4.0/PATENTS",
+        "file": "BoltsFramework-Bolts-Android-1.4.0-PATENTS.txt",
+        "sha256": "3771c3a91bc856f48304c6ac6be2bc07fc6c4826c2f6cdf9a5acc63e7982dcbe"
+      }
+    ]
   },
   "com.revenuecat.purchases:purchases": {
     "version": "10.16.1",

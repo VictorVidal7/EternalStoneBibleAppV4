@@ -44,6 +44,9 @@
  *     version's tag or commit (`url`), kept byte for byte in that folder
  *     (`file`). Its sha256 is checked first, and a mismatch is an error. The
  *     file name says where it comes from: `LICENSE (facebook/fresco v3.6.0)`.
+ *     An entry may list several files (`files: [{url, file, sha256}, …]`,
+ *     S226i), e.g. a LICENSE and its PATENTS: each is checked the same way
+ *     and is one more text, in the manifest's order.
  *     A library of the manifest whose version in the graph is another keeps
  *     no text, and the script says so on the console (the manifest is stale);
  *  5. otherwise nothing: the screen says «sin texto en el paquete».
@@ -62,7 +65,7 @@ const https = require('https');
 // Rule 4 is the same function as the npm list's manifest (S225h).
 const {
   normalizeText,
-  manifestText,
+  manifestTexts,
   manifestLabel,
   readLicenseManifest,
 } = require('./build-third-party-licenses');
@@ -560,9 +563,9 @@ async function buildAndroidLicenseList(opts) {
       lic = [apache];
     }
     if (lic.length === 0) {
-      const t = manifestText(`${g}:${a}`, v, manifest, readText);
+      const t = manifestTexts(`${g}:${a}`, v, manifest, readText);
       if (t && t.stale) stale.push(`${coord} (manifest: ${t.stale})`);
-      else if (t) lic = [t];
+      else if (t) lic = t;
     }
     const entry = {
       name: `${g}:${a}`,
@@ -649,7 +652,7 @@ module.exports = {
   apache2LicenseOnly,
   archiveTexts,
   splitThirdPartyLicenses,
-  manifestText,
+  manifestTexts,
   manifestLabel,
   buildAndroidLicenseList,
 };

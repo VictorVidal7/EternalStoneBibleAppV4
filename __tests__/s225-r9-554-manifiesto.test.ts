@@ -9,6 +9,9 @@
  * real list needs `android/` and Gradle, which are not in git. The second
  * block checks the committed manifest against its files and against the
  * versions of `src/data/androidLicenses.json`.
+ *
+ * S226i: an entry may list several files (`files: [{url, file, sha256}, …]`),
+ * one text each, in order: Bolts 1.4.0 has its LICENSE and its PATENTS.
  */
 import {createHash} from 'crypto';
 import fs from 'fs';
@@ -17,7 +20,7 @@ import path from 'path';
 
 const {
   buildAndroidLicenseList,
-  manifestText,
+  manifestTexts,
   manifestLabel,
 } = require('../scripts/build-android-licenses');
 
@@ -30,7 +33,10 @@ type Pkg = {
   noticeTexts: Ref[];
 };
 type List = {packages: Pkg[]; texts: Record<string, string>};
-type Entry = {version: string; url: string; file: string; sha256: string};
+type File = {url: string; file: string; sha256: string};
+/** One file (`url`, `file`, `sha256`) or several (`files`, S226i). */
+type Entry = {version: string} & (File | {files: File[]});
+const filesOf = (e: Entry): File[] => ('files' in e ? e.files : [e]);
 
 const sha256 = (b: Buffer | string) =>
   createHash('sha256').update(b).digest('hex');
@@ -70,6 +76,7 @@ function storedZip(files: Record<string, string>): Buffer {
 
 const DOWNLOADED = 'MIT License\r\n\r\nCopyright (c) Fixture.  \r\n';
 const OWN = 'Own LICENSE inside the jar';
+const PATENTS = 'Additional Grant of Patent Rights\r\n';
 
 /**
  * A whole generator run over fixtures. `libs` are `group:artifact:version`
@@ -78,7 +85,7 @@ const OWN = 'Own LICENSE inside the jar';
  */
 function run(
   libs: Record<string, Record<string, string>>,
-  manifest: Record<string, Partial<Entry>>,
+  manifest: Record<string, Record<string, unknown>>,
 ): Promise<List> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 's225-'));
   const deps = path.join(dir, 'deps.xml');
@@ -112,15 +119,19 @@ function run(
   const licenseTexts = path.join(dir, 'texts');
   fs.mkdirSync(licenseTexts);
   fs.writeFileSync(path.join(licenseTexts, 'fixture-LICENSE.txt'), DOWNLOADED);
-  const full: Record<string, Entry> = {};
+  fs.writeFileSync(path.join(licenseTexts, 'fixture-PATENTS.txt'), PATENTS);
+  const full: Record<string, unknown> = {};
   for (const [name, e] of Object.entries(manifest)) {
-    full[name] = {
-      version: '1.0',
-      url: 'https://raw.githubusercontent.com/owner/repo/v1.0/LICENSE',
-      file: 'fixture-LICENSE.txt',
-      sha256: sha256(Buffer.from(DOWNLOADED, 'utf8')),
-      ...e,
-    };
+    full[name] =
+      'files' in e
+        ? {version: '1.0', ...e}
+        : {
+            version: '1.0',
+            url: 'https://raw.githubusercontent.com/owner/repo/v1.0/LICENSE',
+            file: 'fixture-LICENSE.txt',
+            sha256: sha256(Buffer.from(DOWNLOADED, 'utf8')),
+            ...e,
+          };
   }
   fs.writeFileSync(
     path.join(licenseTexts, 'MANIFEST.json'),
@@ -207,7 +218,41 @@ describe('R9-554 (S225) — rule 4: the downloaded text of the manifest', () => 
   });
 
   it('ignores names inherited from Object.prototype', () => {
-    expect(manifestText('constructor', '1.0', {}, () => null)).toBeNull();
+    expect(manifestTexts('constructor', '1.0', {}, () => null)).toBeNull();
+  });
+
+  it('gives one text per file of an entry with files (S226i), each checked', async () => {
+    const shaOf = (t: string) => sha256(Buffer.from(t, 'utf8'));
+    const lic = {
+      url: 'https://raw.githubusercontent.com/owner/repo/v1.0/LICENSE',
+      file: 'fixture-LICENSE.txt',
+      sha256: shaOf(DOWNLOADED),
+    };
+    const pat = {
+      url: 'https://raw.githubusercontent.com/owner/repo/v1.0/PATENTS',
+      file: 'fixture-PATENTS.txt',
+      sha256: shaOf(PATENTS),
+    };
+    const list = await run(
+      {'a.b:lib:1.0': {}},
+      {'a.b:lib': {files: [lic, pat]}},
+    );
+    expect(textsOf(list, 'a.b:lib')).toEqual([
+      {
+        file: 'LICENSE (owner/repo v1.0)',
+        text: 'MIT License\n\nCopyright (c) Fixture.',
+      },
+      {
+        file: 'PATENTS (owner/repo v1.0)',
+        text: 'Additional Grant of Patent Rights',
+      },
+    ]);
+    await expect(
+      run(
+        {'a.b:lib:1.0': {}},
+        {'a.b:lib': {files: [lic, {...pat, sha256: '0'.repeat(64)}]}},
+      ),
+    ).rejects.toThrow('a.b:lib: fixture-PATENTS.txt has sha256');
   });
 });
 
@@ -219,14 +264,33 @@ describe('R9-554 (S225) — the committed manifest', () => {
   const android = require('../src/data/androidLicenses.json') as List;
 
   it('has every file with the sha256 it lists, and no file unlisted', () => {
-    const listed = new Set(Object.values(manifest).map(e => e.file));
+    const listed = new Set(
+      Object.values(manifest).flatMap(e => filesOf(e).map(f => f.file)),
+    );
     for (const [name, e] of Object.entries(manifest)) {
-      const bytes = fs.readFileSync(path.join(dir, e.file));
-      expect([name, sha256(bytes)]).toEqual([name, e.sha256]);
-      expect(e.url).toMatch(/^https:\/\/raw\.githubusercontent\.com\//);
+      for (const f of filesOf(e)) {
+        const bytes = fs.readFileSync(path.join(dir, f.file));
+        expect([name, f.file, sha256(bytes)]).toEqual([name, f.file, f.sha256]);
+        expect(f.url).toMatch(/^https:\/\/raw\.githubusercontent\.com\//);
+      }
     }
     const onDisk = fs.readdirSync(dir).filter(f => f.endsWith('.txt'));
     expect(onDisk.sort()).toEqual([...listed].sort());
+  });
+
+  it('gives Bolts 1.4.0 its LICENSE and, second, its PATENTS, both at tag 1.4.0 (S226i)', () => {
+    const e = manifest['com.parse.bolts:bolts-tasks'];
+    expect(e.version).toBe('1.4.0');
+    expect(filesOf(e).map(f => [manifestLabel(f.url), f.sha256])).toEqual([
+      [
+        'LICENSE (BoltsFramework/Bolts-Android 1.4.0)',
+        '9e69750c616877af2dec86f961a53e39324c3655e25b1d6ceed06e9661ec072b',
+      ],
+      [
+        'PATENTS (BoltsFramework/Bolts-Android 1.4.0)',
+        '3771c3a91bc856f48304c6ac6be2bc07fc6c4826c2f6cdf9a5acc63e7982dcbe',
+      ],
+    ]);
   });
 
   it('pins the version each library has in the committed list', () => {

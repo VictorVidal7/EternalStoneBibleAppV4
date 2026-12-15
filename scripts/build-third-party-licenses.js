@@ -26,7 +26,10 @@
  * `scripts/npm-license-texts/MANIFEST.json` WITH THE SAME version — the
  * repository's LICENSE downloaded once from the commit (`gitHead`) or tag
  * npm records for that version (`url`), kept byte for byte in that folder
- * (`file`). Its sha256 is checked first, and a mismatch is an error. The
+ * (`file`). Its sha256 is checked first, and a mismatch is an error. An
+ * entry may instead list several files (`files: [{url, file, sha256}, …]`,
+ * S226i), e.g. the two texts of `(MIT OR Apache-2.0)`; each one is checked
+ * the same way and becomes one more text, in the manifest's order. The
  * file name says where it comes from: `LICENSE (react/metro b71015ef)`. A
  * package of the manifest whose version in the lockfile is another keeps no
  * text, and the script says so on the console (the manifest is stale). The
@@ -130,30 +133,61 @@ function readLicenseManifest(dir) {
 }
 
 /**
- * The downloaded text of `name` at `version`, or null. The entry is
- * `<name>@<version>` when the manifest has that key (a package present in two
- * versions), else `<name>`. `readFile(file)` returns the file's bytes
- * (injected). Throws when the bytes don't have the manifest's sha256; returns
- * {stale} when the manifest has the package at another version. Shared with
- * build-android-licenses.js (its rule 4).
+ * The files of a manifest entry, in order: its `files` list
+ * (`[{url, file, sha256}, …]`, S226i), or the one `{url, file, sha256}` of the
+ * older format. An entry with both, or a file without its three strings, is
+ * an error.
  */
-function manifestText(name, version, manifest, readFile) {
+function manifestFiles(name, m) {
+  const single = ['url', 'file', 'sha256'].some(k => k in m);
+  if ('files' in m && single) {
+    throw new Error(
+      `${name}: the manifest entry has both files and url/file/sha256`,
+    );
+  }
+  if ('files' in m && !Array.isArray(m.files)) {
+    throw new Error(`${name}: the manifest entry's files is not a list`);
+  }
+  const files = 'files' in m ? m.files : [m];
+  for (const f of files) {
+    if (!f || ['url', 'file', 'sha256'].some(k => typeof f[k] !== 'string')) {
+      throw new Error(`${name}: a manifest file needs url, file and sha256`);
+    }
+  }
+  return files;
+}
+
+/**
+ * The downloaded texts of `name` at `version`, or null. The entry is
+ * `<name>@<version>` when the manifest has that key (a package present in two
+ * versions), else `<name>`. An entry has one file (`url`, `file`, `sha256`)
+ * or several (`files: [{url, file, sha256}, …]`, S226i: a dual license with
+ * one text per license, or a LICENSE with its PATENTS); the result is one
+ * text per file, in the manifest's order, each labelled with its own URL
+ * (`manifestLabel`). `readFile(file)` returns the file's bytes (injected).
+ * Throws when any file's bytes don't have its sha256; returns {stale} when
+ * the manifest has the package at another version. Shared with
+ * build-android-licenses.js (its rule 4 and its native manifest).
+ */
+function manifestTexts(name, version, manifest, readFile) {
   const own = k =>
     Object.prototype.hasOwnProperty.call(manifest, k) ? manifest[k] : null;
   const m = own(name + '@' + version) || own(name);
   if (!m) return null;
   if (m.version !== version) return {stale: m.version};
-  const bytes = readFile(m.file);
-  const sha = crypto.createHash('sha256').update(bytes).digest('hex');
-  if (sha !== m.sha256) {
-    throw new Error(
-      `${name}: ${m.file} has sha256 ${sha}, the manifest says ${m.sha256}`,
-    );
-  }
-  return {
-    file: manifestLabel(m.url),
-    text: normalizeText(bytes.toString('utf8')),
-  };
+  return manifestFiles(name, m).map(f => {
+    const bytes = readFile(f.file);
+    const sha = crypto.createHash('sha256').update(bytes).digest('hex');
+    if (sha !== f.sha256) {
+      throw new Error(
+        `${name}: ${f.file} has sha256 ${sha}, the manifest says ${f.sha256}`,
+      );
+    }
+    return {
+      file: manifestLabel(f.url),
+      text: normalizeText(bytes.toString('utf8')),
+    };
+  });
 }
 
 /** The license and notice files in a package's root folder, read and normalized. */
@@ -205,10 +239,10 @@ function buildLicenseList({lock, nodeModulesParent, licenseTexts}) {
       );
     let licenses = found ? found.licenses : [];
     if (found && licenses.length === 0) {
-      const t = manifestText(p.name, p.version, manifest, readText);
+      const t = manifestTexts(p.name, p.version, manifest, readText);
       if (t && t.stale)
         stale.push(`${p.name}@${p.version} (manifest: ${t.stale})`);
-      else if (t) licenses = [t];
+      else if (t) licenses = t;
     }
     return {
       name: p.name,
@@ -283,7 +317,8 @@ module.exports = {
   listProductionPackages,
   buildLicenseList,
   normalizeText,
-  manifestText,
+  manifestTexts,
+  manifestFiles,
   manifestLabel,
   readLicenseManifest,
 };

@@ -4819,7 +4819,16 @@
       "name": "fb-dotslash",
       "version": "0.5.8",
       "license": "(MIT OR Apache-2.0)",
-      "licenseTexts": [],
+      "licenseTexts": [
+        {
+          "file": "LICENSE-MIT (facebook/dotslash 8060e2de)",
+          "hash": "cf9b17822d1f"
+        },
+        {
+          "file": "LICENSE-APACHE (facebook/dotslash 8060e2de)",
+          "hash": "283ea6cc2997"
+        }
+      ],
       "noticeTexts": []
     },
     {
