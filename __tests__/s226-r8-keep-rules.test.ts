@@ -7,10 +7,17 @@
  * into android/app/proguard-rules.pro and gradle.properties.
  *
  * - WorkletNativeRuntime.mHybridData: fbjni HybridClass, read by name from
- *   C++ (Duet D, R1: in the optimized usage.txt, not in the unoptimized one).
+ *   C++ (Duet D, R1: removed by the optimized build; the unoptimized one
+ *   already renamed it, S226 binary sweep).
  * - JavaScriptEvaluateException(String,String) and
  *   InvalidConvertibleException(String): constructed from C++ with
  *   newInstance (S225 R8 agent; removed by R8).
+ * - JavascriptException(String) and InvalidArgsNumberException(int,int,int):
+ *   also built from C++; the optimized build inlines them away (S226 binary
+ *   sweep: no <init> left in mapping.txt).
+ * - UnexpectedException(String) and SQLiteErrorException(String): built from
+ *   C++ too; they survive today only because Kotlin also calls them (S226
+ *   reviewer), so they are kept on purpose.
  *
  * Input is Expo's REAL Android template (node_modules/expo/template.tgz) and
  * the REAL expo-build-properties plugin with app.json's own props.
@@ -108,10 +115,14 @@ const KEEPS = [
   '-keepclassmembers class expo.modules.kotlin.jni.worklets.WorkletNativeRuntime { com.facebook.jni.HybridData mHybridData; }',
   '-keep class expo.modules.kotlin.exception.JavaScriptEvaluateException { <init>(java.lang.String,java.lang.String); }',
   '-keep class expo.modules.sqlite.InvalidConvertibleException { <init>(java.lang.String); }',
+  '-keepclassmembers class com.facebook.react.common.JavascriptException { <init>(java.lang.String); }',
+  '-keepclassmembers class expo.modules.kotlin.exception.InvalidArgsNumberException { <init>(int,int,int); }',
+  '-keepclassmembers class expo.modules.kotlin.exception.UnexpectedException { <init>(java.lang.String); }',
+  '-keepclassmembers class expo.modules.sqlite.SQLiteErrorException { <init>(java.lang.String); }',
 ];
 
 describe('S226 — app.json keeps what C++ reads by name under R8 optimize', () => {
-  it('prebuild writes the three -keep rules into proguard-rules.pro', async () => {
+  it('prebuild writes the seven -keep rules into proguard-rules.pro', async () => {
     const {rules} = await prebuild();
     const lines = rules.split('\n').map(l => l.trim());
     for (const keep of KEEPS) expect(lines).toContain(keep);
