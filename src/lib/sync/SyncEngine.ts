@@ -6960,6 +6960,26 @@ export class SyncEngine {
     }
 
     const now = Date.now();
+    // R9-126 (S230) — the `updatedAt` of what this resolution writes and
+    // pushes (keepMine, the merge, and keepTheirs when it pushes): the user
+    // chose it NOW, after «mine» and after «theirs», and its clock has to
+    // say so (`nextUpdatedAt`). This device's, unless one of those is not
+    // behind it (the other device's clock runs ahead): then one past the
+    // newest clock known of the doc (`newestClockOf`: both sides of the
+    // conflict, what this device wrote or queued since) and of `more`.
+    // Stamped with `Date.now()` alone, the choice was «older» than the copy
+    // it was made against: the other device ignored it, a re-delivery of
+    // «theirs» took this phone back to it by LWW, and with LWW in the rules
+    // the server denies it for good. Only `updatedAt`: the audit record's
+    // `resolvedAt` is the time it happened.
+    const stampOver = (...more: number[]): number =>
+      nextUpdatedAt(
+        Math.max(
+          this.newestClockOf(conflict.collection, conflict.docId),
+          ...more,
+        ),
+        now,
+      );
     // R9-153 — like a snapshot batch, a resolution belongs to its session:
     // after an `await` that comes back past a `stop()`, `this.uid` is the
     // next account's and `queueWrite` would push into THEIR cloud.
@@ -6990,7 +7010,8 @@ export class SyncEngine {
       if (!current) {
         throw new Error('resolveConflict: keepMine found no local copy');
       }
-      resolvedValue = {...current, updatedAt: now};
+      // R9-126 (S230) — stamped once «mine» is read: over that row's clock.
+      resolvedValue = {...current, updatedAt: stampOver(updatedAtOf(current))};
       // R9-204 — the local row takes the new stamp too, as merge and
       // keepTheirs already do. Left at its old `updatedAt`, a restart before
       // the push landed re-delivered «theirs» (the cursor waits below it,
@@ -7027,8 +7048,15 @@ export class SyncEngine {
         (shared !== null &&
           (shared.conflictsWrittenHere.has(conflict.id) ||
             shared.hasQueuedWrite(uid, conflict.collection, conflict.docId)));
+      // R9-126 (S230) — over the write that makes it push, too: the one
+      // queued here (`newestClockOf`), or in the newer engine (R9-782).
       resolvedValue = pushTheirs
-        ? {...conflict.remoteVersion, updatedAt: now}
+        ? {
+            ...conflict.remoteVersion,
+            updatedAt: stampOver(
+              shared?.newestClockOf(conflict.collection, conflict.docId) ?? 0,
+            ),
+          }
         : conflict.remoteVersion;
       // R9-160 — "theirs" can be a delete now: the other device deleted the
       // doc while the conflict waited.
@@ -7048,7 +7076,10 @@ export class SyncEngine {
       if (!mergedValue) {
         throw new Error('resolveConflict: merge choice requires mergedValue');
       }
-      resolvedValue = {...mergedValue, updatedAt: now};
+      resolvedValue = {
+        ...mergedValue,
+        updatedAt: stampOver(updatedAtOf(mergedValue)),
+      };
       await this.withLocalWriteSuppressed(
         conflict.collection,
         conflict.docId,

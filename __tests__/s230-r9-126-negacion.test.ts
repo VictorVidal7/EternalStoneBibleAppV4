@@ -626,6 +626,7 @@ jest.mock('@react-native-community/netinfo', () => ({
 import {SyncEngine, cursorStorageKey} from '../src/lib/sync/SyncEngine';
 import {__resetFirestoreCacheForTests} from '../src/lib/sync/firestore';
 import {__resetNetInfoCacheForTests} from '../src/lib/sync/netinfo';
+import {nextUpdatedAt} from '../src/lib/sync/timeUtils';
 import {logger} from '../src/lib/utils/logger';
 import type {SyncAdapter, SyncEntity} from '../src/lib/sync/types';
 
@@ -2074,5 +2075,136 @@ describe('R9-126 (S230) — el sello de la lapida de un borrado hecho ahora', ()
     expect(t).toBeGreaterThanOrEqual(antes);
     expect(t).toBeLessThanOrEqual(Date.now());
     r.engine.stop();
+  });
+});
+
+/** Un conflicto «L mio / R suyo» y, mientras espera, el otro escribe R2 con
+ *  el reloj 10 min ADELANTADO: «lo suyo» pasa a ser R2. */
+async function conflictoConSuyoAdelantado(uid: string) {
+  const T = Date.now();
+  const tel = await telefono(uid, T - 5 * MIN);
+  editar(tel.engine, tel, 'doc', copia('L', T - 20_000));
+  await settle(30);
+  otro(uid, 'doc', copia('R', T - 10_000));
+  await settle(30);
+  const FUT = T + 10 * MIN;
+  otro(uid, 'doc', copia('R2', FUT));
+  await settle(30);
+  expect(foto(tel.engine, tel, uid, 'doc', T).conflictos).toEqual([
+    'doc: mio=L suyo=R2',
+  ]);
+  return {...tel, T, FUT, uid};
+}
+
+describe('R9-126 (S230) — el sello de `resolveConflict` sobre «lo suyo» con el reloj +10 min', () => {
+  it('keepMine: la fila local y la entrada llevan el MISMO reloj, mayor que el de «lo suyo»; sube y la nube lo toma; una segunda edicion despues tambien', async () => {
+    const r = await conflictoConSuyoAdelantado('u-s-mine');
+    r.engine.__setOnlineForTests(false);
+    await r.engine.resolveConflict('test__doc', 'keepMine');
+    await settle();
+    const cola = r.engine.__getQueueForTests();
+    expect(cola.map(q => ver(q.data))).toEqual(['L']);
+    expect(reloj(cola[0].data)).toBe(r.FUT + 1);
+    expect(reloj(r.localStore.get('doc'))).toBe(r.FUT + 1);
+    r.engine.__setOnlineForTests(true);
+    await settle(30);
+    await reintentar(r.engine, 2);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'L',
+      nube: 'L',
+      cola: [],
+      conflictos: [],
+      droppedWrites: 0,
+      lastError: null,
+    });
+    expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
+    // La segunda edicion, sellada como la sellan los servicios (carril S).
+    editar(
+      r.engine,
+      r,
+      'doc',
+      copia('L2', nextUpdatedAt(reloj(r.localStore.get('doc')))),
+    );
+    await settle(30);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'L2',
+      nube: 'L2',
+      cola: [],
+      droppedWrites: 0,
+    });
+    expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 2);
+    expect(sets(r.uid).vieja).toBe(0);
+    r.engine.stop();
+  });
+
+  it('merge: lo fusionado lleva un reloj mayor que el de «lo suyo», aqui y en la entrada, y sube', async () => {
+    const r = await conflictoConSuyoAdelantado('u-s-merge');
+    await r.engine.resolveConflict('test__doc', 'merge', {
+      ...copia('L+R2', r.T),
+    } as unknown as SyncEntity<Record<string, unknown>>);
+    await settle(30);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'L+R2',
+      nube: 'L+R2',
+      cola: [],
+      conflictos: [],
+      droppedWrites: 0,
+    });
+    expect(reloj(r.localStore.get('doc'))).toBe(r.FUT + 1);
+    expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
+    expect(sets(r.uid).vieja).toBe(0);
+    r.engine.stop();
+  });
+
+  it('keepTheirs cuando sube (edite otra vez mientras el conflicto esperaba): «lo suyo» vuelve a subir con un reloj mayor que el suyo y que el de mi edicion', async () => {
+    const r = await conflictoConSuyoAdelantado('u-s-theirs');
+    r.engine.__setOnlineForTests(false);
+    // Mi edicion de despues, sellada sobre la fila local (no sobre «lo suyo»).
+    editar(r.engine, r, 'doc', copia('L3', Date.now()));
+    await settle();
+    await r.engine.resolveConflict('test__doc', 'keepTheirs');
+    await settle();
+    const cola = r.engine.__getQueueForTests();
+    expect(cola.map(q => ver(q.data))).toEqual(['R2']);
+    expect(reloj(cola[0].data)).toBe(r.FUT + 1);
+    expect(reloj(r.localStore.get('doc'))).toBe(r.FUT + 1);
+    r.engine.__setOnlineForTests(true);
+    await settle(30);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'R2',
+      nube: 'R2',
+      cola: [],
+      conflictos: [],
+      droppedWrites: 0,
+    });
+    expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
+    expect(sets(r.uid).vieja).toBe(0);
+    r.engine.stop();
+  });
+
+  it('keepMine con un reinicio en el medio (resuelto sin red): la eleccion NO se pierde; «lo suyo» llega otra vez y, a 1 ms de la fila, vuelve a preguntar', async () => {
+    const r = await conflictoConSuyoAdelantado('u-s-mine-reinicio');
+    r.engine.__setOnlineForTests(false);
+    await r.engine.resolveConflict('test__doc', 'keepMine');
+    await settle();
+    r.engine.stop();
+    await settle();
+    const otra = new SyncEngine();
+    otra.register(r.adapter);
+    await otra.start(r.uid);
+    await settle(30);
+    const f = foto(otra, r, r.uid, 'doc', r.T);
+    // Lo elegido sigue aqui y subio. Con el sello de antes (`Date.now()`),
+    // «lo suyo» entraba por LWW sobre la eleccion, en silencio.
+    expect(f).toMatchObject({
+      local: 'L',
+      nube: 'L',
+      cola: [],
+      droppedWrites: 0,
+    });
+    expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
+    // MEDIDO: el conflicto vuelve (R9-204 lo evita solo a mas de 30 s).
+    expect(f.conflictos).toEqual(['doc: mio=L suyo=R2']);
+    otra.stop();
   });
 });
