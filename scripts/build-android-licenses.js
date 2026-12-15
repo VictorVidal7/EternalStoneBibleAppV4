@@ -30,9 +30,9 @@
  *     package's root license files (same project, same release);
  *  3. if none, and the declared license is Apache 2.0 and nothing else
  *     (not «BSD / Apache», not «Apache 1.1 / GPL v2»), the Apache License 2.0
- *     text copied from a library of this same graph that ships it (the
- *     license text is the same for every project: the file name says where
- *     the copy comes from);
+ *     text copied from a library of this same graph that ships it, only up to
+ *     `END OF TERMS AND CONDITIONS` (the license text is the same for every
+ *     project: the file name says where the copy comes from);
  *  4. if none, and its `group:artifact` is in
  *     `scripts/android-license-texts/MANIFEST.json` WITH THE SAME version,
  *     the text downloaded once from the library's own repository at that
@@ -72,6 +72,19 @@ const APACHE2_NAME =
   /^(the )?(apache( software)?( license)?|asl) (version |v)?2(\.0)?$/;
 const APACHE2_TEXT =
   /^\s*Apache License\s+Version 2\.0, January 2004[\s\S]*END OF TERMS AND CONDITIONS/;
+
+const END_OF_TERMS = 'END OF TERMS AND CONDITIONS';
+
+/**
+ * The Apache License 2.0 of a text that starts with it, up to and including
+ * `END OF TERMS AND CONDITIONS` (pure): the appendix, a NOTICE or other
+ * licenses pasted after it belong to that library, not to the ones that get
+ * the copy. Null when the text is not the Apache License 2.0.
+ */
+function apache2LicenseOnly(text) {
+  if (!APACHE2_TEXT.test(text)) return null;
+  return text.slice(0, text.indexOf(END_OF_TERMS) + END_OF_TERMS.length);
+}
 
 const apache2Words = name =>
   name
@@ -477,7 +490,7 @@ async function buildAndroidLicenseList(opts) {
     if (t) {
       apache = {
         file: `${t.file.split('/').pop()} (Apache License 2.0, copia de ${c})`,
-        text: t.text,
+        text: apache2LicenseOnly(t.text),
       };
       break;
     }
@@ -617,6 +630,7 @@ module.exports = {
   pomLicenses,
   resolveLicense,
   isApache2Only,
+  apache2LicenseOnly,
   archiveTexts,
   splitThirdPartyLicenses,
   manifestText,

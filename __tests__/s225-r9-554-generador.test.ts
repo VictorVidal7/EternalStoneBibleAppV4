@@ -295,3 +295,38 @@ describe('R9-554 (S225f) — H2: the Apache copy only for Apache 2.0 alone', () 
     }
   });
 });
+
+describe('R9-554 (S225f) — H3: the Apache copy ends at END OF TERMS AND CONDITIONS', () => {
+  const tail =
+    '\n\nAPPENDIX: How to apply the Apache License to your work.\n\n' +
+    '----\nNOTICE: This product includes software from Example Corp (MIT).';
+
+  it('cuts what comes after END OF TERMS AND CONDITIONS (pure)', () => {
+    expect(gen.apache2LicenseOnly(APACHE + tail)).toBe(APACHE);
+    expect(gen.apache2LicenseOnly(APACHE)).toBe(APACHE);
+    expect(gen.apache2LicenseOnly('MIT License\n\nCopyright')).toBeNull();
+  });
+
+  it('copies only the license, not the appendix or NOTICE of the source library', async () => {
+    const list = await run({
+      libs: [
+        {
+          coord: 'a.src:apache-src:1.0',
+          license: 'Apache-2.0',
+          files: {'META-INF/LICENSE.txt': APACHE + tail},
+        },
+        {coord: 'z.dst:plain:1.0', license: 'Apache-2.0'},
+      ],
+    });
+    const [copy] = texts(list, pkg(list, 'z.dst:plain').licenseTexts);
+    expect(copy.text).toBe(APACHE);
+    expect(copy.text.endsWith('END OF TERMS AND CONDITIONS')).toBe(true);
+    // The source library keeps its own file whole.
+    const [own] = texts(list, pkg(list, 'a.src:apache-src').licenseTexts);
+    expect(own.text).toContain('Example Corp');
+  });
+
+  it('keeps the committed copy as it is (its source ends at END OF TERMS)', () => {
+    expect(gen.apache2LicenseOnly(APACHE)).toBe(APACHE);
+  });
+});
