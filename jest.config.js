@@ -38,7 +38,7 @@ module.exports = {
   testPathIgnorePatterns: [
     '/node_modules/',
     '<rootDir>/.claude/',
-    '<rootDir>/rules-tests/',
+    '/rules-tests/',
   ],
   modulePathIgnorePatterns: ['<rootDir>/.claude/'],
   transformIgnorePatterns: [
