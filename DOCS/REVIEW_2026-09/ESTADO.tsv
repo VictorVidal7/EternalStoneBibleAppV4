@@ -552,7 +552,7 @@ R9-550	P3	B6 / App Link de los enlaces compartidos	abierto		sin marca de cierre 
 R9-551	P3	B6 / Firebase, cliente OAuth de Android	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-552	P3	B8 / el splash	aceptado	sesión 185	marca de su entrada: «✅ ACEPTADO en la sesión 185 (triaje): no-A: cosmético. «vc74 se publicó con el splash de la plantilla de Expo».»
 R9-553	P3	B9 / dependencias nativas sin uso	aceptado	sesión 185	marca de su entrada: «✅ ACEPTADO en la sesión 185 (triaje): no-A: peso del release. «0 imports en `src/`, `app/`, las pruebas y los plugins.».»
-R9-554	P3	B10 / licencias de terceros	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-554	P3	B10 / licencias de terceros	arreglado	85034975	marca de su entrada: «✅ ARREGLADO en la sesión 229 (rama `fix/s227-licencias`, merge `--ff-only` a `main` = `85034975` con el OK de Victor, que vio la `scopeNote` entera).»
 R9-555	P3	de paso desde B10 para B9 / fuentes de íconos	aceptado	sesión 185	marca de su entrada: «✅ ACEPTADO en la sesión 185 (triaje): no-A: peso del AAB. «2,4 MB de fuentes que nunca se dibujan.».»
 R9-556	P3	C20a / Memoria: el mazo y el registro de repasos	aceptado	sesión 185	marca de su entrada: «✅ ACEPTADO en la sesión 185 (triaje): no-A: estadística derivada. «el daño es un repaso no contado (o una racha cortada), no tarjetas perdidas.».»
 R9-557	P3	C26b / respaldo: el aviso tras importar	arreglado	02e7affa	marca de su entrada: «✅ ARREGLADO en la sesión 191 (`02e7affa`, rama `fix/s191-ola2`): un import parcial da un aviso con texto propio; si no se restauró nada, un toast de e»

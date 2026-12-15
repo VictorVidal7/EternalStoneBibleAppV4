@@ -481,6 +481,14 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     «Restaurar» con éxito sin medir (pide otra cuenta Google; no es de R8). Victor: el merge espera a Duet P; R8: mirar
     Android vitals primero; Zero Tap: control el 2027-02-01. **P1 + P2 = 2**; «sin etiqueta: 0».
     **Sigue la 229** (`_scratch/S229-PROMPT.md`: M1 a M3 de Duet P y el merge).
+40. ~~**La 229: M1 a M3 de Duet P y el merge de la 226 + 227**~~ Hecha (`detail/S229-licencias-merge.md`;
+    2026-12-15): Opus `high`, Fable de asesor; 3 agentes (`scopeNote` y bajos Opus; M2 a ciegas Fable; revisor Opus) y
+    Duet S (autora de la `scopeNote`) y R (revisora). M1: cpufeatures `ndk-r27` (`9652d012`, tag medido) con prueba de
+    versión, build y commit contra su `from`; M2: sigue `BSD-2-Clause` (evidencia en el `note`); la `scopeNote`
+    conciliada (agente + Duet S) y corregida por los dos revisores. **Merge `--ff-only` con el OK de Victor: `main` =
+    `85034975`**, push hecho, CI verde (run 49630171376); `R9-554` ✅. Victor: keystore resuelto (adjunto borrado, contraseña cambiada). Validate
+    verde (744 suites, 9350 pruebas). **P1 + P2 = 2**; «sin etiqueta: 0».
+    **Sigue la 230** (`_scratch/S230-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -950,6 +958,11 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Decidido por Victor en la 229** (en el chat de la 229, 2026-12-15; AskUserQuestion). Manda sobre `BUGS.md`.
+  1. **Keystore:** «Las dos hechas» (borró el adjunto de Duet y cambió la contraseña de la clave de subida).
+  2. **Merge (226 + 227 + 229):** «Merge y push (Recomendado)», con la `scopeNote` final entera a la vista
+     (`detail/S229-licencias-merge.md` §5): `main` = `85034975`.
 
 - **Decidido por Victor en la 228** (en el chat de la 228, 2026-12-15; AskUserQuestion). Manda sobre `BUGS.md`.
   1. **Merge (226 + 227):** «Esperar a Duet P»: merge y push recién con el informe de P re-verificado.
@@ -2305,33 +2318,36 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
+- **De la 229** (ver `detail/S229-licencias-merge.md`).
+  - **Posible, sin pedir:** mostrar el NOTICE Apache-2.0 de la carpeta de cpufeatures como «aviso» (`noticeTexts`)
+    sin tocar el SPDX (opción «por prudencia» de Duet R, §8); no hace falta: tres lecturas sostienen BSD-2 sola.
+
 - **De la 228** (ver `detail/S228-dinero-y-decisiones.md`).
-  - **Duet P y Q volvieron** (`detail/S228-dinero-y-decisiones.md` §8): la 229 arregla M1, M2 y M3 de P en
-    `fix/s227-licencias`; Victor ve la `scopeNote` final; después UN merge y push.
+  - ~~**Duet P y Q volvieron**~~: la 229 arregló M1, M2 y M3 de P y Victor dio el merge (`85034975`).
   - **Para Victor:** Play Console → Android vitals → DEX code optimization del release de prueba interna (el número
     que decide R8 8.12.22 o esperar a RN 0.87).
-  - ⚠️ **Sin respuesta:** ¿se borró el adjunto `android-app-build.gradle.txt` de Duet y se cambió la contraseña del
-    keystore de subida (en su terminal, fuera del chat)?
+  - ~~**Sin respuesta:** el adjunto de Duet y la contraseña del keystore~~: las dos hechas (229, §7).
   - **«Restaurar» con éxito** sin medir: una segunda cuenta Google en el AVD (la agrega Victor) cuando quiera.
   - **RevenueCat no recibe los reembolsos de Play** (¿faltan las notificaciones en tiempo real de Google en el
     proyecto? sin verificar): decidir si se configuran antes de publicar.
   - **El AVD** quedó apagado con el APK de la 227 instalado (anónimo, sin extras); `s225-antes` ya no carga.
 
 - **De la 227** (ver `detail/S227-integracion.md`).
-  - ⚠️ **La contraseña del keystore de subida** salió a Duet (adjunto `android-app-build.gradle.txt` de la tarea O,
+  - ~~**La contraseña del keystore de subida**~~ (resuelto en la 229: adjunto borrado, contraseña cambiada) salió a Duet (adjunto `android-app-build.gradle.txt` de la tarea O,
     copia del `build.gradle` generado). Para Victor: borrar ese adjunto en Duet y cambiar la contraseña en SU terminal,
     fuera del chat, con copia del `.jks` antes (y `keystore.properties`).
-  - **Para Victor:** UN merge y push de `fix/s227-licencias` (lleva la 226 adentro): producción = lo de la 226 (§ «De la
+  - ~~**Para Victor:** UN merge y push~~ (hecho en la 229, `85034975`) de `fix/s227-licencias` (lleva la 226 adentro): producción = lo de la 226 (§ «De la
     226») más los manifiestos y datos de licencias y la `scopeNote` nueva (agente F, `3d11d1f2` y `7bc12d0b`: Victor la ve antes del merge; texto en `detail/S227-integracion.md` §8).
   - ~~**R8 8.12.14 < 8.12.19**~~ y ~~**Zero Tap Sign-In**~~: decididos en la 228 (§7).
   - ~~**La donación de prueba** y **quitar los extras en RevenueCat**~~: hechos en la 228 (el «Refund» del panel quitó
     los extras; no destrabó «Restaurar»: el 7651 del backend, `detail/S228-dinero-y-decisiones.md` §2-3).
-  - **Decidido por mí (reversible):** cpufeatures como `BSD-2-Clause` con la cabecera de `cpu-features.c` (el NOTICE
-    era el de la raíz del NDK).
+  - **Decidido por mí (reversible):** cpufeatures como `BSD-2-Clause` con la cabecera de `cpu-features.c`. Corregido
+    en la 229: el NOTICE no era «el de la raíz», sino uno propio de la carpeta (igual byte a byte); queda BSD-2 por
+    lo que se compila (`detail/S229-licencias-merge.md` §4).
   - ~~**El AVD** quedó apagado con el APK de CONTROL de la 225~~ (la 228 reinstaló el de la 227).
 
 - **De la 226** (ver `detail/S226-keep.md`).
-  - **Para Victor:** el merge y el push de `fix/s226-keep`. Producción: `app.json` (7 reglas `-keep`,
+  - ~~**Para Victor:** el merge y el push de `fix/s226-keep`~~ (hecho en la 229 dentro de `fix/s227-licencias`, `85034975`). Producción: `app.json` (7 reglas `-keep`,
     `shrinkResources`, el ícono de la notificación), `assets/notification-icon.png`, la pantalla de licencias y sus
     textos (`translations.ts`: la `scopeNote` nueva, abajo en el detalle §5), los datos de licencias y sus
     generadores. Sync y dinero sin cambios de código.

@@ -14578,6 +14578,14 @@ false, textoDelVersiculo: false, categoriaCruda: true`) y `_scratch/S135-sondas-
     (farmhash) descartados con medida. **Sigue abierto:** el merge (226 + 227); la `scopeNote` (§8); 2 Maven
     con licencia propietaria sin texto (amazon-appstore-sdk, installreferrer). Detalle:
     `detail/S227-integracion.md` §3 y §4.
+  - **✅ ARREGLADO en la sesión 229** (rama `fix/s227-licencias`, merge `--ff-only` a `main` = `85034975` con el OK de
+    Victor, que vio la `scopeNote` entera). Lo que quedaba: los 3 medios de Duet P y el merge (226 + 227). M1
+    (`48a86c62`): cpufeatures es `ndk-r27` (`9652d012`, el tag medido; textos byte a byte los de r27b) con prueba de
+    versión, build y commit contra su `from`; M2 (`f0562a64`): sigue `BSD-2-Clause` (lo compilado es BSD-2; el NOTICE
+    Apache-2.0 de la carpeta, escrito en el `note`; Fable a ciegas, revisor local y Duet R lo sostienen); M3 y bajos:
+    la `scopeNote` conciliada entre un agente y Duet S, con los arreglos de dos revisores (`3f7f2452` a `85034975`),
+    H4 atada a los datos. Los 2 Maven propietarios sin texto se muestran con su nombre y su página: es lo que piden.
+    Validate verde (744 suites, 9350 pruebas). Detalle: `detail/S229-licencias-merge.md`.
 
 - **`R9-555` (S136, de paso desde `B10` para `B9` / fuentes de íconos — P3) — 🐛 el AAB lleva las 19 familias de
   `@expo/vector-icons` y la app usa dos: 2,4 MB de fuentes que nunca se dibujan.** MEDIDO en el AAB de vc74.
