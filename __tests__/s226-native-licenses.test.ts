@@ -65,6 +65,14 @@ const MANIFEST = JSON.parse(
   fs.readFileSync(path.join(DIR, 'MANIFEST.json'), 'utf8'),
 ) as Record<string, Native>;
 
+/** A component of the manifest; fails by an assertion, not a TypeError, when it is missing. */
+const entry = (k: string): Native => {
+  expect([k, MANIFEST[k] !== undefined]).toEqual([k, true]);
+  return MANIFEST[k];
+};
+const names = (k: string) =>
+  entry(k).files.map(f => manifestLabel(f.url, f.lines));
+
 describe('R9-554 (S226i) — the committed native manifest', () => {
   it('keys each component <name>@<version>, with its license, its .so and where they come from', () => {
     expect(Object.keys(MANIFEST).length).toBeGreaterThan(0);
@@ -106,21 +114,17 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
   });
 
   it('keeps the choices of the task: libwebp with PATENTS, zstd under BSD', () => {
-    const names = (k: string) =>
-      MANIFEST[k].files.map(f => manifestLabel(f.url, f.lines));
     expect(names('libwebp@1.3.2')).toEqual([
       'COPYING (webmproject/libwebp v1.3.2)',
       'PATENTS (webmproject/libwebp v1.3.2)',
     ]);
-    expect(MANIFEST['zstd@1dbc2e09'].license).toBe('BSD-3-Clause');
+    expect(entry('zstd@1dbc2e09').license).toBe('BSD-3-Clause');
     expect(names('zstd@1dbc2e09')).toEqual([
       'LICENSE (facebook/zstd 1dbc2e09)',
     ]);
   });
 
   it('S226n2: every component has a text; the header-only ones, the cut of their notice at the exact version', () => {
-    const names = (k: string) =>
-      MANIFEST[k].files.map(f => manifestLabel(f.url, f.lines));
     for (const [k, e] of Object.entries(MANIFEST))
       expect([k, e.files.length > 0]).toEqual([k, true]);
     const H = 'facebook/hermes hermes-v250829098.0.16';
@@ -149,7 +153,7 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
     expect(names('sqlite@3.50.3')).toEqual([
       'src/sqlite.h.in, líneas 1-10 (sqlite/sqlite version-3.50.3)',
     ]);
-    expect(MANIFEST['sqlite@3.50.3'].license).toBe('blessing');
+    expect(entry('sqlite@3.50.3').license).toBe('blessing');
     expect(names('giflib@5.2.1')).toEqual([
       'COPYING (giflib 5.2.1)',
       'openbsd-reallocarray.c, líneas 1-4 (giflib 5.2.1)',
@@ -160,8 +164,6 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
   });
 
   it('S226n2: libyuv is the 1895 of the binary, dav1d the 1.4.2-15-g2355eeb of the binary, and cpufeatures is listed', () => {
-    const names = (k: string) =>
-      MANIFEST[k].files.map(f => manifestLabel(f.url, f.lines));
     expect(MANIFEST['libyuv@464c51a0']).toBeUndefined();
     expect(names('libyuv@1895')).toEqual([
       'LICENSE (libyuv/libyuv 679e851f)',
@@ -169,7 +171,7 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
     ]);
     expect(MANIFEST['dav1d@1.4.3']).toBeUndefined();
     expect(MANIFEST['dav1d-x86inc@1.4.3']).toBeUndefined();
-    const cpu = MANIFEST['cpufeatures@ndk-r27b'];
+    const cpu = entry('cpufeatures@ndk-r27b');
     expect(cpu.license).toBe('BSD-2-Clause AND Apache-2.0');
     // Not libstatic-webp.so: its v7a binary carries no cpu-features (S226 ARM agent).
     expect(cpu.in).toEqual(['libavif_android.so']);
@@ -180,8 +182,6 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
   });
 
   it('S226n2: only what the ARM .so carry (the app ships armeabi-v7a and arm64-v8a)', () => {
-    const names = (k: string) =>
-      MANIFEST[k].files.map(f => manifestLabel(f.url, f.lines));
     // x86inc.asm (ISC) is x86 only: out.
     expect(Object.keys(MANIFEST).filter(k => /x86inc/.test(k))).toEqual([]);
     // dav1d's ARM asm: the BSD-2 of COPYING with other copyright lines; the
@@ -199,7 +199,7 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
     ]);
     // libjpeg-turbo: LICENSE.md only links the zlib License of the Neon
     // SIMD; its text comes from the header of a Neon source.
-    expect(MANIFEST['libjpeg-turbo@2.1.5.1'].license).toMatch(/\bZlib\b/);
+    expect(entry('libjpeg-turbo@2.1.5.1').license).toMatch(/\bZlib\b/);
     expect(names('libjpeg-turbo@2.1.5.1')).toEqual([
       'LICENSE.md (libjpeg-turbo/libjpeg-turbo 2.1.5.1)',
       'README.ijg (libjpeg-turbo/libjpeg-turbo 2.1.5.1)',
@@ -207,7 +207,7 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
     ]);
     // libc++ also linked statically (no NEEDED libc++_shared.so; libc++abi
     // inside; llvm-project d8003a45 in the .comment of each).
-    expect(MANIFEST['libc++@d8003a45'].in).toEqual([
+    expect(entry('libc++@d8003a45').in).toEqual([
       'libc++_shared.so',
       'libanimation-decoder-gif.so',
       'libgifimage.so',
@@ -221,7 +221,7 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
     // libavif_android.so links it statically too (no NEEDED, libc++abi
     // inside) but was built with NDK r25c (clang-r450784d1, llvm-project
     // 4c603efb), another libc++: its own entry, LICENSE.TXT at that commit.
-    expect(MANIFEST['libc++@4c603efb'].in).toEqual(['libavif_android.so']);
+    expect(entry('libc++@4c603efb').in).toEqual(['libavif_android.so']);
     expect(names('libc++@4c603efb')).toEqual([
       'libcxx/LICENSE.TXT (llvm/llvm-project 4c603efb)',
     ]);
@@ -239,7 +239,7 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
         .sort(),
     );
     for (const c of native) {
-      const e = MANIFEST[`${c.name}@${c.version}`];
+      const e = entry(`${c.name}@${c.version}`);
       expect([c.name, c.texts.map(t => t.file)]).toEqual([
         c.name,
         e.files.map(f => manifestLabel(f.url, f.lines)),
@@ -492,6 +492,8 @@ describe('R9-554 (S226n2) — a native component whose from left the build', () 
   });
 
   it('the committed manifest names artifacts of the committed lists', () => {
+    // Without the check (before bb1b6007): an assertion, not «not a function».
+    expect(typeof nativeFromMissing).toBe('function');
     const read = (f: string) =>
       JSON.parse(
         fs.readFileSync(path.join(__dirname, '../src/data', f), 'utf8'),
