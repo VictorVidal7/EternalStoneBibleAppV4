@@ -2076,6 +2076,40 @@ describe('R9-126 (S230) — el sello de la lapida de un borrado hecho ahora', ()
     expect(t).toBeLessThanOrEqual(Date.now());
     r.engine.stop();
   });
+
+  // HUECO MEDIDO (no es del motor: el sello de una edicion lo pone quien
+  // edita). Tras borrar sobre una copia +10 min, la nube tiene MI lapida con
+  // ese reloj + 1. Si la persona vuelve a crear el doc antes de que la hora
+  // real lo alcance, no hay fila previa de donde sacar el reloj: la edicion
+  // sale con el de ahora, la nube la niega, y lo que la explica es una copia
+  // propia (la lapida), que no cuenta: R9-33, y se pierde CON aviso.
+  it('HUECO: re-crear el doc despues de esa lapida, con el sello de ahora: negada contra mi propia lapida; ocho intentos y el aviso', async () => {
+    const r = await telefonoConNfut('u-s-lap-recrear');
+    const last = r.localStore.get('doc');
+    r.localStore.delete('doc');
+    r.engine.queueDelete('test', 'doc', last);
+    await settle(30);
+    expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
+    editar(r.engine, r, 'doc', copia('otra vez', nextUpdatedAt(null)));
+    await settle(30);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'otra vez',
+      nube: 'LAPIDA(Nfut)',
+      cola: [{id: 'doc', v: 'otra vez', attempts: 1, espera: true}],
+      droppedWrites: 0,
+    });
+    await reintentar(r.engine, 7);
+    const f = foto(r.engine, r, r.uid, 'doc', r.T);
+    expect(f).toMatchObject({
+      nube: 'LAPIDA(Nfut)',
+      cola: [],
+      droppedWrites: 1,
+    });
+    expect(sets(r.uid)).toEqual({ok: 1, vieja: 8, otra: 0});
+    // MEDIDO: lo que queda aqui al rendirse.
+    expect(f.local).toBe(null);
+    r.engine.stop();
+  });
 });
 
 /** Un conflicto «L mio / R suyo» y, mientras espera, el otro escribe R2 con
