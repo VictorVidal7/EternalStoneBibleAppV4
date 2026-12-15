@@ -229,6 +229,10 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
     // libavif_android.so links it statically too (no NEEDED, libc++abi
     // inside). S227-C: its .note.android.ident says NDK r27 (12077973), not
     // r25c, so it is this libc++, not the one of llvm-project 4c603efb.
+    // S229 (B6 of Duet P): the libavif .so carries no llvm-project commit of
+    // its own; what is measured is its NDK: the libc++_shared.so of NDK
+    // 27.0.12077973 (sysroot, aarch64) names llvm-project d8003a45, the same
+    // as the 27.1.12297006 of fbjni.
     expect(entry('libc++@d8003a45').from).toContain(
       'org.aomedia.avif.android:avif 1.1.1.14d8e3c4 (static, NDK r27',
     );
