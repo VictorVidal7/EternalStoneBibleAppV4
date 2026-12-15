@@ -41,9 +41,11 @@
  *  4. if none, and its `group:artifact` is in
  *     `scripts/android-license-texts/MANIFEST.json` WITH THE SAME version,
  *     the text downloaded once from the library's own repository at that
- *     version's tag or commit (`url`), kept byte for byte in that folder
- *     (`file`). Its sha256 is checked first, and a mismatch is an error. The
- *     file name says where it comes from: `LICENSE (facebook/fresco v3.6.0)`.
+ *     version's tag or commit, or from that of the code it repackages at
+ *     the version it carries (`url`; a `note` says why), kept byte for byte
+ *     in that folder (`file`). Its sha256 is checked first, and a mismatch
+ *     is an error. The file name says where it comes from:
+ *     `LICENSE (facebook/fresco v3.6.0)`.
  *     An entry may list several files (`files: [{url, file, sha256}, …]`,
  *     S226i), e.g. a LICENSE and its PATENTS: each is checked the same way
  *     and is one more text, in the manifest's order.
@@ -56,11 +58,20 @@
  * `<name>@<version>`: `{name, version, license (SPDX), in: [".so", …],
  * from: "<artifact and version that brings the .so>", files: [...]}`) is one
  * more package of the list, with `nativeIn` (the `.so` it is compiled into)
- * and `nativeFrom`, and its texts in the same `texts`. The texts are the
- * project's own files, downloaded from raw.githubusercontent.com at the tag
- * or commit of THAT version, checked by sha256 with the same function as
- * rule 4. A component whose text could not be downloaded there is listed
- * with its license and no text (`files: []`). Code of the artifact itself
+ * and `nativeFrom`, and its texts in the same `texts`. Each text was
+ * downloaded once, outside this script, from a repository at a fixed tag
+ * or commit (`url`: GitHub, googlesource or sourceforge), and is kept in
+ * that folder; the script only checks each `file` by sha256 with the same
+ * function as rule 4. That repository is the component's own, or
+ * that of another project that carries the copy that is compiled (hermes,
+ * mini_chromium, zstd), or that of the code it is deduced to derive from;
+ * its tag or commit is not always the one of the component's `version`. A
+ * text may be a cut of a source file's header (`lines`; `sourceSha256` is
+ * the sha256 of the whole file). A `note` on a file says what is not a plain
+ * copy (googlesource's base64, decoded; a deduced origin). A component with
+ * no verified text is listed with its license and no text (`files: []`).
+ * The `.so` may come from a Maven artifact or from an npm package
+ * (`nativeFrom`: `expo-sqlite 57.0.1`). Code of the artifact itself
  * (fbjni, yoga inside React Native, …) is not repeated: it is already here.
  *
  * Regenerate after a native dependency changes (an `assembleRelease` first):
