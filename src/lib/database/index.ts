@@ -27,6 +27,8 @@ import {
   resolveStrongsDefsDbAsset,
 } from './nativeSeedAssets';
 import {sanitizeFtsQuery} from '../search/sanitizeFtsQuery';
+// By file, not through the sync barrel: the sync adapters import this module.
+import {nextUpdatedAt} from '../sync/timeUtils';
 
 /** An outgoing cross-reference row (the verse a focus verse points TO). */
 export interface CrossRefOut {
@@ -2803,10 +2805,27 @@ class BibleDatabase {
     await db.runAsync('DELETE FROM favorites WHERE id = ?', [id]);
   }
 
-  async updateFavorite(id: string, updates: Partial<any>): Promise<void> {
+  /**
+   * The user's edit of a favorite. `updates.updatedAt` is this device's
+   * clock at the edit.
+   *
+   * R9-126 (S230) — what is written is the clock that comes after the row's
+   * (`nextUpdatedAt`), and it is returned: the caller puts that same value in
+   * its state, and the sync payload is read back from the row. Written as
+   * passed, an edit over a copy another device wrote with its clock ahead
+   * (or made after this device's clock went back) carried an older clock
+   * than the copy it replaced: the other device ignored it, and the server's
+   * LWW rule would refuse it. `null`: no clock was written (none passed, or
+   * no row has that id, and then nothing is written at all).
+   */
+  async updateFavorite(
+    id: string,
+    updates: Partial<any>,
+  ): Promise<number | null> {
     const db = this.getDb();
     const fields: string[] = [];
     const values: any[] = [];
+    let stamp: number | null = null;
 
     if (updates.category !== undefined) {
       fields.push('category = ?');
@@ -2825,8 +2844,14 @@ class BibleDatabase {
       values.push(updates.note);
     }
     if (updates.updatedAt !== undefined) {
+      const row = await db.getFirstAsync<{updatedAt: number}>(
+        'SELECT updated_at as updatedAt FROM favorites WHERE id = ?',
+        [id],
+      );
+      if (!row) return null;
+      stamp = nextUpdatedAt(row.updatedAt, updates.updatedAt);
       fields.push('updated_at = ?');
-      values.push(updates.updatedAt);
+      values.push(stamp);
     }
 
     if (fields.length > 0) {
@@ -2834,6 +2859,7 @@ class BibleDatabase {
       const sql = `UPDATE favorites SET ${fields.join(', ')} WHERE id = ?`;
       await db.runAsync(sql, values);
     }
+    return stamp;
   }
 
   async getFavorites(): Promise<

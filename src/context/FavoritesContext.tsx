@@ -542,14 +542,24 @@ export const FavoritesProvider: FC<{children: ReactNode}> = ({children}) => {
     updates: Partial<Omit<Favorite, 'id' | 'verseId' | 'createdAt'>>,
   ): Promise<void> {
     try {
-      const updatedData = {
-        ...updates,
-        updatedAt: Date.now(),
-      };
+      const now = Date.now();
 
       // R9-205 — see `SyncEngine.intend`.
       await getSyncEngine()?.intend('favorites', id);
-      await bibleDB.updateFavorite(id, updatedData);
+      // R9-126 (S230) — the clock of the edit is the one the row got: the one
+      // after the copy it replaces (`bibleDB.updateFavorite`), which is not
+      // `now` when that copy's clock is not behind it (another device's runs
+      // ahead; or the edit before this one took the same `now`). The state
+      // below takes it, and the payload is read from the row: one clock in
+      // the three. (`?? now`: no row had that id, and nothing was written.)
+      const stamp = await bibleDB.updateFavorite(id, {
+        ...updates,
+        updatedAt: now,
+      });
+      const updatedData = {
+        ...updates,
+        updatedAt: stamp ?? now,
+      };
 
       setFavorites(prev =>
         prev.map(f => (f.id === id ? {...f, ...updatedData} : f)),
