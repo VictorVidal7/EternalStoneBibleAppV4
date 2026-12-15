@@ -25,7 +25,8 @@
  * SDKs carry their own terms (named, no text) and, as notices, the licenses
  * of the components they bundle. The detail shows the pom's license URL
  * (a link only when it is `https:`) and, when a parent pom declared the
- * license, which one (`licenseFrom`).
+ * license, which one (`licenseFrom`); and, when the list carries them, the
+ * .so files its C/C++ code ships in (`nativeIn`, `nativeFrom`).
  *
  * Two steps in one route: the searchable list, and one package's texts.
  * Android back (useBackHandlerStep) and the header arrow close the texts
@@ -70,6 +71,10 @@ type ThirdPartyPackage = {
   licenseUrl?: string | null;
   /** The parent pom that declared the license, when not the package's own. */
   licenseFrom?: string | null;
+  /** The .so files that carry this package's C/C++ code (Android only). */
+  nativeIn?: string[];
+  /** Where that native code comes from (Android only). */
+  nativeFrom?: string | null;
 };
 type LicenseList = {
   packages: ThirdPartyPackage[];
@@ -111,6 +116,15 @@ const textKind = (p: ThirdPartyPackage): TextKind => {
 const licenseUrls = (p: ThirdPartyPackage) =>
   (p.licenseUrl ?? '').split(/\s+/).filter(u => u.length > 0);
 const isLink = (url: string) => /^https:\/\/\S+$/i.test(url);
+
+/**
+ * Fills `{{key}}` placeholders in one pass, with a function so a `$` in the
+ * data is not read as a replacement pattern.
+ */
+const fill = (template: string, values: Record<string, string>) =>
+  template.replace(/\{\{(\w+)\}\}/g, (whole, key: string) =>
+    key in values ? values[key] : whole,
+  );
 
 /** Name and version; the name alone when there is no version (Entypo+). */
 const nameVersion = (p: ThirdPartyPackage) =>
@@ -187,7 +201,7 @@ export default function ThirdPartyLicensesScreen() {
           <AppText
             scaleRole="compact"
             style={[styles.sourceLine, {color: colors.textSecondary}]}>
-            {tl.licenseFrom.replace('{{from}}', p.licenseFrom)}
+            {fill(tl.licenseFrom, {from: p.licenseFrom})}
           </AppText>
         ) : null}
         {urls.length > 0 ? (
@@ -228,6 +242,22 @@ export default function ThirdPartyLicensesScreen() {
           ),
         )}
       </View>
+    );
+  };
+
+  /** The native libraries the package's C/C++ code ships in, if listed. */
+  const renderNative = (p: ThirdPartyPackage) => {
+    const libs = (p.nativeIn ?? []).filter(l => l.length > 0);
+    if (libs.length === 0) return null;
+    const from = p.nativeFrom;
+    return (
+      <AppText
+        scaleRole="compact"
+        style={[styles.sourceLine, {color: colors.textSecondary}]}>
+        {from
+          ? fill(tl.nativeInFrom, {libs: libs.join(', '), from})
+          : fill(tl.nativeIn, {libs: libs.join(', ')})}
+      </AppText>
     );
   };
 
@@ -318,6 +348,7 @@ export default function ThirdPartyLicensesScreen() {
               {licenseLabel(selected)}
             </AppText>
             {renderSource(selected)}
+            {renderNative(selected)}
             {renderTexts(selected)}
           </ScrollView>
         ) : (

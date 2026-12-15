@@ -4140,6 +4140,8 @@ export const translations = {
       licenseFrom: 'Licencia declarada en {{from}}',
       termsLabel: 'Condiciones de la licencia:',
       openLinkHint: 'Abre la página en el navegador',
+      nativeIn: 'Código C/C++ incluido en {{libs}}',
+      nativeInFrom: 'Código C/C++ incluido en {{libs}} (de {{from}})',
     },
 
     // Settings Screen
@@ -10852,6 +10854,8 @@ export const translations = {
       licenseFrom: 'License declared in {{from}}',
       termsLabel: 'License terms:',
       openLinkHint: 'Opens the page in the browser',
+      nativeIn: 'C/C++ code included in {{libs}}',
+      nativeInFrom: 'C/C++ code included in {{libs}} (from {{from}})',
     },
 
     // Settings Screen
