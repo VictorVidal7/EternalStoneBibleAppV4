@@ -46,3 +46,30 @@ export function toMillis(value: unknown): number {
 export function millisToIso(ms: number): string {
   return new Date(ms).toISOString();
 }
+
+/**
+ * R9-126 (S230) — the `updatedAt` of an edit the user makes NOW over a copy
+ * whose clock is `prev`: this device's clock, unless the copy's is not behind
+ * it (the other device's clock runs ahead, or this one's went back). Then it
+ * is one past the copy's.
+ *
+ * The edit comes after the copy it replaces, so its clock has to say so.
+ * Stamped with `Date.now()` alone it said the opposite: the other device
+ * ignored it as older (the cloud and this phone with the edit, the other one
+ * without), and once the Firestore rules refuse a write older than the
+ * cloud's copy (`firestore.rules.draft`, `lwwOk`) it could not be uploaded at
+ * all, until the real time caught up with that clock.
+ *
+ * Only for an edit, a delete or a conflict resolution made here and now.
+ * NOT for a copy that travels with the clock it had: a restored backup, the
+ * first-sign-in bulk push, a write parked for another account. Those are
+ * older than what the cloud may hold, and have to lose to it.
+ */
+export function nextUpdatedAt(
+  prev: number | null | undefined,
+  now: number = Date.now(),
+): number {
+  return typeof prev === 'number' && Number.isFinite(prev) && prev >= now
+    ? prev + 1
+    : now;
+}

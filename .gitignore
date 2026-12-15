@@ -112,3 +112,4 @@ DOCS/REVIEW_2026-09/_scratch/
 
 # Firestore emulator (npm run test:rules)
 firestore-debug.log
+firebase-debug.log
