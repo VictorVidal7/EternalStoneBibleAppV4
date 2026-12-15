@@ -189,9 +189,10 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
     // x86inc.asm (ISC) is x86 only: out.
     expect(Object.keys(MANIFEST).filter(k => /x86inc/.test(k))).toEqual([]);
     // dav1d's ARM asm: the BSD-2 of COPYING with other copyright lines; the
-    // fewest files whose lines cover the 14 distinct ones of the 40 sources.
-    // S227: not mc_dotprod.S (its 4 lines of 2024): all of it is inside
-    // #if HAVE_DOTPROD, and the ARM .so have no SDOT/UDOT/USDOT (S227-C).
+    // fewest files whose lines cover the distinct ones of the ARM sources:
+    // COPYING and 6 cuts with 11 distinct lines. S227: not mc_dotprod.S (its
+    // 4 lines of 2024): all of it is inside #if HAVE_DOTPROD, and the ARM .so
+    // have no SDOT/UDOT/USDOT (S227-C).
     const D = '(videolan/dav1d 2355eeb8)';
     expect(names('dav1d@1.4.2-15-g2355eeb')).toEqual([
       `COPYING ${D}`,
@@ -211,7 +212,8 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
       'simd/arm/jccolor-neon.c, líneas 1-22 (libjpeg-turbo/libjpeg-turbo 2.1.5.1)',
     ]);
     // libc++ also linked statically (no NEEDED libc++_shared.so; libc++abi
-    // inside; llvm-project d8003a45 in the .comment of each).
+    // inside; llvm-project d8003a45 in the .comment of each one that has
+    // it; libavif_android.so has none: its NDK, below).
     expect(entry('libc++@d8003a45').in).toEqual([
       'libc++_shared.so',
       'libanimation-decoder-gif.so',
