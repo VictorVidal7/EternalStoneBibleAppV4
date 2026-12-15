@@ -80,13 +80,16 @@ new App User ID». Regla: una ofrenda de prueba se reembolsa CON retiro del acce
 **El AVD** (`Pixel_9_Pro_Prueba`, `s225-antes`, `-no-snapshot-save`; APK `S227-r8/app-release-s227.apk` de
 `a0607ec3`, `configuration.txt` `07c95f6c` = la 226; logcat continuo `S227-r8/logcat-s227-todo.txt`):
 
-- Instalación limpia, onboarding, SIN iniciar sesión, ~45 s: Ajustes dice «App extras» (sin extras): el SDK **no**
-  publicó solo la compra activa de Play como anónimo.
+- Instalación limpia, onboarding, SIN iniciar sesión, ~45 s: Ajustes dice «App extras» (sin extras): los extras
+  NO llegaron al anónimo (si el SDK intentó publicar la compra y recibió el mismo error, no se ve: RevenueCat no
+  registra en release).
 - La hoja de ofrenda con optimizado: los 3 precios (MX$17, 49, 119) y «Restaurar mi ofrenda anterior»
   (`getOfferings` y su mapeo, medidos por primera vez con optimize).
 - **«Restaurar»: «We couldn't check for a previous offering. Check your connection and try again.»** en ~1 s;
   logcat: `offeringService: restore failed` con `PaymentPendingError` («The payment for this non-subscription
   product is not complete», código 20).
+- Medido con optimizado: el método `restorePurchases` del puente corrió y devolvió el error nativo igual que el
+  control; lo que falta es «Restaurar» con ÉXITO.
 - **Control** (APK de la 225 con R8 SIN optimizar, mismo estado): el mismo `PaymentPendingError`. **No es R8**: es
   el estado en que Play dejó la compra reembolsada sin retiro (ESPECULATIVO el mecanismo). De pasada: la app le dice
   «revisa tu conexión» a un pago pendiente (VISTOS).
@@ -129,3 +132,11 @@ Todos los worktrees nacieron en `main` (`96def972`), no en la rama del principal
 ## 8. La `scopeNote` nueva (agente F; Victor la ve antes del merge)
 
 ES: «Esta es la lista de los componentes que usa la app y la licencia de cada uno: los de JavaScript, a partir de sus dependencias; las bibliotecas nativas de Android, a partir de lo que resuelve el build; y el código C/C++ de terceros que va dentro de ellas. La licencia es la que declara cada componente o, en el código C/C++, la que indican sus archivos. El texto de cada licencia viene del propio paquete cuando lo trae; si no, de un repositorio en una versión concreta (a veces, el aviso de la cabecera de un archivo de código): el del proyecto, el de otro proyecto que trae la copia que se compila, o el del código que reempaqueta o del que se deduce que deriva; o es la copia del texto de Apache 2.0 de otra biblioteca. Cada texto dice de dónde viene; si un componente no tiene texto, se indica en su fila. […]» (exacta en `src/i18n/translations.ts`; la inglesa, equivalente). H4 cae con la nota vieja en cada idioma.
+
+## 9. Cierre
+
+Validate verde sobre `d4a52fb7` (743 suites, 9346 pruebas; lint 0 errores y 95 avisos; prettier limpio), sin
+worktrees ni AVD. **Consecuencia para la 228 (asesor):** «Restaurar» falló desde un anónimo SIN extras que ya veía
+los 3 precios, así que quitar los extras en RevenueCat probablemente no destraba «Restaurar»: primero, solo lectura
+(qué pago ve Play como pendiente: Play Store del AVD, Play Console, los anónimos de hoy en RevenueCat); el «adelante
+con quitarlos» de Victor queda en espera de eso; si no sirve, la vía limpia es una segunda cuenta Google.

@@ -469,7 +469,8 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     `androidLicenses.json` regenerado (`a0607ec3`). N: nada bloquea (M2 y B7 descartados con medida). O: R8 8.12.14
     < 8.12.19 (Android vitals ignora `r8.json`), 16 KB de las `.so` de AAR bien, Zero Tap Sign-In (abril 2027). AVD:
     hoja de ofrenda con optimizado; «Restaurar» = `PaymentPendingError` también sin optimizar (no R8).
-    ⚠️ La contraseña del keystore de subida salió a Duet en un adjunto (§8). **P1 + P2 = 2**; «sin etiqueta: 0».
+    ⚠️ La contraseña del keystore de subida salió a Duet en un adjunto (§8). **P1 + P2 = 2**; «sin etiqueta: 0». Validate verde
+    sobre `d4a52fb7` (743 suites, 9346 pruebas; lint 0 errores y 95 avisos).
     **Sigue la 228** (`_scratch/S228-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
@@ -2297,8 +2298,10 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     del 2027-02-15. ¿Se sube AGP a 8.12.3+ (build nativo, otra vuelta de AVD) o se mide primero con `android analyze`
     sobre un AAB?
   - **Zero Tap Sign-In (abril 2027):** requisito nuevo de Play; ¿cuándo se empieza?
-  - **Pendiente con su OK ya dado:** la donación de prueba (y su reembolso) y quitar los extras en RevenueCat (doble
-    check con el asesor), luego «Restaurar» y la compra de ofrenda con optimizado.
+  - **Pendiente con su OK ya dado:** la donación de prueba (y su reembolso). **Quitar los extras en RevenueCat, EN
+    ESPERA** (doble check del asesor): «Restaurar» dio `PaymentPendingError` desde un anónimo SIN extras, así que
+    quitarlos probablemente no lo destraba; primero averiguar en solo lectura qué pago ve Play como pendiente; si no
+    sirve, una segunda cuenta Google. Y el mensaje «revisa tu conexión» ante un pago pendiente (dinero; VISTOS).
   - **Decidido por mí (reversible):** cpufeatures como `BSD-2-Clause` con la cabecera de `cpu-features.c` (el NOTICE
     era el de la raíz del NDK).
   - **El AVD** quedó apagado con el APK de CONTROL de la 225 (`app-release-conR8.apk`) instalado; el snapshot
