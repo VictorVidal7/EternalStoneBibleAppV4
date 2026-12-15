@@ -544,6 +544,28 @@ export function droppedStorageKey(uid: string): string {
 export const RETRY_BASE_DELAY_MS = 30 * 1000;
 export const RETRY_MAX_DELAY_MS = 30 * 60 * 1000;
 
+/**
+ * R9-126 (S230) — whether a push failed because the server DENIED it: the
+ * rules said no, which is an answer about that one write and not a problem
+ * of the connection (each `set()` is a batch of its own in the SDK, and the
+ * native SDK retries quota, no network and the token by itself, without
+ * telling). With LWW in the rules, a write older than the cloud's copy gets
+ * this answer for good.
+ *
+ * By the SDK's code and nothing else (RNFirebase rejects with
+ * `error.code === 'firestore/permission-denied'`, and `sync/firestore.ts`
+ * lets it through as it is). Not by the message: an error that only reads
+ * «permission-denied» is not known to be the server's answer, and goes on as
+ * every failed push did (R9-33).
+ */
+function isDenied(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    (err as {code?: unknown}).code === 'firestore/permission-denied'
+  );
+}
+
 export function retryDelayMs(attempts: number): number {
   if (attempts <= 0) return 0;
   const exponential = RETRY_BASE_DELAY_MS * 2 ** (attempts - 1);
@@ -7330,7 +7352,6 @@ export class SyncEngine {
           // it would burn a retry, could drop the write, and the drop would be
           // recorded against whoever is signed in NOW.
           if (!isCurrent()) break;
-          erroredOut = true;
           // R9-243 — see `rejectedAwaitingRevert`.
           this.rejectedAwaitingRevert.set(
             `${item.uid}\u0000${suppressKey(item.collection, item.id)}`,
@@ -7344,6 +7365,26 @@ export class SyncEngine {
               q.collection === item.collection &&
               q.id === item.id,
           );
+          // R9-126 (S230) — the server DENIED this payload (`isDenied`), and
+          // the payload is no longer what waits in the queue. Nothing failed
+          // that a retry could mend, and nothing is left to retry:
+          // - its entry is gone: the take-back came before the rejection (the
+          //   order is not measured on Android), LWW took the newer copy of
+          //   the other device and the entry lost to it there (option C);
+          // - or a newer edit replaced it while it was in flight (R9-184): the
+          //   denial was of the older payload. Charged to the newer one
+          //   (R9-34 does, for a failure that says nothing of the payload),
+          //   that edit waited out a backoff it had not earned, with an
+          //   attempt of its eight spent.
+          // So no attempt, no wait and no `lastError` (it stayed on screen
+          // until the next push or snapshot), and the flush goes on: the
+          // denial of one write says nothing of the next (before, the rest of
+          // the batch waited for another flush). The edit that replaced it is
+          // new work, and goes up at the tail of this flush.
+          if (isDenied(err) && (idx < 0 || this.queue[idx] !== item)) {
+            continue;
+          }
+          erroredOut = true;
           if (idx >= 0) {
             // R9-34 — spread the entry as it is in the queue RIGHT NOW, not
             // the `item` snapshot taken when this flush started. If the user

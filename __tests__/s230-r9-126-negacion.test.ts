@@ -1091,6 +1091,126 @@ describe('R9-126 (S230) — negada por vieja: lo que ya convergia (caracterizaci
   });
 });
 
+/** Los `lastError` que el estado llego a mostrar desde ahora. */
+function erroresDe(engine: SyncEngine): Array<string | null> {
+  const vistos: Array<string | null> = [];
+  engine.subscribe(st => {
+    if (st.lastError !== null) vistos.push(st.lastError);
+  });
+  return vistos;
+}
+
+describe('R9-126 (S230) — negada y YA explicada: la entrada salio de la cola o una re-edicion la reemplazo', () => {
+  it('a (el take-back antes que el rechazo): la entrada ya salio por la opcion C; el rechazo no deja `lastError`', async () => {
+    const uid = 'u-a2';
+    const T = Date.now() - 5 * MIN;
+    const tel = await telefono(uid, T);
+    const errores = erroresDe(tel.engine);
+    const g = enVuelo('doc');
+    editar(tel.engine, tel, 'doc', copia('W', T + 60_000));
+    await settle();
+    otro(uid, 'doc', copia('N', T + 120_000));
+    await settle();
+    mockRevertFirst = true;
+    g.soltar();
+    await settle(30);
+    await reintentar(tel.engine, 2);
+    expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+      local: 'N',
+      nube: 'N',
+      cola: [],
+      conflictos: [],
+      droppedWrites: 0,
+      lastError: null,
+    });
+    expect(errores).toEqual([]);
+    expect(sets(uid)).toEqual({ok: 0, vieja: 1, otra: 0});
+    tel.engine.stop();
+  });
+
+  it('h2 (R9-203, el take-back antes que el rechazo): la lapida negada ya salio; sin `lastError`', async () => {
+    const r = await telefonoConC0('u-h2');
+    const errores = erroresDe(r.engine);
+    const g = enVuelo('doc');
+    borrar(r.engine, r, 'doc', r.T + 60_000);
+    await settle();
+    otro(r.uid, 'doc', copia('N', r.T + 120_000));
+    await settle();
+    mockRevertFirst = true;
+    g.soltar();
+    await settle(30);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'N',
+      nube: 'N',
+      cola: [],
+      droppedWrites: 0,
+      lastError: null,
+    });
+    expect(errores).toEqual([]);
+    r.engine.stop();
+  });
+
+  it.each(ORDENES)(
+    'f (%s): W2, mas nueva que N, reemplaza a W en vuelo: no hereda ni el intento ni la espera de la negada, y sube en ese mismo flush',
+    async (_orden, primeroTakeBack) => {
+      const uid = `u-f-${primeroTakeBack}`;
+      const T = Date.now() - 5 * MIN;
+      const tel = await telefono(uid, T);
+      const errores = erroresDe(tel.engine);
+      const g = enVuelo('doc');
+      editar(tel.engine, tel, 'doc', copia('W', T + 60_000));
+      await settle();
+      otro(uid, 'doc', copia('N', T + 120_000));
+      await settle();
+      editar(tel.engine, tel, 'doc', copia('W2', T + 240_000));
+      await settle();
+      mockRevertFirst = primeroTakeBack;
+      g.soltar();
+      await settle(30);
+      // Sin esperar ningun backoff ni pedir otro flush.
+      expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+        local: 'W2',
+        nube: 'W2',
+        cola: [],
+        conflictos: [],
+        droppedWrites: 0,
+        lastError: null,
+        sets: ['doc@60:negada-vieja', 'doc@240:ok'],
+      });
+      expect(errores).toEqual([]);
+      tel.engine.stop();
+    },
+  );
+
+  it('j (el take-back antes que el rechazo): la primera entrada del lote, negada y ya fuera de la cola, no corta el lote: la segunda sube en ese flush', async () => {
+    const uid = 'u-j-tb';
+    const T = Date.now() - 5 * MIN;
+    const tel = await telefono(uid, T);
+    tel.engine.__setOnlineForTests(false);
+    editar(tel.engine, tel, 'doc', copia('W', T + 60_000));
+    editar(tel.engine, tel, 'otro-doc', copia('Z', T + 61_000));
+    await settle();
+    const g = enVuelo('doc');
+    tel.engine.__setOnlineForTests(true);
+    await settle();
+    otro(uid, 'doc', copia('N', T + 120_000));
+    await settle();
+    mockRevertFirst = true;
+    g.soltar();
+    await settle(30);
+    expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+      local: 'N',
+      nube: 'N',
+      cola: [],
+      droppedWrites: 0,
+      lastError: null,
+      sets: ['doc@60:negada-vieja', 'otro-doc@61:ok'],
+    });
+    expect(ver(coll(uid).__cloud('otro-doc'))).toBe('Z');
+    tel.engine.stop();
+  });
+});
+
 /** Un telefono con C0 (de antes, sobre el piso) en la nube y aqui. */
 async function telefonoConC0(uid: string) {
   const T = Date.now() - 5 * MIN;
