@@ -514,6 +514,12 @@
         "sha256": "467e2cad8d82ff5f09b98012bdb1af3bc9e4915d237a1e34ea1f66a21717e70e",
         "lines": [10, 14],
         "sourceSha256": "c72f734ecbb4d2c58a9f3c252c2a499677cf358cd556b313e886e3a30e59cba5"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/juanchopanza/cppblog/dd7cc2adc8481049c5faec1299d1e7a29874996d/Concurrency/Queue/LICENSE.txt",
+        "file": "juanchopanza-cppblog-dd7cc2ad-Concurrency-Queue-LICENSE.txt",
+        "sha256": "eefe5f8b5680742f47667aa2fbf4a4c092b1b959b30148a7a5b7769371eeaced",
+        "note": "ThreadSafeQueue.h nombra la BSD-2 sin su texto; su origen (deducido, S227: mismo copyright de Juan Palacios y mismo esqueleto) es Concurrency/Queue/Queue.h de cppblog: la BSD-2 completa de esa carpeta"
       }
     ]
   },

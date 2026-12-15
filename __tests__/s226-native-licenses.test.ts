@@ -149,6 +149,9 @@ describe('R9-554 (S226i) — the committed native manifest', () => {
     ]);
     expect(names('threadsafequeue@worklets-0.10.1')).toEqual([
       'packages/react-native-worklets/Common/cpp/worklets/Tools/ThreadSafeQueue.h, líneas 10-14 (software-mansion/react-native-reanimated worklets-0.10.1)',
+      // S227: the header only names the BSD-2; the full text, of the queue
+      // it comes from (same copyright and skeleton, S227-C).
+      'Concurrency/Queue/LICENSE.txt (juanchopanza/cppblog dd7cc2ad)',
     ]);
     expect(names('sqlite@3.50.3')).toEqual([
       'src/sqlite.h.in, líneas 1-10 (sqlite/sqlite version-3.50.3)',
