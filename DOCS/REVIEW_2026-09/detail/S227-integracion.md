@@ -113,15 +113,19 @@ new App User ID». Regla: una ofrenda de prueba se reembolsa CON retiro del acce
 
 ## 7. Agentes (medir antes y después)
 
-| agente                       | modelo | resultado                                                                    |
-| ---------------------------- | ------ | ---------------------------------------------------------------------------- |
-| A dinero bajo R8             | Fable  | nada roto en RevenueCat; Billing cambió; el guion del recorrido              |
-| B revert por pieza de la 226 | Opus   | 59a4b708 sin prueba; 3 pruebas mal enfocadas; validaciones sin prueba        |
-| C cabos de `R9-554`          | Opus   | mc_dotprod fuera, avif r27, cppblog, cpufeatures BSD-2, los 2 Maven fijables |
-| D arreglos                   | Opus   | 10 commits                                                                   |
-| E revisor de D               | Opus   | nada bloquea; 2 P3 y textos → F                                              |
-| F prueba Maven y `scopeNote` | Opus   | ver §8 de CONTINUAR (si entró)                                               |
-| lector web                   | —      | confirma las 3 citas de O                                                    |
+| agente                       | modelo | resultado                                                                                                         |
+| ---------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
+| A dinero bajo R8             | Fable  | nada roto en RevenueCat; Billing cambió; el guion del recorrido                                                   |
+| B revert por pieza de la 226 | Opus   | 59a4b708 sin prueba; 3 pruebas mal enfocadas; validaciones sin prueba                                             |
+| C cabos de `R9-554`          | Opus   | mc_dotprod fuera, avif r27, cppblog, cpufeatures BSD-2, los 2 Maven fijables                                      |
+| D arreglos                   | Opus   | 10 commits                                                                                                        |
+| E revisor de D               | Opus   | nada bloquea; 2 P3 y textos → F                                                                                   |
+| F prueba Maven y `scopeNote` | Opus   | 4 commits (`de396405` a `7bc12d0b`): prueba Maven (cae sin el texto de brotli, re-verificado acá), la `scopeNote` |
+| lector web                   | —      | confirma las 3 citas de O                                                                                         |
 
 Todos los worktrees nacieron en `main` (`96def972`), no en la rama del principal: el encargo tiene que decir
 `git checkout --detach <sha>` (RECETAS).
+
+## 8. La `scopeNote` nueva (agente F; Victor la ve antes del merge)
+
+ES: «Esta es la lista de los componentes que usa la app y la licencia de cada uno: los de JavaScript, a partir de sus dependencias; las bibliotecas nativas de Android, a partir de lo que resuelve el build; y el código C/C++ de terceros que va dentro de ellas. La licencia es la que declara cada componente o, en el código C/C++, la que indican sus archivos. El texto de cada licencia viene del propio paquete cuando lo trae; si no, de un repositorio en una versión concreta (a veces, el aviso de la cabecera de un archivo de código): el del proyecto, el de otro proyecto que trae la copia que se compila, o el del código que reempaqueta o del que se deduce que deriva; o es la copia del texto de Apache 2.0 de otra biblioteca. Cada texto dice de dónde viene; si un componente no tiene texto, se indica en su fila. […]» (exacta en `src/i18n/translations.ts`; la inglesa, equivalente). H4 cae con la nota vieja en cada idioma.

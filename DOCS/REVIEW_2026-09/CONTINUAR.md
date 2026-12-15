@@ -2292,7 +2292,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     copia del `build.gradle` generado). Para Victor: borrar ese adjunto en Duet y cambiar la contraseña en SU terminal,
     fuera del chat, con copia del `.jks` antes (y `keystore.properties`).
   - **Para Victor:** UN merge y push de `fix/s227-licencias` (lleva la 226 adentro): producción = lo de la 226 (§ «De la
-    226») más los manifiestos y datos de licencias y la `scopeNote` nueva (si el agente F entró: verla antes).
+    226») más los manifiestos y datos de licencias y la `scopeNote` nueva (agente F, `3d11d1f2` y `7bc12d0b`: Victor la ve antes del merge; texto en `detail/S227-integracion.md` §8).
   - **R8 8.12.14 < 8.12.19:** Android vitals ignora `r8.json` y estima la ofuscación con heurísticas para el requisito
     del 2027-02-15. ¿Se sube AGP a 8.12.3+ (build nativo, otra vuelta de AVD) o se mide primero con `android analyze`
     sobre un AAB?
