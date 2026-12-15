@@ -10,7 +10,10 @@
  *  1. Copies the widget's Kotlin source, layout, drawable and metadata
  *     into the prebuilt Android project.
  *  2. Adds the widget's <receiver> entry to AndroidManifest.xml.
- *  3. Appends the widget's two string resources to strings.xml.
+ *  3. Writes the widget's two string resources: English in the default
+ *     values/strings.xml, Spanish in values-es/strings.xml. Same rule as
+ *     the verse itself (VerseWidgetProvider.kt, R9-451): the widget follows
+ *     the PHONE's language, "es" → Spanish, anything else → English.
  *
  * Para la gloria de Dios Todopoderoso.
  */
@@ -22,6 +25,7 @@ const {
   withStringsXml,
   withDangerousMod,
   AndroidConfig,
+  XML,
 } = require('@expo/config-plugins');
 
 const PACKAGE = 'com.eternalstonebible.app';
@@ -35,6 +39,42 @@ const WIDGET_FILES = {
 };
 
 const ASSETS_ROOT = path.join(__dirname, 'widget-files');
+
+// The widget's own resource strings, per phone language. English is the
+// default (values/), Spanish goes to values-es/.
+const WIDGET_STRINGS = {
+  en: [
+    {name: 'verse_widget_label', value: 'VERSE OF THE DAY'},
+    {
+      name: 'verse_widget_description',
+      value:
+        'Curated Bible verse, a different rotation each day. Tap the widget to open that passage in the app.',
+    },
+  ],
+  es: [
+    {name: 'verse_widget_label', value: 'VERSO DEL DÍA'},
+    {
+      name: 'verse_widget_description',
+      value:
+        'Versículo bíblico curado, una rotación distinta cada día. Toca el widget para abrir ese pasaje en la app.',
+    },
+  ],
+};
+
+/** Sets each wanted <string> in a parsed resources XML, adding the missing. */
+function upsertStrings(xml, wanted) {
+  xml.resources = xml.resources || {};
+  xml.resources.string = xml.resources.string || [];
+  for (const w of wanted) {
+    const existing = xml.resources.string.find(s => s.$.name === w.name);
+    if (existing) {
+      existing._ = w.value;
+    } else {
+      xml.resources.string.push({$: {name: w.name}, _: w.value});
+    }
+  }
+  return xml;
+}
 
 function copyFile(src, dest) {
   fs.mkdirSync(path.dirname(dest), {recursive: true});
@@ -65,6 +105,15 @@ const withVerseWidget = config => {
         path.join(ASSETS_ROOT, WIDGET_FILES.xml),
         path.join(mainDir, 'res', 'xml', WIDGET_FILES.xml),
       );
+      // Spanish strings (values-es), merged into whatever is already there.
+      const esPath = path.join(mainDir, 'res', 'values-es', 'strings.xml');
+      const esXml = await AndroidConfig.Resources.readResourcesXMLAsync({
+        path: esPath,
+      });
+      await XML.writeXMLAsync({
+        path: esPath,
+        xml: upsertStrings(esXml, WIDGET_STRINGS.es),
+      });
       return cfg;
     },
   ]);
@@ -108,26 +157,10 @@ const withVerseWidget = config => {
     return cfg;
   });
 
-  // 3. Append the widget's string resources.
+  // 3. Default (English) strings in values/strings.xml; the Spanish ones are
+  //    written to values-es/ by the dangerous mod above.
   config = withStringsXml(config, async cfg => {
-    const strings = cfg.modResults;
-    const wanted = [
-      {name: 'verse_widget_label', value: 'VERSO DEL DÍA'},
-      {
-        name: 'verse_widget_description',
-        value:
-          'Versículo bíblico curado, una rotación distinta cada día. Toca el widget para abrir ese pasaje en la app.',
-      },
-    ];
-    strings.resources.string = strings.resources.string || [];
-    for (const w of wanted) {
-      const existing = strings.resources.string.find(s => s.$.name === w.name);
-      if (existing) {
-        existing._ = w.value;
-      } else {
-        strings.resources.string.push({$: {name: w.name}, _: w.value});
-      }
-    }
+    cfg.modResults = upsertStrings(cfg.modResults, WIDGET_STRINGS.en);
     return cfg;
   });
 
