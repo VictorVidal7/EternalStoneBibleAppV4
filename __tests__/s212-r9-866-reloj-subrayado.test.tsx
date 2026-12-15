@@ -787,6 +787,9 @@ describe('R9-866 — el orden de R9-843 sigue igual, con el lector real', () => 
     await stopClock();
     // Both come back at 3200, microtasks apart: the delete's step starts
     // once the colour's step queued, so its tombstone goes up last.
+    // R9-126 (S230) — it was [3200, 3200]: the tombstone had the colour's
+    // very clock. A delete made now comes after the copy it removes
+    // (`nextUpdatedAt`): with the clock not past the colour's, one more.
     expect({
       filas: mockRan,
       relojesDeLaNube: pushedClocks(),
@@ -794,7 +797,7 @@ describe('R9-866 — el orden de R9-843 sigue igual, con el lector real', () => 
     }).toEqual({
       // S215 (R9-903) — no second delete from its own tombstone's echo.
       filas: [`${VID}=${GREEN}`, `${VID} borrado`],
-      relojesDeLaNube: [INTENT_TIMEOUT_MS + 200, INTENT_TIMEOUT_MS + 200],
+      relojesDeLaNube: [INTENT_TIMEOUT_MS + 200, INTENT_TIMEOUT_MS + 201],
       tienda: null,
       nube: 'lápida',
     });

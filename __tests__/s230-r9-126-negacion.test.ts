@@ -2241,4 +2241,24 @@ describe('R9-126 (S230) — el sello de `resolveConflict` sobre «lo suyo» con 
     expect(f.conflictos).toEqual(['doc: mio=L suyo=R2']);
     otra.stop();
   });
+
+  // MEDIDO, y de la base (la ventana de 30 s): el sello «uno mas que lo
+  // suyo» cae a 1 ms de la copia del otro aparato, que es SU escritura. Alli
+  // lo elegido aqui llega dentro de su ventana, y le pregunta.
+  it('del lado del OTRO aparato: su escritura en X ya subio, y lo que aqui se eligio llega con X + 1 y otro contenido: alli es un conflicto', async () => {
+    const uid = 'u-s-otro-lado';
+    const T = Date.now() - 5 * MIN;
+    const tel = await telefono(uid, T);
+    editar(tel.engine, tel, 'doc', copia('R2', T + 60_000));
+    await settle(30);
+    expect(ver(coll(uid).__cloud('doc'))).toBe('R2');
+    otro(uid, 'doc', copia('L', T + 60_001));
+    await settle(30);
+    expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+      local: 'R2',
+      nube: 'L',
+      conflictos: ['doc: mio=R2 suyo=L'],
+    });
+    tel.engine.stop();
+  });
 });

@@ -1003,10 +1003,13 @@ describe('R9-810 / R9-811 — la copia del otro sobre la que se edito, entregada
         {adelanto: 0, hueco: 10_000, reedita: true},
         'W2@+73000',
       ],
+      // R9-126 (S230) — era 'borrado@+62000' (el reloj de aqui, 3 s ANTES
+      // que el de N1): la lapida de un borrado hecho ahora lleva un reloj
+      // MAYOR que el de la copia que borra (`nextUpdatedAt`), N1 + 1.
       [
         'un borrado con el reloj del otro adelantado',
         {adelanto: 5_000, hueco: 2_000, borra: true},
-        'borrado@+62000',
+        'borrado@+65001',
       ],
       [
         'un borrado con los relojes en hora',
@@ -1081,13 +1084,18 @@ describe('R9-810 / R9-811 — la copia del otro sobre la que se edito, entregada
 
     it('un BORRADO encima de la copia del otro (su reloj 5 s adelantado): la cache no la revive, y la lapida sube', async () => {
       const uid = 'uid-811-borra';
-      // La lapida lleva el reloj de aqui: 3 s ANTES del sello de N1.
+      // R9-126 (S230) — la lapida llevaba el reloj de aqui (`tW`, 3 s
+      // ANTES del sello de N1) y solo `over` evitaba que la cache la
+      // reviviera. Ahora lleva un reloj MAYOR que el de N1 (N1 + 1,
+      // `nextUpdatedAt`): la copia entregada otra vez pierde tambien por
+      // reloj (R9-256), y queda retenida igual. Lo demas no cambia.
       const {p1, N1, tW} = await hastaMorir(uid, {
         adelanto: 5_000,
         hueco: 2_000,
         borra: true,
       });
-      const lapida = `borrado@+${tW - T0}`;
+      expect(tW).toBeLessThan(N1.updatedAt);
+      const lapida = `borrado@+${N1.updatedAt + 1 - T0}`;
       const p2 = await arrancar(uid, p1);
       // Sin el arreglo: local N1 (revivida), cola [] y aplicadas 1.
       expect({

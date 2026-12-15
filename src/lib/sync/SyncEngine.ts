@@ -2116,6 +2116,12 @@ export class SyncEngine {
    * (`recentAcked`, `ownStamps`), and both sides of its conflict, if one
    * waits: the delete lands over «theirs» whichever clock runs ahead, as it
    * did with this device's ahead, and the conflict stays for the user.
+   *
+   * But never a copy of the cloud applied on the row AFTER the write was
+   * announced (`WriteIntent.copied`, R9-880): the user did not act on that
+   * one. Its clock is in the intention (`rebase`) and in the doc's mark by
+   * then, and stamped over it the write always won; whether it lost to that
+   * copy is for the row to say (R9-896, R9-911), by the clock it had before.
    */
   private newestClockOf(
     collection: string,
@@ -2127,9 +2133,13 @@ export class SyncEngine {
     // With no session, the account the write will be queued for, if it is
     // known by now (see `loadStoreOwner`).
     const uid = this.uid ?? this.storeOwner ?? null;
+    const intent =
+      uid !== null ? this.intents.get(uid, collection, id) : undefined;
+    const copied = intent?.live === true && intent.copied === true;
     if (uid !== null) {
-      const before = this.intents.get(uid, collection, id)?.before;
-      if (typeof before === 'number') clocks.push(before);
+      if (!copied && typeof intent?.before === 'number') {
+        clocks.push(intent.before);
+      }
       const queued = this.queue.find(
         q => q.uid === uid && q.collection === collection && q.id === id,
       );
@@ -2149,7 +2159,7 @@ export class SyncEngine {
     }
     // The session's own (cleared, or another account's, with no session).
     if (this.uid !== null) {
-      clocks.push(this.theirsApplied.get(key) ?? 0);
+      if (!copied) clocks.push(this.theirsApplied.get(key) ?? 0);
       if (this.ownStampsUid.get(collection) === this.uid) {
         clocks.push(...(this.ownStamps.get(collection)?.get(id) ?? []));
       }
