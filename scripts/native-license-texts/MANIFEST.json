@@ -31,8 +31,8 @@
     "name": "cpufeatures",
     "version": "ndk-r27b",
     "license": "BSD-2-Clause AND Apache-2.0",
-    "in": ["libavif_android.so", "libstatic-webp.so"],
-    "from": "org.aomedia.avif.android:avif 1.1.1.14d8e3c4 (NDK r25c); com.facebook.fresco:webpsupport 3.6.0 (armeabi-v7a, NDK 27.1.12297006)",
+    "in": ["libavif_android.so"],
+    "from": "org.aomedia.avif.android:avif 1.1.1.14d8e3c4 (NDK r25c)",
     "files": [
       {
         "url": "https://android.googlesource.com/platform/ndk/+/0bc34bb24c55108cb127dd2a3cafc59cfbc524b9/sources/android/cpufeatures/cpu-features.c?format=TEXT",
