@@ -6,6 +6,7 @@
 import {BibleDatabase} from '../database';
 import {Highlight, HighlightColor, HighlightCategory} from './index';
 import {getSyncEngine} from '../sync/instance';
+import {nextUpdatedAt} from '../sync/timeUtils';
 
 /** R9-885 — a verse's place in its chain, taken at a tap (`holdVerseTurn`). */
 export interface VerseTurnHold {
@@ -214,7 +215,13 @@ export class HighlightService {
       withdraw?.();
       throw new Error(`Highlight not found for verse: ${verseId}`);
     }
-    const now = Date.now();
+    // R9-126 (S230) — the clock of an edit comes after the one of the row it
+    // replaces (`nextUpdatedAt`), read in this step. With `Date.now()` alone,
+    // an edit over a copy another device wrote with its clock ahead (or made
+    // after this device's clock went back) carried an older clock than the
+    // copy: the other device ignored it, and the server's LWW rule would
+    // refuse it. The row and what is queued (`saved`) take this one value.
+    const stamp = nextUpdatedAt(existing.updatedAt);
     const fields: string[] = [];
     const values: any[] = [];
 
@@ -249,7 +256,7 @@ export class HighlightService {
     values.push(existing.createdAt);
 
     fields.push('updated_at = ?');
-    values.push(now);
+    values.push(stamp);
 
     const sql = `UPDATE highlights SET ${fields.join(', ')} WHERE verse_id = ?`;
     values.push(verseId);
@@ -269,7 +276,7 @@ export class HighlightService {
           : (updates.category ?? undefined),
       note:
         updates.note === undefined ? existing.note : updates.note || undefined,
-      updatedAt: now,
+      updatedAt: stamp,
     };
     queue?.(saved);
     return saved;
@@ -398,7 +405,14 @@ export class HighlightService {
     void turn?.catch(() => undefined);
     return this.inVerseTurn(verseId, async () => {
       await turn;
+      // R9-126 (S230) — the clock of the tap comes after the one of the row
+      // it recolours (`nextUpdatedAt`; see `updateInTurn`). The row is read
+      // here, in the step: the upsert below still decides alone between
+      // «update» and «create» (R9-866), this read only gives the clock. With
+      // no row it is a new highlight: this device's clock.
+      const before = await this.getHighlightByVerse(verseId);
       const now = Date.now();
+      const stamp = nextUpdatedAt(before?.updatedAt, now);
       const sql = `
       INSERT INTO highlights
       (id, verse_id, book_id, chapter, verse, color, category, note, created_at, updated_at)
@@ -413,7 +427,7 @@ export class HighlightService {
         verse,
         color,
         now,
-        now,
+        stamp,
       ]);
       const row = await this.getHighlightByVerse(verseId);
       // R9-884 — a copy of the cloud the sync adapter applied between the
@@ -430,9 +444,11 @@ export class HighlightService {
       // row gone nothing is queued, as before: the clock of the delete
       // that took it is not known here, and over a newer one the tap would
       // revive the highlight with a clock older than the cloud's.
+      // R9-126 (S230) — «the tap's clock» is the one written above (`stamp`),
+      // not `Date.now()`: over a row with its clock ahead they differ.
       if (!row) return null;
       const saved: Highlight =
-        row.updatedAt < now ? {...row, color, updatedAt: now} : row;
+        row.updatedAt < stamp ? {...row, color, updatedAt: stamp} : row;
       queue(saved);
       return saved;
     });

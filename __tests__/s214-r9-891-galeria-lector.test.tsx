@@ -863,9 +863,12 @@ describe('R9-891 — the gallery and the reader with the disk of the intentions 
     // S215 — the guard the case above lost with R9-898 (the ✕ waits for the
     // gallery's edit and asks): outside the chain, the store kept «amarillo,
     // nota» and the cloud «verde» without the note, with the same clock.
+    // R9-126 (S230) — both steps run in the same millisecond (the clock is
+    // frozen): the colour, written after the gallery's edit, carries the
+    // clock after it (`nextUpdatedAt`), not the same one.
     expect(await scenario('galería guarda', 'verde', 0, {trips: 0})).toEqual({
-      tienda: `verde nota=nota galería reloj=${INTENT_TIMEOUT_MS}`,
-      nube: `verde nota=nota galería reloj=${INTENT_TIMEOUT_MS}`,
+      tienda: `verde nota=nota galería reloj=${INTENT_TIMEOUT_MS + 1}`,
+      nube: `verde nota=nota galería reloj=${INTENT_TIMEOUT_MS + 1}`,
       saveError: false,
     });
   });
@@ -879,11 +882,14 @@ describe('R9-891 — the gallery and the reader with the disk of the intentions 
   });
 
   it('a colour in the reader, the gallery saves two trips later (disk sound): the colour and the note in both', async () => {
+    // R9-126 (S230) — the same millisecond for both (the clock is frozen):
+    // the gallery's edit, written after the colour, carries the clock after
+    // it (`nextUpdatedAt`).
     expect(
       await scenario('verde', 'galería guarda', 0, {trips: 2, hang: false}),
     ).toEqual({
-      tienda: 'verde nota=nota galería reloj=0',
-      nube: 'verde nota=nota galería reloj=0',
+      tienda: 'verde nota=nota galería reloj=1',
+      nube: 'verde nota=nota galería reloj=1',
       saveError: false,
     });
   });
