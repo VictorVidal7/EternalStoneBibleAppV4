@@ -109,8 +109,19 @@ async function main() {
     exited = true;
     console.error('Could not start java: ' + err.message);
   });
+  // On Windows `java` is often a launcher that starts the real JVM as its
+  // child: `kill()` stopped the launcher and left the emulator running, one
+  // per run (29 of them found alive, lane R). The whole tree goes.
   const stop = () => {
-    if (!exited) emulator.kill();
+    if (exited) return;
+    if (process.platform === 'win32') {
+      spawnSync('taskkill', ['/T', '/F', '/PID', String(emulator.pid)], {
+        stdio: 'ignore',
+        windowsHide: true,
+      });
+    } else {
+      emulator.kill();
+    }
   };
   for (const signal of ['SIGINT', 'SIGTERM']) {
     process.once(signal, () => {

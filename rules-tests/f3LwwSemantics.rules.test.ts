@@ -535,8 +535,11 @@ describe('F3 — the LWW rule, case by case (emulator, web SDK)', () => {
       }
       // Whole milliseconds: no microseconds in the stored server timestamp.
       expect(ts.nanoseconds % 1000000).toBe(0);
-      expect(ts.toMillis()).toBeGreaterThanOrEqual(before);
-      expect(ts.toMillis()).toBeLessThanOrEqual(after);
+      // The same clock, read by two processes (the JVM and node): a few
+      // milliseconds of slack. Exact bounds failed once in a full run
+      // (S230, 1 of 224) and passed alone.
+      expect(ts.toMillis()).toBeGreaterThanOrEqual(before - 50);
+      expect(ts.toMillis()).toBeLessThanOrEqual(after + 50);
       expect(await outcome(db.doc(probe('millisIsInt')).set({v: 1}))).toBe(
         'ok',
       );

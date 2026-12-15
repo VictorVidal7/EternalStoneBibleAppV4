@@ -212,15 +212,18 @@ describe('the 64-field count', () => {
     await overLegacy(legacy, merge({nuevo: 1, updatedAt: T + 1}), CLOSED);
   });
 
-  // FINDING (S230, lane R): `d.size() <= resource.data.size()` counts the
-  // keys a tombstone ADDS. A doc over 64 fields that lacks `deleted` /
-  // `deletedAt` does not take its tombstone. Every doc the app pushes has
-  // both (writeEntity), so it takes a doc written from outside the app;
-  // pinned here so a change in the draft shows up.
-  it('a doc over the count WITHOUT deleted/deletedAt does not take its tombstone (pinned)', async () => {
-    const legacy = Object.fromEntries(
-      Array.from({length: 69}, (_, i) => [`f${i}`, i]),
-    );
-    await overLegacy({...legacy, updatedAt: T}, merge(BARE_TOMBSTONE), CLOSED);
+  // `d.size() <= resource.data.size()` alone counted the keys a tombstone ADDS:
+  // a doc over 64 fields that lacked `deleted` / `deletedAt` (one written from
+  // outside the app: every doc the app pushes has both) did not take its
+  // tombstone (lane R's finding). The count also lets through a write that
+  // adds nothing but those two and the clock.
+  it('a doc over the count WITHOUT deleted/deletedAt takes its tombstone, and no other new field', async () => {
+    const legacy = {
+      ...Object.fromEntries(Array.from({length: 69}, (_, i) => [`f${i}`, i])),
+      updatedAt: T,
+    };
+    await overLegacy(legacy, merge(BARE_TOMBSTONE), BOTH_ALLOW);
+    await overLegacy(legacy, merge({...BARE_TOMBSTONE, nuevo: 1}), CLOSED);
+    await overLegacy(legacy, merge({nuevo: 1, updatedAt: T + 1}), CLOSED);
   });
 });

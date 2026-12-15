@@ -59,10 +59,13 @@ service cloud.firestore {
     }
 
     // Tope común de toda entidad sincronizada. Los tombstones (deleted: true) llevan la última copia
-    // conocida (queueDelete), así que pasan por el mismo tope. Hasta 64 campos, o no más de los que el doc
-    // de la nube ya tiene.
+    // conocida (queueDelete), así que pasan por el mismo tope. Hasta 64 campos; un doc de la nube que ya
+    // tiene más admite lo que no lo agranda, y su lápida (que le agrega `deleted` y `deletedAt`).
     function entityOk(d, top) {
-      return (d.size() <= 64 || (top && resource != null && d.size() <= resource.data.size()))
+      return (d.size() <= 64
+          || (top && resource != null
+              && (d.size() <= resource.data.size()
+                  || d.diff(resource.data).addedKeys().hasOnly(['updatedAt', 'deleted', 'deletedAt']))))
         && strOk(d, 'text', 100000, top)     // texto del versículo (favoritos, notas, tarjetas)
         && strOk(d, 'note', 200000, top)     // nota del usuario: sin maxLength en la UI
         && strOk(d, 'verseId', 500, top)
