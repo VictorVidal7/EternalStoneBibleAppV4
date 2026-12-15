@@ -55,6 +55,11 @@ al final de la ventana) y devolver la hora real con `set-time $(( $(date +%s) * 
 INCRUSTA: buscar el `<init>` en `mapping.txt`/DEX. Agentes: apuntarlos a copias en `_scratch` (un rebuild vacía
 `android/app/build/outputs`) y cerrar cada encargo con «¿qué te estorbó?».
 
+- Desde la 227: el worktree de un agente nace en `main`, no en la rama del principal: el encargo dice
+  `git checkout --detach <sha>`; un junction a `node_modules` se quita con `rmdir`, nunca `rm -rf`. A Duet NUNCA
+  `android/app/build.gradle` (lleva la contraseña del keystore). Una ofrenda de prueba se reembolsa CON «Quitar el
+  derecho de acceso» (después Play ya no lo ofrece).
+
 ## Publicar
 
 Desde la 191: nada con los plazos de `R9-620` sin desplegar antes `vercel/gift-code-redeem` (§7, autorización durable) y mirar la hoja

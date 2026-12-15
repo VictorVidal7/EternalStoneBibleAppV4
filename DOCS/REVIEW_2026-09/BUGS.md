@@ -14566,6 +14566,18 @@ false, textoDelVersiculo: false, categoriaCruda: true`) y `_scratch/S135-sondas-
     Maven sin versión fijable (`datastore-preferences-external-protobuf` 1.1.7, `brotli dec` 0.1.2); los 20 npm sin
     fuente quedan sin texto (decisión de Victor en la 226); los dos textos que solo nombran la licencia (§8). Detalle:
     `detail/S226-keep.md` §5.
+  - **✅ ARREGLADO EN PARTE en la sesión 227** (rama `fix/s227-licencias`, sobre la 226; sin merge); **la entrada
+    sigue abierta (`➡️ LANZAMIENTO`).** Un agente midió los binarios y otro arregló (`bb451062` a `0b7363b3`;
+    revisor aparte: nada bloquea): `mc_dotprod.S` fuera (no entra en el `.so` arm64), `libavif_android.so` es NDK
+    r27 (`.note.android.ident`, re-medido acá) y lleva la libc++ `d8003a45`, cpufeatures `BSD-2-Clause` con la
+    cabecera de `cpu-features.c`, ThreadSafeQueue con el LICENSE de `juanchopanza/cppblog` (`dd7cc2ad`), y los 2
+    Maven con texto (protobuf `9fff46d7`: el jar es protobuf-javalite 4.28.2 reempaquetado; brotli `4363f2d7`, por
+    identidad de los fuentes); las 3 URL nuevas re-bajadas acá. Pruebas nuevas sobre el JSON publicado (con el de
+    la 226 caen 2 de 2), validaciones del manifiesto y rótulos entre entradas. `a0607ec3`: `androidLicenses.json`
+    regenerado (273, 249 con texto, 102 textos). Duet N (revisora de la 226): nada bloquea; M2 (r25c) y B7
+    (farmhash) descartados con medida. **Sigue abierto:** el merge (226 + 227); la `scopeNote` (§8); 2 Maven
+    con licencia propietaria sin texto (amazon-appstore-sdk, installreferrer). Detalle:
+    `detail/S227-integracion.md` §3 y §4.
 
 - **`R9-555` (S136, de paso desde `B10` para `B9` / fuentes de íconos — P3) — 🐛 el AAB lleva las 19 familias de
   `@expo/vector-icons` y la app usa dos: 2,4 MB de fuentes que nunca se dibujan.** MEDIDO en el AAB de vc74.

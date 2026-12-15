@@ -33,3 +33,15 @@ toda pérdida de datos y lo de camino común (P2 o más). Nada de esto bloquea e
   `D Auth: addAuthStateListener:eventBody` (medido en el AVD; desde Android 4.1 otras apps no leen el logcat).
 - Build: `npx expo prebuild` SIN `--clean` igual vacía `android/`; con un daemon de Gradle vivo falla a medio borrar
   (`EBUSY`). Receta en `RECETAS.md` (Emulador).
+
+## De la sesión 227
+
+- Dinero: con la compra reembolsada en Play SIN retirar el acceso, «Restaurar» da `PaymentPendingError` y la app
+  dice «revisa tu conexión» (mensaje que no corresponde a un pago pendiente); igual sin optimizar (AVD, 227).
+- R8: 6 de las 7 reglas `-keep` de la 226 son `-keepclassmembers` y dependen de que otra regla conserve la clase
+  (Duet N, B3).
+- Licencias: la prueba de recortes se prueba a sí misma en un caso y el generador no comprueba `sourceSha256` fuera
+  de línea (Duet N, B4); `nativeFromMissing` solo avisa (B5); el comentario de hosts del generador (B8); un recorte
+  pierde la sangría de su primera línea en la app (C1); el «30» de `scope` sin prueba (revisor E).
+- Build: no se generan símbolos nativos para Play ni para Crashlytics NDK (`debugSymbolLevel`; Duet O, 2.6).
+- Build: `node_modules/.cache` desapareció entre la 226 y la 227 (el caché de POMs): la regeneración pidió `--fetch`.

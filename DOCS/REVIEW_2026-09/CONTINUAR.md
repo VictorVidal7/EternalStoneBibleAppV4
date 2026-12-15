@@ -462,6 +462,15 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     Validate verde sobre `50f954ee` (742 suites, 9340 pruebas; lint 0 errores y 95 avisos). Los 48 textos del manifiesto
     nativo re-bajados acá contra su URL (`_scratch/S226-reverificar.cjs.txt`): 48 de 48.
     **Sigue la 227** (`_scratch/S227-PROMPT.md`: la revisión de Duet N y lo que queda de R8).
+38. ~~**La 227: Duet N y O integradas, los cabos de `R9-554` y el dinero bajo R8**~~ Hecha EN PARTE
+    (`detail/S227-integracion.md`; 2026-12-15; cortada por Victor en una pausa): Opus `high`, Fable de asesor; 6
+    agentes (A Fable) y Duet N y O. Rama `fix/s227-licencias` sobre `fix/s226-keep`: mc_dotprod fuera, avif r27,
+    cpufeatures BSD-2, ThreadSafeQueue con cppblog, los 2 Maven con texto, pruebas sobre el JSON publicado,
+    `androidLicenses.json` regenerado (`a0607ec3`). N: nada bloquea (M2 y B7 descartados con medida). O: R8 8.12.14
+    < 8.12.19 (Android vitals ignora `r8.json`), 16 KB de las `.so` de AAR bien, Zero Tap Sign-In (abril 2027). AVD:
+    hoja de ofrenda con optimizado; «Restaurar» = `PaymentPendingError` también sin optimizar (no R8).
+    ⚠️ La contraseña del keystore de subida salió a Duet en un adjunto (§8). **P1 + P2 = 2**; «sin etiqueta: 0».
+    **Sigue la 228** (`_scratch/S228-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -931,6 +940,16 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Decidido por Victor en la 227** (en el chat de la 227, 2026-12-15; AskUserQuestion). Manda sobre `BUGS.md`.
+  1. **Duet:** «N y O».
+  2. **Los dos pedidos del 20/8/2026:** «como mejor convenga según advisor» → no se tocan (uno sin «Test»).
+  3. **Los 2 Maven:** «sin texto si no hay fuente» → había fuente exacta: entraron con texto.
+  4. **El recorrido de dinero:** «como mejor convenga según advisor» → con compuertas (`detail/S227-integracion.md` §5).
+  5. **Una donación de prueba** («Sí, y reembolsarla después»): `donacion_1`, MXN 34, tarjeta de prueba; sin hacer.
+  6. **Quitar los extras de la cuenta de prueba** («Adelante con quitarlos, doble check con advisor»): en el panel de
+     RevenueCat (en Play ya no se puede); sin hacer.
+  7. **Cerrar en una pausa natural** («para continuar más tarde»).
 
 - **Decidido por Victor en la 226** (en el chat de la 226, 2026-12-14; AskUserQuestion). Manda sobre `BUGS.md`.
   1. **Optimize se queda** («Queda + regla keep (Recommended)»), con la regla de `mHybridData`.
@@ -2267,6 +2286,23 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **De la 227** (ver `detail/S227-integracion.md`).
+  - ⚠️ **La contraseña del keystore de subida** salió a Duet (adjunto `android-app-build.gradle.txt` de la tarea O,
+    copia del `build.gradle` generado). Para Victor: borrar ese adjunto en Duet y cambiar la contraseña en SU terminal,
+    fuera del chat, con copia del `.jks` antes (y `keystore.properties`).
+  - **Para Victor:** UN merge y push de `fix/s227-licencias` (lleva la 226 adentro): producción = lo de la 226 (§ «De la
+    226») más los manifiestos y datos de licencias y la `scopeNote` nueva (si el agente F entró: verla antes).
+  - **R8 8.12.14 < 8.12.19:** Android vitals ignora `r8.json` y estima la ofuscación con heurísticas para el requisito
+    del 2027-02-15. ¿Se sube AGP a 8.12.3+ (build nativo, otra vuelta de AVD) o se mide primero con `android analyze`
+    sobre un AAB?
+  - **Zero Tap Sign-In (abril 2027):** requisito nuevo de Play; ¿cuándo se empieza?
+  - **Pendiente con su OK ya dado:** la donación de prueba (y su reembolso) y quitar los extras en RevenueCat (doble
+    check con el asesor), luego «Restaurar» y la compra de ofrenda con optimizado.
+  - **Decidido por mí (reversible):** cpufeatures como `BSD-2-Clause` con la cabecera de `cpu-features.c` (el NOTICE
+    era el de la raíz del NDK).
+  - **El AVD** quedó apagado con el APK de CONTROL de la 225 (`app-release-conR8.apk`) instalado; el snapshot
+    `s225-antes` intacto.
 
 - **De la 226** (ver `detail/S226-keep.md`).
   - **Para Victor:** el merge y el push de `fix/s226-keep`. Producción: `app.json` (7 reglas `-keep`,
