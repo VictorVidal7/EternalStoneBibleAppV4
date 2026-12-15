@@ -87,7 +87,9 @@ describe('S226 — the notification small icon is a silhouette', () => {
 
   it('has an alpha channel, some of it transparent, and is white where it is drawn', () => {
     const png = decodePng(fs.readFileSync(notificationIconPath()));
-    // 4 = grey + alpha, 6 = RGBA. 2 (RGB, the app icon) has no alpha.
+    // 4 = grey + alpha, 6 = RGBA; 2 (RGB) has no alpha. assets/icon.png is
+    // RGBA too, but opaque in every pixel (alpha 255): what tells it apart
+    // is the transparent share and the white where it is drawn, below.
     expect([4, 6]).toContain(png.colorType);
     expect(png.bitDepth).toBe(8);
     let transparent = 0;
