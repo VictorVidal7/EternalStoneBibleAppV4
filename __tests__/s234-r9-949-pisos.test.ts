@@ -54,8 +54,9 @@ jest.mock('../src/lib/sync/instance', () => ({
   setSyncEngine: jest.fn(),
 }));
 const mockSql: Array<{sql: string; params: unknown[]}> = [];
-/** Las filas que el aparato tiene antes del import, por tabla. */
-const mockFilas: Record<string, Array<{id: string; updated_at: unknown}>> = {};
+/** Las filas que el aparato tiene antes del import, por tabla, con sus
+ *  columnas (`SELECT <col> [AS id], updated_at FROM <tabla>`). */
+const mockFilas: Record<string, Array<Record<string, unknown>>> = {};
 let mockPliegue: {written: unknown[]; removedIds: string[]} = {
   written: [],
   removedIds: [],
@@ -77,10 +78,15 @@ jest.mock('../src/lib/database', () => {
     }),
     executeSql: jest.fn(async (sql: string, params: unknown[] = []) => {
       mockSql.push({sql, params});
-      const m = /^SELECT .* FROM (\w+)$/.exec(sql.trim());
+      const m = /^SELECT (\w+)(?: AS id)?, updated_at FROM (\w+)$/.exec(
+        sql.trim(),
+      );
       if (m) {
-        mockOrden.push(`lee:${m[1]}`);
-        const rows = mockFilas[m[1]] ?? [];
+        mockOrden.push(`lee:${m[2]}`);
+        const rows = (mockFilas[m[2]] ?? []).map(r => ({
+          id: r[m[1]],
+          updated_at: r.updated_at,
+        }));
         return {rows: {_array: rows, length: rows.length}};
       }
       return {rows: {_array: [], length: 0}};
@@ -343,7 +349,9 @@ describe('R9-949 (S234) — (3) el piso de cada doc y (4) el sello', () => {
       {id: 'vnote:John:3:1', updated_at: new Date(FUT).toISOString()},
     ];
     // La clave de sync de un subrayado es el versiculo, no su `id`.
-    mockFilas.highlights = [{id: 'John:3:16', updated_at: FUT}];
+    mockFilas.highlights = [
+      {id: 'highlight_John:3:16', verse_id: 'John:3:16', updated_at: FUT},
+    ];
     await AsyncStorage.setItem(
       '@memory_deck',
       JSON.stringify({'John/3/16': {verseKey: 'John/3/16', updatedAt: FUT}}),
