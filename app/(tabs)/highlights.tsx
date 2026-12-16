@@ -268,7 +268,26 @@ export default function HighlightsScreen() {
   async function saveEditor() {
     if (!highlightService || !editing) return;
     const note = noteDraft.trim();
-    if (noteCapState(note, editing.note ?? null) === 'over') {
+    // S233 (Duet D9-2) — judged against the row as it is NOW, as the
+    // reader's saveNote does: a pull while the editor was open can have
+    // shortened a note that was over the cap, and a draft longer than the
+    // row would be refused by the rules. With no row, or a failed read, the
+    // copy the editor opened with (the save below says what went wrong).
+    // Read only for a draft over the cap, the one case where the stored
+    // note decides: every other save reaches `updateHighlight` with no
+    // await before it, so its place in the verse's chain (R9-891) is taken
+    // at the tap, as before (an await here for every save moved where a
+    // copy of the other device lands: s214, s215, s216 fail).
+    let storedNote = editing.note ?? null;
+    if (note.length > NOTE_MAX_CHARS) {
+      try {
+        const row = await highlightService.getHighlightByVerse(editing.verseId);
+        if (row) storedNote = row.note ?? null;
+      } catch {
+        // the copy above
+      }
+    }
+    if (noteCapState(note, storedNote) === 'over') {
       toast.error(
         capNotice(
           t.notes.tooLong,

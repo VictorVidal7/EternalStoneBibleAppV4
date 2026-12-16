@@ -207,6 +207,35 @@ describe('a highlight whose note is already over the cap', () => {
     expect(mockQueueWrite).toHaveBeenCalledTimes(1);
   });
 
+  // S233 (Duet D9-2) — the row changes while the editor is open (a pull of
+  // another device shortened the note, still over the cap). Save judges
+  // against the row as it is NOW, as the reader's saveNote does: a draft
+  // shorter than the copy the editor opened with but longer than the row
+  // would be refused by the rules and dropped by the sync queue.
+  it('the row was shortened while the editor was open: a draft longer than the row now is refused', async () => {
+    const r = await openEditor();
+    table[0].note = big(NOTE_MAX_CHARS + 100);
+    fireEvent.changeText(noteInput(r), big(NOTE_MAX_CHARS + 200));
+    await pressSave(r);
+    expect(mockToast.error.mock.calls).toEqual([
+      [tooLong(NOTE_MAX_CHARS + 200)],
+    ]);
+    expect(mockQueueWrite).not.toHaveBeenCalled();
+    expect(String(table[0].note).length).toBe(NOTE_MAX_CHARS + 100);
+    // The draft stays in the editor.
+    expect(noteInput(r).props.value.length).toBe(NOTE_MAX_CHARS + 200);
+  });
+
+  it('control: the row shortened meanwhile, a draft shorter than the row now saves', async () => {
+    const r = await openEditor();
+    table[0].note = big(NOTE_MAX_CHARS + 100);
+    fireEvent.changeText(noteInput(r), big(NOTE_MAX_CHARS + 50));
+    await pressSave(r);
+    expect(mockToast.error).not.toHaveBeenCalled();
+    expect(mockQueueWrite).toHaveBeenCalledTimes(1);
+    expect(String(table[0].note).length).toBe(NOTE_MAX_CHARS + 50);
+  });
+
   it('made longer: refused, nothing written', async () => {
     const r = await openEditor();
     fireEvent.changeText(noteInput(r), big(STORED_LEN + 1));
