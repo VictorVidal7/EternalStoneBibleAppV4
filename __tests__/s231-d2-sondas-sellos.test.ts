@@ -2452,3 +2452,182 @@ describe('S233 — la lapida que `settleIntents` reconstruye (R9-939)', () => {
     },
   );
 });
+
+// -------------------------------------------------------------
+// S233, verificacion de cierre de R9-939 ronda 2 (`deleteSeen`)
+// -------------------------------------------------------------
+
+describe('VERIFICACION S233 — R9-939 ronda 2: `deleteSeen` en las uniones, el orden inverso y el anuncio sin fila', () => {
+  /** La union de `empateDeLaUnion` (mi edicion FUT + 1 sobre la copia
+   *  +10 min, ya subida; el borrado anunciado sobre ella) y despues OTRO
+   *  anuncio que se une antes de que muera el proceso. */
+  async function unionYOtroAnuncio(
+    uid: string,
+    otroAnuncio: 'edicion' | 'borrado-sin-lectura',
+  ) {
+    const r = await telefonoConNfut(uid);
+    await r.engine.intend('test', 'doc');
+    const e = copia('E mio', nextUpdatedAt(r.FUT));
+    r.localStore.set('doc', e as unknown as SyncEntity<TestEntity>);
+    await r.engine.intend('test', 'doc', true);
+    r.engine.queueWrite('test', 'doc', e);
+    await settle(30);
+    expect(reloj(coll(uid).__cloud('doc'))).toBe(r.FUT + 1);
+    if (otroAnuncio === 'edicion') {
+      await r.engine.intend('test', 'doc');
+    } else {
+      jest
+        .spyOn(r.adapter, 'getLocal')
+        .mockRejectedValueOnce(new Error('lectura'));
+      await r.engine.intend('test', 'doc', true);
+    }
+    r.localStore.delete('doc');
+    r.engine.stop();
+    await settle();
+    return r;
+  }
+
+  // Mata dos mutantes que la mutacion de cierre dejo VIVOS: «la union no
+  // conserva el `deleteSeen` anterior» y «un borrado que no pudo leer la
+  // fila lo pisa». Los dos caen a `before` (FUT, la fila de antes de mi
+  // edicion) y vuelven al empate FUT + 1 que la ronda 2 cerro.
+  it.each([
+    ['una edicion anunciada despues del borrado', 'edicion'],
+    [
+      'otro borrado anunciado cuya lectura de la fila falla',
+      'borrado-sin-lectura',
+    ],
+  ] as const)(
+    'R9-939 (S233), la union y despues %s: la intencion conserva `deleteSeen` = FUT + 1 y la lapida reconstruida lleva FUT + 2',
+    async (_n, otroAnuncio) => {
+      mockRuleLww = false;
+      const uid = `u-s233-v-conserva-${otroAnuncio}`;
+      const r = await unionYOtroAnuncio(uid, otroAnuncio);
+      const disco = await intencionesEnDisco();
+      const p2 = new SyncEngine();
+      p2.register(r.adapter);
+      await p2.start(uid);
+      // La conducta primero (el reloj de la lapida), la forma en disco despues.
+      expect(enCola(p2)).toEqual([
+        {id: 'doc', borrada: true, t: r.FUT + 2, over: undefined},
+      ]);
+      p2.stop();
+      expect(disco).toEqual([
+        {
+          uid,
+          collection: 'test',
+          id: 'doc',
+          deleted: true,
+          before: r.FUT,
+          at: expect.any(Number),
+          deleteSeen: r.FUT + 1,
+        },
+      ]);
+    },
+  );
+
+  // VISTO S233 (por lectura, medido): el orden INVERSO de «la union». El
+  // borrado se anuncia PRIMERO (lee la copia +10 min: `deleteSeen` = FUT);
+  // despues mi edicion se anuncia, se escribe con FUT + 1 y SUBE; el
+  // llamador del borrado quita la fila y el proceso muere. La lapida
+  // reconstruida se sella sobre `deleteSeen` = FUT: FUT + 1, el MISMO reloj
+  // que mi edicion ya subida (el empate que la ronda 2 cerro en la union; un
+  // aparato que aplico mi edicion la ignora: «VISTO S233 empate de la
+  // union», arriba). El camino vivo (`queueDelete`) sellaria sobre
+  // `recentAcked` (FUT + 2). Pide la misma carrera que la union (otra
+  // escritura entre el anuncio del borrado y la cola).
+  it('VISTO S233, el borrado anunciado ANTES de mi edicion (que sube con FUT + 1): la lapida reconstruida lleva FUT + 1, empatada con mi edicion', async () => {
+    mockRuleLww = false;
+    const uid = 'u-s233-v-inverso';
+    const r = await telefonoConNfut(uid);
+    await r.engine.intend('test', 'doc', true);
+    await r.engine.intend('test', 'doc');
+    const e = copia('E mio', nextUpdatedAt(r.FUT));
+    r.localStore.set('doc', e as unknown as SyncEntity<TestEntity>);
+    r.engine.queueWrite('test', 'doc', e);
+    await settle(30);
+    expect(ver(coll(uid).__cloud('doc'))).toBe('E mio');
+    expect(reloj(coll(uid).__cloud('doc'))).toBe(r.FUT + 1);
+    r.localStore.delete('doc');
+    r.engine.stop();
+    await settle();
+    expect(await intencionesEnDisco()).toEqual([
+      {
+        uid,
+        collection: 'test',
+        id: 'doc',
+        deleted: true,
+        before: r.FUT,
+        at: expect.any(Number),
+        deleteSeen: r.FUT,
+      },
+    ]);
+    const p2 = new SyncEngine();
+    p2.register(r.adapter);
+    await p2.start(uid);
+    expect(enCola(p2)).toEqual([
+      {id: 'doc', borrada: true, t: r.FUT + 1, over: undefined},
+    ]);
+    await settle(30);
+    expect(foto(p2, r, uid, 'doc', r.T)).toMatchObject({
+      local: null,
+      nube: 'LAPIDA(E mio)',
+      cola: [],
+      droppedWrites: 0,
+    });
+    expect(reloj(coll(uid).__cloud('doc'))).toBe(r.FUT + 1);
+    p2.stop();
+  });
+
+  // VISTO S233 (por lectura, medido): el anuncio del borrado NO lee fila
+  // (`deleteSeen` = null), la copia +10 min llega DESPUES (`rebase`,
+  // `before` = FUT), el llamador quita la fila y el proceso muere. Con
+  // `null`, `settleIntents` cae a `before`: la lapida reconstruida va por
+  // DELANTE de esa copia (FUT + 1) y la borra en la nube. Es lo contrario de
+  // la fila «la copia +10 min llega DESPUES del anuncio» (con `deleteSeen`
+  // numero, la lapida lleva `intent.at`, como el camino vivo, revB S9): la
+  // ronda 2 no sella sobre una copia aplicada despues del anuncio, salvo
+  // cuando el anuncio no leyo fila. Mata el mutante «`null` como 0» (que da
+  // `intent.at`, lo del camino vivo).
+  it('VISTO S233, el anuncio del borrado sin fila y la copia +10 min despues: la lapida reconstruida va sobre esa copia (FUT + 1), al reves que con `deleteSeen` numero', async () => {
+    mockRuleLww = false;
+    const uid = 'u-s233-v-null';
+    const T = Date.now();
+    const FUT = T + 10 * MIN;
+    const tel = await telefono(uid, T - 5 * MIN);
+    expect(tel.localStore.get('doc')).toBeUndefined();
+    await tel.engine.intend('test', 'doc', true);
+    otro(uid, 'doc', copia('Nfut', FUT));
+    await settle(30);
+    expect(ver(tel.localStore.get('doc'))).toBe('Nfut');
+    tel.localStore.delete('doc');
+    tel.engine.stop();
+    await settle();
+    expect(await intencionesEnDisco()).toEqual([
+      {
+        uid,
+        collection: 'test',
+        id: 'doc',
+        deleted: true,
+        before: FUT,
+        at: expect.any(Number),
+        deleteSeen: null,
+      },
+    ]);
+    const p2 = new SyncEngine();
+    p2.register(tel.adapter);
+    await p2.start(uid);
+    expect(enCola(p2)).toEqual([
+      {id: 'doc', borrada: true, t: FUT + 1, over: FUT},
+    ]);
+    await settle(30);
+    expect(foto(p2, tel, uid, 'doc', T)).toMatchObject({
+      local: null,
+      nube: 'LAPIDA(Nfut)',
+      cola: [],
+      droppedWrites: 0,
+    });
+    expect(reloj(coll(uid).__cloud('doc'))).toBe(FUT + 1);
+    p2.stop();
+  });
+});
