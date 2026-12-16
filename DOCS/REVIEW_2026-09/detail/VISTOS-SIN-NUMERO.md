@@ -57,3 +57,24 @@ toda pérdida de datos y lo de camino común (P2 o más). Nada de esto bloquea e
 - Build: `android:allowBackup="true"` sin `dataExtractionRules` ni `fullBackupContent`: Android respalda SQLite,
   AsyncStorage y la configuración local; INFERIDO que un teléfono nuevo recibe la sesión de Firebase y el dueño del
   almacén local (agente de Zero Tap; se mide con `bmgr`).
+
+## De la sesión 231
+
+Del triaje de Duet D2 sobre la rama `fix/s230-reglas-lww` (`detail/S230-reglas-lww.md` §8). Medidos en jest salvo B4.
+
+- Sync, D2-B1 (a) y (b): una entrada negada por OTRA causa (un tope, la colección, el token) sale de la cola sin
+  intento, sin `lastError` y sin aviso si hay una copia del otro más nueva que ella: (a) «lo suyo» de un conflicto
+  ya a la vista (el `catch` de `flush`), o (b) una copia que llega después (`settleDenied`). No es pérdida: con la
+  LWW se negaría igual, y el conflicto sigue a la vista o LWW tomó la copia nueva
+  (`__tests__/s231-d2-sondas-negacion.test.ts`, «D2-B1»). La (c) cruza con `R9-943`.
+- Sync, D2-B4: la carrera lectura / escritura de `updateFavorite` y `setHighlightColor` es anterior a la 230, y
+  perderla da el «ahora» de antes (por lectura; sin fila).
+- Notas, de pasada (carril P2): si la nota de id viejo vuelve tras el pliegue (su lápida negada con LWW), se
+  re-pliega sin duplicar; pero el doc sigue vivo en la nube, y un párrafo quitado puede volver
+  (`s231-d2-sondas-sellos.test.ts`, «D2-H6», el pliegue real).
+- Notas, de pasada (P2): en ese re-pliegue, el reloj local de la fila `vnote:` salta al reloj adelantado sin
+  subirse (la misma fila).
+- Notas, de pasada (P2): la fila que escribe el pliegue lleva `bumpTo` = ahora aunque reemplace una `vnote:` con
+  el reloj adelantado (`mergeVerseNotes`; fila «DE PASADA» de las sondas de sellos).
+- Sync, de pasada (P2): la tarjeta de conflicto guarda el «mío» viejo cuando la fila ya cambió (filas «D2-H7» y
+  «D2-B1» (c): keepMine sube la fila de ahora; keepTheirs la pisa).

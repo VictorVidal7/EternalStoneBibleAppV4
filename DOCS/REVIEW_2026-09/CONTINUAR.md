@@ -488,7 +488,28 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     conciliada (agente + Duet S) y corregida por los dos revisores. **Merge `--ff-only` con el OK de Victor: `main` =
     `85034975`**, push hecho, CI verde (run 49630171376); `R9-554` ✅. Victor: keystore resuelto (adjunto borrado, contraseña cambiada). Validate
     verde (744 suites, 9350 pruebas). **P1 + P2 = 2**; «sin etiqueta: 0».
-    **Sigue la 230** (`_scratch/S230-PROMPT.md`).
+    ~~**Sigue la 230**~~ (`_scratch/S230-PROMPT.md`).
+41. ~~**La 230: las reglas con LWW de `R9-136` y las piezas (3) y (4) de `R9-126`**~~ Hecha EN PARTE
+    (`detail/S230-reglas-lww.md`; 2026-12-15; cortada por el límite, la §4 del detalle se completó en la 231):
+    principal Fable 5.2. Ola 1, medición sin tocar `src/` (F1, F2, F3, O1, O2, O3); Duet D1 (el borrador y el arnés);
+    ola 2, autores E (el motor), S (los sellos) y R (las pruebas de las reglas); ola 3, revisores Fable revA (las
+    reglas) y revB (el motor y los sellos): «no bloquea». Rama `fix/s230-reglas-lww` desde `aba85103`: el arnés
+    `npm run test:rules` (emulador de Firestore, fuera de `validate`), `firestore.rules.draft` con LWW, reloj sano y
+    topes que no bloquean una lápida, `nextUpdatedAt` en resaltados, favoritos, tarjetas y notas, y el motor ante
+    `permission-denied` en cinco piezas. `R9-203` re-medido (F2). Nada publicado.
+42. ~~**La 231: el triaje de Duet D2 y D3, las decisiones y el cierre de docs de la 230**~~ Hecha (2026-12-15).
+    Carriles P1 (la negación) y P2 (los sellos): cada hallazgo de D2 corrido en jest contra `6d0359b5` y fijado como
+    HUECO (`7827f779`, `71dee3b2`; sin tocar `src/`). D3: acortar unas etiquetas fuera de tope (`22ad41f0`), el
+    encabezado del borrador (`edd3ab1e`), M04 muere (`35374d39`), `firebase-tools` exacto (`b0c41b20`). El detalle de
+    la 230 completo (`5e3c9862`). Nuevos: `R9-936` a `R9-945` (`R9-937` aceptado; los demás `➡️ LANZAMIENTO`, H2).
+    **El motor no se tocó en la 231.** Rama: 55 commits sobre `aba85103` hasta `5e3c9862`; `npm run test:rules` 249
+    de 249; `NODE_ENV=development npm run validate` exit 0, 754 suites, 9 550 de 9 550 (medido en `71dee3b2`).
+    **Nada publicado, nada mergeado, nada pusheado.** Duet D4 (revisor de las reglas finales) y D5 (autor del
+    lanzador y del job de CI) cargados y sin volver; D6 (lector de estos docs) sale después. **P1 + P2 = 2**
+    (`R9-126`, `R9-136`); 18 abiertos y 2 sin verificar de 945, todos con etiqueta (15 Lanzamiento, 5 En vivo);
+    «sin etiqueta: 0».
+    **Sigue la 232** (`_scratch/S232-PROMPT.md`): arreglar en el motor `R9-936` y `R9-938` a `R9-944`, con revisores
+    Fable, e integrar las vueltas de Duet D4, D5 y D6 si no entraron.
 
 Lo de abajo es el registro de antes.
 
@@ -958,6 +979,18 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Decidido por Victor en la 231** (en el chat de la 231, 2026-12-15; AskUserQuestion). Manda sobre `BUGS.md`.
+  Detalle: `detail/S230-reglas-lww.md` §6 y §8.
+  1. **`hasOnly`** (opinión de Duet D1-1): «No se reabre». El tamaño lo cierra App Check.
+  2. **`note` y `tags` sin tope en la interfaz** (`R9-945`): «Tope en la interfaz», en el mismo número que las
+     reglas (200 000 caracteres; 200 colecciones), antes de publicarlas.
+  3. **Un job de CI para `npm run test:rules`:** «Sí, en cada push». Lo escribe Duet (D5) y se revisa acá.
+  4. **`R9-937`** (el empate del «+1»): aceptado.
+  5. **`R9-936`** (recrear tras una lápida adelantada, ajena o propia): compuerta antes de publicar las reglas.
+  6. **`R9-938`, `R9-939` y `R9-940`** (la familia del sello de la lápida): «compuerta, los tres».
+  - **Decidido por el principal** (delegación del diseño técnico de sync, del lado conservador): `R9-941` a
+    `R9-944` también son compuerta antes de publicar las reglas.
 
 - **Decidido por Victor en la 229** (en el chat de la 229, 2026-12-15; AskUserQuestion). Manda sobre `BUGS.md`.
   1. **Keystore:** «Las dos hechas» (borró el adjunto de Duet y cambió la contraseña de la clave de subida).
@@ -2317,6 +2350,13 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **De la 230 y la 231** (ver `detail/S230-reglas-lww.md`).
+  - **El OK de merge y push de `fix/s230-reglas-lww`** (55 commits sobre `aba85103` hasta `5e3c9862`, más los
+    docs de la 231). Mergear no publica las reglas (`firebase.json` no apunta el borrador); el motor y los sellos
+    nuevos sí irían en el próximo build que salga de `main`.
+  - **Publicar las reglas es OTRA decisión**, después de las compuertas H2 (`detail/LANZAMIENTO.md`; el detalle,
+    §5 del doc de la 230). Cada paso en la consola, con el OK de Victor.
 
 - **De la 229** (ver `detail/S229-licencias-merge.md`).
   - **Posible, sin pedir:** mostrar el NOTICE Apache-2.0 de la carpeta de cpufeatures como «aviso» (`noticeTexts`)
