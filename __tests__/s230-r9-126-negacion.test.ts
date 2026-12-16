@@ -3612,6 +3612,48 @@ describe('huecos E2 (sello 1b) — la copia aplicada despues de anunciar: solo c
     expect(sets(r.uid)).toEqual({ok: 1, vieja: 0, otra: 0});
     r.engine.stop();
   });
+
+  // R9-938 (S233): `seen` es la lectura del ULTIMO anuncio que leyo algo. Un
+  // segundo anuncio que no pudo leer la fila (`getLocal` falla: `before`
+  // ausente) no la borra: la lapida sigue por delante de la copia que leyo
+  // el primero.
+  it('9e R9-938: con esa intencion vieja, dos borrados anunciados y el segundo no pudo leer la fila: la lapida sigue por delante de la copia que leyo el primero (FUT + 1)', async () => {
+    const r = await conIntencionVieja('u-h9e');
+    r.engine.__setOnlineForTests(false);
+    await r.engine.intend('test', 'doc', true);
+    const getLocal = r.adapter.getLocal;
+    r.adapter.getLocal = async () => {
+      throw new Error('la fila no se pudo leer');
+    };
+    await r.engine.intend('test', 'doc', true);
+    r.adapter.getLocal = getLocal;
+    r.localStore.delete('doc');
+    r.engine.queueDelete('test', 'doc');
+    await settle();
+    expect(enCola(r.engine, r.uid, 'doc')).toEqual({
+      borrada: true,
+      t: r.FUT + 1,
+    });
+    r.engine.stop();
+  });
+
+  // R9-938 (S233), SIN sesion: la cuenta es la duena de la tienda
+  // (`storeOwner`, como 7j). El anuncio se anota para ella y la lapida lee
+  // su `seen` con la misma cuenta.
+  it('9f R9-938: con esa intencion vieja y la sesion cerrada (la cuenta es la duena de la tienda), el borrado anunciado va por delante de la copia que borra (FUT + 1)', async () => {
+    const r = await conIntencionVieja('u-h9f');
+    r.engine.__setOnlineForTests(false);
+    r.engine.stop();
+    await settle();
+    await r.engine.intend('test', 'doc', true);
+    r.localStore.delete('doc');
+    r.engine.queueDelete('test', 'doc');
+    await settle();
+    expect(enCola(r.engine, r.uid, 'doc')).toEqual({
+      borrada: true,
+      t: r.FUT + 1,
+    });
+  });
 });
 
 describe('huecos E2 (flushAgain) — el pedido de «otro flush» es de la sesion que lo hizo', () => {

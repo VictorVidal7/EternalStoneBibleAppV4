@@ -2208,3 +2208,178 @@ describe('D2-H7 — una edicion hecha con el conflicto «L mio / R2 suyo (+10 mi
     },
   );
 });
+
+// -------------------------------------------------------------
+// S233 — verificacion de cierre de R9-939
+// -------------------------------------------------------------
+
+describe('S233 — la lapida que `settleIntents` reconstruye (R9-939)', () => {
+  // R9-939 (S233): solo `updatedAt` va por delante de la fila; `deletedAt`
+  // es la hora del borrado (la del anuncio, `intent.at`), no un reloj para
+  // comparar (`tombstoneEntity`).
+  it('R9-939 (S233): la lapida reconstruida lleva `deletedAt` = la hora del anuncio (`intent.at`), no el sello FUT + 1', async () => {
+    mockRuleLww = true;
+    const r = await cierreTrasIntend('u-s233-deletedat', 'marca');
+    const p2 = new SyncEngine();
+    p2.register(r.adapter);
+    const g = enVuelo('doc');
+    await p2.start(r.uid);
+    await settle(30);
+    expect(
+      p2.__getQueueForTests().map(q => {
+        const d = q.data as Data;
+        return [d.deleted, d.updatedAt, d.deletedAt];
+      }),
+    ).toEqual([[true, r.FUT + 1, r.at]]);
+    g.soltar();
+    await settle(30);
+    expect((coll(r.uid).__cloud('doc') as Data).deletedAt).toBe(r.at);
+    p2.stop();
+  });
+
+  /** El borrado se UNE a la intencion de mi edicion: la persona edita la
+   *  copia +10 min del otro (mi edicion sale con FUT + 1, la 230), anuncia
+   *  el borrado antes de que esa edicion entre a la cola (la intencion
+   *  guarda el `before` de ANTES de la edicion: FUT), la edicion sube, la
+   *  fila se borra y el proceso muere antes de `queueDelete`. */
+  async function empateDeLaUnion(uid: string) {
+    const r = await telefonoConNfut(uid);
+    await r.engine.intend('test', 'doc');
+    const e = copia('E mio', nextUpdatedAt(r.FUT));
+    r.localStore.set('doc', e as unknown as SyncEntity<TestEntity>);
+    await r.engine.intend('test', 'doc', true);
+    r.engine.queueWrite('test', 'doc', e);
+    await settle(30);
+    expect(ver(coll(uid).__cloud('doc'))).toBe('E mio');
+    expect(reloj(coll(uid).__cloud('doc'))).toBe(r.FUT + 1);
+    r.localStore.delete('doc');
+    r.engine.stop();
+    await settle();
+    // La premisa, por el camino real: la intencion sigue en disco (falta el
+    // borrado) con el `before` de antes de mi edicion.
+    expect(await intencionesEnDisco()).toEqual([
+      {
+        uid,
+        collection: 'test',
+        id: 'doc',
+        deleted: true,
+        before: r.FUT,
+        at: expect.any(Number),
+      },
+    ]);
+    return r;
+  }
+
+  // VISTO S233 empate de la union (medido): la lapida reconstruida sale con
+  // `nextUpdatedAt(FUT, at)` = FUT + 1, el MISMO reloj que mi edicion que ya
+  // subio. Aqui no pasa nada malo: la nube la toma con las dos reglas (la LWW
+  // admite `>=`), sin negaciones, y el doc queda borrado aqui y en la nube.
+  it.each(REGLAS)(
+    'VISTO S233 empate de la union: la lapida reconstruida lleva FUT + 1, EMPATADA con mi edicion que ya subio, y la nube la toma — %s',
+    async (_n, lww) => {
+      mockRuleLww = lww;
+      const r = await empateDeLaUnion(`u-s233-empate-${lww}`);
+      const p2 = new SyncEngine();
+      p2.register(r.adapter);
+      await p2.start(r.uid);
+      expect(enCola(p2)).toEqual([
+        {id: 'doc', borrada: true, t: r.FUT + 1, over: undefined},
+      ]);
+      await settle(30);
+      expect(foto(p2, r, r.uid, 'doc', r.T)).toMatchObject({
+        local: null,
+        nube: 'LAPIDA(E mio)',
+        cola: [],
+        droppedWrites: 0,
+        lastError: null,
+      });
+      expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
+      expect(sets(r.uid)).toEqual({ok: 2, vieja: 0, otra: 0});
+      p2.stop();
+    },
+  );
+
+  // VISTO S233 empate de la union, en OTRO aparato que ya tenia mi edicion
+  // (medido, reglas de hoy): un aparato que aplico «E mio» (FUT + 1) sin
+  // conflicto recibe la lapida con el MISMO reloj y la IGNORA: se queda con
+  // «E mio», tambien tras reiniciar, y la nube tiene la lapida. Divergencia
+  // callada. Es el aparato en hora (un tercero, o este mismo con otra
+  // instalacion); el que escribio Nfut esta en la fila de abajo.
+  it('VISTO S233 empate de la union, un aparato que ya aplico mi edicion FUT + 1: IGNORA la lapida con el mismo reloj y se queda con «E mio», tambien tras reiniciar', async () => {
+    mockRuleLww = false;
+    const uid = 'u-s233-empate-tercero';
+    const T = Date.now();
+    const FUT = T + 10 * MIN;
+    const tel = await telefono(uid, T - 5 * MIN);
+    const locales: Array<string | null> = [];
+    for (const d of [
+      copia('Nfut', FUT),
+      copia('E mio', FUT + 1),
+      lapida('E mio', FUT + 1),
+    ]) {
+      otro(uid, 'doc', d);
+      await settle(30);
+      const f = foto(tel.engine, tel, uid, 'doc', T);
+      expect(f).toMatchObject({cola: [], conflictos: []});
+      locales.push(f.local);
+    }
+    expect(locales).toEqual(['Nfut', 'E mio', 'E mio']);
+    expect(tel.remoteDeleteCalls).toEqual([]);
+    const otra = await reiniciar({...tel, uid});
+    expect(foto(otra, tel, uid, 'doc', T)).toMatchObject({
+      local: 'E mio',
+      nube: 'LAPIDA(E mio)',
+      cola: [],
+      conflictos: [],
+    });
+    otra.stop();
+  });
+
+  // VISTO S233 empate de la union, en el aparato que escribio Nfut (su reloj
+  // adelantado; medido, reglas de hoy): mi edicion FUT + 1 le levanta el
+  // conflicto «Nfut / E mio» (a 1 ms de su propia escritura: la consecuencia
+  // aceptada del doc §3), y la lapida empatada pasa a ser «lo suyo» de ese
+  // conflicto: decide la persona. No hay borrado callado ni ignorado.
+  it.each([
+    ['2 min', 2 * MIN],
+    ['10 min', 10 * MIN],
+  ] as const)(
+    'VISTO S233 empate de la union, el aparato que escribio Nfut (adelanto de %s): conflicto «Nfut / E mio», y la lapida empatada lo reemplaza como «suyo»',
+    async (_s, skew) => {
+      mockRuleLww = false;
+      const uid = `u-s233-empate-autor-${skew}`;
+      const spy = jest
+        .spyOn(Date, 'now')
+        .mockImplementation(() => ahoraReal() + skew);
+      try {
+        const FUT = Date.now();
+        const T = FUT - skew;
+        const tel = await telefono(uid, FUT);
+        editar(tel.engine, tel, 'doc', copia('Nfut', FUT));
+        await settle(30);
+        expect(ver(coll(uid).__cloud('doc'))).toBe('Nfut');
+        const conflictos: string[][] = [];
+        for (const d of [copia('E mio', FUT + 1), lapida('E mio', FUT + 1)]) {
+          otro(uid, 'doc', d);
+          await settle(30);
+          const f = foto(tel.engine, tel, uid, 'doc', T);
+          expect(f).toMatchObject({local: 'Nfut', cola: []});
+          conflictos.push(f.conflictos);
+        }
+        expect(conflictos).toEqual([
+          ['doc: mio=Nfut suyo=E mio'],
+          ['doc: mio=Nfut suyo=LAPIDA(E mio)'],
+        ]);
+        const otra = await reiniciar({...tel, uid});
+        expect(foto(otra, tel, uid, 'doc', T)).toMatchObject({
+          local: 'Nfut',
+          nube: 'LAPIDA(E mio)',
+          conflictos: ['doc: mio=Nfut suyo=LAPIDA(E mio)'],
+        });
+        otra.stop();
+      } finally {
+        spy.mockRestore();
+      }
+    },
+  );
+});

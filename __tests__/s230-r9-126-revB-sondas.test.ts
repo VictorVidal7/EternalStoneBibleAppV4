@@ -1449,3 +1449,98 @@ describe('revB S9 — una copia adelantada aplicada DESPUES de anunciar el borra
     r.engine.stop();
   });
 });
+
+// -------------------------------------------------------------
+// S233 — verificacion de R9-938 (`WriteIntent.seen`)
+// -------------------------------------------------------------
+
+describe('S233 — `seen` es del doc (el ULTIMO anuncio), no de cada escritura', () => {
+  // VISTO S233 (lectura, medido): con dos anuncios del doc en vuelo y una
+  // copia +10 min aplicada ENTRE los dos, el segundo lee esa copia y la deja
+  // en `seen`. La lapida del PRIMER llamador (foto antes del intend, como en
+  // S9 «favoritos, notas») se sella entonces SOBRE una copia que llego
+  // DESPUES de su propio anuncio: sube con FUT + 1 y borra la copia. En S9,
+  // con un solo anuncio, esa misma lapida sale con el reloj de ahora y se
+  // niega. Antes de R9-938 (738ed2b6 revertido, medido): con el segundo
+  // anuncio de una edicion que no escribe, la lapida salia con el reloj de
+  // ahora y se negaba (la nube quedaba con Nfut); con un doble borrado, la
+  // primera se negaba y la segunda subia con FUT + 1 (`over` de la cola). Es
+  // el lado conservador (alguien de este proceso SI vio la copia antes de
+  // que se borrara la fila), pero mas ancho que lo que dice `seen`.
+  it.each([
+    ['el segundo es una edicion que no escribe (`withdraw`)', false],
+    [
+      'el segundo es otro borrado (doble toque: los dos llamadores borran)',
+      true,
+    ],
+  ] as const)(
+    'VISTO S233 — dos anuncios en vuelo, una copia entre medio: %s',
+    async (_n, doble) => {
+      const r = await telefonoConC0(`u-s233-dos-${doble}`);
+      const FUT = Date.now() + 10 * MIN;
+      const antes = r.localStore.get('doc');
+      await r.engine.intend('test', 'doc', true);
+      otro(r.uid, 'doc', copia('Nfut', FUT));
+      await settle(30);
+      expect(ver(r.localStore.get('doc'))).toBe('Nfut');
+      const segundo = r.engine.intendOrWithdraw('test', 'doc', doble);
+      await segundo.turn;
+      r.engine.__setOnlineForTests(false);
+      r.localStore.delete('doc');
+      r.engine.queueDelete('test', 'doc', antes);
+      await settle();
+      expect(
+        r.engine.__getQueueForTests().map(q => reloj(q.data)! - FUT),
+      ).toEqual([1]);
+      if (doble) r.engine.queueDelete('test', 'doc', antes);
+      else segundo.withdraw();
+      await settle();
+      r.engine.__setOnlineForTests(true);
+      await settle(30);
+      await reintentar(r.engine, 2);
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+        local: null,
+        nube: 'LAPIDA(C0)',
+        cola: [],
+        droppedWrites: 0,
+      });
+      expect(reloj(coll(r.uid).__cloud('doc'))).toBe(FUT + (doble ? 2 : 1));
+      expect(sets(r.uid)).toEqual({ok: 1, vieja: 0, otra: 0});
+      r.engine.stop();
+    },
+  );
+
+  // R9-938 (S233): sin intencion vieja (la intencion es nueva: `add` sin
+  // `prev`), la copia que leyo el anuncio sella la lapida aunque despues
+  // llegue otra (+11 min, `copied`): FUT + 1, por DEBAJO de esa otra (como
+  // S9, no se sella sobre lo aplicado despues) y negada. Sin el `seen` de la
+  // intencion nueva el llamador sin `lastKnown` sellaba con el reloj de
+  // ahora: tambien negada; cambia el reloj de la lapida, no el destino.
+  it('R9-938 (S233): intencion NUEVA, sin `lastKnown`: la lapida va sobre la fila que leyo el anuncio (FUT + 1), por debajo de la copia aplicada despues (+11 min)', async () => {
+    const r = await telefonoConNfut('u-s233-nueva');
+    await r.engine.intend('test', 'doc', true);
+    otro(r.uid, 'doc', copia('N2', r.FUT + MIN));
+    await settle(30);
+    expect(ver(r.localStore.get('doc'))).toBe('N2');
+    r.engine.__setOnlineForTests(false);
+    r.localStore.delete('doc');
+    r.engine.queueDelete('test', 'doc');
+    await settle();
+    expect(
+      r.engine
+        .__getQueueForTests()
+        .map(q => [
+          (q.data as Data).deleted,
+          reloj(q.data)! - r.FUT,
+          q.over! - r.FUT,
+        ]),
+    ).toEqual([[true, 1, MIN]]);
+    r.engine.__setOnlineForTests(true);
+    await settle(30);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: null,
+      nube: 'N2',
+    });
+    r.engine.stop();
+  });
+});
