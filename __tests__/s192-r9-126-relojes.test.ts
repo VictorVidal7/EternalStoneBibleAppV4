@@ -16,6 +16,9 @@ jest.mock('../src/lib/sync/instance', () => ({
     queueAccount: async () => mockCuenta,
     // R9-669 — el import le pide al motor que no aplique nada mientras escribe.
     holdRemoteChanges: async () => () => {},
+    // R9-949 (S234) — la nube ya contesto, y el motor no sabe nada mas nuevo.
+    awaitServerCaughtUp: async () => true,
+    newestKnownClock: () => 0,
     // R9-668 — el import encola antes del commit, y espera a la cola.
     queueRestored: async (_cuenta: string, w: Escritura[]) => {
       mockEncolado.push(...w);

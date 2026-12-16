@@ -4286,6 +4286,13 @@ export const translations = {
       importBackupDescription:
         'Restaura favoritos, notas, resaltados, progreso, logros y preferencias desde un archivo exportado antes.',
       importing: 'Importando…',
+      // R9-949 (S234) — el import espera a la nube de la cuenta antes de
+      // escribir (hasta unos segundos).
+      importAwaitingCloud: 'Conectando con tu cuenta…',
+      // R9-949 — se restauró sin que la nube confirmara lo que tiene: se
+      // agrega al aviso de reiniciar. Sin culpar ni asustar.
+      importCloudUnconfirmed:
+        'Restaurado en este dispositivo. No se pudo confirmar con tu cuenta: si otro dispositivo tiene versiones más nuevas de algunos elementos, pueden reemplazar lo restaurado.',
       importError:
         'No se pudo importar la copia. Verifica que el archivo sea una copia de seguridad válida.',
       importSuccess: 'Copia de seguridad importada correctamente.',
@@ -11011,6 +11018,13 @@ export const translations = {
       importBackupDescription:
         'Restore favorites, notes, highlights, progress, achievements and preferences from a previously exported file.',
       importing: 'Importing…',
+      // R9-949 (S234) — the import waits for the account's cloud before it
+      // writes (a few seconds at most).
+      importAwaitingCloud: 'Connecting to your account…',
+      // R9-949 — restored without the cloud confirming what it holds:
+      // appended to the restart notice. No blame, no alarm.
+      importCloudUnconfirmed:
+        "Restored on this device. We couldn't check with your account: if another device has newer versions of some items, they may replace what was restored.",
       importError:
         'Backup import failed. Make sure the file is a valid backup.',
       importSuccess: 'Backup imported successfully.',
