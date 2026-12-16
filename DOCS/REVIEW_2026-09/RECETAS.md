@@ -97,7 +97,9 @@ INCRUSTA: buscar el `<init>` en `mapping.txt`/DEX. Agentes: apuntarlos a copias 
 
 - Desde la 227: el worktree de un agente nace en `main`, no en la rama del principal: el encargo dice
   `git checkout --detach <sha>`; un junction a `node_modules` se quita con `rmdir`, nunca `rm -rf`. Desde la 234:
-  los worktrees no traen `node_modules` (el junction al del principal va en el encargo); lint-staged usa la pila
+  los worktrees no traen `node_modules`, pero jest resuelve subiendo al del principal: el encargo dice «NO crees
+  junction». Si hay uno, al limpiar va PRIMERO `cmd /c rmdir <worktree>\node_modules`: `git worktree remove
+--force` sigue el junction y en la 234 borró parte del `node_modules` del principal (se reparó con `npm ci`). lint-staged usa la pila
   de `git stash`, compartida entre worktrees (riesgo con agentes en paralelo que commitean a la vez); 6 agentes con
   jest a la vez no dieron cortes. A Duet: los `.part` del bundle se adjuntan en el MISMO envío que la TAREA (en la
   234 llegaron después y Victor tuvo que mandarlos en un segundo paso); RNTL no calcula layout (Duet simuló con
