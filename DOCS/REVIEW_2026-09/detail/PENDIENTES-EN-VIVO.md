@@ -1109,8 +1109,8 @@ cuenta; receta y evidencia en `_scratch/S233-avd/`). Nada llegó a Firebase: `rk
 
 Pide un APK debug nuevo de la rama de la 234 (`fix/s234-restore`, `bc77f5fd` o posterior). Lo de notas y
 colecciones, SIN cuenta, como en la 233 (receta y evidencia en `_scratch/S233-avd/`; nada debe llegar a Firebase).
-La espera de `R9-949` pide una cuenta: con la de prueba del AVD, y antes decidir con Victor qué se restaura (un
-respaldo de prueba sube a Firestore de producción).
+La espera de `R9-949` pide una cuenta: la cuenta Google del AVD es la de Victor, así que qué cuenta y qué respaldo
+se usan se deciden con él antes (lo restaurado con cuenta sube a Firestore de producción).
 
 - **`R9-953`, F1** (P3): en un teléfono bajo con teclado (menos de unos 489 dp sobre el teclado; probar con un AVD
   de pantalla chica o con la fuente del sistema grande), ¿el título y la X del editor del lector salen por arriba?
