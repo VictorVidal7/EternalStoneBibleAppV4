@@ -144,11 +144,16 @@ CONTINUAR §4. **Nada se publicó**: ni reglas, ni datos, ni un build.
   `bookmarks` que alguna versión vieja todavía escriba.
 - **El piso de build es posterior a la versión que dejó de escribir `bookmarks`** (D3-14): las reglas nuevas solo
   la dejan leer y borrar.
-- **El canario de `size()`**: en el emulador `size()` de un string cuenta unidades UTF-16, como `.length` en JS;
+- **El canario de `size()`** (el cierre de la 230 lo pedía sin detallarlo, igual que «la auditoría de ids
+  anidados», leída arriba como los `conflicts` anidados: la forma de las dos es interpretación de la 231, a
+  confirmar con Victor): en el emulador `size()` de un string cuenta unidades UTF-16, como `.length` en JS;
   en producción está sin medir (§7). Antes de confiar en los topes, una escritura de prueba con caracteres fuera
   del plano básico a un carácter del tope, en un proyecto que no sea el de producción o con una cuenta de prueba.
 - **El tope de `note` y de `tags` en la interfaz** (decisión de Victor, sesión 231): la interfaz corta en el mismo
   número que las reglas (200 000 caracteres; 200 colecciones) antes de publicarlas. Sin construir.
+- **Ningún build desde `main` antes de los arreglos de la 232.** `R9-939` (c) muerde con las reglas de HOY y lo
+  trae el sello nuevo (como `R9-937`, que Victor aceptó); y el build que lleve el motor y los sellos es el piso del
+  día de publicar: tiene que llevar también los arreglos de `R9-936` y `R9-938` a `R9-944`.
 - **Un plan de vuelta atrás** (D3): si las reglas nuevas niegan en masa, se vuelven a publicar las vivas
   (`firestore.rules`, las 9 líneas, que siguen en el repo y cuyo sha fija `__tests__/firestoreRules.test.ts`).
   Lo decide y lo hace Victor; el motor trata una negación sin explicar como `R9-33` (8 intentos y aviso), así que

@@ -20425,7 +20425,9 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   control con la lectura fallida no mueve el cursor.
   - **Con las reglas de hoy:** no por esta puerta (sin negación no hay lectura). El mismo salto ya pasa en `main`
     por otra: `resolveConflict` (keepMine) mueve el cursor a «ahora» también con el oyente caído (filas «HERMANO»,
-    corridas también con el `src/lib/sync` de `aba85103`).
+    corridas también con el `src/lib/sync` de `aba85103`). Ese hermano NO depende de las reglas ni de esta rama: es
+    vecino de `R9-183` (el mismo `advanceCursor` de `resolveConflict`; aquel, con un lote cortado, está arreglado
+    desde `7c7a6ec`). El del oyente caído sigue, medido en la 231.
   - `__tests__/s231-d2-sondas-negacion.test.ts` («D2-H1»). `src/lib/sync/SyncEngine.ts` (`readDenied`,
     `handleSnapshot`, `resolveConflict`).
   - **Arreglo candidato (sin escribir):** que la copia de `readDenied` no sume al cursor, y el `advanceCursor` de

@@ -49,7 +49,8 @@ El detalle de cada una está en `detail/S230-reglas-lww.md` §5; aquí, solo la 
   `bookmarks`.
 - La auditoría de producción (solo lectura, con el OK de Victor), con lo que suma Duet D3.
 - El orden rechazo / take-back en Android (`R9-240`).
-- El canario de `size()` (unidades UTF-16 en el emulador; en producción, sin medir).
+- El canario de `size()` (unidades UTF-16 en el emulador; en producción, sin medir). Su forma, y la de la
+  auditoría de los `conflicts` anidados, es interpretación de la 231: a confirmar con Victor.
 - El tope de `note` y de `tags` en la interfaz (`R9-945`).
 - Los arreglos del motor de `R9-936` y `R9-938` a `R9-944`.
 - Un plan de vuelta atrás: volver a publicar las reglas vivas (`firestore.rules`); lo decide y lo hace Victor.
@@ -58,6 +59,9 @@ El detalle de cada una está en `detail/S230-reglas-lww.md` §5; aquí, solo la 
 
 ## Compuertas antes de publicar un build (de `RECETAS.md`, «Publicar»)
 
+- Ningún build desde `main` con los sellos de la 230 antes de los arreglos de la 232 (`R9-936` y `R9-938` a
+  `R9-944`): `R9-939` (c) muerde con las reglas de hoy y lo trae el sello nuevo, y ese build es el piso del día de
+  publicar las reglas (`detail/S230-reglas-lww.md` §5).
 - Nada con los plazos de `R9-620` sin desplegar antes `vercel/gift-code-redeem` (§7, autorización durable).
 - La hoja de ofrenda en el emulador con la cuenta de prueba (`R9-135`; las conductas de dinero de la 207, la 210 y la
   211, §8).
