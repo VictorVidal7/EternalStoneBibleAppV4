@@ -542,10 +542,12 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     descartado por lo medido; decide la auditoría, que corre ANTES de cortar el build piso). Nuevos ➡️:
     `R9-949` (Victor: «que el respaldo gane igual», próxima sesión de sync), `R9-951` (el relevo al revés) y
     `R9-952` (lo que pasa los topes sin la interfaz, atado a la auditoría). Jest entero en `f5c9c5da`: 762 suites,
-    9 730 de 9 730; `npm run test:rules` 268 de 268. **Nada publicado.** **P1 + P2 = 2** (`R9-126`, `R9-136`); 14
-    abiertos y 2 sin verificar de 952, todos con etiqueta (11 Lanzamiento, 5 En vivo); «sin etiqueta: 0».
+    9 730 de 9 730; `npm run test:rules` 268 de 268. **Nada publicado.** **P1 + P2 = 3** (`R9-126`, `R9-136` y `R9-953`, nuevo: las hojas sin scroll, visto en el AVD); 16
+    abiertos y 2 sin verificar de 954, todos con etiqueta; «sin etiqueta: 0». El AVD (`R9-945` en vivo, sin cuenta,
+    nada llegó a Firebase): visto lectio y colecciones; lo demás, no alcanzable por `R9-953` y `R9-954` (el editor
+    se cerró solo con una nota de 200 000).
     **Sigue:** el OK de Victor para mergear `fix/s233-sellos` (§8); después, la 234 (`_scratch/S234-PROMPT.md`):
-    `R9-949` y `R9-951` en el motor, con revisión.
+    `R9-949` y `R9-951` en el motor, con revisión; y, sin sync (Duet de autor), `R9-953` y `R9-954`.
 
 Lo de abajo es el registro de antes.
 

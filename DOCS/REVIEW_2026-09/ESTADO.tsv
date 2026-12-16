@@ -951,3 +951,5 @@ R9-949	P3	el inventario de sellos N3 y Duet D11-F1 / sync y respaldo, restaurar 
 R9-950	P3	Duet D11-F3 / sync, dos motores montados: la lápida hecha en el motor viejo	arreglado	72032986	marca de su entrada: «✅ ARREGLADO en la sesión 233 (`72032986`, carril G), como `resolveConflict` (`R9-782`): `forwardTarget()` (la regla de reenvío de `forwardWrites`, sac»
 R9-951	P3	el revisor de sync / sync, el relevo de motores «al revés»	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-952	P3	S232 y S233, Duet D8 y D10 / sync, lo que puede pasar los topes de las reglas sin la interfaz	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-953	P2	el AVD / notas y colecciones, las hojas sin scroll ni tope de altura	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-954	P3	el AVD / el editor de notas del lector con una nota enorme	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)

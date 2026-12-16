@@ -201,3 +201,7 @@ Del triaje de Duet D2 sobre la rama `fix/s230-reglas-lww` (`detail/S230-reglas-l
   fila en el paso del versículo, es tocar la cadena de sync; el aviso bajo el editor de la galería todavía juzga
   contra la copia con la que se abrió (solo el guardado relee); los 11 topes de 120 s de f3 no escalan con
   `F3_REPS`.
+- Interfaz (el AVD, 233): el toast nuevo de lectio de Duet D9-1 («La nota de este versículo es demasiado larga para
+  añadirle tu oración…») sale CORTADO en el aparato: el toast muestra 6 líneas como máximo
+  (`DEFAULT_MESSAGE_LINES` en `src/components/Toast.tsx`). El número de «a cuántos caracteres acortarla» queda al
+  final y puede no verse. Acortar el texto o subir las líneas de ese toast.

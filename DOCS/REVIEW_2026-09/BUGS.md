@@ -21134,6 +21134,28 @@ conocido), ahora)`, con la instancia activa (`getSyncEngine`). «Conocido» es `
     (CONTINUAR §7): atado a la auditoría de producción, como `R9-947`; se decide con su resultado, antes de
     publicar las reglas (H2).
 
+- **`R9-953` (S233, el AVD / notas y colecciones, las hojas sin scroll ni tope de altura — P2) — 🐛 con una nota de
+  más de una pantalla, el editor de notas del lector (`NoteEditorModal`) y el de la galería de resaltados crecen con
+  el texto y dejan fuera de la pantalla el título, la X, el aviso del tope y «Guardar»; con 201 colecciones, la hoja
+  de colecciones deja fuera el encabezado y las primeras.** MEDIDO en el AVD (sesión 233, nota de 199 990
+  caracteres; capturas `c1-teclado.png`, `c1-sin-teclado.png`, `c2a-abierta.png` en `_scratch/S233-avd/`). Por
+  lectura: `content` e `input` del editor solo llevan `minHeight`, sin `maxHeight` ni scroll. Anterior a la 233
+  (no es de `R9-945`), pero tapa sus avisos, y alcanza a cualquier nota larga, no solo cerca del tope: sin «Guardar»
+  a la vista, la persona no puede guardar una nota larga.
+  - **➡️ LANZAMIENTO en la sesión 233 — Decidido por el principal:** arreglar antes del lanzamiento (no es sync;
+    puede ir con Duet de autor), y después correr lo en vivo de `R9-945` que quedó sin alcanzar
+    (`detail/PENDIENTES-EN-VIVO.md`, 233).
+
+- **`R9-954` (S233, el AVD / el editor de notas del lector con una nota enorme — P3) — 🐛 con una nota de unos
+  200 000 caracteres, el hilo JS queda al 100 % mientras la hoja está abierta y la app se cerró sola dos veces de
+  dos al cerrarla (SIGABRT, `ShadowTree.cpp:324: commit: assertion failed (attempts < 1024)`, desde
+  `UIManager::updateState`).** MEDIDO en el AVD (sesión 233; `crash-buffer.txt` y `logcat.txt` en
+  `_scratch/S233-avd/`). La nota no se guardó; nada se perdió de lo que ya estaba. En el volcado aparece
+  `RNSScreenRemovalListener::pullTransaction`: puede ser de la familia de `R9-764`. Pide una nota cerca del tope.
+  - **➡️ LANZAMIENTO en la sesión 233 — Decidido por el principal:** mirarlo con `R9-953` (una hoja con tope de
+    altura y scroll puede cambiar el costo de pintar el texto), antes del lanzamiento; si sigue, medir con una nota
+    de 50 000 y de 100 000.
+
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,
   que nunca se numeró ni se decidió. `adapters/highlights.ts:77-92` hace `catch → return null`,

@@ -1092,3 +1092,15 @@ prueba no puede llegar a Firestore de producción). La nota larga se siembra en 
   hoja de colecciones en 200.
 - Pegar 200 001 caracteres en el editor: que nada recorte en silencio y que «Guardar» quede detenido.
 - Una nota sembrada por encima del tope: se abre entera, se acorta y se guarda, y se borra.
+
+**Corrido en la sesión 233** (AVD `Pixel_9_Pro`, instancia de solo lectura, APK debug nuevo de `81b2bcb5`, app SIN
+cuenta; receta y evidencia en `_scratch/S233-avd/`). Nada llegó a Firebase: `rk` 4 × ok antes y después, sin
+`@sync_queue_v1`, Ajustes sin cuenta, ninguna línea de Firestore en el logcat.
+
+- **Visto:** lectio (el toast nuevo de D9, «La nota de este versículo es demasiado larga para añadirle tu
+  oración…», que sale CORTADO: el toast muestra 6 líneas como máximo); colecciones en 200 («Este versículo ya está
+  en 200 colecciones…», «Nueva» sigue en el campo; quitar una y añadir, sin toast).
+- **No alcanzable:** el aviso bajo el editor del lector, el toast de la galería, pegar 200 001 caracteres y la nota
+  sembrada por encima del tope. Las hojas no tienen scroll ni tope de altura: con una nota de más de una pantalla, el
+  aviso y los botones quedan fuera (`R9-953`). Y el editor del lector se cerró solo dos veces con una nota de unos
+  200 000 caracteres (`R9-954`). Quedan para después de esos arreglos.
