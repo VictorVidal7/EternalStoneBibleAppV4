@@ -73,6 +73,19 @@ export interface WriteIntent {
    */
   copied?: true;
   /**
+   * R9-938 (S233) — in memory only: the clock of the row as the last
+   * announcement of this process read it (`SyncEngine.noteIntent`), `null`
+   * with no row; absent when none read it. That copy was there before the
+   * write was announced, so its caller acted on it: a delete announced now
+   * is stamped over it (`SyncEngine.queueDelete`), whatever `copied` says.
+   * `copied` is about the copies applied after: one applied on an intention
+   * of a process that ended (its `pending` is that process's write, nobody
+   * queues it) set it before this announcement, and kept by the joins
+   * (`add`), the tombstone took the copy the user deleted for one applied
+   * after, and went up with the clock of now, under it.
+   */
+  seen?: number | null;
+  /**
    * R9-865 (round 2) — a start of another account kept it after that rescue
    * (`IntentLog.keepFor`): the store was that account's meanwhile, and the
    * next start of its own account sends the row only if it is still the one
@@ -230,7 +243,13 @@ export class IntentLog {
   private async write(): Promise<void> {
     if (!this.known) return;
     const list = [...this.items.values()].map(
-      ({pending: _pending, live: _live, copied: _copied, ...intent}) => intent,
+      ({
+        pending: _pending,
+        live: _live,
+        copied: _copied,
+        seen: _seen,
+        ...intent
+      }) => intent,
     );
     try {
       if (list.length === 0) {
@@ -254,7 +273,7 @@ export class IntentLog {
   async add(
     intent: Omit<
       WriteIntent,
-      'pending' | 'live' | 'rescued' | 'kept' | 'copied'
+      'pending' | 'live' | 'rescued' | 'kept' | 'copied' | 'seen'
     >,
     onAdded?: (added: WriteIntent) => void,
   ): Promise<void> {
@@ -275,6 +294,13 @@ export class IntentLog {
             at: prev.deleted && !intent.deleted ? prev.at : intent.at,
             pending: prev.pending + 1,
             live: true,
+            // R9-938 (S233) — see `seen`: this announcement's read, or the
+            // last one's when this one read nothing.
+            ...(intent.before !== undefined
+              ? {seen: intent.before}
+              : prev.seen !== undefined
+                ? {seen: prev.seen}
+                : {}),
             // R9-880 — see `copied`.
             ...(prev.copied ? {copied: true as const} : {}),
             // R9-895 — the seal stays until this write's own (`enqueue`):
@@ -288,7 +314,12 @@ export class IntentLog {
               ? {rescued: prev.rescued}
               : {}),
           }
-        : {...intent, pending: 1, live: true},
+        : {
+            ...intent,
+            pending: 1,
+            live: true,
+            ...(intent.before !== undefined ? {seen: intent.before} : {}),
+          },
     );
     const added = this.items.get(key)!;
     // R9-899 — see `withdraw`.

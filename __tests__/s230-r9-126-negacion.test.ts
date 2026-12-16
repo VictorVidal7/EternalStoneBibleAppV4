@@ -3461,8 +3461,13 @@ describe('huecos E2 (sellos) — `resolveConflict`: el reloj de lo elegido cuand
 describe('huecos E2 (sello 1b) — la copia aplicada despues de anunciar: solo cuenta el anuncio de ESTE proceso', () => {
   /** Una intencion de un proceso anterior que este arranque no pudo
    *  asentar (la fila no se pudo leer), y despues la copia +10 min del otro
-   *  aplicada sobre la fila. */
-  async function conIntencionVieja(uid: string) {
+   *  aplicada sobre la fila. `antesDeLaCopia` corre antes de esa copia. */
+  async function conIntencionVieja(
+    uid: string,
+    antesDeLaCopia?: (
+      tel: Awaited<ReturnType<typeof telefono>>,
+    ) => Promise<void>,
+  ) {
     const {INTENTS_STORAGE_KEY} = jest.requireActual<
       typeof import('../src/lib/sync/intents')
     >('../src/lib/sync/intents');
@@ -3494,6 +3499,7 @@ describe('huecos E2 (sello 1b) — la copia aplicada despues de anunciar: solo c
     };
     const tel = await telefono(uid, T - 5 * MIN, f0);
     falla = false;
+    await antesDeLaCopia?.(tel);
     otro(uid, 'doc', copia('Nfut', FUT));
     await settle(30);
     expect(ver(tel.localStore.get('doc'))).toBe('Nfut');
@@ -3513,36 +3519,78 @@ describe('huecos E2 (sello 1b) — la copia aplicada despues de anunciar: solo c
     r.engine.stop();
   });
 
-  // HUECO MEDIDO (un defecto, sin arreglar: va primero en el informe del
-  // carril E2). El termino `live` solo cubre a quien borra SIN anunciar. Los
-  // llamadores anuncian (`intend`), y ese anuncio se une a la intencion
-  // vieja: la deja viva y con su `copied` (`IntentLog.add`). El motor toma
-  // entonces la copia +10 min, que la persona ya veia al borrar, por una
-  // aplicada DESPUES del anuncio, y no sella sobre ella. Hacen falta las dos
-  // cosas: esa intencion vieja sin asentar (la fila no se pudo leer al
-  // arrancar) y un llamador que no pase la fila de ahora (9c). No es una
-  // regresion: antes del sello toda lapida llevaba el reloj de ahora.
-  it('9b HUECO: con esa intencion vieja, el borrado que SI se anuncia (`intend`), sin la fila de ahora como `lastKnown`, sale con el reloj de AHORA, por detras de la copia que borra: la nube lo niega ocho veces y el doc vuelve, con aviso', async () => {
+  // R9-938 (S233), ARREGLADO. Era un hueco medido por el carril E2 (S231):
+  // el termino `live` solo cubre a quien borra SIN anunciar. Los llamadores
+  // anuncian (`intend`), y ese anuncio se une a la intencion vieja: la deja
+  // viva y con su `copied` (`IntentLog.add`; el `pending` de la escritura
+  // del proceso anterior no baja nunca, asi que la copia lo marco). El motor
+  // tomaba entonces la copia +10 min, que la persona ya veia al borrar, por
+  // una aplicada DESPUES del anuncio, y no sellaba sobre ella: la lapida
+  // salia con el reloj de AHORA, la nube la negaba ocho veces y el doc
+  // volvia, con aviso. Ahora la lapida de `queueDelete` va tambien por
+  // delante de la fila que leyo su anuncio (`WriteIntent.seen`): esa copia
+  // estaba ANTES del anuncio. Una copia aplicada despues sigue sin sellarse
+  // encima (revB S9, «foto antes del intend»). No era una regresion: antes
+  // del sello toda lapida llevaba el reloj de ahora.
+  it('9b R9-938: con esa intencion vieja, el borrado que SI se anuncia (`intend`), sin la fila de ahora como `lastKnown`, va por delante de la copia que borra (FUT + 1): sube, y el doc no vuelve', async () => {
     const r = await conIntencionVieja('u-h9b');
     r.engine.__setOnlineForTests(false);
     await r.engine.intend('test', 'doc', true);
     r.localStore.delete('doc');
     r.engine.queueDelete('test', 'doc');
     await settle();
-    const lapida9b = enCola(r.engine, r.uid, 'doc');
-    expect(lapida9b?.borrada).toBe(true);
-    // Lo que deberia: `r.FUT + 1`, como en la fila 9.
-    expect(lapida9b?.t).toBeLessThanOrEqual(Date.now());
+    expect(enCola(r.engine, r.uid, 'doc')).toEqual({
+      borrada: true,
+      t: r.FUT + 1,
+    });
     r.engine.__setOnlineForTests(true);
     await settle(30);
-    await reintentar(r.engine, 8);
+    await reintentar(r.engine, 2);
     expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
-      local: 'Nfut',
-      nube: 'Nfut',
+      local: null,
+      nube: 'LAPIDA(Nfut)',
       cola: [],
-      droppedWrites: 1,
+      droppedWrites: 0,
     });
-    expect(sets(r.uid)).toEqual({ok: 0, vieja: 8, otra: 0});
+    expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
+    expect(sets(r.uid)).toEqual({ok: 1, vieja: 0, otra: 0});
+    r.engine.stop();
+  });
+
+  // R9-938, la otra puerta: una edicion de ESTE proceso se une primero a la
+  // intencion vieja (la deja `live`) y entra a la cola; despues llega la
+  // copia +10 min, y despues el borrado anunciado, sin `lastKnown`.
+  it('9d R9-938: con esa intencion vieja, una edicion anunciada que ya entro a la cola ANTES de la copia no esconde esa copia: el borrado anunciado despues va por delante de ella (FUT + 1), sube, y el doc no vuelve', async () => {
+    const r = await conIntencionVieja('u-h9d', async tel => {
+      await tel.engine.intend('test', 'doc');
+      const e = copia('E', Date.now());
+      tel.localStore.set('doc', e as unknown as SyncEntity<TestEntity>);
+      tel.engine.queueWrite('test', 'doc', e);
+      await settle(30);
+      expect(ver(coll('u-h9d').__cloud('doc'))).toBe('E');
+      expect(tel.engine.__getQueueForTests()).toEqual([]);
+    });
+    r.engine.__setOnlineForTests(false);
+    await r.engine.intend('test', 'doc', true);
+    r.localStore.delete('doc');
+    r.engine.queueDelete('test', 'doc');
+    await settle();
+    expect(enCola(r.engine, r.uid, 'doc')).toEqual({
+      borrada: true,
+      t: r.FUT + 1,
+    });
+    r.engine.__setOnlineForTests(true);
+    await settle(30);
+    await reintentar(r.engine, 2);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: null,
+      nube: 'LAPIDA(Nfut)',
+      cola: [],
+      droppedWrites: 0,
+    });
+    expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
+    // Un `ok` es el de la edicion.
+    expect(sets(r.uid)).toEqual({ok: 2, vieja: 0, otra: 0});
     r.engine.stop();
   });
 

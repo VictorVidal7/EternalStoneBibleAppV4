@@ -2115,12 +2115,26 @@ export class SyncEngine {
     // with LWW in the rules the server denies it, the copy comes back as
     // the explanation (`settleDenied`), and the doc the user deleted is
     // there again, here and everywhere.
+    // R9-938 (S233) — and never under the row its announcement read
+    // (`WriteIntent.seen`): the user deleted that copy. `newestClockOf`
+    // leaves out the intention's clock once a copy was applied on it
+    // (`copied`), which an intention of a process that ended (nobody
+    // queues its write) gets for a copy applied BEFORE this announcement:
+    // then the tombstone took the clock of now, under that copy.
+    const uid = this.uid ?? this.storeOwner ?? null;
+    const seen =
+      uid !== null ? this.intents.get(uid, collection, id)?.seen : undefined;
     this.enqueue(
       collection,
       id,
       tombstoneEntity(
         lastKnownData,
-        nextUpdatedAt(this.newestClockOf(collection, id, lastKnownData)),
+        nextUpdatedAt(
+          Math.max(
+            this.newestClockOf(collection, id, lastKnownData),
+            seen ?? 0,
+          ),
+        ),
       ),
     );
   }
