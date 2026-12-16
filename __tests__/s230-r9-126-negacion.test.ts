@@ -87,6 +87,24 @@ function mockDenied(): Error {
   return err;
 }
 
+/** S230 (carril E2) — el freno del arnes. Un bucle del motor (leer o subir
+ *  el mismo doc sin fin) corre solo en microtareas: no deja turno ni al reloj
+ *  de jest ni a la fila, y el worker moria sin llegar a ninguna asercion.
+ *  Pasados `MOCK_TOPE` `get()` o `set()` del mismo doc en una fila, el
+ *  siguiente espera a `mockFreno`: el bucle se para, la fila sigue y cae por
+ *  lo que afirma. Ninguna fila llega a ese numero (la que mas, 9 lecturas y
+ *  9 subidas de un doc). `afterEach` para los motores y despues lo suelta
+ *  (una lectura lleva un plazo, y su reloj seguiria vivo). */
+const MOCK_TOPE = 60;
+let mockFreno: Promise<void> = Promise.resolve();
+let mockSoltarFreno: () => void = () => undefined;
+const mockVueltas = new Map<string, number>();
+function mockFrenar(clave: string): Promise<void> | undefined {
+  const n = (mockVueltas.get(clave) ?? 0) + 1;
+  mockVueltas.set(clave, n);
+  return n > MOCK_TOPE ? mockFreno : undefined;
+}
+
 const mockCollections = new Map<string, MockCollRef>();
 const mockDocSets: Array<{path: string; id: string; data: unknown}> = [];
 /** R9-33 — when true, every `doc.set()` rejects, the way the server rejects a
@@ -354,6 +372,8 @@ function mockMakeCollection(path: string): MockCollRef {
           try {
             const gate = mockSetGate?.(path, id);
             if (gate) await gate;
+            const freno = mockFrenar(`set ${path}/${id}`);
+            if (freno) await freno;
             // The echo lands before the ack even when nothing holds the push:
             // on the SDK the ack is a round trip away.
             if (echoed) await new Promise(resolve => setImmediate(resolve));
@@ -425,6 +445,8 @@ function mockMakeCollection(path: string): MockCollRef {
           mockOnExecutor(async () => {
             const gate = mockGetGate?.(path, id);
             if (gate) await gate;
+            const freno = mockFrenar(`get ${path}/${id}`);
+            if (freno) await freno;
             if (mockGetShouldFail) throw new Error('unavailable');
             // R9-179 — the read sees this device's view: an own write issued
             // before it and still in flight is already there.
@@ -630,6 +652,18 @@ import {nextUpdatedAt} from '../src/lib/sync/timeUtils';
 import {logger} from '../src/lib/utils/logger';
 import type {SyncAdapter, SyncEntity} from '../src/lib/sync/types';
 
+/** S230 (carril E2) — los motores que arrancaron en la fila: `afterEach`
+ *  los para antes de soltar el freno (ver `mockFrenar`). */
+const mockMotores = new Set<SyncEngine>();
+const mockStartReal = SyncEngine.prototype.start;
+jest.spyOn(SyncEngine.prototype, 'start').mockImplementation(function (
+  this: SyncEngine,
+  uid: string,
+) {
+  mockMotores.add(this);
+  return mockStartReal.call(this, uid);
+});
+
 const loggerErrorSpy = jest.spyOn(logger, 'error').mockImplementation(() => {});
 const loggerWarnSpy = jest.spyOn(logger, 'warn').mockImplementation(() => {});
 
@@ -675,6 +709,8 @@ function makeAdapter(overrides: Partial<SyncAdapter<TestEntity>> = {}): {
 const flush = () => new Promise(r => setImmediate(r));
 
 beforeEach(async () => {
+  mockVueltas.clear();
+  mockFreno = new Promise<void>(res => (mockSoltarFreno = res));
   await AsyncStorage.clear();
   mockCollections.clear();
   mockDocSets.length = 0;
@@ -700,6 +736,13 @@ beforeEach(async () => {
   mockFirestoreFn.mockClear();
   loggerErrorSpy.mockClear();
   loggerWarnSpy.mockClear();
+});
+
+afterEach(async () => {
+  for (const motor of mockMotores) motor.stop();
+  mockMotores.clear();
+  mockSoltarFreno();
+  for (let i = 0; i < 10; i++) await new Promise(r => setImmediate(r));
 });
 
 // =============================================================
@@ -3475,8 +3518,11 @@ describe('huecos E2 (sello 1b) — la copia aplicada despues de anunciar: solo c
   // llamadores anuncian (`intend`), y ese anuncio se une a la intencion
   // vieja: la deja viva y con su `copied` (`IntentLog.add`). El motor toma
   // entonces la copia +10 min, que la persona ya veia al borrar, por una
-  // aplicada DESPUES del anuncio, y no sella sobre ella.
-  it('9b HUECO: con esa intencion vieja, el borrado que SI se anuncia (`intend`) sale con el reloj de AHORA, por detras de la copia que borra: la nube lo niega ocho veces y el doc vuelve, con aviso', async () => {
+  // aplicada DESPUES del anuncio, y no sella sobre ella. Hacen falta las dos
+  // cosas: esa intencion vieja sin asentar (la fila no se pudo leer al
+  // arrancar) y un llamador que no pase la fila de ahora (9c). No es una
+  // regresion: antes del sello toda lapida llevaba el reloj de ahora.
+  it('9b HUECO: con esa intencion vieja, el borrado que SI se anuncia (`intend`), sin la fila de ahora como `lastKnown`, sale con el reloj de AHORA, por detras de la copia que borra: la nube lo niega ocho veces y el doc vuelve, con aviso', async () => {
     const r = await conIntencionVieja('u-h9b');
     r.engine.__setOnlineForTests(false);
     await r.engine.intend('test', 'doc', true);
@@ -3497,6 +3543,25 @@ describe('huecos E2 (sello 1b) — la copia aplicada despues de anunciar: solo c
       droppedWrites: 1,
     });
     expect(sets(r.uid)).toEqual({ok: 0, vieja: 8, otra: 0});
+    r.engine.stop();
+  });
+
+  it('9c CONTROL de 9b: el mismo borrado anunciado, con la fila de ahora como `lastKnown` (el llamador la lee despues de su turno): la lapida va por delante de la copia, sube, y el doc no vuelve', async () => {
+    const r = await conIntencionVieja('u-h9c');
+    await r.engine.intend('test', 'doc', true);
+    const fila = r.localStore.get('doc');
+    r.localStore.delete('doc');
+    r.engine.queueDelete('test', 'doc', fila);
+    await settle(30);
+    await reintentar(r.engine, 2);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: null,
+      nube: 'LAPIDA(Nfut)',
+      cola: [],
+      droppedWrites: 0,
+    });
+    expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
+    expect(sets(r.uid)).toEqual({ok: 1, vieja: 0, otra: 0});
     r.engine.stop();
   });
 });
