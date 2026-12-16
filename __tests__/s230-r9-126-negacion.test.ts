@@ -3038,3 +3038,551 @@ describe('huecos E2 (pieza 3) — la marca de una negada no sobrevive a lo que l
     r.engine.stop();
   });
 });
+
+/** La entrada de `id` en la cola de `uid`: si es una lapida, y su reloj. */
+function enCola(
+  engine: SyncEngine,
+  uid: string,
+  id: string,
+): {borrada: boolean; t: number | null} | null {
+  const q = engine
+    .__getQueueForTests()
+    .find(e => e.uid === uid && e.collection === 'test' && e.id === id);
+  if (!q) return null;
+  return {borrada: (q.data as Data).deleted === true, t: reloj(q.data)};
+}
+
+/** La lectura del dueno de la tienda queda retenida hasta `soltar()`: lo
+ *  que se escribe mientras espera en la cadena del dueno (R9-38). */
+function retenerAlDueno(): {soltar: () => void; restaurar: () => void} {
+  const {STORE_CLAIM_KEY} = jest.requireActual<
+    typeof import('../src/lib/sync/localStoreOwner')
+  >('../src/lib/sync/localStoreOwner');
+  const getItem = AsyncStorage.getItem as unknown as jest.Mock;
+  const real = getItem.getMockImplementation() as (
+    ...a: unknown[]
+  ) => Promise<string | null>;
+  let soltar!: () => void;
+  const retenida = new Promise<void>(res => (soltar = res));
+  getItem.mockImplementation(async (key: string, ...rest: unknown[]) => {
+    if (key === STORE_CLAIM_KEY) await retenida;
+    return real(key, ...rest);
+  });
+  return {
+    soltar,
+    restaurar: () => {
+      soltar();
+      getItem.mockImplementation(real);
+    },
+  };
+}
+
+describe('huecos E2 (sellos) — `newestClockOf`: cada fuente del reloj, cuando es la UNICA que conoce el mas alto', () => {
+  it('7a: `lastKnownData` sola (las tarjetas: nada mas sabe del doc): la lapida va un paso por delante de la copia que el llamador paso', async () => {
+    const uid = 'u-h7a';
+    const T = Date.now();
+    const FUT = T + 10 * MIN;
+    const tel = await telefono(uid, T - 5 * MIN);
+    tel.engine.__setOnlineForTests(false);
+    tel.engine.queueDelete('test', 'doc', copia('X', FUT));
+    await settle();
+    expect(enCola(tel.engine, uid, 'doc')).toEqual({borrada: true, t: FUT + 1});
+    tel.engine.stop();
+  });
+
+  it('7b: el reloj de lo que ESPERA EN LA COLA (una edicion sin subir): la lapida que la reemplaza va por delante', async () => {
+    const uid = 'u-h7b';
+    const T = Date.now();
+    const FUT = T + 10 * MIN;
+    const tel = await telefono(uid, T - 5 * MIN);
+    tel.engine.__setOnlineForTests(false);
+    editar(tel.engine, tel, 'doc', copia('W', FUT));
+    await settle();
+    tel.localStore.delete('doc');
+    tel.engine.queueDelete('test', 'doc');
+    // CONTROL: de otro doc no toma nada.
+    tel.engine.queueDelete('test', 'otro-doc');
+    await settle();
+    expect(enCola(tel.engine, uid, 'doc')).toEqual({borrada: true, t: FUT + 1});
+    expect(enCola(tel.engine, uid, 'otro-doc')?.t).toBeLessThanOrEqual(
+      Date.now(),
+    );
+    tel.engine.stop();
+  });
+
+  it('7c: el `over` de lo que espera en la cola (la copia +10 min del otro, bajo una edicion sellada con el reloj de aqui): la lapida va por delante de ESA copia', async () => {
+    const r = await telefonoConNfut('u-h7c');
+    r.engine.__setOnlineForTests(false);
+    const W = copia('W', Date.now());
+    editar(r.engine, r, 'doc', W);
+    await settle();
+    r.localStore.delete('doc');
+    r.engine.queueDelete('test', 'doc', W);
+    await settle();
+    expect(enCola(r.engine, r.uid, 'doc')).toEqual({
+      borrada: true,
+      t: r.FUT + 1,
+    });
+    r.engine.stop();
+  });
+
+  it('7d: los relojes `own` de lo que espera en la cola (una edicion +10 min, reemplazada por un respaldo con el reloj de su archivo): la lapida va por delante de aquella', async () => {
+    const uid = 'u-h7d';
+    const T = Date.now();
+    const FUT = T + 10 * MIN;
+    const tel = await telefono(uid, T - 5 * MIN);
+    tel.engine.__setOnlineForTests(false);
+    editar(tel.engine, tel, 'doc', copia('W1', FUT));
+    editar(tel.engine, tel, 'doc', copia('respaldo', T - 2 * MIN));
+    await settle();
+    tel.localStore.delete('doc');
+    tel.engine.queueDelete('test', 'doc');
+    await settle();
+    expect(enCola(tel.engine, uid, 'doc')).toEqual({borrada: true, t: FUT + 1});
+    tel.engine.stop();
+  });
+
+  it('7e: lo que ESPERA AL DUENO (`waitingWrites`: la edicion todavia no entro en la cola): la lapida va por delante de ella, y no de la de otro doc', async () => {
+    const uid = 'u-h7e';
+    const T = Date.now();
+    const FUT = T + 10 * MIN;
+    await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+    await AsyncStorage.setItem(
+      cursorStorageKey('test', uid),
+      String(T - 5 * MIN),
+    );
+    const f = makeAdapter({getMaterialFields: () => ['value']});
+    const engine = new SyncEngine();
+    engine.register(f.adapter);
+    const dueno = retenerAlDueno();
+    try {
+      // Una escritura sin sesion retiene la cadena del dueno; las de la
+      // sesion esperan detras (R9-38).
+      engine.queueWrite('test', 'sin-sesion', copia('X', T));
+      await settle();
+      await engine.start(uid);
+      await settle();
+      engine.__setOnlineForTests(false);
+      editar(engine, f, 'doc', copia('W', FUT));
+      f.localStore.delete('doc');
+      engine.queueDelete('test', 'doc');
+      engine.queueDelete('test', 'otro-doc');
+      await settle();
+      // CONTROL: todo espera.
+      expect(engine.__getQueueForTests()).toEqual([]);
+      dueno.soltar();
+      await settle();
+      expect(enCola(engine, uid, 'doc')).toEqual({borrada: true, t: FUT + 1});
+      expect(enCola(engine, uid, 'otro-doc')?.t).toBeLessThanOrEqual(
+        Date.now(),
+      );
+    } finally {
+      dueno.restaurar();
+      engine.stop();
+    }
+  });
+
+  it('7f: lo ultimo que la nube TOMO (`recentAcked`): mi edicion +10 min ya subio y nada mas la recuerda; la lapida va por delante, sube, y el doc no vuelve', async () => {
+    const uid = 'u-h7f';
+    const T = Date.now();
+    const FUT = T + 10 * MIN;
+    const tel = await telefono(uid, T - 5 * MIN);
+    editar(tel.engine, tel, 'doc', copia('W', FUT));
+    await settle(30);
+    expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+      nube: 'W',
+      cola: [],
+    });
+    tel.localStore.delete('doc');
+    tel.engine.queueDelete('test', 'doc');
+    await settle(30);
+    await reintentar(tel.engine, 2);
+    expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+      local: null,
+      cola: [],
+      droppedWrites: 0,
+    });
+    expect(coll(uid).__cloud('doc')).toMatchObject({
+      deleted: true,
+      updatedAt: FUT + 1,
+    });
+    expect(sets(uid)).toEqual({ok: 2, vieja: 0, otra: 0});
+    tel.engine.stop();
+  });
+
+  it('7g: los sellos propios de un doc en CONFLICTO (`ownStamps`: mi edicion +10 min subio con el conflicto a la vista): la lapida va por delante', async () => {
+    const r = await conflictoALaVista('u-h7g');
+    const FUT = Date.now() + 10 * MIN;
+    editar(r.engine, r, 'doc', copia('W', FUT));
+    await settle(30);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      nube: 'W',
+      cola: [],
+      conflictos: ['doc: mio=L suyo=R'],
+    });
+    r.engine.__setOnlineForTests(false);
+    r.localStore.delete('doc');
+    r.engine.queueDelete('test', 'doc');
+    await settle();
+    expect(enCola(r.engine, r.uid, 'doc')).toEqual({borrada: true, t: FUT + 1});
+    r.engine.stop();
+  });
+
+  it('7h: esos sellos son de SU cuenta: con otra cuenta arrancando (su tabla todavia sin leer), su lapida del mismo doc no toma el reloj de la cuenta anterior', async () => {
+    const r = await conflictoALaVista('u-h7h-a');
+    const FUT = Date.now() + 10 * MIN;
+    editar(r.engine, r, 'doc', copia('W', FUT));
+    await settle(30);
+    expect(ver(coll(r.uid).__cloud('doc'))).toBe('W');
+    r.engine.stop();
+    await settle();
+    const B = 'u-h7h-b';
+    await AsyncStorage.setItem(`@sync_first_push_done:${B}`, '2');
+    const getItem = AsyncStorage.getItem as unknown as jest.Mock;
+    const real = getItem.getMockImplementation() as (
+      ...a: unknown[]
+    ) => Promise<string | null>;
+    let abrir!: () => void;
+    const puerta = new Promise<void>(res => (abrir = res));
+    getItem.mockImplementation(async (key: string, ...rest: unknown[]) => {
+      if (key === cursorStorageKey('test', B)) await puerta;
+      return real(key, ...rest);
+    });
+    try {
+      const arranque = r.engine.start(B);
+      await settle();
+      r.engine.queueDelete('test', 'doc');
+      await settle();
+      const mia = enCola(r.engine, B, 'doc');
+      expect(mia?.borrada).toBe(true);
+      expect(mia?.t).toBeLessThanOrEqual(Date.now());
+      abrir();
+      await arranque;
+    } finally {
+      abrir();
+      getItem.mockImplementation(real);
+      r.engine.stop();
+    }
+  });
+
+  it('7i: el lado LOCAL del conflicto («lo mio», con el reloj por delante de «lo suyo»): la lapida va por delante de los dos', async () => {
+    const uid = 'u-h7i';
+    const T = Date.now();
+    const FUT = T + 10 * MIN;
+    const f0 = makeAdapter({getMaterialFields: () => ['value']});
+    // La fila, de un proceso anterior: el motor no tiene nada mas de ella.
+    f0.localStore.set(
+      'doc',
+      copia('L', FUT) as unknown as SyncEntity<TestEntity>,
+    );
+    const tel = await telefono(uid, T - 5 * MIN, f0);
+    otro(uid, 'doc', copia('R', FUT - 10_000));
+    await settle(30);
+    expect(foto(tel.engine, tel, uid, 'doc', T).conflictos).toEqual([
+      'doc: mio=L suyo=R',
+    ]);
+    tel.engine.__setOnlineForTests(false);
+    tel.localStore.delete('doc');
+    tel.engine.queueDelete('test', 'doc');
+    await settle();
+    expect(enCola(tel.engine, uid, 'doc')).toEqual({borrada: true, t: FUT + 1});
+    tel.engine.stop();
+  });
+
+  it('7j: SIN sesion, la cuenta es la duena de la tienda (`storeOwner`): la lapida hecha con la sesion cerrada va por delante de la edicion que quedo en su cola', async () => {
+    const uid = 'u-h7j';
+    const T = Date.now();
+    const FUT = T + 10 * MIN;
+    const tel = await telefono(uid, T - 5 * MIN);
+    tel.engine.__setOnlineForTests(false);
+    editar(tel.engine, tel, 'doc', copia('W', FUT));
+    await settle();
+    tel.engine.stop();
+    await settle();
+    tel.localStore.delete('doc');
+    tel.engine.queueDelete('test', 'doc');
+    await settle();
+    expect(enCola(tel.engine, uid, 'doc')).toEqual({borrada: true, t: FUT + 1});
+  });
+});
+
+/** Dos motores montados con la misma cuenta (el arbol viejo y el nuevo,
+ *  R9-761) y el conflicto «L mio / R suyo» en los dos. Lo que se escribe en
+ *  el viejo va a la cola del nuevo. */
+async function dosMotores(uid: string) {
+  const T = Date.now() - 5 * MIN;
+  await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+  await AsyncStorage.setItem(cursorStorageKey('test', uid), String(T));
+  const f = makeAdapter({getMaterialFields: () => ['value']});
+  const viejo = new SyncEngine();
+  viejo.register(f.adapter);
+  viejo.revive();
+  await viejo.start(uid);
+  await settle();
+  f.localStore.set(
+    'doc',
+    copia('L', T + 50_000) as unknown as SyncEntity<TestEntity>,
+  );
+  otro(uid, 'doc', copia('R', T + 60_000));
+  await settle(30);
+  const nuevo = new SyncEngine();
+  nuevo.register(f.adapter);
+  nuevo.revive();
+  await nuevo.start(uid);
+  await settle(30);
+  expect({
+    viejo: viejo.__getConflictsForTests().map(c => c.docId),
+    nuevo: nuevo.__getConflictsForTests().map(c => c.docId),
+  }).toEqual({viejo: ['doc'], nuevo: ['doc']});
+  const vaciar = async () => {
+    for (let i = 0; i < 3; i++) {
+      await viejo.__flushForTests();
+      await nuevo.__flushForTests();
+      await settle();
+    }
+  };
+  return {...f, T, uid, viejo, nuevo, vaciar};
+}
+
+describe('huecos E2 (sellos) — `resolveConflict`: el reloj de lo elegido cuando algo va POR DELANTE de los dos lados del conflicto', () => {
+  it('8a keepMine: la FILA va por delante (la edite con el conflicto a la vista y esa edicion esta en la cola del motor nuevo; el viejo solo la conoce por la fila): lo elegido va un paso por delante de la fila', async () => {
+    const r = await dosMotores('u-h8a');
+    const FUT = Date.now() + 10 * MIN;
+    r.nuevo.__setOnlineForTests(false);
+    r.viejo.__setOnlineForTests(false);
+    r.localStore.set(
+      'doc',
+      copia('W', FUT) as unknown as SyncEntity<TestEntity>,
+    );
+    r.viejo.queueWrite('test', 'doc', copia('W', FUT));
+    await settle();
+    // CONTROL: la edicion esta en la cola del nuevo; el viejo no la tiene.
+    expect(r.viejo.__getQueueForTests()).toEqual([]);
+    expect(enCola(r.nuevo, r.uid, 'doc')).toEqual({borrada: false, t: FUT});
+    await r.viejo.resolveConflict('test__doc', 'keepMine');
+    await settle();
+    expect(reloj(r.localStore.get('doc'))).toBe(FUT + 1);
+    expect(enCola(r.nuevo, r.uid, 'doc')).toEqual({borrada: false, t: FUT + 1});
+    r.viejo.stop();
+    r.nuevo.stop();
+  });
+
+  it('8b keepTheirs: el motor COMPARTIDO va por delante (mi edicion +10 min, hecha en el viejo, subio desde el nuevo): «lo suyo» vuelve a subir con un reloj mayor que el de esa edicion, y la nube lo toma', async () => {
+    const r = await dosMotores('u-h8b');
+    const FUT = Date.now() + 10 * MIN;
+    r.localStore.set(
+      'doc',
+      copia('W', FUT) as unknown as SyncEntity<TestEntity>,
+    );
+    r.viejo.queueWrite('test', 'doc', copia('W', FUT));
+    await r.vaciar();
+    expect(ver(coll(r.uid).__cloud('doc'))).toBe('W');
+    await r.viejo.resolveConflict('test__doc', 'keepTheirs');
+    await r.vaciar();
+    expect({
+      fila: [ver(r.localStore.get('doc')), reloj(r.localStore.get('doc'))],
+      nube: [
+        ver(coll(r.uid).__cloud('doc')),
+        reloj(coll(r.uid).__cloud('doc')),
+      ],
+      cola: r.nuevo.__getQueueForTests().length,
+      conflictos: r.nuevo.__getConflictsForTests().length,
+    }).toEqual({
+      fila: ['R', FUT + 1],
+      nube: ['R', FUT + 1],
+      cola: 0,
+      conflictos: 0,
+    });
+    expect(sets(r.uid)).toEqual({ok: 2, vieja: 0, otra: 0});
+    r.viejo.stop();
+    r.nuevo.stop();
+  });
+
+  it('8c merge: LO FUSIONADO va por delante (la pantalla lo sello sobre una fila +10 min): lo que se escribe y sube va un paso por delante de ese reloj', async () => {
+    const r = await conflictoALaVista('u-h8c');
+    const FUT = Date.now() + 10 * MIN;
+    r.engine.__setOnlineForTests(false);
+    await r.engine.resolveConflict('test__doc', 'merge', {
+      ...copia('L+R', FUT),
+    } as unknown as SyncEntity<Record<string, unknown>>);
+    await settle();
+    expect(reloj(r.localStore.get('doc'))).toBe(FUT + 1);
+    expect(enCola(r.engine, r.uid, 'doc')).toEqual({
+      borrada: false,
+      t: FUT + 1,
+    });
+    r.engine.stop();
+  });
+});
+
+describe('huecos E2 (sello 1b) — la copia aplicada despues de anunciar: solo cuenta el anuncio de ESTE proceso', () => {
+  /** Una intencion de un proceso anterior que este arranque no pudo
+   *  asentar (la fila no se pudo leer), y despues la copia +10 min del otro
+   *  aplicada sobre la fila. */
+  async function conIntencionVieja(uid: string) {
+    const {INTENTS_STORAGE_KEY} = jest.requireActual<
+      typeof import('../src/lib/sync/intents')
+    >('../src/lib/sync/intents');
+    const T = Date.now();
+    const FUT = T + 10 * MIN;
+    await AsyncStorage.setItem(
+      INTENTS_STORAGE_KEY,
+      JSON.stringify([
+        {
+          uid,
+          collection: 'test',
+          id: 'doc',
+          deleted: false,
+          before: T - MIN,
+          at: T - 30_000,
+        },
+      ]),
+    );
+    let falla = true;
+    const f0 = makeAdapter({getMaterialFields: () => ['value']});
+    f0.localStore.set(
+      'doc',
+      copia('C0', T - MIN) as unknown as SyncEntity<TestEntity>,
+    );
+    const getLocal = f0.adapter.getLocal.bind(f0.adapter);
+    f0.adapter.getLocal = async (id: string) => {
+      if (falla && id === 'doc') throw new Error('la fila no se pudo leer');
+      return getLocal(id);
+    };
+    const tel = await telefono(uid, T - 5 * MIN, f0);
+    falla = false;
+    otro(uid, 'doc', copia('Nfut', FUT));
+    await settle(30);
+    expect(ver(tel.localStore.get('doc'))).toBe('Nfut');
+    return {...tel, T, FUT, uid};
+  }
+
+  it('9: una intencion de un proceso ANTERIOR (nadie la va a encolar) no esconde la copia +10 min aplicada despues: la lapida de un borrado hecho ahora va por delante de esa copia', async () => {
+    const r = await conIntencionVieja('u-h9');
+    r.engine.__setOnlineForTests(false);
+    r.localStore.delete('doc');
+    r.engine.queueDelete('test', 'doc');
+    await settle();
+    expect(enCola(r.engine, r.uid, 'doc')).toEqual({
+      borrada: true,
+      t: r.FUT + 1,
+    });
+    r.engine.stop();
+  });
+
+  // HUECO MEDIDO (un defecto, sin arreglar: va primero en el informe del
+  // carril E2). El termino `live` solo cubre a quien borra SIN anunciar. Los
+  // llamadores anuncian (`intend`), y ese anuncio se une a la intencion
+  // vieja: la deja viva y con su `copied` (`IntentLog.add`). El motor toma
+  // entonces la copia +10 min, que la persona ya veia al borrar, por una
+  // aplicada DESPUES del anuncio, y no sella sobre ella.
+  it('9b HUECO: con esa intencion vieja, el borrado que SI se anuncia (`intend`) sale con el reloj de AHORA, por detras de la copia que borra: la nube lo niega ocho veces y el doc vuelve, con aviso', async () => {
+    const r = await conIntencionVieja('u-h9b');
+    r.engine.__setOnlineForTests(false);
+    await r.engine.intend('test', 'doc', true);
+    r.localStore.delete('doc');
+    r.engine.queueDelete('test', 'doc');
+    await settle();
+    const lapida9b = enCola(r.engine, r.uid, 'doc');
+    expect(lapida9b?.borrada).toBe(true);
+    // Lo que deberia: `r.FUT + 1`, como en la fila 9.
+    expect(lapida9b?.t).toBeLessThanOrEqual(Date.now());
+    r.engine.__setOnlineForTests(true);
+    await settle(30);
+    await reintentar(r.engine, 8);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'Nfut',
+      nube: 'Nfut',
+      cola: [],
+      droppedWrites: 1,
+    });
+    expect(sets(r.uid)).toEqual({ok: 0, vieja: 8, otra: 0});
+    r.engine.stop();
+  });
+});
+
+describe('huecos E2 (flushAgain) — el pedido de «otro flush» es de la sesion que lo hizo', () => {
+  it('10e: un flush de la sesion ANTERIOR que termina tarde no se lleva el pedido que la explicacion le dejo al flush de esta: la segunda entrada del lote sube', async () => {
+    const uid = 'u-h10e';
+    const T = Date.now() - 5 * MIN;
+    const tel = await telefono(uid, T);
+    // Sesion 1: un push que no vuelve.
+    let soltarViejo!: () => void;
+    const viejo = new Promise<void>(res => (soltarViejo = res));
+    let soltarDoc!: () => void;
+    const enVueloDoc = new Promise<void>(res => (soltarDoc = res));
+    const usados = new Set<string>();
+    mockSetGate = (_p, id) => {
+      if (usados.has(id)) return undefined;
+      if (id === 'viejo') {
+        usados.add(id);
+        return viejo;
+      }
+      if (id === 'doc') {
+        usados.add(id);
+        return enVueloDoc;
+      }
+      return undefined;
+    };
+    editar(tel.engine, tel, 'viejo', copia('V', T + 30_000));
+    await settle();
+    tel.engine.stop();
+    await settle();
+    // Sesion 2 (la misma cuenta): `viejo` sube otra vez, y esta vez vuelve.
+    await tel.engine.start(uid);
+    await settle(30);
+    expect(tel.engine.__getQueueForTests()).toEqual([]);
+    expect(
+      mockSetAttempts.map(a => `${a.id}:${a.result || 'en-vuelo'}`),
+    ).toEqual(['viejo:en-vuelo', 'viejo:ok']);
+    tel.engine.__setOnlineForTests(false);
+    editar(tel.engine, tel, 'doc', copia('W', T + 60_000));
+    editar(tel.engine, tel, 'otro-doc', copia('Z', T + 61_000));
+    await settle();
+    tel.engine.__setOnlineForTests(true);
+    await settle();
+    otro(uid, 'doc', copia('N', T + 70_000));
+    await settle();
+    // Desde aqui, la cola tarda en llegar al disco (como en «j, lento»).
+    let abrir!: () => void;
+    const puerta = new Promise<void>(res => (abrir = res));
+    let lento = true;
+    const multiSet = AsyncStorage.multiSet as unknown as jest.Mock;
+    const real = multiSet.getMockImplementation() as (
+      pairs: unknown,
+    ) => Promise<void>;
+    multiSet.mockImplementation(async (pairs: unknown) => {
+      if (lento) await puerta;
+      return real(pairs);
+    });
+    try {
+      soltarDoc();
+      await settle(30);
+      // CONTROL: la explicacion llego con el flush de esta sesion todavia
+      // escribiendo la cola, y `otro-doc` no subio.
+      expect(tel.engine.__getQueueForTests().map(q => q.id)).toEqual([
+        'otro-doc',
+      ]);
+      expect(coll(uid).__cloud('otro-doc')).toBeUndefined();
+      // El push de la sesion anterior vuelve ahora, y su flush termina (su
+      // escritura de la cola no espera).
+      lento = false;
+      soltarViejo();
+      await settle(30);
+      // CONTROL: volvio (la nube lo tomo), y `otro-doc` sigue esperando al
+      // flush de esta sesion.
+      expect(
+        mockSetAttempts.filter(a => a.id === 'viejo').map(a => a.result),
+      ).toEqual(['ok', 'ok']);
+      expect(coll(uid).__cloud('otro-doc')).toBeUndefined();
+      abrir();
+      await settle(30);
+    } finally {
+      abrir();
+      multiSet.mockImplementation(real);
+    }
+    expect(ver(coll(uid).__cloud('otro-doc'))).toBe('Z');
+    expect(tel.engine.__getQueueForTests()).toEqual([]);
+    tel.engine.stop();
+  });
+});
