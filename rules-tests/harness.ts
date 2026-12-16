@@ -28,11 +28,21 @@ export const LIVE_RULES = 'firestore.rules';
  *
  * RULES_DRAFT_MUTANT (a path from the repo root) replaces them for a
  * MUTATION run only: the draft with one clause taken out, to see that some
- * test falls (S230). Never set it for a normal run.
+ * test falls (S230). Only the launcher sets it, from
+ * `npm run test:rules -- --mutant <file>`; it refuses the variable when it
+ * comes from the environment (D3-13). Here it is refused outside the
+ * launcher (no RULES_RUN_ID), so jest run by hand with a variable left over
+ * cannot be green against another file either.
  */
 export const NEW_RULES =
   process.env.RULES_DRAFT_MUTANT || 'firestore.rules.draft';
 if (process.env.RULES_DRAFT_MUTANT) {
+  if (!process.env.RULES_RUN_ID) {
+    throw new Error(
+      'RULES_DRAFT_MUTANT is set outside `npm run test:rules`: unset it, or ' +
+        'run a mutant with `npm run test:rules -- --mutant <file>`.',
+    );
+  }
   console.warn('rules-tests: NEW_RULES is the mutant ' + NEW_RULES);
 }
 

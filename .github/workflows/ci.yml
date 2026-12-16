@@ -11,7 +11,7 @@ on:
     branches: [main, develop]
 
 # One in-flight run per ref — a new push to a branch cancels its previous
-# still-running CI so iterating on a branch doesn't stack full 3-job runs.
+# still-running CI so iterating on a branch doesn't stack full CI runs.
 # `main` is excluded from cancellation so a merge is always fully validated.
 concurrency:
   group: ci-${{ github.ref }}
@@ -100,6 +100,62 @@ jobs:
       # that line (the action's default is false): that one is on the reviewer.
       - name: Run tests with coverage
         run: npm run test:ci -- --shard=${{ matrix.shard }}/2
+
+  # The Firestore rules tests (rules-tests/, `npm run test:rules`) against
+  # the emulator. Until this job, the only automatic guard on the rules was
+  # a regex test over the rules text, which passes with broken drafts; these
+  # ran only by hand. It runs EVERY rules suite, payloadsReales included,
+  # which imports app code: so it runs on every push, not only when the rules
+  # change. What it does not cover: whether the rules deployed in the console
+  # are these files (it deploys nothing and talks to no real project; every
+  # project id is a demo-* one, so it needs no secret). It gates: a rules test
+  # that fails, or a run that tested nothing, fails the job.
+  rules:
+    name: Firestore Rules Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      # Java 21, set here and not taken from the runner: firebase-tools 15
+      # refuses a Java older than 21 for its emulators, and the classes in
+      # the jar of firebase-tools 15.27.0 (Firestore emulator 1.22.0) are
+      # built for Java 21 (class file version 65), so a Java 17 cannot even
+      # load them. The ubuntu-latest image carries several JDKs and its
+      # default is 17 (runner-images readme for Ubuntu 24.04, December 2026).
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      # The emulator jar (about 130 MB) is downloaded on the first run. Its
+      # name carries the emulator's version, which comes with firebase-tools,
+      # so the key is the INSTALLED firebase-tools version (read from
+      # node_modules; package.json pins it exactly since S231). The cache is
+      # saved only after a green job, and the launcher downloads the jar
+      # again whenever it is missing.
+      - name: Read the firebase-tools version
+        id: firebase-tools
+        run: echo "version=$(node -p "require('firebase-tools/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the Firestore emulator
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firestore-emulator-${{ runner.os }}-firebase-tools-${{ steps.firebase-tools.outputs.version }}
+
+      - name: Run the rules tests
+        run: npm run test:rules
 
   # R9-5: this job REPORTS; it does not gate. Both checks carry
   # `continue-on-error`, so it is green on every run: `npm outdated` exits 1
