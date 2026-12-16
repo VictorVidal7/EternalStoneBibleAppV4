@@ -250,6 +250,23 @@ describe('R9-945 — the lectio prayer and the note cap', () => {
     expect(mockQueueWrite).not.toHaveBeenCalled();
   });
 
+  // S233 (Duet D9-3) — the stored note is over the cap but ends in spaces:
+  // `composeNoteWithPrayer` trims it, so the composed note is SHORTER than
+  // the stored one and the rules (`strOk`) let it through. Judged without
+  // the stored note, «Finish» would refuse it: harder than the rules.
+  it('a verse note over the cap with trailing spaces: the composed note is shorter, so it is saved', async () => {
+    mockExisting = {note: 'n'.repeat(NOTE_MAX_CHARS + 10) + ' '.repeat(500)};
+    const composed = composedFor(mockExisting.note);
+    expect(composed.length).toBeGreaterThan(NOTE_MAX_CHARS);
+    expect(composed.length).toBeLessThan(mockExisting.note.length);
+    const {getByLabelText} = await walkToFinish();
+    fireEvent.press(getByLabelText(tl.finish));
+    await waitFor(() => expect(getByLabelText(tl.done)).toBeTruthy());
+    expect(mockToast.error).not.toHaveBeenCalled();
+    expect(mockUpdateNote).toHaveBeenCalledTimes(1);
+    expect((mockUpdateNote.mock.calls[0] as unknown[])[1]).toBe(composed);
+  });
+
   it('a new note: a prayer longer than the cap by itself is refused too', async () => {
     const huge = 'p'.repeat(NOTE_MAX_CHARS);
     const {getByLabelText} = await walkToFinish(huge);
