@@ -7,6 +7,11 @@
 // Qué cierran y qué no (medido, detail/S230-reglas-lww.md):
 // - Cierran: colecciones que la app no usa, niveles anidados, el doc users/{uid} mismo, los campos conocidos
 //   fuera de tope, y una escritura con `updatedAt` más viejo que el de la nube.
+//   La LWW no la saltan un lote ni una transacción (medido, Duet D3). Sí la saltan, y sin `get()` no se
+//   cierran: `delete()` y volver a crear con un reloj viejo (dos peticiones), y un merge o un `update()`
+//   que no manda reloj (hereda el de la nube y pasa con otro contenido). La app sube siempre el payload
+//   entero con su reloj; un `delete()` real solo lo hacen «Eliminar cuenta» (lo que otro aparato vuelva a
+//   subir después es R9-530) y la limpieza de `reviewEvents` viejos.
 // - NO cierran el tamaño de un doc: sin lista cerrada de campos, un campo no listado lleva hasta 1 MiB. Ni la
 //   frecuencia. Eso es de App Check.
 //
