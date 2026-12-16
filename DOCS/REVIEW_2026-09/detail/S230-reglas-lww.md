@@ -210,6 +210,14 @@ D3-8 y D3-13 (el lanzador): los cerró Duet D5, junto al job de CI.
 | B3  | **Falso**: el flush que `flushAgain` relanza arma su lote con `isDue`                                                                                  | —                                                                                  | —                          | —                                    |
 | B4  | Por lectura: la carrera lectura / escritura es anterior, y perderla da el «ahora» de antes                                                             | Igual que antes                                                                    | No                         | Sin número                           |
 
+**Duet D4 (las reglas finales; volvió al cierre de la 231, ya mergeada la rama).** 82 mutantes en su emulador:
+sobreviven los equivalentes y M04, que acá ya muere (`35374d39`; revisó la suite de antes). Las dos ramas de
+«acortar» y `saneClock`, atacadas en secuencias: sin trinquete, y ningún `||` convierte un error en «permite».
+Nuevo: `R9-946` (D4-1, re-medido acá: `nextUpdatedAt` sobre un reloj de 1e14 − 1 o más da un reloj que
+`saneClock` niega) y `R9-947` (D4-2, D4-3 y D4-5: a un doc que ya estaba fuera de tope se le niega la lápida con
+una copia más larga o distinta, la errata del mismo largo y crecer), los dos compuerta H2. D4-4, D4-6 y D4-7, sin
+número (`VISTOS-SIN-NUMERO.md`). Informe: `_scratch/S231-duet/D4-vuelta/`.
+
 **Decisiones de Victor (AskUserQuestion, 2026-12-15).** Recrear tras una lápida adelantada, ajena o propia
 (`R9-936`): compuerta antes de publicar las reglas. El empate del «+1» (`R9-937`): aceptado. La familia del sello
 de la lápida (`R9-938`, el defecto de E2 de las filas 9b y 9c; `R9-939`; `R9-940`): compuerta, los tres. Decidido

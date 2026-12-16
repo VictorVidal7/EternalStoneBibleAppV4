@@ -503,17 +503,18 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     de D2 corrido en jest contra `6d0359b5` y fijado como HUECO (`7827f779`, `71dee3b2`; sin tocar `src/`). D3:
     acortar unas etiquetas fuera de tope (`22ad41f0`), el encabezado del borrador (`edd3ab1e`), M04 muere
     (`35374d39`), `firebase-tools` exacto (`b0c41b20`). El detalle de la 230 completo (`5e3c9862`). Nuevos:
-    `R9-936` a `R9-945` (`R9-937` aceptado; los demás `➡️ LANZAMIENTO`, H2).
+    `R9-936` a `R9-947` (`R9-937` aceptado; los demás `➡️ LANZAMIENTO`, H2).
     **El motor no se tocó en la 231.** Rama: 55 commits sobre `aba85103` hasta `5e3c9862`; `npm run test:rules` 249
     de 249; `NODE_ENV=development npm run validate` exit 0, 754 suites, 9 550 de 9 550 (medido en `71dee3b2`).
     **Nada publicado.** Mergeada a `main` y pusheada al cierre (`4704cdd8`; Victor: «Push de la rama; merge si el
     CI sale verde»; run `49722867884`, los 5 jobs verdes). Duet D5 (autor) volvió y entró: el lanzador sale 2 si no
     se probó nada, `--mutant` en vez de la variable heredada, corta con las señales, y el job de CI `rules`, que
-    corrió ahí por primera vez (249 de 249). Duet D4 (revisor de las reglas finales), cargado y sin volver; D6
-    (lector de estos docs), listo para cargar. **P1 + P2 = 2** (`R9-126`, `R9-136`); 18 abiertos y 2 sin verificar
-    de 945, todos con etiqueta (15 Lanzamiento, 5 En vivo); «sin etiqueta: 0».
-    **Sigue la 232** (`_scratch/S232-PROMPT.md`): arreglar en el motor `R9-936` y `R9-938` a `R9-944`, con revisores
-    Fable, e integrar las vueltas de Duet D4 y D6 si no entraron.
+    corrió ahí por primera vez (249 de 249). Duet D4 (revisor de las reglas finales) volvió tras el merge: 82
+    mutantes sin vivos que no sean equivalentes, y dos números más, `R9-946` y `R9-947` (compuerta H2); D6 (lector
+    de estos docs), listo para cargar. **P1 + P2 = 2** (`R9-126`, `R9-136`); 20 abiertos y 2 sin verificar de 947,
+    todos con etiqueta (17 Lanzamiento, 5 En vivo); «sin etiqueta: 0».
+    **Sigue la 232** (`_scratch/S232-PROMPT.md`): arreglar en el motor `R9-936`, `R9-938` a `R9-944` y `R9-946`,
+    con revisores Fable, e integrar la vuelta de Duet D6 si no entró.
 
 Lo de abajo es el registro de antes.
 

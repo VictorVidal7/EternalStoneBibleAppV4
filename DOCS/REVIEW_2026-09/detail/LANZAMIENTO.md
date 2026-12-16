@@ -52,7 +52,8 @@ El detalle de cada una está en `detail/S230-reglas-lww.md` §5; aquí, solo la 
 - El orden rechazo / take-back en Android (`R9-240`).
 - El canario de `size()` al publicar (revA: unidades UTF-16 en el emulador; en producción, sin medir).
 - El tope de `note` y de `tags` en la interfaz (`R9-945`).
-- Los arreglos del motor de `R9-936` y `R9-938` a `R9-944`.
+- Los arreglos del motor de `R9-936` y `R9-938` a `R9-944`, y el sello sobre un reloj que no es sano (`R9-946`).
+- Con el resultado de la auditoría: qué se hace con un doc que ya estaba fuera de tope (`R9-947`).
 - Un plan de vuelta atrás: volver a publicar las reglas vivas (`firestore.rules`); lo decide y lo hace Victor.
 - `notAnonymous()` sigue escrita y sin usar: se activa después de medir el token tras `linkWithCredential` en un
   aparato.

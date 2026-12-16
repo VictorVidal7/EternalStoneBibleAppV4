@@ -944,3 +944,5 @@ R9-942	P3	Duet D2-H3 / sync, settleDenied antes del corte de R9-738	abierto		sin
 R9-943	P3	Duet D2-H7 / sync, editar con un conflicto pendiente	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-944	P3	Duet D2-B2 / sync, firestoreFn() fuera del try de readDenied	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-945	P3	las reglas nuevas / notas y colecciones, sin tope en la interfaz	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-946	P3	Duet D4-1 / sync, el sello sobre un reloj que no es sano	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-947	P3	Duet D4-2, D4-3 y D4-5 / las reglas nuevas, un doc que ya estaba fuera de tope	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)

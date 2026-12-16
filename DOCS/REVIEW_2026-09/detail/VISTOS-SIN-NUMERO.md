@@ -60,6 +60,16 @@ toda pérdida de datos y lo de camino común (P2 o más). Nada de esto bloquea e
 
 ## De la sesión 231
 
+De Duet D4 (las reglas finales; medido en su emulador):
+
+- Reglas: «más corto» se mide en unidades UTF-16; un texto acortado con caracteres de tres bytes puede pesar el
+  triple (D4-4). Coherente con el HOLE del tamaño, que cierra App Check.
+- Pruebas de reglas: `f3PendingWrite` depende de tiempos: le cayó 1 de 235 en la base y dos veces bajo carga
+  (D4-6). Aquí, verde en todas las corridas de la 231 y en el CI; si cae en el job `rules`, es esto.
+- Pruebas de reglas (D4-7): en `operaciones`, «an edit that shortens it» pone un texto que ya cabe en el tope (no
+  pasa por la rama de acortar); en `lww` faltan los bordes −0, 1.5 y 2^53; el mock de `payloadsReales` pasa los
+  datos por JSON (`NaN` e infinitos salen `null`).
+
 Del triaje de Duet D2 sobre la rama `fix/s230-reglas-lww` (`detail/S230-reglas-lww.md` §8). Medidos en jest salvo B4.
 
 - Sync, D2-B1 (a) y (b): una entrada negada por OTRA causa (un tope, la colección, el token) sale de la cola sin

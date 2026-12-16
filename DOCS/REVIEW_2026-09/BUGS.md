@@ -20495,6 +20495,36 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   - **➡️ LANZAMIENTO en la sesión 231 — Decidido por Victor** (AskUserQuestion, «Tope en la interfaz»,
     2026-12-15): la interfaz corta en el mismo número que las reglas (200 000 caracteres; 200 colecciones) antes de
     publicarlas. Sin construir. Detalle: `detail/S230-reglas-lww.md` §5 y §6.
+
+- **`R9-946` (S231, Duet D4-1 / sync, el sello sobre un reloj que no es sano — P3) — 🐛 `nextUpdatedAt` sobre una
+  copia con un reloj finito de 1e14 − 1 o más devuelve «ese reloj + 1», que `saneClock` de las reglas nuevas
+  niega: cada edición y cada lápida de ese doc se negaría siempre.** MEDIDO con node sobre `timeUtils.ts` (5e14 →
+  5e14 + 1; 99 999 999 999 999 → 1e14; `NaN`, infinitos y negativos dan «ahora», sanos). La regla no bloquea un doc
+  con un reloj así (pasa cualquier escritura con reloj sano); es la APP la que nunca manda uno sano sobre esa copia.
+  - **Con las reglas de hoy:** no muerde (no hay `saneClock`). Pide un doc de la nube con un reloj de 1e14 o más:
+    ningún escritor conocido lo produce (F1); lo cuenta la auditoría de producción.
+  - `src/lib/sync/timeUtils.ts` (`nextUpdatedAt`); `firestore.rules.draft` (`saneClock`). Sin fila que lo fije.
+  - **Arreglo candidato (sin escribir):** `prev + 1 < 1e14` en la condición de `nextUpdatedAt`. Sin medir: qué hace
+    el LWW del motor con una copia así (si la da por más nueva, el otro aparato ignora la edición sellada «ahora»).
+  - **➡️ LANZAMIENTO en la sesión 231 — Decidido por el principal**, por la delegación del diseño técnico de sync
+    (CONTINUAR §7) y del lado conservador: compuerta antes de publicar las reglas (H2). Detalle:
+    `detail/S230-reglas-lww.md` §8.
+
+- **`R9-947` (S231, Duet D4-2, D4-3 y D4-5 / las reglas nuevas, un doc que ya estaba fuera de tope — P3) — 🐛 a un
+  doc que la nube ya tiene fuera de un tope, las reglas nuevas le dejan acortar y borrar con la misma copia, pero
+  niegan: su lápida si la copia local es MÁS LARGA o del mismo largo con otro texto (el borrado no llega nunca),
+  corregirle una errata sin cambiar el largo, y agrandarlo.** MEDIDO por Duet D4 en su emulador (nota de 250 000:
+  lápida con 250 010, o con otra de 250 000; 210 etiquetas: lápida con 211); aquí lo sostienen las filas `longer` y
+  `other` de `rules-tests/kept.rules.test.ts` (la misma regla), sin fila propia para la lápida.
+  - **Con las reglas de hoy:** no muerde. Pide un doc de la nube fuera de tope (una nota de más de 200 000
+    caracteres, más de 200 colecciones): lo cuenta la auditoría de producción; si no hay ninguno, no aplica.
+  - **Arreglos candidatos (sin escribir):** en la app, que la lápida mande `null` en todo campo con tope que lo
+    pase (medido por Duet: pasa); en las reglas, `<=` en vez de `<` en las dos ramas de «acortar», con
+    `toUtf8().size()` (su variante K1: da vuelta 10 pruebas de `kept` que hoy fijan «otro valor del mismo largo
+    se niega», y `toUtf8()` está sin medir en producción).
+  - **➡️ LANZAMIENTO en la sesión 231 — Decidido por el principal**, por la delegación del diseño técnico de sync
+    (CONTINUAR §7) y del lado conservador: compuerta antes de publicar las reglas (H2), a decidir con el resultado
+    de la auditoría. Detalle: `detail/S230-reglas-lww.md` §8.
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,
   que nunca se numeró ni se decidió. `adapters/highlights.ts:77-92` hace `catch → return null`,
