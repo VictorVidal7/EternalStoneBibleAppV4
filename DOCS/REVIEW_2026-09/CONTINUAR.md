@@ -2399,7 +2399,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 - **De la 233** (ver `detail/S230-reglas-lww.md` §10).
   - **El OK de merge y push de `fix/s233-sellos`** (sobre `main` = `d8097c61`). Mergear no publica nada: las reglas
-    siguen en el borrador; levanta la compuerta «ningún build desde `main`» (el piso de build lleva estos arreglos).
+    siguen en el borrador; levanta la compuerta «ningún build desde `main`». El build PISO del día de publicar las reglas pide además `R9-949`, `R9-951` y la auditoría (`R9-946`, `R9-947`, `R9-952`).
   - Diseño, para una sesión de sync (sin número; el revisor Fable lo juzgó aceptable para la 233): con `R9-943`,
     editar con un conflicto a la vista es un keepMine implícito, y si se reinicia sin resolver el conflicto no
     vuelve. Opciones: dejarlo, guardar los conflictos en disco, o cerrar la tarjeta al editar.

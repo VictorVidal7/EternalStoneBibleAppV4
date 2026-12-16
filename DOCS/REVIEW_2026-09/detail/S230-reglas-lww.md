@@ -184,8 +184,8 @@ cierre de la 231 (`4704cdd8`, con el OK de Victor y el CI verde).
   con su verificación de cierre hecha, salvo `R9-950` (sin carril de verificación: sus filas, vistas fallar por el
   carril y por Duet D12, y el revisor de sync); el empate de la
   unión de `R9-939`, cerrado por la ronda 2. `R9-946` ya no va en el build (opción A, abajo). **Sigue: ningún build
-  desde `main` hasta mergear esa rama.** Y el build piso del día de publicar lleva además el arreglo de `R9-949`
-  (abajo).
+  desde `main` hasta mergear esa rama.** Y el build piso del día de publicar lleva además los arreglos de `R9-949`
+  (abajo) y `R9-951` (el relevo al revés), y la decisión de `R9-952` con la auditoría.
 - **Restaurar con cuenta ante la nube adelantada (`R9-949`, sesión 233).** Con la LWW, el restore pierde el doc
   sin aviso. Victor decidió «que el respaldo gane igual» (AskUserQuestion, 2026-12-16): sellar lo restaurado por
   encima de lo que el motor conoce del doc. Va a la próxima sesión de sync; hasta entonces, compuerta H2.
@@ -394,7 +394,11 @@ merge».** No encontró ninguna pérdida nueva en silencio, salvo la del punto 1
 - D9-2: releer la fila en todo guardado de la galería: caían 11 filas de s214, s215 y s216.
 
 **Estado.** ✅ ARREGLADO: `R9-936` y `R9-938` a `R9-944` (más D11-F4, sin número), `R9-948` y `R9-950`. `R9-945`,
-del triaje de D9. `R9-946`, opción A (§5). `R9-947`, sin cambios. `R9-949`, ➡️ LANZAMIENTO, decidido por Victor.
+del triaje de D9. `R9-946`, opción A (§5). `R9-947`, sin cambios. `R9-949`, ➡️ LANZAMIENTO, decidido por Victor. Nuevos al cierre, ➡️ LANZAMIENTO: `R9-951` (el relevo al revés,
+antes dentro de `R9-950`) y `R9-952` (lo que pasa los topes sin la interfaz: el pliegue, el import, el editor de
+fusión; antes en VISTOS). Sin mutación ni lectura ajena (posteriores al revisor y a D12): `861d0b6c` (`seen` solo
+en un borrado, el arreglo que pidió el revisor) y `f5c9c5da` (D12-F4); los vio fallar el principal. Los arreglos
+de D9 (`d28b454b`, `1177c940`, `4ce0c6ed`): leídos por el principal, sin otro revisor.
 
 **Lo que queda.**
 
@@ -404,9 +408,11 @@ del triaje de D9. `R9-946`, opción A (§5). `R9-947`, sin cambios. `R9-949`, �
   resolver el conflicto no vuelve. El revisor lo juzgó aceptable para la 233. **Pendiente de diseño, sin número,
   para una sesión de sync:** dejarlo, guardar los conflictos en disco o cerrar la tarjeta al editar.
 - `R9-936`, el residuo: del arranque a la primera entrega del oyente; sin sesión la puerta da 0.
-- `R9-950`, el relevo al revés (`HUECO S233-revF`, `df8a029d`): la lápida y la puerta. P3 bajo (dos árboles
+- `R9-951` (antes dentro de `R9-950`), el relevo al revés (`HUECO S233-revF`, `df8a029d`): la lápida y la puerta. P3 bajo (dos árboles
   montados, `R9-781`); un solo arreglo para los dos, en la próxima sesión de sync.
-- `R9-946` y `R9-947`: la auditoría de producción, ANTES de cortar el build piso (§5).
+- `R9-946`, `R9-947` y `R9-952`: la auditoría de producción, ANTES de cortar el build piso (§5).
+- `R9-948`: solo `foldClock` pasó a milisegundos; la fila «más nueva» (su texto, y la rama de textos iguales) se
+  sigue eligiendo por el texto del reloj (`mergeVerseNotes`), como antes de la 233.
 - D6-17 (§9): sin decidir (sync).
 - Sin número (`detail/VISTOS-SIN-NUMERO.md`, 233): el empate «borrado anunciado ANTES de mi edición» y D12-F2
   (`R9-939`); D12-F3 y el milisegundo igual (`tombstonesAhead`); D12-F5 (filas que prueban la puerta y no el

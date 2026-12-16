@@ -63,7 +63,8 @@ lista.
 - Los arreglos del motor de `R9-936` y `R9-938` a `R9-944`. Sesión 233: todos en la rama `fix/s233-sellos`, con su
   verificación de cierre hecha, más `R9-948` y `R9-950` (este, sin carril de verificación propio); el revisor de sync: «no bloquea». Falta mergear.
 - El arreglo de `R9-949` (restaurar con cuenta ante la nube adelantada; Victor, 2026-12-16: «que el respaldo gane
-  igual»), en la próxima sesión de sync.
+  igual»), en la próxima sesión de sync, con `R9-951` (el relevo de motores al revés).
+- Con la auditoría, `R9-952` (lo que puede pasar los topes de las reglas sin la interfaz).
 - Con el resultado de la auditoría: qué se hace con un doc que ya estaba fuera de tope (`R9-947`) y con un reloj de
   1e14 − 1 o más (`R9-946`, opción A de la 233: sin arreglo en la app). La auditoría corre ANTES de cortar el build
   piso.
@@ -82,8 +83,8 @@ lista.
   nuevo, y ese build es el piso del día de publicar las reglas (`detail/S230-reglas-lww.md` §5). Sesión 233: los
   arreglos (también `R9-948` y `R9-950`) están en la rama `fix/s233-sellos`, con su verificación de cierre (`R9-950`,
   sin carril propio: sus filas y Duet D12); sigue en pie: **ningún
-  build desde `main` hasta mergearla**. El piso del día de publicar las reglas lleva además el arreglo de `R9-949`
-  (próxima sesión de sync). Ese build lleva también el tope de `R9-945` (en `main` desde `d8097c61`) y, antes de publicarlo, lo en vivo
+  build desde `main` hasta mergearla**. El piso del día de publicar las reglas lleva además los arreglos de `R9-949`
+  y `R9-951` (próxima sesión de sync). Ese build lleva también el tope de `R9-945` (en `main` desde `d8097c61`) y, antes de publicarlo, lo en vivo
   de `R9-945` (`detail/PENDIENTES-EN-VIVO.md`, 232: el toast de lectio es otro, `lectio.noteTooLong`; Duet D10-5 y
   D10-22).
 - La auditoría de producción, ANTES de cortar ese build piso (`R9-946`, opción A de la 233): si encuentra un reloj

@@ -21094,7 +21094,7 @@ conocido), ahora)`, con la instancia activa (`getSyncEngine`). «Conocido» es `
       FUT + 1): la d mata el mutante sin el `seen` del destino; la e, el de `batchEntity` sin el motor destino. La c
       es la S2 del lector de dos motores (`detail/VISTOS-SIN-NUMERO.md`, 233). Duet D12, con el arreglo revertido:
       caen las 5.
-  - **Queda, medido y sin arreglo: el relevo al revés** (la S1 del lector). El saber del doc está en el motor viejo
+  - **Queda, medido y sin arreglo: el relevo al revés** (la S1 del lector; numerado `R9-951` al cierre). El saber del doc está en el motor viejo
     (con sesión) y la escritura se pide al nuevo, montado sin sesión, que no reenvía a nadie. La lápida sale con la
     hora de ahora (599 986 ms bajo FUT) y, al arrancar el nuevo, el doc borrado vuelve sin `set`, sin aviso y sin
     error; el alta por `nextUserStamp` (`R9-936`) sale con «ahora», por debajo de la lápida ajena. Filas verdes
