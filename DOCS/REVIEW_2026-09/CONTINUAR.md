@@ -532,6 +532,20 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     **Sigue la 233** (`_scratch/S233-PROMPT.md`; Fable, desde el lunes 2026-12-21): los arreglos del motor
     (`R9-936`, `R9-938` a `R9-944`, `R9-946`), lo que pide sync de `detail/VISTOS-SIN-NUMERO.md` (232) y el triaje de
     D9 si volvió. Ningún build desde `main` hasta que los arreglos de la 233 estén mergeados.
+44. ~~**La 233: los arreglos del motor (sellos y negación)**~~ Hecha en la rama `fix/s233-sellos` (sin mergear; detalle
+    en `detail/S230-reglas-lww.md` §10; 2026-12-16): principal Opus 5.5 `high`, asesor Fable pocas veces, unos 30
+    agentes Opus (carriles A a G de autor, un verificador por número con revert y mutación, lectores, docs) y UN
+    revisor Fable (8 puntos, «no bloquea»; vio una regresión de `R9-938`, arreglada en `861d0b6c`). Duet: D9 y D10
+    (de la 232) triados y lo cierto arreglado; D11 y D12, lecturas adversarias del motor, triadas. ✅ `R9-936`,
+    `R9-938` a `R9-944` (`R9-939` en tres rondas), `R9-948` (nuevo: el pliegue de notas) y `R9-950` (nuevo: dos
+    motores montados, anterior a la 233); `R9-945` con los arreglos de D9. `R9-946`: opción A (el candidato,
+    descartado por lo medido; decide la auditoría, que corre ANTES de cortar el build piso). Nuevos ➡️:
+    `R9-949` (Victor: «que el respaldo gane igual», próxima sesión de sync), `R9-951` (el relevo al revés) y
+    `R9-952` (lo que pasa los topes sin la interfaz, atado a la auditoría). Jest entero en `f5c9c5da`: 762 suites,
+    9 730 de 9 730; `npm run test:rules` 268 de 268. **Nada publicado.** **P1 + P2 = 2** (`R9-126`, `R9-136`); 14
+    abiertos y 2 sin verificar de 952, todos con etiqueta (11 Lanzamiento, 5 En vivo); «sin etiqueta: 0».
+    **Sigue:** el OK de Victor para mergear `fix/s233-sellos` (§8); después, la 234 (`_scratch/S234-PROMPT.md`):
+    `R9-949` y `R9-951` en el motor, con revisión.
 
 Lo de abajo es el registro de antes.
 
@@ -1001,6 +1015,16 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Decidido por Victor en la 233** (en el chat de la 233, 2026-12-16). Manda sobre `BUGS.md`. Detalle:
+  `detail/S230-reglas-lww.md` §10.
+  1. **`R9-949`** (restaurar con cuenta ante una copia de la nube con el reloj adelantado; AskUserQuestion): «Que el
+     respaldo gane igual». Sellar lo restaurado por encima de lo que el motor conoce del doc; va a la próxima sesión
+     de sync, con su revisión; compuerta H2 hasta entonces.
+  2. **El revisor Fable de la 233** (AskUserQuestion): «Sí, lanzalo», con el cupo de la semana.
+  3. **Agentes:** «Hay que mandar muchísimos agentes si es necesario para avanzar más» (repetido varias veces en la
+     sesión, siempre «consultar con advisor»).
+  4. **La prueba en vivo de `R9-945` en el AVD:** «Sí al AVD después de integrar».
 
 - **Decidido por Victor en la 231** (en el chat de la 231, 2026-12-15; AskUserQuestion). Manda sobre `BUGS.md`.
   Detalle: `detail/S230-reglas-lww.md` §6 y §8.
@@ -2372,6 +2396,15 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **De la 233** (ver `detail/S230-reglas-lww.md` §10).
+  - **El OK de merge y push de `fix/s233-sellos`** (sobre `main` = `d8097c61`). Mergear no publica nada: las reglas
+    siguen en el borrador; levanta la compuerta «ningún build desde `main`» (el piso de build lleva estos arreglos).
+  - Diseño, para una sesión de sync (sin número; el revisor Fable lo juzgó aceptable para la 233): con `R9-943`,
+    editar con un conflicto a la vista es un keepMine implícito, y si se reinicia sin resolver el conflicto no
+    vuelve. Opciones: dejarlo, guardar los conflictos en disco, o cerrar la tarjeta al editar.
+  - Diseño de la interfaz (Duet D9, sin número): `maxLength={40}` en el nombre de una colección corta en silencio un
+    pegado más largo en Android.
 
 - **De la 230 y la 231** (ver `detail/S230-reglas-lww.md`).
   - ~~El OK de merge y push de `fix/s230-reglas-lww`~~ Dado al cierre de la 231 (`4704cdd8`). Mergear no publicó

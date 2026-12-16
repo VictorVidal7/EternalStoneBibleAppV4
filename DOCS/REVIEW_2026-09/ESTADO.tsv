@@ -949,3 +949,5 @@ R9-947	P3	Duet D4-2, D4-3 y D4-5 / las reglas nuevas, un doc que ya estaba fuera
 R9-948	P3	el inventario de sellos N1 / sync, la fila que escribe el pliegue de notas	arreglado	ac236574	marca de su entrada: «✅ ARREGLADO en la sesión 233 (`ac236574`, `46ac56ce`, carril F; `1fc681fb` y `f5c9c5da`, después). `foldClock` (`verseNoteKey.ts`): cuando el reloj má»
 R9-949	P3	el inventario de sellos N3 y Duet D11-F1 / sync y respaldo, restaurar con cuenta ante la nube adelantada	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-950	P3	Duet D11-F3 / sync, dos motores montados: la lápida hecha en el motor viejo	arreglado	72032986	marca de su entrada: «✅ ARREGLADO en la sesión 233 (`72032986`, carril G), como `resolveConflict` (`R9-782`): `forwardTarget()` (la regla de reenvío de `forwardWrites`, sac»
+R9-951	P3	el revisor de sync / sync, el relevo de motores «al revés»	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-952	P3	S232 y S233, Duet D8 y D10 / sync, lo que puede pasar los topes de las reglas sin la interfaz	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)

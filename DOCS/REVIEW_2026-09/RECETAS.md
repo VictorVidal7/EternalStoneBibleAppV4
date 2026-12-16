@@ -23,6 +23,14 @@ solo con rojo y `git diff` vacío). Arranque y cierre: `tools/sesion.cjs.txt arr
 Desde la 230: `revert-pieza` no sirvió en un worktree ni con commits apilados sobre la misma pieza (lo anotó el
 cierre de la 230; sin re-medir en la 231, y su cabecera describe un camino para lo apilado): ahí, el revert por
 pieza a mano.
+Desde la 233: `_scratch/S233-mut/revert-pieza.cjs.txt` (anda desde un worktree de agente; prueba primero el diff
+inverso, que deja intactos los commits apilados, y avisa «ARRASTRA» si tuvo que usar el archivo del padre) y
+`mutar.cjs.txt` (un mutante por texto exacto, o `--lista` JSON; MUERTO solo por aserción). Uso en su cabecera. En
+la práctica, el más fiable sobre commits apilados: `git show <sha> -- src app | git apply -R`. Un commit que CREA
+un archivo que otros importan no se revierte solo: se cubre con mutantes. Los verificadores de la 233 corrieron uno
+por número, en tandas de 4 o 5 con `--maxWorkers=2`.
+Informes de agentes a disco (el chat largo se resume): `node _scratch/S233-informes/extraer.cjs.txt <carpeta
+subagents de la sesión> <destino> <id>=<nombre>...` (el último mensaje largo de cada transcript).
 
 ## Pruebas de reglas (desde la 230)
 

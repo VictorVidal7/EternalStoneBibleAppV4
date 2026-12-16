@@ -21106,6 +21106,34 @@ conocido), ahora)`, con la instancia activa (`getSyncEngine`). «Conocido» es `
   - Revisor de sync (Fable): «no bloquea»; `forwardTarget`, `tombstonesAhead` y `mountedEngines` no se contradicen
     ni cuentan doble (máximos sobre el mismo motor destino).
 
+- **`R9-951` (S233, el revisor de sync / sync, el relevo de motores «al revés» — P3) — 🐛 con el saber del doc en el
+  motor viejo (con sesión) y la escritura pedida al nuevo, montado sin sesión, la lápida sale con la hora de ahora
+  y, al arrancar el nuevo, el doc borrado vuelve sin `set`, sin aviso y sin error; un alta por `nextUserStamp` sale
+  por debajo de la lápida ajena.** MEDIDO en jest: filas verdes «HUECO S233-revF (lapida, lector S1)» y «HUECO
+  S233-revF (la puerta, R9-936)» de `__tests__/s233-d11-dos-motores.test.ts` (`df8a029d`). Es lo que queda de
+  `R9-950` (arriba): la lápida es anterior a la 233; la puerta, de la 233. P3 bajo: pide dos árboles montados a la
+  vez (`R9-781`, nunca medido en el aparato).
+  - **Arreglo candidato (el revisor, sin escribir):** con `uid` nulo, preguntar a los motores montados de la cuenta
+    de la tienda (`storeOwner`); y anotar `tombstonesAhead` en el motor destino.
+  - **➡️ LANZAMIENTO en la sesión 233 — Decidido por el principal**, por la delegación del diseño técnico de sync
+    (CONTINUAR §7): va a la próxima sesión de sync, con `R9-949`; compuerta antes de publicar las reglas (H2).
+    Detalle: `detail/S230-reglas-lww.md` §10.
+
+- **`R9-952` (S232 y S233, Duet D8 y D10 / sync, lo que puede pasar los topes de las reglas sin la interfaz — P3) —
+  🐛 el pliegue de notas (`mergeVerseNotes`) une textos y puede dar una nota de más de 200 000 caracteres; importar
+  una copia puede traer notas de más de 200 000 o favoritos en más de 200 colecciones (o de más de 40 000
+  caracteres entre todas); el editor de fusión de `app/(tabs)/conflicts.tsx` escribe `note` y `tags` sin tope; y la
+  interfaz mide «más corta» contra el teléfono, las reglas contra la nube.** Por lectura (D8, D10-2, D10-6; el
+  principal). Con las reglas nuevas, esas escrituras se negarían y se perderían CON aviso (`R9-33`), no en
+  silencio. Con las reglas de hoy no muerde (el límite es el MiB de Firestore).
+  - Recortar el texto del usuario no es un arreglo. Piden un doc por encima de un tope: si la auditoría de
+    producción no encuentra ninguno, solo los alcanza quien los cree después.
+  - Antes, sin número en `detail/VISTOS-SIN-NUMERO.md` (232 y 233); numerado al cierre de la 233 porque es una
+    pérdida (con aviso) que traen las reglas nuevas (Duet D10-6).
+  - **➡️ LANZAMIENTO en la sesión 233 — Decidido por el principal**, por la delegación del diseño técnico de sync
+    (CONTINUAR §7): atado a la auditoría de producción, como `R9-947`; se decide con su resultado, antes de
+    publicar las reglas (H2).
+
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,
   que nunca se numeró ni se decidió. `adapters/highlights.ts:77-92` hace `catch → return null`,

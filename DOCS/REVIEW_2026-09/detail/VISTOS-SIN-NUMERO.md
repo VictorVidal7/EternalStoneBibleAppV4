@@ -79,7 +79,7 @@ De Duet D8 (`R9-945`, el tope en la interfaz), lo que pide sync y quedó (para l
   difieren (otro aparato, una cola pendiente) puede negarse algo que la interfaz dejó.
 - Sync: el editor de fusión de `app/(tabs)/conflicts.tsx` (un `TextInput` por campo distinto) escribe `note` y
   `tags` por `resolveConflict` sin tope de interfaz (visto por el principal al cerrar el inventario de editores).
-- **Decidido en la 233** (el principal, por la delegación del diseño técnico de sync, CONTINUAR §7): el pliegue,
+- **Decidido en la 233, numerado `R9-952` al cierre** (el principal, por la delegación del diseño técnico de sync, CONTINUAR §7): el pliegue,
   el import, «más corta contra el teléfono», el editor de fusión y el tope de 40 000 (abajo) NO entran en la tanda de los sellos. Quedan atados
   a la auditoría de producción, como `R9-947`: piden una nota de más de 200 000 caracteres o un favorito en más de
   200 colecciones, y si la auditoría no encuentra ninguno, solo los alcanza quien los cree después; recortar el
@@ -156,8 +156,8 @@ Del triaje de Duet D2 sobre la rama `fix/s230-reglas-lww` (`detail/S230-reglas-l
   `sameAccountWriter`. En `batchEntity`, `down` y la lápida de `settleIntents` el lector no encontró efecto propio
   del relevo; el mapa de `R9-936`, si se diseña por instancia, tendría el mismo hueco (requisito de su diseño).
   **Sesión 233, después:** S2 la arregla `R9-950` (`72032986`, `forwardTarget`: la fila c); S1, el relevo al revés,
-  quedó medida y fijada en verde («HUECO S233-revF», `df8a029d`), con su arreglo para la próxima sesión de sync: está
-  en `R9-950`. El mapa de `R9-936` quedó por motor y la puerta recorre `mountedEngines` (salvo sin sesión: la misma
+  quedó medida y fijada en verde («HUECO S233-revF», `df8a029d`), con su arreglo para la próxima sesión de sync:
+  `R9-951`. El mapa de `R9-936` quedó por motor y la puerta recorre `mountedEngines` (salvo sin sesión: la misma
   S1).
 - Sync, `IntentLog.write` (el mismo lector, por lectura): no mira quién escribe la cola; un `rebase`, `forget` o
   `withdraw` del motor viejo pisa la lista de intenciones del nuevo en la clave compartida
