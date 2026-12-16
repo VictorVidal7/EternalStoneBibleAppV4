@@ -550,7 +550,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     **Sigue:** la 234 (`_scratch/S234-PROMPT.md`):
     `R9-949` y `R9-951` en el motor, con revisión; y, sin sync (Duet de autor), `R9-953` y `R9-954`.
 45. ~~**La 234: el restore («el respaldo gana igual»), el relevo al revés y los VISTOS de borrado**~~ Hecha en la rama
-    `fix/s234-restore` (sobre `main` `b015a970`; último commit de código `bc77f5fd`; sin mergear; detalle en
+    `fix/s234-restore` (sobre `main` `b015a970`; último commit de código `bc77f5fd`; **mergeada a `main`** (`ab185e3e`, con el OK de Victor; CI verde, run `49921923275`: 388 + 388 suites, reglas 268); detalle en
     `detail/S230-reglas-lww.md` §11; 2026-12-16): principal Opus 5.5, agentes Opus (M1 a M4 midieron el restore antes
     de escribir, autores por número, un verificador por número con revert y mutación) y UN revisor Fable («no
     bloquea»; su H1, el oyente caído que contaba como «confirmado», arreglado en `df221388`). Duet: D13 (autor de
@@ -559,9 +559,9 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     a los motores del dueño), `R9-953` (las hojas con tope y scroll), la ronda 4 de `R9-939` (los dos VISTOS de
     borrado de la 233) y `R9-955` (nuevo, P2: el sello del alta de nota antes del `await intend`). Nuevo ➡️:
     `R9-956` (el viejo desmontado antes de leer al dueño; con `R9-781`). Jest entero en `7e97e0e1`: 771 suites, 9 829
-    de 9 829 (después, más filas: sin corrida entera registrada); reglas 268, sin cambios. **Nada publicado.**
+    de 9 829; en el cierre, `NODE_ENV=development npm run validate`: 776 suites, 9 846 de 9 846; reglas 268, sin cambios. **Nada publicado.**
     **P1 + P2 = 2** (`R9-126`, `R9-136`); 14 abiertos y 2 sin verificar de 956, todos con etiqueta; «sin etiqueta:
-    0». **Sigue:** el OK de Victor para mergear `fix/s234-restore` (§8); después, **la 235 abre con el AVD**
+    0». **Sigue:** **la 235 abre con el AVD**
     (`detail/PENDIENTES-EN-VIVO.md`, 234): `R9-953` F1 y F2, `R9-954` (Perfetto con el plan de D13), lo de `R9-945`
     que no se alcanzó y la espera de 15 s de `R9-949` en el aparato (con cuenta: decidir con Victor cuál).
 
@@ -2434,8 +2434,8 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
 - **De la 234** (ver `detail/S230-reglas-lww.md` §11).
-  - **El OK de merge y push de `fix/s234-restore`** (sobre `main` = `b015a970`). Mergear no publica nada: las reglas
-    siguen en el borrador. El build piso del día de publicar las reglas lleva estos arreglos.
+  - ~~El OK de merge y push de `fix/s234-restore`~~: **Victor: «Merge y push»** (2026-12-16); `main` = `ab185e3e`,
+    CI verde. Mergear no publica nada: las reglas siguen en el borrador.
   - **El aspecto de la hoja de notas del lector en un teléfono bajo** (`R9-953`, F1; anterior al parche): con el
     teclado, `minHeight: 450` gana al tope y el título y la X salen por arriba. Salidas, que cambian el aspecto:
     quitar el `minHeight` con el teclado arriba; un mínimo en porcentaje (`'50%'`, nunca pasa el tope); o

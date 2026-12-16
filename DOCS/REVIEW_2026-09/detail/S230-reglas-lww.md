@@ -205,7 +205,7 @@ cierre de la 231 (`4704cdd8`, con el OK de Victor y el CI verde).
   desde `main` hasta mergear esa rama.** Y el build piso del día de publicar lleva además los arreglos de `R9-949`
   (abajo) y `R9-951` (el relevo al revés), y la decisión de `R9-952` con la auditoría. **Mergeada a `main` al
   cierre de la 233 (`eded93fc`).** **Sesión 234 (§11):** los arreglos de `R9-949`, `R9-951`, `R9-955`, la ronda 4
-  de `R9-939` y `R9-953` están en la rama `fix/s234-restore` (sin mergear); el build piso los lleva.
+  de `R9-939` y `R9-953` están en `main` desde `ab185e3e` (merge de `fix/s234-restore`, CI verde); el build piso los lleva.
 - **Restaurar con cuenta ante la nube adelantada (`R9-949`, sesión 233).** Con la LWW, el restore pierde el doc
   sin aviso. Victor decidió «que el respaldo gane igual» (AskUserQuestion, 2026-12-16): sellar lo restaurado por
   encima de lo que el motor conoce del doc. Va a la próxima sesión de sync; hasta entonces, compuerta H2.
@@ -561,4 +561,4 @@ adaptador y el filtro de colecciones) y `1621708a` (H3); los vio fallar el princ
   M2 E2 (un conflicto de antes del import sobrevive al restore); el conflicto pendiente tras `stop()` en disco que
   ningún piso lee; D14-3.
 - `R9-946`, `R9-947` y `R9-952`: la auditoría de producción, ANTES de cortar el build piso (§5).
-- El merge de `fix/s234-restore` (CONTINUAR §8).
+- ~~El merge de `fix/s234-restore`~~: hecho, `ab185e3e` (Victor: «Merge y push»; CI verde, run `49921923275`).

@@ -68,8 +68,8 @@ lista.
   hecha, más `R9-948` y `R9-950` (este, sin carril de verificación propio); el revisor de sync: «no bloquea».
   Mergeados a `main` al cierre de la 233 (`eded93fc`).
 - ~~El arreglo de `R9-949` (restaurar con cuenta ante la nube adelantada; Victor, 2026-12-16: «que el respaldo gane
-  igual») y `R9-951` (el relevo de motores al revés)~~: hechos en la 234, en la rama `fix/s234-restore` (sin
-  mergear), con `R9-955` y la ronda 4 de `R9-939`; verificación de tercero de cada uno y el revisor Fable: «no
+  igual») y `R9-951` (el relevo de motores al revés)~~: hechos en la 234, mergeados a `main`
+  (`ab185e3e`), con `R9-955` y la ronda 4 de `R9-939`; verificación de tercero de cada uno y el revisor Fable: «no
   bloquea». Falta: el merge de esa rama y lo en vivo de la 235 (la espera de 15 s de `R9-949` en el aparato).
   `R9-956` (el viejo desmontado antes de leer al dueño) va con `R9-781`, no es compuerta por sí solo.
 - Con la auditoría, `R9-952` (lo que puede pasar los topes de las reglas sin la interfaz).
@@ -91,7 +91,7 @@ lista.
   nuevo, y ese build es el piso del día de publicar las reglas (`detail/S230-reglas-lww.md` §5). Sesión 233: los
   arreglos (también `R9-948` y `R9-950`) están en `main` desde el cierre de la 233 (`eded93fc`). El piso del día de
   publicar las reglas lleva además los arreglos de la 234 (`R9-949`, `R9-951`, `R9-955`, la ronda 4 de `R9-939` y
-  `R9-953`), en la rama `fix/s234-restore`: **ningún build piso desde `main` hasta mergearla**. Ese build lleva también el tope de `R9-945` (en `main` desde `d8097c61`) y, antes de publicarlo, lo en vivo
+  `R9-953`), mergeados a `main` en `ab185e3e` (CI verde). Ese build lleva también el tope de `R9-945` (en `main` desde `d8097c61`) y, antes de publicarlo, lo en vivo
   de `R9-945` (`detail/PENDIENTES-EN-VIVO.md`, 232: el toast de lectio es otro, `lectio.noteTooLong`; Duet D10-5 y
   D10-22).
 - La auditoría de producción, ANTES de cortar ese build piso (`R9-946`, opción A de la 233): si encuentra un reloj
