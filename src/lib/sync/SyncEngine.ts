@@ -3380,13 +3380,32 @@ export class SyncEngine {
       // one the user did not act on either.
       const deletedOver =
         intent.deleteSeen !== undefined ? intent.deleteSeen : intent.before;
+      // R9-939 (S234) — and over my own writes of the doc the server took
+      // (`recentAcked`, read from disk with the marks) or still queued, as
+      // `queueDelete` is (`newestClockOf`): an edit announced AFTER the
+      // delete, written and sent before the row was removed, carries a
+      // clock the delete's read never saw (the clock of after the
+      // announcement, or one past the copy ahead). The row is gone, so the
+      // delete came last; under that edit (or tied with it) the other
+      // device ignored the tombstone, and with LWW in the rules the server
+      // denied it. Only mine: a copy of the other device stays out (round 3).
+      const ownClock = Math.max(
+        0,
+        ...(this.recentAcked.get(
+          `${uid}\u0000${suppressKey(intent.collection, intent.id)}`,
+        ) ?? []),
+        queued ? updatedAtOf(queued.data) : 0,
+      );
       this.enqueue(
         intent.collection,
         intent.id,
         missing === 'write' && local
           ? writeEntity(local)
           : {
-              updatedAt: nextUpdatedAt(deletedOver, intent.at),
+              updatedAt: nextUpdatedAt(
+                Math.max(deletedOver ?? 0, ownClock),
+                intent.at,
+              ),
               deleted: true,
               deletedAt: intent.at,
             },

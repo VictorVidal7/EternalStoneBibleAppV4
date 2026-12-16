@@ -967,24 +967,36 @@ const enCola = (engine: SyncEngine) =>
 
 const ahoraReal = Date.now.bind(Date);
 
-describe('S234 — MEDICION', () => {
-  // D12-F2: el primer borrado se anuncia (lee la fila A) y se RETIRA (su
-  // llamador no borro nada: `withdraw`); la intencion queda (nadie la
-  // olvida: ninguna escritura de la cola). Llega la copia +10 min del otro
-  // (`rebase`: `before` = FUT). El segundo borrado se anuncia sin poder leer
-  // la fila, el llamador la quita y el proceso muere antes de `queueDelete`.
-  it.each(REGLAS)('D12-F2 medicion — %s', async (_n, lww) => {
-    mockRuleLww = lww;
-    const uid = `u-s234-m-d12-${lww}`;
+/** El arranque del proceso siguiente sobre la misma tienda y el mismo disco:
+ *  lo que reconstruye `settleIntents`, y lo que pasa despues. */
+async function arrancar(f: Fixture, uid: string) {
+  const p2 = new SyncEngine();
+  p2.register(f.adapter);
+  await p2.start(uid);
+  const cola = enCola(p2);
+  await settle(30);
+  await reintentar(p2, 9);
+  return {p2, cola};
+}
+
+// -------------------------------------------------------------
+// R9-939 (S234, Duet D12-F2) — el borrado que no pudo leer la fila
+// -------------------------------------------------------------
+
+describe('R9-939 (S234, Duet D12-F2) — un anuncio de borrado sin lectura sobre otro borrado anunciado', () => {
+  /** La fila A (reloj en hora). El primer borrado se anuncia (lee A) y su
+   *  llamador sigue en lo suyo (no llego a `queueDelete`). Llega la copia
+   *  +10 min del otro aparato (`rebase`: `before` = FUT). El segundo borrado
+   *  se anuncia sin poder leer la fila, el llamador la quita y el proceso
+   *  muere antes de los dos `queueDelete`. */
+  async function dosBorrados(uid: string) {
     const T = Date.now();
     const FUT = T + 10 * MIN;
     const tel = await telefono(uid, T - 5 * MIN);
     otro(uid, 'doc', copia('A', T - MIN));
     await settle(30);
     expect(ver(tel.localStore.get('doc'))).toBe('A');
-    const h = tel.engine.intendOrWithdraw('test', 'doc', true);
-    await h.turn;
-    h.withdraw();
+    await tel.engine.intend('test', 'doc', true);
     otro(uid, 'doc', copia('Nfut', FUT));
     await settle(30);
     expect(ver(tel.localStore.get('doc'))).toBe('Nfut');
@@ -995,66 +1007,206 @@ describe('S234 — MEDICION', () => {
     tel.localStore.delete('doc');
     tel.engine.stop();
     await settle();
-    const disco = await intencionesEnDisco();
-    const p2 = new SyncEngine();
-    p2.register(tel.adapter);
-    await p2.start(uid);
-    const cola = enCola(p2);
-    await settle(30);
-    await reintentar(p2, 9);
-    process.stdout.write(
-      `\n[s234 D12 ${lww}] T=${T} FUT=${FUT}\n${JSON.stringify(
-        {disco, cola, foto: foto(p2, tel, uid, 'doc', T), sets: sets(uid)},
-        null,
-        1,
-      )}\n`,
-    );
-    p2.stop();
-  });
+    return {...tel, T, FUT};
+  }
 
-  // El borrado anunciado ANTES de mi edicion, con el reloj en hora: el
-  // anuncio del borrado (`at` = t1) lee la fila A; mi edicion se anuncia, se
-  // escribe con la hora de despues (t2 > t1) y sube; el llamador del borrado
-  // quita la fila y el proceso muere antes de `queueDelete`.
-  it.each(REGLAS)('inverso en hora medicion — %s', async (_n, lww) => {
-    mockRuleLww = lww;
-    const uid = `u-s234-m-inv-${lww}`;
-    let ahora = ahoraReal();
-    const spy = jest.spyOn(Date, 'now').mockImplementation(() => ahora);
-    try {
-      const T = ahora;
+  // Antes (medido, `b015a970`): el segundo anuncio heredaba el `deleteSeen`
+  // del primero (A, T - 1 min) y la lapida reconstruida salia con la hora
+  // del anuncio, POR DEBAJO de la copia +10 min que estaba en la fila cuando
+  // se anuncio. Reglas de hoy: la nube la tomaba y el aparato que escribio
+  // Nfut la ignoraba (divergencia callada). LWW: 8 negadas, el aviso
+  // (`droppedWrites` 1) y el doc volvia. Ahora el anuncio sin lectura toma la
+  // fila mas nueva que la intencion conoce (`before`, FUT): FUT + 1.
+  it.each(REGLAS)(
+    'R9-939 (S234), el segundo borrado sin lectura y la copia +10 min entre los dos anuncios: la lapida reconstruida va por delante de esa copia (FUT + 1) y la nube la toma — %s',
+    async (_n, lww) => {
+      mockRuleLww = lww;
+      const uid = `u-s234-d12-${lww}`;
+      const r = await dosBorrados(uid);
+      const disco = await intencionesEnDisco();
+      const {p2, cola} = await arrancar(r, uid);
+      // La conducta primero (el reloj de la lapida), la forma en disco despues.
+      expect(cola).toEqual([
+        {id: 'doc', borrada: true, t: r.FUT + 1, over: r.FUT},
+      ]);
+      expect(foto(p2, r, uid, 'doc', r.T)).toMatchObject({
+        local: null,
+        nube: 'LAPIDA(Nfut)',
+        cola: [],
+        droppedWrites: 0,
+        lastError: null,
+      });
+      expect(reloj(coll(uid).__cloud('doc'))).toBe(r.FUT + 1);
+      expect(sets(uid)).toEqual({ok: 1, vieja: 0, otra: 0});
+      expect(disco).toEqual([
+        {
+          uid,
+          collection: 'test',
+          id: 'doc',
+          deleted: true,
+          before: r.FUT,
+          at: expect.any(Number),
+          deleteSeen: r.FUT,
+        },
+      ]);
+      p2.stop();
+    },
+  );
+
+  // VISTO S234 (medido): la otra puerta de D12-F2, el primer borrado
+  // RETIRADO (`intendOrWithdraw` + `withdraw`), no se da: la copia +10 min
+  // escribe la cola y esa escritura olvida la intencion retirada
+  // (`covered`), aun con una escritura del disco fallida en medio. Ningun
+  // llamador de hoy retira un borrado (`HighlightService` retira una
+  // edicion). Lo que queda es otro hueco, anterior a la 233: un anuncio de
+  // borrado NUEVO que no pudo leer la fila no tiene ni `before` ni
+  // `deleteSeen`, y la lapida reconstruida sale con la hora del anuncio,
+  // por debajo de la copia +10 min: la copia gana (aqui y en la nube) y el
+  // borrado se pierde, sin aviso. Fijado como esta.
+  it.each(REGLAS)(
+    'VISTO S234, el primer borrado retirado: la intencion se olvida con la copia +10 min; el segundo borrado sin lectura sale con la hora del anuncio y la copia vuelve — %s',
+    async (_n, lww) => {
+      mockRuleLww = lww;
+      const uid = `u-s234-retirado-${lww}`;
+      const T = Date.now();
+      const FUT = T + 10 * MIN;
       const tel = await telefono(uid, T - 5 * MIN);
       otro(uid, 'doc', copia('A', T - MIN));
       await settle(30);
-      await tel.engine.intend('test', 'doc', true);
-      ahora += 1000;
-      await tel.engine.intend('test', 'doc');
-      ahora += 1000;
-      const e = copia('E mio', ahora);
-      tel.localStore.set('doc', e as unknown as SyncEntity<TestEntity>);
-      tel.engine.queueWrite('test', 'doc', e);
+      const h = tel.engine.intendOrWithdraw('test', 'doc', true);
+      await h.turn;
+      h.withdraw();
+      jest
+        .spyOn(AsyncStorage, 'multiSet')
+        .mockRejectedValueOnce(new Error('disco'));
+      otro(uid, 'doc', copia('Nfut', FUT));
       await settle(30);
-      const nubeE = reloj(coll(uid).__cloud('doc'));
+      expect(await intencionesEnDisco()).toEqual([]);
+      jest
+        .spyOn(tel.adapter, 'getLocal')
+        .mockRejectedValueOnce(new Error('lectura'));
+      await tel.engine.intend('test', 'doc', true);
       tel.localStore.delete('doc');
       tel.engine.stop();
       await settle();
       const disco = await intencionesEnDisco();
-      ahora += 1000;
-      const p2 = new SyncEngine();
-      p2.register(tel.adapter);
-      await p2.start(uid);
-      const cola = enCola(p2);
-      await settle(30);
-      process.stdout.write(
-        `\n[s234 INV ${lww}] T=${T} nubeE=${nubeE}\n${JSON.stringify(
-          {disco, cola, foto: foto(p2, tel, uid, 'doc', T), sets: sets(uid)},
-          null,
-          1,
-        )}\n`,
-      );
+      expect(disco).toEqual([
+        {
+          uid,
+          collection: 'test',
+          id: 'doc',
+          deleted: true,
+          at: expect.any(Number),
+        },
+      ]);
+      const {p2, cola} = await arrancar(tel, uid);
+      expect(cola).toEqual([
+        {id: 'doc', borrada: true, t: disco[0].at, over: undefined},
+      ]);
+      expect(foto(p2, tel, uid, 'doc', T)).toMatchObject({
+        local: 'Nfut',
+        nube: 'Nfut',
+        cola: [],
+        droppedWrites: 0,
+        lastError: null,
+      });
+      expect(sets(uid)).toEqual({ok: 0, vieja: 0, otra: 0});
       p2.stop();
-    } finally {
-      spy.mockRestore();
+    },
+  );
+});
+
+// -------------------------------------------------------------
+// R9-939 (S234) — el borrado anunciado ANTES de mi edicion
+// -------------------------------------------------------------
+
+describe('R9-939 (S234) — el borrado anunciado ANTES de mi edicion, que sube antes de que muera el proceso', () => {
+  /** El borrado se anuncia sobre la fila A (`at` = t1, `deleteSeen` = A);
+   *  mi edicion se anuncia despues, se escribe con la hora de despues
+   *  (t1 + 2 s, el reloj EN HORA) y se manda; el llamador del borrado quita
+   *  la fila y el proceso muere antes de `queueDelete`. `enVuelo`: el
+   *  servidor toma mi edicion pero el proceso muere antes del acuse (la cola
+   *  en disco todavia la tiene). */
+  async function borradoAntesDeMiEdicion(uid: string, enVueloAlMorir: boolean) {
+    let ahora = ahoraReal();
+    const spy = jest.spyOn(Date, 'now').mockImplementation(() => ahora);
+    const T = ahora;
+    const tel = await telefono(uid, T - 5 * MIN);
+    otro(uid, 'doc', copia('A', T - MIN));
+    await settle(30);
+    await tel.engine.intend('test', 'doc', true);
+    ahora += 1000;
+    await tel.engine.intend('test', 'doc');
+    ahora += 1000;
+    const E = ahora;
+    const vuelo = enVueloAlMorir ? enVuelo('doc') : null;
+    editar(tel.engine, tel, 'doc', copia('E mio', E));
+    await settle(30);
+    tel.localStore.delete('doc');
+    tel.engine.stop();
+    await settle();
+    if (vuelo) {
+      vuelo.soltar();
+      await settle(30);
     }
-  });
+    expect(ver(coll(uid).__cloud('doc'))).toBe('E mio');
+    expect(reloj(coll(uid).__cloud('doc'))).toBe(E);
+    ahora += 1000;
+    return {...tel, T, E, spy};
+  }
+
+  // Antes (medido, `b015a970`): la lapida reconstruida se sellaba sobre
+  // `deleteSeen` (A) con la hora del anuncio del borrado: t1, POR DEBAJO de
+  // mi edicion ya subida (E = t1 + 2 s). Reglas de hoy: la nube la tomaba y
+  // un aparato que aplico mi edicion la ignoraba. LWW: negada, el aviso y el
+  // doc volvia. Con el reloj adelantado era el empate FUT + 1 (la fila de
+  // `s231-d2-sondas-sellos`). Ahora tambien sobre lo mio que el servidor
+  // tomo (`recentAcked`) o que la cola todavia tiene: E + 1, como el camino
+  // vivo (`queueDelete`).
+  it.each([
+    ['acusada', false, false],
+    ['acusada', true, false],
+    ['en vuelo al morir', false, true],
+    ['en vuelo al morir', true, true],
+  ] as const)(
+    'R9-939 (S234), reloj en hora, mi edicion %s (LWW %s): la lapida reconstruida va por delante de mi edicion (E + 1) y la nube la toma',
+    async (_n, lww, vuelo) => {
+      mockRuleLww = lww;
+      const uid = `u-s234-inverso-${lww}-${vuelo}`;
+      const r = await borradoAntesDeMiEdicion(uid, vuelo);
+      try {
+        const disco = await intencionesEnDisco();
+        expect(disco).toEqual([
+          {
+            uid,
+            collection: 'test',
+            id: 'doc',
+            deleted: true,
+            before: r.T - MIN,
+            at: r.T,
+            deleteSeen: r.T - MIN,
+          },
+        ]);
+        const p2 = new SyncEngine();
+        p2.register(r.adapter);
+        await p2.start(uid);
+        expect(enCola(p2)).toEqual([
+          {id: 'doc', borrada: true, t: r.E + 1, over: undefined},
+        ]);
+        await settle(30);
+        expect(foto(p2, r, uid, 'doc', r.T)).toMatchObject({
+          local: null,
+          nube: 'LAPIDA(E mio)',
+          cola: [],
+          droppedWrites: 0,
+          lastError: null,
+        });
+        expect(reloj(coll(uid).__cloud('doc'))).toBe(r.E + 1);
+        expect(sets(uid)).toMatchObject({vieja: 0, otra: 0});
+        p2.stop();
+      } finally {
+        r.spy.mockRestore();
+      }
+    },
+  );
 });
