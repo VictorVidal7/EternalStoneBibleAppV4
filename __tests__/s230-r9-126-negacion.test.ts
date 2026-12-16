@@ -2394,8 +2394,8 @@ describe('huecos E2 (pieza 2c) — negada con un conflicto a la vista: la entrad
       cola: [{id: 'doc', v: 'W', attempts: 1, espera: true, over: 600}],
       conflictos: ['doc: mio=W suyo=Nfut'],
       droppedWrites: 0,
-      sets: ['doc@0:negada-vieja'],
     });
+    expect(sets(uid)).toEqual({ok: 0, vieja: 1, otra: 0});
     await reintentar(tel.engine, 7);
     expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
       local: 'W',
