@@ -3654,6 +3654,30 @@ describe('huecos E2 (sello 1b) — la copia aplicada despues de anunciar: solo c
       t: r.FUT + 1,
     });
   });
+
+  // R9-938 (S233): un anuncio que lee «sin fila» deja `seen` en `null`, y
+  // no hereda la lectura de uno anterior. Aqui: un borrado anunciado (lee
+  // Nfut) cuyo llamador borra la fila y se retira sin encolar, y despues
+  // otro borrado anunciado sobre la fila que ya no esta, sin `lastKnown`:
+  // su lapida sale con el reloj de ahora (nada de lo que el motor sabe lo
+  // pone por delante: `copied` deja fuera la intencion y la marca). Fija la
+  // conducta, no dice que sea la mejor.
+  it('9g R9-938: con esa intencion vieja, el anuncio que lee «sin fila» no hereda la copia que leyo uno anterior: la lapida sale con el reloj de ahora', async () => {
+    const r = await conIntencionVieja('u-h9g');
+    r.engine.__setOnlineForTests(false);
+    const primero = r.engine.intendOrWithdraw('test', 'doc', true);
+    await primero.turn;
+    r.localStore.delete('doc');
+    primero.withdraw();
+    await r.engine.intend('test', 'doc', true);
+    const antes = Date.now();
+    r.engine.queueDelete('test', 'doc');
+    await settle();
+    expect(enCola(r.engine, r.uid, 'doc')?.borrada).toBe(true);
+    const t = enCola(r.engine, r.uid, 'doc')?.t ?? 0;
+    expect(t).toBeGreaterThanOrEqual(antes);
+    expect(t).toBeLessThan(r.FUT);
+  });
 });
 
 describe('huecos E2 (flushAgain) — el pedido de «otro flush» es de la sesion que lo hizo', () => {
