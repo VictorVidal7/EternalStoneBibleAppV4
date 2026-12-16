@@ -358,6 +358,12 @@ export default function LectioScreen() {
         } else {
           const nowMs = Date.now();
           const now = millisToIso(nowMs);
+          // R9-205 — see `SyncEngine.intend`. The id `addNote` gives the
+          // row is the verse's (R9-51), so it is known before the write.
+          await getSyncEngine()?.intend(
+            'notes',
+            verseNoteId(canonical, chapterNum, verseNum),
+          );
           const noteToAdd = {
             book: canonical,
             chapter: chapterNum,
@@ -366,7 +372,8 @@ export default function LectioScreen() {
             note: composed,
             createdAt: now,
             // R9-936 (S233) — the id is the verse's (`vnote:`): see the
-            // reader's `saveNote`.
+            // reader's `saveNote`. S234 — stamped after the intention, as
+            // there.
             updatedAt: millisToIso(
               nextUserStamp(
                 'notes',
@@ -379,12 +386,6 @@ export default function LectioScreen() {
             // effect reads it with this same id).
             version: selectedVersion.id,
           };
-          // R9-205 — see `SyncEngine.intend`. The id `addNote` gives the
-          // row is the verse's (R9-51), so it is known before the write.
-          await getSyncEngine()?.intend(
-            'notes',
-            verseNoteId(canonical, chapterNum, verseNum),
-          );
           savedId = await bibleDB.addNote(noteToAdd);
           savedNote = {id: savedId, ...noteToAdd};
           // A lectio prayer that creates a NEW note counts toward the note

@@ -645,7 +645,6 @@ jest.mock('@react-native-community/netinfo', () => ({
 import {SyncEngine, cursorStorageKey} from '../src/lib/sync/SyncEngine';
 import {__resetFirestoreCacheForTests} from '../src/lib/sync/firestore';
 import {__resetNetInfoCacheForTests} from '../src/lib/sync/netinfo';
-import {nextUpdatedAt} from '../src/lib/sync/timeUtils';
 import {setSyncEngine} from '../src/lib/sync/instance';
 import {nextUserStamp} from '../src/lib/sync/userStamp';
 import {logger} from '../src/lib/utils/logger';
@@ -799,19 +798,6 @@ async function telefono(uid: string, cursor: number, fixture?: Fixture) {
   return {engine, ...f};
 }
 
-/** El proximo `set()` de `id` queda EN VUELO hasta `soltar()`. */
-function enVuelo(id: string): {soltar: () => void} {
-  let soltar!: () => void;
-  const gate = new Promise<void>(r => (soltar = r));
-  let used = false;
-  mockSetGate = (_path, docId) => {
-    if (docId !== id || used) return undefined;
-    used = true;
-    return gate;
-  };
-  return {soltar};
-}
-
 function editar(
   engine: SyncEngine,
   f: Pick<Fixture, 'localStore'>,
@@ -889,17 +875,6 @@ async function reintentar(engine: SyncEngine, veces: number): Promise<void> {
   } finally {
     spy.mockRestore();
   }
-}
-
-/** Los `set()` de la cuenta, por resultado. */
-function sets(uid: string) {
-  const mios = mockSetAttempts.filter(a => a.path === PATH(uid));
-  const n = (r: string) => mios.filter(a => a.result === r).length;
-  return {
-    ok: n('ok'),
-    vieja: n('negada-vieja'),
-    otra: n('negada-otra'),
-  };
 }
 
 // =============================================================
