@@ -78,6 +78,11 @@ De Duet D8 (`R9-945`, el tope en la interfaz), lo que pide sync y quedó (para l
   difieren (otro aparato, una cola pendiente) puede negarse algo que la interfaz dejó.
 - Sync: el editor de fusión de `app/(tabs)/conflicts.tsx` (un `TextInput` por campo distinto) escribe `note` y
   `tags` por `resolveConflict` sin tope de interfaz (visto por el principal al cerrar el inventario de editores).
+- **Decidido en la 233** (el principal, por la delegación del diseño técnico de sync, CONTINUAR §7): el pliegue,
+  el import, «más corta contra el teléfono» y el editor de fusión NO entran en la tanda de los sellos. Quedan atados
+  a la auditoría de producción, como `R9-947`: piden una nota de más de 200 000 caracteres o un favorito en más de
+  200 colecciones, y si la auditoría no encuentra ninguno, solo los alcanza quien los cree después; recortar el
+  texto del usuario no es un arreglo. Se re-deciden con el resultado de la auditoría, antes de publicar las reglas.
 - Pruebas: `__tests__/readerNoteSheet.test.tsx` tiene una fuga en el arnés (la fila R9-205 deja el mock de
   `intend` colgado y la siguiente lo hereda); el bloque de `R9-945` lo reinicia en su `beforeEach`.
 
