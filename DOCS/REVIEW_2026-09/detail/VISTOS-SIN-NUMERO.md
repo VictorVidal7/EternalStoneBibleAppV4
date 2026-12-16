@@ -127,8 +127,11 @@ Del triaje de Duet D2 sobre la rama `fix/s230-reglas-lww` (`detail/S230-reglas-l
 
 - Sync, de pasada (carril D, visto al arreglar `R9-941`; sin medir aparte): la entrega de `readDenied` pone
   `lastError: null` aunque el oyente de la colección siga caído, así que el error del oyente deja de verse. Ya
-  pasaba antes de la 233 (`src/lib/sync/SyncEngine.ts`, `readDenied`).
-- Sync, `R9-938` (verificación de cierre; medido y fijado en verde): dos anuncios en vuelo: `seen` es por doc (lo
+  pasaba antes de la 233 (`src/lib/sync/SyncEngine.ts`, `readDenied`). **Resuelto en la 233** (`54e4b743`, Duet
+  D11-F4; detalle en `R9-941`): con el oyente caído, la lectura puntual no toca `lastError` ni `lastSyncedAt`.
+- **Resuelto en la 233** (`861d0b6c`; el revisor de sync lo vio como regresión; detalle en `R9-938`): ahora `seen`
+  lo pone solo un anuncio de borrado, y la fila se dio vuelta. Lo que decía esta entrada:
+  Sync, `R9-938` (verificación de cierre; medido y fijado en verde): dos anuncios en vuelo: `seen` es por doc (lo
   pone el último anuncio), no por escritura. Con dos anuncios del mismo doc y una copia +10 min aplicada entre los
   dos, el segundo lee esa copia, y la lápida del primero (foto antes del `intend`) se sella sobre ella: sube con
   FUT + 1 (FUT + 2 con doble toque) y la borra. En revB S9, con un solo anuncio, esa lápida se niega. Antes de
@@ -152,6 +155,49 @@ Del triaje de Duet D2 sobre la rama `fix/s230-reglas-lww` (`detail/S230-reglas-l
   montados de la misma cuenta (recorrer `mountedEngines`, como el aviso de conflicto resuelto), no solo
   `sameAccountWriter`. En `batchEntity`, `down` y la lápida de `settleIntents` el lector no encontró efecto propio
   del relevo; el mapa de `R9-936`, si se diseña por instancia, tendría el mismo hueco (requisito de su diseño).
+  **Sesión 233, después:** S2 la arregla `R9-950` (`72032986`, `forwardTarget`: la fila c); S1, el relevo al revés,
+  quedó medida y fijada en verde («HUECO S233-revF», `df8a029d`), con su arreglo para la próxima sesión de sync: está
+  en `R9-950`. El mapa de `R9-936` quedó por motor y la puerta recorre `mountedEngines` (salvo sin sesión: la misma
+  S1).
 - Sync, `IntentLog.write` (el mismo lector, por lectura): no mira quién escribe la cola; un `rebase`, `forget` o
   `withdraw` del motor viejo pisa la lista de intenciones del nuevo en la clave compartida
   (`src/lib/sync/intents.ts`). Afecta la durabilidad de las intenciones, no los sellos.
+- Sync, `R9-939` (verificación de la ronda 2; medido y fijado en verde, `98a73dd5`): el borrado anunciado ANTES de
+  mi edición, que sube con FUT + 1. La lápida que `settleIntents` reconstruye lleva FUT + 1, empatada con mi
+  edición; el camino vivo sellaría FUT + 2 (por `recentAcked`). Pide que la edición se escriba y suba entre el
+  anuncio del borrado y su `DELETE`, y que el proceso muera antes de `queueDelete`. P3, la familia de `R9-937`. Si
+  se quiere cerrar (el revisor de sync, sin medir): cuando una edición se une a un borrado anunciado, guardar
+  `deleteSeen` un paso más arriba. Fila «VISTO S233, el borrado anunciado ANTES de mi edicion …»
+  (`__tests__/s231-d2-sondas-sellos.test.ts`).
+- Sync, `R9-939` (Duet D12-F2; por lectura): un anuncio de borrado que no pudo leer la fila hereda el `deleteSeen`
+  de un borrado anterior todavía vivo (retirado con `withdraw`, que no limpia `deleted`, o sin `forget`). Con una
+  copia adelantada Y en medio (`rebase` mueve `before`, no `deleteSeen`) y el proceso muerto antes de que el segundo
+  borrado llegue a la cola, la lápida reconstruida queda por debajo de Y: con la LWW, 8 negadas y el aviso; hoy la
+  nube la ignora. Cuatro condiciones. El camino vivo está bien (`queueDelete` toma el máximo con `newestClockOf`).
+  Cierre propuesto por D12: que ese anuncio deje `deleteSeen` indefinido, y que `withdraw` deje `deleted = false`
+  si no quedan borrados.
+- Sync, `R9-936` (verificación de cierre; medido y fijado en verde, `81b2bcb5`): en el milisegundo en que la hora
+  real iguala a la lápida adelantada, la poda y la nota de `tombstonesAhead` usan `<=`, y el alta sella ESE reloj,
+  no uno por delante; la LWW lo deja pasar (`>=`) y el otro aparato ve un empate. La familia de `R9-937`; una
+  ventana de 1 ms. Fila «VISTO S233 — en el milisegundo en que la hora real iguala a la lapida adelantada …»
+  (`__tests__/s230-r9-126-revB-sondas.test.ts`).
+- Sync, `R9-936` (Duet D12-F3; por lectura): `tombstonesAhead` anota toda lápida adelantada que llega, antes de que
+  decida la LWW, y no la olvida cuando el otro aparato recrea el doc con un reloj menor: la próxima edición mía sale
+  en T + 1. Sella de más, no pierde. Va por cuenta y no cruza un cambio de cuenta. Opcional: borrar la marca al
+  aplicar una copia viva del mismo doc con un reloj menor.
+- Pruebas, `R9-936` y `R9-943` (Duet D12-F5; corrido por D12): las filas de `1a0a3af4` en
+  `s231-d2-sondas-negacion` y `s231-d2-sondas-sellos`, y las de `0f54a059` en `s230-r9-126-negacion`, calculan el
+  sello llamando a `nextUserStamp` directo: prueban la puerta, no que el servicio la use, y pasan con el servicio
+  revertido. El cableado lo cubren las suites `sello-*`. Que pasen por el servicio o que su título lo diga.
+- Sync, `R9-944` (Duet D11-F6; por lectura): con `firestoreFn()` dentro del `try`, una lectura que nunca salió
+  cuenta como gastada; si la negación siguiente ya no tiene lectura, la entrada sigue los 8 reintentos y puede dar
+  un aviso que una lectura habría explicado. Es el costo elegido para cortar el bucle caliente, que era peor.
+- Sync, la puerta de `R9-936` (el revisor de sync; por lectura): en `[chapter].tsx`, `lectio.tsx` y `addCard` el
+  sello se toma antes del `await intend`, así que una lápida adelantada que llegue en esa espera no se ve. Los
+  servicios lo toman dentro del turno.
+- Interfaz y sync, de Duet D9 (`R9-945`; DISEÑO, para el principal): `maxLength={40}` en el nombre de colección
+  corta en silencio un pegado más largo en Android (D9-10; vale para los nombres creados en la hoja, no para los
+  que llegan de otro aparato o de un import); juzgar el tope de resaltados dentro de `updateInTurn`, que ya lee la
+  fila en el paso del versículo, es tocar la cadena de sync; el aviso bajo el editor de la galería todavía juzga
+  contra la copia con la que se abrió (solo el guardado relee); los 11 topes de 120 s de f3 no escalan con
+  `F3_REPS`.

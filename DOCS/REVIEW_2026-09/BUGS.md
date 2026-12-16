@@ -20374,7 +20374,58 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
     a `queueWrite`.
   - **➡️ LANZAMIENTO en la sesión 231 — Decidido por Victor** (AskUserQuestion, 2026-12-15): compuerta antes de
     publicar las reglas (H2). Detalle: `detail/S230-reglas-lww.md` §3 y §8.
-  - **Sesión 233: PENDIENTE (carril C / F).**
+  - **✅ ARREGLADO en la sesión 233** (`23109f50`, la puerta; `0f54a059`, las altas; `2414f110`, el relevo; carril
+    C). Las altas sin fila sellan con `nextUserStamp` (`src/lib/sync/userStamp.ts`): `nextUpdatedAt(max(fila,
+conocido), ahora)`, con la instancia activa (`getSyncEngine`). «Conocido» es `SyncEngine.newestKnownClock`: el
+    máximo entre lo que el motor conoce del doc (`newestClockOf`, sin cambiar su cuerpo), el motor que escribe la
+    cola (como `R9-782`) y las lápidas adelantadas que recibió este motor o cualquier otro montado de la misma cuenta
+    (`mountedEngines`). Las altas: el color en `setHighlightColor`, la nota `vnote:` (se sella en las pantallas
+    `[chapter].tsx` y `lectio.tsx`, no en un servicio) y la tarjeta en `addCard`, que cubre también la que sale por
+    `queueAdds`. `createdAt`, `addedAt` y `dueAt` siguen en el «ahora» real; `addHighlight` no cambia (solo la usa
+    `importHighlights`, sin llamadores). Sin sesión, sin motor o con un doble sin el método, el sello es el de
+    antes. No la usan `queueWrite` / `writeEntity`, restaurar, el bulk push ni lo aparcado (hay fila).
+    - La lápida ajena se anota aparte, en `tombstonesAhead`: al aplicar una lápida el motor borra su marca
+      (`theirsApplied`), y una copia del otro retira los relojes propios (`retireOwn`). Se anota en
+      `applyRemoteChangeNow` (toda lápida entregada con el reloj por delante de «ahora») y en `queueDelete` (la
+      propia adelantada); se poda cuando la hora real la pasa. El mapa es por motor: a nivel de módulo rompió
+      `s212 R9-866` (una lápida «+1 ms» sobrevivía entre filas con el reloj falso).
+    - Filas dadas vuelta: revB S1, la negación «re-crear el doc después de esa lápida» y D2-H5 (en el motor, con la
+      cadena real del resaltado y del apagado). Nuevas: la puerta (con conflicto, `writeEntity` no la usa, sin
+      sesión, sin motor o con reloj no numérico, motor compartido); recrear tras reiniciar, con lápida ajena y con
+      lápida propia; la lápida propia retirada por una copia del otro; el relevo de motores; la nota nueva del lector
+      y de la lectio; la tarjeta y `queueAdds`. Vistas fallar según el informe del carril: las de servicio con el
+      `src/` anterior, las que sellan en el arnés con la puerta neutralizada (24 rojas), las de la puerta y el relevo
+      con una mutación cada una. Dos controles «sin motor» (lector y lectio) caen también con el código viejo, por
+      algo accidental: antes las pantallas usaban `new Date()` y el test falsea `Date.now()`.
+    - **Verificación de cierre: hecha** (en su worktree sobre `2414f110`; filas en `81b2bcb5`). MEDIDO.
+      - Revert por commit: `2414f110`, cae la fila del relevo (revB). `0f54a059`, archivo por archivo: el lector y la
+        lectio, 2 filas cada uno (una es el control del artefacto de `new Date()`); el mazo, la del alta y la de
+        `queueAdds`; `HighlightService` y `SyncEngine`, D2-H5, revB S1 y las de «después de reiniciar».
+        `23109f50` no se revierte solo (crea `userStamp.ts`, que todo lo posterior importa): lo cubren los mutantes.
+      - Mutantes muertos por filas que ya estaban: `newestKnownClock` sin `tombstonesAhead` (7 filas), sin la lápida
+        propia (6), sin recorrer `mountedEngines`, sin `sameAccountWriter`, sin la nota en `applyRemoteChangeNow`
+        (5), sin el `return 0` sin sesión; `nextUserStamp` sin `known` (36) o sin `prev` (22); `finiteOr0` que deja
+        pasar `NaN`; la nota que pisa con un reloj menor; cada servicio de vuelta a `nextUpdatedAt(fila)`; y
+        `queueWrite`, el lote o restaurar usando la puerta (caen sus CONTROL).
+      - Dos VIVÍAN sin ser equivalentes; ahora los matan filas nuevas (`81b2bcb5`), vistas fallar con su mutante:
+        sin la poda en `tombstoneAheadOf` («VERIF S233 — la lápida adelantada se olvida cuando la hora real la
+        pasa») y el relevo sin `other.uid === this.uid` («VERIF S233 — el relevo NO pregunta a un motor montado de
+        OTRA cuenta»).
+      - Equivalentes: la nota sin el filtro `clock <= Date.now()` (solo cambia la memoria que retiene), el relevo
+        sin `!other.disposed` (`dispose()` ya lo saca de `mountedEngines`) y el apply que anota también copias que no
+        son lápidas. La nota en `queueDelete` queda VIVA y equivalente en la práctica (el eco de la lápida propia la
+        anota igual en el apply): queda de cinturón, sin fila.
+      - Por lectura: la puerta solo toma el máximo, así que no sella por encima de algo que no deba; solo la llaman
+        acciones de la persona (también el retag de colecciones y el repaso del quiz).
+    - **Queda (residuo):** entre el arranque en frío y la primera entrega del oyente, la lápida ajena adelantada no
+      se conoce. Sin sesión la puerta da 0: borrar y recrear con la sesión cerrada sobre una lápida propia + 10 min
+      que espera en la cola del dueño sale con «ahora». Si el motor viejo ya se desmontó, su mapa se pierde (queda
+      la nueva entrega del oyente). El relevo «al revés» (la lápida ajena la recibió el motor viejo; el alta, en el
+      nuevo montado sin sesión): medido y fijado en verde, «HUECO S233-revF (la puerta, R9-936)»
+      (`__tests__/s233-d11-dos-motores.test.ts`, `df8a029d`; el arreglo, con el de `R9-950`). El milisegundo igual de
+      `tombstonesAhead` va a `detail/VISTOS-SIN-NUMERO.md` (233). Sin medir: recrear un doc que está en conflicto.
+    - Revisor de sync (Fable, sobre `81b2bcb5`; `_scratch/S233-informes/revisor-fable.md`): «no bloquea»;
+      `tombstonesAhead`, `mountedEngines` y `forwardTarget` (`R9-950`) no se contradicen ni cuentan doble.
 
 - **`R9-937` (S231, revB H2 y Duet D2-H2 / sync, el empate del «+1» — P3) — 🐛 dos aparatos que editan sobre la
   misma copia con el reloj adelantado sellan los dos «reloj + 1»: quedan distintos, sin conflicto.** MEDIDO en jest
@@ -20414,8 +20465,9 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
     - Evidencia de revertir, según el informe del carril (en su worktree, sobre `d8097c61`): sin el arreglo caen 9b
       y 9d (la lápida 600 s por debajo de FUT + 1); 9 y 9c siguen verdes. Restaurado, pasan.
     - **Queda abierto:** `seen` es más ancho que el bug (todo borrado anunciado sella sobre la fila que leyó su
-      anuncio; sin cubrir, un caso raro: dos anuncios del mismo doc en vuelo con una copia en medio). Con dos
-      motores, si `noteIntent` va al motor que escribe la cola, `seen` queda en ese motor y se comporta como antes.
+      anuncio; sin cubrir, un caso raro: dos anuncios del mismo doc en vuelo con una copia en medio; cerrado en
+      `861d0b6c`, abajo). Con dos motores, si `noteIntent` va al motor que escribe la cola, `seen` queda en ese motor
+      y se comporta como antes (desde `72032986`, `queueDelete` lee también el `seen` del motor destino: `R9-950`).
     - **Verificación de cierre: hecha** (carril de verificación, en su worktree sobre `738ed2b6`; filas integradas
       en `6dcef94a` y `86cb2678`). MEDIDO.
       - Revert de `738ed2b6` (solo `src/`): caen 9b y 9d; 9, 9c y revB S9 siguen verdes. Con las filas nuevas caen
@@ -20436,7 +20488,16 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
         escritura: el segundo anuncio lee la copia +10 min, y la lápida del primero sube con FUT + 1 (o FUT + 2 con
         doble toque) y la borra. Es el lado conservador (alguien de este proceso sí vio la copia). Va a
         `detail/VISTOS-SIN-NUMERO.md` (233), con el relevo de motores, que rompe `seen` por otros dos caminos (anterior
-        a la 233; por lectura).
+        a la 233; por lectura). El revisor de sync lo vio como regresión: arreglado en `861d0b6c` (abajo).
+    - **Regresión vista por el revisor de sync (Fable), arreglada en la 233** (`861d0b6c`). `seen` lo ponía
+      cualquier anuncio. Un borrado anunciado (lee C0), llega Nfut, una edición que no escribe se anuncia (lee Nfut):
+      la lápida del primero subía con FUT + 1 y borraba en todos lados una copia que nadie eligió borrar; antes de
+      `738ed2b6` se negaba y Nfut quedaba. Ahora `seen` lo pone solo un anuncio de BORRADO, como `deleteSeen`
+      (`R9-939`): esa lápida sale con el reloj de ahora y se niega, como revB S9. Fila dada vuelta: «S233 — dos
+      anuncios en vuelo, una copia entre medio (solo un borrado pone `seen`)» (`s230-r9-126-revB-sondas`; era «VISTO
+      S233 — …»), vista fallar sin el arreglo; con doble borrado sigue igual (FUT + 2). Medido por el revisor con esa
+      mutación en 57 suites (807 pruebas): solo cambiaba esa fila; 9b, 9d, 9e, «intención NUEVA» y la fila d de
+      `R9-950` siguen verdes. Todos los `queueDelete` de la app anuncian con `true` (las tarjetas no anuncian).
 
 - **`R9-939` (S231, Duet D2-H4 / sync, la lápida que `settleIntents` reconstruye — P3) — 🐛 si el proceso muere
   entre `intend` y la cola, la lápida que `settleIntents` reconstruye al arrancar lleva `intent.at` (la hora del
@@ -20468,7 +20529,7 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
       ese control fallaba 2 de cada 3 corridas.
     - Evidencia de revertir, según el informe del carril (en su worktree, sobre `d8097c61`; solo el parche de
       `src/`): caen las 8 filas nuevas o cambiadas; los dos CONTROL siguen verdes. Restaurado, pasan las 10.
-    - **Queda abierto** (para Victor o el diseño de sync):
+    - **Quedaba abierto** (los dos, cerrados por la ronda 2, abajo):
       - El arranque ya no hace lo mismo que el camino vivo. Si la copia llega después del anuncio y antes de borrar
         la fila, el arranque sella encima (FUT + 1) y el borrado gana; en vivo, `queueDelete` no sella sobre esa
         copia y la lápida se niega. Al arrancar no se puede distinguir (`copied` no va a disco y la fila ya no
@@ -20477,8 +20538,8 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
         edición; si esa edición ya subió con FUT + 1, la lápida reconstruida sale también con FUT + 1 y la nube la
         toma (`>=`). Medido por el carril sembrando el disco, sin fila; en el otro aparato, sin medir. Es de la
         familia de `R9-937`.
-    - **Verificación de cierre: hecha; el empate de la unión (FUT + 1 = mi edición FUT + 1) da una divergencia
-      callada con LWW: en arreglo (carril A, retomado).** MEDIDO (carril de verificación, en su worktree sobre
+    - **Verificación de cierre: hecha; el empate de la unión (FUT + 1 = mi edición FUT + 1) daba una divergencia
+      callada con LWW: cerrado por la ronda 2 (`65bb923c`, abajo).** MEDIDO (carril de verificación, en su worktree sobre
       `738ed2b6`; filas integradas en `6dcef94a`).
       - Revert de `c8248f8e`: caen exactamente las 8 esperadas ((a), (b), (c) y «la copia +10 min llega DESPUES»,
         cada una con las dos reglas); con las filas nuevas, además la de `deletedAt` y las dos del empate.
@@ -20490,8 +20551,47 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
         la nube la toma con las dos reglas; un aparato que ya aplicó «E mio» ignora la lápida con el mismo reloj,
         también tras reiniciar (divergencia callada); el que escribió Nfut (2 y 10 min) queda con el conflicto, y la
         lápida pasa a ser «lo suyo». Con `c8248f8e` revertido y la LWW: ocho negaciones, el aviso, y el doc vuelve en
-        todos lados (convergía, con aviso); con las reglas de hoy ya divergía igual. Sin ✅ hasta que vuelva el
-        carril A.
+        todos lados (convergía, con aviso); con las reglas de hoy ya divergía igual. Lo cierra la ronda 2.
+    - **Ronda 2** (`65bb923c`, carril A retomado). La intención guarda en disco `WriteIntent.deleteSeen`: el reloj de
+      la fila que leyó el último anuncio de un borrado. Lo pone `IntentLog.add` con lo que `noteIntent` ya leía; lo
+      conservan las uniones que no leen nada o que no borran; `rebase` no lo mueve; `parseIntents` lo lee del disco.
+      `settleIntents` sella `nextUpdatedAt(deleteSeen, intent.at)` cuando es un número; si falta (una intención
+      escrita antes del campo), sobre `before`, como en la ronda 1. No `max(before, deleteSeen)`: con `rebase`,
+      `before` ya vale FUT y la copia que llega después del anuncio seguiría tapada (medido por el carril: con `max`
+      fallan las dos filas de «la copia +10 min llega DESPUES»). Cierra el empate de la unión (la lápida sale con
+      FUT + 2, por delante de mi edición FUT + 1) y Duet D11-F2: el arranque sella como el camino vivo cuando la copia
+      llega después del anuncio (`intent.at`, y se niega, como revB S9).
+      - Filas de `s231-d2-sondas-sellos`: «VISTO S233 empate de la union» pasa a «R9-939 (ronda 2), la union: … FUT +
+        2 …»; «R9-939, la copia +10 min llega DESPUES del anuncio …», dada vuelta a propósito (con las reglas de hoy
+        sube por debajo de la copia; con LWW, ocho negadas, el aviso y el doc vuelve); nueva, «R9-939 (ronda 2), la
+        intencion en disco %s» (sin el campo, FUT + 1 sobre `before`; con él, sobre `deleteSeen`). Las otras dos
+        «VISTO S233 empate de la union» (la lápida entregada a mano) quedan: fijan lo que haría un empate si otra
+        puerta lo trae.
+      - Vistas fallar (informe del carril): con solo `settleIntents` revertido, caen las 5 de conducta; con todo
+        `src/`, además las de la forma en disco. La de compatibilidad sin el campo pasa con o sin el arreglo (guarda).
+    - **Ronda 3** (`0778b837`, tras la verificación): un anuncio de borrado que no leyó fila (`deleteSeen` = `null`)
+      sella con la hora del anuncio, como el camino vivo. Antes caía a `before`, y la lápida iba por delante de una
+      copia aplicada después del anuncio y la borraba en la nube, al revés que con `deleteSeen` número. Solo una
+      intención sin el campo cae a `before`. Fila dada vuelta: «R9-939, el anuncio del borrado sin fila y la copia
+      +10 min despues: …» (era «VISTO S233, …»), vista fallar sin el arreglo.
+    - **Verificación de cierre de la ronda 2: hecha** (en su worktree sobre `46ac56ce`; filas en `98a73dd5`). MEDIDO.
+      - Revert por pieza: los dos archivos, caen 15 filas de `s231-d2-sondas-sellos`; solo `SyncEngine.ts`, las 5 de
+        conducta; solo `intents.ts`, las 15 (se suma la forma de la intención en disco).
+      - 13 mutantes. Muertos por filas que ya estaban: `deleteSeen` ignorado, `max(before, deleteSeen)`, `rebase`
+        que lo mueve, una edición unida que lo pisa (`s212-r9-865`), la unión que guarda `prev.before`, la intención
+        nueva de borrado sin el campo, `parseIntents` que no lo lee, `write()` que no lo guarda, sin el `+1`. Tres
+        VIVÍAN: «la unión no conserva el `deleteSeen` anterior» y «un borrado que no pudo leer la fila lo pisa» los
+        mata «R9-939 (S233), la union y despues %s» (`98a73dd5`: FUT + 2 → FUT + 1); «`null` como 0», la fila de
+        `null` (hoy dada vuelta por `0778b837`). Equivalente: `parseIntents` que descarta el `null`.
+      - Por lectura: `deleteSeen` no inventa lápidas; solo mueve el reloj de la que `settleIntent` reconstruye con la
+        fila ausente y un borrado pedido.
+    - Revisor de sync (Fable, sobre `81b2bcb5`): «no bloquea». El arranque nunca sella por encima de lo que sellaría
+      el camino vivo, salvo una intención vieja sin el campo (cae a `before`; una sola vez, al actualizar).
+    - **Queda (`detail/VISTOS-SIN-NUMERO.md`, 233):** el borrado anunciado ANTES de mi edición, que sube con FUT + 1:
+      la lápida reconstruida lleva FUT + 1, empatada con mi edición (el camino vivo sella FUT + 2 por
+      `recentAcked`); P3, la familia de `R9-937`; fila verde «VISTO S233, el borrado anunciado ANTES de mi edicion
+      …» (`98a73dd5`). Y Duet D12-F2: `deleteSeen` heredado cuando el borrado nuevo no pudo leer la fila (por
+      lectura, cuatro condiciones).
 
 - **`R9-940` (S231, Duet D2-H6 / sync, las lápidas en lote — P3) — 🐛 las lápidas en lote salen con el reloj de
   ahora, sin mirar el de la copia que borran.** MEDIDO en jest. Solo el pliegue de notas (`R9-51`) las manda, por
@@ -20543,7 +20643,7 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
       lo que `R9-126` prohíbe (lo restaurado no le gana a una copia más nueva de la nube). El pliegue de arranque no
       tiene este problema: ahí la fila del versículo junta el texto adelantado.
       - **La fila de control del carril F** («CONTROL S233 B — …», `__tests__/s233-sondas-pliegue-restore.test.ts`;
-        en el worktree del carril, `a4709644` y `294a22a9`, sin integrar en `86cb2678`). MEDIDO: en un aparato ya
+        integradas en `ce28bea4` y `46ac56ce`). MEDIDO: en un aparato ya
         plegado, con relojes SANOS (el id viejo − 10 min), el import ya borraba en todos lados «del otro v2», con
         las reglas de hoy y con la LWW, también en el aparato que lo escribió: la lápida con el reloj de ahora le
         gana a una copia de hace 10 min, sin `R9-940`. Con el id viejo + 10 min, `R9-940` la sella en FUT + 1 y da
@@ -20555,7 +20655,9 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
       sus lápidas con `{id, data: {}, deleted: true}` y no usa el `fold.removedClocks` que le devuelve
       `foldVerseNotesInTransaction`. Por esa puerta el sello depende solo de la marca del motor; las filas de
       `queueRestored` usan `telefonoConNfut`, que la tiene, así que el caso «sin marca» por el respaldo no lo cubre
-      ninguna fila. Sin medir ni arreglo propuesto.
+      ninguna fila. Sin medir ni arreglo propuesto. **Sesión 233, después:** las lápidas del restore le ganan a una
+      copia de la nube más nueva que el respaldo y sus filas pierden contra ella (Duet D11-F1): va con `R9-949`, que
+      Victor decidió («que el respaldo gane igual»; próxima sesión de sync).
     - **Verificación de cierre: hecha** (carril de verificación, en su worktree sobre `0a0318aa`; sin filas nuevas
       ni commits). MEDIDO.
       - Revert de `6e43b10d` (solo `src/`, con `git apply -R`; con `git checkout 6e43b10d^ --` de los tres archivos
@@ -20637,6 +20739,14 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
       - La fila del encargo «keepMine SÍ avanza tras volver» no distingue un `down` pegado: con el oyente vivo, el
         eco de keepMine lleva el cursor al mismo «ahora». LIMPIA va con keepTheirs (el cursor al reloj de «lo suyo»,
         130 s; con el `down` pegado se queda en 0 o 60 s).
+    - **Duet D11-F4, arreglado en la 233 sin número** (`54e4b743`, carril G): con `pointRead` y el oyente de la
+      colección caído (`ServerSync.down`), `handleSnapshot` ya no toca `lastError` ni `lastSyncedAt`. La lectura de
+      un doc no dice nada de los demás (la misma razón que el cursor), y Ajustes mostraba «sincronizado hace un
+      momento» sin que bajara nada. Con el oyente vivo sí los toca: solo con `!pointRead`, el error de una negada ya
+      explicada quedaba puesto sin causa (cae `s230 d2`; medido por el carril). Fila «ARREGLADO R9-941 (D2-H1, regla
+      LWW)» de `s231-d2-sondas-negacion`, vista fallar sin el arreglo (`lastError` null, `lastSyncedAt` de ahora).
+      Un push exitoso todavía limpia `lastError` (anterior, sin tocar); hoy `lastError` no se muestra en la interfaz.
+      Era el VISTO de la 233 sobre la entrega de `readDenied` (`detail/VISTOS-SIN-NUMERO.md`, marcado resuelto).
 
 - **`R9-942` (S231, Duet D2-H3 / sync, `settleDenied` antes del corte de `R9-738` — P3) — 🐛 en el camino «marca
   primero» (`R9-738`), la lápida de un borrado hecho mientras la marca espera el disco, negada y marcada, sale de la
@@ -20703,7 +20813,38 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   - **➡️ LANZAMIENTO en la sesión 231 — Decidido por el principal**, por la delegación del diseño técnico de sync
     (CONTINUAR §7) y del lado conservador: compuerta antes de publicar las reglas (H2). Detalle:
     `detail/S230-reglas-lww.md` §8.
-  - **Sesión 233: PENDIENTE (carril C / F).**
+  - **✅ ARREGLADO en la sesión 233** (`23109f50`, la puerta; `1a0a3af4`; carril C). Las ediciones sobre fila sellan
+    con `nextUserStamp` (la puerta de `R9-936`), que con el conflicto pendiente incluye «lo suyo»: el toque y la
+    galería del resaltado, `updateNote`, `updateFavorite` y el repaso de la tarjeta (`srs.ts` no cambia). La puerta
+    se consulta en toda edición con fila, no solo con conflicto: con relojes sanos da «ahora» (`revB S2` y las
+    suites `sello-*` siguieron verdes sin tocarlas).
+    - Filas: las 8 de D2-H7 (con reinicios, keepMine y keepTheirs), dadas vuelta. D2-B1 (c): la fila original no
+      cambia (su sello a mano, W detrás de R en el pasado, no lo da ningún servicio); nueva, su forma alcanzable con
+      «lo suyo» adelantado (W = FUT + 1, negada por otra causa): ya no sale sin aviso, espera en la cola, sube al
+      reintentar, y keepMine o keepTheirs dejan FUT + 2. Nuevas, con conflicto: resaltado (lector y galería), nota,
+      favorito y tarjeta.
+    - Re-medido por el carril: keepMine después, L2 con FUT + 2 (antes FUT + 1); keepTheirs después, R2 con FUT + 2,
+      también con LWW (antes no subía nada). El aparato adelantado levanta un conflicto en vez de ignorar la copia
+      (medido para la recreación, FUT + 2; para la edición de D2-H7, por la misma vía, sin fila propia).
+    - **Verificación de cierre: hecha** (con la de `R9-936`; filas en `81b2bcb5`). MEDIDO. Revert de `1a0a3af4`:
+      caen 5 filas (favorito, tarjeta, resaltado en el lector y en la galería, nota). Cada servicio de vuelta a
+      `nextUpdatedAt(fila)` muere por su fila. Duet D12-F5: las filas de `R9-943` y `R9-936` en
+      `s231-d2-sondas-negacion`, `s231-d2-sondas-sellos` y `s230-r9-126-negacion` llaman a `nextUserStamp` directo:
+      prueban la puerta, no el servicio, y pasan con el servicio revertido; el cableado lo cubren las suites
+      `sello-*` (`detail/VISTOS-SIN-NUMERO.md`, 233).
+    - **La consecuencia** (el carril C; Duet D12-F1): editar con el conflicto a la vista sube por encima de «lo
+      suyo» (FUT + 1): es un keepMine implícito en la nube, con las reglas de hoy y con LWW. La tarjeta sigue
+      mostrando «mío = L» hasta elegir. Al reiniciar sin resolver, el conflicto ya no vuelve (los conflictos viven
+      solo en memoria): R2 se va de los dos aparatos sin que la persona lo elija. Con la LWW, antes volvía con «mío =
+      L2»; con las reglas de hoy ya no volvía. Si antes de reiniciar elige «lo suyo», descarta L2, que la tarjeta
+      nunca le mostró. Por lectura, sin fila del reinicio.
+    - El revisor de sync (Fable, sobre `81b2bcb5`) lo juzgó **aceptable para la 233**: con relojes sanos ya pasaba lo
+      mismo, y el «volvía con mío = L2» solo existía con el reloj adelantado y las reglas sin publicar; lo nuevo es
+      que el otro aparato ya no se queda con R2 para siempre. «No bloquea».
+    - **Pendiente de diseño, sin número nuevo (una sesión de sync):** si R2 puede irse sin que la persona elija.
+      Opciones: (a) dejarlo; (b) guardar los conflictos en disco (y que la tarjeta muestre la edición como «mío»);
+      (c) cerrar la tarjeta al editar, o avisar que la edición reemplaza la del otro aparato. Lo elegido, con una
+      fila que lo fije tras un reinicio.
 
 - **`R9-944` (S231, Duet D2-B2 / sync, `firestoreFn()` fuera del `try` de `readDenied` — P3) — 🐛 si
   `firestoreFn()` lanza en `readDenied`, la promesa que `flush` suelta (`void readDenied().finally()`) se rechaza
@@ -20737,6 +20878,8 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
         cuando lanza `firestoreFn()`, el mock lanza una vez y D2-B2 cae por una segunda lectura en el acto
         (`sueltas: 2`); el bucle con `firestoreFn()` lanzando siempre queda por lectura (la entrada sigue debida y
         el `finally` vuelve a `readDenied` sin espera; el freno del arnés solo cubre `get` y `set`).
+    - Duet D11-F6 (por lectura): una lectura que nunca salió cuenta como gastada; es el costo elegido para cortar el
+      bucle caliente (arriba). Va a `detail/VISTOS-SIN-NUMERO.md` (233).
 
 - **`R9-945` (S231, las reglas nuevas / notas y colecciones, sin tope en la interfaz — P3) — 🐛 la interfaz no
   topa el texto de una nota ni las colecciones de un favorito: con las reglas nuevas, una nota de más de 200 000
@@ -20763,9 +20906,24 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
     `savingRef` de lectio; esas dos, vistas caer acá sin esa línea). **Sin el AVD (queda en `detail/PENDIENTES-EN-VIVO.md`, 232):** el APK debug del AVD libre
     es de 2026-09 (haría falta uno nuevo) y la app guarda archivos de Firebase Auth (sin comprobar si con sesión:
     una nota de 200 000 de prueba podría llegar a producción). Revisión: el principal, línea por línea; Duet D9
-    (revisor independiente) armado al cierre, sin volver. Queda fuera, anotado en
+    (revisor independiente) armado al cierre de la 232; su triaje, abajo (233). Queda fuera, anotado en
     `detail/VISTOS-SIN-NUMERO.md` (232): el pliegue de notas, el import de una copia y el editor de fusión de
     `conflicts.tsx` pueden pasar de los topes (sync).
+  - **Triaje de Duet D9 en la sesión 233** (revisor independiente de D7 y D8, Opus 5.5; triaje y arreglos: un
+    agente Opus): siete ciertos arreglados, uno por commit en la rama de la 233. Conducta: D9-1 (`d28b454b`) el
+    aviso de lectio, cuando ni una oración de una letra cabe (nota por encima del tope o a menos de una cabecera de
+    él), dice que hay que acortar la nota del versículo y a cuánto (`lectio.noteFullForPrayer`, es/en; `capNotice`
+    llena `{{room}}`); D9-2 (`1177c940`) el guardia de la galería relee la fila antes de juzgar, solo para un
+    borrador por encima del tope (con un await en todo guardado caían s214/s215/s216: la copia del otro aparato caía
+    en otro punto del paso); D9-6 (`4ce0c6ed`) `saveNote` responde si guardó y el chip de referencia no cierra ni
+    navega si se negó. Huecos de prueba (mutantes vivos de D9, vistos caer con su fila y solo por ella): D9-3
+    (`e3b2c6af`, L2), D9-4 (`b44c2fa4`, R4, R5, H3, H4), D9-5 (`40a1d478`, S3). D9-8 (`98c5f830`): guarda en el
+    `indexOf` de `f3PendingWrite` (test:rules 268/268). Sin cambio: D9-7 (los emoji cuentan dos unidades, como las
+    reglas), D9-9 (el error era del informe de D8; el código dice U+00A0). Corrido por el agente: solo las suites
+    tocadas y las vecinas, y `tsc`. Lo de DISEÑO (D9-10 `maxLength={40}` en el nombre de colección; juzgar el tope
+    de resaltados dentro de `updateInTurn`, que es cadena de sync; el aviso bajo el editor de la galería, que todavía
+    juzga contra la copia con la que se abrió; el tope de jest de f3 sin escalar con `F3_REPS`): en
+    `detail/VISTOS-SIN-NUMERO.md` (233).
 
 - **`R9-946` (S231, Duet D4-1 / sync, el sello sobre un reloj que no es sano — P3) — 🐛 `nextUpdatedAt` sobre una
   copia con un reloj finito de 1e14 − 1 o más devuelve «ese reloj + 1», que `saneClock` de las reglas nuevas
@@ -20834,6 +20992,120 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   - **➡️ LANZAMIENTO en la sesión 231 — Decidido por el principal**, por la delegación del diseño técnico de sync
     (CONTINUAR §7) y del lado conservador: compuerta antes de publicar las reglas (H2), a decidir con el resultado
     de la auditoría. Detalle: `detail/S230-reglas-lww.md` §8.
+
+- **`R9-948` (S233, el inventario de sellos N1 / sync, la fila que escribe el pliegue de notas — P3) — 🐛 cuando el
+  pliegue de notas (`R9-51`) une textos, la fila `vnote:` que escribe lleva `bumpTo` (ahora) sin mirar el reloj del
+  grupo: con una fila del grupo + 10 min queda por debajo, y se pierde texto en los dos lados, sin aviso.** MEDIDO
+  en jest (antes «N1»: el inventario de sellos lo leyó sobre `d8097c61`; el carril F lo corrió). Sin conflicto, sin
+  `droppedWrites` y sin `lastError`, también con las reglas de hoy.
+  - **Pliegue antes de `start()`** (el orden real del arranque), con las dos reglas: la fila plegada ni se intenta
+    subir; al engancharse llega la copia + 10 min, más nueva que lo que está en cola, y gana. Solo sube la lápida de
+    la nota de id viejo: «la mía» queda en ningún lado.
+  - **Motor ya arrancado:** con la LWW, la nube niega la fila plegada y la copia de la nube la reemplaza aquí; la
+    lápida sube y el texto se pierde igual. Con las reglas de hoy, los dos textos quedan aquí y en la nube, y el otro
+    aparato lo ignora (divergencia).
+  - Precondición angosta: notas de antes de `R9-51` en un aparato y una fila del grupo con el reloj adelantado. Ya
+    estaba en `detail/VISTOS-SIN-NUMERO.md` (231) como «de pasada»; medido, es pérdida.
+  - `src/lib/notes/verseNoteKey.ts` (`mergeVerseNotes`); `__tests__/s233-sondas-pliegue-restore.test.ts` (las cuatro
+    «S233 N1 — …»; las sondas, `ce28bea4`).
+  - **✅ ARREGLADO en la sesión 233** (`ac236574`, `46ac56ce`, carril F; `1fc681fb` y `f5c9c5da`, después).
+    `foldClock` (`verseNoteKey.ts`): cuando el reloj más nuevo del grupo va por delante de `bumpTo`, la fila
+    plegada se sella con `nextUpdatedAt(newest, bumpTo)`; la firma de `nextUpdatedAt` no cambia. El pliegue es una
+    edición hecha aquí y ahora sobre las filas que reemplaza: tiene que quedar por encima de la más nueva.
+    - El import con cuenta queda igual: sus filas ya van por debajo del reloj de la restauración («S233 N2, reglas
+      de hoy», @0). El import SIN cuenta cambia: una `vnote:` del archivo + 10 min lleva la fila plegada a FUT + 1 en
+      vez de «ahora» («S233 N2, SIN cuenta», `46ac56ce`).
+    - Filas: las cuatro «S233 N1 — …» y «S233 N2, SIN cuenta», vistas fallar con el archivo anterior (caen las 5).
+      En `s231-d2-sondas-sellos`, la «DE PASADA» pasó a «S233 N1: … sale con FUT + 1», y dos filas de `R9-940` del
+      pliegue real siguen el reloj nuevo.
+    - `1fc681fb`: un reloj fuera del rango de `Date` (un archivo editado a mano con `updatedAt` «9999999999999999»)
+      no cuenta. Con `ac236574`, `millisToIso` lanzaba `RangeError` y `importBackup` entero rechazaba (antes
+      terminaba); lo vio la verificación. Fila «R9-948, el import SIN cuenta con una nota de reloj fuera del rango de
+      Date …», dada vuelta y vista fallar sin el arreglo.
+    - `f5c9c5da` (Duet D12-F4): la fila más nueva del grupo se busca en milisegundos, no por el texto de
+      `updatedAt`. Un archivo con otra zona horaria («08:00-05:00» = 13:00 Z) es más nuevo que «12:00 Z» con un texto
+      menor, y el pliegue se sellaba por debajo de él. Fila «R9-948 (S233): el reloj de una fila con otra zona
+      horaria cuenta por su hora, no por su texto …», vista fallar sin el arreglo.
+    - Costo aceptado (S230 §3): la fila queda a 1 ms de la copia que reemplaza y levanta un conflicto «mío / suyo»
+      en el otro aparato, y en este cuando el pliegue corre antes de `start()`. Ruidoso, no pierde nada. Sin medir
+      qué cierra ese conflicto en este aparato.
+    - **Verificación de cierre: hecha** (en su worktree sobre `46ac56ce`; filas en `8e68fe01`). MEDIDO. Revert de
+      `ac236574` (el archivo del padre): cae «S233 N2, SIN cuenta», entre otras. 8 mutantes; muertos: `foldClock`
+      siempre `bumpTo`, sin el `+1`, número en vez de ISO, sin la guarda de `bumpTo` null, un re-key que pasa por
+      `foldClock` (`notesVerseKeyR951`) y `foldClock` sobre la fila más vieja. VIVÍA `>=` en vez de `>` (cambia el
+      import con cuenta, donde la fila más nueva lleva exactamente `bumpTo`): lo mata «R9-948 (S233): la fila mas
+      nueva con el reloj IGUAL a `bumpTo` …» (`8e68fe01`). Equivalente: `nextUpdatedAt` sobre `Date.now()` en vez de
+      `bumpTo` (todo llamador pasa «ahora» o el `top` del restore). Por lectura: en el import sin cuenta solo pasa
+      por + 1 un reloj que el grupo ya tenía.
+    - Revisor de sync (Fable): `foldClock` con reloj igual a `bumpTo` no empata con nada en la nube. Los topes del
+      pliegue (una nota unida de más de 200 000) siguen atados a la auditoría (`detail/VISTOS-SIN-NUMERO.md`, 232).
+
+- **`R9-949` (S233, el inventario de sellos N3 y Duet D11-F1 / sync y respaldo, restaurar con cuenta ante la nube
+  adelantada — P3) — 🐛 con la regla LWW, restaurar un respaldo con cuenta ante una copia de la nube con el reloj
+  adelantado pierde el doc sin aviso: la nube niega lo restaurado, la copia de la nube lo reemplaza aquí, e
+  `importBackup` dice éxito.** MEDIDO en jest (antes «N3»; el carril F, solo notas). Con cuenta, `restoreClocks`
+  re-sella toda fila restaurada por debajo de `top = max(Date.now(), lastRestoreTop + 1)` (la opción B de
+  `R9-126`, «el respaldo gana») sin mirar ninguna copia de la nube (S230 §3). La entrada negada sale de la cola sin
+  aviso: `droppedWrites` y `lastError` quedan en 0 y null.
+  - **Con las reglas de hoy:** lo restaurado sube y el otro aparato (+ 10 min) lo ignora (divergencia). Con la LWW
+    pasa a pérdida callada. Con la nube sana (− 1 h), el restore gana aquí, en la nube y en el otro aparato (el
+    CONTROL).
+  - N2, la misma familia: la fila plegada dentro del import (con el reloj de la restauración) se niega y sale sin
+    aviso; la lápida del id viejo sube. Favoritos, subrayados y el mazo pasan por el mismo `queueRestored`: por
+    lectura, sin medir.
+  - **Duet D11-F1** (sobre una fila medida; la pérdida de texto, por lectura): dentro de una misma restauración, las
+    lápidas del pliegue (selladas por `batchEntity` sobre `newestClockOf`, `R9-940`, y desde `72032986` también
+    sobre el motor destino) le ganan a una copia de la nube más nueva que el respaldo, que el respaldo nunca leyó, y
+    las filas del mismo respaldo pierden contra esa copia: incoherente. El sello de esas lápidas depende además de
+    estado incidental del motor (sin marca, sin arrancar o sin sesión sale «ahora»; `BackupService` manda
+    `data: {}` e ignora `fold.removedClocks`). Duet D12 lo leyó igual: «o gana todo el respaldo o nada de él».
+  - Es el residuo de `R9-126` que esta lista ya dejaba abierto (la pieza (2), el reloj del otro aparato adelantado
+    más de 30 s); lo nuevo es que con la LWW pasa de divergencia a pérdida sin aviso.
+  - `src/services/BackupService.ts` (`restoreClocks`, `nextRestoreClocks`, `restoredSyncWrites`);
+    `src/lib/sync/SyncEngine.ts` (`queueRestored`, `batchEntity`). Filas verdes que lo fijan: «HUECO S233 N3, reglas
+    LWW», «HUECO S233 N3, reglas de hoy», «CONTROL S233 N3» y «HUECO S233 N2, reglas LWW»
+    (`__tests__/s233-sondas-pliegue-restore.test.ts`, `ce28bea4`).
+  - **➡️ LANZAMIENTO en la sesión 233 — Decidido por Victor** (AskUserQuestion, 2026-12-16): «Que el respaldo gane
+    igual». Sellar lo restaurado por encima de lo que el motor conoce del doc. Es un cambio de política (contradice
+    «una copia restaurada no se re-sella», de `timeUtils.ts` y S230 §3), no un arreglo angosto: va a la próxima
+    sesión de sync. Compuerta H2 hasta entonces (`detail/LANZAMIENTO.md`; `detail/S230-reglas-lww.md` §5). Las
+    otras opciones del carril F: aceptar que pierde y avisar (hoy no hay de dónde colgar el aviso) o dejarlo como
+    compuerta H2 con la familia `R9-126`.
+  - Revisor de sync (Fable): `queueRestored` arma las lápidas antes de `hydrateQueue`; sin sesión y con la cola sin
+    leer, `newestClockOf` ve solo `w.data` (`{}`) y la lápida sale con «ahora», como antes de `R9-940`. Es el lado
+    conservador: nunca sella de más; si la cuenta cambió, el turno lanza y no se encola nada. Opcional: armarlas
+    dentro del turno, después de `hydrateQueue`; mejor junto con este número.
+
+- **`R9-950` (S233, Duet D11-F3 / sync, dos motores montados: la lápida hecha en el motor viejo — P3) — 🐛 con dos
+  árboles montados (`R9-761`), un borrado hecho en el motor viejo salía por debajo de mi edición + 10 min subida
+  desde el nuevo: con la LWW, la nube lo negaba 8 veces, la edición volvía y quedaba el aviso.** MEDIDO en jest
+  (la sonda D11-b de Duet; aquí, `__tests__/s233-d11-dos-motores.test.ts`, `b95370e3`). Lo escrito en el viejo va a
+  la cola del nuevo tal cual (`forwardWrites`), y las marcas de lo que subió y la intención del borrado viven en el
+  nuevo; `queueDelete` y `batchEntity` sellaban solo con el motor que llama. **Anterior a la 233:** con el
+  `src/lib/sync` de `d8097c61` fallan las mismas 5 filas. Alcance: la mayoría de los llamadores pasan `lastKnown`;
+  `clearHighlight` (`[chapter].tsx`) no siempre. P3 bajo: pide los dos árboles montados a la vez (`R9-781`, nunca
+  medido en el aparato).
+  - **✅ ARREGLADO en la sesión 233** (`72032986`, carril G), como `resolveConflict` (`R9-782`): `forwardTarget()` (la
+    regla de reenvío de `forwardWrites`, sacada a un método) y el sello toma también lo que conoce ese motor:
+    `newestClockOf` en `batchEntity`; `newestClockOf` más `seen` (`deleteClockOf`) en `queueDelete`. Sin otro motor,
+    igual que antes. No reusa `newestKnownClock` (`R9-936`): da 0 sin sesión, que es el caso del viejo desmontado,
+    y no incluye `seen` ni `lastKnown`.
+    - Filas a a e de `s233-d11-dos-motores` (fallaban 5 de 6; el CONTROL, el mismo borrado en el nuevo, ya daba
+      FUT + 1): la d mata el mutante sin el `seen` del destino; la e, el de `batchEntity` sin el motor destino. La c
+      es la S2 del lector de dos motores (`detail/VISTOS-SIN-NUMERO.md`, 233). Duet D12, con el arreglo revertido:
+      caen las 5.
+  - **Queda, medido y sin arreglo: el relevo al revés** (la S1 del lector). El saber del doc está en el motor viejo
+    (con sesión) y la escritura se pide al nuevo, montado sin sesión, que no reenvía a nadie. La lápida sale con la
+    hora de ahora (599 986 ms bajo FUT) y, al arrancar el nuevo, el doc borrado vuelve sin `set`, sin aviso y sin
+    error; el alta por `nextUserStamp` (`R9-936`) sale con «ahora», por debajo de la lápida ajena. Filas verdes
+    «HUECO S233-revF (lapida, lector S1)» y «HUECO S233-revF (la puerta, R9-936)» (`df8a029d`, el revisor de sync).
+    La lápida es anterior a la 233. Por lectura, además: `queueDelete` anota `tombstonesAhead` en el motor que
+    llama, no en el destino (con el viejo desmontado no se anota). Un solo arreglo para los dos, en la próxima
+    sesión de sync (el revisor): con `uid` nulo, preguntar a los motores montados de la cuenta de la tienda
+    (`storeOwner`). P3 bajo, por lo mismo que arriba.
+  - Revisor de sync (Fable): «no bloquea»; `forwardTarget`, `tombstonesAhead` y `mountedEngines` no se contradicen
+    ni cuentan doble (máximos sobre el mismo motor destino).
+
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,
   que nunca se numeró ni se decidió. `adapters/highlights.ts:77-92` hace `catch → return null`,
