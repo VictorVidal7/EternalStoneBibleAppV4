@@ -1519,25 +1519,26 @@ describe('VERIFICACION S233 — R9-948: `foldClock` en el borde y fuera del rang
     expect(merged?.row.updatedAt).toBe(top);
   });
 
-  // VISTO S233 (por lectura, medido): `foldClock` sobre un reloj fuera del
-  // rango de `Date`. El import SIN cuenta deja las filas con el reloj del
-  // archivo, y `coerceNoteRow` toma cualquier texto como `updatedAt`. Una nota
-  // con «9999999999999999» (no es ISO: `toMillis` lo lee como numero, 1e16,
+  // R9-948 (S233, verificacion): `foldClock` sobre un reloj fuera del rango
+  // de `Date`. El import SIN cuenta deja las filas con el reloj del archivo,
+  // y `coerceNoteRow` toma cualquier texto como `updatedAt`. Una nota con
+  // «9999999999999999» (no es ISO: `toMillis` lo lee como numero, 1e16,
   // pasado el maximo de `Date`, 8,64e15) y otra nota del mismo versiculo con
-  // otro texto: `foldClock` le suma 1 y `millisToIso` lanza `RangeError`, y
-  // `importBackup` entero RECHAZA. Antes de R9-948 el pliegue llevaba
-  // `bumpTo` («ahora») y el import terminaba. Pide un archivo que la app no
-  // escribe (exporta los relojes ISO de la tabla): uno editado a mano o roto.
-  it('VISTO S233, el import SIN cuenta con una nota de reloj fuera del rango de Date («9999999999999999») y otro texto en el versiculo: `mergeVerseNotes` lanza `RangeError` y el import entero rechaza', async () => {
-    expect(() =>
-      mergeVerseNotes(
-        [
-          fila(VNOTE, 'del otro', '9999999999999999'),
-          fila('nota-vieja', 'la mia', '2026-12-16T11:59:59.999Z'),
-        ],
-        new Date().toISOString(),
-      ),
-    ).toThrow(RangeError);
+  // otro texto: con la primera version de `foldClock`, `millisToIso` lanzaba
+  // `RangeError` y `importBackup` entero RECHAZABA (antes de R9-948 el
+  // pliegue llevaba `bumpTo` y el import terminaba). Ahora un reloj asi no
+  // cuenta: la fila plegada lleva `bumpTo` y el import termina. Pide un
+  // archivo que la app no escribe: uno editado a mano o roto.
+  it('R9-948, el import SIN cuenta con una nota de reloj fuera del rango de Date («9999999999999999») y otro texto en el versiculo: el pliegue lleva `bumpTo` y el import termina', async () => {
+    const ahora = new Date().toISOString();
+    const plegada = mergeVerseNotes(
+      [
+        fila(VNOTE, 'del otro', '9999999999999999'),
+        fila('nota-vieja', 'la mia', '2026-12-16T11:59:59.999Z'),
+      ],
+      ahora,
+    );
+    expect(plegada?.row.updatedAt).toBe(ahora);
     await AsyncStorage.setItem(NOTES_VERSE_KEY_FLAG, '1');
     const T = Date.now();
     setSyncEngine(null);
@@ -1547,6 +1548,10 @@ describe('VERIFICACION S233 — R9-948: `foldClock` en el borde y fuera del rang
     ]);
     (archivo.bible.notes as Array<{updatedAt: string}>)[0].updatedAt =
       '9999999999999999';
-    await expect(importBackup(archivo)).rejects.toThrow(RangeError);
+    expect(await importBackup(archivo)).toEqual(EXITO);
+    const filas = sqlite.raw
+      .prepare('SELECT id, note FROM notes ORDER BY id')
+      .all();
+    expect(filas).toEqual([{id: VNOTE, note: expect.any(String)}]);
   });
 });

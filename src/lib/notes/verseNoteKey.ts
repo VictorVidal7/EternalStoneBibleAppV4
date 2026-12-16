@@ -113,10 +113,16 @@ export function mergeNoteTexts(
  * the rows keep the file's clocks and `bumpTo` is «now»: a row of the file
  * whose clock ran ahead takes the fold past it, as at start.
  */
+/** The largest time a `Date` holds (ECMAScript: ±8.64e15 ms). */
+const MAX_DATE_MS = 8.64e15;
+
 function foldClock(newest: string, bumpTo: string): string {
   const newestMs = toMillis(newest);
   const bumpMs = toMillis(bumpTo);
-  return newestMs > bumpMs
+  // A clock past what `Date` holds (a file edited by hand: «9999999999999999»
+  // reads as 1e16) has no ISO form, and would throw in `millisToIso`: the
+  // whole import failed. Such a clock is not a real one: `bumpTo`, as before.
+  return newestMs > bumpMs && newestMs < MAX_DATE_MS
     ? millisToIso(nextUpdatedAt(newestMs, bumpMs))
     : bumpTo;
 }
