@@ -140,7 +140,10 @@ async function play(env: RulesTestEnvironment, scene: Scene): Promise<Run> {
     new Promise((resolve, reject) => {
       const done = (): void => {
         clearTimeout(timer);
-        waiters.splice(waiters.indexOf(check), 1);
+        // Duet D9-8: if `done` ever ran twice, `indexOf` would give -1 and
+        // `splice(-1, 1)` would drop the LAST waiter (another wait).
+        const at = waiters.indexOf(check);
+        if (at >= 0) waiters.splice(at, 1);
       };
       const check = (): void => {
         if (what()) {
