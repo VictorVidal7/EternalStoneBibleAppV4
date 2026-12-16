@@ -126,6 +126,8 @@ jest.mock('@lib/database', () => {
 });
 
 import bibleDB from '@lib/database';
+import {setSyncEngine} from '../src/lib/sync/instance';
+import type {SyncEngine} from '../src/lib/sync/SyncEngine';
 import LectioScreen from '../app/features/lectio';
 import {translations} from '../src/i18n/translations';
 
@@ -290,6 +292,43 @@ describe('R9-126 (S230) — la oración de la lectio, sumada a una nota que ya e
   it('control — sobre una copia con el reloj viejo: «ahora» en la fila y en lo encolado', async () => {
     await llegaLaCopia(VIEJO);
 
+    (await prayAndFinish()).unmount();
+
+    expect(relojDeLaFila()).toBe(iso(AHORA));
+    expect(relojesEncolados()).toEqual([AHORA]);
+  });
+});
+
+/** R9-936 (S233) — un motor que conoce del doc `ID` el reloj `reloj` (la
+ *  lapida de la nota que la persona borro, con el reloj adelantado). */
+function motorQueConoce(reloj: number): void {
+  setSyncEngine({
+    newestKnownClock: (collection: string, id: string) =>
+      collection === 'notes' && id === ID ? reloj : 0,
+  } as unknown as SyncEngine);
+}
+
+describe('R9-936 (S233) — la oración de la lectio crea una nota NUEVA (`vnote:`) sobre una lapida que el motor conoce', () => {
+  let reloj: jest.SpyInstance;
+  beforeEach(() => {
+    reloj = jest.spyOn(Date, 'now').mockImplementation(() => AHORA);
+  });
+  afterEach(() => {
+    reloj.mockRestore();
+    setSyncEngine(null);
+  });
+
+  it('la lapida lleva el reloj +10 min + 1: la fila y lo encolado van un paso por delante de ella', async () => {
+    motorQueConoce(ADELANTADO + 1);
+
+    (await prayAndFinish()).unmount();
+
+    expect(notes()[0].note).toContain(PRAYER);
+    expect(relojDeLaFila()).toBe(iso(ADELANTADO + 2));
+    expect(relojesEncolados()).toEqual([ADELANTADO + 2]);
+  });
+
+  it('control — sin motor: «ahora», como antes', async () => {
     (await prayAndFinish()).unmount();
 
     expect(relojDeLaFila()).toBe(iso(AHORA));

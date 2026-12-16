@@ -1109,6 +1109,21 @@ export class SyncEngine {
    */
   private theirsApplied = new Map<string, number>();
   /**
+   * R9-936 (S233) — per account and doc (`${uid}\u0000${suppressKey}`), the
+   * clock of a tombstone delivered here with its clock ahead of this
+   * device's (the other device's, or this one's own, sealed over a copy
+   * ahead): for `newestKnownClock`, the stamp of a doc of natural key the
+   * user re-creates. Nothing else holds it: applying a tombstone drops the
+   * doc's mark (`theirsApplied`, which is about the local copy and feeds
+   * the 30 s window and `over`), the stores delete the row, and a copy of
+   * the other device retires this device's own clocks (`retireOwn`). Kept
+   * apart from those for that reason. In memory: the listener's floor is
+   * at «now» at most, so each attach delivers such a tombstone again (until
+   * then, after a start, it is not known). Dropped once the real time
+   * passes it (`nextUpdatedAt` gives «now» then anyway).
+   */
+  private tombstonesAhead = new Map<string, number>();
+  /**
    * R9-810 — per `suppressKey`, the clock of the copy of the other device
    * this SESSION knows to be in the local store: one it applied by LWW, or
    * one whose mark (`theirsApplied`) a delivery of the doc found the local
@@ -2124,19 +2139,15 @@ export class SyncEngine {
     const uid = this.uid ?? this.storeOwner ?? null;
     const seen =
       uid !== null ? this.intents.get(uid, collection, id)?.seen : undefined;
-    this.enqueue(
-      collection,
-      id,
-      tombstoneEntity(
-        lastKnownData,
-        nextUpdatedAt(
-          Math.max(
-            this.newestClockOf(collection, id, lastKnownData),
-            seen ?? 0,
-          ),
-        ),
-      ),
+    const stamp = nextUpdatedAt(
+      Math.max(this.newestClockOf(collection, id, lastKnownData), seen ?? 0),
     );
+    // R9-936 (S233) — a tombstone of this device's ahead of its clock is
+    // kept apart too (see `tombstonesAhead`): its echo does not reach the
+    // apply, a copy of the other device retires its acked clock
+    // (`retireOwn`), and the doc in conflict forgets its own stamps.
+    this.noteTombstoneAhead(collection, id, {updatedAt: stamp});
+    this.enqueue(collection, id, tombstoneEntity(lastKnownData, stamp));
   }
 
   /**
@@ -2229,6 +2240,8 @@ export class SyncEngine {
    * alone, the edit was older than that copy: the other device ignored it,
    * and with LWW in the rules the server denied it.
    *
+   * And a tombstone delivered or made here with its clock ahead
+   * (`tombstonesAhead`), which `newestClockOf` does not hold.
    * Also the newer engine that writes the queue, with this session (R9-782,
    * as `resolveConflict`): an edit made through this one goes to its queue.
    * With no session, 0: the stamp of before, over the row (no conflict waits
@@ -2243,8 +2256,39 @@ export class SyncEngine {
     const shared = this.sameAccountWriter(this.uid);
     return Math.max(
       this.newestClockOf(collection, id),
+      this.tombstoneAheadOf(collection, id),
       shared?.newestClockOf(collection, id) ?? 0,
+      shared?.tombstoneAheadOf(collection, id) ?? 0,
     );
+  }
+
+  /** R9-936 (S233) — see `tombstonesAhead`. */
+  private noteTombstoneAhead(
+    collection: string,
+    id: string,
+    data: Record<string, unknown>,
+  ): void {
+    if (this.uid === null) return;
+    const clock = updatedAtOf(data);
+    if (!Number.isFinite(clock) || clock <= Date.now()) return;
+    const key = `${this.uid}\u0000${suppressKey(collection, id)}`;
+    if (clock > (this.tombstonesAhead.get(key) ?? 0)) {
+      this.tombstonesAhead.set(key, clock);
+    }
+  }
+
+  /** R9-936 (S233) — the clock of the doc's tombstone ahead, for the
+   *  session's account; 0 when none, or once the real time passed it. */
+  private tombstoneAheadOf(collection: string, id: string): number {
+    if (this.uid === null) return 0;
+    const key = `${this.uid}\u0000${suppressKey(collection, id)}`;
+    const clock = this.tombstonesAhead.get(key);
+    if (clock === undefined) return 0;
+    if (clock <= Date.now()) {
+      this.tombstonesAhead.delete(key);
+      return 0;
+    }
+    return clock;
   }
 
   /**
@@ -5182,6 +5226,8 @@ export class SyncEngine {
     // and after a `stop()` both would happen in the next account's session:
     // the conflict would be theirs to see and to resolve into their cloud.
     if (!isCurrent()) return false;
+    // R9-936 (S233) — see `tombstonesAhead`.
+    if (data && deleted) this.noteTombstoneAhead(adapter.collection, id, data);
     // R9-738 — the user deleted the doc while its mark went to disk (see
     // below), and that delete already went up: the cloud holds it, over the
     // copy. Applied, the copy came back on this phone only. With the

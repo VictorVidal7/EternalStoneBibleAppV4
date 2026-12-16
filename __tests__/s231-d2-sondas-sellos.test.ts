@@ -666,6 +666,7 @@ import {HighlightColor, type Highlight} from '../src/lib/highlights';
 import {buildHighlightRemotePayload} from '../src/lib/sync/adapters/highlights';
 import {pushNotesFold} from '../src/lib/sync/adapters/notes';
 import {setSyncEngine} from '../src/lib/sync/instance';
+import {nextUserStamp} from '../src/lib/sync/userStamp';
 
 /** S230 (carril E2) — los motores que arrancaron en la fila: `afterEach`
  *  los para antes de soltar el freno (ver `mockFrenar`). */
@@ -1309,11 +1310,14 @@ type Relojes = {T: number; FUT: number};
  *  verdad, su cursor esta en su «ahora» (el piso del oyente: 5 min menos) y
  *  escribio `Nfut` con su reloj (`FUT`); la nube lo tomo. Despues recibe,
  *  una por una, las `entregas` que ESTE aparato dejo en la nube (`T` es la
- *  hora de verdad). Devuelve lo que tiene tras cada una, y tras reiniciar. */
+ *  hora de verdad). Devuelve lo que tiene tras cada una, y tras reiniciar.
+ *  `conConflicto` (S233): un conflicto tras una entrega no corta la fila;
+ *  se devuelven los que quedan a la vista, tras cada una y tras reiniciar. */
 async function elOtroAparato(
   uid: string,
   skew: number,
   entregas: (t: Relojes) => Data[],
+  conConflicto = false,
 ) {
   const spy = jest
     .spyOn(Date, 'now')
@@ -1327,13 +1331,15 @@ async function elOtroAparato(
     expect(ver(coll(uid).__cloud('doc'))).toBe('Nfut');
     expect(tel.engine.__getQueueForTests()).toEqual([]);
     const locales: Array<string | null> = [];
+    const conflictos: string[][] = [];
     const pasos: unknown[] = [];
     for (const d of entregas({T, FUT})) {
       otro(uid, 'doc', d);
       await settle(30);
       const f = foto(tel.engine, tel, uid, 'doc', T);
       expect(f.cola).toEqual([]);
-      expect(f.conflictos).toEqual([]);
+      if (!conConflicto) expect(f.conflictos).toEqual([]);
+      conflictos.push(f.conflictos);
       locales.push(f.local);
       pasos.push({
         llega: ver(d),
@@ -1346,7 +1352,13 @@ async function elOtroAparato(
     const fin = foto(otra, tel, uid, 'doc', T);
     otra.stop();
     out(`el otro aparato ${uid}`, {pasos, trasReiniciar: fin.local});
-    return {locales, trasReiniciar: fin.local, nube: fin.nube};
+    return {
+      locales,
+      conflictos,
+      trasReiniciar: fin.local,
+      conflictosTrasReiniciar: fin.conflictos,
+      nube: fin.nube,
+    };
   } finally {
     spy.mockRestore();
   }
@@ -1400,20 +1412,43 @@ describe('el OTRO aparato (reloj adelantado) recibe lo que este dejo en la nube 
     },
   );
 
-  // Lo que SI muerde con las reglas de hoy, antes y despues de la 230: una
-  // copia viva con el reloj de ahora sobre su copia en FUT. Es D2-H7 (la
-  // edicion hecha con el conflicto a la vista) y es D2-H5 cuando el otro
-  // aparato estaba apagado durante el borrado: la nube guarda solo el
-  // ultimo estado, y la lapida FUT + 1 ya no esta para llegarle.
+  // Era HUECO D2-H7 / D2-H5 (apagado durante el borrado): le llegaba solo
+  // una copia viva con el reloj de ahora sobre su copia en FUT, la ignoraba
+  // y quedaban distintos (la nube guarda solo el ultimo estado, y la lapida
+  // FUT + 1 ya no esta para llegarle). R9-936 (S233): la re-creacion se
+  // sella sobre el reloj mas nuevo que este aparato conoce del doc
+  // (`nextUserStamp`; aqui un motor que conoce MI lapida FUT + 1, la de la
+  // fila de abajo): llega con FUT + 2, a 2 ms de SU copia `Nfut`, que es
+  // una edicion suya: dentro de la ventana de 30 s, conflicto «mio = Nfut /
+  // suyo = otra vez» (la consecuencia aceptada del sello, doc §3: ruidoso,
+  // no pierde nada). Ya no la ignora en silencio; sigue tambien tras
+  // reiniciar, hasta que la persona elija. Lo mismo, por la misma via, la
+  // edicion de D2-H7 (R9-943: FUT + 1 sobre su R2).
   it.each(SKEWS)(
-    'HUECO D2-H7 / D2-H5 (apagado durante el borrado): solo le llega una copia viva con el reloj de ahora: la ignora, y quedan distintos — adelanto de %s',
+    'D2-H5 (apagado durante el borrado), R9-936: solo le llega la re-creacion, sellada sobre mi lapida (FUT + 2): ya no la ignora; conflicto «mio = Nfut / suyo = otra vez», tambien tras reiniciar — adelanto de %s',
     async (_s, skew) => {
       mockRuleLww = false;
-      const r = await elOtroAparato(`u-otro-viva-${skew}`, skew, t => [
-        copia('otra vez', t.T + 1000),
-      ]);
-      expect(r.locales).toEqual(['Nfut']);
-      expect(r).toMatchObject({trasReiniciar: 'Nfut', nube: 'otra vez'});
+      const r = await elOtroAparato(
+        `u-otro-viva-${skew}`,
+        skew,
+        t => {
+          setSyncEngine({
+            newestKnownClock: () => t.FUT + 1,
+          } as unknown as SyncEngine);
+          const sello = nextUserStamp('test', 'doc', null, t.T + 1000);
+          setSyncEngine(null);
+          expect(sello).toBe(t.FUT + 2);
+          return [copia('otra vez', sello)];
+        },
+        true,
+      );
+      expect(r).toMatchObject({
+        locales: ['Nfut'],
+        conflictos: [['doc: mio=Nfut suyo=otra vez']],
+        trasReiniciar: 'Nfut',
+        conflictosTrasReiniciar: ['doc: mio=Nfut suyo=otra vez'],
+        nube: 'otra vez',
+      });
     },
   );
 });
@@ -1446,7 +1481,10 @@ describe('el OTRO aparato (reloj adelantado) recibe lo que este dejo en la nube 
 // (`newestClockOf` ya junta `recentAcked` y `theirsApplied`: cubre tambien
 // la lapida ajena, mientras el motor la recuerde).
 describe('D2-H5 — re-crear un doc de clave natural tras borrarlo sobre una copia +10 min (la lapida PROPIA lleva FUT + 1)', () => {
-  it('reglas de hoy: la re-creacion sube con el reloj de ahora, sobre mi lapida FUT + 1; aqui y en la nube queda lo re-creado, tambien tras reiniciar', async () => {
+  // R9-936 (S233) — la re-creacion se sella sobre mi lapida, que el motor
+  // conoce (`nextUserStamp`): FUT + 2. Antes salia con el reloj de ahora y
+  // el reloj de la nube RETROCEDIA (de FUT + 1 a «ahora»).
+  it('reglas de hoy: la re-creacion sube sellada sobre mi lapida FUT + 1 (R9-936: FUT + 2); aqui y en la nube queda lo re-creado, tambien tras reiniciar', async () => {
     mockRuleLww = false;
     const r = await telefonoConNfut('u-h5-hoy');
     const last = r.localStore.get('doc');
@@ -1454,7 +1492,11 @@ describe('D2-H5 — re-crear un doc de clave natural tras borrarlo sobre una cop
     r.engine.queueDelete('test', 'doc', last);
     await settle(30);
     expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
-    editar(r.engine, r, 'doc', copia('otra vez', nextUpdatedAt(null)));
+    setSyncEngine(r.engine);
+    const sello = nextUserStamp('test', 'doc', null);
+    setSyncEngine(null);
+    expect(sello).toBe(r.FUT + 2);
+    editar(r.engine, r, 'doc', copia('otra vez', sello));
     await settle(30);
     const esperado = {
       local: 'otra vez',
@@ -1465,8 +1507,7 @@ describe('D2-H5 — re-crear un doc de clave natural tras borrarlo sobre una cop
       lastError: null,
     };
     expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
-    // El reloj de la nube RETROCEDIO: de FUT + 1 a «ahora».
-    expect(reloj(coll(r.uid).__cloud('doc'))).toBeLessThanOrEqual(Date.now());
+    expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 2);
     const otra = await reiniciar(r);
     expect(foto(otra, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
     otra.stop();
@@ -1646,62 +1687,52 @@ async function lectorConResaltados(uid: string) {
 describe('D2-H5 — la cadena real: el lector quita (✕) un resaltado que llego con el reloj +10 min y vuelve a pintar el versiculo', () => {
   afterEach(() => setSyncEngine(null));
 
-  // HUECO D2-H5, con el servicio real (`clearHighlight` y despues
-  // `setHighlightColor`, que sin fila sella `Date.now()`):
-  // - reglas de hoy: el resaltado queda aqui y en la nube, con el reloj de
-  //   ahora (por debajo de mi lapida FUT + 1, que la nube ya no tiene); cola
-  //   vacia; sin aviso.
-  // - reglas LWW: negado contra mi propia lapida: ocho intentos y el aviso;
-  //   el versiculo que la persona pinto queda SIN resaltado; la nube, con la
-  //   lapida. Se cura solo cuando la hora de verdad pasa FUT + 1.
-  it.each(REGLAS)('HUECO D2-H5 — %s', async (_n, lww) => {
-    mockRuleLww = lww;
-    const r = await lectorConResaltados(`u-h5-real-${lww}`);
-    collH(r.uid).__fire([
-      {
-        type: 'modified',
-        doc: {
-          id: VERSO,
-          exists: true,
-          data: () => resaltadoRemoto(HighlightColor.YELLOW, r.FUT),
+  // Era HUECO D2-H5, con el servicio real (`clearHighlight` y despues
+  // `setHighlightColor`, que sin fila sellaba `Date.now()`): con las reglas
+  // de hoy quedaba con el reloj de ahora, por debajo de mi lapida FUT + 1;
+  // con LWW, negado contra mi propia lapida: ocho intentos, el aviso, y el
+  // versiculo que la persona pinto quedaba SIN resaltado.
+  // R9-936 (S233): sin fila, el servicio sella sobre el reloj mas nuevo que
+  // el motor conoce del doc (`nextUserStamp`: mi lapida, que la nube tomo):
+  // FUT + 2, con las dos reglas; sube, y queda aqui y en la nube.
+  it.each(REGLAS)(
+    'D2-H5, R9-936 — %s: el color otra vez, sellado sobre mi lapida (FUT + 2), sube y queda',
+    async (_n, lww) => {
+      mockRuleLww = lww;
+      const r = await lectorConResaltados(`u-h5-real-${lww}`);
+      collH(r.uid).__fire([
+        {
+          type: 'modified',
+          doc: {
+            id: VERSO,
+            exists: true,
+            data: () => resaltadoRemoto(HighlightColor.YELLOW, r.FUT),
+          },
         },
-      },
-    ]);
-    await settle(30);
-    expect(r.fila()).toEqual({reloj: r.FUT, color: HighlightColor.YELLOW});
-    // La ✕: la lapida va un paso por delante de la copia (el sello de la 230).
-    const quitado = await r.tocar(null);
-    expect(quitado?.updatedAt).toBe(r.FUT);
-    expect(r.fila()).toBeNull();
-    expect(r.nube()).toMatchObject({deleted: true, updatedAt: r.FUT + 1});
-    // Y el color otra vez: no hay fila, el sello es el de ahora.
-    const pintado = await r.tocar(HighlightColor.GREEN);
-    const sello = pintado?.updatedAt as number;
-    expect(sello).toBeLessThanOrEqual(Date.now());
-    expect(sello).toBeLessThan(r.FUT + 1);
-    if (!lww) {
-      expect(r.fila()).toEqual({reloj: sello, color: HighlightColor.GREEN});
+      ]);
+      await settle(30);
+      expect(r.fila()).toEqual({reloj: r.FUT, color: HighlightColor.YELLOW});
+      // La ✕: la lapida va un paso por delante de la copia (el sello de la 230).
+      const quitado = await r.tocar(null);
+      expect(quitado?.updatedAt).toBe(r.FUT);
+      expect(r.fila()).toBeNull();
+      expect(r.nube()).toMatchObject({deleted: true, updatedAt: r.FUT + 1});
+      // Y el color otra vez: no hay fila; el sello va por delante de la lapida.
+      const pintado = await r.tocar(HighlightColor.GREEN);
+      expect(pintado?.updatedAt).toBe(r.FUT + 2);
+      await reintentar(r.engine, 7);
+      expect(r.fila()).toEqual({reloj: r.FUT + 2, color: HighlightColor.GREEN});
       expect(r.nube()).toMatchObject({
         deleted: false,
         color: HighlightColor.GREEN,
-        updatedAt: sello,
+        updatedAt: r.FUT + 2,
       });
       expect(r.setsH()).toEqual(['ok', 'ok']);
       expect(r.engine.__getQueueForTests()).toEqual([]);
       expect(r.engine.getState().droppedWrites).toBe(0);
-    } else {
-      expect(r.setsH()).toEqual(['ok', 'negada-vieja']);
-      expect(r.fila()).toEqual({reloj: sello, color: HighlightColor.GREEN});
-      expect(r.engine.__getQueueForTests()).toHaveLength(1);
-      await reintentar(r.engine, 7);
-      expect(r.setsH().filter(s => s === 'negada-vieja')).toHaveLength(8);
-      expect(r.engine.__getQueueForTests()).toEqual([]);
-      expect(r.engine.getState().droppedWrites).toBe(1);
-      expect(r.fila()).toBeNull();
-      expect(r.nube()).toMatchObject({deleted: true, updatedAt: r.FUT + 1});
-    }
-    r.engine.stop();
-  });
+      r.engine.stop();
+    },
+  );
 });
 
 // -------------------------------------------------------------

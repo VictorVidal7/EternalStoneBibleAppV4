@@ -649,6 +649,8 @@ import {SyncEngine, cursorStorageKey} from '../src/lib/sync/SyncEngine';
 import {__resetFirestoreCacheForTests} from '../src/lib/sync/firestore';
 import {__resetNetInfoCacheForTests} from '../src/lib/sync/netinfo';
 import {nextUpdatedAt} from '../src/lib/sync/timeUtils';
+import {setSyncEngine} from '../src/lib/sync/instance';
+import {nextUserStamp} from '../src/lib/sync/userStamp';
 import {logger} from '../src/lib/utils/logger';
 import type {SyncAdapter, SyncEntity} from '../src/lib/sync/types';
 
@@ -952,41 +954,174 @@ async function tic(engine: SyncEngine, ms: number): Promise<void> {
   }
 }
 
-describe('revB S1 — re-crear un doc de clave natural tras la LAPIDA DEL OTRO con el reloj adelantado', () => {
+// R9-936 (S233) — era HUECO: sin fila, el sello era el de ahora
+// (`nextUpdatedAt(null)`), por detras de la lapida del otro; con LWW la
+// re-creacion desaparecia SIN aviso (la lapida del otro explicaba la
+// negacion). El motor no la recordaba: al aplicarla borra la marca del doc
+// (`theirsApplied`). Ahora la anota aparte (`tombstonesAhead`, una lapida
+// entregada con el reloj por delante del de aqui) y el servicio sella sobre
+// ella (`nextUserStamp`).
+describe('revB S1 — re-crear un doc de clave natural tras la LAPIDA DEL OTRO con el reloj adelantado (R9-936)', () => {
+  afterEach(() => setSyncEngine(null));
+
   it.each([
     ['reglas de hoy', false],
     ['reglas LWW', true],
-  ] as const)('%s', async (_n, lww) => {
-    mockRuleLww = lww;
-    const r = await telefonoConC0(`u-revb-s1-${lww}`);
-    const FUT = Date.now() + 10 * MIN;
-    // El otro aparato (reloj +10 min) borra el doc: la lapida entra aqui.
-    otro(r.uid, 'doc', lapida('C0', FUT));
-    await settle(30);
-    expect(r.localStore.has('doc')).toBe(false);
-    // La persona vuelve a crear el doc AHORA (resaltar otra vez el
-    // versiculo): no hay fila, el sello es el de ahora (`nextUpdatedAt(null)`).
-    editar(r.engine, r, 'doc', copia('otra vez', nextUpdatedAt(null)));
-    await settle(30);
-    const f1 = foto(r.engine, r, r.uid, 'doc', r.T);
-    await reintentar(r.engine, 2);
-    const f2 = foto(r.engine, r, r.uid, 'doc', r.T);
-    out(`S1 ${_n}`, {tras: f1, final: f2});
-    if (lww) {
-      // MEDIDO: la edicion de la persona desaparece SIN aviso.
+  ] as const)(
+    '%s: la re-creacion, sellada sobre la lapida (FUT + 1), sube y queda aqui y en la nube',
+    async (_n, lww) => {
+      mockRuleLww = lww;
+      const r = await telefonoConC0(`u-revb-s1-${lww}`);
+      const FUT = Date.now() + 10 * MIN;
+      // El otro aparato (reloj +10 min) borra el doc: la lapida entra aqui.
+      otro(r.uid, 'doc', lapida('C0', FUT));
+      await settle(30);
+      expect(r.localStore.has('doc')).toBe(false);
+      // La persona vuelve a crear el doc AHORA (resaltar otra vez el
+      // versiculo): no hay fila; el sello va por delante de la lapida.
+      setSyncEngine(r.engine);
+      const sello = nextUserStamp('test', 'doc', null);
+      setSyncEngine(null);
+      expect(sello).toBe(FUT + 1);
+      editar(r.engine, r, 'doc', copia('otra vez', sello));
+      await settle(30);
+      const f1 = foto(r.engine, r, r.uid, 'doc', r.T);
+      await reintentar(r.engine, 2);
+      const f2 = foto(r.engine, r, r.uid, 'doc', r.T);
+      out(`S1 ${_n}`, {tras: f1, final: f2});
       expect(f2).toMatchObject({
-        local: null,
-        nube: 'LAPIDA(C0)',
+        local: 'otra vez',
+        nube: 'otra vez',
         cola: [],
         conflictos: [],
         droppedWrites: 0,
         lastError: null,
       });
-    } else {
-      expect(f2).toMatchObject({local: 'otra vez', nube: 'otra vez', cola: []});
+      expect(reloj(coll(r.uid).__cloud('doc'))).toBe(FUT + 1);
+      r.engine.stop();
+    },
+  );
+});
+
+/** Otro proceso de la app sobre la misma tienda y el mismo disco. */
+async function reiniciarRevB(r: {
+  engine: SyncEngine;
+  adapter: Fixture['adapter'];
+  uid: string;
+}): Promise<SyncEngine> {
+  r.engine.stop();
+  await settle();
+  const otra = new SyncEngine();
+  otra.register(r.adapter);
+  await otra.start(r.uid);
+  await settle(30);
+  return otra;
+}
+
+describe('R9-936 (S233) — re-crear tras una lapida adelantada: despues de reiniciar, y con la marca propia retirada', () => {
+  afterEach(() => setSyncEngine(null));
+
+  /** El sello de la persona (`nextUserStamp`) con `engine` como el activo. */
+  const selloCon = (engine: SyncEngine): number => {
+    setSyncEngine(engine);
+    try {
+      return nextUserStamp('test', 'doc', null);
+    } finally {
+      setSyncEngine(null);
     }
-    r.engine.stop();
-  });
+  };
+
+  it.each([
+    ['reglas de hoy', false],
+    ['reglas LWW', true],
+  ] as const)(
+    'lapida AJENA, recrear DESPUES de reiniciar (%s): el oyente vuelve a entregar la lapida (el piso esta en «ahora») y la re-creacion va por delante',
+    async (_n, lww) => {
+      mockRuleLww = lww;
+      const r = await telefonoConC0(`u-s233-ajena-reinicio-${lww}`);
+      const FUT = Date.now() + 10 * MIN;
+      otro(r.uid, 'doc', lapida('C0', FUT));
+      await settle(30);
+      expect(r.localStore.has('doc')).toBe(false);
+      const otra = await reiniciarRevB(r);
+      const sello = selloCon(otra);
+      expect(sello).toBe(FUT + 1);
+      editar(otra, r, 'doc', copia('otra vez', sello));
+      await settle(30);
+      await reintentar(otra, 2);
+      expect(foto(otra, r, r.uid, 'doc', r.T)).toMatchObject({
+        local: 'otra vez',
+        nube: 'otra vez',
+        cola: [],
+        conflictos: [],
+        droppedWrites: 0,
+      });
+      otra.stop();
+    },
+  );
+
+  it.each([
+    ['reglas de hoy', false],
+    ['reglas LWW', true],
+  ] as const)(
+    'lapida PROPIA (FUT + 1, sobre una copia +10 min), recrear DESPUES de reiniciar (%s): la re-creacion va por delante de ella',
+    async (_n, lww) => {
+      mockRuleLww = lww;
+      const r = await telefonoConNfut(`u-s233-propia-reinicio-${lww}`);
+      const last = r.localStore.get('doc');
+      r.localStore.delete('doc');
+      r.engine.queueDelete('test', 'doc', last);
+      await settle(30);
+      expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
+      const otra = await reiniciarRevB(r);
+      const sello = selloCon(otra);
+      expect(sello).toBe(r.FUT + 2);
+      editar(otra, r, 'doc', copia('otra vez', sello));
+      await settle(30);
+      await reintentar(otra, 2);
+      expect(foto(otra, r, r.uid, 'doc', r.T)).toMatchObject({
+        local: 'otra vez',
+        nube: 'otra vez',
+        cola: [],
+        conflictos: [],
+        droppedWrites: 0,
+      });
+      otra.stop();
+    },
+  );
+
+  it.each([
+    ['reglas de hoy', false],
+    ['reglas LWW', true],
+  ] as const)(
+    'lapida PROPIA (FUT + 1) y despues una copia del otro que retira mis relojes (su lapida con FUT) (%s): la re-creacion va por delante de las dos',
+    async (_n, lww) => {
+      mockRuleLww = lww;
+      const r = await telefonoConNfut(`u-s233-propia-retirada-${lww}`);
+      const last = r.localStore.get('doc');
+      r.localStore.delete('doc');
+      r.engine.queueDelete('test', 'doc', last);
+      await settle(30);
+      expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
+      // El otro aparato tambien borra, con su reloj: una copia suya del doc
+      // llega (`retireOwn` se lleva lo que la nube me tomo).
+      otro(r.uid, 'doc', lapida('Nfut', r.FUT));
+      await settle(30);
+      const sello = selloCon(r.engine);
+      expect(sello).toBe(r.FUT + 2);
+      editar(r.engine, r, 'doc', copia('otra vez', sello));
+      await settle(30);
+      await reintentar(r.engine, 2);
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+        local: 'otra vez',
+        nube: 'otra vez',
+        cola: [],
+        conflictos: [],
+        droppedWrites: 0,
+      });
+      r.engine.stop();
+    },
+  );
 });
 
 describe('revB S2 — dos aparatos sellan X + 1 sobre la misma copia adelantada', () => {

@@ -53,6 +53,8 @@ import {Highlight, HighlightColor} from '@lib/highlights';
 import type {VerseTurnHold} from '@lib/highlights/HighlightService';
 import {getSyncEngine} from '@lib/sync';
 import {buildNoteRemotePayload} from '@lib/sync/adapters/notes';
+import {millisToIso} from '@lib/sync/timeUtils';
+import {nextUserStamp} from '@lib/sync/userStamp';
 import {verseNoteId} from '@lib/notes/verseNoteKey';
 import {
   NOTE_MAX_CHARS,
@@ -1590,7 +1592,8 @@ export default function VerseReadingScreen() {
           updatedAt: writtenAt,
         };
       } else {
-        const now = new Date().toISOString();
+        const nowMs = Date.now();
+        const now = millisToIso(nowMs);
         const noteToAdd = {
           // Canonical book so the stored note and the synced payload match what
           // getNoteForVerse looks up, across versions/devices (Sprint 58).
@@ -1600,7 +1603,12 @@ export default function VerseReadingScreen() {
           text: selectedVerseForNote.text,
           note: noteText.trim(),
           createdAt: now,
-          updatedAt: now,
+          // R9-936 (S233) — the id is the verse's (`vnote:`): a note written
+          // again after its delete lands on that tombstone, whose clock can
+          // be ahead of this device's. Its clock comes after the newest the
+          // sync engine knows of the doc (`nextUserStamp`); with `now` alone
+          // the server's LWW rule denied it.
+          updatedAt: millisToIso(nextUserStamp('notes', noteId, null, nowMs)),
           // R9-56 — the version the quote was read in (the verse row's own)
           // and where it ends: the Notes tab names the book in that language.
           version: selectedVerseForNote.version ?? null,

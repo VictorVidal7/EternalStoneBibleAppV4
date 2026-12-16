@@ -192,6 +192,8 @@ jest.mock('@components/hints/ContextualHintBanner', () => ({
 import type {AchievementService} from '../src/lib/achievements/AchievementService';
 import {setAchievementServiceInstance} from '../src/lib/achievements/instance';
 import bibleDB from '../src/lib/database';
+import {setSyncEngine} from '../src/lib/sync/instance';
+import type {SyncEngine} from '../src/lib/sync/SyncEngine';
 import {translations} from '../src/i18n/translations';
 import ChapterReader from '../app/(tabs)/verse/[book]/[chapter]';
 
@@ -391,6 +393,65 @@ describe('R9-126 (S230) — «Guardar» en la hoja de la nota del lector', () =>
     await llegaLaCopia(VIEJO);
 
     await editarEnElLector('la nota del otro aparato', 'mi nota');
+
+    expect(relojDeLaFila()).toBe(iso(AHORA));
+    expect(relojesEncolados()).toEqual([AHORA]);
+  });
+});
+
+/** R9-936 (S233) — un motor que conoce del doc `ID` el reloj `reloj` (la
+ *  lapida de la nota que la persona borro, con el reloj adelantado). */
+function motorQueConoce(reloj: number): void {
+  setSyncEngine({
+    newestKnownClock: (collection: string, id: string) =>
+      collection === 'notes' && id === ID ? reloj : 0,
+  } as unknown as SyncEngine);
+}
+
+/** Abre el lector en Juan 3, la hoja de la nota del verso 1 (SIN nota),
+ *  escribe y guarda. */
+async function escribirEnElLector(texto: string): Promise<void> {
+  const r = render(<ChapterReader />);
+  await settle();
+  fireEvent.press(
+    r.UNSAFE_getAllByProps({accessibilityHint: t.verse.verseA11yHint})[0],
+  );
+  await settle(5);
+  fireEvent.press(r.getByText(t.notes.note));
+  await settle();
+  fireEvent.changeText(r.getByPlaceholderText(t.notes.placeholder), texto);
+  await settle(5);
+  fireEvent.press(r.getByText(t.notes.saveNote));
+  await settle();
+  r.unmount();
+}
+
+describe('R9-936 (S233) — una nota NUEVA (`vnote:`) en el lector, sobre una lapida que el motor conoce', () => {
+  let reloj: jest.SpyInstance;
+  beforeEach(() => {
+    reloj = jest.spyOn(Date, 'now').mockImplementation(() => AHORA);
+  });
+  afterEach(() => {
+    reloj.mockRestore();
+    setSyncEngine(null);
+  });
+
+  it('la lapida lleva el reloj +10 min + 1: la fila y lo encolado van un paso por delante de ella; `createdAt` queda en «ahora»', async () => {
+    motorQueConoce(ADELANTADO + 1);
+
+    await escribirEnElLector('otra vez');
+
+    expect(notes()).toEqual([expect.objectContaining({note: 'otra vez'})]);
+    expect(relojDeLaFila()).toBe(iso(ADELANTADO + 2));
+    expect(relojesEncolados()).toEqual([ADELANTADO + 2]);
+    const creada = sqlite.raw
+      .prepare('SELECT created_at FROM notes WHERE id = ?')
+      .get(ID) as {created_at: string};
+    expect(creada.created_at).toBe(iso(AHORA));
+  });
+
+  it('control — sin motor: «ahora», como antes', async () => {
+    await escribirEnElLector('otra vez');
 
     expect(relojDeLaFila()).toBe(iso(AHORA));
     expect(relojesEncolados()).toEqual([AHORA]);

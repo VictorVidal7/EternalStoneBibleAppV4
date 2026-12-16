@@ -45,6 +45,8 @@ import bibleDB from '@lib/database';
 import {logger} from '@lib/utils/logger';
 import {getSyncEngine} from '@lib/sync';
 import {buildNoteRemotePayload} from '@lib/sync/adapters/notes';
+import {millisToIso} from '@lib/sync/timeUtils';
+import {nextUserStamp} from '@lib/sync/userStamp';
 import {verseNoteId} from '@lib/notes/verseNoteKey';
 import {
   NOTE_MAX_CHARS,
@@ -354,7 +356,8 @@ export default function LectioScreen() {
             updatedAt: writtenAt,
           };
         } else {
-          const now = new Date().toISOString();
+          const nowMs = Date.now();
+          const now = millisToIso(nowMs);
           const noteToAdd = {
             book: canonical,
             chapter: chapterNum,
@@ -362,7 +365,16 @@ export default function LectioScreen() {
             text: verseText,
             note: composed,
             createdAt: now,
-            updatedAt: now,
+            // R9-936 (S233) — the id is the verse's (`vnote:`): see the
+            // reader's `saveNote`.
+            updatedAt: millisToIso(
+              nextUserStamp(
+                'notes',
+                verseNoteId(canonical, chapterNum, verseNum),
+                null,
+                nowMs,
+              ),
+            ),
             // R9-56 — the version `verseText` was loaded in (the load
             // effect reads it with this same id).
             version: selectedVersion.id,

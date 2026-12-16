@@ -7,6 +7,7 @@ import {BibleDatabase} from '../database';
 import {Highlight, HighlightColor, HighlightCategory} from './index';
 import {getSyncEngine} from '../sync/instance';
 import {nextUpdatedAt} from '../sync/timeUtils';
+import {nextUserStamp} from '../sync/userStamp';
 
 /** R9-885 — a verse's place in its chain, taken at a tap (`holdVerseTurn`). */
 export interface VerseTurnHold {
@@ -408,11 +409,18 @@ export class HighlightService {
       // R9-126 (S230) — the clock of the tap comes after the one of the row
       // it recolours (`nextUpdatedAt`; see `updateInTurn`). The row is read
       // here, in the step: the upsert below still decides alone between
-      // «update» and «create» (R9-866), this read only gives the clock. With
-      // no row it is a new highlight: this device's clock.
+      // «update» and «create» (R9-866), this read only gives the clock.
+      // R9-936 (S233) — with no row it is a new highlight, of natural key
+      // (the verse): its clock comes after the newest the sync engine knows
+      // of the doc (`nextUserStamp`), the tombstone of the highlight it
+      // re-creates. With this device's clock alone, over a tombstone with
+      // its clock ahead, the server's LWW rule denied it, and the highlight
+      // the reader painted was gone.
       const before = await this.getHighlightByVerse(verseId);
       const now = Date.now();
-      const stamp = nextUpdatedAt(before?.updatedAt, now);
+      const stamp = before
+        ? nextUpdatedAt(before.updatedAt, now)
+        : nextUserStamp('highlights', verseId, null, now);
       const sql = `
       INSERT INTO highlights
       (id, verse_id, book_id, chapter, verse, color, category, note, created_at, updated_at)

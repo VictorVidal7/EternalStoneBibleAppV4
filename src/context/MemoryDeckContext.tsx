@@ -54,6 +54,7 @@ import {
   subscribeBackupRestoring,
 } from '../lib/backup/restoreSignal';
 import {useSyncEngineOptional} from './SyncEngineContext';
+import {nextUserStamp} from '../lib/sync/userStamp';
 import {canonicalBookName} from '../constants/bible';
 
 const STORAGE_KEY = '@memory_deck';
@@ -555,19 +556,28 @@ export const MemoryDeckProvider: React.FC<MemoryDeckProviderProps> = ({
       const bookName = canonicalBookName(input.bookName);
       const key = buildVerseKey(bookName, input.chapter, input.verse);
       if (storedKey(deckRef.current, key)) return; // already in deck — no-op
-      const now = new Date().toISOString();
-      const card = createCard({
-        verseKey: key,
-        bookName,
-        chapter: input.chapter,
-        verse: input.verse,
-        text: input.text,
-        version: input.version,
-        now,
-        // Sprint 48 — seed the new card with the calibrated population ease
-        // prior (DEFAULT_EASE until there's enough history to calibrate).
-        ease: easePriorRef.current,
-      });
+      const nowMs = Date.now();
+      const now = new Date(nowMs).toISOString();
+      const card: MemoryCard = {
+        ...createCard({
+          verseKey: key,
+          bookName,
+          chapter: input.chapter,
+          verse: input.verse,
+          text: input.text,
+          version: input.version,
+          now,
+          // Sprint 48 — seed the new card with the calibrated population ease
+          // prior (DEFAULT_EASE until there's enough history to calibrate).
+          ease: easePriorRef.current,
+        }),
+        // R9-936 (S233) — the key is the verse's: a card added again after
+        // its delete lands on that tombstone, whose clock can be ahead of
+        // this device's. Its sync clock comes after the newest the engine
+        // knows of the doc (`nextUserStamp`); with `now` alone the server's
+        // LWW rule denied it. `addedAt` and `dueAt` stay at the real `now`.
+        updatedAt: nextUserStamp('memoryCards', key, null, nowMs),
+      };
       // R9-279 — the edits wait for a read (also once a backup is about to
       // write), and nothing edited says what became of this card: the disk
       // that read finds may have it, and the read decides.

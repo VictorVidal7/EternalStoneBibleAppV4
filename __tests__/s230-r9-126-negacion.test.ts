@@ -2122,37 +2122,37 @@ describe('R9-126 (S230) — el sello de la lapida de un borrado hecho ahora', ()
     r.engine.stop();
   });
 
-  // HUECO MEDIDO (no es del motor: el sello de una edicion lo pone quien
-  // edita). Tras borrar sobre una copia +10 min, la nube tiene MI lapida con
-  // ese reloj + 1. Si la persona vuelve a crear el doc antes de que la hora
-  // real lo alcance, no hay fila previa de donde sacar el reloj: la edicion
-  // sale con el de ahora, la nube la niega, y lo que la explica es una copia
-  // propia (la lapida), que no cuenta: R9-33, y se pierde CON aviso.
-  it('HUECO: re-crear el doc despues de esa lapida, con el sello de ahora: negada contra mi propia lapida; ocho intentos y el aviso', async () => {
+  // R9-936 (S233) — era HUECO. Tras borrar sobre una copia +10 min, la nube
+  // tiene MI lapida con ese reloj + 1. Si la persona vuelve a crear el doc
+  // antes de que la hora real lo alcance, no hay fila previa de donde sacar
+  // el reloj; el servicio sella sobre el reloj mas nuevo que el motor conoce
+  // del doc (`nextUserStamp`: mi lapida, que el servidor tomo), y la
+  // re-creacion sube. Antes salia con el de ahora y la nube la negaba contra
+  // mi propia lapida: ocho intentos y el aviso (R9-33).
+  it('re-crear el doc despues de esa lapida, sellado sobre ella (`nextUserStamp`, R9-936): sube y la nube la toma, sin negacion ni aviso', async () => {
     const r = await telefonoConNfut('u-s-lap-recrear');
     const last = r.localStore.get('doc');
     r.localStore.delete('doc');
     r.engine.queueDelete('test', 'doc', last);
     await settle(30);
     expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
-    editar(r.engine, r, 'doc', copia('otra vez', nextUpdatedAt(null)));
+    setSyncEngine(r.engine);
+    const sello = nextUserStamp('test', 'doc', null);
+    setSyncEngine(null);
+    expect(sello).toBe(r.FUT + 2);
+    editar(r.engine, r, 'doc', copia('otra vez', sello));
     await settle(30);
-    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+    const esperado = {
       local: 'otra vez',
-      nube: 'LAPIDA(Nfut)',
-      cola: [{id: 'doc', v: 'otra vez', attempts: 1, espera: true}],
-      droppedWrites: 0,
-    });
-    await reintentar(r.engine, 7);
-    const f = foto(r.engine, r, r.uid, 'doc', r.T);
-    expect(f).toMatchObject({
-      nube: 'LAPIDA(Nfut)',
+      nube: 'otra vez',
       cola: [],
-      droppedWrites: 1,
-    });
-    expect(sets(r.uid)).toEqual({ok: 1, vieja: 8, otra: 0});
-    // MEDIDO: lo que queda aqui al rendirse.
-    expect(f.local).toBe(null);
+      droppedWrites: 0,
+    };
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
+    await reintentar(r.engine, 7);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
+    expect(sets(r.uid)).toEqual({ok: 2, vieja: 0, otra: 0});
+    expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 2);
     r.engine.stop();
   });
 });

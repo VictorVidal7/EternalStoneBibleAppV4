@@ -21,6 +21,8 @@ import {act, cleanup, render} from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type {SyncAdapter} from '../src/lib/sync/types';
 import type {MemoryCard} from '../src/lib/memory/srs';
+import {setSyncEngine} from '../src/lib/sync/instance';
+import type {SyncEngine} from '../src/lib/sync/SyncEngine';
 
 jest.mock('../src/lib/memory/reviewEventStore', () => ({
   __esModule: true,
@@ -774,6 +776,32 @@ describe('R9-279 — un alta con el mazo sin leer es «agregar si falta»', () =
       ...igual({'John/3/16': 5, 'Luke/2/1': 0, 'Mark/1/1': 0}),
       cola: ['W Mark/1/1 r0'],
     });
+  });
+
+  // R9-936 (S233) — la puerta `queueAdds`: el alta que espero la lectura
+  // del disco sale por ahi, con el reloj que el alta le puso al tocar: el
+  // que sigue a la lapida que el motor conoce (`nextUserStamp`).
+  it('R9-936: el alta que sale por `queueAdds` lleva el sello sobre la lapida que el motor conoce (+10 min + 1)', async () => {
+    const FUT = Date.now() + 10 * 60 * 1000;
+    setSyncEngine({
+      newestKnownClock: (collection: string, id: string) =>
+        collection === 'memoryCards' && id === 'Mark/1/1' ? FUT : 0,
+    } as unknown as SyncEngine);
+    try {
+      await durante(() => {
+        ctx!.addCard(MARK);
+      });
+    } finally {
+      setSyncEngine(null);
+    }
+    expect(mockCola).toEqual(['W Mark/1/1 r0']);
+    expect(ctx!.cards.find(c => c.verseKey === 'Mark/1/1')?.updatedAt).toBe(
+      FUT + 1,
+    );
+    const raw = AS.__INTERNAL_MOCK_STORAGE__['@memory_deck'];
+    expect(
+      (JSON.parse(raw) as Record<string, MemoryCard>)['Mark/1/1'].updatedAt,
+    ).toBe(FUT + 1);
   });
 
   it('tras una lectura fallida, la relectura decide igual', async () => {

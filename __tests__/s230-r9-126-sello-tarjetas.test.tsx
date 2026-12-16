@@ -263,3 +263,38 @@ describe('R9-126 (S230) — quitar una tarjeta (`removeCard`)', () => {
     });
   });
 });
+
+describe('R9-936 (S233) — volver a agregar una tarjeta (`addCard`) sobre su lapida adelantada', () => {
+  it('quitada sobre una copia +10 min (la lapida que el motor conoce lleva + 1): el alta va un paso por delante, en el disco, en el estado y en lo encolado; `addedAt` y `dueAt` en «ahora»', async () => {
+    await arrancar();
+    await llegaLaCopia(ADELANTADO);
+    await act(async () => {
+      deck!.removeCard(CLAVE);
+    });
+    setSyncEngine({
+      queueWrite,
+      queueDelete,
+      newestKnownClock: (collection: string, id: string) =>
+        collection === 'memoryCards' && id === CLAVE ? ADELANTADO + 1 : 0,
+    } as unknown as SyncEngine);
+
+    await act(async () => {
+      deck!.addCard({
+        bookName: 'John',
+        chapter: 3,
+        verse: 16,
+        text: 'Porque de tal manera amó Dios al mundo',
+        version: 'RVR1960',
+      });
+    });
+    await waitFor(async () =>
+      expect((await enDisco())?.updatedAt).toBe(ADELANTADO + 2),
+    );
+
+    expect(relojesEncolados()).toEqual([ADELANTADO + 2]);
+    expect(relojDelEstado()).toBe(ADELANTADO + 2);
+    const tarjeta = deck!.cards.find(c => c.verseKey === CLAVE)!;
+    expect(tarjeta.addedAt).toBe(new Date(AHORA).toISOString());
+    expect(tarjeta.dueAt).toBe(new Date(AHORA).toISOString());
+  });
+});
