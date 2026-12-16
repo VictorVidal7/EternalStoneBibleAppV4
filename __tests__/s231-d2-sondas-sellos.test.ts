@@ -1019,7 +1019,9 @@ async function cierreTrasIntend(uid: string, fila: Fila, filaBorrada = true) {
     await settle(30);
     expect(ver(tel.localStore.get('doc'))).toBe('Nfut');
     if (fila === 'propia' || fila === 'propia-antes') {
-      relojFila = fila === 'propia' ? nextUpdatedAt(FUT) : Date.now();
+      // `propia-antes`: 1 ms antes de ahora, para que el anuncio (`at`) quede
+      // ESTRICTAMENTE por encima (con el mismo ms, R9-939 sella `at + 1`).
+      relojFila = fila === 'propia' ? nextUpdatedAt(FUT) : Date.now() - 1;
       editar(tel.engine, tel, 'doc', copia('E mio', relojFila));
       await settle(30);
       expect(reloj(coll(uid).__cloud('doc'))).toBe(relojFila);
@@ -1054,37 +1056,34 @@ async function cierreTrasIntend(uid: string, fila: Fila, filaBorrada = true) {
   return {...tel, T, FUT, uid, at, relojFila};
 }
 
-// D2-H4 — CIERTO en su premisa: la lapida que `settleIntents` reconstruye
-// lleva `intent.at` (la hora del anuncio) y no `nextUpdatedAt(intent.before)`,
-// asi que queda por DEBAJO de la fila que borra cuando esa fila lleva el
-// reloj adelantado. Lo que pasa despues depende de quien es la fila (tres
-// filas abajo).
-// ¿Lo trae la 230? (a) y (b), NO: `settleIntents` e `intents.ts` no se
-// tocaron (`git diff aba85103 6d0359b5`), la fila adelantada es la copia del
-// OTRO, y antes de la 230 el camino sin cierre (`queueDelete`) sellaba
-// igual, con `Date.now()`. La 230 arreglo ese camino (negacion, «el reloj
-// base sale de la intencion (`intend`)»: FUT + 1) y dejo este. (c), SI en su
-// forma: la fila adelantada es MIA, y lleva FUT + 1 porque la sello la 230
-// (el CONTROL de (c), con el sello de antes, no falla).
-// NO es 9b / 9c de la negacion (alla el proceso esta vivo, la intencion es
-// vieja y `copied`, y sella `queueDelete`), ni la fila «con un reinicio en
-// el medio» (alla la lapida ya estaba en la cola en disco). Con relojes
-// sanos la conducta ya esta fijada: `s207-r9-205-intencion-motor`, «borrado:
-// la lapida sube al reiniciar» (`lastPushClock === intent.at`).
-// ARREGLO, una linea (`settleIntents`): la lapida con
-// `nextUpdatedAt(intent.before, intent.at)`; cierra las tres filas y, con
-// relojes sanos (`before < at`), sigue dando `intent.at`.
+// D2-H4 — CIERTO en su premisa (S231): la lapida que `settleIntents`
+// reconstruia llevaba `intent.at` (la hora del anuncio) y no el reloj de la
+// fila que borra, asi que quedaba por DEBAJO de esa fila cuando llevaba el
+// reloj adelantado.
+// ¿Lo traia la 230? (a) y (b), NO: la fila adelantada es la copia del OTRO, y
+// antes de la 230 el camino sin cierre (`queueDelete`) sellaba igual, con
+// `Date.now()`. (c), SI en su forma: la fila adelantada es MIA, y lleva
+// FUT + 1 porque la sello la 230 (el CONTROL de (c), con el sello de antes).
+// NO es 9b / 9c de la negacion (alla el proceso esta vivo y sella
+// `queueDelete`), ni la fila «con un reinicio en el medio» (alla la lapida ya
+// estaba en la cola en disco). Con relojes sanos la conducta ya esta fijada:
+// `s207-r9-205-intencion-motor`, «borrado: la lapida sube al reiniciar»
+// (`lastPushClock === intent.at`).
+// R9-939 (S233), ARREGLADO: `settleIntents` sella la lapida con
+// `nextUpdatedAt(intent.before, intent.at)` (`before`: el reloj de la fila
+// cuando se anuncio el borrado, o el de una copia aplicada despues; si el
+// borrado se unio a una intencion que esperaba, el de la fila de antes de la
+// primera escritura: ahi la lapida puede empatar con mi edicion, sin medir
+// en una fila). Las tres filas fijan la conducta nueva: la lapida va un paso por delante de la fila
+// que borra, sube con las dos reglas, y el doc no vuelve. Con relojes sanos
+// (`before < at`) sigue dando `intent.at` (CONTROL de (c)).
 describe('D2-H4 — el proceso muere entre `intend` y la cola, con la fila +10 min', () => {
-  // HUECO D2-H4 (a). La fila es la copia del otro, aplicada en la sesion
-  // que muere: la lapida sale con `over` = esa copia.
-  // - reglas de hoy: local borrado; nube LAPIDA con el reloj de AHORA (el
-  //   reloj de la nube retrocede 10 min); cola vacia; sin aviso. El otro
-  //   aparato, con su copia en FUT, la ignora por vieja (fila «el OTRO
-  //   aparato», CONTROL, primer paso): aqui borrado, alla vivo.
-  // - reglas LWW: negada; `over` no la deja pasar por explicada; ocho
-  //   intentos, UNA lectura, el aviso de «cambio perdido», y el doc vuelve.
+  // R9-939 (a). La fila es la copia del otro, aplicada en la sesion que
+  // muere: la lapida sale con `over` = esa copia y el reloj FUT + 1. Sube con
+  // las dos reglas (antes: con las de hoy, el reloj de ahora, que el otro
+  // aparato ignoraba; con LWW, ocho negaciones, el aviso y el doc de vuelta).
   it.each(REGLAS)(
-    'HUECO D2-H4 (a): la fila es la copia del otro (con marca) — %s',
+    'R9-939 (a): la fila es la copia del otro (con marca): la lapida reconstruida lleva FUT + 1 y sube — %s',
     async (_n, lww) => {
       mockRuleLww = lww;
       const r = await cierreTrasIntend(`u-h4-marca-${lww}`, 'marca');
@@ -1093,89 +1092,66 @@ describe('D2-H4 — el proceso muere entre `intend` y la cola, con la fila +10 m
       const g = enVuelo('doc');
       await p2.start(r.uid);
       await settle(30);
-      // Lo que deberia: `t: r.FUT + 1`.
       expect(enCola(p2)).toEqual([
-        {id: 'doc', borrada: true, t: r.at, over: r.FUT},
+        {id: 'doc', borrada: true, t: r.FUT + 1, over: r.FUT},
       ]);
       g.soltar();
       await settle(30);
-      if (!lww) {
-        expect(foto(p2, r, r.uid, 'doc', r.T)).toMatchObject({
-          local: null,
-          nube: 'LAPIDA(Nfut)',
-          cola: [],
-          droppedWrites: 0,
-          lastError: null,
-        });
-        expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.at);
-        expect(sets(r.uid)).toEqual({ok: 1, vieja: 0, otra: 0});
-      } else {
-        expect(foto(p2, r, r.uid, 'doc', r.T)).toMatchObject({
-          local: null,
-          nube: 'Nfut',
-          cola: [{id: 'doc', attempts: 1, espera: true, over: 600}],
-          droppedWrites: 0,
-        });
-        await reintentar(p2, 7);
-        expect(foto(p2, r, r.uid, 'doc', r.T)).toMatchObject({
-          local: 'Nfut',
-          nube: 'Nfut',
-          cola: [],
-          droppedWrites: 1,
-          lecturas: 1,
-        });
-        expect(sets(r.uid)).toEqual({ok: 0, vieja: 8, otra: 0});
-      }
+      out(`R9-939 (a) ${lww}`, foto(p2, r, r.uid, 'doc', r.T));
+      expect(foto(p2, r, r.uid, 'doc', r.T)).toMatchObject({
+        local: null,
+        nube: 'LAPIDA(Nfut)',
+        cola: [],
+        droppedWrites: 0,
+        lastError: null,
+      });
+      expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
+      expect(sets(r.uid)).toEqual({ok: 1, vieja: 0, otra: 0});
       expect(await intencionesEnDisco()).toEqual([]);
       p2.stop();
     },
   );
 
-  // HUECO D2-H4 (b). La fila ya estaba y el motor no tiene marca del doc: la
-  // lapida sale SIN `over`, y la primera entrega del oyente (la copia +10
-  // min, mas nueva que la lapida) la saca de la cola y repone la fila, ANTES
-  // de que suba. Igual con las dos reglas: local y nube con la copia, cola
-  // vacia, ningun `set()`, ningun aviso. No hay divergencia: se pierde el
-  // borrado de la persona, en silencio. El informe no lo vio (esperaba la
-  // negacion o la divergencia).
-  // SALVEDAD: es el orden de este arnes (la primera entrega del oyente llega
-  // antes del primer `set()` de la cola). El orden inverso no se armo: ahi,
-  // con las reglas de hoy, la lapida subiria con el reloj de ahora, como (a).
+  // R9-939 (b). La fila ya estaba y el motor no tiene marca del doc: la
+  // lapida sale SIN `over`, con FUT + 1. Antes llevaba el reloj de ahora, y
+  // la primera entrega del oyente (la copia +10 min, mas nueva que ella) la
+  // sacaba de la cola y reponia la fila antes de que subiera: el borrado se
+  // deshacia solo, sin aviso, con las dos reglas (en el orden de este arnes).
+  // Ahora esa copia es la que la lapida borra (mas vieja que ella).
   it.each(REGLAS)(
-    'HUECO D2-H4 (b): la fila ya estaba (sin marca): el borrado se deshace solo, sin aviso — %s',
+    'R9-939 (b): la fila ya estaba (sin marca): la lapida reconstruida lleva FUT + 1, la copia que entrega el oyente no la deshace, y sube — %s',
     async (_n, lww) => {
       mockRuleLww = lww;
       const r = await cierreTrasIntend(`u-h4-sin-${lww}`, 'sin-marca');
       const p2 = new SyncEngine();
       p2.register(r.adapter);
       await p2.start(r.uid);
-      // CONTROL: la lapida SI se reconstruyo.
-      expect(enCola(p2)).toEqual([{id: 'doc', borrada: true, t: r.at}]);
+      expect(enCola(p2)).toEqual([{id: 'doc', borrada: true, t: r.FUT + 1}]);
       await settle(30);
+      out(`R9-939 (b) ${lww}`, foto(p2, r, r.uid, 'doc', r.T));
       expect(foto(p2, r, r.uid, 'doc', r.T)).toMatchObject({
-        local: 'Nfut',
-        nube: 'Nfut',
+        local: null,
+        nube: 'LAPIDA(Nfut)',
         cola: [],
+        conflictos: [],
         droppedWrites: 0,
         lastError: null,
-        sets: [],
-        aplicados: ['Nfut'],
       });
+      expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
+      expect(sets(r.uid)).toEqual({ok: 1, vieja: 0, otra: 0});
       expect(await intencionesEnDisco()).toEqual([]);
       p2.stop();
     },
   );
 
-  // HUECO D2-H4 (c). La fila es MI edicion sobre la copia adelantada, con el
-  // sello de la 230 (FUT + 1), ya subida: la lapida sale sin `over` y la
-  // copia de la nube, que es mia, no la saca.
-  // - reglas de hoy: local borrado; nube LAPIDA con el reloj de ahora (por
-  //   debajo de FUT + 1); cola vacia; sin aviso. Todo aparato que aplico mi
-  //   edicion la conserva (la lapida le llega mas vieja).
-  // - reglas LWW: negada contra mi propia copia (R9-243, no se explica): ocho
-  //   intentos, el aviso, y el doc vuelve.
+  // R9-939 (c). La fila es MI edicion sobre la copia adelantada, con el
+  // sello de la 230 (FUT + 1), ya subida: la lapida sale sin `over`, con
+  // FUT + 2, y sube con las dos reglas. Antes llevaba el reloj de ahora: con
+  // las de hoy quedaba por debajo de mi edicion (todo aparato que la aplico
+  // la conservaba); con LWW, negada contra mi propia copia, el aviso, y el
+  // doc de vuelta.
   it.each(REGLAS)(
-    'HUECO D2-H4 (c): la fila es mi edicion con el sello FUT + 1 — %s',
+    'R9-939 (c): la fila es mi edicion con el sello FUT + 1: la lapida reconstruida lleva FUT + 2 y sube — %s',
     async (_n, lww) => {
       mockRuleLww = lww;
       const r = await cierreTrasIntend(`u-h4-propia-${lww}`, 'propia');
@@ -1184,31 +1160,20 @@ describe('D2-H4 — el proceso muere entre `intend` y la cola, con la fila +10 m
       const g = enVuelo('doc');
       await p2.start(r.uid);
       await settle(30);
-      expect(enCola(p2)).toEqual([{id: 'doc', borrada: true, t: r.at}]);
+      expect(enCola(p2)).toEqual([{id: 'doc', borrada: true, t: r.FUT + 2}]);
       g.soltar();
       await settle(30);
-      if (!lww) {
-        expect(foto(p2, r, r.uid, 'doc', r.T)).toMatchObject({
-          local: null,
-          nube: 'LAPIDA(E mio)',
-          cola: [],
-          droppedWrites: 0,
-          lastError: null,
-        });
-        expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.at);
-      } else {
-        await reintentar(p2, 7);
-        expect(foto(p2, r, r.uid, 'doc', r.T)).toMatchObject({
-          local: 'E mio',
-          nube: 'E mio',
-          cola: [],
-          droppedWrites: 1,
-          lecturas: 1,
-        });
-        expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
-        // El `ok` es el de mi edicion, en el proceso anterior.
-        expect(sets(r.uid)).toEqual({ok: 1, vieja: 8, otra: 0});
-      }
+      out(`R9-939 (c) ${lww}`, foto(p2, r, r.uid, 'doc', r.T));
+      expect(foto(p2, r, r.uid, 'doc', r.T)).toMatchObject({
+        local: null,
+        nube: 'LAPIDA(E mio)',
+        cola: [],
+        droppedWrites: 0,
+        lastError: null,
+      });
+      expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 2);
+      // Un `ok` es el de mi edicion, en el proceso anterior.
+      expect(sets(r.uid)).toEqual({ok: 2, vieja: 0, otra: 0});
       p2.stop();
     },
   );
@@ -1216,11 +1181,12 @@ describe('D2-H4 — el proceso muere entre `intend` y la cola, con la fila +10 m
   // CONTROL de (c): con el sello de antes de la 230 mi edicion llevaba el
   // reloj de ahora, la intencion (`at`) quedaba por encima, y la lapida
   // reconstruida subia bien. (Aquella edicion la ignoraba el aparato
-  // adelantado: el hueco viejo de R9-126, pieza 2, que la 230 cerro.)
+  // adelantado: el hueco viejo de R9-126, pieza 2, que la 230 cerro.) Con
+  // R9-939 (S233) sigue igual: con relojes sanos la lapida lleva `intent.at`.
   it('CONTROL de (c), el sello de antes (`Date.now()`) en mi edicion, reglas de hoy: la lapida reconstruida queda por ENCIMA de la fila y de la nube, y sube', async () => {
     mockRuleLww = false;
     const r = await cierreTrasIntend('u-h4-propia-antes', 'propia-antes');
-    expect(r.at).toBeGreaterThanOrEqual(r.relojFila);
+    expect(r.at).toBeGreaterThan(r.relojFila);
     const p2 = new SyncEngine();
     p2.register(r.adapter);
     await p2.start(r.uid);
@@ -1234,6 +1200,68 @@ describe('D2-H4 — el proceso muere entre `intend` y la cola, con la fila +10 m
     expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.at);
     p2.stop();
   });
+
+  // R9-939, DE PASADA (S233): la copia +10 min llega DESPUES del anuncio
+  // del borrado y antes de borrar la fila (la intencion la toma: `rebase`,
+  // `before` = FUT), y el proceso muere. La fila no esta: el borrado se
+  // escribio despues de la copia. La lapida reconstruida va por delante de
+  // esa copia (FUT + 1) y sube con las dos reglas. Antes llevaba `intent.at`:
+  // con las de hoy, por debajo de la copia; con LWW, negada y el doc de
+  // vuelta. OJO, distinto del camino vivo: ahi `queueDelete` NO sella sobre
+  // una copia aplicada despues del anuncio (`copied`, revB S9 «foto antes
+  // del intend»: sale con el reloj de ahora y se niega). Al arrancar no se
+  // sabe (`copied` no va a disco) y manda la fila: ya no esta.
+  it.each(REGLAS)(
+    'R9-939, la copia +10 min llega DESPUES del anuncio y antes de borrar la fila: la lapida reconstruida va por delante de ella (FUT + 1) y sube — %s',
+    async (_n, lww) => {
+      mockRuleLww = lww;
+      const uid = `u-h4-despues-${lww}`;
+      const T = Date.now();
+      const FUT = T + 10 * MIN;
+      const tel = await telefono(uid, T - 5 * MIN);
+      otro(uid, 'doc', copia('C0', T - MIN));
+      await settle(30);
+      expect(ver(tel.localStore.get('doc'))).toBe('C0');
+      await tel.engine.intend('test', 'doc', true);
+      otro(uid, 'doc', copia('Nfut', FUT));
+      await settle(30);
+      expect(ver(tel.localStore.get('doc'))).toBe('Nfut');
+      tel.localStore.delete('doc');
+      // El proceso muere aqui: nadie llama a `queueDelete`.
+      tel.engine.stop();
+      await settle();
+      expect(await intencionesEnDisco()).toEqual([
+        {
+          uid,
+          collection: 'test',
+          id: 'doc',
+          deleted: true,
+          before: FUT,
+          at: expect.any(Number),
+        },
+      ]);
+      const p2 = new SyncEngine();
+      p2.register(tel.adapter);
+      const g = enVuelo('doc');
+      await p2.start(uid);
+      await settle(30);
+      expect(enCola(p2)).toEqual([
+        {id: 'doc', borrada: true, t: FUT + 1, over: FUT},
+      ]);
+      g.soltar();
+      await settle(30);
+      expect(foto(p2, tel, uid, 'doc', T)).toMatchObject({
+        local: null,
+        nube: 'LAPIDA(Nfut)',
+        cola: [],
+        droppedWrites: 0,
+        lastError: null,
+      });
+      expect(reloj(coll(uid).__cloud('doc'))).toBe(FUT + 1);
+      expect(sets(uid)).toEqual({ok: 1, vieja: 0, otra: 0});
+      p2.stop();
+    },
+  );
 
   it('CONTROL: murio ANTES de borrar la fila: no se reconstruye nada, y la intencion se va', async () => {
     const r = await cierreTrasIntend('u-h4-fila', 'marca', false);
@@ -1340,8 +1368,9 @@ describe('el OTRO aparato (reloj adelantado) recibe lo que este dejo en la nube 
 
   // Antes de la 230 la lapida llevaba el reloj de ahora: el otro aparato la
   // ignoraba, y a la re-creacion tambien. Es tambien lo que le llega hoy por
-  // D2-H4 (a) y (c), y por D2-H6 hasta la 233 (una lapida con el reloj de
-  // ahora; R9-940): primer paso de esta fila.
+  // D2-H4 (a) y (c) hasta R9-939 y por D2-H6 hasta R9-940 (S233; una lapida
+  // con el reloj de ahora): primer paso de esta fila. Hoy esas lapidas llevan
+  // FUT + 1 (o FUT + 2), el primer paso de la fila de arriba.
   it.each(SKEWS)(
     'CONTROL, los sellos de antes (lapida y re-creacion con el reloj de ahora): ignora las dos y se queda con su copia — adelanto de %s',
     async (_s, skew) => {

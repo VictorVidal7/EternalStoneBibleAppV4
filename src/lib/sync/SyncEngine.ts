@@ -3154,12 +3154,25 @@ export class SyncEngine {
         missing === 'write' && local ? updatedAtOf(local) : null,
       );
       const waiting = this.ownerWaiting;
+      // R9-939 (S233) — a tombstone rebuilt here is the delete the user
+      // made in that process, after the copy it removed (`before`): its
+      // clock has to say so, as `queueDelete`'s does (`nextUpdatedAt`).
+      // With `intent.at` alone it went under a copy whose clock runs ahead
+      // (the other device's, or my own edit sealed over it): the other
+      // device ignored the delete, and with LWW in the rules the server
+      // denied it and the doc came back. With sane clocks it is
+      // `intent.at`, as before. Only the tombstone: a row rebuilt here
+      // travels with its own clock.
       this.enqueue(
         intent.collection,
         intent.id,
         missing === 'write' && local
           ? writeEntity(local)
-          : {updatedAt: intent.at, deleted: true, deletedAt: intent.at},
+          : {
+              updatedAt: nextUpdatedAt(intent.before, intent.at),
+              deleted: true,
+              deletedAt: intent.at,
+            },
         typeof intent.before === 'number' ? intent.before : undefined,
       );
       if (this.ownerWaiting > waiting) behind = this.ownerChain;
