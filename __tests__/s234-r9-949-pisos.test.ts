@@ -406,6 +406,13 @@ describe('R9-949 (S234) — (3) el piso de cada doc y (4) el sello', () => {
     });
   });
 
+  it('VERIF S234: un piso IGUAL al reloj de la restauracion tambien sube un paso (un empate con la copia no es ganarle)', async () => {
+    mockFilas.favorites = [{id: 'f1', updated_at: T}];
+    await importBackup(respaldo({favoritos: [{id: 'f1', reloj: T - DAY}]}));
+    expect(await escrito()).toEqual({'favorites/f1': T + 1});
+    expect(encolado()).toEqual({'favorites/f1': T + 1});
+  });
+
   it('un piso por debajo del reloj de la restauracion no mueve nada', async () => {
     mockFilas.favorites = [{id: 'f1', updated_at: T - 5 * MIN}];
     mockSabe.set('favorites|f1', T - 4 * MIN);

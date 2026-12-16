@@ -189,6 +189,32 @@ describe('R9-949 (S234) — Ajustes: la espera a la nube y el aviso', () => {
     ).toBeNull();
   });
 
+  it('VERIF S234: la nube contesto y el import sigue escribiendo: la fila vuelve a «Importando…» (no sigue diciendo «Conectando con tu cuenta…»)', async () => {
+    const {bibleDB} = jest.requireMock('../src/lib/database') as {
+      bibleDB: {getDatabase: jest.Mock};
+    };
+    let soltarEscritura: () => void = () => {};
+    bibleDB.getDatabase.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          soltarEscritura = () =>
+            resolve({
+              withTransactionAsync: async (fn: () => Promise<void>) => fn(),
+            });
+        }),
+    );
+    const {getByText, queryByText} = await importarHastaLaEspera();
+    await act(async () => {
+      mockSoltarEspera(true);
+    });
+    await waitFor(() => getByText(ts.importing));
+    expect(queryByText(ts.importAwaitingCloud)).toBeNull();
+    await act(async () => {
+      soltarEscritura();
+    });
+    await waitFor(() => getByText(ts.importRestartTitle));
+  });
+
   it('los textos nuevos, en español y en inglés', () => {
     expect(translations.es.settings.importAwaitingCloud).toBe(
       'Conectando con tu cuenta…',
