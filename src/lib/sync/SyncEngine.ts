@@ -1112,15 +1112,17 @@ export class SyncEngine {
    * R9-936 (S233) — per account and doc (`${uid}\u0000${suppressKey}`), the
    * clock of a tombstone delivered here with its clock ahead of this
    * device's (the other device's, or this one's own, sealed over a copy
-   * ahead): for `newestKnownClock`, the stamp of a doc of natural key the
-   * user re-creates. Nothing else holds it: applying a tombstone drops the
-   * doc's mark (`theirsApplied`, which is about the local copy and feeds
-   * the 30 s window and `over`), the stores delete the row, and a copy of
-   * the other device retires this device's own clocks (`retireOwn`). Kept
-   * apart from those for that reason. In memory: the listener's floor is
-   * at «now» at most, so each attach delivers such a tombstone again (until
-   * then, after a start, it is not known). Dropped once the real time
-   * passes it (`nextUpdatedAt` gives «now» then anyway).
+   * ahead), or queued here so: for `newestKnownClock`, the stamp of a doc of
+   * natural key the user re-creates. Nothing else holds it: applying a
+   * tombstone drops the doc's mark (`theirsApplied`, which is about the
+   * local copy and feeds the 30 s window and `over`), the stores delete the
+   * row, and a copy of the other device retires this device's own clocks
+   * (`retireOwn`). Kept apart from those for that reason. In memory: the
+   * listener's floor is at «now» at most, so each attach delivers such a
+   * tombstone again (until then, after a cold start, it is not known). In a
+   * hand-over (R9-711, R9-761) `newestKnownClock` asks every mounted engine
+   * of the account. Dropped once the real time passes it (`nextUpdatedAt`
+   * gives «now» then anyway).
    */
   private tombstonesAhead = new Map<string, number>();
   /**
@@ -2254,11 +2256,19 @@ export class SyncEngine {
   newestKnownClock(collection: string, id: string): number {
     if (this.uid === null) return 0;
     const shared = this.sameAccountWriter(this.uid);
+    let ahead = this.tombstoneAheadOf(collection, id);
+    // The tombstones ahead an engine of this account still mounted was
+    // delivered (a hand-over: this one's listener has not delivered them
+    // yet). See `tombstonesAhead`.
+    for (const other of mountedEngines) {
+      if (other !== this && !other.disposed && other.uid === this.uid) {
+        ahead = Math.max(ahead, other.tombstoneAheadOf(collection, id));
+      }
+    }
     return Math.max(
       this.newestClockOf(collection, id),
-      this.tombstoneAheadOf(collection, id),
+      ahead,
       shared?.newestClockOf(collection, id) ?? 0,
-      shared?.tombstoneAheadOf(collection, id) ?? 0,
     );
   }
 

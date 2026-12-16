@@ -1060,6 +1060,27 @@ describe('R9-936 (S233) — re-crear tras una lapida adelantada: despues de rein
     },
   );
 
+  it('lapida AJENA y el RELEVO de motores (R9-711): el motor nuevo, ya con la sesion y antes de que su oyente entregue nada, la conoce (pregunta a los motores montados de la cuenta)', async () => {
+    mockRuleLww = true;
+    const r = await telefonoConC0('u-s233-relevo');
+    r.engine.revive();
+    const FUT = Date.now() + 10 * MIN;
+    otro(r.uid, 'doc', lapida('C0', FUT));
+    await settle(30);
+    expect(r.localStore.has('doc')).toBe(false);
+    const nuevo = new SyncEngine();
+    nuevo.register(r.adapter);
+    nuevo.revive();
+    const arranque = nuevo.start(r.uid);
+    // CONTROL: el nuevo no tiene nada propio del doc todavia.
+    expect(nuevo.__getQueueForTests()).toEqual([]);
+    expect(selloCon(nuevo)).toBe(FUT + 1);
+    await arranque;
+    await settle(30);
+    r.engine.dispose();
+    nuevo.stop();
+  });
+
   it.each([
     ['reglas de hoy', false],
     ['reglas LWW', true],
