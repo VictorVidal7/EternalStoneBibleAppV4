@@ -1509,10 +1509,12 @@ export default function VerseReadingScreen() {
     setNoteModalVisible(false);
   }
 
-  async function saveNote() {
-    if (!selectedVerseForNote || !noteText.trim()) return;
+  // S233 (Duet D9-6) — answers whether the note was saved and this sheet
+  // is the one it closed: the sheet's chips jump only then.
+  async function saveNote(): Promise<boolean> {
+    if (!selectedVerseForNote || !noteText.trim()) return false;
     const hold = holdNoteSheet('save');
-    if (!hold) return;
+    if (!hold) return false;
 
     haptics.tap();
 
@@ -1566,7 +1568,7 @@ export default function VerseReadingScreen() {
             language,
           ),
         );
-        return;
+        return false;
       }
 
       let savedNoteId: string | null = null;
@@ -1666,12 +1668,14 @@ export default function VerseReadingScreen() {
         }
       }
       toast.success(t.notes.saved);
+      return ownSheet;
     } catch (err) {
       logger.error('Error saving note', err as Error, {
         component: 'VerseReadingScreen',
         action: 'saveNote',
       });
       toast.error(t.notes.saveError);
+      return false;
     } finally {
       releaseNoteSheet(hold);
       // R9-890 — over (landed, its write queued, or failed): a save waiting

@@ -757,6 +757,60 @@ describe('R9-945 — the note cap of the Firestore rules, in the reader', () => 
     r.unmount();
   });
 
+  // S233 (Duet D9-6) — the chip saves first and jumps. When saveNote
+  // refuses (here: the row was shortened by a pull while the sheet was
+  // open, so the draft the sheet let through is longer than the row now),
+  // the chip must not jump: the sheet stays, with the draft and the notice.
+  // It used to close the sheet and navigate at once, and the draft was left
+  // only in the reader's state, overwritten by the next note opened.
+  it('a chip whose save is refused does not jump: the sheet stays with the draft', async () => {
+    const long = 'n'.repeat(NOTE_MAX_CHARS + 500);
+    mockStored = {...STORED, note: long};
+    const r = await openNoteSheet();
+    mockRouterPush.mockClear();
+    mockStored = {...STORED, note: 'n'.repeat(NOTE_MAX_CHARS + 100)};
+    const draft = 'n'.repeat(NOTE_MAX_CHARS + 200) + ' ver Romanos 8:1';
+    fireEvent.changeText(r.getByDisplayValue(long), draft);
+    await settle(5);
+    const chips = r.UNSAFE_getAllByProps({
+      accessibilityHint: t.notes.goToVerse,
+    });
+    fireEvent.press(chips[0]);
+    await settle();
+    expect(mockUpdateNote).not.toHaveBeenCalled();
+    expect(mockQueueWrite).not.toHaveBeenCalled();
+    expect(toast().error).toHaveBeenCalledWith(
+      capNotice(
+        t.notes.tooLong,
+        {count: draft.length, max: NOTE_MAX_CHARS},
+        'es',
+      ),
+    );
+    expect(mockRouterPush).not.toHaveBeenCalled();
+    expect(noteModal(r)).toBeDefined();
+    expect(r.queryByDisplayValue(draft)).not.toBeNull();
+    r.unmount();
+  });
+
+  it('control: a chip whose save lands still jumps (the sheet closes)', async () => {
+    const long = 'n'.repeat(NOTE_MAX_CHARS + 500);
+    mockStored = {...STORED, note: long};
+    const r = await openNoteSheet();
+    mockRouterPush.mockClear();
+    const draft = 'n'.repeat(NOTE_MAX_CHARS + 200) + ' ver Romanos 8:1';
+    fireEvent.changeText(r.getByDisplayValue(long), draft);
+    await settle(5);
+    const chips = r.UNSAFE_getAllByProps({
+      accessibilityHint: t.notes.goToVerse,
+    });
+    fireEvent.press(chips[0]);
+    await settle();
+    expect(mockUpdateNote).toHaveBeenCalledTimes(1);
+    expect(mockRouterPush).toHaveBeenCalledWith('/verse/Romans/8?verse=1');
+    expect(noteModal(r)).toBeUndefined();
+    r.unmount();
+  });
+
   it('a stored note already over the cap cannot grow: saveNote refuses it', async () => {
     const long = 'n'.repeat(NOTE_MAX_CHARS + 500);
     mockStored = {...STORED, note: long};

@@ -83,7 +83,13 @@ export interface NoteEditorModalProps {
   /** Current draft value of the note input. */
   value: string;
   onChangeText: (next: string) => void;
-  onSave: () => void;
+  /**
+   * May answer, through a promise, whether the note was saved (S233, Duet
+   * D9-6): a referenced-verse chip saves first and jumps only when the save
+   * did not answer `false` (refused: the cap against the row as it is now,
+   * a failed write). A plain `void` jumps at once, as before.
+   */
+  onSave: () => void | Promise<boolean | void>;
   onClose: () => void;
   /**
    * Called right before a referenced-verse chip navigates away, mirroring
@@ -232,13 +238,32 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
     // and with an account a sync write that could beat a real edit made on
     // another device). The parent's `saveNote` is what closed the sheet, so
     // `onClose` below still closes it when nothing is saved.
-    if (trimmed !== initialValue.trim()) onSave();
-    onJump?.();
-    onClose();
-    const base = `/verse/${rv.bookNameEn}/${rv.chapter}`;
-    router.push(
-      (rv.verse === undefined ? base : `${base}?verse=${rv.verse}`) as never,
-    );
+    const jump = () => {
+      onJump?.();
+      onClose();
+      const base = `/verse/${rv.bookNameEn}/${rv.chapter}`;
+      router.push(
+        (rv.verse === undefined ? base : `${base}?verse=${rv.verse}`) as never,
+      );
+    };
+    // S233 (Duet D9-6) — the jump waits for the save's answer: a save
+    // refused (the parent re-reads the row and judges the cap against it,
+    // which can differ from `initialValue` after a pull) closed the sheet
+    // and navigated anyway, the notice showing over another chapter and the
+    // draft left only in the parent's state. Refused, the sheet stays.
+    if (trimmed !== initialValue.trim()) {
+      const saved = onSave();
+      if (saved && typeof saved.then === 'function') {
+        void saved.then(
+          ok => {
+            if (ok !== false) jump();
+          },
+          () => undefined,
+        );
+        return;
+      }
+    }
+    jump();
   };
 
   return (

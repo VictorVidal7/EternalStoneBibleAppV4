@@ -142,7 +142,9 @@ describe('NoteEditorModal — reference auto-detection', () => {
 
   it('tapping a chip saves the draft BEFORE navigating, then notifies onJump/onClose', () => {
     const order: string[] = [];
-    const onSave = jest.fn(() => order.push('save'));
+    const onSave = jest.fn(() => {
+      order.push('save');
+    });
     const onClose = jest.fn(() => order.push('close'));
     const onJump = jest.fn(() => order.push('jump'));
     mockRouterPush.mockImplementation(() => order.push('push'));
