@@ -3,14 +3,16 @@
  * (`DOCS/REVIEW_2026-09/detail/VISTOS-SIN-NUMERO.md`, «De la sesion 233»):
  *
  *  - D12-F2 (`R9-939`): un anuncio de borrado que no pudo leer la fila
- *    heredaba el `deleteSeen` de un borrado anterior ya hecho (retirado con
- *    `withdraw`) y la lapida que reconstruye `settleIntents` quedaba por
- *    debajo de una copia adelantada aplicada en medio;
+ *    heredaba el `deleteSeen` de un borrado anterior todavia anunciado, y
+ *    la lapida que reconstruye `settleIntents` quedaba por debajo de una
+ *    copia adelantada aplicada entre los dos anuncios (la puerta de
+ *    `withdraw` no se da: fila VISTO S234);
  *  - el borrado anunciado ANTES de mi edicion (`R9-939`, la familia de
- *    `R9-937`): la lapida reconstruida empataba con mi edicion ya subida.
+ *    `R9-937`): la lapida reconstruida empataba con mi edicion ya subida
+ *    (reloj adelantado) o quedaba POR DEBAJO de ella (reloj en hora).
  *
  * El arnes (hasta la raya «S234») es el de `s231-d2-sondas-sellos.test.ts`
- * (lineas 30-994), sin los `import` de lo real que aqui no se usa. Los
+ * (lineas 30-994), sin los `import` ni los ayudantes que aqui no se usan. Los
  * `jest.mock` piden sus variables `mock*` en el mismo archivo: por eso es
  * una copia.
  */
@@ -643,7 +645,6 @@ jest.mock('@react-native-community/netinfo', () => ({
 import {SyncEngine, cursorStorageKey} from '../src/lib/sync/SyncEngine';
 import {__resetFirestoreCacheForTests} from '../src/lib/sync/firestore';
 import {__resetNetInfoCacheForTests} from '../src/lib/sync/netinfo';
-import {nextUpdatedAt} from '../src/lib/sync/timeUtils';
 import {logger} from '../src/lib/utils/logger';
 import type {SyncAdapter, SyncEntity} from '../src/lib/sync/types';
 
@@ -768,12 +769,6 @@ const copia = (value: string, updatedAt: number): Data => ({
   updatedAt,
   deleted: false,
   deletedAt: null,
-});
-const lapida = (value: string, updatedAt: number): Data => ({
-  value,
-  updatedAt,
-  deleted: true,
-  deletedAt: updatedAt,
 });
 
 /** El otro telefono escribe en la nube. */
@@ -908,11 +903,6 @@ const reloj = (d: unknown): number | null => {
   return typeof v === 'number' ? v : null;
 };
 
-const out = (titulo: string, o: unknown): void => {
-  if (process.env.S231_VER !== '1') return;
-  process.stdout.write(`\n[s231] ${titulo}\n${JSON.stringify(o, null, 1)}\n`);
-};
-
 const {INTENTS_STORAGE_KEY} = jest.requireActual<
   typeof import('../src/lib/sync/intents')
 >('../src/lib/sync/intents');
@@ -925,33 +915,6 @@ const REGLAS = [
   ['reglas LWW', true],
 ] as const;
 
-/** Un telefono (reloj en hora) con la copia `Nfut` del otro aparato, que
- *  lleva el reloj 10 min por delante, aplicada en esta sesion. */
-async function telefonoConNfut(uid: string) {
-  const T = Date.now();
-  const tel = await telefono(uid, T - 5 * MIN);
-  const FUT = T + 10 * MIN;
-  otro(uid, 'doc', copia('Nfut', FUT));
-  await settle(30);
-  expect(ver(tel.localStore.get('doc'))).toBe('Nfut');
-  return {...tel, T, FUT, uid};
-}
-
-/** Otro proceso de la app sobre la misma tienda y el mismo disco. */
-async function reiniciar(r: {
-  engine: SyncEngine;
-  adapter: Fixture['adapter'];
-  uid: string;
-}): Promise<SyncEngine> {
-  r.engine.stop();
-  await settle();
-  const otra = new SyncEngine();
-  otra.register(r.adapter);
-  await otra.start(r.uid);
-  await settle(30);
-  return otra;
-}
-
 /** Lo que espera en la cola, con los relojes enteros. */
 const enCola = (engine: SyncEngine) =>
   engine.__getQueueForTests().map(q => ({
@@ -962,7 +925,8 @@ const enCola = (engine: SyncEngine) =>
   }));
 
 // =============================================================
-// S234 — las filas. Primero la medicion; despues el arreglo.
+// S234 — las filas. Las «R9-939», vistas fallar con `src/` en `b015a970`;
+// la guarda y el VISTO pasan con y sin el arreglo.
 // =============================================================
 
 const ahoraReal = Date.now.bind(Date);
