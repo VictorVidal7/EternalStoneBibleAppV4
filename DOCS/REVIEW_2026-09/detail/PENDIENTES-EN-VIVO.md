@@ -1087,7 +1087,8 @@ Pide un APK debug nuevo (el del AVD libre es de 2026-09) y una app SIN cuenta (u
 prueba no puede llegar a Firestore de producción). La nota larga se siembra en la base local, no se teclea.
 
 - El aviso bajo el editor de notas del lector con el teclado arriba: ¿se ve, o lo tapa?
-- El toast de «La nota tiene… el máximo es 200 000» sobre la hoja abierta (lector, lectio, resaltados) y el de la
+- El toast de «La nota tiene… el máximo es 200 000» (`notes.tooLong`) sobre la hoja abierta (lector, resaltados),
+  el de lectio, que es otro («Con tu oración, la nota de este versículo tendría…», `lectio.noteTooLong`), y el de la
   hoja de colecciones en 200.
 - Pegar 200 001 caracteres en el editor: que nada recorte en silencio y que «Guardar» quede detenido.
 - Una nota sembrada por encima del tope: se abre entera, se acorta y se guarda, y se borra.

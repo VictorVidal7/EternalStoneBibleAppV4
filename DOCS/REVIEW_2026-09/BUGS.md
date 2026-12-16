@@ -20538,8 +20538,9 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   niegan: su lápida si la copia local es MÁS LARGA o del mismo largo con otro texto (el borrado no llega nunca),
   corregirle una errata sin cambiar el largo, y agrandarlo; y (D4-5, B6) restaurar un respaldo como alta sobre un
   doc borrado de verdad (D4 sugiere que la app lo detecte y avise; sin decidir).** MEDIDO por Duet D4 en su emulador (nota de 250 000:
-  lápida con 250 010, o con otra de 250 000; 210 etiquetas: lápida con 211); aquí lo sostienen las filas `longer` y
-  `other` de `rules-tests/kept.rules.test.ts` (la misma regla), sin fila propia para la lápida.
+  lápida con 250 010, o con otra de 250 000; 210 etiquetas: lápida con 211); aquí lo fija, desde la 232, el bloque
+  «R9-947» de `rules-tests/kept.rules.test.ts` (`99eaee3e`, Duet D7: seis filas con la conducta de hoy; si se
+  arregla en las reglas, se dan vuelta las cuatro que niegan). El alta sobre un doc borrado (B6) no tiene fila.
   - **Con las reglas de hoy:** no muerde. Pide un doc de la nube fuera de tope (una nota de más de 200 000
     caracteres, más de 200 colecciones): lo cuenta la auditoría de producción; si no hay ninguno, no aplica.
   - **Arreglos candidatos (sin escribir):** en la app, que la lápida mande `null` en todo campo con tope que lo

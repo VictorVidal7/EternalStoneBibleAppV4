@@ -66,7 +66,8 @@ corrigió en `detail/S230-reglas-lww.md`, `detail/LANZAMIENTO.md`, `BUGS.md` y e
 - Sync, para la 233 (es código de `src/lib/sync/`): la cabecera de `timeUtils.ts` dice que las notas guardan ISO y
   que el mazo de memoria va sin `updatedAt`; `2d9400f6` lo cambió (D6-24).
 - Docs: los commits de la 230 citan `ee00eed0`, `b7ecdb0c`, `5bba73fc` y `4b0df7c3`, que existen como objetos pero
-  no en ninguna rama: son de una historia reescrita (D6-23).
+  no en ninguna rama: son de una historia reescrita (D6-23). Un `git gc` puede borrarlos; en `main`, los commits del
+  mismo asunto son `57df29cc`, `b952df50`, `2d9400f6` y `1377dbf5` (en ese orden; Duet D10-20).
 
 De Duet D8 (`R9-945`, el tope en la interfaz), lo que pide sync y quedó (para la 233 o el día de publicar):
 
@@ -79,10 +80,12 @@ De Duet D8 (`R9-945`, el tope en la interfaz), lo que pide sync y quedó (para l
 - Sync: el editor de fusión de `app/(tabs)/conflicts.tsx` (un `TextInput` por campo distinto) escribe `note` y
   `tags` por `resolveConflict` sin tope de interfaz (visto por el principal al cerrar el inventario de editores).
 - **Decidido en la 233** (el principal, por la delegación del diseño técnico de sync, CONTINUAR §7): el pliegue,
-  el import, «más corta contra el teléfono» y el editor de fusión NO entran en la tanda de los sellos. Quedan atados
+  el import, «más corta contra el teléfono», el editor de fusión y el tope de 40 000 (abajo) NO entran en la tanda de los sellos. Quedan atados
   a la auditoría de producción, como `R9-947`: piden una nota de más de 200 000 caracteres o un favorito en más de
   200 colecciones, y si la auditoría no encuentra ninguno, solo los alcanza quien los cree después; recortar el
   texto del usuario no es un arreglo. Se re-deciden con el resultado de la auditoría, antes de publicar las reglas.
+- Sync: el tope de 40 000 caracteres de las etiquetas unidas (`d.tags.join('').size() <= 40000`) no está en la
+  interfaz. La hoja no lo alcanza (nombres de 40: 200 × 40 = 8 000); un import o sync, sí (D8; Duet D10-14).
 - Pruebas: `__tests__/readerNoteSheet.test.tsx` tiene una fuga en el arnés (la fila R9-205 deja el mock de
   `intend` colgado y la siguiente lo hereda); el bloque de `R9-945` lo reinicia en su `beforeEach`.
 

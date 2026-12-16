@@ -175,7 +175,7 @@ cierre de la 231 (`4704cdd8`, con el OK de Victor y el CI verde).
 
 - **`note` y `tags` sin tope en la interfaz: «Tope en la interfaz».** Una nota de más de 200 000 caracteres o un
   favorito en más de 200 colecciones se negarían con las reglas nuevas (hoy el límite real es el MiB de
-  Firestore). Queda de compuerta (§5), sin construir.
+  Firestore). Queda de compuerta (§5); construido en la 232 (`1b112999`, Duet D8; §9).
 - **Un job de CI para `npm run test:rules`: «Sí, en cada push».** Corre siempre porque `payloadsReales` importa
   código de la app. Lo escribió Duet (D5, Opus 5.5) con el lanzador endurecido (D3-7, D3-8 y D3-13) y se revisó
   acá: cada conducta nueva vista fallar con el lanzador de antes, en Windows; las señales, solo en su Linux.
@@ -229,7 +229,8 @@ probablemente la suite de antes). Las dos ramas de
 «acortar» y `saneClock`, atacadas en secuencias: sin trinquete, y ningún `||` convierte un error en «permite».
 Nuevo: `R9-946` (D4-1, re-medido acá: `nextUpdatedAt` sobre un reloj de 1e14 − 1 o más da un reloj que
 `saneClock` niega) y `R9-947` (D4-2, D4-3 y D4-5: a un doc que ya estaba fuera de tope se le niega la lápida con
-una copia más larga o distinta, la errata del mismo largo y crecer), los dos compuerta H2. D4-4, D4-6 y D4-7, sin
+una copia más larga o distinta, la errata del mismo largo y crecer; y, B6, restaurar un respaldo como alta sobre un
+doc borrado), los dos compuerta H2. D4-4, D4-6 y D4-7, sin
 número (`VISTOS-SIN-NUMERO.md`). Informe: `_scratch/S231-duet/D4-vuelta/`.
 
 **Decisiones de Victor (AskUserQuestion, 2026-12-15).** Recrear tras una lápida adelantada, ajena o propia
@@ -250,11 +251,17 @@ de `resolveConflict` con el oyente caído); `R9-942`, `settleDenied` después de
 
 - **D6** (lector de los docs de la 231): 25 hallazgos; lo cierto, corregido en `b141c7cf` (el plan de vuelta atrás
   publica una COPIA de las 9 líneas vivas, `R9-946` en el piso de build, App Check en §5, la fórmula de
-  `nextUpdatedAt`, `R9-939` (b)). Informe: `_scratch/S232-duet/D6-vuelta/`.
+  `nextUpdatedAt`, `R9-939` (b)). Fueron a VISTOS (232): D6-23 y D6-24. Sin decidir: D6-17 (si la mitad
+  keepTheirs de H7, una edición que se pierde, lleva número; es sync). D6-15, cierto en parte: la fila «a new field
+  does not» de `kept` ya existía (§8). Informe: `_scratch/S232-duet/D6-vuelta/`.
 - **D7** (autor de pruebas de reglas, `99eaee3e`): 13 filas nuevas (262 de 262). Las de `R9-947` en `kept` FIJAN la
   conducta de hoy; los mutantes «lápida libre» en `strOk` y en `tagsOk` (S4, T1) solo los matan ellas: si se
-  decide arreglar `R9-947` en las reglas, son las que se dan vuelta a propósito. `f3PendingWrite` sin plazos (D4-6):
-  la devolución del SDK llega en dos formas (medido en 30 repeticiones) y las dos se aceptan; 10 de 10 seguidas en
-  Windows; el mutante sin LWW sigue muriendo ahí. Mutantes: `_scratch/S232-mut/`.
+  decide arreglar `R9-947` en las reglas, son las que se dan vuelta a propósito. Las otras 9 (−0, 1.5, 2^53,
+  `operaciones` y las dos de `null`) mueren con mutantes que ya mataban filas viejas: fijan un contrato, no cubren
+  una rama nueva (D7). Cada una de las 13, vista caer acá con su mutante (los logs, en `_scratch/S232-mut/`).
+  `f3PendingWrite` sin plazos (D4-6): la devolución del SDK llega en dos formas (medido en 30 repeticiones) y las
+  dos se aceptan; 10 de 10 seguidas en Windows (acá, sin log guardado; D7, en su máquina: 25 de 25 sin carga, y 24
+  de 25 con carga, la otra por el puerto); queda una red de 20 s (`SAFETY_MS`); el mutante sin LWW sigue muriendo
+  ahí. Mutantes: `_scratch/S232-mut/`.
 - **D8** (autor de `R9-945`, `1b112999`): el tope en la interfaz (ver `BUGS.md`). Sin `maxLength` a propósito.
 - **D9** (revisor independiente de D7 y D8): armado al cierre de la 232 (`_scratch/S232-duet/D9/`), para cargar en la 233 con D10 (lector de los docs).
