@@ -114,6 +114,8 @@ const CONFLICT_WINDOW_MS = 30000;
  * device made offline and pushed later than this.)
  */
 const MARK_FIRST_MS = 10 * 60_000;
+/** R9-949 (S234) — how often `awaitServerCaughtUp` looks again. */
+const SERVER_WAIT_POLL_MS = 100;
 
 /**
  * Sprint 49 — hard cap on how many resolved-conflict docs
@@ -3040,6 +3042,43 @@ export class SyncEngine {
    */
   async queueAccount(): Promise<string | null> {
     return this.uid ?? (await this.loadStoreOwner());
+  }
+
+  /**
+   * R9-949 (S234) — whether the cloud has told this phone what it holds of
+   * `collections`, waiting for it up to `timeoutMs`. A backup restored for
+   * the account is stamped past what this phone knows of each doc (see
+   * `newestKnownClock`), so the restore wins over every copy that already
+   * existed. A copy of another device not delivered yet (just signed in, the
+   * app started offline, the listener back in the cache) is known to nobody
+   * here: stamped below it, the restore lost that doc in silence, on both
+   * rule sets (S234 M4).
+   *
+   * `true` once there is a session and each collection asked for no longer
+   * waits for the server, the same test the queue goes by (`awaitsServer`):
+   * its listener applied the server's snapshot, or the collection has no
+   * adapter, or its listener failed (none of those ever delivers). `false`
+   * with no session, when the session ends or changes meanwhile (`stop()`),
+   * or once `timeoutMs` passed. No read of the cloud and nothing done to the
+   * listener: it waits for what the listener delivers anyway. Polled, so it
+   * holds no hook in the listener; counted in polls, not by `Date.now()`, so
+   * a clock that stands still or goes back cannot keep it waiting.
+   */
+  async awaitServerCaughtUp(
+    collections: readonly string[],
+    timeoutMs: number,
+  ): Promise<boolean> {
+    const uid = this.uid;
+    if (uid === null) return false;
+    const polls = Math.max(0, Math.ceil(timeoutMs / SERVER_WAIT_POLL_MS));
+    for (let i = 0; ; i++) {
+      if (this.uid !== uid) return false;
+      if (collections.every(c => !this.awaitsServer(c))) return true;
+      if (i >= polls) return false;
+      await new Promise<void>(resolve => {
+        setTimeout(resolve, SERVER_WAIT_POLL_MS);
+      });
+    }
   }
 
   /**
