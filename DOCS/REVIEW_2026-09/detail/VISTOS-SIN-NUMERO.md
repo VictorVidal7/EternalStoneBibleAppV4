@@ -122,3 +122,9 @@ Del triaje de Duet D2 sobre la rama `fix/s230-reglas-lww` (`detail/S230-reglas-l
   con el reloj adelantado (`mergeVerseNotes`; fila «DE PASADA» de las sondas de sellos).
 - Sync, de pasada (carril P2): la tarjeta de conflicto guarda el «mío» viejo cuando la fila ya cambió (filas
   «D2-H7» y «D2-B1» (c): keepMine sube la fila de ahora; keepTheirs la pisa).
+
+## De la sesión 233
+
+- Sync, de pasada (carril D, visto al arreglar `R9-941`; sin medir aparte): la entrega de `readDenied` pone
+  `lastError: null` aunque el oyente de la colección siga caído, así que el error del oyente deja de verse. Ya
+  pasaba antes de la 233 (`src/lib/sync/SyncEngine.ts`, `readDenied`).

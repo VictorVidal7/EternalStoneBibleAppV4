@@ -87,9 +87,18 @@ consecuencia de entonces (divergencia callada); con la regla pasaba a ser pérdi
 
 - Lo llevan: la edición del usuario en cada servicio (carril S), la lápida de un borrado del usuario y el `now` de
   `resolveConflict` (carril E).
-- **No lo llevan** las copias que viajan con su reloj: restaurar, el bulk push, lo aparcado de otra cuenta, lo que
-  el motor reconstruye al arrancar. Re-selladas, un respaldo viejo le ganaría a la copia nueva de la nube y se
-  reabriría `R9-126`. Por eso `writeEntity` no se cambia a ciegas.
+- **No lo llevan** las copias que viajan con su reloj: restaurar (sin cuenta; con cuenta, ver abajo), el bulk push,
+  lo aparcado de otra cuenta, lo que el motor reconstruye al arrancar. Re-selladas, un respaldo viejo le ganaría a
+  la copia nueva de la nube y se reabriría `R9-126`. Por eso `writeEntity` no se cambia a ciegas.
+- **Corregido en la 233 (el inventario de sellos, por lectura): restaurar CON cuenta sí se re-sella.** Cuando el
+  motor dice qué cuenta tomaría la cola (`queueAccount`), `BackupService.ts` re-sella TODA fila restaurada
+  (favoritos, notas, resaltados y tarjetas, no solo sus lápidas) antes de escribirla y encolarla: `restoreClocks`,
+  la más nueva en `top = max(Date.now(), lastRestoreTop + 1)` (`nextRestoreClocks`) y las demás escalonadas por
+  debajo, en el orden de sus relojes del archivo. Es la opción B de
+  `R9-126` («el respaldo gana»), y no mira ninguna copia de la nube. Sin cuenta, las filas conservan los relojes del
+  archivo. Lo que no re-sella es el motor: `queueRestored` → `writeEntity` sube la copia con el reloj que recibe
+  (las filas CONTROL de `R9-940`). Qué hace eso con una copia de la nube adelantada: PENDIENTE (carril C / F);
+  sin decidir aquí.
 - Descartado: el re-sello reactivo dentro del apply que prototipó F2 (escribe la fila local en medio de una entrega,
   con una carrera contra una edición, y hacía ganar a un respaldo propio más viejo: cambio de política en `R9-243`).
 - Consecuencia aceptada: en el aparato del reloj adelantado, mi edición llega a 1 ms de su copia y puede levantar un
@@ -159,9 +168,16 @@ cierre de la 231 (`4704cdd8`, con el OK de Victor y el CI verde).
 - **Ningún build desde `main` antes de los arreglos de la 233.** `R9-939` (c) muerde con las reglas de HOY y lo
   trae el sello nuevo (como `R9-937`, que Victor aceptó); y el build que lleve el motor y los sellos es el piso del
   día de publicar: tiene que llevar también los arreglos de `R9-936`, `R9-938` a
-  `R9-944` y `R9-946`, y el de `R9-947` si se elige el arreglo en la app (Duet D6-2).
-- **El sello sobre un reloj que no es sano (`R9-946`)** y **qué se hace con un doc que ya estaba fuera de tope
-  (`R9-947`)**, con el resultado de la auditoría: el detalle, en §8 y en `BUGS.md`.
+  `R9-944`, y el de `R9-947` si se elige el arreglo en la app (Duet D6-2). **Sesión 233 (§10):** entraron
+  `R9-938`, `R9-939`, `R9-941`, `R9-942` y `R9-944`, y `R9-940` con una duda abierta; `R9-946` ya no va en el build
+  (opción A, abajo). La compuerta sigue en pie: faltan `R9-936` y `R9-943` (PENDIENTE, carril C / F), la fila de
+  control de `R9-940` (carril F) y la verificación de cierre de cada arreglo.
+- **El sello sobre un reloj que no es sano (`R9-946`): opción A, sesión 233.** Sin arreglo en la app (el candidato,
+  descartado por lo medido); lo decide la auditoría de producción, como `R9-947`, y **la auditoría tiene que correr
+  ANTES de cortar el build piso**. Si encuentra algún reloj de 1e14 − 1 o más: reparar ese doc en la nube, o la
+  opción B (el sello y el LWW de entrada, juntos) con un piso nuevo.
+- **Qué se hace con un doc que ya estaba fuera de tope (`R9-947`)**, con el resultado de la auditoría. El detalle
+  de los dos, en §8, §10 y en `BUGS.md`.
 - **App Check, al menos en monitoreo** (paso 5 de `detail/S169-tanda-v4.md` §4; el encabezado del borrador lo
   pide antes de publicar; Duet D6-6): `R9-136`.
 - **Un plan de vuelta atrás** (D3): si las reglas nuevas niegan en masa, se vuelven a publicar las vivas de hoy
@@ -223,6 +239,10 @@ vivo (la limpieza a mano, en RECETAS) y en Windows las señales están sin proba
 | B3  | **Falso**: el flush que `flushAgain` relanza arma su lote con `isDue`                                                                                                                                                                     | —                                                                                                                                                      | —                          | —                                    |
 | B4  | Por lectura: la carrera lectura / escritura es anterior, y perderla da el «ahora» de antes; con LWW, sin medir (D2: negada y explicada)                                                                                                   | Igual que antes                                                                                                                                        | No                         | Sin número                           |
 
+Desde la 233 esas sondas tienen otro nombre y fijan el arreglo (§10): H4, «R9-939 (a)», «(b)» y «(c)» (en (b) la
+copia ya no deshace el borrado); H6, «R9-940 D2-H6, …»; H1, «ARREGLADO R9-941 …»; H3, «ARREGLADO R9-942 …»; B2,
+«ARREGLADO R9-944 (D2-B2)». La tabla queda como la midió la 231.
+
 **Duet D4 (las reglas finales; volvió al cierre de la 231, ya mergeada la rama).** 82 mutantes en su emulador:
 sobreviven los equivalentes y M04, que acá ya muere desde `35374d39` (D4 no dice contra qué commit corrió;
 probablemente la suite de antes). Las dos ramas de
@@ -245,7 +265,7 @@ Arreglos candidatos, de los carriles (sin escribir): `R9-939`, `settleIntents` c
 `nextUpdatedAt(newestClockOf(...))`; `R9-936` y `R9-943`, sellar el alta sin fila y la edición con conflicto
 pendiente sobre `newestClockOf`; `R9-941`, que la copia de `readDenied` no sume al cursor (y el `advanceCursor`
 de `resolveConflict` con el oyente caído); `R9-942`, `settleDenied` después del corte `R9-738`; `R9-944`, el
-`firestoreFn()` dentro del `try`.
+`firestoreFn()` dentro del `try`. Lo que entró y lo descartado, en §10.
 
 ## 9. Sesión 232: Duet D6, D7 y D8 (Opus; sin tocar el motor)
 
@@ -265,3 +285,55 @@ de `resolveConflict` con el oyente caído); `R9-942`, `settleDenied` después de
   ahí. Mutantes: `_scratch/S232-mut/`.
 - **D8** (autor de `R9-945`, `1b112999`): el tope en la interfaz (ver `BUGS.md`). Sin `maxLength` a propósito.
 - **D9** (revisor independiente de D7 y D8): armado al cierre de la 232 (`_scratch/S232-duet/D9/`), para cargar en la 233 con D10 (lector de los docs).
+
+## 10. Sesión 233: los arreglos del motor
+
+Fecha: 2026-12-16. Ningún informe de carril dice haber desplegado algo. Cada carril trabajó en su worktree sobre
+`d8097c61`; sus commits están en la rama de la sesión (`738ed2b6`). Los shas de abajo son los integrados (los de
+los informes son de los worktrees). Informes: `_scratch/S233-informes/`; evidencia de revertir de B y D:
+`_scratch/S233-evid/`. La evidencia de revertir se corrió en el worktree de cada carril; **la verificación de
+cierre sobre la rama: PENDIENTE.** El detalle de cada número, en `BUGS.md`.
+
+**Lo que entró, por carril.**
+
+| Carril | Número   | Commit                             | Qué                                                                                                                                        |
+| ------ | -------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| A      | `R9-939` | `c8248f8e`                         | `settleIntents` sella la lápida que reconstruye con `nextUpdatedAt(intent.before, intent.at)`                                              |
+| A      | `R9-938` | `738ed2b6`                         | `WriteIntent.seen` (en memoria, lo pone `IntentLog.add`); `queueDelete` sella sobre `max(newestClockOf, seen)`                             |
+| B      | `R9-940` | `6e43b10d`                         | `batchEntity` en `queueWrites` y `queueRestored`; el pliegue pasa el reloj de cada fila que borra (`NotesFold.removedClocks`)              |
+| D      | `R9-941` | `d59f4cea`                         | La copia de `readDenied` no mueve el cursor (`pointRead`); el avance de `resolveConflict` no corre con el oyente caído (`ServerSync.down`) |
+| D      | `R9-942` | `422a8660`                         | El corte de `R9-738` se mira antes de `settleDenied`                                                                                       |
+| D      | `R9-944` | `0a0318aa`                         | `firestoreFn()` dentro del `try` de `readDenied`                                                                                           |
+| E      | `R9-946` | `2c91e77e`, `a020de72`, `40b822c5` | Solo mediciones (jest con `lwwOk` entera y filas de reglas en el emulador); sin arreglo                                                    |
+| E      | —        | `793374c4`                         | La cabecera de `timeUtils.ts`, contra el código de hoy (Duet D6-24)                                                                        |
+
+Estado: `R9-938`, `R9-939`, `R9-941`, `R9-942` y `R9-944`, ✅ ARREGLADO (verificación de cierre pendiente).
+`R9-940`, arreglo integrado; el cierre espera la fila de control del carril F. `R9-946`, opción A (§5).
+
+**Lo descartado, con su porqué.**
+
+- `R9-946`: el candidato `prev + 1 < 1e14` (zona 2: pierde el texto; zona 3: diverge callado con las reglas de
+  hoy) y el tope `min(prev + 1, 1e14 − 1)` (callado, y el mismo reloj para contenidos distintos). Medido.
+- `R9-938`: que `IntentLog.add` no herede `copied` de una intención que no es `live`: cierra 9b y no 9d. Medido.
+- `R9-941`: recortar el avance de `resolveConflict` al reloj de «lo suyo»: si «lo suyo» lo trajo la lectura, X
+  queda bajo el piso igual (fila «la union»).
+- `R9-942`: condicionar el arreglo al oyente caído: deja la premisa falsa del corte y la ventana en que el oyente
+  cae después del corte.
+- `R9-940`: leer la fila local de id viejo en el import: en un aparato ya plegado no existe (medido sobre SQLite).
+
+**Lo que queda.**
+
+- `R9-936` y `R9-943`: PENDIENTE (carril C / F). La línea del candidato de `R9-936` («cubre la lápida ajena
+  mientras el motor la recuerde») era falsa; corregida en `BUGS.md` (por lectura).
+- Del inventario de sellos (`_scratch/S233-informes/inventario-sellos.md`, por lectura sobre `d8097c61`): la fila
+  que escribe el pliegue de notas cuando une textos (N1) y el restore con cuenta (N3, §3): PENDIENTE (carril C / F).
+- `R9-940`: el residuo del import de un respaldo y la duda de diseño (la lápida del import sellada por encima puede
+  borrar en todos lados el texto más nuevo del otro): pendiente de la fila de control del carril F.
+- Abierto de `R9-939` y `R9-938` (detalle en `BUGS.md`): el arranque ya no hace lo mismo que el camino vivo cuando
+  la copia llega después del anuncio; el empate en la unión (familia de `R9-937`); `seen` es más ancho que el bug;
+  con dos motores, si `noteIntent` va al motor que escribe la cola, `seen` queda en ese motor y se comporta como
+  antes.
+- `R9-946`: la auditoría de producción, ANTES de cortar el build piso (§5).
+- Sin número (`detail/VISTOS-SIN-NUMERO.md`, 233): la entrega de `readDenied` pone `lastError: null` aunque el
+  oyente siga caído.
+- La verificación de cierre de cada arreglo, sobre la rama integrada.
