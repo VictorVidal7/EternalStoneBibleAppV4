@@ -670,10 +670,11 @@ jest.mock('../src/lib/achievements/AchievementService', () => {
 });
 
 // Imports AFTER jest.mock so the lazy require captures the mock module.
+import {readFileSync} from 'fs';
+import {join} from 'path';
 import {DatabaseSync} from 'node:sqlite';
 import bibleDB, {BibleDatabase, type NotesFold} from '@lib/database';
 import {SyncEngine, cursorStorageKey} from '../src/lib/sync/SyncEngine';
-import {toMillis} from '../src/lib/sync/timeUtils';
 import {setSyncEngine} from '../src/lib/sync/instance';
 import {__resetFirestoreCacheForTests} from '../src/lib/sync/firestore';
 import {__resetNetInfoCacheForTests} from '../src/lib/sync/netinfo';
@@ -681,15 +682,19 @@ import {
   notesSyncAdapter,
   NOTES_VERSE_KEY_FLAG,
   __resetNotesFoldedForTests,
+  buildNoteRemotePayload,
 } from '../src/lib/sync/adapters/notes';
-import {highlightsSyncAdapter} from '../src/lib/sync/adapters/highlights';
-import {LOCAL_STORE_OWNER_KEY} from '../src/lib/sync/localStoreOwner';
+import {
+  highlightsSyncAdapter,
+  buildHighlightRemotePayload,
+} from '../src/lib/sync/adapters/highlights';
 import {setAchievementServiceInstance} from '../src/lib/achievements/instance';
 import {
   importBackup,
+  parseBackupPayload,
   BACKUP_FORMAT_VERSION,
-  type BackupPayload,
 } from '../src/services/BackupService';
+import {verseNoteId} from '../src/lib/notes/verseNoteKey';
 import {logger} from '../src/lib/utils/logger';
 
 /** Los motores que arrancaron en la fila: `afterEach` los para antes de
@@ -778,7 +783,6 @@ beforeEach(async () => {
   mockDenyOther = null;
   mockDenyBare = null;
   mockSetAttempts.length = 0;
-  adelanto = 0;
   __resetFirestoreCacheForTests();
   __resetNetInfoCacheForTests();
   mockFirestoreFn.mockClear();
@@ -795,4 +799,732 @@ afterEach(async () => {
   setSyncEngine(null);
   mockSoltarFreno();
   for (let i = 0; i < 10; i++) await flush();
+});
+
+// =============================================================
+// S235 — el ensayo del respaldo minimo
+// =============================================================
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+const DAY = 24 * HOUR;
+type Data = Record<string, unknown>;
+type Coll = MockCollRef & {
+  __fire: (c: unknown[]) => void;
+  __cloud: (id: string) => unknown;
+};
+type Col = 'favorites' | 'notes' | 'highlights' | 'memoryCards';
+const COLS: Col[] = ['favorites', 'notes', 'highlights', 'memoryCards'];
+const UID = 'cuenta-real';
+const iso = (ms: number) => new Date(ms).toISOString();
+/** El id del doc en Firestore (`SyncEngine.toDocId`: una `/` no cabe; las
+ *  cartas del mazo, `Psalms/117/2`, van como `Psalms~117~2`). */
+const docId = (id: string): string => id.replace(/\//g, '~');
+
+const collC = (c: Col): Coll => {
+  mockFirestoreFn().collection(`users/${UID}/${c}`);
+  return mockCollections.get(`users/${UID}/${c}`) as Coll;
+};
+/** El otro aparato escribio el doc en la nube (o ya estaba). */
+function enLaNube(c: Col, id: string, data: Data): void {
+  collC(c).__fire([
+    {type: 'modified', doc: {id, exists: true, data: () => data}},
+  ]);
+}
+
+// ---- los archivos que se entregan (los mismos bytes que se importan) ----
+
+const DIR = join(
+  __dirname,
+  '..',
+  'DOCS',
+  'REVIEW_2026-09',
+  '_scratch',
+  'S235-r949',
+);
+type Seccion = 'highlights' | 'favorites' | 'memoryDeck' | 'notes';
+const archivo = (s: Seccion): string =>
+  readFileSync(join(DIR, `respaldo-${s}.json`), 'utf8');
+
+/** La coleccion de sync de cada seccion, y el id del doc nuevo. */
+const NUEVO: Record<Seccion, {col: Col; id: string}> = {
+  highlights: {col: 'highlights', id: 'Psalms:117:2'},
+  favorites: {col: 'favorites', id: 'fav_S235_prueba'},
+  memoryDeck: {col: 'memoryCards', id: 'Psalms/117/2'},
+  notes: {col: 'notes', id: verseNoteId('Psalms', 117, 2)},
+};
+
+// ---- lo que el telefono (el AVD con la cuenta) ya tiene ----
+
+interface Previos {
+  favs: Array<Data & {id: string}>;
+  notas: Array<Data & {id: string}>;
+  subs: Array<Data & {verseId: string}>;
+  cartas: Array<Data & {verseKey: string}>;
+}
+
+function previos(P: number): Previos {
+  const n12 = [1, 2];
+  return {
+    favs: n12.map(n => ({
+      id: `fav_prev_${n}`,
+      verseId: `Genesis_1_${n}`,
+      book: 'Genesis',
+      chapter: 1,
+      verse: n,
+      text: `t${n}`,
+      category: 'other',
+      rating: 5,
+      tags: [],
+      note: null,
+      createdAt: P - DAY,
+      updatedAt: P,
+    })),
+    notas: n12.map(n => ({
+      id: verseNoteId('Genesis', 1, n),
+      book: 'Genesis',
+      chapter: 1,
+      verse: n,
+      text: `t${n}`,
+      note: `nota previa ${n}`,
+      createdAt: iso(P - DAY),
+      updatedAt: iso(P),
+      version: 'RVR1960',
+      verseEnd: null,
+    })),
+    subs: n12.map(n => ({
+      id: `highlight_prev_${n}`,
+      verseId: `Genesis:1:${n}`,
+      bookId: 'Genesis',
+      chapter: 1,
+      verse: n,
+      color: 'blue',
+      createdAt: P - DAY,
+      updatedAt: P,
+    })),
+    cartas: n12.map(n => ({
+      verseKey: `Genesis/1/${n}`,
+      bookName: 'Genesis',
+      chapter: 1,
+      verse: n,
+      text: `t${n}`,
+      version: 'RVR1960',
+      box: 3,
+      dueAt: iso(P + DAY),
+      addedAt: iso(P - DAY),
+      lastReviewedAt: iso(P),
+      reviewCount: 4,
+      lapseCount: 0,
+      ease: 2.5,
+      updatedAt: P,
+    })),
+  };
+}
+
+/** Lo NO sincronizado en AsyncStorage (progreso, planes, busquedas,
+ *  preferencias, tema, y claves `local`). */
+const NO_SINCRONIZADAS: Record<string, string> = {
+  readingProgress: '{"Genesis":{"1":100}}',
+  '@reading_plan_progress': '{"plan1":{"completedDays":[1,2]}}',
+  '@reading_plan_read_chapters': '{"plan1":["Genesis 1"]}',
+  '@bible_search_history': '["amor"]',
+  '@reader_side_by_side': '1',
+  '@reader_preferences': '{"fontSize":20}',
+  '@app_theme_mode': 'dark',
+  '@app_color_theme': 'ocean',
+  '@memory_daily_goal': '7',
+  '@app_language': 'es',
+  '@bible_version': 'RVR1960',
+  '@prayer_log': '[{"id":"p1"}]',
+};
+
+const favRemoto = (f: Data): Data => ({
+  ...f,
+  deleted: false,
+  deletedAt: null,
+});
+
+async function sembrar(prev: Previos): Promise<void> {
+  const ins = (sql: string, ...v: unknown[]) =>
+    sqlite.raw.prepare(sql).run(...(v as never[]));
+  for (const f of prev.favs) {
+    ins(
+      `INSERT INTO favorites (id, verse_id, book_name, chapter, verse, text, category, rating, tags, note, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      f.id,
+      f.verseId,
+      f.book,
+      f.chapter,
+      f.verse,
+      f.text,
+      f.category,
+      f.rating,
+      JSON.stringify(f.tags),
+      null,
+      f.createdAt,
+      f.updatedAt,
+    );
+    enLaNube('favorites', f.id, favRemoto(f));
+  }
+  for (const n of prev.notas) {
+    ins(
+      `INSERT INTO notes (id, book_name, chapter, verse, verse_text, note, created_at, updated_at, version, verse_end)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      n.id,
+      n.book,
+      n.chapter,
+      n.verse,
+      n.text,
+      n.note,
+      n.createdAt,
+      n.updatedAt,
+      n.version,
+      null,
+    );
+    enLaNube('notes', n.id, {
+      ...buildNoteRemotePayload(n as never),
+      deleted: false,
+      deletedAt: null,
+    });
+  }
+  for (const h of prev.subs) {
+    ins(
+      `INSERT INTO highlights (id, verse_id, book_id, chapter, verse, color, category, note, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      h.id,
+      h.verseId,
+      h.bookId,
+      h.chapter,
+      h.verse,
+      h.color,
+      null,
+      null,
+      h.createdAt,
+      h.updatedAt,
+    );
+    enLaNube('highlights', h.verseId, {
+      ...buildHighlightRemotePayload(h as never),
+      deleted: false,
+      deletedAt: null,
+    });
+  }
+  const mazo: Record<string, Data> = {};
+  for (const c of prev.cartas) {
+    mazo[c.verseKey] = c;
+    enLaNube('memoryCards', docId(c.verseKey), favRemoto(c));
+  }
+  await AsyncStorage.setItem('@memory_deck', JSON.stringify(mazo));
+  // Lo no sincronizado en SQLite: review events y el ultimo punto de lectura.
+  for (const n of [1, 2]) {
+    ins(
+      `INSERT INTO review_events (id, verse_key, book_name, grade, box_before, box_after, interval_days, reviewed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `rev_prev_${n}`,
+      `Genesis/1/${n}`,
+      'Genesis',
+      'good',
+      2,
+      3,
+      4,
+      prev.cartas[0].updatedAt as number,
+    );
+  }
+  ins(
+    `INSERT OR REPLACE INTO reading_progress (id, book_name, chapter, verse, timestamp)
+     VALUES (1, 'Genesis', 1, 2, ?)`,
+    iso(prev.cartas[0].updatedAt as number),
+  );
+  await AsyncStorage.multiSet(Object.entries(NO_SINCRONIZADAS));
+}
+
+// ---- los adapters de favoritos y del mazo (en la app viven en un Context) ----
+
+type FilaFav = {
+  id: string;
+  verse_id: string;
+  book_name: string;
+  chapter: number;
+  verse: number;
+  text: string;
+  category: string;
+  rating: number;
+  tags: string | null;
+  note: string | null;
+  created_at: number;
+  updated_at: number;
+};
+const favDeFila = (r: FilaFav): Data => ({
+  id: r.id,
+  verseId: r.verse_id,
+  book: r.book_name,
+  chapter: r.chapter,
+  verse: r.verse,
+  text: r.text,
+  category: r.category,
+  rating: r.rating,
+  tags: r.tags ? JSON.parse(r.tags) : [],
+  note: r.note ?? null,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+});
+const adapterFavoritos = {
+  collection: 'favorites',
+  async getLocal(id: string) {
+    const r = sqlite.raw
+      .prepare('SELECT * FROM favorites WHERE id = ?')
+      .get(id) as FilaFav | undefined;
+    return r ? favDeFila(r) : null;
+  },
+  async applyRemoteUpsert(id: string, d: Data) {
+    sqlite.raw
+      .prepare(
+        `INSERT OR REPLACE INTO favorites (id, verse_id, book_name, chapter, verse, text, category, rating, tags, note, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        id,
+        d.verseId as string,
+        d.book as string,
+        d.chapter as number,
+        d.verse as number,
+        d.text as string,
+        d.category as string,
+        d.rating as number,
+        JSON.stringify(d.tags ?? []),
+        (d.note as string | null) ?? null,
+        d.createdAt as number,
+        d.updatedAt as number,
+      );
+  },
+  async applyRemoteDelete(id: string) {
+    sqlite.raw.prepare('DELETE FROM favorites WHERE id = ?').run(id);
+  },
+  async pullAllLocal() {
+    const rows = sqlite.raw
+      .prepare('SELECT * FROM favorites')
+      .all() as FilaFav[];
+    return rows.map(r => ({id: r.id, data: favDeFila(r)}));
+  },
+  getMaterialFields: () => ['note', 'category', 'rating', 'tags'],
+};
+async function leerMazo(): Promise<Record<string, Data>> {
+  return JSON.parse((await AsyncStorage.getItem('@memory_deck')) ?? '{}');
+}
+const adapterMazo = {
+  collection: 'memoryCards',
+  async getLocal(id: string) {
+    const c = (await leerMazo())[id];
+    return c ? {...c} : null;
+  },
+  async applyRemoteUpsert(id: string, d: Data) {
+    const m = await leerMazo();
+    m[id] = {...d};
+    delete m[id].deleted;
+    delete m[id].deletedAt;
+    await AsyncStorage.setItem('@memory_deck', JSON.stringify(m));
+  },
+  async applyRemoteDelete(id: string) {
+    const m = await leerMazo();
+    delete m[id];
+    await AsyncStorage.setItem('@memory_deck', JSON.stringify(m));
+  },
+  async pullAllLocal() {
+    return Object.values(await leerMazo()).map(c => ({
+      id: c.verseKey as string,
+      data: c,
+    }));
+  },
+  getMaterialFields: () => [],
+};
+
+/** El telefono: el motor real con sesion, las cuatro colecciones, la cuenta
+ *  ya sincronizada hasta `cursor` (o con los cursores que ya tiene). */
+async function telefono(cursor: number | null): Promise<SyncEngine> {
+  await AsyncStorage.setItem(`@sync_first_push_done:${UID}`, '2');
+  await AsyncStorage.setItem(NOTES_VERSE_KEY_FLAG, '1');
+  if (cursor !== null) {
+    for (const c of COLS) {
+      await AsyncStorage.setItem(cursorStorageKey(c, UID), String(cursor));
+    }
+  }
+  const engine = new SyncEngine();
+  engine.register(notesSyncAdapter as never);
+  engine.register(highlightsSyncAdapter as never);
+  engine.register(adapterFavoritos as never);
+  engine.register(adapterMazo as never);
+  setSyncEngine(engine);
+  await engine.start(UID);
+  await settle(30);
+  return engine;
+}
+
+// ---- la foto ----
+
+const ids = (sql: string): string[] =>
+  (sqlite.raw.prepare(sql).all() as Array<{id: string}>).map(r => r.id);
+
+async function fotoLocal() {
+  const asyncNoSync = Object.fromEntries(
+    await AsyncStorage.multiGet(Object.keys(NO_SINCRONIZADAS)),
+  );
+  return {
+    favorites: ids('SELECT id FROM favorites ORDER BY id'),
+    notes: ids('SELECT id FROM notes ORDER BY id'),
+    highlights: ids('SELECT verse_id AS id FROM highlights ORDER BY verse_id'),
+    memoryDeck: Object.keys(await leerMazo()).sort(),
+    reviewEvents: ids('SELECT id FROM review_events ORDER BY id'),
+    lastReadPosition: sqlite.raw
+      .prepare('SELECT book_name, chapter, verse FROM reading_progress')
+      .all(),
+    asyncNoSync,
+  };
+}
+
+/** La copia de la nube de cada doc previo (por coleccion). */
+function fotoNube(prev: Previos): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const f of prev.favs)
+    out[`favorites/${f.id}`] = collC('favorites').__cloud(f.id);
+  for (const n of prev.notas)
+    out[`notes/${n.id}`] = collC('notes').__cloud(n.id);
+  for (const h of prev.subs) {
+    out[`highlights/${h.verseId}`] = collC('highlights').__cloud(h.verseId);
+  }
+  for (const c of prev.cartas) {
+    out[`memoryCards/${docId(c.verseKey)}`] = collC('memoryCards').__cloud(
+      docId(c.verseKey),
+    );
+  }
+  return structuredClone(out);
+}
+
+/** Lo que la nube tomo (`set()` aceptados) de la cuenta, en corto. */
+const subidas = () =>
+  mockDocSets
+    .filter(s => s.path.startsWith(`users/${UID}/`))
+    .map(
+      s =>
+        `${s.path.split('/')[2]}/${s.id}${(s.data as Data).deleted === true ? ' LAPIDA' : ''}`,
+    );
+
+type Escritura = {
+  collection: string;
+  id: string;
+  data: object;
+  deleted?: boolean;
+};
+
+/** El import real del texto del archivo, como `DataSettings.performImport`
+ *  (`parseBackupPayload` + `importBackup`), con lo que recibe
+ *  `queueRestored` y el pliegue de notas. */
+async function importar(engine: SyncEngine, texto: string) {
+  let fold: NotesFold | null = null;
+  const origFold = bibleDB.foldVerseNotesInTransaction.bind(bibleDB);
+  const spyFold = jest
+    .spyOn(bibleDB, 'foldVerseNotesInTransaction')
+    .mockImplementation(async bumpTo => {
+      fold = await origFold(bumpTo);
+      return fold;
+    });
+  const recibido: Escritura[][] = [];
+  const origQR = engine.queueRestored.bind(engine);
+  const spyQR = jest
+    .spyOn(engine, 'queueRestored')
+    .mockImplementation(async (cuenta, w) => {
+      recibido.push([...w]);
+      return origQR(cuenta, w);
+    });
+  try {
+    const res = await importBackup(parseBackupPayload(texto));
+    await settle(30);
+    await engine.__flushForTests();
+    await settle(30);
+    const f = fold as NotesFold | null;
+    const todas = recibido.flat();
+    return {
+      res,
+      llamadasQueueRestored: recibido.length,
+      escrituras: todas
+        .filter(w => !w.deleted)
+        .map(w => `${w.collection}/${w.id}`),
+      lapidas: todas.filter(w => w.deleted).map(w => `${w.collection}/${w.id}`),
+      pliegue: f
+        ? {written: f.written.map(n => n.id), removedIds: f.removedIds}
+        : null,
+    };
+  } finally {
+    spyFold.mockRestore();
+    spyQR.mockRestore();
+  }
+}
+
+/** El borrado desde la app, la misma llamada que la pantalla de cada uno:
+ *  `app/(tabs)/highlights.tsx` (`removeHighlight` = `intend` + DELETE, y
+ *  `queueDelete`), `app/(tabs)/notes.tsx` (`intend` + `removeNote` +
+ *  `queueDelete`), `FavoritesContext.removeFavorite` (`intend` +
+ *  `removeFavorite` + `queueDelete`), `MemoryDeckContext.removeCard` (el mazo
+ *  sin la carta + `queueDelete`). */
+async function borrarDesdeLaApp(engine: SyncEngine, s: Seccion): Promise<void> {
+  const {id} = NUEVO[s];
+  if (s === 'highlights') {
+    const r = sqlite.raw
+      .prepare('SELECT * FROM highlights WHERE verse_id = ?')
+      .get(id) as Data;
+    await engine.intend('highlights', id, true);
+    sqlite.raw.prepare('DELETE FROM highlights WHERE verse_id = ?').run(id);
+    engine.queueDelete(
+      'highlights',
+      id,
+      buildHighlightRemotePayload({
+        id: r.id,
+        verseId: r.verse_id,
+        bookId: r.book_id,
+        chapter: r.chapter,
+        verse: r.verse,
+        color: r.color,
+        category: r.category ?? undefined,
+        note: r.note ?? undefined,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+      } as never),
+    );
+  } else if (s === 'notes') {
+    const r = sqlite.raw
+      .prepare(
+        `SELECT id, book_name as book, chapter, verse, verse_text as text, note,
+                created_at as createdAt, updated_at as updatedAt, version, verse_end as verseEnd
+         FROM notes WHERE id = ?`,
+      )
+      .get(id) as Data;
+    await engine.intend('notes', id, true);
+    await bibleDB.removeNote(id);
+    engine.queueDelete('notes', id, buildNoteRemotePayload(r as never));
+  } else if (s === 'favorites') {
+    const r = sqlite.raw
+      .prepare('SELECT * FROM favorites WHERE id = ?')
+      .get(id) as FilaFav;
+    await engine.intend('favorites', id, true);
+    await bibleDB.removeFavorite(id);
+    engine.queueDelete('favorites', id, favDeFila(r));
+  } else {
+    const m = await leerMazo();
+    const carta = m[id];
+    delete m[id];
+    await AsyncStorage.setItem('@memory_deck', JSON.stringify(m));
+    engine.queueDelete('memoryCards', id, {...carta});
+  }
+  await settle(30);
+  await engine.__flushForTests();
+  await settle(30);
+}
+
+const VER = process.env.S235_VER === '1';
+const ver = (titulo: string, o: unknown) => {
+  if (VER)
+    process.stdout.write(`\n== ${titulo}\n${JSON.stringify(o, null, 2)}\n`);
+};
+
+const logros = () =>
+  (
+    jest.requireMock('../src/lib/achievements/AchievementService') as {
+      __mockInstance: {restoreBackup: jest.Mock};
+    }
+  ).__mockInstance.restoreBackup;
+
+/** El escenario entero de una candidata: el telefono con todo sembrado,
+ *  el import del archivo, el borrado desde la app y un reinicio. */
+async function ensayo(s: Seccion, texto = archivo(s)) {
+  const T0 = Date.now();
+  const P = T0 - 2 * DAY;
+  const prev = previos(P);
+  await sembrar(prev);
+  const engine = await telefono(P + HOUR);
+  logros().mockClear();
+  const antesLocal = await fotoLocal();
+  const antesNube = fotoNube(prev);
+  mockDocSets.length = 0;
+
+  const imp = await importar(engine, texto);
+  const despuesLocal = await fotoLocal();
+  const despuesNube = fotoNube(prev);
+  const {col, id} = NUEVO[s];
+  const nuevoEnLaNube = collC(col).__cloud(docId(id)) as Data | undefined;
+  const subidasImport = subidas();
+  const logrosTocados = logros().mock.calls.length;
+
+  mockDocSets.length = 0;
+  await borrarDesdeLaApp(engine, s);
+  const trasBorrar = collC(col).__cloud(docId(id)) as Data | undefined;
+  const subidasBorrado = subidas();
+  const nubeTrasBorrar = fotoNube(prev);
+
+  // Reinicio de la app (los cursores que el motor dejo): ¿vuelven las filas
+  // de la seccion que el import reemplazo en local?
+  engine.stop();
+  await settle();
+  const engine2 = await telefono(null);
+  const trasReinicio = await fotoLocal();
+  engine2.stop();
+  await settle();
+
+  const out = {
+    imp,
+    antesLocal,
+    despuesLocal,
+    nubeIntacta: JSON.stringify(despuesNube) === JSON.stringify(antesNube),
+    nubeIntactaTrasBorrar:
+      JSON.stringify(nubeTrasBorrar) === JSON.stringify(antesNube),
+    nuevoEnLaNube,
+    subidasImport,
+    logrosTocados,
+    trasBorrar,
+    subidasBorrado,
+    trasReinicio,
+    droppedWrites: engine.getState().droppedWrites,
+    conflictos: engine.__getConflictsForTests().length,
+  };
+  ver(s, out);
+  return out;
+}
+
+/** Lo que queda igual en local fuera de la seccion de la candidata. */
+function fueraDe(
+  foto: Awaited<ReturnType<typeof fotoLocal>>,
+  s: Seccion,
+): Record<string, unknown> {
+  const {[s]: _quitada, ...resto} = foto as Record<string, unknown>;
+  return resto;
+}
+
+describe('S235 — lo obligatorio en el archivo', () => {
+  it('solo `formatVersion` (numero, 1..2) es obligatorio: sin el, como texto o mayor, el import no arranca', () => {
+    expect(() => parseBackupPayload('{}')).toThrow(/formatVersion/);
+    expect(() => parseBackupPayload('{"formatVersion":"2"}')).toThrow(
+      /formatVersion/,
+    );
+    expect(() => parseBackupPayload('{"formatVersion":3}')).toThrow(
+      /newer app version/,
+    );
+    expect(BACKUP_FORMAT_VERSION).toBe(2);
+    // Sin `user`, `meta`, `app`, `generatedAt`, `achievements`, `prep`,
+    // `local`: pasa.
+    expect(parseBackupPayload('{"formatVersion":2}')).toEqual({
+      formatVersion: 2,
+    });
+  });
+
+  it('un archivo con solo `formatVersion: 2`, con cuenta: no restaura NADA, no encola nada y no toca nada (la pantalla dice «nada restaurado»)', async () => {
+    const T0 = Date.now();
+    const prev = previos(T0 - 2 * DAY);
+    await sembrar(prev);
+    const engine = await telefono(T0 - 2 * DAY + HOUR);
+    const antesLocal = await fotoLocal();
+    const antesNube = fotoNube(prev);
+    mockDocSets.length = 0;
+    const imp = await importar(engine, '{"formatVersion":2}');
+    expect(imp.res).toEqual({
+      formatVersion: 2,
+      restoredSections: [],
+      failedSections: [],
+      asyncStorageWriteFailed: false,
+    });
+    expect(imp.escrituras).toEqual([]);
+    expect(imp.lapidas).toEqual([]);
+    expect(await fotoLocal()).toEqual(antesLocal);
+    expect(fotoNube(prev)).toEqual(antesNube);
+    expect(subidas()).toEqual([]);
+  });
+});
+
+describe('S235 — cada candidata, con cuenta (motor con sesion) y todo sembrado', () => {
+  it.each<Seccion>(['highlights', 'favorites', 'memoryDeck', 'notes'])(
+    'solo `%s`: 1 escritura, 0 lapidas; fuera de su seccion nada cambia (local y nube); en su seccion la nube queda intacta y en LOCAL se REEMPLAZA (las previas se van del aparato y no vuelven al reiniciar); el borrado desde la app sube una lapida normal',
+    async s => {
+      const {col, id} = NUEVO[s];
+      const r = await ensayo(s);
+      // (1) lo que recibe queueRestored
+      expect(r.imp.llamadasQueueRestored).toBe(1);
+      expect(r.imp.escrituras).toEqual([`${col}/${id}`]);
+      expect(r.imp.lapidas).toEqual([]);
+      if (s === 'notes') {
+        expect(r.imp.pliegue).toEqual({written: [], removedIds: []});
+      } else {
+        expect(r.imp.pliegue).toBeNull();
+      }
+      expect(r.imp.res).toEqual({
+        formatVersion: 2,
+        restoredSections: [s],
+        failedSections: [],
+        asyncStorageWriteFailed: false,
+      });
+      // la nube: subio el doc nuevo, solo el; lo previo, igual
+      expect(r.subidasImport).toEqual([`${col}/${docId(id)}`]);
+      expect(r.nuevoEnLaNube?.deleted).toBe(false);
+      expect(JSON.stringify(r.nuevoEnLaNube)).toContain('S235');
+      expect(r.nubeIntacta).toBe(true);
+      // local fuera de la seccion: igual (logros: el servicio no se llamo)
+      expect(fueraDe(r.despuesLocal, s)).toEqual(fueraDe(r.antesLocal, s));
+      expect(r.logrosTocados).toBe(0);
+      // local EN la seccion: REEMPLAZADA (solo la fila nueva)
+      expect((r.antesLocal as Record<string, unknown>)[s]).toHaveLength(2);
+      expect((r.despuesLocal as Record<string, unknown>)[s]).toEqual([id]);
+      // (3) el borrado: una lapida normal, sobre el reloj de lo restaurado
+      expect(r.subidasBorrado).toEqual([`${col}/${docId(id)} LAPIDA`]);
+      expect(r.trasBorrar?.deleted).toBe(true);
+      expect(r.trasBorrar?.updatedAt as number).toBeGreaterThan(
+        r.nuevoEnLaNube?.updatedAt as number,
+      );
+      expect(r.nubeIntactaTrasBorrar).toBe(true);
+      expect(r.droppedWrites).toBe(0);
+      expect(r.conflictos).toBe(0);
+      // y las previas de la seccion NO vuelven al aparato al reiniciar
+      expect((r.trasReinicio as Record<string, unknown>)[s]).toEqual([]);
+    },
+  );
+});
+
+describe('S235 — controles: la prueba distingue', () => {
+  it('CONTROL: la misma candidata (`highlights`) con un archivo que SI trae `"notes": []` borra las notas del aparato (REPLACE con nada), sin lapidas: la nube las conserva', async () => {
+    const texto = JSON.parse(archivo('highlights'));
+    texto.bible.notes = [];
+    const r = await ensayo('highlights', JSON.stringify(texto));
+    expect(r.imp.res.restoredSections).toEqual(['notes', 'highlights']);
+    expect(r.antesLocal.notes).toHaveLength(2);
+    expect(r.despuesLocal.notes).toEqual([]);
+    expect(r.imp.escrituras).toEqual(['highlights/Psalms:117:2']);
+    expect(r.imp.lapidas).toEqual([]);
+    expect(r.nubeIntacta).toBe(true);
+  });
+
+  it('CONTROL: `null` no es «ausente» en todas: `"memoryDeck": null` VACIA el mazo del aparato; `"notes": null` deja las notas (las cuatro de SQLite miran `Array.isArray`; el mazo, `!== undefined`)', async () => {
+    const texto = JSON.parse(archivo('highlights'));
+    texto.bible.notes = null;
+    texto.memory = {memoryDeck: null};
+    const r = await ensayo('highlights', JSON.stringify(texto));
+    expect(r.imp.res.restoredSections).toEqual(['highlights', 'memoryDeck']);
+    expect(r.despuesLocal.notes).toEqual(r.antesLocal.notes);
+    expect(r.antesLocal.memoryDeck).toHaveLength(2);
+    expect(r.despuesLocal.memoryDeck).toEqual([]);
+    expect(r.imp.escrituras).toEqual(['highlights/Psalms:117:2']);
+    expect(r.imp.lapidas).toEqual([]);
+    expect(r.nubeIntacta).toBe(true);
+  });
+
+  it('CONTROL: `notes` con un id que NO es el del versiculo (`nota_S235_prueba`): el pliegue lo cambia por la `vnote:` y encola una LAPIDA del id del archivo (no es segura)', async () => {
+    const texto = JSON.parse(archivo('notes'));
+    texto.bible.notes[0].id = 'nota_S235_prueba';
+    const T0 = Date.now();
+    const prev = previos(T0 - 2 * DAY);
+    await sembrar(prev);
+    const engine = await telefono(T0 - 2 * DAY + HOUR);
+    mockDocSets.length = 0;
+    const imp = await importar(engine, JSON.stringify(texto));
+    ver('notes con id viejo', {imp, subidas: subidas()});
+    expect(imp.pliegue).toEqual({
+      written: ['vnote:Psalms:117:2'],
+      removedIds: ['nota_S235_prueba'],
+    });
+    expect(imp.escrituras).toEqual(['notes/vnote:Psalms:117:2']);
+    expect(imp.lapidas).toEqual(['notes/nota_S235_prueba']);
+  });
 });
