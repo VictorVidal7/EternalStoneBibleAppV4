@@ -10,6 +10,17 @@
  * y el doc volvia. `resolveConflict` ya miraba al escritor
  * (`sameAccountWriter`, R9-782).
  *
+ * MEDIDO antes del arreglo (cfa9f69c, y lo mismo con el `src/lib/sync` de
+ * d8097c61: ANTERIOR a la 233): a-e sellaban con la hora de ahora
+ * (lapida - FUT = -599 986 ms); con LWW la nube negaba 8 veces, W volvia a
+ * la fila local y quedaba el aviso (`droppedWrites` 1). El CONTROL (el
+ * borrado en el nuevo) ya daba FUT + 1.
+ * ARREGLADO (D11-F3): la lapida se sella tambien sobre lo que conoce el motor
+ * al que va (`forwardTarget`): `newestClockOf` y, en `queueDelete`, el
+ * `seen` de su intencion (fila d).
+ * NO cubre el relevo al reves (lector S1: el anuncio en el viejo y el
+ * borrado en un nuevo montado sin sesion, que no reenvia a nadie).
+ *
  * Dos motores DIRECTOS (`new SyncEngine()` + `register` + `revive()` +
  * `start`, el mismo adaptador: la misma tienda), como `dosMotores` de
  * `s230-r9-126-negacion.test.ts` y las sondas del lector «dos motores»

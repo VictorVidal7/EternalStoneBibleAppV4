@@ -1703,16 +1703,23 @@ export class SyncEngine {
   private forwardWrites(
     entries: ReadonlyArray<[string, string, SyncEntity<object>]>,
   ): boolean {
-    const writer = this.queueWriter();
-    if (
-      !writer ||
-      writer.disposed ||
-      (this.uid !== null && this.uid !== writer.uid)
-    ) {
-      return true;
-    }
+    const writer = this.forwardTarget();
+    if (!writer) return true;
     writer.queueEntries(entries);
     return false;
+  }
+
+  /** R9-761 — the engine a write asked here goes to (`forwardWrites`), or
+   *  null when this one keeps it. D11-F3 (S233) — a tombstone stamped here
+   *  (`queueDelete`, `batchEntity`) is stamped over what that engine knows
+   *  of the doc too: it is queued there. */
+  private forwardTarget(): SyncEngine | null {
+    const writer = this.queueWriter();
+    return writer &&
+      !writer.disposed &&
+      (this.uid === null || this.uid === writer.uid)
+      ? writer
+      : null;
   }
 
   /** R9-782 — the newer engine that writes the queue, while it is mounted
@@ -1809,9 +1816,16 @@ export class SyncEngine {
     deleted?: boolean;
   }): SyncEntity<object> {
     if (!w.deleted) return writeEntity(w.data);
+    // D11-F3 (S233) — and over what the engine it goes to knows (see
+    // `queueDelete`).
     return tombstoneEntity(
       w.data,
-      nextUpdatedAt(this.newestClockOf(w.collection, w.id, w.data)),
+      nextUpdatedAt(
+        Math.max(
+          this.newestClockOf(w.collection, w.id, w.data),
+          this.forwardTarget()?.newestClockOf(w.collection, w.id, w.data) ?? 0,
+        ),
+      ),
     );
   }
 
@@ -2138,11 +2152,17 @@ export class SyncEngine {
     // (`copied`), which an intention of a process that ended (nobody
     // queues its write) gets for a copy applied BEFORE this announcement:
     // then the tombstone took the clock of now, under that copy.
-    const uid = this.uid ?? this.storeOwner ?? null;
-    const seen =
-      uid !== null ? this.intents.get(uid, collection, id)?.seen : undefined;
+    // D11-F3 (S233) — and over what the engine it goes to knows
+    // (`forwardTarget`, as `resolveConflict` does with R9-782): with two
+    // trees mounted, my edit went up from the newer engine (its marks), and
+    // the announcement was forwarded there (`noteIntent`), so this engine
+    // knew none of it and the tombstone went there under my edit.
+    const writer = this.forwardTarget();
     const stamp = nextUpdatedAt(
-      Math.max(this.newestClockOf(collection, id, lastKnownData), seen ?? 0),
+      Math.max(
+        this.deleteClockOf(collection, id, lastKnownData),
+        writer?.deleteClockOf(collection, id, lastKnownData) ?? 0,
+      ),
     );
     // R9-936 (S233) — a tombstone of this device's ahead of its clock is
     // kept apart too (see `tombstonesAhead`): its echo does not reach the
@@ -2150,6 +2170,22 @@ export class SyncEngine {
     // (`retireOwn`), and the doc in conflict forgets its own stamps.
     this.noteTombstoneAhead(collection, id, {updatedAt: stamp});
     this.enqueue(collection, id, tombstoneEntity(lastKnownData, stamp));
+  }
+
+  /** R9-938 (S233) — the clock a delete made now is stamped over (see
+   *  `queueDelete`): `newestClockOf`, and the row its announcement read. */
+  private deleteClockOf(
+    collection: string,
+    id: string,
+    lastKnownData?: object,
+  ): number {
+    const uid = this.uid ?? this.storeOwner ?? null;
+    const seen =
+      uid !== null ? this.intents.get(uid, collection, id)?.seen : undefined;
+    return Math.max(
+      this.newestClockOf(collection, id, lastKnownData),
+      seen ?? 0,
+    );
   }
 
   /**
