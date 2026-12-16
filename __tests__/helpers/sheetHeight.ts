@@ -17,7 +17,7 @@
  * - `staysInView`: nothing between the element and the sheet scrolls or
  *   gives way, so a capped sheet always shows it, whatever else grows.
  */
-import {StyleSheet} from 'react-native';
+import {Dimensions, StyleSheet} from 'react-native';
 import type {ReactTestInstance} from 'react-test-renderer';
 
 type Style = {
@@ -61,8 +61,30 @@ function boxesUpToSheet(el: ReactTestInstance): ReactTestInstance[] {
   return out;
 }
 
+/**
+ * A height limit that does bound: a share of the parent up to 100 %, or a
+ * number under the window's height. `maxHeight: '200%'` or `100000` is a
+ * limit only in name: the sheet still grows past the screen.
+ */
+function bounds(v: unknown): boolean {
+  if (typeof v === 'number') {
+    return v > 0 && v < Dimensions.get('window').height;
+  }
+  if (typeof v === 'string') {
+    const m = /^(\d+(?:\.\d+)?)%$/.exec(v.trim());
+    return !!m && Number(m[1]) > 0 && Number(m[1]) <= 100;
+  }
+  return false;
+}
+
+/** A vertical ScrollView the person can scroll. */
+const isVerticalScroll = (n: ReactTestInstance) =>
+  (n.type as unknown) === 'RCTScrollView' &&
+  n.props.scrollEnabled !== false &&
+  n.props.horizontal !== true;
+
 const scrollsInPlace = (n: ReactTestInstance) =>
-  (n.type as unknown) === 'RCTScrollView' ||
+  isVerticalScroll(n) ||
   // A multiline field taller than its box scrolls its own text.
   (n.props.multiline === true && 'onChangeText' in n.props);
 
@@ -90,7 +112,7 @@ const givesWay = (n: ReactTestInstance) => {
 
 export function capped(el: ReactTestInstance): boolean {
   const s = styleOf(sheetOf(el));
-  return s.maxHeight !== undefined || s.height !== undefined;
+  return bounds(s.maxHeight) || bounds(s.height);
 }
 
 export function scrollsInside(el: ReactTestInstance): boolean {
@@ -112,8 +134,23 @@ export function scrollsInside(el: ReactTestInstance): boolean {
 export function scrollsItsOwnText(el: ReactTestInstance): boolean {
   const s = styleOf(el);
   return (
-    el.props.multiline === true &&
-    (s.maxHeight !== undefined || s.height !== undefined)
+    el.props.multiline === true && (bounds(s.maxHeight) || bounds(s.height))
+  );
+}
+
+/**
+ * A tap on `el` with the keyboard up reaches it: every ScrollView between it
+ * and its sheet keeps taps for a child that handles them
+ * (`keyboardShouldPersistTaps` 'handled' or 'always'). With the default
+ * ('never') the first tap only closes the keyboard and the chip is not
+ * pressed; before R9-953 there was no ScrollView there, and one tap did.
+ */
+export function tapsWithKeyboardUp(el: ReactTestInstance): boolean {
+  return boxesUpToSheet(el).every(
+    n =>
+      (n.type as unknown) !== 'RCTScrollView' ||
+      n.props.keyboardShouldPersistTaps === 'handled' ||
+      n.props.keyboardShouldPersistTaps === 'always',
   );
 }
 

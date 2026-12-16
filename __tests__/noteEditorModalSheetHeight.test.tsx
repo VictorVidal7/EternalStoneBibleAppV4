@@ -20,6 +20,7 @@ import {
   rightAbove,
   scrollsItsOwnText,
   sheetReport,
+  tapsWithKeyboardUp,
 } from './helpers/sheetHeight';
 
 const mockColors = new Proxy({}, {get: () => '#123456'});
@@ -110,6 +111,11 @@ it('a note over the cap: the title, the X, the notice and «Guardar» stay; the 
   expect(
     scrollsItsOwnText(screen.getByPlaceholderText(t.notes.placeholder)),
   ).toBe(true);
+  // The sheet opens with the keyboard up (the field autofocuses): one tap
+  // on a chip in the body still jumps, as before the body scrolled.
+  expect(tapsWithKeyboardUp(screen.getAllByLabelText(/Romanos 8:28/)[0])).toBe(
+    true,
+  );
 });
 
 it('a short note: the sheet is not stretched to its cap', () => {

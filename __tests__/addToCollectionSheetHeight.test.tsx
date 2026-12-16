@@ -12,7 +12,11 @@
 import {render, screen} from '@testing-library/react-native';
 import {translations} from '../src/i18n/translations';
 import {AddToCollectionSheet} from '../src/features/collections/AddToCollectionSheet';
-import {hugsShortContent, sheetReport} from './helpers/sheetHeight';
+import {
+  hugsShortContent,
+  sheetReport,
+  tapsWithKeyboardUp,
+} from './helpers/sheetHeight';
 
 type Fav = {
   id: string;
@@ -100,6 +104,9 @@ it('201 collections: the title, the new-name field and «Listo» stay; the colle
     first: SCROLLS,
     last: SCROLLS,
   });
+  // Typing a new name keeps the keyboard up: one tap on a collection still
+  // toggles it, as before the collections scrolled.
+  expect(tapsWithKeyboardUp(screen.getByLabelText('Col 000'))).toBe(true);
 });
 
 it('a few collections: the sheet is not stretched to its cap', () => {
