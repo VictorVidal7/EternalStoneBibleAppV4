@@ -31,6 +31,12 @@ un archivo que otros importan no se revierte solo: se cubre con mutantes. Los ve
 por número, en tandas de 4 o 5 con `--maxWorkers=2`.
 Informes de agentes a disco (el chat largo se resume): `node _scratch/S233-informes/extraer.cjs.txt <carpeta
 subagents de la sesión> <destino> <id>=<nombre>...` (el último mensaje largo de cada transcript).
+Desde la 234: `_scratch` está en `.gitignore`: no pedir informes «commiteados» (obliga a `git add -f` y lint-staged
+imprime FAILED); el agente deja el informe sin commitear en la raíz de su worktree y el principal lo copia. Jest sin
+TTY no marca ✓/✕ por fila con varios archivos: un corredor de mutantes lee `--json` (o `--verbose`), nunca el texto.
+El arnés de Firestore emulado (~1 000 líneas) va copiado en cada sonda: falta uno compartido; el de s233 escribe la
+copia local sin el motor (`applyRemoteNote`) y esconde el camino `over`/marca (dio un «motor 0» que era del arnés).
+En ese arnés, `__fireError` sigue entregando después del error y `__kill` no: un oyente caído se mide con `__kill`.
 
 ## Pruebas de reglas (desde la 230)
 
@@ -90,7 +96,12 @@ INCRUSTA: buscar el `<init>` en `mapping.txt`/DEX. Agentes: apuntarlos a copias 
 `android/app/build/outputs`) y cerrar cada encargo con «¿qué te estorbó?».
 
 - Desde la 227: el worktree de un agente nace en `main`, no en la rama del principal: el encargo dice
-  `git checkout --detach <sha>`; un junction a `node_modules` se quita con `rmdir`, nunca `rm -rf`. A Duet NUNCA
+  `git checkout --detach <sha>`; un junction a `node_modules` se quita con `rmdir`, nunca `rm -rf`. Desde la 234:
+  los worktrees no traen `node_modules` (el junction al del principal va en el encargo); lint-staged usa la pila
+  de `git stash`, compartida entre worktrees (riesgo con agentes en paralelo que commitean a la vez); 6 agentes con
+  jest a la vez no dieron cortes. A Duet: los `.part` del bundle se adjuntan en el MISMO envío que la TAREA (en la
+  234 llegaron después y Victor tuvo que mandarlos en un segundo paso); RNTL no calcula layout (Duet simuló con
+  `yoga-layout` fuera del repo). A Duet NUNCA
   `android/app/build.gradle` (lleva la contraseña del keystore). Una ofrenda de prueba se reembolsa CON «Quitar el
   derecho de acceso» (después Play ya no lo ofrece).
 - Desde la 228: `s225-antes` ya NO carga («incompatible version»): el AVD arranca en frío con su userdata y
