@@ -1400,6 +1400,9 @@ async function borroConLaMarcaEnEspera(opts: {
   adelantoC: number;
   primeroTakeBack?: boolean;
   matarElOyente?: boolean;
+  /** S233 — una edicion de otro doc, encolada detras de la lapida (sin
+   *  red al borrar): sube en la misma pasada que la lapida. */
+  detras?: Data;
 }) {
   const {uid} = opts;
   const T = Date.now() - HOUR;
@@ -1438,7 +1441,13 @@ async function borroConLaMarcaEnEspera(opts: {
   const last = tel.localStore.get('doc');
   tel.localStore.delete('doc');
   mockRevertFirst = opts.primeroTakeBack === true;
+  if (opts.detras) tel.engine.__setOnlineForTests(false);
   tel.engine.queueDelete('test', 'doc', last);
+  if (opts.detras) {
+    editar(tel.engine, tel, 'otro-doc', opts.detras);
+    await settle();
+    tel.engine.__setOnlineForTests(true);
+  }
   await settle(30);
   return {...tel, T, uid, C, espera, enEspera, traza};
 }
@@ -1594,6 +1603,59 @@ describe('S231 D2-H3 — `settleDenied` antes del corte R9-738, en el camino «m
         await reintentar(r.engine, 8);
         expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
         expect(sets(r.uid)).toEqual({ok: 0, vieja: 1, otra: 0});
+      } finally {
+        r.espera.restaurar();
+        r.engine.stop();
+      }
+    },
+  );
+
+  // S233 (verificacion de cierre de R9-942) — `settleDenied` tambien en la
+  // llamada recursiva. Sin el, el desenlace del doc es el mismo: la lapida,
+  // mas vieja que C, sale igual por la opcion C de R9-126 y C entra. Lo que
+  // se pierde es el flush que `settleDenied` pide (`askFlush`): la negacion
+  // de la lapida corto la pasada, y la edicion de otro doc encolada detras
+  // se quedaba esperando su reintento (con el oyente vivo tambien: el
+  // take-back ya no encuentra la lapida y no pide nada).
+  it.each([
+    [`VIVO, ${ORDENES[0][0]}`, ORDENES[0][1], false],
+    [`VIVO, ${ORDENES[1][0]}`, ORDENES[1][1], false],
+    ['oyente MUERTO', false, true],
+  ] as const)(
+    'R9-942 (S233), D2-H3 con otra edicion detras de la lapida (%s): la entrega retenida saca la lapida y pide el flush; la otra edicion sube sin esperar su reintento',
+    async (_caso, primeroTakeBack, matarElOyente) => {
+      const r = await borroConLaMarcaEnEspera({
+        uid: `u-h3-detras-${primeroTakeBack}-${matarElOyente}`,
+        adelantoC: 2 * MIN,
+        primeroTakeBack,
+        matarElOyente,
+        detras: copia('Z', Date.now()),
+      });
+      try {
+        expect(r.enEspera).toEqual({retenida: true, local: 'N', aplicados: 0});
+        // La lapida, negada, corto la pasada: Z no se intento.
+        expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+          local: null,
+          nube: 'C',
+          cola: [
+            {id: 'doc', v: 'LAPIDA(N)', attempts: 1, espera: true},
+            {id: 'otro-doc', v: 'Z', attempts: 0, espera: false},
+          ],
+        });
+        r.espera.soltar();
+        await settle(30);
+        expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+          local: 'C',
+          nube: 'C',
+          cola: [],
+          conflictos: [],
+          droppedWrites: 0,
+          lastError: null,
+          aplicados: ['C'],
+          lecturas: 0,
+        });
+        expect(ver(coll(r.uid).__cloud('otro-doc'))).toBe('Z');
+        expect(sets(r.uid)).toEqual({ok: 1, vieja: 1, otra: 0});
       } finally {
         r.espera.restaurar();
         r.engine.stop();
