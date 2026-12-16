@@ -20,13 +20,17 @@ Escribí la prueba; revertí solo la pieza; `npx jest <ruta>`; leé que cae por 
 vacío. Con el productor real, no un mock de fábrica. Si no es testeable en jest, decilo en el commit.
 Sobre un commit hecho: `node DOCS/REVIEW_2026-09/tools/revert-pieza.cjs.txt <sha> [prueba] [--solo a,b]` (sale 0
 solo con rojo y `git diff` vacío). Arranque y cierre: `tools/sesion.cjs.txt arranque [ids]` y `cierre [sha]`.
-Desde la 230: `revert-pieza` no sirve en un worktree ni con commits apilados; ahí, el revert por pieza a mano.
+Desde la 230: `revert-pieza` no sirvió en un worktree ni con commits apilados sobre la misma pieza (lo anotó el
+cierre de la 230; sin re-medir en la 231, y su cabecera describe un camino para lo apilado): ahí, el revert por
+pieza a mano.
 
 ## Pruebas de reglas (desde la 230)
 
 `npm run test:rules` corre `rules-tests/` contra el emulador de Firestore (`scripts/test-rules.cjs`; `demo-*`, nada
 toca el proyecto real). Pide Java y el jar del emulador de `firebase-tools` 15.27.0 (versión exacta). Queda fuera de
-`npm test` y de `validate`. Una corrida a la vez. 249 pruebas, unos 80 s. Contra un mutante del borrador:
+`npm test` y de `validate`. 249 pruebas, unos 80 s. Dos corridas a la vez no se cruzan (puerto libre desde 8791 y
+`RULES_RUN_ID`); si eligen el mismo puerto, la que pierde sale con 2 y pide correr de nuevo. Los mutantes, de a
+uno. Contra un mutante del borrador:
 `RULES_DRAFT_MUTANT=<ruta desde la raíz> npm run test:rules`, y nunca dejar la variable puesta (todas las corridas
 siguientes irían contra el mutante). Lo que se mide ahí: `detail/S230-reglas-lww.md`.
 

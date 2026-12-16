@@ -107,7 +107,7 @@ consecuencia de entonces (divergencia callada); con la regla pasaba a ser pérdi
    lectura puntual del doc, una vez por payload negado, con plazo. Si no hay nada más nuevo, `R9-33` (es otra causa:
    tope, colección, token). Cuesta una lectura por negación sin explicar; sin ella esas filas no tienen salida.
 
-## 4. Lo que entró (rama `fix/s230-reglas-lww`, 54 commits sobre `aba85103` al cierre de la 231)
+## 4. Lo que entró (rama `fix/s230-reglas-lww`, sobre `aba85103`)
 
 | Pieza                        | Commits                                                                            | Qué                                                                                                                                                                                    |
 | ---------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

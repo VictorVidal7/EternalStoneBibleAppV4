@@ -498,7 +498,8 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     topes que no bloquean una lápida, `nextUpdatedAt` en resaltados, favoritos, tarjetas y notas, y el motor ante
     `permission-denied` en cinco piezas. `R9-203` re-medido (F2). Nada publicado.
 42. ~~**La 231: el triaje de Duet D2 y D3, las decisiones y el cierre de docs de la 230**~~ Hecha
-    (`detail/S230-reglas-lww.md` §6 y §8; 2026-12-15). Carriles P1 (la negación) y P2 (los sellos): cada hallazgo
+    (`detail/S230-reglas-lww.md` §6 y §8; 2026-12-15): principal Fable 5.2 `high`; agentes P1 y P2 (Fable `high`) y
+    docs (Opus `medium`). Carriles P1 (la negación) y P2 (los sellos): cada hallazgo
     de D2 corrido en jest contra `6d0359b5` y fijado como HUECO (`7827f779`, `71dee3b2`; sin tocar `src/`). D3:
     acortar unas etiquetas fuera de tope (`22ad41f0`), el encabezado del borrador (`edd3ab1e`), M04 muere
     (`35374d39`), `firebase-tools` exacto (`b0c41b20`). El detalle de la 230 completo (`5e3c9862`). Nuevos:
