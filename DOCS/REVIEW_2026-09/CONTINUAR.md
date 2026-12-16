@@ -518,6 +518,19 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     las filas de pruebas de reglas que faltan; `R9-945`). **Después, la 233** (`_scratch/S233-PROMPT.md`; Fable,
     desde el lunes 2026-12-21): arreglar en el motor `R9-936`, `R9-938` a `R9-944` y `R9-946`, con revisores Fable.
     Ningún build desde `main` hasta la 233.
+43. ~~**La 232: lo que no es sync de la 231 (Duet D6, D7 y D8)**~~ Hecha (`detail/S230-reglas-lww.md` §9; 2026-12-16):
+    principal Opus 5.5 `high`, sin agentes; asesor Fable dos veces (Victor lo puso con `/advisor fable`). Todo el
+    código, de Duet (Opus 5.5), revisado acá línea por línea. D6 (lector de los docs de la 231): lo cierto, corregido
+    (`b141c7cf`: el plan de vuelta atrás publica una copia de las 9 líneas vivas, `R9-946` en el piso de build, App
+    Check en las compuertas). D7 (autor, `99eaee3e`): las filas de reglas que faltaban, `R9-947` fijado como está
+    hoy, y `f3PendingWrite` sin plazos (10 de 10 seguidas); cada fila vista fallar con su mutante. D8 (autor,
+    `a11990f4`): `R9-945` ✅, el tope en la interfaz (en jest; el AVD no: su APK debug era de 2026-09 y la app tenía
+    sesión de Firebase). D9 (revisor independiente de D7 y D8): cargado al cierre. **El motor no se tocó.**
+    `npm run test:rules` 262 de 262. **Nada publicado.** **P1 + P2 = 2** (`R9-126`, `R9-136`); 19 abiertos y 2 sin
+    verificar de 947, todos con etiqueta (16 Lanzamiento, 5 En vivo); «sin etiqueta: 0».
+    **Sigue la 233** (`_scratch/S233-PROMPT.md`; Fable, desde el lunes 2026-12-21): los arreglos del motor
+    (`R9-936`, `R9-938` a `R9-944`, `R9-946`), lo que pide sync de `detail/VISTOS-SIN-NUMERO.md` (232) y el triaje de
+    D9 si volvió. Ningún build desde `main` hasta la 233.
 
 Lo de abajo es el registro de antes.
 

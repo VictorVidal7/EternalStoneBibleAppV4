@@ -68,6 +68,20 @@ corrigió en `detail/S230-reglas-lww.md`, `detail/LANZAMIENTO.md`, `BUGS.md` y e
 - Docs: los commits de la 230 citan `ee00eed0`, `b7ecdb0c`, `5bba73fc` y `4b0df7c3`, que existen como objetos pero
   no en ninguna rama: son de una historia reescrita (D6-23).
 
+De Duet D8 (`R9-945`, el tope en la interfaz), lo que pide sync y quedó (para la 233 o el día de publicar):
+
+- Sync: el pliegue de notas (`mergeVerseNotes` / `pushNotesFold`) une notas y puede dar una de más de 200 000
+  caracteres; la interfaz no lo ve y las reglas nuevas la negarían.
+- Sync: importar una copia de seguridad puede traer notas de más de 200 000 o favoritos en más de 200 colecciones;
+  pasan mientras se conserven (`kept`), pero no si se reescriben en un doc nuevo.
+- Sync: la interfaz mide «más corta» contra la nota del teléfono; las reglas, contra la copia de la nube. Si
+  difieren (otro aparato, una cola pendiente) puede negarse algo que la interfaz dejó.
+- Pruebas: `__tests__/readerNoteSheet.test.tsx` tiene una fuga en el arnés (la fila R9-205 deja el mock de
+  `intend` colgado y la siguiente lo hereda); el bloque de `R9-945` lo reinicia en su `beforeEach`.
+
+De Duet D7: el orden en que el SDK web muestra la devolución de una escritura negada cambia entre corridas (2 de 30:
+desde la caché primero); `f3PendingWrite` acepta las dos formas medidas.
+
 ## De la sesión 231
 
 De Duet D4 (las reglas finales; medido en su emulador):
@@ -75,10 +89,10 @@ De Duet D4 (las reglas finales; medido en su emulador):
 - Reglas: «más corto» se mide en unidades UTF-16; un texto acortado con caracteres de tres bytes puede pesar el
   triple (D4-4). Coherente con el HOLE del tamaño, que cierra App Check.
 - Pruebas de reglas: `f3PendingWrite` depende de tiempos: le cayó 1 de 235 en la base y dos veces bajo carga
-  (D4-6). Aquí, verde en todas las corridas de la 231 y en el CI; si cae en el job `rules`, es esto.
+  (D4-6). Aquí, verde en todas las corridas de la 231 y en el CI; si cae en el job `rules`, es esto. Resuelto en la 232 (`99eaee3e`, Duet D7: espera a lo que pasa, no a un plazo).
 - Pruebas de reglas (D4-7): en `operaciones`, «an edit that shortens it» pone un texto que ya cabe en el tope (no
   pasa por la rama de acortar); en `lww` faltan los bordes −0, 1.5 y 2^53; el mock de `payloadsReales` pasa los
-  datos por JSON (`NaN` e infinitos salen `null`).
+  datos por JSON (`NaN` e infinitos salen `null`). Las filas de `operaciones` y `lww` entraron en la 232 (`99eaee3e`); lo del mock sigue.
 
 Del triaje de Duet D2 sobre la rama `fix/s230-reglas-lww` (`detail/S230-reglas-lww.md` §8). Medidos en jest salvo B4.
 

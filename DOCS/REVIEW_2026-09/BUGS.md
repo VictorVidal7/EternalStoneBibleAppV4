@@ -20501,6 +20501,20 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   - **➡️ LANZAMIENTO en la sesión 231 — Decidido por Victor** (AskUserQuestion, «Tope en la interfaz»,
     2026-12-15): la interfaz corta en el mismo número que las reglas (200 000 caracteres; 200 colecciones) antes de
     publicarlas. Sin construir. Detalle: `detail/S230-reglas-lww.md` §5 y §6.
+  - **✅ ARREGLADO en la sesión 232** (autor: Claude Duet D8, Opus 5.5: `a11990f4` en `fix/s232-pruebas-y-tope`, más
+    un comentario en `2fc3cc15`): `src/lib/limits/syncedFieldCaps.ts` (`NOTE_MAX_CHARS` 200 000,
+    `COLLECTIONS_PER_FAVORITE_MAX` 200, `noteFitsCap` con la misma lógica que `strOk`: hasta el tope, igual a la
+    guardada, o más corta que una guardada que ya estaba por encima). Guardias en lo que se GUARDA: el editor de
+    notas y `saveNote` del lector, lectio (sobre la nota ya compuesta con la oración), la galería de resaltados y la
+    hoja de colecciones (quitar siempre se puede); avisos en español y en inglés, colores de `useTheme()`, sin
+    `maxLength` (en Android su `LengthFilter` puede recortar en silencio una nota que ya estaba por encima).
+    `__tests__/syncedFieldCapsRules.test.ts` ata los dos números a `firestore.rules.draft`. Visto fallar acá: con
+    cada archivo de pantalla devuelto a la base caen 4 de 6 (colecciones), 5 de 8 (editor), 3 de 4 (lectio), 3 de
+    5 (resaltados) y 2 de 23 (lector); las que pasan son los controles. **Sin el AVD:** el APK debug del AVD libre
+    es de 2026-09 y la app tenía sesión de Firebase (una nota de 200 000 de prueba podía llegar a producción).
+    Revisión: el principal, línea por línea, y Duet D9 (revisor independiente). Queda fuera, anotado en
+    `detail/VISTOS-SIN-NUMERO.md` (232): el pliegue de notas y el import de una copia pueden pasar de los topes
+    (sync).
 
 - **`R9-946` (S231, Duet D4-1 / sync, el sello sobre un reloj que no es sano — P3) — 🐛 `nextUpdatedAt` sobre una
   copia con un reloj finito de 1e14 − 1 o más devuelve «ese reloj + 1», que `saneClock` de las reglas nuevas

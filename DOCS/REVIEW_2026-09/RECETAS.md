@@ -28,7 +28,7 @@ pieza a mano.
 
 `npm run test:rules` corre `rules-tests/` contra el emulador de Firestore (`scripts/test-rules.cjs`; `demo-*`, nada
 toca el proyecto real). Pide Java 21 o más y el jar del emulador de `firebase-tools` 15.27.0 (versión exacta). Queda
-fuera de `npm test` y de `validate`; desde la 231 tiene su job de CI (`rules`, en cada push). 249 pruebas, unos
+fuera de `npm test` y de `validate`; desde la 231 tiene su job de CI (`rules`, en cada push). 262 pruebas (desde la 232), unos
 80 s. Dos corridas a la vez no se cruzan (puerto libre desde 8791 y `RULES_RUN_ID`); si eligen el mismo puerto, la
 que pierde sale con 2 y pide correr de nuevo. Los mutantes, de a uno.
 
@@ -39,6 +39,13 @@ mutantes no cuenta el 2 como mutante muerto. Contra un mutante del borrador:
 archivo corrió. `RULES_DRAFT_MUTANT` heredada del entorno se rechaza (sale 2). Un SIGKILL al lanzador deja el
 emulador vivo: la limpieza a mano está en la cabecera del lanzador. Las señales, sin probar en Windows. Lo que se
 mide ahí: `detail/S230-reglas-lww.md`.
+
+Desde la 232: `f3PendingWrite` ya no espera plazos (espera a lo que pasa); los mutantes de la 232 están en
+`_scratch/S232-mut/` (un `.rules` por mutante, hecho con `sed` sobre el borrador; `diff` contra él dice qué cambia).
+Una fila nueva se ve fallar con su mutante (`--mutant`), no revirtiendo: si ningún mutante la distingue de las
+viejas, decirlo. Con Duet como autor de pruebas: en jest, una nota de 200 000 caracteres llena la salida si una
+aserción compara textos (comparar largos); y la suite entera de jest en su máquina se queda sin memoria (por
+archivos).
 
 ## Checkpoint de docs
 
