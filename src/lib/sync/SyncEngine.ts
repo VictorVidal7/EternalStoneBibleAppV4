@@ -5858,12 +5858,21 @@ export class SyncEngine {
   ): Promise<void> {
     const adapter = this.adapters.get(item.collection);
     if (!adapter) return;
-    const collectionRef = firestoreFn().collection(
-      `users/${item.uid}/${item.collection}`,
-    );
-    const lookup = (docId: string) => collectionRef.doc(docId).get();
+    let lookup: (docId: string) => Promise<DocumentSnapshot>;
     let copy: Record<string, unknown> | undefined;
     try {
+      // R9-944 (S233) — inside the `try`: thrown before it, the promise the
+      // flush lets go (`void readDenied().finally()`) was rejected with no
+      // one to handle it, and without the warning. A read that never went
+      // out is a read that failed: spent, like any other (the entry goes on
+      // as before, R9-33). Given back, the flush its `finally` asks for
+      // found it due at once and came straight back here, with no attempt
+      // and no wait in between, for as long as `firestoreFn()` kept
+      // throwing.
+      const collectionRef = firestoreFn().collection(
+        `users/${item.uid}/${item.collection}`,
+      );
+      lookup = (docId: string) => collectionRef.doc(docId).get();
       const snap = await withDeadline(
         lookup(toDocId(item.id)),
         this.lookupTimeoutMs,

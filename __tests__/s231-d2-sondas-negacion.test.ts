@@ -2021,6 +2021,7 @@ describe('S231 D2-B3 — el flush que `flushAgain` relanza y la espera de la ent
 
 // -------------------------------------------------------------
 // D2-B2 — CIERTO (el rechazo queda sin manejar); sin efecto en los datos.
+// ARREGLADO en la 233 (`R9-944`).
 //
 // HUECO D2-B2. En `readDenied`, `firestoreFn().collection(...)` esta antes
 // del `try`. Si `firestoreFn()` lanza, la promesa de `readDenied` se
@@ -2045,20 +2046,29 @@ describe('S231 D2-B3 — el flush que `flushAgain` relanza y la espera de la ent
 // ve como se arma en el aparato, porque `firestoreFn()` es la misma
 // llamada que `pushOne` hizo con exito para ese mismo `set()` al menos
 // 30 s antes. Aqui lo arma el mock, lanzando UNA vez.
+//
+// S233 — el arreglo: `firestoreFn().collection(...)` dentro del `try`. Un
+// throw ahi es una lectura que fallo: el `warn` de «could not read», la
+// promesa se cumple, y la lectura queda GASTADA como con un `get()` que
+// falla (fila CONTROL de D2-H1): la entrada sigue por R9-33. Devolverla
+// (`read = false`) haria que el flush que pide el `finally` la encontrara
+// otra vez sin intento ni espera, y volviera a `readDenied` en el acto
+// mientras `firestoreFn()` siga lanzando. La fila HUECO, dada vuelta; el
+// espia se queda: sin el arreglo, la fila cae por `rechazos`.
 // -------------------------------------------------------------
 
 type Lector = (this: SyncEngine, ...args: unknown[]) => Promise<void>;
 
 describe('S231 D2-B2 — `readDenied` cuando `firestoreFn()` lanza', () => {
-  it('HUECO D2-B2: la promesa que `flush` suelta (`void readDenied().finally()`) se RECHAZA con el error de `firestoreFn()`; ningun `get()`, ningun `warn`; el `finally` corre y la entrada se reintenta, con la lectura ya gastada: sigue por R9-33 hasta el aviso', async () => {
+  it('ARREGLADO R9-944 (D2-B2): si `firestoreFn()` lanza, la promesa que `flush` suelta se CUMPLE; ningun `get()`, el `warn` de «could not read»; el `finally` corre y la entrada se reintenta, con la lectura gastada como la de un `get()` fallido: sigue por R9-33 hasta el aviso', async () => {
     const r = await wYNBajoElPiso('u-b2');
     expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
       cola: [{id: 'doc', v: 'W', attempts: 1, espera: true}],
       lecturas: 0,
     });
     // Se observa la promesa que devuelve `.finally()`, que es la que `flush`
-    // suelta: aqui se le pone el unico manejador que tiene (sin el, jest
-    // tumba la fila: ver arriba).
+    // suelta: aqui se le pone el unico manejador que tiene (sin el arreglo,
+    // y sin el, jest tumba la fila: ver arriba).
     const proto = SyncEngine.prototype as unknown as {readDenied: Lector};
     const real = proto.readDenied;
     const rechazos: string[] = [];
@@ -2088,15 +2098,14 @@ describe('S231 D2-B2 — `readDenied` cuando `firestoreFn()` lanza', () => {
     } finally {
       espia.mockRestore();
     }
-    expect({sueltas, rechazos}).toEqual({
-      sueltas: 1,
-      rechazos: ['Error: No Firebase App'],
-    });
+    expect({sueltas, rechazos}).toEqual({sueltas: 1, rechazos: []});
     expect(
-      loggerWarnSpy.mock.calls.filter(c =>
-        String(c[0]).includes('could not read the doc of a denied write'),
-      ),
-    ).toEqual([]);
+      loggerWarnSpy.mock.calls
+        .filter(c =>
+          String(c[0]).includes('could not read the doc of a denied write'),
+        )
+        .map(c => (c[1] as {error?: string}).error),
+    ).toEqual(['No Firebase App']);
     // El `finally` corrio: la entrada volvio a subir en el acto (negada).
     expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
       local: 'W',
@@ -2106,8 +2115,8 @@ describe('S231 D2-B2 — `readDenied` cuando `firestoreFn()` lanza', () => {
       sets: ['doc@-1200:negada-vieja', 'doc@-1200:negada-vieja'],
       lecturas: 0,
     });
-    // La lectura quedo gastada sin hacerse: ya no se pide, y N (que
-    // explicaba la negacion) no llega nunca.
+    // La lectura quedo gastada (como la de un `get()` que falla): ya no se
+    // pide, y N (que explicaba la negacion) no llega nunca.
     await reintentar(r.engine, 6);
     expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
       local: 'W',
