@@ -1294,9 +1294,12 @@ describe('N3 — el restore con cuenta re-sella con el reloj de la restauracion,
 // N2 — la misma familia que N3, MEDIDO: el respaldo trae dos notas del
 // versiculo (la `vnote:` y una de id viejo) y el import las pliega
 // (`foldVerseNotesInTransaction` con `bumpTo` = el reloj de la
-// restauracion). Las filas del respaldo ya van re-selladas por debajo de ese
-// reloj, asi que el arreglo de N1 no cambia el import (la fila plegada sigue
-// con el reloj de la restauracion, @0). Con la LWW la fila plegada se niega
+// restauracion). CON cuenta, las filas del respaldo ya van re-selladas por
+// debajo de ese reloj, asi que el arreglo de N1 no cambia el import (la fila
+// plegada sigue con el reloj de la restauracion, @0). SIN cuenta SI lo cambia:
+// las filas conservan el reloj del archivo y `bumpTo` es «ahora»; una fila
+// del archivo adelantada lleva la fila plegada a su reloj + 1, antes «ahora»
+// (fila «SIN cuenta»; la misma familia, sin decidir aqui). Con la LWW la fila plegada se niega
 // como en N3, y la lapida del id viejo sube: aqui y en la nube, la copia
 // +10 min; los dos textos del respaldo, en ningun lado (siguen en el
 // archivo). Con las reglas de hoy, lo restaurado gana aqui y en la nube.
@@ -1360,6 +1363,29 @@ describe('N2 — el pliegue dentro del import (un respaldo con dos notas del ver
       otroAparato: undefined,
     });
   });
+
+  it('S233 N2, SIN cuenta: las filas conservan el reloj del archivo y el pliegue usa «ahora»; con una `vnote:` del archivo +10 min, la fila plegada sale con FUT + 1 (el arreglo de N1)', async () => {
+    await AsyncStorage.setItem(NOTES_VERSE_KEY_FLAG, '1');
+    const T = Date.now();
+    const FUT = T + 10 * MIN;
+    // Sin motor ni dueño del almacen: `queueAccount` no da cuenta, las filas
+    // no se re-sellan y nada se encola (`restoredAt` null: `bumpTo` = ahora).
+    setSyncEngine(null);
+    const res = await importBackup(
+      respaldo([
+        {id: VNOTE, note: 'del otro', updatedAt: FUT},
+        {id: 'nota-vieja', note: 'la mia', updatedAt: T - DAY},
+      ]),
+    );
+    expect(res).toEqual(EXITO);
+    expect(
+      sqlite.raw
+        .prepare('SELECT id, note, updated_at FROM notes ORDER BY id')
+        .all(),
+    ).toEqual([
+      {id: VNOTE, note: 'la mia\n\ndel otro', updated_at: iso(FUT + 1)},
+    ]);
+  });
 });
 
 // =============================================================
@@ -1373,9 +1399,10 @@ describe('N2 — el pliegue dentro del import (un respaldo con dos notas del ver
 // import borra las notas locales, escribe las del archivo y las pliega: «del
 // otro v2» no queda en ninguna fila local, y la lapida del id viejo sube.
 // MEDIDO: con relojes SANOS (el id viejo - 10 min) ya pasa, con las reglas de
-// hoy y con la LWW: «del otro v2» se borra en todos lados (la lapida, con el
-// reloj de ahora, le gana a una copia de hace 10 min sin R9-940). Con el id
-// viejo +10 min, R9-940 la sella con FUT + 1 (@600) y da lo mismo. R9-940 en
+// hoy y con la LWW: «del otro v2» se borra en todos lados, tambien en el
+// aparato que lo escribio (la lapida, con el reloj de ahora, le gana a una
+// copia de hace 10 min sin R9-940). Con el id viejo +10 min, R9-940 la sella
+// con FUT + 1 (@600) y da lo mismo, sin conflicto en el otro aparato. R9-940 en
 // esta puerta solo IGUALA el caso adelantado al sano: no es una regresion de
 // R9-940. Es «el respaldo gana» doc por doc (la opcion B de `R9-126`): el
 // archivo trae v1 de ese doc y gana a la v2 mas nueva del otro.
@@ -1413,7 +1440,24 @@ describe('CONTROL (carril B) — el import en un aparato ya plegado: el texto ma
       await reintentar(engine, 2);
       const despues = foto(engine, uid, T, ids);
       engine.stop();
-      out(`B ${_n}`, {plegado: plegado.local, res, antes, despues});
+      await settle();
+      // El aparato con la app vieja, que escribio «del otro v2».
+      const otroAparato = await elOtro(uid, {
+        'nota-otro': notaRemota('del otro v2', T + desfase),
+      });
+      out(`B ${_n}`, {
+        plegado: plegado.local,
+        res,
+        antes,
+        despues,
+        otroAparato,
+      });
+      // El otro aparato toma la lapida (sin conflicto, tambien a 1 ms de su
+      // copia +10 min) y la `vnote:` restaurada: «del otro v2» tampoco alli.
+      expect(otroAparato).toEqual({
+        [VNOTE]: 'del otro v1\n\nla mia',
+        conflictos: [],
+      });
       expect(plegado.local).toEqual({
         [VNOTE]: `la mia\n\ndel otro v2${plegadoEn}`,
       });

@@ -108,8 +108,10 @@ export function mergeNoteTexts(
  * other devices ignored it, and with the start's fold queued before the
  * engine attached (or the rules' LWW), the cloud's copy won back here too,
  * while the old ids' deletes went up: their texts were gone on both sides.
- * The import passes the restore's clock, past every row it wrote: there
- * nothing changes (an equal clock is not passed).
+ * The import with an account passes the restore's clock, past every row it
+ * wrote: there nothing changes (an equal clock is not passed). Without one
+ * the rows keep the file's clocks and `bumpTo` is «now»: a row of the file
+ * whose clock ran ahead takes the fold past it, as at start.
  */
 function foldClock(newest: string, bumpTo: string): string {
   const newestMs = toMillis(newest);
