@@ -12,7 +12,18 @@
  *    import sobrevive al restore.
  *
  * Cada fila fija la conducta de HOY y lleva su control (el mismo escenario
- * sin el conflicto). El arnes (hasta la raya «S235») es el de
+ * sin el conflicto).
+ *
+ * MEDIDO (S235). V1 SE DA: con el conflicto, la lapida reconstruida sale con
+ * la hora del anuncio (`at`), 2 s por debajo de mi edicion E acusada (sin el
+ * conflicto, E + 1; con el proceso vivo, `queueDelete` tambien E + 1). Reglas
+ * de hoy: la nube la toma y el otro telefono, que tiene E, la ignora: la nota
+ * vive alli para siempre, sin aviso. LWW: 8 `set()` negados, `droppedWrites`
+ * 1 (el aviso) y la nota borrada vuelve aqui. V2 SE DA (el conflicto queda,
+ * retenido bajo el piso del cursor), pero sin perdida: la pantalla lee la
+ * fila de ahora como «mio» (el texto del respaldo) y las dos elecciones dejan
+ * este telefono y la nube iguales (`conflictsWrittenHere`: la escritura del
+ * restore marca el conflicto y «suyo» se sube). El arnes (hasta la raya «S235») es el de
  * `s234-sonda-m2-lapidas.test.ts` (lineas 37-807: el motor real, los
  * adapters reales de notas y subrayados, la `BibleDatabase` real sobre
  * node:sqlite, la LWW emulada con `mockRuleLww`). `S235_VER=1` imprime la
@@ -665,9 +676,8 @@ jest.mock('../src/lib/achievements/AchievementService', () => {
 
 // Imports AFTER jest.mock so the lazy require captures the mock module.
 import {DatabaseSync} from 'node:sqlite';
-import bibleDB, {BibleDatabase, type NotesFold} from '@lib/database';
+import bibleDB, {BibleDatabase} from '@lib/database';
 import {SyncEngine, cursorStorageKey} from '../src/lib/sync/SyncEngine';
-import {toMillis} from '../src/lib/sync/timeUtils';
 import {setSyncEngine} from '../src/lib/sync/instance';
 import {__resetFirestoreCacheForTests} from '../src/lib/sync/firestore';
 import {__resetNetInfoCacheForTests} from '../src/lib/sync/netinfo';
@@ -677,7 +687,6 @@ import {
   __resetNotesFoldedForTests,
 } from '../src/lib/sync/adapters/notes';
 import {highlightsSyncAdapter} from '../src/lib/sync/adapters/highlights';
-import {LOCAL_STORE_OWNER_KEY} from '../src/lib/sync/localStoreOwner';
 import {setAchievementServiceInstance} from '../src/lib/achievements/instance';
 import {
   importBackup,
@@ -685,6 +694,7 @@ import {
   type BackupPayload,
 } from '../src/services/BackupService';
 import {logger} from '../src/lib/utils/logger';
+import type {SyncAdapter, SyncEntity} from '../src/lib/sync/types';
 
 /** Los motores que arrancaron en la fila: `afterEach` los para antes de
  *  soltar el freno (ver `mockFrenar`). */
@@ -1036,6 +1046,12 @@ async function v1(
   const p2 = new SyncEngine();
   p2.register(tienda!.adapter);
   await p2.start(uid);
+  // Lo que el arranque ya leyo del disco cuando reconstruyo la lapida (la
+  // tabla de `ownStamps` se lee en `loadUnsettled`, antes de
+  // `resolveIntents`): el reloj de E esta ahi, y `ownClock` no lo mira.
+  const ownStampsAlArrancar = (
+    (p2 as unknown as PrivadoV1).ownStamps.get('test')?.get('doc') ?? []
+  ).map(s);
   // La lapida reconstruida: su reloj, y cuanto queda de mi edicion E (ms).
   const cola = p2.__getQueueForTests().map(q => ({
     v: verT(q.data),
@@ -1061,43 +1077,305 @@ async function v1(
   await settle();
   // El otro telefono, con mi edicion E en su tienda.
   const otro = await elOtroT(uid, {doc: copia('E mio', E)});
-  return {alAcusar, disco, cola, despues, otro};
+  return {alAcusar, disco, ownStampsAlArrancar, cola, despues, otro};
 }
 
 describe('S235 V1 — R9-939: la lapida reconstruida no mira `ownStamps` (mi edicion acusada con el doc en conflicto)', () => {
   it.each([
-    ['con conflicto, reglas de hoy', true, false],
-    ['con conflicto, reglas LWW', true, true],
-    ['CONTROL sin conflicto, reglas de hoy', false, false],
-    ['CONTROL sin conflicto, reglas LWW', false, true],
+    ['con conflicto, reglas de hoy', true, false, false],
+    ['con conflicto, reglas LWW', true, true, false],
+    ['CONTROL sin conflicto, reglas de hoy', false, false, false],
+    ['CONTROL sin conflicto, reglas LWW', false, true, false],
     [
       'COMPARACION con conflicto, el proceso vive (`queueDelete`), LWW',
       true,
       true,
       true,
     ],
-  ] as const)(
-    'S235 V1 — %s',
-    async (titulo, conConflicto, lww, vivo = false) => {
-      const clave = `${conConflicto}|${lww}|${vivo}`;
-      const r = await v1(`u-s235-v1-${clave}`, conConflicto, lww, vivo);
-      out(`V1 ${clave} ${titulo}`, r);
-      expect(r).toEqual(JSON.parse(MEDIDO_V1[clave]));
-    },
-  );
+  ] as const)('S235 V1 — %s', async (titulo, conConflicto, lww, vivo) => {
+    const clave = `${conConflicto}|${lww}|${vivo}`;
+    const r = await v1(`u-s235-v1-${clave}`, conConflicto, lww, vivo);
+    out(`V1 ${clave} ${titulo}`, r);
+    expect(r).toEqual(JSON.parse(MEDIDO_V1[clave]));
+  });
 });
 
 /** Lo MEDIDO por fila de V1 (S235), como JSON: `conConflicto|lww`. Relojes
  *  en segundos desde `T` (el anuncio del borrado); `menosE`, en ms. */
 const MEDIDO_V1: Record<string, string> = {
   'true|false|false':
-    '{"alAcusar":{"conflictosAntes":1,"nube":"E mio","relojNube":"2s","recentAcked":[],"ownStamps":["2s"]},"disco":[{"deleted":true,"at":"0s","deleteSeen":"-20s"}],"cola":[{"v":"LAPIDA(undefined)","t":"0s","menosE":-2000}],"despues":{"local":null,"nube":"LAPIDA(E mio)","relojNube":"0s","cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["doc@-20s:ok","doc@2s:ok","doc@0s:ok"]},"otro":{"doc":"E mio","conflictos":0}}',
+    '{"alAcusar":{"conflictosAntes":1,"nube":"E mio","relojNube":"2s","recentAcked":[],"ownStamps":["2s"]},"disco":[{"deleted":true,"at":"0s","deleteSeen":"-20s"}],"ownStampsAlArrancar":["2s"],"cola":[{"v":"LAPIDA(undefined)","t":"0s","menosE":-2000}],"despues":{"local":null,"nube":"LAPIDA(E mio)","relojNube":"0s","cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["doc@-20s:ok","doc@2s:ok","doc@0s:ok"]},"otro":{"doc":"E mio","conflictos":0}}',
   'true|true|false':
-    '{"alAcusar":{"conflictosAntes":1,"nube":"E mio","relojNube":"2s","recentAcked":[],"ownStamps":["2s"]},"disco":[{"deleted":true,"at":"0s","deleteSeen":"-20s"}],"cola":[{"v":"LAPIDA(undefined)","t":"0s","menosE":-2000}],"despues":{"local":"E mio","nube":"E mio","relojNube":"2s","cola":[],"conflictos":[],"droppedWrites":1,"lastError":null,"sets":["doc@-20s:ok","doc@2s:ok","doc@0s:negada-vieja","doc@0s:negada-vieja","doc@0s:negada-vieja","doc@0s:negada-vieja","doc@0s:negada-vieja","doc@0s:negada-vieja","doc@0s:negada-vieja","doc@0s:negada-vieja"]},"otro":{"doc":"E mio","conflictos":0}}',
+    '{"alAcusar":{"conflictosAntes":1,"nube":"E mio","relojNube":"2s","recentAcked":[],"ownStamps":["2s"]},"disco":[{"deleted":true,"at":"0s","deleteSeen":"-20s"}],"ownStampsAlArrancar":["2s"],"cola":[{"v":"LAPIDA(undefined)","t":"0s","menosE":-2000}],"despues":{"local":"E mio","nube":"E mio","relojNube":"2s","cola":[],"conflictos":[],"droppedWrites":1,"lastError":null,"sets":["doc@-20s:ok","doc@2s:ok","doc@0s:negada-vieja","doc@0s:negada-vieja","doc@0s:negada-vieja","doc@0s:negada-vieja","doc@0s:negada-vieja","doc@0s:negada-vieja","doc@0s:negada-vieja","doc@0s:negada-vieja"]},"otro":{"doc":"E mio","conflictos":0}}',
   'false|false|false':
-    '{"alAcusar":{"conflictosAntes":0,"nube":"E mio","relojNube":"2s","recentAcked":["2s"],"ownStamps":[]},"disco":[{"deleted":true,"at":"0s","deleteSeen":"-20s"}],"cola":[{"v":"LAPIDA(undefined)","t":"2s","menosE":1}],"despues":{"local":null,"nube":"LAPIDA(E mio)","relojNube":"2s","cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["doc@-20s:ok","doc@2s:ok","doc@2s:ok"]},"otro":{"doc":null,"conflictos":0}}',
+    '{"alAcusar":{"conflictosAntes":0,"nube":"E mio","relojNube":"2s","recentAcked":["2s"],"ownStamps":[]},"disco":[{"deleted":true,"at":"0s","deleteSeen":"-20s"}],"ownStampsAlArrancar":[],"cola":[{"v":"LAPIDA(undefined)","t":"2s","menosE":1}],"despues":{"local":null,"nube":"LAPIDA(E mio)","relojNube":"2s","cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["doc@-20s:ok","doc@2s:ok","doc@2s:ok"]},"otro":{"doc":null,"conflictos":0}}',
   'false|true|false':
-    '{"alAcusar":{"conflictosAntes":0,"nube":"E mio","relojNube":"2s","recentAcked":["2s"],"ownStamps":[]},"disco":[{"deleted":true,"at":"0s","deleteSeen":"-20s"}],"cola":[{"v":"LAPIDA(undefined)","t":"2s","menosE":1}],"despues":{"local":null,"nube":"LAPIDA(E mio)","relojNube":"2s","cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["doc@-20s:ok","doc@2s:ok","doc@2s:ok"]},"otro":{"doc":null,"conflictos":0}}',
+    '{"alAcusar":{"conflictosAntes":0,"nube":"E mio","relojNube":"2s","recentAcked":["2s"],"ownStamps":[]},"disco":[{"deleted":true,"at":"0s","deleteSeen":"-20s"}],"ownStampsAlArrancar":[],"cola":[{"v":"LAPIDA(undefined)","t":"2s","menosE":1}],"despues":{"local":null,"nube":"LAPIDA(E mio)","relojNube":"2s","cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["doc@-20s:ok","doc@2s:ok","doc@2s:ok"]},"otro":{"doc":null,"conflictos":0}}',
   'true|true|true':
-    '{"alAcusar":{"conflictosAntes":1,"nube":"E mio","relojNube":"2s","recentAcked":[],"ownStamps":["2s"]},"disco":[],"cola":[],"despues":{"local":null,"nube":"LAPIDA(M mio)","relojNube":"2s","cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["doc@-20s:ok","doc@2s:ok","doc@2s:ok"]},"otro":{"doc":null,"conflictos":0}}',
+    '{"alAcusar":{"conflictosAntes":1,"nube":"E mio","relojNube":"2s","recentAcked":[],"ownStamps":["2s"]},"disco":[],"ownStampsAlArrancar":["2s"],"cola":[],"despues":{"local":null,"nube":"LAPIDA(M mio)","relojNube":"2s","cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["doc@-20s:ok","doc@2s:ok","doc@2s:ok"]},"otro":{"doc":null,"conflictos":0}}',
+};
+
+// =============================================================
+// S235 V2 — `R9-949`: un conflicto de ANTES del import sobrevive al restore
+// =============================================================
+
+const iso = (ms: number) => new Date(ms).toISOString();
+const VNOTE = 'vnote:John:3:16';
+const J316 =
+  'Porque de tal manera amó Dios al mundo, que ha dado a su Hijo unigénito, para que todo aquel que en él cree, no se pierda, mas tenga vida eterna.';
+const PATH_N = (uid: string) => `users/${uid}/notes`;
+
+/** El doc de una nota en la nube, como lo sube el adapter. */
+const notaRemota = (note: string, updatedAt: number): Data => ({
+  book: 'John',
+  chapter: 3,
+  verse: 16,
+  text: J316,
+  note,
+  createdAt: updatedAt - DAY,
+  updatedAt,
+  deleted: false,
+  deletedAt: null,
+});
+
+/** Un respaldo con una nota de Juan 3:16 (lo demas, vacio). */
+function respaldo(note: string, updatedAt: number): BackupPayload {
+  return {
+    formatVersion: BACKUP_FORMAT_VERSION,
+    generatedAt: iso(Date.now() - DAY),
+    app: {name: 'Eternal Stone Bible', package: 'com.eternalstonebible.app'},
+    bible: {
+      favorites: [],
+      notes: [
+        {
+          id: VNOTE,
+          book: 'John',
+          chapter: 3,
+          verse: 16,
+          text: J316,
+          note,
+          createdAt: iso(updatedAt - DAY),
+          updatedAt: iso(updatedAt),
+        },
+      ],
+      highlights: [],
+      lastReadPosition: null,
+    },
+    user: {
+      readerPreferences: {sideBySide: false},
+      readerPreferencesFull: null,
+      appTheme: {mode: null, colorTheme: null},
+    },
+    achievements: null,
+    memory: {memoryDeck: {}},
+    prep: {},
+  } as unknown as BackupPayload;
+}
+
+function motorNuevo(): SyncEngine {
+  const engine = new SyncEngine();
+  engine.register(notesSyncAdapter as never);
+  engine.register(highlightsSyncAdapter as never);
+  setSyncEngine(engine);
+  return engine;
+}
+
+/** Lo privado del motor que la sonda lee (solo lectura). */
+interface PrivadoV2 {
+  ownStamps: Map<string, Map<string, number[]>>;
+  conflictsWrittenHere: Set<string>;
+  unsettled: Map<string, Map<string, {conflict?: boolean}>>;
+}
+
+/**
+ * El otro telefono de la cuenta, con la nota `S` en su tienda, se engancha
+ * desde cero y recibe lo que hay en la nube. Su propio AsyncStorage.
+ */
+async function elOtroN(
+  uid: string,
+  tienda: Record<string, Data>,
+  v: (d: unknown) => string | null,
+) {
+  const claves = await AsyncStorage.getAllKeys();
+  const guardado = await AsyncStorage.multiGet(claves);
+  await AsyncStorage.clear();
+  try {
+    const t = new Map<string, Data>(Object.entries(tienda));
+    const e = new SyncEngine();
+    e.register({
+      collection: 'notes',
+      async getLocal(id: string) {
+        return (t.get(id) as never) ?? null;
+      },
+      async applyRemoteUpsert(id: string, data: Data) {
+        t.set(id, data);
+      },
+      async applyRemoteDelete(id: string) {
+        t.delete(id);
+      },
+      async pullAllLocal() {
+        return [...t.entries()].map(([id, data]) => ({id, data}));
+      },
+      getMaterialFields: () => ['note', 'text'],
+    } as never);
+    await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+    await AsyncStorage.setItem(cursorStorageKey('notes', uid), '0');
+    await e.start(uid);
+    await settle(30);
+    const conflictos = e
+      .__getConflictsForTests()
+      .map(c => `mio=${v(c.localVersion)} suyo=${v(c.remoteVersion)}`);
+    e.stop();
+    await settle();
+    return {doc: v(t.get(VNOTE)), conflictos};
+  } finally {
+    await AsyncStorage.clear();
+    await AsyncStorage.multiSet(guardado as [string, string][]);
+  }
+}
+
+/**
+ * El escenario minimo de V2: la nota de Juan 3:16 es M aqui (T - 20 s,
+ * escrita en un proceso anterior: el motor no tiene marca de ella) y, con
+ * `conConflicto`, el otro telefono escribe S (T - 10 s, otro texto, dentro de
+ * los 30 s): el conflicto «M / S» queda abierto. La persona restaura un
+ * respaldo con su nota W (de ayer), con la sesion viva. Despues, con
+ * `eleccion`, resuelve el conflicto desde la pantalla de conflictos.
+ */
+async function v2(
+  uid: string,
+  conConflicto: boolean,
+  eleccion: 'ninguna' | 'keepMine' | 'keepTheirs',
+) {
+  mockRuleLww = true;
+  await AsyncStorage.setItem(NOTES_VERSE_KEY_FLAG, '1');
+  const T = Date.now();
+  const n = (x: unknown): string | null => {
+    if (typeof x !== 'number' || !Number.isFinite(x)) return null;
+    if (x === 0) return 'nada';
+    if (x >= T && x - T < 30_000) return 'ahora';
+    return `${Math.round((x - T) / 1000)}s`;
+  };
+  const v = (d: unknown): string | null => {
+    const o = d as Data | undefined | null;
+    if (!o) return null;
+    const t = n(o.updatedAt);
+    return o.deleted === true ? `LAPIDA@${t}` : `${String(o.note)}@${t}`;
+  };
+  const fila = (): string | null => {
+    const f = sqlite.raw
+      .prepare('SELECT note, updated_at FROM notes WHERE id = ?')
+      .get(VNOTE) as {note: string; updated_at: string} | undefined;
+    return f ? `${f.note}@${n(Date.parse(f.updated_at))}` : null;
+  };
+  await notesSyncAdapter.applyRemoteUpsert(
+    VNOTE,
+    notaRemota('M: la mia', T - 20_000) as never,
+  );
+  await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+  for (const c of ['notes', 'highlights']) {
+    await AsyncStorage.setItem(cursorStorageKey(c, uid), String(T - 30 * MIN));
+  }
+  const engine = motorNuevo();
+  await engine.start(uid);
+  await settle(30);
+  if (conConflicto) {
+    collP(PATH_N(uid)).__fire([
+      {
+        type: 'modified',
+        doc: {
+          id: VNOTE,
+          exists: true,
+          data: () => notaRemota('S: la suya', T - 10_000),
+        },
+      },
+    ]);
+    await settle(30);
+  }
+  const conflictos = () =>
+    engine
+      .__getConflictsForTests()
+      .map(c => `mio=${v(c.localVersion)} suyo=${v(c.remoteVersion)}`);
+  const antes = {fila: fila(), conflictos: conflictos()};
+  const res = await importBackup(respaldo('W: del respaldo', T - DAY));
+  await settle(30);
+  await reintentar(engine, 2);
+  const p = engine as unknown as PrivadoV2;
+  const c0 = engine.__getConflictsForTests()[0];
+  const tras = {
+    exito: res.failedSections.length === 0 && !res.asyncStorageWriteFailed,
+    fila: fila(),
+    nube: v(collP(PATH_N(uid)).__cloud(VNOTE)),
+    conflictos: conflictos(),
+    // Lo que la pantalla de conflictos muestra como «mio» (lee la fila de
+    // ahora: `readCurrentLocal`) y como «suyo» (`remoteVersion`).
+    pantalla: c0
+      ? {
+          mio: v(await engine.readCurrentLocal(c0.id)),
+          suyo: v(c0.remoteVersion),
+        }
+      : null,
+    ownStamps: (p.ownStamps.get('notes')?.get(VNOTE) ?? []).map(n),
+    writtenHere: c0 ? p.conflictsWrittenHere.has(c0.id) : null,
+    retenido: p.unsettled.get('notes')?.get(VNOTE)?.conflict === true,
+    cola: engine.__getQueueForTests().map(q => `${v(q.data)} x${q.attempts}`),
+    sets: setsDe(PATH_N(uid), n),
+  };
+  let resuelto: Record<string, unknown> | null = null;
+  if (c0 && eleccion !== 'ninguna') {
+    mockSetAttempts.length = 0;
+    await engine.resolveConflict(c0.id, eleccion);
+    await settle(30);
+    await reintentar(engine, 2);
+    const st = engine.getState();
+    resuelto = {
+      fila: fila(),
+      nube: v(collP(PATH_N(uid)).__cloud(VNOTE)),
+      conflictos: conflictos(),
+      droppedWrites: st.droppedWrites,
+      lastError: st.lastError === null ? null : st.lastError.slice(0, 30),
+      sets: setsDe(PATH_N(uid), n),
+    };
+  }
+  engine.stop();
+  await settle();
+  // El otro telefono (el que escribio S) recibe lo que hay en la nube.
+  const otro = await elOtroN(
+    uid,
+    conConflicto ? {[VNOTE]: notaRemota('S: la suya', T - 10_000)} : {},
+    v,
+  );
+  return {antes, tras, resuelto, otro};
+}
+
+describe('S235 V2 — R9-949: un conflicto «mio / suyo» de ANTES del import sobrevive al restore', () => {
+  it.each([
+    ['con conflicto, sin elegir', true, 'ninguna'],
+    ['con conflicto, la persona elige «suyo»', true, 'keepTheirs'],
+    ['con conflicto, la persona elige «mio»', true, 'keepMine'],
+    ['CONTROL sin conflicto', false, 'ninguna'],
+  ] as const)('S235 V2 — %s', async (titulo, conConflicto, eleccion) => {
+    const clave = `${conConflicto}|${eleccion}`;
+    const r = await v2(
+      `u-s235-v2-${conConflicto}-${eleccion}`,
+      conConflicto,
+      eleccion,
+    );
+    out(`V2 ${clave} ${titulo}`, r);
+    expect(r).toEqual(JSON.parse(MEDIDO_V2[clave]));
+  });
+});
+
+/** Lo MEDIDO por fila de V2 (S235), como JSON: `conConflicto|eleccion`.
+ *  Relojes: `ahora` (de `T` a `T` + 30 s: el del restore y lo que se sella
+ *  despues), o segundos desde `T`. */
+const MEDIDO_V2: Record<string, string> = {
+  'true|ninguna':
+    '{"antes":{"fila":"M: la mia@-20s","conflictos":["mio=M: la mia@-20s suyo=S: la suya@-10s"]},"tras":{"exito":true,"fila":"W: del respaldo@ahora","nube":"W: del respaldo@ahora","conflictos":["mio=M: la mia@-20s suyo=S: la suya@-10s"],"pantalla":{"mio":"W: del respaldo@ahora","suyo":"S: la suya@-10s"},"ownStamps":["ahora"],"writtenHere":true,"retenido":true,"cola":[],"sets":["vnote:John:3:16@ahora:ok"]},"resuelto":null,"otro":{"doc":"S: la suya@-10s","conflictos":["mio=S: la suya@-10s suyo=W: del respaldo@ahora"]}}',
+  'true|keepTheirs':
+    '{"antes":{"fila":"M: la mia@-20s","conflictos":["mio=M: la mia@-20s suyo=S: la suya@-10s"]},"tras":{"exito":true,"fila":"W: del respaldo@ahora","nube":"W: del respaldo@ahora","conflictos":["mio=M: la mia@-20s suyo=S: la suya@-10s"],"pantalla":{"mio":"W: del respaldo@ahora","suyo":"S: la suya@-10s"},"ownStamps":["ahora"],"writtenHere":true,"retenido":true,"cola":[],"sets":["vnote:John:3:16@ahora:ok"]},"resuelto":{"fila":"S: la suya@ahora","nube":"S: la suya@ahora","conflictos":[],"droppedWrites":0,"lastError":null,"sets":["vnote:John:3:16@ahora:ok"]},"otro":{"doc":"S: la suya@ahora","conflictos":[]}}',
+  'true|keepMine':
+    '{"antes":{"fila":"M: la mia@-20s","conflictos":["mio=M: la mia@-20s suyo=S: la suya@-10s"]},"tras":{"exito":true,"fila":"W: del respaldo@ahora","nube":"W: del respaldo@ahora","conflictos":["mio=M: la mia@-20s suyo=S: la suya@-10s"],"pantalla":{"mio":"W: del respaldo@ahora","suyo":"S: la suya@-10s"},"ownStamps":["ahora"],"writtenHere":true,"retenido":true,"cola":[],"sets":["vnote:John:3:16@ahora:ok"]},"resuelto":{"fila":"W: del respaldo@ahora","nube":"W: del respaldo@ahora","conflictos":[],"droppedWrites":0,"lastError":null,"sets":["vnote:John:3:16@ahora:ok"]},"otro":{"doc":"S: la suya@-10s","conflictos":["mio=S: la suya@-10s suyo=W: del respaldo@ahora"]}}',
+  'false|ninguna':
+    '{"antes":{"fila":"M: la mia@-20s","conflictos":[]},"tras":{"exito":true,"fila":"W: del respaldo@ahora","nube":"W: del respaldo@ahora","conflictos":[],"pantalla":null,"ownStamps":[],"writtenHere":null,"retenido":false,"cola":[],"sets":["vnote:John:3:16@ahora:ok"]},"resuelto":null,"otro":{"doc":"W: del respaldo@ahora","conflictos":[]}}',
 };
