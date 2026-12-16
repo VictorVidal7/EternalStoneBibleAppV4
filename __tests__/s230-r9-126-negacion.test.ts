@@ -2262,3 +2262,256 @@ describe('R9-126 (S230) — el sello de `resolveConflict` sobre «lo suyo» con 
     tel.engine.stop();
   });
 });
+
+// =============================================================
+// S230, carril E2 — los huecos que dos pasadas de mutacion dejaron a la
+// vista: condiciones del cambio que se podian quitar sin que cayera ninguna
+// prueba. Cada fila nombra la condicion que fija, y cae por su asercion
+// cuando esa condicion falta.
+// =============================================================
+
+/** Un conflicto «L mio / R suyo» a la vista en `id`: L estaba en la tienda
+ *  (de un proceso anterior) y R, del otro, llega a 10 s. */
+async function conflictoALaVista(uid: string, id = 'doc') {
+  const T = Date.now() - 5 * MIN;
+  const f0 = makeAdapter({getMaterialFields: () => ['value']});
+  f0.localStore.set(
+    id,
+    copia('L', T + 50_000) as unknown as SyncEntity<TestEntity>,
+  );
+  const tel = await telefono(uid, T, f0);
+  otro(uid, id, copia('R', T + 60_000));
+  await settle(30);
+  expect(foto(tel.engine, tel, uid, id, T).conflictos).toEqual([
+    `${id}: mio=L suyo=R`,
+  ]);
+  return {...tel, T, uid};
+}
+
+/** Tope de vueltas: desde el `set()` numero `tope + 1` de `id`, el `set()`
+ *  no vuelve. Corta un bucle de subidas (que no deja turno al reloj de
+ *  jest) para que la fila caiga por su asercion. */
+function topeDeSets(id: string, tope: number): void {
+  let n = 0;
+  mockSetGate = (_p, docId) =>
+    docId === id && ++n > tope ? new Promise<void>(() => {}) : undefined;
+}
+
+/** Niega (por otra causa) solo el primer `set()` de `id`. */
+function negarElPrimero(id: string): void {
+  let primera = true;
+  mockDenyOther = (_p, docId) => {
+    if (docId !== id || !primera) return false;
+    primera = false;
+    return true;
+  };
+}
+
+describe('huecos E2 (pieza 2c) — negada con un conflicto a la vista: la entrada sale SOLO si «lo suyo» de ESE doc explica la negacion', () => {
+  it('1a: «lo suyo» es MAS VIEJO que la entrada negada (edite despues, y la nube la niega por otra causa): no la explica; cuenta su intento y su espera, deja `lastError` y no vuelve a subir en el acto', async () => {
+    const r = await conflictoALaVista('u-h1a');
+    const errores = erroresDe(r.engine);
+    mockDenyOther = (_p, id) => id === 'doc';
+    // Sin el termino, la entrada ni sale (no es mas vieja que «lo suyo») ni
+    // cuenta su intento: el flush la vuelve a subir en el acto, sin fin.
+    topeDeSets('doc', 3);
+    editar(r.engine, r, 'doc', copia('W', r.T + 120_000));
+    await settle(30);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'W',
+      nube: 'R',
+      cola: [{id: 'doc', v: 'W', attempts: 1, espera: true}],
+      conflictos: ['doc: mio=L suyo=R'],
+      droppedWrites: 0,
+      sets: ['doc@120:negada-otra'],
+    });
+    expect(errores.some(e => e?.includes('permission-denied'))).toBe(true);
+    r.engine.stop();
+  });
+
+  // Solo por coincidencia de reloj: el motor nunca anota como «lo suyo» una
+  // copia que reconoce como propia, asi que para que lo sea despues hace
+  // falta una escritura mia con ese mismo milisegundo.
+  it('1b: «lo suyo» lleva el reloj de una escritura MIA (R9-243: una copia propia no explica): mi respaldo negado sigue por R9-33 y se pierde CON aviso, no en silencio', async () => {
+    const r = await conflictoALaVista('u-h1b');
+    r.engine.__setOnlineForTests(false);
+    // Una edicion mia con el MISMO reloj que «lo suyo», y encima mi
+    // respaldo, con el reloj de su archivo: la entrada lleva aquel en `own`.
+    editar(r.engine, r, 'doc', copia('W1', r.T + 60_000));
+    editar(r.engine, r, 'doc', copia('mi respaldo', r.T - 2 * MIN));
+    await settle();
+    r.engine.__setOnlineForTests(true);
+    await settle(30);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'mi respaldo',
+      nube: 'R',
+      cola: [{id: 'doc', v: 'mi respaldo', attempts: 1, espera: true}],
+      conflictos: ['doc: mio=L suyo=R'],
+      droppedWrites: 0,
+      sets: ['doc@-120:negada-vieja'],
+    });
+    await reintentar(r.engine, 7);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'mi respaldo',
+      nube: 'R',
+      cola: [],
+      droppedWrites: 1,
+    });
+    expect(sets(r.uid)).toEqual({ok: 0, vieja: 8, otra: 0});
+    r.engine.stop();
+  });
+
+  // Hace falta que «lo suyo» VUELVA a la copia ya aplicada con un conflicto
+  // a la vista (el otro escribe R con el reloj atrasado y despues repone
+  // Nfut): sin conflicto pendiente, esa copia no levanta ninguno (R9-810).
+  it('1c: «lo suyo» es la MISMA copia sobre la que se hizo la edicion (`over`): no la explica; sigue por R9-33 y se pierde CON aviso', async () => {
+    const uid = 'u-h1c';
+    const T = Date.now();
+    const tel = await telefono(uid, T - 5 * MIN);
+    const X = T + 10 * MIN;
+    otro(uid, 'doc', copia('Nfut', X));
+    await settle(30);
+    expect(ver(tel.localStore.get('doc'))).toBe('Nfut');
+    tel.engine.__setOnlineForTests(false);
+    // La edicion, con el sello de antes (`Date.now()`), sobre Nfut.
+    editar(tel.engine, tel, 'doc', copia('W', Date.now()));
+    await settle();
+    otro(uid, 'doc', copia('R', Date.now() + 5_000));
+    await settle(30);
+    otro(uid, 'doc', copia('Nfut', X));
+    await settle(30);
+    // CONTROL: «lo suyo» es la copia de `over`, y la entrada espera.
+    expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+      cola: [{id: 'doc', v: 'W', attempts: 0, over: 600}],
+      conflictos: ['doc: mio=W suyo=Nfut'],
+      sets: [],
+    });
+    tel.engine.__setOnlineForTests(true);
+    await settle(30);
+    expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+      local: 'W',
+      nube: 'Nfut',
+      cola: [{id: 'doc', v: 'W', attempts: 1, espera: true, over: 600}],
+      conflictos: ['doc: mio=W suyo=Nfut'],
+      droppedWrites: 0,
+      sets: ['doc@0:negada-vieja'],
+    });
+    await reintentar(tel.engine, 7);
+    expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+      local: 'W',
+      nube: 'Nfut',
+      cola: [],
+      droppedWrites: 1,
+    });
+    expect(sets(uid)).toEqual({ok: 0, vieja: 8, otra: 0});
+    tel.engine.stop();
+  });
+
+  it('2: el conflicto a la vista es de OTRO doc de la coleccion: no saca la entrada negada de este; cuenta su intento y, al rendirse, da su aviso', async () => {
+    const r = await conflictoALaVista('u-h2');
+    const errores = erroresDe(r.engine);
+    mockDenyOther = (_p, id) => id === 'otro-doc';
+    // Mas vieja que «lo suyo» del conflicto de `doc`.
+    editar(r.engine, r, 'otro-doc', copia('Z', r.T + 10_000));
+    await settle(30);
+    expect(foto(r.engine, r, r.uid, 'otro-doc', r.T)).toMatchObject({
+      local: 'Z',
+      cola: [{id: 'otro-doc', v: 'Z', attempts: 1, espera: true}],
+      conflictos: ['doc: mio=L suyo=R'],
+      droppedWrites: 0,
+      sets: ['otro-doc@10:negada-otra'],
+    });
+    expect(errores.some(e => e?.includes('permission-denied'))).toBe(true);
+    await reintentar(r.engine, 7);
+    expect(foto(r.engine, r, r.uid, 'otro-doc', r.T)).toMatchObject({
+      local: 'Z',
+      nube: null,
+      cola: [],
+      droppedWrites: 1,
+    });
+    expect(sets(r.uid)).toEqual({ok: 0, vieja: 0, otra: 8});
+    r.engine.stop();
+  });
+
+  it('6: la entrada que sale por el conflicto a la vista NO corta el lote ni carga su negacion a la de al lado: esa sube en el mismo flush, sin intento, sin espera y sin `lastError`', async () => {
+    const uid = 'u-h6';
+    const T = Date.now() - 5 * MIN;
+    const tel = await telefono(uid, T);
+    const errores = erroresDe(tel.engine);
+    tel.engine.__setOnlineForTests(false);
+    editar(tel.engine, tel, 'doc', copia('W', T + 60_000));
+    editar(tel.engine, tel, 'otro-doc', copia('Z', T + 61_000));
+    await settle();
+    const g = enVuelo('doc');
+    tel.engine.__setOnlineForTests(true);
+    await settle();
+    // Dentro de la ventana, y el take-back antes que el rechazo: el
+    // conflicto ya esta a la vista cuando el rechazo llega.
+    otro(uid, 'doc', copia('N', T + 70_000));
+    await settle();
+    mockRevertFirst = true;
+    g.soltar();
+    await settle(30);
+    // Sin pedir otro flush ni dejar pasar ninguna espera.
+    expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+      local: 'W',
+      nube: 'N',
+      cola: [],
+      conflictos: ['doc: mio=W suyo=N'],
+      droppedWrites: 0,
+      pendingWrites: 0,
+      lastError: null,
+      sets: ['doc@60:negada-vieja', 'otro-doc@61:ok'],
+    });
+    expect(ver(coll(uid).__cloud('otro-doc'))).toBe('Z');
+    expect(errores).toEqual([]);
+    tel.engine.stop();
+  });
+});
+
+describe('huecos E2 (pieza 3) — la marca de una negada es de SU payload', () => {
+  it.each([
+    ['con la regla LWW viva', true, 'N', 'negada-vieja'],
+    ['con las reglas de hoy', false, 'W2', 'ok'],
+  ] as const)(
+    '4 (%s): W negada y marcada; la re-edito sin red (W2) y llega N, mas nueva que W2 y dentro de su ventana: W2 NO sale de la cola por la marca de W, y sube cuando vuelve la red',
+    async (_reglas, lww, nube, resultado) => {
+      mockRuleLww = lww;
+      const r = await telefonoConC0(`u-h4-${lww}`);
+      negarElPrimero('doc');
+      editar(r.engine, r, 'doc', copia('W', r.T + 60_000));
+      await settle(30);
+      // CONTROL: negada y marcada.
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+        cola: [{id: 'doc', v: 'W', attempts: 1, espera: true}],
+        sets: ['doc@60:negada-otra'],
+      });
+      r.engine.__setOnlineForTests(false);
+      editar(r.engine, r, 'doc', copia('W2', r.T + 90_000));
+      await settle();
+      otro(r.uid, 'doc', copia('N', r.T + 100_000));
+      await settle(30);
+      // W2 nunca se nego: sigue en la cola, pendiente, con el conflicto.
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+        local: 'W2',
+        cola: [{id: 'doc', v: 'W2', attempts: 0, espera: false}],
+        conflictos: ['doc: mio=W2 suyo=N'],
+        pendingWrites: 1,
+        sets: ['doc@60:negada-otra'],
+      });
+      r.engine.__setOnlineForTests(true);
+      await settle(30);
+      // Y sube: con LWW en las reglas la nube la niega (y el conflicto, ya a
+      // la vista, la saca); con las de hoy, la nube la toma.
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+        local: 'W2',
+        nube,
+        cola: [],
+        conflictos: ['doc: mio=W2 suyo=N'],
+        droppedWrites: 0,
+        sets: ['doc@60:negada-otra', `doc@90:${resultado}`],
+      });
+      r.engine.stop();
+    },
+  );
+});
