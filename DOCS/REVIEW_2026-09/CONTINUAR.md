@@ -1027,6 +1027,9 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   3. **Agentes:** «Hay que mandar muchísimos agentes si es necesario para avanzar más» (repetido varias veces en la
      sesión, siempre «consultar con advisor»).
   4. **La prueba en vivo de `R9-945` en el AVD:** «Sí al AVD después de integrar».
+  5. **La consecuencia de `R9-943`** (editar con un conflicto a la vista sube por encima de «lo suyo»; si se
+     reinicia sin resolver, el conflicto no vuelve y R2 se va): «R9-943 aceptado». No se reabre.
+  6. **El merge y push de `fix/s233-sellos`:** «Merge y push».
 
 - **Decidido por Victor en la 231** (en el chat de la 231, 2026-12-15; AskUserQuestion). Manda sobre `BUGS.md`.
   Detalle: `detail/S230-reglas-lww.md` §6 y §8.
@@ -2400,11 +2403,8 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
 - **De la 233** (ver `detail/S230-reglas-lww.md` §10).
-  - **El OK de merge y push de `fix/s233-sellos`** (sobre `main` = `d8097c61`). Mergear no publica nada: las reglas
+  - ~~**El OK de merge y push de `fix/s233-sellos`**~~ Dado (2026-12-16; sobre `main` = `d8097c61`). Mergear no publica nada: las reglas
     siguen en el borrador; levanta la compuerta «ningún build desde `main`». El build PISO del día de publicar las reglas pide además `R9-949`, `R9-951` y la auditoría (`R9-946`, `R9-947`, `R9-952`).
-  - Diseño, para una sesión de sync (sin número; el revisor Fable lo juzgó aceptable para la 233): con `R9-943`,
-    editar con un conflicto a la vista es un keepMine implícito, y si se reinicia sin resolver el conflicto no
-    vuelve. Opciones: dejarlo, guardar los conflictos en disco, o cerrar la tarjeta al editar.
   - Diseño de la interfaz (Duet D9, sin número): `maxLength={40}` en el nombre de una colección corta en silencio un
     pegado más largo en Android.
 

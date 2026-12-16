@@ -405,8 +405,8 @@ de D9 (`d28b454b`, `1177c940`, `4ce0c6ed`): leídos por el principal, sin otro r
 - `R9-949`: «que el respaldo gane igual» (sellar lo restaurado por encima de lo que el motor conoce del doc), en la
   próxima sesión de sync; compuerta H2 hasta entonces (§5). Con él va el residuo del import de `R9-940` (D11-F1).
 - `R9-943`, la consecuencia: editar con el conflicto a la vista es un keepMine implícito, y al reiniciar sin
-  resolver el conflicto no vuelve. El revisor lo juzgó aceptable para la 233. **Pendiente de diseño, sin número,
-  para una sesión de sync:** dejarlo, guardar los conflictos en disco o cerrar la tarjeta al editar.
+  resolver el conflicto no vuelve. El revisor lo juzgó aceptable para la 233. **Aceptado por Victor** (2026-12-16): queda
+  como está.
 - `R9-936`, el residuo: del arranque a la primera entrega del oyente; sin sesión la puerta da 0.
 - `R9-951` (antes dentro de `R9-950`), el relevo al revés (`HUECO S233-revF`, `df8a029d`): la lápida y la puerta. P3 bajo (dos árboles
   montados, `R9-781`); un solo arreglo para los dos, en la próxima sesión de sync.

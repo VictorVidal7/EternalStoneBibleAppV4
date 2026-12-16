@@ -20841,10 +20841,10 @@ conocido), ahora)`, con la instancia activa (`getSyncEngine`). «Conocido» es `
     - El revisor de sync (Fable, sobre `81b2bcb5`) lo juzgó **aceptable para la 233**: con relojes sanos ya pasaba lo
       mismo, y el «volvía con mío = L2» solo existía con el reloj adelantado y las reglas sin publicar; lo nuevo es
       que el otro aparato ya no se queda con R2 para siempre. «No bloquea».
-    - **Pendiente de diseño, sin número nuevo (una sesión de sync):** si R2 puede irse sin que la persona elija.
-      Opciones: (a) dejarlo; (b) guardar los conflictos en disco (y que la tarjeta muestre la edición como «mío»);
-      (c) cerrar la tarjeta al editar, o avisar que la edición reemplaza la del otro aparato. Lo elegido, con una
-      fila que lo fije tras un reinicio.
+    - **✅ ACEPTADO en la sesión 233 — Decidido por Victor** (2026-12-16, «R9-943 aceptado»): la consecuencia queda
+      como está (opción (a)): editar con el conflicto a la vista es un keepMine implícito, y si se reinicia sin
+      resolver, R2 se va. Las otras opciones (guardar los conflictos en disco, cerrar la tarjeta al editar) no se
+      hacen.
 
 - **`R9-944` (S231, Duet D2-B2 / sync, `firestoreFn()` fuera del `try` de `readDenied` — P3) — 🐛 si
   `firestoreFn()` lanza en `readDenied`, la promesa que `flush` suelta (`void readDenied().finally()`) se rechaza
