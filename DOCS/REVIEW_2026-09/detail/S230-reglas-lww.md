@@ -107,12 +107,30 @@ consecuencia de entonces (divergencia callada); con la regla pasaba a ser pérdi
   aviso (medido en la 233): `R9-949`. Victor decidió «que el respaldo gane igual» (2026-12-16): sellar lo
   restaurado por encima de lo que el motor conoce del doc, en la próxima sesión de sync; es un cambio de esta
   política.
+- **Desde la 234 (§11): el respaldo gana igual, con un piso por doc y la espera.** Con cuenta, `importBackup`
+  primero espera a la nube (`awaitServerCaughtUp`: el primer snapshot del servidor de cada colección a la que el
+  restore encola filas; plazo 15 s, 0 lecturas; un oyente caído o una colección sin adaptador no cuentan como
+  confirmados), toma el freno (`holdRemoteChanges`) y lee el piso de cada doc: `max(newestKnownClock, reloj de la
+fila local que el import reemplaza)` (notas: también el de su `vnote:`). El sello de cada doc es
+  `max(reloj de restoreClocks, piso + 1)`: solo sube el doc que lo necesita, la escalera de `restoreClocks` no se
+  corre (un doc adelantado arrastraría todo el respaldo al futuro). Un piso que no es sano (no finito, ≤ 0 o
+  `piso + 1 ≥ 1e14`) no se usa (`R9-946`). Las lápidas del pliegue viajan con `data: {updatedAt: piso}`: filas y
+  lápidas ganan sobre la misma fuente. Si la espera vence o no hay sesión, restaura igual y avisa
+  (`cloudUnconfirmed`, un párrafo en el diálogo de reiniciar). Sin cuenta nada cambia: las filas conservan los
+  relojes del archivo. El motor sigue sin re-sellar (`writeEntity`, `batchEntity` para copias, el bulk push, lo
+  aparcado): el re-sello es de `BackupService`, sobre lo que el motor y la fila conocen. Consecuencias aceptadas:
+  lo que el otro aparato escribe durante o después del import gana por su reloj; un doc subido salta arriba en las
+  listas por reloj; en el otro aparato, lo restaurado llega 1 ms por encima de su copia y puede levantar un
+  conflicto «mío / suyo». Sin sesión no hay fuente para la lápida adelantada ni para el conflicto pendiente: queda
+  el aviso.
 - Descartado: el re-sello reactivo dentro del apply que prototipó F2 (escribe la fila local en medio de una entrega,
   con una carrera contra una edición, y hacía ganar a un respaldo propio más viejo: cambio de política en `R9-243`).
 - Consecuencia aceptada: en el aparato del reloj adelantado, mi edición llega a 1 ms de su copia y puede levantar un
   conflicto «mío / suyo». Es ruidoso pero no pierde nada.
 - Residuo: entre el arranque y la primera entrega del oyente, una lápida ajena adelantada no se conoce (`R9-936`,
-  S233). Sin sesión, la puerta da 0; el relevo al revés de dos motores, en `R9-950`.
+  S233). Sin sesión, la puerta da 0, salvo que haya motores montados de la cuenta de la tienda (desde la 234,
+  `R9-951`: `newestKnownClock` y la lápida de `queueDelete` les preguntan; el viejo desmontado antes de que el nuevo
+  lea al dueño queda en `R9-956`).
 
 **El motor ante `permission-denied`** (carril E):
 
@@ -185,10 +203,14 @@ cierre de la 231 (`4704cdd8`, con el OK de Victor y el CI verde).
   carril y por Duet D12, y el revisor de sync); el empate de la
   unión de `R9-939`, cerrado por la ronda 2. `R9-946` ya no va en el build (opción A, abajo). **Sigue: ningún build
   desde `main` hasta mergear esa rama.** Y el build piso del día de publicar lleva además los arreglos de `R9-949`
-  (abajo) y `R9-951` (el relevo al revés), y la decisión de `R9-952` con la auditoría.
+  (abajo) y `R9-951` (el relevo al revés), y la decisión de `R9-952` con la auditoría. **Mergeada a `main` al
+  cierre de la 233 (`eded93fc`).** **Sesión 234 (§11):** los arreglos de `R9-949`, `R9-951`, `R9-955`, la ronda 4
+  de `R9-939` y `R9-953` están en la rama `fix/s234-restore` (sin mergear); el build piso los lleva.
 - **Restaurar con cuenta ante la nube adelantada (`R9-949`, sesión 233).** Con la LWW, el restore pierde el doc
   sin aviso. Victor decidió «que el respaldo gane igual» (AskUserQuestion, 2026-12-16): sellar lo restaurado por
   encima de lo que el motor conoce del doc. Va a la próxima sesión de sync; hasta entonces, compuerta H2.
+  **Cerrada en la 234** (§3 y §11): la espera, el piso por doc y el aviso. Queda en vivo (la 235): la latencia real
+  del primer snapshot frente al plazo de 15 s.
 - **El sello sobre un reloj que no es sano (`R9-946`): opción A, sesión 233.** Sin arreglo en la app (el candidato,
   descartado por lo medido); lo decide la auditoría de producción, como `R9-947`, y **la auditoría tiene que correr
   ANTES de cortar el build piso**. Si encuentra algún reloj de 1e14 − 1 o más: reparar ese doc en la nube, o la
@@ -419,3 +441,124 @@ de D9 (`d28b454b`, `1177c940`, `4ce0c6ed`): leídos por el principal, sin otro r
   servicio); D11-F6 (`R9-944`); el sello antes del `await intend` (el revisor); lo de diseño de D9; el relevo para
   `seen` (S1 queda en `R9-950`; S2, arreglado por `R9-950`) e `IntentLog.write`.
 - El merge: **ningún build desde `main` hasta mergear `fix/s233-sellos`** (§5).
+
+## 11. Sesión 234: el restore («el respaldo gana igual»), el relevo al revés y los VISTOS de borrado
+
+Fecha: 2026-12-16. Rama `fix/s234-restore`, desde `main` `b015a970`; el último commit de código, `bc77f5fd`. Nada
+se desplegó ni se pusheó. Principal Opus 5.5; agentes Opus (cuatro medidores M1 a M4, autores por número, un
+verificador por número, el revisor de D13) y UN revisor Fable al final (decisión de Victor). Los shas de abajo son
+los integrados; los de los informes son de los worktrees. Informes: `_scratch/S234-informes/` (13); diseño de
+`R9-949`: `_scratch/S234/DISENO-R9-949.md`; Duet: `_scratch/S234-duet/D13-vuelta/` y `D14-vuelta/`; evidencia de
+`R9-951`: `_scratch/S234-evid/`. El detalle de cada número, en `BUGS.md`.
+
+**Decidido por Victor** (AskUserQuestion; CONTINUAR §7): entran los tres VISTOS de sync de la 233 (D12-F2, el
+empate «borrado anunciado ANTES de mi edición», el sello antes del `await intend`); un revisor Fable al final;
+`R9-949`, para el caso que nada del teléfono conoce: «esperar a la nube + aviso»; lo en vivo del AVD, a la 235.
+**Decidido por el principal** (la delegación técnica de sync, con su porqué): el piso de cada doc, el sello por doc
+sin correr la escalera, el piso insano que no se usa y la espera que no confirma con un oyente caído (§3).
+
+**Lo que entró, por número.**
+
+| Número            | Commits                                                                                                                                   | Qué                                                                                                                                                                                                            |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `R9-949`          | `67cbef4e`, `be8bd53f`, `df221388` (el revisor); filas `550f1077`, `c1b0f8e6`, `34edf56f`, `1d44328f`, `7e97e0e1`, `495f73e1`, `bc77f5fd` | La espera (`awaitServerCaughtUp`), el freno antes del sello, el piso por doc, el sello por doc, las lápidas del pliegue con su piso y el aviso en Ajustes (`cloudUnconfirmed`); las sondas M2 a M4 convertidas |
+| `R9-951`          | `1f4ac32e`; filas del verificador `23c62152`, `d7058f43`                                                                                  | Sin sesión, la lápida (`restamp`, en la cadena de `enqueue`) y la puerta (`newestKnownClock`) preguntan a los motores montados del dueño de la tienda (`ownerEngines`)                                         |
+| `R9-939`, ronda 4 | sondas `0c461fd1`; `7adf96bd`, `23b42b6c`; filas `73727fc4`, `047cd972`; verificador `cae29bff`                                           | D12-F2 (`newestRow` de `deleteSeen` y `before`) y el borrado anunciado ANTES de mi edición (`ownClock`: `recentAcked` y la cola en disco, posteriores al anuncio)                                              |
+| `R9-955` (nuevo)  | sondas `f7665841`, `9fad097d`; `86b2be75`, `1621708a` (el revisor)                                                                        | El alta de una nota en el lector y la lectio se sella después del `await intend`, con el «ahora» de ese turno                                                                                                  |
+| `R9-953`          | `cbc29567` (Duet D13, autor); `11cd7c74` (el revisor Opus, pruebas)                                                                       | Tope de altura y scroll en `NoteEditorModal`, el editor de la galería y `AddToCollectionSheet`; `__tests__/helpers/sheetHeight.ts`                                                                             |
+| `R9-956` (nuevo)  | fila verde «HUECO S234-verif (A)» (`d7058f43`)                                                                                            | Solo medido: el viejo desmontado antes de que el nuevo lea al dueño; ➡️ LANZAMIENTO con `R9-781`                                                                                                               |
+| `R9-954`          | —                                                                                                                                         | Duet D13 lo leyó: la medida del texto no baja con el tope; el plan de medición, a la 235                                                                                                                       |
+
+**Lo medido antes de escribir `R9-949`** (M1 a M4, agentes Opus; las sondas `s234-sonda-m{2,3,4}`, convertidas al
+arreglo después). M1: ni el motor ni la fila local alcanzan solos; `newestClockOf` no ve `tombstonesAhead`. M2:
+filas y lápidas del pliegue tienen que sellarse sobre la misma fuente; `removedClocks` dentro del import con cuenta
+vale el reloj de la restauración. M3: favoritos, resaltados y el mazo se portan como las notas; la ventana entre el
+sello y el freno, medida. M4: antes de la primera entrega del oyente y sin sesión, el doc restaurado se pierde sin
+aviso; esperar `caughtUp` cuesta 0 lecturas (medido con 1 001 notas). Duet D14 (lector del restore) leyó lo mismo
+por otro lado (D14-1 a D14-9).
+
+**Las verificaciones de tercero** (revert por pieza y mutantes; cada mutante vivo y no equivalente, muerto por una
+fila nueva vista fallar con él). MEDIDO.
+
+- `R9-949` (sobre `7e97e0e1`; filas `495f73e1`): cumple el diseño; con todo `src/` revertido caen 66 filas; 30
+  mutantes: 25 muertos con lo que había, 3 muertos con filas nuevas, 2 equivalentes. `R9-668` y `R9-669` en pie.
+  Hallazgos solo P3 (H1 la cita del pliegue, H2 el orden por reloj, H3 el aviso sin sesión sale en el acto, H4 dos
+  piezas con fila solo estructural).
+- `R9-951` (sobre `1f4ac32e`; filas `23c62152`, `d7058f43`): no bloquea; 14 mutantes, 4 muertos con filas nuevas, 3
+  equivalentes, uno inocuo. HUECO A (`R9-956`) y HUECO B (en `R9-951`), fijados en verde.
+- `R9-939` ronda 4 y `R9-955` (sobre `047cd972`; filas `cae29bff`): los dos ACEPTADO. Ronda 4: 13 mutantes, 3
+  muertos con filas nuevas (otra cuenta en `ownClock`, el máximo con `deletedOver`), uno equivalente en la práctica.
+  `R9-955`: 4 mutantes, todos muertos sin filas nuevas.
+- `R9-953` (el revisor Opus de D13): «acepto con cambios»; 17 mutantes, 8 vivos muertos por `11cd7c74`, uno vivo que
+  pide pantalla (F1).
+
+**Duet** (Opus 5.5; sin push ni despliegue).
+
+- **D13** (autor, `R9-953` y `R9-954`): correcto; el parche se aplicó tal cual. `R9-954`, sin commit (lectura y plan
+  de medición). Victor tuvo que adjuntar el bundle en un segundo envío (RECETAS).
+- **D14** (lector del restore, antes de escribir `R9-949`): correcto. D14-1, D14-5, D14-6 y D14-8, cubiertos por el
+  arreglo; D14-2 y D14-3, por el aviso; D14-4, D14-7 y D14-9, la política aceptada (lo del otro aparato después
+  gana; el orden por reloj; lo de más).
+
+**El revisor de sync** (Fable, sobre `7e97e0e1`; `_scratch/S234-informes/revisor-fable-S234.md`): **«no bloquea
+el merge».**
+
+1. P2, MEDIDO: el oyente caído (o una colección sin adaptador) contaba como «la nube confirmó»: el restore ni
+   esperaba ni avisaba. Arreglado en `df221388` (y la espera mira solo las colecciones que el restore encola).
+2. P3, POR LECTURA: sin red y el SDK todavía sin notarlo, la espera contesta «confirmado». Residuo, sin arreglo
+   barato.
+3. P3, POR LECTURA: el «ahora» del sello de la nota nueva se leía antes del `await`. Arreglado en `1621708a`
+   (`R9-955`).
+4. Las pruebas: 36 mutantes, 32 muertos; los 6 vivos, equivalentes o sin daño (dos en el filtro `> intent.at`: el
+   empate del milisegundo).
+5. Comentarios que contradecían la política nueva (`newestKnownClock`, `batchEntity`, `userStamp.ts`,
+   `timeUtils.ts`, la fila HUECO B). Arreglados en `df221388`. Los dos «HUECO S234-verif» necesitaban entrada:
+   `R9-956` y la de `R9-951`.
+6. P3, anterior a la 234: dos motores montados y un import; el freno y la espera son del motor de
+   `getSyncEngine()`. Residuo (lado conservador: «sin confirmar»).
+
+**Lo descartado, con su porqué.**
+
+- `R9-949`, correr toda la escalera de `restoreClocks` sobre el piso más alto: un doc adelantado arrastraría todo el
+  respaldo al futuro (D14-7, D14-8). Solo `newestClockOf`: no ve las lápidas adelantadas (D14-1). Solo la fila
+  local: no ve lo que el motor sabe sin fila (M1). `removedClocks` como reloj de las lápidas del pliegue dentro del
+  import con cuenta: es el reloj de la restauración (M2). Un toast aparte para el aviso: los toasts se pisan; va en
+  el diálogo de reiniciar. Usar `awaitsServer` tal cual para la espera: es la pregunta de la cola y contesta «sí»
+  con el oyente caído (el revisor, H1).
+- `R9-951`: leer al dueño al montar el motor (`revive`): quedaría en medio de `claimLocalStore`, y podía quedar en
+  `HELD` hasta `start()`. Anotar `tombstonesAhead` en el motor destino: medido redundante (el eco la anota).
+- `R9-939`, ronda 4: el cierre propuesto en la 233 («`deleteSeen` un paso más arriba al unirse una edición»): no
+  alcanza el caso en hora (el reloj de mi edición no se conoce al anunciarla). La mitad de D12-F2 sobre `withdraw`:
+  la puerta no se da (medido). Sin el filtro `> intent.at`: cambiaba el reloj de una lápida propia duplicada
+  (`s214-r9-891`).
+- `R9-955`: mover el sello de `addCard` a `queueAdds`: no alcanzaría (el motor anota `tombstonesAhead` después de
+  `getLocal`, que espera la misma carga).
+- `R9-953`: la primera forma de Duet (cada parte cede con su propio scroll): la simulación de Yoga dejaba en cero el
+  pasaje y los chips con una nota larga, y «Guardar» medio fuera con el teclado.
+- `R9-954`: ningún commit; no hay una causa clara ni un cambio chico seguro.
+
+**Corridas.** Jest entero en `7e97e0e1`: 771 suites, 9 829 de 9 829 (base `b015a970`: 762 / 9 730); `tsc` limpio.
+Después entraron `11cd7c74`, `df221388`, `1621708a`, `495f73e1` y `bc77f5fd` (más filas), cada uno con sus suites
+y las vecinas; la suite entera sobre `bc77f5fd`, sin corrida registrada en los insumos. `npm run test:rules`: 268,
+sin cambios de reglas en esta sesión.
+
+**Estado.** ✅ ARREGLADO: `R9-949`, `R9-951`, `R9-953`, `R9-955` (nuevo) y la ronda 4 de `R9-939`. Nuevo ➡️
+LANZAMIENTO: `R9-956`. `R9-954`, abierto (📱 EN VIVO, 235). `R9-945`, sin cambio (lo en vivo, 235). Sin lectura
+ajena después del revisor: `df221388` (el arreglo de H1 es el candidato que el revisor probó, más la colección sin
+adaptador y el filtro de colecciones) y `1621708a` (H3); los vio fallar el principal.
+
+**Lo que queda.**
+
+- En vivo, la 235 (`detail/PENDIENTES-EN-VIVO.md`, 234): `R9-953` F1 y F2, `R9-954`, lo de `R9-945` que no se
+  alcanzó y la espera de 15 s de `R9-949` vista en el aparato.
+- `R9-953` F1: el aspecto de la hoja en un teléfono bajo, de Victor (CONTINUAR §8).
+- `R9-949`, los residuos P3 (BUGS): sin red y sin snapshot `fromCache`; dos motores y un import; sin sesión; lo que
+  el otro escribe durante el import; el orden por reloj; la cita del pliegue. El CONTROL S233 B, que cambió de
+  reloj: renombrarlo o separar la aserción de reloj (sin hacer).
+- `R9-956`: con `R9-781`.
+- Sin número (`detail/VISTOS-SIN-NUMERO.md`, 234): el borrado sin lectura con una intención nueva; mi lápida
+  adelantada acusada a FUT + 2; `ownClock` sin `ownStamps`; `overOf(queued)` en el camino vivo y no en el arranque;
+  M2 E2 (un conflicto de antes del import sobrevive al restore); el conflicto pendiente tras `stop()` en disco que
+  ningún piso lee; D14-3.
+- `R9-946`, `R9-947` y `R9-952`: la auditoría de producción, ANTES de cortar el build piso (§5).
+- El merge de `fix/s234-restore` (CONTINUAR §8).
