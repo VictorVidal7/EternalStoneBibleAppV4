@@ -1309,6 +1309,12 @@ function restoreClocks(
  * (`ImportResult.cloudUnconfirmed`).
  */
 const RESTORE_SERVER_WAIT_MS = 15_000;
+let restoreServerWaitMs = RESTORE_SERVER_WAIT_MS;
+
+/** Tests only: a shorter wait (`null`: back to `RESTORE_SERVER_WAIT_MS`). */
+export function __setRestoreServerWaitForTests(ms: number | null): void {
+  restoreServerWaitMs = ms ?? RESTORE_SERVER_WAIT_MS;
+}
 
 /** R9-949 — the collections a restore for an account queues (see
  *  `restoredSyncWrites`). */
@@ -1744,7 +1750,7 @@ export async function importBackup(
     options?.onPhase?.('awaitingCloud');
     cloudUnconfirmed = !(await syncEngine.awaitServerCaughtUp(
       RESTORE_SYNCED_COLLECTIONS,
-      RESTORE_SERVER_WAIT_MS,
+      restoreServerWaitMs,
     ));
     options?.onPhase?.('restoring');
   }

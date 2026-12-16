@@ -725,6 +725,7 @@ import {LOCAL_STORE_OWNER_KEY} from '../src/lib/sync/localStoreOwner';
 import {setAchievementServiceInstance} from '../src/lib/achievements/instance';
 import {
   importBackup,
+  __setRestoreServerWaitForTests,
   BACKUP_FORMAT_VERSION,
   type BackupPayload,
 } from '../src/services/BackupService';
@@ -1104,6 +1105,9 @@ interface Opciones {
   esperas?: number;
   /** Otras tantas notas en el respaldo (versiculos distintos). */
   muchas?: number;
+  /** R9-949 — el servidor NO contesta mientras el import espera: vence el
+   *  plazo (acortado a 300 ms). */
+  sinEntregar?: boolean;
 }
 
 async function m4(
@@ -1189,10 +1193,24 @@ async function m4(
       ? jest.spyOn(Date, 'now').mockReturnValue(T + op.sellarEn)
       : null;
   let res;
+  const fases: string[] = [];
+  // R9-949 (S234) — el import espera a la nube (`awaitServerCaughtUp`):
+  // salvo `sinEntregar`, el servidor contesta MIENTRAS espera (c no espera:
+  // sin sesion). Con `sinEntregar`, el plazo (acortado) vence.
+  const entregar = !op.sinEntregar && !op.esperar && caso !== 'c';
+  if (op.sinEntregar) __setRestoreServerWaitForTests(300);
   try {
-    res = await importBackup(archivo);
+    const importando = importBackup(archivo, {
+      onPhase: f => fases.push(f),
+    });
+    if (entregar) {
+      await settle(30);
+      collN(uid).__entregarServidor();
+    }
+    res = await importando;
   } finally {
     sello?.mockRestore();
+    __setRestoreServerWaitForTests(null);
   }
   await settle(30);
   const lecturasDelImport = mockLecturas - lecturasAntes;
@@ -1233,6 +1251,7 @@ async function m4(
   const otroAparato = {[VNOTE]: otro[VNOTE], conflictos: otro.conflictos};
   return {
     res,
+    fases,
     cuenta: cuenta === uid ? 'la cuenta' : cuenta,
     sabia: sabia === 0 ? 0 : Math.round((sabia - T) / 1000),
     alRestaurar,
@@ -1249,19 +1268,54 @@ const outM4 = (titulo: string, o: unknown): void => {
 };
 
 // -------------------------------------------------------------
-// HUECO M4 — MEDIDO en la 234. En los cinco casos el restore se pierde
-// CALLADO, con la LWW y con las reglas de hoy por igual: la entrada
-// restaurada (@0) espera en la cola sin subir (`awaitsServer`: la cola espera
-// el primer snapshot del servidor, `R9-198`), y cuando la copia +10 min llega,
-// el LWW del cliente la aplica sobre lo restaurado y saca la entrada (la
-// opcion C, `dropQueuedOlderThan`). Ningun `set()`, ni negacion, ni
-// `droppedWrites`, ni `lastError`, ni conflicto; `importBackup` dice exito.
-// Al restaurar el motor no sabia nada del doc (`newestKnownClock` = 0): el
-// sello de `R9-949` («por encima de lo que el motor conoce») no lo cubre.
-// No depende de las reglas: la regla LWW no llega a decidir nada.
+// HUECO M4 — MEDIDO en la 234, antes de `R9-949`: en los cinco casos el
+// restore se perdia CALLADO, con la LWW y con las reglas de hoy por igual: la
+// entrada restaurada (@0) esperaba en la cola sin subir (`awaitsServer`,
+// `R9-198`), y cuando la copia +10 min llegaba, el LWW del cliente la aplicaba
+// sobre lo restaurado y sacaba la entrada (`dropQueuedOlderThan`). Ningun
+// `set()`, ni aviso; `importBackup` decia exito.
+// R9-949 (S234) — ARREGLADO con la espera (decision de Victor: «esperar a la
+// nube + aviso»): el import espera, con plazo, a que cada coleccion tenga el
+// snapshot del servidor aplicado (`awaitServerCaughtUp`), y recien entonces
+// sella por encima de lo que se sabe. En a, b1, b2 y d el servidor contesta
+// durante la espera: lo restaurado sube con FUT + 1 y gana aqui y en la nube;
+// el otro aparato, a 1 ms, levanta el conflicto «mio / suyo» (la consecuencia
+// aceptada). Sin sesion (c) no hay a quien esperar: el restore sigue como
+// antes (se pierde al llegar la copia) y lo DICE (`cloudUnconfirmed`). Igual
+// cuando el plazo vence (la fila «plazo vencido»).
 // -------------------------------------------------------------
 
-/** Lo que deja cada caso con la copia de la nube +10 min. */
+const FASES = ['awaitingCloud', 'restoring'];
+
+/** R9-949 — lo que queda cuando el servidor contesto durante la espera: lo
+ *  restaurado gana aqui y en la nube desde el import. */
+function ganaIgual() {
+  const f = {
+    local: {[VNOTE]: 'W: del respaldo@600'},
+    nube: {[VNOTE]: 'W: del respaldo@600'},
+    cola: [],
+    conflictos: [],
+    droppedWrites: 0,
+    lastError: null,
+    sets: [`${VNOTE}@600:ok`],
+  };
+  return {
+    res: EXITO,
+    fases: FASES,
+    cuenta: 'la cuenta',
+    sabia: 0,
+    alRestaurar: f,
+    alLlegar: f,
+    final: f,
+    otroAparato: {
+      [VNOTE]: 'N: de la nube',
+      conflictos: [`${VNOTE}: mio=N: de la nube suyo=W: del respaldo`],
+    },
+  };
+}
+
+/** Lo que deja la copia de la nube cuando nadie la supo al restaurar (sin
+ *  sesion, o el plazo vencido): se pierde como antes, pero CON aviso. */
 function perdido(nube: string) {
   const foto0 = (local: string, cola: string[]) => ({
     local: {[VNOTE]: local},
@@ -1273,38 +1327,14 @@ function perdido(nube: string) {
     sets: [],
   });
   return {
-    res: EXITO,
+    res: {...EXITO, cloudUnconfirmed: true},
+    fases: FASES,
     cuenta: 'la cuenta',
     sabia: 0,
     alRestaurar: foto0('W: del respaldo@0', [`${VNOTE}=W: del respaldo@0 x0`]),
     alLlegar: foto0(nube, []),
     final: foto0(nube, []),
     otroAparato: {[VNOTE]: 'N: de la nube', conflictos: []},
-  };
-}
-
-/** CONTROL: la copia de la nube sana (- 1 h): el restore gana en los tres
- *  lados. `subidas`: el aparato nuevo (d) sube el doc DOS veces (la entrada
- *  del restore y el bulk push del primer inicio). */
-function gana(subidas: number) {
-  const foto0 = (nube: string, sets: string[]) => ({
-    local: {[VNOTE]: 'W: del respaldo@0'},
-    nube: {[VNOTE]: nube},
-    cola: sets.length === 0 ? [`${VNOTE}=W: del respaldo@0 x0`] : [],
-    conflictos: [],
-    droppedWrites: 0,
-    lastError: null,
-    sets,
-  });
-  const ok = Array.from({length: subidas}, () => `${VNOTE}@0:ok`);
-  return {
-    res: EXITO,
-    cuenta: 'la cuenta',
-    sabia: 0,
-    alRestaurar: foto0('N: de la nube@-3600', []),
-    alLlegar: foto0('W: del respaldo@0', ok),
-    final: foto0('W: del respaldo@0', ok),
-    otroAparato: {[VNOTE]: 'W: del respaldo', conflictos: []},
   };
 }
 
@@ -1317,69 +1347,98 @@ const CASOS: Array<[Caso, string]> = [
   ['a', 'sesion iniciada, antes de la primera entrega del oyente'],
   ['b1', 'la app arranco sin red (el oyente entrega la cache, sin la copia)'],
   ['b2', 'se cayo la red con la sesion al dia; el otro escribio entretanto'],
-  ['c', 'sin sesion, solo el dueno del almacen y sin fila local del doc'],
   ['d', 'un aparato nuevo recien logueado, antes de la primera entrega'],
 ];
 
 describe('S234 M4 — el restore con cuenta cuando nada en el aparato conoce la copia +10 min', () => {
   for (const [caso, que] of CASOS) {
-    it(`S234 M4 — HUECO ${caso} (${que}), reglas LWW: lo restaurado espera en la cola, la copia llega, el LWW del cliente la aplica y saca la entrada sin aviso`, async () => {
+    it(`R9-949 (S234): M4 ${caso} (${que}), reglas LWW: el import espera al servidor, sella por encima de la copia y gana aqui y en la nube; 0 lecturas puntuales`, async () => {
       const T = Date.now();
       const r = await m4(caso, `u-${caso}-lww`, true, T + 10 * MIN);
       outM4(`${caso} LWW`, r);
-      expect(sinCosto(r)).toEqual(perdido('N: de la nube@600'));
-      // Ninguna lectura puntual; el oyente entrego el doc una vez.
-      expect(r.costo).toEqual({
-        lecturasDelImport: 0,
-        lecturas: 0,
-        entregados: 1,
-        subidas: 0,
-      });
+      expect(sinCosto(r)).toEqual(ganaIgual());
+      expect(r.costo.lecturasDelImport).toBe(0);
+      expect(r.costo.lecturas).toBe(0);
+      expect(r.costo.entregados).toBe(1);
     });
 
-    it(`S234 M4 — HUECO ${caso}, reglas de hoy: lo mismo (la regla no llega a decidir nada)`, async () => {
+    it(`R9-949 (S234): M4 ${caso}, reglas de hoy: lo mismo`, async () => {
       const T = Date.now();
       const r = await m4(caso, `u-${caso}-hoy`, false, T + 10 * MIN);
       outM4(`${caso} hoy`, r);
-      expect(sinCosto(r)).toEqual(perdido('N: de la nube@600'));
-    });
-
-    it(`S234 M4 — CONTROL ${caso}, reglas LWW, la copia de la nube sana (- 1 h): el restore gana aqui, en la nube y en el otro aparato`, async () => {
-      const T = Date.now();
-      const r = await m4(caso, `u-${caso}-ctl`, true, T - HOUR);
-      outM4(`${caso} control`, r);
-      expect(sinCosto(r)).toEqual(gana(caso === 'd' ? 2 : 1));
+      expect(sinCosto(r)).toEqual(ganaIgual());
     });
   }
 
-  it('S234 M4 — el tamaño no cambia nada: con 1 000 notas mas en el respaldo, la de la copia +10 min se pierde igual y sin lecturas', async () => {
+  it.each([
+    ['reglas LWW', true],
+    ['reglas de hoy', false],
+  ] as const)(
+    'R9-949 (S234): M4 c (sin sesion, solo el dueno del almacen), %s: no hay a quien esperar; el restore sigue, se pierde al llegar la copia y lo dice (`cloudUnconfirmed`)',
+    async (_n, lww) => {
+      const T = Date.now();
+      const r = await m4('c', `u-c-${lww}`, lww, T + 10 * MIN);
+      outM4(`c ${_n}`, r);
+      expect(sinCosto(r)).toEqual(perdido('N: de la nube@600'));
+    },
+  );
+
+  it('R9-949 (S234): M4 a, el PLAZO VENCE sin que el servidor conteste: el restore sigue con lo que sabe, lo dice (`cloudUnconfirmed`), y la copia que llega despues gana', async () => {
+    const T = Date.now();
+    const r = await m4('a', 'u-a-plazo', true, T + 10 * MIN, {
+      sinEntregar: true,
+    });
+    outM4('a plazo', r);
+    expect(sinCosto(r)).toEqual(perdido('N: de la nube@600'));
+  });
+
+  for (const [caso] of [...CASOS, ['c', ''] as [Caso, string]]) {
+    it(`CONTROL S234 M4 ${caso}, reglas LWW, la copia de la nube sana (- 1 h): el restore gana aqui, en la nube y en el otro aparato`, async () => {
+      const T = Date.now();
+      const r = await m4(caso, `u-${caso}-ctl`, true, T - HOUR);
+      outM4(`${caso} control`, r);
+      expect(r.final.local).toEqual({[VNOTE]: 'W: del respaldo@0'});
+      expect(r.final.nube).toEqual({[VNOTE]: 'W: del respaldo@0'});
+      expect(r.final.droppedWrites).toBe(0);
+      expect(r.otroAparato).toEqual({
+        [VNOTE]: 'W: del respaldo',
+        conflictos: [],
+      });
+      expect(r.res?.cloudUnconfirmed).toBe(caso === 'c' ? true : undefined);
+    });
+  }
+
+  it('R9-949 (S234): el tamaño no cambia nada: con 1 000 notas mas en el respaldo, la espera no cuesta lecturas y el doc de la copia +10 min gana', async () => {
     const T = Date.now();
     const r = await m4('a', 'u-a-mil', true, T + 10 * MIN, {muchas: 1000});
     outM4('a mil', r);
-    expect(sinCosto(r)).toEqual(perdido('N: de la nube@600'));
+    expect(r.final.nube).toEqual({[VNOTE]: 'W: del respaldo@600'});
+    expect(r.costo.lecturasDelImport).toBe(0);
     expect(r.costo.lecturas).toBe(0);
     expect(r.costo.entregados).toBe(1);
   });
 });
 
 // -------------------------------------------------------------
-// Los vecinos que deciden entre las opciones, y dos opciones emuladas sin
+// Los vecinos que decidian entre las opciones, y la opcion F emulada sin
 // tocar `src/` (con `Date.now` durante el import). ORDEN: las filas que
 // emulan un sello mueven `lastRestoreTop` (de modulo, `BackupService`) hacia
-// adelante; van al final del archivo, y A antes que F.
+// adelante; van al final del archivo. La opcion A, que aqui se emulaba, es
+// ahora el arreglo (`R9-949`): sus filas pasaron arriba.
 // -------------------------------------------------------------
 
 describe('S234 M4 — los vecinos y las opciones, emuladas', () => {
-  it('S234 M4 — VECINO b2 con relojes SANOS: el otro edita DESPUES del restore (T + 5 min) y la red vuelve a T + 20 min; el motor ve lo mismo que con el reloj adelantado y la edicion posterior gana (bien, por LWW)', async () => {
+  it('R9-949 (S234): VECINO b2 con relojes SANOS: el otro edita DESPUES del restore (T + 5 min) y la red vuelve a T + 20 min (el plazo vence antes): la edicion posterior gana, por LWW, y el import lo avisa', async () => {
     const T = Date.now();
     const r = await m4('b2', 'u-b2-sano', true, T + 5 * MIN, {
       ahoraAlLlegar: 20 * MIN,
+      sinEntregar: true,
     });
     outM4('b2 sano', r);
     expect(sinCosto(r)).toEqual(perdido('N: de la nube@300'));
   });
 
-  it('S234 M4 — VECINO: si el motor YA sabe (el servidor contesto antes del import) y el restore NO sella por encima, LWW: 8 negaciones, una lectura puntual, y el aviso (`droppedWrites` 1)', async () => {
+  it('R9-949 (S234): VECINO, el motor YA sabe (el servidor contesto antes del import; la copia con marca): el restore sella por encima y gana sin una negacion; antes, 8 negaciones y el aviso (`droppedWrites` 1)', async () => {
     const T = Date.now();
     const r = await m4('a', 'u-a-sabe', true, T + 10 * MIN, {
       esperar: true,
@@ -1387,78 +1446,35 @@ describe('S234 M4 — los vecinos y las opciones, emuladas', () => {
     });
     outM4('a sabe', r);
     expect(r.sabia).toBe(600);
-    expect(r.alRestaurar.sets).toEqual([`${VNOTE}@0:negada-vieja`]);
+    expect(r.alRestaurar.sets).toEqual([`${VNOTE}@600:ok`]);
     expect(r.final).toEqual({
-      local: {[VNOTE]: 'N: de la nube@600'},
-      nube: {[VNOTE]: 'N: de la nube@600'},
+      local: {[VNOTE]: 'W: del respaldo@600'},
+      nube: {[VNOTE]: 'W: del respaldo@600'},
       cola: [],
       conflictos: [],
-      droppedWrites: 1,
+      droppedWrites: 0,
       lastError: null,
-      sets: Array.from({length: 8}, () => `${VNOTE}@0:negada-vieja`),
+      sets: [`${VNOTE}@600:ok`],
     });
-    expect(r.costo.lecturas).toBe(1);
-    expect(r.otroAparato).toEqual({[VNOTE]: 'N: de la nube', conflictos: []});
+    expect(r.costo.lecturas).toBe(0);
+    expect(r.otroAparato).toEqual({
+      [VNOTE]: 'N: de la nube',
+      conflictos: [`${VNOTE}: mio=N: de la nube suyo=W: del respaldo`],
+    });
   });
 
-  it('S234 M4 — VECINO: lo mismo con las reglas de hoy: sube @0 y pisa la nube; el otro aparato (+10 min) lo ignora (la pieza (2) de R9-126)', async () => {
+  it('R9-949 (S234): VECINO, lo mismo con las reglas de hoy: sube con FUT + 1 (antes @0, que el otro aparato ignoraba: la pieza (2) de R9-126)', async () => {
     const T = Date.now();
     const r = await m4('a', 'u-a-sabe-hoy', false, T + 10 * MIN, {
       esperar: true,
     });
     outM4('a sabe hoy', r);
-    expect(r.final.nube).toEqual({[VNOTE]: 'W: del respaldo@0'});
-    expect(r.final.sets).toEqual([`${VNOTE}@0:ok`]);
-    expect(r.otroAparato).toEqual({[VNOTE]: 'N: de la nube', conflictos: []});
-  });
-
-  // A = esperar el primer snapshot del servidor ANTES de sellar, y sellar
-  // por encima de lo que el motor conoce (R9-949). Emulada: el servidor
-  // contesta antes del import y el import corre con `Date.now` = conocido + 1.
-  for (const caso of ['a', 'd'] as Caso[]) {
-    it(`S234 M4 — OPCION A emulada, ${caso}: el restore gana aqui y en la nube (FUT + 1); el otro aparato, a 1 ms, levanta el conflicto «mio / suyo» (la consecuencia aceptada); 0 lecturas puntuales`, async () => {
-      const T = Date.now();
-      const r = await m4(caso, `u-${caso}-A`, true, T + 10 * MIN, {
-        esperar: true,
-        sellarSobre: true,
-      });
-      outM4(`${caso} A`, r);
-      const gano = {
-        local: {[VNOTE]: 'W: del respaldo@600'},
-        nube: {[VNOTE]: 'W: del respaldo@600'},
-        cola: [],
-        conflictos: [],
-        droppedWrites: 0,
-        lastError: null,
-        sets: [`${VNOTE}@600:ok`],
-      };
-      expect(r.sabia).toBe(600);
-      expect(r.final).toEqual(gano);
-      expect(r.otroAparato).toEqual({
-        [VNOTE]: 'N: de la nube',
-        conflictos: [`${VNOTE}: mio=N: de la nube suyo=W: del respaldo`],
-      });
-      expect(r.costo).toEqual({
-        lecturasDelImport: 0,
-        lecturas: 0,
-        entregados: 1,
-        subidas: 1,
-      });
-    });
-  }
-
-  it('S234 M4 — OPCION A emulada con 1 000 notas mas: el costo en lecturas no crece con el respaldo (0 puntuales; el oyente entrega el doc cambiado, 1)', async () => {
-    const T = Date.now();
-    const r = await m4('a', 'u-a-A-mil', true, T + 10 * MIN, {
-      esperar: true,
-      sellarSobre: true,
-      muchas: 1000,
-    });
-    outM4('a A mil', r);
     expect(r.final.nube).toEqual({[VNOTE]: 'W: del respaldo@600'});
-    expect(r.costo.lecturasDelImport).toBe(0);
-    expect(r.costo.lecturas).toBe(0);
-    expect(r.costo.entregados).toBe(1);
+    expect(r.final.sets).toEqual([`${VNOTE}@600:ok`]);
+    expect(r.otroAparato).toEqual({
+      [VNOTE]: 'N: de la nube',
+      conflictos: [`${VNOTE}: mio=N: de la nube suyo=W: del respaldo`],
+    });
   });
 
   // F = sellar con un margen hacia el futuro (T + 1 h), sin mirar nada.
