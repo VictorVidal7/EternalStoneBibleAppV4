@@ -116,13 +116,20 @@ export function mergeNoteTexts(
 /** The largest time a `Date` holds (ECMAScript: ±8.64e15 ms). */
 const MAX_DATE_MS = 8.64e15;
 
-function foldClock(newest: string, bumpTo: string): string {
-  const newestMs = toMillis(newest);
+function foldClock(rows: ReadonlyArray<VerseNoteRow>, bumpTo: string): string {
+  // The newest clock of the group in milliseconds, not by its text (S233,
+  // Duet D12-F4): a file's row may carry another time zone, and the text
+  // order is not the time order. A clock past what `Date` holds (a file
+  // edited by hand: «9999999999999999» reads as 1e16) has no ISO form and
+  // would throw in `millisToIso` (the whole import failed): it does not count.
+  const newestMs = Math.max(
+    0,
+    ...rows
+      .map(r => toMillis(r.updatedAt))
+      .filter(ms => Number.isFinite(ms) && ms < MAX_DATE_MS),
+  );
   const bumpMs = toMillis(bumpTo);
-  // A clock past what `Date` holds (a file edited by hand: «9999999999999999»
-  // reads as 1e16) has no ISO form, and would throw in `millisToIso`: the
-  // whole import failed. Such a clock is not a real one: `bumpTo`, as before.
-  return newestMs > bumpMs && newestMs < MAX_DATE_MS
+  return newestMs > bumpMs
     ? millisToIso(nextUpdatedAt(newestMs, bumpMs))
     : bumpTo;
 }
@@ -155,7 +162,7 @@ export function mergeVerseNotes(
   const updatedAt =
     note === newest.note || bumpTo === null
       ? newest.updatedAt
-      : foldClock(newest.updatedAt, bumpTo);
+      : foldClock(rows, bumpTo);
   return {
     row: {
       id,

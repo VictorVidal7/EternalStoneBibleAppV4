@@ -1519,6 +1519,22 @@ describe('VERIFICACION S233 — R9-948: `foldClock` en el borde y fuera del rang
     expect(merged?.row.updatedAt).toBe(top);
   });
 
+  // R9-948 (S233, Duet D12-F4): la fila mas nueva del grupo se busca en
+  // milisegundos, no por el texto del reloj. Un archivo puede traer otra zona
+  // horaria: «08:00-05:00» (13:00 Z) es MAS nueva que «12:00 Z», pero su
+  // texto es menor. Comparando textos, el pliegue se sellaba sobre 12:00 Z,
+  // por DEBAJO de la otra fila del grupo.
+  it('R9-948 (S233): el reloj de una fila con otra zona horaria cuenta por su hora, no por su texto: el pliegue va un paso por delante de la mas nueva de verdad', () => {
+    const merged = mergeVerseNotes(
+      [
+        fila(VNOTE, 'la del versiculo', '2026-12-16T12:00:00.000Z'),
+        fila('nota-vieja', 'la de id viejo', '2026-12-16T08:00:00.000-05:00'),
+      ],
+      '2026-12-16T10:00:00.000Z',
+    );
+    expect(merged?.row.updatedAt).toBe('2026-12-16T13:00:00.001Z');
+  });
+
   // R9-948 (S233, verificacion): `foldClock` sobre un reloj fuera del rango
   // de `Date`. El import SIN cuenta deja las filas con el reloj del archivo,
   // y `coerceNoteRow` toma cualquier texto como `updatedAt`. Una nota con
