@@ -14,10 +14,12 @@
  * del motor en el OTRO aparato cuando le llega.
  *
  * El arnes es el de `s231-d2-sondas-sellos.test.ts` (lineas 30-983), sin los
- * `import` de lo real ni los ayudantes que aqui no se usan, y con UN cambio: la regla emulada
- * (`mockRuleLww`) es `lwwOk` entera, con `saneClock` (`mockSano`). La de las
- * suites de la 230 y la 231 solo compara relojes: aceptaria 1e14 y 5e14 + 1,
- * y negaria «ahora» sobre una nube en 5e14, al reves que el borrador.
+ * `import` de lo real ni los ayudantes que aqui no se usan, y con UN cambio:
+ * la regla emulada (`mockRuleLww`) es `lwwOk` entera, con `saneClock`
+ * (`mockSano`). La de las suites de la 230 y la 231 solo compara relojes:
+ * aceptaria 1e14 y 5e14 + 1, y negaria «ahora» sobre una nube en 5e14, al
+ * reves que el borrador. El archivo de reglas da lo mismo en cada caso que
+ * aqui se emula (`rules-tests/r9-946-reloj-limite.rules.test.ts`, emulador).
  *
  * Son filas de MEDICION: ninguna fija un arreglo (no hay «falla primero»).
  * `S233_VER=1` imprime la foto de cada fila.
