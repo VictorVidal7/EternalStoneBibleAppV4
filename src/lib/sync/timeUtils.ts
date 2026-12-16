@@ -1,14 +1,20 @@
 /**
- * Sprint 42 — time format conversions between local stores and Firestore.
+ * Sprint 42 — time format conversions between local stores and Firestore;
+ * since S230, also the clock of an edit made now (`nextUpdatedAt`).
  *
- * Local stores are inconsistent:
- *  - SQLite `favorites` table: createdAt/updatedAt are millis (number)
- *  - SQLite `notes` table: createdAt/updatedAt are ISO strings (set via
- *    `new Date().toISOString()` from the chapter screen and updateNote)
- *  - SQLite `highlights` table: created_at/updated_at are millis (number)
- *  - AsyncStorage memory deck: lastReviewedAt/dueAt are ISO strings, no
- *    top-level updatedAt
- *  - AsyncStorage bookmarks: only createdAt (millis), no updatedAt
+ * The local stores keep their sync clock in two formats:
+ *  - SQLite `notes` table: created_at/updated_at are ISO strings. A new note
+ *    takes `new Date().toISOString()` from the screen that writes it (the
+ *    chapter screen, lectio); `updateNote` stamps
+ *    `millisToIso(nextUpdatedAt(...))` over the row's clock. The notes
+ *    adapter converts both ways (`toMillis` / `millisToIso`).
+ *  - SQLite `favorites` table and the highlights table (`HighlightService`):
+ *    created_at/updated_at are millis (number).
+ *  - AsyncStorage memory deck: every card has a numeric `updatedAt` (millis;
+ *    hydration backfills one a card stored without it). A review stamps it
+ *    with `nextUpdatedAt` (`applyReview`, `src/lib/memory/srs.ts`).
+ *    `lastReviewedAt` and `dueAt` are ISO strings: the schedule, not the
+ *    sync clock.
  *
  * For LWW comparison the engine treats updatedAt as a number (millis
  * since epoch). These helpers normalize each store's clock to that
