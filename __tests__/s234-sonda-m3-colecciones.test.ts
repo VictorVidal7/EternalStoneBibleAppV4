@@ -1378,27 +1378,20 @@ const quieta = (local: string, nube: string, sets: Record<string, number>) => ({
   sets,
 });
 
-// M3 — MEDIDO en la 234, por `importBackup` real con los adapters y providers
-// reales. Las cuatro colecciones se portan IGUAL: lo de `R9-949` (notas) vale
-// para favoritos, subrayados y el mazo. Con la copia de la nube +10 min:
-//  - reglas LWW, la copia aplicada aqui por el motor en esta sesion (el caso
-//    comun: llego del otro aparato con la app abierta): el sello de la
-//    restauracion queda por debajo; el motor marca la entrada con `over` =
-//    la copia que reemplaza (`queueFor`, SyncEngine.ts:2646-2675), asi que la
-//    copia de la nube NO explica la negacion (`explainsDenial`, :5974-5984).
-//    Cada entrada se niega 8 veces (`MAX_RETRY_ATTEMPTS`), la cola corta en
-//    cada negacion (una coleccion detras de otra: a las 12 h, favoritos ya
-//    cayo y el mazo ni se intento), y cae con su aviso (`droppedWrites` 4).
-//    Mientras tanto aqui se ve lo restaurado y en la nube y en el otro
-//    aparato la copia +10 min; al final, la copia +10 min en los tres lados:
-//    el restore se pierde entero, RUIDOSO (4 avisos, 32 `set()` negados);
-//  - reglas LWW, la copia SIN marca del motor (sembrada fuera del motor,
-//    como `s233` N3): una negacion por doc, la copia de la nube la explica y
-//    reemplaza lo restaurado; el restore se pierde CALLADO en las cuatro;
-//  - reglas de hoy, con marca o sin ella: lo restaurado sube con el sello y
-//    pisa la nube con un reloj menor; el otro aparato (+10 min) lo ignora en
-//    las cuatro: divergencia, sin conflicto ni aviso.
-// En todas `importBackup` dice exito, con las cuatro secciones restauradas.
+// M3 — MEDIDO en la 234, antes de `R9-949`, por `importBackup` real con los
+// adapters y providers reales. Las cuatro colecciones se portaban IGUAL: con
+// la copia de la nube +10 min y la LWW, el sello de la restauracion quedaba
+// por debajo; con la copia aplicada aqui por el motor (marca, `over`) cada
+// entrada se negaba 8 veces y caia con su aviso (`droppedWrites` 4); con la
+// copia sin marca (como `s233` N3), una negacion por doc y se perdia CALLADO;
+// con las reglas de hoy subia por debajo y el otro aparato la ignoraba.
+// R9-949 (S234) — ARREGLADO: cada doc se sella un paso por encima de lo que
+// el telefono sabe de el (con marca: el motor; sin marca: la fila o el mazo
+// en disco). En las cuatro, con las dos reglas y con o sin marca: lo
+// restaurado sube a la primera y gana aqui y en la nube. El otro aparato, a
+// 1 ms de su copia, levanta el conflicto «mio / suyo» donde hay campos
+// materiales (favoritos, notas, subrayados); en el mazo (LWW pura) toma lo
+// restaurado. En todas `importBackup` dice exito.
 // CONTROL: la nube sana (- 1 h) y la LWW: el restore gana en los tres lados.
 describe('S234 M3 — el restore con cuenta en las cuatro colecciones, la copia de la nube +10 min', () => {
   beforeEach(() => {
@@ -1411,95 +1404,61 @@ describe('S234 M3 — el restore con cuenta en las cuatro colecciones, la copia 
     };
   });
 
-  it('S234 M3 — reglas LWW, la copia aplicada aqui por el motor: cada doc restaurado se niega 8 veces y cae con aviso (4); mientras tanto aqui se ve lo restaurado, y al final la copia +10 min en los tres lados', async () => {
-    const r = await restaurar('u-m3-lww-motor', true, relojes['+10min']);
-    expect(r).toEqual({
-      res: EXITO,
-      previo: {almacen: todas('N@+10min'), sabe: todas('+10min')},
-      antes: {
-        local: todas('W@sello'),
-        pantalla: enPantalla('W@sello'),
-        nube: todas('N@+10min'),
-        cola: [
-          'favorites=W@sello x1',
-          'notes=W@sello x0',
-          'highlights=W@sello x0',
-          'memoryCards=W@sello x0',
-        ],
-        conflictos: [],
-        droppedWrites: 0,
-        lastError: null,
-        sets: {'favorites@sello:negada-vieja': 1},
-      },
-      a12h: {
-        local: {
-          favorites: 'N@+10min',
-          notes: 'W@sello',
-          highlights: 'W@sello',
-          memoryCards: 'W@sello',
-        },
-        pantalla: {favorites: 'N@+10min', memoryCards: 'W@sello'},
-        nube: todas('N@+10min'),
-        cola: [
-          'notes=W@sello x6',
-          'highlights=W@sello x1',
-          'memoryCards=W@sello x0',
-        ],
-        conflictos: [],
-        droppedWrites: 1,
-        lastError: null,
-        sets: {
-          'favorites@sello:negada-vieja': 8,
-          'notes@sello:negada-vieja': 6,
-          'highlights@sello:negada-vieja': 1,
-        },
-      },
-      a48h: {
-        ...quieta('N@+10min', 'N@+10min', setsDeTodas('negada-vieja', 8)),
-        droppedWrites: 4,
-      },
-      otro: {...todas('N@+10min'), conflictos: []},
-    });
-  });
-
-  it('S234 M3 — reglas LWW, la copia sin marca del motor (como `s233` N3): una negacion por doc, la copia de la nube reemplaza lo restaurado y el restore se pierde CALLADO en las cuatro', async () => {
-    const r = await restaurar(
-      'u-m3-lww-sin-motor',
-      true,
-      relojes['+10min'],
-      'sin-motor',
-    );
-    const perdido = quieta('N@+10min', 'N@+10min', setsDeTodas('negada-vieja'));
-    expect(r).toEqual({
-      res: EXITO,
-      previo: {almacen: todas('N@+10min'), sabe: todas('ninguno')},
-      antes: perdido,
-      a12h: perdido,
-      a48h: perdido,
-      otro: {...todas('N@+10min'), conflictos: []},
-    });
-  });
+  const gano = quieta('W@sello', 'W@sello', setsDeTodas('ok'));
+  const otroGanaIgual = {
+    favorites: 'N@+10min',
+    notes: 'N@+10min',
+    highlights: 'N@+10min',
+    memoryCards: 'W@sello',
+    conflictos: ['favorites', 'notes', 'highlights'],
+  };
 
   it.each([
-    ['la copia aplicada aqui por el motor', 'motor', '+10min'],
-    ['la copia sin marca del motor', 'sin-motor', 'ninguno'],
+    [
+      'reglas LWW',
+      true,
+      'la copia aplicada aqui por el motor',
+      'motor',
+      '+10min',
+    ],
+    [
+      'reglas LWW',
+      true,
+      'la copia sin marca del motor',
+      'sin-motor',
+      'ninguno',
+    ],
+    [
+      'reglas de hoy',
+      false,
+      'la copia aplicada aqui por el motor',
+      'motor',
+      '+10min',
+    ],
+    [
+      'reglas de hoy',
+      false,
+      'la copia sin marca del motor',
+      'sin-motor',
+      'ninguno',
+    ],
   ] as const)(
-    'S234 M3 — reglas de hoy, %s: lo restaurado sube y pisa la nube con un reloj menor; el otro aparato (+10 min) lo ignora en las cuatro',
-    async (_n, siembra, sabia) => {
+    'R9-949 (S234): M3, %s, %s: en las cuatro colecciones lo restaurado sube con FUT + 1 y gana aqui y en la nube; el otro aparato lo ve en un conflicto (el mazo lo toma)',
+    async (_r, lww, _n, siembra, sabia) => {
       const r = await restaurar(
-        `u-m3-hoy-${siembra}`,
-        false,
+        `u-m3-${lww}-${siembra}`,
+        lww,
         relojes['+10min'],
         siembra,
       );
-      const restaurado = quieta('W@sello', 'W@sello', setsDeTodas('ok'));
+      expect(relojes.sello).toBe(relojes['+10min'] + 1);
       expect(r).toEqual({
         res: EXITO,
         previo: {almacen: todas('N@+10min'), sabe: todas(sabia)},
-        antes: restaurado,
-        a12h: restaurado,
-        a48h: restaurado,
-        otro: {...todas('N@+10min'), conflictos: []},
+        antes: gano,
+        a12h: gano,
+        a48h: gano,
+        otro: otroGanaIgual,
       });
     },
   );
@@ -1533,10 +1492,12 @@ describe('S234 M3 — el restore con cuenta en las cuatro colecciones, la copia 
 //    (SyncEngine.ts:2293): sin la fila no hay reloj;
 //  - con la copia sembrada fuera del motor, `newestKnownClock` da 0 CON
 //    sesion (filas «sin marca» de arriba): la fila es la unica fuente;
-//  - ENTRE el sello (`nextRestoreClocks`, BackupService.ts:1620, antes de
-//    retener) y `holdRemoteChanges` (:1870) SI se cuela una entrega: lo que
-//    se lee al sellar es la copia +10 min, y en el `DELETE` ya esta la de
-//    +20 min. Leer el reloj previo al sellar, en el lugar de hoy, no basta.
+//  - ANTES de `R9-949`, ENTRE el sello (`nextRestoreClocks`, antes de
+//    retener) y `holdRemoteChanges` SI se colaba una entrega: lo que se leia
+//    al sellar era la copia +10 min, y en el `DELETE` ya estaba la de +20 min.
+//    R9-949 (S234) — el freno se toma ANTES de leer el piso y sellar: esa
+//    entrega espera al final del import, y LWW la toma sobre lo restaurado
+//    (es una edicion del otro hecha durante el import: gana por su reloj).
 describe('S234 M3 — el reloj de la copia local antes del import, y cuando leerlo', () => {
   beforeEach(() => {
     T = Date.now();
@@ -1590,14 +1551,15 @@ describe('S234 M3 — el reloj de la copia local antes del import, y cuando leer
     });
   });
 
-  it('S234 M3 — la ventana entre el sello y holdRemoteChanges: una entrega que cae ahi (en `getDatabase`) se aplica antes del DELETE; al sellar se leia la copia +10 min, en el DELETE ya esta la de +20 min', async () => {
+  it('R9-949 (S234): la ventana de M3, cerrada: una entrega que cae entre la lectura del piso y la cola (en `getDatabase`) ya no entra: en el DELETE sigue la copia +10 min, lo restaurado va un paso por encima de ella, y la de +20 min se aplica despues del import', async () => {
     const uid = 'u-m3-ventana';
     mockRuleLww = true;
     enNube(uid, 'N', relojes['+10min']);
     const engine = await telefono(uid, T - 2 * HOUR);
     espiarSello(engine);
-    // `getDatabase` es el `await` entre el sello y la retencion
-    // (BackupService.ts:1863), con la seccion `prep` vacia.
+    // `getDatabase` era el `await` entre el sello y la retencion; ahora va
+    // despues de leer el piso y sellar, con el freno ya puesto (seccion
+    // `prep` vacia).
     const real = bibleDB.getDatabase.bind(bibleDB);
     let alSellar: unknown = null;
     const espia = jest
@@ -1619,28 +1581,19 @@ describe('S234 M3 — el reloj de la copia local antes del import, y cuando leer
       const res = await importBackup(respaldo(relojes.archivo));
       await settle(30);
       const despues = await foto(engine, uid);
+      expect(relojes.sello).toBe(relojes['+10min'] + 1);
       expect({res, alSellar, enElDelete, despues}).toEqual({
         res: EXITO,
         alSellar: {
           almacen: todas('N@+10min'),
           sabe: todas('+10min'),
         },
-        enElDelete: {almacen: todas('N2@+20min'), sabe: todas('+20min')},
-        despues: {
-          local: todas('W@sello'),
-          pantalla: enPantalla('W@sello'),
-          nube: todas('N2@+20min'),
-          cola: [
-            'favorites=W@sello x1',
-            'notes=W@sello x0',
-            'highlights=W@sello x0',
-            'memoryCards=W@sello x0',
-          ],
-          conflictos: [],
-          droppedWrites: 0,
-          lastError: null,
-          sets: {'favorites@sello:negada-vieja': 1},
-        },
+        enElDelete: {almacen: todas('N@+10min'), sabe: todas('+10min')},
+        // Una negacion (la del primer doc que intenta subir, antes de que
+        // llegue N2), como en la fila del DELETE; despues N2 la explica.
+        despues: quieta('N2@+20min', 'N2@+20min', {
+          'favorites@sello:negada-vieja': 1,
+        }),
       });
     } finally {
       espia.mockRestore();
