@@ -3389,12 +3389,19 @@ export class SyncEngine {
       // delete came last; under that edit (or tied with it) the other
       // device ignored the tombstone, and with LWW in the rules the server
       // denied it. Only mine: a copy of the other device stays out (round 3).
+      // Only a clock past the announcement (`at`): one not past it is the row
+      // the delete read, or this delete's own tombstone, acked before the
+      // process ended (a second tombstone with its clock, as before). An
+      // edit stamped in the very millisecond of the announcement still ties
+      // (the family of R9-937).
       const ownClock = Math.max(
         0,
-        ...(this.recentAcked.get(
-          `${uid}\u0000${suppressKey(intent.collection, intent.id)}`,
-        ) ?? []),
-        queued ? updatedAtOf(queued.data) : 0,
+        ...[
+          ...(this.recentAcked.get(
+            `${uid}\u0000${suppressKey(intent.collection, intent.id)}`,
+          ) ?? []),
+          queued ? updatedAtOf(queued.data) : 0,
+        ].filter(clock => clock > intent.at),
       );
       this.enqueue(
         intent.collection,
