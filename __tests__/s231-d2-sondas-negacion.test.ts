@@ -24,6 +24,11 @@
  * del borrador, y los ayudantes) es copia de
  * `s230-r9-126-negacion.test.ts`: un mock de jest no se puede importar desde
  * otro archivo de pruebas.
+ *
+ * S233 (carril D) — H1 (`R9-941`, y su hermano), H3 (`R9-942`) y B2
+ * (`R9-944`) se arreglaron en `src/`: sus filas HUECO se dieron vuelta y
+ * dicen la conducta nueva («ARREGLADO R9-9xx»); el comentario de cada
+ * bloque dice que cambio.
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -1055,36 +1060,49 @@ async function reiniciarYMirarX(r: {
 }
 
 // -------------------------------------------------------------
-// D2-H1 — CIERTO.
+// D2-H1 — CIERTO en la 231; ARREGLADO en la 233 (`R9-941`).
 //
-// HUECO D2-H1. `readDenied` pasa la copia que leyo por `handleSnapshot`, y
-// `handleSnapshot` mueve el cursor de la coleccion al reloj de esa copia.
-// El cursor da por entregado todo lo anterior a el, y eso solo es verdad
-// para lo que trae el oyente. Con el oyente muerto (su error llego al motor
-// y no hay re-enganche hasta el proximo `start()`), un doc X que el otro
-// escribio despues de la muerte y mas de 5 min antes que la copia leida
-// queda bajo el piso del enganche siguiente.
+// El hueco (231). `readDenied` pasaba la copia que leyo por
+// `handleSnapshot`, y `handleSnapshot` movia el cursor de la coleccion al
+// reloj de esa copia. El cursor da por entregado todo lo anterior a el, y
+// eso solo es verdad para lo que trae el oyente. Con el oyente muerto (su
+// error llego al motor y no hay re-enganche hasta el proximo `start()`), un
+// doc X que el otro escribio despues de la muerte y mas de 5 min antes que
+// la copia leida quedaba bajo el piso del enganche siguiente.
 //   local: sin X, para siempre (hasta que el otro vuelva a escribir X);
 //   nube: X; cola: vacia; avisos: ninguno (`droppedWrites` 0, sin
 //   `lastError`).
-// Ninguna fila de la 230 lo fija: la «e» (oyente muerto, la lectura trae N)
-// no mira el cursor ni reinicia; ninguno de los dos archivos s230 llama a
-// `__getCursorForTests`.
+// Ninguna fila de la 230 lo fijaba: la «e» (oyente muerto, la lectura trae
+// N) no mira el cursor ni reinicia; ninguno de los dos archivos s230 llama
+// a `__getCursorForTests`.
 //
 // Reglas vivas: NO por este camino (sin negacion no hay lectura: fila
-// «vivas»). Pero el mismo hueco ya existe HOY por otra puerta, sin ninguna
-// negacion: `resolveConflict` (keepMine) mueve el cursor a «ahora» tambien
-// con el oyente muerto (filas «HERMANO»; corridas en la 231 tambien con el
-// `src/lib/sync` de main, `aba85103`: pasan igual; la 230 no toco esas
-// lineas). Visto de pasada: no se busco si otra prueba, fuera de los dos
-// archivos s230, ya lo fija.
+// «vivas»). Pero el mismo hueco existia por otra puerta, sin ninguna
+// negacion: `resolveConflict` (keepMine) movia el cursor a «ahora» tambien
+// con el oyente muerto (filas «HERMANO»).
+//
+// S233 — el arreglo. (1) La copia de `readDenied` no mueve el cursor
+// (`handleSnapshot`, `pointRead`), haya oyente o no: todo lo demas de la
+// entrega (LWW, la ventana, `settleDenied`, lo retenido) igual. (2) El
+// avance de `resolveConflict` no corre con el oyente de la coleccion caido
+// (`ServerSync.down`); con el oyente vivo, igual que antes (por la cadena,
+// R9-183). Las filas HUECO, la de OTRA causa y las HERMANO se dieron
+// vuelta: el cursor se queda y X llega al reiniciar. La CONTROL keepTheirs
+// tambien cambia: antes el cursor iba al reloj de «lo suyo» (60 s); ahora
+// se queda en 0 (X llegaba antes y llega ahora). Fila nueva, la union de
+// las dos mitades: el conflicto que arma la copia LEIDA (dentro de 30 s de
+// W) y su resolucion con el oyente caido.
 // -------------------------------------------------------------
 
 /** El oyente muere. Despues el otro escribe X (T + 1 min) en `x-doc` y C
- *  (T + 10 min) en `doc`: ninguna de las dos llega aqui. W (T + 2 min),
- *  editada aqui, sube. El cursor de partida es T (piso T - 5 min): X esta
- *  SOBRE el piso de partida, un re-enganche la traeria. */
-async function oyenteMuertoXyC(uid: string, negarPorOtraCausa = false) {
+ *  (T + 10 min) en `doc`: ninguna de las dos llega aqui. W (por omision
+ *  T + 2 min), editada aqui, sube. El cursor de partida es T (piso
+ *  T - 5 min): X esta SOBRE el piso de partida, un re-enganche la traeria. */
+async function oyenteMuertoXyC(
+  uid: string,
+  negarPorOtraCausa = false,
+  wAt = 2 * MIN,
+) {
   const T = Date.now() - 20 * MIN;
   const tel = await telefono(uid, T);
   const pisoInicial = piso(uid) - T;
@@ -1094,13 +1112,13 @@ async function oyenteMuertoXyC(uid: string, negarPorOtraCausa = false) {
   otro(uid, 'doc', copia('C', T + 10 * MIN));
   await settle();
   if (negarPorOtraCausa) negarElPrimero('doc');
-  editar(tel.engine, tel, 'doc', copia('W', T + 2 * MIN));
+  editar(tel.engine, tel, 'doc', copia('W', T + wAt));
   await settle(30);
   return {...tel, T, uid, pisoInicial};
 }
 
-describe('S231 D2-H1 — la lectura puntual de una negada (`readDenied`) mueve el cursor de la coleccion', () => {
-  it('HUECO D2-H1 (regla LWW): con el oyente muerto, la lectura trae C y el cursor salta a su reloj; tras reiniciar, X (del otro, 9 min antes que C) queda bajo el piso y no llega nunca; sin aviso', async () => {
+describe('S231 D2-H1 — la lectura puntual de una negada (`readDenied`) y el cursor de la coleccion', () => {
+  it('ARREGLADO R9-941 (D2-H1, regla LWW): con el oyente muerto, la lectura trae C y entra por LWW, pero el cursor NO se mueve; tras reiniciar, X (del otro, 9 min antes que C) llega', async () => {
     const r = await oyenteMuertoXyC('u-h1');
     expect(r.pisoInicial).toBe(-5 * MIN);
     // Negada: como cualquier push fallido. El cursor, donde estaba.
@@ -1129,19 +1147,18 @@ describe('S231 D2-H1 — la lectura puntual de una negada (`readDenied`) mueve e
       aplicados: ['C'],
       lecturas: 1,
     });
-    // EL HUECO: el cursor paso a C, en memoria y en disco, sin que ningun
-    // oyente haya entregado lo que hay entre T y C.
+    // R9-941: una lectura de un doc no dice nada de los otros; el cursor,
+    // donde estaba (en la 231 pasaba a C, en memoria y en disco).
     expect(await cursores(r.engine, r.uid, r.T)).toEqual({
-      memoria: 10 * MIN,
-      disco: 10 * MIN,
+      memoria: 0,
+      disco: 0,
     });
     const {p2, tras} = await reiniciarYMirarX(r);
-    // El piso del enganche nuevo (T + 5 min) esta por encima de X (T + 1 min).
     expect(tras).toEqual({
-      piso: 5 * MIN,
-      xLocal: null,
+      piso: -5 * MIN,
+      xLocal: 'X',
       xNube: 'X',
-      xEntregas: 0,
+      xEntregas: 1,
     });
     expect(p2.getState()).toMatchObject({
       droppedWrites: 0,
@@ -1207,7 +1224,7 @@ describe('S231 D2-H1 — la lectura puntual de una negada (`readDenied`) mueve e
   // mismo instante; pero la lectura sale 30 s o mas despues, y una negacion
   // pasajera (el token) pudo haber pasado. Aqui lo arma el mock
   // (`mockDenyOther`), no una regla.
-  it('D2-H1 sin la regla LWW, con una negacion por OTRA causa y la lectura que SI vuelve (armado por el mock, no por una regla): el mismo salto del cursor, y X no llega', async () => {
+  it('ARREGLADO R9-941 (D2-H1) sin la regla LWW, con una negacion por OTRA causa y la lectura que SI vuelve (armado por el mock, no por una regla): C entra, el cursor no se mueve, y X llega', async () => {
     mockRuleLww = false;
     const r = await oyenteMuertoXyC('u-h1-otra', true);
     expect(foto(r.engine, r, r.uid, 'doc', r.T).sets).toEqual([
@@ -1222,34 +1239,26 @@ describe('S231 D2-H1 — la lectura puntual de una negada (`readDenied`) mueve e
       lecturas: 1,
     });
     expect(await cursores(r.engine, r.uid, r.T)).toEqual({
-      memoria: 10 * MIN,
-      disco: 10 * MIN,
+      memoria: 0,
+      disco: 0,
     });
     const {p2, tras} = await reiniciarYMirarX(r);
     expect(tras).toEqual({
-      piso: 5 * MIN,
-      xLocal: null,
+      piso: -5 * MIN,
+      xLocal: 'X',
       xNube: 'X',
-      xEntregas: 0,
+      xEntregas: 1,
     });
     p2.stop();
   });
 
-  // El mismo hueco, HOY, con las reglas vivas y sin ninguna negacion.
-  it.each([
-    [
-      'keepMine: HUECO (el cursor va a «ahora», X queda bajo el piso)',
-      'keepMine',
-      false,
-    ],
-    [
-      'keepTheirs: CONTROL (el cursor va al reloj de «lo suyo», X llega)',
-      'keepTheirs',
-      true,
-    ],
-  ] as const)(
-    'HERMANO de D2-H1 con las reglas VIVAS: un conflicto resuelto con el oyente muerto, %s',
-    async (_fila, eleccion, xLlega) => {
+  // El hermano, con las reglas vivas y sin ninguna negacion: el avance de
+  // `resolveConflict`. En la 231, keepMine llevaba el cursor a «ahora» y X
+  // quedaba bajo el piso; keepTheirs, al reloj de «lo suyo» (60 s), y X
+  // llegaba. Desde la 233, con el oyente caido no avanza ninguna de las dos.
+  it.each(['keepMine', 'keepTheirs'] as const)(
+    'ARREGLADO R9-941 (HERMANO de D2-H1) con las reglas VIVAS: un conflicto resuelto con el oyente muerto (%s) no mueve el cursor, y X llega',
+    async eleccion => {
       mockRuleLww = false;
       const uid = `u-h1-hermano-${eleccion}`;
       const T = Date.now() - 20 * MIN;
@@ -1271,26 +1280,66 @@ describe('S231 D2-H1 — la lectura puntual de una negada (`readDenied`) mueve e
       expect((await cursores(tel.engine, uid, T)).memoria).toBe(0);
       await tel.engine.resolveConflict('test__doc', eleccion);
       await settle(30);
-      const {memoria} = await cursores(tel.engine, uid, T);
+      expect(await cursores(tel.engine, uid, T)).toEqual({
+        memoria: 0,
+        disco: 0,
+      });
       const {p2, tras} = await reiniciarYMirarX({...tel, uid, T});
-      if (xLlega) {
-        expect(memoria).toBe(60_000);
-        expect(tras).toEqual({
-          piso: 60_000 - 5 * MIN,
-          xLocal: 'X',
-          xNube: 'X',
-          xEntregas: 1,
-        });
-      } else {
-        // «Ahora» = T + 20 min: el piso, T + 15 min, muy por encima de X.
-        expect(memoria).toBeGreaterThanOrEqual(20 * MIN);
-        expect(tras.piso).toBeGreaterThan(2 * MIN);
-        expect(tras).toMatchObject({xLocal: null, xNube: 'X', xEntregas: 0});
-        expect(p2.getState()).toMatchObject({
-          droppedWrites: 0,
-          lastError: null,
-        });
-      }
+      expect(tras).toEqual({
+        piso: -5 * MIN,
+        xLocal: 'X',
+        xNube: 'X',
+        xEntregas: 1,
+      });
+      expect(p2.getState()).toMatchObject({
+        droppedWrites: 0,
+        lastError: null,
+      });
+      p2.stop();
+    },
+  );
+
+  // S233 — la union de las dos mitades. W (T + 10 min - 10 s) negada por
+  // vieja; la lectura trae C (T + 10 min), DENTRO de los 30 s de W: no entra
+  // por LWW, levanta el conflicto «mio=W / suyo=C» (y W sale de la cola:
+  // `settleDenied`). «Lo suyo» no lo trajo el oyente: si el avance de
+  // `resolveConflict` solo se recortara al reloj de «lo suyo» (y no se
+  // saltara con el oyente caido), keepTheirs llevaba el cursor a C y X
+  // quedaba bajo el piso igual (en main, keepMine a «ahora» y keepTheirs a
+  // C: las dos pierden X).
+  it.each(['keepMine', 'keepTheirs'] as const)(
+    'R9-941 (S233), la union: con el oyente muerto, la lectura de la negada trae C dentro de los 30 s de W y levanta el conflicto; resuelto con %s, el cursor no se mueve, y tras reiniciar X llega',
+    async eleccion => {
+      const r = await oyenteMuertoXyC(
+        `u-h1-union-${eleccion}`,
+        false,
+        10 * MIN - 10_000,
+      );
+      expect(foto(r.engine, r, r.uid, 'doc', r.T).sets).toEqual([
+        'doc@590:negada-vieja',
+      ]);
+      await reintentar(r.engine, 1);
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+        local: 'W',
+        nube: 'C',
+        cola: [],
+        conflictos: ['doc: mio=W suyo=C'],
+        droppedWrites: 0,
+        lecturas: 1,
+      });
+      await r.engine.resolveConflict('test__doc', eleccion);
+      await settle(30);
+      expect(await cursores(r.engine, r.uid, r.T)).toEqual({
+        memoria: 0,
+        disco: 0,
+      });
+      const {p2, tras} = await reiniciarYMirarX(r);
+      expect(tras).toEqual({
+        piso: -5 * MIN,
+        xLocal: 'X',
+        xNube: 'X',
+        xEntregas: 1,
+      });
       p2.stop();
     },
   );

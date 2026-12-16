@@ -628,6 +628,11 @@ type ServerSync = {
   clocks: Map<string, number> | null;
   /** R9-198 — what this collection has queued may go up (see `awaitsServer`). */
   caughtUp: boolean;
+  /** R9-941 (S233) — this listener failed (its error came), or there is
+   *  none this session: nothing attaches again until the next `start()`,
+   *  and what the other device writes meanwhile is delivered to no one (see
+   *  `resolveConflict`, the cursor). */
+  down: boolean;
 };
 
 function newServerSync(withClocks: boolean): ServerSync {
@@ -646,6 +651,7 @@ function newServerSync(withClocks: boolean): ServerSync {
     serverSeen: false,
     clocks: withClocks ? new Map() : null,
     caughtUp: false,
+    down: false,
   };
 }
 
@@ -4056,6 +4062,7 @@ export class SyncEngine {
       // waits for none (see `awaitsServer`), and goes up as before.
       const none = newServerSync(false);
       none.caughtUp = true;
+      none.down = true;
       none.settle('error');
       this.serverSync.set(adapter.collection, none);
       return;
@@ -4321,6 +4328,8 @@ export class SyncEngine {
           collection: adapter.collection,
         });
         this.updateState({lastError: err.message});
+        // R9-941 (S233) — see `down`.
+        sync.down = true;
         // R9-126 option E — a listener that failed delivers nothing more: a
         // bulk push waiting on it takes the collection to its retry list.
         sync.settle('error');
@@ -4423,6 +4432,9 @@ export class SyncEngine {
     /** R9-657 — the held docs a batch did not read behind a read that ran
      *  out of time, now that it is back (see `lateLookups`). */
     secondRound = false,
+    /** R9-941 (S233) — a copy one read of the doc brought (`readDenied`),
+     *  not the listener: it does not move the cursor (see below). */
+    pointRead = false,
   ): Promise<void> {
     if (changes.length === 0) return;
     // R9-153 — the session this batch belongs to, like `flush()`'s. Every
@@ -4983,7 +4995,16 @@ export class SyncEngine {
         // belongs to this session, and after it `this.uid` is the next one.
         if (!isCurrent()) return;
       }
-      if (maxSeenUpdatedAt > 0) {
+      // R9-941 (S233) — not for a copy one read brought (`pointRead`): the
+      // cursor says the listener delivered everything before it, and a read
+      // of one doc says nothing of the others. With the listener down (its
+      // error came, and nothing attaches again until the next `start()`), a
+      // doc the other device wrote after that and more than 5 min before the
+      // copy read stayed below the next attach's floor, here never and
+      // without a word. With the listener alive the copy is either below
+      // the floor (the cursor is past it already) or on its way: skipped,
+      // it costs nothing, or a read at the next attach. Never fewer.
+      if (maxSeenUpdatedAt > 0 && !pointRead) {
         await this.advanceCursor(adapter.collection, maxSeenUpdatedAt);
       }
       // R9-153 — `advanceCursor` waits on AsyncStorage: `stop()` can land
@@ -5804,9 +5825,11 @@ export class SyncEngine {
    * nothing). A copy that explains the denial (`explainsDenial`) goes
    * through the listener's own path, in the collection's chain (R9-175):
    * `settleDenied` takes the entry out, and LWW or the 30 s window decide
-   * the rest. Anything else (no doc, an older copy, one of this device's
-   * own, a read that fails or runs out of time) says the denial has another
-   * cause: nothing is done here, and the entry is retried as before (R9-33).
+   * the rest. All but the cursor: one doc read is not the listener's word
+   * on the others (R9-941, see `pointRead`). Anything else (no doc, an
+   * older copy, one of this device's own, a read that fails or runs out of
+   * time) says the denial has another cause: nothing is done here, and the
+   * entry is retried as before (R9-33).
    *
    * The read is the wrapper's `get()`, with its default source: the server
    * when the SDK is connected, its cache otherwise (the wrapper has no way
@@ -5883,6 +5906,9 @@ export class SyncEngine {
             lookup,
             session,
             item.uid,
+            false,
+            false,
+            true,
           );
         } finally {
           resolve();
@@ -7210,8 +7236,19 @@ export class SyncEngine {
     // applied yet, and if the batch was then cut short they stayed below every
     // later floor. Waiting its turn, it can come back after a `stop()`: then
     // the cursor, and `this.uid`, are the next session's.
+    // R9-941 (S233) — nor with the collection's listener down (`down`): the
+    // cursor says a listener delivered everything before it, and none is
+    // there to. keepMine and the merge took it to "now", and a doc the other
+    // device wrote after the listener failed, more than 5 min before, stayed
+    // below the next attach's floor: here never, without a word. As the
+    // comment above says, left where it is the cursor costs a read at the
+    // next attach, never a change. Checked when its turn comes: the listener
+    // may fail while it waits.
     this.enqueueSnapshot(conflict.collection, async () => {
-      if (isCurrent()) {
+      if (
+        isCurrent() &&
+        this.serverSync.get(conflict.collection)?.down !== true
+      ) {
         await this.advanceCursor(conflict.collection, resolvedTs);
       }
     });
