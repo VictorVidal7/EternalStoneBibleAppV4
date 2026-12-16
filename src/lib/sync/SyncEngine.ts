@@ -3381,8 +3381,10 @@ export class SyncEngine {
       const deletedOver =
         intent.deleteSeen !== undefined ? intent.deleteSeen : intent.before;
       // R9-939 (S234) — and over my own writes of the doc the server took
-      // (`recentAcked`, read from disk with the marks) or still queued, as
-      // `queueDelete` is (`newestClockOf`): an edit announced AFTER the
+      // (`recentAcked`, read from disk with the marks) or still queued (one
+      // in flight when the process ended: the server may have taken it, and
+      // its mark never reached disk), as `queueDelete` is
+      // (`newestClockOf`): an edit announced AFTER the
       // delete, written and sent before the row was removed, carries a
       // clock the delete's read never saw (the clock of after the
       // announcement, or one past the copy ahead). The row is gone, so the
