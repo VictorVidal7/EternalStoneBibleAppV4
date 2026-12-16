@@ -91,13 +91,18 @@ describe('VERIF R9-949 (S234) — `awaitServerCaughtUp`', () => {
     expect(contesta).toEqual({listo: true, valor: true});
   });
 
-  it('una coleccion sin adaptador no espera (como `awaitsServer`)', async () => {
+  // S234, tras el revisor de sync (`df221388`): una coleccion sin adaptador no
+  // tiene oyente, asi que la nube no dijo nada de ella: no cuenta como al dia
+  // (antes esta fila fijaba lo contrario, la prueba de la cola).
+  it('una coleccion sin adaptador NO cuenta como confirmada: espera el plazo y da `false`', async () => {
     const {engine} = motor('ana', {notes: true});
     const e = seguir(
       engine.awaitServerCaughtUp(['notes', 'memoryCards'], 1_000),
     );
     await jest.advanceTimersByTimeAsync(0);
-    expect(e).toEqual({listo: true, valor: true});
+    expect(e.listo).toBe(false);
+    await jest.advanceTimersByTimeAsync(1_200);
+    expect(e).toEqual({listo: true, valor: false});
   });
 
   it('la sesion cambia durante la espera (otra cuenta, ya al dia): `false`, no la nube de la otra cuenta como si fuera la de esta', async () => {
