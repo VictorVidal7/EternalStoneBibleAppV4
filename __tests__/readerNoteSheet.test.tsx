@@ -710,6 +710,53 @@ describe('R9-945 — the note cap of the Firestore rules, in the reader', () => 
     r.unmount();
   });
 
+  // S233 (Duet D9-4) — what saveNote writes is the TRIMMED draft, so that
+  // is what it judges and what its notice counts. Spaces at the end do not
+  // make a note at the cap refused, nor add to the number the notice says.
+  it('a new note exactly at the cap plus spaces at the end is saved (the spaces do not count)', async () => {
+    const r = await openNoteSheet();
+    const atCap = 'a'.repeat(NOTE_MAX_CHARS);
+    fireEvent.changeText(
+      r.getByPlaceholderText(t.notes.placeholder),
+      atCap + '   ',
+    );
+    await settle(5);
+    fireEvent.press(r.getByText(t.notes.saveNote));
+    await settle();
+    expect(
+      toast().error.mock.calls.map(c => String(c[0]).slice(0, 80)),
+    ).toEqual([]);
+    expect(addNote()).toHaveBeenCalledTimes(1);
+    expect((addNote().mock.calls[0][0] as {note: string}).note === atCap).toBe(
+      true,
+    );
+    r.unmount();
+  });
+
+  it('the refusal counts the trimmed draft: spaces at the end are not in the number', async () => {
+    const r = await openNoteSheet();
+    fireEvent.changeText(
+      r.getByPlaceholderText(t.notes.placeholder),
+      'a'.repeat(NOTE_MAX_CHARS + 1) + '   ',
+    );
+    await settle(5);
+    await act(async () => {
+      await sheetProps(r).onSave();
+    });
+    await settle();
+    expect(addNote()).not.toHaveBeenCalled();
+    expect(toast().error.mock.calls).toEqual([
+      [
+        capNotice(
+          t.notes.tooLong,
+          {count: NOTE_MAX_CHARS + 1, max: NOTE_MAX_CHARS},
+          'es',
+        ),
+      ],
+    ]);
+    r.unmount();
+  });
+
   it('a stored note already over the cap cannot grow: saveNote refuses it', async () => {
     const long = 'n'.repeat(NOTE_MAX_CHARS + 500);
     mockStored = {...STORED, note: long};

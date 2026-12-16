@@ -168,6 +168,18 @@ it('one over: the editor says the cap, Save writes nothing and keeps the draft',
   expect(noteInput(r).props.value.length).toBe(NOTE_MAX_CHARS + 1);
 });
 
+// S233 (Duet D9-4) — Save writes the TRIMMED draft: the notice under the
+// editor and the toast count that, not the spaces at the end.
+it('one over plus spaces at the end: the notice and the toast count the trimmed note', async () => {
+  const r = await openEditor();
+  fireEvent.changeText(noteInput(r), big(NOTE_MAX_CHARS + 1) + '   ');
+  expect(r.getByText(tooLong(NOTE_MAX_CHARS + 1))).toBeTruthy();
+  await pressSave(r);
+  expect(mockToast.error.mock.calls).toEqual([[tooLong(NOTE_MAX_CHARS + 1)]]);
+  expect(mockQueueWrite).not.toHaveBeenCalled();
+  expect(table[0].note).toBe('nota vieja');
+});
+
 describe('a highlight whose note is already over the cap', () => {
   const STORED_LEN = NOTE_MAX_CHARS + 300;
   beforeEach(() => {
