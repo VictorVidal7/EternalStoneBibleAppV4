@@ -1333,8 +1333,9 @@ describe('R9-951 (S234) — el relevo al reves: el saber en el motor viejo, la e
   // (B) `batchEntity` (la lapida de lote: `queueWrites`/`queueRestored` con
   // `deleted`) no tiene el `restamp`: la fila e de D11-F3 al reves. Con el
   // reloj de la fila en `data` (lo que pasa `pushNotesFold`) va bien; con
-  // `data: {}` (los ids viejos del pliegue en `BackupService`, ~l. 1360) sale
-  // con la hora de ahora y el doc vuelve.
+  // `data: {}` sale con la hora de ahora y el doc vuelve. Desde R9-949 (S234)
+  // `BackupService` manda el piso del id viejo en `data` (salvo que no haya
+  // ninguno sano): esta fila llama al motor directo.
   it('HUECO S234-verif (B): la lapida de lote sin reloj en el nuevo sin sesion sale con la hora de ahora y el doc vuelve; con el reloj de la fila, un paso por delante', async () => {
     const uid = 'u-r9951-hueco-b';
     const r = await viejoSolo(uid);

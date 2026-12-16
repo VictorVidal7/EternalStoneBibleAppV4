@@ -1808,8 +1808,11 @@ export class SyncEngine {
    * LWW in the rules the server denied it and the old doc came back.
    *
    * A copy that travels with its clock (every other entry: the restore, the
-   * bulk push) keeps it (`writeEntity`): re-stamped, an old backup would win
-   * over the newer copy of the cloud (R9-126).
+   * bulk push) keeps it (`writeEntity`): the engine never re-stamps one. The
+   * bulk push has to lose to a newer copy of the cloud (R9-126); a restore
+   * for an account comes stamped already, past what this phone knows of the
+   * doc (`BackupService`, R9-949), and its tombstones carry that floor in
+   * `data`.
    */
   private batchEntity(w: {
     collection: string;
@@ -2346,9 +2349,10 @@ export class SyncEngine {
    * that account. Only once this engine knows the owner (any write or
    * announcement through it reads it, `loadStoreOwner`); 0 until then.
    *
-   * NOT for a copy that travels with its clock (a restore, the bulk push,
+   * NOT for the stamp of a copy that travels with its clock (the bulk push,
    * a write parked for another account): `queueWrite` and the rest never
-   * ask it; the caller passes the clock it stamped.
+   * ask it; the caller passes the clock it stamped. A restore for an account
+   * reads it as a floor, to stamp each restored doc past it (R9-949).
    */
   newestKnownClock(collection: string, id: string): number {
     if (this.uid === null) {
@@ -3054,12 +3058,15 @@ export class SyncEngine {
    * here: stamped below it, the restore lost that doc in silence, on both
    * rule sets (S234 M4).
    *
-   * `true` once there is a session and each collection asked for no longer
-   * waits for the server, the same test the queue goes by (`awaitsServer`):
-   * its listener applied the server's snapshot, or the collection has no
-   * adapter, or its listener failed (none of those ever delivers). `false`
-   * with no session, when the session ends or changes meanwhile (`stop()`),
-   * or once `timeoutMs` passed. No read of the cloud and nothing done to the
+   * `true` once there is a session and the listener of each collection
+   * asked for applied the server's snapshot. Not the queue's test
+   * (`awaitsServer`), which lets a collection with no adapter, or whose
+   * listener failed, go up at once: for the restore those heard nothing from
+   * the cloud (S234, the sync reviewer, measured: with the listener failed
+   * the restore went on with no notice and lost the doc). `false` with no
+   * session, at once when a listener asked for is down (it never delivers
+   * again this session), when the session ends or changes meanwhile
+   * (`stop()`), or once `timeoutMs` passed. No read of the cloud and nothing done to the
    * listener: it waits for what the listener delivers anyway. Polled, so it
    * holds no hook in the listener; counted in polls, not by `Date.now()`, so
    * a clock that stands still or goes back cannot keep it waiting.
@@ -3073,7 +3080,11 @@ export class SyncEngine {
     const polls = Math.max(0, Math.ceil(timeoutMs / SERVER_WAIT_POLL_MS));
     for (let i = 0; ; i++) {
       if (this.uid !== uid) return false;
-      if (collections.every(c => !this.awaitsServer(c))) return true;
+      const syncs = collections.map(c =>
+        this.adapters.has(c) ? this.serverSync.get(c) : undefined,
+      );
+      if (syncs.some(sync => sync?.down === true)) return false;
+      if (syncs.every(sync => sync?.caughtUp === true)) return true;
       if (i >= polls) return false;
       await new Promise<void>(resolve => {
         setTimeout(resolve, SERVER_WAIT_POLL_MS);

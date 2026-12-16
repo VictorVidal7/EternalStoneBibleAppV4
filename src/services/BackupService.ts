@@ -1748,8 +1748,23 @@ export async function importBackup(
   let cloudUnconfirmed = false;
   if (syncEngine && syncAccount) {
     options?.onPhase?.('awaitingCloud');
+    // Only the collections this restore queues rows for: a section that is
+    // absent, empty or failed sends nothing up, and the cloud's copies of it
+    // meet no restored row (S234, after the sync reviewer).
+    const queues: Record<(typeof RESTORE_SYNCED_COLLECTIONS)[number], boolean> =
+      {
+        favorites:
+          favoritesPresent && !favoritesAllFailed && favoritesIn.length > 0,
+        notes: notesPresent && !notesAllFailed && notesIn.length > 0,
+        highlights:
+          highlightsPresent && !highlightsAllFailed && highlightsIn.length > 0,
+        memoryCards:
+          memoryDeckPresent &&
+          !memoryDeckAllFailed &&
+          Object.keys(memoryDeckIn).length > 0,
+      };
     cloudUnconfirmed = !(await syncEngine.awaitServerCaughtUp(
-      RESTORE_SYNCED_COLLECTIONS,
+      RESTORE_SYNCED_COLLECTIONS.filter(c => queues[c]),
       restoreServerWaitMs,
     ));
     options?.onPhase?.('restoring');

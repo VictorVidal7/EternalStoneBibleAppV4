@@ -67,9 +67,11 @@ export function millisToIso(ms: number): string {
  * all, until the real time caught up with that clock.
  *
  * Only for an edit, a delete or a conflict resolution made here and now.
- * NOT for a copy that travels with the clock it had: a restored backup, the
- * first-sign-in bulk push, a write parked for another account. Those are
- * older than what the cloud may hold, and have to lose to it.
+ * NOT for a copy that travels with the clock it had: the first-sign-in bulk
+ * push, a write parked for another account, a backup restored with no
+ * account. Those are older than what the cloud may hold, and have to lose
+ * to it. (A backup restored FOR an account wins, by its own stamp:
+ * `BackupService`, R9-949.)
  */
 export function nextUpdatedAt(
   prev: number | null | undefined,

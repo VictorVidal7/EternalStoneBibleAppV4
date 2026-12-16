@@ -9,9 +9,11 @@
  * no row (an add). With no engine, or none with a session, it is
  * `nextUpdatedAt(prev, now)`, as before.
  *
- * Only for the user's edit. NOT for a copy that travels with its clock (a
- * restored backup, the bulk push, an import): those have to lose to newer
- * copies, and stamped over them they would win (R9-126).
+ * Only for the user's edit. NOT for a copy that travels with its clock (the
+ * bulk push, a write parked for another account): those have to lose to
+ * newer copies, and stamped over them they would win (R9-126). A backup
+ * restored for an account is stamped by `BackupService` itself, past what
+ * this phone knows of each doc (R9-949, S234: «the backup wins»).
  */
 
 import {getSyncEngine} from './instance';

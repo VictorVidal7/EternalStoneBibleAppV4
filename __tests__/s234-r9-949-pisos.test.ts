@@ -255,16 +255,13 @@ beforeEach(async () => {
 });
 
 describe('R9-949 (S234) — (1) la espera a la nube y (6) el aviso', () => {
-  it('con cuenta: espera a las cuatro colecciones del restore, con el plazo de 15 s, ANTES del freno; la nube contesto: el resultado no trae `cloudUnconfirmed`', async () => {
+  it('con cuenta: espera solo a las colecciones a las que el restore encola filas (S234, tras el revisor), con el plazo de 15 s, ANTES del freno; la nube contesto: el resultado no trae `cloudUnconfirmed`', async () => {
     const fases: string[] = [];
     const res = await importBackup(
       respaldo({favoritos: [{id: 'f1', reloj: T - DAY}]}),
       {onPhase: f => fases.push(f)},
     );
-    expect(mockEspera).toHaveBeenCalledWith(
-      ['favorites', 'notes', 'highlights', 'memoryCards'],
-      15_000,
-    );
+    expect(mockEspera).toHaveBeenCalledWith(['favorites'], 15_000);
     expect(mockOrden.indexOf('espera')).toBeLessThan(
       mockOrden.indexOf('freno'),
     );
