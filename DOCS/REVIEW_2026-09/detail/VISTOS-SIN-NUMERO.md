@@ -162,14 +162,18 @@ Del triaje de Duet D2 sobre la rama `fix/s230-reglas-lww` (`detail/S230-reglas-l
 - Sync, `IntentLog.write` (el mismo lector, por lectura): no mira quién escribe la cola; un `rebase`, `forget` o
   `withdraw` del motor viejo pisa la lista de intenciones del nuevo en la clave compartida
   (`src/lib/sync/intents.ts`). Afecta la durabilidad de las intenciones, no los sellos.
-- Sync, `R9-939` (verificación de la ronda 2; medido y fijado en verde, `98a73dd5`): el borrado anunciado ANTES de
+- **Resuelto en la 234** (`7adf96bd`, `23b42b6c`, ronda 4 de `R9-939`; era más ancho: también con el reloj en hora la
+  lápida quedaba debajo de mi edición). Lo que decía esta entrada:
+  Sync, `R9-939` (verificación de la ronda 2; medido y fijado en verde, `98a73dd5`): el borrado anunciado ANTES de
   mi edición, que sube con FUT + 1. La lápida que `settleIntents` reconstruye lleva FUT + 1, empatada con mi
   edición; el camino vivo sellaría FUT + 2 (por `recentAcked`). Pide que la edición se escriba y suba entre el
   anuncio del borrado y su `DELETE`, y que el proceso muera antes de `queueDelete`. P3, la familia de `R9-937`. Si
   se quiere cerrar (el revisor de sync, sin medir): cuando una edición se une a un borrado anunciado, guardar
   `deleteSeen` un paso más arriba. Fila «VISTO S233, el borrado anunciado ANTES de mi edicion …»
   (`__tests__/s231-d2-sondas-sellos.test.ts`).
-- Sync, `R9-939` (Duet D12-F2; por lectura): un anuncio de borrado que no pudo leer la fila hereda el `deleteSeen`
+- **Resuelto en la 234** (`7adf96bd`, ronda 4 de `R9-939`: el borrado sin lectura toma el más nuevo de `deleteSeen` y
+  `before`; la puerta de `withdraw` no se da, medido). Lo que decía esta entrada:
+  Sync, `R9-939` (Duet D12-F2; por lectura): un anuncio de borrado que no pudo leer la fila hereda el `deleteSeen`
   de un borrado anterior todavía vivo (retirado con `withdraw`, que no limpia `deleted`, o sin `forget`). Con una
   copia adelantada Y en medio (`rebase` mueve `before`, no `deleteSeen`) y el proceso muerto antes de que el segundo
   borrado llegue a la cola, la lápida reconstruida queda por debajo de Y: con la LWW, 8 negadas y el aviso; hoy la
@@ -192,7 +196,9 @@ Del triaje de Duet D2 sobre la rama `fix/s230-reglas-lww` (`detail/S230-reglas-l
 - Sync, `R9-944` (Duet D11-F6; por lectura): con `firestoreFn()` dentro del `try`, una lectura que nunca salió
   cuenta como gastada; si la negación siguiente ya no tiene lectura, la entrada sigue los 8 reintentos y puede dar
   un aviso que una lectura habría explicado. Es el costo elegido para cortar el bucle caliente, que era peor.
-- Sync, la puerta de `R9-936` (el revisor de sync; por lectura): en `[chapter].tsx`, `lectio.tsx` y `addCard` el
+- **Numerado `R9-955` y resuelto en la 234** (`86b2be75`, `1621708a`; medido: con la LWW la nota nueva se borraba sin
+  aviso; `addCard` no tiene la ventana). Lo que decía esta entrada:
+  Sync, la puerta de `R9-936` (el revisor de sync; por lectura): en `[chapter].tsx`, `lectio.tsx` y `addCard` el
   sello se toma antes del `await intend`, así que una lápida adelantada que llegue en esa espera no se ve. Los
   servicios lo toman dentro del turno.
 - Interfaz y sync, de Duet D9 (`R9-945`; DISEÑO, para el principal): `maxLength={40}` en el nombre de colección
@@ -205,3 +211,34 @@ Del triaje de Duet D2 sobre la rama `fix/s230-reglas-lww` (`detail/S230-reglas-l
   añadirle tu oración…») sale CORTADO en el aparato: el toast muestra 6 líneas como máximo
   (`DEFAULT_MESSAGE_LINES` en `src/components/Toast.tsx`). El número de «a cuántos caracteres acortarla» queda al
   final y puede no verse. Acortar el texto o subir las líneas de ese toast.
+
+## De la sesión 234
+
+- Sync, `R9-939` (el medidor de los VISTOS de borrado; medido y fijado en verde, «VISTO S234, el primer borrado
+  retirado: …» en `__tests__/s234-vistos-borrado.test.ts`): en la puerta de D12-F2, el segundo borrado sin lectura
+  arma una intención NUEVA sin `before` ni `deleteSeen`; la lápida reconstruida sale con la hora del anuncio y la
+  copia +10 min gana aquí y en la nube: el borrado se pierde sin aviso. Anterior a la 233. Cerrarlo pide sellar
+  sobre la marca de la copia del otro (`theirsApplied`), que la ronda 3 dejó fuera a propósito: diseño.
+- Sync, `R9-939` (el verificador de la ronda 4; medido, fila de `__tests__/s234-verif-borrado-intend.test.ts`): mi
+  lápida adelantada ya acusada (FUT + 1), con la intención en disco porque el disco de intenciones falló, se
+  reconstruye en FUT + 2 (antes de `7adf96bd`, FUT + 1). Una segunda lápida 1 ms más arriba; sin daño visto.
+- Sync, `R9-939` (el mismo verificador; por lectura, sin medir): `ownClock` no mira `ownStamps`: una edición mía
+  acusada mientras el doc era un conflicto va a `ownStamps`, no a `recentAcked`; si el borrado se anunció antes, la
+  lápida reconstruida puede quedar por debajo de ella (`queueDelete` sí la cubre). Pide un conflicto abierto y un
+  proceso que muere. Candidato a P3.
+- Sync, `R9-939` (el mismo verificador; diseño): `queueDelete` suma `overOf(queued)` (`newestClockOf`) y el
+  arranque no. Con los llamadores de hoy no difiere (toda edición se sella sobre la copia que `over` nombra).
+- Sync, `R9-949` (M2, medido; la causa, sin leer): un conflicto «mío / suyo» de ANTES del import sobrevive al
+  restore: este aparato queda con el texto del respaldo, la nube con la nota más nueva y el conflicto cuyo «mío» ya
+  no existe en la tienda (`E2|dos|true` de `__tests__/s234-sonda-m2-lapidas.test.ts`). Posible: la copia no se
+  aplica sobre un doc en conflicto. Mirarlo aparte.
+- Sync, `R9-949` (M1, medido): el conflicto pendiente tras `stop()` queda en disco (`@sync_unsettled_notes:<uid>`,
+  `saveUnsettled`) con su reloj, y ningún piso del restore lo lee. Una tercera fuente posible; sin sesión queda el
+  aviso.
+- Sync, `R9-949` (Duet D14-3, medido por D14): en su escenario (lápida propia en cola sobre una copia +600, motor
+  nuevo, restore), la negación no la explicó ninguna entrega ni lectura puntual y cayó por `R9-33` (pérdida CON
+  aviso). D14 no persiguió por qué el oyente no re-entregó la copia (puede ser el piso del cursor tras mi lápida).
+- Pruebas, `R9-949` (el verificador): el CONTROL S233 B («el id viejo + 10 min», ×2) cambió solo de reloj (`@600` en
+  vez de `@0`): ya no es un control puro. Renombrarlo o separar la aserción de reloj. Y dos piezas con fila solo
+  estructural (el freno justo antes de `getDatabase`; `memoryCards` en la lista de la espera); el doble de SQLite
+  de `s234-r9-949-pisos` no borra en el `DELETE`.
