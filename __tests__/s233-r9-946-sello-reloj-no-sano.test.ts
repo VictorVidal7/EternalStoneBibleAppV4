@@ -983,18 +983,28 @@ async function miTelefono(
   return {aplicada, t, alPrimero, f, ...tel};
 }
 
-/** El OTRO aparato: tiene la copia `suya` con el reloj `P` (aplicada en esta
- *  sesion, con su marca, o de un proceso anterior, sin ella) y le llega
+/** Como tiene el otro aparato su copia `suya`: aplicada en esta sesion (con
+ *  la marca `theirsApplied`), de un proceso anterior (sin marca), o escrita
+ *  por EL (su propio sello, ya subido). */
+type Modo = 'marca' | 'sin-marca' | 'propia';
+
+/** El OTRO aparato: tiene la copia `suya` con el reloj `P` (ver `Modo`) y le llega
  *  `llega`, lo que este aparato dejo en la nube. Reglas de hoy: lo que mira
  *  es el LWW de ENTRADA del motor. */
-async function elOtro(uid: string, P: number, llega: Data, marca: boolean) {
+async function elOtro(uid: string, P: number, llega: Data, modo: Modo) {
   mockRuleLww = false;
   const T = Date.now();
   let tel: Awaited<ReturnType<typeof telefono>>;
-  if (marca) {
+  if (modo === 'marca') {
     tel = await telefono(uid, T - 5 * MIN);
     otro(uid, 'doc', copia('suya', P));
     await settle(30);
+  } else if (modo === 'propia') {
+    tel = await telefono(uid, T - 5 * MIN);
+    editar(tel.engine, tel, 'doc', copia('suya', P));
+    await settle(30);
+    expect(ver(coll(uid).__cloud('doc'))).toBe('suya');
+    expect(tel.engine.__getQueueForTests()).toEqual([]);
   } else {
     const f = makeAdapter({getMaterialFields: () => ['value']});
     f.localStore.set(
@@ -1033,6 +1043,7 @@ async function elOtro(uid: string, P: number, llega: Data, marca: boolean) {
 const Z2 = LIMITE - 1;
 const Z3 = 5e14;
 const CONF = 'doc: mio=mia suyo=suya';
+const CONF_OTRO = 'doc: mio=suya suyo=mia';
 
 // Lo que hace ESTE aparato con su edicion, con la regla del borrador.
 // `negada-no-sana`: el reloj de lo que sube no es sano; `negada-vieja`: es
@@ -1095,26 +1106,36 @@ describe('R9-946 — ESTE aparato edita la copia del otro, reglas de HOY (sin `s
 // ignora; dentro de 30 s y sin la marca `theirsApplied`, conflicto). Lo que
 // le llega es el sello de cada variante; `hoy` en las dos zonas y `candidato`
 // en la zona 2 solo llegan a la nube con las reglas de HOY (el borrador los
-// niega: arriba).
+// niega: arriba). Lo que pasa a la nube con el borrador (`candidato` en la
+// zona 3, `tope` en las dos) lo IGNORA en todos los modos, tambien tras
+// reiniciar, salvo `tope` en la zona 2 sin marca (conflicto): divergencia
+// callada. Con su copia propia en 1e14 − 1, mi `tope` lleva su mismo reloj y
+// tampoco hay conflicto.
 describe('R9-946 — el OTRO aparato (su copia `suya` en P) recibe mi edicion', () => {
   it.each([
-    ['zona 2', Z2, 'hoy', true, 'mia', []],
-    ['zona 2', Z2, 'hoy', false, 'suya', ['doc: mio=suya suyo=mia']],
-    ['zona 2', Z2, 'candidato', true, 'suya', []],
-    ['zona 2', Z2, 'candidato', false, 'suya', []],
-    ['zona 2', Z2, 'tope', true, 'suya', []],
-    ['zona 2', Z2, 'tope', false, 'suya', ['doc: mio=suya suyo=mia']],
-    ['zona 3', Z3, 'hoy', true, 'mia', []],
-    ['zona 3', Z3, 'hoy', false, 'suya', ['doc: mio=suya suyo=mia']],
-    ['zona 3', Z3, 'candidato', true, 'suya', []],
-    ['zona 3', Z3, 'candidato', false, 'suya', []],
-    ['zona 3', Z3, 'tope', true, 'suya', []],
-    ['zona 3', Z3, 'tope', false, 'suya', []],
+    ['zona 2', Z2, 'hoy', 'marca', 'mia', []],
+    ['zona 2', Z2, 'hoy', 'sin-marca', 'suya', [CONF_OTRO]],
+    ['zona 2', Z2, 'hoy', 'propia', 'suya', [CONF_OTRO]],
+    ['zona 2', Z2, 'candidato', 'marca', 'suya', []],
+    ['zona 2', Z2, 'candidato', 'sin-marca', 'suya', []],
+    ['zona 2', Z2, 'candidato', 'propia', 'suya', []],
+    ['zona 2', Z2, 'tope', 'marca', 'suya', []],
+    ['zona 2', Z2, 'tope', 'sin-marca', 'suya', [CONF_OTRO]],
+    ['zona 2', Z2, 'tope', 'propia', 'suya', []],
+    ['zona 3', Z3, 'hoy', 'marca', 'mia', []],
+    ['zona 3', Z3, 'hoy', 'sin-marca', 'suya', [CONF_OTRO]],
+    ['zona 3', Z3, 'hoy', 'propia', 'suya', [CONF_OTRO]],
+    ['zona 3', Z3, 'candidato', 'marca', 'suya', []],
+    ['zona 3', Z3, 'candidato', 'sin-marca', 'suya', []],
+    ['zona 3', Z3, 'candidato', 'propia', 'suya', []],
+    ['zona 3', Z3, 'tope', 'marca', 'suya', []],
+    ['zona 3', Z3, 'tope', 'sin-marca', 'suya', []],
+    ['zona 3', Z3, 'tope', 'propia', 'suya', []],
   ] as const)(
-    '%s (P = %d), sello `%s`, copia con marca: %s → queda %s',
-    async (z, P, n, marca, local, conflictos) => {
+    '%s (P = %d), sello `%s`, su copia %s: queda %s',
+    async (z, P, n, modo, local, conflictos) => {
       const t = VARIANTES[n](P, Date.now());
-      const r = await elOtro(`o-${z}-${n}-${marca}`, P, copia('mia', t), marca);
+      const r = await elOtro(`o-${z}-${n}-${modo}`, P, copia('mia', t), modo);
       expect(r).toEqual({
         local,
         conflictos: [...conflictos],
