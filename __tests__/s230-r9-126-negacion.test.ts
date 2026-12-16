@@ -649,6 +649,8 @@ import {SyncEngine, cursorStorageKey} from '../src/lib/sync/SyncEngine';
 import {__resetFirestoreCacheForTests} from '../src/lib/sync/firestore';
 import {__resetNetInfoCacheForTests} from '../src/lib/sync/netinfo';
 import {nextUpdatedAt} from '../src/lib/sync/timeUtils';
+import {setSyncEngine} from '../src/lib/sync/instance';
+import {nextUserStamp} from '../src/lib/sync/userStamp';
 import {logger} from '../src/lib/utils/logger';
 import type {SyncAdapter, SyncEntity} from '../src/lib/sync/types';
 
@@ -3763,5 +3765,95 @@ describe('huecos E2 (flushAgain) — el pedido de «otro flush» es de la sesion
     expect(ver(coll(uid).__cloud('otro-doc'))).toBe('Z');
     expect(tel.engine.__getQueueForTests()).toEqual([]);
     tel.engine.stop();
+  });
+});
+
+// -------------------------------------------------------------
+// S233 — la puerta `newestKnownClock` (R9-936, R9-943): el reloj mas nuevo
+// que el motor conoce de un doc, para el sello de una edicion de la persona
+// (`nextUserStamp`). Solo la consultan los servicios; sin sesion o sin motor,
+// el sello es el de antes.
+// -------------------------------------------------------------
+
+describe('S233 — la puerta `newestKnownClock` y `nextUserStamp`', () => {
+  afterEach(() => setSyncEngine(null));
+
+  it('con un conflicto a la vista y «lo suyo» +10 min: la puerta da ese reloj, y el sello de la persona va un paso por delante', async () => {
+    const r = await conflictoConSuyoAdelantado('u-puerta-conflicto');
+    expect(r.engine.newestKnownClock('test', 'doc')).toBe(r.FUT);
+    setSyncEngine(r.engine);
+    expect(nextUserStamp('test', 'doc', reloj(r.localStore.get('doc')))).toBe(
+      r.FUT + 1,
+    );
+    // De otro doc no sabe nada: el sello es el de ahora.
+    expect(r.engine.newestKnownClock('test', 'otro-doc')).toBe(0);
+    r.engine.stop();
+  });
+
+  it('`queueWrite` (`writeEntity`) NO la usa: lo que se encola lleva el reloj que trae, aunque el motor conozca uno mayor', async () => {
+    const r = await conflictoConSuyoAdelantado('u-puerta-write');
+    r.engine.__setOnlineForTests(false);
+    const ahora = Date.now();
+    editar(r.engine, r, 'doc', copia('L2', ahora));
+    await settle();
+    expect(enCola(r.engine, r.uid, 'doc')).toEqual({borrada: false, t: ahora});
+    r.engine.stop();
+  });
+
+  it('SIN sesion: la puerta da 0 aunque la cola del dueno de la tienda tenga el doc con el reloj +10 min; el sello es el de antes', async () => {
+    const uid = 'u-puerta-sin-sesion';
+    const T = Date.now();
+    const FUT = T + 10 * MIN;
+    const tel = await telefono(uid, T - 5 * MIN);
+    tel.engine.__setOnlineForTests(false);
+    editar(tel.engine, tel, 'doc', copia('W', FUT));
+    await settle();
+    tel.engine.stop();
+    await settle();
+    // CONTROL: la edicion +10 min sigue en la cola, para el dueno.
+    expect(enCola(tel.engine, uid, 'doc')).toEqual({borrada: false, t: FUT});
+    expect(tel.engine.newestKnownClock('test', 'doc')).toBe(0);
+    setSyncEngine(tel.engine);
+    const sello = nextUserStamp('test', 'doc', null);
+    expect(sello).toBeLessThanOrEqual(Date.now());
+    expect(sello).toBeGreaterThanOrEqual(T);
+  });
+
+  it('sin motor, o con un doble sin la puerta: el sello es `nextUpdatedAt` de la fila, como antes', () => {
+    const ahora = Date.now();
+    const FUT = ahora + 10 * MIN;
+    expect(nextUserStamp('test', 'doc', FUT, ahora)).toBe(FUT + 1);
+    expect(nextUserStamp('test', 'doc', null, ahora)).toBe(ahora);
+    setSyncEngine({queueWrite: jest.fn()} as unknown as SyncEngine);
+    expect(nextUserStamp('test', 'doc', FUT, ahora)).toBe(FUT + 1);
+    expect(nextUserStamp('test', 'doc', undefined, ahora)).toBe(ahora);
+    // Un reloj que no es numero no esconde al otro.
+    setSyncEngine({
+      newestKnownClock: () => NaN,
+    } as unknown as SyncEngine);
+    expect(nextUserStamp('test', 'doc', FUT, ahora)).toBe(FUT + 1);
+    setSyncEngine({
+      newestKnownClock: () => FUT,
+    } as unknown as SyncEngine);
+    expect(nextUserStamp('test', 'doc', NaN, ahora)).toBe(FUT + 1);
+  });
+
+  it('el motor VIEJO (R9-761) pregunta tambien al nuevo que escribe la cola (R9-782): una edicion +10 min que solo esta en la cola del nuevo cuenta', async () => {
+    const r = await dosMotores('u-puerta-compartido');
+    const FUT = Date.now() + 10 * MIN;
+    r.nuevo.__setOnlineForTests(false);
+    r.viejo.__setOnlineForTests(false);
+    r.localStore.set(
+      'doc',
+      copia('W', FUT) as unknown as SyncEntity<TestEntity>,
+    );
+    r.viejo.queueWrite('test', 'doc', copia('W', FUT));
+    await settle();
+    // CONTROL: la edicion esta en la cola del nuevo; el viejo no la tiene.
+    expect(r.viejo.__getQueueForTests()).toEqual([]);
+    expect(enCola(r.nuevo, r.uid, 'doc')).toEqual({borrada: false, t: FUT});
+    expect(r.viejo.newestKnownClock('test', 'doc')).toBe(FUT);
+    r.viejo.stop();
+    r.nuevo.stop();
   });
 });

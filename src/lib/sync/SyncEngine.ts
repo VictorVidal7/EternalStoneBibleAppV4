@@ -2218,6 +2218,36 @@ export class SyncEngine {
   }
 
   /**
+   * R9-936, R9-943 (S233) — the newest clock this engine knows of the doc
+   * (`newestClockOf`), for the services that stamp an edit the user makes
+   * here and now: they read the row, and the row does not hold all of it.
+   * Re-creating a doc of natural key (the verse's highlight, `vnote:`, the
+   * memory card) finds no row, and the tombstone it lands on can be ahead of
+   * this device's clock (this device's, acked or queued, or the other
+   * device's, applied here); an edit made while the doc's conflict waits
+   * finds «mine» in the row, and «theirs» can be ahead. Stamped over the row
+   * alone, the edit was older than that copy: the other device ignored it,
+   * and with LWW in the rules the server denied it.
+   *
+   * Also the newer engine that writes the queue, with this session (R9-782,
+   * as `resolveConflict`): an edit made through this one goes to its queue.
+   * With no session, 0: the stamp of before, over the row (no conflict waits
+   * and no copy of the other device is applied without one).
+   *
+   * NOT for a copy that travels with its clock (a restore, the bulk push,
+   * a write parked for another account): `queueWrite` and the rest never
+   * ask it; the caller passes the clock it stamped.
+   */
+  newestKnownClock(collection: string, id: string): number {
+    if (this.uid === null) return 0;
+    const shared = this.sameAccountWriter(this.uid);
+    return Math.max(
+      this.newestClockOf(collection, id),
+      shared?.newestClockOf(collection, id) ?? 0,
+    );
+  }
+
+  /**
    * R9-38 — queue `data` for the session's account or, with no session, for
    * the owner of the local store (see `queueWrite`). The owner is read once
    * per process, unless a `start()` tells it; while a write waits for that
