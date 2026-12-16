@@ -257,4 +257,4 @@ de `resolveConflict` con el oyente caído); `R9-942`, `settleDenied` después de
   la devolución del SDK llega en dos formas (medido en 30 repeticiones) y las dos se aceptan; 10 de 10 seguidas en
   Windows; el mutante sin LWW sigue muriendo ahí. Mutantes: `_scratch/S232-mut/`.
 - **D8** (autor de `R9-945`, `1b112999`): el tope en la interfaz (ver `BUGS.md`). Sin `maxLength` a propósito.
-- **D9** (revisor independiente de D7 y D8): armado al cierre de la 232 (`_scratch/S232-duet/D9/`), sin volver.
+- **D9** (revisor independiente de D7 y D8): armado al cierre de la 232 (`_scratch/S232-duet/D9/`), para cargar en la 233 con D10 (lector de los docs).
