@@ -1299,4 +1299,67 @@ describe('R9-951 (S234) — el relevo al reves: el saber en el motor viejo, la e
     await settle(30);
     expect(enCola(nuevo)).toEqual([{id: 'doc', borrada: true, t: r.FUT + 1}]);
   });
+
+  // HUECO S234-verif — MEDIDO con el arreglo puesto (1f4ac32e), verde: fija
+  // lo de hoy, no lo deseado. Si se arregla, darlas vuelta.
+  // (A) `restamp` se evalua en la cadena de `enqueue`, una vez leido el
+  // dueno: un viejo DESMONTADO entre la llamada y esa lectura ya no esta en
+  // `mountedEngines` (y `stop()` le borro el `uid`), y la lapida sale con la
+  // hora de ahora: lo de R9-951 otra vez. La ventana es la lectura del dueno
+  // (o los turnos de la cadena delante); aqui, el `dispose` en el mismo tick.
+  it('HUECO S234-verif (A): el viejo desmontado entre el borrado en el nuevo sin sesion y la lectura del dueno: la lapida sale con la hora de ahora y el doc vuelve', async () => {
+    const uid = 'u-r9951-hueco-a';
+    const r = await viejoSolo(uid);
+    otro(uid, 'doc', copia('Nfut', r.FUT));
+    await settle(30);
+    r.viejo.__setOnlineForTests(false);
+    await r.viejo.intend('test', 'doc', true);
+    const nuevo = motor(r.adapter);
+    r.localStore.delete('doc');
+    nuevo.queueDelete('test', 'doc');
+    r.viejo.dispose();
+    await settle(30);
+    const cola = enCola(nuevo);
+    expect(cola).toEqual([{id: 'doc', borrada: true, t: expect.any(Number)}]);
+    expect(cola[0].t).toBeLessThan(r.FUT);
+    await arrancarYSubir(nuevo, uid);
+    expect(ver(coll(uid).__cloud('doc'))).toBe('Nfut');
+    expect(ver(r.localStore.get('doc'))).toBe('Nfut');
+    expect(enCola(nuevo)).toEqual([]);
+    expect(sets(uid)).toEqual({ok: 0, vieja: 0});
+    expect(nuevo.getState()).toMatchObject({droppedWrites: 0, lastError: null});
+  });
+
+  // (B) `batchEntity` (la lapida de lote: `queueWrites`/`queueRestored` con
+  // `deleted`) no tiene el `restamp`: la fila e de D11-F3 al reves. Con el
+  // reloj de la fila en `data` (lo que pasa `pushNotesFold`) va bien; con
+  // `data: {}` (los ids viejos del pliegue en `BackupService`, ~l. 1360) sale
+  // con la hora de ahora y el doc vuelve.
+  it('HUECO S234-verif (B): la lapida de lote sin reloj en el nuevo sin sesion sale con la hora de ahora y el doc vuelve; con el reloj de la fila, un paso por delante', async () => {
+    const uid = 'u-r9951-hueco-b';
+    const r = await viejoSolo(uid);
+    otro(uid, 'doc', copia('Nfut', r.FUT));
+    otro(uid, 'doc2', copia('Mfut', r.FUT));
+    await settle(30);
+    r.viejo.__setOnlineForTests(false);
+    await r.viejo.intend('test', 'doc', true);
+    await r.viejo.intend('test', 'doc2', true);
+    const nuevo = motor(r.adapter);
+    r.localStore.delete('doc');
+    r.localStore.delete('doc2');
+    nuevo.queueWrites([
+      {collection: 'test', id: 'doc', data: {}, deleted: true},
+      {collection: 'test', id: 'doc2', data: {updatedAt: r.FUT}, deleted: true},
+    ]);
+    await settle(30);
+    const cola = enCola(nuevo);
+    expect(cola).toHaveLength(2);
+    expect(cola.find(q => q.id === 'doc')?.t).toBeLessThan(r.FUT);
+    expect(cola.find(q => q.id === 'doc2')?.t).toBe(r.FUT + 1);
+    await arrancarYSubir(nuevo, uid);
+    expect(ver(coll(uid).__cloud('doc'))).toBe('Nfut');
+    expect(ver(r.localStore.get('doc'))).toBe('Nfut');
+    expect(ver(coll(uid).__cloud('doc2'))).toBe('LAPIDA(Mfut)');
+    expect(r.localStore.has('doc2')).toBe(false);
+  });
 });
