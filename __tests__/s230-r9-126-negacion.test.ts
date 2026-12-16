@@ -2515,3 +2515,526 @@ describe('huecos E2 (pieza 3) — la marca de una negada es de SU payload', () =
     },
   );
 });
+
+/** Tope de vueltas: desde la lectura numero `tope + 1` de `id`, el `get()`
+ *  no vuelve hasta `soltar()` (ver `topeDeSets`; una lectura lleva un
+ *  plazo, y sin soltarla su reloj seguiria vivo al terminar la fila). */
+function topeDeLecturas(id: string, tope: number): {soltar: () => void} {
+  let n = 0;
+  let soltar!: () => void;
+  const retenida = new Promise<void>(res => (soltar = res));
+  mockGetGate = (_p, docId) =>
+    docId === id && ++n > tope ? retenida : undefined;
+  return {soltar};
+}
+
+/** Las lecturas de `id` quedan EN CAMINO hasta `abrir()`. */
+function lecturaEnCamino(id: string): {abrir: () => void} {
+  let abrir!: () => void;
+  const puerta = new Promise<void>(res => (abrir = res));
+  mockGetGate = (_p, docId) => (docId === id ? puerta : undefined);
+  return {abrir};
+}
+
+/** Corre `fn` con el reloj `ms` adelante (las esperas de la cola, pasadas). */
+async function conElReloj<T>(ms: number, fn: () => Promise<T>): Promise<T> {
+  const spy = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + ms);
+  try {
+    return await fn();
+  } finally {
+    spy.mockRestore();
+  }
+}
+
+/** Los `set()` PEDIDOS de `id` (salgan o no detras de una lectura). */
+const pedidos = (uid: string, id: string): number =>
+  coll(uid).doc(id).set.mock.calls.length;
+
+/** Los relojes propios (`own`) que lleva la entrada de `id`, desde `T`. */
+const ownDe = (engine: SyncEngine, id: string, T: number): number[] | null => {
+  const q = engine.__getQueueForTests().find(e => e.id === id);
+  return q ? (q.own ?? []).map(t => Math.round((t - T) / 1000)) : null;
+};
+
+describe('huecos E2 (pieza 4) — la lectura puntual de una negada', () => {
+  it('5a: UNA sola lectura por payload: cuando vuelve sin explicar nada, el flush que pide SUBE la entrada (no la vuelve a leer)', async () => {
+    const r = await telefonoConC0('u-h5a');
+    mockDenyOther = (_p, id) => id === 'doc';
+    // Sin el «ya leida», cada lectura que vuelve pide un flush que lee otra
+    // vez, sin fin y sin que la entrada vuelva a subir.
+    const tope = topeDeLecturas('doc', 3);
+    try {
+      editar(r.engine, r, 'doc', copia('W', r.T + 60_000));
+      await settle(30);
+      await reintentar(r.engine, 1);
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+        cola: [{id: 'doc', v: 'W', attempts: 2, espera: true}],
+        sets: ['doc@60:negada-otra', 'doc@60:negada-otra'],
+        lecturas: 1,
+      });
+      await reintentar(r.engine, 2);
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+        cola: [{id: 'doc', v: 'W', attempts: 4, espera: true}],
+        lecturas: 1,
+      });
+    } finally {
+      r.engine.stop();
+      tope.soltar();
+      await settle();
+    }
+  });
+
+  it('5b: un payload NUEVO negado tiene SU lectura: no hereda la «ya gastada» del anterior', async () => {
+    const uid = 'u-h5b';
+    const T = Date.now() - 5 * MIN;
+    const tel = await telefono(uid, T);
+    const g = enVuelo('doc');
+    editar(tel.engine, tel, 'doc', copia('W', T + 60_000));
+    await settle();
+    // El listener murio: solo una lectura puede traer N.
+    coll(uid).__kill(new Error('unavailable'));
+    otro(uid, 'doc', copia('N', T + 120_000));
+    await settle();
+    g.soltar();
+    await settle(30);
+    // La lectura de W falla: gastada.
+    mockGetShouldFail = true;
+    await reintentar(tel.engine, 1);
+    mockGetShouldFail = false;
+    expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+      cola: [{id: 'doc', v: 'W', attempts: 2, espera: true}],
+      lecturas: 1,
+    });
+    // La re-edito: W2 es otro payload, y la nube tambien lo niega.
+    editar(tel.engine, tel, 'doc', copia('W2', T + 80_000));
+    await settle(30);
+    expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+      cola: [{id: 'doc', v: 'W2', attempts: 1, espera: true}],
+      sets: [
+        'doc@60:negada-vieja',
+        'doc@60:negada-vieja',
+        'doc@80:negada-vieja',
+      ],
+      lecturas: 1,
+    });
+    await reintentar(tel.engine, 1);
+    const esperado = {
+      local: 'N',
+      nube: 'N',
+      cola: [],
+      conflictos: [],
+      droppedWrites: 0,
+      lecturas: 2,
+    };
+    expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject(esperado);
+    await reintentar(tel.engine, 7);
+    expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject(esperado);
+    expect(sets(uid)).toEqual({ok: 0, vieja: 3, otra: 0});
+    tel.engine.stop();
+  });
+
+  it('5c: la lectura es de la negada y de nadie mas: la re-edicion que la reemplazo (nunca negada) sube sin lectura', async () => {
+    const r = await telefonoConC0('u-h5c');
+    negarElPrimero('doc');
+    editar(r.engine, r, 'doc', copia('W', r.T + 60_000));
+    await settle(30);
+    r.engine.__setOnlineForTests(false);
+    editar(r.engine, r, 'doc', copia('W2', r.T + 90_000));
+    await settle();
+    r.engine.__setOnlineForTests(true);
+    await settle(30);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'W2',
+      nube: 'W2',
+      cola: [],
+      sets: ['doc@60:negada-otra', 'doc@90:ok'],
+      lecturas: 0,
+    });
+    r.engine.stop();
+  });
+
+  it('5d: con la lectura de W en camino, la re-edicion W2 NO la espera (su `set()` se pide ya), y la copia que la lectura trae no se usa para W2: W2 se niega, y tiene su propia lectura', async () => {
+    const r = await wYNBajoElPiso('u-h5d');
+    const lectura = lecturaEnCamino('doc');
+    await conElReloj(HOUR, async () => {
+      await r.engine.__flushForTests();
+      await settle();
+    });
+    // CONTROL: la lectura de W, en camino; W no volvio a subir.
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      cola: [{id: 'doc', v: 'W', attempts: 1}],
+      lecturas: 1,
+    });
+    expect(pedidos(r.uid, 'doc')).toBe(1);
+    // Mas vieja que N todavia (a 5 min: fuera de la ventana).
+    editar(r.engine, r, 'doc', copia('W2', r.T - 15 * MIN));
+    await settle();
+    expect(pedidos(r.uid, 'doc')).toBe(2);
+    lectura.abrir();
+    await settle(30);
+    // La lectura de W volvio con N, pero la que espera es W2: nada se hace
+    // con esa copia. El `set()` de W2 (salio detras de la lectura, R9-177)
+    // se niega, y cuenta.
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'W2',
+      nube: 'N',
+      cola: [{id: 'doc', v: 'W2', attempts: 1, espera: true}],
+      aplicados: [],
+      sets: ['doc@-1200:negada-vieja', 'doc@-900:negada-vieja'],
+      lecturas: 1,
+    });
+    await reintentar(r.engine, 1);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'N',
+      nube: 'N',
+      cola: [],
+      droppedWrites: 0,
+      aplicados: ['N'],
+      lecturas: 2,
+    });
+    r.engine.stop();
+  });
+
+  it('5f: la lectura trae una copia del otro MAS VIEJA que la negada (a 10 s): no explica nada y no se hace nada con ella (ni conflicto); la entrada sigue por R9-33', async () => {
+    const uid = 'u-h5f';
+    const T = Date.now() - 5 * MIN;
+    const tel = await telefono(uid, T);
+    // Bajo el piso las dos: el listener no entrega ni C ni el eco de W.
+    otro(uid, 'doc', copia('C', T - 20 * MIN - 10_000));
+    await settle();
+    mockDenyOther = (_p, id) => id === 'doc';
+    editar(tel.engine, tel, 'doc', copia('W', T - 20 * MIN));
+    await settle(30);
+    await reintentar(tel.engine, 1);
+    expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+      local: 'W',
+      nube: 'C',
+      cola: [{id: 'doc', v: 'W', attempts: 2, espera: true}],
+      conflictos: [],
+      aplicados: [],
+      lecturas: 1,
+    });
+    tel.engine.stop();
+  });
+
+  it('5g: la copia que trae la lectura pasa por la cadena de la coleccion (R9-175): espera a la tanda que esta a medio aplicar', async () => {
+    const uid = 'u-h5g';
+    const T = Date.now() - 5 * MIN;
+    let puerta: Promise<void> | null = null;
+    let abrir!: () => void;
+    const f0 = makeAdapter({getMaterialFields: () => ['value']});
+    const upsert = f0.adapter.applyRemoteUpsert.bind(f0.adapter);
+    f0.adapter.applyRemoteUpsert = async (id, data) => {
+      if (puerta && id === 'otro-doc') await puerta;
+      return upsert(id, data);
+    };
+    const tel = await telefono(uid, T, f0);
+    const g = enVuelo('doc');
+    editar(tel.engine, tel, 'doc', copia('W', T - 20 * MIN));
+    await settle();
+    otro(uid, 'doc', copia('N', T - 10 * MIN));
+    await settle();
+    g.soltar();
+    await settle(30);
+    // Una tanda del listener (otro doc), a medio aplicar.
+    puerta = new Promise<void>(res => (abrir = res));
+    otro(uid, 'otro-doc', copia('Z', T + 60_000));
+    await settle();
+    await conElReloj(HOUR, async () => {
+      await tel.engine.__flushForTests();
+      await settle(30);
+      // La lectura ya volvio, y su copia espera su turno.
+      expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+        local: 'W',
+        cola: [{id: 'doc', v: 'W', attempts: 1}],
+        aplicados: [],
+        lecturas: 1,
+      });
+      abrir();
+      puerta = null;
+      await settle(30);
+    });
+    expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+      local: 'N',
+      nube: 'N',
+      cola: [],
+      droppedWrites: 0,
+      aplicados: ['Z', 'N'],
+      lecturas: 1,
+    });
+    tel.engine.stop();
+  });
+
+  /** Mi W1 (bajo el piso) ya subio; el otro escribe N despues, tambien bajo
+   *  el piso; y mi respaldo W, mas viejo que N, se niega: la entrada lleva
+   *  el reloj de W1 en `own`. */
+  async function respaldoNegadoConOwn(uid: string) {
+    const T = Date.now() - 5 * MIN;
+    const tel = await telefono(uid, T);
+    editar(tel.engine, tel, 'doc', copia('W1', T - 25 * MIN));
+    await settle(30);
+    expect(ver(coll(uid).__cloud('doc'))).toBe('W1');
+    otro(uid, 'doc', copia('N', T - 10 * MIN));
+    await settle();
+    editar(tel.engine, tel, 'doc', copia('W', T - 20 * MIN));
+    await settle(30);
+    expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+      local: 'W',
+      nube: 'N',
+      cola: [{id: 'doc', v: 'W', attempts: 1, espera: true}],
+      entregas: [],
+      lecturas: 0,
+    });
+    expect(ownDe(tel.engine, 'doc', T)).toEqual([-1500]);
+    return {...tel, T, uid};
+  }
+
+  it('5h: la lectura vuelve en la sesion SIGUIENTE (la misma cuenta): no toca nada de esa sesion; la entrada conserva sus relojes propios', async () => {
+    const r = await respaldoNegadoConOwn('u-h5h');
+    const lectura = lecturaEnCamino('doc');
+    await conElReloj(HOUR, async () => {
+      await r.engine.__flushForTests();
+      await settle();
+    });
+    expect(foto(r.engine, r, r.uid, 'doc', r.T).lecturas).toBe(1);
+    r.engine.stop();
+    await settle();
+    await r.engine.start(r.uid);
+    await settle(30);
+    lectura.abrir();
+    mockGetGate = null;
+    await settle(30);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'W',
+      cola: [{id: 'doc', v: 'W', attempts: 1}],
+      aplicados: [],
+      lecturas: 1,
+    });
+    expect(ownDe(r.engine, 'doc', r.T)).toEqual([-1500]);
+    r.engine.stop();
+  });
+
+  it('5i: la copia del otro que trae la lectura cuenta como LLEGADA (`noteArrived`): mis relojes de antes se retiran, y mi edicion siguiente no los lleva', async () => {
+    const r = await respaldoNegadoConOwn('u-h5i');
+    await reintentar(r.engine, 1);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'N',
+      nube: 'N',
+      cola: [],
+      aplicados: ['N'],
+      lecturas: 1,
+    });
+    r.engine.__setOnlineForTests(false);
+    editar(r.engine, r, 'doc', copia('W3', r.T + 60_000));
+    await settle();
+    expect(ownDe(r.engine, 'doc', r.T)).toEqual([]);
+    r.engine.stop();
+  });
+
+  it('5j: la lectura de la sesion ANTERIOR, al volver, no pide ningun flush en esta: la entrada no sube por ella', async () => {
+    const r = await wYNBajoElPiso('u-h5j');
+    const lectura = lecturaEnCamino('doc');
+    await conElReloj(HOUR, async () => {
+      await r.engine.__flushForTests();
+      await settle();
+    });
+    expect(foto(r.engine, r, r.uid, 'doc', r.T).lecturas).toBe(1);
+    r.engine.stop();
+    await settle();
+    await r.engine.start(r.uid);
+    await settle(30);
+    expect(sets(r.uid)).toEqual({ok: 0, vieja: 1, otra: 0});
+    // Con la espera de la entrada ya pasada: un flush la subiria.
+    await conElReloj(2 * HOUR, async () => {
+      lectura.abrir();
+      mockGetGate = null;
+      await settle(30);
+      expect(sets(r.uid)).toEqual({ok: 0, vieja: 1, otra: 0});
+      expect(pedidos(r.uid, 'doc')).toBe(1);
+    });
+    r.engine.stop();
+  });
+});
+
+describe('huecos E2 (pieza 3) — la marca de una negada no sobrevive a lo que la cierra', () => {
+  it.each([
+    ['la misma cuenta vuelve', false],
+    ['con otra cuenta en el medio', true],
+  ] as const)(
+    '3 (%s): `stop()` se lleva la marca con su lectura gastada: en la sesion siguiente la negada vuelve a tener SU lectura, que trae N',
+    async (_caso, conOtra) => {
+      const r = await wYNBajoElPiso(`u-h3-${conOtra}`);
+      mockGetShouldFail = true;
+      await reintentar(r.engine, 1);
+      mockGetShouldFail = false;
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+        cola: [{id: 'doc', v: 'W', attempts: 2, espera: true}],
+        lecturas: 1,
+      });
+      r.engine.stop();
+      await settle();
+      if (conOtra) {
+        await AsyncStorage.setItem('@sync_first_push_done:u-h3-otra', '2');
+        await r.engine.start('u-h3-otra');
+        await settle();
+        r.engine.stop();
+        await settle();
+      }
+      await r.engine.start(r.uid);
+      await settle(30);
+      // Negada otra vez (la marca es nueva), y a su primer reintento, leida.
+      await reintentar(r.engine, 2);
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+        local: 'N',
+        nube: 'N',
+        cola: [],
+        droppedWrites: 0,
+        aplicados: ['N'],
+        lecturas: 2,
+      });
+      expect(sets(r.uid)).toEqual({ok: 0, vieja: 3, otra: 0});
+      r.engine.stop();
+    },
+  );
+
+  it('10a: la nube TOMA la entrada: su marca se va; el mismo respaldo encolado otra vez (el mismo reloj) y negado tiene su lectura', async () => {
+    const r = await telefonoConC0('u-h10a');
+    let negar = true;
+    mockDenyOther = (_p, id) => id === 'doc' && negar;
+    editar(r.engine, r, 'doc', copia('W', r.T + 60_000));
+    await settle(30);
+    await reintentar(r.engine, 1);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      cola: [{id: 'doc', v: 'W', attempts: 2}],
+      lecturas: 1,
+    });
+    negar = false;
+    await reintentar(r.engine, 1);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      nube: 'W',
+      cola: [],
+      lecturas: 1,
+    });
+    negar = true;
+    editar(r.engine, r, 'doc', copia('W', r.T + 60_000));
+    await settle(30);
+    // Negada sin leer antes (la marca de la otra vez no esta)...
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      cola: [{id: 'doc', v: 'W', attempts: 1, espera: true}],
+      lecturas: 1,
+    });
+    // ... y leida a su primer reintento.
+    await reintentar(r.engine, 1);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      cola: [{id: 'doc', v: 'W', attempts: 2, espera: true}],
+      lecturas: 2,
+    });
+    expect(sets(r.uid)).toEqual({ok: 1, vieja: 0, otra: 4});
+    r.engine.stop();
+  });
+
+  it('10b: el motor se RINDE (ocho negadas, la lectura fallo): su marca se va; el mismo respaldo encolado otra vez tiene su lectura, que ahora trae N', async () => {
+    const r = await wYNBajoElPiso('u-h10b');
+    mockGetShouldFail = true;
+    await reintentar(r.engine, 7);
+    mockGetShouldFail = false;
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'W',
+      nube: 'N',
+      cola: [],
+      droppedWrites: 1,
+      lecturas: 1,
+    });
+    editar(r.engine, r, 'doc', copia('W', r.T - 20 * MIN));
+    await settle(30);
+    await reintentar(r.engine, 1);
+    const esperado = {
+      local: 'N',
+      nube: 'N',
+      cola: [],
+      droppedWrites: 1,
+      aplicados: ['N'],
+      lecturas: 2,
+    };
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
+    await reintentar(r.engine, 7);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
+    expect(sets(r.uid)).toEqual({ok: 0, vieja: 9, otra: 0});
+    r.engine.stop();
+  });
+
+  it('10c: la negacion se EXPLICA (la lectura trae la lapida del otro): su marca se va; el mismo respaldo encolado otra vez y negado tiene su lectura, y vuelve a salir sin aviso', async () => {
+    const r = await telefonoConC0('u-h10c');
+    const g = enVuelo('doc');
+    editar(r.engine, r, 'doc', copia('W', r.T + 60_000));
+    await settle();
+    // El listener murio: solo una lectura puede traer el borrado del otro.
+    coll(r.uid).__kill(new Error('unavailable'));
+    otro(r.uid, 'doc', lapida('C0', r.T + 120_000));
+    await settle();
+    g.soltar();
+    await settle(30);
+    await reintentar(r.engine, 1);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: null,
+      nube: 'LAPIDA(C0)',
+      cola: [],
+      droppedWrites: 0,
+      lecturas: 1,
+    });
+    editar(r.engine, r, 'doc', copia('W', r.T + 60_000));
+    await settle(30);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'W',
+      cola: [{id: 'doc', v: 'W', attempts: 1, espera: true}],
+      lecturas: 1,
+    });
+    await reintentar(r.engine, 1);
+    const esperado = {
+      local: null,
+      nube: 'LAPIDA(C0)',
+      cola: [],
+      droppedWrites: 0,
+      lecturas: 2,
+    };
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
+    await reintentar(r.engine, 7);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
+    expect(sets(r.uid)).toEqual({ok: 0, vieja: 2, otra: 0});
+    r.engine.stop();
+  });
+
+  it('10d: una re-edicion REEMPLAZA a la negada y llega una copia del doc: la marca de la negada se va; el mismo respaldo encolado otra vez y negado tiene su lectura', async () => {
+    const r = await telefonoConC0('u-h10d');
+    mockDenyOther = (_p, id) => id === 'doc';
+    editar(r.engine, r, 'doc', copia('W', r.T + 60_000));
+    await settle(30);
+    await reintentar(r.engine, 1);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      cola: [{id: 'doc', v: 'W', attempts: 2}],
+      lecturas: 1,
+    });
+    r.engine.__setOnlineForTests(false);
+    editar(r.engine, r, 'doc', copia('W2', r.T + 90_000));
+    await settle();
+    // Una copia del otro, vieja (su reloj atrasado): no cambia nada aqui.
+    otro(r.uid, 'doc', copia('C1', r.T - 30_000));
+    await settle(30);
+    editar(r.engine, r, 'doc', copia('W', r.T + 60_000));
+    await settle();
+    r.engine.__setOnlineForTests(true);
+    await settle(30);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'W',
+      cola: [{id: 'doc', v: 'W', attempts: 1, espera: true}],
+      conflictos: [],
+      lecturas: 1,
+    });
+    await reintentar(r.engine, 1);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      cola: [{id: 'doc', v: 'W', attempts: 2, espera: true}],
+      lecturas: 2,
+    });
+    r.engine.stop();
+  });
+});
