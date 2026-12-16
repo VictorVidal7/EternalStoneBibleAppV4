@@ -549,6 +549,21 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     se cerró solo con una nota de 200 000).
     **Sigue:** la 234 (`_scratch/S234-PROMPT.md`):
     `R9-949` y `R9-951` en el motor, con revisión; y, sin sync (Duet de autor), `R9-953` y `R9-954`.
+45. ~~**La 234: el restore («el respaldo gana igual»), el relevo al revés y los VISTOS de borrado**~~ Hecha en la rama
+    `fix/s234-restore` (sobre `main` `b015a970`; último commit de código `bc77f5fd`; sin mergear; detalle en
+    `detail/S230-reglas-lww.md` §11; 2026-12-16): principal Opus 5.5, agentes Opus (M1 a M4 midieron el restore antes
+    de escribir, autores por número, un verificador por número con revert y mutación) y UN revisor Fable («no
+    bloquea»; su H1, el oyente caído que contaba como «confirmado», arreglado en `df221388`). Duet: D13 (autor de
+    `R9-953`, lector de `R9-954`) y D14 (lector del restore). ✅ `R9-949` (la espera a la nube con plazo de 15 s, el
+    piso por doc, el sello por doc, las lápidas del pliegue con su piso y el aviso), `R9-951` (sin sesión, preguntar
+    a los motores del dueño), `R9-953` (las hojas con tope y scroll), la ronda 4 de `R9-939` (los dos VISTOS de
+    borrado de la 233) y `R9-955` (nuevo, P2: el sello del alta de nota antes del `await intend`). Nuevo ➡️:
+    `R9-956` (el viejo desmontado antes de leer al dueño; con `R9-781`). Jest entero en `7e97e0e1`: 771 suites, 9 829
+    de 9 829 (después, más filas: sin corrida entera registrada); reglas 268, sin cambios. **Nada publicado.**
+    **P1 + P2 = 2** (`R9-126`, `R9-136`); 14 abiertos y 2 sin verificar de 956, todos con etiqueta; «sin etiqueta:
+    0». **Sigue:** el OK de Victor para mergear `fix/s234-restore` (§8); después, **la 235 abre con el AVD**
+    (`detail/PENDIENTES-EN-VIVO.md`, 234): `R9-953` F1 y F2, `R9-954` (Perfetto con el plan de D13), lo de `R9-945`
+    que no se alcanzó y la espera de 15 s de `R9-949` en el aparato (con cuenta: decidir con Victor cuál).
 
 Lo de abajo es el registro de antes.
 
@@ -1018,6 +1033,21 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Decidido por Victor en la 234** (en el chat de la 234, 2026-12-16; AskUserQuestion). Manda sobre `BUGS.md`.
+  Detalle: `detail/S230-reglas-lww.md` §11.
+  1. **Lo que entra en la sesión:** los tres VISTOS de sync de la 233 (D12-F2, el empate «borrado anunciado ANTES de
+     mi edición», el sello antes del `await intend`), además de `R9-949` y `R9-951`.
+  2. **Un revisor Fable al final**, con el cupo confirmado.
+  3. **`R9-949`, el caso que nada del teléfono conoce:** «esperar a la nube + aviso». Antes de restaurar con cuenta,
+     «Conectando con tu cuenta…» hasta el primer snapshot del servidor (plazo 15 s, 0 lecturas); si vence o no hay
+     sesión, restaura igual y avisa en el diálogo de reiniciar.
+  4. **Lo en vivo del AVD** (`R9-953`, F1 y F2 de la revisión de D13, lo pendiente de `R9-945`, `R9-954`): a la 235.
+  - **Decidido por el principal**, por la delegación técnica de sync (con su porqué, §11 del doc de la 230): el piso
+    de cada doc = `max(newestKnownClock, la fila local que el import reemplaza)`; el sello por doc
+    `max(reloj del restore, piso + 1)`, sin correr la escalera; un piso insano no se usa; la espera mira solo las
+    colecciones que el restore encola y no confirma con un oyente caído ni sin adaptador. `R9-956`, ➡️ con
+    `R9-781`.
 
 - **Decidido por Victor en la 233** (en el chat de la 233, 2026-12-16). Manda sobre `BUGS.md`. Detalle:
   `detail/S230-reglas-lww.md` §10.
@@ -2402,6 +2432,14 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **De la 234** (ver `detail/S230-reglas-lww.md` §11).
+  - **El OK de merge y push de `fix/s234-restore`** (sobre `main` = `b015a970`). Mergear no publica nada: las reglas
+    siguen en el borrador. El build piso del día de publicar las reglas lleva estos arreglos.
+  - **El aspecto de la hoja de notas del lector en un teléfono bajo** (`R9-953`, F1; anterior al parche): con el
+    teclado, `minHeight: 450` gana al tope y el título y la X salen por arriba. Salidas, que cambian el aspecto:
+    quitar el `minHeight` con el teclado arriba; un mínimo en porcentaje (`'50%'`, nunca pasa el tope); o
+    `min(450, 0,92 × el alto del overlay)`. Primero medirlo en el AVD (la 235).
 
 - **De la 233** (ver `detail/S230-reglas-lww.md` §10).
   - ~~**El OK de merge y push de `fix/s233-sellos`**~~ Dado (2026-12-16; sobre `main` = `d8097c61`). Mergear no publica nada: las reglas

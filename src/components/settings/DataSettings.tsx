@@ -68,6 +68,13 @@ export default function DataSettings() {
   // cannot be "imported correctly". Kept apart from the visibility (and not
   // cleared on close) so the text does not flip while the dialog goes away.
   const [restartNoticePartial, setRestartNoticePartial] = useState(false);
+  // R9-949 (S234) — the import waits for the account's cloud before it
+  // writes (see `RESTORE_SERVER_WAIT_MS` in BackupService): said on the row.
+  const [importAwaitingCloud, setImportAwaitingCloud] = useState(false);
+  // R9-949 — the restore went to the account without the cloud confirming
+  // what it holds: the notice says so (kept apart like the partial flag).
+  const [restartNoticeUnconfirmed, setRestartNoticeUnconfirmed] =
+    useState(false);
   const pendingImportUriRef = useRef<string | null>(null);
 
   function handleResetData() {
@@ -144,7 +151,10 @@ export default function DataSettings() {
     try {
       const raw = await readBackupFileFromUri(uri);
       const payload = parseBackupPayload(raw);
-      const result = await importBackup(payload);
+      const result = await importBackup(payload, {
+        onPhase: phase => setImportAwaitingCloud(phase === 'awaitingCloud'),
+      });
+      setImportAwaitingCloud(false);
       // `importBackup` RESOLVES (never rejects) for the two honest-partial-
       // failure cases: a corrupted-but-structurally-valid section where
       // every row failed validation (left untouched rather than wiped), and
@@ -177,6 +187,7 @@ export default function DataSettings() {
       // Shown for a partial import too: whatever DID land is subject to the
       // same stale-screen problem. Its words differ (R9-557).
       setRestartNoticePartial(partial);
+      setRestartNoticeUnconfirmed(result.cloudUnconfirmed === true);
       setRestartNoticeVisible(true);
     } catch (error) {
       logger.error('Backup import failed', error as Error, {
@@ -185,6 +196,7 @@ export default function DataSettings() {
       });
       toast.error(t.settings.importError);
     } finally {
+      setImportAwaitingCloud(false);
       setIsImporting(false);
     }
   }
@@ -232,7 +244,11 @@ export default function DataSettings() {
         <View style={styles.actionRow}>
           <View style={styles.rowInfo}>
             <Text style={[styles.actionLabel, {color: colors.primary}]}>
-              {isImporting ? t.settings.importing : t.settings.importBackup}
+              {importAwaitingCloud
+                ? t.settings.importAwaitingCloud
+                : isImporting
+                  ? t.settings.importing
+                  : t.settings.importBackup}
             </Text>
             <Text style={[styles.description, {color: colors.textSecondary}]}>
               {t.settings.importBackupDescription}
@@ -367,9 +383,12 @@ export default function DataSettings() {
             : t.settings.importRestartTitle
         }
         message={
-          restartNoticePartial
+          (restartNoticePartial
             ? t.settings.importRestartPartialMessage
-            : t.settings.importRestartMessage
+            : t.settings.importRestartMessage) +
+          (restartNoticeUnconfirmed
+            ? `\n\n${t.settings.importCloudUnconfirmed}`
+            : '')
         }
         confirmLabel={t.settings.importRestartCta}
         onConfirm={() => setRestartNoticeVisible(false)}

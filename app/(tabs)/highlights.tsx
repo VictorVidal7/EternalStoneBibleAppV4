@@ -719,6 +719,11 @@ export default function HighlightsScreen() {
             <Text style={[styles.modalLabel, {color: colors.textSecondary}]}>
               {t.notes.note}
             </Text>
+            {/* R9-953 — the card has a height cap (`modalCard.maxHeight`) and
+                only the note field gives way under it (`noteInput` shrinks,
+                and the multiline field scrolls its text): the title above
+                and the categories, the cap notice, «Cancelar» and «Guardar»
+                below stay on screen with the keyboard and with any note. */}
             <TextInput
               value={noteDraft}
               onChangeText={setNoteDraft}
@@ -734,19 +739,6 @@ export default function HighlightsScreen() {
                 },
               ]}
             />
-            {draftCapNotice ? (
-              <Text
-                style={[
-                  styles.capNotice,
-                  {
-                    color:
-                      draftCap === 'over' ? colors.error : colors.textSecondary,
-                  },
-                ]}
-                accessibilityLiveRegion="polite">
-                {draftCapNotice}
-              </Text>
-            ) : null}
 
             <Text style={[styles.modalLabel, {color: colors.textSecondary}]}>
               {t.highlights.category}
@@ -782,6 +774,22 @@ export default function HighlightsScreen() {
                 );
               })}
             </View>
+
+            {/* Next to «Guardar» (R9-953): the notice says why it is held,
+                and nothing between them grows. */}
+            {draftCapNotice ? (
+              <Text
+                style={[
+                  styles.capNotice,
+                  {
+                    color:
+                      draftCap === 'over' ? colors.error : colors.textSecondary,
+                  },
+                ]}
+                accessibilityLiveRegion="polite">
+                {draftCapNotice}
+              </Text>
+            ) : null}
 
             <View style={styles.modalActions}>
               <TouchableOpacity
@@ -1010,6 +1018,10 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     padding: 24,
     paddingBottom: 36,
+    // R9-953 — a cap, so a long note cannot push the title and the actions
+    // off the screen. A percentage of the overlay, which the
+    // KeyboardAvoidingView shortens while the keyboard is up.
+    maxHeight: '92%',
   },
   modalTitle: {fontSize: 18, fontWeight: '700'},
   modalVerse: {fontSize: 14, fontStyle: 'italic', marginTop: 6},
@@ -1026,6 +1038,9 @@ const styles = StyleSheet.create({
   },
   noteInput: {
     minHeight: 70,
+    // R9-953 — grows with a short note, as before; gives way under the
+    // card's cap with a long one (the field then scrolls its text).
+    flexShrink: 1,
     borderRadius: 12,
     borderWidth: 1,
     padding: 12,

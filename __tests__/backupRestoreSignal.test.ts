@@ -62,6 +62,8 @@ jest.mock('../src/lib/achievements/AchievementService', () => {
 let mockEngine: {
   queueAccount: () => Promise<string | null>;
   holdRemoteChanges: () => Promise<() => void>;
+  awaitServerCaughtUp: () => Promise<boolean>;
+  newestKnownClock: () => number;
   queueRestored: () => Promise<{
     withdraw: () => Promise<void>;
     release: () => void;
@@ -209,6 +211,9 @@ it('R9-278: si algo lanza despues de escribir, el aviso de fin llega igual', asy
     queueAccount: async () => 'ana',
     // R9-669 — el motor no aplica nada de la nube mientras el import escribe.
     holdRemoteChanges: async () => () => {},
+    // R9-949 (S234) — la nube ya contesto, y el motor no sabe nada mas nuevo.
+    awaitServerCaughtUp: async () => true,
+    newestKnownClock: () => 0,
     // R9-668 — el motor encola antes del commit; lo que puede lanzar después
     // de escribir es soltar lo encolado.
     queueRestored: async () => ({

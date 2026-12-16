@@ -114,6 +114,8 @@ const CONFLICT_WINDOW_MS = 30000;
  * device made offline and pushed later than this.)
  */
 const MARK_FIRST_MS = 10 * 60_000;
+/** R9-949 (S234) — how often `awaitServerCaughtUp` looks again. */
+const SERVER_WAIT_POLL_MS = 100;
 
 /**
  * Sprint 49 — hard cap on how many resolved-conflict docs
@@ -1806,8 +1808,11 @@ export class SyncEngine {
    * LWW in the rules the server denied it and the old doc came back.
    *
    * A copy that travels with its clock (every other entry: the restore, the
-   * bulk push) keeps it (`writeEntity`): re-stamped, an old backup would win
-   * over the newer copy of the cloud (R9-126).
+   * bulk push) keeps it (`writeEntity`): the engine never re-stamps one. The
+   * bulk push has to lose to a newer copy of the cloud (R9-126); a restore
+   * for an account comes stamped already, past what this phone knows of the
+   * doc (`BackupService`, R9-949), and its tombstones carry that floor in
+   * `data`.
    */
   private batchEntity(w: {
     collection: string;
@@ -2169,7 +2174,59 @@ export class SyncEngine {
     // apply, a copy of the other device retires its acked clock
     // (`retireOwn`), and the doc in conflict forgets its own stamps.
     this.noteTombstoneAhead(collection, id, {updatedAt: stamp});
-    this.enqueue(collection, id, tombstoneEntity(lastKnownData, stamp));
+    if (this.uid !== null || writer !== null) {
+      this.enqueue(collection, id, tombstoneEntity(lastKnownData, stamp));
+      return;
+    }
+    // R9-951 (S234) — the hand-over the other way round: no session here,
+    // and this engine keeps the write (no newer engine to forward it to).
+    // The tombstone goes to the owner of the store, and what is known of the
+    // doc may be in an OLDER engine still mounted with that account's
+    // session (R9-761, R9-781: the old tree's, which read the announcement
+    // and applied the copy the user deleted). The owner is known only once
+    // read (`enqueue`): the stamp is raised there, over what the engines of
+    // that account know (`ownerEngines`, `deleteClockOf`: the row their
+    // announcement read too). Stamped with «now», the tombstone was older
+    // than the copy: dropped from the queue when that copy was delivered
+    // again at the start, and the doc the user deleted came back with no
+    // notice. Never an engine of another account. The stamp of the call is
+    // kept unless one of those clocks is not behind it (what this engine
+    // knows of that account is in it already: an announcement or a write
+    // through this engine read the owner before).
+    this.enqueue(
+      collection,
+      id,
+      tombstoneEntity(lastKnownData, stamp),
+      undefined,
+      owner => {
+        const known = Math.max(
+          0,
+          ...this.ownerEngines(owner).map(e =>
+            e.deleteClockOf(collection, id, lastKnownData),
+          ),
+        );
+        const raised = nextUpdatedAt(known, stamp);
+        return raised === stamp ? null : tombstoneEntity(lastKnownData, raised);
+      },
+    );
+  }
+
+  /**
+   * R9-951 (S234) — for a write with no session here, the other engines
+   * mounted now with the session of `owner`, the account the store belongs
+   * to (see `newestKnownClock`, `queueDelete`). None for an owner not known
+   * or held (`HELD_WRITES_ACCOUNT`): an engine of another account is never
+   * asked (its clocks are that account's docs).
+   */
+  private ownerEngines(owner: string | null | undefined): SyncEngine[] {
+    if (typeof owner !== 'string' || owner === HELD_WRITES_ACCOUNT) return [];
+    const engines: SyncEngine[] = [];
+    for (const other of mountedEngines) {
+      if (other !== this && !other.disposed && other.uid === owner) {
+        engines.push(other);
+      }
+    }
+    return engines;
   }
 
   /** R9-938 (S233) — the clock a delete made now is stamped over (see
@@ -2282,15 +2339,33 @@ export class SyncEngine {
    * (`tombstonesAhead`), which `newestClockOf` does not hold.
    * Also the newer engine that writes the queue, with this session (R9-782,
    * as `resolveConflict`): an edit made through this one goes to its queue.
-   * With no session, 0: the stamp of before, over the row (no conflict waits
-   * and no copy of the other device is applied without one).
+   * With no session, what this engine holds does not count: the stamp of
+   * before, over the row (no conflict waits and no copy of the other device
+   * is applied without one). R9-951 (S234) — but what the other engines
+   * mounted with the session of the store's owner know does
+   * (`ownerEngines`): in a hand-over (R9-781) the new tree's engine is the
+   * instance before its start, and the old tree's holds the doc's copies,
+   * its conflict and its tombstones ahead; the edit made here is queued for
+   * that account. Only once this engine knows the owner (any write or
+   * announcement through it reads it, `loadStoreOwner`); 0 until then.
    *
-   * NOT for a copy that travels with its clock (a restore, the bulk push,
+   * NOT for the stamp of a copy that travels with its clock (the bulk push,
    * a write parked for another account): `queueWrite` and the rest never
-   * ask it; the caller passes the clock it stamped.
+   * ask it; the caller passes the clock it stamped. A restore for an account
+   * reads it as a floor, to stamp each restored doc past it (R9-949).
    */
   newestKnownClock(collection: string, id: string): number {
-    if (this.uid === null) return 0;
+    if (this.uid === null) {
+      let known = 0;
+      for (const other of this.ownerEngines(this.storeOwner)) {
+        known = Math.max(
+          known,
+          other.newestClockOf(collection, id),
+          other.tombstoneAheadOf(collection, id),
+        );
+      }
+      return known;
+    }
     const shared = this.sameAccountWriter(this.uid);
     let ahead = this.tombstoneAheadOf(collection, id);
     // The tombstones ahead an engine of this account still mounted was
@@ -2351,12 +2426,16 @@ export class SyncEngine {
    * out (it joined after the listener then, and the copy it was made on top
    * of, delivered again, was decided without it), the entry that now joins
    * first had no `over`.
+   * R9-951 (S234) — `restamp`: for a write with no session, called once its
+   * owner is known, with that owner; what it returns is queued instead of
+   * `data` (null: `data` as it is). See `queueDelete`.
    */
   private enqueue(
     collection: string,
     id: string,
     data: SyncEntity<object>,
     madeOver?: number,
+    restamp?: (owner: string) => SyncEntity<object> | null,
   ) {
     // R9-761 — see `forwardWrites`.
     if (!this.forwardWrites([[collection, id, data]])) return;
@@ -2463,7 +2542,7 @@ export class SyncEngine {
             owner,
             collection,
             id,
-            data,
+            (uid === null ? restamp?.(owner) : null) ?? data,
             queuedAt,
             madeOver,
             this.flushSession !== session ? overNow : undefined,
@@ -2970,6 +3049,50 @@ export class SyncEngine {
   }
 
   /**
+   * R9-949 (S234) — whether the cloud has told this phone what it holds of
+   * `collections`, waiting for it up to `timeoutMs`. A backup restored for
+   * the account is stamped past what this phone knows of each doc (see
+   * `newestKnownClock`), so the restore wins over every copy that already
+   * existed. A copy of another device not delivered yet (just signed in, the
+   * app started offline, the listener back in the cache) is known to nobody
+   * here: stamped below it, the restore lost that doc in silence, on both
+   * rule sets (S234 M4).
+   *
+   * `true` once there is a session and the listener of each collection
+   * asked for applied the server's snapshot. Not the queue's test
+   * (`awaitsServer`), which lets a collection with no adapter, or whose
+   * listener failed, go up at once: for the restore those heard nothing from
+   * the cloud (S234, the sync reviewer, measured: with the listener failed
+   * the restore went on with no notice and lost the doc). `false` with no
+   * session, at once when a listener asked for is down (it never delivers
+   * again this session), when the session ends or changes meanwhile
+   * (`stop()`), or once `timeoutMs` passed. No read of the cloud and nothing done to the
+   * listener: it waits for what the listener delivers anyway. Polled, so it
+   * holds no hook in the listener; counted in polls, not by `Date.now()`, so
+   * a clock that stands still or goes back cannot keep it waiting.
+   */
+  async awaitServerCaughtUp(
+    collections: readonly string[],
+    timeoutMs: number,
+  ): Promise<boolean> {
+    const uid = this.uid;
+    if (uid === null) return false;
+    const polls = Math.max(0, Math.ceil(timeoutMs / SERVER_WAIT_POLL_MS));
+    for (let i = 0; ; i++) {
+      if (this.uid !== uid) return false;
+      const syncs = collections.map(c =>
+        this.adapters.has(c) ? this.serverSync.get(c) : undefined,
+      );
+      if (syncs.some(sync => sync?.down === true)) return false;
+      if (syncs.every(sync => sync?.caughtUp === true)) return true;
+      if (i >= polls) return false;
+      await new Promise<void>(resolve => {
+        setTimeout(resolve, SERVER_WAIT_POLL_MS);
+      });
+    }
+  }
+
+  /**
    * R9-205 — a caller is about to write a row of the local store, and will
    * queue it after (`queueWrite`, `queueDelete`). The row and the queue are
    * two stores with two commits: a process that ended between them left the
@@ -3307,13 +3430,41 @@ export class SyncEngine {
       // one the user did not act on either.
       const deletedOver =
         intent.deleteSeen !== undefined ? intent.deleteSeen : intent.before;
+      // R9-939 (S234) — and over my own writes of the doc the server took
+      // (`recentAcked`, read from disk with the marks) or still queued (one
+      // in flight when the process ended: the server may have taken it, and
+      // its mark never reached disk), as `queueDelete` is
+      // (`newestClockOf`): an edit announced AFTER the
+      // delete, written and sent before the row was removed, carries a
+      // clock the delete's read never saw (the clock of after the
+      // announcement, or one past the copy ahead). The row is gone, so the
+      // delete came last; under that edit (or tied with it) the other
+      // device ignored the tombstone, and with LWW in the rules the server
+      // denied it. Only mine: a copy of the other device stays out (round 3).
+      // Only a clock past the announcement (`at`): one not past it is the row
+      // the delete read, or this delete's own tombstone, acked before the
+      // process ended (a second tombstone with its clock, as before). An
+      // edit stamped in the very millisecond of the announcement still ties
+      // (the family of R9-937).
+      const ownClock = Math.max(
+        0,
+        ...[
+          ...(this.recentAcked.get(
+            `${uid}\u0000${suppressKey(intent.collection, intent.id)}`,
+          ) ?? []),
+          queued ? updatedAtOf(queued.data) : 0,
+        ].filter(clock => clock > intent.at),
+      );
       this.enqueue(
         intent.collection,
         intent.id,
         missing === 'write' && local
           ? writeEntity(local)
           : {
-              updatedAt: nextUpdatedAt(deletedOver, intent.at),
+              updatedAt: nextUpdatedAt(
+                Math.max(deletedOver ?? 0, ownClock),
+                intent.at,
+              ),
               deleted: true,
               deletedAt: intent.at,
             },

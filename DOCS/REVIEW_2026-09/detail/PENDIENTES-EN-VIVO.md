@@ -1104,3 +1104,28 @@ cuenta; receta y evidencia en `_scratch/S233-avd/`). Nada llegó a Firebase: `rk
   sembrada por encima del tope. Las hojas no tienen scroll ni tope de altura: con una nota de más de una pantalla, el
   aviso y los botones quedan fuera (`R9-953`). Y el editor del lector se cerró solo dos veces con una nota de unos
   200 000 caracteres (`R9-954`). Quedan para después de esos arreglos.
+
+## De la sesión 234 (para la 235: el AVD; Victor: «lo en vivo, a la 235»)
+
+Pide un APK debug nuevo de la rama de la 234 (`fix/s234-restore`, `bc77f5fd` o posterior). Lo de notas y
+colecciones, SIN cuenta, como en la 233 (receta y evidencia en `_scratch/S233-avd/`; nada debe llegar a Firebase).
+La espera de `R9-949` pide una cuenta: la cuenta Google del AVD es la de Victor, así que qué cuenta y qué respaldo
+se usan se deciden con él antes (lo restaurado con cuenta sube a Firestore de producción).
+
+- **`R9-953`, F1** (P3): en un teléfono bajo con teclado (menos de unos 489 dp sobre el teclado; probar con un AVD
+  de pantalla chica o con la fuente del sistema grande), ¿el título y la X del editor del lector salen por arriba?
+  Si sí, el aspecto lo decide Victor (CONTINUAR §8).
+- **`R9-953`, F2** (P3): nota de 100 000 caracteres, abrir el editor del lector con el teclado arriba e intentar
+  llegar al pasaje y a los chips sin cerrarlo. El número del tope del campo (`NOTE_FIELD_MAX_SHARE`) se ajusta en
+  el aparato.
+- **`R9-953`**, lo general: las tres hojas (lector, galería, colecciones en 201) con una nota o una lista larga, con
+  y sin teclado: título, X, aviso del tope y «Guardar» / «Listo» a la vista.
+- **`R9-945`**, lo que el AVD de la 233 no alcanzó: el aviso bajo el editor del lector, el toast de la galería, pegar
+  200 001 caracteres y la nota sembrada por encima del tope (que se abre, se acorta, se guarda y se borra).
+- **`R9-954`**: con el arreglo de `R9-953`, abrir, escribir una letra y cerrar con notas de 20 000, 100 000 y
+  200 000: ¿se repite el SIGABRT? Perfetto (las secciones `parse` de live-markdown, la medida del texto y
+  `ShadowTree::commit`), `dumpsys gfxinfo`, y lo mismo con un `TextInput` normal en una rama de prueba (plan de
+  `_scratch/S234-duet/D13-vuelta/informe-D13.md`).
+- **`R9-949`**: con cuenta, importar un respaldo y medir cuánto tarda «Conectando con tu cuenta…» hasta el primer
+  snapshot (los 15 s del plazo son razonados, no medidos); cómo se ven esa fila y el párrafo del diálogo de
+  reiniciar sin red (`cloudUnconfirmed`).

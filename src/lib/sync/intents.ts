@@ -97,7 +97,9 @@ export interface WriteIntent {
    * ignores), and moved by a copy applied after the announcement
    * (`rebase`), it is a copy the user did not act on: the live path does
    * not stamp over that one either (`copied`). Kept by the joins that read
-   * nothing or announce no delete; never moved by `rebase`.
+   * nothing or announce no delete; never moved by `rebase`. R9-939 (S234) —
+   * a delete that read nothing raises it to `before` if that is newer: the
+   * copy applied since the last read was on the row when it was announced.
    */
   deleteSeen?: number | null;
   /**
@@ -119,6 +121,16 @@ export interface WriteIntent {
 /** A doc's LWW clock, 0 when it carries none (as the engine reads it). */
 function clockOf(entity: {updatedAt?: unknown}): number {
   return typeof entity.updatedAt === 'number' ? entity.updatedAt : 0;
+}
+
+/** R9-939 (S234) — the newer of two reads of the row (`null`: none; absent:
+ *  unknown), for `deleteSeen`. */
+function newestRow(
+  a: number | null,
+  b: number | null | undefined,
+): number | null {
+  if (typeof b !== 'number') return a;
+  return typeof a === 'number' ? Math.max(a, b) : b;
 }
 
 function keyOf(uid: string, collection: string, id: string): string {
@@ -323,10 +335,18 @@ export class IntentLog {
                 ? {seen: prev.seen}
                 : {}),
             // R9-939 (S233) — see `deleteSeen`.
+            // R9-939 (S234, Duet D12-F2) — a delete that read nothing does
+            // not take the last one's read alone: a copy applied since
+            // (`before`, moved by `rebase`) was on the row when this delete
+            // was announced, and its tombstone went under it.
             ...(intent.deleted && intent.before !== undefined
               ? {deleteSeen: intent.before}
               : prev.deleteSeen !== undefined
-                ? {deleteSeen: prev.deleteSeen}
+                ? {
+                    deleteSeen: intent.deleted
+                      ? newestRow(prev.deleteSeen, prev.before)
+                      : prev.deleteSeen,
+                  }
                 : {}),
             // R9-880 — see `copied`.
             ...(prev.copied ? {copied: true as const} : {}),

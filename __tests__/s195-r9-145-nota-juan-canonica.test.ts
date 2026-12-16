@@ -34,6 +34,9 @@ jest.mock('../src/lib/sync/instance', () => ({
   getSyncEngine: () => ({
     queueAccount: async () => mockCuenta,
     holdRemoteChanges: async () => () => {},
+    // R9-949 (S234) — la nube ya contesto, y el motor no sabe nada mas nuevo.
+    awaitServerCaughtUp: async () => true,
+    newestKnownClock: () => 0,
     queueRestored: async (_account: string, writes: Encolado[]) => {
       mockRestaurado.push(...writes);
       return {withdraw: async () => {}, release: () => {}};

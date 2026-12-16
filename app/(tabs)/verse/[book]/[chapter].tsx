@@ -1594,6 +1594,16 @@ export default function VerseReadingScreen() {
       } else {
         const nowMs = Date.now();
         const now = millisToIso(nowMs);
+        // R9-890 — marked before the intention: a save of this verse that
+        // finds no row meanwhile waits until this one is over.
+        adding = new Promise<void>(resolve => {
+          addingOver = resolve;
+        });
+        addingId = noteId;
+        newNoteAddRef.current.set(noteId, adding);
+        // R9-205 — see `SyncEngine.intend`. The id `addNote` gives the row
+        // is the verse's (R9-51), so it is known before the write.
+        await getSyncEngine()?.intend('notes', noteId);
         const noteToAdd = {
           // Canonical book so the stored note and the synced payload match what
           // getNoteForVerse looks up, across versions/devices (Sprint 58).
@@ -1607,23 +1617,18 @@ export default function VerseReadingScreen() {
           // again after its delete lands on that tombstone, whose clock can
           // be ahead of this device's. Its clock comes after the newest the
           // sync engine knows of the doc (`nextUserStamp`); with `now` alone
-          // the server's LWW rule denied it.
-          updatedAt: millisToIso(nextUserStamp('notes', noteId, null, nowMs)),
+          // the server's LWW rule denied it. S234 — stamped after the
+          // intention, in the write's turn (as the services do): a tombstone
+          // ahead delivered while it waited was left out of the stamp.
+          // S234 (the sync reviewer) — and «now» read after it too.
+          updatedAt: millisToIso(
+            nextUserStamp('notes', noteId, null, Date.now()),
+          ),
           // R9-56 — the version the quote was read in (the verse row's own)
           // and where it ends: the Notes tab names the book in that language.
           version: selectedVerseForNote.version ?? null,
           verseEnd: selectedVerseForNote.verseEnd ?? null,
         };
-        // R9-890 — marked before the intention: a save of this verse that
-        // finds no row meanwhile waits until this one is over.
-        adding = new Promise<void>(resolve => {
-          addingOver = resolve;
-        });
-        addingId = noteId;
-        newNoteAddRef.current.set(noteId, adding);
-        // R9-205 — see `SyncEngine.intend`. The id `addNote` gives the row
-        // is the verse's (R9-51), so it is known before the write.
-        await getSyncEngine()?.intend('notes', noteId);
         savedNoteId = await bibleDB.addNote(noteToAdd);
         savedNote = {id: savedNoteId, ...noteToAdd};
         // First-note / notes_50 used to unlock only on the NEXT reading event

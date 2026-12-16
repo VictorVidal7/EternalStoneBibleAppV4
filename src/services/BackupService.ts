@@ -114,6 +114,8 @@ import {
 } from '../lib/backup/restoreSignal';
 import {buildNoteRemotePayload} from '../lib/sync/adapters/notes';
 import {buildHighlightRemotePayload} from '../lib/sync/adapters/highlights';
+import {toMillis} from '../lib/sync/timeUtils';
+import {verseNoteId} from '../lib/notes/verseNoteKey';
 import type {HighlightColor, HighlightCategory} from '../lib/highlights';
 
 // Storage keys mirrored from the various contexts/screens so the
@@ -428,6 +430,21 @@ export interface ImportResult {
    *  point failing the promise would hide that SQLite data is already
    *  overwritten. See the atomicity note on `importBackup` itself. */
   asyncStorageWriteFailed: boolean;
+  /** R9-949 (S234) — present, and true, only when the restore went to an
+   *  account and the cloud could not tell this phone what it holds first
+   *  (no session, or `RESTORE_SERVER_WAIT_MS` passed): restored all the
+   *  same, but a newer copy of some item on another device, which this
+   *  phone never heard of, may replace what was restored. */
+  cloudUnconfirmed?: boolean;
+}
+
+/** R9-949 (S234) — what `importBackup` is doing, for its caller's screen. */
+export type ImportPhase = 'awaitingCloud' | 'restoring';
+
+export interface ImportOptions {
+  /** Told `'awaitingCloud'` when the restore starts waiting for the cloud
+   *  (see `RESTORE_SERVER_WAIT_MS`), and `'restoring'` once it stops. */
+  onPhase?: (phase: ImportPhase) => void;
 }
 
 const EMPTY_RAW_STATS: RawUserStatsRow = {
@@ -1265,6 +1282,108 @@ function restoreClocks(
 }
 
 /**
+ * R9-949 (S234) — «the backup wins all the same» (Victor, S233). The clock of
+ * the restore (above) is this phone's «now»: a copy of another device whose
+ * clock ran ahead stayed above it. With LWW in the rules the server denied
+ * the restored doc and the copy came back here (in silence when the copy was
+ * already in the store, with a notice after eight denials when the engine
+ * had applied it); with today's rules the restore went up below the copy and
+ * the other device ignored it. In the four collections alike (S234 M3).
+ *
+ * So each doc is stamped one past the newest clock this phone knows of it,
+ * when that is past the restore's (`pastFloor`): what the engine knows
+ * (`newestKnownClock`: the copy it applied, its queue and acks, a conflict,
+ * a tombstone ahead) and the row the restore replaces (a copy written before
+ * this engine started, or one whose mark it no longer keeps). Neither alone
+ * covers what was measured (S234 M1). Read with the cloud's changes held and
+ * before the entries are queued (queueing clears the doc's mark). Only the
+ * doc that needs it moves: the order and the spread of the rest stay.
+ *
+ * And what nobody here knows yet (just signed in, started offline, the
+ * listener back in the cache) is waited for first: up to this long for each
+ * collection's listener to apply the server's snapshot, which costs no read
+ * the listener would not make anyway (S234 M4, measured with 1 001 notes).
+ * Long enough for a first snapshot on a slow connection, short enough for a
+ * person looking at «connecting to your account». Past it, or with no
+ * session, the restore goes on with what is known, and says so
+ * (`ImportResult.cloudUnconfirmed`).
+ */
+const RESTORE_SERVER_WAIT_MS = 15_000;
+let restoreServerWaitMs = RESTORE_SERVER_WAIT_MS;
+
+/** Tests only: a shorter wait (`null`: back to `RESTORE_SERVER_WAIT_MS`). */
+export function __setRestoreServerWaitForTests(ms: number | null): void {
+  restoreServerWaitMs = ms ?? RESTORE_SERVER_WAIT_MS;
+}
+
+/** R9-949 — the collections a restore for an account queues (see
+ *  `restoredSyncWrites`). */
+const RESTORE_SYNCED_COLLECTIONS = [
+  'favorites',
+  'notes',
+  'highlights',
+  'memoryCards',
+] as const;
+
+/** The rules' `saneClock`: the server takes no clock at or past this. */
+const SANE_CLOCK_LIMIT = 1e14;
+
+/**
+ * R9-949 — `floor` as a floor to stamp over, or 0 when it is none. One that
+ * is not a sane clock (not finite, or so high that one past it is no longer
+ * sane, R9-946) is not used: that doc keeps the restore's clock, as before
+ * (the family of R9-946, for the production audit).
+ */
+function usableFloor(floor: number): number {
+  return Number.isFinite(floor) && floor > 0 && floor + 1 < SANE_CLOCK_LIMIT
+    ? floor
+    : 0;
+}
+
+/** R9-949 — the restore's `clock`, or one past `floor` if that is later. */
+function pastFloor(clock: number, floor: number): number {
+  const usable = usableFloor(floor);
+  return usable > 0 ? Math.max(clock, usable + 1) : clock;
+}
+
+/** R9-949 — each row's clock in milliseconds, by `id`, as `sql` reads them
+ *  (`id` and `updated_at` columns). */
+async function localRowClocks(sql: string): Promise<Map<string, number>> {
+  const result = (await bibleDB.executeSql(sql)) as
+    {rows?: {_array?: Array<{id?: unknown; updated_at?: unknown}>}} | undefined;
+  const clocks = new Map<string, number>();
+  for (const row of result?.rows?._array ?? []) {
+    if (typeof row.id === 'string') {
+      clocks.set(row.id, toMillis(row.updated_at));
+    }
+  }
+  return clocks;
+}
+
+/** R9-949 — each card's clock in the memory deck on disk, by its key. A
+ *  deck that cannot be read gives none: the engine's floor still counts. */
+async function localDeckClocks(): Promise<Map<string, number>> {
+  const clocks = new Map<string, number>();
+  let deck: unknown = null;
+  try {
+    const raw = await AsyncStorage.getItem(KEYS.memoryDeck);
+    deck = raw ? JSON.parse(raw) : null;
+  } catch (error) {
+    logger.warn('Backup: the memory deck could not be read for its clocks', {
+      component: 'BackupService',
+      action: 'importBackup',
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+  if (isPlainObject(deck)) {
+    for (const [key, card] of Object.entries(deck)) {
+      if (isPlainObject(card)) clocks.set(key, toMillis(card.updatedAt));
+    }
+  }
+  return clocks;
+}
+
+/**
  * The Firestore-synced collections' restored entities, as the writes the
  * EXISTING sync engine queues: the batch form of the `queueWrite` every
  * Context already makes on a normal add/edit (see e.g.
@@ -1305,6 +1424,8 @@ function restoredSyncWrites(data: {
   highlights: RawHighlightRow[];
   memoryDeck: MemoryCard[];
   notesFold?: NotesFold | null;
+  /** R9-949 — the floor of an old id the fold removed (see `pastFloor`). */
+  removedFloor?: (id: string) => number;
 }): Array<{
   collection: string;
   id: string;
@@ -1356,8 +1477,19 @@ function restoredSyncWrites(data: {
       data: buildNoteRemotePayload(n),
     });
   }
+  // R9-949 (S234) — its tombstone over the floor the restored rows were
+  // stamped over (D11-F1: the whole backup wins, or none of it):
+  // `batchEntity` takes the newest of this and what the engine holds, and
+  // goes one past it. The fold's own clocks (`removedClocks`) are no floor
+  // here: the rows were stamped with the restore's before the fold (S234 M2).
   for (const id of removed) {
-    writes.push({collection: 'notes', id, data: {}, deleted: true});
+    const floor = usableFloor(data.removedFloor?.(id) ?? 0);
+    writes.push({
+      collection: 'notes',
+      id,
+      data: floor > 0 ? {updatedAt: floor} : {},
+      deleted: true,
+    });
   }
 
   for (const h of data.highlights) {
@@ -1468,6 +1600,7 @@ function restoredSyncWrites(data: {
  */
 export async function importBackup(
   payload: BackupPayload,
+  options?: ImportOptions,
 ): Promise<ImportResult> {
   assertSupportedFormatVersion(payload?.formatVersion);
   const achievementService = resolveAchievementService();
@@ -1608,56 +1741,50 @@ export async function importBackup(
   // copy and the queued one carry the same clock. ----
   const syncEngine = getSyncEngine();
   const syncAccount = (await syncEngine?.queueAccount()) ?? null;
-  let restoredAt: number | null = null;
-  if (syncAccount) {
-    const cardsIn = Object.values(memoryDeckIn);
-    const fileClocks = [
-      favoritesIn.map(f => f.updatedAt),
-      notesIn.map(n => Date.parse(n.updatedAt) || 0),
-      highlightsIn.map(h => h.updated_at),
-      cardsIn.map(c => c.updatedAt),
-    ];
-    const {top, spread} = nextRestoreClocks(
-      Math.max(...fileClocks.map(clocks => new Set(clocks).size)),
-    );
-    const [favoriteClocks, noteClocks, highlightClocks, cardClocks] =
-      fileClocks.map(clocks => restoreClocks(clocks, top, spread));
-    favoritesIn.forEach((f, i) => {
-      f.updatedAt = favoriteClocks[i];
-    });
-    notesIn.forEach((n, i) => {
-      n.updatedAt = new Date(noteClocks[i]).toISOString();
-    });
-    highlightsIn.forEach((h, i) => {
-      h.updated_at = highlightClocks[i];
-    });
-    cardsIn.forEach((c, i) => {
-      c.updatedAt = cardClocks[i];
-    });
-    restoredAt = top;
+
+  // ---- R9-949 (S234) — see `RESTORE_SERVER_WAIT_MS`. Before the hold
+  // below: the hold keeps out what the listener delivers, and the wait is
+  // for that to be applied. ----
+  let cloudUnconfirmed = false;
+  if (syncEngine && syncAccount) {
+    options?.onPhase?.('awaitingCloud');
+    // Only the collections this restore queues rows for: a section that is
+    // absent, empty or failed sends nothing up, and the cloud's copies of it
+    // meet no restored row (S234, after the sync reviewer).
+    const queues: Record<(typeof RESTORE_SYNCED_COLLECTIONS)[number], boolean> =
+      {
+        favorites:
+          favoritesPresent && !favoritesAllFailed && favoritesIn.length > 0,
+        notes: notesPresent && !notesAllFailed && notesIn.length > 0,
+        highlights:
+          highlightsPresent && !highlightsAllFailed && highlightsIn.length > 0,
+        memoryCards:
+          memoryDeckPresent &&
+          !memoryDeckAllFailed &&
+          Object.keys(memoryDeckIn).length > 0,
+      };
+    cloudUnconfirmed = !(await syncEngine.awaitServerCaughtUp(
+      RESTORE_SYNCED_COLLECTIONS.filter(c => queues[c]),
+      restoreServerWaitMs,
+    ));
+    options?.onPhase?.('restoring');
   }
 
-  const prepSection: Record<string, unknown> = isPlainObject(payload.prep)
-    ? payload.prep
-    : {};
-  const prepNotesPresent = prepSection.notes !== undefined;
-  const prepNotesIn = prepNotesPresent
-    ? parsePrepNotesMap(JSON.stringify(prepSection.notes ?? {}))
-    : null;
-  const prepSeriesPresent = prepSection.series !== undefined;
-  const prepSeriesIn = prepSeriesPresent
-    ? parsePrepSeriesMap(JSON.stringify(prepSection.series ?? {}))
-    : null;
-  // R9-30 — absent in a file from an older build: this device's stay.
-  const prepIllustrationsPresent = prepSection.illustrations !== undefined;
-  const prepIllustrationsIn = prepIllustrationsPresent
-    ? parsePrepIllustrationsMap(JSON.stringify(prepSection.illustrations ?? {}))
-    : null;
-  const prepSelfReviewPresent = prepSection.selfReview !== undefined;
-  const prepSelfReviewIn = prepSelfReviewPresent
-    ? parsePrepSelfReviewMap(JSON.stringify(prepSection.selfReview ?? {}))
-    : null;
-
+  // R9-669 — from here until both stores are written the engine applies no
+  // change from the cloud to them (`holdRemoteChanges`): one that landed
+  // inside the transaction, between the `DELETE` and the `INSERT` of a doc
+  // the file brings, failed the whole import on its `UNIQUE` constraint, and
+  // was itself rolled back with the engine's cursor already past it. With an
+  // engine and no session too: one can start while this writes. R9-949 —
+  // held from before the floors are read and the rows stamped over them (the
+  // memory deck is serialized with its stamps below): a copy applied between
+  // the read and the queue moved the floor, and the restore lost that doc
+  // again (S234 M3). Let go if anything throws before the transaction. (Not
+  // before `queueAccount`: the wait above needs it, and must come before the
+  // hold; `queueRestored` refuses an account that changed meanwhile.)
+  const releaseRemoteChanges = (await syncEngine?.holdRemoteChanges()) ?? null;
+  let restoredAt: number | null = null;
+  let removedFloor: ((id: string) => number) | undefined;
   // ---- AsyncStorage portion: fully built (validated + serialized into the
   // exact key/value pairs) BEFORE the SQLite transaction even opens. This is
   // the Bug-1 mitigation: proving every AsyncStorage value serializes
@@ -1668,206 +1795,313 @@ export async function importBackup(
   // `multiSet` call below is known to have succeeded or failed. ----
   const pairs: [string, string][] = [];
   const pendingAsyncStorageSections: string[] = [];
-  /**
-   * Queue one AsyncStorage key for the single `multiSet` below, unless the
-   * EXPORT flagged its section as degraded (R9-27) — in which case the file
-   * holds a default/empty value that was never actually read off the source
-   * device, and writing it would overwrite this device's real data with a
-   * placeholder. `exportLabel` is the label `buildBackup` uses (it doesn't
-   * always match the import-side section name); `section` is what the user-
-   * facing result reports. `section: null` marks a key with no section of
-   * its own (sideBySide rides along with the reader preferences).
-   */
-  const queuePair = (
-    key: string,
-    value: string,
-    exportLabel: string,
-    section: string | null,
-  ): void => {
-    if (wasDegraded(exportLabel)) {
-      if (section) failedSections.push(section);
-      return;
+  let db: Awaited<ReturnType<typeof bibleDB.getDatabase>>;
+  try {
+    if (syncAccount) {
+      const cardsIn = Object.values(memoryDeckIn);
+      const fileClocks = [
+        favoritesIn.map(f => f.updatedAt),
+        notesIn.map(n => Date.parse(n.updatedAt) || 0),
+        highlightsIn.map(h => h.updated_at),
+        cardsIn.map(c => c.updatedAt),
+      ];
+      const {top, spread} = nextRestoreClocks(
+        Math.max(...fileClocks.map(clocks => new Set(clocks).size)),
+      );
+      const [favoriteClocks, noteClocks, highlightClocks, cardClocks] =
+        fileClocks.map(clocks => restoreClocks(clocks, top, spread));
+      // R9-949 — the rows each written section replaces, read before any is
+      // (a section the import does not write keeps its rows, and needs none).
+      const writes = (present: boolean, allFailed: boolean, n: number) =>
+        present && !allFailed && n > 0;
+      const none = new Map<string, number>();
+      const rowClocks: Record<string, Map<string, number>> = {
+        favorites: writes(
+          favoritesPresent,
+          favoritesAllFailed,
+          favoritesIn.length,
+        )
+          ? await localRowClocks('SELECT id, updated_at FROM favorites')
+          : none,
+        notes: writes(notesPresent, notesAllFailed, notesIn.length)
+          ? await localRowClocks('SELECT id, updated_at FROM notes')
+          : none,
+        highlights: writes(
+          highlightsPresent,
+          highlightsAllFailed,
+          highlightsIn.length,
+        )
+          ? await localRowClocks(
+              'SELECT verse_id AS id, updated_at FROM highlights',
+            )
+          : none,
+        memoryCards: writes(
+          memoryDeckPresent,
+          memoryDeckAllFailed,
+          cardsIn.length,
+        )
+          ? await localDeckClocks()
+          : none,
+      };
+      const floorOf = (collection: string, id: string): number =>
+        Math.max(
+          syncEngine?.newestKnownClock(collection, id) ?? 0,
+          rowClocks[collection]?.get(id) ?? 0,
+        );
+      // A note's floor is also its verse's row (`vnote:`): the fold writes
+      // that row whatever ids the file brings, and takes the newest clock of
+      // the verse's rows (`foldClock`), so it lands past that floor too.
+      const noteFloor = (n: Note): number =>
+        Math.max(
+          floorOf('notes', n.id),
+          floorOf('notes', verseNoteId(n.book, n.chapter, n.verse)),
+        );
+      favoritesIn.forEach((f, i) => {
+        f.updatedAt = pastFloor(favoriteClocks[i], floorOf('favorites', f.id));
+      });
+      notesIn.forEach((n, i) => {
+        n.updatedAt = new Date(
+          pastFloor(noteClocks[i], noteFloor(n)),
+        ).toISOString();
+      });
+      highlightsIn.forEach((h, i) => {
+        h.updated_at = pastFloor(
+          highlightClocks[i],
+          floorOf('highlights', h.verse_id),
+        );
+      });
+      cardsIn.forEach((c, i) => {
+        c.updatedAt = pastFloor(
+          cardClocks[i],
+          floorOf('memoryCards', c.verseKey),
+        );
+      });
+      restoredAt = top;
+      removedFloor = id => floorOf('notes', id);
     }
-    pairs.push([key, value]);
-    if (section) pendingAsyncStorageSections.push(section);
-  };
 
-  // R9-411 — present is not valid: a `null`, a number or an array was
-  // written as the map and restored «correctly», and a `null` then threw in
-  // every reader of it (Home first, on every launch). Only a plain object is
-  // a map; anything else fails its section and leaves the device's own. And
-  // of the progress, only a map of entries (`isPlanProgressMap`).
-  if (readingPlanProgressPresent) {
-    if (isPlanProgressMap(user.readingPlanProgress)) {
-      queuePair(
-        KEYS.readingPlanProgress,
-        JSON.stringify(user.readingPlanProgress),
-        'readingPlanProgress',
-        'readingPlanProgress',
-      );
-    } else {
-      failedSections.push('readingPlanProgress');
-    }
-  }
-  if (readingPlanReadChaptersPresent) {
-    if (isPlainObject(user.readingPlanReadChapters)) {
-      queuePair(
-        KEYS.readingPlanReadChapters,
-        JSON.stringify(user.readingPlanReadChapters),
-        'readingPlanReadChapters',
-        'readingPlanReadChapters',
-      );
-    } else {
-      failedSections.push('readingPlanReadChapters');
-    }
-  }
-  if (searchHistoryPresent) {
-    queuePair(
-      KEYS.searchHistory,
-      JSON.stringify(user.searchHistory),
-      'searchHistory',
-      'searchHistory',
-    );
-  }
-  // R9-650 — the reader preferences and the theme. What a degraded export
-  // leaves of them is «absent» (`{}`, `null`), so none of the keys below
-  // reached `queuePair` and nothing reported them: the import called
-  // restored a file whose preferences the export could not read. Reported
-  // here, once each, under the names a restore gives them (the two keys of
-  // the reader preferences are one section; the theme's share one label).
-  const readerPreferencesUnread =
-    wasDegraded('readerPreferences') || wasDegraded('readerPreferencesFull');
-  if (readerPreferencesUnread) failedSections.push('readerPreferences');
-  const appThemeUnread = wasDegraded('appTheme');
-  if (appThemeUnread) failedSections.push('appThemeMode', 'appColorTheme');
+    const prepSection: Record<string, unknown> = isPlainObject(payload.prep)
+      ? payload.prep
+      : {};
+    const prepNotesPresent = prepSection.notes !== undefined;
+    const prepNotesIn = prepNotesPresent
+      ? parsePrepNotesMap(JSON.stringify(prepSection.notes ?? {}))
+      : null;
+    const prepSeriesPresent = prepSection.series !== undefined;
+    const prepSeriesIn = prepSeriesPresent
+      ? parsePrepSeriesMap(JSON.stringify(prepSection.series ?? {}))
+      : null;
+    // R9-30 — absent in a file from an older build: this device's stay.
+    const prepIllustrationsPresent = prepSection.illustrations !== undefined;
+    const prepIllustrationsIn = prepIllustrationsPresent
+      ? parsePrepIllustrationsMap(
+          JSON.stringify(prepSection.illustrations ?? {}),
+        )
+      : null;
+    const prepSelfReviewPresent = prepSection.selfReview !== undefined;
+    const prepSelfReviewIn = prepSelfReviewPresent
+      ? parsePrepSelfReviewMap(JSON.stringify(prepSection.selfReview ?? {}))
+      : null;
 
-  if (sideBySideIn !== null) {
-    // `buildBackup` labels the sideBySide key 'readerPreferences'.
-    queuePair(
-      KEYS.sideBySide,
-      sideBySideIn ? '1' : '0',
-      'readerPreferences',
-      null,
-    );
-  }
-  if (readerPreferencesFullPresent) {
-    queuePair(
-      KEYS.readerPreferences,
-      JSON.stringify(user.readerPreferencesFull),
-      'readerPreferencesFull',
-      // A section with a key unread is not «restored», whatever this writes.
-      readerPreferencesUnread ? null : 'readerPreferences',
-    );
-  }
-  if (appThemeModeIn && !appThemeUnread) {
-    queuePair(KEYS.appThemeMode, appThemeModeIn, 'appTheme', 'appThemeMode');
-  }
-  // R9-410 — a string is not a color theme: `constructor` (a hand-edited or
-  // foreign file) was written as it came, and `ThemeProvider` threw in its
-  // render, above the ErrorBoundary, at the restore and on every launch
-  // after it. A name this build does not have (also a newer build's theme)
-  // fails its section and leaves the device's own.
-  if (appColorThemeIn && !appThemeUnread) {
-    if (isColorTheme(appColorThemeIn)) {
+    /**
+     * Queue one AsyncStorage key for the single `multiSet` below, unless the
+     * EXPORT flagged its section as degraded (R9-27) — in which case the file
+     * holds a default/empty value that was never actually read off the source
+     * device, and writing it would overwrite this device's real data with a
+     * placeholder. `exportLabel` is the label `buildBackup` uses (it doesn't
+     * always match the import-side section name); `section` is what the user-
+     * facing result reports. `section: null` marks a key with no section of
+     * its own (sideBySide rides along with the reader preferences).
+     */
+    const queuePair = (
+      key: string,
+      value: string,
+      exportLabel: string,
+      section: string | null,
+    ): void => {
+      if (wasDegraded(exportLabel)) {
+        if (section) failedSections.push(section);
+        return;
+      }
+      pairs.push([key, value]);
+      if (section) pendingAsyncStorageSections.push(section);
+    };
+
+    // R9-411 — present is not valid: a `null`, a number or an array was
+    // written as the map and restored «correctly», and a `null` then threw in
+    // every reader of it (Home first, on every launch). Only a plain object is
+    // a map; anything else fails its section and leaves the device's own. And
+    // of the progress, only a map of entries (`isPlanProgressMap`).
+    if (readingPlanProgressPresent) {
+      if (isPlanProgressMap(user.readingPlanProgress)) {
+        queuePair(
+          KEYS.readingPlanProgress,
+          JSON.stringify(user.readingPlanProgress),
+          'readingPlanProgress',
+          'readingPlanProgress',
+        );
+      } else {
+        failedSections.push('readingPlanProgress');
+      }
+    }
+    if (readingPlanReadChaptersPresent) {
+      if (isPlainObject(user.readingPlanReadChapters)) {
+        queuePair(
+          KEYS.readingPlanReadChapters,
+          JSON.stringify(user.readingPlanReadChapters),
+          'readingPlanReadChapters',
+          'readingPlanReadChapters',
+        );
+      } else {
+        failedSections.push('readingPlanReadChapters');
+      }
+    }
+    if (searchHistoryPresent) {
       queuePair(
-        KEYS.appColorTheme,
-        appColorThemeIn,
-        'appTheme',
-        'appColorTheme',
+        KEYS.searchHistory,
+        JSON.stringify(user.searchHistory),
+        'searchHistory',
+        'searchHistory',
       );
-    } else {
-      failedSections.push('appColorTheme');
     }
-  }
-  if (chapterProgressMapPresent) {
-    queuePair(
-      KEYS.readingProgress,
-      JSON.stringify(chapterProgressMapIn),
-      'chapterProgressMap',
-      'chapterProgressMap',
-    );
-  }
-  if (memoryDeckPresent) {
-    if (memoryDeckAllFailed) {
-      failedSections.push('memoryDeck');
-    } else {
+    // R9-650 — the reader preferences and the theme. What a degraded export
+    // leaves of them is «absent» (`{}`, `null`), so none of the keys below
+    // reached `queuePair` and nothing reported them: the import called
+    // restored a file whose preferences the export could not read. Reported
+    // here, once each, under the names a restore gives them (the two keys of
+    // the reader preferences are one section; the theme's share one label).
+    const readerPreferencesUnread =
+      wasDegraded('readerPreferences') || wasDegraded('readerPreferencesFull');
+    if (readerPreferencesUnread) failedSections.push('readerPreferences');
+    const appThemeUnread = wasDegraded('appTheme');
+    if (appThemeUnread) failedSections.push('appThemeMode', 'appColorTheme');
+
+    if (sideBySideIn !== null) {
+      // `buildBackup` labels the sideBySide key 'readerPreferences'.
       queuePair(
-        KEYS.memoryDeck,
-        JSON.stringify(memoryDeckIn),
-        'memoryDeck',
-        'memoryDeck',
+        KEYS.sideBySide,
+        sideBySideIn ? '1' : '0',
+        'readerPreferences',
+        null,
       );
     }
-  }
-  // R9-59 — restored into the Mesa of the account signed in.
-  if (prepNotesPresent && prepNotesIn) {
-    queuePair(
-      await prepKey(KEYS.prepNotes),
-      serializePrepNotesMap(prepNotesIn),
-      'prepNotes',
-      'prepNotes',
-    );
-  }
-  if (prepSeriesPresent && prepSeriesIn) {
-    queuePair(
-      await prepKey(KEYS.prepSeries),
-      serializePrepSeriesMap(prepSeriesIn),
-      'prepSeries',
-      'prepSeries',
-    );
-  }
-  if (prepIllustrationsPresent && prepIllustrationsIn) {
-    queuePair(
-      await prepKey(KEYS.prepIllustrations),
-      serializePrepIllustrationsMap(prepIllustrationsIn),
-      'prepIllustrations',
-      'prepIllustrations',
-    );
-  }
-  if (prepSelfReviewPresent && prepSelfReviewIn) {
-    queuePair(
-      await prepKey(KEYS.prepSelfReview),
-      serializePrepSelfReviewMap(prepSelfReviewIn),
-      'prepSelfReview',
-      'prepSelfReview',
-    );
-  }
-  // R9-60 — the verbatim keys, each its own section. Only a key the file
-  // carries is written: one the source device never set stays as it is here.
-  // R9-608, R9-611 — nor one this build cannot use (a newer build's language
-  // or version, a hand-edited file): its reader ignores it live, and the next
-  // cold start would find this device's own choice gone.
-  // R9-742 — a value without the shape a screen needs fails its section.
-  const localIn = isPlainObject(payload.local) ? payload.local : {};
-  for (const key of LOCAL_BACKUP_KEYS) {
-    const value = localIn[key];
-    const label = `local:${key}`;
-    const shape = LOCAL_VALUE_SHAPE[key];
-    if (
-      shape &&
-      value !== undefined &&
-      !wasDegraded(label) &&
-      !(typeof value === 'string' && shape(value))
-    ) {
-      failedSections.push(label);
-      continue;
+    if (readerPreferencesFullPresent) {
+      queuePair(
+        KEYS.readerPreferences,
+        JSON.stringify(user.readerPreferencesFull),
+        'readerPreferencesFull',
+        // A section with a key unread is not «restored», whatever this writes.
+        readerPreferencesUnread ? null : 'readerPreferences',
+      );
     }
-    const usable =
-      typeof value === 'string' && (LOCAL_VALUE_USABLE[key]?.(value) ?? true);
-    if (usable || wasDegraded(label)) {
-      queuePair(key, usable ? (value as string) : '', label, label);
+    if (appThemeModeIn && !appThemeUnread) {
+      queuePair(KEYS.appThemeMode, appThemeModeIn, 'appTheme', 'appThemeMode');
     }
+    // R9-410 — a string is not a color theme: `constructor` (a hand-edited or
+    // foreign file) was written as it came, and `ThemeProvider` threw in its
+    // render, above the ErrorBoundary, at the restore and on every launch
+    // after it. A name this build does not have (also a newer build's theme)
+    // fails its section and leaves the device's own.
+    if (appColorThemeIn && !appThemeUnread) {
+      if (isColorTheme(appColorThemeIn)) {
+        queuePair(
+          KEYS.appColorTheme,
+          appColorThemeIn,
+          'appTheme',
+          'appColorTheme',
+        );
+      } else {
+        failedSections.push('appColorTheme');
+      }
+    }
+    if (chapterProgressMapPresent) {
+      queuePair(
+        KEYS.readingProgress,
+        JSON.stringify(chapterProgressMapIn),
+        'chapterProgressMap',
+        'chapterProgressMap',
+      );
+    }
+    if (memoryDeckPresent) {
+      if (memoryDeckAllFailed) {
+        failedSections.push('memoryDeck');
+      } else {
+        queuePair(
+          KEYS.memoryDeck,
+          JSON.stringify(memoryDeckIn),
+          'memoryDeck',
+          'memoryDeck',
+        );
+      }
+    }
+    // R9-59 — restored into the Mesa of the account signed in.
+    if (prepNotesPresent && prepNotesIn) {
+      queuePair(
+        await prepKey(KEYS.prepNotes),
+        serializePrepNotesMap(prepNotesIn),
+        'prepNotes',
+        'prepNotes',
+      );
+    }
+    if (prepSeriesPresent && prepSeriesIn) {
+      queuePair(
+        await prepKey(KEYS.prepSeries),
+        serializePrepSeriesMap(prepSeriesIn),
+        'prepSeries',
+        'prepSeries',
+      );
+    }
+    if (prepIllustrationsPresent && prepIllustrationsIn) {
+      queuePair(
+        await prepKey(KEYS.prepIllustrations),
+        serializePrepIllustrationsMap(prepIllustrationsIn),
+        'prepIllustrations',
+        'prepIllustrations',
+      );
+    }
+    if (prepSelfReviewPresent && prepSelfReviewIn) {
+      queuePair(
+        await prepKey(KEYS.prepSelfReview),
+        serializePrepSelfReviewMap(prepSelfReviewIn),
+        'prepSelfReview',
+        'prepSelfReview',
+      );
+    }
+    // R9-60 — the verbatim keys, each its own section. Only a key the file
+    // carries is written: one the source device never set stays as it is here.
+    // R9-608, R9-611 — nor one this build cannot use (a newer build's language
+    // or version, a hand-edited file): its reader ignores it live, and the next
+    // cold start would find this device's own choice gone.
+    // R9-742 — a value without the shape a screen needs fails its section.
+    const localIn = isPlainObject(payload.local) ? payload.local : {};
+    for (const key of LOCAL_BACKUP_KEYS) {
+      const value = localIn[key];
+      const label = `local:${key}`;
+      const shape = LOCAL_VALUE_SHAPE[key];
+      if (
+        shape &&
+        value !== undefined &&
+        !wasDegraded(label) &&
+        !(typeof value === 'string' && shape(value))
+      ) {
+        failedSections.push(label);
+        continue;
+      }
+      const usable =
+        typeof value === 'string' && (LOCAL_VALUE_USABLE[key]?.(value) ?? true);
+      if (usable || wasDegraded(label)) {
+        queuePair(key, usable ? (value as string) : '', label, label);
+      }
+    }
+
+    db = await bibleDB.getDatabase();
+  } catch (error) {
+    // R9-949 — nothing was written: the cloud's changes go on as before.
+    releaseRemoteChanges?.();
+    throw error;
   }
 
   // ---- SQLite portion: ONE transaction, all-or-nothing ----
-  const db = await bibleDB.getDatabase();
-  // R9-669 — from here until both stores are written the engine applies no
-  // change from the cloud to them (`holdRemoteChanges`): one that landed
-  // inside the transaction, between the `DELETE` and the `INSERT` of a doc
-  // the file brings, failed the whole import on its `UNIQUE` constraint, and
-  // was itself rolled back with the engine's cursor already past it. With an
-  // engine and no session too: one can start while this writes.
-  const releaseRemoteChanges = (await syncEngine?.holdRemoteChanges()) ?? null;
   let queued = null as QueuedRestore | null;
   const sqliteWritten = db.withTransactionAsync(async () => {
     if (favoritesPresent) {
@@ -2105,6 +2339,7 @@ export async function importBackup(
           favorites: written('favorites') ? favoritesIn : [],
           notes: written('notes') ? notesIn : [],
           notesFold,
+          removedFloor,
           highlights: written('highlights') ? highlightsIn : [],
           memoryDeck: pendingAsyncStorageSections.includes('memoryDeck')
             ? Object.values(memoryDeckIn)
@@ -2197,6 +2432,9 @@ export async function importBackup(
     restoredSections,
     failedSections,
     asyncStorageWriteFailed,
+    // R9-949 — only when it is so: a restore the cloud confirmed (or one
+    // with no account) reads as it always did.
+    ...(cloudUnconfirmed ? {cloudUnconfirmed: true} : {}),
   };
 }
 

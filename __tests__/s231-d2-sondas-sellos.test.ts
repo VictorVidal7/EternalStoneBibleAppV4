@@ -2526,17 +2526,18 @@ describe('VERIFICACION S233 — R9-939 ronda 2: `deleteSeen` en las uniones, el 
     },
   );
 
-  // VISTO S233 (por lectura, medido): el orden INVERSO de «la union». El
-  // borrado se anuncia PRIMERO (lee la copia +10 min: `deleteSeen` = FUT);
-  // despues mi edicion se anuncia, se escribe con FUT + 1 y SUBE; el
-  // llamador del borrado quita la fila y el proceso muere. La lapida
-  // reconstruida se sella sobre `deleteSeen` = FUT: FUT + 1, el MISMO reloj
-  // que mi edicion ya subida (el empate que la ronda 2 cerro en la union; un
-  // aparato que aplico mi edicion la ignora: «VISTO S233 empate de la
-  // union», arriba). El camino vivo (`queueDelete`) sellaria sobre
-  // `recentAcked` (FUT + 2). Pide la misma carrera que la union (otra
-  // escritura entre el anuncio del borrado y la cola).
-  it('VISTO S233, el borrado anunciado ANTES de mi edicion (que sube con FUT + 1): la lapida reconstruida lleva FUT + 1, empatada con mi edicion', async () => {
+  // R9-939 (S234), era «VISTO S233, el borrado anunciado ANTES de mi
+  // edicion»: el orden INVERSO de «la union». El borrado se anuncia PRIMERO
+  // (lee la copia +10 min: `deleteSeen` = FUT); despues mi edicion se
+  // anuncia, se escribe con FUT + 1 y SUBE; el llamador del borrado quita la
+  // fila y el proceso muere. La lapida reconstruida se sellaba sobre
+  // `deleteSeen` = FUT: FUT + 1, el MISMO reloj que mi edicion ya subida (un
+  // aparato que aplico mi edicion la ignoraba: «VISTO S233 empate de la
+  // union», arriba). Ahora tambien sobre lo mio que el servidor tomo
+  // (`recentAcked`, en disco con las marcas): FUT + 2, como el camino vivo
+  // (`queueDelete`). Con el reloj en hora la misma carrera dejaba la lapida
+  // POR DEBAJO de mi edicion: `s234-vistos-borrado.test.ts`.
+  it('R9-939 (S234), el borrado anunciado ANTES de mi edicion (que sube con FUT + 1): la lapida reconstruida lleva FUT + 2, por delante de mi edicion', async () => {
     mockRuleLww = false;
     const uid = 'u-s233-v-inverso';
     const r = await telefonoConNfut(uid);
@@ -2566,7 +2567,7 @@ describe('VERIFICACION S233 — R9-939 ronda 2: `deleteSeen` en las uniones, el 
     p2.register(r.adapter);
     await p2.start(uid);
     expect(enCola(p2)).toEqual([
-      {id: 'doc', borrada: true, t: r.FUT + 1, over: undefined},
+      {id: 'doc', borrada: true, t: r.FUT + 2, over: undefined},
     ]);
     await settle(30);
     expect(foto(p2, r, uid, 'doc', r.T)).toMatchObject({
@@ -2575,7 +2576,7 @@ describe('VERIFICACION S233 — R9-939 ronda 2: `deleteSeen` en las uniones, el 
       cola: [],
       droppedWrites: 0,
     });
-    expect(reloj(coll(uid).__cloud('doc'))).toBe(r.FUT + 1);
+    expect(reloj(coll(uid).__cloud('doc'))).toBe(r.FUT + 2);
     p2.stop();
   });
 

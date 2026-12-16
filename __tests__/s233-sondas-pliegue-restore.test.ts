@@ -1206,8 +1206,13 @@ async function restaurar(
 //    la 192 («el reloj del otro aparato adelantado mas de 30 s», BUGS.md).
 // CONTROL: con la copia de la nube sana (- 1 h) y la LWW, el restore gana en
 // los tres lados: el arnes deja pasar un restore.
-// NO se arregla aqui: es una decision de diseño (BackupService lo toca otro
-// carril). Cuando se decida, estas filas caen y se reescriben.
+// R9-949 (S234) — ARREGLADO («que el respaldo gane igual», Victor): cada doc
+// se sella un paso por encima de lo que el telefono sabe de el (el motor y la
+// fila que el import reemplaza). Aqui la copia +10 min esta en la tienda sin
+// marca del motor (escrita antes de arrancar): la fuente es la FILA. Con las
+// dos reglas lo restaurado sube con FUT + 1 (@600) y gana aqui y en la nube;
+// el otro aparato, a 1 ms de su copia, levanta el conflicto «mio / suyo» (la
+// consecuencia aceptada, `detail/S230-reglas-lww.md` §3: ruido, no perdida).
 describe('N3 — el restore con cuenta re-sella con el reloj de la restauracion, sin mirar el de la nube', () => {
   const restaurado = {
     local: {[VNOTE]: 'W: del respaldo@0'},
@@ -1218,55 +1223,44 @@ describe('N3 — el restore con cuenta re-sella con el reloj de la restauracion,
     lastError: null,
     sets: [`${VNOTE}@0:ok`],
   };
+  const ganaIgual = {
+    local: {[VNOTE]: 'W: del respaldo@600'},
+    nube: {[VNOTE]: 'W: del respaldo@600'},
+    cola: [],
+    conflictos: [],
+    droppedWrites: 0,
+    lastError: null,
+    sets: [`${VNOTE}@600:ok`],
+  };
 
-  it('HUECO S233 N3, reglas LWW: la escritura restaurada se niega y sale de la cola sin aviso; aqui y en la nube queda la copia +10 min, y el import dice exito', async () => {
-    const T = Date.now();
-    const FUT = T + 10 * MIN;
-    const r = await restaurar(
-      'u-n3-lww',
-      true,
-      {[VNOTE]: notaRemota('N: de la nube', FUT)},
-      [{id: VNOTE, note: 'W: del respaldo', updatedAt: T - DAY}],
-      T,
-      notaRemota('N: de la nube', FUT),
-    );
-    out('N3 LWW', r);
-    const perdido = {
-      local: {[VNOTE]: 'N: de la nube@600'},
-      nube: {[VNOTE]: 'N: de la nube@600'},
-      cola: [],
-      conflictos: [],
-      droppedWrites: 0,
-      lastError: null,
-      sets: [`${VNOTE}@0:negada-vieja`],
-    };
-    expect(r).toEqual({
-      res: EXITO,
-      antes: perdido,
-      despues: perdido,
-      otroAparato: {[VNOTE]: 'N: de la nube', conflictos: []},
-    });
-  });
-
-  it('HUECO S233 N3, reglas de hoy: lo restaurado sube con el reloj de ahora y pisa la nube; el otro aparato (+10 min) lo ignora', async () => {
-    const T = Date.now();
-    const FUT = T + 10 * MIN;
-    const r = await restaurar(
-      'u-n3-hoy',
-      false,
-      {[VNOTE]: notaRemota('N: de la nube', FUT)},
-      [{id: VNOTE, note: 'W: del respaldo', updatedAt: T - DAY}],
-      T,
-      notaRemota('N: de la nube', FUT),
-    );
-    out('N3 hoy', r);
-    expect(r).toEqual({
-      res: EXITO,
-      antes: restaurado,
-      despues: restaurado,
-      otroAparato: {[VNOTE]: 'N: de la nube', conflictos: []},
-    });
-  });
+  it.each([
+    ['reglas LWW', true],
+    ['reglas de hoy', false],
+  ] as const)(
+    'R9-949 (S234): N3, %s, la copia de la nube +10 min sin marca del motor: lo restaurado sube con FUT + 1 y gana aqui y en la nube; el otro aparato lo ve en un conflicto',
+    async (_n, lww) => {
+      const T = Date.now();
+      const FUT = T + 10 * MIN;
+      const r = await restaurar(
+        `u-n3-${lww}`,
+        lww,
+        {[VNOTE]: notaRemota('N: de la nube', FUT)},
+        [{id: VNOTE, note: 'W: del respaldo', updatedAt: T - DAY}],
+        T,
+        notaRemota('N: de la nube', FUT),
+      );
+      out(`N3 ${_n}`, r);
+      expect(r).toEqual({
+        res: EXITO,
+        antes: ganaIgual,
+        despues: ganaIgual,
+        otroAparato: {
+          [VNOTE]: 'N: de la nube',
+          conflictos: [`${VNOTE}: mio=N: de la nube suyo=W: del respaldo`],
+        },
+      });
+    },
+  );
 
   it('CONTROL S233 N3, reglas LWW, la copia de la nube sana (- 1 h): el restore gana aqui, en la nube y en el otro aparato', async () => {
     const T = Date.now();
@@ -1295,75 +1289,65 @@ describe('N3 — el restore con cuenta re-sella con el reloj de la restauracion,
 // N2 — la misma familia que N3, MEDIDO: el respaldo trae dos notas del
 // versiculo (la `vnote:` y una de id viejo) y el import las pliega
 // (`foldVerseNotesInTransaction` con `bumpTo` = el reloj de la
-// restauracion). CON cuenta, las filas del respaldo ya van re-selladas por
-// debajo de ese reloj, asi que el arreglo de N1 no cambia el import (la fila
-// plegada sigue con el reloj de la restauracion, @0). SIN cuenta SI lo cambia:
-// las filas conservan el reloj del archivo y `bumpTo` es «ahora»; una fila
-// del archivo adelantada lleva la fila plegada a su reloj + 1, antes «ahora»
-// (fila «SIN cuenta»; la misma familia, sin decidir aqui). Con la LWW la fila plegada se niega
-// como en N3, y la lapida del id viejo sube: aqui y en la nube, la copia
-// +10 min; los dos textos del respaldo, en ningun lado (siguen en el
-// archivo). Con las reglas de hoy, lo restaurado gana aqui y en la nube.
+// restauracion). SIN cuenta las filas conservan el reloj del archivo y
+// `bumpTo` es «ahora»; una fila del archivo adelantada lleva la fila plegada
+// a su reloj + 1 (fila «SIN cuenta»). Antes de `R9-949`, CON cuenta, la fila
+// plegada salia con el reloj de la restauracion (@0): con la LWW se negaba
+// como en N3 y la lapida del id viejo subia (los dos textos del respaldo, en
+// ningun lado); con las reglas de hoy pisaba la nube por debajo de la copia.
+// R9-949 (S234) — ARREGLADO: el piso de cada nota del archivo es tambien el
+// de su `vnote:` (la fila +10 min que el import reemplaza), asi que las dos
+// van por encima de FUT y la fila plegada (`foldClock`, la mas nueva del
+// grupo + 1) tambien: gana aqui y en la nube con las dos reglas.
 describe('N2 — el pliegue dentro del import (un respaldo con dos notas del versiculo), la nube +10 min', () => {
   const notas = (T: number) => [
     {id: VNOTE, note: 'W: del respaldo', updatedAt: T - DAY},
     {id: 'nota-vieja', note: 'W: la de id viejo', updatedAt: T - 2 * DAY},
   ];
 
-  it('HUECO S233 N2, reglas LWW: la fila plegada (reloj de la restauracion) se niega y sale sin aviso; la lapida del id viejo sube', async () => {
-    const T = Date.now();
-    const r = await restaurar(
-      'u-n2-lww',
-      true,
-      {[VNOTE]: notaRemota('N: de la nube', T + 10 * MIN)},
-      notas(T),
-      T,
-    );
-    out('N2 LWW', r);
-    const perdido = {
-      local: {[VNOTE]: 'N: de la nube@600'},
-      nube: {[VNOTE]: 'N: de la nube@600', 'nota-vieja': 'LAPIDA@0'},
-      cola: [],
-      conflictos: [],
-      droppedWrites: 0,
-      lastError: null,
-      sets: [`${VNOTE}@0:negada-vieja`, 'nota-vieja@0:ok'],
-    };
-    expect(r).toEqual({
-      res: EXITO,
-      antes: perdido,
-      despues: perdido,
-      otroAparato: undefined,
-    });
-  });
-
-  it('S233 N2, reglas de hoy: la fila plegada sube con el reloj de la restauracion (@0, el arreglo de N1 no la mueve) y la lapida del id viejo tambien', async () => {
-    const T = Date.now();
-    const r = await restaurar(
-      'u-n2-hoy',
-      false,
-      {[VNOTE]: notaRemota('N: de la nube', T + 10 * MIN)},
-      notas(T),
-      T,
-    );
-    out('N2 hoy', r);
-    const plegada = 'W: la de id viejo\n\nW: del respaldo';
-    const subido = {
-      local: {[VNOTE]: `${plegada}@0`},
-      nube: {[VNOTE]: `${plegada}@0`, 'nota-vieja': 'LAPIDA@0'},
-      cola: [],
-      conflictos: [],
-      droppedWrites: 0,
-      lastError: null,
-      sets: [`${VNOTE}@0:ok`, 'nota-vieja@0:ok'],
-    };
-    expect(r).toEqual({
-      res: EXITO,
-      antes: subido,
-      despues: subido,
-      otroAparato: undefined,
-    });
-  });
+  it.each([
+    ['reglas LWW', true],
+    ['reglas de hoy', false],
+  ] as const)(
+    'R9-949 (S234): N2, %s: la fila plegada sube por encima de la `vnote:` +10 min y gana aqui y en la nube; la lapida del id viejo tambien sube',
+    async (_n, lww) => {
+      const T = Date.now();
+      const FUT = T + 10 * MIN;
+      const r = await restaurar(
+        `u-n2-${lww}`,
+        lww,
+        {[VNOTE]: notaRemota('N: de la nube', FUT)},
+        notas(T),
+        T,
+      );
+      out(`N2 ${_n}`, r);
+      const plegada = 'W: la de id viejo\n\nW: del respaldo';
+      const ganaIgual = {
+        local: {[VNOTE]: `${plegada}@600`},
+        nube: {[VNOTE]: `${plegada}@600`, 'nota-vieja': 'LAPIDA@0'},
+        cola: [],
+        conflictos: [],
+        droppedWrites: 0,
+        lastError: null,
+        sets: [`${VNOTE}@600:ok`, 'nota-vieja@0:ok'],
+      };
+      expect(r).toEqual({
+        res: EXITO,
+        antes: ganaIgual,
+        despues: ganaIgual,
+        otroAparato: undefined,
+      });
+      // La fila plegada, por encima de la copia que reemplaza.
+      const reloj = Date.parse(
+        (
+          sqlite.raw
+            .prepare('SELECT updated_at FROM notes WHERE id = ?')
+            .get(VNOTE) as {updated_at: string}
+        ).updated_at,
+      );
+      expect(reloj).toBeGreaterThan(FUT);
+    },
+  );
 
   it('S233 N2, SIN cuenta: las filas conservan el reloj del archivo y el pliegue usa «ahora»; con una `vnote:` del archivo +10 min, la fila plegada sale con FUT + 1 (el arreglo de N1)', async () => {
     await AsyncStorage.setItem(NOTES_VERSE_KEY_FLAG, '1');
@@ -1463,17 +1447,21 @@ describe('CONTROL (carril B) — el import en un aparato ya plegado: el texto ma
         [VNOTE]: `la mia\n\ndel otro v2${plegadoEn}`,
       });
       expect(plegado.sets).toEqual([]);
+      // R9-949 (S234) — con el id viejo + 10 min, la `vnote:` local que el
+      // import reemplaza ya lleva FUT (el pliegue de «del otro v2»): la fila
+      // restaurada se sella un paso por encima de ella (@600), igual que su
+      // lapida. Antes, @0. El resultado no cambia: «del otro v2» se borra.
       const fin = {
-        local: {[VNOTE]: 'del otro v1\n\nla mia@0'},
+        local: {[VNOTE]: `del otro v1\n\nla mia@${lapidaEn}`},
         nube: {
-          [VNOTE]: 'del otro v1\n\nla mia@0',
+          [VNOTE]: `del otro v1\n\nla mia@${lapidaEn}`,
           'nota-otro': `LAPIDA@${lapidaEn}`,
         },
         cola: [],
         conflictos: [],
         droppedWrites: 0,
         lastError: null,
-        sets: [`${VNOTE}@0:ok`, `nota-otro@${lapidaEn}:ok`],
+        sets: [`${VNOTE}@${lapidaEn}:ok`, `nota-otro@${lapidaEn}:ok`],
       };
       expect({res, antes, despues}).toEqual({
         res: EXITO,

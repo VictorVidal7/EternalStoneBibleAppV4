@@ -18,8 +18,9 @@
  * ARREGLADO (D11-F3): la lapida se sella tambien sobre lo que conoce el motor
  * al que va (`forwardTarget`): `newestClockOf` y, en `queueDelete`, el
  * `seen` de su intencion (fila d).
- * NO cubre el relevo al reves (lector S1: el anuncio en el viejo y el
- * borrado en un nuevo montado sin sesion, que no reenvia a nadie).
+ * NO cubria el relevo al reves (lector S1: el anuncio en el viejo y el
+ * borrado en un nuevo montado sin sesion, que no reenvia a nadie): R9-951,
+ * arreglado en la S234 (abajo).
  *
  * Dos motores DIRECTOS (`new SyncEngine()` + `register` + `revive()` +
  * `start`, el mismo adaptador: la misma tienda), como `dosMotores` de
@@ -662,6 +663,10 @@ import {__resetFirestoreCacheForTests} from '../src/lib/sync/firestore';
 import {__resetNetInfoCacheForTests} from '../src/lib/sync/netinfo';
 import {setSyncEngine} from '../src/lib/sync/instance';
 import {nextUserStamp} from '../src/lib/sync/userStamp';
+import {
+  HELD_WRITES_ACCOUNT,
+  STORE_CLAIM_KEY,
+} from '../src/lib/sync/localStoreOwner';
 import {logger} from '../src/lib/utils/logger';
 import type {SyncAdapter, SyncEntity} from '../src/lib/sync/types';
 
@@ -932,25 +937,34 @@ describe('D11-F3 (S233) — la lapida hecha en el motor VIEJO, con mi edicion +1
 });
 
 // =============================================================
-// HUECO S233-revF (revisor de la 233) — el relevo AL REVES, MEDIDO. Lo que
-// sabe del doc el motor VIEJO (con sesion; todavia es el que escribe la
-// cola) y lo que se pide al NUEVO: montado y ya la instancia
-// (`getSyncEngine`), pero sin sesion y sin haber leido la cola.
-// `forwardTarget` (D11-F3) y `sameAccountWriter` miran solo hacia un motor
-// MAS NUEVO, y `newestKnownClock` (R9-936, R9-943) da 0 sin sesion, antes de
-// recorrer `mountedEngines`. Las dos filas fijan lo que pasa HOY (verdes);
-// la lapida es anterior a la 233 (el lector «dos motores», S1, sin medir
-// hasta aqui); la puerta es el mismo relevo para las altas y ediciones.
+// R9-951 (S234) — el relevo AL REVES. Lo que sabe del doc el motor VIEJO
+// (con sesion; todavia es el que escribe la cola) y lo que se pide al NUEVO:
+// montado y ya la instancia (`getSyncEngine`), pero sin sesion y sin haber
+// leido la cola. `forwardTarget` (D11-F3) y `sameAccountWriter` miran solo
+// hacia un motor MAS NUEVO, y `newestKnownClock` (R9-936, R9-943) daba 0 sin
+// sesion, antes de recorrer `mountedEngines`.
+// MEDIDO antes del arreglo (filas «HUECO S233-revF», `df8a029d`, verdes en
+// b015a970): la lapida salia con la hora de AHORA (599 986 ms bajo FUT) y,
+// al arrancar el nuevo, el doc borrado VOLVIA sin un `set`, sin aviso ni
+// error; el alta salia con la hora de ahora, por debajo de la lapida ajena.
+// ARREGLO: con `uid` null, el motor pregunta a los motores montados con la
+// sesion de la cuenta de la tienda (`ownerEngines`, `storeOwner`), nunca a
+// los de otra cuenta: en `queueDelete`, una vez leido el dueno (en la cadena
+// de `enqueue`, `restamp`; `deleteClockOf` de esos motores); en
+// `newestKnownClock`, si el dueno ya se leyo (lo lee cualquier anuncio o
+// escritura en ese motor; `newestClockOf` y `tombstoneAheadOf` de esos).
+// MEDIDO y NO hecho: anotar la lapida adelantada (`noteTombstoneAhead`) en el
+// motor donde se encola (el candidato del revisor). Las filas «PROPIA» y
+// «reenviada» pasan con y sin esa nota: el eco de la lapida, entregado al
+// oyente del motor que la subio, la anota ahi.
 // Pide dos arboles montados a la vez (R9-781, nunca medido en el aparato).
-// ARREGLO (uno para los dos): con `uid` null, preguntar a los motores
-// montados de la cuenta de la tienda (`storeOwner`), como ya hace la puerta
-// con sesion para `tombstonesAhead`.
 // =============================================================
-describe('HUECO S233-revF — el relevo al reves: el saber en el motor viejo, la escritura en el nuevo montado sin sesion', () => {
+describe('R9-951 (S234) — el relevo al reves: el saber en el motor viejo, la escritura en el nuevo montado sin sesion', () => {
   afterEach(() => setSyncEngine(null));
 
-  /** Un solo motor arrancado (el viejo), con la tienda de `uid`. */
-  async function viejoSolo(uid: string) {
+  /** Un solo motor arrancado (el viejo), con la sesion de `uid` y la tienda
+   *  de `dueno` (la de `uid`, salvo en el CONTROL de otra cuenta). */
+  async function viejoSolo(uid: string, dueno: string = uid) {
     const T = Date.now();
     await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
     await AsyncStorage.setItem(
@@ -959,7 +973,7 @@ describe('HUECO S233-revF — el relevo al reves: el saber en el motor viejo, la
     );
     // La tienda es de la cuenta: sin esto, lo escrito sin sesion no se
     // encola para nadie (R9-38) y la fila no mide el relevo.
-    await AsyncStorage.setItem('@local_store_owner_uid', uid);
+    await AsyncStorage.setItem('@local_store_owner_uid', dueno);
     const f = makeAdapter();
     const viejo = motor(f.adapter);
     await viejo.start(uid);
@@ -967,8 +981,21 @@ describe('HUECO S233-revF — el relevo al reves: el saber en el motor viejo, la
     return {...f, T, FUT: T + 10 * MIN, viejo};
   }
 
-  it('HUECO S233-revF (lapida, lector S1): el anuncio en el viejo lee la copia +10 min y el borrado se hace en el nuevo sin sesion: la lapida sale con la hora de AHORA, y al arrancar el nuevo el doc VUELVE sin aviso', async () => {
-    const uid = 'u-revf-lapida';
+  const lapidaDe = (value: string, t: number): Data => ({
+    ...copia(value, t),
+    deleted: true,
+    deletedAt: t,
+  });
+
+  /** El sello de la persona (`nextUserStamp`) con `engine` como instancia. */
+  const selloCon = (engine: SyncEngine, prev: number | null = null): number => {
+    setSyncEngine(engine);
+    return nextUserStamp('test', 'doc', prev);
+  };
+
+  /** El borrado de la fila 1: el anuncio en el viejo (lee Nfut, +10 min) y
+   *  el borrado en el nuevo, montado sin sesion durante el borrado. */
+  async function borradoAlReves(uid: string) {
     const r = await viejoSolo(uid);
     otro(uid, 'doc', copia('Nfut', r.FUT));
     await settle(30);
@@ -976,53 +1003,364 @@ describe('HUECO S233-revF — el relevo al reves: el saber en el motor viejo, la
     r.viejo.__setOnlineForTests(false);
     // `seen` = FUT queda en el viejo (es el que escribe la cola).
     await r.viejo.intend('test', 'doc', true);
-    // El arbol nuevo se monta durante el borrado de la fila: es la
-    // instancia, sin sesion.
     const nuevo = motor(r.adapter);
     r.localStore.delete('doc');
     nuevo.queueDelete('test', 'doc');
     await settle(30);
-    expect(enCola(r.viejo)).toEqual([]);
-    const cola = enCola(nuevo);
-    expect(cola).toEqual([{id: 'doc', borrada: true, t: expect.any(Number)}]);
-    // HUECO: por debajo de la copia que la persona borro (CONTROL: todo en
-    // un motor da FUT + 1, «9b» / el CONTROL de D11-F3).
-    expect(cola[0].t).toBeLessThan(r.FUT);
+    return {...r, nuevo};
+  }
+
+  /** Arranca el nuevo y saca su cola a la nube (LWW). */
+  async function arrancarYSubir(nuevo: SyncEngine, uid: string) {
     await nuevo.start(uid);
     await settle(30);
     for (let i = 0; i < 3; i++) {
       await nuevo.__flushForTests();
       await settle();
     }
-    // HUECO: la copia entregada al enganchar saca la lapida (mas vieja) de
-    // la cola sin un solo `set`, y el doc borrado esta otra vez aqui y en
-    // la nube, sin aviso ni error.
-    expect(ver(coll(uid).__cloud('doc'))).toBe('Nfut');
-    expect(ver(r.localStore.get('doc'))).toBe('Nfut');
-    expect(enCola(nuevo)).toEqual([]);
-    expect(sets(uid)).toEqual({ok: 0, vieja: 0});
-    expect(nuevo.getState()).toMatchObject({
+  }
+
+  it('R9-951 (S234): lapida (lector S1): el anuncio en el viejo lee la copia +10 min y el borrado se hace en el nuevo sin sesion: la lapida va un paso por delante de la copia y, al arrancar el nuevo, la nube la toma (el doc no vuelve)', async () => {
+    const uid = 'u-r9951-lapida';
+    const r = await borradoAlReves(uid);
+    expect(enCola(r.viejo)).toEqual([]);
+    // Antes del arreglo: la hora de AHORA, 599 986 ms por debajo de FUT.
+    expect(enCola(r.nuevo)).toEqual([{id: 'doc', borrada: true, t: r.FUT + 1}]);
+    await arrancarYSubir(r.nuevo, uid);
+    // Antes del arreglo: la copia entregada al enganchar sacaba la lapida
+    // (mas vieja) de la cola sin un `set`, y Nfut volvia aqui, sin aviso.
+    expect(ver(coll(uid).__cloud('doc'))).toBe('LAPIDA(Nfut)');
+    expect(reloj(coll(uid).__cloud('doc'))).toBe(r.FUT + 1);
+    expect(r.localStore.has('doc')).toBe(false);
+    expect(enCola(r.nuevo)).toEqual([]);
+    expect(sets(uid)).toEqual({ok: 1, vieja: 0});
+    expect(r.nuevo.getState()).toMatchObject({
       droppedWrites: 0,
       lastError: null,
       conflicts: [],
     });
   });
 
-  it('HUECO S233-revF (la puerta, R9-936): la lapida ajena +10 min la recibio el viejo; con el nuevo sin sesion como instancia, el alta se sella con la hora de AHORA (por debajo de la lapida)', async () => {
-    const uid = 'u-revf-puerta';
+  it('R9-951 (S234): la puerta (R9-936): la lapida ajena +10 min la recibio el viejo; con el nuevo sin sesion como instancia y el anuncio del alta hecho en el (lee el dueno de la tienda), el alta va un paso por delante de la lapida y la nube la toma', async () => {
+    const uid = 'u-r9951-puerta';
     const r = await viejoSolo(uid);
-    otro(uid, 'doc', {...copia('X', r.FUT), deleted: true, deletedAt: r.FUT});
+    otro(uid, 'doc', lapidaDe('X', r.FUT));
     await settle(30);
     // CONTROL: con el viejo (con sesion) como instancia, un paso por delante.
-    setSyncEngine(r.viejo);
-    expect(nextUserStamp('test', 'doc', null)).toBe(r.FUT + 1);
+    expect(selloCon(r.viejo)).toBe(r.FUT + 1);
     // El relevo: el nuevo se monta y pasa a ser la instancia, sin sesion.
+    // El alta se anuncia antes de sellar (`HighlightService.addHighlight`).
     const nuevo = motor(r.adapter);
-    setSyncEngine(nuevo);
+    r.viejo.__setOnlineForTests(false);
+    await nuevo.intend('test', 'doc');
+    // Antes del arreglo: la hora de ahora (`newestKnownClock` daba 0).
+    const sello = selloCon(nuevo);
+    expect(sello).toBe(r.FUT + 1);
+    const alta = copia('otra vez', sello);
+    r.localStore.set('doc', alta as unknown as SyncEntity<TestEntity>);
+    nuevo.queueWrite('test', 'doc', alta);
+    await settle(30);
+    await arrancarYSubir(nuevo, uid);
+    expect(ver(coll(uid).__cloud('doc'))).toBe('otra vez');
+    expect(ver(r.localStore.get('doc'))).toBe('otra vez');
+    expect(enCola(nuevo)).toEqual([]);
+    expect(sets(uid)).toEqual({ok: 1, vieja: 0});
+  });
+
+  it('R9-951 (S234): la fila d al reves: el anuncio del viejo leyo Nfut y despues se aplico ahi una copia mas nueva del otro (`copied`): la lapida hecha en el nuevo sin sesion va sobre lo que leyo el anuncio (`seen`, `deleteClockOf` del viejo), no sobre esa copia', async () => {
+    const uid = 'u-r9951-seen';
+    const r = await viejoSolo(uid);
+    otro(uid, 'doc', copia('Nfut', r.FUT));
+    await settle(30);
+    r.viejo.__setOnlineForTests(false);
+    await r.viejo.intend('test', 'doc', true);
+    otro(uid, 'doc', copia('N2', r.FUT + MIN));
+    await settle(30);
+    expect(ver(r.localStore.get('doc'))).toBe('N2');
+    // CONTROL: sin `seen`, el viejo no da ninguno de los dos relojes.
+    expect(r.viejo.newestKnownClock('test', 'doc')).toBeLessThan(r.FUT);
+    const nuevo = motor(r.adapter);
+    r.localStore.delete('doc');
+    nuevo.queueDelete('test', 'doc');
+    await settle(30);
+    expect(enCola(nuevo)).toEqual([{id: 'doc', borrada: true, t: r.FUT + 1}]);
+  });
+
+  it('R9-951 (S234): «lo suyo» +10 min del conflicto que espera en el viejo cuenta en la edicion hecha en el nuevo sin sesion (R9-943, `newestClockOf` del viejo)', async () => {
+    const uid = 'u-r9951-conflicto';
+    const r = await viejoSolo(uid);
+    const L = copia('L', r.T - 20_000);
+    r.localStore.set('doc', L as unknown as SyncEntity<TestEntity>);
+    r.viejo.queueWrite('test', 'doc', L);
+    await settle(30);
+    otro(uid, 'doc', copia('R', r.T - 10_000));
+    await settle(30);
+    otro(uid, 'doc', copia('R2', r.FUT));
+    await settle(30);
+    // CONTROL: el conflicto espera en el viejo, y la fila es «lo mio».
+    expect(r.viejo.getState().conflicts).toHaveLength(1);
+    expect(ver(r.localStore.get('doc'))).toBe('L');
+    expect(selloCon(r.viejo, r.T - 20_000)).toBe(r.FUT + 1);
+    const nuevo = motor(r.adapter);
+    await nuevo.intend('test', 'doc');
+    expect(selloCon(nuevo, r.T - 20_000)).toBe(r.FUT + 1);
+  });
+
+  it('R9-951 (S234): la lapida PROPIA hecha en el nuevo sin sesion (FUT + 1): arrancado, despues de que una copia del otro retira mis relojes (su lapida con FUT), la re-creacion va por delante de las dos', async () => {
+    const uid = 'u-r9951-propia';
+    const r = await borradoAlReves(uid);
+    await arrancarYSubir(r.nuevo, uid);
+    expect(reloj(coll(uid).__cloud('doc'))).toBe(r.FUT + 1);
+    otro(uid, 'doc', lapidaDe('Nfut', r.FUT));
+    await settle(30);
+    expect(selloCon(r.nuevo)).toBe(r.FUT + 2);
+  });
+
+  // CONTROL (pasa tambien con el `src/` de b015a970): la nota de
+  // `queueDelete` en el viejo sin sesion no se hace, y no hace falta: el eco
+  // de la lapida la anota en el nuevo.
+  it('R9-951 (S234) CONTROL: la lapida reenviada desde un viejo DESMONTADO (sin sesion, fila c de D11-F3): despues de que una copia del otro retira mis relojes, la re-creacion va por delante de ella', async () => {
+    const uid = 'u-r9951-reenviada';
+    const r = await dosMotoresConW(uid);
+    r.viejo.dispose();
+    r.nuevo.__setOnlineForTests(false);
+    await r.nuevo.intend('test', 'doc', true);
+    r.localStore.delete('doc');
+    r.viejo.queueDelete('test', 'doc');
+    await settle();
+    expect(enCola(r.nuevo)).toEqual([{id: 'doc', borrada: true, t: r.FUT + 1}]);
+    expect(await subir(r, uid)).toEqual({nube: 'LAPIDA(W)', cola: []});
+    otro(uid, 'doc', lapidaDe('W', r.FUT));
+    await settle(30);
+    expect(selloCon(r.nuevo)).toBe(r.FUT + 2);
+  });
+
+  it('R9-951 (S234) CONTROL: un motor montado de OTRA cuenta no cuenta: con su copia +10 min y su lapida adelantada, el borrado y el alta hechos en el nuevo sin sesion (la tienda es de otra cuenta) van con la hora de ahora, como antes', async () => {
+    const uidB = 'u-r9951-otra-b';
+    const duenoA = 'u-r9951-otra-a';
+    const r = await viejoSolo(uidB, duenoA);
+    otro(uidB, 'doc', copia('Nfut', r.FUT));
+    otro(uidB, 'doc2', lapidaDe('X', r.FUT));
+    await settle(30);
+    r.viejo.__setOnlineForTests(false);
+    await r.viejo.intend('test', 'doc', true);
+    // CONTROL: el viejo (cuenta B) conoce las dos.
+    expect(r.viejo.newestKnownClock('test', 'doc')).toBe(r.FUT);
+    expect(r.viejo.newestKnownClock('test', 'doc2')).toBe(r.FUT);
+    const nuevo = motor(r.adapter);
     const antes = Date.now();
-    const sello = nextUserStamp('test', 'doc', null);
-    // HUECO: `newestKnownClock` da 0 sin sesion y no pregunta al viejo.
+    r.localStore.delete('doc');
+    nuevo.queueDelete('test', 'doc');
+    await settle(30);
+    const cola = nuevo
+      .__getQueueForTests()
+      .map(q => ({uid: q.uid, id: q.id, t: reloj(q.data)}));
+    expect(cola).toEqual([{uid: duenoA, id: 'doc', t: expect.any(Number)}]);
+    expect(cola[0].t).toBeGreaterThanOrEqual(antes);
+    expect(cola[0].t).toBeLessThan(r.FUT);
+    // El dueno ya se leyo (el borrado): la puerta no pregunta a B.
+    expect(nuevo.newestKnownClock('test', 'doc2')).toBe(0);
+    setSyncEngine(nuevo);
+    const sello = nextUserStamp('test', 'doc2', null);
     expect(sello).toBeGreaterThanOrEqual(antes);
     expect(sello).toBeLessThan(r.FUT);
+  });
+
+  // LIMITE R9-951 (S234): la puerta pregunta a los motores de la cuenta de la
+  // tienda solo cuando el nuevo ya leyo el dueno (`loadStoreOwner`: lo lee el
+  // primer anuncio o escritura en el). Leerlo al montar (`revive`) lo dejaria
+  // fijado en memoria en medio del reclamo de `AuthContext` (que reescribe las
+  // claves en cada arranque con cuenta) y podria quedar en
+  // `HELD_WRITES_ACCOUNT` hasta el `start()`. Los servicios anuncian antes de
+  // sellar, salvo los que sellan antes del `await intend` (VISTOS de la 233:
+  // `[chapter].tsx`, `lectio.tsx`, `addCard`): la primera alta en el nuevo
+  // sin sesion, ahi, va con la hora de ahora. Fija lo de hoy.
+  it('LIMITE R9-951 (S234): sin anuncio ni escritura en el nuevo (el dueno de la tienda sin leer), la puerta da 0 y el alta va con la hora de ahora', async () => {
+    const uid = 'u-r9951-limite';
+    const r = await viejoSolo(uid);
+    otro(uid, 'doc', lapidaDe('X', r.FUT));
+    await settle(30);
+    const nuevo = motor(r.adapter);
+    const antes = Date.now();
+    expect(nuevo.newestKnownClock('test', 'doc')).toBe(0);
+    const sello = selloCon(nuevo);
+    expect(sello).toBeGreaterThanOrEqual(antes);
+    expect(sello).toBeLessThan(r.FUT);
+  });
+
+  // S234 (verificador de R9-951, un tercero) — filas que matan mutantes que
+  // las de arriba dejaban vivos (`verif-R9-951`, tabla de mutantes).
+
+  // Mata «el sello que baja»: `restamp` con `known + 1` aunque `known` vaya
+  // por detras del sello de la llamada (la hora de ahora).
+  it('R9-951 (S234, verif): el viejo conoce una copia VIEJA (T - 20 s): la lapida hecha en el nuevo sin sesion no baja a ese reloj, va con la hora de ahora', async () => {
+    const uid = 'u-r9951-baja';
+    const r = await viejoSolo(uid);
+    otro(uid, 'doc', copia('V', r.T - 20_000));
+    await settle(30);
+    expect(ver(r.localStore.get('doc'))).toBe('V');
+    r.viejo.__setOnlineForTests(false);
+    await r.viejo.intend('test', 'doc', true);
+    const nuevo = motor(r.adapter);
+    const antes = Date.now();
+    r.localStore.delete('doc');
+    nuevo.queueDelete('test', 'doc');
+    await settle(30);
+    const cola = enCola(nuevo);
+    expect(cola).toEqual([{id: 'doc', borrada: true, t: expect.any(Number)}]);
+    expect(cola[0].t).toBeGreaterThanOrEqual(antes);
+    await arrancarYSubir(nuevo, uid);
+    expect(ver(coll(uid).__cloud('doc'))).toBe('LAPIDA(V)');
+    expect(r.localStore.has('doc')).toBe(false);
+  });
+
+  // Mata «el reloj igual»: `known > stamp` en vez de `nextUpdatedAt(known,
+  // stamp)`. Con el reloj del viejo IGUAL al sello de la llamada, la lapida va
+  // un paso por delante (la regla de `nextUpdatedAt`), no empatada.
+  it('R9-951 (S234, verif): el LIMITE del empate: el viejo conoce el reloj K y el borrado en el nuevo sin sesion se hace en el mismo milisegundo K: la lapida va con K + 1', async () => {
+    const uid = 'u-r9951-empate';
+    const r = await viejoSolo(uid);
+    const K = Date.now() + 5_000;
+    const reloj0 = jest.spyOn(Date, 'now').mockReturnValue(K);
+    try {
+      otro(uid, 'doc', copia('K', K));
+      await settle(30);
+      expect(ver(r.localStore.get('doc'))).toBe('K');
+      r.viejo.__setOnlineForTests(false);
+      await r.viejo.intend('test', 'doc', true);
+      const nuevo = motor(r.adapter);
+      r.localStore.delete('doc');
+      nuevo.queueDelete('test', 'doc');
+      await settle(30);
+      expect(enCola(nuevo)).toEqual([{id: 'doc', borrada: true, t: K + 1}]);
+    } finally {
+      reloj0.mockRestore();
+    }
+  });
+
+  // Mata «el dueno retenido pregunta a cualquiera»: con el dueno de la tienda
+  // sin saber (`HELD_WRITES_ACCOUNT`: la clave del reclamo y la marca no
+  // coinciden), lo escrito sin sesion espera la respuesta del proximo
+  // ingreso (R9-664) y no se sella sobre lo que sabe un motor con sesion: esa
+  // cuenta puede no ser la que lo adopte.
+  it('R9-951 (S234, verif): el dueno RETENIDO (HELD): el borrado y el alta hechos en el nuevo sin sesion no preguntan al viejo (con sesion): van con la hora de ahora', async () => {
+    const uid = 'u-r9951-held';
+    const r = await viejoSolo(uid);
+    otro(uid, 'doc', copia('Nfut', r.FUT));
+    otro(uid, 'doc2', lapidaDe('X', r.FUT));
+    await settle(30);
+    r.viejo.__setOnlineForTests(false);
+    await r.viejo.intend('test', 'doc', true);
+    // CONTROL: el viejo conoce las dos.
+    expect(r.viejo.newestKnownClock('test', 'doc')).toBe(r.FUT);
+    expect(r.viejo.newestKnownClock('test', 'doc2')).toBe(r.FUT);
+    // El reclamo a medias: el dueno no se puede saber.
+    await AsyncStorage.setItem(STORE_CLAIM_KEY, 'u-r9951-held-otra');
+    const nuevo = motor(r.adapter);
+    const antes = Date.now();
+    r.localStore.delete('doc');
+    nuevo.queueDelete('test', 'doc');
+    await settle(30);
+    const cola = nuevo
+      .__getQueueForTests()
+      .map(q => ({uid: q.uid, id: q.id, t: reloj(q.data)}));
+    expect(cola).toEqual([
+      {uid: HELD_WRITES_ACCOUNT, id: 'doc', t: expect.any(Number)},
+    ]);
+    expect(cola[0].t).toBeGreaterThanOrEqual(antes);
+    expect(cola[0].t).toBeLessThan(r.FUT);
+    expect(nuevo.newestKnownClock('test', 'doc2')).toBe(0);
+    const sello = selloCon(nuevo);
+    expect(sello).toBeGreaterThanOrEqual(antes);
+    expect(sello).toBeLessThan(r.FUT);
+  });
+
+  // Mata «solo el primero»: con DOS motores viejos montados de la cuenta, el
+  // sello toma el maximo de los dos, no el del primero montado.
+  it('R9-951 (S234, verif): dos motores viejos de la cuenta montados (el primero no sabe nada del doc): la lapida en el nuevo sin sesion va sobre lo que sabe el segundo', async () => {
+    const uid = 'u-r9951-dos-viejos';
+    const r = await viejoSolo(uid);
+    const viejo2 = motor(r.adapter);
+    await viejo2.start(uid);
+    await settle(30);
+    // El oyente es el del ultimo enganchado (viejo2): la copia llega ahi.
+    otro(uid, 'doc', copia('Nfut', r.FUT));
+    await settle(30);
+    viejo2.__setOnlineForTests(false);
+    r.viejo.__setOnlineForTests(false);
+    await viejo2.intend('test', 'doc', true);
+    // CONTROL: el segundo (el que escribe la cola) sabe el doc. (El primero
+    // lo ve en `newestKnownClock` por `sameAccountWriter`, no en su
+    // `deleteClockOf`, que es lo que pregunta `restamp`.)
+    expect(viejo2.newestKnownClock('test', 'doc')).toBe(r.FUT);
+    const nuevo = motor(r.adapter);
+    r.localStore.delete('doc');
+    nuevo.queueDelete('test', 'doc');
+    await settle(30);
+    expect(enCola(nuevo)).toEqual([{id: 'doc', borrada: true, t: r.FUT + 1}]);
+  });
+
+  // HUECO S234-verif — MEDIDO con el arreglo puesto (1f4ac32e), verde: fija
+  // lo de hoy, no lo deseado. Si se arregla, darlas vuelta.
+  // (A) `restamp` se evalua en la cadena de `enqueue`, una vez leido el
+  // dueno: un viejo DESMONTADO entre la llamada y esa lectura ya no esta en
+  // `mountedEngines` (y `stop()` le borro el `uid`), y la lapida sale con la
+  // hora de ahora: lo de R9-951 otra vez. La ventana es la lectura del dueno
+  // (o los turnos de la cadena delante); aqui, el `dispose` en el mismo tick.
+  it('HUECO S234-verif (A): el viejo desmontado entre el borrado en el nuevo sin sesion y la lectura del dueno: la lapida sale con la hora de ahora y el doc vuelve', async () => {
+    const uid = 'u-r9951-hueco-a';
+    const r = await viejoSolo(uid);
+    otro(uid, 'doc', copia('Nfut', r.FUT));
+    await settle(30);
+    r.viejo.__setOnlineForTests(false);
+    await r.viejo.intend('test', 'doc', true);
+    const nuevo = motor(r.adapter);
+    r.localStore.delete('doc');
+    nuevo.queueDelete('test', 'doc');
+    r.viejo.dispose();
+    await settle(30);
+    const cola = enCola(nuevo);
+    expect(cola).toEqual([{id: 'doc', borrada: true, t: expect.any(Number)}]);
+    expect(cola[0].t).toBeLessThan(r.FUT);
+    await arrancarYSubir(nuevo, uid);
+    expect(ver(coll(uid).__cloud('doc'))).toBe('Nfut');
+    expect(ver(r.localStore.get('doc'))).toBe('Nfut');
+    expect(enCola(nuevo)).toEqual([]);
+    expect(sets(uid)).toEqual({ok: 0, vieja: 0});
+    expect(nuevo.getState()).toMatchObject({droppedWrites: 0, lastError: null});
+  });
+
+  // (B) `batchEntity` (la lapida de lote: `queueWrites`/`queueRestored` con
+  // `deleted`) no tiene el `restamp`: la fila e de D11-F3 al reves. Con el
+  // reloj de la fila en `data` (lo que pasa `pushNotesFold`) va bien; con
+  // `data: {}` sale con la hora de ahora y el doc vuelve. Desde R9-949 (S234)
+  // `BackupService` manda el piso del id viejo en `data` (salvo que no haya
+  // ninguno sano): esta fila llama al motor directo.
+  it('HUECO S234-verif (B): la lapida de lote sin reloj en el nuevo sin sesion sale con la hora de ahora y el doc vuelve; con el reloj de la fila, un paso por delante', async () => {
+    const uid = 'u-r9951-hueco-b';
+    const r = await viejoSolo(uid);
+    otro(uid, 'doc', copia('Nfut', r.FUT));
+    otro(uid, 'doc2', copia('Mfut', r.FUT));
+    await settle(30);
+    r.viejo.__setOnlineForTests(false);
+    await r.viejo.intend('test', 'doc', true);
+    await r.viejo.intend('test', 'doc2', true);
+    const nuevo = motor(r.adapter);
+    r.localStore.delete('doc');
+    r.localStore.delete('doc2');
+    nuevo.queueWrites([
+      {collection: 'test', id: 'doc', data: {}, deleted: true},
+      {collection: 'test', id: 'doc2', data: {updatedAt: r.FUT}, deleted: true},
+    ]);
+    await settle(30);
+    const cola = enCola(nuevo);
+    expect(cola).toHaveLength(2);
+    expect(cola.find(q => q.id === 'doc')?.t).toBeLessThan(r.FUT);
+    expect(cola.find(q => q.id === 'doc2')?.t).toBe(r.FUT + 1);
+    await arrancarYSubir(nuevo, uid);
+    expect(ver(coll(uid).__cloud('doc'))).toBe('Nfut');
+    expect(ver(r.localStore.get('doc'))).toBe('Nfut');
+    expect(ver(coll(uid).__cloud('doc2'))).toBe('LAPIDA(Mfut)');
+    expect(r.localStore.has('doc2')).toBe(false);
   });
 });
