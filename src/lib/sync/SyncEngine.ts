@@ -5115,16 +5115,22 @@ export class SyncEngine {
     // and after a `stop()` both would happen in the next account's session:
     // the conflict would be theirs to see and to resolve into their cloud.
     if (!isCurrent()) return false;
-    // R9-126 (S230) — before anything below looks at the queue: a write of
-    // this doc the server denied, and this copy is why (see `settleDenied`).
-    // The entry leaves, and what follows decides as with nothing queued.
-    if (data) this.settleDenied(adapter.collection, id, data);
     // R9-738 — the user deleted the doc while its mark went to disk (see
     // below), and that delete already went up: the cloud holds it, over the
     // copy. Applied, the copy came back on this phone only. With the
     // tombstone still in the queue the copy is not settled here: it goes on
     // like one that arrives after the delete, and is held while the tombstone
     // waits (R9-256, R9-262) or comes in if it is the newer one.
+    // R9-942 (S233) — before `settleDenied` below: a tombstone the server
+    // DENIED, and this copy is why, did not go up (the cloud holds the copy).
+    // Taken out first, its empty slot read as «went up», and the copy was
+    // settled here without being applied: deleted here, alive in the cloud,
+    // with no notice. With the listener alive the take-back of the denied
+    // `set()` brought the copy again and it came in; with it down nothing
+    // did, for the rest of the session. Now the tombstone is still queued
+    // here, the copy goes on, `settleDenied` takes the tombstone out, and
+    // the copy comes in as with nothing queued (with the listener alive, in
+    // this delivery: its take-back then finds it here, same clock).
     if (
       markedOver &&
       !local &&
@@ -5132,6 +5138,10 @@ export class SyncEngine {
     ) {
       return true;
     }
+    // R9-126 (S230) — before anything below looks at the queue: a write of
+    // this doc the server denied, and this copy is why (see `settleDenied`).
+    // The entry leaves, and what follows decides as with nothing queued.
+    if (data) this.settleDenied(adapter.collection, id, data);
 
     // R9-160 — while its conflict waits for the user, a doc takes nothing from
     // the remote side. A later change of the other device (outside the 30 s

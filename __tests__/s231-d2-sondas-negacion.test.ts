@@ -1346,7 +1346,8 @@ describe('S231 D2-H1 — la lectura puntual de una negada (`readDenied`) y el cu
 });
 
 // -------------------------------------------------------------
-// D2-H3 — CIERTO EN EL PASO, FALSO EN EL DESENLACE que el informe da.
+// D2-H3 — CIERTO EN EL PASO, FALSO EN EL DESENLACE que el informe da;
+// ARREGLADO en la 233 (`R9-942`).
 //
 // El paso es cierto: en el camino «marca primero» (R9-738), con la lapida
 // de un borrado hecho durante la espera del disco NEGADA y marcada, la
@@ -1380,6 +1381,15 @@ describe('S231 D2-H1 — la lectura puntual de una negada (`readDenied`) y el cu
 //
 // Reglas vivas: NO. Sin negacion la lapida sube y el corte hace lo suyo
 // (fila «vivas»).
+//
+// S233 — el arreglo: el corte R9-738 se mira ANTES de `settleDenied`. Con
+// la lapida negada todavia en la cola, el corte no se toma; despues
+// `settleDenied` la saca y C entra como sin nada en cola, en la misma
+// entrega retenida. Con el oyente muerto, C se aplica (la fila HUECO, dada
+// vuelta). Con el oyente vivo, el desenlace es el mismo (C, sin aviso) pero
+// C entra antes: en la entrega retenida, no con el take-back (que la
+// encuentra aqui, mismo reloj); cambia la `traza` de esas filas. Fila
+// nueva: C a 20 s (el eco de la lapida, dentro de 30 s de C).
 // -------------------------------------------------------------
 
 /** N (vieja, sincronizada) aqui y en la nube. Llega C del otro, con el
@@ -1435,7 +1445,7 @@ async function borroConLaMarcaEnEspera(opts: {
 
 describe('S231 D2-H3 — `settleDenied` antes del corte R9-738, en el camino «marca primero»', () => {
   it.each(ORDENES)(
-    'D2-H3 con el oyente VIVO (%s): la lapida negada sale de la cola y la entrega retenida NO aplica C, pero el take-back la trae otra vez y C se aplica: el doc vuelve, aqui como en la nube, sin aviso',
+    'D2-H3 con el oyente VIVO (%s), desde R9-942 (S233): la lapida negada sale de la cola y la entrega retenida aplica C (el take-back la encuentra aqui): el doc vuelve, aqui como en la nube, sin aviso',
     async (_orden, primeroTakeBack) => {
       const r = await borroConLaMarcaEnEspera({
         uid: `u-h3-${primeroTakeBack}`,
@@ -1470,18 +1480,11 @@ describe('S231 D2-H3 — `settleDenied` antes del corte R9-738, en el camino «m
         };
         expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
         // En que entrega se aplico C. Las dos primeras lecturas de la fila
-        // son la entrega retenida, antes y despues de la marca: con el
-        // oyente muerto son las unicas, y no aplican nada (fila HUECO). C se
-        // aplica despues de tres lecturas MAS: en una entrega posterior (el
-        // eco y el take-back; cual lectura es de cual, no se midio).
-        expect(r.traza).toEqual([
-          'leer',
-          'leer',
-          'leer',
-          'leer',
-          'leer',
-          'aplicar C',
-        ]);
+        // son la entrega retenida, antes y despues de la marca: desde
+        // R9-942 C se aplica ahi (en la 231, ahi no se aplicaba nada y C
+        // entraba despues de tres lecturas MAS, con el take-back). Las dos
+        // de despues son el eco y el take-back, que no aplican nada.
+        expect(r.traza).toEqual(['leer', 'leer', 'aplicar C', 'leer', 'leer']);
         await reintentar(r.engine, 8);
         expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
         expect(sets(r.uid)).toEqual({ok: 0, vieja: 1, otra: 0});
@@ -1492,7 +1495,7 @@ describe('S231 D2-H3 — `settleDenied` antes del corte R9-738, en el camino «m
     },
   );
 
-  it('HUECO D2-H3 (regla LWW, y el oyente MUERE entre la entrega de C y el borrado: no hay take-back): la lapida sale de la cola y C no se aplica; aqui borrado, en la nube C vivo, sin aviso, lo que dure la sesion; el reinicio trae C', async () => {
+  it('ARREGLADO R9-942 (D2-H3, regla LWW, y el oyente MUERE entre la entrega de C y el borrado: no hay take-back): la lapida sale de la cola y la entrega retenida aplica C; aqui y en la nube C, sin aviso; el reinicio no cambia nada', async () => {
     const r = await borroConLaMarcaEnEspera({
       uid: 'u-h3-muerto',
       adelantoC: 2 * MIN,
@@ -1509,22 +1512,23 @@ describe('S231 D2-H3 — `settleDenied` antes del corte R9-738, en el camino «m
       });
       r.espera.soltar();
       await settle(30);
-      // EL PASO: `settleDenied` saco la lapida, y el corte R9-738 dio por
-      // asentada la copia sin aplicarla.
+      // `settleDenied` saco la lapida y C entro. En la 231 el corte R9-738
+      // daba la copia por asentada sin aplicarla (local null, aplicados []
+      // y la traza ['leer', 'leer']), y asi quedaba toda la sesion.
       const esperado = {
-        local: null,
+        local: 'C',
         nube: 'C',
         cola: [],
         conflictos: [],
         droppedWrites: 0,
         pendingWrites: 0,
         lastError: null,
-        aplicados: [],
+        aplicados: ['C'],
         borrados: 0,
         lecturas: 0,
       };
       expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
-      expect(r.traza).toEqual(['leer', 'leer']);
+      expect(r.traza).toEqual(['leer', 'leer', 'aplicar C']);
       await reintentar(r.engine, 8);
       expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
       expect(sets(r.uid)).toEqual({ok: 0, vieja: 1, otra: 0});
@@ -1551,6 +1555,51 @@ describe('S231 D2-H3 — `settleDenied` antes del corte R9-738, en el camino «m
       p2?.stop();
     }
   });
+
+  // S233 — C a 20 s: el eco de la lapida (reloj de ahora) llega con C ya
+  // aplicada aqui, y dentro de los 30 s de ella. Es una copia de este
+  // aparato, y mas vieja: no levanta conflicto ni borra C.
+  it.each(ORDENES)(
+    'R9-942 (S233), D2-H3 con el oyente VIVO (%s) y C a 20 s: la entrega retenida aplica C, y el eco de la lapida (dentro de los 30 s) no la toca: C, sin conflicto y sin aviso',
+    async (_orden, primeroTakeBack) => {
+      const r = await borroConLaMarcaEnEspera({
+        uid: `u-h3-20s-${primeroTakeBack}`,
+        adelantoC: 20_000,
+        primeroTakeBack,
+      });
+      try {
+        expect(r.enEspera).toEqual({retenida: true, local: 'N', aplicados: 0});
+        expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+          local: null,
+          cola: [{id: 'doc', v: 'LAPIDA(N)', attempts: 1, espera: true}],
+        });
+        expect(sets(r.uid)).toEqual({ok: 0, vieja: 1, otra: 0});
+        r.espera.soltar();
+        await settle(30);
+        const esperado = {
+          local: 'C',
+          nube: 'C',
+          cola: [],
+          conflictos: [],
+          droppedWrites: 0,
+          pendingWrites: 0,
+          lastError: null,
+          aplicados: ['C'],
+          borrados: 0,
+          lecturas: 0,
+        };
+        expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
+        // C entra en la entrega retenida; el eco y el take-back, sin aplicar.
+        expect(r.traza).toEqual(['leer', 'leer', 'aplicar C', 'leer', 'leer']);
+        await reintentar(r.engine, 8);
+        expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
+        expect(sets(r.uid)).toEqual({ok: 0, vieja: 1, otra: 0});
+      } finally {
+        r.espera.restaurar();
+        r.engine.stop();
+      }
+    },
+  );
 
   it.each([
     [
