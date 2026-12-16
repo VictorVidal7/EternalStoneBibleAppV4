@@ -499,9 +499,10 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     `permission-denied` en cinco piezas. `R9-203` re-medido (F2). Nada publicado.
 42. ~~**La 231: el triaje de Duet D2 y D3, las decisiones y el cierre de docs de la 230**~~ Hecha
     (`detail/S230-reglas-lww.md` §6 y §8; 2026-12-15). Carriles P1 (la negación) y P2 (los sellos): cada hallazgo
-    de D2 corrido en jest contra `6d0359b5` y fijado como HUECO (`7827f779`, `71dee3b2`; sin tocar `src/`). D3: acortar unas etiquetas fuera de tope (`22ad41f0`), el
-    encabezado del borrador (`edd3ab1e`), M04 muere (`35374d39`), `firebase-tools` exacto (`b0c41b20`). El detalle de
-    la 230 completo (`5e3c9862`). Nuevos: `R9-936` a `R9-945` (`R9-937` aceptado; los demás `➡️ LANZAMIENTO`, H2).
+    de D2 corrido en jest contra `6d0359b5` y fijado como HUECO (`7827f779`, `71dee3b2`; sin tocar `src/`). D3:
+    acortar unas etiquetas fuera de tope (`22ad41f0`), el encabezado del borrador (`edd3ab1e`), M04 muere
+    (`35374d39`), `firebase-tools` exacto (`b0c41b20`). El detalle de la 230 completo (`5e3c9862`). Nuevos:
+    `R9-936` a `R9-945` (`R9-937` aceptado; los demás `➡️ LANZAMIENTO`, H2).
     **El motor no se tocó en la 231.** Rama: 55 commits sobre `aba85103` hasta `5e3c9862`; `npm run test:rules` 249
     de 249; `NODE_ENV=development npm run validate` exit 0, 754 suites, 9 550 de 9 550 (medido en `71dee3b2`).
     **Nada publicado, nada mergeado, nada pusheado.** Duet D4 (revisor de las reglas finales) y D5 (autor del
