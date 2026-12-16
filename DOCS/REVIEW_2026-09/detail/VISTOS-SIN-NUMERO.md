@@ -128,3 +128,30 @@ Del triaje de Duet D2 sobre la rama `fix/s230-reglas-lww` (`detail/S230-reglas-l
 - Sync, de pasada (carril D, visto al arreglar `R9-941`; sin medir aparte): la entrega de `readDenied` pone
   `lastError: null` aunque el oyente de la colección siga caído, así que el error del oyente deja de verse. Ya
   pasaba antes de la 233 (`src/lib/sync/SyncEngine.ts`, `readDenied`).
+- Sync, `R9-938` (verificación de cierre; medido y fijado en verde): dos anuncios en vuelo: `seen` es por doc (lo
+  pone el último anuncio), no por escritura. Con dos anuncios del mismo doc y una copia +10 min aplicada entre los
+  dos, el segundo lee esa copia, y la lápida del primero (foto antes del `intend`) se sella sobre ella: sube con
+  FUT + 1 (FUT + 2 con doble toque) y la borra. En revB S9, con un solo anuncio, esa lápida se niega. Antes de
+  `738ed2b6`, si el segundo anuncio era una edición que no escribe, la lápida se negaba y Nfut quedaba; con doble
+  toque ya terminaba borrado. Lado conservador (alguien de este proceso sí vio la copia), más ancho que el
+  comentario de `seen`. Fila «VISTO S233 — dos anuncios en vuelo, una copia entre medio»
+  (`__tests__/s230-r9-126-revB-sondas.test.ts`, `6dcef94a`; con `738ed2b6` revertido cae).
+- Sync, el relevo de motores para `seen` (lector de dos motores, por lectura sobre `738ed2b6`; sondas en
+  `_scratch/S233-informes/lector-dos-motores.md`, sin correr). `seen` vive solo en memoria, y el sello se calcula en
+  el motor al que llama el código, mientras que `noteIntent` reenvía el anuncio antes de leer la fila. **S1:** el
+  anuncio va al motor viejo, que todavía escribe la cola (`seen = FUT` allí); durante el `await` que borra la fila
+  se monta el árbol nuevo, su efecto lo vuelve la instancia sin haber leído la cola, y `getSyncEngine()?.queueDelete`
+  (`notes.tsx`, `FavoritesContext.tsx`) va al nuevo, sin uid ni `seen`: la lápida sale con la hora de ahora, por
+  debajo de FUT. **S2:** la pantalla del capítulo guarda el motor antes del bucle (`[chapter].tsx`) y
+  `clearHighlight` anuncia con el actual (`HighlightService.ts`): el anuncio va al nuevo y el borrado al viejo ya
+  desmontado, al que `stop()` le borró uid, marcas y conflictos; no ve un conflicto pendiente en el nuevo cuya copia
+  (FUT) no se aplicó. **Anterior a la 233:** en `d8097c61` el mismo corte ya perdía `intent.before` y las marcas;
+  `R9-938` no alcanza al relevo. P3 bajo: pide los dos árboles montados a la vez (`R9-781`, nunca medido en el
+  aparato), un reloj adelantado y, en S1, un `lastKnown` viejo. Con las reglas de hoy el otro aparato ignora el
+  borrado; con la LWW, 8 negadas, aviso y el doc vuelve. Requisito de un arreglo: consultar a los otros motores
+  montados de la misma cuenta (recorrer `mountedEngines`, como el aviso de conflicto resuelto), no solo
+  `sameAccountWriter`. En `batchEntity`, `down` y la lápida de `settleIntents` el lector no encontró efecto propio
+  del relevo; el mapa de `R9-936`, si se diseña por instancia, tendría el mismo hueco (requisito de su diseño).
+- Sync, `IntentLog.write` (el mismo lector, por lectura): no mira quién escribe la cola; un `rebase`, `forget` o
+  `withdraw` del motor viejo pisa la lista de intenciones del nuevo en la clave compartida
+  (`src/lib/sync/intents.ts`). Afecta la durabilidad de las intenciones, no los sellos.

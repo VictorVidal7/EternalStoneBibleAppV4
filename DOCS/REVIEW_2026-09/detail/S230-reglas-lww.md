@@ -153,8 +153,9 @@ cierre de la 231 (`4704cdd8`, con el OK de Victor y el CI verde).
   Receta candidata, sin armar: un APK debug con `useEmulator` contra el emulador de Firestore de esta sesión.
 - `notAnonymous()` sigue escrita y sin usar: se activa después de medir el token tras `linkWithCredential` en un
   aparato (en el emulador de Auth con el SDK web ya dice `google.com`: Duet D1-10).
-- **La auditoría cuenta además** (Duet D3): relojes que no son sanos (`NaN`, infinitos, negativos, 1e14 o más) y los de 1e14 − 1 (`R9-946`; no
-  bloquean, pero dicen qué escritor los produjo), registros de `conflicts` con una versión ANIDADA fuera de tope
+- **La auditoría cuenta además** (Duet D3): relojes que no son sanos (`NaN`, infinitos, negativos, 1e14 o más; no
+  bloquean, pero dicen qué escritor los produjo) y los sanos desde 1e14 − 1 hasta 1e14 sin llegar (`R9-946`: la
+  regla no los bloquea, pero la app ya no puede editar ni borrar ese doc; Duet D10-9), registros de `conflicts` con una versión ANIDADA fuera de tope
   (`kept` y «acortar» no valen en lo anidado: ese registro no se puede volver a escribir, D3-9), y docs de
   `bookmarks` que alguna versión vieja todavía escriba.
 - **El piso de build es posterior a la versión que dejó de escribir `bookmarks`** (D3-14): las reglas nuevas solo
@@ -165,13 +166,15 @@ cierre de la 231 (`4704cdd8`, con el OK de Victor y el CI verde).
   fuera del plano básico a un carácter del tope, con una cuenta de prueba.
 - **El tope de `note` y de `tags` en la interfaz** (decisión de Victor, sesión 231): la interfaz corta en el mismo
   número que las reglas (200 000 caracteres; 200 colecciones) antes de publicarlas. Hecho en la 232 (`1b112999`, Duet D8; `R9-945`).
-- **Ningún build desde `main` antes de los arreglos de la 233.** `R9-939` (c) muerde con las reglas de HOY y lo
-  trae el sello nuevo (como `R9-937`, que Victor aceptó); y el build que lleve el motor y los sellos es el piso del
+- **Ningún build desde `main` antes de los arreglos de la 233.** `R9-939` (c) muerde con las reglas de HOY (la
+  lápida queda bajo la copia, medido; que el otro aparato la ignore está medido para (a) e inferido para (c), sin
+  fila propia; Duet D10-17) y lo trae el sello nuevo (como `R9-937`, que Victor aceptó; lo arregla `c8248f8e`, en la
+  rama de la 233); y el build que lleve el motor y los sellos es el piso del
   día de publicar: tiene que llevar también los arreglos de `R9-936`, `R9-938` a
   `R9-944`, y el de `R9-947` si se elige el arreglo en la app (Duet D6-2). **Sesión 233 (§10):** entraron
-  `R9-938`, `R9-939`, `R9-941`, `R9-942` y `R9-944`, y `R9-940` con una duda abierta; `R9-946` ya no va en el build
-  (opción A, abajo). La compuerta sigue en pie: faltan `R9-936` y `R9-943` (PENDIENTE, carril C / F), la fila de
-  control de `R9-940` (carril F) y la verificación de cierre de cada arreglo.
+  `R9-938`, `R9-939`, `R9-940`, `R9-941`, `R9-942` y `R9-944`, con su verificación de cierre hecha; `R9-946` ya no va
+  en el build (opción A, abajo). La compuerta sigue en pie: faltan `R9-936` y `R9-943` (PENDIENTE, carril C / F) y
+  el empate de la unión de `R9-939` (divergencia callada con LWW; en arreglo, carril A, retomado).
 - **El sello sobre un reloj que no es sano (`R9-946`): opción A, sesión 233.** Sin arreglo en la app (el candidato,
   descartado por lo medido); lo decide la auditoría de producción, como `R9-947`, y **la auditoría tiene que correr
   ANTES de cortar el build piso**. Si encuentra algún reloj de 1e14 − 1 o más: reparar ese doc en la nube, o la
@@ -183,7 +186,8 @@ cierre de la 231 (`4704cdd8`, con el OK de Victor y el CI verde).
 - **Un plan de vuelta atrás** (D3): si las reglas nuevas niegan en masa, se vuelven a publicar las vivas de hoy
   (las 9 líneas). **Ojo (Duet D6-1):** al publicar, el borrador pasa a `firestore.rules`; antes hay que copiar las
   9 líneas a un archivo propio (p. ej. `firestore.rules.prev`, con su sha en `__tests__/firestoreRules.test.ts`) y
-  el plan publica ESE archivo.
+  el plan publica ESE archivo (copiarlo sobre `firestore.rules`, o apuntar `firebase.json` a él, y
+  `firebase deploy --only firestore:rules`; `firebase.json` publica `firestore.rules`; Duet D10-19).
   Lo decide y lo hace Victor; el motor trata una negación sin explicar como `R9-33` (8 intentos y aviso), así que
   lo negado en esa ventana se pierde con aviso.
 
@@ -291,8 +295,10 @@ de `resolveConflict` con el oyente caído); `R9-942`, `settleDenied` después de
 Fecha: 2026-12-16. Ningún informe de carril dice haber desplegado algo. Cada carril trabajó en su worktree sobre
 `d8097c61`; sus commits están en la rama de la sesión (`738ed2b6`). Los shas de abajo son los integrados (los de
 los informes son de los worktrees). Informes: `_scratch/S233-informes/`; evidencia de revertir de B y D:
-`_scratch/S233-evid/`. La evidencia de revertir se corrió en el worktree de cada carril; **la verificación de
-cierre sobre la rama: PENDIENTE.** El detalle de cada número, en `BUGS.md`.
+`_scratch/S233-evid/`. La evidencia de revertir se corrió en el worktree de cada carril; la verificación de
+cierre (revert por pieza y mutantes, `_scratch/S233-informes/verif-*.md`), en worktrees sobre `738ed2b6` y
+`0a0318aa`; sus filas nuevas, en `6dcef94a`, `86cb2678`, `9dbdc997` y `2412f666`. El detalle de cada número, en
+`BUGS.md`.
 
 **Lo que entró, por carril.**
 
@@ -307,8 +313,9 @@ cierre sobre la rama: PENDIENTE.** El detalle de cada número, en `BUGS.md`.
 | E      | `R9-946` | `2c91e77e`, `a020de72`, `40b822c5` | Solo mediciones (jest con `lwwOk` entera y filas de reglas en el emulador); sin arreglo                                                    |
 | E      | —        | `793374c4`                         | La cabecera de `timeUtils.ts`, contra el código de hoy (Duet D6-24)                                                                        |
 
-Estado: `R9-938`, `R9-939`, `R9-941`, `R9-942` y `R9-944`, ✅ ARREGLADO (verificación de cierre pendiente).
-`R9-940`, arreglo integrado; el cierre espera la fila de control del carril F. `R9-946`, opción A (§5).
+Estado: `R9-938`, `R9-940`, `R9-941`, `R9-942` y `R9-944`, ✅ ARREGLADO, con la verificación de cierre hecha
+(`R9-940`, tras la fila de control del carril F: no es regresión). `R9-939`, verificado; el empate de la unión da
+una divergencia callada con LWW: en arreglo (carril A, retomado). `R9-946`, opción A (§5).
 
 **Lo descartado, con su porqué.**
 
@@ -327,8 +334,10 @@ Estado: `R9-938`, `R9-939`, `R9-941`, `R9-942` y `R9-944`, ✅ ARREGLADO (verifi
   mientras el motor la recuerde») era falsa; corregida en `BUGS.md` (por lectura).
 - Del inventario de sellos (`_scratch/S233-informes/inventario-sellos.md`, por lectura sobre `d8097c61`): la fila
   que escribe el pliegue de notas cuando une textos (N1) y el restore con cuenta (N3, §3): PENDIENTE (carril C / F).
-- `R9-940`: el residuo del import de un respaldo y la duda de diseño (la lápida del import sellada por encima puede
-  borrar en todos lados el texto más nuevo del otro): pendiente de la fila de control del carril F.
+- `R9-940`: el residuo del import de un respaldo (sin marca del doc, la lápida con el reloj de ahora;
+  `removedClocks` solo viaja por `pushNotesFold`, `BackupService` manda `data: {}`). La duda de diseño la cerró la
+  fila de control del carril F: no es regresión (con relojes sanos el import ya borraba en todos lados el texto más
+  nuevo del otro; `R9-940` solo iguala el caso adelantado).
 - Abierto de `R9-939` y `R9-938` (detalle en `BUGS.md`): el arranque ya no hace lo mismo que el camino vivo cuando
   la copia llega después del anuncio; el empate en la unión (familia de `R9-937`); `seen` es más ancho que el bug;
   con dos motores, si `noteIntent` va al motor que escribe la cola, `seen` queda en ese motor y se comporta como
@@ -336,4 +345,5 @@ Estado: `R9-938`, `R9-939`, `R9-941`, `R9-942` y `R9-944`, ✅ ARREGLADO (verifi
 - `R9-946`: la auditoría de producción, ANTES de cortar el build piso (§5).
 - Sin número (`detail/VISTOS-SIN-NUMERO.md`, 233): la entrega de `readDenied` pone `lastError: null` aunque el
   oyente siga caído.
-- La verificación de cierre de cada arreglo, sobre la rama integrada.
+- Sin número (`detail/VISTOS-SIN-NUMERO.md`, 233), de la verificación y del lector de dos motores: dos anuncios en
+  vuelo (`seen` es por doc), el relevo de motores para `seen` (anterior a la 233) e `IntentLog.write`.

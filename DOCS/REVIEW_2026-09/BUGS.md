@@ -20416,7 +20416,27 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
     - **Queda abierto:** `seen` es más ancho que el bug (todo borrado anunciado sella sobre la fila que leyó su
       anuncio; sin cubrir, un caso raro: dos anuncios del mismo doc en vuelo con una copia en medio). Con dos
       motores, si `noteIntent` va al motor que escribe la cola, `seen` queda en ese motor y se comporta como antes.
-    - **Verificación de cierre: PENDIENTE.**
+    - **Verificación de cierre: hecha** (carril de verificación, en su worktree sobre `738ed2b6`; filas integradas
+      en `6dcef94a` y `86cb2678`). MEDIDO.
+      - Revert de `738ed2b6` (solo `src/`): caen 9b y 9d; 9, 9c y revB S9 siguen verdes. Con las filas nuevas caen
+        además 9e, la de la intención nueva y las dos de «dos anuncios en vuelo».
+      - Mutantes muertos por filas que ya estaban: `seen` nunca se pone y `queueDelete` ignora `seen` (9b y 9d);
+        `seen` puesto también en `rebase`, para copias aplicadas después del anuncio (revB S9 «foto antes del
+        intend»); la unión prefiere el `seen` anterior (9d); `max` → `min` (21 filas).
+      - Cuatro mutantes VIVÍAN; ahora los mata una fila nueva, cada una vista fallar con su mutante y pasar sin él:
+        la unión no hereda el `seen` anterior (9e: el segundo anuncio no pudo leer la fila; `6dcef94a`); la
+        intención nueva no pone `seen` («R9-938 (S233): intención NUEVA, sin `lastKnown`»; solo cambia el reloj de
+        la lápida, en los dos casos se niega; `6dcef94a`); `seen` leído solo con `this.uid`, sin `storeOwner` (9f:
+        la sesión cerrada; `6dcef94a`); `before: null` cuenta como «no leyó» y la unión hereda el `seen` anterior
+        (9g; `86cb2678`; la fila fija que la lápida sale con el reloj de ahora, no dice que sea lo mejor).
+      - Equivalente en conducta: `seen` a disco y de vuelta. Lo matan las filas D2-H4, pero solo porque comparan la
+        forma exacta de la intención en disco; leer `seen` sin escribirlo daría lo mismo.
+      - El caso raro de arriba, por lectura y fijado en verde: «VISTO S233 — dos anuncios en vuelo, una copia entre
+        medio» (`s230-r9-126-revB-sondas`, `6dcef94a`; con `738ed2b6` revertido cae). `seen` es del doc, no de cada
+        escritura: el segundo anuncio lee la copia +10 min, y la lápida del primero sube con FUT + 1 (o FUT + 2 con
+        doble toque) y la borra. Es el lado conservador (alguien de este proceso sí vio la copia). Va a
+        `detail/VISTOS-SIN-NUMERO.md` (233), con el relevo de motores, que rompe `seen` por otros dos caminos (anterior
+        a la 233; por lectura).
 
 - **`R9-939` (S231, Duet D2-H4 / sync, la lápida que `settleIntents` reconstruye — P3) — 🐛 si el proceso muere
   entre `intend` y la cola, la lápida que `settleIntents` reconstruye al arrancar lleva `intent.at` (la hora del
@@ -20457,7 +20477,21 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
         edición; si esa edición ya subió con FUT + 1, la lápida reconstruida sale también con FUT + 1 y la nube la
         toma (`>=`). Medido por el carril sembrando el disco, sin fila; en el otro aparato, sin medir. Es de la
         familia de `R9-937`.
-    - **Verificación de cierre: PENDIENTE.**
+    - **Verificación de cierre: hecha; el empate de la unión (FUT + 1 = mi edición FUT + 1) da una divergencia
+      callada con LWW: en arreglo (carril A, retomado).** MEDIDO (carril de verificación, en su worktree sobre
+      `738ed2b6`; filas integradas en `6dcef94a`).
+      - Revert de `c8248f8e`: caen exactamente las 8 esperadas ((a), (b), (c) y «la copia +10 min llega DESPUES»,
+        cada una con las dos reglas); con las filas nuevas, además la de `deletedAt` y las dos del empate.
+      - Mutantes: `nextUpdatedAt(intent.before)` sin `intent.at` muere por filas con relojes sanos (CONTROL de (c) y
+        s207 I5). `deletedAt` con el sello VIVÍA; ahora lo mata «R9-939 (S233): `deletedAt` = la hora del anuncio»
+        (`s231-d2-sondas-sellos`, `6dcef94a`).
+      - El empate, por la secuencia real (en disco queda `before: FUT`), fijado en verde en las filas «VISTO S233
+        empate de la union» (`s231-d2-sondas-sellos`, `6dcef94a`): este teléfono reconstruye la lápida con FUT + 1 y
+        la nube la toma con las dos reglas; un aparato que ya aplicó «E mio» ignora la lápida con el mismo reloj,
+        también tras reiniciar (divergencia callada); el que escribió Nfut (2 y 10 min) queda con el conflicto, y la
+        lápida pasa a ser «lo suyo». Con `c8248f8e` revertido y la LWW: ocho negaciones, el aviso, y el doc vuelve en
+        todos lados (convergía, con aviso); con las reglas de hoy ya divergía igual. Sin ✅ hasta que vuelva el
+        carril A.
 
 - **`R9-940` (S231, Duet D2-H6 / sync, las lápidas en lote — P3) — 🐛 las lápidas en lote salen con el reloj de
   ahora, sin mirar el de la copia que borran.** MEDIDO en jest. Solo el pliegue de notas (`R9-51`) las manda, por
@@ -20473,7 +20507,7 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   - **➡️ LANZAMIENTO en la sesión 231 — Decidido por Victor** (AskUserQuestion, 2026-12-15; «compuerta, los
     tres», con `R9-938` y `R9-939`): compuerta antes de publicar las reglas (H2). Detalle:
     `detail/S230-reglas-lww.md` §8.
-  - **Sesión 233: arreglo integrado (`6e43b10d`, carril B); el cierre, pendiente de la fila de control del carril F.**
+  - **✅ ARREGLADO en la sesión 233** (`6e43b10d`, carril B; cerrado tras la fila de control del carril F, abajo).
     En `queueWrites` y `queueRestored` cada entrada se arma con un método nuevo, `batchEntity`: una lápida se sella
     con `nextUpdatedAt(newestClockOf(…, data))`, como en `queueDelete`; las copias siguen viajando con su reloj
     (`writeEntity`, sin re-sello: `R9-126`).
@@ -20500,16 +20534,49 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
       MEDIDO por el carril con la `BibleDatabase` real sobre SQLite y la secuencia del import: sin plegar, la fila
       de id viejo está con su reloj adelantado; ya plegado, solo queda la fila `vnote:`. Por eso no se agregó una
       lectura de esa fila. Sellar sobre el reloj de la fila del versículo sería una decisión de diseño; no se hizo.
-    - **Duda de diseño ABIERTA** (del carril B, por lectura; no medida de punta a punta con el import real). Al
+    - **Duda de diseño del carril B: cerrada, no es regresión** (fila de control del carril F, abajo). Al
       importar, la fila del versículo queda solo con el texto del archivo: el texto más nuevo del otro aparato no
       queda en ninguna fila local. En esa puerta, una lápida sellada por encima de la copia adelantada (lo que hace
       `queueRestored` desde `6e43b10d` cuando el motor tiene la marca) puede borrar ese texto en todos lados. Antes
       del arreglo: con las reglas de hoy la nube tomaba la lápida, pero el otro aparato la ignoraba y conservaba su
       texto; con la LWW se negaba, el doc volvía y se plegaba en la fila del versículo, sin perder texto. Se parece a
       lo que `R9-126` prohíbe (lo restaurado no le gana a una copia más nueva de la nube). El pliegue de arranque no
-      tiene este problema: ahí la fila del versículo junta el texto adelantado. **Pendiente de la fila de control
-      del carril F.**
-    - **Verificación de cierre: PENDIENTE.**
+      tiene este problema: ahí la fila del versículo junta el texto adelantado.
+      - **La fila de control del carril F** («CONTROL S233 B — …», `__tests__/s233-sondas-pliegue-restore.test.ts`;
+        en el worktree del carril, `a4709644` y `294a22a9`, sin integrar en `86cb2678`). MEDIDO: en un aparato ya
+        plegado, con relojes SANOS (el id viejo − 10 min), el import ya borraba en todos lados «del otro v2», con
+        las reglas de hoy y con la LWW, también en el aparato que lo escribió: la lápida con el reloj de ahora le
+        gana a una copia de hace 10 min, sin `R9-940`. Con el id viejo + 10 min, `R9-940` la sella en FUT + 1 y da
+        lo mismo, sin conflicto en el otro aparato. En esta puerta `R9-940` solo IGUALA el caso adelantado al sano.
+        Es «el respaldo gana» doc por doc (la opción B de `R9-126`): el archivo trae v1 de ese doc y gana a la v2
+        más nueva del otro.
+    - **Queda (residuo, escrito):** el import sin marca del doc sigue sellando con el reloj de ahora (arriba).
+      `removedClocks` solo viaja por `pushNotesFold`: `BackupService` (`src/services/BackupService.ts:1360`) manda
+      sus lápidas con `{id, data: {}, deleted: true}` y no usa el `fold.removedClocks` que le devuelve
+      `foldVerseNotesInTransaction`. Por esa puerta el sello depende solo de la marca del motor; las filas de
+      `queueRestored` usan `telefonoConNfut`, que la tiene, así que el caso «sin marca» por el respaldo no lo cubre
+      ninguna fila. Sin medir ni arreglo propuesto.
+    - **Verificación de cierre: hecha** (carril de verificación, en su worktree sobre `0a0318aa`; sin filas nuevas
+      ni commits). MEDIDO.
+      - Revert de `6e43b10d` (solo `src/`, con `git apply -R`; con `git checkout 6e43b10d^ --` de los tres archivos
+        dio lo mismo): caen 16 de 73 filas. Por pieza: solo el motor tumba las 6 «R9-940 D2-H6», «sin marca del
+        doc», las dos CONTROL, «antes de arrancar el motor» y las de s212 (3) y s213 (2); solo `notes.ts` o solo
+        `database/index.ts`, las dos del pliegue real. Las 3 de s212 con relojes en hora no caen.
+      - Las dos CONTROL caen con el revert porque en el mismo `it` afirman también la lápida de `doc2` (FUT + 1,
+        L1820); su mitad de control (`doc` conserva T − 1 h, L1816) no cae, y el mutante que re-sella también las
+        copias muere justo en L1816. Separarlas en dos filas haría la lectura directa.
+      - 16 mutantes, todos muertos: ese y, además, sin `nextUpdatedAt`, sin el piso de «ahora», sin el +1, `newestClockOf` sin
+        `w.data` o solo con `w.data`, `batchEntity` sin sello, la condición vieja en una sola puerta (cada una),
+        `removedClocks` vacío o con el reloj de otra fila o de la fila fusionada, `pushNotesFold` con `{}`,
+        `Number(...)` o el ISO sin convertir en vez de `toMillis`, y `data` con un campo de más (solo lo mata L1911,
+        la única aserción de «y nada más»).
+      - Dos equivalentes: `clock > 0` → `clock >= 0` (`{}` y `{updatedAt: 0}` dan 0 en `updatedAtOf` y
+        `tombstoneEntity` pisa el `updatedAt`: la entidad en cola es idéntica); `tombstoneEntity(undefined, …)` en
+        `batchEntity`, con los llamadores de hoy (pasan `{}` o `{updatedAt}`, que se pisa; una fila que lo fijara iría
+        contra «la lápida no lleva la nota»).
+      - Por lectura: lo que sube sigue siendo `{updatedAt, deleted, deletedAt}`; el `over` de la cola sale solo de
+        las marcas, nunca del `data`; después de `batchEntity` nadie más lee `w.data`. En s212, la cuarta columna
+        conserva `over` en `N1e.updatedAt` y la lápida va en N1e + 1 (medido).
 
 - **`R9-941` (S231, Duet D2-H1 / sync, la lectura de una negada mueve el cursor — P3) — 🐛 `readDenied` pasa la
   copia que leyó por `handleSnapshot`, y eso mueve el cursor de la colección a su reloj: con el oyente caído, un doc
@@ -20547,7 +20614,29 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
     - Evidencia de revertir (en el worktree del carril, sobre `d8097c61`;
       `_scratch/S233-evid/D/r9-941-sin-arreglo.txt`): sin el arreglo de `src/` fallan las 6; el CONTROL y la de las
       reglas VIVAS pasan.
-    - **Verificación de cierre: PENDIENTE.**
+    - **Verificación de cierre: hecha** (carril de verificación, en su worktree sobre `0a0318aa`; filas integradas en
+      `9dbdc997`). MEDIDO.
+      - Revert de `d59f4cea` (solo `src/`, `git apply -R`), sobre 743 pruebas (`s231-d2-sondas-negacion`,
+        `SyncEngine.test.ts`, `s154a2`, las `s230*`, las `s231*`, las `conflict*` y `favoritesGetLocalRow`): caen 6,
+        todas de `s231-d2-sondas-negacion` (las dos ARREGLADO de D2-H1, HERMANO keepMine y keepTheirs, y la unión con
+        las dos); el CONTROL de D2-H1 y la de reglas VIVAS no caen.
+      - La vida de `ServerSync.down`, por lectura: se limpia, sin bug. Vive en el `ServerSync` de cada enganche: un
+        enganche nuevo nace con `down` en false; `stop()` hace `serverSync.clear()` (cubre el cambio de cuenta);
+        `unregister()` borra la entrada. Tras el error del oyente nada se re-engancha en la misma sesión; el único
+        re-enganche es cuando `collection()` lanzó al enganchar y se vuelve a llamar a `register()`.
+      - Mutantes: con `pointRead` ignorado, pasado en false o siempre true (este lo matan 24 filas de oyente vivo),
+        `down` nunca puesto, `down` solo en «sin oyente esta sesión», la condición del avance invertida y sin
+        `isCurrent()` (la fila «R9-183: si la sesión termina…»), muertos por filas que ya estaban. Cuatro VIVÍAN;
+        ahora los matan las filas nuevas del bloque «S233 — R9-941: la vida de `ServerSync.down`» (`9dbdc997`, 749
+        pruebas; cada una vista caer con su mutante y pasar sin él): `down` solo en el callback de error (SIN
+        OYENTE), `down` heredado al re-enganchar (RE-ENGANCHE), `down` por motor que nunca se limpia (LIMPIA, misma
+        cuenta y otra cuenta, y RE-ENGANCHE) y `down` mirado al encolar y no a su turno (A SU TURNO, cae).
+      - Equivalente en la práctica: «sin entrada en el mapa = caído». Sin entrada solo hay sin módulo de Firestore
+        (el motor no hace nada), tras `unregister` (`resolveConflict` sale antes) o tras `stop()` (lo frena
+        `isCurrent()`).
+      - La fila del encargo «keepMine SÍ avanza tras volver» no distingue un `down` pegado: con el oyente vivo, el
+        eco de keepMine lleva el cursor al mismo «ahora». LIMPIA va con keepTheirs (el cursor al reloj de «lo suyo»,
+        130 s; con el `down` pegado se queda en 0 o 60 s).
 
 - **`R9-942` (S231, Duet D2-H3 / sync, `settleDenied` antes del corte de `R9-738` — P3) — 🐛 en el camino «marca
   primero» (`R9-738`), la lápida de un borrado hecho mientras la marca espera el disco, negada y marcada, sale de la
@@ -20575,7 +20664,26 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
       órdenes (`main` también termina en C: sin el arreglo caen solo por la traza).
     - Evidencia de revertir (en el worktree del carril, sobre `d8097c61`;
       `_scratch/S233-evid/D/r9-942-sin-arreglo.txt`): sin el arreglo de `src/` fallan 5.
-    - **Verificación de cierre: PENDIENTE.**
+    - **Verificación de cierre: hecha** (carril de verificación, en su worktree sobre `0a0318aa`, 14 suites: 763
+      filas; la fila nueva, integrada en `2412f666`; con ella, 766 de 766). MEDIDO. «Vivo» es contra esas suites, no
+      contra todo jest.
+      - Revert de `422a8660` (solo `src/`): caen 5, todas de D2-H3. La que importa es la del oyente MUERTO (sin el
+        arreglo, C no se aplica); las otras cuatro (VIVO en los dos órdenes, a 2 min y a 20 s) caen solo por la
+        traza: el resultado es el mismo, pero C entra con el take-back y no en la entrega retenida.
+      - Mutantes muertos por filas que ya estaban: el orden viejo (las 5 del revert); el corte siempre, sin
+        `hasQueuedWrite` (6, entre ellas «R9-738 (el hueco de R9-262) … SIN RED»); el corte nunca (3); `markedOver
+!== undefined` (18); sin `!local` (81); sin `settleDenied` (12, filas de `R9-126`).
+      - Uno VIVÍA y no era equivalente: `settleDenied` solo fuera de la llamada recursiva. El doc termina igual en C
+        (la opción C de `R9-126` saca la lápida, más vieja que C), pero se pierde el flush que pide `settleDenied`:
+        otra edición encolada detrás de la lápida negada esperaba su reintento. Lo mata la fila nueva «D2-H3 con
+        otra edicion detras de la lapida» (VIVO en los dos órdenes y oyente MUERTO; `2412f666`): con el mutante caen
+        las 3 (Z queda en cola); con el revert de `422a8660`, la del oyente MUERTO.
+      - Con el oyente vivo, nada abierto. Por lectura: el cambio de orden solo pesa con `markedOver && !local` y una
+        lápida que `settleDenied` saca; con fila local el corte no se toma en ningún orden. La ventana entre leer la
+        fila y aplicar ya existía (cuando C entraba con el take-back). Sondas sin commitear, en los dos órdenes: una
+        edición E entre la entrada de C y el eco sella C + 1 y sube, sin conflicto ni pérdida; la marca no queda
+        colgada (`theirs = C` en disco, `marksPending` limpio); una escritura del otro a C + 5 s entra sin conflicto
+        falso.
 
 - **`R9-943` (S231, Duet D2-H7 / sync, editar con un conflicto pendiente — P3) — 🐛 con un conflicto «L mío / R2
   suyo» a la vista y «lo suyo» +10 min, los servicios sellan la edición sobre la fila («lo mío»): queda por debajo
@@ -20619,7 +20727,16 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
     - Fila «ARREGLADO R9-944 (D2-B2)» (era «HUECO D2-B2»; el espía se queda). Evidencia de revertir (en el worktree
       del carril, sobre `d8097c61`; `_scratch/S233-evid/D/r9-944-sin-arreglo.txt`): sin el arreglo de `src/` cae,
       por `rechazos`.
-    - **Verificación de cierre: PENDIENTE.**
+    - **Verificación de cierre: hecha** (carril de verificación, en su worktree sobre `0a0318aa`, las mismas 14
+      suites que `R9-942`; sin filas nuevas). MEDIDO.
+      - Revert de `0a0318aa` (solo `src/`): cae 1 fila, «ARREGLADO R9-944 (D2-B2)».
+      - Mutantes, todos muertos: `firestoreFn()` fuera del `try`, devolverla solo si lanza `firestoreFn()` y sin el
+        `warn` (los tres, por D2-B2); devolver la lectura en todo el `catch` y relanzar en el `catch` (8 cada uno).
+      - El bucle de devolver la lectura en todo el `catch`, medido por el lado del `get()`: la fila «la lectura
+        FALLA» da 61 lecturas (el tope del arnés) con `attempts` en 1, un bucle sin intento. Devolviéndola solo
+        cuando lanza `firestoreFn()`, el mock lanza una vez y D2-B2 cae por una segunda lectura en el acto
+        (`sueltas: 2`); el bucle con `firestoreFn()` lanzando siempre queda por lectura (la entrada sigue debida y
+        el `finally` vuelve a `readDenied` sin espera; el freno del arnés solo cubre `get` y `set`).
 
 - **`R9-945` (S231, las reglas nuevas / notas y colecciones, sin tope en la interfaz — P3) — 🐛 la interfaz no
   topa el texto de una nota ni las colecciones de un favorito: con las reglas nuevas, una nota de más de 200 000
@@ -20627,10 +20744,10 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   (`firestore.rules.draft`: `note` 200 000, «sin maxLength en la UI»; `tags` 200, y 40 000 caracteres entre todas).
   Hoy el límite real es el MiB de Firestore.
   - `rules-tests/r9-136-cierres.rules.test.ts` y `kept.rules.test.ts` (los topes, del lado de las reglas). Del
-    lado de la interfaz no hay nada construido.
+    lado de la interfaz no había nada construido en la 231.
   - **➡️ LANZAMIENTO en la sesión 231 — Decidido por Victor** (AskUserQuestion, «Tope en la interfaz»,
     2026-12-15): la interfaz corta en el mismo número que las reglas (200 000 caracteres; 200 colecciones) antes de
-    publicarlas. Sin construir. Detalle: `detail/S230-reglas-lww.md` §5 y §6.
+    publicarlas. Sin construir en la 231. Detalle: `detail/S230-reglas-lww.md` §5 y §6.
   - **✅ ARREGLADO en la sesión 232** (autor: Claude Duet D8, Opus 5.5: `1b112999` en `fix/s232-pruebas-y-tope`, más
     un comentario en `bb2ea95c`): `src/lib/limits/syncedFieldCaps.ts` (`NOTE_MAX_CHARS` 200 000,
     `COLLECTIONS_PER_FAVORITE_MAX` 200, `noteFitsCap` con la misma lógica que `strOk`: hasta el tope, igual a la
@@ -20638,11 +20755,12 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
     notas y `saveNote` del lector, lectio (sobre la nota ya compuesta con la oración), la galería de resaltados y la
     hoja de colecciones (quitar siempre se puede); avisos en español y en inglés, colores de `useTheme()`, sin
     `maxLength` (en Android su `LengthFilter` puede recortar en silencio una nota que ya estaba por encima).
-    `__tests__/syncedFieldCapsRules.test.ts` ata los dos números a `firestore.rules.draft`. Visto fallar acá: con
-    cada archivo de pantalla devuelto a la base caen 4 de 6 (colecciones), 5 de 8 (editor), 3 de 4 (lectio), 3 de
-    5 (resaltados) y 2 de 23 (lector); las que pasan son los controles. El principal sumó dos filas (después de un
-    rechazo, acortar y guardar funciona: el `finally` suelta el hold del lector y `savingRef` de lectio; vistas
-    caer sin esa línea). **Sin el AVD (queda en `detail/PENDIENTES-EN-VIVO.md`, 232):** el APK debug del AVD libre
+    `__tests__/syncedFieldCapsRules.test.ts` ata los dos números a `firestore.rules.draft`. Visto fallar por D8 (acá
+    no se repitió; Duet D10-12): con cada archivo de pantalla devuelto a la base caen 4 de 6 (colecciones), 5 de 8
+    (editor), 3 de 4 (lectio), 3 de 5 (resaltados) y, en el lector, 2 de las 3 filas del bloque `R9-945` (el archivo
+    tiene 23); las que pasan son los controles y, en el lector, las 20 de antes. El principal sumó dos filas
+    (`7a9dd660`; después de un rechazo, acortar y guardar funciona: el `finally` suelta el hold del lector y
+    `savingRef` de lectio; esas dos, vistas caer acá sin esa línea). **Sin el AVD (queda en `detail/PENDIENTES-EN-VIVO.md`, 232):** el APK debug del AVD libre
     es de 2026-09 (haría falta uno nuevo) y la app guarda archivos de Firebase Auth (sin comprobar si con sesión:
     una nota de 200 000 de prueba podría llegar a producción). Revisión: el principal, línea por línea; Duet D9
     (revisor independiente) armado al cierre, sin volver. Queda fuera, anotado en
