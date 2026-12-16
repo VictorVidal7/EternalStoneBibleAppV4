@@ -2579,17 +2579,16 @@ describe('VERIFICACION S233 — R9-939 ronda 2: `deleteSeen` en las uniones, el 
     p2.stop();
   });
 
-  // VISTO S233 (por lectura, medido): el anuncio del borrado NO lee fila
+  // R9-939 (S233, verificacion): el anuncio del borrado NO lee fila
   // (`deleteSeen` = null), la copia +10 min llega DESPUES (`rebase`,
-  // `before` = FUT), el llamador quita la fila y el proceso muere. Con
-  // `null`, `settleIntents` cae a `before`: la lapida reconstruida va por
-  // DELANTE de esa copia (FUT + 1) y la borra en la nube. Es lo contrario de
-  // la fila «la copia +10 min llega DESPUES del anuncio» (con `deleteSeen`
-  // numero, la lapida lleva `intent.at`, como el camino vivo, revB S9): la
-  // ronda 2 no sella sobre una copia aplicada despues del anuncio, salvo
-  // cuando el anuncio no leyo fila. Mata el mutante «`null` como 0» (que da
-  // `intent.at`, lo del camino vivo).
-  it('VISTO S233, el anuncio del borrado sin fila y la copia +10 min despues: la lapida reconstruida va sobre esa copia (FUT + 1), al reves que con `deleteSeen` numero', async () => {
+  // `before` = FUT), el llamador quita la fila y el proceso muere. Con la
+  // ronda 2 tal cual, `null` caia a `before`: la lapida reconstruida iba por
+  // DELANTE de esa copia (FUT + 1) y la borraba en la nube, al reves que con
+  // `deleteSeen` numero (la fila «la copia +10 min llega DESPUES del
+  // anuncio», revB S9). Ahora `null` da `intent.at`, como el camino vivo: la
+  // persona tampoco actuo sobre esa copia. Solo una intencion SIN el campo
+  // (escrita antes de el) cae a `before`.
+  it('R9-939, el anuncio del borrado sin fila y la copia +10 min despues: la lapida reconstruida lleva la hora del anuncio (no va por delante de esa copia), como con `deleteSeen` numero', async () => {
     mockRuleLww = false;
     const uid = 'u-s233-v-null';
     const T = Date.now();
@@ -2614,12 +2613,11 @@ describe('VERIFICACION S233 — R9-939 ronda 2: `deleteSeen` en las uniones, el 
         deleteSeen: null,
       },
     ]);
+    const at = (await intencionesEnDisco())[0].at as number;
     const p2 = new SyncEngine();
     p2.register(tel.adapter);
     await p2.start(uid);
-    expect(enCola(p2)).toEqual([
-      {id: 'doc', borrada: true, t: FUT + 1, over: FUT},
-    ]);
+    expect(enCola(p2)).toEqual([{id: 'doc', borrada: true, t: at, over: FUT}]);
     await settle(30);
     expect(foto(p2, tel, uid, 'doc', T)).toMatchObject({
       local: null,
@@ -2627,7 +2625,7 @@ describe('VERIFICACION S233 — R9-939 ronda 2: `deleteSeen` en las uniones, el 
       cola: [],
       droppedWrites: 0,
     });
-    expect(reloj(coll(uid).__cloud('doc'))).toBe(FUT + 1);
+    expect(reloj(coll(uid).__cloud('doc'))).toBe(at);
     p2.stop();
   });
 });

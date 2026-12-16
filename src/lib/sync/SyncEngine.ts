@@ -3302,11 +3302,11 @@ export class SyncEngine {
       // (an intention written before that field). Not `before` alone: see
       // `WriteIntent.deleteSeen` (the tie with my own edit, and a copy
       // applied after the announcement, which the live path does not stamp
-      // over either).
+      // over either). An announcement that read NO row (`null`) gives
+      // `intent.at` too (S233, verification): a copy that came after it is
+      // one the user did not act on either.
       const deletedOver =
-        typeof intent.deleteSeen === 'number'
-          ? intent.deleteSeen
-          : intent.before;
+        intent.deleteSeen !== undefined ? intent.deleteSeen : intent.before;
       this.enqueue(
         intent.collection,
         intent.id,
