@@ -27,12 +27,18 @@ pieza a mano.
 ## Pruebas de reglas (desde la 230)
 
 `npm run test:rules` corre `rules-tests/` contra el emulador de Firestore (`scripts/test-rules.cjs`; `demo-*`, nada
-toca el proyecto real). Pide Java y el jar del emulador de `firebase-tools` 15.27.0 (versión exacta). Queda fuera de
-`npm test` y de `validate`. 249 pruebas, unos 80 s. Dos corridas a la vez no se cruzan (puerto libre desde 8791 y
-`RULES_RUN_ID`); si eligen el mismo puerto, la que pierde sale con 2 y pide correr de nuevo. Los mutantes, de a
-uno. Contra un mutante del borrador:
-`RULES_DRAFT_MUTANT=<ruta desde la raíz> npm run test:rules`, y nunca dejar la variable puesta (todas las corridas
-siguientes irían contra el mutante). Lo que se mide ahí: `detail/S230-reglas-lww.md`.
+toca el proyecto real). Pide Java 21 o más y el jar del emulador de `firebase-tools` 15.27.0 (versión exacta). Queda
+fuera de `npm test` y de `validate`; desde la 231 tiene su job de CI (`rules`, en cada push). 249 pruebas, unos
+80 s. Dos corridas a la vez no se cruzan (puerto libre desde 8791 y `RULES_RUN_ID`); si eligen el mismo puerto, la
+que pierde sale con 2 y pide correr de nuevo. Los mutantes, de a uno.
+
+Desde la 231 (lanzador de Duet D5): sale **0** solo si corrieron pruebas y pasaron, **1** si alguna falló y **2** si
+no se probó nada (`-t` sin coincidencias, un archivo que no casa, el emulador que no arranca): un corredor de
+mutantes no cuenta el 2 como mutante muerto. Contra un mutante del borrador:
+`npm run test:rules -- --mutant <ruta desde la raíz> [args de jest]`; la salida dice arriba y abajo contra qué
+archivo corrió. `RULES_DRAFT_MUTANT` heredada del entorno se rechaza (sale 2). Un SIGKILL al lanzador deja el
+emulador vivo: la limpieza a mano está en la cabecera del lanzador. Las señales, sin probar en Windows. Lo que se
+mide ahí: `detail/S230-reglas-lww.md`.
 
 ## Checkpoint de docs
 

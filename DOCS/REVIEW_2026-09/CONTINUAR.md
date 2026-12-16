@@ -506,12 +506,13 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     `R9-936` a `R9-945` (`R9-937` aceptado; los demás `➡️ LANZAMIENTO`, H2).
     **El motor no se tocó en la 231.** Rama: 55 commits sobre `aba85103` hasta `5e3c9862`; `npm run test:rules` 249
     de 249; `NODE_ENV=development npm run validate` exit 0, 754 suites, 9 550 de 9 550 (medido en `71dee3b2`).
-    **Nada publicado, nada mergeado, nada pusheado.** Duet D4 (revisor de las reglas finales) y D5 (autor del
-    lanzador y del job de CI) cargados y sin volver; D6 (lector de estos docs) sale después. **P1 + P2 = 2**
-    (`R9-126`, `R9-136`); 18 abiertos y 2 sin verificar de 945, todos con etiqueta (15 Lanzamiento, 5 En vivo);
-    «sin etiqueta: 0».
+    **Nada publicado, nada mergeado, nada pusheado.** Duet D5 (autor) volvió y entró: el lanzador sale 2 si no se
+    probó nada, `--mutant` en vez de la variable heredada, corta con las señales, y el job de CI `rules` (sin ver
+    correr hasta el primer push). Duet D4 (revisor de las reglas finales), cargado y sin volver; D6 (lector de estos
+    docs), listo para cargar. **P1 + P2 = 2** (`R9-126`, `R9-136`); 18 abiertos y 2 sin verificar de 945, todos con
+    etiqueta (15 Lanzamiento, 5 En vivo); «sin etiqueta: 0».
     **Sigue la 232** (`_scratch/S232-PROMPT.md`): arreglar en el motor `R9-936` y `R9-938` a `R9-944`, con revisores
-    Fable, e integrar las vueltas de Duet D4, D5 y D6 si no entraron.
+    Fable, e integrar las vueltas de Duet D4 y D6 si no entraron.
 
 Lo de abajo es el registro de antes.
 
@@ -987,7 +988,7 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   1. **`hasOnly`** (opinión de Duet D1-1): «No se reabre». El tamaño lo cierra App Check.
   2. **`note` y `tags` sin tope en la interfaz** (`R9-945`): «Tope en la interfaz», en el mismo número que las
      reglas (200 000 caracteres; 200 colecciones), antes de publicarlas.
-  3. **Un job de CI para `npm run test:rules`:** «Sí, en cada push». Lo escribe Duet (D5) y se revisa acá.
+  3. **Un job de CI para `npm run test:rules`:** «Sí, en cada push». Lo escribió Duet (D5); entró en la 231.
   4. **`R9-937`** (el empate del «+1»): aceptado.
   5. **`R9-936`** (recrear tras una lápida adelantada, ajena o propia): compuerta antes de publicar las reglas.
   6. **`R9-938`, `R9-939` y `R9-940`** (la familia del sello de la lápida): «compuerta, los tres».

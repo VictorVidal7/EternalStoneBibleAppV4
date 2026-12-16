@@ -165,7 +165,8 @@ CONTINUAR §4. **Nada se publicó**: ni reglas, ni datos, ni un build.
   favorito en más de 200 colecciones se negarían con las reglas nuevas (hoy el límite real es el MiB de
   Firestore). Queda de compuerta (§5), sin construir.
 - **Un job de CI para `npm run test:rules`: «Sí, en cada push».** Corre siempre porque `payloadsReales` importa
-  código de la app. Lo escribe Duet (D5) y se revisa acá.
+  código de la app. Lo escribió Duet (D5, Opus 5.5) con el lanzador endurecido (D3-7, D3-8 y D3-13) y se revisó
+  acá: cada conducta nueva vista fallar con el lanzador de antes, en Windows; las señales, solo en su Linux.
 - **`hasOnly` (opinión de Duet D1-1): «No se reabre».** Una lista cerrada de campos sería lo único que acota de
   verdad el tamaño, y es compatible con `{merge: true}` si las reglas se publican **antes** que la versión de la
   app que agrega un campo. El costo es de proceso: un despliegue de reglas por cada campo nuevo, y olvidarlo es
@@ -190,7 +191,7 @@ dos carriles (P1, la negación; P2, los sellos) armaron cada secuencia en jest c
 texto corregido (§2 y el encabezado del borrador). D3-5: de sus 8 mutantes no equivalentes, 6 ya morían, M63 es
 equivalente (un string en `tags` da error en `join` y el error niega) y M04 seguía vivo: lo mata una fila nueva
 de `colecciones` (`35374d39`). D3-9, D3-11 y D3-14: diseño, con su compuerta (§5). D3-12: versión exacta. D3-7,
-D3-8 y D3-13 (el lanzador) van con Duet D5, junto al job de CI.
+D3-8 y D3-13 (el lanzador): los cerró Duet D5, junto al job de CI.
 
 **D2 (el motor y los sellos).** Todo pide un aparato con la hora adelantada, o el oyente caído.
 
