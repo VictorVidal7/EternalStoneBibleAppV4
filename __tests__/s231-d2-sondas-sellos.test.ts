@@ -1969,23 +1969,27 @@ describe('D2-H6 — el pliegue real de notas (`foldVerseNotes` + `pushNotesFold`
         },
       ]),
     );
-    // DE PASADA: la fila del versiculo lleva el reloj del pliegue («ahora»),
-    // por debajo del de la nota +10 min que absorbio.
+    // S233 N1: la fila del versiculo sale por encima de la nota +10 min que
+    // absorbio (FUT + 1; antes, el reloj del pliegue, «ahora», por debajo).
     const plegada = 'la mia\n\nla del otro';
-    expect(filas()).toEqual([{id: VNOTE, note: plegada, updated_at: iso(T)}]);
+    expect(filas()).toEqual([
+      {id: VNOTE, note: plegada, updated_at: iso(FUT + 1)},
+    ]);
     // Si el doc de `nota-otro` vuelve a este aparato (antes de R9-940, su
     // lapida negada con LWW; hoy, un aparato que no plego y lo reescribe), ya
     // plegado: `applyRemoteNote` lo pliega otra vez. No hay fila
-    // duplicada («duplicado», decia el informe) ni texto repetido; el reloj
-    // de la fila del versiculo salta a FUT, solo aqui (no se sube).
+    // duplicada («duplicado», decia el informe) ni texto repetido; la fila
+    // del versiculo no cambia (desde S233 N1 ya va por encima de FUT).
     await db.applyRemoteNote(nota('nota-otro', 'la del otro', FUT), true);
-    expect(filas()).toEqual([{id: VNOTE, note: plegada, updated_at: iso(FUT)}]);
+    expect(filas()).toEqual([
+      {id: VNOTE, note: plegada, updated_at: iso(FUT + 1)},
+    ]);
     // Y si el doc de id viejo sigue VIVO en la nube: si la persona quita ese
     // parrafo y el doc llega otra vez (otro arranque, otro aparato), vuelve.
     await db.updateNote(VNOTE, 'solo la mia');
     await db.applyRemoteNote(nota('nota-otro', 'la del otro', FUT), true);
     expect(filas()).toEqual([
-      {id: VNOTE, note: 'solo la mia\n\nla del otro', updated_at: iso(FUT + 1)},
+      {id: VNOTE, note: 'solo la mia\n\nla del otro', updated_at: iso(FUT + 2)},
     ]);
   });
 
@@ -1996,8 +2000,10 @@ describe('D2-H6 — el pliegue real de notas (`foldVerseNotes` + `pushNotesFold`
   // espera a auth). Parado, no conoce el reloj de ninguna copia (MEDIDO:
   // `newestClockOf` da 0). Lo trae la fila que el
   // pliegue borra, y la lapida sale por encima de ella. La fila ESCRITA (la
-  // del versiculo) viaja con su reloj: no se re-sella.
-  it('R9-940, antes de arrancar el motor: la lapida del pliegue sale por encima de la fila +10 min que borra; la fila escrita conserva su reloj', async () => {
+  // del versiculo) viaja con el reloj que le dio el pliegue: el motor no la
+  // re-sella. Desde S233 N1 ese reloj va por encima de la nota +10 min que
+  // absorbio (FUT + 1; antes, el «ahora» del pliegue, `T`).
+  it('R9-940, antes de arrancar el motor: la lapida del pliegue sale por encima de la fila +10 min que borra; la fila escrita conserva el reloj del pliegue (FUT + 1, S233 N1)', async () => {
     const T = Date.now();
     const FUT = T + 10 * MIN;
     const {db, nota} = await baseDeNotas();
@@ -2024,15 +2030,17 @@ describe('D2-H6 — el pliegue real de notas (`foldVerseNotes` + `pushNotesFold`
     expect(de('nota-mia')).toMatchObject({deleted: true});
     expect(reloj(de('nota-mia'))).toBeGreaterThanOrEqual(antes);
     expect(reloj(de('nota-mia'))).toBeLessThanOrEqual(Date.now());
-    expect(de(VNOTE)).toMatchObject({deleted: false, updatedAt: T});
+    expect(de(VNOTE)).toMatchObject({deleted: false, updatedAt: FUT + 1});
   });
 
-  // DE PASADA (no es D2-H6, es el mismo pliegue): no es una lapida, es la
-  // fila ESCRITA. `mergeVerseNotes` le pone `bumpTo` («ahora») cuando une
-  // textos, aunque la fila del versiculo que reemplaza lleve un reloj mayor:
-  // una edicion sellada por debajo de la copia que reemplaza, que la 230 no
-  // toco (el otro aparato la ignora; con LWW se niega).
-  it('DE PASADA: la fila del versiculo con el reloj +10 min y una nota de id viejo con otro texto: la fila plegada sale con el reloj de AHORA, por debajo de la que reemplaza', async () => {
+  // S233 N1 (era «DE PASADA», no es D2-H6, es el mismo pliegue): no es una
+  // lapida, es la fila ESCRITA. `mergeVerseNotes` le ponia `bumpTo`
+  // («ahora») cuando une textos, aunque la fila del versiculo que reemplaza
+  // llevara un reloj mayor: una edicion sellada por debajo de la copia que
+  // reemplaza, y el texto de la nota de id viejo se perdia en los dos lados
+  // (medido en `s233-sondas-pliegue-restore.test.ts`, N1). Ahora la sella
+  // `foldClock`: `nextUpdatedAt` sobre el reloj mas nuevo del grupo.
+  it('S233 N1: la fila del versiculo con el reloj +10 min y una nota de id viejo con otro texto: la fila plegada sale con FUT + 1, por encima de la que reemplaza', async () => {
     const T = Date.now();
     const FUT = T + 10 * MIN;
     const {db, nota, filas} = await baseDeNotas();
@@ -2041,10 +2049,9 @@ describe('D2-H6 — el pliegue real de notas (`foldVerseNotes` + `pushNotesFold`
     const fold = await db.foldVerseNotes(iso(T));
     expect(fold.removedIds).toEqual(['nota-mia']);
     expect(fold.written).toHaveLength(1);
-    // Lo que deberia: un reloj mayor que `iso(FUT)`.
-    expect(fold.written[0]).toMatchObject({id: VNOTE, updatedAt: iso(T)});
+    expect(fold.written[0]).toMatchObject({id: VNOTE, updatedAt: iso(FUT + 1)});
     expect(filas()).toEqual([
-      {id: VNOTE, note: expect.any(String), updated_at: iso(T)},
+      {id: VNOTE, note: 'la mia\n\nla del otro', updated_at: iso(FUT + 1)},
     ]);
   });
 });

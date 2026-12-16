@@ -933,7 +933,7 @@ const out = (titulo: string, o: unknown): void => {
 async function elOtro(
   uid: string,
   copias: Record<string, Data>,
-): Promise<Record<string, string>> {
+): Promise<Record<string, string | string[]>> {
   const claves = await AsyncStorage.getAllKeys();
   const guardado = await AsyncStorage.multiGet(claves);
   await AsyncStorage.clear();
@@ -960,11 +960,21 @@ async function elOtro(
     } as never);
     await e.start(uid);
     await settle(30);
+    // Un conflicto «mio / suyo» que se le levanta (la persona lo ve).
+    const conflictos = e
+      .__getConflictsForTests()
+      .map(
+        c =>
+          `${c.docId}: mio=${String((c.localVersion as Data | null)?.note)} suyo=${String((c.remoteVersion as Data | null)?.note)}`,
+      );
     e.stop();
     await settle();
-    return Object.fromEntries(
-      [...tienda.entries()].map(([id, d]) => [id, String(d.note)]),
-    );
+    return {
+      ...Object.fromEntries(
+        [...tienda.entries()].map(([id, d]) => [id, String(d.note)]),
+      ),
+      conflictos,
+    };
   } finally {
     await AsyncStorage.clear();
     await AsyncStorage.multiSet(guardado as [string, string][]);
@@ -1004,11 +1014,6 @@ function respaldo(
     prep: {},
   } as unknown as BackupPayload;
 }
-
-const REGLAS = [
-  ['reglas de hoy', false],
-  ['reglas LWW', true],
-] as const;
 
 // =============================================================
 // N1 — el pliegue de arranque, con la fila `vnote:` +10 min
@@ -1076,10 +1081,15 @@ async function pliegueConVnoteAdelantada(
 //    +10 min, mas nueva que la entrada en cola: gana la copia, aqui se
 //    reemplaza la fila y la entrada sale. Solo sube la lapida: «la mia»
 //    perdida en los dos lados, con las reglas de hoy.
-// ARREGLO (`mergeVerseNotes`): la fila plegada se sella con `nextUpdatedAt`
-// sobre el reloj mas nuevo del grupo cuando ese reloj va por delante de
-// `bumpTo`. Ahora sube con FUT + 1 (@ +600 s) en las cuatro variantes, la
-// nube la toma y el otro aparato tambien.
+// ARREGLO (`mergeVerseNotes`, `foldClock`): la fila plegada se sella con
+// `nextUpdatedAt` sobre el reloj mas nuevo del grupo cuando ese reloj va por
+// delante de `bumpTo`. Ahora sube con FUT + 1 (@ +600 s) en las cuatro
+// variantes y la nube la toma: los dos textos aqui y en la nube. A 1 ms de
+// la copia que reemplaza levanta un conflicto «mio / suyo» (la consecuencia
+// aceptada del sello, `detail/S230-reglas-lww.md` §3: ruidoso, no pierde
+// nada): en el OTRO aparato siempre (su «suyo» es la fila plegada), y en este
+// cuando el pliegue corrio antes de `start()` (la copia +10 min llega con la
+// fila plegada ya en cola; la cola sube igual).
 describe('N1 — el pliegue de arranque une textos sobre una fila `vnote:` con el reloj +10 min', () => {
   it.each([
     ['reglas de hoy', false, 'motor-primero'],
@@ -1087,7 +1097,7 @@ describe('N1 — el pliegue de arranque une textos sobre una fila `vnote:` con e
     ['reglas de hoy', false, 'pliegue-primero'],
     ['reglas LWW', true, 'pliegue-primero'],
   ] as const)(
-    'S233 N1 — %s (LWW: %s), %s: la fila plegada sale con FUT + 1; los dos textos quedan aqui, en la nube y en el otro aparato',
+    'S233 N1 — %s (LWW: %s), %s: la fila plegada sale con FUT + 1; los dos textos quedan aqui y en la nube, y el otro aparato los ve en un conflicto',
     async (_n, lww, orden) => {
       const uid = `u-n1-${lww}-${orden}`;
       const {engine, T, FUT} = await pliegueConVnoteAdelantada(uid, lww, orden);
@@ -1113,7 +1123,10 @@ describe('N1 — el pliegue de arranque une textos sobre una fila `vnote:` con e
         local: {[VNOTE]: `${plegada}@600`},
         nube: {[VNOTE]: `${plegada}@600`, 'nota-mia': 'LAPIDA@0'},
         cola: [],
-        conflictos: [],
+        conflictos:
+          orden === 'pliegue-primero'
+            ? [`${VNOTE}: mio=${plegada}@600 suyo=la del otro@600`]
+            : [],
         droppedWrites: 0,
         lastError: null,
         sets: expect.arrayContaining([`${VNOTE}@600:ok`, 'nota-mia@0:ok']),
@@ -1121,7 +1134,10 @@ describe('N1 — el pliegue de arranque une textos sobre una fila `vnote:` con e
       expect({antes, despues, otroAparato}).toEqual({
         antes: esperado,
         despues: esperado,
-        otroAparato: {[VNOTE]: plegada},
+        otroAparato: {
+          [VNOTE]: 'la del otro',
+          conflictos: [`${VNOTE}: mio=la del otro suyo=${plegada}`],
+        },
       });
       expect(antes.sets).toHaveLength(2);
       expect(reloj).toBe(FUT + 1);
@@ -1227,7 +1243,7 @@ describe('N3 — el restore con cuenta re-sella con el reloj de la restauracion,
       res: EXITO,
       antes: perdido,
       despues: perdido,
-      otroAparato: {[VNOTE]: 'N: de la nube'},
+      otroAparato: {[VNOTE]: 'N: de la nube', conflictos: []},
     });
   });
 
@@ -1247,7 +1263,7 @@ describe('N3 — el restore con cuenta re-sella con el reloj de la restauracion,
       res: EXITO,
       antes: restaurado,
       despues: restaurado,
-      otroAparato: {[VNOTE]: 'N: de la nube'},
+      otroAparato: {[VNOTE]: 'N: de la nube', conflictos: []},
     });
   });
 
@@ -1266,7 +1282,7 @@ describe('N3 — el restore con cuenta re-sella con el reloj de la restauracion,
       res: EXITO,
       antes: restaurado,
       despues: restaurado,
-      otroAparato: {[VNOTE]: 'W: del respaldo'},
+      otroAparato: {[VNOTE]: 'W: del respaldo', conflictos: []},
     });
   });
 });

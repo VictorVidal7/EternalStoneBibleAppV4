@@ -17,6 +17,7 @@
  */
 
 import {canonicalBookName} from '@/constants/bible';
+import {millisToIso, nextUpdatedAt, toMillis} from '@/lib/sync/timeUtils';
 
 export const VERSE_NOTE_PREFIX = 'vnote:';
 
@@ -99,6 +100,26 @@ export function mergeNoteTexts(
 }
 
 /**
+ * S233 (N1) — the clock of a fold that joins texts: `bumpTo`, unless the
+ * newest row of the group is past it. A fold is an edit made here and now
+ * over the rows it replaces, so it has to come after the newest of them
+ * (`nextUpdatedAt`). Stamped with `bumpTo` alone, a `vnote:` row that came
+ * with another device's clock ahead was replaced by a fold BEHIND it: the
+ * other devices ignored it, and with the start's fold queued before the
+ * engine attached (or the rules' LWW), the cloud's copy won back here too,
+ * while the old ids' deletes went up: their texts were gone on both sides.
+ * The import passes the restore's clock, past every row it wrote: there
+ * nothing changes (an equal clock is not passed).
+ */
+function foldClock(newest: string, bumpTo: string): string {
+  const newestMs = toMillis(newest);
+  const bumpMs = toMillis(bumpTo);
+  return newestMs > bumpMs
+    ? millisToIso(nextUpdatedAt(newestMs, bumpMs))
+    : bumpTo;
+}
+
+/**
  * The one row the notes of a verse fold into, or `null` when there is
  * nothing to fold (no rows, or only the verse-keyed row).
  *
@@ -108,7 +129,9 @@ export function mergeNoteTexts(
  *   row (a re-key, equal texts, or a fold already folded: nothing new to
  *   win with); otherwise `bumpTo` — the migration and the import pass «now»,
  *   so the fold wins on the other devices — or, with `bumpTo` null (the
- *   adapter, which does not push), the newest of the rows.
+ *   adapter, which does not push), the newest of the rows. S233 (N1): when
+ *   the newest row's clock is past `bumpTo` (another device's clock ran
+ *   ahead), one past it (`foldClock`).
  */
 export function mergeVerseNotes(
   rows: ReadonlyArray<VerseNoteRow>,
@@ -122,7 +145,9 @@ export function mergeVerseNotes(
   const oldest = rows.reduce((a, b) => (b.createdAt < a.createdAt ? b : a));
   const note = mergeNoteTexts(rows);
   const updatedAt =
-    note === newest.note ? newest.updatedAt : (bumpTo ?? newest.updatedAt);
+    note === newest.note || bumpTo === null
+      ? newest.updatedAt
+      : foldClock(newest.updatedAt, bumpTo);
   return {
     row: {
       id,
