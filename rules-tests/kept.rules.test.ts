@@ -7,9 +7,9 @@
  *
  * For each capped field, and for the 64-field count: a doc over the cap
  * (seeded past the rules) takes its tombstone, an edit of another field, a
- * rewrite that keeps the value and one that brings it inside the cap (a
- * text, also one that only shortens it); it does NOT take a longer value,
- * nor another value of the same length. A
+ * rewrite that keeps the value and one that brings it inside the cap (also
+ * one that only shortens it: a text, or the tags); it does NOT take a longer
+ * value, nor another value of the same length. A
  * create has no `kept`: over the cap it is denied. Each case asserts both
  * rulesets (the live ones allow all of it).
  *
@@ -115,10 +115,9 @@ const BARE_TOMBSTONE = {updatedAt: T + 1, deleted: true, deletedAt: T + 1};
 
 /**
  * The cases of one over-cap value: `over` (in the cloud), `longer`,
- * `other` (same size, different), `inside` (within the cap) and, for a text,
- * `shorter` (shorter than `over`, still over the cap: `strOk` lets a text
- * the cloud holds over its cap be SHORTENED, revA H4; `tagsOk` has no such
- * clause).
+ * `other` (same size, different), `inside` (within the cap) and `shorter`
+ * (shorter than `over`, still over the cap: `strOk` lets a text the cloud
+ * holds over its cap be SHORTENED, revA H4, and `tagsOk` the tags, S231).
  */
 async function legacyCases(
   k: string,
@@ -228,21 +227,83 @@ describe('tags (200 elements, 40 000 characters among them)', () => {
     await expectRules(create(doc({tags: ['x'.repeat(40_001)]})), CLOSED);
   });
 
-  it('a doc already over the count', async () => {
+  it('a doc already over the count (210): fewer tags pass, still over 200', async () => {
     await legacyCases('tags', {
-      over: Array(201).fill('t'),
-      longer: Array(202).fill('t'),
-      other: Array(201).fill('u'),
+      over: Array(210).fill('t'),
+      longer: Array(211).fill('t'),
+      other: Array(210).fill('u'),
       inside: Array(200).fill('t'),
+      shorter: Array(205).fill('t'),
     });
   });
 
-  it('a doc already over the characters (200 × 4 700)', async () => {
+  it('a doc already over the characters (200 × 4 700): shorter tags pass, still over 40 000', async () => {
     await legacyCases('tags', {
       over: Array(200).fill('x'.repeat(4_700)),
       longer: Array(200).fill('x'.repeat(4_701)),
       other: Array(200).fill('y'.repeat(4_700)),
       inside: ['corta'],
+      shorter: Array(200).fill('x'.repeat(4_600)),
+    });
+  });
+
+  // S231 — the shortening clause of `tagsOk`: neither the count nor the
+  // characters among all go up, and at least one of them goes down. One
+  // request per part of the clause (each tells the draft from a mutant).
+  describe('shortening tags the cloud holds over a cap', () => {
+    const tags = (data: unknown) => merge({tags: data, updatedAt: T + 1});
+
+    it('fewer tags with the SAME characters among them pass', async () => {
+      // 210 × 'tt' = 420 characters; 204 × 'tt' + one of 12 = 420 in 205.
+      await overLegacy(
+        doc({tags: Array(210).fill('tt')}),
+        tags([...Array(204).fill('tt'), 't'.repeat(12)]),
+        BOTH_ALLOW,
+      );
+    });
+
+    it('fewer tags with MORE characters among them are denied', async () => {
+      await overLegacy(
+        doc({tags: Array(210).fill('t')}),
+        tags(Array(205).fill('tt')),
+        CLOSED,
+      );
+    });
+
+    it('fewer characters in MORE tags are denied (200 × 4 700 to 201 × 4 600)', async () => {
+      await overLegacy(
+        doc({tags: Array(200).fill('x'.repeat(4_700))}),
+        tags(Array(201).fill('x'.repeat(4_600))),
+        CLOSED,
+      );
+    });
+
+    // `join` of a list that holds a map is an ERROR in the rules, and an
+    // error denies: on either side the clause opens nothing.
+    it('a shorter list that holds a map is denied; so is shortening a cloud list that holds one', async () => {
+      await overLegacy(
+        doc({tags: Array(210).fill('t')}),
+        tags([...Array(204).fill('t'), {a: 1}]),
+        CLOSED,
+      );
+      await overLegacy(
+        doc({tags: [...Array(209).fill('t'), {a: 1}]}),
+        tags(Array(205).fill('t')),
+        CLOSED,
+      );
+    });
+
+    it('shortening is between lists: a text is not a shorter list, nor a list shorter than a text', async () => {
+      await overLegacy(doc({tags: Array(210).fill('t')}), tags('t'), CLOSED);
+      await overLegacy(
+        doc({tags: 't'.repeat(300)}),
+        tags(Array(205).fill('t')),
+        CLOSED,
+      );
+    });
+
+    it('a create has nothing to shorten: 205 tags are denied', async () => {
+      await expectRules(create(doc({tags: Array(205).fill('t')})), CLOSED);
     });
   });
 });

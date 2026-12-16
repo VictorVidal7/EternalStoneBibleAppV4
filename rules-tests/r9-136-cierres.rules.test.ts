@@ -398,6 +398,21 @@ describe('closed by the draft (the live rules allow it)', () => {
       CLOSED,
     );
   });
+
+  // Nor the shortening of over-cap tags (S231): 205 nested tags, fewer than
+  // the 210 at the first level of the cloud record, are still over the cap.
+  it('conflicts: nested tags fewer than the first-level tags of the cloud record are still over the cap', async () => {
+    await both({
+      [`users/${UID}/conflicts/c1`]: {id: 'c1', tags: Array(210).fill('t')},
+    });
+    await expectRules(
+      env =>
+        asAna(env)
+          .doc(`users/${UID}/conflicts/c1`)
+          .set({id: 'c1', localVersion: {tags: Array(205).fill('t')}}),
+      CLOSED,
+    );
+  });
 });
 
 /**

@@ -57,10 +57,20 @@ service cloud.firestore {
     }
 
     // Hasta 200 etiquetas, y 40 000 caracteres entre todas: la cantidad sola dejaba 200 de 5 000.
+    // Unas etiquetas de la nube que ya estaban fuera de tope también se pueden ACORTAR, aunque sigan
+    // fuera (como un texto en `strOk`): ni la cantidad ni los caracteres suben, y al menos uno baja.
+    // Va última: `join` de una lista con un mapa adentro es un error, y acá el error solo niega lo que
+    // las ramas de arriba ya no dejaron pasar.
     function tagsOk(d, top) {
       return !('tags' in d) || d.tags == null
         || (top && kept(d, 'tags'))
-        || (d.tags is list && d.tags.size() <= 200 && d.tags.join('').size() <= 40000);
+        || (d.tags is list && d.tags.size() <= 200 && d.tags.join('').size() <= 40000)
+        || (top && resource != null && ('tags' in resource.data) && resource.data.tags is list
+            && d.tags is list
+            && d.tags.size() <= resource.data.tags.size()
+            && d.tags.join('').size() <= resource.data.tags.join('').size()
+            && (d.tags.size() < resource.data.tags.size()
+                || d.tags.join('').size() < resource.data.tags.join('').size()));
     }
 
     // Tope común de toda entidad sincronizada. Los tombstones (deleted: true) llevan la última copia
