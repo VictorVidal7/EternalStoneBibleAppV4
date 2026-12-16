@@ -690,6 +690,7 @@ import {
   type BackupPayload,
 } from '../src/services/BackupService';
 import {logger} from '../src/lib/utils/logger';
+import {mergeVerseNotes} from '../src/lib/notes/verseNoteKey';
 
 /** Los motores que arrancaron en la fila: `afterEach` los para antes de
  *  soltar el freno (ver `mockFrenar`). */
@@ -1481,4 +1482,71 @@ describe('CONTROL (carril B) — el import en un aparato ya plegado: el texto ma
       });
     },
   );
+});
+
+// =============================================================
+// S233, verificacion de cierre de R9-948 (`foldClock`)
+// =============================================================
+
+describe('VERIFICACION S233 — R9-948: `foldClock` en el borde y fuera del rango de Date', () => {
+  const fila = (id: string, note: string, updatedAt: string) => ({
+    id,
+    book: 'John',
+    chapter: 3,
+    verse: 16,
+    text: J316,
+    note,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt,
+  });
+
+  // El import CON cuenta: la fila mas nueva del respaldo lleva el reloj de
+  // la restauracion (`restoreClocks`: la mas nueva toma `top`) y `bumpTo` es
+  // ese mismo reloj. Un reloj IGUAL no se pasa: la fila plegada lleva
+  // `bumpTo`, no `bumpTo` + 1. Mata el mutante `>=` en vez de `>`, que la
+  // mutacion de cierre dejo VIVO (las filas del import miran el reloj en
+  // minutos).
+  it('R9-948 (S233): la fila mas nueva con el reloj IGUAL a `bumpTo` (el import con cuenta): la fila plegada lleva `bumpTo`, sin + 1', () => {
+    const top = '2026-12-16T12:00:00.000Z';
+    const merged = mergeVerseNotes(
+      [
+        fila(VNOTE, 'la del versiculo', top),
+        fila('nota-vieja', 'la de id viejo', '2026-12-16T11:59:59.999Z'),
+      ],
+      top,
+    );
+    expect(merged?.row.note).toBe('la del versiculo\n\nla de id viejo');
+    expect(merged?.row.updatedAt).toBe(top);
+  });
+
+  // VISTO S233 (por lectura, medido): `foldClock` sobre un reloj fuera del
+  // rango de `Date`. El import SIN cuenta deja las filas con el reloj del
+  // archivo, y `coerceNoteRow` toma cualquier texto como `updatedAt`. Una nota
+  // con «9999999999999999» (no es ISO: `toMillis` lo lee como numero, 1e16,
+  // pasado el maximo de `Date`, 8,64e15) y otra nota del mismo versiculo con
+  // otro texto: `foldClock` le suma 1 y `millisToIso` lanza `RangeError`, y
+  // `importBackup` entero RECHAZA. Antes de R9-948 el pliegue llevaba
+  // `bumpTo` («ahora») y el import terminaba. Pide un archivo que la app no
+  // escribe (exporta los relojes ISO de la tabla): uno editado a mano o roto.
+  it('VISTO S233, el import SIN cuenta con una nota de reloj fuera del rango de Date («9999999999999999») y otro texto en el versiculo: `mergeVerseNotes` lanza `RangeError` y el import entero rechaza', async () => {
+    expect(() =>
+      mergeVerseNotes(
+        [
+          fila(VNOTE, 'del otro', '9999999999999999'),
+          fila('nota-vieja', 'la mia', '2026-12-16T11:59:59.999Z'),
+        ],
+        new Date().toISOString(),
+      ),
+    ).toThrow(RangeError);
+    await AsyncStorage.setItem(NOTES_VERSE_KEY_FLAG, '1');
+    const T = Date.now();
+    setSyncEngine(null);
+    const archivo = respaldo([
+      {id: VNOTE, note: 'del otro', updatedAt: T},
+      {id: 'nota-vieja', note: 'la mia', updatedAt: T - DAY},
+    ]);
+    (archivo.bible.notes as Array<{updatedAt: string}>)[0].updatedAt =
+      '9999999999999999';
+    await expect(importBackup(archivo)).rejects.toThrow(RangeError);
+  });
 });
