@@ -287,6 +287,11 @@ export const translations = {
       placeholder: 'Escribe tu nota aquí...',
       saved: 'Nota guardada',
       saveError: 'No se pudo guardar la nota. Intenta de nuevo.',
+      // R9-945 — the note cap of the Firestore rules (syncedFieldCaps).
+      tooLong:
+        'La nota tiene {{count}} caracteres y el máximo es {{max}}. Acórtala para poder guardarla.',
+      overCapKept:
+        'Esta nota pasa del máximo de {{max}} caracteres (tiene {{count}}). Puedes acortarla o borrarla, pero no alargarla.',
       saving: 'Guardando…',
       deleting: 'Eliminando…',
       busyWait: 'Espera a que termine el cambio anterior de la nota.',
@@ -2081,6 +2086,8 @@ export const translations = {
       removeFromCollection: 'Quitar de la colección',
       removeError: 'No se pudo quitar el versículo. Intenta de nuevo.',
       saveError: 'No se pudo guardar el cambio. Intenta de nuevo.',
+      // R9-945 — the cap of the Firestore rules (syncedFieldCaps).
+      full: 'Este versículo ya está en {{max}} colecciones, el máximo. Quítalo de alguna para añadirlo a otra.',
       share: 'Compartir colección',
       shareImage: 'Compartir como imagen',
       shareHeader: 'Colección',
@@ -2556,6 +2563,10 @@ export const translations = {
       memorizedAlready: 'Ya está en tu mazo de memorización',
       done: 'Listo',
       prayerSaved: 'Tu oración se guardó en tus notas',
+      // R9-945 — the prayer is appended to the verse's note: the cap is on
+      // what would be saved (syncedFieldCaps).
+      noteTooLong:
+        'Con tu oración, la nota de este versículo tendría {{count}} caracteres y el máximo es {{max}}. Acorta tu oración o la nota del versículo.',
       error: 'No se pudo cargar el pasaje',
       exitA11y: 'Salir de Momento con Dios',
     },
@@ -7032,6 +7043,11 @@ export const translations = {
       placeholder: 'Write your note here...',
       saved: 'Note saved',
       saveError: 'Could not save the note. Try again.',
+      // R9-945 — the note cap of the Firestore rules (syncedFieldCaps).
+      tooLong:
+        'This note has {{count}} characters and the maximum is {{max}}. Shorten it to save it.',
+      overCapKept:
+        'This note is over the maximum of {{max}} characters (it has {{count}}). You can shorten it or delete it, but not make it longer.',
       saving: 'Saving…',
       deleting: 'Deleting…',
       busyWait: 'Wait for the previous change to the note to finish.',
@@ -8816,6 +8832,8 @@ export const translations = {
       removeFromCollection: 'Remove from collection',
       removeError: 'Could not remove the verse. Try again.',
       saveError: 'Could not save the change. Try again.',
+      // R9-945 — the cap of the Firestore rules (syncedFieldCaps).
+      full: 'This verse is already in {{max}} collections, the maximum. Remove it from one to add it to another.',
       share: 'Share collection',
       shareImage: 'Share as image',
       shareHeader: 'Collection',
@@ -9277,6 +9295,10 @@ export const translations = {
       memorizedAlready: 'Already in your memory deck',
       done: 'Done',
       prayerSaved: 'Your prayer was saved to your notes',
+      // R9-945 — the prayer is appended to the verse's note: the cap is on
+      // what would be saved (syncedFieldCaps).
+      noteTooLong:
+        "With your prayer, this verse's note would have {{count}} characters and the maximum is {{max}}. Shorten your prayer or the verse's note.",
       error: 'Could not load the passage',
       exitA11y: 'Exit Moment with God',
     },

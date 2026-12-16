@@ -37,7 +37,12 @@ import {
   removeFromCollection,
   isInCollection,
   normalizeCollectionName,
+  collectionsFull,
 } from './collections';
+import {
+  COLLECTIONS_PER_FAVORITE_MAX,
+  capNotice,
+} from '@lib/limits/syncedFieldCaps';
 import {
   borderRadius,
   fontSize as fontSizes,
@@ -56,7 +61,7 @@ export const AddToCollectionSheet: React.FC<Props> = ({
   onClose,
 }) => {
   const {colors} = useTheme();
-  const {t} = useLanguage();
+  const {t, language} = useLanguage();
   const tc = t.collections;
   const {favorites, updateFavorite} = useFavorites();
   const toast = useToast();
@@ -155,15 +160,28 @@ export const AddToCollectionSheet: React.FC<Props> = ({
     );
   };
 
+  // R9-945 — a favorite already in COLLECTIONS_PER_FAVORITE_MAX collections
+  // takes no more: the Firestore rules would refuse the list, and the sync
+  // queue drops a refused write. Say so instead (with the cap) and write
+  // nothing. Removing is never held, even over the cap.
+  const warnFull = () =>
+    toast.error(
+      capNotice(tc.full, {max: COLLECTIONS_PER_FAVORITE_MAX}, language),
+    );
+
   const toggle = (name: string) => {
     if (!fav) return;
     haptics.tap();
     const tags = currentTags();
-    commit(
-      isInCollection(tags, name)
-        ? removeFromCollection(tags, name)
-        : addToCollection(tags, name),
-    );
+    if (isInCollection(tags, name)) {
+      commit(removeFromCollection(tags, name));
+      return;
+    }
+    if (collectionsFull(tags)) {
+      warnFull();
+      return;
+    }
+    commit(addToCollection(tags, name));
   };
 
   const create = () => {
@@ -171,6 +189,15 @@ export const AddToCollectionSheet: React.FC<Props> = ({
     const name = normalizeCollectionName(draft);
     if (!name) return;
     haptics.tap();
+    // Creating a name the favorite already has adds nothing (and writes the
+    // same list, as before); a new one over the cap keeps the typed name.
+    if (
+      !isInCollection(currentTags(), name) &&
+      collectionsFull(currentTags())
+    ) {
+      warnFull();
+      return;
+    }
     const typed = draft;
     const typedFor = fav.id;
     commit(addToCollection(currentTags(), name), () => {

@@ -14,6 +14,8 @@
  * Para la gloria de Dios Todopoderoso ✨
  */
 
+import {COLLECTIONS_PER_FAVORITE_MAX} from '../../lib/limits/syncedFieldCaps';
+
 /** The minimum a favorite needs to take part in a collection. */
 export interface CollectionFavoriteLike {
   book: string;
@@ -114,8 +116,19 @@ export function collectionNames(favorites: CollectionFavoriteLike[]): string[] {
 }
 
 /**
+ * R9-945 — whether a favorite's tag list is at the cap of the Firestore rules
+ * (`d.tags.size() <= 200`): one more collection would be refused, and the
+ * sync queue drops a refused write. Counts the list as stored (what the
+ * rules count). Removing is always allowed, even over the cap.
+ */
+export function collectionsFull(tags: string[] | null | undefined): boolean {
+  return (tags ?? []).length >= COLLECTIONS_PER_FAVORITE_MAX;
+}
+
+/**
  * Add a collection (tag) to a favorite's tag list. Returns a NEW array; a blank
- * name or a name already present (case-insensitive) is a no-op.
+ * name, a name already present (case-insensitive), or a list already at the
+ * cap ({@link collectionsFull}) is a no-op.
  */
 export function addToCollection(
   tags: string[] | null | undefined,
@@ -125,6 +138,7 @@ export function addToCollection(
   const name = normalizeCollectionName(rawName);
   if (!name) return [...current];
   if (current.some(t => sameName(t, name))) return [...current];
+  if (collectionsFull(current)) return [...current];
   return [...current, name];
 }
 

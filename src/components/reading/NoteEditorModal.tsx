@@ -59,6 +59,11 @@ import {
   type ReferencedVerse,
 } from '@/features/study/sermonNotes';
 import {parseNoteMarkdownRanges} from '@lib/notes/noteMarkdownRanges';
+import {
+  NOTE_MAX_CHARS,
+  capNotice,
+  noteCapState,
+} from '@lib/limits/syncedFieldCaps';
 import {NoteImageModal} from './NoteImageModal';
 import {ConfirmDialog} from '../ui/ConfirmDialog';
 import {ToastHost} from '@context/ToastLayer';
@@ -122,7 +127,7 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
   busyLabel,
 }) => {
   const {colors} = useTheme();
-  const {t} = useLanguage();
+  const {t, language} = useLanguage();
   const router = useRouter();
   const {selectedVersion} = useBibleVersion();
   // Referenced-verse chip labels follow the READING VERSION's language (same
@@ -132,6 +137,16 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
   const {width: screenWidth} = useWindowDimensions();
   const trimmed = value.trim();
   const busy = !!busyLabel;
+  // R9-945 — the note cap of the Firestore rules, on what «Guardar» would
+  // write (the trimmed draft). A draft over it is held (save and the chips,
+  // which save first) with a notice that says the cap, instead of a save
+  // the sync queue drops later. A stored note already over it (from before
+  // the rules, or another device) opens whole and can be shortened or
+  // deleted: the rules allow that, so the sheet does too. No `maxLength`:
+  // on Android its LengthFilter can cut a longer value as it is shown, and
+  // «Guardar» would then write the cut text.
+  const capState = noteCapState(trimmed, initialValue);
+  const overCap = capState === 'over';
   // Share-as-image (Sprint 70): a designer card of the verse + this note.
   const [shareVisible, setShareVisible] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -323,6 +338,21 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
             {t.notes.markdownHint}
           </Text>
 
+          {capState !== 'ok' ? (
+            <Text
+              style={[
+                styles.capNotice,
+                {color: overCap ? colors.error : colors.textSecondary},
+              ]}
+              accessibilityLiveRegion="polite">
+              {capNotice(
+                overCap ? t.notes.tooLong : t.notes.overCapKept,
+                {count: trimmed.length, max: NOTE_MAX_CHARS},
+                language,
+              )}
+            </Text>
+          ) : null}
+
           {/* Referenced-verse chips (ported from "Notas de sermón"): only
             shown once at least one reference is detected, so an empty draft
             doesn't grow this already-compact bottom sheet. */}
@@ -339,15 +369,15 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
                     key={rv.key}
                     style={[
                       styles.chip,
-                      busy ? styles.held : null,
+                      busy || overCap ? styles.held : null,
                       {
                         borderColor: colors.primary,
                         backgroundColor: colors.primary + '14',
                       },
                     ]}
                     onPress={() => handleOpenReference(rv)}
-                    disabled={busy}
-                    accessibilityState={{disabled: busy}}
+                    disabled={busy || overCap}
+                    accessibilityState={{disabled: busy || overCap}}
                     accessibilityRole="button"
                     accessibilityLabel={formatReferencedVerseLabel(
                       rv,
@@ -373,7 +403,9 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
               styles.saveButton,
               {
                 backgroundColor:
-                  trimmed && !busy ? colors.success : colors.textTertiary,
+                  trimmed && !busy && !overCap
+                    ? colors.success
+                    : colors.textTertiary,
               },
             ]}
             // R9-672 — like the chip (R9-564): an unchanged draft (trimmed,
@@ -381,9 +413,9 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
             // writing; saving it rewrote the note with a new updatedAt and,
             // with an account, a sync write that could beat a real edit.
             onPress={trimmed !== initialValue.trim() ? onSave : onClose}
-            disabled={!trimmed || busy}
+            disabled={!trimmed || busy || overCap}
             accessibilityRole="button"
-            accessibilityState={{disabled: !trimmed || busy, busy}}>
+            accessibilityState={{disabled: !trimmed || busy || overCap, busy}}>
             <Text style={[styles.saveButtonText, {color: colors.onPrimary}]}>
               {busyLabel ?? t.notes.saveNote}
             </Text>
@@ -489,6 +521,11 @@ const styles = StyleSheet.create({
   },
   markdownHint: {
     fontSize: fontSizes.xs,
+    marginTop: spacing.xs,
+  },
+  capNotice: {
+    fontSize: fontSizes.sm,
+    fontWeight: '600',
     marginTop: spacing.xs,
   },
   chipsSection: {marginTop: spacing.md, gap: spacing.xs},

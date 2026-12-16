@@ -54,6 +54,11 @@ import type {VerseTurnHold} from '@lib/highlights/HighlightService';
 import {getSyncEngine} from '@lib/sync';
 import {buildNoteRemotePayload} from '@lib/sync/adapters/notes';
 import {verseNoteId} from '@lib/notes/verseNoteKey';
+import {
+  NOTE_MAX_CHARS,
+  capNotice,
+  noteFitsCap,
+} from '@lib/limits/syncedFieldCaps';
 import {buildHighlightRemotePayload} from '@lib/sync/adapters/highlights';
 import {useTheme} from '@hooks/useTheme';
 import {useBibleVersion} from '@hooks/useBibleVersion';
@@ -1545,6 +1550,23 @@ export default function VerseReadingScreen() {
           selectedVerseForNote.chapter,
           selectedVerseForNote.verse,
         );
+      }
+
+      // R9-945 — the note cap of the Firestore rules, against the row as it
+      // is now: a note over it would be refused and dropped by the sync
+      // queue. The sheet already holds «Guardar» then; this is the last
+      // word for every path into `saveNote` (the chips save first too). A
+      // stored note already over the cap may still be shortened.
+      const draft = noteText.trim();
+      if (!noteFitsCap(draft, existingNote?.note)) {
+        toast.error(
+          capNotice(
+            t.notes.tooLong,
+            {count: draft.length, max: NOTE_MAX_CHARS},
+            language,
+          ),
+        );
+        return;
       }
 
       let savedNoteId: string | null = null;

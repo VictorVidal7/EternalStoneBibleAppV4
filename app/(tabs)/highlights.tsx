@@ -44,6 +44,11 @@ import {HighlightsImageModal} from '@components/insights/HighlightsImageModal';
 import {ConfirmDialog} from '@components/ui/ConfirmDialog';
 import {truncateVerse} from '@/features/collections/collectionCard';
 import {logger} from '@lib/utils/logger';
+import {
+  NOTE_MAX_CHARS,
+  capNotice,
+  noteCapState,
+} from '@lib/limits/syncedFieldCaps';
 import {getSyncEngine} from '@lib/sync';
 import {buildHighlightRemotePayload} from '@lib/sync/adapters/highlights';
 
@@ -62,7 +67,7 @@ const CATEGORY_KEYS: HighlightCategory[] = Object.values(HighlightCategory);
 export default function HighlightsScreen() {
   const router = useRouter();
   const {colors, gradient} = useTheme();
-  const {t} = useLanguage();
+  const {t, language} = useLanguage();
   const {selectedVersion} = useBibleVersion();
   const {highlightService} = useServices();
   const toast = useToast();
@@ -243,9 +248,36 @@ export default function HighlightsScreen() {
     setEditing(null);
   }
 
+  // R9-945 — the note cap of the Firestore rules, on what Save would write
+  // (the trimmed draft) against the note the highlight has. Over it, the
+  // rules would refuse the write and the sync queue would drop it. A note
+  // already over it (from before the rules, or another device) can still be
+  // shortened, emptied, or left as it is while the category changes.
+  const draftCap = editing
+    ? noteCapState(noteDraft.trim(), editing.note ?? null)
+    : 'ok';
+  const draftCapNotice =
+    draftCap === 'ok'
+      ? null
+      : capNotice(
+          draftCap === 'over' ? t.notes.tooLong : t.notes.overCapKept,
+          {count: noteDraft.trim().length, max: NOTE_MAX_CHARS},
+          language,
+        );
+
   async function saveEditor() {
     if (!highlightService || !editing) return;
     const note = noteDraft.trim();
+    if (noteCapState(note, editing.note ?? null) === 'over') {
+      toast.error(
+        capNotice(
+          t.notes.tooLong,
+          {count: note.length, max: NOTE_MAX_CHARS},
+          language,
+        ),
+      );
+      return;
+    }
     // R9-50 — an emptied field is an explicit CLEAR, not "leave it alone".
     // Passing `undefined` here made the service skip the column entirely, so
     // deleting a highlight's note (or deselecting its category) was a no-op
@@ -683,6 +715,19 @@ export default function HighlightsScreen() {
                 },
               ]}
             />
+            {draftCapNotice ? (
+              <Text
+                style={[
+                  styles.capNotice,
+                  {
+                    color:
+                      draftCap === 'over' ? colors.error : colors.textSecondary,
+                  },
+                ]}
+                accessibilityLiveRegion="polite">
+                {draftCapNotice}
+              </Text>
+            ) : null}
 
             <Text style={[styles.modalLabel, {color: colors.textSecondary}]}>
               {t.highlights.category}
@@ -954,6 +999,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginTop: 18,
     marginBottom: 8,
+  },
+  capNotice: {
+    fontSize: 13,
+    fontWeight: '600',
+    marginTop: 6,
   },
   noteInput: {
     minHeight: 70,

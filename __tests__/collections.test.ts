@@ -6,8 +6,10 @@ import {
   isInCollection,
   normalizeCollectionName,
   favoriteVerseId,
+  collectionsFull,
   type CollectionFavoriteLike,
 } from '../src/features/collections/collections';
+import {COLLECTIONS_PER_FAVORITE_MAX} from '../src/lib/limits/syncedFieldCaps';
 
 const FAVS: CollectionFavoriteLike[] = [
   {
@@ -143,5 +145,41 @@ describe('favoriteVerseId (reader add-to-collection flow, Sprint 68)', () => {
     const nextTags = addToCollection(fav!.tags, 'Promises');
     expect(nextTags).toEqual(['Promises']);
     expect(isInCollection(nextTags, 'promises')).toBe(true);
+  });
+});
+
+describe("R9-945 — the cap of the Firestore rules on a favorite's collections", () => {
+  const names = (n: number) => Array.from({length: n}, (_, i) => `C${i}`);
+
+  it('control: with 199 the 200th is added', () => {
+    const tags = names(COLLECTIONS_PER_FAVORITE_MAX - 1);
+    expect(collectionsFull(tags)).toBe(false);
+    expect(addToCollection(tags, 'Nueva')).toHaveLength(
+      COLLECTIONS_PER_FAVORITE_MAX,
+    );
+  });
+
+  it('at 200 the list is full and adding is a no-op (a new array)', () => {
+    const tags = names(COLLECTIONS_PER_FAVORITE_MAX);
+    expect(collectionsFull(tags)).toBe(true);
+    const out = addToCollection(tags, 'Nueva');
+    expect(out).toEqual(tags);
+    expect(out).not.toBe(tags);
+  });
+
+  it('over the cap (from before the rules): removing still works, adding does not', () => {
+    const tags = names(COLLECTIONS_PER_FAVORITE_MAX + 5);
+    expect(collectionsFull(tags)).toBe(true);
+    expect(removeFromCollection(tags, 'C3')).toHaveLength(
+      COLLECTIONS_PER_FAVORITE_MAX + 4,
+    );
+    expect(addToCollection(tags, 'Nueva')).toHaveLength(
+      COLLECTIONS_PER_FAVORITE_MAX + 5,
+    );
+  });
+
+  it('null or no tags is never full', () => {
+    expect(collectionsFull(null)).toBe(false);
+    expect(collectionsFull(undefined)).toBe(false);
   });
 });

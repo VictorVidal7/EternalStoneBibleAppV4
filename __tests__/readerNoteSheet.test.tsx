@@ -597,3 +597,107 @@ describe('R9-205 — the intention before the reader writes a note', () => {
     r.unmount();
   });
 });
+
+describe('R9-945 — the note cap of the Firestore rules, in the reader', () => {
+  const {NOTE_MAX_CHARS, capNotice} = jest.requireActual(
+    '../src/lib/limits/syncedFieldCaps',
+  ) as typeof import('../src/lib/limits/syncedFieldCaps');
+  const toast = () =>
+    jest.requireMock('../src/context/ToastContext').useToast() as {
+      error: jest.Mock;
+      success: jest.Mock;
+    };
+  const addNote = () =>
+    jest.requireMock('../src/lib/database').bibleDB.addNote as jest.Mock;
+  const sheetProps = (r: ReturnType<typeof render>) => {
+    const {
+      NoteEditorModal,
+    } = require('../src/components/reading/NoteEditorModal');
+    return r.UNSAFE_getByType(NoteEditorModal).props as {
+      onSave: () => Promise<void> | void;
+    };
+  };
+
+  beforeEach(() => {
+    addNote().mockClear();
+    toast().error.mockClear();
+    toast().success.mockClear();
+    // The R9-205 block above leaves `intend` held on its last promise.
+    const intend = (
+      jest.requireMock('../src/lib/sync') as {
+        getSyncEngine: () => {intend: jest.Mock};
+      }
+    ).getSyncEngine().intend;
+    intend.mockReset();
+    intend.mockImplementation(async () => undefined);
+  });
+
+  it('a new note over the cap: «Guardar» is held, and saveNote itself refuses with the notice', async () => {
+    const r = await openNoteSheet();
+    const big = 'a'.repeat(NOTE_MAX_CHARS + 1);
+    fireEvent.changeText(r.getByPlaceholderText(t.notes.placeholder), big);
+    await settle(5);
+    fireEvent.press(r.getByText(t.notes.saveNote));
+    await settle();
+    expect(addNote()).not.toHaveBeenCalled();
+
+    // Any other way into `saveNote` (the sheet's onSave) meets the same cap.
+    await act(async () => {
+      await sheetProps(r).onSave();
+    });
+    await settle();
+    expect(addNote()).not.toHaveBeenCalled();
+    expect(mockQueueWrite).not.toHaveBeenCalled();
+    expect(toast().error).toHaveBeenCalledWith(
+      capNotice(
+        t.notes.tooLong,
+        {count: NOTE_MAX_CHARS + 1, max: NOTE_MAX_CHARS},
+        'es',
+      ),
+    );
+    // The sheet stays, with the draft.
+    expect(noteModal(r)).toBeDefined();
+    expect(r.queryByDisplayValue(big)).not.toBeNull();
+    r.unmount();
+  });
+
+  it('a stored note already over the cap opens whole, and shortened (still over) it is saved', async () => {
+    const long = 'n'.repeat(NOTE_MAX_CHARS + 500);
+    mockStored = {...STORED, note: long};
+    const r = await openNoteSheet();
+    const input = r.getByDisplayValue(long);
+    expect(input.props.value.length).toBe(NOTE_MAX_CHARS + 500);
+
+    const shorter = long.slice(0, -100);
+    fireEvent.changeText(input, shorter);
+    await settle(5);
+    fireEvent.press(r.getByText(t.notes.saveNote));
+    await settle();
+    // Lengths, not the texts: a failure would print 200 000 characters.
+    expect(
+      mockUpdateNote.mock.calls.map(([id, text]) => [id, String(text).length]),
+    ).toEqual([['n1', shorter.length]]);
+    expect(mockUpdateNote.mock.calls[0][1] === shorter).toBe(true);
+    expect(mockQueueWrite).toHaveBeenCalledTimes(1);
+    expect(
+      toast().error.mock.calls.map(c => String(c[0]).slice(0, 80)),
+    ).toEqual([]);
+    r.unmount();
+  });
+
+  it('a stored note already over the cap cannot grow: saveNote refuses it', async () => {
+    const long = 'n'.repeat(NOTE_MAX_CHARS + 500);
+    mockStored = {...STORED, note: long};
+    const r = await openNoteSheet();
+    fireEvent.changeText(r.getByDisplayValue(long), long + ' y más');
+    await settle(5);
+    await act(async () => {
+      await sheetProps(r).onSave();
+    });
+    await settle();
+    expect(mockUpdateNote).not.toHaveBeenCalled();
+    expect(mockQueueWrite).not.toHaveBeenCalled();
+    expect(toast().error).toHaveBeenCalledTimes(1);
+    r.unmount();
+  });
+});

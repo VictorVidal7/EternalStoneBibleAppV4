@@ -46,6 +46,11 @@ import {logger} from '@lib/utils/logger';
 import {getSyncEngine} from '@lib/sync';
 import {buildNoteRemotePayload} from '@lib/sync/adapters/notes';
 import {verseNoteId} from '@lib/notes/verseNoteKey';
+import {
+  NOTE_MAX_CHARS,
+  capNotice,
+  noteFitsCap,
+} from '@lib/limits/syncedFieldCaps';
 import {getBookByName, canonicalBookName} from '@/constants/bible';
 import {recordTodayDevotion} from '@/features/study/devotionLogStore';
 import {useAudioPlayer} from '@/features/audio';
@@ -300,10 +305,27 @@ export default function LectioScreen() {
           chapterNum,
           verseNum,
         );
+        // R9-945 — the prayer is APPENDED to the verse's note: the cap of the
+        // Firestore rules is on the note that would be saved, not on the
+        // prayer field. Over it, the rules would refuse the write and the
+        // sync queue would drop it; say so and stay on this step (as R9-627
+        // does), with the prayer still in its field.
+        const composed = existing
+          ? composeNoteWithPrayer(existing.note, block)
+          : block;
+        if (!noteFitsCap(composed, existing?.note)) {
+          toast.error(
+            capNotice(
+              tl.noteTooLong,
+              {count: composed.length, max: NOTE_MAX_CHARS},
+              language,
+            ),
+          );
+          return;
+        }
         let savedId: string;
         let savedNote;
         if (existing) {
-          const composed = composeNoteWithPrayer(existing.note, block);
           // R9-205 — see `SyncEngine.intend`.
           await getSyncEngine()?.intend('notes', existing.id);
           // R9-126 (S230) — the payload carries the clock the row got (the
@@ -323,7 +345,7 @@ export default function LectioScreen() {
             chapter: chapterNum,
             verse: verseNum,
             text: verseText,
-            note: block,
+            note: composed,
             createdAt: now,
             updatedAt: now,
             // R9-56 — the version `verseText` was loaded in (the load
@@ -380,6 +402,7 @@ export default function LectioScreen() {
     toast,
     tl.prayerSaved,
     tl.title,
+    tl.noteTooLong,
     t.notes.saveError,
     achievementService,
     notifyAchievements,
