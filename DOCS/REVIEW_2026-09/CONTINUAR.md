@@ -532,7 +532,8 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     **Sigue la 233** (`_scratch/S233-PROMPT.md`; Fable, desde el lunes 2026-12-21): los arreglos del motor
     (`R9-936`, `R9-938` a `R9-944`, `R9-946`), lo que pide sync de `detail/VISTOS-SIN-NUMERO.md` (232) y el triaje de
     D9 si volvió. Ningún build desde `main` hasta que los arreglos de la 233 estén mergeados.
-44. ~~**La 233: los arreglos del motor (sellos y negación)**~~ Hecha en la rama `fix/s233-sellos` (sin mergear; detalle
+44. ~~**La 233: los arreglos del motor (sellos y negación)**~~ Hecha y MERGEADA a `main` (`eded93fc`, con el OK de Victor; CI run `49872257599`, 5 jobs verdes, `rules` 268 de
+    268; la rama se borró; detalle
     en `detail/S230-reglas-lww.md` §10; 2026-12-16): principal Opus 5.5 `high`, asesor Fable pocas veces, unos 30
     agentes Opus (carriles A a G de autor, un verificador por número con revert y mutación, lectores, docs) y UN
     revisor Fable (8 puntos, «no bloquea»; vio una regresión de `R9-938`, arreglada en `861d0b6c`). Duet: D9 y D10
@@ -546,7 +547,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     abiertos y 2 sin verificar de 954, todos con etiqueta; «sin etiqueta: 0». El AVD (`R9-945` en vivo, sin cuenta,
     nada llegó a Firebase): visto lectio y colecciones; lo demás, no alcanzable por `R9-953` y `R9-954` (el editor
     se cerró solo con una nota de 200 000).
-    **Sigue:** el OK de Victor para mergear `fix/s233-sellos` (§8); después, la 234 (`_scratch/S234-PROMPT.md`):
+    **Sigue:** la 234 (`_scratch/S234-PROMPT.md`):
     `R9-949` y `R9-951` en el motor, con revisión; y, sin sync (Duet de autor), `R9-953` y `R9-954`.
 
 Lo de abajo es el registro de antes.
