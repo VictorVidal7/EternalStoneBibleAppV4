@@ -663,6 +663,10 @@ import {__resetFirestoreCacheForTests} from '../src/lib/sync/firestore';
 import {__resetNetInfoCacheForTests} from '../src/lib/sync/netinfo';
 import {setSyncEngine} from '../src/lib/sync/instance';
 import {nextUserStamp} from '../src/lib/sync/userStamp';
+import {
+  HELD_WRITES_ACCOUNT,
+  STORE_CLAIM_KEY,
+} from '../src/lib/sync/localStoreOwner';
 import {logger} from '../src/lib/utils/logger';
 import type {SyncAdapter, SyncEntity} from '../src/lib/sync/types';
 
@@ -1182,5 +1186,117 @@ describe('R9-951 (S234) — el relevo al reves: el saber en el motor viejo, la e
     const sello = selloCon(nuevo);
     expect(sello).toBeGreaterThanOrEqual(antes);
     expect(sello).toBeLessThan(r.FUT);
+  });
+
+  // S234 (verificador de R9-951, un tercero) — filas que matan mutantes que
+  // las de arriba dejaban vivos (`verif-R9-951`, tabla de mutantes).
+
+  // Mata «el sello que baja»: `restamp` con `known + 1` aunque `known` vaya
+  // por detras del sello de la llamada (la hora de ahora).
+  it('R9-951 (S234, verif): el viejo conoce una copia VIEJA (T - 20 s): la lapida hecha en el nuevo sin sesion no baja a ese reloj, va con la hora de ahora', async () => {
+    const uid = 'u-r9951-baja';
+    const r = await viejoSolo(uid);
+    otro(uid, 'doc', copia('V', r.T - 20_000));
+    await settle(30);
+    expect(ver(r.localStore.get('doc'))).toBe('V');
+    r.viejo.__setOnlineForTests(false);
+    await r.viejo.intend('test', 'doc', true);
+    const nuevo = motor(r.adapter);
+    const antes = Date.now();
+    r.localStore.delete('doc');
+    nuevo.queueDelete('test', 'doc');
+    await settle(30);
+    const cola = enCola(nuevo);
+    expect(cola).toEqual([{id: 'doc', borrada: true, t: expect.any(Number)}]);
+    expect(cola[0].t).toBeGreaterThanOrEqual(antes);
+    await arrancarYSubir(nuevo, uid);
+    expect(ver(coll(uid).__cloud('doc'))).toBe('LAPIDA(V)');
+    expect(r.localStore.has('doc')).toBe(false);
+  });
+
+  // Mata «el reloj igual»: `known > stamp` en vez de `nextUpdatedAt(known,
+  // stamp)`. Con el reloj del viejo IGUAL al sello de la llamada, la lapida va
+  // un paso por delante (la regla de `nextUpdatedAt`), no empatada.
+  it('R9-951 (S234, verif): el LIMITE del empate: el viejo conoce el reloj K y el borrado en el nuevo sin sesion se hace en el mismo milisegundo K: la lapida va con K + 1', async () => {
+    const uid = 'u-r9951-empate';
+    const r = await viejoSolo(uid);
+    const K = Date.now() + 5_000;
+    const reloj0 = jest.spyOn(Date, 'now').mockReturnValue(K);
+    try {
+      otro(uid, 'doc', copia('K', K));
+      await settle(30);
+      expect(ver(r.localStore.get('doc'))).toBe('K');
+      r.viejo.__setOnlineForTests(false);
+      await r.viejo.intend('test', 'doc', true);
+      const nuevo = motor(r.adapter);
+      r.localStore.delete('doc');
+      nuevo.queueDelete('test', 'doc');
+      await settle(30);
+      expect(enCola(nuevo)).toEqual([{id: 'doc', borrada: true, t: K + 1}]);
+    } finally {
+      reloj0.mockRestore();
+    }
+  });
+
+  // Mata «el dueno retenido pregunta a cualquiera»: con el dueno de la tienda
+  // sin saber (`HELD_WRITES_ACCOUNT`: la clave del reclamo y la marca no
+  // coinciden), lo escrito sin sesion espera la respuesta del proximo
+  // ingreso (R9-664) y no se sella sobre lo que sabe un motor con sesion: esa
+  // cuenta puede no ser la que lo adopte.
+  it('R9-951 (S234, verif): el dueno RETENIDO (HELD): el borrado y el alta hechos en el nuevo sin sesion no preguntan al viejo (con sesion): van con la hora de ahora', async () => {
+    const uid = 'u-r9951-held';
+    const r = await viejoSolo(uid);
+    otro(uid, 'doc', copia('Nfut', r.FUT));
+    otro(uid, 'doc2', lapidaDe('X', r.FUT));
+    await settle(30);
+    r.viejo.__setOnlineForTests(false);
+    await r.viejo.intend('test', 'doc', true);
+    // CONTROL: el viejo conoce las dos.
+    expect(r.viejo.newestKnownClock('test', 'doc')).toBe(r.FUT);
+    expect(r.viejo.newestKnownClock('test', 'doc2')).toBe(r.FUT);
+    // El reclamo a medias: el dueno no se puede saber.
+    await AsyncStorage.setItem(STORE_CLAIM_KEY, 'u-r9951-held-otra');
+    const nuevo = motor(r.adapter);
+    const antes = Date.now();
+    r.localStore.delete('doc');
+    nuevo.queueDelete('test', 'doc');
+    await settle(30);
+    const cola = nuevo
+      .__getQueueForTests()
+      .map(q => ({uid: q.uid, id: q.id, t: reloj(q.data)}));
+    expect(cola).toEqual([
+      {uid: HELD_WRITES_ACCOUNT, id: 'doc', t: expect.any(Number)},
+    ]);
+    expect(cola[0].t).toBeGreaterThanOrEqual(antes);
+    expect(cola[0].t).toBeLessThan(r.FUT);
+    expect(nuevo.newestKnownClock('test', 'doc2')).toBe(0);
+    const sello = selloCon(nuevo);
+    expect(sello).toBeGreaterThanOrEqual(antes);
+    expect(sello).toBeLessThan(r.FUT);
+  });
+
+  // Mata «solo el primero»: con DOS motores viejos montados de la cuenta, el
+  // sello toma el maximo de los dos, no el del primero montado.
+  it('R9-951 (S234, verif): dos motores viejos de la cuenta montados (el primero no sabe nada del doc): la lapida en el nuevo sin sesion va sobre lo que sabe el segundo', async () => {
+    const uid = 'u-r9951-dos-viejos';
+    const r = await viejoSolo(uid);
+    const viejo2 = motor(r.adapter);
+    await viejo2.start(uid);
+    await settle(30);
+    // El oyente es el del ultimo enganchado (viejo2): la copia llega ahi.
+    otro(uid, 'doc', copia('Nfut', r.FUT));
+    await settle(30);
+    viejo2.__setOnlineForTests(false);
+    r.viejo.__setOnlineForTests(false);
+    await viejo2.intend('test', 'doc', true);
+    // CONTROL: el segundo (el que escribe la cola) sabe el doc. (El primero
+    // lo ve en `newestKnownClock` por `sameAccountWriter`, no en su
+    // `deleteClockOf`, que es lo que pregunta `restamp`.)
+    expect(viejo2.newestKnownClock('test', 'doc')).toBe(r.FUT);
+    const nuevo = motor(r.adapter);
+    r.localStore.delete('doc');
+    nuevo.queueDelete('test', 'doc');
+    await settle(30);
+    expect(enCola(nuevo)).toEqual([{id: 'doc', borrada: true, t: r.FUT + 1}]);
   });
 });
