@@ -2983,7 +2983,8 @@ cursor - 5 min)`. Con el cursor avanzado (reintento de `R9-257`, marca `'1'`, un
     de `R9-136`; la pieza (2) (el reloj del otro aparato adelantado más de 30 s) se acepta como hueco, con esta línea.
     Antes de publicar un build con la reconexión: la compuerta E1 a E8 (`RECETAS.md`, «Publicar»). Lista:
     `detail/LANZAMIENTO.md`.
-  - **Sesiones 230 y 231: arreglado en parte en una rama, sin mergear ni publicar; la entrada sigue abierta.** Rama
+  - **Sesiones 230 y 231: arreglado en parte, en `main` desde el cierre de la 231 (`4704cdd8`, CI verde), sin
+    publicar; la entrada sigue abierta.** Rama
     `fix/s230-reglas-lww` (55 commits sobre `aba85103`, punta `5e3c9862`). Pieza (4): la LWW en las reglas del
     borrador (`>=`; con `R9-136`). Pieza (3): con la regla, un push ya entregado al SDK al caer la red se niega si
     llega después de una copia más nueva (medido con dos clientes en el emulador, F3). Pieza (2): el sello de una
@@ -20700,7 +20701,8 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   - **➡️ LANZAMIENTO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «De acuerdo (Recommended)»,
     2026-12-10): bloquea la salida pública. App Check (monitoreo, luego «Enforce») y las reglas del borrador, cada
     paso con el OK de Victor. Lista: `detail/LANZAMIENTO.md`.
-  - **Sesiones 230 y 231: arreglado en parte en una rama, sin mergear ni publicar; la entrada sigue abierta.** Rama
+  - **Sesiones 230 y 231: arreglado en parte, en `main` desde el cierre de la 231 (`4704cdd8`, CI verde), sin
+    publicar; la entrada sigue abierta.** Rama
     `fix/s230-reglas-lww` (55 commits sobre `aba85103`, punta `5e3c9862`). Entraron las reglas nuevas en
     `firestore.rules.draft` (`2d976f31`, `3654c684`, `ec7a3b2d`, `22ad41f0`, `edd3ab1e`): la LWW de `R9-126` en las
     cinco colecciones sincronizadas, reloj sano, topes que miran solo lo que la escritura cambia, acortar un texto o

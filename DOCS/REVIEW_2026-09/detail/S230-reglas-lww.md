@@ -124,8 +124,9 @@ Revisores: dos Fable independientes (revA, las reglas; revB, el motor y los sell
 borrador y el arnés, 13 hallazgos), D2 (segunda lectura del motor; no cuenta como revisor de sync) y D3 (las
 reglas finales, 14 hallazgos). En `src/`: 6 archivos, 614 líneas más y 25 menos (`SyncEngine.ts`, 504).
 
-Números del cierre (sesión 231): `npm run test:rules` 249 de 249; `NODE_ENV=development npm run validate`, ver
-CONTINUAR §4. **Nada se publicó**: ni reglas, ni datos, ni un build.
+Números del cierre (sesión 231): `npm run test:rules` 249 de 249; `NODE_ENV=development npm run validate` exit 0,
+754 suites, 9 550 de 9 550. **Nada se publicó**: ni reglas, ni datos, ni un build. La rama se mergeó a `main` al
+cierre de la 231 (`4704cdd8`, con el OK de Victor y el CI verde).
 
 ## 5. Compuertas nuevas antes de publicar las reglas (H2, `detail/LANZAMIENTO.md`)
 
@@ -133,7 +134,8 @@ CONTINUAR §4. **Nada se publicó**: ni reglas, ni datos, ni un build.
   negación: 8 intentos y aviso falso, y sus ediciones sobre un reloj futuro se pierden.
 - **Auditoría de producción** (solo lectura, con el OK de Victor): docs con reloj futuro, docs que superan un tope,
   docs en `users/{uid}` raíz o en subcolecciones (las reglas nuevas los dejan inaccesibles y fuera de «Eliminar
-  cuenta»).
+  cuenta»). Entre ellos, los docs viejos con **ids anidados** (`memoryCards/Genesis/1/1`: el id con barras es una
+  ruta de más niveles, fuera del alcance del cliente con las reglas nuevas; lo anotó el principal de la 230).
 - **El orden rechazo / take-back en Android** (`R9-240`): con las reglas nuevas se puede provocar por primera vez.
   Receta candidata, sin armar: un APK debug con `useEmulator` contra el emulador de Firestore de esta sesión.
 - `notAnonymous()` sigue escrita y sin usar: se activa después de medir el token tras `linkWithCredential` en un
@@ -144,11 +146,10 @@ CONTINUAR §4. **Nada se publicó**: ni reglas, ni datos, ni un build.
   `bookmarks` que alguna versión vieja todavía escriba.
 - **El piso de build es posterior a la versión que dejó de escribir `bookmarks`** (D3-14): las reglas nuevas solo
   la dejan leer y borrar.
-- **El canario de `size()`** (el cierre de la 230 lo pedía sin detallarlo, igual que «la auditoría de ids
-  anidados», leída arriba como los `conflicts` anidados: la forma de las dos es interpretación de la 231, a
-  confirmar con Victor): en el emulador `size()` de un string cuenta unidades UTF-16, como `.length` en JS;
-  en producción está sin medir (§7). Antes de confiar en los topes, una escritura de prueba con caracteres fuera
-  del plano básico a un carácter del tope, en un proyecto que no sea el de producción o con una cuenta de prueba.
+- **El canario de `size()`, al publicar** (revA): en el emulador `size()` de un string cuenta unidades UTF-16,
+  como `.length` en JS (100 000 caracteres astrales pasan en `text`, 200 000 no); que producción cuente igual no se
+  pudo verificar (§7). La forma del canario no está decidida; candidata: una escritura de prueba con caracteres
+  fuera del plano básico a un carácter del tope, con una cuenta de prueba.
 - **El tope de `note` y de `tags` en la interfaz** (decisión de Victor, sesión 231): la interfaz corta en el mismo
   número que las reglas (200 000 caracteres; 200 colecciones) antes de publicarlas. Sin construir.
 - **Ningún build desde `main` antes de los arreglos de la 232.** `R9-939` (c) muerde con las reglas de HOY y lo
@@ -180,7 +181,7 @@ CONTINUAR §4. **Nada se publicó**: ni reglas, ni datos, ni un build.
   RNFB, la negación sobre docs reales.
 - Si una escritura negada cuenta contra la cuota.
 - `size()` de un string en producción (en el emulador cuenta unidades UTF-16): el canario del §5.
-- El job de CI de `npm run test:rules`: no se puede ver correr hasta el primer push de la rama.
+- ~~El job de CI de `npm run test:rules`~~: corrió en el primer push (run `49722867884`, 249 de 249, Java 21).
 
 ## 8. Sesión 231: el triaje de Duet D2 y D3, corrido
 

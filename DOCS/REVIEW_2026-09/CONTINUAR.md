@@ -506,11 +506,12 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     `R9-936` a `R9-945` (`R9-937` aceptado; los demás `➡️ LANZAMIENTO`, H2).
     **El motor no se tocó en la 231.** Rama: 55 commits sobre `aba85103` hasta `5e3c9862`; `npm run test:rules` 249
     de 249; `NODE_ENV=development npm run validate` exit 0, 754 suites, 9 550 de 9 550 (medido en `71dee3b2`).
-    **Nada publicado, nada mergeado, nada pusheado.** Duet D5 (autor) volvió y entró: el lanzador sale 2 si no se
-    probó nada, `--mutant` en vez de la variable heredada, corta con las señales, y el job de CI `rules` (sin ver
-    correr hasta el primer push). Duet D4 (revisor de las reglas finales), cargado y sin volver; D6 (lector de estos
-    docs), listo para cargar. **P1 + P2 = 2** (`R9-126`, `R9-136`); 18 abiertos y 2 sin verificar de 945, todos con
-    etiqueta (15 Lanzamiento, 5 En vivo); «sin etiqueta: 0».
+    **Nada publicado.** Mergeada a `main` y pusheada al cierre (`4704cdd8`; Victor: «Push de la rama; merge si el
+    CI sale verde»; run `49722867884`, los 5 jobs verdes). Duet D5 (autor) volvió y entró: el lanzador sale 2 si no
+    se probó nada, `--mutant` en vez de la variable heredada, corta con las señales, y el job de CI `rules`, que
+    corrió ahí por primera vez (249 de 249). Duet D4 (revisor de las reglas finales), cargado y sin volver; D6
+    (lector de estos docs), listo para cargar. **P1 + P2 = 2** (`R9-126`, `R9-136`); 18 abiertos y 2 sin verificar
+    de 945, todos con etiqueta (15 Lanzamiento, 5 En vivo); «sin etiqueta: 0».
     **Sigue la 232** (`_scratch/S232-PROMPT.md`): arreglar en el motor `R9-936` y `R9-938` a `R9-944`, con revisores
     Fable, e integrar las vueltas de Duet D4 y D6 si no entraron.
 
@@ -2355,9 +2356,9 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
 - **De la 230 y la 231** (ver `detail/S230-reglas-lww.md`).
-  - **El OK de merge y push de `fix/s230-reglas-lww`** (55 commits sobre `aba85103` hasta `5e3c9862`, más los
-    docs de la 231). Mergear no publica las reglas (`firebase.json` no apunta el borrador); el motor y los sellos
-    nuevos sí irían en el próximo build que salga de `main`.
+  - ~~El OK de merge y push de `fix/s230-reglas-lww`~~ Dado al cierre de la 231 (`4704cdd8`). Mergear no publicó
+    las reglas (`firebase.json` no apunta el borrador); el motor y los sellos nuevos van en el próximo build que
+    salga de `main`: ninguno antes de los arreglos de la 232 (`detail/LANZAMIENTO.md`).
   - **Publicar las reglas es OTRA decisión**, después de las compuertas H2 (`detail/LANZAMIENTO.md`; el detalle,
     §5 del doc de la 230). Cada paso en la consola, con el OK de Victor.
 
