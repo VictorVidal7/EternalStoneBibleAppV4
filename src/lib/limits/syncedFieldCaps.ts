@@ -3,7 +3,8 @@
  * yet) put on two fields the user writes, mirrored in the interface with the
  * SAME numbers (R9-945, S232). A write the rules refuse is retried by the
  * sync queue and dropped after 8 tries (R9-33): the user's text would be
- * lost in silence. So the interface stops at the cap first, and says so.
+ * lost, with only a "change lost" notice after the fact. So the interface
+ * stops at the cap first, and says so.
  *
  * `__tests__/syncedFieldCapsRules.test.ts` reads the rules draft and fails
  * when its numbers stop matching these.
