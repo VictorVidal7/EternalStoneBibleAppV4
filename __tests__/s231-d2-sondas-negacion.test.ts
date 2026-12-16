@@ -660,6 +660,8 @@ import {SyncEngine, cursorStorageKey} from '../src/lib/sync/SyncEngine';
 import {__resetFirestoreCacheForTests} from '../src/lib/sync/firestore';
 import {__resetNetInfoCacheForTests} from '../src/lib/sync/netinfo';
 import {logger} from '../src/lib/utils/logger';
+import {setSyncEngine} from '../src/lib/sync/instance';
+import {nextUserStamp} from '../src/lib/sync/userStamp';
 import type {SyncAdapter, SyncEntity} from '../src/lib/sync/types';
 
 /** S230 (carril E2) — los motores que arrancaron en la fila: `afterEach`
@@ -2192,6 +2194,80 @@ describe('S231 D2-B1 — una negada por OTRA causa, mas vieja que una copia del 
         lastError: null,
       });
       expect(sets(uid)).toEqual(subidas);
+      tel.engine.stop();
+    },
+  );
+  // R9-943 (S233) — la forma de (c) que un servicio puede armar. El sello a
+  // mano de (c) (W en T + 55 s, por detras de R en T + 60 s, los dos en el
+  // pasado) no lo da ningun servicio, ni antes de la 233: sobre relojes
+  // sanos el sello es «ahora». W queda por detras de «lo suyo» solo con
+  // «lo suyo» adelantado (R2 + 10 min, la forma de D2-H7), y ahi la edicion
+  // se sella sobre lo que el motor conoce (`nextUserStamp`): FUT + 1. La
+  // negada por OTRA causa ya no sale sin aviso: queda en la cola con su
+  // intento, sube al reintentar, y la persona decide el conflicto.
+  it.each([
+    ['keepMine', 'W'],
+    ['keepTheirs', 'R2'],
+  ] as const)(
+    'D2-B1 (c) con «lo suyo» adelantado (R2 + 10 min), W sellada por el servicio (R9-943: FUT + 1) y negada por OTRA causa: no sale; reintenta, sube, y %s deja %s aqui y en la nube con FUT + 2',
+    async (eleccion, queda) => {
+      const uid = `u-b1c-h7-${eleccion}`;
+      const T = Date.now() - 5 * MIN;
+      const FUT = Date.now() + 10 * MIN;
+      const f0 = makeAdapter({getMaterialFields: () => ['value']});
+      f0.localStore.set(
+        'doc',
+        copia('L', T + 50_000) as unknown as SyncEntity<TestEntity>,
+      );
+      const tel = await telefono(uid, T, f0);
+      otro(uid, 'doc', copia('R', T + 60_000));
+      await settle(30);
+      otro(uid, 'doc', copia('R2', FUT));
+      await settle(30);
+      expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+        local: 'L',
+        cola: [],
+        conflictos: ['doc: mio=L suyo=R2'],
+      });
+      negarElPrimero('doc');
+      setSyncEngine(tel.engine);
+      const w = nextUserStamp('test', 'doc', T + 50_000);
+      setSyncEngine(null);
+      expect(w).toBe(FUT + 1);
+      editar(tel.engine, tel, 'doc', copia('W', w));
+      await settle(30);
+      // Negada por la otra causa y NO explicada (W va por delante de R2):
+      // espera en la cola con su intento.
+      expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+        local: 'W',
+        nube: 'R2',
+        cola: [{id: 'doc', v: 'W', attempts: 1, espera: true}],
+        conflictos: ['doc: mio=L suyo=R2'],
+        droppedWrites: 0,
+      });
+      await reintentar(tel.engine, 2);
+      expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+        local: 'W',
+        nube: 'W',
+        cola: [],
+        conflictos: ['doc: mio=L suyo=R2'],
+        droppedWrites: 0,
+        lastError: null,
+      });
+      await tel.engine.resolveConflict('test__doc', eleccion);
+      await settle(30);
+      await reintentar(tel.engine, 2);
+      expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+        local: queda,
+        nube: queda,
+        cola: [],
+        conflictos: [],
+        droppedWrites: 0,
+        lastError: null,
+      });
+      expect((coll(uid).__cloud('doc') as {updatedAt: number}).updatedAt).toBe(
+        FUT + 2,
+      );
       tel.engine.stop();
     },
   );

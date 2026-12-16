@@ -28,7 +28,8 @@ import {
 } from './nativeSeedAssets';
 import {sanitizeFtsQuery} from '../search/sanitizeFtsQuery';
 // By file, not through the sync barrel: the sync adapters import this module.
-import {millisToIso, nextUpdatedAt, toMillis} from '../sync/timeUtils';
+import {millisToIso, toMillis} from '../sync/timeUtils';
+import {nextUserStamp} from '../sync/userStamp';
 
 /** An outgoing cross-reference row (the verse a focus verse points TO). */
 export interface CrossRefOut {
@@ -2500,7 +2501,12 @@ class BibleDatabase {
         'SELECT updated_at as updatedAt FROM notes WHERE id = ?',
         [id],
       );
-      const stamp = millisToIso(nextUpdatedAt(toMillis(row?.updatedAt)));
+      // R9-943 (S233) — and after the newest clock the sync engine knows of
+      // the note (`nextUserStamp`): with its conflict waiting, «theirs» can
+      // be ahead of the row («mine»), and the edit went up below it.
+      const stamp = millisToIso(
+        nextUserStamp('notes', id, toMillis(row?.updatedAt)),
+      );
 
       const res = await db.runAsync(
         'UPDATE notes SET note = ?, updated_at = ? WHERE id = ?',
@@ -2873,7 +2879,10 @@ class BibleDatabase {
         [id],
       );
       if (!row) return null;
-      stamp = nextUpdatedAt(row.updatedAt, updates.updatedAt);
+      // R9-943 (S233) — and after the newest clock the sync engine knows of
+      // the favorite (`nextUserStamp`): with its conflict waiting, «theirs»
+      // can be ahead of the row («mine»), and the edit went up below it.
+      stamp = nextUserStamp('favorites', id, row.updatedAt, updates.updatedAt);
       fields.push('updated_at = ?');
       values.push(stamp);
     }

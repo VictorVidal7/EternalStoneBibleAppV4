@@ -635,7 +635,21 @@ export const MemoryDeckProvider: React.FC<MemoryDeckProviderProps> = ({
       if (!verseKey) return;
       const existing = deckRef.current[verseKey];
       const now = new Date();
-      const updated = applyReview(existing, grade, now);
+      const reviewed = applyReview(existing, grade, now);
+      // R9-943 (S233) — the sync clock also comes after the newest the
+      // engine knows of the card (`nextUserStamp`): with its conflict
+      // waiting, «theirs» can be ahead of the card here («mine»), and the
+      // review went up below it. With nothing known, the one `applyReview`
+      // stamped.
+      const updated: MemoryCard = {
+        ...reviewed,
+        updatedAt: nextUserStamp(
+          'memoryCards',
+          verseKey,
+          existing.updatedAt,
+          now.getTime(),
+        ),
+      };
       // R9-279 — a card added if absent stays so: if the disk has it, its
       // reviews win, and the cloud gets this one only if the disk does not.
       const added = ifAbsent.current.has(verseKey);

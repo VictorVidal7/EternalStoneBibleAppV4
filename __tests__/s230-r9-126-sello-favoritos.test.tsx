@@ -300,3 +300,23 @@ describe('R9-126 (S230) — quitar un favorito (`removeFavorite`)', () => {
     expect(relojDeLaFila()).toBeNull();
   });
 });
+
+describe('R9-943 (S233) — editar un favorito con su conflicto a la vista («lo suyo» +10 min, la fila «lo mio» en el reloj viejo)', () => {
+  it('el sello va un paso por delante de «lo suyo», en la fila, en el estado y en lo encolado', async () => {
+    await arrancar();
+    await llegaLaCopia(VIEJO);
+    setSyncEngine({
+      queueWrite,
+      queueDelete,
+      intend,
+      newestKnownClock: (collection: string, id: string) =>
+        collection === 'favorites' && id === ID ? ADELANTADO : 0,
+    } as unknown as SyncEngine);
+
+    await editar({note: 'mi nota'});
+
+    expect(relojDeLaFila()).toBe(ADELANTADO + 1);
+    expect(relojesEncolados()).toEqual([ADELANTADO + 1]);
+    expect(relojDelEstado()).toBe(ADELANTADO + 1);
+  });
+});

@@ -6,7 +6,6 @@
 import {BibleDatabase} from '../database';
 import {Highlight, HighlightColor, HighlightCategory} from './index';
 import {getSyncEngine} from '../sync/instance';
-import {nextUpdatedAt} from '../sync/timeUtils';
 import {nextUserStamp} from '../sync/userStamp';
 
 /** R9-885 — a verse's place in its chain, taken at a tap (`holdVerseTurn`). */
@@ -222,7 +221,10 @@ export class HighlightService {
     // after this device's clock went back) carried an older clock than the
     // copy: the other device ignored it, and the server's LWW rule would
     // refuse it. The row and what is queued (`saved`) take this one value.
-    const stamp = nextUpdatedAt(existing.updatedAt);
+    // R9-943 (S233) — and after the newest clock the sync engine knows of
+    // the doc (`nextUserStamp`): with the doc's conflict waiting, «theirs»
+    // can be ahead of the row («mine»), and the edit went up below it.
+    const stamp = nextUserStamp('highlights', verseId, existing.updatedAt);
     const fields: string[] = [];
     const values: any[] = [];
 
@@ -418,9 +420,14 @@ export class HighlightService {
       // the reader painted was gone.
       const before = await this.getHighlightByVerse(verseId);
       const now = Date.now();
-      const stamp = before
-        ? nextUpdatedAt(before.updatedAt, now)
-        : nextUserStamp('highlights', verseId, null, now);
+      // R9-943 (S233) — over a row too: with the doc's conflict waiting,
+      // «theirs» can be ahead of the row (see `updateInTurn`).
+      const stamp = nextUserStamp(
+        'highlights',
+        verseId,
+        before?.updatedAt,
+        now,
+      );
       const sql = `
       INSERT INTO highlights
       (id, verse_id, book_id, chapter, verse, color, category, note, created_at, updated_at)

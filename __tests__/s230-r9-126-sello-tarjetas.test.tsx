@@ -298,3 +298,24 @@ describe('R9-936 (S233) — volver a agregar una tarjeta (`addCard`) sobre su la
     expect(tarjeta.dueAt).toBe(new Date(AHORA).toISOString());
   });
 });
+
+describe('R9-943 (S233) — repasar una tarjeta con su conflicto a la vista («lo suyo» +10 min, la tarjeta «lo mio» en el reloj viejo)', () => {
+  it('el sello va un paso por delante de «lo suyo», en el disco, en el estado y en lo encolado; la agenda sigue en «ahora»', async () => {
+    await arrancar();
+    await llegaLaCopia(VIEJO);
+    setSyncEngine({
+      queueWrite,
+      queueDelete,
+      newestKnownClock: (collection: string, id: string) =>
+        collection === 'memoryCards' && id === CLAVE ? ADELANTADO : 0,
+    } as unknown as SyncEngine);
+
+    await repasar(ADELANTADO + 1);
+
+    expect(relojesEncolados()).toEqual([ADELANTADO + 1]);
+    expect(relojDelEstado()).toBe(ADELANTADO + 1);
+    expect((await enDisco())?.lastReviewedAt).toBe(
+      new Date(AHORA).toISOString(),
+    );
+  });
+});

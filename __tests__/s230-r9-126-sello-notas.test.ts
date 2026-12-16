@@ -19,6 +19,8 @@
 import {DatabaseSync} from 'node:sqlite';
 import {BibleDatabase} from '../src/lib/database';
 import {buildNoteRemotePayload} from '../src/lib/sync/adapters/notes';
+import {setSyncEngine} from '../src/lib/sync/instance';
+import type {SyncEngine} from '../src/lib/sync/SyncEngine';
 import type {Note} from '../src/types/bible';
 
 /** expo-sqlite's async surface over a synchronous node:sqlite database. */
@@ -165,5 +167,24 @@ describe('R9-126 (S230) — editar una nota (`bibleDB.updateNote`)', () => {
       `updateNote: no note with id ${ID}`,
     );
     expect(relojDeLaFila(raw)).toBeUndefined();
+  });
+});
+
+describe('R9-943 (S233) — editar una nota con su conflicto a la vista («lo suyo» +10 min, la fila «lo mio» en el reloj viejo)', () => {
+  afterEach(() => setSyncEngine(null));
+
+  it('el sello va un paso por delante de «lo suyo», en la fila y en lo que devuelve para el payload', async () => {
+    const {db, raw} = await arrancar();
+    await llegaLaCopia(db, VIEJO);
+    setSyncEngine({
+      newestKnownClock: (collection: string, id: string) =>
+        collection === 'notes' && id === ID ? ADELANTADO : 0,
+    } as unknown as SyncEngine);
+
+    const {escrito, payload} = await editar(db, 'mi nota');
+
+    expect(relojDeLaFila(raw)).toBe(iso(ADELANTADO + 1));
+    expect(escrito).toBe(iso(ADELANTADO + 1));
+    expect(payload.updatedAt).toBe(ADELANTADO + 1);
   });
 });

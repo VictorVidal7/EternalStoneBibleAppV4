@@ -21,6 +21,8 @@ import {BibleDatabase} from '../src/lib/database';
 import {HighlightService} from '../src/lib/highlights/HighlightService';
 import {HighlightColor, type Highlight} from '../src/lib/highlights';
 import {buildHighlightRemotePayload} from '../src/lib/sync/adapters/highlights';
+import {setSyncEngine} from '../src/lib/sync/instance';
+import type {SyncEngine} from '../src/lib/sync/SyncEngine';
 
 type Param = string | number | null;
 
@@ -329,5 +331,47 @@ describe('R9-126 (S230) — el borrado del lector (`clearHighlight`)', () => {
     expect(entregado).toHaveLength(1);
     expect(entregado[0]?.updatedAt).toBe(ADELANTADO + 1);
     expect(fila(a.raw)).toBeNull();
+  });
+});
+
+/** R9-943 (S233) — un motor que conoce del versiculo el reloj `reloj`: «lo
+ *  suyo» de su conflicto a la vista, +10 min. */
+function motorQueConoce(reloj: number): void {
+  setSyncEngine({
+    intend: async () => undefined,
+    intendOrWithdraw: () => ({turn: Promise.resolve(), withdraw: () => {}}),
+    newestKnownClock: (collection: string, id: string) =>
+      collection === 'highlights' && id === VERSO ? reloj : 0,
+  } as unknown as SyncEngine);
+}
+
+describe('R9-943 (S233) — editar un resaltado con su conflicto a la vista («lo suyo» +10 min, la fila «lo mio» en el reloj viejo)', () => {
+  afterEach(() => setSyncEngine(null));
+
+  it('el toque del lector (`setHighlightColor`): el sello va un paso por delante de «lo suyo», en la fila y en lo encolado', async () => {
+    const a = await arrancar();
+    copiaAplicada(a.raw, VIEJO);
+    motorQueConoce(ADELANTADO);
+
+    const {saved, payloads} = await toque(a, HighlightColor.GREEN);
+
+    expect(fila(a.raw)).toEqual({
+      reloj: ADELANTADO + 1,
+      color: HighlightColor.GREEN,
+    });
+    expect(payloads.map(p => p.updatedAt)).toEqual([ADELANTADO + 1]);
+    expect(saved?.updatedAt).toBe(ADELANTADO + 1);
+  });
+
+  it('la edicion de la galeria (`updateHighlight`): el sello va un paso por delante de «lo suyo», en la fila y en lo encolado', async () => {
+    const a = await arrancar();
+    copiaAplicada(a.raw, VIEJO);
+    motorQueConoce(ADELANTADO);
+
+    const {saved, payloads} = await galeria(a, 'mi nota');
+
+    expect(fila(a.raw)?.reloj).toBe(ADELANTADO + 1);
+    expect(payloads.map(p => p.updatedAt)).toEqual([ADELANTADO + 1]);
+    expect(saved.updatedAt).toBe(ADELANTADO + 1);
   });
 });

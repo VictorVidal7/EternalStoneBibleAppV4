@@ -2123,102 +2123,81 @@ async function conflictoConSuyoAdelantado(uid: string) {
 // ARREGLO, una linea: con un conflicto pendiente del doc, la edicion se
 // sella sobre `newestClockOf` (que ya incluye «lo suyo»), como `queueDelete`.
 describe('D2-H7 — una edicion hecha con el conflicto «L mio / R2 suyo (+10 min)» a la vista', () => {
-  /** La edicion L2, sellada como la sellan los servicios: sobre la FILA. */
+  /** La edicion L2, sellada como la sellan los servicios desde la 233
+   *  (R9-943, `nextUserStamp`): sobre la fila Y lo que el motor conoce del
+   *  doc, «lo suyo» incluido. Antes, sobre la FILA sola: «ahora», por
+   *  debajo de «lo suyo». */
   async function editarConElConflictoALaVista(uid: string, lww: boolean) {
     mockRuleLww = lww;
     const r = await conflictoConSuyoAdelantado(uid);
-    const sello = nextUpdatedAt(reloj(r.localStore.get('doc')));
-    // CONTROL de la premisa: el sello es «ahora», por debajo de «lo suyo».
-    expect(sello).toBeLessThanOrEqual(Date.now());
-    expect(sello).toBeLessThan(r.FUT);
+    setSyncEngine(r.engine);
+    const sello = nextUserStamp('test', 'doc', reloj(r.localStore.get('doc')));
+    setSyncEngine(null);
+    expect(sello).toBe(r.FUT + 1);
     editar(r.engine, r, 'doc', copia('L2', sello));
     await settle(30);
     return {...r, sello};
   }
 
-  // HUECO D2-H7, reglas de hoy. La edicion SUBE (nada la niega) y pisa «lo
-  // suyo» en la nube con un reloj menor: local L2, nube L2 (retrocede), cola
-  // vacia, sin aviso, y la tarjeta sigue mostrando «mio = L» (no L2). El otro
-  // aparato ignora L2 (fila «el OTRO aparato», HUECO): aqui L2, alla R2.
-  // Resolver lo cura (lo elegido sube con FUT + 1); REINICIAR sin resolver
-  // no: el conflicto no vuelve (la nube ya tiene L2) y quedan distintos.
-  it('HUECO D2-H7, reglas de hoy: la edicion sube por debajo de «lo suyo» y lo pisa en la nube; el conflicto sigue a la vista con «mio = L»', async () => {
-    const r = await editarConElConflictoALaVista('u-h7-hoy', false);
-    const esperado = {
-      local: 'L2',
-      nube: 'L2',
-      cola: [],
-      conflictos: ['doc: mio=L suyo=R2'],
-      droppedWrites: 0,
-      lastError: null,
-    };
-    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
-    expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.sello);
-    await reintentar(r.engine, 2);
-    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
-    r.engine.stop();
-  });
+  // Era HUECO D2-H7: los servicios sellaban la edicion sobre la FILA («lo
+  // mio»), «ahora», por debajo de «lo suyo» +10 min. Con las reglas de hoy
+  // subia y pisaba «lo suyo» en la nube con un reloj menor (el otro aparato
+  // la ignoraba); con LWW se negaba y la rama «conflicto mostrado» la sacaba
+  // de la cola sin aviso.
+  // R9-943 (S233): la edicion se sella sobre lo que el motor conoce del doc
+  // (`nextUserStamp`), «lo suyo» incluido: FUT + 1. CONSECUENCIA: editar con
+  // el conflicto a la vista sube por encima de «lo suyo»: un keepMine
+  // implicito en la nube, con las dos reglas. La tarjeta sigue a la vista
+  // con «mio = L» (no L2) hasta que la persona elija o reinicie; al
+  // reiniciar ya no vuelve (la nube tiene L2, que es mio).
+  it.each(REGLAS)(
+    'R9-943 — %s: la edicion sube por delante de «lo suyo» (FUT + 1) y la nube la toma; el conflicto sigue a la vista con «mio = L»',
+    async (_n, lww) => {
+      const r = await editarConElConflictoALaVista(`u-h7-${lww}`, lww);
+      const esperado = {
+        local: 'L2',
+        nube: 'L2',
+        cola: [],
+        conflictos: ['doc: mio=L suyo=R2'],
+        droppedWrites: 0,
+        lastError: null,
+        lecturas: 0,
+      };
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
+      expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
+      await reintentar(r.engine, 2);
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
+      // El `ok` de L, antes del conflicto, y el de L2.
+      expect(sets(r.uid)).toEqual({ok: 2, vieja: 0, otra: 0});
+      r.engine.stop();
+    },
+  );
 
-  it('HUECO D2-H7, reglas de hoy, REINICIO sin resolver: el conflicto no vuelve; aqui y en la nube L2 con el reloj de ahora, y el otro aparato con R2 para siempre', async () => {
-    const r = await editarConElConflictoALaVista('u-h7-hoy-reinicio', false);
-    const otra = await reiniciar(r);
-    await reintentar(otra, 2);
-    expect(foto(otra, r, r.uid, 'doc', r.T)).toMatchObject({
-      local: 'L2',
-      nube: 'L2',
-      cola: [],
-      conflictos: [],
-      droppedWrites: 0,
-    });
-    expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.sello);
-    otra.stop();
-  });
-
-  // HUECO D2-H7, reglas LWW. La edicion se niega y sale de la cola en el
-  // acto por la rama «conflicto mostrado»: sin intento, sin espera, sin
-  // lectura, sin `lastError` y SIN aviso. Local L2 (la fila conserva la
-  // edicion), nube R2, cola vacia; la tarjeta sigue con «mio = L».
-  it('HUECO D2-H7, reglas LWW: negada, sale de la cola sin aviso; la edicion queda solo en la fila, y el conflicto a la vista con «mio = L»', async () => {
-    const r = await editarConElConflictoALaVista('u-h7-lww', true);
-    const esperado = {
-      local: 'L2',
-      nube: 'R2',
-      cola: [],
-      conflictos: ['doc: mio=L suyo=R2'],
-      droppedWrites: 0,
-      lastError: null,
-      lecturas: 0,
-    };
-    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
-    await reintentar(r.engine, 2);
-    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
-    // El `ok` es el de L, antes del conflicto.
-    expect(sets(r.uid)).toEqual({ok: 1, vieja: 1, otra: 0});
-    r.engine.stop();
-  });
-
-  // FALSO («reinicia con LWW: la edicion se pierde»). MEDIDO: al
-  // reengancharse, «lo suyo» levanta el conflicto otra vez, ahora con la
-  // edicion, y nada se aplica sobre la fila. (El porque no se leyo en el
-  // motor: «lo suyo» esta a 10 min de la fila, fuera de la ventana de 30 s.)
-  it('reglas LWW, REINICIO sin resolver: la edicion NO se pierde; el conflicto vuelve, ya con «mio = L2»', async () => {
-    const r = await editarConElConflictoALaVista('u-h7-lww-reinicio', true);
-    const otra = await reiniciar(r);
-    await reintentar(otra, 2);
-    expect(foto(otra, r, r.uid, 'doc', r.T)).toMatchObject({
-      local: 'L2',
-      nube: 'R2',
-      cola: [],
-      conflictos: ['doc: mio=L2 suyo=R2'],
-      droppedWrites: 0,
-    });
-    otra.stop();
-  });
+  // Antes: con las reglas de hoy el conflicto no volvia y el otro aparato
+  // se quedaba con R2 para siempre; con LWW volvia, ya con «mio = L2».
+  it.each(REGLAS)(
+    'R9-943 — %s, REINICIO sin resolver: el conflicto no vuelve; aqui y en la nube L2 con FUT + 1',
+    async (_n, lww) => {
+      const r = await editarConElConflictoALaVista(`u-h7-reinicio-${lww}`, lww);
+      const otra = await reiniciar(r);
+      await reintentar(otra, 2);
+      expect(foto(otra, r, r.uid, 'doc', r.T)).toMatchObject({
+        local: 'L2',
+        nube: 'L2',
+        cola: [],
+        conflictos: [],
+        droppedWrites: 0,
+      });
+      expect(reloj(r.localStore.get('doc'))).toBe(r.FUT + 1);
+      expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
+      otra.stop();
+    },
+  );
 
   // Resolver lee la FILA (L2), no la tarjeta (L): con keepMine la edicion
-  // sube, sellada sobre «lo suyo». Con las dos reglas.
+  // sube otra vez, sellada sobre ella (FUT + 1): FUT + 2. Con las dos reglas.
   it.each(REGLAS)(
-    'keepMine despues: lo que sube es la EDICION (L2), con FUT + 1; la nube la toma — %s',
+    'keepMine despues: lo que sube es la EDICION (L2), con FUT + 2 (R9-943: sobre la edicion FUT + 1); la nube la toma — %s',
     async (_n, lww) => {
       const r = await editarConElConflictoALaVista(`u-h7-mine-${lww}`, lww);
       await r.engine.resolveConflict('test__doc', 'keepMine');
@@ -2231,18 +2210,18 @@ describe('D2-H7 — una edicion hecha con el conflicto «L mio / R2 suyo (+10 mi
         conflictos: [],
         droppedWrites: 0,
       });
-      expect(reloj(r.localStore.get('doc'))).toBe(r.FUT + 1);
-      expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
+      expect(reloj(r.localStore.get('doc'))).toBe(r.FUT + 2);
+      expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 2);
       r.engine.stop();
     },
   );
 
   // Con keepTheirs la edicion se va, como eligio la persona (que en la
-  // tarjeta veia L, no L2). Con las reglas de hoy «lo suyo» vuelve a subir
-  // con FUT + 1, sobre la L2 que habia pisado la nube; con LWW la nube ya lo
-  // tenia y no sube nada.
+  // tarjeta veia L, no L2). La nube tenia L2 (FUT + 1, con las dos reglas
+  // desde R9-943): «lo suyo» vuelve a subir, sellado sobre ella: FUT + 2.
+  // Antes, con LWW, la nube ya tenia «lo suyo» (FUT) y no subia nada.
   it.each(REGLAS)(
-    'keepTheirs despues: queda «lo suyo» aqui y en la nube, y la edicion se va — %s',
+    'keepTheirs despues: queda «lo suyo» aqui y en la nube con FUT + 2, y la edicion se va — %s',
     async (_n, lww) => {
       const r = await editarConElConflictoALaVista(`u-h7-theirs-${lww}`, lww);
       await r.engine.resolveConflict('test__doc', 'keepTheirs');
@@ -2255,9 +2234,9 @@ describe('D2-H7 — una edicion hecha con el conflicto «L mio / R2 suyo (+10 mi
         conflictos: [],
         droppedWrites: 0,
       });
-      const esperado = lww ? r.FUT : r.FUT + 1;
-      expect(reloj(r.localStore.get('doc'))).toBe(esperado);
-      expect(reloj(coll(r.uid).__cloud('doc'))).toBe(esperado);
+      expect(reloj(r.localStore.get('doc'))).toBe(r.FUT + 2);
+      expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 2);
+      expect(sets(r.uid)).toEqual({ok: 3, vieja: 0, otra: 0});
       r.engine.stop();
     },
   );
