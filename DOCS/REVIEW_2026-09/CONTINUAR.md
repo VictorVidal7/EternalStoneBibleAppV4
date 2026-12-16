@@ -513,8 +513,11 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     mutantes sin vivos que no sean equivalentes, y dos números más, `R9-946` y `R9-947` (compuerta H2); D6 (lector
     de estos docs), listo para cargar. **P1 + P2 = 2** (`R9-126`, `R9-136`); 20 abiertos y 2 sin verificar de 947,
     todos con etiqueta (17 Lanzamiento, 5 En vivo); «sin etiqueta: 0».
-    **Sigue la 232** (`_scratch/S232-PROMPT.md`): arreglar en el motor `R9-936`, `R9-938` a `R9-944` y `R9-946`,
-    con revisores Fable, e integrar la vuelta de Duet D6 si no entró.
+    **Sigue la 232** (`_scratch/S232-PROMPT.md`; principal Opus, sin Fable: Victor, 2026-12-15, el uso semanal de
+    Fable iba en 72 % el martes y hasta el lunes 21 va solo lo indispensable): lo que no es sync (Duet D6, D7 y D8;
+    las filas de pruebas de reglas que faltan; `R9-945`). **Después, la 233** (`_scratch/S233-PROMPT.md`; Fable,
+    desde el lunes 2026-12-21): arreglar en el motor `R9-936`, `R9-938` a `R9-944` y `R9-946`, con revisores Fable.
+    Ningún build desde `main` hasta la 233.
 
 Lo de abajo es el registro de antes.
 
