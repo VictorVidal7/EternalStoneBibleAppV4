@@ -1340,8 +1340,8 @@ describe('el OTRO aparato (reloj adelantado) recibe lo que este dejo en la nube 
 
   // Antes de la 230 la lapida llevaba el reloj de ahora: el otro aparato la
   // ignoraba, y a la re-creacion tambien. Es tambien lo que le llega hoy por
-  // D2-H4 (a) y (c) y por D2-H6 (una lapida con el reloj de ahora): primer
-  // paso de esta fila.
+  // D2-H4 (a) y (c), y por D2-H6 hasta la 233 (una lapida con el reloj de
+  // ahora; R9-940): primer paso de esta fila.
   it.each(SKEWS)(
     'CONTROL, los sellos de antes (lapida y re-creacion con el reloj de ahora): ignora las dos y se queda con su copia — adelanto de %s',
     async (_s, skew) => {
@@ -1663,52 +1663,49 @@ describe('D2-H5 — la cadena real: el lector quita (✕) un resaltado que llego
 // D2-H6 — las lapidas en lote
 // -------------------------------------------------------------
 
-// D2-H6 — CIERTO. Quien llama con `deleted` (buscado en `src/`, `app/` y la
-// raiz del repo): SOLO el pliegue de notas (R9-51), por dos puertas:
-// `pushNotesFold` (`adapters/notes.ts`, la
+// D2-H6 — CIERTO (S231), ARREGLADO en la 233 (R9-940). Quien llama con
+// `deleted` (buscado en `src/`, `app/` y la raiz del repo): SOLO el pliegue
+// de notas (R9-51), por dos puertas: `pushNotesFold` (`adapters/notes.ts`, la
 // migracion de arranque `migrateNotesToVerseKeys`, una vez por aparato) →
 // `queueWrites`; y el import de un respaldo (`BackupService`, el mismo
-// pliegue dentro de su transaccion) → `queueRestored`. Las dos mandan
-// `{id, data: {}, deleted: true}`: sin copia y sin reloj. El pliegue borra
-// TODOS los ids viejos del versiculo, lleven el reloj que lleven (fila «el
-// pliegue real»). NO lo trae la 230 (la lapida de lote lleva `Date.now()`
-// como siempre: negacion, «una lapida de lote…»; la 230 la dejo asi a
-// proposito, `tombstoneEntity`). Alcance angosto: hace falta una nota de id
-// viejo (de antes de R9-51) con el reloj adelantado.
-// ARREGLO, una linea: en `queueWrites` / `queueRestored`, la lapida con
-// `nextUpdatedAt(this.newestClockOf(collection, id))`, como `queueDelete`
-// (el pliegue puede ademas pasar la fila que borra como `data`).
+// pliegue dentro de su transaccion) → `queueRestored`. Antes las dos
+// mandaban `{id, data: {}, deleted: true}` y la lapida salia con el reloj de
+// ahora: por debajo de una nota de id viejo con el reloj adelantado (el otro
+// aparato la ignoraba; con LWW, negada, y el doc volvia). Ahora la lapida de
+// lote se sella como la de `queueDelete` (`batchEntity`): sobre el reloj mas
+// nuevo que se conoce de la copia (lo que pasa el llamador en `data` y lo que
+// el motor tiene del doc). Las copias que viajan con su reloj NO se re-sellan
+// (fila CONTROL: un respaldo viejo no le gana a la nube, R9-126).
+// De donde sale el reloj, MEDIDO en la 233: con la marca del doc
+// (`theirsApplied`), el motor lo sabe en la sesion y tras arrancar; antes de
+// `start()` (el pliegue corre al arrancar la app) y sin marca, `newestClockOf`
+// da 0. Por eso el pliegue pasa el reloj de la fila que borra
+// (`removedClocks`, fila «antes de arrancar el motor»).
 describe('D2-H6 — una lapida de lote (`queueWrites`, `deleted`) sobre un doc que la nube tiene con el reloj +10 min', () => {
-  // HUECO D2-H6, en el motor (el adaptador de prueba no pliega: ver la fila
-  // del pliegue real para lo que queda en la tienda de notas):
-  // - reglas de hoy: local borrado; nube LAPIDA con el reloj de ahora (la
-  //   nube retrocede); cola vacia; sin aviso. El otro aparato, si todavia
-  //   tiene la nota de id viejo en FUT (no plego), ignora la lapida.
-  // - reglas LWW: la lapida se niega; lleva `over` (la marca de la copia), y
-  //   no pasa por explicada: ocho intentos, UNA lectura, el aviso, y el doc
-  //   de id viejo vuelve a la tienda. La fila del versiculo sube bien.
-  // Igual en la sesion que aplico la copia que tras reiniciar (el pliegue
-  // corre al arrancar): la marca esta en disco.
+  // R9-940: la lapida sale con FUT + 1, sobre la copia que borra; la nube la
+  // toma con las dos reglas (con LWW, sin negacion, sin aviso). Igual en la
+  // sesion que aplico la copia que tras reiniciar: la marca esta en disco.
   it.each([
     ['en la sesion que aplico la copia', 'reglas de hoy', false, false],
     ['en la sesion que aplico la copia', 'reglas LWW', true, false],
     ['tras reiniciar', 'reglas de hoy', false, true],
     ['tras reiniciar', 'reglas LWW', true, true],
-  ] as const)('HUECO D2-H6, %s — %s', async (_c, _n, lww, reinicia) => {
-    mockRuleLww = lww;
-    const r = await telefonoConNfut(`u-h6-${lww}-${reinicia}`);
-    const motor = reinicia ? await reiniciar(r) : r.engine;
-    // El pliegue: borra la fila del id viejo y escribe la del versiculo.
-    r.localStore.delete('doc');
-    const plegada = copia('plegada', Date.now());
-    r.localStore.set('vnote', plegada as unknown as SyncEntity<TestEntity>);
-    motor.queueWrites([
-      {collection: 'test', id: 'vnote', data: plegada},
-      {collection: 'test', id: 'doc', data: {}, deleted: true},
-    ]);
-    await settle(30);
-    expect(ver(coll(r.uid).__cloud('vnote'))).toBe('plegada');
-    if (!lww) {
+  ] as const)(
+    'R9-940 D2-H6, %s — %s: la lapida de lote sale con FUT + 1 y la nube la toma',
+    async (_c, _n, lww, reinicia) => {
+      mockRuleLww = lww;
+      const r = await telefonoConNfut(`u-h6-${lww}-${reinicia}`);
+      const motor = reinicia ? await reiniciar(r) : r.engine;
+      // El pliegue: borra la fila del id viejo y escribe la del versiculo.
+      r.localStore.delete('doc');
+      const plegada = copia('plegada', Date.now());
+      r.localStore.set('vnote', plegada as unknown as SyncEntity<TestEntity>);
+      motor.queueWrites([
+        {collection: 'test', id: 'vnote', data: plegada},
+        {collection: 'test', id: 'doc', data: {}, deleted: true},
+      ]);
+      await settle(30);
+      expect(ver(coll(r.uid).__cloud('vnote'))).toBe('plegada');
       expect(foto(motor, r, r.uid, 'doc', r.T)).toMatchObject({
         local: null,
         nube: 'LAPIDA(Nfut)',
@@ -1716,66 +1713,114 @@ describe('D2-H6 — una lapida de lote (`queueWrites`, `deleted`) sobre un doc q
         droppedWrites: 0,
         lastError: null,
       });
-      // Lo que deberia: `r.FUT + 1`.
-      expect(reloj(coll(r.uid).__cloud('doc'))).toBeLessThanOrEqual(Date.now());
+      expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
       expect(sets(r.uid)).toEqual({ok: 2, vieja: 0, otra: 0});
-    } else {
-      expect(foto(motor, r, r.uid, 'doc', r.T)).toMatchObject({
-        local: null,
-        nube: 'Nfut',
-        cola: [{id: 'doc', attempts: 1, espera: true, over: 600}],
-        droppedWrites: 0,
-      });
-      await reintentar(motor, 7);
-      expect(foto(motor, r, r.uid, 'doc', r.T)).toMatchObject({
-        local: 'Nfut',
-        nube: 'Nfut',
-        cola: [],
-        droppedWrites: 1,
-        lecturas: 1,
-      });
-      expect(sets(r.uid)).toEqual({ok: 1, vieja: 8, otra: 0});
-    }
-    motor.stop();
-  });
+      motor.stop();
+    },
+  );
 
   // La otra puerta, el import de un respaldo: la misma lapida, con el mismo
-  // reloj, y la misma suerte (aqui, hasta la primera negacion).
+  // reloj, y la misma suerte.
   it.each(REGLAS)(
-    'HUECO D2-H6, por `queueRestored` (el import de un respaldo) — %s',
+    'R9-940 D2-H6, por `queueRestored` (el import de un respaldo) — %s: la lapida sale con FUT + 1 y la nube la toma',
     async (_n, lww) => {
       mockRuleLww = lww;
       const r = await telefonoConNfut(`u-h6-rest-${lww}`);
       r.localStore.delete('doc');
-      const antes = Date.now();
       const q = await r.engine.queueRestored(r.uid, [
         {collection: 'test', id: 'doc', data: {}, deleted: true},
       ]);
-      // Nada sube hasta `release()`: la lapida espera, con el reloj de ahora.
+      // Nada sube hasta `release()`: la lapida espera, sobre la copia.
       const [lap] = enCola(r.engine);
-      expect(lap).toMatchObject({id: 'doc', borrada: true});
-      expect(lap.t).toBeGreaterThanOrEqual(antes);
-      expect(lap.t).toBeLessThanOrEqual(Date.now());
+      expect(lap).toMatchObject({id: 'doc', borrada: true, t: r.FUT + 1});
       expect(sets(r.uid)).toEqual({ok: 0, vieja: 0, otra: 0});
       q.release();
       await settle(30);
-      if (!lww) {
-        expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
-          local: null,
-          nube: 'LAPIDA(Nfut)',
-          cola: [],
-          droppedWrites: 0,
-        });
-        expect(reloj(coll(r.uid).__cloud('doc'))).toBe(lap.t);
-      } else {
-        expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
-          local: null,
-          nube: 'Nfut',
-          cola: [{id: 'doc', attempts: 1, espera: true}],
-          droppedWrites: 0,
-        });
-        expect(sets(r.uid)).toEqual({ok: 0, vieja: 1, otra: 0});
-      }
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+        local: null,
+        nube: 'LAPIDA(Nfut)',
+        cola: [],
+        droppedWrites: 0,
+      });
+      expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
+      expect(sets(r.uid)).toEqual({ok: 1, vieja: 0, otra: 0});
+      r.engine.stop();
+    },
+  );
+
+  // R9-940 — sin marca del doc (la fila llego de un proceso anterior, o antes
+  // de que hubiera marcas: R9-663) el motor no conoce el reloj de la copia
+  // (MEDIDO: `newestClockOf` da 0). Lo trae el llamador en `data`, como el
+  // pliegue real (`removedClocks`), y la lapida sale por encima. Sin el (la
+  // ultima lapida, `data: {}`, de un doc que nadie conoce) sigue con el reloj
+  // de ahora, como la fila de la negacion «una lapida de lote...».
+  it('R9-940, sin marca del doc: la lapida de lote se sella sobre el reloj que pasa el llamador; sin reloj ni marca, el de ahora', async () => {
+    const T = Date.now();
+    const FUT = T + 10 * MIN;
+    const uid = 'u-h6-sin-marca';
+    otro(uid, 'doc', copia('Nfut', FUT));
+    const f = makeAdapter({getMaterialFields: () => ['value']});
+    f.localStore.set(
+      'doc',
+      copia('Nfut', FUT) as unknown as SyncEntity<TestEntity>,
+    );
+    const tel = await telefono(uid, T - 5 * MIN, f);
+    await settle(30);
+    // CONTROL de la premisa: la copia no se aplico aqui (ya estaba): sin
+    // marca.
+    expect(tel.remoteUpsertCalls).toEqual([]);
+    tel.engine.__setOnlineForTests(false);
+    tel.localStore.delete('doc');
+    const antes = Date.now();
+    tel.engine.queueWrites([
+      {collection: 'test', id: 'doc', data: {updatedAt: FUT}, deleted: true},
+      {collection: 'test', id: 'nadie', data: {}, deleted: true},
+    ]);
+    await settle();
+    const cola = enCola(tel.engine);
+    expect(cola.find(q => q.id === 'doc')).toMatchObject({
+      borrada: true,
+      t: FUT + 1,
+    });
+    const nadie = cola.find(q => q.id === 'nadie');
+    expect(nadie?.t).toBeGreaterThanOrEqual(antes);
+    expect(nadie?.t).toBeLessThanOrEqual(Date.now());
+    tel.engine.stop();
+  });
+
+  // CONTROL (R9-126) — en el MISMO lote, una copia que viaja con su reloj (lo
+  // restaurado, el bulk push) NO se re-sella aunque el motor conozca un reloj
+  // mayor del doc: queda con el suyo, por debajo de la copia de la nube, y
+  // pierde contra ella. Solo la lapida sube por encima.
+  it.each([
+    ['queueWrites', false],
+    ['queueRestored', true],
+  ] as const)(
+    'CONTROL R9-940, por `%s`: la copia restaurada conserva su reloj (T - 1 h) aunque el motor conozca FUT; la lapida del mismo lote, FUT + 1',
+    async (puerta, restaurar) => {
+      const r = await telefonoConNfut(`u-h6-control-${puerta}`);
+      // Una segunda copia del otro, +10 min, para la lapida del lote.
+      otro(r.uid, 'doc2', copia('N2fut', r.FUT));
+      await settle(30);
+      r.engine.__setOnlineForTests(false);
+      r.localStore.delete('doc2');
+      const vieja = copia('respaldo', r.T - HOUR);
+      const lote = [
+        {collection: 'test', id: 'doc', data: vieja},
+        {collection: 'test', id: 'doc2', data: {}, deleted: true},
+      ];
+      if (restaurar) await r.engine.queueRestored(r.uid, lote);
+      else r.engine.queueWrites(lote);
+      await settle();
+      const cola = enCola(r.engine);
+      expect(cola.find(q => q.id === 'doc')).toMatchObject({
+        borrada: false,
+        t: r.T - HOUR,
+      });
+      expect(cola.find(q => q.id === 'doc2')).toMatchObject({
+        borrada: true,
+        t: r.FUT + 1,
+      });
       r.engine.stop();
     },
   );
@@ -1849,7 +1894,7 @@ async function baseDeNotas() {
 describe('D2-H6 — el pliegue real de notas (`foldVerseNotes` + `pushNotesFold`)', () => {
   afterEach(() => setSyncEngine(null));
 
-  it('borra la nota de id viejo con el reloj +10 min como a cualquier otra, y `pushNotesFold` manda su lapida sin copia y sin reloj; si esa nota vuelve (su lapida negada con LWW), no se duplica, pero su texto se vuelve a unir', async () => {
+  it('R9-940: borra la nota de id viejo con el reloj +10 min como a cualquier otra, y `pushNotesFold` manda su lapida con el reloj de esa fila (y sin copia); si esa nota vuelve, no se duplica, pero su texto se vuelve a unir', async () => {
     const T = Date.now();
     const FUT = T + 10 * MIN;
     const {db, nota, filas} = await baseDeNotas();
@@ -1861,29 +1906,80 @@ describe('D2-H6 — el pliegue real de notas (`foldVerseNotes` + `pushNotesFold`
     const queueWrites = jest.fn();
     setSyncEngine({queueWrites} as unknown as SyncEngine);
     pushNotesFold(fold);
+    // R9-940 — cada lapida nombra el reloj de la fila que borra, y nada mas
+    // de ella (el motor la sella por encima: filas de arriba).
     expect(queueWrites.mock.calls[0][0]).toEqual(
       expect.arrayContaining([
-        {collection: 'notes', id: 'nota-otro', data: {}, deleted: true},
-        {collection: 'notes', id: 'nota-mia', data: {}, deleted: true},
+        {
+          collection: 'notes',
+          id: 'nota-otro',
+          data: {updatedAt: FUT},
+          deleted: true,
+        },
+        {
+          collection: 'notes',
+          id: 'nota-mia',
+          data: {updatedAt: T - HOUR},
+          deleted: true,
+        },
       ]),
     );
     // DE PASADA: la fila del versiculo lleva el reloj del pliegue («ahora»),
     // por debajo del de la nota +10 min que absorbio.
     const plegada = 'la mia\n\nla del otro';
     expect(filas()).toEqual([{id: VNOTE, note: plegada, updated_at: iso(T)}]);
-    // Con LWW la lapida de `nota-otro` se niega y el doc vuelve a este
-    // aparato, ya plegado: `applyRemoteNote` lo pliega otra vez. No hay fila
+    // Si el doc de `nota-otro` vuelve a este aparato (antes de R9-940, su
+    // lapida negada con LWW; hoy, un aparato que no plego y lo reescribe), ya
+    // plegado: `applyRemoteNote` lo pliega otra vez. No hay fila
     // duplicada («duplicado», decia el informe) ni texto repetido; el reloj
     // de la fila del versiculo salta a FUT, solo aqui (no se sube).
     await db.applyRemoteNote(nota('nota-otro', 'la del otro', FUT), true);
     expect(filas()).toEqual([{id: VNOTE, note: plegada, updated_at: iso(FUT)}]);
-    // Pero el doc de id viejo sigue VIVO en la nube: si la persona quita ese
+    // Y si el doc de id viejo sigue VIVO en la nube: si la persona quita ese
     // parrafo y el doc llega otra vez (otro arranque, otro aparato), vuelve.
     await db.updateNote(VNOTE, 'solo la mia');
     await db.applyRemoteNote(nota('nota-otro', 'la del otro', FUT), true);
     expect(filas()).toEqual([
       {id: VNOTE, note: 'solo la mia\n\nla del otro', updated_at: iso(FUT + 1)},
     ]);
+  });
+
+  // R9-940 — el pliegue real corre al arrancar la app
+  // (`migrateNotesToVerseKeys`, en `ServicesProvider`), y puede correr ANTES
+  // de que el motor arranque y lea sus marcas (el motor ya existe:
+  // `SyncEngineProvider` va dentro y su efecto corre primero; su `start()`
+  // espera a auth). Parado, no conoce el reloj de ninguna copia (MEDIDO:
+  // `newestClockOf` da 0). Lo trae la fila que el
+  // pliegue borra, y la lapida sale por encima de ella. La fila ESCRITA (la
+  // del versiculo) viaja con su reloj: no se re-sella.
+  it('R9-940, antes de arrancar el motor: la lapida del pliegue sale por encima de la fila +10 min que borra; la fila escrita conserva su reloj', async () => {
+    const T = Date.now();
+    const FUT = T + 10 * MIN;
+    const {db, nota} = await baseDeNotas();
+    await db.applyRemoteNote(nota('nota-otro', 'la del otro', FUT), false);
+    await db.applyRemoteNote(nota('nota-mia', 'la mia', T - HOUR), false);
+    const fold = await db.foldVerseNotes(iso(T));
+    const parado = new SyncEngine();
+    const lotes: Array<Array<[string, string, Data]>> = [];
+    jest
+      .spyOn(
+        parado as unknown as {queueEntries(e: unknown): void},
+        'queueEntries',
+      )
+      .mockImplementation(e => {
+        lotes.push(e as Array<[string, string, Data]>);
+      });
+    setSyncEngine(parado);
+    const antes = Date.now();
+    pushNotesFold(fold);
+    expect(lotes).toHaveLength(1);
+    const de = (id: string) => lotes[0].find(([, i]) => i === id)?.[2];
+    expect(de('nota-otro')).toMatchObject({deleted: true, updatedAt: FUT + 1});
+    // La de la nota propia, con su reloj atras: el de ahora, como antes.
+    expect(de('nota-mia')).toMatchObject({deleted: true});
+    expect(reloj(de('nota-mia'))).toBeGreaterThanOrEqual(antes);
+    expect(reloj(de('nota-mia'))).toBeLessThanOrEqual(Date.now());
+    expect(de(VNOTE)).toMatchObject({deleted: false, updatedAt: T});
   });
 
   // DE PASADA (no es D2-H6, es el mismo pliegue): no es una lapida, es la

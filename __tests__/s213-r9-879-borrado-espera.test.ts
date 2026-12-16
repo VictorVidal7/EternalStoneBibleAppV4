@@ -982,11 +982,15 @@ describe('R9-879 — el borrado que espera al dueño retiene la copia del otro q
           await servidor(A, p);
           const final = await fotoC(A, p);
           await reinicia(A, p);
+          // R9-940 (S233) — la lápida del lote se sella como la de
+          // `queueDelete`, sobre el reloj de la copia que nombra su `data`:
+          // aquí `ahora`, así que `ahora` + 1.
+          const lap = lote ? 'borrado@+65001' : 'borrado@+65000';
           const borrado = {
             conflictos: [],
             local: null,
-            nube: 'borrado@+65000',
-            subidas: ['borrado@+65000'],
+            nube: lap,
+            subidas: [lap],
             cola: [],
           };
           expect({
@@ -1002,7 +1006,7 @@ describe('R9-879 — el borrado que espera al dueño retiene la copia del otro q
               subidas: [],
               cola: [],
             },
-            trasLaLectura: [[A, 'doc-c', 'borrado@+65000', N1.updatedAt]],
+            trasLaLectura: [[A, 'doc-c', lap, N1.updatedAt]],
             final: borrado,
             trasReiniciar: borrado,
           });
@@ -1142,19 +1146,21 @@ describe('R9-879 — el borrado que espera al dueño retiene la copia del otro q
           expect(entregadas()).toBe(antes + 1);
           // Si la lápida siguiera anotada como que espera, retendría NO:
           // local null con la nube en NO.
+          // R9-940 (S233) — la del lote, sobre el reloj de su `data` (`ahora`).
+          const lap = lote ? 'borrado@+65001' : 'borrado@+65000';
           expect({trasSubir, trasNO: await fotoC(A, p)}).toEqual({
             trasSubir: {
               conflictos: [],
               local: null,
-              nube: 'borrado@+65000',
-              subidas: ['borrado@+65000'],
+              nube: lap,
+              subidas: [lap],
               cola: [],
             },
             trasNO: {
               conflictos: [],
               local: rel(NO),
               nube: rel(NO),
-              subidas: ['borrado@+65000'],
+              subidas: [lap],
               cola: [],
             },
           });

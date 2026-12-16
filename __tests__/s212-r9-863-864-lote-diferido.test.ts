@@ -928,16 +928,23 @@ describe('R9-863 — el lote (`queueWrites`) que espera al dueño y entra a la c
   }
 
   /** Lo que la cola de disco tiene que tener: cada entrada con el reloj de
-   *  la copia que editó, en el orden del lote. */
-  const esperado = (A: string, N1: Data, N1e: Data) => [
+   *  la copia que editó, en el orden del lote. R9-940 (S233) — `lapidaE`: la
+   *  lápida del lote se sella sobre N1e, la copia que borra (con el reloj del
+   *  otro adelantado, N1e + 1; antes, el de ahora, por debajo de N1e). */
+  const esperado = (
+    A: string,
+    N1: Data,
+    N1e: Data,
+    lapidaE = 'borrado@+65000',
+  ) => [
     [A, 'doc-c', 'W@+65000', N1.updatedAt],
     [A, 'doc-d', 'D@+65000', undefined],
-    [A, 'doc-e', 'borrado@+65000', N1e.updatedAt],
+    [A, 'doc-e', lapidaE, N1e.updatedAt],
   ];
 
   /** Al volver A, con la caché entregando N1 y N1e: ni conflicto ni la
    *  copia sobre la edición; después sube el lote. */
-  const alVolverYFinal = (N1: Data, N1e: Data) => ({
+  const alVolverYFinal = (N1: Data, N1e: Data, lapidaE = 'borrado@+65000') => ({
     alVolver: {
       conflictos: [],
       local: {'doc-c': 'W@+65000', 'doc-d': 'D@+65000', 'doc-e': null},
@@ -950,23 +957,25 @@ describe('R9-863 — el lote (`queueWrites`) que espera al dueño y entra a la c
       nube: {
         'doc-c': 'W@+65000',
         'doc-d': 'D@+65000',
-        'doc-e': 'borrado@+65000',
+        'doc-e': lapidaE,
       },
       subidas: {
         'doc-c': ['W@+65000'],
         'doc-d': ['D@+65000'],
-        'doc-e': ['borrado@+65000'],
+        'doc-e': [lapidaE],
       },
     },
   });
 
   describe.each([
-    ['relojes en hora (era un conflicto falso W / N1)', 0],
+    ['relojes en hora (era un conflicto falso W / N1)', 0, 'borrado@+65000'],
     [
       'el reloj del otro 180 s adelantado (N1 pisaba W y N1e revivía el borrado, sin aviso)',
       180_000,
+      // R9-940 (S233) — sobre N1e (+241000), no por debajo.
+      'borrado@+241001',
     ],
-  ])('%s', (_nombre, adelanto) => {
+  ] as const)('%s', (_nombre, adelanto, lapidaE) => {
     it.each([
       ['A sale y nadie entra', false],
       ['A sale y entra B', true],
@@ -998,8 +1007,8 @@ describe('R9-863 — el lote (`queueWrites`) que espera al dueño y entra a la c
               alVolver,
               final: await fotoLote(A, p),
             }).toEqual({
-              trasLaLectura: esperado(A, N1, N1e),
-              ...alVolverYFinal(N1, N1e),
+              trasLaLectura: esperado(A, N1, N1e, lapidaE),
+              ...alVolverYFinal(N1, N1e, lapidaE),
             });
           },
         );
@@ -1029,8 +1038,8 @@ describe('R9-863 — el lote (`queueWrites`) que espera al dueño y entra a la c
             alVolver,
             final: await fotoLote(A, p),
           }).toEqual({
-            trasLaLectura: esperado(A, N1, N1e),
-            ...alVolverYFinal(N1, N1e),
+            trasLaLectura: esperado(A, N1, N1e, lapidaE),
+            ...alVolverYFinal(N1, N1e, lapidaE),
           });
         },
       );

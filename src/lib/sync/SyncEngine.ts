@@ -191,12 +191,11 @@ function writeEntity(data: object): SyncEntity<object> {
 /**
  * What `queueDelete` and a `deleted` entry of `queueWrites` queue.
  *
- * R9-126 (S230) — `stamp`: the tombstone's `updatedAt`, when its caller
- * knows the clock of the copy the delete replaces (`queueDelete`, see
- * there). Without one it is this device's clock, as it always was: the
- * `deleted` entries of a batch (`queueWrites`, `queueRestored`: the old ids
- * a fold of the notes replaced) name no copy. `deletedAt` is the time of the
- * delete, not a clock to compare: always this device's.
+ * R9-126 (S230) — `stamp`: the tombstone's `updatedAt`, over the clock of
+ * the copy the delete replaces (`queueDelete`, and since R9-940 the `deleted`
+ * entries of a batch: `batchEntity`). Without one it is this device's clock.
+ * `deletedAt` is the time of the delete, not a clock to compare: always this
+ * device's.
  */
 function tombstoneEntity(
   lastKnownData?: object,
@@ -1760,14 +1759,37 @@ export class SyncEngine {
     const entries: Array<[string, string, SyncEntity<object>]> = [];
     for (const w of writes) {
       if (this.isSuppressed(w.collection, w.id)) continue;
-      entries.push([
-        w.collection,
-        w.id,
-        w.deleted ? tombstoneEntity(w.data) : writeEntity(w.data),
-      ]);
+      entries.push([w.collection, w.id, this.batchEntity(w)]);
     }
     if (entries.length === 0) return;
     this.queueEntries(entries);
+  }
+
+  /**
+   * R9-940 (S233) — what one entry of a batch (`queueWrites`,
+   * `queueRestored`) queues. A `deleted` entry is a delete made now (the old
+   * ids a fold of the notes replaced), and its tombstone is stamped as
+   * `queueDelete` stamps one: over the newest clock known of the copy it
+   * removes (`data`, the clock the caller read of the row, and what the
+   * engine holds of the doc). Stamped with `Date.now()` alone, it was older
+   * than a copy whose clock ran ahead: the other device ignored it, and with
+   * LWW in the rules the server denied it and the old doc came back.
+   *
+   * A copy that travels with its clock (every other entry: the restore, the
+   * bulk push) keeps it (`writeEntity`): re-stamped, an old backup would win
+   * over the newer copy of the cloud (R9-126).
+   */
+  private batchEntity(w: {
+    collection: string;
+    id: string;
+    data: object;
+    deleted?: boolean;
+  }): SyncEntity<object> {
+    if (!w.deleted) return writeEntity(w.data);
+    return tombstoneEntity(
+      w.data,
+      nextUpdatedAt(this.newestClockOf(w.collection, w.id, w.data)),
+    );
   }
 
   /** R9-761 — the rest of `queueWrites`, where a write forwarded from an
@@ -1916,11 +1938,7 @@ export class SyncEngine {
     const entries: Array<[string, string, SyncEntity<object>]> = [];
     for (const w of writes) {
       if (this.isSuppressed(w.collection, w.id)) continue;
-      entries.push([
-        w.collection,
-        w.id,
-        w.deleted ? tombstoneEntity(w.data) : writeEntity(w.data),
-      ]);
+      entries.push([w.collection, w.id, this.batchEntity(w)]);
     }
     const queuedAt = Date.now();
     const taken: Array<{

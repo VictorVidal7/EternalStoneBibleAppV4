@@ -353,6 +353,9 @@ async function seedFromBundleIfMissing(): Promise<boolean> {
 export interface NotesFold {
   written: Note[];
   removedIds: string[];
+  /** R9-940 — the `updatedAt` each removed row had, by id: the clock its
+   *  delete is stamped over (`pushNotesFold`). */
+  removedClocks?: Map<string, string>;
 }
 
 const NOTE_COLUMNS = `id, book_name as book, chapter, verse, verse_text as text, note,
@@ -2604,7 +2607,11 @@ class BibleDatabase {
       if (group) group.push(r);
       else groups.set(key, [r]);
     }
-    const fold: NotesFold = {written: [], removedIds: []};
+    const fold: NotesFold = {
+      written: [],
+      removedIds: [],
+      removedClocks: new Map(),
+    };
     for (const [id, group] of groups) {
       const merged = mergeVerseNotes(group, bumpTo);
       if (!merged) {
@@ -2636,6 +2643,8 @@ class BibleDatabase {
       }
       for (const old of merged.removedIds) {
         await db.runAsync('DELETE FROM notes WHERE id = ?', [old]);
+        const clock = group.find(r => r.id === old)?.updatedAt;
+        if (clock) fold.removedClocks?.set(old, clock);
       }
       fold.removedIds.push(...merged.removedIds);
     }

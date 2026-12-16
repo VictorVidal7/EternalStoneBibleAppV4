@@ -256,6 +256,13 @@ export async function migrateNotesToVerseKeys(): Promise<void> {
  * R9-51 — a fold goes up as ONE batch (memory: sync the least, in a batch):
  * each verse's row it wrote, and a delete of each old id it replaced, so the
  * old docs do not come back to a device that has not folded yet.
+ *
+ * R9-940 — each delete names the clock the row it removed had, and nothing
+ * else of it: the engine stamps the tombstone over that clock (a row of the
+ * other device whose clock ran ahead), the way `queueDelete` does. The fold
+ * runs at start, and can run before the engine has started (its `start()`
+ * waits for auth) and read its marks; nor does the engine have a mark of a
+ * row that came before them (R9-663). The row knows that clock always.
  */
 export function pushNotesFold(fold: NotesFold): void {
   if (fold.written.length === 0 && fold.removedIds.length === 0) return;
@@ -265,12 +272,15 @@ export function pushNotesFold(fold: NotesFold): void {
       id: n.id,
       data: noteToRemote(n),
     })),
-    ...fold.removedIds.map(id => ({
-      collection: 'notes',
-      id,
-      data: {},
-      deleted: true,
-    })),
+    ...fold.removedIds.map(id => {
+      const clock = toMillis(fold.removedClocks?.get(id));
+      return {
+        collection: 'notes',
+        id,
+        data: clock > 0 ? {updatedAt: clock} : {},
+        deleted: true,
+      };
+    }),
   ]);
 }
 
