@@ -1081,6 +1081,80 @@ describe('R9-936 (S233) — re-crear tras una lapida adelantada: despues de rein
     nuevo.stop();
   });
 
+  // Verificacion de cierre S233: `newestKnownClock` es publica y dice «0
+  // cuando no hay, o una vez que la hora real la paso». Sin la poda de
+  // `tombstoneAheadOf` el sello de `nextUserStamp` no cambia (con el reloj
+  // detras de «ahora» da «ahora»), pero la puerta seguia dando la lapida.
+  it('VERIF S233 — la lapida adelantada se olvida cuando la hora real la pasa: la puerta deja de darla, tambien de vuelta en la hora de antes', async () => {
+    mockRuleLww = true;
+    const r = await telefonoConC0('u-s233-verif-poda');
+    const FUT = Date.now() + 10 * MIN;
+    otro(r.uid, 'doc', lapida('C0', FUT));
+    await settle(30);
+    // CONTROL: antes de esa hora, la puerta la da.
+    expect(r.engine.newestKnownClock('test', 'doc')).toBe(FUT);
+    const pasada = jest.spyOn(Date, 'now').mockReturnValue(FUT + 1);
+    try {
+      expect(r.engine.newestKnownClock('test', 'doc')).toBeLessThan(FUT);
+    } finally {
+      pasada.mockRestore();
+    }
+    // Podada, no solo filtrada: con la hora de antes ya no vuelve.
+    expect(r.engine.newestKnownClock('test', 'doc')).toBeLessThan(FUT);
+    r.engine.stop();
+  });
+
+  // VISTO S233 (verificacion de cierre, por lectura y medido aqui): la poda
+  // y el filtro de `noteTombstoneAhead` usan `clock <= Date.now()`. En el
+  // milisegundo en que la hora real IGUALA a la lapida, la puerta ya la
+  // olvido y el sello es «ahora» = el reloj de la lapida, no uno por delante
+  // (`nextUpdatedAt(FUT, FUT)` daria FUT + 1). La regla LWW lo deja pasar
+  // (`>=`); el otro aparato ve el mismo reloj: la familia del empate de
+  // `R9-937`. Ventana de 1 ms. Fija lo de hoy; no es un arreglo.
+  it('VISTO S233 — en el milisegundo en que la hora real iguala a la lapida adelantada, el sello del alta es ESE reloj (no uno por delante)', async () => {
+    mockRuleLww = true;
+    const r = await telefonoConC0('u-s233-visto-igual');
+    const FUT = Date.now() + 10 * MIN;
+    otro(r.uid, 'doc', lapida('C0', FUT));
+    await settle(30);
+    expect(selloCon(r.engine)).toBe(FUT + 1);
+    const igual = jest.spyOn(Date, 'now').mockReturnValue(FUT);
+    try {
+      expect(selloCon(r.engine)).toBe(FUT);
+    } finally {
+      igual.mockRestore();
+    }
+    r.engine.stop();
+  });
+
+  // Verificacion de cierre S233: el relevo pregunta a los motores montados
+  // de la MISMA cuenta. Un motor montado de otra cuenta responde con su
+  // propia clave (`${uid}\u0000...`): sin el filtro de cuenta, su lapida
+  // sellaba la edicion de esta.
+  it('VERIF S233 — el relevo NO pregunta a un motor montado de OTRA cuenta: su lapida adelantada no cuenta aqui', async () => {
+    mockRuleLww = true;
+    const r = await telefonoConC0('u-s233-verif-cuenta-a');
+    r.engine.revive();
+    const FUT = Date.now() + 10 * MIN;
+    otro(r.uid, 'doc', lapida('C0', FUT));
+    await settle(30);
+    // CONTROL: el motor de la cuenta A la conoce.
+    expect(r.engine.newestKnownClock('test', 'doc')).toBe(FUT);
+    const nuevo = new SyncEngine();
+    nuevo.register(r.adapter);
+    nuevo.revive();
+    const arranque = nuevo.start('u-s233-verif-cuenta-b');
+    try {
+      expect(nuevo.newestKnownClock('test', 'doc')).toBe(0);
+      expect(selloCon(nuevo)).toBeLessThan(FUT);
+    } finally {
+      await arranque.catch(() => undefined);
+      await settle(30);
+      r.engine.dispose();
+      nuevo.dispose();
+    }
+  });
+
   it.each([
     ['reglas de hoy', false],
     ['reglas LWW', true],
