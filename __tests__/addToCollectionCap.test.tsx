@@ -147,3 +147,21 @@ it('in English the notice names the cap too', async () => {
   await press(r.getByLabelText('Otra'));
   expect(mockToast.error).toHaveBeenCalledWith(full('en'));
 });
+
+// S233 (Duet D9-5) — at 200, «Crear» with a name the favorite already has
+// (with other capitals) adds nothing: it is not the cap's business. No
+// notice, the same list of 200, and the field empties as after any create.
+it('at 200: «Crear» with a name it already has (other capitals) does not say the cap', async () => {
+  mockFavorites = [
+    fav('f0', 16, [...names(MAX - 1), 'Fe']),
+    fav('f1', 17, ['Otra']),
+  ];
+  const r = render(
+    <AddToCollectionSheet favoriteId="f0" onClose={jest.fn()} />,
+  );
+  fireEvent.changeText(r.getByPlaceholderText(tc.newPlaceholder), 'fe');
+  await press(r.getByLabelText(tc.create));
+  expect(mockToast.error).not.toHaveBeenCalled();
+  expect(sentTags().every(([, n]) => n === MAX)).toBe(true);
+  expect(r.queryByDisplayValue('fe')).toBeNull();
+});
