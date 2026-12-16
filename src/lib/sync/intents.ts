@@ -73,7 +73,7 @@ export interface WriteIntent {
    */
   copied?: true;
   /**
-   * R9-938 (S233) — in memory only: the clock of the row as the last
+   * R9-938 (S233) — in memory only: the clock of the row as the last DELETE
    * announcement of this process read it (`SyncEngine.noteIntent`), `null`
    * with no row; absent when none read it. That copy was there before the
    * write was announced, so its caller acted on it: a delete announced now
@@ -312,9 +312,12 @@ export class IntentLog {
             at: prev.deleted && !intent.deleted ? prev.at : intent.at,
             pending: prev.pending + 1,
             live: true,
-            // R9-938 (S233) — see `seen`: this announcement's read, or the
-            // last one's when this one read nothing.
-            ...(intent.before !== undefined
+            // R9-938 (S233) — see `seen`: this DELETE announcement's read,
+            // or the last one's when this one read nothing. Only a delete
+            // sets it (S233, the sync reviewer): an edit's read is not a copy
+            // the user deleted, and over it the first delete's tombstone
+            // removed, everywhere, a copy nobody chose to delete.
+            ...(intent.deleted && intent.before !== undefined
               ? {seen: intent.before}
               : prev.seen !== undefined
                 ? {seen: prev.seen}
@@ -342,7 +345,9 @@ export class IntentLog {
             ...intent,
             pending: 1,
             live: true,
-            ...(intent.before !== undefined ? {seen: intent.before} : {}),
+            ...(intent.deleted && intent.before !== undefined
+              ? {seen: intent.before}
+              : {}),
             // R9-939 (S233) — see `deleteSeen`.
             ...(intent.deleted && intent.before !== undefined
               ? {deleteSeen: intent.before}

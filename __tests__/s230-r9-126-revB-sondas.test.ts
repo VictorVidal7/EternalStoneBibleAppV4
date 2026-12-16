@@ -1704,7 +1704,7 @@ describe('S233 — `seen` es del doc (el ULTIMO anuncio), no de cada escritura',
       true,
     ],
   ] as const)(
-    'VISTO S233 — dos anuncios en vuelo, una copia entre medio: %s',
+    'S233 — dos anuncios en vuelo, una copia entre medio (solo un borrado pone `seen`): %s',
     async (_n, doble) => {
       const r = await telefonoConC0(`u-s233-dos-${doble}`);
       const FUT = Date.now() + 10 * MIN;
@@ -1719,22 +1719,35 @@ describe('S233 — `seen` es del doc (el ULTIMO anuncio), no de cada escritura',
       r.localStore.delete('doc');
       r.engine.queueDelete('test', 'doc', antes);
       await settle();
+      // S233 (el revisor de sync): solo un BORRADO pone `seen`. Con el
+      // segundo anuncio de una edicion, la lapida del primero ya no se sella
+      // sobre la copia que llego despues de su anuncio: sale con el reloj de
+      // ahora y se niega, como S9 (la nube conserva Nfut).
       expect(
-        r.engine.__getQueueForTests().map(q => reloj(q.data)! - FUT),
-      ).toEqual([1]);
+        r.engine.__getQueueForTests().map(q => reloj(q.data)! - FUT < 0),
+      ).toEqual([!doble]);
       if (doble) r.engine.queueDelete('test', 'doc', antes);
       else segundo.withdraw();
       await settle();
       r.engine.__setOnlineForTests(true);
       await settle(30);
       await reintentar(r.engine, 2);
+      if (!doble) {
+        expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+          local: null,
+          nube: 'Nfut',
+        });
+        expect(reloj(coll(r.uid).__cloud('doc'))).toBe(FUT);
+        r.engine.stop();
+        return;
+      }
       expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
         local: null,
         nube: 'LAPIDA(C0)',
         cola: [],
         droppedWrites: 0,
       });
-      expect(reloj(coll(r.uid).__cloud('doc'))).toBe(FUT + (doble ? 2 : 1));
+      expect(reloj(coll(r.uid).__cloud('doc'))).toBe(FUT + 2);
       expect(sets(r.uid)).toEqual({ok: 1, vieja: 0, otra: 0});
       r.engine.stop();
     },
