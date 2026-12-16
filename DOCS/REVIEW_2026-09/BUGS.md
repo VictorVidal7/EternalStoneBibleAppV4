@@ -5252,11 +5252,11 @@ respaldo viejo`, sin nada que mostrar.
   - **➡️ LANZAMIENTO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «De acuerdo (Recommended)»,
     2026-12-10): hoy no puede pasar (las reglas solo miran el uid); se vuelve a mirar antes de publicar reglas con
     validación (`firestore.rules.draft`). Lista: `detail/LANZAMIENTO.md`.
-  - **Sesión 230: re-medido (carril F2) con la regla LWW emulada en jest y el motor de la rama
-    `fix/s230-reglas-lww`.** Negada porque el otro editó después: el doc vuelve con la copia nueva y la lápida sale
-    de la cola, sin aviso (fila h1; con el take-back antes que el rechazo, h2). Negada por otra causa: no reaparece
-    mientras la lápida espera; reaparece UNA vez, al rendirse (8 intentos, el aviso de `R9-33`; filas h4).
-    `__tests__/s230-r9-126-negacion.test.ts`, «R9-203 (S230)». Sigue abierta hasta publicar las reglas.
+  - **Sesión 230: re-medido (carril F2) con la regla LWW emulada en jest.** Negada porque el otro editó después: el
+    doc vuelve con la copia nueva y la lápida sale de la cola, sin aviso. Negada por otra causa: no reaparece
+    mientras la lápida espera; reaparece UNA vez, al rendirse (8 intentos, el aviso de `R9-33`). En la rama
+    `fix/s230-reglas-lww` lo fijan las filas h1, h2 (el take-back antes que el rechazo) y h4 de
+    `__tests__/s230-r9-126-negacion.test.ts`. Sigue abierta hasta publicar las reglas.
 
 - **`R9-204` (S31, `SyncEngine` / conflictos — P3) — 🐛 tras reiniciar, un conflicto resuelto con
   keepMine vuelve como fantasma mientras su subida no llegó; `R9-183` lo extiende a cualquier
@@ -20352,8 +20352,9 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
     perdido», y lo recreado se va. Medido también con la cadena real del resaltado (`HighlightService` y el motor).
     Sin correr ni leer: las otras claves naturales (la nota `vnote:`, la tarjeta de memoria).
   - Con la regla, se cura solo cuando la hora real pasa ese reloj.
-  - **Con las reglas de hoy:** no muerde; lo recreado sube. Con la lápida propia, la 230 lo mejora (antes el otro
-    aparato ignoraba el borrado y la recreación).
+  - **Con las reglas de hoy:** aquí lo recreado sube (ajena y propia). Con la lápida propia, el otro aparato
+    converge si estaba escuchando, y la 230 lo mejora (antes ignoraba el borrado y la recreación); si estaba
+    apagado, queda la divergencia de antes. Con la ajena, el otro aparato no se miró.
   - Pruebas que lo fijan como hueco: `__tests__/s230-r9-126-revB-sondas.test.ts` («revB S1»),
     `s230-r9-126-negacion.test.ts` («HUECO: re-crear el doc después de esa lápida»), `s231-d2-sondas-sellos.test.ts`
     («D2-H5»).
@@ -20379,7 +20380,8 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   que no pase la fila de ahora como `lastKnown`.
   - **Con la regla LWW:** la nube la niega ocho veces, aviso, y el doc vuelve (fila 9b). Con la fila de ahora como
     `lastKnown`, la lápida va por delante, sube y el doc no vuelve (fila 9c, el control).
-  - **Con las reglas de hoy:** no es regresión; antes del sello toda lápida llevaba el reloj de ahora.
+  - **No es regresión:** antes del sello toda lápida llevaba el reloj de ahora. Con las reglas de hoy, sin medir
+    (la fila 9b corre solo con la LWW).
   - `__tests__/s230-r9-126-negacion.test.ts`, filas 9b y 9c. `src/lib/sync/SyncEngine.ts` (`intend`,
     `queueDelete`); `src/lib/sync/intents.ts` (`IntentLog.add`).
   - **Arreglo:** sin candidato escrito en la 230 ni en la 231.

@@ -72,9 +72,9 @@ Del triaje de Duet D2 sobre la rama `fix/s230-reglas-lww` (`detail/S230-reglas-l
 - Notas, de pasada (carril P2): si la nota de id viejo vuelve tras el pliegue (su lápida negada con LWW), se
   re-pliega sin duplicar; pero el doc sigue vivo en la nube, y un párrafo quitado puede volver
   (`s231-d2-sondas-sellos.test.ts`, «D2-H6», el pliegue real).
-- Notas, de pasada (P2): en ese re-pliegue, el reloj local de la fila `vnote:` salta al reloj adelantado sin
+- Notas, de pasada (carril P2): en ese re-pliegue, el reloj local de la fila `vnote:` salta al reloj adelantado sin
   subirse (la misma fila).
-- Notas, de pasada (P2): la fila que escribe el pliegue lleva `bumpTo` = ahora aunque reemplace una `vnote:` con
-  el reloj adelantado (`mergeVerseNotes`; fila «DE PASADA» de las sondas de sellos).
-- Sync, de pasada (P2): la tarjeta de conflicto guarda el «mío» viejo cuando la fila ya cambió (filas «D2-H7» y
-  «D2-B1» (c): keepMine sube la fila de ahora; keepTheirs la pisa).
+- Notas, de pasada (carril P2): la fila que escribe el pliegue lleva `bumpTo` = ahora aunque reemplace una `vnote:`
+  con el reloj adelantado (`mergeVerseNotes`; fila «DE PASADA» de las sondas de sellos).
+- Sync, de pasada (carril P2): la tarjeta de conflicto guarda el «mío» viejo cuando la fila ya cambió (filas
+  «D2-H7» y «D2-B1» (c): keepMine sube la fila de ahora; keepTheirs la pisa).
