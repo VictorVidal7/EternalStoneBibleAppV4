@@ -524,7 +524,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     (`b141c7cf`: el plan de vuelta atrás publica una copia de las 9 líneas vivas, `R9-946` en el piso de build, App
     Check en las compuertas). D7 (autor, `99eaee3e`): las filas de reglas que faltaban, `R9-947` fijado como está
     hoy, y `f3PendingWrite` sin plazos (10 de 10 seguidas); cada fila vista fallar con su mutante. D8 (autor,
-    `a11990f4`): `R9-945` ✅, el tope en la interfaz (en jest; el AVD no: su APK debug era de 2026-09 y la app guarda
+    `1b112999`): `R9-945` ✅, el tope en la interfaz (en jest; el AVD no: su APK debug era de 2026-09 y la app guarda
     archivos de Firebase Auth; queda en PENDIENTES-EN-VIVO). D9 (revisor independiente de D7 y D8): armado al cierre. **El motor no se tocó.**
     `npm run test:rules` 262 de 262. **Nada publicado.** **P1 + P2 = 2** (`R9-126`, `R9-136`); 19 abiertos y 2 sin
     verificar de 947, todos con etiqueta (16 Lanzamiento, 5 En vivo); «sin etiqueta: 0».

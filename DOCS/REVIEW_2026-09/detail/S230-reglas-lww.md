@@ -155,7 +155,7 @@ cierre de la 231 (`4704cdd8`, con el OK de Victor y el CI verde).
   pudo verificar (§7). La forma del canario no está decidida; candidata: una escritura de prueba con caracteres
   fuera del plano básico a un carácter del tope, con una cuenta de prueba.
 - **El tope de `note` y de `tags` en la interfaz** (decisión de Victor, sesión 231): la interfaz corta en el mismo
-  número que las reglas (200 000 caracteres; 200 colecciones) antes de publicarlas. Hecho en la 232 (`a11990f4`, Duet D8; `R9-945`).
+  número que las reglas (200 000 caracteres; 200 colecciones) antes de publicarlas. Hecho en la 232 (`1b112999`, Duet D8; `R9-945`).
 - **Ningún build desde `main` antes de los arreglos de la 233.** `R9-939` (c) muerde con las reglas de HOY y lo
   trae el sello nuevo (como `R9-937`, que Victor aceptó); y el build que lleve el motor y los sellos es el piso del
   día de publicar: tiene que llevar también los arreglos de `R9-936`, `R9-938` a
@@ -256,5 +256,5 @@ de `resolveConflict` con el oyente caído); `R9-942`, `settleDenied` después de
   decide arreglar `R9-947` en las reglas, son las que se dan vuelta a propósito. `f3PendingWrite` sin plazos (D4-6):
   la devolución del SDK llega en dos formas (medido en 30 repeticiones) y las dos se aceptan; 10 de 10 seguidas en
   Windows; el mutante sin LWW sigue muriendo ahí. Mutantes: `_scratch/S232-mut/`.
-- **D8** (autor de `R9-945`, `a11990f4`): el tope en la interfaz (ver `BUGS.md`). Sin `maxLength` a propósito.
+- **D8** (autor de `R9-945`, `1b112999`): el tope en la interfaz (ver `BUGS.md`). Sin `maxLength` a propósito.
 - **D9** (revisor independiente de D7 y D8): armado al cierre de la 232 (`_scratch/S232-duet/D9/`), sin volver.

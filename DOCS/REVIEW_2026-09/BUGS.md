@@ -20501,8 +20501,8 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   - **➡️ LANZAMIENTO en la sesión 231 — Decidido por Victor** (AskUserQuestion, «Tope en la interfaz»,
     2026-12-15): la interfaz corta en el mismo número que las reglas (200 000 caracteres; 200 colecciones) antes de
     publicarlas. Sin construir. Detalle: `detail/S230-reglas-lww.md` §5 y §6.
-  - **✅ ARREGLADO en la sesión 232** (autor: Claude Duet D8, Opus 5.5: `a11990f4` en `fix/s232-pruebas-y-tope`, más
-    un comentario en `2fc3cc15`): `src/lib/limits/syncedFieldCaps.ts` (`NOTE_MAX_CHARS` 200 000,
+  - **✅ ARREGLADO en la sesión 232** (autor: Claude Duet D8, Opus 5.5: `1b112999` en `fix/s232-pruebas-y-tope`, más
+    un comentario en `bb2ea95c`): `src/lib/limits/syncedFieldCaps.ts` (`NOTE_MAX_CHARS` 200 000,
     `COLLECTIONS_PER_FAVORITE_MAX` 200, `noteFitsCap` con la misma lógica que `strOk`: hasta el tope, igual a la
     guardada, o más corta que una guardada que ya estaba por encima). Guardias en lo que se GUARDA: el editor de
     notas y `saveNote` del lector, lectio (sobre la nota ya compuesta con la oración), la galería de resaltados y la
