@@ -2169,7 +2169,59 @@ export class SyncEngine {
     // apply, a copy of the other device retires its acked clock
     // (`retireOwn`), and the doc in conflict forgets its own stamps.
     this.noteTombstoneAhead(collection, id, {updatedAt: stamp});
-    this.enqueue(collection, id, tombstoneEntity(lastKnownData, stamp));
+    if (this.uid !== null || writer !== null) {
+      this.enqueue(collection, id, tombstoneEntity(lastKnownData, stamp));
+      return;
+    }
+    // R9-951 (S234) — the hand-over the other way round: no session here,
+    // and this engine keeps the write (no newer engine to forward it to).
+    // The tombstone goes to the owner of the store, and what is known of the
+    // doc may be in an OLDER engine still mounted with that account's
+    // session (R9-761, R9-781: the old tree's, which read the announcement
+    // and applied the copy the user deleted). The owner is known only once
+    // read (`enqueue`): the stamp is raised there, over what the engines of
+    // that account know (`ownerEngines`, `deleteClockOf`: the row their
+    // announcement read too). Stamped with «now», the tombstone was older
+    // than the copy: dropped from the queue when that copy was delivered
+    // again at the start, and the doc the user deleted came back with no
+    // notice. Never an engine of another account. The stamp of the call is
+    // kept unless one of those clocks is not behind it (what this engine
+    // knows of that account is in it already: an announcement or a write
+    // through this engine read the owner before).
+    this.enqueue(
+      collection,
+      id,
+      tombstoneEntity(lastKnownData, stamp),
+      undefined,
+      owner => {
+        const known = Math.max(
+          0,
+          ...this.ownerEngines(owner).map(e =>
+            e.deleteClockOf(collection, id, lastKnownData),
+          ),
+        );
+        const raised = nextUpdatedAt(known, stamp);
+        return raised === stamp ? null : tombstoneEntity(lastKnownData, raised);
+      },
+    );
+  }
+
+  /**
+   * R9-951 (S234) — for a write with no session here, the other engines
+   * mounted now with the session of `owner`, the account the store belongs
+   * to (see `newestKnownClock`, `queueDelete`). None for an owner not known
+   * or held (`HELD_WRITES_ACCOUNT`): an engine of another account is never
+   * asked (its clocks are that account's docs).
+   */
+  private ownerEngines(owner: string | null | undefined): SyncEngine[] {
+    if (typeof owner !== 'string' || owner === HELD_WRITES_ACCOUNT) return [];
+    const engines: SyncEngine[] = [];
+    for (const other of mountedEngines) {
+      if (other !== this && !other.disposed && other.uid === owner) {
+        engines.push(other);
+      }
+    }
+    return engines;
   }
 
   /** R9-938 (S233) — the clock a delete made now is stamped over (see
@@ -2282,15 +2334,32 @@ export class SyncEngine {
    * (`tombstonesAhead`), which `newestClockOf` does not hold.
    * Also the newer engine that writes the queue, with this session (R9-782,
    * as `resolveConflict`): an edit made through this one goes to its queue.
-   * With no session, 0: the stamp of before, over the row (no conflict waits
-   * and no copy of the other device is applied without one).
+   * With no session, what this engine holds does not count: the stamp of
+   * before, over the row (no conflict waits and no copy of the other device
+   * is applied without one). R9-951 (S234) — but what the other engines
+   * mounted with the session of the store's owner know does
+   * (`ownerEngines`): in a hand-over (R9-781) the new tree's engine is the
+   * instance before its start, and the old tree's holds the doc's copies,
+   * its conflict and its tombstones ahead; the edit made here is queued for
+   * that account. Only once this engine knows the owner (any write or
+   * announcement through it reads it, `loadStoreOwner`); 0 until then.
    *
    * NOT for a copy that travels with its clock (a restore, the bulk push,
    * a write parked for another account): `queueWrite` and the rest never
    * ask it; the caller passes the clock it stamped.
    */
   newestKnownClock(collection: string, id: string): number {
-    if (this.uid === null) return 0;
+    if (this.uid === null) {
+      let known = 0;
+      for (const other of this.ownerEngines(this.storeOwner)) {
+        known = Math.max(
+          known,
+          other.newestClockOf(collection, id),
+          other.tombstoneAheadOf(collection, id),
+        );
+      }
+      return known;
+    }
     const shared = this.sameAccountWriter(this.uid);
     let ahead = this.tombstoneAheadOf(collection, id);
     // The tombstones ahead an engine of this account still mounted was
@@ -2351,12 +2420,16 @@ export class SyncEngine {
    * out (it joined after the listener then, and the copy it was made on top
    * of, delivered again, was decided without it), the entry that now joins
    * first had no `over`.
+   * R9-951 (S234) — `restamp`: for a write with no session, called once its
+   * owner is known, with that owner; what it returns is queued instead of
+   * `data` (null: `data` as it is). See `queueDelete`.
    */
   private enqueue(
     collection: string,
     id: string,
     data: SyncEntity<object>,
     madeOver?: number,
+    restamp?: (owner: string) => SyncEntity<object> | null,
   ) {
     // R9-761 — see `forwardWrites`.
     if (!this.forwardWrites([[collection, id, data]])) return;
@@ -2463,7 +2536,7 @@ export class SyncEngine {
             owner,
             collection,
             id,
-            data,
+            (uid === null ? restamp?.(owner) : null) ?? data,
             queuedAt,
             madeOver,
             this.flushSession !== session ? overNow : undefined,
