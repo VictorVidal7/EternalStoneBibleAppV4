@@ -1,0 +1,2024 @@
+/**
+ * S231 (carril P1) — sondas de cinco hallazgos del informe D2 de Duet sobre
+ * el camino del motor ante `permission-denied` (S230, R9-126): H1, H3, B1,
+ * B2 y B3. El informe se hizo SOLO por lectura; aqui cada secuencia corre.
+ *
+ * Cada hallazgo tiene su bloque, con un comentario delante que dice si es
+ * CIERTO o FALSO en `6d0359b5`, que queda (local, nube, cola, avisos), si
+ * muerde con las reglas vivas de hoy, y que fila de la 230 lo fijaba ya (si
+ * alguna). Un hallazgo cierto queda como fila VERDE que fija la conducta de
+ * hoy («HUECO D2-..»): el dia que el motor se arregle, esa fila cae y hay
+ * que darla vuelta. Nada aqui toca `src/`.
+ *
+ * Resumen:
+ *  - H1: CIERTO (y el mismo hueco existe hoy, con las reglas vivas, por
+ *    `resolveConflict`).
+ *  - H3: el paso es cierto; el desenlace del informe, no (el take-back
+ *    aplica la copia). Queda un hueco de sesion con el oyente muerto.
+ *  - B1: CIERTO como conducta; no pierde nada en silencio.
+ *  - B2: CIERTO (un rechazo sin manejar); sin efecto en los datos salvo la
+ *    lectura gastada.
+ *  - B3: FALSO.
+ *
+ * El arnes (el mock de Firestore con `mockRuleLww`, que emula la regla LWW
+ * del borrador, y los ayudantes) es copia de
+ * `s230-r9-126-negacion.test.ts`: un mock de jest no se puede importar desde
+ * otro archivo de pruebas.
+ */
+
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+// ---- shared mock state (must be `mock` prefixed for jest hoist) ----
+
+interface MockDocRef {
+  set: jest.Mock;
+  get: jest.Mock;
+  delete: jest.Mock;
+}
+
+/** A recorded `.where(field, op, value)` call, used both to assert what
+ *  query SyncEngine built AND (via `matchesWhereClauses` below) to filter
+ *  what a simulated snapshot/get() actually returns — so cursor tests can
+ *  seed a realistic dataset and confirm the "query" really excludes what
+ *  it should, the same way a real Firestore inequality filter would. */
+interface MockWhereClause {
+  field: string;
+  op: string;
+  value: unknown;
+}
+
+interface MockCollRef {
+  doc: jest.Mock<MockDocRef, [string]>;
+  where: jest.Mock<MockCollRef, [string, string, unknown]>;
+  orderBy: jest.Mock<MockCollRef, [string, string?]>;
+  limit: jest.Mock<MockCollRef, [number]>;
+  onSnapshot: jest.Mock;
+  get: jest.Mock;
+  __path: string;
+  /** Quota hardening — the where-clause(s) the MOST RECENT `.where()` call
+   *  built. Real Firestore's `.collection(path).where(...)` always starts a
+   *  fresh, independent query; SyncEngine also only ever calls `.where()`
+   *  ONCE per attach/cleanup call (never chains multiple `.where()`s onto
+   *  the same query), so "replace on every call" is the correct stand-in —
+   *  a re-attach after stop()/start() naturally gets its own fresh clause
+   *  instead of ANDing with whatever an earlier test/attach built. */
+  __whereClauses: MockWhereClause[];
+}
+
+/** S230 — the server applies LWW in its rules (see the header). On in every
+ *  row; reset in beforeEach. */
+let mockRuleLww = true;
+/** S230 — when true, a rejected `set()` delivers its take-back and lets the
+ *  engine handle it BEFORE the promise rejects. Reset in beforeEach. */
+let mockRevertFirst = false;
+/** S230 — when it returns true for a (path, id), that `set()` is denied for a
+ *  reason other than the clock. Reset in beforeEach. */
+let mockDenyOther: ((path: string, id: string) => boolean) | null = null;
+/** S230 — like `mockDenyOther`, with the bare `Error('permission-denied')`
+ *  (no `code`) the neighbouring tests reject with. Reset in beforeEach. */
+let mockDenyBare: ((path: string, id: string) => boolean) | null = null;
+/** S230 — every `set()` issued, and how the server answered it. */
+const mockSetAttempts: Array<{
+  path: string;
+  id: string;
+  updatedAt: number;
+  result: string;
+}> = [];
+/** S230 — the error RNFirebase rejects a denied write with. */
+function mockDenied(): Error {
+  const err = new Error(
+    '[firestore/permission-denied] The caller does not have permission to execute the specified operation.',
+  );
+  (err as Error & {code?: string}).code = 'firestore/permission-denied';
+  return err;
+}
+
+/** S230 (carril E2) — el freno del arnes. Un bucle del motor (leer o subir
+ *  el mismo doc sin fin) corre solo en microtareas: no deja turno ni al reloj
+ *  de jest ni a la fila, y el worker moria sin llegar a ninguna asercion.
+ *  Pasados `MOCK_TOPE` `get()` o `set()` del mismo doc en una fila, el
+ *  siguiente espera a `mockFreno`: el bucle se para, la fila sigue y cae por
+ *  lo que afirma. Ninguna fila llega a ese numero (la que mas, 9 lecturas y
+ *  9 subidas de un doc). `afterEach` para los motores y despues lo suelta
+ *  (una lectura lleva un plazo, y su reloj seguiria vivo). */
+const MOCK_TOPE = 60;
+let mockFreno: Promise<void> = Promise.resolve();
+let mockSoltarFreno: () => void = () => undefined;
+const mockVueltas = new Map<string, number>();
+function mockFrenar(clave: string): Promise<void> | undefined {
+  const n = (mockVueltas.get(clave) ?? 0) + 1;
+  mockVueltas.set(clave, n);
+  return n > MOCK_TOPE ? mockFreno : undefined;
+}
+
+const mockCollections = new Map<string, MockCollRef>();
+const mockDocSets: Array<{path: string; id: string; data: unknown}> = [];
+/** R9-33 — when true, every `doc.set()` rejects, the way the server rejects a
+ *  write: after its echo, which the listener then takes back (R9-179). Reset
+ *  in beforeEach. */
+let mockSetShouldFail = false;
+/** R9-104 — when it returns a promise for a (path, id), that `doc.set()`
+ *  waits on it before landing (or rejects with it). It is the only way to hold
+ *  ONE push in flight across a `stop()` + `start()`. Reset in beforeEach. */
+let mockSetGate:
+  ((path: string, id: string) => Promise<void> | undefined) | null = null;
+/** R9-124 — like `mockSetGate`, for a doc's `get()`: holds the read that
+ *  tells a `removed` doc from a deleted one. Reset in beforeEach. */
+let mockGetGate:
+  ((path: string, id: string) => Promise<void> | undefined) | null = null;
+/** R9-124 — when true, every doc `get()` rejects. Reset in beforeEach. */
+let mockGetShouldFail = false;
+/** R9-126 option E — when true, a listener's first snapshot comes from the
+ *  cache (`metadata.fromCache: true`), as the SDK delivers it offline or with
+ *  the collection cached; `__fireMetadataSync()` then raises the step to the
+ *  server. Every other delivery carries no metadata (counts as the server's).
+ *  Reset in beforeEach. */
+let mockAttachFromCache = false;
+/** R9-177 — RNFirebase on Android runs a doc's `get()`, `set()` and `delete()`
+ *  on ONE executor (pool size 1 by default). A read holds it until the server
+ *  answers (`Tasks.await`); a write holds it only to be issued, and is answered
+ *  later. So a write made while a read waits is issued only once the read is
+ *  back: a `set()` with its echo; this mock's `delete()` raises no event at all
+ *  (R9-188). The tail of that queue, and how many turns are on it. Reset in
+ *  beforeEach. */
+let mockExecutorTail: Promise<void> = Promise.resolve();
+let mockExecutorTurns = 0;
+function mockOnExecutor<T>(turn: () => Promise<T>): Promise<T> {
+  mockExecutorTurns += 1;
+  const run = mockExecutorTail.then(turn).finally(() => {
+    mockExecutorTurns -= 1;
+  });
+  mockExecutorTail = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+/** What made the mock listener deliver a change (R9-179): the test firing a
+ *  change of the cloud, the first snapshot of a new listener, or one of this
+ *  device's own writes — its echo, its rejection taking it back, or its ack
+ *  when the cloud's copy differed from what the echo showed. */
+type MockDeliveryCause = 'fire' | 'attach' | 'echo' | 'revert' | 'ack';
+/** R9-124 — every change the mock listener actually delivered, so a test can
+ *  check it exercised the `removed` path it claims to. Reset in beforeEach. */
+const mockDelivered: Array<{
+  path: string;
+  type: string;
+  id: string;
+  via: MockDeliveryCause;
+}> = [];
+const mockDocDeletes: Array<{path: string; id: string}> = [];
+/** Sprint 49 — docs returned by a collection-level `.get()` (one-shot read),
+ *  keyed by collection path. Set per-test for fetchResolvedConflicts.
+ *  Quota hardening reuses it for the reviewEvents cleanup sweep's `.get()`. */
+const mockCollDocs = new Map<string, Array<{id: string; data: unknown}>>();
+
+/** Evaluate a doc's data against every recorded where-clause. Ambiguous
+ *  cases (missing data, non-numeric field/target) never match — mirrors
+ *  real Firestore, where an inequality filter simply excludes docs that
+ *  don't have the field at all, and keeps our test filtering "fail closed"
+ *  rather than accidentally leaking an unfiltered result through. */
+function matchesWhereClauses(
+  data: Record<string, unknown> | undefined,
+  clauses: MockWhereClause[],
+): boolean {
+  if (clauses.length === 0) return true;
+  if (!data) return false;
+  for (const c of clauses) {
+    const actual = data[c.field];
+    if (typeof actual !== 'number' || typeof c.value !== 'number') {
+      return false;
+    }
+    switch (c.op) {
+      case '>=':
+        if (!(actual >= c.value)) return false;
+        break;
+      case '>':
+        if (!(actual > c.value)) return false;
+        break;
+      case '<=':
+        if (!(actual <= c.value)) return false;
+        break;
+      case '<':
+        if (!(actual < c.value)) return false;
+        break;
+      case '==':
+        if (!(actual === c.value)) return false;
+        break;
+      default:
+        return false;
+    }
+  }
+  return true;
+}
+
+/** R9-179 — whether two versions of a doc hold the same data. The SDK raises
+ *  nothing for a doc whose data did not change (only its metadata did, like
+ *  `hasPendingWrites` when the server acks a write), unless the listener
+ *  asked for metadata changes, which SyncEngine never does. */
+function sameDocData(a: unknown, b: unknown): boolean {
+  return stableJson(a) === stableJson(b);
+}
+
+function stableJson(v: unknown): string {
+  if (v === null || typeof v !== 'object') {
+    return JSON.stringify(v) ?? 'undefined';
+  }
+  if (Array.isArray(v)) return `[${v.map(stableJson).join(',')}]`;
+  const o = v as Record<string, unknown>;
+  return `{${Object.keys(o)
+    .sort()
+    .map(k => `${JSON.stringify(k)}:${stableJson(o[k])}`)
+    .join(',')}}`;
+}
+
+/** A change as the listener delivers it. */
+type MockChange = {
+  type: string;
+  doc: {id: string; exists: boolean; data: () => unknown};
+};
+
+function mockMakeCollection(path: string): MockCollRef {
+  const existing = mockCollections.get(path);
+  if (existing) return existing;
+  const docs = new Map<string, MockDocRef>();
+  // R9-124 — the cloud's copy of every doc (what a test fired, and this
+  // device's writes once the server took them), and the docs the live
+  // listener currently holds in its result set (the ones that can leave it as
+  // `removed`), with their last matching data.
+  const serverDocs = new Map<string, unknown>();
+  const listenerSet = new Map<string, unknown>();
+  // R9-179 — this device's writes the server has not answered yet, oldest
+  // first. The SDK shows them at once (latency compensation; on the native
+  // SDK in S26 the echo came with `hasPendingWrites: true`): `get()` and the
+  // listener see the cloud's copy with these on top, until the server takes
+  // each one or rejects it. Before, an own write reached the listener only if
+  // the test fired it back by hand, so a test could pass on an order the SDK
+  // never produces (R9-179, R9-180).
+  const ownInFlight = new Map<
+    string,
+    Array<{data: Record<string, unknown>; merge: boolean}>
+  >();
+  let snapshotCb: ((s: unknown) => void) | null = null;
+  let errorCb: ((err: Error) => void) | null = null;
+  /** R9-126 option E — whether the live listener asked for metadata changes. */
+  let metadataChanges = false;
+  let whereClauses: MockWhereClause[] = [];
+
+  /** R9-179 — the doc as this device sees it: the cloud's copy, then every
+   *  own write still in flight. `undefined` when it does not exist. */
+  const localView = (docId: string): Record<string, unknown> | undefined => {
+    let doc = serverDocs.get(docId) as Record<string, unknown> | undefined;
+    for (const w of ownInFlight.get(docId) ?? []) {
+      doc = w.merge ? {...(doc ?? {}), ...w.data} : w.data;
+    }
+    return doc;
+  };
+
+  /** R9-179 — what the live listener raises for `docId` once this device's
+   *  view of it changed, computed like the SDK against the listener's result
+   *  set: `added` if it enters, `modified` if it stays with other data,
+   *  `removed` (with its last matching data) if it leaves, else nothing. */
+  const viewChange = (docId: string): MockChange | null => {
+    const doc = localView(docId);
+    if (doc !== undefined && matchesWhereClauses(doc, whereClauses)) {
+      const wasIn = listenerSet.has(docId);
+      const before = listenerSet.get(docId);
+      listenerSet.set(docId, doc);
+      if (wasIn && sameDocData(before, doc)) return null;
+      return {
+        type: wasIn ? 'modified' : 'added',
+        doc: {id: docId, exists: true, data: () => doc},
+      };
+    }
+    if (!listenerSet.has(docId)) return null;
+    const last = listenerSet.get(docId);
+    listenerSet.delete(docId);
+    return {type: 'removed', doc: {id: docId, exists: true, data: () => last}};
+  };
+
+  const deliver = (
+    changes: MockChange[],
+    via: MockDeliveryCause,
+    metadata?: {fromCache: boolean},
+    raiseEmpty = false,
+  ): void => {
+    if (!snapshotCb || (changes.length === 0 && !raiseEmpty)) return;
+    for (const c of changes) {
+      mockDelivered.push({path, type: c.type, id: c.doc.id, via});
+    }
+    // R9-221 — RNFirebase parses each delivery into new objects
+    // (`FirestoreDocumentSnapshot` keeps one `_data` per snapshot): the same
+    // object within a delivery, a new one in the next, even when the cloud's
+    // copy did not change.
+    const fresh = changes.map(c => {
+      const data = structuredClone(c.doc.data());
+      return {...c, doc: {...c.doc, data: () => data}};
+    });
+    snapshotCb({
+      docChanges: () => fresh,
+      size: fresh.length,
+      ...(metadata ? {metadata} : {}),
+    });
+  };
+
+  /** R9-179 — what an own write changed in this device's view reaches the
+   *  listener as an event of its own, a beat later (it crosses the native
+   *  bridge), and only if that listener is still the one attached. Returns
+   *  whether there was anything to raise. */
+  const raiseOwn = (docId: string, via: MockDeliveryCause): boolean => {
+    const cb = snapshotCb;
+    if (!cb) return false;
+    const change = viewChange(docId);
+    if (!change) return false;
+    setImmediate(() => {
+      if (snapshotCb === cb) deliver([change], via);
+    });
+    return true;
+  };
+
+  const coll: MockCollRef = {
+    __path: path,
+    __whereClauses: whereClauses,
+    doc: jest.fn((id: string) => {
+      const cached = docs.get(id);
+      if (cached) return cached;
+      const ref: MockDocRef = {
+        set: jest.fn(async (data: unknown, options?: {merge?: boolean}) => {
+          // R9-179 — latency compensation: the write is in this device's view
+          // as soon as it is issued. `get()` reads it, and the listener raises
+          // its echo (`added`, `modified`, or `removed` if it drops the doc
+          // below the floor) BEFORE the server answers.
+          const issue = () => {
+            const write = {
+              data: data as Record<string, unknown>,
+              merge: options?.merge === true,
+            };
+            const inFlight = ownInFlight.get(id) ?? [];
+            inFlight.push(write);
+            ownInFlight.set(id, inFlight);
+            const echoed = raiseOwn(id, 'echo');
+            return {write, inFlight, echoed};
+          };
+          // R9-177 — behind a read still waiting on the server, if any.
+          const {write, inFlight, echoed} =
+            mockExecutorTurns > 0
+              ? await mockOnExecutor(async () => issue())
+              : issue();
+          const answered = () => {
+            inFlight.splice(inFlight.indexOf(write), 1);
+            if (inFlight.length === 0) ownInFlight.delete(id);
+          };
+          const ts = (d: unknown): number => {
+            const v = (d as {updatedAt?: unknown} | undefined)?.updatedAt;
+            return typeof v === 'number' ? v : 0;
+          };
+          const attempt = {path, id, updatedAt: ts(write.data), result: ''};
+          mockSetAttempts.push(attempt);
+          try {
+            const gate = mockSetGate?.(path, id);
+            if (gate) await gate;
+            const freno = mockFrenar(`set ${path}/${id}`);
+            if (freno) await freno;
+            // The echo lands before the ack even when nothing holds the push:
+            // on the SDK the ack is a round trip away.
+            if (echoed) await new Promise(resolve => setImmediate(resolve));
+            // R9-33 — lets a test make every push fail, which is the only way
+            // to exercise the retry/backoff/give-up path at all.
+            if (mockSetShouldFail) {
+              attempt.result = 'negada-otra';
+              throw new Error('permission-denied');
+            }
+            // S230 — a denial for another reason (size cap, a collection the
+            // rules do not list, the token), with the SDK's code.
+            if (mockDenyBare?.(path, id)) {
+              attempt.result = 'negada-otra';
+              throw new Error('permission-denied');
+            }
+            if (mockDenyOther?.(path, id)) {
+              attempt.result = 'negada-otra';
+              throw mockDenied();
+            }
+            // S230 — the write reaches the server NOW (it was in flight until
+            // its gate let it go). The rule: an `update` whose `updatedAt` is
+            // lower than the cloud's is denied; `>=` passes; a `create` passes.
+            const cloud = serverDocs.get(id) as
+              Record<string, unknown> | undefined;
+            if (
+              mockRuleLww &&
+              cloud !== undefined &&
+              ts(write.data) < ts(cloud)
+            ) {
+              attempt.result = 'negada-vieja';
+              throw mockDenied();
+            }
+            attempt.result = 'ok';
+            serverDocs.set(
+              id,
+              write.merge ? {...(cloud ?? {}), ...write.data} : write.data,
+            );
+          } catch (err) {
+            // Rejected: the server never applied it, and the SDK drops it from
+            // its view. The listener sees the doc go back to the cloud's copy:
+            // `modified`, `added` if the write had dropped it below the floor,
+            // or `removed` if the cloud never had it.
+            answered();
+            if (mockRevertFirst) {
+              // S230 — the take-back crosses the bridge BEFORE the rejection
+              // (not measured on RNFirebase: both orders are probed), and the
+              // engine handles it whole before the promise rejects.
+              const cb = snapshotCb;
+              const change = cb ? viewChange(id) : null;
+              if (cb && change) deliver([change], 'revert');
+              for (let i = 0; i < 12; i++) {
+                await new Promise(resolve => setImmediate(resolve));
+              }
+            } else {
+              // The rejection reaches the caller first.
+              raiseOwn(id, 'revert');
+            }
+            throw err;
+          }
+          // Taken: off the view. What it shows now is the cloud's copy, the
+          // write itself unless a later change landed on top of it.
+          answered();
+          raiseOwn(id, 'ack');
+          mockDocSets.push({path, id, data});
+        }),
+        // R9-177 — the read holds the executor until the server answers, so
+        // its answer never includes a write made meanwhile.
+        get: jest.fn(() =>
+          mockOnExecutor(async () => {
+            const gate = mockGetGate?.(path, id);
+            if (gate) await gate;
+            const freno = mockFrenar(`get ${path}/${id}`);
+            if (freno) await freno;
+            if (mockGetShouldFail) throw new Error('unavailable');
+            // R9-179 — the read sees this device's view: an own write issued
+            // before it and still in flight is already there.
+            // R9-221 — and a new object on every read, like a delivery.
+            const view = localView(id);
+            const doc = view === undefined ? undefined : structuredClone(view);
+            return doc !== undefined
+              ? {exists: true, id, data: () => doc}
+              : {exists: false, id, data: () => undefined};
+          }),
+        ),
+        delete: jest.fn(async () => {
+          if (mockExecutorTurns > 0) await mockOnExecutor(async () => {});
+          mockDocDeletes.push({path, id});
+        }),
+      };
+      docs.set(id, ref);
+      return ref;
+    }),
+    // Real Firestore's `.where()/.orderBy()/.limit()` return a NEW,
+    // independent Query rather than mutating the collection ref in place.
+    // SyncEngine never chains more than one `.where()` per query, so
+    // REPLACING (not accumulating) on every call is the correct stand-in
+    // — see the __whereClauses doc comment above.
+    where: jest.fn((field: string, op: string, value: unknown) => {
+      whereClauses = [{field, op, value}];
+      coll.__whereClauses = whereClauses;
+      return coll;
+    }),
+    orderBy: jest.fn((_field: string, _direction?: string) => coll),
+    limit: jest.fn((_n: number) => coll),
+    onSnapshot: jest.fn((...args: unknown[]) => {
+      // R9-126 option E — the engine passes `{includeMetadataChanges}` first.
+      const [cb, onError] = (
+        typeof args[0] === 'function' ? args : args.slice(1)
+      ) as [(s: unknown) => void, ((err: Error) => void) | undefined];
+      const opts = typeof args[0] === 'function' ? undefined : args[0];
+      metadataChanges =
+        (opts as {includeMetadataChanges?: boolean} | undefined)
+          ?.includeMetadataChanges === true;
+      snapshotCb = cb;
+      errorCb = onError ?? null;
+      // A new listener is a new query: it starts with an empty result set,
+      // and its first snapshot, a beat later, brings every doc of this
+      // device's view that matches, as `added` — own writes in flight
+      // included (R9-179: the SDK does; before, a restart re-delivered
+      // only what a test fired again).
+      listenerSet.clear();
+      setImmediate(() => {
+        if (snapshotCb !== cb) return;
+        const initial: MockChange[] = [];
+        const ids = new Set([...serverDocs.keys(), ...ownInFlight.keys()]);
+        for (const docId of ids) {
+          const change = viewChange(docId);
+          if (change) initial.push(change);
+        }
+        // R9-126 option E — the SDK raises a listener's first snapshot
+        // even when it is empty.
+        deliver(
+          initial,
+          'attach',
+          mockAttachFromCache ? {fromCache: true} : undefined,
+          true,
+        );
+      });
+      return () => {
+        snapshotCb = null;
+        // Deliberately NOT clearing errorCb here — real native teardown
+        // is async, so the JS error closure SyncEngine registered can
+        // still be invoked a beat after this unsub runs. __fireError
+        // below uses that to simulate exactly this race.
+      };
+    }),
+    get: jest.fn(async () => {
+      const entries = mockCollDocs.get(path) ?? [];
+      const filtered = entries.filter(e =>
+        matchesWhereClauses(e.data as Record<string, unknown>, whereClauses),
+      );
+      return {
+        docs: filtered.map(e => ({
+          exists: true,
+          id: e.id,
+          data: () => e.data,
+        })),
+        docChanges: () => [],
+        size: filtered.length,
+      };
+    }),
+  };
+  // expose a way for the test to fire snapshots: each change is a write to
+  // the cloud, seen through whatever `.where()` clauses SyncEngine most
+  // recently attached with, the way the real SDK sees it:
+  // - a doc that matches is delivered, and joins the listener's result set;
+  // - a doc that no longer matches LEAVES the set: it is delivered as
+  //   `removed`, carrying its last MATCHING data (R9-124, measured on the
+  //   native Android SDK in S26). The doc still exists: `get()` returns it;
+  // - a doc that never matched is never even seen ("a doc older than the
+  //   cursor floor is never delivered");
+  // - a change fired as `removed` is a real delete: `get()` stops finding it;
+  // - R9-179 — while an own write of the doc is in flight, this device sees
+  //   that write on top of the cloud's copy, and so does the listener: what
+  //   it raises is what the VIEW did, usually nothing, until the server
+  //   answers the write.
+  (coll as MockCollRef & {__fire: (changes: unknown[]) => void}).__fire = (
+    changes: unknown[],
+  ) => {
+    const filtered: MockChange[] = [];
+    for (const change of changes) {
+      const c = change as MockChange;
+      const docId = c.doc?.id ?? '';
+      const data = c.doc?.data?.() as Record<string, unknown> | undefined;
+      if (c.type === 'removed') serverDocs.delete(docId);
+      else serverDocs.set(docId, data);
+      if (ownInFlight.has(docId)) {
+        const masked = viewChange(docId);
+        if (masked) filtered.push(masked);
+        continue;
+      }
+      if (c.type === 'removed') {
+        listenerSet.delete(docId);
+        filtered.push(c);
+        continue;
+      }
+      if (matchesWhereClauses(data, whereClauses)) {
+        listenerSet.set(docId, data);
+        filtered.push(c);
+      } else if (listenerSet.has(docId)) {
+        const last = listenerSet.get(docId);
+        listenerSet.delete(docId);
+        filtered.push({
+          type: 'removed',
+          doc: {id: docId, exists: true, data: () => last},
+        });
+      }
+    }
+    deliver(filtered, 'fire');
+  };
+  // S230 — the cloud's copy of a doc, without a read; and a listener that
+  // died: its error reaches the engine and it delivers nothing more.
+  (coll as MockCollRef & {__cloud: (id: string) => unknown}).__cloud = (
+    id: string,
+  ) => serverDocs.get(id);
+  (coll as MockCollRef & {__kill: (err: Error) => void}).__kill = (
+    err: Error,
+  ) => {
+    snapshotCb = null;
+    errorCb?.(err);
+  };
+  (coll as MockCollRef & {__fireError: (err: Error) => void}).__fireError = (
+    err: Error,
+  ) => {
+    errorCb?.(err);
+  };
+  /** R9-126 option E — the view caught up with the server and no doc changed:
+   *  an event with no change, `fromCache: false` (the listener asks for
+   *  metadata changes). */
+  (coll as MockCollRef & {__fireMetadataSync: () => void}).__fireMetadataSync =
+    () => {
+      // Without metadata changes the SDK raises nothing for it.
+      if (!metadataChanges) return;
+      deliver([], 'fire', {fromCache: false}, true);
+    };
+  mockCollections.set(path, coll);
+  return coll;
+}
+
+const mockFirestoreFn: jest.Mock & {
+  FieldValue?: {serverTimestamp: () => string};
+} = jest.fn(() => ({
+  collection: jest.fn((path: string) => mockMakeCollection(path)),
+}));
+mockFirestoreFn.FieldValue = {serverTimestamp: () => 'SERVER_TS'};
+
+jest.mock('../src/lib/sync/firestore', () => ({
+  __esModule: true,
+  getFirestore: () => mockFirestoreFn,
+  serverTimestamp: () => mockFirestoreFn.FieldValue!.serverTimestamp(),
+  __resetFirestoreCacheForTests: () => {},
+}));
+
+const mockNetListeners: Array<(s: unknown) => void> = [];
+jest.mock('@react-native-community/netinfo', () => ({
+  __esModule: true,
+  default: {
+    addEventListener: (cb: (s: unknown) => void) => {
+      mockNetListeners.push(cb);
+      return () => {
+        const i = mockNetListeners.indexOf(cb);
+        if (i >= 0) mockNetListeners.splice(i, 1);
+      };
+    },
+    fetch: jest.fn(() =>
+      Promise.resolve({isConnected: true, isInternetReachable: true}),
+    ),
+  },
+}));
+
+// Imports AFTER jest.mock so the lazy require captures the mock module.
+import {SyncEngine, cursorStorageKey} from '../src/lib/sync/SyncEngine';
+import {__resetFirestoreCacheForTests} from '../src/lib/sync/firestore';
+import {__resetNetInfoCacheForTests} from '../src/lib/sync/netinfo';
+import {logger} from '../src/lib/utils/logger';
+import type {SyncAdapter, SyncEntity} from '../src/lib/sync/types';
+
+/** S230 (carril E2) — los motores que arrancaron en la fila: `afterEach`
+ *  los para antes de soltar el freno (ver `mockFrenar`). */
+const mockMotores = new Set<SyncEngine>();
+const mockStartReal = SyncEngine.prototype.start;
+jest.spyOn(SyncEngine.prototype, 'start').mockImplementation(function (
+  this: SyncEngine,
+  uid: string,
+) {
+  mockMotores.add(this);
+  return mockStartReal.call(this, uid);
+});
+
+const loggerErrorSpy = jest.spyOn(logger, 'error').mockImplementation(() => {});
+const loggerWarnSpy = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+
+interface TestEntity {
+  value: string;
+}
+
+function makeAdapter(overrides: Partial<SyncAdapter<TestEntity>> = {}): {
+  adapter: SyncAdapter<TestEntity>;
+  localStore: Map<string, SyncEntity<TestEntity>>;
+  remoteUpsertCalls: Array<{id: string; data: SyncEntity<TestEntity>}>;
+  remoteDeleteCalls: string[];
+} {
+  const localStore = new Map<string, SyncEntity<TestEntity>>();
+  const remoteUpsertCalls: Array<{id: string; data: SyncEntity<TestEntity>}> =
+    [];
+  const remoteDeleteCalls: string[] = [];
+  const adapter: SyncAdapter<TestEntity> = {
+    collection: 'test',
+    async getLocal(id) {
+      return localStore.get(id) ?? null;
+    },
+    async applyRemoteUpsert(id, data) {
+      remoteUpsertCalls.push({id, data});
+      localStore.set(id, data);
+    },
+    async applyRemoteDelete(id) {
+      remoteDeleteCalls.push(id);
+      localStore.delete(id);
+    },
+    async pullAllLocal() {
+      return Array.from(localStore.entries()).map(([id, data]) => ({
+        id,
+        data,
+      }));
+    },
+    ...overrides,
+  };
+  return {adapter, localStore, remoteUpsertCalls, remoteDeleteCalls};
+}
+
+// flush pending microtasks/promises
+const flush = () => new Promise(r => setImmediate(r));
+
+beforeEach(async () => {
+  mockVueltas.clear();
+  mockFreno = new Promise<void>(res => (mockSoltarFreno = res));
+  await AsyncStorage.clear();
+  mockCollections.clear();
+  mockDocSets.length = 0;
+  mockSetShouldFail = false;
+  mockSetGate = null;
+  mockGetGate = null;
+  mockGetShouldFail = false;
+  mockAttachFromCache = false;
+  mockExecutorTail = Promise.resolve();
+  mockExecutorTurns = 0;
+  mockDelivered.length = 0;
+  mockDocDeletes.length = 0;
+  mockCollDocs.clear();
+  mockNetListeners.length = 0;
+  mockRuleLww = true;
+  mockRevertFirst = false;
+  mockDenyOther = null;
+  mockDenyBare = null;
+  mockSetAttempts.length = 0;
+  adelanto = 0;
+  __resetFirestoreCacheForTests();
+  __resetNetInfoCacheForTests();
+  mockFirestoreFn.mockClear();
+  loggerErrorSpy.mockClear();
+  loggerWarnSpy.mockClear();
+});
+
+afterEach(async () => {
+  for (const motor of mockMotores) motor.stop();
+  mockMotores.clear();
+  mockSoltarFreno();
+  for (let i = 0; i < 10; i++) await new Promise(r => setImmediate(r));
+});
+
+// =============================================================
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+const PATH = (uid: string) => `users/${uid}/test`;
+type Data = Record<string, unknown>;
+type Fixture = ReturnType<typeof makeAdapter>;
+type Coll = MockCollRef & {
+  __fire: (c: unknown[]) => void;
+  __cloud: (id: string) => unknown;
+  __kill: (err: Error) => void;
+};
+
+const coll = (uid: string): Coll => {
+  mockFirestoreFn().collection(PATH(uid));
+  return mockCollections.get(PATH(uid)) as Coll;
+};
+
+async function settle(n = 10): Promise<void> {
+  for (let i = 0; i < n; i++) await flush();
+}
+
+/** Una copia viva, con los campos que `writeEntity` sube. */
+const copia = (value: string, updatedAt: number): Data => ({
+  value,
+  updatedAt,
+  deleted: false,
+  deletedAt: null,
+});
+/** El otro telefono escribe en la nube. */
+function otro(uid: string, id: string, data: Data): void {
+  coll(uid).__fire([
+    {type: 'modified', doc: {id, exists: true, data: () => data}},
+  ]);
+}
+
+/** Un telefono con la coleccion sincronizada hasta `cursor`. */
+async function telefono(uid: string, cursor: number, fixture?: Fixture) {
+  await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+  await AsyncStorage.setItem(cursorStorageKey('test', uid), String(cursor));
+  const f = fixture ?? makeAdapter({getMaterialFields: () => ['value']});
+  const engine = new SyncEngine();
+  engine.register(f.adapter);
+  await engine.start(uid);
+  await settle();
+  return {engine, ...f};
+}
+
+/** El proximo `set()` de `id` queda EN VUELO hasta `soltar()`. */
+function enVuelo(id: string): {soltar: () => void} {
+  let soltar!: () => void;
+  const gate = new Promise<void>(r => (soltar = r));
+  let used = false;
+  mockSetGate = (_path, docId) => {
+    if (docId !== id || used) return undefined;
+    used = true;
+    return gate;
+  };
+  return {soltar};
+}
+
+function editar(
+  engine: SyncEngine,
+  f: Pick<Fixture, 'localStore'>,
+  id: string,
+  data: Data,
+): void {
+  f.localStore.set(id, data as unknown as SyncEntity<TestEntity>);
+  engine.queueWrite('test', id, data);
+}
+
+const ver = (d: unknown): string | null => {
+  const o = d as Data | undefined | null;
+  if (!o) return null;
+  return o.deleted === true ? `LAPIDA(${String(o.value)})` : String(o.value);
+};
+
+/** La foto de una fila. Los relojes, en segundos desde `T`. */
+function foto(
+  engine: SyncEngine,
+  f: Fixture,
+  uid: string,
+  id: string,
+  T: number,
+) {
+  const s = (n: unknown) =>
+    typeof n === 'number' ? Math.round((n - T) / 1000) : null;
+  const st = engine.getState();
+  return {
+    local: ver(f.localStore.get(id)),
+    nube: ver(coll(uid).__cloud(id)),
+    cola: engine.__getQueueForTests().map(q => ({
+      id: q.id,
+      de: q.uid === uid ? 'yo' : q.uid,
+      v: ver(q.data),
+      t: s((q.data as Data).updatedAt),
+      attempts: q.attempts,
+      espera: q.lastAttemptAt !== undefined,
+      ...(q.over !== undefined ? {over: s(q.over)} : {}),
+    })),
+    conflictos: engine
+      .__getConflictsForTests()
+      .map(
+        c =>
+          `${c.docId}: mio=${ver(c.localVersion)} suyo=${ver(c.remoteVersion)}`,
+      ),
+    droppedWrites: st.droppedWrites,
+    pendingWrites: st.pendingWrites,
+    lastError: st.lastError === null ? null : st.lastError.slice(0, 30),
+    sets: mockSetAttempts
+      .filter(a => a.path === PATH(uid))
+      .map(a => `${a.id}@${s(a.updatedAt)}:${a.result || 'en-vuelo'}`),
+    entregas: mockDelivered
+      .filter(d => d.id === id)
+      .map(d => `${d.type}/${d.via}`),
+    aplicados: f.remoteUpsertCalls.map(c => ver(c.data)),
+    borrados: f.remoteDeleteCalls.length,
+    // Las lecturas puntuales del doc (`get()`): cada una se factura.
+    lecturas: coll(uid).doc(id).get.mock.calls.length,
+  };
+}
+
+/** Deja pasar `veces` esperas (cada una, 1 h: mas que el tope de 30 min) y
+ *  pide un flush en cada una. */
+let adelanto = 0;
+async function reintentar(engine: SyncEngine, veces: number): Promise<void> {
+  const real = Date.now();
+  const spy = jest.spyOn(Date, 'now');
+  try {
+    for (let i = 1; i <= veces; i++) {
+      adelanto += HOUR;
+      spy.mockReturnValue(real + adelanto);
+      await engine.__flushForTests();
+      await settle();
+    }
+  } finally {
+    spy.mockRestore();
+  }
+}
+
+/** Los `set()` de la cuenta, por resultado. */
+function sets(uid: string) {
+  const mios = mockSetAttempts.filter(a => a.path === PATH(uid));
+  const n = (r: string) => mios.filter(a => a.result === r).length;
+  return {
+    ok: n('ok'),
+    vieja: n('negada-vieja'),
+    otra: n('negada-otra'),
+  };
+}
+
+const ORDENES = [
+  ['el rechazo antes que el take-back', false],
+  ['el take-back antes que el rechazo', true],
+] as const;
+function erroresDe(engine: SyncEngine): Array<string | null> {
+  const vistos: Array<string | null> = [];
+  engine.subscribe(st => {
+    if (st.lastError !== null) vistos.push(st.lastError);
+  });
+  return vistos;
+}
+
+// =============================================================
+// S231 (carril P1) — las sondas. Ayudantes copiados de la 230
+// (`telefonoConC0`, `negarElPrimero`, `conElReloj`, `lecturaEnCamino`,
+// `wYNBajoElPiso`) y de `SyncEngine.test.ts` (`marcaEnEspera`).
+
+const DAY = 24 * HOUR;
+
+/** Un telefono con C0 (de antes, sobre el piso) en la nube y aqui. */
+async function telefonoConC0(uid: string) {
+  const T = Date.now() - 5 * MIN;
+  otro(uid, 'doc', copia('C0', T - MIN));
+  const f0 = makeAdapter({getMaterialFields: () => ['value']});
+  f0.localStore.set(
+    'doc',
+    copia('C0', T - MIN) as unknown as SyncEntity<TestEntity>,
+  );
+  const tel = await telefono(uid, T, f0);
+  return {...tel, T, uid};
+}
+
+/** Niega (por otra causa) solo el primer `set()` de `id`. */
+function negarElPrimero(id: string): void {
+  let primera = true;
+  mockDenyOther = (_p, docId) => {
+    if (docId !== id || !primera) return false;
+    primera = false;
+    return true;
+  };
+}
+
+/** Corre `fn` con el reloj `ms` adelante (las esperas de la cola, pasadas). */
+async function conElReloj<T>(ms: number, fn: () => Promise<T>): Promise<T> {
+  const spy = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + ms);
+  try {
+    return await fn();
+  } finally {
+    spy.mockRestore();
+  }
+}
+
+/** Las lecturas de `id` quedan EN CAMINO hasta `abrir()`. */
+function lecturaEnCamino(id: string): {abrir: () => void} {
+  let abrir!: () => void;
+  const puerta = new Promise<void>(res => (abrir = res));
+  mockGetGate = (_p, docId) => (docId === id ? puerta : undefined);
+  return {abrir};
+}
+
+/** d2: W y N bajo el piso (W < N < piso), con el listener VIVO: ni el eco
+ *  ni el take-back llegan, y nada entrega N. W queda negada y marcada. */
+async function wYNBajoElPiso(uid: string) {
+  const T = Date.now() - 5 * MIN;
+  const tel = await telefono(uid, T);
+  const g = enVuelo('doc');
+  editar(tel.engine, tel, 'doc', copia('W', T - 20 * MIN));
+  await settle();
+  otro(uid, 'doc', copia('N', T - 10 * MIN));
+  await settle();
+  g.soltar();
+  await settle(30);
+  return {...tel, T, uid};
+}
+
+/** R9-738 — la primera escritura de las marcas (la de antes de aplicar) no
+ *  termina hasta `soltar()`, y las que vienen detras esperan su turno, como
+ *  en el disco real. `restaurar()` en un `finally`. */
+function marcaEnEspera() {
+  type Pairs = Array<[string, string]>;
+  const store = AsyncStorage as unknown as {multiSet: jest.Mock};
+  const real = store.multiSet.getMockImplementation()!;
+  let soltar!: () => void;
+  const puerta = new Promise<void>(resolve => (soltar = resolve));
+  let retenida = false;
+  let turno: Promise<unknown> = Promise.resolve();
+  store.multiSet.mockImplementation((pairs: Pairs, cb?: unknown) => {
+    if (!retenida && pairs.some(([k]) => k.startsWith('@sync_marks:'))) {
+      retenida = true;
+      turno = puerta;
+    }
+    const escrita = turno.then(() => real(pairs, cb));
+    turno = escrita.catch(() => undefined);
+    return escrita;
+  });
+  return {
+    retenida: () => retenida,
+    soltar,
+    restaurar: () => {
+      store.multiSet.mockImplementation(real);
+      soltar();
+    },
+  };
+}
+
+/** Otro proceso con la misma tienda y el mismo disco. NO reescribe el
+ *  cursor (`telefono()` si lo hace: con el, el reinicio seria otro). */
+async function procesoNuevo(
+  uid: string,
+  f: Pick<Fixture, 'adapter'>,
+): Promise<SyncEngine> {
+  const engine = new SyncEngine();
+  engine.register(f.adapter);
+  await engine.start(uid);
+  await settle(30);
+  return engine;
+}
+
+/** El piso de la query del oyente enganchado (`updatedAt >= piso`). */
+const piso = (uid: string): number =>
+  coll(uid).__whereClauses[0]?.value as number;
+
+/** El cursor de la coleccion, en memoria y en disco, en ms desde `T`. */
+async function cursores(engine: SyncEngine, uid: string, T: number) {
+  const raw = await AsyncStorage.getItem(cursorStorageKey('test', uid));
+  return {
+    memoria: (engine.__getCursorForTests('test') ?? 0) - T,
+    disco: raw === null ? null : Number(raw) - T,
+  };
+}
+
+/** `stop()`, otro proceso, y lo que ese proceso recibe de `x-doc`. */
+async function reiniciarYMirarX(r: {
+  engine: SyncEngine;
+  adapter: Fixture['adapter'];
+  localStore: Fixture['localStore'];
+  uid: string;
+  T: number;
+}) {
+  r.engine.stop();
+  await settle();
+  const p2 = await procesoNuevo(r.uid, r);
+  return {
+    p2,
+    tras: {
+      piso: piso(r.uid) - r.T,
+      xLocal: ver(r.localStore.get('x-doc')),
+      xNube: ver(coll(r.uid).__cloud('x-doc')),
+      xEntregas: mockDelivered.filter(d => d.id === 'x-doc').length,
+    },
+  };
+}
+
+// -------------------------------------------------------------
+// D2-H1 — CIERTO.
+//
+// HUECO D2-H1. `readDenied` pasa la copia que leyo por `handleSnapshot`, y
+// `handleSnapshot` mueve el cursor de la coleccion al reloj de esa copia.
+// El cursor da por entregado todo lo anterior a el, y eso solo es verdad
+// para lo que trae el oyente. Con el oyente muerto (su error llego al motor
+// y no hay re-enganche hasta el proximo `start()`), un doc X que el otro
+// escribio despues de la muerte y mas de 5 min antes que la copia leida
+// queda bajo el piso del enganche siguiente.
+//   local: sin X, para siempre (hasta que el otro vuelva a escribir X);
+//   nube: X; cola: vacia; avisos: ninguno (`droppedWrites` 0, sin
+//   `lastError`).
+// Ninguna fila de la 230 lo fija: la «e» (oyente muerto, la lectura trae N)
+// no mira el cursor ni reinicia; ninguno de los dos archivos s230 llama a
+// `__getCursorForTests`.
+//
+// Reglas vivas: NO por este camino (sin negacion no hay lectura: fila
+// «vivas»). Pero el mismo hueco ya existe HOY por otra puerta, sin ninguna
+// negacion: `resolveConflict` (keepMine) mueve el cursor a «ahora» tambien
+// con el oyente muerto (filas «HERMANO»; corridas en la 231 tambien con el
+// `src/lib/sync` de main, `aba85103`: pasan igual; la 230 no toco esas
+// lineas). Visto de pasada: no se busco si otra prueba, fuera de los dos
+// archivos s230, ya lo fija.
+// -------------------------------------------------------------
+
+/** El oyente muere. Despues el otro escribe X (T + 1 min) en `x-doc` y C
+ *  (T + 10 min) en `doc`: ninguna de las dos llega aqui. W (T + 2 min),
+ *  editada aqui, sube. El cursor de partida es T (piso T - 5 min): X esta
+ *  SOBRE el piso de partida, un re-enganche la traeria. */
+async function oyenteMuertoXyC(uid: string, negarPorOtraCausa = false) {
+  const T = Date.now() - 20 * MIN;
+  const tel = await telefono(uid, T);
+  const pisoInicial = piso(uid) - T;
+  coll(uid).__kill(new Error('unavailable'));
+  await settle();
+  otro(uid, 'x-doc', copia('X', T + MIN));
+  otro(uid, 'doc', copia('C', T + 10 * MIN));
+  await settle();
+  if (negarPorOtraCausa) negarElPrimero('doc');
+  editar(tel.engine, tel, 'doc', copia('W', T + 2 * MIN));
+  await settle(30);
+  return {...tel, T, uid, pisoInicial};
+}
+
+describe('S231 D2-H1 — la lectura puntual de una negada (`readDenied`) mueve el cursor de la coleccion', () => {
+  it('HUECO D2-H1 (regla LWW): con el oyente muerto, la lectura trae C y el cursor salta a su reloj; tras reiniciar, X (del otro, 9 min antes que C) queda bajo el piso y no llega nunca; sin aviso', async () => {
+    const r = await oyenteMuertoXyC('u-h1');
+    expect(r.pisoInicial).toBe(-5 * MIN);
+    // Negada: como cualquier push fallido. El cursor, donde estaba.
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'W',
+      nube: 'C',
+      cola: [{id: 'doc', v: 'W', attempts: 1, espera: true}],
+      sets: ['doc@120:negada-vieja'],
+      entregas: [],
+      lecturas: 0,
+    });
+    expect(await cursores(r.engine, r.uid, r.T)).toEqual({
+      memoria: 0,
+      disco: 0,
+    });
+    // El primer reintento: la lectura trae C, que entra por LWW, y W sale.
+    await reintentar(r.engine, 1);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'C',
+      nube: 'C',
+      cola: [],
+      conflictos: [],
+      droppedWrites: 0,
+      lastError: null,
+      entregas: [],
+      aplicados: ['C'],
+      lecturas: 1,
+    });
+    // EL HUECO: el cursor paso a C, en memoria y en disco, sin que ningun
+    // oyente haya entregado lo que hay entre T y C.
+    expect(await cursores(r.engine, r.uid, r.T)).toEqual({
+      memoria: 10 * MIN,
+      disco: 10 * MIN,
+    });
+    const {p2, tras} = await reiniciarYMirarX(r);
+    // El piso del enganche nuevo (T + 5 min) esta por encima de X (T + 1 min).
+    expect(tras).toEqual({
+      piso: 5 * MIN,
+      xLocal: null,
+      xNube: 'X',
+      xEntregas: 0,
+    });
+    expect(p2.getState()).toMatchObject({
+      droppedWrites: 0,
+      pendingWrites: 0,
+      lastError: null,
+    });
+    p2.stop();
+  });
+
+  it('CONTROL de D2-H1: la misma secuencia con la lectura FALLIDA: el cursor no se mueve, y tras reiniciar X llega', async () => {
+    const r = await oyenteMuertoXyC('u-h1-control');
+    mockGetShouldFail = true;
+    await reintentar(r.engine, 1);
+    mockGetShouldFail = false;
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'W',
+      cola: [{id: 'doc', v: 'W', attempts: 2, espera: true}],
+      lecturas: 1,
+    });
+    expect(await cursores(r.engine, r.uid, r.T)).toEqual({
+      memoria: 0,
+      disco: 0,
+    });
+    const {p2, tras} = await reiniciarYMirarX(r);
+    expect(tras).toEqual({
+      piso: -5 * MIN,
+      xLocal: 'X',
+      xNube: 'X',
+      xEntregas: 1,
+    });
+    p2.stop();
+  });
+
+  it('D2-H1 con las reglas VIVAS (sin negacion nunca): W sube sobre C, no hay lectura, el cursor no se mueve, y tras reiniciar X llega', async () => {
+    mockRuleLww = false;
+    const r = await oyenteMuertoXyC('u-h1-vivas');
+    await reintentar(r.engine, 1);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'W',
+      nube: 'W',
+      cola: [],
+      sets: ['doc@120:ok'],
+      lecturas: 0,
+    });
+    expect(await cursores(r.engine, r.uid, r.T)).toEqual({
+      memoria: 0,
+      disco: 0,
+    });
+    const {p2, tras} = await reiniciarYMirarX(r);
+    expect(tras).toEqual({
+      piso: -5 * MIN,
+      xLocal: 'X',
+      xNube: 'X',
+      xEntregas: 1,
+    });
+    p2.stop();
+  });
+
+  // El camino no mira POR QUE se nego: cualquier `permission-denied` con
+  // `code`, mas una lectura que vuelve con una copia mas nueva del otro.
+  // RAZONADO, no medido: con las reglas vivas `read` y `write` comparten la
+  // misma condicion, asi que lo que niega el `set()` niega el `get()` del
+  // mismo instante; pero la lectura sale 30 s o mas despues, y una negacion
+  // pasajera (el token) pudo haber pasado. Aqui lo arma el mock
+  // (`mockDenyOther`), no una regla.
+  it('D2-H1 sin la regla LWW, con una negacion por OTRA causa y la lectura que SI vuelve (armado por el mock, no por una regla): el mismo salto del cursor, y X no llega', async () => {
+    mockRuleLww = false;
+    const r = await oyenteMuertoXyC('u-h1-otra', true);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T).sets).toEqual([
+      'doc@120:negada-otra',
+    ]);
+    await reintentar(r.engine, 1);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'C',
+      nube: 'C',
+      cola: [],
+      droppedWrites: 0,
+      lecturas: 1,
+    });
+    expect(await cursores(r.engine, r.uid, r.T)).toEqual({
+      memoria: 10 * MIN,
+      disco: 10 * MIN,
+    });
+    const {p2, tras} = await reiniciarYMirarX(r);
+    expect(tras).toEqual({
+      piso: 5 * MIN,
+      xLocal: null,
+      xNube: 'X',
+      xEntregas: 0,
+    });
+    p2.stop();
+  });
+
+  // El mismo hueco, HOY, con las reglas vivas y sin ninguna negacion.
+  it.each([
+    [
+      'keepMine: HUECO (el cursor va a «ahora», X queda bajo el piso)',
+      'keepMine',
+      false,
+    ],
+    [
+      'keepTheirs: CONTROL (el cursor va al reloj de «lo suyo», X llega)',
+      'keepTheirs',
+      true,
+    ],
+  ] as const)(
+    'HERMANO de D2-H1 con las reglas VIVAS: un conflicto resuelto con el oyente muerto, %s',
+    async (_fila, eleccion, xLlega) => {
+      mockRuleLww = false;
+      const uid = `u-h1-hermano-${eleccion}`;
+      const T = Date.now() - 20 * MIN;
+      const f0 = makeAdapter({getMaterialFields: () => ['value']});
+      f0.localStore.set(
+        'doc',
+        copia('L', T + 50_000) as unknown as SyncEntity<TestEntity>,
+      );
+      const tel = await telefono(uid, T, f0);
+      otro(uid, 'doc', copia('R', T + 60_000));
+      await settle(30);
+      expect(foto(tel.engine, tel, uid, 'doc', T).conflictos).toEqual([
+        'doc: mio=L suyo=R',
+      ]);
+      coll(uid).__kill(new Error('unavailable'));
+      await settle();
+      otro(uid, 'x-doc', copia('X', T + 2 * MIN));
+      await settle();
+      expect((await cursores(tel.engine, uid, T)).memoria).toBe(0);
+      await tel.engine.resolveConflict('test__doc', eleccion);
+      await settle(30);
+      const {memoria} = await cursores(tel.engine, uid, T);
+      const {p2, tras} = await reiniciarYMirarX({...tel, uid, T});
+      if (xLlega) {
+        expect(memoria).toBe(60_000);
+        expect(tras).toEqual({
+          piso: 60_000 - 5 * MIN,
+          xLocal: 'X',
+          xNube: 'X',
+          xEntregas: 1,
+        });
+      } else {
+        // «Ahora» = T + 20 min: el piso, T + 15 min, muy por encima de X.
+        expect(memoria).toBeGreaterThanOrEqual(20 * MIN);
+        expect(tras.piso).toBeGreaterThan(2 * MIN);
+        expect(tras).toMatchObject({xLocal: null, xNube: 'X', xEntregas: 0});
+        expect(p2.getState()).toMatchObject({
+          droppedWrites: 0,
+          lastError: null,
+        });
+      }
+      p2.stop();
+    },
+  );
+});
+
+// -------------------------------------------------------------
+// D2-H3 — CIERTO EN EL PASO, FALSO EN EL DESENLACE que el informe da.
+//
+// El paso es cierto: en el camino «marca primero» (R9-738), con la lapida
+// de un borrado hecho durante la espera del disco NEGADA y marcada, la
+// llamada recursiva corre `settleDenied` (la lapida sale de la cola) y
+// despues el corte R9-738 (`markedOver && !local && !hasQueuedWrite`) da la
+// copia por asentada SIN aplicarla.
+//
+// Dos cosas que el informe no dice:
+//  1. Precondicion: la lapida lleva el reloj de ahora (`newestClockOf` no
+//     ve a C mientras su marca espera el disco), asi que solo se niega si C
+//     tiene el reloj POR DELANTE del de aqui (y a menos de 10 min, que es
+//     `MARK_FIRST_MS`). Con los relojes en hora la lapida sube (fila
+//     CONTROL).
+//  2. El desenlace «local: borrado; nube: C vivo» no es el final con el
+//     oyente vivo: el take-back del `set()` negado trae C otra vez, detras
+//     en la misma cadena, sin fila local (`markedOver` = null, el corte no
+//     lo frena), y C se aplica. Queda lo que el diseno pide para una lapida
+//     negada por vieja (fila h1 de la 230): el doc vuelve con C, sin aviso.
+//
+// HUECO D2-H3 (lo que queda de el). Solo si el take-back no llega (el
+// oyente muere entre la entrega de C y el borrado):
+//   local: borrado; nube: C vivo; cola: vacia; avisos: ninguno;
+//   por el resto de la sesion. El reinicio lo cura: el cursor se recorta a
+//   «ahora» y C esta por delante, sobre el piso; vuelve y se aplica. Eso
+//   vale mientras nada lleve el cursor mas de 5 min por delante de C antes
+//   de reiniciar (con el oyente muerto, solo D2-H1 o su hermano).
+// Ninguna fila de la 230 lo fija (ninguno de los dos archivos retiene la
+// escritura de `@sync_marks`). Las mas cercanas, en `SyncEngine.test.ts`:
+// «R9-738: mientras la marca espera el disco borro el doc y la lapida
+// SUBE» y «(el hueco de R9-262) ... SIN RED», las dos sin negacion.
+//
+// Reglas vivas: NO. Sin negacion la lapida sube y el corte hace lo suyo
+// (fila «vivas»).
+// -------------------------------------------------------------
+
+/** N (vieja, sincronizada) aqui y en la nube. Llega C del otro, con el
+ *  reloj `adelantoC` ms por delante del de aqui: su marca espera el disco.
+ *  Entonces el usuario borra el doc. */
+async function borroConLaMarcaEnEspera(opts: {
+  uid: string;
+  adelantoC: number;
+  primeroTakeBack?: boolean;
+  matarElOyente?: boolean;
+}) {
+  const {uid} = opts;
+  const T = Date.now() - HOUR;
+  const f0 = makeAdapter({getMaterialFields: () => ['value']});
+  const N = copia('N', T - DAY);
+  f0.localStore.set('doc', N as unknown as SyncEntity<TestEntity>);
+  otro(uid, 'doc', N);
+  // Cada vez que el motor decide una copia de la nube lee la fila
+  // (`getLocal`, al entrar en `applyRemoteChangeNow`): la traza dice en que
+  // entrega se aplico C.
+  const traza: string[] = [];
+  const {getLocal, applyRemoteUpsert, applyRemoteDelete} = f0.adapter;
+  f0.adapter.getLocal = async id => {
+    traza.push('leer');
+    return getLocal(id);
+  };
+  f0.adapter.applyRemoteUpsert = async (id, data) => {
+    traza.push(`aplicar ${ver(data)}`);
+    return applyRemoteUpsert(id, data);
+  };
+  f0.adapter.applyRemoteDelete = async id => {
+    traza.push('borrar');
+    return applyRemoteDelete(id);
+  };
+  const tel = await telefono(uid, T, f0);
+  const espera = marcaEnEspera();
+  const C = copia('C', Date.now() + opts.adelantoC);
+  otro(uid, 'doc', C);
+  await settle();
+  const enEspera = {
+    retenida: espera.retenida(),
+    local: ver(tel.localStore.get('doc')),
+    aplicados: tel.remoteUpsertCalls.length,
+  };
+  if (opts.matarElOyente) coll(uid).__kill(new Error('unavailable'));
+  const last = tel.localStore.get('doc');
+  tel.localStore.delete('doc');
+  mockRevertFirst = opts.primeroTakeBack === true;
+  tel.engine.queueDelete('test', 'doc', last);
+  await settle(30);
+  return {...tel, T, uid, C, espera, enEspera, traza};
+}
+
+describe('S231 D2-H3 — `settleDenied` antes del corte R9-738, en el camino «marca primero»', () => {
+  it.each(ORDENES)(
+    'D2-H3 con el oyente VIVO (%s): la lapida negada sale de la cola y la entrega retenida NO aplica C, pero el take-back la trae otra vez y C se aplica: el doc vuelve, aqui como en la nube, sin aviso',
+    async (_orden, primeroTakeBack) => {
+      const r = await borroConLaMarcaEnEspera({
+        uid: `u-h3-${primeroTakeBack}`,
+        adelantoC: 2 * MIN,
+        primeroTakeBack,
+      });
+      try {
+        expect(r.enEspera).toEqual({retenida: true, local: 'N', aplicados: 0});
+        // La lapida, con el reloj de ahora (por detras de C), negada; C, su
+        // eco y su take-back esperan en la cadena detras del lote retenido.
+        expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+          local: null,
+          nube: 'C',
+          cola: [{id: 'doc', v: 'LAPIDA(N)', attempts: 1, espera: true}],
+          entregas: ['modified/fire', 'modified/echo', 'modified/revert'],
+          aplicados: [],
+          lecturas: 0,
+        });
+        expect(sets(r.uid)).toEqual({ok: 0, vieja: 1, otra: 0});
+        r.espera.soltar();
+        await settle(30);
+        const esperado = {
+          local: 'C',
+          nube: 'C',
+          cola: [],
+          conflictos: [],
+          droppedWrites: 0,
+          pendingWrites: 0,
+          lastError: null,
+          aplicados: ['C'],
+          lecturas: 0,
+        };
+        expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
+        // En que entrega se aplico C. Las dos primeras lecturas de la fila
+        // son la entrega retenida, antes y despues de la marca: con el
+        // oyente muerto son las unicas, y no aplican nada (fila HUECO). C se
+        // aplica despues de tres lecturas MAS: en una entrega posterior (el
+        // eco y el take-back; cual lectura es de cual, no se midio).
+        expect(r.traza).toEqual([
+          'leer',
+          'leer',
+          'leer',
+          'leer',
+          'leer',
+          'aplicar C',
+        ]);
+        await reintentar(r.engine, 8);
+        expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
+        expect(sets(r.uid)).toEqual({ok: 0, vieja: 1, otra: 0});
+      } finally {
+        r.espera.restaurar();
+        r.engine.stop();
+      }
+    },
+  );
+
+  it('HUECO D2-H3 (regla LWW, y el oyente MUERE entre la entrega de C y el borrado: no hay take-back): la lapida sale de la cola y C no se aplica; aqui borrado, en la nube C vivo, sin aviso, lo que dure la sesion; el reinicio trae C', async () => {
+    const r = await borroConLaMarcaEnEspera({
+      uid: 'u-h3-muerto',
+      adelantoC: 2 * MIN,
+      matarElOyente: true,
+    });
+    let p2: SyncEngine | null = null;
+    try {
+      expect(r.enEspera).toEqual({retenida: true, local: 'N', aplicados: 0});
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+        local: null,
+        nube: 'C',
+        cola: [{id: 'doc', v: 'LAPIDA(N)', attempts: 1, espera: true}],
+        entregas: ['modified/fire'],
+      });
+      r.espera.soltar();
+      await settle(30);
+      // EL PASO: `settleDenied` saco la lapida, y el corte R9-738 dio por
+      // asentada la copia sin aplicarla.
+      const esperado = {
+        local: null,
+        nube: 'C',
+        cola: [],
+        conflictos: [],
+        droppedWrites: 0,
+        pendingWrites: 0,
+        lastError: null,
+        aplicados: [],
+        borrados: 0,
+        lecturas: 0,
+      };
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
+      expect(r.traza).toEqual(['leer', 'leer']);
+      await reintentar(r.engine, 8);
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
+      expect(sets(r.uid)).toEqual({ok: 0, vieja: 1, otra: 0});
+      // El cursor paso por C solo hasta «ahora»: C, con el reloj por
+      // delante, sigue sobre el piso del enganche siguiente.
+      const c = (r.C.updatedAt as number) - r.T;
+      expect((await cursores(r.engine, r.uid, r.T)).memoria).toBeLessThan(c);
+      r.engine.stop();
+      await settle();
+      r.espera.restaurar();
+      p2 = await procesoNuevo(r.uid, r);
+      expect(piso(r.uid) - r.T).toBeLessThan(c);
+      expect(foto(p2, r, r.uid, 'doc', r.T)).toMatchObject({
+        local: 'C',
+        nube: 'C',
+        cola: [],
+        conflictos: [],
+        droppedWrites: 0,
+        aplicados: ['C'],
+      });
+    } finally {
+      r.espera.restaurar();
+      r.engine.stop();
+      p2?.stop();
+    }
+  });
+
+  it.each([
+    [
+      'CONTROL (regla LWW, C con el reloj de aqui): la lapida no va por detras de C',
+      true,
+      0,
+    ],
+    [
+      'reglas VIVAS (C con el reloj +2 min): nada se niega, la lapida sube por detras de C',
+      false,
+      2 * MIN,
+    ],
+  ] as const)(
+    'D2-H3, %s: la lapida SUBE, el corte R9-738 deja la copia sin aplicar, y aqui y en la nube queda borrado',
+    async (_fila, lww, adelantoC) => {
+      mockRuleLww = lww;
+      const r = await borroConLaMarcaEnEspera({
+        uid: `u-h3-sube-${lww}`,
+        adelantoC,
+      });
+      try {
+        expect(r.enEspera).toEqual({retenida: true, local: 'N', aplicados: 0});
+        r.espera.soltar();
+        await settle(30);
+        // La entrega retenida (dos lecturas, sin aplicar: el corte) y el
+        // eco de la lapida.
+        expect(r.traza).toEqual(['leer', 'leer', 'leer']);
+        await reintentar(r.engine, 2);
+        expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+          local: null,
+          nube: 'LAPIDA(N)',
+          cola: [],
+          conflictos: [],
+          droppedWrites: 0,
+          lastError: null,
+          aplicados: [],
+          lecturas: 0,
+        });
+        expect(sets(r.uid)).toEqual({ok: 1, vieja: 0, otra: 0});
+      } finally {
+        r.espera.restaurar();
+        r.engine.stop();
+      }
+    },
+  );
+});
+
+// -------------------------------------------------------------
+// D2-B1 — CIERTO como conducta; no pierde nada en silencio.
+//
+// HUECO D2-B1. Una entrada negada por OTRA causa (aqui `mockDenyOther`: un
+// tope, la coleccion, el token) sale de la cola sin intento, sin
+// `lastError` y sin aviso cuando hay una copia del otro MAS NUEVA que ella:
+// (a) «lo suyo» de un conflicto ya a la vista (el catch de `flush`), o
+// (b) una copia que llega despues (`settleDenied`). Ninguna de las dos
+// ramas distingue la causa: solo miran `explainsDenial`.
+//   local: mi version («lo mio» del conflicto), o la copia nueva si entro
+//     por LWW; nube: la copia del otro; cola: vacia; avisos: ninguno.
+// Por que no es perdida: la entrada es mas vieja que la copia de la nube,
+// asi que con la regla LWW se negaria igual, para siempre; el desenlace es
+// el de «negada por vieja» (filas b de la 230). Y lo que queda no es
+// silencio: el conflicto sigue a la vista y keepMine sube la FILA de ahora
+// con reloj nuevo (si la otra causa sigue, ahi cuenta sus ocho intentos y
+// da su aviso), o LWW tomo la copia nueva, que es lo que la opcion C ya
+// hacia antes de la 230.
+// (c) es la forma literal del informe: el conflicto ya esta a la vista y
+// la edicion viene despues, por detras de «lo suyo» (eso pide el reloj del
+// otro adelantado: es el H7 del informe, que aqui no se abre). La entrada
+// sale igual, y el conflicto sigue mostrando la version VIEJA como «lo
+// mio» (L) con la fila ya en W: keepMine sube W; keepTheirs la pisa.
+// Filas de la 230 que fijan los casos de al lado: «1a» («lo suyo» MAS
+// VIEJO que la negada: no sale), «1b», «1c», «2» y «4». La (b) YA la fija
+// revB S6 (la misma secuencia, pensada como una negada-vieja en otro
+// orden; afirma solo `cola: []` y `droppedWrites: 0`, con la regla LWW).
+// La (a) y la (c) no las fija ninguna.
+//
+// Reglas vivas: la rama corre igual (no mira las reglas), pero hace falta
+// un `permission-denied` con `code` en un `set()`, que las reglas vivas
+// solo dan con el token caido. Lo que cambia frente a antes de la 230, en
+// (a) y en (b) dentro de la ventana: la entrada se reintentaba y, pasada la
+// causa, subia SOBRE la copia del otro; ahora sale y decide el conflicto.
+// -------------------------------------------------------------
+
+describe('S231 D2-B1 — una negada por OTRA causa, mas vieja que una copia del otro', () => {
+  it.each([
+    ['la regla LWW', 'keepMine', true],
+    ['la regla LWW', 'keepTheirs', true],
+    ['las reglas de hoy', 'keepMine', false],
+    ['las reglas de hoy', 'keepTheirs', false],
+  ] as const)(
+    'HUECO D2-B1 (a), con %s: W en cola bajo un conflicto «mio=W / suyo=N» (N mas nueva) y negada por OTRA causa: sale en el acto, sin intento, sin `lastError`, sin lectura y sin aviso; el conflicto queda, y %s decide',
+    async (_reglas, eleccion, lww) => {
+      mockRuleLww = lww;
+      const r = await telefonoConC0(`u-b1a-${lww}-${eleccion}`);
+      const errores = erroresDe(r.engine);
+      r.engine.__setOnlineForTests(false);
+      editar(r.engine, r, 'doc', copia('W', r.T + 60_000));
+      await settle();
+      otro(r.uid, 'doc', copia('N', r.T + 70_000));
+      await settle(30);
+      // CONTROL: el conflicto a la vista, con W todavia en cola.
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+        cola: [{id: 'doc', v: 'W', attempts: 0, espera: false}],
+        conflictos: ['doc: mio=W suyo=N'],
+        sets: [],
+      });
+      mockDenyOther = (_p, id) => id === 'doc';
+      r.engine.__setOnlineForTests(true);
+      await settle(30);
+      const esperado = {
+        local: 'W',
+        nube: 'N',
+        cola: [],
+        conflictos: ['doc: mio=W suyo=N'],
+        droppedWrites: 0,
+        pendingWrites: 0,
+        lastError: null,
+        sets: ['doc@60:negada-otra'],
+        lecturas: 0,
+      };
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
+      expect(errores).toEqual([]);
+      await reintentar(r.engine, 8);
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
+      // El usuario decide. La otra causa sigue negando.
+      await r.engine.resolveConflict('test__doc', eleccion);
+      await settle(30);
+      await reintentar(r.engine, 8);
+      if (eleccion === 'keepMine') {
+        // Lo elegido sube con reloj nuevo, y AHI la otra causa cuenta sus
+        // ocho intentos y da su aviso (R9-33).
+        expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+          local: 'W',
+          nube: 'N',
+          cola: [],
+          conflictos: [],
+          droppedWrites: 1,
+        });
+        expect(sets(r.uid)).toEqual({ok: 0, vieja: 0, otra: 9});
+      } else {
+        expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+          local: 'N',
+          nube: 'N',
+          cola: [],
+          conflictos: [],
+          droppedWrites: 0,
+          lastError: null,
+        });
+        expect(sets(r.uid)).toEqual({ok: 0, vieja: 0, otra: 1});
+      }
+      r.engine.stop();
+    },
+  );
+
+  it.each([
+    ['la regla LWW', 10, true],
+    ['las reglas de hoy', 10, false],
+    ['la regla LWW', 120, true],
+    ['las reglas de hoy', 120, false],
+  ] as const)(
+    'HUECO D2-B1 (b), con %s: W negada por OTRA causa y marcada; llega N del otro, %s s mas nueva: `settleDenied` saca a W sin aviso (a 10 s queda el conflicto; a 120 s N entra por LWW)',
+    async (_reglas, dN, lww) => {
+      mockRuleLww = lww;
+      const r = await telefonoConC0(`u-b1b-${lww}-${dN}`);
+      negarElPrimero('doc');
+      editar(r.engine, r, 'doc', copia('W', r.T + 60_000));
+      await settle(30);
+      // CONTROL: negada por otra causa, con su intento y su espera.
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+        local: 'W',
+        nube: 'C0',
+        cola: [{id: 'doc', v: 'W', attempts: 1, espera: true}],
+        sets: ['doc@60:negada-otra'],
+      });
+      otro(r.uid, 'doc', copia('N', r.T + 60_000 + dN * 1000));
+      await settle(30);
+      const esperado = {
+        local: dN === 10 ? 'W' : 'N',
+        nube: 'N',
+        cola: [],
+        conflictos: dN === 10 ? ['doc: mio=W suyo=N'] : [],
+        droppedWrites: 0,
+        pendingWrites: 0,
+        lastError: null,
+        sets: ['doc@60:negada-otra'],
+        lecturas: 0,
+      };
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
+      // Y no vuelve a subir: la otra causa ya paso (solo negaba el primero),
+      // y aun asi W no llega a la nube.
+      await reintentar(r.engine, 8);
+      expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject(esperado);
+      r.engine.stop();
+    },
+  );
+  it.each([
+    ['keepMine', 'W', {ok: 1, vieja: 0, otra: 1}],
+    ['keepTheirs', 'R', {ok: 0, vieja: 0, otra: 1}],
+  ] as const)(
+    'HUECO D2-B1 (c), la forma del informe: el conflicto «mio=L / suyo=R» ya a la vista, DESPUES edito (W, por detras de R) y la nube la niega por OTRA causa: W sale sin aviso y el conflicto sigue mostrando L con la fila en W; %s deja %s aqui y en la nube',
+    async (eleccion, queda, subidas) => {
+      const uid = `u-b1c-${eleccion}`;
+      const T = Date.now() - 5 * MIN;
+      const f0 = makeAdapter({getMaterialFields: () => ['value']});
+      f0.localStore.set(
+        'doc',
+        copia('L', T + 50_000) as unknown as SyncEntity<TestEntity>,
+      );
+      const tel = await telefono(uid, T, f0);
+      otro(uid, 'doc', copia('R', T + 60_000));
+      await settle(30);
+      expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+        local: 'L',
+        cola: [],
+        conflictos: ['doc: mio=L suyo=R'],
+      });
+      const errores = erroresDe(tel.engine);
+      negarElPrimero('doc');
+      editar(tel.engine, tel, 'doc', copia('W', T + 55_000));
+      await settle(30);
+      const esperado = {
+        local: 'W',
+        nube: 'R',
+        cola: [],
+        conflictos: ['doc: mio=L suyo=R'],
+        droppedWrites: 0,
+        pendingWrites: 0,
+        lastError: null,
+        sets: ['doc@55:negada-otra'],
+        lecturas: 0,
+      };
+      expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject(esperado);
+      expect(errores).toEqual([]);
+      await reintentar(tel.engine, 2);
+      expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject(esperado);
+      await tel.engine.resolveConflict('test__doc', eleccion);
+      await settle(30);
+      await reintentar(tel.engine, 2);
+      // keepMine sube la fila de AHORA (W), no la que el conflicto mostraba.
+      expect(foto(tel.engine, tel, uid, 'doc', T)).toMatchObject({
+        local: queda,
+        nube: queda,
+        cola: [],
+        conflictos: [],
+        droppedWrites: 0,
+        lastError: null,
+      });
+      expect(sets(uid)).toEqual(subidas);
+      tel.engine.stop();
+    },
+  );
+});
+
+// -------------------------------------------------------------
+// D2-B3 — FALSO.
+//
+// El informe: «`flushAgain` relanza un flush que puede gastar un intento
+// mas en una entrada cuyo ultimo error no fue de permisos [...] sin esperar
+// el backoff». No pasa: el flush que `flushAgain` (o `askFlush`) relanza
+// arma su lote con `isDue`, como cualquier otro, y `flushableCount` cuenta
+// igual. Una entrada que acaba de fallar tiene `lastAttemptAt` = ahora y
+// 30 s de espera (`retryDelayMs(1)`): no entra. Medido en las tres formas
+// en que el pedido puede cruzarse con el fallo de red de la de al lado: la
+// lectura de la negada que vuelve (Sa), la explicacion que llega con el
+// push de la otra en vuelo (Sb), y una negacion explicada mas tarde, con la
+// otra ya en su espera (Sb, segundo tramo). En las tres, B lleva UN
+// `set()`. Lo que si cambia la 230 (y esta bien): tras una negacion
+// explicada, la entrada de al lado con 0 intentos sube sin esperar otro
+// flush (filas «j» y «10e» de la 230; revB S3).
+//
+// Reglas vivas: tampoco (y sin negacion `flushAgain` nunca se pide).
+// -------------------------------------------------------------
+
+/** El error de un `set()` que no llega (sin red para el SDK). */
+const noDisponible = (): Error => {
+  const err = new Error('[firestore/unavailable] The service is unavailable.');
+  (err as Error & {code?: string}).code = 'firestore/unavailable';
+  return err;
+};
+
+/** Los `set()` de `id` que llegaron a pedirse al SDK. */
+const subidasDe = (uid: string, id: string): number =>
+  mockSetAttempts.filter(a => a.path === PATH(uid) && a.id === id).length;
+
+/** Los intentos y la espera de la entrada de `id`; null si no esta. */
+const entrada = (engine: SyncEngine, id: string) => {
+  const q = engine.__getQueueForTests().find(e => e.id === id);
+  return q
+    ? {attempts: q.attempts, espera: q.lastAttemptAt !== undefined}
+    : null;
+};
+
+const pideOtroFlush = (engine: SyncEngine): boolean =>
+  (engine as unknown as {flushAgain: boolean}).flushAgain;
+
+describe('S231 D2-B3 — el flush que `flushAgain` relanza y la espera de la entrada de al lado', () => {
+  it('D2-B3 (Sa) FALSO: D negada con su lectura en camino y B que falla por red en la MISMA pasada; la lectura vuelve, explica a D y pide un flush: B no sube otra vez (un solo `set()`, un intento, su espera intacta)', async () => {
+    const r = await wYNBajoElPiso('u-b3a');
+    // B se encola sin red, para entrar en la misma pasada que la lectura.
+    r.engine.__setOnlineForTests(false);
+    editar(r.engine, r, 'b-doc', copia('B', r.T + 61_000));
+    await settle();
+    mockSetGate = (_p, id) =>
+      id === 'b-doc' ? Promise.reject(noDisponible()) : undefined;
+    const lectura = lecturaEnCamino('doc');
+    // El reloj, fijo una hora adelante todo el tramo: la espera de D ya
+    // paso, y la de B (30 s desde su fallo) no pasa nunca.
+    await conElReloj(HOUR, async () => {
+      r.engine.__setOnlineForTests(true);
+      await settle(30);
+      // La pasada: D pide su lectura y sigue; el `set()` de B sale detras
+      // de la lectura (un solo ejecutor, R9-177).
+      expect({
+        lecturas: coll(r.uid).doc('doc').get.mock.calls.length,
+        d: entrada(r.engine, 'doc'),
+        b: entrada(r.engine, 'b-doc'),
+        subidasB: subidasDe(r.uid, 'b-doc'),
+      }).toEqual({
+        lecturas: 1,
+        d: {attempts: 1, espera: true},
+        b: {attempts: 0, espera: false},
+        subidasB: 0,
+      });
+      lectura.abrir();
+      await settle(30);
+      await r.engine.__flushForTests();
+      await settle(30);
+    });
+    expect({
+      d: entrada(r.engine, 'doc'),
+      local: ver(r.localStore.get('doc')),
+      b: entrada(r.engine, 'b-doc'),
+      subidasB: subidasDe(r.uid, 'b-doc'),
+      subidasD: subidasDe(r.uid, 'doc'),
+      pide: pideOtroFlush(r.engine),
+    }).toEqual({
+      d: null,
+      local: 'N',
+      b: {attempts: 1, espera: true},
+      subidasB: 1,
+      subidasD: 1,
+      pide: false,
+    });
+    r.engine.stop();
+  });
+
+  it('D2-B3 (Sb) FALSO: la explicacion de D llega con el push de B en vuelo (`flushAgain` queda pedido) y B falla por red: la cola del flush no la vuelve a subir; ni despues, cuando otra negacion se explica con B en su espera; pasada la espera, B se reintenta', async () => {
+    const r = await wYNBajoElPiso('u-b3b');
+    let fallar!: (e: Error) => void;
+    const enVueloB = new Promise<void>((_res, rej) => (fallar = rej));
+    enVueloB.catch(() => undefined);
+    let puertaDoc: Promise<void> | undefined;
+    mockSetGate = (_p, id) =>
+      id === 'b-doc' ? enVueloB : id === 'doc' ? puertaDoc : undefined;
+    editar(r.engine, r, 'b-doc', copia('B', r.T + 61_000));
+    await settle();
+    expect({
+      d: entrada(r.engine, 'doc'),
+      b: entrada(r.engine, 'b-doc'),
+      subidasB: subidasDe(r.uid, 'b-doc'),
+      pide: pideOtroFlush(r.engine),
+    }).toEqual({
+      d: {attempts: 1, espera: true},
+      b: {attempts: 0, espera: false},
+      subidasB: 1,
+      pide: false,
+    });
+    // La explicacion de D: una copia del otro sobre el piso, mas nueva.
+    otro(r.uid, 'doc', copia('N2', r.T + 30_000));
+    await settle(30);
+    expect({
+      d: entrada(r.engine, 'doc'),
+      local: ver(r.localStore.get('doc')),
+      pide: pideOtroFlush(r.engine),
+    }).toEqual({d: null, local: 'N2', pide: true});
+    // B falla por red, con el pedido de otro flush pendiente.
+    fallar(noDisponible());
+    await settle(30);
+    expect({
+      b: entrada(r.engine, 'b-doc'),
+      subidasB: subidasDe(r.uid, 'b-doc'),
+      pide: pideOtroFlush(r.engine),
+    }).toEqual({b: {attempts: 1, espera: true}, subidasB: 1, pide: false});
+
+    // Segundo tramo: con B en su espera, otra negacion de `doc` (W3, en
+    // vuelo cuando el otro escribe N3) se explica con su take-back y pide
+    // un flush.
+    let soltarDoc!: () => void;
+    puertaDoc = new Promise<void>(res => (soltarDoc = res));
+    editar(r.engine, r, 'doc', copia('W3', r.T + 35_000));
+    await settle();
+    puertaDoc = undefined;
+    otro(r.uid, 'doc', copia('N3', r.T + 5 * MIN));
+    await settle();
+    soltarDoc();
+    await settle(30);
+    expect({
+      d: entrada(r.engine, 'doc'),
+      local: ver(r.localStore.get('doc')),
+      subidasD: subidasDe(r.uid, 'doc'),
+      b: entrada(r.engine, 'b-doc'),
+      subidasB: subidasDe(r.uid, 'b-doc'),
+    }).toEqual({
+      d: null,
+      local: 'N3',
+      subidasD: 2,
+      b: {attempts: 1, espera: true},
+      subidasB: 1,
+    });
+    // Pasada su espera, B se reintenta como siempre (y vuelve a fallar).
+    await reintentar(r.engine, 1);
+    expect({
+      b: entrada(r.engine, 'b-doc'),
+      subidasB: subidasDe(r.uid, 'b-doc'),
+    }).toEqual({b: {attempts: 2, espera: true}, subidasB: 2});
+    r.engine.stop();
+  });
+});
+
+// -------------------------------------------------------------
+// D2-B2 — CIERTO (el rechazo queda sin manejar); sin efecto en los datos.
+//
+// HUECO D2-B2. En `readDenied`, `firestoreFn().collection(...)` esta antes
+// del `try`. Si `firestoreFn()` lanza, la promesa de `readDenied` se
+// rechaza; `flush` la suelta con `void ....finally(...)`, sin `catch`: la
+// promesa que devuelve `.finally()` se rechaza y nadie la maneja.
+//   local, nube: sin cambio; cola: la entrada sigue, y el `finally` SI
+//   corre (deja de «leer» y pide un flush: se reintenta en el acto, se
+//   niega otra vez y cuenta su intento); avisos: ninguno propio, ni el
+//   `warn` de «could not read». La lectura queda GASTADA sin haberse hecho
+//   (`read` se marca antes): esa entrada sigue por R9-33 (ocho negadas y el
+//   aviso) aunque la nube tenga la copia que la explicaba.
+// En jest el rechazo suelto tumba la fila: MEDIDO en la 231 con esta misma
+// fila sin el manejador que le pone el espia («No Firebase App», cargado a
+// la fila en curso con todas sus afirmaciones ya pasadas). No queda como
+// fila: `it.failing` no sirve (el rechazo llega despues de que jest decide
+// que la fila «paso»). En el aparato, Hermes solo lo anota.
+// Ninguna fila de la 230 lo fija; la mas cercana, «la lectura FALLA», va
+// por el `get()` que rechaza, que SI tiene `catch`.
+//
+// Reglas vivas: en teoria si (hace falta una negacion con `code`, de la
+// causa que sea, para llegar a `readDenied`). RAZONADO, no medido: no se
+// ve como se arma en el aparato, porque `firestoreFn()` es la misma
+// llamada que `pushOne` hizo con exito para ese mismo `set()` al menos
+// 30 s antes. Aqui lo arma el mock, lanzando UNA vez.
+// -------------------------------------------------------------
+
+type Lector = (this: SyncEngine, ...args: unknown[]) => Promise<void>;
+
+describe('S231 D2-B2 — `readDenied` cuando `firestoreFn()` lanza', () => {
+  it('HUECO D2-B2: la promesa que `flush` suelta (`void readDenied().finally()`) se RECHAZA con el error de `firestoreFn()`; ningun `get()`, ningun `warn`; el `finally` corre y la entrada se reintenta, con la lectura ya gastada: sigue por R9-33 hasta el aviso', async () => {
+    const r = await wYNBajoElPiso('u-b2');
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      cola: [{id: 'doc', v: 'W', attempts: 1, espera: true}],
+      lecturas: 0,
+    });
+    // Se observa la promesa que devuelve `.finally()`, que es la que `flush`
+    // suelta: aqui se le pone el unico manejador que tiene (sin el, jest
+    // tumba la fila: ver arriba).
+    const proto = SyncEngine.prototype as unknown as {readDenied: Lector};
+    const real = proto.readDenied;
+    const rechazos: string[] = [];
+    let sueltas = 0;
+    const espia = jest.spyOn(proto, 'readDenied').mockImplementation(function (
+      this: SyncEngine,
+      ...args: unknown[]
+    ) {
+      const p = real.apply(this, args);
+      const alFinal = p.finally.bind(p);
+      p.finally = (fn?: (() => void) | null) => {
+        const suelta = alFinal(fn);
+        sueltas += 1;
+        suelta.catch((e: unknown) => rechazos.push(String(e)));
+        return suelta;
+      };
+      return p;
+    });
+    try {
+      // Desde aqui, ni `coll()` ni `foto()` hasta que el motor la gaste:
+      // las dos llaman a `mockFirestoreFn()`.
+      mockFirestoreFn.mockImplementationOnce(() => {
+        throw new Error('No Firebase App');
+      });
+      await reintentar(r.engine, 1);
+      await settle(30);
+    } finally {
+      espia.mockRestore();
+    }
+    expect({sueltas, rechazos}).toEqual({
+      sueltas: 1,
+      rechazos: ['Error: No Firebase App'],
+    });
+    expect(
+      loggerWarnSpy.mock.calls.filter(c =>
+        String(c[0]).includes('could not read the doc of a denied write'),
+      ),
+    ).toEqual([]);
+    // El `finally` corrio: la entrada volvio a subir en el acto (negada).
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'W',
+      nube: 'N',
+      cola: [{id: 'doc', v: 'W', attempts: 2, espera: true}],
+      droppedWrites: 0,
+      sets: ['doc@-1200:negada-vieja', 'doc@-1200:negada-vieja'],
+      lecturas: 0,
+    });
+    // La lectura quedo gastada sin hacerse: ya no se pide, y N (que
+    // explicaba la negacion) no llega nunca.
+    await reintentar(r.engine, 6);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: 'W',
+      nube: 'N',
+      cola: [],
+      droppedWrites: 1,
+      lecturas: 0,
+    });
+    expect(sets(r.uid)).toEqual({ok: 0, vieja: 8, otra: 0});
+    r.engine.stop();
+  });
+});
