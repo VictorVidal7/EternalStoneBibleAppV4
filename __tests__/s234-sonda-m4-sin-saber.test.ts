@@ -1,4 +1,8 @@
 /**
+ * R9-949 (S234) — CONVERTIDA al arreglo (la espera a la nube + el piso por
+ * doc + el aviso): las filas HUECO dan vuelta (ver el bloque «HUECO M4»), y
+ * la opcion A, que aqui se emulaba, es ahora el codigo real. Lo de abajo
+ * cuenta lo medido ANTES.
  * S234 (M4) — SONDA, sin tocar `src/`: el restore de un respaldo CON cuenta
  * cuando nada en el aparato conoce la copia de la nube adelantada (+10 min:
  * el otro aparato con el reloj adelantado, o este atrasado). Es el caso que

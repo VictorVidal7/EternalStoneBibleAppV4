@@ -1,4 +1,7 @@
 /**
+ * R9-949 (S234) — CONVERTIDA al arreglo: las filas que median la perdida
+ * (con marca, sin marca, reglas de hoy) son ahora las del arreglo (las
+ * cuatro colecciones ganan), y la ventana entre el sello y el freno, cerrada.
  * S234 (M3) — SONDA: el restore con cuenta (`importBackup`) en las OTRAS
  * colecciones (favoritos, subrayados, el mazo de memoria), con notas como
  * referencia de `R9-949` / «HUECO S233 N3». Solo mide: no toca `src/`.

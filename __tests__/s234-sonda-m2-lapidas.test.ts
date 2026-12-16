@@ -16,9 +16,18 @@
  *    respaldo, con la fuente de la lapida de hoy y con `removedClocks`.
  *  - M2-E: los casos que salieron al medir.
  *
- * Las variantes «removedClocks» y «gana igual» son EMULADAS en la prueba
- * (sobre la instancia del motor, sin tocar `src/`): no son el arreglo, solo
- * miden que fuente daria que resultado.
+ * R9-949 (S234) — las variantes «removedClocks» y «gana igual», que aqui se
+ * EMULABAN sobre la instancia del motor, se borraron: «gana igual» es ahora
+ * el arreglo (`BackupService`: filas y lapidas del pliegue sobre el mismo
+ * piso, `newestKnownClock` y la fila que el import reemplaza). Cada fila
+ * corre el import real (`real`); la tabla `MEDIDO` es lo medido CON el
+ * arreglo. Los comentarios «MEDIDO (S234)» de cada bloque cuentan lo de
+ * ANTES (y el informe de M2). Con el arreglo, con sesion: el respaldo gana
+ * entero en todas (M2-1, M2-2, M2-3 a/b/c, E1, E2), con el conflicto «mio /
+ * suyo» a 1 ms en el otro aparato donde su copia iba adelantada. Sin sesion
+ * (M2-1, M2-2) sigue sin fuente para lo que no esta en la fila (la lapida
+ * adelantada, el id viejo sin fila): se pierde o diverge como antes, y
+ * `importBackup` lo dice (`cloudUnconfirmed`).
  *
  * El arnes (hasta la raya «S234 M2») es el de
  * `s233-sondas-pliegue-restore.test.ts` (lineas 26-884, sin sus ayudantes de
@@ -673,7 +682,7 @@ jest.mock('../src/lib/achievements/AchievementService', () => {
 import {DatabaseSync} from 'node:sqlite';
 import bibleDB, {BibleDatabase, type NotesFold} from '@lib/database';
 import {SyncEngine, cursorStorageKey} from '../src/lib/sync/SyncEngine';
-import {nextUpdatedAt, toMillis} from '../src/lib/sync/timeUtils';
+import {toMillis} from '../src/lib/sync/timeUtils';
 import {setSyncEngine} from '../src/lib/sync/instance';
 import {__resetFirestoreCacheForTests} from '../src/lib/sync/firestore';
 import {__resetNetInfoCacheForTests} from '../src/lib/sync/netinfo';
@@ -1142,20 +1151,14 @@ const EXITO = {
 };
 
 /**
- * De donde sale el reloj de la lapida del pliegue (y de las filas), EMULADO
- * sobre la instancia del motor durante el `queueRestored` del import:
- *  - `hoy`: el codigo de hoy (`data: {}`; `batchEntity` sobre `newestClockOf`
- *    del motor y del destino).
- *  - `rc-en-data`: `BackupService` pasaria `removedClocks` en `data`, como
- *    `pushNotesFold` (el maximo con lo de hoy).
- *  - `rc-solo`: la lapida sobre `removedClocks` SOLO (sin lo que el motor
- *    sabe del doc).
- *  - `gana-igual`: filas Y lapidas por encima de `newestKnownClock` (un paso
- *    por delante de lo que el motor conoce del doc; la fila, si su reloj de
- *    restauracion ya va por delante, lo conserva). Solo la cola: la fila
- *    local se queda con el reloj de la restauracion.
+ * R9-949 (S234) — las variantes EMULADAS de la medicion (`rc-en-data`,
+ * `rc-solo`, `gana-igual`: de donde sacaria la lapida, y las filas, su reloj)
+ * se borraron: el arreglo es `gana-igual` de verdad, en `BackupService`
+ * (filas y lapidas sobre el piso: `newestKnownClock` y la fila que se
+ * reemplaza). `real` es el codigo de hoy, con el arreglo. Lo medido antes
+ * del arreglo esta en el informe de M2 (`_scratch/S234-informes/`).
  */
-type Variante = 'hoy' | 'rc-en-data' | 'rc-solo' | 'gana-igual';
+type Variante = 'real';
 type Escritura = {
   collection: string;
   id: string;
@@ -1167,7 +1170,7 @@ async function importar(
   engine: SyncEngine,
   A: Anclas,
   payload: BackupPayload,
-  variante: Variante,
+  _variante: Variante,
 ) {
   const v = valor(A);
   const n = nombre(A);
@@ -1179,60 +1182,13 @@ async function importar(
       fold = await origFold(bumpTo);
       return fold;
     });
-  const proto = SyncEngine.prototype as unknown as {
-    batchEntity(this: SyncEngine, w: Escritura): object;
-  };
   const inst = engine as unknown as {
-    batchEntity?: (w: Escritura) => object;
     queueRestored?: SyncEngine['queueRestored'];
   };
   const origQR = engine.queueRestored.bind(engine);
-  let enRestore = false;
   let alEncolar: string[] = [];
-  inst.batchEntity = (w: Escritura) => {
-    const hoy = proto.batchEntity.call(engine, w);
-    if (!enRestore || variante === 'hoy' || variante === 'rc-en-data') {
-      return hoy;
-    }
-    const propio = (w.data as {updatedAt?: unknown}).updatedAt;
-    const suyo = typeof propio === 'number' ? propio : 0;
-    if (variante === 'rc-solo') {
-      if (!w.deleted) return hoy;
-      return {...hoy, updatedAt: nextUpdatedAt(suyo)};
-    }
-    const sabido = engine.newestKnownClock(w.collection, w.id);
-    if (w.deleted) {
-      return {
-        ...hoy,
-        updatedAt: Math.max(
-          (hoy as {updatedAt: number}).updatedAt,
-          nextUpdatedAt(Math.max(sabido, suyo)),
-        ),
-      };
-    }
-    return {...hoy, updatedAt: sabido >= suyo ? nextUpdatedAt(sabido) : suyo};
-  };
   inst.queueRestored = async (account: string, writes: Escritura[]) => {
-    const f = fold as NotesFold | null;
-    const ws =
-      variante === 'rc-en-data' || variante === 'rc-solo'
-        ? writes.map(w =>
-            w.deleted
-              ? {
-                  ...w,
-                  data: {updatedAt: toMillis(f?.removedClocks?.get(w.id))},
-                }
-              : w,
-          )
-        : writes;
-    enRestore = true;
-    let p: ReturnType<SyncEngine['queueRestored']>;
-    try {
-      p = origQR(account, ws);
-    } finally {
-      enRestore = false;
-    }
-    const q = await p;
+    const q = await origQR(account, writes);
     alEncolar = engine
       .__getQueueForTests()
       .map(e => `${e.collection}/${e.id}=${v(e.data)}`);
@@ -1253,7 +1209,6 @@ async function importar(
     };
   } finally {
     spyFold.mockRestore();
-    delete inst.batchEntity;
     delete inst.queueRestored;
   }
 }
@@ -1389,16 +1344,12 @@ const HOY = false;
 // `newestKnownClock`) gana en los tres lados, salvo sin sesion.
 describe('M2-1 — una lapida +10 min en la nube, sin fila local, y el respaldo re-crea el doc', () => {
   it.each([
-    ['notes', HOY, 'hoy', 'viva'],
-    ['notes', LWW, 'hoy', 'viva'],
-    ['highlights', HOY, 'hoy', 'viva'],
-    ['highlights', LWW, 'hoy', 'viva'],
-    ['notes', LWW, 'gana-igual', 'viva'],
-    ['highlights', LWW, 'gana-igual', 'viva'],
-    ['notes', LWW, 'hoy', 'reiniciada'],
-    ['notes', LWW, 'gana-igual', 'reiniciada'],
-    ['notes', LWW, 'hoy', 'sin-sesion'],
-    ['notes', LWW, 'gana-igual', 'sin-sesion'],
+    ['notes', HOY, 'real', 'viva'],
+    ['notes', LWW, 'real', 'viva'],
+    ['highlights', HOY, 'real', 'viva'],
+    ['highlights', LWW, 'real', 'viva'],
+    ['notes', LWW, 'real', 'reiniciada'],
+    ['notes', LWW, 'real', 'sin-sesion'],
   ] as const)(
     'S234 M2-1 — %s, LWW: %s, variante %s, sesion %s',
     async (col, lww, variante, sesion) => {
@@ -1444,13 +1395,11 @@ describe('M2-1 — una lapida +10 min en la nube, sin fila local, y el respaldo 
 // `set` al llegar v2, que se vuelve a plegar aqui: divergencia callada.
 describe('M2-2 — un aparato ya plegado, el doc de id viejo sin fila y su copia +10 min en la nube', () => {
   it.each([
-    [LWW, 'hoy', 'viva'],
-    [HOY, 'hoy', 'viva'],
-    [LWW, 'rc-solo', 'viva'],
-    [LWW, 'gana-igual', 'viva'],
-    [LWW, 'hoy', 'reiniciada'],
-    [LWW, 'hoy', 'sin-sesion'],
-    [HOY, 'hoy', 'sin-sesion'],
+    [LWW, 'real', 'viva'],
+    [HOY, 'real', 'viva'],
+    [LWW, 'real', 'reiniciada'],
+    [LWW, 'real', 'sin-sesion'],
+    [HOY, 'real', 'sin-sesion'],
   ] as const)(
     'S234 M2-2 — LWW: %s, variante %s, sesion %s',
     async (lww, variante, sesion) => {
@@ -1497,17 +1446,10 @@ type Adelantadas = 'las-dos' | 'vnote' | 'vieja';
 // y c; el otro aparato levanta un conflicto a 1 ms en la `vnote:`.
 describe('M2-3 — D11-F1: un restore cuyas lapidas del pliegue y cuyas filas miran relojes distintos', () => {
   it.each([
-    ['las-dos', LWW, 'hoy'],
-    ['las-dos', HOY, 'hoy'],
-    ['las-dos', LWW, 'rc-en-data'],
-    ['las-dos', LWW, 'rc-solo'],
-    ['las-dos', LWW, 'gana-igual'],
-    ['vnote', LWW, 'hoy'],
-    ['vnote', LWW, 'rc-solo'],
-    ['vnote', LWW, 'gana-igual'],
-    ['vieja', LWW, 'hoy'],
-    ['vieja', LWW, 'rc-solo'],
-    ['vieja', LWW, 'gana-igual'],
+    ['las-dos', LWW, 'real'],
+    ['las-dos', HOY, 'real'],
+    ['vnote', LWW, 'real'],
+    ['vieja', LWW, 'real'],
   ] as const)(
     'S234 M2-3 — adelantadas: %s, LWW: %s, variante %s',
     async (adelantadas, lww, variante) => {
@@ -1550,9 +1492,8 @@ describe('M2-3 — D11-F1: un restore cuyas lapidas del pliegue y cuyas filas mi
 // la lapida (ahora) se niega una vez y sale callada: inofensivo.
 describe('M2-E1 — el doc de id viejo es una LAPIDA +10 min en la nube y el respaldo lo trae', () => {
   it.each([
-    [LWW, 'hoy'],
-    [HOY, 'hoy'],
-    [LWW, 'gana-igual'],
+    [LWW, 'real'],
+    [HOY, 'real'],
   ] as const)('S234 M2-E1 — LWW: %s, variante %s', async (lww, variante) => {
     const A = anclas();
     const clave = `E1|${lww}|${variante}`;
@@ -1604,7 +1545,7 @@ describe('M2-E2 — la fila restaurada negada por la copia +10 min: sale callada
       {
         uid: `u-m2-e2-${cuantas}-${todoPrevio}`,
         lww: LWW,
-        variante: 'hoy',
+        variante: 'real',
         todoPrevio,
         esperas: 9,
         nube:
@@ -1641,77 +1582,51 @@ describe('M2-E2 — la fila restaurada negada por la copia +10 min: sale callada
 
 /** Lo MEDIDO por fila (S234, dos corridas iguales), como JSON: la clave es
  *  la de la fila. Los relojes van con nombre (ver `nombre`). */
+/** Lo MEDIDO por fila con el arreglo (`R9-949`, S234), como JSON: la clave
+ *  es la de la fila. Los relojes van con nombre (ver `nombre`). */
 const MEDIDO: Record<string, string> = {
-  '1|notes|false|hoy|viva':
-    '{"plegado": {}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": null, "newestClockOf": "nada", "newestKnownClock": "FUT", "tombstonesAhead": "FUT"}}, "removedClocks": {}, "alEncolar": ["notes/vnote:John:3:16=W: del respaldo@ahora"], "res": "EXITO", "antes": "igual", "despues": {"local": {"notes/vnote:John:3:16": "W: del respaldo@ahora"}, "nube": {"notes/vnote:John:3:16": "W: del respaldo@ahora"}, "cola": [], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:ok"]}, "otroAparato": {"notes/vnote:John:3:16": "W: del respaldo@ahora", "conflictos": []}}',
-  '1|notes|true|hoy|viva':
-    '{"plegado": {}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": null, "newestClockOf": "nada", "newestKnownClock": "FUT", "tombstonesAhead": "FUT"}}, "removedClocks": {}, "alEncolar": ["notes/vnote:John:3:16=W: del respaldo@ahora"], "res": "EXITO", "antes": "igual", "despues": {"local": {}, "nube": {"notes/vnote:John:3:16": "LAPIDA@FUT"}, "cola": [], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:negada-vieja"]}, "otroAparato": {"conflictos": []}}',
-  '1|highlights|false|hoy|viva':
-    '{"plegado": {}, "conflictosAlPlegar": [], "fuentes": {"highlights/John:3:16": {"fila": null, "newestClockOf": "nada", "newestKnownClock": "FUT", "tombstonesAhead": "FUT"}}, "removedClocks": {}, "alEncolar": ["highlights/John:3:16=green@ahora"], "res": "EXITO", "antes": "igual", "despues": {"local": {"highlights/John:3:16": "green@ahora"}, "nube": {"highlights/John:3:16": "green@ahora"}, "cola": [], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["highlights/John:3:16@ahora:ok"]}, "otroAparato": {"highlights/John:3:16": "green@ahora", "conflictos": []}}',
-  '1|highlights|true|hoy|viva':
-    '{"plegado": {}, "conflictosAlPlegar": [], "fuentes": {"highlights/John:3:16": {"fila": null, "newestClockOf": "nada", "newestKnownClock": "FUT", "tombstonesAhead": "FUT"}}, "removedClocks": {}, "alEncolar": ["highlights/John:3:16=green@ahora"], "res": "EXITO", "antes": "igual", "despues": {"local": {}, "nube": {"highlights/John:3:16": "LAPIDA@FUT"}, "cola": [], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["highlights/John:3:16@ahora:negada-vieja"]}, "otroAparato": {"conflictos": []}}',
-  '1|notes|true|gana-igual|viva':
-    '{"plegado": {}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": null, "newestClockOf": "nada", "newestKnownClock": "FUT", "tombstonesAhead": "FUT"}}, "removedClocks": {}, "alEncolar": ["notes/vnote:John:3:16=W: del respaldo@FUT+1"], "res": "EXITO", "antes": "igual", "despues": {"local": {"notes/vnote:John:3:16": "W: del respaldo@FUT+1"}, "nube": {"notes/vnote:John:3:16": "W: del respaldo@FUT+1"}, "cola": [], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@FUT+1:ok"]}, "otroAparato": {"notes/vnote:John:3:16": "W: del respaldo@FUT+1", "conflictos": []}}',
-  '1|highlights|true|gana-igual|viva':
-    '{"plegado": {}, "conflictosAlPlegar": [], "fuentes": {"highlights/John:3:16": {"fila": null, "newestClockOf": "nada", "newestKnownClock": "FUT", "tombstonesAhead": "FUT"}}, "removedClocks": {}, "alEncolar": ["highlights/John:3:16=green@FUT+1"], "res": "EXITO", "antes": "igual", "despues": {"local": {"highlights/John:3:16": "green@FUT+1"}, "nube": {"highlights/John:3:16": "green@FUT+1"}, "cola": [], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["highlights/John:3:16@FUT+1:ok"]}, "otroAparato": {"highlights/John:3:16": "green@FUT+1", "conflictos": []}}',
-  '1|notes|true|hoy|reiniciada':
-    '{"plegado": {}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": null, "newestClockOf": "nada", "newestKnownClock": "FUT", "tombstonesAhead": "FUT"}}, "removedClocks": {}, "alEncolar": ["notes/vnote:John:3:16=W: del respaldo@ahora"], "res": "EXITO", "antes": "igual", "despues": {"local": {}, "nube": {"notes/vnote:John:3:16": "LAPIDA@FUT"}, "cola": [], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:negada-vieja"]}, "otroAparato": {"conflictos": []}}',
-  '1|notes|true|gana-igual|reiniciada':
-    '{"plegado": {}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": null, "newestClockOf": "nada", "newestKnownClock": "FUT", "tombstonesAhead": "FUT"}}, "removedClocks": {}, "alEncolar": ["notes/vnote:John:3:16=W: del respaldo@FUT+1"], "res": "EXITO", "antes": "igual", "despues": {"local": {"notes/vnote:John:3:16": "W: del respaldo@FUT+1"}, "nube": {"notes/vnote:John:3:16": "W: del respaldo@FUT+1"}, "cola": [], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@FUT+1:ok"]}, "otroAparato": {"notes/vnote:John:3:16": "W: del respaldo@FUT+1", "conflictos": []}}',
-  '1|notes|true|hoy|sin-sesion':
-    '{"plegado": {}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": null, "newestClockOf": "nada", "newestKnownClock": "nada", "tombstonesAhead": "nada"}}, "removedClocks": {}, "alEncolar": ["notes/vnote:John:3:16=W: del respaldo@ahora"], "res": "EXITO", "antes": "igual", "despues": {"local": {}, "nube": {"notes/vnote:John:3:16": "LAPIDA@FUT"}, "cola": [], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": []}, "otroAparato": {"conflictos": []}}',
-  '1|notes|true|gana-igual|sin-sesion':
-    '{"plegado": {}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": null, "newestClockOf": "nada", "newestKnownClock": "nada", "tombstonesAhead": "nada"}}, "removedClocks": {}, "alEncolar": ["notes/vnote:John:3:16=W: del respaldo@ahora"], "res": "EXITO", "antes": "igual", "despues": {"local": {}, "nube": {"notes/vnote:John:3:16": "LAPIDA@FUT"}, "cola": [], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": []}, "otroAparato": {"conflictos": []}}',
-  '2|true|hoy|viva':
-    '{"plegado": {"notes/vnote:John:3:16": "la mia\\n\\ndel otro v2@FUT"}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": "la mia\\n\\ndel otro v2@FUT", "newestClockOf": "nada", "newestKnownClock": "nada", "tombstonesAhead": "nada"}, "notes/nota-vieja": {"fila": null, "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}}, "removedClocks": {"nota-vieja": "ahora"}, "alEncolar": ["notes/vnote:John:3:16=del otro v1\\n\\nla mia@ahora", "notes/nota-vieja=LAPIDA@FUT+1"], "res": "EXITO", "antes": "igual", "despues": {"local": {"notes/vnote:John:3:16": "del otro v1\\n\\nla mia@ahora"}, "nube": {"notes/vnote:John:3:16": "del otro v1\\n\\nla mia@ahora", "notes/nota-vieja": "LAPIDA@FUT+1"}, "cola": [], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:ok", "notes/nota-vieja@FUT+1:ok"]}, "otroAparato": {"notes/vnote:John:3:16": "del otro v1\\n\\nla mia@ahora", "conflictos": []}}',
-  '2|false|hoy|viva':
-    '{"plegado": {"notes/vnote:John:3:16": "la mia\\n\\ndel otro v2@FUT"}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": "la mia\\n\\ndel otro v2@FUT", "newestClockOf": "nada", "newestKnownClock": "nada", "tombstonesAhead": "nada"}, "notes/nota-vieja": {"fila": null, "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}}, "removedClocks": {"nota-vieja": "ahora"}, "alEncolar": ["notes/vnote:John:3:16=del otro v1\\n\\nla mia@ahora", "notes/nota-vieja=LAPIDA@FUT+1"], "res": "EXITO", "antes": "igual", "despues": {"local": {"notes/vnote:John:3:16": "del otro v1\\n\\nla mia@ahora"}, "nube": {"notes/vnote:John:3:16": "del otro v1\\n\\nla mia@ahora", "notes/nota-vieja": "LAPIDA@FUT+1"}, "cola": [], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:ok", "notes/nota-vieja@FUT+1:ok"]}, "otroAparato": {"notes/vnote:John:3:16": "del otro v1\\n\\nla mia@ahora", "conflictos": []}}',
-  '2|true|rc-solo|viva':
-    '{"plegado": {"notes/vnote:John:3:16": "la mia\\n\\ndel otro v2@FUT"}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": "la mia\\n\\ndel otro v2@FUT", "newestClockOf": "nada", "newestKnownClock": "nada", "tombstonesAhead": "nada"}, "notes/nota-vieja": {"fila": null, "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}}, "removedClocks": {"nota-vieja": "ahora"}, "alEncolar": ["notes/vnote:John:3:16=del otro v1\\n\\nla mia@ahora", "notes/nota-vieja=LAPIDA@ahora"], "res": "EXITO", "antes": {"local": {"notes/vnote:John:3:16": "del otro v1\\n\\nla mia@ahora"}, "nube": {"notes/vnote:John:3:16": "del otro v1\\n\\nla mia@ahora", "notes/nota-vieja": "del otro v2@FUT"}, "cola": ["notes/nota-vieja=LAPIDA@ahora x1"], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:ok", "notes/nota-vieja@ahora:negada-vieja"]}, "despues": {"local": {"notes/vnote:John:3:16": "del otro v1\\n\\nla mia@ahora"}, "nube": {"notes/vnote:John:3:16": "del otro v1\\n\\nla mia@ahora", "notes/nota-vieja": "del otro v2@FUT"}, "cola": ["notes/nota-vieja=LAPIDA@ahora x3"], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:ok", "notes/nota-vieja@ahora:negada-vieja", "notes/nota-vieja@ahora:negada-vieja", "notes/nota-vieja@ahora:negada-vieja"]}, "otroAparato": {"notes/nota-vieja": "del otro v2@FUT", "notes/vnote:John:3:16": "del otro v1\\n\\nla mia@ahora", "conflictos": []}}',
-  '2|true|gana-igual|viva':
-    '{"plegado": {"notes/vnote:John:3:16": "la mia\\n\\ndel otro v2@FUT"}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": "la mia\\n\\ndel otro v2@FUT", "newestClockOf": "nada", "newestKnownClock": "nada", "tombstonesAhead": "nada"}, "notes/nota-vieja": {"fila": null, "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}}, "removedClocks": {"nota-vieja": "ahora"}, "alEncolar": ["notes/vnote:John:3:16=del otro v1\\n\\nla mia@ahora", "notes/nota-vieja=LAPIDA@FUT+1"], "res": "EXITO", "antes": "igual", "despues": {"local": {"notes/vnote:John:3:16": "del otro v1\\n\\nla mia@ahora"}, "nube": {"notes/vnote:John:3:16": "del otro v1\\n\\nla mia@ahora", "notes/nota-vieja": "LAPIDA@FUT+1"}, "cola": [], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:ok", "notes/nota-vieja@FUT+1:ok"]}, "otroAparato": {"notes/vnote:John:3:16": "del otro v1\\n\\nla mia@ahora", "conflictos": []}}',
-  '2|true|hoy|reiniciada':
-    '{"plegado": {"notes/vnote:John:3:16": "la mia\\n\\ndel otro v2@FUT"}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": "la mia\\n\\ndel otro v2@FUT", "newestClockOf": "nada", "newestKnownClock": "nada", "tombstonesAhead": "nada"}, "notes/nota-vieja": {"fila": null, "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}}, "removedClocks": {"nota-vieja": "ahora"}, "alEncolar": ["notes/vnote:John:3:16=del otro v1\\n\\nla mia@ahora", "notes/nota-vieja=LAPIDA@FUT+1"], "res": "EXITO", "antes": "igual", "despues": {"local": {"notes/vnote:John:3:16": "del otro v1\\n\\nla mia@ahora"}, "nube": {"notes/vnote:John:3:16": "del otro v1\\n\\nla mia@ahora", "notes/nota-vieja": "LAPIDA@FUT+1"}, "cola": [], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:ok", "notes/nota-vieja@FUT+1:ok"]}, "otroAparato": {"notes/vnote:John:3:16": "del otro v1\\n\\nla mia@ahora", "conflictos": []}}',
-  '2|true|hoy|sin-sesion':
-    '{"plegado": {"notes/vnote:John:3:16": "la mia\\n\\ndel otro v2@FUT"}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": "la mia\\n\\ndel otro v2@FUT", "newestClockOf": "nada", "newestKnownClock": "nada", "tombstonesAhead": "nada"}, "notes/nota-vieja": {"fila": null, "newestClockOf": "nada", "newestKnownClock": "nada", "tombstonesAhead": "nada"}}, "removedClocks": {"nota-vieja": "ahora"}, "alEncolar": ["notes/vnote:John:3:16=del otro v1\\n\\nla mia@ahora", "notes/nota-vieja=LAPIDA@ahora"], "res": "EXITO", "antes": "igual", "despues": {"local": {"notes/vnote:John:3:16": "del otro v1\\n\\nla mia\\n\\ndel otro v2@FUT"}, "nube": {"notes/vnote:John:3:16": "del otro v1\\n\\nla mia@ahora", "notes/nota-vieja": "del otro v2@FUT"}, "cola": [], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:ok"]}, "otroAparato": {"notes/nota-vieja": "del otro v2@FUT", "notes/vnote:John:3:16": "del otro v1\\n\\nla mia@ahora", "conflictos": []}}',
-  '2|false|hoy|sin-sesion':
-    '{"plegado": {"notes/vnote:John:3:16": "la mia\\n\\ndel otro v2@FUT"}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": "la mia\\n\\ndel otro v2@FUT", "newestClockOf": "nada", "newestKnownClock": "nada", "tombstonesAhead": "nada"}, "notes/nota-vieja": {"fila": null, "newestClockOf": "nada", "newestKnownClock": "nada", "tombstonesAhead": "nada"}}, "removedClocks": {"nota-vieja": "ahora"}, "alEncolar": ["notes/vnote:John:3:16=del otro v1\\n\\nla mia@ahora", "notes/nota-vieja=LAPIDA@ahora"], "res": "EXITO", "antes": "igual", "despues": {"local": {"notes/vnote:John:3:16": "del otro v1\\n\\nla mia\\n\\ndel otro v2@FUT"}, "nube": {"notes/vnote:John:3:16": "del otro v1\\n\\nla mia@ahora", "notes/nota-vieja": "del otro v2@FUT"}, "cola": [], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:ok"]}, "otroAparato": {"notes/nota-vieja": "del otro v2@FUT", "notes/vnote:John:3:16": "del otro v1\\n\\nla mia@ahora", "conflictos": []}}',
-  '3|las-dos|true|hoy':
-    '{"plegado": {"notes/vnote:John:3:16": "N: de la nube\\n\\nV: de la nube@FUT"}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": "N: de la nube\\n\\nV: de la nube@FUT", "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}, "notes/nota-vieja": {"fila": null, "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}}, "removedClocks": {"nota-vieja": "ahora"}, "alEncolar": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@ahora", "notes/nota-vieja=LAPIDA@FUT+1"], "res": "EXITO", "antes": {"local": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@ahora"}, "nube": {"notes/vnote:John:3:16": "N: de la nube@FUT", "notes/nota-vieja": "V: de la nube@FUT"}, "cola": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@ahora x1", "notes/nota-vieja=LAPIDA@FUT+1 x0"], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:negada-vieja"]}, "despues": {"local": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@ahora"}, "nube": {"notes/vnote:John:3:16": "N: de la nube@FUT", "notes/nota-vieja": "LAPIDA@FUT+1"}, "cola": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@ahora x3"], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:negada-vieja", "notes/nota-vieja@FUT+1:ok", "notes/vnote:John:3:16@ahora:negada-vieja", "notes/vnote:John:3:16@ahora:negada-vieja"]}, "otroAparato": {"notes/vnote:John:3:16": "N: de la nube@FUT", "conflictos": []}}',
-  '3|las-dos|false|hoy':
-    '{"plegado": {"notes/vnote:John:3:16": "N: de la nube\\n\\nV: de la nube@FUT"}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": "N: de la nube\\n\\nV: de la nube@FUT", "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}, "notes/nota-vieja": {"fila": null, "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}}, "removedClocks": {"nota-vieja": "ahora"}, "alEncolar": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@ahora", "notes/nota-vieja=LAPIDA@FUT+1"], "res": "EXITO", "antes": "igual", "despues": {"local": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@ahora"}, "nube": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@ahora", "notes/nota-vieja": "LAPIDA@FUT+1"}, "cola": [], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:ok", "notes/nota-vieja@FUT+1:ok"]}, "otroAparato": {"notes/vnote:John:3:16": "N: de la nube@FUT", "conflictos": []}}',
-  '3|las-dos|true|rc-en-data':
-    '{"plegado": {"notes/vnote:John:3:16": "N: de la nube\\n\\nV: de la nube@FUT"}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": "N: de la nube\\n\\nV: de la nube@FUT", "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}, "notes/nota-vieja": {"fila": null, "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}}, "removedClocks": {"nota-vieja": "ahora"}, "alEncolar": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@ahora", "notes/nota-vieja=LAPIDA@FUT+1"], "res": "EXITO", "antes": {"local": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@ahora"}, "nube": {"notes/vnote:John:3:16": "N: de la nube@FUT", "notes/nota-vieja": "V: de la nube@FUT"}, "cola": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@ahora x1", "notes/nota-vieja=LAPIDA@FUT+1 x0"], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:negada-vieja"]}, "despues": {"local": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@ahora"}, "nube": {"notes/vnote:John:3:16": "N: de la nube@FUT", "notes/nota-vieja": "LAPIDA@FUT+1"}, "cola": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@ahora x3"], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:negada-vieja", "notes/nota-vieja@FUT+1:ok", "notes/vnote:John:3:16@ahora:negada-vieja", "notes/vnote:John:3:16@ahora:negada-vieja"]}, "otroAparato": {"notes/vnote:John:3:16": "N: de la nube@FUT", "conflictos": []}}',
-  '3|las-dos|true|rc-solo':
-    '{"plegado": {"notes/vnote:John:3:16": "N: de la nube\\n\\nV: de la nube@FUT"}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": "N: de la nube\\n\\nV: de la nube@FUT", "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}, "notes/nota-vieja": {"fila": null, "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}}, "removedClocks": {"nota-vieja": "ahora"}, "alEncolar": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@ahora", "notes/nota-vieja=LAPIDA@ahora"], "res": "EXITO", "antes": {"local": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@ahora"}, "nube": {"notes/vnote:John:3:16": "N: de la nube@FUT", "notes/nota-vieja": "V: de la nube@FUT"}, "cola": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@ahora x1", "notes/nota-vieja=LAPIDA@ahora x0"], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:negada-vieja"]}, "despues": {"local": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@ahora"}, "nube": {"notes/vnote:John:3:16": "N: de la nube@FUT", "notes/nota-vieja": "V: de la nube@FUT"}, "cola": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@ahora x3", "notes/nota-vieja=LAPIDA@ahora x1"], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:negada-vieja", "notes/nota-vieja@ahora:negada-vieja", "notes/vnote:John:3:16@ahora:negada-vieja", "notes/vnote:John:3:16@ahora:negada-vieja"]}, "otroAparato": {"notes/vnote:John:3:16": "N: de la nube@FUT", "notes/nota-vieja": "V: de la nube@FUT", "conflictos": []}}',
-  '3|las-dos|true|gana-igual':
-    '{"plegado": {"notes/vnote:John:3:16": "N: de la nube\\n\\nV: de la nube@FUT"}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": "N: de la nube\\n\\nV: de la nube@FUT", "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}, "notes/nota-vieja": {"fila": null, "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}}, "removedClocks": {"nota-vieja": "ahora"}, "alEncolar": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@FUT+1", "notes/nota-vieja=LAPIDA@FUT+1"], "res": "EXITO", "antes": "igual", "despues": {"local": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@FUT+1"}, "nube": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@FUT+1", "notes/nota-vieja": "LAPIDA@FUT+1"}, "cola": [], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@FUT+1:ok", "notes/nota-vieja@FUT+1:ok"]}, "otroAparato": {"notes/vnote:John:3:16": "N: de la nube@FUT", "conflictos": ["notes/vnote:John:3:16: mio=N: de la nube@FUT suyo=W: la de id viejo\\n\\nW: del respaldo@FUT+1"]}}',
-  '3|vnote|true|hoy':
-    '{"plegado": {"notes/vnote:John:3:16": "N: de la nube@FUT"}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": "N: de la nube@FUT", "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}, "notes/nota-vieja": {"fila": null, "newestClockOf": "nada", "newestKnownClock": "nada", "tombstonesAhead": "nada"}}, "removedClocks": {"nota-vieja": "ahora"}, "alEncolar": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@ahora", "notes/nota-vieja=LAPIDA@ahora"], "res": "EXITO", "antes": {"local": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@ahora"}, "nube": {"notes/vnote:John:3:16": "N: de la nube@FUT", "notes/nota-vieja": "V: de la nube@-3600s"}, "cola": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@ahora x1", "notes/nota-vieja=LAPIDA@ahora x0"], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:negada-vieja"]}, "despues": {"local": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@ahora"}, "nube": {"notes/vnote:John:3:16": "N: de la nube@FUT", "notes/nota-vieja": "LAPIDA@ahora"}, "cola": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@ahora x3"], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:negada-vieja", "notes/nota-vieja@ahora:ok", "notes/vnote:John:3:16@ahora:negada-vieja", "notes/vnote:John:3:16@ahora:negada-vieja"]}, "otroAparato": {"notes/vnote:John:3:16": "N: de la nube@FUT", "conflictos": []}}',
-  '3|vnote|true|rc-solo':
-    '{"plegado": {"notes/vnote:John:3:16": "N: de la nube@FUT"}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": "N: de la nube@FUT", "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}, "notes/nota-vieja": {"fila": null, "newestClockOf": "nada", "newestKnownClock": "nada", "tombstonesAhead": "nada"}}, "removedClocks": {"nota-vieja": "ahora"}, "alEncolar": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@ahora", "notes/nota-vieja=LAPIDA@ahora"], "res": "EXITO", "antes": {"local": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@ahora"}, "nube": {"notes/vnote:John:3:16": "N: de la nube@FUT", "notes/nota-vieja": "V: de la nube@-3600s"}, "cola": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@ahora x1", "notes/nota-vieja=LAPIDA@ahora x0"], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:negada-vieja"]}, "despues": {"local": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@ahora"}, "nube": {"notes/vnote:John:3:16": "N: de la nube@FUT", "notes/nota-vieja": "LAPIDA@ahora"}, "cola": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@ahora x3"], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:negada-vieja", "notes/nota-vieja@ahora:ok", "notes/vnote:John:3:16@ahora:negada-vieja", "notes/vnote:John:3:16@ahora:negada-vieja"]}, "otroAparato": {"notes/vnote:John:3:16": "N: de la nube@FUT", "conflictos": []}}',
-  '3|vnote|true|gana-igual':
-    '{"plegado": {"notes/vnote:John:3:16": "N: de la nube@FUT"}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": "N: de la nube@FUT", "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}, "notes/nota-vieja": {"fila": null, "newestClockOf": "nada", "newestKnownClock": "nada", "tombstonesAhead": "nada"}}, "removedClocks": {"nota-vieja": "ahora"}, "alEncolar": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@FUT+1", "notes/nota-vieja=LAPIDA@ahora"], "res": "EXITO", "antes": "igual", "despues": {"local": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@FUT+1"}, "nube": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@FUT+1", "notes/nota-vieja": "LAPIDA@ahora"}, "cola": [], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@FUT+1:ok", "notes/nota-vieja@ahora:ok"]}, "otroAparato": {"notes/vnote:John:3:16": "N: de la nube@FUT", "conflictos": ["notes/vnote:John:3:16: mio=N: de la nube@FUT suyo=W: la de id viejo\\n\\nW: del respaldo@FUT+1"]}}',
-  '3|vieja|true|hoy':
-    '{"plegado": {"notes/vnote:John:3:16": "N: de la nube\\n\\nV: de la nube@FUT"}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": "N: de la nube\\n\\nV: de la nube@FUT", "newestClockOf": "nada", "newestKnownClock": "nada", "tombstonesAhead": "nada"}, "notes/nota-vieja": {"fila": null, "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}}, "removedClocks": {"nota-vieja": "ahora"}, "alEncolar": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@ahora", "notes/nota-vieja=LAPIDA@FUT+1"], "res": "EXITO", "antes": "igual", "despues": {"local": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@ahora"}, "nube": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@ahora", "notes/nota-vieja": "LAPIDA@FUT+1"}, "cola": [], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:ok", "notes/nota-vieja@FUT+1:ok"]}, "otroAparato": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@ahora", "conflictos": []}}',
-  '3|vieja|true|rc-solo':
-    '{"plegado": {"notes/vnote:John:3:16": "N: de la nube\\n\\nV: de la nube@FUT"}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": "N: de la nube\\n\\nV: de la nube@FUT", "newestClockOf": "nada", "newestKnownClock": "nada", "tombstonesAhead": "nada"}, "notes/nota-vieja": {"fila": null, "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}}, "removedClocks": {"nota-vieja": "ahora"}, "alEncolar": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@ahora", "notes/nota-vieja=LAPIDA@ahora"], "res": "EXITO", "antes": {"local": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@ahora"}, "nube": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@ahora", "notes/nota-vieja": "V: de la nube@FUT"}, "cola": ["notes/nota-vieja=LAPIDA@ahora x1"], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:ok", "notes/nota-vieja@ahora:negada-vieja"]}, "despues": {"local": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@ahora"}, "nube": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@ahora", "notes/nota-vieja": "V: de la nube@FUT"}, "cola": ["notes/nota-vieja=LAPIDA@ahora x3"], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:ok", "notes/nota-vieja@ahora:negada-vieja", "notes/nota-vieja@ahora:negada-vieja", "notes/nota-vieja@ahora:negada-vieja"]}, "otroAparato": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@ahora", "notes/nota-vieja": "V: de la nube@FUT", "conflictos": []}}',
-  '3|vieja|true|gana-igual':
-    '{"plegado": {"notes/vnote:John:3:16": "N: de la nube\\n\\nV: de la nube@FUT"}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": "N: de la nube\\n\\nV: de la nube@FUT", "newestClockOf": "nada", "newestKnownClock": "nada", "tombstonesAhead": "nada"}, "notes/nota-vieja": {"fila": null, "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}}, "removedClocks": {"nota-vieja": "ahora"}, "alEncolar": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@ahora", "notes/nota-vieja=LAPIDA@FUT+1"], "res": "EXITO", "antes": "igual", "despues": {"local": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@ahora"}, "nube": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@ahora", "notes/nota-vieja": "LAPIDA@FUT+1"}, "cola": [], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:ok", "notes/nota-vieja@FUT+1:ok"]}, "otroAparato": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@ahora", "conflictos": []}}',
-  'E1|true|hoy':
-    '{"plegado": {"notes/vnote:John:3:16": "la mia@-7200s"}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": "la mia@-7200s", "newestClockOf": "nada", "newestKnownClock": "nada", "tombstonesAhead": "nada"}, "notes/nota-vieja": {"fila": null, "newestClockOf": "nada", "newestKnownClock": "FUT", "tombstonesAhead": "FUT"}}, "removedClocks": {"nota-vieja": "ahora"}, "alEncolar": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nla mia@ahora", "notes/nota-vieja=LAPIDA@ahora"], "res": "EXITO", "antes": "igual", "despues": {"local": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nla mia@ahora"}, "nube": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nla mia@ahora", "notes/nota-vieja": "LAPIDA@FUT"}, "cola": [], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:ok", "notes/nota-vieja@ahora:negada-vieja"]}, "otroAparato": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nla mia@ahora", "conflictos": []}}',
-  'E1|false|hoy':
-    '{"plegado": {"notes/vnote:John:3:16": "la mia@-7200s"}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": "la mia@-7200s", "newestClockOf": "nada", "newestKnownClock": "nada", "tombstonesAhead": "nada"}, "notes/nota-vieja": {"fila": null, "newestClockOf": "nada", "newestKnownClock": "FUT", "tombstonesAhead": "FUT"}}, "removedClocks": {"nota-vieja": "ahora"}, "alEncolar": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nla mia@ahora", "notes/nota-vieja=LAPIDA@ahora"], "res": "EXITO", "antes": "igual", "despues": {"local": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nla mia@ahora"}, "nube": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nla mia@ahora", "notes/nota-vieja": "LAPIDA@ahora"}, "cola": [], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:ok", "notes/nota-vieja@ahora:ok"]}, "otroAparato": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nla mia@ahora", "conflictos": []}}',
-  'E1|true|gana-igual':
-    '{"plegado": {"notes/vnote:John:3:16": "la mia@-7200s"}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": "la mia@-7200s", "newestClockOf": "nada", "newestKnownClock": "nada", "tombstonesAhead": "nada"}, "notes/nota-vieja": {"fila": null, "newestClockOf": "nada", "newestKnownClock": "FUT", "tombstonesAhead": "FUT"}}, "removedClocks": {"nota-vieja": "ahora"}, "alEncolar": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nla mia@ahora", "notes/nota-vieja=LAPIDA@FUT+1"], "res": "EXITO", "antes": "igual", "despues": {"local": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nla mia@ahora"}, "nube": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nla mia@ahora", "notes/nota-vieja": "LAPIDA@FUT+1"}, "cola": [], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:ok", "notes/nota-vieja@FUT+1:ok"]}, "otroAparato": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nla mia@ahora", "conflictos": []}}',
+  '1|notes|false|real|viva':
+    '{"plegado":{},"conflictosAlPlegar":[],"fuentes":{"notes/vnote:John:3:16":{"fila":null,"newestClockOf":"nada","newestKnownClock":"FUT","tombstonesAhead":"FUT"}},"removedClocks":{},"alEncolar":["notes/vnote:John:3:16=W: del respaldo@FUT+1"],"res":"EXITO","antes":"igual","despues":{"local":{"notes/vnote:John:3:16":"W: del respaldo@FUT+1"},"nube":{"notes/vnote:John:3:16":"W: del respaldo@FUT+1"},"cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["notes/vnote:John:3:16@FUT+1:ok"]},"otroAparato":{"notes/vnote:John:3:16":"W: del respaldo@FUT+1","conflictos":[]}}',
+  '1|notes|true|real|viva':
+    '{"plegado":{},"conflictosAlPlegar":[],"fuentes":{"notes/vnote:John:3:16":{"fila":null,"newestClockOf":"nada","newestKnownClock":"FUT","tombstonesAhead":"FUT"}},"removedClocks":{},"alEncolar":["notes/vnote:John:3:16=W: del respaldo@FUT+1"],"res":"EXITO","antes":"igual","despues":{"local":{"notes/vnote:John:3:16":"W: del respaldo@FUT+1"},"nube":{"notes/vnote:John:3:16":"W: del respaldo@FUT+1"},"cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["notes/vnote:John:3:16@FUT+1:ok"]},"otroAparato":{"notes/vnote:John:3:16":"W: del respaldo@FUT+1","conflictos":[]}}',
+  '1|highlights|false|real|viva':
+    '{"plegado":{},"conflictosAlPlegar":[],"fuentes":{"highlights/John:3:16":{"fila":null,"newestClockOf":"nada","newestKnownClock":"FUT","tombstonesAhead":"FUT"}},"removedClocks":{},"alEncolar":["highlights/John:3:16=green@FUT+1"],"res":"EXITO","antes":"igual","despues":{"local":{"highlights/John:3:16":"green@FUT+1"},"nube":{"highlights/John:3:16":"green@FUT+1"},"cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["highlights/John:3:16@FUT+1:ok"]},"otroAparato":{"highlights/John:3:16":"green@FUT+1","conflictos":[]}}',
+  '1|highlights|true|real|viva':
+    '{"plegado":{},"conflictosAlPlegar":[],"fuentes":{"highlights/John:3:16":{"fila":null,"newestClockOf":"nada","newestKnownClock":"FUT","tombstonesAhead":"FUT"}},"removedClocks":{},"alEncolar":["highlights/John:3:16=green@FUT+1"],"res":"EXITO","antes":"igual","despues":{"local":{"highlights/John:3:16":"green@FUT+1"},"nube":{"highlights/John:3:16":"green@FUT+1"},"cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["highlights/John:3:16@FUT+1:ok"]},"otroAparato":{"highlights/John:3:16":"green@FUT+1","conflictos":[]}}',
+  '1|notes|true|real|reiniciada':
+    '{"plegado":{},"conflictosAlPlegar":[],"fuentes":{"notes/vnote:John:3:16":{"fila":null,"newestClockOf":"nada","newestKnownClock":"FUT","tombstonesAhead":"FUT"}},"removedClocks":{},"alEncolar":["notes/vnote:John:3:16=W: del respaldo@FUT+1"],"res":"EXITO","antes":"igual","despues":{"local":{"notes/vnote:John:3:16":"W: del respaldo@FUT+1"},"nube":{"notes/vnote:John:3:16":"W: del respaldo@FUT+1"},"cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["notes/vnote:John:3:16@FUT+1:ok"]},"otroAparato":{"notes/vnote:John:3:16":"W: del respaldo@FUT+1","conflictos":[]}}',
+  '1|notes|true|real|sin-sesion':
+    '{"plegado":{},"conflictosAlPlegar":[],"fuentes":{"notes/vnote:John:3:16":{"fila":null,"newestClockOf":"nada","newestKnownClock":"nada","tombstonesAhead":"nada"}},"removedClocks":{},"alEncolar":["notes/vnote:John:3:16=W: del respaldo@ahora"],"res":{"formatVersion":2,"restoredSections":["favorites","notes","highlights","memoryDeck"],"failedSections":[],"asyncStorageWriteFailed":false,"cloudUnconfirmed":true},"antes":"igual","despues":{"local":{},"nube":{"notes/vnote:John:3:16":"LAPIDA@FUT"},"cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":[]},"otroAparato":{"conflictos":[]}}',
+  '2|true|real|viva':
+    '{"plegado":{"notes/vnote:John:3:16":"la mia\\n\\ndel otro v2@FUT"},"conflictosAlPlegar":[],"fuentes":{"notes/vnote:John:3:16":{"fila":"la mia\\n\\ndel otro v2@FUT","newestClockOf":"nada","newestKnownClock":"nada","tombstonesAhead":"nada"},"notes/nota-vieja":{"fila":null,"newestClockOf":"FUT","newestKnownClock":"FUT","tombstonesAhead":"nada"}},"removedClocks":{"nota-vieja":"FUT+1"},"alEncolar":["notes/vnote:John:3:16=del otro v1\\n\\nla mia@600s","notes/nota-vieja=LAPIDA@FUT+1"],"res":"EXITO","antes":"igual","despues":{"local":{"notes/vnote:John:3:16":"del otro v1\\n\\nla mia@600s"},"nube":{"notes/vnote:John:3:16":"del otro v1\\n\\nla mia@600s","notes/nota-vieja":"LAPIDA@FUT+1"},"cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["notes/vnote:John:3:16@600s:ok","notes/nota-vieja@FUT+1:ok"]},"otroAparato":{"notes/vnote:John:3:16":"del otro v1\\n\\nla mia@600s","conflictos":[]}}',
+  '2|false|real|viva':
+    '{"plegado":{"notes/vnote:John:3:16":"la mia\\n\\ndel otro v2@FUT"},"conflictosAlPlegar":[],"fuentes":{"notes/vnote:John:3:16":{"fila":"la mia\\n\\ndel otro v2@FUT","newestClockOf":"nada","newestKnownClock":"nada","tombstonesAhead":"nada"},"notes/nota-vieja":{"fila":null,"newestClockOf":"FUT","newestKnownClock":"FUT","tombstonesAhead":"nada"}},"removedClocks":{"nota-vieja":"FUT+1"},"alEncolar":["notes/vnote:John:3:16=del otro v1\\n\\nla mia@600s","notes/nota-vieja=LAPIDA@FUT+1"],"res":"EXITO","antes":"igual","despues":{"local":{"notes/vnote:John:3:16":"del otro v1\\n\\nla mia@600s"},"nube":{"notes/vnote:John:3:16":"del otro v1\\n\\nla mia@600s","notes/nota-vieja":"LAPIDA@FUT+1"},"cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["notes/vnote:John:3:16@600s:ok","notes/nota-vieja@FUT+1:ok"]},"otroAparato":{"notes/vnote:John:3:16":"del otro v1\\n\\nla mia@600s","conflictos":[]}}',
+  '2|true|real|reiniciada':
+    '{"plegado":{"notes/vnote:John:3:16":"la mia\\n\\ndel otro v2@FUT"},"conflictosAlPlegar":[],"fuentes":{"notes/vnote:John:3:16":{"fila":"la mia\\n\\ndel otro v2@FUT","newestClockOf":"nada","newestKnownClock":"nada","tombstonesAhead":"nada"},"notes/nota-vieja":{"fila":null,"newestClockOf":"FUT","newestKnownClock":"FUT","tombstonesAhead":"nada"}},"removedClocks":{"nota-vieja":"FUT+1"},"alEncolar":["notes/vnote:John:3:16=del otro v1\\n\\nla mia@600s","notes/nota-vieja=LAPIDA@FUT+1"],"res":"EXITO","antes":"igual","despues":{"local":{"notes/vnote:John:3:16":"del otro v1\\n\\nla mia@600s"},"nube":{"notes/vnote:John:3:16":"del otro v1\\n\\nla mia@600s","notes/nota-vieja":"LAPIDA@FUT+1"},"cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["notes/vnote:John:3:16@600s:ok","notes/nota-vieja@FUT+1:ok"]},"otroAparato":{"notes/vnote:John:3:16":"del otro v1\\n\\nla mia@600s","conflictos":[]}}',
+  '2|true|real|sin-sesion':
+    '{"plegado":{"notes/vnote:John:3:16":"la mia\\n\\ndel otro v2@FUT"},"conflictosAlPlegar":[],"fuentes":{"notes/vnote:John:3:16":{"fila":"la mia\\n\\ndel otro v2@FUT","newestClockOf":"nada","newestKnownClock":"nada","tombstonesAhead":"nada"},"notes/nota-vieja":{"fila":null,"newestClockOf":"nada","newestKnownClock":"nada","tombstonesAhead":"nada"}},"removedClocks":{"nota-vieja":"FUT+1"},"alEncolar":["notes/vnote:John:3:16=del otro v1\\n\\nla mia@600s","notes/nota-vieja=LAPIDA@ahora"],"res":{"formatVersion":2,"restoredSections":["favorites","notes","highlights","memoryDeck"],"failedSections":[],"asyncStorageWriteFailed":false,"cloudUnconfirmed":true},"antes":"igual","despues":{"local":{"notes/vnote:John:3:16":"del otro v1\\n\\nla mia\\n\\ndel otro v2@600s"},"nube":{"notes/vnote:John:3:16":"del otro v1\\n\\nla mia@600s","notes/nota-vieja":"del otro v2@FUT"},"cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["notes/vnote:John:3:16@600s:ok"]},"otroAparato":{"notes/nota-vieja":"del otro v2@FUT","notes/vnote:John:3:16":"del otro v1\\n\\nla mia@600s","conflictos":[]}}',
+  '2|false|real|sin-sesion':
+    '{"plegado":{"notes/vnote:John:3:16":"la mia\\n\\ndel otro v2@FUT"},"conflictosAlPlegar":[],"fuentes":{"notes/vnote:John:3:16":{"fila":"la mia\\n\\ndel otro v2@FUT","newestClockOf":"nada","newestKnownClock":"nada","tombstonesAhead":"nada"},"notes/nota-vieja":{"fila":null,"newestClockOf":"nada","newestKnownClock":"nada","tombstonesAhead":"nada"}},"removedClocks":{"nota-vieja":"FUT+1"},"alEncolar":["notes/vnote:John:3:16=del otro v1\\n\\nla mia@600s","notes/nota-vieja=LAPIDA@ahora"],"res":{"formatVersion":2,"restoredSections":["favorites","notes","highlights","memoryDeck"],"failedSections":[],"asyncStorageWriteFailed":false,"cloudUnconfirmed":true},"antes":"igual","despues":{"local":{"notes/vnote:John:3:16":"del otro v1\\n\\nla mia\\n\\ndel otro v2@600s"},"nube":{"notes/vnote:John:3:16":"del otro v1\\n\\nla mia@600s","notes/nota-vieja":"del otro v2@FUT"},"cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["notes/vnote:John:3:16@600s:ok"]},"otroAparato":{"notes/nota-vieja":"del otro v2@FUT","notes/vnote:John:3:16":"del otro v1\\n\\nla mia@600s","conflictos":[]}}',
+  '3|las-dos|true|real':
+    '{"plegado":{"notes/vnote:John:3:16":"N: de la nube\\n\\nV: de la nube@FUT"},"conflictosAlPlegar":[],"fuentes":{"notes/vnote:John:3:16":{"fila":"N: de la nube\\n\\nV: de la nube@FUT","newestClockOf":"FUT","newestKnownClock":"FUT","tombstonesAhead":"nada"},"notes/nota-vieja":{"fila":null,"newestClockOf":"FUT","newestKnownClock":"FUT","tombstonesAhead":"nada"}},"removedClocks":{"nota-vieja":"FUT+1"},"alEncolar":["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@600s","notes/nota-vieja=LAPIDA@FUT+1"],"res":"EXITO","antes":"igual","despues":{"local":{"notes/vnote:John:3:16":"W: la de id viejo\\n\\nW: del respaldo@600s"},"nube":{"notes/vnote:John:3:16":"W: la de id viejo\\n\\nW: del respaldo@600s","notes/nota-vieja":"LAPIDA@FUT+1"},"cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["notes/vnote:John:3:16@600s:ok","notes/nota-vieja@FUT+1:ok"]},"otroAparato":{"notes/vnote:John:3:16":"N: de la nube@FUT","conflictos":["notes/vnote:John:3:16: mio=N: de la nube@FUT suyo=W: la de id viejo\\n\\nW: del respaldo@600s"]}}',
+  '3|las-dos|false|real':
+    '{"plegado":{"notes/vnote:John:3:16":"N: de la nube\\n\\nV: de la nube@FUT"},"conflictosAlPlegar":[],"fuentes":{"notes/vnote:John:3:16":{"fila":"N: de la nube\\n\\nV: de la nube@FUT","newestClockOf":"FUT","newestKnownClock":"FUT","tombstonesAhead":"nada"},"notes/nota-vieja":{"fila":null,"newestClockOf":"FUT","newestKnownClock":"FUT","tombstonesAhead":"nada"}},"removedClocks":{"nota-vieja":"FUT+1"},"alEncolar":["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@600s","notes/nota-vieja=LAPIDA@FUT+1"],"res":"EXITO","antes":"igual","despues":{"local":{"notes/vnote:John:3:16":"W: la de id viejo\\n\\nW: del respaldo@600s"},"nube":{"notes/vnote:John:3:16":"W: la de id viejo\\n\\nW: del respaldo@600s","notes/nota-vieja":"LAPIDA@FUT+1"},"cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["notes/vnote:John:3:16@600s:ok","notes/nota-vieja@FUT+1:ok"]},"otroAparato":{"notes/vnote:John:3:16":"N: de la nube@FUT","conflictos":["notes/vnote:John:3:16: mio=N: de la nube@FUT suyo=W: la de id viejo\\n\\nW: del respaldo@600s"]}}',
+  '3|vnote|true|real':
+    '{"plegado":{"notes/vnote:John:3:16":"N: de la nube@FUT"},"conflictosAlPlegar":[],"fuentes":{"notes/vnote:John:3:16":{"fila":"N: de la nube@FUT","newestClockOf":"FUT","newestKnownClock":"FUT","tombstonesAhead":"nada"},"notes/nota-vieja":{"fila":null,"newestClockOf":"nada","newestKnownClock":"nada","tombstonesAhead":"nada"}},"removedClocks":{"nota-vieja":"FUT+1"},"alEncolar":["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@600s","notes/nota-vieja=LAPIDA@ahora"],"res":"EXITO","antes":"igual","despues":{"local":{"notes/vnote:John:3:16":"W: la de id viejo\\n\\nW: del respaldo@600s"},"nube":{"notes/vnote:John:3:16":"W: la de id viejo\\n\\nW: del respaldo@600s","notes/nota-vieja":"LAPIDA@ahora"},"cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["notes/vnote:John:3:16@600s:ok","notes/nota-vieja@ahora:ok"]},"otroAparato":{"notes/vnote:John:3:16":"N: de la nube@FUT","conflictos":["notes/vnote:John:3:16: mio=N: de la nube@FUT suyo=W: la de id viejo\\n\\nW: del respaldo@600s"]}}',
+  '3|vieja|true|real':
+    '{"plegado":{"notes/vnote:John:3:16":"N: de la nube\\n\\nV: de la nube@FUT"},"conflictosAlPlegar":[],"fuentes":{"notes/vnote:John:3:16":{"fila":"N: de la nube\\n\\nV: de la nube@FUT","newestClockOf":"nada","newestKnownClock":"nada","tombstonesAhead":"nada"},"notes/nota-vieja":{"fila":null,"newestClockOf":"FUT","newestKnownClock":"FUT","tombstonesAhead":"nada"}},"removedClocks":{"nota-vieja":"FUT+1"},"alEncolar":["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@600s","notes/nota-vieja=LAPIDA@FUT+1"],"res":"EXITO","antes":"igual","despues":{"local":{"notes/vnote:John:3:16":"W: la de id viejo\\n\\nW: del respaldo@600s"},"nube":{"notes/vnote:John:3:16":"W: la de id viejo\\n\\nW: del respaldo@600s","notes/nota-vieja":"LAPIDA@FUT+1"},"cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["notes/vnote:John:3:16@600s:ok","notes/nota-vieja@FUT+1:ok"]},"otroAparato":{"notes/vnote:John:3:16":"W: la de id viejo\\n\\nW: del respaldo@600s","conflictos":[]}}',
+  'E1|true|real':
+    '{"plegado":{"notes/vnote:John:3:16":"la mia@-7200s"},"conflictosAlPlegar":[],"fuentes":{"notes/vnote:John:3:16":{"fila":"la mia@-7200s","newestClockOf":"nada","newestKnownClock":"nada","tombstonesAhead":"nada"},"notes/nota-vieja":{"fila":null,"newestClockOf":"nada","newestKnownClock":"FUT","tombstonesAhead":"FUT"}},"removedClocks":{"nota-vieja":"FUT+1"},"alEncolar":["notes/vnote:John:3:16=W: la de id viejo\\n\\nla mia@600s","notes/nota-vieja=LAPIDA@FUT+1"],"res":"EXITO","antes":"igual","despues":{"local":{"notes/vnote:John:3:16":"W: la de id viejo\\n\\nla mia@600s"},"nube":{"notes/vnote:John:3:16":"W: la de id viejo\\n\\nla mia@600s","notes/nota-vieja":"LAPIDA@FUT+1"},"cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["notes/vnote:John:3:16@600s:ok","notes/nota-vieja@FUT+1:ok"]},"otroAparato":{"notes/vnote:John:3:16":"W: la de id viejo\\n\\nla mia@600s","conflictos":[]}}',
+  'E1|false|real':
+    '{"plegado":{"notes/vnote:John:3:16":"la mia@-7200s"},"conflictosAlPlegar":[],"fuentes":{"notes/vnote:John:3:16":{"fila":"la mia@-7200s","newestClockOf":"nada","newestKnownClock":"nada","tombstonesAhead":"nada"},"notes/nota-vieja":{"fila":null,"newestClockOf":"nada","newestKnownClock":"FUT","tombstonesAhead":"FUT"}},"removedClocks":{"nota-vieja":"FUT+1"},"alEncolar":["notes/vnote:John:3:16=W: la de id viejo\\n\\nla mia@600s","notes/nota-vieja=LAPIDA@FUT+1"],"res":"EXITO","antes":"igual","despues":{"local":{"notes/vnote:John:3:16":"W: la de id viejo\\n\\nla mia@600s"},"nube":{"notes/vnote:John:3:16":"W: la de id viejo\\n\\nla mia@600s","notes/nota-vieja":"LAPIDA@FUT+1"},"cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["notes/vnote:John:3:16@600s:ok","notes/nota-vieja@FUT+1:ok"]},"otroAparato":{"notes/vnote:John:3:16":"W: la de id viejo\\n\\nla mia@600s","conflictos":[]}}',
   'E2|una|false':
-    '{"plegado": {"notes/vnote:John:3:16": "N: de la nube@FUT"}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": "N: de la nube@FUT", "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}}, "removedClocks": {}, "alEncolar": ["notes/vnote:John:3:16=W: del respaldo@ahora"], "res": "EXITO", "antes": {"local": {"notes/vnote:John:3:16": "W: del respaldo@ahora"}, "nube": {"notes/vnote:John:3:16": "N: de la nube@FUT"}, "cola": ["notes/vnote:John:3:16=W: del respaldo@ahora x1"], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:negada-vieja"]}, "despues": {"local": {"notes/vnote:John:3:16": "N: de la nube@FUT"}, "nube": {"notes/vnote:John:3:16": "N: de la nube@FUT"}, "cola": [], "conflictos": [], "droppedWrites": 1, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:negada-vieja", "notes/vnote:John:3:16@ahora:negada-vieja", "notes/vnote:John:3:16@ahora:negada-vieja", "notes/vnote:John:3:16@ahora:negada-vieja", "notes/vnote:John:3:16@ahora:negada-vieja", "notes/vnote:John:3:16@ahora:negada-vieja", "notes/vnote:John:3:16@ahora:negada-vieja", "notes/vnote:John:3:16@ahora:negada-vieja"]}, "otroAparato": {"notes/vnote:John:3:16": "N: de la nube@FUT", "conflictos": []}}',
+    '{"plegado":{"notes/vnote:John:3:16":"N: de la nube@FUT"},"conflictosAlPlegar":[],"fuentes":{"notes/vnote:John:3:16":{"fila":"N: de la nube@FUT","newestClockOf":"FUT","newestKnownClock":"FUT","tombstonesAhead":"nada"}},"removedClocks":{},"alEncolar":["notes/vnote:John:3:16=W: del respaldo@FUT+1"],"res":"EXITO","antes":"igual","despues":{"local":{"notes/vnote:John:3:16":"W: del respaldo@FUT+1"},"nube":{"notes/vnote:John:3:16":"W: del respaldo@FUT+1"},"cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["notes/vnote:John:3:16@FUT+1:ok"]},"otroAparato":{"notes/vnote:John:3:16":"N: de la nube@FUT","conflictos":["notes/vnote:John:3:16: mio=N: de la nube@FUT suyo=W: del respaldo@FUT+1"]}}',
   'E2|una|true':
-    '{"plegado": {"notes/vnote:John:3:16": "N: de la nube@FUT"}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": "N: de la nube@FUT", "newestClockOf": "nada", "newestKnownClock": "nada", "tombstonesAhead": "nada"}}, "removedClocks": {}, "alEncolar": ["notes/vnote:John:3:16=W: del respaldo@ahora"], "res": "EXITO", "antes": "igual", "despues": {"local": {"notes/vnote:John:3:16": "N: de la nube@FUT"}, "nube": {"notes/vnote:John:3:16": "N: de la nube@FUT"}, "cola": [], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:negada-vieja"]}, "otroAparato": {"notes/vnote:John:3:16": "N: de la nube@FUT", "conflictos": []}}',
+    '{"plegado":{"notes/vnote:John:3:16":"N: de la nube@FUT"},"conflictosAlPlegar":[],"fuentes":{"notes/vnote:John:3:16":{"fila":"N: de la nube@FUT","newestClockOf":"nada","newestKnownClock":"nada","tombstonesAhead":"nada"}},"removedClocks":{},"alEncolar":["notes/vnote:John:3:16=W: del respaldo@FUT+1"],"res":"EXITO","antes":"igual","despues":{"local":{"notes/vnote:John:3:16":"W: del respaldo@FUT+1"},"nube":{"notes/vnote:John:3:16":"W: del respaldo@FUT+1"},"cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["notes/vnote:John:3:16@FUT+1:ok"]},"otroAparato":{"notes/vnote:John:3:16":"N: de la nube@FUT","conflictos":["notes/vnote:John:3:16: mio=N: de la nube@FUT suyo=W: del respaldo@FUT+1"]}}',
   'E2|dos|false':
-    '{"plegado": {"notes/vnote:John:3:16": "N: de la nube\\n\\nV: de la nube@FUT"}, "conflictosAlPlegar": [], "fuentes": {"notes/vnote:John:3:16": {"fila": "N: de la nube\\n\\nV: de la nube@FUT", "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}, "notes/nota-vieja": {"fila": null, "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}}, "removedClocks": {"nota-vieja": "ahora"}, "alEncolar": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@ahora", "notes/nota-vieja=LAPIDA@FUT+1"], "res": "EXITO", "antes": {"local": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@ahora"}, "nube": {"notes/vnote:John:3:16": "N: de la nube@FUT", "notes/nota-vieja": "V: de la nube@FUT"}, "cola": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@ahora x1", "notes/nota-vieja=LAPIDA@FUT+1 x0"], "conflictos": [], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:negada-vieja"]}, "despues": {"local": {"notes/vnote:John:3:16": "N: de la nube@FUT"}, "nube": {"notes/vnote:John:3:16": "N: de la nube@FUT", "notes/nota-vieja": "LAPIDA@FUT+1"}, "cola": [], "conflictos": [], "droppedWrites": 1, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:negada-vieja", "notes/nota-vieja@FUT+1:ok", "notes/vnote:John:3:16@ahora:negada-vieja", "notes/vnote:John:3:16@ahora:negada-vieja", "notes/vnote:John:3:16@ahora:negada-vieja", "notes/vnote:John:3:16@ahora:negada-vieja", "notes/vnote:John:3:16@ahora:negada-vieja", "notes/vnote:John:3:16@ahora:negada-vieja", "notes/vnote:John:3:16@ahora:negada-vieja"]}, "otroAparato": {"notes/vnote:John:3:16": "N: de la nube@FUT", "conflictos": []}}',
+    '{"plegado":{"notes/vnote:John:3:16":"N: de la nube\\n\\nV: de la nube@FUT"},"conflictosAlPlegar":[],"fuentes":{"notes/vnote:John:3:16":{"fila":"N: de la nube\\n\\nV: de la nube@FUT","newestClockOf":"FUT","newestKnownClock":"FUT","tombstonesAhead":"nada"},"notes/nota-vieja":{"fila":null,"newestClockOf":"FUT","newestKnownClock":"FUT","tombstonesAhead":"nada"}},"removedClocks":{"nota-vieja":"FUT+1"},"alEncolar":["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@600s","notes/nota-vieja=LAPIDA@FUT+1"],"res":"EXITO","antes":"igual","despues":{"local":{"notes/vnote:John:3:16":"W: la de id viejo\\n\\nW: del respaldo@600s"},"nube":{"notes/vnote:John:3:16":"W: la de id viejo\\n\\nW: del respaldo@600s","notes/nota-vieja":"LAPIDA@FUT+1"},"cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["notes/vnote:John:3:16@600s:ok","notes/nota-vieja@FUT+1:ok"]},"otroAparato":{"notes/vnote:John:3:16":"N: de la nube@FUT","conflictos":["notes/vnote:John:3:16: mio=N: de la nube@FUT suyo=W: la de id viejo\\n\\nW: del respaldo@600s"]}}',
   'E2|dos|true':
-    '{"plegado": {"notes/vnote:John:3:16": "N: de la nube\\n\\nV: de la nube@FUT"}, "conflictosAlPlegar": ["notes/vnote:John:3:16: mio=N: de la nube\\n\\nV: de la nube@FUT suyo=N: de la nube@FUT"], "fuentes": {"notes/vnote:John:3:16": {"fila": "N: de la nube\\n\\nV: de la nube@FUT", "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}, "notes/nota-vieja": {"fila": null, "newestClockOf": "FUT", "newestKnownClock": "FUT", "tombstonesAhead": "nada"}}, "removedClocks": {"nota-vieja": "ahora"}, "alEncolar": ["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@ahora", "notes/nota-vieja=LAPIDA@FUT+1"], "res": "EXITO", "antes": "igual", "despues": {"local": {"notes/vnote:John:3:16": "W: la de id viejo\\n\\nW: del respaldo@ahora"}, "nube": {"notes/vnote:John:3:16": "N: de la nube@FUT", "notes/nota-vieja": "LAPIDA@FUT+1"}, "cola": [], "conflictos": ["notes/vnote:John:3:16: mio=N: de la nube\\n\\nV: de la nube@FUT suyo=N: de la nube@FUT"], "droppedWrites": 0, "lastError": null, "sets": ["notes/vnote:John:3:16@ahora:negada-vieja", "notes/nota-vieja@FUT+1:ok"]}, "otroAparato": {"notes/vnote:John:3:16": "N: de la nube@FUT", "conflictos": []}}',
+    '{"plegado":{"notes/vnote:John:3:16":"N: de la nube\\n\\nV: de la nube@FUT"},"conflictosAlPlegar":["notes/vnote:John:3:16: mio=N: de la nube\\n\\nV: de la nube@FUT suyo=N: de la nube@FUT"],"fuentes":{"notes/vnote:John:3:16":{"fila":"N: de la nube\\n\\nV: de la nube@FUT","newestClockOf":"FUT","newestKnownClock":"FUT","tombstonesAhead":"nada"},"notes/nota-vieja":{"fila":null,"newestClockOf":"FUT","newestKnownClock":"FUT","tombstonesAhead":"nada"}},"removedClocks":{"nota-vieja":"FUT+1"},"alEncolar":["notes/vnote:John:3:16=W: la de id viejo\\n\\nW: del respaldo@600s","notes/nota-vieja=LAPIDA@FUT+1"],"res":"EXITO","antes":"igual","despues":{"local":{"notes/vnote:John:3:16":"W: la de id viejo\\n\\nW: del respaldo@600s"},"nube":{"notes/vnote:John:3:16":"W: la de id viejo\\n\\nW: del respaldo@600s","notes/nota-vieja":"LAPIDA@FUT+1"},"cola":[],"conflictos":["notes/vnote:John:3:16: mio=N: de la nube\\n\\nV: de la nube@FUT suyo=N: de la nube@FUT"],"droppedWrites":0,"lastError":null,"sets":["notes/vnote:John:3:16@600s:ok","notes/nota-vieja@FUT+1:ok"]},"otroAparato":{"notes/vnote:John:3:16":"N: de la nube@FUT","conflictos":["notes/vnote:John:3:16: mio=N: de la nube@FUT suyo=W: la de id viejo\\n\\nW: del respaldo@600s"]}}',
 };
 const ESPERADO: Record<string, unknown> = Object.fromEntries(
   Object.entries(MEDIDO).map(([k, v]) => [k, JSON.parse(v)]),
