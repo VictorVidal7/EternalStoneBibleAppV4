@@ -1080,3 +1080,14 @@ Primero lo que cierra la app y lo que pide build nativo.
   `Accept-Encoding: identity`) → su sha256 es el de `web/packs/web-bootstrap.json` (`f5f7e3b8…`, 31098 versículos). La
   copia local `C:/projects/_pages_pub/packs/web.sqlite` es `21c7e4b9…`, 31095 versículos, sin la doxología: si lo
   publicado es esa, WEB en la versión web no tiene Ro 14:24-26 y hay que republicar. Junto con la condición de `R9-750`.
+
+## De la sesión 232 (`R9-945`, el tope en la interfaz)
+
+Pide un APK debug nuevo (el del AVD libre es de 2026-09) y una app SIN cuenta (una nota de 200 000 caracteres de
+prueba no puede llegar a Firestore de producción). La nota larga se siembra en la base local, no se teclea.
+
+- El aviso bajo el editor de notas del lector con el teclado arriba: ¿se ve, o lo tapa?
+- El toast de «La nota tiene… el máximo es 200 000» sobre la hoja abierta (lector, lectio, resaltados) y el de la
+  hoja de colecciones en 200.
+- Pegar 200 001 caracteres en el editor: que nada recorte en silencio y que «Guardar» quede detenido.
+- Una nota sembrada por encima del tope: se abre entera, se acorta y se guarda, y se borra.

@@ -220,6 +220,25 @@ describe('R9-945 — the lectio prayer and the note cap', () => {
     expect(getByDisplayValue(PRAYER)).toBeTruthy();
   });
 
+  // S232 (the principal): the refusal returns from inside handleFinish's
+  // `try`; its `finally` must free `savingRef`, or «Finish» stays dead in
+  // exactly the case R9-945 creates.
+  it('after the refusal, a prayer one shorter fits and «Finish» saves it', async () => {
+    const room = NOTE_MAX_CHARS - composedFor('x').length;
+    mockExisting = {note: 'x' + 'a'.repeat(room + 1)};
+    const {getByLabelText, getByDisplayValue} = await walkToFinish();
+    fireEvent.press(getByLabelText(tl.finish));
+    await waitFor(() => expect(mockToast.error).toHaveBeenCalledTimes(1));
+    fireEvent.press(getByLabelText(tl.back));
+    fireEvent.changeText(getByDisplayValue(PRAYER), PRAYER.slice(0, -1));
+    fireEvent.press(getByLabelText(tl.next));
+    fireEvent.press(getByLabelText(tl.finish));
+    await waitFor(() => expect(getByLabelText(tl.done)).toBeTruthy());
+    expect(mockUpdateNote).toHaveBeenCalledTimes(1);
+    expect(String(mockUpdateNote.mock.calls[0][1]).length).toBe(NOTE_MAX_CHARS);
+    expect(mockToast.error).toHaveBeenCalledTimes(1);
+  });
+
   it('a verse note already over the cap: a prayer can only grow it, so it is refused', async () => {
     mockExisting = {note: 'n'.repeat(NOTE_MAX_CHARS + 10)};
     const {getByLabelText} = await walkToFinish();

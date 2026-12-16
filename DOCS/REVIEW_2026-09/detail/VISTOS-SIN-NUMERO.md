@@ -76,6 +76,8 @@ De Duet D8 (`R9-945`, el tope en la interfaz), lo que pide sync y quedó (para l
   pasan mientras se conserven (`kept`), pero no si se reescriben en un doc nuevo.
 - Sync: la interfaz mide «más corta» contra la nota del teléfono; las reglas, contra la copia de la nube. Si
   difieren (otro aparato, una cola pendiente) puede negarse algo que la interfaz dejó.
+- Sync: el editor de fusión de `app/(tabs)/conflicts.tsx` (un `TextInput` por campo distinto) escribe `note` y
+  `tags` por `resolveConflict` sin tope de interfaz (visto por el principal al cerrar el inventario de editores).
 - Pruebas: `__tests__/readerNoteSheet.test.tsx` tiene una fuga en el arnés (la fila R9-205 deja el mock de
   `intend` colgado y la siguiente lo hereda); el bloque de `R9-945` lo reinicia en su `beforeEach`.
 

@@ -685,6 +685,31 @@ describe('R9-945 — the note cap of the Firestore rules, in the reader', () => 
     r.unmount();
   });
 
+  // S232 (the principal): the refusal returns from inside saveNote's `try`;
+  // its `finally` must release the sheet's hold, or «Guardar» stays dead in
+  // exactly the case R9-945 creates.
+  it('after the refusal, a note within the cap is saved from the same sheet', async () => {
+    const r = await openNoteSheet();
+    const big = 'a'.repeat(NOTE_MAX_CHARS + 1);
+    const input = r.getByPlaceholderText(t.notes.placeholder);
+    fireEvent.changeText(input, big);
+    await settle(5);
+    await act(async () => {
+      await sheetProps(r).onSave();
+    });
+    await settle();
+    expect(toast().error).toHaveBeenCalledTimes(1);
+    expect(addNote()).not.toHaveBeenCalled();
+
+    fireEvent.changeText(r.getByDisplayValue(big), 'corta');
+    await settle(5);
+    fireEvent.press(r.getByText(t.notes.saveNote));
+    await settle();
+    expect(addNote()).toHaveBeenCalledTimes(1);
+    expect(toast().error).toHaveBeenCalledTimes(1);
+    r.unmount();
+  });
+
   it('a stored note already over the cap cannot grow: saveNote refuses it', async () => {
     const long = 'n'.repeat(NOTE_MAX_CHARS + 500);
     mockStored = {...STORED, note: long};

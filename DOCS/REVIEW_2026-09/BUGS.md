@@ -20510,11 +20510,14 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
     `maxLength` (en Android su `LengthFilter` puede recortar en silencio una nota que ya estaba por encima).
     `__tests__/syncedFieldCapsRules.test.ts` ata los dos números a `firestore.rules.draft`. Visto fallar acá: con
     cada archivo de pantalla devuelto a la base caen 4 de 6 (colecciones), 5 de 8 (editor), 3 de 4 (lectio), 3 de
-    5 (resaltados) y 2 de 23 (lector); las que pasan son los controles. **Sin el AVD:** el APK debug del AVD libre
-    es de 2026-09 y la app tenía sesión de Firebase (una nota de 200 000 de prueba podía llegar a producción).
-    Revisión: el principal, línea por línea, y Duet D9 (revisor independiente). Queda fuera, anotado en
-    `detail/VISTOS-SIN-NUMERO.md` (232): el pliegue de notas y el import de una copia pueden pasar de los topes
-    (sync).
+    5 (resaltados) y 2 de 23 (lector); las que pasan son los controles. El principal sumó dos filas (después de un
+    rechazo, acortar y guardar funciona: el `finally` suelta el hold del lector y `savingRef` de lectio; vistas
+    caer sin esa línea). **Sin el AVD (queda en `detail/PENDIENTES-EN-VIVO.md`, 232):** el APK debug del AVD libre
+    es de 2026-09 (haría falta uno nuevo) y la app guarda archivos de Firebase Auth (sin comprobar si con sesión:
+    una nota de 200 000 de prueba podría llegar a producción). Revisión: el principal, línea por línea; Duet D9
+    (revisor independiente) armado al cierre, sin volver. Queda fuera, anotado en
+    `detail/VISTOS-SIN-NUMERO.md` (232): el pliegue de notas, el import de una copia y el editor de fusión de
+    `conflicts.tsx` pueden pasar de los topes (sync).
 
 - **`R9-946` (S231, Duet D4-1 / sync, el sello sobre un reloj que no es sano — P3) — 🐛 `nextUpdatedAt` sobre una
   copia con un reloj finito de 1e14 − 1 o más devuelve «ese reloj + 1», que `saneClock` de las reglas nuevas
