@@ -379,7 +379,8 @@ export default function LectioScreen() {
                 'notes',
                 verseNoteId(canonical, chapterNum, verseNum),
                 null,
-                nowMs,
+                // S234 (the sync reviewer) — «now» read after it too.
+                Date.now(),
               ),
             ),
             // R9-56 — the version `verseText` was loaded in (the load

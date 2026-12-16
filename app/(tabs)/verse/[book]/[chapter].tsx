@@ -1620,7 +1620,10 @@ export default function VerseReadingScreen() {
           // the server's LWW rule denied it. S234 — stamped after the
           // intention, in the write's turn (as the services do): a tombstone
           // ahead delivered while it waited was left out of the stamp.
-          updatedAt: millisToIso(nextUserStamp('notes', noteId, null, nowMs)),
+          // S234 (the sync reviewer) — and «now» read after it too.
+          updatedAt: millisToIso(
+            nextUserStamp('notes', noteId, null, Date.now()),
+          ),
           // R9-56 — the version the quote was read in (the verse row's own)
           // and where it ends: the Notes tab names the book in that language.
           version: selectedVerseForNote.version ?? null,
