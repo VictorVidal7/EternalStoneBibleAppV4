@@ -314,10 +314,25 @@ export default function LectioScreen() {
           ? composeNoteWithPrayer(existing.note, block)
           : block;
         if (!noteFitsCap(composed, existing?.note)) {
+          // S233 (Duet D9-1) — when not even a one-letter prayer would fit
+          // (the note is over the cap, or within a block header of it),
+          // «shorten your prayer» is not true: say how short the verse's
+          // note must be for THIS prayer (`room`: «\n\n» + the block).
+          const room = NOTE_MAX_CHARS - 2 - block.length;
+          const noRoomForAny =
+            !!existing &&
+            room > 0 &&
+            !noteFitsCap(
+              composeNoteWithPrayer(
+                existing.note,
+                buildLectioPrayerBlock('x', dateLabel, tl.title),
+              ),
+              existing.note,
+            );
           toast.error(
             capNotice(
-              tl.noteTooLong,
-              {count: composed.length, max: NOTE_MAX_CHARS},
+              noRoomForAny ? tl.noteFullForPrayer : tl.noteTooLong,
+              {count: composed.length, max: NOTE_MAX_CHARS, room},
               language,
             ),
           );

@@ -70,17 +70,21 @@ export function formatCapCount(n: number, language: string): string {
 }
 
 /**
- * Fills `{{count}}` and `{{max}}` in a notice from `translations.ts`
- * (the app's `.replace('{{…}}', …)` convention), with the counts formatted.
+ * Fills `{{count}}`, `{{max}}` and `{{room}}` in a notice from
+ * `translations.ts` (the app's `.replace('{{…}}', …)` convention), with the
+ * counts formatted.
  */
 export function capNotice(
   template: string,
-  values: {count?: number; max: number},
+  values: {count?: number; max: number; room?: number},
   language: string,
 ): string {
   let out = template.replace('{{max}}', formatCapCount(values.max, language));
   if (values.count !== undefined) {
     out = out.replace('{{count}}', formatCapCount(values.count, language));
+  }
+  if (values.room !== undefined) {
+    out = out.replace('{{room}}', formatCapCount(values.room, language));
   }
   return out;
 }

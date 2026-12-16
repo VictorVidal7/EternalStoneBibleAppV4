@@ -177,6 +177,14 @@ async function walkToFinish(prayer = PRAYER) {
 
 const notice = (count: number) =>
   capNotice(tl.noteTooLong, {count, max: NOTE_MAX_CHARS}, 'es');
+/** How long the verse's note may be for PRAYER to fit («\n\n» + block). */
+const roomForPrayer = () => NOTE_MAX_CHARS - 2 - composedFor(null).length;
+const noteFirst = (count: number) =>
+  capNotice(
+    tl.noteFullForPrayer,
+    {count, max: NOTE_MAX_CHARS, room: roomForPrayer()},
+    'es',
+  );
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -248,6 +256,34 @@ describe('R9-945 — the lectio prayer and the note cap', () => {
     await waitFor(() => expect(mockToast.error).toHaveBeenCalledTimes(1));
     expect(mockUpdateNote).not.toHaveBeenCalled();
     expect(mockQueueWrite).not.toHaveBeenCalled();
+    // S233 (Duet D9-1) — and it says the truth: no prayer, however short,
+    // fits; the verse's note must go down to what leaves room for this one.
+    expect(mockToast.error).toHaveBeenCalledWith(
+      noteFirst(composedFor(mockExisting.note).length),
+    );
+  });
+
+  // S233 (Duet D9-1) — under the cap, but closer to it than the header of a
+  // prayer block («🙏 Momento con Dios — date»): no prayer fits either, and
+  // «Acorta tu oración» would send the user to try shorter and shorter ones.
+  it('a verse note just under the cap, with no room for any prayer: it says to shorten the note, to how much', async () => {
+    mockExisting = {note: 'n'.repeat(NOTE_MAX_CHARS - 5)};
+    const {getByLabelText} = await walkToFinish();
+    fireEvent.press(getByLabelText(tl.finish));
+    await waitFor(() => expect(mockToast.error).toHaveBeenCalledTimes(1));
+    expect(mockToast.error).toHaveBeenCalledWith(
+      noteFirst(composedFor(mockExisting.note).length),
+    );
+    expect(mockUpdateNote).not.toHaveBeenCalled();
+  });
+
+  it('the room the notice gives is exact: a verse note of that length takes this prayer', async () => {
+    mockExisting = {note: 'n'.repeat(roomForPrayer())};
+    expect(composedFor(mockExisting.note).length).toBe(NOTE_MAX_CHARS);
+    const {getByLabelText} = await walkToFinish();
+    fireEvent.press(getByLabelText(tl.finish));
+    await waitFor(() => expect(getByLabelText(tl.done)).toBeTruthy());
+    expect(mockToast.error).not.toHaveBeenCalled();
   });
 
   // S233 (Duet D9-3) — the stored note is over the cap but ends in spaces:

@@ -2567,6 +2567,12 @@ export const translations = {
       // what would be saved (syncedFieldCaps).
       noteTooLong:
         'Con tu oración, la nota de este versículo tendría {{count}} caracteres y el máximo es {{max}}. Acorta tu oración o la nota del versículo.',
+      // S233 (Duet D9-1) — the verse's note leaves no room for any prayer
+      // (it is over the cap, or within a header of it): shortening the
+      // prayer would never be enough. {{room}}: how long the note may be
+      // for THIS prayer to fit.
+      noteFullForPrayer:
+        'La nota de este versículo es demasiado larga para añadirle tu oración: con ella tendría {{count}} caracteres y el máximo es {{max}}. Acorta la nota del versículo a {{room}} caracteres o menos y vuelve a intentarlo.',
       error: 'No se pudo cargar el pasaje',
       exitA11y: 'Salir de Momento con Dios',
     },
@@ -9299,6 +9305,9 @@ export const translations = {
       // what would be saved (syncedFieldCaps).
       noteTooLong:
         "With your prayer, this verse's note would have {{count}} characters and the maximum is {{max}}. Shorten your prayer or the verse's note.",
+      // S233 (Duet D9-1) — see the Spanish.
+      noteFullForPrayer:
+        "This verse's note is too long to add your prayer to it: with it, the note would have {{count}} characters and the maximum is {{max}}. Shorten the verse's note to {{room}} characters or fewer and try again.",
       error: 'Could not load the passage',
       exitA11y: 'Exit Moment with God',
     },
