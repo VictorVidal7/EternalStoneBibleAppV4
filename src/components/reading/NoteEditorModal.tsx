@@ -27,6 +27,7 @@ import {
   useWindowDimensions,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
 } from 'react-native';
 // Deep import, NOT `from '@expensify/react-native-live-markdown'` (the
 // package root barrel). That barrel's `src/index.tsx` re-exports
@@ -140,7 +141,7 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
   // convention as `localizedBookName` in the reader screen and sermon-notes'
   // `bookLang`), not the app UI language.
   const bookLang: 'es' | 'en' = selectedVersion.language === 'es' ? 'es' : 'en';
-  const {width: screenWidth} = useWindowDimensions();
+  const {width: screenWidth, height: screenHeight} = useWindowDimensions();
   const trimmed = value.trim();
   const busy = !!busyLabel;
   // R9-945 — the note cap of the Firestore rules, on what «Guardar» would
@@ -329,40 +330,102 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
             </View>
           </View>
 
-          {verseText ? (
-            <Text
+          {/* R9-953 — the sheet has a height cap (`content.maxHeight`) and
+              ONE box under it gives way: this body, which scrolls. The note
+              field has its own cap too and scrolls its text inside it. The
+              header (title, X) above and the cap notice + «Guardar» below
+              are outside the body, so they stay on screen with the keyboard
+              and with any note, passage or number of chips. */}
+          <ScrollView style={styles.body} keyboardShouldPersistTaps="handled">
+            {verseText ? (
+              <Text
+                style={[
+                  styles.versePreview,
+                  {
+                    color: colors.textSecondary,
+                    backgroundColor: colors.surfaceVariant,
+                  },
+                ]}>
+                "{verseText}"
+              </Text>
+            ) : null}
+
+            <MarkdownTextInput
               style={[
-                styles.versePreview,
+                styles.input,
                 {
-                  color: colors.textSecondary,
-                  backgroundColor: colors.surfaceVariant,
+                  color: colors.text,
+                  borderColor: colors.border,
+                  maxHeight: Math.max(
+                    styles.input.minHeight,
+                    Math.round(screenHeight * NOTE_FIELD_MAX_SHARE),
+                  ),
                 },
-              ]}>
-              "{verseText}"
+              ]}
+              placeholder={t.notes.placeholder}
+              placeholderTextColor={colors.textTertiary}
+              value={value}
+              onChangeText={onChangeText}
+              editable={!busy}
+              multiline
+              autoFocus
+              textAlignVertical="top"
+              parser={parseNoteMarkdownRanges}
+              markdownStyle={markdownStyle}
+            />
+
+            <Text style={[styles.markdownHint, {color: colors.textTertiary}]}>
+              {t.notes.markdownHint}
             </Text>
-          ) : null}
 
-          <MarkdownTextInput
-            style={[
-              styles.input,
-              {color: colors.text, borderColor: colors.border},
-            ]}
-            placeholder={t.notes.placeholder}
-            placeholderTextColor={colors.textTertiary}
-            value={value}
-            onChangeText={onChangeText}
-            editable={!busy}
-            multiline
-            autoFocus
-            textAlignVertical="top"
-            parser={parseNoteMarkdownRanges}
-            markdownStyle={markdownStyle}
-          />
+            {/* Referenced-verse chips (ported from "Notas de sermón"): only
+            shown once at least one reference is detected, so an empty draft
+            doesn't grow this already-compact bottom sheet. */}
+            {referencedVerses.length > 0 ? (
+              <View style={styles.chipsSection}>
+                <Text
+                  style={[styles.chipsTitle, {color: colors.text}]}
+                  accessibilityRole="header">
+                  {t.notes.referencedVersesTitle}
+                </Text>
+                <View style={styles.chipsWrap}>
+                  {referencedVerses.map(rv => (
+                    <TouchableOpacity
+                      key={rv.key}
+                      style={[
+                        styles.chip,
+                        busy || overCap ? styles.held : null,
+                        {
+                          borderColor: colors.primary,
+                          backgroundColor: colors.primary + '14',
+                        },
+                      ]}
+                      onPress={() => handleOpenReference(rv)}
+                      disabled={busy || overCap}
+                      accessibilityState={{disabled: busy || overCap}}
+                      accessibilityRole="button"
+                      accessibilityLabel={formatReferencedVerseLabel(
+                        rv,
+                        bookLang,
+                      )}
+                      accessibilityHint={t.notes.goToVerse}>
+                      <Ionicons
+                        name="book-outline"
+                        size={12}
+                        color={colors.primary}
+                      />
+                      <Text style={[styles.chipText, {color: colors.primary}]}>
+                        {formatReferencedVerseLabel(rv, bookLang)}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+          </ScrollView>
 
-          <Text style={[styles.markdownHint, {color: colors.textTertiary}]}>
-            {t.notes.markdownHint}
-          </Text>
-
+          {/* Next to «Guardar» and outside the body (R9-953): the notice says
+              why it is held, and no note can push it off the screen. */}
           {capState !== 'ok' ? (
             <Text
               style={[
@@ -376,51 +439,6 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
                 language,
               )}
             </Text>
-          ) : null}
-
-          {/* Referenced-verse chips (ported from "Notas de sermón"): only
-            shown once at least one reference is detected, so an empty draft
-            doesn't grow this already-compact bottom sheet. */}
-          {referencedVerses.length > 0 ? (
-            <View style={styles.chipsSection}>
-              <Text
-                style={[styles.chipsTitle, {color: colors.text}]}
-                accessibilityRole="header">
-                {t.notes.referencedVersesTitle}
-              </Text>
-              <View style={styles.chipsWrap}>
-                {referencedVerses.map(rv => (
-                  <TouchableOpacity
-                    key={rv.key}
-                    style={[
-                      styles.chip,
-                      busy || overCap ? styles.held : null,
-                      {
-                        borderColor: colors.primary,
-                        backgroundColor: colors.primary + '14',
-                      },
-                    ]}
-                    onPress={() => handleOpenReference(rv)}
-                    disabled={busy || overCap}
-                    accessibilityState={{disabled: busy || overCap}}
-                    accessibilityRole="button"
-                    accessibilityLabel={formatReferencedVerseLabel(
-                      rv,
-                      bookLang,
-                    )}
-                    accessibilityHint={t.notes.goToVerse}>
-                    <Ionicons
-                      name="book-outline"
-                      size={12}
-                      color={colors.primary}
-                    />
-                    <Text style={[styles.chipText, {color: colors.primary}]}>
-                      {formatReferencedVerseLabel(rv, bookLang)}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
           ) : null}
 
           <TouchableOpacity
@@ -494,6 +512,12 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
   );
 };
 
+// R9-953 — the note field grows with its text up to this share of the
+// window's height (never under its minHeight), then scrolls its text. A
+// field as tall as the note would make the body scroll the whole note
+// instead, away from the field's own caret handling.
+const NOTE_FIELD_MAX_SHARE = 0.35;
+
 const styles = StyleSheet.create({
   // A control held while the note's write runs (R9-867).
   held: {opacity: 0.4},
@@ -507,8 +531,15 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     padding: spacing.xl,
     minHeight: 450,
+    // R9-953 — a cap, so a long note cannot push the header and «Guardar»
+    // off the screen. A percentage of the overlay, which the
+    // KeyboardAvoidingView shortens while the keyboard is up.
+    maxHeight: '92%',
     ...shadows['3xl'],
   },
+  // The one box that gives way under the cap, and scrolls. flexGrow 0: with
+  // a short note it hugs its content, so the sheet looks as before.
+  body: {flexGrow: 0, flexShrink: 1},
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',

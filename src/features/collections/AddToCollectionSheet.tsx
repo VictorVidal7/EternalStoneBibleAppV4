@@ -21,6 +21,7 @@ import {
   KeyboardAvoidingView,
   Keyboard,
   Platform,
+  ScrollView,
 } from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
 import {useTheme} from '@hooks/useTheme';
@@ -239,8 +240,15 @@ export const AddToCollectionSheet: React.FC<Props> = ({
             {tc.addTitle}
           </AppText>
 
+          {/* R9-953 — the sheet has a height cap (`sheet.maxHeight`) and only
+              the collections give way under it, in their own scroll: the
+              title above and the new-name field and «Listo» below stay on
+              screen with the keyboard and with any number of collections. */}
           {names.length > 0 ? (
-            <View style={styles.chipRow}>
+            <ScrollView
+              style={styles.chipScroll}
+              contentContainerStyle={styles.chipRow}
+              keyboardShouldPersistTaps="handled">
               {names.map(name => {
                 const active = isInCollection(fav?.tags, name);
                 return (
@@ -277,7 +285,7 @@ export const AddToCollectionSheet: React.FC<Props> = ({
                   </TouchableOpacity>
                 );
               })}
-            </View>
+            </ScrollView>
           ) : null}
 
           <View style={[styles.inputRow, {borderColor: colors.border}]}>
@@ -347,6 +355,10 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     paddingBottom: spacing['2xl'],
     gap: spacing.md,
+    // R9-953 — a cap, so many collections cannot push the title off the
+    // top. A percentage of the backdrop, which the KeyboardAvoidingView
+    // shortens while the keyboard is up.
+    maxHeight: '85%',
   },
   handle: {
     alignSelf: 'center',
@@ -356,6 +368,9 @@ const styles = StyleSheet.create({
     backgroundColor: staticColors.glassWhite25,
   },
   title: {fontSize: fontSizes.lg, fontWeight: '800'},
+  // A few collections: the box hugs them (flexGrow 0), as before. Many: it
+  // gives way under the sheet's cap and scrolls.
+  chipScroll: {flexGrow: 0, flexShrink: 1},
   chipRow: {flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs},
   chip: {
     flexDirection: 'row',
