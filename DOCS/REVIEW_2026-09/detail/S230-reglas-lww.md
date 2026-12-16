@@ -81,7 +81,9 @@ detrás del de este aparato (el otro aparato adelantado, o el reloj propio que r
 consecuencia de entonces (divergencia callada); con la regla pasaba a ser pérdida en el aparato que está en hora.
 
 **Decisión: el sello se arregla al editar, no al negarse.** `nextUpdatedAt(prev)` (`src/lib/sync/timeUtils.ts`,
-`6438e7a6`) = `max(ahora, reloj de la copia que se reemplaza + 1)`. Con relojes sanos da «ahora», como antes.
+`6438e7a6`) = «reloj de la copia que se reemplaza + 1» si ese reloj es un número finito y no queda atrás de
+«ahora»; si no, «ahora» (`NaN`, infinitos y lo que no es número dan «ahora»; Duet D6-12). Con relojes sanos da
+«ahora», como antes. Sobre un reloj de 1e14 − 1 o más da uno que `saneClock` niega: `R9-946`.
 
 - Lo llevan: la edición del usuario en cada servicio (carril S), la lápida de un borrado del usuario y el `now` de
   `resolveConflict` (carril E).
@@ -109,23 +111,25 @@ consecuencia de entonces (divergencia callada); con la regla pasaba a ser pérdi
 
 ## 4. Lo que entró (rama `fix/s230-reglas-lww`, sobre `aba85103`)
 
-| Pieza                        | Commits                                                                            | Qué                                                                                                                                                                                    |
-| ---------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| El arnés                     | `f3d036e0`, `b35fa82d`, `6979c32d`, `bdb66613`, `ceb91f72`, `e3571044`             | `npm run test:rules`, el emulador oculto, `RULES_DRAFT_MUTANT`; `firebase-tools` con versión exacta (`b0c41b20`, sesión 231)                                                           |
-| La medición (ola 1)          | O2 `f85d7cdf`, `249a64f1`; O1 `6c924347`; F3 `9318468c`, `03c55f09`                | Operaciones y matriz de abuso, los payloads reales contra los topes, la LWW con dos clientes en el emulador                                                                            |
-| Las reglas                   | `2d976f31`, `3654c684`, `ec7a3b2d`, `22ad41f0`, `edd3ab1e`                         | El borrador (§2). Sin publicar                                                                                                                                                         |
-| Las pruebas de las reglas    | carril R `57aa84d6` a `96fbce55`; R2 `6d0359b5`; sesión 231 `22ad41f0`, `35374d39` | 9 suites, **249 de 249** en el emulador. Mutación: R2, 125 mutantes y 8 vivos, todos equivalentes; la rama de `tagsOk`, 14 y 4 equivalentes; los 8 de Duet D3, 7 mueren y M63 equivale |
-| Los sellos (carril S)        | `6438e7a6`, `57df29cc`, `b952df50`, `2d9400f6`, `769085a2` a `298aaf6b`            | `nextUpdatedAt` en resaltados, favoritos, tarjetas y notas                                                                                                                             |
-| El motor (carril E)          | `4abb9a4d` a `a8cd8533`                                                            | La negación en cinco piezas (§3), el sello de la lápida (`newestClockOf`) y de `resolveConflict` (`stampOver`)                                                                         |
-| Las pruebas del motor        | E2 `fa91d945` a `17af122e`; revB `36592149`                                        | 39 pruebas más; toda mutación no equivalente de la lista del carril V cae por aserción. Las sondas del revisor B, como pruebas                                                         |
-| Las sondas de Duet D2 (S231) | P1 `7827f779`; P2 `71dee3b2`                                                       | 24 y 33 filas que fijan como HUECO lo que D2 leyó y resultó cierto (§8). Sin tocar `src/`                                                                                              |
+| Pieza                        | Commits                                                                            | Qué                                                                                                                                                                                                                                                                                                  |
+| ---------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| El arnés                     | `f3d036e0`, `b35fa82d`, `6979c32d`, `bdb66613`, `ceb91f72`, `e3571044`             | `npm run test:rules`, el emulador oculto, `RULES_DRAFT_MUTANT`; `firebase-tools` con versión exacta (`b0c41b20`, sesión 231); el lanzador endurecido y el job `rules` del CI (`e34f17a8`, Duet D5)                                                                                                   |
+| La medición (ola 1)          | O2 `f85d7cdf`, `249a64f1`; O1 `6c924347`; F3 `9318468c`, `03c55f09`                | Operaciones y matriz de abuso, los payloads reales contra los topes, la LWW con dos clientes en el emulador                                                                                                                                                                                          |
+| Las reglas                   | `2d976f31`, `3654c684`, `ec7a3b2d`, `22ad41f0`, `edd3ab1e`                         | El borrador (§2). Sin publicar                                                                                                                                                                                                                                                                       |
+| Las pruebas de las reglas    | carril R `57aa84d6` a `96fbce55`; R2 `6d0359b5`; sesión 231 `22ad41f0`, `35374d39` | 9 suites, **249 de 249** en el emulador. Mutación: R2, 125 mutantes y 8 vivos, todos equivalentes (de su lista; la corrida no tiene commit propio, y el M04 de Duet D3 era otro mutante, vivo hasta `35374d39`); la rama de `tagsOk`, 14 y 4 equivalentes; los 8 de Duet D3, 7 mueren y M63 equivale |
+| Los sellos (carril S)        | `6438e7a6`, `57df29cc`, `b952df50`, `2d9400f6`, `769085a2` a `298aaf6b`            | `nextUpdatedAt` en resaltados, favoritos, tarjetas y notas                                                                                                                                                                                                                                           |
+| El motor (carril E)          | `4abb9a4d` a `a8cd8533`                                                            | La negación en cinco piezas (§3), el sello de la lápida (`newestClockOf`) y de `resolveConflict` (`stampOver`)                                                                                                                                                                                       |
+| Las pruebas del motor        | E2 `fa91d945` a `17af122e`; revB `36592149`                                        | 39 pruebas más; toda mutación no equivalente de la lista del carril V cae por aserción. Las sondas del revisor B, como pruebas                                                                                                                                                                       |
+| Las sondas de Duet D2 (S231) | P1 `7827f779`; P2 `71dee3b2`                                                       | 24 y 33 filas que fijan como HUECO lo que D2 leyó y resultó cierto (§8). Sin tocar `src/`                                                                                                                                                                                                            |
 
 Revisores: dos Fable independientes (revA, las reglas; revB, el motor y los sellos): «no bloquea». Duet: D1 (el
 borrador y el arnés, 13 hallazgos), D2 (segunda lectura del motor; no cuenta como revisor de sync) y D3 (las
-reglas finales, 14 hallazgos). En `src/`: 6 archivos, 614 líneas más y 25 menos (`SyncEngine.ts`, 504).
+reglas finales, 14 hallazgos); en la 231, D4 (las reglas finales otra vez, 7 hallazgos) y D5 (autor del lanzador
+y del job de CI, revisado acá). En `src/`: 6 archivos, 614 líneas más y 25 menos (`SyncEngine.ts`, 504).
 
 Números del cierre (sesión 231): `npm run test:rules` 249 de 249; `NODE_ENV=development npm run validate` exit 0,
-754 suites, 9 550 de 9 550. **Nada se publicó**: ni reglas, ni datos, ni un build. La rama se mergeó a `main` al
+754 suites, 9 550 de 9 550 (medido en `71dee3b2`; en `4704cdd8`, el CI verde; repetido en `af27f046` en la 232).
+**Nada se publicó**: ni reglas, ni datos, ni un build. La rama se mergeó a `main` al
 cierre de la 231 (`4704cdd8`, con el OK de Victor y el CI verde).
 
 ## 5. Compuertas nuevas antes de publicar las reglas (H2, `detail/LANZAMIENTO.md`)
@@ -140,7 +144,7 @@ cierre de la 231 (`4704cdd8`, con el OK de Victor y el CI verde).
   Receta candidata, sin armar: un APK debug con `useEmulator` contra el emulador de Firestore de esta sesión.
 - `notAnonymous()` sigue escrita y sin usar: se activa después de medir el token tras `linkWithCredential` en un
   aparato (en el emulador de Auth con el SDK web ya dice `google.com`: Duet D1-10).
-- **La auditoría cuenta además** (Duet D3): relojes que no son sanos (`NaN`, infinitos, negativos, 1e14 o más; no
+- **La auditoría cuenta además** (Duet D3): relojes que no son sanos (`NaN`, infinitos, negativos, 1e14 o más) y los de 1e14 − 1 (`R9-946`; no
   bloquean, pero dicen qué escritor los produjo), registros de `conflicts` con una versión ANIDADA fuera de tope
   (`kept` y «acortar» no valen en lo anidado: ese registro no se puede volver a escribir, D3-9), y docs de
   `bookmarks` que alguna versión vieja todavía escriba.
@@ -154,9 +158,16 @@ cierre de la 231 (`4704cdd8`, con el OK de Victor y el CI verde).
   número que las reglas (200 000 caracteres; 200 colecciones) antes de publicarlas. Sin construir.
 - **Ningún build desde `main` antes de los arreglos de la 232.** `R9-939` (c) muerde con las reglas de HOY y lo
   trae el sello nuevo (como `R9-937`, que Victor aceptó); y el build que lleve el motor y los sellos es el piso del
-  día de publicar: tiene que llevar también los arreglos de `R9-936` y `R9-938` a `R9-944`.
-- **Un plan de vuelta atrás** (D3): si las reglas nuevas niegan en masa, se vuelven a publicar las vivas
-  (`firestore.rules`, las 9 líneas, que siguen en el repo y cuyo sha fija `__tests__/firestoreRules.test.ts`).
+  día de publicar: tiene que llevar también los arreglos de `R9-936`, `R9-938` a
+  `R9-944` y `R9-946`, y el de `R9-947` si se elige el arreglo en la app (Duet D6-2).
+- **El sello sobre un reloj que no es sano (`R9-946`)** y **qué se hace con un doc que ya estaba fuera de tope
+  (`R9-947`)**, con el resultado de la auditoría: el detalle, en §8 y en `BUGS.md`.
+- **App Check, al menos en monitoreo** (paso 5 de `detail/S169-tanda-v4.md` §4; el encabezado del borrador lo
+  pide antes de publicar; Duet D6-6): `R9-136`.
+- **Un plan de vuelta atrás** (D3): si las reglas nuevas niegan en masa, se vuelven a publicar las vivas de hoy
+  (las 9 líneas). **Ojo (Duet D6-1):** al publicar, el borrador pasa a `firestore.rules`; antes hay que copiar las
+  9 líneas a un archivo propio (p. ej. `firestore.rules.prev`, con su sha en `__tests__/firestoreRules.test.ts`) y
+  el plan publica ESE archivo.
   Lo decide y lo hace Victor; el motor trata una negación sin explicar como `R9-33` (8 intentos y aviso), así que
   lo negado en esa ventana se pierde con aviso.
 
@@ -191,27 +202,30 @@ dos carriles (P1, la negación; P2, los sellos) armaron cada secuencia en jest c
 **D3 (las reglas).** D3-1 y D3-2 ya estaban (`saneClock`); D3-3 y D3-6 también (`RULES_RUN_ID`). D3-4 y D3-10:
 texto corregido (§2 y el encabezado del borrador). D3-5: de sus 8 mutantes no equivalentes, 6 ya morían, M63 es
 equivalente (un string en `tags` da error en `join` y el error niega) y M04 seguía vivo: lo mata una fila nueva
-de `colecciones` (`35374d39`). D3-9, D3-11 y D3-14: diseño, con su compuerta (§5). D3-12: versión exacta. D3-7,
-D3-8 y D3-13 (el lanzador): los cerró Duet D5, junto al job de CI.
+de `colecciones` (`35374d39`). D3-9 y D3-14: diseño, con su compuerta (§5). D3-11: diseño (§6, `hasOnly`), sin compuerta; lo fija la fila «a
+new field does not» de `kept` (sobre 70 campos: la misma rama). D3-12: versión exacta. D3-8 y D3-13 (el lanzador):
+los arregló Duet D5, junto al job de CI; D3-7, en parte: SIGINT y SIGTERM en Linux; con SIGKILL el emulador queda
+vivo (la limpieza a mano, en RECETAS) y en Windows las señales están sin probar (Duet D6-16).
 
 **D2 (el motor y los sellos).** Todo pide un aparato con la hora adelantada, o el oyente caído.
 
-| D2  | Veredicto, corrido                                                                                                                                     | Con las reglas de hoy                                                              | Lo trae la 230             | Número y destino                     |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | -------------------------- | ------------------------------------ |
-| H1  | Cierto: la lectura puntual de una negada mueve el cursor; con el oyente caído, un doc del otro queda bajo el piso tras reiniciar, sin aviso            | No por esa puerta. El mismo salto por `resolveConflict` (keepMine) ya pasa en main | Sí (`readDenied`)          | `R9-941`, compuerta H2               |
-| H2  | Cierto (es revB H2): dos aparatos sellan «reloj + 1» sobre la misma copia adelantada y quedan distintos sin conflicto                                  | Sí                                                                                 | Sí (el sello)              | `R9-937`, ACEPTADO por Victor        |
-| H3  | El paso es cierto, el desenlace no: con el oyente vivo el take-back trae la copia. Con el oyente caído: borrado aquí, vivo en la nube, hasta reiniciar | No                                                                                 | Sí                         | `R9-942`, compuerta H2               |
-| H4  | Cierto: la lápida que `settleIntents` reconstruye lleva `intent.at`. (a) y (b) son anteriores; (c), sobre mi edición sellada «+1», es nueva            | Sí: el otro ignora el borrado                                                      | Solo (c)                   | `R9-939`, compuerta H2               |
-| H5  | Cierto el sello. Con LWW: 8 negadas contra la lápida PROPIA, aviso, y lo recreado se va                                                                | No si el otro escuchaba (la 230 lo mejora)                                         | Con LWW, sí en su forma    | `R9-936` (con revB H1), compuerta H2 |
-| H6  | Cierto: las lápidas en lote (`pushNotesFold`, el import de un respaldo) salen con el reloj de ahora                                                    | Sí, angosto                                                                        | No                         | `R9-940`, compuerta H2               |
-| H7  | Cierto el sello y la salida sin aviso; falso que se pierda al reiniciar con LWW (el conflicto vuelve con «mío» al día)                                 | Sí: pisa «lo suyo» en la nube con reloj menor                                      | El sello no; la salida, sí | `R9-943`, compuerta H2               |
-| B1  | Cierto como conducta, sin pérdida callada: una negada por otra causa y más vieja que una copia del otro sale sin aviso                                 | Solo si hay una negación                                                           | Sí                         | Sin número (`VISTOS-SIN-NUMERO.md`)  |
-| B2  | Cierto: `firestoreFn()` está fuera del `try` de `readDenied`; un rechazo sin manejar, y la lectura queda gastada                                       | En teoría                                                                          | Sí                         | `R9-944`, compuerta H2               |
-| B3  | **Falso**: el flush que `flushAgain` relanza arma su lote con `isDue`                                                                                  | —                                                                                  | —                          | —                                    |
-| B4  | Por lectura: la carrera lectura / escritura es anterior, y perderla da el «ahora» de antes                                                             | Igual que antes                                                                    | No                         | Sin número                           |
+| D2  | Veredicto, corrido                                                                                                                                                                                                                        | Con las reglas de hoy                                                                                                                                  | Lo trae la 230             | Número y destino                     |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- | ------------------------------------ |
+| H1  | Cierto: la lectura puntual de una negada mueve el cursor; con el oyente caído, un doc del otro queda bajo el piso tras reiniciar, sin aviso                                                                                               | No por esa puerta. El mismo salto por `resolveConflict` (keepMine) ya pasa en main                                                                     | Sí (`readDenied`)          | `R9-941`, compuerta H2               |
+| H2  | Cierto (es revB H2): dos aparatos sellan «reloj + 1» sobre la misma copia adelantada y quedan distintos sin conflicto                                                                                                                     | Sí                                                                                                                                                     | Sí (el sello)              | `R9-937`, ACEPTADO por Victor        |
+| H3  | El paso es cierto, el desenlace no: con el oyente vivo el take-back trae la copia. Con el oyente caído: borrado aquí, vivo en la nube, hasta reiniciar                                                                                    | No                                                                                                                                                     | Sí                         | `R9-942`, compuerta H2               |
+| H4  | Cierto: la lápida que `settleIntents` reconstruye lleva `intent.at`. (a) y (b) son anteriores; (c), sobre mi edición sellada «+1», es nueva                                                                                               | Sí: (a) y (c), el otro ignora el borrado ((c) inferido, sin fila propia); (b), se deshace aquí sin aviso (sonda «HUECO D2-H4 (b)», el orden del arnés) | Solo (c)                   | `R9-939`, compuerta H2               |
+| H5  | Cierto el sello. Con LWW: 8 negadas contra la lápida PROPIA, aviso, y lo recreado se va                                                                                                                                                   | No si el otro escuchaba (la 230 lo mejora)                                                                                                             | Con LWW, sí en su forma    | `R9-936` (con revB H1), compuerta H2 |
+| H6  | Cierto: las lápidas en lote (`pushNotesFold`, el import de un respaldo) salen con el reloj de ahora                                                                                                                                       | Sí, angosto                                                                                                                                            | No                         | `R9-940`, compuerta H2               |
+| H7  | Cierto el sello y la salida sin aviso; falso que se pierda al reiniciar con LWW (el conflicto vuelve con «mío» al día). Cierta la mitad keepTheirs: se va la edición que la tarjeta no mostraba (sonda «keepTheirs después»; VISTOS, 231) | Sí: pisa «lo suyo» en la nube con reloj menor                                                                                                          | El sello no; la salida, sí | `R9-943`, compuerta H2               |
+| B1  | Cierto como conducta, sin pérdida callada: una negada por otra causa y más vieja que una copia del otro sale sin aviso                                                                                                                    | Solo si hay una negación                                                                                                                               | Sí                         | Sin número (`VISTOS-SIN-NUMERO.md`)  |
+| B2  | Cierto: `firestoreFn()` está fuera del `try` de `readDenied`; un rechazo sin manejar, y la lectura queda gastada                                                                                                                          | En teoría                                                                                                                                              | Sí                         | `R9-944`, compuerta H2               |
+| B3  | **Falso**: el flush que `flushAgain` relanza arma su lote con `isDue`                                                                                                                                                                     | —                                                                                                                                                      | —                          | —                                    |
+| B4  | Por lectura: la carrera lectura / escritura es anterior, y perderla da el «ahora» de antes; con LWW, sin medir (D2: negada y explicada)                                                                                                   | Igual que antes                                                                                                                                        | No                         | Sin número                           |
 
 **Duet D4 (las reglas finales; volvió al cierre de la 231, ya mergeada la rama).** 82 mutantes en su emulador:
-sobreviven los equivalentes y M04, que acá ya muere (`35374d39`; revisó la suite de antes). Las dos ramas de
+sobreviven los equivalentes y M04, que acá ya muere desde `35374d39` (D4 no dice contra qué commit corrió;
+probablemente la suite de antes). Las dos ramas de
 «acortar» y `saneClock`, atacadas en secuencias: sin trinquete, y ningún `||` convierte un error en «permite».
 Nuevo: `R9-946` (D4-1, re-medido acá: `nextUpdatedAt` sobre un reloj de 1e14 − 1 o más da un reloj que
 `saneClock` niega) y `R9-947` (D4-2, D4-3 y D4-5: a un doc que ya estaba fuera de tope se le niega la lápida con

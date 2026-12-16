@@ -2985,10 +2985,11 @@ cursor - 5 min)`. Con el cursor avanzado (reintento de `R9-257`, marca `'1'`, un
     `detail/LANZAMIENTO.md`.
   - **Sesiones 230 y 231: arreglado en parte, en `main` desde el cierre de la 231 (`4704cdd8`, CI verde), sin
     publicar; la entrada sigue abierta.** Rama
-    `fix/s230-reglas-lww` (55 commits sobre `aba85103`, punta `5e3c9862`). Pieza (4): la LWW en las reglas del
+    `fix/s230-reglas-lww` (55 commits sobre `aba85103` hasta `5e3c9862` en la 230; mergeada a `main` en `4704cdd8`,
+    con la 231). Pieza (4): la LWW en las reglas del
     borrador (`>=`; con `R9-136`). Pieza (3): con la regla, un push ya entregado al SDK al caer la red se niega si
     llega después de una copia más nueva (medido con dos clientes en el emulador, F3). Pieza (2): el sello de una
-    edición sale de `nextUpdatedAt(prev)` = `max(ahora, reloj de la copia que reemplaza + 1)` (`6438e7a6`; carril S
+    edición sale de `nextUpdatedAt(prev)` = «reloj de la copia + 1» si es finito y no queda atrás de «ahora», si no «ahora» (`6438e7a6`; carril S
     en resaltados, favoritos, tarjetas y notas; la lápida y `resolveConflict` en el motor). El motor ante
     `permission-denied` (carril E, cinco piezas, `4abb9a4d` a `a8cd8533`): negada y ya explicada, el flush sigue;
     negada y esperando, la copia nueva del otro la saca sin aviso; sin explicación, una lectura puntual del doc; todo
@@ -20395,8 +20396,11 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   anuncio) y no el reloj de la fila que borra: con la fila +10 min, queda por debajo.** MEDIDO en jest (D2 lo leyó;
   el carril P2 lo corrió). (a) y (b), la fila adelantada es la copia del otro: anteriores a la 230. (c), sobre mi
   edición sellada «+1»: nueva, la trae el sello de la 230 (el control con el sello de antes no falla).
-  - **Con las reglas de hoy:** muerde; el otro aparato ignora el borrado.
-  - `__tests__/s231-d2-sondas-sellos.test.ts` («D2-H4» y «el OTRO aparato»). `src/lib/sync/SyncEngine.ts`
+  - **Con las reglas de hoy:** muerde; el otro aparato ignora el borrado (medido para (a), «el OTRO aparato»; para
+    (c), inferido). En (b) es peor (sonda «HUECO D2-H4 (b)», con las dos reglas, en el orden de ese arnés): la fila
+    ya estaba sin marca y la primera entrega del oyente repone la copia antes de que la lápida suba: el borrado se
+    deshace aquí, sin aviso. Con las reglas nuevas, (a) se niega y se pierde con aviso (Duet D6-3).
+  - `__tests__/s231-d2-sondas-sellos.test.ts` («D2-H4», «HUECO D2-H4 (b)» y «el OTRO aparato»). `src/lib/sync/SyncEngine.ts`
     (`settleIntents`).
   - **Arreglo candidato (sin escribir), una línea:** `settleIntents` con `nextUpdatedAt(intent.before, intent.at)`;
     con relojes sanos sigue dando `intent.at`.
@@ -20428,7 +20432,9 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
     por otra: `resolveConflict` (keepMine) mueve el cursor a «ahora» también con el oyente caído (filas «HERMANO»,
     corridas también con el `src/lib/sync` de `aba85103`). Ese hermano NO depende de las reglas ni de esta rama: es
     vecino de `R9-183` (el mismo `advanceCursor` de `resolveConflict`; aquel, con un lote cortado, está arreglado
-    desde `7c7a6ec`). El del oyente caído sigue, medido en la 231.
+    desde `7c7a6ec`). El del oyente caído sigue, medido en la 231. **El hermano no espera a H2** (Duet D6-22): va
+    con los arreglos del motor de la 233 aunque las reglas no se publiquen. P3: pide el oyente caído y un conflicto
+    o una negación en esa ventana.
   - `__tests__/s231-d2-sondas-negacion.test.ts` («D2-H1»). `src/lib/sync/SyncEngine.ts` (`readDenied`,
     `handleSnapshot`, `resolveConflict`).
   - **Arreglo candidato (sin escribir):** que la copia de `readDenied` no sume al cursor, y el `advanceCursor` de
@@ -20501,7 +20507,7 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   niega: cada edición y cada lápida de ese doc se negaría siempre.** MEDIDO con node sobre `timeUtils.ts` (5e14 →
   5e14 + 1; 99 999 999 999 999 → 1e14; `NaN`, infinitos y negativos dan «ahora», sanos). La regla no bloquea un doc
   con un reloj así (pasa cualquier escritura con reloj sano); es la APP la que nunca manda uno sano sobre esa copia.
-  - **Con las reglas de hoy:** no muerde (no hay `saneClock`). Pide un doc de la nube con un reloj de 1e14 o más:
+  - **Con las reglas de hoy:** no muerde (no hay `saneClock`). Pide un doc de la nube con un reloj de 1e14 − 1 o más:
     ningún escritor conocido lo produce (F1); lo cuenta la auditoría de producción.
   - `src/lib/sync/timeUtils.ts` (`nextUpdatedAt`); `firestore.rules.draft` (`saneClock`). Sin fila que lo fije.
   - **Arreglo candidato (sin escribir):** `prev + 1 < 1e14` en la condición de `nextUpdatedAt`. Sin medir: qué hace
@@ -20513,7 +20519,8 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
 - **`R9-947` (S231, Duet D4-2, D4-3 y D4-5 / las reglas nuevas, un doc que ya estaba fuera de tope — P3) — 🐛 a un
   doc que la nube ya tiene fuera de un tope, las reglas nuevas le dejan acortar y borrar con la misma copia, pero
   niegan: su lápida si la copia local es MÁS LARGA o del mismo largo con otro texto (el borrado no llega nunca),
-  corregirle una errata sin cambiar el largo, y agrandarlo.** MEDIDO por Duet D4 en su emulador (nota de 250 000:
+  corregirle una errata sin cambiar el largo, y agrandarlo; y (D4-5, B6) restaurar un respaldo como alta sobre un
+  doc borrado de verdad (D4 sugiere que la app lo detecte y avise; sin decidir).** MEDIDO por Duet D4 en su emulador (nota de 250 000:
   lápida con 250 010, o con otra de 250 000; 210 etiquetas: lápida con 211); aquí lo sostienen las filas `longer` y
   `other` de `rules-tests/kept.rules.test.ts` (la misma regla), sin fila propia para la lápida.
   - **Con las reglas de hoy:** no muerde. Pide un doc de la nube fuera de tope (una nota de más de 200 000
@@ -20733,7 +20740,8 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
     paso con el OK de Victor. Lista: `detail/LANZAMIENTO.md`.
   - **Sesiones 230 y 231: arreglado en parte, en `main` desde el cierre de la 231 (`4704cdd8`, CI verde), sin
     publicar; la entrada sigue abierta.** Rama
-    `fix/s230-reglas-lww` (55 commits sobre `aba85103`, punta `5e3c9862`). Entraron las reglas nuevas en
+    `fix/s230-reglas-lww` (55 commits sobre `aba85103` hasta `5e3c9862` en la 230; mergeada a `main` en `4704cdd8`,
+    con la 231). Entraron las reglas nuevas en
     `firestore.rules.draft` (`2d976f31`, `3654c684`, `ec7a3b2d`, `22ad41f0`, `edd3ab1e`): la LWW de `R9-126` en las
     cinco colecciones sincronizadas, reloj sano, topes que miran solo lo que la escritura cambia, acortar un texto o
     unas etiquetas ya fuera de tope, la lápida de un doc viejo de más de 64 campos. Y el arnés `npm run test:rules`

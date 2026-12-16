@@ -16,12 +16,12 @@
 //   frecuencia. Eso es de App Check.
 //
 // Cada tope es generoso a propósito: una escritura rechazada da permission-denied, la cola reintenta y
-// DESCARTA tras 8 intentos (R9-33): un tope corto pierde datos del usuario en silencio.
+// DESCARTA tras 8 intentos con un aviso de cambio perdido (R9-33): un tope corto pierde datos del usuario.
 // NO se usa keys().hasOnly(): pushOne escribe con {merge: true} para no borrar campos de una versión
 // MÁS NUEVA de la app (SyncEngine.ts pushOne); una lista cerrada de campos rompería esa promesa.
 // rules-tests/ ata la lista de colecciones a USER_DATA_COLLECTIONS (src/lib/sync/deleteAccountData.ts) y a lo
 // que la app escribe de verdad (payloadsReales): una colección nueva, o un payload real que estas reglas
-// nieguen, hacen caer una prueba. Ojo: `npm run test:rules` pide el emulador y NO corre en el CI.
+// nieguen, hacen caer una prueba. `npm run test:rules` pide el emulador; corre en el CI (job `rules`, desde la 231).
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {

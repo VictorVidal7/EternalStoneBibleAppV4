@@ -58,6 +58,16 @@ toda pérdida de datos y lo de camino común (P2 o más). Nada de esto bloquea e
   AsyncStorage y la configuración local; INFERIDO que un teléfono nuevo recibe la sesión de Firebase y el dueño del
   almacén local (agente de Zero Tap; se mide con `bmgr`).
 
+## De la sesión 232
+
+De Duet D6 (lector de los docs de cierre de la 231; informe en `_scratch/S232-duet/D6-vuelta/`). Lo cierto se
+corrigió en `detail/S230-reglas-lww.md`, `detail/LANZAMIENTO.md`, `BUGS.md` y el encabezado del borrador; queda:
+
+- Sync, para la 233 (es código de `src/lib/sync/`): la cabecera de `timeUtils.ts` dice que las notas guardan ISO y
+  que el mazo de memoria va sin `updatedAt`; `2d9400f6` lo cambió (D6-24).
+- Docs: los commits de la 230 citan `ee00eed0`, `b7ecdb0c`, `5bba73fc` y `4b0df7c3`, que existen como objetos pero
+  no en ninguna rama: son de una historia reescrita (D6-23).
+
 ## De la sesión 231
 
 De Duet D4 (las reglas finales; medido en su emulador):
