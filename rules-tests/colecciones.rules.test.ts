@@ -8,12 +8,14 @@
  * USER_DATA_COLLECTIONS without a row here makes the first test fall: its
  * rules have to be decided, not inherited.
  */
+import * as fs from 'fs';
+import * as path from 'path';
 import {
   type RulesTestEnvironment,
   assertFails,
   assertSucceeds,
 } from '@firebase/rules-unit-testing';
-import {NEW_RULES, rulesEnv, seed} from './harness';
+import {NEW_RULES, ROOT, rulesEnv, seed} from './harness';
 
 // deleteAccountData.ts imports the native Firestore and the logger: neither
 // is used to read the list.
@@ -69,6 +71,21 @@ afterAll(async () => {
 
 it('every collection of USER_DATA_COLLECTIONS has its row, and no row is left over', () => {
   expect(Object.keys(ROWS).sort()).toEqual([...USER_DATA_COLLECTIONS].sort());
+});
+
+// Each test below asks about a collection by NAME: one more name in a list
+// of the ruleset (a collection opened by mistake) is asked by none of them
+// (Duet D3, mutant M04: only the regular expressions of
+// `__tests__/firestoreRules.test.ts` saw it). This reads the lists of the
+// ruleset under test, the same file the emulator loaded.
+it('the ruleset lists exactly the collections of USER_DATA_COLLECTIONS, and no other', () => {
+  const text = fs.readFileSync(path.join(ROOT, NEW_RULES), 'utf8');
+  const lists = Array.from(text.matchAll(/\bc in \[([^\]]*)\]/g), m => m[1]);
+  expect(lists).toHaveLength(2);
+  const listed = lists.flatMap(l =>
+    Array.from(l.matchAll(/'([^']+)'/g), m => m[1]),
+  );
+  expect([...listed].sort()).toEqual([...USER_DATA_COLLECTIONS].sort());
 });
 
 /** A doc inside every cap, with a clock: what an entity looks like. */
