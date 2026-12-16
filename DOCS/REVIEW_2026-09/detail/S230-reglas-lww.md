@@ -41,28 +41,36 @@ ni un build. Principal Fable 5.2; diseño de sync por delegación de Victor (CON
 - **Todos los sellos de una edición eran `Date.now()` a secas** (F1): ninguno leía el reloj de la copia que
   reemplazaba.
 
-## 2. El diseño de las reglas (`firestore.rules.draft`, `2d976f31`)
+## 2. El diseño de las reglas (`firestore.rules.draft`, `2d976f31`; cambios de `3654c684`, `ec7a3b2d` y `22ad41f0`)
 
-| Decisión                                                          | Porqué                                                                                                                                                                                                    |
-| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| LWW en `create` y `update` de las cinco colecciones sincronizadas | Es la pieza (4): la nube deja de aceptar lo que llega último. Con ella se cierra la (3): un push ya entregado al SDK cuando cae la red no lo puede frenar el motor, la regla sí                           |
-| `>=`, no `>`                                                      | El reintento de un push cuyo ack se perdió lleva el mismo reloj: con `>` se negaría y terminaría como «cambio perdido»                                                                                    |
-| Toda escritura trae `updatedAt` numérico                          | Sin eso, un request sin reloj (o con `null`, o un string) pasaba sobre un doc con reloj y lo dejaba sin él; después pasaba la vieja (cuatro salidas medidas por F3)                                       |
-| Un doc de la nube sin reloj numérico no bloquea                   | No se encontró escritor que lo produzca (F1), pero la nube real no se miró: la guarda evita que un doc viejo quede sin poder actualizarse                                                                 |
-| Sin tope contra `request.time`                                    | Un aparato con el reloj adelantado más que el margen perdería **todas** sus subidas (8 intentos y descarte). El orden lo arregla el cliente al editar (§3)                                                |
-| `memoryStats` y `conflicts` fuera de la LWW                       | El resumen es un `set()` total que se recalcula (bajo LWW quedaría congelado tras un reloj futuro); un registro de conflicto no lleva `updatedAt`                                                         |
-| Sin `get()`/`exists()`                                            | Se facturan por escritura, también cuando la regla niega                                                                                                                                                  |
-| Un tope mira solo lo que la escritura cambia (`kept`)             | Con `{merge: true}` la regla ve el doc ya fusionado: un doc que superó un tope antes de estas reglas no admitía ni su lápida, y el borrado no llegaba nunca a los otros aparatos (O2 y Duet D1-4, medido) |
-| `tags`: 40 000 caracteres entre todas, además de 200              | La cantidad sola dejaba 200 de 5 000                                                                                                                                                                      |
-| `conflicts`: lo anidado pasa por los topes de una entidad         | Era la colección con menos control (Duet D1-2)                                                                                                                                                            |
-| Sin `keys().hasOnly()` (decisión de la 169, no se reabre)         | `pushOne` escribe con `{merge: true}` para no borrar campos de una versión más nueva. Ver §6: Duet opina que es compatible si las reglas se publican antes que la app                                     |
-| `reviewEvents` sigue admitiendo escrituras                        | La app ya no las hace, pero cerrarla no quita superficie (quedan cuatro colecciones) y una entrada vieja en cola se perdería                                                                              |
+| Decisión                                                          | Porqué                                                                                                                                                                                                                                                                                            |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LWW en `create` y `update` de las cinco colecciones sincronizadas | Es la pieza (4): la nube deja de aceptar lo que llega último. Con ella se cierra la (3): un push ya entregado al SDK cuando cae la red no lo puede frenar el motor, la regla sí                                                                                                                   |
+| `>=`, no `>`                                                      | El reintento de un push cuyo ack se perdió lleva el mismo reloj: con `>` se negaría y terminaría como «cambio perdido»                                                                                                                                                                            |
+| Todo doc que QUEDA tiene un `updatedAt` sano                      | Sin eso, un request con `null` o un string pasaba sobre un doc con reloj y lo dejaba sin él; después pasaba la vieja (cuatro salidas medidas por F3). La regla ve el doc ya fusionado: un merge que no manda reloj hereda el de la nube y pasa (Duet D3-4; la app sube siempre el payload entero) |
+| Reloj sano (`saneClock`, `ec7a3b2d`): número, de 0 a 1e14         | `NaN`, `Infinity` y 1e308 son `number`: con `NaN` en la nube ninguna escritura volvía a pasar, ni la lápida (revA y Duet D3-1 y D3-2, medido). 1e14 (año 5138) y no «antes de 2100»: ningún tope que un reloj de aparato adelantado pueda cruzar. Un reloj de la nube que no es sano no bloquea   |
+| Un doc de la nube sin reloj numérico no bloquea                   | No se encontró escritor que lo produzca (F1), pero la nube real no se miró: la guarda evita que un doc viejo quede sin poder actualizarse                                                                                                                                                         |
+| Sin tope contra `request.time`                                    | Un aparato con el reloj adelantado más que el margen perdería **todas** sus subidas (8 intentos y descarte). El orden lo arregla el cliente al editar (§3)                                                                                                                                        |
+| `memoryStats` y `conflicts` fuera de la LWW                       | El resumen es un `set()` total que se recalcula (bajo LWW quedaría congelado tras un reloj futuro); un registro de conflicto no lleva `updatedAt`                                                                                                                                                 |
+| Sin `get()`/`exists()`                                            | Se facturan por escritura, también cuando la regla niega                                                                                                                                                                                                                                          |
+| Un tope mira solo lo que la escritura cambia (`kept`)             | Con `{merge: true}` la regla ve el doc ya fusionado: un doc que superó un tope antes de estas reglas no admitía ni su lápida, y el borrado no llegaba nunca a los otros aparatos (O2 y Duet D1-4, medido)                                                                                         |
+| Un texto o unas etiquetas ya fuera de tope se pueden ACORTAR      | Una nota de 250 000 caracteres de la nube no admitía bajar a 240 000, ni su lápida con la copia local ya acortada (revA H4, `ec7a3b2d`). En `tags` (sesión 231, `22ad41f0`): ni la cantidad ni los caracteres suben, y al menos uno baja. Solo en el primer nivel                                 |
+| La cuenta de 64 campos admite la lápida de un doc viejo más ancho | `d.size() <= resource.data.size()` contaba las claves que la lápida AGREGA: un doc de más de 64 campos sin `deleted` / `deletedAt` no admitía su lápida. Pasa también lo que solo agrega `updatedAt`, `deleted` y `deletedAt` (`addedKeys().hasOnly`, carril R, `3654c684`)                       |
+| `tags`: 40 000 caracteres entre todas, además de 200              | La cantidad sola dejaba 200 de 5 000                                                                                                                                                                                                                                                              |
+| `conflicts`: lo anidado pasa por los topes de una entidad         | Era la colección con menos control (Duet D1-2)                                                                                                                                                                                                                                                    |
+| Sin `keys().hasOnly()` (decisión de la 169, no se reabre)         | `pushOne` escribe con `{merge: true}` para no borrar campos de una versión más nueva. Ver §6: Duet opina que es compatible si las reglas se publican antes que la app                                                                                                                             |
+| `reviewEvents` sigue admitiendo escrituras                        | La app ya no las hace, pero cerrarla no quita superficie (quedan cuatro colecciones) y una entrada vieja en cola se perdería                                                                                                                                                                      |
 
 **Lo que estas reglas no cierran, dicho sin adornos.** Sin lista cerrada de campos, un campo no listado, un mapa o
 una lista anidados llevan un doc a ~1 MiB: unas 1 000 escrituras siguen llenando el GiB (medido tres veces: O1, O2,
 Duet D1-1). Tampoco la frecuencia (20 000 escrituras válidas y chicas), ni leer docs que no existen en una
 colección listada (la app lo hace). **Eso lo cierra App Check**, que no entra en esta sesión. El valor de las reglas
 es la lista de colecciones, el nivel único, los campos conocidos y la LWW.
+
+**Lo que la LWW no cierra** (Duet D3-4 y D3-10, medido; sin `get()` no se cierra, y está dicho en el encabezado del
+borrador): `delete()` y volver a crear con un reloj viejo, en dos peticiones (un lote y una transacción sí se
+niegan), y un merge o un `update()` que no manda reloj. Un doc de 64 campos no admite un campo nuevo de una
+versión más nueva de la app (D3-11): es el costo de no tener lista cerrada.
 
 ## 3. El diseño del motor y de los sellos
 
@@ -99,9 +107,25 @@ consecuencia de entonces (divergencia callada); con la regla pasaba a ser pérdi
    lectura puntual del doc, una vez por payload negado, con plazo. Si no hay nada más nuevo, `R9-33` (es otra causa:
    tope, colección, token). Cuesta una lectura por negación sin explicar; sin ella esas filas no tienen salida.
 
-## 4. Lo que entró
+## 4. Lo que entró (rama `fix/s230-reglas-lww`, 54 commits sobre `aba85103` al cierre de la 231)
 
-(Se completa al cierre: commits por carril, pruebas y revert por pieza.)
+| Pieza                        | Commits                                                                            | Qué                                                                                                                                                                                    |
+| ---------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| El arnés                     | `f3d036e0`, `b35fa82d`, `6979c32d`, `bdb66613`, `ceb91f72`, `e3571044`             | `npm run test:rules`, el emulador oculto, `RULES_DRAFT_MUTANT`; `firebase-tools` con versión exacta (`b0c41b20`, sesión 231)                                                           |
+| La medición (ola 1)          | O2 `f85d7cdf`, `249a64f1`; O1 `6c924347`; F3 `9318468c`, `03c55f09`                | Operaciones y matriz de abuso, los payloads reales contra los topes, la LWW con dos clientes en el emulador                                                                            |
+| Las reglas                   | `2d976f31`, `3654c684`, `ec7a3b2d`, `22ad41f0`, `edd3ab1e`                         | El borrador (§2). Sin publicar                                                                                                                                                         |
+| Las pruebas de las reglas    | carril R `57aa84d6` a `96fbce55`; R2 `6d0359b5`; sesión 231 `22ad41f0`, `35374d39` | 9 suites, **249 de 249** en el emulador. Mutación: R2, 125 mutantes y 8 vivos, todos equivalentes; la rama de `tagsOk`, 14 y 4 equivalentes; los 8 de Duet D3, 7 mueren y M63 equivale |
+| Los sellos (carril S)        | `6438e7a6`, `57df29cc`, `b952df50`, `2d9400f6`, `769085a2` a `298aaf6b`            | `nextUpdatedAt` en resaltados, favoritos, tarjetas y notas                                                                                                                             |
+| El motor (carril E)          | `4abb9a4d` a `a8cd8533`                                                            | La negación en cinco piezas (§3), el sello de la lápida (`newestClockOf`) y de `resolveConflict` (`stampOver`)                                                                         |
+| Las pruebas del motor        | E2 `fa91d945` a `17af122e`; revB `36592149`                                        | 39 pruebas más; toda mutación no equivalente de la lista del carril V cae por aserción. Las sondas del revisor B, como pruebas                                                         |
+| Las sondas de Duet D2 (S231) | P1 `7827f779`; P2 `71dee3b2`                                                       | 24 y 33 filas que fijan como HUECO lo que D2 leyó y resultó cierto (§8). Sin tocar `src/`                                                                                              |
+
+Revisores: dos Fable independientes (revA, las reglas; revB, el motor y los sellos): «no bloquea». Duet: D1 (el
+borrador y el arnés, 13 hallazgos), D2 (segunda lectura del motor; no cuenta como revisor de sync) y D3 (las
+reglas finales, 14 hallazgos). En `src/`: 6 archivos, 614 líneas más y 25 menos (`SyncEngine.ts`, 504).
+
+Números del cierre (sesión 231): `npm run test:rules` 249 de 249; `NODE_ENV=development npm run validate`, ver
+CONTINUAR §4. **Nada se publicó**: ni reglas, ni datos, ni un build.
 
 ## 5. Compuertas nuevas antes de publicar las reglas (H2, `detail/LANZAMIENTO.md`)
 
@@ -114,15 +138,33 @@ consecuencia de entonces (divergencia callada); con la regla pasaba a ser pérdi
   Receta candidata, sin armar: un APK debug con `useEmulator` contra el emulador de Firestore de esta sesión.
 - `notAnonymous()` sigue escrita y sin usar: se activa después de medir el token tras `linkWithCredential` en un
   aparato (en el emulador de Auth con el SDK web ya dice `google.com`: Duet D1-10).
+- **La auditoría cuenta además** (Duet D3): relojes que no son sanos (`NaN`, infinitos, negativos, 1e14 o más; no
+  bloquean, pero dicen qué escritor los produjo), registros de `conflicts` con una versión ANIDADA fuera de tope
+  (`kept` y «acortar» no valen en lo anidado: ese registro no se puede volver a escribir, D3-9), y docs de
+  `bookmarks` que alguna versión vieja todavía escriba.
+- **El piso de build es posterior a la versión que dejó de escribir `bookmarks`** (D3-14): las reglas nuevas solo
+  la dejan leer y borrar.
+- **El canario de `size()`**: en el emulador `size()` de un string cuenta unidades UTF-16, como `.length` en JS;
+  en producción está sin medir (§7). Antes de confiar en los topes, una escritura de prueba con caracteres fuera
+  del plano básico a un carácter del tope, en un proyecto que no sea el de producción o con una cuenta de prueba.
+- **El tope de `note` y de `tags` en la interfaz** (decisión de Victor, sesión 231): la interfaz corta en el mismo
+  número que las reglas (200 000 caracteres; 200 colecciones) antes de publicarlas. Sin construir.
+- **Un plan de vuelta atrás** (D3): si las reglas nuevas niegan en masa, se vuelven a publicar las vivas
+  (`firestore.rules`, las 9 líneas, que siguen en el repo y cuyo sha fija `__tests__/firestoreRules.test.ts`).
+  Lo decide y lo hace Victor; el motor trata una negación sin explicar como `R9-33` (8 intentos y aviso), así que
+  lo negado en esa ventana se pierde con aviso.
 
-## 6. Para Victor (no bloquean la sesión)
+## 6. Decidido por Victor en la sesión 231 (AskUserQuestion, 2026-12-15)
 
-- **`note` y `tags` no tienen tope en la interfaz.** Una nota de más de 200 000 caracteres o un favorito en más de
-  200 colecciones se negarían con las reglas nuevas (hoy el límite real es el MiB de Firestore). Opciones: un
-  `maxLength` en la interfaz, o subir el tope de las reglas.
-- **`hasOnly` (opinión de Duet D1-1).** Una lista cerrada de campos sería lo único que acota de verdad el tamaño, y
-  es compatible con `{merge: true}` si las reglas se publican **antes** que la versión de la app que agrega un
-  campo. El costo es de proceso: un despliegue de reglas por cada campo nuevo, y olvidarlo es pérdida de datos.
+- **`note` y `tags` sin tope en la interfaz: «Tope en la interfaz».** Una nota de más de 200 000 caracteres o un
+  favorito en más de 200 colecciones se negarían con las reglas nuevas (hoy el límite real es el MiB de
+  Firestore). Queda de compuerta (§5), sin construir.
+- **Un job de CI para `npm run test:rules`: «Sí, en cada push».** Corre siempre porque `payloadsReales` importa
+  código de la app. Lo escribe Duet (D5) y se revisa acá.
+- **`hasOnly` (opinión de Duet D1-1): «No se reabre».** Una lista cerrada de campos sería lo único que acota de
+  verdad el tamaño, y es compatible con `{merge: true}` si las reglas se publican **antes** que la versión de la
+  app que agrega un campo. El costo es de proceso: un despliegue de reglas por cada campo nuevo, y olvidarlo es
+  pérdida de datos. El tamaño lo cierra App Check.
 - **`R9-530`** («Eliminar cuenta» con dos aparatos) sigue para el día de publicar: las reglas de esta sesión no
   llevan marca de borrado.
 
@@ -131,4 +173,46 @@ consecuencia de entonces (divergencia callada); con la regla pasaba a ser pérdi
 - Nada en un aparato ni en la nube real: el orden rechazo / take-back nativo, el `get` del servidor con plazo en
   RNFB, la negación sobre docs reales.
 - Si una escritura negada cuenta contra la cuota.
-- `size()` de un string en producción (en el emulador cuenta unidades UTF-16).
+- `size()` de un string en producción (en el emulador cuenta unidades UTF-16): el canario del §5.
+- El job de CI de `npm run test:rules`: no se puede ver correr hasta el primer push de la rama.
+
+## 8. Sesión 231: el triaje de Duet D2 y D3, corrido
+
+Los informes están en `_scratch/S230-duet/D2-vuelta/` y `D3-vuelta/`. Nada de D2 se dio por cierto por lectura:
+dos carriles (P1, la negación; P2, los sellos) armaron cada secuencia en jest contra `6d0359b5`.
+
+**D3 (las reglas).** D3-1 y D3-2 ya estaban (`saneClock`); D3-3 y D3-6 también (`RULES_RUN_ID`). D3-4 y D3-10:
+texto corregido (§2 y el encabezado del borrador). D3-5: de sus 8 mutantes no equivalentes, 6 ya morían, M63 es
+equivalente (un string en `tags` da error en `join` y el error niega) y M04 seguía vivo: lo mata una fila nueva
+de `colecciones` (`35374d39`). D3-9, D3-11 y D3-14: diseño, con su compuerta (§5). D3-12: versión exacta. D3-7,
+D3-8 y D3-13 (el lanzador) van con Duet D5, junto al job de CI.
+
+**D2 (el motor y los sellos).** Todo pide un aparato con la hora adelantada, o el oyente caído.
+
+| D2  | Veredicto, corrido                                                                                                                                     | Con las reglas de hoy                                                              | Lo trae la 230             | Número y destino                     |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | -------------------------- | ------------------------------------ |
+| H1  | Cierto: la lectura puntual de una negada mueve el cursor; con el oyente caído, un doc del otro queda bajo el piso tras reiniciar, sin aviso            | No por esa puerta. El mismo salto por `resolveConflict` (keepMine) ya pasa en main | Sí (`readDenied`)          | `R9-941`, compuerta H2               |
+| H2  | Cierto (es revB H2): dos aparatos sellan «reloj + 1» sobre la misma copia adelantada y quedan distintos sin conflicto                                  | Sí                                                                                 | Sí (el sello)              | `R9-937`, ACEPTADO por Victor        |
+| H3  | El paso es cierto, el desenlace no: con el oyente vivo el take-back trae la copia. Con el oyente caído: borrado aquí, vivo en la nube, hasta reiniciar | No                                                                                 | Sí                         | `R9-942`, compuerta H2               |
+| H4  | Cierto: la lápida que `settleIntents` reconstruye lleva `intent.at`. (a) y (b) son anteriores; (c), sobre mi edición sellada «+1», es nueva            | Sí: el otro ignora el borrado                                                      | Solo (c)                   | `R9-939`, compuerta H2               |
+| H5  | Cierto el sello. Con LWW: 8 negadas contra la lápida PROPIA, aviso, y lo recreado se va                                                                | No si el otro escuchaba (la 230 lo mejora)                                         | Con LWW, sí en su forma    | `R9-936` (con revB H1), compuerta H2 |
+| H6  | Cierto: las lápidas en lote (`pushNotesFold`, el import de un respaldo) salen con el reloj de ahora                                                    | Sí, angosto                                                                        | No                         | `R9-940`, compuerta H2               |
+| H7  | Cierto el sello y la salida sin aviso; falso que se pierda al reiniciar con LWW (el conflicto vuelve con «mío» al día)                                 | Sí: pisa «lo suyo» en la nube con reloj menor                                      | El sello no; la salida, sí | `R9-943`, compuerta H2               |
+| B1  | Cierto como conducta, sin pérdida callada: una negada por otra causa y más vieja que una copia del otro sale sin aviso                                 | Solo si hay una negación                                                           | Sí                         | Sin número (`VISTOS-SIN-NUMERO.md`)  |
+| B2  | Cierto: `firestoreFn()` está fuera del `try` de `readDenied`; un rechazo sin manejar, y la lectura queda gastada                                       | En teoría                                                                          | Sí                         | `R9-944`, compuerta H2               |
+| B3  | **Falso**: el flush que `flushAgain` relanza arma su lote con `isDue`                                                                                  | —                                                                                  | —                          | —                                    |
+| B4  | Por lectura: la carrera lectura / escritura es anterior, y perderla da el «ahora» de antes                                                             | Igual que antes                                                                    | No                         | Sin número                           |
+
+**Decisiones de Victor (AskUserQuestion, 2026-12-15).** Recrear tras una lápida adelantada, ajena o propia
+(`R9-936`): compuerta antes de publicar las reglas. El empate del «+1» (`R9-937`): aceptado. La familia del sello
+de la lápida (`R9-938`, el defecto de E2 de las filas 9b y 9c; `R9-939`; `R9-940`): compuerta, los tres. Decidido
+por el principal, por la delegación del diseño técnico de sync (CONTINUAR §7) y del lado conservador: `R9-941` a
+`R9-944` son compuerta también. **El motor no se tocó en la 231**: cualquier cambio invalida las dos revisiones
+Fable y la mutación de cierre de E2; los arreglos van juntos a una sesión propia de sync, con revisores.
+
+Arreglos candidatos, de los carriles (sin escribir): `R9-939`, `settleIntents` con
+`nextUpdatedAt(intent.before, intent.at)`; `R9-940`, `queueWrites` y `queueRestored` con
+`nextUpdatedAt(newestClockOf(...))`; `R9-936` y `R9-943`, sellar el alta sin fila y la edición con conflicto
+pendiente sobre `newestClockOf`; `R9-941`, que la copia de `readDenied` no sume al cursor (y el `advanceCursor`
+de `resolveConflict` con el oyente caído); `R9-942`, `settleDenied` después del corte `R9-738`; `R9-944`, el
+`firestoreFn()` dentro del `try`.
