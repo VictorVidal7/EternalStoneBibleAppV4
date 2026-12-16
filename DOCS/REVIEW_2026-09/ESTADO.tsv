@@ -934,3 +934,13 @@ R9-932	P3	el orquestador al revisar R9-928 / lector, el chip de la palabra origi
 R9-933	P3	S220 d2, numerado en la S221 / subrayados, una copia canónica vieja antes de migrar	aceptado	ad782e24	marca de su entrada: «✅ ACEPTADO en la sesión 221 — Decidido por Victor (AskUserQuestion, «Solo yo y testers», 2026-12-10): solo pasa con subrayados anteriores al Sprint 58»
 R9-934	P3	autor d1 y revisor revA / subrayados, una fila «Génesis» que la migración ya no renombra	aceptado	ad782e24	marca de su entrada: «✅ ACEPTADO en la sesión 221 — Decidido por Victor (AskUserQuestion, «Solo yo y testers», 2026-12-10): solo pasa con subrayados anteriores al Sprint 58»
 R9-935	P3	el principal en el recorrido del AVD / notificaciones, el ícono chico	arreglado	2d03a128	marca de su entrada: «✅ ARREGLADO en la sesión 226 (`2d03a128`, rama `fix/s226-keep`; Victor eligió «Silueta» en la 226): `assets/notification-icon.png`, las letras «ES» de»
+R9-936	P3	revB H1 y Duet D2-H5 / sync, recrear tras una lápida adelantada	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-937	P3	revB H2 y Duet D2-H2 / sync, el empate del «+1»	aceptado	sesión 231	marca de su entrada: «✅ ACEPTADO en la sesión 231 — Decidido por Victor (AskUserQuestion, 2026-12-15): pide tres aparatos y un reloj adelantado; queda fijado por la prueba.»
+R9-938	P3	carril E2 / sync, el sello de una lápida con una intención vieja	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-939	P3	Duet D2-H4 / sync, la lápida que settleIntents reconstruye	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-940	P3	Duet D2-H6 / sync, las lápidas en lote	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-941	P3	Duet D2-H1 / sync, la lectura de una negada mueve el cursor	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-942	P3	Duet D2-H3 / sync, settleDenied antes del corte de R9-738	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-943	P3	Duet D2-H7 / sync, editar con un conflicto pendiente	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-944	P3	Duet D2-B2 / sync, firestoreFn() fuera del try de readDenied	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-945	P3	las reglas nuevas / notas y colecciones, sin tope en la interfaz	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)

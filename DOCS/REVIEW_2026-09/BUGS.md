@@ -2983,6 +2983,19 @@ cursor - 5 min)`. Con el cursor avanzado (reintento de `R9-257`, marca `'1'`, un
     de `R9-136`; la pieza (2) (el reloj del otro aparato adelantado más de 30 s) se acepta como hueco, con esta línea.
     Antes de publicar un build con la reconexión: la compuerta E1 a E8 (`RECETAS.md`, «Publicar»). Lista:
     `detail/LANZAMIENTO.md`.
+  - **Sesiones 230 y 231: arreglado en parte en una rama, sin mergear ni publicar; la entrada sigue abierta.** Rama
+    `fix/s230-reglas-lww` (55 commits sobre `aba85103`, punta `5e3c9862`). Pieza (4): la LWW en las reglas del
+    borrador (`>=`; con `R9-136`). Pieza (3): con la regla, un push ya entregado al SDK al caer la red se niega si
+    llega después de una copia más nueva (medido con dos clientes en el emulador, F3). Pieza (2): el sello de una
+    edición sale de `nextUpdatedAt(prev)` = `max(ahora, reloj de la copia que reemplaza + 1)` (`6438e7a6`; carril S
+    en resaltados, favoritos, tarjetas y notas; la lápida y `resolveConflict` en el motor). El motor ante
+    `permission-denied` (carril E, cinco piezas, `4abb9a4d` a `a8cd8533`): negada y ya explicada, el flush sigue;
+    negada y esperando, la copia nueva del otro la saca sin aviso; sin explicación, una lectura puntual del doc; todo
+    otro error, `R9-33` como hoy. Revisores: revB (Fable), «no bloquea»; Duet D2 (segunda lectura, no cuenta como
+    revisor de sync). Triaje de D2 en la 231, cada secuencia en jest (`__tests__/s231-d2-sondas-negacion.test.ts`,
+    `s231-d2-sondas-sellos.test.ts`): nuevos `R9-936` a `R9-944`. **El motor no se tocó en la 231**: los arreglos
+    van juntos a una sesión de sync con revisores. Compuertas antes de publicar las reglas: `detail/LANZAMIENTO.md`
+    (H2). Detalle: `detail/S230-reglas-lww.md`.
 
 - **`R9-127` (S21, `SyncEngine` / auth) — 🐛 el `skipNextBulkPush` que arma `deleteAccount` anula
   un «Sí, migrar» de la cuenta SIGUIENTE, para siempre.** CONFIRMADO con sonda.
@@ -4764,6 +4777,10 @@ colección, id)` (`:1787`), no aplicar la respuesta a ese doc, y mantener la ló
     con el doc, que vigila el defecto de la hipótesis literal; y la misma versión re-subida y borrada
     de verdad). Piezas: 2 / 2 / 1 / 1. **Sigue dependiendo del orden «rechazo antes que reversión»**,
     no medido en RNFB (`R9-177`). `stop()` no vacía la espera: queda dicho en el comentario.
+  - **Sesión 230 (carril O3, leído en la fuente del SDK de Android): los disparadores de arriba no incluyen la
+    cuota.** El SDK reintenta sin avisar la cuota agotada, la falta de red y el token vencido: el `set` queda
+    pendiente. Un `set` solo falla de forma definitiva con `permission-denied`, `invalid-argument`,
+    `failed-precondition` y `not-found`. `detail/S230-reglas-lww.md` §1.
 
 - **`R9-183` (S28, `SyncEngine` / cursor — P3) — 🐛 resolver OTRO conflicto mientras un lote espera
   su lectura mueve el cursor en el acto: si el lote se corta, lo que le faltaba no vuelve.** MEDIDO
@@ -5235,6 +5252,11 @@ respaldo viejo`, sin nada que mostrar.
   - **➡️ LANZAMIENTO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «De acuerdo (Recommended)»,
     2026-12-10): hoy no puede pasar (las reglas solo miran el uid); se vuelve a mirar antes de publicar reglas con
     validación (`firestore.rules.draft`). Lista: `detail/LANZAMIENTO.md`.
+  - **Sesión 230: re-medido (carril F2) con la regla LWW emulada en jest y el motor de la rama
+    `fix/s230-reglas-lww`.** Negada porque el otro editó después: el doc vuelve con la copia nueva y la lápida sale
+    de la cola, sin aviso (fila h1; con el take-back antes que el rechazo, h2). Negada por otra causa: no reaparece
+    mientras la lápida espera; reaparece UNA vez, al rendirse (8 intentos, el aviso de `R9-33`; filas h4).
+    `__tests__/s230-r9-126-negacion.test.ts`, «R9-203 (S230)». Sigue abierta hasta publicar las reglas.
 
 - **`R9-204` (S31, `SyncEngine` / conflictos — P3) — 🐛 tras reiniciar, un conflicto resuelto con
   keepMine vuelve como fantasma mientras su subida no llegó; `R9-183` lo extiende a cualquier
@@ -6286,6 +6308,10 @@ pending.remoteVersion.updatedAt`.
   - **Triaje 194: absorbe `R9-201`.** Si la reversión llega ANTES que el rechazo, la llave de `R9-182` queda armada y se traga un borrado de verdad posterior; el comentario de `droppedAwaitingRevert` («only a take-back cut short by `stop()` leaves a key armed») es falso. Se mide con el orden rechazo/reversión de esta entrada. Detalle: `detail/S194-triaje-p3.md`.
   - **📱 EN VIVO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «De acuerdo (Recommended)», 2026-12-10):
     medir en nativo el orden entre el ack del `set` y la copia del otro (`detail/PENDIENTES-EN-VIVO.md`).
+  - **Sesión 230: una receta candidata, sin armar.** Un APK debug con `useEmulator` contra el emulador de Firestore
+    de `npm run test:rules`: con las reglas nuevas el orden rechazo / take-back se puede provocar por primera vez
+    (compuerta H2 de `detail/LANZAMIENTO.md`). Leído en la fuente del SDK y medido en el SDK web (20 de 20): primero
+    el rechazo. `detail/S230-reglas-lww.md` §1 y §5.
 
 - **`R9-241` (S40, pruebas / contrato de `firestore.ts` — P3) — 🐛 el veredicto de la llegada
   (`ownArrived`, `R9-220`/`R9-222`) depende de que `change.doc.data()` devuelva el MISMO objeto en el
@@ -14044,6 +14070,7 @@ shared?d=…`): «John 3:16 “Porque de tal manera amó Dios…”»; el mismo 
   - **➡️ LANZAMIENTO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «De acuerdo (Recommended)»,
     2026-12-10): se decide el día que se publiquen las reglas de `R9-136` (marca de borrado, limpieza del servidor o
     cambiar el texto del diálogo). Lista: `detail/LANZAMIENTO.md`.
+  - **Sesión 231:** sigue para el día de publicar; las reglas de la 230 no llevan marca de borrado.
 
 - **`R9-531` (S134, `A43` / Mi lectura, la semana y el ánimo — P3) — 🐛 la tarjeta «Mi semana en la Palabra» que se
   comparte dice «1 versículos oídos» y pone los números sin separador de miles; la tendencia emocional dice «+1
@@ -20313,6 +20340,156 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
     `_scratch/S226-icono/`). `__tests__/s226-notification-icon.test.ts` decodifica el PNG: canal alfa, mayormente
     transparente, blanco donde se dibuja, y no es el ícono de la app; 2 de 2 caen con el ícono viejo. En el AVD
     (build3, día siguiente): «Hebreos 13:5» con la «ES» sobre el círculo.
+
+- **`R9-936` (S231, revB H1 y Duet D2-H5 / sync, recrear tras una lápida adelantada — P3) — 🐛 con la regla LWW,
+  volver a crear un doc de clave natural (resaltar otra vez el versículo) sobre una lápida con el reloj adelantado
+  sale con el reloj de ahora, se niega, y lo recreado se va.** MEDIDO en jest (regla LWW emulada). Al crear no hay
+  fila de la que leer el reloj (`nextUpdatedAt(null)` = ahora).
+  - **Lápida ajena** (revB H1, la sonda `revB S1`): el otro aparato (+10 min) borra; aquí se recrea. La lápida del
+    otro explica la negación: lo recreado desaparece SIN aviso (local vacío, nube la lápida).
+  - **Lápida propia** (D2-H5): borré sobre una copia +10 min y mi lápida lleva FUT + 1 (el sello de la 230); recreo
+    antes de que la hora real llegue. Una copia propia no explica (`R9-243`): 8 negadas, el aviso de «cambio
+    perdido», y lo recreado se va. Medido también con la cadena real del resaltado (`HighlightService` y el motor).
+    Sin correr ni leer: las otras claves naturales (la nota `vnote:`, la tarjeta de memoria).
+  - Con la regla, se cura solo cuando la hora real pasa ese reloj.
+  - **Con las reglas de hoy:** no muerde; lo recreado sube. Con la lápida propia, la 230 lo mejora (antes el otro
+    aparato ignoraba el borrado y la recreación).
+  - Pruebas que lo fijan como hueco: `__tests__/s230-r9-126-revB-sondas.test.ts` («revB S1»),
+    `s230-r9-126-negacion.test.ts` («HUECO: re-crear el doc después de esa lápida»), `s231-d2-sondas-sellos.test.ts`
+    («D2-H5»).
+  - **Arreglo candidato (sin escribir):** al crear sin fila, sellar con `nextUpdatedAt(newestClockOf(...))`
+    (`newestClockOf` junta `recentAcked` y `theirsApplied`: cubre la lápida ajena mientras el motor la recuerde).
+  - **➡️ LANZAMIENTO en la sesión 231 — Decidido por Victor** (AskUserQuestion, 2026-12-15): compuerta antes de
+    publicar las reglas (H2). Detalle: `detail/S230-reglas-lww.md` §3 y §8.
+
+- **`R9-937` (S231, revB H2 y Duet D2-H2 / sync, el empate del «+1» — P3) — 🐛 dos aparatos que editan sobre la
+  misma copia con el reloj adelantado sellan los dos «reloj + 1»: quedan distintos, sin conflicto.** MEDIDO en jest
+  (la sonda `revB S2`): aquí queda lo mío, en la nube lo del otro, sin conflicto, con las reglas de hoy y con la
+  LWW. Pide tres aparatos: uno con el reloj adelantado y dos que editan su copia sin haberse visto. Lo trae el sello
+  de la 230 (`nextUpdatedAt`); el control con el sello de antes decide por reloj.
+  - `__tests__/s230-r9-126-revB-sondas.test.ts` («revB S2»). `src/lib/sync/timeUtils.ts` (`nextUpdatedAt`).
+  - **✅ ACEPTADO en la sesión 231 — Decidido por Victor** (AskUserQuestion, 2026-12-15): pide tres aparatos y un
+    reloj adelantado; queda fijado por la prueba. Detalle: `detail/S230-reglas-lww.md` §8.
+
+- **`R9-938` (S231, carril E2 / sync, el sello de una lápida con una intención vieja — P3) — 🐛 con una intención
+  de un proceso anterior sin asentar (la fila no se pudo leer al arrancar), un borrado que se anuncia (`intend`) se
+  une a ella y queda con su `copied`: la lápida sale con el reloj de ahora, por detrás de la copia +10 min que
+  borra.** MEDIDO en jest (el defecto que el carril E2 dejó primero en su informe). El término `live` solo cubre a
+  quien borra sin anunciar, y los llamadores anuncian. Hacen falta las dos cosas: esa intención vieja y un llamador
+  que no pase la fila de ahora como `lastKnown`.
+  - **Con la regla LWW:** la nube la niega ocho veces, aviso, y el doc vuelve (fila 9b). Con la fila de ahora como
+    `lastKnown`, la lápida va por delante, sube y el doc no vuelve (fila 9c, el control).
+  - **Con las reglas de hoy:** no es regresión; antes del sello toda lápida llevaba el reloj de ahora.
+  - `__tests__/s230-r9-126-negacion.test.ts`, filas 9b y 9c. `src/lib/sync/SyncEngine.ts` (`intend`,
+    `queueDelete`); `src/lib/sync/intents.ts` (`IntentLog.add`).
+  - **Arreglo:** sin candidato escrito en la 230 ni en la 231.
+  - **➡️ LANZAMIENTO en la sesión 231 — Decidido por Victor** (AskUserQuestion, 2026-12-15; «compuerta, los
+    tres», con `R9-939` y `R9-940`): compuerta antes de publicar las reglas (H2). Detalle:
+    `detail/S230-reglas-lww.md` §8.
+
+- **`R9-939` (S231, Duet D2-H4 / sync, la lápida que `settleIntents` reconstruye — P3) — 🐛 si el proceso muere
+  entre `intend` y la cola, la lápida que `settleIntents` reconstruye al arrancar lleva `intent.at` (la hora del
+  anuncio) y no el reloj de la fila que borra: con la fila +10 min, queda por debajo.** MEDIDO en jest (D2 lo leyó;
+  el carril P2 lo corrió). (a) y (b), la fila adelantada es la copia del otro: anteriores a la 230. (c), sobre mi
+  edición sellada «+1»: nueva, la trae el sello de la 230 (el control con el sello de antes no falla).
+  - **Con las reglas de hoy:** muerde; el otro aparato ignora el borrado.
+  - `__tests__/s231-d2-sondas-sellos.test.ts` («D2-H4» y «el OTRO aparato»). `src/lib/sync/SyncEngine.ts`
+    (`settleIntents`).
+  - **Arreglo candidato (sin escribir), una línea:** `settleIntents` con `nextUpdatedAt(intent.before, intent.at)`;
+    con relojes sanos sigue dando `intent.at`.
+  - **➡️ LANZAMIENTO en la sesión 231 — Decidido por Victor** (AskUserQuestion, 2026-12-15; «compuerta, los
+    tres», con `R9-938` y `R9-940`): compuerta antes de publicar las reglas (H2). Detalle:
+    `detail/S230-reglas-lww.md` §8.
+
+- **`R9-940` (S231, Duet D2-H6 / sync, las lápidas en lote — P3) — 🐛 las lápidas en lote salen con el reloj de
+  ahora, sin mirar el de la copia que borran.** MEDIDO en jest. Solo el pliegue de notas (`R9-51`) las manda, por
+  dos puertas: `pushNotesFold` (la migración de arranque `migrateNotesToVerseKeys`, una vez por aparato) →
+  `queueWrites`, y el import de un respaldo → `queueRestored`; las dos con `{id, data: {}, deleted: true}`, sin
+  copia ni reloj. Alcance angosto: hace falta una nota de id viejo (de antes de `R9-51`) con el reloj adelantado.
+  - **Con las reglas de hoy:** muerde, angosto. No lo trae la 230 (la lápida de lote lleva `Date.now()` como
+    siempre).
+  - `__tests__/s231-d2-sondas-sellos.test.ts` («D2-H6», con el pliegue real `foldVerseNotes` + `pushNotesFold`).
+    `src/lib/sync/SyncEngine.ts` (`queueWrites`, `queueRestored`); `src/lib/sync/adapters/notes.ts`.
+  - **Arreglo candidato (sin escribir):** en `queueWrites` y `queueRestored`, la lápida con
+    `nextUpdatedAt(newestClockOf(...))`, como `queueDelete`.
+  - **➡️ LANZAMIENTO en la sesión 231 — Decidido por Victor** (AskUserQuestion, 2026-12-15; «compuerta, los
+    tres», con `R9-938` y `R9-939`): compuerta antes de publicar las reglas (H2). Detalle:
+    `detail/S230-reglas-lww.md` §8.
+
+- **`R9-941` (S231, Duet D2-H1 / sync, la lectura de una negada mueve el cursor — P3) — 🐛 `readDenied` pasa la
+  copia que leyó por `handleSnapshot`, y eso mueve el cursor de la colección a su reloj: con el oyente caído, un doc
+  que el otro escribió después de la caída y más de 5 min antes que esa copia queda bajo el piso tras reiniciar.**
+  MEDIDO en jest. Queda: aquí sin el doc hasta que el otro lo vuelva a escribir; en la nube, el doc; sin aviso. El
+  control con la lectura fallida no mueve el cursor.
+  - **Con las reglas de hoy:** no por esta puerta (sin negación no hay lectura). El mismo salto ya pasa en `main`
+    por otra: `resolveConflict` (keepMine) mueve el cursor a «ahora» también con el oyente caído (filas «HERMANO»,
+    corridas también con el `src/lib/sync` de `aba85103`).
+  - `__tests__/s231-d2-sondas-negacion.test.ts` («D2-H1»). `src/lib/sync/SyncEngine.ts` (`readDenied`,
+    `handleSnapshot`, `resolveConflict`).
+  - **Arreglo candidato (sin escribir):** que la copia de `readDenied` no sume al cursor, y el `advanceCursor` de
+    `resolveConflict` con el oyente caído.
+  - **➡️ LANZAMIENTO en la sesión 231 — Decidido por el principal**, por la delegación del diseño técnico de sync
+    (CONTINUAR §7) y del lado conservador: compuerta antes de publicar las reglas (H2). Detalle:
+    `detail/S230-reglas-lww.md` §8.
+
+- **`R9-942` (S231, Duet D2-H3 / sync, `settleDenied` antes del corte de `R9-738` — P3) — 🐛 en el camino «marca
+  primero» (`R9-738`), la lápida de un borrado hecho mientras la marca espera el disco, negada y marcada, sale de la
+  cola (`settleDenied`), y después el corte de `R9-738` da la copia por asentada sin aplicarla.** MEDIDO en jest. El
+  paso es cierto; el desenlace del informe, no: con el oyente vivo, el take-back trae la copia y el doc vuelve sin
+  aviso (lo que el diseño pide). Precondición: la copia del otro con el reloj por delante del de aquí y a menos de
+  10 min (`MARK_FIRST_MS`); con relojes en hora la lápida sube.
+  - **Queda, con el oyente caído entre la entrega y el borrado:** aquí borrado, en la nube vivo, sin aviso, lo que
+    dure la sesión. El reinicio lo cura, salvo que algo lleve el cursor más de 5 min por delante (`R9-941`).
+  - **Con las reglas de hoy:** no (sin negación la lápida sube).
+  - `__tests__/s231-d2-sondas-negacion.test.ts` («D2-H3»). `src/lib/sync/SyncEngine.ts` (`settleDenied`).
+  - **Arreglo candidato (sin escribir):** `settleDenied` después del corte de `R9-738`.
+  - **➡️ LANZAMIENTO en la sesión 231 — Decidido por el principal**, por la delegación del diseño técnico de sync
+    (CONTINUAR §7) y del lado conservador: compuerta antes de publicar las reglas (H2). Detalle:
+    `detail/S230-reglas-lww.md` §8.
+
+- **`R9-943` (S231, Duet D2-H7 / sync, editar con un conflicto pendiente — P3) — 🐛 con un conflicto «L mío / R2
+  suyo» a la vista y «lo suyo» +10 min, los servicios sellan la edición sobre la fila («lo mío»): queda por debajo
+  de «lo suyo».** MEDIDO en jest. El sello no lo trae la 230 (es «ahora», como antes).
+  - **Con las reglas de hoy:** la edición sube y pisa «lo suyo» en la nube con un reloj menor; el conflicto sigue a
+    la vista con «mío = L». Reiniciando sin resolver, el conflicto no vuelve: aquí y en la nube la edición, y el
+    otro aparato con R2 para siempre.
+  - **Con la regla LWW:** negada, la rama «conflicto mostrado» que agregó la 230 la saca de la cola sin aviso; la
+    edición queda solo en la fila. No se pierde al reiniciar: el conflicto vuelve, ya con la edición como «mío».
+  - Cruza con D2-B1 (c), la forma literal de B1: el conflicto a la vista y la edición por detrás de «lo suyo»
+    (`__tests__/s231-d2-sondas-negacion.test.ts`, «D2-B1»). La (a) y la (b) van sin número
+    (`detail/VISTOS-SIN-NUMERO.md`, 231).
+  - `__tests__/s231-d2-sondas-sellos.test.ts` («D2-H7»). El sello, en los servicios (carril S); la salida, en el
+    `catch` de `flush` (`src/lib/sync/SyncEngine.ts`).
+  - **Arreglo candidato (sin escribir):** con un conflicto pendiente del doc, sellar la edición sobre
+    `newestClockOf` (que ya incluye «lo suyo»), como `queueDelete`.
+  - **➡️ LANZAMIENTO en la sesión 231 — Decidido por el principal**, por la delegación del diseño técnico de sync
+    (CONTINUAR §7) y del lado conservador: compuerta antes de publicar las reglas (H2). Detalle:
+    `detail/S230-reglas-lww.md` §8.
+
+- **`R9-944` (S231, Duet D2-B2 / sync, `firestoreFn()` fuera del `try` de `readDenied` — P3) — 🐛 si
+  `firestoreFn()` lanza en `readDenied`, la promesa que `flush` suelta (`void readDenied().finally()`) se rechaza
+  sin que nadie la maneje, y la lectura queda gastada sin hacerse.** MEDIDO en jest. Local y nube sin cambio; el
+  `finally` corre y la entrada se reintenta; ningún aviso propio, ni el `warn` de «could not read». Con la lectura
+  gastada, la entrada sigue por `R9-33` (ocho negadas y el aviso) aunque la nube tenga la copia que la explicaba.
+  - **Con las reglas de hoy:** en teoría sí (cualquier negación con `code`). Razonado, no medido: no se ve cómo se
+    arma en el aparato; `firestoreFn()` es la llamada que `pushOne` hizo con éxito para ese mismo `set`.
+  - `__tests__/s231-d2-sondas-negacion.test.ts` («HUECO D2-B2», con un manejador que le pone el espía: sin él, el
+    rechazo suelto tumba la fila). `src/lib/sync/SyncEngine.ts` (`readDenied`).
+  - **Arreglo candidato (sin escribir):** el `firestoreFn()` dentro del `try`.
+  - **➡️ LANZAMIENTO en la sesión 231 — Decidido por el principal**, por la delegación del diseño técnico de sync
+    (CONTINUAR §7) y del lado conservador: compuerta antes de publicar las reglas (H2). Detalle:
+    `detail/S230-reglas-lww.md` §8.
+
+- **`R9-945` (S231, las reglas nuevas / notas y colecciones, sin tope en la interfaz — P3) — 🐛 la interfaz no
+  topa el texto de una nota ni las colecciones de un favorito: con las reglas nuevas, una nota de más de 200 000
+  caracteres o un favorito en más de 200 colecciones se negarían.** Por lectura y por las pruebas de las reglas
+  (`firestore.rules.draft`: `note` 200 000, «sin maxLength en la UI»; `tags` 200, y 40 000 caracteres entre todas).
+  Hoy el límite real es el MiB de Firestore.
+  - `rules-tests/r9-136-cierres.rules.test.ts` y `kept.rules.test.ts` (los topes, del lado de las reglas). Del
+    lado de la interfaz no hay nada construido.
+  - **➡️ LANZAMIENTO en la sesión 231 — Decidido por Victor** (AskUserQuestion, «Tope en la interfaz»,
+    2026-12-15): la interfaz corta en el mismo número que las reglas (200 000 caracteres; 200 colecciones) antes de
+    publicarlas. Sin construir. Detalle: `detail/S230-reglas-lww.md` §5 y §6.
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,
   que nunca se numeró ni se decidió. `adapters/highlights.ts:77-92` hace `catch → return null`,
@@ -20519,6 +20696,16 @@ loading)`), y la salida `!bookInfo` de `loadChapter` apaga `loading` sin limpiar
   - **➡️ LANZAMIENTO en la sesión 222 — Decidido por Victor** (AskUserQuestion, «De acuerdo (Recommended)»,
     2026-12-10): bloquea la salida pública. App Check (monitoreo, luego «Enforce») y las reglas del borrador, cada
     paso con el OK de Victor. Lista: `detail/LANZAMIENTO.md`.
+  - **Sesiones 230 y 231: arreglado en parte en una rama, sin mergear ni publicar; la entrada sigue abierta.** Rama
+    `fix/s230-reglas-lww` (55 commits sobre `aba85103`, punta `5e3c9862`). Entraron las reglas nuevas en
+    `firestore.rules.draft` (`2d976f31`, `3654c684`, `ec7a3b2d`, `22ad41f0`, `edd3ab1e`): la LWW de `R9-126` en las
+    cinco colecciones sincronizadas, reloj sano, topes que miran solo lo que la escritura cambia, acortar un texto o
+    unas etiquetas ya fuera de tope, la lápida de un doc viejo de más de 64 campos. Y el arnés `npm run test:rules`
+    (el emulador de Firestore; fuera de `validate`): 9 suites, 249 de 249. Revisores: revA (Fable), «no bloquea»;
+    Duet D1 y D3. **Lo que no cierran:** sin lista cerrada de campos, un doc todavía llega a ~1 MiB (unas 1 000
+    escrituras llenan el GiB), ni la frecuencia, ni leer docs que no existen: eso lo cierra App Check, que no entró.
+    `hasOnly` no se reabre (Victor, 231). `firebase.json` sigue sin apuntar el borrador. Compuertas antes de
+    publicar: `detail/S230-reglas-lww.md` §5 y `detail/LANZAMIENTO.md` (H2). Detalle: `detail/S230-reglas-lww.md`.
 
 - **`R9-137` (S21, prueba de sync) — 🐛 el dedupe por uid de `upsertQueueEntry` (pieza de
   `R9-22`) no lo vigila ninguna prueba.** CONFIRMADO por revert y sonda. Quitar
