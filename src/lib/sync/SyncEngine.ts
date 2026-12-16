@@ -3177,13 +3177,23 @@ export class SyncEngine {
       // denied it and the doc came back. With sane clocks it is
       // `intent.at`, as before. Only the tombstone: a row rebuilt here
       // travels with its own clock.
+      // R9-939 (S233, round 2) — over the row the delete's announcement
+      // read (`deleteSeen`, on disk), when it read one; else over `before`
+      // (an intention written before that field). Not `before` alone: see
+      // `WriteIntent.deleteSeen` (the tie with my own edit, and a copy
+      // applied after the announcement, which the live path does not stamp
+      // over either).
+      const deletedOver =
+        typeof intent.deleteSeen === 'number'
+          ? intent.deleteSeen
+          : intent.before;
       this.enqueue(
         intent.collection,
         intent.id,
         missing === 'write' && local
           ? writeEntity(local)
           : {
-              updatedAt: nextUpdatedAt(intent.before, intent.at),
+              updatedAt: nextUpdatedAt(deletedOver, intent.at),
               deleted: true,
               deletedAt: intent.at,
             },

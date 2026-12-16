@@ -86,6 +86,21 @@ export interface WriteIntent {
    */
   seen?: number | null;
   /**
+   * R9-939 (S233) — on disk: the clock of the row as the last DELETE
+   * announced read it (`SyncEngine.noteIntent`), `null` with no row; absent
+   * when none read it (or the intention was written before this field). The
+   * tombstone a start rebuilds (`SyncEngine.settleIntents`) is stamped over
+   * it, as `queueDelete` would have been: the user deleted that copy. Not
+   * over `before` then: joined to a write announced earlier, `before` is the
+   * row from before that write (under my own edit, sealed one past it: a
+   * tombstone with the same clock, which a device that applied that edit
+   * ignores), and moved by a copy applied after the announcement
+   * (`rebase`), it is a copy the user did not act on: the live path does
+   * not stamp over that one either (`copied`). Kept by the joins that read
+   * nothing or announce no delete; never moved by `rebase`.
+   */
+  deleteSeen?: number | null;
+  /**
    * R9-865 (round 2) — a start of another account kept it after that rescue
    * (`IntentLog.keepFor`): the store was that account's meanwhile, and the
    * next start of its own account sends the row only if it is still the one
@@ -142,6 +157,9 @@ function parseIntents(raw: string | null): WriteIntent[] {
           ? {rescued: e.rescued}
           : {}),
         ...(e.kept === true ? {kept: true as const} : {}),
+        ...(typeof e.deleteSeen === 'number' || e.deleteSeen === null
+          ? {deleteSeen: e.deleteSeen}
+          : {}),
       });
     }
   }
@@ -273,7 +291,7 @@ export class IntentLog {
   async add(
     intent: Omit<
       WriteIntent,
-      'pending' | 'live' | 'rescued' | 'kept' | 'copied' | 'seen'
+      'pending' | 'live' | 'rescued' | 'kept' | 'copied' | 'seen' | 'deleteSeen'
     >,
     onAdded?: (added: WriteIntent) => void,
   ): Promise<void> {
@@ -301,6 +319,12 @@ export class IntentLog {
               : prev.seen !== undefined
                 ? {seen: prev.seen}
                 : {}),
+            // R9-939 (S233) — see `deleteSeen`.
+            ...(intent.deleted && intent.before !== undefined
+              ? {deleteSeen: intent.before}
+              : prev.deleteSeen !== undefined
+                ? {deleteSeen: prev.deleteSeen}
+                : {}),
             // R9-880 — see `copied`.
             ...(prev.copied ? {copied: true as const} : {}),
             // R9-895 — the seal stays until this write's own (`enqueue`):
@@ -319,6 +343,10 @@ export class IntentLog {
             pending: 1,
             live: true,
             ...(intent.before !== undefined ? {seen: intent.before} : {}),
+            // R9-939 (S233) — see `deleteSeen`.
+            ...(intent.deleted && intent.before !== undefined
+              ? {deleteSeen: intent.before}
+              : {}),
           },
     );
     const added = this.items.get(key)!;

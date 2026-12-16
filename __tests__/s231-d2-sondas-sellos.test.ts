@@ -1047,6 +1047,8 @@ async function cierreTrasIntend(uid: string, fila: Fila, filaBorrada = true) {
       deleted: true,
       before: relojFila,
       at: expect.any(Number),
+      // R9-939 (S233): la fila que leyo el anuncio del borrado, en disco.
+      deleteSeen: relojFila,
     },
   ]);
   const at = disco[0].at as number;
@@ -1201,18 +1203,19 @@ describe('D2-H4 — el proceso muere entre `intend` y la cola, con la fila +10 m
     p2.stop();
   });
 
-  // R9-939, DE PASADA (S233): la copia +10 min llega DESPUES del anuncio
+  // R9-939 (S233, ronda 2): la copia +10 min llega DESPUES del anuncio
   // del borrado y antes de borrar la fila (la intencion la toma: `rebase`,
-  // `before` = FUT), y el proceso muere. La fila no esta: el borrado se
-  // escribio despues de la copia. La lapida reconstruida va por delante de
-  // esa copia (FUT + 1) y sube con las dos reglas. Antes llevaba `intent.at`:
-  // con las de hoy, por debajo de la copia; con LWW, negada y el doc de
-  // vuelta. OJO, distinto del camino vivo: ahi `queueDelete` NO sella sobre
-  // una copia aplicada despues del anuncio (`copied`, revB S9 «foto antes
-  // del intend»: sale con el reloj de ahora y se niega). Al arrancar no se
-  // sabe (`copied` no va a disco) y manda la fila: ya no esta.
+  // `before` = FUT), y el proceso muere. La lapida reconstruida se sella
+  // sobre la fila que leyo el anuncio del borrado (`deleteSeen`, C0), no
+  // sobre esa copia: sale con `intent.at` y `over` = FUT, como en el camino
+  // vivo (`queueDelete` no sella sobre una copia aplicada despues del
+  // anuncio: revB S9, «foto antes del intend»). Con las reglas de hoy sube
+  // con un reloj por debajo de la copia; con LWW se niega ocho veces, aviso,
+  // y el doc vuelve. A PROPOSITO (decision del principal, S233): el arranque
+  // da el mismo sello que el camino vivo. En la ronda 1 iba por delante de
+  // la copia (FUT + 1) y el borrado ganaba.
   it.each(REGLAS)(
-    'R9-939, la copia +10 min llega DESPUES del anuncio y antes de borrar la fila: la lapida reconstruida va por delante de ella (FUT + 1) y sube — %s',
+    'R9-939, la copia +10 min llega DESPUES del anuncio y antes de borrar la fila: la lapida reconstruida NO va por delante de ella (lleva la hora del anuncio, como el camino vivo, revB S9) — %s',
     async (_n, lww) => {
       mockRuleLww = lww;
       const uid = `u-h4-despues-${lww}`;
@@ -1238,27 +1241,40 @@ describe('D2-H4 — el proceso muere entre `intend` y la cola, con la fila +10 m
           deleted: true,
           before: FUT,
           at: expect.any(Number),
+          deleteSeen: T - MIN,
         },
       ]);
+      const at = (await intencionesEnDisco())[0].at as number;
       const p2 = new SyncEngine();
       p2.register(tel.adapter);
       const g = enVuelo('doc');
       await p2.start(uid);
       await settle(30);
       expect(enCola(p2)).toEqual([
-        {id: 'doc', borrada: true, t: FUT + 1, over: FUT},
+        {id: 'doc', borrada: true, t: at, over: FUT},
       ]);
       g.soltar();
       await settle(30);
-      expect(foto(p2, tel, uid, 'doc', T)).toMatchObject({
-        local: null,
-        nube: 'LAPIDA(Nfut)',
-        cola: [],
-        droppedWrites: 0,
-        lastError: null,
-      });
-      expect(reloj(coll(uid).__cloud('doc'))).toBe(FUT + 1);
-      expect(sets(uid)).toEqual({ok: 1, vieja: 0, otra: 0});
+      if (!lww) {
+        expect(foto(p2, tel, uid, 'doc', T)).toMatchObject({
+          local: null,
+          nube: 'LAPIDA(Nfut)',
+          cola: [],
+          droppedWrites: 0,
+          lastError: null,
+        });
+        expect(reloj(coll(uid).__cloud('doc'))).toBe(at);
+        expect(sets(uid)).toEqual({ok: 1, vieja: 0, otra: 0});
+      } else {
+        await reintentar(p2, 8);
+        expect(foto(p2, tel, uid, 'doc', T)).toMatchObject({
+          local: 'Nfut',
+          nube: 'Nfut',
+          cola: [],
+          droppedWrites: 1,
+        });
+        expect(sets(uid)).toEqual({ok: 0, vieja: 8, otra: 0});
+      }
       p2.stop();
     },
   );
@@ -2236,6 +2252,36 @@ describe('S233 — la lapida que `settleIntents` reconstruye (R9-939)', () => {
     expect((coll(r.uid).__cloud('doc') as Data).deletedAt).toBe(r.at);
     p2.stop();
   });
+  // R9-939 (S233, ronda 2), compatibilidad: una intencion escrita en disco
+  // antes de `deleteSeen` (una version anterior de la app) se sella sobre
+  // `before`, como en la ronda 1. Con `deleteSeen` en disco, sobre ese.
+  it.each([
+    ['sin `deleteSeen` (version anterior): sobre `before`', false],
+    ['con `deleteSeen`: sobre ese, aunque `before` sea otro', true],
+  ] as const)(
+    'R9-939 (ronda 2), la intencion en disco %s',
+    async (_n, conCampo) => {
+      mockRuleLww = true;
+      const r = await cierreTrasIntend(`u-s233-compat-${conCampo}`, 'marca');
+      const disco = await intencionesEnDisco();
+      expect(disco[0].deleteSeen).toBe(r.FUT);
+      if (conCampo) disco[0].deleteSeen = r.FUT + 5;
+      else delete disco[0].deleteSeen;
+      await AsyncStorage.setItem(INTENTS_STORAGE_KEY, JSON.stringify(disco));
+      const p2 = new SyncEngine();
+      p2.register(r.adapter);
+      await p2.start(r.uid);
+      expect(enCola(p2)).toEqual([
+        {
+          id: 'doc',
+          borrada: true,
+          t: conCampo ? r.FUT + 6 : r.FUT + 1,
+          over: r.FUT,
+        },
+      ]);
+      p2.stop();
+    },
+  );
 
   /** El borrado se UNE a la intencion de mi edicion: la persona edita la
    *  copia +10 min del otro (mi edicion sale con FUT + 1, la 230), anuncia
@@ -2265,17 +2311,20 @@ describe('S233 — la lapida que `settleIntents` reconstruye (R9-939)', () => {
         deleted: true,
         before: r.FUT,
         at: expect.any(Number),
+        // R9-939 (S233): el anuncio del borrado leyo mi edicion.
+        deleteSeen: r.FUT + 1,
       },
     ]);
     return r;
   }
 
-  // VISTO S233 empate de la union (medido): la lapida reconstruida sale con
-  // `nextUpdatedAt(FUT, at)` = FUT + 1, el MISMO reloj que mi edicion que ya
-  // subio. Aqui no pasa nada malo: la nube la toma con las dos reglas (la LWW
-  // admite `>=`), sin negaciones, y el doc queda borrado aqui y en la nube.
+  // R9-939 (S233, ronda 2), era «VISTO S233 empate de la union»: la lapida
+  // reconstruida salia con `nextUpdatedAt(FUT, at)` = FUT + 1, el MISMO reloj
+  // que mi edicion que ya subio (un aparato que la aplico ignoraba la lapida:
+  // las dos filas de abajo). Ahora se sella sobre la fila que leyo el anuncio
+  // del borrado (`deleteSeen` = mi edicion, FUT + 1): FUT + 2, sin empate.
   it.each(REGLAS)(
-    'VISTO S233 empate de la union: la lapida reconstruida lleva FUT + 1, EMPATADA con mi edicion que ya subio, y la nube la toma — %s',
+    'R9-939 (ronda 2), la union: la lapida reconstruida lleva FUT + 2, por delante de mi edicion que ya subio (FUT + 1), y la nube la toma — %s',
     async (_n, lww) => {
       mockRuleLww = lww;
       const r = await empateDeLaUnion(`u-s233-empate-${lww}`);
@@ -2283,7 +2332,7 @@ describe('S233 — la lapida que `settleIntents` reconstruye (R9-939)', () => {
       p2.register(r.adapter);
       await p2.start(r.uid);
       expect(enCola(p2)).toEqual([
-        {id: 'doc', borrada: true, t: r.FUT + 1, over: undefined},
+        {id: 'doc', borrada: true, t: r.FUT + 2, over: undefined},
       ]);
       await settle(30);
       expect(foto(p2, r, r.uid, 'doc', r.T)).toMatchObject({
@@ -2293,7 +2342,7 @@ describe('S233 — la lapida que `settleIntents` reconstruye (R9-939)', () => {
         droppedWrites: 0,
         lastError: null,
       });
-      expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
+      expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 2);
       expect(sets(r.uid)).toEqual({ok: 2, vieja: 0, otra: 0});
       p2.stop();
     },
@@ -2305,6 +2354,9 @@ describe('S233 — la lapida que `settleIntents` reconstruye (R9-939)', () => {
   // «E mio», tambien tras reiniciar, y la nube tiene la lapida. Divergencia
   // callada. Es el aparato en hora (un tercero, o este mismo con otra
   // instalacion); el que escribio Nfut esta en la fila de abajo.
+  // Desde R9-939 ronda 2 (S233) la union ya no empata (fila de arriba):
+  // esta fila y la de abajo, que entregan la lapida a mano, fijan lo que
+  // haria un empate, por si otra puerta lo trae.
   it('VISTO S233 empate de la union, un aparato que ya aplico mi edicion FUT + 1: IGNORA la lapida con el mismo reloj y se queda con «E mio», tambien tras reiniciar', async () => {
     mockRuleLww = false;
     const uid = 'u-s233-empate-tercero';
