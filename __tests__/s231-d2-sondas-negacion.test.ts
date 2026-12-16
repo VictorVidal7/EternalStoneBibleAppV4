@@ -1136,6 +1136,10 @@ describe('S231 D2-H1 — la lectura puntual de una negada (`readDenied`) y el cu
       memoria: 0,
       disco: 0,
     });
+    // D11-F4 (S233): el oyente murio y la sesion lo dice (`lastError`; la
+    // negacion ya lo piso con el suyo).
+    const antes = r.engine.getState();
+    expect(antes.lastError).not.toBeNull();
     // El primer reintento: la lectura trae C, que entra por LWW, y W sale.
     await reintentar(r.engine, 1);
     expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
@@ -1144,10 +1148,16 @@ describe('S231 D2-H1 — la lectura puntual de una negada (`readDenied`) y el cu
       cola: [],
       conflictos: [],
       droppedWrites: 0,
-      lastError: null,
       entregas: [],
       aplicados: ['C'],
       lecturas: 1,
+    });
+    // D11-F4 (S233): la lectura de un doc no es la palabra del oyente: ni
+    // borra el error ni dice «sincronizado ahora» (antes: `lastError` null y
+    // `lastSyncedAt` de ahora, con el oyente muerto).
+    expect(r.engine.getState()).toMatchObject({
+      lastError: antes.lastError,
+      lastSyncedAt: antes.lastSyncedAt,
     });
     // R9-941: una lectura de un doc no dice nada de los otros; el cursor,
     // donde estaba (en la 231 pasaba a C, en memoria y en disco).

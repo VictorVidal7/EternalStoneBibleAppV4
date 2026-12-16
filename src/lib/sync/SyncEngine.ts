@@ -5168,7 +5168,17 @@ export class SyncEngine {
       // there too, and this "synced, no error" would then be the next
       // session's.
       if (!isCurrent()) return;
-      this.updateState({lastSyncedAt: Date.now(), lastError: null});
+      // D11-F4 (S233) — nor «synced, no error» for it with the listener down
+      // (`ServerSync.down`), by the same reason: the read cleared the error
+      // that said so, and Settings said «synced just now» with nothing
+      // coming down. With the listener alive it does: the denial it
+      // explained is settled, and its error would stay on for nothing.
+      if (
+        !pointRead ||
+        this.serverSync.get(adapter.collection)?.down !== true
+      ) {
+        this.updateState({lastSyncedAt: Date.now(), lastError: null});
+      }
     } catch (err) {
       logger.error(
         'SyncEngine: handleSnapshot threw',
