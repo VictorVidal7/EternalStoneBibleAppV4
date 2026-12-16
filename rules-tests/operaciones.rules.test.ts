@@ -433,4 +433,20 @@ describe('a doc over a cap, with the draft', () => {
       await assertSucceeds(ctx(env).doc(path).delete());
     }
   });
+
+  // Duet D4-7: the edit above ('corta') is inside the cap, so it passes by
+  // the cap itself and never reaches the draft's clause for a text the cloud
+  // holds over its cap (`strOk`: it may be SHORTENED, revA H4). This edit
+  // stays OVER the cap: on the draft only that clause lets it through.
+  it('a legacy note over the cap: an edit that shortens it and stays over the cap (250 000 → 240 000)', async () => {
+    const legacy = written({...note, note: 'x'.repeat(250_000)}, NOW - DAY);
+    const edit = written({...note, note: 'x'.repeat(240_000)}, NOW + 10);
+    for (const env of [live, draft]) {
+      await seed(env, {[path]: legacy});
+      await assertSucceeds(ctx(env).doc(path).set(edit, {merge: true}));
+      expect(
+        ((await stored(env, path))?.note as string | undefined)?.length,
+      ).toBe(240_000);
+    }
+  });
 });

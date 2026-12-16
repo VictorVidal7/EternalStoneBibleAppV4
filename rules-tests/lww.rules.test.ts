@@ -250,6 +250,9 @@ describe('a sane clock: a number in [0, 1e14)', () => {
     ['-1', -1],
     ['1e308', 1e308],
     ['1e14', 1e14],
+    // Duet D4-7: the first integer past Number.MAX_SAFE_INTEGER (the web SDK
+    // sends it as a double), far over 1e14.
+    ['2^53', 2 ** 53],
   ])('a create with updatedAt %s is denied', async (_label, clock) => {
     await expectRules(merge(fresh(), {note: 'x', updatedAt: clock}), CLOSED);
   });
@@ -262,10 +265,40 @@ describe('a sane clock: a number in [0, 1e14)', () => {
     );
   });
 
+  // Duet D4-7: the edges D4 measured, pinned. −0 is a number >= 0 (and the
+  // cloud keeps it as −0); 1.5 is a number that is not an integer.
+  it('a create with updatedAt −0 passes, and the cloud keeps −0', async () => {
+    const p = fresh();
+    await expectRules(merge(p, {note: 'x', updatedAt: -0}), BOTH_ALLOW);
+    expect(Object.is((await stored(draft, p))?.updatedAt, -0)).toBe(true);
+  });
+
+  it('a create with updatedAt 1.5 passes', async () => {
+    await expectRules(merge(fresh(), {note: 'x', updatedAt: 1.5}), BOTH_ALLOW);
+  });
+
+  it('a cloud clock of −0 is sane: a write with 0 passes (0 >= −0)', async () => {
+    const p = fresh();
+    await both({[p]: {note: 'cloud', updatedAt: -0}});
+    await expectRules(merge(p, {note: 'w', updatedAt: 0}), BOTH_ALLOW);
+  });
+
+  it('a cloud clock of 1.5 is sane: a write with 1 is denied, one with 2 passes', async () => {
+    const [a, b] = [fresh(), fresh()];
+    await both({
+      [a]: {note: 'cloud', updatedAt: 1.5},
+      [b]: {note: 'cloud', updatedAt: 1.5},
+    });
+    await expectRules(merge(a, {note: 'w', updatedAt: 1}), CLOSED);
+    await expectRules(merge(b, {note: 'w', updatedAt: 2}), BOTH_ALLOW);
+  });
+
   it.each([
     ['NaN', NaN],
     ['Infinity', Infinity],
     ['1e308', 1e308],
+    // Duet D4-7: 2^53 is a clock no device gets to, and not a sane one.
+    ['2^53', 2 ** 53],
   ])(
     'a cloud doc poisoned with %s does not block a write with a sane clock, and then it is under LWW',
     async (_label, clock) => {

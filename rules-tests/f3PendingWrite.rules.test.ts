@@ -11,11 +11,17 @@
  * SDK in its own way. What is pinned here with `expect` is what came out the
  * same in every repetition; the order is reported, not asserted
  * (`F3_TRACE=1` prints every trace, `F3_REPS` sets the repetitions).
+ *
+ * No step waits a fixed time (Duet D4-6, fixed in D7): each one waits for
+ * what it needs to have happened (a snapshot, a settled write, A's view
+ * matching the cloud). The shape of the take-back is pinned only as far as
+ * it came out the same in 30 repetitions (see `lastChange`).
  */
 import {
   type RulesTestContext,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
+import {isDeepStrictEqual} from 'util';
 import {LIVE_RULES, NEW_RULES, rulesEnv, seed, stored} from './harness';
 
 type Db = ReturnType<RulesTestContext['firestore']>;
@@ -46,19 +52,19 @@ service cloud.firestore {
 }
 `;
 
-const sleep = (ms: number): Promise<void> =>
-  new Promise(resolve => setTimeout(resolve, ms));
+/**
+ * The safety net of every wait in `play`: far over any real run (a run takes
+ * well under a second). No wait ENDS by it on a good run: each one ends when
+ * its condition holds. Reaching it fails the test with the trace.
+ */
+const SAFETY_MS = 20000;
 
-async function until(what: () => boolean, ms: number): Promise<boolean> {
-  const end = Date.now() + ms;
-  while (!what()) {
-    if (Date.now() > end) {
-      return false;
-    }
-    await sleep(5);
-  }
-  return true;
-}
+/**
+ * One turn of the timers. Not a delay: the SDK hands a snapshot to a listener
+ * on a setTimeout(0) of its own, and a timer set after it runs after it.
+ */
+const nextTimerTurn = (): Promise<void> =>
+  new Promise(resolve => setTimeout(resolve, 0));
 
 type OneWrite = {doc: string; data: Data};
 type Write = {label: string} & (OneWrite | {batch: OneWrite[]});
@@ -123,6 +129,37 @@ async function play(env: RulesTestEnvironment, scene: Scene): Promise<Run> {
   let clean = false;
   let serverSnaps = 0;
 
+  // Duet D4-6: every wait below ends when what it waits for has happened
+  // (a snapshot, a settled write), never after a fixed delay. Each thing A
+  // observes re-checks the waits that are open.
+  const waiters: Array<() => void> = [];
+  const observed = (): void => {
+    for (const check of [...waiters]) check();
+  };
+  const until = (what: () => boolean, label: string): Promise<void> =>
+    new Promise((resolve, reject) => {
+      const done = (): void => {
+        clearTimeout(timer);
+        waiters.splice(waiters.indexOf(check), 1);
+      };
+      const check = (): void => {
+        if (what()) {
+          done();
+          resolve();
+        }
+      };
+      const timer = setTimeout(() => {
+        done();
+        reject(
+          new Error(
+            'not reached: ' + label + '\n  events:\n  ' + events.join('\n  '),
+          ),
+        );
+      }, SAFETY_MS);
+      waiters.push(check);
+      check();
+    });
+
   const unsubscribe = a
     .collection(col)
     .where('updatedAt', '>=', scene.floor)
@@ -162,16 +199,16 @@ async function play(env: RulesTestEnvironment, scene: Scene): Promise<Run> {
         if (!snap.metadata.fromCache) {
           serverSnaps++;
         }
+        observed();
       },
       err => {
         events.push('listener-error(' + err.code + ')');
+        observed();
       },
     );
 
   try {
-    if (!(await until(() => serverSnaps > 0, 10000))) {
-      throw new Error('no first server snapshot');
-    }
+    await until(() => serverSnaps > 0, 'the first server snapshot of A');
     await a.disableNetwork();
     events.push('-- A: network off');
 
@@ -191,13 +228,21 @@ async function play(env: RulesTestEnvironment, scene: Scene): Promise<Run> {
         () => {
           settled[w.label] = 'ok';
           events.push(w.label + ' RESOLVED');
+          observed();
         },
         (e: {code?: string}) => {
           settled[w.label] = String(e.code);
           events.push(w.label + ' REJECTED(' + e.code + ')');
+          observed();
         },
       );
-      await sleep(30);
+      // A has applied the write LOCALLY, and its listener has fired for it
+      // (when the write touches its query), before the next step: a cache
+      // read is queued behind the write in A's own queue, and the snapshot
+      // the write raised is on a timer set before ours. Order, not time.
+      const first = 'batch' in w ? w.batch[0].doc : w.doc;
+      await a.doc(pathOf(first)).get({source: 'cache'});
+      await nextTimerTurn();
     }
 
     // B is another device: it reads the cloud, and A's pending write is not
@@ -221,19 +266,32 @@ async function play(env: RulesTestEnvironment, scene: Scene): Promise<Run> {
 
     await a.enableNetwork();
     const all = scene.writes.length;
-    if (!(await until(() => Object.keys(settled).length === all, 15000))) {
-      events.push('-- TIMEOUT: a write never settled');
-    }
-    await sleep(400);
-    if (!(await until(() => clean, 5000))) {
-      events.push('-- TIMEOUT: no clean snapshot');
-    }
-    await sleep(200);
+    await until(
+      () => Object.keys(settled).length === all,
+      'every write of A settled',
+    );
 
+    // Every write has its answer, so the cloud is final. A is done when its
+    // last snapshot is clean (from the server, nothing pending) and shows
+    // exactly what its query holds in the cloud: the docs at or over the
+    // floor. Up to D4 this was two fixed delays (400 and 200 ms) around a
+    // wait for "clean" alone, which a clean snapshot from BEFORE the
+    // take-back could satisfy; under load the take-back came later.
     const cloud: Record<string, Data | undefined> = {};
     for (const id of ids) {
       cloud[id] = await stored(env, pathOf(id));
     }
+    const inQuery: Record<string, Data> = {};
+    for (const id of ids) {
+      const data = cloud[id];
+      if (data && (data.updatedAt as number) >= scene.floor) {
+        inQuery[id] = data;
+      }
+    }
+    await until(
+      () => clean && isDeepStrictEqual(view, inQuery),
+      'a clean snapshot of A that matches the cloud ' + JSON.stringify(inQuery),
+    );
     return {
       events,
       online: events.slice(mark),
@@ -290,8 +348,26 @@ const X = {note: 'X', updatedAt: 2000};
 
 const at = (run: Run, what: string): number =>
   run.online.findIndex(e => e.startsWith(what));
-const lastSnap = (run: Run): string =>
-  run.online.filter(e => e.startsWith('snap(')).pop() ?? '';
+/**
+ * The last change to doc `id` that A's listener showed after "network on"
+ * (e.g. 'modified d1=N@3000+b'), and where in `online` its snapshot is.
+ * Not the last snapshot: after the take-back the SDK may still send a
+ * snapshot that only changes metadata (`[]`), or show the take-back first
+ * from its cache and then from the server (Duet D4-6, measured in D7).
+ */
+function lastChange(run: Run, id: string): {change: string; index: number} {
+  for (let i = run.online.length - 1; i >= 0; i--) {
+    const e = run.online[i];
+    if (!e.startsWith('snap(')) continue;
+    const list = e.slice(e.indexOf('[') + 1, -1);
+    const change = list
+      .split('; ')
+      .filter(c => c.split(' ')[1]?.startsWith(id + '='))
+      .pop();
+    if (change !== undefined) return {change, index: i};
+  }
+  return {change: '', index: -1};
+}
 /** Whether A's listener ever showed N's own note and clock. */
 const sawN = (run: Run): boolean => run.events.some(e => e.includes('=N@3000'));
 
@@ -358,14 +434,10 @@ describe('F3 — a write that waited without network, and a newer copy in the cl
         expect(run.cloud.d1).toEqual(N);
         expect(run.view.d1).toEqual(N);
         expect(run.clean).toBe(true);
-        // The take-back is a 'modified' with N, clean, and it is the LAST
-        // thing A sees: the rejection comes before it.
-        expect(lastSnap(run)).toBe(
-          'snap(cache=F,pend=F)[modified d1=N@3000+b]',
-        );
-        expect(at(run, 'W REJECTED')).toBeLessThan(
-          run.online.lastIndexOf(lastSnap(run)),
-        );
+        // The take-back is a 'modified' with N, the last change of d1 that
+        // A sees, and the rejection comes before it.
+        expect(lastChange(run, 'd1').change).toBe('modified d1=N@3000+b');
+        expect(at(run, 'W REJECTED')).toBeLessThan(lastChange(run, 'd1').index);
       }
     }, 120000);
 
@@ -386,9 +458,8 @@ describe('F3 — a write that waited without network, and a newer copy in the cl
         expect(run.settled).toEqual({W: DENIED});
         expect(run.cloud.d1).toEqual(N);
         expect(run.view.d1).toEqual(N);
-        expect(lastSnap(run)).toBe(
-          'snap(cache=F,pend=F)[modified d1=N@3000+b]',
-        );
+        expect(run.clean).toBe(true);
+        expect(lastChange(run, 'd1').change).toBe('modified d1=N@3000+b');
       }
     }, 120000);
 
@@ -403,11 +474,16 @@ describe('F3 — a write that waited without network, and a newer copy in the cl
         expect(run.settled).toEqual({W: DENIED});
         expect(run.cloud.d1).toEqual(N);
         expect(run.view.d1).toEqual(N);
-        // 'modified', not 'removed' + 'added': the doc A had added locally
-        // turns into N.
-        expect(lastSnap(run)).toBe(
-          'snap(cache=F,pend=F)[modified d1=N@3000+b]',
+        expect(run.clean).toBe(true);
+        // The doc A had added locally turns into N. Up to D4 this said
+        // "'modified', not 'removed' + 'added'"; in D7, 2 of 30 runs took
+        // it back from the cache first (a 'removed' of W, the doc was not
+        // there before) and then showed N as 'added'. Either way A ends on
+        // N, after the rejection.
+        expect(['modified d1=N@3000+b', 'added d1=N@3000+b']).toContain(
+          lastChange(run, 'd1').change,
         );
+        expect(at(run, 'W REJECTED')).toBeLessThan(lastChange(run, 'd1').index);
       }
     }, 120000);
 
@@ -476,20 +552,24 @@ describe('F3 — a write that waited without network, and a newer copy in the cl
           run.events.indexOf('snap(cache=T,pend=F)[removed d1=base@6000]'),
         ).toBeGreaterThan(-1);
         expect(run.online.some(e => e.includes('removed'))).toBe(false);
-        // ...and the take-back is an 'added', after the rejection.
-        expect(at(run, 'W REJECTED')).toBeLessThan(
-          run.online.lastIndexOf(lastSnap(run)),
-        );
+        // ...and the take-back comes after the rejection, with A clean.
+        expect(at(run, 'W REJECTED')).toBeLessThan(lastChange(run, 'd1').index);
+        expect(run.clean).toBe(true);
       }
       for (const run of alone) {
         expect(run.cloud.d1).toEqual(inView);
         expect(run.view.d1).toEqual(inView);
-        expect(lastSnap(run)).toBe('snap(cache=F,pend=F)[added d1=base@6000]');
+        expect(lastChange(run, 'd1').change).toBe('added d1=base@6000');
       }
+      // With N7 the take-back is an 'added' of N7; in D7, 2 of 30 runs
+      // first put back the cached base ('added', from the cache) and then
+      // showed N7 as 'modified'. Either way A ends on N7.
       for (const run of withN) {
         expect(run.cloud.d1).toEqual(newer);
         expect(run.view.d1).toEqual(newer);
-        expect(lastSnap(run)).toBe('snap(cache=F,pend=F)[added d1=N7@7000+b]');
+        expect(['added d1=N7@7000+b', 'modified d1=N7@7000+b']).toContain(
+          lastChange(run, 'd1').change,
+        );
       }
     }, 120000);
 

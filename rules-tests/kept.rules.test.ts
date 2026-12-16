@@ -308,6 +308,69 @@ describe('tags (200 elements, 40 000 characters among them)', () => {
   });
 });
 
+/**
+ * R9-947 (Duet D4-2) — the tombstone of a doc the cloud already holds over a
+ * cap, when the LOCAL copy it carries is not the cloud's. queueDelete sends
+ * the last known local copy with `deleted: true` (payloadsReales); if that
+ * copy was edited on this device (longer, or another text of the same
+ * length, or one more tag), the field is neither `kept` nor shorter, and the
+ * draft denies the tombstone: the delete never reaches the other devices and
+ * the queue drops it after 8 tries (R9-33). The live rules allow all of it.
+ * A tombstone that sends the field as `null` passes both.
+ *
+ * These rows pin the draft AS IT IS TODAY. Changing it (in the rules, or in
+ * what queueDelete sends) is a decision still pending: whoever makes it turns
+ * the CLOSED rows here on purpose, as 2d976f31 did with operaciones.
+ */
+describe('R9-947: a tombstone whose local copy differs, over a doc already over a cap', () => {
+  /** queueDelete's tombstone: the local copy, `deleted: true`, a newer clock. */
+  const tombstoneWith = (legacy: Data, local: Data) =>
+    merge({...legacy, ...local, ...BARE_TOMBSTONE});
+
+  const note = doc({note: 'x'.repeat(250_000)});
+  const tags = doc({tags: Array(210).fill('t')});
+
+  it('note (250 000 in the cloud): a tombstone with a longer copy (250 010) is denied', async () => {
+    await overLegacy(
+      note,
+      tombstoneWith(note, {note: 'x'.repeat(250_010)}),
+      CLOSED,
+    );
+  });
+
+  it('note: a tombstone with another text of the same 250 000 is denied', async () => {
+    await overLegacy(
+      note,
+      tombstoneWith(note, {note: 'y'.repeat(250_000)}),
+      CLOSED,
+    );
+  });
+
+  it('note: a tombstone with note: null passes', async () => {
+    await overLegacy(note, tombstoneWith(note, {note: null}), BOTH_ALLOW);
+  });
+
+  it('tags (210 in the cloud): a tombstone with 211 tags is denied', async () => {
+    await overLegacy(
+      tags,
+      tombstoneWith(tags, {tags: Array(211).fill('t')}),
+      CLOSED,
+    );
+  });
+
+  it('tags: a tombstone with another 210 tags of the same length is denied', async () => {
+    await overLegacy(
+      tags,
+      tombstoneWith(tags, {tags: Array(210).fill('u')}),
+      CLOSED,
+    );
+  });
+
+  it('tags: a tombstone with tags: null passes', async () => {
+    await overLegacy(tags, tombstoneWith(tags, {tags: null}), BOTH_ALLOW);
+  });
+});
+
 describe('the 64-field count', () => {
   /** `count` fields in all, the app's own included. */
   const wide = (count: number): Data => {
