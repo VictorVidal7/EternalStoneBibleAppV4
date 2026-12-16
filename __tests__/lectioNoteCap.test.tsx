@@ -235,7 +235,9 @@ describe('R9-945 — the lectio prayer and the note cap', () => {
     fireEvent.press(getByLabelText(tl.finish));
     await waitFor(() => expect(getByLabelText(tl.done)).toBeTruthy());
     expect(mockUpdateNote).toHaveBeenCalledTimes(1);
-    expect(String(mockUpdateNote.mock.calls[0][1]).length).toBe(NOTE_MAX_CHARS);
+    expect(String((mockUpdateNote.mock.calls[0] as unknown[])[1]).length).toBe(
+      NOTE_MAX_CHARS,
+    );
     expect(mockToast.error).toHaveBeenCalledTimes(1);
   });
 
