@@ -1346,6 +1346,288 @@ describe('S231 D2-H1 — la lectura puntual de una negada (`readDenied`) y el cu
 });
 
 // -------------------------------------------------------------
+// S233 (verificacion de cierre de R9-941) — la vida de `ServerSync.down`.
+//
+// `down` va en el `ServerSync` de cada enganche: lo pone el error del oyente
+// o el enganche que no llega a armar la coleccion («sin oyente esta
+// sesion»). No se borra nunca a mano: se va con su `ServerSync`. Un
+// enganche nuevo arma uno nuevo (con `down` en false), `stop()` vacia el
+// mapa y `unregister()` saca la entrada. Tras el error de un oyente nada se
+// re-engancha en la misma sesion (`unsubs` sigue con la coleccion) hasta el
+// proximo `start()`. Las filas HERMANO y la union fijan que con el oyente
+// caido el avance de `resolveConflict` no corre; estas fijan lo demas:
+//  - LIMPIA: caido -> `stop()` -> `start()` del MISMO motor (misma cuenta u
+//    otra): con el oyente vivo otra vez, el avance de `resolveConflict` SI
+//    corre (un `down` que sobreviviera dejaria el cursor atras: lecturas de
+//    mas en cada enganche, nunca un cambio perdido).
+//    Se mide con keepTheirs: con el oyente vivo, keepMine sube su copia y
+//    su eco (el oyente lo entrega) lleva el cursor al mismo «ahora», con o
+//    sin el avance; esa fila no distingue un `down` pegado.
+//  - SIN OYENTE: la coleccion no se arma en el enganche (`collection()`
+//    lanza); despues si, y la lectura de una negada levanta el conflicto:
+//    keepMine no mueve el cursor, y X llega al reiniciar.
+//  - RE-ENGANCHE: ese mismo enganche fallido, y `register()` otra vez en la
+//    misma sesion: el oyente nuevo esta vivo, y el avance SI corre
+//    (keepTheirs, por lo mismo).
+//  - A SU TURNO: el avance espera en la cadena detras de un lote que lee;
+//    el oyente cae mientras espera: no corre (se mira cuando le toca, no
+//    al encolarlo).
+// -------------------------------------------------------------
+
+/** `firestoreFn().collection(PATH(uid))` lanza mientras `fallar()` diga que
+ *  si. `restaurar()` en un `finally`. */
+function coleccionQueFalla(uid: string, fallar: () => boolean) {
+  const real = mockFirestoreFn.getMockImplementation()!;
+  mockFirestoreFn.mockImplementation(() => ({
+    collection: jest.fn((path: string) => {
+      if (path === PATH(uid) && fallar()) throw new Error('No Firebase App');
+      return mockMakeCollection(path);
+    }),
+  }));
+  return {restaurar: () => mockFirestoreFn.mockImplementation(real)};
+}
+
+/** L aqui (`mio`, T + `tMio`) y R del otro (T + `tMio` + 10 s): conflicto. */
+async function conflictoVivo(
+  engine: SyncEngine,
+  f: Fixture,
+  uid: string,
+  id: string,
+  T: number,
+  tMio: number,
+) {
+  f.localStore.set(
+    id,
+    copia(`L-${id}`, T + tMio) as unknown as SyncEntity<TestEntity>,
+  );
+  otro(uid, id, copia(`R-${id}`, T + tMio + 10_000));
+  await settle(30);
+  return engine
+    .__getConflictsForTests()
+    .map(
+      c =>
+        `${c.docId}: mio=${ver(c.localVersion)} suyo=${ver(c.remoteVersion)}`,
+    );
+}
+
+describe('S233 — R9-941: la vida de `ServerSync.down`', () => {
+  it.each(['misma cuenta', 'otra cuenta'] as const)(
+    'LIMPIA: el oyente cae (keepTheirs no mueve el cursor), `stop()` y `start()` del MISMO motor (%s): con el oyente vivo, keepTheirs SI lleva el cursor al reloj de «lo suyo»',
+    async cuenta => {
+      mockRuleLww = false;
+      const uid = `u-down-limpia-${cuenta === 'misma cuenta' ? 'a' : 'b'}`;
+      const T = Date.now() - 20 * MIN;
+      const f0 = makeAdapter({getMaterialFields: () => ['value']});
+      const tel = await telefono(uid, T, f0);
+      // CONTROL: caido, keepTheirs no avanza (las filas HERMANO).
+      const antes = await conflictoVivo(tel.engine, tel, uid, 'doc', T, 50_000);
+      coll(uid).__kill(new Error('unavailable'));
+      await settle();
+      await tel.engine.resolveConflict('test__doc', 'keepTheirs');
+      await settle(30);
+      const control = {antes, cursor: await cursores(tel.engine, uid, T)};
+      tel.engine.stop();
+      await settle();
+      const uid2 = cuenta === 'misma cuenta' ? uid : `${uid}-2`;
+      if (uid2 !== uid) {
+        await AsyncStorage.setItem(`@sync_first_push_done:${uid2}`, '2');
+        await AsyncStorage.setItem(cursorStorageKey('test', uid2), String(T));
+      }
+      await tel.engine.start(uid2);
+      await settle(30);
+      const despues = await conflictoVivo(
+        tel.engine,
+        tel,
+        uid2,
+        'doc2',
+        T,
+        2 * MIN,
+      );
+      const cAlEnganchar = await cursores(tel.engine, uid2, T);
+      await tel.engine.resolveConflict('test__doc2', 'keepTheirs');
+      await settle(30);
+      const c2 = await cursores(tel.engine, uid2, T);
+      expect({control, despues}).toEqual({
+        control: {
+          antes: ['doc: mio=L-doc suyo=R-doc'],
+          cursor: {memoria: 0, disco: 0},
+        },
+        despues: ['doc2: mio=L-doc2 suyo=R-doc2'],
+      });
+      // Al re-enganchar: la misma cuenta recibe R-doc (60 s, ya asentada
+      // aqui) y el cursor pasa a ella; la otra cuenta empieza en T.
+      const enganche = cuenta === 'misma cuenta' ? 60_000 : 0;
+      expect(cAlEnganchar).toEqual({memoria: enganche, disco: enganche});
+      // El `down` del oyente caido se fue con su `ServerSync` (`stop()`
+      // vacia el mapa): el avance corre, al reloj de R-doc2 (2 min + 10 s),
+      // en memoria y en disco. Con un `down` pegado, se quedaba donde
+      // estaba.
+      expect(c2).toEqual({memoria: 130_000, disco: 130_000});
+      tel.engine.stop();
+    },
+  );
+
+  it('SIN OYENTE: la coleccion no se arma al enganchar; despues si, y la lectura de la negada levanta el conflicto: keepMine no mueve el cursor, y X llega al reiniciar', async () => {
+    const uid = 'u-down-sin-oyente';
+    const T = Date.now() - 20 * MIN;
+    let fallar = true;
+    const cf = coleccionQueFalla(uid, () => fallar);
+    try {
+      await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+      await AsyncStorage.setItem(cursorStorageKey('test', uid), String(T));
+      const f = makeAdapter({getMaterialFields: () => ['value']});
+      const engine = new SyncEngine();
+      engine.register(f.adapter);
+      await engine.start(uid);
+      await settle();
+      fallar = false;
+      const enganches = coll(uid).onSnapshot.mock.calls.length;
+      otro(uid, 'x-doc', copia('X', T + MIN));
+      otro(uid, 'doc', copia('C', T + 10 * MIN));
+      editar(engine, f, 'doc', copia('W', T + 10 * MIN - 10_000));
+      await settle(30);
+      const r = {engine, ...f, uid, T};
+      const f1 = foto(engine, f, uid, 'doc', T);
+      await reintentar(engine, 1);
+      const f2 = foto(engine, f, uid, 'doc', T);
+      await engine.resolveConflict('test__doc', 'keepMine');
+      await settle(30);
+      const cursor = {
+        memoria: engine.__getCursorForTests('test') ?? null,
+        disco: (await cursores(engine, uid, T)).disco,
+      };
+      const {p2, tras} = await reiniciarYMirarX(r);
+      // CONTROL: no hubo oyente; la negada y su lectura, como en la union.
+      expect(enganches).toBe(0);
+      expect(f1).toMatchObject({
+        local: 'W',
+        nube: 'C',
+        sets: ['doc@590:negada-vieja'],
+        lecturas: 0,
+      });
+      expect(f2).toMatchObject({
+        local: 'W',
+        nube: 'C',
+        cola: [],
+        conflictos: ['doc: mio=W suyo=C'],
+        droppedWrites: 0,
+        lecturas: 1,
+      });
+      // `down` puesto por el enganche que no armo la coleccion: keepMine no
+      // avanza (el cursor ni se cargo en memoria), y X llega al reiniciar.
+      expect(cursor).toEqual({memoria: null, disco: 0});
+      expect(tras).toEqual({
+        piso: -5 * MIN,
+        xLocal: 'X',
+        xNube: 'X',
+        xEntregas: 1,
+      });
+      p2.stop();
+    } finally {
+      cf.restaurar();
+    }
+  });
+
+  it('RE-ENGANCHE: la coleccion no se arma al enganchar; `register()` otra vez en la misma sesion engancha un oyente vivo, y keepTheirs SI lleva el cursor al reloj de «lo suyo»', async () => {
+    mockRuleLww = false;
+    const uid = 'u-down-reengancha';
+    const T = Date.now() - 20 * MIN;
+    let fallar = true;
+    const cf = coleccionQueFalla(uid, () => fallar);
+    try {
+      await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+      await AsyncStorage.setItem(cursorStorageKey('test', uid), String(T));
+      const f = makeAdapter({getMaterialFields: () => ['value']});
+      const engine = new SyncEngine();
+      engine.register(f.adapter);
+      await engine.start(uid);
+      await settle();
+      fallar = false;
+      const enganches0 = coll(uid).onSnapshot.mock.calls.length;
+      engine.register(f.adapter);
+      await settle(30);
+      const enganches1 = coll(uid).onSnapshot.mock.calls.length;
+      const cs = await conflictoVivo(engine, f, uid, 'doc', T, 2 * MIN);
+      const cAntes = await cursores(engine, uid, T);
+      await engine.resolveConflict('test__doc', 'keepTheirs');
+      await settle(30);
+      const c = await cursores(engine, uid, T);
+      // CONTROL: el primer enganche no llego al oyente; el segundo, si.
+      expect({enganches0, enganches1, cs}).toEqual({
+        enganches0: 0,
+        enganches1: 1,
+        cs: ['doc: mio=L-doc suyo=R-doc'],
+      });
+      // El `ServerSync` del oyente nuevo no hereda el `down` del enganche
+      // fallido: el avance corre, al reloj de R-doc (2 min + 10 s).
+      expect(cAntes).toEqual({memoria: 0, disco: 0});
+      expect(c).toEqual({memoria: 130_000, disco: 130_000});
+      engine.stop();
+    } finally {
+      cf.restaurar();
+    }
+  });
+
+  it.each(['cae', 'sigue vivo'] as const)(
+    'A SU TURNO: keepMine espera en la cadena detras de un lote que lee un `removed`; el oyente %s mientras espera',
+    async oyente => {
+      mockRuleLww = false;
+      const uid = `u-down-turno-${oyente === 'cae' ? 'cae' : 'vivo'}`;
+      const T = Date.now() - 20 * MIN;
+      otro(uid, 'h', copia('H', T + 30_000));
+      const f0 = makeAdapter({getMaterialFields: () => ['value']});
+      const tel = await telefono(uid, T, f0);
+      const cs = await conflictoVivo(tel.engine, tel, uid, 'doc', T, 50_000);
+      const g = lecturaEnCamino('h');
+      otro(uid, 'h', copia('H0', T - DAY));
+      await settle();
+      const lecturasH = coll(uid).doc('h').get.mock.calls.length;
+      // keepMine fija su «ahora» al resolver; el avance, a su turno.
+      const desde = Date.now() - T;
+      await tel.engine.resolveConflict('test__doc', 'keepMine');
+      const hasta = Date.now() - T;
+      await settle();
+      const cEsperando = await cursores(tel.engine, uid, T);
+      if (oyente === 'cae') coll(uid).__kill(new Error('unavailable'));
+      await settle();
+      otro(uid, 'x-doc', copia('X', T + 2 * MIN));
+      await settle();
+      g.abrir();
+      mockGetGate = null;
+      await settle(30);
+      const c = await cursores(tel.engine, uid, T);
+      // CONTROL: el conflicto, la lectura de h en camino, y el avance de
+      // keepMine esperando detras (R9-183): el cursor, en H (30 s).
+      expect({cs, lecturasH, cEsperando}).toEqual({
+        cs: ['doc: mio=L-doc suyo=R-doc'],
+        lecturasH: 1,
+        cEsperando: {memoria: 30_000, disco: 30_000},
+      });
+      if (oyente === 'sigue vivo') {
+        // Con el oyente vivo, a su turno el avance corre: «ahora».
+        expect(c.disco).toBe(c.memoria);
+        expect(c.memoria).toBeGreaterThanOrEqual(desde);
+        expect(c.memoria).toBeLessThanOrEqual(hasta);
+        tel.engine.stop();
+        return;
+      }
+      // `down` se mira cuando le toca, no al encolar: el oyente cayo mientras
+      // esperaba, y el cursor se queda en H. X (escrita tras la caida) llega
+      // al reiniciar.
+      expect(c).toEqual({memoria: 30_000, disco: 30_000});
+      const {p2, tras} = await reiniciarYMirarX({...tel, uid, T});
+      expect(tras).toEqual({
+        piso: 30_000 - 5 * MIN,
+        xLocal: 'X',
+        xNube: 'X',
+        xEntregas: 1,
+      });
+      p2.stop();
+    },
+  );
+});
+
+// -------------------------------------------------------------
 // D2-H3 — CIERTO EN EL PASO, FALSO EN EL DESENLACE que el informe da;
 // ARREGLADO en la 233 (`R9-942`).
 //
