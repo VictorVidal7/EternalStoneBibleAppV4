@@ -2570,9 +2570,12 @@ export const translations = {
       // S233 (Duet D9-1) — the verse's note leaves no room for any prayer
       // (it is over the cap, or within a header of it): shortening the
       // prayer would never be enough. {{room}}: how long the note may be
-      // for THIS prayer to fit.
+      // for THIS prayer to fit. S236 — shorter: with {{count}} and {{max}}
+      // it took 7 lines and the toast shows 6 (`DEFAULT_MESSAGE_LINES`, shared
+      // by every toast): the AVD cut «…y vuel[ve a intentarlo.]». {{room}}
+      // already says what to do.
       noteFullForPrayer:
-        'La nota de este versículo es demasiado larga para añadirle tu oración: con ella tendría {{count}} caracteres y el máximo es {{max}}. Acorta la nota del versículo a {{room}} caracteres o menos y vuelve a intentarlo.',
+        'La nota de este versículo es demasiado larga para añadirle tu oración. Acorta la nota a {{room}} caracteres o menos y vuelve a intentarlo.',
       error: 'No se pudo cargar el pasaje',
       exitA11y: 'Salir de Momento con Dios',
     },
@@ -9314,7 +9317,7 @@ export const translations = {
         "With your prayer, this verse's note would have {{count}} characters and the maximum is {{max}}. Shorten your prayer or the verse's note.",
       // S233 (Duet D9-1) — see the Spanish.
       noteFullForPrayer:
-        "This verse's note is too long to add your prayer to it: with it, the note would have {{count}} characters and the maximum is {{max}}. Shorten the verse's note to {{room}} characters or fewer and try again.",
+        "This verse's note is too long to add your prayer to it. Shorten the note to {{room}} characters or fewer and try again.",
       error: 'Could not load the passage',
       exitA11y: 'Exit Moment with God',
     },
