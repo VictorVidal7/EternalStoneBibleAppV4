@@ -351,6 +351,12 @@ export default function VerseReadingScreen() {
   // must collapse to one key or a favorite/highlight silently fails to match
   // (Sprint 58 bug). See canonicalBookName.
   const canonicalBook = canonicalBookName(book);
+  // S236 (D20) — the chapter whose highlights `verseHighlights` holds now,
+  // kept fresh during render (the `selectedVersesRef` idiom). This screen
+  // stays mounted across `router.replace`, so a highlight write that resolves
+  // after a chapter change checks it before touching the paint.
+  const highlightChapterRef = useRef(`${canonicalBook}:${chapterNum}`);
+  highlightChapterRef.current = `${canonicalBook}:${chapterNum}`;
   const bookTheme = getBookTheme(bookInfo?.name || '');
   // Display name follows the READING VERSION's language (RVR1960 → "Juan",
   // WEB/KJV → "John"), not the app UI language, so the reader title, the share
@@ -2555,7 +2561,27 @@ export default function VerseReadingScreen() {
     if (!highlightService || selectedVerses.size === 0) return;
     haptics.tap();
     const nums = Array.from(selectedVerses);
-    const next = new Map(verseHighlights);
+    // S236 (D20) — what was saved, by verse (null = cleared), applied onto
+    // the paint as it is WHEN the writes end, not onto a copy taken at the
+    // tap: in between, a chapter change loads another map and another
+    // apply can paint (and save) another verse.
+    const saved = new Map<number, string | null>();
+    const chapterKey = `${canonicalBook}:${chapterNum}`;
+    const paintSaved = () => {
+      // The reader moved on to another chapter: these verses are not shown
+      // (its load reads them from the store when it comes back).
+      if (highlightChapterRef.current !== chapterKey || saved.size === 0) {
+        return;
+      }
+      setVerseHighlights(prev => {
+        const next = new Map(prev);
+        saved.forEach((c, num) => {
+          if (c === null) next.delete(num);
+          else next.set(num, c);
+        });
+        return next;
+      });
+    };
     const engine = getSyncEngine();
     try {
       for (const num of nums) {
@@ -2578,7 +2604,7 @@ export default function VerseReadingScreen() {
               ),
             holds?.get(num),
           );
-          next.delete(num);
+          saved.set(num, null);
         } else {
           // R9-44 — recoloring a verse that ALREADY has a highlight must not
           // touch the category/note the reader wrote on it (nor reset its
@@ -2592,7 +2618,7 @@ export default function VerseReadingScreen() {
           // before still had its row, and the UPDATE found none.
           // R9-866 (round 2) — queued inside the verse's step, so a delete
           // tapped right after is queued after it.
-          const saved = await highlightService.setHighlightColor(
+          const stored = await highlightService.setHighlightColor(
             verseId,
             canonicalBook,
             chapterNum,
@@ -2609,11 +2635,10 @@ export default function VerseReadingScreen() {
           // can be a newer copy of another device (its colour), and with no
           // row (a remote delete took it) nothing is painted. A rejection
           // (the write failed) leaves the paint as it was (the catch).
-          if (saved) next.set(num, saved.color);
-          else next.delete(num);
+          saved.set(num, stored ? stored.color : null);
         }
       }
-      setVerseHighlights(next);
+      paintSaved();
       // Highlight milestones used to unlock only on the NEXT reading event;
       // one check per apply covers every verse just written (the count is a
       // live table count). Removals need no check — unlocks never revert.
@@ -2625,9 +2650,9 @@ export default function VerseReadingScreen() {
       }
     } catch (err) {
       // S236 (VISTOS de la 221) — the verses before the one that rejected
-      // ARE saved: paint them. `next` carries only those (a verse is set in
+      // ARE saved: paint them. `saved` carries only those (a verse is set in
       // it after its write resolved), so the failed one keeps its paint.
-      setVerseHighlights(next);
+      paintSaved();
       logger.error('Error applying highlight', err as Error, {
         component: 'VerseReadingScreen',
       });
