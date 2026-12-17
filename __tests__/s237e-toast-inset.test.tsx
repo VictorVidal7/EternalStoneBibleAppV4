@@ -48,7 +48,7 @@ const toast = (
 );
 
 describe('S237e — el toast de arriba bajo la barra de estado', () => {
-  test.each([48, 24])(
+  test.each([48, 24, 0])(
     'Android con inset %i: el toast empieza bajo la barra (inset + 8)',
     top => {
       setOS('android');
