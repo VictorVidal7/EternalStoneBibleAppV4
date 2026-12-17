@@ -3287,7 +3287,10 @@ export default function VerseReadingScreen() {
                       ? effectiveColors.textTertiary
                       : effectiveColors.primary,
                   },
-                ]}>
+                ]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}>
                 {t.previous}
               </Text>
             </TouchableOpacity>
@@ -3331,7 +3334,10 @@ export default function VerseReadingScreen() {
                       ? effectiveColors.textTertiary
                       : effectiveColors.primary,
                   },
-                ]}>
+                ]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}>
                 {t.next}
               </Text>
               <Ionicons

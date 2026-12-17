@@ -444,3 +444,30 @@ describe('S236 — varios versículos y uno rechaza: se pinta lo guardado antes 
     r.unmount();
   });
 });
+
+/**
+ * S236 (VISTOS 194g, `_scratch/S194g/b2.png`) — with the system font at 2.0
+ * the header broke «Siguient / e». «Anterior» and «Siguiente» get the
+ * treatment of the title between them: one line, shrinking to 75 %; and each
+ * button keeps its whole word as its label, for TalkBack.
+ */
+describe('S236 — cabecera: «Anterior» y «Siguiente» en una línea, como el título', () => {
+  it.each([
+    ['Anterior', t.previous],
+    ['Siguiente', t.next],
+  ])(
+    '«%s»: una línea, se achica hasta 0,75; el botón la nombra entera',
+    async (_label, word) => {
+      const r = render(<ChapterReader />);
+      await settle();
+      const text = r.getByText(word);
+      expect(text.props).toMatchObject({
+        numberOfLines: 1,
+        adjustsFontSizeToFit: true,
+        minimumFontScale: 0.75,
+      });
+      expect(r.getByRole('button', {name: word})).toBeTruthy();
+      r.unmount();
+    },
+  );
+});
