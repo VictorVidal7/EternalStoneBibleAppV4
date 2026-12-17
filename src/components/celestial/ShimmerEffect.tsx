@@ -55,20 +55,26 @@ export const ShimmerEffect: React.FC<ShimmerEffectProps> = ({
       ];
 
   useEffect(() => {
-    if (enabled) {
-      translateX.value = withDelay(
-        delay,
-        withRepeat(
-          withTiming(SCREEN_WIDTH * 2, {
-            duration,
-            easing: Easing.inOut(Easing.ease),
-          }),
-          -1,
-          false,
-        ),
-      );
+    if (!enabled) {
+      // Off: the sweep stops and rests where it starts on mount (the strip is
+      // not drawn, but an endless loop on the value still commits each frame).
+      cancelAnimation(translateX);
+      translateX.value = -SCREEN_WIDTH;
+      return;
     }
-  }, [enabled, delay, duration]);
+    translateX.value = withDelay(
+      delay,
+      withRepeat(
+        withTiming(SCREEN_WIDTH * 2, {
+          duration,
+          easing: Easing.inOut(Easing.ease),
+        }),
+        -1,
+        false,
+      ),
+    );
+    return () => cancelAnimation(translateX);
+  }, [enabled, delay, duration, translateX]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{translateX: translateX.value}],
