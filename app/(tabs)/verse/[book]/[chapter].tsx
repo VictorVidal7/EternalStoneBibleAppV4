@@ -2561,24 +2561,26 @@ export default function VerseReadingScreen() {
     if (!highlightService || selectedVerses.size === 0) return;
     haptics.tap();
     const nums = Array.from(selectedVerses);
-    // S236 (D20) — what was saved, by verse (null = cleared), applied onto
-    // the paint as it is WHEN the writes end, not onto a copy taken at the
-    // tap: in between, a chapter change loads another map and another
-    // apply can paint (and save) another verse.
-    const saved = new Map<number, string | null>();
     const chapterKey = `${canonicalBook}:${chapterNum}`;
-    const paintSaved = () => {
-      // The reader moved on to another chapter: these verses are not shown
-      // (its load reads them from the store when it comes back).
-      if (highlightChapterRef.current !== chapterKey || saved.size === 0) {
-        return;
-      }
+    // S236 (D24) — the selection this tap acted on. When the writes end, the
+    // selection and the picker are closed only if they are still these: the
+    // reader may have selected other verses (here or in another chapter)
+    // while a write waited for its turn.
+    const tapSelection = selectedVersesRef.current;
+    // S236 (D20, D24) — each verse is painted with what was saved, right when
+    // ITS write resolves, onto the paint as it is then (not a copy taken at
+    // the tap). Not at the end, all together: while this apply waits for a
+    // later verse's turn, another apply can save and paint a newer colour on
+    // a verse this one already wrote, and a late repaint put the old one
+    // back. A verse whose write rejects is not painted.
+    const paintVerse = (num: number, c: string | null) => {
+      // The reader moved on to another chapter: this verse is not shown (its
+      // load reads it from the store when the reader comes back).
+      if (highlightChapterRef.current !== chapterKey) return;
       setVerseHighlights(prev => {
         const next = new Map(prev);
-        saved.forEach((c, num) => {
-          if (c === null) next.delete(num);
-          else next.set(num, c);
-        });
+        if (c === null) next.delete(num);
+        else next.set(num, c);
         return next;
       });
     };
@@ -2604,7 +2606,7 @@ export default function VerseReadingScreen() {
               ),
             holds?.get(num),
           );
-          saved.set(num, null);
+          paintVerse(num, null);
         } else {
           // R9-44 — recoloring a verse that ALREADY has a highlight must not
           // touch the category/note the reader wrote on it (nor reset its
@@ -2635,10 +2637,9 @@ export default function VerseReadingScreen() {
           // can be a newer copy of another device (its colour), and with no
           // row (a remote delete took it) nothing is painted. A rejection
           // (the write failed) leaves the paint as it was (the catch).
-          saved.set(num, stored ? stored.color : null);
+          paintVerse(num, stored ? stored.color : null);
         }
       }
-      paintSaved();
       // Highlight milestones used to unlock only on the NEXT reading event;
       // one check per apply covers every verse just written (the count is a
       // live table count). Removals need no check — unlocks never revert.
@@ -2650,15 +2651,19 @@ export default function VerseReadingScreen() {
       }
     } catch (err) {
       // S236 (VISTOS de la 221) — the verses before the one that rejected
-      // ARE saved: paint them. `saved` carries only those (a verse is set in
-      // it after its write resolved), so the failed one keeps its paint.
-      paintSaved();
+      // ARE saved and were painted as each resolved; the failed one keeps
+      // its paint.
       logger.error('Error applying highlight', err as Error, {
         component: 'VerseReadingScreen',
       });
     }
-    setShowHighlightPicker(false);
-    clearSelection();
+    if (
+      highlightChapterRef.current === chapterKey &&
+      selectedVersesRef.current === tapSelection
+    ) {
+      setShowHighlightPicker(false);
+      clearSelection();
+    }
   }
 
   // Get selected verses as text
