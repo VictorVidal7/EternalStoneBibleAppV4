@@ -78,8 +78,13 @@ describe('Revisor S237c — la relectura de la carga (R8)', () => {
       await settle();
       load = next;
     }
+    // Sin escrituras nuevas durante la 7.ª lectura, la carga no lee más (lo
+    // que la hace terminar sin tope bajo: la foto del contador se toma en
+    // CADA vuelta). Una 8.ª lectura tomaría esta compuerta.
+    const extra = holdChapterRead();
     load.resolve();
     await settle();
+    expect(table.chapterReadGate).toBe(extra.promise);
     expect(store()).toEqual({2: 'amarillo'});
     expect(paints(r)).toEqual(['nada', 'amarillo', 'nada']);
     r.unmount();
