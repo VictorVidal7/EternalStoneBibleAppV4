@@ -1157,6 +1157,13 @@ export default function VerseReadingScreen() {
     t,
     toast,
   };
+  // D28 (E) — whether the reader is covered right now (written with each
+  // render, from `readerCovered` below), and what the reading timer unlocked
+  // while it was.
+  const readerCoveredRef = useRef(false);
+  const heldAchievementsRef = useRef<Parameters<typeof notifyAchievements>[0]>(
+    [],
+  );
 
   // ✨ Track reading progress after 5 seconds
   useEffect(() => {
@@ -1228,10 +1235,17 @@ export default function VerseReadingScreen() {
               a => a.name || (a as {title?: string}).title,
             ),
           });
-          // Celebrate them via the global modal. Pre-Sprint-64 these were
+          // Celebrate them via the global notice. Pre-Sprint-64 these were
           // computed and dropped (the modal's setter was never wired), so
           // reader unlocks only ever showed in the Achievements tab.
-          notifyAchievements(newAchievements);
+          // D28 (E) — not while the reader is covered (another route on top,
+          // or one of its own sheets open): held, and told when it is
+          // uncovered again (see `readerCovered` below).
+          if (readerCoveredRef.current) {
+            heldAchievementsRef.current.push(...newAchievements);
+          } else {
+            notifyAchievements(newAchievements);
+          }
         }
       } catch (error) {
         logger.error('Error tracking reading progress', error as Error, {
@@ -2001,6 +2015,46 @@ export default function VerseReadingScreen() {
         jumpStackRef.current = [];
       };
     }, []),
+  );
+  // D28 (E) — the reading timer's achievements wait while the reader is
+  // covered: another route on top (Lectio, comparing versions, another tab)
+  // or one of its OWN windows open — every native Modal it renders: the
+  // note sheet, the image card, cross-references, original languages, add
+  // to a collection, the two confirms (remove a highlight / a favorite),
+  // immersive mode and reading preferences. A toast fired under one of the
+  // sheets without a ToastHost would be drawn behind it (R9-560); with one,
+  // it would still land on what the user is doing. The selection toolbar,
+  // the colour picker, «Más» and the «globito» are plain views in the
+  // reader's own window: a toast is drawn above them and takes no touch, so
+  // they do not hold it.
+  const readerCovered =
+    !screenFocused ||
+    noteModalVisible ||
+    imageModalVisible ||
+    crossRefsVisible ||
+    originalsVisible ||
+    collectionFavoriteId !== null ||
+    highlightRemovalConfirm !== null ||
+    favoriteRemoval !== null ||
+    immersiveModeActive ||
+    readerPrefsVisible;
+  readerCoveredRef.current = readerCovered;
+  useEffect(() => {
+    if (readerCovered || heldAchievementsRef.current.length === 0) return;
+    const held = heldAchievementsRef.current;
+    heldAchievementsRef.current = [];
+    trackingHelpersRef.current.notifyAchievements(held);
+  }, [readerCovered]);
+  // Unmounted still covered (its route popped or replaced while under
+  // another screen): told anyway, not dropped in silence. They are unlocked
+  // already; the notice is a toast, it covers nothing and waits its turn.
+  useEffect(
+    () => () => {
+      const held = heldAchievementsRef.current;
+      heldAchievementsRef.current = [];
+      if (held.length > 0) trackingHelpersRef.current.notifyAchievements(held);
+    },
+    [],
   );
   useBackHandlerStep(() => {
     const previous = jumpStackRef.current.pop();
