@@ -272,7 +272,11 @@ it('D28-3 (adaptada): el aviso no se come toques: no hay fondo que cierre nada, 
   await act(async () => {
     fireEvent.press(screen.getByText('Ver'));
   });
-  expect(mockRouter.dismissTo).toHaveBeenCalledWith('/(tabs)/achievements');
+  // Un solo logro: también abre ese logro (S237c; d28LogroVerAbreElLogro).
+  expect(mockRouter.dismissTo).toHaveBeenCalledWith({
+    pathname: '/(tabs)/achievements',
+    params: {logro: 'verses_10'},
+  });
 });
 
 it('D28-4 (invertida): dos logros juntos son UN aviso con los dos nombres y UNA vibración', async () => {

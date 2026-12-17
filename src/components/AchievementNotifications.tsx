@@ -14,7 +14,8 @@
  *   guardada», el aviso de lectio del lector); espera a que se vaya.
  * - «Ver» lleva a la pestaña Logros, igual que «Ver todos los logros» de la
  *   colección de insignias (R9-848: `dismissTo` desde la pila raíz, sin
- *   apilar otro `(tabs)`; desde una pestaña, `navigate`).
+ *   apilar otro `(tabs)`; desde una pestaña, `navigate`). Con un solo logro
+ *   en el aviso, además abre su detalle (`?logro=<id>`).
  *
  * No dibuja nada: todo lo pinta el `ToastProvider`, así que tiene que estar
  * montado DENTRO de él (app/_layout.tsx lo monta en AppContent, que está
@@ -63,6 +64,15 @@ export const AchievementNotifications: React.FC = () => {
       if (!merged.some(m => m.id === a.id)) merged.push(a);
     }
     waitingRef.current = merged;
+    // Un solo logro: «Ver» abre ESE logro (`?logro=<id>`, lo lee
+    // AchievementsScreen). Varios: solo la pestaña.
+    const target =
+      merged.length === 1
+        ? {
+            pathname: '/(tabs)/achievements' as const,
+            params: {logro: merged[0].id},
+          }
+        : '/(tabs)/achievements';
     toast.show({
       message: achievementToastMessage(merged, t),
       variant: 'success',
@@ -80,8 +90,8 @@ export const AchievementNotifications: React.FC = () => {
         // no pasa nada: ahí, `navigate` (un salto de pestaña).
         onPress: () =>
           router.canDismiss()
-            ? router.dismissTo('/(tabs)/achievements')
-            : router.navigate('/(tabs)/achievements'),
+            ? router.dismissTo(target)
+            : router.navigate(target),
       },
       onShow: () => {
         waitingRef.current = [];
