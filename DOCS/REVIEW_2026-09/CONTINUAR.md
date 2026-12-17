@@ -1085,6 +1085,18 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
 
+- **Decidido por Victor en la 237d** (en el chat de la 237d, 2026-12-17; AskUserQuestion). Manda sobre `BUGS.md`.
+  Lo de aspecto va junto a la rama SIGUIENTE (chica, de aspecto, medida en el AVD a letra 2,0), no a
+  `fix/s237c-lector-y-pestanas`.
+  1. **La pestaña en inglés: «Awards»** (antes «Badges»; con el asesor: el choque con «Badges and Titles» se arregla en
+     la palabra de la pestaña). Adentro, igual («Badges and Titles», «My Badges»); en español, sin cambios.
+  2. **El aviso de varios logros: la cuenta + 2 nombres + «y N más»** («¡3 logros desbloqueados! A, B y 1 más»). Si
+     a letra 2,0 ya se cortan DOS nombres, vuelve a Victor antes de hacerlo.
+  3. **Los toasts bajo la barra de estado** (anterior, `Toast.tsx`, `top: 20` sin insets): **sí, en la rama
+     siguiente**, con el inset real.
+  4. **El diálogo del ✕ de `R9-960`: sí a los dos cambios** (se cierra al cambiar de capítulo o versión; no se abre si
+     el capítulo cambió mientras el ✕ leía).
+
 - **Decidido por Victor en la 237 y la 237c** (en los chats de la 237 y la 237c, 2026-12-17; AskUserQuestion). Manda
   sobre `BUGS.md`. Detalle: `detail/S230-reglas-lww.md` §14.
   1. **Logros (D28): C + D + E.** Un aviso chico con el `ToastProvider` (no tapa ni se come toques; al tocarlo abre el
@@ -2524,6 +2536,8 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `INSTRUCCIONES-D30.md`, `revision-lector.md`, `revision-logros.md`, `revision-D27.md`, `informe-avd.md` y los
     `.part` del bundle.
   - **El OK de merge y push** de `fix/s237c-lector-y-pestanas`, después de D30.
+  - ~~**Aspecto, para mirar**~~ Victor (237d, §7): «Awards» en la pestaña en inglés; «y N más»; los toasts con el
+    inset, en la rama siguiente; sí a los dos cambios del ✕. A5, informado. Lo que sigue es el texto de la 237c.
   - **Aspecto, para mirar (con captura en `_scratch/S237c-avd/`):** «Badges» abre «My Achievements», que adentro
     enlaza a «Badges and Titles» / «My Badges» (dos cosas llamadas «badges»); un aviso de 3 logros a letra 2,0 se
     corta («…Estudiante Di…»; opción: la cuenta, dos nombres y «y N más»); todos los toasts quedan bajo la barra de
