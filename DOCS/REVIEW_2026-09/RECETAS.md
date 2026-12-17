@@ -110,6 +110,27 @@ INCRUSTA: buscar el `<init>` en `mapping.txt`/DEX. Agentes: apuntarlos a copias 
   `-no-snapshot-save` no protege nada. RevenueCat no ve los reembolsos de Play: un reembolso de prueba lleva también
   el «Refund» del panel de RevenueCat (que no hace soltar a Google un pedido ya reembolsado). El código 20 de
   «Restaurar» con texto del servidor en `underlyingErrorMessage` es el 7651 del backend, no un pago pendiente.
+- Desde la 235:
+  - **Sin red con Metro vivo:** cortar SOLO el DNS (`settings put global private_dns_specifier no-existe.invalid` y
+    `private_dns_mode hostname`; al final, `settings delete` de los dos). `svc wifi disable` tira la pantalla roja: el
+    dev client no llega a Metro y cae al bundle de assets. Ojo: cortado ANTES del arranque, el SDK sabe desde el
+    principio que no hay red (no es el caso «sin red y el SDK sin notarlo»).
+  - **El portapapeles del emulador es el de Windows:** las capturas muestran en la barra de Gboard lo que Victor
+    copió (enlaces, rutas). No usar Ctrl+C con textos de prueba, revisar las capturas antes de mandarlas a Duet o
+    fuera, y avisarle a Victor si quedó un texto grande en su portapapeles.
+  - **Inicio no deja dormir a `uiautomator`:** con Inicio a la vista y racha de 1 o más, el `dump` sale viejo o falla
+    (el pulso de la racha, `StatsCard`; deducido en AVD-E); guiarse por capturas, o ir por enlace (`eternalbible://…`). Los popups de logros se comen toques.
+  - **Con la cuenta de Victor (`Pixel_9_Pro_Prueba`):** trae la app de Play; el APK debug no entra encima (otra
+    firma). Solo en un arranque `-read-only` y después de COMPROBAR que descarta (una marca en `/sdcard` que no
+    sobrevive a `emu kill` + arranque). El SHA-1 del keystore debug (`keytool -exportcert … | sha1sum`; el `-list`
+    localizado muestra el SHA-256 con la etiqueta «SHA1») tiene que estar en `firebase apps:android:sha:list`.
+    Importar con cuenta REEMPLAZA la sección en la nube: antes, ensayo en jest del archivo exacto
+    (`__tests__/s235-ensayo-respaldo-minimo.test.ts`: una sección, las demás AUSENTES; `[]` y `null` vacían).
+  - **`_scratch` no se versiona:** una prueba no lee de ahí (pasa local y falla en CI): `__tests__/fixtures/`.
+  - **Agentes en worktree:** no pueden correr `git -C <principal>`; `git show <rama>:<ruta>` desde su worktree sí.
+    `git add -f` de `_scratch` hace que lint-staged imprima «FAILED», pero el commit entra (mirar `git show --stat`).
+    Una variante temporal de JS para medir (Metro sirve el principal): la aplica y la revierte el principal, de a una,
+    con un script `aplicar`/`revertir` (`_scratch/S235-avd/variante-textinput.sh.txt`).
 
 ## Publicar
 

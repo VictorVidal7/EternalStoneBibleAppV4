@@ -21418,7 +21418,7 @@ conocido), ahora)`, con la instancia activa (`getSyncEngine`). «Conocido» es `
       de 3 a los ~42 s; 200 000 → 3 de 3 a los ~82 s; sin Inicio, viva a los 120 s. **El markdown no es la causa**
       ni pesa en el tiempo: el costo es el maquetado del texto entero. La hipótesis de la 234 (el cierre, con
       react-native-screens) no se sostiene.
-    - Candidato, POR LECTURA y sin confirmar en el aparato: los `ShimmerCard` de `app/(tabs)/index.tsx`
+    - CONFIRMADO en el aparato (AVD-E, ver `R9-959`): el brillo de los `ShimmerCard` de `app/(tabs)/index.tsx`
       (`withRepeat(-1)`, `src/components/celestial/ShimmerEffect.tsx:131`). El mismo commit por cuadro cuesta CPU
       siempre: `R9-959`.
     - **➡️ LANZAMIENTO en la sesión 235 — Decidido por Victor:** «Pausar Inicio oculto» (las animaciones de Inicio
@@ -21530,10 +21530,17 @@ conocido), ahora)`, con la instancia activa (`getSyncEngine`). «Conocido» es `
   `_scratch/S235-avd-C/r954-textinput/informe-r954.md`): un commit de Fabric en cada cuadro (~60/s, 6
   `UPDATE_PROPS`), aun con Inicio fuera de la vista. Sin Inicio (el lector en frío por un enlace) o con las
   animaciones del sistema en 0: 0 commits por cuadro. Cuesta batería, y es la condición del cierre de `R9-954`.
-  `uiautomator` no puede volcar con Inicio a la vista («could not get idle state»).
-  - Candidato, POR LECTURA y sin confirmar en el aparato: los `ShimmerCard` de `app/(tabs)/index.tsx`, que animan
-    `opacity` con `withRepeat(..., -1)` (`src/components/celestial/ShimmerEffect.tsx:131`) y se apagan con
-    `reducedMotion`.
+  - **CONFIRMADO en el aparato (AVD-E, `Medium_Phone`, Perfetto y `/proc`; `_scratch/S235-avd-E/informe-E.md`):** es
+    el brillo de `ShimmerCard`, `glowOpacity = withRepeat(withTiming(0.6, 2000), -1, true)`
+    (`src/components/celestial/ShimmerEffect.tsx:131`; 7 en `app/(tabs)/index.tsx`, 6 montadas en la prueba). Con una
+    variante temporal que solo lo apagaba (`:127` → `if (true)`, revertida): 0 commits por cuadro (antes 57-60/s con
+    6 `UPDATE_PROPS`) y el hilo principal 4-5 % con el lector arriba (antes 16-18 %); el control revertido volvió a
+    58,9/s y 19 %. `shimmerEnabled={false}` apaga el barrido, no el brillo: el brillo solo se apaga con `showGlow` o
+    `reducedMotion`. El hilo JS, en 0 %: el bucle corre en Reanimated. Arreglo sugerido: pausar el brillo cuando Inicio
+    pierde el foco (`useIsFocused` → `cancelAnimation(glowOpacity)`) o quitar el brillo perpetuo.
+  - Lo que traba a `uiautomator` con Inicio a la vista («could not get idle state») es, DEDUCIDO, el pulso de la racha
+    de `StatsCard` (`StatsCard.tsx:147`, `Animated.loop` con driver nativo; no hace commits): volcó con racha 0 y el
+    brillo activo, y falló con racha 1 y la variante puesta.
   - Severidad tentativa (P3): debug y emulador; confirmarla en un build de release.
   - **➡️ LANZAMIENTO en la sesión 235 — Decidido por Victor:** va con `R9-954`, «Pausar Inicio oculto» (las
     animaciones de Inicio se detienen cuando Inicio no está enfocado), en la 236 con Duet D19 de autor.
