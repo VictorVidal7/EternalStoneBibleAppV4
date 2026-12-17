@@ -576,6 +576,23 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     base 776 suites, 9 846. **Nada publicado.** **Sigue:** el OK de Victor para mergear (§8); la 236 con Duet D18
     (F1) y D19 («Pausar Inicio oculto»), su revisión y lo en vivo; la sesión de sync (`R9-957`, `R9-958`, con
     Fable desde el lunes 2026-12-21).
+47. **La 236: Duet D18 y D19 de vuelta, lo en vivo, y una segunda tanda chica sin sync** Hecha en la rama
+    `fix/s236-inicio-y-f1` (sobre `main` `7d80555a`; último commit de código `c5d1ed1b`; SIN mergear; detalle en
+    `detail/S230-reglas-lww.md` §13; 2026-12-16): principal Opus 5.5 `high`, asesor Fable pocas veces, agentes Opus
+    (AVD en debug y en release, inventario, geometría, triaje, cuatro revisores). Duet D18 a D22 de autor o lector.
+    ✅ `R9-954` y `R9-959` («Pausar Inicio oculto», D19, `e3f18b27`; MEDIDO: con Inicio montado y una tecla, 6 de 6
+    vivas contra 6 de 6 SIGABRT de la base del mismo día; 0 commits por cuadro con Inicio oculto en debug y en
+    release; `R9-959` P3 confirmada en release, ~7 puntos de un núcleo), F1 de `R9-953` (D18, `5ed3f59f`; VISTO: a
+    767 dp la X cierra al primer toque). Sin número: el lector de la 221 y su regresión D20-A (encontrada por el
+    lector adversario D20 y arreglada antes del merge), la cabecera a letra 2,0 (194g), las pruebas de licencias
+    (227), el aviso de lectio (`R9-945`), el arnés de Inicio (D21) y el barrido latente de `ShimmerEffect` (D22). H2
+    de `R9-949`: preparado y no corrido (la app sin sesión en el AVD de la cuenta; Victor: «Dejarlo para otra
+    sesión»). Reglas 268; jest de la base 780 suites, 9 888. **Nada publicado.** **P1 + P2 = 2** (`R9-126`,
+    `R9-136`); 15 abiertos y 2 sin verificar de 959, todos con etiqueta; «sin etiqueta: 0».
+    <!-- S236-PENDIENTE: D23 (revisión) y D24 (lector adversario): si entran commits, sumar sus shas y el último commit de código; y el `validate` del cierre -->
+    **Sigue:** Victor ve la cabecera y el aviso de lectio y da (o no) el OK de merge (§8); la 237, la sesión de sync
+    (`R9-957`, `R9-958`, con Fable desde el lunes 2026-12-21); H2 y la cuenta del AVD, en la próxima sesión con el
+    AVD (`detail/PENDIENTES-EN-VIVO.md`, 236).
 
 Lo de abajo es el registro de antes.
 
@@ -1045,6 +1062,19 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Decidido por Victor en la 236** (en el chat de la 236, 2026-12-16; AskUserQuestion). Manda sobre `BUGS.md`.
+  Detalle: `detail/S230-reglas-lww.md` §13.
+  1. **Duet de autor para D18 (F1 de `R9-953`) y D19 («Pausar Inicio oculto», `R9-954` y `R9-959`).**
+  2. **H2 de `R9-949` con su cuenta del AVD:** primero un sí al corte por DNS (la preparación mostró que no puede
+     medir H2; no se corrió); después «sí, H2 con el corte por app» (por uid, en el orden que no destruye los
+     sockets). Con la app sin sesión en ese AVD: «Dejarlo para otra sesión».
+  3. **Por el asesor (Victor: «consultar con advisor», varias veces; adoptado en lo técnico):** la sesión de sync de
+     `R9-957` y `R9-958`, a la 237. Para sumar alcance en una sesión: de autor solo lo ya visto o medido, en un
+     archivo sin nadie en vuelo y sin sync, dinero ni cuenta; un lector adversario por tanda; el aspecto lo elige
+     Victor.
+  4. **Del aspecto:** la cabecera del lector a letra 2,0 y el aviso de lectio (texto más corto y 7 s) se le muestran
+     a Victor antes del merge (§8, 236).
 
 - **Decidido por Victor en la 234** (en el chat de la 234, 2026-12-16; AskUserQuestion). Manda sobre `BUGS.md`.
   Detalle: `detail/S230-reglas-lww.md` §11.
@@ -2458,6 +2488,16 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
+- **De la 236** (ver `detail/S230-reglas-lww.md` §13).
+  - **Ver dos cambios de aspecto antes del merge:** la cabecera del lector a letra 2,0 («Anterior» y «Siguiente»
+    en una línea, achicadas dentro de su lado; a 360 dp «Siguiente» queda al 0,60 de su tamaño a 2,0:
+    `_scratch/S236-avd-chequeo/cab-comparacion-f2.png`, de arriba abajo 427 antes, 427 ahora, 360 antes, 360
+    ahora) y el aviso de lectio (el texto sin «con ella tendría … y el máximo es …», 7 s:
+    `_scratch/S236-avd-F1-d18/lx-es-toast.png` y `lx-en2-toast.png`; el de 7 s, `_scratch/S236-avd-chequeo/`).
+  - **El OK de merge y push de `fix/s236-inicio-y-f1`.** Mergear no publica nada: las reglas siguen en el borrador.
+  - D23 (el salto de la hoja al reabrir) y D24 (el segundo lector adversario): su resultado, antes del merge.
+    <!-- S236-PENDIENTE: lo que D23 y D24 dejen para decidir (o tachar este punto si no dejan nada) -->
+
 - **De la 234** (ver `detail/S230-reglas-lww.md` §11).
   - ~~El OK de merge y push de `fix/s234-restore`~~: **Victor: «Merge y push»** (2026-12-16); `main` = `ab185e3e`,
     CI verde. Mergear no publica nada: las reglas siguen en el borrador.
@@ -2470,11 +2510,12 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 - **De la 235** (ver `detail/S230-reglas-lww.md` §12).
   - ~~El OK de merge y push de `fix/s235-en-vivo`~~: **Victor: «adelante»** (2026-12-16); `main` = `dc5a3aa2`, CI
     verde (run 49966209316). Mergear no publica nada: las reglas siguen en el borrador.
-  - **Cargar en Duet D18 y D19** (`_scratch/S236-duet/`, base `essb-base-fac25cb2`): cada una, pegar su `TAREA` y
-    adjuntar en el mismo envío su `INSTRUCCIONES`, sus informes y los 3 `.part` de `base/`.
-  - **F1 es P3 (medido después de decidir):** en 360×800 dp no se da; el asesor sigue recomendando D18 (la X queda
+  - ~~**Cargar en Duet D18 y D19** (`_scratch/S236-duet/`, base `essb-base-fac25cb2`): cada una, pegar su `TAREA` y
+    adjuntar en el mismo envío su `INSTRUCCIONES`, sus informes y los 3 `.part` de `base/`.~~ Cargadas y de vuelta
+    en la 236.
+  - ~~**F1 es P3 (medido después de decidir):** en 360×800 dp no se da; el asesor sigue recomendando D18 (la X queda
     muerta en pantallas de menos de ~765 dp, y el borde con teclados más altos no se midió). Victor puede no cargar
-    D18.
+    D18.~~ Victor cargó D18; F1 arreglado en la 236.
 
 - **De la 233** (ver `detail/S230-reglas-lww.md` §10).
   - ~~**El OK de merge y push de `fix/s233-sellos`**~~ Dado (2026-12-16; sobre `main` = `d8097c61`). Mergear no publica nada: las reglas

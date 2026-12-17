@@ -663,3 +663,110 @@ en vivo, hecho.
   ~0,3 s al reabrir.
 - El residuo de Fable H2 (`R9-949`), sin separar en el aparato.
 - El merge de `fix/s235-en-vivo`.
+
+## 13. Sesión 236: Duet D18 y D19 de vuelta, lo en vivo, y una segunda tanda chica sin sync
+
+Fecha: 2026-12-16 (los commits de Duet llevan 2026-12-17). Rama `fix/s236-inicio-y-f1`, desde `main` `7d80555a`; el
+último commit de código, `c5d1ed1b`. Nada se desplegó ni se pusheó. Principal Opus 5.5 `high`; el asesor Fable,
+pocas veces (Victor: «consultar con advisor»); agentes Opus (cuatro carriles de AVD y uno de release, un
+inventario y una geometría de solo lectura, la preparación de H2, un triaje, cuatro revisores, docs). Sin cambios de
+`src/lib/sync/`, de servicios ni de reglas. El detalle de cada número, en `BUGS.md`; la evidencia, en
+`_scratch/S236-*`.
+
+**Lo que entró.**
+
+| Qué                                          | Commits                                                                | Para qué                                                                                            |
+| -------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `R9-959` y `R9-954` («Pausar Inicio oculto») | `e3f18b27` (Duet D19, autor); `fe7729a6` (filas del revisor)           | `useScreenFocused`: sin foco, el brillo de `ShimmerCard` y el pulso de la racha se pausan           |
+| `R9-953` F1                                  | `5ed3f59f` (Duet D18, autor); `dd7db14d` (filas del revisor)           | La hoja de nota nunca pasa del overlay; lo que cede la hoja lo cede el campo, hasta 96 dp           |
+| El lector: lo guardado antes de un rechazo   | `0e5cd9e7`; su regresión: `74861409` (arreglo), `22b8e465`, `0f900a11` | VISTOS 221; D20-A (el mapa de otro capítulo) y D20-B (la prueba mira cada versículo)                |
+| La cabecera del lector a letra 2,0           | `111565ab`, `dad00a8d`; `c5d1ed1b` (la prueba, por D20-C)              | VISTOS 194g: «Anterior» y «Siguiente» en una línea, achicadas dentro de su lado                     |
+| El aviso de lectio                           | `076abb2d` (el texto), `0cf5dc8f` (7 s)                                | VISTOS 233 (`R9-945`): entero y legible                                                             |
+| Licencias, pruebas                           | `1d8679f4`                                                             | VISTOS 227: el recorte contra la fuente real; el «30» de `scope` derivado                           |
+| El arnés de Inicio                           | `a84b8c08` (Duet D21, autor)                                           | Las seis suites que montan Inicio, sobre `__tests__/helpers/homeHarness.tsx` (−1 300 / +709 líneas) |
+| El barrido de `ShimmerEffect`                | `d3ed4f53` (Duet D22, autor)                                           | Defecto latente (inventario C): se cancela al apagarse y al desmontar                               |
+
+**Lo medido** (el AVD, sin cuenta y con el DNS cortado, salvo donde dice; VISTO salvo donde dice).
+
+- `R9-953` F1 (`Pixel_9_Pro`, la base del mismo día y con D18): a 767 dp con teclado, la hoja 35–435 dp, título y X
+  a la vista, la X cierra al primer toque (antes no), franja 77 dp (antes 76), chips al alcance; a 360×800 dp,
+  idéntico a la base. El cuadro al reabrir sigue (~0,4 s a 767, con el título fuera de la vista; ~0,4-0,8 s a 952).
+- `R9-954` (`Medium_Phone`, debug, el mismo arnés): la base del mismo día, 6 de 6 SIGABRT con Inicio montado; con
+  D19, 3 de 3 vivas con 100 000 y 3 de 3 con 200 000. El JS medido traía también F1 (la salvedad, en `BUGS.md`).
+- `R9-959`: en debug con D19, 0 commits por cuadro con el lector arriba (base 58-59/s) y el hilo principal en 4-5 %
+  (base 21 %); con Inicio a la vista el brillo anima y vuelve. En release (APK de `7d80555a` con R8, y otro con solo
+  `e3f18b27`): sin D19, 60/s y 8-10 % contra 2-3 % sin Inicio (P3 confirmada: ~7 puntos de un núcleo); con D19, 0 y
+  2,2 %.
+- La cabecera a letra 2,0 y el aviso de lectio (7,2 s en pantalla; entero en 5 líneas en español y 4 en inglés).
+- El corte por uid para H2 (`Pixel_9_Pro`, sin cuenta, con el DNS normal): `set-chain3-enabled true` y después
+  `set-package-networking-enabled false` corta en silencio (sockets ESTABLISHED, la app viva) y se deshace; al revés,
+  Android destruye los sockets en 3 ms.
+- H2 de `R9-949`, con la cuenta Google del AVD, de Victor: NO se corrió (abajo, «Lo que queda»).
+
+**Duet** (Opus 5.5; sin push ni despliegue).
+
+- **D18** (autor de F1): «acepto con cambios» del revisor Opus (solo pruebas); 25 de 25 mutantes muertos tras su
+  refuerzo; con el aviso del tope la franja a 435 dp es 33 dp, no 41 (el autor no contó el margen de 8).
+- **D19** (autor de «Pausar Inicio oculto»): «acepto» del revisor Opus, con una suite de refuerzo con la navegación
+  real (`renderRouter`); 11 de 13 mutantes muertos, los 2 vivos equivalentes.
+- **D20** (lector adversario de la primera tanda, `7d80555a..076abb2d`): A (media), una regresión real del arreglo
+  del VISTOS 221, arreglada antes del merge; B, una prueba que no ataba el color al versículo; C, `minimumFontScale`
+  no es un piso en Android (el AVD lo confirmó: 0,60, legible); D, la hoja de nota con overlays de menos de 250 dp
+  (VISTOS 236); E, informativo.
+- **D21** (autor del arnés de Inicio, pedido por lo que estorbó a D19): «acepto» del revisor Opus; las 22 pruebas de
+  las seis suites igual, prueba por prueba, en 14 mutantes de la app. A D21 no le llegaron dos adjuntos
+  (`INSTRUCCIONES-D21.md` y `revision-D19.md`); el autor del parche venía como `essb` y entró como `Claude`.
+- **D22** (autor del barrido de `ShimmerEffect`): «acepto» del revisor Opus; los 3 mutantes vivos, equivalentes en
+  Reanimated real.
+- **D23** (autor: el salto de la hoja al reabrir): volvió; su revisión no llegó al cierre.
+  <!-- S236-PENDIENTE: la revisión de D23: veredicto, mutantes, sha del commit si entra y lo que queda para el aparato -->
+- **D24** (segundo lector adversario, de la segunda tanda `076abb2d..c5d1ed1b`: el arreglo de D20-A, la cabecera, el
+  arnés y el barrido): no llegó al cierre.
+  <!-- S236-PENDIENTE: el resultado de D24: hallazgos, triaje y, si hay algo cierto, su commit y su marca en BUGS -->
+
+**Decidido.**
+
+- **Por Victor:** Duet de autor para D18 y D19; H2 con su cuenta, primero con el corte por DNS (la preparación mostró
+  que no puede medir H2, y no se corrió) y después «sí, H2 con el corte por app»; con la app sin sesión en ese AVD,
+  «Dejarlo para otra sesión».
+- **Por Victor, consultando al asesor (adoptado en lo técnico):** la sesión de sync de `R9-957` y `R9-958`, a la 237. La regla para sumar alcance en la sesión: de autor solo lo ya visto o medido, en un archivo sin nadie en
+  vuelo, sin sync, dinero ni cuenta; un lector adversario por tanda; el aspecto lo elige Victor. El triaje de la
+  236 la aplicó (`_scratch/S236-triaje-extra/candidatos.md`): cuatro candidatos (VISTOS 221, 194g, 227 y la marca de
+  222), los cuatro hechos.
+- **Del aspecto:** la cabecera del lector a letra 2,0 y el aviso de lectio (el texto más corto y 7 s) se le muestran
+  a Victor antes del merge (CONTINUAR §8, 236).
+- **Por el cierre** (el escritor de los docs; el principal puede cambiarlo): la regresión D20-A no se numera (la trajo un arreglo de la misma sesión y no llegó a `main`):
+  va en la entrada de `R9-884` y en VISTOS 221.
+
+**Lo descartado, con su porqué.**
+
+- Cortar solo el DNS para H2: no puede medirlo (el canal gRPC abierto no necesita DNS; si el SDK lo nota, sale
+  «Conectando…»). El orden inverso del corte por uid (paquete y después cadena): destruye los sockets.
+- Subir el sobrante que cede el campo cuando hay aviso del tope (salida del autor de D18): agrega un número; la franja
+  de 33 dp es la que D16 ya aceptó.
+- Pausar con `AppState` (el revisor de D19): Reanimated y el driver nativo ya dejan de pedir cuadros en segundo
+  plano; sería código sin efecto.
+- La primera base de `R9-954` de la 236: inválida (el enlace antes del JS abrió el lector sin Inicio); repetida con
+  el arnés arreglado.
+
+**Corridas.** Base: `npm run test:rules` 268/268; jest entero sobre `7d80555a`: 780 suites, 9 888, verdes. En la
+rama, cada commit con sus suites y vecinas (los revisores: D18 48 suites y 574 pruebas; D19 22 y 100; D21 9 y 42, y
+las seis migradas con tres semillas al azar; D22 10 y 51; `tsc` limpio en cada uno). Duet D21 corrió la suite entera
+en su máquina (781 suites, 9 891).
+<!-- S236-PENDIENTE: `NODE_ENV=development npm run validate` sobre el último commit de código (y `npm run test:rules`): suites, pruebas y verde o rojo -->
+
+**Estado.** ✅ ARREGLADO: `R9-954` y `R9-959` (con el barrido latente, D22), F1 de `R9-953`, y sin número el lector
+de la 221 con su regresión D20-A, la cabecera de la 194g, las pruebas de licencias de la 227 y el aviso de lectio de
+`R9-945`. 📱 EN VIVO: el residuo H2 de `R9-949`. P1 + P2 = 2 (`R9-126`, `R9-136`); 15 abiertos y 2 sin verificar de
+959, todos con etiqueta; «sin etiqueta: 0».
+
+**Lo que queda.**
+
+- El OK de Victor para mergear, después de ver la cabecera y el aviso de lectio.
+- D23 (su revisión) y D24 (el segundo lector adversario).
+- H2 de `R9-949` y la mirada a la cuenta del AVD (la lápida de Salmo 117:2), en la próxima sesión con el AVD:
+  desinstalar la app de Play, instalar el debug y entrar con la cuenta (con el sí de Victor);
+  `detail/PENDIENTES-EN-VIVO.md`, 236.
+- La sesión de sync (`R9-957`, `R9-958`): la 237, con Fable desde el lunes 2026-12-21.
+- Sin número (VISTOS 236): la barra del lector y las pestañas a letra 2,0, los logros que tapan el lector, Inicio a
+  la vista en release (45-54 commits/s sin explicar), lo de D20, D21 y D22.

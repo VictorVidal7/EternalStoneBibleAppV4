@@ -135,7 +135,35 @@ INCRUSTA: buscar el `<init>` en `mapping.txt`/DEX. Agentes: apuntarlos a copias 
     un `mockRouter` fijo fuera de la fábrica). Dos sesiones seguidas (234 y 235) el `validate` del cierre salió rojo
     por eso; las suites del autor y del revisor no lo ven.
   - **Metro se puede colgar** (node al 100 %, `/status` sin respuesta): matar el PID que escucha en 8081, arrancarlo de
-    nuevo y avisar a los agentes de emulador que recarguen y repitan lo medido en esa ventana.
+    nuevo y avisar a los agentes de emulador que recarguen y repitan lo medido en esa ventana. En la 236 se colgó
+    cada ~50 min, y antes de colgarse tarda 20-60 s en servir el bundle.
+- Desde la 236:
+  - **Un arnés que manda un enlace no espera un tiempo fijo:** el `relanzar` de la 235 lo mandaba a los 10 s; con
+    Metro lento llegó antes de `Running "main"` y abrió el lector SIN Inicio (una base inválida que parecía «el bug ya
+    no está»). Esperar `ReactNativeJS: Running "main"` del pid nuevo en el logcat, y después Inicio pintado (o
+    ~15 s si `uiautomator` no lo vuelca); dejar un testigo de la condición en cada corrida (la CPU del hilo principal
+    con la app quieta). El arnés arreglado: `_scratch/S236-avd-954/` (`relanzar.sh.txt`, `lote.sh.txt`).
+  - **`uiautomator` y la racha:** con Inicio a la vista y racha de 1 o más, el `dump` no termina («could not get idle
+    state») y un dump colgado hace morir a los siguientes (`UiAutomationService … already registered!`: matar el
+    uiautomator colgado). Sigue con D19 (el pulso se ve). Confirmar Inicio por captura, o ir por enlace.
+  - **Build de release desde un worktree con RN 0.86:** además de `subst W:`, la precarga
+    `NODE_OPTIONS=--require=<ruta>/w-realpath.cjs.txt` (`_scratch/S236-release/`): el autolinking de Expo hace
+    `realpath` y devuelve la ruta larga `C:\…`, y el codegen falla con «different roots». Antes de recompilar,
+    `gradlew --stop` y borrar `android/build/generated/autolinking`. Sin `keystore.properties` el release sale
+    firmado con la clave de debug (no se toca `build.gradle`). Al final, `gradlew --stop` y `subst W: /d`.
+  - **Cortar la red de UNA app sin que lo note** (para H2): `cmd connectivity set-chain3-enabled true` y DESPUÉS
+    `set-package-networking-enabled false <paquete>`; deshacer con `true` y `set-chain3-enabled false`. Al revés,
+    Android destruye los sockets del uid en 3 ms. El selector de archivos manda la app a segundo plano y a los 6-8 s
+    Android le destruye los sockets: el corte va después del selector (`_scratch/S236-prep-h2/informe.md`).
+  - **`renderRouter` y Reanimated:** `expo-router/testing-library` vuelve a simular Reanimated al importarse y gana
+    sobre un `jest.mock` local: con `renderRouter`, Reanimated se espía (`jest.spyOn` del objeto del módulo), no se
+    simula. En Reanimated 4.5.1 asignar `.value` ya cancela la animación anterior (`valueSetter.ts`) y
+    `useSharedValue` cancela al desmontar: con un mock fiel, «la prueba de desmontar falla sin el arreglo» no se
+    cumple, y esos mutantes son equivalentes.
+  - **Suites que montan Inicio:** usar `__tests__/helpers/homeHarness.tsx` como PRIMER import; lo que varía, con
+    `jest.mock(x, () => require('./helpers/homeHarness').fabrica())` (la cabecera lo explica).
+  - **Jest en Windows** marca `√` y `×`, no `✓` y `✕`: un script que lea el texto no las encuentra (leer `--json`).
+    `--testPathPatterns` (plural) no existe en Jest 29.7: corre la suite entera.
 
 ## Publicar
 
