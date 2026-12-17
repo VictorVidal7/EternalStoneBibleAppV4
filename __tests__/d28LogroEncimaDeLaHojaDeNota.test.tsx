@@ -1,31 +1,42 @@
 /**
- * D28 (sesión 237) — el cuadro de un logro sale encima de lo que el usuario
- * está haciendo. LECTURA: esta suite NO cambia `src/` ni `app/`; documenta lo
- * que hace hoy el código.
+ * D28 (sesión 237) — el aviso de un logro y lo que el usuario está haciendo.
  *
- * Visto en el emulador (corrida-D23.log, cab-360-f20-logro.png): con la hoja
- * de nota del lector abierta y el teclado arriba, apareció «¡Logro
- * Desbloqueado! Lector Dedicado» con «¡Genial!» y hubo que cerrarlo para
- * seguir.
+ * Antes (lo que fijaba la primera versión de esta suite, commit 629ba169):
+ * el logro abría un CUADRO, un `Modal` de Android (una ventana nueva) encima
+ * de la hoja de nota abierta, que se comía el primer toque, con un cuadro y
+ * una vibración POR logro. Visto en el emulador (corrida-D23.log,
+ * cab-360-f20-logro.png).
+ *
+ * Ahora (decisión de Victor, C + D): un aviso chico, el toast global, que no
+ * abre ventana ni se come toques; varios logros juntos, un solo aviso y una
+ * sola vibración; y nunca corta otro toast que esté en pantalla (espera su
+ * turno). D28-1 y D28-4 se invirtieron; D28-2, D28-3 y D28-5 se adaptaron
+ * (sin cuadro no hay «atrás» ni fondo que lo cierren); D28-9 y D28-10 son
+ * nuevas (el turno con los otros toasts).
  *
  * Lo REAL: ServicesProvider (la cola `newAchievements`), AchievementNotifications
- * (montado como hermano DESPUÉS de la pila, igual que en app/_layout.tsx),
- * AchievementUnlockedModal y la hoja de nota NoteEditorModal.
- * Lo sustituido: tema, idioma, versión, router, iconos, hápticos (contados),
- * el arranque de los servicios (sin base de datos) y el modal de imagen de la
- * nota.
+ * (montado como hermano DESPUÉS de la pila, igual que en app/_layout.tsx, y
+ * DENTRO del ToastProvider), el ToastProvider y el Toast, y la hoja de nota
+ * NoteEditorModal con su ToastHost. Lo sustituido: tema, idioma, versión,
+ * router, iconos, hápticos (contados), el arranque de los servicios (sin base
+ * de datos) y el modal de imagen de la nota.
  *
  * Jest no tiene ventanas nativas ni toques por posición: lo que se ve aquí es
- * qué `Modal` está visible y qué hace cada cierre. Que el cuadro quede ENCIMA
- * (Android lo abre como un Dialog nuevo, sobre el de la hoja) y que se coma
- * los toques lo mostró el emulador, no esta prueba.
+ * qué `Modal` está visible, en qué árbol se dibuja el aviso y qué hace.
  */
 import {useState} from 'react';
 import {Modal, Text} from 'react-native';
-import {act, fireEvent, render, screen} from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import {NoteEditorModal} from '../src/components/reading/NoteEditorModal';
 import {AchievementNotifications} from '../src/components/AchievementNotifications';
 import {ServicesProvider, useServices} from '../src/context/ServicesContext';
+import {ToastProvider, useToast} from '../src/context/ToastContext';
 import {ACHIEVEMENT_DEFINITIONS} from '../src/lib/achievements/definitions';
 import type {Achievement} from '../src/lib/achievements/types';
 
@@ -60,9 +71,19 @@ jest.mock('@lib/haptics', () => ({
   haptics: {tap: jest.fn(), success: jest.fn(), warning: jest.fn()},
 }));
 jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));
+jest.mock('expo-blur', () => {
+  const {View: RNView} = require('react-native');
+  return {BlurView: RNView};
+});
 // R9-159: un solo router simulado, estable entre llamadas.
-const mockRouter = {push: jest.fn()};
-jest.mock('expo-router', () => ({useRouter: () => mockRouter}));
+const mockRouter = {push: jest.fn(), dismissTo: jest.fn()};
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  // Getter: la fábrica corre antes de que exista `mockRouter`.
+  get router() {
+    return mockRouter;
+  },
+}));
 jest.mock('../src/components/reading/NoteImageModal', () => ({
   NoteImageModal: () => null,
 }));
@@ -100,9 +121,13 @@ const unlocked = (id: string): Achievement => {
   };
 };
 
-const grab: {notify: null | ((a: Achievement[]) => void)} = {notify: null};
+const grab: {
+  notify: null | ((a: Achievement[]) => void);
+  toast: null | ReturnType<typeof useToast>;
+} = {notify: null, toast: null};
 function Grab() {
   grab.notify = useServices().notifyAchievements;
+  grab.toast = useToast();
   return null;
 }
 
@@ -129,27 +154,24 @@ function ReaderWithNoteSheet() {
   );
 }
 
-// El mismo orden que app/_layout.tsx: la pila (aquí, el lector) y DESPUÉS,
-// como hermano, <AchievementNotifications />.
-const App = () => (
+// El mismo orden que app/_layout.tsx: el ToastProvider envuelve AppContent,
+// que monta la pila (aquí, el lector) y DESPUÉS, como hermano,
+// <AchievementNotifications />.
+const App = ({sheet = true}: {sheet?: boolean}) => (
   <ServicesProvider database={fakeDb}>
-    <Grab />
-    <ReaderWithNoteSheet />
-    <AchievementNotifications />
+    <ToastProvider>
+      <Grab />
+      {sheet ? <ReaderWithNoteSheet /> : null}
+      <AchievementNotifications />
+    </ToastProvider>
   </ServicesProvider>
 );
 
 const visibleModals = () =>
-  screen.UNSAFE_getAllByType(Modal).filter(m => m.props.visible);
-const achievementModal = () =>
-  screen
-    .UNSAFE_getAllByType(Modal)
-    .find(
-      m =>
-        m.props.visible &&
-        m.props.transparent &&
-        m.props.animationType === 'fade',
-    );
+  screen.UNSAFE_queryAllByType(Modal).filter(m => m.props.visible);
+const noteSheet = () => visibleModals()[0];
+
+const ONE_DEDICATED = '🏅 ¡Logro desbloqueado! Lector Dedicado (+10 puntos)';
 
 async function flush() {
   for (let i = 0; i < 6; i++) {
@@ -158,129 +180,176 @@ async function flush() {
     });
   }
 }
+/** Avanza el reloj de a poco: el toast se va con un setTimeout y una
+ * animación de salida (cuadros de animación con el reloj falso). */
+async function advance(ms: number) {
+  for (let elapsed = 0; elapsed < ms; elapsed += 100) {
+    await act(async () => {
+      jest.advanceTimersByTime(100);
+    });
+  }
+}
+async function notify(list: Achievement[]) {
+  await act(async () => {
+    grab.notify!(list);
+  });
+  await flush();
+}
 
 beforeEach(() => {
+  jest.useFakeTimers();
   mockHaptics.success.mockClear();
+  mockRouter.dismissTo.mockClear();
+});
+afterEach(() => {
+  jest.useRealTimers();
 });
 
-it('D28-1: con la hoja de nota abierta, el cuadro del logro se abre en el mismo instante, sin preguntar nada', async () => {
+it('D28-1 (invertida): con la hoja de nota abierta, el logro NO abre otra ventana: es un aviso chico dentro de la hoja', async () => {
   render(<App />);
   await flush();
-  // Antes: un solo Modal visible, la hoja de nota.
   expect(visibleModals()).toHaveLength(1);
   expect(screen.getByDisplayValue(DRAFT)).toBeTruthy();
 
-  await act(async () => {
-    grab.notify!([unlocked('verses_10')]);
-  });
-  await flush();
+  await notify([unlocked('verses_10')]);
 
-  // Después: DOS Modal visibles a la vez. El del logro se monta después de
-  // la pila, así que Android lo presenta encima (Dialog nuevo).
-  expect(visibleModals()).toHaveLength(2);
-  expect(screen.getByText('Lector Dedicado')).toBeTruthy();
-  expect(screen.getByText('¡Genial!')).toBeTruthy();
-  // AchievementNotifications no recibe nada sobre la hoja: no hay prop, ni
-  // contexto, ni espera. Lo único que mira es su propia cola.
-  expect(achievementModal()).toBeTruthy();
-});
-
-it('D28-2: «atrás» (onRequestClose del cuadro) cierra solo el cuadro; la hoja y el borrador siguen', async () => {
-  render(<App />);
-  await flush();
-  await act(async () => {
-    grab.notify!([unlocked('verses_10')]);
-  });
-  await flush();
-  expect(visibleModals()).toHaveLength(2);
-
-  // Android entrega «atrás» al Dialog de arriba: el del logro.
-  await act(async () => {
-    achievementModal()!.props.onRequestClose();
-  });
-  await flush();
-
+  // Sigue habiendo UN solo Modal visible: la hoja. Antes eran dos.
   expect(visibleModals()).toHaveLength(1);
   expect(screen.queryByText('¡Genial!')).toBeNull();
-  // El texto no se pierde: es estado del padre, no de la ventana.
-  expect(screen.getByDisplayValue(DRAFT)).toBeTruthy();
-  expect(screen.getByTestId('draft-in-parent').props.children).toBe(DRAFT);
+  // El aviso se dibuja dentro de la hoja (su ToastHost, R9-560): en el
+  // teléfono, en la ventana de la hoja, no detrás.
+  expect(within(noteSheet()).getByText(ONE_DEDICATED)).toBeTruthy();
+  expect(screen.getAllByText(ONE_DEDICATED)).toHaveLength(1);
+  expect(mockHaptics.success).toHaveBeenCalledTimes(1);
 });
 
-it('D28-3: el fondo oscuro del cuadro cierra el cuadro (un toque que iba a la hoja se gasta en cerrarlo)', async () => {
+it('D28-2 (adaptada): con el aviso en pantalla la hoja sigue igual: el borrador sigue y se puede seguir escribiendo', async () => {
   render(<App />);
   await flush();
-  await act(async () => {
-    grab.notify!([unlocked('verses_10')]);
-  });
-  await flush();
+  await notify([unlocked('verses_10')]);
+  expect(screen.getByText(ONE_DEDICATED)).toBeTruthy();
 
-  // El fondo (Pressable a pantalla completa) llama a onClose: en el teléfono,
-  // cualquier toque fuera de la tarjeta (sobre la hoja que se ve detrás) va a
-  // este Pressable y no a la hoja.
-  const modal = achievementModal()!;
-  const backdrop = modal.findAll(
-    n =>
-      typeof n.props.onPress === 'function' &&
-      n.props.importantForAccessibility === 'no-hide-descendants',
-  )[0];
-  expect(backdrop).toBeTruthy();
-  await act(async () => {
-    backdrop.props.onPress();
-  });
-  await flush();
+  // Sin cuadro no hay «atrás» que gastar en cerrarlo: el único Modal visible
+  // es la hoja, así que «atrás» le llega a ella (su propia pregunta de
+  // descartar, ya probada en noteEditorModalReopen).
   expect(visibleModals()).toHaveLength(1);
+  expect(screen.getByTestId('draft-in-parent').props.children).toBe(DRAFT);
+
+  await act(async () => {
+    fireEvent.changeText(screen.getByDisplayValue(DRAFT), DRAFT + ' no temeré');
+  });
+  expect(screen.getByTestId('draft-in-parent').props.children).toBe(
+    DRAFT + ' no temeré',
+  );
+  // El aviso no se movió por eso.
+  expect(screen.getByText(ONE_DEDICATED)).toBeTruthy();
+});
+
+it('D28-3 (adaptada): el aviso no se come toques: no hay fondo que cierre nada, la capa es box-none y «Ver» lleva a Logros', async () => {
+  render(<App />);
+  await flush();
+  await notify([unlocked('verses_10')]);
+
+  // El cuadro tenía un Pressable a pantalla completa (el fondo) que se
+  // llevaba el primer toque. El aviso vive en una capa `box-none`: lo que
+  // cae fuera de la tarjeta del toast pasa a la hoja.
+  const text = within(noteSheet()).getByText(ONE_DEDICATED);
+  let layer: any = text.parent;
+  while (layer && layer.props?.pointerEvents !== 'box-none') {
+    layer = layer.parent;
+  }
+  expect(layer).toBeTruthy();
+  // Y no se abrió ninguna ventana para él.
+  expect(visibleModals()).toHaveLength(1);
+
+  await act(async () => {
+    fireEvent.press(screen.getByText('Ver'));
+  });
+  expect(mockRouter.dismissTo).toHaveBeenCalledWith('/(tabs)/achievements');
+});
+
+it('D28-4 (invertida): dos logros juntos son UN aviso con los dos nombres y UNA vibración', async () => {
+  render(<App />);
+  await flush();
+  // Lo que devuelve trackVersesRead en una lectura que cruza dos metas.
+  await notify([unlocked('first_verse'), unlocked('verses_10')]);
+
+  expect(
+    screen.getByText(
+      '🏅 ¡2 logros desbloqueados! Primeros Pasos, Lector Dedicado',
+    ),
+  ).toBeTruthy();
+  expect(mockHaptics.success).toHaveBeenCalledTimes(1);
+  expect(visibleModals()).toHaveLength(1);
+
+  // Se va solo; no sale otro detrás.
+  await advance(7000);
+  expect(screen.queryByText(/logros? desbloqueados?/)).toBeNull();
+  expect(mockHaptics.success).toHaveBeenCalledTimes(1);
   expect(screen.getByDisplayValue(DRAFT)).toBeTruthy();
 });
 
-it('D28-4: dos logros juntos son dos cuadros seguidos: dos toques y dos vibraciones', async () => {
+it('D28-5 (adaptada): un logro que llega con otro aviso de logro en pantalla espera su turno; no lo corta ni se pierde', async () => {
   render(<App />);
   await flush();
-  await act(async () => {
-    // Lo que devuelve trackVersesRead en una lectura que cruza dos metas.
-    grab.notify!([unlocked('first_verse'), unlocked('verses_10')]);
-  });
-  await flush();
+  await notify([unlocked('first_verse')]);
+  await advance(1000);
+  await notify([unlocked('first_note')]);
 
-  expect(screen.getByText('Primeros Pasos')).toBeTruthy();
-  expect(screen.queryByText('Lector Dedicado')).toBeNull();
+  // El primero sigue; el segundo espera.
+  expect(screen.getByText(/Primeros Pasos/)).toBeTruthy();
+  expect(screen.queryByText(/Primera Reflexión/)).toBeNull();
   expect(mockHaptics.success).toHaveBeenCalledTimes(1);
 
-  await act(async () => {
-    fireEvent.press(screen.getByText('¡Genial!'));
-  });
-  await flush();
-  // El segundo sale enseguida, sin pausa, encima de la misma hoja.
-  expect(screen.getByText('Lector Dedicado')).toBeTruthy();
-  expect(visibleModals()).toHaveLength(2);
+  await advance(6000);
+  expect(screen.queryByText(/Primeros Pasos/)).toBeNull();
+  const second = screen.getByText(/¡Logro desbloqueado!/);
+  expect(second.props.children).not.toMatch(/Primeros Pasos/);
   expect(mockHaptics.success).toHaveBeenCalledTimes(2);
-
-  await act(async () => {
-    fireEvent.press(screen.getByText('¡Genial!'));
-  });
-  await flush();
-  expect(screen.queryByText('¡Genial!')).toBeNull();
-  expect(visibleModals()).toHaveLength(1);
-  expect(screen.getByDisplayValue(DRAFT)).toBeTruthy();
 });
 
-it('D28-5: un logro que llega mientras otro está arriba espera su turno en la cola (no se pierde ni se junta)', async () => {
-  render(<App />);
+it('D28-9 (nueva, restricción 1): un aviso de logro NO corta un toast visible («Oración guardada»): espera y sale después, con los logros que llegaron juntados', async () => {
+  render(<App sheet={false} />);
   await flush();
   await act(async () => {
-    grab.notify!([unlocked('first_verse')]);
+    grab.toast!.success('Oración guardada');
   });
+  await notify([unlocked('first_verse')]);
+  await notify([unlocked('verses_10')]);
+
+  expect(screen.getByText('Oración guardada')).toBeTruthy();
+  expect(screen.queryByText(/desbloquead/)).toBeNull();
+  expect(mockHaptics.success).not.toHaveBeenCalled();
+
+  // «Oración guardada» dura sus 3 s enteros.
+  await advance(2900);
+  expect(screen.getByText('Oración guardada')).toBeTruthy();
+  await advance(600);
+  expect(screen.queryByText('Oración guardada')).toBeNull();
+  // Las dos tandas que esperaban salen en UN aviso.
+  expect(
+    screen.getByText(
+      '🏅 ¡2 logros desbloqueados! Primeros Pasos, Lector Dedicado',
+    ),
+  ).toBeTruthy();
+  expect(mockHaptics.success).toHaveBeenCalledTimes(1);
+});
+
+it('D28-10 (nueva): un toast normal que llega con el aviso de logro en pantalla sale enseguida, y el logro vuelve después (no se pierde)', async () => {
+  render(<App sheet={false} />);
   await flush();
+  await notify([unlocked('verses_10')]);
+  expect(screen.getByText(ONE_DEDICATED)).toBeTruthy();
+
   await act(async () => {
-    grab.notify!([unlocked('first_note')]);
+    grab.toast!.info('Copiado');
   });
-  await flush();
-  expect(screen.getByText('Primeros Pasos')).toBeTruthy();
-  await act(async () => {
-    fireEvent.press(screen.getByText('¡Genial!'));
-  });
-  await flush();
-  // Un cuadro por logro, nunca uno que los agrupe.
-  expect(screen.queryByText('Primeros Pasos')).toBeNull();
-  expect(visibleModals()).toHaveLength(2);
+  expect(screen.getByText('Copiado')).toBeTruthy();
+  expect(screen.queryByText(ONE_DEDICATED)).toBeNull();
+
+  await advance(3500);
+  expect(screen.queryByText('Copiado')).toBeNull();
+  expect(screen.getByText(ONE_DEDICATED)).toBeTruthy();
+  // La vuelta no vibra otra vez.
+  expect(mockHaptics.success).toHaveBeenCalledTimes(1);
 });

@@ -1,21 +1,31 @@
 /**
- * D28 (sesión 237) — CUÁNDO sale el cuadro del logro desde el lector.
- * LECTURA: no cambia `src/` ni `app/`; fija lo que hace hoy el código.
+ * D28 (sesión 237) — CUÁNDO y CÓMO avisa el lector un logro.
  *
  * El lector cuenta el capítulo con un temporizador de 5 s que arma al cargar
  * los versículos (app/(tabs)/verse/[book]/[chapter].tsx, «Track reading
- * progress after 5 seconds»). Lo que devuelve trackVersesRead va directo a
- * notifyAchievements, y de ahí al cuadro global. El temporizador no mira si
- * la pantalla sigue enfocada, ni si hay una hoja, un menú o el teclado.
+ * progress after 5 seconds»). Lo que devuelve trackVersesRead va a
+ * notifyAchievements, y de ahí al aviso global (AchievementNotifications).
+ *
+ * Antes (primera versión de esta suite, commit 629ba169): el aviso era un
+ * cuadro (`Modal`), y el temporizador avisaba aunque el lector ya no
+ * estuviera enfocado. Ahora (decisión de Victor, C + E): un toast, y el
+ * lector guarda los logros mientras está TAPADO (sin foco, o con uno de sus
+ * Modal abiertos) y los avisa al destaparse. D28-6 y D28-7 se invirtieron;
+ * D28-8 (H7, los logros de capítulos sin aviso) sigue igual, no se eligió
+ * cambiarlo; D28-11 y D28-12 son nuevas.
  *
  * Mismo arnés que readerTrackingTimerRearm.test.tsx (el lector REAL, el
- * ToastProvider y el ReadingPlanProgressProvider REALES), con dos cambios:
- * los servicios de logros devuelven logros desbloqueados, y useFocusEffect
- * guarda su limpieza para poder «desenfocar» el lector como cuando se empuja
- * otra ruta (Lectio, comparar versiones) encima de él.
+ * ToastProvider y el ReadingPlanProgressProvider REALES), con estos cambios:
+ * los servicios de logros devuelven logros desbloqueados; la cola de
+ * ServicesContext es un estado mínimo (agregar / vaciar, como el proveedor
+ * real) para que el AchievementNotifications REAL pinte el aviso; y
+ * useFocusEffect guarda cada callback con su limpieza para poder desenfocar
+ * el lector (otra ruta encima: Lectio, comparar versiones) y volver a
+ * enfocarlo.
  */
 import React from 'react';
-import {render, act} from '@testing-library/react-native';
+import {render, act, fireEvent, screen} from '@testing-library/react-native';
+import {Modal} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const mockTrack = jest.fn(async (..._a: unknown[]): Promise<unknown[]> => []);
@@ -23,10 +33,23 @@ const mockChapterDone = jest.fn(
   async (..._a: unknown[]): Promise<unknown[]> => [],
 );
 const mockNotify = jest.fn();
-// Every useFocusEffect cleanup of the reader (it has several), kept so a test
-// can blur the screen: another route pushed on top, the reader left mounted
-// under it.
-const mockFocus: {cleanups: Set<() => void>} = {cleanups: new Set()};
+// Every useFocusEffect of the reader (it has several), each with its live
+// cleanup, so a test can blur the screen (another route pushed on top, the
+// reader left mounted under it) and focus it again.
+type FocusEntry = {cb: () => unknown; cleanup: unknown};
+const mockFocus: {entries: Set<FocusEntry>} = {entries: new Set()};
+const blurReader = () =>
+  mockFocus.entries.forEach(e => {
+    if (typeof e.cleanup === 'function') e.cleanup();
+    e.cleanup = null;
+  });
+const focusReader = () =>
+  mockFocus.entries.forEach(e => {
+    e.cleanup = e.cb();
+  });
+// The reading preferences sheet, stubbed: its props, to see it open and to
+// close it.
+const mockPrefs: {props: any} = {props: null};
 const mockNoop = jest.fn();
 const mockVersion = {id: 'RVR1960', language: 'es', name: 'RVR1960'};
 const mockStable: any = {
@@ -68,15 +91,17 @@ jest.mock('expo-router', () => {
   return {
     useLocalSearchParams: () => ({book: 'Juan', chapter: '6'}),
     useRouter: () => mockStable.router,
+    // Getter: AchievementNotifications reads it only on «Ver».
+    get router() {
+      return mockStable.router;
+    },
     useFocusEffect: (cb: any) =>
       R.useEffect(() => {
-        const cleanup = cb();
-        if (typeof cleanup === 'function') mockFocus.cleanups.add(cleanup);
+        const entry = {cb, cleanup: cb()};
+        mockFocus.entries.add(entry);
         return () => {
-          if (typeof cleanup === 'function') {
-            mockFocus.cleanups.delete(cleanup);
-            cleanup();
-          }
+          mockFocus.entries.delete(entry);
+          if (typeof entry.cleanup === 'function') entry.cleanup();
         };
       }, [cb]),
     Stack: {Screen: () => null},
@@ -126,9 +151,36 @@ jest.mock('@hooks/useContextualHint', () => ({
   useContextualHint: () => mockStable.hint,
 }));
 jest.mock('@hooks/useBackHandlerStep', () => ({useBackHandlerStep: () => {}}));
-jest.mock('@context/ServicesContext', () => ({
-  useServices: () => mockStable.services,
-}));
+// The queue of the real ServicesProvider in its smallest form: notify
+// appends (counted in mockNotify), clear empties. The real
+// AchievementNotifications reads it and draws the notice.
+jest.mock('@context/ServicesContext', () => {
+  const R = require('react');
+  const Ctx = R.createContext(null);
+  function MockServicesProvider({children}: {children: React.ReactNode}) {
+    const [list, setList] = R.useState([]);
+    const notify = R.useCallback((a: unknown[]) => {
+      mockNotify(a);
+      if (a.length > 0) setList((p: unknown[]) => [...p, ...a]);
+    }, []);
+    const clear = R.useCallback(() => setList([]), []);
+    const value = R.useMemo(
+      () => ({
+        ...mockStable.services,
+        newAchievements: list,
+        notifyAchievements: notify,
+        clearNewAchievements: clear,
+      }),
+      [list, notify, clear],
+    );
+    return R.createElement(Ctx.Provider, {value}, children);
+  }
+  return {useServices: () => R.useContext(Ctx), MockServicesProvider};
+});
+jest.mock('expo-blur', () => {
+  const {View: RNView} = require('react-native');
+  return {BlurView: RNView};
+});
 jest.mock('@context/FavoritesContext', () => ({
   useFavorites: () => mockStable.favorites,
 }));
@@ -235,7 +287,10 @@ jest.mock('@components/reading/ReaderPreferencesSheet', () => ({
   ...jest.requireActual('@components/reading/ReaderPreferencesSheet'),
   __esModule: true,
   default: () => null,
-  ReaderPreferencesSheet: () => null,
+  ReaderPreferencesSheet: (p: any) => {
+    mockPrefs.props = p;
+    return null;
+  },
 }));
 jest.mock('@components/reading/AlsoInVersionsPanel', () => ({
   __esModule: true,
@@ -257,26 +312,38 @@ import {ReaderPreferencesProvider} from '@context/ReaderPreferencesContext';
 import {ToastProvider} from '@context/ToastContext';
 import {ReadingPlanProgressProvider} from '@context/ReadingPlanProgressContext';
 import {ACHIEVEMENT_DEFINITIONS} from '../src/lib/achievements/definitions';
+import {AchievementNotifications} from '../src/components/AchievementNotifications';
+import {translations} from '../src/i18n/translations';
 import VerseReadingScreen from '../app/(tabs)/verse/[book]/[chapter]';
 
 const {MockLanguageProvider} = jest.requireMock('@hooks/useLanguage');
+const {MockServicesProvider} = jest.requireMock('@context/ServicesContext');
+
+const NOTICE = '🏅 ¡Logro desbloqueado! Lector Dedicado (+10 puntos)';
 
 const unlocked = (id: string) => {
   const def = ACHIEVEMENT_DEFINITIONS.find(a => a.id === id)!;
   return {...def, currentProgress: def.requirement, isUnlocked: true};
 };
 
+// As in app/_layout.tsx: ServicesProvider outside, ToastProvider around the
+// stack and, after it, <AchievementNotifications />.
 const tree = () => (
   <MockLanguageProvider>
-    <ToastProvider>
-      <ReadingPlanProgressProvider>
-        <ReaderPreferencesProvider>
-          <VerseReadingScreen />
-        </ReaderPreferencesProvider>
-      </ReadingPlanProgressProvider>
-    </ToastProvider>
+    <MockServicesProvider>
+      <ToastProvider>
+        <ReadingPlanProgressProvider>
+          <ReaderPreferencesProvider>
+            <VerseReadingScreen />
+          </ReaderPreferencesProvider>
+        </ReadingPlanProgressProvider>
+        <AchievementNotifications />
+      </ToastProvider>
+    </MockServicesProvider>
   </MockLanguageProvider>
 );
+const visibleModals = () =>
+  screen.UNSAFE_queryAllByType(Modal).filter(m => m.props.visible);
 
 async function flush() {
   for (let i = 0; i < 8; i++) {
@@ -304,44 +371,92 @@ beforeEach(async () => {
   mockChapterDone.mockReset();
   mockChapterDone.mockImplementation(async () => []);
   mockNotify.mockClear();
-  mockFocus.cleanups.clear();
+  mockFocus.entries.clear();
+  mockPrefs.props = null;
 });
 afterEach(() => {
   jest.useRealTimers();
 });
 
-it('D28-6: el cuadro se pide a los 5 s de abrir el capítulo, sin que el usuario toque nada', async () => {
+it('D28-6 (invertida): a los 5 s de abrir el capítulo, sin tocar nada, sale el aviso chico; no se abre ningún cuadro', async () => {
   const r = render(tree());
   await flush();
   await advance(4500);
   expect(mockNotify).not.toHaveBeenCalled();
+  expect(screen.queryByText(NOTICE)).toBeNull();
   await advance(1000);
   expect(mockTrack).toHaveBeenCalledTimes(1);
   expect(notifiedIds()).toEqual(['verses_10']);
+  // Antes: el cuadro («¡Genial!») en un Modal. Ahora: el toast, sin ventana.
+  expect(screen.getByText(NOTICE)).toBeTruthy();
+  expect(screen.queryByText('¡Genial!')).toBeNull();
+  expect(visibleModals()).toHaveLength(0);
   r.unmount();
 });
 
-it('D28-7: con el lector ya desenfocado (otra ruta encima), a los 5 s igual se pide el cuadro', async () => {
+it('D28-7 (invertida): con el lector desenfocado (otra ruta encima) a los 5 s NO avisa; lo avisa al volver', async () => {
   const r = render(tree());
   await flush();
   await advance(1000);
   // El usuario eligió «Lectio» (o comparar versiones) al segundo: la ruta
   // nueva tapa al lector, que queda montado debajo.
-  expect(mockFocus.cleanups.size).toBeGreaterThan(0);
-  await act(async () => {
-    const all = Array.from(mockFocus.cleanups);
-    mockFocus.cleanups.clear();
-    all.forEach(c => c());
-  });
+  expect(mockFocus.entries.size).toBeGreaterThan(0);
+  await act(async () => blurReader());
   await flush();
   await advance(5000);
-  // El temporizador no se canceló al desenfocar: el cuadro sale encima de la
-  // pantalla que el usuario abrió.
+  // El temporizador contó la lectura (el logro está ganado), pero no avisó.
+  expect(mockTrack).toHaveBeenCalledTimes(1);
+  expect(mockNotify).not.toHaveBeenCalled();
+  expect(screen.queryByText(NOTICE)).toBeNull();
+
+  // Vuelve al lector: ahí sale.
+  await act(async () => focusReader());
+  await flush();
   expect(notifiedIds()).toEqual(['verses_10']);
+  expect(screen.getByText(NOTICE)).toBeTruthy();
+  // Una sola vez, aunque el lector se vuelva a tapar y destapar.
+  await act(async () => blurReader());
+  await act(async () => focusReader());
+  await flush();
+  expect(mockNotify).toHaveBeenCalledTimes(1);
+  expect(mockTrack).toHaveBeenCalledTimes(1);
   r.unmount();
 });
 
-it('D28-8: los logros de CAPÍTULOS se desbloquean pero nunca llegan al cuadro (se descartan)', async () => {
+it('D28-11 (nueva, E): con una hoja propia abierta (preferencias de lectura) a los 5 s NO avisa; lo avisa al cerrarla', async () => {
+  const r = render(tree());
+  await flush();
+  await advance(1000);
+  await act(async () => {
+    fireEvent.press(
+      screen.getByLabelText(translations.es.readerPrefs.openLabel),
+    );
+  });
+  expect(mockPrefs.props.visible).toBe(true);
+  await advance(5000);
+  expect(mockTrack).toHaveBeenCalledTimes(1);
+  expect(mockNotify).not.toHaveBeenCalled();
+
+  await act(async () => mockPrefs.props.onClose());
+  await flush();
+  expect(mockPrefs.props.visible).toBe(false);
+  expect(notifiedIds()).toEqual(['verses_10']);
+  expect(screen.getByText(NOTICE)).toBeTruthy();
+  r.unmount();
+});
+
+it('D28-12 (nueva, E): si el lector se desmonta tapado con logros guardados, los avisa igual (no se pierden en silencio)', async () => {
+  const r = render(tree());
+  await flush();
+  await advance(1000);
+  await act(async () => blurReader());
+  await advance(5000);
+  expect(mockNotify).not.toHaveBeenCalled();
+  r.unmount();
+  expect(notifiedIds()).toEqual(['verses_10']);
+});
+
+it('D28-8 (igual, H7 no elegido): los logros de CAPÍTULOS se desbloquean pero nunca llegan al aviso (se descartan)', async () => {
   mockTrack.mockImplementation(async () => []);
   mockChapterDone.mockImplementation(async () => [unlocked('first_chapter')]);
   const r = render(tree());
