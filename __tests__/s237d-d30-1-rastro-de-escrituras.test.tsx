@@ -22,6 +22,7 @@ import {
   paintOf,
   paints,
   reopenPicker,
+  row,
   seed,
   settle,
   t,
@@ -143,3 +144,44 @@ describe('D30-1 — el rastro de lo guardado sobre la lectura buena', () => {
     r.unmount();
   });
 });
+
+/**
+ * D30-2 (S237d) — sin ninguna lectura buena (la 1.ª rechaza) se pinta una
+ * lectura vacía con el rastro encima: ni la pintura del capítulo de antes
+ * (el segundo caso de D30) ni un mapa vacío a secas, que despinta lo que una
+ * escritura guardó y pintó durante esa lectura.
+ */
+describe('D30-2 — la 1.ª lectura rechaza', () => {
+  it('E4: 3:2 guardado verde durante la 1.ª lectura, que rechaza: Juan 3 pinta 3:2 y nada de Juan 4', async () => {
+    table.rows.push(row(1, HighlightColor.YELLOW, 4)); // Juan 4:1 amarillo
+    const gate = holdWrite('John:3:2');
+    const r = await openPicker([2]);
+    tapColor(r, 'green');
+    await settle(); // 3:2 verde espera
+    goToChapter(r, 4);
+    await settle();
+    expect(paints(r, 4)).toEqual(['amarillo', 'nada', 'nada']);
+    const load = deferredFailure();
+    table.chapterReadGate = load.promise; // la 1.ª lectura de Juan 3 espera
+    goToChapter(r, 3);
+    await settle();
+    gate.resolve(); // 3:2 verde guardado y pintado
+    await settle();
+    expect(paintOf(r, 3, 2)).toBe('verde');
+    load.reject(); // y la 1.ª lectura rechaza
+    await settle();
+    expect(storeOf(3)).toEqual({2: 'verde'});
+    expect(paints(r)).toEqual(['nada', 'verde', 'nada']);
+    r.unmount();
+  });
+});
+
+/** Una promesa que rechaza a pedido (la lectura que espera y falla). */
+function deferredFailure() {
+  let reject!: () => void;
+  const promise = new Promise<void>((_, rej) => {
+    reject = () => rej(new Error('lectura'));
+  });
+  promise.catch(() => undefined);
+  return {promise, reject};
+}

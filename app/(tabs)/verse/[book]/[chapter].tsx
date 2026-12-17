@@ -1926,6 +1926,12 @@ export default function VerseReadingScreen() {
   // sent SAVED laid on top (`highlightTrailRef`), verse by verse; a write
   // that did not save is not. A read made after every write it saw has
   // none to lay.
+  // D30-2 (S237d) — with no read that did not fail (the FIRST one failed),
+  // there was nothing to paint and the chapter kept the paint of the
+  // chapter before (the map is not emptied on a chapter change: the
+  // chapter would show no colour while it loads). It paints an empty read:
+  // no colour of another chapter, and what this chapter's writes saved
+  // since the load began (all its trail) on top.
   useEffect(() => {
     let active = true;
     const chapterKey = `${canonicalBook}:${chapterNum}`;
@@ -1935,6 +1941,8 @@ export default function VerseReadingScreen() {
       // D30-1 — every write the trail holds was counted before this load:
       // none is needed (the read below is sent after them).
       highlightTrailRef.current.clear();
+      // D30-2 — before a read that did not fail, an empty one: the trail was
+      // emptied above, so every write in it counted after this load began.
       let lastRead: Highlight[] | null = null;
       let lastReadWrites = 0;
       for (let read = 1; ; read++) {
@@ -1953,10 +1961,10 @@ export default function VerseReadingScreen() {
           logger.warn('Could not load highlights', {
             component: 'VerseReadingScreen',
           });
-          if (!active || !lastRead) return;
+          if (!active) return;
         }
         const map = new Map<number, string>();
-        lastRead.forEach(h => map.set(h.verse, h.color));
+        (lastRead ?? []).forEach(h => map.set(h.verse, h.color));
         highlightTrailRef.current.get(chapterKey)?.forEach((saved, num) => {
           if (saved.write <= lastReadWrites) return;
           if (saved.color === null) map.delete(num);
