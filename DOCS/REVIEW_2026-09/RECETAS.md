@@ -45,9 +45,9 @@ mide con su Metro (Fast Refresh se come toques). `validate` corre `format:check`
 medio escribir mientras corre. El bundle de Duet con dos commits: `_scratch/S237c-bundle.sh.txt <anterior> <nuevo>
 <destino>`; con un índice temporal, `git rm --cached` sin `-f` falla si la base no es HEAD, y dentro de `$(...)` el
 `set -e` no corta (el de la 236 tiene el mismo defecto): el de la 237c usa `-f` y aborta si queda `DOCS/`.
-Desde la 237d: una medida de TIEMPO en el AVD (el pintado) no vale con jest, `validate` u otros agentes corriendo:
-en la 237d, rama contra `main` dio 52 contra 33 s con la máquina cargada y 40-46 contra 45-48 s quieta; se compara
-A/B/A en la misma sesión de Metro. Para medir `main` con el Metro del principal: `git checkout --detach <main>` en el
+Desde la 237d: una medida de TIEMPO en el AVD (el pintado) se compara solo en corridas contiguas y alternadas
+(A/B/A) de la misma sesión: entre sesiones el mismo pintado varió de 33 a 55 s (en la 237d, rama contra `main` dio
+52 contra 33 s en una sesión y 40-46 contra 45-48 s en otra; la causa no se conoce). Para medir `main` con el Metro del principal: `git checkout --detach <main>` en el
 principal (sin commits en esa ventana) y un testigo del bundle con md5 (`_scratch/S237d-avd/testigo.sh.txt`). El
 arnés del pintado: `_scratch/S237d-avd/pintar.sh.txt <etiqueta> <N>` (en `main`, antes de D28, los logros salen en
 un cuadro con «¡Genial!» que tapa el lector: lo cierra). El `desc` de «Resaltar» lleva un glifo de ícono (U+F27E)

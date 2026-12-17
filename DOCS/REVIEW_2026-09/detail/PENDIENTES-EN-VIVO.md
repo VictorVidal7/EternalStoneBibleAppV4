@@ -1266,7 +1266,7 @@ Lo medido, en `_scratch/S237c-avd/informe.md` y `detail/S230-reglas-lww.md` §14
 Lo medido, en `_scratch/S237d-avd/informe.md` (fases 1 y 2) y las corridas `q1`-`q7` del principal
 (`notas` en §15 de `detail/S230-reglas-lww.md`). Sin medir:
 
-- **El pintado de ~50 versículos en release.** En debug, rama y `main` dan lo mismo (40-48 s, VISTOS 237d); falta
-  saber cuánto es debug.
+- **El pintado de ~50 versículos en release,** rama y `main` alternadas, con video (¿pinta de a uno o de golpe?; en
+  `main` a ~33 s salió de golpe). En debug, en corridas contiguas, dan lo mismo (40-48 s, VISTOS 237d).
 - **La rama siguiente (aspecto)** a letra 2,0: «Awards», «y N más» con 3 logros y los toasts con el inset (§7, 237d).
 - **Las voces y el mini reproductor encimado** en `main` (VISTOS 237d; sin abrir las voces en `main`).

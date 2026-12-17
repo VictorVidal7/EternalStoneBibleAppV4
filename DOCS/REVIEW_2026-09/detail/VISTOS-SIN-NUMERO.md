@@ -403,7 +403,7 @@ Nuevos:
 - Lector, pintar muchos versículos (D25-2, VISTO en el AVD en debug y con el DNS cortado): 49 versículos, 62 s
   (~1,27 s cada uno, en serie); no se traba, el desplazamiento va a ~45 ms por cuadro mientras pinta. Anterior a la
   rama (DEDUCIDO leyendo el diff; sin medir `main`). A repetir en release (`detail/PENDIENTES-EN-VIVO.md`, 237c).
-  **Medido en la 237d** (rama contra `main`, misma sesión, máquina quieta): no es de la rama (VISTOS 237d).
+  **Medido en la 237d** (rama contra `main`, en corridas contiguas de la misma sesión): no es de la rama (VISTOS 237d).
 - Pruebas del lector (el revisor de D27): las llamadas a `mockRouter` y a los espías de `syncSpy` no se limpian entre
   pruebas en el arnés; hoy ninguna suite las verifica.
 
@@ -423,11 +423,15 @@ Detalle: `detail/S230-reglas-lww.md` §15.
   cabecera (VISTO, `r3-dos-*.png`).
 - Logros, «Primer Capítulo» se desbloquea sin aviso (VISTO; es H7, no elegido en la 237c).
 - Reproductor, al cerrar las voces con «atrás» quedan lo contraído y lo expandido encimados (VISTO en la rama,
-  `r2-voces-3/4.png`; con el temporizador y la cola no pasa). DEDUCIDO anterior: `03f55623` solo suma un contador
-  fuera del árbol; el intento en `main` (`q6-main-voces`) no llegó a abrir las voces.
-- Lector, pintar 49 versículos (D25-2): con la máquina quieta, rama `3ae33349` 39,5 y 46,2 s; `main` 47,2, 47,7 y
-  45,3 s; un versículo solo, ~0,1 s en las dos. No es de la rama; tampoco del DNS (rama con DNS cortado 54,6 s, con
-  normal 52,1 s, medidas con jest corriendo). La primera medida de `main` (~33 s) salió con otra carga de la
-  máquina: la diferencia rama/`main` de la fase 2 no se repitió. Sigue en release (PENDIENTES 237d).
+  `r2-voces-3/4.png`). Fue la única corrida con `PAUSA=1` (pausar, expandir y reanudar desde el expandido): las del
+  temporizador y la cola no siguieron esa secuencia, así que puede ser de esa secuencia y no de las voces. DEDUCIDO
+  anterior: `03f55623` solo suma un contador fuera del árbol; el intento en `main` (`q6-main-voces`) no llegó a abrir
+  las voces.
+- Lector, pintar 49 versículos (D25-2): en corridas contiguas de la misma sesión (q1-q5), rama `3ae33349` 39,5 y
+  46,2 s; `main` 47,2, 47,7 y 45,3 s: la rama no es más lenta. Tampoco es el DNS (rama, DNS normal 52,1 s, cortado
+  54,6 s). En la primera sesión (carril del AVD, fases 1 y 2) `main` dio ~33 s tres veces y la rama 52-55 s: esa
+  diferencia no se repitió y su causa no se conoce (no es jest: 4a se midió antes de que hubiera agentes); fue A/B,
+  sin tercera pata ni repetición de 1 versículo. Un versículo solo, ~0,1 s en las dos. Sigue en release (PENDIENTES
+  237d).
 - Pruebas: `store()` del arnés del resaltado junta versículos de capítulos distintos por número (D30 y el revisor
   filtraron a mano); el arnés no simula una lectura que espera y rechaza ni un borrado que no cuenta el lector.

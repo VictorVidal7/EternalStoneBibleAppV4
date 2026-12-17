@@ -617,10 +617,10 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     (`R9-957`, `R9-958`), la 238, con Fable desde el lunes 2026-12-21.
 49. **La 237d: Duet D30 de vuelta, el AVD corto y lo que D30 encontró** En la misma rama (punta de código `3ae33349`;
     sin mergear; detalle en `detail/S230-reglas-lww.md` §15; 2026-12-17): principal Opus 5.5 `high`, asesor Fable
-    cuatro veces, agentes Opus (un carril de AVD en dos fases, un autor, un revisor). D30: 5 hallazgos bajos; D30-1
+    cinco veces, agentes Opus (un carril de AVD en dos fases, un autor, un revisor). D30: 5 hallazgos bajos; D30-1
     (la relectura que falla despinta, de la rama) `cbe10940`, D30-2 (anterior) `796f9ab8`, D30-5 (doble vibración)
     `5f1c8e55`; revisor: «acepto», guardas `3ae33349`. AVD: «Ver», las ventanas del reproductor y 2 logros a 2,0,
-    VISTOS; el pintado de 49 versículos no es de la rama (A/B/A con la máquina quieta). Victor: «Awards», «y N más»,
+    VISTOS; el pintado de 49 versículos no es de la rama (corridas contiguas). Victor: «Awards», «y N más»,
     toasts con inset (rama siguiente), ✕ sí, A5 como E. `validate` (por partes): verde, 802 suites, 10 018; reglas 268. **Nada
     publicado.** **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0». **Sigue:** el OK de merge; la rama
     siguiente de aspecto; la 238 (sync, con Fable desde el lunes 2026-12-21).

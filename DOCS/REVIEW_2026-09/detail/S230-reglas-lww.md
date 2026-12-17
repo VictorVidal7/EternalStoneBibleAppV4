@@ -904,7 +904,7 @@ P1 + P2 = 2 (`R9-126`, `R9-136`); «sin etiqueta: 0».
 
 Fecha: 2026-12-17. Rama `fix/s237c-lector-y-pestanas`, punta de código `3ae33349` (Duet leyó `03f55623`: lo de
 después lo cubren el autor y el revisor independiente de esta sesión). Nada se desplegó ni se pusheó. Principal Opus
-5.5 `high`; el asesor Fable cuatro veces (el plan, «Badges» a pedido de Victor, el triaje de D30, la fase 2); agentes
+5.5 `high`; el asesor Fable cinco veces (el plan, «Badges» a pedido de Victor, el triaje de D30, la fase 2, el cierre); agentes
 Opus (un carril de AVD en dos fases, un autor, un revisor). Sin cambios de `src/lib/sync/`, de servicios ni de
 reglas. Evidencia: `_scratch/S237c-duet/D30-vuelta/`, `_scratch/S237d-*`.
 
@@ -934,10 +934,11 @@ reglas. Evidencia: `_scratch/S237c-duet/D30-vuelta/`, `_scratch/S237d-*`.
 - Temporizador de sueño, cola y voces: con la ventana abierta, ni aviso detrás del velo ni vibración; al cerrarla, UN
   aviso con UNA vibración (0,9-2,1 s).
 - 2 logros a letra 2,0 (perfil limpio + Juan 3): entra entero; parte «desbloquead/os!» y tapa la cabecera.
-- El pintado de 49 versículos: con la máquina cargada (jest del autor y del revisor), rama 52,1 s (DNS normal) y
-  54,6 s (cortado), `main` ~33 s. Repetido A/B/A con la máquina quieta: rama 39,5 y 46,2 s, `main` 47,2, 47,7 y
-  45,3 s; un versículo, ~0,1 s en las dos. **No es de la rama ni del DNS** (corrige el DEDUCIDO de §14 con una
-  medida); el tiempo es de la cadena en serie en debug. Falta release.
+- El pintado de 49 versículos: en la primera sesión del carril, rama 52,1 s (DNS normal) y 54,6 s (cortado), `main`
+  ~33 s (A/B, sin tercera pata). Repetido por el principal en corridas contiguas: rama 39,5 y 46,2 s, `main` 47,2,
+  47,7 y 45,3 s; un versículo, ~0,1 s en las dos. **En la comparación contigua la rama no es más lenta, y el DNS no
+  cambia** (reemplaza el DEDUCIDO de §14 por una medida). La diferencia de la primera sesión no se repitió y su causa
+  no se conoce (no es jest: 4a fue antes de los agentes). Falta release, rama y `main` alternadas y con video.
 
 **Decidido.**
 
