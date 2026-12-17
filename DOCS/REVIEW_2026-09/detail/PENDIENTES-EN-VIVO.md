@@ -1167,7 +1167,7 @@ el dev client, solo el DNS (`private_dns_*`): `svc wifi disable` deja la pantall
 emulador comparte el portapapeles con Windows: revisar las capturas (la barra de Gboard) antes de compartirlas.
 
 - **`R9-953` F1, con el arreglo de Duet D18** (236): con teclado, a 767 dp (`wm size 1280x2300`, densidad 480) y en
-  una pantalla de 1080x2400 a densidad 480 (800 dp; la severidad de F1 en un teléfono común): el título y la X a la
+  una pantalla de 1080x2400 a densidad 480 (800 dp; sin el arreglo no se da: AVD-D, 235; que siga bien): el título y la X a la
   vista y la X cierra; la hoja no pasa del overlay; el mínimo del campo baja en pantalla baja. Los dos números (el
   tope de la hoja y el mínimo del campo) se ajustan en el aparato. Al final, `wm size reset` y `wm density reset`.
 - **`R9-954`, con «Pausar Inicio oculto»** (Duet D19, 236): repetir las corridas de la 235 con 100 000 y 200 000 (una

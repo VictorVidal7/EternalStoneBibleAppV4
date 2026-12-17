@@ -653,7 +653,7 @@ en vivo, hecho.
 **Lo que queda.**
 
 - La 236: Duet D18 (F1) y D19 («Pausar Inicio oculto»), cada uno con su revisión y lo en vivo.
-- La severidad de F1, pendiente de la medida en un AVD de 1080×2400 a densidad 480; la de `R9-959`, en un build de
+- La severidad de F1: P3, medida (AVD-D: en 360×800 dp no se da; el umbral, pantallas de menos de ~765 dp). La de `R9-959`, en un build de
   release.
 - `R9-957`, en la sesión de sync con verificador; `R9-958`, con diseño.
 - Sin número (VISTOS 235): V2; el residuo de D15-6; el aviso sin sesión aunque no encole nada (D17-18); el cuadro de

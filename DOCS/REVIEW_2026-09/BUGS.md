@@ -21377,8 +21377,12 @@ conocido), ahora)`, con la instancia activa (`getSyncEngine`). «Conocido» es `
       estado y la X NO responde (2 toques); «atrás» sí cierra. A 817 dp (485 sobre el teclado) se ven y la X cierra.
       Umbral: unos 470 dp sobre el teclado (DEDUCIDO), no 489. **➡️ LANZAMIENTO en la sesión 235 — Decidido por
       Victor** (consultó al asesor, que dijo arreglar): la hoja nunca pasa del overlay, y el mínimo del campo baja
-      con el teclado en una pantalla baja; los dos números, en el aparato. Autor: Duet D18, en la 236. La
-      severidad, pendiente de la medida en un AVD de 1080×2400 a densidad 480.
+      con el teclado en una pantalla baja; los dos números, en el aparato. Autor: Duet D18, en la 236. Severidad
+      **P3, MEDIDA** (AVD-D, `_scratch/S235-avd-D/informe-D.md`): en una pantalla común de 1080×2400 a densidad 480
+      (360×800 dp), con letra 1,0 y 1,15 y con navegación de gestos o de 3 botones, el overlay con teclado mide 501 dp
+      (Gboard es más bajo en pantalla angosta): título y X a la vista, la X cierra al primer toque, los chips al
+      alcance. Por cálculo, la X entra bajo la barra de estado con un overlay de menos de ~466 dp: a 360 dp de ancho,
+      pantallas de menos de ~765 dp de alto (p. ej. 720×1520), o teclados más altos (fila de números, «Grande»).
 
 - **`R9-954` (S233, el AVD / el editor de notas del lector con una nota enorme — P3) — 🐛 con una nota de unos
   200 000 caracteres, el hilo JS queda al 100 % mientras la hoja está abierta y la app se cerró sola dos veces de
