@@ -510,8 +510,7 @@ com.eternalstonebible.app` y `am start -W -a android.intent.action.VIEW -d "eter
   `R9-742`/`R9-754` (en español) y `R9-714`, el disco lleno con `R9-415`, el deep link en frío (no se abre el id), `R9-505`
   y Dan–Beerseba con el reloj, y Crashlytics para `R9-764`. Lo demás de las listas de arriba sigue sin medir.
 - **Nuevo de la 194g (sin entrada; para decidir):** con 2,0, la cabecera del lector parte «Siguient/e»
-  (`_scratch/S194g/b2.png`; arreglado en la 236, `111565ab` y `dad00a8d`, VISTO en el AVD; Victor ve la captura
-  antes del merge: `detail/VISTOS-SIN-NUMERO.md`, 236); un deep link en caliente a veces cae en Inicio o Ajustes en el primer intento (3 veces) y el
+  (`_scratch/S194g/b2.png`; arreglado en la 236, `111565ab` y `dad00a8d`, VISTO en el AVD; Victor y el asesor, sí (237): `detail/VISTOS-SIN-NUMERO.md`, 236); un deep link en caliente a veces cae en Inicio o Ajustes en el primer intento (3 veces) y el
   segundo abre; tras el salto del reloj y el reimport, Inicio mostró la racha en 1 día y «Continuar Leyendo» en Juan 2:1
   (`_scratch/S194g/estado-final.png`). Cada uno: reproducir antes de abrir un id.
 
@@ -1238,8 +1237,12 @@ H2) y `S236-h2/` (H2, no corrido). Lo de notas, SIN cuenta y con el DNS cortado,
 - **`R9-954` y `R9-959` en un teléfono real** (sin medir; lo de la 236 es el emulador x86_64 sobre una CPU de
   escritorio): el umbral de `R9-954` depende de la CPU; el costo de `R9-959` sería mayor (DEDUCIDO).
 - **La cabecera del lector a letra 2,0**, en otro idioma (`flexShrink` en el texto; medido solo en español:
-  «Siguiente» al 0,60 a 360 dp, legible). Duet D24 la mira por lectura.
-  D24-C (por cálculo): con `flexShrink`, a 320 dp y letra 2,0 «Siguiente» queda en ~13,6 dp, menos que el tamaño
-  normal (14); desde una escala de ~1,2 a 360 dp se queda en ~16,8. A Victor con la captura (CONTINUAR §8, 236); si
-  se cambia, medir a 320 dp.
+  «Siguiente» al 0,60 a 360 dp, legible). Sin medir en otro idioma. (D24-C, por cálculo: a 320 dp «Siguiente» ~13,6 dp; Victor y el asesor, sí,
+  237: se queda así.)
+- **El pintado por versículo con muchos versículos** (Duet D25-2, CORRIDO en jest, el costo en el aparato solo
+  LEÍDO): desde D24-A cada versículo hace su propio commit del lector (3 commits donde antes había 1). Aplicar un
+  color a ~50 versículos (o a un Salmo 119 entero) y mirar si la barra y el desplazamiento se traban. Si pesa,
+  juntar los cambios y publicarlos una vez por cuadro.
+- `R9-954` y `R9-959` ya están arreglados: lo de esta lista (la medida sobre `main`, el audio, el teléfono real) son
+  comprobaciones de lo arreglado, sin marca 📱 EN VIVO (Duet D26-14).
 - **`R9-956`** (Duet D17-13): sigue como en la 235.

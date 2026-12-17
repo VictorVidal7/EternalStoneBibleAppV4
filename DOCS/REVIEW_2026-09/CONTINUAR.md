@@ -577,9 +577,9 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     (F1) y D19 («Pausar Inicio oculto»), su revisión y lo en vivo; la sesión de sync (`R9-957`, `R9-958`, con
     Fable desde el lunes 2026-12-21).
 47. **La 236: Duet D18 y D19 de vuelta, lo en vivo, y una segunda tanda chica sin sync** Hecha en la rama
-    `fix/s236-inicio-y-f1` (sobre `main` `7d80555a`; último commit de código `1015e690`; SIN mergear; detalle en
-    `detail/S230-reglas-lww.md` §13; 2026-12-16): principal Opus 5.5 `high`, asesor Fable pocas veces, agentes Opus
-    (AVD en debug y en release, inventario, geometría, triaje, cuatro revisores). Duet D18 a D24 de autor o lector.
+    `fix/s236-inicio-y-f1` (sobre `main` `7d80555a`; último commit de código `637f461b`, en la 237; detalle en
+    `detail/S230-reglas-lww.md` §13; 2026-12-16 y 17, terminada en la 237): principal Opus 5.5 `high`, asesor Fable pocas veces, agentes Opus
+    (AVD en debug y en release, inventario, geometría, triaje, los revisores de D18, D19, D21, D22, D23 y `28105c19`). Duet D18 a D24 de autor o lector.
     ✅ `R9-954` y `R9-959` («Pausar Inicio oculto», D19, `e3f18b27`; MEDIDO: con Inicio montado y una tecla, 6 de 6
     vivas contra 6 de 6 SIGABRT de la base del mismo día; 0 commits por cuadro con Inicio oculto en debug y en
     release; `R9-959` P3 confirmada en release, ~7 puntos de un núcleo), F1 de `R9-953` (D18, `5ed3f59f`; VISTO: a
@@ -587,17 +587,18 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     lector adversario D20 y arreglada antes del merge), la cabecera a letra 2,0 (194g), las pruebas de licencias
     (227), el aviso de lectio (`R9-945`), el arnés de Inicio (D21) y el barrido latente de `ShimmerEffect` (D22). H2
     de `R9-949`: preparado y no corrido (la app sin sesión en el AVD de la cuenta; Victor: «Dejarlo para otra
-    sesión»). Reglas 268; jest de la base 780 suites, 9 888; `validate` del cierre (sobre `95dc72d7`): verde, 789 suites, 9 949. **Nada publicado.** **P1 + P2 = 2** (`R9-126`,
-    `R9-136`); 15 abiertos y 2 sin verificar de 959, todos con etiqueta; «sin etiqueta: 0».
+    sesión»). Reglas 268; jest de la base 780 suites, 9 888; `validate` del cierre (sobre `95dc72d7`): verde, 789 suites, 9 949. **Nada publicado.** **P1 + P2 = 3** (`R9-126`,
+    `R9-136` y, desde la 237, `R9-960`); 16 abiertos y 2 sin verificar de 960, todos con etiqueta; «sin etiqueta: 0».
     Segunda vuelta de Duet, antes del cierre: D23 (`f9f807a8`, `c73eeade`, `22c33407`; el salto de la hoja al
     reabrir, mejorado y no eliminado: VISTOS 236) y D24 (lector adversario de la segunda tanda: una regresión más del
     resaltado, D24-A, y B, anterior; arreglados en `28105c19`, pruebas `8a9118f9`; `CAP_NOTICE_MS` a
     `syncedFieldCaps`, `1015e690`). En la 237, el revisor independiente de `28105c19`: «acepto con cambios»; R7
-    (P2, de D24-B: el ✕ borraba una selección hecha durante sus lecturas) arreglado en `637f461b`, pruebas
-    `66dc24d0`; R8 (P3, anterior) a VISTOS 236 para decisión. `validate` sobre `637f461b`: verde, 790 suites,
-    9 957. La cabecera y el aviso de lectio: sí (Victor, con el asesor). Último commit de código: `637f461b`.
-    **Sigue:** Duet D25 (lector adversario de `c5d1ed1b..637f461b`) y D26 (lector de los docs de la 236), y después
-    el OK de merge (§8); la sesión de sync (`R9-957`, `R9-958`, con Fable desde el lunes 2026-12-21); H2 y la
+    (P2, regresión del arreglo de D24-B en la rama: el ✕ borraba una selección hecha durante sus lecturas)
+    arreglado en `637f461b`, pruebas `66dc24d0`; R8 (P3, anterior) a VISTOS 236; Victor: «Arreglarlo». `validate` sobre `637f461b`: verde, 790 suites,
+    9 957. La cabecera y el aviso de lectio: sí (Victor, con el asesor). Duet D25: 0 regresiones de la rama y
+    `R9-960` (P2, anterior: el «Eliminar» del diálogo del ✕ quita otra selección); D26: 16 hallazgos de docs,
+    aplicados. Victor: «Merge y push». **Sigue:** la rama de `R9-960` y R8 justo después del merge (con revisor);
+    lo que devolvieron D27, D28 y D29; la sesión de sync (`R9-957`, `R9-958`, con Fable desde el lunes 2026-12-21); H2 y la
     cuenta del AVD, en la próxima sesión con el AVD (`detail/PENDIENTES-EN-VIVO.md`, 236).
 
 Lo de abajo es el registro de antes.
@@ -2502,19 +2503,15 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   - ~~**Antes del merge: un revisor independiente de `handleApplyHighlight` (`28105c19`)**~~ Leído en la 237
     (`_scratch/S236-rev-D24fix/revision.md`): «acepto con cambios»; R7 (P2) arreglado en `637f461b`, pruebas
     `66dc24d0`; `validate` verde, 790 suites, 9 957.
-  - **Antes del merge (Victor: «Los dos»): Duet D25 y D26** (`_scratch/S237-duet/`, base `essb-base-637f461b`):
-    D25, lector adversario de `c5d1ed1b..637f461b` (D23, D24-A/B/E y el arreglo del revisor); D26, lector de los
-    docs de la 236. Cada una: pegar su `TAREA` y adjuntar en el mismo envío su `INSTRUCCIONES`, sus adjuntos y los
-    3 `.part` de `base/`.
-  - **También en Duet (Victor: «hay más tareas?», con el asesor; NO bloquean el merge, a una rama nueva después):**
-    D27, autor de un arnés compartido para las pruebas del resaltado del lector (solo `__tests__/`, como D21); D28,
-    diagnóstico del cuadro de los logros que sale encima del lector y se come los toques (VISTOS 236; el
-    comportamiento lo elige Victor); D29 (Victor: «sí», fuera del tope de dos del asesor), diagnóstico de la barra
-    de pestañas a letra 2,0 («Busc…», «Logr…», «Ajust…»; VISTOS 236), con opciones (el aspecto lo elige Victor).
-    Los mismos 3 `.part`.
-  - **Para decisión de Victor (P3, anterior a D24; VISTOS 236):** R8 del revisor, la carga del capítulo que
-    despinta una escritura reciente si su respuesta llega tarde. Arreglarlo toca el efecto de carga del lector.
-  - **El OK de merge y push de `fix/s236-inicio-y-f1`.** Mergear no publica nada: las reglas siguen en el borrador.
+  - ~~**Antes del merge: Duet D25 y D26**~~ De vuelta en la 237 (`_scratch/S237-duet/D25-vuelta/`, `D26-vuelta/`):
+    D25, 0 regresiones de la rama y `R9-960` (P2, anterior); D26, 16 hallazgos de docs, aplicados.
+  - **Duet D27, D28 y D29 (no bloquean el merge):** D27, autor de un arnés compartido para las pruebas del
+    resaltado (solo `__tests__/`); D28, diagnóstico del cuadro de los logros (VISTOS 236; el comportamiento lo elige
+    Victor); D29, diagnóstico de la barra de pestañas a letra 2,0 (el aspecto lo elige Victor). Terminados en Duet
+    (237): traer de Descargas sus informes y parches y aplicarlos en una rama nueva después del merge.
+  - ~~**Para decisión de Victor: R8**~~ Victor (237): «Arreglarlo», con `R9-960` en la rama de después del merge.
+  - ~~**El OK de merge y push de `fix/s236-inicio-y-f1`**~~ Victor (237): «Merge y push»; el aviso de lectio, «Sí, va el
+    nuevo». Mergear no publica nada: las reglas siguen en el borrador.
 
 - **De la 234** (ver `detail/S230-reglas-lww.md` §11).
   - ~~El OK de merge y push de `fix/s234-restore`~~: **Victor: «Merge y push»** (2026-12-16); `main` = `ab185e3e`,

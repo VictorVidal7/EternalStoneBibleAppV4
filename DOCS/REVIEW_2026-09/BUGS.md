@@ -19645,7 +19645,8 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     y uno que rechaza, el `catch` de `handleApplyHighlight` no pintaba: los anteriores, ya guardados, quedaban sin
     color hasta reabrir. **✅ ARREGLADO en la sesión 236** (el principal, `0e5cd9e7`; elegido por el triaje de la 236
     con la regla del asesor): el `catch` pinta los ya guardados.
-    `__tests__/s236-lector-pinta-lo-guardado-antes-del-fallo.test.tsx`: sin el arreglo caen 2 de 4.
+    `__tests__/s236-lector-pinta-lo-guardado-antes-del-fallo.test.tsx`: sin el arreglo caen 2 de las 4 del pintado (el mismo archivo trae,
+    en otro `describe`, las 2 de la cabecera a letra 2,0).
     - **Su regresión, encontrada y arreglada en la misma sesión, antes del merge** (Duet D20, lector adversario de
       la primera tanda, A, «media»; `_scratch/S236-duet/D20-vuelta/informe-D20.md`): `next` era una copia del mapa
       tomada al tocar; el lector no se desmonta con `router.replace`, así que si la escritura en espera fallaba
@@ -19663,9 +19664,11 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
         **✅ ARREGLADO en la sesión 236** (el principal, `28105c19`): cada versículo se pinta al resolver su escritura,
         con la guarda de capítulo, y la selección se limpia solo si el capítulo y la selección siguen siendo los del
         toque. Pruebas de D24: `8a9118f9` (autor `Claude <noreply@anthropic.com>`; 4 filas que fallaban). 6
-        mutantes: 5 muertos y 1 redundante. Como D20-A, sin número: nunca llegó a `main`.
+        mutantes: 5 muertos y 1 redundante. Sin número: A, como D20-A, nunca llegó a `main`; B es anterior y P3 (la
+        selección se borraba siempre al final), arreglada en la misma sesión, como los VISTOS. El resto de B, el ✕ con
+        diálogo, sí es P2 y se numeró: `R9-960`.
       - **El revisor independiente de `28105c19`** (Opus, lanzado al cierre de la 236 y leído en la 237;
-        `_scratch/S236-rev-D24fix/revision.md`): «acepto con cambios». R7 (P2, de D24-B): el ✕ llama a
+        `_scratch/S236-rev-D24fix/revision.md`): «acepto con cambios». R7 (P2, regresión del arreglo de D24-B dentro de la rama; sin número, como D20-A): el ✕ llama a
         `handleApplyHighlight` después de sus lecturas con el cierre de su toque; `tapSelection` salía del ref, que ya
         tenía una selección hecha durante esas lecturas, y el final la borraba. Arreglado en `637f461b` (la selección
         del cierre, la misma de `nums`); pruebas `66dc24d0` (`__tests__/s236-rev-d24-aplicar-resaltado.test.tsx`:
@@ -21021,7 +21024,7 @@ conocido), ahora)`, con la instancia activa (`getSyncEngine`). «Conocido» es `
     `lectioNoteCap`: sin el cambio caen 3 de 8). **VISTO en el AVD** (`_scratch/S236-avd-F1-d18/` §2.3 y
     `_scratch/S236-avd-chequeo/` §2): entero en 5 líneas en español (con «199 939» y «vuelve a intentarlo.») y en 4
     en inglés; antes duraba 2,85 s para ~25 palabras, ahora ~7,2 s en pantalla (6,8 s opaco). Cambio de aspecto:
-    Victor lo ve antes del merge (CONTINUAR §8, 236).
+    Victor, «Sí, va el nuevo» (237; el asesor también dijo que sí).
 
 - **`R9-946` (S231, Duet D4-1 / sync, el sello sobre un reloj que no es sano — P3) — 🐛 `nextUpdatedAt` sobre una
   copia con un reloj finito de 1e14 − 1 o más devuelve «ese reloj + 1», que `saneClock` de las reglas nuevas
@@ -21452,7 +21455,8 @@ set-chain3-enabled true` y después `set-package-networking-enabled false <paque
       overlay de ~489 dp o más (501, 616, sin teclado) no cambia nada. Constantes con nombre para afinar en el
       aparato: `SHEET_MIN_HEIGHT`, `SHEET_MAX_PERCENT`, `NOTE_FIELD_MIN_HEIGHT_FLOOR`.
     - Prueba: `__tests__/noteEditorModalShortScreenKeyboard.test.tsx` (jest no calcula layout: lee los límites y
-      cuenta con las partes fijas medidas en la 235). Sin el arreglo caen 5 de 12; las 7 que pasan son guardas.
+      cuenta con las partes fijas medidas en la 235). Sin el arreglo caen 5 de las 12 de D18 (7 guardas); hoy el archivo
+      tiene 13: D23 (`f9f807a8`) sumó la del umbral de 250 dp.
       **Revisión de tercero (Opus): «acepto con cambios»**, solo pruebas (`_scratch/S236-rev-D18/revision-D18.md`):
       25 mutantes, 25 muertos tras su refuerzo (vivía `maxHeight: '90%'` con la constante en 92); sumó el TÍTULO
       bajo la barra (no solo la X) y el tope del 92 % leído. Con el aviso del tope a la vista, la franja a 435 dp es
@@ -21528,7 +21532,7 @@ set-chain3-enabled true` y después `set-package-networking-enabled false <paque
       ni pesa en el tiempo: el costo es el maquetado del texto entero. La hipótesis de la 234 (el cierre, con
       react-native-screens) no se sostiene.
     - CONFIRMADO en el aparato (AVD-E, ver `R9-959`): el brillo de los `ShimmerCard` de `app/(tabs)/index.tsx`
-      (`withRepeat(-1)`, `src/components/celestial/ShimmerEffect.tsx:131`). El mismo commit por cuadro cuesta CPU
+      (`withRepeat(-1)`, `src/components/celestial/ShimmerEffect.tsx:131` en `7d80555a`). El mismo commit por cuadro cuesta CPU
       siempre: `R9-959`.
     - **➡️ LANZAMIENTO en la sesión 235 — Decidido por Victor:** «Pausar Inicio oculto» (las animaciones de Inicio
       se detienen cuando Inicio no está enfocado), en la 236, con Duet D19 de autor. Quita la condición del cierre
@@ -21659,14 +21663,14 @@ set-chain3-enabled true` y después `set-package-networking-enabled false <paque
   animaciones del sistema en 0: 0 commits por cuadro. Cuesta batería, y es la condición del cierre de `R9-954`.
   - **CONFIRMADO en el aparato (AVD-E, `Medium_Phone`, Perfetto y `/proc`; `_scratch/S235-avd-E/informe-E.md`):** es
     el brillo de `ShimmerCard`, `glowOpacity = withRepeat(withTiming(0.6, 2000), -1, true)`
-    (`src/components/celestial/ShimmerEffect.tsx:131`; 7 en `app/(tabs)/index.tsx`, 6 montadas en la prueba). Con una
+    (`src/components/celestial/ShimmerEffect.tsx:131` en `7d80555a`; 7 en `app/(tabs)/index.tsx`, 6 montadas en la prueba). Con una
     variante temporal que solo lo apagaba (`:127` → `if (true)`, revertida): 0 commits por cuadro (antes 57-60/s con
     6 `UPDATE_PROPS`) y el hilo principal 4-5 % con el lector arriba (antes 16-18 %); el control revertido volvió a
     58,9/s y 19 %. `shimmerEnabled={false}` apaga el barrido, no el brillo: el brillo solo se apaga con `showGlow` o
     `reducedMotion`. El hilo JS, en 0 %: el bucle corre en Reanimated. Arreglo sugerido: pausar el brillo cuando Inicio
     pierde el foco (`useIsFocused` → `cancelAnimation(glowOpacity)`) o quitar el brillo perpetuo.
   - Lo que traba a `uiautomator` con Inicio a la vista («could not get idle state») es, DEDUCIDO, el pulso de la racha
-    de `StatsCard` (`StatsCard.tsx:147`, `Animated.loop` con driver nativo; no hace commits): volcó con racha 0 y el
+    de `StatsCard` (`StatsCard.tsx:147` en `7d80555a`, `Animated.loop` con driver nativo; no hace commits): volcó con racha 0 y el
     brillo activo, y falló con racha 1 y la variante puesta.
   - Severidad tentativa (P3): debug y emulador; confirmarla en un build de release.
   - **➡️ LANZAMIENTO en la sesión 235 — Decidido por Victor:** va con `R9-954`, «Pausar Inicio oculto» (las
@@ -21712,6 +21716,29 @@ set-chain3-enabled true` y después `set-package-networking-enabled false <paque
     - Lo que queda, sin número: a ojo en el aparato, el salto del brillo a 0,3 al EMPEZAR el deslizamiento hacia
       `features/*` (el revisor; sutil) y el pulso con la app en segundo plano (el foco no mira `AppState`; DEDUCIDO
       que Android no da cuadros a una actividad detenida): `detail/PENDIENTES-EN-VIVO.md`, 236.
+
+- **`R9-960` (S237, Duet D25-1 / el lector, el diálogo del ✕ que quita otra selección — P2) — 🐛 cuando el ✕ del
+  selector de colores encuentra una nota o una categoría, abre el diálogo con lo que se perdería; «Eliminar» quita la
+  selección que hay AL PULSARLO, no la que el ✕ leyó y nombró. Si el lector toca un versículo (o termina un color en
+  espera) mientras el ✕ lee, «Eliminar» puede llevarse una nota que el diálogo no nombró, quitar otro versículo o no
+  quitar nada.** CORRIDO (Duet D25, `_scratch/S237-duet/D25-vuelta/`; repetido en la 237 sobre `637f461b`: 3 de 3
+  caen): `__tests__/s237-d25-lector-confirmacion-del-quitar.test.tsx` (C1, el color en espera termina y «Eliminar»
+  no quita nada; C2, se suma 3:3 con nota y «Eliminar» se la lleva sin nombrarla; C3, la selección cambia a 3:3 y
+  «Eliminar» quita 3:3 y deja 3:1). Anterior a la 236: el `onConfirm` del diálogo es el mismo en `main` `7d80555a`
+  (`void handleApplyHighlight(null)` con el cierre del render en que se pulsa); lo de la 236 (D24-B y R7, `R9-884`)
+  arregló el camino sin diálogo, el mismo defecto del mismo botón. P2 por la regla del triaje: pierde una nota del
+  usuario sin aviso (lo que `R9-562` quería evitar), aunque la ventana es corta (las lecturas del ✕, más lo que tenga
+  delante en la cadena del primer versículo, `R9-898`).
+  - `app/(tabs)/verse/[book]/[chapter].tsx`, `requestRemoveHighlight` (abre el diálogo) y el `onConfirm` del
+    diálogo de quitar resaltado.
+  - Arreglo propuesto (Duet D25, no aplicado; `correccion-sugerida-NO-aplicada.diff.txt`): al abrir el diálogo,
+    guardar en un ref el capítulo y la selección del toque del ✕; `handleApplyHighlight` con un tercer parámetro
+    `selection`; «Eliminar» quita esa selección solo si el capítulo sigue siendo el mismo. Limpiar el ref también al
+    cancelar.
+  - **➡️ LANZAMIENTO en la sesión 237 — Decidido por Victor** («Merge y push» de la 236 con este número abierto):
+    se arregla en una rama nueva desde `main` justo después del merge de la 236, con las 3 pruebas de D25 primero
+    en rojo y un revisor independiente de `handleApplyHighlight`; en la misma rama, R8 del revisor de `28105c19`
+    (Victor: «Arreglarlo»; VISTOS 236), con un contador de escrituras del capítulo, sin tocar el servicio.
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,

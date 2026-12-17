@@ -666,10 +666,10 @@ en vivo, hecho.
 
 ## 13. Sesión 236: Duet D18 y D19 de vuelta, lo en vivo, y una segunda tanda chica sin sync
 
-Fecha: 2026-12-16 y 17. Rama `fix/s236-inicio-y-f1`, desde `main` `7d80555a`; el último commit de código,
-`1015e690`. Nada se desplegó ni se pusheó. Principal Opus 5.5 `high`; el asesor Fable,
+Fecha: 2026-12-16 y 17 (terminada en la 237). Rama `fix/s236-inicio-y-f1`, desde `main` `7d80555a`; el último
+commit de código, `637f461b` (en la 237; en la 236, `1015e690`). Nada se desplegó ni se pusheó. Principal Opus 5.5 `high`; el asesor Fable,
 pocas veces (Victor: «consultar con advisor»); agentes Opus (cuatro carriles de AVD y uno de release, un
-inventario y una geometría de solo lectura, la preparación de H2, un triaje, cuatro revisores, docs). Sin cambios de
+inventario y una geometría de solo lectura, la preparación de H2, un triaje, los revisores de D18, D19, D21, D22 y D23 y el de `28105c19`, docs). Sin cambios de
 `src/lib/sync/`, de servicios ni de reglas. El detalle de cada número, en `BUGS.md`; la evidencia, en
 `_scratch/S236-*`.
 
@@ -697,8 +697,8 @@ inventario y una geometría de solo lectura, la preparación de H2, un triaje, c
 - `R9-954` (`Medium_Phone`, debug, el mismo arnés): la base del mismo día, 6 de 6 SIGABRT con Inicio montado; con
   D19, 3 de 3 vivas con 100 000 y 3 de 3 con 200 000. El JS medido traía también F1 (la salvedad, en `BUGS.md`).
 - `R9-959`: en debug con D19, 0 commits por cuadro con el lector arriba (base 58-59/s) y el hilo principal en 4-5 %
-  (base 21 %); con Inicio a la vista el brillo anima y vuelve. En release (APK de `7d80555a` con R8, y otro con solo
-  `e3f18b27`): sin D19, 60/s y 8-10 % contra 2-3 % sin Inicio (P3 confirmada: ~7 puntos de un núcleo); con D19, 0 y
+  (base 21 %); con Inicio a la vista el brillo anima y vuelve. En release (APK de `7d80555a` con R8, y otro de `7d80555a` más
+  el cherry-pick de `e3f18b27`): sin D19, 60/s y 8-10 % contra 2-3 % sin Inicio (P3 confirmada: ~7 puntos de un núcleo); con D19, 0 y
   2,2 %.
 - La cabecera a letra 2,0 y el aviso de lectio (7,2 s en pantalla; entero en 5 líneas en español y 4 en inglés).
 - El corte por uid para H2 (`Pixel_9_Pro`, sin cuenta, con el DNS normal): `set-chain3-enabled true` y después
@@ -738,7 +738,7 @@ inventario y una geometría de solo lectura, la preparación de H2, un triaje, c
   cabecera a 320 dp: a §8, con la captura. D, redundancias inocuas en `ShimmerEffect`. E: `CAP_NOTICE_MS` del
   archivo de ruta a `src/lib/limits/syncedFieldCaps.ts` (`1015e690`; Fast Refresh), mismo valor.
 - **El revisor independiente de `28105c19`** (Opus; lanzado al cierre de la 236, leído y aplicado en la 237;
-  `_scratch/S236-rev-D24fix/revision.md`): «acepto con cambios». R7 (P2, de D24-B): el ✕ llama a
+  `_scratch/S236-rev-D24fix/revision.md`): «acepto con cambios». R7 (P2, regresión del arreglo de D24-B dentro de la rama; sin número, como D20-A): el ✕ llama a
   `handleApplyHighlight` tras sus lecturas con el cierre de su toque y `tapSelection` salía del ref: una selección
   hecha en esa espera se borraba al final. Arreglado en `637f461b` (la selección del cierre, la misma de `nums`);
   pruebas `66dc24d0` (R1-R6 verdes, R7 roja antes del arreglo, R8 `it.failing`). R8 (la carga del capítulo que
@@ -750,7 +750,7 @@ inventario y una geometría de solo lectura, la preparación de H2, un triaje, c
 - **Por Victor:** Duet de autor para D18 y D19; H2 con su cuenta, primero con el corte por DNS (la preparación mostró
   que no puede medir H2, y no se corrió) y después «sí, H2 con el corte por app»; con la app sin sesión en ese AVD,
   «Dejarlo para otra sesión».
-- **Por Victor, consultando al asesor (adoptado en lo técnico):** la sesión de sync de `R9-957` y `R9-958`, a la 237. La regla para sumar alcance en la sesión: de autor solo lo ya visto o medido, en un archivo sin nadie en
+- **Por Victor, consultando al asesor (adoptado en lo técnico):** la sesión de sync de `R9-957` y `R9-958`, a la siguiente (la 237 terminó la 236: es la 238, desde el lunes 2026-12-21). La regla para sumar alcance en la sesión: de autor solo lo ya visto o medido, en un archivo sin nadie en
   vuelo, sin sync, dinero ni cuenta; un lector adversario por tanda; el aspecto lo elige Victor. El triaje de la
   236 la aplicó (`_scratch/S236-triaje-extra/candidatos.md`): cuatro candidatos (VISTOS 221, 194g, 227 y la marca de
   222), los cuatro hechos.
@@ -784,20 +784,21 @@ ni worktrees: verde, 789 suites, 9 949 pruebas; `npm run test:rules` 268/268. Co
 
 **Estado.** ✅ ARREGLADO: `R9-954` y `R9-959` (con el barrido latente, D22), F1 de `R9-953`, y sin número el lector
 de la 221 con sus regresiones D20-A y D24-A (y D24-B, anterior), la fuga de `readerNoteSheet` (VISTOS 232), la cabecera de la 194g, las pruebas de licencias de la 227 y el aviso de lectio de
-`R9-945`. Mejorado y no eliminado (VISTOS 236): el salto de la hoja al reabrir (D23). 📱 EN VIVO: el residuo H2 de `R9-949`. P1 + P2 = 2 (`R9-126`, `R9-136`); 15 abiertos y 2 sin verificar de
-959, todos con etiqueta; «sin etiqueta: 0».
+`R9-945`. Mejorado y no eliminado (VISTOS 236): el salto de la hoja al reabrir (D23). 📱 EN VIVO: el residuo H2 de `R9-949`. Con `R9-960` (Duet D25-1, P2, anterior a la 236; numerado en la 237), P1 + P2 = 3 (`R9-126`, `R9-136`, `R9-960`);
+16 abiertos y 2 sin verificar de 960, todos con etiqueta; «sin etiqueta: 0».
 
 **Lo que queda.**
 
-- El OK de Victor para mergear (la cabecera y el aviso de lectio ya vistos en la 237), después de Duet D25 (lector
-  adversario de `c5d1ed1b..637f461b`) y D26 (lector de estos docs); `_scratch/S237-duet/`. D27 (el arnés del
-  resaltado, solo pruebas) y D28 (el cuadro de los logros, diagnóstico) NO bloquean el merge: van a una rama nueva.
-- R8 del revisor de `28105c19` (la carga del capítulo que despinta una escritura reciente; P3, anterior): para
-  decisión de Victor (VISTOS 236).
+- ~~El OK de Victor para mergear~~ Dado en la 237 («Merge y push», con el aviso de lectio: «Sí, va el nuevo»),
+  después de Duet D25 (lector adversario de `c5d1ed1b..637f461b`: 0 regresiones de la rama; `R9-960`, anterior, P2;
+  D25-2 a PENDIENTES; D25-3 y 4 a VISTOS) y D26 (lector de estos docs: 16 hallazgos, aplicados con lo que Victor
+  decidió). D27, D28 y D29 no bloquean: a una rama nueva.
+- `R9-960` y R8 del revisor de `28105c19` (Victor: «Arreglarlo»): en una rama nueva desde `main` justo después del
+  merge, con las pruebas de D25 primero en rojo y un revisor independiente.
 - El salto de la hoja al reabrir, mejorado por D23 y no eliminado (VISTOS 236).
 - H2 de `R9-949` y la mirada a la cuenta del AVD (la lápida de Salmo 117:2), en la próxima sesión con el AVD:
   desinstalar la app de Play, instalar el debug y entrar con la cuenta (con el sí de Victor);
   `detail/PENDIENTES-EN-VIVO.md`, 236.
-- La sesión de sync (`R9-957`, `R9-958`): la 237, con Fable desde el lunes 2026-12-21.
+- La sesión de sync (`R9-957`, `R9-958`): la 238, con Fable desde el lunes 2026-12-21.
 - Sin número (VISTOS 236): la barra del lector y las pestañas a letra 2,0, los logros que tapan el lector, Inicio a
   la vista en release (45-54 commits/s sin explicar), lo de D20, D21 y D22.

@@ -8,7 +8,7 @@ toda pérdida de datos y lo de camino común (P2 o más). Nada de esto bloquea e
 
 - Lector: si varios versículos se colorean y uno rechaza, los anteriores ya guardados quedan sin pintar hasta reabrir
   (`app/(tabs)/verse/[book]/[chapter].tsx`, `handleApplyHighlight`; Duet, por lectura; como antes). **Resuelto en
-  la 236** (`0e5cd9e7`; su regresión, D20-A, arreglada en `74861409` antes del merge; `BUGS.md`, `R9-884`).
+  la 236** (`0e5cd9e7`; sus regresiones, D20-A, arreglada en `74861409` antes del merge, y D24-A (el repintado acumulado pisaba un color más nuevo), arreglada en `28105c19`; `BUGS.md`, `R9-884`).
 - Galería de subrayados: solo recarga al tomar foco; una copia remota que llega con la galería abierta no se ve hasta
   volver (`app/(tabs)/highlights.tsx`; Duet, por lectura).
 - Lector: el audio que apaga el versículo de llegada no marca `arrivalDismissedRef` (`R9-929`); un cambio de versión
@@ -296,8 +296,8 @@ Del triaje de Duet D2 sobre la rama `fix/s230-reglas-lww` (`detail/S230-reglas-l
 ## De la sesión 236
 
 Resueltos en la 236 (marcados arriba, en su sesión): el lector que no pintaba lo guardado antes de un rechazo (221),
-la prueba del reloj real (222, ya resuelta antes), las pruebas de licencias (227), el toast de lectio (233), y lo
-re-medido de la hoja de notas (235). Y este, que vivía en `detail/PENDIENTES-EN-VIVO.md` (194g):
+la prueba del reloj real (222, ya resuelta antes), las pruebas de licencias (227), el toast de lectio (233), lo
+re-medido de la hoja de notas (235) y la fuga de `readerNoteSheet` (232). Y este, que vivía en `detail/PENDIENTES-EN-VIVO.md` (194g):
 
 - Lector, letra del sistema a 2,0: la cabecera partía «Siguient / e» (194g, `_scratch/S194g/b2.png`). **Resuelto en
   la 236** (el principal, elegido por el triaje: `111565ab`, «Anterior» y «Siguiente» en una línea con
@@ -306,8 +306,9 @@ re-medido de la hoja de notas (235). Y este, que vivía en `detail/PENDIENTES-EN
   (`_scratch/S236-avd-chequeo/informe.md` §1; comparación en `cab-comparacion-f2.png`): a 427 y a 360 dp, una línea,
   entera, sin «…» y sin pisar el título (37 px de aire); a letra 1,0, como era. `minimumFontScale={0.75}` no es un
   piso en Android (Duet D20-C, por lectura del nativo; el AVD midió «Siguiente» al 0,60 y «Anterior» al 0,67 a 360
-  dp, legibles: ~10-25 % más grandes que a letra 1,0); la prueba ya no lo promete (`c5d1ed1b`). Cambio de aspecto:
-  Victor ve la captura antes del merge (CONTINUAR §8, 236).
+  dp, legibles: ~10-25 % más grandes que a letra 1,0); la prueba ya no lo promete (`c5d1ed1b`; está en
+  `s236-lector-pinta-lo-guardado-antes-del-fallo`, el `describe` de la cabecera). Cambio de aspecto: Victor y el
+  asesor, sí (237); se queda así.
 
 Nuevos:
 
@@ -320,7 +321,8 @@ Nuevos:
 - Inicio a la vista, en release con D19 (`_scratch/S236-release/informe-release.md` §6): bajó de 60 a 45-54 commits
   por segundo y el hilo principal de 12-13 % a 8-9 %, sin explicar (puede ser que el brillo y el pulso arranquen con
   el foco y no desde el montaje, o carga del emulador). En debug con D19, 36-38 commits/s con el `Choreographer` a
-  ~52 cuadros/s; DEDUCIDO, el pulso de la racha (racha 1). No es `R9-959` (Inicio a la vista anima a propósito).
+  ~52 cuadros/s; DEDUCIDO, el brillo de las `ShimmerCard` (el pulso de la racha va por el
+  driver nativo y no hace commits); sin explicar por qué no son ~60/s. No es `R9-959` (Inicio a la vista anima a propósito).
 - Inicio con racha 1 o más: `uiautomator` sigue sin volcarlo con D19 (el pulso se ve; D19 solo pausa lo oculto).
   Para las pruebas, una marca barata (un `testID` legible sin esperar el reposo) ayudaría (el carril de release).
 - Notas, la hoja del lector al reabrirla (P3; VISTO en el AVD, `_scratch/S236-avd-D23/`): **mejorado por D23**
@@ -328,14 +330,15 @@ Nuevos:
   0,13-0,22 s (antes ~0,4), y con el panel de emojis de Gboard 0,21-0,24 s, después se asienta con el título a la
   vista; a 952 dp, el campo alto 0,17-0,27 s (antes 0,39-0,77). Inocuo (nadie toca nada en ese rato). Cerrarlo pide
   otra vía: el cambio de tamaño nativo llega a JS un render tarde.
-- Notas, la hoja del lector (Duet D18 y D20-D, por cálculo; D23 lo dejó fijado en una fila, sin arreglar): con un overlay de menos de 250 dp el título queda bajo
+- Notas, la hoja del lector (Duet D18 y D20-D, por cálculo; D23 lo dejó fijado en una fila de `noteEditorModalShortScreenKeyboard`, sin arreglar): con un overlay de menos de 250 dp el título queda bajo
   una barra de estado de 52, y con menos de ~233 dp «Guardar» sale por abajo; una barra de estado de más de 0,08 ×
   overlay + 36 dp también deja la X debajo (la regla no usa `useSafeAreaInsets`). Irreal en vertical (`app.json`
   fija retrato); antes de D18 era peor.
 - Lector (Duet D20, por lectura, sobre `076abb2d`; anteriores a la 236): el `catch` del resaltado no avisa y limpia
   la selección; si la escritura en la base salió bien y falló después la cola de sync, ese versículo queda sin pintar
-  aunque está guardado (contradice el comentario «nada de eso se guardó»). La limpieza de la selección cambió en
-  `28105c19` (D24-B: solo si sigue siendo la del toque); lo demás, sin re-mirar.
+  aunque está guardado; el comentario de hoy dice «the failed one keeps its paint», que es justo ese caso. La
+  limpieza de la selección cambió en `28105c19` (D24-B: solo si sigue siendo la del toque); lo demás, re-mirado por
+  Duet D26 sobre `637f461b`: sigue igual.
 - Lector, la cabecera a letra 2,0 (Duet D24-C, por cálculo): con `flexShrink`, a 320 dp «Siguiente» queda en
   ~13,6 dp, menos que el tamaño normal (14); desde una escala de ~1,2 a 360 dp, ~16,8. Victor, con el asesor (237):
   se queda así (mejor que el solape de antes; `maxFontSizeMultiplier` sería un paso atrás en accesibilidad).
@@ -344,11 +347,20 @@ Nuevos:
   se hizo ANTES de una escritura y su respuesta llega a JS DESPUÉS del pintado (native puede reordenar, `R9-866`),
   `setVerseHighlights(map)` entero despinta el versículo aunque la base lo tiene. Ventana: volver al capítulo justo
   cuando termina una escritura. Arreglo posible (no hecho; toca el efecto de carga): un contador de escrituras del
-  capítulo que la carga compare, o leer dentro de los turnos. Para decisión de Victor.
+  capítulo que la carga compare, o leer dentro de los turnos. Victor (237): «Arreglarlo», en la rama de `R9-960`,
+  con el contador (sin tocar el servicio).
 - Lector, dos aplicaciones de varios versículos en orden invertido (el mismo revisor, R2; P3, diseño de la cadena
   del servicio, zona sync): A (verde, 3:1 y 3:2) espera en 3:1; B (amarillo, 3:2) escribe ya; A llega a 3:2 después
   y queda verde. La pantalla no miente (pinta lo guardado), pero «el último toque gana» no se cumple entre
   aplicaciones de varios versículos.
+- Lector, la selección por identidad (Duet D25-3, CORRIDO): si durante la espera el lector quita y vuelve a poner los
+  mismos versículos, queda un `Set` nuevo con lo mismo y el final no limpia la selección ni la paleta (antes de D24-B
+  se limpiaba). Defendible. La guarda de capítulo del final es redundante con la identidad (mutante equivalente);
+  queda como defensa. Con la selección vaciada durante la espera, la paleta queda «abierta» sin selección (previo).
+- Avisos de tope (Duet D25-4, LEÍDO): `CAP_NOTICE_MS` (7 s) solo lo usa lectio; el aviso de tope de nota del lector
+  (`t.notes.tooLong` en `saveNote`) y el de la galería (`highlights.tsx`) siguen con 3 s. Más cortos (~17 palabras);
+  son el último recurso (la hoja ya retiene «Guardar» con el aviso fijo). El comentario de `syncedFieldCaps` dice
+  «6 s, 4 lines» de los otros avisos (Duet D26-16): mirar en la rama de `R9-960`.
 - Celestial (Duet D24-D): redundancias inocuas en `ShimmerEffect` (como D20-E y el revisor de D22).
 - Pruebas de Inicio (Duet D21 y su revisor): ninguna de las seis suites, ni antes ni después del arnés compartido,
   ve dos mutantes (`cifras-blancas` en HeroStats; el `useFocusEffect` de Inicio con `[]`). El arnés exporta
