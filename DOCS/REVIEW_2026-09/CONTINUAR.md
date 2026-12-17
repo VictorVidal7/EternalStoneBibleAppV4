@@ -2506,6 +2506,10 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     D25, lector adversario de `c5d1ed1b..637f461b` (D23, D24-A/B/E y el arreglo del revisor); D26, lector de los
     docs de la 236. Cada una: pegar su `TAREA` y adjuntar en el mismo envío su `INSTRUCCIONES`, sus adjuntos y los
     3 `.part` de `base/`.
+  - **También en Duet (Victor: «hay más tareas?», con el asesor; NO bloquean el merge, a una rama nueva después):**
+    D27, autor de un arnés compartido para las pruebas del resaltado del lector (solo `__tests__/`, como D21); D28,
+    diagnóstico del cuadro de los logros que sale encima del lector y se come los toques (VISTOS 236; el
+    comportamiento lo elige Victor). Los mismos 3 `.part`.
   - **Para decisión de Victor (P3, anterior a D24; VISTOS 236):** R8 del revisor, la carga del capítulo que
     despinta una escritura reciente si su respuesta llega tarde. Arreglarlo toca el efecto de carga del lector.
   - **El OK de merge y push de `fix/s236-inicio-y-f1`.** Mergear no publica nada: las reglas siguen en el borrador.

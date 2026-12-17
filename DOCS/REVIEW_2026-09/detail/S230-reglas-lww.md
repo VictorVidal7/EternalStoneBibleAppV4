@@ -757,8 +757,8 @@ inventario y una geometría de solo lectura, la preparación de H2, un triaje, c
 - **Del aspecto (en la 237, Victor con el asesor):** la cabecera del lector a letra 2,0, «sí» (el asesor: mejor que el
   solape de antes; los ~13,6 dp a 320 dp son por cálculo; `maxFontSizeMultiplier` sería un paso atrás en
   accesibilidad); el aviso de lectio (el texto más corto y 7 s), «sí» del asesor (un aviso cortado a mitad de la
-  instrucción es peor que perder el total y el máximo; `{{room}}` es el número que sirve), confirmado por Victor con el
-  OK de merge.
+  instrucción es peor que perder el total y el máximo; `{{room}}` es el número que sirve), falta el sí explícito de Victor
+  (va con el OK de merge).
 - **Por el cierre** (el escritor de los docs; el principal lo confirmó): las regresiones D20-A y D24-A no se
   numeran (las trajo un arreglo de la misma sesión y no llegaron a `main`): van en la entrada de `R9-884` y en
   VISTOS 221.
@@ -790,7 +790,8 @@ de la 221 con sus regresiones D20-A y D24-A (y D24-B, anterior), la fuga de `rea
 **Lo que queda.**
 
 - El OK de Victor para mergear (la cabecera y el aviso de lectio ya vistos en la 237), después de Duet D25 (lector
-  adversario de `c5d1ed1b..637f461b`) y D26 (lector de estos docs); `_scratch/S237-duet/`.
+  adversario de `c5d1ed1b..637f461b`) y D26 (lector de estos docs); `_scratch/S237-duet/`. D27 (el arnés del
+  resaltado, solo pruebas) y D28 (el cuadro de los logros, diagnóstico) NO bloquean el merge: van a una rama nueva.
 - R8 del revisor de `28105c19` (la carga del capítulo que despinta una escritura reciente; P3, anterior): para
   decisión de Victor (VISTOS 236).
 - El salto de la hoja al reabrir, mejorado por D23 y no eliminado (VISTOS 236).
