@@ -1,0 +1,23 @@
+{
+  "formatVersion": 2,
+  "memory": {
+    "memoryDeck": {
+      "Psalms/117/2": {
+        "verseKey": "Psalms/117/2",
+        "bookName": "Psalms",
+        "chapter": 117,
+        "verse": 2,
+        "text": "S235 prueba de respaldo (borrar)",
+        "version": "RVR1960",
+        "box": 1,
+        "dueAt": "2026-12-16T12:00:00.000Z",
+        "addedAt": "2026-12-16T12:00:00.000Z",
+        "lastReviewedAt": null,
+        "reviewCount": 0,
+        "lapseCount": 0,
+        "ease": 2.5,
+        "updatedAt": 1797422400000
+      }
+    }
+  }
+}

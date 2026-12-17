@@ -17,8 +17,9 @@
  * in-progress note first (mirrors why sermon-notes' own chips are safe to
  * navigate away from — the draft is never lost), then jumps the reader.
  */
-import React, {useMemo, useState} from 'react';
+import React, {useCallback, useMemo, useState} from 'react';
 import {
+  type LayoutChangeEvent,
   View,
   Text,
   Modal,
@@ -142,6 +143,24 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
   // `bookLang`), not the app UI language.
   const bookLang: 'es' | 'en' = selectedVersion.language === 'es' ? 'es' : 'en';
   const {width: screenWidth, height: screenHeight} = useWindowDimensions();
+  // R9-953 (F2) — the height the sheet really has: the overlay, which the
+  // KeyboardAvoidingView (or the window's own resize) shortens while the
+  // keyboard is up. The window's height does not change with the keyboard,
+  // so a field capped against it stayed as tall as the whole scrolling body
+  // and hid the passage and the chips behind it. Until the first layout,
+  // the window's height.
+  const [overlayHeight, setOverlayHeight] = useState<number | null>(null);
+  const onOverlayLayout = useCallback((e: LayoutChangeEvent) => {
+    const {height} = e.nativeEvent.layout;
+    if (height > 0) setOverlayHeight(height);
+  }, []);
+  const noteFieldMaxHeight = Math.max(
+    styles.input.minHeight,
+    Math.round(
+      Math.min(screenHeight, overlayHeight ?? screenHeight) *
+        NOTE_FIELD_MAX_SHARE,
+    ),
+  );
   const trimmed = value.trim();
   const busy = !!busyLabel;
   // R9-945 — the note cap of the Firestore rules, on what «Guardar» would
@@ -278,7 +297,8 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
           AddToCollectionSheet / RedeemCodeSheet. */}
       <KeyboardAvoidingView
         style={[styles.overlay, {backgroundColor: colors.overlay}]}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        onLayout={onOverlayLayout}>
         <View
           style={[
             styles.content,
@@ -356,10 +376,7 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
                 {
                   color: colors.text,
                   borderColor: colors.border,
-                  maxHeight: Math.max(
-                    styles.input.minHeight,
-                    Math.round(screenHeight * NOTE_FIELD_MAX_SHARE),
-                  ),
+                  maxHeight: noteFieldMaxHeight,
                 },
               ]}
               placeholder={t.notes.placeholder}
@@ -513,9 +530,13 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
 };
 
 // R9-953 — the note field grows with its text up to this share of the
-// window's height (never under its minHeight), then scrolls its text. A
-// field as tall as the note would make the body scroll the whole note
-// instead, away from the field's own caret handling.
+// height the sheet has (the overlay, `onOverlayLayout`; never under the
+// field's minHeight), then scrolls its text. A field as tall as the note
+// would make the body scroll the whole note instead, away from the field's
+// own caret handling. Measured against the overlay, not the window, so with
+// the keyboard up the field stays shorter than the body and a strip of the
+// body is left to drag to the passage and the chips (on Android a drag that
+// starts on a scrollable multiline field never moves its parent).
 const NOTE_FIELD_MAX_SHARE = 0.35;
 
 const styles = StyleSheet.create({

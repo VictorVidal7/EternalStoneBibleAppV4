@@ -955,3 +955,6 @@ R9-953	P2	el AVD / notas y colecciones, las hojas sin scroll ni tope de altura	a
 R9-954	P3	el AVD / el editor de notas del lector con una nota enorme	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
 R9-955	P2	el VISTO de la 233 del revisor de sync / notas, el sello del alta de una nota tomado antes del await intend	arreglado	86b2be75	marca de su entrada: «✅ ARREGLADO en la sesión 234 (`86b2be75`; el «ahora» leído también después del `await` en `1621708a`; filas `f7665841`, `9fad097d`). En los dos llamad»
 R9-956	P3	el verificador de R9-951 / sync, dos motores: el viejo desmontado antes de que el nuevo lea al dueño	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-957	P3	el verificador de la ronda 4 de R9-939 / sync, la lápida que settleIntents reconstruye no mira ownStamps	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-958	P3	el medidor de los VISTOS de borrado, Duet D17-8 / sync, el segundo borrado sin lectura arma una intención nueva	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
+R9-959	P3	el AVD / la pantalla de Inicio anima oculta (CPU del hilo principal)	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)

@@ -197,7 +197,8 @@ Del triaje de Duet D2 sobre la rama `fix/s230-reglas-lww` (`detail/S230-reglas-l
   cuenta como gastada; si la negación siguiente ya no tiene lectura, la entrada sigue los 8 reintentos y puede dar
   un aviso que una lectura habría explicado. Es el costo elegido para cortar el bucle caliente, que era peor.
 - **Numerado `R9-955` y resuelto en la 234** (`86b2be75`, `1621708a`; medido: con la LWW la nota nueva se borraba sin
-  aviso; `addCard` no tiene la ventana). Lo que decía esta entrada:
+  aviso; `addCard` no tiene esa ventana en el camino directo; mientras carga el mazo sí hay una, el residuo de
+  `R9-955` en `BUGS.md`; Duet D17-14). Lo que decía esta entrada:
   Sync, la puerta de `R9-936` (el revisor de sync; por lectura): en `[chapter].tsx`, `lectio.tsx` y `addCard` el
   sello se toma antes del `await intend`, así que una lápida adelantada que llegue en esa espera no se ve. Los
   servicios lo toman dentro del turno.
@@ -210,28 +211,33 @@ Del triaje de Duet D2 sobre la rama `fix/s230-reglas-lww` (`detail/S230-reglas-l
 - Interfaz (el AVD, 233): el toast nuevo de lectio de Duet D9-1 («La nota de este versículo es demasiado larga para
   añadirle tu oración…») sale CORTADO en el aparato: el toast muestra 6 líneas como máximo
   (`DEFAULT_MESSAGE_LINES` en `src/components/Toast.tsx`). El número de «a cuántos caracteres acortarla» queda al
-  final y puede no verse. Acortar el texto o subir las líneas de ese toast.
+  final y puede no verse. Acortar el texto o subir las líneas de ese toast. **Medido en la 235** (AVD-A, en español):
+  6 líneas; se corta «…y vuel[ve a intentarlo.]»; el número (199 939) sí se ve, en la última línea, y el borde de
+  arriba del toast llega a la barra de estado. Una línea más (inglés, fuente grande) empujaría el número fuera
+  (deducido).
 
 ## De la sesión 234
 
-- Sync, `R9-939` (el medidor de los VISTOS de borrado; medido y fijado en verde, «VISTO S234, el primer borrado
-  retirado: …» en `__tests__/s234-vistos-borrado.test.ts`): en la puerta de D12-F2, el segundo borrado sin lectura
-  arma una intención NUEVA sin `before` ni `deleteSeen`; la lápida reconstruida sale con la hora del anuncio y la
-  copia +10 min gana aquí y en la nube: el borrado se pierde sin aviso. Anterior a la 233. Cerrarlo pide sellar
-  sobre la marca de la copia del otro (`theirsApplied`), que la ronda 3 dejó fuera a propósito: diseño.
+- **Numerado `R9-958` en la 235** (pérdida callada medida: la regla de arriba; Duet D17-8). Sync, `R9-939` (el
+  medidor de los VISTOS de borrado; fila «VISTO S234, el primer borrado retirado: …»): el segundo borrado sin
+  lectura arma una intención NUEVA (la del primero ya se olvidó al llegar la copia +10 min a la cola: «retirado» no
+  es `withdraw`; D17-10) y la copia gana: el borrado se pierde sin aviso. Cerrarlo pide diseño.
 - Sync, `R9-939` (el verificador de la ronda 4; medido, fila de `__tests__/s234-verif-borrado-intend.test.ts`): mi
   lápida adelantada ya acusada (FUT + 1), con la intención en disco porque el disco de intenciones falló, se
   reconstruye en FUT + 2 (antes de `7adf96bd`, FUT + 1). Una segunda lápida 1 ms más arriba; sin daño visto.
-- Sync, `R9-939` (el mismo verificador; por lectura, sin medir): `ownClock` no mira `ownStamps`: una edición mía
-  acusada mientras el doc era un conflicto va a `ownStamps`, no a `recentAcked`; si el borrado se anunció antes, la
-  lápida reconstruida puede quedar por debajo de ella (`queueDelete` sí la cubre). Pide un conflicto abierto y un
-  proceso que muere. Candidato a P3.
-- Sync, `R9-939` (el mismo verificador; diseño): `queueDelete` suma `overOf(queued)` (`newestClockOf`) y el
+- **Numerado `R9-957` en la 235** (medido: `__tests__/s235-sonda-vistos.test.ts`, «S235 V1»). Sync, `R9-939` (el
+  mismo verificador): `ownClock` no mira `ownStamps`; con un conflicto abierto y el proceso muerto antes de
+  `queueDelete`, la lápida reconstruida queda por debajo de mi edición acusada.
+- Sync, `R9-939` (el revisor Fable de la 234, sus dos mutantes vivos; por lectura; anotado en la 235, Duet D17-9):
+  una edición sellada en el mismo milisegundo del anuncio del borrado no entra en `ownClock` (`> intent.at`) y la
+  lápida reconstruida empata con ella (familia `R9-937`). Con `>=` cambia el reloj de una lápida propia duplicada
+  (`s214-r9-891`).
+- Sync, `R9-939` (el verificador de la ronda 4; diseño): `queueDelete` suma `overOf(queued)` (`newestClockOf`) y el
   arranque no. Con los llamadores de hoy no difiere (toda edición se sella sobre la copia que `over` nombra).
-- Sync, `R9-949` (M2, medido; la causa, sin leer): un conflicto «mío / suyo» de ANTES del import sobrevive al
-  restore: este aparato queda con el texto del respaldo, la nube con la nota más nueva y el conflicto cuyo «mío» ya
-  no existe en la tienda (`E2|dos|true` de `__tests__/s234-sonda-m2-lapidas.test.ts`). Posible: la copia no se
-  aplica sobre un doc en conflicto. Mirarlo aparte.
+- Sync, `R9-949` (M2, medido): un conflicto «mío / suyo» de ANTES del import sobrevive al restore, y su «mío» ya
+  no existe en la tienda (`E2|dos|true` de `__tests__/s234-sonda-m2-lapidas.test.ts`). **Corregido en la 235**
+  (medido, V2): la nube queda con el texto del respaldo, no con «la nota más nueva», y la causa no es que la copia
+  no se aplique: ver la 235.
 - Sync, `R9-949` (M1, medido): el conflicto pendiente tras `stop()` queda en disco (`@sync_unsettled_notes:<uid>`,
   `saveUnsettled`) con su reloj, y ningún piso del restore lo lee. Una tercera fuente posible; sin sesión queda el
   aviso.
@@ -242,3 +248,35 @@ Del triaje de Duet D2 sobre la rama `fix/s230-reglas-lww` (`detail/S230-reglas-l
   vez de `@0`): ya no es un control puro. Renombrarlo o separar la aserción de reloj. Y dos piezas con fila solo
   estructural (el freno justo antes de `getDatabase`; `memoryCards` en la lista de la espera); el doble de SQLite
   de `s234-r9-949-pisos` no borra en el `DELETE`.
+
+## De la sesión 235
+
+- Sync, `R9-949` (V2 de la sonda de VISTOS; medido, «S235 V2» en `__tests__/s235-sonda-vistos.test.ts`, 4 filas): un
+  conflicto «mío / suyo» de ANTES del import sobrevive al restore. La fila y la nube quedan con el respaldo (no con
+  «la nota más nueva», como decía la 234), `importBackup` dice éxito, y el conflicto sigue, retenido bajo el piso
+  del cursor, con su `localVersion` viejo. La causa: nadie en el restore lo retira (ni `BackupService` ni
+  `queueRestored` tocan `conflicts`, `unsettled` ni `ownStamps`), y el eco de la escritura restaurada se toma por
+  eco propio (`R9-160`) y vuelve antes de refrescar el conflicto. La persona ve como «mío» el respaldo y como
+  «suyo» la copia que el restore acaba de pisar: «suyo» deshace el restore de esa nota (por elección); «mío» deja W
+  aquí y en la nube, y el otro teléfono ve un conflicto «S / W». Sin pérdida callada. CONTROL sin el conflicto:
+  ningún conflicto. Arreglo posible: al tomar `queueRestored` un doc con conflicto pendiente, retirarlo como una
+  resolución (`dropConflict`, `releaseHeld`, `forgetOwnStamps`); o solo refrescar `localVersion`. Decidido por
+  Victor (consultó al asesor): sigue VISTO.
+- Respaldo, `R9-949` (Duet D15-6, el residuo; medido por el triaje, «D15-6» en `__tests__/s235-d15-triaje.test.ts`):
+  si el mazo EN DISCO ya tiene la tarjeta bajo una clave distinta de su `verseKey` (un import editado a mano
+  anterior), `localDeckClocks` indexa por la clave y el piso de esa tarjeta no se encuentra (@0). Pide dos archivos
+  editados a mano y el motor sin conocer el doc. Arreglo: indexar `localDeckClocks` también por `card.verseKey`.
+  Lo demás de D15-6 es falso: el piso se busca por `verseKey`, que es el id que se encola.
+- Respaldo, `R9-949` (Duet D15-2; ya conocido): una copia del otro aparato que llega entre el fin de la espera y el
+  freno queda frenada y gana por su reloj, igual que una que llega después del import: es D14-4 («lo que el otro
+  edite después gana»); con las reglas de hoy, la pieza (2) de `R9-126`; la LWW lo cierra. Sin arreglo propio.
+- Respaldo, `R9-949` (Duet D17-15 y D17-18; por lectura): sin sesión, `awaitServerCaughtUp` da `false` antes de
+  mirar la lista de colecciones, así que el import avisa «no se pudo confirmar» aunque no encole nada que la nube
+  pueda pisar (un respaldo que solo trae, por ejemplo, el plan de lectura). Con sesión y la lista vacía, no avisa.
+  Un aviso de más. Arreglo posible: no esperar ni avisar cuando la lista filtrada está vacía.
+- Notas, `R9-953` F2 (el revisor de D16, H3, por lectura; AVD-C, visto en ráfagas): `NoteEditorModal` sigue montado
+  entre aperturas y guarda el último alto del overlay; al reabrir, un cuadro de ~0,3 s con el tope anterior (corto,
+  o alto y tapando los chips) mientras el teclado sube, y después se ajusta solo. Inocuo: ningún toque cae ahí.
+- Notas, el editor del lector (AVD-A y AVD-C; visto): una franja de ~5 px de texto cortado en el borde de abajo de
+  la hoja, justo sobre el teclado; y con el aviso del tope a la vista, el borde de arriba del campo queda cortado
+  bajo el del cuerpo. Cosmético; anterior al parche de F2.

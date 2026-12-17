@@ -564,6 +564,18 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     0». **Sigue:** **la 235 abre con el AVD**
     (`detail/PENDIENTES-EN-VIVO.md`, 234): `R9-953` F1 y F2, `R9-954` (Perfetto con el plan de D13), lo de `R9-945`
     que no se alcanzó y la espera de 15 s de `R9-949` en el aparato (con cuenta: decidir con Victor cuál).
+46. ~~**La 235: lo en vivo de la 234 en el AVD y Duet D15 a D17**~~ Hecha en la rama `fix/s235-en-vivo` (sobre `main`
+    `4b12f470`; último commit de código `fac25cb2`; `validate` verde: 780 suites, 9 888; sin mergear; detalle en `detail/S230-reglas-lww.md` §12;
+    2026-12-16): principal Opus 5.5, asesor Fable (pocas veces), agentes Opus (5 carriles de AVD, una sonda de
+    VISTOS, el ensayo del respaldo, el revisor de D16, el triaje de D15, dos de docs). En vivo (MEDIDO): `R9-953`
+    general bien; F2 ✅ (Duet D16, `ee4c700a`, visto: chips a la vista con teclado); F1 P3 (no se da en 360×800 dp;
+    decidido arreglar con D18); `R9-945` todo visto; `R9-954`: una tecla con 100 000+ y la pantalla de Inicio montada
+    (el brillo de `ShimmerCard`, CONFIRMADO; el markdown no es la causa); `R9-949` con la cuenta del AVD: sin red,
+    «Conectando…» ~16-18 s y el aviso visto (con red, un piso). Nuevos ➡️: `R9-957`, `R9-958` (sync, P3) y
+    `R9-959` (Inicio anima oculto, CPU). D15: 0 ciertos nuevos; D17: 20 de docs, aplicados. Reglas 268; jest de la
+    base 776 suites, 9 846. **Nada publicado.** **Sigue:** el OK de Victor para mergear (§8); la 236 con Duet D18
+    (F1) y D19 («Pausar Inicio oculto»), su revisión y lo en vivo; la sesión de sync (`R9-957`, `R9-958`, con
+    Fable desde el lunes 2026-12-21).
 
 Lo de abajo es el registro de antes.
 
@@ -1048,6 +1060,19 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
     `max(reloj del restore, piso + 1)`, sin correr la escalera; un piso insano no se usa; la espera mira solo las
     colecciones que el restore encola y no confirma con un oyente caído ni sin adaptador. `R9-956`, ➡️ con
     `R9-781`.
+
+- **Decidido por Victor en la 235** (en el chat de la 235, 2026-12-16; AskUserQuestion). Manda sobre `BUGS.md`.
+  Detalle: `detail/S230-reglas-lww.md` §12.
+  1. **`R9-949` en vivo con su cuenta del AVD:** solo en un arranque `-read-only` (comprobado que descarta), la app
+     de Play desinstalada en ese arranque; ninguna sección estaba vacía y eligió resaltados (1 fila S235 en Salmo
+     117:2, ensayada antes en jest: 1 escritura, 0 lápidas), borrada al final.
+  2. **`R9-956`:** hueco aceptado por ahora (sigue ➡️ con `R9-781`).
+  3. **`R9-954`:** «Pausar Inicio oculto» (las animaciones de Inicio se detienen cuando Inicio no está enfocado),
+     en la 236 con Duet D19.
+  4. **Por el asesor (Victor: «consultar con advisor»):** F1 de `R9-953` se arregla (la hoja nunca pasa del overlay;
+     el mínimo del campo baja con teclado en pantalla baja; Duet D18); los VISTOS de sync: `R9-957` (V1) y `R9-958`
+     (el «primer borrado retirado») con número y ➡️ a la sesión de sync; V2 queda VISTO. «Muchos agentes»: unos 4 a
+     la vez (2 emuladores, un Metro, un escritor por archivo); el resto, a Duet y a la sesión siguiente.
 
 - **Decidido por Victor en la 233** (en el chat de la 233, 2026-12-16). Manda sobre `BUGS.md`. Detalle:
   `detail/S230-reglas-lww.md` §10.
@@ -2439,7 +2464,16 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   - **El aspecto de la hoja de notas del lector en un teléfono bajo** (`R9-953`, F1; anterior al parche): con el
     teclado, `minHeight: 450` gana al tope y el título y la X salen por arriba. Salidas, que cambian el aspecto:
     quitar el `minHeight` con el teclado arriba; un mínimo en porcentaje (`'50%'`, nunca pasa el tope); o
-    `min(450, 0,92 × el alto del overlay)`. Primero medirlo en el AVD (la 235).
+    `min(450, 0,92 × el alto del overlay)`. ~~Primero medirlo en el AVD (la 235)~~: medido (P3); decidido arreglar
+    con D18 (§7, 235).
+
+- **De la 235** (ver `detail/S230-reglas-lww.md` §12).
+  - **El OK de merge y push de `fix/s235-en-vivo`** (sobre `main` = `4b12f470`). Mergear no publica nada.
+  - **Cargar en Duet D18 y D19** (`_scratch/S236-duet/`, base `essb-base-fac25cb2`): cada una, pegar su `TAREA` y
+    adjuntar en el mismo envío su `INSTRUCCIONES`, sus informes y los 3 `.part` de `base/`.
+  - **F1 es P3 (medido después de decidir):** en 360×800 dp no se da; el asesor sigue recomendando D18 (la X queda
+    muerta en pantallas de menos de ~765 dp, y el borde con teclados más altos no se midió). Victor puede no cargar
+    D18.
 
 - **De la 233** (ver `detail/S230-reglas-lww.md` §10).
   - ~~**El OK de merge y push de `fix/s233-sellos`**~~ Dado (2026-12-16; sobre `main` = `d8097c61`). Mergear no publica nada: las reglas

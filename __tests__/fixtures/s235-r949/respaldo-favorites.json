@@ -1,0 +1,21 @@
+{
+  "formatVersion": 2,
+  "bible": {
+    "favorites": [
+      {
+        "id": "fav_S235_prueba",
+        "verseId": "Psalms_117_2",
+        "book": "Psalms",
+        "chapter": 117,
+        "verse": 2,
+        "text": "Porque ha engrandecido sobre nosotros su misericordia, Y la fidelidad de Jehová es para siempre. Aleluya.",
+        "category": "other",
+        "rating": 5,
+        "tags": [],
+        "note": "S235 prueba de respaldo (borrar)",
+        "createdAt": 1797422400000,
+        "updatedAt": 1797422400000
+      }
+    ]
+  }
+}
