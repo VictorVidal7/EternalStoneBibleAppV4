@@ -188,9 +188,6 @@ const DEFAULT_VERSE_ROW_HEIGHT_ESTIMATE = 60;
 // chapter) — mirrors the existing deep-link arrival-scroll retry shape below.
 const SELECTION_BAR_SCROLL_RETRY_MS = 80;
 const SELECTION_BAR_SCROLL_MAX_ATTEMPTS = 10;
-// R8 (S237c) — how many times the chapter's highlight load reads again when
-// a write of the chapter settled during its read (see the load effect).
-const HIGHLIGHT_LOAD_REREADS = 5;
 // Alpha (two hex digits appended to `primary`) of the selected row's tint and
 // of the «you arrived here» row's tint — one source for the paint AND for the
 // ground the row's inks are chosen against (R9-756 vecino).
@@ -1900,36 +1897,37 @@ export default function VerseReadingScreen() {
   // after its read, and when one settled in between it reads again: what it
   // paints was read after every write it saw. Not dropped (on the first
   // load of a visit the chapter stayed unpainted) nor merged into the paint
-  // there is (that can be another chapter's: D20). Up to
-  // HIGHLIGHT_LOAD_REREADS times; past that, writes kept settling during
-  // every read, and the last read is painted (each later write paints its
-  // own verse).
+  // there is (that can be another chapter's: D20). No cap: every read again
+  // needs a write that settled during the one before, and writes come from
+  // taps (a cap painted a read older than a write that had already painted
+  // its verse: revisor de la S237c, T1). A read again that fails paints the
+  // last read that did not (T2): painting nothing left the paint of the
+  // chapter before.
   useEffect(() => {
     let active = true;
     const chapterKey = `${canonicalBook}:${chapterNum}`;
     const writes = () => highlightWritesRef.current.get(chapterKey) ?? 0;
     (async () => {
       if (!highlightService) return;
-      for (let reread = 0; ; reread++) {
+      let lastRead: Highlight[] | null = null;
+      for (;;) {
         const writesBefore = writes();
         try {
-          const chapterHighlights =
-            await highlightService.getHighlightsByChapter(
-              canonicalBook,
-              chapterNum,
-            );
+          lastRead = await highlightService.getHighlightsByChapter(
+            canonicalBook,
+            chapterNum,
+          );
           if (!active) return;
-          if (writes() !== writesBefore && reread < HIGHLIGHT_LOAD_REREADS) {
-            continue;
-          }
-          const map = new Map<number, string>();
-          chapterHighlights.forEach(h => map.set(h.verse, h.color));
-          setVerseHighlights(map);
+          if (writes() !== writesBefore) continue;
         } catch {
           logger.warn('Could not load highlights', {
             component: 'VerseReadingScreen',
           });
+          if (!active || !lastRead) return;
         }
+        const map = new Map<number, string>();
+        lastRead.forEach(h => map.set(h.verse, h.color));
+        setVerseHighlights(map);
         return;
       }
     })();
