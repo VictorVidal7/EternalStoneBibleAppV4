@@ -8,7 +8,9 @@
  * R1–R6: lo que el arreglo debe cumplir (pasan). R7: la selección nueva hecha
  * mientras el ✕ lee (fallaba sobre 28105c19: `tapSelection` se tomaba del ref,
  * no de la misma foto que `nums`). R8: previo a D24 (el efecto de carga
- * reemplaza el mapa con lo que leyó); `it.failing`, documentado.
+ * reemplaza el mapa con lo que leyó); arreglado en la S237c (la carga cuenta
+ * las escrituras del capítulo y relee si una terminó durante su lectura):
+ * R8, y R8b–R8d para el ✕, la escritura que rechaza y la segunda relectura.
  */ import {
   goToChapter,
   holdChapterRead,
@@ -159,30 +161,96 @@ describe('Revisor D24 — handleApplyHighlight (28105c19)', () => {
     r.unmount();
   });
 
-  // Previo a D24 (el efecto de carga no cambió): la carga reemplaza el mapa
-  // entero con lo que leyó. Si su respuesta llega a JS después del pintado
-  // de una escritura que la base aplicó después de leer, despinta lo
-  // guardado. Ventana: lectura y escritura del mismo capítulo en vuelo a la
-  // vez (volver al capítulo justo cuando termina). Quitar `.failing` = rojo.
-  it.failing(
-    'R8: Juan 3 → 4 → 3; la carga (leída antes) responde DESPUÉS del pintado de 3:2: hoy despinta 3:2 aunque la base lo tiene',
-    async () => {
-      const gate = holdWrite('John:3:2');
-      const r = await openPicker([1, 2]);
-      tapColor(r, 'green');
-      await settle();
-      goToChapter(r, 4);
-      await settle();
-      const load = holdChapterRead();
-      goToChapter(r, 3);
-      await settle(); // la carga leyó {1: verde} y espera
-      gate.resolve(); // 3:2 verde guardado y pintado
-      await settle();
-      load.resolve(); // llega la lectura vieja
-      await settle();
-      expect(store()).toEqual({1: 'verde', 2: 'verde'});
-      expect(paints(r)).toEqual(['verde', 'verde', 'nada']);
-      r.unmount();
-    },
-  );
+  // Previo a D24: la carga reemplaza el mapa entero con lo que leyó. Si su
+  // respuesta llega a JS después del pintado de una escritura que la base
+  // aplicó después de leer, despintaba lo guardado. Ventana: lectura y
+  // escritura del mismo capítulo en vuelo a la vez (volver al capítulo justo
+  // cuando termina). S237c: la carga relee.
+  it('R8: Juan 3 → 4 → 3; la carga (leída antes) responde DESPUÉS del pintado de 3:2: no despinta 3:2', async () => {
+    const gate = holdWrite('John:3:2');
+    const r = await openPicker([1, 2]);
+    tapColor(r, 'green');
+    await settle();
+    goToChapter(r, 4);
+    await settle();
+    const load = holdChapterRead();
+    goToChapter(r, 3);
+    await settle(); // la carga leyó {1: verde} y espera
+    gate.resolve(); // 3:2 verde guardado y pintado
+    await settle();
+    load.resolve(); // llega la lectura vieja
+    await settle();
+    expect(store()).toEqual({1: 'verde', 2: 'verde'});
+    expect(paints(r)).toEqual(['verde', 'verde', 'nada']);
+    r.unmount();
+  });
+
+  it('R8b: Juan 3 → 4 → 3; el ✕ quita 3:2 mientras la carga (leída antes) espera: no la vuelve a pintar', async () => {
+    seed(1, HighlightColor.YELLOW);
+    seed(2, HighlightColor.YELLOW);
+    const r = await openPicker([2]);
+    const read = holdVerseRead('John:3:2');
+    tapRemove(r); // lee 3:2 (sin nota) y espera
+    await settle();
+    goToChapter(r, 4);
+    await settle();
+    const load = holdChapterRead();
+    goToChapter(r, 3);
+    await settle(); // la carga leyó {1, 2: amarillo} y espera
+    read.resolve(); // el ✕ quita 3:2 y lo despinta
+    await settle();
+    expect(store()).toEqual({1: 'amarillo'});
+    load.resolve(); // llega la lectura vieja
+    await settle();
+    expect(paints(r)).toEqual(['amarillo', 'nada', 'nada']);
+    r.unmount();
+  });
+
+  it('R8c: una escritura que rechaza DESPUÉS de guardar (falla su cola) durante la carga: la carga relee y pinta lo guardado', async () => {
+    const gate = holdWrite('John:3:2');
+    const r = await openPicker([1, 2]);
+    tapColor(r, 'green');
+    await settle(); // 3:1 verde; 3:2 espera
+    goToChapter(r, 4);
+    await settle();
+    const load = holdChapterRead();
+    goToChapter(r, 3);
+    await settle(); // la carga leyó {1: verde} y espera
+    const engine = require('../src/lib/sync').getSyncEngine();
+    engine.queueWrite.mockImplementationOnce(() => {
+      throw new Error('cola');
+    });
+    gate.resolve(); // 3:2 se guarda y su cola falla: rechaza, no pinta
+    await settle();
+    expect(store()).toEqual({1: 'verde', 2: 'verde'});
+    load.resolve();
+    await settle();
+    expect(paints(r)).toEqual(['verde', 'verde', 'nada']);
+    r.unmount();
+  });
+
+  it('R8d: dos escrituras terminan en dos lecturas seguidas de la carga: relee hasta leer después de ambas', async () => {
+    const gate2 = holdWrite('John:3:2');
+    const gate3 = holdWrite('John:3:3');
+    const r = await openPicker([1, 2, 3]);
+    tapColor(r, 'green');
+    await settle(); // 3:1 verde; 3:2 espera; 3:3 detrás
+    goToChapter(r, 4);
+    await settle();
+    const load1 = holdChapterRead();
+    goToChapter(r, 3);
+    await settle(); // 1.ª lectura: {1} y espera
+    gate2.resolve(); // 3:2 guardado; 3:3 espera su escritura
+    await settle();
+    const load2 = holdChapterRead(); // la relectura también espera
+    load1.resolve(); // vieja: relee
+    await settle(); // 2.ª lectura: {1, 2} y espera
+    gate3.resolve(); // 3:3 guardado
+    await settle();
+    load2.resolve(); // vieja otra vez: relee (sin espera)
+    await settle();
+    expect(store()).toEqual({1: 'verde', 2: 'verde', 3: 'verde'});
+    expect(paints(r)).toEqual(['verde', 'verde', 'verde']);
+    r.unmount();
+  });
 });

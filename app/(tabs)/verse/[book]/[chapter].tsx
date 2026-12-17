@@ -188,6 +188,9 @@ const DEFAULT_VERSE_ROW_HEIGHT_ESTIMATE = 60;
 // chapter) — mirrors the existing deep-link arrival-scroll retry shape below.
 const SELECTION_BAR_SCROLL_RETRY_MS = 80;
 const SELECTION_BAR_SCROLL_MAX_ATTEMPTS = 10;
+// R8 (S237c) — how many times the chapter's highlight load reads again when
+// a write of the chapter settled during its read (see the load effect).
+const HIGHLIGHT_LOAD_REREADS = 5;
 // Alpha (two hex digits appended to `primary`) of the selected row's tint and
 // of the «you arrived here» row's tint — one source for the paint AND for the
 // ground the row's inks are chosen against (R9-756 vecino).
@@ -357,6 +360,10 @@ export default function VerseReadingScreen() {
   // after a chapter change checks it before touching the paint.
   const highlightChapterRef = useRef(`${canonicalBook}:${chapterNum}`);
   highlightChapterRef.current = `${canonicalBook}:${chapterNum}`;
+  // R8 (S237c) — how many highlight writes of each chapter (`libro:capítulo`)
+  // have settled, saved or not. The chapter's load compares it before and
+  // after its read (see the load effect).
+  const highlightWritesRef = useRef(new Map<string, number>());
   const bookTheme = getBookTheme(bookInfo?.name || '');
   // Display name follows the READING VERSION's language (RVR1960 → "Juan",
   // WEB/KJV → "John"), not the app UI language, so the reader title, the share
@@ -1865,23 +1872,46 @@ export default function VerseReadingScreen() {
   }
 
   // Load saved highlights for the current chapter
+  // R8 (S237c) — the load REPLACES the paint with what it read. A write of
+  // this chapter that settles while the read is in flight (the reader comes
+  // back to the chapter just as a colour is saved; native may answer the
+  // read after the write) painted its verse, and a read sent before it
+  // brings the old row: painted, it took the write's paint off (or put a
+  // removed one back). So the load counts the chapter's writes before and
+  // after its read, and when one settled in between it reads again: what it
+  // paints was read after every write it saw. Not dropped (on the first
+  // load of a visit the chapter stayed unpainted) nor merged into the paint
+  // there is (that can be another chapter's: D20). Up to
+  // HIGHLIGHT_LOAD_REREADS times; past that, writes kept settling during
+  // every read, and the last read is painted (each later write paints its
+  // own verse).
   useEffect(() => {
     let active = true;
+    const chapterKey = `${canonicalBook}:${chapterNum}`;
+    const writes = () => highlightWritesRef.current.get(chapterKey) ?? 0;
     (async () => {
       if (!highlightService) return;
-      try {
-        const chapterHighlights = await highlightService.getHighlightsByChapter(
-          canonicalBook,
-          chapterNum,
-        );
-        if (!active) return;
-        const map = new Map<number, string>();
-        chapterHighlights.forEach(h => map.set(h.verse, h.color));
-        setVerseHighlights(map);
-      } catch {
-        logger.warn('Could not load highlights', {
-          component: 'VerseReadingScreen',
-        });
+      for (let reread = 0; ; reread++) {
+        const writesBefore = writes();
+        try {
+          const chapterHighlights =
+            await highlightService.getHighlightsByChapter(
+              canonicalBook,
+              chapterNum,
+            );
+          if (!active) return;
+          if (writes() !== writesBefore && reread < HIGHLIGHT_LOAD_REREADS) {
+            continue;
+          }
+          const map = new Map<number, string>();
+          chapterHighlights.forEach(h => map.set(h.verse, h.color));
+          setVerseHighlights(map);
+        } catch {
+          logger.warn('Could not load highlights', {
+            component: 'VerseReadingScreen',
+          });
+        }
+        return;
       }
     })();
     return () => {
@@ -2617,6 +2647,14 @@ export default function VerseReadingScreen() {
         return next;
       });
     };
+    // R8 (S237c) — every write counts for the chapter's load once it settles
+    // (before its paint), saved or not: a write that rejects may have
+    // changed the row (its queue or its read back failed after the SQL).
+    const counted = <T,>(write: Promise<T>) =>
+      write.finally(() => {
+        const writes = highlightWritesRef.current;
+        writes.set(chapterKey, (writes.get(chapterKey) ?? 0) + 1);
+      });
     const engine = getSyncEngine();
     try {
       for (const num of nums) {
@@ -2629,15 +2667,17 @@ export default function VerseReadingScreen() {
           // removing it, so the tombstone can carry the verse identity to
           // other devices. R9-866 (round 2) — and queues it in the verse's
           // step: a colour tapped just before is queued first.
-          await highlightService.clearHighlight(
-            verseId,
-            existing =>
-              engine?.queueDelete(
-                'highlights',
-                verseId,
-                existing ? buildHighlightRemotePayload(existing) : undefined,
-              ),
-            holds?.get(num),
+          await counted(
+            highlightService.clearHighlight(
+              verseId,
+              existing =>
+                engine?.queueDelete(
+                  'highlights',
+                  verseId,
+                  existing ? buildHighlightRemotePayload(existing) : undefined,
+                ),
+              holds?.get(num),
+            ),
           );
           paintVerse(num, null);
         } else {
@@ -2653,18 +2693,20 @@ export default function VerseReadingScreen() {
           // before still had its row, and the UPDATE found none.
           // R9-866 (round 2) — queued inside the verse's step, so a delete
           // tapped right after is queued after it.
-          const stored = await highlightService.setHighlightColor(
-            verseId,
-            canonicalBook,
-            chapterNum,
-            num,
-            color,
-            row =>
-              engine?.queueWrite(
-                'highlights',
-                verseId,
-                buildHighlightRemotePayload(row),
-              ),
+          const stored = await counted(
+            highlightService.setHighlightColor(
+              verseId,
+              canonicalBook,
+              chapterNum,
+              num,
+              color,
+              row =>
+                engine?.queueWrite(
+                  'highlights',
+                  verseId,
+                  buildHighlightRemotePayload(row),
+                ),
+            ),
           );
           // R9-884 — paint what was saved, not the tap: the row handed back
           // can be a newer copy of another device (its colour), and with no
