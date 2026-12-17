@@ -2624,6 +2624,10 @@ export default function VerseReadingScreen() {
           .catch(() => undefined);
       }
     } catch (err) {
+      // S236 (VISTOS de la 221) — the verses before the one that rejected
+      // ARE saved: paint them. `next` carries only those (a verse is set in
+      // it after its write resolved), so the failed one keeps its paint.
+      setVerseHighlights(next);
       logger.error('Error applying highlight', err as Error, {
         component: 'VerseReadingScreen',
       });
