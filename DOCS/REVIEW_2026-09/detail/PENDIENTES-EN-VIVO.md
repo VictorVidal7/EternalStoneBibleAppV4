@@ -1,7 +1,8 @@
 # Pendientes en vivo (método rápido, punto 6)
 
-El archivo único de lo «no medible en jest». Una sesión de emulador cada dos olas; nada de esto bloquea. Cada línea
-dice qué mirar y de qué hallazgo viene. Se tacha con la sesión que lo midió. Nunca el teléfono de Victor.
+El archivo único de lo «no medible en jest». Una sesión de emulador cada dos olas; nada de esto bloquea por sí solo,
+salvo lo que `detail/LANZAMIENTO.md` lista como compuerta de build (desde la 235, Duet D17-5). Cada línea dice qué
+mirar y de qué hallazgo viene. Se tacha con la sesión que lo midió. Nunca el teléfono de Victor.
 
 ## De la 188b
 
@@ -989,7 +990,9 @@ logIn failed`. BLOQUEADOS: el uid nuevo para RevenueCat y la fila 6 de la 146 en
     «Romans 14:24»; un día de plan BSB de Marcos 9 que cambia a RVR1960 → sigue como lista (los packs no están en el
     repo).
   - **Sync (`R9-781`, `R9-782`, `R9-790`, `R9-791`):** el orden real de montaje y desmontaje de RN al recrear la
-    Activity; una resolución empezada en la pantalla del árbol viejo que termina con el nuevo montado.
+    Activity; una resolución empezada en la pantalla del árbol viejo que termina con el nuevo montado. De esto sale
+    si `R9-956` sigue aceptado (hueco aceptado por ahora, Victor, 235) o se reabre: si el aparato muestra dos árboles
+    montados a la vez (`R9-951` se arregló sin verlo en el aparato; Duet D17-13).
   - **Dinero (`R9-684`, `R9-709`, `R9-792`):** si el listener del SDK real entrega la foto vieja sin extras después del
     `logIn`, o un aviso tardío con la foto de otro cliente (la fila D de `R9-792`); a nombre de quién queda un restore
     pedido con un `logIn` en vuelo (`R9-593`); si un `logIn` real puede no volver nunca (la fila B de `R9-709`:
@@ -1086,12 +1089,16 @@ Primero lo que cierra la app y lo que pide build nativo.
 Pide un APK debug nuevo (el del AVD libre es de 2026-09) y una app SIN cuenta (una nota de 200 000 caracteres de
 prueba no puede llegar a Firestore de producción). La nota larga se siembra en la base local, no se teclea.
 
-- El aviso bajo el editor de notas del lector con el teclado arriba: ¿se ve, o lo tapa?
-- El toast de «La nota tiene… el máximo es 200 000» (`notes.tooLong`) sobre la hoja abierta (lector, resaltados),
+- ~~El aviso bajo el editor de notas del lector con el teclado arriba: ¿se ve, o lo tapa?~~ (medido en la 235,
+  AVD-A: se ve, rojo, y «Guardar» queda deshabilitado; `_scratch/S235-avd-A/`)
+- ~~El toast de «La nota tiene… el máximo es 200 000» (`notes.tooLong`) sobre la hoja abierta (lector, resaltados),
   el de lectio, que es otro («Con tu oración, la nota de este versículo tendría…», `lectio.noteTooLong`), y el de la
-  hoja de colecciones en 200.
-- Pegar 200 001 caracteres en el editor: que nada recorte en silencio y que «Guardar» quede detenido.
-- Una nota sembrada por encima del tope: se abre entera, se acorta y se guarda, y se borra.
+  hoja de colecciones en 200.~~ (medidos: colecciones y lectio en la 233; la galería en la 235, AVD-A, el toast sobre
+  la hoja; el de lectio sale cortado: ver la 235)
+- ~~Pegar 200 001 caracteres en el editor: que nada recorte en silencio y que «Guardar» quede detenido.~~ (medido en
+  la 235, AVD-A: dice 200 001, nada recorta, «Descartar» no deja nota)
+- ~~Una nota sembrada por encima del tope: se abre entera, se acorta y se guarda, y se borra.~~ (medido en la 235,
+  AVD-A, con 200 010: se abre, se bloquea al alargarla, se acorta, se guarda y se borra; nada en la cola)
 
 **Corrido en la sesión 233** (AVD `Pixel_9_Pro`, instancia de solo lectura, APK debug nuevo de `81b2bcb5`, app SIN
 cuenta; receta y evidencia en `_scratch/S233-avd/`). Nada llegó a Firebase: `rk` 4 × ok antes y después, sin
@@ -1103,7 +1110,8 @@ cuenta; receta y evidencia en `_scratch/S233-avd/`). Nada llegó a Firebase: `rk
 - **No alcanzable:** el aviso bajo el editor del lector, el toast de la galería, pegar 200 001 caracteres y la nota
   sembrada por encima del tope. Las hojas no tienen scroll ni tope de altura: con una nota de más de una pantalla, el
   aviso y los botones quedan fuera (`R9-953`). Y el editor del lector se cerró solo dos veces con una nota de unos
-  200 000 caracteres (`R9-954`). Quedan para después de esos arreglos.
+  200 000 caracteres (`R9-954`). Quedan para después de esos arreglos (alcanzados y medidos en la 235:
+  ver «De la sesión 234»).
 
 ## De la sesión 234 (para la 235: el AVD; Victor: «lo en vivo, a la 235»)
 
@@ -1112,20 +1120,68 @@ colecciones, SIN cuenta, como en la 233 (receta y evidencia en `_scratch/S233-av
 La espera de `R9-949` pide una cuenta: la cuenta Google del AVD es la de Victor, así que qué cuenta y qué respaldo
 se usan se deciden con él antes (lo restaurado con cuenta sube a Firestore de producción).
 
-- **`R9-953`, F1** (P3): en un teléfono bajo con teclado (menos de unos 489 dp sobre el teclado; probar con un AVD
+- ~~**`R9-953`, F1** (P3): en un teléfono bajo con teclado (menos de unos 489 dp sobre el teclado; probar con un AVD
   de pantalla chica o con la fuente del sistema grande), ¿el título y la X del editor del lector salen por arriba?
-  Si sí, el aspecto lo decide Victor (CONTINUAR §8).
-- **`R9-953`, F2** (P3): nota de 100 000 caracteres, abrir el editor del lector con el teclado arriba e intentar
+  Si sí, el aspecto lo decide Victor (CONTINUAR §8).~~ (medido en la 235, AVD-A y AVD-C, `wm size` con la densidad
+  480; `_scratch/S235-avd-A/informe-A.md` §4 y `-C/informe-C.md` §3: a 767 dp, 435 dp sobre el teclado, el título y
+  la X quedan bajo la barra de estado y la X no responde (dos toques); «atrás» cierra; a 817 dp se ven y la X cierra;
+  umbral ~470 dp sobre el teclado, deducido; la fuente grande, sin probar. Victor: arreglar con D18; ver la 235)
+- ~~**`R9-953`, F2** (P3): nota de 100 000 caracteres, abrir el editor del lector con el teclado arriba e intentar
   llegar al pasaje y a los chips sin cerrarlo. El número del tope del campo (`NOTE_FIELD_MAX_SHARE`) se ajusta en
-  el aparato.
-- **`R9-953`**, lo general: las tres hojas (lector, galería, colecciones en 201) con una nota o una lista larga, con
-  y sin teclado: título, X, aviso del tope y «Guardar» / «Listo» a la vista.
-- **`R9-945`**, lo que el AVD de la 233 no alcanzó: el aviso bajo el editor del lector, el toast de la galería, pegar
-  200 001 caracteres y la nota sembrada por encima del tope (que se abre, se acorta, se guarda y se borra).
-- **`R9-954`**: con el arreglo de `R9-953`, abrir, escribir una letra y cerrar con notas de 20 000, 100 000 y
+  el aparato.~~ (medido en la 235: AVD-A sin el arreglo, AVD-C con el de Duet D16, `ee4c700a`, el tope contra el alto
+  real del overlay; `_scratch/S235-avd-C/informe-C.md`: a 952 dp con teclado, el campo 333 → 216 dp, la franja para
+  el dedo 19 → 136 dp y los chips a la vista al abrir; a 767 dp, 268 → 160 y 0 → 76; sin teclado, igual que antes;
+  los chips navegan con el teclado arriba. Al reabrir, un cuadro de ~0,3 s con el alto anterior: ver la 235)
+- ~~**`R9-953`**, lo general: las tres hojas (lector, galería, colecciones en 201) con una nota o una lista larga, con
+  y sin teclado: título, X, aviso del tope y «Guardar» / «Listo» a la vista.~~ (VISTO en la 235, AVD-A, con una nota
+  de ~200 000; la de 200 008 se guardó; `_scratch/S235-avd-A/`)
+- ~~**`R9-945`**, lo que el AVD de la 233 no alcanzó: el aviso bajo el editor del lector, el toast de la galería, pegar
+  200 001 caracteres y la nota sembrada por encima del tope (que se abre, se acorta, se guarda y se borra).~~ (medido
+  en la 235, AVD-A: ver la 232. El toast de lectio de D9-1: 6 líneas, se corta «…vuel[ve a intentarlo.]»; el número
+  199 939 sí se ve; sigue VISTO)
+- ~~**`R9-954`**: con el arreglo de `R9-953`, abrir, escribir una letra y cerrar con notas de 20 000, 100 000 y
   200 000: ¿se repite el SIGABRT? Perfetto (las secciones `parse` de live-markdown, la medida del texto y
   `ShadowTree::commit`), `dumpsys gfxinfo`, y lo mismo con un `TextInput` normal en una rama de prueba (plan de
-  `_scratch/S234-duet/D13-vuelta/informe-D13.md`).
-- **`R9-949`**: con cuenta, importar un respaldo y medir cuánto tarda «Conectando con tu cuenta…» hasta el primer
+  `_scratch/S234-duet/D13-vuelta/informe-D13.md`).~~ (medido en la 235, AVD-B en `Medium_Phone` y AVD-C en
+  `Pixel_9_Pro`; `_scratch/S235-avd-B/informe-B.md` y `-C/informe-C.md`: lo dispara UNA tecla con 100 000 o más y
+  la pantalla de Inicio montada: 100 000, SIGABRT `ShadowTree.cpp:324` en 5 de 6 a los 38-43 s; 200 000, 6 de 6 a
+  los 79-82 s; 70 000 sobrevive 3 de 3. Perfetto con 200 000: 1 021 `Constructing StaticLayout` de ~57,6 ms en el
+  hilo JS y un commit de Fabric por cuadro en el principal, de Inicio. Sin Inicio o con las animaciones del sistema
+  en 0, 0 cierres; con un `TextInput` normal, lo mismo: el markdown no es la causa. Victor: «Pausar Inicio oculto»;
+  ver la 235)
+- ~~**`R9-949`**: con cuenta, importar un respaldo y medir cuánto tarda «Conectando con tu cuenta…» hasta el primer
   snapshot (los 15 s del plazo son razonados, no medidos); cómo se ven esa fila y el párrafo del diálogo de
-  reiniciar sin red (`cloudUnconfirmed`).
+  reiniciar sin red (`cloudUnconfirmed`).~~ (medido en la 235, `Pixel_9_Pro_Prueba` de solo lectura, la cuenta
+  Google del AVD, un resaltado de prueba borrado al final; `_scratch/S235-avd/`, `r949-tiempos-*.txt` y las
+  capturas `r949-*`: con red, «Importando…» → «Datos restaurados» en ~1,4 s sin llegar a ver «Conectando…», un
+  PISO; sin red, «Conectando con tu cuenta…» ~16-18 s y el párrafo completo, VISTO (`r949-11-final-sin-red.png`).
+  La latencia con datos: ver la 235)
+
+## De la sesión 235 (para la 236)
+
+La evidencia de la 235: `_scratch/S235-avd-A/` (notas y colecciones; F1; F2 sin el arreglo), `-B/` (`R9-954`: las
+corridas, Perfetto y el arnés), `-C/` (F2 con el arreglo; la variante con `TextInput`) y `S235-avd/` (`R9-949` con
+cuenta). Lo de notas, SIN cuenta, como en la 233. Lo que se haga con cuenta se decide antes con Victor (la cuenta
+Google del AVD es la suya y lo restaurado sube a Firestore de producción). RECETAS de la 235: para cortar la red con
+el dev client, solo el DNS (`private_dns_*`): `svc wifi disable` deja la pantalla roja (no llega a Metro). El
+emulador comparte el portapapeles con Windows: revisar las capturas (la barra de Gboard) antes de compartirlas.
+
+- **`R9-953` F1, con el arreglo de Duet D18** (236): con teclado, a 767 dp (`wm size 1280x2300`, densidad 480) y en
+  una pantalla de 1080x2400 a densidad 480 (800 dp; la severidad de F1 en un teléfono común): el título y la X a la
+  vista y la X cierra; la hoja no pasa del overlay; el mínimo del campo baja en pantalla baja. Los dos números (el
+  tope de la hoja y el mínimo del campo) se ajustan en el aparato. Al final, `wm size reset` y `wm density reset`.
+- **`R9-954`, con «Pausar Inicio oculto»** (Duet D19, 236): repetir las corridas de la 235 con 100 000 y 200 000 (una
+  tecla con Inicio montado; el arnés, `_scratch/S235-avd-B/corrida.sh.txt`): ¿0 cierres? Perfetto: ¿0 commits de
+  Fabric por cuadro con Inicio oculto? Y la CPU del hilo principal con Inicio montado y oculto (`R9-959`: hoy 15-22 %
+  en cualquier pantalla, 2-3 % sin Inicio), idealmente en release: lo de la 235 es debug en el emulador. El umbral
+  depende de la CPU del aparato (70 000 ya sobrevivía).
+- **`R9-949`, la latencia real:** con una cuenta con datos, cuánto tarda «Conectando con tu cuenta…» hasta el primer
+  snapshot; lo de la 235 (~1,4 s, sin llegar a ver la fila) es un piso. La evidencia de la corrida sin red no separa
+  si el DNS se cortó con la vista ya al día: el caso de Fable H2 (Duet D17-12 b: cortar la red con la app al día e
+  importar enseguida; ¿confirma al instante o espera?) queda para mirarlo si se repite. La cuenta y el respaldo, con
+  Victor.
+- **`R9-953`, el cuadro de ~0,3 s del tope al reabrir** (P3 de pasada, inocuo): al reabrir la hoja con el teclado,
+  un cuadro con el alto anterior del tope antes de ajustarse (`_scratch/S235-avd-C/informe-C.md`, las ráfagas
+  `c4-reabrir*`). Mirar si sigue con el arreglo de F1.
+- **`R9-956`** (Duet D17-13): hueco aceptado por ahora (Victor, 235); la mirada de `R9-781` (arriba, «Sync») decide
+  si se reabre.
