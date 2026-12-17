@@ -1287,7 +1287,12 @@ export default function VerseReadingScreen() {
             book: canonicalBook,
             achievements: unlocked.map(a => a.id),
           });
-          notifyAchievements(unlocked);
+          // D28 (E) — the same hold as the reading timer's notice.
+          if (readerCoveredRef.current) {
+            heldAchievementsRef.current.push(...unlocked);
+          } else {
+            notifyAchievements(unlocked);
+          }
         }
       } catch (err) {
         logger.warn('Book-completion sync failed', {
