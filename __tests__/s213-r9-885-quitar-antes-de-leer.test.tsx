@@ -18,7 +18,15 @@
  * Not measurable here: how long a trip to native takes on the phone, so how
  * wide the window is in ms (here: the ✕'s read of a row takes five trips).
  */
-import {act, fireEvent, render} from '@testing-library/react-native';
+import {
+  type Screen,
+  colorsOnScreen,
+  openPicker,
+  t,
+  tapColor,
+  tapRemove,
+} from './helpers/readerHighlightHarness';
+import {act} from '@testing-library/react-native';
 
 type HRow = {
   id: string;
@@ -202,29 +210,14 @@ function mockExecuteSql(sql: string, p: unknown[]): Promise<unknown> {
   });
 }
 
-jest.mock('../src/lib/database', () => {
-  const db = {
-    initialize: jest.fn(async () => undefined),
+jest.mock('../src/lib/database', () =>
+  require('./helpers/readerHighlightHarness').readerDb({
     getDatabase: jest.fn(async () => ({execAsync: async () => undefined})),
-    getChapter: jest.fn(async (_b: number, ch: number) =>
-      [1, 2, 3].map(v => ({
-        book: 'Juan',
-        chapter: ch,
-        verse: v,
-        text: `texto ${ch}:${v}`,
-      })),
-    ),
-    updateReadingProgress: jest.fn(async () => undefined),
-    getReadingProgress: jest.fn(async () => null),
-    getFavorites: jest.fn(async () => []),
-    getNotes: jest.fn(async () => []),
-    getNoteForVerse: jest.fn(async () => null),
     // Trips to native, counted as expo-sqlite makes them (see
     // `mockExecuteSql`).
     executeSql: (sql: string, p: unknown[] = []) => mockExecuteSql(sql, p),
-  };
-  return {__esModule: true, default: db, bibleDB: db};
-});
+  }),
+);
 
 // ---- Firestore: the least the engine uses ----
 type MockData = Record<string, unknown>;
@@ -310,185 +303,23 @@ jest.mock('@react-native-community/netinfo', () => ({
   },
 }));
 
-jest.mock('expo-router', () => {
-  const router = {push: jest.fn(), replace: jest.fn(), back: jest.fn()};
-  const params = {book: 'Juan', chapter: '3'};
-  return {
-    useRouter: () => router,
-    useLocalSearchParams: () => params,
-    useFocusEffect: () => undefined,
-    Stack: {Screen: () => null},
-  };
-});
-
-// Every hook below hands back the SAME object, as the real providers do: a
-// fresh object per render would loop the reader's effects.
-jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));
-jest.mock('react-native-safe-area-context', () => {
-  const insets = {top: 0, bottom: 0, left: 0, right: 0};
-  return {useSafeAreaInsets: () => insets};
-});
-jest.mock('expo-clipboard', () => ({setStringAsync: jest.fn()}));
-jest.mock('@lib/haptics', () => ({
-  haptics: {
-    tap: jest.fn(),
-    press: jest.fn(),
-    success: jest.fn(),
-    selection: jest.fn(),
-  },
-}));
-jest.mock('@hooks/useTheme', () => {
-  const actual = jest.requireActual('../src/hooks/useTheme');
-  const value = {
-    ...actual,
-    colors: actual.lightColors,
-    isDark: false,
-    mode: 'light',
-    setThemeMode: jest.fn(),
-  };
-  return {...actual, useTheme: () => value};
-});
-jest.mock('@hooks/useBibleVersion', () => {
-  const value = {
-    selectedVersion: {
-      id: 'RVR1960',
-      language: 'es',
-      name: 'RVR1960',
-      abbreviation: 'RVR1960',
-    },
-    availableVersions: [],
-    setVersion: jest.fn(),
-  };
-  return {useBibleVersion: () => value};
-});
-jest.mock('../src/hooks/useLanguage', () => {
-  const value = {
-    language: 'es',
-    t: require('../src/i18n/translations').translations.es,
-  };
-  return {useLanguage: () => value};
-});
-jest.mock('@context/ToastContext', () => {
-  const value = {
-    info: jest.fn(),
-    success: jest.fn(),
-    error: jest.fn(),
-    show: jest.fn(),
-  };
-  return {useToast: () => value};
-});
-jest.mock('@context/ServicesContext', () => {
-  const {HighlightService} = jest.requireActual(
-    '../src/lib/highlights/HighlightService',
-  );
-  const value = {
-    achievementService: null,
-    // The reader's service, over the same table as the adapter's.
-    highlightService: new HighlightService(
-      require('../src/lib/database').default,
-    ),
-    notifyAchievements: jest.fn(),
-  };
-  return {useServices: () => value};
-});
-jest.mock('@context/FavoritesContext', () => {
-  const value = {
-    favorites: [],
-    addFavorite: jest.fn(),
-    removeFavorite: jest.fn(),
-  };
-  return {useFavorites: () => value};
-});
-jest.mock('@context/ReadingPlanProgressContext', () => {
-  const value = {markChapterRead: jest.fn(), getPlanDuration: jest.fn()};
-  return {useReadingPlanProgress: () => value};
-});
-jest.mock('@context/ReadingProgressContext', () => {
-  const value = {progress: {}, updateChapterProgress: jest.fn()};
-  return {useReadingProgress: () => value};
-});
-jest.mock('@context/PremiumContext', () => {
-  const value = {isPremium: false};
-  return {usePremium: () => value};
-});
-jest.mock('@hooks/useContextualHint', () => {
-  const value = {visible: false, dismiss: jest.fn()};
-  return {useContextualHint: () => value};
-});
-jest.mock('@context/ReaderPreferencesContext', () => {
-  const actual = jest.requireActual('../src/context/ReaderPreferencesContext');
-  const value = {
-    preferences: actual.DEFAULT_READER_PREFERENCES,
-    hydrated: true,
-  };
-  return {...actual, useReaderPreferences: () => value};
-});
-jest.mock('@/features/audio', () => {
-  const actual = jest.requireActual('../src/features/audio');
-  const value = {
-    loadChapter: jest.fn(),
-    play: jest.fn(),
-    pause: jest.fn(),
-    goToVerse: jest.fn(),
-    state: {isPlaying: false, currentVerseIndex: 0, contentVersionId: null},
-    isVisible: false,
-    verses: [],
-    readerFollowsAudio: false,
-    setBottomOffset: jest.fn(),
-  };
-  return {
-    ...actual,
-    useAudioPlayer: () => value,
-    KaraokeText: () => null,
-    getLastPosition: jest.fn(async () => null),
-  };
-});
-jest.mock('@components/reading/ImmersiveReader', () => ({
-  ImmersiveReader: () => null,
-}));
-jest.mock('@components/reading/NoteImageModal', () => ({
-  NoteImageModal: () => null,
-}));
-jest.mock('@components/reading/ImageShareModal', () => ({
-  ImageShareModal: () => null,
-}));
-jest.mock('@components/reading/ReaderPreferencesSheet', () => ({
-  ...jest.requireActual('../src/components/reading/ReaderPreferencesSheet'),
-  ReaderPreferencesSheet: () => null,
-}));
-jest.mock('@components/reading/CrossReferencesSheet', () => ({
-  CrossReferencesSheet: () => null,
-}));
-jest.mock('@components/reading/OriginalLanguagesSheet', () => ({
-  OriginalLanguagesSheet: () => null,
-}));
-jest.mock('@components/reading/AlsoInVersionsPanel', () => ({
-  AlsoInVersionsPanel: () => null,
-}));
-jest.mock('@/features/collections/AddToCollectionSheet', () => ({
-  AddToCollectionSheet: () => null,
-}));
-jest.mock('@components/hints/ContextualHintBanner', () => ({
-  ContextualHintBanner: () => null,
-}));
+// The reader's service, over the same table as the adapter's.
+jest.mock('@context/ServicesContext', () =>
+  require('./helpers/readerHighlightHarness').readerServices('database'),
+);
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type {AchievementService} from '../src/lib/achievements/AchievementService';
-import {setAchievementServiceInstance} from '../src/lib/achievements/instance';
-import {translations} from '../src/i18n/translations';
 import bibleDB from '../src/lib/database';
 import {HighlightColor} from '../src/lib/highlights';
 import {setSyncEngine} from '../src/lib/sync';
 import {highlightsSyncAdapter} from '../src/lib/sync/adapters/highlights';
 import {SyncEngine, cursorStorageKey} from '../src/lib/sync/SyncEngine';
 import {logger} from '../src/lib/utils/logger';
-import ChapterReader from '../app/(tabs)/verse/[book]/[chapter]';
+import '../app/(tabs)/verse/[book]/[chapter]';
 
+// `error` and `warn` are silenced by the harness.
 jest.spyOn(logger, 'info').mockImplementation(() => {});
-jest.spyOn(logger, 'warn').mockImplementation(() => {});
-jest.spyOn(logger, 'error').mockImplementation(() => {});
 
-const t = translations.es;
 const UID = 'uid-r9-885';
 const HOUR = 60 * 60 * 1000;
 const VID = 'John:3:1';
@@ -505,23 +336,6 @@ async function settle(turns = 40) {
 }
 
 let engine: SyncEngine;
-
-/** Mounts the reader on Juan 3, selects verse 1, opens the picker. */
-async function openPicker() {
-  const r = render(<ChapterReader />);
-  await settle();
-  fireEvent.press(
-    r.getByLabelText(
-      t.verse.verseA11yLabel
-        .replace('{{n}}', '1')
-        .replace('{{text}}', 'texto 3:1'),
-    ),
-  );
-  await settle(5);
-  fireEvent.press(r.getByText(t.verse.highlight));
-  await settle(5);
-  return r;
-}
 
 /** The highlight of `VID`, in the store and in the cloud. */
 const seen = (): {tienda: string | null; nube: string | null} => {
@@ -541,15 +355,6 @@ beforeEach(async () => {
   mockServer.clear();
   mockPushes.length = 0;
   mockListeners.clear();
-  setAchievementServiceInstance({
-    initialize: jest.fn().mockResolvedValue(undefined),
-    getRawUserStats: jest.fn().mockResolvedValue({}),
-    getAllAchievements: jest.fn().mockResolvedValue([]),
-    getReadingLog: jest.fn().mockResolvedValue([]),
-    getCompletedBooks: jest.fn().mockResolvedValue([]),
-    getBookReadingLog: jest.fn().mockResolvedValue([]),
-    getChaptersReadLog: jest.fn().mockResolvedValue([]),
-  } as unknown as AchievementService);
   // This phone and the cloud hold a yellow highlight on Juan 3:1 (no note,
   // no category: the ✕ removes it in one tap).
   const T = Date.now() - HOUR;
@@ -586,20 +391,13 @@ afterEach(() => {
   setSyncEngine(null);
 });
 
-afterAll(() => setAchievementServiceInstance(null));
-
 const HEX: Record<string, string> = {
   [HighlightColor.YELLOW]: 'amarillo',
   [HighlightColor.GREEN]: 'verde',
   [HighlightColor.BLUE]: 'azul',
 };
 /** The highlight colours the reader paints. */
-function painted(r: ReturnType<typeof render>): string[] {
-  const json = JSON.stringify(r.toJSON());
-  return Object.keys(HEX)
-    .filter(h => json.includes(h))
-    .map(h => HEX[h]);
-}
+const painted = (r: Screen) => colorsOnScreen(r, HEX);
 /** What the reader queued for `VID`, in order (the queue keeps the last). */
 function spyQueue(): string[] {
   const calls: string[] = [];
@@ -626,22 +424,13 @@ const trip = () =>
   act(async () => {
     await new Promise(resolve => setImmediate(resolve));
   });
-const pressRemove = (r: ReturnType<typeof render>) =>
-  fireEvent.press(r.getByLabelText(t.verse.removeHighlight));
-const pressGreen = (r: ReturnType<typeof render>) =>
-  fireEvent.press(
-    r.getByLabelText(
-      t.verse.highlightInColor.replace(
-        '{{color}}',
-        t.verse.highlightColorNames.green,
-      ),
-    ),
-  );
+const pressRemove = tapRemove;
+const pressGreen = (r: Screen) => tapColor(r, 'green');
 
 describe('R9-885 — el ✕ toma su lugar en la cadena del versículo al tocarlo, antes de leer', () => {
   for (const trips of [0, 1, 2]) {
     it(`el ✕ y el verde ${trips} idas después (la lectura del ✕ no volvió): queda verde en la tienda, la nube y la pantalla`, async () => {
-      const r = await openPicker();
+      const r = await openPicker([1], settle);
       const cola = spyQueue();
       pressRemove(r);
       for (let i = 0; i < trips; i++) await trip();
@@ -671,21 +460,7 @@ describe('R9-885 — el ✕ toma su lugar en la cadena del versículo al tocarlo
         verse: n,
       });
     }
-    const r = render(<ChapterReader />);
-    await settle();
-    for (const n of verses) {
-      fireEvent.press(
-        r.getByLabelText(
-          t.verse.verseA11yLabel
-            .replace('{{n}}', String(n))
-            .replace('{{text}}', `texto 3:${n}`),
-        ),
-      );
-      await settle(5);
-    }
-    fireEvent.press(r.getByText(t.verse.highlight));
-    await settle(5);
-    return r;
+    return openPicker(verses, settle);
   }
   /** Each verse in the store and in the cloud: «V» green, «-» none. */
   const stateOf = (verses: number[]) => ({
@@ -738,7 +513,7 @@ describe('R9-885 — el ✕ toma su lugar en la cadena del versículo al tocarlo
 
   it('guarda: con nota, el confirm abierto no retiene el versículo: un verde tocado mientras se aplica', async () => {
     mockTable.get(VID)!.note = 'mi nota';
-    const r = await openPicker();
+    const r = await openPicker([1], settle);
     pressRemove(r);
     await settle();
     expect(r.getByText(t.delete)).toBeTruthy();
@@ -753,7 +528,7 @@ describe('R9-885 — el ✕ toma su lugar en la cadena del versículo al tocarlo
   });
 
   it('guarda: si la lectura del ✕ falla, el versículo no queda retenido: un verde después se aplica', async () => {
-    const r = await openPicker();
+    const r = await openPicker([1], settle);
     jest
       .spyOn(bibleDB, 'executeSql')
       .mockImplementationOnce(() => Promise.reject(new Error('disco')));

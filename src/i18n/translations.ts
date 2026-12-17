@@ -5067,6 +5067,10 @@ export const translations = {
       viewAll: 'Ver Todos',
       filterAll: 'Todos',
       unlockTitle: '¡Logro Desbloqueado!',
+      // D28 — el aviso chico (toast) que reemplazó al cuadro.
+      unlockedToastOne: '🏅 ¡Logro desbloqueado! {{name}} (+{{points}} puntos)',
+      unlockedToastMany: '🏅 ¡{{count}} logros desbloqueados! {{names}}',
+      unlockedToastAction: 'Ver',
       unlockMessage: 'Has desbloqueado:',
       pointsEarned: 'Has ganado',
       points: 'puntos',
@@ -6851,7 +6855,10 @@ export const translations = {
       home: 'Home',
       bible: 'Bible',
       search: 'Search',
-      achievements: 'Achievements',
+      // S237c (D29) — the tab label only: «Achievements» was cut to
+      // «Achieveme…» at normal font on a 360 dp phone. The screen's own
+      // title stays «My Achievements» (`headers.achievements`).
+      achievements: 'Badges',
       favorites: 'Favorites',
       notes: 'Notes',
       settings: 'Settings',
@@ -11795,6 +11802,11 @@ export const translations = {
       viewAll: 'View All',
       filterAll: 'All',
       unlockTitle: 'Achievement Unlocked!',
+      // D28 — the small notice (toast) that replaced the modal.
+      unlockedToastOne:
+        '🏅 Achievement unlocked! {{name}} (+{{points}} points)',
+      unlockedToastMany: '🏅 {{count}} achievements unlocked! {{names}}',
+      unlockedToastAction: 'View',
       unlockMessage: 'You unlocked:',
       pointsEarned: 'You earned',
       points: 'points',

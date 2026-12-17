@@ -37,6 +37,21 @@ TTY no marca ✓/✕ por fila con varios archivos: un corredor de mutantes lee `
 El arnés de Firestore emulado (~1 000 líneas) va copiado en cada sonda: falta uno compartido; el de s233 escribe la
 copia local sin el motor (`applyRemoteNote`) y esconde el camino `over`/marca (dio un «motor 0» que era del arnés).
 En ese arnés, `__fireError` sigue entregando después del error y `__kill` no: un oyente caído se mide con `__kill`.
+Desde la 237c: el WIP de `_scratch` con `git add -f` se cuela en los commits de código que vienen después: al traerlos,
+`git cherry-pick -n <sha>`, `git rm -r --cached DOCS/REVIEW_2026-09/_scratch` y `git commit -C <sha>` (o pedir el WIP al
+final, en un commit aparte). Mutantes de bucles: `timeout` delante de jest (uno sin tope colgó la suite). `--json` de
+jest marca `passed` un `it.failing` que falla. No mover la rama del checkout principal mientras un carril de AVD
+mide con su Metro (Fast Refresh se come toques). `validate` corre `format:check` sobre `DOCS/`: no dejar un `.md` a
+medio escribir mientras corre. El bundle de Duet con dos commits: `_scratch/S237c-bundle.sh.txt <anterior> <nuevo>
+<destino>`; con un índice temporal, `git rm --cached` sin `-f` falla si la base no es HEAD, y dentro de `$(...)` el
+`set -e` no corta (el de la 236 tiene el mismo defecto): el de la 237c usa `-f` y aborta si queda `DOCS/`.
+Desde la 237d: una medida de TIEMPO en el AVD (el pintado) se compara solo en corridas contiguas y alternadas
+(A/B/A) de la misma sesión: entre sesiones el mismo pintado varió de 33 a 55 s (en la 237d, rama contra `main` dio
+52 contra 33 s en una sesión y 40-46 contra 45-48 s en otra; la causa no se conoce). Para medir `main` con el Metro del principal: `git checkout --detach <main>` en el
+principal (sin commits en esa ventana) y un testigo del bundle con md5 (`_scratch/S237d-avd/testigo.sh.txt`). El
+arnés del pintado: `_scratch/S237d-avd/pintar.sh.txt <etiqueta> <N>` (en `main`, antes de D28, los logros salen en
+un cuadro con «¡Genial!» que tapa el lector: lo cierra). El `desc` de «Resaltar» lleva un glifo de ícono (U+F27E)
+delante de la coma. `screenrecord` desde Git Bash necesita `MSYS_NO_PATHCONV=1` (convierte `/sdcard`).
 
 ## Pruebas de reglas (desde la 230)
 

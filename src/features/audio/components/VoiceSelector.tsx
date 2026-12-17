@@ -28,6 +28,7 @@ import {focusTrapProps} from '@lib/a11y/focusTrap';
 import {hitSlopToMinTarget} from '@lib/a11y/touchTarget';
 import {VoiceInfo, AudioLanguage} from '../types/audio';
 import {useVoices} from '../hooks/useVoices';
+import {useReportPlayerWindow} from '../hooks/usePlayerWindowOpen';
 import {
   pickDefaultSpanishVoiceId,
   voiceSelectorLanguage,
@@ -80,6 +81,8 @@ export const VoiceSelector: React.FC<VoiceSelectorProps> = ({
   const {t} = useLanguage();
   const tv = t.audio.voiceSelector;
   const [modalVisible, setModalVisible] = useState(false);
+  // D28 (E) — over the reader: it holds its achievement notices meanwhile.
+  useReportPlayerWindow(modalVisible);
   const {
     spanishVoices,
     englishVoices,

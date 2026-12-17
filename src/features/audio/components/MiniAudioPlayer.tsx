@@ -88,6 +88,7 @@ import {
   pinStoredAudioBookmark,
 } from './AudioQueueSheet';
 import {VoiceSelector} from './VoiceSelector';
+import {useReportPlayerWindow} from '../hooks/usePlayerWindowOpen';
 import {FeatureGuideModal} from '@components/FeatureGuideModal';
 import {getFeatureGuideContent} from '@lib/onboarding/featureGuides';
 import {
@@ -177,6 +178,14 @@ export const MiniAudioPlayer: React.FC<MiniAudioPlayerProps> = ({
     id: string;
     message: string;
   } | null>(null);
+  // D28 (E) — its windows cover the reader: it holds its achievement notices
+  // while one is open (VoiceSelector reports its own).
+  useReportPlayerWindow(
+    sleepTimerModalVisible ||
+      queueSheetVisible ||
+      guideVisible ||
+      favoriteRemoval !== null,
+  );
 
   // Localized reference for a verse index — fuels the scrubber's drag preview.
   const labelForIndex = useCallback(

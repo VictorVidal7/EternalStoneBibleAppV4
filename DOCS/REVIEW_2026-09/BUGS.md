@@ -21739,6 +21739,16 @@ set-chain3-enabled true` y después `set-package-networking-enabled false <paque
     se arregla en una rama nueva desde `main` justo después del merge de la 236, con las 3 pruebas de D25 primero
     en rojo y un revisor independiente de `handleApplyHighlight`; en la misma rama, R8 del revisor de `28105c19`
     (Victor: «Arreglarlo»; VISTOS 236), con un contador de escrituras del capítulo, sin tocar el servicio.
+  - **✅ ARREGLADO en la sesión 237c** (`53b8cdea`, rama `fix/s237c-lector-y-pestanas`; autor Opus): al abrir el
+    diálogo, `removalTargetRef` guarda el capítulo y la selección del toque del ✕; `handleApplyHighlight` toma un
+    tercer parámetro `selection` y «Eliminar» quita esa selección solo si el capítulo sigue siendo el mismo. El ref se
+    limpia en toda salida (Eliminar, Cancelar, atrás: `closeHighlightRemovalConfirm`); el cambio de capítulo o de
+    versión lo limpia y cierra el diálogo, y si el capítulo cambió mientras el ✕ leía, el diálogo no se abre (dos
+    cambios visibles que el autor agregó; el revisor, correctos). CORRIDO: C1-C3 de D25 (`3c8b9ec3`) rojas sobre
+    `0ace204e` y verdes con el arreglo; C4-C7 nuevas (cancelar, atrás, cambio de capítulo con el diálogo abierto y
+    mientras el ✕ lee); mutantes del autor y del revisor independiente caen, salvo la comparación de capítulo dentro
+    de «Eliminar» (redundante con la limpieza; queda como defensa). Revisor independiente: «acepto»
+    (`_scratch/S237c-rev-lector/revision.md`). Sin medir en vivo (la ventana es de las lecturas del ✕).
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,

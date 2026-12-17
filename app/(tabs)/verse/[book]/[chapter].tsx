@@ -137,6 +137,7 @@ import {
 } from '@/features/audio';
 import {verseIndexForNumber} from '@/features/audio/lib/coldStartRestore';
 import {relocatedVerse} from '@/features/audio/lib/verseRelocations';
+import {usePlayerWindowOpen} from '@/features/audio/hooks/usePlayerWindowOpen';
 import {localizedChapterReference} from '@lib/reading/verseReference';
 import {usePremium} from '@context/PremiumContext';
 import {ContextualHintBanner} from '@components/hints/ContextualHintBanner';
@@ -188,6 +189,11 @@ const DEFAULT_VERSE_ROW_HEIGHT_ESTIMATE = 60;
 // chapter) — mirrors the existing deep-link arrival-scroll retry shape below.
 const SELECTION_BAR_SCROLL_RETRY_MS = 80;
 const SELECTION_BAR_SCROLL_MAX_ATTEMPTS = 10;
+// R8 (S237c) — a backstop on the chapter load's reads again (see the load
+// effect): each one needs a write that settled during the read before, so it
+// is never reached by taps; it turns a bug in that count into extra reads,
+// not a read loop.
+const HIGHLIGHT_LOAD_READS_GUARD = 50;
 // Alpha (two hex digits appended to `primary`) of the selected row's tint and
 // of the «you arrived here» row's tint — one source for the paint AND for the
 // ground the row's inks are chosen against (R9-756 vecino).
@@ -357,6 +363,20 @@ export default function VerseReadingScreen() {
   // after a chapter change checks it before touching the paint.
   const highlightChapterRef = useRef(`${canonicalBook}:${chapterNum}`);
   highlightChapterRef.current = `${canonicalBook}:${chapterNum}`;
+  // R8 (S237c) — how many highlight writes of each chapter (`libro:capítulo`)
+  // have settled, saved or not. The chapter's load compares it before and
+  // after its read (see the load effect).
+  const highlightWritesRef = useRef(new Map<string, number>());
+  // D30-1 (S237d) — what those writes SAVED, by chapter and verse: the count
+  // the write brought its chapter to (`write`) and the colour it left on the
+  // verse (null: none). Set in the same step that bumps the count; a write
+  // that rejects bumps it and leaves nothing here. Only the last write of
+  // each verse, and emptied when a load begins (no load needs a write
+  // counted before it began): it is never more than the verses written
+  // since the last load. See the load effect.
+  const highlightTrailRef = useRef(
+    new Map<string, Map<number, {write: number; color: string | null}>>(),
+  );
   const bookTheme = getBookTheme(bookInfo?.name || '');
   // Display name follows the READING VERSION's language (RVR1960 → "Juan",
   // WEB/KJV → "John"), not the app UI language, so the reader title, the share
@@ -544,6 +564,20 @@ export default function VerseReadingScreen() {
   const [highlightRemovalConfirm, setHighlightRemovalConfirm] = useState<
     string | null
   >(null);
+  // R9-960 — what the ✕ that opened that confirm acted on: its chapter and
+  // the selection of its tap (the same snapshot its reads named), so
+  // «Eliminar» removes that and not the selection there is when it is
+  // pressed. Set in the same step that opens the confirm; cleared on every
+  // way out of it (`closeHighlightRemovalConfirm`): «Eliminar», «Cancelar»,
+  // back (`onRequestClose` is `onCancel`) and a chapter change.
+  const removalTargetRef = useRef<{
+    key: string;
+    selection: Set<number>;
+  } | null>(null);
+  const closeHighlightRemovalConfirm = () => {
+    removalTargetRef.current = null;
+    setHighlightRemovalConfirm(null);
+  };
   // R9-658 — the favorite the heart would remove with a note or collections,
   // waiting on its confirm, or null.
   const [favoriteRemoval, setFavoriteRemoval] = useState<{
@@ -1022,6 +1056,9 @@ export default function VerseReadingScreen() {
     // the chapter changes so stale verse numbers don't re-highlight here.
     setSelectedVerses(new Set());
     setShowHighlightPicker(false);
+    // R9-960 — the ✕'s confirm names verses of the chapter it was opened in.
+    removalTargetRef.current = null;
+    setHighlightRemovalConfirm(null);
     // Cross-refs/originals sheets capture their source verse once when
     // opened (sourceVerse) but are rendered with a LIVE sourceChapter/book.
     // If the chapter changes underneath an open sheet — via audio
@@ -1133,6 +1170,13 @@ export default function VerseReadingScreen() {
     t,
     toast,
   };
+  // D28 (E) — whether the reader is covered right now (written with each
+  // render, from `readerCovered` below), and what the reading timer unlocked
+  // while it was.
+  const readerCoveredRef = useRef(false);
+  const heldAchievementsRef = useRef<Parameters<typeof notifyAchievements>[0]>(
+    [],
+  );
 
   // ✨ Track reading progress after 5 seconds
   useEffect(() => {
@@ -1204,10 +1248,17 @@ export default function VerseReadingScreen() {
               a => a.name || (a as {title?: string}).title,
             ),
           });
-          // Celebrate them via the global modal. Pre-Sprint-64 these were
+          // Celebrate them via the global notice. Pre-Sprint-64 these were
           // computed and dropped (the modal's setter was never wired), so
           // reader unlocks only ever showed in the Achievements tab.
-          notifyAchievements(newAchievements);
+          // D28 (E) — not while the reader is covered (another route on top,
+          // or one of its own sheets open): held, and told when it is
+          // uncovered again (see `readerCovered` below).
+          if (readerCoveredRef.current) {
+            heldAchievementsRef.current.push(...newAchievements);
+          } else {
+            notifyAchievements(newAchievements);
+          }
         }
       } catch (error) {
         logger.error('Error tracking reading progress', error as Error, {
@@ -1249,7 +1300,12 @@ export default function VerseReadingScreen() {
             book: canonicalBook,
             achievements: unlocked.map(a => a.id),
           });
-          notifyAchievements(unlocked);
+          // D28 (E) — the same hold as the reading timer's notice.
+          if (readerCoveredRef.current) {
+            heldAchievementsRef.current.push(...unlocked);
+          } else {
+            notifyAchievements(unlocked);
+          }
         }
       } catch (err) {
         logger.warn('Book-completion sync failed', {
@@ -1848,23 +1904,74 @@ export default function VerseReadingScreen() {
   }
 
   // Load saved highlights for the current chapter
+  // R8 (S237c) — the load REPLACES the paint with what it read. A write of
+  // this chapter that settles while the read is in flight (the reader comes
+  // back to the chapter just as a colour is saved; native may answer the
+  // read after the write) painted its verse, and a read sent before it
+  // brings the old row: painted, it took the write's paint off (or put a
+  // removed one back). So the load counts the chapter's writes before and
+  // after its read, and when one settled in between it reads again: what it
+  // paints was read after every write it saw. Not dropped (on the first
+  // load of a visit the chapter stayed unpainted) nor merged into the paint
+  // there is (that can be another chapter's: D20). Every read again needs a
+  // write that settled during the one before, and writes come from taps; a
+  // low cap painted a read older than a write that had already painted its
+  // verse (revisor de la S237c, T1): only HIGHLIGHT_LOAD_READS_GUARD. A read
+  // again that fails paints the last read that did not (T2): painting
+  // nothing left the paint of the chapter before.
+  // D30-1 (S237d) — but that read is older than the write that made the
+  // load read again: painted as it is, it took that write's paint off (or
+  // put a removed highlight back), R8 by the way of the failure. So what is
+  // painted is the read with what the chapter's writes counted after it was
+  // sent SAVED laid on top (`highlightTrailRef`), verse by verse; a write
+  // that did not save is not. A read made after every write it saw has
+  // none to lay.
+  // D30-2 (S237d) — with no read that did not fail (the FIRST one failed),
+  // there was nothing to paint and the chapter kept the paint of the
+  // chapter before (the map is not emptied on a chapter change: the
+  // chapter would show no colour while it loads). It paints an empty read:
+  // no colour of another chapter, and what this chapter's writes saved
+  // since the load began (all its trail) on top.
   useEffect(() => {
     let active = true;
+    const chapterKey = `${canonicalBook}:${chapterNum}`;
+    const writes = () => highlightWritesRef.current.get(chapterKey) ?? 0;
     (async () => {
       if (!highlightService) return;
-      try {
-        const chapterHighlights = await highlightService.getHighlightsByChapter(
-          canonicalBook,
-          chapterNum,
-        );
-        if (!active) return;
+      // D30-1 — every write the trail holds was counted before this load:
+      // none is needed (the read below is sent after them).
+      highlightTrailRef.current.clear();
+      // D30-2 — before a read that did not fail, an empty one: the trail was
+      // emptied above, so every write in it counted after this load began.
+      let lastRead: Highlight[] | null = null;
+      let lastReadWrites = 0;
+      for (let read = 1; ; read++) {
+        const writesBefore = writes();
+        try {
+          lastRead = await highlightService.getHighlightsByChapter(
+            canonicalBook,
+            chapterNum,
+          );
+          lastReadWrites = writesBefore;
+          if (!active) return;
+          if (writes() !== writesBefore && read < HIGHLIGHT_LOAD_READS_GUARD) {
+            continue;
+          }
+        } catch {
+          logger.warn('Could not load highlights', {
+            component: 'VerseReadingScreen',
+          });
+          if (!active) return;
+        }
         const map = new Map<number, string>();
-        chapterHighlights.forEach(h => map.set(h.verse, h.color));
-        setVerseHighlights(map);
-      } catch {
-        logger.warn('Could not load highlights', {
-          component: 'VerseReadingScreen',
+        (lastRead ?? []).forEach(h => map.set(h.verse, h.color));
+        highlightTrailRef.current.get(chapterKey)?.forEach((saved, num) => {
+          if (saved.write <= lastReadWrites) return;
+          if (saved.color === null) map.delete(num);
+          else map.set(num, saved.color);
         });
+        setVerseHighlights(map);
+        return;
       }
     })();
     return () => {
@@ -1954,6 +2061,49 @@ export default function VerseReadingScreen() {
         jumpStackRef.current = [];
       };
     }, []),
+  );
+  // D28 (E) — the reading timer's achievements wait while the reader is
+  // covered: another route on top (Lectio, comparing versions, another tab)
+  // or one of its OWN windows open — every native Modal it renders: the
+  // note sheet, the image card, cross-references, original languages, add
+  // to a collection, the two confirms (remove a highlight / a favorite),
+  // immersive mode and reading preferences. A toast fired under one of the
+  // sheets without a ToastHost would be drawn behind it (R9-560); with one,
+  // it would still land on what the user is doing. The selection toolbar,
+  // the colour picker, «Más» and the «globito» are plain views in the
+  // reader's own window: a toast is drawn above them and takes no touch, so
+  // they do not hold it. The floating player's own windows (sleep timer,
+  // queue, voices, its guide and confirm) cover it too (S237c, AVD).
+  const playerWindowOpen = usePlayerWindowOpen();
+  const readerCovered =
+    !screenFocused ||
+    noteModalVisible ||
+    imageModalVisible ||
+    crossRefsVisible ||
+    originalsVisible ||
+    collectionFavoriteId !== null ||
+    highlightRemovalConfirm !== null ||
+    favoriteRemoval !== null ||
+    immersiveModeActive ||
+    readerPrefsVisible ||
+    playerWindowOpen;
+  readerCoveredRef.current = readerCovered;
+  useEffect(() => {
+    if (readerCovered || heldAchievementsRef.current.length === 0) return;
+    const held = heldAchievementsRef.current;
+    heldAchievementsRef.current = [];
+    trackingHelpersRef.current.notifyAchievements(held);
+  }, [readerCovered]);
+  // Unmounted still covered (its route popped or replaced while under
+  // another screen): told anyway, not dropped in silence. They are unlocked
+  // already; the notice is a toast, it covers nothing and waits its turn.
+  useEffect(
+    () => () => {
+      const held = heldAchievementsRef.current;
+      heldAchievementsRef.current = [];
+      if (held.length > 0) trackingHelpersRef.current.notifyAchievements(held);
+    },
+    [],
   );
   useBackHandlerStep(() => {
     const previous = jumpStackRef.current.pop();
@@ -2521,6 +2671,11 @@ export default function VerseReadingScreen() {
       return;
     }
     releaseHolds();
+    // R9-960 — the reader left this chapter during the reads: its confirm
+    // is not opened over another one (nor its selection removed from there).
+    if (highlightChapterRef.current !== `${canonicalBook}:${chapterNum}`) {
+      return;
+    }
     let message: string;
     if (lossy.length > 1) {
       message = t.highlights.deleteLosesMany.replace(
@@ -2549,28 +2704,35 @@ export default function VerseReadingScreen() {
       }
       message = parts.join(' ');
     }
+    removalTargetRef.current = {
+      key: `${canonicalBook}:${chapterNum}`,
+      selection: selectedVerses,
+    };
     setHighlightRemovalConfirm(message);
   }
 
   // Apply or remove a highlight color on the selected verses
   // R9-885 — `holds`: the places the ✕ took at its tap, per verse.
+  // R9-960 — `selection`: the verses to act on; the confirm of the ✕ passes
+  // the selection of the ✕'s tap (by default, this render's).
   async function handleApplyHighlight(
     color: HighlightColor | null,
     holds?: Map<number, VerseTurnHold>,
+    selection: Set<number> = selectedVerses,
   ) {
-    if (!highlightService || selectedVerses.size === 0) return;
+    if (!highlightService || selection.size === 0) return;
     haptics.tap();
-    const nums = Array.from(selectedVerses);
+    const nums = Array.from(selection);
     const chapterKey = `${canonicalBook}:${chapterNum}`;
     // S236 (D24) — the selection this tap acted on. When the writes end, the
     // selection and the picker are closed only if they are still these: the
     // reader may have selected other verses (here or in another chapter)
-    // while a write waited for its turn. Taken from THIS render's
-    // `selectedVerses` (the same snapshot as `nums`), not from the ref: the
+    // while a write waited for its turn. The same snapshot as `nums` (by
+    // default THIS render's `selectedVerses`), not the ref: the
     // ✕ calls this after its reads (`requestRemoveHighlight`), with the
     // closure of its tap; a selection made during those reads is already in
     // the ref, and taken from there it was cleared at the end.
-    const tapSelection = selectedVerses;
+    const tapSelection = selection;
     // S236 (D20, D24) — each verse is painted with what was saved, right when
     // ITS write resolves, onto the paint as it is then (not a copy taken at
     // the tap). Not at the end, all together: while this apply waits for a
@@ -2588,6 +2750,40 @@ export default function VerseReadingScreen() {
         return next;
       });
     };
+    // R8 (S237c) — every write counts for the chapter's load once it settles
+    // (before its paint), saved or not: a write that rejects may have
+    // changed the row (its queue or its read back failed after the SQL).
+    // D30-1 (S237d) — and, in the same step, a write that saved leaves the
+    // colour it left on verse `num` (`saved`) in the chapter's trail: what
+    // the load lays on a read older than it (see the load effect). This is
+    // the one place the count goes up (apply, remove, the ✕ and its
+    // confirm all come here).
+    const counted = <T,>(
+      num: number,
+      write: Promise<T>,
+      saved: (result: T) => string | null,
+    ) => {
+      const bump = () => {
+        const writes = highlightWritesRef.current;
+        const count = (writes.get(chapterKey) ?? 0) + 1;
+        writes.set(chapterKey, count);
+        return count;
+      };
+      return write.then(
+        result => {
+          const count = bump();
+          const trails = highlightTrailRef.current;
+          const trail = trails.get(chapterKey) ?? new Map();
+          trail.set(num, {write: count, color: saved(result)});
+          trails.set(chapterKey, trail);
+          return result;
+        },
+        (err: unknown) => {
+          bump();
+          throw err;
+        },
+      );
+    };
     const engine = getSyncEngine();
     try {
       for (const num of nums) {
@@ -2600,15 +2796,19 @@ export default function VerseReadingScreen() {
           // removing it, so the tombstone can carry the verse identity to
           // other devices. R9-866 (round 2) — and queues it in the verse's
           // step: a colour tapped just before is queued first.
-          await highlightService.clearHighlight(
-            verseId,
-            existing =>
-              engine?.queueDelete(
-                'highlights',
-                verseId,
-                existing ? buildHighlightRemotePayload(existing) : undefined,
-              ),
-            holds?.get(num),
+          await counted(
+            num,
+            highlightService.clearHighlight(
+              verseId,
+              existing =>
+                engine?.queueDelete(
+                  'highlights',
+                  verseId,
+                  existing ? buildHighlightRemotePayload(existing) : undefined,
+                ),
+              holds?.get(num),
+            ),
+            () => null,
           );
           paintVerse(num, null);
         } else {
@@ -2624,18 +2824,22 @@ export default function VerseReadingScreen() {
           // before still had its row, and the UPDATE found none.
           // R9-866 (round 2) — queued inside the verse's step, so a delete
           // tapped right after is queued after it.
-          const stored = await highlightService.setHighlightColor(
-            verseId,
-            canonicalBook,
-            chapterNum,
+          const stored = await counted(
             num,
-            color,
-            row =>
-              engine?.queueWrite(
-                'highlights',
-                verseId,
-                buildHighlightRemotePayload(row),
-              ),
+            highlightService.setHighlightColor(
+              verseId,
+              canonicalBook,
+              chapterNum,
+              num,
+              color,
+              row =>
+                engine?.queueWrite(
+                  'highlights',
+                  verseId,
+                  buildHighlightRemotePayload(row),
+                ),
+            ),
+            saved => (saved ? saved.color : null),
           );
           // R9-884 — paint what was saved, not the tap: the row handed back
           // can be a newer copy of another device (its colour), and with no
@@ -5027,10 +5231,13 @@ export default function VerseReadingScreen() {
           confirmLabel={t.delete}
           cancelLabel={t.cancel}
           onConfirm={() => {
-            setHighlightRemovalConfirm(null);
-            void handleApplyHighlight(null);
+            const target = removalTargetRef.current;
+            closeHighlightRemovalConfirm();
+            if (target && target.key === `${canonicalBook}:${chapterNum}`) {
+              void handleApplyHighlight(null, undefined, target.selection);
+            }
           }}
-          onCancel={() => setHighlightRemovalConfirm(null)}
+          onCancel={closeHighlightRemovalConfirm}
           destructive
         />
 

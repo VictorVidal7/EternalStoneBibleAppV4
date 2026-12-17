@@ -18,7 +18,7 @@ import {
 // react-native's SafeAreaView is deprecated; use the safe-area-context one,
 // matching the rest of the app and silencing the RN deprecation warning.
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {useFocusEffect, router} from 'expo-router';
+import {useFocusEffect, useLocalSearchParams, router} from 'expo-router';
 import {Ionicons} from '@expo/vector-icons';
 import {LinearGradient} from 'expo-linear-gradient';
 import Animated, {
@@ -223,9 +223,29 @@ export const AchievementsScreen: React.FC = () => {
   const [expandedAlmostId, setExpandedAlmostId] = useState<string | null>(null);
   const [selectedAchievement, setSelectedAchievement] =
     useState<Achievement | null>(null);
+  // D30-5 (S237d) — the detail open is the one «Ver» of a notice opened:
+  // the notice already buzzed for that unlock, so the modal does not buzz
+  // again. A card tap opens it as before.
+  const [detailFromNotice, setDetailFromNotice] = useState(false);
   const [shareItem, setShareItem] = useState<ShareableAccomplishment | null>(
     null,
   );
+
+  // «Ver» del aviso de UN logro (AchievementNotifications) llega con
+  // `?logro=<id>`: abre su detalle en cuanto la lista lo tiene (la carga es
+  // async; con la pestaña ya montada, el parámetro cambia sin remontar) y lo
+  // limpia, para que volver a la pestaña no lo reabra y otro «Ver» del mismo
+  // logro sí. Un id que la lista no tiene se limpia sin abrir nada.
+  const {logro} = useLocalSearchParams<{logro?: string}>();
+  useEffect(() => {
+    if (!logro || achievements.length === 0) return;
+    const target = achievements.find(a => a.id === logro);
+    if (target) {
+      setDetailFromNotice(true);
+      setSelectedAchievement(target);
+    }
+    router.setParams({logro: undefined});
+  }, [logro, achievements]);
 
   // Long-press an UNLOCKED card to share it as an image (you share what you
   // have earned, mirroring the timeline long-press in Sprint 83).
@@ -690,7 +710,10 @@ export const AchievementsScreen: React.FC = () => {
                 index={index}
                 reduced={reducedMotion}
                 seenIdsRef={seenCardIdsRef}
-                onPress={() => setSelectedAchievement(item)}
+                onPress={() => {
+                  setDetailFromNotice(false);
+                  setSelectedAchievement(item);
+                }}
                 onLongPress={
                   item.isUnlocked
                     ? () => handleShareAchievement(item)
@@ -722,6 +745,7 @@ export const AchievementsScreen: React.FC = () => {
           visible={!!selectedAchievement}
           achievement={selectedAchievement}
           onClose={() => setSelectedAchievement(null)}
+          celebrate={!detailFromNotice}
         />
       )}
 

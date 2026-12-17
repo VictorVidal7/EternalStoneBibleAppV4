@@ -1242,7 +1242,31 @@ H2) y `S236-h2/` (H2, no corrido). Lo de notas, SIN cuenta y con el DNS cortado,
 - **El pintado por versículo con muchos versículos** (Duet D25-2, CORRIDO en jest, el costo en el aparato solo
   LEÍDO): desde D24-A cada versículo hace su propio commit del lector (3 commits donde antes había 1). Aplicar un
   color a ~50 versículos (o a un Salmo 119 entero) y mirar si la barra y el desplazamiento se traban. Si pesa,
-  juntar los cambios y publicarlos una vez por cuadro.
+  juntar los cambios y publicarlos una vez por cuadro. **Medido en la 237c** (debug, DNS cortado; VISTOS 237c): 49
+  versículos, 62 s; no se traba, el desplazamiento a ~45 ms por cuadro mientras pinta. Falta en release.
 - `R9-954` y `R9-959` ya están arreglados: lo de esta lista (la medida sobre `main`, el audio, el teléfono real) son
   comprobaciones de lo arreglado, sin marca 📱 EN VIVO (Duet D26-14).
 - **`R9-956`** (Duet D17-13): sigue como en la 235.
+
+## De la sesión 237c (para el aparato)
+
+Lo medido, en `_scratch/S237c-avd/informe.md` y `detail/S230-reglas-lww.md` §14. Sin medir:
+
+- ~~**«Ver» de UN logro abre su detalle** (`28d9faca`): desde el lector, Buscar y Lectio; «atrás» con el detalle
+  abierto lo cierra; volver a la pestaña no lo reabre.~~ VISTO en la 237d.
+- ~~**Las ventanas del reproductor retienen el aviso** (`03f55623`): con el temporizador de sueño, la cola o las voces
+  abiertos a los 5 s, no sale; al cerrarlas, sale (antes quedaba detrás del velo, VISTO).~~ VISTO en la 237d (las tres).
+- ~~**El aviso de logros a letra 2,0 con 2 nombres**~~ VISTO en la 237d: entra entero.
+- **El pintado de ~50 versículos en release** (VISTOS 237c: 62 s en debug con el DNS cortado; ¿cuánto es la red y
+  cuánto la cadena en serie?), y contra un APK anterior a `28105c19` para comparar.
+- **Las pestañas en otra marca** (fuente distinta de Roboto; Duet D29: ±5-10 % de ancho) a letra 1,3 y 2,0.
+
+## De la sesión 237d (para el aparato)
+
+Lo medido, en `_scratch/S237d-avd/informe.md` (fases 1 y 2) y las corridas `q1`-`q7` del principal
+(`notas` en §15 de `detail/S230-reglas-lww.md`). Sin medir:
+
+- **El pintado de ~50 versículos en release,** rama y `main` alternadas, con video (¿pinta de a uno o de golpe?; en
+  `main` a ~33 s salió de golpe). En debug, en corridas contiguas, dan lo mismo (40-48 s, VISTOS 237d).
+- **La rama siguiente (aspecto)** a letra 2,0: «Awards», «y N más» con 3 logros y los toasts con el inset (§7, 237d).
+- **Las voces y el mini reproductor encimado** en `main` (VISTOS 237d; sin abrir las voces en `main`).

@@ -601,6 +601,29 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     aplicados. Victor: «Merge y push». **Sigue:** la 237c (`_scratch/S237c-PROMPT.md`): `R9-960` y R8 (con revisor),
     el arnés de D27, y lo que Victor eligió de D28 (C+D+E) y D29 (tope 1,2; «Badges»); la sesión de sync (`R9-957`, `R9-958`, con Fable desde el lunes 2026-12-21); H2 y la
     cuenta del AVD, en la próxima sesión con el AVD (`detail/PENDIENTES-EN-VIVO.md`, 236).
+48. **La 237c: `R9-960` y R8, el arnés de D27, los logros (D28) y las pestañas (D29)** Hecha en la rama
+    `fix/s237c-lector-y-pestanas` (sobre `main` `6e18cf4c`; último commit de código `03f55623`; sin mergear;
+    detalle en `detail/S230-reglas-lww.md` §14; 2026-12-17): principal Opus 5.5 `high`, asesor Fable tres veces,
+    agentes Opus (dos autores, tres revisores, una migración, un carril de AVD, un autor del final). ✅ `R9-960`
+    (`53b8cdea`; revisor: «acepto»). Sin número: R8 (`0a2be7fe`; el revisor encontró dos regresiones P3 del propio
+    R8 y las arregló, `b46ab161`, `50af04ac`), D28 C + D + E (el logro es un toast que espera su turno, varios en
+    uno, el lector no avisa tapado; el revisor encontró «Ver» muerto desde una pestaña, P2 de la rama, arreglado
+    `c6b6ff7f`; «Ver» de un logro abre su detalle, `28d9faca`; las ventanas del reproductor tapan, `03f55623`), D29
+    (tope 1,2 en la etiqueta, `395c0625`) y «Badges». El arnés de D27 (revisor: «acepto»; la suite de D25 migrada,
+    `ecc60af0`). VISTO en el AVD: logros A1-A4, A6-A8, pestañas enteras a 2,0 en 360 y 427 dp; nuevos en VISTOS
+    237c (el toast bajo la barra de estado, 3 nombres a 2,0, 49 versículos en 62 s). `validate` (por partes; jest con 4 workers): verde, 798 suites, 10 005; reglas 268.
+    **Nada publicado.** **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0». **Sigue:** Duet D30 (lector
+    adversario de la rama, `_scratch/S237c-duet/D30/`) y la 237d (`_scratch/S237d-PROMPT.md`); lo de Victor (§8, 237c); el OK de merge; la sesión de sync
+    (`R9-957`, `R9-958`), la 238, con Fable desde el lunes 2026-12-21.
+49. **La 237d: Duet D30 de vuelta, el AVD corto y lo que D30 encontró** En la misma rama (punta de código `3ae33349`;
+    sin mergear; detalle en `detail/S230-reglas-lww.md` §15; 2026-12-17): principal Opus 5.5 `high`, asesor Fable
+    cinco veces, agentes Opus (un carril de AVD en dos fases, un autor, un revisor). D30: 5 hallazgos bajos; D30-1
+    (la relectura que falla despinta, de la rama) `cbe10940`, D30-2 (anterior) `796f9ab8`, D30-5 (doble vibración)
+    `5f1c8e55`; revisor: «acepto», guardas `3ae33349`. AVD: «Ver», las ventanas del reproductor y 2 logros a 2,0,
+    VISTOS; el pintado de 49 versículos no es de la rama (corridas contiguas). Victor: «Awards», «y N más»,
+    toasts con inset (rama siguiente), ✕ sí, A5 como E. `validate` (por partes): verde, 802 suites, 10 018; reglas 268. **Nada
+    publicado.** **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0». **Sigue:** el OK de merge; la rama
+    siguiente de aspecto; la 238 (sync, con Fable desde el lunes 2026-12-21).
 
 Lo de abajo es el registro de antes.
 
@@ -1070,6 +1093,29 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Decidido por Victor en la 237d** (en el chat de la 237d, 2026-12-17; AskUserQuestion). Manda sobre `BUGS.md`.
+  Lo de aspecto va junto a la rama SIGUIENTE (chica, de aspecto, medida en el AVD a letra 2,0), no a
+  `fix/s237c-lector-y-pestanas`.
+  1. **La pestaña en inglés: «Awards»** (antes «Badges»; con el asesor: el choque con «Badges and Titles» se arregla en
+     la palabra de la pestaña). Adentro, igual («Badges and Titles», «My Badges»); en español, sin cambios.
+  2. **El aviso de varios logros: la cuenta + 2 nombres + «y N más»** («¡3 logros desbloqueados! A, B y 1 más»). Si
+     a letra 2,0 ya se cortan DOS nombres, vuelve a Victor antes de hacerlo.
+  3. **Los toasts bajo la barra de estado** (anterior, `Toast.tsx`, `top: 20` sin insets): **sí, en la rama
+     siguiente**, con el inset real.
+  4. **El diálogo del ✕ de `R9-960`: sí a los dos cambios** (se cierra al cambiar de capítulo o versión; no se abre si
+     el capítulo cambió mientras el ✕ leía).
+  5. **A5 (un logro con el lector en otra pestaña): dejarlo como pide E** (el aviso sale al volver al lector; si no
+     vuelve, no sale y el logro queda en la pestaña). D30-4 proponía soltarlo al cambiar de pestaña: no.
+
+- **Decidido por Victor en la 237 y la 237c** (en los chats de la 237 y la 237c, 2026-12-17; AskUserQuestion). Manda
+  sobre `BUGS.md`. Detalle: `detail/S230-reglas-lww.md` §14.
+  1. **Logros (D28): C + D + E.** Un aviso chico con el `ToastProvider` (no tapa ni se come toques; al tocarlo abre el
+     logro), varios logros en uno, y el lector no avisa sin foco o con una hoja abierta. No: los logros de capítulos
+     siguen sin aviso (H7); no se conserva el cuadro grande.
+  2. **Pestañas (D29): tope 1,2** en la etiqueta (la política `compact`); **«Badges»** en la pestaña en inglés.
+  3. **R8: «Arreglarlo»**, con un contador de escrituras, sin tocar el servicio.
+  4. **Duet de la 237c: «Sí, lo cargo»** (el lector adversario de la rama, D30, antes del merge).
 
 - **Decidido por Victor en la 236** (en el chat de la 236, 2026-12-16; AskUserQuestion). Manda sobre `BUGS.md`.
   Detalle: `detail/S230-reglas-lww.md` §13.
@@ -2496,6 +2542,24 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
+- **De la 237d** (ver `detail/S230-reglas-lww.md` §15).
+  - **El OK de merge y push** de `fix/s237c-lector-y-pestanas` (punta de código `3ae33349`).
+  - **Para decidir, sin apuro:** tocar una tarjeta de la lista de logros abre el detalle y vibra, también con el
+    logro bloqueado (anterior). Sin vibración: una línea (`celebrate={false}` siempre).
+
+- **De la 237c** (ver `detail/S230-reglas-lww.md` §14).
+  - ~~**Cargar Duet D30** (`_scratch/S237c-duet/D30/`)~~ De vuelta en la 237d (§15; `_scratch/S237c-duet/D30-vuelta/`).
+  - ~~**El OK de merge y push**~~ Pasa a la 237d.
+  - ~~**Aspecto, para mirar**~~ Victor (237d, §7): «Awards» en la pestaña en inglés; «y N más»; los toasts con el
+    inset, en la rama siguiente; sí a los dos cambios del ✕; A5, como pide E (D30-4, no). Lo que sigue es el texto de la 237c.
+  - **Aspecto, para mirar (con captura en `_scratch/S237c-avd/`):** «Badges» abre «My Achievements», que adentro
+    enlaza a «Badges and Titles» / «My Badges» (dos cosas llamadas «badges»); un aviso de 3 logros a letra 2,0 se
+    corta («…Estudiante Di…»; opción: la cuenta, dos nombres y «y N más»); todos los toasts quedan bajo la barra de
+    estado (anterior); el diálogo del ✕ ahora se cierra al cambiar de capítulo y no se abre si el capítulo cambió
+    mientras leía (lo agregó el autor; el revisor, correcto).
+  - **A5, para que lo sepa:** el aviso retenido sale al volver al lector; si no se vuelve, no sale (el logro queda en
+    la pestaña). Es lo que pide E.
+
 - **De la 236** (ver `detail/S230-reglas-lww.md` §13).
   - ~~**Ver dos cambios de aspecto antes del merge**~~ (la cabecera a letra 2,0 y el aviso de lectio): **sí a los
     dos** en la 237 (Victor, con el asesor: la cabecera es mejor que el solape de antes y los ~13,6 dp a 320 dp de
@@ -2506,10 +2570,11 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `66dc24d0`; `validate` verde, 790 suites, 9 957.
   - ~~**Antes del merge: Duet D25 y D26**~~ De vuelta en la 237 (`_scratch/S237-duet/D25-vuelta/`, `D26-vuelta/`):
     D25, 0 regresiones de la rama y `R9-960` (P2, anterior); D26, 16 hallazgos de docs, aplicados.
-  - **Duet D27, D28 y D29 (no bloquean el merge):** D27, autor de un arnés compartido para las pruebas del
+  - ~~**Duet D27, D28 y D29 (no bloquean el merge):** D27, autor de un arnés compartido para las pruebas del
     resaltado (solo `__tests__/`); D28, diagnóstico del cuadro de los logros (VISTOS 236; el comportamiento lo elige
     Victor); D29, diagnóstico de la barra de pestañas a letra 2,0 (el aspecto lo elige Victor). Terminados en Duet
-    (237): traer de Descargas sus informes y parches y aplicarlos en una rama nueva después del merge.
+    (237): traer de Descargas sus informes y parches y aplicarlos en una rama nueva después del merge.~~ Aplicados
+    en la 237c (§14).
   - ~~**Para decisión de Victor: R8**~~ Victor (237): «Arreglarlo», con `R9-960` en la rama de después del merge.
   - ~~**El OK de merge y push de `fix/s236-inicio-y-f1`**~~ Victor (237): «Merge y push»; el aviso de lectio, «Sí, va el
     nuevo». `main` = `0c2e7068`, CI verde (run 50103590738). Mergear no publica nada: las reglas siguen en el borrador.
