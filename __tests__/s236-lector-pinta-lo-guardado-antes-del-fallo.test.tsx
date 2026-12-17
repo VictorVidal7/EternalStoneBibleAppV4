@@ -10,8 +10,9 @@
  * in-memory `highlights` table behind `executeSql`). Lo sustituido: the bible
  * SQLite layer, the sync engine (a spy), the reader's other sheets, and the
  * contexts this does not read. Forced: the write of the verses in
- * `mockFailOn` rejects.
- */ import {
+ * `table.failOn` (the harness) rejects.
+ */
+import {
   openPicker,
   paints,
   readOnReopen,
