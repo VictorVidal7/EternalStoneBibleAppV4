@@ -903,8 +903,8 @@ P1 + P2 = 2 (`R9-126`, `R9-136`); «sin etiqueta: 0».
 ## 15. Sesión 237d: Duet D30 de vuelta, el AVD corto y lo que D30 encontró
 
 Fecha: 2026-12-17. Rama `fix/s237c-lector-y-pestanas`, punta de código `3ae33349` (Duet leyó `03f55623`: lo de
-después lo cubren el autor y el revisor independiente de esta sesión). Nada se desplegó ni se pusheó. Principal Opus
-5.5 `high`; el asesor Fable cinco veces (el plan, «Badges» a pedido de Victor, el triaje de D30, la fase 2, el cierre); agentes
+después lo cubren el autor y el revisor independiente de esta sesión). Mergeada y pusheada (`main` = `1ef0d0fc`, CI verde (run 50164504306)); nada se desplegó. Principal Opus
+5.5 `high`; el asesor Fable seis veces (el plan, «Badges» a pedido de Victor, el triaje de D30, la fase 2, el cierre, la tarjeta a pedido de Victor); agentes
 Opus (un carril de AVD en dos fases, un autor, un revisor). Sin cambios de `src/lib/sync/`, de servicios ni de
 reglas. Evidencia: `_scratch/S237c-duet/D30-vuelta/`, `_scratch/S237d-*`.
 
@@ -953,6 +953,6 @@ worktrees: `tsc`, lint y `format:check` limpios; jest entero con `--maxWorkers=4
 
 **Estado.** Sin números nuevos. P1 + P2 = 2 (`R9-126`, `R9-136`); «sin etiqueta: 0».
 
-**Lo que queda.** El OK de Victor para el merge y el push. La rama siguiente (aspecto: «Awards», «y N más», los
-toasts con el inset). El pintado en release. La sesión de sync (`R9-957`, `R9-958`): la 238, con Fable desde el
+**Lo que queda.** La rama siguiente, la 237e (aspecto: «Awards», «y N más», los toasts con el inset, la tarjeta
+sin vibrar; `_scratch/S237e-PROMPT.md`). El pintado en release. La sesión de sync (`R9-957`, `R9-958`): la 238, con Fable desde el
 lunes 2026-12-21.

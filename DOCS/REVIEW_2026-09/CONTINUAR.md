@@ -616,14 +616,14 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     adversario de la rama, `_scratch/S237c-duet/D30/`) y la 237d (`_scratch/S237d-PROMPT.md`); lo de Victor (§8, 237c); el OK de merge; la sesión de sync
     (`R9-957`, `R9-958`), la 238, con Fable desde el lunes 2026-12-21.
 49. **La 237d: Duet D30 de vuelta, el AVD corto y lo que D30 encontró** En la misma rama (punta de código `3ae33349`;
-    sin mergear; detalle en `detail/S230-reglas-lww.md` §15; 2026-12-17): principal Opus 5.5 `high`, asesor Fable
-    cinco veces, agentes Opus (un carril de AVD en dos fases, un autor, un revisor). D30: 5 hallazgos bajos; D30-1
+    mergeada en `1ef0d0fc`, CI verde (run 50164504306); detalle en `detail/S230-reglas-lww.md` §15; 2026-12-17): principal Opus 5.5 `high`, asesor Fable
+    seis veces, agentes Opus (un carril de AVD en dos fases, un autor, un revisor). D30: 5 hallazgos bajos; D30-1
     (la relectura que falla despinta, de la rama) `cbe10940`, D30-2 (anterior) `796f9ab8`, D30-5 (doble vibración)
     `5f1c8e55`; revisor: «acepto», guardas `3ae33349`. AVD: «Ver», las ventanas del reproductor y 2 logros a 2,0,
     VISTOS; el pintado de 49 versículos no es de la rama (corridas contiguas). Victor: «Awards», «y N más»,
     toasts con inset (rama siguiente), ✕ sí, A5 como E. `validate` (por partes): verde, 802 suites, 10 018; reglas 268. **Nada
-    publicado.** **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0». **Sigue:** el OK de merge; la rama
-    siguiente de aspecto; la 238 (sync, con Fable desde el lunes 2026-12-21).
+    publicado.** **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0». **Sigue:** la 237e (`_scratch/S237e-PROMPT.md`): la rama
+    siguiente de aspecto, su AVD y el pintado en release; la 238 (sync, con Fable desde el lunes 2026-12-21).
 
 Lo de abajo es el registro de antes.
 
@@ -1107,6 +1107,9 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
      el capítulo cambió mientras el ✕ leía).
   5. **A5 (un logro con el lector en otra pestaña): dejarlo como pide E** (el aviso sale al volver al lector; si no
      vuelve, no sale y el logro queda en la pestaña). D30-4 proponía soltarlo al cambiar de pestaña: no.
+  6. **La tarjeta de la lista de Logros abre el detalle SIN vibrar** («consultar con advisor»; con el asesor: vibra
+     solo el logro nuevo, el aviso y la celebración de `newUnlocks`; sin vibración de reemplazo). Rama siguiente.
+  7. **Merge y push** de `fix/s237c-lector-y-pestanas` (`main` = `1ef0d0fc`).
 
 - **Decidido por Victor en la 237 y la 237c** (en los chats de la 237 y la 237c, 2026-12-17; AskUserQuestion). Manda
   sobre `BUGS.md`. Detalle: `detail/S230-reglas-lww.md` §14.
@@ -2543,9 +2546,8 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
 - **De la 237d** (ver `detail/S230-reglas-lww.md` §15).
-  - **El OK de merge y push** de `fix/s237c-lector-y-pestanas` (punta de código `3ae33349`).
-  - **Para decidir, sin apuro:** tocar una tarjeta de la lista de logros abre el detalle y vibra, también con el
-    logro bloqueado (anterior). Sin vibración: una línea (`celebrate={false}` siempre).
+  - ~~**El OK de merge y push**~~ Victor: «Merge y push»; `main` = `1ef0d0fc`, CI verde (run 50164504306).
+  - ~~**La tarjeta de la lista de logros que vibra**~~ Victor, con el asesor: sin vibrar, en la rama siguiente (§7).
 
 - **De la 237c** (ver `detail/S230-reglas-lww.md` §14).
   - ~~**Cargar Duet D30** (`_scratch/S237c-duet/D30/`)~~ De vuelta en la 237d (§15; `_scratch/S237c-duet/D30-vuelta/`).
