@@ -137,7 +137,7 @@ const unlocked = (id: string) => {
   return {...def, currentProgress: def.requirement, isUnlocked: true};
 };
 
-async function noticeThenView(r: R) {
+async function noticeThenView() {
   await act(async () => mockServices.notify([unlocked('verses_10')]));
   await drain();
   await act(async () => fireEvent.press(screen.getByText('Ver')));
@@ -151,7 +151,7 @@ describe('D28 — «Ver» del aviso de logro', () => {
     await act(async () => router.navigate('/verse/Juan/3'));
     await drain();
     expect(focusedTab(r)).toBe('verse/[book]/[chapter]');
-    await noticeThenView(r);
+    await noticeThenView();
     expect(rootStack(r)).toEqual(['(tabs)']);
     expect(focusedTab(r)).toBe('achievements');
     await act(async () => router.back());
@@ -164,7 +164,7 @@ describe('D28 — «Ver» del aviso de logro', () => {
     await drain();
     await act(async () => router.navigate('/search'));
     await drain();
-    await noticeThenView(r);
+    await noticeThenView();
     expect(rootStack(r)).toEqual(['(tabs)']);
     expect(focusedTab(r)).toBe('achievements');
   });
@@ -177,7 +177,7 @@ describe('D28 — «Ver» del aviso de logro', () => {
     await act(async () => router.push('/features/lectio'));
     await drain();
     expect(rootStack(r)).toEqual(['(tabs)', 'features/lectio']);
-    await noticeThenView(r);
+    await noticeThenView();
     expect(rootStack(r)).toEqual(['(tabs)']);
     expect(focusedTab(r)).toBe('achievements');
     await act(async () => router.back());
