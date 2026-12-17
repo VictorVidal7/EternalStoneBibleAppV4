@@ -5103,10 +5103,16 @@ const styles = StyleSheet.create({
   navButton: {
     flexDirection: 'row',
     alignItems: 'center',
+    // S236 — never wider than its side (`navSideWidth`): with the system
+    // font at 2.0 a one-line word grew past it and ran into the title.
+    maxWidth: '100%',
     paddingVertical: spacing['1.5'],
     paddingHorizontal: spacing.sm,
   },
   navButtonText: {
+    // S236 — gives way inside the button, so `adjustsFontSizeToFit` shrinks
+    // the word instead of the row overflowing the side.
+    flexShrink: 1,
     fontSize: fontSizes.sm,
     fontWeight: '600',
     letterSpacing: 0.2,

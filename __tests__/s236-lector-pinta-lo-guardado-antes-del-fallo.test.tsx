@@ -13,6 +13,7 @@
  * `mockFailOn` rejects.
  */
 import {act, fireEvent, render} from '@testing-library/react-native';
+import {StyleSheet} from 'react-native';
 
 type Row = {
   id: string;
@@ -466,7 +467,15 @@ describe('S236 — cabecera: «Anterior» y «Siguiente» en una línea, como el
         adjustsFontSizeToFit: true,
         minimumFontScale: 0.75,
       });
-      expect(r.getByRole('button', {name: word})).toBeTruthy();
+      // The AVD at font 2.0 (S236): without these the one-line word grew past
+      // its side and ran into the title; the word has to give way to shrink.
+      expect(StyleSheet.flatten(text.props.style)).toMatchObject({
+        flexShrink: 1,
+      });
+      const button = r.getByRole('button', {name: word});
+      expect(StyleSheet.flatten(button.props.style)).toMatchObject({
+        maxWidth: '100%',
+      });
       r.unmount();
     },
   );
