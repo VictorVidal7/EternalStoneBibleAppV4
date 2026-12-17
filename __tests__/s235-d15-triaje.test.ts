@@ -1011,7 +1011,6 @@ function respaldo(
 const ver = (titulo: string, o: unknown): void => {
   process.stdout.write(`\n[rev] ${titulo}\n${JSON.stringify(o, null, 1)}\n`);
 };
-type CollErr = Coll & {__kill: (e: Error) => void};
 
 /** El aparato tiene la vieja (T - 2 h); la nube, la copia +10 min que este
  *  aparato NO recibio; el oyente de notas FALLA (antes o durante la espera
@@ -1240,7 +1239,7 @@ describe('S235 triaje D15', () => {
       await reintentar(engine, 9);
       const final = foto(engine, uid, T, [VNOTE]);
       ver(`T15-b ${momento} lww=${lww}`, {res, alVolver, final});
-      const txt = (o: Record<string, string>) =>
+      const txt = (o: Record<string, string | null>) =>
         o[VNOTE]?.replace(': del respaldo', '').replace(': del otro', '');
       expect(res).not.toHaveProperty('cloudUnconfirmed');
       expect(txt(alVolver.local)).toBe(alVolverEsperado);
