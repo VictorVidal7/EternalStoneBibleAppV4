@@ -1,0 +1,254 @@
+/**
+ * R9-953 F1 (S236) — the verse note sheet on a short screen with the
+ * keyboard up.
+ *
+ * Measured on the emulator in session 235 (AVD-A, informe-A §4; AVD-C §3):
+ * at 767 dp of height (`wm size 1280x2300`, Gboard up) the overlay above the
+ * keyboard is 435 dp, under the sheet's `minHeight: 450`. The minimum beat
+ * the sheet's cap (92 % of the overlay), the sheet grew past the overlay at
+ * the top, and the title and the X sat under the status bar, where two taps
+ * on the X did nothing. Now the minimum gives way to the cap, and what the
+ * sheet gives up comes out of the note field, so the strip of the body that
+ * the field leaves (to drag to the passage and the chips, F2) is not eaten.
+ *
+ * Jest lays nothing out. The overlay gets its height by hand, through the
+ * KeyboardAvoidingView's own layout handler (as in
+ * noteEditorModalFieldCapKeyboard.test.tsx), and the test reads the sheet's
+ * and the field's height limits. From them it works out, with Yoga's rules
+ * (a minHeight beats a maxHeight; a long note fills both the sheet's cap
+ * and the field's), where the sheet starts and how tall the body is, using
+ * the parts MEASURED on the emulator (constants below).
+ *
+ * Lo REAL: the sheet and React Native's KeyboardAvoidingView. Lo sustituido:
+ * theme, language, version, router, haptics, icons, the share-image modal,
+ * the window size (set to the emulator's).
+ */
+import {Dimensions, KeyboardAvoidingView, StyleSheet} from 'react-native';
+import {act, fireEvent, render, screen} from '@testing-library/react-native';
+import type {ReactTestInstance} from 'react-test-renderer';
+import {NoteEditorModal} from '../src/components/reading/NoteEditorModal';
+import {translations} from '../src/i18n/translations';
+import {sheetOf} from './helpers/sheetHeight';
+
+const mockColors = new Proxy({}, {get: () => '#123456'});
+jest.mock('@hooks/useTheme', () => ({
+  useTheme: () => ({colors: mockColors}),
+}));
+jest.mock('@hooks/useLanguage', () => ({
+  useLanguage: () => ({
+    language: 'es',
+    t: require('../src/i18n/translations').translations.es,
+  }),
+}));
+jest.mock('@hooks/useBibleVersion', () => ({
+  useBibleVersion: () => ({
+    selectedVersion: {id: 'RVR1960', language: 'es', abbreviation: 'RVR1960'},
+  }),
+}));
+jest.mock('@lib/haptics', () => ({haptics: {tap: jest.fn()}}));
+jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));
+// R9-159: un solo router simulado, estable entre llamadas.
+const mockRouter = {push: jest.fn()};
+jest.mock('expo-router', () => ({useRouter: () => mockRouter}));
+jest.mock('../src/components/reading/NoteImageModal', () => ({
+  NoteImageModal: () => null,
+}));
+
+const t = translations.es;
+
+// MEASURED on the emulator (S235, Pixel 9 Pro, density 480; dp = px / 3).
+// The status bar: 0–156 px (informe-A §4, informe-D §1).
+const STATUS_BAR = 52;
+// The X's top edge under the sheet's top edge: 36 dp (informe-D, «Umbral»).
+const X_BELOW_SHEET_TOP = 36;
+// What the sheet holds outside its scrolling body (padding, header, gap,
+// «Guardar»), with no cap notice: 450 dp of sheet − 236 dp of body at
+// 767 dp with the keyboard up (informe-A §4, informe-C §3).
+const SHEET_FIXED = 450 - 236;
+// A strip of the body that the field does not cover, wide enough for a
+// thumb to drag the body to the passage and the chips (48 dp: the minimum
+// touch target of Material and of the app's own buttons).
+const THUMB = 48;
+
+const original = Dimensions.get('window');
+const setWindow = (width: number, height: number) =>
+  act(() => {
+    Dimensions.set({
+      window: {...original, width, height},
+      screen: {...original, width, height},
+    });
+  });
+afterEach(() =>
+  act(() => {
+    Dimensions.set({window: original, screen: original});
+  }),
+);
+
+const longNote = (len: number) => {
+  const line = 'Linea de una nota de prueba, ver Romanos 8:28 y Salmos 23:1.\n';
+  return line.repeat(Math.ceil(len / line.length)).slice(0, len);
+};
+
+const renderSheet = (value: string) =>
+  render(
+    <NoteEditorModal
+      visible
+      verseReference="Salmos 23:4"
+      verseText="Aunque ande en valle de sombra de muerte..."
+      value={value}
+      initialValue=""
+      onChangeText={jest.fn()}
+      onSave={jest.fn()}
+      onClose={jest.fn()}
+    />,
+  );
+
+const overlayView = (): ReactTestInstance => {
+  const kav = screen.UNSAFE_getByType(KeyboardAvoidingView);
+  return kav.find(n => typeof n.type === 'string');
+};
+
+/** The overlay gets `height` dp, through the KeyboardAvoidingView's handler. */
+const layOutOverlay = async (width: number, height: number) => {
+  await act(async () => {
+    fireEvent(overlayView(), 'layout', {
+      persist: () => {},
+      nativeEvent: {layout: {x: 0, y: 0, width, height}},
+    });
+  });
+};
+
+type Limits = {minHeight: number; maxHeight: number | string};
+const limitsOf = (n: ReactTestInstance) =>
+  StyleSheet.flatten(n.props.style) as Limits;
+
+/**
+ * Where the sheet and its body land with a long note (it fills the sheet's
+ * cap and the field's), as Yoga lays them out: a minHeight beats a
+ * maxHeight, and a percentage is of the overlay.
+ */
+const laidOut = (overlay: number) => {
+  const sheet = limitsOf(sheetOf(screen.getByText('Salmos 23:4')));
+  const field = limitsOf(screen.getByPlaceholderText(t.notes.placeholder));
+  const pct = /^(\d+(?:\.\d+)?)%$/.exec(String(sheet.maxHeight));
+  if (!pct) throw new Error(`the sheet's cap is ${sheet.maxHeight}`);
+  const sheetHeight = Math.max(
+    sheet.minHeight,
+    (overlay * Number(pct[1])) / 100,
+  );
+  const fieldHeight = Math.max(field.minHeight, field.maxHeight as number);
+  const body = sheetHeight - SHEET_FIXED;
+  return {
+    sheetTop: overlay - sheetHeight,
+    xTop: overlay - sheetHeight + X_BELOW_SHEET_TOP,
+    fieldMin: field.minHeight,
+    fieldMax: field.maxHeight as number,
+    sheetMin: sheet.minHeight,
+    strip: Math.round(body - fieldHeight),
+  };
+};
+
+describe('767 dp with the keyboard up (overlay 435 dp, measured)', () => {
+  it('the sheet fits the overlay: the title and the X are under the status bar, not behind it', async () => {
+    setWindow(427, 767);
+    renderSheet(longNote(100000));
+    await layOutOverlay(427, 767);
+    await layOutOverlay(427, 435);
+    const at = laidOut(435);
+    expect(at.sheetTop).toBeGreaterThanOrEqual(0);
+    expect(at.xTop).toBeGreaterThanOrEqual(STATUS_BAR);
+  });
+
+  it('and the field still leaves a thumb of the body to reach the passage and the chips (F2)', async () => {
+    setWindow(427, 767);
+    renderSheet(longNote(100000));
+    await layOutOverlay(427, 767);
+    await layOutOverlay(427, 435);
+    const at = laidOut(435);
+    expect(at.strip).toBeGreaterThanOrEqual(THUMB);
+    // The numbers chosen: a sheet of 400 dp (92 % of 435), a field of
+    // 110 dp (it gives up the 50 dp the sheet gave up), and the strip of
+    // 76 dp the emulator showed with the sheet at 450 (informe-C §3).
+    expect([at.sheetMin, at.fieldMin, at.fieldMax, at.strip]).toEqual([
+      400, 110, 110, 76,
+    ]);
+  });
+
+  it('the keyboard closes: the sheet and the field are as before (767 dp, overlay 767)', async () => {
+    setWindow(427, 767);
+    renderSheet(longNote(100000));
+    await layOutOverlay(427, 435);
+    await layOutOverlay(427, 767);
+    const at = laidOut(767);
+    expect([at.sheetMin, at.fieldMin, at.fieldMax]).toEqual([450, 160, 268]);
+  });
+});
+
+// The screens where F1 did not happen: nothing changes there.
+it.each([
+  // window (w × h), overlay with the keyboard, field limit before this fix
+  {w: 360, h: 800, overlay: 501, field: 175}, // informe-D, 360×800 dp
+  {w: 427, h: 952, overlay: 616, field: 216}, // informe-A/C, Pixel 9 Pro
+  {w: 360, h: 800, overlay: 800, field: 280}, // no keyboard
+  {w: 427, h: 952, overlay: 952, field: 333}, // no keyboard
+])(
+  '$w×$h dp, overlay $overlay dp: the sheet and the field are as before',
+  async ({w, h, overlay, field}) => {
+    setWindow(w, h);
+    renderSheet(longNote(100000));
+    await layOutOverlay(w, h);
+    await layOutOverlay(w, overlay);
+    const at = laidOut(overlay);
+    expect([at.sheetMin, at.fieldMin, at.fieldMax]).toEqual([450, 160, field]);
+    expect(at.xTop).toBeGreaterThanOrEqual(STATUS_BAR);
+  },
+);
+
+it('817 dp with the keyboard up (overlay 485 dp, measured): the sheet gives up 4 dp to fit its cap, the field the same 4, and the strip is as before', async () => {
+  // informe-A §4 (`wm size 1280x2450`): the sheet was 450 dp, over its cap
+  // of 446 (92 % of 485), with the X still clear of the status bar.
+  setWindow(427, 817);
+  renderSheet(longNote(100000));
+  await layOutOverlay(427, 817);
+  await layOutOverlay(427, 485);
+  const at = laidOut(485);
+  expect([at.sheetMin, at.fieldMin, at.fieldMax]).toEqual([446, 156, 166]);
+  // Before: 450 − 214 − 170 (35 % of 485) = 66 dp.
+  expect(at.strip).toBe(66);
+  expect(at.xTop).toBeGreaterThanOrEqual(STATUS_BAR);
+});
+
+it('before the first layout the sheet keeps its minimum of 450 dp', () => {
+  setWindow(427, 767);
+  renderSheet('');
+  const at = laidOut(767);
+  expect([at.sheetMin, at.fieldMin, at.fieldMax]).toEqual([450, 160, 268]);
+});
+
+it('a very short overlay: the sheet still fits, and the field stops at its floor', async () => {
+  setWindow(427, 767);
+  renderSheet(longNote(100000));
+  // 300 dp: a short phone with a tall keyboard, or a landscape one.
+  await layOutOverlay(427, 300);
+  const at = laidOut(300);
+  expect(at.sheetTop).toBeGreaterThanOrEqual(0);
+  expect(at.sheetMin).toBe(276); // 92 % of 300
+  expect([at.fieldMin, at.fieldMax]).toEqual([96, 96]);
+});
+
+it('for every overlay from 200 to 1000 dp the sheet fits and the field never grows', async () => {
+  setWindow(427, 1000);
+  renderSheet(longNote(100000));
+  let lastField = 0;
+  for (let overlay = 200; overlay <= 1000; overlay += 7) {
+    await layOutOverlay(427, overlay);
+    const at = laidOut(overlay);
+    expect(at.sheetTop).toBeGreaterThanOrEqual(0);
+    // The minimum never beats the cap, not even by a fraction of a dp.
+    expect(at.sheetMin).toBeLessThanOrEqual((overlay * 92) / 100);
+    expect(at.fieldMin).toBeLessThanOrEqual(at.fieldMax);
+    // A taller overlay never makes the field shorter.
+    expect(at.fieldMax).toBeGreaterThanOrEqual(lastField);
+    lastField = at.fieldMax;
+  }
+});

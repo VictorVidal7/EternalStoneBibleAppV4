@@ -158,6 +158,9 @@ it('a very short overlay never takes the field under its minimum height', async 
 // cap with a note of 100 000 characters and the keyboard up. The body does
 // not depend on the field there (the sheet is at its cap, or at its
 // minHeight on the short screen), so it stays the same with this fix.
+// (D18, S236: on the short screen the sheet now fits the overlay and is
+// 400 dp, so the body is 186 dp and the field 110: see
+// noteEditorModalShortScreenKeyboard.test.tsx.)
 describe('the screens measured on the emulator (S235, AVD-A)', () => {
   const setWindowHeight = (height: number) =>
     act(() => {
