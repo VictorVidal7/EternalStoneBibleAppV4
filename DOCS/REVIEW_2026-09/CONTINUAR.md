@@ -615,6 +615,15 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     **Nada publicado.** **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0». **Sigue:** Duet D30 (lector
     adversario de la rama, `_scratch/S237c-duet/D30/`) y la 237d (`_scratch/S237d-PROMPT.md`); lo de Victor (§8, 237c); el OK de merge; la sesión de sync
     (`R9-957`, `R9-958`), la 238, con Fable desde el lunes 2026-12-21.
+49. **La 237d: Duet D30 de vuelta, el AVD corto y lo que D30 encontró** En la misma rama (punta de código `3ae33349`;
+    sin mergear; detalle en `detail/S230-reglas-lww.md` §15; 2026-12-17): principal Opus 5.5 `high`, asesor Fable
+    cuatro veces, agentes Opus (un carril de AVD en dos fases, un autor, un revisor). D30: 5 hallazgos bajos; D30-1
+    (la relectura que falla despinta, de la rama) `cbe10940`, D30-2 (anterior) `796f9ab8`, D30-5 (doble vibración)
+    `5f1c8e55`; revisor: «acepto», guardas `3ae33349`. AVD: «Ver», las ventanas del reproductor y 2 logros a 2,0,
+    VISTOS; el pintado de 49 versículos no es de la rama (A/B/A con la máquina quieta). Victor: «Awards», «y N más»,
+    toasts con inset (rama siguiente), ✕ sí, A5 como E. `validate` (por partes): verde, 802 suites, 10 018; reglas 268. **Nada
+    publicado.** **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0». **Sigue:** el OK de merge; la rama
+    siguiente de aspecto; la 238 (sync, con Fable desde el lunes 2026-12-21).
 
 Lo de abajo es el registro de antes.
 
@@ -2533,11 +2542,14 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
+- **De la 237d** (ver `detail/S230-reglas-lww.md` §15).
+  - **El OK de merge y push** de `fix/s237c-lector-y-pestanas` (punta de código `3ae33349`).
+  - **Para decidir, sin apuro:** tocar una tarjeta de la lista de logros abre el detalle y vibra, también con el
+    logro bloqueado (anterior). Sin vibración: una línea (`celebrate={false}` siempre).
+
 - **De la 237c** (ver `detail/S230-reglas-lww.md` §14).
-  - **Cargar Duet D30** (`_scratch/S237c-duet/D30/`): pegar `TAREA-D30.md` y adjuntar en el mismo envío
-    `INSTRUCCIONES-D30.md`, `revision-lector.md`, `revision-logros.md`, `revision-D27.md`, `informe-avd.md` y los
-    `.part` del bundle.
-  - **El OK de merge y push** de `fix/s237c-lector-y-pestanas`, después de D30.
+  - ~~**Cargar Duet D30** (`_scratch/S237c-duet/D30/`)~~ De vuelta en la 237d (§15; `_scratch/S237c-duet/D30-vuelta/`).
+  - ~~**El OK de merge y push**~~ Pasa a la 237d.
   - ~~**Aspecto, para mirar**~~ Victor (237d, §7): «Awards» en la pestaña en inglés; «y N más»; los toasts con el
     inset, en la rama siguiente; sí a los dos cambios del ✕; A5, como pide E (D30-4, no). Lo que sigue es el texto de la 237c.
   - **Aspecto, para mirar (con captura en `_scratch/S237c-avd/`):** «Badges» abre «My Achievements», que adentro

@@ -403,5 +403,31 @@ Nuevos:
 - Lector, pintar muchos versículos (D25-2, VISTO en el AVD en debug y con el DNS cortado): 49 versículos, 62 s
   (~1,27 s cada uno, en serie); no se traba, el desplazamiento va a ~45 ms por cuadro mientras pinta. Anterior a la
   rama (DEDUCIDO leyendo el diff; sin medir `main`). A repetir en release (`detail/PENDIENTES-EN-VIVO.md`, 237c).
+  **Medido en la 237d** (rama contra `main`, misma sesión, máquina quieta): no es de la rama (VISTOS 237d).
 - Pruebas del lector (el revisor de D27): las llamadas a `mockRouter` y a los espías de `syncSpy` no se limpian entre
   pruebas en el arnés; hoy ninguna suite las verifica.
+
+## De la sesión 237d
+
+Del lector adversario de Duet (D30, `_scratch/S237c-duet/D30-vuelta/`) y del AVD corto (`_scratch/S237d-avd/`).
+Detalle: `detail/S230-reglas-lww.md` §15.
+
+- Lector, la PRIMERA lectura de la carga que falla dejaba la pintura del capítulo anterior (D30-2, CORRIDO; anterior
+  a la rama). **Resuelto en la 237d** (`796f9ab8`): sin lectura buena pinta un mapa vacío con lo guardado encima. El
+  capítulo queda sin colores hasta volver a entrar (no reintenta; el revisor, nit aceptado).
+- Logros, un aviso que entre entre el commit y el efecto que vacía `newAchievements` en `AchievementNotifications`
+  podría perderse (D30, LEÍDO; anterior).
+- Logros, tocar una tarjeta de la lista abre el detalle y vibra con `success`, también con el logro bloqueado (VISTO en
+  el AVD; anterior). Para Victor (§8, 237d): sin vibración es `celebrate={false}` siempre.
+- Logros, a letra 2,0 el aviso de 2 logros entra entero pero parte «desbloquead/os!» a media palabra y tapa la
+  cabecera (VISTO, `r3-dos-*.png`).
+- Logros, «Primer Capítulo» se desbloquea sin aviso (VISTO; es H7, no elegido en la 237c).
+- Reproductor, al cerrar las voces con «atrás» quedan lo contraído y lo expandido encimados (VISTO en la rama,
+  `r2-voces-3/4.png`; con el temporizador y la cola no pasa). DEDUCIDO anterior: `03f55623` solo suma un contador
+  fuera del árbol; el intento en `main` (`q6-main-voces`) no llegó a abrir las voces.
+- Lector, pintar 49 versículos (D25-2): con la máquina quieta, rama `3ae33349` 39,5 y 46,2 s; `main` 47,2, 47,7 y
+  45,3 s; un versículo solo, ~0,1 s en las dos. No es de la rama; tampoco del DNS (rama con DNS cortado 54,6 s, con
+  normal 52,1 s, medidas con jest corriendo). La primera medida de `main` (~33 s) salió con otra carga de la
+  máquina: la diferencia rama/`main` de la fase 2 no se repitió. Sigue en release (PENDIENTES 237d).
+- Pruebas: `store()` del arnés del resaltado junta versículos de capítulos distintos por número (D30 y el revisor
+  filtraron a mano); el arnés no simula una lectura que espera y rechaza ni un borrado que no cuenta el lector.

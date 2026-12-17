@@ -1252,11 +1252,21 @@ H2) y `S236-h2/` (H2, no corrido). Lo de notas, SIN cuenta y con el DNS cortado,
 
 Lo medido, en `_scratch/S237c-avd/informe.md` y `detail/S230-reglas-lww.md` §14. Sin medir:
 
-- **«Ver» de UN logro abre su detalle** (`28d9faca`): desde el lector, Buscar y Lectio; «atrás» con el detalle
-  abierto lo cierra; volver a la pestaña no lo reabre.
-- **Las ventanas del reproductor retienen el aviso** (`03f55623`): con el temporizador de sueño, la cola o las voces
-  abiertos a los 5 s, no sale; al cerrarlas, sale (antes quedaba detrás del velo, VISTO).
-- **El aviso de logros a letra 2,0 con 2 nombres** (con 3 se corta: VISTOS 237c).
+- ~~**«Ver» de UN logro abre su detalle** (`28d9faca`): desde el lector, Buscar y Lectio; «atrás» con el detalle
+  abierto lo cierra; volver a la pestaña no lo reabre.~~ VISTO en la 237d.
+- ~~**Las ventanas del reproductor retienen el aviso** (`03f55623`): con el temporizador de sueño, la cola o las voces
+  abiertos a los 5 s, no sale; al cerrarlas, sale (antes quedaba detrás del velo, VISTO).~~ VISTO en la 237d (las tres).
+- ~~**El aviso de logros a letra 2,0 con 2 nombres**~~ VISTO en la 237d: entra entero.
 - **El pintado de ~50 versículos en release** (VISTOS 237c: 62 s en debug con el DNS cortado; ¿cuánto es la red y
   cuánto la cadena en serie?), y contra un APK anterior a `28105c19` para comparar.
 - **Las pestañas en otra marca** (fuente distinta de Roboto; Duet D29: ±5-10 % de ancho) a letra 1,3 y 2,0.
+
+## De la sesión 237d (para el aparato)
+
+Lo medido, en `_scratch/S237d-avd/informe.md` (fases 1 y 2) y las corridas `q1`-`q7` del principal
+(`notas` en §15 de `detail/S230-reglas-lww.md`). Sin medir:
+
+- **El pintado de ~50 versículos en release.** En debug, rama y `main` dan lo mismo (40-48 s, VISTOS 237d); falta
+  saber cuánto es debug.
+- **La rama siguiente (aspecto)** a letra 2,0: «Awards», «y N más» con 3 logros y los toasts con el inset (§7, 237d).
+- **Las voces y el mini reproductor encimado** en `main` (VISTOS 237d; sin abrir las voces en `main`).

@@ -899,3 +899,59 @@ P1 + P2 = 2 (`R9-126`, `R9-136`); «sin etiqueta: 0».
 - Para Victor (§8, 237c): «Badges» y la pantalla «Badges and Titles»; el aviso de 3 nombres a letra 2,0; A5; los
   toasts bajo la barra de estado; los dos cambios visibles del diálogo del ✕.
 - La sesión de sync (`R9-957`, `R9-958`): la 238, con Fable desde el lunes 2026-12-21.
+
+## 15. Sesión 237d: Duet D30 de vuelta, el AVD corto y lo que D30 encontró
+
+Fecha: 2026-12-17. Rama `fix/s237c-lector-y-pestanas`, punta de código `3ae33349` (Duet leyó `03f55623`: lo de
+después lo cubren el autor y el revisor independiente de esta sesión). Nada se desplegó ni se pusheó. Principal Opus
+5.5 `high`; el asesor Fable cuatro veces (el plan, «Badges» a pedido de Victor, el triaje de D30, la fase 2); agentes
+Opus (un carril de AVD en dos fases, un autor, un revisor). Sin cambios de `src/lib/sync/`, de servicios ni de
+reglas. Evidencia: `_scratch/S237c-duet/D30-vuelta/`, `_scratch/S237d-*`.
+
+**D30** (lector adversario de la rama; 5 hallazgos, ninguno alto ni medio).
+
+| #   | Qué                                                                             | Origen   | Qué se hizo                                                      |
+| --- | ------------------------------------------------------------------------------- | -------- | ---------------------------------------------------------------- |
+| 1   | La relectura que falla despinta lo recién guardado (R8 por el camino del fallo) | la rama  | `cbe10940`: un rastro por capítulo y versículo junto al contador |
+| 2   | La primera lectura que falla deja la pintura del capítulo anterior              | anterior | `796f9ab8`: mapa vacío con el rastro encima; VISTOS 237d         |
+| 3   | «Badges» choca con «Badges and Titles»                                          | la rama  | Victor, con el asesor: «Awards», en la rama siguiente            |
+| 4   | El aviso retenido con el lector en otra pestaña                                 | la rama  | Victor: como pide E (no se cambia)                               |
+| 5   | «Ver» de un logro vibra dos veces                                               | la rama  | `5f1c8e55`: `celebrate={false}` cuando lo abre «Ver»             |
+
+- El parche de pruebas de D30 entró con `git am` (`2f8f4080`), las dos en rojo antes.
+- **El autor** (Opus): el contador sube en un solo sitio (`counted`), por el que pasan aplicar, el ✕ sin diálogo y
+  «Eliminar» (`R9-960`); ahí deja el rastro (`highlightTrailRef`, el último color guardado o `null`). Una escritura
+  que rechaza cuenta pero no deja rastro; el rastro se vacía al empezar cada carga. 9 mutantes, 8 caen (el que
+  sobrevive, no vaciar el rastro, es solo memoria).
+- **El revisor independiente** (Opus, solo con el diff y D30): «acepto», sin cambios de código. Seis mutantes del
+  rastro pasaban todas las suites: cuatro guardas nuevas (`3ae33349`, solo `__tests__/`). Con una sonda, las 137
+  cargas sin fallo de 21 suites pintan igual que antes.
+
+**El AVD** (debug, Metro del principal, `Pixel_9_Pro` `-read-only`, sin cuenta; testigo del bundle en cada corrida).
+
+- «Ver» de UN logro abre su detalle desde el lector, Buscar y Lectio; «atrás» lo cierra; volver a la pestaña no lo
+  reabre; con varios, la pestaña. Sobre `03f55623` vibraba dos veces (D30-5, VISTO); sobre `3ae33349`, una (`q7`).
+- Temporizador de sueño, cola y voces: con la ventana abierta, ni aviso detrás del velo ni vibración; al cerrarla, UN
+  aviso con UNA vibración (0,9-2,1 s).
+- 2 logros a letra 2,0 (perfil limpio + Juan 3): entra entero; parte «desbloquead/os!» y tapa la cabecera.
+- El pintado de 49 versículos: con la máquina cargada (jest del autor y del revisor), rama 52,1 s (DNS normal) y
+  54,6 s (cortado), `main` ~33 s. Repetido A/B/A con la máquina quieta: rama 39,5 y 46,2 s, `main` 47,2, 47,7 y
+  45,3 s; un versículo, ~0,1 s en las dos. **No es de la rama ni del DNS** (corrige el DEDUCIDO de §14 con una
+  medida); el tiempo es de la cadena en serie en debug. Falta release.
+
+**Decidido.**
+
+- **Por Victor (2026-12-17):** «Awards» en la pestaña en inglés (con el asesor); «cuenta + 2 nombres + y N más»;
+  los toasts con el inset, en la rama siguiente; sí a los dos cambios del diálogo del ✕; A5 como pide E.
+- **Por el principal, con el asesor (técnico y reversible):** D30-1, 2 y 5 en esta rama; lo de aspecto, en una rama
+  siguiente chica; el pintado, A/B/A antes de bisecar.
+
+**Corridas.** Autor: 193 suites, 1 947 pruebas; revisor: 21 suites, 136. Cierre sobre `3ae33349`, sin Metro ni
+worktrees: `tsc`, lint y `format:check` limpios; jest entero con `--maxWorkers=4`, verde, 802 suites y 10 018 pruebas
+(`_scratch/S237d-validate.log`); `npm run test:rules` 268/268.
+
+**Estado.** Sin números nuevos. P1 + P2 = 2 (`R9-126`, `R9-136`); «sin etiqueta: 0».
+
+**Lo que queda.** El OK de Victor para el merge y el push. La rama siguiente (aspecto: «Awards», «y N más», los
+toasts con el inset). El pintado en release. La sesión de sync (`R9-957`, `R9-958`): la 238, con Fable desde el
+lunes 2026-12-21.
