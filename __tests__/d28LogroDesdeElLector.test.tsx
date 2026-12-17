@@ -50,6 +50,8 @@ const focusReader = () =>
 // The reading preferences sheet, stubbed: its props, to see it open and to
 // close it.
 const mockPrefs: {props: any} = {props: null};
+// The note sheet, stubbed the same way (D28-14).
+const mockNoteSheet: {props: any} = {props: null};
 const mockNoop = jest.fn();
 const mockVersion = {id: 'RVR1960', language: 'es', name: 'RVR1960'};
 const mockStable: any = {
@@ -281,7 +283,10 @@ jest.mock('@components/reading/ImageShareModal', () => ({
 jest.mock('@components/reading/NoteEditorModal', () => ({
   __esModule: true,
   default: () => null,
-  NoteEditorModal: () => null,
+  NoteEditorModal: (p: any) => {
+    mockNoteSheet.props = p;
+    return null;
+  },
 }));
 jest.mock('@components/reading/ReaderPreferencesSheet', () => ({
   ...jest.requireActual('@components/reading/ReaderPreferencesSheet'),
@@ -516,4 +521,36 @@ it('D28-13 (revisor, f22c3d29): el aviso de LIBRO COMPLETO que llega con el lect
     mockStable.progress = prevProgress;
     mockStable.services.achievementService.syncBookCompletion = prevSync;
   }
+});
+
+it('D28-14 (revisor): con la hoja de NOTA abierta (el caso de D28) a los 5 s NO avisa; lo avisa al cerrarla', async () => {
+  const r = render(tree());
+  await flush();
+  await advance(1000);
+  // Tocar el versículo 2 lo selecciona; «Nota» de la barra abre la hoja.
+  await act(async () => {
+    fireEvent.press(
+      screen.getByLabelText(
+        translations.es.verse.verseA11yLabel
+          .replace('{{n}}', '2')
+          .replace('{{text}}', 'rvr 2'),
+      ),
+    );
+  });
+  await act(async () => {
+    fireEvent.press(screen.getByText(translations.es.notes.note));
+  });
+  await flush();
+  expect(mockNoteSheet.props.visible).toBe(true);
+  await advance(5000);
+  expect(mockTrack).toHaveBeenCalledTimes(1);
+  expect(mockNotify).not.toHaveBeenCalled();
+  expect(screen.queryByText(NOTICE)).toBeNull();
+
+  await act(async () => mockNoteSheet.props.onClose());
+  await flush();
+  expect(mockNoteSheet.props.visible).toBe(false);
+  expect(notifiedIds()).toEqual(['verses_10']);
+  expect(screen.getByText(NOTICE)).toBeTruthy();
+  r.unmount();
 });
