@@ -21686,12 +21686,15 @@ set-chain3-enabled true` y después `set-package-networking-enabled false <paque
     - **MEDIDO en debug** (`_scratch/S236-avd-954/d19/informe-d19.md`): con el lector arriba de Inicio, 0 commits por
       cuadro (base del mismo día 58-59/s) y el hilo principal en 4-5 % (base 21 %); con Inicio a la vista, el brillo
       anima (36-38 commits/s) y vuelve al volver a Inicio; con el lector arriba, 0 % de píxeles que cambian. Con la
-      salvedad de `R9-954`: ese JS traía también F1.
+      salvedad de `R9-954`: ese JS (`076abb2d`) traía también F1. El release (abajo) es D19 solo, sin F1.
     - **MEDIDO en release** (el mismo informe de release, §6; cherry-pick de solo `e3f18b27` sobre `7d80555a`, el
       nombre `useScreenFocused` hallado en el bundle de Hermes): con el lector arriba de Inicio, 0 commits en 30 s
       (antes 1 791) y el hilo principal en 2,2 % de media, el nivel del control sin Inicio (2,4 %); dos idas y
       vueltas Inicio ↔ lector, 0 y 3-4 %. Con Inicio a la vista el brillo sigue. Sin explicar: con Inicio a la vista
       bajó de 60 a 45-54 commits/s (VISTOS 236).
+    - **Después de lo medido**, D22 (`d3ed4f53`) tocó el mismo `ShimmerEffect.tsx` (el barrido, no el brillo): lo
+      cubre solo jest. Una medida de 10 s sobre `main` (lector arriba de Inicio: 0 commits por cuadro) queda en
+      `detail/PENDIENTES-EN-VIVO.md` (236).
     - **El barrido de `ShimmerEffect`** (inventario C; defecto latente, hoy apagado en las 7 tarjetas de Inicio):
       con `enabled` de `true` a `false`, el bucle seguía en el valor compartido. **✅ ARREGLADO en la sesión 236**
       (Duet D22, de autor: `d3ed4f53`; el patrón del brillo): apagado, `cancelAnimation` y el valor en reposo;

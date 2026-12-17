@@ -1207,6 +1207,9 @@ La evidencia de la 236: `_scratch/S236-avd-F1/` (F1, la base del mismo día y el
 `S236-avd-chequeo/` (la cabecera, el aviso de lectio y el ensayo del corte por uid), `S236-avd-D23/` (el salto de la hoja al reabrir, con D23), `S236-prep-h2/` (el guion de
 H2) y `S236-h2/` (H2, no corrido). Lo de notas, SIN cuenta y con el DNS cortado, como en la 233.
 
+- **`R9-959` sobre `main` después del merge** (10 s, debug o release): con el lector arriba de Inicio, 0 commits de
+  Fabric por cuadro. Lo medido en la 236 fue `076abb2d` (debug) y `7d80555a` + D19 (release); D22 tocó después
+  `ShimmerEffect.tsx` (el barrido) y solo lo cubre jest.
 - **`R9-949`, el residuo H2 (Fable H2: sin red y el SDK sin notarlo), con la cuenta Google del AVD, de Victor**
   (Victor: «sí, H2 con el corte por app»; en la 236, «Dejarlo para otra sesión»). En `Pixel_9_Pro_Prueba`: desinstalar
   la app de Play, instalar el APK debug, entrar con la cuenta (con el sí de Victor en esa sesión), y el guion
