@@ -70,6 +70,15 @@ export function formatCapCount(n: number, language: string): string {
 }
 
 /**
+ * S236 — how long a cap notice stays on screen. Those notices (5 lines in
+ * Spanish, with the number to shorten to at the end) stayed 3 s in the AVD:
+ * too short to read (~25 words). As long as the other multi-line notices
+ * (6 s, 4 lines). Here and not in the route file (`app/features/lectio.tsx`),
+ * where a non-component export breaks Fast Refresh (D24-E).
+ */
+export const CAP_NOTICE_MS = 7000;
+
+/**
  * Fills `{{count}}`, `{{max}}` and `{{room}}` in a notice from
  * `translations.ts` (the app's `.replace('{{…}}', …)` convention), with the
  * counts formatted.

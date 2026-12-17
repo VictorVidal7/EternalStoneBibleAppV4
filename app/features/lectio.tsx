@@ -49,6 +49,7 @@ import {millisToIso} from '@lib/sync/timeUtils';
 import {nextUserStamp} from '@lib/sync/userStamp';
 import {verseNoteId} from '@lib/notes/verseNoteKey';
 import {
+  CAP_NOTICE_MS,
   NOTE_MAX_CHARS,
   capNotice,
   noteFitsCap,
@@ -880,11 +881,6 @@ export default function LectioScreen() {
     </>
   );
 }
-
-// S236 — the cap notices (5 lines in Spanish, with the number to shorten to
-// at the end) stayed 3 s on screen in the AVD: too short to read (~25
-// words). As long as the other multi-line notices (6 s, 4 lines).
-export const CAP_NOTICE_MS = 7000;
 
 const styles = StyleSheet.create({
   container: {flex: 1},

@@ -9,7 +9,7 @@
  * Same harness as lectioPrayerSaveErrorR9627.test.tsx.
  */
 import {render, fireEvent, waitFor} from '@testing-library/react-native';
-import LectioScreen, {CAP_NOTICE_MS} from '../app/features/lectio';
+import LectioScreen from '../app/features/lectio';
 import {translations} from '../src/i18n/translations';
 
 // Same Pressable swap as guidedDevotionNav.test.tsx.
@@ -145,7 +145,11 @@ jest.mock('@lib/utils/logger', () => ({
   logger: {error: jest.fn(), info: jest.fn(), warn: jest.fn()},
 }));
 
-import {NOTE_MAX_CHARS, capNotice} from '../src/lib/limits/syncedFieldCaps';
+import {
+  CAP_NOTICE_MS,
+  NOTE_MAX_CHARS,
+  capNotice,
+} from '../src/lib/limits/syncedFieldCaps';
 import {
   buildLectioPrayerBlock,
   composeNoteWithPrayer,
