@@ -12,6 +12,9 @@
  *    terminó durante ella, la relectura rechaza: hoy no se pinta nada y queda
  *    la pintura de Juan 4 sobre Juan 3 (antes de 0a2be7fe se pintaba la
  *    lectura buena). Pasa sobre 860e0c28; falla sobre 0a2be7fe.
+ *    D30-1 (S237d): también mira 3:2, el versículo que la escritura pintó
+ *    (la lectura buena es anterior a ella; sin la superposición del rastro,
+ *    queda «nada»).
  */
 import {
   deferred,
@@ -110,6 +113,9 @@ describe('Revisor S237c — la relectura de la carga (R8)', () => {
     load.resolve();
     await settle();
     expect(paintOf(r, 3, 1)).toBe('verde');
+    // D30-1 (S237d): y 3:2, guardado verde durante la 1.ª lectura, no se
+    // despinta (la lectura buena es anterior a su escritura).
+    expect(paintOf(r, 3, 2)).toBe('verde');
     expect(paintOf(r, 3, 3)).toBe('nada');
     r.unmount();
   });

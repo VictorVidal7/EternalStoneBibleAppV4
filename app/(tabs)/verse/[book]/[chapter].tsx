@@ -367,6 +367,16 @@ export default function VerseReadingScreen() {
   // have settled, saved or not. The chapter's load compares it before and
   // after its read (see the load effect).
   const highlightWritesRef = useRef(new Map<string, number>());
+  // D30-1 (S237d) — what those writes SAVED, by chapter and verse: the count
+  // the write brought its chapter to (`write`) and the colour it left on the
+  // verse (null: none). Set in the same step that bumps the count; a write
+  // that rejects bumps it and leaves nothing here. Only the last write of
+  // each verse, and emptied when a load begins (no load needs a write
+  // counted before it began): it is never more than the verses written
+  // since the last load. See the load effect.
+  const highlightTrailRef = useRef(
+    new Map<string, Map<number, {write: number; color: string | null}>>(),
+  );
   const bookTheme = getBookTheme(bookInfo?.name || '');
   // Display name follows the READING VERSION's language (RVR1960 → "Juan",
   // WEB/KJV → "John"), not the app UI language, so the reader title, the share
@@ -1909,13 +1919,24 @@ export default function VerseReadingScreen() {
   // verse (revisor de la S237c, T1): only HIGHLIGHT_LOAD_READS_GUARD. A read
   // again that fails paints the last read that did not (T2): painting
   // nothing left the paint of the chapter before.
+  // D30-1 (S237d) — but that read is older than the write that made the
+  // load read again: painted as it is, it took that write's paint off (or
+  // put a removed highlight back), R8 by the way of the failure. So what is
+  // painted is the read with what the chapter's writes counted after it was
+  // sent SAVED laid on top (`highlightTrailRef`), verse by verse; a write
+  // that did not save is not. A read made after every write it saw has
+  // none to lay.
   useEffect(() => {
     let active = true;
     const chapterKey = `${canonicalBook}:${chapterNum}`;
     const writes = () => highlightWritesRef.current.get(chapterKey) ?? 0;
     (async () => {
       if (!highlightService) return;
+      // D30-1 — every write the trail holds was counted before this load:
+      // none is needed (the read below is sent after them).
+      highlightTrailRef.current.clear();
       let lastRead: Highlight[] | null = null;
+      let lastReadWrites = 0;
       for (let read = 1; ; read++) {
         const writesBefore = writes();
         try {
@@ -1923,6 +1944,7 @@ export default function VerseReadingScreen() {
             canonicalBook,
             chapterNum,
           );
+          lastReadWrites = writesBefore;
           if (!active) return;
           if (writes() !== writesBefore && read < HIGHLIGHT_LOAD_READS_GUARD) {
             continue;
@@ -1935,6 +1957,11 @@ export default function VerseReadingScreen() {
         }
         const map = new Map<number, string>();
         lastRead.forEach(h => map.set(h.verse, h.color));
+        highlightTrailRef.current.get(chapterKey)?.forEach((saved, num) => {
+          if (saved.write <= lastReadWrites) return;
+          if (saved.color === null) map.delete(num);
+          else map.set(num, saved.color);
+        });
         setVerseHighlights(map);
         return;
       }
@@ -2718,11 +2745,37 @@ export default function VerseReadingScreen() {
     // R8 (S237c) — every write counts for the chapter's load once it settles
     // (before its paint), saved or not: a write that rejects may have
     // changed the row (its queue or its read back failed after the SQL).
-    const counted = <T,>(write: Promise<T>) =>
-      write.finally(() => {
+    // D30-1 (S237d) — and, in the same step, a write that saved leaves the
+    // colour it left on verse `num` (`saved`) in the chapter's trail: what
+    // the load lays on a read older than it (see the load effect). This is
+    // the one place the count goes up (apply, remove, the ✕ and its
+    // confirm all come here).
+    const counted = <T,>(
+      num: number,
+      write: Promise<T>,
+      saved: (result: T) => string | null,
+    ) => {
+      const bump = () => {
         const writes = highlightWritesRef.current;
-        writes.set(chapterKey, (writes.get(chapterKey) ?? 0) + 1);
-      });
+        const count = (writes.get(chapterKey) ?? 0) + 1;
+        writes.set(chapterKey, count);
+        return count;
+      };
+      return write.then(
+        result => {
+          const count = bump();
+          const trails = highlightTrailRef.current;
+          const trail = trails.get(chapterKey) ?? new Map();
+          trail.set(num, {write: count, color: saved(result)});
+          trails.set(chapterKey, trail);
+          return result;
+        },
+        (err: unknown) => {
+          bump();
+          throw err;
+        },
+      );
+    };
     const engine = getSyncEngine();
     try {
       for (const num of nums) {
@@ -2736,6 +2789,7 @@ export default function VerseReadingScreen() {
           // other devices. R9-866 (round 2) — and queues it in the verse's
           // step: a colour tapped just before is queued first.
           await counted(
+            num,
             highlightService.clearHighlight(
               verseId,
               existing =>
@@ -2746,6 +2800,7 @@ export default function VerseReadingScreen() {
                 ),
               holds?.get(num),
             ),
+            () => null,
           );
           paintVerse(num, null);
         } else {
@@ -2762,6 +2817,7 @@ export default function VerseReadingScreen() {
           // R9-866 (round 2) — queued inside the verse's step, so a delete
           // tapped right after is queued after it.
           const stored = await counted(
+            num,
             highlightService.setHighlightColor(
               verseId,
               canonicalBook,
@@ -2775,6 +2831,7 @@ export default function VerseReadingScreen() {
                   buildHighlightRemotePayload(row),
                 ),
             ),
+            saved => (saved ? saved.color : null),
           );
           // R9-884 — paint what was saved, not the tap: the row handed back
           // can be a newer copy of another device (its colour), and with no
