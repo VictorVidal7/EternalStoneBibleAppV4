@@ -592,10 +592,13 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     Segunda vuelta de Duet, antes del cierre: D23 (`f9f807a8`, `c73eeade`, `22c33407`; el salto de la hoja al
     reabrir, mejorado y no eliminado: VISTOS 236) y D24 (lector adversario de la segunda tanda: una regresión más del
     resaltado, D24-A, y B, anterior; arreglados en `28105c19`, pruebas `8a9118f9`; `CAP_NOTICE_MS` a
-    `syncedFieldCaps`, `1015e690`). HEAD de la rama: `1015e690`.
-    **Sigue:** Victor ve la cabecera y el aviso de lectio y da (o no) el OK de merge (§8); la 237, la sesión de sync
-    (`R9-957`, `R9-958`, con Fable desde el lunes 2026-12-21); H2 y la cuenta del AVD, en la próxima sesión con el
-    AVD (`detail/PENDIENTES-EN-VIVO.md`, 236).
+    `syncedFieldCaps`, `1015e690`). En la 237, el revisor independiente de `28105c19`: «acepto con cambios»; R7
+    (P2, de D24-B: el ✕ borraba una selección hecha durante sus lecturas) arreglado en `637f461b`, pruebas
+    `66dc24d0`; R8 (P3, anterior) a VISTOS 236 para decisión. `validate` sobre `637f461b`: verde, 790 suites,
+    9 957. La cabecera y el aviso de lectio: sí (Victor, con el asesor). Último commit de código: `637f461b`.
+    **Sigue:** Duet D25 (lector adversario de `c5d1ed1b..637f461b`) y D26 (lector de los docs de la 236), y después
+    el OK de merge (§8); la sesión de sync (`R9-957`, `R9-958`, con Fable desde el lunes 2026-12-21); H2 y la
+    cuenta del AVD, en la próxima sesión con el AVD (`detail/PENDIENTES-EN-VIVO.md`, 236).
 
 Lo de abajo es el registro de antes.
 
@@ -2492,23 +2495,20 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
 - **De la 236** (ver `detail/S230-reglas-lww.md` §13).
-  - **Ver dos cambios de aspecto antes del merge:** la cabecera del lector a letra 2,0 («Anterior» y «Siguiente»
-    en una línea, achicadas dentro de su lado; a 360 dp «Siguiente» queda al 0,60 de su tamaño a 2,0:
-    `_scratch/S236-avd-chequeo/cab-comparacion-f2.png`, de arriba abajo 427 antes, 427 ahora, 360 antes, 360
-    ahora) y el aviso de lectio (el texto sin «con ella tendría … y el máximo es …», 7 s:
-    `_scratch/S236-avd-F1-d18/lx-es-toast.png` y `lx-en2-toast.png`; el de 7 s, `_scratch/S236-avd-chequeo/`).
-  - **Antes del merge (bloquea; lo pidió el asesor):** un revisor independiente de la versión final de
-    `handleApplyHighlight` (`28105c19`, la tercera de la sesión: las dos anteriores trajeron una regresión que solo
-    vio un lector de afuera). Se lanzó al cierre de la 236 y la sesión se pausó antes de su informe (Victor:
-    «pausar y dejar lo pendiente para la próxima»): en la 237, leer su informe si su worktree sigue
-    (`.claude/worktrees/agent-a064f2bc81e86b760/DOCS/REVIEW_2026-09/_scratch/S236-rev-D24fix/`) o relanzarlo; si
-    agrega filas, `validate` una vez y actualizar las cifras.
+  - ~~**Ver dos cambios de aspecto antes del merge**~~ (la cabecera a letra 2,0 y el aviso de lectio): **sí a los
+    dos** en la 237 (Victor, con el asesor: la cabecera es mejor que el solape de antes y los ~13,6 dp a 320 dp de
+    D24-C son por cálculo; el aviso cortado a mitad de la instrucción era peor que perder el total y el máximo).
+    Capturas: `_scratch/S236-avd-chequeo/cab-comparacion-f2.png`, `_scratch/S236-avd-F1-d18/lx-es-toast.png`.
+  - ~~**Antes del merge: un revisor independiente de `handleApplyHighlight` (`28105c19`)**~~ Leído en la 237
+    (`_scratch/S236-rev-D24fix/revision.md`): «acepto con cambios»; R7 (P2) arreglado en `637f461b`, pruebas
+    `66dc24d0`; `validate` verde, 790 suites, 9 957.
+  - **Antes del merge (Victor: «Los dos»): Duet D25 y D26** (`_scratch/S237-duet/`, base `essb-base-637f461b`):
+    D25, lector adversario de `c5d1ed1b..637f461b` (D23, D24-A/B/E y el arreglo del revisor); D26, lector de los
+    docs de la 236. Cada una: pegar su `TAREA` y adjuntar en el mismo envío su `INSTRUCCIONES`, sus adjuntos y los
+    3 `.part` de `base/`.
+  - **Para decisión de Victor (P3, anterior a D24; VISTOS 236):** R8 del revisor, la carga del capítulo que
+    despinta una escritura reciente si su respuesta llega tarde. Arreglarlo toca el efecto de carga del lector.
   - **El OK de merge y push de `fix/s236-inicio-y-f1`.** Mergear no publica nada: las reglas siguen en el borrador.
-  - ~~D23 (el salto de la hoja al reabrir) y D24 (el segundo lector adversario): su resultado, antes del merge.~~
-    Llegaron y entraron (§4, ítem 47). Lo que dejan para Victor: con `flexShrink`, a 320 dp y letra 2,0
-    «Siguiente» queda en ~13,6 dp, menos que el tamaño normal (14), y desde una escala de ~1,2 a 360 dp se queda en
-    ~16,8 (D24-C, por cálculo). Va con la captura de la cabecera: si molesta, las alternativas son dos líneas, solo
-    la flecha o `maxFontSizeMultiplier`.
 
 - **De la 234** (ver `detail/S230-reglas-lww.md` §11).
   - ~~El OK de merge y push de `fix/s234-restore`~~: **Victor: «Merge y push»** (2026-12-16); `main` = `ab185e3e`,

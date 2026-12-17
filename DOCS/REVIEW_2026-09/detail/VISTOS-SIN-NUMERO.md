@@ -337,7 +337,18 @@ Nuevos:
   aunque está guardado (contradice el comentario «nada de eso se guardó»). La limpieza de la selección cambió en
   `28105c19` (D24-B: solo si sigue siendo la del toque); lo demás, sin re-mirar.
 - Lector, la cabecera a letra 2,0 (Duet D24-C, por cálculo): con `flexShrink`, a 320 dp «Siguiente» queda en
-  ~13,6 dp, menos que el tamaño normal (14); desde una escala de ~1,2 a 360 dp, ~16,8. A Victor con la captura.
+  ~13,6 dp, menos que el tamaño normal (14); desde una escala de ~1,2 a 360 dp, ~16,8. Victor, con el asesor (237):
+  se queda así (mejor que el solape de antes; `maxFontSizeMultiplier` sería un paso atrás en accesibilidad).
+- Lector, la carga del capítulo contra una escritura en vuelo (el revisor de `28105c19`, R8; P3, anterior a D24;
+  CORRIDO en jest, `it.failing` en `__tests__/s236-rev-d24-aplicar-resaltado.test.tsx`): si la lectura del capítulo
+  se hizo ANTES de una escritura y su respuesta llega a JS DESPUÉS del pintado (native puede reordenar, `R9-866`),
+  `setVerseHighlights(map)` entero despinta el versículo aunque la base lo tiene. Ventana: volver al capítulo justo
+  cuando termina una escritura. Arreglo posible (no hecho; toca el efecto de carga): un contador de escrituras del
+  capítulo que la carga compare, o leer dentro de los turnos. Para decisión de Victor.
+- Lector, dos aplicaciones de varios versículos en orden invertido (el mismo revisor, R2; P3, diseño de la cadena
+  del servicio, zona sync): A (verde, 3:1 y 3:2) espera en 3:1; B (amarillo, 3:2) escribe ya; A llega a 3:2 después
+  y queda verde. La pantalla no miente (pinta lo guardado), pero «el último toque gana» no se cumple entre
+  aplicaciones de varios versículos.
 - Celestial (Duet D24-D): redundancias inocuas en `ShimmerEffect` (como D20-E y el revisor de D22).
 - Pruebas de Inicio (Duet D21 y su revisor): ninguna de las seis suites, ni antes ni después del arnés compartido,
   ve dos mutantes (`cifras-blancas` en HeroStats; el `useFocusEffect` de Inicio con `[]`). El arnés exporta

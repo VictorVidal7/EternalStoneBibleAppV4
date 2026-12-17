@@ -19664,6 +19664,13 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
         con la guarda de capítulo, y la selección se limpia solo si el capítulo y la selección siguen siendo los del
         toque. Pruebas de D24: `8a9118f9` (autor `Claude <noreply@anthropic.com>`; 4 filas que fallaban). 6
         mutantes: 5 muertos y 1 redundante. Como D20-A, sin número: nunca llegó a `main`.
+      - **El revisor independiente de `28105c19`** (Opus, lanzado al cierre de la 236 y leído en la 237;
+        `_scratch/S236-rev-D24fix/revision.md`): «acepto con cambios». R7 (P2, de D24-B): el ✕ llama a
+        `handleApplyHighlight` después de sus lecturas con el cierre de su toque; `tapSelection` salía del ref, que ya
+        tenía una selección hecha durante esas lecturas, y el final la borraba. Arreglado en `637f461b` (la selección
+        del cierre, la misma de `nums`); pruebas `66dc24d0` (`__tests__/s236-rev-d24-aplicar-resaltado.test.tsx`:
+        R1-R6 pasan, R7 roja antes del arreglo, R8 `it.failing`). R8 y el orden de dos aplicaciones de varios
+        versículos: anteriores a D24, P3, VISTOS 236.
 
 - **`R9-885` (S212, autor d6b / subrayados, el ✕ que lee antes de entrar a la cadena — P3) — 🐛 el ✕ del lector lee
   filas en `handleRemoveHighlightRequest` (el aviso de nota o categoría) antes de llamar al servicio: un color tocado
