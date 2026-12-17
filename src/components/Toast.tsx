@@ -5,7 +5,7 @@
  * múltiples variantes y auto-dismiss.
  */
 
-import React, {useEffect, useRef} from 'react';
+import React, {createContext, useContext, useEffect, useRef} from 'react';
 import {
   View,
   Text,
@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
 import {BlurView} from 'expo-blur';
+import * as SafeArea from 'react-native-safe-area-context';
 import {
   spacing,
   borderRadius,
@@ -26,6 +27,12 @@ import {
 } from '../styles/designTokens';
 import {useTheme} from '../hooks/useTheme';
 import {contrastRatio} from '../lib/a11y/contrast';
+
+// The inset context, or an empty one where a test mock of the library leaves
+// it out (decided once, at load: the hook order never changes).
+const InsetsContext: React.Context<SafeArea.EdgeInsets | null> =
+  SafeArea.SafeAreaInsetsContext ??
+  createContext<SafeArea.EdgeInsets | null>(null);
 
 type ToastVariant = 'success' | 'error' | 'warning' | 'info' | 'default';
 type ToastPosition = 'top' | 'bottom';
@@ -86,6 +93,10 @@ export const Toast: React.FC<ToastProps> = ({
   numberOfLines = DEFAULT_MESSAGE_LINES,
 }) => {
   const {colors, isDark} = useTheme();
+  // S237e — the real top inset (the SafeAreaProvider expo-router mounts). Read
+  // from the context, not `useSafeAreaInsets()`, which throws without a
+  // provider (tests that mount the ToastProvider alone).
+  const safeTop = useContext(InsetsContext)?.top;
   const translateY = useRef(
     new Animated.Value(position === 'top' ? -100 : 100),
   ).current;
@@ -200,9 +211,14 @@ export const Toast: React.FC<ToastProps> = ({
   const variantColors = getVariantColors();
   const toastIcon = icon || ICONS[variant];
 
+  // S237e (Victor) — on Android the window is edge-to-edge
+  // (`edgeToEdgeEnabled`), Modal windows too: a fixed `top: 20` sat on the
+  // status bar. Below it with the real inset + 8; 20 only with no provider.
+  // iOS keeps its 60 (not measured here).
+  const androidTop = safeTop !== undefined ? safeTop + 8 : 20;
   const positionStyle =
     position === 'top'
-      ? {top: Platform.OS === 'ios' ? 60 : 20}
+      ? {top: Platform.OS === 'ios' ? 60 : androidTop}
       : {bottom: Platform.OS === 'ios' ? 40 : 20};
 
   const ToastContent = (
