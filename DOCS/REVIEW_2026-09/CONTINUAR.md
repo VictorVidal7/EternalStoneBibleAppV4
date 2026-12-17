@@ -577,7 +577,8 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     (F1) y D19 («Pausar Inicio oculto»), su revisión y lo en vivo; la sesión de sync (`R9-957`, `R9-958`, con
     Fable desde el lunes 2026-12-21).
 47. **La 236: Duet D18 y D19 de vuelta, lo en vivo, y una segunda tanda chica sin sync** Hecha en la rama
-    `fix/s236-inicio-y-f1` (sobre `main` `7d80555a`; último commit de código `637f461b`, en la 237; detalle en
+    `fix/s236-inicio-y-f1` (sobre `main` `7d80555a`; último commit de código `637f461b`, en la 237; **MERGEADA**
+    con el OK de Victor: `main` = `0c2e7068`, CI verde run 50103590738, rama borrada; detalle en
     `detail/S230-reglas-lww.md` §13; 2026-12-16 y 17, terminada en la 237): principal Opus 5.5 `high`, asesor Fable pocas veces, agentes Opus
     (AVD en debug y en release, inventario, geometría, triaje, los revisores de D18, D19, D21, D22, D23 y `28105c19`). Duet D18 a D24 de autor o lector.
     ✅ `R9-954` y `R9-959` («Pausar Inicio oculto», D19, `e3f18b27`; MEDIDO: con Inicio montado y una tecla, 6 de 6
@@ -597,8 +598,8 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     arreglado en `637f461b`, pruebas `66dc24d0`; R8 (P3, anterior) a VISTOS 236; Victor: «Arreglarlo». `validate` sobre `637f461b`: verde, 790 suites,
     9 957. La cabecera y el aviso de lectio: sí (Victor, con el asesor). Duet D25: 0 regresiones de la rama y
     `R9-960` (P2, anterior: el «Eliminar» del diálogo del ✕ quita otra selección); D26: 16 hallazgos de docs,
-    aplicados. Victor: «Merge y push». **Sigue:** la rama de `R9-960` y R8 justo después del merge (con revisor);
-    lo que devolvieron D27, D28 y D29; la sesión de sync (`R9-957`, `R9-958`, con Fable desde el lunes 2026-12-21); H2 y la
+    aplicados. Victor: «Merge y push». **Sigue:** la 237c (`_scratch/S237c-PROMPT.md`): `R9-960` y R8 (con revisor),
+    el arnés de D27, y lo que Victor eligió de D28 (C+D+E) y D29 (tope 1,2; «Badges»); la sesión de sync (`R9-957`, `R9-958`, con Fable desde el lunes 2026-12-21); H2 y la
     cuenta del AVD, en la próxima sesión con el AVD (`detail/PENDIENTES-EN-VIVO.md`, 236).
 
 Lo de abajo es el registro de antes.
@@ -2511,7 +2512,11 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     (237): traer de Descargas sus informes y parches y aplicarlos en una rama nueva después del merge.
   - ~~**Para decisión de Victor: R8**~~ Victor (237): «Arreglarlo», con `R9-960` en la rama de después del merge.
   - ~~**El OK de merge y push de `fix/s236-inicio-y-f1`**~~ Victor (237): «Merge y push»; el aviso de lectio, «Sí, va el
-    nuevo». Mergear no publica nada: las reglas siguen en el borrador.
+    nuevo». `main` = `0c2e7068`, CI verde (run 50103590738). Mergear no publica nada: las reglas siguen en el borrador.
+  - ~~**D28 y D29: el comportamiento y el aspecto**~~ Victor (237): logros, **C + D + E** (aviso chico con el
+    `ToastProvider` que no tapa ni se come toques; varios logros en uno; el lector no avisa sin foco o con una hoja
+    abierta); pestañas, **tope 1,2** en la etiqueta (la política `compact`); la pestaña en inglés, **«Badges»** (antes
+    «Achievements», que se corta a letra normal en 360 dp). Se hacen en la 237c.
 
 - **De la 234** (ver `detail/S230-reglas-lww.md` §11).
   - ~~El OK de merge y push de `fix/s234-restore`~~: **Victor: «Merge y push»** (2026-12-16); `main` = `ab185e3e`,

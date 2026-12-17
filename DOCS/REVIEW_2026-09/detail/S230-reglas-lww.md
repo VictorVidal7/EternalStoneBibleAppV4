@@ -789,7 +789,8 @@ de la 221 con sus regresiones D20-A y D24-A (y D24-B, anterior), la fuga de `rea
 
 **Lo que queda.**
 
-- ~~El OK de Victor para mergear~~ Dado en la 237 («Merge y push», con el aviso de lectio: «Sí, va el nuevo»),
+- ~~El OK de Victor para mergear~~ Dado en la 237 («Merge y push», con el aviso de lectio: «Sí, va el nuevo»):
+  **MERGEADA**, `main` = `0c2e7068`, CI verde run 50103590738 (790 suites; reglas 268),
   después de Duet D25 (lector adversario de `c5d1ed1b..637f461b`: 0 regresiones de la rama; `R9-960`, anterior, P2;
   D25-2 a PENDIENTES; D25-3 y 4 a VISTOS) y D26 (lector de estos docs: 16 hallazgos, aplicados con lo que Victor
   decidió). D27, D28 y D29 no bloquean: a una rama nueva.
