@@ -14615,6 +14615,13 @@ false, textoDelVersiculo: false, categoriaCruda: true`) y `_scratch/S135-sondas-
     la `scopeNote` conciliada entre un agente y Duet S, con los arreglos de dos revisores (`3f7f2452` a `85034975`),
     H4 atada a los datos. Los 2 Maven propietarios quedan sin texto, con su nombre y su página (las 24 propietarias tienen `licenseUrl`), y la nota lo dice.
     Validate verde (744 suites, 9350 pruebas). Detalle: `detail/S229-licencias-merge.md`.
+  - **Sesión 236: los VISTOS de pruebas de la 227 (sin número).** **✅ ARREGLADO en la sesión 236** (el principal,
+    `1d8679f4`; solo pruebas; elegido por el triaje de la 236): la fila «lines 2-4 … byte for byte» de
+    `s226-license-cuts` comparaba dos textos de su propio fixture; ahora corta la única descarga real en disco
+    (`ThreadSafeQueue.h`, con el sha256 de `sourceSha256`) y la compara con lo guardado y con lo publicado. El «30»
+    de `scope` queda atado a los paquetes con `nativeIn` del JSON publicado (`s227-android-licenses-published`) y del
+    generador sobre fixtures (`s226-native-licenses`). Lo demás de esa línea de VISTOS ya estaba cerrado o no es
+    defecto; el recorte que pierde la sangría (C1) sigue VISTO (pide `android/` y el build release).
 
 - **`R9-555` (S136, de paso desde `B10` para `B9` / fuentes de íconos — P3) — 🐛 el AAB lleva las 19 familias de
   `@expo/vector-icons` y la app usa dos: 2,4 MB de fuentes que nunca se dibujan.** MEDIDO en el AAB de vc74.
@@ -19634,6 +19641,22 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
     2026-12-10; informado de que es pérdida de datos): el resto ((b) y (c) pierden el color tocado; (a) encola la
     copia como propia) pide otro aparato que cambie el mismo versículo en los mismos milisegundos; el lector ya pinta
     lo guardado (221).
+  - **Sesión 236: el VISTO de la 221 del lector (sin número; solo pantalla, sync sin tocar).** Con varios versículos
+    y uno que rechaza, el `catch` de `handleApplyHighlight` no pintaba: los anteriores, ya guardados, quedaban sin
+    color hasta reabrir. **✅ ARREGLADO en la sesión 236** (el principal, `0e5cd9e7`; elegido por el triaje de la 236
+    con la regla del asesor): el `catch` pinta los ya guardados.
+    `__tests__/s236-lector-pinta-lo-guardado-antes-del-fallo.test.tsx`: sin el arreglo caen 2 de 4.
+    - **Su regresión, encontrada y arreglada en la misma sesión, antes del merge** (Duet D20, lector adversario de
+      la primera tanda, A, «media»; `_scratch/S236-duet/D20-vuelta/informe-D20.md`): `next` era una copia del mapa
+      tomada al tocar; el lector no se desmonta con `router.replace`, así que si la escritura en espera fallaba
+      después de pasar a otro capítulo, el `catch` pintaba Juan 3 sobre Juan 4, y despintaba un color guardado
+      mientras tanto. La rama de éxito tenía la misma causa desde antes. **✅ ARREGLADO en la sesión 236** (el
+      principal, `74861409`): el resaltado aplica solo los cambios guardados sobre el mapa vigente (actualizador
+      funcional) y nada si cambió el capítulo, en éxito y en `catch`. Las 3 pruebas de D20 (`22b8e465`,
+      `__tests__/s236-d20-lector-copia-vieja-del-mapa.test.tsx`), rojas sobre `076abb2d` y verdes después. D20-B
+      (`0f900a11`): la prueba de la 236 mira el color de cada versículo, no si el color está en pantalla (un
+      mutante que cruzaba colores vivía). Lectura ajena del arreglo: Duet D24 (segundo lector adversario).
+      <!-- S236-PENDIENTE: el resultado de Duet D24 sobre `74861409` (¿la guarda de capítulo alcanza: versión, libro, el mismo capítulo reabierto?) y sobre el resto de la segunda tanda (`076abb2d..c5d1ed1b`) -->
 
 - **`R9-885` (S212, autor d6b / subrayados, el ✕ que lee antes de entrar a la cadena — P3) — 🐛 el ✕ del lector lee
   filas en `handleRemoveHighlightRequest` (el aviso de nota o categoría) antes de llamar al servicio: un color tocado
@@ -20977,6 +21000,14 @@ conocido), ahora)`, con la instancia activa (`getSyncEngine`). «Conocido» es `
     alargarla, se acorta, se guarda (al reabrirla, «tiene 200 008») y se borra. Nada quedó en la cola. **El toast
     de lectio de D9-1, medido:** 6 líneas; se corta «…y vuel[ve a intentarlo.]»; el número para acortar (199 939)
     sí se ve, en la última línea. Sigue en VISTOS (233), ahora medido. Lo en vivo de la 234, hecho.
+  - **Sesión 236: el toast de lectio de D9-1 (`lectio.noteFullForPrayer`). ✅ ARREGLADO en la sesión 236** (el
+    principal): `076abb2d` quita «con ella tendría {{count}} caracteres y el máximo es {{max}}» y deja a cuánto
+    acortar (`{{room}}`) y «vuelve a intentarlo» (es y en; `__tests__/s236-lectio-toast-lineas.test.ts`); el toast
+    compartido no cambia (6 líneas). `0cf5dc8f`: en lectio, los dos avisos del tope duran 7 s (`CAP_NOTICE_MS`;
+    `lectioNoteCap`: sin el cambio caen 3 de 8). **VISTO en el AVD** (`_scratch/S236-avd-F1-d18/` §2.3 y
+    `_scratch/S236-avd-chequeo/` §2): entero en 5 líneas en español (con «199 939» y «vuelve a intentarlo.») y en 4
+    en inglés; antes duraba 2,85 s para ~25 palabras, ahora ~7,2 s en pantalla (6,8 s opaco). Cambio de aspecto:
+    Victor lo ve antes del merge (CONTINUAR §8, 236).
 
 - **`R9-946` (S231, Duet D4-1 / sync, el sello sobre un reloj que no es sano — P3) — 🐛 `nextUpdatedAt` sobre una
   copia con un reloj finito de 1e14 − 1 o más devuelve «ese reloj + 1», que `saneClock` de las reglas nuevas
@@ -21236,6 +21267,21 @@ conocido), ahora)`, con la instancia activa (`getSyncEngine`). «Conocido» es `
       el freno, es el residuo D14-4 de arriba; el residuo de D15-6, en VISTOS (235).
     - El residuo de Fable H2 (la red que cae con la app ya al día y el SDK sin notarlo) no se separó en el aparato
       (Duet D17-12 lo pedía): sigue POR LECTURA.
+  - **Sesión 236: el residuo H2, preparado y NO corrido.** La preparación (solo lectura,
+    `_scratch/S236-prep-h2/informe.md`) mostró que cortar solo el DNS (el corte que Victor había aprobado) no puede
+    medir H2: o el canal gRPC abierto sigue vivo y la escritura sube de verdad, o el SDK lo nota y sale «Conectando…».
+    Además, el selector de archivos manda la app a segundo plano y Android le destruye los sockets a los 6-8 s
+    (VISTO en el logcat de la 235): el corte va DESPUÉS del selector. Y la corrida «sin red» de la 235 cortó el DNS
+    antes del arranque: era el caso (a) de D17-12, no H2. Corte recomendado: por uid en el AVD (`cmd connectivity
+set-chain3-enabled true` y después `set-package-networking-enabled false <paquete>`), ensayado sin cuenta en
+    `Pixel_9_Pro` (`_scratch/S236-avd-chequeo/informe.md` §3): en ese orden el corte es silencioso (los sockets
+    siguen ESTABLISHED y retransmiten), la app sigue viva y se deshace; en el orden inverso Android destruye los
+    sockets en 3 ms. Victor: «sí, H2 con el corte por app». **No se corrió:** en `Pixel_9_Pro_Prueba` la app no tenía
+    sesión con la cuenta, el APK instalado era el de Play (versionCode 74, anterior a la 235; `run-as` no deja leer la
+    cola) y la app estaba en inglés; el carril paró antes del import (nada se cortó ni se escribió; la nube, DEDUCIDA
+    sin cambios; `_scratch/S236-h2/`). **📱 EN VIVO en la sesión 236 — Decidido por Victor** (AskUserQuestion,
+    «Dejarlo para otra sesión»): la próxima vez, desinstalar, instalar el debug, entrar con la cuenta (con el sí de
+    Victor) y el guion con los textos en inglés (`detail/PENDIENTES-EN-VIVO.md`, 236). El residuo sigue POR LECTURA.
 
 - **`R9-950` (S233, Duet D11-F3 / sync, dos motores montados: la lápida hecha en el motor viejo — P3) — 🐛 con dos
   árboles montados (`R9-761`), un borrado hecho en el motor viejo salía por debajo de mi edición + 10 min subida
@@ -21383,6 +21429,39 @@ conocido), ahora)`, con la instancia activa (`getSyncEngine`). «Conocido» es `
       (Gboard es más bajo en pantalla angosta): título y X a la vista, la X cierra al primer toque, los chips al
       alcance. Por cálculo, la X entra bajo la barra de estado con un overlay de menos de ~466 dp: a 360 dp de ancho,
       pantallas de menos de ~765 dp de alto (p. ej. 720×1520), o teclados más altos (fila de números, «Grande»).
+  - **Sesión 236 (rama `fix/s236-inicio-y-f1`, sobre `main` `7d80555a`).**
+    - **F1: ✅ ARREGLADO en la sesión 236 — Decidido por Victor** (en la 235, por el asesor: arreglar; en la 236
+      eligió Duet de autor). Duet D18, de autor: `5ed3f59f` (autor `Claude <noreply@anthropic.com>`); filas del
+      revisor Opus, `dd7db14d`. El mínimo de la hoja es `min(450, floor(0,92 × overlay))`: nunca le gana al tope del
+      92 %, y arriba queda el 8 % del overlay. Lo que la hoja cede lo cede también el campo (su mínimo y su tope),
+      hasta un piso de 96 dp (`NOTE_FIELD_MIN_HEIGHT_FLOOR`): la franja para deslizar (F2) queda la de D16. Con un
+      overlay de ~489 dp o más (501, 616, sin teclado) no cambia nada. Constantes con nombre para afinar en el
+      aparato: `SHEET_MIN_HEIGHT`, `SHEET_MAX_PERCENT`, `NOTE_FIELD_MIN_HEIGHT_FLOOR`.
+    - Prueba: `__tests__/noteEditorModalShortScreenKeyboard.test.tsx` (jest no calcula layout: lee los límites y
+      cuenta con las partes fijas medidas en la 235). Sin el arreglo caen 5 de 12; las 7 que pasan son guardas.
+      **Revisión de tercero (Opus): «acepto con cambios»**, solo pruebas (`_scratch/S236-rev-D18/revision-D18.md`):
+      25 mutantes, 25 muertos tras su refuerzo (vivía `maxHeight: '90%'` con la constante en 92); sumó el TÍTULO
+      bajo la barra (no solo la X) y el tope del 92 % leído. Con el aviso del tope a la vista, la franja a 435 dp es
+      33 dp, no 41 como decía el autor (el aviso mide 35 más 8 de margen): igual que con D16 sola, aceptado. Jest del
+      revisor: 48 suites, 574 pruebas verdes; `tsc` limpio. Antes, una lectura de la geometría
+      (`_scratch/S236-geo-D18/geometria-D18.md`).
+    - **VISTO en el AVD** (`Pixel_9_Pro`, solo lectura, sin cuenta, DNS cortado; misma base medida el mismo día,
+      `_scratch/S236-avd-F1/informe-F1-base.md`, y con D18, `_scratch/S236-avd-F1-d18/informe-F1-d18.md`): a 767 dp
+      con teclado (overlay 435), la hoja 35–435 dp (antes se salía ~15 dp por arriba), título y X a la vista y **la X
+      cierra al primer toque** (antes, no); cuerpo 186, campo 109, franja 77 dp (antes 76); los chips a la vista y el
+      de «Hebreos 13:20» navega; «Guardar» activo. A 360×800 dp, idéntico a la base número por número. Coincide con
+      el cálculo del autor y del revisor.
+    - **Lo visto de paso** (el mismo carril): la franja de texto cortado sobre el teclado mide 1 px a 767 dp y no se
+      ve a 800 (la 235 decía ~5 px); con el aviso del tope (200 001), el borde de arriba del campo se ve entero al
+      abrir (no se deslizó el cuerpo). El cuadro al reabrir sigue, y a 767 cambió de forma: ~0,4 s con la hoja de
+      antes de subir el teclado, empujada hacia arriba, el título y la X fuera de la vista y el lector asomando entre
+      la hoja y el teclado; a 952, el campo alto ~0,4-0,8 s, como en la 235. Inocuo (ningún toque cae ahí), pero
+      Victor lo mandó a Duet D23 (de autor): olvidar el alto del overlay al reabrir y, sin teclado, el mínimo de la
+      hoja en porcentaje del overlay, para que nunca pase del overlay aunque el estado vaya atrasado.
+      <!-- S236-PENDIENTE: la revisión de Duet D23 (el salto al reabrir; `_scratch/S236-duet/D23-vuelta/`): veredicto, sha del commit si entra, y si cierra el cuadro de ~0,4 s y la fuga de `intend` de `readerNoteSheet` (VISTOS 232) -->
+    - Duet D20 (lector adversario de la primera tanda), D-4: con un overlay de menos de 250 dp el título queda bajo
+      la barra, y con menos de ~233 dp «Guardar» sale por abajo (por cálculo; antes de D18 era peor; irreal en
+      vertical): VISTOS 236.
 
 - **`R9-954` (S233, el AVD / el editor de notas del lector con una nota enorme — P3) — 🐛 con una nota de unos
   200 000 caracteres, el hilo JS queda al 100 % mientras la hoja está abierta y la app se cerró sola dos veces de
@@ -21428,6 +21507,24 @@ conocido), ahora)`, con la instancia activa (`getSyncEngine`). «Conocido» es `
     - **➡️ LANZAMIENTO en la sesión 235 — Decidido por Victor:** «Pausar Inicio oculto» (las animaciones de Inicio
       se detienen cuando Inicio no está enfocado), en la 236, con Duet D19 de autor. Quita la condición del cierre
       (medido con las A/B); el maquetado de 100 000+ por tecla sigue siendo caro.
+  - **✅ ARREGLADO en la sesión 236 — Decidido por Victor** («Pausar Inicio oculto», 235; en la 236 eligió Duet de
+    autor): con `R9-959` (el detalle del arreglo, allí). Duet D19: `e3f18b27`; filas del revisor Opus, `fe7729a6`.
+    - **MEDIDO en el emulador, en debug** (`Medium_Phone`, el mismo APK y el mismo arnés, base del mismo día;
+      `_scratch/S236-avd-954/informe-954-base.md` y `d19/informe-d19.md`): con Inicio montado y UNA tecla, 100 000 →
+      **3 de 3 vivas** y 200 000 → **3 de 3 vivas** (la base del mismo día: 3 de 3 y 3 de 3 SIGABRT
+      `ShadowTree.cpp:324`, a los ~44 y ~87 s); el JS vuelve al reposo a los 2,7-4,7 s; el diálogo de descartar sale
+      y «Descartar» cierra; el buffer de crash, sin líneas nuevas. 0 commits de Fabric por cuadro con el lector
+      arriba (base 58-59/s).
+    - **Salvedad:** el JS medido (`076abb2d`) traía también F1 de `R9-953`, que toca la misma hoja (su `minHeight` y
+      `maxHeight`, no la medida del texto por tecla). DEDUCIDO que no explica la supervivencia: en la base, la misma
+      hoja vivía sin Inicio y moría con Inicio, y con D19 vive con Inicio montado y el commit por cuadro en 0. Una
+      corrida con F1 y sin D19 no se hizo.
+    - **Lo que no cambia:** el maquetado del texto entero por tecla (~40-80 ms con 100 000+) sigue; D19 quita la
+      carrera, no ese costo. Revisor de D19: `AudioWaveform` (el reproductor expandido, mientras suena) también hace
+      commits por cuadro; mirarlo si `R9-954` vuelve con audio.
+    - Antes de medir, la base salió INVÁLIDA (0 commits por cuadro con Inicio «montado»): el arnés `relanzar` de la
+      235 mandaba el enlace al lector a los 10 s fijos, y con Metro lento llegó antes de correr el JS: abrió el lector
+      sin Inicio. Arreglado en el arnés (espera a `Running "main"` y a Inicio pintado); `RECETAS.md`.
 
 - **`R9-955` (S234, el VISTO de la 233 del revisor de sync / notas, el sello del alta de una nota tomado antes del
   `await intend` — P2) — 🐛 en el lector (`saveNote`) y en la lectio (`handleFinish`), el alta de una nota nueva
@@ -21548,6 +21645,44 @@ conocido), ahora)`, con la instancia activa (`getSyncEngine`). «Conocido» es `
   - Severidad tentativa (P3): debug y emulador; confirmarla en un build de release.
   - **➡️ LANZAMIENTO en la sesión 235 — Decidido por Victor:** va con `R9-954`, «Pausar Inicio oculto» (las
     animaciones de Inicio se detienen cuando Inicio no está enfocado), en la 236 con Duet D19 de autor.
+  - **Severidad, MEDIDA en release (sesión 236; P3 confirmada)** (`_scratch/S236-release/informe-release.md`; APK
+    release x86_64 de `7d80555a` con R8 y shrink, firmado con la clave de debug, en `Medium_Phone`): con el lector
+    arriba de Inicio, 60 commits de Fabric por segundo, todos de 6 `UPDATE_PROPS`, igual que en debug; el hilo
+    principal en 8-10 % (sin Inicio, 2-3 %): ~7 puntos de un núcleo (~1,2 ms por cuadro), la mitad que en debug;
+    0 cuadros dibujados (solo el commit, sin pintar). Real en lo que se publica; en un teléfono más lento, más
+    (DEDUCIDO).
+  - **✅ ARREGLADO en la sesión 236 — Decidido por Victor** («Pausar Inicio oculto», 235; en la 236 eligió Duet de
+    autor). Duet D19, de autor: `e3f18b27` (autor `Claude <noreply@anthropic.com>`); filas del revisor Opus,
+    `fe7729a6`. `src/hooks/useScreenFocused.ts` (nuevo; `useFocusEffect` de expo-router más un estado, la regla de
+    `ThemedStatusBar`; arranca en `false`): sin foco, `ShimmerCard` cancela el brillo y lo deja fijo en 0,3 (el
+    valor de reducir animaciones), y `StatsCard` para el pulso de la racha; al volver, arrancan de nuevo. El efecto
+    del brillo cancela también al desmontar (antes no: el inventario de la 236, M15). `app/(tabs)/index.tsx` sin
+    tocar. Inicio se ve igual con foco.
+    - Pruebas: `homeAnimationsPauseR9959` (el autor; `useFocusEffect` simulado: sin el arreglo caen 2 de 4) y
+      `shimmerCardFocusRealNavR9959` (el revisor; `renderRouter`, la navegación real: el lector abierto, una ruta
+      `features/*` en el Stack raíz y otra pestaña desenfocan Inicio; sin el arreglo caen 5 de 7). **Revisión de
+      tercero (Opus): «acepto»** (`_scratch/S236-rev-D19/revision-D19.md`): 13 mutantes, 11 muertos; los 2 vivos,
+      equivalentes (asignar 0,3 ya cancela; el `Animated.loop` simulado no mueve el valor). Antes, un inventario de
+      lo animado bajo Inicio (`_scratch/S236-inv-D19/inventario-D19.md`): no queda otra animación perpetua.
+    - **MEDIDO en debug** (`_scratch/S236-avd-954/d19/informe-d19.md`): con el lector arriba de Inicio, 0 commits por
+      cuadro (base del mismo día 58-59/s) y el hilo principal en 4-5 % (base 21 %); con Inicio a la vista, el brillo
+      anima (36-38 commits/s) y vuelve al volver a Inicio; con el lector arriba, 0 % de píxeles que cambian. Con la
+      salvedad de `R9-954`: ese JS traía también F1.
+    - **MEDIDO en release** (el mismo informe de release, §6; cherry-pick de solo `e3f18b27` sobre `7d80555a`, el
+      nombre `useScreenFocused` hallado en el bundle de Hermes): con el lector arriba de Inicio, 0 commits en 30 s
+      (antes 1 791) y el hilo principal en 2,2 % de media, el nivel del control sin Inicio (2,4 %); dos idas y
+      vueltas Inicio ↔ lector, 0 y 3-4 %. Con Inicio a la vista el brillo sigue. Sin explicar: con Inicio a la vista
+      bajó de 60 a 45-54 commits/s (VISTOS 236).
+    - **El barrido de `ShimmerEffect`** (inventario C; defecto latente, hoy apagado en las 7 tarjetas de Inicio):
+      con `enabled` de `true` a `false`, el bucle seguía en el valor compartido. **✅ ARREGLADO en la sesión 236**
+      (Duet D22, de autor: `d3ed4f53`; el patrón del brillo): apagado, `cancelAnimation` y el valor en reposo;
+      encendido, el mismo bucle, con limpieza. `__tests__/shimmerEffectSweepCancel.test.tsx`: sin el arreglo caen 2
+      de 5 (desmontar pasa también sin él: `useSharedValue` de Reanimated 4.5.1 ya cancela al desmontar). Revisión
+      de tercero (Opus): «acepto» (`_scratch/S236-rev-D22/revision-D22.md`); 8 mutantes, los 3 vivos equivalentes en
+      Reanimated real.
+    - Lo que queda, sin número: a ojo en el aparato, el salto del brillo a 0,3 al EMPEZAR el deslizamiento hacia
+      `features/*` (el revisor; sutil) y el pulso con la app en segundo plano (el foco no mira `AppState`; DEDUCIDO
+      que Android no da cuadros a una actividad detenida): `detail/PENDIENTES-EN-VIVO.md`, 236.
 
 - **`R9-132` (S21, adaptadores de sync) — 🐛 el `getLocal` de SUBRAYADOS sigue fallando
   ABIERTO.** CONFIRMADO con sonda (motor y adaptador reales). Es la «nota de alcance» de `R9-46`,
