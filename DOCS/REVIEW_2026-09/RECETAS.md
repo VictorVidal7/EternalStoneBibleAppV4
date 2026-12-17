@@ -131,6 +131,11 @@ INCRUSTA: buscar el `<init>` en `mapping.txt`/DEX. Agentes: apuntarlos a copias 
     `git add -f` de `_scratch` hace que lint-staged imprima «FAILED», pero el commit entra (mirar `git show --stat`).
     Una variante temporal de JS para medir (Metro sirve el principal): la aplica y la revierte el principal, de a una,
     con un script `aplicar`/`revertir` (`_scratch/S235-avd/variante-textinput.sh.txt`).
+  - **Toda prueba nueva que simula `expo-router`** se corre junto con `__tests__/routerMockIsStable.test.ts` (`R9-159`:
+    un `mockRouter` fijo fuera de la fábrica). Dos sesiones seguidas (234 y 235) el `validate` del cierre salió rojo
+    por eso; las suites del autor y del revisor no lo ven.
+  - **Metro se puede colgar** (node al 100 %, `/status` sin respuesta): matar el PID que escucha en 8081, arrancarlo de
+    nuevo y avisar a los agentes de emulador que recarguen y repitan lo medido en esa ventana.
 
 ## Publicar
 

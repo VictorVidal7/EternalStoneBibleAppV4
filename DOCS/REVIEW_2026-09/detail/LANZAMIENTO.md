@@ -78,8 +78,8 @@ lista.
   `routerMockIsStable`); la cerró `293bb22a`, y la base de la 235 (`4b12f470`) da 776 suites, 9 846 pruebas, 0
   fallas, y 268 de 268 en las reglas. Lo en vivo de `R9-949`, hecho en la 235 (el piso con red y el aviso sin red;
   fila `R9-949`); la latencia con una cuenta con datos sigue en `detail/PENDIENTES-EN-VIVO.md` (235) y no bloquea.
-  Falta: `NODE_ENV=development npm run validate` verde sobre el último commit de la rama de la 235
-  (`fix/s235-en-vivo`) y su merge.
+  `NODE_ENV=development npm run validate` verde sobre `fac25cb2` (780 suites, 9 888; la 235). Falta: el merge de
+  `fix/s235-en-vivo`.
 - `R9-956` (el viejo desmontado antes de leer al dueño): hueco aceptado por ahora (Victor, 235), con `R9-781`. `R9-957`
   y `R9-958` (sync, P3, numerados en la 235) van a la sesión de sync y no son compuerta H2.
 - Con la auditoría, `R9-952` (lo que puede pasar los topes de las reglas sin la interfaz).

@@ -2469,7 +2469,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 - **De la 235** (ver `detail/S230-reglas-lww.md` §12).
   - **El OK de merge y push de `fix/s235-en-vivo`** (sobre `main` = `4b12f470`). Mergear no publica nada.
-  - **Cargar en Duet D18 y D19** (`_scratch/S236-duet/`, base `essb-base-545d55e0`): cada una, pegar su `TAREA` y
+  - **Cargar en Duet D18 y D19** (`_scratch/S236-duet/`, base `essb-base-fac25cb2`): cada una, pegar su `TAREA` y
     adjuntar en el mismo envío su `INSTRUCCIONES`, sus informes y los 3 `.part` de `base/`.
 
 - **De la 233** (ver `detail/S230-reglas-lww.md` §10).

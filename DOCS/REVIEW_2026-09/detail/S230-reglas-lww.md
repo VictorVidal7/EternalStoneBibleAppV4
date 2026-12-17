@@ -643,8 +643,11 @@ de reglas. El detalle de cada número, en `BUGS.md`; la evidencia, en `_scratch/
   roja; se cortó solo el DNS.
 
 **Corridas.** Base: `npm run test:rules` 268/268; Jest entero sobre `4b12f470`: 776 suites, 9 846, verdes. En la
-rama, cada commit con sus suites (el revisor de D16: 37 archivos, 362 pruebas; `tsc` limpio). La suite entera
-sobre `c8025e1c`, sin corrida registrada en los hechos de la sesión.
+rama, cada commit con sus suites (el revisor de D16: 37 archivos, 362 pruebas; `tsc` limpio). `NODE_ENV=development
+npm run validate` sobre `3054897b`: ROJO, 1 de 780 (`routerMockIsStable`, `R9-159`: la prueba nueva
+`noteEditorModalFieldCapKeyboard` daba un router nuevo por llamada, el mismo tropiezo de la 234); arreglado en
+`fac25cb2`, y `validate` sobre `fac25cb2`: verde, 780 suites, 9 888; reglas 268/268. La base de Duet de la 236 se
+rearmó desde `fac25cb2`.
 
 **Estado.** ✅ ARREGLADO: F2 de `R9-953`. Nuevos ➡️ LANZAMIENTO: `R9-957`, `R9-958` y `R9-959`. ➡️ LANZAMIENTO en
 la 235: `R9-954` («Pausar Inicio oculto»), `R9-956` (con `R9-781`) y F1 de `R9-953` (D18). `R9-945` y `R9-949`: lo
