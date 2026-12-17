@@ -145,7 +145,11 @@ jest.mock('@lib/utils/logger', () => ({
   logger: {error: jest.fn(), info: jest.fn(), warn: jest.fn()},
 }));
 
-import {NOTE_MAX_CHARS, capNotice} from '../src/lib/limits/syncedFieldCaps';
+import {
+  CAP_NOTICE_MS,
+  NOTE_MAX_CHARS,
+  capNotice,
+} from '../src/lib/limits/syncedFieldCaps';
 import {
   buildLectioPrayerBlock,
   composeNoteWithPrayer,
@@ -215,7 +219,10 @@ describe('R9-945 — the lectio prayer and the note cap', () => {
       await walkToFinish();
     fireEvent.press(getByLabelText(tl.finish));
     await waitFor(() =>
-      expect(mockToast.error).toHaveBeenCalledWith(notice(total)),
+      expect(mockToast.error).toHaveBeenCalledWith(
+        notice(total),
+        CAP_NOTICE_MS,
+      ),
     );
     expect(mockToast.error.mock.calls[0][0]).toContain('200\u00a0000');
     expect(mockUpdateNote).not.toHaveBeenCalled();
@@ -260,6 +267,7 @@ describe('R9-945 — the lectio prayer and the note cap', () => {
     // fits; the verse's note must go down to what leaves room for this one.
     expect(mockToast.error).toHaveBeenCalledWith(
       noteFirst(composedFor(mockExisting.note).length),
+      CAP_NOTICE_MS,
     );
   });
 
@@ -273,6 +281,7 @@ describe('R9-945 — the lectio prayer and the note cap', () => {
     await waitFor(() => expect(mockToast.error).toHaveBeenCalledTimes(1));
     expect(mockToast.error).toHaveBeenCalledWith(
       noteFirst(composedFor(mockExisting.note).length),
+      CAP_NOTICE_MS,
     );
     expect(mockUpdateNote).not.toHaveBeenCalled();
   });

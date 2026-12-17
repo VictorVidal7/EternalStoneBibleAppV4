@@ -154,12 +154,60 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
     const {height} = e.nativeEvent.layout;
     if (height > 0) setOverlayHeight(height);
   }, []);
+  // R9-953 (S236, D23) — this component stays mounted between openings
+  // (the reader keeps it and only flips `visible`), while the Modal drops
+  // the overlay when it closes. The height measured in one opening is
+  // forgotten when the next one starts, in the same render (no frame is
+  // drawn with it): until the new overlay's first layout, the window's
+  // height, as on the very first opening.
+  const [shownFor, setShownFor] = useState(visible);
+  if (shownFor !== visible) {
+    setShownFor(visible);
+    if (visible) setOverlayHeight(null);
+  }
+  // The height the sheet has: the overlay, never more than the window.
+  const sheetRoom = Math.min(screenHeight, overlayHeight ?? screenHeight);
+  // R9-953 (F1) — the sheet's minimum height never beats its own cap, so the
+  // sheet never grows past the overlay at the top (with the keyboard up on a
+  // short screen it did, and the title and the X went under the status bar,
+  // where the X took no taps). On a normal screen the cap is taller than
+  // the minimum and nothing changes.
+  const sheetMinHeight = Math.min(
+    SHEET_MIN_HEIGHT,
+    Math.floor((sheetRoom * SHEET_MAX_PERCENT) / 100),
+  );
+  // R9-953 (S236, D23) — the overlay changes height on the native side
+  // first: the keyboard rises (autoFocus, right after the sheet opens) and
+  // the Modal's window resizes; this component learns the new height one
+  // render later (`onOverlayLayout`), and with a long note that render took
+  // ~0,4-0,8 s on the emulator. In between, a minimum in dp measured
+  // against the taller overlay beat the sheet's cap (a minHeight beats a
+  // maxHeight) and pushed the title and the X above the screen (informe
+  // F1-d18 §2.1). So while no keyboard is on the overlay (it is about as
+  // tall as the window, or not measured yet), the minimum is written as a
+  // share of the overlay: the same dp now, and if the overlay shrinks
+  // before the next render, Yoga shrinks the minimum with it, never past
+  // the cap. With the keyboard up it stays in dp: the overlay can only
+  // grow from there, and a share would make the sheet briefly too tall.
+  const noKeyboardOnOverlay =
+    overlayHeight === null || overlayHeight >= screenHeight - NO_KEYBOARD_SLACK;
+  // The share is of the overlay itself (not of `sheetRoom`, which stops at
+  // the window): with an overlay taller than the window it still gives the
+  // same dp (revisor D23).
+  const sheetMinHeightStyle: number | `${number}%` = noKeyboardOnOverlay
+    ? `${(sheetMinHeight / (overlayHeight ?? screenHeight)) * 100}%`
+    : sheetMinHeight;
+  // What the sheet gives up to fit comes out of the note field, so the strip
+  // of the body that the field leaves (to drag to the passage and the chips,
+  // F2) stays as it was before the sheet fitted; down to a floor.
+  const sheetShortfall = SHEET_MIN_HEIGHT - sheetMinHeight;
+  const noteFieldMinHeight = Math.max(
+    NOTE_FIELD_MIN_HEIGHT_FLOOR,
+    NOTE_FIELD_MIN_HEIGHT - sheetShortfall,
+  );
   const noteFieldMaxHeight = Math.max(
-    styles.input.minHeight,
-    Math.round(
-      Math.min(screenHeight, overlayHeight ?? screenHeight) *
-        NOTE_FIELD_MAX_SHARE,
-    ),
+    noteFieldMinHeight,
+    Math.round(sheetRoom * NOTE_FIELD_MAX_SHARE) - sheetShortfall,
   );
   const trimmed = value.trim();
   const busy = !!busyLabel;
@@ -302,7 +350,11 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
         <View
           style={[
             styles.content,
-            {backgroundColor: colors.cardSolid, borderTopColor: colors.border},
+            {
+              backgroundColor: colors.cardSolid,
+              borderTopColor: colors.border,
+              minHeight: sheetMinHeightStyle,
+            },
           ]}
           {...focusTrapProps()}>
           <View style={styles.header}>
@@ -376,6 +428,7 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
                 {
                   color: colors.text,
                   borderColor: colors.border,
+                  minHeight: noteFieldMinHeight,
                   maxHeight: noteFieldMaxHeight,
                 },
               ]}
@@ -538,6 +591,36 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
 // body is left to drag to the passage and the chips (on Android a drag that
 // starts on a scrollable multiline field never moves its parent).
 const NOTE_FIELD_MAX_SHARE = 0.35;
+// The note field's minimum height (a short note), as before.
+const NOTE_FIELD_MIN_HEIGHT = 160;
+
+// R9-953 (F1) — the sheet's height. It grows with what it holds from
+// SHEET_MIN_HEIGHT up to SHEET_MAX_PERCENT of the overlay (the cap keeps a
+// long note from pushing the header and «Guardar» off the screen). Under an
+// overlay of SHEET_MIN_HEIGHT / SHEET_MAX_PERCENT % (~489 dp: a short screen
+// with the keyboard up) the minimum gives way to the cap, so the sheet
+// always fits and its top keeps the 8 % of the overlay above it: 35 dp with
+// the 435 dp overlay measured at 767 dp (AVD-A), where the title starts
+// 32 dp under the sheet's top and so clears the 52 dp status bar. The
+// overlay starts under the status bar (the Modal draws edge to edge).
+// Chosen as the values the sheet had; to be tuned on the device.
+const SHEET_MIN_HEIGHT = 450;
+const SHEET_MAX_PERCENT = 92;
+// R9-953 (F1 + F2) — the lowest the note field goes when the sheet gives up
+// height to fit a short overlay (the field gives up the same dp, so the strip
+// of the body it leaves stays the 76 dp measured at 767 dp with the keyboard
+// up; there the field is 110 dp, about three lines). 96 dp still keeps two
+// lines of the note in view (16 dp text; 24 dp of padding and 1.5 of border
+// a side); the floor is reached under an overlay of ~420 dp. Chosen by
+// calculation from the AVD-A/AVD-C measures; to be tuned on the device.
+const NOTE_FIELD_MIN_HEIGHT_FLOOR = 96;
+// R9-953 (S236, D23) — an overlay this close to the window's height has no
+// keyboard on it: an on-screen keyboard takes far more (332 dp measured at
+// 767 dp, 336 at 952), while what may separate the overlay from the window
+// without one (a navigation bar, rounding) is under it. On the emulator the
+// overlay without the keyboard measured the window exactly. Chosen; to be
+// checked on the device.
+const NO_KEYBOARD_SLACK = 100;
 
 const styles = StyleSheet.create({
   // A control held while the note's write runs (R9-867).
@@ -551,11 +634,11 @@ const styles = StyleSheet.create({
     borderTopRightRadius: borderRadius['2xl'],
     borderTopWidth: StyleSheet.hairlineWidth,
     padding: spacing.xl,
-    minHeight: 450,
     // R9-953 — a cap, so a long note cannot push the header and «Guardar»
     // off the screen. A percentage of the overlay, which the
-    // KeyboardAvoidingView shortens while the keyboard is up.
-    maxHeight: '92%',
+    // KeyboardAvoidingView shortens while the keyboard is up. The minimum
+    // height goes inline (`sheetMinHeightStyle`): it gives way to this cap.
+    maxHeight: `${SHEET_MAX_PERCENT}%`,
     ...shadows['3xl'],
   },
   // The one box that gives way under the cap, and scrolls. flexGrow 0: with
@@ -593,7 +676,7 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.lg,
     padding: spacing.lg,
     fontSize: fontSizes.base,
-    minHeight: 160,
+    minHeight: NOTE_FIELD_MIN_HEIGHT,
     textAlignVertical: 'top',
   },
   markdownHint: {

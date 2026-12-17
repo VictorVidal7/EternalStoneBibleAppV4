@@ -49,6 +49,7 @@ import {millisToIso} from '@lib/sync/timeUtils';
 import {nextUserStamp} from '@lib/sync/userStamp';
 import {verseNoteId} from '@lib/notes/verseNoteKey';
 import {
+  CAP_NOTICE_MS,
   NOTE_MAX_CHARS,
   capNotice,
   noteFitsCap,
@@ -337,6 +338,7 @@ export default function LectioScreen() {
               {count: composed.length, max: NOTE_MAX_CHARS, room},
               language,
             ),
+            CAP_NOTICE_MS,
           );
           return;
         }

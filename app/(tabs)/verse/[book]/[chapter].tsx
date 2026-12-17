@@ -351,6 +351,12 @@ export default function VerseReadingScreen() {
   // must collapse to one key or a favorite/highlight silently fails to match
   // (Sprint 58 bug). See canonicalBookName.
   const canonicalBook = canonicalBookName(book);
+  // S236 (D20) — the chapter whose highlights `verseHighlights` holds now,
+  // kept fresh during render (the `selectedVersesRef` idiom). This screen
+  // stays mounted across `router.replace`, so a highlight write that resolves
+  // after a chapter change checks it before touching the paint.
+  const highlightChapterRef = useRef(`${canonicalBook}:${chapterNum}`);
+  highlightChapterRef.current = `${canonicalBook}:${chapterNum}`;
   const bookTheme = getBookTheme(bookInfo?.name || '');
   // Display name follows the READING VERSION's language (RVR1960 → "Juan",
   // WEB/KJV → "John"), not the app UI language, so the reader title, the share
@@ -2555,7 +2561,33 @@ export default function VerseReadingScreen() {
     if (!highlightService || selectedVerses.size === 0) return;
     haptics.tap();
     const nums = Array.from(selectedVerses);
-    const next = new Map(verseHighlights);
+    const chapterKey = `${canonicalBook}:${chapterNum}`;
+    // S236 (D24) — the selection this tap acted on. When the writes end, the
+    // selection and the picker are closed only if they are still these: the
+    // reader may have selected other verses (here or in another chapter)
+    // while a write waited for its turn. Taken from THIS render's
+    // `selectedVerses` (the same snapshot as `nums`), not from the ref: the
+    // ✕ calls this after its reads (`requestRemoveHighlight`), with the
+    // closure of its tap; a selection made during those reads is already in
+    // the ref, and taken from there it was cleared at the end.
+    const tapSelection = selectedVerses;
+    // S236 (D20, D24) — each verse is painted with what was saved, right when
+    // ITS write resolves, onto the paint as it is then (not a copy taken at
+    // the tap). Not at the end, all together: while this apply waits for a
+    // later verse's turn, another apply can save and paint a newer colour on
+    // a verse this one already wrote, and a late repaint put the old one
+    // back. A verse whose write rejects is not painted.
+    const paintVerse = (num: number, c: string | null) => {
+      // The reader moved on to another chapter: this verse is not shown (its
+      // load reads it from the store when the reader comes back).
+      if (highlightChapterRef.current !== chapterKey) return;
+      setVerseHighlights(prev => {
+        const next = new Map(prev);
+        if (c === null) next.delete(num);
+        else next.set(num, c);
+        return next;
+      });
+    };
     const engine = getSyncEngine();
     try {
       for (const num of nums) {
@@ -2578,7 +2610,7 @@ export default function VerseReadingScreen() {
               ),
             holds?.get(num),
           );
-          next.delete(num);
+          paintVerse(num, null);
         } else {
           // R9-44 — recoloring a verse that ALREADY has a highlight must not
           // touch the category/note the reader wrote on it (nor reset its
@@ -2592,7 +2624,7 @@ export default function VerseReadingScreen() {
           // before still had its row, and the UPDATE found none.
           // R9-866 (round 2) — queued inside the verse's step, so a delete
           // tapped right after is queued after it.
-          const saved = await highlightService.setHighlightColor(
+          const stored = await highlightService.setHighlightColor(
             verseId,
             canonicalBook,
             chapterNum,
@@ -2609,11 +2641,9 @@ export default function VerseReadingScreen() {
           // can be a newer copy of another device (its colour), and with no
           // row (a remote delete took it) nothing is painted. A rejection
           // (the write failed) leaves the paint as it was (the catch).
-          if (saved) next.set(num, saved.color);
-          else next.delete(num);
+          paintVerse(num, stored ? stored.color : null);
         }
       }
-      setVerseHighlights(next);
       // Highlight milestones used to unlock only on the NEXT reading event;
       // one check per apply covers every verse just written (the count is a
       // live table count). Removals need no check — unlocks never revert.
@@ -2624,12 +2654,20 @@ export default function VerseReadingScreen() {
           .catch(() => undefined);
       }
     } catch (err) {
+      // S236 (VISTOS de la 221) — the verses before the one that rejected
+      // ARE saved and were painted as each resolved; the failed one keeps
+      // its paint.
       logger.error('Error applying highlight', err as Error, {
         component: 'VerseReadingScreen',
       });
     }
-    setShowHighlightPicker(false);
-    clearSelection();
+    if (
+      highlightChapterRef.current === chapterKey &&
+      selectedVersesRef.current === tapSelection
+    ) {
+      setShowHighlightPicker(false);
+      clearSelection();
+    }
   }
 
   // Get selected verses as text
@@ -3283,7 +3321,10 @@ export default function VerseReadingScreen() {
                       ? effectiveColors.textTertiary
                       : effectiveColors.primary,
                   },
-                ]}>
+                ]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}>
                 {t.previous}
               </Text>
             </TouchableOpacity>
@@ -3327,7 +3368,10 @@ export default function VerseReadingScreen() {
                       ? effectiveColors.textTertiary
                       : effectiveColors.primary,
                   },
-                ]}>
+                ]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}>
                 {t.next}
               </Text>
               <Ionicons
@@ -5093,10 +5137,16 @@ const styles = StyleSheet.create({
   navButton: {
     flexDirection: 'row',
     alignItems: 'center',
+    // S236 — never wider than its side (`navSideWidth`): with the system
+    // font at 2.0 a one-line word grew past it and ran into the title.
+    maxWidth: '100%',
     paddingVertical: spacing['1.5'],
     paddingHorizontal: spacing.sm,
   },
   navButtonText: {
+    // S236 — gives way inside the button, so `adjustsFontSizeToFit` shrinks
+    // the word instead of the row overflowing the side.
+    flexShrink: 1,
     fontSize: fontSizes.sm,
     fontWeight: '600',
     letterSpacing: 0.2,

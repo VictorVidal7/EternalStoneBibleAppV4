@@ -41,7 +41,7 @@ type Pkg = {
   nativeIn?: string[];
   nativeFrom?: string;
 };
-type List = {packages: Pkg[]; texts: Record<string, string>};
+type List = {scope: string; packages: Pkg[]; texts: Record<string, string>};
 type Native = {
   name: string;
   version: string;
@@ -87,6 +87,18 @@ describe('R9-554 (S227) — the published androidLicenses.json has the native ma
         publishedTexts(p!),
       ]).toEqual([key(c), c.license, c.in, c.from, [], c.texts]);
     }
+  });
+
+  it('S236: says in its scope as many C/C++ components as it lists with nativeIn', () => {
+    // The number is read from the scope, not written here: it was 30 and 30
+    // in S227, with no row tying them.
+    const m =
+      / plus (\d+) C\/C\+\+ components compiled into the \.so \(nativeIn, nativeFrom\)$/.exec(
+        list.scope,
+      );
+    expect([list.scope, m !== null]).toEqual([list.scope, true]);
+    expect(published.length).toBeGreaterThan(0);
+    expect(Number(m![1])).toBe(published.length);
   });
 });
 

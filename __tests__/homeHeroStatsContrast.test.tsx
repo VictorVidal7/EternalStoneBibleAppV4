@@ -11,8 +11,10 @@
  * oscuro, más alto contraste. Los colores se leen de lo dibujado: la tinta de
  * cada cifra y etiqueta, el fondo de la fila y los colores del degradado. El
  * contraste se mide sobre cada color del degradado con el fondo de la fila
- * encima (la fila cruza el recuadro de lado a lado).
+ * encima (la fila cruza el recuadro de lado a lado). Lo demás de Home, de
+ * relleno (el arnés `helpers/homeHarness`).
  */
+import {home, flush} from './helpers/homeHarness';
 import {StyleSheet} from 'react-native';
 import {render, screen, act} from '@testing-library/react-native';
 import {
@@ -23,184 +25,35 @@ import {
 import type {ColorTheme} from '../src/hooks/useTheme';
 import {contrastRatio} from '../src/lib/a11y/contrast';
 
-const mockRouter = {push: jest.fn(), back: jest.fn()};
-jest.mock('expo-router', () => {
-  const React = require('react');
-  return {
-    useRouter: () => mockRouter,
-    useFocusEffect: (effect: () => void) => {
-      React.useEffect(() => {
-        effect();
-      }, [effect]);
-    },
-  };
-});
-jest.mock('react-native-safe-area-context', () => ({
-  useSafeAreaInsets: () => ({top: 0, bottom: 0, left: 0, right: 0}),
-}));
-jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));
-jest.mock('expo-linear-gradient', () => {
-  const {View} = require('react-native');
-  return {LinearGradient: View};
-});
-jest.mock('expo-blur', () => {
-  const {View} = require('react-native');
-  return {BlurView: View};
-});
-jest.mock('@lib/haptics', () => ({
-  haptics: {tap: jest.fn(), success: jest.fn(), error: jest.fn()},
-}));
-jest.mock('@lib/database', () => {
-  const db = {
-    initialize: jest.fn(async () => {}),
-    getVerse: jest.fn(async () => ({
-      book: 'Juan',
-      bookNumber: 43,
-      chapter: 3,
-      verse: 16,
-      text: 'Porque de tal manera',
-    })),
-    getRandomVerse: jest.fn(async () => null),
-    getReadingProgress: jest.fn(async () => null),
-    getFavoritesCount: jest.fn(async () => 0),
-    getNotesCount: jest.fn(async () => 0),
-  };
-  return {__esModule: true, default: db, bibleDB: db};
-});
-jest.mock('@lib/utils/logger', () => ({
-  logger: {
-    error: jest.fn(),
-    info: jest.fn(),
-    warn: jest.fn(),
-    debug: jest.fn(),
-  },
-}));
-const mockVersion = {
-  selectedVersion: {
-    id: 'RVR1960',
-    language: 'es',
-    abbreviation: 'RVR1960',
-    name: 'RVR1960',
-  },
-  availableVersions: [],
-};
-jest.mock('@hooks/useBibleVersion', () => ({
-  useBibleVersion: () => mockVersion,
-}));
-const mockServices = {
-  achievementService: {
-    getUserStats: jest.fn(async () => ({
-      totalVersesRead: 0,
-      currentStreak: 12,
-      level: 3,
-    })),
-  },
-  highlightService: {getAllHighlights: jest.fn(async () => [])},
-  initialized: true,
-};
-jest.mock('@context/ServicesContext', () => ({
-  useServices: () => mockServices,
-}));
-const mockLang = {
-  language: 'es',
-  t: require('../src/i18n/translations').translations.es,
-};
-jest.mock('@hooks/useLanguage', () => ({useLanguage: () => mockLang}));
-jest.mock('@/services/ShareService', () => ({__esModule: true, default: {}}));
-const mockProgress = {getChapterProgress: () => 0};
-jest.mock('@context/ReadingProgressContext', () => ({
-  useReadingProgress: () => mockProgress,
-}));
-const mockPlans = {
-  getCompletedDays: () => [],
-  getStartedAt: () => null,
-  getPlanDuration: () => undefined,
-};
-jest.mock('@context/ReadingPlanProgressContext', () => ({
-  useReadingPlanProgress: () => mockPlans,
-}));
-const mockTogether = {getMembership: () => null};
-jest.mock('@context/TogetherContext', () => ({
-  useTogether: () => mockTogether,
-}));
-const mockCustom = {customPlans: []};
-jest.mock('@context/CustomPlansContext', () => ({
-  useCustomPlans: () => mockCustom,
-}));
-const mockFav = {
-  addFavorite: jest.fn(),
-  removeFavorite: jest.fn(),
-  isFavorite: () => false,
-  favorites: [],
-};
-jest.mock('@context/FavoritesContext', () => ({useFavorites: () => mockFav}));
-const mockDeck = {stats: new Proxy({}, {get: () => 0})};
-jest.mock('@context/MemoryDeckContext', () => ({
-  useMemoryDeck: () => mockDeck,
-}));
-const mockPremium = {isPremium: false};
-jest.mock('@context/PremiumContext', () => ({usePremium: () => mockPremium}));
-const mockToast = {show: jest.fn(), success: jest.fn(), error: jest.fn()};
-jest.mock('@context/ToastContext', () => ({useToast: () => mockToast}));
-const mockAudio = {
-  isVisible: false,
-  autoAdvanceChapter: false,
-  state: {isPlaying: false, currentVerseIndex: 0},
-  currentVerse: null,
-  verses: [],
-  play: jest.fn(),
-};
-jest.mock('@/features/audio', () => {
-  const actual = jest.requireActual('@/features/audio');
-  return {
-    ...actual,
-    useAudioPlayer: () => mockAudio,
-    getLastPosition: jest.fn(async () => null),
-  };
-});
-jest.mock('@/features/study/crossReferences', () => ({
-  getMergedStudyConnections: jest.fn(async () => ({totalConnections: 0})),
-}));
-jest.mock('@components/celestial', () => {
-  const R = require('react');
-  const {View} = require('react-native');
-  return {
-    // La tarjeta real: lo que se prueba.
-    StatsCard: jest.requireActual('../src/components/celestial/StatsCard')
-      .default,
-    VerseOfDayCard: () => null,
-    ReadingPlanCard: () => null,
-    ShimmerCard: ({children}: {children: unknown}) =>
-      R.createElement(View, null, children),
-  };
-});
-jest.mock('@components/SkeletonLoader', () => ({Skeleton: () => null}));
-jest.mock('@components/FeelingChips', () => ({FeelingChips: () => null}));
-jest.mock('@components/MoodVerseCard', () => ({MoodVerseCard: () => null}));
-jest.mock('@components/DevotionStreakCard', () => ({
-  DevotionStreakCard: () => null,
-}));
-jest.mock('@components/ConstancyRingsCard', () => ({
-  ConstancyRingsCard: () => null,
-}));
-jest.mock('@components/NextMilestoneCard', () => ({
-  NextMilestoneCard: () => null,
-}));
-jest.mock('@components/PrayerCard', () => ({PrayerCard: () => null}));
-jest.mock('@components/home/DiscoverTile', () => ({DiscoverTile: () => null}));
-jest.mock('@components/hints/ContextualHintBanner', () => ({
-  ContextualHintBanner: () => null,
-}));
+jest.mock('expo-router', () =>
+  require('./helpers/homeHarness').expoRouter('onMount'),
+);
+// La tarjeta real: lo que se prueba.
+jest.mock('@components/celestial', () =>
+  require('./helpers/homeHarness').celestial({StatsCard: 'real'}),
+);
 // Sin la animación de las cifras (CountUpText la salta con movimiento reducido).
-jest.mock('@hooks/useReducedMotion', () => ({useReducedMotion: () => true}));
-const mockHint = {visible: false, dismiss: jest.fn(), show: jest.fn()};
-jest.mock('@hooks/useContextualHint', () => ({
-  useContextualHint: () => mockHint,
-}));
+jest.mock('@hooks/useReducedMotion', () =>
+  require('./helpers/homeHarness').fakeReducedMotion(),
+);
+jest.mock('@context/ReadingProgressContext', () =>
+  require('./helpers/homeHarness').fakeReadingProgress(),
+);
+jest.mock('@context/CustomPlansContext', () =>
+  require('./helpers/homeHarness').fakeCustomPlans(),
+);
+jest.mock('@context/FavoritesContext', () =>
+  require('./helpers/homeHarness').fakeFavorites(),
+);
 
 import HomeScreen from '../app/(tabs)/index';
 
-const t = mockLang.t;
+beforeEach(() => {
+  home.data.reducedMotion = true;
+  home.data.stats = {totalVersesRead: 0, currentStreak: 12, level: 3};
+});
+
+const t = home.t;
 const THEMES = Object.keys(themePrimaryColors) as ColorTheme[];
 const HOURS = {morning: 8, afternoon: 14, evening: 19, night: 23} as const;
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -232,14 +85,6 @@ let theme: ReturnType<typeof useTheme> | null = null;
 function Grab() {
   theme = useTheme();
   return null;
-}
-
-async function flush() {
-  for (let i = 0; i < 6; i++) {
-    await act(async () => {
-      await new Promise(r => setTimeout(r, 0));
-    });
-  }
 }
 
 function styleOf(
@@ -309,7 +154,7 @@ async function measureHour(hour: number, name: string) {
       <HomeScreen />
     </ThemeProvider>,
   );
-  await flush();
+  await flush(6);
   const rows: Record<string, Record<string, number>> = {};
   for (const mode of ['light', 'dark'] as const) {
     for (const ct of THEMES) {

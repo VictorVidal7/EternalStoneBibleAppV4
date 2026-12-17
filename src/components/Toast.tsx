@@ -53,7 +53,7 @@ interface ToastProps {
  * short message still takes the lines it needs; only a long one grows,
  * downward from the same top offset. 6 is the cap the longest toast already
  * used (the Spanish-voice prompt). */
-const DEFAULT_MESSAGE_LINES = 6;
+export const DEFAULT_MESSAGE_LINES = 6;
 
 const ICONS: Record<ToastVariant, keyof typeof Ionicons.glyphMap> = {
   success: 'checkmark-circle',

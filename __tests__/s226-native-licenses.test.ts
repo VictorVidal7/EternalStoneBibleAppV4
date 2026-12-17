@@ -39,7 +39,17 @@ type Pkg = {
   nativeIn?: string[];
   nativeFrom?: string;
 };
-type List = {packages: Pkg[]; texts: Record<string, string>};
+type List = {scope: string; packages: Pkg[]; texts: Record<string, string>};
+
+/** The N of «; plus N C/C++ components compiled into the .so» of the scope. */
+const nativeInScope = (list: List) => {
+  const m =
+    / plus (\d+) C\/C\+\+ components compiled into the \.so \(nativeIn, nativeFrom\)$/.exec(
+      list.scope,
+    );
+  expect([list.scope, m !== null]).toEqual([list.scope, true]);
+  return Number(m![1]);
+};
 type File = {
   url: string;
   file: string;
@@ -468,6 +478,17 @@ describe('R9-554 (S226i) — the generator adds the C/C++ of the .so', () => {
       ]).toEqual([e.name, e.in, e.from, e.files.length]);
     }
     expect(list.packages).toHaveLength(1 + Object.keys(MANIFEST).length);
+    expect(nativeInScope(list)).toBe(Object.keys(MANIFEST).length);
+  });
+
+  it('S236: says in scope as many C/C++ components as it lists with nativeIn, and none without', async () => {
+    // nolib has no text: it is listed, and counted, all the same.
+    const list = await run(COMPONENTS);
+    expect(nativeInScope(list)).toBe(
+      list.packages.filter(p => p.nativeIn !== undefined).length,
+    );
+    expect(nativeInScope(list)).toBe(Object.keys(COMPONENTS).length);
+    expect((await run()).scope).not.toMatch(/C\/C\+\+/);
   });
 });
 
