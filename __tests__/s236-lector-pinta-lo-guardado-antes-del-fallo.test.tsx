@@ -461,15 +461,18 @@ describe('S236 — varios versículos y uno rechaza: se pinta lo guardado antes 
 /**
  * S236 (VISTOS 194g, `_scratch/S194g/b2.png`) — with the system font at 2.0
  * the header broke «Siguient / e». «Anterior» and «Siguiente» get the
- * treatment of the title between them: one line, shrinking to 75 %; and each
- * button keeps its whole word as its label, for TalkBack.
+ * treatment of the title between them: one line that shrinks to fit; and
+ * each button keeps its whole word as its label, for TalkBack. On Android
+ * `minimumFontScale` is not a floor (RN 0.86; Duet D20-C): the AVD measured
+ * «Siguiente» at 0.75 at 427 dp and 0.60 at 360 dp, still readable
+ * (S236, `_scratch/S236-avd-chequeo/`). The prop is kept for iOS.
  */
 describe('S236 — cabecera: «Anterior» y «Siguiente» en una línea, como el título', () => {
   it.each([
     ['Anterior', t.previous],
     ['Siguiente', t.next],
   ])(
-    '«%s»: una línea, se achica hasta 0,75; el botón la nombra entera',
+    '«%s»: una línea, se achica para caber; el botón la nombra entera',
     async (_label, word) => {
       const r = render(<ChapterReader />);
       await settle();
