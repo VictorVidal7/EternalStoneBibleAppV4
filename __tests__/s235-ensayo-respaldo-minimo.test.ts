@@ -834,14 +834,7 @@ function enLaNube(c: Col, id: string, data: Data): void {
 
 // ---- los archivos que se entregan (los mismos bytes que se importan) ----
 
-const DIR = join(
-  __dirname,
-  '..',
-  'DOCS',
-  'REVIEW_2026-09',
-  '_scratch',
-  'S235-r949',
-);
+const DIR = join(__dirname, 'fixtures', 's235-r949');
 type Seccion = 'highlights' | 'favorites' | 'memoryDeck' | 'notes';
 const archivo = (s: Seccion): string =>
   readFileSync(join(DIR, `respaldo-${s}.json`), 'utf8');

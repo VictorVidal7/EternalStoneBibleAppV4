@@ -1,0 +1,19 @@
+{
+  "formatVersion": 2,
+  "bible": {
+    "highlights": [
+      {
+        "id": "highlight_S235_prueba",
+        "verse_id": "Psalms:117:2",
+        "book_id": "Psalms",
+        "chapter": 117,
+        "verse": 2,
+        "color": "yellow",
+        "category": null,
+        "note": "S235 prueba de respaldo (borrar)",
+        "created_at": 1797422400000,
+        "updated_at": 1797422400000
+      }
+    ]
+  }
+}
