@@ -223,10 +223,6 @@ export const AchievementsScreen: React.FC = () => {
   const [expandedAlmostId, setExpandedAlmostId] = useState<string | null>(null);
   const [selectedAchievement, setSelectedAchievement] =
     useState<Achievement | null>(null);
-  // D30-5 (S237d) — the detail open is the one «Ver» of a notice opened:
-  // the notice already buzzed for that unlock, so the modal does not buzz
-  // again. A card tap opens it as before.
-  const [detailFromNotice, setDetailFromNotice] = useState(false);
   const [shareItem, setShareItem] = useState<ShareableAccomplishment | null>(
     null,
   );
@@ -240,10 +236,7 @@ export const AchievementsScreen: React.FC = () => {
   useEffect(() => {
     if (!logro || achievements.length === 0) return;
     const target = achievements.find(a => a.id === logro);
-    if (target) {
-      setDetailFromNotice(true);
-      setSelectedAchievement(target);
-    }
+    if (target) setSelectedAchievement(target);
     router.setParams({logro: undefined});
   }, [logro, achievements]);
 
@@ -710,10 +703,7 @@ export const AchievementsScreen: React.FC = () => {
                 index={index}
                 reduced={reducedMotion}
                 seenIdsRef={seenCardIdsRef}
-                onPress={() => {
-                  setDetailFromNotice(false);
-                  setSelectedAchievement(item);
-                }}
+                onPress={() => setSelectedAchievement(item)}
                 onLongPress={
                   item.isUnlocked
                     ? () => handleShareAchievement(item)
@@ -739,13 +729,16 @@ export const AchievementsScreen: React.FC = () => {
         </>
       )}
 
-      {/* Achievement detail modal */}
+      {/* Achievement detail modal. It never buzzes (S237e, Victor): opened
+          by «Ver», the notice already buzzed (D30-5); opened by a card, it is
+          a look at the list, not an unlock. Only a NEW unlock buzzes (the
+          notice, and the `newUnlocks` celebration below). */}
       {selectedAchievement && (
         <AchievementUnlockedModal
           visible={!!selectedAchievement}
           achievement={selectedAchievement}
           onClose={() => setSelectedAchievement(null)}
-          celebrate={!detailFromNotice}
+          celebrate={false}
         />
       )}
 
