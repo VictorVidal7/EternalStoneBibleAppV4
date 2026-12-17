@@ -510,7 +510,8 @@ com.eternalstonebible.app` y `am start -W -a android.intent.action.VIEW -d "eter
   `R9-742`/`R9-754` (en español) y `R9-714`, el disco lleno con `R9-415`, el deep link en frío (no se abre el id), `R9-505`
   y Dan–Beerseba con el reloj, y Crashlytics para `R9-764`. Lo demás de las listas de arriba sigue sin medir.
 - **Nuevo de la 194g (sin entrada; para decidir):** con 2,0, la cabecera del lector parte «Siguient/e»
-  (`_scratch/S194g/b2.png`); un deep link en caliente a veces cae en Inicio o Ajustes en el primer intento (3 veces) y el
+  (`_scratch/S194g/b2.png`; arreglado en la 236, `111565ab` y `dad00a8d`, VISTO en el AVD; Victor ve la captura
+  antes del merge: `detail/VISTOS-SIN-NUMERO.md`, 236); un deep link en caliente a veces cae en Inicio o Ajustes en el primer intento (3 veces) y el
   segundo abre; tras el salto del reloj y el reimport, Inicio mostró la racha en 1 día y «Continuar Leyendo» en Juan 2:1
   (`_scratch/S194g/estado-final.png`). Cada uno: reproducir antes de abrir un id.
 
@@ -1169,23 +1170,69 @@ emulador comparte el portapapeles con Windows: revisar las capturas (la barra de
 - **La cuenta Google del AVD (`Pixel_9_Pro_Prueba`), la próxima vez que se abra:** quedó en la nube la lápida del
   resaltado de prueba de Salmo 117:2 (`R9-949` en vivo, 235); el estado final de la nube es DEDUCIDO (cola vacía y
   cursor avanzado), no leído. Mirar que ese resaltado no exista y que los datos de antes (1 favorito, 5 notas,
-  1 resaltado y 1 carta) sigan.
-- **`R9-953` F1, con el arreglo de Duet D18** (236): con teclado, a 767 dp (`wm size 1280x2300`, densidad 480) y en
+  1 resaltado y 1 carta) sigan. (En la 236 no se pudo mirar: la app de ese AVD no tenía sesión con la cuenta; pasa
+  a la 236, abajo.)
+- ~~**`R9-953` F1, con el arreglo de Duet D18** (236): con teclado, a 767 dp (`wm size 1280x2300`, densidad 480) y en
   una pantalla de 1080x2400 a densidad 480 (800 dp; sin el arreglo no se da: AVD-D, 235; que siga bien): el título y la X a la
   vista y la X cierra; la hoja no pasa del overlay; el mínimo del campo baja en pantalla baja. Los dos números (el
-  tope de la hoja y el mínimo del campo) se ajustan en el aparato. Al final, `wm size reset` y `wm density reset`.
-- **`R9-954`, con «Pausar Inicio oculto»** (Duet D19, 236): repetir las corridas de la 235 con 100 000 y 200 000 (una
+  tope de la hoja y el mínimo del campo) se ajustan en el aparato. Al final, `wm size reset` y `wm density reset`.~~
+  (medido en la 236, `_scratch/S236-avd-F1-d18/informe-F1-d18.md`, contra la base del mismo día: a 767 dp la hoja
+  35–435 dp, título y X a la vista, la X cierra al primer toque, franja 77 dp, chips al alcance; a 800 dp, idéntico
+  a la base. Los números, como los calculó D18: no hizo falta ajustarlos)
+- ~~**`R9-954`, con «Pausar Inicio oculto»** (Duet D19, 236): repetir las corridas de la 235 con 100 000 y 200 000 (una
   tecla con Inicio montado; el arnés, `_scratch/S235-avd-B/corrida.sh.txt`): ¿0 cierres? Perfetto: ¿0 commits de
   Fabric por cuadro con Inicio oculto? Y la CPU del hilo principal con Inicio montado y oculto (`R9-959`: hoy 15-22 %
   en cualquier pantalla, 2-3 % sin Inicio), idealmente en release: lo de la 235 es debug en el emulador. El umbral
-  depende de la CPU del aparato (70 000 ya sobrevivía).
+  depende de la CPU del aparato (70 000 ya sobrevivía).~~ (medido en la 236, `_scratch/S236-avd-954/` y
+  `_scratch/S236-release/`: en debug, 3 de 3 vivas con 100 000 y 3 de 3 con 200 000 (la base del mismo día, 6 de 6
+  SIGABRT), 0 commits por cuadro y el hilo principal en 4-5 % (base 21 %); en release, sin D19 60 commits/s y 8-10 %,
+  con D19 0 y 2,2 %. En un teléfono real, sin medir)
 - **`R9-949`, la latencia real:** con una cuenta con datos, cuánto tarda «Conectando con tu cuenta…» hasta el primer
   snapshot; lo de la 235 (~1,4 s, sin llegar a ver la fila) es un piso. La evidencia de la corrida sin red no separa
   si el DNS se cortó con la vista ya al día: el caso de Fable H2 (Duet D17-12 b: cortar la red con la app al día e
   importar enseguida; ¿confirma al instante o espera?) queda para mirarlo si se repite. La cuenta y el respaldo, con
-  Victor.
+  Victor. (H2: preparado en la 236 y no corrido; ver la 236)
 - **`R9-953`, el cuadro de ~0,3 s del tope al reabrir** (P3 de pasada, inocuo): al reabrir la hoja con el teclado,
   un cuadro con el alto anterior del tope antes de ajustarse (`_scratch/S235-avd-C/informe-C.md`, las ráfagas
-  `c4-reabrir*`). Mirar si sigue con el arreglo de F1.
+  `c4-reabrir*`). Mirar si sigue con el arreglo de F1. (Medido en la 236: sigue, ~0,4-0,8 s, y a 767 dp cambió de
+  forma; a Duet D23: ver la 236)
 - **`R9-956`** (Duet D17-13): hueco aceptado por ahora (Victor, 235); la mirada de `R9-781` (arriba, «Sync») decide
   si se reabre.
+
+## De la sesión 236 (para el aparato)
+
+La evidencia de la 236: `_scratch/S236-avd-F1/` (F1, la base del mismo día y el guion `f1.sh.txt`),
+`S236-avd-F1-d18/` (F1 con D18 y las miradas chicas), `S236-avd-954/` (`R9-954` y `R9-959` en debug, base y
+`d19/`; el arnés con `relanzar` arreglado y `lote.sh.txt`), `S236-release/` (`R9-959` en release, antes y con D19),
+`S236-avd-chequeo/` (la cabecera, el aviso de lectio y el ensayo del corte por uid), `S236-prep-h2/` (el guion de
+H2) y `S236-h2/` (H2, no corrido). Lo de notas, SIN cuenta y con el DNS cortado, como en la 233.
+
+- **`R9-949`, el residuo H2 (Fable H2: sin red y el SDK sin notarlo), con la cuenta Google del AVD, de Victor**
+  (Victor: «sí, H2 con el corte por app»; en la 236, «Dejarlo para otra sesión»). En `Pixel_9_Pro_Prueba`: desinstalar
+  la app de Play, instalar el APK debug, entrar con la cuenta (con el sí de Victor en esa sesión), y el guion
+  (`_scratch/S236-h2/h2.sh.txt` sobre `_scratch/S236-prep-h2/corrida-h2.sh.txt`) con los textos de la interfaz en
+  inglés si la app queda en inglés. El corte, por uid y en ese orden: `cmd connectivity set-chain3-enabled true` y
+  después `set-package-networking-enabled false com.eternalstonebible.app` (al revés destruye los sockets: no mide
+  H2); se deshace con `true` y `set-chain3-enabled false`. El corte va DESPUÉS del selector de archivos, con el
+  diálogo «Importar y reemplazar» a la vista, y el toque enseguida. La lectura del resultado, en la tabla del §3 de
+  `_scratch/S236-prep-h2/informe.md` («no mide H2» no es «H2 descartado»).
+- **En la misma apertura, lo de la 235:** que el resaltado de prueba de Salmo 117:2 no exista y que los datos de
+  antes sigan (arriba, 235).
+- **`R9-953`, el salto de la hoja al reabrir, con el arreglo de Duet D23** (si entra): a 767 dp y a 952 dp, cerrando
+  con y sin teclado, que al subir el teclado el título y la X no salgan de la vista; cuánto dura el campo alto a
+  952 dp; si el overlay sin teclado mide lo mismo que la ventana (si no, el arreglo no actúa y queda lo de D18); que
+  bajar el teclado con «atrás» no haga crecer la hoja de golpe. El método: las ráfagas `screenrecord` de
+  `_scratch/S236-avd-F1-d18/rafagas/`.
+  <!-- S236-PENDIENTE: el resultado de la revisión de D23 decide si este punto queda (con su sha) o se tacha -->
+- **`R9-959`, a ojo:** el salto del brillo a 0,3 al EMPEZAR el deslizamiento hacia una ruta `features/*` (el
+  revisor de D19: sutil, la opacidad del halo); el brillo que vuelve al volver a Inicio (VISTO en debug y en release
+  por los commits, no a ojo). Y con la app en segundo plano e Inicio a la vista, ¿Android deja de dar cuadros?
+  (DEDUCIDO que sí; el foco no mira `AppState`).
+- **`R9-954` con audio** (el revisor de D19): `AudioWaveform` (el reproductor expandido, mientras suena) hace un
+  commit por cuadro: si el cierre vuelve con una nota de 100 000+ y el audio sonando, es esa carrera.
+- **`R9-954` y `R9-959` en un teléfono real** (sin medir; lo de la 236 es el emulador x86_64 sobre una CPU de
+  escritorio): el umbral de `R9-954` depende de la CPU; el costo de `R9-959` sería mayor (DEDUCIDO).
+- **La cabecera del lector a letra 2,0**, en otro idioma (`flexShrink` en el texto; medido solo en español:
+  «Siguiente» al 0,60 a 360 dp, legible). Duet D24 la mira por lectura.
+  <!-- S236-PENDIENTE: si Duet D24 encuentra un idioma o un tamaño ilegible en la cabecera, anotarlo aquí -->
+- **`R9-956`** (Duet D17-13): sigue como en la 235.

@@ -7,7 +7,8 @@ toda pérdida de datos y lo de camino común (P2 o más). Nada de esto bloquea e
 ## De la sesión 221
 
 - Lector: si varios versículos se colorean y uno rechaza, los anteriores ya guardados quedan sin pintar hasta reabrir
-  (`app/(tabs)/verse/[book]/[chapter].tsx`, `handleApplyHighlight`; Duet, por lectura; como antes).
+  (`app/(tabs)/verse/[book]/[chapter].tsx`, `handleApplyHighlight`; Duet, por lectura; como antes). **Resuelto en
+  la 236** (`0e5cd9e7`; su regresión, D20-A, arreglada en `74861409` antes del merge; `BUGS.md`, `R9-884`).
 - Galería de subrayados: solo recarga al tomar foco; una copia remota que llega con la galería abierta no se ve hasta
   volver (`app/(tabs)/highlights.tsx`; Duet, por lectura).
 - Lector: el audio que apaga el versículo de llegada no marca `arrivalDismissedRef` (`R9-929`); un cambio de versión
@@ -21,7 +22,8 @@ toda pérdida de datos y lo de camino común (P2 o más). Nada de esto bloquea e
 - Lector: al quitar `?verse` en el capítulo abierto (`R9-931`) se queda el chip del versículo anterior (el mismo efecto;
   Duet, por lectura; como en la base).
 - Prueba: `s221-r9-884-lector-pinta-guardado.test.tsx`, el caso de +5 ms depende del reloj real y a veces cae en la
-  corrida grande (Duet: 4 de 7 corridas en la base; sola pasa siempre).
+  corrida grande (Duet: 4 de 7 corridas en la base; sola pasa siempre). **Ya resuelto** (`226c851e`, `pinClock`;
+  lo vio el triaje de la 236 en el `git log` de la prueba).
 
 ## De la sesión 225
 
@@ -42,7 +44,10 @@ toda pérdida de datos y lo de camino común (P2 o más). Nada de esto bloquea e
   (Duet N, B3).
 - Licencias: la prueba de recortes se prueba a sí misma en un caso y el generador no comprueba `sourceSha256` fuera
   de línea (Duet N, B4); `nativeFromMissing` solo avisa (B5); el comentario de hosts del generador (B8); un recorte
-  pierde la sangría de su primera línea en la app (C1); el «30» de `scope` sin prueba (revisor E).
+  pierde la sangría de su primera línea en la app (C1); el «30» de `scope` sin prueba (revisor E). **Resuelto en la
+  236** (`1d8679f4`, solo pruebas; `BUGS.md`, `R9-554`): la tautología y el «30»; B5 y B8 ya estaban cerrados o no
+  son defecto, y `sourceSha256` no se puede comprobar fuera de línea (la fuente no se guarda). Sigue C1 (pide
+  `android/` y el build release).
 - Build: no se generan símbolos nativos para Play ni para Crashlytics NDK (`debugSymbolLevel`; Duet O, 2.6).
 - Build: `node_modules/.cache` desapareció entre la 226 y la 227 (el caché de POMs): la regeneración pidió `--fetch`.
 
@@ -87,7 +92,9 @@ De Duet D8 (`R9-945`, el tope en la interfaz), lo que pide sync y quedó (para l
 - Sync: el tope de 40 000 caracteres de las etiquetas unidas (`d.tags.join('').size() <= 40000`) no está en la
   interfaz. La hoja no lo alcanza (nombres de 40: 200 × 40 = 8 000); un import o sync, sí (D8; Duet D10-14).
 - Pruebas: `__tests__/readerNoteSheet.test.tsx` tiene una fuga en el arnés (la fila R9-205 deja el mock de
-  `intend` colgado y la siguiente lo hereda); el bloque de `R9-945` lo reinicia en su `beforeEach`.
+  `intend` colgado y la siguiente lo hereda); el bloque de `R9-945` lo reinicia en su `beforeEach`. Duet D23 (236)
+  lo arregla en el arnés, con el salto de la hoja al reabrir.
+  <!-- S236-PENDIENTE: si la revisión de D23 acepta y entra, marcar «Resuelto en la 236» con el sha -->
 
 De Duet D7: el orden en que el SDK web muestra la devolución de una escritura negada cambia entre corridas (2 de 30:
 desde la caché primero); `f3PendingWrite` acepta las dos formas medidas.
@@ -214,7 +221,8 @@ Del triaje de Duet D2 sobre la rama `fix/s230-reglas-lww` (`detail/S230-reglas-l
   final y puede no verse. Acortar el texto o subir las líneas de ese toast. **Medido en la 235** (AVD-A, en español):
   6 líneas; se corta «…y vuel[ve a intentarlo.]»; el número (199 939) sí se ve, en la última línea, y el borde de
   arriba del toast llega a la barra de estado. Una línea más (inglés, fuente grande) empujaría el número fuera
-  (deducido).
+  (deducido). **Resuelto en la 236** (`076abb2d`, el texto más corto; `0cf5dc8f`, 7 s; VISTO entero en 5 líneas en
+  español y 4 en inglés; `BUGS.md`, `R9-945`).
 
 ## De la sesión 234
 
@@ -277,6 +285,59 @@ Del triaje de Duet D2 sobre la rama `fix/s230-reglas-lww` (`detail/S230-reglas-l
 - Notas, `R9-953` F2 (el revisor de D16, H3, por lectura; AVD-C, visto en ráfagas): `NoteEditorModal` sigue montado
   entre aperturas y guarda el último alto del overlay; al reabrir, un cuadro de ~0,3 s con el tope anterior (corto,
   o alto y tapando los chips) mientras el teclado sube, y después se ajusta solo. Inocuo: ningún toque cae ahí.
+  **Re-medido en la 236, con D18:** sigue (~0,4 s a 767 dp, con el título y la X fuera de la vista; ~0,4-0,8 s a
+  952). A Duet D23, de autor (`BUGS.md`, `R9-953`, 236).
 - Notas, el editor del lector (AVD-A y AVD-C; visto): una franja de ~5 px de texto cortado en el borde de abajo de
   la hoja, justo sobre el teclado; y con el aviso del tope a la vista, el borde de arriba del campo queda cortado
-  bajo el del cuerpo. Cosmético; anterior al parche de F2.
+  bajo el del cuerpo. Cosmético; anterior al parche de F2. **Re-medido en la 236, con D18**
+  (`_scratch/S236-avd-F1-d18/` §2.2): la franja mide 1 px a 767 dp (no 5) y no se ve a 800; DEDUCIDO, texto del
+  lector que asoma por la última fila. El borde del campo con el aviso se ve entero al abrir (sin deslizar el
+  cuerpo; el aviso de la 235 era el rojo).
+
+## De la sesión 236
+
+Resueltos en la 236 (marcados arriba, en su sesión): el lector que no pintaba lo guardado antes de un rechazo (221),
+la prueba del reloj real (222, ya resuelta antes), las pruebas de licencias (227), el toast de lectio (233), y lo
+re-medido de la hoja de notas (235). Y este, que vivía en `detail/PENDIENTES-EN-VIVO.md` (194g):
+
+- Lector, letra del sistema a 2,0: la cabecera partía «Siguient / e» (194g, `_scratch/S194g/b2.png`). **Resuelto en
+  la 236** (el principal, elegido por el triaje: `111565ab`, «Anterior» y «Siguiente» en una línea con
+  `adjustsFontSizeToFit`; `dad00a8d`, el botón con `maxWidth: '100%'` y el texto con `flexShrink: 1`, porque el AVD
+  mostró que sin eso la palabra no se achicaba y «Siguiente» pisaba el título ~33 px). VISTO en el AVD
+  (`_scratch/S236-avd-chequeo/informe.md` §1; comparación en `cab-comparacion-f2.png`): a 427 y a 360 dp, una línea,
+  entera, sin «…» y sin pisar el título (37 px de aire); a letra 1,0, como era. `minimumFontScale={0.75}` no es un
+  piso en Android (Duet D20-C, por lectura del nativo; el AVD midió «Siguiente» al 0,60 y «Anterior» al 0,67 a 360
+  dp, legibles: ~10-25 % más grandes que a letra 1,0); la prueba ya no lo promete (`c5d1ed1b`). Cambio de aspecto:
+  Victor ve la captura antes del merge (CONTINUAR §8, 236).
+
+Nuevos:
+
+- Lector, letra 2,0 (visto en el AVD, `_scratch/S236-avd-F1-d18/informe-F1-d18.md` §2.4): la barra de herramientas
+  corta «Aa» en el borde derecho a 427 dp y «Doble» a 360 (DEDUCIDO: se desliza de lado); a 360 dp, las pestañas de
+  abajo dicen «Busc…», «Logr…» y «Ajust…».
+- Logros (visto en el AVD, tres carriles): el cuadro de un logro («Lector Dedicado», «Primeros Pasos») sale a
+  destiempo encima del lector y se come los toques; anuló un intento de medida en release y una captura de la
+  cabecera.
+- Inicio a la vista, en release con D19 (`_scratch/S236-release/informe-release.md` §6): bajó de 60 a 45-54 commits
+  por segundo y el hilo principal de 12-13 % a 8-9 %, sin explicar (puede ser que el brillo y el pulso arranquen con
+  el foco y no desde el montaje, o carga del emulador). En debug con D19, 36-38 commits/s con el `Choreographer` a
+  ~52 cuadros/s; DEDUCIDO, el pulso de la racha (racha 1). No es `R9-959` (Inicio a la vista anima a propósito).
+- Inicio con racha 1 o más: `uiautomator` sigue sin volcarlo con D19 (el pulso se ve; D19 solo pausa lo oculto).
+  Para las pruebas, una marca barata (un `testID` legible sin esperar el reposo) ayudaría (el carril de release).
+- Notas, la hoja del lector (Duet D18 y D20-D, por cálculo): con un overlay de menos de 250 dp el título queda bajo
+  una barra de estado de 52, y con menos de ~233 dp «Guardar» sale por abajo; una barra de estado de más de 0,08 ×
+  overlay + 36 dp también deja la X debajo (la regla no usa `useSafeAreaInsets`). Irreal en vertical (`app.json`
+  fija retrato); antes de D18 era peor.
+- Lector (Duet D20, por lectura, sobre `076abb2d`; anteriores a la 236): el `catch` del resaltado no avisa y limpia
+  la selección; si la escritura en la base salió bien y falló después la cola de sync, ese versículo queda sin pintar
+  aunque está guardado (contradice el comentario «nada de eso se guardó»). Sin re-mirar sobre `74861409`.
+- Pruebas de Inicio (Duet D21 y su revisor): ninguna de las seis suites, ni antes ni después del arnés compartido,
+  ve dos mutantes (`cifras-blancas` en HeroStats; el `useFocusEffect` de Inicio con `[]`). El arnés exporta
+  `services()` sin uso, y una cabecera de `homeVerseOfDayFavoriteToggle` quedó en 114 columnas.
+- Celestial (Duet D22 y su revisor, por lectura): `ShimmerEffect` no respeta reducir animaciones ni mira el foco (hoy
+  nadie lo enciende); `PulsingGlow` y `AnimatedParticles` no se montan en ningún lado y tampoco respetan reducir
+  animaciones ni el foco; `AnimatedParticles` usa `#fbbf24` fijo en modo oscuro (fuera del tema). `AudioWaveform` con
+  un `Modal` de RN o una hoja encima del reproductor expandido sigue animando mientras suena (a propósito).
+- Herramientas (`RECETAS.md`): Metro se cuelga cada ~50 min en una sesión larga; con RN 0.86, compilar desde un
+  worktree pide `subst W:` y además la precarga `w-realpath.cjs.txt`; el arnés `relanzar` de la 235 mandaba el
+  enlace antes del JS (una medida inválida).
