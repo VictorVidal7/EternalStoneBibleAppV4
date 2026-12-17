@@ -31,7 +31,10 @@ import {haptics} from '../lib/haptics';
 import {Achievement} from '../lib/achievements/types';
 import {getLocalizedAchievement} from '../lib/achievements/definitions';
 
-/** Lo que dice el aviso: uno, con sus puntos; varios, la cuenta y los nombres. */
+/**
+ * Lo que dice el aviso: uno, con sus puntos; varios, la cuenta y los nombres
+ * (de 3 en adelante, los dos primeros y «y N más»).
+ */
 export function achievementToastMessage(
   achievements: Achievement[],
   t: ReturnType<typeof useLanguage>['t'],
@@ -42,9 +45,18 @@ export function achievementToastMessage(
       .replace('{{name}}', names[0])
       .replace('{{points}}', String(achievements[0].points));
   }
+  // S237e (Victor): con 3 o más, dos nombres y «y N más»; con 2, los dos
+  // nombres como antes (a letra 2,0 entran).
+  const shown =
+    names.length > 2
+      ? t.achievements.unlockedToastNamesMore
+          .replace('{{first}}', names[0])
+          .replace('{{second}}', names[1])
+          .replace('{{rest}}', String(names.length - 2))
+      : names.join(', ');
   return t.achievements.unlockedToastMany
     .replace('{{count}}', String(achievements.length))
-    .replace('{{names}}', names.join(', '));
+    .replace('{{names}}', shown);
 }
 
 const ACHIEVEMENT_TOAST_MS = 6000;

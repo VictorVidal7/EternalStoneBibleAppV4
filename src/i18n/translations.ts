@@ -5070,6 +5070,8 @@ export const translations = {
       // D28 — el aviso chico (toast) que reemplazó al cuadro.
       unlockedToastOne: '🏅 ¡Logro desbloqueado! {{name}} (+{{points}} puntos)',
       unlockedToastMany: '🏅 ¡{{count}} logros desbloqueados! {{names}}',
+      // S237e — de 3 logros en adelante, dos nombres y el resto contado.
+      unlockedToastNamesMore: '{{first}}, {{second}} y {{rest}} más',
       unlockedToastAction: 'Ver',
       unlockMessage: 'Has desbloqueado:',
       pointsEarned: 'Has ganado',
@@ -6857,8 +6859,9 @@ export const translations = {
       search: 'Search',
       // S237c (D29) — the tab label only: «Achievements» was cut to
       // «Achieveme…» at normal font on a 360 dp phone. The screen's own
-      // title stays «My Achievements» (`headers.achievements`).
-      achievements: 'Badges',
+      // title stays «My Achievements» (`headers.achievements`). S237e —
+      // «Awards», not «Badges» (D30-3: it clashed with «Badges and Titles»).
+      achievements: 'Awards',
       favorites: 'Favorites',
       notes: 'Notes',
       settings: 'Settings',
@@ -11806,6 +11809,8 @@ export const translations = {
       unlockedToastOne:
         '🏅 Achievement unlocked! {{name}} (+{{points}} points)',
       unlockedToastMany: '🏅 {{count}} achievements unlocked! {{names}}',
+      // S237e — from 3 on, two names and the rest as a count.
+      unlockedToastNamesMore: '{{first}}, {{second}} and {{rest}} more',
       unlockedToastAction: 'View',
       unlockMessage: 'You unlocked:',
       pointsEarned: 'You earned',
