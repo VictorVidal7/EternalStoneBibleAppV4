@@ -512,8 +512,13 @@ export function row(verse: number, color: HighlightColor, chapter = 3): Row {
     updated_at: 2000,
   };
 }
-/** Pushes a row of Juan 3 into the fake table (as the reviewer of D24 did). */
-export const seed = (verse: number, color: string) =>
+/** Pushes a row of Juan 3 into the fake table (as the reviewer of D24 did);
+ *  `note` gives it one (D25: the ✕ asks before it removes a note). */
+export const seed = (
+  verse: number,
+  color: string,
+  note: string | null = null,
+) =>
   mockTable.rows.push({
     id: `h${verse}`,
     verse_id: `John:3:${verse}`,
@@ -522,7 +527,7 @@ export const seed = (verse: number, color: string) =>
     verse,
     color,
     category: null,
-    note: null,
+    note,
     created_at: 1,
     updated_at: 1,
   });
