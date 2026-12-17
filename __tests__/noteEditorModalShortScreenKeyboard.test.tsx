@@ -28,6 +28,7 @@ import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import type {ReactTestInstance} from 'react-test-renderer';
 import {NoteEditorModal} from '../src/components/reading/NoteEditorModal';
 import {translations} from '../src/i18n/translations';
+import {NOTE_MAX_CHARS, capNotice} from '../src/lib/limits/syncedFieldCaps';
 import {sheetOf} from './helpers/sheetHeight';
 
 const mockColors = new Proxy({}, {get: () => '#123456'});
@@ -61,6 +62,16 @@ const t = translations.es;
 const STATUS_BAR = 52;
 // The X's top edge under the sheet's top edge: 36 dp (informe-D, «Umbral»).
 const X_BELOW_SHEET_TOP = 36;
+// The title's top edge under the sheet's top edge: 32 dp, the sheet's
+// padding (informe-A §2, informe-C, informe-D; revisor D18). The title clears
+// the status bar only if the sheet starts 20 dp down or more: the overlay
+// starts at y = 0, under the status bar, so «the sheet fits the overlay» is
+// not enough on its own.
+const TITLE_BELOW_SHEET_TOP = 32;
+// What the cap notice takes from the body when it shows (a note over
+// 200 000): the notice and its 8 dp margin. MEASURED at 952 dp with the
+// keyboard up: the body went from 352 to 309 dp (informe-A §1).
+const CAP_NOTICE = 352 - 309;
 // What the sheet holds outside its scrolling body (padding, header, gap,
 // «Guardar»), with no cap notice: 450 dp of sheet − 236 dp of body at
 // 767 dp with the keyboard up (informe-A §4, informe-C §3).
@@ -132,19 +143,20 @@ const laidOut = (overlay: number) => {
   const field = limitsOf(screen.getByPlaceholderText(t.notes.placeholder));
   const pct = /^(\d+(?:\.\d+)?)%$/.exec(String(sheet.maxHeight));
   if (!pct) throw new Error(`the sheet's cap is ${sheet.maxHeight}`);
-  const sheetHeight = Math.max(
-    sheet.minHeight,
-    (overlay * Number(pct[1])) / 100,
-  );
+  const sheetCapPct = Number(pct[1]);
+  const sheetHeight = Math.max(sheet.minHeight, (overlay * sheetCapPct) / 100);
   const fieldHeight = Math.max(field.minHeight, field.maxHeight as number);
   const body = sheetHeight - SHEET_FIXED;
   return {
     sheetTop: overlay - sheetHeight,
     xTop: overlay - sheetHeight + X_BELOW_SHEET_TOP,
+    titleTop: overlay - sheetHeight + TITLE_BELOW_SHEET_TOP,
+    sheetCapPct,
     fieldMin: field.minHeight,
     fieldMax: field.maxHeight as number,
     sheetMin: sheet.minHeight,
     strip: Math.round(body - fieldHeight),
+    stripWithNotice: Math.round(body - CAP_NOTICE - fieldHeight),
   };
 };
 
@@ -157,6 +169,8 @@ describe('767 dp with the keyboard up (overlay 435 dp, measured)', () => {
     const at = laidOut(435);
     expect(at.sheetTop).toBeGreaterThanOrEqual(0);
     expect(at.xTop).toBeGreaterThanOrEqual(STATUS_BAR);
+    // Revisor D18 (A1): the title too, not only the X.
+    expect(at.titleTop).toBeGreaterThanOrEqual(STATUS_BAR);
   });
 
   it('and the field still leaves a thumb of the body to reach the passage and the chips (F2)', async () => {
@@ -181,6 +195,28 @@ describe('767 dp with the keyboard up (overlay 435 dp, measured)', () => {
     await layOutOverlay(427, 767);
     const at = laidOut(767);
     expect([at.sheetMin, at.fieldMin, at.fieldMax]).toEqual([450, 160, 268]);
+    expect(at.sheetCapPct).toBe(92);
+  });
+
+  // Revisor D18: with the cap notice showing (a note of 200 001), the strip
+  // is the 33 dp D16 left there (450 − 214 − 43 − 160): this fix keeps it,
+  // it does not reach 48. (The 41 of informe-D18 left out the notice's 8 dp
+  // margin.)
+  it('with the cap notice showing, the strip stays the 33 dp of D16', async () => {
+    setWindow(427, 767);
+    renderSheet(longNote(NOTE_MAX_CHARS + 1));
+    await layOutOverlay(427, 767);
+    await layOutOverlay(427, 435);
+    expect(
+      screen.getByText(
+        capNotice(
+          t.notes.tooLong,
+          {count: NOTE_MAX_CHARS + 1, max: NOTE_MAX_CHARS},
+          'es',
+        ),
+      ),
+    ).toBeTruthy();
+    expect(laidOut(435).stripWithNotice).toBe(450 - SHEET_FIXED - 43 - 160);
   });
 });
 
@@ -200,6 +236,8 @@ it.each([
     await layOutOverlay(w, overlay);
     const at = laidOut(overlay);
     expect([at.sheetMin, at.fieldMin, at.fieldMax]).toEqual([450, 160, field]);
+    // Revisor D18 (A7): the sheet's cap is the 92 % it was.
+    expect(at.sheetCapPct).toBe(92);
     expect(at.xTop).toBeGreaterThanOrEqual(STATUS_BAR);
   },
 );
@@ -233,10 +271,12 @@ it('a very short overlay: the sheet still fits, and the field stops at its floor
   const at = laidOut(300);
   expect(at.sheetTop).toBeGreaterThanOrEqual(0);
   expect(at.sheetMin).toBe(276); // 92 % of 300
+  // Revisor D18 (A1): the 8 % left above it (24 dp) still clears the title.
+  expect(at.titleTop).toBeGreaterThanOrEqual(STATUS_BAR);
   expect([at.fieldMin, at.fieldMax]).toEqual([96, 96]);
 });
 
-it('for every overlay from 200 to 1000 dp the sheet fits and the field never grows', async () => {
+it('for every overlay from 200 to 1000 dp the sheet fits and the field never shrinks', async () => {
   setWindow(427, 1000);
   renderSheet(longNote(100000));
   let lastField = 0;
@@ -245,7 +285,7 @@ it('for every overlay from 200 to 1000 dp the sheet fits and the field never gro
     const at = laidOut(overlay);
     expect(at.sheetTop).toBeGreaterThanOrEqual(0);
     // The minimum never beats the cap, not even by a fraction of a dp.
-    expect(at.sheetMin).toBeLessThanOrEqual((overlay * 92) / 100);
+    expect(at.sheetMin).toBeLessThanOrEqual((overlay * at.sheetCapPct) / 100);
     expect(at.fieldMin).toBeLessThanOrEqual(at.fieldMax);
     // A taller overlay never makes the field shorter.
     expect(at.fieldMax).toBeGreaterThanOrEqual(lastField);
