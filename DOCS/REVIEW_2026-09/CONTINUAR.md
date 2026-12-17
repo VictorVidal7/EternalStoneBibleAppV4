@@ -2497,6 +2497,12 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `_scratch/S236-avd-chequeo/cab-comparacion-f2.png`, de arriba abajo 427 antes, 427 ahora, 360 antes, 360
     ahora) y el aviso de lectio (el texto sin «con ella tendría … y el máximo es …», 7 s:
     `_scratch/S236-avd-F1-d18/lx-es-toast.png` y `lx-en2-toast.png`; el de 7 s, `_scratch/S236-avd-chequeo/`).
+  - **Antes del merge (bloquea; lo pidió el asesor):** un revisor independiente de la versión final de
+    `handleApplyHighlight` (`28105c19`, la tercera de la sesión: las dos anteriores trajeron una regresión que solo
+    vio un lector de afuera). Se lanzó al cierre de la 236 y la sesión se pausó antes de su informe (Victor:
+    «pausar y dejar lo pendiente para la próxima»): en la 237, leer su informe si su worktree sigue
+    (`.claude/worktrees/agent-a064f2bc81e86b760/DOCS/REVIEW_2026-09/_scratch/S236-rev-D24fix/`) o relanzarlo; si
+    agrega filas, `validate` una vez y actualizar las cifras.
   - **El OK de merge y push de `fix/s236-inicio-y-f1`.** Mergear no publica nada: las reglas siguen en el borrador.
   - ~~D23 (el salto de la hoja al reabrir) y D24 (el segundo lector adversario): su resultado, antes del merge.~~
     Llegaron y entraron (§4, ítem 47). Lo que dejan para Victor: con `flexShrink`, a 320 dp y letra 2,0
