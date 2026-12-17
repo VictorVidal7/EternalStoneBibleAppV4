@@ -467,3 +467,53 @@ it('D28-8 (igual, H7 no elegido): los logros de CAPÍTULOS se desbloquean pero n
   expect(mockNotify).not.toHaveBeenCalled();
   r.unmount();
 });
+
+it('D28-13 (revisor, f22c3d29): el aviso de LIBRO COMPLETO que llega con el lector tapado también espera; sale al destaparse, una vez', async () => {
+  // Juan entero leído (John, 21 capítulos): al montar, la detección de libro
+  // completo arranca syncBookCompletion. Se resuelve DESPUÉS de tapar el
+  // lector (otra ruta encima), como una sincronización lenta.
+  const full: Record<number, number> = {};
+  for (let c = 1; c <= 21; c++) full[c] = 100;
+  const prevProgress = mockStable.progress;
+  const prevSync = mockStable.services.achievementService.syncBookCompletion;
+  let resolveSync: (a: unknown[]) => void = () => {};
+  const sync = jest.fn(
+    () =>
+      new Promise<unknown[]>(res => {
+        resolveSync = res;
+      }),
+  );
+  mockStable.progress = {
+    progress: {John: full},
+    updateChapterProgress: jest.fn(),
+  };
+  mockStable.services.achievementService.syncBookCompletion = sync;
+  mockTrack.mockImplementation(async () => []);
+  try {
+    const r = render(tree());
+    await flush();
+    expect(sync).toHaveBeenCalledTimes(1);
+    await act(async () => blurReader());
+    await flush();
+    await act(async () => resolveSync([unlocked('first_book')]));
+    await flush();
+    // Tapado: guardado, sin aviso.
+    expect(mockNotify).not.toHaveBeenCalled();
+    expect(screen.queryByText(/desbloquead/)).toBeNull();
+
+    await act(async () => focusReader());
+    await flush();
+    expect(notifiedIds()).toEqual(['first_book']);
+    expect(screen.getByText(/¡Logro desbloqueado!/)).toBeTruthy();
+    // Volver a taparlo y destaparlo no lo repite.
+    await act(async () => blurReader());
+    await act(async () => focusReader());
+    await flush();
+    expect(mockNotify).toHaveBeenCalledTimes(1);
+    r.unmount();
+    expect(mockNotify).toHaveBeenCalledTimes(1);
+  } finally {
+    mockStable.progress = prevProgress;
+    mockStable.services.achievementService.syncBookCompletion = prevSync;
+  }
+});
