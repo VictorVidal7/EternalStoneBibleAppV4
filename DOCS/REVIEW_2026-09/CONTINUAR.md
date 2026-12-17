@@ -1096,6 +1096,8 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
      siguiente**, con el inset real.
   4. **El diálogo del ✕ de `R9-960`: sí a los dos cambios** (se cierra al cambiar de capítulo o versión; no se abre si
      el capítulo cambió mientras el ✕ leía).
+  5. **A5 (un logro con el lector en otra pestaña): dejarlo como pide E** (el aviso sale al volver al lector; si no
+     vuelve, no sale y el logro queda en la pestaña). D30-4 proponía soltarlo al cambiar de pestaña: no.
 
 - **Decidido por Victor en la 237 y la 237c** (en los chats de la 237 y la 237c, 2026-12-17; AskUserQuestion). Manda
   sobre `BUGS.md`. Detalle: `detail/S230-reglas-lww.md` §14.
@@ -2537,7 +2539,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `.part` del bundle.
   - **El OK de merge y push** de `fix/s237c-lector-y-pestanas`, después de D30.
   - ~~**Aspecto, para mirar**~~ Victor (237d, §7): «Awards» en la pestaña en inglés; «y N más»; los toasts con el
-    inset, en la rama siguiente; sí a los dos cambios del ✕. A5, informado. Lo que sigue es el texto de la 237c.
+    inset, en la rama siguiente; sí a los dos cambios del ✕; A5, como pide E (D30-4, no). Lo que sigue es el texto de la 237c.
   - **Aspecto, para mirar (con captura en `_scratch/S237c-avd/`):** «Badges» abre «My Achievements», que adentro
     enlaza a «Badges and Titles» / «My Badges» (dos cosas llamadas «badges»); un aviso de 3 logros a letra 2,0 se
     corta («…Estudiante Di…»; opción: la cuenta, dos nombres y «y N más»); todos los toasts quedan bajo la barra de
