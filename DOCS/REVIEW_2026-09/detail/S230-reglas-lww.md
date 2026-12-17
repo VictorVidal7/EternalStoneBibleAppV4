@@ -666,8 +666,8 @@ en vivo, hecho.
 
 ## 13. Sesión 236: Duet D18 y D19 de vuelta, lo en vivo, y una segunda tanda chica sin sync
 
-Fecha: 2026-12-16 (los commits de Duet llevan 2026-12-17). Rama `fix/s236-inicio-y-f1`, desde `main` `7d80555a`; el
-último commit de código, `c5d1ed1b`. Nada se desplegó ni se pusheó. Principal Opus 5.5 `high`; el asesor Fable,
+Fecha: 2026-12-16 y 17. Rama `fix/s236-inicio-y-f1`, desde `main` `7d80555a`; el último commit de código,
+`1015e690`. Nada se desplegó ni se pusheó. Principal Opus 5.5 `high`; el asesor Fable,
 pocas veces (Victor: «consultar con advisor»); agentes Opus (cuatro carriles de AVD y uno de release, un
 inventario y una geometría de solo lectura, la preparación de H2, un triaje, cuatro revisores, docs). Sin cambios de
 `src/lib/sync/`, de servicios ni de reglas. El detalle de cada número, en `BUGS.md`; la evidencia, en
@@ -675,16 +675,19 @@ inventario y una geometría de solo lectura, la preparación de H2, un triaje, c
 
 **Lo que entró.**
 
-| Qué                                          | Commits                                                                | Para qué                                                                                            |
-| -------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `R9-959` y `R9-954` («Pausar Inicio oculto») | `e3f18b27` (Duet D19, autor); `fe7729a6` (filas del revisor)           | `useScreenFocused`: sin foco, el brillo de `ShimmerCard` y el pulso de la racha se pausan           |
-| `R9-953` F1                                  | `5ed3f59f` (Duet D18, autor); `dd7db14d` (filas del revisor)           | La hoja de nota nunca pasa del overlay; lo que cede la hoja lo cede el campo, hasta 96 dp           |
-| El lector: lo guardado antes de un rechazo   | `0e5cd9e7`; su regresión: `74861409` (arreglo), `22b8e465`, `0f900a11` | VISTOS 221; D20-A (el mapa de otro capítulo) y D20-B (la prueba mira cada versículo)                |
-| La cabecera del lector a letra 2,0           | `111565ab`, `dad00a8d`; `c5d1ed1b` (la prueba, por D20-C)              | VISTOS 194g: «Anterior» y «Siguiente» en una línea, achicadas dentro de su lado                     |
-| El aviso de lectio                           | `076abb2d` (el texto), `0cf5dc8f` (7 s)                                | VISTOS 233 (`R9-945`): entero y legible                                                             |
-| Licencias, pruebas                           | `1d8679f4`                                                             | VISTOS 227: el recorte contra la fuente real; el «30» de `scope` derivado                           |
-| El arnés de Inicio                           | `a84b8c08` (Duet D21, autor)                                           | Las seis suites que montan Inicio, sobre `__tests__/helpers/homeHarness.tsx` (−1 300 / +709 líneas) |
-| El barrido de `ShimmerEffect`                | `d3ed4f53` (Duet D22, autor)                                           | Defecto latente (inventario C): se cancela al apagarse y al desmontar                               |
+| Qué                                          | Commits                                                                | Para qué                                                                                                      |
+| -------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `R9-959` y `R9-954` («Pausar Inicio oculto») | `e3f18b27` (Duet D19, autor); `fe7729a6` (filas del revisor)           | `useScreenFocused`: sin foco, el brillo de `ShimmerCard` y el pulso de la racha se pausan                     |
+| `R9-953` F1                                  | `5ed3f59f` (Duet D18, autor); `dd7db14d` (filas del revisor)           | La hoja de nota nunca pasa del overlay; lo que cede la hoja lo cede el campo, hasta 96 dp                     |
+| El lector: lo guardado antes de un rechazo   | `0e5cd9e7`; su regresión: `74861409` (arreglo), `22b8e465`, `0f900a11` | VISTOS 221; D20-A (el mapa de otro capítulo) y D20-B (la prueba mira cada versículo)                          |
+| La cabecera del lector a letra 2,0           | `111565ab`, `dad00a8d`; `c5d1ed1b` (la prueba, por D20-C)              | VISTOS 194g: «Anterior» y «Siguiente» en una línea, achicadas dentro de su lado                               |
+| El aviso de lectio                           | `076abb2d` (el texto), `0cf5dc8f` (7 s)                                | VISTOS 233 (`R9-945`): entero y legible                                                                       |
+| Licencias, pruebas                           | `1d8679f4`                                                             | VISTOS 227: el recorte contra la fuente real; el «30» de `scope` derivado                                     |
+| El arnés de Inicio                           | `a84b8c08` (Duet D21, autor)                                           | Las seis suites que montan Inicio, sobre `__tests__/helpers/homeHarness.tsx` (−1 300 / +709 líneas)           |
+| El barrido de `ShimmerEffect`                | `d3ed4f53` (Duet D22, autor)                                           | Defecto latente (inventario C): se cancela al apagarse y al desmontar                                         |
+| El salto de la hoja al reabrir (`R9-953`)    | `f9f807a8` (Duet D23, autor); `c73eeade`, `22c33407` (el revisor)      | Olvidar el alto del overlay al reabrir; sin teclado, el mínimo en % del overlay; la fuga de `readerNoteSheet` |
+| El lector: D24-A y D24-B                     | `28105c19`; `8a9118f9` (pruebas de D24, autor Claude)                  | Cada versículo se pinta al resolver su escritura; la selección se limpia solo si es la del toque              |
+| `CAP_NOTICE_MS` (D24-E)                      | `1015e690`                                                             | Del archivo de ruta a `syncedFieldCaps` (Fast Refresh), mismo valor                                           |
 
 **Lo medido** (el AVD, sin cuenta y con el DNS cortado, salvo donde dice; VISTO salvo donde dice).
 
@@ -718,11 +721,22 @@ inventario y una geometría de solo lectura, la preparación de H2, un triaje, c
   (`INSTRUCCIONES-D21.md` y `revision-D19.md`); el autor del parche venía como `essb` y entró como `Claude`.
 - **D22** (autor del barrido de `ShimmerEffect`): «acepto» del revisor Opus; los 3 mutantes vivos, equivalentes en
   Reanimated real.
-- **D23** (autor: el salto de la hoja al reabrir): volvió; su revisión no llegó al cierre.
-  <!-- S236-PENDIENTE: la revisión de D23: veredicto, mutantes, sha del commit si entra y lo que queda para el aparato -->
+- **D23** (autor: el salto de la hoja al reabrir; `f9f807a8`): «acepto con cambios» del revisor Opus (`c73eeade`,
+  cuatro filas; `22c33407`, el porcentaje del mínimo de la hoja contra el overlay y no `sheetRoom`: con un overlay más
+  alto que la ventana daba 478 en vez de 450); 18 mutantes, 12 muertos y 6 equivalentes o no probables en jest. La
+  fuga de `readerNoteSheet` (VISTOS 232), arreglada en el arnés (sin el reinicio común caen 6 de 22). En el AVD
+  (`_scratch/S236-avd-D23/`): el primer cuadro ya es la hoja de la ventana (8 de 8); a 952 dp el campo alto,
+  0,17-0,27 s (antes 0,39-0,77); a 767 dp el título y la X siguen saliendo por arriba, 0,13-0,22 s (antes ~0,4), y
+  con el panel de emojis de Gboard 0,21-0,24 s. Mejorado, no eliminado: VISTOS 236.
 - **D24** (segundo lector adversario, de la segunda tanda `076abb2d..c5d1ed1b`: el arreglo de D20-A, la cabecera, el
-  arnés y el barrido): no llegó al cierre.
-  <!-- S236-PENDIENTE: el resultado de D24: hallazgos, triaje y, si hay algo cierto, su commit y su marca en BUGS -->
+  arnés y el barrido): A (media), el repintado acumulado pisaba un color más nuevo guardado por otra aplicación sobre
+  el mismo versículo (la variante del `catch`, regresión de la sesión; la rama de éxito ya fallaba antes); B
+  (baja-media, anterior), al terminar se borraba una selección o un selector hecho después. Arreglados en `28105c19`
+  (cada versículo se pinta al resolver su escritura, con la guarda de capítulo; la selección se limpia solo si sigue
+  siendo la del toque); pruebas de D24, `8a9118f9` (4 filas que fallaban); 6 mutantes, 5 muertos y 1 redundante. El
+  arnés de Inicio (D21): 0 hallazgos (11 mutantes, la misma cuenta en las suites viejas y nuevas). C (info), la
+  cabecera a 320 dp: a §8, con la captura. D, redundancias inocuas en `ShimmerEffect`. E: `CAP_NOTICE_MS` del
+  archivo de ruta a `src/lib/limits/syncedFieldCaps.ts` (`1015e690`; Fast Refresh), mismo valor.
 
 **Decidido.**
 
@@ -735,8 +749,9 @@ inventario y una geometría de solo lectura, la preparación de H2, un triaje, c
   222), los cuatro hechos.
 - **Del aspecto:** la cabecera del lector a letra 2,0 y el aviso de lectio (el texto más corto y 7 s) se le muestran
   a Victor antes del merge (CONTINUAR §8, 236).
-- **Por el cierre** (el escritor de los docs; el principal puede cambiarlo): la regresión D20-A no se numera (la trajo un arreglo de la misma sesión y no llegó a `main`):
-  va en la entrada de `R9-884` y en VISTOS 221.
+- **Por el cierre** (el escritor de los docs; el principal lo confirmó): las regresiones D20-A y D24-A no se
+  numeran (las trajo un arreglo de la misma sesión y no llegaron a `main`): van en la entrada de `R9-884` y en
+  VISTOS 221.
 
 **Lo descartado, con su porqué.**
 
@@ -756,14 +771,14 @@ en su máquina (781 suites, 9 891).
 <!-- S236-PENDIENTE: `NODE_ENV=development npm run validate` sobre el último commit de código (y `npm run test:rules`): suites, pruebas y verde o rojo -->
 
 **Estado.** ✅ ARREGLADO: `R9-954` y `R9-959` (con el barrido latente, D22), F1 de `R9-953`, y sin número el lector
-de la 221 con su regresión D20-A, la cabecera de la 194g, las pruebas de licencias de la 227 y el aviso de lectio de
-`R9-945`. 📱 EN VIVO: el residuo H2 de `R9-949`. P1 + P2 = 2 (`R9-126`, `R9-136`); 15 abiertos y 2 sin verificar de
+de la 221 con sus regresiones D20-A y D24-A (y D24-B, anterior), la fuga de `readerNoteSheet` (VISTOS 232), la cabecera de la 194g, las pruebas de licencias de la 227 y el aviso de lectio de
+`R9-945`. Mejorado y no eliminado (VISTOS 236): el salto de la hoja al reabrir (D23). 📱 EN VIVO: el residuo H2 de `R9-949`. P1 + P2 = 2 (`R9-126`, `R9-136`); 15 abiertos y 2 sin verificar de
 959, todos con etiqueta; «sin etiqueta: 0».
 
 **Lo que queda.**
 
-- El OK de Victor para mergear, después de ver la cabecera y el aviso de lectio.
-- D23 (su revisión) y D24 (el segundo lector adversario).
+- El OK de Victor para mergear, después de ver la cabecera (con D24-C: ~13,6 dp a 320 dp) y el aviso de lectio.
+- El salto de la hoja al reabrir, mejorado por D23 y no eliminado (VISTOS 236).
 - H2 de `R9-949` y la mirada a la cuenta del AVD (la lápida de Salmo 117:2), en la próxima sesión con el AVD:
   desinstalar la app de Play, instalar el debug y entrar con la cuenta (con el sí de Victor);
   `detail/PENDIENTES-EN-VIVO.md`, 236.

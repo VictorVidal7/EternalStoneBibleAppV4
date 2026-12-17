@@ -19656,7 +19656,14 @@ favorites.id` (`BackupService.ts:1763-1783`, `INSERT` sin `OR REPLACE`; `:1758`,
       `__tests__/s236-d20-lector-copia-vieja-del-mapa.test.tsx`), rojas sobre `076abb2d` y verdes después. D20-B
       (`0f900a11`): la prueba de la 236 mira el color de cada versículo, no si el color está en pantalla (un
       mutante que cruzaba colores vivía). Lectura ajena del arreglo: Duet D24 (segundo lector adversario).
-      <!-- S236-PENDIENTE: el resultado de Duet D24 sobre `74861409` (¿la guarda de capítulo alcanza: versión, libro, el mismo capítulo reabierto?) y sobre el resto de la segunda tanda (`076abb2d..c5d1ed1b`) -->
+      - **Lo que encontró D24 (segundo lector adversario; `_scratch/S236-duet/D24-vuelta/informe-D24.md`).** A
+        (media): el repintado acumulado pisaba un color más nuevo guardado por otra aplicación sobre el mismo
+        versículo (la variante del `catch`, regresión de la sesión; en la rama de éxito ya fallaba antes). B
+        (baja-media, anterior a la 236): al terminar, se borraba una selección o un selector hecho después del toque.
+        **✅ ARREGLADO en la sesión 236** (el principal, `28105c19`): cada versículo se pinta al resolver su escritura,
+        con la guarda de capítulo, y la selección se limpia solo si el capítulo y la selección siguen siendo los del
+        toque. Pruebas de D24: `8a9118f9` (autor `Claude <noreply@anthropic.com>`; 4 filas que fallaban). 6
+        mutantes: 5 muertos y 1 redundante. Como D20-A, sin número: nunca llegó a `main`.
 
 - **`R9-885` (S212, autor d6b / subrayados, el ✕ que lee antes de entrar a la cadena — P3) — 🐛 el ✕ del lector lee
   filas en `handleRemoveHighlightRequest` (el aviso de nota o categoría) antes de llamar al servicio: un color tocado
@@ -21456,10 +21463,22 @@ set-chain3-enabled true` y después `set-package-networking-enabled false <paque
       abrir (no se deslizó el cuerpo). El cuadro al reabrir sigue, y a 767 cambió de forma: ~0,4 s con la hoja de
       antes de subir el teclado, empujada hacia arriba, el título y la X fuera de la vista y el lector asomando entre
       la hoja y el teclado; a 952, el campo alto ~0,4-0,8 s, como en la 235. Inocuo (ningún toque cae ahí), pero
-      Victor lo mandó a Duet D23 (de autor): olvidar el alto del overlay al reabrir y, sin teclado, el mínimo de la
-      hoja en porcentaje del overlay, para que nunca pase del overlay aunque el estado vaya atrasado.
-      <!-- S236-PENDIENTE: la revisión de Duet D23 (el salto al reabrir; `_scratch/S236-duet/D23-vuelta/`): veredicto, sha del commit si entra, y si cierra el cuadro de ~0,4 s y la fuga de `intend` de `readerNoteSheet` (VISTOS 232) -->
-    - Duet D20 (lector adversario de la primera tanda), D-4: con un overlay de menos de 250 dp el título queda bajo
+      fue a Duet D23 (de autor).
+    - **El salto al reabrir: mejorado en la sesión 236, no eliminado** (Duet D23, de autor: `f9f807a8`, autor
+      `Claude <noreply@anthropic.com>`; revisor Opus, «acepto con cambios»: `c73eeade`, cuatro filas que el set del
+      autor dejaba pasar, y `22c33407`, el porcentaje del mínimo de la hoja se toma del overlay y no de `sheetRoom`:
+      con un overlay más alto que la ventana daba 478 en vez de 450). La hoja olvida el alto del overlay al abrir otra
+      vez, y sin teclado su mínimo va en porcentaje del overlay. 18 mutantes del revisor: 12 muertos y 6 equivalentes
+      o no probables en jest. **VISTO en el AVD** (`_scratch/S236-avd-D23/`): el primer cuadro ya es la hoja de la
+      ventana (8 de 8; antes, la de la apertura anterior); a 952 dp el campo alto dura 0,17-0,27 s (antes
+      0,39-0,77); a 767 dp el salto con el título y la X fuera por arriba SIGUE, más corto: 0,13-0,22 s (antes ~0,4);
+      con el panel de emojis de Gboard a 767 dp salen por arriba 0,21-0,24 s y se asienta con el título a la vista
+      (5 dp bajo la barra); «atrás» con una nota corta no hace saltar la hoja alta. Inocuo (nadie toca nada en ese
+      rato): sigue como VISTO 236, sin número; cerrarlo pide otra vía (el cambio de tamaño nativo llega a JS un render
+      tarde). La fila del límite bajo (overlay de menos de 250 dp, el título bajo la barra; de menos de ~233,
+      «Guardar» fuera), documentada en las pruebas, no arreglada. Con D23, la fuga de `intend` de
+      `__tests__/readerNoteSheet.test.tsx` (VISTOS 232) se arregla en el arnés: sin el reinicio común caen 6 de 22.
+    - Duet D20 (lector adversario de la primera tanda), D: con un overlay de menos de 250 dp el título queda bajo
       la barra, y con menos de ~233 dp «Guardar» sale por abajo (por cálculo; antes de D18 era peor; irreal en
       vertical): VISTOS 236.
 

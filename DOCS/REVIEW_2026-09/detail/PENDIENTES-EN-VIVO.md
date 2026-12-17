@@ -1204,7 +1204,7 @@ emulador comparte el portapapeles con Windows: revisar las capturas (la barra de
 La evidencia de la 236: `_scratch/S236-avd-F1/` (F1, la base del mismo día y el guion `f1.sh.txt`),
 `S236-avd-F1-d18/` (F1 con D18 y las miradas chicas), `S236-avd-954/` (`R9-954` y `R9-959` en debug, base y
 `d19/`; el arnés con `relanzar` arreglado y `lote.sh.txt`), `S236-release/` (`R9-959` en release, antes y con D19),
-`S236-avd-chequeo/` (la cabecera, el aviso de lectio y el ensayo del corte por uid), `S236-prep-h2/` (el guion de
+`S236-avd-chequeo/` (la cabecera, el aviso de lectio y el ensayo del corte por uid), `S236-avd-D23/` (el salto de la hoja al reabrir, con D23), `S236-prep-h2/` (el guion de
 H2) y `S236-h2/` (H2, no corrido). Lo de notas, SIN cuenta y con el DNS cortado, como en la 233.
 
 - **`R9-949`, el residuo H2 (Fable H2: sin red y el SDK sin notarlo), con la cuenta Google del AVD, de Victor**
@@ -1218,12 +1218,14 @@ H2) y `S236-h2/` (H2, no corrido). Lo de notas, SIN cuenta y con el DNS cortado,
   `_scratch/S236-prep-h2/informe.md` («no mide H2» no es «H2 descartado»).
 - **En la misma apertura, lo de la 235:** que el resaltado de prueba de Salmo 117:2 no exista y que los datos de
   antes sigan (arriba, 235).
-- **`R9-953`, el salto de la hoja al reabrir, con el arreglo de Duet D23** (si entra): a 767 dp y a 952 dp, cerrando
+- ~~**`R9-953`, el salto de la hoja al reabrir, con el arreglo de Duet D23** (si entra): a 767 dp y a 952 dp, cerrando
   con y sin teclado, que al subir el teclado el título y la X no salgan de la vista; cuánto dura el campo alto a
   952 dp; si el overlay sin teclado mide lo mismo que la ventana (si no, el arreglo no actúa y queda lo de D18); que
   bajar el teclado con «atrás» no haga crecer la hoja de golpe. El método: las ráfagas `screenrecord` de
-  `_scratch/S236-avd-F1-d18/rafagas/`.
-  <!-- S236-PENDIENTE: el resultado de la revisión de D23 decide si este punto queda (con su sha) o se tacha -->
+  `_scratch/S236-avd-F1-d18/rafagas/`.~~ (medido en la 236 con D23, `f9f807a8` y `22c33407`;
+  `_scratch/S236-avd-D23/`: el primer cuadro ya es la hoja de la ventana, 8 de 8; a 952 dp el campo alto, 0,17-0,27 s;
+  a 767 dp el título y la X siguen saliendo por arriba 0,13-0,22 s, y con el panel de emojis 0,21-0,24 s; «atrás»
+  con nota corta no salta. Mejorado, no eliminado: VISTOS 236)
 - **`R9-959`, a ojo:** el salto del brillo a 0,3 al EMPEZAR el deslizamiento hacia una ruta `features/*` (el
   revisor de D19: sutil, la opacidad del halo); el brillo que vuelve al volver a Inicio (VISTO en debug y en release
   por los commits, no a ojo). Y con la app en segundo plano e Inicio a la vista, ¿Android deja de dar cuadros?
@@ -1234,5 +1236,7 @@ H2) y `S236-h2/` (H2, no corrido). Lo de notas, SIN cuenta y con el DNS cortado,
   escritorio): el umbral de `R9-954` depende de la CPU; el costo de `R9-959` sería mayor (DEDUCIDO).
 - **La cabecera del lector a letra 2,0**, en otro idioma (`flexShrink` en el texto; medido solo en español:
   «Siguiente» al 0,60 a 360 dp, legible). Duet D24 la mira por lectura.
-  <!-- S236-PENDIENTE: si Duet D24 encuentra un idioma o un tamaño ilegible en la cabecera, anotarlo aquí -->
+  D24-C (por cálculo): con `flexShrink`, a 320 dp y letra 2,0 «Siguiente» queda en ~13,6 dp, menos que el tamaño
+  normal (14); desde una escala de ~1,2 a 360 dp se queda en ~16,8. A Victor con la captura (CONTINUAR §8, 236); si
+  se cambia, medir a 320 dp.
 - **`R9-956`** (Duet D17-13): sigue como en la 235.

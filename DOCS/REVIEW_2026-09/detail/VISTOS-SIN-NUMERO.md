@@ -92,9 +92,8 @@ De Duet D8 (`R9-945`, el tope en la interfaz), lo que pide sync y quedó (para l
 - Sync: el tope de 40 000 caracteres de las etiquetas unidas (`d.tags.join('').size() <= 40000`) no está en la
   interfaz. La hoja no lo alcanza (nombres de 40: 200 × 40 = 8 000); un import o sync, sí (D8; Duet D10-14).
 - Pruebas: `__tests__/readerNoteSheet.test.tsx` tiene una fuga en el arnés (la fila R9-205 deja el mock de
-  `intend` colgado y la siguiente lo hereda); el bloque de `R9-945` lo reinicia en su `beforeEach`. Duet D23 (236)
-  lo arregla en el arnés, con el salto de la hoja al reabrir.
-  <!-- S236-PENDIENTE: si la revisión de D23 acepta y entra, marcar «Resuelto en la 236» con el sha -->
+  `intend` colgado y la siguiente lo hereda); el bloque de `R9-945` lo reinicia en su `beforeEach`. **Resuelto en
+  la 236** (Duet D23, `f9f807a8`, en el arnés; sin el reinicio común caen 6 de 22).
 
 De Duet D7: el orden en que el SDK web muestra la devolución de una escritura negada cambia entre corridas (2 de 30:
 desde la caché primero); `f3PendingWrite` acepta las dos formas medidas.
@@ -286,7 +285,7 @@ Del triaje de Duet D2 sobre la rama `fix/s230-reglas-lww` (`detail/S230-reglas-l
   entre aperturas y guarda el último alto del overlay; al reabrir, un cuadro de ~0,3 s con el tope anterior (corto,
   o alto y tapando los chips) mientras el teclado sube, y después se ajusta solo. Inocuo: ningún toque cae ahí.
   **Re-medido en la 236, con D18:** sigue (~0,4 s a 767 dp, con el título y la X fuera de la vista; ~0,4-0,8 s a
-  952). A Duet D23, de autor (`BUGS.md`, `R9-953`, 236).
+  952). A Duet D23, de autor (`BUGS.md`, `R9-953`, 236): mejorado, no eliminado (VISTOS 236).
 - Notas, el editor del lector (AVD-A y AVD-C; visto): una franja de ~5 px de texto cortado en el borde de abajo de
   la hoja, justo sobre el teclado; y con el aviso del tope a la vista, el borde de arriba del campo queda cortado
   bajo el del cuerpo. Cosmético; anterior al parche de F2. **Re-medido en la 236, con D18**
@@ -324,13 +323,22 @@ Nuevos:
   ~52 cuadros/s; DEDUCIDO, el pulso de la racha (racha 1). No es `R9-959` (Inicio a la vista anima a propósito).
 - Inicio con racha 1 o más: `uiautomator` sigue sin volcarlo con D19 (el pulso se ve; D19 solo pausa lo oculto).
   Para las pruebas, una marca barata (un `testID` legible sin esperar el reposo) ayudaría (el carril de release).
-- Notas, la hoja del lector (Duet D18 y D20-D, por cálculo): con un overlay de menos de 250 dp el título queda bajo
+- Notas, la hoja del lector al reabrirla (P3; VISTO en el AVD, `_scratch/S236-avd-D23/`): **mejorado por D23**
+  (`f9f807a8`, `22c33407`), **no eliminado**. A 767 dp, con el teclado subiendo, el título y la X salen por arriba
+  0,13-0,22 s (antes ~0,4), y con el panel de emojis de Gboard 0,21-0,24 s, después se asienta con el título a la
+  vista; a 952 dp, el campo alto 0,17-0,27 s (antes 0,39-0,77). Inocuo (nadie toca nada en ese rato). Cerrarlo pide
+  otra vía: el cambio de tamaño nativo llega a JS un render tarde.
+- Notas, la hoja del lector (Duet D18 y D20-D, por cálculo; D23 lo dejó fijado en una fila, sin arreglar): con un overlay de menos de 250 dp el título queda bajo
   una barra de estado de 52, y con menos de ~233 dp «Guardar» sale por abajo; una barra de estado de más de 0,08 ×
   overlay + 36 dp también deja la X debajo (la regla no usa `useSafeAreaInsets`). Irreal en vertical (`app.json`
   fija retrato); antes de D18 era peor.
 - Lector (Duet D20, por lectura, sobre `076abb2d`; anteriores a la 236): el `catch` del resaltado no avisa y limpia
   la selección; si la escritura en la base salió bien y falló después la cola de sync, ese versículo queda sin pintar
-  aunque está guardado (contradice el comentario «nada de eso se guardó»). Sin re-mirar sobre `74861409`.
+  aunque está guardado (contradice el comentario «nada de eso se guardó»). La limpieza de la selección cambió en
+  `28105c19` (D24-B: solo si sigue siendo la del toque); lo demás, sin re-mirar.
+- Lector, la cabecera a letra 2,0 (Duet D24-C, por cálculo): con `flexShrink`, a 320 dp «Siguiente» queda en
+  ~13,6 dp, menos que el tamaño normal (14); desde una escala de ~1,2 a 360 dp, ~16,8. A Victor con la captura.
+- Celestial (Duet D24-D): redundancias inocuas en `ShimmerEffect` (como D20-E y el revisor de D22).
 - Pruebas de Inicio (Duet D21 y su revisor): ninguna de las seis suites, ni antes ni después del arnés compartido,
   ve dos mutantes (`cifras-blancas` en HeroStats; el `useFocusEffect` de Inicio con `[]`). El arnés exporta
   `services()` sin uso, y una cabecera de `homeVerseOfDayFavoriteToggle` quedó en 114 columnas.

@@ -577,9 +577,9 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     (F1) y D19 («Pausar Inicio oculto»), su revisión y lo en vivo; la sesión de sync (`R9-957`, `R9-958`, con
     Fable desde el lunes 2026-12-21).
 47. **La 236: Duet D18 y D19 de vuelta, lo en vivo, y una segunda tanda chica sin sync** Hecha en la rama
-    `fix/s236-inicio-y-f1` (sobre `main` `7d80555a`; último commit de código `c5d1ed1b`; SIN mergear; detalle en
+    `fix/s236-inicio-y-f1` (sobre `main` `7d80555a`; último commit de código `1015e690`; SIN mergear; detalle en
     `detail/S230-reglas-lww.md` §13; 2026-12-16): principal Opus 5.5 `high`, asesor Fable pocas veces, agentes Opus
-    (AVD en debug y en release, inventario, geometría, triaje, cuatro revisores). Duet D18 a D22 de autor o lector.
+    (AVD en debug y en release, inventario, geometría, triaje, cuatro revisores). Duet D18 a D24 de autor o lector.
     ✅ `R9-954` y `R9-959` («Pausar Inicio oculto», D19, `e3f18b27`; MEDIDO: con Inicio montado y una tecla, 6 de 6
     vivas contra 6 de 6 SIGABRT de la base del mismo día; 0 commits por cuadro con Inicio oculto en debug y en
     release; `R9-959` P3 confirmada en release, ~7 puntos de un núcleo), F1 de `R9-953` (D18, `5ed3f59f`; VISTO: a
@@ -589,7 +589,10 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     de `R9-949`: preparado y no corrido (la app sin sesión en el AVD de la cuenta; Victor: «Dejarlo para otra
     sesión»). Reglas 268; jest de la base 780 suites, 9 888. **Nada publicado.** **P1 + P2 = 2** (`R9-126`,
     `R9-136`); 15 abiertos y 2 sin verificar de 959, todos con etiqueta; «sin etiqueta: 0».
-    <!-- S236-PENDIENTE: D23 (revisión) y D24 (lector adversario): si entran commits, sumar sus shas y el último commit de código; y el `validate` del cierre -->
+    Segunda vuelta de Duet, antes del cierre: D23 (`f9f807a8`, `c73eeade`, `22c33407`; el salto de la hoja al
+    reabrir, mejorado y no eliminado: VISTOS 236) y D24 (lector adversario de la segunda tanda: una regresión más del
+    resaltado, D24-A, y B, anterior; arreglados en `28105c19`, pruebas `8a9118f9`; `CAP_NOTICE_MS` a
+    `syncedFieldCaps`, `1015e690`). HEAD de la rama: `1015e690`.
     **Sigue:** Victor ve la cabecera y el aviso de lectio y da (o no) el OK de merge (§8); la 237, la sesión de sync
     (`R9-957`, `R9-958`, con Fable desde el lunes 2026-12-21); H2 y la cuenta del AVD, en la próxima sesión con el
     AVD (`detail/PENDIENTES-EN-VIVO.md`, 236).
@@ -2495,8 +2498,11 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     ahora) y el aviso de lectio (el texto sin «con ella tendría … y el máximo es …», 7 s:
     `_scratch/S236-avd-F1-d18/lx-es-toast.png` y `lx-en2-toast.png`; el de 7 s, `_scratch/S236-avd-chequeo/`).
   - **El OK de merge y push de `fix/s236-inicio-y-f1`.** Mergear no publica nada: las reglas siguen en el borrador.
-  - D23 (el salto de la hoja al reabrir) y D24 (el segundo lector adversario): su resultado, antes del merge.
-    <!-- S236-PENDIENTE: lo que D23 y D24 dejen para decidir (o tachar este punto si no dejan nada) -->
+  - ~~D23 (el salto de la hoja al reabrir) y D24 (el segundo lector adversario): su resultado, antes del merge.~~
+    Llegaron y entraron (§4, ítem 47). Lo que dejan para Victor: con `flexShrink`, a 320 dp y letra 2,0
+    «Siguiente» queda en ~13,6 dp, menos que el tamaño normal (14), y desde una escala de ~1,2 a 360 dp se queda en
+    ~16,8 (D24-C, por cálculo). Va con la captura de la cabecera: si molesta, las alternativas son dos líneas, solo
+    la flecha o `maxFontSizeMultiplier`.
 
 - **De la 234** (ver `detail/S230-reglas-lww.md` §11).
   - ~~El OK de merge y push de `fix/s234-restore`~~: **Victor: «Merge y push»** (2026-12-16); `main` = `ab185e3e`,
