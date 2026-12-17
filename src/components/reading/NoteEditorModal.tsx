@@ -154,6 +154,17 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
     const {height} = e.nativeEvent.layout;
     if (height > 0) setOverlayHeight(height);
   }, []);
+  // R9-953 (S236, D23) — this component stays mounted between openings
+  // (the reader keeps it and only flips `visible`), while the Modal drops
+  // the overlay when it closes. The height measured in one opening is
+  // forgotten when the next one starts, in the same render (no frame is
+  // drawn with it): until the new overlay's first layout, the window's
+  // height, as on the very first opening.
+  const [shownFor, setShownFor] = useState(visible);
+  if (shownFor !== visible) {
+    setShownFor(visible);
+    if (visible) setOverlayHeight(null);
+  }
   // The height the sheet has: the overlay, never more than the window.
   const sheetRoom = Math.min(screenHeight, overlayHeight ?? screenHeight);
   // R9-953 (F1) — the sheet's minimum height never beats its own cap, so the
@@ -165,6 +176,24 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
     SHEET_MIN_HEIGHT,
     Math.floor((sheetRoom * SHEET_MAX_PERCENT) / 100),
   );
+  // R9-953 (S236, D23) — the overlay changes height on the native side
+  // first: the keyboard rises (autoFocus, right after the sheet opens) and
+  // the Modal's window resizes; this component learns the new height one
+  // render later (`onOverlayLayout`), and with a long note that render took
+  // ~0,4-0,8 s on the emulator. In between, a minimum in dp measured
+  // against the taller overlay beat the sheet's cap (a minHeight beats a
+  // maxHeight) and pushed the title and the X above the screen (informe
+  // F1-d18 §2.1). So while no keyboard is on the overlay (it is about as
+  // tall as the window, or not measured yet), the minimum is written as a
+  // share of the overlay: the same dp now, and if the overlay shrinks
+  // before the next render, Yoga shrinks the minimum with it, never past
+  // the cap. With the keyboard up it stays in dp: the overlay can only
+  // grow from there, and a share would make the sheet briefly too tall.
+  const noKeyboardOnOverlay =
+    overlayHeight === null || overlayHeight >= screenHeight - NO_KEYBOARD_SLACK;
+  const sheetMinHeightStyle: number | `${number}%` = noKeyboardOnOverlay
+    ? `${(sheetMinHeight / sheetRoom) * 100}%`
+    : sheetMinHeight;
   // What the sheet gives up to fit comes out of the note field, so the strip
   // of the body that the field leaves (to drag to the passage and the chips,
   // F2) stays as it was before the sheet fitted; down to a floor.
@@ -321,7 +350,7 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
             {
               backgroundColor: colors.cardSolid,
               borderTopColor: colors.border,
-              minHeight: sheetMinHeight,
+              minHeight: sheetMinHeightStyle,
             },
           ]}
           {...focusTrapProps()}>
@@ -582,6 +611,13 @@ const SHEET_MAX_PERCENT = 92;
 // a side); the floor is reached under an overlay of ~420 dp. Chosen by
 // calculation from the AVD-A/AVD-C measures; to be tuned on the device.
 const NOTE_FIELD_MIN_HEIGHT_FLOOR = 96;
+// R9-953 (S236, D23) — an overlay this close to the window's height has no
+// keyboard on it: an on-screen keyboard takes far more (332 dp measured at
+// 767 dp, 336 at 952), while what may separate the overlay from the window
+// without one (a navigation bar, rounding) is under it. On the emulator the
+// overlay without the keyboard measured the window exactly. Chosen; to be
+// checked on the device.
+const NO_KEYBOARD_SLACK = 100;
 
 const styles = StyleSheet.create({
   // A control held while the note's write runs (R9-867).
@@ -598,7 +634,7 @@ const styles = StyleSheet.create({
     // R9-953 — a cap, so a long note cannot push the header and «Guardar»
     // off the screen. A percentage of the overlay, which the
     // KeyboardAvoidingView shortens while the keyboard is up. The minimum
-    // height goes inline (`sheetMinHeight`): it gives way to this cap.
+    // height goes inline (`sheetMinHeightStyle`): it gives way to this cap.
     maxHeight: `${SHEET_MAX_PERCENT}%`,
     ...shadows['3xl'],
   },

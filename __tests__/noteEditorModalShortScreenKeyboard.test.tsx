@@ -129,9 +129,20 @@ const layOutOverlay = async (width: number, height: number) => {
   });
 };
 
-type Limits = {minHeight: number; maxHeight: number | string};
+type Limits = {minHeight: number | string; maxHeight: number | string};
 const limitsOf = (n: ReactTestInstance) =>
   StyleSheet.flatten(n.props.style) as Limits;
+/**
+ * A limit in dp as Yoga resolves it against the overlay: a number, or a
+ * share of the overlay (D23: the sheet's minimum is a share while no
+ * keyboard is on the overlay). Rounded to 0.001 dp, under a pixel.
+ */
+const dpOf = (v: number | string, overlay: number) => {
+  if (typeof v === 'number') return v;
+  const m = /^(\d+(?:\.\d+)?)%$/.exec(v);
+  if (!m) throw new Error(`a limit of ${v}`);
+  return Math.round(((Number(m[1]) * overlay) / 100) * 1000) / 1000;
+};
 
 /**
  * Where the sheet and its body land with a long note (it fills the sheet's
@@ -144,17 +155,21 @@ const laidOut = (overlay: number) => {
   const pct = /^(\d+(?:\.\d+)?)%$/.exec(String(sheet.maxHeight));
   if (!pct) throw new Error(`the sheet's cap is ${sheet.maxHeight}`);
   const sheetCapPct = Number(pct[1]);
-  const sheetHeight = Math.max(sheet.minHeight, (overlay * sheetCapPct) / 100);
-  const fieldHeight = Math.max(field.minHeight, field.maxHeight as number);
+  const sheetMin = dpOf(sheet.minHeight, overlay);
+  const sheetHeight = Math.max(sheetMin, (overlay * sheetCapPct) / 100);
+  const fieldHeight = Math.max(
+    field.minHeight as number,
+    field.maxHeight as number,
+  );
   const body = sheetHeight - SHEET_FIXED;
   return {
     sheetTop: overlay - sheetHeight,
     xTop: overlay - sheetHeight + X_BELOW_SHEET_TOP,
     titleTop: overlay - sheetHeight + TITLE_BELOW_SHEET_TOP,
     sheetCapPct,
-    fieldMin: field.minHeight,
+    fieldMin: field.minHeight as number,
     fieldMax: field.maxHeight as number,
-    sheetMin: sheet.minHeight,
+    sheetMin,
     strip: Math.round(body - fieldHeight),
     stripWithNotice: Math.round(body - CAP_NOTICE - fieldHeight),
   };
@@ -290,5 +305,23 @@ it('for every overlay from 200 to 1000 dp the sheet fits and the field never shr
     // A taller overlay never makes the field shorter.
     expect(at.fieldMax).toBeGreaterThanOrEqual(lastField);
     lastField = at.fieldMax;
+  }
+});
+
+// D23 (a reader's calculation, not fixed here): with a long note the sheet
+// sits at its cap, so its top is 8 % of the overlay down and the title
+// 32 dp under that: 0.08 × overlay + 32. The lower limit of this fix (F1):
+// under an overlay of 250 dp the title goes back under a 52 dp status bar
+// (0.08 × 250 + 32 = 52), and under ~233 dp «Guardar» falls off too (the
+// fixed parts of the sheet, ~214 dp, pass the 92 % cap). The app is
+// portrait, so only a split screen or a very tall keyboard gets there.
+it('the title sits at 8 % of the overlay plus 32 dp, under the status bar from 250 dp up (and not below)', async () => {
+  setWindow(427, 1000);
+  renderSheet(longNote(100000));
+  for (let overlay = 200; overlay <= 1000; overlay += 7) {
+    await layOutOverlay(427, overlay);
+    const at = laidOut(overlay);
+    expect(at.titleTop).toBeCloseTo(0.08 * overlay + TITLE_BELOW_SHEET_TOP, 6);
+    expect(at.titleTop >= STATUS_BAR).toBe(overlay >= 250);
   }
 });

@@ -39,6 +39,8 @@ var mockUpdateNote: jest.Mock;
 // eslint-disable-next-line no-var
 var mockRouterPush: jest.Mock;
 // eslint-disable-next-line no-var
+var mockIntend: jest.Mock;
+// eslint-disable-next-line no-var
 var mockParams: {book: string; chapter: string; verse?: string} = {
   book: 'Juan',
   chapter: '3',
@@ -71,10 +73,13 @@ jest.mock('../src/lib/database', () => {
 jest.mock('../src/lib/sync', () => {
   mockQueueDelete = jest.fn();
   mockQueueWrite = jest.fn();
+  mockIntend = jest.fn(async () => undefined);
   const engine = {
     queueWrite: (...a: unknown[]) => mockQueueWrite(...a),
     queueDelete: (...a: unknown[]) => mockQueueDelete(...a),
-    intend: jest.fn(async () => undefined),
+    // The engine's own `intend` is this mock (the R9-205 rows read its
+    // calls and swap its implementation); the beforeEach below resets it.
+    intend: mockIntend,
   };
   return {getSyncEngine: () => engine};
 });
@@ -301,6 +306,11 @@ beforeEach(() => {
   mockQueueWrite.mockClear();
   mockUpdateNote.mockClear();
   mockRouterPush.mockClear();
+  // D23 — every test starts with an `intend` that answers at once and has
+  // no calls: a row that holds it on a promise of its own (R9-205, «an edit
+  // waits for its intention») no longer hands that promise to the next one.
+  mockIntend.mockReset();
+  mockIntend.mockImplementation(async () => undefined);
   mockParams = {book: 'Juan', chapter: '3'};
   setAchievementServiceInstance({
     initialize: jest.fn().mockResolvedValue(undefined),
@@ -547,11 +557,6 @@ describe('R9-205 — the intention before the reader writes a note', () => {
         getSyncEngine: () => {intend: jest.Mock};
       }
     ).getSyncEngine().intend;
-  beforeEach(() => {
-    intend().mockReset();
-    intend().mockImplementation(async () => undefined);
-  });
-
   it('deleting from the sheet: asked with the id and the delete, before the row is removed', async () => {
     mockStored = STORED;
     const r = await openNoteSheet();
@@ -622,14 +627,6 @@ describe('R9-945 — the note cap of the Firestore rules, in the reader', () => 
     addNote().mockClear();
     toast().error.mockClear();
     toast().success.mockClear();
-    // The R9-205 block above leaves `intend` held on its last promise.
-    const intend = (
-      jest.requireMock('../src/lib/sync') as {
-        getSyncEngine: () => {intend: jest.Mock};
-      }
-    ).getSyncEngine().intend;
-    intend.mockReset();
-    intend.mockImplementation(async () => undefined);
   });
 
   it('a new note over the cap: «Guardar» is held, and saveNote itself refuses with the notice', async () => {
