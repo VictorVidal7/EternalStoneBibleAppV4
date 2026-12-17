@@ -14,6 +14,7 @@ import type {ComponentProps} from 'react';
 import {AppText} from '@components/ui/AppText';
 import {CountUpText} from '@components/ui/CountUpText';
 import {useReducedMotion} from '@hooks/useReducedMotion';
+import {useScreenFocused} from '@hooks/useScreenFocused';
 import {
   contrastRatio,
   parseHexColor,
@@ -137,9 +138,13 @@ const StatsCard: React.FC<StatsCardProps> = ({
 }) => {
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const reducedMotion = useReducedMotion();
+  // R9-959 — the pulse loops only while its screen is seen (as the glow of
+  // `ShimmerCard`). It runs on the native driver and commits nothing, but it
+  // still ticks every frame under the tab or screen on top of Home.
+  const screenFocused = useScreenFocused();
 
   useEffect(() => {
-    if (!pulse || reducedMotion) {
+    if (!pulse || reducedMotion || !screenFocused) {
       pulseAnim.setValue(1);
       return;
     }
@@ -160,7 +165,7 @@ const StatsCard: React.FC<StatsCardProps> = ({
     );
     animation.start();
     return () => animation.stop();
-  }, [pulse, pulseAnim, reducedMotion]);
+  }, [pulse, pulseAnim, reducedMotion, screenFocused]);
 
   return (
     <View style={styles.container}>

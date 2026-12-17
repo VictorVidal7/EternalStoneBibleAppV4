@@ -6,11 +6,13 @@ import Animated, {
   withRepeat,
   withTiming,
   withDelay,
+  cancelAnimation,
   Easing,
 } from 'react-native-reanimated';
 import {LinearGradient} from 'expo-linear-gradient';
 import {useTheme} from '../../hooks/useTheme';
 import {useReducedMotion} from '../../hooks/useReducedMotion';
+import {useScreenFocused} from '../../hooks/useScreenFocused';
 import {withOpacity} from '../../styles/modernTheme';
 
 const {width: SCREEN_WIDTH} = Dimensions.get('window');
@@ -114,6 +116,9 @@ export const ShimmerCard: React.FC<ShimmerCardProps> = ({
   const {gradient, isDark, colors} = useTheme();
   const glowOpacity = useSharedValue(0.3);
   const reducedMotion = useReducedMotion();
+  // R9-959 — the glow loops only while its screen is seen. Home stays mounted
+  // under every other tab and screen, and this loop committed on every frame.
+  const screenFocused = useScreenFocused();
 
   const effectiveGlowColor = glowColor || gradient.accentGlow;
   const cardBorderOpacity = isDark ? 0.3 : 0.8;
@@ -124,7 +129,9 @@ export const ShimmerCard: React.FC<ShimmerCardProps> = ({
     (isDark ? 'rgba(26, 29, 46, 0.85)' : 'rgba(255, 255, 255, 0.95)');
 
   useEffect(() => {
-    if (!showGlow || reducedMotion) {
+    if (!showGlow || reducedMotion || !screenFocused) {
+      // Still at the reduced-motion value; it starts again from here.
+      cancelAnimation(glowOpacity);
       glowOpacity.value = 0.3;
       return;
     }
@@ -136,7 +143,8 @@ export const ShimmerCard: React.FC<ShimmerCardProps> = ({
       -1,
       true,
     );
-  }, [showGlow, reducedMotion, glowOpacity]);
+    return () => cancelAnimation(glowOpacity);
+  }, [showGlow, reducedMotion, screenFocused, glowOpacity]);
 
   const glowStyle = useAnimatedStyle(() => ({
     opacity: glowOpacity.value,
