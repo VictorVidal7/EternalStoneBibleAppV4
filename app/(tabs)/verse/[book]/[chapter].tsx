@@ -137,6 +137,7 @@ import {
 } from '@/features/audio';
 import {verseIndexForNumber} from '@/features/audio/lib/coldStartRestore';
 import {relocatedVerse} from '@/features/audio/lib/verseRelocations';
+import {usePlayerWindowOpen} from '@/features/audio/hooks/usePlayerWindowOpen';
 import {localizedChapterReference} from '@lib/reading/verseReference';
 import {usePremium} from '@context/PremiumContext';
 import {ContextualHintBanner} from '@components/hints/ContextualHintBanner';
@@ -2036,7 +2037,9 @@ export default function VerseReadingScreen() {
   // it would still land on what the user is doing. The selection toolbar,
   // the colour picker, «Más» and the «globito» are plain views in the
   // reader's own window: a toast is drawn above them and takes no touch, so
-  // they do not hold it.
+  // they do not hold it. The floating player's own windows (sleep timer,
+  // queue, voices, its guide and confirm) cover it too (S237c, AVD).
+  const playerWindowOpen = usePlayerWindowOpen();
   const readerCovered =
     !screenFocused ||
     noteModalVisible ||
@@ -2047,7 +2050,8 @@ export default function VerseReadingScreen() {
     highlightRemovalConfirm !== null ||
     favoriteRemoval !== null ||
     immersiveModeActive ||
-    readerPrefsVisible;
+    readerPrefsVisible ||
+    playerWindowOpen;
   readerCoveredRef.current = readerCovered;
   useEffect(() => {
     if (readerCovered || heldAchievementsRef.current.length === 0) return;

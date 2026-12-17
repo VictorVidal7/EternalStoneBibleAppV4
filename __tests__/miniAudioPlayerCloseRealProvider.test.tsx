@@ -126,23 +126,36 @@ jest.mock('../src/features/audio/components/AudioSpeedSelector', () => ({
   AudioSpeedSelector: () => null,
 }));
 // The modal's props are captured (R9-573: what MiniAudioPlayer offers).
-const mockSleepModalProps: {current: {showEndOfBook?: boolean} | null} = {
+type MockSheetProps = {
+  visible?: boolean;
+  onClose?: () => void;
+  showEndOfBook?: boolean;
+};
+const mockSleepModalProps: {current: MockSheetProps | null} = {
   current: null,
 };
 jest.mock('../src/features/audio/components/SleepTimerModal', () => ({
-  SleepTimerModal: (props: {showEndOfBook?: boolean}) => {
+  SleepTimerModal: (props: MockSheetProps) => {
     mockSleepModalProps.current = props;
     return null;
   },
 }));
+const mockQueueSheetProps: {current: MockSheetProps | null} = {current: null};
 jest.mock('../src/features/audio/components/AudioQueueSheet', () => ({
-  AudioQueueSheet: () => null,
+  AudioQueueSheet: (props: MockSheetProps) => {
+    mockQueueSheetProps.current = props;
+    return null;
+  },
 }));
 jest.mock('../src/features/audio/components/VoiceSelector', () => ({
   VoiceSelector: () => null,
 }));
+const mockGuideProps: {current: MockSheetProps | null} = {current: null};
 jest.mock('@components/FeatureGuideModal', () => ({
-  FeatureGuideModal: () => null,
+  FeatureGuideModal: (props: MockSheetProps) => {
+    mockGuideProps.current = props;
+    return null;
+  },
 }));
 
 import {MiniAudioPlayer} from '../src/features/audio/components/MiniAudioPlayer';
@@ -153,6 +166,7 @@ import {
 import {PLAYER_DIMENSIONS} from '../src/features/audio/constants/audioConstants';
 import type {AudioVerse} from '../src/features/audio/types/audio';
 import {translations} from '../src/i18n/translations';
+import {usePlayerWindowOpen} from '../src/features/audio/hooks/usePlayerWindowOpen';
 
 const t = translations.es;
 const COLLAPSED = PLAYER_DIMENSIONS.collapsedHeight;
@@ -460,4 +474,55 @@ describe('R9-634 — a sleep-timer MODE does not read «0m»', () => {
     expect(moonText(screen)).toBe('15m');
     screen.unmount();
   });
+});
+
+// D28 (E, S237c) — the reader holds its achievement notices while one of the
+// player's windows is open (usePlayerWindowOpen): the AVD saw the toast
+// behind the sleep timer's veil, its «Ver» out of reach.
+const windowOpen: {current: boolean | null} = {current: null};
+function WindowProbe() {
+  windowOpen.current = usePlayerWindowOpen();
+  return null;
+}
+
+describe('D28 — the player reports its own windows while they are open', () => {
+  beforeEach(async () => {
+    jest.useFakeTimers();
+    await AsyncStorage.clear();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const cases: Array<[string, string, {current: MockSheetProps | null}]> = [
+    ['the sleep timer', t.audio.sleepTimer.openTimer, mockSleepModalProps],
+    ['the guide', t.audio.guide.openLabel, mockGuideProps],
+    ['the queue', t.audio.queue.openLabel, mockQueueSheetProps],
+  ];
+  it.each(cases)(
+    '%s: open → reported; closed → not',
+    async (_n, label, props) => {
+      const screen = render(
+        <AudioPlayerProvider>
+          <Probe />
+          <WindowProbe />
+          <MiniAudioPlayer />
+        </AudioPlayerProvider>,
+      );
+      await loadChapter(3);
+      pressExpand(screen);
+      pastTheTapLock();
+      expect(windowOpen.current).toBe(false);
+      await act(async () => {
+        fireEvent.press(screen.getByLabelText(label));
+      });
+      expect(props.current?.visible).toBe(true);
+      expect(windowOpen.current).toBe(true);
+      await act(async () => props.current!.onClose!());
+      expect(props.current?.visible).toBe(false);
+      expect(windowOpen.current).toBe(false);
+      screen.unmount();
+    },
+  );
 });

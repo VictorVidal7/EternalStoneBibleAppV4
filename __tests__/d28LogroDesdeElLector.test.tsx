@@ -320,6 +320,7 @@ import {ACHIEVEMENT_DEFINITIONS} from '../src/lib/achievements/definitions';
 import {AchievementNotifications} from '../src/components/AchievementNotifications';
 import {translations} from '../src/i18n/translations';
 import VerseReadingScreen from '../app/(tabs)/verse/[book]/[chapter]';
+import {useReportPlayerWindow} from '../src/features/audio/hooks/usePlayerWindowOpen';
 
 const {MockLanguageProvider} = jest.requireMock('@hooks/useLanguage');
 const {MockServicesProvider} = jest.requireMock('@context/ServicesContext');
@@ -550,6 +551,38 @@ it('D28-14 (revisor): con la hoja de NOTA abierta (el caso de D28) a los 5 s NO 
   await act(async () => mockNoteSheet.props.onClose());
   await flush();
   expect(mockNoteSheet.props.visible).toBe(false);
+  expect(notifiedIds()).toEqual(['verses_10']);
+  expect(screen.getByText(NOTICE)).toBeTruthy();
+  r.unmount();
+});
+
+// A window of the floating player (sleep timer, queue, voices…): it lives in
+// app/_layout.tsx, a sibling of the reader, and reports itself while open.
+const playerWindow: {set: null | ((v: boolean) => void)} = {set: null};
+function PlayerWindow() {
+  const [visible, setVisible] = React.useState(false);
+  playerWindow.set = setVisible;
+  useReportPlayerWindow(visible);
+  return null;
+}
+
+it('D28-15 (S237c, AVD): con una ventana del REPRODUCTOR abierta (el temporizador de sueño) a los 5 s NO avisa; lo avisa al cerrarla', async () => {
+  const r = render(
+    <>
+      {tree()}
+      <PlayerWindow />
+    </>,
+  );
+  await flush();
+  await advance(1000);
+  await act(async () => playerWindow.set!(true));
+  await advance(5000);
+  expect(mockTrack).toHaveBeenCalledTimes(1);
+  expect(mockNotify).not.toHaveBeenCalled();
+  expect(screen.queryByText(NOTICE)).toBeNull();
+
+  await act(async () => playerWindow.set!(false));
+  await flush();
   expect(notifiedIds()).toEqual(['verses_10']);
   expect(screen.getByText(NOTICE)).toBeTruthy();
   r.unmount();
