@@ -13,7 +13,8 @@
  * - Prioridad baja: nunca corta otro toast que esté en pantalla («Oración
  *   guardada», el aviso de lectio del lector); espera a que se vaya.
  * - «Ver» lleva a la pestaña Logros, igual que «Ver todos los logros» de la
- *   colección de insignias (R9-848: `dismissTo`, sin apilar otro `(tabs)`).
+ *   colección de insignias (R9-848: `dismissTo` desde la pila raíz, sin
+ *   apilar otro `(tabs)`; desde una pestaña, `navigate`).
  *
  * No dibuja nada: todo lo pinta el `ToastProvider`, así que tiene que estar
  * montado DENTRO de él (app/_layout.tsx lo monta en AppContent, que está
@@ -72,7 +73,15 @@ export const AchievementNotifications: React.FC = () => {
       waitKey: 'achievements',
       action: {
         label: t.achievements.unlockedToastAction,
-        onPress: () => router.dismissTo('/(tabs)/achievements'),
+        // Desde una pantalla de la pila raíz (Lectio, rutas, niños,
+        // profecías) `dismissTo` la cierra y cae en Logros del (tabs) de
+        // abajo (R9-848). Desde una pestaña (el lector y la búsqueda lo son)
+        // el `POP_TO` le llega al navegador de pestañas, que no lo conoce, y
+        // no pasa nada: ahí, `navigate` (un salto de pestaña).
+        onPress: () =>
+          router.canDismiss()
+            ? router.dismissTo('/(tabs)/achievements')
+            : router.navigate('/(tabs)/achievements'),
       },
       onShow: () => {
         waitingRef.current = [];

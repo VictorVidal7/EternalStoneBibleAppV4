@@ -76,7 +76,14 @@ jest.mock('expo-blur', () => {
   return {BlurView: RNView};
 });
 // R9-159: un solo router simulado, estable entre llamadas.
-const mockRouter = {push: jest.fn(), dismissTo: jest.fn()};
+// canDismiss: como desde una pantalla de la pila raíz (Lectio); desde una
+// pestaña, ver d28LogroVerDesdeCadaPantalla.
+const mockRouter = {
+  push: jest.fn(),
+  dismissTo: jest.fn(),
+  navigate: jest.fn(),
+  canDismiss: () => true,
+};
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   // Getter: la fábrica corre antes de que exista `mockRouter`.
