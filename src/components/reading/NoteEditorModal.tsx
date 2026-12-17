@@ -191,8 +191,11 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
   // grow from there, and a share would make the sheet briefly too tall.
   const noKeyboardOnOverlay =
     overlayHeight === null || overlayHeight >= screenHeight - NO_KEYBOARD_SLACK;
+  // The share is of the overlay itself (not of `sheetRoom`, which stops at
+  // the window): with an overlay taller than the window it still gives the
+  // same dp (revisor D23).
   const sheetMinHeightStyle: number | `${number}%` = noKeyboardOnOverlay
-    ? `${(sheetMinHeight / sheetRoom) * 100}%`
+    ? `${(sheetMinHeight / (overlayHeight ?? screenHeight)) * 100}%`
     : sheetMinHeight;
   // What the sheet gives up to fit comes out of the note field, so the strip
   // of the body that the field leaves (to drag to the passage and the chips,

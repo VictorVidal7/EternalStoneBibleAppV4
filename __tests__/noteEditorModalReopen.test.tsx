@@ -343,4 +343,12 @@ describe('revisor D23', () => {
     // And if an overlay of 300 dp reaches the native side first.
     expect(laidOut(300).sheetTop).toBeCloseTo(300 * 0.08, 6);
   });
+  it('an overlay taller than the window, without a keyboard (edge to edge over a navigation bar): the minimum is still 450 dp, not 450 × overlay / window', async () => {
+    setWindow(427, 767);
+    render(sheet(true));
+    await layOutOverlay(427, 767 + 48);
+    // The share is of the overlay the sheet was told about, so it gives the
+    // same dp; against the window it gave 478 dp here.
+    expect(laidOut(767 + 48).sheetMin).toBe(450);
+  });
 });
