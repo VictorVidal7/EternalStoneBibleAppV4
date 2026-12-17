@@ -12,14 +12,25 @@
  * build-third-party-licenses.js, used by both lists.
  */
 import {createHash} from 'crypto';
+import fs from 'fs';
+import path from 'path';
 
 const {
   manifestTexts,
   manifestFiles,
   manifestLabel,
+  normalizeText,
 } = require('../scripts/build-third-party-licenses');
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
+
+type Cut = {
+  url: string;
+  file: string;
+  sha256: string;
+  lines?: [number, number];
+  sourceSha256?: string;
+};
 
 const SOURCE =
   '/*\n * Copyright (c) 1998 Someone\n *\n * Permission granted.\n */\n\n#include <x.h>\nint main() {}\n';
@@ -44,8 +55,60 @@ const read = (files: Record<string, string>) => (f: string) =>
   Buffer.from(files[f], 'utf8');
 
 describe('R9-554 (S226n2) — a manifest file that is a cut of a source', () => {
-  it('the cut is lines 2-4 of the source, byte for byte', () => {
-    expect(SOURCE.split('\n').slice(1, 4).join('\n') + '\n').toBe(CUT);
+  it('S236: a committed cut is the lines it says of the real source, byte for byte, and the text listed and shipped', () => {
+    // Until S235 this row compared SOURCE and CUT, two strings of this file.
+    // The one real download on disk is ThreadSafeQueue.h of
+    // react-native-worklets, an npm dependency pinned at the version of the
+    // manifest: its sha256 must be the manifest's sourceSha256 (a bump of
+    // worklets turns this red: the cut has to be taken again).
+    const key = 'threadsafequeue@worklets-0.10.1';
+    const dir = path.join(__dirname, '../scripts/native-license-texts');
+    const manifest = JSON.parse(
+      fs.readFileSync(path.join(dir, 'MANIFEST.json'), 'utf8'),
+    ) as Record<string, {name: string; version: string; files: Cut[]}>;
+    const e = manifest[key];
+    expect([key, e !== undefined]).toEqual([key, true]);
+    const f = e.files.find(x => x.lines !== undefined)!;
+    expect([key, f !== undefined]).toEqual([key, true]);
+    const pkg = path.dirname(
+      require.resolve('react-native-worklets/package.json'),
+    );
+    const source = fs.readFileSync(
+      path.join(pkg, f.url.split('/packages/react-native-worklets/')[1]),
+    );
+    expect(createHash('sha256').update(source).digest('hex')).toBe(
+      f.sourceSha256,
+    );
+    const [first, last] = f.lines!;
+    const cut =
+      source
+        .toString('utf8')
+        .split('\n')
+        .slice(first - 1, last)
+        .join('\n') + '\n';
+    // What is committed (and the generator checks by sha256)…
+    expect(fs.readFileSync(path.join(dir, f.file), 'utf8')).toBe(cut);
+    // …what the generator lists (its rule 4, the same as the native reader)…
+    const label = manifestLabel(f.url, f.lines);
+    const listed = manifestTexts(e.name, e.version, manifest, (x: string) =>
+      fs.readFileSync(path.join(dir, x)),
+    ) as {file: string; text: string}[];
+    expect(listed.find(t => t.file === label)?.text).toBe(normalizeText(cut));
+    // …and what the app ships in androidLicenses.json.
+    const list = require('../src/data/androidLicenses.json') as {
+      packages: {
+        name: string;
+        version: string;
+        licenseTexts: {file: string; hash: string}[];
+      }[];
+      texts: Record<string, string>;
+    };
+    const p = list.packages.find(
+      x => x.name === e.name && x.version === e.version,
+    );
+    const ref = p?.licenseTexts.find(r => r.file === label);
+    expect([label, ref !== undefined]).toEqual([label, true]);
+    expect(list.texts[ref!.hash]).toBe(normalizeText(cut));
   });
 
   it('gives the cut as the text, labelled with its lines', () => {
