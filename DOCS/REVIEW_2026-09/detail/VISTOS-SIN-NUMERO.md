@@ -402,6 +402,6 @@ Nuevos:
   diálogo porque el capítulo cambió mientras leía no avisa (cambio de la 237c, aceptado por el revisor).
 - Lector, pintar muchos versículos (D25-2, VISTO en el AVD en debug y con el DNS cortado): 49 versículos, 62 s
   (~1,27 s cada uno, en serie); no se traba, el desplazamiento va a ~45 ms por cuadro mientras pinta. Anterior a la
-  rama. A repetir en release (`detail/PENDIENTES-EN-VIVO.md`, 237c).
+  rama (DEDUCIDO leyendo el diff; sin medir `main`). A repetir en release (`detail/PENDIENTES-EN-VIVO.md`, 237c).
 - Pruebas del lector (el revisor de D27): las llamadas a `mockRouter` y a los espías de `syncSpy` no se limpian entre
   pruebas en el arnés; hoy ninguna suite las verifica.

@@ -808,7 +808,7 @@ de la 221 con sus regresiones D20-A y D24-A (y D24-B, anterior), la fuga de `rea
 
 Fecha: 2026-12-17. Rama `fix/s237c-lector-y-pestanas`, desde `main` `6e18cf4c`; último commit de código `03f55623`.
 Nada se desplegó ni se pusheó. Principal Opus 5.5 `high`; el asesor Fable, tres veces (el plan, el cierre del AVD y
-el final); agentes Opus (dos autores, cuatro revisores, una migración, un carril de AVD, un autor del final). Sin
+el final); agentes Opus (dos autores, tres revisores, una migración, un carril de AVD, un autor del final). Sin
 cambios de `src/lib/sync/`, de servicios ni de reglas. Evidencia en `_scratch/S237c-*`.
 
 **Lo que entró.**
@@ -868,8 +868,8 @@ cambios de `src/lib/sync/`, de servicios ni de reglas. Evidencia en `_scratch/S2
   letra 2,0 y 1,0; la etiqueta queda 10 px por encima de la franja de gestos (antes entraba 10-23 px); las cinco
   responden.
 - D25-2: pintar 49 versículos tardó 62 s (~1,27 s cada uno, en debug y con el DNS cortado); no se traba, el
-  desplazamiento durante el pintado, p50 42-48 ms por cuadro (21-24 sin pintar). No es de esta rama (solo suma el
-  contador; el bucle de escrituras en serie ya estaba en `main`): PENDIENTES, 237c.
+  desplazamiento durante el pintado, p50 42-48 ms por cuadro (21-24 sin pintar). DEDUCIDO (leyendo el diff, sin medir `main`): no
+  es de esta rama (solo suma el contador; el bucle de escrituras en serie ya estaba en `main`): PENDIENTES, 237c.
 
 **Decidido.**
 

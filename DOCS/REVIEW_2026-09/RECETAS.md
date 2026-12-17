@@ -43,7 +43,8 @@ final, en un commit aparte). Mutantes de bucles: `timeout` delante de jest (uno 
 jest marca `passed` un `it.failing` que falla. No mover la rama del checkout principal mientras un carril de AVD
 mide con su Metro (Fast Refresh se come toques). `validate` corre `format:check` sobre `DOCS/`: no dejar un `.md` a
 medio escribir mientras corre. El bundle de Duet con dos commits: `_scratch/S237c-bundle.sh.txt <anterior> <nuevo>
-<destino>`.
+<destino>`; con un índice temporal, `git rm --cached` sin `-f` falla si la base no es HEAD, y dentro de `$(...)` el
+`set -e` no corta (el de la 236 tiene el mismo defecto): el de la 237c usa `-f` y aborta si queda `DOCS/`.
 
 ## Pruebas de reglas (desde la 230)
 

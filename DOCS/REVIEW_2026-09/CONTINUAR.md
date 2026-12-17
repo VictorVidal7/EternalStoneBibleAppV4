@@ -604,7 +604,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
 48. **La 237c: `R9-960` y R8, el arnés de D27, los logros (D28) y las pestañas (D29)** Hecha en la rama
     `fix/s237c-lector-y-pestanas` (sobre `main` `6e18cf4c`; último commit de código `03f55623`; sin mergear;
     detalle en `detail/S230-reglas-lww.md` §14; 2026-12-17): principal Opus 5.5 `high`, asesor Fable tres veces,
-    agentes Opus (dos autores, cuatro revisores, una migración, un carril de AVD, un autor del final). ✅ `R9-960`
+    agentes Opus (dos autores, tres revisores, una migración, un carril de AVD, un autor del final). ✅ `R9-960`
     (`53b8cdea`; revisor: «acepto»). Sin número: R8 (`0a2be7fe`; el revisor encontró dos regresiones P3 del propio
     R8 y las arregló, `b46ab161`, `50af04ac`), D28 C + D + E (el logro es un toast que espera su turno, varios en
     uno, el lector no avisa tapado; el revisor encontró «Ver» muerto desde una pestaña, P2 de la rama, arreglado
@@ -613,7 +613,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     `ecc60af0`). VISTO en el AVD: logros A1-A4, A6-A8, pestañas enteras a 2,0 en 360 y 427 dp; nuevos en VISTOS
     237c (el toast bajo la barra de estado, 3 nombres a 2,0, 49 versículos en 62 s). `validate` (por partes; jest con 4 workers): verde, 798 suites, 10 005; reglas 268.
     **Nada publicado.** **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0». **Sigue:** Duet D30 (lector
-    adversario de la rama, `_scratch/S237c-duet/D30/`); lo de Victor (§8, 237c); el OK de merge; la sesión de sync
+    adversario de la rama, `_scratch/S237c-duet/D30/`) y la 237d (`_scratch/S237d-PROMPT.md`); lo de Victor (§8, 237c); el OK de merge; la sesión de sync
     (`R9-957`, `R9-958`), la 238, con Fable desde el lunes 2026-12-21.
 
 Lo de abajo es el registro de antes.
@@ -2542,10 +2542,11 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `66dc24d0`; `validate` verde, 790 suites, 9 957.
   - ~~**Antes del merge: Duet D25 y D26**~~ De vuelta en la 237 (`_scratch/S237-duet/D25-vuelta/`, `D26-vuelta/`):
     D25, 0 regresiones de la rama y `R9-960` (P2, anterior); D26, 16 hallazgos de docs, aplicados.
-  - **Duet D27, D28 y D29 (no bloquean el merge):** D27, autor de un arnés compartido para las pruebas del
+  - ~~**Duet D27, D28 y D29 (no bloquean el merge):** D27, autor de un arnés compartido para las pruebas del
     resaltado (solo `__tests__/`); D28, diagnóstico del cuadro de los logros (VISTOS 236; el comportamiento lo elige
     Victor); D29, diagnóstico de la barra de pestañas a letra 2,0 (el aspecto lo elige Victor). Terminados en Duet
-    (237): traer de Descargas sus informes y parches y aplicarlos en una rama nueva después del merge.
+    (237): traer de Descargas sus informes y parches y aplicarlos en una rama nueva después del merge.~~ Aplicados
+    en la 237c (§14).
   - ~~**Para decisión de Victor: R8**~~ Victor (237): «Arreglarlo», con `R9-960` en la rama de después del merge.
   - ~~**El OK de merge y push de `fix/s236-inicio-y-f1`**~~ Victor (237): «Merge y push»; el aviso de lectio, «Sí, va el
     nuevo». `main` = `0c2e7068`, CI verde (run 50103590738). Mergear no publica nada: las reglas siguen en el borrador.
