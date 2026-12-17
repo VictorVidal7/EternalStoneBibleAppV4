@@ -565,7 +565,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     (`detail/PENDIENTES-EN-VIVO.md`, 234): `R9-953` F1 y F2, `R9-954` (Perfetto con el plan de D13), lo de `R9-945`
     que no se alcanzó y la espera de 15 s de `R9-949` en el aparato (con cuenta: decidir con Victor cuál).
 46. ~~**La 235: lo en vivo de la 234 en el AVD y Duet D15 a D17**~~ Hecha en la rama `fix/s235-en-vivo` (sobre `main`
-    `4b12f470`; último commit de código `c8025e1c`; sin mergear; detalle en `detail/S230-reglas-lww.md` §12;
+    `4b12f470`; último commit de código `fac25cb2`; `validate` verde: 780 suites, 9 888; sin mergear; detalle en `detail/S230-reglas-lww.md` §12;
     2026-12-16): principal Opus 5.5, asesor Fable (pocas veces), agentes Opus (5 carriles de AVD, una sonda de
     VISTOS, el ensayo del respaldo, el revisor de D16, el triaje de D15, dos de docs). En vivo (MEDIDO): `R9-953`
     general bien; F2 ✅ (Duet D16, `ee4c700a`, visto: chips a la vista con teclado); F1 P3 (no se da en 360×800 dp;
@@ -2471,6 +2471,9 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   - **El OK de merge y push de `fix/s235-en-vivo`** (sobre `main` = `4b12f470`). Mergear no publica nada.
   - **Cargar en Duet D18 y D19** (`_scratch/S236-duet/`, base `essb-base-fac25cb2`): cada una, pegar su `TAREA` y
     adjuntar en el mismo envío su `INSTRUCCIONES`, sus informes y los 3 `.part` de `base/`.
+  - **F1 es P3 (medido después de decidir):** en 360×800 dp no se da; el asesor sigue recomendando D18 (la X queda
+    muerta en pantallas de menos de ~765 dp, y el borde con teclados más altos no se midió). Victor puede no cargar
+    D18.
 
 - **De la 233** (ver `detail/S230-reglas-lww.md` §10).
   - ~~**El OK de merge y push de `fix/s233-sellos`**~~ Dado (2026-12-16; sobre `main` = `d8097c61`). Mergear no publica nada: las reglas

@@ -1166,6 +1166,10 @@ Google del AVD es la suya y lo restaurado sube a Firestore de producción). RECE
 el dev client, solo el DNS (`private_dns_*`): `svc wifi disable` deja la pantalla roja (no llega a Metro). El
 emulador comparte el portapapeles con Windows: revisar las capturas (la barra de Gboard) antes de compartirlas.
 
+- **La cuenta Google del AVD (`Pixel_9_Pro_Prueba`), la próxima vez que se abra:** quedó en la nube la lápida del
+  resaltado de prueba de Salmo 117:2 (`R9-949` en vivo, 235); el estado final de la nube es DEDUCIDO (cola vacía y
+  cursor avanzado), no leído. Mirar que ese resaltado no exista y que los datos de antes (1 favorito, 5 notas,
+  1 resaltado y 1 carta) sigan.
 - **`R9-953` F1, con el arreglo de Duet D18** (236): con teclado, a 767 dp (`wm size 1280x2300`, densidad 480) y en
   una pantalla de 1080x2400 a densidad 480 (800 dp; sin el arreglo no se da: AVD-D, 235; que siga bien): el título y la X a la
   vista y la X cierra; la hoja no pasa del overlay; el mínimo del campo baja en pantalla baja. Los dos números (el
