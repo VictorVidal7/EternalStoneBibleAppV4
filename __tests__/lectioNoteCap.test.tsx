@@ -9,7 +9,7 @@
  * Same harness as lectioPrayerSaveErrorR9627.test.tsx.
  */
 import {render, fireEvent, waitFor} from '@testing-library/react-native';
-import LectioScreen from '../app/features/lectio';
+import LectioScreen, {CAP_NOTICE_MS} from '../app/features/lectio';
 import {translations} from '../src/i18n/translations';
 
 // Same Pressable swap as guidedDevotionNav.test.tsx.
@@ -215,7 +215,10 @@ describe('R9-945 — the lectio prayer and the note cap', () => {
       await walkToFinish();
     fireEvent.press(getByLabelText(tl.finish));
     await waitFor(() =>
-      expect(mockToast.error).toHaveBeenCalledWith(notice(total)),
+      expect(mockToast.error).toHaveBeenCalledWith(
+        notice(total),
+        CAP_NOTICE_MS,
+      ),
     );
     expect(mockToast.error.mock.calls[0][0]).toContain('200\u00a0000');
     expect(mockUpdateNote).not.toHaveBeenCalled();
@@ -260,6 +263,7 @@ describe('R9-945 — the lectio prayer and the note cap', () => {
     // fits; the verse's note must go down to what leaves room for this one.
     expect(mockToast.error).toHaveBeenCalledWith(
       noteFirst(composedFor(mockExisting.note).length),
+      CAP_NOTICE_MS,
     );
   });
 
@@ -273,6 +277,7 @@ describe('R9-945 — the lectio prayer and the note cap', () => {
     await waitFor(() => expect(mockToast.error).toHaveBeenCalledTimes(1));
     expect(mockToast.error).toHaveBeenCalledWith(
       noteFirst(composedFor(mockExisting.note).length),
+      CAP_NOTICE_MS,
     );
     expect(mockUpdateNote).not.toHaveBeenCalled();
   });
