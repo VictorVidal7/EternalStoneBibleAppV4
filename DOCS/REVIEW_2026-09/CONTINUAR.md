@@ -2509,7 +2509,9 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   - **También en Duet (Victor: «hay más tareas?», con el asesor; NO bloquean el merge, a una rama nueva después):**
     D27, autor de un arnés compartido para las pruebas del resaltado del lector (solo `__tests__/`, como D21); D28,
     diagnóstico del cuadro de los logros que sale encima del lector y se come los toques (VISTOS 236; el
-    comportamiento lo elige Victor). Los mismos 3 `.part`.
+    comportamiento lo elige Victor); D29 (Victor: «sí», fuera del tope de dos del asesor), diagnóstico de la barra
+    de pestañas a letra 2,0 («Busc…», «Logr…», «Ajust…»; VISTOS 236), con opciones (el aspecto lo elige Victor).
+    Los mismos 3 `.part`.
   - **Para decisión de Victor (P3, anterior a D24; VISTOS 236):** R8 del revisor, la carga del capítulo que
     despinta una escritura reciente si su respuesta llega tarde. Arreglarlo toca el efecto de carga del lector.
   - **El OK de merge y push de `fix/s236-inicio-y-f1`.** Mergear no publica nada: las reglas siguen en el borrador.
