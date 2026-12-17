@@ -2565,8 +2565,12 @@ export default function VerseReadingScreen() {
     // S236 (D24) — the selection this tap acted on. When the writes end, the
     // selection and the picker are closed only if they are still these: the
     // reader may have selected other verses (here or in another chapter)
-    // while a write waited for its turn.
-    const tapSelection = selectedVersesRef.current;
+    // while a write waited for its turn. Taken from THIS render's
+    // `selectedVerses` (the same snapshot as `nums`), not from the ref: the
+    // ✕ calls this after its reads (`requestRemoveHighlight`), with the
+    // closure of its tap; a selection made during those reads is already in
+    // the ref, and taken from there it was cleared at the end.
+    const tapSelection = selectedVerses;
     // S236 (D20, D24) — each verse is painted with what was saved, right when
     // ITS write resolves, onto the paint as it is then (not a copy taken at
     // the tap). Not at the end, all together: while this apply waits for a
