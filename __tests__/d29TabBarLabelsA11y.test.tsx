@@ -21,7 +21,7 @@
  * idioma (se elige por prueba), los íconos y las pantallas (vacías).
  */
 import React from 'react';
-import {Text} from 'react-native';
+import {StyleSheet, Text} from 'react-native';
 import {renderRouter, screen} from 'expo-router/testing-library';
 import {translations} from '@/i18n/translations';
 
@@ -127,7 +127,9 @@ function tabButtons() {
 
 describe.each([
   ['es', ['Inicio', 'Biblia', 'Buscar', 'Logros', 'Ajustes']],
-  ['en', ['Home', 'Bible', 'Search', 'Achievements', 'Settings']],
+  // S237c — «Achievements» se cortaba a letra normal en 360 dp (D29-3):
+  // Victor eligió «Badges» para la pestaña (solo la pestaña).
+  ['en', ['Home', 'Bible', 'Search', 'Badges', 'Settings']],
 ] as const)('barra de pestañas (%s)', (lang, names) => {
   beforeEach(() => {
     mockLang.language = lang;
@@ -151,5 +153,44 @@ describe.each([
     const announced = tabButtons().map(t => androidName(t as never));
     // The whole word, never «Busc…»: the «…» is only drawn on screen.
     expect(announced).toEqual(names);
+  });
+});
+
+/**
+ * S237c (D29, opción A con el tope de la política `compact`): la etiqueta de
+ * cada pestaña es un texto de UNA línea que crece con la letra del sistema
+ * hasta 1,2 y no más (a 2,0 en 360 dp, «Busc…» y la etiqueta se metía en la
+ * franja de gestos). Lo demás, igual que la etiqueta de `Tabs`: 11, -0,2 de
+ * espaciado, 2 de margen arriba, centrada, el color de la pestaña y la
+ * fuente `medium` del tema de navegación con el peso 600 de la app.
+ */
+describe('la etiqueta de la pestaña (S237c, tope 1,2)', () => {
+  beforeEach(() => {
+    mockLang.language = 'es';
+    mockLang.t = translations.es;
+  });
+
+  it('cada etiqueta lleva el tope 1,2 y una sola línea', () => {
+    renderRouter(routes(), {initialUrl: '/'});
+    for (const name of ['Inicio', 'Biblia', 'Buscar', 'Logros', 'Ajustes']) {
+      const label = screen.getByText(name);
+      expect([name, label.props.maxFontSizeMultiplier]).toEqual([name, 1.2]);
+      expect([name, label.props.numberOfLines]).toEqual([name, 1]);
+    }
+  });
+
+  it('a letra normal se ve igual que antes (tamaño, espaciado, margen, color)', () => {
+    renderRouter(routes(), {initialUrl: '/'});
+    const style = StyleSheet.flatten(screen.getByText('Biblia').props.style);
+    expect(style).toEqual(
+      expect.objectContaining({
+        fontSize: 11,
+        fontWeight: '600',
+        marginTop: 2,
+        letterSpacing: -0.2,
+        textAlign: 'center',
+        color: '#123456',
+      }),
+    );
   });
 });

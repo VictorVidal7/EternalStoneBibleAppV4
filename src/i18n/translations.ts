@@ -6851,7 +6851,10 @@ export const translations = {
       home: 'Home',
       bible: 'Bible',
       search: 'Search',
-      achievements: 'Achievements',
+      // S237c (D29) — the tab label only: «Achievements» was cut to
+      // «Achieveme…» at normal font on a 360 dp phone. The screen's own
+      // title stays «My Achievements» (`headers.achievements`).
+      achievements: 'Badges',
       favorites: 'Favorites',
       notes: 'Notes',
       settings: 'Settings',

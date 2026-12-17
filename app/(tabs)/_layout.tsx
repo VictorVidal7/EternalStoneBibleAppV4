@@ -1,14 +1,16 @@
-import {Tabs} from 'expo-router';
+import {Tabs, useTheme as useNavigationTheme} from 'expo-router';
 import {Ionicons} from '@expo/vector-icons';
-import {Platform} from 'react-native';
+import {Platform, StyleSheet} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useTheme} from '@hooks/useTheme';
 import {useLanguage} from '@hooks/useLanguage';
+import {AppText} from '@components/ui/AppText';
 
 export default function TabLayout() {
   const {colors, isDark, gradient} = useTheme();
   const {t} = useLanguage();
   const insets = useSafeAreaInsets();
+  const {fonts: navigationFonts} = useNavigationTheme();
 
   // Fallback color in case gradient is not ready
   const headerBgColor = gradient?.headerColors?.[0] ?? colors.primary;
@@ -69,12 +71,27 @@ export default function TabLayout() {
           shadowOpacity: isDark ? 0.4 : 0.08,
           shadowRadius: 16,
         },
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '600',
-          marginTop: 2,
-          letterSpacing: -0.2,
-        },
+        // S237c (D29) — the label grows with the system font only up to the
+        // `compact` cap (1.2, `src/lib/a11y/fontScale.ts`). Uncapped, at 2.0
+        // on a 360 dp phone «Buscar», «Logros» and «Ajustes» were cut to
+        // «Busc…» and the label sank into the gesture inset. `tabBarLabelStyle`
+        // can't carry `maxFontSizeMultiplier` (a Text prop, not a style), so
+        // the label is drawn here, repeating what the bar's own `Label` does:
+        // one line, centered, the navigation theme's `medium` font, then the
+        // app's style and the tab's tint. At font 1.0 it looks the same.
+        tabBarLabel: ({color, children}) => (
+          <AppText
+            scaleRole="compact"
+            numberOfLines={1}
+            style={[
+              styles.tabLabel,
+              navigationFonts.medium,
+              styles.tabLabelApp,
+              {color},
+            ]}>
+            {children}
+          </AppText>
+        ),
         tabBarIconStyle: {
           marginTop: 2,
         },
@@ -260,3 +277,19 @@ export default function TabLayout() {
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  // What the bar's own `Label` sets (expo-router's react-navigation
+  // `elements/Label`; its `backgroundColor: 'transparent'` is already a
+  // Text's default).
+  tabLabel: {
+    textAlign: 'center',
+  },
+  // The app's tab label style (was `tabBarLabelStyle`).
+  tabLabelApp: {
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 2,
+    letterSpacing: -0.2,
+  },
+});
