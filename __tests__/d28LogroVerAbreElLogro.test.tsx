@@ -112,23 +112,30 @@ jest.mock('../src/components/achievements/AchievementUnlockedModal', () => {
     getLocalizedAchievement,
   } = require('../src/lib/achievements/definitions');
   const {translations} = require('../src/i18n/translations');
+  // D30-5: el `celebrate` con el que se abrió el detalle visible.
+  const mockModal: {celebrate: boolean | undefined} = {celebrate: undefined};
   return {
+    mockModal,
     AchievementUnlockedModal: ({
       visible,
       achievement,
       onClose,
+      celebrate,
     }: {
       visible: boolean;
       achievement: {id: string} | null;
       onClose: () => void;
-    }) =>
-      visible && achievement ? (
+      celebrate?: boolean;
+    }) => {
+      if (visible && achievement) mockModal.celebrate = celebrate;
+      return visible && achievement ? (
         <RNPressable onPress={onClose}>
           <RNText>
             {`detalle: ${getLocalizedAchievement(achievement, translations.es).name}`}
           </RNText>
         </RNPressable>
-      ) : null,
+      ) : null;
+    },
   };
 });
 
@@ -144,6 +151,9 @@ const {MockServicesProvider, mockServices} = jest.requireMock(
   '../src/context/ServicesContext',
 );
 const {mockAch} = jest.requireMock('../src/hooks/useAchievements');
+const {mockModal} = jest.requireMock(
+  '../src/components/achievements/AchievementUnlockedModal',
+);
 
 const S = (name: string) =>
   function Stub() {
@@ -284,6 +294,25 @@ describe('D28 — «Ver» de un solo logro abre ese logro', () => {
     await noticeThenView(['verses_10']);
     expect(focusedTab(r)).toBe('achievements');
     expect(screen.getByText(`detalle: ${nameOf('verses_10')}`)).toBeTruthy();
+  });
+
+  test('D30-5 (S237d): el detalle que abre «Ver» no vuelve a vibrar (el aviso ya vibró); el de una tarjeta, como antes', async () => {
+    const r = renderRouter(routes(), {initialUrl: '/'});
+    await drain();
+    await openReader();
+    await noticeThenView(['verses_10']);
+    expect(focusedTab(r)).toBe('achievements');
+    expect(screen.getByText(`detalle: ${nameOf('verses_10')}`)).toBeTruthy();
+    expect(mockModal.celebrate).toBe(false);
+    await act(async () => fireEvent.press(queryDetail()!));
+    await drain();
+    // Una tarjeta de la lista abre el mismo detalle como antes de D30-5.
+    await act(async () =>
+      fireEvent.press(screen.getAllByText(nameOf('verses_10'))[0]),
+    );
+    await drain();
+    expect(screen.getByText(`detalle: ${nameOf('verses_10')}`)).toBeTruthy();
+    expect(mockModal.celebrate).toBe(true);
   });
 
   test('un id que no existe: sin detalle, sin error, y el parámetro se limpia', async () => {

@@ -51,6 +51,10 @@ interface AchievementUnlockedModalProps {
   visible: boolean;
   achievement: Achievement | null;
   onClose: () => void;
+  /** D30-5 (S237d) — false: opened as the DETAIL of an unlock already
+   *  celebrated (the «Ver» of its notice, which buzzed): no haptic pulse.
+   *  The entrance is the same. Default true: the unlock's own celebration. */
+  celebrate?: boolean;
 }
 
 // ==================== TIER-SCALED CELEBRATION ====================
@@ -86,7 +90,7 @@ const GLINT_SIZE = 108;
 
 export const AchievementUnlockedModal: React.FC<
   AchievementUnlockedModalProps
-> = ({visible, achievement, onClose}) => {
+> = ({visible, achievement, onClose, celebrate = true}) => {
   const {t} = useLanguage();
   const {colors} = useTheme();
   // Hybrid theming (Sprint 83): the big celebratory accents (border ring, icon
@@ -115,8 +119,9 @@ export const AchievementUnlockedModal: React.FC<
       // A haptic pulse marks the unlock moment itself. This is not a
       // visual-motion accessibility concern (useReducedMotion exists to
       // suppress *motion*, not tactile feedback), so it fires regardless of
-      // the reduced-motion state below.
-      haptics.success();
+      // the reduced-motion state below. Not for the detail of an unlock
+      // whose notice already buzzed (`celebrate` false, D30-5).
+      if (celebrate) haptics.success();
 
       if (reduced) {
         // Reduced motion: present the card at its resting state — including
@@ -189,7 +194,7 @@ export const AchievementUnlockedModal: React.FC<
         );
       }
     }
-  }, [visible, achievement, reduced]);
+  }, [visible, achievement, reduced, celebrate]);
 
   const cardAnimatedStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,

@@ -223,6 +223,10 @@ export const AchievementsScreen: React.FC = () => {
   const [expandedAlmostId, setExpandedAlmostId] = useState<string | null>(null);
   const [selectedAchievement, setSelectedAchievement] =
     useState<Achievement | null>(null);
+  // D30-5 (S237d) — the detail open is the one «Ver» of a notice opened:
+  // the notice already buzzed for that unlock, so the modal does not buzz
+  // again. A card tap opens it as before.
+  const [detailFromNotice, setDetailFromNotice] = useState(false);
   const [shareItem, setShareItem] = useState<ShareableAccomplishment | null>(
     null,
   );
@@ -236,7 +240,10 @@ export const AchievementsScreen: React.FC = () => {
   useEffect(() => {
     if (!logro || achievements.length === 0) return;
     const target = achievements.find(a => a.id === logro);
-    if (target) setSelectedAchievement(target);
+    if (target) {
+      setDetailFromNotice(true);
+      setSelectedAchievement(target);
+    }
     router.setParams({logro: undefined});
   }, [logro, achievements]);
 
@@ -703,7 +710,10 @@ export const AchievementsScreen: React.FC = () => {
                 index={index}
                 reduced={reducedMotion}
                 seenIdsRef={seenCardIdsRef}
-                onPress={() => setSelectedAchievement(item)}
+                onPress={() => {
+                  setDetailFromNotice(false);
+                  setSelectedAchievement(item);
+                }}
                 onLongPress={
                   item.isUnlocked
                     ? () => handleShareAchievement(item)
@@ -735,6 +745,7 @@ export const AchievementsScreen: React.FC = () => {
           visible={!!selectedAchievement}
           achievement={selectedAchievement}
           onClose={() => setSelectedAchievement(null)}
+          celebrate={!detailFromNotice}
         />
       )}
 
