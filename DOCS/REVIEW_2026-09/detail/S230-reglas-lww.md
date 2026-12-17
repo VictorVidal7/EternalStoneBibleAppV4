@@ -553,7 +553,7 @@ y las vecinas; la suite entera sobre `bc77f5fd`, sin corrida registrada en los i
 `4b12f470` (la 235): 776 suites, 9 846, verdes. `npm run test:rules`: 268, sin cambios de reglas en esta sesión.
 
 **Estado.** ✅ ARREGLADO: `R9-949`, `R9-951`, `R9-953`, `R9-955` (nuevo) y la ronda 4 de `R9-939`. Nuevo ➡️
-LANZAMIENTO: `R9-956`. `R9-954`, abierto (📱 EN VIVO, 235). `R9-945`, sin cambio (lo en vivo, 235). Sin lectura
+LANZAMIENTO: `R9-955` (ya arreglado; va en el build piso; D17-2) y `R9-956`. `R9-954`, abierto (📱 EN VIVO, 235). `R9-945`, sin cambio (lo en vivo, 235). Sin lectura
 ajena después del revisor: `df221388` (el arreglo de H1 es el candidato que el revisor probó, más la colección sin
 adaptador y el filtro de colecciones) y `1621708a` (H3); los vio fallar el principal. En la 235 la espera tuvo
 lectura ajena: Duet D17 la leyó sobre `bc77f5fd` y no halló nada mal, y Duet D15 con su triaje no dio ningún cierto

@@ -21440,6 +21440,8 @@ conocido), ahora)`, con la instancia activa (`getSyncEngine`). «Conocido» es `
     de datos (CONTINUAR §5). `addCard` (`MemoryDeckContext.tsx`) no tiene `intend` ni ningún `await`: en el camino
     directo no hay ventana; mientras carga el mazo sí hay una (el residuo, abajo; Duet D17-14). Las ediciones
     (`updateNote`) ya sellaban dentro del turno.
+  - **➡️ LANZAMIENTO en la sesión 234 — Decidido por el principal** (anotado en la 235 por Duet D17-2): va en el build
+    piso del día de publicar las reglas (H2), con los demás arreglos de la 234.
   - **✅ ARREGLADO en la sesión 234** (`86b2be75`; el «ahora» leído también después del `await` en `1621708a`; filas
     `f7665841`, `9fad097d`). En los dos llamadores el objeto de la nota se arma después del `await intend`, en el
     turno de la escritura, como los servicios; la marca de `R9-890` (`adding`, `newNoteAddRef`) sigue antes del
