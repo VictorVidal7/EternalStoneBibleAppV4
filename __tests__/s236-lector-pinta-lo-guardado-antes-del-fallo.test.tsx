@@ -334,13 +334,25 @@ const NAME: Record<string, string> = {
   [HighlightColor.YELLOW]: 'amarillo',
   [HighlightColor.GREEN]: 'verde',
 };
-/** The highlight colours the reader paints (the picker is closed). */
-function painted(r: ReturnType<typeof render>): string[] {
-  const json = JSON.stringify(r.toJSON());
-  return Object.keys(NAME)
-    .filter(c => json.includes(c))
-    .map(c => NAME[c]);
+/** The highlight colour painted on verse `n` of Juan 3, looked for in the
+ *  styles of that verse's subtree (D20: a colour anywhere on screen let a
+ *  catch that swapped 3:1 and 3:2 pass). */
+function paintOf(r: ReturnType<typeof render>, n: number): string {
+  const node = r.getByLabelText(
+    t.verse.verseA11yLabel
+      .replace('{{n}}', String(n))
+      .replace('{{text}}', `texto 3:${n}`),
+  );
+  const seen = new Set<string>();
+  for (const x of [node, ...node.findAll(() => true)]) {
+    const json = JSON.stringify(x.props.style ?? null);
+    for (const c of Object.keys(NAME)) if (json.includes(c)) seen.add(NAME[c]);
+  }
+  return [...seen].sort().join('+') || 'nada';
 }
+/** The paint of 3:1, 3:2 and 3:3, in that order. */
+const painted = (r: ReturnType<typeof render>) =>
+  [1, 2, 3].map(n => paintOf(r, n));
 /** What the store holds, by verse. */
 const store = () =>
   Object.fromEntries(mockRows.map(r => [r.verse, NAME[r.color] ?? r.color]));
@@ -387,9 +399,9 @@ describe('S236 — varios versículos y uno rechaza: se pinta lo guardado antes 
     await settle();
 
     expect(store()).toEqual({1: 'verde', 2: 'amarillo'});
-    expect(painted(r)).toEqual(['amarillo', 'verde']);
+    expect(painted(r)).toEqual(['verde', 'amarillo', 'nada']);
     r.unmount();
-    expect(await paintedOnReopen()).toEqual(['amarillo', 'verde']);
+    expect(await paintedOnReopen()).toEqual(['verde', 'amarillo', 'nada']);
   });
 
   it('quitar 3:1 y 3:2 con el ✕, 3:2 rechaza: 3:1 deja de pintarse y 3:2 sigue amarillo', async () => {
@@ -401,9 +413,9 @@ describe('S236 — varios versículos y uno rechaza: se pinta lo guardado antes 
     await settle();
 
     expect(store()).toEqual({2: 'amarillo'});
-    expect(painted(r)).toEqual(['amarillo']);
+    expect(painted(r)).toEqual(['nada', 'amarillo', 'nada']);
     r.unmount();
-    expect(await paintedOnReopen()).toEqual(['amarillo']);
+    expect(await paintedOnReopen()).toEqual(['nada', 'amarillo', 'nada']);
   });
 
   it('guarda: el PRIMERO rechaza: nada se guardó y la pintura no cambia', async () => {
@@ -422,7 +434,7 @@ describe('S236 — varios versículos y uno rechaza: se pinta lo guardado antes 
     await settle();
 
     expect(store()).toEqual({2: 'amarillo'});
-    expect(painted(r)).toEqual(['amarillo']);
+    expect(painted(r)).toEqual(['nada', 'amarillo', 'nada']);
     r.unmount();
   });
 
@@ -441,7 +453,7 @@ describe('S236 — varios versículos y uno rechaza: se pinta lo guardado antes 
     await settle();
 
     expect(store()).toEqual({1: 'verde', 2: 'verde'});
-    expect(painted(r)).toEqual(['verde']);
+    expect(painted(r)).toEqual(['verde', 'verde', 'nada']);
     r.unmount();
   });
 });
