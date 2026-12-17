@@ -148,3 +148,58 @@ it('a very short overlay never takes the field under its minimum height', async 
   };
   expect(fieldLimit()).toBe(minHeight);
 });
+
+// Review of D16 (S235). The rows above take the keyboard-up overlay (555 dp)
+// and the body (260 dp) from a Yoga simulation. These take them from the
+// emulator, MEASURED in session 235 without this fix (AVD-A, informe-A §2
+// and §4, Pixel 9 Pro, Gboard): what the body measured under the sheet's
+// cap with a note of 100 000 characters and the keyboard up. The body does
+// not depend on the field there (the sheet is at its cap, or at its
+// minHeight on the short screen), so it stays the same with this fix.
+describe('the screens measured on the emulator (S235, AVD-A)', () => {
+  const setWindowHeight = (height: number) =>
+    act(() => {
+      Dimensions.set({
+        window: {...original, ...WINDOW, height},
+        screen: {...original, ...WINDOW, height},
+      });
+    });
+
+  it.each([
+    // window, overlay with the keyboard, body measured with the keyboard
+    {window: 952, overlay: 616, body: 352},
+    // `wm size 1280x2300`: the overlay is under the sheet's minHeight (F1)
+    {window: 767, overlay: 435, body: 236},
+  ])(
+    'window $window dp, keyboard up (overlay $overlay dp): the field leaves a thumb of the $body dp body',
+    async ({window, overlay, body}) => {
+      setWindowHeight(window);
+      renderSheet(longNote(100000));
+      await layOutOverlay(window);
+      expect(fieldLimit()).toBe(Math.round(window * 0.35));
+      await layOutOverlay(overlay);
+      expect(fieldLimit()).toBeLessThanOrEqual(body - THUMB);
+    },
+  );
+});
+
+it('a layout of 0 dp (a collapsed overlay) leaves the field as it was; any real height counts', async () => {
+  renderSheet(longNote(NOTE_MAX_CHARS + 10));
+  await layOutOverlay(616);
+  const withKeyboard = fieldLimit();
+  expect(withKeyboard).toBe(216);
+  await layOutOverlay(0);
+  expect(fieldLimit()).toBe(withKeyboard);
+  // A landscape phone with the keyboard up: a low overlay still counts.
+  await layOutOverlay(100);
+  const {minHeight} = StyleSheet.flatten(
+    screen.getByPlaceholderText(t.notes.placeholder).props.style,
+  ) as {minHeight: number};
+  expect(fieldLimit()).toBe(minHeight);
+});
+
+it('an overlay taller than the window never makes the field taller than before', async () => {
+  renderSheet(longNote(NOTE_MAX_CHARS + 10));
+  await layOutOverlay(WINDOW.height + 300);
+  expect(fieldLimit()).toBe(333);
+});
