@@ -45,7 +45,9 @@ jest.mock('@hooks/useBibleVersion', () => ({
 }));
 jest.mock('@lib/haptics', () => ({haptics: {tap: jest.fn()}}));
 jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));
-jest.mock('expo-router', () => ({useRouter: () => ({push: jest.fn()})}));
+// R9-159: un solo router simulado, estable entre llamadas.
+const mockRouter = {push: jest.fn()};
+jest.mock('expo-router', () => ({useRouter: () => mockRouter}));
 jest.mock('../src/components/reading/NoteImageModal', () => ({
   NoteImageModal: () => null,
 }));
