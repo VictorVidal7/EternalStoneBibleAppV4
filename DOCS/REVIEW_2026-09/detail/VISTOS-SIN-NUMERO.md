@@ -314,10 +314,13 @@ Nuevos:
 
 - Lector, letra 2,0 (visto en el AVD, `_scratch/S236-avd-F1-d18/informe-F1-d18.md` §2.4): la barra de herramientas
   corta «Aa» en el borde derecho a 427 dp y «Doble» a 360 (DEDUCIDO: se desliza de lado); a 360 dp, las pestañas de
-  abajo dicen «Busc…», «Logr…» y «Ajust…».
+  abajo dicen «Busc…», «Logr…» y «Ajust…». **Las pestañas, resueltas en la 237c** (Duet D29; Victor: tope 1,2 y
+  «Badges»; `395c0625`; VISTO en el AVD enteras a 2,0 en 360 y 427 dp, `_scratch/S237c-avd/`). La barra del lector
+  sigue.
 - Logros (visto en el AVD, tres carriles): el cuadro de un logro («Lector Dedicado», «Primeros Pasos») sale a
   destiempo encima del lector y se come los toques; anuló un intento de medida en release y una captura de la
-  cabecera.
+  cabecera. **Resuelto en la 237c** (Duet D28; Victor: C + D + E; un toast que espera su turno, varios en uno, el
+  lector no avisa tapado: `c41129d1` y siguientes, `detail/S230-reglas-lww.md` §14; VISTO en el AVD).
 - Inicio a la vista, en release con D19 (`_scratch/S236-release/informe-release.md` §6): bajó de 60 a 45-54 commits
   por segundo y el hilo principal de 12-13 % a 8-9 %, sin explicar (puede ser que el brillo y el pulso arranquen con
   el foco y no desde el montaje, o carga del emulador). En debug con D19, 36-38 commits/s con el `Choreographer` a
@@ -348,7 +351,8 @@ Nuevos:
   `setVerseHighlights(map)` entero despinta el versículo aunque la base lo tiene. Ventana: volver al capítulo justo
   cuando termina una escritura. Arreglo posible (no hecho; toca el efecto de carga): un contador de escrituras del
   capítulo que la carga compare, o leer dentro de los turnos. Victor (237): «Arreglarlo», en la rama de `R9-960`,
-  con el contador (sin tocar el servicio).
+  con el contador (sin tocar el servicio). **Resuelto en la 237c** (`0a2be7fe`; el revisor, `b46ab161` y `50af04ac`:
+  la carga relee si el contador cambió, con un tope de respaldo de 50; la fila R8 ya no es `it.failing`).
 - Lector, dos aplicaciones de varios versículos en orden invertido (el mismo revisor, R2; P3, diseño de la cadena
   del servicio, zona sync): A (verde, 3:1 y 3:2) espera en 3:1; B (amarillo, 3:2) escribe ya; A llega a 3:2 después
   y queda verde. La pantalla no miente (pinta lo guardado), pero «el último toque gana» no se cumple entre
@@ -360,7 +364,7 @@ Nuevos:
 - Avisos de tope (Duet D25-4, LEÍDO): `CAP_NOTICE_MS` (7 s) solo lo usa lectio; el aviso de tope de nota del lector
   (`t.notes.tooLong` en `saveNote`) y el de la galería (`highlights.tsx`) siguen con 3 s. Más cortos (~17 palabras);
   son el último recurso (la hoja ya retiene «Guardar» con el aviso fijo). El comentario de `syncedFieldCaps` dice
-  «6 s, 4 lines» de los otros avisos (Duet D26-16): mirar en la rama de `R9-960`.
+  «6 s, 4 lines» de los otros avisos (Duet D26-16): mirar en la rama de `R9-960`. (237c: no se tocó; sigue.)
 - Celestial (Duet D24-D): redundancias inocuas en `ShimmerEffect` (como D20-E y el revisor de D22).
 - Pruebas de Inicio (Duet D21 y su revisor): ninguna de las seis suites, ni antes ni después del arnés compartido,
   ve dos mutantes (`cifras-blancas` en HeroStats; el `useFocusEffect` de Inicio con `[]`). El arnés exporta
@@ -372,3 +376,32 @@ Nuevos:
 - Herramientas (`RECETAS.md`): Metro se cuelga cada ~50 min en una sesión larga; con RN 0.86, compilar desde un
   worktree pide `subst W:` y además la precarga `w-realpath.cjs.txt`; el arnés `relanzar` de la 235 mandaba el
   enlace antes del JS (una medida inválida).
+
+## De la sesión 237c
+
+Resueltos en la 237c (marcados arriba, en la 236): R8 del revisor de `28105c19`, el cuadro de los logros (D28) y las
+pestañas a letra 2,0 (D29). Detalle: `detail/S230-reglas-lww.md` §14.
+
+Nuevos:
+
+- Logros, el toast bajo la barra de estado (VISTO en el AVD, `_scratch/S237c-avd/a9-oscuro-f2-toast.png`; anterior a
+  la rama): todos los toasts se dibujan con `top: 20` en Android sin los márgenes del sistema (`Toast.tsx:205`); la
+  hora y los íconos quedan encima del texto.
+- Logros, un aviso de 3 nombres a letra 2,0 (VISTO, 427 dp): termina en «…Estudiante Di…» y parte «desbloquead/os!».
+  Es el primer aviso de un perfil limpio. Opción, para Victor: la cuenta, dos nombres y «y N más».
+- Logros, E y la pestaña Biblia (VISTO, A5): con el lector retenido al cambiar de pestaña, la pestaña Biblia abre la
+  biblioteca, no el lector; el aviso sale solo al volver a abrir el lector (si no se vuelve, no sale; el logro queda
+  en la pestaña Logros). Es lo que pide E.
+- Logros, el aviso de libro completo (el revisor de D28, LEÍDO; anterior): si el progreso cambia mientras
+  `syncBookCompletion` corre, el aviso se cancela y `syncedBooksRef` no lo reintenta: el logro queda sin aviso.
+- Logros, la hoja nativa de compartir sobre el lector no cuenta como «tapado» (el revisor de D28, LEÍDO).
+- Logros, nits del revisor de D28: un aviso de logro cortado por un toast normal vuelve sin su `waitKey` (los que
+  lleguen mientras espera salen aparte); «Ver» y ✕ del toast sin `accessibilityRole` y el ✕ sin etiqueta (anterior).
+- Lector, el diálogo del ✕ (el revisor del lector, LEÍDO; anterior): con dos ✕ rápidos sobre un versículo con nota
+  puede abrirse un segundo diálogo que nombra notas ya borradas; su «Eliminar» no hace nada. Y el ✕ que pierde su
+  diálogo porque el capítulo cambió mientras leía no avisa (cambio de la 237c, aceptado por el revisor).
+- Lector, pintar muchos versículos (D25-2, VISTO en el AVD en debug y con el DNS cortado): 49 versículos, 62 s
+  (~1,27 s cada uno, en serie); no se traba, el desplazamiento va a ~45 ms por cuadro mientras pinta. Anterior a la
+  rama. A repetir en release (`detail/PENDIENTES-EN-VIVO.md`, 237c).
+- Pruebas del lector (el revisor de D27): las llamadas a `mockRouter` y a los espías de `syncSpy` no se limpian entre
+  pruebas en el arnés; hoy ninguna suite las verifica.

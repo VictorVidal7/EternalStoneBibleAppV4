@@ -37,6 +37,13 @@ TTY no marca ✓/✕ por fila con varios archivos: un corredor de mutantes lee `
 El arnés de Firestore emulado (~1 000 líneas) va copiado en cada sonda: falta uno compartido; el de s233 escribe la
 copia local sin el motor (`applyRemoteNote`) y esconde el camino `over`/marca (dio un «motor 0» que era del arnés).
 En ese arnés, `__fireError` sigue entregando después del error y `__kill` no: un oyente caído se mide con `__kill`.
+Desde la 237c: el WIP de `_scratch` con `git add -f` se cuela en los commits de código que vienen después: al traerlos,
+`git cherry-pick -n <sha>`, `git rm -r --cached DOCS/REVIEW_2026-09/_scratch` y `git commit -C <sha>` (o pedir el WIP al
+final, en un commit aparte). Mutantes de bucles: `timeout` delante de jest (uno sin tope colgó la suite). `--json` de
+jest marca `passed` un `it.failing` que falla. No mover la rama del checkout principal mientras un carril de AVD
+mide con su Metro (Fast Refresh se come toques). `validate` corre `format:check` sobre `DOCS/`: no dejar un `.md` a
+medio escribir mientras corre. El bundle de Duet con dos commits: `_scratch/S237c-bundle.sh.txt <anterior> <nuevo>
+<destino>`.
 
 ## Pruebas de reglas (desde la 230)
 

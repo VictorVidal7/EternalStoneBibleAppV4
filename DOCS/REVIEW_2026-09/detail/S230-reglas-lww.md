@@ -803,3 +803,99 @@ de la 221 con sus regresiones D20-A y D24-A (y D24-B, anterior), la fuga de `rea
 - La sesión de sync (`R9-957`, `R9-958`): la 238, con Fable desde el lunes 2026-12-21.
 - Sin número (VISTOS 236): la barra del lector y las pestañas a letra 2,0, los logros que tapan el lector, Inicio a
   la vista en release (45-54 commits/s sin explicar), lo de D20, D21 y D22.
+
+## 14. Sesión 237c: `R9-960` y R8, el arnés de D27, los logros (D28) y las pestañas (D29)
+
+Fecha: 2026-12-17. Rama `fix/s237c-lector-y-pestanas`, desde `main` `6e18cf4c`; último commit de código `03f55623`.
+Nada se desplegó ni se pusheó. Principal Opus 5.5 `high`; el asesor Fable, tres veces (el plan, el cierre del AVD y
+el final); agentes Opus (dos autores, cuatro revisores, una migración, un carril de AVD, un autor del final). Sin
+cambios de `src/lib/sync/`, de servicios ni de reglas. Evidencia en `_scratch/S237c-*`.
+
+**Lo que entró.**
+
+| Qué                                | Commits                                                                                                    | Para qué                                                                                                 |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Los parches de Duet (solo pruebas) | `a340bf59` (D27), `3c8b9ec3` (D25), `629ba169` (D28), `0ace204e` (D29)                                     | El arnés del resaltado; `R9-960` en rojo; lo de hoy de los logros y las pestañas                         |
+| D29 y «Badges»                     | `395c0625`                                                                                                 | La etiqueta de la pestaña con el tope `compact` (1,2), el mismo estilo; «Badges» en la pestaña en inglés |
+| El revisor de D27                  | `860e0c28` (comentarios)                                                                                   | «Acepto»: 38 y 38, los mismos nombres y estados; seis mutantes caen igual                                |
+| `R9-960`                           | `53b8cdea`; la suite al arnés, `ecc60af0`                                                                  | «Eliminar» quita lo que el ✕ leyó y nombró; el ref se limpia en toda salida                              |
+| R8 (VISTOS 236)                    | `0a2be7fe`; el revisor: `ce4ce452`, `b46ab161`, `50af04ac`                                                 | La carga del capítulo relee si una escritura terminó durante su lectura                                  |
+| D28 C + D + E                      | `c41129d1`, `5b2c7fdd`, `f22c3d29`; el revisor: `e84bd4be`, `9a48a46c`, `c6b6ff7f`, `5619645d`, `1a58cbdc` | El logro es un toast que espera su turno; varios en uno; el lector no avisa tapado                       |
+| «Ver» y las hojas del reproductor  | `28d9faca`, `03f55623`                                                                                     | «Ver» de UN logro abre ese logro; las ventanas del reproductor cuentan como «tapado»                     |
+
+**Cómo quedó cada cosa.**
+
+- **`R9-960`** (autor Opus; revisor independiente: «acepto»). Al abrir el diálogo, `removalTargetRef` guarda el
+  capítulo y la selección del toque del ✕; «Eliminar» quita esa selección si el capítulo sigue. Dos cambios
+  visibles que agregó el autor: el diálogo se cierra al cambiar de capítulo o versión, y no se abre si el capítulo
+  cambió mientras el ✕ leía (ese toque se pierde sin aviso). C1-C3 de D25 rojas antes; C4-C7 nuevas.
+- **R8** (autor Opus; el revisor: «acepto con cambios»). Un contador de escrituras por `libro:capítulo`
+  (`highlightWritesRef`), que sube al asentarse cada escritura (guardada o no) antes de pintar; la carga lo mira
+  antes y después de leer y, si cambió, RELEE (descartar dejaba el capítulo sin sus filas; mezclar es el mutante
+  `carga-fusiona`). El revisor encontró dos regresiones P3 del propio R8 (sin llegar a `main`, sin número): el tope
+  de 5 relecturas terminaba pintando una lectura vieja (T1) y una relectura que fallaba descartaba la lectura buena
+  (T2); arregladas con un tope de respaldo de 50 y pintando la última lectura buena. La fila R8 dejó de ser
+  `it.failing` (roja sin el arreglo).
+- **D28** (autor Opus; el revisor: «acepto con cambios»). `AchievementNotifications` ya no dibuja el `Modal`: un toast
+  «🏅 ¡Logro desbloqueado! …» (6 s) o «¡N logros desbloqueados! A, B…», con «Ver». El `ToastProvider` admite
+  `priority: 'low'` (con `waitKey` y `onShow`): el aviso de logro nunca corta un toast visible y, si un toast normal
+  lo corta, vuelve a la fila sin vibrar otra vez. E: `readerCovered` (sin foco, o alguno de los 9 `Modal` propios del
+  lector, o una ventana del reproductor) retiene los avisos del temporizador y del libro completo; al destaparse avisa
+  una vez; si se desmonta tapado avisa igual. El revisor encontró un P2 de la rama (sin número): «Ver» con
+  `dismissTo` no hacía nada desde una pestaña (el lector, Buscar); arreglado (`navigate` si no hay pila). D28-1, 4, 6
+  y 7 invertidas; D28-8 (los logros de capítulos sin aviso, H7) igual: no se eligió.
+- **«Ver» abre el logro** (autor Opus, sin revisor: va al lector de Duet): con UN logro, `?logro=<id>` y
+  `AchievementsScreen` abre su detalle cuando la lista lo tiene y limpia el parámetro; con varios, la pestaña.
+- **Las ventanas del reproductor** (el mismo autor, sin revisor): un contador fuera de React
+  (`usePlayerWindowOpen.ts`; temporizador de sueño, cola, guía, confirmación del corazón y voces) que el lector suma a
+  `readerCovered`. No en el contexto de audio: 118 suites mockean `useAudioPlayer` entero.
+- **D29**: `tabBarLabel` función con `AppText scaleRole="compact"`, `numberOfLines={1}` y el estilo del `Label` de la
+  barra (centrado, la fuente `medium` del tema de navegación, 11 / 600 / -0,2 / margen 2, el tinte). «Badges» solo en
+  `tabs.achievements` (en); el título de la pantalla sigue «My Achievements».
+
+**Lo medido** (el AVD, debug con Metro, sin cuenta y con el DNS cortado; `_scratch/S237c-avd/informe.md`; A1 antes de
+`1a58cbdc`, lo demás sobre `ecc60af0`, antes de `28d9faca` y `03f55623`).
+
+- Logros: un solo aviso de 3 logros, una vibración, sin ventana nueva (A1); el toque pasa al versículo (A2); con la
+  hoja de nota y el teclado, nada, y sale 1,6 s después de cerrarla (A3); Lectio, nada encima y sale al volver (A4);
+  Aa, igual (A6); en Lectio «Tu oración se guardó» dura sus 3 s y el logro sale después, 6 s (A7); «Ver» lleva a
+  Logros desde el lector, Buscar, Inicio y Lectio, sin `(tabs)` de más (A8). A5: la pestaña Biblia abre la
+  biblioteca, no el lector: el aviso retenido sale solo al volver al lector (si no se vuelve, no sale; el logro
+  queda en la pestaña). A9: en oscuro se lee, pero el toast queda debajo de la barra de estado (anterior: todos los
+  toasts, `Toast.tsx:205`); a letra 2,0 un aviso de 3 nombres se corta. Con el temporizador de sueño abierto el
+  aviso quedaba detrás del velo: lo arregla `03f55623` (sin medir en el AVD).
+- Pestañas: «Inicio Biblia Buscar Logros Ajustes» y «Home Bible Search Badges Settings» enteros en 360 y 427 dp, a
+  letra 2,0 y 1,0; la etiqueta queda 10 px por encima de la franja de gestos (antes entraba 10-23 px); las cinco
+  responden.
+- D25-2: pintar 49 versículos tardó 62 s (~1,27 s cada uno, en debug y con el DNS cortado); no se traba, el
+  desplazamiento durante el pintado, p50 42-48 ms por cuadro (21-24 sin pintar). No es de esta rama (solo suma el
+  contador; el bucle de escrituras en serie ya estaba en `main`): PENDIENTES, 237c.
+
+**Decidido.**
+
+- **Por Victor (2026-12-17):** D28 C + D + E; D29 tope 1,2; «Badges» en la pestaña en inglés; R8 «Arreglarlo»; Duet:
+  «Sí, lo cargo» (el lector adversario de la rama).
+- **Por el principal, con el asesor (técnico y reversible):** R8 relee (no descarta ni mezcla), con un tope de
+  respaldo; el aviso del libro completo, con la misma guarda que el del temporizador (`f22c3d29`); «Ver» de un
+  logro abre su detalle (la elección de Victor decía «al tocarlo abre el logro»); las ventanas del reproductor
+  cuentan como «tapado»; las regresiones de la rama que encontraron los revisores (R8 T1/T2, «Ver» desde una
+  pestaña) no se numeran (no llegaron a `main`).
+- **No hecho, a propósito:** los logros de capítulos siguen sin aviso (H7, no elegido); D25-2 (juntar el pintado por
+  cuadro) no se tocó: lo medido es la latencia de las escrituras, no los commits.
+
+**Corridas.** Cada commit con sus suites y vecinas (autor del lector: 79 suites, 697; revisor del lector: 80, 701;
+autor de logros: 52, 562; revisor de logros: 45, 520; el autor final: 156, 1 329; `tsc` limpio en cada uno). Cierre:
+sobre `03f55623`, sin Metro ni worktrees, `validate` por partes (el entero lo cortó el sistema por memoria, con 8 workers de jest): `tsc`, lint y `format:check` limpios; jest entero con `--maxWorkers=4`, 798 suites y 10 005 pruebas verdes (`_scratch/S237c-validate.log`); `npm run test:rules` 268/268.
+
+**Estado.** ✅ ARREGLADO: `R9-960`. Sin número: R8 (VISTOS 236), D28 y D29 (VISTOS 236), «Achievements» cortado.
+P1 + P2 = 2 (`R9-126`, `R9-136`); «sin etiqueta: 0».
+
+**Lo que queda.**
+
+- El lector adversario de Duet de la rama (D30, dos commits: `main` y la punta); después, el OK de Victor para el
+  merge.
+- Lo del AVD sin medir: `28d9faca` y `03f55623`; el aviso con 2 nombres a letra 2,0; el pintado de 49 versículos en
+  release (PENDIENTES 237c).
+- Para Victor (§8, 237c): «Badges» y la pantalla «Badges and Titles»; el aviso de 3 nombres a letra 2,0; A5; los
+  toasts bajo la barra de estado; los dos cambios visibles del diálogo del ✕.
+- La sesión de sync (`R9-957`, `R9-958`): la 238, con Fable desde el lunes 2026-12-21.

@@ -601,6 +601,20 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     aplicados. Victor: «Merge y push». **Sigue:** la 237c (`_scratch/S237c-PROMPT.md`): `R9-960` y R8 (con revisor),
     el arnés de D27, y lo que Victor eligió de D28 (C+D+E) y D29 (tope 1,2; «Badges»); la sesión de sync (`R9-957`, `R9-958`, con Fable desde el lunes 2026-12-21); H2 y la
     cuenta del AVD, en la próxima sesión con el AVD (`detail/PENDIENTES-EN-VIVO.md`, 236).
+48. **La 237c: `R9-960` y R8, el arnés de D27, los logros (D28) y las pestañas (D29)** Hecha en la rama
+    `fix/s237c-lector-y-pestanas` (sobre `main` `6e18cf4c`; último commit de código `03f55623`; sin mergear;
+    detalle en `detail/S230-reglas-lww.md` §14; 2026-12-17): principal Opus 5.5 `high`, asesor Fable tres veces,
+    agentes Opus (dos autores, cuatro revisores, una migración, un carril de AVD, un autor del final). ✅ `R9-960`
+    (`53b8cdea`; revisor: «acepto»). Sin número: R8 (`0a2be7fe`; el revisor encontró dos regresiones P3 del propio
+    R8 y las arregló, `b46ab161`, `50af04ac`), D28 C + D + E (el logro es un toast que espera su turno, varios en
+    uno, el lector no avisa tapado; el revisor encontró «Ver» muerto desde una pestaña, P2 de la rama, arreglado
+    `c6b6ff7f`; «Ver» de un logro abre su detalle, `28d9faca`; las ventanas del reproductor tapan, `03f55623`), D29
+    (tope 1,2 en la etiqueta, `395c0625`) y «Badges». El arnés de D27 (revisor: «acepto»; la suite de D25 migrada,
+    `ecc60af0`). VISTO en el AVD: logros A1-A4, A6-A8, pestañas enteras a 2,0 en 360 y 427 dp; nuevos en VISTOS
+    237c (el toast bajo la barra de estado, 3 nombres a 2,0, 49 versículos en 62 s). `validate` (por partes; jest con 4 workers): verde, 798 suites, 10 005; reglas 268.
+    **Nada publicado.** **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0». **Sigue:** Duet D30 (lector
+    adversario de la rama, `_scratch/S237c-duet/D30/`); lo de Victor (§8, 237c); el OK de merge; la sesión de sync
+    (`R9-957`, `R9-958`), la 238, con Fable desde el lunes 2026-12-21.
 
 Lo de abajo es el registro de antes.
 
@@ -1070,6 +1084,15 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Decidido por Victor en la 237 y la 237c** (en los chats de la 237 y la 237c, 2026-12-17; AskUserQuestion). Manda
+  sobre `BUGS.md`. Detalle: `detail/S230-reglas-lww.md` §14.
+  1. **Logros (D28): C + D + E.** Un aviso chico con el `ToastProvider` (no tapa ni se come toques; al tocarlo abre el
+     logro), varios logros en uno, y el lector no avisa sin foco o con una hoja abierta. No: los logros de capítulos
+     siguen sin aviso (H7); no se conserva el cuadro grande.
+  2. **Pestañas (D29): tope 1,2** en la etiqueta (la política `compact`); **«Badges»** en la pestaña en inglés.
+  3. **R8: «Arreglarlo»**, con un contador de escrituras, sin tocar el servicio.
+  4. **Duet de la 237c: «Sí, lo cargo»** (el lector adversario de la rama, D30, antes del merge).
 
 - **Decidido por Victor en la 236** (en el chat de la 236, 2026-12-16; AskUserQuestion). Manda sobre `BUGS.md`.
   Detalle: `detail/S230-reglas-lww.md` §13.
@@ -2495,6 +2518,19 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **De la 237c** (ver `detail/S230-reglas-lww.md` §14).
+  - **Cargar Duet D30** (`_scratch/S237c-duet/D30/`): pegar `TAREA-D30.md` y adjuntar en el mismo envío
+    `INSTRUCCIONES-D30.md`, `revision-lector.md`, `revision-logros.md`, `revision-D27.md`, `informe-avd.md` y los
+    `.part` del bundle.
+  - **El OK de merge y push** de `fix/s237c-lector-y-pestanas`, después de D30.
+  - **Aspecto, para mirar (con captura en `_scratch/S237c-avd/`):** «Badges» abre «My Achievements», que adentro
+    enlaza a «Badges and Titles» / «My Badges» (dos cosas llamadas «badges»); un aviso de 3 logros a letra 2,0 se
+    corta («…Estudiante Di…»; opción: la cuenta, dos nombres y «y N más»); todos los toasts quedan bajo la barra de
+    estado (anterior); el diálogo del ✕ ahora se cierra al cambiar de capítulo y no se abre si el capítulo cambió
+    mientras leía (lo agregó el autor; el revisor, correcto).
+  - **A5, para que lo sepa:** el aviso retenido sale al volver al lector; si no se vuelve, no sale (el logro queda en
+    la pestaña). Es lo que pide E.
 
 - **De la 236** (ver `detail/S230-reglas-lww.md` §13).
   - ~~**Ver dos cambios de aspecto antes del merge**~~ (la cabecera a letra 2,0 y el aviso de lectio): **sí a los
