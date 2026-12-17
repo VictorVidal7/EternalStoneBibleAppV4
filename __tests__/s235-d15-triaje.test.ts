@@ -1150,3 +1150,203 @@ describe('D15 — sondas', () => {
     ).toBe(0);
   });
 });
+
+// =============================================================
+// S235 — TRIAJE de D15 (agente Opus): controles y filas que deciden la clase
+// de cada hallazgo. Fijan la conducta de HOY en verde. Informe:
+// `DOCS/REVIEW_2026-09/_scratch/S235-d15-triaje/triaje-D15.md`.
+// =============================================================
+const W = (T: number) =>
+  respaldo([{id: VNOTE, note: 'W: del respaldo', updatedAt: T - DAY}]);
+
+describe('S235 triaje D15', () => {
+  it('D15-a CONTROL: el mismo aparato al dia, SIN oyente caido: no hay aviso y lo restaurado gana', async () => {
+    const uid = 'u-t15-a0';
+    const {engine, T} = await telefonoAlDia(uid, true);
+    __setRestoreServerWaitForTests(400);
+    let res;
+    try {
+      res = await importBackup(W(T));
+    } finally {
+      __setRestoreServerWaitForTests(null);
+    }
+    await settle(30);
+    await reintentar(engine, 2);
+    const final = foto(engine, uid, T, [VNOTE]);
+    ver('T15-a0', {res, final});
+    expect(res).not.toHaveProperty('cloudUnconfirmed');
+    expect(final.local).toEqual({[VNOTE]: 'W: del respaldo@600'});
+    expect(final.nube).toEqual({[VNOTE]: 'W: del respaldo@600'});
+  });
+
+  it.each([true, false])(
+    'D15-a DISEÑO: el oyente cae DESPUES de ponerse al dia y el otro escribe +20 min sin que este aparato lo oiga: el aviso es lo unico que lo dice (LWW %s)',
+    async lww => {
+      const uid = `u-t15-a1-${lww}`;
+      const {engine, T} = await telefonoAlDia(uid, lww);
+      (collN(uid) as CollK).__kill(
+        Object.assign(new Error('unavailable'), {
+          code: 'firestore/unavailable',
+        }),
+      );
+      await settle(30);
+      collN(uid).__nubeCallada(VNOTE, notaRemota('N2: del otro', T + 20 * MIN));
+      __setRestoreServerWaitForTests(400);
+      let res;
+      try {
+        res = await importBackup(W(T));
+      } finally {
+        __setRestoreServerWaitForTests(null);
+      }
+      await settle(30);
+      await reintentar(engine, 9);
+      const final = foto(engine, uid, T, [VNOTE]);
+      ver(`T15-a1 lww=${lww}`, {res, final});
+      // Lo que daria «caido DESPUES de ponerse al dia = confirmado» (el arreglo
+      // que sugiere D15): sin el aviso, la LWW pierde lo restaurado sin
+      // `droppedWrites`; con las reglas de hoy lo restaurado pisa a N2.
+      expect(res).toHaveProperty('cloudUnconfirmed', true);
+      expect(final.local).toEqual({
+        [VNOTE]: lww ? 'N2: del otro@1200' : 'W: del respaldo@600',
+      });
+      expect(final.nube).toEqual(final.local);
+      expect(final.droppedWrites).toBe(0);
+    },
+  );
+
+  // [momento, LWW, local al volver, local al final, nube al final]
+  it.each([
+    ['awaitingCloud', true, 'W@1200', 'W@1200', 'W@1200'],
+    ['restoring', true, 'W@600', 'N2@1200', 'N2@1200'],
+    ['despues', true, 'W@600', 'N2@1200', 'N2@1200'],
+    ['awaitingCloud', false, 'W@1200', 'W@1200', 'W@1200'],
+    ['restoring', false, 'W@600', 'N2@1200', 'W@600'],
+    ['despues', false, 'W@600', 'W@600', 'W@600'],
+  ] as const)(
+    'D15-b: la copia +20 min del otro llega en %s (LWW %s): antes de la espera el piso la ve; en la ventana de D15, como despues del import (D14-4)',
+    async (momento, lww, alVolverEsperado, localEsperado, nubeEsperada) => {
+      const uid = `u-t15-b-${momento}-${lww}`;
+      const {engine, T} = await telefonoAlDia(uid, lww);
+      const n2 = () =>
+        enNube(uid, VNOTE, notaRemota('N2: del otro', T + 20 * MIN));
+      const res = await importBackup(W(T), {
+        onPhase: f => {
+          if (f === momento) n2();
+        },
+      });
+      if (momento === 'despues') n2();
+      const alVolver = foto(engine, uid, T, [VNOTE]);
+      await settle(30);
+      await reintentar(engine, 9);
+      const final = foto(engine, uid, T, [VNOTE]);
+      ver(`T15-b ${momento} lww=${lww}`, {res, alVolver, final});
+      const txt = (o: Record<string, string>) =>
+        o[VNOTE]?.replace(': del respaldo', '').replace(': del otro', '');
+      expect(res).not.toHaveProperty('cloudUnconfirmed');
+      expect(txt(alVolver.local)).toBe(alVolverEsperado);
+      expect(txt(final.local)).toBe(localEsperado);
+      expect(txt(final.nube)).toBe(nubeEsperada);
+      expect(final.droppedWrites).toBe(0);
+      expect(final.conflictos).toEqual([]);
+    },
+  );
+
+  const tarjeta = (verseKey: string, updatedAt: number) => ({
+    verseKey,
+    bookName: 'John',
+    chapter: 3,
+    verse: 16,
+    text: 't',
+    version: 'RVR1960',
+    box: 2,
+    dueAt: '2026-12-01T00:00:00.000Z',
+    addedAt: '2026-01-01T00:00:00.000Z',
+    lastReviewedAt: null,
+    reviewCount: 1,
+    lapseCount: 0,
+    ease: 2.5,
+    updatedAt,
+  });
+
+  // [titulo, clave del mazo en disco (null: sin mazo), clave en el archivo,
+  //  el mazo local despues, lo subido]
+  it.each([
+    [
+      'CONTROL sin mazo en disco: sin piso, el reloj del restore',
+      null,
+      'John/3/16',
+      {'John/3/16': 'John/3/16@0'},
+      ['John~3~16@0'], // el id del doc en la nube: `/` → `~`
+    ],
+    [
+      'CONTROL clave = verseKey: el piso del disco (+10 min)',
+      'John/3/16',
+      'John/3/16',
+      {'John/3/16': 'John/3/16@600'},
+      ['John~3~16@600'], // el id del doc en la nube: `/` → `~`
+    ],
+    [
+      'D15-6 tal cual (el archivo trae otra clave): el piso se encuentra igual',
+      'John/3/16',
+      'X/9/9',
+      {'X/9/9': 'John/3/16@600'},
+      ['John~3~16@600'], // el id del doc en la nube: `/` → `~`
+    ],
+    [
+      'RESIDUO (el disco ya trae otra clave de un import editado a mano): sin piso',
+      'X/9/9',
+      'John/3/16',
+      {'John/3/16': 'John/3/16@0'},
+      ['John~3~16@0'], // el id del doc en la nube: `/` → `~`
+    ],
+  ] as const)(
+    'D15-6 %s',
+    async (_t, enDisco, clave, mazoEsperado, subidoEsperado) => {
+      const uid = `u-t15-6-${String(enDisco)}-${clave}`;
+      mockRuleLww = true;
+      const T = Date.now();
+      // El mazo del aparato, como lo escribe la app: la clave es el verseKey,
+      // con la copia +10 min.
+      if (enDisco) {
+        await AsyncStorage.setItem(
+          '@memory_deck',
+          JSON.stringify({[enDisco]: tarjeta('John/3/16', T + 10 * MIN)}),
+        );
+      }
+      const engine = await telefono(uid, T - 30 * MIN);
+      const payload = {
+        ...W(T),
+        bible: {...W(T).bible, notes: []},
+        memory: {memoryDeck: {[clave]: tarjeta('John/3/16', T - DAY)}},
+      } as unknown as BackupPayload;
+      __setRestoreServerWaitForTests(200);
+      let res;
+      try {
+        res = await importBackup(payload);
+      } finally {
+        __setRestoreServerWaitForTests(null);
+      }
+      const mazo = JSON.parse(
+        (await AsyncStorage.getItem('@memory_deck')) ?? '{}',
+      ) as Record<string, {verseKey: string; updatedAt: number}>;
+      const s = (n: number) => Math.round((n - T) / 1000);
+      const local = Object.fromEntries(
+        Object.entries(mazo).map(([k, c]) => [
+          k,
+          `${c.verseKey}@${s(c.updatedAt)}`,
+        ]),
+      );
+      const cola = engine
+        .__getQueueForTests()
+        .filter(q => q.collection === 'memoryCards')
+        .map(q => `${q.id}@${s((q.data as {updatedAt: number}).updatedAt)}`);
+      await settle(30);
+      const subido = mockSetAttempts
+        .filter(a => a.path === `users/${uid}/memoryCards`)
+        .map(a => `${a.id}@${s(a.updatedAt)}`);
+      ver(`T15-6 ${String(enDisco)} ${clave}`, {res, local, cola, subido});
+      expect(local).toEqual(mazoEsperado);
+      expect([...new Set([...cola, ...subido])]).toEqual(subidoEsperado);
+    },
+  );
+});
