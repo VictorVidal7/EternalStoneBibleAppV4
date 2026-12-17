@@ -768,7 +768,8 @@ inventario y una geometría de solo lectura, la preparación de H2, un triaje, c
 rama, cada commit con sus suites y vecinas (los revisores: D18 48 suites y 574 pruebas; D19 22 y 100; D21 9 y 42, y
 las seis migradas con tres semillas al azar; D22 10 y 51; `tsc` limpio en cada uno). Duet D21 corrió la suite entera
 en su máquina (781 suites, 9 891).
-<!-- S236-PENDIENTE: `NODE_ENV=development npm run validate` sobre el último commit de código (y `npm run test:rules`): suites, pruebas y verde o rojo -->
+Cierre: `NODE_ENV=development npm run validate` sobre `95dc72d7` (último commit de código `1015e690`), sin Metro
+ni worktrees: verde, 789 suites, 9 949 pruebas; `npm run test:rules` 268/268.
 
 **Estado.** ✅ ARREGLADO: `R9-954` y `R9-959` (con el barrido latente, D22), F1 de `R9-953`, y sin número el lector
 de la 221 con sus regresiones D20-A y D24-A (y D24-B, anterior), la fuga de `readerNoteSheet` (VISTOS 232), la cabecera de la 194g, las pruebas de licencias de la 227 y el aviso de lectio de

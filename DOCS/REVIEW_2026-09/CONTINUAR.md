@@ -587,7 +587,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     lector adversario D20 y arreglada antes del merge), la cabecera a letra 2,0 (194g), las pruebas de licencias
     (227), el aviso de lectio (`R9-945`), el arnés de Inicio (D21) y el barrido latente de `ShimmerEffect` (D22). H2
     de `R9-949`: preparado y no corrido (la app sin sesión en el AVD de la cuenta; Victor: «Dejarlo para otra
-    sesión»). Reglas 268; jest de la base 780 suites, 9 888. **Nada publicado.** **P1 + P2 = 2** (`R9-126`,
+    sesión»). Reglas 268; jest de la base 780 suites, 9 888; `validate` del cierre (sobre `95dc72d7`): verde, 789 suites, 9 949. **Nada publicado.** **P1 + P2 = 2** (`R9-126`,
     `R9-136`); 15 abiertos y 2 sin verificar de 959, todos con etiqueta; «sin etiqueta: 0».
     Segunda vuelta de Duet, antes del cierre: D23 (`f9f807a8`, `c73eeade`, `22c33407`; el salto de la hoja al
     reabrir, mejorado y no eliminado: VISTOS 236) y D24 (lector adversario de la segunda tanda: una regresión más del
