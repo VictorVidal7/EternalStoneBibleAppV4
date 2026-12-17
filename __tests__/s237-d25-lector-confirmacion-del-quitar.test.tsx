@@ -21,6 +21,7 @@
  * s236-rev-d24-aplicar-resaltado (mockRouter fijo fuera de la fábrica).
  */
 import {act, fireEvent, render} from '@testing-library/react-native';
+import {Modal} from 'react-native';
 
 type Row = {
   id: string;
@@ -325,6 +326,7 @@ import {translations} from '../src/i18n/translations';
 import {HighlightColor} from '../src/lib/highlights';
 import {logger} from '../src/lib/utils/logger';
 import ChapterReader from '../app/(tabs)/verse/[book]/[chapter]';
+import {ConfirmDialog} from '../src/components/ui/ConfirmDialog';
 
 jest.spyOn(logger, 'error').mockImplementation(() => {});
 jest.spyOn(logger, 'warn').mockImplementation(() => {});
@@ -515,6 +517,104 @@ describe('D25 — «Eliminar» del ✕ quita lo que el ✕ leyó y nombró', () 
     await settle();
     expect(store()).toEqual({3: 'verde'}); // hoy: {1: 'amarillo'}
     expect(paints(r)).toEqual(['nada', 'nada', 'verde']);
+    r.unmount();
+  });
+});
+
+/** The props of the ✕'s confirm as rendered now (its handlers are the
+ *  closures of this render: called later, they are a press that lands
+ *  before the reader re-renders). */
+function removalDialog(r: ReturnType<typeof render>) {
+  const d = r
+    .UNSAFE_getAllByType(ConfirmDialog)
+    .find(x => x.props.title === t.highlights.deleteTitle);
+  if (!d) throw new Error('no removal dialog');
+  return d;
+}
+const goTo = (r: ReturnType<typeof render>, chapter: number) => {
+  mockParams = {book: 'Juan', chapter: String(chapter)};
+  r.rerender(<ChapterReader />);
+};
+
+/**
+ * R9-960 (S237c) — lo que el ✕ leyó se guarda al abrir el diálogo y se
+ * limpia en TODA salida: «Cancelar», atrás (`onRequestClose`) y el cambio de
+ * capítulo. Un «Eliminar» que llega después (en el mismo cuadro, antes de
+ * que el diálogo se cierre) no reusa lo guardado.
+ */
+describe('R9-960 — lo que el ✕ guardó no sobrevive a la salida del diálogo', () => {
+  it('C4: «Cancelar» y «Eliminar» en el mismo cuadro: no quita nada', async () => {
+    seedNote(1, HighlightColor.YELLOW, 'nota uno');
+    const r = await openPicker([1]);
+    tapRemove(r);
+    await settle();
+    expect(r.getByText(/nota uno/)).toBeTruthy();
+    const {onCancel, onConfirm} = removalDialog(r).props;
+    await act(async () => {
+      onCancel();
+      onConfirm();
+    });
+    await settle();
+    expect(store()).toEqual({1: 'amarillo'});
+    expect(mockRows[0]?.note).toBe('nota uno');
+    expect(r.queryByText(/nota uno/)).toBeNull();
+    r.unmount();
+  });
+
+  it('C5: atrás (`onRequestClose`) y «Eliminar» en el mismo cuadro: no quita nada', async () => {
+    seedNote(1, HighlightColor.YELLOW, 'nota uno');
+    const r = await openPicker([1]);
+    tapRemove(r);
+    await settle();
+    const dialog = removalDialog(r);
+    const {onConfirm} = dialog.props;
+    const {onRequestClose} = dialog.findByType(Modal).props;
+    await act(async () => {
+      onRequestClose();
+      onConfirm();
+    });
+    await settle();
+    expect(store()).toEqual({1: 'amarillo'});
+    expect(r.queryByText(/nota uno/)).toBeNull();
+    r.unmount();
+  });
+
+  it('C6: el capítulo cambia con el diálogo abierto: se cierra, y un «Eliminar» de antes no quita nada (ni al volver)', async () => {
+    seedNote(1, HighlightColor.YELLOW, 'nota uno');
+    const r = await openPicker([1]);
+    tapRemove(r);
+    await settle();
+    expect(r.getByText(/nota uno/)).toBeTruthy();
+    const {onConfirm} = removalDialog(r).props; // cierre de Juan 3
+    goTo(r, 4);
+    await settle();
+    expect(r.queryByText(/nota uno/)).toBeNull();
+    goTo(r, 3);
+    await settle();
+    expect(r.queryByText(/nota uno/)).toBeNull();
+    await act(async () => {
+      onConfirm(); // la pulsación que llegó con el diálogo de Juan 3
+    });
+    await settle();
+    expect(store()).toEqual({1: 'amarillo'});
+    expect(mockRows[0]?.note).toBe('nota uno');
+    expect(paints(r)).toEqual(['amarillo', 'nada', 'nada']);
+    r.unmount();
+  });
+
+  it('C7: el capítulo cambia mientras el ✕ lee: el diálogo no se abre sobre Juan 4', async () => {
+    seedNote(1, HighlightColor.YELLOW, 'nota uno');
+    const r = await openPicker([1]);
+    const read = deferred();
+    mockSelectGate = {verseId: 'John:3:1', promise: read.promise};
+    tapRemove(r);
+    await settle();
+    goTo(r, 4);
+    await settle();
+    read.resolve();
+    await settle();
+    expect(r.queryByText(/nota uno/)).toBeNull();
+    expect(store()).toEqual({1: 'amarillo'});
     r.unmount();
   });
 });

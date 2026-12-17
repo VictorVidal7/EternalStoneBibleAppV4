@@ -544,6 +544,20 @@ export default function VerseReadingScreen() {
   const [highlightRemovalConfirm, setHighlightRemovalConfirm] = useState<
     string | null
   >(null);
+  // R9-960 — what the ✕ that opened that confirm acted on: its chapter and
+  // the selection of its tap (the same snapshot its reads named), so
+  // «Eliminar» removes that and not the selection there is when it is
+  // pressed. Set in the same step that opens the confirm; cleared on every
+  // way out of it (`closeHighlightRemovalConfirm`): «Eliminar», «Cancelar»,
+  // back (`onRequestClose` is `onCancel`) and a chapter change.
+  const removalTargetRef = useRef<{
+    key: string;
+    selection: Set<number>;
+  } | null>(null);
+  const closeHighlightRemovalConfirm = () => {
+    removalTargetRef.current = null;
+    setHighlightRemovalConfirm(null);
+  };
   // R9-658 — the favorite the heart would remove with a note or collections,
   // waiting on its confirm, or null.
   const [favoriteRemoval, setFavoriteRemoval] = useState<{
@@ -1022,6 +1036,9 @@ export default function VerseReadingScreen() {
     // the chapter changes so stale verse numbers don't re-highlight here.
     setSelectedVerses(new Set());
     setShowHighlightPicker(false);
+    // R9-960 — the ✕'s confirm names verses of the chapter it was opened in.
+    removalTargetRef.current = null;
+    setHighlightRemovalConfirm(null);
     // Cross-refs/originals sheets capture their source verse once when
     // opened (sourceVerse) but are rendered with a LIVE sourceChapter/book.
     // If the chapter changes underneath an open sheet — via audio
@@ -2521,6 +2538,11 @@ export default function VerseReadingScreen() {
       return;
     }
     releaseHolds();
+    // R9-960 — the reader left this chapter during the reads: its confirm
+    // is not opened over another one (nor its selection removed from there).
+    if (highlightChapterRef.current !== `${canonicalBook}:${chapterNum}`) {
+      return;
+    }
     let message: string;
     if (lossy.length > 1) {
       message = t.highlights.deleteLosesMany.replace(
@@ -2549,28 +2571,35 @@ export default function VerseReadingScreen() {
       }
       message = parts.join(' ');
     }
+    removalTargetRef.current = {
+      key: `${canonicalBook}:${chapterNum}`,
+      selection: selectedVerses,
+    };
     setHighlightRemovalConfirm(message);
   }
 
   // Apply or remove a highlight color on the selected verses
   // R9-885 — `holds`: the places the ✕ took at its tap, per verse.
+  // R9-960 — `selection`: the verses to act on; the confirm of the ✕ passes
+  // the selection of the ✕'s tap (by default, this render's).
   async function handleApplyHighlight(
     color: HighlightColor | null,
     holds?: Map<number, VerseTurnHold>,
+    selection: Set<number> = selectedVerses,
   ) {
-    if (!highlightService || selectedVerses.size === 0) return;
+    if (!highlightService || selection.size === 0) return;
     haptics.tap();
-    const nums = Array.from(selectedVerses);
+    const nums = Array.from(selection);
     const chapterKey = `${canonicalBook}:${chapterNum}`;
     // S236 (D24) — the selection this tap acted on. When the writes end, the
     // selection and the picker are closed only if they are still these: the
     // reader may have selected other verses (here or in another chapter)
-    // while a write waited for its turn. Taken from THIS render's
-    // `selectedVerses` (the same snapshot as `nums`), not from the ref: the
+    // while a write waited for its turn. The same snapshot as `nums` (by
+    // default THIS render's `selectedVerses`), not the ref: the
     // ✕ calls this after its reads (`requestRemoveHighlight`), with the
     // closure of its tap; a selection made during those reads is already in
     // the ref, and taken from there it was cleared at the end.
-    const tapSelection = selectedVerses;
+    const tapSelection = selection;
     // S236 (D20, D24) — each verse is painted with what was saved, right when
     // ITS write resolves, onto the paint as it is then (not a copy taken at
     // the tap). Not at the end, all together: while this apply waits for a
@@ -5027,10 +5056,13 @@ export default function VerseReadingScreen() {
           confirmLabel={t.delete}
           cancelLabel={t.cancel}
           onConfirm={() => {
-            setHighlightRemovalConfirm(null);
-            void handleApplyHighlight(null);
+            const target = removalTargetRef.current;
+            closeHighlightRemovalConfirm();
+            if (target && target.key === `${canonicalBook}:${chapterNum}`) {
+              void handleApplyHighlight(null, undefined, target.selection);
+            }
           }}
-          onCancel={() => setHighlightRemovalConfirm(null)}
+          onCancel={closeHighlightRemovalConfirm}
           destructive
         />
 
