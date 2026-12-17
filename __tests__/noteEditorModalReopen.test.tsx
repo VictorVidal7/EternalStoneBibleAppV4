@@ -32,6 +32,7 @@
  * theme, language, version, router, haptics, icons, the share-image modal,
  * the window size (set to the emulator's).
  */
+import React from 'react';
 import {Dimensions, KeyboardAvoidingView, StyleSheet} from 'react-native';
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import type {ReactTestInstance} from 'react-test-renderer';
@@ -59,9 +60,22 @@ jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));
 // R9-159: un solo router simulado, estable entre llamadas.
 const mockRouter = {push: jest.fn()};
 jest.mock('expo-router', () => ({useRouter: () => mockRouter}));
-jest.mock('../src/components/reading/NoteImageModal', () => ({
-  NoteImageModal: () => null,
-}));
+// Revisor D23 — the share-image modal sits inside the overlay and renders
+// with every commit of the sheet; its stand-in runs `mockOnCommit.fn` in the
+// layout phase (after the tree is updated, before any passive effect), so a
+// row can read what a drawn frame would be sized for.
+const mockOnCommit: {fn: null | (() => void)} = {fn: null};
+jest.mock('../src/components/reading/NoteImageModal', () => {
+  const {useLayoutEffect} = require('react');
+  return {
+    NoteImageModal: () => {
+      useLayoutEffect(() => {
+        mockOnCommit.fn?.();
+      });
+      return null;
+    },
+  };
+});
 
 const t = translations.es;
 
@@ -267,4 +281,66 @@ it('without a keyboard, the minimum is the same 450 dp whether it is written in 
     expect(laidOut(h).sheetMin).toBe(450);
     r.unmount();
   }
+});
+
+// Revisor D23 (S236) — rows that the author's set let through (mutants in
+// DOCS/REVIEW_2026-09/_scratch/S236-rev-D23/revision-D23.md).
+describe('revisor D23', () => {
+  it('no commit of the reopened sheet is sized for the last opening: the height is forgotten in the render, not in an effect', async () => {
+    setWindow(427, 767);
+    const r = await openAndClose(427, [767, 435]);
+    const seen: number[] = [];
+    mockOnCommit.fn = () => {
+      seen.push(laidOut(767).sheetMin);
+    };
+    try {
+      r.rerender(sheet(true));
+    } finally {
+      mockOnCommit.fn = null;
+    }
+    // Each commit is a frame the native side may draw. With the reset in an
+    // effect, the first one is the 400 dp of the closed opening's keyboard.
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.filter(min => min !== 450)).toEqual([]);
+  });
+
+  it('under StrictMode (double render) the reset works and React says nothing', async () => {
+    setWindow(427, 767);
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const strict = (visible: boolean) => (
+        <React.StrictMode>{sheet(visible)}</React.StrictMode>
+      );
+      const r = render(strict(true));
+      await layOutOverlay(427, 767);
+      await layOutOverlay(427, 435);
+      r.rerender(strict(false));
+      r.rerender(strict(true));
+      const at = laidOut(767);
+      expect([at.sheetMin, at.fieldMin, at.fieldMax]).toEqual([450, 160, 268]);
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('an overlay a navigation bar (48 dp) short of the window has no keyboard: the minimum is 450 dp, and if the keyboard rises before the sheet hears of it the title stays in view', async () => {
+    setWindow(427, 767);
+    render(sheet(true));
+    await layOutOverlay(427, 719);
+    expect(laidOut(719).sheetMin).toBe(450);
+    // The keyboard measured at 767 dp (332) on top of that overlay.
+    const at = laidOut(719 - 332);
+    expect(at.sheetTop).toBeGreaterThanOrEqual(0);
+    expect(at.titleTop).toBeGreaterThanOrEqual(STATUS_BAR);
+  });
+
+  it('a short window without a keyboard (split screen, 480 dp): the share never beats the cap, the sheet keeps the 8 % above it', async () => {
+    setWindow(427, 480);
+    render(sheet(true));
+    await layOutOverlay(427, 480);
+    expect(laidOut(480).sheetTop).toBeCloseTo(480 * 0.08, 6);
+    // And if an overlay of 300 dp reaches the native side first.
+    expect(laidOut(300).sheetTop).toBeCloseTo(300 * 0.08, 6);
+  });
 });
