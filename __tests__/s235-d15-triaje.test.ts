@@ -141,6 +141,7 @@ let mockPrimeraRetenida = false;
 const mockOcultos = new Set<string>();
 /** S234 (M4) — the point reads of a doc (`doc.get()`) issued: each one is a
  *  billed read. Reset in beforeEach. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- el contador de lecturas puntuales (D15), para depurar
 let mockLecturas = 0;
 /** R9-177 — RNFirebase on Android runs a doc's `get()`, `set()` and `delete()`
  *  on ONE executor (pool size 1 by default). A read holds it until the server
