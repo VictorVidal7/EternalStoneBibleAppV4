@@ -214,11 +214,18 @@ export const Toast: React.FC<ToastProps> = ({
   // S237e (Victor) — on Android the window is edge-to-edge
   // (`edgeToEdgeEnabled`), Modal windows too: a fixed `top: 20` sat on the
   // status bar. Below it with the real inset + 8; 20 only with no provider.
-  // iOS keeps its 60 (not measured here).
+  // iOS keeps its 60 (not measured here) and web its 20.
   const androidTop = safeTop !== undefined ? safeTop + 8 : 20;
   const positionStyle =
     position === 'top'
-      ? {top: Platform.OS === 'ios' ? 60 : androidTop}
+      ? {
+          top:
+            Platform.OS === 'ios'
+              ? 60
+              : Platform.OS === 'android'
+                ? androidTop
+                : 20,
+        }
       : {bottom: Platform.OS === 'ios' ? 40 : 20};
 
   const ToastContent = (

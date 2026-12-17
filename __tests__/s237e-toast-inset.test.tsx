@@ -24,7 +24,7 @@ jest.mock('expo-blur', () => {
 jest.mock('@expo/vector-icons', () => ({Ionicons: () => null}));
 
 const realOS = Platform.OS;
-function setOS(os: 'ios' | 'android') {
+function setOS(os: 'ios' | 'android' | 'web') {
   Object.defineProperty(Platform, 'OS', {value: os, configurable: true});
 }
 afterEach(() => setOS(realOS as 'ios' | 'android'));
@@ -64,6 +64,14 @@ describe('S237e — el toast de arriba bajo la barra de estado', () => {
   test('Android sin provider: el 20 de antes', () => {
     setOS('android');
     const r = render(toast);
+    expect(toastTop(r)).toBe(20);
+  });
+
+  test('web: 20, como antes (el inset es solo de Android)', () => {
+    setOS('web');
+    const r = render(
+      <SafeAreaProvider initialMetrics={metrics(0)}>{toast}</SafeAreaProvider>,
+    );
     expect(toastTop(r)).toBe(20);
   });
 
