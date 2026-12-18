@@ -73,9 +73,11 @@ levantados antes (`detail/S230-reglas-lww.md` §19 y §20); el mock de `__tests_
   desde la cabeza, en orden; al final, `mockSnapshotLine = null`. Cada sonda, con su control en el orden del mock.
 - El archivo ENTERO en ese orden (la matriz de vecinos de un cambio del motor):
   `SYNC_MOCK_SNAPSHOT_LAG=3 npx jest __tests__/SyncEngine.test.ts --silent`, antes y después, y comparar qué cae.
-  Sobre `main` de la 241 caen 9, y es lo esperado: la familia «una escritura mía bajo el piso» (`R9-190`, `R9-243`,
-  `R9-245` ×2, `R9-248`, `R9-251`), sin productor hoy, y las tres filas HUECO de la 241 que fijan la columna del
-  orden del mock. Una caída NUEVA con lag es un vecino roto en nativo. Es un piso: el modo vacía la fila en cada
+  Sobre la 241 caen 9 de 492, y es lo esperado: la familia «una escritura mía bajo el piso», sin productor hoy:
+  `R9-190` (la primera), `R9-243` («con el doc en conflicto, W1 sube…»), `R9-245` ×2, `R9-248`, `R9-251`, y tres
+  filas de la 241 que fijan la columna del orden del mock: «fila HUECO (d) con su productor», «fila HUECO (b′) y
+  (d) sobre la forma de R9-190» y «revisor, fila HUECO (espejo)» (la del `removed`).
+  Una caída que no esté en esa lista es un vecino roto en nativo. Es un piso: el modo vacía la fila en cada
   `flush()` de la prueba; lo que pide retener un snapshot entre dos pasos se escribe con `mockSnapshotLine`.
 - Cada cambio del mock trae `doc.metadata.hasPendingWrites` (por doc, del momento en que se levantó; un `removed`,
   nunca). El motor lo lee en `noteArrived`; el envoltorio lo pasa (`firestoreWrapContract.test.ts` lo vigila, porque

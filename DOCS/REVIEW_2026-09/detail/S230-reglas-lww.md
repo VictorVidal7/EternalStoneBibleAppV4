@@ -1432,16 +1432,19 @@ motor aplicara el primer snapshot: la escena no se armaba); con una vuelta más 
 **Las pruebas.**
 
 - `R9-240 (S241) (c)` y `(c) con el doc en conflicto`: lo esperado, igual en los dos órdenes. Sin `e83368c3` caen
-  exactamente esas dos (487 → 2 rojas; restaurado, `git diff` vacío). Con la pieza, `R9-189` y `R9-209` pasan también
+  exactamente esas dos (487 → 2 rojas), y con las pruebas del revisor ya en la rama, esas dos y la suya («(c) con el
+  doc en conflicto, revisor»): 3 rojas, vistas por el principal; restaurado, `git diff` vacío. Con la pieza, `R9-189` y `R9-209` pasan también
   en el orden del puente.
 - `firestoreWrapContract`, «cada cambio trae el `hasPendingWrites` de SU doc»: el productor es la clase real de
   RNFirebase, con un snapshot que dice «pendiente» y un doc que no. Sin `08c5d127` cae (`undefined`).
 - `el arnes`: la respuesta del `set` antes que su eco, y los snapshots en el orden en que se levantaron.
 - **Tres filas HUECO, fijadas en verde** (si una cambia, el motor cambió ahí): (b′) con su productor; (d) con su
   productor; (b′) y (d) sobre la forma de `R9-190`.
-- **La matriz de vecinos es la suite con lag.** Antes: 8 viejas rojas. Después: 6 (la familia sin productor), más
-  las tres filas HUECO que fijan la columna del orden del mock (9 de 492). Ninguna prueba que pasaba con lag dejó de
-  pasar. Es un piso: el modo vacía la fila en cada `flush()` de la prueba.
+- **La matriz de vecinos es la suite con lag.** Antes: 8 viejas rojas. Después, 9 de 492, y son las esperadas:
+  `R9-190` (la primera), `R9-243` («con el doc en conflicto, W1 sube…»), `R9-245` ×2, `R9-248`, `R9-251`, y tres
+  filas de la 241 que fijan la columna del orden del mock: «fila HUECO (d) con su productor», «fila HUECO (b′) y
+  (d) sobre la forma de R9-190» y «revisor, fila HUECO (espejo)» (la del `removed`).
+  Ninguna prueba que pasaba con lag dejó de pasar. Es un piso: el modo vacía la fila en cada `flush()` de la prueba.
 
 **El revisor de sync** (Fable, uno, sobre `e83368c3`; adversarial, con el código y sin mis conclusiones como hechos).
 

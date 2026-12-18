@@ -1299,3 +1299,14 @@ Queda, sin bloquear el arreglo: la misma sonda con la red y un teléfono REALES 
 el listener en caché), el caso D (el `removed` de mi eco bajo el piso) con 0 docs en la vista, y la tasa en un build
 release. Después del arreglo de la sesión de sync, la sonda no alcanza (no usa el motor): si el arreglo depende del
 orden, medir el motor mismo en el AVD con una vista grande.
+
+## De la sesión 241 (para el aparato)
+
+La sesión de sync de `R9-240` (`detail/S230-reglas-lww.md` §20). Todo se midió en jest, con el mock entregando en el
+orden del puente; nada en el aparato. Queda, sin bloquear el merge:
+
+- **(c) con el motor real:** en el AVD con una vista grande (1500 docs, el primer enganche), dos ediciones seguidas del
+  mismo doc: no aparece «w2 | w1» en Conflictos. El arreglo (`e83368c3`) depende de que el `hasPendingWrites` del doc
+  llegue a JS como dice la fuente del puente; la sonda de la 240 no usa el motor.
+- **`R9-961` en nativo:** la copia del otro levantada antes de mi `set` que llega DESPUÉS de su ack (en la 240 llegó
+  entre la llamada y la respuesta, B1 n300L). Con qué tamaño de vista y qué latencia pasa, y en un teléfono real.
