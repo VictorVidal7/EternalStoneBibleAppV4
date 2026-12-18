@@ -956,3 +956,66 @@ worktrees: `tsc`, lint y `format:check` limpios; jest entero con `--maxWorkers=4
 **Lo que queda.** La rama siguiente, la 237e (aspecto: «Awards», «y N más», los toasts con el inset, la tarjeta
 sin vibrar; `_scratch/S237e-PROMPT.md`). El pintado en release. La sesión de sync (`R9-957`, `R9-958`): la 238, con Fable desde el
 lunes 2026-12-21.
+
+## 16. Sesión 237e: la rama chica de aspecto y su AVD
+
+Fecha: 2026-12-17. Rama `fix/s237e-aspecto` desde `main` (`c98eadf4`), punta de código `8253f200`. Principal Opus
+5.5 `high`; el asesor Fable dos veces (el plan y el cierre); agentes Opus: un revisor de `Toast.tsx`, un carril de
+AVD (aspecto, voces y el pintado en release) y un carril corto de AVD para lo que Victor eligió a mitad. Duet no:
+para unas 100 líneas en 6 archivos no rendía. Sin cambios de `src/lib/sync/`, de servicios ni de reglas. Evidencia:
+`_scratch/S237e-avd/`, `_scratch/S237e-avd2/`, `_scratch/S237e-*.log`.
+
+**El código** (cada prueba, vista fallar antes).
+
+| Commit     | Qué                                                                                                                                       |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `68a5f7f3` | «Awards» en la pestaña en inglés (D30-3); el aviso de 3 o más logros: la cuenta, 2 nombres y «y N más»                                    |
+| `04121e25` | La tarjeta de la lista abre el detalle sin vibrar (`celebrate={false}` siempre); guarda de `newUnlocks`                                   |
+| `068ed7cf` | Los toasts de arriba en Android con el inset real (`inset.top + 8`; 20 sin provider; iOS 60)                                              |
+| `e05e710e` | El revisor: guardas del respaldo sin contexto (los ~230 mocks de la librería) y del inset 0                                               |
+| `0fee1bc6` | El revisor: en web el toast seguía la rama de Android (de 20 a 8); vuelve a 20                                                            |
+| `8253f200` | Victor: desde letra 1,5, el aviso de varios logros es solo la cuenta; el detalle de un BLOQUEADO dice «Logro bloqueado», «Vale», «Cerrar» |
+
+- Los sitios que abren `AchievementUnlockedModal`: solo `AchievementsScreen` (el detalle y la celebración de
+  `newUnlocks`). La tarjeta no vibra por su cuenta (sin `haptics` en `AchievementCard`).
+- El revisor de `Toast.tsx` (Opus): «acepto con cambios». Dentro de un `Modal` el toast lee el `SafeAreaProvider` de
+  la raíz (el de `ExpoRoot`), que es el correcto con edge-to-edge; sin providers anidados. 7 mutantes: 4 caían, 3
+  sobrevivían (el respaldo, el inset 0, un valor por defecto no nulo) y las guardas los matan.
+- En jest, el mock de RN trae `fontScale: 2`: la suite del aviso sobre la hoja de nota fija letra 1 y suma el caso a
+  letra 2 (el mutante del cableado de `fontScale` cae).
+
+**El AVD** (debug, Metro del principal, testigo md5 en cada corrida; `Pixel_9_Pro`).
+
+- Los toasts bajo la barra: VISTO a 8 dp debajo, en Inicio (claro y oscuro), dentro del Modal de Metas
+  (`<ToastHost />`) y los avisos de logros, en 360 y 427 dp. Sin hueco doble. Dentro del lector inmersivo no se vio
+  ninguno: el aviso de logro espera a que se cierre.
+- «Awards» / «Logros»: enteras en las 8 combinaciones (es/en, 360/427 dp, letra 1,0/2,0).
+- El aviso con nombres (`68a5f7f3`): a letra 1,0 entra todo; a 2,0 en 360 dp se cortaban los nombres también con 2
+  logros (anterior) y en inglés a 427 dp se perdía «and 1 more». Es la condición de §7.2 de la 237d: volvió a
+  Victor, que eligió solo la cuenta desde letra 1,5. Con `8253f200`: a 2,0 en 360 dp entra entero en es y en (las
+  palabras se parten: «desbloq / ueados»); a 1,3, con nombres, entra justo en 6 líneas.
+- La tarjeta: 0 vibraciones (desbloqueada y bloqueada); el aviso de un logro nuevo, una.
+- El detalle de un logro BLOQUEADO decía «¡Logro Desbloqueado!», «Has ganado +50 puntos», «¡Genial!» (VISTO,
+  `a4-bloqueada-*`; anterior). Victor: arreglarlo en esta rama. Con `8253f200`: «Logro bloqueado», «Vale», «+50
+  puntos», «Cerrar» (en: «Achievement locked», «Worth», «Close»); el desbloqueado, igual (`c-*-detalle.png`).
+- Las voces: sin `PAUSA=1`, bien; con `PAUSA=1` y el logro con las voces abiertas, la fila contraída queda dentro de
+  un panel del tamaño del expandido (VISTOS 237e; la rama no toca el reproductor).
+- El pintado de 49 versículos en RELEASE, A = `6e18cf4c` (`main` antes de la 237c) y B = `0fee1bc6`, alternadas
+  A/B/A/B/A con video: **de golpe en las dos** (los visibles se ponen amarillos juntos en menos de 1 s); A 10,2 / 9,7 /
+  7,5 / 9,7 s, B 8,8 / 9,8 s (del logcat; dos de B anuladas por 48 de 49). Iguales dentro del ruido. **La máquina no
+  estaba quieta:** un juego abierto en Windows usaba 2-4 núcleos (la corrida más rápida, la única con el juego casi
+  quieto). En release, ~10 s contra 40-55 s en debug.
+
+**Decidido.**
+
+- **Por Victor (2026-12-17):** solo la cuenta desde letra 1,5; el texto del bloqueado, en esta rama; merge y push.
+- **Por el principal, con el asesor (técnico y reversible):** el inset solo en Android (iOS 60, web 20); el aviso de
+  2 logros igual byte a byte; un solo autor (el principal) por el tamaño, con revisor de `Toast.tsx`.
+
+**Corridas.** Jest entero con `--maxWorkers=4` sobre `068ed7cf`: 804 suites, 10 030; sobre `8253f200`: 806 suites,
+10 048 (`_scratch/S237e-jest-2.log`). `tsc`, lint (0 errores) y `format:check` limpios; `npm run test:rules` 268/268.
+
+**Estado.** Sin números nuevos. P1 + P2 = 2 (`R9-126`, `R9-136`); «sin etiqueta: 0».
+
+**Lo que queda.** Lo de VISTOS 237e para Victor (§8). La sesión de sync (`R9-957`, `R9-958`): la 238, con Fable desde
+el lunes 2026-12-21 a las 6 PM (`_scratch/S238-PROMPT.md`).

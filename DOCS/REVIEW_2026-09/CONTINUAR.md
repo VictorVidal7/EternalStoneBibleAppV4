@@ -624,6 +624,14 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     toasts con inset (rama siguiente), ✕ sí, A5 como E. `validate` (por partes): verde, 802 suites, 10 018; reglas 268. **Nada
     publicado.** **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0». **Sigue:** la 237e (`_scratch/S237e-PROMPT.md`): la rama
     siguiente de aspecto, su AVD y el pintado en release; la 238 (sync, con Fable desde el lunes 2026-12-21).
+50. **La 237e: la rama chica de aspecto y su AVD** (`fix/s237e-aspecto`, punta de código `8253f200`; detalle en
+    `detail/S230-reglas-lww.md` §16; 2026-12-17): principal Opus 5.5 `high`, asesor Fable dos veces, agentes Opus (un
+    revisor de `Toast.tsx`, dos carriles de AVD). «Awards»; «y N más» y, por Victor, solo la cuenta desde letra 1,5;
+    los toasts con el inset real (VISTO bajo la barra, también dentro de un Modal); la tarjeta sin vibrar (VISTO); el
+    detalle de un logro bloqueado con texto verdadero (Victor; VISTO). El pintado en release: de golpe y ~10 s en
+    `main` de antes y en la rama (con un juego abierto en Windows). `validate` (por partes): verde, 806 suites,
+    10 048; reglas 268. **Nada publicado.** **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0». **Sigue:** la
+    238 (sync, `R9-957` y `R9-958`, con Fable desde el lunes 2026-12-21 a las 6 PM; `_scratch/S238-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -1093,6 +1101,14 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Decidido por Victor en la 237e** (en el chat de la 237e, 2026-12-17; AskUserQuestion). Manda sobre `BUGS.md`.
+  Detalle: `detail/S230-reglas-lww.md` §16.
+  1. **El aviso de varios logros a letra grande: solo la cuenta** (desde letra 1,5, «🏅 ¡3 logros desbloqueados!»; a
+     letra normal, 2 nombres y «y N más»). Por §7.2 de la 237d: a 2,0 en 360 dp se cortaban los dos nombres.
+  2. **El detalle de un logro BLOQUEADO: arreglar el texto en esta rama** («Logro bloqueado», «Vale +N puntos»,
+     «Cerrar»; antes «¡Logro Desbloqueado!» y «Has ganado»). Solo el texto.
+  3. **Merge y push** de `fix/s237e-aspecto` con todo verde.
 
 - **Decidido por Victor en la 237d** (en el chat de la 237d, 2026-12-17; AskUserQuestion). Manda sobre `BUGS.md`.
   Lo de aspecto va junto a la rama SIGUIENTE (chica, de aspecto, medida en el AVD a letra 2,0), no a
@@ -2544,6 +2560,13 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **De la 237e** (ver `detail/S230-reglas-lww.md` §16; capturas en `_scratch/S237e-avd/` y `_scratch/S237e-avd2/`).
+  - ~~**El aviso a letra 2,0 y el detalle de un bloqueado**~~ Victor: solo la cuenta desde 1,5; el texto, en la rama (§7).
+  - **Aspecto, para mirar (no bloquea):** a letra 2,0 el aviso de logros parte las palabras («desbloq / ueados»,
+    «achieve / ments»): «Ver» y la ✕ dejan angosta la columna del texto (`a5-tres-es-360-f2-recorte.png`). Para el
+    mismo logro, la tarjeta dice «RARO» y el detalle «ORO» (dos escalas). Las voces con `PAUSA=1`: el mini
+    reproductor con la fila contraída dentro del marco expandido (`b-r2voces-pausa-reproductor-recorte.png`).
 
 - **De la 237d** (ver `detail/S230-reglas-lww.md` §15).
   - ~~**El OK de merge y push**~~ Victor: «Merge y push»; `main` = `1ef0d0fc`, CI verde (run 50164504306).

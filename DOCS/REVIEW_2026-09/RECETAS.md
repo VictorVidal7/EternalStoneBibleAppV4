@@ -52,6 +52,12 @@ principal (sin commits en esa ventana) y un testigo del bundle con md5 (`_scratc
 arnés del pintado: `_scratch/S237d-avd/pintar.sh.txt <etiqueta> <N>` (en `main`, antes de D28, los logros salen en
 un cuadro con «¡Genial!» que tapa el lector: lo cierra). El `desc` de «Resaltar» lleva un glifo de ícono (U+F27E)
 delante de la coma. `screenrecord` desde Git Bash necesita `MSYS_NO_PATHCONV=1` (convierte `/sdcard`).
+Desde la 237e: antes de medir TIEMPO en el AVD, mirar los procesos de Windows (un juego abierto usó 2-4 núcleos
+durante el pintado). En release, el pintado de 49 versículos tarda ~10 s (en debug, 40-55). En jest, el mock de RN
+trae `fontScale: 2`: lo que dependa de la letra fija `Dimensions.set` en la prueba. `uiautomator` no vuelca mientras
+hay un toast ni en Logros con logros desbloqueados: capturas en ráfaga. Un worktree de AVD con `node_modules` y
+`android/` no se borra con `git worktree remove` («Filename too long»): `robocopy <vacío> <dir> /MIR` y después
+`Remove-Item`.
 
 ## Pruebas de reglas (desde la 230)
 
