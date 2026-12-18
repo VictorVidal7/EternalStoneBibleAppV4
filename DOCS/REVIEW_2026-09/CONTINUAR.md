@@ -633,8 +633,8 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     `main` de antes y en la rama (con un juego abierto en Windows). `validate` (por partes): verde, 806 suites,
     10 048; reglas 268. **Nada publicado.** **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0». **Sigue:** la
     238 (sync, `R9-957` y `R9-958`, con Fable desde el lunes 2026-12-21 a las 6 PM; `_scratch/S238-PROMPT.md`).
-51. **La 238: la sesión de sync** (`fix/s238-sync`, sobre `main` `bdb0144d`; punta de código `32a4ea43`; sin
-    mergear; detalle en `detail/S230-reglas-lww.md` §17; 2026-12-17, por decisión de Victor y no el lunes 21):
+51. **La 238: la sesión de sync** (`fix/s238-sync`, sobre `main` `bdb0144d`; punta de código `32a4ea43`; **MERGEADA**
+    con el OK de Victor: `main` = `74dec9b4`, CI verde (run 50210038982; 808 suites, reglas 268), rama borrada; detalle en `detail/S230-reglas-lww.md` §17; 2026-12-17, por decisión de Victor y no el lunes 21):
     principal Fable 5.2 `high`, asesor Fable dos veces, dos verificadores Opus con mutantes. ✅ `R9-957`
     (`0df8351e`: `ownClock` suma `ownStamps`) y ✅ `R9-958` (`0e6623cb`: un borrado anunciado sin poder leer la
     fila deja `deleteSeen` con la marca de la copia del otro, capturada AL ANUNCIAR; el diseño, decidido por el
@@ -644,7 +644,7 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     pruebas (14 y 31 mutantes; 19 filas suyas). Residuos P3 medidos y sin número (VISTOS 238): dos motores, el
     parpadeo de arranque, lecturas fallidas del disco. `validate` (por partes): verde, 808 suites,
     10 109; reglas 268, sin cambios. **Nada publicado.** **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta:
-    0». **Sigue:** el OK de Victor para mergear (§8); la 239 (`_scratch/S239-PROMPT.md`): preparar la auditoría
+    0». **Sigue:** la 239 (`_scratch/S239-PROMPT.md`): preparar la auditoría
     de producción (H2, solo lectura; nada se lee de producción sin el sí de Victor).
 
 Lo de abajo es el registro de antes.
@@ -2590,7 +2590,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
 - **De la 238** (ver `detail/S230-reglas-lww.md` §17).
-  - ~~**El OK de merge y push**~~ Victor: «Merge y push» (§7).
+  - ~~**El OK de merge y push**~~ Victor: «Merge y push» (§7); `main` = `74dec9b4`, CI verde (run 50210038982; 808 suites, reglas 268).
   - ~~**Los residuos medidos por los verificadores**~~ Victor: «Sin número» (§7). Lo que decía: (P3 angostos de sync; hoy, sin número: en la entrada de su
     hallazgo y en VISTOS 238, como el HUECO B de `R9-951`): ¿se numera alguno? Los tres con pérdida callada
     medida: `R9-958` con dos motores montados (iría con `R9-781`, como `R9-956`), `R9-957` en el parpadeo de

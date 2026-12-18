@@ -209,7 +209,7 @@ cierre de la 231 (`4704cdd8`, con el OK de Victor y el CI verde).
   (abajo) y `R9-951` (el relevo al revés), y la decisión de `R9-952` con la auditoría. **Mergeada a `main` al
   cierre de la 233 (`eded93fc`).** **Sesión 234 (§11):** los arreglos de `R9-949`, `R9-951`, `R9-955`, la ronda 4
   de `R9-939` y `R9-953` están en `main` desde `ab185e3e` (merge de `fix/s234-restore`, CI verde); el build piso los lleva.
-  **Sesión 238 (§17):** los arreglos de `R9-957` y `R9-958` (rama `fix/s238-sync`); el build piso los lleva también, una vez mergeada.
+  **Sesión 238 (§17):** los arreglos de `R9-957` y `R9-958` (rama `fix/s238-sync`); en `main` desde `74dec9b4` (CI verde); el build piso los lleva también.
 - **Restaurar con cuenta ante la nube adelantada (`R9-949`, sesión 233).** Con la LWW, el restore pierde el doc
   sin aviso. Victor decidió «que el respaldo gane igual» (AskUserQuestion, 2026-12-16): sellar lo restaurado por
   encima de lo que el motor conoce del doc. Va a la próxima sesión de sync; hasta entonces, compuerta H2.
@@ -1032,8 +1032,8 @@ el lunes 2026-12-21 a las 6 PM (`_scratch/S238-PROMPT.md`).
 
 ## 17. Sesión 238: la sesión de sync (`R9-957` y `R9-958`)
 
-Fecha: 2026-12-17. Rama `fix/s238-sync` desde `main` (`bdb0144d`), punta de código `32a4ea43`. Nada se desplegó ni se
-pusheó; sin cambios de reglas ni del contrato del servidor. Principal Fable 5.2 `high` (Victor, AskUserQuestion: el
+Fecha: 2026-12-17. Rama `fix/s238-sync` desde `main` (`bdb0144d`), punta de código `32a4ea43`. Mergeada y pusheada
+(`main` = `74dec9b4`, CI verde (run 50210038982; 808 suites, reglas 268)); nada se desplegó; sin cambios de reglas ni del contrato del servidor. Principal Fable 5.2 `high` (Victor, AskUserQuestion: el
 prompt decía «no antes del lunes 21» y eligió seguir hoy, «sin agentes a menos que sean Opus»); el asesor Fable,
 dos veces (el plan y el cierre); agentes: dos verificadores Opus, uno por número, con mutantes. Duet no: ~70 líneas
 de `src/` en dos archivos de sync, donde Duet no es revisor, y dos verificadores ya leen las pruebas. Evidencia:
