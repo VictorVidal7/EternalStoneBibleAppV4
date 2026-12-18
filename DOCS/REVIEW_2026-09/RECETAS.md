@@ -58,6 +58,12 @@ trae `fontScale: 2`: lo que dependa de la letra fija `Dimensions.set` en la prue
 hay un toast ni en Logros con logros desbloqueados: capturas en ráfaga. Un worktree de AVD con `node_modules` y
 `android/` no se borra con `git worktree remove` («Filename too long»): `robocopy <vacío> <dir> /MIR` y después
 `Remove-Item`.
+Desde la 238: `AsyncStorage.getItem` ya es un mock: tras `mockImplementation`, reponer la que tenía
+(`getMockImplementation()`), no `mockRestore` (lo deja sin implementación para las filas siguientes). No correr
+jest entero en segundo plano mientras otro comando hace `git stash` de `src/` (el revert por pieza): la corrida
+queda contaminada. Una «muerte de verdad» en jest: la foto del disco (`multiGet` de todas las claves) ANTES de
+`stop()`, y reponerla después (`stop()` escribe lo que una muerte no). Pedirle al verificador las filas de
+CONDUCTA: un mutante que cae solo por la forma del dato cuenta como vivo.
 
 ## Pruebas de reglas (desde la 230)
 
