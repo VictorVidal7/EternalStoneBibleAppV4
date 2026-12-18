@@ -23,6 +23,7 @@
  */
 
 import React, {useEffect, useRef} from 'react';
+import {useWindowDimensions} from 'react-native';
 import {router} from 'expo-router';
 import {useServices} from '../context/ServicesContext';
 import {useToast} from '../context/ToastContext';
@@ -31,13 +32,18 @@ import {haptics} from '../lib/haptics';
 import {Achievement} from '../lib/achievements/types';
 import {getLocalizedAchievement} from '../lib/achievements/definitions';
 
+/** S237e (Victor) — desde esta letra, el aviso de varios logros sin nombres. */
+export const COUNT_ONLY_FONT_SCALE = 1.5;
+
 /**
  * Lo que dice el aviso: uno, con sus puntos; varios, la cuenta y los nombres
- * (de 3 en adelante, los dos primeros y «y N más»).
+ * (de 3 en adelante, los dos primeros y «y N más»; a letra grande, solo la
+ * cuenta).
  */
 export function achievementToastMessage(
   achievements: Achievement[],
   t: ReturnType<typeof useLanguage>['t'],
+  fontScale = 1,
 ): string {
   const names = achievements.map(a => getLocalizedAchievement(a, t).name);
   if (achievements.length === 1) {
@@ -45,8 +51,16 @@ export function achievementToastMessage(
       .replace('{{name}}', names[0])
       .replace('{{points}}', String(achievements[0].points));
   }
+  // S237e (Victor): a letra grande, solo la cuenta (a 2,0 en 360 dp los
+  // nombres salían partidos; «Ver» lleva a la pestaña).
+  if (fontScale >= COUNT_ONLY_FONT_SCALE) {
+    return t.achievements.unlockedToastCount.replace(
+      '{{count}}',
+      String(achievements.length),
+    );
+  }
   // S237e (Victor): con 3 o más, dos nombres y «y N más»; con 2, los dos
-  // nombres como antes (a letra 2,0 entran).
+  // nombres como antes.
   const shown =
     names.length > 2
       ? t.achievements.unlockedToastNamesMore
@@ -65,6 +79,7 @@ export const AchievementNotifications: React.FC = () => {
   const {newAchievements, clearNewAchievements} = useServices();
   const toast = useToast();
   const {t} = useLanguage();
+  const {fontScale} = useWindowDimensions();
   // Los logros del aviso que todavía espera su turno (vacío cuando ya salió).
   const waitingRef = useRef<Achievement[]>([]);
 
@@ -86,7 +101,7 @@ export const AchievementNotifications: React.FC = () => {
           }
         : '/(tabs)/achievements';
     toast.show({
-      message: achievementToastMessage(merged, t),
+      message: achievementToastMessage(merged, t, fontScale),
       variant: 'success',
       duration: ACHIEVEMENT_TOAST_MS,
       priority: 'low',
@@ -111,7 +126,7 @@ export const AchievementNotifications: React.FC = () => {
         haptics.success();
       },
     });
-  }, [newAchievements, clearNewAchievements, toast, t]);
+  }, [newAchievements, clearNewAchievements, toast, t, fontScale]);
 
   return null;
 };

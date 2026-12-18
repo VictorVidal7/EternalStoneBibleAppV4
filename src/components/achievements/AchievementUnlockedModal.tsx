@@ -250,7 +250,9 @@ export const AchievementUnlockedModal: React.FC<
             {/* Header */}
             <View style={styles.header}>
               <Text style={[styles.title, {color: colors.text}]}>
-                {t.achievements.unlockTitle}
+                {achievement.isUnlocked
+                  ? t.achievements.unlockTitle
+                  : t.achievements.lockedTitle}
               </Text>
               {/* The tier badge keeps its own hue — the one rarity signal. */}
               <View style={[styles.tierBadge, {backgroundColor: tierColor}]}>
@@ -310,7 +312,9 @@ export const AchievementUnlockedModal: React.FC<
             {/* Points */}
             <View style={styles.pointsContainer}>
               <Text style={[styles.pointsLabel, {color: colors.textTertiary}]}>
-                {t.achievements.pointsEarned}
+                {achievement.isUnlocked
+                  ? t.achievements.pointsEarned
+                  : t.achievements.pointsWorth}
               </Text>
               <Text style={[styles.points, {color: colors.primary}]}>
                 +{achievement.points} {t.achievements.points}
@@ -322,7 +326,9 @@ export const AchievementUnlockedModal: React.FC<
               style={[styles.button, {backgroundColor: colors.primary}]}
               onPress={onClose}>
               <Text style={[styles.buttonText, {color: colors.onPrimary}]}>
-                {t.achievements.awesome}
+                {achievement.isUnlocked
+                  ? t.achievements.awesome
+                  : t.achievements.lockedClose}
               </Text>
             </Pressable>
           </View>

@@ -65,3 +65,40 @@ describe.each(LANGS)(
     });
   },
 );
+
+describe.each(LANGS)(
+  'S237e (Victor) — a letra grande, solo la cuenta (%s)',
+  (lang, many) => {
+    const t = translations[lang] as Parameters<
+      typeof achievementToastMessage
+    >[1];
+    const name = (id: string) => getLocalizedAchievement(ach(id), t).name;
+
+    test.each([1.5, 2])('letra %s: 3 logros, la cuenta sin nombres', scale => {
+      const msg = achievementToastMessage(IDS.slice(0, 3).map(ach), t, scale);
+      expect(msg).toBe(
+        t.achievements.unlockedToastCount.replace('{{count}}', '3'),
+      );
+      expect(msg).toContain(`3 ${many}`);
+      for (const id of IDS.slice(0, 3)) expect(msg).not.toContain(name(id));
+    });
+
+    test('letra 2: 2 logros, también solo la cuenta', () => {
+      const msg = achievementToastMessage(IDS.slice(0, 2).map(ach), t, 2);
+      expect(msg).toBe(
+        t.achievements.unlockedToastCount.replace('{{count}}', '2'),
+      );
+    });
+
+    test('letra 1,3: los nombres, como a letra normal', () => {
+      const msg = achievementToastMessage(IDS.slice(0, 3).map(ach), t, 1.3);
+      expect(msg).toBe(achievementToastMessage(IDS.slice(0, 3).map(ach), t));
+      expect(msg).toContain(name(IDS[0]));
+    });
+
+    test('un solo logro a letra 2: su nombre, como antes', () => {
+      const msg = achievementToastMessage([ach(IDS[0])], t, 2);
+      expect(msg).toContain(name(IDS[0]));
+    });
+  },
+);
