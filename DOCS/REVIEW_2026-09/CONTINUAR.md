@@ -647,7 +647,8 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     0». **Sigue:** la 239 (`_scratch/S239-PROMPT.md`): preparar la auditoría
     de producción (H2, solo lectura; nada se lee de producción sin el sí de Victor).
 52. **La 239: el guion de la auditoría de producción** (`fix/s239-auditoria`, sobre `main` `9074ac68`; punta de
-    código `79c89be9`; sin mergear; detalle en `detail/S230-reglas-lww.md` §18; 2026-12-17): principal Opus 5.5
+    código `79c89be9`; **MERGEADA** con el OK de Victor (ff): `main` = `26cabf5c`, CI verde (run 50217545612;
+    reglas 436), rama borrada; detalle en `detail/S230-reglas-lww.md` §18; 2026-12-17): principal Opus 5.5
     `high`, asesor Fable dos veces, un revisor Opus. `scripts/auditoria-firestore.cjs` (conteo y barrido; una
     consulta sin tipo acotada a `users`, lista blanca de tres URL de lectura, tope duro de lecturas, `--desde`
     para seguir, rutas solo en el archivo) y `rules-tests/auditoria.rules.test.ts` (168 filas; el oráculo del
@@ -655,7 +656,8 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     lectura, `cli`): conteo 87 docs (1 lectura), barrido COMPLETO (88 lecturas, 4 usuarios): 0 hallazgos.** Los
     tres (`R9-946`, `R9-947`, `R9-952`) siguen ➡️ LANZAMIENTO: la auditoría se repite antes del build piso y al
     publicar. Duet D31 preparado (`_scratch/S239-duet/D31/`), sin cargar (el asesor: no hace falta ahora). `validate` por partes: verde (808 suites, 10 109; sin cambios en `src/`); reglas 436 de 436 (268 + 168).
-    **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0». **Sigue:** merge y push (Victor: «al cierre»).
+    **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0». **Sigue:** la 240 (`_scratch/S240-PROMPT.md`): `R9-240` en nativo (el orden rechazo / take-back y
+    ack / copia del otro, con un debug contra el emulador de Firestore), compuerta H2.
 
 Lo de abajo es el registro de antes.
 

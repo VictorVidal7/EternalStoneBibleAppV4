@@ -1160,7 +1160,8 @@ las reglas (H2), con los demás de sync.
 
 ## 18. Sesión 239: la auditoría de producción (guion, conteo y barrido: 0 hallazgos)
 
-Fecha: 2026-12-17. Rama `fix/s239-auditoria` desde `main` (`9074ac68`); punta de código `79c89be9`. **Producción se
+Fecha: 2026-12-17. Rama `fix/s239-auditoria` desde `main` (`9074ac68`); punta de código `79c89be9`; mergeada (ff) con el OK de
+Victor: `main` = `26cabf5c`, CI verde (run 50217545612; reglas 436, también en Linux). **Producción se
 leyó con el sí de Victor, paso por paso** (AskUserQuestion; CONTINUAR §7): el conteo (1 lectura) y el barrido (88
 lecturas), solo lectura, con la credencial `cli`; nada se escribió. Principal Opus 5.5 `high`; asesor Fable tres
 veces (el plan, antes de preguntar y D31 con el conteo en la mano); un revisor Opus independiente (en worktree,
