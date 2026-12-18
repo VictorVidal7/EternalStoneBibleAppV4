@@ -1157,3 +1157,69 @@ ninguna fila vieja cambió. Sobre `32a4ea43` (con las filas de los verificadores
 
 **Lo que queda.** Los dos arreglos van en el build piso del día de publicar
 las reglas (H2), con los demás de sync.
+
+## 18. Sesión 239: el guion de la auditoría de producción (sin correr)
+
+Fecha: 2026-12-17. Rama `fix/s239-auditoria` desde `main` (`9074ac68`); punta de código `79c89be9`. **Nada se leyó
+de producción**: la sesión termina con el guion probado y la pregunta a Victor (CONTINUAR §8, 239). Principal Opus
+5.5 `high`; asesor Fable dos veces (el plan y antes de preguntar); un revisor Opus independiente (en worktree,
+contra el emulador). Duet: D31 preparado (sembrador adversario en su emulador, `_scratch/S239-duet/D31/`), sin
+cargar.
+
+**Lo que hay.** `scripts/auditoria-firestore.cjs` (en `scripts/` y no un `.cjs.txt` de `_scratch`, como decía el
+prompt: su prueba corre en el job `rules` del CI y lo ata al borrador mientras el borrador cambie) y
+`rules-tests/auditoria.rules.test.ts` (168 filas; la suite de reglas, 436 de 436 sobre la punta). Dos fases:
+
+- **conteo**: un `count` sobre la misma consulta del barrido; 1 lectura por cada 1000 docs. Es también la sonda de
+  producción: si Firestore rechaza la consulta sin tipo o pide un índice, se para ahí; no se crea ningún índice.
+- **barrido**: UNA consulta sin tipo (`allDescendants`, sin `collectionId`) desde la raíz, acotada por `__name__`
+  a `users` con el id mínimo que usa `recursiveDelete` del Admin SDK (`users/__id-9223372036854775808__`), ordenada
+  por `__name__` y paginada. Ve el doc `users/{uid}` mismo, los ids anidados y las colecciones que la app no usa,
+  sin filtros sobre campos (sin índices); de la raíz solo lista NOMBRES (`listCollectionIds`; `giftCodes` no se
+  lee). Tope duro `--max-lecturas`; ante el tope o un error de la red, guarda lo leído con `ultimo` y `--desde`
+  sigue desde ahí.
+
+**Qué cuenta** (el clasificador es el espejo de `saneClock`, `entityOk`, `conflictOk` y `memoryStats` en forma
+`create`; el ORÁCULO de la prueba: para cada semilla, «sin hallazgo» = el borrador deja crear ese payload). Por
+etiqueta, con docs, usuarios distintos y `updateTime` más reciente: `reloj:<zona>` (`borde946` = de 1e14 − 1 a
+1e14; `noSano:NaN|+Inf|-Inf|negativo|>=1e14`; `tipo:<tipo>`; `ausente`), `futuro:<tramo>` (contra el `readTime`
+del servidor: >0, >30 s, >1 h, >1 d, >1 año), `tope:<colección>/<motivo>`, `aviso:…`, `raizUsuario`,
+`anidado:<colección>`, `bookmarks`, `desconocida:<colección>`. Las rutas (con los uid) van SOLO al archivo de
+`--salida`; stdout y stderr, cuentas.
+
+**Medido en el emulador esta sesión.**
+
+- `join('')` de las reglas convierte los no-string de `tags`: un entero, sus dígitos; `null` y `true`, 4; `false`, 5;
+  un double, `Double.toString` de Java (1.5 → 3; 1e21 → «1.0E21», 6). Un mapa, una fecha, bytes o un geopunto
+  hacen fallar el `join` y el borrador niega (los tres últimos, el revisor). Una referencia pasa, con largo sin
+  medir (aviso `tags:sinMedir`).
+- Un `__name__` con una ruta de colección (`.../documents/users`) como valor: 400 en el emulador; la forma de
+  `recursiveDelete` (`users/<id mínimo>` a `users\0/<id mínimo>`) sí.
+- Node 24 en Windows se cae al salir con `process.exit()` después de un `fetch` (0xC0000409, con el resultado ya
+  impreso): el script sale con `process.exitCode`.
+- Cinco mutantes del script, muertos (el tope de `note`, la lista de claves, la cota superior del rango, la
+  lectura de la página vacía, el borde de `R9-946`); las 11 y 16 filas de los dos arreglos de abajo, vistas fallar
+  contra el commit anterior.
+
+**El revisor Opus** (informe y sondas: `_scratch/S239-revisor/`): nada bloquea. ¿Escribe? No (la lista blanca, sin
+red al cargar las dependencias). ¿Saca contenido? No. ¿El costo? El dicho (1 por doc, mínimo 1 por consulta, `count`
+1 cada 1000, `listCollectionIds` 1 por pedido: la página de precios) y no se pasa del tope. Cuatro arreglos, hechos
+en `076d0110`: H1 fecha, bytes y geopunto en `tags` (el script los daba por buenos, el borrador niega); H2 un
+`runQuery` que falla a mitad responde 200 con un elemento `error` y el script lo tomaba por la última página
+(COMPLETO falso); H3 `fetch` seguía una redirección sin volver a mirar la lista blanca (`redirect: 'error'`); H4
+stdout llevaba las rutas con los uid. Además `listCollectionIds` paginado.
+
+**El asesor, antes de preguntar** (`79c89be9`): guardar lo leído ante un error (antes se perdía con las lecturas
+pagadas) con `--desde`; las cuentas por etiqueta en lo que se ve sin rutas (si no, contestar `R9-947` y `R9-952`
+pedía abrir el archivo con los uid); el aviso `utf8SobreTope` (dentro de tope en UTF-16, fuera en bytes: los que
+cambiarían de lado si producción contara bytes, el canario de §5, sin medir); y la cuota de Spark en la pregunta.
+
+**Sin verificar (todo es de producción):** que Firestore acepte la consulta sin tipo sin `select(__name__)` y el
+`count` sobre ella sin pedir índice (lo dice el conteo, por 1 lectura); que el motor de reglas de producción cuente
+largos y una números como el emulador; cómo se factura una consulta que falla a mitad; las credenciales `clave:`
+de tipo `external_account`.
+
+**La pregunta a Victor** (§8, 239): el paso 1 (el conteo), con qué credencial (`cli`, su identidad; la clave del
+Admin SDK de `scripts/`, que también escribe; o una cuenta nueva con `roles/datastore.viewer`, que crearía él: la
+única que garantiza «solo lectura» del lado de Google), y la regla del tope del paso 2 contra la cuota diaria de
+Spark, compartida con los usuarios.

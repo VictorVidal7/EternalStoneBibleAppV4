@@ -1285,3 +1285,8 @@ Lo medido, en `_scratch/S237e-avd/informe.md` y `_scratch/S237e-avd2/notas.md.tx
 Nada nuevo: `R9-957` y `R9-958` son del motor y se midieron en jest (`detail/S230-reglas-lww.md` §17). Lo que sigue
 pidiendo aparato es de antes: los dos árboles montados a la vez (`R9-781`), de donde cuelgan `R9-956` y el residuo
 de `R9-958` con dos motores.
+
+## De la sesión 239 (para el aparato)
+
+Nada: la sesión preparó la auditoría de producción (`detail/S230-reglas-lww.md` §18), que no es de aparato y
+espera el sí de Victor.

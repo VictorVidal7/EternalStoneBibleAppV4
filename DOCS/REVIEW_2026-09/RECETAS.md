@@ -88,6 +88,19 @@ viejas, decirlo. Con Duet como autor de pruebas: en jest, una nota de 200 000 ca
 aserción compara textos (comparar largos); y la suite entera de jest en su máquina se queda sin memoria (por
 archivos).
 
+## La auditoría de producción (desde la 239)
+
+`scripts/auditoria-firestore.cjs` (cabecera: uso, fases, costo, qué sale). Solo lectura: lista blanca de tres URL
+(`:runQuery`, `:runAggregationQuery`, `:listCollectionIds`), sin redirecciones; la credencial SÍ puede escribir
+(`cli` y la clave del Admin SDK de `scripts/`). Con el emulador: `--emulador <host:puerto> --proyecto demo-*`;
+su prueba, `npm run test:rules -- rules-tests/auditoria.rules.test.ts` (siembra por REST con `Bearer owner`
+para fijar el tipo del número; el oráculo crea cada payload con el borrador). **Producción, solo con el sí de
+Victor, paso por paso:** `--produccion --proyecto eternal-stone-bible-app-5ad27 --credencial <la elegida> --fase
+conteo` (1 lectura cada 1000 docs; es la sonda); después `--fase barrido --max-lecturas <conteo + ~10 % + 2>
+--salida _scratch/S239-auditoria`. El archivo lleva las rutas (uid): no pegarlo en el chat; stdout y stderr solo
+cuentas. Cortado (código 3 o 1): `--desde <ultimo del archivo>`. Plan Spark: la cuota diaria de lecturas es
+compartida con los usuarios.
+
 ## Checkpoint de docs
 
 `_scratch/S143-checkpoint.sh.txt`, copiado con el número de la sesión. La rama (`docs/review-sN-*`) se crea en el

@@ -499,3 +499,10 @@ real; nada de esto se vio en un aparato.
   (el síntoma de `R9-208`).
 - Sync, `R9-958` (POR LECTURA): el conflicto abierto con «lo suyo» adelantado y un borrado sin lectura. El camino
   vivo sella sobre los dos lados del conflicto; el arranque, no (tampoco con lectura). Sin cambio.
+
+## De la sesión 239
+
+Nada de la app (la sesión no tocó `src/`). Del lado de las herramientas, en `detail/S230-reglas-lww.md` §18: Node 24
+en Windows se cae al salir con `process.exit()` después de un `fetch` (0xC0000409, con el resultado ya impreso;
+el script de la auditoría sale con `process.exitCode`). Y un hecho de las reglas: `join('')` convierte números,
+`null` y booleanos de `tags` sin negar (medido en el emulador; la app solo escribe strings).

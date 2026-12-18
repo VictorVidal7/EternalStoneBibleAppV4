@@ -646,6 +646,14 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     10 109; reglas 268, sin cambios. **Nada publicado.** **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta:
     0». **Sigue:** la 239 (`_scratch/S239-PROMPT.md`): preparar la auditoría
     de producción (H2, solo lectura; nada se lee de producción sin el sí de Victor).
+52. **La 239: el guion de la auditoría de producción** (`fix/s239-auditoria`, sobre `main` `9074ac68`; punta de
+    código `79c89be9`; sin mergear; detalle en `detail/S230-reglas-lww.md` §18; 2026-12-17): principal Opus 5.5
+    `high`, asesor Fable dos veces, un revisor Opus. `scripts/auditoria-firestore.cjs` (conteo y barrido; una
+    consulta sin tipo acotada a `users`, lista blanca de tres URL de lectura, tope duro de lecturas, `--desde`
+    para seguir, rutas solo en el archivo) y `rules-tests/auditoria.rules.test.ts` (168 filas; el oráculo del
+    borrador). El revisor: nada bloquea; cuatro arreglos hechos (H1 a H4). **Nada se leyó de producción.** Duet D31
+    preparado (`_scratch/S239-duet/D31/`), sin cargar. `validate` por partes: verde (808 suites, 10 109; sin cambios en `src/`); reglas 436 de 436 (268 + 168).
+    **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0». **Sigue:** el sí de Victor, paso por paso (§8, 239).
 
 Lo de abajo es el registro de antes.
 
@@ -2588,6 +2596,14 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **De la 239** (ver `detail/S230-reglas-lww.md` §18).
+  - **La auditoría de producción, paso 1 (el conteo):** ¿se corre, y con qué credencial? `cli` (su identidad),
+    la clave del Admin SDK de `scripts/` (también escribe) o una cuenta nueva con `roles/datastore.viewer` (la
+    crea él; la única que garantiza «solo lectura» del lado de Google). Cuesta 1 lectura cada 1000 docs.
+  - **Paso 2 (el barrido), después del conteo:** el tope de lecturas contra la cuota diaria de Spark, compartida
+    con los usuarios; si no alcanza, en días con `--desde`.
+  - **Duet D31** (sembrador adversario del guion, `_scratch/S239-duet/D31/`): ¿se carga antes del barrido?
 
 - **De la 238** (ver `detail/S230-reglas-lww.md` §17).
   - ~~**El OK de merge y push**~~ Victor: «Merge y push» (§7); `main` = `74dec9b4`, CI verde (run 50210038982; 808 suites, reglas 268).

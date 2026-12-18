@@ -64,7 +64,9 @@ lista.
 - El build con el motor y los sellos nuevos es el piso en el campo, y es posterior a la versión que dejó de escribir
   `bookmarks`.
 - La auditoría de producción (solo lectura, con el OK de Victor), con lo que suma Duet D3 y los docs viejos con
-  ids anidados (`memoryCards/Genesis/1/1`: quedan fuera del alcance del cliente con las reglas nuevas).
+  ids anidados (`memoryCards/Genesis/1/1`: quedan fuera del alcance del cliente con las reglas nuevas). Sesión 239:
+  el guion (`scripts/auditoria-firestore.cjs`), probado en el emulador y revisado, SIN correr: falta el sí de
+  Victor (`detail/S230-reglas-lww.md` §18).
 - El orden rechazo / take-back en Android (`R9-240`).
 - El canario de `size()` al publicar (revA: unidades UTF-16 en el emulador; en producción, sin medir).
 - ~~El tope de `note` y de `tags` en la interfaz (`R9-945`)~~: hecho en la 232 (`1b112999`).

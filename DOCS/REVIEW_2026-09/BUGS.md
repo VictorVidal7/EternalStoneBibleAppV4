@@ -21075,6 +21075,8 @@ conocido), ahora)`, con la instancia activa (`getSyncEngine`). «Conocido» es `
     `prev < 1e14`, para que la zona 2 siga como hoy), junto con el LWW de entrada, que contaría una copia local no
     sana como la más vieja. Cura la zona 3 pero toca el motor, y las dos piezas tienen que salir juntas; una versión
     vieja de la app en el otro aparato seguiría ignorando la edición.
+  - **Sesión 239: el guion de la auditoría, probado y SIN correr** (`scripts/auditoria-firestore.cjs`, `79c89be9`;
+    `detail/S230-reglas-lww.md` §18). Cuenta los relojes de 1e14 − 1 o más (etiquetas `reloj:borde946` y `reloj:noSano:>=1e14`), con docs, usuarios y `updateTime` más reciente. Falta el sí de Victor (CONTINUAR §8, 239).
 
 - **`R9-947` (S231, Duet D4-2, D4-3 y D4-5 / las reglas nuevas, un doc que ya estaba fuera de tope — P3) — 🐛 a un
   doc que la nube ya tiene fuera de un tope, las reglas nuevas le dejan acortar y borrar con la misma copia, pero
@@ -21093,6 +21095,8 @@ conocido), ahora)`, con la instancia activa (`getSyncEngine`). «Conocido» es `
   - **➡️ LANZAMIENTO en la sesión 231 — Decidido por el principal**, por la delegación del diseño técnico de sync
     (CONTINUAR §7) y del lado conservador: compuerta antes de publicar las reglas (H2), a decidir con el resultado
     de la auditoría. Detalle: `detail/S230-reglas-lww.md` §8.
+  - **Sesión 239: el guion de la auditoría, probado y SIN correr** (`scripts/auditoria-firestore.cjs`, `79c89be9`;
+    `detail/S230-reglas-lww.md` §18). Cuenta los docs fuera de tope por colección y motivo (`tope:<colección>/<motivo>`), y los de `conflicts` con una versión anidada fuera de tope. Falta el sí de Victor (CONTINUAR §8, 239).
 
 - **`R9-948` (S233, el inventario de sellos N1 / sync, la fila que escribe el pliegue de notas — P3) — 🐛 cuando el
   pliegue de notas (`R9-51`) une textos, la fila `vnote:` que escribe lleva `bumpTo` (ahora) sin mirar el reloj del
@@ -21383,6 +21387,8 @@ set-chain3-enabled true` y después `set-package-networking-enabled false <paque
   - **➡️ LANZAMIENTO en la sesión 233 — Decidido por el principal**, por la delegación del diseño técnico de sync
     (CONTINUAR §7): atado a la auditoría de producción, como `R9-947`; se decide con su resultado, antes de
     publicar las reglas (H2).
+  - **Sesión 239: el guion de la auditoría, probado y SIN correr** (`scripts/auditoria-firestore.cjs`, `79c89be9`;
+    `detail/S230-reglas-lww.md` §18). Cuenta lo que la auditoría puede ver hoy: notas de más de 200 000, `tags` de más de 200 o de más de 40 000 caracteres (`tope:…`). Falta el sí de Victor (CONTINUAR §8, 239).
 
 - **`R9-953` (S233, el AVD / notas y colecciones, las hojas sin scroll ni tope de altura — P2) — 🐛 con una nota de
   más de una pantalla, el editor de notas del lector (`NoteEditorModal`) y el de la galería de resaltados crecen con
