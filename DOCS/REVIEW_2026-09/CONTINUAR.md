@@ -658,7 +658,8 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     publicar. Duet D31 preparado (`_scratch/S239-duet/D31/`), sin cargar (el asesor: no hace falta ahora). `validate` por partes: verde (808 suites, 10 109; sin cambios en `src/`); reglas 436 de 436 (268 + 168).
     **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0». **Sigue:** la 240 (`_scratch/S240-PROMPT.md`): `R9-240` en nativo (el orden rechazo / take-back y
     ack / copia del otro, con un debug contra el emulador de Firestore), compuerta H2.
-53. **La 240: `R9-240` medido en nativo** (`fix/s240-r9-240`, sobre `main` `3cf822a3`; solo docs y `_scratch/S240/`;
+53. **La 240: `R9-240` medido en nativo** (`fix/s240-r9-240`, sobre `main` `3cf822a3`; **MERGEADA** con el OK de Victor (ff):
+    `main` = `6d4cd3e1`, CI verde (run 50229628460; reglas 436), rama borrada; solo docs y `_scratch/S240/`;
     nada de `src/`; detalle en `detail/S230-reglas-lww.md` §19; 2026-12-17): principal Opus 5.5 `high`, asesor
     Fable dos veces; sin agentes ni Duet (un AVD, en serie). Una sonda que reemplaza la app en el APK debug, contra
     los emuladores de Firestore (el borrador bajo el id real) y de Auth, con un proxy que retiene el tráfico; nada de
@@ -1144,7 +1145,8 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
 
-- **La 240: por el principal** (la delegación del diseño técnico de sync; Victor no decidió nada en la 240).
+- **La 240: Victor, en el chat de la 240 (2026-12-17): «Adelante estimado»** = merge y push de `fix/s240-r9-240`
+  (hecho: `main` = `6d4cd3e1`, CI verde). **Lo demás, por el principal** (la delegación del diseño técnico de sync).
   Detalle: `detail/S230-reglas-lww.md` §19.
   1. `R9-240` pasa de «sin verificar» a abierto, con ➡️ LANZAMIENTO (la compuerta H2 ya lo listaba).
   2. No se numera nada nuevo hasta medir el daño en el motor (b′, c y d son lectura del motor sobre un orden medido).
@@ -2631,7 +2633,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
 - **De la 240** (ver `detail/S230-reglas-lww.md` §19).
-  - **El OK de merge y push** de `fix/s240-r9-240` (solo docs y `_scratch/S240/`; nada de `src/`).
+  - ~~**El OK de merge y push**~~ Victor: «Adelante» (§7); `main` = `6d4cd3e1`, CI verde (run 50229628460).
   - **Cuándo la 241** (la sesión de sync de `R9-240`, con Fable de principal): el lunes 21 desde las 6 PM (el cupo de
     Fable), o antes con su OK. No es urgente para la app de hoy: (b′) solo muerde con las reglas nuevas, que no se
     publican sin esa sesión (H2); (c) es P3 con las reglas vivas y la vista grande (primera sesión de cada
