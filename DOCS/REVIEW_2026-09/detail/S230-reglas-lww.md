@@ -1158,13 +1158,14 @@ ninguna fila vieja cambió. Sobre `32a4ea43` (con las filas de los verificadores
 **Lo que queda.** Los dos arreglos van en el build piso del día de publicar
 las reglas (H2), con los demás de sync.
 
-## 18. Sesión 239: el guion de la auditoría de producción (sin correr)
+## 18. Sesión 239: la auditoría de producción (guion, conteo y barrido: 0 hallazgos)
 
-Fecha: 2026-12-17. Rama `fix/s239-auditoria` desde `main` (`9074ac68`); punta de código `79c89be9`. **Nada se leyó
-de producción**: la sesión termina con el guion probado y la pregunta a Victor (CONTINUAR §8, 239). Principal Opus
-5.5 `high`; asesor Fable dos veces (el plan y antes de preguntar); un revisor Opus independiente (en worktree,
+Fecha: 2026-12-17. Rama `fix/s239-auditoria` desde `main` (`9074ac68`); punta de código `79c89be9`. **Producción se
+leyó con el sí de Victor, paso por paso** (AskUserQuestion; CONTINUAR §7): el conteo (1 lectura) y el barrido (88
+lecturas), solo lectura, con la credencial `cli`; nada se escribió. Principal Opus 5.5 `high`; asesor Fable tres
+veces (el plan, antes de preguntar y D31 con el conteo en la mano); un revisor Opus independiente (en worktree,
 contra el emulador). Duet: D31 preparado (sembrador adversario en su emulador, `_scratch/S239-duet/D31/`), sin
-cargar.
+cargar (abajo).
 
 **Lo que hay.** `scripts/auditoria-firestore.cjs` (en `scripts/` y no un `.cjs.txt` de `_scratch`, como decía el
 prompt: su prueba corre en el job `rules` del CI y lo ata al borrador mientras el borrador cambie) y
@@ -1214,12 +1215,28 @@ pagadas) con `--desde`; las cuentas por etiqueta en lo que se ve sin rutas (si n
 pedía abrir el archivo con los uid); el aviso `utf8SobreTope` (dentro de tope en UTF-16, fuera en bytes: los que
 cambiarían de lado si producción contara bytes, el canario de §5, sin medir); y la cuota de Spark en la pregunta.
 
-**Sin verificar (todo es de producción):** que Firestore acepte la consulta sin tipo sin `select(__name__)` y el
-`count` sobre ella sin pedir índice (lo dice el conteo, por 1 lectura); que el motor de reglas de producción cuente
+**Verificado en producción por el conteo y el barrido:** Firestore acepta la consulta sin tipo (sin
+`select(__name__)`), el `count` sobre ella y la paginación, sin pedir índice. **Sin verificar:** que el motor de reglas de producción cuente
 largos y una números como el emulador; cómo se factura una consulta que falla a mitad; las credenciales `clave:`
 de tipo `external_account`.
 
-**La pregunta a Victor** (§8, 239): el paso 1 (el conteo), con qué credencial (`cli`, su identidad; la clave del
-Admin SDK de `scripts/`, que también escribe; o una cuenta nueva con `roles/datastore.viewer`, que crearía él: la
-única que garantiza «solo lectura» del lado de Google), y la regla del tope del paso 2 contra la cuota diaria de
-Spark, compartida con los usuarios.
+**La pregunta a Victor y sus respuestas** (CONTINUAR §7, 239): el conteo, con `cli` (las otras: la clave del Admin
+SDK de `scripts/`, que también escribe, o una cuenta nueva con `roles/datastore.viewer`); el tope del barrido,
+hasta el 20 % de la cuota diaria de Spark (compartida con los usuarios); D31, «consultar con advisor»: el asesor,
+con el conteo en la mano, dijo que no se espera (repetir el barrido cuesta ~90 lecturas); vale cargarlo si el
+borrador cambia o si una auditoría trae `tags:sinMedir` o tipos raros. El barrido, con su sí, con el número.
+
+**El resultado (2026-12-17; `_scratch/S239-auditoria/`, gitignored; el JSON con rutas no se pegó en el chat).**
+
+- Conteo: 87 docs bajo `users/`, 1 lectura.
+- Barrido: COMPLETO, 88 lecturas (87 docs + `listCollectionIds`), 4 usuarios. Colecciones raíz: `giftCodes` y
+  `users`. Por colección: `favorites` 28, `reviewEvents` 24, `memoryCards` 17, `highlights` 8, `notes` 8,
+  `memoryStats` 2. Relojes: 85 de 85 sanos, ninguno en el futuro.
+- **Hallazgos: 0.** Ningún reloj de 1e14 − 1 o más ni no sano (`R9-946`), ningún doc fuera de tope ni aviso
+  (`R9-947`, `R9-952`), ningún `conflicts`, `bookmarks`, doc `users/{uid}` raíz, id anidado ni colección
+  desconocida.
+- **Qué quiere decir (el asesor; decidido por el principal):** es la foto de hoy de 87 docs de prueba interna, y con
+  las reglas vivas cualquiera puede crear mañana un doc fuera de tope. Un cero no cierra `R9-946`, `R9-947` ni
+  `R9-952`: quedan ➡️ LANZAMIENTO con «auditoría del 2026-12-17: 0», y la auditoría se REPITE (~90 lecturas)
+  antes de cortar el build piso y el día de publicar las reglas (`detail/LANZAMIENTO.md`). Si entonces sale algo,
+  se decide ahí: reparar el doc o la opción B (`R9-946`), en la app o en la nube (`R9-947`).

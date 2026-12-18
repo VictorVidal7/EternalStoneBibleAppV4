@@ -99,7 +99,8 @@ Victor, paso por paso:** `--produccion --proyecto eternal-stone-bible-app-5ad27 
 conteo` (1 lectura cada 1000 docs; es la sonda); después `--fase barrido --max-lecturas <conteo + ~10 % + 2>
 --salida _scratch/S239-auditoria`. El archivo lleva las rutas (uid): no pegarlo en el chat; stdout y stderr solo
 cuentas. Cortado (código 3 o 1): `--desde <ultimo del archivo>`. Plan Spark: la cuota diaria de lecturas es
-compartida con los usuarios.
+compartida con los usuarios. La 239 (2026-12-17): conteo 87 (1 lectura), barrido 88 lecturas, 0 hallazgos; stdout
+y stderr a archivos, y al chat solo el resumen.
 
 ## Checkpoint de docs
 

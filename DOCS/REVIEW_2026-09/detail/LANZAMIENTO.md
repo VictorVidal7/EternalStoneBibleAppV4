@@ -65,8 +65,9 @@ lista.
   `bookmarks`.
 - La auditoría de producción (solo lectura, con el OK de Victor), con lo que suma Duet D3 y los docs viejos con
   ids anidados (`memoryCards/Genesis/1/1`: quedan fuera del alcance del cliente con las reglas nuevas). Sesión 239:
-  el guion (`scripts/auditoria-firestore.cjs`), probado en el emulador y revisado, SIN correr: falta el sí de
-  Victor (`detail/S230-reglas-lww.md` §18).
+  corrida con el sí de Victor (`scripts/auditoria-firestore.cjs`; auditoría del 2026-12-17: 0, 87 docs; `detail/S230-reglas-lww.md`
+  §18). **Se repite** (~90 lecturas, `RECETAS.md`) antes de cortar el build piso y el día de publicar las reglas: un
+  cero de hoy no cierra `R9-946`, `R9-947` ni `R9-952`.
 - El orden rechazo / take-back en Android (`R9-240`).
 - El canario de `size()` al publicar (revA: unidades UTF-16 en el emulador; en producción, sin medir).
 - ~~El tope de `note` y de `tags` en la interfaz (`R9-945`)~~: hecho en la 232 (`1b112999`).

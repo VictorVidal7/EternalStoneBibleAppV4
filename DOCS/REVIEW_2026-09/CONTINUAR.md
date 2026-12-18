@@ -651,9 +651,11 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     `high`, asesor Fable dos veces, un revisor Opus. `scripts/auditoria-firestore.cjs` (conteo y barrido; una
     consulta sin tipo acotada a `users`, lista blanca de tres URL de lectura, tope duro de lecturas, `--desde`
     para seguir, rutas solo en el archivo) y `rules-tests/auditoria.rules.test.ts` (168 filas; el oráculo del
-    borrador). El revisor: nada bloquea; cuatro arreglos hechos (H1 a H4). **Nada se leyó de producción.** Duet D31
-    preparado (`_scratch/S239-duet/D31/`), sin cargar. `validate` por partes: verde (808 suites, 10 109; sin cambios en `src/`); reglas 436 de 436 (268 + 168).
-    **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0». **Sigue:** el sí de Victor, paso por paso (§8, 239).
+    borrador). El revisor: nada bloquea; cuatro arreglos hechos (H1 a H4). **Con el sí de Victor, en producción (solo
+    lectura, `cli`): conteo 87 docs (1 lectura), barrido COMPLETO (88 lecturas, 4 usuarios): 0 hallazgos.** Los
+    tres (`R9-946`, `R9-947`, `R9-952`) siguen ➡️ LANZAMIENTO: la auditoría se repite antes del build piso y al
+    publicar. Duet D31 preparado (`_scratch/S239-duet/D31/`), sin cargar (el asesor: no hace falta ahora). `validate` por partes: verde (808 suites, 10 109; sin cambios en `src/`); reglas 436 de 436 (268 + 168).
+    **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0». **Sigue:** merge y push (Victor: «al cierre»).
 
 Lo de abajo es el registro de antes.
 
@@ -1123,6 +1125,13 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Decidido por Victor en la 239** (en el chat de la 239, 2026-12-17; AskUserQuestion). Detalle: `detail/S230-reglas-lww.md` §18.
+  1. **La auditoría de producción, paso 1 (el conteo): «Sí, con la CLI»** (su sesión de `firebase-tools`).
+  2. **El tope del barrido: «Hasta 20 % de la cuota»** diaria de Spark; preguntarle igual con el número.
+  3. **Duet D31: «consultar con advisor»**: el asesor, con el conteo (87 docs), dijo que el barrido no lo espera
+     (repetirlo cuesta ~90 lecturas). Queda opcional (§8).
+  4. **El barrido: «Sí, correlo»** (tope 100, `cli`). Y **merge y push** de `fix/s239-auditoria` al cierre.
 
 - **Decidido por Victor en la 238** (en el chat de la 238, 2026-12-17; AskUserQuestion). Manda sobre `BUGS.md`.
   Detalle: `detail/S230-reglas-lww.md` §17.
@@ -2598,12 +2607,9 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
 - **De la 239** (ver `detail/S230-reglas-lww.md` §18).
-  - **La auditoría de producción, paso 1 (el conteo):** ¿se corre, y con qué credencial? `cli` (su identidad),
-    la clave del Admin SDK de `scripts/` (también escribe) o una cuenta nueva con `roles/datastore.viewer` (la
-    crea él; la única que garantiza «solo lectura» del lado de Google). Cuesta 1 lectura cada 1000 docs.
-  - **Paso 2 (el barrido), después del conteo:** el tope de lecturas contra la cuota diaria de Spark, compartida
-    con los usuarios; si no alcanza, en días con `--desde`.
-  - **Duet D31** (sembrador adversario del guion, `_scratch/S239-duet/D31/`): ¿se carga antes del barrido?
+  - ~~**La auditoría de producción, conteo y barrido**~~ Victor: sí, con `cli`, tope 20 % de la cuota (§7). 0 hallazgos.
+  - **Duet D31, opcional** (sembrador adversario del guion, `_scratch/S239-duet/D31/`): vale cargarlo si el borrador
+    cambia antes de publicar, o si una auditoría trae `tags:sinMedir` o tipos raros.
 
 - **De la 238** (ver `detail/S230-reglas-lww.md` §17).
   - ~~**El OK de merge y push**~~ Victor: «Merge y push» (§7); `main` = `74dec9b4`, CI verde (run 50210038982; 808 suites, reglas 268).

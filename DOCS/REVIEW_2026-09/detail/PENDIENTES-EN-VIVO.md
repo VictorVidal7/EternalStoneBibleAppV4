@@ -1288,5 +1288,5 @@ de `R9-958` con dos motores.
 
 ## De la sesión 239 (para el aparato)
 
-Nada: la sesión preparó la auditoría de producción (`detail/S230-reglas-lww.md` §18), que no es de aparato y
-espera el sí de Victor.
+Nada: la sesión hizo la auditoría de producción (`detail/S230-reglas-lww.md` §18; 0 hallazgos), que no es de
+aparato.
