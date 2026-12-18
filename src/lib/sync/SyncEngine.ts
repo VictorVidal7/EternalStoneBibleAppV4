@@ -1183,6 +1183,12 @@ export class SyncEngine {
    * copy below the query floor is a `removed` that carries the rejected
    * payload. That payload is this device's; the copy the cloud went back to
    * may not be (R9-247, see `noteArrived`).
+   * R9-240 (S241) — on RNFirebase the ECHO of the rejected write can arrive
+   * between the two (measured, S240: the answer of a `set` overtakes
+   * snapshots raised before it), and it is that echo that ends the wait: a
+   * take-back that is a `removed` then retires as before R9-243. Left so:
+   * what that costs needs a clock of this device's below the floor, and no
+   * write of this device goes there today (the HUECO rows of S241).
    */
   private rejectedAwaitingRevert = new Map<string, number>();
   /**
@@ -7054,6 +7060,14 @@ export class SyncEngine {
     // it retires here. Retired only when the read of the `removed` was
     // processed (R9-238), a backup that arrived while that batch waited in
     // line (R9-175) was judged «mine» on arrival.
+    // R9-240 (S241) — «in flight» is as of when the `removed` ARRIVES. On
+    // RNFirebase the echo of a write of this device that takes the doc below
+    // the floor can arrive after its ack (measured, S240), and it retires
+    // here the clock that ack just noted. No write of this device goes below
+    // the floor today (stamped over the known copy since S230, the restore
+    // since S234); the HUECO rows of S241 pin what happens if one does. A
+    // `removed` of the OTHER device raised before a write of this one and
+    // delivered after its ack does the same (R9-961, open).
     const key = `${uid}\u0000${suppressKey(collection, id)}`;
     const rejectedAt = this.rejectedAwaitingRevert.get(key);
     this.rejectedAwaitingRevert.delete(key);
@@ -7124,6 +7138,14 @@ export class SyncEngine {
       this.ownArrived.add(copy);
       return;
     }
+    // R9-961 (S241, open) — «the cloud moved past this device's last write»
+    // holds for a copy the SDK raised AFTER that write. On RNFirebase one it
+    // raised BEFORE can arrive after the write's ack (the answer overtakes
+    // it): a copy of the other device that write landed on top of, or the
+    // take-back of an earlier rejected write. It retires here the clock the
+    // ack just noted, and passes for the cloud's last copy. Measured in the
+    // mock's line (the «espejo» and «reversion tardia» rows of S241); a
+    // `removed` so delayed does the same in the branch above.
     this.retireOwn(uid, collection, id, copy);
   }
 

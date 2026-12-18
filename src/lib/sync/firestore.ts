@@ -152,8 +152,8 @@ type FirestoreModuleExports = {
  *  `exists()` method (firebase-js-sdk-style) — whichever the installed
  *  version returns — since callers only ever see the wrapped shape. */
 function wrapDocumentSnapshot(raw: any): DocumentSnapshot {
-  // R9-240 (S241) — read once, here: RNFirebase builds a new metadata object
-  // on every read of `raw.metadata`.
+  // R9-240 (S241) — read once, here, with the doc (R9-241: `change.doc`
+  // is built anew on every read; this wrapper reads it once per change).
   const metadata = raw.metadata;
   return {
     exists: typeof raw.exists === 'function' ? raw.exists() : !!raw.exists,
