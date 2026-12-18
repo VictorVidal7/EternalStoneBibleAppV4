@@ -1364,3 +1364,116 @@ describe('R9-951 (S234) — el relevo al reves: el saber en el motor viejo, la e
     expect(r.localStore.has('doc2')).toBe(false);
   });
 });
+
+// =============================================================
+// S238 — verificacion de tercero de R9-958 (`verif-R9-958`): dos motores.
+// `noteIntent` reenvia el anuncio al motor que escribe la cola (el nuevo) y
+// la marca que lee es la de ESE motor; la copia adelantada la aplico el
+// viejo (los dos oyentes la reciben; el primero la aplica y el segundo la
+// encuentra igual y no la marca).
+// =============================================================
+describe('S238-verif R9-958 — dos motores: la copia adelantada la aplico el VIEJO, el anuncio sin lectura se reenvia al NUEVO', () => {
+  /** Los dos motores arrancados; la copia Nfut (+10 min) entregada primero
+   *  al oyente del VIEJO (la aplica, su marca) y despues al del nuevo (igual
+   *  a la fila: ni la aplica ni la marca). El borrado se anuncia en el
+   *  viejo, sin poder leer la fila, y el llamador la quita. */
+  async function copiaEnElViejo(uid: string) {
+    const T = Date.now();
+    const FUT = T + 10 * MIN;
+    await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
+    await AsyncStorage.setItem(
+      cursorStorageKey('test', uid),
+      String(T - 5 * MIN),
+    );
+    const f = makeAdapter();
+    const viejo = motor(f.adapter);
+    await viejo.start(uid);
+    await settle();
+    const oyenteViejo = coll(uid).onSnapshot.mock.calls.length - 1;
+    const nuevo = motor(f.adapter);
+    await nuevo.start(uid);
+    await settle(30);
+    const cb = (coll(uid).onSnapshot.mock.calls[oyenteViejo] as unknown[]).find(
+      a => typeof a === 'function',
+    ) as (s: unknown) => void;
+    const nfut = copia('Nfut', FUT);
+    cb({
+      docChanges: () => [
+        {type: 'modified', doc: {id: 'doc', exists: true, data: () => nfut}},
+      ],
+      size: 1,
+    });
+    await settle(30);
+    expect(ver(f.localStore.get('doc'))).toBe('Nfut');
+    otro(uid, 'doc', nfut);
+    await settle(30);
+    viejo.__setOnlineForTests(false);
+    nuevo.__setOnlineForTests(false);
+    jest
+      .spyOn(f.adapter, 'getLocal')
+      .mockRejectedValueOnce(new Error('lectura'));
+    await viejo.intend('test', 'doc', true);
+    const disco = JSON.parse(
+      (await AsyncStorage.getItem('@sync_intents_v1')) ?? '[]',
+    ) as Array<Record<string, unknown>>;
+    f.localStore.delete('doc');
+    return {...f, T, FUT, viejo, nuevo, disco};
+  }
+
+  // HUECO S238-verif (medido): R9-958 sigue abierto con dos motores. El
+  // anuncio se reenvia al nuevo y la marca que lee es la del nuevo, que no
+  // aplico la copia: `deleteSeen` null. El camino vivo sella por delante de
+  // la copia (FUT + 1: `queueDelete` del viejo mira su `deleteClockOf`, con
+  // su marca); el arranque, con la hora del anuncio, POR DEBAJO: la copia
+  // entregada de nuevo saca la lapida de la cola y el doc que la persona
+  // borro vuelve, sin `set()` y sin aviso (el dano (a) de R9-958). No rompe
+  // los invariantes 1 y 2 (queda por debajo del vivo, no por encima).
+  // Pide dos arboles montados con los dos oyentes vivos (R9-781, nunca
+  // medido en el aparato), la lectura de la fila fallida y la muerte antes
+  // de `queueDelete`. Fijado como esta.
+  it('HUECO S238-verif R9-958, dos motores: la copia adelantada la aplico el viejo y el anuncio sin lectura se reenvia al nuevo (sin esa marca): `deleteSeen` null; el camino vivo va por delante de la copia (FUT + 1)', async () => {
+    const r = await copiaEnElViejo('u-s238v-dos-vivo');
+    expect(r.disco).toEqual([
+      {
+        uid: 'u-s238v-dos-vivo',
+        collection: 'test',
+        id: 'doc',
+        deleted: true,
+        at: expect.any(Number),
+        deleteSeen: null,
+      },
+    ]);
+    r.viejo.queueDelete('test', 'doc');
+    await settle();
+    expect(enCola(r.viejo)).toEqual([]);
+    expect(enCola(r.nuevo)).toEqual([{id: 'doc', borrada: true, t: r.FUT + 1}]);
+  });
+
+  it('HUECO S238-verif R9-958, dos motores: el proceso muere antes de `queueDelete`: la lapida reconstruida sale con la hora del anuncio, por debajo de la copia, y el doc que la persona borro vuelve sin aviso', async () => {
+    const uid = 'u-s238v-dos-muere';
+    const r = await copiaEnElViejo(uid);
+    const at = r.disco[0].at as number;
+    expect(at).toBeLessThan(r.FUT);
+    const antes = await AsyncStorage.multiGet(await AsyncStorage.getAllKeys());
+    r.viejo.dispose();
+    r.nuevo.dispose();
+    await settle();
+    await AsyncStorage.clear();
+    await AsyncStorage.multiSet(
+      antes.filter((p): p is [string, string] => p[1] !== null),
+    );
+    const p3 = motor(r.adapter);
+    await p3.start(uid);
+    expect(enCola(p3)).toEqual([{id: 'doc', borrada: true, t: at}]);
+    await settle(30);
+    for (let i = 0; i < 3; i++) {
+      await p3.__flushForTests();
+      await settle();
+    }
+    expect(ver(coll(uid).__cloud('doc'))).toBe('Nfut');
+    expect(ver(r.localStore.get('doc'))).toBe('Nfut');
+    expect(enCola(p3)).toEqual([]);
+    expect(sets(uid)).toEqual({ok: 0, vieja: 0});
+    expect(p3.getState().droppedWrites).toBe(0);
+  });
+});
