@@ -23,7 +23,7 @@
  * `ownStamps`) y se mira la lapida que el arranque pone en la cola.
  *
  * El arnes (hasta la raya «VERIF S238») es el de
- * `s234-verif-borrado-intend.test.ts` (lineas 20-850): los `jest.mock` piden
+ * `s234-verif-borrado-intend.test.ts` (lineas 20-841, sin los ayudantes que aqui no se usan): los `jest.mock` piden
  * sus variables `mock*` en el mismo archivo, por eso es una copia.
  */
 
@@ -790,31 +790,6 @@ function otro(uid: string, id: string, data: Data): void {
   ]);
 }
 
-/** Un telefono con la coleccion sincronizada hasta `cursor`. */
-async function telefono(uid: string, cursor: number, fixture?: Fixture) {
-  await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
-  await AsyncStorage.setItem(cursorStorageKey('test', uid), String(cursor));
-  const f = fixture ?? makeAdapter({getMaterialFields: () => ['value']});
-  const engine = new SyncEngine();
-  engine.register(f.adapter);
-  await engine.start(uid);
-  await settle();
-  return {engine, ...f};
-}
-
-/** El proximo `set()` de `id` queda EN VUELO hasta `soltar()`. */
-function enVuelo(id: string): {soltar: () => void} {
-  let soltar!: () => void;
-  const gate = new Promise<void>(r => (soltar = r));
-  let used = false;
-  mockSetGate = (_path, docId) => {
-    if (docId !== id || used) return undefined;
-    used = true;
-    return gate;
-  };
-  return {soltar};
-}
-
 function editar(
   engine: SyncEngine,
   f: Pick<Fixture, 'localStore'>,
@@ -842,26 +817,6 @@ const {INTENTS_STORAGE_KEY} = jest.requireActual<
 
 const intencionesEnDisco = async (): Promise<Array<Record<string, unknown>>> =>
   JSON.parse((await AsyncStorage.getItem(INTENTS_STORAGE_KEY)) ?? '[]');
-
-/** Lo que espera en la cola, con los relojes enteros. */
-const enCola = (engine: SyncEngine) =>
-  engine.__getQueueForTests().map(q => ({
-    id: q.id,
-    borrada: (q.data as Data).deleted === true,
-    t: reloj(q.data),
-    over: q.over,
-  }));
-
-const ahoraReal = Date.now.bind(Date);
-// =============================================================
-// VERIF S234 (tercero) — las filas
-// =============================================================
-
-/** La cuenta `uid` ya sincronizo en este aparato (sin subida inicial). */
-async function cuentaLista(uid: string, cursor: number): Promise<void> {
-  await AsyncStorage.setItem(`@sync_first_push_done:${uid}`, '2');
-  await AsyncStorage.setItem(cursorStorageKey('test', uid), String(cursor));
-}
 
 // =============================================================
 // VERIF S238 (tercero) — R9-957: las filas
