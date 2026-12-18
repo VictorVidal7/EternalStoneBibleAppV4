@@ -23,7 +23,7 @@ import {
   assertFails,
   assertSucceeds,
 } from '@firebase/rules-unit-testing';
-import {Timestamp} from 'firebase/firestore';
+import {Bytes, GeoPoint, Timestamp} from 'firebase/firestore';
 import {NEW_RULES, ROOT, rulesEnv} from './harness';
 
 const auditoria = require('../scripts/auditoria-firestore.cjs');
@@ -170,7 +170,23 @@ const TOPES: Record<string, [Campos, string[], string[]?]> = {
   ],
   't-tags-mapa': [
     nota({tags: lista([mapa({})])}),
-    ['tags:mapa'],
+    ['tags:noUnible=mapValue'],
+    ['tags:noTexto=1'],
+  ],
+  // Revisor de la 239 (H1): con una fecha, bytes o un geopunto el `join` falla y el borrador niega.
+  't-tags-fecha': [
+    nota({tags: lista([s('x'), {timestampValue: '2026-01-01T00:00:00Z'}])}),
+    ['tags:noUnible=timestampValue'],
+    ['tags:noTexto=1'],
+  ],
+  't-tags-bytes': [
+    nota({tags: lista([{bytesValue: 'AAE='}])}),
+    ['tags:noUnible=bytesValue'],
+    ['tags:noTexto=1'],
+  ],
+  't-tags-geo': [
+    nota({tags: lista([{geoPointValue: {latitude: 1, longitude: 2}}])}),
+    ['tags:noUnible=geoPointValue'],
     ['tags:noTexto=1'],
   ],
   't-tags-str': [nota({tags: s('x')}), ['tags:tipo=stringValue']],
@@ -270,24 +286,44 @@ async function sembrar(
   }
 }
 
+/**
+ * Corre el script contra el emulador. En un barrido, `json` es el archivo de `--salida` (con las rutas;
+ * una carpeta temporal si la fila no da una) y `cuentas`, lo que salió por stdout (sin rutas).
+ */
 function correr(args: string[]): {
   codigo: number;
   out: string;
   err: string;
   json: Salida;
+  cuentas: Record<string, unknown>;
 } {
+  const barrido = args.includes('barrido');
+  let salida = args.includes('--salida')
+    ? args[args.indexOf('--salida') + 1]
+    : undefined;
+  const propia = barrido && !salida;
+  if (propia) {
+    salida = fs.mkdtempSync(path.join(os.tmpdir(), 's239-auditoria-'));
+    args = [...args, '--salida', salida];
+  }
   const r = spawnSync(
     process.execPath,
     [SCRIPT, '--emulador', host, '--proyecto', semillas.projectId, ...args],
     {encoding: 'utf8', maxBuffer: 64 * 1024 * 1024},
   );
-  let json;
-  try {
-    json = JSON.parse(r.stdout);
-  } catch {
-    json = undefined;
-  }
-  return {codigo: r.status ?? -1, out: r.stdout, err: r.stderr, json};
+  const leer = (texto: () => string) => {
+    try {
+      return JSON.parse(texto());
+    } catch {
+      return undefined;
+    }
+  };
+  const cuentas = leer(() => r.stdout);
+  const archivo =
+    salida && path.join(salida, `auditoria-${semillas.projectId}.json`);
+  const json = archivo ? leer(() => fs.readFileSync(archivo, 'utf8')) : cuentas;
+  if (propia && salida) fs.rmSync(salida, {recursive: true, force: true});
+  return {codigo: r.status ?? -1, out: r.stdout, err: r.stderr, json, cuentas};
 }
 
 const N_USERS = Object.keys(sembradoBajoUsers()).length;
@@ -355,6 +391,18 @@ describe('el barrido de la auditoría', () => {
       expect(t).not.toContain(SECRETO);
       expect(t).not.toContain('ejemplo.com');
     }
+  });
+
+  it('stdout y stderr llevan cuentas, no rutas ni uid (H4): las rutas van solo al archivo', () => {
+    for (const t of [r.out, r.err]) {
+      expect(t).not.toContain('users/');
+      expect(t).not.toMatch(/\bana\b|\bbeto\b|\bcarla\b/);
+    }
+    expect(r.cuentas).toMatchObject({
+      docs: N_USERS,
+      hallazgosConRuta: r.json.hallazgos.length,
+    });
+    expect(r.cuentas).not.toHaveProperty('hallazgos');
   });
 
   it.each(Object.entries(RELOJES))('reloj %s', (id, [, zona, tramo]) => {
@@ -531,6 +579,41 @@ describe('la lista blanca: nada sale a la red fuera de las tres lecturas', () =>
       .catch((x: Error) => x);
     expect(String(e.message)).not.toContain(SECRETO);
   });
+
+  it('un error a mitad de un runQuery (200 con un elemento `error`) revienta: no es la última página (H2)', async () => {
+    global.fetch = (async () =>
+      new Response(
+        JSON.stringify([
+          {document: {name: 'x', fields: {}}, readTime: '2026-01-01T00:00:00Z'},
+          {error: {status: 'DEADLINE_EXCEEDED', message: SECRETO}},
+        ]),
+        {status: 200},
+      )) as typeof fetch;
+    const red = auditoria.crearPedir(
+      {emulador: '127.0.0.1:1', proyecto: 'demo-x'},
+      'Bearer owner',
+    );
+    const e = await red
+      .pedir(red.url('runQuery'), {structuredQuery: {}})
+      .catch((x: Error) => x);
+    expect(e).toBeInstanceOf(Error);
+    expect(String(e.message)).toContain('DEADLINE_EXCEEDED');
+    expect(String(e.message)).not.toContain(SECRETO);
+  });
+
+  it('no sigue redirecciones (H3)', async () => {
+    const f = jest.fn(
+      async (_u: unknown, _init?: RequestInit) =>
+        new Response('[]', {status: 200}),
+    );
+    global.fetch = f as unknown as typeof fetch;
+    const red = auditoria.crearPedir(
+      {emulador: '127.0.0.1:1', proyecto: 'demo-x'},
+      'Bearer owner',
+    );
+    await red.pedir(red.url('runQuery'), {structuredQuery: {}});
+    expect(f.mock.calls[0][1]?.redirect).toBe('error');
+  });
 });
 
 describe('los argumentos', () => {
@@ -552,6 +635,19 @@ describe('los argumentos', () => {
     [
       ['--emulador', 'h:1', '--proyecto', 'demo-x', '--fase', 'barrido'],
       '--max-lecturas',
+    ],
+    [
+      [
+        '--emulador',
+        'h:1',
+        '--proyecto',
+        'demo-x',
+        '--fase',
+        'barrido',
+        '--max-lecturas',
+        '9',
+      ],
+      '--salida',
     ],
     [
       [
@@ -599,6 +695,12 @@ function aJs(v: V): unknown {
       return null;
     case 'booleanValue':
       return x;
+    case 'bytesValue':
+      return Bytes.fromBase64String(x as string);
+    case 'geoPointValue': {
+      const g = x as {latitude: number; longitude: number};
+      return new GeoPoint(g.latitude, g.longitude);
+    }
     case 'timestampValue':
       return Timestamp.fromDate(new Date(x as string));
     case 'arrayValue':

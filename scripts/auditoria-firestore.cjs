@@ -24,16 +24,20 @@
  *            Cuesta 1 lectura por doc devuelto (1 si una página vuelve vacía) y 1 por `listCollectionIds`.
  *            Con `--max-lecturas` alcanzado se corta: sale con código 3 y el resultado dice INCOMPLETO.
  *
- * Por qué no se puede escribir: cada pedido pasa por `pedir()`, que solo admite tres URL exactas
- * (`:runQuery`, `:runAggregationQuery`, `:listCollectionIds` sobre la raíz de documentos) y un cuerpo con
- * claves conocidas, sin transacción. Cualquier otra cosa revienta ANTES de salir a la red. Ojo: la
+ * Por qué no se puede escribir: cada pedido a Firestore pasa por `pedir()`, que solo admite tres URL
+ * exactas (`:runQuery`, `:runAggregationQuery`, `:listCollectionIds` sobre la raíz de documentos) y un
+ * cuerpo con claves conocidas, sin transacción, y no sigue redirecciones (revisor de la 239, H3: `fetch`
+ * seguía un 307 sin volver a mirar la lista). Cualquier otra cosa revienta ANTES de salir a la red. El
+ * único pedido fuera de `pedir()` es el refresco del token (OAuth de Google), que no toca datos. Ojo: la
  * credencial SÍ puede escribir (la de la CLI es la identidad de Victor; la clave del Admin SDK, también):
  * lo de solo lectura lo garantiza este script, no la credencial. Una cuenta de servicio con
  * `roles/datastore.viewer` lo garantizaría también del lado de Google.
  *
  * Por qué no sale contenido: los docs se clasifican en memoria y se descartan; a la salida van
- * rutas, conteos, largos, relojes (números) y `createTime` / `updateTime`. Un error de la red sale
- * con el código HTTP y el `status` de Firestore, sin el cuerpo. El token no se imprime ni se guarda.
+ * rutas, conteos, largos, relojes (números) y `createTime` / `updateTime`. Las RUTAS (con los uid) van
+ * solo al archivo de `--salida`: stdout y stderr llevan cuentas (revisor de la 239, H4: un agente que
+ * corra el barrido no mete uid en el chat). Un error de la red sale con el código HTTP y el `status` de
+ * Firestore, sin el cuerpo. El token no se imprime ni se guarda.
  *
  * El clasificador es el espejo de `saneClock`, `entityOk`, `conflictOk` y la regla de `memoryStats` del
  * borrador, en la forma de un `create` (sin `kept` ni «acortar»: esas ramas son de la escritura que
@@ -116,8 +120,8 @@ function leerArgs(argv) {
   ) {
     throw new Uso('--fase barrido pide --max-lecturas <entero > 0>');
   }
-  if (a.fase === 'barrido' && a.produccion && !a.salida)
-    throw new Uso('--produccion --fase barrido pide --salida <carpeta>');
+  if (a.fase === 'barrido' && !a.salida)
+    throw new Uso('--fase barrido pide --salida <carpeta>');
   if (!(Number.isInteger(a.pagina) && a.pagina >= 1 && a.pagina <= 1000))
     throw new Uso('--pagina de 1 a 1000');
   return a;
@@ -197,6 +201,7 @@ function crearPedir(a, auth) {
       method: 'POST',
       headers: {authorization: auth, 'content-type': 'application/json'},
       body: JSON.stringify(cuerpo),
+      redirect: 'error',
     });
     let texto = await r.text();
     let j;
@@ -219,6 +224,13 @@ function crearPedir(a, auth) {
       throw new Error(metodo + ': HTTP ' + r.status + ' ' + st + msg);
     }
     if (j === undefined) throw new Error(metodo + ': la respuesta no es JSON');
+    // Un `runQuery` que falla a mitad ya respondió 200: el error llega como un elemento más del arreglo
+    // (revisor de la 239, H2). Sin esto, una corrida cortada se daba por COMPLETA.
+    const e = Array.isArray(j) && j.find(x => x && x.error);
+    if (e) {
+      const st = typeof e.error.status === 'string' ? e.error.status : '?';
+      throw new Error(metodo + ': error a mitad de la respuesta ' + st);
+    }
     return j;
   }
   return {pedir, url: m => base + '/v1/' + raiz + ':' + m, raiz};
@@ -243,8 +255,9 @@ const esNulo = v => v && 'nullValue' in v;
 /**
  * Lo que aporta un elemento de `tags` al `join('')` de las reglas (medido en el emulador, sesión 239):
  * un string, su largo; un entero, sus dígitos; `null` 4, `true` 4, `false` 5; un double, su
- * `Double.toString` de Java (1.5 → 3, 1e21 → «1.0E21», 6). Un mapa hace fallar el `join` (niega):
- * `null` como aporte. Otro tipo (fecha, referencia...): sin medir, `undefined`.
+ * `Double.toString` de Java (1.5 → 3, 1e21 → «1.0E21», 6). Un mapa, una fecha, bytes o un geopunto
+ * hacen fallar el `join` (niega; los tres últimos los midió el revisor de la 239, H1): `null` como
+ * aporte. Una referencia pasa, con un largo sin medir: `undefined` (aviso, cuenta 0).
  */
 function aporteJoin(x) {
   if ('stringValue' in x) return x.stringValue.length;
@@ -252,7 +265,13 @@ function aporteJoin(x) {
   if ('booleanValue' in x) return x.booleanValue ? 4 : 5;
   if ('nullValue' in x) return 4;
   if ('doubleValue' in x) return dobleJava(Number(x.doubleValue)).length;
-  if ('mapValue' in x) return null;
+  if (
+    'mapValue' in x ||
+    'timestampValue' in x ||
+    'bytesValue' in x ||
+    'geoPointValue' in x
+  )
+    return null;
   return undefined;
 }
 
@@ -299,7 +318,9 @@ function motivosEntidad(campos, avisos = []) {
       if (dudosos.length)
         avisos.push('tags:sinMedir=' + [...new Set(dudosos)].join('+'));
       if (vals.length > 200) m.push('tags:cantidad=' + vals.length);
-      if (aportes.includes(null)) m.push('tags:mapa');
+      const noUnibles = vals.filter((x, k) => aportes[k] === null).map(tipo);
+      if (noUnibles.length)
+        m.push('tags:noUnible=' + [...new Set(noUnibles)].join('+'));
       else {
         const largo = aportes.reduce((s, x) => s + (x || 0), 0);
         if (largo > 40000) m.push('tags:largo=' + largo);
@@ -456,11 +477,21 @@ function nuevoResultado() {
 const sumar = (o, k) => (o[k] = (o[k] || 0) + 1);
 
 async function barrido(red, a, res) {
-  // Los nombres de las colecciones raíz (1 lectura): solo nombres, no se lee ninguna.
-  if (a.maxLecturas - res.lecturas < 1) throw new Corte();
-  res.lecturas += 1;
-  const lc = await red.pedir(red.url('listCollectionIds'), {pageSize: 100});
-  res.coleccionesRaiz = (lc.collectionIds || []).slice().sort();
+  // Los nombres de las colecciones raíz (1 lectura por página): solo nombres, no se lee ninguna.
+  // Paginado (revisor de la 239): con más de 100 colecciones raíz la lista salía corta sin aviso.
+  const nombres = [];
+  let token;
+  do {
+    if (a.maxLecturas - res.lecturas < 1) throw new Corte();
+    res.lecturas += 1;
+    const lc = await red.pedir(
+      red.url('listCollectionIds'),
+      token ? {pageSize: 100, pageToken: token} : {pageSize: 100},
+    );
+    nombres.push(...(lc.collectionIds || []));
+    token = lc.nextPageToken;
+  } while (token);
+  res.coleccionesRaiz = nombres.sort();
 
   const prefijo = red.raiz + '/';
   const uids = new Set();
@@ -548,7 +579,7 @@ function resumen(res) {
   l.push(
     'hallazgos con ruta: ' +
       res.hallazgos.length +
-      (res.hallazgos.length ? ' (en el JSON de --salida)' : ''),
+      (res.hallazgos.length ? ' (solo en el archivo de --salida)' : ''),
   );
   return l.join('\n');
 }
@@ -586,15 +617,17 @@ async function main() {
     maxLecturas: a.maxLecturas,
     ...res,
   };
-  if (a.salida) {
-    fs.mkdirSync(a.salida, {recursive: true});
-    fs.writeFileSync(
-      path.join(a.salida, 'auditoria-' + a.proyecto + '.json'),
-      JSON.stringify(salida, null, 1) + '\n',
-    );
-  }
+  fs.mkdirSync(a.salida, {recursive: true});
+  fs.writeFileSync(
+    path.join(a.salida, 'auditoria-' + a.proyecto + '.json'),
+    JSON.stringify(salida, null, 1) + '\n',
+  );
   process.stderr.write(resumen(res) + '\n');
-  process.stdout.write(JSON.stringify(salida) + '\n');
+  // Sin las rutas: van solo al archivo (H4).
+  const {hallazgos, ...cuentas} = salida;
+  process.stdout.write(
+    JSON.stringify({...cuentas, hallazgosConRuta: hallazgos.length}) + '\n',
+  );
   return codigo;
 }
 
