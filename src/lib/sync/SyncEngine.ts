@@ -7103,7 +7103,24 @@ export class SyncEngine {
     // device's, it retired the stamp of this device's backup in the cloud,
     // the read of the `removed` found that backup «theirs», and the mark of
     // a held conflict moved to it: «mine» against «mine».
-    if (takeBack || this.isOwnCopy(uid, collection, id, copy)) {
+    //
+    // R9-240 (S241) — nor is a copy the SDK raised with a write of this
+    // device to the doc still pending (the doc's own `hasPendingWrites`):
+    // that is this device's view, the cloud's copy with its write on top,
+    // whatever the engine knows of that write by now. On RNFirebase the
+    // answer of a `set` goes straight to JS while each snapshot waits its
+    // turn to be serialised whole, so with hundreds of docs in the view the
+    // echo of W1 arrives after the ACK of W2 (measured, S240): `recentAcked`
+    // and `ownStamps` hold W2's clock alone by then (R9-237, R9-239), the
+    // echo passed for a copy of the other device and retired it, and W1
+    // showed against W2 as «theirs», at once and, with the next edit, after
+    // a restart: «mine» against «mine». Only this way round: a copy with
+    // nothing pending says nothing (the cloud's copy of a write the server
+    // took comes so too), and a `removed` never carries the flag.
+    const pending =
+      change.type !== 'removed' &&
+      change.doc.metadata?.hasPendingWrites === true;
+    if (pending || takeBack || this.isOwnCopy(uid, collection, id, copy)) {
       this.ownArrived.add(copy);
       return;
     }
