@@ -7,22 +7,37 @@
  *
  *   node scripts/auditoria-firestore.cjs --emulador 127.0.0.1:8791 --proyecto demo-x --fase conteo
  *   node scripts/auditoria-firestore.cjs --emulador 127.0.0.1:8791 --proyecto demo-x --fase barrido \
- *        --max-lecturas 500 [--salida <carpeta>] [--pagina 300]
+ *        --max-lecturas 500 --salida <carpeta> [--pagina 300] [--desde <ruta>]
  *   node scripts/auditoria-firestore.cjs --produccion --proyecto <id> --credencial cli|clave:<ruta> \
  *        --fase conteo
  *   node scripts/auditoria-firestore.cjs --produccion --proyecto <id> --credencial cli|clave:<ruta> \
- *        --fase barrido --max-lecturas <N> --salida <carpeta>
+ *        --fase barrido --max-lecturas <N> --salida <carpeta> [--desde <ruta>]
  *
  * Fases:
  *   conteo   un `count` (agregación) sobre todo lo que cuelga de `users`. Cuesta 1 lectura por cada 1000
- *            docs (mínimo 1). Sirve para fijar `--max-lecturas` del barrido.
+ *            docs (mínimo 1). Sirve para fijar `--max-lecturas` del barrido: el conteo más ~10 % + 2 (con el
+ *            tope justo, una última página llena hace pedir una más y la corrida sale INCOMPLETA teniendo
+ *            todo). Es también la sonda de producción: si Firestore rechaza la consulta sin tipo o pide un
+ *            índice, se para acá por 1 lectura; no se crea ningún índice.
  *   barrido  UNA consulta sin tipo (`allDescendants`, sin `collectionId`) desde la raíz, acotada por
  *            `__name__` a la colección `users`, ordenada por `__name__` y paginada. Ve el doc
  *            `users/{uid}` mismo, las colecciones que la app no usa y los ids anidados
  *            (`memoryCards/Genesis/1/1`), sin índices (no hay filtro sobre un campo) y sin leer `giftCodes`
  *            ni otra raíz: solo se listan los NOMBRES de las colecciones raíz (`listCollectionIds`).
  *            Cuesta 1 lectura por doc devuelto (1 si una página vuelve vacía) y 1 por `listCollectionIds`.
- *            Con `--max-lecturas` alcanzado se corta: sale con código 3 y el resultado dice INCOMPLETO.
+ *            Con `--max-lecturas` alcanzado se corta: sale con código 3 y el resultado dice INCOMPLETO. Un
+ *            error de la red a mitad: código 1, INCOMPLETO con el error. En los dos casos lo leído queda
+ *            en el archivo, con `ultimo` (la ruta del último doc): `--desde <ultimo>` sigue desde ahí sin
+ *            volver a pagar lo leído (y parte el barrido en días si la cuota diaria no alcanza).
+ *
+ * El costo en un proyecto Spark: las lecturas gratis son diarias y COMPARTIDAS con los usuarios de la
+ * app; agotarlas deja la app sin leer hasta el día siguiente. El tope del barrido se elige contra eso.
+ *
+ * Qué sale: el archivo `auditoria-<proyecto>.json` de `--salida` lleva las rutas de cada hallazgo; stdout y
+ * stderr llevan solo cuentas, entre ellas `afectados`: por etiqueta (`reloj:<zona>`, `futuro:<tramo>`,
+ * `tope:<colección>/<motivo>`, `aviso:…`, `raizUsuario`, `anidado:…`, `bookmarks`, `desconocida:…`), los
+ * docs, los usuarios distintos y el `updateTime` más reciente (el de `bookmarks` dice si alguna versión de
+ * la app todavía lo escribe).
  *
  * Por qué no se puede escribir: cada pedido a Firestore pasa por `pedir()`, que solo admite tres URL
  * exactas (`:runQuery`, `:runAggregationQuery`, `:listCollectionIds` sobre la raíz de documentos) y un
@@ -98,6 +113,7 @@ function leerArgs(argv) {
     else if (k === '--max-lecturas') a.maxLecturas = Number(v());
     else if (k === '--salida') a.salida = v();
     else if (k === '--pagina') a.pagina = Number(v());
+    else if (k === '--desde') a.desde = v();
     else throw new Uso('argumento desconocido: ' + k);
   }
   if (!!a.emulador === !!a.produccion)
@@ -122,6 +138,10 @@ function leerArgs(argv) {
   }
   if (a.fase === 'barrido' && !a.salida)
     throw new Uso('--fase barrido pide --salida <carpeta>');
+  if (a.desde !== undefined && !/^users\/[^/]+(\/[^/]+\/[^/]+)*$/.test(a.desde))
+    throw new Uso('--desde <ruta de un doc bajo users/, la de `ultimo`>');
+  if (a.desde !== undefined && a.fase !== 'barrido')
+    throw new Uso('--desde es solo para --fase barrido');
   if (!(Number.isInteger(a.pagina) && a.pagina >= 1 && a.pagina <= 1000))
     throw new Uso('--pagina de 1 a 1000');
   return a;
@@ -305,6 +325,10 @@ function motivosEntidad(campos, avisos = []) {
     if (!('stringValue' in v)) m.push(k + ':tipo=' + tipo(v));
     else if (v.stringValue.length > tope)
       m.push(k + ':largo=' + v.stringValue.length);
+    else if (Buffer.byteLength(v.stringValue, 'utf8') > tope)
+      // Dentro de tope en unidades UTF-16 (lo medido en el emulador), fuera en bytes: si producción
+      // contara bytes (`size()` sin medir allí, §7), estos son los que cambiarían de lado.
+      avisos.push(k + ':utf8SobreTope');
   }
   const t = campos.tags;
   if (t && !esNulo(t)) {
@@ -462,6 +486,9 @@ async function conteo(red) {
 function nuevoResultado() {
   return {
     completo: false,
+    error: null, // el mensaje (sin cuerpo) si se cortó por un error
+    desde: null, // --desde: la ruta tras la que empezó
+    ultimo: null, // la ruta del último doc leído: para seguir con --desde
     lecturas: 0,
     docs: 0,
     coleccionesRaiz: [],
@@ -470,11 +497,45 @@ function nuevoResultado() {
     relojes: {},
     futuro: {},
     usuarios: 0,
-    hallazgos: [], // {ruta, cat, ...números y metadatos}
+    afectados: {}, // etiqueta → {docs, usuarios (Set; al salir, número), updateTimeMax}
+    hallazgos: [], // {ruta, cat, ...números y metadatos}: SOLO al archivo
   };
 }
 
 const sumar = (o, k) => (o[k] = (o[k] || 0) + 1);
+
+/** Un motivo sin sus números: «note:largo=200001» → «note:largo». */
+const sinNumero = m => m.replace(/=\d+$/, '');
+
+/** Suma un doc a la etiqueta: cuántos docs, cuántos uid distintos y el `updateTime` más reciente. */
+function afectar(res, etiqueta, uid, updateTime) {
+  const a = (res.afectados[etiqueta] ||= {
+    docs: 0,
+    usuarios: new Set(),
+    updateTimeMax: null,
+  });
+  a.docs += 1;
+  a.usuarios.add(uid);
+  if (updateTime && (!a.updateTimeMax || updateTime > a.updateTimeMax))
+    a.updateTimeMax = updateTime;
+}
+
+/** Las etiquetas de un doc clasificado: lo que se cuenta sin rutas (lo que contesta R9-946, 947 y 952). */
+function etiquetas(c) {
+  const e = [];
+  const col = c.coleccion || c.cat;
+  if (c.cat === 'sincronizada') {
+    if (c.reloj.zona !== 'sano') e.push('reloj:' + c.reloj.zona);
+    if (c.reloj.futuro) e.push('futuro:' + c.reloj.futuro);
+  }
+  for (const m of c.topes || []) e.push('tope:' + col + '/' + sinNumero(m));
+  for (const m of c.avisos || []) e.push('aviso:' + col + '/' + sinNumero(m));
+  if (c.cat === 'raizUsuario') e.push('raizUsuario');
+  if (c.cat === 'anidado') e.push('anidado:' + c.coleccion);
+  if (c.cat === 'bookmarks') e.push('bookmarks');
+  if (c.cat === 'coleccionDesconocida') e.push('desconocida:' + c.coleccion);
+  return e;
+}
 
 async function barrido(red, a, res) {
   // Los nombres de las colecciones raíz (1 lectura por página): solo nombres, no se lee ninguna.
@@ -495,93 +556,155 @@ async function barrido(red, a, res) {
 
   const prefijo = red.raiz + '/';
   const uids = new Set();
-  let despues = null;
-  for (;;) {
-    const quedan = a.maxLecturas - res.lecturas;
-    if (quedan < 1) throw new Corte();
-    const lim = Math.min(a.pagina, quedan);
-    const filas = await red.pedir(red.url('runQuery'), {
-      structuredQuery: consultaUsers(red.raiz, lim, despues),
-    });
-    const docs = filas.filter(f => f.document);
-    res.lecturas += Math.max(1, docs.length);
-    for (const f of filas) {
-      if (!f.document) continue;
-      const d = f.document;
-      if (!d.name.startsWith(prefijo + 'users/')) {
-        throw new Error(
-          'la consulta devolvió un doc fuera de users/: se corta sin leer más',
-        );
+  res.desde = a.desde || null;
+  let despues = a.desde ? prefijo + a.desde : null;
+  try {
+    for (;;) {
+      const quedan = a.maxLecturas - res.lecturas;
+      if (quedan < 1) throw new Corte();
+      const lim = Math.min(a.pagina, quedan);
+      const filas = await red.pedir(red.url('runQuery'), {
+        structuredQuery: consultaUsers(red.raiz, lim, despues),
+      });
+      const docs = filas.filter(f => f.document);
+      res.lecturas += Math.max(1, docs.length);
+      for (const f of filas) {
+        if (!f.document) continue;
+        const d = f.document;
+        if (!d.name.startsWith(prefijo + 'users/')) {
+          throw new Error(
+            'la consulta devolvió un doc fuera de users/: se corta sin leer más',
+          );
+        }
+        const rel = d.name.slice(prefijo.length);
+        const uid = rel.split('/')[1];
+        const c = clasificar(rel, d.fields || {}, Date.parse(f.readTime));
+        res.docs += 1;
+        uids.add(uid);
+        sumar(res.porCategoria, c.cat);
+        if (c.coleccion) sumar(res.porColeccion, c.coleccion);
+        if (c.cat === 'sincronizada') {
+          sumar(res.relojes, c.reloj.zona);
+          if (c.reloj.futuro) sumar(res.futuro, c.reloj.futuro);
+        }
+        const et = etiquetas(c);
+        for (const x of et) afectar(res, x, uid, d.updateTime);
+        if (et.length) {
+          const h = {
+            ruta: rel,
+            cat: c.cat,
+            createTime: d.createTime,
+            updateTime: d.updateTime,
+          };
+          if (c.reloj) h.reloj = c.reloj;
+          if (c.topes) h.topes = c.topes;
+          if (c.avisos) h.avisos = c.avisos;
+          if (c.campos !== undefined) h.campos = c.campos;
+          if (c.coleccion) h.coleccion = c.coleccion;
+          if (c.profundidad) h.profundidad = c.profundidad;
+          res.hallazgos.push(h);
+        }
+        despues = d.name;
+        res.ultimo = rel;
       }
-      const rel = d.name.slice(prefijo.length);
-      const ahoraMs = Date.parse(f.readTime);
-      const c = clasificar(rel, d.fields || {}, ahoraMs);
-      res.docs += 1;
-      uids.add(rel.split('/')[1]);
-      sumar(res.porCategoria, c.cat);
-      if (c.coleccion) sumar(res.porColeccion, c.coleccion);
-      const meta = {
-        ruta: rel,
-        cat: c.cat,
-        createTime: d.createTime,
-        updateTime: d.updateTime,
-      };
-      if (c.cat === 'sincronizada') {
-        sumar(res.relojes, c.reloj.zona);
-        if (c.reloj.futuro) sumar(res.futuro, c.reloj.futuro);
-        const raro =
-          c.reloj.zona !== 'sano' ||
-          c.reloj.futuro ||
-          c.topes.length ||
-          c.avisos.length;
-        if (raro)
-          res.hallazgos.push({
-            ...meta,
-            reloj: c.reloj,
-            topes: c.topes,
-            avisos: c.avisos,
-          });
-      } else if (c.cat === 'memoryStats' || c.cat === 'conflicts') {
-        if (c.topes.length || (c.avisos || []).length)
-          res.hallazgos.push({...meta, topes: c.topes, avisos: c.avisos});
-      } else if (c.cat === 'raizUsuario') {
-        res.hallazgos.push({...meta, campos: c.campos});
-      } else if (c.cat === 'anidado') {
-        res.hallazgos.push({
-          ...meta,
-          coleccion: c.coleccion,
-          profundidad: c.profundidad,
-        });
-      } else {
-        res.hallazgos.push({...meta, coleccion: c.coleccion}); // bookmarks y colecciones desconocidas
-      }
-      despues = d.name;
+      if (docs.length < lim) break; // la última página
     }
-    if (docs.length < lim) break; // la última página
+    res.completo = true;
+  } finally {
+    res.usuarios = uids.size;
   }
-  res.usuarios = uids.size;
-  res.completo = true;
 }
 
 // ─── Principal ─────────────────────────────────────────────────────────────────
 
-function resumen(res) {
+function estado(res) {
+  if (res.completo) return 'COMPLETO';
+  if (res.error) return 'INCOMPLETO (error: ' + res.error + ')';
+  return 'INCOMPLETO (tope de lecturas)';
+}
+
+function resumen(res, afectados) {
   const l = [];
   l.push(
-    (res.completo ? 'COMPLETO' : 'INCOMPLETO (tope de lecturas)') +
-      ` — lecturas ${res.lecturas}, docs ${res.docs}, usuarios ${res.usuarios}`,
+    estado(res) +
+      ` — lecturas ${res.lecturas}, docs ${res.docs}, usuarios ${res.usuarios}` +
+      (res.desde ? ' (desde una ruta: sumar con la corrida anterior)' : ''),
   );
+  if (!res.completo && res.ultimo)
+    l.push('para seguir: --desde <el campo `ultimo` del archivo de --salida>');
   l.push('colecciones raíz: ' + (res.coleccionesRaiz.join(', ') || '—'));
   l.push('por categoría: ' + JSON.stringify(res.porCategoria));
   l.push('por colección: ' + JSON.stringify(res.porColeccion));
   l.push('relojes (sincronizadas): ' + JSON.stringify(res.relojes));
   l.push('reloj futuro (tramo mayor): ' + JSON.stringify(res.futuro));
+  l.push('afectados (docs, usuarios, updateTime más reciente):');
+  for (const [k, v] of Object.entries(afectados).sort())
+    l.push(
+      `  ${k}: ${v.docs} docs, ${v.usuarios} usuarios, ${v.updateTimeMax}`,
+    );
   l.push(
     'hallazgos con ruta: ' +
       res.hallazgos.length +
       (res.hallazgos.length ? ' (solo en el archivo de --salida)' : ''),
   );
   return l.join('\n');
+}
+
+/**
+ * El barrido entero: pase lo que pase (tope, error de la red a mitad), escribe lo leído en el archivo
+ * de `--salida`, con `ultimo` para seguir con `--desde`: las lecturas ya gastadas no se pierden.
+ * Devuelve el código de salida.
+ */
+async function correrBarrido(
+  red,
+  a,
+  escribir = process.stderr,
+  salidaStd = process.stdout,
+) {
+  const res = nuevoResultado();
+  let codigo = 0;
+  try {
+    await barrido(red, a, res);
+  } catch (e) {
+    if (e instanceof Corte) codigo = 3;
+    else {
+      codigo = 1;
+      res.error =
+        e && typeof e.message === 'string'
+          ? e.message.slice(0, 400)
+          : 'desconocido';
+    }
+  }
+  const afectados = Object.fromEntries(
+    Object.entries(res.afectados).map(([k, v]) => [
+      k,
+      {...v, usuarios: v.usuarios.size},
+    ]),
+  );
+  const salida = {
+    fase: 'barrido',
+    proyecto: a.proyecto,
+    maxLecturas: a.maxLecturas,
+    ...res,
+    afectados,
+  };
+  fs.mkdirSync(a.salida, {recursive: true});
+  fs.writeFileSync(
+    path.join(a.salida, 'auditoria-' + a.proyecto + '.json'),
+    JSON.stringify(salida, null, 1) + '\n',
+  );
+  escribir.write(resumen(res, afectados) + '\n');
+  // Sin las rutas: van solo al archivo (H4). `ultimo` también es una ruta.
+  const {hallazgos, ultimo, desde, ...cuentas} = salida;
+  salidaStd.write(
+    JSON.stringify({
+      ...cuentas,
+      hallazgosConRuta: hallazgos.length,
+      hayUltimo: !!ultimo,
+      conDesde: !!desde,
+    }) + '\n',
+  );
+  return codigo;
 }
 
 async function main() {
@@ -603,32 +726,7 @@ async function main() {
     );
     return 0;
   }
-  const res = nuevoResultado();
-  let codigo = 0;
-  try {
-    await barrido(red, a, res);
-  } catch (e) {
-    if (!(e instanceof Corte)) throw e;
-    codigo = 3;
-  }
-  const salida = {
-    fase: 'barrido',
-    proyecto: a.proyecto,
-    maxLecturas: a.maxLecturas,
-    ...res,
-  };
-  fs.mkdirSync(a.salida, {recursive: true});
-  fs.writeFileSync(
-    path.join(a.salida, 'auditoria-' + a.proyecto + '.json'),
-    JSON.stringify(salida, null, 1) + '\n',
-  );
-  process.stderr.write(resumen(res) + '\n');
-  // Sin las rutas: van solo al archivo (H4).
-  const {hallazgos, ...cuentas} = salida;
-  process.stdout.write(
-    JSON.stringify({...cuentas, hallazgosConRuta: hallazgos.length}) + '\n',
-  );
-  return codigo;
+  return correrBarrido(red, a);
 }
 
 if (require.main === module) {
@@ -661,5 +759,6 @@ module.exports = {
   dobleJava,
   reloj,
   consultaUsers,
+  correrBarrido,
   LIMITE_RELOJ,
 };

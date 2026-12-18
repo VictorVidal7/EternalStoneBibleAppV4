@@ -109,7 +109,13 @@ const TOPES: Record<string, [Campos, string[], string[]?]> = {
   't-ok': [nota(), []],
   't-note-200000': [nota({note: s(texto(200000))}), []],
   't-note-200001': [nota({note: s(texto(200001))}), ['note:largo=200001']],
-  't-note-astral-ok': [nota({note: s(ASTRAL.repeat(100000))}), []],
+  // Dentro de tope en UTF-16 (200 000 unidades), fuera en bytes (400 000): aviso, por si producción
+  // contara bytes (`size()` sin medir allí).
+  't-note-astral-ok': [
+    nota({note: s(ASTRAL.repeat(100000))}),
+    [],
+    ['note:utf8SobreTope'],
+  ],
   't-note-astral-mas': [
     nota({note: s(ASTRAL.repeat(100001))}),
     ['note:largo=200002'],
@@ -471,6 +477,131 @@ describe('el barrido de la auditoría', () => {
   });
 });
 
+describe('las cuentas sin rutas (afectados)', () => {
+  let c: ReturnType<typeof correr>;
+  beforeAll(() => {
+    c = correr(['--fase', 'barrido', '--max-lecturas', '1000']);
+  });
+  type Af = {docs: number; usuarios: number; updateTimeMax: string};
+  const af = (k: string): Af => (c.cuentas.afectados as Record<string, Af>)[k];
+
+  it.each([
+    ['raizUsuario', 1, 1],
+    ['bookmarks', 1, 1],
+    ['anidado:memoryCards', 1, 1],
+    ['desconocida:foo', 1, 1],
+    ['reloj:borde946', 2, 1],
+    ['reloj:noSano:>=1e14', 3, 1],
+    ['tope:favorites/note:largo', 2, 1],
+    ['tope:favorites/tags:noUnible=timestampValue', 1, 1],
+    ['aviso:favorites/note:utf8SobreTope', 1, 1],
+    ['tope:conflicts/localVersion.note:largo', 1, 1],
+    ['tope:memoryStats/id≠summary', 1, 1],
+  ])('%s: %d docs, %d usuarios', (k, docs, usuarios) => {
+    expect(af(k)).toMatchObject({docs, usuarios});
+    expect(typeof af(k).updateTimeMax).toBe('string');
+  });
+
+  it('stdout no lleva `ultimo` ni `desde` (son rutas)', () => {
+    expect(c.cuentas).not.toHaveProperty('ultimo');
+    expect(c.cuentas).not.toHaveProperty('desde');
+  });
+});
+
+describe('seguir con --desde tras un corte', () => {
+  it('lo de antes del corte más lo de después da todo, sin repetir', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 's239-desde-'));
+    try {
+      const d1 = path.join(dir, 'a');
+      const d2 = path.join(dir, 'b');
+      const uno = correr([
+        '--fase',
+        'barrido',
+        '--max-lecturas',
+        '6',
+        '--pagina',
+        '3',
+        '--salida',
+        d1,
+      ]);
+      expect(uno.codigo).toBe(3);
+      expect(uno.json.completo).toBe(false);
+      const ultimo = (uno.json as unknown as {ultimo: string}).ultimo;
+      expect(ultimo).toMatch(/^users\//);
+      const dos = correr([
+        '--fase',
+        'barrido',
+        '--max-lecturas',
+        '1000',
+        '--desde',
+        ultimo,
+        '--salida',
+        d2,
+      ]);
+      expect(dos.codigo).toBe(0);
+      expect(dos.json.completo).toBe(true);
+      expect(uno.json.docs + dos.json.docs).toBe(N_USERS);
+      const todo = correr(['--fase', 'barrido', '--max-lecturas', '1000']);
+      const rutas = (s: Salida) => s.hallazgos.map(h => h.ruta);
+      expect([...rutas(uno.json), ...rutas(dos.json)]).toEqual(
+        rutas(todo.json),
+      );
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  });
+
+  it('un error de la red a mitad guarda lo leído, con `ultimo`, y sale con 1', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 's239-error-'));
+    const raiz = 'projects/demo-x/databases/(default)/documents';
+    const doc = (id: string) => ({
+      document: {
+        name: `${raiz}/users/u/notes/${id}`,
+        fields: nota(),
+        updateTime: 'T',
+      },
+      readTime: '2026-01-01T00:00:00Z',
+    });
+    let n = 0;
+    const red = {
+      raiz,
+      url: (m: string) => m,
+      pedir: async (m: string) => {
+        if (m === 'listCollectionIds') return {collectionIds: ['users']};
+        if (++n === 1) return [doc('a'), doc('b')];
+        throw new Error(
+          'runQuery: error a mitad de la respuesta DEADLINE_EXCEEDED',
+        );
+      },
+    };
+    const err = {write: jest.fn()};
+    const out = {write: jest.fn()};
+    try {
+      const codigo = await auditoria.correrBarrido(
+        red,
+        {proyecto: 'demo-x', maxLecturas: 100, pagina: 2, salida: dir},
+        err,
+        out,
+      );
+      expect(codigo).toBe(1);
+      const f = JSON.parse(
+        fs.readFileSync(path.join(dir, 'auditoria-demo-x.json'), 'utf8'),
+      );
+      expect(f).toMatchObject({
+        completo: false,
+        docs: 2,
+        lecturas: 3,
+        ultimo: 'users/u/notes/b',
+        usuarios: 1,
+      });
+      expect(f.error).toContain('DEADLINE_EXCEEDED');
+      expect(String(err.write.mock.calls[0][0])).toContain('INCOMPLETO (error');
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  });
+});
+
 describe('el conteo y el tope', () => {
   it('el conteo da los docs de users y su costo', () => {
     const c = correr(['--fase', 'conteo']);
@@ -632,6 +763,36 @@ describe('los argumentos', () => {
       'no es un demo',
     ],
     [['--produccion', '--proyecto', 'p', '--fase', 'conteo'], '--credencial'],
+    [
+      [
+        '--emulador',
+        'h:1',
+        '--proyecto',
+        'demo-x',
+        '--fase',
+        'conteo',
+        '--desde',
+        'users/u/notes/a',
+      ],
+      '--desde es solo',
+    ],
+    [
+      [
+        '--emulador',
+        'h:1',
+        '--proyecto',
+        'demo-x',
+        '--fase',
+        'barrido',
+        '--max-lecturas',
+        '9',
+        '--salida',
+        'x',
+        '--desde',
+        'giftCodes/G1',
+      ],
+      '--desde <ruta',
+    ],
     [
       ['--emulador', 'h:1', '--proyecto', 'demo-x', '--fase', 'barrido'],
       '--max-lecturas',
