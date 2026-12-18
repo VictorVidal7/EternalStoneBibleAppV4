@@ -85,9 +85,14 @@ jest.mock('../src/context/ServicesContext', () => {
 // La lista de la pestaña: vacía hasta que la prueba la «carga».
 jest.mock('../src/hooks/useAchievements', () => {
   const R = require('react');
-  const mockAch: {list: unknown[]; load: null | ((l: unknown[]) => void)} = {
+  const mockAch: {
+    list: unknown[];
+    load: null | ((l: unknown[]) => void);
+    newUnlocks: unknown[];
+  } = {
     list: [],
     load: null,
+    newUnlocks: [],
   };
   const noop = () => {};
   return {
@@ -99,7 +104,7 @@ jest.mock('../src/hooks/useAchievements', () => {
         achievements: list,
         stats: null,
         loading: false,
-        newUnlocks: [],
+        newUnlocks: mockAch.newUnlocks,
         clearNewUnlocks: noop,
         reload: noop,
       };
@@ -232,6 +237,8 @@ async function openReader() {
 
 beforeEach(() => {
   mockAch.list = ALL;
+  mockAch.newUnlocks = [];
+  mockModal.celebrate = undefined;
 });
 
 describe('D28 — «Ver» de un solo logro abre ese logro', () => {
@@ -296,7 +303,7 @@ describe('D28 — «Ver» de un solo logro abre ese logro', () => {
     expect(screen.getByText(`detalle: ${nameOf('verses_10')}`)).toBeTruthy();
   });
 
-  test('D30-5 (S237d): el detalle que abre «Ver» no vuelve a vibrar (el aviso ya vibró); el de una tarjeta, como antes', async () => {
+  test('D30-5 (S237d) y S237e: ni el detalle que abre «Ver» (el aviso ya vibró) ni el de una tarjeta vibran', async () => {
     const r = renderRouter(routes(), {initialUrl: '/'});
     await drain();
     await openReader();
@@ -306,13 +313,34 @@ describe('D28 — «Ver» de un solo logro abre ese logro', () => {
     expect(mockModal.celebrate).toBe(false);
     await act(async () => fireEvent.press(queryDetail()!));
     await drain();
-    // Una tarjeta de la lista abre el mismo detalle como antes de D30-5.
+    // S237e (Victor, con el asesor): una tarjeta de la lista abre el mismo
+    // detalle SIN vibrar; vibra solo el logro nuevo.
+    mockModal.celebrate = undefined;
     await act(async () =>
       fireEvent.press(screen.getAllByText(nameOf('verses_10'))[0]),
     );
     await drain();
     expect(screen.getByText(`detalle: ${nameOf('verses_10')}`)).toBeTruthy();
-    expect(mockModal.celebrate).toBe(true);
+    expect(mockModal.celebrate).toBe(false);
+  });
+
+  test('S237e: la tarjeta de un logro BLOQUEADO tampoco vibra', async () => {
+    renderRouter(routes(), {initialUrl: '/achievements'});
+    await drain();
+    await act(async () =>
+      fireEvent.press(screen.getAllByText(nameOf('verses_100'))[0]),
+    );
+    await drain();
+    expect(screen.getByText(`detalle: ${nameOf('verses_100')}`)).toBeTruthy();
+    expect(mockModal.celebrate).toBe(false);
+  });
+
+  test('S237e: la celebración de un logro nuevo (`newUnlocks`) SÍ vibra (sin `celebrate={false}`)', async () => {
+    mockAch.newUnlocks = [unlocked('verses_10')];
+    renderRouter(routes(), {initialUrl: '/achievements'});
+    await drain();
+    expect(screen.getByText(`detalle: ${nameOf('verses_10')}`)).toBeTruthy();
+    expect(mockModal.celebrate).not.toBe(false);
   });
 
   test('un id que no existe: sin detalle, sin error, y el parámetro se limpia', async () => {

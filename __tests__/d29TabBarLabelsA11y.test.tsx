@@ -128,8 +128,9 @@ function tabButtons() {
 describe.each([
   ['es', ['Inicio', 'Biblia', 'Buscar', 'Logros', 'Ajustes']],
   // S237c — «Achievements» se cortaba a letra normal en 360 dp (D29-3):
-  // Victor eligió «Badges» para la pestaña (solo la pestaña).
-  ['en', ['Home', 'Bible', 'Search', 'Badges', 'Settings']],
+  // Victor eligió «Badges» para la pestaña (solo la pestaña); en la 237d,
+  // «Awards» (D30-3: «Badges» chocaba con «Badges and Titles» de adentro).
+  ['en', ['Home', 'Bible', 'Search', 'Awards', 'Settings']],
 ] as const)('barra de pestañas (%s)', (lang, names) => {
   beforeEach(() => {
     mockLang.language = lang;

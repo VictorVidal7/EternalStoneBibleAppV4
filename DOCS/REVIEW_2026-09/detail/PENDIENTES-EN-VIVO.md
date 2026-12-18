@@ -1266,7 +1266,16 @@ Lo medido, en `_scratch/S237c-avd/informe.md` y `detail/S230-reglas-lww.md` §14
 Lo medido, en `_scratch/S237d-avd/informe.md` (fases 1 y 2) y las corridas `q1`-`q7` del principal
 (`notas` en §15 de `detail/S230-reglas-lww.md`). Sin medir:
 
-- **El pintado de ~50 versículos en release,** rama y `main` alternadas, con video (¿pinta de a uno o de golpe?; en
-  `main` a ~33 s salió de golpe). En debug, en corridas contiguas, dan lo mismo (40-48 s, VISTOS 237d).
-- **La rama siguiente (aspecto)** a letra 2,0: «Awards», «y N más» con 3 logros y los toasts con el inset (§7, 237d).
-- **Las voces y el mini reproductor encimado** en `main` (VISTOS 237d; sin abrir las voces en `main`).
+- ~~**El pintado de ~50 versículos en release,** rama y `main` alternadas, con video~~ Medido en la 237e: de golpe,
+  ~10 s en las dos (con un juego abierto en Windows; VISTOS 237e).
+- ~~**La rama siguiente (aspecto)** a letra 2,0~~ VISTO en la 237e (§16).
+- ~~**Las voces y el mini reproductor encimado**~~ VISTO en la 237e sobre la rama (`main` + aspecto): con `PAUSA=1`,
+  sí (VISTOS 237e).
+
+## De la sesión 237e (para el aparato)
+
+Lo medido, en `_scratch/S237e-avd/informe.md` y `_scratch/S237e-avd2/notas.md.txt`. Sin medir:
+
+- **Un toast dibujado dentro del lector inmersivo** (oculta la barra de estado): el único que se pudo provocar, el
+  aviso de logro, espera a que se cierre.
+- **Los toasts con el inset en iOS** (sigue en 60; no hay aparato).

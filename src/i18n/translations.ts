@@ -5070,9 +5070,19 @@ export const translations = {
       // D28 — el aviso chico (toast) que reemplazó al cuadro.
       unlockedToastOne: '🏅 ¡Logro desbloqueado! {{name}} (+{{points}} puntos)',
       unlockedToastMany: '🏅 ¡{{count}} logros desbloqueados! {{names}}',
+      // S237e — de 3 logros en adelante, dos nombres y el resto contado.
+      unlockedToastNamesMore: '{{first}}, {{second}} y {{rest}} más',
+      // S237e (Victor) — a letra grande (desde 1,5), solo la cuenta: a 2,0 en
+      // 360 dp los nombres salían partidos.
+      unlockedToastCount: '🏅 ¡{{count}} logros desbloqueados!',
       unlockedToastAction: 'Ver',
       unlockMessage: 'Has desbloqueado:',
       pointsEarned: 'Has ganado',
+      // S237e — el detalle de un logro BLOQUEADO (antes decía «¡Logro
+      // Desbloqueado!» y «Has ganado»).
+      lockedTitle: 'Logro bloqueado',
+      pointsWorth: 'Vale',
+      lockedClose: 'Cerrar',
       points: 'puntos',
       awesome: '¡Genial!',
       viewAchievements: 'Ver Logros',
@@ -6857,8 +6867,9 @@ export const translations = {
       search: 'Search',
       // S237c (D29) — the tab label only: «Achievements» was cut to
       // «Achieveme…» at normal font on a 360 dp phone. The screen's own
-      // title stays «My Achievements» (`headers.achievements`).
-      achievements: 'Badges',
+      // title stays «My Achievements» (`headers.achievements`). S237e —
+      // «Awards», not «Badges» (D30-3: it clashed with «Badges and Titles»).
+      achievements: 'Awards',
       favorites: 'Favorites',
       notes: 'Notes',
       settings: 'Settings',
@@ -11806,9 +11817,19 @@ export const translations = {
       unlockedToastOne:
         '🏅 Achievement unlocked! {{name}} (+{{points}} points)',
       unlockedToastMany: '🏅 {{count}} achievements unlocked! {{names}}',
+      // S237e — from 3 on, two names and the rest as a count.
+      unlockedToastNamesMore: '{{first}}, {{second}} and {{rest}} more',
+      // S237e (Victor) — at large text (1.5 and up), the count only: at 2.0
+      // on 360 dp the names came out cut.
+      unlockedToastCount: '🏅 {{count}} achievements unlocked!',
       unlockedToastAction: 'View',
       unlockMessage: 'You unlocked:',
       pointsEarned: 'You earned',
+      // S237e — the detail of a LOCKED achievement (it used to say
+      // «Achievement Unlocked!» and «You earned»).
+      lockedTitle: 'Achievement locked',
+      pointsWorth: 'Worth',
+      lockedClose: 'Close',
       points: 'points',
       awesome: 'Awesome!',
       viewAchievements: 'View Achievements',

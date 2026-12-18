@@ -25,7 +25,7 @@
  * qué `Modal` está visible, en qué árbol se dibuja el aviso y qué hace.
  */
 import {useState} from 'react';
-import {Modal, Text} from 'react-native';
+import {Dimensions, Modal, Text} from 'react-native';
 import {
   act,
   fireEvent,
@@ -203,10 +203,21 @@ async function notify(list: Achievement[]) {
   await flush();
 }
 
+// S237e — el mock de RN trae letra 2 (`fontScale: 2`), y a letra grande el
+// aviso de varios logros es solo la cuenta. Estas pruebas miran los nombres:
+// letra 1; la de letra 2, al final.
+const WINDOW = Dimensions.get('window');
+function setFontScale(fontScale: number) {
+  Dimensions.set({
+    window: {...WINDOW, fontScale},
+    screen: {...WINDOW, fontScale},
+  });
+}
 beforeEach(() => {
   jest.useFakeTimers();
   mockHaptics.success.mockClear();
   mockRouter.dismissTo.mockClear();
+  setFontScale(1);
 });
 afterEach(() => {
   jest.useRealTimers();
@@ -362,5 +373,16 @@ it('D28-10 (nueva): un toast normal que llega con el aviso de logro en pantalla 
   expect(screen.queryByText('Copiado')).toBeNull();
   expect(screen.getByText(ONE_DEDICATED)).toBeTruthy();
   // La vuelta no vibra otra vez.
+  expect(mockHaptics.success).toHaveBeenCalledTimes(1);
+});
+
+it('S237e (Victor): a letra 2, dos logros juntos son UN aviso con la cuenta, sin nombres', async () => {
+  setFontScale(2);
+  render(<App />);
+  await flush();
+  await notify([unlocked('first_verse'), unlocked('verses_10')]);
+
+  expect(screen.getByText('🏅 ¡2 logros desbloqueados!')).toBeTruthy();
+  expect(screen.queryByText(/Primeros Pasos/)).toBeNull();
   expect(mockHaptics.success).toHaveBeenCalledTimes(1);
 });

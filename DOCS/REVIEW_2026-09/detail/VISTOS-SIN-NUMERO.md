@@ -435,3 +435,26 @@ Detalle: `detail/S230-reglas-lww.md` §15.
   237d).
 - Pruebas: `store()` del arnés del resaltado junta versículos de capítulos distintos por número (D30 y el revisor
   filtraron a mano); el arnés no simula una lectura que espera y rechaza ni un borrado que no cuenta el lector.
+
+## De la sesión 237e
+
+Del revisor de `Toast.tsx` y de los dos carriles del AVD (`_scratch/S237e-avd/`, `_scratch/S237e-avd2/`). Detalle:
+`detail/S230-reglas-lww.md` §16.
+
+- Logros, el detalle de un logro BLOQUEADO decía «¡Logro Desbloqueado!» y «Has ganado +N puntos» (VISTO; anterior).
+  **Resuelto en la 237e** (`8253f200`, Victor).
+- Logros, a letra 2,0 en 360 dp el aviso de varios logros perdía los nombres (VISTO; anterior con 2). **Resuelto en
+  la 237e** (`8253f200`, Victor: solo la cuenta desde 1,5). Queda: las palabras partidas a 2,0 (§8, 237e), y a
+  letra 1,0 en 360 dp los tríos con nombres más largos que el medido (~90 % de los pares; DEDUCIDO por una sonda de
+  jest, §16): en inglés pierden «and N more» (§8, 237e).
+- Logros, la tarjeta dice «RARO»/«RARE» y el detalle «ORO»/«GOLD» para el mismo logro (VISTO; anterior). Dos escalas;
+  no se sabe si es a propósito (§8, 237e).
+- Reproductor, con `PAUSA=1` y un logro con las voces abiertas, la fila contraída («Salmos 24:5 … 5/10») queda dentro
+  de un panel blanco del tamaño del expandido (VISTO en la rama, `b-r2voces-pausa-reproductor-recorte.png`; la rama
+  no toca el reproductor: anterior). Sin `PAUSA=1`, bien. Es la misma mezcla de estados de VISTOS 237d.
+- Ajustes › Metas (un Modal), en claro: no se ven los íconos de la barra de estado (VISTO; DEDUCIDO anterior, sin
+  mirar `main`).
+- Lector, pintar 49 versículos en RELEASE: de golpe, ~10 s, igual en `main` de antes de la 237c (`6e18cf4c`) y en la
+  rama (A/B/A/B/A con video). Con un juego abierto en Windows (2-4 núcleos): puede ser también la variación de 33 a
+  55 s de la 237d (hipótesis, sin medir).
+- AVD, una vibración sin causa a las 16:57:41 (no se repitió); Metro colgado 6 min mientras compilaban los release.
