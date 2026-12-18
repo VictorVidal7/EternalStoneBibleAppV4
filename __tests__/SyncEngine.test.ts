@@ -78,6 +78,43 @@ let mockGetShouldFail = false;
  *  server. Every other delivery carries no metadata (counts as the server's).
  *  Reset in beforeEach. */
 let mockAttachFromCache = false;
+/** R9-240 (S241) — the bridge's line of snapshots. RNFirebase serialises each
+ *  snapshot of a listener WHOLE (every doc of the view) on one thread per
+ *  listener before it reaches JS, while the answer of a `set()` goes straight
+ *  to its promise (measured on Android in S240, `detail/S230-reglas-lww.md`
+ *  §19). So snapshots keep their order among themselves, but an answer can
+ *  overtake snapshots the SDK raised BEFORE it. While this is an array, every
+ *  delivery of the mock listener (an echo, a take-back, an ack, a fired
+ *  change, the first snapshot of an attach) waits in it as it was RAISED, in
+ *  that order, and the answers of `set()` do not wait;
+ *  `mockReleaseSnapshots` delivers from its head. `null`: every delivery goes
+ *  out as before (the echo a beat before its answer). Reset in beforeEach. */
+let mockSnapshotLine: Array<{path: string; run: () => void}> | null = null;
+/** R9-240 (S241) — delivers the first `n` snapshots waiting in
+ *  `mockSnapshotLine` (all of them by default; only those of `path`, if
+ *  given), in the order they were raised. Returns how many it took. */
+function mockReleaseSnapshots(n = Infinity, path?: string): number {
+  const line = mockSnapshotLine;
+  if (!line) return 0;
+  let taken = 0;
+  for (let i = 0; i < line.length && taken < n;) {
+    if (path !== undefined && line[i].path !== path) {
+      i += 1;
+      continue;
+    }
+    const [held] = line.splice(i, 1);
+    taken += 1;
+    held.run();
+  }
+  return taken;
+}
+/** R9-240 (S241) — the same line, on its own: with `SYNC_MOCK_SNAPSHOT_LAG=n`
+ *  in the environment every delivery of a listener waits `n` turns behind the
+ *  one before it (per collection), for the WHOLE file. Not for a test of its
+ *  own: it is how the suite is run in the bridge's order, to compare which
+ *  tests fall before and after a change of the engine. */
+const mockSnapshotLag = Number(process.env.SYNC_MOCK_SNAPSHOT_LAG ?? 0) || 0;
+const mockLagTails = new Map<string, Promise<void>>();
 /** R9-177 — RNFirebase on Android runs a doc's `get()`, `set()` and `delete()`
  *  on ONE executor (pool size 1 by default). A read holds it until the server
  *  answers (`Tasks.await`); a write holds it only to be issued, and is answered
@@ -179,7 +216,16 @@ function stableJson(v: unknown): string {
 /** A change as the listener delivers it. */
 type MockChange = {
   type: string;
-  doc: {id: string; exists: boolean; data: () => unknown};
+  doc: {
+    id: string;
+    exists: boolean;
+    data: () => unknown;
+    /** R9-240 (S241) — the doc's own metadata, as the SDK gives it per doc:
+     *  `hasPendingWrites` while a write of this device to it waits for the
+     *  server. A `removed` never carried it on RNFirebase (S240: 192 of 192).
+     *  Absent (a change a test fired) counts as `false`. */
+    metadata?: {hasPendingWrites: boolean};
+  };
 };
 
 function mockMakeCollection(path: string): MockCollRef {
@@ -232,13 +278,26 @@ function mockMakeCollection(path: string): MockCollRef {
       if (wasIn && sameDocData(before, doc)) return null;
       return {
         type: wasIn ? 'modified' : 'added',
-        doc: {id: docId, exists: true, data: () => doc},
+        doc: {
+          id: docId,
+          exists: true,
+          data: () => doc,
+          metadata: {hasPendingWrites: ownInFlight.has(docId)},
+        },
       };
     }
     if (!listenerSet.has(docId)) return null;
     const last = listenerSet.get(docId);
     listenerSet.delete(docId);
-    return {type: 'removed', doc: {id: docId, exists: true, data: () => last}};
+    return {
+      type: 'removed',
+      doc: {
+        id: docId,
+        exists: true,
+        data: () => last,
+        metadata: {hasPendingWrites: false},
+      },
+    };
   };
 
   const deliver = (
@@ -248,22 +307,54 @@ function mockMakeCollection(path: string): MockCollRef {
     raiseEmpty = false,
   ): void => {
     if (!snapshotCb || (changes.length === 0 && !raiseEmpty)) return;
-    for (const c of changes) {
-      mockDelivered.push({path, type: c.type, id: c.doc.id, via});
-    }
     // R9-221 — RNFirebase parses each delivery into new objects
     // (`FirestoreDocumentSnapshot` keeps one `_data` per snapshot): the same
     // object within a delivery, a new one in the next, even when the cloud's
     // copy did not change.
+    // R9-240 (S241) — serialised when it is RAISED: what waits in the line
+    // is the view of that moment, not the one of when it gets to JS.
     const fresh = changes.map(c => {
       const data = structuredClone(c.doc.data());
-      return {...c, doc: {...c.doc, data: () => data}};
+      return {
+        ...c,
+        doc: {
+          ...c.doc,
+          data: () => data,
+          metadata: c.doc.metadata ?? {hasPendingWrites: false},
+        },
+      };
     });
-    snapshotCb({
-      docChanges: () => fresh,
-      size: fresh.length,
-      ...(metadata ? {metadata} : {}),
-    });
+    const cb = snapshotCb;
+    const go = (): void => {
+      // The listener it was raised for is gone: nothing reaches JS.
+      if (snapshotCb !== cb) return;
+      for (const c of changes) {
+        mockDelivered.push({path, type: c.type, id: c.doc.id, via});
+      }
+      cb({
+        docChanges: () => fresh,
+        size: fresh.length,
+        ...(metadata ? {metadata} : {}),
+      });
+    };
+    // R9-240 (S241) — see `mockSnapshotLine`, `mockSnapshotLag`.
+    if (mockSnapshotLine) {
+      mockSnapshotLine.push({path, run: go});
+      return;
+    }
+    if (mockSnapshotLag > 0) {
+      const tail = (mockLagTails.get(path) ?? Promise.resolve()).then(
+        async () => {
+          for (let i = 0; i < mockSnapshotLag; i++) {
+            await new Promise(resolve => setImmediate(resolve));
+          }
+          go();
+        },
+      );
+      mockLagTails.set(path, tail);
+      return;
+    }
+    go();
   };
 
   /** R9-179 — what an own write changed in this device's view reaches the
@@ -275,6 +366,13 @@ function mockMakeCollection(path: string): MockCollRef {
     if (!cb) return false;
     const change = viewChange(docId);
     if (!change) return false;
+    // R9-240 (S241) — in the line, at once: it holds the snapshots in the
+    // order they were raised, and a beat later a change fired meanwhile
+    // would stand before this one.
+    if (mockSnapshotLine || mockSnapshotLag > 0) {
+      deliver([change], via);
+      return true;
+    }
     setImmediate(() => {
       if (snapshotCb === cb) deliver([change], via);
     });
@@ -606,7 +704,25 @@ function makeAdapter(overrides: Partial<SyncAdapter<TestEntity>> = {}): {
 }
 
 // flush pending microtasks/promises
-const flush = () => new Promise(r => setImmediate(r));
+// R9-240 (S241) — and, with `SYNC_MOCK_SNAPSHOT_LAG`, the snapshots that wait
+// in the bridge's line: a turn of the suite ends with them delivered, after
+// the answers of `set()` that overtook them.
+const flush = async (): Promise<void> => {
+  await new Promise(r => setImmediate(r));
+  if (mockSnapshotLag === 0) return;
+  let seen: Array<Promise<void>> = [];
+  for (;;) {
+    const tails = [...mockLagTails.values()];
+    if (tails.length === seen.length && tails.every((t, i) => t === seen[i])) {
+      return;
+    }
+    seen = tails;
+    await Promise.all(tails);
+    // What the engine does with a delivery (the batch it queues) gets its
+    // turn too, as it does when the delivery is synchronous.
+    await new Promise(r => setImmediate(r));
+  }
+};
 /** R9-179 — a push lands a macrotask after its echo (on the SDK the ack is a
  *  round trip away), so one `flush()` no longer sees it land, and
  *  `__flushForTests()` returns at once while the flush of `start()` holds the
@@ -626,6 +742,8 @@ beforeEach(async () => {
   mockGetGate = null;
   mockGetShouldFail = false;
   mockAttachFromCache = false;
+  mockSnapshotLine = null;
+  mockLagTails.clear();
   mockExecutorTail = Promise.resolve();
   mockExecutorTurns = 0;
   mockDelivered.length = 0;
@@ -16374,6 +16492,556 @@ describe('R9-124 — un `removed` de la query filtrada no es un borrado', () => 
     expect({mio: await caso('mio'), otro: await caso('otro')}).toEqual({
       mio: esperado,
       otro: esperado,
+    });
+  });
+
+  // ---- R9-240 (S241) — el orden del puente de RNFirebase ----
+  //
+  // Medido en nativo en la sesion 240 (`detail/S230-reglas-lww.md` §19): la
+  // respuesta de un `set` va directo a JS y cada snapshot se serializa entero
+  // en un hilo por listener, asi que una respuesta ADELANTA a snapshots que
+  // el SDK levanto antes (con cientos de docs en la vista). Los snapshots
+  // guardan su orden entre ellos. `mockSnapshotLine` es esa fila.
+
+  /** Las entregas del doc desde `desde`, como `tipo:causa`. */
+  const entregasDe = (uid: string, id: string, desde = 0) =>
+    mockDelivered
+      .slice(desde)
+      .filter(d => d.path === `users/${uid}/test` && d.id === id)
+      .map(d => `${d.type}:${d.via}`);
+
+  it('R9-240 (S241), el arnes: con la fila retenida la respuesta del `set` llega antes que su eco, y los snapshots salen en el orden en que se levantaron', async () => {
+    const uid = 'uid-241-arnes';
+    const T = Date.now() - HOUR;
+    const {engine, localStore} = await engineFor(uid, T);
+    mockSnapshotLine = [];
+    const W1 = {value: 'w1', updatedAt: T + 100_000};
+    localStore.set('doc-a', W1 as unknown as SyncEntity<TestEntity>);
+    engine.queueWrite('test', 'doc-a', W1);
+    await settle();
+    const antes = {
+      subidas: mockDocSets.map(s => (s.data as Data).value),
+      cola: engine.__getQueueForTests().length,
+      entregas: entregasDe(uid, 'doc-a'),
+      enFila: mockSnapshotLine.length,
+    };
+    write(uid, 'doc-b', {value: 'del otro', updatedAt: T + 120_000});
+    const enFila = mockSnapshotLine.length;
+    const sueltas = mockReleaseSnapshots();
+    await settle();
+
+    expect({
+      antes,
+      enFila,
+      sueltas,
+      a: entregasDe(uid, 'doc-a'),
+      b: entregasDe(uid, 'doc-b'),
+      orden: mockDelivered
+        .filter(d => d.path === `users/${uid}/test`)
+        .map(d => d.id),
+      local: localStore.get('doc-b')?.value,
+    }).toEqual({
+      antes: {subidas: ['w1'], cola: 0, entregas: [], enFila: 1},
+      enFila: 2,
+      sueltas: 2,
+      a: ['added:echo'],
+      b: ['modified:fire'],
+      orden: ['doc-a', 'doc-b'],
+      local: 'del otro',
+    });
+    engine.stop();
+  });
+
+  it('R9-240 (S241) (c): el eco de W1 llega DESPUES del ack de W2: no aparece «lo mio contra lo mio», ni entonces ni con la edicion siguiente tras reiniciar', async () => {
+    const caso = async (orden: 'mock' | 'puente') => {
+      const uid = `uid-241-c-${orden}`;
+      const T = Date.now() - HOUR;
+      const {engine, localStore, adapter} = await engineFor(uid, T);
+      const vistos: string[] = [];
+      engine.subscribe(st =>
+        vistos.push(
+          ...st.conflicts.map(
+            c => `${c.localVersion.value}|${c.remoteVersion.value}`,
+          ),
+        ),
+      );
+      if (orden === 'puente') mockSnapshotLine = [];
+      const desde = mockDelivered.length;
+      const W1 = {value: 'w1 mio', updatedAt: T + 100_000};
+      localStore.set('doc-a', W1 as unknown as SyncEntity<TestEntity>);
+      engine.queueWrite('test', 'doc-a', W1);
+      await settle();
+      const W2 = {value: 'w2 mio', updatedAt: T + 110_000};
+      localStore.set('doc-a', W2 as unknown as SyncEntity<TestEntity>);
+      engine.queueWrite('test', 'doc-a', W2);
+      await settle();
+      const antes = {
+        cola: engine.__getQueueForTests().filter(q => q.uid === uid).length,
+        entregadas: entregasDe(uid, 'doc-a', desde).length,
+      };
+      mockReleaseSnapshots();
+      mockSnapshotLine = null;
+      await settle();
+      const durante = {
+        conflictos: parejas(engine),
+        local: localStore.get('doc-a')?.value,
+      };
+      // La edicion siguiente espera sin red, y un proceso nuevo engancha: la
+      // nube trae W2, la mia (R9-194).
+      engine.__setOnlineForTests(false);
+      const W3 = {value: 'w3 mio', updatedAt: T + 120_000};
+      localStore.set('doc-a', W3 as unknown as SyncEntity<TestEntity>);
+      engine.queueWrite('test', 'doc-a', W3);
+      await settle();
+      engine.stop();
+      const otro = await procesoNuevo(uid, adapter);
+      const r = {
+        antes,
+        entregas: entregasDe(uid, 'doc-a', desde),
+        durante,
+        vistos: [...new Set(vistos)],
+        trasReiniciar: parejas(otro),
+        local: localStore.get('doc-a')?.value,
+      };
+      otro.stop();
+      return r;
+    };
+
+    const esperado = (entregadas: number) => ({
+      // CONTROL: las dos subieron; en el orden del puente, ningun eco habia
+      // llegado cuando el servidor tomo W2.
+      antes: {cola: 0, entregadas},
+      entregas: ['added:echo', 'modified:echo', 'added:attach'],
+      durante: {conflictos: [], local: 'w2 mio'},
+      vistos: [],
+      trasReiniciar: [],
+      local: 'w3 mio',
+    });
+    expect({mock: await caso('mock'), puente: await caso('puente')}).toEqual({
+      mock: esperado(2),
+      puente: esperado(0),
+    });
+  });
+
+  it('R9-240 (S241) (c) con el doc en conflicto: el eco de W1 tras el ack de W2 no pasa a ser «su version»', async () => {
+    const caso = async (orden: 'mock' | 'puente') => {
+      const uid = `uid-241-cc-${orden}`;
+      const T = Date.now() - HOUR;
+      const L = {value: 'lo mio', updatedAt: T + 60_000};
+      const R = {value: 'lo suyo', updatedAt: T + 65_000};
+      const {engine, localStore} = await conflictFor(uid, T, L, R);
+      const vistos: string[] = [];
+      engine.subscribe(st =>
+        vistos.push(
+          ...st.conflicts.map(
+            c => `${c.localVersion.value}|${c.remoteVersion.value}`,
+          ),
+        ),
+      );
+      if (orden === 'puente') mockSnapshotLine = [];
+      const desde = mockDelivered.length;
+      const W1 = {value: 'w1 mio', updatedAt: T + 100_000};
+      localStore.set('doc-c', W1 as unknown as SyncEntity<TestEntity>);
+      engine.queueWrite('test', 'doc-c', W1);
+      await settle();
+      const W2 = {value: 'w2 mio', updatedAt: T + 110_000};
+      localStore.set('doc-c', W2 as unknown as SyncEntity<TestEntity>);
+      engine.queueWrite('test', 'doc-c', W2);
+      await settle();
+      const antes = {
+        cola: engine.__getQueueForTests().filter(q => q.uid === uid).length,
+        entregadas: entregasDe(uid, 'doc-c', desde).length,
+      };
+      mockReleaseSnapshots();
+      mockSnapshotLine = null;
+      await settle();
+      const r = {
+        antes,
+        entregas: entregasDe(uid, 'doc-c', desde),
+        suya: parejas(engine),
+        fantasma: [...new Set(vistos.filter(v => / mio$/.test(v)))],
+        nube: await nubeDe(uid, 'doc-c'),
+        local: localStore.get('doc-c')?.value,
+      };
+      engine.stop();
+      return r;
+    };
+
+    const esperado = (entregadas: number) => ({
+      antes: {cola: 0, entregadas}, // CONTROL
+      entregas: ['modified:echo', 'modified:echo'], // CONTROL
+      suya: [['lo mio', 'lo suyo']],
+      fantasma: [],
+      nube: 'w2 mio',
+      local: 'w2 mio',
+    });
+    expect({mock: await caso('mock'), puente: await caso('puente')}).toEqual({
+      mock: esperado(2),
+      puente: esperado(0),
+    });
+  });
+
+  // Lo que sigue son las filas HUECO de la sesion 241: lo que el orden del
+  // puente le hace hoy a un `removed` que llega tarde (un `removed` nunca
+  // trae `hasPendingWrites`), medido y FIJADO como esta. Ninguna tiene
+  // productor con dano visible (`detail/S230-reglas-lww.md` §20): si una
+  // cambia, es que el motor cambio ahi, y hay que mirarlo.
+
+  it('R9-240 (S241), fila HUECO (b′) con su productor: el servidor niega una subida sobre el piso (un campo sobre el tope) de un doc cuya copia en la nube, mia y de hace dias, esta bajo el piso: el orden del puente no cambia nada de lo que se ve', async () => {
+    const caso = async (orden: 'mock' | 'puente') => {
+      const uid = `uid-241-b-real-${orden}`;
+      const T = Date.now() - HOUR;
+      const {engine, localStore, adapter} = await engineFor(uid, T);
+      const vistos: string[] = [];
+      engine.subscribe(st =>
+        vistos.push(
+          ...st.conflicts.map(
+            c => `${c.localVersion.value}|${c.remoteVersion.value}`,
+          ),
+        ),
+      );
+      // La escena: mi copia de hace dias, en la nube y bajo el piso de hoy,
+      // con su reloj anotado (`recentAcked`).
+      const W0 = {value: 'w0 mio', updatedAt: T - 2 * DAY};
+      localStore.set('doc-n', W0 as unknown as SyncEntity<TestEntity>);
+      engine.queueWrite('test', 'doc-n', W0);
+      await settle();
+      const desde = mockDelivered.length;
+      if (orden === 'puente') mockSnapshotLine = [];
+      // La edito hoy, y el servidor la niega.
+      const W = {value: 'w mio, sobre el tope', updatedAt: T + 300_000};
+      localStore.set('doc-n', W as unknown as SyncEntity<TestEntity>);
+      mockSetShouldFail = true;
+      engine.queueWrite('test', 'doc-n', W);
+      await settle();
+      mockSetShouldFail = false;
+      const trasRechazo = {
+        cola: engine
+          .__getQueueForTests()
+          .filter(q => q.uid === uid)
+          .map(q => [q.id, q.attempts]),
+        entregadas: entregasDe(uid, 'doc-n', desde),
+      };
+      mockReleaseSnapshots();
+      mockSnapshotLine = null;
+      await settle();
+      const enSesion = {
+        entregas: entregasDe(uid, 'doc-n', desde),
+        conflictos: parejas(engine),
+        marca: await persisted(uid),
+        local: localStore.get('doc-n')?.value,
+        nube: await nubeDe(uid, 'doc-n'),
+      };
+      // Reinicio: el reintento sube (acortada), y la edicion siguiente espera
+      // sin red hasta otro proceso.
+      engine.stop();
+      for (const q of engine.__getQueueForTests().filter(e => e.uid === uid)) {
+        (q as {lastAttemptAt?: number}).lastAttemptAt = 0;
+      }
+      await engine.start(uid);
+      await settle();
+      await engine.__flushForTests();
+      await settle();
+      const trasReintento = {
+        conflictos: parejas(engine),
+        nube: await nubeDe(uid, 'doc-n'),
+        cola: engine.__getQueueForTests().filter(q => q.uid === uid).length,
+      };
+      engine.__setOnlineForTests(false);
+      const W3 = {value: 'w3 mio', updatedAt: T + 310_000};
+      localStore.set('doc-n', W3 as unknown as SyncEntity<TestEntity>);
+      engine.queueWrite('test', 'doc-n', W3);
+      await settle();
+      engine.stop();
+      const otro = await procesoNuevo(uid, adapter);
+      const r = {
+        trasRechazo,
+        enSesion,
+        trasReintento,
+        vistos: [...new Set(vistos)],
+        otroProceso: parejas(otro),
+        local: localStore.get('doc-n')?.value,
+      };
+      otro.stop();
+      return r;
+    };
+
+    const esperado = (enFila: boolean) => ({
+      // CONTROL: rechazada, en cola tras un intento; en el orden del puente
+      // ni el eco ni la reversion habian llegado con el rechazo.
+      trasRechazo: {
+        cola: [['doc-n', 1]],
+        entregadas: enFila ? [] : ['added:echo', 'removed:revert'],
+      },
+      enSesion: {
+        entregas: ['added:echo', 'removed:revert'],
+        conflictos: [],
+        marca: {unsettled: {}, conflicted: []},
+        local: 'w mio, sobre el tope',
+        nube: 'w0 mio',
+      },
+      trasReintento: {conflictos: [], nube: 'w mio, sobre el tope', cola: 0},
+      vistos: [],
+      otroProceso: [],
+      local: 'w3 mio',
+    });
+    expect({mock: await caso('mock'), puente: await caso('puente')}).toEqual({
+      mock: esperado(false),
+      puente: esperado(true),
+    });
+  });
+
+  it('R9-240 (S241), fila HUECO (d) con su productor (reglas vivas): una entrada vieja de la cola, bajo el piso de hoy, sube sobre la copia del otro a menos de 30 s: con el orden del puente la marca del conflicto no se asienta hasta reiniciar, y lo que se ve es lo mismo', async () => {
+    const caso = async (orden: 'mock' | 'puente') => {
+      const uid = `uid-241-d-real-${orden}`;
+      const T = Date.now() - HOUR;
+      // Sesion 1, sin red: edito X en T; queda en la cola.
+      const s1 = await engineFor(uid, T - HOUR);
+      s1.engine.__setOnlineForTests(false);
+      const X = {value: 'x mio', updatedAt: T};
+      s1.localStore.set('doc-x', X as unknown as SyncEntity<TestEntity>);
+      s1.engine.queueWrite('test', 'doc-x', X);
+      await settle();
+      const enCola = s1.engine
+        .__getQueueForTests()
+        .filter(q => q.uid === uid)
+        .map(q => q.id);
+      s1.engine.stop();
+      // El cursor avanzo con el eco de otra nota editada sin red mas de 5 min
+      // despues (leido en la 241), y el proceso murio: el piso de hoy queda
+      // sobre T.
+      await AsyncStorage.setItem(
+        cursorStorageKey('test', uid),
+        String(T + CURSOR_SAFETY_MARGIN_MS + 10_000),
+      );
+      // Mientras, el otro escribio X a 20 s de T, sobre ese piso.
+      write(uid, 'doc-x', {value: 'x suyo', updatedAt: T + 20_000});
+      const vistos: string[] = [];
+      const desde = mockDelivered.length;
+      if (orden === 'puente') mockSnapshotLine = [];
+      const engine = new SyncEngine();
+      engine.subscribe(st =>
+        vistos.push(
+          ...st.conflicts.map(
+            c => `${c.localVersion.value}|${c.remoteVersion.value}`,
+          ),
+        ),
+      );
+      engine.register(s1.adapter);
+      await engine.start(uid);
+      await settle();
+      // El primer snapshot del servidor (la copia del otro), y despues lo que
+      // haga la cola.
+      mockReleaseSnapshots(1);
+      await settle();
+      await engine.__flushForTests();
+      await settle();
+      const trasSubir = {
+        piso: floorOf(uid) - T,
+        subidas: mockDocSets
+          .filter(d => d.path === `users/${uid}/test`)
+          .map(d => (d.data as Data).value),
+        entregadas: entregasDe(uid, 'doc-x', desde),
+      };
+      mockReleaseSnapshots();
+      mockSnapshotLine = null;
+      await settle();
+      const marcaDe = async () => {
+        const m = await persisted(uid);
+        return {
+          conflicted: m.conflicted,
+          unsettled: Object.entries(m.unsettled).map(([k, v]) => [k, v - T]),
+        };
+      };
+      const enSesion = {
+        entregas: entregasDe(uid, 'doc-x', desde),
+        conflictos: parejas(engine),
+        marca: await marcaDe(),
+        local: s1.localStore.get('doc-x')?.value,
+        nube: await nubeDe(uid, 'doc-x'),
+      };
+      engine.stop();
+      await engine.start(uid);
+      await settle();
+      const r = {
+        enCola,
+        trasSubir,
+        enSesion,
+        vistos: [...new Set(vistos)],
+        trasReiniciar: parejas(engine),
+        marca: await marcaDe(),
+        local: s1.localStore.get('doc-x')?.value,
+        nube: await nubeDe(uid, 'doc-x'),
+      };
+      engine.stop();
+      return r;
+    };
+
+    // En los dos ordenes, y es de R9-126 (reglas vivas, sin LWW en el
+    // servidor): la entrada vieja sube sobre la copia del otro con el
+    // conflicto recien detectado en pantalla, y tras reiniciar el conflicto ya
+    // no esta. Con el borrador la LWW niega esa subida (T < C).
+    const esperado = (enFila: boolean) => ({
+      enCola: ['doc-x'], // CONTROL
+      trasSubir: {
+        piso: 10_000, // CONTROL: T queda bajo el piso, y la copia del otro no
+        subidas: ['x mio'],
+        entregadas: enFila
+          ? ['added:attach']
+          : ['added:attach', 'removed:echo'],
+      },
+      enSesion: {
+        entregas: ['added:attach', 'removed:echo'],
+        conflictos: [['x mio', 'x suyo']],
+        // HUECO: el `removed` de mi eco llega tras su ack y retira su sello;
+        // la lectura ya no reconoce mi copia y no asienta el doc: la marca
+        // del conflicto (la copia del otro, T + 20 s) sigue hasta reiniciar.
+        marca: enFila
+          ? {conflicted: ['doc-x'], unsettled: [['doc-x', 20_000]]}
+          : {conflicted: [], unsettled: []},
+        local: 'x mio',
+        nube: 'x mio',
+      },
+      vistos: ['x mio|x suyo'],
+      trasReiniciar: [],
+      marca: {conflicted: [], unsettled: []},
+      local: 'x mio',
+      nube: 'x mio',
+    });
+    expect({mock: await caso('mock'), puente: await caso('puente')}).toEqual({
+      mock: esperado(false),
+      puente: esperado(true),
+    });
+  });
+
+  it('R9-240 (S241), fila HUECO (b′) y (d) sobre la forma de R9-190 (mi respaldo BAJO el piso con el conflicto retenido, que el restore ya no produce): con el orden del puente la marca pasa a mi respaldo', async () => {
+    const caso = async (orden: 'mock' | 'd' | 'b' | 'bd') => {
+      const uid = `uid-241-190-${orden}`;
+      const T = Date.now() - HOUR;
+      const L = {value: 'lo mio', updatedAt: T + 60_000};
+      const R = {value: 'lo suyo', updatedAt: T + 65_000};
+      const {engine, localStore} = await conflictFor(uid, T, L, R);
+      const vistos: string[] = [];
+      engine.subscribe(st =>
+        vistos.push(
+          ...st.conflicts.map(
+            c => `${c.localVersion.value}|${c.remoteVersion.value}`,
+          ),
+        ),
+      );
+      const marcaDe = async () => {
+        const m = await persisted(uid);
+        return {
+          conflicted: m.conflicted,
+          unsettled: Object.entries(m.unsettled).map(([k, v]) => [k, v - T]),
+        };
+      };
+      const desde = mockDelivered.length;
+      // Como restauraba `importBackup` antes de la 230: local y cola con el
+      // updatedAt del archivo, bajo el piso.
+      if (orden === 'd' || orden === 'bd') mockSnapshotLine = [];
+      const W0 = {value: 'mi respaldo', updatedAt: T - 2 * DAY};
+      localStore.set('doc-c', W0 as unknown as SyncEntity<TestEntity>);
+      engine.queueWrite('test', 'doc-c', W0);
+      await settle();
+      const trasW0 = {
+        nube: await nubeDe(uid, 'doc-c'),
+        entregadas: entregasDe(uid, 'doc-c', desde),
+      };
+      mockReleaseSnapshots();
+      mockSnapshotLine = null;
+      await settle();
+      // El usuario edita otra vez, y esa subida falla: espera su reintento.
+      if (orden === 'b' || orden === 'bd') mockSnapshotLine = [];
+      const W2 = {value: 'lo mio nuevo', updatedAt: T + 300_000};
+      localStore.set('doc-c', W2 as unknown as SyncEntity<TestEntity>);
+      mockSetShouldFail = true;
+      engine.queueWrite('test', 'doc-c', W2);
+      await settle();
+      mockSetShouldFail = false;
+      const trasW2 = {
+        cola: engine
+          .__getQueueForTests()
+          .filter(q => q.uid === uid)
+          .map(q => [q.id, q.attempts]),
+        entregadas: entregasDe(uid, 'doc-c', desde),
+      };
+      mockReleaseSnapshots();
+      mockSnapshotLine = null;
+      await settle();
+      const entregas = entregasDe(uid, 'doc-c', desde);
+      const antesDeReiniciar = {
+        conflictos: parejas(engine),
+        marca: await marcaDe(),
+      };
+      engine.stop();
+      await engine.start(uid);
+      await settle();
+      const r = {
+        trasW0,
+        trasW2,
+        entregas,
+        antesDeReiniciar,
+        fantasma: [...new Set(vistos.filter(v => v.endsWith('|mi respaldo')))],
+        conflictos: parejas(engine),
+        marca: await marcaDe(),
+        local: localStore.get('doc-c')?.value,
+      };
+      engine.stop();
+      return r;
+    };
+
+    const esperado = (w0EnFila: boolean, w2EnFila: boolean) => {
+      const hueco = w0EnFila || w2EnFila;
+      const sinMarca = {conflicted: [], unsettled: []};
+      const enMiRespaldo = {
+        conflicted: ['doc-c'],
+        unsettled: [['doc-c', -2 * DAY]],
+      };
+      return {
+        // CONTROL: W0 llego a la nube; en el orden del puente, su eco no
+        // habia llegado cuando el servidor la tomo.
+        trasW0: {
+          nube: 'mi respaldo',
+          entregadas: w0EnFila ? [] : ['removed:echo'],
+        },
+        // CONTROL: W2 rechazada, en cola tras un intento; en el orden del
+        // puente, ni su eco ni su reversion habian llegado con el rechazo.
+        trasW2: {
+          cola: [['doc-c', 1]],
+          entregadas: w2EnFila
+            ? ['removed:echo']
+            : ['removed:echo', 'added:echo', 'removed:revert'],
+        },
+        entregas: ['removed:echo', 'added:echo', 'removed:revert'],
+        // En el orden del mock (R9-190): el conflicto de antes sigue en
+        // memoria con «lo suyo», y su marca se fue con mi respaldo.
+        // HUECO: (d) el `removed` del eco de W0 llega tras su ack y retira su
+        // sello; (b′) el eco de W2 llega tras el rechazo y gasta la anotacion
+        // (`rejectedAwaitingRevert`), y la reversion retira. La lectura toma
+        // mi respaldo por una copia del otro.
+        antesDeReiniciar: {
+          conflictos: [['lo mio', hueco ? 'mi respaldo' : 'lo suyo']],
+          marca: hueco ? enMiRespaldo : sinMarca,
+        },
+        fantasma: hueco
+          ? ['lo mio|mi respaldo', 'lo mio nuevo|mi respaldo']
+          : [],
+        conflictos: hueco ? [['lo mio nuevo', 'mi respaldo']] : [],
+        marca: hueco ? enMiRespaldo : sinMarca,
+        local: 'lo mio nuevo',
+      };
+    };
+    expect({
+      mock: await caso('mock'),
+      d: await caso('d'),
+      b: await caso('b'),
+      bd: await caso('bd'),
+    }).toEqual({
+      mock: esperado(false, false),
+      d: esperado(true, false),
+      b: esperado(false, true),
+      bd: esperado(true, true),
     });
   });
 });

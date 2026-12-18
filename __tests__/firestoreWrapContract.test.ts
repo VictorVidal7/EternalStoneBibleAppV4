@@ -65,14 +65,15 @@ const RNFBDocumentChange = jest.requireActual(
 
 /** Un cambio como lo manda el lado nativo: cada valor, `[tipo, valor]`
  *  (8 = string, 7 = double en `utils/typemap`). */
-function nativeChange(id: string) {
+function nativeChange(id: string, hasPendingWrites = false) {
   return {
     type: 'a',
     doc: {
       path: `users/u/test/${id}`,
       data: {value: [8, 'x'], updatedAt: [7, 123]},
       exists: true,
-      metadata: [false, false],
+      // `[fromCache, hasPendingWrites]`, los del DOC.
+      metadata: [false, hasPendingWrites],
     },
     ni: 0,
     oi: -1,
@@ -123,4 +124,47 @@ it('R9-241: dentro de una entrega, change.doc.data() es el mismo objeto en dos l
     data: {value: 'x', updatedAt: 123},
   });
   expect(change.doc.data()).toBe(first);
+});
+
+it('R9-240 (S241): cada cambio trae el `hasPendingWrites` de SU doc, no el del snapshot', () => {
+  const pendiente = new RNFBDocumentChange(
+    {},
+    nativeChange('doc-p', true),
+    null,
+  );
+  const delOtro = new RNFBDocumentChange(
+    {},
+    nativeChange('doc-o', false),
+    null,
+  );
+  // Control: el productor real lo trae por doc.
+  expect(
+    [pendiente, delOtro].map(
+      c =>
+        (c.doc as unknown as {metadata: {hasPendingWrites: boolean}}).metadata
+          .hasPendingWrites,
+    ),
+  ).toEqual([true, false]);
+
+  const fn = getFirestore();
+  let delivered: QuerySnapshot | null = null;
+  fn!()
+    .collection('users/u/test')
+    .onSnapshot({includeMetadataChanges: true}, s => {
+      delivered = s;
+    });
+  // El snapshot dice «hay algo pendiente» por CUALQUIER doc de la vista: con
+  // cientos de docs, tambien cuando llega la copia del otro telefono.
+  mockOnNext!({
+    docChanges: () => [pendiente, delOtro],
+    docs: [],
+    size: 2,
+    metadata: {fromCache: false, hasPendingWrites: true},
+  });
+
+  // Sin el dato, el motor toma por ajeno el eco que llega tarde (R9-240).
+  expect(delivered!.docChanges().map(c => [c.doc.id, c.doc.metadata])).toEqual([
+    ['doc-p', {hasPendingWrites: true}],
+    ['doc-o', {hasPendingWrites: false}],
+  ]);
 });
