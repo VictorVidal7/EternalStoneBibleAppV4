@@ -6274,7 +6274,7 @@ pending.remoteVersion.updatedAt`.
   - **Nota de la sesión 41:** lo que queda (la unión de `rereadOwn`) se midió como `R9-234` (`S41-6`).
   - **✅ ARREGLADO** (`04f27e7`) — marca agregada en la conciliación (sesión 142).
 
-- **`R9-240` (S39, `SyncEngine` / premisa de `noteArrived` — P3) — 🐛 MEDIDO EN NATIVO en la sesión 240: el orden NO es el del mock (abajo). La premisa
+- **`R9-240` (S39, `SyncEngine` / premisa de `noteArrived` — P3) — 🐛 MEDIDO EN NATIVO en la sesión 240: los dos órdenes de abajo SÍ son los del mock (la copia del otro después del ack; el rechazo antes que la reversión), pero entre el rechazo y la reversión llega el eco, y el eco de W1 puede llegar tras el ack de W2 (la nota de la 240). La premisa
   de `24a61bc` («una escritura en vuelo está encima de la vista del SDK, así que ninguna copia del
   otro llega antes de su ack») vale para el ack del SDK, pero el motor anota el ack en la
   continuación del `set`. Si RNFirebase entrega a JS la copia del otro antes que la respuesta del
@@ -6315,9 +6315,11 @@ pending.remoteVersion.updatedAt`.
     (compuerta H2 de `detail/LANZAMIENTO.md`). Leído en la fuente del SDK y medido en el SDK web (20 de 20): primero
     el rechazo. `detail/S230-reglas-lww.md` §1 y §5.
   - **📱→🐛 MEDIDO en la sesión 240** (APK debug contra los emuladores de Firestore y Auth, con el borrador cargado y un
-    proxy que retiene o demora el tráfico; 380 + 420 corridas; nada de producción; `detail/S230-reglas-lww.md` §19).
+    proxy que retiene o demora el tráfico; 290 + 350 corridas; nada de producción; `detail/S230-reglas-lww.md` §19).
     - **(a) La copia del otro llega a JS DESPUÉS de la respuesta del `set`: 0 de 110 al revés** (n = 0, 300 y 1500
-      docs en la vista). La premisa de `24a61bc` se sostiene.
+      docs en la vista). La evidencia son las 50 de A2 en que la copia del otro llegó (siempre después del ack); en
+      A1 y A3 (40) no puede aparecer antes por construcción (mi escritura la tapa en la vista), y en A2 con 1500
+      docs (20) no llegó dentro de la ventana. Con el mecanismo (abajo), la premisa de `24a61bc` se sostiene.
     - **(b) El rechazo llega ANTES que su reversión: 0 de 240 al revés.** El orden de `R9-201` no apareció.
     - **(b') Pero entre los dos llega OTRA entrega: el eco de la escritura rechazada** (B1 con 300 docs en la vista,
       18 de 20; con 1500, 20 de 20; B2 con 1500, 14 de 20; con 0 a 300 docs, 0). Consume `rejectedAwaitingRevert`
@@ -6335,6 +6337,14 @@ pending.remoteVersion.updatedAt`.
       o cuenta (piso 0).
     - Toda entrega tardía de mi payload como `added`/`modified` trae `hasPendingWrites: true` (216 de 216); un
       `removed`, nunca. Dirección para la sesión de sync (hipótesis): no tomar por ajena una entrega pendiente.
+    - **Con ~120 ms de ida y vuelta** (latencia en el proxy; el listener quedó en caché, así que solo vale lo local):
+      el eco después del rechazo, 0 de 40 (B2, 300 y 1500 docs); el eco de W1 después del ack de W2, 0 de 40; después
+      de su propio ack, 0/20 y 6/20. Las tasas de arriba son con el emulador en localhost (40 a 120 ms por respuesta).
+    - **¿Hay productor en el motor de hoy? Sin leer** (paso 0 de la 241): para (d), una subida propia con un reloj
+      que saque de la vista un doc que está en ella (desde la 230 el motor sella por encima de la copia, y desde la
+      234 el restore también); para (b′) con reversión `removed`, una negación que no sea de la LWW sobre un doc sin
+      copia en la vista (la interfaz ya corta `note` y `tags`, `R9-945`). (c) sí: dos ediciones seguidas del mismo
+      doc en la primera sesión de un aparato con muchos docs.
     - **Sin medir:** la red y un teléfono reales (la latencia del proxy dejó el listener en caché; esas fases no
       valen para la copia del otro), D con 0 docs, un build release.
     - **➡️ LANZAMIENTO en la sesión 240 — Decidido por el principal** (la delegación del diseño técnico de sync; la

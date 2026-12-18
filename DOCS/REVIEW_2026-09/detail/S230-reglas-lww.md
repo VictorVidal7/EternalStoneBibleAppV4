@@ -1274,7 +1274,7 @@ veces (el plan; los resultados, antes de cerrar). Sin agentes ni Duet: un solo A
 
 | orden                                                                              | escenario                                                                                                                                        | resultado                                                                                                                                                                                                                              |
 | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| (a) la copia del otro frente a la respuesta del `set`                              | A1 (el otro aterriza antes, la mía retenida), A2 (después, el ack y la copia juntos: retención de bajada), A3 (sin red y vuelve); n 0, 300, 1500 | **0 de 110**: la copia del otro llega a JS después del ack. Es el orden del mock.                                                                                                                                                      |
+| (a) la copia del otro frente a la respuesta del `set`                              | A1 (el otro aterriza antes, la mía retenida), A2 (después, el ack y la copia juntos: retención de bajada), A3 (sin red y vuelve); n 0, 300, 1500 | **0 de 110**: en las 50 de A2 en que llegó, la copia del otro llegó después del ack (A1 y A3 no pueden mostrarla antes: mi escritura la tapa; A2 con 1500, 20, sin llegar en la ventana). Es el orden del mock.                        |
 | (b) el rechazo frente a su reversión                                               | B1 (`modified`), B2 (`removed`: doc ausente, `note` fuera de tope), B3 (sin red, vuelve, la LWW niega); n 0 a 1500                               | **0 de 240**: el rechazo llega primero. Es el orden del mock.                                                                                                                                                                          |
 | (b') **otra entrega entre el rechazo y la reversión**                              | lo mismo                                                                                                                                         | **el ECO de la escritura rechazada llega DESPUÉS del rechazo**: B1 n300 18/20, B1 n1500 20/20, B2 n1500 14/20; B2 n0 a n300, 0/20 cada uno; B1 n0, 0/20. No es el orden del mock (el mock y el SDK web dan eco → rechazo → reversión). |
 | (c) el eco de W1 frente al ack de W2 (subidas en fila, como el motor)              | C; n 0, 50, 100, 300, 1500; con 200 ms antes de W2                                                                                               | **C n1500: 2 de 20 con el eco de W1 DESPUÉS del ack de W2.** n 0 a 300: 0. Con la pausa: 0/20. El eco de W1 después del ack de W1 mismo: n300 15/20 (dos veces), n1500 19/20, con pausa 20/20; n 0 a 100: 0.                           |
@@ -1300,7 +1300,9 @@ tiene en la primera sesión de cada aparato.
 `fromCache: true` a los ~3 s (el canal de escucha no se sostuvo por el proxy; las escrituras sí): B1 n300L, B1 n1500L
 y D n1500L no valen (la copia del otro no entró a la vista). Lo que sí dicen esas fases, porque el eco es local: con
 ~120 ms de ida y vuelta, el eco de W1 después de su ack baja a 0/20 (n300) y 6/20 (n1500), y en B2 el eco no llega
-después del rechazo (0/20 con n300 y n1500). Sin medir: D con n 0 (la v1 no lo tenía), la red real, un teléfono real
+después del rechazo (0/20 con n300 y n1500). **La «inversión» que marca `clasif2` en B1 n300L no es una reversión:**
+es la copia del otro que llegó TARDE (levantada antes de mi `set`, aún en la cola de serialización), entre la llamada
+al `set` y su respuesta, antes del eco. Sin medir: D con n 0 (la v1 no lo tenía), la red real, un teléfono real
 (serializa más lento que el AVD sobre el host), docs de otro tamaño, y un build release. Las cifras son de un debug.
 
 **Lo que esto le hace al motor (LEÍDO, sin medir en el motor; para la sesión de sync):**
@@ -1324,6 +1326,14 @@ después del rechazo (0/20 con n300 y n1500). Sin medir: D con n 0 (la v1 no lo 
    `fromCache`). Una dirección para la sesión de sync (HIPÓTESIS, sin probar): una entrega `added`/`modified` con
    `hasPendingWrites` es la vista local, mía, y no retira ni consume la anotación; eso cubre 1 y 2, no 3. Ojo con lo
    que el merge deja de la nube en esa vista.
+5. **El espejo, al empezar la subida (derivado):** una entrega levantada ANTES de mi `set` puede llegar a JS
+   DESPUÉS de que el motor puso `pushing` (la corrida de B1 n300L de arriba). Un `removed` del otro así llegado pasa
+   por el eco de mi escritura en vuelo y no retira (la rama de `R9-243`).
+6. **¿Hay productor hoy? Sin leer** (paso 0 de la 241): para 3, una subida propia que saque de la vista un doc que
+   está en ella (desde la 230 el motor sella por encima de la copia; desde la 234 el restore también); para 1 con
+   reversión `removed`, una negación que no sea de la LWW sobre un doc sin copia en la vista (la interfaz ya corta
+   `note` y `tags`, `R9-945`). Para 2, sí: dos ediciones seguidas del mismo doc en la primera sesión de un aparato
+   con muchos docs.
 
 **Decidido por el principal** (por la delegación del diseño técnico de sync; sin tocar el motor): `R9-240` queda
 abierto, verificado (ya no «sin verificar»), con ➡️ LANZAMIENTO (la compuerta H2 ya lo listaba); no se numeran

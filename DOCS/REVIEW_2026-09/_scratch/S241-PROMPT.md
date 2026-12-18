@@ -15,8 +15,14 @@ Antes de nada:
   `src/lib/sync/firestore.ts`; CONTINUAR §7.
 - Memoria: `feedback_essb-regression-test-must-fail-first`, `feedback_essb-minimize-firestore-sync`.
 
+## 0. Nombrar el productor (leer, antes de medir)
+- (d): ¿qué subida del motor de hoy saca de la vista un doc que está en ella (un reloj por debajo del piso)? Desde la
+  230 el motor sella por encima de la copia, y desde la 234 el restore también. (b′) con reversión `removed`: ¿qué
+  negación que no sea de la LWW cae sobre un doc sin copia en la vista (la interfaz ya corta `note` y `tags`)? (c) sí
+  tiene productor (dos ediciones seguidas del mismo doc con la vista grande). Lo que no tenga productor, se anota y
+  no se arregla.
 ## 1. Medir el daño en el motor (jest, antes de diseñar)
-- Con el mock, en el ORDEN MEDIDO: (b′) eco de la escritura rechazada → rechazo → eco tardío → reversión `removed`
+- Con el mock, en el ORDEN MEDIDO: (b′) el rechazo → el eco tardío de la escritura rechazada → la reversión `removed`
   (la prueba de `R9-190`/`R9-243` con ese orden); (c) el eco de W1 después del ack de W2 (con y sin conflicto); (d)
   con las reglas vivas, el `removed` de mi eco bajo el piso después de su ack. Cada sonda con su control.
 - Numerar solo lo que dé pérdida o «lo mío contra lo mío» medido (la regla de `detail/VISTOS-SIN-NUMERO.md`).

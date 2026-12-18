@@ -1,0 +1,5 @@
+tsc=0
+lint=0
+fmt=0
+jest=0
+rules=0

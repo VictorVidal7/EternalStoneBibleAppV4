@@ -667,8 +667,11 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     escritura rechazada llega ENTRE los dos (hasta 20 de 20) y consume la anotación de `R9-243`; (c) el eco de W1
     después del ack de W2, 2 de 20 con 1500 docs; (d) con las reglas vivas, el `removed` de mi eco bajo el piso
     después de su ack, 17 de 20. El mecanismo: RNFirebase serializa cada snapshot entero en un hilo por listener y
-    la respuesta del `set` lo adelanta. `R9-240` sigue abierto, ahora verificado, ➡️ LANZAMIENTO; `R9-243` lleva
-    nota; nada numerado hasta medir el daño en el motor. **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0».
+    la respuesta del `set` lo adelanta. Las tasas son con el emulador en localhost; con ~120 ms de ida y vuelta
+    (latencia en el proxy, solo lo local vale) (b′) y (c) dieron 0 de 40 cada uno. ¿Productor en el motor de hoy
+    para (d) y para (b′) con reversión `removed`? Sin leer: paso 0 de la 241. `R9-240` sigue abierto, ahora
+    verificado, ➡️ LANZAMIENTO; `R9-243` lleva nota; nada numerado hasta medir el daño en el motor. `validate` por
+    partes: verde (808 suites, 10 109; sin cambios en `src/`); reglas 436 de 436. **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0».
     **Sigue:** la 241 (`_scratch/S241-PROMPT.md`): la sesión de sync de `R9-240` con Fable (lunes 21 desde las 6 PM,
     o antes con el OK de Victor).
 
@@ -1140,6 +1143,12 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **La 240: por el principal** (la delegación del diseño técnico de sync; Victor no decidió nada en la 240).
+  Detalle: `detail/S230-reglas-lww.md` §19.
+  1. `R9-240` pasa de «sin verificar» a abierto, con ➡️ LANZAMIENTO (la compuerta H2 ya lo listaba).
+  2. No se numera nada nuevo hasta medir el daño en el motor (b′, c y d son lectura del motor sobre un orden medido).
+  3. `R9-243` y `R9-182` no se cierran por medición; `R9-243` lleva la nota de la 240 y no se reabre.
 
 - **Decidido por Victor en la 239** (en el chat de la 239, 2026-12-17; AskUserQuestion). Detalle: `detail/S230-reglas-lww.md` §18.
   1. **La auditoría de producción, paso 1 (el conteo): «Sí, con la CLI»** (su sesión de `firebase-tools`).
@@ -2625,8 +2634,11 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
   - **El OK de merge y push** de `fix/s240-r9-240` (solo docs y `_scratch/S240/`; nada de `src/`).
   - **Cuándo la 241** (la sesión de sync de `R9-240`, con Fable de principal): el lunes 21 desde las 6 PM (el cupo de
     Fable), o antes con su OK. No es urgente para la app de hoy: (b′) solo muerde con las reglas nuevas, que no se
-    publican sin esa sesión (H2); (c) y (d) son P3 con las reglas vivas y la vista grande (primera sesión de cada
-    aparato).
+    publican sin esa sesión (H2); (c) es P3 con las reglas vivas y la vista grande (primera sesión de cada
+    aparato); (d), sin productor confirmado en el motor de hoy.
+  - **El peor caso (LEÍDO, sin medir en el motor):** un reloj mío retirado de más, y entonces un respaldo propio pasa
+    por «del otro»: un conflicto «lo mío contra lo mío», o con keepTheirs, el respaldo se pierde (el daño de
+    `R9-216`). Eso mide primero la 241.
 
 - **De la 239** (ver `detail/S230-reglas-lww.md` §18).
   - ~~**La auditoría de producción, conteo y barrido**~~ Victor: sí, con `cli`, tope 20 % de la cuota (§7). 0 hallazgos.
