@@ -1,0 +1,149 @@
+#!/usr/bin/env node
+/*
+ * S240 / R9-240 — clasifica las corridas de la sonda a partir de logcat (`adb logcat -d -s ReactNativeJS`).
+ * Uso: node clasificar.cjs.txt <logcat.txt>
+ *
+ * Por corrida (id), los eventos en el ORDEN DE JS (`s`). Lo que cuenta como inversión, por escenario:
+ *  A*  (la copia del otro frente a la respuesta del `set`): un cambio con tag 'O' ANTES del ack/rechazo de W1.
+ *      Válida si el otro confirmó (`otherCommitted`) antes de la respuesta del `set`.
+ *  B1, B3 (rechazo y reversión `modified`): un cambio con tag 'O' DESPUÉS del `set` y ANTES del rechazo.
+ *  B2  (rechazo y reversión `removed`): un `removed` del doc ANTES del rechazo.
+ *  C*  (el eco de W1 frente al ack de W2): un cambio con tag 'W1' DESPUÉS del ack de W2.
+ *  X*  controles (inversión fabricada): TIENEN que salir con inversión; si no, el clasificador no ve.
+ * Además, por corrida, el patrón compacto de lo que llegó (para leer a mano).
+ */
+const fs = require('fs');
+const file = process.argv[2];
+const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+const ev = [];
+for (const ln of lines) {
+  const i = ln.indexOf('[S240] ');
+  if (i < 0) continue;
+  let j = ln.slice(i + 7).trim();
+  if (j.startsWith("'") || j.startsWith('"')) j = j.slice(1, -1);
+  try {
+    ev.push(JSON.parse(j));
+  } catch {
+    // logcat puede cortar una línea larga; se cuenta
+    ev.push({k: 'unparsed'});
+  }
+}
+ev.sort((a, b) => (a.s || 0) - (b.s || 0));
+// quitar duplicados (logcat a veces repite)
+const bySeq = new Map();
+for (const e of ev) if (e.s != null) bySeq.set(e.s, e);
+const E = [...bySeq.values()].sort((a, b) => a.s - b.s);
+
+const meta = E.filter(e => ['bundle', 'auth', 'ABORT', 'centinelaOk', 'ERROR', 'fin', 'seeded', 'snapErr', 'runErr'].includes(e.k));
+const runs = new Map();
+let cur = null;
+for (const e of E) {
+  if (e.k === 'run') {
+    cur = {scen: e.scen, id: e.id, ev: []};
+    runs.set(e.id, cur);
+    continue;
+  }
+  if (e.k === 'cleanup') {
+    cur = null;
+    continue;
+  }
+  if (cur) cur.ev.push(e);
+}
+
+function pattern(r) {
+  const out = [];
+  for (const e of r.ev) {
+    if (e.k === 'set') out.push(`set${e.tag}`);
+    else if (e.k === 'ack' || e.k === 'rej') out.push(`${e.k}${e.tag}`);
+    else if (e.k === 'otherCommitted') out.push('otro');
+    else if (e.k === 'netOn') out.push('red');
+    else if (e.k === 'snap') {
+      for (const c of e.ch || []) if (c.id === r.id) out.push(`${{added: 'a', modified: 'M', removed: 'r'}[c.ty]}:${c.tag ?? '-'}${c.pend ? '*' : ''}`);
+      if (!(e.ch || []).some(c => c.id === r.id)) out.push(`m${e.pend ? '*' : ''}`);
+    }
+  }
+  return out.join(' ');
+}
+
+function classify(r) {
+  const s = r.scen;
+  const changes = [];
+  for (const e of r.ev) if (e.k === 'snap') for (const c of e.ch || []) if (c.id === r.id) changes.push({...c, s: e.s, t: e.t});
+  const sets = r.ev.filter(e => e.k === 'set');
+  const answers = r.ev.filter(e => e.k === 'ack' || e.k === 'rej');
+  const other = r.ev.find(e => e.k === 'otherCommitted');
+  const res = {valid: true, inv: false, note: ''};
+  const base = (s.replace(/^X/, '').match(/^(A\d|B\d|Cgap|C|D)/) || [''])[0];
+  if (base.startsWith('A')) {
+    const a = answers.find(x => x.tag === 'W1');
+    if (!a || !other) return {valid: false, inv: false, note: 'sin respuesta o sin otro'};
+    if (other.s > a.s) res.valid = false, (res.note = 'el otro confirmó después de la respuesta');
+    res.inv = changes.some(c => c.tag === 'O' && c.s < a.s);
+    res.answer = a.k;
+  } else if (base === 'B1' || base === 'B3') {
+    const st = sets[0];
+    const a = answers[0];
+    if (!st || !a) return {valid: false, inv: false, note: 'sin set o sin respuesta'};
+    if (a.k !== 'rej') res.valid = false, (res.note = 'no hubo rechazo');
+    res.inv = changes.some(c => c.tag === 'O' && c.s > st.s && c.s < a.s);
+    res.revertAfter = changes.some(c => c.tag === 'O' && c.s > a.s);
+    // la otra entrega: el eco (pendiente) de la escritura rechazada llega DESPUÉS del rechazo
+    res.echoAfterRej = changes.some(c => c.tag === 'W' && c.pend && c.s > a.s);
+    res.answer = a.k;
+  } else if (base === 'B2') {
+    const a = answers[0];
+    if (!a) return {valid: false, inv: false, note: 'sin respuesta'};
+    if (a.k !== 'rej') res.valid = false, (res.note = 'no hubo rechazo');
+    res.inv = changes.some(c => c.ty === 'removed' && c.s < a.s);
+    res.revertAfter = changes.some(c => c.ty === 'removed' && c.s > a.s);
+    res.echoAfterRej = changes.some(c => c.tag === 'W' && c.pend && c.ty !== 'removed' && c.s > a.s);
+    res.answer = a.k;
+  } else if (base === 'D') {
+    const a = answers[0];
+    if (!a || a.k !== 'ack') return {valid: false, inv: false, note: 'sin ack'};
+    const rem = changes.find(c => c.ty === 'removed' && c.s > sets[0].s);
+    if (!rem) return {valid: false, inv: false, note: 'sin removed'};
+    res.inv = rem.s > a.s; // el `removed` de mi propio eco llega DESPUÉS de su ack (ya sin nada en vuelo)
+    res.removedPend = !!rem.pend;
+  } else if (base.startsWith('C')) {
+    const a1 = answers.find(x => x.tag === 'W1');
+    const a2 = answers.find(x => x.tag === 'W2');
+    if (!a1 || !a2 || a1.k !== 'ack' || a2.k !== 'ack') return {valid: false, inv: false, note: 'sin los dos acks'};
+    res.inv = changes.some(c => c.tag === 'W1' && c.s > a2.s);
+    res.echoW1AfterAckW1 = changes.some(c => c.tag === 'W1' && c.pend && c.s > a1.s);
+    res.anyW1AfterAckW1 = changes.some(c => c.tag === 'W1' && c.s > a1.s);
+  }
+  return res;
+}
+
+const table = new Map();
+const examples = new Map();
+for (const r of runs.values()) {
+  const c = classify(r);
+  const k = r.scen;
+  if (!table.has(k)) table.set(k, {runs: 0, valid: 0, inv: 0, notes: new Map(), extra: {}});
+  const row = table.get(k);
+  row.runs += 1;
+  if (c.valid) row.valid += 1;
+  if (c.valid && c.inv) row.inv += 1;
+  if (c.note) row.notes.set(c.note, (row.notes.get(c.note) || 0) + 1);
+  for (const x of ['revertAfter', 'echoAfterRej', 'echoW1AfterAckW1', 'anyW1AfterAckW1', 'removedPend']) if (c[x]) row.extra[x] = (row.extra[x] || 0) + 1;
+  const p = pattern(r);
+  if (!examples.has(k)) examples.set(k, new Map());
+  examples.get(k).set(p, (examples.get(k).get(p) || 0) + 1);
+}
+
+console.log('== meta');
+for (const m of meta) console.log(JSON.stringify(m));
+console.log(`== eventos: ${E.length} (sin parsear: ${ev.filter(e => e.k === 'unparsed').length})`);
+console.log('== por escenario: corridas / válidas / con inversión (entre las válidas) / extra');
+for (const [k, row] of table) {
+  console.log(
+    `${k.padEnd(8)} ${String(row.runs).padStart(3)} ${String(row.valid).padStart(3)} ${String(row.inv).padStart(3)}  ${JSON.stringify(row.extra)} ${[...row.notes].map(([n, c]) => `${n}×${c}`).join('; ')}`,
+  );
+}
+console.log('== patrones (orden de JS; m = evento sin cambio de este doc; * = hasPendingWrites)');
+for (const [k, m] of examples) {
+  console.log(`-- ${k}`);
+  for (const [p, n] of [...m].sort((a, b) => b[1] - a[1])) console.log(`  ${String(n).padStart(3)}×  ${p}`);
+}

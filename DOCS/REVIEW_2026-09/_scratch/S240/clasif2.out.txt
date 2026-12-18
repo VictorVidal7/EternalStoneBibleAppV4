@@ -1,0 +1,114 @@
+== meta
+{"s":1,"t":1227991.456,"k":"bundle","v":"s240-sonda-v2"}
+{"s":2,"t":1229818.058,"k":"auth","alg":"none","iss":"https://securetoken.google.com/demo-s240","provider":"anonymous"}
+{"s":4,"t":1230692.54,"k":"centinelaOk"}
+{"s":328,"t":1295625.851,"k":"seeded","total":50,"seen":50}
+{"s":650,"t":1362309.385,"k":"seeded","total":100,"seen":100}
+{"s":971,"t":1429243.849,"k":"seeded","total":300,"seen":300}
+{"s":1927,"t":1724959.593,"k":"seeded","total":1500,"seen":1500}
+{"s":2801,"t":2324804.138,"k":"fin","snaps":1171}
+== eventos: 2801 (sin parsear: 0)
+== por escenario: corridas / válidas / con inversión (entre las válidas) / extra
+B2n0      20  20   0  {"revertAfter":20} 
+Cn0       20  20   0  {} 
+B2n50     20  20   0  {"revertAfter":20} 
+Cn50      20  20   0  {} 
+B2n100    20  20   0  {"revertAfter":20} 
+Cn100     20  20   0  {} 
+B2n300    20  20   0  {"revertAfter":20} 
+Cn300     20  20   0  {"echoW1AfterAckW1":15,"anyW1AfterAckW1":15} 
+Dn300     20  20  17  {} 
+Cn300L    20  20   0  {} 
+B2n300L   20  20   0  {"revertAfter":20} 
+B1n300L   20  20   1  {"revertAfter":8} 
+Cgapn1500  20  20   0  {"echoW1AfterAckW1":20,"anyW1AfterAckW1":20} 
+A2n1500T  10  10   0  {} 
+Cn1500L   20  20   0  {"echoW1AfterAckW1":6,"anyW1AfterAckW1":6} 
+B2n1500L  20  20   0  {"revertAfter":20} 
+B1n1500L  20  20   0  {} 
+Dn1500L   20   0   0  {} sin removed×20
+== patrones (orden de JS; m = evento sin cambio de este doc; * = hasPendingWrites)
+-- B2n0
+   20×  setW a:W* rejW r:W
+-- Cn0
+   20×  setW1 a:W1* ackW1 setW2 m M:W2* ackW2 m
+-- B2n50
+   20×  setW a:W* rejW r:W
+-- Cn50
+   19×  setW1 a:W1* ackW1 setW2 m M:W2* ackW2 m
+    1×  setW1 a:W1* ackW1 setW2 M:W2* ackW2 m
+-- B2n100
+   20×  setW a:W* rejW r:W
+-- Cn100
+   15×  setW1 a:W1* ackW1 setW2 m M:W2* ackW2 m
+    3×  setW1 a:W1* ackW1 setW2 m ackW2 M:W2* m
+    2×  setW1 a:W1* ackW1 setW2 M:W2* ackW2 m
+-- B2n300
+   20×  setW a:W* rejW r:W
+-- Cn300
+   15×  setW1 ackW1 setW2 a:W1* ackW2 M:W2* m
+    2×  setW1 a:W1* ackW1 setW2 ackW2 M:W2* m
+    2×  setW1 a:W1* ackW1 setW2 M:W2* ackW2 m
+    1×  setW1 a:W1* ackW1 setW2 ackW2 m M:W2* m
+-- Dn300
+   17×  a:P otro setWb ackWb r:P
+    3×  a:P otro setWb r:P ackWb
+-- Cn300L
+   12×  setW1 a:W1* ackW1 setW2 M:W2* ackW2
+    3×  setW1 a:W1* ackW1 setW2 M:W2* ackW2 m*
+    3×  setW1 a:W1* ackW1 setW2 M:W2* ackW2 m* m*
+    1×  setW1 m* a:W1* ackW1 setW2 M:W2* ackW2
+    1×  setW1 a:W1* ackW1 setW2 M:W2* m* ackW2
+-- B2n300L
+   13×  setW a:W* rejW r:W
+    2×  setW a:W* m* rejW r:W
+    2×  setW a:W* rejW r:W m* m*
+    1×  setW a:W* rejW r:W m*
+    1×  setW m* a:W* rejW r:W m*
+    1×  setW m* a:W* rejW r:W
+-- B1n300L
+    4×  m a:O m otro setW M:W* rejW M:O
+    3×  m a:O otro setW m M:W* rejW M:O
+    2×  m m otro setW a:W* rejW r:W
+    2×  m m m otro setW a:W* rejW r:W m m m
+    1×  m* m* otro setW a:W* rejW r:W m*
+    1×  m* otro setW a:W* rejW r:W
+    1×  m m otro setW a:W* rejW r:W m
+    1×  m otro setW a:W* rejW m* r:W
+    1×  m otro setW a:W* rejW r:W m
+    1×  m otro setW a:W* rejW r:W
+    1×  m m m m m otro setW a:W* rejW r:W
+    1×  m m m otro setW a:W* rejW r:W
+    1×  m m m otro setW a:O m M:W* m* rejW M:O
+-- Cgapn1500
+   16×  setW1 ackW1 a:W1* setW2 ackW2 m* M:W2* m* m
+    3×  setW1 ackW1 a:W1* m* setW2 ackW2 M:W2* m* m
+    1×  setW1 ackW1 a:W1* setW2 ackW2 M:W2* m
+-- A2n1500T
+    5×  setW1 a:W1* otro ackW1 m* m M:O m
+    4×  setW1 m a:W1* otro ackW1 m* m M:O
+    1×  setW1 m otro a:W1* ackW1 m* m M:O
+-- Cn1500L
+    7×  setW1 a:W1* ackW1 setW2 M:W2* ackW2
+    5×  setW1 a:W1* ackW1 setW2 ackW2 M:W2*
+    3×  setW1 ackW1 setW2 a:W1* ackW2 M:W2*
+    1×  setW1 a:W1* ackW1 setW2 M:W2* ackW2 m*
+    1×  setW1 ackW1 setW2 a:W1* M:W2* ackW2
+    1×  setW1 a:W1* ackW1 setW2 m* ackW2 m* M:W2*
+    1×  setW1 ackW1 setW2 a:W1* m* ackW2 M:W2*
+    1×  setW1 m* ackW1 setW2 a:W1* ackW2 M:W2*
+-- B2n1500L
+   16×  setW a:W* rejW r:W
+    4×  setW m* a:W* rejW r:W
+-- B1n1500L
+   12×  otro setW a:W* rejW r:W
+    4×  m* otro setW a:W* rejW r:W
+    2×  otro setW a:W* rejW r:W m*
+    1×  otro setW a:W* rejW m* r:W
+    1×  otro setW m* a:W* rejW r:W
+-- Dn1500L
+   12×  otro setWb ackWb
+    4×  m* otro setWb ackWb
+    2×  otro setWb ackWb m*
+    1×  otro setWb ackWb m
+    1×  m otro setWb ackWb

@@ -1,0 +1,14 @@
+// S240 — chequeo desde el host: Auth del emulador da token sin firmar; el borrador niega un reloj viejo.
+const P='eternal-stone-bible-app-5ad27';
+const D=`http://127.0.0.1:8792/v1/projects/${P}/databases/(default)/documents`;
+(async()=>{
+  const r=await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnSecureToken:true})});
+  const j=await r.json(); const tok=j.idToken; const uid=j.localId;
+  console.log('auth', r.status, JSON.parse(Buffer.from(tok.split('.')[0],'base64url')).alg, uid);
+  const f=(c,t)=>({fields:{updatedAt:{integerValue:String(c)},tag:{stringValue:t},text:{stringValue:'x'}}});
+  const put=async(c,t,auth)=>{const x=await fetch(`${D}/users/${uid}/notes/h1`,{method:'PATCH',headers:{Authorization:'Bearer '+auth,'Content-Type':'application/json'},body:JSON.stringify(f(c,t))});return x.status;};
+  console.log('owner O 500', await put(500,'O','owner'));
+  console.log('user W 100 (viejo, se espera 403)', await put(100,'W',tok));
+  console.log('user W 600 (nuevo, se espera 200)', await put(600,'W',tok));
+  await fetch(`${D}/users/${uid}/notes/h1`,{method:'DELETE',headers:{Authorization:'Bearer owner'}});
+})();

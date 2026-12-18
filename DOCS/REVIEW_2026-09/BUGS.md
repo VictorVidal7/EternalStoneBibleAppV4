@@ -6274,7 +6274,7 @@ pending.remoteVersion.updatedAt`.
   - **Nota de la sesión 41:** lo que queda (la unión de `rereadOwn`) se midió como `R9-234` (`S41-6`).
   - **✅ ARREGLADO** (`04f27e7`) — marca agregada en la conciliación (sesión 142).
 
-- **`R9-240` (S39, `SyncEngine` / premisa de `noteArrived` — P3) — ❓ SIN MEDIR EN NATIVO: la premisa
+- **`R9-240` (S39, `SyncEngine` / premisa de `noteArrived` — P3) — 🐛 MEDIDO EN NATIVO en la sesión 240: el orden NO es el del mock (abajo). La premisa
   de `24a61bc` («una escritura en vuelo está encima de la vista del SDK, así que ninguna copia del
   otro llega antes de su ack») vale para el ack del SDK, pero el motor anota el ack en la
   continuación del `set`. Si RNFirebase entrega a JS la copia del otro antes que la respuesta del
@@ -6314,6 +6314,34 @@ pending.remoteVersion.updatedAt`.
     de `npm run test:rules`: con las reglas nuevas el orden rechazo / take-back se puede provocar por primera vez
     (compuerta H2 de `detail/LANZAMIENTO.md`). Leído en la fuente del SDK y medido en el SDK web (20 de 20): primero
     el rechazo. `detail/S230-reglas-lww.md` §1 y §5.
+  - **📱→🐛 MEDIDO en la sesión 240** (APK debug contra los emuladores de Firestore y Auth, con el borrador cargado y un
+    proxy que retiene o demora el tráfico; 380 + 420 corridas; nada de producción; `detail/S230-reglas-lww.md` §19).
+    - **(a) La copia del otro llega a JS DESPUÉS de la respuesta del `set`: 0 de 110 al revés** (n = 0, 300 y 1500
+      docs en la vista). La premisa de `24a61bc` se sostiene.
+    - **(b) El rechazo llega ANTES que su reversión: 0 de 240 al revés.** El orden de `R9-201` no apareció.
+    - **(b') Pero entre los dos llega OTRA entrega: el eco de la escritura rechazada** (B1 con 300 docs en la vista,
+      18 de 20; con 1500, 20 de 20; B2 con 1500, 14 de 20; con 0 a 300 docs, 0). Consume `rejectedAwaitingRevert`
+      (`noteArrived` lo borra con la primera entrega), y una reversión `removed` que llega después retira mis relojes
+      como antes de la 42: la premisa de `R9-243` es falsa en nativo con la vista grande. Leído, sin medir en el motor.
+    - **(c) El eco de W1 llega DESPUÉS del ack de W2: 2 de 20 con 1500 docs en la vista** (0 con 0 a 300; 0 con 200 ms
+      entre las dos). Es la nota de la sesión 40: con `recentAcked` de un solo reloj, ese eco pasa por ajeno y retira
+      el reloj de W2. El eco de W1 después de su PROPIO ack es lo común desde 300 docs (15 a 20 de 20).
+    - **(d) Con las reglas VIVAS, el `removed` del eco de mi escritura bajo el piso (un respaldo propio, `R9-190`) llega
+      después de su ack: 17 de 20** (300 docs). Cae en la misma rama de `retireOwn` que (b'). Derivado.
+    - **El mecanismo** (leído en RNFirebase 26.2.0): la respuesta del `set` va directo a JS; cada snapshot se
+      serializa ENTERO (todos los docs de la vista) en un ejecutor de un hilo por listener antes de emitirse. Los
+      snapshots guardan su orden, pero una respuesta adelanta a snapshots levantados antes; cuánto, según el tamaño
+      de la vista (~0,2 ms por doc en el AVD). La vista es la colección entera en el primer enganche de cada aparato
+      o cuenta (piso 0).
+    - Toda entrega tardía de mi payload como `added`/`modified` trae `hasPendingWrites: true` (216 de 216); un
+      `removed`, nunca. Dirección para la sesión de sync (hipótesis): no tomar por ajena una entrega pendiente.
+    - **Sin medir:** la red y un teléfono reales (la latencia del proxy dejó el listener en caché; esas fases no
+      valen para la copia del otro), D con 0 docs, un build release.
+    - **➡️ LANZAMIENTO en la sesión 240 — Decidido por el principal** (la delegación del diseño técnico de sync; la
+      compuerta H2 de `detail/LANZAMIENTO.md` ya lo listaba): sigue abierto, ahora verificado; se arregla en una
+      sesión de sync con Fable y revisor (el lunes 21 desde las 6 PM, o antes con el OK de Victor), que primero mide
+      en el motor (jest) el daño de (b'), (c) y (d) con el orden medido, y numera lo que dé pérdida. `R9-243` y
+      `R9-182` no se cierran por medición.
 
 - **`R9-241` (S40, pruebas / contrato de `firestore.ts` — P3) — 🐛 el veredicto de la llegada
   (`ownArrived`, `R9-220`/`R9-222`) depende de que `change.doc.data()` devuelva el MISMO objeto en el
@@ -6437,6 +6465,10 @@ pending.remoteVersion.updatedAt`.
     - **¿Un `removed` del otro con mi escritura en vuelo? No, por lectura:** la vista lleva mi
       payload completo encima; una escritura del otro con un campo de una versión más nueva sale
       como `modified`. El puente, sin medir (`R9-240`).
+  - **Nota de la sesión 240 (medido en nativo, `R9-240`):** el rechazo sí llega antes que la reversión (0 de 240 al
+    revés), pero con 300 docs o más en la vista el ECO de la escritura rechazada llega ENTRE los dos y consume la
+    anotación: una reversión `removed` posterior retira, como antes de la 42. La premisa «entre el rechazo y su
+    reversión no llega otra entrega del doc» es falsa en nativo. Sigue en `R9-240`; esta entrada no se reabre.
   - **✅ ARREGLADO** (`fc93ef6`) — marca agregada en la conciliación (sesión 142).
 
 - **`R9-244` (S41, pruebas / `R9-160` — P3) — 🐛 la prueba «el eco de una edición propia durante el

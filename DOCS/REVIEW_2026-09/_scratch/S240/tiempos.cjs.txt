@@ -1,0 +1,8 @@
+// S240 — tiempos: del set al eco (local, pend) en JS, del set a su respuesta; por escenario (mediana, máx).
+const fs=require('fs');const E=[];for(const ln of fs.readFileSync(process.argv[2],'utf8').split(/\r?\n/)){const i=ln.indexOf('[S240] ');if(i<0)continue;try{E.push(JSON.parse(ln.slice(i+7)))}catch{}}
+const m=new Map();for(const e of E)m.set(e.s,e);const A=[...m.values()].sort((a,b)=>a.s-b.s);
+let run=null;const R=[];for(const e of A){if(e.k==='run'){run={scen:e.scen,id:e.id,ev:[]};R.push(run);continue}if(e.k==='cleanup'){run=null;continue}if(run)run.ev.push(e)}
+const st=a=>{a=a.filter(x=>x!=null).sort((x,y)=>x-y);return a.length?`med ${a[a.length>>1].toFixed(0)} máx ${a[a.length-1].toFixed(0)} (n ${a.length})`:'-'};
+const out=new Map();
+for(const r of R){const sets=r.ev.filter(e=>e.k==='set');for(const s of sets){const ans=r.ev.find(e=>(e.k==='ack'||e.k==='rej')&&e.tag===s.tag&&e.s>s.s);let echo=null;for(const e of r.ev)if(e.k==='snap'&&e.s>s.s)for(const c of e.ch||[])if(c.id===r.id&&c.tag===s.tag&&c.pend&&echo==null)echo=e.t;const k=r.scen+'/'+s.tag;if(!out.has(k))out.set(k,{echo:[],ans:[]});out.get(k).echo.push(echo!=null?echo-s.t:null);out.get(k).ans.push(ans?ans.t-s.t:null)}}
+for(const[k,v]of out)console.log(k.padEnd(12),'eco:',st(v.echo).padEnd(26),'respuesta:',st(v.ans));

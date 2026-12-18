@@ -119,6 +119,17 @@ con Write (`protocol=https`, `host=github.com` y una línea vacía); `bash _scra
 
 ## Emulador
 
+**Un orden del SDK nativo contra los emuladores (desde la 240; `R9-240`).** `_scratch/S240/`: `infra.cjs.txt` (el
+jar de Firestore en 8792 con un archivo de reglas bajo el project id REAL de la app, un proxy 8793 con `/hold`,
+`/lat` y `/rules` en 8794), el emulador de Auth (`node node_modules/firebase-tools/lib/bin/firebase.js
+emulators:start --only auth --project demo-s240` desde una carpeta con un `firebase.json` que solo declara `auth`),
+y la sonda (`sonda.js.txt`) copiada a la raíz como entrada de Metro (`package.json` "main"; Metro no ve `DOCS/`) SOLO
+mientras se mide: reemplaza la app, conecta los emuladores antes de todo y aborta si el token no es `alg: none` o si
+un centinela sembrado por REST no llega. AVD en `-read-only` (cambiar el APK ahí se descarta; `pm clear` antes de
+cada corrida). `clasificar.cjs.txt` (con controles que tienen que salir marcados) y `tiempos.cjs.txt` sobre logcat.
+Al terminar: `git checkout package.json`, borrar `s240-sonda.js`, apagar todo; `git status` limpio. La latencia del
+proxy no sirve para la escucha (queda en caché).
+
 APK debug en un AVD, nunca el teléfono de Victor; no más de 2 emuladores. Ayudas: `_scratch/S141-ui.sh.txt` (`dump`,
 `tap`, `seq`, `leer`, `frio`, `burst`, `link`). Coordenadas físicas (1280×2856) sacadas de `uiautomator dump`, no a
 ojo; rutas con `eternalbible://`; el estado real se lee del disco (`leer`); un toast, con `burst` antes del toque.

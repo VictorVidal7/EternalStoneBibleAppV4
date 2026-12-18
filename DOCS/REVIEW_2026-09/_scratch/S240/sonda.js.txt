@@ -1,0 +1,362 @@
+/*
+ * S240 / R9-240 — SONDA TEMPORAL. Se copia a la raíz como `s240-sonda.js` y `package.json` "main" apunta a ella
+ * SOLO mientras se mide (Metro no ve DOCS/). Nunca se commitea fuera de `_scratch`; al terminar, `git checkout
+ * package.json` y borrar `s240-sonda.js`.
+ *
+ * Qué hace: reemplaza la app entera (no arranca el motor, ni RevenueCat, ni nada que toque producción); conecta
+ * Firestore al proxy local (10.0.2.2:8793 -> emulador 8792) y Auth al emulador de Auth (9099) ANTES de cualquier
+ * otra llamada, verifica las dos cosas (token sin firmar del emulador; un centinela sembrado por REST SOLO en el
+ * emulador llega al listener) y si no, ABORTA sin escribir nada. Después corre los escenarios y deja cada evento
+ * en logcat (`[S240] {...}`, una línea JSON, con número de orden `s` y `performance.now()`).
+ *
+ * El listener es el del motor: `where('updatedAt','>=',piso)`, `{includeMetadataChanges: true}`, `docChanges()`
+ * sin opciones. La subida es la del motor: `set(payload entero, {merge: true})` dentro de un `async pushOne` que
+ * se espera con `await` (SyncEngine.ts pushOne y su llamada en flush).
+ */
+import React, {useEffect, useState} from 'react';
+import {ScrollView, Text} from 'react-native';
+import {registerRootComponent} from 'expo';
+
+const fsm = require('@react-native-firebase/firestore');
+const am = require('@react-native-firebase/auth');
+
+const VERSION = 's240-sonda-v2';
+const HOST = '10.0.2.2';
+const FS_PORT = 8792;
+const PROXY_PORT = 8793;
+const CTL_PORT = 8794;
+const AUTH_PORT = 9099;
+const PROJECT = 'eternal-stone-bible-app-5ad27';
+const RUNS = 20;
+const CTL_RUNS = 5;
+let TRAIL_MS = 1200;
+
+let seq = 0;
+const L = o => {
+  seq += 1;
+  console.log('[S240] ' + JSON.stringify({s: seq, t: Math.round(performance.now() * 1000) / 1000, ...o}));
+};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+const DOCS_BASE = `http://${HOST}:${FS_PORT}/v1/projects/${PROJECT}/databases/(default)/documents`;
+function toFields(o) {
+  const f = {};
+  for (const [k, v] of Object.entries(o)) {
+    if (typeof v === 'number') f[k] = {integerValue: String(v)};
+    else if (v === null) f[k] = {nullValue: null};
+    else if (typeof v === 'boolean') f[k] = {booleanValue: v};
+    else f[k] = {stringValue: String(v)};
+  }
+  return f;
+}
+async function rest(method, path, body) {
+  const r = await fetch(`${DOCS_BASE}/${path}`, {
+    method,
+    headers: {Authorization: 'Bearer owner', 'Content-Type': 'application/json'},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!r.ok) throw new Error(`REST ${method} ${r.status} ${(await r.text()).slice(0, 200)}`);
+  return r;
+}
+const restPut = (path, data) => rest('PATCH', path, {fields: toFields(data)});
+const restDel = path => rest('DELETE', path);
+async function restCommit(names) {
+  // names: [{path, data}] — siembra en lote (hasta 500 por commit)
+  for (let i = 0; i < names.length; i += 400) {
+    const writes = names.slice(i, i + 400).map(({path, data}) => ({
+      update: {name: `projects/${PROJECT}/databases/(default)/documents/${path}`, fields: toFields(data)},
+    }));
+    const r = await fetch(`${DOCS_BASE}:commit`, {
+      method: 'POST',
+      headers: {Authorization: 'Bearer owner', 'Content-Type': 'application/json'},
+      body: JSON.stringify({writes}),
+    });
+    if (!r.ok) throw new Error(`commit ${r.status} ${(await r.text()).slice(0, 200)}`);
+  }
+}
+async function ctl(q) {
+  const r = await fetch(`http://${HOST}:${CTL_PORT}/${q}`);
+  if (!r.ok) throw new Error('ctl ' + q + ' ' + r.status);
+  L({k: 'ctl', q});
+}
+async function hold(dir, ms) {
+  const r = await fetch(`http://${HOST}:${CTL_PORT}/hold?dir=${dir}&ms=${ms}`);
+  if (!r.ok) throw new Error('hold ' + r.status);
+}
+
+function b64urlJson(part) {
+  let s = part.replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  return JSON.parse(atob(s));
+}
+
+async function main(say) {
+  L({k: 'bundle', v: VERSION});
+  // 1) Conectar ANTES de cualquier otra llamada.
+  const db = fsm.getFirestore();
+  fsm.connectFirestoreEmulator(db, HOST, PROXY_PORT);
+  const auth = am.getAuth();
+  am.connectAuthEmulator(auth, `http://${HOST}:${AUTH_PORT}`);
+  await sleep(1500);
+
+  // 2) Auth: el token del emulador va sin firmar (alg none). Si no, abortar.
+  const cred = await am.signInAnonymously(auth);
+  const uid = cred.user.uid;
+  const tok = await cred.user.getIdToken();
+  const hdr = b64urlJson(tok.split('.')[0]);
+  const pay = b64urlJson(tok.split('.')[1]);
+  L({k: 'auth', alg: hdr.alg, iss: pay.iss, provider: pay.firebase && pay.firebase.sign_in_provider});
+  if (hdr.alg !== 'none') {
+    L({k: 'ABORT', why: 'auth no es el emulador'});
+    say('ABORT: auth no es el emulador');
+    return;
+  }
+
+  // 3) El listener del motor, y el centinela sembrado SOLO en el emulador.
+  const BASE = Date.now();
+  const FLOOR = BASE - 10000000;
+  const collPath = `users/${uid}/notes`;
+  const coll = fsm.collection(db, collPath);
+  const q = fsm.query(coll, fsm.where('updatedAt', '>=', FLOOR));
+  let watchPrefix = '___';
+  let seen = new Map(); // id -> {tag, pend}
+  let snapCount = 0;
+  fsm.onSnapshot(
+    q,
+    {includeMetadataChanges: true},
+    snap => {
+      snapCount += 1;
+      const changes = snap.docChanges();
+      const mine = [];
+      for (const c of changes) {
+        const d = c.doc.data() || {};
+        const id = c.doc.id;
+        seen.set(id, {tag: d.tag, pend: c.doc.metadata.hasPendingWrites, type: c.type});
+        if (id.startsWith(watchPrefix) || id === 'centinela') {
+          mine.push({ty: c.type, id, tag: d.tag, clock: d.updatedAt, pend: c.doc.metadata.hasPendingWrites});
+        }
+      }
+      if (mine.length || watchPrefix !== '___') {
+        L({
+          k: 'snap',
+          n: snap.size,
+          nch: changes.length,
+          cache: snap.metadata.fromCache,
+          pend: snap.metadata.hasPendingWrites,
+          ch: mine,
+        });
+      }
+    },
+    err => L({k: 'snapErr', code: err && err.code, msg: String(err && err.message).slice(0, 200)}),
+  );
+  await restPut(`${collPath}/centinela`, {updatedAt: BASE, tag: 'centinela', text: 'x'});
+  for (let i = 0; i < 60 && !(seen.get('centinela') && seen.get('centinela').tag === 'centinela'); i++) await sleep(250);
+  if (!seen.get('centinela')) {
+    L({k: 'ABORT', why: 'el centinela no llegó: el SDK no habla con el emulador'});
+    say('ABORT: centinela');
+    return;
+  }
+  L({k: 'centinelaOk'});
+  await restDel(`${collPath}/centinela`);
+  await sleep(500);
+
+  // 4) La subida del motor.
+  async function pushOne(ref, data) {
+    await fsm.setDoc(ref, data, {merge: true});
+  }
+  async function push(id, data, delayLog = 0) {
+    const ref = fsm.doc(coll, id);
+    L({k: 'set', id, tag: data.tag, clock: data.updatedAt});
+    try {
+      await pushOne(ref, data);
+      if (delayLog) await sleep(delayLog); // SOLO en los controles: una inversión fabricada
+      L({k: 'ack', id, tag: data.tag});
+      return 'ack';
+    } catch (e) {
+      if (delayLog) await sleep(delayLog);
+      L({k: 'rej', id, tag: data.tag, code: e && e.code});
+      return 'rej';
+    }
+  }
+  const payload = (clock, tag, extra = {}) => ({updatedAt: clock, tag, text: 'texto ' + tag, verseId: 'JHN.3.16', ...extra});
+  async function waitSeen(id, tag, pend = false) {
+    for (let i = 0; i < 40; i++) {
+      const s = seen.get(id);
+      if (s && s.tag === tag && s.pend === pend) return true;
+      await sleep(100);
+    }
+    return false;
+  }
+
+  let clockStep = 0;
+  const nextBase = () => BASE + ++clockStep * 1000;
+
+  async function run(scen, r, body) {
+    const id = `${scen}-${r}`;
+    watchPrefix = id;
+    const c = nextBase();
+    L({k: 'run', scen, id});
+    try {
+      await body(id, c);
+    } catch (e) {
+      L({k: 'runErr', id, msg: String(e && e.message).slice(0, 200)});
+    }
+    await sleep(TRAIL_MS);
+    L({k: 'cleanup', id});
+    watchPrefix = '___';
+    try {
+      await restDel(`${collPath}/${id}`);
+    } catch {}
+    await sleep(250);
+  }
+
+  const SCEN = {
+    // (a) el otro aterriza ANTES que la mía, con la mía retenida en el proxy (en vuelo)
+    A1: async (id, c) => {
+      await hold('up', 700);
+      const p = push(id, payload(c + 500, 'W1'));
+      await sleep(150);
+      await restPut(`${collPath}/${id}`, payload(c + 100, 'O'));
+      L({k: 'otherCommitted', id});
+      await p;
+    },
+    // (a) la mía ya aplicada en el servidor, el otro aterriza DESPUÉS, y el ack y la copia del otro llegan juntos
+    A2: async (id, c, delayLog = 0) => {
+      await hold('down', 900);
+      const p = push(id, payload(c + 100, 'W1'), delayLog);
+      await sleep(300);
+      await restPut(`${collPath}/${id}`, payload(c + 500, 'O'));
+      L({k: 'otherCommitted', id});
+      await p;
+    },
+    // (a) sin red: la mía en la cola del SDK, el otro escribe (más viejo), vuelve la red
+    A3: async (id, c) => {
+      await fsm.disableNetwork(db);
+      const p = push(id, payload(c + 500, 'W1'));
+      await sleep(100);
+      await restPut(`${collPath}/${id}`, payload(c + 100, 'O'));
+      L({k: 'otherCommitted', id});
+      await sleep(200);
+      await fsm.enableNetwork(db);
+      L({k: 'netOn', id});
+      await p;
+    },
+    // (b) rechazo LWW con el doc en la vista: la reversión es `modified`
+    B1: async (id, c, delayLog = 0) => {
+      await restPut(`${collPath}/${id}`, payload(c + 500, 'O'));
+      await waitSeen(id, 'O');
+      L({k: 'otherCommitted', id});
+      await push(id, payload(c + 100, 'W'), delayLog);
+    },
+    // (b) rechazo con el doc ausente (fuera de tope): la reversión es `removed`
+    B2: async (id, c) => {
+      await push(id, payload(c + 100, 'W', {note: 'n'.repeat(200001)}));
+    },
+    // (b) sin red: la mía en la cola, el otro escribe más nuevo, vuelve la red, la LWW niega
+    B3: async (id, c) => {
+      await fsm.disableNetwork(db);
+      const p = push(id, payload(c + 100, 'W'));
+      await sleep(100);
+      await restPut(`${collPath}/${id}`, payload(c + 500, 'O'));
+      L({k: 'otherCommitted', id});
+      await sleep(200);
+      await fsm.enableNetwork(db);
+      L({k: 'netOn', id});
+      await p;
+    },
+    // (c) el eco de W1 frente al ack de W2 (subidas en fila, como el motor)
+    C: async (id, c) => {
+      await push(id, payload(c + 100, 'W1'));
+      await push(id, payload(c + 200, 'W2'));
+    },
+    // (c) con una pausa entre el ack de W1 y W2 (una re-edición real)
+    Cgap: async (id, c) => {
+      await push(id, payload(c + 100, 'W1'));
+      await sleep(200);
+      await push(id, payload(c + 200, 'W2'));
+    },
+    // (d) CON LAS REGLAS VIVAS: mi escritura con un reloj BAJO EL PISO sobre un doc en la vista (un respaldo
+    // propio, R9-190): su eco local es un `removed` (pendiente). ¿Llega antes o después de su ack?
+    D: async (id, c) => {
+      await restPut(`${collPath}/${id}`, payload(c + 500, 'P'));
+      await waitSeen(id, 'P');
+      L({k: 'otherCommitted', id});
+      await push(id, payload(FLOOR - 1000 - (c % 1000), 'Wb'));
+    },
+  };
+
+  async function phase(name, fn, n, scenKey = name) {
+    say(`fase ${name}`);
+    L({k: 'phase', name});
+    for (let r = 0; r < n; r++) await run(name, r, (id, c) => fn(id, c));
+  }
+  async function seedTo(total) {
+    const have = [...seen.keys()].filter(k => k.startsWith('seed-')).length;
+    const list = [];
+    for (let i = have; i < total; i++) {
+      list.push({path: `${collPath}/seed-${i}`, data: payload(BASE - 1000 - i, 'seed', {text: 'semilla '.repeat(120)})});
+    }
+    say(`sembrando ${list.length}`);
+    await restCommit(list);
+    for (let i = 0; i < 200 && [...seen.keys()].filter(k => k.startsWith('seed-')).length < total; i++) await sleep(250);
+    L({k: 'seeded', total, seen: [...seen.keys()].filter(k => k.startsWith('seed-')).length});
+    await sleep(1500);
+  }
+
+  // v2: umbral de tamaño de la vista, latencia simulada, el `removed` propio bajo el piso, C con pausa.
+  await phase('B2n0', SCEN.B2, RUNS);
+  await phase('Cn0', SCEN.C, RUNS);
+  await seedTo(50);
+  await phase('B2n50', SCEN.B2, RUNS);
+  await phase('Cn50', SCEN.C, RUNS);
+  await seedTo(100);
+  await phase('B2n100', SCEN.B2, RUNS);
+  await phase('Cn100', SCEN.C, RUNS);
+  await seedTo(300);
+  await phase('B2n300', SCEN.B2, RUNS);
+  await phase('Cn300', SCEN.C, RUNS);
+  await ctl('rules?which=live');
+  await phase('Dn300', SCEN.D, RUNS);
+  await ctl('rules?which=draft');
+  await ctl('lat?ms=60');
+  await phase('Cn300L', SCEN.C, RUNS);
+  await phase('B2n300L', SCEN.B2, RUNS);
+  await phase('B1n300L', SCEN.B1, RUNS);
+  await ctl('lat?ms=0');
+  await seedTo(1500);
+  TRAIL_MS = 3000;
+  await phase('Cgapn1500', SCEN.Cgap, RUNS);
+  await phase('A2n1500T', SCEN.A2, 10);
+  await ctl('lat?ms=60');
+  await phase('Cn1500L', SCEN.C, RUNS);
+  await phase('B2n1500L', SCEN.B2, RUNS);
+  await phase('B1n1500L', SCEN.B1, RUNS);
+  await ctl('rules?which=live');
+  await phase('Dn1500L', SCEN.D, RUNS);
+  await ctl('rules?which=draft');
+  await ctl('lat?ms=0');
+  L({k: 'fin', snaps: snapCount});
+  say('FIN');
+}
+
+function Sonda() {
+  const [lines, setLines] = useState([VERSION]);
+  useEffect(() => {
+    const say = s => setLines(l => [...l.slice(-30), s]);
+    main(say).catch(e => {
+      L({k: 'ERROR', msg: String(e && e.message).slice(0, 300)});
+      say('ERROR ' + (e && e.message));
+    });
+  }, []);
+  return (
+    <ScrollView style={{marginTop: 60, padding: 16}}>
+      {lines.map((l, i) => (
+        <Text key={i} style={{fontSize: 16}}>
+          {l}
+        </Text>
+      ))}
+    </ScrollView>
+  );
+}
+
+registerRootComponent(Sonda);

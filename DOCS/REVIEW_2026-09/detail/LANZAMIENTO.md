@@ -68,7 +68,10 @@ lista.
   corrida con el sí de Victor (`scripts/auditoria-firestore.cjs`; auditoría del 2026-12-17: 0, 87 docs; `detail/S230-reglas-lww.md`
   §18). **Se repite** (~90 lecturas, `RECETAS.md`) antes de cortar el build piso y el día de publicar las reglas: un
   cero de hoy no cierra `R9-946`, `R9-947` ni `R9-952`.
-- El orden rechazo / take-back en Android (`R9-240`).
+- El orden rechazo / take-back en Android (`R9-240`). **Medido en la 240** (`detail/S230-reglas-lww.md` §19): el
+  rechazo llega primero, pero con la vista grande el eco de la escritura rechazada llega entre los dos y una
+  reversión `removed` retira; y el eco de W1 puede llegar tras el ack de W2. Se arregla en una sesión de sync (Fable
+  y revisor) ANTES de publicar las reglas.
 - El canario de `size()` al publicar (revA: unidades UTF-16 en el emulador; en producción, sin medir).
 - ~~El tope de `note` y de `tags` en la interfaz (`R9-945`)~~: hecho en la 232 (`1b112999`).
 - ~~Los arreglos del motor de `R9-936` y `R9-938` a `R9-944`~~. Sesión 233: todos, con su verificación de cierre

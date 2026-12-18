@@ -1,0 +1,7 @@
+// S240 — ¿las entregas de MI payload que llegan después de su respuesta traen hasPendingWrites? (por tipo)
+const fs=require('fs');const E=[];for(const f of process.argv.slice(2))for(const ln of fs.readFileSync(f,'utf8').split(/\r?\n/)){const i=ln.indexOf('[S240] ');if(i<0)continue;try{const e=JSON.parse(ln.slice(i+7));e.f=f;E.push(e)}catch{}}
+const out={};for(const f of process.argv.slice(2)){const m=new Map();for(const e of E.filter(x=>x.f===f))m.set(e.s,e);const A=[...m.values()].sort((a,b)=>a.s-b.s);let run=null;
+for(const e of A){if(e.k==='run'){run={scen:e.scen,id:e.id,ans:{}};continue}if(e.k==='cleanup'){run=null;continue}if(!run)continue;
+if(e.k==='ack'||e.k==='rej')run.ans[e.tag]=e.s;
+if(e.k==='snap')for(const c of e.ch||[]){if(c.id!==run.id)continue;const own=['W','W1','W2','Wb'].includes(c.tag);if(!own)continue;if(run.ans[c.tag]==null)continue;const k=`${c.ty}/pend=${c.pend}`;out[k]=(out[k]||0)+1}}}
+console.log('entregas de mi payload DESPUÉS de su respuesta, por tipo y hasPendingWrites:',out);

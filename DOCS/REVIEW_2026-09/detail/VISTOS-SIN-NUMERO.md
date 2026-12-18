@@ -506,3 +506,10 @@ Nada de la app (la sesión no tocó `src/`). Del lado de las herramientas, en `d
 en Windows se cae al salir con `process.exit()` después de un `fetch` (0xC0000409, con el resultado ya impreso;
 el script de la auditoría sale con `process.exitCode`). Y un hecho de las reglas: `join('')` convierte números,
 `null` y booleanos de `tags` sin negar (medido en el emulador; la app solo escribe strings).
+
+## De la sesión 240
+
+Nada de la app sin número: lo medido va en `R9-240` (`detail/S230-reglas-lww.md` §19). De las herramientas: el
+`Pixel_9_Pro_Prueba` traía un RELEASE vc74 (no depurable), no el debug; un proxy TCP que demora cada trozo 60 ms deja
+el canal de escucha de Firestore en `fromCache: true` a los ~3 s (las escrituras siguen); y `firebase
+emulators:start --only auth --project demo-*` da tokens que el emulador de Firestore acepta bajo OTRO project id.

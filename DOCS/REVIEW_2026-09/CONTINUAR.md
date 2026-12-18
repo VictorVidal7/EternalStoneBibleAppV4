@@ -658,6 +658,19 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     publicar. Duet D31 preparado (`_scratch/S239-duet/D31/`), sin cargar (el asesor: no hace falta ahora). `validate` por partes: verde (808 suites, 10 109; sin cambios en `src/`); reglas 436 de 436 (268 + 168).
     **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0». **Sigue:** la 240 (`_scratch/S240-PROMPT.md`): `R9-240` en nativo (el orden rechazo / take-back y
     ack / copia del otro, con un debug contra el emulador de Firestore), compuerta H2.
+53. **La 240: `R9-240` medido en nativo** (`fix/s240-r9-240`, sobre `main` `3cf822a3`; solo docs y `_scratch/S240/`;
+    nada de `src/`; detalle en `detail/S230-reglas-lww.md` §19; 2026-12-17): principal Opus 5.5 `high`, asesor
+    Fable dos veces; sin agentes ni Duet (un AVD, en serie). Una sonda que reemplaza la app en el APK debug, contra
+    los emuladores de Firestore (el borrador bajo el id real) y de Auth, con un proxy que retiene el tráfico; nada de
+    producción. **El orden NO es el del mock:** (a) la copia del otro después del ack, 0 de 110 al revés; (b) el
+    rechazo antes que la reversión, 0 de 240 al revés; pero (b′) con 300 docs o más en la vista el eco de la
+    escritura rechazada llega ENTRE los dos (hasta 20 de 20) y consume la anotación de `R9-243`; (c) el eco de W1
+    después del ack de W2, 2 de 20 con 1500 docs; (d) con las reglas vivas, el `removed` de mi eco bajo el piso
+    después de su ack, 17 de 20. El mecanismo: RNFirebase serializa cada snapshot entero en un hilo por listener y
+    la respuesta del `set` lo adelanta. `R9-240` sigue abierto, ahora verificado, ➡️ LANZAMIENTO; `R9-243` lleva
+    nota; nada numerado hasta medir el daño en el motor. **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0».
+    **Sigue:** la 241 (`_scratch/S241-PROMPT.md`): la sesión de sync de `R9-240` con Fable (lunes 21 desde las 6 PM,
+    o antes con el OK de Victor).
 
 Lo de abajo es el registro de antes.
 
@@ -2607,6 +2620,13 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **De la 240** (ver `detail/S230-reglas-lww.md` §19).
+  - **El OK de merge y push** de `fix/s240-r9-240` (solo docs y `_scratch/S240/`; nada de `src/`).
+  - **Cuándo la 241** (la sesión de sync de `R9-240`, con Fable de principal): el lunes 21 desde las 6 PM (el cupo de
+    Fable), o antes con su OK. No es urgente para la app de hoy: (b′) solo muerde con las reglas nuevas, que no se
+    publican sin esa sesión (H2); (c) y (d) son P3 con las reglas vivas y la vista grande (primera sesión de cada
+    aparato).
 
 - **De la 239** (ver `detail/S230-reglas-lww.md` §18).
   - ~~**La auditoría de producción, conteo y barrido**~~ Victor: sí, con `cli`, tope 20 % de la cuota (§7). 0 hallazgos.

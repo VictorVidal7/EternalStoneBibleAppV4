@@ -591,7 +591,8 @@ Detalle: `detail/S222-decision.md`. Las entradas `📱 EN VIVO en la sesión 222
   beto: ver si el restore silencioso le pasa la ofrenda (condición (a) `anonHadExtras`, `offeringService.ts:858`).
   Medir también si «Restaurar» devuelve la compra a ana (sin medir en `R9-679`, `R9-857` (b) y `R9-858`).
 - `R9-284`, `R9-633`, `R9-177` y `R9-240`: sus recetas, en las secciones de abajo (el respaldo con todo lo que
-  retiene; el panel trabado: `uiautomator dump` y ráfaga; el hilo nativo único; el orden ack/copia ajena).
+  retiene; el panel trabado: `uiautomator dump` y ráfaga; el hilo nativo único; el orden ack/copia ajena). `R9-240`:
+  medido en la 240 (`detail/S230-reglas-lww.md` §19); lo que queda, en «De la sesión 240».
 - **Lector (`R9-930` a `R9-932`, Duet):** tocar dos resultados de búsqueda seguidos mientras carga un capítulo: queda
   en el segundo; quitar `?verse` apaga el Foco de llegada; desde el estudio de palabras a un versículo del capítulo
   abierto sale el chip de la palabra original. El scroll real y el pulso no se miden en jest.
@@ -1290,3 +1291,11 @@ de `R9-958` con dos motores.
 
 Nada: la sesión hizo la auditoría de producción (`detail/S230-reglas-lww.md` §18; 0 hallazgos), que no es de
 aparato.
+
+## De la sesión 240 (para el aparato)
+
+`R9-240` se midió en el AVD contra los emuladores (`detail/S230-reglas-lww.md` §19; el montaje, en `RECETAS.md`).
+Queda, sin bloquear el arreglo: la misma sonda con la red y un teléfono REALES (la latencia simulada en el proxy dejó
+el listener en caché), el caso D (el `removed` de mi eco bajo el piso) con 0 docs en la vista, y la tasa en un build
+release. Después del arreglo de la sesión de sync, la sonda no alcanza (no usa el motor): si el arreglo depende del
+orden, medir el motor mismo en el AVD con una vista grande.

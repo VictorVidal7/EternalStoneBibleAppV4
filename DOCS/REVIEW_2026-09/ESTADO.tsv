@@ -238,7 +238,7 @@ R9-236	P3	SyncEngine / guardas	arreglado	f83a7f8	su entrada: «✅ Cerrado en la
 R9-237	P3	SyncEngine / conflictos	arreglado	d57807b	su entrada: «✅ Cerrado en la sesión 40 (`d57807b`)»
 R9-238	P3	SyncEngine / conflictos	arreglado	bfd0a57	su entrada: «✅ Cerrado en la sesión 40 (`bfd0a57`)»
 R9-239	P3	SyncEngine / conflictos	arreglado	04f27e7	su entrada: «✅ Cerrado en la sesión 40 (`04f27e7`)»
-R9-240	P3	SyncEngine / premisa de noteArrived	sin-verificar		pide emulador: la cabecera dice «SIN MEDIR EN NATIVO» (el orden entre la copia ajena y la respuesta del `set` en RNFirebase); conocido por Victor, no se toca
+R9-240	P3	SyncEngine / premisa de noteArrived	abierto		su entrada: «MEDIDO EN NATIVO en la sesión 240: el orden NO es el del mock»: (a) y (b) como el mock; el eco tardío entre el rechazo y la reversión (b′), el eco de W1 tras el ack de W2 (c) y el `removed` propio tras su ack (d); ➡️ LANZAMIENTO (sesión de sync con Fable); detail/S230-reglas-lww.md §19
 R9-241	P3	pruebas / contrato de firestore.ts	arreglado	7ae98763	marca de su entrada: «✅ ARREGLADO en la sesión 190 (`7ae98763`, rama `fix/s190-ola1`): `__tests__/firestoreWrapContract.test.ts`, con el `firestore.ts` real y la clase real»
 R9-242	P3	SyncEngine / cola	arreglado	7c8c0fa	su entrada: «✅ Cerrado en la sesión 42 (`7c8c0fa`)»
 R9-243	P3	SyncEngine / conflictos	arreglado	fc93ef6	su entrada: «✅ Cerrado en la sesión 42 (`fc93ef6`)»

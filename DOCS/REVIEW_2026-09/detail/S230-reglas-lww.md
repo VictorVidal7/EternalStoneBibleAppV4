@@ -1241,3 +1241,92 @@ borrador cambia o si una auditoría trae `tags:sinMedir` o tipos raros. El barri
   `R9-952`: quedan ➡️ LANZAMIENTO con «auditoría del 2026-12-17: 0», y la auditoría se REPITE (~90 lecturas)
   antes de cortar el build piso y el día de publicar las reglas (`detail/LANZAMIENTO.md`). Si entonces sale algo,
   se decide ahí: reparar el doc o la opción B (`R9-946`), en la app o en la nube (`R9-947`).
+
+## 19. Sesión 240: `R9-240` medido en nativo (el orden NO es el del mock)
+
+Fecha: 2026-12-17. Rama `fix/s240-r9-240` desde `main` (`3cf822a3`). **Nada de `src/` cambió; nada se arregló** (el
+prompt: si el orden no es el del mock, es sync, con Fable y con revisor). Principal Opus 5.5 `high`; asesor Fable dos
+veces (el plan; los resultados, antes de cerrar). Sin agentes ni Duet: un solo AVD, corridas en serie (el asesor).
+
+**El montaje (todo local; producción no se tocó).** Scripts en `_scratch/S240/` (`git add -f`):
+
+- `infra.cjs.txt`: el jar del emulador de Firestore (127.0.0.1:8792) con `firestore.rules.draft` cargado bajo el
+  project id REAL de la app (el que trae el APK; solo en el emulador), un proxy TCP 8793 → 8792 por el que pasa el SDK
+  del AVD, y un control HTTP (8794): `/hold?dir=up|down&ms=N` retiene los bytes de un sentido; `/lat?ms=N` demora cada
+  trozo; `/rules?which=live|draft` cambia las reglas. El emulador de Auth (firebase-tools, `--project demo-s240`):
+  sus tokens sin firmar los acepta el de Firestore bajo el id real (`hostcheck.cjs.txt`: un reloj viejo da 403, uno
+  nuevo 200).
+- `sonda.js.txt` (v2; la v1, `sonda-v1.js.txt`): REEMPLAZA la app (se copió a la raíz como `s240-sonda.js` y
+  `package.json` "main" apuntó a ella SOLO durante la medición; los dos, deshechos: `git status` limpio). Conecta
+  Firestore y Auth a los emuladores antes de cualquier otra llamada y aborta sin escribir si el token no es del
+  emulador (`alg: none`) o si un centinela sembrado por REST SOLO en el emulador no llega al listener. Listener del
+  motor (`where('updatedAt','>=',piso)`, `{includeMetadataChanges: true}`, `docChanges()` sin opciones) y subida del
+  motor (`set(payload entero, {merge: true})` dentro de un `async pushOne` esperado con `await`). Cada evento a logcat
+  con número de orden de JS y `performance.now()`. El otro escritor: REST con `Bearer owner`, directo al emulador.
+- `clasificar.cjs.txt` y `tiempos.cjs.txt`; resultados en `clasif1.out.txt`, `clasif2.out.txt`, `tiempos1.out.txt`,
+  `tiempos2.out.txt`; los registros, `medicion1.metro.txt` y `medicion2.logcat.txt`.
+- AVD `Pixel_9_Pro_Prueba` en `-read-only` (traía un release vc74, no depurable: en esa instancia se cambió por el
+  `app-debug.apk` del 16-dic, vc74, posterior a todo cambio nativo; se descarta al apagar). Sin build nativo.
+- **El clasificador ve una inversión:** los controles (la respuesta registrada 400 ms tarde, a propósito) salen
+  marcados 10 de 10 (`XA2`, `XB1`).
+
+**Lo medido** (válidas / con el orden al revés; `n` = docs en la vista del listener, ~1 KB cada uno):
+
+| orden                                                                              | escenario                                                                                                                                        | resultado                                                                                                                                                                                                                              |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| (a) la copia del otro frente a la respuesta del `set`                              | A1 (el otro aterriza antes, la mía retenida), A2 (después, el ack y la copia juntos: retención de bajada), A3 (sin red y vuelve); n 0, 300, 1500 | **0 de 110**: la copia del otro llega a JS después del ack. Es el orden del mock.                                                                                                                                                      |
+| (b) el rechazo frente a su reversión                                               | B1 (`modified`), B2 (`removed`: doc ausente, `note` fuera de tope), B3 (sin red, vuelve, la LWW niega); n 0 a 1500                               | **0 de 240**: el rechazo llega primero. Es el orden del mock.                                                                                                                                                                          |
+| (b') **otra entrega entre el rechazo y la reversión**                              | lo mismo                                                                                                                                         | **el ECO de la escritura rechazada llega DESPUÉS del rechazo**: B1 n300 18/20, B1 n1500 20/20, B2 n1500 14/20; B2 n0 a n300, 0/20 cada uno; B1 n0, 0/20. No es el orden del mock (el mock y el SDK web dan eco → rechazo → reversión). |
+| (c) el eco de W1 frente al ack de W2 (subidas en fila, como el motor)              | C; n 0, 50, 100, 300, 1500; con 200 ms antes de W2                                                                                               | **C n1500: 2 de 20 con el eco de W1 DESPUÉS del ack de W2.** n 0 a 300: 0. Con la pausa: 0/20. El eco de W1 después del ack de W1 mismo: n300 15/20 (dos veces), n1500 19/20, con pausa 20/20; n 0 a 100: 0.                           |
+| (d) con las REGLAS VIVAS: mi escritura bajo el piso (un respaldo propio, `R9-190`) | D n300                                                                                                                                           | **el `removed` de mi propio eco llega DESPUÉS del ack en 17 de 20.**                                                                                                                                                                   |
+
+**El mecanismo (leído en RNFirebase 26.2.0, y es lo que explica los números).** La respuesta del `set` va directo
+de `addOnCompleteListener` (hilo principal) a `promise.resolve`. Cada snapshot de colección, en cambio, se serializa
+ENTERO (todos los docs de la vista, `snapshotToWritableMap`) en un ejecutor de UN hilo por listener
+(`TaskExecutorService`, `newSingleThreadExecutor`) antes de emitirse. Así, los snapshots guardan su orden entre ellos,
+pero una respuesta puede adelantar a snapshots que el SDK levantó ANTES. El eco local tarda en llegar a JS según el
+tamaño de la vista (mediana en este AVD: ~16 ms con 0 docs, ~35 con 100, ~66 a 90 con 300, ~300 con 1500, máx 637):
+con el emulador en localhost la respuesta tarda 40 a 120 ms. En JS no hay nada asíncrono en medio (el `emit` del
+listener es síncrono) y en el motor, entre el `await` del `set` y `noteOwnAcked` / `rejectedAwaitingRevert`, solo hay
+microtareas (leído: `flush`, `pushOne`).
+
+**¿Cuándo hay tantos docs en la vista?** El piso es el cursor menos 5 min (`CURSOR_SAFETY_MARGIN_MS`), y sin cursor
+es 0 (`loadCursor`): en el PRIMER enganche de una colección (aparato nuevo, reinstalación, cuenta nueva o el primer
+inicio de sesión) la vista es la colección ENTERA, toda esa sesión; después, lo cambiado desde el cursor, más lo que
+la sesión escribe. Una persona con cientos de notas, favoritos, subrayados o tarjetas (o miles de `reviewEvents`) lo
+tiene en la primera sesión de cada aparato.
+
+**Lo que no vale o no se midió.** La latencia simulada en el proxy (`/lat`, 60 ms por sentido) dejó el listener en
+`fromCache: true` a los ~3 s (el canal de escucha no se sostuvo por el proxy; las escrituras sí): B1 n300L, B1 n1500L
+y D n1500L no valen (la copia del otro no entró a la vista). Lo que sí dicen esas fases, porque el eco es local: con
+~120 ms de ida y vuelta, el eco de W1 después de su ack baja a 0/20 (n300) y 6/20 (n1500), y en B2 el eco no llega
+después del rechazo (0/20 con n300 y n1500). Sin medir: D con n 0 (la v1 no lo tenía), la red real, un teléfono real
+(serializa más lento que el AVD sobre el host), docs de otro tamaño, y un build release. Las cifras son de un debug.
+
+**Lo que esto le hace al motor (LEÍDO, sin medir en el motor; para la sesión de sync):**
+
+1. **(b') `rejectedAwaitingRevert` lo consume el eco tardío.** `noteArrived` borra la anotación con la PRIMERA entrega
+   que llega; esa entrega es ahora el eco (trae el reloj rechazado: pasa por la reversión, y es mía, así que eso está
+   bien). La reversión de verdad llega después sin anotación: si es un `removed` (B2: el doc no estaba en la nube, o
+   su copia está bajo el piso) y `pushing` ya es `null`, cae en `retireOwn` y retira mis relojes, como antes de la
+   42: el caso de `R9-190` que cerró `R9-243` vuelve en nativo con la vista grande. La premisa escrita en `R9-243`
+   («entre el rechazo y su reversión no llega otra entrega del doc») es falsa en nativo. Con la reversión `modified`
+   (B1), la que llega es la copia del otro y retirar es lo correcto. Solo con reglas que nieguen (H2).
+   `droppedAwaitingRevert` (`R9-182`) no lo sufre: ignora el eco de su propio payload (leído).
+2. **(c) El eco de W1 después del ack de W2.** `recentAcked` (y `ownStamps` en conflicto) guardan solo el último ack
+   (`R9-237`, `R9-239`): el eco de W1 no es «mío» por ningún lado y `noteArrived` lo toma por ajeno y retira el reloj
+   de W2 (la nota de la sesión 40, ahora medida). Pasa también con las reglas vivas.
+3. **(d) El `removed` de mi propio eco después de su ack** (con las reglas vivas, un respaldo propio bajo el piso): la
+   misma rama de `retireOwn` que en 1 (sin anotación, `pushing` en `null`). Derivado; es la prueba de `R9-190`.
+4. **Las entregas tardías de mi payload como `added` o `modified` traen `hasPendingWrites: true`: 216 de 216**
+   en las dos corridas (`pendientes.cjs.txt`). Un `removed` NUNCA lo trae (192 de 192: las reversiones de B2, y el
+   eco de D trae además la copia de antes, no la mía). El envoltorio de `firestore.ts` no pasa el dato (solo
+   `fromCache`). Una dirección para la sesión de sync (HIPÓTESIS, sin probar): una entrega `added`/`modified` con
+   `hasPendingWrites` es la vista local, mía, y no retira ni consume la anotación; eso cubre 1 y 2, no 3. Ojo con lo
+   que el merge deja de la nube en esa vista.
+
+**Decidido por el principal** (por la delegación del diseño técnico de sync; sin tocar el motor): `R9-240` queda
+abierto, verificado (ya no «sin verificar»), con ➡️ LANZAMIENTO (la compuerta H2 ya lo listaba); no se numeran
+hallazgos nuevos hasta medir el daño en el motor (las tres ramas de arriba son lectura). `R9-243` y `R9-182` NO se
+cierran por medición; `R9-243` lleva una nota. El orden de `R9-201` (la reversión antes del rechazo) no apareció en
+240 corridas.

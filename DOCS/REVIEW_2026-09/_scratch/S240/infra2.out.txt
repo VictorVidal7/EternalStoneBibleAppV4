@@ -1,0 +1,570 @@
+[infra +0.576s] java: WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::allocateMemory has been called by io.netty.util.internal.PlatformDependent0$2 (file:/C:/Users/victo/.cache/firebase/emulators/cloud-firestore-emulator-v1.22.0.jar)
+WARNING: Please consider reporting 
+[infra +1.800s] java: Dec 17, 2026 10:29:53 PM com.google.cloud.datastore.emulator.firestore.websocket.WebSocketServer start
+INFO: Started WebSocket server on ws://127.0.0.1:50098
+[infra +2.169s] java: Dec 17, 2026 10:29:53 PM io.gapi.emulators.netty.HttpVersionRoutingHandler channelRead
+INFO: Detected non-HTTP/2 connection.
+[infra +2.185s] emulador arriba en 8792
+[infra +2.191s] java: Dec 17, 2026 10:29:53 PM io.gapi.emulators.netty.HttpVersionRoutingHandler channelRead
+INFO: Detected non-HTTP/2 connection.
+[infra +2.412s] java: Dec 17, 2026 10:29:54 PM io.gapi.emulators.netty.HttpVersionRoutingHandler channelRead
+INFO: Detected HTTP/2 connection.
+[infra +3.269s] firestore.rules.draft cargado bajo eternal-stone-bible-app-5ad27 (sha del archivo: e3ca04e91e47)
+[infra +3.288s] proxy en 8793 -> 8792
+[infra +3.289s] control en 8794
+[infra +4.898s] proxy: conexión nueva del aparato
+[infra +4.902s] java: Dec 17, 2026 10:29:56 PM io.gapi.emulators.netty.HttpVersionRoutingHandler channelRead
+INFO: Detected HTTP/2 connection.
+[infra +21.706s] java: Dec 17, 2026 10:30:13 PM io.gapi.emulators.netty.HttpVersionRoutingHandler channelRead
+INFO: Detected non-HTTP/2 connection.
+[infra +21.988s] proxy: conexión nueva del aparato
+[infra +22.000s] java: Dec 17, 2026 10:30:13 PM io.gapi.emulators.netty.HttpVersionRoutingHandler channelRead
+INFO: Detected HTTP/2 connection.
+[infra +23.219s] java: Dec 17, 2026 10:30:14 PM com.google.firebase.rules.runtime.impl.CompositeListener tryInvoke
+WARNING: [CONTEXT ratelimit_period="1 MINUTES" ]
+java.lang.ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0
+	at com.google.common.collect.RegularImmutableList.get(RegularImmutableList.jav
+[infra +23.247s] java: Dec 17, 2026 10:30:15 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +24.876s] java: Dec 17, 2026 10:30:16 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +26.483s] java: Dec 17, 2026 10:30:18 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +28.103s] java: Dec 17, 2026 10:30:19 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +29.710s] java: Dec 17, 2026 10:30:21 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +31.311s] java: Dec 17, 2026 10:30:23 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +32.921s] java: Dec 17, 2026 10:30:24 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +34.541s] java: Dec 17, 2026 10:30:26 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +36.158s] java: Dec 17, 2026 10:30:27 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +37.781s] java: Dec 17, 2026 10:30:29 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +39.387s] java: Dec 17, 2026 10:30:31 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +40.999s] java: Dec 17, 2026 10:30:32 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +42.607s] java: Dec 17, 2026 10:30:34 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +44.224s] java: Dec 17, 2026 10:30:35 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +45.836s] java: Dec 17, 2026 10:30:37 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +47.457s] java: Dec 17, 2026 10:30:39 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +49.068s] java: Dec 17, 2026 10:30:40 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +50.692s] java: Dec 17, 2026 10:30:42 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +52.305s] java: Dec 17, 2026 10:30:44 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +53.919s] java: Dec 17, 2026 10:30:45 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +83.985s] java: Dec 17, 2026 10:31:15 PM com.google.firebase.rules.runtime.impl.CompositeListener tryInvoke
+WARNING: [CONTEXT ratelimit_period="1 MINUTES" skipped=167 ]
+java.lang.ArrayIndexOutOfBoundsException
+[infra +89.062s] java: Dec 17, 2026 10:31:20 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +90.680s] java: Dec 17, 2026 10:31:22 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +92.286s] java: Dec 17, 2026 10:31:24 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +93.897s] java: Dec 17, 2026 10:31:25 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +95.501s] java: Dec 17, 2026 10:31:27 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +97.115s] java: Dec 17, 2026 10:31:28 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +98.760s] java: Dec 17, 2026 10:31:30 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +100.365s] java: Dec 17, 2026 10:31:32 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +101.953s] java: Dec 17, 2026 10:31:33 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +103.582s] java: Dec 17, 2026 10:31:35 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +105.181s] java: Dec 17, 2026 10:31:36 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +106.779s] java: Dec 17, 2026 10:31:38 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +108.379s] java: Dec 17, 2026 10:31:40 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +109.981s] java: Dec 17, 2026 10:31:41 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +111.568s] java: Dec 17, 2026 10:31:43 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +113.185s] java: Dec 17, 2026 10:31:44 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +114.796s] java: Dec 17, 2026 10:31:46 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +116.398s] java: Dec 17, 2026 10:31:48 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +117.997s] java: Dec 17, 2026 10:31:49 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +119.596s] java: Dec 17, 2026 10:31:51 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +144.116s] java: Dec 17, 2026 10:32:15 PM com.google.firebase.rules.runtime.impl.CompositeListener tryInvoke
+WARNING: [CONTEXT ratelimit_period="1 MINUTES" skipped=155 ]
+java.lang.ArrayIndexOutOfBoundsException
+[infra +155.748s] java: Dec 17, 2026 10:32:27 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +157.367s] java: Dec 17, 2026 10:32:29 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +158.981s] java: Dec 17, 2026 10:32:30 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +160.600s] java: Dec 17, 2026 10:32:32 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +162.229s] java: Dec 17, 2026 10:32:34 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +163.832s] java: Dec 17, 2026 10:32:35 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +165.422s] java: Dec 17, 2026 10:32:37 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +167.009s] java: Dec 17, 2026 10:32:38 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +168.648s] java: Dec 17, 2026 10:32:40 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +170.259s] java: Dec 17, 2026 10:32:42 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +171.865s] java: Dec 17, 2026 10:32:43 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +173.459s] java: Dec 17, 2026 10:32:45 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +175.056s] java: Dec 17, 2026 10:32:46 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +176.656s] java: Dec 17, 2026 10:32:48 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +178.278s] java: Dec 17, 2026 10:32:50 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +179.881s] java: Dec 17, 2026 10:32:51 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +181.492s] java: Dec 17, 2026 10:32:53 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +183.100s] java: Dec 17, 2026 10:32:54 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +184.714s] java: Dec 17, 2026 10:32:56 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +186.310s] java: Dec 17, 2026 10:32:58 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +204.218s] java: Dec 17, 2026 10:33:15 PM com.google.firebase.rules.runtime.impl.CompositeListener tryInvoke
+WARNING: [CONTEXT ratelimit_period="1 MINUTES" skipped=155 ]
+java.lang.ArrayIndexOutOfBoundsException
+[infra +222.691s] java: Dec 17, 2026 10:33:34 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +224.312s] java: Dec 17, 2026 10:33:36 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +225.945s] java: Dec 17, 2026 10:33:37 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +227.543s] java: Dec 17, 2026 10:33:39 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +229.152s] java: Dec 17, 2026 10:33:40 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +230.783s] java: Dec 17, 2026 10:33:42 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +232.401s] java: Dec 17, 2026 10:33:44 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +234.024s] java: Dec 17, 2026 10:33:45 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +235.636s] java: Dec 17, 2026 10:33:47 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +237.255s] java: Dec 17, 2026 10:33:49 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +238.900s] java: Dec 17, 2026 10:33:50 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +240.526s] java: Dec 17, 2026 10:33:52 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +242.134s] java: Dec 17, 2026 10:33:53 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +243.749s] java: Dec 17, 2026 10:33:55 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +245.343s] java: Dec 17, 2026 10:33:57 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +246.949s] java: Dec 17, 2026 10:33:58 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +248.565s] java: Dec 17, 2026 10:34:00 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +250.182s] java: Dec 17, 2026 10:34:01 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +251.787s] java: Dec 17, 2026 10:34:03 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +253.393s] java: Dec 17, 2026 10:34:05 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +264.572s] java: Dec 17, 2026 10:34:16 PM com.google.firebase.rules.runtime.impl.CompositeListener tryInvoke
+WARNING: [CONTEXT ratelimit_period="1 MINUTES" skipped=155 ]
+java.lang.ArrayIndexOutOfBoundsException
+[infra +287.266s] java: Dec 17, 2026 10:34:39 PM io.gapi.emulators.netty.HttpVersionRoutingHandler channelRead
+INFO: Detected non-HTTP/2 connection.
+[infra +287.294s] firestore.rules cargado bajo eternal-stone-bible-app-5ad27 (sha del archivo: 6da9e0c56a17)
+[infra +323.652s] java: Dec 17, 2026 10:35:15 PM io.gapi.emulators.netty.HttpVersionRoutingHandler channelRead
+INFO: Detected non-HTTP/2 connection.
+[infra +323.838s] firestore.rules.draft cargado bajo eternal-stone-bible-app-5ad27 (sha del archivo: e3ca04e91e47)
+[infra +324.006s] latencia por sentido 60
+[infra +326.192s] java: Dec 17, 2026 10:35:17 PM com.google.firebase.rules.runtime.impl.CompositeListener tryInvoke
+WARNING: [CONTEXT ratelimit_period="1 MINUTES" skipped=89 ]
+java.lang.ArrayIndexOutOfBoundsException
+[infra +361.152s] java: Dec 17, 2026 10:35:52 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +363.012s] java: Dec 17, 2026 10:35:54 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +364.919s] java: Dec 17, 2026 10:35:56 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +366.797s] java: Dec 17, 2026 10:35:58 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +368.693s] java: Dec 17, 2026 10:36:00 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +370.562s] java: Dec 17, 2026 10:36:02 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +372.441s] java: Dec 17, 2026 10:36:04 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +374.278s] java: Dec 17, 2026 10:36:06 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +376.158s] java: Dec 17, 2026 10:36:07 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +378.019s] java: Dec 17, 2026 10:36:09 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +379.998s] java: Dec 17, 2026 10:36:11 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +381.873s] java: Dec 17, 2026 10:36:13 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +383.755s] java: Dec 17, 2026 10:36:15 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +385.625s] java: Dec 17, 2026 10:36:17 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +387.497s] java: Dec 17, 2026 10:36:19 PM com.google.firebase.rules.runtime.impl.CompositeListener tryInvoke
+WARNING: [CONTEXT ratelimit_period="1 MINUTES" skipped=155 ]
+java.lang.ArrayIndexOutOfBoundsException
+[infra +387.500s] java: Dec 17, 2026 10:36:19 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +389.371s] java: Dec 17, 2026 10:36:21 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +391.232s] java: Dec 17, 2026 10:36:23 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +393.064s] java: Dec 17, 2026 10:36:24 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +394.985s] java: Dec 17, 2026 10:36:26 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +396.830s] java: Dec 17, 2026 10:36:28 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +403.287s] java: Dec 17, 2026 10:36:35 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +409.761s] java: Dec 17, 2026 10:36:41 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +416.262s] java: Dec 17, 2026 10:36:48 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +422.745s] java: Dec 17, 2026 10:36:54 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +429.289s] java: Dec 17, 2026 10:37:01 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +435.774s] java: Dec 17, 2026 10:37:07 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +442.234s] java: Dec 17, 2026 10:37:14 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +448.742s] java: Dec 17, 2026 10:37:20 PM com.google.firebase.rules.runtime.impl.CompositeListener tryInvoke
+WARNING: [CONTEXT ratelimit_period="1 MINUTES" skipped=38 ]
+java.lang.ArrayIndexOutOfBoundsException
+[infra +448.744s] java: Dec 17, 2026 10:37:20 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +455.191s] java: Dec 17, 2026 10:37:26 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +461.687s] java: Dec 17, 2026 10:37:33 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +468.164s] java: Dec 17, 2026 10:37:39 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +474.653s] java: Dec 17, 2026 10:37:46 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +481.102s] java: Dec 17, 2026 10:37:52 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +485.684s] java: Dec 17, 2026 10:37:57 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +490.160s] java: Dec 17, 2026 10:38:01 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +494.750s] java: Dec 17, 2026 10:38:06 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +499.240s] java: Dec 17, 2026 10:38:11 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +503.821s] java: Dec 17, 2026 10:38:15 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +508.286s] java: Dec 17, 2026 10:38:20 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +512.882s] java: Dec 17, 2026 10:38:24 PM com.google.firebase.rules.runtime.impl.CompositeListener tryInvoke
+WARNING: [CONTEXT ratelimit_period="1 MINUTES" skipped=35 ]
+java.lang.ArrayIndexOutOfBoundsException
+[infra +512.884s] java: Dec 17, 2026 10:38:24 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +514.456s] latencia por sentido 0
+[infra +573.317s] java: Dec 17, 2026 10:39:25 PM com.google.firebase.rules.runtime.impl.CompositeListener tryInvoke
+WARNING: [CONTEXT ratelimit_period="1 MINUTES" skipped=92 ]
+java.lang.ArrayIndexOutOfBoundsException
+[infra +634.240s] latencia por sentido 60
+[infra +634.411s] java: Dec 17, 2026 10:40:26 PM com.google.firebase.rules.runtime.impl.CompositeListener tryInvoke
+WARNING: [CONTEXT ratelimit_period="1 MINUTES" skipped=59 ]
+java.lang.ArrayIndexOutOfBoundsException
+[infra +694.464s] java: Dec 17, 2026 10:41:26 PM com.google.firebase.rules.runtime.impl.CompositeListener tryInvoke
+WARNING: [CONTEXT ratelimit_period="1 MINUTES" skipped=95 ]
+java.lang.ArrayIndexOutOfBoundsException
+[infra +709.448s] java: Dec 17, 2026 10:41:41 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +713.211s] java: Dec 17, 2026 10:41:44 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +716.911s] java: Dec 17, 2026 10:41:48 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +720.632s] java: Dec 17, 2026 10:41:52 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +724.360s] java: Dec 17, 2026 10:41:56 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +728.110s] java: Dec 17, 2026 10:41:59 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +731.824s] java: Dec 17, 2026 10:42:03 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +735.576s] java: Dec 17, 2026 10:42:07 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +739.300s] java: Dec 17, 2026 10:42:11 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +743.050s] java: Dec 17, 2026 10:42:14 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +746.782s] java: Dec 17, 2026 10:42:18 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +750.517s] java: Dec 17, 2026 10:42:22 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +754.267s] java: Dec 17, 2026 10:42:26 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +758.003s] java: Dec 17, 2026 10:42:29 PM com.google.firebase.rules.runtime.impl.CompositeListener tryInvoke
+WARNING: [CONTEXT ratelimit_period="1 MINUTES" skipped=62 ]
+java.lang.ArrayIndexOutOfBoundsException
+[infra +758.007s] java: Dec 17, 2026 10:42:29 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +761.819s] java: Dec 17, 2026 10:42:33 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +765.523s] java: Dec 17, 2026 10:42:37 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +769.285s] java: Dec 17, 2026 10:42:41 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +772.989s] java: Dec 17, 2026 10:42:44 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +776.733s] java: Dec 17, 2026 10:42:48 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +780.444s] java: Dec 17, 2026 10:42:52 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +788.898s] java: Dec 17, 2026 10:43:00 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +797.323s] java: Dec 17, 2026 10:43:09 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +805.672s] java: Dec 17, 2026 10:43:17 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +814.088s] java: Dec 17, 2026 10:43:25 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +822.444s] java: Dec 17, 2026 10:43:34 PM com.google.firebase.rules.runtime.impl.CompositeListener tryInvoke
+WARNING: [CONTEXT ratelimit_period="1 MINUTES" skipped=32 ]
+java.lang.ArrayIndexOutOfBoundsException
+[infra +822.446s] java: Dec 17, 2026 10:43:34 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +830.812s] java: Dec 17, 2026 10:43:42 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +839.225s] java: Dec 17, 2026 10:43:51 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +847.607s] java: Dec 17, 2026 10:43:59 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +855.981s] java: Dec 17, 2026 10:44:07 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +864.367s] java: Dec 17, 2026 10:44:16 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +872.752s] java: Dec 17, 2026 10:44:24 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +881.169s] java: Dec 17, 2026 10:44:32 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +889.586s] java: Dec 17, 2026 10:44:41 PM com.google.firebase.rules.runtime.impl.CompositeListener tryInvoke
+WARNING: [CONTEXT ratelimit_period="1 MINUTES" skipped=23 ]
+java.lang.ArrayIndexOutOfBoundsException
+[infra +889.588s] java: Dec 17, 2026 10:44:41 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +897.962s] java: Dec 17, 2026 10:44:49 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +906.370s] java: Dec 17, 2026 10:44:58 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +914.768s] java: Dec 17, 2026 10:45:06 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +923.138s] java: Dec 17, 2026 10:45:14 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +931.526s] java: Dec 17, 2026 10:45:23 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +939.986s] java: Dec 17, 2026 10:45:31 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +948.324s] java: Dec 17, 2026 10:45:40 PM com.google.cloud.datastore.emulator.impl.util.WrappedStreamObserver onError
+WARNING: Operation failed: 
+Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'create' @ L141, Unable to evaluate the expression as the maximum o
+[infra +951.747s] java: Dec 17, 2026 10:45:43 PM io.gapi.emulators.netty.HttpVersionRoutingHandler channelRead
+INFO: Detected non-HTTP/2 connection.
+[infra +951.756s] firestore.rules cargado bajo eternal-stone-bible-app-5ad27 (sha del archivo: 6da9e0c56a17)
+[infra +1116.491s] java: Dec 17, 2026 10:48:28 PM io.gapi.emulators.netty.HttpVersionRoutingHandler channelRead
+INFO: Detected non-HTTP/2 connection.
+[infra +1116.585s] firestore.rules.draft cargado bajo eternal-stone-bible-app-5ad27 (sha del archivo: e3ca04e91e47)
+[infra +1116.617s] latencia por sentido 0
+[infra +1121.398s] java: Dec 17, 2026 10:48:33 PM io.grpc.netty.NettyServerHandler onStreamError
+WARNING: Stream Error
+io.netty.handler.codec.http2.Http2Exception$StreamException: Stream closed before write could take place
+	at io.netty.handler.codec.http2.Http2Exception.streamError(Http2Exception.java:171)
+	at io.netty

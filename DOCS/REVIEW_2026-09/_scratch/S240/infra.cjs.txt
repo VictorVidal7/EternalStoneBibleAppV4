@@ -1,0 +1,176 @@
+#!/usr/bin/env node
+/*
+ * S240 / R9-240 — la infraestructura de la medición, TODA local:
+ *  - el emulador de Firestore (el jar de firebase-tools) en 127.0.0.1:FS_PORT;
+ *  - el BORRADOR de reglas (firestore.rules.draft) cargado bajo el project id REAL de la app,
+ *    solo en el emulador (el APK habla con ese id; nada sale de esta máquina);
+ *  - un proxy TCP 127.0.0.1:PROXY_PORT -> FS_PORT por el que pasa el SDK del AVD (10.0.2.2), con
+ *    un control HTTP en CTL_PORT: GET /hold?dir=up|down&ms=N retiene los bytes de ESE sentido N ms
+ *    (up = del aparato al servidor; down = del servidor al aparato) y los suelta en orden.
+ * El otro escritor (REST, `Bearer owner`) va DIRECTO al emulador, sin el proxy.
+ *
+ * Uso: node infra.cjs.txt            (queda corriendo; Ctrl+C o matar el proceso lo apaga todo)
+ */
+const {spawn} = require('child_process');
+const fs = require('fs');
+const net = require('net');
+const http = require('http');
+const path = require('path');
+const os = require('os');
+
+const ROOT = 'C:/projects/EternalStoneBibleAppV4';
+const PROJECT = 'eternal-stone-bible-app-5ad27';
+const FS_PORT = 8792;
+const PROXY_PORT = 8793;
+const CTL_PORT = 8794;
+const JAR = path.join(os.homedir(), '.cache/firebase/emulators/cloud-firestore-emulator-v1.22.0.jar');
+
+const t0 = Date.now();
+const log = (...a) => console.log(`[infra +${((Date.now() - t0) / 1000).toFixed(3)}s]`, ...a);
+
+// ---------- el emulador ----------
+const java = spawn('java', ['-Duser.language=en', '-jar', JAR, '--host', '127.0.0.1', '--port', String(FS_PORT)], {
+  stdio: ['ignore', 'ignore', 'pipe'],
+  windowsHide: true,
+});
+java.stderr.on('data', d => {
+  const s = String(d).trim();
+  if (s) log('java:', s.slice(0, 300));
+});
+java.on('exit', c => {
+  log('el emulador salió', c);
+  process.exit(1);
+});
+const stopAll = () => {
+  try {
+    if (process.platform === 'win32') spawn('taskkill', ['/PID', String(java.pid), '/T', '/F'], {windowsHide: true});
+    else java.kill('SIGTERM');
+  } catch {}
+};
+process.on('SIGINT', () => (stopAll(), process.exit(130)));
+process.on('SIGTERM', () => (stopAll(), process.exit(143)));
+process.on('exit', stopAll);
+
+async function waitUp() {
+  for (let i = 0; i < 120; i++) {
+    try {
+      const r = await fetch(`http://127.0.0.1:${FS_PORT}/`);
+      if (r.ok || r.status) return;
+    } catch {}
+    await new Promise(r => setTimeout(r, 500));
+  }
+  throw new Error('el emulador no arrancó');
+}
+
+async function loadRules(file = 'firestore.rules.draft') {
+  const content = fs.readFileSync(path.join(ROOT, file), 'utf8');
+  const r = await fetch(`http://127.0.0.1:${FS_PORT}/emulator/v1/projects/${PROJECT}:securityRules`, {
+    method: 'PUT',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({rules: {files: [{name: 'firestore.rules', content}]}}),
+  });
+  const body = await r.text();
+  if (!r.ok) throw new Error('reglas: ' + r.status + ' ' + body.slice(0, 500));
+  log(file, 'cargado bajo', PROJECT, '(sha del archivo:', require('crypto').createHash('sha256').update(content).digest('hex').slice(0, 12) + ')');
+}
+
+// ---------- el proxy ----------
+const hold = {up: 0, down: 0}; // hasta cuándo (Date.now()) se retiene cada sentido
+let latency = 0; // ms de demora por sentido para CADA trozo (RTT simulado = 2 x latency), en orden
+const pipes = new Set();
+
+function makePipe(from, to, dir) {
+  const q = [];
+  let timer = null;
+  const flush = () => {
+    timer = null;
+    const now = Date.now();
+    if (now < hold[dir]) {
+      timer = setTimeout(flush, hold[dir] - now);
+      return;
+    }
+    while (q.length) send(q.shift());
+  };
+  const send = chunk => {
+    if (latency > 0) setTimeout(() => to.write(chunk), latency);
+    else to.write(chunk);
+  };
+  from.on('data', chunk => {
+    if (Date.now() < hold[dir] || q.length) {
+      q.push(chunk);
+      if (!timer) timer = setTimeout(flush, Math.max(0, hold[dir] - Date.now()));
+    } else send(chunk);
+  });
+  const p = {flush};
+  pipes.add(p);
+  const end = () => pipes.delete(p);
+  from.on('close', end);
+  return p;
+}
+
+const proxy = net.createServer(client => {
+  const server = net.connect(FS_PORT, '127.0.0.1');
+  client.setNoDelay(true);
+  server.setNoDelay(true);
+  makePipe(client, server, 'up');
+  makePipe(server, client, 'down');
+  const kill = () => {
+    client.destroy();
+    server.destroy();
+  };
+  client.on('error', kill);
+  server.on('error', kill);
+  client.on('close', kill);
+  server.on('close', kill);
+  log('proxy: conexión nueva del aparato');
+});
+
+const ctl = http.createServer((req, res) => {
+  const u = new URL(req.url, 'http://x');
+  if (u.pathname === '/hold') {
+    const dir = u.searchParams.get('dir');
+    const ms = Number(u.searchParams.get('ms'));
+    if ((dir === 'up' || dir === 'down') && ms >= 0 && ms <= 10000) {
+      hold[dir] = Date.now() + ms;
+      res.end(JSON.stringify({ok: true, dir, ms}));
+      return;
+    }
+  }
+  if (u.pathname === '/lat') {
+    const ms = Number(u.searchParams.get('ms'));
+    if (ms >= 0 && ms <= 2000) {
+      latency = ms;
+      log('latencia por sentido', ms);
+      res.end(JSON.stringify({ok: true, ms}));
+      return;
+    }
+  }
+  if (u.pathname === '/rules') {
+    const which = u.searchParams.get('which');
+    const file = which === 'live' ? 'firestore.rules' : which === 'draft' ? 'firestore.rules.draft' : null;
+    if (file) {
+      loadRules(file).then(
+        () => res.end(JSON.stringify({ok: true, file})),
+        e => ((res.statusCode = 500), res.end(JSON.stringify({ok: false, e: e.message}))),
+      );
+      return;
+    }
+  }
+  if (u.pathname === '/ping') {
+    res.end('{"ok":true}');
+    return;
+  }
+  res.statusCode = 400;
+  res.end('{"ok":false}');
+});
+
+(async () => {
+  await waitUp();
+  log('emulador arriba en', FS_PORT);
+  await loadRules();
+  proxy.listen(PROXY_PORT, '127.0.0.1', () => log('proxy en', PROXY_PORT, '->', FS_PORT));
+  ctl.listen(CTL_PORT, '127.0.0.1', () => log('control en', CTL_PORT));
+})().catch(e => {
+  log('ERROR', e.message);
+  process.exit(1);
+});
