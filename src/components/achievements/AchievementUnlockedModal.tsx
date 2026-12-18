@@ -51,9 +51,10 @@ interface AchievementUnlockedModalProps {
   visible: boolean;
   achievement: Achievement | null;
   onClose: () => void;
-  /** D30-5 (S237d) — false: opened as the DETAIL of an unlock already
-   *  celebrated (the «Ver» of its notice, which buzzed): no haptic pulse.
-   *  The entrance is the same. Default true: the unlock's own celebration. */
+  /** false: opened as a DETAIL, no haptic pulse — the «Ver» of a notice,
+   *  which already buzzed (D30-5, S237d), or a card of the list (S237e,
+   *  Victor). The entrance is the same. Default true: the unlock's own
+   *  celebration (`newUnlocks`). */
   celebrate?: boolean;
 }
 

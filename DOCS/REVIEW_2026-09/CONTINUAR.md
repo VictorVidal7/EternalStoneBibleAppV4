@@ -2563,6 +2563,10 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 - **De la 237e** (ver `detail/S230-reglas-lww.md` §16; capturas en `_scratch/S237e-avd/` y `_scratch/S237e-avd2/`).
   - ~~**El aviso a letra 2,0 y el detalle de un bloqueado**~~ Victor: solo la cuenta desde 1,5; el texto, en la rama (§7).
+  - **Aspecto, para decidir (no bloquea; DEDUCIDO por una sonda, §16):** a letra 1,0 en 360 dp el aviso de 3 logros
+    entra con el par medido (el del Salmo 119), pero ~90 % de los pares del catálogo son más largos: en inglés casi
+    cualquier otro trío pierde «and N more». Salidas: bajar el umbral de la cuenta (hoy 1,5) o más líneas para este
+    aviso. En otra rama.
   - **Aspecto, para mirar (no bloquea):** a letra 2,0 el aviso de logros parte las palabras («desbloq / ueados»,
     «achieve / ments»): «Ver» y la ✕ dejan angosta la columna del texto (`a5-tres-es-360-f2-recorte.png`). Para el
     mismo logro, la tarjeta dice «RARO» y el detalle «ORO» (dos escalas). Las voces con `PAUSA=1`: el mini

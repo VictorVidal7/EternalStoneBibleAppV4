@@ -444,7 +444,9 @@ Del revisor de `Toast.tsx` y de los dos carriles del AVD (`_scratch/S237e-avd/`,
 - Logros, el detalle de un logro BLOQUEADO decía «¡Logro Desbloqueado!» y «Has ganado +N puntos» (VISTO; anterior).
   **Resuelto en la 237e** (`8253f200`, Victor).
 - Logros, a letra 2,0 en 360 dp el aviso de varios logros perdía los nombres (VISTO; anterior con 2). **Resuelto en
-  la 237e** (`8253f200`, Victor: solo la cuenta desde 1,5). Queda: las palabras partidas a 2,0 (§8, 237e).
+  la 237e** (`8253f200`, Victor: solo la cuenta desde 1,5). Queda: las palabras partidas a 2,0 (§8, 237e), y a
+  letra 1,0 en 360 dp los tríos con nombres más largos que el medido (~90 % de los pares; DEDUCIDO por una sonda de
+  jest, §16): en inglés pierden «and N more» (§8, 237e).
 - Logros, la tarjeta dice «RARO»/«RARE» y el detalle «ORO»/«GOLD» para el mismo logro (VISTO; anterior). Dos escalas;
   no se sabe si es a propósito (§8, 237e).
 - Reproductor, con `PAUSA=1` y un logro con las voces abiertas, la fila contraída («Salmos 24:5 … 5/10») queda dentro

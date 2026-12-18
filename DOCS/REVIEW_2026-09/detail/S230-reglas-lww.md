@@ -993,7 +993,15 @@ para unas 100 líneas en 6 archivos no rendía. Sin cambios de `src/lib/sync/`, 
 - El aviso con nombres (`68a5f7f3`): a letra 1,0 entra todo; a 2,0 en 360 dp se cortaban los nombres también con 2
   logros (anterior) y en inglés a 427 dp se perdía «and 1 more». Es la condición de §7.2 de la 237d: volvió a
   Victor, que eligió solo la cuenta desde letra 1,5. Con `8253f200`: a 2,0 en 360 dp entra entero en es y en (las
-  palabras se parten: «desbloq / ueados»); a 1,3, con nombres, entra justo en 6 líneas.
+  palabras se parten: «desbloq / ueados»); a 1,3, con nombres, entra justo en 6 líneas (es; en inglés a 1,3, sin
+  medir).
+- **«A letra 1,0 entra todo» vale solo para el par medido** (Primeros Pasos + Lector Dedicado, el del Salmo 119). En
+  inglés a 360 dp ese par ya llena las 6 líneas, con «more» en la sexta. Una sonda de jest (sin AVD) armó el aviso
+  de 3 con cada par del catálogo: el medido es de los más cortos (29 caracteres de nombres en es, 27 en en); 673 de
+  741 pares en es y 582 en en son más largos, y el peor da 92 caracteres contra 67 (es) y 86 contra 68 (en).
+  DEDUCIDO: a letra normal en 360 dp, en inglés casi cualquier otro trío pierde «and N more», y en español los
+  largos también. No es peor que `main` (que nombraba los tres). Salidas, para Victor (§8, 237e): bajar el umbral de
+  la cuenta, o más líneas para este aviso.
 - La tarjeta: 0 vibraciones (desbloqueada y bloqueada); el aviso de un logro nuevo, una.
 - El detalle de un logro BLOQUEADO decía «¡Logro Desbloqueado!», «Has ganado +50 puntos», «¡Genial!» (VISTO,
   `a4-bloqueada-*`; anterior). Victor: arreglarlo en esta rama. Con `8253f200`: «Logro bloqueado», «Vale», «+50
@@ -1013,7 +1021,7 @@ para unas 100 líneas en 6 archivos no rendía. Sin cambios de `src/lib/sync/`, 
   2 logros igual byte a byte; un solo autor (el principal) por el tamaño, con revisor de `Toast.tsx`.
 
 **Corridas.** Jest entero con `--maxWorkers=4` sobre `068ed7cf`: 804 suites, 10 030; sobre `8253f200`: 806 suites,
-10 048 (`_scratch/S237e-jest-2.log`). `tsc`, lint (0 errores) y `format:check` limpios; `npm run test:rules` 268/268.
+10 048 (`_scratch/S237e-jest-2.log`; con el carril corto del AVD vivo, Metro y su worktree; lo repite CI). `tsc`, lint (0 errores) y `format:check` limpios; `npm run test:rules` 268/268.
 
 **Estado.** Sin números nuevos. P1 + P2 = 2 (`R9-126`, `R9-136`); «sin etiqueta: 0».
 
