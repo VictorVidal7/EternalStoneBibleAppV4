@@ -959,7 +959,8 @@ lunes 2026-12-21.
 
 ## 16. Sesión 237e: la rama chica de aspecto y su AVD
 
-Fecha: 2026-12-17. Rama `fix/s237e-aspecto` desde `main` (`c98eadf4`), punta de código `8253f200`. Principal Opus
+Fecha: 2026-12-17. Rama `fix/s237e-aspecto` desde `main` (`c98eadf4`), punta de código `8253f200`. Mergeada y
+pusheada (`main` = `1f7de09c`, CI verde (run 50192136448)); nada se desplegó. Principal Opus
 5.5 `high`; el asesor Fable dos veces (el plan y el cierre); agentes Opus: un revisor de `Toast.tsx`, un carril de
 AVD (aspecto, voces y el pintado en release) y un carril corto de AVD para lo que Victor eligió a mitad. Duet no:
 para unas 100 líneas en 6 archivos no rendía. Sin cambios de `src/lib/sync/`, de servicios ni de reglas. Evidencia:

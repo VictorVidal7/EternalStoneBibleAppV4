@@ -624,7 +624,8 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     toasts con inset (rama siguiente), ✕ sí, A5 como E. `validate` (por partes): verde, 802 suites, 10 018; reglas 268. **Nada
     publicado.** **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0». **Sigue:** la 237e (`_scratch/S237e-PROMPT.md`): la rama
     siguiente de aspecto, su AVD y el pintado en release; la 238 (sync, con Fable desde el lunes 2026-12-21).
-50. **La 237e: la rama chica de aspecto y su AVD** (`fix/s237e-aspecto`, punta de código `8253f200`; detalle en
+50. **La 237e: la rama chica de aspecto y su AVD** (`fix/s237e-aspecto`, punta de código `8253f200`; mergeada en
+    `1f7de09c`, CI verde (run 50192136448); detalle en
     `detail/S230-reglas-lww.md` §16; 2026-12-17): principal Opus 5.5 `high`, asesor Fable dos veces, agentes Opus (un
     revisor de `Toast.tsx`, dos carriles de AVD). «Awards»; «y N más» y, por Victor, solo la cuenta desde letra 1,5;
     los toasts con el inset real (VISTO bajo la barra, también dentro de un Modal); la tarjeta sin vibrar (VISTO); el
@@ -2563,6 +2564,7 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 - **De la 237e** (ver `detail/S230-reglas-lww.md` §16; capturas en `_scratch/S237e-avd/` y `_scratch/S237e-avd2/`).
   - ~~**El aviso a letra 2,0 y el detalle de un bloqueado**~~ Victor: solo la cuenta desde 1,5; el texto, en la rama (§7).
+  - ~~**El OK de merge y push**~~ Victor: «Sí, merge y push»; `main` = `1f7de09c`, CI verde (run 50192136448).
   - **Aspecto, para decidir (no bloquea; DEDUCIDO por una sonda, §16):** a letra 1,0 en 360 dp el aviso de 3 logros
     entra con el par medido (el del Salmo 119), pero ~90 % de los pares del catálogo son más largos: en inglés casi
     cualquier otro trío pierde «and N more». Salidas: bajar el umbral de la cuenta (hoy 1,5) o más líneas para este
