@@ -82,6 +82,17 @@ interface DocumentSnapshot {
   exists: boolean;
   id: string;
   data: () => Record<string, unknown> | undefined;
+  /**
+   * R9-240 (S241) — the doc's OWN metadata (not the snapshot's):
+   * `hasPendingWrites` says the copy is this device's view with a write of
+   * its own on top that the server has not answered yet, as of when the SDK
+   * RAISED the snapshot. The engine tells a late echo from a copy of the
+   * other device by it (see `noteArrived`): on RNFirebase the answer of a
+   * `set` can reach JS before snapshots raised earlier. A `removed` never
+   * carries it (the SDK drops the doc from its mutated keys with the view).
+   * Absent counts as `false`.
+   */
+  metadata?: {hasPendingWrites: boolean};
 }
 
 interface DocumentChange {
@@ -141,10 +152,16 @@ type FirestoreModuleExports = {
  *  `exists()` method (firebase-js-sdk-style) — whichever the installed
  *  version returns — since callers only ever see the wrapped shape. */
 function wrapDocumentSnapshot(raw: any): DocumentSnapshot {
+  // R9-240 (S241) — read once, here: RNFirebase builds a new metadata object
+  // on every read of `raw.metadata`.
+  const metadata = raw.metadata;
   return {
     exists: typeof raw.exists === 'function' ? raw.exists() : !!raw.exists,
     id: raw.id,
     data: () => raw.data(),
+    ...(metadata
+      ? {metadata: {hasPendingWrites: metadata.hasPendingWrites === true}}
+      : {}),
   };
 }
 
