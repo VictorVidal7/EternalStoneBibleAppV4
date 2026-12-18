@@ -225,14 +225,14 @@ Del triaje de Duet D2 sobre la rama `fix/s230-reglas-lww` (`detail/S230-reglas-l
 
 ## De la sesión 234
 
-- **Numerado `R9-958` en la 235** (pérdida callada medida: la regla de arriba; Duet D17-8). Sync, `R9-939` (el
+- **Numerado `R9-958` en la 235; resuelto en la 238** (`0e6623cb`, §17) (pérdida callada medida: la regla de arriba; Duet D17-8). Sync, `R9-939` (el
   medidor de los VISTOS de borrado; fila «VISTO S234, el primer borrado retirado: …»): el segundo borrado sin
   lectura arma una intención NUEVA (la del primero ya se olvidó al llegar la copia +10 min a la cola: «retirado» no
   es `withdraw`; D17-10) y la copia gana: el borrado se pierde sin aviso. Cerrarlo pide diseño.
 - Sync, `R9-939` (el verificador de la ronda 4; medido, fila de `__tests__/s234-verif-borrado-intend.test.ts`): mi
   lápida adelantada ya acusada (FUT + 1), con la intención en disco porque el disco de intenciones falló, se
   reconstruye en FUT + 2 (antes de `7adf96bd`, FUT + 1). Una segunda lápida 1 ms más arriba; sin daño visto.
-- **Numerado `R9-957` en la 235** (medido: `__tests__/s235-sonda-vistos.test.ts`, «S235 V1»). Sync, `R9-939` (el
+- **Numerado `R9-957` en la 235; resuelto en la 238** (`0df8351e`, §17) (medido: `__tests__/s235-sonda-vistos.test.ts`, «S235 V1»). Sync, `R9-939` (el
   mismo verificador): `ownClock` no mira `ownStamps`; con un conflicto abierto y el proceso muerto antes de
   `queueDelete`, la lápida reconstruida queda por debajo de mi edición acusada.
 - Sync, `R9-939` (el revisor Fable de la 234, sus dos mutantes vivos; por lectura; anotado en la 235, Duet D17-9):
@@ -458,3 +458,44 @@ Del revisor de `Toast.tsx` y de los dos carriles del AVD (`_scratch/S237e-avd/`,
   rama (A/B/A/B/A con video). Con un juego abierto en Windows (2-4 núcleos): puede ser también la variación de 33 a
   55 s de la 237d (hipótesis, sin medir).
 - AVD, una vibración sin causa a las 16:57:41 (no se repitió); Metro colgado 6 min mientras compilaban los release.
+
+## De la sesión 238
+
+De la sesión de sync (`R9-957`, `R9-958`). Detalle: `detail/S230-reglas-lww.md` §17. Todo en jest, con el motor
+real; nada de esto se vio en un aparato.
+
+- Sync, `R9-957` (MEDIDO; fila «HUECO R9-957 (S238), la tabla de `ownStamps` ilegible al arrancar …»,
+  `__tests__/s235-sonda-vistos.test.ts`): si el arranque no puede leer la tabla (`R9-208`), la lápida
+  reconstruida sale con la hora del anuncio, como antes del arreglo; y mi edición, entregada de nuevo, cuenta como
+  la copia del otro, saca la lápida de la cola y repone la fila: el borrado se deshace aquí sin aviso (los tres
+  lados quedan iguales). Pide a la vez un conflicto abierto, una edición acusada después del anuncio, la muerte del
+  proceso y una lectura fallida del disco. Anterior.
+- Sync, `R9-958` (MEDIDO; fila «HUECO R9-958 (S238), el anuncio con la sesion cerrada …»,
+  `__tests__/s234-vistos-borrado.test.ts`): un borrado anunciado SIN sesión y sin poder leer la fila no tiene
+  marcas que mirar (`stop()` las vacía): `deleteSeen` queda en `null`, la lápida reconstruida sale con la hora
+  del anuncio y la copia adelantada vuelve sin aviso. El camino vivo sin sesión hace lo mismo. Anterior.
+- Sync, `R9-958` (MEDIDO por el verificador; filas «HUECO S238-verif R9-958, dos motores …»,
+  `__tests__/s233-d11-dos-motores.test.ts`): con dos motores montados (`R9-781`), el anuncio se reenvía al motor
+  que escribe la cola (`noteIntent`) y la marca se lee en ese; si la copia la aplicó el otro motor, no la ve:
+  `deleteSeen` `null`, y con el proceso muerto el doc vuelve sin aviso (vivo: FUT + 1). Como `R9-956`, va con lo
+  que el aparato muestre de los dos árboles. Idea sin probar: que el motor que reenvía sume su propia marca.
+- Sync, `R9-958` (MEDIDO por el verificador; filas «HUECO S238-verif: la marca en disco de una copia que nunca se
+  aplicó …», `__tests__/s234-vistos-borrado.test.ts`): una marca leída del disco al arrancar puede ser de una
+  copia que el proceso anterior no llegó a aplicar (`MARK_FIRST_MS`: la marca se escribe antes); un borrado sin
+  lectura anunciado antes de que el oyente la entregue de nuevo sella sobre ella (FUT + 1) y la borra en todos
+  lados. El camino vivo ya sellaba igual (`newestClockOf` no mira `marksSeen`).
+- Sync, `R9-958` (MEDIDO por el verificador): una copia aplicada mientras el anuncio espera su lectura (que falla)
+  cuenta como «estaba en la fila»: vivo y arranque sellan los dos sobre ella. POR LECTURA: un turno entre
+  `rebaseIntent` y la escritura de la marca, donde el arranque toma la marca vieja (por debajo del vivo).
+- Sync, `R9-957` (MEDIDO por el verificador; fila «R9-957 y el parpadeo de arranque — HUECO S238-verif, con
+  parpadeo», `__tests__/s238-verif-r9-957-ownstamps.test.ts`): un `stop()` + `start()` de la misma cuenta
+  mientras el attach lee los retenidos, y el primer attach sella sin la tabla de `ownStamps`: la lápida sale con
+  la hora del anuncio, bajo mi edición (la divergencia de `R9-957`). La fila depende del orden de los turnos.
+  Arreglo posible, sin escribir: que `settleIntents` no selle con la tabla de otra sesión, sino que la espere o
+  la lea.
+- Sync, `R9-957` (MEDIDO por el verificador; fila «HUECO S238-verif, el set de retenidos ilegible …», el mismo
+  archivo): con el set de retenidos ilegible al arrancar, la tabla de `ownStamps` ni se lee ni queda marcada como
+  ilegible (`ownUnread`). POR LECTURA: un acuse posterior de otro conflicto la reescribiría desde el mapa vacío
+  (el síntoma de `R9-208`).
+- Sync, `R9-958` (POR LECTURA): el conflicto abierto con «lo suyo» adelantado y un borrado sin lectura. El camino
+  vivo sella sobre los dos lados del conflicto; el arranque, no (tampoco con lectura). Sin cambio.

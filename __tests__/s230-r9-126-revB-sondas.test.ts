@@ -1787,3 +1787,53 @@ describe('S233 — `seen` es del doc (el ULTIMO anuncio), no de cada escritura',
     r.engine.stop();
   });
 });
+
+// -------------------------------------------------------------
+// S238 — verificacion de tercero de R9-958 (`verif-R9-958`): el caso que
+// el encargo mas temia. Con R9-958, un borrado anunciado SIN lectura deja
+// en `seen` la marca de la copia del otro aplicada en la fila. Con dos
+// anuncios en vuelo y la copia +10 min ENTRE los dos, la lapida del PRIMER
+// llamador (foto antes del intend, como revB S9 «favoritos, notas») se
+// sella sobre esa copia, que llego DESPUES de su propio anuncio. Es lo mismo
+// que ya hacia un segundo borrado que SI lee la fila (S233, «dos anuncios en
+// vuelo… doble»: el lado conservador, alguien de este proceso vio la copia
+// antes de que se borrara la fila). Antes de R9-958 (medido con `src/` de
+// 0df8351e): la del primero salia con el reloj de ahora (negada) y la del
+// segundo con FUT + 1. Un solo anuncio (S9) sigue sin sellar encima.
+// -------------------------------------------------------------
+describe('S238-verif R9-958 — S233 «dos anuncios en vuelo» con el SEGUNDO borrado sin lectura', () => {
+  it('S238-verif: la copia +10 min entre los dos anuncios, el segundo no pudo leer la fila: las dos lapidas van sobre la copia (FUT + 1, FUT + 2), como cuando el segundo SI la lee', async () => {
+    const r = await telefonoConC0('u-s238v-dos-sin-lectura');
+    const FUT = Date.now() + 10 * MIN;
+    const antes = r.localStore.get('doc');
+    await r.engine.intend('test', 'doc', true);
+    otro(r.uid, 'doc', copia('Nfut', FUT));
+    await settle(30);
+    expect(ver(r.localStore.get('doc'))).toBe('Nfut');
+    jest
+      .spyOn(r.adapter, 'getLocal')
+      .mockRejectedValueOnce(new Error('lectura'));
+    await r.engine.intend('test', 'doc', true);
+    r.engine.__setOnlineForTests(false);
+    r.localStore.delete('doc');
+    r.engine.queueDelete('test', 'doc', antes);
+    await settle();
+    expect(
+      r.engine.__getQueueForTests().map(q => reloj(q.data)! - FUT),
+    ).toEqual([1]);
+    r.engine.queueDelete('test', 'doc', antes);
+    await settle();
+    r.engine.__setOnlineForTests(true);
+    await settle(30);
+    await reintentar(r.engine, 2);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: null,
+      nube: 'LAPIDA(C0)',
+      cola: [],
+      droppedWrites: 0,
+    });
+    expect(reloj(coll(r.uid).__cloud('doc'))).toBe(FUT + 2);
+    expect(sets(r.uid)).toEqual({ok: 1, vieja: 0, otra: 0});
+    r.engine.stop();
+  });
+});

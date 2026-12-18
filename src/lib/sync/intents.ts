@@ -100,6 +100,16 @@ export interface WriteIntent {
    * nothing or announce no delete; never moved by `rebase`. R9-939 (S234) —
    * a delete that read nothing raises it to `before` if that is newer: the
    * copy applied since the last read was on the row when it was announced.
+   * R9-958 (S238) — a delete whose read of the row FAILED always leaves one
+   * (`IntentLog.add`, `applied`): the newest of what the engine and the
+   * intention knew was on the row when it was announced (the copy of the
+   * other device applied here, by its mark; the last delete's read;
+   * `before`), `null` when they know none. Absent, the tombstone rebuilt
+   * fell to `before` or to nothing: under the copy the user deleted (the
+   * row was the other device's, its clock ahead), or over one applied after
+   * the announcement (`rebase` moves `before`), which the live path never
+   * stamps over. Absent now only on an intention written before the field,
+   * or one no delete was announced on.
    */
   deleteSeen?: number | null;
   /**
@@ -306,11 +316,24 @@ export class IntentLog {
       'pending' | 'live' | 'rescued' | 'kept' | 'copied' | 'seen' | 'deleteSeen'
     >,
     onAdded?: (added: WriteIntent) => void,
+    /** R9-958 (S238) — for a delete whose read of the row failed (`before`
+     *  absent): the clock of the other device's copy the engine applied on
+     *  the row and nothing replaced since (its mark), read in the turn of
+     *  this call's check of its gate; absent when it holds none. A function:
+     *  the first call of a process awaits the disk (`load`) before the
+     *  intention is in the list, and a copy applied meanwhile is on the row
+     *  with no intention to hear of it (`rebase`). */
+    applied?: () => number | undefined,
   ): Promise<void> {
     await this.load();
     if (!this.known) return;
     const key = keyOf(intent.uid, intent.collection, intent.id);
     const prev = this.items.get(key);
+    // R9-958 (S238) — a delete that could not read the row: what was on it,
+    // as far as the engine (`applied`) and the intention it joins know. See
+    // `deleteSeen`.
+    const unread = intent.deleted && intent.before === undefined;
+    const mark = unread ? applied?.() : undefined;
     this.items.set(
       key,
       prev
@@ -329,25 +352,36 @@ export class IntentLog {
             // sets it (S233, the sync reviewer): an edit's read is not a copy
             // the user deleted, and over it the first delete's tombstone
             // removed, everywhere, a copy nobody chose to delete.
+            // R9-958 (S238) — one that could not read the row, the copy
+            // of the other device applied on it (`mark`), over the last
+            // one's read: with `copied` kept from a write of a process
+            // that ended, `queueDelete` leaves the mark out.
             ...(intent.deleted && intent.before !== undefined
               ? {seen: intent.before}
-              : prev.seen !== undefined
-                ? {seen: prev.seen}
-                : {}),
+              : mark !== undefined
+                ? {seen: newestRow(mark, prev.seen)}
+                : prev.seen !== undefined
+                  ? {seen: prev.seen}
+                  : {}),
             // R9-939 (S233) — see `deleteSeen`.
             // R9-939 (S234, Duet D12-F2) — a delete that read nothing does
             // not take the last one's read alone: a copy applied since
             // (`before`, moved by `rebase`) was on the row when this delete
             // was announced, and its tombstone went under it.
+            // R9-958 (S238) — nor leaves the field absent when the
+            // intention it joins has none (an edit's): see `deleteSeen`.
             ...(intent.deleted && intent.before !== undefined
               ? {deleteSeen: intent.before}
-              : prev.deleteSeen !== undefined
+              : unread
                 ? {
-                    deleteSeen: intent.deleted
-                      ? newestRow(prev.deleteSeen, prev.before)
-                      : prev.deleteSeen,
+                    deleteSeen: newestRow(
+                      newestRow(mark ?? null, prev.deleteSeen),
+                      prev.before,
+                    ),
                   }
-                : {}),
+                : prev.deleteSeen !== undefined
+                  ? {deleteSeen: prev.deleteSeen}
+                  : {}),
             // R9-880 — see `copied`.
             ...(prev.copied ? {copied: true as const} : {}),
             // R9-895 — the seal stays until this write's own (`enqueue`):
@@ -367,11 +401,16 @@ export class IntentLog {
             live: true,
             ...(intent.deleted && intent.before !== undefined
               ? {seen: intent.before}
-              : {}),
+              : mark !== undefined
+                ? {seen: mark}
+                : {}),
             // R9-939 (S233) — see `deleteSeen`.
+            // R9-958 (S238) — and one that could not read the row.
             ...(intent.deleted && intent.before !== undefined
               ? {deleteSeen: intent.before}
-              : {}),
+              : unread
+                ? {deleteSeen: mark ?? null}
+                : {}),
           },
     );
     const added = this.items.get(key)!;

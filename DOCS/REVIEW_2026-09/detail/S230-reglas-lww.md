@@ -209,6 +209,7 @@ cierre de la 231 (`4704cdd8`, con el OK de Victor y el CI verde).
   (abajo) y `R9-951` (el relevo al revés), y la decisión de `R9-952` con la auditoría. **Mergeada a `main` al
   cierre de la 233 (`eded93fc`).** **Sesión 234 (§11):** los arreglos de `R9-949`, `R9-951`, `R9-955`, la ronda 4
   de `R9-939` y `R9-953` están en `main` desde `ab185e3e` (merge de `fix/s234-restore`, CI verde); el build piso los lleva.
+  **Sesión 238 (§17):** los arreglos de `R9-957` y `R9-958` (rama `fix/s238-sync`); el build piso los lleva también, una vez mergeada.
 - **Restaurar con cuenta ante la nube adelantada (`R9-949`, sesión 233).** Con la LWW, el restore pierde el doc
   sin aviso. Victor decidió «que el respaldo gane igual» (AskUserQuestion, 2026-12-16): sellar lo restaurado por
   encima de lo que el motor conoce del doc. Va a la próxima sesión de sync; hasta entonces, compuerta H2.
@@ -1028,3 +1029,131 @@ para unas 100 líneas en 6 archivos no rendía. Sin cambios de `src/lib/sync/`, 
 
 **Lo que queda.** Lo de VISTOS 237e para Victor (§8). La sesión de sync (`R9-957`, `R9-958`): la 238, con Fable desde
 el lunes 2026-12-21 a las 6 PM (`_scratch/S238-PROMPT.md`).
+
+## 17. Sesión 238: la sesión de sync (`R9-957` y `R9-958`)
+
+Fecha: 2026-12-17. Rama `fix/s238-sync` desde `main` (`bdb0144d`), punta de código `32a4ea43`. Nada se desplegó ni se
+pusheó; sin cambios de reglas ni del contrato del servidor. Principal Fable 5.2 `high` (Victor, AskUserQuestion: el
+prompt decía «no antes del lunes 21» y eligió seguir hoy, «sin agentes a menos que sean Opus»); el asesor Fable,
+dos veces (el plan y el cierre); agentes: dos verificadores Opus, uno por número, con mutantes. Duet no: ~70 líneas
+de `src/` en dos archivos de sync, donde Duet no es revisor, y dos verificadores ya leen las pruebas. Evidencia:
+`_scratch/S238/` (las sondas y los scripts) y `_scratch/S238-informes/`.
+
+**El código.**
+
+| Commit                 | Qué                                                                                                                                                |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0df8351e`             | `R9-957`: en `settleIntents`, `ownClock` suma `ownStamps` (la tabla de esa cuenta; el mismo filtro `> intent.at`)                                  |
+| `0e6623cb`             | `R9-958`: un borrado anunciado sin poder leer la fila siempre deja `deleteSeen` (la marca de la copia del otro, al anunciar); `seen` toma la marca |
+| `10b89099`, `00514214` | El verificador de `R9-957`: `s238-verif-r9-957-ownstamps` (9 filas)                                                                                |
+| `11a5bc3e`             | El verificador de `R9-958`: 10 filas en `s234-vistos-borrado`, `s233-d11-dos-motores` y `s230-r9-126-revB-sondas`                                  |
+| `32a4ea43`             | Solo un comentario (`R9-738`: la marca escrita antes del apply sí sube el sello de un borrado)                                                     |
+
+**`R9-957`.** El arreglo posible de `BUGS.md`, tal cual. Lo esperado de las dos filas con conflicto de V1 se
+escribió antes de tocar `src/`, derivado de las filas CONTROL (no pegado de la salida), y se vio en rojo. La tabla
+de `ownStamps` ya está leída cuando se sella: el attach llama a `loadUnsettled` justo antes de `resolveIntents`.
+Con la muerte de verdad (el disco de antes de `stop()`) la tabla ya estaba en disco: va con la escritura de la cola
+que quita la entrada acusada.
+
+**`R9-958`, el diseño (decidido por el principal; Victor delega el diseño técnico de sync).**
+
+_Lo medido antes de diseñar_ (sonda sobre `0df8351e`; el motor real, un adapter de prueba, las dos reglas):
+
+1. **El hallazgo es más ancho que su entrada.** No hace falta el primer borrado «retirado»: alcanza UN borrado
+   anunciado sin poder leer la fila, sobre una intención nueva, con la copia adelantada del otro en la fila. La
+   intención en disco es `{deleted, at}`; la lápida reconstruida sale con la hora del anuncio; la copia entregada de
+   nuevo la saca de la cola y el doc vuelve, sin `set()` y sin aviso. Igual con `stop()` y con la muerte de verdad,
+   a +10 min y a +2 h. El camino vivo sella FUT + 1.
+2. **Hay un hueco al revés, que nadie había visto.** Si la copia adelantada llega DESPUÉS del anuncio sin lectura,
+   `rebase` pone `before` = FUT, `deleteSeen` sigue ausente y `settleIntents` cae a `before` (el respaldo de una
+   intención escrita antes del campo): FUT + 1, por encima del camino vivo, que sella «ahora» (`copied`). La lápida
+   borra en todos lados, sin aviso, una copia que la persona no vio. Rompía el invariante de la 233 («el arranque
+   nunca sella por encima del camino vivo, salvo una intención vieja sin el campo»): una intención nueva con la
+   lectura fallida no se distinguía de una vieja.
+3. **La marca está en disco al morir** (`@sync_marks:<uid>`, `theirs`), también a +2 h (fuera de `MARK_FIRST_MS`).
+4. **Pero el disco no dice CUÁNDO se aplicó la copia.** «Copia antes del anuncio» y «copia después, con la lectura
+   de `rebaseIntent` también fallida» (su `catch` deja la intención como estaba) dejan el mismo disco: `{deleted,
+at}` y la marca en FUT. La primera pide FUT + 1; la segunda, la hora del anuncio.
+
+_Las dos restricciones_ (de las rondas 2 y 3 de `R9-939`): el arranque nunca sella por encima del camino vivo, y
+nunca sobre una copia aplicada después del anuncio.
+
+_Lo elegido: capturar al anunciar._ `noteIntent` le pasa a `IntentLog.add` una función que lee la marca del doc
+(`theirsApplied`, solo con la sesión de esa cuenta). Para un borrado que no pudo leer la fila (`before` ausente),
+`add` SIEMPRE deja `deleteSeen`: lo más nuevo de esa marca, el `deleteSeen` de la intención a la que se une y su
+`before`; `null` si no hay ninguno. Y `seen` (en memoria) toma el máximo de la marca y el `seen` anterior.
+`settleIntents` no cambia.
+
+- _Por qué la marca._ Es lo que el motor sabe de la fila sin leerla: una copia del otro aplicada aquí y que nada de
+  este aparato reemplazó (una entrada propia sobre ella la retira). Si la marca está, la fila es esa copia, o algo
+  más nuevo que el borrado también deja atrás. Lo MÍO más nuevo que el anuncio ya lo sumaba `ownClock`
+  (`recentAcked`, la cola y, desde `R9-957`, `ownStamps`).
+- _Por qué al anunciar y no al arrancar._ Por el punto 4: solo al anunciar se sabe que la copia ya estaba. Una vez
+  puesto, `rebase` no mueve `deleteSeen`: una copia posterior queda fuera, como en el camino vivo.
+- _Por qué siempre, también `null`._ Con el campo puesto, la intención deja de parecer «de antes del campo» y el
+  arranque ya no cae a `before`: cierra el punto 2. `null` se lee como «no había fila que sellar»: la hora del
+  anuncio más `ownClock`, lo mismo que hace el camino vivo sin marca.
+- _Por qué dentro de `add`, después de leer el disco._ La primera llamada de un proceso espera `load()`; una copia
+  aplicada en esa espera está en la fila sin intención que la oiga (`rebase`). Leída en el turno en que la
+  intención entra a la lista, la marca la incluye.
+- _Por qué `seen`._ El gemelo en el camino vivo: con `copied` heredado de la escritura de un proceso anterior,
+  `newestClockOf` deja fuera la marca; sin lectura no había `seen` y la lápida salía con «ahora», bajo la copia que
+  la persona borra (fila 9h). La marca del anuncio es de una copia anterior a ese anuncio: sellar sobre ella es lo
+  que hacen `seen` con lectura (`R9-938`) y `newestClockOf` sin `copied`.
+
+_Lo descartado, con su porqué._
+
+- Leer `theirsApplied` en `settleIntents` cuando faltan `before` y `deleteSeen`: no distingue el punto 4 y sellaría
+  sobre una copia que la persona no vio. Además una marca en disco puede ser de una copia que el proceso anterior
+  no llegó a aplicar (`MARK_FIRST_MS`: la marca se escribe antes).
+- Guardar al anunciar todo `newestClockOf` (también los dos lados de un conflicto): sellaría más que un borrado CON
+  lectura, que guarda solo la fila. El conflicto con «lo suyo» adelantado y la lectura fallida queda como está.
+- Pasarle `over` a la lápida reconstruida (el camino vivo lo lleva): medido, converge sin él con las dos reglas (la
+  copia entregada de nuevo es más vieja que la lápida y no la saca). No se agrega conducta sin una fila que la pida.
+- Un campo nuevo en disco para «no se pudo leer»: `deleteSeen` alcanza, y una versión anterior de la app que lea
+  esa intención la entiende igual.
+
+_Lo que queda, sin número_ (`detail/VISTOS-SIN-NUMERO.md`, 238): el anuncio sin sesión (sin marcas; como el camino
+vivo); dos motores montados (el anuncio se reenvía al motor que escribe la cola, y la marca puede ser del otro); una
+marca leída del disco de una copia que nunca se aplicó (el camino vivo sella igual); la tabla de `ownStamps`
+ilegible al arrancar (`R9-957`).
+
+**Las verificaciones de tercero** (dos agentes Opus, uno por número, cada uno en su worktree sobre `0e6623cb`;
+revert por pieza y mutantes; un mutante vivo y no equivalente, muerto por una fila nueva vista fallar con él).
+MEDIDO. Informes: `_scratch/S238-informes/verif-R9-957.md` y `verif-R9-958.md` (el corredor, en `verif958/`).
+
+- **`R9-957`: ACEPTADO CON CAMBIOS** (solo pruebas). 14 mutantes: 12 muertos, 8 solo por sus filas; 2
+  equivalentes. Las filas del autor no probaban la guarda de cuenta, el filtro sobre `ownStamps`, el máximo de
+  varios sellos, ni otro doc u otra colección. **El autor creía equivalente la guarda `ownStampsUid === uid`; no
+  lo es:** `stop()` deja en memoria la tabla de la cuenta anterior, y con un `stop()` + `start()` mientras el
+  attach lee el disco, sin la guarda la lápida de una cuenta salía con el reloj de la otra. El arranque no sella por
+  encima del camino vivo (por lectura y la fila COMPARACIÓN).
+- **`R9-958`: ACEPTADO CON CAMBIOS** (solo pruebas). 31 entre reverts por pieza y mutantes: 29 muertos, 5 solo por
+  sus filas; 2 equivalentes. Ningún orden de sucesos probado rompe las dos restricciones. La guarda de cuenta de
+  `noteIntent` sí hace falta (medido, con el cambio de cuenta a mitad del anuncio). **El camino vivo cambia en dos
+  casos, no en uno:** además de 9h, un primer borrado con lectura, la copia adelantada después y un SEGUNDO borrado
+  sin lectura: la lápida del primer llamador va a FUT + 1 (antes, «ahora», y se negaba). Es lo que ya hacía un
+  segundo borrado con lectura (la fila «doble» de la 233) y lo que D12-F2 hizo en el arranque: se acepta, y queda
+  dicho aquí porque el commit del arreglo no lo nombra.
+- **Residuos medidos por los verificadores** (P3 angostos, fijados en verde como HUECO; en la entrada de su hallazgo
+  y en VISTOS 238; Victor: «Sin número», CONTINUAR §7): `R9-958` con dos motores montados (el anuncio se
+  reenvía y la marca es del otro motor; con `R9-781`); la marca en disco de una copia que nunca se aplicó (el vivo
+  ya sellaba igual); `R9-957` en el parpadeo de arranque; el set de retenidos ilegible.
+- **Lo que estorbó** (los dos): el arnés de Firestore copiado por archivo, con un solo `snapshotCb` por colección
+  (para dos motores hubo que llamar al callback a mano); en Windows, `timeout` de Git contra `TIMEOUT.EXE` y la
+  consola cp1252; el revert por pieza no distingue una fila de forma de una de conducta. Un agente hizo su commit de
+  `_scratch` con `--no-verify` sin que se le pidiera (lo dijo él mismo; ese commit no se trajo).
+
+**Corridas.** Jest entero con `--maxWorkers=4` sobre `0e6623cb`: 807 suites, 10 090, verdes (`_scratch/S238/jest-2.raw.log`);
+ninguna fila vieja cambió. Sobre `32a4ea43` (con las filas de los verificadores; sin Metro ni worktrees): 808 suites,
+10 109 pruebas, verdes (`_scratch/S238/jest-3.raw.log`); `tsc`, lint (0 errores) y `format:check` limpios;
+`npm run test:rules` 268/268 (sin cambios de reglas).
+
+**Estado.** ✅ ARREGLADO: `R9-957` y `R9-958`. Sin números nuevos. P1 + P2 = 2 (`R9-126`, `R9-136`); «sin etiqueta:
+0».
+
+**Decidido por Victor** (AskUserQuestion, 2026-12-17): seguir hoy y no el lunes 21; los residuos, «Sin número»;
+«Merge y push».
+
+**Lo que queda.** Los dos arreglos van en el build piso del día de publicar
+las reglas (H2), con los demás de sync.

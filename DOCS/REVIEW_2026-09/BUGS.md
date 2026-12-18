@@ -21637,6 +21637,37 @@ set-chain3-enabled true` y después `set-package-networking-enabled false <paque
     filtro `> intent.at`.
   - **➡️ LANZAMIENTO en la sesión 235 — Decidido por Victor** (consultó al asesor): numerarlo; el arreglo, en la
     sesión de sync, con verificador. No es compuerta H2: con la LWW pasa a pérdida con aviso.
+  - **✅ ARREGLADO en la sesión 238** (`0df8351e`): el arreglo posible, tal cual. En `settleIntents`, `ownClock` suma
+    los sellos del doc en `ownStamps` cuando la tabla es de esa cuenta (`ownStampsUid`, `R9-226`), con el mismo
+    filtro `> intent.at`. La tabla ya está leída: el attach llama a `loadUnsettled` antes de `resolveIntents`, en
+    todos los caminos (por lectura). Detalle: `detail/S230-reglas-lww.md` §17.
+    - Filas (`__tests__/s235-sonda-vistos.test.ts`, «S235 V1 — R9-957»): las dos «con conflicto», dadas vuelta a lo
+      del CONTROL sin conflicto (la lápida en E + 1 en este teléfono, en la nube y en el otro; `droppedWrites` 0,
+      ninguna negada). Lo esperado se escribió antes de tocar `src/`, derivado de las filas CONTROL, y se vio en rojo.
+      Nuevas: «la muerte de verdad» (el disco de antes de `stop()`; ×2 reglas): la tabla ya estaba en disco, va con
+      la escritura de la cola que quita la entrada acusada. Con `src/` de `bdb0144d` caen las 4.
+    - **HUECO, MEDIDO y fijado en verde** («HUECO R9-957 (S238), la tabla de `ownStamps` ilegible al arrancar …»):
+      si el arranque no puede leer la tabla (`R9-208`), el mapa está vacío al reconstruir la lápida y sale con la
+      hora del anuncio, como antes. Y algo más: sin la tabla, mi edición E entregada de nuevo cuenta como la copia
+      del otro, saca la lápida de la cola antes de subir (ningún `set()`) y repone la fila. El borrado se deshace
+      aquí SIN aviso; los tres lados quedan iguales (E). Pide todo lo de `R9-957` y además una lectura fallida del
+      disco al arrancar. Sin número (`detail/VISTOS-SIN-NUMERO.md`, 238).
+    - **Verificación de tercero (Opus): ACEPTADO CON CAMBIOS**, solo pruebas (`10b89099`, `00514214`:
+      `__tests__/s238-verif-r9-957-ownstamps.test.ts`, 9 filas; `_scratch/S238-informes/verif-R9-957.md`). 14
+      mutantes: 12 muertos, 8 de ellos solo por filas nuevas (las del autor no probaban la guarda, el filtro sobre
+      `ownStamps`, el máximo de varios sellos, ni otro doc u otra colección), y 2 equivalentes. **La guarda
+      `ownStampsUid === uid` no era equivalente** (el autor lo creía): `stop()` deja en memoria la tabla de la
+      cuenta anterior, y con un `stop()` + `start()` mientras el attach lee el disco, sin la guarda la lápida de B
+      salía con el reloj de A. Por lectura y la fila COMPARACIÓN: el arranque no sella por encima del camino vivo
+      (cada fuente de `ownClock` también la suma `newestClockOf`, con la misma guarda).
+    - **Residuos, MEDIDOS y fijados en verde por el verificador** (P3, variantes de `R9-957`, sin arreglar; sin
+      número, `detail/VISTOS-SIN-NUMERO.md`, 238; **Decidido por Victor en la 238: «Sin número»**, CONTINUAR §7): (1) el parpadeo de
+      arranque («R9-957 y el parpadeo de arranque — HUECO S238-verif, con parpadeo»): un `stop()` + `start()` de la
+      misma cuenta mientras el attach lee los retenidos, y el primer attach sella sin la tabla: la lápida sale en T,
+      bajo E (la divergencia callada de `R9-957`); la fila depende del orden de los turnos. (2) El set de retenidos
+      ilegible («HUECO S238-verif, el set de retenidos ilegible …»): la tabla ni se lee ni queda marcada como
+      ilegible (`ownUnread`); por lectura, un acuse posterior de otro conflicto la reescribiría desde el mapa vacío
+      (el síntoma de `R9-208`).
 
 - **`R9-958` (S234, el medidor de los VISTOS de borrado; numerado en la 235 por Duet D17-8 / sync, el segundo
   borrado sin lectura arma una intención nueva y pierde contra la copia adelantada — P3) — 🐛 en la puerta de
@@ -21653,6 +21684,67 @@ set-chain3-enabled true` y después `set-package-networking-enabled false <paque
     dejó fuera a propósito.
   - **➡️ LANZAMIENTO en la sesión 235 — Decidido por Victor** (consultó al asesor): numerarlo; P3; se cierra con
     diseño, en una sesión de sync.
+  - **Más ancho de lo numerado, MEDIDO en la 238** (sonda sobre `0df8351e`, antes de diseñar). El primer borrado
+    «retirado» sobra: alcanza con UN borrado anunciado que no pudo leer la fila, sobre una intención nueva.
+    - (a) La copia adelantada del otro estaba en la fila al anunciar (la persona la borra) y el proceso muere antes
+      de `queueDelete`: la intención en disco es `{deleted, at}`, la lápida reconstruida sale con la hora del
+      anuncio, la copia entregada de nuevo la saca de la cola y el doc vuelve aquí; ningún `set()`, sin aviso. Con
+      `stop()` y con la muerte de verdad, a +10 min y a +2 h. El camino vivo sí sella FUT + 1 (`newestClockOf` mira
+      la marca).
+    - (b) **Al revés, sin número hasta hoy:** la copia adelantada llega DESPUÉS del anuncio sin lectura (la persona
+      no la vio). `rebase` pone `before` = FUT, `deleteSeen` sigue ausente y `settleIntents` cae a `before` (el
+      respaldo de una intención escrita antes del campo): la lápida sale en FUT + 1, POR ENCIMA del camino vivo (que
+      sella «ahora» y, con la LWW, se niega con aviso), y borra en todos lados, sin aviso, una copia que nadie eligió
+      borrar. Era el hueco del invariante de la 233 («el arranque nunca sella por encima del camino vivo, salvo una
+      intención vieja sin el campo»): una intención NUEVA con la lectura fallida era indistinguible de una vieja.
+  - **✅ ARREGLADO en la sesión 238** (`0e6623cb`; el diseño y su porqué, `detail/S230-reglas-lww.md` §17;
+    **Decidido por el principal**, por la delegación del diseño técnico de sync: no cambia reglas ni el contrato del
+    servidor, ni la forma del disco). La captura es AL ANUNCIAR. Un borrado que no pudo leer la fila siempre deja
+    `deleteSeen` (`IntentLog.add`): lo más nuevo de la marca de la copia del otro aplicada en la fila
+    (`theirsApplied`, leída cuando la intención entra a la lista), el `deleteSeen` de la intención a la que se une y
+    su `before`; `null` si no hay ninguno. `seen` (en memoria) toma la marca, para el camino vivo con `copied`
+    heredado de un proceso anterior. `settleIntents` no cambia: con `deleteSeen` puesto ya no cae a `before`. (a)
+    sale en FUT + 1 y la nube la toma; (b) sale con la hora del anuncio, igual que el camino vivo.
+    - Filas, 30 vistas en rojo con `src/` de `0df8351e`: `__tests__/s234-vistos-borrado.test.ts` (la fila «VISTO
+      S234, el primer borrado retirado», dada vuelta: «R9-958 (S238; era VISTO S234) …», ×2 reglas; y el bloque
+      «R9-958 (S238) — un borrado anunciado sin poder leer la fila, con una intencion NUEVA»: la copia antes, ×2
+      reglas × {`stop()`, muerte de verdad, +2 h}; la copia después, × {la fila suya, la mía acusada, unida a mi
+      edición anunciada} × {`stop()`, muerte de verdad, LWW}; los CONTROL del camino vivo, que pasan con y sin el
+      arreglo); `__tests__/s230-r9-126-negacion.test.ts` («9h R9-958», el camino vivo);
+      `__tests__/s238-r9-958-borrado-sin-lectura-intents.test.ts` (17, la forma de la intención).
+    - **HUECO, MEDIDO y fijado en verde** («HUECO R9-958 (S238), el anuncio con la sesion cerrada …»): sin sesión el
+      motor no tiene marcas (`stop()` las vacía) y `deleteSeen` queda en `null`: la lápida sale con la hora del
+      anuncio y la copia adelantada vuelve, como antes. El camino vivo sin sesión hace lo mismo (`newestClockOf`
+      tampoco las mira). Sin número (`detail/VISTOS-SIN-NUMERO.md`, 238).
+    - Jest entero sobre `0e6623cb`: 807 suites, 10 090, verdes; ninguna fila vieja cambió.
+    - **Verificación de tercero (Opus): ACEPTADO CON CAMBIOS**, solo pruebas (`11a5bc3e`: 7 filas en
+      `s234-vistos-borrado`, 2 en `s233-d11-dos-motores`, 1 en `s230-r9-126-revB-sondas`;
+      `_scratch/S238-informes/verif-R9-958.md`). 31 entre reverts por pieza y mutantes: 29 muertos, 5 de ellos solo
+      por filas nuevas (`seen` de la intención nueva, que solo caía por la forma; la guarda de cuenta de
+      `noteIntent`; `marksSeen` en vez de `theirsApplied`; la marca leída antes de `getLocal`), y 2 equivalentes
+      (`this.uid !== null`, ya implicado; la rama `unread` de la unión). Ningún orden de sucesos probado (anuncios
+      con y sin lectura; copias antes, durante, entre y después; uniones; `withdraw`; dos motores; sin sesión; cambio
+      de cuenta) rompe los dos invariantes: donde el arreglo cambia el disco, el arranque queda igual o por debajo
+      del camino vivo. **La guarda de cuenta de `noteIntent` sí hace falta** (medido): con un `stop()` +
+      `start(B)` mientras el anuncio de A espera su lectura, sin ella la intención de A llevaba la marca de B.
+    - **El camino vivo cambia en dos casos, no en uno** (el commit nombra solo el primero). (1) «9h»: `copied`
+      heredado de un proceso anterior y un borrado sin lectura. (2) MEDIDO por el verificador (fila «S238-verif: la
+      copia +10 min entre los dos anuncios, el segundo no pudo leer la fila …», `s230-r9-126-revB-sondas`): un
+      primer borrado anunciado (lee la fila), la copia adelantada aplicada después y un SEGUNDO borrado anunciado
+      sin lectura: la lápida del primer llamador va ahora a FUT + 1; antes salía con «ahora» y se negaba. Es lo
+      mismo que ya hacía un segundo borrado CON lectura (la fila «doble» de la 233, el lado aceptado: alguien de
+      este proceso anunció un borrado con esa copia ya en la fila) y lo que la ronda 4 de `R9-939` hizo en el
+      arranque (D12-F2).
+    - **Residuos del verificador** (sin número, `detail/VISTOS-SIN-NUMERO.md`, 238; **Decidido por Victor en la
+      238: «Sin número»**, CONTINUAR §7): (1) **MEDIDO, dos motores** («HUECO S238-verif R9-958, dos motores …», ×2,
+      `s233-d11-dos-motores`): la copia la aplica el motor viejo, el anuncio sin lectura se reenvía al nuevo, que
+      lee SU marca (ninguna): `deleteSeen` `null`; vivo, FUT + 1; si el proceso muere, la hora del anuncio y el doc
+      vuelve sin aviso: el daño (a), intacto con dos árboles montados (`R9-781`, como `R9-956`). Idea del
+      verificador, sin probar: que el motor que reenvía sume su propia marca. (2) MEDIDO: la marca en disco de una
+      copia que nunca se aplicó (`MARK_FIRST_MS`): vivo y arranque sellan los dos FUT + 1 y borran en todos lados
+      una copia que no estuvo en la fila; el camino vivo ya lo hacía. (3) MEDIDO: una copia aplicada mientras el
+      anuncio espera su lectura cuenta como «antes» en los dos caminos. (4) POR LECTURA: un turno entre
+      `rebaseIntent` y la escritura de la marca; el arranque toma la marca vieja (por debajo del vivo).
 
 - **`R9-959` (S235, el AVD / la pantalla de Inicio anima oculta — P3) — 🐛 con la pantalla de Inicio montada (la
   primera pestaña, así que casi siempre), el hilo principal de la app gasta 15-22 % de CPU en cualquier pantalla,

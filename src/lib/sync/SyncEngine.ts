@@ -3283,6 +3283,25 @@ export class SyncEngine {
         if (gate.withdrawn) this.intents.withdraw(added);
         else gate.noted = {intents: this.intents, added};
       },
+      // R9-958 (S238) — a delete that could not read the row (the `catch`
+      // above) is announced over the copy of the other device this engine
+      // applied on it, if its mark still stands (`theirsApplied`; an entry
+      // of this device over that copy drops it): that is the row the user
+      // deletes, as far as anything here knows. With nothing in its place the
+      // intention carried no clock of the row, and the tombstone a start
+      // rebuilt (`settleIntents`) took the hour of the announcement, under a
+      // copy whose clock runs ahead: delivered again, the copy went over the
+      // tombstone and the doc the user deleted was back, here and in the
+      // cloud, with no notice; `queueDelete` stamps over that mark
+      // (`newestClockOf`). Read when the intention joins the list, not at
+      // the start: a mark of the start read from disk at once is not known
+      // to be on the row either, and `newestClockOf` takes it the same. Only
+      // this session's marks (with none, `theirsApplied` is empty or another
+      // account's, as there).
+      () =>
+        this.uid !== null && this.uid === uid
+          ? this.theirsApplied.get(suppressKey(collection, id))
+          : undefined,
     );
   }
 
@@ -3446,12 +3465,22 @@ export class SyncEngine {
       // process ended (a second tombstone with its clock, as before). An
       // edit stamped in the very millisecond of the announcement still ties
       // (the family of R9-937).
+      // R9-957 (S238) — and the ones the server took while the doc's
+      // conflict waited (`ownStamps`, read from disk by this attach before
+      // the intentions are settled, `loadUnsettled`): the ack of an edit of
+      // a doc in conflict goes there, not to `recentAcked` (`noteOwnAcked`),
+      // and the tombstone went under that edit, as before round 4. By the
+      // account the table belongs to (R9-226); a table that could not be
+      // read (R9-208) holds none, and the tombstone is as it was.
       const ownClock = Math.max(
         0,
         ...[
           ...(this.recentAcked.get(
             `${uid}\u0000${suppressKey(intent.collection, intent.id)}`,
           ) ?? []),
+          ...(this.ownStampsUid.get(intent.collection) === uid
+            ? (this.ownStamps.get(intent.collection)?.get(intent.id) ?? [])
+            : []),
           queued ? updatedAtOf(queued.data) : 0,
         ].filter(clock => clock > intent.at),
       );
@@ -5916,7 +5945,11 @@ export class SyncEngine {
     // the other device's lost an edit of this one: Jx, S198), and the other
     // device's next write within 30 s was asked about: a false conflict. Dead
     // after this write and before the apply, the mark names a clock the local
-    // copy does not have, and it does nothing. Only disk gets it before the
+    // copy does not have, and it does nothing to the window. (Not nothing at
+    // all, S238: a delete made before the copy is delivered again is stamped
+    // over that mark, by `newestClockOf` and by a delete announced with no
+    // read of the row, R9-958. A known gap, the live path's and the start's
+    // alike.) Only disk gets it before the
     // apply (`marksPending`): in memory the doc's mark stays the local
     // copy's, for the decisions above and for an edit made here meanwhile.
     // The local copy is read again after the write and everything above

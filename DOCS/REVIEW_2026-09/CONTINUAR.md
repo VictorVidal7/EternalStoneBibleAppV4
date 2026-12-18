@@ -633,6 +633,19 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     `main` de antes y en la rama (con un juego abierto en Windows). `validate` (por partes): verde, 806 suites,
     10 048; reglas 268. **Nada publicado.** **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0». **Sigue:** la
     238 (sync, `R9-957` y `R9-958`, con Fable desde el lunes 2026-12-21 a las 6 PM; `_scratch/S238-PROMPT.md`).
+51. **La 238: la sesión de sync** (`fix/s238-sync`, sobre `main` `bdb0144d`; punta de código `32a4ea43`; sin
+    mergear; detalle en `detail/S230-reglas-lww.md` §17; 2026-12-17, por decisión de Victor y no el lunes 21):
+    principal Fable 5.2 `high`, asesor Fable dos veces, dos verificadores Opus con mutantes. ✅ `R9-957`
+    (`0df8351e`: `ownClock` suma `ownStamps`) y ✅ `R9-958` (`0e6623cb`: un borrado anunciado sin poder leer la
+    fila deja `deleteSeen` con la marca de la copia del otro, capturada AL ANUNCIAR; el diseño, decidido por el
+    principal, en §17). MEDIDO antes de diseñar: `R9-958` era más ancho (basta un borrado sin lectura) y tenía un
+    caso inverso sin número (la copia que llega después del anuncio: el arranque sellaba por encima del camino vivo y
+    borraba una copia que nadie vio); el mismo arreglo lo cierra. Los dos verificadores: «acepto con cambios», solo
+    pruebas (14 y 31 mutantes; 19 filas suyas). Residuos P3 medidos y sin número (VISTOS 238): dos motores, el
+    parpadeo de arranque, lecturas fallidas del disco. `validate` (por partes): verde, 808 suites,
+    10 109; reglas 268, sin cambios. **Nada publicado.** **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta:
+    0». **Sigue:** el OK de Victor para mergear (§8); la 239 (`_scratch/S239-PROMPT.md`): preparar la auditoría
+    de producción (H2, solo lectura; nada se lee de producción sin el sí de Victor).
 
 Lo de abajo es el registro de antes.
 
@@ -1102,6 +1115,20 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **Decidido por Victor en la 238** (en el chat de la 238, 2026-12-17; AskUserQuestion). Manda sobre `BUGS.md`.
+  Detalle: `detail/S230-reglas-lww.md` §17.
+  1. **La sesión de sync, hoy y no el lunes 21:** el prompt decía «no antes del lunes 2026-12-21 a las 6 PM» (el cupo
+     de Fable). Victor: «opción 2 [seguir ahora con Fable] sin agentes a menos que sean Opus con advisor estimado».
+     Se hizo con el principal Fable, dos verificadores Opus y el asesor contado (dos veces). La lectura de «con
+     advisor estimado» como «el asesor, contado» es del principal.
+  2. **Por el principal** (la delegación del diseño técnico de sync; no cambia reglas ni el contrato del servidor):
+     el diseño de `R9-958`, la marca capturada al anunciar (§17).
+  3. **Los residuos medidos por los verificadores: «Sin número»** (AskUserQuestion). Los cinco huecos P3 angostos
+     (`R9-958` con dos motores, `R9-958` sin sesión, la marca en disco de una copia que nunca se aplicó, `R9-957`
+     en el parpadeo de arranque, la tabla o el set de retenidos ilegibles) quedan como residuos en la entrada de su
+     hallazgo y en VISTOS 238, con su fila HUECO. No se reabre.
+  4. **Merge y push** de `fix/s238-sync`.
 
 - **Decidido por Victor en la 237e** (en el chat de la 237e, 2026-12-17; AskUserQuestion). Manda sobre `BUGS.md`.
   Detalle: `detail/S230-reglas-lww.md` §16.
@@ -2561,6 +2588,13 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
     `SafeAreaView` pinta claro arriba); tres cargas quedan anotadas en la guarda (`R9-729`).
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
+
+- **De la 238** (ver `detail/S230-reglas-lww.md` §17).
+  - ~~**El OK de merge y push**~~ Victor: «Merge y push» (§7).
+  - ~~**Los residuos medidos por los verificadores**~~ Victor: «Sin número» (§7). Lo que decía: (P3 angostos de sync; hoy, sin número: en la entrada de su
+    hallazgo y en VISTOS 238, como el HUECO B de `R9-951`): ¿se numera alguno? Los tres con pérdida callada
+    medida: `R9-958` con dos motores montados (iría con `R9-781`, como `R9-956`), `R9-957` en el parpadeo de
+    arranque, y la tabla o el set de retenidos ilegibles al arrancar (la familia de `R9-208`).
 
 - **De la 237e** (ver `detail/S230-reglas-lww.md` §16; capturas en `_scratch/S237e-avd/` y `_scratch/S237e-avd2/`).
   - ~~**El aviso a letra 2,0 y el detalle de un bloqueado**~~ Victor: solo la cuenta desde 1,5; el texto, en la rama (§7).

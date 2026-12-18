@@ -1279,3 +1279,9 @@ Lo medido, en `_scratch/S237e-avd/informe.md` y `_scratch/S237e-avd2/notas.md.tx
 - **Un toast dibujado dentro del lector inmersivo** (oculta la barra de estado): el único que se pudo provocar, el
   aviso de logro, espera a que se cierre.
 - **Los toasts con el inset en iOS** (sigue en 60; no hay aparato).
+
+## De la sesión 238 (para el aparato)
+
+Nada nuevo: `R9-957` y `R9-958` son del motor y se midieron en jest (`detail/S230-reglas-lww.md` §17). Lo que sigue
+pidiendo aparato es de antes: los dos árboles montados a la vez (`R9-781`), de donde cuelgan `R9-956` y el residuo
+de `R9-958` con dos motores.

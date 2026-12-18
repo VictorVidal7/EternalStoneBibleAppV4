@@ -1115,12 +1115,16 @@ describe('R9-939 (S234, Duet D12-F2) — un anuncio de borrado sin lectura sobre
   // (`covered`), aun con una escritura del disco fallida en medio. Ningun
   // llamador de hoy retira un borrado (`HighlightService` retira una
   // edicion). Lo que queda es otro hueco, anterior a la 233: un anuncio de
-  // borrado NUEVO que no pudo leer la fila no tiene ni `before` ni
-  // `deleteSeen`, y la lapida reconstruida sale con la hora del anuncio,
-  // por debajo de la copia +10 min: la copia gana (aqui y en la nube) y el
-  // borrado se pierde, sin aviso. Fijado como esta.
+  // borrado NUEVO que no pudo leer la fila no tenia ni `before` ni
+  // `deleteSeen`, y la lapida reconstruida salia con la hora del anuncio,
+  // por debajo de la copia +10 min: la copia ganaba (aqui y en la nube) y el
+  // borrado se perdia, sin aviso (`cola`: `t` = `at`; `local` y `nube`:
+  // 'Nfut'; ningun `set()`).
+  // R9-958 (S238), ARREGLADO: el anuncio que no pudo leer la fila toma la
+  // marca de la copia del otro aplicada en ella (`theirsApplied`), que es
+  // la que la persona borra, y la deja en `deleteSeen`: FUT + 1.
   it.each(REGLAS)(
-    'VISTO S234, el primer borrado retirado: la intencion se olvida con la copia +10 min; el segundo borrado sin lectura sale con la hora del anuncio y la copia vuelve — %s',
+    'R9-958 (S238; era VISTO S234), el primer borrado retirado: la intencion se olvida con la copia +10 min; el segundo borrado sin lectura va por delante de esa copia (FUT + 1) y la nube lo toma — %s',
     async (_n, lww) => {
       mockRuleLww = lww;
       const uid = `u-s234-retirado-${lww}`;
@@ -1153,23 +1157,311 @@ describe('R9-939 (S234, Duet D12-F2) — un anuncio de borrado sin lectura sobre
           id: 'doc',
           deleted: true,
           at: expect.any(Number),
+          deleteSeen: FUT,
         },
       ]);
       const {p2, cola} = await arrancar(tel, uid);
       expect(cola).toEqual([
-        {id: 'doc', borrada: true, t: disco[0].at, over: undefined},
+        {id: 'doc', borrada: true, t: FUT + 1, over: undefined},
       ]);
       expect(foto(p2, tel, uid, 'doc', T)).toMatchObject({
-        local: 'Nfut',
-        nube: 'Nfut',
+        local: null,
+        nube: 'LAPIDA(Nfut)',
         cola: [],
         droppedWrites: 0,
         lastError: null,
       });
-      expect(sets(uid)).toEqual({ok: 0, vieja: 0, otra: 0});
+      expect(reloj(coll(uid).__cloud('doc'))).toBe(FUT + 1);
+      expect(sets(uid)).toEqual({ok: 1, vieja: 0, otra: 0});
       p2.stop();
     },
   );
+});
+
+// -------------------------------------------------------------
+// R9-958 (S238) — un borrado anunciado SIN poder leer la fila
+// -------------------------------------------------------------
+
+describe('R9-958 (S238) — un borrado anunciado sin poder leer la fila, con una intencion NUEVA', () => {
+  type Caso = {
+    /** Cuanto adelanta el reloj del otro aparato. */
+    fut: number;
+    /** La copia adelantada llega antes o despues del anuncio. */
+    copia: 'antes' | 'despues';
+    /** `stop`: el proceso se cierra en orden; `real`: muere (el disco es
+     *  el de antes de `stop()`); `vivo`: sigue y llama a `queueDelete`. */
+    fin: 'stop' | 'real' | 'vivo';
+    /** La fila de antes: la copia A del otro (con su marca), mi edicion
+     *  acusada (sin marca), o mi edicion ANUNCIADA y sin escribir todavia
+     *  (el borrado se une a esa intencion, que no tiene `deleteSeen`). */
+    fila?: 'suya' | 'mia' | 'mia-anunciada';
+    /** El anuncio se hace con la sesion cerrada. */
+    sinSesion?: boolean;
+  };
+
+  /**
+   * La fila es A (T - 1 min). Con `copia: 'antes'`, el otro aparato escribe
+   * Nfut (su reloj adelantado) y se aplica: es la fila que la persona ve y
+   * borra. El borrado se anuncia sin poder leer la fila. Con `copia:
+   * 'despues'`, Nfut llega ahora: la persona no la vio. El llamador quita la
+   * fila y el proceso termina (o sigue, `vivo`).
+   */
+  async function sinLectura(uid: string, lww: boolean, c: Caso) {
+    mockRuleLww = lww;
+    const T = Date.now();
+    const FUT = T + c.fut;
+    const tel = await telefono(uid, T - 5 * MIN);
+    if (c.fila === 'mia') {
+      editar(tel.engine, tel, 'doc', copia('A', T - MIN));
+    } else {
+      otro(uid, 'doc', copia('A', T - MIN));
+    }
+    await settle(30);
+    expect(ver(tel.localStore.get('doc'))).toBe('A');
+    expect(tel.engine.__getQueueForTests()).toEqual([]);
+    if (c.fila === 'mia-anunciada') await tel.engine.intend('test', 'doc');
+    if (c.copia === 'antes') {
+      otro(uid, 'doc', copia('Nfut', FUT));
+      await settle(30);
+      expect(ver(tel.localStore.get('doc'))).toBe('Nfut');
+    }
+    if (c.sinSesion) {
+      tel.engine.stop();
+      await settle();
+    }
+    jest
+      .spyOn(tel.adapter, 'getLocal')
+      .mockRejectedValueOnce(new Error('lectura'));
+    await tel.engine.intend('test', 'doc', true);
+    if (c.copia === 'despues') {
+      otro(uid, 'doc', copia('Nfut', FUT));
+      await settle(30);
+      expect(ver(tel.localStore.get('doc'))).toBe('Nfut');
+    }
+    const disco = await intencionesEnDisco();
+    tel.localStore.delete('doc');
+    if (c.fin === 'vivo') {
+      tel.engine.queueDelete('test', 'doc');
+      const cola = enCola(tel.engine);
+      await settle(30);
+      await reintentar(tel.engine, 9);
+      return {tel, p: tel.engine, T, FUT, disco, cola};
+    }
+    const antes =
+      c.fin === 'real'
+        ? await AsyncStorage.multiGet(await AsyncStorage.getAllKeys())
+        : null;
+    tel.engine.stop();
+    await settle();
+    if (antes) {
+      await AsyncStorage.clear();
+      await AsyncStorage.multiSet(
+        antes.filter((p): p is [string, string] => p[1] !== null),
+      );
+    }
+    const {p2, cola} = await arrancar(tel, uid);
+    return {tel, p: p2, T, FUT, disco, cola};
+  }
+
+  const FINES = [
+    ['el proceso se cierra', 'stop', 10 * MIN],
+    ['el proceso muere', 'real', 10 * MIN],
+    ['el proceso muere, el reloj del otro +2 h', 'real', 2 * HOUR],
+  ] as const;
+
+  // La copia adelantada estaba en la fila al anunciar el borrado: la persona
+  // la borro. Antes (medido en `0df8351e`, las seis): la intencion en disco
+  // no llevaba ningun reloj de la fila, la lapida reconstruida salia con la
+  // hora del anuncio, la copia entregada de nuevo la sacaba de la cola y el
+  // doc volvia aqui, sin `set()` y sin aviso. La marca de la copia ya estaba
+  // en disco al morir (tambien a +2 h, fuera de `MARK_FIRST_MS`).
+  describe.each(REGLAS)(
+    'la copia adelantada llega ANTES del anuncio — %s',
+    (_n, lww) => {
+      it.each(FINES)(
+        '%s: la lapida reconstruida va por delante de esa copia (FUT + 1), la nube la toma y el doc no vuelve',
+        async (_m, fin, fut) => {
+          const uid = `u-s238-antes-${fin}-${fut}-${lww}`;
+          const r = await sinLectura(uid, lww, {fut, copia: 'antes', fin});
+          expect(r.disco).toEqual([
+            {
+              uid,
+              collection: 'test',
+              id: 'doc',
+              deleted: true,
+              at: expect.any(Number),
+              deleteSeen: r.FUT,
+            },
+          ]);
+          expect(r.cola).toEqual([
+            {id: 'doc', borrada: true, t: r.FUT + 1, over: undefined},
+          ]);
+          expect(foto(r.p, r.tel, uid, 'doc', r.T)).toMatchObject({
+            local: null,
+            nube: 'LAPIDA(Nfut)',
+            cola: [],
+            conflictos: [],
+            droppedWrites: 0,
+            lastError: null,
+          });
+          expect(reloj(coll(uid).__cloud('doc'))).toBe(r.FUT + 1);
+          expect(sets(uid)).toEqual({ok: 1, vieja: 0, otra: 0});
+          r.p.stop();
+        },
+      );
+
+      // CONTROL (pasa con y sin el arreglo): el camino vivo ya sellaba sobre
+      // la marca (`newestClockOf`).
+      it('CONTROL, el proceso vive (`queueDelete`): FUT + 1', async () => {
+        const uid = `u-s238-antes-vivo-${lww}`;
+        const r = await sinLectura(uid, lww, {
+          fut: 10 * MIN,
+          copia: 'antes',
+          fin: 'vivo',
+        });
+        expect(r.cola).toEqual([
+          {id: 'doc', borrada: true, t: r.FUT + 1, over: r.FUT},
+        ]);
+        expect(reloj(coll(uid).__cloud('doc'))).toBe(r.FUT + 1);
+        expect(sets(uid)).toEqual({ok: 1, vieja: 0, otra: 0});
+        r.p.stop();
+      });
+    },
+  );
+
+  // La copia adelantada llega DESPUES del anuncio: la persona no la vio, y
+  // el camino vivo no sella sobre ella (`copied`; la ronda 2 de `R9-939`).
+  // Antes (medido en `0df8351e`): sin `deleteSeen`, el arranque tomaba la
+  // intencion por una de antes del campo y caia a `before`, que `rebase`
+  // ya habia movido a FUT: la lapida salia en FUT + 1 y borraba en todos
+  // lados, sin aviso, una copia que nadie eligio borrar. Ahora el anuncio
+  // deja `deleteSeen` (la marca de A, o `null` si la fila era mia) y el
+  // arranque hace lo mismo que el camino vivo: la hora del anuncio.
+  describe.each([
+    ['la fila era la copia A del otro', 'suya'],
+    ['la fila era mi edicion acusada (sin marca)', 'mia'],
+    [
+      'unido a mi edicion anunciada (una intencion sin `deleteSeen`)',
+      'mia-anunciada',
+    ],
+  ] as const)(
+    'la copia adelantada llega DESPUES del anuncio; %s',
+    (_n, fila) => {
+      const visto = (T: number) => (fila === 'mia' ? null : T - MIN);
+
+      it.each([
+        ['el proceso se cierra', 'stop'],
+        ['el proceso muere', 'real'],
+      ] as const)(
+        '%s, reglas de hoy: la lapida reconstruida sale con la hora del anuncio, por debajo de esa copia, como el camino vivo',
+        async (_m, fin) => {
+          const uid = `u-s238-despues-${fila}-${fin}-hoy`;
+          const r = await sinLectura(uid, false, {
+            fut: 10 * MIN,
+            copia: 'despues',
+            fin,
+            fila,
+          });
+          expect(r.disco).toEqual([
+            {
+              uid,
+              collection: 'test',
+              id: 'doc',
+              deleted: true,
+              before: r.FUT,
+              at: expect.any(Number),
+              deleteSeen: visto(r.T),
+            },
+          ]);
+          const at = r.disco[0].at as number;
+          expect(at).toBeLessThan(r.FUT);
+          expect(r.cola).toEqual([
+            {id: 'doc', borrada: true, t: at, over: r.FUT},
+          ]);
+          expect(reloj(coll(uid).__cloud('doc'))).toBe(at);
+          expect(sets(uid)).toMatchObject({vieja: 0, otra: 0});
+          r.p.stop();
+        },
+      );
+
+      it('el proceso muere, reglas LWW: la lapida se niega (el aviso) y la copia que la persona no vio sigue', async () => {
+        const uid = `u-s238-despues-${fila}-real-lww`;
+        const r = await sinLectura(uid, true, {
+          fut: 10 * MIN,
+          copia: 'despues',
+          fin: 'real',
+          fila,
+        });
+        const at = r.disco[0].at as number;
+        expect(r.cola).toEqual([
+          {id: 'doc', borrada: true, t: at, over: r.FUT},
+        ]);
+        expect(foto(r.p, r.tel, uid, 'doc', r.T)).toMatchObject({
+          local: 'Nfut',
+          nube: 'Nfut',
+          cola: [],
+          droppedWrites: 1,
+        });
+        expect(sets(uid)).toMatchObject({vieja: 8, otra: 0});
+        r.p.stop();
+      });
+
+      // CONTROL (pasa con y sin el arreglo): lo que hace el camino vivo.
+      it('CONTROL, el proceso vive (`queueDelete`), LWW: la lapida sale con el reloj de ahora, se niega y la copia sigue', async () => {
+        const uid = `u-s238-despues-${fila}-vivo-lww`;
+        const r = await sinLectura(uid, true, {
+          fut: 10 * MIN,
+          copia: 'despues',
+          fin: 'vivo',
+          fila,
+        });
+        expect(r.cola).toHaveLength(1);
+        expect(r.cola[0].t).toBeLessThan(r.FUT);
+        expect(foto(r.p, r.tel, uid, 'doc', r.T)).toMatchObject({
+          local: 'Nfut',
+          nube: 'Nfut',
+          droppedWrites: 1,
+        });
+        r.p.stop();
+      });
+    },
+  );
+
+  // HUECO, fijado como esta: sin sesion el motor no tiene marcas (`stop()`
+  // las vacia; `newestClockOf` tampoco las mira) y el anuncio deja
+  // `deleteSeen` en `null`: la lapida reconstruida sale con la hora del
+  // anuncio y la copia adelantada vuelve, como antes de `R9-958`. El camino
+  // vivo sin sesion hace lo mismo.
+  it('HUECO R9-958 (S238), el anuncio con la sesion cerrada: sin marca, `deleteSeen` es `null`, la lapida sale con la hora del anuncio y la copia adelantada vuelve sin aviso', async () => {
+    const uid = 'u-s238-sin-sesion';
+    const r = await sinLectura(uid, true, {
+      fut: 10 * MIN,
+      copia: 'antes',
+      fin: 'stop',
+      sinSesion: true,
+    });
+    expect(r.disco).toEqual([
+      {
+        uid,
+        collection: 'test',
+        id: 'doc',
+        deleted: true,
+        at: expect.any(Number),
+        deleteSeen: null,
+      },
+    ]);
+    expect(r.cola).toEqual([
+      {id: 'doc', borrada: true, t: r.disco[0].at, over: undefined},
+    ]);
+    expect(foto(r.p, r.tel, uid, 'doc', r.T)).toMatchObject({
+      local: 'Nfut',
+      nube: 'Nfut',
+      cola: [],
+      droppedWrites: 0,
+    });
+    expect(sets(uid)).toEqual({ok: 0, vieja: 0, otra: 0});
+    r.p.stop();
+  });
 });
 
 // -------------------------------------------------------------
@@ -1280,6 +1572,361 @@ describe('R9-939 (S234) — el borrado anunciado ANTES de mi edicion, que sube a
       } finally {
         r.spy.mockRestore();
       }
+    },
+  );
+});
+
+// -------------------------------------------------------------
+// S238 — verificacion de tercero de R9-958 (`verif-R9-958`). Filas que
+// matan mutantes que las del autor dejaban vivos, y dos HUECOS medidos.
+// -------------------------------------------------------------
+
+describe('S238-verif R9-958 — un borrado anunciado sin poder leer la fila: lo que las filas del autor no miraban', () => {
+  // Mata el revert de `seen` en la intencion NUEVA (`add`, `{seen: mark}`)
+  // por conducta (antes solo la forma, en `s238-…-intents`). La copia
+  // adelantada Nfut en la fila, el borrado anunciado sin lectura y OTRA
+  // copia (N2, +11 min) aplicada DESPUES del anuncio (`copied`: el camino
+  // vivo deja fuera `before` y la marca). `queueDelete` sin lastKnown sella
+  // sobre la marca que el anuncio leyo (FUT + 1), por DEBAJO de N2, como el
+  // anuncio que SI lee la fila (`s230-r9-126-revB-sondas`, «R9-938 (S233):
+  // intencion NUEVA, sin lastKnown»). Sin el `seen`, la hora de ahora.
+  it('S238-verif: intencion NUEVA sin lectura, Nfut en la fila y N2 (+11 min) aplicada despues del anuncio: `queueDelete` sin lastKnown va sobre la marca leida al anunciar (FUT + 1), por debajo de N2, como el anuncio que lee', async () => {
+    mockRuleLww = true;
+    const uid = 'u-s238v-seen-nueva';
+    const T = Date.now();
+    const FUT = T + 10 * MIN;
+    const tel = await telefono(uid, T - 5 * MIN);
+    otro(uid, 'doc', copia('Nfut', FUT));
+    await settle(30);
+    expect(ver(tel.localStore.get('doc'))).toBe('Nfut');
+    jest
+      .spyOn(tel.adapter, 'getLocal')
+      .mockRejectedValueOnce(new Error('lectura'));
+    await tel.engine.intend('test', 'doc', true);
+    otro(uid, 'doc', copia('N2', FUT + MIN));
+    await settle(30);
+    expect(ver(tel.localStore.get('doc'))).toBe('N2');
+    expect(await intencionesEnDisco()).toEqual([
+      {
+        uid,
+        collection: 'test',
+        id: 'doc',
+        deleted: true,
+        before: FUT + MIN,
+        at: expect.any(Number),
+        deleteSeen: FUT,
+      },
+    ]);
+    tel.engine.__setOnlineForTests(false);
+    tel.localStore.delete('doc');
+    tel.engine.queueDelete('test', 'doc');
+    await settle();
+    expect(enCola(tel.engine)).toEqual([
+      {id: 'doc', borrada: true, t: FUT + 1, over: FUT + MIN},
+    ]);
+    tel.engine.stop();
+  });
+
+  // Mata «la marca de `marksSeen`» (la vista en ESTA sesion) en vez de
+  // `theirsApplied`: la copia adelantada se aplico en el proceso ANTERIOR
+  // (su marca se lee del disco al arrancar, `loadMarks`) y en este la
+  // lectura de la fila falla desde el arranque (la entrega de esa copia no
+  // llega a `marksSeen`) hasta el anuncio. El proceso muere antes de
+  // `queueDelete`: la lapida reconstruida va por delante de esa copia
+  // (FUT + 1), como iria la del camino vivo (`newestClockOf` mira
+  // `theirsApplied`). Con `marksSeen`: `deleteSeen` null, la hora del
+  // anuncio, y la copia que la persona borro volvia sin aviso.
+  it('S238-verif: la copia adelantada aplicada en el proceso ANTERIOR (su marca, del disco) y la fila ilegible desde el arranque hasta el anuncio: la lapida reconstruida va por delante (FUT + 1) y el doc no vuelve', async () => {
+    mockRuleLww = true;
+    const uid = 'u-s238v-marca-disco';
+    const T = Date.now();
+    const FUT = T + 10 * MIN;
+    const tel = await telefono(uid, T - 5 * MIN);
+    otro(uid, 'doc', copia('Nfut', FUT));
+    await settle(30);
+    expect(ver(tel.localStore.get('doc'))).toBe('Nfut');
+    tel.engine.stop();
+    await settle();
+    const lectura = jest
+      .spyOn(tel.adapter, 'getLocal')
+      .mockRejectedValue(new Error('lectura'));
+    const p1 = new SyncEngine();
+    p1.register(tel.adapter);
+    await p1.start(uid);
+    await settle(30);
+    await p1.intend('test', 'doc', true);
+    lectura.mockRestore();
+    const disco = await intencionesEnDisco();
+    expect(disco).toEqual([
+      {
+        uid,
+        collection: 'test',
+        id: 'doc',
+        deleted: true,
+        at: expect.any(Number),
+        deleteSeen: FUT,
+      },
+    ]);
+    tel.localStore.delete('doc');
+    p1.stop();
+    await settle();
+    const {p2, cola} = await arrancar(tel, uid);
+    expect(cola).toEqual([
+      {id: 'doc', borrada: true, t: FUT + 1, over: undefined},
+    ]);
+    expect(foto(p2, tel, uid, 'doc', T)).toMatchObject({
+      local: null,
+      nube: 'LAPIDA(Nfut)',
+      cola: [],
+      droppedWrites: 0,
+    });
+    expect(sets(uid)).toEqual({ok: 1, vieja: 0, otra: 0});
+    p2.stop();
+  });
+
+  // Mata la guarda de `noteIntent` quitada o sin comparar la cuenta
+  // (`this.uid !== null` solo): el anuncio de A espera su lectura de la fila
+  // (que falla) mientras la sesion pasa a B, que tiene la marca de SU copia
+  // del mismo doc (+30 min). Con la guarda, la intencion de A no lleva nada
+  // de B (`deleteSeen` null) y la lapida que reconstruye el arranque de A
+  // sale con la hora del anuncio. Sin ella, `deleteSeen` = la marca de B y la
+  // lapida de A salia con el reloj de B + 1 (invariante 3: nada cruza
+  // cuentas).
+  it('S238-verif: el anuncio de A espera su lectura mientras la sesion pasa a B (con la marca de su copia del mismo doc): la intencion de A no lleva la marca de B y su lapida reconstruida sale con la hora del anuncio', async () => {
+    mockRuleLww = true;
+    const A = 'u-s238v-cuenta-a';
+    const B = 'u-s238v-cuenta-b';
+    const T = Date.now();
+    const FUTB = T + 30 * MIN;
+    const tel = await telefono(B, T - 5 * MIN);
+    otro(B, 'doc', copia('NB', FUTB));
+    await settle(30);
+    expect(ver(tel.localStore.get('doc'))).toBe('NB');
+    tel.engine.stop();
+    await settle();
+    await AsyncStorage.setItem(`@sync_first_push_done:${A}`, '2');
+    await AsyncStorage.setItem(
+      cursorStorageKey('test', A),
+      String(T - 5 * MIN),
+    );
+    await tel.engine.start(A);
+    await settle(30);
+    let soltar!: () => void;
+    const puerta = new Promise<void>(r => (soltar = r));
+    jest.spyOn(tel.adapter, 'getLocal').mockImplementationOnce(async () => {
+      await puerta;
+      throw new Error('lectura');
+    });
+    const anuncio = tel.engine.intend('test', 'doc', true);
+    await settle();
+    tel.engine.stop();
+    await settle();
+    await tel.engine.start(B);
+    await settle(30);
+    soltar();
+    await anuncio;
+    await settle();
+    expect(await intencionesEnDisco()).toEqual([
+      {
+        uid: A,
+        collection: 'test',
+        id: 'doc',
+        deleted: true,
+        at: expect.any(Number),
+        deleteSeen: null,
+      },
+    ]);
+    const at = (await intencionesEnDisco())[0].at as number;
+    tel.engine.stop();
+    await settle();
+    tel.localStore.delete('doc');
+    const p2 = new SyncEngine();
+    p2.register(tel.adapter);
+    await p2.start(A);
+    expect(enCola(p2)).toEqual([
+      {id: 'doc', borrada: true, t: at, over: undefined},
+    ]);
+    p2.stop();
+  });
+
+  // Mata «la marca leida en `noteIntent` ANTES de `getLocal`» (pasada como
+  // valor): la copia adelantada se aplica MIENTRAS el anuncio espera su
+  // lectura de la fila (que falla). Sin intencion en la lista, `rebase` no
+  // se entera; la marca si, y el camino vivo sella sobre ella
+  // (`newestClockOf`: sin `copied`). El arranque hace lo mismo (FUT + 1).
+  // Leida antes, `deleteSeen` era la marca de A y la lapida reconstruida
+  // salia con la hora del anuncio: la copia volvia, sin aviso.
+  // OJO: es una copia que llego DURANTE el anuncio (la persona tocaba
+  // «borrar» sobre A); vivo y arranque sellan los dos sobre ella.
+  it.each([
+    ['el proceso vive (`queueDelete`)', 'vivo'],
+    ['el proceso muere', 'muere'],
+  ] as const)(
+    'S238-verif: la copia adelantada se aplica mientras el anuncio espera su lectura (que falla); %s: la lapida va por delante de esa copia (FUT + 1)',
+    async (_n, fin) => {
+      mockRuleLww = true;
+      const uid = `u-s238v-copia-durante-${fin}`;
+      const T = Date.now();
+      const FUT = T + 10 * MIN;
+      const tel = await telefono(uid, T - 5 * MIN);
+      otro(uid, 'doc', copia('A', T - MIN));
+      await settle(30);
+      let soltar!: () => void;
+      const puerta = new Promise<void>(r => (soltar = r));
+      jest.spyOn(tel.adapter, 'getLocal').mockImplementationOnce(async () => {
+        await puerta;
+        throw new Error('lectura');
+      });
+      const anuncio = tel.engine.intend('test', 'doc', true);
+      await settle();
+      otro(uid, 'doc', copia('Nfut', FUT));
+      await settle(30);
+      expect(ver(tel.localStore.get('doc'))).toBe('Nfut');
+      soltar();
+      await anuncio;
+      expect(await intencionesEnDisco()).toEqual([
+        {
+          uid,
+          collection: 'test',
+          id: 'doc',
+          deleted: true,
+          at: expect.any(Number),
+          deleteSeen: FUT,
+        },
+      ]);
+      tel.localStore.delete('doc');
+      if (fin === 'vivo') {
+        tel.engine.__setOnlineForTests(false);
+        tel.engine.queueDelete('test', 'doc');
+        expect(enCola(tel.engine)).toEqual([
+          {id: 'doc', borrada: true, t: FUT + 1, over: FUT},
+        ]);
+        tel.engine.stop();
+        return;
+      }
+      tel.engine.stop();
+      await settle();
+      const {p2, cola} = await arrancar(tel, uid);
+      expect(cola).toEqual([
+        {id: 'doc', borrada: true, t: FUT + 1, over: undefined},
+      ]);
+      expect(foto(p2, tel, uid, 'doc', T)).toMatchObject({
+        local: null,
+        nube: 'LAPIDA(Nfut)',
+        cola: [],
+        droppedWrites: 0,
+      });
+      expect(reloj(coll(uid).__cloud('doc'))).toBe(FUT + 1);
+      p2.stop();
+    },
+  );
+
+  // HUECO S238-verif (igual que el camino vivo; anterior a R9-958 en el
+  // vivo, R9-958 lo lleva al arranque). La marca se escribe al disco ANTES
+  // de aplicar la copia (`MARK_FIRST_MS`); el proceso muere en medio: la
+  // copia Nfut (+5 min) nunca estuvo en la fila (A), pero su marca se lee al
+  // arrancar (`loadMarks`). En este proceso la copia no se puede aplicar
+  // (la entrega la retiene) y la persona borra A con la lectura de la fila
+  // fallida. Vivo o muerto, la lapida va por delante de Nfut (FUT + 1): la
+  // nube la toma y Nfut, que nadie vio aqui, se borra en todos lados, sin
+  // aviso. El camino vivo ya lo hacia (`newestClockOf` mira `theirsApplied`,
+  // no `marksSeen`); el arranque queda IGUAL, no peor. Fijado como esta.
+  it.each([
+    ['el proceso vive (`queueDelete`)', 'vivo'],
+    ['el proceso muere', 'muere'],
+  ] as const)(
+    'HUECO S238-verif: la marca en disco de una copia que nunca se aplico (MARK_FIRST, el proceso murio en medio) y el borrado sin lectura de la fila de antes; %s: la lapida va por delante de esa copia (FUT + 1) y la borra en todos lados',
+    async (_n, fin) => {
+      mockRuleLww = true;
+      const uid = `u-s238v-marca-sin-copia-${fin}`;
+      const T = Date.now();
+      const FUT = T + 5 * MIN;
+      const f = makeAdapter({getMaterialFields: () => ['value']});
+      const real = f.adapter.applyRemoteUpsert.bind(f.adapter);
+      let puerta: Promise<void> | null = null;
+      let falla = false;
+      f.adapter.applyRemoteUpsert = async (id, data) => {
+        if (id === 'doc' && puerta) await puerta;
+        if (id === 'doc' && falla) throw new Error('no se aplica');
+        return real(id, data);
+      };
+      const tel = await telefono(uid, T - 5 * MIN, f);
+      otro(uid, 'doc', copia('A', T - MIN));
+      await settle(30);
+      expect(ver(f.localStore.get('doc'))).toBe('A');
+      let soltar!: () => void;
+      puerta = new Promise<void>(r => (soltar = r));
+      otro(uid, 'doc', copia('Nfut', FUT));
+      await settle(30);
+      // El proceso muere aqui: la marca de Nfut en disco, la copia sin aplicar.
+      const muerto = await AsyncStorage.multiGet(
+        await AsyncStorage.getAllKeys(),
+      );
+      expect(
+        JSON.parse(
+          muerto.find(p => p[0] === `@sync_marks:${uid}`)?.[1] ?? '{}',
+        ),
+      ).toMatchObject({theirs: {'test\u0000doc': FUT}});
+      falla = true;
+      puerta = null;
+      soltar();
+      tel.engine.stop();
+      await settle();
+      await AsyncStorage.clear();
+      await AsyncStorage.multiSet(
+        muerto.filter((p): p is [string, string] => p[1] !== null),
+      );
+      const p1 = new SyncEngine();
+      p1.register(f.adapter);
+      await p1.start(uid);
+      await settle(30);
+      expect(ver(f.localStore.get('doc'))).toBe('A');
+      p1.__setOnlineForTests(false);
+      jest
+        .spyOn(f.adapter, 'getLocal')
+        .mockRejectedValueOnce(new Error('lectura'));
+      await p1.intend('test', 'doc', true);
+      expect((await intencionesEnDisco())[0]).toMatchObject({
+        deleted: true,
+        deleteSeen: FUT,
+      });
+      f.localStore.delete('doc');
+      let p: SyncEngine = p1;
+      if (fin === 'vivo') {
+        p1.queueDelete('test', 'doc');
+        expect(enCola(p1)).toEqual([
+          {id: 'doc', borrada: true, t: FUT + 1, over: undefined},
+        ]);
+        falla = false;
+        p1.__setOnlineForTests(true);
+        await settle(30);
+        await reintentar(p1, 9);
+      } else {
+        const antes = await AsyncStorage.multiGet(
+          await AsyncStorage.getAllKeys(),
+        );
+        p1.stop();
+        await settle();
+        await AsyncStorage.clear();
+        await AsyncStorage.multiSet(
+          antes.filter((q): q is [string, string] => q[1] !== null),
+        );
+        falla = false;
+        const r = await arrancar(tel, uid);
+        expect(r.cola).toEqual([
+          {id: 'doc', borrada: true, t: FUT + 1, over: undefined},
+        ]);
+        p = r.p2;
+      }
+      expect(foto(p, tel, uid, 'doc', T)).toMatchObject({
+        local: null,
+        nube: 'LAPIDA(Nfut)',
+        cola: [],
+        droppedWrites: 0,
+        aplicados: ['A'],
+      });
+      expect(reloj(coll(uid).__cloud('doc'))).toBe(FUT + 1);
+      p.stop();
     },
   );
 });

@@ -3639,6 +3639,43 @@ describe('huecos E2 (sello 1b) — la copia aplicada despues de anunciar: solo c
     r.engine.stop();
   });
 
+  // R9-958 (S238): UN solo borrado anunciado, que no pudo leer la fila. La
+  // intencion vieja ya tiene `copied` (la copia +10 min se aplico sobre
+  // ella), asi que `newestClockOf` deja fuera la marca, y sin lectura no
+  // habia `seen`: la lapida salia con el reloj de AHORA, por debajo de la
+  // copia que la persona borra (LWW: negada, el aviso y el doc volvia).
+  // Ahora el anuncio sin lectura toma en `seen` la marca de la copia del
+  // otro aplicada en la fila (`theirsApplied`).
+  it('9h R9-958: con esa intencion vieja, un borrado anunciado que no pudo leer la fila va por delante de la copia del otro aplicada en ella (FUT + 1): sube, y el doc no vuelve', async () => {
+    const r = await conIntencionVieja('u-h9h');
+    r.engine.__setOnlineForTests(false);
+    const getLocal = r.adapter.getLocal;
+    r.adapter.getLocal = async () => {
+      throw new Error('la fila no se pudo leer');
+    };
+    await r.engine.intend('test', 'doc', true);
+    r.adapter.getLocal = getLocal;
+    r.localStore.delete('doc');
+    r.engine.queueDelete('test', 'doc');
+    await settle();
+    expect(enCola(r.engine, r.uid, 'doc')).toEqual({
+      borrada: true,
+      t: r.FUT + 1,
+    });
+    r.engine.__setOnlineForTests(true);
+    await settle(30);
+    await reintentar(r.engine, 2);
+    expect(foto(r.engine, r, r.uid, 'doc', r.T)).toMatchObject({
+      local: null,
+      nube: 'LAPIDA(Nfut)',
+      cola: [],
+      droppedWrites: 0,
+    });
+    expect(reloj(coll(r.uid).__cloud('doc'))).toBe(r.FUT + 1);
+    expect(sets(r.uid)).toEqual({ok: 1, vieja: 0, otra: 0});
+    r.engine.stop();
+  });
+
   // R9-938 (S233), SIN sesion: la cuenta es la duena de la tienda
   // (`storeOwner`, como 7j). El anuncio se anota para ella y la lapida lee
   // su `seen` con la misma cuenta.
