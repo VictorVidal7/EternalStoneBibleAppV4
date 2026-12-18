@@ -675,6 +675,23 @@ existe con la Mesa enfocada) y va a la ola 5. **P1 + P2 = 6** (`R9-126`, `R9-135
     partes: verde (808 suites, 10 109; sin cambios en `src/`); reglas 436 de 436. **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0».
     **Sigue:** la 241 (`_scratch/S241-PROMPT.md`): la sesión de sync de `R9-240` con Fable (lunes 21 desde las 6 PM,
     o antes con el OK de Victor).
+54. **La 241: la sesión de sync de `R9-240`** (`fix/s241-r9-240`, sobre `main` `1722bfca`; SIN mergear: espera el OK
+    de Victor; detalle en `detail/S230-reglas-lww.md` §20; 2026-12-18): principal Fable 5.2 `high` (Victor: «Seguir
+    con Fable ahora»), asesor Fable tres veces, cuatro lectores Opus al arrancar (los productores, la fuente del
+    puente, las entradas viejas) y un revisor de sync Fable; Duet no (todo es sync). **Paso 0:** (c) tiene productor;
+    el orden de (b′) también (un campo sobre el tope, con el borrador), pero su daño pide un reloj mío bajo el piso
+    con un conflicto retenido, que hoy nadie produce; (d), solo una entrada vieja de la cola con las reglas vivas.
+    **Paso 1:** el mock entrega ahora en el orden del puente (`mockSnapshotLine`; el archivo entero con
+    `SYNC_MOCK_SNAPSHOT_LAG=3`, `RECETAS.md`); medido: (c) da «w2 mío | w1 mío» y, tras reiniciar, «w3 mío | w2 mío»;
+    con (b′) y (d) sobre sus productores, lo visible no cambia. **Paso 2:** el envoltorio pasa el `hasPendingWrites`
+    de cada doc (`08c5d127`) y `noteArrived` toma por mía una entrega `added`/`modified` que lo trae (`e83368c3`);
+    cada prueba vista caer sin su pieza; con lag, `R9-189` y `R9-209` pasan también. (b′) y (d): sin arreglo, tres
+    filas HUECO y VISTOS. **El revisor: «acepto» los tres commits**, 7 mutantes (uno equivalente), y **midió tres
+    filas más, todo sobre el piso: `R9-961`** (una copia levantada antes de mi escritura que llega tras su ack retira
+    su sello: «lo mío contra lo mío», o con keepTheirs el teléfono y la nube en versiones distintas, en silencio; P3,
+    ventana angosta, abierto, ➡️ LANZAMIENTO: decide Victor, §8). `R9-240`: ✅ arreglado. `validate` por partes:
+    verde (808 suites, 10 121; reglas 436 de 436). **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0». **Sigue:** el OK de
+    merge de Victor y su decisión sobre `R9-961`; la 242 (`_scratch/S242-PROMPT.md`).
 
 Lo de abajo es el registro de antes.
 
@@ -1144,6 +1161,16 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
   `toISOString().split('T')[0]` disfrazado de local.
 
 ## 7. Decisiones de Victor que NO hay que volver a preguntarle
+
+- **La 241: Victor, al arrancar (AskUserQuestion, 2026-12-18): «Seguir con Fable ahora»** (el prompt decía «desde
+  el lunes 21 a las 6 PM; antes, con su OK»): principal Fable `high`, agentes Opus salvo UN revisor de sync Fable al
+  final, el asesor contado. **Lo demás, por el principal** (la delegación del diseño técnico de sync). Detalle:
+  `detail/S230-reglas-lww.md` §20.
+  1. De `R9-240` se arregla (c), dentro de la entrada (sin número nuevo); la entrada se cierra.
+  2. (b′) y (d) no se arreglan (sin productor con daño visible): filas HUECO y VISTOS.
+  3. `R9-961` se numera (la regla del prompt de la 241: «pérdida o “lo mío contra lo mío” medido») y no se arregla
+     en la 241: P3 de ventana angosta en sync, a la decisión de Victor (§8).
+  4. El merge de `fix/s241-r9-240` espera su OK.
 
 - **La 240: Victor, en el chat de la 240 (2026-12-17): «Adelante estimado»** = merge y push de `fix/s240-r9-240`
   (hecho: `main` = `6d4cd3e1`, CI verde). **Lo demás, por el principal** (la delegación del diseño técnico de sync).
@@ -2632,9 +2659,23 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
+- **De la 241** (ver `detail/S230-reglas-lww.md` §20).
+  - **El OK de merge y push** de `fix/s241-r9-240` (ff sobre `main` `1722bfca`; el ensayo y el CI, al dar el OK).
+  - **`R9-961`: ¿arreglarlo antes del build piso, o aceptarlo?** En nativo, con cientos de docs en la vista (la
+    primera sesión de un aparato), si el otro aparato escribe un doc y yo lo edito con menos de ~1 s de diferencia,
+    su copia puede llegar a JS después del ack de mi edición. **Peor caso (MEDIDO en jest, sin medir en nativo):** un
+    conflicto «lo mío contra lo mío» más adelante, o, si elijo «lo suyo» en el conflicto de ese momento, el teléfono
+    queda con su versión y la nube con la mía, sin aviso, hasta la próxima edición del doc. No se borra nada.
+    **Recomiendo arreglarlo en UNA sesión de sync con Fable y revisor antes del build piso** (el arreglo posible,
+    «ack esperando su eco», cubre también (d) de `R9-240` y deja de depender de que ninguna escritura propia viaje
+    bajo el piso); aceptarlo también es defendible (dos aparatos editando el mismo doc en el mismo segundo).
+  - **El fuzz del revisor** (VISTOS 241) deja local ≠ nube en 50 a 60 de 200 casos, igual en los dos órdenes, sin
+    investigar: va en esa misma sesión, primero (puede ser del fuzz).
+
 - **De la 240** (ver `detail/S230-reglas-lww.md` §19).
   - ~~**El OK de merge y push**~~ Victor: «Adelante» (§7); `main` = `6d4cd3e1`, CI verde (run 50229628460).
-  - **Cuándo la 241** (la sesión de sync de `R9-240`, con Fable de principal): el lunes 21 desde las 6 PM (el cupo de
+  - ~~**Cuándo la 241**~~ Hecha el 2026-12-18 con su OK (§7, §4.54). Lo de abajo, como quedó escrito en la 240:
+    (la sesión de sync de `R9-240`, con Fable de principal): el lunes 21 desde las 6 PM (el cupo de
     Fable), o antes con su OK. No es urgente para la app de hoy: (b′) solo muerde con las reglas nuevas, que no se
     publican sin esa sesión (H2); (c) es P3 con las reglas vivas y la vista grande (primera sesión de cada
     aparato); (d), sin productor confirmado en el motor de hoy.

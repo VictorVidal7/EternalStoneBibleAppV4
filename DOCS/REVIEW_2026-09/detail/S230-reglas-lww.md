@@ -1340,3 +1340,179 @@ abierto, verificado (ya no «sin verificar»), con ➡️ LANZAMIENTO (la compue
 hallazgos nuevos hasta medir el daño en el motor (las tres ramas de arriba son lectura). `R9-243` y `R9-182` NO se
 cierran por medición; `R9-243` lleva una nota. El orden de `R9-201` (la reversión antes del rechazo) no apareció en
 240 corridas.
+
+## 20. Sesión 241: la sesión de sync de `R9-240` ((c) arreglado; (b′) y (d), medidos y sin arreglo; `R9-961` nuevo)
+
+Fecha: 2026-12-18. Rama `fix/s241-r9-240` desde `main` (`1722bfca`), punta de código `f4bb5539`. Principal Fable 5.2
+`high` (Victor, AskUserQuestion: el prompt decía «desde el lunes 21 a las 6 PM; antes, con su OK» y eligió «Seguir con
+Fable ahora»); el asesor Fable, tres veces (el plan, el diseño antes de tocar el motor, el cierre). Agentes: cuatro
+lectores Opus `high` al arrancar, uno por carril independiente (el productor de (d); el de (b′) y los otros
+escritores; `hasPendingWrites` en la fuente del puente y las secuencias de la 240; las entradas viejas y las
+recetas), y UN revisor de sync Fable al final. Duet no: todo es sync, donde Duet no es revisor. Evidencia:
+`_scratch/S241/` (las salidas de cada corrida).
+
+**El código.**
+
+| Commit     | Qué                                                                                                                                                                                |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `4992ffdd` | El mock de `__tests__/SyncEngine.test.ts` entrega en el orden del puente (`mockSnapshotLine`, `SYNC_MOCK_SNAPSHOT_LAG`) y trae `hasPendingWrites` por doc; las pruebas y las filas |
+| `08c5d127` | `src/lib/sync/firestore.ts`: `wrapDocumentSnapshot` pasa `metadata.hasPendingWrites` del DOC (antes, solo `fromCache` del snapshot)                                                |
+| `e83368c3` | `SyncEngine.noteArrived`: una entrega `added`/`modified` cuyo doc trae `hasPendingWrites` es mía al llegar (`ownArrived`) y no retira                                              |
+| `e38ee09b` | El revisor: «(c) con el doc en conflicto, revisor» (el sello de W2 en `ownStamps`), tres filas HUECO (`R9-961`) y un fuzz de orden, apagado sin `S241_FUZZ_N`                      |
+| `f4bb5539` | Solo comentarios: lo que el orden del puente deja sin arreglar, dicho donde vive (`rejectedAwaitingRevert`, las dos retiradas de `noteArrived`), y uno falso del envoltorio        |
+
+**Paso 0: los productores (leído por tres agentes, cada afirmación con su `archivo:línea` en el informe).**
+
+- **(c), sí:** dos ediciones seguidas del mismo doc con la vista grande. También con las reglas vivas.
+- **(b′) con reversión `removed`, el ORDEN sí; el daño, no.** El orden lo produce una negación que no es de la LWW
+  sobre un doc sin copia en la vista: con el borrador, un campo sobre el tope que entra sin la guarda de la interfaz
+  (`coerceNote` / `coerceFavorite` del import no topan; el pliegue y el editor de `conflicts.tsx`, `R9-952`); con las
+  reglas vivas, solo un doc de más de 1 MiB. Pero el daño leído en §19 pide además un reloj MÍO del doc bajo el piso
+  y un conflicto retenido: la forma de `R9-190`, que hoy nadie produce (abajo).
+- **(d), solo por una conjunción angosta, y solo con las reglas vivas.** Todo sello hecho «ahora» queda sobre el piso
+  (piso ≤ cursor − 5 min, y el cursor no pasa de «ahora»): ediciones (`nextUpdatedAt` / `nextUserStamp`), lápidas,
+  `resolveConflict`, el restore con cuenta (entre «ahora» y 10 s antes, y sobre la copia conocida), el bulk push (se
+  salta la fila que no supera el reloj de la vista). Queda una entrada VIEJA de la cola: editada sin red en T, el
+  cursor avanzado más de 5 min después por el eco de otra nota editada sin red, el proceso muerto, y el otro aparato
+  escribiendo ese doc a menos de 30 s de T y sobre el piso nuevo. Con el borrador la LWW niega esa subida (T < C).
+- **La forma de `R9-190`** («mi respaldo bajo el piso con el conflicto retenido») **no tiene productor en el restore
+  de hoy**: el sello por doc no baja de «ahora» − 10 s y el piso por colección es ≤ «ahora» − 5 min. El comentario
+  de su prueba describe el restore de antes de la 230.
+- **Los otros escritores del envoltorio** (`memoryStatsSync`, `retiredBookmarksMigration`, `deleteAccountData`, el
+  registro de conflictos, la limpieza de `reviewEvents`): ninguno hace un `set` parcial sin `updatedAt` en una
+  colección escuchada. `pushOne` sube siempre `{merge: true}` con su `updatedAt`, pero no siempre el payload entero
+  (lápidas sin copia, notas sin `version`): la vista pendiente lleva MI reloj, con campos que pueden ser de la nube.
+
+**`hasPendingWrites`, verificado en la fuente** (RNFirebase 26.2.0; el SDK de Android, por bytecode). Es por DOC
+(`Serialize`: cada cambio serializa `[isFromCache, hasPendingWrites]` de su doc) y vale el momento en que el SDK
+levantó el snapshot (`ViewSnapshot.getMutatedKeys().contains(key)`), no el de la llegada a JS. Un `removed` nunca lo
+trae: el SDK saca el doc de `mutatedKeys` con la vista (el «192 de 192» de §19 es estructural). **El «216 de 216» de
+§19 no separaba el dato del doc del del snapshot** (en esas corridas no había otro doc pendiente en la vista): lo
+separa la fuente. La confirmación del servidor sin cambio de datos no sale en `docChanges()` (un snapshot vacío).
+
+**Paso 1: el arnés y lo medido en el motor.** El mock modela el MECANISMO, no los pares: `mockSnapshotLine` retiene
+cada entrega del listener (eco, reversión, ack, un cambio disparado, el primer snapshot) como se levantó y en ese
+orden, y las respuestas del `set` pasan por fuera; `mockReleaseSnapshots(n)` las suelta. Con
+`SYNC_MOCK_SNAPSHOT_LAG=3` el archivo ENTERO corre así (cada entrega espera 3 vueltas detrás de la anterior, y el
+`flush` de las pruebas espera a la fila).
+
+| Sonda (cada una con su control en el orden del mock, limpio)                      | Con el motor de `1722bfca`, en el orden del puente                                                                                                     |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| (c) W1 y W2 seguidas; los dos ecos llegan tras el ack de W2                       | **«w2 mío \| w1 mío» en la lista de conflictos**, y con la edición siguiente sin red y un proceso nuevo, **«w3 mío \| w2 mío»**. Lo mío contra lo mío. |
+| (c) con el doc en conflicto                                                       | **«su versión» pasa de «lo suyo» a «w1 mío»** (keepTheirs subiría mi W1 sobre mi W2)                                                                   |
+| (b′) y (d) sobre la forma de `R9-190` (W0 crudo bajo el piso, conflicto retenido) | La marca pasa a mi respaldo: «lo mío \| mi respaldo», y tras reiniciar «lo mío nuevo \| mi respaldo». Cada orden por separado alcanza. SIN PRODUCTOR.  |
+| (b′) con su productor (mi copia de hace días bajo el piso, sin conflicto; negada) | **Nada visible cambia**: conflictos, marca, local y nube iguales en los dos órdenes, también tras reiniciar, reintentar y editar otra vez              |
+| (d) con su productor (la entrada vieja; reglas vivas)                             | **Lo visible es igual**; la marca del conflicto no se asienta hasta reiniciar (en el orden del mock se asienta enseguida)                              |
+| La suite entera con `SYNC_MOCK_SNAPSHOT_LAG=3`                                    | Caen 8 pruebas viejas: `R9-189` y `R9-209` (son (c)), y `R9-190`, `R9-243`, `R9-245` ×2, `R9-248` y `R9-251` (la familia «mi respaldo bajo el piso»)   |
+| El espejo y la reversión tardía (el revisor; todo sobre el piso, sin conflicto)   | «w2 mío \| w1 mío»; con keepTheirs, el teléfono en «del otro» y la nube en W1, en silencio: **`R9-961`**                                               |
+
+`R9-11` y `R9-34` cayeron en la primera corrida con lag por el arnés (el `flush` de la prueba volvía antes de que el
+motor aplicara el primer snapshot: la escena no se armaba); con una vuelta más después de cada entrega, pasan.
+
+**El diseño (decidido por el principal; Victor delega el diseño técnico de sync).**
+
+- **Lo elegido: la candidata de §19, solo en positivo.** Una entrega `added`/`modified` cuyo doc trae
+  `hasPendingWrites` es la vista de este aparato con una escritura suya encima: mía al llegar, sepa lo que sepa el
+  motor de esa escritura para entonces. No retira. Lo contrario NO vale: una copia sin nada pendiente no dice nada
+  (así llega también mi copia confirmada en un enganche). Antes del arreglo, en el orden del mock esa entrega ya era
+  mía por la cola (el eco llega con su escritura en vuelo): la pieza solo cambia lo que llega TARDE.
+- **Por qué alcanza con el reloj:** la vista pendiente lleva siempre mi `updatedAt` (`pushOne`), y `explainsDenial`,
+  la ventana de 30 s y la guarda de `R9-190` preguntan por la copia con `isOwnCopy`, que lee `ownArrived`.
+- **Descartado: no consumir `rejectedAwaitingRevert` con una entrega pendiente** (lo que cerraría (b′)). Le alarga
+  la vida a una anotación que se arma con cualquier fallo (un reintento que sube, y después un `removed` ajeno con
+  ese reloj; W2 confirmada entre el rechazo de W1 y su reversión), y el daño que evita no tiene productor: con el
+  suyo, la fila da lo mismo en los dos órdenes. La regla del paso 0: lo que no tiene productor se anota y no se
+  arregla.
+- **Descartado: un estado «ack esperando su eco»** para el `removed` tardío de (d). Un `removed` no trae señal; el
+  estado nuevo viviría en la función más delicada del motor para una conjunción angosta que con el borrador no
+  existe (la LWW niega la subida) y cuya fila, con las reglas vivas, da lo mismo visible. Vuelve como el arreglo
+  posible de `R9-961`, donde la señal sí existe (el eco pendiente que llega después).
+- **Lo que queda escrito donde vive:** los comentarios de `f4bb5539`, y las filas HUECO.
+
+**Las pruebas.**
+
+- `R9-240 (S241) (c)` y `(c) con el doc en conflicto`: lo esperado, igual en los dos órdenes. Sin `e83368c3` caen
+  exactamente esas dos (487 → 2 rojas; restaurado, `git diff` vacío). Con la pieza, `R9-189` y `R9-209` pasan también
+  en el orden del puente.
+- `firestoreWrapContract`, «cada cambio trae el `hasPendingWrites` de SU doc»: el productor es la clase real de
+  RNFirebase, con un snapshot que dice «pendiente» y un doc que no. Sin `08c5d127` cae (`undefined`).
+- `el arnes`: la respuesta del `set` antes que su eco, y los snapshots en el orden en que se levantaron.
+- **Tres filas HUECO, fijadas en verde** (si una cambia, el motor cambió ahí): (b′) con su productor; (d) con su
+  productor; (b′) y (d) sobre la forma de `R9-190`.
+- **La matriz de vecinos es la suite con lag.** Antes: 8 viejas rojas. Después: 6 (la familia sin productor), más
+  las tres filas HUECO que fijan la columna del orden del mock (9 de 492). Ninguna prueba que pasaba con lag dejó de
+  pasar. Es un piso: el modo vacía la fila en cada `flush()` de la prueba.
+
+**El revisor de sync** (Fable, uno, sobre `e83368c3`; adversarial, con el código y sin mis conclusiones como hechos).
+
+- **La pieza del motor: «acepto».** Una entrega con la bandera trae siempre mi reloj y mis campos (`writeEntity` y
+  `tombstoneEntity` escriben `updatedAt` y `deleted`); lo que el merge deja de la nube son campos que mi payload no
+  nombra. `readDenied` arma su cambio sin metadata y las lecturas de `handleSnapshot` no miran la bandera. Con dos
+  motores, el viejo ya no retira su `recentAcked` con el eco pendiente del nuevo (`R9-782`/`R9-790` pasan en los dos
+  órdenes).
+- **El dato: «acepto».** En el bytecode de `firebase-firestore` 26.4.1, `View.computeDocChanges` mete en
+  `mutatedKeys` solo lo que tiene mutaciones locales, y un `removed` sale siempre. iOS serializa igual por doc; su
+  núcleo, sin verificar.
+- **El arnés: «acepto», con una objeción menor:** el modo con lag vacía la fila en cada paso (un piso), y la fila es
+  una sola para todos los listeners.
+- **Las pruebas: «acepto».** Siete mutantes: mueren el dato del snapshot, «ausente cuenta como pendiente», solo
+  `modified`, solo `added`, el envoltorio con el dato del snapshot y «no retirar pero sin `ownArrived`»; quitar
+  `!== 'removed'` sobrevive y es equivalente (el SDK nunca marca un `removed`). «Tomar por mía y además retirar»
+  sobrevivía en la ruta de `ownStamps`: lo mata su prueba nueva (sin la pieza cae con «w3 | w2»).
+- **No arreglar (b′) y (d): objeción menor, y tenía razón en el argumento.** Para (b′) y (d) como están escritas no
+  encontró productor. Pero «el daño pide una escritura mía bajo el piso» no vale para la RAMA: `noteArrived` retira
+  según el orden de llegada frente al ack, y midió tres filas con todo sobre el piso y sin conflicto retenido (el
+  espejo `modified`, el espejo `removed`, la reversión tardía). Numeradas: **`R9-961`**, abierto.
+- **De paso:** el comentario falso del envoltorio (corregido en `f4bb5539`); el fuzz deja local ≠ nube en 50 a 60 de
+  200 casos, igual en los dos órdenes, sin investigar (VISTOS).
+- **Lo que le estorbó:** el worktree sin `node_modules` (sin `tsc` sobre su commit: lo corrió el principal), las
+  ~20 000 líneas del archivo de pruebas (insertar con scripts), y un fuzz que reusaba el uid entre casos (descartó
+  esa corrida).
+
+**Lo que les estorbó a los lectores** (para el próximo encargo): el `_scratch` de la 240 está en
+`DOCS/REVIEW_2026-09/_scratch/S240/` y el encargo decía `_scratch/S240/`; las herramientas de `_scratch` no están en
+el worktree y escriben en rutas fijas del checkout principal; subrayados y notas se encolan desde `app/`, no desde
+`src/`; el SDK de Android solo está como `.aar` (se leyó por bytecode); y la misma cosa contada en `BUGS.md`, §19,
+CONTINUAR §4 y §8 y el prompt, con matices distintos.
+
+**Corridas.** `__tests__/SyncEngine.test.ts`: 492 de 492 en el orden del mock (más 2 del contrato); con
+`SYNC_MOCK_SNAPSHOT_LAG=3`, 483 de 492 (las 9 esperadas). `validate` por partes sobre `f4bb5539`: `tsc` y `lint`
+sin errores (111 avisos), jest entero con `--maxWorkers=4` 808 suites y 10 121 pruebas, `npm run test:rules` 436 de
+436; `format:check`, al cierre de los docs. Sin Metro ni worktrees.
+
+**Estado.** `R9-240`: ✅ arreglado ((c)); (b′) y (d), medidos con su productor, sin daño visible, sin arreglo (filas
+HUECO). **Un número nuevo, `R9-961`** (P3, abierto, ➡️ LANZAMIENTO: la decisión es de Victor). (c) no lleva número:
+era la nota de la sesión 40 de la propia entrada. **P1 + P2 = 2** (`R9-126`, `R9-136`); «sin etiqueta: 0».
+
+**Decidido por el principal.**
+
+1. (c) se arregla dentro de `R9-240` (no lleva número nuevo).
+2. (b′) y (d) no se arreglan; van a `detail/VISTOS-SIN-NUMERO.md` con su fila.
+3. **`R9-961` se numera y NO se arregla en esta sesión.** Se numera por la regla del prompt de la 241 («pérdida o
+   “lo mío contra lo mío” medido»; `VISTOS-SIN-NUMERO.md` y CONTINUAR §5 dicen «lo que el arreglo empeora, toda
+   pérdida de datos y lo de camino común», y por esa sola iría a VISTOS: la del prompt es la más nueva y la más
+   prudente). No se arregla porque es un P3 de ventana angosta en sync (CONTINUAR §5: va a la decisión de Victor con
+   su peor caso), y su arreglo es un estado nuevo en `noteArrived`, con su propia medición y su revisor.
+4. `R9-240` se cierra: lo suyo con productor está arreglado, y lo que queda vive en `R9-961` y en VISTOS.
+5. `R9-243` y `R9-182` siguen sin cerrarse por medición (la 240).
+
+**Lo que queda.**
+
+- **`R9-961`, la decisión de Victor** (CONTINUAR §8): arreglarlo en una sesión de sync antes del build piso, o
+  aceptarlo. El arreglo posible («ack esperando su eco») está en su entrada; cubriría también (d).
+- **El fuzz del revisor**, sin investigar: local ≠ nube en 50 a 60 de 200 casos, igual en los dos órdenes.
+
+- **La familia «una escritura mía bajo el piso»** (`R9-190`, `R9-243`, `R9-245`, `R9-247`, `R9-248`, `R9-251`) NO
+  resiste el orden del puente: seis pruebas caen con lag. Hoy no hay productor. Si alguna vez una escritura propia
+  vuelve a viajar con un reloj bajo el piso (un restore que no re-selle, una versión vieja de la app en el otro
+  aparato cuenta como «el otro»), esa familia vuelve en nativo, con pérdida en `R9-245` (el respaldo restaurado se
+  pierde de lo local). Quien toque el sello del restore corre la suite con `SYNC_MOCK_SNAPSHOT_LAG=3`.
+- **Visto de pasada, de `R9-126`** (reglas vivas; la fila de (d) lo muestra en los dos órdenes): una entrada vieja
+  de la cola sube sobre la copia del otro con el conflicto recién detectado en pantalla (`isDue` no mira
+  conflictos), y tras reiniciar el conflicto ya no está. Con el borrador la LWW la niega y el conflicto queda.
+- **Leído, sin medir:** el reintento del bulk push (`R9-257`) con piso > 0 solo conoce los relojes de la vista: una
+  fila vieja puede pisar una copia más nueva de la nube que esté bajo el piso (reglas vivas; el borrador la niega).
+- **§19 punto 5, leído:** `pushing` solo se lee en la rama `removed` de `noteArrived`. Una entrega levantada antes de
+  mi `set` que llega con `pushing` puesto solo cambia de trato si es un `removed` del otro (un borrado de verdad, o
+  una escritura bajo el piso de una versión vieja): no retira al llegar, y decide la lectura (`R9-238`).
+- **En un teléfono real** (PENDIENTES 240) sigue sin medir; iOS, sin leer (la app es solo Android).

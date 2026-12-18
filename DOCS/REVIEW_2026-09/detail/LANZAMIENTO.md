@@ -70,8 +70,11 @@ lista.
   cero de hoy no cierra `R9-946`, `R9-947` ni `R9-952`.
 - El orden rechazo / take-back en Android (`R9-240`). **Medido en la 240** (`detail/S230-reglas-lww.md` §19): el
   rechazo llega primero, pero con la vista grande el eco de la escritura rechazada llega entre los dos y una
-  reversión `removed` retira; y el eco de W1 puede llegar tras el ack de W2. Se arregla en una sesión de sync (Fable
-  y revisor) ANTES de publicar las reglas.
+  reversión `removed` retira; y el eco de W1 puede llegar tras el ack de W2. ~~Se arregla en una sesión de sync (Fable
+  y revisor) ANTES de publicar las reglas~~: **hecho en la 241** (`detail/S230-reglas-lww.md` §20): el eco tardío,
+  arreglado (`e83368c3`); el rechazo y la reversión `removed`, medidos con su productor (un campo sobre el tope), sin
+  daño visible y sin arreglo. **Queda `R9-961`** (una copia levantada antes de mi escritura que llega tras su ack;
+  P3, ventana angosta): la decisión de arreglarlo antes del build piso o aceptarlo es de Victor (CONTINUAR §8).
 - El canario de `size()` al publicar (revA: unidades UTF-16 en el emulador; en producción, sin medir).
 - ~~El tope de `note` y de `tags` en la interfaz (`R9-945`)~~: hecho en la 232 (`1b112999`).
 - ~~Los arreglos del motor de `R9-936` y `R9-938` a `R9-944`~~. Sesión 233: todos, con su verificación de cierre

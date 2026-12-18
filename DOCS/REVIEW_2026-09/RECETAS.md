@@ -65,6 +65,24 @@ queda contaminada. Una «muerte de verdad» en jest: la foto del disco (`multiGe
 `stop()`, y reponerla después (`stop()` escribe lo que una muerte no). Pedirle al verificador las filas de
 CONDUCTA: un mutante que cae solo por la forma del dato cuenta como vivo.
 
+**El orden del puente en jest (desde la 241; `R9-240`).** En nativo la respuesta de un `set` adelanta a snapshots
+levantados antes (`detail/S230-reglas-lww.md` §19 y §20); el mock de `__tests__/SyncEngine.test.ts` lo modela:
+
+- En una prueba: `mockSnapshotLine = []` retiene cada entrega del listener (eco, reversión, ack, un cambio disparado,
+  el primer snapshot) como se levantó; las respuestas del `set` pasan por fuera. `mockReleaseSnapshots(n?)` suelta
+  desde la cabeza, en orden; al final, `mockSnapshotLine = null`. Cada sonda, con su control en el orden del mock.
+- El archivo ENTERO en ese orden (la matriz de vecinos de un cambio del motor):
+  `SYNC_MOCK_SNAPSHOT_LAG=3 npx jest __tests__/SyncEngine.test.ts --silent`, antes y después, y comparar qué cae.
+  Sobre `main` de la 241 caen 9, y es lo esperado: la familia «una escritura mía bajo el piso» (`R9-190`, `R9-243`,
+  `R9-245` ×2, `R9-248`, `R9-251`), sin productor hoy, y las tres filas HUECO de la 241 que fijan la columna del
+  orden del mock. Una caída NUEVA con lag es un vecino roto en nativo. Es un piso: el modo vacía la fila en cada
+  `flush()` de la prueba; lo que pide retener un snapshot entre dos pasos se escribe con `mockSnapshotLine`.
+- Cada cambio del mock trae `doc.metadata.hasPendingWrites` (por doc, del momento en que se levantó; un `removed`,
+  nunca). El motor lo lee en `noteArrived`; el envoltorio lo pasa (`firestoreWrapContract.test.ts` lo vigila, porque
+  las pruebas del motor sustituyen el envoltorio entero).
+- Quien toque el sello de un restore o deje viajar una escritura con su reloj viejo: correr la suite con lag. Una
+  escritura propia bajo el piso de la query hace volver esa familia en nativo.
+
 ## Pruebas de reglas (desde la 230)
 
 `npm run test:rules` corre `rules-tests/` contra el emulador de Firestore (`scripts/test-rules.cjs`; `demo-*`, nada

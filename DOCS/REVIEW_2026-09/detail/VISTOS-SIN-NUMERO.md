@@ -513,3 +513,42 @@ Nada de la app sin número: lo medido va en `R9-240` (`detail/S230-reglas-lww.md
 `Pixel_9_Pro_Prueba` traía un RELEASE vc74 (no depurable), no el debug; un proxy TCP que demora cada trozo 60 ms deja
 el canal de escucha de Firestore en `fromCache: true` a los ~3 s (las escrituras siguen); y `firebase
 emulators:start --only auth --project demo-*` da tokens que el emulador de Firestore acepta bajo OTRO project id.
+
+## De la sesión 241
+
+La sesión de sync de `R9-240` (`detail/S230-reglas-lww.md` §20). Lo que el orden del puente deja sin arreglar y no
+lleva número, y lo visto de pasada. Lo numerado es `R9-961`.
+
+- Sync, `R9-240` (b′) (MEDIDO; fila «HUECO (b′) con su productor», `__tests__/SyncEngine.test.ts`): el eco de una
+  escritura rechazada llega entre el rechazo y la reversión y gasta `rejectedAwaitingRevert`; una reversión `removed`
+  retira entonces mis relojes del doc. Con su productor (un campo sobre el tope, mi copia de antes bajo el piso, sin
+  conflicto) nada visible cambia; el daño pide un reloj mío bajo el piso con un conflicto retenido, sin productor
+  hoy. Anterior.
+- Sync, `R9-240` (d) (MEDIDO; fila «HUECO (d) con su productor»): el `removed` del eco de una escritura mía bajo el
+  piso llega tras su ack y retira su sello. Productor: solo una entrada vieja de la cola (editada sin red, el cursor
+  avanzado más de 5 min después, el proceso muerto) sobre la copia del otro a menos de 30 s, con las reglas vivas
+  (el borrador la niega). La marca del conflicto no se asienta hasta reiniciar; lo visible es igual. Anterior.
+- Sync, la familia «una escritura mía bajo el piso» (MEDIDO; `SYNC_MOCK_SNAPSHOT_LAG=3`): `R9-190`, `R9-243`,
+  `R9-245` ×2, `R9-248` y `R9-251` caen en el orden del puente (en `R9-245` sin conflicto, el respaldo restaurado
+  se pierde de lo local). Sin productor desde la 234 (el restore sella con «ahora»). Si una escritura propia vuelve
+  a viajar con su reloj viejo, vuelven en nativo: `RECETAS.md`, «El orden del puente en jest». Anterior.
+- Sync, de `R9-126` (MEDIDO; la misma fila de (d), en los dos órdenes): con las reglas vivas una entrada vieja de la
+  cola sube sobre la copia del otro con el conflicto recién detectado en pantalla (`isDue` no mira conflictos), y
+  tras reiniciar el conflicto ya no está. Con el borrador la LWW la niega. Anterior.
+- Sync, el reintento del bulk push (`R9-257`) con piso > 0 (LEÍDO, un agente): solo conoce los relojes de la vista;
+  una fila vieja puede pisar una copia más nueva de la nube que esté bajo el piso. Reglas vivas; el borrador la
+  niega. Anterior.
+- Sync, §19 punto 5 (LEÍDO): `pushing` solo se lee en la rama `removed` de `noteArrived`; un `removed` del otro
+  levantado antes de mi `set` y entregado con mi escritura en vuelo no retira al llegar (decide la lectura,
+  `R9-238`). Su gemelo entregado DESPUÉS del ack es `R9-961`. Anterior.
+- Sync, el comentario de `ownRetired` (`R9-250`: «a take-back retires on arrival only with the table read, so it
+  notes nothing») es falso en el orden del puente con (b′) (LEÍDO, un agente): la reversión sin anotación anota en
+  `ownRetired` el reloj rechazado. Sin productor con daño. Anterior.
+- Sync, el fuzz del revisor (`S241_FUZZ_N=200`, apagado por defecto; MEDIDO, sin investigar): 50 a 60 de cada 200
+  casos terminan con local distinto de la nube, sin conflicto y con la cola vacía, IGUAL en los dos órdenes. Puede
+  ser del fuzz (rechazos al azar) o un hallazgo: se mira en la próxima sesión de sync, antes de numerar.
+- Arnés: `mockSnapshotLine` es una sola fila para todos los listeners (el puente tiene una por listener), y el modo
+  `SYNC_MOCK_SNAPSHOT_LAG` vacía la fila en cada `flush()` de la prueba: «caen 9» es un piso, no un techo (el
+  revisor; con su fuzz, que sí retiene la fila entre operaciones, 90 de 1600 semillas dan «mío | mío», `R9-961`).
+- Sync, iOS (LEÍDO, el revisor): `RNFBFirestoreSerialize.m` serializa `hasPendingWrites` por doc igual que Android;
+  el núcleo del SDK de iOS, sin verificar. La app es solo Android.

@@ -238,7 +238,7 @@ R9-236	P3	SyncEngine / guardas	arreglado	f83a7f8	su entrada: «✅ Cerrado en la
 R9-237	P3	SyncEngine / conflictos	arreglado	d57807b	su entrada: «✅ Cerrado en la sesión 40 (`d57807b`)»
 R9-238	P3	SyncEngine / conflictos	arreglado	bfd0a57	su entrada: «✅ Cerrado en la sesión 40 (`bfd0a57`)»
 R9-239	P3	SyncEngine / conflictos	arreglado	04f27e7	su entrada: «✅ Cerrado en la sesión 40 (`04f27e7`)»
-R9-240	P3	SyncEngine / premisa de noteArrived	abierto		su entrada: «MEDIDO EN NATIVO en la sesión 240: el orden NO es el del mock»: (a) y (b) como el mock; el eco tardío entre el rechazo y la reversión (b′), el eco de W1 tras el ack de W2 (c) y el `removed` propio tras su ack (d); ➡️ LANZAMIENTO (sesión de sync con Fable); detail/S230-reglas-lww.md §19
+R9-240	P3	SyncEngine / premisa de noteArrived	arreglado	08c5d127	marca de su entrada: «✅ ARREGLADO en la sesión 241 (`08c5d127`, `e83368c3`, rama `fix/s241-r9-240`; principal Fable, un revisor de sync Fable: «acepto»; `detail/S230-reglas»
 R9-241	P3	pruebas / contrato de firestore.ts	arreglado	7ae98763	marca de su entrada: «✅ ARREGLADO en la sesión 190 (`7ae98763`, rama `fix/s190-ola1`): `__tests__/firestoreWrapContract.test.ts`, con el `firestore.ts` real y la clase real»
 R9-242	P3	SyncEngine / cola	arreglado	7c8c0fa	su entrada: «✅ Cerrado en la sesión 42 (`7c8c0fa`)»
 R9-243	P3	SyncEngine / conflictos	arreglado	fc93ef6	su entrada: «✅ Cerrado en la sesión 42 (`fc93ef6`)»
@@ -959,3 +959,4 @@ R9-957	P3	el verificador de la ronda 4 de R9-939; medido en la 235 / sync, la l�
 R9-958	P3	el medidor de los VISTOS de borrado; numerado en la 235 por Duet D17-8 / sync, el segundo borrado sin lectura arma una intención nueva y pierde contra la copia adelantada	arreglado	0e6623cb	marca de su entrada: «✅ ARREGLADO en la sesión 238 (`0e6623cb`; el diseño y su porqué, `detail/S230-reglas-lww.md` §17; Decidido por el principal, por la delegación del dis»
 R9-959	P3	el AVD / la pantalla de Inicio anima oculta	arreglado	e3f18b27	marca de su entrada: «✅ ARREGLADO en la sesión 236 — Decidido por Victor («Pausar Inicio oculto», 235; en la 236 eligió Duet de autor). Duet D19, de autor: `e3f18b27` (auto»
 R9-960	P2	Duet D25-1 / el lector, el diálogo del ✕ que quita otra selección	arreglado	53b8cdea	marca de su entrada: «✅ ARREGLADO en la sesión 237c (`53b8cdea`, rama `fix/s237c-lector-y-pestanas`; autor Opus): al abrir el diálogo, `removalTargetRef` guarda el capítulo»
+R9-961	P3	SyncEngine / noteArrived, el orden del puente	abierto		sin marca de cierre en su entrada (en las tandas de arreglos)
