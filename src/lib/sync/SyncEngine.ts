@@ -3283,6 +3283,25 @@ export class SyncEngine {
         if (gate.withdrawn) this.intents.withdraw(added);
         else gate.noted = {intents: this.intents, added};
       },
+      // R9-958 (S238) — a delete that could not read the row (the `catch`
+      // above) is announced over the copy of the other device this engine
+      // applied on it, if its mark still stands (`theirsApplied`; an entry
+      // of this device over that copy drops it): that is the row the user
+      // deletes, as far as anything here knows. With nothing in its place the
+      // intention carried no clock of the row, and the tombstone a start
+      // rebuilt (`settleIntents`) took the hour of the announcement, under a
+      // copy whose clock runs ahead: delivered again, the copy went over the
+      // tombstone and the doc the user deleted was back, here and in the
+      // cloud, with no notice; `queueDelete` stamps over that mark
+      // (`newestClockOf`). Read when the intention joins the list, not at
+      // the start: a mark of the start read from disk at once is not known
+      // to be on the row either, and `newestClockOf` takes it the same. Only
+      // this session's marks (with none, `theirsApplied` is empty or another
+      // account's, as there).
+      () =>
+        this.uid !== null && this.uid === uid
+          ? this.theirsApplied.get(suppressKey(collection, id))
+          : undefined,
     );
   }
 
