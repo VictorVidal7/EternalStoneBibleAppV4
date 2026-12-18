@@ -5945,7 +5945,11 @@ export class SyncEngine {
     // the other device's lost an edit of this one: Jx, S198), and the other
     // device's next write within 30 s was asked about: a false conflict. Dead
     // after this write and before the apply, the mark names a clock the local
-    // copy does not have, and it does nothing. Only disk gets it before the
+    // copy does not have, and it does nothing to the window. (Not nothing at
+    // all, S238: a delete made before the copy is delivered again is stamped
+    // over that mark, by `newestClockOf` and by a delete announced with no
+    // read of the row, R9-958. A known gap, the live path's and the start's
+    // alike.) Only disk gets it before the
     // apply (`marksPending`): in memory the doc's mark stays the local
     // copy's, for the decisions above and for an edit made here meanwhile.
     // The local copy is read again after the write and everything above
