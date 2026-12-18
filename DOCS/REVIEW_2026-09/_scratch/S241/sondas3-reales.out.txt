@@ -1,0 +1,642 @@
+  console.warn
+    S241 b-real
+
+    [0m [90m 150 |[39m   }
+     [90m 151 |[39m
+    [31m[1m>[22m[39m[90m 152 |[39m   originalConsoleWarn(message)[33m;[39m
+     [90m     |[39m   [31m[1m^[22m[39m
+     [90m 153 |[39m })[33m;[39m
+     [90m 154 |[39m[0m
+
+      at console.originalConsoleWarn (jest.setup.js:152:3)
+      at Object.warn (__tests__/SyncEngine.test.ts:16764:13)
+      at asyncGeneratorStep (node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _next (node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+
+  console.log
+    [2026-12-18T06:30:33.815Z] [INFO] SyncEngine: conflict detected | Context: {"component":"SyncEngine","conflictId":"test__doc-x","differingFields":"value"}
+
+      at Logger.log [as info] (src/lib/utils/logger.ts:166:15)
+
+  console.log
+    [2026-12-18T06:30:33.874Z] [INFO] SyncEngine: conflict detected | Context: {"component":"SyncEngine","conflictId":"test__doc-x","differingFields":"value"}
+
+      at Logger.log [as info] (src/lib/utils/logger.ts:166:15)
+
+  console.warn
+    S241 d-real
+
+    [0m [90m 150 |[39m   }
+     [90m 151 |[39m
+    [31m[1m>[22m[39m[90m 152 |[39m   originalConsoleWarn(message)[33m;[39m
+     [90m     |[39m   [31m[1m^[22m[39m
+     [90m 153 |[39m })[33m;[39m
+     [90m 154 |[39m[0m
+
+      at console.originalConsoleWarn (jest.setup.js:152:3)
+      at Object.warn (__tests__/SyncEngine.test.ts:16847:13)
+      at asyncGeneratorStep (node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _next (node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+
+FAIL __tests__/SyncEngine.test.ts
+  queueWrite — inactive engine
+    ○ skipped is a no-op when start() has not been called
+  start + queueWrite
+    ○ skipped pushes a queued write to Firestore at the right path
+  queueDelete
+    ○ skipped pushes a tombstone (deleted: true) to Firestore
+  slashed doc ids — Firestore path sanitization (Sprint 46)
+    ○ skipped writes a slashed logical id to a slash-free Firestore doc id
+    ○ skipped decodes a sanitized inbound doc id back to the logical id
+    ○ skipped leaves clean ids untouched on the wire
+  applyRemoteChange — LWW
+    ○ skipped ignores a remote change older than local
+    ○ skipped R9-46 — a THROWING getLocal must not let an older remote overwrite local
+    ○ skipped R9-46 — a doc skipped that way does not advance the sync cursor
+    ○ skipped R9-46 — a skipped doc is not lost when a LATER doc in the same batch is newer
+    ○ skipped applies a remote change newer than local
+  tombstone propagation
+    ○ skipped applies remote tombstone as applyRemoteDelete on local
+  initial bulk push
+    ○ skipped queues every local row on first start for a uid
+    ○ skipped skips bulk push when the per-uid flag holds the current version
+    ○ skipped R9-257: una coleccion cuyo pullAllLocal falla se reintenta en el start siguiente, y solo ella
+    ○ skipped R9-263: con la lectura del flag fallida, el bulk push no se repite entero
+    ○ skipped re-pushes ONCE when the flag holds the legacy value (S78 healing)
+    ○ skipped honors a recorded opt-out permanently (skip marker)
+    ○ skipped R9-138 — la fila que sube el bulk push limpia la lapida vieja de la nube (deleted: false, deletedAt: null)
+  R9-664 — lo editado sin sesion con el dueño sin poder saberse
+    ○ skipped las dos claves distintas: se retiene a nombre de ninguna cuenta; la toma la cuenta del «Migrar», sea la de la marca o la del reclamo, y sin «Migrar» se suelta
+    ○ skipped la marca ilegible dos veces: se retiene igual, y no queda fijado (leida despues, la escritura siguiente va a su dueño)
+    ○ skipped lo retenido no pisa una escritura posterior del mismo doc que la cuenta ya tenia en cola, y reemplaza a una anterior
+    ○ skipped R9-616: un LOTE (`queueWrites`) con la marca ilegible dos veces se retiene ENTERO, en su orden y con su lápida, y lo sube la cuenta del «Migrar»
+    ○ skipped R9-740 — las claves de acuerdo en Ana y la última cuenta es otra o «(deleted)»: se retiene; la última es Ana o no está escrita: es de Ana; ilegible dos veces: se retiene
+  R9-38 — lo editado sin sesion
+    ○ skipped sube cuando vuelve la misma cuenta, en el mismo proceso o tras reiniciar; otra cuenta no se lo lleva; sin dueno no se encola
+    ○ skipped va a la cuenta de la ultima sesion, en el orden en que se edito aunque el dueno se lea despacio, y a ninguna tras borrar la cuenta
+  engine boundary sanitization (Sprint 78 + R9-50)
+    ○ skipped nullifies undefined fields before the Firestore set so the write lands
+    ○ skipped R9-45 — a live write clears a previous tombstone (deleted: false)
+  subscribe + state
+    ○ skipped notifies subscribers on isActive transition
+  offline behavior
+    ○ skipped does not push while offline and flushes when back online
+  queue persistence
+    ○ skipped hydrates a previously persisted queue on start
+    ○ skipped R9-22 — never drains a PREVIOUS user’s queue into the account signed in now
+    ○ skipped R9-22 — Ana’s parked write survives and flushes when Ana returns
+    ○ skipped R9-22 — two accounts can hold a pending write for the SAME natural-key id
+    ○ skipped R9-22 — drops a pre-fix entry that carries no owner uid
+    R9-137 — el dedupe de la cola es por cuenta
+      ○ skipped una edicion en vivo de Beto del mismo versiculo no reemplaza la escritura aparcada de Ana
+      ○ skipped el bulk push inicial de Beto tampoco
+  flush reliability — same-tick double queueWrite (Sprint 47)
+    ○ skipped drains a write queued while a flush is already in flight
+  conflict detection — within window + differing material fields
+    ○ skipped records a conflict instead of applying LWW
+  conflict detection — null/undefined treated as equal
+    ○ skipped treats local null and remote undefined as the same value
+  conflict detection — within window but matching material fields
+    ○ skipped does not record a conflict (no material diff)
+  conflict detection — outside window
+    ○ skipped falls through to plain LWW even if material fields differ
+  conflict detection — adapter opts out via empty material fields
+    ○ skipped is treated as plain LWW when getMaterialFields returns []
+  conflict detection — second remote write replaces the existing conflict
+    ○ skipped keeps a single conflict with the latest remoteVersion
+  resolveConflict — keepMine
+    ○ skipped queues a write with local value stamped to now
+  resolveConflict — keepTheirs
+    ○ skipped applies remote locally without queueing a push
+  resolveConflict — merge
+    ○ skipped applies merged value locally + queues a push
+  stop() clears conflicts
+    ○ skipped drops the in-memory conflicts list when the engine stops
+  onSnapshot error handling — sign-out race (permission-denied downgrade)
+    ○ skipped downgrades a snapshot error to a warning when the listener was already torn down
+    ○ skipped still logs as a real error when the listener is genuinely still active
+  attachListener — stop() racing an in-flight cursor load
+    ○ skipped does not attach a listener if stop() runs while loadCursor is pending
+  R9-163 — el cursor de Ana que se leia al salir no queda en la sesion de Beto
+    ○ skipped el primer enganche de Beto sale con SU piso, y un doc suyo de hace 1 hora baja
+    ○ skipped el cursor de Ana fechado en el futuro (R9-35) se borra bajo SU clave, no bajo la de Beto
+  exportLocalData
+    ○ skipped returns per-adapter row counts (only non-empty)
+    ○ skipped R9-265: una coleccion cuyo pullAllLocal falla sale como no leida, no se omite
+  queueSkipNextBulkPush
+    ○ skipped persists the skip marker without queueing local rows
+    ○ skipped R9-268 — con `except`, la cuenta esperada no lo toma (su retry list sigue) y cualquier otra si
+    ○ skipped R9-692 — con el almacen de la cuenta al pedir el skip (en disco y para quien lo pide) y su flag en 2, su lista sube; sin el 2, o con otro dueño, no
+    ○ skipped R9-692 — el skip de un borrado de cuenta no sube la lista, aunque el almacen fuera de la cuenta que entra
+    ○ skipped R9-268 — initialBulkPushOver: hecho o declinado si; sin flag, con el `1` de antes o ilegible, no
+  fetchResolvedConflicts (Sprint 49)
+    ○ skipped returns [] when the engine is inactive (no uid)
+    ○ skipped reads + maps the audit log from users/{uid}/conflicts
+    ○ skipped skips docs missing a resolution (no resolvedAt / choice)
+    ○ skipped bounds the read with orderBy(resolvedAt desc) + a generous limit
+  quota hardening — cursor: brand-new user/device (empty cursor)
+    ○ skipped queries with floor 0 (no filter effect) and receives every existing doc
+  quota hardening — cursor: reconnection with an already-advanced cursor
+    ○ skipped attaches with floor = cursor - safety margin, not 0
+    ○ skipped only delivers docs at/after the floor — older docs are never even seen
+  quota hardening — cursor: reinstall / new device
+    ○ skipped a device with no persisted cursor still recovers the FULL real history for an account that another device already synced
+  quota hardening — cursor advancement
+    ○ skipped advances to the highest updatedAt applied from a remote change, and persists it
+    ○ skipped advances even when the remote change is an LWW-ignored echo of this device’s own write
+    ○ skipped never moves the cursor backward when an older doc is re-delivered after a newer one
+  quota hardening — cursor withholds pending conflicts, resolveConflict settles them
+    ○ skipped does not advance the cursor for a doc that is still an unresolved conflict
+    ○ skipped advances the cursor once the conflict is resolved (keepTheirs)
+  quota hardening — cursor change does not break 30s conflict detection
+    ○ skipped still detects a within-window material-field conflict after a reattach with an advanced cursor
+  R9-33 — retry backoff y la senal de descarte
+    ○ skipped no quema los 8 intentos en una rafaga de flushes
+    ○ skipped se rinde solo cuando las esperas pasan de verdad, y LO DICE
+    ○ skipped el aviso de una cuenta no sobrevive a su cierre de sesion
+    ○ skipped el aviso se limpia solo cuando el usuario lo reconoce
+  R9-148 — el flush del tick periodico reintenta lo que vencio su espera
+    ○ skipped una escritura que fallo una vez sube con el tick, sin ninguna otra llamada
+  R9-182 — cuando el motor se rinde, la reversion del rechazo no borra la copia local
+    ○ skipped la nube no tiene el doc y el servidor rechaza sus 8 subidas: la copia local se queda
+    ○ skipped si la nube tenia el doc, la reversion es un `modified`, y un borrado de verdad posterior del otro telefono se aplica como siempre
+    ○ skipped tras rendirse, si la misma version vuelve a subir y despues el otro telefono la borra de verdad, se borra aqui
+  R9-34 — la rama de error no puede hacer retroceder la cola
+    ○ skipped una reedicion durante el push en vuelo sobrevive al fallo
+  R9-11 — la rama de EXITO tampoco puede tragarse una reedicion
+    ○ skipped una reedicion durante un push EXITOSO acaba llegando a Firestore
+    ○ skipped un borrado encolado durante un push EXITOSO no pierde la lapida
+    ○ skipped sin reedicion, una subida con exito SI vacia la cola
+  R9-184 — el flush no sube una entrada que otra edicion ya reemplazo en la cola
+    ○ skipped una edicion que reemplaza en la cola a otra que no subio todavia: sube solo la nueva y no aparece ningun conflicto
+  R9-65 — un doc en conflicto tambien tiene que frenar el cursor
+    ○ skipped un hermano mas nuevo del mismo lote no arrastra el suelo por delante del conflicto
+  R9-35 — el cursor no puede quedar por delante del reloj
+    ○ skipped un updatedAt en el futuro no empuja el cursor al futuro
+    ○ skipped un cursor ya envenenado se descarta al cargarlo y la bajada vuelve
+  R9-22 — el conteo de pendientes al cambiar de cuenta
+    ○ skipped no le muestra a la cuenta nueva los pendientes de la anterior
+  R9-103 — la supresion de ecos es por DOC, no global
+    ○ skipped una edicion y un borrado de OTRO doc durante una bajada en vuelo SI suben
+    ○ skipped el ECO del mismo doc se sigue suprimiendo, tambien el de un borrado
+  R9-104 — un push en vuelo no puede cruzar a la cuenta que entra
+    ○ skipped si el set de Ana resuelve DESPUES del cambio, el resto de su lote no cae en la nube de Beto
+    ○ skipped R9-187: si el set de Ana vuelve bien DESPUES del cambio, no deja la sesion de Beto como recien sincronizada
+    ○ skipped si el set de Ana no resuelve NUNCA, Beto igual sube lo suyo
+    ○ skipped el flush viejo de Ana, al volver, no le suelta el candado al flush de Beto
+    ○ skipped si el set de Ana FALLA despues del cambio, no se gasta su intento ni se le cuenta a Beto
+    ○ skipped vuelve Ana, y el `set` aparcado vuelve ANTES de que el motor arranque su sesion nueva: cada doc sube UNA vez
+    ○ skipped vuelve Ana, y su sesion nueva ya emitio otro `set` del doc cuando el aparcado vuelve: el flush viejo no sigue con el lote ni suelta el candado
+  R9-153 / R9-122.4 — un lote de Ana en vuelo tras el stop() no pasa a la sesion de Beto
+    ○ skipped control (C0): sin cambio de cuenta el conflicto se registra y el cursor avanza como hoy, y al salir Ana se va con ella
+    ○ skipped V1: el lote termina con la sesion CERRADA y Beto entra despues (keepTheirs): el conflicto de Ana no llega a Beto y resolver no escribe nada en users/uid-beto/
+    ○ skipped V2: el lote termina DURANTE start(beto) (keepMine): el conflicto de Ana no llega a Beto y resolver no escribe nada en users/uid-beto/
+    ○ skipped V3: el lote termina con la sesion CERRADA (merge): el conflicto de Ana no llega a Beto y resolver no escribe nada en users/uid-beto/
+    ○ skipped R9-122.4: el primer enganche de Beto no hereda el piso del lote de Ana, y un doc suyo de hace 1 hora baja
+    ○ skipped R9-122.4: tampoco lo mueve un borrado que estaba en vuelo al final del lote
+    ○ skipped R9-162: el stop() cae durante el APPLY del unico doc del lote: su updatedAt no cae en el cursor de Beto
+    ○ skipped R9-162: el stop() cae durante el APPLY de a1 y a2 viene detras: a2 no entra en el conjunto de Beto
+    ○ skipped el lote viejo no le borra a Beto su error ni le marca un sincronizado que no hizo
+    ○ skipped un fallo del lote viejo no aparece como error en la sesion de Beto
+    ○ skipped R9-106: el conjunto de no asentados del lote de Ana va bajo la clave de Ana, y su cursor no cae en Beto
+    ○ skipped R9-106: el guardado tardio del conjunto de Ana no le borra a Beto la marca de «no guardado»
+    ○ skipped R9-106: el conjunto de Ana que se estaba LEYENDO al salir no se queda en la sesion de Beto
+  R9-154 — la supresion de ecos en keepTheirs, en merge y su profundidad
+    ○ skipped keepTheirs aplica la copia remota en local sin rebotarla a la nube
+    ○ skipped merge sube el valor combinado UNA vez: el eco de su apply no sale por su cuenta
+    ○ skipped dos applies solapados del MISMO doc: al terminar el primero, el eco del segundo sigue suprimido
+  R9-36 — conservar lo mio sube lo local de AHORA, no la foto de la deteccion
+    ○ skipped el usuario sigue escribiendo despues de la deteccion: se sube lo de AHORA y el eco no lo revierte
+    ○ skipped si el doc ya no existe en local, no sube nada y el conflicto sigue pendiente
+    ○ skipped si la lectura local falla, no sube la foto: rechaza y el conflicto sigue pendiente
+    ○ skipped R9-153: si la sesion cambia durante la relectura, nada cae en la nube de Beto
+  R9-39 / R9-106 — un doc sin asentar no lo entierra el cursor de OTRO doc
+    ○ skipped R9-106: un conflicto, un lote posterior con otro doc 10 min mas nuevo, y un reinicio: el conflicto vuelve
+    ○ skipped R9-106: resolver un conflicto con keepMine no entierra otro pendiente de la misma coleccion
+    ○ skipped R9-46 + R9-106: un doc saltado (la lectura local fallo) tampoco lo entierra un lote posterior
+    ○ skipped control: sin nada sin asentar, el cursor avanza igual que hoy y no se guarda ningun conjunto
+    ○ skipped el piso se libera al resolver: tras el reinicio vuelve a cursor - 5 min
+    ○ skipped el piso se libera cuando un doc saltado por fin se aplica
+    ○ skipped el piso se libera si un doc retenido desaparece de la nube (removed)
+    ○ skipped si el conjunto no llega a disco, el cursor mismo no pasa el doc retenido; y en cuanto llega, avanza
+    ○ skipped un conjunto ilegible en disco: el enganche relee la coleccion desde 0, como un cursor ilegible
+    ○ skipped al salir Ana, su conjunto en memoria se va con ella: no le baja el piso a Beto
+    ○ skipped R9-153: keepMine con el apply local en vuelo al cambiar de cuenta no escribe nada en la sesion de Beto
+    ○ skipped R9-153: keepTheirs con el apply local en vuelo al cambiar de cuenta no escribe nada en la sesion de Beto
+    ○ skipped R9-153: merge con el apply local en vuelo al cambiar de cuenta no escribe nada en la sesion de Beto
+  R9-160 — con un conflicto pendiente, lo que escribe despues el otro telefono refresca «su version» y no pisa «lo mio»
+    ○ skipped C: R2 llega dos minutos despues: lo local sigue en L, el conflicto trae R2, y keepMine sube L
+    ○ skipped C: keepTheirs aplica R2, la version del otro de AHORA, no la foto R
+    ○ skipped el eco de una edicion propia durante el conflicto no pasa a ser «su version»
+    ○ skipped el otro telefono lo borra: L no se borra, «su version» pasa a ser la lapida, y keepMine hace lo que dice
+    ○ skipped el otro telefono lo borra: L no se borra, «su version» pasa a ser la lapida, y keepTheirs hace lo que dice
+    ○ skipped si el otro vuelve a escribir lo mismo que L, el conflicto se disuelve y el doc se libera
+    ○ skipped borre la nota aqui y despues el otro escribe R2: lo mio sigue borrado y «su version» pasa a R2
+    ○ skipped reiniciar antes de resolver no le abre la puerta al LWW: R2 llega antes del reinicio, y el conflicto vuelve con eso y L en local
+    ○ skipped reiniciar antes de resolver no le abre la puerta al LWW: R2 se escribe con la app cerrada, y el conflicto vuelve con eso y L en local
+    ○ skipped reiniciar antes de resolver no le abre la puerta al LWW: la lapida del otro llega antes del reinicio, y el conflicto vuelve con eso y L en local
+    ○ skipped reiniciar antes de resolver no le abre la puerta al LWW: la lapida del otro se escribe con la app cerrada, y el conflicto vuelve con eso y L en local
+    ○ skipped una lapida del otro que trae los mismos campos que L no disuelve el conflicto
+    ○ skipped un arranque con la base sin abrir (R9-46) no le borra la marca a un conflicto retenido
+    ○ skipped un doc saltado (R9-46) que despues resulta ser un conflicto queda marcado como conflicto
+    ○ skipped tras reiniciar, una copia propia mas vieja que lo local no pasa a ser «su version», aunque este fuera de la ventana
+    ○ skipped R9-181: el otro lo borra de verdad y yo sigo escribiendo: el eco de lo mio no lleva la marca a una copia mia, y tras reiniciar no pasa a ser «su version»
+    ○ skipped R9-181: la marca sigue a «su version» mas nueva: mientras el conflicto espera, el piso no se queda en la primera copia
+    ○ skipped control: tras resolver, lo retenido se va con el conflicto: despues de reiniciar, un cambio posterior del otro entra por LWW
+    ○ skipped R9-180: keepMine sin red y la app se cierra antes de subir: la marca se va igual, y al volver lo posterior del otro entra por LWW
+  R9-161 — «quedarme con lo suyo» deja lo local igual que la nube
+    ○ skipped E2: el otro escribio R2 y otro doc adelanto el cursor: keepTheirs deja lo local en R2 sin subir nada, tambien tras reiniciar
+    ○ skipped F3: borre la nota aqui despues de la deteccion: keepMine no puede, y keepTheirs revive R aqui Y en la nube, tambien tras reiniciar
+    ○ skipped borre la nota aqui y despues el otro escribio R2: keepTheirs aplica R2 y no sube nada, la nube ya lo tiene
+    ○ skipped segui escribiendo aqui y esa edicion ya subio: keepTheirs sube lo suyo, tambien tras reiniciar
+    ○ skipped una edicion mia de ANTES de la deteccion no pudo subir y espera en la cola: keepTheirs la reemplaza por lo suyo
+    ○ skipped una edicion mia seguia en la cola cuando llego R2 y subio despues: keepTheirs igual sube lo suyo
+    ○ skipped la marca de «escribi aqui» se va con su conflicto (keepMine): uno nuevo del mismo doc no sube lo suyo sin motivo
+    ○ skipped la marca de «escribi aqui» se va con su conflicto (disuelto): uno nuevo del mismo doc no sube lo suyo sin motivo
+    ○ skipped la marca de «escribi aqui» se va con su conflicto (reinicio): uno nuevo del mismo doc no sube lo suyo sin motivo
+    ○ skipped el otro lo borro y despues segui escribiendo aqui: keepTheirs borra aqui Y en la nube
+  R9-124 — un `removed` de la query filtrada no es un borrado
+    √ R9-240 (S241) (b′) con su productor (una subida sobre el piso que el servidor niega, con mi copia de antes bajo el piso en la nube y sin conflicto): SONDA (144 ms)
+    × R9-240 (S241) (d) con su productor (una entrada vieja de la cola, bajo el piso de hoy, sube sobre la copia del otro a menos de 30 s: reglas vivas): SONDA (65 ms)
+    ○ skipped restaurar el respaldo de ayer: la fila restaurada sale como `removed` y NO se borra de local
+    ○ skipped el doc sigue en la nube: se trata como el cambio que es, igual que sin filtro
+    ○ skipped R9-160: con un conflicto pendiente no toma nada, y el conflicto sigue retenido CON su marca y a su updatedAt nuevo: tras reiniciar vuelve
+    ○ skipped R9-164: un doc retenido que sale de la query no deja el piso clavado
+    ○ skipped un borrado DE VERDAD sigue borrando de local
+    ○ skipped R9-160: un borrado de verdad con el conflicto pendiente no toca lo local, en memoria y tras reiniciar
+    ○ skipped R9-153: un stop() durante la lectura del doc corta el lote: no borra nada despues
+    ○ skipped la lectura va FUERA de la supresion: una edicion de este telefono mientras tanto se sube
+    ○ skipped si la lectura falla, no toca lo local y lo suelta del conjunto
+    ○ skipped R9-181: tras reiniciar, la re-entrega de la copia mas vieja vuelve a mostrar el conflicto: lo mio contra su respaldo
+    ○ skipped control R9-181: un doc retenido SIN la marca de conflicto (R9-46) no pasa a conflicto con la misma re-entrega mas vieja
+    ○ skipped R9-176: un borrado de verdad mientras el usuario edita el doc: la respuesta de la lectura no borra la edicion
+    ○ skipped R9-176: el otro restaura el doc mientras el usuario lo borra: la respuesta de la lectura no lo revive
+    ○ skipped R9-176: una edicion encolada ANTES, que todavia no pudo subir, tampoco la borra la respuesta de la lectura
+    ○ skipped R9-178: keepMine durante la lectura de un borrado de verdad: lo que el usuario acaba de conservar no se borra
+    ○ skipped R9-178: keepMine durante la lectura, con la nube a menos de 30 s de lo local: no aparece un conflicto fantasma
+    ○ skipped control R9-178: keepTheirs sin subida durante la lectura de un borrado de verdad: lo local se borra, igual que la nube
+    ○ skipped R9-185: con un conflicto retenido y una edicion mia en cola, el respaldo del otro no le quita la marca, y tras reiniciar el conflicto vuelve
+    ○ skipped R9-176: con una edicion mia en cola, la lectura suelta un doc retenido SIN conflicto (R9-46): el piso no se queda en esa copia mientras la subida espera
+    ○ skipped R9-186: la lectura del `removed` de un conflicto retenido falla: conserva la marca, y el enganche siguiente lo lee y vuelve a mostrar el conflicto
+    ○ skipped R9-186: si la lectura del enganche siguiente tambien falla, lo deja para el otro
+    ○ skipped R9-190: mi propio respaldo, restaurado con un conflicto retenido, no se lleva la marca: tras reiniciar no aparece «lo mio contra lo mio»
+    ○ skipped R9-190: mi respaldo leido ANTES de que el servidor confirme su subida tampoco se lleva la marca: tras reiniciar con mi edicion siguiente en espera no aparece «lo mio contra lo mio»
+    ○ skipped R9-190: lo que el servidor le tomo a Ana no hace «mia» una copia de Beto con el mismo reloj
+    ○ skipped R9-191: la lista de releer ilegible en un arranque: el conflicto vuelve igual, y no queda perdido tras guardar el conjunto y reiniciar
+    ○ skipped R9-195: la lista de CONFLICTOS ilegible con un doc en releer: el conflicto vuelve igual, y no queda perdido tras guardar el conjunto y reiniciar
+    ○ skipped R9-196: con la lista de releer ilegible, la relectura de un conflicto con mi edicion en cola no muestra «lo mio contra lo mio»
+    ○ skipped R9-196: con la lista de releer ilegible, una copia mia leida sin nada en cola (mi edicion siguiente se descarto) no muestra «lo mio contra lo mio», ni tras otro reinicio
+    ○ skipped R9-197: tras reiniciar con mi edicion en espera, la relectura del enganche muestra el conflicto con el respaldo del otro, y la subida de mi edicion no lo asienta
+    ○ skipped R9-197: tras reiniciar con mi borrado en espera, la relectura del enganche no revive el doc con el respaldo del otro, y la marca se queda en el
+    ○ skipped R9-199: keepTheirs en el conflicto que vuelve tras reiniciar, despues de que suba mi edicion encolada antes del reinicio, sube «lo suyo», y la eleccion sobrevive otro reinicio
+    ○ skipped R9-189: W2 reemplaza a W1 mientras el set de W1 espera el hilo unico: suben las dos y no aparece «w2 contra w1»
+    ○ skipped R9-174: con el conflicto en memoria, el eco de mi edicion llega con el ref del adaptador atrasado: no pasa a ser «su version», y keepTheirs aplica la del otro
+    ○ skipped R9-174: sin conflicto, el eco de mi edicion con el ref del adaptador atrasado no abre un conflicto «lo mio contra lo mio»
+    ○ skipped R9-209: con el conflicto en memoria, el borrado reemplaza a W1 mientras su set espera el hilo unico: el eco de W1 llega sin copia local, no pasa a ser «su version», y keepTheirs aplica la del otro
+    ○ skipped R9-211: borro aqui con el conflicto en memoria y el otro tambien lo borra: el conflicto se va y keepTheirs no revive nada
+    ○ skipped R9-211: borro aqui con el conflicto en memoria y solo sube mi lapida (control): el conflicto sigue y keepTheirs aplica «lo suyo»
+    ○ skipped R9-213: keepTheirs contra una copia local que el servidor ya tomo sube «lo suyo»: el telefono y la nube quedan iguales
+    ○ skipped R9-213: keepTheirs contra una copia local que el servidor ya tomo (control: R llega tras el ack) no sube nada
+    ○ skipped R9-213: keepTheirs contra una copia local que el servidor ya tomo (control: R llega tras el ack, una sola entrega) no sube nada
+    ○ skipped R9-780 (edicion): con el conflicto en memoria, keepTheirs contra una copia del otro que espero la cadena mientras mi edicion subia sube «lo suyo»: el telefono y la nube quedan iguales
+    ○ skipped R9-780 (borrado): con el conflicto en memoria, keepTheirs contra una copia del otro que espero la cadena mientras mi borrado subia sube «lo suyo»: el telefono y la nube quedan iguales
+    ○ skipped R9-780 (ackAntes): con el conflicto en memoria, keepTheirs contra una copia del otro que espero la cadena mientras mi edicion subia sube «lo suyo»: el telefono y la nube quedan iguales
+    ○ skipped R9-780 (despues): con el conflicto en memoria, keepTheirs contra una copia del otro que espero la cadena mientras mi edicion subia (control: la copia llega tras el ack) no sube nada
+    ○ skipped R9-782: con los dos motores montados, resolver en el viejo con keepMine quita el conflicto del nuevo y de su retenido en disco, sube una sola vez
+    ○ skipped R9-782: con los dos motores montados, resolver en el viejo con keepTheirs quita el conflicto del nuevo y de su retenido en disco, no sube nada
+    ○ skipped R9-782: con los dos motores montados, resolver en el viejo con merge quita el conflicto del nuevo y de su retenido en disco, sube una sola vez
+    ○ skipped R9-782: con los dos motores montados, (control: el nuevo con otra cuenta) el conflicto de la otra cuenta sigue a la vista en el nuevo
+    ○ skipped R9-782: con los dos motores montados, una edicion al viejo con el conflicto pendiente (reenviada al nuevo) y keepTheirs en el viejo: sube «lo suyo», el telefono y la nube quedan iguales
+    ○ skipped R9-782 (revS2, nueva): con el nuevo ya en otra copia del otro, resolver en el viejo con keepMine no asienta el conflicto del nuevo
+    ○ skipped R9-782 (revS2, nueva): con el nuevo ya en otra copia del otro, resolver en el viejo con keepTheirs no asienta el conflicto del nuevo
+    ○ skipped R9-782 (revS2, tarde): con el nuevo ya en otra copia del otro, resolver en el viejo con keepMine no asienta el conflicto del nuevo
+    ○ skipped R9-782 (revS2, atrasado): con el nuevo ya en otra copia del otro, resolver en el viejo con keepMine no asienta el conflicto del nuevo
+    ○ skipped R9-782 (revS2, atrasado): con el nuevo ya en otra copia del otro, resolver en el viejo con keepTheirs no asienta el conflicto del nuevo
+    ○ skipped R9-790 (directo): keepMine en el nuevo quita el conflicto del viejo: un keepTheirs alli ya no deja el telefono y la nube distintos
+    ○ skipped R9-790 (eco): keepMine en el nuevo quita el conflicto del viejo: un keepTheirs alli ya no deja el telefono y la nube distintos
+    ○ skipped R9-790 (otraVersion): keepMine en el nuevo (control: el viejo ya en otra copia del otro) no asienta el conflicto del viejo
+    ○ skipped R9-790 (revS2 P1, keepMine): el aviso al viejo no pisa en disco el retenido del nuevo: tras reiniciar, el conflicto de doc-d sigue
+    ○ skipped R9-790 (revS2 P1, keepTheirs): el aviso al viejo no pisa en disco el retenido del nuevo: tras reiniciar, el conflicto de doc-d sigue
+    ○ skipped R9-791 (revS2 P2): keepMine en el viejo, con el nuevo en otra version y otro doc retenido, no pisa en disco el retenido del nuevo: tras reiniciar, el conflicto de doc-d sigue
+    ○ skipped R9-782 (revS2): tras resolver en el viejo, un conflicto nuevo del mismo doc en el nuevo no hereda la marca de R9-161: keepTheirs no sube nada
+    ○ skipped R9-782 (revS2): con la escritura del nuevo en su cola desde antes del conflicto, keepTheirs en el viejo sube «lo suyo»: el telefono y la nube quedan iguales
+    ○ skipped R9-790 (revS n2, keepMine): tras stop()+start() del nuevo con la misma cuenta, resolver en el viejo quita el conflicto del nuevo
+    ○ skipped R9-790 (revS n2, keepTheirs): tras stop()+start() del nuevo con la misma cuenta, resolver en el viejo quita el conflicto del nuevo
+    ○ skipped R9-793 (keepMine): resuelto en el viejo, el nuevo olvida el sello de mi escritura de durante el conflicto: con la cadena ocupada, un respaldo del otro con ese reloj se muestra como conflicto
+    ○ skipped R9-793 (merge): resuelto en el viejo, el nuevo olvida el sello de mi escritura de durante el conflicto: con la cadena ocupada, un respaldo del otro con ese reloj se muestra como conflicto
+    ○ skipped R9-793 (keepTheirs): resuelto en el viejo, el nuevo olvida el sello de mi escritura de durante el conflicto: con la cadena ocupada, un respaldo del otro con ese reloj se muestra como conflicto
+    ○ skipped R9-194: L1 sube, L2 a 10 s queda en cola sin red, y un proceso nuevo arranca sin red: no aparece «L2 contra L1»
+    ○ skipped R9-194: el reloj de la ultima escritura que el servidor le tomo a Ana no pasa a la entrada nueva de Beto del mismo doc
+    ○ skipped R9-207: W1 y W2 suben con la cadena de lotes ocupada y el eco de W1 se procesa despues del ack de W2 (W2 nueva): no aparece «w2 contra w1»
+    ○ skipped R9-207: W1 y W2 suben con la cadena de lotes ocupada y el eco de W1 se procesa despues del ack de W2 (W2 reemplaza): no aparece «w2 contra w1»
+    ○ skipped R9-207: W1, W2 y W3 suben con la cadena de lotes ocupada: los ecos de W1 y W2 no aparecen contra W3
+    ○ skipped R9-207: tras reiniciar, el primer lote espera a otro doc y W2 sube despues de el (R9-198): la copia de W1 que trajo el enganche no aparece contra W2
+    ○ skipped R9-207: la escritura del otro llega antes que mis ecos, con la cadena de lotes ocupada: el eco de W1, 40 s anterior a W2, no la reemplaza como «su version»
+    ○ skipped R9-222: W1 y W2 suben con la cadena de lotes ocupada, y la escritura del otro llega despues de mis ecos: el eco de W1 se procesa despues y sigue siendo mio
+    ○ skipped R9-192: con una edicion mia en cola, el respaldo del otro pasa a ser «su version» del conflicto, y keepTheirs deja local y nube en ese respaldo
+    ○ skipped R9-192: si el respaldo que encuentra la guarda coincide con mi version de cuando se detecto el conflicto, el conflicto conserva el campo en disputa
+    ○ skipped R9-192: sin escrituras mias, el respaldo del otro leido tras el `removed` pasa a ser «su version», y keepTheirs no deja local y nube distintos
+    ○ skipped R9-192: la relectura del enganche lee Z; detras llega Y (entra) y el `removed` real de Z: el conflicto termina en Z, no en Y
+    ○ skipped R9-186: la lectura vence el plazo: la marca queda y el proceso siguiente lo lee
+    ○ skipped R9-193: el otro telefono, con el reloj atrasado, escribe con la app cerrada: su copia, mas vieja que lo mio y fuera de la ventana, vuelve a mostrar el conflicto tras reiniciar
+    ○ skipped R9-181/R9-206: el eco de mi edicion no sube la marca: tras reiniciar, una escritura atrasada del otro, mas vieja que mi edicion y por encima de «lo suyo», vuelve a mostrar el conflicto
+    ○ skipped R9-193: sigo escribiendo y el otro, con el reloj 2 min atrasado, escribe casi a la vez: su copia mas vieja que la mia pasa a ser «su version» al llegar, y el conflicto sigue tras reiniciar
+    ○ skipped R9-193: con el conflicto en memoria, «quedarme con lo suyo» aplica la copia atrasada del otro que esta en la nube, no la foto R: la nube y el telefono quedan iguales
+    ○ skipped R9-193 (control): una escritura mia encolada ANTES del conflicto, que sube despues, no pasa a ser «su version» tras reiniciar
+    ○ skipped R9-193: el proceso muere justo despues de guardar la cola sin mi escritura ya subida, y lo que escribi despues no llego a la cola: tras reiniciar no aparece «lo mio contra lo mio»
+    ○ skipped R9-193: con el conflicto en memoria, el eco de una escritura mia que otra edicion reemplazo en la cola mientras subia no pasa a ser «su version»
+    ○ skipped R9-193: tras «quedarme con lo suyo», los sellos del conflicto se van con el: en un conflicto nuevo del mismo doc, una copia del otro con el reloj de una escritura mia de entonces es «su version»
+    ○ skipped R9-193: un conflicto que se disuelve suelta sus sellos: en un conflicto nuevo del mismo doc, una copia del otro con el reloj de una escritura mia de entonces es «su version»
+    ○ skipped R9-193: la sesion termina mientras el flush sube otra escritura: el sello de la mia ya tomada llega a disco, y al volver no aparece «lo mio contra lo mio»
+    ○ skipped R9-193: la subida de una edicion del doc en conflicto vuelve despues de cerrar sesion: su sello llega a disco, y al volver no aparece «lo mio contra lo mio»
+    ○ skipped R9-193: los sellos de Ana no hacen «mia» para Beto una copia de su otro telefono con el mismo reloj
+    ○ skipped R9-193: la entrada de la cola lleva a lo sumo 16 relojes de las que reemplazo, los mas nuevos y sin repetir
+    ○ skipped R9-193: al enganchar, la tabla de sellos se queda solo con los conflictos retenidos: los de un doc que ya no lo esta se sueltan de disco
+    ○ skipped R9-193: un suscriptor que encola otra escritura al ver el ack no guarda la cola sin el sello de la mia
+    ○ skipped R9-208: con la tabla de sellos ilegible al enganchar, la subida de otro conflicto no la reescribe sin el primero: tras reiniciar no aparece «lo mio contra lo mio» en ninguno de los dos
+    ○ skipped R9-208: con la tabla de sellos ilegible al enganchar, el proceso muere justo despues de guardar la cola sin la escritura subida de otro conflicto: tras reiniciar no aparece «lo mio contra lo mio»
+    ○ skipped R9-208: si la tabla de sellos sigue ilegible al releerla, la cola llega a disco igual y la tabla de disco no se toca
+    ○ skipped R9-208: si la relectura de la tabla de sellos falla una vez, la escritura siguiente de la cola la vuelve a intentar: tras reiniciar no aparece «lo mio contra lo mio»
+    ○ skipped R9-208: la sesion termina mientras se relee la tabla de sellos: la cola sale con la sesion, y la edicion en espera no se pierde
+    ○ skipped R9-208: con la tabla de sellos de Ana ilegible, sus sellos no se escriben en la tabla de Beto si Beto escribe antes de enganchar
+    ○ skipped R9-208: al releer la tabla de sellos, se queda solo con los conflictos retenidos
+    ○ skipped R9-208: una tabla de sellos que no es JSON se lee como vacia: la subida siguiente de un conflicto la reemplaza, y tras reiniciar no aparece «lo mio contra lo mio»
+    ○ skipped R9-208: con la lista de conflictos ilegible, la poda al enganchar no suelta los sellos: si la entrega del doc no termina en esa sesion, tras reiniciar no aparece «lo mio contra lo mio»
+    ○ skipped R9-215: la relectura de la tabla de sellos de la sesion anterior sigue en vuelo al enganchar otra vez: la cola de la sesion nueva llega a disco, y la edicion en espera no se pierde
+    ○ skipped R9-218: con dos tablas de sellos ilegibles, la relectura que falla en una no saca la cola sin la otra, cuya relectura sigue en vuelo: si el proceso muere tras esa escritura, el sello de la escritura subida esta en su tabla
+    ○ skipped R9-229: `stop()` vacia `ownGaveUp`: la tabla que Ana dejo de esperar no saca la cola de Beto sin la suya, cuando su primera escritura es el ack de una entrada de antes
+    ○ skipped R9-271: sin sesion, una lectura fallida (la de la cola o la del dueno) no deja la edicion sin subir
+    ○ skipped R9-212: con la cola ilegible al hidratar, la primera escritura no la reescribe sin las entradas de antes, ni la propia ni la aparcada de otra cuenta
+    ○ skipped R9-212: una copia del otro, mas nueva, entra mientras la cola no se lee: la edicion vieja que esperaba en disco no sube encima
+    ○ skipped R9-212: la edicion nueva del doc sube antes de que vuelva la lectura de la cola: la de disco, mas vieja, no sube despues
+    ○ skipped R9-212: la lectura de la cola falla una sola vez al hidratar: `start()` la relee antes de enganchar, y la entrada de disco sube en esa sesion
+    ○ skipped R9-212: la relectura de la cola sigue en vuelo tras el `stop()` de Ana, y Beto entra en el mismo proceso: al volver, la cola de disco conserva las dos entradas de Ana
+    ○ skipped R9-212: la sesion termina con la relectura de la cola en vuelo y un sello de conflicto por escribir: `stop()` escribe la tabla de sellos sin la cola, y la entrada de disco no se pierde
+    ○ skipped R9-212: la cola sigue ilegible al releerla para una escritura: esa escritura la saca de memoria, sin la entrada de disco; si el proceso muere despues, tras reiniciar no aparece «lo mio contra lo mio» y la edicion en espera no se pierde
+    ○ skipped R9-212: el usuario vuelve a editar el doc de una entrada de disco con la cola sin leer: al unirlas, la entrada nueva lleva el reloj de la de disco, como con la cola leida
+    ○ skipped R9-212: la cola y la tabla de sellos ilegibles en el mismo arranque: las mismas escrituras y el mismo final que con la tabla sola
+    ○ skipped R9-256: una lapida en cola y una copia del otro mas vieja que el borrado: la fila no resucita aqui, y la nube queda borrada
+    ○ skipped R9-262: la lapida de R9-256 rechazada una vez en la sesion y descartada en la siguiente: la copia del otro vuelve aqui, como en la nube; y el doc queda retenido solo mientras la lapida espera
+    ○ skipped R9-738: el proceso muere justo al aplicar una copia del otro de ahora: su marca ya estaba en disco, y la segunda entra por LWW
+    ○ skipped R9-738: el proceso muere justo al aplicar una copia del otro de hace 11 min (CONTROL del límite: se marca con su lote, como antes, y la segunda se pregunta)
+    ○ skipped R9-738: el doc ya tenía la marca de una copia ANTERIOR del otro: la pendiente de la copia nueva es la que va a disco, y tras morir al aplicarla la segunda del otro entra por LWW
+    ○ skipped R9-738: el proceso muere con la marca ya en disco y ANTES de aplicar: esa marca no hace nada; la copia vuelve, se aplica, y la segunda del otro entra por LWW
+    ○ skipped R9-738: mientras la marca espera el disco edito el doc AQUÍ, con red: mi edición queda y se pregunta contra la copia del otro; no la pisa, ni sube sobre ella sin preguntar
+    ○ skipped R9-738: mientras la marca espera el disco edito el doc AQUÍ, SIN RED (queda en cola): mi edición queda y se pregunta contra la copia del otro; no la pisa, ni sube sobre ella sin preguntar
+    ○ skipped R9-738: mientras la marca espera el disco borro el doc y la lápida SUBE: la copia del otro no resucita la fila aquí
+    ○ skipped R9-738 (el hueco de R9-262): mientras la marca espera el disco borro el doc SIN RED: con la lápida en cola la copia queda RETENIDA, no asentada; rechazada la lápida para siempre, la copia vuelve aquí, como en la nube
+    ○ skipped R9-738: mientras la marca espera el disco, `stop()` y entra otra cuenta: la copia no se aplica ni se pregunta en la sesión de la otra, y su marca no pasa a las marcas de la otra
+    ○ skipped R9-738, el coste: un lote de 20 copias recientes del otro escribe las marcas 21 veces (una por copia, antes de aplicarla, y la del lote); 20 viejas, una sola
+    ○ skipped R9-254: una edicion hecha mientras se hidrata la cola no la reescribe sin las entradas de disco, y no sale de memoria: con la lectura sana, fallida una vez o fallida hasta rendirse
+    ○ skipped R9-254 / R9-115: el usuario reedita, mientras se hidrata la cola, el doc de una entrada de disco: sube la edicion nueva, y la nube no vuelve a la vieja, vuelva la lectura antes o despues de su ack
+    ○ skipped R9-260: un stop() y un start() del mismo uid con la primera lectura de la cola en vuelo no piden otra: la entrada vieja del doc reeditado no vuelve a la cola ni sube encima
+    ○ skipped R9-217: con la tabla de sellos ilegible toda la sesion, d2 sube y d3 queda en cola: la entrada de d3 lleva el reloj de d2, y tras reiniciar no aparece «d mio 3 contra d mio 2»
+    ○ skipped R9-217: Beto escribe el mismo doc antes de enganchar: su entrada no lleva el reloj de una escritura de Ana
+    ○ skipped R9-226: la misma cuenta, con la tabla de sellos ilegible: d2 sube en una sesion, y d3 se escribe en la siguiente del mismo proceso antes de enganchar: no aparece «d mio 3 contra d mio 2»
+    ○ skipped R9-226: en un proceso nuevo, una edicion del doc en conflicto escrita antes de enganchar no lleva sellos: la tabla de la sesion anterior dice que L2 es mia
+    ○ skipped R9-216: con el conflicto en memoria, el otro restaura un respaldo con W1, que subi yo en este proceso: pasa a ser «su version», y keepTheirs deja local y nube en W1
+    ○ skipped R9-216: el otro restaura con la app cerrada un respaldo con W1, que subi yo en este proceso, y la cuenta vuelve a enganchar en el mismo proceso: el conflicto retenido se muestra
+    ○ skipped R9-222: el eco de W1 no llega (stop() en el mismo tick del set); con la sesion cerrada el otro escribe R, y al volver hay conflicto; el otro restaura un respaldo con W1 (rama pendiente): pasa a ser «su version»
+    ○ skipped R9-222: el eco de W1 no llega (stop() en el mismo tick del set); con la sesion cerrada el otro escribe R, y al volver hay conflicto; el otro restaura un respaldo con W1 (rama retenida): pasa a ser «su version»
+    ○ skipped R9-220: W1 sube; W2 se rechaza hasta rendirse y la reversion trae W1 en otro objeto, y la cuenta vuelve a enganchar: no aparece «w2 contra w1»
+    ○ skipped R9-223: con L2 ya en cola (lleva el reloj de W1), el otro escribe R y despues restaura un respaldo con W1 (rama pendiente): pasa a ser «su version»
+    ○ skipped R9-223: con L2 ya en cola (lleva el reloj de W1), el otro escribe R y despues restaura un respaldo con W1 (rama retenida): pasa a ser «su version»
+    ○ skipped R9-224: con el doc en conflicto subo W3 (su sello queda en `ownStamps`) y L4 espera en la cola; el otro escribe R2 y despues restaura un respaldo con W3 (rama pendiente): pasa a ser «su version»
+    ○ skipped R9-224: con el doc en conflicto subo W3 (su sello queda en `ownStamps`) y L4 espera en la cola; el otro escribe R2 y despues restaura un respaldo con W3 (rama nuevo): pasa a ser «su version»
+    ○ skipped R9-238: con el doc en conflicto subo W3 y L4 espera en la cola; el otro escribe R2 con su reloj atrasado (sale de la query y llega por la LECTURA del `removed`) y despues restaura un respaldo con W3 (rama pendiente): pasa a ser «su version»
+    ○ skipped R9-238: con el doc en conflicto subo W3 y L4 espera en la cola; el otro escribe R2 con su reloj atrasado (sale de la query y llega por la LECTURA del `removed`) y despues restaura un respaldo con W3 (rama nuevo): pasa a ser «su version»
+    ○ skipped R9-239: con el doc en conflicto subo W2 y W3, y el otro restaura un respaldo con W2 sin escribir nada antes (rama pendiente): pasa a ser «su version»
+    ○ skipped R9-239: con el doc en conflicto subo W2 y W3, y el otro restaura un respaldo con W2 sin escribir nada antes (rama nuevo): pasa a ser «su version»
+    ○ skipped R9-236: el conflicto retenido se asienta con una copia MIA (el enganche entrega W3, igual a lo local); despues subo L4, y el otro restaura un respaldo con W3: dentro de los 30 s, «lo mio 4» contra «w3 mio»
+    ○ skipped R9-236: con la cadena de lotes ocupada, keepTheirs sube R encima de W3, y el otro restaura un respaldo con W3 antes de que se procese el eco de la resolucion: dentro de los 30 s, «lo suyo» contra «w3 mio»
+    ○ skipped R9-229: con dos tablas de sellos que fallan SIEMPRE, la relectura no entra en bucle: la escritura sale sin ellas
+    ○ skipped R9-237: W0 y W1 suben sin conflicto, y el otro restaura un respaldo con W0, una escritura mia MAS VIEJA de este proceso: dentro de los 30 s, «w1 mio» contra «w0 mio»
+    ○ skipped R9-242: W1 sube en vuelo mientras edito W2, y sin red W2 espera en la cola; el otro restaura un respaldo con W0: dentro de los 30 s, «w2 mio» contra «w0 mio»
+    ○ skipped R9-242: con el doc en conflicto, W3 sube en vuelo mientras edito W4, y sin red W4 espera; el otro restaura un respaldo con W2: pasa a ser «su version», y keepTheirs deja local y nube en W2
+    ○ skipped R9-234: con la tabla de sellos ilegible al enganchar, el enganche trae R2 y despues se relee la tabla (L4 sube): el sello de W3 no vuelve, y el respaldo con W3 pasa a ser «su version»
+    ○ skipped R9-234: con la tabla de sellos ilegible al enganchar, el enganche trae R2 y despues se relee la tabla (otro conflicto): el sello de W3 no vuelve, y el respaldo con W3 pasa a ser «su version»
+    ○ skipped R9-243: con la cadena de lotes ocupada, el otro escribe R2 bajo el piso y restaura un respaldo con W3 antes de que se procese el `removed`: pasa a ser «su version»
+    ○ skipped R9-243: con el doc en conflicto, W1 sube; restauro mi respaldo bajo el piso y el servidor lo rechaza: su eco (`removed`, con W1) no retira mis relojes, y la reversion con W1 no pasa a ser «su version»
+    ○ skipped R9-246: sin conflicto, W1 sube; el servidor rechaza W2 con R2 del otro bajo el piso (la reversion vuelve a R2), y el otro restaura un respaldo con W1: dentro de los 30 s, «w2 mio» contra «w1 mio»
+    ○ skipped R9-246: el enganche relee un conflicto retenido y encuentra R2 del otro bajo el piso; despues el otro restaura un respaldo con W3: pasa a ser «su version»
+    ○ skipped R9-246: con la tabla de sellos ilegible, el enganche retira mi W3; L4 sube antes de que vuelva la relectura, y el otro restaura un respaldo con W3: tras reiniciar, el conflicto «lo mio 4» contra «w3 mio» sigue
+    ○ skipped R9-245: (sin conflicto) W1 sube y restauro mi respaldo bajo el piso, que el servidor rechaza: la reversion con W1 no entra en lo local ni es conflicto, y tras reiniciar y reintentar, lo local y la nube quedan en mi respaldo
+    ○ skipped R9-245: (con conflicto) W1 sube y restauro mi respaldo bajo el piso, que el servidor rechaza: la reversion con W1 no entra en lo local ni es conflicto, y tras reiniciar y reintentar, lo local y la nube quedan en mi respaldo
+    ○ skipped R9-247: con la cadena de lotes ocupada, el servidor rechaza W2 con R2 del otro bajo el piso, y el otro restaura un respaldo con W1 antes de que se procese la reversion: dentro de los 30 s, «w2 mio» contra «w1 mio»
+    ○ skipped R9-248: con el doc en conflicto, mi respaldo bajo el piso sube y el servidor rechaza W2 por ultima vez (la descarta): la reversion no retira el sello de mi respaldo, y no aparece «lo mio contra lo mio»
+    ○ skipped R9-251: con la tabla de sellos ilegible y doc-c en conflicto, el servidor rechaza W2 (la reversion vuelve a mi respaldo bajo el piso) y la relectura vuelve despues: tras reiniciar, mi respaldo no es «su version»
+    ○ skipped R9-249: W1 sube en vuelo mientras edito W2, y la sesion termina antes de su ack; la misma cuenta vuelve sin red, y el otro restaura un respaldo con W0: dentro de los 30 s, «w2 mio» contra «w0 mio»
+    ○ skipped R9-240 (S241), el arnes: con la fila retenida la respuesta del `set` llega antes que su eco, y los snapshots salen en el orden en que se levantaron
+    ○ skipped R9-240 (S241) (c): el eco de W1 llega DESPUES del ack de W2: no aparece «lo mio contra lo mio», ni entonces ni con la edicion siguiente tras reiniciar
+    ○ skipped R9-240 (S241) (c) con el doc en conflicto: el eco de W1 tras el ack de W2 no pasa a ser «su version»
+    ○ skipped R9-240 (S241) (b′) y (d): la prueba de R9-190 con el orden del puente (el `removed` de mi eco tras su ack; el eco de la escritura rechazada entre el rechazo y la reversion): mi respaldo no se lleva la marca
+    R9-164 — un retenido que salio de la query sin listener
+      ○ skipped con la app cerrada, el respaldo del otro bajo el piso vuelve como conflicto y el piso no queda clavado
+      ○ skipped borrado de la nube sin listener (un deleteAccount que falla): se suelta y la copia local se queda
+      ○ skipped si la lectura falla, sigue retenido y el arranque siguiente lo vuelve a leer
+      ○ skipped un stop() durante esa lectura lo deja para el arranque siguiente
+      ○ skipped con la primera entrega desde la cache no lee nada hasta que llega la del servidor
+      ○ skipped costo: un reinicio normal, con el retenido entregado otra vez, no lee ningun doc
+      ○ skipped costo: un conflicto que el enganche ya relee (R9-186) no se lee dos veces
+      ○ skipped R9-646: el `removed` en vivo de un retenido cuya lectura falla lo deja retenido, y el arranque siguiente lo baja
+      ○ skipped R9-645: con lecturas que no vuelven, el enganche espera UN plazo y no uno por retenido; nada se suelta y el arranque sano los lee todos
+      ○ skipped R9-645: una lectura RECHAZADA tuvo respuesta: las de los retenidos siguientes se intentan igual
+      ○ skipped R9-645: tras un plazo vencido, la lectura de un doc que NO esta retenido se sigue intentando
+      ○ skipped R9-646: con una escritura mia del doc en cola tambien sigue retenido, y el eco de esa escritura lo asienta
+      R9-657 — la lectura vencida vuelve tarde
+        ○ skipped la primera lectura pasa del plazo y vuelve: los retenidos de detras bajan en ESE enganche
+        ○ skipped una sola ronda: si la relectura tambien pasa del plazo, los de detras esperan al proximo arranque (tope de dos plazos por enganche)
+        ○ skipped la lectura vuelve en OTRA sesion (cerrar y volver a entrar): el lote de la sesion anterior no relee ni aplica nada en ella
+        ○ skipped un saltado que se asento mientras tanto no se relee
+        ○ skipped un saltado que la nube ya no tiene se suelta en la segunda ronda y su copia local se queda
+        ○ skipped con dos lecturas vencidas en el lote, la segunda ronda espera a que vuelvan las DOS
+  R9-175 — los lotes de una coleccion corren de a uno
+    ○ skipped mientras un lote espera la lectura de un `removed`, otro lote no mueve el cursor
+    ○ skipped cortado ese lote, lo que le faltaba vuelve al reenganchar
+    ○ skipped R9-183: resolver OTRO conflicto con keepMine mientras un lote espera su lectura no mueve el cursor
+    ○ skipped R9-183: cortado el lote tras resolver otro conflicto, lo que le faltaba vuelve al reenganchar
+    ○ skipped R9-183: si la sesion termina con esa resolucion esperando detras del lote, su cursor no cae en la cuenta siguiente
+    ○ skipped R9-204: resuelto con keepMine mientras un lote espera su lectura, un reinicio antes de que la subida salga no vuelve a mostrar el conflicto
+    ○ skipped lo mismo con la ventana de un `getLocal`, sin `removed` (ya existia antes de R9-124)
+    ○ skipped un lote que espero en la cola a traves de un stop() no corre en la sesion de la cuenta siguiente
+    ○ skipped ese lote termina antes de empezar: no lee la nube desde la sesion de la cuenta siguiente
+    ○ skipped la cuenta siguiente no espera detras de una lectura colgada de la anterior
+    ○ skipped un re-enganche en la misma sesion (unregister + register) sigue esperando al lote del listener viejo
+    ○ skipped una lectura que no vuelve nunca: al vencer el plazo cuenta como fallida y los lotes de detras corren
+    ○ skipped R9-187: un lote que lanza fuera de su guarda no para la cadena: los lotes de detras corren
+    ○ skipped la respuesta que llega despues del plazo se descarta
+  R9-663 — la ventana de 30 s es para lo que se editó AQUÍ, no para la copia que vino del otro teléfono
+    ○ skipped dos escrituras del otro a menos de 30 s, con este teléfono en sesión: la segunda entra por LWW, sin conflicto
+    ○ skipped CONTROL — tras aplicar N edito AQUÍ (con su reloj), y el otro escribe a menos de 30 s: sigue siendo conflicto, con lo mío
+    ○ skipped CONTROL — tras aplicar N edito AQUÍ (sin mover el reloj de la fila), y el otro escribe a menos de 30 s: sigue siendo conflicto, con lo mío
+    ○ skipped CONTROL — edito AQUÍ y la escritura todavía no llegó a la cola (la fila ya tiene mi reloj): es conflicto, con lo mío
+    ○ skipped «quedarme con lo suyo» (sin nada mío que subir), y el otro vuelve a escribir a menos de 30 s: entra por LWW, sin conflicto nuevo
+    ○ skipped una copia PROPIA que baja de la nube sigue siendo mía: una escritura del otro a menos de 30 s es conflicto
+    ○ skipped con un `stop()` y un `start()` entre las dos entregas del otro, la segunda entra por LWW, sin conflicto
+    ○ skipped con un reinicio (otro proceso) entre las dos entregas del otro, la segunda entra por LWW, sin conflicto
+    ○ skipped con el proceso que muere (sin `stop()`) y otro que arranca entre las dos entregas del otro, la segunda entra por LWW, sin conflicto
+    ○ skipped CONTROL — tras aplicar N, reinicio; edito AQUÍ sin red (queda en cola); otro reinicio y el otro escribe a menos de 30 s: es conflicto, con lo mío
+    ○ skipped CONTROL — tras aplicar N edito AQUÍ sin mover el reloj y sube; con un `stop()` y un `start()`, el otro escribe a menos de 30 s: es conflicto, con lo mío
+    ○ skipped CONTROL — tras aplicar N edito AQUÍ sin mover el reloj y sube; con un reinicio (otro proceso), el otro escribe a menos de 30 s: es conflicto, con lo mío
+    ○ skipped la marca es de la cuenta: tras aplicar N con Ana, Beto en el mismo teléfono no la hereda (pregunta, como antes)
+    ○ skipped con las marcas ilegibles al arrancar, lo que el motor no sabe lo pregunta (como antes): no lo decide en silencio
+    ○ skipped con más marcas que el tope, al disco van las MÁS NUEVAS: tras un reinicio la expulsada solo pregunta, las demás entran por LWW
+    ○ skipped CONTROL — tras aplicar N, otro proceso: edito AQUÍ sin mover el reloj mientras arranca (antes de leer las marcas), y el otro escribe a menos de 30 s: es conflicto, con lo mío
+    ○ skipped «quedarme con lo suyo», un `stop()` y un `start()`, y el otro vuelve a escribir a menos de 30 s: entra por LWW, sin conflicto nuevo
+    ○ skipped R9-689: W0 subió; reinicio; sin red W1 a los 10 s queda en cola; reinicio en línea: el primer snapshot trae W0 y no hay conflicto, W1 sube
+    ○ skipped R9-689: W0 subió (su subida en vuelo al cerrar la sesión); reinicio; sin red W1 a los 10 s queda en cola; reinicio en línea: el primer snapshot trae W0 y no hay conflicto, W1 sube
+    ○ skipped CONTROL R9-689: igual, pero con la app cerrada el otro escribe O a menos de 30 s de W1: es conflicto, con W1 como lo mío
+  R9-126 (1) / R9-198 — lo que espera en la cola no sube antes de que el listener aplique el primer snapshot del servidor
+    ○ skipped una edición en cola, la app cerrada, el otro escribe DESPUÉS, y la app vuelve: lo del otro baja primero y mi edición vieja no sube encima
+    ○ skipped lo mismo con lo del otro a menos de 30 s de mi edición: es un conflicto, como con los dos teléfonos en línea, y mi edición sube después
+    ○ skipped R9-198: con un conflicto retenido y mi edición vencida en la cola, tras reiniciar el conflicto VUELVE (la edición ya no sube antes de que se vuelva a detectar)
+    ○ skipped R9-198 con R9-164: el otro reescribe el doc BAJO EL PISO con la app cerrada; el primer snapshot no lo nombra, y la lectura que lo busca corre antes de que mi edición suba: el conflicto vuelve con su respaldo
+    ○ skipped con solo la caché entregada nada sube (y el flush no gira en vacío); cuando llega el servidor, primero baja lo del otro
+    ○ skipped la espera termina con el snapshot del servidor aunque no traiga ningún cambio: lo encolado sube
+    ○ skipped cada sesión espera a la suya: lo editado sin sesión sube cuando la cuenta vuelve, DESPUÉS de lo que el otro escribió mientras tanto
+    ○ skipped la escritura de otra cuenta sigue aparcada: no sube en la sesión de Beto, y al volver Ana espera a SU snapshot
+    nada espera donde no hay a qué esperar
+      ○ skipped una colección sin adapter (una entrada vieja de `reviewEvents`, R9-615) sube al arrancar, sin esperar al listener de otra
+      ○ skipped el listener falla antes de traer nada del servidor: lo encolado sube, como antes
+      ○ skipped el enganche no puede ni armar la colección: lo encolado sube, como antes
+      ○ skipped un re-enganche en la misma sesión (`unregister` + `register`) vuelve a esperar a su listener
+    la cola por delante del almacén (R9-668): el eco de la escritura en cola misma entra en lo local
+      ○ skipped una fila que el almacén nunca tuvo (el proceso murió antes del commit): sube, y queda también en este teléfono
+      ○ skipped una fila más vieja que la entrada en cola: sube, y este teléfono queda con ella
+      ○ skipped R9-738: esa copia PROPIA, de ahora, no se anota «del otro» en disco antes de aplicarla: el proceso muere al aplicarla, y lo que el otro escribe a menos de 30 s se pregunta, con lo mío
+      ○ skipped CONTROL — el caso de siempre: el eco de una edición que el almacén YA tiene no se vuelve a aplicar, ni el de un borrado
+      ○ skipped vecino R9-669: un borrado real leído mientras una restauración reemplaza el almacén no se lleva la fila restaurada, tampoco mientras su escritura espera sin red
+    el arranque no espera a la limpieza de `reviewEvents` (revisor I, 2b-1)
+      ○ skipped la consulta de la limpieza no vuelve nunca: se engancha igual, y lo encolado y lo editado después suben en la sesión
+      ○ skipped la consulta tarda y vuelve con la sesión ya enganchada: lo encolado no la esperó, y la limpieza borra igual lo viejo
+      ○ skipped la consulta de Ana vuelve TARDE, tras su `stop()` y con Beto en sesión: borra solo lo de Ana y la sesión de Beto queda como estaba
+    el error de un listener es de ESE listener (revisor I, 2b-2)
+      ○ skipped el listener falla DENTRO de `onSnapshot`, antes de que el enganche lo anote: el error se ve, y lo encolado y lo editado después suben
+      ○ skipped el listener falla un turno después (CONTROL: como siempre): el error se ve, y lo encolado y lo editado después suben
+      ○ skipped el error del listener de la sesión ANTERIOR llega con la nueva ya enganchada (de la misma cuenta): no toca nada de la nueva
+      ○ skipped el error del listener de la sesión ANTERIOR llega con la nueva ya enganchada (de otra cuenta): no toca nada de la nueva
+    R9-126 — la reconexión DENTRO de la sesión: tras volver a la caché, la cola espera otra vez al servidor
+      ○ skipped el flush de NetInfo no sube W antes de la entrega del servidor (N2 con el servidor): la nube queda con N2, la del otro
+      ○ skipped el flush de NetInfo no sube W antes de la entrega del servidor (N2 en la caché, después el servidor): la nube queda con N2, la del otro
+      ○ skipped una suelta de la cola que esperaba en la cadena desde antes de la caché no sube W antes del lote siguiente del servidor
+      ○ skipped dos caídas: la suelta del servidor que volvió, en la cadena desde antes de la segunda caché, no sube W antes del lote siguiente
+      ○ skipped con los dos árboles montados: lo editado en el viejo (en la cola del nuevo) no sube antes de la entrega del servidor
+      ○ skipped sin el servidor la cola espera (pendiente, no se pierde), y sube cuando el servidor vuelve; un error del listener también la suelta
+      ○ skipped arrancando como en producción (caché, después servidor), el corte de después también retiene W hasta el servidor
+      ○ skipped un lote ya fotografiado cuando llega la caché: lo de la colección no sube hasta el servidor (N2 del otro); las otras colecciones sí
+      ○ skipped un lote ya fotografiado cuando llega la caché: lo de la colección no sube hasta el servidor (sin N2: W sube con el servidor); las otras colecciones sí
+      ○ skipped un lote ya fotografiado cuando llega la caché, sin flush a mano: las otras colecciones suben solas tras el ack, y lo retenido sube solo con el servidor
+      ○ skipped un lote ya fotografiado cuando llega la caché, con el push en vuelo de OTRA colección: lo de la colección en caché no sube hasta el servidor
+      ○ skipped una lápida en cola durante la caché no pisa N2 del otro
+      ○ skipped el proceso muere con la cola retenida: el siguiente no sube W antes del primer snapshot del servidor
+      ○ skipped con un push en vuelo cuando llega la caché, ese sale y lo escrito después espera al servidor
+      ○ skipped cambio de cuenta con lo de Ana retenido: nada cruza, ni con un «servidor» tardío del listener de Ana
+      ○ skipped cambio de cuenta con Beto solo en caché: el «servidor» tardío del listener de Ana no suelta lo de Beto, que sube con su servidor
+      ○ skipped un listener que falló no vuelve a retener la cola: con la espera reabierta, y nada después (control: el error suelta)
+      ○ skipped un listener que falló no vuelve a retener la cola: con la espera reabierta, y un `true` tardío
+      ○ skipped un listener que falló no vuelve a retener la cola: con la espera reabierta, y el eco de lo soltado en caché
+      ○ skipped un listener que falló no vuelve a retener la cola: con la cola libre, y un `true` tardío
+      ○ skipped un listener que falló sin haber visto al servidor tampoco: un `false` y un `true` tardíos no retienen la cola
+      ○ skipped la marca es del listener que falló: tras stop() y start(), el nuevo retiene con su caché y suelta con su servidor
+  R9-705 — una lectura local del arranque que no vuelve: el arranque queda incompleto y la pide otra vez
+    ○ skipped no vuelve la lectura «dropped»: al vencer el plazo la pide otra vez, y lo encolado y lo editado suben
+    ○ skipped no vuelve la lectura «queue»: al vencer el plazo la pide otra vez, y lo encolado y lo editado suben
+    ○ skipped no vuelve la lectura «cursor»: al vencer el plazo la pide otra vez, y lo encolado y lo editado suben
+    ○ skipped la cola: mientras no se leyó, lo editado espera y no pisa el disco; la lectura tardía no vuelve a meter lo que ya subió
+    ○ skipped las marcas: la lectura tardía de las marcas vuelve tras mi edición (mismo reloj) que ya subió; el otro escribe a menos de 30 s: conflicto
+    ○ skipped las marcas: CONTROL: no vuelve nunca tras mi edición (mismo reloj) que ya subió; el otro escribe a menos de 30 s: conflicto
+    ○ skipped las marcas: la lectura tardía de una sesión que terminó no cuenta en la siguiente de la misma cuenta
+    ○ skipped la cola: falla la 1.ª lectura, la relectura del arranque tarda, la del reintento falla con la edición esperando: no se escribe de memoria, y la tardía, al volver, se une
+    ○ skipped la cola: falla la 1.ª, la relectura del arranque no vuelve nunca, la del reintento falla con la edición esperando; las siguientes se leen: la próxima escritura la une
+    ○ skipped la cola: falla la 1.ª, la relectura del arranque no vuelve nunca, la del reintento falla con la edición esperando; las siguientes fallan también: lo editado sube, la cola no se escribe
+    ○ skipped la cola: la 1.ª lectura tarda y la del reintento falla, y las relecturas también: la 1.ª, al volver bien, se une
+    ○ skipped la cola: la 1.ª lectura tarda, la del reintento y las relecturas fallan, SIN edición esperando: la 1.ª, al volver bien, se une igual
+    ○ skipped CONTROL R9-212 (postergada): la relectura del arranque tarda y vuelve FALLADA, con la edición esperando: se escribe de memoria
+    ○ skipped la cola: la 1.ª lectura tarda y vuelve FALLADA tras una edición sin red que esperaba la relectura (fallida también): la edición llega al disco (R9-212, postergada)
+    ○ skipped CONTROL (R9-212 / R9-258, como antes): falla la 1.ª y falla la relectura del arranque con la edición esperando: se escribe de memoria
+  R9-597 / R9-598— el bulk push: su salto no se gasta sin escribirse, y no corre en la sesión de otra cuenta
+    ○ skipped R9-597 — con el `setItem` del flag fallido, el start siguiente de la misma cuenta salta igual
+    ○ skipped R9-597 — el salto repuesto tras la escritura fallida sigue siendo de esa cuenta: otra no lo toma
+    ○ skipped R9-598 — el bulk push de un `start()` viejo no corre en la sesión de otra cuenta, y queda para el próximo `start()` de la suya
+    ○ skipped R9-598 — el salto de u1 no lo gasta su `start()` viejo: lo toma el próximo `start(u1)`
+    ○ skipped R9-598 / R9-122.3 — `start(u)` en vuelo, `stop()`, `start(u)`: un solo bulk push, el de la sesión viva
+  R9-122.3 — un `start()` cuya sesión terminó no suscribe NetInfo ni arranca el tick
+    ○ skipped `start()` en vuelo, `stop()`, y el `start()` termina: 0 suscripciones a NetInfo y 0 timers
+    ○ skipped CONTROL: un `start()` normal suscribe NetInfo y arranca el tick; `stop()` los suelta
+  S199 (R9-705 / R9-255) — la cola sin leer toda la sesión, y el proceso que muere
+    #1 — el bulk push con la cola sin leer no se da por hecho
+      ○ skipped B1: la lectura de la cola colgada y las subidas sin volver: la bandera no se escribe, y el proceso siguiente sube las filas
+      ○ skipped la lista de reintento (bandera «2»): con la cola sin leer queda en disco, y el proceso siguiente sube las filas
+      ○ skipped B2: la repetición es idempotente: lo que ya subió no vuelve a subir
+      ○ skipped B2: la repetición no pisa: una copia más nueva o un borrado en la nube entre los dos procesos se quedan
+      ○ skipped B3 (R9-212, sin colgar): la repetición une las filas con las entradas del disco: una subida por doc
+      ○ skipped con la cola sin leer y nada que encolar (la nube ya tiene cada fila a su reloj), la bandera se escribe
+      ○ skipped B1 con `stop()` y `start()` en el mismo proceso: el segundo bulk push no encola nada (la subida en vuelo ya se ve en la nube), y la bandera se escribe sin perder la fila
+      ○ skipped CONTROL: con la cola leída, la bandera se escribe en la misma sesión
+    #2 (R9-255) — con la cola sin leer, el cursor no llega al disco y la copia re-bajada saca la entrada vieja
+      ○ skipped C1: una lectura que no vuelve, las demás fallan: la copia del otro aplicada no la pisa la entrada vieja del disco tras morir
+      ○ skipped C3: todas fallan, sin edición (R9-212; main igual): la copia del otro aplicada no la pisa la entrada vieja del disco tras morir
+      ○ skipped la entrada vieja en disco, la copia del otro aplicada y una edición sin red solo en memoria: tras morir, la nube se queda con la del otro y el local con la edición
+      ○ skipped un borrado viejo en el disco y la copia más nueva del otro aplicada: tras morir, el borrado no la tumba en la nube
+      ○ skipped lo que se paga: un doc bajado y borrado sin red en la sesión que muere vuelve al teléfono (el borrado nunca llegó a la nube)
+      ○ skipped lo mismo con la edición dentro de 30 s de la copia del otro: el conflicto (falso, sin las marcas) se muestra, y la entrada vieja no sube
+      ○ skipped la cola leída tarde en la sesión: el cursor del disco espera al lote siguiente que lo mueve
+      ○ skipped C1, y el siguiente lee tarde: la copia del otro re-bajada con la cola sin leer saca la entrada vieja del disco al leerla
+      ○ skipped C3, y el siguiente lee tarde: la copia del otro re-bajada con la cola sin leer saca la entrada vieja del disco al leerla
+      ○ skipped C1, y el siguiente lee a la 3.ª: la copia del otro re-bajada con la cola sin leer saca la entrada vieja del disco al leerla
+      ○ skipped C3, y el siguiente lee a la 3.ª: la copia del otro re-bajada con la cola sin leer saca la entrada vieja del disco al leerla
+      ○ skipped la cola leída tarde no saca una edición propia sin subir: empate de relojes (sin la cola, la copia del otro no se ve propia: conflicto, como antes)
+      ○ skipped la cola leída tarde no saca una edición propia sin subir: la copia del otro más vieja que la edición
+      ○ skipped la cola leída tarde no saca una edición propia sin subir: la copia del otro más nueva, dentro de 30 s (conflicto)
+      ○ skipped la cola leída tarde no saca la entrada de otra cuenta del mismo doc
+      ○ skipped C1: un retenido bajo el cursor que se aplica y se suelta en la sesión que muere sigue en la lista del disco, y la entrada vieja no sube
+      ○ skipped C3: un retenido bajo el cursor que se aplica y se suelta en la sesión que muere sigue en la lista del disco, y la entrada vieja no sube
+      ○ skipped C1, y el siguiente lee tarde: un retenido bajo el cursor que se aplica y se suelta en la sesión que muere sigue en la lista del disco, y la entrada vieja no sube
+      ○ skipped un conflicto retenido bajo el cursor que se resuelve («la del otro») con la cola sin leer sigue en la lista del disco, y la edición vieja no sube tras morir
+      ○ skipped la cola leída tarde en la sesión: el retenido soltado sale de la lista del disco con la próxima escritura de la lista
+      ○ skipped el retenido soltado con la cola sin leer en una sesión que se detiene no pasa a la lista de la cuenta siguiente
+      ○ skipped dos caídas del mismo doc con la cola sin leer: el piso es la más alta (la copia más vieja que la local primero, la igual después)
+      ○ skipped dos caídas del mismo doc con la cola sin leer: el piso es la más alta (la igual primero, la más vieja que la local después)
+
+  ● R9-124 — un `removed` de la query filtrada no es un borrado › R9-240 (S241) (d) con su productor (una entrada vieja de la cola, bajo el piso de hoy, sube sobre la copia del otro a menos de 30 s: reglas vivas): SONDA
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 2
+    + Received  + 6
+
+    @@ -9,10 +9,14 @@
+          "added:attach",
+          "removed:echo",
+        ],
+        "local": "x mio",
+        "marca": Object {
+    -     "conflicted": Array [],
+    -     "unsettled": Object {},
+    +     "conflicted": Array [
+    +       "doc-x",
+    +     ],
+    +     "unsettled": Object {
+    +       "doc-x": 1797571853873,
+    +     },
+        },
+        "nube": "x mio",
+      }
+
+    [0m [90m 16846 |[39m     [36mconst[39m puente [33m=[39m [36mawait[39m caso([32m'puente'[39m)[33m;[39m
+     [90m 16847 |[39m     console[33m.[39mwarn([32m'S241 d-real'[39m[33m,[39m [33mJSON[39m[33m.[39mstringify({mock[33m,[39m puente}[33m,[39m [36mnull[39m[33m,[39m [35m1[39m))[33m;[39m
+    [31m[1m>[22m[39m[90m 16848 |[39m     expect(puente[33m.[39menSesion)[33m.[39mtoEqual(mock[33m.[39menSesion)[33m;[39m
+     [90m       |[39m                             [31m[1m^[22m[39m
+     [90m 16849 |[39m   })[33m;[39m
+     [90m 16850 |[39m
+     [90m 16851 |[39m   it([32m'R9-240 (S241) (b′) y (d): la prueba de R9-190 con el orden del puente (el `removed` de mi eco tras su ack; el eco de la escritura rechazada entre el rechazo y la reversion): mi respaldo no se lleva la marca'[39m[33m,[39m [36masync[39m () [33m=>[39m {[0m
+
+      at Object.toEqual (__tests__/SyncEngine.test.ts:16848:29)
+      at asyncGeneratorStep (node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _next (node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 485 skipped, 1 passed, 487 total
+Snapshots:   0 total
+Time:        4.07 s, estimated 6 s
+Ran all test suites matching /__tests__\\SyncEngine.test.ts/i with tests matching "SONDA".

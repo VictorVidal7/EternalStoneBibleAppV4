@@ -1,0 +1,552 @@
+FAIL __tests__/SyncEngine.test.ts
+  ● R9-124 — un `removed` de la query filtrada no es un borrado › R9-190: mi propio respaldo, restaurado con un conflicto retenido, no se lleva la marca: tras reiniciar no aparece «lo mio contra lo mio»
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  -  4
+    + Received  + 13
+
+    @@ -3,15 +3,24 @@
+          Array [
+            "doc-c",
+            1,
+          ],
+        ],
+    -   "conflictos": Array [],
+    -   "fantasma": Array [],
+    +   "conflictos": Array [
+    +     "doc-c",
+    +   ],
+    +   "fantasma": Array [
+    +     "lo mio|mi respaldo",
+    +     "lo mio nuevo|mi respaldo",
+    +   ],
+        "marca": Object {
+    -     "conflicted": Array [],
+    -     "unsettled": Object {},
+    +     "conflicted": Array [
+    +       "doc-c",
+    +     ],
+    +     "unsettled": Object {
+    +       "doc-c": 1797401153173,
+    +     },
+        },
+        "nube": "mi respaldo",
+        "removed": Array [
+          "doc-c",
+          "doc-c",
+
+    [0m [90m 8912 |[39m       conflictos[33m:[39m engine[33m.[39m__getConflictsForTests()[33m.[39mmap(c [33m=>[39m c[33m.[39mdocId)[33m,[39m
+     [90m 8913 |[39m       marca[33m:[39m [36mawait[39m persisted(uid)[33m,[39m
+    [31m[1m>[22m[39m[90m 8914 |[39m     })[33m.[39mtoEqual({
+     [90m      |[39m        [31m[1m^[22m[39m
+     [90m 8915 |[39m       removed[33m:[39m [[32m'doc-c'[39m[33m,[39m [32m'doc-c'[39m][33m,[39m
+     [90m 8916 |[39m       nube[33m:[39m [32m'mi respaldo'[39m[33m,[39m
+     [90m 8917 |[39m       cola[33m:[39m [[[32m'doc-c'[39m[33m,[39m [35m1[39m]][33m,[39m[0m
+
+      at Object.toEqual (__tests__/SyncEngine.test.ts:8914:8)
+      at asyncGeneratorStep (node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _next (node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+
+  ● R9-124 — un `removed` de la query filtrada no es un borrado › R9-243: con el doc en conflicto, W1 sube; restauro mi respaldo bajo el piso y el servidor lo rechaza: su eco (`removed`, con W1) no retira mis relojes, y la reversion con W1 no pasa a ser «su version»
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 2
+    + Received  + 6
+
+      Object {
+        "entregas": Array [
+          "removed:echo",
+          "added:revert",
+        ],
+    -   "fantasma": Array [],
+    +   "fantasma": Array [
+    +     "lo mio|w1 mio",
+    +     "lo mio|w1 mio",
+    +     "lo mio|w1 mio",
+    +   ],
+        "suya": Array [
+          Array [
+            "lo mio",
+    -       "lo suyo",
+    +       "w1 mio",
+          ],
+        ],
+      }
+
+    [0m [90m 15636 |[39m       suya[33m:[39m parejas(engine)[33m,[39m
+     [90m 15637 |[39m       fantasma[33m:[39m vistos[33m.[39mfilter(v [33m=>[39m v[33m.[39mendsWith([32m'|w1 mio'[39m))[33m,[39m
+    [31m[1m>[22m[39m[90m 15638 |[39m     })[33m.[39mtoEqual({
+     [90m       |[39m        [31m[1m^[22m[39m
+     [90m 15639 |[39m       entregas[33m:[39m [[32m'removed:echo'[39m[33m,[39m [32m'added:revert'[39m][33m,[39m
+     [90m 15640 |[39m       suya[33m:[39m [[[32m'lo mio'[39m[33m,[39m [32m'lo suyo'[39m]][33m,[39m
+     [90m 15641 |[39m       fantasma[33m:[39m [][33m,[39m[0m
+
+      at Object.toEqual (__tests__/SyncEngine.test.ts:15638:8)
+      at asyncGeneratorStep (node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _next (node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+
+  ● R9-124 — un `removed` de la query filtrada no es un borrado › R9-245: (sin conflicto) W1 sube y restauro mi respaldo bajo el piso, que el servidor rechaza: la reversion con W1 no entra en lo local ni es conflicto, y tras reiniciar y reintentar, lo local y la nube quedan en mi respaldo
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 7
+    + Received  + 5
+
+    @@ -1,26 +1,24 @@
+      Object {
+        "rechazo": Object {
+          "alFinal": Object {
+            "cola": 0,
+    -       "local": "mi respaldo",
+    -       "nube": "mi respaldo",
+    +       "local": "w1 mio",
+    +       "nube": "w1 mio",
+            "suya": Array [],
+          },
+          "mioContraMio": Array [],
+          "reinicio": Object {
+    -       "local": "mi respaldo",
+    +       "local": "w1 mio",
+            "suya": Array [],
+          },
+          "subida": Object {
+    -       "cola": Array [
+    -         1,
+    -       ],
+    +       "cola": Array [],
+            "nube": "w1 mio",
+          },
+          "tras": Object {
+    -       "local": "mi respaldo",
+    +       "local": "w1 mio",
+            "suya": Array [],
+          },
+        },
+        "sinRechazo": Object {
+          "alFinal": Object {
+
+    [0m [90m 16064 |[39m         rechazo[33m:[39m [36mawait[39m caso([32m'rechazo'[39m)[33m,[39m
+     [90m 16065 |[39m         sinRechazo[33m:[39m [36mawait[39m caso([32m'sin rechazo'[39m)[33m,[39m
+    [31m[1m>[22m[39m[90m 16066 |[39m       })[33m.[39mtoEqual({
+     [90m       |[39m          [31m[1m^[22m[39m
+     [90m 16067 |[39m         rechazo[33m:[39m esperado([32m'rechazo'[39m)[33m,[39m
+     [90m 16068 |[39m         sinRechazo[33m:[39m esperado([32m'sin rechazo'[39m)[33m,[39m
+     [90m 16069 |[39m       })[33m;[39m[0m
+
+      at toEqual (__tests__/SyncEngine.test.ts:16066:10)
+      at asyncGeneratorStep (node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _next (node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+
+  ● R9-124 — un `removed` de la query filtrada no es un borrado › R9-245: (con conflicto) W1 sube y restauro mi respaldo bajo el piso, que el servidor rechaza: la reversion con W1 no entra en lo local ni es conflicto, y tras reiniciar y reintentar, lo local y la nube quedan en mi respaldo
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  -  4
+    + Received  + 20
+
+    @@ -2,16 +2,32 @@
+        "rechazo": Object {
+          "alFinal": Object {
+            "cola": 0,
+            "local": "mi respaldo",
+            "nube": "mi respaldo",
+    -       "suya": Array [],
+    +       "suya": Array [
+    +         Array [
+    +           "mi respaldo",
+    +           "w1 mio",
+    +         ],
+    +       ],
+          },
+    -     "mioContraMio": Array [],
+    +     "mioContraMio": Array [
+    +       "lo mio|w1 mio",
+    +       "lo mio|w1 mio",
+    +       "lo mio|w1 mio",
+    +       "mi respaldo|w1 mio",
+    +       "mi respaldo|w1 mio",
+    +     ],
+          "reinicio": Object {
+            "local": "mi respaldo",
+    -       "suya": Array [],
+    +       "suya": Array [
+    +         Array [
+    +           "mi respaldo",
+    +           "w1 mio",
+    +         ],
+    +       ],
+          },
+          "subida": Object {
+            "cola": Array [
+              1,
+            ],
+    @@ -20,11 +36,11 @@
+          "tras": Object {
+            "local": "mi respaldo",
+            "suya": Array [
+              Array [
+                "lo mio",
+    -           "lo suyo",
+    +           "w1 mio",
+              ],
+            ],
+          },
+        },
+        "sinRechazo": Object {
+
+    [0m [90m 16064 |[39m         rechazo[33m:[39m [36mawait[39m caso([32m'rechazo'[39m)[33m,[39m
+     [90m 16065 |[39m         sinRechazo[33m:[39m [36mawait[39m caso([32m'sin rechazo'[39m)[33m,[39m
+    [31m[1m>[22m[39m[90m 16066 |[39m       })[33m.[39mtoEqual({
+     [90m       |[39m          [31m[1m^[22m[39m
+     [90m 16067 |[39m         rechazo[33m:[39m esperado([32m'rechazo'[39m)[33m,[39m
+     [90m 16068 |[39m         sinRechazo[33m:[39m esperado([32m'sin rechazo'[39m)[33m,[39m
+     [90m 16069 |[39m       })[33m;[39m[0m
+
+      at toEqual (__tests__/SyncEngine.test.ts:16066:10)
+      at asyncGeneratorStep (node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _next (node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+
+  ● R9-124 — un `removed` de la query filtrada no es un borrado › R9-248: con el doc en conflicto, mi respaldo bajo el piso sube y el servidor rechaza W2 por ultima vez (la descarta): la reversion no retira el sello de mi respaldo, y no aparece «lo mio contra lo mio»
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 16
+    + Received  + 38
+
+    @@ -6,49 +6,71 @@
+              "added:echo",
+              "removed:revert",
+            ],
+            "local": "lo mio nuevo",
+            "marca": Object {
+    -         "conflicted": Array [],
+    -         "unsettled": Object {},
+    +         "conflicted": Array [
+    +           "doc-c",
+    +         ],
+    +         "unsettled": Object {
+    +           "doc-c": 1797401153492,
+    +         },
+            },
+            "nube": "mi respaldo",
+    -       "sellos": Array [
+    -         -172800000,
+    -       ],
+    +       "sellos": Array [],
+            "suya": Array [
+              Array [
+                "lo mio",
+    -           "lo suyo",
+    +           "mi respaldo",
+              ],
+            ],
+          },
+    -     "fantasma": Array [],
+    -     "tras": Array [],
+    +     "fantasma": Array [
+    +       "lo mio|mi respaldo",
+    +       "lo mio nuevo|mi respaldo",
+    +       "lo mio nuevo|mi respaldo",
+    +     ],
+    +     "tras": Array [
+    +       Array [
+    +         "lo mio nuevo",
+    +         "mi respaldo",
+    +       ],
+    +     ],
+        },
+        "rechaza": Object {
+          "enSesion": Object {
+            "cola": 1,
+            "entregas": Array [
+              "added:echo",
+              "removed:revert",
+            ],
+            "local": "lo mio nuevo",
+            "marca": Object {
+    -         "conflicted": Array [],
+    -         "unsettled": Object {},
+    +         "conflicted": Array [
+    +           "doc-c",
+    +         ],
+    +         "unsettled": Object {
+    +           "doc-c": 1797401153492,
+              },
+    +       },
+            "nube": "mi respaldo",
+    -       "sellos": Array [
+    -         -172800000,
+    -       ],
+    +       "sellos": Array [],
+            "suya": Array [
+              Array [
+                "lo mio",
+    -           "lo suyo",
+    +           "mi respaldo",
+              ],
+            ],
+          },
+    -     "fantasma": Array [],
+    -     "tras": Array [],
+    +     "fantasma": Array [
+    +       "lo mio|mi respaldo",
+    +       "lo mio nuevo|mi respaldo",
+    +       "lo mio nuevo|mi respaldo",
+    +     ],
+    +     "tras": Array [
+    +       Array [
+    +         "lo mio nuevo",
+    +         "mi respaldo",
+    +       ],
+    +     ],
+        },
+      }
+
+    [0m [90m 16247 |[39m       descarta[33m:[39m [36mawait[39m caso([32m'descarta'[39m)[33m,[39m
+     [90m 16248 |[39m       rechaza[33m:[39m [36mawait[39m caso([32m'rechaza'[39m)[33m,[39m
+    [31m[1m>[22m[39m[90m 16249 |[39m     })[33m.[39mtoEqual({descarta[33m:[39m esperado([32m'descarta'[39m)[33m,[39m rechaza[33m:[39m esperado([32m'rechaza'[39m)})[33m;[39m
+     [90m       |[39m        [31m[1m^[22m[39m
+     [90m 16250 |[39m   })[33m;[39m
+     [90m 16251 |[39m
+     [90m 16252 |[39m   [90m// R9-251 — la guarda `ownUnread` de R9-247: el proceso anterior dejo doc-c en[39m[0m
+
+      at Object.toEqual (__tests__/SyncEngine.test.ts:16249:8)
+      at asyncGeneratorStep (node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _next (node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+
+  ● R9-124 — un `removed` de la query filtrada no es un borrado › R9-251: con la tabla de sellos ilegible y doc-c en conflicto, el servidor rechaza W2 (la reversion vuelve a mi respaldo bajo el piso) y la relectura vuelve despues: tras reiniciar, mi respaldo no es «su version»
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 4
+    + Received  + 3
+
+    @@ -8,18 +8,17 @@
+          "rechazo": Object {
+            "lecturas": 1,
+            "nube": "mi respaldo",
+          },
+          "relectura": Object {
+    -       "doc-c": Array [
+    -         -172800000,
+    -       ],
+            "doc-d": Array [
+              400000,
+            ],
+          },
+    -     "tras": Array [],
+    +     "tras": Array [
+    +       "doc-c: lo mio nuevo | mi respaldo",
+    +     ],
+        },
+        "otro": Object {
+          "ack": 2,
+          "enganche": Array [
+            "doc-c: lo mio nuevo | mi respaldo",
+
+    [0m [90m 16411 |[39m       local[33m:[39m [32m'lo mio nuevo'[39m[33m,[39m
+     [90m 16412 |[39m     })[33m;[39m
+    [31m[1m>[22m[39m[90m 16413 |[39m     expect({mio[33m:[39m [36mawait[39m caso([32m'mio'[39m)[33m,[39m otro[33m:[39m [36mawait[39m caso([32m'otro'[39m)})[33m.[39mtoEqual({
+     [90m       |[39m                                                                [31m[1m^[22m[39m
+     [90m 16414 |[39m       mio[33m:[39m esperado([32m'mio'[39m)[33m,[39m
+     [90m 16415 |[39m       otro[33m:[39m esperado([32m'otro'[39m)[33m,[39m
+     [90m 16416 |[39m     })[33m;[39m[0m
+
+      at Object.toEqual (__tests__/SyncEngine.test.ts:16413:64)
+      at asyncGeneratorStep (node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _next (node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+
+  ● R9-124 — un `removed` de la query filtrada no es un borrado › R9-240 (S241), revisor, fila HUECO (espejo): el `removed` de una escritura del OTRO bajo el piso, levantado antes de mi edicion (sobre el piso) y entregado tras su ack, retira el sello de esa edicion: «lo mio contra lo mio» sin escritura mia bajo el piso ni conflicto retenido
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  -  3
+    + Received  + 15
+
+    @@ -6,31 +6,43 @@
+          },
+          "entregas": Array [
+            "removed:fire",
+            "added:echo",
+          ],
+    -     "fin": Array [],
+    +     "fin": Array [
+    +       Array [
+    +         "w2 mio",
+    +         "w1 mio",
+    +       ],
+    +     ],
+          "trasW1": Object {
+            "cola": 0,
+            "entregadas": Array [
+              "removed:fire",
+              "added:echo",
+            ],
+            "nube": "w1 mio",
+          },
+    -     "vistos": Array [],
+    +     "vistos": Array [
+    +       "w2 mio|w1 mio",
+    +     ],
+        },
+        "mockReinicio": Object {
+          "enSesion": Object {
+            "conflictos": Array [],
+            "local": "w1 mio",
+          },
+          "entregas": Array [
+            "removed:fire",
+            "added:echo",
+          ],
+    -     "fin": Array [],
+    +     "fin": Array [
+    +       Array [
+    +         "w2 mio",
+    +         "w1 mio",
+    +       ],
+    +     ],
+          "trasW1": Object {
+            "cola": 0,
+            "entregadas": Array [
+              "removed:fire",
+              "added:echo",
+
+    [0m [90m 17065 |[39m       mockRechazo[33m:[39m [36mawait[39m caso([32m'mock'[39m[33m,[39m [32m'rechazo'[39m)[33m,[39m
+     [90m 17066 |[39m       puenteRechazo[33m:[39m [36mawait[39m caso([32m'puente'[39m[33m,[39m [32m'rechazo'[39m)[33m,[39m
+    [31m[1m>[22m[39m[90m 17067 |[39m     })[33m.[39mtoEqual({
+     [90m       |[39m        [31m[1m^[22m[39m
+     [90m 17068 |[39m       mockReinicio[33m:[39m esperado([36mfalse[39m[33m,[39m [32m'reinicio'[39m)[33m,[39m
+     [90m 17069 |[39m       puenteReinicio[33m:[39m esperado([36mtrue[39m[33m,[39m [32m'reinicio'[39m)[33m,[39m
+     [90m 17070 |[39m       mockRechazo[33m:[39m esperado([36mfalse[39m[33m,[39m [32m'rechazo'[39m)[33m,[39m[0m
+
+      at Object.toEqual (__tests__/SyncEngine.test.ts:17067:8)
+      at asyncGeneratorStep (node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _next (node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+
+  ● R9-124 — un `removed` de la query filtrada no es un borrado › R9-240 (S241), fila HUECO (d) con su productor (reglas vivas): una entrada vieja de la cola, bajo el piso de hoy, sube sobre la copia del otro a menos de 30 s: con el orden del puente la marca del conflicto no se asienta hasta reiniciar, y lo que se ve es lo mismo
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 2
+    + Received  + 9
+
+    @@ -14,12 +14,19 @@
+              "added:attach",
+              "removed:echo",
+            ],
+            "local": "x mio",
+            "marca": Object {
+    -         "conflicted": Array [],
+    -         "unsettled": Array [],
+    +         "conflicted": Array [
+    +           "doc-x",
+    +         ],
+    +         "unsettled": Array [
+    +           Array [
+    +             "doc-x",
+    +             20000,
+    +           ],
+    +         ],
+            },
+            "nube": "x mio",
+          },
+          "local": "x mio",
+          "marca": Object {
+
+    [0m [90m 17536 |[39m       nube[33m:[39m [32m'x mio'[39m[33m,[39m
+     [90m 17537 |[39m     })[33m;[39m
+    [31m[1m>[22m[39m[90m 17538 |[39m     expect({mock[33m:[39m [36mawait[39m caso([32m'mock'[39m)[33m,[39m puente[33m:[39m [36mawait[39m caso([32m'puente'[39m)})[33m.[39mtoEqual({
+     [90m       |[39m                                                                      [31m[1m^[22m[39m
+     [90m 17539 |[39m       mock[33m:[39m esperado([36mfalse[39m)[33m,[39m
+     [90m 17540 |[39m       puente[33m:[39m esperado([36mtrue[39m)[33m,[39m
+     [90m 17541 |[39m     })[33m;[39m[0m
+
+      at Object.toEqual (__tests__/SyncEngine.test.ts:17538:70)
+      at asyncGeneratorStep (node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _next (node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+
+  ● R9-124 — un `removed` de la query filtrada no es un borrado › R9-240 (S241), fila HUECO (b′) y (d) sobre la forma de R9-190 (mi respaldo BAJO el piso con el conflicto retenido, que el restore ya no produce): con el orden del puente la marca pasa a mi respaldo
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  -  7
+    + Received  + 29
+
+    @@ -195,29 +195,51 @@
+        "mock": Object {
+          "antesDeReiniciar": Object {
+            "conflictos": Array [
+              Array [
+                "lo mio",
+    -           "lo suyo",
+    +           "mi respaldo",
+              ],
+            ],
+            "marca": Object {
+    -         "conflicted": Array [],
+    -         "unsettled": Array [],
+    +         "conflicted": Array [
+    +           "doc-c",
+    +         ],
+    +         "unsettled": Array [
+    +           Array [
+    +             "doc-c",
+    +             -172800000,
+    +           ],
+    +         ],
+            },
+          },
+    -     "conflictos": Array [],
+    +     "conflictos": Array [
+    +       Array [
+    +         "lo mio nuevo",
+    +         "mi respaldo",
+    +       ],
+    +     ],
+          "entregas": Array [
+            "removed:echo",
+            "added:echo",
+            "removed:revert",
+          ],
+    -     "fantasma": Array [],
+    +     "fantasma": Array [
+    +       "lo mio|mi respaldo",
+    +       "lo mio nuevo|mi respaldo",
+    +     ],
+          "local": "lo mio nuevo",
+          "marca": Object {
+    -       "conflicted": Array [],
+    -       "unsettled": Array [],
+    +       "conflicted": Array [
+    +         "doc-c",
+    +       ],
+    +       "unsettled": Array [
+    +         Array [
+    +           "doc-c",
+    +           -172800000,
+    +         ],
+    +       ],
+          },
+          "trasW0": Object {
+            "entregadas": Array [
+              "removed:echo",
+            ],
+
+    [0m [90m 17665 |[39m       b[33m:[39m [36mawait[39m caso([32m'b'[39m)[33m,[39m
+     [90m 17666 |[39m       bd[33m:[39m [36mawait[39m caso([32m'bd'[39m)[33m,[39m
+    [31m[1m>[22m[39m[90m 17667 |[39m     })[33m.[39mtoEqual({
+     [90m       |[39m        [31m[1m^[22m[39m
+     [90m 17668 |[39m       mock[33m:[39m esperado([36mfalse[39m[33m,[39m [36mfalse[39m)[33m,[39m
+     [90m 17669 |[39m       d[33m:[39m esperado([36mtrue[39m[33m,[39m [36mfalse[39m)[33m,[39m
+     [90m 17670 |[39m       b[33m:[39m esperado([36mfalse[39m[33m,[39m [36mtrue[39m)[33m,[39m[0m
+
+      at Object.toEqual (__tests__/SyncEngine.test.ts:17667:8)
+      at asyncGeneratorStep (node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _next (node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+
+Test Suites: 1 failed, 1 total
+Tests:       9 failed, 483 passed, 492 total
+Snapshots:   0 total
+Time:        5.056 s, estimated 6 s

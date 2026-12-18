@@ -1,0 +1,172 @@
+
+> eternalstonebibleappv4@3.2.62 lint
+> eslint . --ext .js,.jsx,.ts,.tsx --cache --cache-location .cache/eslint/
+
+
+C:\projects\EternalStoneBibleAppV4\DOCS\REVIEW_2026-09\_scratch\S226-n2\tools\apply.js
+  189:1  warning  Unexpected console statement. Only these console methods are allowed: warn, error  no-console
+
+C:\projects\EternalStoneBibleAppV4\DOCS\REVIEW_2026-09\_scratch\S226-n2\tools\apply2.js
+  93:1  warning  Unexpected console statement. Only these console methods are allowed: warn, error  no-console
+
+C:\projects\EternalStoneBibleAppV4\__tests__\AuthContext.test.tsx
+  101:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\projects\EternalStoneBibleAppV4\__tests__\NoteMarkdownText.test.tsx
+  41:16  warning  Inline style: { color: 'red' }   react-native/no-inline-styles
+  41:16  warning  Color literal: { color: 'red' }  react-native/no-color-literals
+
+C:\projects\EternalStoneBibleAppV4\__tests__\d28LogroDesdeElLector.test.tsx
+   52:26  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   54:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   57:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   76:18  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  100:26  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  114:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  115:34  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  118:16  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  121:35  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  199:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  231:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  255:24  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  286:24  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  295:31  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\projects\EternalStoneBibleAppV4\__tests__\d28LogroEncimaDeLaHojaDeNota.test.tsx
+  116:15  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  275:14  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\projects\EternalStoneBibleAppV4\__tests__\devotionalShareNotesOverLimit.test.tsx
+   41:13  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   71:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  130:52  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  169:28  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\projects\EternalStoneBibleAppV4\__tests__\readerTrackingTimerRearm.test.tsx
+   24:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   43:18  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   63:26  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   69:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   70:34  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   73:16  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   76:35  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  127:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  159:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  183:24  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  252:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  252:32  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\projects\EternalStoneBibleAppV4\__tests__\togetherJoinPastedMessage.test.tsx
+   16:15  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   17:15  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   19:29  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   49:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  100:36  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  111:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\projects\EternalStoneBibleAppV4\__tests__\versionComparisonScreenA11y.test.ts
+  60:56  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\projects\EternalStoneBibleAppV4\app\(tabs)\chapter\[book].tsx
+  497:11  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  498:6   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\projects\EternalStoneBibleAppV4\app\(tabs)\settings.tsx
+  168:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\projects\EternalStoneBibleAppV4\app\(tabs)\verse\[book]\[chapter].tsx
+  4534:35  warning  Inline style: { marginRight: 0, marginLeft: 0 }  react-native/no-inline-styles
+
+C:\projects\EternalStoneBibleAppV4\app\features\journey\index.tsx
+  162:31  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\projects\EternalStoneBibleAppV4\src\components\ConstancyRings.tsx
+  73:23  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\projects\EternalStoneBibleAppV4\src\components\SVGCircularProgress.tsx
+   36:23  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  166:31  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\projects\EternalStoneBibleAppV4\src\components\achievements\UserStatsPanel.tsx
+  296:11  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\projects\EternalStoneBibleAppV4\src\components\navigation\AnimatedBottomNav.tsx
+   81:29  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  134:32  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\projects\EternalStoneBibleAppV4\src\components\settings\ColorThemeSettings.tsx
+  115:31  warning  Inline style: { borderWidth: 2, shadowOpacity: 0.35, shadowRadius: 8, elevation: 4 }  react-native/no-inline-styles
+
+C:\projects\EternalStoneBibleAppV4\src\context\AuthContext.tsx
+   262:47  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   424:43  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   429:16  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   431:69  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   434:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   435:23  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   437:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   437:47  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   437:70  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   439:11  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   442:22  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   444:11  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   445:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   446:23  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   447:57  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   455:37  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   456:18  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   457:45  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   458:40  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   458:63  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   461:57  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   462:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   462:47  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   462:70  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   464:11  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   467:22  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   469:11  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   470:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   471:23  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   479:25  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   493:41  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   499:44  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   530:41  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   548:46  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   567:52  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   960:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  1213:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\projects\EternalStoneBibleAppV4\src\features\audio\context\AudioPlayerContext.tsx
+  747:41  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\projects\EternalStoneBibleAppV4\src\lib\comparison\VersionComparison.ts
+  295:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\projects\EternalStoneBibleAppV4\src\lib\database\data-loader.ts
+  68:29  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\projects\EternalStoneBibleAppV4\src\lib\database\index.ts
+  1782:42  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  1782:58  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  1910:36  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  1911:38  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  2853:22  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  2857:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\projects\EternalStoneBibleAppV4\src\lib\highlights\HighlightService.ts
+  229:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  654:31  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\projects\EternalStoneBibleAppV4\src\lib\sync\firestore.ts
+  136:24  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  139:40  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  140:40  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  154:36  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  168:33  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  171:32  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\projects\EternalStoneBibleAppV4\src\screens\VersionComparisonScreen.tsx
+  609:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+✖ 111 problems (0 errors, 111 warnings)
+

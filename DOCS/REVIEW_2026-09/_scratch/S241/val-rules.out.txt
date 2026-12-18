@@ -1,0 +1,76 @@
+
+> eternalstonebibleappv4@3.2.62 test:rules
+> node scripts/test-rules.cjs
+
+Draft rules: firestore.rules.draft
+PASS rules-tests/kept.rules.test.ts (11.764 s)
+PASS rules-tests/f3PendingWrite.rules.test.ts (10.027 s)
+PASS rules-tests/lww.rules.test.ts (5.049 s)
+PASS rules-tests/r9-136-cierres.rules.test.ts
+PASS rules-tests/operaciones.rules.test.ts
+PASS rules-tests/auditoria.rules.test.ts
+PASS rules-tests/payloadsReales.rules.test.ts
+  ● Console
+
+    console.log
+      R9-136 — payloads reales contra el borrador
+      conflicts | extremo | 10/32 (margen 22) | - | ~629 KiB | 3 escrituras
+      favorites | extremo | 14/64 (margen 50) | verseId 10/500, book 6/500, text 491/100000, category 13/500, note 200000/200000 | tags 200/200, 8000/40000 caracteres | ~206 KiB | 2 escrituras
+      favorites | lápida | 14/64 (margen 50) | verseId 9/500, book 4/500, text 72/100000, category 7/500 | tags 0/200, 0/40000 caracteres | ~0 KiB | 1 escrituras
+      favorites | típico | 14/64 (margen 50) | verseId 9/500, book 4/500, text 72/100000, category 7/500 | tags 0/200, 0/40000 caracteres | ~0 KiB | 2 escrituras
+      highlights | extremo | 11/64 (margen 53) | verseId 20/500, category 8/500, note 200000/200000 | ~196 KiB | 3 escrituras
+      highlights | lápida | 11/64 (margen 53) | verseId 9/500 | ~0 KiB | 1 escrituras
+      highlights | típico | 11/64 (margen 53) | verseId 9/500 | ~0 KiB | 1 escrituras
+      memoryCards | extremo | 16/64 (margen 48) | verseKey 10/500, bookName 6/500, text 491/100000 | ~1 KiB | 2 escrituras
+      memoryCards | lápida | 16/64 (margen 48) | verseKey 9/500, bookName 4/500, text 72/100000 | ~0 KiB | 1 escrituras
+      memoryCards | típico | 16/64 (margen 48) | verseKey 9/500, bookName 4/500, text 72/100000 | ~0 KiB | 2 escrituras
+      memoryStats | 365 días | 5/32 (margen 27) | - | ~7 KiB | 1 escrituras
+      notes | extremo | 12/64 (margen 52) | book 6/500, text 13404/100000, note 200000/200000 | ~211 KiB | 2 escrituras
+      notes | lápida | 12/64 (margen 52) | book 4/500, text 72/100000, note 21/200000 | ~0 KiB | 2 escrituras
+      notes | típico | 12/64 (margen 52) | book 4/500, text 72/100000, note 21/200000 | ~0 KiB | 2 escrituras
+      reviewEvents | típico | 10/64 (margen 54) | verseKey 10/500, bookName 6/500 | ~0 KiB | 1 escrituras
+      
+      Strings SIN tope (no están en entityOk; conflicts/memoryStats no topan ninguno):
+      {
+       "conflicts": [
+        "choice",
+        "collection",
+        "docId",
+        "id"
+       ],
+       "favorites": [
+        "id"
+       ],
+       "highlights": [
+        "bookId",
+        "color"
+       ],
+       "memoryCards": [
+        "addedAt",
+        "dueAt",
+        "lastReviewedAt",
+        "version"
+       ],
+       "memoryStats": [],
+       "notes": [
+        "version"
+       ],
+       "reviewEvents": [
+        "grade"
+       ]
+      }
+
+      at Object.log (rules-tests/payloadsReales.rules.test.ts:1163:13)
+
+PASS rules-tests/f3LwwSemantics.rules.test.ts
+PASS rules-tests/colecciones.rules.test.ts
+PASS rules-tests/r9-946-reloj-limite.rules.test.ts
+PASS rules-tests/liveRules.rules.test.ts
+
+Test Suites: 11 passed, 11 total
+Tests:       436 passed, 436 total
+Snapshots:   0 total
+Time:        47.214 s, estimated 56 s
+Ran all test suites.
+
+Draft rules: firestore.rules.draft (436 passed, 0 failed, 0 skipped)

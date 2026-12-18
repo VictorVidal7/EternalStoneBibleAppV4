@@ -1,0 +1,4 @@
+
+> eternalstonebibleappv4@3.2.62 type-check
+> tsc --noEmit --incremental --tsBuildInfoFile .cache/tsconfig.tsbuildinfo
+

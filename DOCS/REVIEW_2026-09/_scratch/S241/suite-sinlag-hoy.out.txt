@@ -1,0 +1,279 @@
+FAIL __tests__/SyncEngine.test.ts (7.736 s)
+  ● R9-124 — un `removed` de la query filtrada no es un borrado › R9-240 (S241) (c): el eco de W1 llega DESPUES del ack de W2: no aparece «lo mio contra lo mio», ni entonces ni con la edicion siguiente tras reiniciar
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  -  3
+    + Received  + 15
+
+    @@ -21,18 +21,30 @@
+          "antes": Object {
+            "cola": 0,
+            "entregadas": 0,
+          },
+          "durante": Object {
+    -       "conflictos": Array [],
+    +       "conflictos": Array [
+    +         Array [
+    +           "w2 mio",
+    +           "w1 mio",
+    +         ],
+    +       ],
+            "local": "w2 mio",
+          },
+          "entregas": Array [
+            "added:echo",
+            "modified:echo",
+            "added:attach",
+          ],
+          "local": "w3 mio",
+    -     "trasReiniciar": Array [],
+    -     "vistos": Array [],
+    +     "trasReiniciar": Array [
+    +       Array [
+    +         "w3 mio",
+    +         "w2 mio",
+    +       ],
+    +     ],
+    +     "vistos": Array [
+    +       "w2 mio|w1 mio",
+    +     ],
+        },
+      }
+
+    [0m [90m 16614 |[39m       local[33m:[39m [32m'w3 mio'[39m[33m,[39m
+     [90m 16615 |[39m     })[33m;[39m
+    [31m[1m>[22m[39m[90m 16616 |[39m     expect({mock[33m:[39m [36mawait[39m caso([32m'mock'[39m)[33m,[39m puente[33m:[39m [36mawait[39m caso([32m'puente'[39m)})[33m.[39mtoEqual({
+     [90m       |[39m                                                                      [31m[1m^[22m[39m
+     [90m 16617 |[39m       mock[33m:[39m esperado([35m2[39m)[33m,[39m
+     [90m 16618 |[39m       puente[33m:[39m esperado([35m0[39m)[33m,[39m
+     [90m 16619 |[39m     })[33m;[39m[0m
+
+      at Object.toEqual (__tests__/SyncEngine.test.ts:16616:70)
+      at asyncGeneratorStep (node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _next (node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+
+  ● R9-124 — un `removed` de la query filtrada no es un borrado › R9-240 (S241) (c) con el doc en conflicto: el eco de W1 tras el ack de W2 no pasa a ser «su version»
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 2
+    + Received  + 4
+
+    @@ -25,16 +25,18 @@
+          },
+          "entregas": Array [
+            "modified:echo",
+            "modified:echo",
+          ],
+    -     "fantasma": Array [],
+    +     "fantasma": Array [
+    +       "lo mio|w1 mio",
+    +     ],
+          "local": "w2 mio",
+          "nube": "w2 mio",
+          "suya": Array [
+            Array [
+              "lo mio",
+    -         "lo suyo",
+    +         "w1 mio",
+            ],
+          ],
+        },
+      }
+
+    [0m [90m 16672 |[39m       local[33m:[39m [32m'w2 mio'[39m[33m,[39m
+     [90m 16673 |[39m     })[33m;[39m
+    [31m[1m>[22m[39m[90m 16674 |[39m     expect({mock[33m:[39m [36mawait[39m caso([32m'mock'[39m)[33m,[39m puente[33m:[39m [36mawait[39m caso([32m'puente'[39m)})[33m.[39mtoEqual({
+     [90m       |[39m                                                                      [31m[1m^[22m[39m
+     [90m 16675 |[39m       mock[33m:[39m esperado([35m2[39m)[33m,[39m
+     [90m 16676 |[39m       puente[33m:[39m esperado([35m0[39m)[33m,[39m
+     [90m 16677 |[39m     })[33m;[39m[0m
+
+      at Object.toEqual (__tests__/SyncEngine.test.ts:16674:70)
+      at asyncGeneratorStep (node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _next (node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+
+  ● R9-124 — un `removed` de la query filtrada no es un borrado › R9-240 (S241) (b′) y (d): la prueba de R9-190 con el orden del puente (el `removed` de mi eco tras su ack; el eco de la escritura rechazada entre el rechazo y la reversion): mi respaldo no se lleva la marca
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 21
+    + Received  + 69
+
+    @@ -2,29 +2,45 @@
+        "b": Object {
+          "antesDeReiniciar": Object {
+            "conflictos": Array [
+              Array [
+                "lo mio",
+    -           "lo suyo",
+    +           "mi respaldo",
+              ],
+            ],
+            "marca": Object {
+    -         "conflicted": Array [],
+    -         "unsettled": Object {},
+    +         "conflicted": Array [
+    +           "doc-c",
+    +         ],
+    +         "unsettled": Object {
+    +           "doc-c": 1797398496782,
+              },
+            },
+    -     "conflictos": Array [],
+    +     },
+    +     "conflictos": Array [
+    +       Array [
+    +         "lo mio nuevo",
+    +         "mi respaldo",
+    +       ],
+    +     ],
+          "entregas": Array [
+            "removed:echo",
+            "added:echo",
+            "removed:revert",
+    +     ],
+    +     "fantasma": Array [
+    +       "lo mio|mi respaldo",
+    +       "lo mio nuevo|mi respaldo",
+          ],
+    -     "fantasma": Array [],
+          "local": "lo mio nuevo",
+          "marca": Object {
+    -       "conflicted": Array [],
+    -       "unsettled": Object {},
+    +       "conflicted": Array [
+    +         "doc-c",
+    +       ],
+    +       "unsettled": Object {
+    +         "doc-c": 1797398496782,
+    +       },
+          },
+          "trasW0": Object {
+            "entregadas": Array [
+              "removed:echo",
+            ],
+    @@ -45,29 +61,45 @@
+        "bd": Object {
+          "antesDeReiniciar": Object {
+            "conflictos": Array [
+              Array [
+                "lo mio",
+    -           "lo suyo",
+    +           "mi respaldo",
+              ],
+            ],
+            "marca": Object {
+    -         "conflicted": Array [],
+    -         "unsettled": Object {},
+    +         "conflicted": Array [
+    +           "doc-c",
+    +         ],
+    +         "unsettled": Object {
+    +           "doc-c": 1797398496784,
+              },
+            },
+    -     "conflictos": Array [],
+    +     },
+    +     "conflictos": Array [
+    +       Array [
+    +         "lo mio nuevo",
+    +         "mi respaldo",
+    +       ],
+    +     ],
+          "entregas": Array [
+            "removed:echo",
+            "added:echo",
+            "removed:revert",
+          ],
+    -     "fantasma": Array [],
+    +     "fantasma": Array [
+    +       "lo mio|mi respaldo",
+    +       "lo mio nuevo|mi respaldo",
+    +     ],
+          "local": "lo mio nuevo",
+          "marca": Object {
+    -       "conflicted": Array [],
+    -       "unsettled": Object {},
+    +       "conflicted": Array [
+    +         "doc-c",
+    +       ],
+    +       "unsettled": Object {
+    +         "doc-c": 1797398496784,
+    +       },
+          },
+          "trasW0": Object {
+            "entregadas": Array [],
+            "nube": "mi respaldo",
+          },
+    @@ -86,29 +118,45 @@
+        "d": Object {
+          "antesDeReiniciar": Object {
+            "conflictos": Array [
+              Array [
+                "lo mio",
+    -           "lo suyo",
+    +           "mi respaldo",
+              ],
+            ],
+            "marca": Object {
+    -         "conflicted": Array [],
+    -         "unsettled": Object {},
+    +         "conflicted": Array [
+    +           "doc-c",
+    +         ],
+    +         "unsettled": Object {
+    +           "doc-c": 1797398496781,
+              },
+            },
+    -     "conflictos": Array [],
+    +     },
+    +     "conflictos": Array [
+    +       Array [
+    +         "lo mio nuevo",
+    +         "mi respaldo",
+    +       ],
+    +     ],
+          "entregas": Array [
+            "removed:echo",
+            "added:echo",
+            "removed:revert",
+          ],
+    -     "fantasma": Array [],
+    +     "fantasma": Array [
+    +       "lo mio|mi respaldo",
+    +       "lo mio nuevo|mi respaldo",
+    +     ],
+          "local": "lo mio nuevo",
+          "marca": Object {
+    -       "conflicted": Array [],
+    -       "unsettled": Object {},
+    +       "conflicted": Array [
+    +         "doc-c",
+    +       ],
+    +       "unsettled": Object {
+    +         "doc-c": 1797398496781,
+    +       },
+          },
+          "trasW0": Object {
+            "entregadas": Array [],
+            "nube": "mi respaldo",
+          },
+
+    [0m [90m 16779 |[39m       b[33m:[39m [36mawait[39m caso([32m'b'[39m)[33m,[39m
+     [90m 16780 |[39m       bd[33m:[39m [36mawait[39m caso([32m'bd'[39m)[33m,[39m
+    [31m[1m>[22m[39m[90m 16781 |[39m     })[33m.[39mtoEqual({
+     [90m       |[39m        [31m[1m^[22m[39m
+     [90m 16782 |[39m       mock[33m:[39m esperado([36mfalse[39m[33m,[39m [36mfalse[39m)[33m,[39m
+     [90m 16783 |[39m       d[33m:[39m esperado([36mtrue[39m[33m,[39m [36mfalse[39m)[33m,[39m
+     [90m 16784 |[39m       b[33m:[39m esperado([36mfalse[39m[33m,[39m [36mtrue[39m)[33m,[39m[0m
+
+      at Object.toEqual (__tests__/SyncEngine.test.ts:16781:8)
+      at asyncGeneratorStep (node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _next (node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+
+Test Suites: 1 failed, 1 total
+Tests:       3 failed, 482 passed, 485 total
+Snapshots:   0 total
+Time:        7.983 s

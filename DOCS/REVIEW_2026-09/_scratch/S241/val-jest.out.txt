@@ -1,0 +1,3196 @@
+PASS __tests__/SyncEngine.test.ts
+PASS __tests__/immersiveReaderListFollowR9799.test.tsx (12.798 s)
+PASS __tests__/immersiveReaderListPlayingR9805.test.tsx (16.554 s)
+PASS __tests__/readerAudioDeferredPlayR9798.test.tsx (18.883 s)
+(node:8784) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS __tests__/readerHighlightLinkContrast.test.tsx (8.153 s)
+PASS __tests__/readerAudioVersionPlaylistR9771.test.tsx (11.875 s)
+PASS __tests__/readerAudioDoxologyR9772.test.tsx (6.87 s)
+(node:5660) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS __tests__/s192-r9-126-restaurar-a-la-cuenta.test.ts (16.749 s)
+PASS __tests__/s219-r9-919-libro-desconocido.test.tsx (14.25 s)
+(node:13216) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS __tests__/kidsStoryVerseBox.test.tsx (12.073 s)
+PASS __tests__/backupRestoringProviders.test.tsx (10.951 s)
+PASS __tests__/prepTableScreenAccountChange.test.tsx
+PASS __tests__/backupImportSyncCost.test.ts (49.278 s)
+PASS __tests__/scripturePrayerWalkLeaveAndResave.test.tsx (9.333 s)
+PASS __tests__/s212-r9-859-cambio-version-capitulo.test.tsx (6.082 s)
+PASS __tests__/miniAudioPlayerStartingR9798.test.tsx (5.365 s)
+PASS __tests__/readerAudioToolbarStartingR9798.test.tsx
+PASS __tests__/prepTableScreenDraftsKeySameRender.test.tsx (7.524 s)
+PASS __tests__/readerAudioPlaylistImmersiveOpen.test.tsx
+PASS __tests__/readerAudioVersionVerseNumberR9746.test.tsx (6.525 s)
+PASS __tests__/readerAudioPlaylistSpokenRow.test.tsx
+PASS __tests__/s225e-llegada.test.tsx
+PASS __tests__/prepTableScreenRereadKeepsPending.test.tsx
+PASS __tests__/prepTableScreenNavigation.test.tsx
+PASS __tests__/readerKaraokeRedLetterR9794.test.tsx
+PASS __tests__/OfferingSheet.test.tsx (5.451 s)
+PASS __tests__/s218-r9-918-carga-del-capitulo.test.tsx (6.115 s)
+PASS __tests__/memoryDeckDuplicatePair.test.tsx
+PASS __tests__/s217-r9-916-lapida-propia-en-cola-y-ajena.test.ts
+PASS __tests__/citasLiteralesS193.test.ts
+PASS __tests__/scripturePrayerJonahVersion.test.tsx
+PASS __tests__/s197-r9-690-relleno-arranque.test.ts
+PASS __tests__/prepTableScreenRestoreSignal.test.tsx
+PASS __tests__/audioBookmarkJumpVerseNumber.test.tsx
+PASS __tests__/togetherInviteChosenDuration.test.tsx
+PASS __tests__/sermonNotesScreensSaveError.test.tsx
+PASS __tests__/listenAllBackgroundR9851.test.tsx
+PASS __tests__/s216-r9-906-lapida-ajena-sin-fila.test.ts
+PASS __tests__/imageShareModalOwnPhoto.test.tsx
+PASS __tests__/readerRedLetterOverHighlightR9803.test.tsx
+PASS __tests__/s221-r9-929-version-llegada.test.tsx
+PASS __tests__/s221-r9-928-mismo-capitulo.test.tsx
+PASS __tests__/noteEditorModalShortScreenKeyboard.test.tsx
+PASS __tests__/noteEditorModalFieldCapKeyboard.test.tsx
+PASS __tests__/AuthContextLinkPromptColdStart.test.tsx
+PASS __tests__/s234-sonda-m4-sin-saber.test.ts
+PASS __tests__/prepIllustrationEditorScreen.test.tsx
+PASS __tests__/noteEditorModalReopen.test.tsx
+PASS __tests__/prepSeriesDetailScreen.test.tsx
+PASS __tests__/prepTableScreenPassageKeying.test.tsx
+PASS __tests__/immersiveReaderRedLetterR9804.test.tsx
+PASS __tests__/prepTableScreenVersionCompare.test.tsx
+PASS __tests__/homeHeroStatsContrast.test.tsx
+PASS __tests__/notificationsSettingsToggleFailsR9806.test.tsx
+PASS __tests__/routerMockIsStable.test.ts
+PASS __tests__/s215-r9-901-hoja-reabierta.test.tsx
+PASS __tests__/immersiveListenVersionSwitchR9743.test.tsx
+PASS __tests__/AuthContext.test.tsx
+PASS __tests__/homeVerseOfDayFavoriteToggle.test.tsx
+PASS __tests__/s222-r9-932-chip-mismo-capitulo.test.tsx
+PASS __tests__/s217-r9-915-favorito-relectura-fallida.test.tsx
+PASS __tests__/planBuilderEditDiesBetweenWrites.test.tsx
+PASS __tests__/devotionalDraftRestoreSignal.test.tsx
+PASS __tests__/s222-r9-930-carga-verse.test.tsx
+PASS __tests__/DonationSheet.test.tsx
+PASS __tests__/s213-r9-885-quitar-antes-de-leer.test.tsx
+PASS __tests__/s212-r9-868-nota-guardando.test.tsx
+PASS __tests__/hebrewGlossEs.test.ts
+PASS __tests__/d28LogroVerAbreElLogro.test.tsx
+PASS __tests__/s214-r9-890-nota-nueva-por-la-x.test.tsx
+PASS __tests__/sermonNotesRestoreSignal.test.tsx
+PASS __tests__/s216-r9-907-favorito-carga-en-vuelo.test.tsx
+PASS __tests__/scripturePrayerWalkSplit.test.tsx
+PASS __tests__/prepSharedDebounceSections.test.tsx
+PASS __tests__/readerNoteSheet.test.tsx
+PASS __tests__/backupRestoringAudio.test.tsx
+PASS __tests__/prayerDraftDiscardConfirm.test.tsx
+PASS __tests__/s216-r9-910-borrado-hoja-reabierta.test.tsx
+PASS __tests__/s223-r9-554-fuentes-iconos.test.tsx
+PASS __tests__/sharedLinkColdBack.test.tsx
+PASS __tests__/memoryDeckDisk.test.tsx
+PASS __tests__/backupRestoringDevotional.test.tsx
+PASS __tests__/homeAnimationsPauseR9959.test.tsx
+PASS __tests__/readerPrefsPreviewNumberContrast.test.tsx
+PASS __tests__/collectionNameDoubleDecode.test.tsx
+PASS __tests__/versionChangeOpenDetailScreens.test.tsx
+PASS __tests__/notificationForegroundRefreshR9744.test.tsx
+PASS __tests__/scripturePrayerWalkPassageIdChange.test.tsx
+PASS __tests__/s222-r9-931-quitar-verse.test.tsx
+PASS __tests__/s220-foco-llegada-capitulo.test.tsx
+PASS __tests__/prepTableScreenReaderVersion.test.tsx
+PASS __tests__/prepIllustrationsListScreen.test.tsx
+PASS __tests__/prepSeriesListScreen.test.tsx
+
+[rev] D15-a
+{
+ "antes": {
+  "local": {
+   "vnote:John:3:16": "N: de la nube@600"
+  },
+  "nube": {
+   "vnote:John:3:16": "N: de la nube@600"
+  },
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": null,
+  "sets": []
+ },
+ "res": {
+  "formatVersion": 2,
+  "restoredSections": [
+   "favorites",
+   "notes",
+   "highlights",
+   "memoryDeck"
+  ],
+  "failedSections": [],
+  "asyncStorageWriteFailed": false,
+  "cloudUnconfirmed": true
+ },
+ "final": {
+  "local": {
+   "vnote:John:3:16": "W: del respaldo@600"
+  },
+  "nube": {
+   "vnote:John:3:16": "W: del respaldo@600"
+  },
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": null,
+  "sets": [
+   "vnote:John:3:16@600:ok"
+  ]
+ }
+}
+
+[rev] D15-b lww=true
+{
+ "res": {
+  "formatVersion": 2,
+  "restoredSections": [
+   "favorites",
+   "notes",
+   "highlights",
+   "memoryDeck"
+  ],
+  "failedSections": [],
+  "asyncStorageWriteFailed": false
+ },
+ "alVolver": {
+  "local": {
+   "vnote:John:3:16": "W: del respaldo@600"
+  },
+  "nube": {
+   "vnote:John:3:16": "N2: del otro@1200"
+  },
+  "cola": [
+   "vnote:John:3:16=W: del respaldo@600 x0"
+  ],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": null,
+  "sets": [
+   "vnote:John:3:16@600:en-vuelo"
+  ]
+ },
+ "final": {
+  "local": {
+   "vnote:John:3:16": "N2: del otro@1200"
+  },
+  "nube": {
+   "vnote:John:3:16": "N2: del otro@1200"
+  },
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": null,
+  "sets": [
+   "vnote:John:3:16@600:negada-vieja"
+  ]
+ }
+}
+
+[rev] D15-b lww=false
+{
+ "res": {
+  "formatVersion": 2,
+  "restoredSections": [
+   "favorites",
+   "notes",
+   "highlights",
+   "memoryDeck"
+  ],
+  "failedSections": [],
+  "asyncStorageWriteFailed": false
+ },
+ "alVolver": {
+  "local": {
+   "vnote:John:3:16": "W: del respaldo@600"
+  },
+  "nube": {
+   "vnote:John:3:16": "N2: del otro@1200"
+  },
+  "cola": [
+   "vnote:John:3:16=W: del respaldo@600 x0"
+  ],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": null,
+  "sets": [
+   "vnote:John:3:16@600:en-vuelo"
+  ]
+ },
+ "final": {
+  "local": {
+   "vnote:John:3:16": "N2: del otro@1200"
+  },
+  "nube": {
+   "vnote:John:3:16": "W: del respaldo@600"
+  },
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": null,
+  "sets": [
+   "vnote:John:3:16@600:ok"
+  ]
+ }
+}
+PASS __tests__/planBuilderCaps.test.tsx
+
+[rev] D15-c
+{
+ "res": null,
+ "error": "Error: SyncEngine: the account of the queue changed during the restore",
+ "local": {
+  "vnote:John:3:16": "V: la vieja@-7200"
+ },
+ "cola": []
+}
+
+[rev] T15-a0
+{
+ "res": {
+  "formatVersion": 2,
+  "restoredSections": [
+   "favorites",
+   "notes",
+   "highlights",
+   "memoryDeck"
+  ],
+  "failedSections": [],
+  "asyncStorageWriteFailed": false
+ },
+ "final": {
+  "local": {
+   "vnote:John:3:16": "W: del respaldo@600"
+  },
+  "nube": {
+   "vnote:John:3:16": "W: del respaldo@600"
+  },
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": null,
+  "sets": [
+   "vnote:John:3:16@600:ok"
+  ]
+ }
+}
+
+[rev] T15-a1 lww=true
+{
+ "res": {
+  "formatVersion": 2,
+  "restoredSections": [
+   "favorites",
+   "notes",
+   "highlights",
+   "memoryDeck"
+  ],
+  "failedSections": [],
+  "asyncStorageWriteFailed": false,
+  "cloudUnconfirmed": true
+ },
+ "final": {
+  "local": {
+   "vnote:John:3:16": "N2: del otro@1200"
+  },
+  "nube": {
+   "vnote:John:3:16": "N2: del otro@1200"
+  },
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": "[firestore/permission-denied] ",
+  "sets": [
+   "vnote:John:3:16@600:negada-vieja"
+  ]
+ }
+}
+
+[rev] T15-a1 lww=false
+{
+ "res": {
+  "formatVersion": 2,
+  "restoredSections": [
+   "favorites",
+   "notes",
+   "highlights",
+   "memoryDeck"
+  ],
+  "failedSections": [],
+  "asyncStorageWriteFailed": false,
+  "cloudUnconfirmed": true
+ },
+ "final": {
+  "local": {
+   "vnote:John:3:16": "W: del respaldo@600"
+  },
+  "nube": {
+   "vnote:John:3:16": "W: del respaldo@600"
+  },
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": null,
+  "sets": [
+   "vnote:John:3:16@600:ok"
+  ]
+ }
+}
+
+[rev] T15-b awaitingCloud lww=true
+{
+ "res": {
+  "formatVersion": 2,
+  "restoredSections": [
+   "favorites",
+   "notes",
+   "highlights",
+   "memoryDeck"
+  ],
+  "failedSections": [],
+  "asyncStorageWriteFailed": false
+ },
+ "alVolver": {
+  "local": {
+   "vnote:John:3:16": "W: del respaldo@1200"
+  },
+  "nube": {
+   "vnote:John:3:16": "N2: del otro@1200"
+  },
+  "cola": [
+   "vnote:John:3:16=W: del respaldo@1200 x0"
+  ],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": null,
+  "sets": [
+   "vnote:John:3:16@1200:en-vuelo"
+  ]
+ },
+ "final": {
+  "local": {
+   "vnote:John:3:16": "W: del respaldo@1200"
+  },
+  "nube": {
+   "vnote:John:3:16": "W: del respaldo@1200"
+  },
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": null,
+  "sets": [
+   "vnote:John:3:16@1200:ok"
+  ]
+ }
+}
+
+[rev] T15-b restoring lww=true
+{
+ "res": {
+  "formatVersion": 2,
+  "restoredSections": [
+   "favorites",
+   "notes",
+   "highlights",
+   "memoryDeck"
+  ],
+  "failedSections": [],
+  "asyncStorageWriteFailed": false
+ },
+ "alVolver": {
+  "local": {
+   "vnote:John:3:16": "W: del respaldo@600"
+  },
+  "nube": {
+   "vnote:John:3:16": "N2: del otro@1200"
+  },
+  "cola": [
+   "vnote:John:3:16=W: del respaldo@600 x0"
+  ],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": null,
+  "sets": [
+   "vnote:John:3:16@600:en-vuelo"
+  ]
+ },
+ "final": {
+  "local": {
+   "vnote:John:3:16": "N2: del otro@1200"
+  },
+  "nube": {
+   "vnote:John:3:16": "N2: del otro@1200"
+  },
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": null,
+  "sets": [
+   "vnote:John:3:16@600:negada-vieja"
+  ]
+ }
+}
+
+[rev] T15-b despues lww=true
+{
+ "res": {
+  "formatVersion": 2,
+  "restoredSections": [
+   "favorites",
+   "notes",
+   "highlights",
+   "memoryDeck"
+  ],
+  "failedSections": [],
+  "asyncStorageWriteFailed": false
+ },
+ "alVolver": {
+  "local": {
+   "vnote:John:3:16": "W: del respaldo@600"
+  },
+  "nube": {
+   "vnote:John:3:16": "N2: del otro@1200"
+  },
+  "cola": [
+   "vnote:John:3:16=W: del respaldo@600 x0"
+  ],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": null,
+  "sets": [
+   "vnote:John:3:16@600:en-vuelo"
+  ]
+ },
+ "final": {
+  "local": {
+   "vnote:John:3:16": "N2: del otro@1200"
+  },
+  "nube": {
+   "vnote:John:3:16": "N2: del otro@1200"
+  },
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": null,
+  "sets": [
+   "vnote:John:3:16@600:negada-vieja"
+  ]
+ }
+}
+
+[rev] T15-b awaitingCloud lww=false
+{
+ "res": {
+  "formatVersion": 2,
+  "restoredSections": [
+   "favorites",
+   "notes",
+   "highlights",
+   "memoryDeck"
+  ],
+  "failedSections": [],
+  "asyncStorageWriteFailed": false
+ },
+ "alVolver": {
+  "local": {
+   "vnote:John:3:16": "W: del respaldo@1200"
+  },
+  "nube": {
+   "vnote:John:3:16": "N2: del otro@1200"
+  },
+  "cola": [
+   "vnote:John:3:16=W: del respaldo@1200 x0"
+  ],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": null,
+  "sets": [
+   "vnote:John:3:16@1200:en-vuelo"
+  ]
+ },
+ "final": {
+  "local": {
+   "vnote:John:3:16": "W: del respaldo@1200"
+  },
+  "nube": {
+   "vnote:John:3:16": "W: del respaldo@1200"
+  },
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": null,
+  "sets": [
+   "vnote:John:3:16@1200:ok"
+  ]
+ }
+}
+
+[rev] T15-b restoring lww=false
+{
+ "res": {
+  "formatVersion": 2,
+  "restoredSections": [
+   "favorites",
+   "notes",
+   "highlights",
+   "memoryDeck"
+  ],
+  "failedSections": [],
+  "asyncStorageWriteFailed": false
+ },
+ "alVolver": {
+  "local": {
+   "vnote:John:3:16": "W: del respaldo@600"
+  },
+  "nube": {
+   "vnote:John:3:16": "N2: del otro@1200"
+  },
+  "cola": [
+   "vnote:John:3:16=W: del respaldo@600 x0"
+  ],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": null,
+  "sets": [
+   "vnote:John:3:16@600:en-vuelo"
+  ]
+ },
+ "final": {
+  "local": {
+   "vnote:John:3:16": "N2: del otro@1200"
+  },
+  "nube": {
+   "vnote:John:3:16": "W: del respaldo@600"
+  },
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": null,
+  "sets": [
+   "vnote:John:3:16@600:ok"
+  ]
+ }
+}
+
+[rev] T15-b despues lww=false
+{
+ "res": {
+  "formatVersion": 2,
+  "restoredSections": [
+   "favorites",
+   "notes",
+   "highlights",
+   "memoryDeck"
+  ],
+  "failedSections": [],
+  "asyncStorageWriteFailed": false
+ },
+ "alVolver": {
+  "local": {
+   "vnote:John:3:16": "W: del respaldo@600"
+  },
+  "nube": {
+   "vnote:John:3:16": "N2: del otro@1200"
+  },
+  "cola": [
+   "vnote:John:3:16=W: del respaldo@600 x0"
+  ],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": null,
+  "sets": [
+   "vnote:John:3:16@600:en-vuelo"
+  ]
+ },
+ "final": {
+  "local": {
+   "vnote:John:3:16": "W: del respaldo@600"
+  },
+  "nube": {
+   "vnote:John:3:16": "W: del respaldo@600"
+  },
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": null,
+  "sets": [
+   "vnote:John:3:16@600:ok"
+  ]
+ }
+}
+PASS __tests__/prepTableScreenOriginalsStale.test.tsx
+PASS __tests__/s214-r9-891-galeria-lector.test.tsx
+
+[rev] T15-6 null John/3/16
+{
+ "res": {
+  "formatVersion": 2,
+  "restoredSections": [
+   "favorites",
+   "notes",
+   "highlights",
+   "memoryDeck"
+  ],
+  "failedSections": [],
+  "asyncStorageWriteFailed": false,
+  "cloudUnconfirmed": true
+ },
+ "local": {
+  "John/3/16": "John/3/16@0"
+ },
+ "cola": [],
+ "subido": [
+  "John~3~16@0"
+ ]
+}
+(node:19276) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[rev] T15-6 John/3/16 John/3/16
+{
+ "res": {
+  "formatVersion": 2,
+  "restoredSections": [
+   "favorites",
+   "notes",
+   "highlights",
+   "memoryDeck"
+  ],
+  "failedSections": [],
+  "asyncStorageWriteFailed": false,
+  "cloudUnconfirmed": true
+ },
+ "local": {
+  "John/3/16": "John/3/16@600"
+ },
+ "cola": [],
+ "subido": [
+  "John~3~16@600"
+ ]
+}
+
+[rev] T15-6 John/3/16 X/9/9
+{
+ "res": {
+  "formatVersion": 2,
+  "restoredSections": [
+   "favorites",
+   "notes",
+   "highlights",
+   "memoryDeck"
+  ],
+  "failedSections": [],
+  "asyncStorageWriteFailed": false,
+  "cloudUnconfirmed": true
+ },
+ "local": {
+  "X/9/9": "John/3/16@600"
+ },
+ "cola": [],
+ "subido": [
+  "John~3~16@600"
+ ]
+}
+PASS __tests__/notesTabGapReferenceR9712.test.tsx
+PASS __tests__/s235-d15-triaje.test.ts
+
+[rev] T15-6 X/9/9 John/3/16
+{
+ "res": {
+  "formatVersion": 2,
+  "restoredSections": [
+   "favorites",
+   "notes",
+   "highlights",
+   "memoryDeck"
+  ],
+  "failedSections": [],
+  "asyncStorageWriteFailed": false,
+  "cloudUnconfirmed": true
+ },
+ "local": {
+  "John/3/16": "John/3/16@0"
+ },
+ "cola": [],
+ "subido": [
+  "John~3~16@0"
+ ]
+}
+PASS __tests__/s215-r9-899-intencion-retirada.test.tsx
+PASS __tests__/audioQueueSheetBackgroundR9851.test.tsx
+PASS __tests__/s215-r9-903-eco-lapida-propia.test.ts
+PASS __tests__/backupRestoringAudioBookmarks.test.tsx
+PASS __tests__/customPlanDeleteClearsProgress.test.tsx
+PASS __tests__/readerNoteQuoteVersionR956.test.tsx
+PASS __tests__/addToCollectionCap.test.tsx
+PASS __tests__/planBuilderEditBack.test.tsx
+PASS __tests__/s236-rev-d24-aplicar-resaltado.test.tsx
+PASS __tests__/imageShareModalPremium.test.tsx
+PASS __tests__/backupRestoringAudioBookmarkPin.test.tsx
+PASS __tests__/dataLoaderWebSetAside.test.tsx
+PASS __tests__/highlightsNoteCap.test.tsx
+PASS __tests__/searchHistoryRestoreSignal.test.tsx
+PASS __tests__/s215-r9-900-hoja-colecciones-falla.test.tsx
+PASS __tests__/s212-r9-866-reloj-subrayado.test.tsx
+PASS __tests__/thirdPartyLicensesScreen.test.tsx
+PASS __tests__/s155-skip-por-uid.test.tsx
+PASS __tests__/prepTableScreenPdfExport.test.tsx
+PASS __tests__/notificationPermissionRevokedR9745.test.tsx
+PASS __tests__/nativeErrorBoundaryExit.test.tsx
+PASS __tests__/prepTableScreenSaveError.test.tsx
+PASS __tests__/prepAccount.test.ts
+PASS __tests__/s192-r9-410-color-theme-not-a-theme.test.tsx
+PASS __tests__/s215-r9-898-quitar-lee-la-nota.test.tsx
+PASS __tests__/readerAudioResyncLatch.test.tsx
+PASS __tests__/prepTableScreenNotesRefocus.test.tsx
+PASS __tests__/customPlansUnreadListKeepsProgress.test.tsx
+PASS __tests__/prepIllustrationsInsertDoubleTap.test.tsx
+PASS __tests__/OriginalLanguagesSheetStaleWords.test.tsx
+PASS __tests__/studyScreenFollowsReaderVersion.test.tsx
+PASS __tests__/dictionaryMultiviewScreen.test.tsx
+PASS __tests__/backupRestoreSignalProviders.test.tsx
+PASS __tests__/s214-r9-889-hoja-colecciones-lector.test.tsx
+PASS __tests__/audioPlayShowsPlayerR9743.test.tsx
+PASS __tests__/prepTableScreenPremium.test.tsx
+PASS __tests__/s197-r9-692-skip-lista-reintento.test.tsx
+PASS __tests__/ReaderPreferencesSheetPremiumFonts.test.tsx
+PASS __tests__/devotionalDeepLinkStack.test.tsx
+PASS __tests__/s237d-d30-1-rastro-de-escrituras.test.tsx
+PASS __tests__/lectioNoteCap.test.tsx
+PASS __tests__/s216-r9-909-corazon-sin-guardar.test.tsx
+PASS __tests__/s237-d25-lector-confirmacion-del-quitar.test.tsx
+PASS __tests__/quizVerseLookup.test.ts
+PASS __tests__/failedReadNoOverwrite.test.tsx
+PASS __tests__/s216-r9-905-galeria-copia-fecha-de-creacion.test.tsx
+PASS __tests__/dataSettingsImportNotice.test.tsx
+PASS __tests__/quizBank.test.ts
+PASS __tests__/audioPreferencesRestoreSignalS167.test.tsx
+PASS __tests__/prepIllustrationEditorRestoreSignal.test.tsx
+PASS __tests__/wordStudyScreenBookFilter.test.tsx
+PASS __tests__/s230-r9-126-sello-notas-lector.test.tsx
+PASS __tests__/d28LogroDesdeElLector.test.tsx
+PASS __tests__/versionComparisonSavedOtherPassage.test.tsx
+PASS __tests__/customPlansListWriteFails.test.tsx
+PASS __tests__/notificationRescheduleSerialized.test.tsx
+PASS __tests__/faithTestimonyRestoreSignal.test.tsx
+PASS __tests__/s221-r9-884-lector-pinta-guardado.test.tsx
+PASS __tests__/homeStatusBarThemeR9621.test.tsx
+PASS __tests__/nativeErrorBoundaryHomeThrows.test.tsx
+PASS __tests__/togetherJoinWithMarkedDays.test.tsx
+PASS __tests__/shimmerEffectSweepCancel.test.tsx
+PASS __tests__/favoritesUpdateQueuesSync.test.tsx
+PASS __tests__/webStubProviders.test.tsx
+PASS __tests__/d29TabBarLabelsA11y.test.tsx
+PASS __tests__/functionalidadesDevotionalDoubleTap.test.tsx
+PASS __tests__/s237c-rev-lector-r8-tope-y-fallo.test.tsx
+PASS __tests__/s236-d24-lector-pinta-y-selecciona-tras-espera.test.tsx
+PASS __tests__/miniAudioPlayerCloseRealProvider.test.tsx
+PASS __tests__/shimmerCardFocusRealNavR9959.test.tsx
+PASS __tests__/repeatedParamScreens.test.tsx
+PASS __tests__/readerSelectionBarTheme.test.tsx
+PASS __tests__/s215-galeria-copia-en-el-paso.test.tsx
+PASS __tests__/prepTableScreenRestoreTemplateR9721.test.tsx
+PASS __tests__/planCompletion.test.ts
+PASS __tests__/readerNoteSheetRangeR9691.test.tsx
+PASS __tests__/thirdPartyLicensesNative.test.tsx
+PASS __tests__/s230-r9-126-sello-notas-lectio.test.tsx
+PASS __tests__/memoryDeckVerseIdentity.test.tsx
+PASS __tests__/s234-r9-949-aviso-ajustes.test.tsx
+PASS __tests__/buildWebPacks.test.js
+PASS __tests__/OriginalLanguagesSheetPremiumMorphology.test.tsx
+PASS __tests__/ReaderPreferencesSheetSepiaGrandfathering.test.tsx
+PASS __tests__/s237d-rev-lector-rastro-y-lectura.test.tsx
+PASS __tests__/theologyOpenInReaderVersion.test.tsx
+PASS __tests__/s230-r9-126-sello-favoritos.test.tsx
+PASS __tests__/moodImageModal.test.tsx
+PASS __tests__/addToCollectionTwoQuickTaps.test.tsx
+PASS __tests__/s234-sello-tras-intend.test.ts
+PASS __tests__/homeContinueReadingFocusR9438.test.tsx
+PASS __tests__/badgeCollectionAchievementsDismissTo.test.tsx
+PASS __tests__/sharePresetWriteFailure.test.tsx
+PASS __tests__/conflictsScreenMergeTypes.test.tsx
+PASS __tests__/s217-r9-914-corazon-de-la-barra.test.tsx
+PASS __tests__/lectioNoteQuoteVersionR956.test.tsx
+PASS __tests__/s211-r9-843-orden-toques.test.tsx
+PASS __tests__/s224-r9-554-maven.test.tsx
+PASS __tests__/shareFaithDetailVersionChange.test.tsx
+PASS __tests__/featureGuideModal.test.tsx
+PASS __tests__/s236-lector-pinta-lo-guardado-antes-del-fallo.test.tsx
+PASS __tests__/backupPrepTurn.test.ts
+PASS __tests__/RedeemCodeSheet.test.tsx
+PASS __tests__/heroNudgeRoute.test.ts
+PASS __tests__/ReaderPreferencesSheetDictionaryContext.test.tsx
+PASS __tests__/d28LogroVerDesdeCadaPantalla.test.tsx
+PASS __tests__/ciWorkflowHonesty.test.ts
+PASS __tests__/webRootErrorBoundary.test.tsx
+PASS __tests__/togetherSameLinkTwice.test.tsx
+PASS __tests__/s230-r9-126-sello-tarjetas.test.tsx
+PASS __tests__/journeyRouteVersionChange.test.tsx
+PASS __tests__/s236-d20-lector-copia-vieja-del-mapa.test.tsx
+PASS __tests__/premiumShareExtras.test.tsx
+PASS __tests__/s207-r9-205-intencion-llamadores.test.tsx
+PASS __tests__/prayerReopenConfirm.test.tsx
+PASS __tests__/ReaderPreferencesSheetPremiumThemes.test.tsx
+PASS __tests__/toastInkContrast.test.tsx
+PASS __tests__/testimonyImageModal.test.tsx
+PASS __tests__/bibleFactsScreenStrongsChip.test.tsx
+PASS __tests__/readerTrackingTimerRearm.test.tsx
+PASS __tests__/d30-r8-relectura-fallida-no-despinta.test.tsx
+PASS __tests__/readerHighlightRemoveConfirm.test.tsx
+PASS __tests__/readerSepiaGrandfathering.test.tsx
+PASS __tests__/s213-r9-884-copia-remota.test.tsx
+PASS __tests__/memoryPracticeTypeAndFavorite.test.tsx
+PASS __tests__/ReaderPreferencesSheetLayout.test.tsx
+PASS __tests__/bibleFactsScreenVersionChange.test.tsx
+PASS src/features/study/__tests__/dictionaryCitationBounds.test.ts
+PASS __tests__/chapterReaderWebVerseParam.test.tsx
+PASS __tests__/memoryFavoriteHeartConfirm.test.tsx
+PASS __tests__/weeklyRecap.test.ts
+PASS __tests__/immersiveReaderAutoScrollDisabled.test.tsx
+PASS __tests__/s211-r9-843-orden-nota-lector.test.tsx
+PASS __tests__/weekComparison.test.ts
+PASS __tests__/highlightsGalleryLosses.test.tsx
+PASS __tests__/OriginalLanguagesSheetInterlinear.test.tsx
+PASS __tests__/s192-r9-615-reviewEventsListener.test.ts
+PASS __tests__/noteEditorModalSheetHeight.test.tsx
+PASS __tests__/immersiveReaderFreeFollow.test.tsx
+PASS __tests__/webNativeModuleParity.test.ts
+PASS __tests__/wordStudyUserVersion.test.tsx
+PASS __tests__/memoryInsightsScreenPremium.test.tsx
+PASS __tests__/periodRecapModal.test.tsx
+PASS __tests__/miniAudioPlayerFavoriteHeartConfirm.test.tsx
+PASS __tests__/DataSettings.test.tsx
+PASS __tests__/offeringService.test.ts
+PASS __tests__/chapterReaderWebNumberContrast.test.tsx
+PASS __tests__/customPlansUnusableHome.test.tsx
+PASS __tests__/gitignoreSecrets.test.ts
+PASS __tests__/ColorThemeSettings.test.tsx
+PASS __tests__/themedStatusBarR9715.test.tsx
+PASS __tests__/firestoreWrapContract.test.ts
+PASS __tests__/togetherParamArray.test.tsx
+PASS __tests__/prepPdfScreenLanguage.test.tsx
+PASS __tests__/journeyEmptyCtaDismissTo.test.tsx
+PASS __tests__/devotionalShareNotesOverLimit.test.tsx
+PASS __tests__/toastHostEveryModal.test.tsx
+PASS __tests__/_layout.web.test.tsx
+PASS __tests__/conflictsScreenMergeChoices.test.tsx
+PASS __tests__/weeklyRecapDst.test.ts
+PASS __tests__/screenListenBackgroundR9851.test.tsx
+PASS __tests__/resetBibleDataKeepsPacks.test.tsx
+PASS __tests__/prepTableScreenSelfReview.test.tsx
+PASS __tests__/wordStudyScreenSnippetsAndTestament.test.tsx
+PASS __tests__/readerStatusBarThemeR9621.test.tsx
+PASS __tests__/widgetVerseDeepLink.test.tsx
+PASS __tests__/constancyImageModal.test.tsx
+PASS __tests__/prepHistoryScreen.test.tsx
+PASS __tests__/audioPreferencesRestoreSignal.test.tsx
+PASS __tests__/s213-r9-874-favorito-cancelar-borrando.test.tsx
+PASS __tests__/readerFavoriteHeartConfirm.test.tsx
+PASS __tests__/readerProgressVersionRestore.test.tsx
+PASS __tests__/prepTableScreenVersionHeader.test.tsx
+PASS __tests__/togetherJoinPastedMessage.test.tsx
+PASS __tests__/prepTableScreenBackgroundFlush.test.tsx
+PASS __tests__/deleteAccountData.test.ts
+PASS __tests__/sharedLandingsA11yLabels.test.tsx
+PASS __tests__/collectionNamePercent.test.tsx
+PASS __tests__/favoritesDeleteNamesLosses.test.tsx
+PASS __tests__/bibleDataWeb.test.ts
+PASS __tests__/miniAudioPlayerCloseResetsExpand.test.tsx
+PASS __tests__/favoritesDoubleTapSavesOnce.test.tsx
+PASS __tests__/missingProviderError.test.ts
+PASS __tests__/challengeImageModal.test.tsx
+PASS __tests__/backupRestoringSearchHistory.test.tsx
+PASS __tests__/searchVersionChange.test.tsx
+PASS __tests__/favoritesFocusReadsOnce.test.tsx
+PASS __tests__/s225-r9-554-subtitulo.test.tsx
+PASS __tests__/customPlansSaveWaitsForList.test.tsx
+PASS __tests__/s200-r9-690-unknown-una-vez.test.ts
+PASS __tests__/propheticThreadBackAndHeader.test.tsx
+PASS __tests__/quizAddedCardNoReviewR9749.test.tsx
+PASS __tests__/memoryDeckFormatRelativeDate.test.ts
+PASS __tests__/prepTableScreenStrictRead.test.tsx
+PASS __tests__/planBuilderStepperTyped.test.tsx
+PASS __tests__/redLetterText.test.ts
+PASS __tests__/achievementImageModal.test.tsx
+PASS __tests__/webRouteErrorIsolation.test.tsx
+PASS __tests__/chapterReaderWebRedLetterRoundTrip.test.tsx
+PASS __tests__/memoryIndexAddAndFavorite.test.tsx
+PASS __tests__/RedeemCodeSheetRealServices.test.tsx
+PASS __tests__/s234-sonda-m3-colecciones.test.ts
+PASS __tests__/noteEditorToastHost.test.tsx
+PASS __tests__/MemoryDeckContext.test.tsx
+PASS __tests__/planBuilderRenameKeepsDays.test.tsx
+PASS __tests__/memoryDeckApplyWritesDisk.test.tsx
+PASS __tests__/s234-sonda-m2-lapidas.test.ts
+PASS __tests__/readingPlanProgressContext.test.tsx
+PASS __tests__/bookSearchFoldsAccents.test.tsx
+PASS __tests__/readerFavoriteHeartCollectionsOnly.test.tsx
+PASS __tests__/s226-r8-keep-rules.test.ts
+PASS __tests__/InterlinearSheet.test.tsx
+PASS __tests__/conflictsScreenCurrentLocal.test.tsx
+PASS __tests__/achievementLongestStreakRecordSql.test.ts
+PASS __tests__/memoryPracticeFreeModeAndRepeat.test.tsx
+PASS __tests__/ReaderPreferencesSheetRedLetterAvailability.test.tsx
+PASS __tests__/highlightsSaveEditorRejects.test.tsx
+PASS __tests__/quizCategorySameQuestionR9432.test.tsx
+PASS __tests__/highlightsImageModal.test.tsx
+PASS src/features/study/__tests__/dictionaryNaves.test.ts
+PASS __tests__/exploreAllScreen.test.tsx
+PASS __tests__/notesQuoteVersionR956.test.ts
+PASS __tests__/kidsStoryVerseStale.test.tsx
+PASS __tests__/PremiumContext.test.tsx
+PASS __tests__/planBuilderRearmCarriesByChapter.test.tsx
+PASS __tests__/toastHostModal.test.tsx
+PASS __tests__/s237e-aviso-y-n-mas.test.ts
+PASS __tests__/notesTabQuoteLanguageR956.test.tsx
+PASS __tests__/wordStudyScreenPremiumKjv.test.tsx
+PASS __tests__/s230-r9-126-negacion.test.ts
+PASS __tests__/s230-r9-126-sello-resaltados.test.ts
+PASS __tests__/readingProgressMaxMerge.test.tsx
+PASS __tests__/s213-r9-875-hoja-colecciones-borrado.test.tsx
+PASS __tests__/chapterReaderWebRedLetterVersions.test.tsx
+PASS __tests__/themedStatusBarPulpitR9715.test.tsx
+PASS __tests__/chapterReaderWebFontPicker.test.tsx
+PASS __tests__/audioColdStartRestoreDoxologyR9772.test.tsx
+PASS __tests__/useContextualHint.test.tsx
+PASS __tests__/prepTableScreenShareStudyOverLimit.test.tsx
+PASS __tests__/miniAudioPlayerFontScaleS197.test.tsx
+PASS __tests__/s231-d2-sondas-sellos.test.ts
+PASS __tests__/insertVersesBatchedSql.test.ts
+PASS __tests__/s197-r9-711-remontaje-motor-huerfano.test.tsx
+PASS __tests__/backupKeyCoverage.test.ts
+PASS __tests__/s225-widget-rotulo.test.ts
+PASS __tests__/s154a4-favoritesApplyFails.test.tsx
+PASS __tests__/searchEmptyStateAndChips.test.tsx
+PASS __tests__/searchGoToReference.test.tsx
+PASS __tests__/highlightsColorFilterA11y.test.tsx
+PASS __tests__/ExtrasSettings.test.tsx
+PASS __tests__/ciNodeVersion.test.ts
+PASS __tests__/s214-r9-888-primera-lectura.test.tsx
+PASS __tests__/readingInsightsLocaleNumbers.test.tsx
+PASS __tests__/ErrorBoundary.web.test.tsx
+PASS __tests__/notificationHourDuringEnableR9802.test.ts
+PASS __tests__/quizExitConfirm.test.tsx
+PASS __tests__/s225-npm-manifiesto.test.ts
+PASS __tests__/conflictsScreenVerseReference.test.tsx
+PASS __tests__/highlightsEditorSheetHeight.test.tsx
+PASS __tests__/constancyRingsView.test.tsx
+PASS __tests__/constancyRingsCard.test.tsx
+PASS __tests__/_layout.test.tsx
+PASS __tests__/prepPulpitHeaderLanguage.test.tsx
+PASS __tests__/readingInsightsMoodStripRetention.test.tsx
+
+[rev] H1 antes lww=true
+{
+ "res": {
+  "formatVersion": 2,
+  "restoredSections": [
+   "favorites",
+   "notes",
+   "highlights",
+   "memoryDeck"
+  ],
+  "failedSections": [],
+  "asyncStorageWriteFailed": false,
+  "cloudUnconfirmed": true
+ },
+ "fases": [
+  "awaitingCloud",
+  "restoring"
+ ],
+ "esperoMs": 2,
+ "alRestaurar": {
+  "local": {
+   "vnote:John:3:16": "W: del respaldo@0"
+  },
+  "nube": {
+   "vnote:John:3:16": "N: de la nube@600"
+  },
+  "cola": [
+   "vnote:John:3:16=W: del respaldo@0 x1"
+  ],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": "[firestore/permission-denied] ",
+  "sets": [
+   "vnote:John:3:16@0:negada-vieja"
+  ]
+ },
+ "final": {
+  "local": {
+   "vnote:John:3:16": "N: de la nube@600"
+  },
+  "nube": {
+   "vnote:John:3:16": "N: de la nube@600"
+  },
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": "[firestore/permission-denied] ",
+  "sets": [
+   "vnote:John:3:16@0:negada-vieja"
+  ]
+ },
+ "lecturas": 1
+}
+
+[rev] H1 antes lww=false
+{
+ "res": {
+  "formatVersion": 2,
+  "restoredSections": [
+   "favorites",
+   "notes",
+   "highlights",
+   "memoryDeck"
+  ],
+  "failedSections": [],
+  "asyncStorageWriteFailed": false,
+  "cloudUnconfirmed": true
+ },
+ "fases": [
+  "awaitingCloud",
+  "restoring"
+ ],
+ "esperoMs": 1,
+ "alRestaurar": {
+  "local": {
+   "vnote:John:3:16": "W: del respaldo@0"
+  },
+  "nube": {
+   "vnote:John:3:16": "W: del respaldo@0"
+  },
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": null,
+  "sets": [
+   "vnote:John:3:16@0:ok"
+  ]
+ },
+ "final": {
+  "local": {
+   "vnote:John:3:16": "W: del respaldo@0"
+  },
+  "nube": {
+   "vnote:John:3:16": "W: del respaldo@0"
+  },
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": null,
+  "sets": [
+   "vnote:John:3:16@0:ok"
+  ]
+ },
+ "lecturas": 0
+}
+PASS __tests__/s234-r9-949-oyente-caido.test.ts
+
+[rev] H1 durante lww=true
+{
+ "res": {
+  "formatVersion": 2,
+  "restoredSections": [
+   "favorites",
+   "notes",
+   "highlights",
+   "memoryDeck"
+  ],
+  "failedSections": [],
+  "asyncStorageWriteFailed": false,
+  "cloudUnconfirmed": true
+ },
+ "fases": [
+  "awaitingCloud",
+  "restoring"
+ ],
+ "esperoMs": 106,
+ "alRestaurar": {
+  "local": {
+   "vnote:John:3:16": "W: del respaldo@0"
+  },
+  "nube": {
+   "vnote:John:3:16": "N: de la nube@600"
+  },
+  "cola": [
+   "vnote:John:3:16=W: del respaldo@0 x1"
+  ],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": "[firestore/permission-denied] ",
+  "sets": [
+   "vnote:John:3:16@0:negada-vieja"
+  ]
+ },
+ "final": {
+  "local": {
+   "vnote:John:3:16": "N: de la nube@600"
+  },
+  "nube": {
+   "vnote:John:3:16": "N: de la nube@600"
+  },
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": "[firestore/permission-denied] ",
+  "sets": [
+   "vnote:John:3:16@0:negada-vieja"
+  ]
+ },
+ "lecturas": 1
+}
+
+[rev] reinicio
+{
+ "res": {
+  "formatVersion": 2,
+  "restoredSections": [
+   "favorites",
+   "notes",
+   "highlights",
+   "memoryDeck"
+  ],
+  "failedSections": [],
+  "asyncStorageWriteFailed": false
+ },
+ "trasImport": {
+  "local": {
+   "vnote:John:3:16": "W: del respaldo@600"
+  },
+  "nube": {
+   "vnote:John:3:16": "W: del respaldo@600"
+  },
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": null,
+  "sets": [
+   "vnote:John:3:16@600:ok"
+  ]
+ },
+ "trasReinicio": {
+  "local": {
+   "vnote:John:3:16": "W: del respaldo@600"
+  },
+  "nube": {
+   "vnote:John:3:16": "W: del respaldo@600"
+  },
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": null,
+  "sets": [
+   "vnote:John:3:16@600:ok"
+  ]
+ },
+ "res2": {
+  "formatVersion": 2,
+  "restoredSections": [
+   "favorites",
+   "notes",
+   "highlights",
+   "memoryDeck"
+  ],
+  "failedSections": [],
+  "asyncStorageWriteFailed": false
+ },
+ "trasSegundo": {
+  "local": {
+   "vnote:John:3:16": "W2: otro respaldo@600"
+  },
+  "nube": {
+   "vnote:John:3:16": "W2: otro respaldo@600"
+  },
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "lastError": null,
+  "sets": [
+   "vnote:John:3:16@600:ok",
+   "vnote:John:3:16@600:ok"
+  ]
+ }
+}
+PASS __tests__/s233-sondas-pliegue-restore.test.ts
+PASS __tests__/s225-plugin-r8-optimize.test.ts
+PASS __tests__/audioSleepTimerResumePosition.test.tsx
+PASS __tests__/RedeemCodeSheetEndToEnd.test.tsx
+PASS __tests__/sleepTimerModalEndOfBook.test.tsx
+PASS __tests__/s235-sonda-vistos.test.ts
+PASS __tests__/memoryInsightsRestoreBanner.test.tsx
+PASS __tests__/togetherGroupsUnusablePlanScreen.test.tsx
+PASS __tests__/s197-sm-borrar-cuenta-limpia-sync.test.tsx
+PASS __tests__/audioNarrationLanguage.test.tsx
+PASS __tests__/shareModalToastHost.test.tsx
+PASS __tests__/noteSheetKeyboardAvoid.test.tsx
+PASS __tests__/s235-ensayo-respaldo-minimo.test.ts
+PASS __tests__/wordStudySingleBookChart.test.tsx
+PASS __tests__/lectioPrayerSaveErrorR9627.test.tsx
+PASS __tests__/noteEditorModalReferenceDetect.test.tsx
+PASS __tests__/achievementModalTheme.test.tsx
+PASS __tests__/unhandledRejectionLoggerR9417.test.tsx
+PASS __tests__/dataLoaderWebVersionGate.test.ts
+PASS __tests__/prepPulpitScreen.test.tsx
+PASS __tests__/addToCollectionSheetHeight.test.tsx
+PASS __tests__/tipsAndGuidesSettings.test.tsx
+PASS src/features/study/__tests__/dictionary.test.ts
+PASS __tests__/wordStudyScreenLastOccurrenceLang.test.tsx
+PASS __tests__/notesQuoteTravelR956.test.ts
+PASS __tests__/d28LogroEncimaDeLaHojaDeNota.test.tsx
+PASS __tests__/timelineDevotionRecord.test.tsx
+PASS __tests__/s237e-logro-bloqueado-texto.test.tsx
+PASS __tests__/s212-r9-861-restaurar-retira-marca.test.ts
+PASS __tests__/prepTableScreen.test.tsx
+PASS __tests__/readerAutoImmersive.test.tsx
+PASS __tests__/planCatchUpChosenDuration.test.tsx
+PASS __tests__/audioBookmarksRestoreSignal.test.tsx
+PASS __tests__/s225-r9-554-generador.test.ts
+PASS __tests__/notificationEnableKeepsNewerHourR9820.test.ts
+PASS __tests__/s226-native-licenses.test.ts
+PASS __tests__/AccessibilitySettings.test.tsx
+PASS __tests__/favoritesGetLocalRow.test.tsx
+PASS __tests__/jestNodeEnv.test.ts
+PASS __tests__/s213-r9-867-favorito-editar-borrado.test.tsx
+PASS __tests__/functionalidadesSettings.test.tsx
+PASS __tests__/journeyLocaleNumbers.test.tsx
+PASS __tests__/PrepExportFormatSheet.test.tsx
+PASS __tests__/audioQueueOptions.test.tsx
+PASS __tests__/s192-r9-126-relojes.test.ts
+PASS __tests__/s197-r9-619-borrado-falla-otra-cuenta.test.tsx
+PASS __tests__/weeklyChallengeCard.test.tsx
+PASS __tests__/backupPrayerWriters.test.tsx
+PASS __tests__/backupUnusableLocalValues.test.tsx
+PASS __tests__/backupDegradedSectionsTable.test.ts
+PASS __tests__/audioPausedNavigation.test.tsx
+PASS __tests__/backupPrepTurnDevolucion.test.ts
+PASS __tests__/customPlansUnusablePlanScreen.test.tsx
+PASS __tests__/audioColdStartRestoreVerseNumberR9746.test.tsx
+PASS __tests__/audioSleepTimerClosedPlayerR9747.test.tsx
+PASS __tests__/s234-vistos-borrado.test.ts
+PASS __tests__/goalsSettingsRestoreSignal.test.tsx
+PASS __tests__/redLetterTextWeb.test.ts
+PASS __tests__/memoryDeckPullAllLocal.test.tsx
+PASS __tests__/audioPlaylistQueue.test.tsx
+PASS __tests__/chapterReaderWebRedLetterStaleText.test.tsx
+PASS __tests__/SaveComparisonDialog.test.tsx
+PASS __tests__/memoryGuideModal.test.tsx
+PASS __tests__/customPlansTogetherRestoreSignal.test.tsx
+PASS __tests__/devotionLog.test.ts
+PASS __tests__/s237d-d30-5-logro-detalle-sin-vibrar.test.tsx
+PASS __tests__/s231-d2-sondas-negacion.test.ts
+PASS __tests__/ConfirmDialog.test.tsx
+PASS __tests__/readingPlanCardA11y.test.tsx
+PASS __tests__/notificationHourChangeFailsR9816.test.ts
+PASS __tests__/notesVerseKeyR951.test.ts
+PASS __tests__/shareCustomPlanModalFontScaleS197.test.tsx
+PASS __tests__/audioBackgroundFlicker.test.tsx
+PASS __tests__/themeRestoreSignal.test.tsx
+PASS __tests__/conflictsScreenLabels.test.tsx
+PASS __tests__/toastContextStableValue.test.tsx
+PASS __tests__/settingsSyncOffline.test.tsx
+PASS __tests__/noteEditorModalNoteCap.test.tsx
+PASS __tests__/guidedDevotionNav.test.tsx
+PASS __tests__/discoverTile.test.tsx
+PASS __tests__/versesFtsRecursiveTriggers.test.ts
+PASS __tests__/customPlansUnusableValue.test.tsx
+PASS __tests__/s195-r9-145-nota-juan-canonica.test.ts
+PASS __tests__/audioScheduledContinuations.test.tsx
+PASS __tests__/toastMessageLines.test.tsx
+PASS __tests__/devotionalSavedRestoreSignal.test.tsx
+PASS __tests__/DonationSettings.test.tsx
+PASS __tests__/settingsSyncBadgesA11y.test.tsx
+PASS __tests__/s226-notification-icon.test.ts
+PASS __tests__/notificationEnableFailLeftoversR9787.test.ts
+PASS __tests__/devotionStreakCard.test.tsx
+PASS __tests__/memoryPracticeReveal.test.tsx
+PASS __tests__/readingPlans.test.ts
+PASS src/lib/database/__tests__/dictionaryV2.test.ts
+PASS __tests__/s212-r9-860-intencion-unida.test.ts
+PASS __tests__/prepAccountAdoptWindowR9330.test.ts
+PASS __tests__/prayerCard.test.tsx
+PASS __tests__/feelingChips.test.tsx
+PASS __tests__/bookIntros.test.ts
+PASS __tests__/voiceSampleLiteralS202.test.ts
+PASS __tests__/citasLiteralesS192c.test.ts
+PASS __tests__/s212-r9-870-reintento-pregunta.test.ts
+PASS src/lib/database/__tests__/dictionaryV1.test.ts
+PASS __tests__/FeedbackRow.test.tsx
+PASS __tests__/thirdPartyLicensesList.test.ts
+PASS __tests__/bibleFacts.test.ts
+PASS __tests__/settingsThirdPartyLicensesLink.test.tsx
+PASS __tests__/prepSeriesExport.test.ts
+PASS __tests__/backupProgressProtoKey.test.ts
+PASS __tests__/backupReadingGoalHomeRoundTrip.test.ts
+PASS __tests__/s230-r9-126-sello-notas.test.ts
+PASS __tests__/messianicProphecies.test.ts
+PASS __tests__/dailyLight.test.ts
+PASS __tests__/toastScreenReaderAnnouncement.test.tsx
+PASS __tests__/bibleVersionRestoreSignal.test.tsx
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:14
+    return new Promise(function (r, o) {
+           ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:14
+    return new Promise(function (r, o) {
+           ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:14
+    return new Promise(function (r, o) {
+           ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:14
+    return new Promise(function (r, o) {
+           ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:14
+    return new Promise(function (r, o) {
+           ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:14
+    return new Promise(function (r, o) {
+           ^
+
+RangeError: Maximum call stack size exceeded
+
+PASS __tests__/feelingsBrowseGrid.test.tsx
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:14
+    return new Promise(function (r, o) {
+           ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:14
+    return new Promise(function (r, o) {
+           ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:14
+    return new Promise(function (r, o) {
+           ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+PASS __tests__/chapterVerseCount.test.ts
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+Exception in PromiseRejectCallback:
+C:\projects\EternalStoneBibleAppV4\node_modules\@babel\runtime\helpers\asyncToGenerator.js:6
+    return void e(n);
+                ^
+
+RangeError: Maximum call stack size exceeded
+
+PASS __tests__/s154a5-listenerHuerfano.test.ts
+PASS __tests__/bibleVersionColdStart.test.tsx
+PASS __tests__/manageVersionsCatalogTimeout.test.tsx
+PASS __tests__/favoritesRestoreSignal.test.tsx
+PASS __tests__/verseOfDayAlternates.test.tsx
+PASS __tests__/togetherGroupsUnusableValue.test.tsx
+PASS __tests__/themedStatusBarEveryLightScreen.test.ts
+PASS __tests__/backupLocalKeysStudyKidsRoundTrip.test.ts
+PASS __tests__/hcHeaderGradients.test.tsx
+PASS __tests__/s230-r9-126-revB-sondas.test.ts
+PASS __tests__/backupReadingHistoryGuards.test.ts
+
+[revB] S1 reglas de hoy
+{
+ "tras": {
+  "local": "otra vez",
+  "nube": "otra vez",
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "pendingWrites": 0,
+  "lastError": null,
+  "sets": [
+   "doc@900:ok"
+  ],
+  "entregas": [
+   "added/attach",
+   "modified/fire",
+   "modified/echo"
+  ],
+  "aplicados": [],
+  "borrados": 1,
+  "lecturas": 0
+ },
+ "final": {
+  "local": "otra vez",
+  "nube": "otra vez",
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "pendingWrites": 0,
+  "lastError": null,
+  "sets": [
+   "doc@900:ok"
+  ],
+  "entregas": [
+   "added/attach",
+   "modified/fire",
+   "modified/echo"
+  ],
+  "aplicados": [],
+  "borrados": 1,
+  "lecturas": 0
+ }
+}
+
+[revB] S1 reglas LWW
+{
+ "tras": {
+  "local": "otra vez",
+  "nube": "otra vez",
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "pendingWrites": 0,
+  "lastError": null,
+  "sets": [
+   "doc@900:ok"
+  ],
+  "entregas": [
+   "added/attach",
+   "modified/fire",
+   "modified/echo"
+  ],
+  "aplicados": [],
+  "borrados": 1,
+  "lecturas": 0
+ },
+ "final": {
+  "local": "otra vez",
+  "nube": "otra vez",
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "pendingWrites": 0,
+  "lastError": null,
+  "sets": [
+   "doc@900:ok"
+  ],
+  "entregas": [
+   "added/attach",
+   "modified/fire",
+   "modified/echo"
+  ],
+  "aplicados": [],
+  "borrados": 1,
+  "lecturas": 0
+ }
+}
+
+[revB] S2 edicion/edicion reglas de hoy
+{
+ "local": "E mio",
+ "nube": "O del otro",
+ "cola": [],
+ "conflictos": [],
+ "droppedWrites": 0,
+ "pendingWrites": 0,
+ "lastError": null,
+ "sets": [
+  "doc@600:ok"
+ ],
+ "entregas": [
+  "modified/fire",
+  "modified/echo",
+  "modified/fire"
+ ],
+ "aplicados": [
+  "Nfut"
+ ],
+ "borrados": 0,
+ "lecturas": 0
+}
+
+[revB] S2 edicion/edicion reglas LWW
+{
+ "local": "E mio",
+ "nube": "O del otro",
+ "cola": [],
+ "conflictos": [],
+ "droppedWrites": 0,
+ "pendingWrites": 0,
+ "lastError": null,
+ "sets": [
+  "doc@600:ok"
+ ],
+ "entregas": [
+  "modified/fire",
+  "modified/echo",
+  "modified/fire"
+ ],
+ "aplicados": [
+  "Nfut"
+ ],
+ "borrados": 0,
+ "lecturas": 0
+}
+
+[revB] S2 edicion/lapida
+{
+ "local": "E mio",
+ "nube": "LAPIDA(Nfut)",
+ "cola": [],
+ "conflictos": [],
+ "droppedWrites": 0,
+ "pendingWrites": 0,
+ "lastError": null,
+ "sets": [
+  "doc@600:ok"
+ ],
+ "entregas": [
+  "modified/fire",
+  "modified/echo",
+  "modified/fire"
+ ],
+ "aplicados": [
+  "Nfut"
+ ],
+ "borrados": 0,
+ "lecturas": 0
+}
+
+[revB] S2 control
+{
+ "local": "E mio",
+ "nube": "O del otro",
+ "cola": [],
+ "conflictos": [
+  "doc: mio=E mio suyo=O del otro"
+ ],
+ "droppedWrites": 0,
+ "pendingWrites": 0,
+ "lastError": null,
+ "sets": [
+  "doc@0:ok"
+ ],
+ "entregas": [
+  "modified/fire",
+  "modified/echo",
+  "modified/fire"
+ ],
+ "aplicados": [
+  "Nfut"
+ ],
+ "borrados": 0,
+ "lecturas": 0
+}
+
+[revB] S2 inverso el sello nuevo: los dos X + 1
+{
+ "local": "E mio",
+ "nube": "E mio",
+ "cola": [],
+ "conflictos": [],
+ "droppedWrites": 0,
+ "pendingWrites": 0,
+ "lastError": null,
+ "sets": [
+  "doc@600:ok"
+ ],
+ "entregas": [
+  "modified/fire",
+  "modified/fire",
+  "modified/echo"
+ ],
+ "aplicados": [
+  "Nfut"
+ ],
+ "borrados": 0,
+ "lecturas": 0
+}
+
+[revB] S2 inverso CONTROL, el sello de la base: cada uno su Date.now()
+{
+ "local": "E mio",
+ "nube": "E mio",
+ "cola": [],
+ "conflictos": [
+  "doc: mio=E mio suyo=O del otro"
+ ],
+ "droppedWrites": 0,
+ "pendingWrites": 0,
+ "lastError": null,
+ "sets": [
+  "doc@0:ok"
+ ],
+ "entregas": [
+  "modified/fire",
+  "modified/fire",
+  "modified/echo"
+ ],
+ "aplicados": [
+  "Nfut"
+ ],
+ "borrados": 0,
+ "lecturas": 0
+}
+
+[revB] S3
+[
+ {
+  "n": "tras volver la red",
+  "fresca": null,
+  "cola": [
+   "d1:1",
+   "d2:0",
+   "d3:0",
+   "fresca:0"
+  ],
+  "sets": 1,
+  "lecturas": [
+   0,
+   0,
+   0
+  ],
+  "lastError": "[firestore/permissio"
+ },
+ {
+  "n": "tic 1 (+60 s)",
+  "fresca": "F",
+  "cola": [
+   "d2:1",
+   "d3:1"
+  ],
+  "sets": 4,
+  "lecturas": [
+   1,
+   0,
+   0
+  ],
+  "lastError": null
+ }
+]
+
+[revB] S4
+[
+ {
+  "n": "tras volver la red",
+  "fresca": null,
+  "cola": [
+   "d1:1",
+   "d2:0",
+   "d3:0",
+   "fresca:0"
+  ],
+  "sets": {
+   "ok": 3,
+   "vieja": 1,
+   "otra": 0
+  },
+  "dropped": 0,
+  "local": [
+   "viejo",
+   "viejo",
+   "viejo"
+  ]
+ },
+ {
+  "n": "tic 1 (+60 s)",
+  "fresca": null,
+  "cola": [
+   "d1:2",
+   "d2:1",
+   "d3:0",
+   "fresca:0"
+  ],
+  "sets": {
+   "ok": 3,
+   "vieja": 3,
+   "otra": 0
+  },
+  "dropped": 0,
+  "local": [
+   "viejo",
+   "viejo",
+   "viejo"
+  ]
+ },
+ {
+  "n": "tic 2 (+60 s)",
+  "fresca": null,
+  "cola": [
+   "d1:3",
+   "d2:1",
+   "d3:0",
+   "fresca:0"
+  ],
+  "sets": {
+   "ok": 3,
+   "vieja": 4,
+   "otra": 0
+  },
+  "dropped": 0,
+  "local": [
+   "viejo",
+   "viejo",
+   "viejo"
+  ]
+ },
+ {
+  "n": "tic 3 (+60 s)",
+  "fresca": null,
+  "cola": [
+   "d1:3",
+   "d2:2",
+   "d3:1",
+   "fresca:0"
+  ],
+  "sets": {
+   "ok": 3,
+   "vieja": 6,
+   "otra": 0
+  },
+  "dropped": 0,
+  "local": [
+   "viejo",
+   "viejo",
+   "viejo"
+  ]
+ },
+ {
+  "n": "tic 4 (+60 s)",
+  "fresca": null,
+  "cola": [
+   "d1:4",
+   "d2:2",
+   "d3:1",
+   "fresca:0"
+  ],
+  "sets": {
+   "ok": 3,
+   "vieja": 7,
+   "otra": 0
+  },
+  "dropped": 0,
+  "local": [
+   "viejo",
+   "viejo",
+   "viejo"
+  ]
+ },
+ {
+  "n": "tic 5 (+60 s)",
+  "fresca": null,
+  "cola": [
+   "d1:4",
+   "d2:3",
+   "d3:1",
+   "fresca:0"
+  ],
+  "sets": {
+   "ok": 3,
+   "vieja": 8,
+   "otra": 0
+  },
+  "dropped": 0,
+  "local": [
+   "viejo",
+   "viejo",
+   "viejo"
+  ]
+ },
+ {
+  "n": "tic 6 (+60 s)",
+  "fresca": "F",
+  "cola": [
+   "d1:4",
+   "d2:3",
+   "d3:2"
+  ],
+  "sets": {
+   "ok": 4,
+   "vieja": 9,
+   "otra": 0
+  },
+  "dropped": 0,
+  "local": [
+   "viejo",
+   "viejo",
+   "viejo"
+  ]
+ },
+ {
+  "n": "tic 71 (+60 s)",
+  "fresca": "F",
+  "cola": [],
+  "sets": {
+   "ok": 4,
+   "vieja": 24,
+   "otra": 0
+  },
+  "dropped": 3,
+  "local": [
+   "W1 mio",
+   "W1 mio",
+   "W1 mio"
+  ]
+ }
+]
+
+[revB] S5 N fuera de la ventana
+{
+ "conElTakeBackEsperando": {
+  "local": "W",
+  "nube": "N",
+  "cola": [
+   {
+    "id": "doc",
+    "de": "yo",
+    "v": "W",
+    "t": 60,
+    "attempts": 1,
+    "espera": true
+   },
+   {
+    "id": "otro-doc",
+    "de": "yo",
+    "v": "Z",
+    "t": 61,
+    "attempts": 0,
+    "espera": false
+   }
+  ],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "pendingWrites": 2,
+  "lastError": "[firestore/permission-denied] ",
+  "sets": [
+   "doc@60:negada-vieja"
+  ],
+  "entregas": [
+   "added/echo",
+   "modified/revert"
+  ],
+  "aplicados": [],
+  "borrados": 0,
+  "lecturas": 0
+ },
+ "trasAbrir": {
+  "local": "N",
+  "nube": "N",
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "pendingWrites": 0,
+  "lastError": null,
+  "sets": [
+   "doc@60:negada-vieja",
+   "otro-doc@61:ok"
+  ],
+  "entregas": [
+   "added/echo",
+   "modified/revert"
+  ],
+  "aplicados": [
+   "N"
+  ],
+  "borrados": 0,
+  "lecturas": 0
+ },
+ "otroDocTrasAbrir": "Z",
+ "trasUnReintento": {
+  "local": "N",
+  "nube": "N",
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "pendingWrites": 0,
+  "lastError": null,
+  "sets": [
+   "doc@60:negada-vieja",
+   "otro-doc@61:ok"
+  ],
+  "entregas": [
+   "added/echo",
+   "modified/revert"
+  ],
+  "aplicados": [
+   "N"
+  ],
+  "borrados": 0,
+  "lecturas": 0
+ }
+}
+
+[revB] S5 N dentro de la ventana
+{
+ "conElTakeBackEsperando": {
+  "local": "W",
+  "nube": "N",
+  "cola": [
+   {
+    "id": "doc",
+    "de": "yo",
+    "v": "W",
+    "t": 60,
+    "attempts": 1,
+    "espera": true
+   },
+   {
+    "id": "otro-doc",
+    "de": "yo",
+    "v": "Z",
+    "t": 61,
+    "attempts": 0,
+    "espera": false
+   }
+  ],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "pendingWrites": 2,
+  "lastError": "[firestore/permission-denied] ",
+  "sets": [
+   "doc@60:negada-vieja"
+  ],
+  "entregas": [
+   "added/echo",
+   "modified/revert"
+  ],
+  "aplicados": [],
+  "borrados": 0,
+  "lecturas": 0
+ },
+ "trasAbrir": {
+  "local": "W",
+  "nube": "N",
+  "cola": [],
+  "conflictos": [
+   "doc: mio=W suyo=N"
+  ],
+  "droppedWrites": 0,
+  "pendingWrites": 0,
+  "lastError": null,
+  "sets": [
+   "doc@60:negada-vieja",
+   "otro-doc@61:ok"
+  ],
+  "entregas": [
+   "added/echo",
+   "modified/revert"
+  ],
+  "aplicados": [],
+  "borrados": 0,
+  "lecturas": 0
+ },
+ "otroDocTrasAbrir": "Z",
+ "trasUnReintento": {
+  "local": "W",
+  "nube": "N",
+  "cola": [],
+  "conflictos": [
+   "doc: mio=W suyo=N"
+  ],
+  "droppedWrites": 0,
+  "pendingWrites": 0,
+  "lastError": null,
+  "sets": [
+   "doc@60:negada-vieja",
+   "otro-doc@61:ok"
+  ],
+  "entregas": [
+   "added/echo",
+   "modified/revert"
+  ],
+  "aplicados": [],
+  "borrados": 0,
+  "lecturas": 0
+ }
+}
+
+[revB] S6 N dentro de la ventana
+{
+ "trasElRechazo": {
+  "local": "W",
+  "nube": "C0",
+  "cola": [
+   {
+    "id": "doc",
+    "de": "yo",
+    "v": "W",
+    "t": 60,
+    "attempts": 1,
+    "espera": true
+   }
+  ],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "pendingWrites": 1,
+  "lastError": null,
+  "sets": [
+   "doc@60:negada-otra"
+  ],
+  "entregas": [
+   "added/attach",
+   "modified/echo",
+   "modified/revert"
+  ],
+  "aplicados": [],
+  "borrados": 0,
+  "lecturas": 0
+ },
+ "trasN": {
+  "local": "W",
+  "nube": "N",
+  "cola": [],
+  "conflictos": [
+   "doc: mio=W suyo=N"
+  ],
+  "droppedWrites": 0,
+  "pendingWrites": 0,
+  "lastError": null,
+  "sets": [
+   "doc@60:negada-otra"
+  ],
+  "entregas": [
+   "added/attach",
+   "modified/echo",
+   "modified/revert",
+   "modified/fire"
+  ],
+  "aplicados": [],
+  "borrados": 0,
+  "lecturas": 0
+ },
+ "final": {
+  "local": "W",
+  "nube": "N",
+  "cola": [],
+  "conflictos": [
+   "doc: mio=W suyo=N"
+  ],
+  "droppedWrites": 0,
+  "pendingWrites": 0,
+  "lastError": null,
+  "sets": [
+   "doc@60:negada-otra"
+  ],
+  "entregas": [
+   "added/attach",
+   "modified/echo",
+   "modified/revert",
+   "modified/fire"
+  ],
+  "aplicados": [],
+  "borrados": 0,
+  "lecturas": 0
+ }
+}
+
+[revB] S6 N fuera de la ventana
+{
+ "trasElRechazo": {
+  "local": "W",
+  "nube": "C0",
+  "cola": [
+   {
+    "id": "doc",
+    "de": "yo",
+    "v": "W",
+    "t": 60,
+    "attempts": 1,
+    "espera": true
+   }
+  ],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "pendingWrites": 1,
+  "lastError": null,
+  "sets": [
+   "doc@60:negada-otra"
+  ],
+  "entregas": [
+   "added/attach",
+   "modified/echo",
+   "modified/revert"
+  ],
+  "aplicados": [],
+  "borrados": 0,
+  "lecturas": 0
+ },
+ "trasN": {
+  "local": "N",
+  "nube": "N",
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "pendingWrites": 0,
+  "lastError": null,
+  "sets": [
+   "doc@60:negada-otra"
+  ],
+  "entregas": [
+   "added/attach",
+   "modified/echo",
+   "modified/revert",
+   "modified/fire"
+  ],
+  "aplicados": [
+   "N"
+  ],
+  "borrados": 0,
+  "lecturas": 0
+ },
+ "final": {
+  "local": "N",
+  "nube": "N",
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "pendingWrites": 0,
+  "lastError": null,
+  "sets": [
+   "doc@60:negada-otra"
+  ],
+  "entregas": [
+   "added/attach",
+   "modified/echo",
+   "modified/revert",
+   "modified/fire"
+  ],
+  "aplicados": [
+   "N"
+  ],
+  "borrados": 0,
+  "lecturas": 0
+ }
+}
+
+[revB] S7
+{
+ "leyendo": {
+  "cola": [
+   {
+    "id": "doc",
+    "de": "yo",
+    "v": "W",
+    "t": -1200,
+    "attempts": 1,
+    "espera": true
+   }
+  ],
+  "lecturas": 1
+ },
+ "trasStart": {
+  "local": "W",
+  "cola": [
+   {
+    "id": "doc",
+    "de": "yo",
+    "v": "W",
+    "t": -1200,
+    "attempts": 1,
+    "espera": true
+   }
+  ],
+  "sets": [
+   "doc@-1200:negada-vieja"
+  ]
+ },
+ "trasVolverLaLectura": {
+  "local": "W",
+  "cola": [
+   {
+    "id": "doc",
+    "de": "yo",
+    "v": "W",
+    "t": -1200,
+    "attempts": 1,
+    "espera": true
+   }
+  ],
+  "aplicados": [],
+  "sets": [
+   "doc@-1200:negada-vieja"
+  ]
+ },
+ "pasos": [
+  {
+   "i": 1,
+   "local": "W",
+   "cola": [
+    {
+     "id": "doc",
+     "de": "yo",
+     "v": "W",
+     "t": -1200,
+     "attempts": 2,
+     "espera": true
+    }
+   ],
+   "sets": [
+    "doc@-1200:negada-vieja",
+    "doc@-1200:negada-vieja"
+   ],
+   "lecturas": 1,
+   "dropped": 0
+  },
+  {
+   "i": 2,
+   "local": "N",
+   "cola": [],
+   "sets": [
+    "doc@-1200:negada-vieja",
+    "doc@-1200:negada-vieja"
+   ],
+   "lecturas": 2,
+   "dropped": 0
+  },
+  {
+   "i": 3,
+   "local": "N",
+   "cola": [],
+   "sets": [
+    "doc@-1200:negada-vieja",
+    "doc@-1200:negada-vieja"
+   ],
+   "lecturas": 2,
+   "dropped": 0
+  },
+  {
+   "i": 4,
+   "local": "N",
+   "cola": [],
+   "sets": [
+    "doc@-1200:negada-vieja",
+    "doc@-1200:negada-vieja"
+   ],
+   "lecturas": 2,
+   "dropped": 0
+  }
+ ]
+}
+
+[revB] S8
+{
+ "aMedioAplicar": {
+  "cola": [
+   {
+    "id": "doc",
+    "de": "yo",
+    "v": "W",
+    "t": 60,
+    "attempts": 1,
+    "espera": true
+   },
+   {
+    "id": "otro-doc",
+    "de": "yo",
+    "v": "Z",
+    "t": 61,
+    "attempts": 0,
+    "espera": false
+   }
+  ],
+  "lastError": "[firestore/permission-denied] ",
+  "sets": [
+   "doc@60:negada-vieja"
+  ]
+ },
+ "trasAplicar": {
+  "local": "N",
+  "cola": [
+   {
+    "id": "otro-doc",
+    "de": "yo",
+    "v": "Z",
+    "t": 61,
+    "attempts": 0,
+    "espera": false
+   }
+  ],
+  "lastError": null,
+  "sets": [
+   "doc@60:negada-vieja"
+  ],
+  "otroDoc": null
+ }
+}
+
+[revB] S9 el llamador lee la fila despues del turno (clearHighlight): lastKnown = la copia nueva
+{
+ "local": null,
+ "nube": "LAPIDA(Nfut)",
+ "relojNube": 1,
+ "cola": [],
+ "sets": [
+  "doc@900:ok"
+ ],
+ "dropped": 0
+}
+
+[revB] S9 el llamador tomo la foto antes del intend (favoritos, notas): lastKnown = la copia vieja
+{
+ "local": null,
+ "nube": "Nfut",
+ "relojNube": 0,
+ "cola": [
+  {
+   "id": "doc",
+   "de": "yo",
+   "v": "LAPIDA(C0)",
+   "t": 300,
+   "attempts": 3,
+   "espera": true,
+   "over": 900
+  }
+ ],
+ "sets": [
+  "doc@300:negada-vieja",
+  "doc@300:negada-vieja",
+  "doc@300:negada-vieja"
+ ],
+ "dropped": 0
+}
+PASS __tests__/alsoInReaderPanel.test.tsx
+PASS __tests__/backupPersonalWritingRoundTrip.test.ts
+PASS __tests__/databaseMigrations.test.ts
+PASS __tests__/badgeRarityChipContrast.test.tsx
+PASS __tests__/s233-r9-946-sello-reloj-no-sano.test.ts
+PASS __tests__/backupServiceImport.test.ts
+PASS __tests__/backupAudioPreferencesRoundTrip.test.ts
+PASS __tests__/s212-r9-869-sdk-vacio.test.ts
+PASS __tests__/backupPrepBanksRoundTrip.test.ts
+PASS __tests__/backupPrayerRoundTrip.test.ts
+PASS __tests__/sermonNotes.test.ts
+PASS __tests__/s211-r9-853-854-diferida.test.ts
+PASS __tests__/useReducedMotion.test.ts
+PASS __tests__/s226-license-cuts.test.ts
+PASS __tests__/audioSleepTimerEndOfChapter.test.tsx
+PASS __tests__/backupDegradedSections.test.ts
+PASS __tests__/verseOfDayCardA11yNesting.test.tsx
+PASS __tests__/s207-r9-810-copia-editada.test.ts
+PASS __tests__/onboardingBackHandler.test.tsx
+PASS __tests__/d28VocesDelReproductorTapan.test.tsx
+PASS __tests__/s225-r9-554-manifiesto.test.ts
+PASS __tests__/strongsOccurrencesByBookDb.test.ts
+PASS __tests__/s233-d11-dos-motores.test.ts
+PASS __tests__/backupLocalKeysStudyKids.test.tsx
+PASS __tests__/contextualHintBanner.test.tsx
+PASS __tests__/wordStudy.test.ts
+PASS __tests__/audioChapterAdvanceVersionResync.test.tsx
+PASS __tests__/TogetherContext.test.tsx
+PASS __tests__/s212-r9-863-864-lote-diferido.test.ts
+PASS __tests__/prophecyShareModalWebFallback.test.tsx
+PASS __tests__/prepOriginalWords.test.ts
+PASS __tests__/s234-r9-949-pisos.test.ts
+PASS __tests__/s207-r9-205-intencion-motor.test.ts
+PASS __tests__/backupCustomPlansTogetherRoundTrip.test.tsx
+PASS __tests__/backupSermonNotesDraftRoundTrip.test.ts
+PASS __tests__/syncPayloads.test.ts
+PASS __tests__/s212-r9-865-rescate-otra-cuenta.test.ts
+PASS __tests__/morphologyDecoder.test.ts
+PASS __tests__/bibleDataWebRedLetter.test.ts
+PASS __tests__/backupStudyMarksRoundTrip.test.ts
+PASS __tests__/countUpTextLocale.test.tsx
+PASS __tests__/verseOfDayHistory.test.tsx
+PASS __tests__/backupRestoreSignal.test.ts
+PASS __tests__/backupServiceExport.test.ts
+PASS __tests__/originals.test.ts
+PASS __tests__/togetherBundle.test.ts
+PASS __tests__/s193-r9-665-mesa-reclamo.test.ts
+PASS __tests__/canonicalBookName.test.ts
+PASS __tests__/prepStoreWriteFailure.test.ts
+PASS src/constants/__tests__/reading-plans.test.ts
+PASS __tests__/s213-r9-877-rescate-sin-marca.test.ts
+PASS __tests__/sha256.test.ts
+PASS __tests__/backupAudioShareRoundTrip.test.ts
+PASS __tests__/userStatsPanelLocale.test.tsx
+PASS __tests__/s212-r9-866-orden-idas.test.ts
+PASS __tests__/scripturePrayers.test.ts
+PASS __tests__/s197-r9-595-applyFallaSiempre.test.ts
+PASS __tests__/listeningStats.test.ts
+PASS __tests__/notificationEnableScheduleFailsR9779.test.ts
+PASS __tests__/fontAssets.test.ts
+PASS __tests__/s213-r9-879-borrado-espera.test.ts
+PASS __tests__/s237e-toast-inset.test.tsx
+PASS __tests__/s216-r9-912-borrado-con-copia-vieja.test.ts
+PASS __tests__/backupExportCacheCleanup.test.ts
+PASS __tests__/goalStoreCelebratedPrune.test.ts
+PASS __tests__/s227-android-licenses-published.test.ts
+PASS src/lib/database/__tests__/originals-download-service.test.ts
+PASS __tests__/s213-r9-880-escritura-diferida-sella.test.ts
+PASS __tests__/homeAlsoVersionsRestoreSignal.test.ts
+PASS __tests__/s214-r9-880-rebase-sesion.test.ts
+PASS __tests__/exportPrepPdfWeb.test.ts
+PASS __tests__/s234-verif-r9-949-espera.test.ts
+PASS __tests__/reviewEventsCloudCleanup.test.ts
+PASS __tests__/retiredBookmarksMigration.test.ts
+PASS __tests__/prepSeries.test.ts
+PASS __tests__/nextMilestoneCard.test.tsx
+PASS __tests__/s213-r9-883-marca-sesion-nueva.test.ts
+PASS __tests__/languageRestoreSignal.test.tsx
+PASS __tests__/history.test.ts
+PASS __tests__/parseReference.test.ts
+PASS __tests__/s154a3-highlightsApply.test.ts
+PASS __tests__/s215-r9-896-copia-antes-de-encolar.test.ts
+PASS __tests__/karaokeText.test.tsx
+PASS __tests__/highlightMatches.test.ts
+PASS __tests__/constellationZoom.test.ts
+PASS __tests__/featureGuides.test.ts
+PASS __tests__/kidsQuiz.test.ts
+PASS __tests__/kidsSceneArt.test.ts
+PASS __tests__/s216-r9-908-retiro-devuelve-el-sello.test.ts
+PASS __tests__/feelings.test.ts
+PASS __tests__/s154a2-resolveConflictApplyFails.test.ts
+PASS __tests__/usePressScale.test.ts
+PASS __tests__/prepLegacyLastAccountR9763.test.ts
+PASS __tests__/srs.test.ts
+PASS __tests__/memoryStatsSync.test.ts
+PASS __tests__/s237e-toast-inset-mock.test.tsx
+PASS __tests__/reviewEvents.test.ts
+PASS __tests__/comparisonCard.test.ts
+PASS __tests__/playbackPosition.test.ts
+PASS __tests__/quizRound.test.ts
+PASS __tests__/christConnections.test.ts
+PASS __tests__/i18nParity.test.ts
+PASS __tests__/s238-verif-r9-957-ownstamps.test.ts
+PASS __tests__/s216-r9-911-escritura-directa-vieja.test.ts
+PASS __tests__/s215-r9-895-segundo-intend-sesion.test.ts
+PASS __tests__/quizStatsStore.test.ts
+PASS __tests__/themes.test.ts
+PASS __tests__/giftCodeRedeemEndpoint.test.ts
+PASS __tests__/prophecyMap.test.ts
+PASS __tests__/s158-r9-126-bulk-espera.test.ts
+PASS __tests__/prepRelevance.test.ts
+PASS __tests__/planReflow.test.ts
+PASS __tests__/markdownTextInputWorkletIntegration.test.tsx
+PASS __tests__/kidsStories.test.ts
+PASS __tests__/useShareImageWebFallback.test.ts
+PASS __tests__/achievementSyncBackfill.test.ts
+PASS __tests__/readerThemesContrast.test.ts
+PASS __tests__/s214-r9-880-rebase-rescate.test.ts
+PASS __tests__/versionComparisonScreenA11y.test.ts
+PASS __tests__/narrationVoice.test.ts
+PASS __tests__/contextualHints.test.ts
+PASS __tests__/prepTable.test.ts
+PASS __tests__/faithTestimony.test.ts
+PASS __tests__/bookFilter.test.ts
+PASS __tests__/achievementServiceRestoreBackup.test.ts
+PASS __tests__/s214-r9-894-drop-otra-cuenta.test.ts
+PASS __tests__/reviewEventsSyncAdapter.test.ts
+PASS __tests__/s154a1-applyFails.test.ts
+PASS __tests__/redLetterPackParity.test.ts
+PASS __tests__/prepTiming.test.ts
+PASS __tests__/crossRefSources.test.ts
+PASS __tests__/immersiveTheme.test.ts
+PASS __tests__/alsoInVersions.test.ts
+PASS __tests__/constellation.test.ts
+PASS __tests__/homeGreeting.test.ts
+PASS __tests__/giftCodeService.test.ts
+PASS __tests__/syncTimeUtils.test.ts
+PASS __tests__/customPlansRescueKeysKeepTombstoneOff.test.tsx
+PASS __tests__/theology.test.ts
+PASS __tests__/shareOrDownloadImage.test.ts
+PASS __tests__/shareFaithObjections.test.ts
+PASS __tests__/s217-r9-913-galeria-en-su-turno-hueco.test.ts
+PASS __tests__/s213-r9-886-v1-espera-su-login.test.ts
+PASS __tests__/s156a2-r9-126-cola.test.ts
+PASS __tests__/constancyRings.test.ts
+PASS __tests__/journeyMaps.test.ts
+PASS __tests__/prepPdf.test.ts
+PASS __tests__/NoteMarkdownText.test.tsx
+PASS __tests__/goals.test.ts
+PASS __tests__/noteFilter.test.ts
+PASS __tests__/customPlans.test.ts
+PASS __tests__/chapterNavigation.test.ts
+PASS __tests__/buildOriginalsPackParseStep.test.js
+PASS __tests__/playlistQueueOptions.test.ts
+PASS __tests__/prepTopicSuggest.test.ts
+PASS __tests__/packCatalog.test.ts
+PASS __tests__/notesSyncAdapterGetLocal.test.ts
+PASS __tests__/dailyVerseHistory.test.ts
+PASS __tests__/kidsCitasLiteralesS195.test.ts
+PASS __tests__/typefaces.test.ts
+PASS __tests__/studyStoresReadFailureKeepsData.test.ts
+PASS __tests__/s234-sello-tras-intend-lww.test.ts
+PASS __tests__/s211-r9-855-mutaciones.test.ts
+PASS __tests__/prepSelfReview.test.ts
+
+[revB] antes, reglas de hoy
+{
+ "selloAntesMs": 1,
+ "selloDespuesMs": 600001,
+ "FUTms": 600000,
+ "tras": {
+  "local": "otra vez",
+  "nube": "otra vez",
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "pendingWrites": 0,
+  "lastError": null,
+  "sets": [
+   "doc@0:ok"
+  ],
+  "entregas": [
+   "modified/fire",
+   "modified/echo"
+  ],
+  "aplicados": [],
+  "borrados": 0,
+  "lecturas": 0
+ },
+ "final": {
+  "local": "otra vez",
+  "nube": "otra vez",
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "pendingWrites": 0,
+  "lastError": null,
+  "sets": [
+   "doc@0:ok"
+  ],
+  "entregas": [
+   "modified/fire",
+   "modified/echo"
+  ],
+  "aplicados": [],
+  "borrados": 0,
+  "lecturas": 0
+ }
+}
+
+[revB] antes, reglas LWW
+{
+ "selloAntesMs": 0,
+ "selloDespuesMs": 600001,
+ "FUTms": 600000,
+ "tras": {
+  "local": null,
+  "nube": "LAPIDA(C0)",
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "pendingWrites": 0,
+  "lastError": null,
+  "sets": [
+   "doc@0:negada-vieja"
+  ],
+  "entregas": [
+   "modified/fire",
+   "modified/echo",
+   "modified/revert"
+  ],
+  "aplicados": [],
+  "borrados": 1,
+  "lecturas": 0
+ },
+ "final": {
+  "local": null,
+  "nube": "LAPIDA(C0)",
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "pendingWrites": 0,
+  "lastError": null,
+  "sets": [
+   "doc@0:negada-vieja"
+  ],
+  "entregas": [
+   "modified/fire",
+   "modified/echo",
+   "modified/revert"
+  ],
+  "aplicados": [],
+  "borrados": 1,
+  "lecturas": 0
+ }
+}
+
+[revB] despues, reglas de hoy
+{
+ "tras": {
+  "local": "otra vez",
+  "nube": "otra vez",
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "pendingWrites": 0,
+  "lastError": null,
+  "sets": [
+   "doc@600:ok"
+  ],
+  "entregas": [
+   "modified/fire",
+   "modified/echo"
+  ],
+  "aplicados": [],
+  "borrados": 0,
+  "lecturas": 0
+ },
+ "final": {
+  "local": "otra vez",
+  "nube": "otra vez",
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "pendingWrites": 0,
+  "lastError": null,
+  "sets": [
+   "doc@600:ok"
+  ],
+  "entregas": [
+   "modified/fire",
+   "modified/echo"
+  ],
+  "aplicados": [],
+  "borrados": 0,
+  "lecturas": 0
+ }
+}
+
+[revB] despues, reglas LWW
+{
+ "tras": {
+  "local": "otra vez",
+  "nube": "otra vez",
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "pendingWrites": 0,
+  "lastError": null,
+  "sets": [
+   "doc@600:ok"
+  ],
+  "entregas": [
+   "modified/fire",
+   "modified/echo"
+  ],
+  "aplicados": [],
+  "borrados": 0,
+  "lecturas": 0
+ },
+ "final": {
+  "local": "otra vez",
+  "nube": "otra vez",
+  "cola": [],
+  "conflictos": [],
+  "droppedWrites": 0,
+  "pendingWrites": 0,
+  "lastError": null,
+  "sets": [
+   "doc@600:ok"
+  ],
+  "entregas": [
+   "modified/fire",
+   "modified/echo"
+  ],
+  "aplicados": [],
+  "borrados": 0,
+  "lecturas": 0
+ }
+}
+PASS __tests__/prayer.test.ts
+PASS __tests__/studyConnections.test.ts
+PASS __tests__/scrubMath.test.ts
+PASS __tests__/s238-r9-958-borrado-sin-lectura-intents.test.ts
+PASS __tests__/s205-r9-807-whyBody-en.test.ts
+PASS __tests__/prepNotesStrictRead.test.ts
+PASS __tests__/justifyClipRegressionGuard.test.ts
+PASS __tests__/devotionReminderCopy.test.ts
+PASS __tests__/touchTarget.test.ts
+PASS __tests__/resumeCard.test.ts
+PASS __tests__/s234-verif-borrado-intend.test.ts
+PASS __tests__/prepMarkdown.test.ts
+PASS __tests__/journeyRecap.test.ts
+PASS __tests__/highContrastTheme.test.ts
+PASS __tests__/immersiveAudio.test.ts
+PASS __tests__/giftCodeRedeemClientContract.test.ts
+PASS __tests__/contrast.test.ts
+PASS __tests__/conflictAnalytics.test.ts
+PASS __tests__/syncBookCompletion.test.ts
+PASS __tests__/secondaryVersion.test.ts
+PASS __tests__/sabiasQueReminderSchedule.test.ts
+PASS __tests__/planPace.test.ts
+PASS __tests__/miniPlayerGestures.test.ts
+PASS __tests__/readerThemes.test.ts
+PASS __tests__/highlightServiceTriState.test.ts
+PASS __tests__/deleteAccountCopy.test.ts
+PASS src/lib/database/__tests__/version-download-service.test.ts
+PASS __tests__/prayerStore.test.ts
+PASS __tests__/lectio.test.ts
+PASS __tests__/stylePresets.test.ts
+PASS __tests__/sermonNotesStore.test.ts
+PASS __tests__/sanitizeFtsQuery.test.ts
+PASS __tests__/prepHistory.test.ts
+PASS __tests__/feelingsLog.test.ts
+PASS __tests__/versionList.test.ts
+PASS __tests__/dailyVerses.test.ts
+PASS __tests__/useContentBottomInset.test.ts
+PASS __tests__/s212-r9-872-turno-rechazo.test.tsx
+PASS __tests__/propheticQuiz.test.ts
+PASS __tests__/recall.test.ts
+PASS __tests__/progressKeys.test.ts
+PASS __tests__/prepIllustrations.test.ts
+PASS __tests__/highlightGallery.test.ts
+PASS __tests__/imageTemplates.test.ts
+PASS __tests__/dailyIndexDst.test.ts
+PASS __tests__/streak.test.ts
+PASS __tests__/usfmRedLetter.test.ts
+PASS __tests__/shareFaithMethods.test.ts
+PASS __tests__/s215-r9-895-segundo-intend-rescate.test.ts
+PASS __tests__/premiumStore.test.ts
+PASS __tests__/pendingLink.test.ts
+PASS __tests__/kidsProgress.test.ts
+PASS __tests__/firestoreRules.test.ts
+PASS __tests__/exportPrepPdf.test.ts
+PASS __tests__/versePlaylist.test.ts
+PASS __tests__/timeline.test.ts
+PASS __tests__/themeHeaderContrast.test.ts
+PASS __tests__/syncedFieldCapsRules.test.ts
+PASS __tests__/shareService.test.ts
+PASS __tests__/s213-r9-873-withstalltimeout-sincrono.test.ts
+PASS __tests__/logger.test.ts
+PASS __tests__/fontScale.test.ts
+PASS __tests__/easePrior.test.ts
+PASS __tests__/readingGoal.test.ts
+PASS __tests__/s236-lectio-toast-lineas.test.ts
+PASS __tests__/readerDualPrefsRestoreSignal.test.ts
+PASS __tests__/prayerReminderCopy.test.ts
+PASS __tests__/ownPhotoPicker.test.ts
+PASS __tests__/oceanLightPrimaryContrast.test.tsx
+PASS __tests__/memoryStats.test.ts
+PASS __tests__/keepAwake.test.ts
+PASS __tests__/wordStudySnippet.test.ts
+PASS __tests__/widgetPreviewLanguage.test.ts
+PASS __tests__/journeyMap.test.ts
+PASS __tests__/installedVersions.test.ts
+PASS __tests__/heatmapSummary.test.ts
+PASS __tests__/exploreCategoriesContrast.test.ts
+PASS __tests__/audioBookmarks.test.ts
+PASS __tests__/wordStudyBookOccurrences.test.ts
+PASS __tests__/spainVoicePromptStore.test.ts
+PASS __tests__/reminderTapRouting.test.tsx
+PASS __tests__/referenceChain.test.ts
+PASS __tests__/prepThemeKeywords.test.ts
+PASS __tests__/noteMarkdownRanges.test.ts
+PASS __tests__/focusTrap.test.ts
+PASS __tests__/exploreRecency.test.ts
+PASS __tests__/collections.test.ts
+PASS __tests__/bookReadingLog.test.ts
+PASS __tests__/studyMarksRestoreSafety.test.ts
+PASS __tests__/springs.test.ts
+PASS __tests__/spotlight.test.ts
+PASS __tests__/s212-r9-861-guardas.test.ts
+PASS __tests__/readingInsights.test.ts
+PASS __tests__/readerFavoriteHeartA11y.test.ts
+PASS __tests__/playbackPositionStore.test.ts
+PASS __tests__/noteMarkdown.test.ts
+PASS __tests__/markdownFormatting.test.ts
+PASS __tests__/karaoke.test.ts
+PASS __tests__/devotionalDraft.test.ts
+PASS __tests__/customPlanBuild.test.ts
+PASS __tests__/syncAdapterPullAllLocalThrows.test.ts
+PASS __tests__/s229-native-version-from.test.ts
+PASS __tests__/prepNotes.test.ts
+PASS __tests__/periodRecap.test.ts
+PASS __tests__/audioBookmarkPin.test.ts
+PASS __tests__/assetlinksFingerprints.test.ts
+PASS __tests__/wordContrast.test.ts
+PASS __tests__/voiceGrouping.test.ts
+PASS __tests__/s214-r9-892-lugar-gastado.test.ts
+PASS __tests__/s212-r9-871-withtimeout-sincrono.test.ts
+PASS __tests__/kidsPlan.test.ts
+PASS __tests__/keepAwakeRoutes.test.ts
+PASS __tests__/insights.test.ts
+PASS __tests__/compactStylePresets.test.ts
+PASS __tests__/chapterSwipeGesture.test.ts
+PASS __tests__/acts.test.ts
+PASS __tests__/specialAchievements.test.ts
+PASS __tests__/chapterProgress.test.ts
+PASS __tests__/verseRepeat.test.ts
+PASS __tests__/chapterCompletionDedup.test.ts
+PASS __tests__/sermonNotesMarkdown.test.ts
+PASS __tests__/prayerLog.test.ts
+PASS __tests__/timelineCard.test.ts
+PASS __tests__/themeContrast.test.ts
+PASS __tests__/i18nPlurals.test.ts
+PASS __tests__/prepRange.test.ts
+PASS __tests__/coldStartRestore.test.ts
+PASS __tests__/bookCompletion.test.ts
+PASS __tests__/achievementProgress.test.ts
+PASS __tests__/verseReference.test.ts
+PASS __tests__/testamentFilter.test.ts
+PASS __tests__/noteQuotedVersesR9712.test.ts
+PASS __tests__/netinfo.test.ts
+PASS __tests__/nearbyAchievements.test.ts
+PASS __tests__/haptics.test.ts
+PASS __tests__/collectionCard.test.ts
+PASS __tests__/storageLockError.test.ts
+PASS __tests__/widgetFallbackVerseLiteralS202.test.ts
+PASS __tests__/readingStreakDateKey.test.ts
+PASS __tests__/rarityColors.test.ts
+PASS __tests__/passageReference.test.ts
+PASS __tests__/playbackSpeed.test.ts
+PASS __tests__/narration.test.ts
+PASS __tests__/countUp.test.ts
+PASS __tests__/sleepTimer.test.ts
+PASS __tests__/queueMeta.test.ts
+PASS __tests__/weeklyChallenge.test.ts
+PASS __tests__/verseTextSlack.test.ts
+PASS __tests__/formatReadingTime.test.ts
+PASS __tests__/packImport.test.ts
+PASS __tests__/reduceMotionRestoreSignal.test.tsx
+PASS __tests__/playingFavorite.test.ts
+PASS __tests__/shareTextures.test.ts
+PASS __tests__/noteCard.test.ts
+A worker process has failed to exit gracefully and has been force exited. This is likely caused by tests leaking due to improper teardown. Try running with --detectOpenHandles to find leaks. Active timers can also cause this, ensure that .unref() was called on them.
+
+Test Suites: 808 passed, 808 total
+Tests:       10121 passed, 10121 total
+Snapshots:   0 total
+Time:        157.192 s, estimated 226 s

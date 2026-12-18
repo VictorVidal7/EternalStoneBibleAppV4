@@ -1,0 +1,7 @@
+PASS __tests__/firestoreWrapContract.test.ts
+PASS __tests__/SyncEngine.test.ts (7.289 s)
+
+Test Suites: 2 passed, 2 total
+Tests:       489 passed, 489 total
+Snapshots:   0 total
+Time:        7.949 s
