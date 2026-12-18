@@ -3446,12 +3446,22 @@ export class SyncEngine {
       // process ended (a second tombstone with its clock, as before). An
       // edit stamped in the very millisecond of the announcement still ties
       // (the family of R9-937).
+      // R9-957 (S238) — and the ones the server took while the doc's
+      // conflict waited (`ownStamps`, read from disk by this attach before
+      // the intentions are settled, `loadUnsettled`): the ack of an edit of
+      // a doc in conflict goes there, not to `recentAcked` (`noteOwnAcked`),
+      // and the tombstone went under that edit, as before round 4. By the
+      // account the table belongs to (R9-226); a table that could not be
+      // read (R9-208) holds none, and the tombstone is as it was.
       const ownClock = Math.max(
         0,
         ...[
           ...(this.recentAcked.get(
             `${uid}\u0000${suppressKey(intent.collection, intent.id)}`,
           ) ?? []),
+          ...(this.ownStampsUid.get(intent.collection) === uid
+            ? (this.ownStamps.get(intent.collection)?.get(intent.id) ?? [])
+            : []),
           queued ? updatedAtOf(queued.data) : 0,
         ].filter(clock => clock > intent.at),
       );

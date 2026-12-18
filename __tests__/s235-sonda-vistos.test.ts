@@ -14,6 +14,13 @@
  * Cada fila fija la conducta de HOY y lleva su control (el mismo escenario
  * sin el conflicto).
  *
+ * S238 — V1 es `R9-957`, ARREGLADO: `ownClock` suma `ownStamps`. Las dos
+ * filas «con conflicto» se dieron vuelta a lo del CONTROL (la lapida en E + 1
+ * en los tres lados; vistas en rojo antes del arreglo) y tienen vecinos: la
+ * muerte de verdad (el disco de antes de `stop()`) y el HUECO de la tabla
+ * ilegible al arrancar (`R9-208`). Lo de abajo, «MEDIDO (S235)», es V1 como
+ * era.
+ *
  * MEDIDO (S235). V1 SE DA: con el conflicto, la lapida reconstruida sale con
  * la hora del anuncio (`at`), 2 s por debajo de mi edicion E acusada (sin el
  * conflicto, E + 1; con el proceso vivo, `queueDelete` tambien E + 1). Reglas
@@ -986,6 +993,7 @@ async function v1(
   conConflicto: boolean,
   lww: boolean,
   vivo = false,
+  vecino: 'ninguno' | 'muerteReal' | 'tablaIlegible' = 'ninguno',
 ) {
   mockRuleLww = lww;
   let ahora = Date.now();
@@ -1032,11 +1040,39 @@ async function v1(
       tel.engine.queueDelete('test', 'doc', copia('M mio', T - 20_000));
       await settle(30);
     }
+    // `muerteReal` (S238): el proceso muere de verdad; nada de lo que
+    // `stop()` escribe llega al disco (la foto es de antes de `stop()`).
+    const foto =
+      vecino === 'muerteReal'
+        ? await AsyncStorage.multiGet(await AsyncStorage.getAllKeys())
+        : null;
     tel.engine.stop();
     await settle();
+    if (foto) {
+      await AsyncStorage.clear();
+      await AsyncStorage.multiSet(
+        foto.filter((p): p is [string, string] => p[1] !== null),
+      );
+    }
     ahora += 1000;
   } finally {
     spy.mockRestore();
+  }
+  // `tablaIlegible` (S238, `R9-208`): el arranque no puede leer la tabla de
+  // `ownStamps` de la coleccion.
+  // (`getItem` ya es un mock: se le repone su implementacion, no
+  // `mockRestore`, que la dejaria sin ninguna para las filas siguientes.)
+  const getItem = AsyncStorage.getItem as jest.MockedFunction<
+    (k: string) => Promise<string | null>
+  >;
+  const leer = getItem.getMockImplementation();
+  if (vecino === 'tablaIlegible') {
+    if (!leer) throw new Error('el mock de AsyncStorage.getItem cambio');
+    getItem.mockImplementation(k =>
+      k === `@sync_own_test:${uid}`
+        ? Promise.reject(new Error('disco'))
+        : leer(k),
+    );
   }
   const disco = (await intencionesEnDisco()).map(i => ({
     deleted: i.deleted,
@@ -1046,6 +1082,7 @@ async function v1(
   const p2 = new SyncEngine();
   p2.register(tienda!.adapter);
   await p2.start(uid);
+  if (vecino === 'tablaIlegible' && leer) getItem.mockImplementation(leer);
   // Lo que el arranque ya leyo del disco cuando reconstruyo la lapida (la
   // tabla de `ownStamps` se lee en `loadUnsettled`, antes de
   // `resolveIntents`): el reloj de E esta ahi, y `ownClock` no lo mira.
@@ -1080,7 +1117,7 @@ async function v1(
   return {alAcusar, disco, ownStampsAlArrancar, cola, despues, otro};
 }
 
-describe('S235 V1 — R9-939: la lapida reconstruida no mira `ownStamps` (mi edicion acusada con el doc en conflicto)', () => {
+describe('S235 V1 — R9-957: la lapida reconstruida y `ownStamps` (mi edicion acusada con el doc en conflicto)', () => {
   it.each([
     ['con conflicto, reglas de hoy', true, false, false],
     ['con conflicto, reglas LWW', true, true, false],
@@ -1098,15 +1135,74 @@ describe('S235 V1 — R9-939: la lapida reconstruida no mira `ownStamps` (mi edi
     out(`V1 ${clave} ${titulo}`, r);
     expect(r).toEqual(JSON.parse(MEDIDO_V1[clave]));
   });
+
+  // R9-957 (S238) — `ownClock` suma `ownStamps`: las dos filas «con
+  // conflicto» de arriba pasaron a lo del CONTROL (la lapida en E + 1 en los
+  // tres lados). Sus vecinos:
+
+  // La muerte de verdad: nada de lo que `stop()` escribe llega al disco. La
+  // tabla de `ownStamps` ya estaba (va con la escritura de la cola que quita
+  // la entrada acusada), y la lista de conflictos tambien.
+  it.each([
+    ['reglas de hoy', false],
+    ['reglas LWW', true],
+  ] as const)(
+    'R9-957 (S238), la muerte de verdad (el disco de antes de `stop()`): la lapida sale en E + 1 — %s',
+    async (_n, lww) => {
+      const r = await v1(
+        `u-s238-r957-real-${lww}`,
+        true,
+        lww,
+        false,
+        'muerteReal',
+      );
+      out(`R9-957 muerte real ${lww}`, r);
+      expect(r).toEqual(JSON.parse(MEDIDO_V1[`true|${lww}|false`]));
+    },
+  );
+
+  // HUECO (`R9-208`), fijado como esta: la tabla no se pudo leer al
+  // arrancar; el mapa esta vacio cuando se reconstruye la lapida y sale como
+  // antes de `R9-957`, 2 s por debajo de mi edicion E. Ademas, sin la tabla,
+  // E entregada de nuevo cuenta como la copia del otro: mas nueva que la
+  // lapida, la saca de la cola antes de subir (ningun `set()`) y repone la
+  // fila. El borrado se deshace aqui SIN aviso; los tres lados quedan iguales
+  // (E). Pide a la vez todo lo de `R9-957` y una lectura fallida del disco.
+  it('HUECO R9-957 (S238), la tabla de `ownStamps` ilegible al arrancar: la lapida sale con la hora del anuncio, no sube y mi edicion vuelve, sin aviso (LWW)', async () => {
+    const r = await v1(
+      'u-s238-r957-ilegible',
+      true,
+      true,
+      false,
+      'tablaIlegible',
+    );
+    out('R9-957 tabla ilegible', r);
+    expect(r.ownStampsAlArrancar).toEqual([]);
+    expect(r.cola).toEqual([{v: 'LAPIDA(undefined)', t: '0s', menosE: -2000}]);
+    expect(r.despues).toEqual({
+      local: 'E mio',
+      nube: 'E mio',
+      relojNube: '2s',
+      cola: [],
+      conflictos: [],
+      droppedWrites: 0,
+      lastError: null,
+      sets: ['doc@-20s:ok', 'doc@2s:ok'],
+    });
+    expect(r.otro).toEqual({doc: 'E mio', conflictos: 0});
+  });
 });
 
-/** Lo MEDIDO por fila de V1 (S235), como JSON: `conConflicto|lww`. Relojes
- *  en segundos desde `T` (el anuncio del borrado); `menosE`, en ms. */
+/** Lo esperado por fila de V1, como JSON: `conConflicto|lww|vivo`. Relojes
+ *  en segundos desde `T` (el anuncio del borrado); `menosE`, en ms. Las
+ *  filas sin conflicto y la del proceso vivo, MEDIDAS en la 235; las dos con
+ *  conflicto, desde `R9-957` (S238), lo del CONTROL: `cola`, `despues` y
+ *  `otro` iguales a los de la fila sin conflicto. */
 const MEDIDO_V1: Record<string, string> = {
   'true|false|false':
-    '{"alAcusar":{"conflictosAntes":1,"nube":"E mio","relojNube":"2s","recentAcked":[],"ownStamps":["2s"]},"disco":[{"deleted":true,"at":"0s","deleteSeen":"-20s"}],"ownStampsAlArrancar":["2s"],"cola":[{"v":"LAPIDA(undefined)","t":"0s","menosE":-2000}],"despues":{"local":null,"nube":"LAPIDA(E mio)","relojNube":"0s","cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["doc@-20s:ok","doc@2s:ok","doc@0s:ok"]},"otro":{"doc":"E mio","conflictos":0}}',
+    '{"alAcusar":{"conflictosAntes":1,"nube":"E mio","relojNube":"2s","recentAcked":[],"ownStamps":["2s"]},"disco":[{"deleted":true,"at":"0s","deleteSeen":"-20s"}],"ownStampsAlArrancar":["2s"],"cola":[{"v":"LAPIDA(undefined)","t":"2s","menosE":1}],"despues":{"local":null,"nube":"LAPIDA(E mio)","relojNube":"2s","cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["doc@-20s:ok","doc@2s:ok","doc@2s:ok"]},"otro":{"doc":null,"conflictos":0}}',
   'true|true|false':
-    '{"alAcusar":{"conflictosAntes":1,"nube":"E mio","relojNube":"2s","recentAcked":[],"ownStamps":["2s"]},"disco":[{"deleted":true,"at":"0s","deleteSeen":"-20s"}],"ownStampsAlArrancar":["2s"],"cola":[{"v":"LAPIDA(undefined)","t":"0s","menosE":-2000}],"despues":{"local":"E mio","nube":"E mio","relojNube":"2s","cola":[],"conflictos":[],"droppedWrites":1,"lastError":null,"sets":["doc@-20s:ok","doc@2s:ok","doc@0s:negada-vieja","doc@0s:negada-vieja","doc@0s:negada-vieja","doc@0s:negada-vieja","doc@0s:negada-vieja","doc@0s:negada-vieja","doc@0s:negada-vieja","doc@0s:negada-vieja"]},"otro":{"doc":"E mio","conflictos":0}}',
+    '{"alAcusar":{"conflictosAntes":1,"nube":"E mio","relojNube":"2s","recentAcked":[],"ownStamps":["2s"]},"disco":[{"deleted":true,"at":"0s","deleteSeen":"-20s"}],"ownStampsAlArrancar":["2s"],"cola":[{"v":"LAPIDA(undefined)","t":"2s","menosE":1}],"despues":{"local":null,"nube":"LAPIDA(E mio)","relojNube":"2s","cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["doc@-20s:ok","doc@2s:ok","doc@2s:ok"]},"otro":{"doc":null,"conflictos":0}}',
   'false|false|false':
     '{"alAcusar":{"conflictosAntes":0,"nube":"E mio","relojNube":"2s","recentAcked":["2s"],"ownStamps":[]},"disco":[{"deleted":true,"at":"0s","deleteSeen":"-20s"}],"ownStampsAlArrancar":[],"cola":[{"v":"LAPIDA(undefined)","t":"2s","menosE":1}],"despues":{"local":null,"nube":"LAPIDA(E mio)","relojNube":"2s","cola":[],"conflictos":[],"droppedWrites":0,"lastError":null,"sets":["doc@-20s:ok","doc@2s:ok","doc@2s:ok"]},"otro":{"doc":null,"conflictos":0}}',
   'false|true|false':
