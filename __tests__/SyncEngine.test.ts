@@ -16681,6 +16681,633 @@ describe('R9-124 — un `removed` de la query filtrada no es un borrado', () => 
     });
   });
 
+  it('R9-240 (S241) (c) con el doc en conflicto, revisor: el eco tardio de W1 no retira el sello de W2 (`ownStamps`): con la edicion siguiente tras reiniciar no aparece «lo mio contra lo mio»', async () => {
+    const caso = async (orden: 'mock' | 'puente') => {
+      const uid = `uid-241-ccr-${orden}`;
+      const T = Date.now() - HOUR;
+      const L = {value: 'lo mio', updatedAt: T + 60_000};
+      const R = {value: 'lo suyo', updatedAt: T + 65_000};
+      const {engine, localStore, adapter} = await conflictFor(uid, T, L, R);
+      if (orden === 'puente') mockSnapshotLine = [];
+      const desde = mockDelivered.length;
+      const W1 = {value: 'w1 mio', updatedAt: T + 100_000};
+      localStore.set('doc-c', W1 as unknown as SyncEntity<TestEntity>);
+      engine.queueWrite('test', 'doc-c', W1);
+      await settle();
+      const W2 = {value: 'w2 mio', updatedAt: T + 110_000};
+      localStore.set('doc-c', W2 as unknown as SyncEntity<TestEntity>);
+      engine.queueWrite('test', 'doc-c', W2);
+      await settle();
+      const antes = {
+        cola: engine.__getQueueForTests().filter(q => q.uid === uid).length,
+        entregadas: entregasDe(uid, 'doc-c', desde).length,
+      };
+      mockReleaseSnapshots();
+      mockSnapshotLine = null;
+      await settle();
+      // La edicion siguiente espera sin red, y un proceso nuevo engancha: la
+      // nube trae W2, la mia.
+      engine.__setOnlineForTests(false);
+      const W3 = {value: 'w3 mio', updatedAt: T + 120_000};
+      localStore.set('doc-c', W3 as unknown as SyncEntity<TestEntity>);
+      engine.queueWrite('test', 'doc-c', W3);
+      await settle();
+      engine.stop();
+      const otro = await procesoNuevo(uid, adapter);
+      const r = {
+        antes,
+        trasReiniciar: parejas(otro),
+        local: localStore.get('doc-c')?.value,
+      };
+      otro.stop();
+      return r;
+    };
+
+    const esperado = (entregadas: number) => ({
+      antes: {cola: 0, entregadas}, // CONTROL
+      trasReiniciar: [],
+      local: 'w3 mio',
+    });
+    expect({mock: await caso('mock'), puente: await caso('puente')}).toEqual({
+      mock: esperado(2),
+      puente: esperado(0),
+    });
+  });
+
+  it('S241 revisor FUZZ: orden del mock contra orden del puente', async () => {
+    const N = Number(process.env.S241_FUZZ_N ?? 0);
+    if (!N) return;
+    const SEED0 = Number(process.env.S241_FUZZ_SEED ?? 1);
+    const OPS = Number(process.env.S241_FUZZ_OPS ?? 10);
+    const rng = (seed: number) => () => {
+      seed |= 0;
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const caso = async (seed: number, orden0: 'mock' | 'puente' | 'largo') => {
+      const orden = orden0 === 'mock' ? 'mock' : 'puente';
+      const r = rng(seed);
+      const r2 = rng(seed * 7919 + 13);
+      const pick = <X>(xs: X[]): X => xs[Math.floor(r() * xs.length)];
+      const uid = `uid-fz-${seed}-${orden0}`;
+      const T = Date.now() - HOUR;
+      const {engine: e0, localStore, adapter} = await engineFor(uid, T);
+      let engine = e0;
+      const vistos: string[] = [];
+      const log: string[] = [];
+      const oir = (en: SyncEngine) =>
+        en.subscribe(st =>
+          vistos.push(
+            ...st.conflicts.map(
+              c => `${c.localVersion.value}|${c.remoteVersion.value}`,
+            ),
+          ),
+        );
+      oir(engine);
+      // Siembra: d1 mio, de hace dias, en la nube y bajo el piso.
+      const W0 = {value: 'm0', updatedAt: T - 2 * DAY};
+      localStore.set('d1', W0 as unknown as SyncEntity<TestEntity>);
+      engine.queueWrite('test', 'd1', W0);
+      await settle();
+      let c = T + 60_000;
+      let n = 0;
+      const paso = async () => {
+        await settle();
+        if (orden === 'puente') {
+          if (orden0 === 'largo' && !fin0 && r2() < 0.5) return;
+          if (orden0 === 'largo' && !fin0 && r2() < 0.3)
+            mockReleaseSnapshots(1);
+          else mockReleaseSnapshots();
+          await settle();
+        }
+      };
+      let fin0 = false;
+      if (orden === 'puente') mockSnapshotLine = [];
+      for (let i = 0; i < OPS; i++) {
+        c += pick([1_000, 5_000, 20_000, 40_000]);
+        const id = pick(['d1', 'd1', 'd2']);
+        const op = pick([
+          'mio',
+          'mio',
+          'mio',
+          'miox2',
+          'mioRech',
+          'otro',
+          'otro',
+          'otroAtras',
+          'otroBajo',
+          'borro',
+          'reinicio',
+          'resolver',
+        ]);
+        n += 1;
+        const sello = () =>
+          Math.max(
+            c,
+            (localStore.get(id)?.updatedAt ?? 0) + 1,
+            engine.newestKnownClock('test', id) + 1,
+          );
+        const editar = (v: string) => {
+          const W = {value: v, updatedAt: sello()};
+          c = Math.max(c, W.updatedAt);
+          localStore.set(id, W as unknown as SyncEntity<TestEntity>);
+          engine.queueWrite('test', id, W);
+        };
+        log.push(`${op}:${id}`);
+        if (process.env.S241_FUZZ_DET && orden0 === 'largo')
+          process.stderr.write(
+            `OP ${op}:${id} c=${c - T} | fila=${mockSnapshotLine?.length} entregadas=${mockDelivered
+              .filter(d => d.path === `users/${uid}/test`)
+              .map(d => `${d.id}:${d.type[0]}:${d.via}`)
+              .join(
+                ',',
+              )} | local=${JSON.stringify([...localStore.entries()].map(([k, v]) => [k, v.value, (v.updatedAt as number) - T]))} cola=${JSON.stringify(engine.__getQueueForTests().map(q => [q.id, (q.data as Data).value, q.attempts]))} conf=${JSON.stringify(parejas(engine))}\n`,
+          );
+        if (op === 'mio') editar(`m${n}`);
+        else if (op === 'miox2') {
+          editar(`m${n}a`);
+          await settle();
+          c += 3_000;
+          editar(`m${n}b`);
+        } else if (op === 'mioRech') {
+          mockSetShouldFail = true;
+          editar(`m${n}`);
+          await settle();
+          mockSetShouldFail = false;
+        } else if (op === 'otro') {
+          write(uid, id, {value: `o${n}`, updatedAt: c});
+        } else if (op === 'otroAtras') {
+          write(uid, id, {value: `o${n}`, updatedAt: c - 50_000});
+        } else if (op === 'otroBajo') {
+          write(uid, id, {value: `o${n}`, updatedAt: T - DAY - n});
+        } else if (op === 'borro') {
+          const last = localStore.get(id);
+          if (last) {
+            localStore.delete(id);
+            engine.queueDelete('test', id, last);
+          }
+        } else if (op === 'reinicio') {
+          await paso();
+          engine.stop();
+          for (const q of engine.__getQueueForTests()) {
+            (q as {lastAttemptAt?: number}).lastAttemptAt = 0;
+          }
+          engine = new SyncEngine();
+          oir(engine);
+          engine.register(adapter);
+          await engine.start(uid);
+        } else if (op === 'resolver') {
+          const cf = engine.__getConflictsForTests()[0];
+          if (cf) {
+            try {
+              await engine.resolveConflict(
+                cf.id,
+                pick(['keepMine', 'keepTheirs'] as const),
+              );
+            } catch {
+              // nada
+            }
+          }
+        }
+        await paso();
+      }
+      // Cierre: todo entregado, un reinicio con reintentos, y otra vuelta.
+      fin0 = true;
+      await paso();
+      mockSnapshotLine = null;
+      engine.stop();
+      for (const q of engine.__getQueueForTests()) {
+        (q as {lastAttemptAt?: number}).lastAttemptAt = 0;
+      }
+      engine = new SyncEngine();
+      oir(engine);
+      engine.register(adapter);
+      await engine.start(uid);
+      await settle();
+      await engine.__flushForTests();
+      await settle();
+      const fin = {
+        conflictos: parejas(engine).map(p => p.join('|')),
+        cola: engine.__getQueueForTests().filter(q => q.uid === uid).length,
+        d1: [localStore.get('d1')?.value ?? null, await nubeDe(uid, 'd1')],
+        d2: [localStore.get('d2')?.value ?? null, await nubeDe(uid, 'd2')],
+      };
+      engine.stop();
+      const mioMio = [...new Set(vistos)].filter(v => /^m[^|]*\|m/.test(v));
+      return {
+        fin,
+        mioMio,
+        log,
+        vistos: new Set(vistos).size,
+        entregas: mockDelivered
+          .filter(d => d.path === `users/${uid}/test`)
+          .map(d => `${d.type[0]}:${d.via}`)
+          .join(','),
+      };
+    };
+    const hallazgos: unknown[] = [];
+    const est = {
+      conConflicto: 0,
+      mioMioMock: 0,
+      mioMioPuente: 0,
+      finConConflicto: 0,
+      colaFin: 0,
+      diverge: 0,
+      removed: 0,
+      revert: 0,
+    };
+    for (let s = SEED0; s < SEED0 + N; s++) {
+      const a = await caso(s, 'mock');
+      const b = await caso(s, 'puente');
+      if (a.vistos) est.conConflicto++;
+      if (a.mioMio.length) est.mioMioMock++;
+      if (b.mioMio.length) est.mioMioPuente++;
+      if (b.fin.conflictos.length) est.finConConflicto++;
+      if (b.fin.cola) est.colaFin++;
+      if (
+        !b.fin.conflictos.length &&
+        !b.fin.cola &&
+        (b.fin.d1[0] !== b.fin.d1[1] || b.fin.d2[0] !== b.fin.d2[1])
+      )
+        est.diverge++;
+      if (/r:/.test(b.entregas)) est.removed++;
+      if (/:revert/.test(b.entregas)) est.revert++;
+      if (process.env.S241_FUZZ_LARGO) {
+        if (process.env.S241_FUZZ_TRAZA)
+          require('fs').appendFileSync(
+            process.env.S241_FUZZ_TRAZA as string,
+            `${s}\n`,
+          );
+        const l = await caso(s, 'largo');
+        if (l.mioMio.length)
+          hallazgos.push({
+            s,
+            largo: true,
+            log: l.log.join(' '),
+            fin: l.fin,
+            mioMio: l.mioMio,
+            entregas: l.entregas,
+          });
+      }
+      const difFin = JSON.stringify(a.fin) !== JSON.stringify(b.fin);
+      const difMio = b.mioMio.some(v => !a.mioMio.includes(v));
+      if (difFin || difMio) {
+        hallazgos.push({
+          s,
+          log: a.log.join(' '),
+          mock: [a.fin, a.mioMio],
+          puente: [b.fin, b.mioMio],
+        });
+      }
+    }
+
+    process.stderr.write(
+      `EST ${JSON.stringify(est)}\nFUZZ ${N} casos, ${hallazgos.length} difieren\n${hallazgos.map(h => JSON.stringify(h)).join('\n')}\n`,
+    );
+  }, 600_000);
+
+  it('R9-240 (S241), revisor, fila HUECO (espejo): el `removed` de una escritura del OTRO bajo el piso, levantado antes de mi edicion (sobre el piso) y entregado tras su ack, retira el sello de esa edicion: «lo mio contra lo mio» sin escritura mia bajo el piso ni conflicto retenido', async () => {
+    const caso = async (
+      orden: 'mock' | 'puente',
+      despues: 'reinicio' | 'rechazo',
+    ) => {
+      const uid = `uid-241-espejo-${orden}-${despues}`;
+      const T = Date.now() - HOUR;
+      const {engine, localStore, adapter} = await engineFor(uid, T);
+      const vistos: string[] = [];
+      engine.subscribe(st =>
+        vistos.push(
+          ...st.conflicts.map(
+            c => `${c.localVersion.value}|${c.remoteVersion.value}`,
+          ),
+        ),
+      );
+      // El doc esta en la vista: mi copia de hace un rato, subida.
+      const W0 = {value: 'w0 mio', updatedAt: T + 60_000};
+      localStore.set('doc-e', W0 as unknown as SyncEntity<TestEntity>);
+      engine.queueWrite('test', 'doc-e', W0);
+      await settle();
+      const desde = mockDelivered.length;
+      if (orden === 'puente') mockSnapshotLine = [];
+      // El otro (su reloj atrasado mas que el margen, o un respaldo viejo)
+      // escribe el doc bajo mi piso: sale de mi query.
+      write(uid, 'doc-e', {value: 'del otro, viejo', updatedAt: T - DAY});
+      // Y yo lo edito antes de que ese `removed` llegue a JS.
+      const W1 = {value: 'w1 mio', updatedAt: T + 100_000};
+      localStore.set('doc-e', W1 as unknown as SyncEntity<TestEntity>);
+      engine.queueWrite('test', 'doc-e', W1);
+      await settle();
+      const trasW1 = {
+        cola: engine.__getQueueForTests().filter(q => q.uid === uid).length,
+        nube: await nubeDe(uid, 'doc-e'),
+        entregadas: entregasDe(uid, 'doc-e', desde),
+      };
+      mockReleaseSnapshots();
+      mockSnapshotLine = null;
+      await settle();
+      const entregas = entregasDe(uid, 'doc-e', desde);
+      const enSesion = {
+        conflictos: parejas(engine),
+        local: localStore.get('doc-e')?.value,
+      };
+      const W2 = {value: 'w2 mio', updatedAt: T + 110_000};
+      let fin: unknown;
+      if (despues === 'reinicio') {
+        // La edicion siguiente espera sin red, y un proceso nuevo engancha.
+        engine.__setOnlineForTests(false);
+        localStore.set('doc-e', W2 as unknown as SyncEntity<TestEntity>);
+        engine.queueWrite('test', 'doc-e', W2);
+        await settle();
+        engine.stop();
+        const otro = await procesoNuevo(uid, adapter);
+        fin = parejas(otro);
+        otro.stop();
+      } else {
+        // La edicion siguiente, y el servidor la rechaza.
+        localStore.set('doc-e', W2 as unknown as SyncEntity<TestEntity>);
+        mockSetShouldFail = true;
+        engine.queueWrite('test', 'doc-e', W2);
+        await settle();
+        mockSetShouldFail = false;
+        fin = parejas(engine);
+        engine.stop();
+      }
+      return {
+        trasW1,
+        entregas,
+        enSesion,
+        fin,
+        vistos: [...new Set(vistos)],
+      };
+    };
+
+    const esperado = (enFila: boolean, fin: 'reinicio' | 'rechazo') => ({
+      // CONTROL: W1 subio y quedo en la nube sobre la copia del otro; en el
+      // orden del puente ni el `removed` del otro ni mi eco habian llegado.
+      trasW1: {
+        cola: 0,
+        nube: 'w1 mio',
+        entregadas: enFila ? [] : ['removed:fire', 'added:echo'],
+      },
+      entregas: ['removed:fire', 'added:echo'],
+      enSesion: {conflictos: [], local: 'w1 mio'},
+      // HUECO: en el orden del puente el `removed` del otro llega tras el ack
+      // de W1 y retira su sello; la copia de la nube (W1, mia) pasa por ajena.
+      fin: enFila ? [['w2 mio', 'w1 mio']] : [],
+      // (tras reiniciar lo muestra el proceso nuevo, que `vistos` no oye)
+      vistos: enFila && fin === 'rechazo' ? ['w2 mio|w1 mio'] : [],
+    });
+    expect({
+      mockReinicio: await caso('mock', 'reinicio'),
+      puenteReinicio: await caso('puente', 'reinicio'),
+      mockRechazo: await caso('mock', 'rechazo'),
+      puenteRechazo: await caso('puente', 'rechazo'),
+    }).toEqual({
+      mockReinicio: esperado(false, 'reinicio'),
+      puenteReinicio: esperado(true, 'reinicio'),
+      mockRechazo: esperado(false, 'rechazo'),
+      puenteRechazo: esperado(true, 'rechazo'),
+    });
+  });
+
+  it('R9-240 (S241), revisor, fila HUECO (espejo, `modified`): la copia del OTRO, levantada antes de mi edicion y entregada tras su ack, retira el sello de esa edicion y pasa por lo ultimo de la nube', async () => {
+    const caso = async (
+      orden: 'mock' | 'puente',
+      // El reloj de la copia del otro frente al de mi edicion (T + 100 s).
+      suReloj: 'lejos' | 'cerca' | 'adelantado',
+      despues: 'reinicio' | 'rechazo' | 'keepTheirs' | 'nada',
+    ) => {
+      const uid = `uid-241-esp2-${orden}-${suReloj}-${despues}`;
+      const T = Date.now() - HOUR;
+      const {engine, localStore, adapter} = await engineFor(uid, T);
+      const vistos: string[] = [];
+      engine.subscribe(st =>
+        vistos.push(
+          ...st.conflicts.map(
+            c => `${c.localVersion.value}|${c.remoteVersion.value}`,
+          ),
+        ),
+      );
+      // El doc esta en la vista: mi copia de hace un rato, subida.
+      const W0 = {value: 'w0 mio', updatedAt: T + 10_000};
+      localStore.set('doc-e', W0 as unknown as SyncEntity<TestEntity>);
+      engine.queueWrite('test', 'doc-e', W0);
+      await settle();
+      const desde = mockDelivered.length;
+      if (orden === 'puente') mockSnapshotLine = [];
+      // El otro escribe el doc (sobre el piso).
+      const B = {
+        value: 'del otro',
+        updatedAt:
+          T +
+          (suReloj === 'lejos'
+            ? 60_000
+            : suReloj === 'cerca'
+              ? 90_000
+              : 200_000),
+      };
+      write(uid, 'doc-e', B);
+      if (orden === 'mock') await settle();
+      // Y yo lo edito: en el orden del puente, antes de que su copia llegue a
+      // JS (sello de `nextUserStamp`: sobre lo que el motor conoce del doc).
+      const W1 = {
+        value: 'w1 mio',
+        updatedAt: Math.max(
+          T + 100_000,
+          (localStore.get('doc-e')?.updatedAt ?? 0) + 1,
+        ),
+      };
+      localStore.set('doc-e', W1 as unknown as SyncEntity<TestEntity>);
+      engine.queueWrite('test', 'doc-e', W1);
+      await settle();
+      const trasW1 = {
+        cola: engine.__getQueueForTests().filter(q => q.uid === uid).length,
+        nube: await nubeDe(uid, 'doc-e'),
+        entregadas: entregasDe(uid, 'doc-e', desde).length,
+      };
+      mockReleaseSnapshots();
+      mockSnapshotLine = null;
+      await settle();
+      const enSesion = {
+        entregas: entregasDe(uid, 'doc-e', desde),
+        conflictos: parejas(engine),
+        local: localStore.get('doc-e')?.value,
+        nube: await nubeDe(uid, 'doc-e'),
+        cola: engine.__getQueueForTests().filter(q => q.uid === uid).length,
+      };
+      const W2 = {
+        value: 'w2 mio',
+        updatedAt: (localStore.get('doc-e')?.updatedAt ?? 0) + 10_000,
+      };
+      let fin: unknown = null;
+      if (despues === 'reinicio') {
+        engine.__setOnlineForTests(false);
+        localStore.set('doc-e', W2 as unknown as SyncEntity<TestEntity>);
+        engine.queueWrite('test', 'doc-e', W2);
+        await settle();
+        engine.stop();
+        const otro = await procesoNuevo(uid, adapter);
+        fin = parejas(otro);
+        otro.stop();
+      } else if (despues === 'rechazo') {
+        localStore.set('doc-e', W2 as unknown as SyncEntity<TestEntity>);
+        mockSetShouldFail = true;
+        engine.queueWrite('test', 'doc-e', W2);
+        await settle();
+        mockSetShouldFail = false;
+        fin = parejas(engine);
+        engine.stop();
+      } else if (despues === 'keepTheirs') {
+        const c = engine.__getConflictsForTests()[0];
+        if (c) await engine.resolveConflict(c.id, 'keepTheirs');
+        await settle();
+        fin = {
+          local: localStore.get('doc-e')?.value,
+          nube: await nubeDe(uid, 'doc-e'),
+          cola: engine.__getQueueForTests().filter(q => q.uid === uid).length,
+          conflictos: parejas(engine),
+        };
+        engine.stop();
+      } else {
+        engine.stop();
+      }
+      return {trasW1, enSesion, fin, vistos: [...new Set(vistos)]};
+    };
+    const r: Record<string, unknown> = {};
+    for (const orden of ['mock', 'puente'] as const) {
+      r[`${orden} lejos reinicio`] = await caso(orden, 'lejos', 'reinicio');
+      r[`${orden} lejos rechazo`] = await caso(orden, 'lejos', 'rechazo');
+      r[`${orden} cerca keepTheirs`] = await caso(orden, 'cerca', 'keepTheirs');
+      r[`${orden} adelantado nada`] = await caso(orden, 'adelantado', 'nada');
+    }
+    // En el orden del mock la copia del otro llega antes de mi edicion: entra
+    // por LWW, edito encima y no queda nada.
+    const limpio = (fin: unknown) => ({
+      trasW1: {cola: 0, nube: 'w1 mio', entregadas: 2}, // CONTROL
+      enSesion: {
+        entregas: ['modified:fire', 'modified:echo'],
+        conflictos: [],
+        local: 'w1 mio',
+        nube: 'w1 mio',
+        cola: 0,
+      },
+      fin,
+      vistos: [],
+    });
+    const sinNada = {local: 'w1 mio', nube: 'w1 mio', cola: 0, conflictos: []};
+    // HUECO: en el orden del puente llega tras el ack de W1, con
+    // `recentAcked` en W1: pasa por lo ultimo de la nube y retira ese sello.
+    const hueco = (
+      enSesion: {conflictos: string[][]; local: string},
+      fin: unknown,
+      vistos: string[],
+    ) => ({
+      trasW1: {cola: 0, nube: 'w1 mio', entregadas: 0}, // CONTROL
+      enSesion: {
+        entregas: ['modified:fire', 'modified:echo'],
+        ...enSesion,
+        nube: 'w1 mio',
+        cola: 0,
+      },
+      fin,
+      vistos,
+    });
+    expect(r).toEqual({
+      'mock lejos reinicio': limpio([]),
+      'mock lejos rechazo': limpio([]),
+      'mock cerca keepTheirs': limpio(sinNada),
+      'mock adelantado nada': limpio(null),
+      // La copia de la nube (W1, mia) pasa por ajena: «lo mio contra lo mio».
+      'puente lejos reinicio': hueco(
+        {conflictos: [], local: 'w1 mio'},
+        [['w2 mio', 'w1 mio']],
+        [],
+      ),
+      'puente lejos rechazo': hueco(
+        {conflictos: [], local: 'w1 mio'},
+        [['w2 mio', 'w1 mio']],
+        ['w2 mio|w1 mio'],
+      ),
+      // A menos de 30 s: conflicto contra una copia que la nube ya no tiene, y
+      // keepTheirs no sube nada: el telefono en «lo suyo», la nube en W1.
+      'puente cerca keepTheirs': hueco(
+        {conflictos: [['w1 mio', 'del otro']], local: 'w1 mio'},
+        {local: 'del otro', nube: 'w1 mio', cola: 0, conflictos: []},
+        ['w1 mio|del otro'],
+      ),
+      // Su reloj adelantado (reglas vivas: con la LWW el servidor niega W1):
+      // entra por LWW sobre mi edicion, que es lo que tiene la nube.
+      'puente adelantado nada': hueco(
+        {conflictos: [], local: 'del otro'},
+        null,
+        [],
+      ),
+    });
+  });
+
+  it('R9-240 (S241), revisor, fila HUECO (la reversion tardia): la reversion `modified` de W1 rechazada vuelve a W0 (mia) y llega tras el ack de W2: retira el sello de W2, y la edicion siguiente muestra «lo mio contra lo mio» (todo sobre el piso, sin el otro telefono)', async () => {
+    const caso = async (orden: 'mock' | 'puente') => {
+      const uid = `uid-241-revtarde-${orden}`;
+      const T = Date.now() - HOUR;
+      const {engine, localStore, adapter} = await engineFor(uid, T);
+      const W0 = {value: 'w0 mio', updatedAt: T + 60_000};
+      localStore.set('doc-r', W0 as unknown as SyncEntity<TestEntity>);
+      engine.queueWrite('test', 'doc-r', W0);
+      await settle();
+      const desde = mockDelivered.length;
+      if (orden === 'puente') mockSnapshotLine = [];
+      // W1, y el servidor la rechaza: su reversion vuelve a W0.
+      const W1 = {value: 'w1 mio', updatedAt: T + 100_000};
+      localStore.set('doc-r', W1 as unknown as SyncEntity<TestEntity>);
+      mockSetShouldFail = true;
+      engine.queueWrite('test', 'doc-r', W1);
+      await settle();
+      mockSetShouldFail = false;
+      // W2 la reemplaza y sube.
+      const W2 = {value: 'w2 mio', updatedAt: T + 105_000};
+      localStore.set('doc-r', W2 as unknown as SyncEntity<TestEntity>);
+      engine.queueWrite('test', 'doc-r', W2);
+      await settle();
+      const trasW2 = {
+        cola: engine.__getQueueForTests().filter(q => q.uid === uid).length,
+        nube: await nubeDe(uid, 'doc-r'),
+        entregadas: entregasDe(uid, 'doc-r', desde).length,
+      };
+      mockReleaseSnapshots();
+      mockSnapshotLine = null;
+      await settle();
+      const entregas = entregasDe(uid, 'doc-r', desde);
+      const enSesion = parejas(engine);
+      // La edicion siguiente espera sin red, y un proceso nuevo engancha.
+      engine.__setOnlineForTests(false);
+      const W3 = {value: 'w3 mio', updatedAt: T + 115_000};
+      localStore.set('doc-r', W3 as unknown as SyncEntity<TestEntity>);
+      engine.queueWrite('test', 'doc-r', W3);
+      await settle();
+      engine.stop();
+      const otro = await procesoNuevo(uid, adapter);
+      const r = {trasW2, entregas, enSesion, trasReiniciar: parejas(otro)};
+      otro.stop();
+      return r;
+    };
+
+    const esperado = (enFila: boolean) => ({
+      // CONTROL: W2 subio; en el orden del puente nada habia llegado a JS.
+      trasW2: {cola: 0, nube: 'w2 mio', entregadas: enFila ? 0 : 3},
+      entregas: ['modified:echo', 'modified:revert', 'modified:echo'],
+      enSesion: [],
+      // HUECO: la reversion (W0, sin `hasPendingWrites`) llega con
+      // `recentAcked` ya en W2 solo: pasa por ajena y retira.
+      trasReiniciar: enFila ? [['w3 mio', 'w2 mio']] : [],
+    });
+    expect({mock: await caso('mock'), puente: await caso('puente')}).toEqual({
+      mock: esperado(false),
+      puente: esperado(true),
+    });
+  });
+
   // Lo que sigue son las filas HUECO de la sesion 241: lo que el orden del
   // puente le hace hoy a un `removed` que llega tarde (un `removed` nunca
   // trae `hasPendingWrites`), medido y FIJADO como esta. Ninguna tiene
