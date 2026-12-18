@@ -1124,6 +1124,11 @@ dump` falla («could not get idle state»): pausar antes, o usar capturas y logc
      advisor estimado» como «el asesor, contado» es del principal.
   2. **Por el principal** (la delegación del diseño técnico de sync; no cambia reglas ni el contrato del servidor):
      el diseño de `R9-958`, la marca capturada al anunciar (§17).
+  3. **Los residuos medidos por los verificadores: «Sin número»** (AskUserQuestion). Los cinco huecos P3 angostos
+     (`R9-958` con dos motores, `R9-958` sin sesión, la marca en disco de una copia que nunca se aplicó, `R9-957`
+     en el parpadeo de arranque, la tabla o el set de retenidos ilegibles) quedan como residuos en la entrada de su
+     hallazgo y en VISTOS 238, con su fila HUECO. No se reabre.
+  4. **Merge y push** de `fix/s238-sync`.
 
 - **Decidido por Victor en la 237e** (en el chat de la 237e, 2026-12-17; AskUserQuestion). Manda sobre `BUGS.md`.
   Detalle: `detail/S230-reglas-lww.md` §16.
@@ -2585,9 +2590,8 @@ del carril>` en su rama, y se mergea la rama NUEVA (contiene la vieja). Dentro d
 ## 8. Decisiones abiertas para Victor (no son bugs)
 
 - **De la 238** (ver `detail/S230-reglas-lww.md` §17).
-  - **El OK de merge y push** de `fix/s238-sync` (`R9-957` y `R9-958`; sync, solo jest: nada que mirar en el
-    aparato).
-  - **Los residuos medidos por los verificadores** (P3 angostos de sync; hoy, sin número: en la entrada de su
+  - ~~**El OK de merge y push**~~ Victor: «Merge y push» (§7).
+  - ~~**Los residuos medidos por los verificadores**~~ Victor: «Sin número» (§7). Lo que decía: (P3 angostos de sync; hoy, sin número: en la entrada de su
     hallazgo y en VISTOS 238, como el HUECO B de `R9-951`): ¿se numera alguno? Los tres con pérdida callada
     medida: `R9-958` con dos motores montados (iría con `R9-781`, como `R9-956`), `R9-957` en el parpadeo de
     arranque, y la tabla o el set de retenidos ilegibles al arrancar (la familia de `R9-208`).

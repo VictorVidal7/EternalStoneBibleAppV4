@@ -225,14 +225,14 @@ Del triaje de Duet D2 sobre la rama `fix/s230-reglas-lww` (`detail/S230-reglas-l
 
 ## De la sesión 234
 
-- **Numerado `R9-958` en la 235** (pérdida callada medida: la regla de arriba; Duet D17-8). Sync, `R9-939` (el
+- **Numerado `R9-958` en la 235; resuelto en la 238** (`0e6623cb`, §17) (pérdida callada medida: la regla de arriba; Duet D17-8). Sync, `R9-939` (el
   medidor de los VISTOS de borrado; fila «VISTO S234, el primer borrado retirado: …»): el segundo borrado sin
   lectura arma una intención NUEVA (la del primero ya se olvidó al llegar la copia +10 min a la cola: «retirado» no
   es `withdraw`; D17-10) y la copia gana: el borrado se pierde sin aviso. Cerrarlo pide diseño.
 - Sync, `R9-939` (el verificador de la ronda 4; medido, fila de `__tests__/s234-verif-borrado-intend.test.ts`): mi
   lápida adelantada ya acusada (FUT + 1), con la intención en disco porque el disco de intenciones falló, se
   reconstruye en FUT + 2 (antes de `7adf96bd`, FUT + 1). Una segunda lápida 1 ms más arriba; sin daño visto.
-- **Numerado `R9-957` en la 235** (medido: `__tests__/s235-sonda-vistos.test.ts`, «S235 V1»). Sync, `R9-939` (el
+- **Numerado `R9-957` en la 235; resuelto en la 238** (`0df8351e`, §17) (medido: `__tests__/s235-sonda-vistos.test.ts`, «S235 V1»). Sync, `R9-939` (el
   mismo verificador): `ownClock` no mira `ownStamps`; con un conflicto abierto y el proceso muerto antes de
   `queueDelete`, la lápida reconstruida queda por debajo de mi edición acusada.
 - Sync, `R9-939` (el revisor Fable de la 234, sus dos mutantes vivos; por lectura; anotado en la 235, Duet D17-9):

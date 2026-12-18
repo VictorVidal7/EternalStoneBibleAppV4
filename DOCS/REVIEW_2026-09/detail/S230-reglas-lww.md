@@ -209,6 +209,7 @@ cierre de la 231 (`4704cdd8`, con el OK de Victor y el CI verde).
   (abajo) y `R9-951` (el relevo al revés), y la decisión de `R9-952` con la auditoría. **Mergeada a `main` al
   cierre de la 233 (`eded93fc`).** **Sesión 234 (§11):** los arreglos de `R9-949`, `R9-951`, `R9-955`, la ronda 4
   de `R9-939` y `R9-953` están en `main` desde `ab185e3e` (merge de `fix/s234-restore`, CI verde); el build piso los lleva.
+  **Sesión 238 (§17):** los arreglos de `R9-957` y `R9-958` (rama `fix/s238-sync`); el build piso los lleva también, una vez mergeada.
 - **Restaurar con cuenta ante la nube adelantada (`R9-949`, sesión 233).** Con la LWW, el restore pierde el doc
   sin aviso. Victor decidió «que el respaldo gane igual» (AskUserQuestion, 2026-12-16): sellar lo restaurado por
   encima de lo que el motor conoce del doc. Va a la próxima sesión de sync; hasta entonces, compuerta H2.
@@ -1135,7 +1136,7 @@ MEDIDO. Informes: `_scratch/S238-informes/verif-R9-957.md` y `verif-R9-958.md` (
   segundo borrado con lectura (la fila «doble» de la 233) y lo que D12-F2 hizo en el arranque: se acepta, y queda
   dicho aquí porque el commit del arreglo no lo nombra.
 - **Residuos medidos por los verificadores** (P3 angostos, fijados en verde como HUECO; en la entrada de su hallazgo
-  y en VISTOS 238; lo de numerarlos, a Victor, CONTINUAR §8): `R9-958` con dos motores montados (el anuncio se
+  y en VISTOS 238; Victor: «Sin número», CONTINUAR §7): `R9-958` con dos motores montados (el anuncio se
   reenvía y la marca es del otro motor; con `R9-781`); la marca en disco de una copia que nunca se aplicó (el vivo
   ya sellaba igual); `R9-957` en el parpadeo de arranque; el set de retenidos ilegible.
 - **Lo que estorbó** (los dos): el arnés de Firestore copiado por archivo, con un solo `snapshotCb` por colección
@@ -1151,5 +1152,8 @@ ninguna fila vieja cambió. Sobre `32a4ea43` (con las filas de los verificadores
 **Estado.** ✅ ARREGLADO: `R9-957` y `R9-958`. Sin números nuevos. P1 + P2 = 2 (`R9-126`, `R9-136`); «sin etiqueta:
 0».
 
-**Lo que queda.** El OK de Victor para mergear y pushear. Los dos arreglos van en el build piso del día de publicar
+**Decidido por Victor** (AskUserQuestion, 2026-12-17): seguir hoy y no el lunes 21; los residuos, «Sin número»;
+«Merge y push».
+
+**Lo que queda.** Los dos arreglos van en el build piso del día de publicar
 las reglas (H2), con los demás de sync.

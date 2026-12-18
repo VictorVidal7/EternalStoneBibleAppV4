@@ -21661,7 +21661,7 @@ set-chain3-enabled true` y después `set-package-networking-enabled false <paque
       salía con el reloj de A. Por lectura y la fila COMPARACIÓN: el arranque no sella por encima del camino vivo
       (cada fuente de `ownClock` también la suma `newestClockOf`, con la misma guarda).
     - **Residuos, MEDIDOS y fijados en verde por el verificador** (P3, variantes de `R9-957`, sin arreglar; sin
-      número, `detail/VISTOS-SIN-NUMERO.md`, 238; lo de numerarlos, a Victor, CONTINUAR §8): (1) el parpadeo de
+      número, `detail/VISTOS-SIN-NUMERO.md`, 238; **Decidido por Victor en la 238: «Sin número»**, CONTINUAR §7): (1) el parpadeo de
       arranque («R9-957 y el parpadeo de arranque — HUECO S238-verif, con parpadeo»): un `stop()` + `start()` de la
       misma cuenta mientras el attach lee los retenidos, y el primer attach sella sin la tabla: la lápida sale en T,
       bajo E (la divergencia callada de `R9-957`); la fila depende del orden de los turnos. (2) El set de retenidos
@@ -21735,8 +21735,8 @@ set-chain3-enabled true` y después `set-package-networking-enabled false <paque
       mismo que ya hacía un segundo borrado CON lectura (la fila «doble» de la 233, el lado aceptado: alguien de
       este proceso anunció un borrado con esa copia ya en la fila) y lo que la ronda 4 de `R9-939` hizo en el
       arranque (D12-F2).
-    - **Residuos del verificador** (sin número, `detail/VISTOS-SIN-NUMERO.md`, 238; lo de numerarlos, a Victor,
-      CONTINUAR §8): (1) **MEDIDO, dos motores** («HUECO S238-verif R9-958, dos motores …», ×2,
+    - **Residuos del verificador** (sin número, `detail/VISTOS-SIN-NUMERO.md`, 238; **Decidido por Victor en la
+      238: «Sin número»**, CONTINUAR §7): (1) **MEDIDO, dos motores** («HUECO S238-verif R9-958, dos motores …», ×2,
       `s233-d11-dos-motores`): la copia la aplica el motor viejo, el anuncio sin lectura se reenvía al nuevo, que
       lee SU marca (ninguna): `deleteSeen` `null`; vivo, FUT + 1; si el proceso muere, la hora del anuncio y el doc
       vuelve sin aviso: el daño (a), intacto con dos árboles montados (`R9-781`, como `R9-956`). Idea del
